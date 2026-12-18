@@ -8,5 +8,6 @@ This is a local production repository. A research source, a test fixture and an 
 
 - [Setting decision and competing candidates](docs/history/setting.md)
 - [Historical reference library](docs/history/sources.md)
+- [Interactive terrain and site study](docs/history/atlas/index.html) · [data and method](docs/history/atlas/README.md)
 
 No production assets have been approved.

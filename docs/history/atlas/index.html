@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wharram Percy · EnglandRPG</title>
+<link rel="stylesheet" href="study.css">
+<script src="ground.js" defer></script>
+<script src="study.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="folio">EnglandRPG &nbsp; / &nbsp; Field study 01</p><h1>Wharram Percy</h1></div>
+    <p class="date">Yorkshire Wolds <br>September 1368</p>
+  </header>
+  <div class="spread">
+    <section aria-label="Survey map">
+      <div class="strip">
+        <span class="folio">Relief · 2018 survey</span>
+        <div class="switches">
+          <label><input id="showPins" type="checkbox" checked> Sites</label>
+          <label><input id="showLine" type="checkbox" checked> Section</label>
+          <label><input id="showContours" type="checkbox" checked> Contours</label>
+        </div>
+      </div>
+      <div class="map">
+        <canvas id="hill" width="700" height="800" aria-label="Measured present ground. High open plateau to the west, northward valley to the east."></canvas>
+        <svg class="overlay" viewBox="0 0 700 800" aria-hidden="true">
+          <path id="grid" stroke="#454637" stroke-dasharray="2 5" opacity=".4" fill="none"/>
+          <g id="section">
+            <polyline id="halo" fill="none" stroke="#fffae6" stroke-linejoin="round" stroke-width="7"/>
+            <polyline id="transect" fill="none" stroke="#ad441f" stroke-linejoin="round" stroke-width="3.5"/>
+            <g id="locator"><circle r="10" fill="#fcf6e9" stroke="#a03b1d" stroke-width="2"/><circle r="5.7" fill="#a03b1d"/></g>
+          </g>
+          <g transform="translate(49 46)" fill="#23362c" font-size="17" text-anchor="middle"><text y="-10">N</text><path d="M0 0 L-8 32 L0 24 L8 32 Z"/></g>
+          <g transform="translate(35 746)" fill="#24372e">
+            <rect x="-14" y="-12" width="142" height="50" rx="3" fill="#faf7e9" opacity=".88"/>
+            <path d="M0 0h100v6H0zM50 0v6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <rect width="50" height="6"/>
+            <g font-size="15"><text y="26">0</text><text x="41" y="26">50</text><text x="78" y="26">100 m</text></g>
+          </g>
+        </svg>
+        <div id="pins"></div>
+        <output id="hover" aria-live="off">Point at ground for height</output>
+        <div id="loading" role="status">Reading the survey…</div>
+      </div>
+      <div class="key"><span><i class="dot"></i>Site vicinity</span><span><i class="dot excluded"></i>Later change</span><span><i class="line"></i>Study line</span><span>5 m contours</span></div>
+      <p class="caption">North up. Each dotted grid interval is 100 m. Markers identify areas of interest, with no claim to survey precision. The relief includes later earthworks.</p>
+    </section>
+    <div class="notes">
+      <section aria-label="Selected site">
+        <div class="strip">
+          <span id="count" class="folio"></span>
+          <select id="siteChoice" aria-label="Select a site"></select>
+        </div>
+        <article aria-live="polite">
+          <h2 id="siteTitle"></h2>
+          <p id="evidence"></p>
+          <p id="direction"></p>
+          <p class="ref" id="cite"></p>
+        </article>
+      </section>
+      <section class="cut" aria-labelledby="cutTitle">
+        <div class="strip"><span id="cutTitle" class="folio">Ground section</span>
+          <div class="modes"><button type="button" id="carry" aria-pressed="true">Carry water</button><button type="button" id="cross" aria-pressed="false">Across dale</button></div>
+        </div>
+        <h3 id="sectionTitle"></h3>
+        <p id="stats"></p>
+        <svg id="profile" viewBox="0 0 450 117" role="img" aria-label="Present ground level against horizontal distance"></svg>
+        <label class="scrub"><span>Distance along line</span><output id="position"></output><input id="slider" aria-label="Distance along study line" type="range" value="0" min="0" max="1" step="1"></label>
+        <div id="jumps" hidden>
+          <button type="button" id="hollow">Hollow · 349 m</button>
+          <button type="button" id="cutting">Rail cut · 400 m</button>
+        </div>
+        <p class="caption" id="interpret"></p>
+      </section>
+      <figure>
+        <a id="photoLink" href="../plates/green.jpg"><img id="photo" src="../plates/green.jpg" alt="West valley slope"></a>
+        <figcaption id="credit"></figcaption>
+      </figure>
+    </div>
+  </div>
+  <footer>
+    <div>Modern relief from <a href="https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc">2022 composite DTM</a>, SE86se. © Environment Agency copyright and/or database right 2022. All rights reserved. <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</div>
+    <nav><a href="../sources.md">Source register</a><a href="../plates/README.md">Plate credits</a><a href="profiles.csv">Sample data</a><a href="README.md">Method</a></nav>
+  </footer>
+</main>
+</body>
+</html>
