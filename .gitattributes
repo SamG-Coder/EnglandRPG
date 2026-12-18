@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.webp binary
+*.pdf binary
+*.blend binary
+*.glb binary
+*.exr binary
+*.tif binary
+*.treegen binary
+docs/brief.md -text

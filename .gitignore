@@ -1,0 +1,14 @@
+# Build and capture outputs stay out of the source and research archive.
+/target/
+/tmp/
+/out/
+/scratch/
+**/__pycache__/
+*.pyc
+*.blend[0-9]*
+*.log
+*.spv
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,12 @@
+# EnglandRPG
+
+A first-person historical RPG in development. The first setting is **Wharram Percy, Yorkshire Wolds, September 1368**. Project direction and scope are preserved in the [original brief](docs/brief.md).
+
+This is a local production repository. A research source, a test fixture and an accepted game asset have different uses. Only individually approved assets may enter a production scene.
+
+## Start here
+
+- [Setting decision and competing candidates](docs/history/setting.md)
+- [Historical reference library](docs/history/sources.md)
+
+No production assets have been approved.
