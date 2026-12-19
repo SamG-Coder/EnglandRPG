@@ -37,7 +37,7 @@ def _smooth(t):
 
 
 def _inclusions(rng, concentration):
-    """Partly buried flints, pale chips, small hollows and bent dry fibres.
+    """Partly buried chalk, loam crumbs, small hollows and bent dry fibres.
 
     Work in texel units on a torus. One shape crosses an atlas boundary as
     easily as a mesh edge. Each mark has its own shape, tilt and exposure.
@@ -48,11 +48,11 @@ def _inclusions(rng, concentration):
     bump = np.zeros_like(light)
     for family, count, lo, hi in (
         ("pore", 16_000, .8, 2.4),
-        ("flint", 5_000, 1.2, 5.5),
-        ("chalk", 26_000, 1.1, 3.3),
-        ("chalk", 3_100, 3.3, 7.6),
-        ("chalk", 280, 7.6, 12.8),
-        ("fibre", 5_800, 4., 15.),
+        ("earth", 10_000, 1.1, 5.74),
+        ("chalk", 25_000, 1., 3.2),
+        ("chalk", 3_500, 3.2, 7.6),
+        ("chalk", 435, 7.6, 14.5),
+        ("fibre", 4_200, 4., 15.),
     ):
         pad = int(np.ceil(hi*1.25+1.5))
         y, x = np.mgrid[-pad:pad+1, -pad:pad+1].reshape(2, -1)
@@ -65,7 +65,15 @@ def _inclusions(rng, concentration):
 
             i, j = rng.integers(0, SIZE, (2, n, 1))
             density = concentration[j, i]
-            accept = draw(0., 1.) < .86+.59*density
+            if family == "chalk":
+                chance = .16+.84*density
+            elif family == "earth":
+                chance = .92-.46*density
+            elif family == "fibre":
+                chance = .91-.52*density
+            else:
+                chance = .74
+            accept = draw(0., 1.) < chance
             angle = draw(0., 2.*np.pi)
             c, s = np.cos(angle), np.sin(angle)
             du, dv = x.astype("f")+draw(-.5, .5), y.astype("f")+draw(-.5, .5)
@@ -81,26 +89,45 @@ def _inclusions(rng, concentration):
                 height = gain*draw(.00025, .00072)
                 pigment = fibre
             else:
-                # A clipped facet and off-centre crown break the circular
-                # outline of the long axis. Subtexel edges are antialiased.
-                b = a*draw(.42, .97)
-                v = v/b+.20*u*u*draw(-1., 1.)
-                edge = np.maximum(np.sqrt(u*u+v*v),
-                                  np.maximum(abs(.75*u+.93*v), -.99*u+.58*v))
+                # Break two arrises across the grain of a loosened flake.
+                # The fractured lips meet its own inclined upper plane.
+                b = a*draw(.4, .94)
+                v = v/b+.168*u*u*draw(-1., 1.)
+                edge = np.sqrt(u*u+v*v)
+                if family == "chalk":
+                    cut = np.maximum(abs(.68*u+v*draw(.57, 1.18)), -.94*u+.72*v)
+                    edge = np.maximum.reduce((.962*edge, cut, u+draw(-.97, -.15)*v,
+                                              draw(-.66, .12)*u-v))
+                    # Some thicker pieces have a partial split where the
+                    # exposed face has broken away from a smaller flake.
+                    if lo > 3.:
+                        split = u+draw(-.48, .48)+v*draw(-.52, .52)
+                        nick = _smooth(1.16-abs(split)*a)*_smooth(
+                            (v+draw(-.66, 1.))*b)*draw(.0, 1.)
+                        edge += np.maximum(.0, 1.-edge)*nick*.86
                 mask = _smooth((1.-edge)*np.maximum(1., b)+.47)
                 gain = amount*mask
                 if family == "pore":
-                    height = -.0009*gain
+                    height = -.00151*gain
+                    pigment = dark
+                elif family == "earth":
+                    height = gain*(1.-.53*edge)*np.minimum(.0056, a*PITCH*.42)
                     pigment = dark
                 else:
-                    lid = np.clip(1.-.40*edge+draw(-.29, .29)*u, 0., 1.)
-                    height = gain*lid*np.minimum(.0048, a*PITCH*.28)
-                    pigment = light if family == "chalk" else dark
+                    plane = .77+draw(-.35, .35)*u+draw(-.31, .31)*v
+                    shoulder = 1.72-1.29*edge+draw(-.19, .19)*v
+                    ridge = np.maximum(.09, np.minimum(plane, shoulder))
+                    height = mask*ridge*np.minimum(.0078, a*PITCH*.36)
+                    gain *= .85+.15*ridge
+                    pigment = light
             points, pixels = np.nonzero(gain > 0.)
             row = (j[points, 0]+y[pixels]) % SIZE
             col = (i[points, 0]+x[pixels]) % SIZE
             np.maximum.at(pigment, (row, col), gain[points, pixels])
-            np.add.at(bump, (row, col), height[points, pixels])
+            if family == "pore":
+                np.minimum.at(bump, (row, col), height[points, pixels])
+            else:
+                np.maximum.at(bump, (row, col), height[points, pixels])
     return light, dark, fibre, bump
 
 
@@ -175,29 +202,44 @@ def _crumbs(rng, patch, clod, fines, grit):
 
 
 def material():
-    """Crushed chalk, occasional flint and short fibres in packed soil."""
+    """Weathered chalk in silty earth, with discontinuous dry crust."""
     rng = np.random.default_rng(13680903)
     patch = _noise(rng, 21)
-    chalk, flint, straw, z = _inclusions(rng, patch)
+    marl = _noise(rng, 12)
     clod = _noise(rng, 81)
     fines = _noise(rng, 231)
     grit = _noise(rng, 527)
     sand = _noise(rng, 1193)
-    shard, seam, relief = _crumbs(rng,patch,clod,fines,grit)
-    # Small, unevenly broken crumbs over a granular matrix. Heights are in m.
-    z += relief+.00158*clod+.00119*fines+.00091*grit+.00061*sand
-    z += .00095*_smooth((.67*fines+.68*grit+.28*sand-.28)*2.9)
+    # Group small fragments around the exposed, fractured beds. In
+    # denser soil leave occasional streaks of pale chalk meal instead.
+    exposed = _smooth(.44+.83*patch+.67*marl+.65*clod+.32*fines)
+    chalk, earth, straw, raised = _inclusions(rng, exposed)
+    shard, seam, crust = _crumbs(rng, patch-.41*marl, clod, fines, grit)
+    powder = _smooth(.14+.42*patch+.71*clod+.56*fines+.35*grit+.29*sand)
+    meal = exposed*powder
+    loam = _smooth(.03-.48*marl-.61*patch+.53*clod+.37*fines+.43*grit)
+    bare = 1.-chalk
+    # Keep larger faces as distinct planes. The matrix no longer rises
+    # through a broken chip, nor do their heights add at overlaps.
+    z = .00227*clod+.00146*fines+.00165*marl
+    z += (.00111*grit+.00059*sand+crust+.00125*powder)*bare+raised
     maps = _normal_planes(z)
-    gain = (1.+.107*patch+.121*clod+.124*fines+.161*grit+.187*sand
-            +.71*chalk-.49*flint+.47*straw+.23*shard-.41*seam)
+    value = (1.+.067*patch+.04*marl+.092*clod+.102*fines+.114*grit+
+             .153*sand+.198*shard-.466*seam-.427*earth+.178*meal-.18*loam)
+    # Allow more room in the blue channel to retain the cooler chalk
+    # against the warmer soil after per-channel vertex compensation.
     gains = []
-    for channel, mineral, stem in ((0, -.045, .105), (1, .006, .024), (2, .104, -.21)):
-        tint = .528*gain*(1.+mineral*(chalk+.46*patch+.65*shard)+stem*straw)
-        colour, mean = _plane(tint)
+    for i, base, lime, dry, humus in ((0, .454, .79, .69, .027),
+                                     (1, .405, .866, .527, -.056),
+                                     (2, .285, .932, .228, -.11)):
+        body = base*value*(1.+humus*(loam-1.48*meal-.51*shard))
+        facet = lime*(.942+.044*patch+.051*grit+.053*sand)
+        tint = body+(facet-body)*chalk
+        tint += (dry-tint)*straw
+        maps[0, :, :, i], mean = _plane(tint)
         gains.append(mean)
-        maps[0, :, :, channel] = colour
-    maps[2, :, :, 1] = _encode(.933+.064*sand-.156*chalk-.21*flint-.07*straw
-                              +.057*shard-.094*seam)
+    maps[2, :, :, 1] = _encode(.934+.06*sand-.108*chalk-.106*earth-.07*straw
+                              +.036*shard-.123*seam-.09*loam)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
 
@@ -221,8 +263,8 @@ def _fibres(rng, clusters, leaves, length, width, flow, *, twist=.19):
 
         # Neighbouring stems tend to travel together. Each crown has a
         # different opening angle and each tip departs from that bearing.
-        direction = flow[j, i]*2.08+rng.uniform(-1.87, 1.87, n).astype("f")
-        angle = np.repeat(direction, leaves)[:, None]+draw(-1.12, 1.12)
+        direction = flow[j, i]*2.08+rng.uniform(-.94, .94, n).astype("f")
+        angle = np.repeat(direction, leaves)[:, None]+draw(-.67, .67)
         c, s = np.cos(angle), np.sin(angle)
         size = length*draw(.37, 1.)
         u, v = size*t, size*draw(-twist, twist)*bend
@@ -232,7 +274,7 @@ def _fibres(rng, clusters, leaves, length, width, flow, *, twist=.19):
         x -= a.astype("f")
         y -= b.astype("f")
         radius = width*draw(.56, 1.)*taper+.54
-        amount = draw(.37, 1.)*(.78+.22*t)
+        amount = draw(.53, 1.)*(.67+.33*np.sqrt(t))
         for dx, dy in ((0, 0), (1, 0), (1, 1), (0, 1)):
             d = np.sqrt((x-dx)**2+(y-dy)**2)
             weight = amount*_smooth((radius-d)*1.46)
@@ -268,34 +310,85 @@ def splash(ground, drift):
     ground.sward[ids] += weight*np.maximum(0., .282+.541*moss-turf)
 
 
+def _rosettes(rng, exposed):
+    """A few broad, folded leaves at the level of the grazed turf.
+
+    Use a local frame per blade. Width peaks beyond the middle, and
+    each blade has a slightly different bend, tilt and raised midrib.
+    """
+    green, height = np.zeros_like(exposed), np.zeros_like(exposed)
+    dy, dx = np.mgrid[-29:30, -29:30].reshape(2, -1)
+    x, y = dx.astype("f"), dy.astype("f")
+    for _ in range(24):
+        n = 32
+        origin = rng.integers(0, SIZE, (2, n))
+        j, i = np.repeat(origin, 6, axis=1)
+        phase = np.repeat(rng.uniform(-np.pi, np.pi, n), 6)
+        size = np.repeat(rng.uniform(.56, 1., n), 6)
+
+        def draw(lo, hi):
+            return rng.uniform(lo, hi, (n*6, 1)).astype("f")
+
+        angle = (phase+np.arange(n*6)%6*2.4)[:, None].astype("f")+draw(-.44, .44)
+        c, s = np.cos(angle), np.sin(angle)
+        length = size[:, None].astype("f")*draw(15., 27.)
+        t = np.clip((c*x+s*y)/length, .0, 1.)
+        curve = 4.*t*(1.-t)
+        width = draw(1.3, 2.9)*(.23+.87*curve)*(.55+.66*t)
+        v = c*y-s*x+draw(-2.3, 2.3)*curve
+        u = c*x+s*y
+        opacity = _smooth(.61+width-abs(v))*_smooth(u+.52)*_smooth(length-u+.52)
+        ridge = _smooth(1.18-abs(v))
+        strength = draw(.41, 1.)*(1.-.83*exposed[j, i, None])
+        gain = strength*opacity*(.81+.19*ridge+.11*curve)
+        lift = opacity*(.0012+.0027*curve+.0013*ridge)
+        k, p = np.nonzero(gain > .025)
+        rc = (j[k]+dy[p]) % SIZE, (i[k]+dx[p]) % SIZE
+        np.maximum.at(green, rc, gain[k, p])
+        np.maximum.at(height, rc, (lift*strength)[k, p])
+    return green, height
+
+
 def sward_material():
-    """Low grazed regrowth, darker runners and loose cut grass over roots."""
+    """Broken greensward with short crowns, wiry runners and dry blades."""
     rng = np.random.default_rng(13680512)
-    flow = _noise(rng, 26)
-    roots = _fibres(rng, 24000, 3, 14., .82, flow, twist=.34)
-    fresh = _fibres(rng, 53000, 4, 22., .91, flow)
-    spent = _fibres(rng, 23500, 2, 29., .71, flow, twist=.25)
-    soil = _noise(rng, 96)
-    clump = _noise(rng, 253)
-    leaf = _noise(rng, 590)
-    grit = _noise(rng, 1351)
-    # A raised rib of green growth, with flat brown stems pressed between.
-    live = fresh*(.91+.09*clump)
-    dry = spent*(1.-.64*fresh)
-    base = roots*(1.-.82*fresh)*(1.-.64*spent)
-    z = (.00176*soil+.0016*clump+.00082*leaf+.00048*grit+
-         .0031*live+.00187*dry+.00093*base)
+    bend = _noise(rng, 17)
+    flow = .98*bend+.47*_noise(rng, 53)
+    soil = _noise(rng, 91)
+    clump = _noise(rng, 244)
+    leaf = _noise(rng, 596)
+    grit = _noise(rng, 1341)
+    wash = _noise(rng, 26)
+    # Leave small windows onto darker soil. Retain pale broken stems and
+    # fine runners between groups of live blades, including at their toes.
+    earth = _smooth(.019+.76*wash+.73*soil+.51*clump+.19*leaf)
+    roots = _fibres(rng, 21500, 3, 15., .82, flow, twist=.31)
+    green = _fibres(rng, 38200, 4, 26., 1.05, flow, twist=.116)
+    spent = _fibres(rng, 14500, 3, 33., .95, flow, twist=.14)
+    broad, ridge = _rosettes(rng, earth)
+    fresh = green*(1.-.89*earth)*(.94+.12*clump)
+    dry = spent*(1.-.74*fresh)*(.83+.25*bend)
+    base = roots*(1.-.83*fresh)*(1.-.58*dry)
+    z = (.00332*soil+.00219*clump+.00073*leaf+.00056*grit-.00233*earth+
+         .0043*fresh+.00259*dry+.0015*base+ridge)
     maps = _normal_planes(z)
-    gain = .507*(.82+.135*soil+.19*clump+.133*leaf+.162*grit+.082*flow
-                 +.58*live+.77*dry-.4*base)
+    # Colours are separately compensated for the broad vertex tint. Wet
+    # earth and old runners stay warm, with cooler green at the crowns.
+    gain = .96+.141*soil+.154*clump+.099*leaf+.122*grit+.076*bend
     gains = []
-    for channel, green, stem, root in (
-            (0, -.14, .25, .19), (1, .11, .009, -.14), (2, -.09, -.053, -.10)):
-        tint = gain*(1.+green*live+stem*dry+root*base)
-        colour, mean = _plane(tint)
+    for channel, mat, soil_rgb, root, straw, blade, crown in (
+            (0, .374, .294, .251, .823, .425, .389),
+            (1, .391, .178, .154, .642, .724, .717),
+            (2, .358, .296, .244, .624, .29, .329)):
+        body = mat+(soil_rgb-mat)*earth
+        body += (root-body)*base
+        body += (straw-body)*dry
+        body += (blade-body)*fresh
+        body += (crown-body)*broad
+        maps[0, :, :, channel], mean = _plane(gain*body)
         gains.append(mean)
-        maps[0, :, :, channel] = colour
-    maps[2, :, :, 1] = _encode(.964+.041*grit-.128*live-.065*dry+.015*base)
+    maps[2, :, :, 1] = _encode(.963+.04*grit-.155*fresh-.073*dry+.013*base
+                              -.121*earth-.145*broad)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
 
