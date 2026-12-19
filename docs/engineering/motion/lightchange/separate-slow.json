@@ -1,0 +1,119 @@
+{
+  "device": "NVIDIA GeForce RTX 5080",
+  "driver": 2584739840,
+  "build": {
+    "sha256": "eee4602668f21638e1254089ce114a63daf3928ebe7acc240159e7d829062264",
+    "scene_sha256": [
+      "aec446526f05cee04527e42c6347c76a65c33dcbbd0dd2a2fbdbf48acc00413e",
+      "8eb71e72c95719ece205182c4c15fa54fe7e223c4e5df20c96fd9f6bda7f3074"
+    ]
+  },
+  "reference_exe": "7172c3f200c4a9a27cc6b02cd3788b747f74f0cd7f78368250fc0271f7bb7786",
+  "live_seeds": [
+    1,
+    1001,
+    2001
+  ],
+  "raw_sha256": "6a6dc10a918ad0effcf44572e393dc39c074aa3098ffde1cbeccde3df8e39564",
+  "depth": 12,
+  "resolution": [
+    192,
+    128
+  ],
+  "frames": 136,
+  "nee": 4,
+  "reference_spp": 4096,
+  "reference_seeds": [
+    10000,
+    30000
+  ],
+  "unique_states": 34,
+  "max_reference_mean_gap": 0.0004978556763716233,
+  "direct_seed": 50000,
+  "dark_floor": 0.01,
+  "swept_margins_m": {
+    "shutter_y": 0.27445018425352563,
+    "slider_z": 1.434000027179718,
+    "emitter_y": 2.484719739060924
+  },
+  "direct": [
+    {
+      "i": 0,
+      "coarse": 0.015317411643496296,
+      "fine": 0.015289964027705213,
+      "native": 0.015288658440113068,
+      "relative": -8.538853262044489e-05
+    },
+    {
+      "i": 45,
+      "coarse": 0.06314423775461732,
+      "fine": 0.06311910773731488,
+      "native": 0.06313035637140274,
+      "relative": 0.00017821281844906443
+    },
+    {
+      "i": 51,
+      "coarse": 0.14179746769820514,
+      "fine": 0.14179587232073318,
+      "native": 0.1418004184961319,
+      "relative": 3.206140858906197e-05
+    },
+    {
+      "i": 120,
+      "coarse": 0.008334524178397999,
+      "fine": 0.00831528428853749,
+      "native": 0.008328203111886978,
+      "relative": 0.0015536237729474416
+    },
+    {
+      "i": 143,
+      "coarse": 0.036384636632687956,
+      "fine": 0.03639328979666742,
+      "native": 0.036403268575668335,
+      "relative": 0.00027419282666297785
+    }
+  ],
+  "holds": {
+    "slow_east": {
+      "start": 111,
+      "samples_per_frame": 24576,
+      "target": 0.018424762412905693,
+      "estimated_ref_mae": 0.02444657954817941,
+      "bias_settle": 0,
+      "mae_settle": 0,
+      "bias_0": 0.08651938681024544,
+      "bias_4": 0.05115467581170512,
+      "bias_last": 0.01836221125375548,
+      "mae_0": 0.09099185997974664,
+      "mae_4": 0.060334993010442255,
+      "mae_last": 0.03606289273298164,
+      "signed_4": [
+        0.0502532487744885,
+        0.04911989578436278,
+        0.05115467581170512
+      ],
+      "history_at_step": [
+        12.664306640625,
+        12.658188819885254,
+        12.658382415771484
+      ]
+    }
+  },
+  "sweeps": {
+    "to_east_slow": {
+      "start": 16,
+      "frames": 96,
+      "measured_per_run": 16,
+      "mean_bias": 0.0609968324122404,
+      "max_abs_bias": 0.08651938681024544,
+      "mean_mae": 0.062095838148523784,
+      "mean_flicker": null
+    }
+  },
+  "band": null,
+  "checks": {
+    "direct": true,
+    "mean": true,
+    "absolute": true
+  }
+}
