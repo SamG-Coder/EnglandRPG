@@ -1,0 +1,82 @@
+{
+  "as": {
+    "blas_bytes": 14506752,
+    "blas_ms": 0.831488,
+    "tlas_bytes": 2048,
+    "tlas_ms": 0.022528,
+    "triangles": 234461,
+    "upload_ms": 0.843392,
+    "vertices": 202725
+  },
+  "batch": 1,
+  "capture_gpu_copy_ms": 2.2088,
+  "cpu_submit_wait_ms": {
+    "max": 5.3449,
+    "mean": 4.427417166666667,
+    "n": 600,
+    "p50": 4.3484,
+    "p95": 5.0126,
+    "p99": 5.0949
+  },
+  "device": "NVIDIA GeForce RTX 5080",
+  "driver_raw": 2584739840,
+  "elapsed_ms": 2656.5809,
+  "exposure_ev": 0.75,
+  "eye": [
+    0.0,
+    -10.812000274658203,
+    2.5899999141693115
+  ],
+  "forward": [
+    0.0,
+    0.9996647834777832,
+    -0.025888467207551003
+  ],
+  "fov": 50.0,
+  "gpu_resolve_ms": {
+    "max": 0.25456,
+    "mean": 0.03226490666666665,
+    "n": 600,
+    "p50": 0.02992,
+    "p95": 0.032416,
+    "p99": 0.0336
+  },
+  "gpu_trace_ms": {
+    "max": 5.108192,
+    "mean": 4.18512026666667,
+    "n": 600,
+    "p50": 4.114816,
+    "p95": 4.766208,
+    "p99": 4.852576
+  },
+  "height": 1080,
+  "init_after_device_ms": 225.3931,
+  "max_vertices": 12,
+  "mean_rgb": [
+    0.13742009818542894,
+    0.13562524710431273,
+    0.12341506443106724
+  ],
+  "memory": {
+    "buffer_bytes": 161004752,
+    "driver_device_local_bytes": [
+      {
+        "budget": 15947792384,
+        "usage": 252817408
+      }
+    ],
+    "peak_buffer_bytes": 219065552
+  },
+  "path_rays": 3123278118,
+  "power": 1.0,
+  "preview_filter": false,
+  "reinhard": false,
+  "samples": 600,
+  "scene": "fixtures/elder/V01.treegen",
+  "seed": 1,
+  "shadow_rays": 1919957114,
+  "timestamp_period_ns": 1.0,
+  "validation": true,
+  "warmup": 60,
+  "width": 1920
+}

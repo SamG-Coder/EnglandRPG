@@ -1,0 +1,39 @@
+{
+  "revision": "V01.2",
+  "commit": "5df8658d11978d37c63622b7d07b191880ef7ec1",
+  "catalogue": 1744,
+  "botanical": "Sambucus nigra",
+  "recipe": {
+    "species": "Black Elder",
+    "seed": 1368,
+    "resolution": 512,
+    "organDensity": 0,
+    "detail": "closeup",
+    "leafSize": 0.332,
+    "leafFold": 0.092,
+    "leafTwist": 0.235,
+    "leafCurl": 0.066,
+    "leafCup": 0.032,
+    "radius": 0.128,
+    "autumn": 0.065,
+    "trunkNoise": 0.12
+  },
+  "season": "September study, flowers suppressed, fruit unresolved",
+  "stats": {
+    "leaves": 12420,
+    "triangles": 234359
+  },
+  "bounds": {
+    "min": [
+      -2.1266942024230957,
+      0,
+      -2.5577239990234375
+    ],
+    "max": [
+      2.062242269515991,
+      4.706205368041992,
+      2.0701332092285156
+    ]
+  },
+  "sha256": "9bc378c500053c2d7ad747fcb5eae553c67d38d420efedf0347ae8c17e0bc2aa"
+}

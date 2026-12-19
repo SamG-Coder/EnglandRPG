@@ -67,6 +67,13 @@ impl Scene {
             cfg!(target_endian = "little"),
             "little endian data required"
         );
+        if path.extension().is_some_and(|e| e == "treegen") {
+            ensure!(
+                fs::metadata(path)?.len() <= 160 * 1024 * 1024,
+                "oversized TreeGen trial"
+            );
+            return crate::tree::read(&fs::read(path)?);
+        }
         let desc: Header = serde_json::from_slice(&fs::read(path).context("read scene header")?)?;
         ensure!(
             desc.version == 1
@@ -126,7 +133,9 @@ impl Scene {
                     && v.uv.is_finite()
                     && v.normal.truncate().length_squared() > 0.5
                     && v.color.min_element() >= 0.
-                    && (v.color.w == 1. || v.color.max_element() <= 1.)
+                    && (v.color.w == 1.
+                        || (v.color.w == 0.
+                            && v.color.max_element() <= if v.uv.z >= 0. { 2. } else { 1. }))
                     && (0.0..=1.0).contains(&v.normal.w)
                     && (0.0..=1.0).contains(&v.position.w)
                     && (0.0..=1.0).contains(&v.uv.w),
@@ -135,18 +144,56 @@ impl Scene {
             if v.uv.z != -1. {
                 let offset = v.uv.z as usize;
                 ensure!(
-                    v.uv.z >= 0. && v.uv.z.fract() == 0. && offset + 2 <= self.maps.len(),
+                    (0.0..=16777216.0).contains(&v.uv.z)
+                        && v.uv.z.fract() == 0.
+                        && offset + 2 <= self.maps.len(),
                     "map offset"
                 );
                 let (w, h) = (self.maps[offset] as usize, self.maps[offset + 1] as usize);
                 ensure!(
                     (1..=8192).contains(&w)
                         && (1..=8192).contains(&h)
-                        && offset + 2 + w * h <= self.maps.len(),
+                        && offset + 2 + 3 * w * h <= self.maps.len(),
                     "map range"
                 );
             }
         }
+        // A light hit and a sampled point must describe the same rectangle.
+        let [center, u, v, _] = self.light.map(|v| v.truncate());
+        let corners = [
+            center - u - v,
+            center + u - v,
+            center + u + v,
+            center - u + v,
+        ];
+        let mut panel = Vec::new();
+        for tri in self.indices.chunks_exact(3) {
+            let a = self.vertices[tri[0] as usize];
+            let mut mask = 0u8;
+            for &i in tri {
+                let b = self.vertices[i as usize];
+                ensure!(
+                    a.color.w == b.color.w && a.uv.z == b.uv.z && a.uv.w == b.uv.w,
+                    "mixed triangle material"
+                );
+                if a.color.w == 1. {
+                    ensure!(a.uv.z < 0., "textured emitter");
+                    let k = corners
+                        .iter()
+                        .position(|c| c.abs_diff_eq(b.position.truncate(), 1e-5))
+                        .context("emitter geometry differs from sampled panel")?;
+                    mask |= 1 << k;
+                }
+            }
+            if a.color.w == 1. {
+                panel.push(mask);
+            }
+        }
+        panel.sort_unstable();
+        ensure!(
+            panel == [7, 13] || panel == [11, 14],
+            "expected one rectangular emitter"
+        );
         Ok(())
     }
 }
@@ -161,6 +208,13 @@ mod tests {
         assert!(r.abs_diff_eq(Vec4::X, 1e-6));
         assert!(u.abs_diff_eq(Vec4::Z * 0.5, 1e-6));
         assert!(Camera::new(Vec3::ZERO, Vec3::Z, 30.).is_err());
+    }
+
+    #[test]
+    fn panel_must_match_sampling() {
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        s.light[0].x += 0.01;
+        assert!(s.validate().is_err());
     }
 
     #[test]

@@ -25,16 +25,32 @@ float sq(float x){return x*x;}
 float mis(float a,float b) {return 1./(1.+sq(b/max(a,1.e-24)));}
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
 uint corner(int tri,int k) {return indices[3*tri+k];}
-vec4 surfaceMap(int tri,vec3 b) {
-    vec4 a=verts[corner(tri,0)].tex;
-    if(a.z<0.)return vec4(1.);
-    vec2 uv=b.x*a.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
-    uint off=uint(a.z);
-    uvec2 size=uvec2(texels[off],texels[off+1]);
-    uvec2 xy=min(uvec2(fract(uv)*vec2(size)),size-1u);
-    vec4 t=unpackUnorm4x8(texels[off+2u+xy.y*size.x+xy.x]);
-    t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));
+// TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
+// Filter colour in linear space. Preserve alpha and all material data as-is.
+struct Footprint { uvec4 taps; vec2 f; uint stride; };
+Footprint footprint(vec4 uv) {
+    uint off=uint(uv.z);
+    ivec2 size=ivec2(texels[off],texels[off+1]);
+    vec2 p=(uv.w>0.?clamp(uv.xy,0.,1.):fract(uv.xy))*vec2(size)-.5;
+    ivec4 xy=ivec4(floor(p).xyxy)+ivec4(0,0,1,1);
+    xy=uv.w>0.?clamp(xy,ivec4(0),size.xyxy-1):(xy+size.xyxy)%size.xyxy;
+    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
+}
+vec4 fetchMap(uint i,bool colour) {
+    vec4 t=unpackUnorm4x8(texels[i]);
+    if(colour)t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));
     return t;
+}
+vec4 samplePlane(Footprint fp,uint layer,bool colour) {
+    uvec4 k=fp.taps+layer*fp.stride;
+    return mix(mix(fetchMap(k.x,colour),fetchMap(k.y,colour),fp.f.x),
+               mix(fetchMap(k.z,colour),fetchMap(k.w,colour),fp.f.x),fp.f.y);
+}
+bool covered(int tri,vec3 b) {
+    vec4 uv=verts[corner(tri,0)].tex;
+    if(uv.z<0. || uv.w==0.)return true;
+    uv.xy=b.x*uv.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
+    return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; vec3 b; };
 bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
@@ -46,7 +62,7 @@ bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
             int tri=rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
             vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(surfaceMap(tri,b).w>=.5)rayQueryConfirmIntersectionEXT(q);
+            if(covered(tri,b))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
@@ -126,7 +142,28 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         if(dot(n,ng)<0.)n=-n;
         if(dot(n,d)>-1.e-4)n=ng;
         vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
-        vec3 rho=tint.xyz*surfaceMap(h.tri,h.b).xyz;
+        vec3 rho=tint.xyz;
+        float roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+        if(a.tex.z>=0.){
+            vec4 uv=a.tex;
+            uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+            Footprint fp=footprint(uv);
+            rho=min(vec3(1.),rho*samplePlane(fp,0u,true).rgb);
+            roughness*=samplePlane(fp,2u,false).g;
+            vec3 tn=samplePlane(fp,1u,false).rgb*2.-1.;
+            vec2 st1=b.tex.xy-a.tex.xy, st2=c.tex.xy-a.tex.xy;
+            vec3 e1=b.p.xyz-a.p.xyz,e2=c.p.xyz-a.p.xyz;
+            float det=st1.x*st2.y-st1.y*st2.x;
+            vec3 du=(st2.y*e1-st1.y*e2)*sign(det);
+            vec3 dv=(st1.x*e2-st2.x*e1)*sign(det);
+            vec3 t=du-n*dot(n,du);
+            if(abs(det)>1e-12 && dot(t,t)>1e-20){
+                t=normalize(t);
+                vec3 bt=cross(n,t);
+                vec3 bumped=normalize(t*tn.x+bt*sign(dot(bt,dv))*tn.y+n*tn.z);
+                if(dot(bumped,ng)>.15 && dot(bumped,d)<-.01)n=bumped;
+            }
+        }
         if(level==0)recordGuide(i,initial,vec4(n,h.t),vec4(rho,tint.w));
         if(a.tint.w>.5){
             float cl=dot(ln,-d);
@@ -136,7 +173,6 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         vec3 pos=o+h.t*d;
         vec3 wo=-d;
         vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
-        float roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
         Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
         vec2 xy=random2()*2.-1.;
         vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;

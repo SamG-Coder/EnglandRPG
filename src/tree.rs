@@ -1,0 +1,228 @@
+//! TreeGen Studio 2.19.1. The first supported TGE1 profile is one full
+//! static tree with bark and cutout foliage. No engine runtime dependency.
+use crate::scene::{Camera, Scene, Vertex};
+use anyhow::{Context, Result, ensure};
+use glam::{Vec3, Vec4};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Manifest {
+    profile: String,
+    height: f32,
+    materials: Vec<Material>,
+    levels: Vec<Level>,
+}
+
+#[derive(Deserialize)]
+struct Material {
+    name: String,
+    maps: [Size; 3],
+    opacity: f32,
+}
+
+#[derive(Deserialize, PartialEq)]
+struct Size {
+    width: usize,
+    height: usize,
+}
+
+#[derive(Deserialize)]
+struct Level {
+    parts: Vec<Part>,
+}
+
+#[derive(Deserialize)]
+struct Part {
+    name: String,
+    n: usize,
+    i: usize,
+}
+
+struct Cursor<'a>(&'a [u8]);
+
+impl<'a> Cursor<'a> {
+    fn take(&mut self, count: usize) -> Result<&'a [u8]> {
+        let (chunk, remaining) = self
+            .0
+            .split_at_checked(count)
+            .context("truncated TGE1 chunk")?;
+        self.0 = remaining;
+        Ok(chunk)
+    }
+
+    fn word(&mut self) -> Result<u32> {
+        Ok(bytemuck::pod_read_unaligned(self.take(4)?))
+    }
+}
+
+fn vector(block: &[u8], i: usize) -> Vec3 {
+    bytemuck::pod_read_unaligned(&block[i * 12..i * 12 + 12])
+}
+
+fn z_up(v: Vec3) -> Vec3 {
+    Vec3::new(v.x, -v.z, v.y)
+}
+
+pub fn read(bytes: &[u8]) -> Result<Scene> {
+    let mut cursor = Cursor(bytes);
+    ensure!(cursor.take(4)? == b"TGE1", "unsupported TreeGen version");
+    let length = cursor.word()? as usize;
+    ensure!((1..=256 * 1024).contains(&length), "oversized header");
+    let m: Manifest = serde_json::from_slice(cursor.take(length)?)?;
+    ensure!(
+        m.profile == "full"
+            && (0.1..=80.).contains(&m.height)
+            && m.levels.len() == 1
+            && m.materials.len() == 2
+            && m.levels[0].parts.len() == 2,
+        "expected a single full bark and leaf level"
+    );
+    let mut maps = Vec::new();
+    let mut offsets = Vec::new();
+    for (mat, name) in m.materials.iter().zip(["bark", "leaf"]) {
+        let size = &mat.maps[0];
+        ensure!(
+            mat.name == name
+                && mat.opacity == 1.
+                && mat.maps.iter().all(|s| s == size)
+                && (1..=1024).contains(&size.width)
+                && (1..=1024).contains(&size.height),
+            "incompatible colour, normal or ORM maps"
+        );
+        let data = cursor.take(size.width * size.height * 12)?;
+        offsets.push(maps.len() as f32);
+        maps.extend([size.width as u32, size.height as u32]);
+        maps.extend(
+            data.chunks_exact(4)
+                .map(bytemuck::pod_read_unaligned::<u32>),
+        );
+    }
+
+    let mut vertices = Vec::new();
+    let mut indices = Vec::new();
+    let mut low = f32::INFINITY;
+    let mut high = f32::NEG_INFINITY;
+    for ((part, mat), offset) in m.levels[0].parts.iter().zip(&m.materials).zip(offsets) {
+        let leaf = mat.name == "leaf";
+        let count = part.n;
+        ensure!(
+            part.name == mat.name
+                && (3..=750_000).contains(&count)
+                && (3..=4_500_000).contains(&part.i)
+                && part.i.is_multiple_of(3),
+            "bad part counts"
+        );
+        let position = cursor.take(count * 12)?;
+        let normal = cursor.take(count * 12)?;
+        let tint = cursor.take(count * 12)?;
+        let uv = cursor.take(count * 8)?;
+        // Four packed wind bytes stay in the retained source for the animation trial.
+        let _wind = cursor.take(count * 4)?;
+        let triangles = cursor.take(part.i * 4)?;
+        let first = vertices.len() as u32;
+        for i in 0..count {
+            let p = z_up(vector(position, i));
+            let n = z_up(vector(normal, i));
+            let [u, v]: [f32; 2] = bytemuck::pod_read_unaligned(&uv[i * 8..i * 8 + 8]);
+            ensure!(
+                p.abs().max_element() < 200. && u.abs() < 1e4 && v.abs() < 1e4,
+                "bad coordinates"
+            );
+            low = low.min(p.z);
+            high = high.max(p.z);
+            vertices.push(Vertex {
+                position: p.extend(1.),
+                normal: n.extend(if leaf { 0.036 } else { 0.021 }),
+                color: vector(tint, i).extend(0.),
+                uv: Vec4::new(u, v, offset, if leaf { 0.26 } else { 0. }),
+            });
+        }
+        for i in triangles
+            .chunks_exact(4)
+            .map(bytemuck::pod_read_unaligned::<u32>)
+        {
+            ensure!((i as usize) < count, "invalid local index");
+            indices.push(first + i);
+        }
+    }
+    ensure!(
+        cursor.0.is_empty() && low.abs() < 0.001 && (high - low - m.height).abs() < 0.001,
+        "unexpected tree bounds or trailing bytes"
+    );
+
+    // A controlled, metre-scale sweep. The light is present in the BLAS,
+    // including when a reflection hits the sampled panel.
+    let h = m.height;
+    let centre = Vec3::new(-0.69, -0.62, 1.39) * h;
+    let u = Vec3::new(0.39, -0.44, 0.) * h;
+    let v = Vec3::new(-0.31, -0.28, -0.44) * h;
+    let power = Vec3::new(9.2, 9.1, 8.9);
+    let mut scene = Scene {
+        camera: Camera::new(Vec3::new(0., -2.3, 0.55) * h, Vec3::Z * h * 0.49, 29.5)?,
+        light: [centre, u, v, power].map(|v| v.extend(0.)),
+        vertices,
+        indices,
+        maps,
+    };
+    let floor = Vec3::new(0.32, 0.315, 0.30);
+    let mut y = -1.8;
+    let mut z = 0.;
+    for i in 0..=49 {
+        let angle = (i.min(48) as f32) * std::f32::consts::FRAC_PI_2 / 48.;
+        let next_y = 0.71 + 0.64 * angle.sin();
+        let next_z = if i == 49 {
+            3.
+        } else {
+            0.64 * (1. - angle.cos())
+        };
+        quad(
+            &mut scene,
+            Vec3::new(0., y + next_y, z + next_z) * (0.5 * h),
+            Vec3::X * (3. * h),
+            Vec3::new(0., next_y - y, next_z - z) * (0.5 * h),
+            floor,
+            false,
+        );
+        y = next_y;
+        z = next_z;
+    }
+    quad(&mut scene, centre, u, v, power, true);
+    scene.validate()?;
+    Ok(scene)
+}
+
+fn quad(scene: &mut Scene, c: Vec3, u: Vec3, v: Vec3, rgb: Vec3, emits: bool) {
+    let first = scene.vertices.len() as u32;
+    for p in [c - u - v, c + u - v, c + u + v, c - u + v] {
+        scene.vertices.push(Vertex {
+            position: p.extend(0.5),
+            normal: u.cross(v).normalize().extend(0.),
+            color: rgb.extend(if emits { 1. } else { 0. }),
+            uv: Vec4::new(0., 0., -1., 0.),
+        });
+    }
+    scene.indices.extend([0, 1, 2, 0, 2, 3].map(|x| x + first));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn full_elder_and_invalid_input() {
+        let mut b = std::fs::read("fixtures/elder/V01.treegen").unwrap();
+        let s = read(&b).unwrap();
+        assert_eq!(s.indices.len() / 3, 234_359 + 102);
+        assert_eq!(s.vertices.len(), 202_521 + 204);
+        assert_eq!(s.maps.len(), 2 * (2 + 3 * 512 * 512));
+        assert!(s.vertices[46_991].uv.w > 0.);
+        assert!(read(&b[..b.len() - 1]).is_err());
+        b[0] = 0;
+        assert!(read(&b).is_err());
+        b[0] = b'T';
+        let end = b.len();
+        b[end - 4..].fill(255);
+        assert!(read(&b).is_err());
+        b[4..8].fill(255);
+        assert!(read(&b).is_err());
+    }
+}

@@ -3,6 +3,7 @@ mod gpu;
 mod present;
 mod renderer;
 mod scene;
+mod tree;
 mod viewer;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -19,7 +20,8 @@ use std::{
 };
 
 const HELP: &str = "EnglandRPG | native Vulkan lighting studies
-englandrpg <scene.json> [--view | --output STEM]
+englandrpg <scene.json | V01.treegen> [--view | --output STEM]
+  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --filter --reinhard --validate --smoke-frames N
@@ -28,6 +30,7 @@ Camera: WASD travel, Q/E vertical, arrows or left drag look, R reset,
 
 struct Options {
     path: PathBuf,
+    camera: Option<scene::Camera>,
     output: Option<PathBuf>,
     width: u32,
     height: u32,
@@ -46,6 +49,7 @@ impl Options {
         let path = args.next().context(HELP)?.into();
         let mut s = Self {
             path,
+            camera: None,
             output: None,
             width: 0,
             height: 0,
@@ -73,6 +77,21 @@ impl Options {
             };
             match name.as_str() {
                 "--view" => view = true,
+                "--camera" => {
+                    let triple = |s: String| -> Result<glam::Vec3> {
+                        let xyz = s
+                            .split(',')
+                            .map(str::parse::<f32>)
+                            .collect::<Result<Vec<_>, _>>()?;
+                        ensure!(xyz.len() == 3, "expected comma-separated coordinates");
+                        Ok(glam::Vec3::from_slice(&xyz))
+                    };
+                    s.camera = Some(scene::Camera::new(
+                        triple(next()?)?,
+                        triple(next()?)?,
+                        next()?.parse()?,
+                    )?);
+                }
                 "--output" => s.output = Some(next()?.into()),
                 "--width" => s.width = next()?.parse()?,
                 "--height" => s.height = next()?.parse()?,
@@ -127,7 +146,17 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     let report_path = stem.with_extension("json");
-    if report_path.exists() {
+    for extension in ["json", "png", "pfm"] {
+        let target = stem.with_extension(extension);
+        ensure!(!target.is_symlink(), "refusing to follow a capture symlink");
+        if target.try_exists()? {
+            ensure!(
+                report_path.try_exists()? && target.is_file(),
+                "choose a fresh stem, found an unrelated file"
+            );
+        }
+    }
+    if report_path.try_exists()? {
         ensure!(
             report_path.canonicalize()? != o.path.canonicalize()?,
             "choose an output distinct from scene"
@@ -190,6 +219,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     writer.finish()?;
     let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
         "scene":o.path,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
+        "eye":scene.camera.eye.to_array(),"forward":scene.camera.forward.to_array(),"fov":scene.camera.fov,
         "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
         "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,
@@ -212,7 +242,10 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let o = Options::parse()?;
-    let scene = Scene::load(&o.path)?;
+    let mut scene = Scene::load(&o.path)?;
+    if let Some(camera) = o.camera {
+        scene.camera = camera;
+    }
     if let Some(stem) = o.output.clone() {
         capture(&o, &scene, stem)?;
     } else {
