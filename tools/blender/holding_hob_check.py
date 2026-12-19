@@ -13,12 +13,37 @@ from holding_build_check import require,topology
 from holding_manor_check import charts,cut_ends
 from holding_rick_check import pieces
 from holding_craft_maps import CHAR
+from holding_yard_surface import END,BARK
+
+
+def clean_ends(obj):
+    """A twig may rest on a split but must not pierce its cut face."""
+    data=obj.data
+    p=array(data.vertices,"co",3)
+    f=array(data.loop_triangles,"vertices",3,np.int32)
+    tags=array(data.attributes["holding_surface"].data,"vector",3)[:,2]
+    if not np.any(tags==CHAR):
+        return
+    # Both the twigs and billets have END chart caps. The latter alone
+    # share a seam with the charred body of the split log.
+    _,duplicate=np.unique(p,axis=0,return_inverse=True)
+    duplicate=duplicate.ravel()
+    body=np.isin(duplicate,duplicate[tags==CHAR])
+    caps=f[(tags[f]==END).all(axis=1)]
+    wood=body[caps].any(axis=1)
+    sticks=np.vstack((f[(tags[f]==BARK).all(axis=1)],caps[~wood]))
+    require(wood.any() and len(sticks)>0,"burned stock or brush absent")
+    ends=BVHTree.FromPolygons(p.tolist(),caps[wood].tolist(),all_triangles=True)
+    twigs=BVHTree.FromPolygons(p.tolist(),sticks.tolist(),all_triangles=True)
+    require(not ends.overlap(twigs),"brush pierces a split end")
 
 
 def contacts(scene):
     """Weld exact seam duplicates, then test each solid and its contacts."""
     parts=[]
     for obj in scene.objects:
+        if obj.name.endswith("brush ends"):
+            clean_ends(obj)
         for i,(xyz,tri) in enumerate(pieces(obj)):
             p=xyz.astype(float)-xyz[0]
             a,b,c=p[tri].transpose(1,0,2)
