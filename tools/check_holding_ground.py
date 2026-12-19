@@ -23,9 +23,9 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def topology(g):
+def topology(g, limit=500_000):
     points, triangles = g.xyz, g.triangles
-    require(len(triangles) <= 500_000 and np.isfinite(points).all(), "unexpected terrain payload")
+    require(len(triangles) <= limit and np.isfinite(points).all(), "unexpected terrain payload")
     F = triangles.astype(np.int64)
     require(F.min() == 0 and F.max() == len(points)-1, "invalid terrain indices")
     p = points[F].astype(float)
@@ -100,6 +100,9 @@ def access(g):
         require(cover.shape == (37, 89) and np.max(cover) < 1.e-6,
                 f"wild vegetation in work area at {x0}, {y0}")
     require(0. <= g._cover.min() and g._cover.max() == 1., "invalid cover interval")
+    require(g.sward.shape == (len(g.xyz),) and (g.sward >= 0.).all() and
+            (g.sward <= 1.).all(), "invalid root mat weights")
+    require(g.lane_x(np.linspace(-19.6, -12.15, 100)).min() > 2., "lane runs into the south wall")
     for x, y0, y1 in [(-7.35, 13., 9.7), (-12., 6.5, 9.7), (-12., 2., 0.),
                       (-11.10, -7., -10.3), (-7.75, 33., 29.7)]:
         y = np.linspace(y0, y1, 151)
@@ -117,6 +120,8 @@ def access(g):
     spacing = np.median(across[east]-across[west])
     depth = np.median(np.take_along_axis(depth, np.column_stack((west, east)), 1))
     require(1.46 < spacing < 1.54 and .023 < depth < .06, "wheel beds lost")
+    mask = g._lookup(g.lane_x(y)[:, None]+across, y[:, None], g.sward)
+    require(np.quantile(mask, .99) < .01, "root mat over wheel beds")
     print(f"Median wheel bed spacing {spacing:.3f} m, median depth below chord {depth*1000:.1f} mm")
 
 
@@ -159,26 +164,44 @@ def exported(g, path):
     tri = t[start:start+data["parts"][first]["triangles"]]-sl.start
     require(np.array_equal(a[:, :3], g.xyz) and np.array_equal(tri, g.triangles),
             "ground geometry differs from generator")
-    require(np.all(a[:, [11, 14, 15]] == 0.), "invalid ground material flags")
+    dual = data.get("sward", False)
+    require(np.all(a[:, [11, 14]] == 0.) and
+            np.array_equal(a[:, 15], -1.-g.sward if dual else np.zeros(len(a))),
+            "invalid ground material flags")
     uv = a[tri, 12:14]
     p, q = uv[:, 1]-uv[:, 0], uv[:, 2]-uv[:, 0]
     require(np.all(p[:, 0]*q[:, 1] > p[:, 1]*q[:, 0]), "folded terrain UVs")
     record = 8+12*SIZE*SIZE
     path = path.with_suffix(".maps")
-    with path.open("rb") as f:
-        require(f.read(8) == struct.pack("<II", SIZE, SIZE), "wrong ground map header")
-        f.seek(0)
-        digest = sha256(f.read(record)).hexdigest()
-    maps = np.memmap(path, "u1", "r", offset=8, shape=(3, SIZE, SIZE, 4))
-    require(np.all(maps[:, :, :, 3] == 255), "unintended cutout on soil")
-    slope = maps[1, :, :, :3].astype("f")*(2./255.)-1.
-    require(np.min(slope[:, :, 2]) > .77 and np.max(abs(np.linalg.norm(slope, axis=2)-1)) < .007,
-            "invalid tangent normal")
-    colour = maps[0, :, :, :3].astype("f")/255.
-    colour = np.where(colour <= .04045, colour/12.92, ((colour+.055)/1.055)**2.4)
-    mean = np.mean(colour, axis=(0, 1), dtype=float)
+    digest = sha256()
+    means, roughness = [], []
+    for i in range(2 if dual else 1):
+        with path.open("rb") as f:
+            f.seek(record*i)
+            payload = f.read(record)
+        require(len(payload) == record and payload[:8] == struct.pack("<II", SIZE, SIZE),
+                "wrong ground map header")
+        digest.update(payload)
+        print("Sward" if i else "Soil", "record SHA-256", sha256(payload).hexdigest())
+        maps = np.frombuffer(payload, "u1", offset=8).reshape(3, SIZE, SIZE, 4)
+        require(np.all(maps[:, :, :, 3] == 255), "unintended cutout on ground")
+        slope = maps[1, :, :, :3].astype("f")*(2./255.)-1.
+        require(np.min(slope[:, :, 2]) > .77 and np.max(abs(np.linalg.norm(slope, axis=2)-1)) < .007,
+                "invalid tangent normal")
+        colour = maps[0, :, :, :3].astype("f")/255.
+        colour = np.where(colour <= .04045, colour/12.92, ((colour+.055)/1.055)**2.4)
+        means.append(np.mean(colour, axis=(0, 1), dtype=float))
+        roughness.append(float(np.mean(maps[2, :, :, 1]))/255.)
+    mean, rough = means[0], roughness[0]
+    if dual:
+        require(np.linalg.norm(means[0]-means[1]) > .01, "indistinguishable soil and turf")
+        w = -1.-a[:, 15]
+        mean = mean+(means[1]-mean)*w[:, None]
+        rough = rough+(roughness[1]-rough)*w
     require(np.max(abs(a[:, 8:11]*mean-g.surface[:, :3])) < 1.e-5, "altered linear diffuse mean")
-    print(f"Ground map SHA-256 {digest}, following word {record//4:,}")
+    require(np.max(abs(a[:, 3]-np.minimum(1., g.surface[:, 4]/rough))) < 2.e-6,
+            "altered roughness")
+    print(f"Ground map SHA-256 {digest.hexdigest()}, following word {len(means)*record//4:,}")
 
 
 def main():

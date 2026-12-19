@@ -64,6 +64,11 @@ def _noise(x, y, scale, seed):
                 _mix(_FIELD[i, l], _FIELD[k, l], f), g)
 
 
+def _streak(across, along, seed):
+    # Undo the field rotation for wear aligned to a wheel or a hoof.
+    return _noise(.8*across-.6*along, .6*across+.8*along, 1., seed)
+
+
 def _box(x, y, bounds):
     x0, x1, y0, y1 = bounds[:4]
     dx = np.maximum(x0-x, x-x1)
@@ -198,7 +203,7 @@ class Ground:
             self.levels.append(ring)
         self.triangles = np.concatenate(faces)
         x, y = np.concatenate(points).T
-        z, self._cover, self.surface = self._shape(x, y)
+        z, self._cover, self.surface, self.sward = self._shape(x, y)
         # The exported positions are floats. Placement interpolates those
         # same heights so that narrow sills and grass roots meet the surface.
         self.xyz = np.column_stack((x, y, z)).astype(np.float32)
@@ -207,7 +212,9 @@ class Ground:
     def lane_x(y):
         """Centre of the lane in metres east, parameterised by metres north."""
         t = np.asarray(y, dtype=float)-9.7
-        bend = _smooth(12., 45., abs(t))*(.145*t+.95*np.sin(t/11.))
+        # Keep the bend in the frontage clear of the southern yard wall.
+        curve = np.where(t < 0., _smooth(29., 54., -t), _smooth(12., 45., t))
+        bend = curve*(.145*t+.95*np.sin(t/11.))
         return 2.5+.19*np.sin(t/4.8)+.052*np.sin(t/1.83)+bend
 
     def _lookup(self, x, y, field):
@@ -245,6 +252,7 @@ class Ground:
         z = _mix(z, local, .79*occupied)
 
         # Grazed turf, humps and worked soil live at different spatial scales.
+        pasture = _noise(x, y, 37.5, 11)
         patch = _noise(x, y, 5.4, 2)
         hummock = _noise(x, y, 1.37, 7)
         scuff = _noise(x+.085*hummock, y, .37, 16)
@@ -265,17 +273,22 @@ class Ground:
         t = y-9.7
         gate = self.gate_z+.03125*t+.0000625*t*t
         road = _mix(road, gate-.174, _strip(t, 21., 43.))
-        track = d-.071*np.sin(.91*y)-.032*np.sin(2.34*y+.83)
+        track = d-.057*np.sin(.91*y)-.023*np.sin(2.34*y+.83)-.012*hummock
         gauge = 1.5+.047*np.sin(.33*y-1.3)
-        rut = _bell(abs(track)-.5*gauge, .115+.024*hummock)
-        tread = _strip(abs(track)-.5*gauge, .094, .29)
+        gap = abs(track)-.5*gauge
+        streak = _streak(track*9., y*.84, 4)
+        scrape = _streak(track*14.+.18*streak, y*3.2, 13)
+        rut = _bell(gap, .125+.013*hummock+.010*scrape)
+        tread = _bell(gap, .208+.034*streak)
+        rolled = _bell(abs(gap)-.191, .074+.014*scuff)
+        hooves = _bell(track-.061*hummock, .274)
         bed = _strip(d+.082*scuff, 1.18, 1.86)*longitudinal
         gutter = _bell(d-1.76-.05*hummock, .29)*longitudinal
         verge = _bell(abs(d)-2.13, .51)*longitudinal
         lane = (road-.042*d-.017*np.minimum(d*d, 5.)+.054*verge
-                -.055*gutter-.014*_bell(track, .33)
-                -(.046+.010*hummock+.009*scuff)*rut
-                +.011*scuff+.007*crumb+.003*grit)
+                -.055*gutter-.016*hooves
+                -(.045+.008*hummock+.006*scrape)*rut-.014*tread+.011*rolled
+                +.008*scuff+.004*crumb+.002*grit+.003*scrape)
         z = _mix(z, lane, longitudinal*_strip(d, 1.92, 4.55))
 
         # Short parallel passages reach the croft without crossing a building.
@@ -355,31 +368,43 @@ class Ground:
             z = _mix(z, zz, use)
 
         worn = np.maximum.reduce((worn, apron, floor_area, foot))
+        # Keep the parked cart's actual support points. Wear on its turn
+        # towards the gate affects the soil and root mat only.
+        pull = y-(-13.64+3.34*_smooth(-7.4, -2.5, x))
+        parked = _bell(abs(pull)-.75, .173)*_smooth(-9.15, -8.62, x)*_smooth(-1.4, -2.4, x)
+        turn = _smooth(.88, -.13, _box(x, y, (-10.3, -5.5, -14.8, -12.3))+.23*scuff)
+        worn = np.maximum.reduce((worn, .85*turn, parked))
+        wheel = np.maximum(wheel, parked)
         cover = np.clip((1.-worn)*(.88+.12*patch+.24*hummock+.23*scuff+.13*crumb), 0., 1.)
-        # Dry chalk shows in discontinuous scars, especially where the
-        # passing wheels and the downhill shoulder have broken through soil.
-        dry = _smooth(-.61, .76, .70*patch+.52*hummock+.26*scuff)
+        # Local scuffs run with the direction of passage, with a darker
+        # pressed centre and two lightly thrown-up chalk lips to either side.
+        dry = _smooth(-.91, .97, .52*pasture+.25*patch+.27*hummock+.13*scuff)
         fine = _smooth(.18, .81, .68*crumb+.52*grit+.33*scuff)
-        scar = _smooth(-.39, .57, .76*scuff+.53*crumb+.28*hummock)
-        lime = np.clip((.39+.50*scar+.31*fine)*bed+.34*verge*scar+
-                       (.25*compact+.23*foot+.12*yard)*scar+.28*apron*fine, 0., 1.)
-        damp = np.clip((.71*rut*bed+.39*gutter+.34*wheel+.15*inlet)*
-                       (1.-.54*dry+.34*hummock), 0., 1.)
-        turf = _tint((.055, .097, .025), (.208, .175, .061), dry)
-        turf = _tint(turf, (.097, .131, .032), _smooth(-.44, .58, scuff)*.53)
-        soil = _tint((.109, .065, .036), (.245, .166, .092), dry)
-        soil = _tint(soil, (.454, .392, .281), lime)
-        soil = _tint(soil, (.079, .045, .027), damp)
+        scar = _streak((y-.1*hummock)*9., x*1.46, 14)
+        lime = np.clip((.39+.12*streak+.076*scrape+.063*hummock+.035*grit+
+                        .28*rolled-.14*tread-.16*hooves)*bed+
+                       (.13+.103*scar+.039*crumb)*compact*(1.-bed)+
+                       .085*verge+.049*foot+.064*yard+.09*apron*fine, 0., 1.)
+        pressed = np.clip((.78*rut+.21*tread+.12*hooves)*bed+
+                          .35*gutter+.49*wheel+.15*inlet, 0., 1.)
+        damp = np.clip((.33*rut*bed+.23*gutter+.155*wheel+.11*inlet)*
+                       (.85-.23*dry+.22*hummock+.10*scrape), 0., 1.)
+        turf = _tint((.068, .107, .029), (.163, .151, .049), dry)
+        turf = _tint(turf, (.088, .126, .031), .21+.14*scuff)
+        soil = _tint((.147, .101, .060), (.235, .170, .104), dry)
+        soil = _tint(soil, (.353, .298, .209), lime)
+        soil = _tint(soil, (.114, .080, .047), pressed)
+        soil = _tint(soil, (.081, .052, .031), damp)
         soil = _tint(soil, (.137, .079, .040), garden*.84)
         interior = _tint((.161, .101, .058), (.313, .230, .139),
                          _smooth(-.69, .70, .62*hummock+.48*scuff+.18*crumb))
         soil = _tint(soil, interior, floor_area)
         colour = _tint(soil, turf, 1.-worn)
-        colour *= (1.+.086*patch+.097*hummock+.14*scuff+.22*crumb+.188*grit+.16*fine)[:, None]
-        gloss = .008+.009*worn+.022*damp+.004*compact
-        rough = .845-.132*worn-.165*damp+.071*crumb+.038*scuff
+        colour *= (1.+.026*patch+.035*hummock+.046*scuff+.072*crumb+.061*grit+.061*fine)[:, None]
+        gloss = .008+.009*worn+.022*damp+.004*compact+.007*pressed
+        rough = .845-.119*worn-.083*pressed-.165*damp+.046*crumb+.024*scuff
         surface = np.column_stack((np.clip(colour, .006, .85), gloss, np.clip(rough, .35, .955)))
-        return z, cover, surface.astype(np.float32)
+        return z, cover, surface.astype(np.float32), (1.-worn).astype(np.float32)
 
     def make(self):
         from aperture_craft import Group

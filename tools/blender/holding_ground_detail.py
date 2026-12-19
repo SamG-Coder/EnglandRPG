@@ -1,8 +1,9 @@
-"""Pack an opaque, repeating ground material after the BlenderCLI export.
+"""Pack opaque, repeating ground materials after the BlenderCLI export.
 
 Broad colour, compaction and slope are already present in the indexed ground.
-The three V01 planes add millimetre relief and mineral variation. They contain
-no camera, shadow, irradiance or occlusion data.
+Each V01 record adds millimetre relief and variation. Passing the generated
+ground also packs a second, contiguous turf record. Neither contains camera,
+shadow, irradiance or occlusion data.
 """
 from hashlib import sha256
 from pathlib import Path
@@ -117,17 +118,7 @@ def _plane(channel):
     return srgb, mean
 
 
-def material():
-    rng = np.random.default_rng(13680903)
-    patch = _noise(rng, 21)
-    chalk, flint, straw, z = _inclusions(rng, patch)
-    clod = _noise(rng, 81)
-    fines = _noise(rng, 231)
-    grit = _noise(rng, 527)
-    sand = _noise(rng, 1193)
-    # Small, unevenly broken crumbs over a granular matrix. Heights are in m.
-    z += .00114*clod+.00104*fines+.00082*grit+.00059*sand
-    z += .00086*_smooth((.67*fines+.68*grit+.28*sand-.28)*2.9)
+def _normal_planes(z):
     maps = np.full((3, SIZE, SIZE, 4), 255, "u1")
     # Periodic central differences, with +V north in the texture frame.
     du = (np.roll(z, 1, 1)-np.roll(z, -1, 1))/(2.*PITCH)
@@ -138,8 +129,24 @@ def material():
     inv = 1./np.sqrt(1.+du*du+dv*dv)
     for i, component in enumerate((du*inv, dv*inv, inv)):
         maps[1, :, :, i] = _encode(.5+.5*component)
-    gain = (1.+.084*patch+.14*clod+.132*fines+.13*grit+.175*sand
-            +.53*chalk-.46*flint+.32*straw)
+    return maps
+
+
+def material():
+    """Crushed chalk, occasional flint and short fibres in packed soil."""
+    rng = np.random.default_rng(13680903)
+    patch = _noise(rng, 21)
+    chalk, flint, straw, z = _inclusions(rng, patch)
+    clod = _noise(rng, 81)
+    fines = _noise(rng, 231)
+    grit = _noise(rng, 527)
+    sand = _noise(rng, 1193)
+    # Small, unevenly broken crumbs over a granular matrix. Heights are in m.
+    z += .00091*clod+.00094*fines+.00076*grit+.00058*sand
+    z += .00076*_smooth((.67*fines+.68*grit+.28*sand-.28)*2.9)
+    maps = _normal_planes(z)
+    gain = (1.+.032*patch+.083*clod+.102*fines+.119*grit+.169*sand
+            +.46*chalk-.39*flint+.27*straw)
     gains = []
     for channel, mineral, stem in ((0, -.045, .105), (1, .006, .024), (2, .104, -.21)):
         tint = .612*gain*(1.+mineral*(chalk+.27*patch)+stem*straw)
@@ -147,6 +154,77 @@ def material():
         gains.append(mean)
         maps[0, :, :, channel] = colour
     maps[2, :, :, 1] = _encode(.944+.072*sand-.119*chalk-.19*flint-.07*straw)
+    maps[2, :, :, 2] = 0
+    return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
+
+
+def _fibres(rng, clusters, leaves, length, width, flow, *, twist=.19):
+    """Rasterise tufts of curved, tapering blades on a seamless torus.
+
+    Walk each blade in subtexel steps. Four samples around the centreline
+    give thin tips without the area cost of diagonal bounding boxes.
+    """
+    tile = np.zeros(SIZE*SIZE, "f")
+    t = np.linspace(0., 1., 1+int(1.38*length), dtype="f")
+    bend = 4.*t*(1.-t)
+    taper = (1.-.66*t**2)*(.74+.26*_smooth(5.*t))
+    for first in range(0, clusters, 768):
+        n = min(clusters-first, 768)
+        i, j = rng.integers(0, SIZE, (2, n))
+
+        def draw(lo, hi):
+            return rng.uniform(lo, hi, (n*leaves, 1)).astype("f")
+
+        # Neighbouring stems tend to travel together. Each crown has a
+        # different opening angle and each tip departs from that bearing.
+        direction = flow[j, i]*2.08+rng.uniform(-1.87, 1.87, n).astype("f")
+        angle = np.repeat(direction, leaves)[:, None]+draw(-1.12, 1.12)
+        c, s = np.cos(angle), np.sin(angle)
+        size = length*draw(.37, 1.)
+        u, v = size*t, size*draw(-twist, twist)*bend
+        x = np.repeat(i, leaves).astype("f")[:, None]+draw(-1.8, 1.8)+u*c-v*s
+        y = np.repeat(j, leaves).astype("f")[:, None]+draw(-1.8, 1.8)+u*s+v*c
+        a, b = np.floor(x).astype("i4"), np.floor(y).astype("i4")
+        x -= a.astype("f")
+        y -= b.astype("f")
+        radius = width*draw(.56, 1.)*taper+.54
+        amount = draw(.37, 1.)*(.78+.22*t)
+        for dx, dy in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            d = np.sqrt((x-dx)**2+(y-dy)**2)
+            weight = amount*_smooth((radius-d)*1.46)
+            index = ((b+dy) % SIZE)*SIZE+(a+dx) % SIZE
+            np.maximum.at(tile, index, weight)
+    return tile.reshape((SIZE, SIZE))
+
+
+def sward_material():
+    """Low grazed regrowth, darker runners and loose cut grass over roots."""
+    rng = np.random.default_rng(13680512)
+    flow = _noise(rng, 26)
+    roots = _fibres(rng, 24000, 3, 14., .82, flow, twist=.34)
+    fresh = _fibres(rng, 53000, 4, 22., .91, flow)
+    spent = _fibres(rng, 23500, 2, 29., .71, flow, twist=.25)
+    soil = _noise(rng, 96)
+    clump = _noise(rng, 253)
+    leaf = _noise(rng, 590)
+    grit = _noise(rng, 1351)
+    # A raised rib of green growth, with flat brown stems pressed between.
+    live = fresh*(.91+.09*clump)
+    dry = spent*(1.-.64*fresh)
+    base = roots*(1.-.82*fresh)*(1.-.64*spent)
+    z = (.00107*soil+.00125*clump+.00076*leaf+.00048*grit+
+         .00256*live+.00166*dry+.00073*base)
+    maps = _normal_planes(z)
+    gain = .546*(.84+.067*soil+.116*clump+.133*leaf+.162*grit
+                 +.46*live+.61*dry-.36*base)
+    gains = []
+    for channel, green, stem, root in (
+            (0, -.14, .25, .19), (1, .11, .009, -.14), (2, -.09, -.053, -.10)):
+        tint = gain*(1.+green*live+stem*dry+root*base)
+        colour, mean = _plane(tint)
+        gains.append(mean)
+        maps[0, :, :, channel] = colour
+    maps[2, :, :, 1] = _encode(.964+.041*grit-.128*live-.065*dry+.015*base)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
 
@@ -172,8 +250,8 @@ def _target(data, triangles):
     return slice(int(used[0]), int(used[-1])+1)
 
 
-def apply(path, data):
-    """Modify only the ground's material fields and emit its V01 sidecar."""
+def apply(path, data, ground=None):
+    """Write the native V01 records. Omit ground for a single soil record."""
     stem = Path(path)
     mesh = stem.with_suffix(".bin")
     target = stem.with_suffix(".maps")
@@ -196,6 +274,17 @@ def apply(path, data):
     u = (.8*x+.6*y+.061*np.sin(.87*x+.42*y)+.074*np.sin(.36*y))/PERIOD
     w = (.8*y-.6*x+.054*np.sin(.99*y-.35*x)+.082*np.cos(.43*x))/PERIOD
     maps, mean, rough = material()
+    paired = ground is not None
+    if paired:
+        weight = np.asarray(ground.sward, "f")
+        if (len(weight) != len(v) or not np.array_equal(ground.xyz, v[:, :3])
+                or not np.all((weight >= 0.) & (weight <= 1.))):
+            raise ValueError("Ground material weights must belong to this mesh")
+        turf, mean2, rough2 = sward_material()
+        # The tint and roughness modulate the sampled mixture at a point.
+        # Compensate them for the mean values of that same mixture.
+        mean = mean+(mean2-mean)*weight[:, None]
+        rough = rough+(rough2-rough)*weight
     compensated = v[:, 8:11]/mean
     if np.min(compensated) < 0. or np.max(compensated) > 2.:
         raise ValueError("Compensated ground colour outside the native range")
@@ -205,6 +294,18 @@ def apply(path, data):
     with target.open("wb") as f:
         f.write(header)
         f.write(maps)
+        if paired:
+            # Consecutive records. The shader derives the second word offset
+            # from the first header. No alignment padding belongs in between.
+            f.write(header)
+            f.write(turf)
+            digest.update(header)
+            digest.update(turf)
+    if paired:
+        # A strictly negative tag keeps both materials opaque. The signed
+        # weight interpolates across the existing mesh without split seams.
+        v[:, 15] = -1.-weight
+        data["sward"] = True
     v[:, 12], v[:, 13], v[:, 14] = u, w, 0.
     v[:, 8:11] = compensated
     v[:, 3] = np.minimum(1., v[:, 3]/rough)
