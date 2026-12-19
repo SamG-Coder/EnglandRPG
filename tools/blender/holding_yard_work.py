@@ -3,7 +3,7 @@ import numpy as np
 
 import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
-from aperture_craft import TAU, basis, colour, cos, ring, sin, timber
+from aperture_craft import TAU, basis, colour, cos, ramp, ring, sin, timber
 from holding_yard_forms import (IRON, OAK, PALE, RIND, RUST, STRAW, UP, X, Y,
                                 cut_pole, foot, lump, rectangle, rod, stem, wrap)
 
@@ -156,46 +156,99 @@ def rake(ground, boxes):
     return g.object()
 
 
-def bundle(g, p, q, key, rng, stalks=66):
-    """A bound mass of straw with distinct loose stalks and ears against the sky."""
+def grain_ear(g, p, q, tint, key, hint):
+    """A slightly bent ear. Alternating groups of kernels lie along the rachis."""
+    length, axis, across, along = basis(q-p, hint)
+    t = np.linspace(0., 1., 19)[:, None]
+    a = TAU*np.arange(8)/8.
+    turn = 1.07*a+.34*key
+    centre = p+axis*(t*length)+.004*sin(2.9*t)*across
+    shape = .17+.84*ramp(t, .0, .122)*ramp(t, 1., .715)
+    rows = cos(turn*2.+np.pi*t*16.)
+    grooved = .87+.21*rows+.112*cos(turn*4.+t*3.)
+    radius = .0055*shape*grooved
+    xyz = centre[:, None]+radius[:, :, None]*(cos(a)[:, None]*across+sin(a)[:, None]*along)
+    shade = (.926+.184*rows+.161*sin(3.*a+t*33.))*(.849+.226*t)
+    g.grid(xyz, colour(tint, shade), .014, .817, around=True, caps=True)
+    if key%3 == 0:
+        awn = q+.034*axis+.007*along
+        stem(g, [centre[-3], q, awn], [.00093, .0007, .00039],
+             tint*.924, sides=8, key=key, hint=hint)
+
+
+def cut_straw(g, p, axis, x, y, key):
+    """A few projecting straw ends stand proud of the cut face, mostly near its rim."""
+    rng = np.random.default_rng(7641+key)
+    for j in range(69):
+        a = 2.399963*j+rng.uniform(-.084, .091)
+        distance = rng.uniform(.124, .183) if j%2 else np.sqrt(rng.random())*.151
+        outward = x*cos(a)+y*sin(a)
+        radial = distance*outward
+        if radial[2] < -.124:
+            continue
+        # Start inside the envelope so the split ends cannot detach.
+        q = p+radial-axis*rng.uniform(.049, .102)
+        r = rng.uniform(.00127, .00319)
+        start = p+.719*radial+.083*axis
+        mid = p+.918*radial+axis*rng.uniform(-.006, .009)
+        tint = STRAW*rng.uniform(.53, 1.259)
+        stem(g, [start, mid, q], [r*1.052, r, r*.829], tint, sides=8,
+             key=j, hint=x*sin(a)-y*cos(a))
+
+
+def bundle(g, p, q, key, rng, stalks=52, exposed=False):
+    """Compress the waist under the band. Model outer fibres and the visible ends."""
     length, axis, x, y = basis(q-p)
-    a = np.arange(22)*TAU/22.
-    t = np.array([0., .034, .132, .29, .46, .522, .582, .722, .843, .904])
-    width = np.array([.18, .17, .161, .145, .121, .103, .113, .142, .126, .088])
-    wiggle = .04*sin(6*a+key)+.066*cos(a*5+key+t[:, None])
+    sides = 42 if exposed else 32
+    a = np.arange(sides)*TAU/sides
+    t = np.array([0., .063, .143, .29, .46, .522, .582, .722, .843, .893, .927])
+    width = np.array([.18, .174, .161, .145, .121, .107, .114, .142, .126, .087, .036])
+    wiggle = .056*sin(6*a+key)+.061*cos(a*5+key+t[:, None])+.03*sin(a*12+key)
     shift = (.026*sin(t*np.pi+key)-.026*sin(key))[:, None]*x
     centre = p+axis*(t*length)[:, None]+shift
     radial = x*cos(a)[:, None]+y*sin(a)[:, None]
     xyz = centre[:, None]+radial*((1.+wiggle)*width[:, None])[:, :, None]
-    xyz[:, :, 2] += (.031*cos(4*a+key))*ramp_ends(t)[:, None]
-    shade = .87+.124*cos(8*a+key)-.1*sin(a*9+key+t[:, None])+.13*t[:, None]
-    g.grid(xyz, colour(STRAW, shade), .018, .79, around=True, caps=True)
+    # Cut on the slant with a broken lower edge. The ears are more irregular.
+    cut = .016*cos(4.*a+key)+.011*sin(13.*a-key)+.009*cos(8.*a+key)
+    jitter = cut*ramp(t[:, None], .19, .0)+.031*sin(8.*a+key)*ramp(t[:, None], .78, .913)
+    xyz += axis*jitter[:, :, None]
+    shade = .776+.145*cos(8*a+key)-.132*sin(a*9+key+t[:, None])+.13*t[:, None]
+    shade += .102*cos(17.*a+key+7.*t[:, None])
+    if exposed:
+        # From the small central fan to the outer lip, vary the length of
+        # local clusters. The transverse chart is separate from the stalks.
+        ring_r = np.array([.097, .234, .402, .544, .69, .832, .921])[:, None]
+        annuli = p+ring_r[:, :, None]*(xyz[0]-p)
+        breaks = sin(11.*a+38.*ring_r+key)+.647*cos(7.*a-19.*ring_r+key)
+        annuli += axis*(.011*breaks*ring_r**.57)[:, :, None]
+        gain = .839+.124*breaks+.109*sin(a*17.+key+37.*ring_r)
+        g.grid(np.vstack((annuli, xyz)), colour(STRAW, np.vstack((gain, shade))),
+               .015, .801, around=True, caps=True, end_rows=(len(ring_r), 0),
+               cap_material=(surface.STUBBLE, None))
+        cut_straw(g, p, axis, x, y, key)
+    else:
+        # The cut ends of the upright stooks bear directly against the earth.
+        g.grid(xyz, colour(STRAW, shade), .015, .811, around=True, caps=True)
     wrap(g, centre[5], axis, .116, .117, 3., .0087, .045, STRAW*.67, key, True)
     for k in range(stalks):
-        angle = k*2.39976
-        r = rng.uniform(.92, 1.115) if k < stalks*.68 else rng.uniform(.24, .84)
+        angle = k*2.39976+rng.uniform(-.08, .094)
         d = x*cos(angle)+y*sin(angle)
         tangent = x*sin(angle)-y*cos(angle)
+        r = rng.uniform(.963, 1.137)
         ray = centre+width[:, None]*r*d
-        ray += (rng.uniform(-.018, .021)*(t-.51)**2*4)[:, None]*tangent
-        ray[0] += rng.uniform(-.054, .044)*axis
-        if stalks < 66:
-            ray[0] -= .083*axis
-        ray[-1] += rng.uniform(-.012, .133)*axis
-        ray[-1] += rng.uniform(.013, .075)*d
-        size = rng.uniform(.0028, .005)
-        tint = STRAW*rng.uniform(.68, 1.29)
-        stem(g, ray[[0, 2, 4, 5, 7, 8, 9]], size, tint, sides=4,
+        ray += (rng.uniform(-.023, .033)*(t-.51)**2*4)[:, None]*tangent
+        # Thread individual fibres through the waist, behind the binding.
+        ray[5] = centre[5]+width[5]*.891*d
+        ray[0] += rng.uniform(-.101 if exposed else -.054, .039)*axis
+        ray[-1] += rng.uniform(.006, .101)*axis
+        ray[-1] += rng.uniform(.047, .115)*d
+        size = rng.uniform(.00182, .00358)
+        tint = STRAW*rng.uniform(.605, 1.239)
+        stem(g, ray[[0, 2, 4, 5, 7, 8, 10]], size, tint, sides=8,
              key=key+k, hint=tangent)
-        if k%2:
-            top = ray[-1]+axis*rng.uniform(.048, .10)+d*.037
-            stem(g, [ray[-1], ray[-1]*.73+top*.27, ray[-1]*.27+top*.73, top],
-                 [.0027, .0089, .0078, .001], tint*.96, sides=5,
-                 key=k, hint=tangent)
-
-
-def ramp_ends(t):
-    return np.maximum(0., 1.-np.minimum(t, .904-t)/.151)
+        if k%3 == 1:
+            top = ray[-1]+axis*rng.uniform(.054, .099)+d*rng.uniform(.013, .051)
+            grain_ear(g, ray[-1], top, tint*.891, key+k, tangent)
 
 
 def sheaves(ground, boxes):

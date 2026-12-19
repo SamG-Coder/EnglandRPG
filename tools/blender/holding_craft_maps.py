@@ -14,7 +14,7 @@ CLAY, GLAZE, WOOL, LINEN, EDGE, FRUIT, CHAR, BLADE, HIDE = range(11, 20)
 FAMILY = {1:'timber', 2:'bark', 3:'endgrain', 4:'osier', 5:'iron', 6:'cord',
           7:'straw', 8:'earth', 9:'veins', 10:'chalk', CLAY:'clay', GLAZE:'glaze',
           WOOL:'wool', LINEN:'linen', EDGE:'edge', FRUIT:'fruit', CHAR:'char',
-          BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette'}
+          BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette', 22:'stubble'}
 # Texel counts, physical repeat, generator seed and albedo retention.
 SPEC = {
     'bark':     (512,768, .348,.685, 431, .91),
@@ -34,6 +34,7 @@ SPEC = {
     'char':     (384,384, .235,.235, 991, .96),
     'blade':    (128,512, .024,.139, 644, .94),
     'hide':     (256,256, .078,.078, 873, .97),
+    'stubble':  (768,768, .292,.292, 784, .94),
 }
 
 
@@ -75,6 +76,32 @@ def osier(f):
     scar = smooth((-f(6,132)-.59+.48*grain)*3.2)
     z = .00012*grain+.000085*peel+.00021*scar+.000053*fibre
     return z,1.+.189*grain+.14*peel-.29*scar+.089*fibre,.13*grain+.061*scar,.79+.088*peel-.11*scar
+
+
+def stubble(f):
+    """Broken, hollow culms packed against each other at the cut butt."""
+    n=72
+    warp = f(13,15)
+    u,v = f.u*n+.64*warp, f.v*n+.53*f(13)
+    i,j = np.floor(u).astype('i'),np.floor(v).astype('i')
+    x,y = u-i, v-j
+    centre = np.full((f.h,f.w),4.,'f')
+    field = f.rng.uniform(-1.,1.,(n,n,4)).astype('f')
+    shade = np.zeros_like(centre)
+    for row in (-1,0,1):
+        for col in (-1,0,1):
+            a,b,k,l = field[(j+row)%n,(i+col)%n].transpose(2,0,1)
+            dx = x-col-.5-.27*a-.18*np.where((j+row)%2,1.,-1.)
+            dy = y-row-.5-.29*b
+            d = np.hypot(dx+.33*l*dy,dy*(1.+.26*b))/(.49+.109*k)
+            shade = np.where(d<centre,l,shade)
+            np.minimum(centre,d,out=centre)
+    rind = smooth((.354-abs(centre-.765))*6.39)
+    shell = smooth((1.2-centre)*5.4)
+    grit = f(589)
+    z = .00128*shell+.0014*rind+.00087*shade+.00021*grit
+    gain = .47+.16*shell+.87*rind+.19*shade+.16*warp+.10*grit
+    return z,gain,.19*shade-.066*rind,.91-.098*rind+.051*grit
 
 
 def cord(f):
@@ -204,7 +231,7 @@ RECIPES = dict(bark=bark,endgrain=endgrain,osier=osier,cord=cord,earth=earth,
                rosette=lambda f: veins(f,'rosette'),
                clay=lambda f: ceramic(f,False),glaze=lambda f: ceramic(f,True),
                wool=lambda f: textile(f,True),linen=lambda f: textile(f,False),
-               edge=edge,fruit=fruit,char=char,blade=blade,hide=hide)
+               edge=edge,fruit=fruit,char=char,blade=blade,hide=hide,stubble=stubble)
 
 
 def tile(name):

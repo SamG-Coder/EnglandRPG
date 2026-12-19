@@ -8,7 +8,7 @@ import numpy as np
 from aperture_craft import Group, basis
 
 TIMBER, BARK, END, WICKER, METAL, CORD, STRAW, EARTH, LEAF, STONE = range(1, 11)
-BLADE, PEA = 18, 20
+BLADE, PEA, STUBBLE = 18, 20, 22
 
 
 def chart(xyz, around):
@@ -65,8 +65,10 @@ class YardGroup(Group):
                     normal = xyz[-1].mean(0)-xyz[0].mean(0)
                 _, _, tangent, bitangent = basis(normal)
                 matrix = np.stack([tangent, bitangent], axis=1)
-                if cap_material is not None or family in (TIMBER, BARK, WICKER) or count:
-                    end_code = END if cap_material is None else cap_material
+                # Paired overrides distinguish cut stalks from the ear end.
+                code = cap_material[end] if isinstance(cap_material, tuple) else cap_material
+                if code is not None or family in (TIMBER, BARK, WICKER) or count:
+                    end_code = END if code is None else code
                     indices = np.arange(n)+boundary*n
                     rows = slice((boundary+1)*n, m*n) if end else slice(0, boundary*n)
                     chart_data[rows, :2] = (xyz.reshape(-1, 3)[rows]-centre) @ matrix

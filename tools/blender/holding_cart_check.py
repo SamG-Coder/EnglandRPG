@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
 import holding_cart
 import holding_yard
-from holding_cart_frame import CENTRE, Park, TRACK
+from holding_cart_frame import CENTRE, Park, RADIUS, TRACK
 from holding_ground import Ground
 from holding_yard_check import array, check, geometry, routes, seated
 
@@ -67,6 +67,37 @@ def sweep(park, parts, boxes):
     return radius, result-.03
 
 
+def breakover(ground, park, parts):
+    """Sample the lower hull between the two tracks with the shafts held level.
+
+    Fit a rigid roll through the projected tyre bottoms at each point on the
+    exit. Retain the lowest vertex in 75 mm plan cells over the actual body,
+    axle and shafts. The wheels are contact geometry. The rest stays behind.
+    """
+    centres, heading, _ = exit_curve()
+    c, s = np.cos(heading)[:, None], np.sin(heading)[:, None]
+    x0, y0 = centres[:, :1], centres[:, 1:]
+    track = np.array([-.5, .5])*TRACK
+    tilt = np.zeros_like(c)
+    for _ in range(7):
+        dy = track*np.cos(tilt)+RADIUS*np.sin(tilt)
+        z = ground.height(x0-s*dy, y0+c*dy)
+        required = z-track*np.sin(tilt)+RADIUS*np.cos(tilt)
+        tilt += (required[:, 1:]-required[:, :1])/TRACK
+    check(abs(required[:, 1]-required[:, 0]).max() < .001, "Uneven wheel support")
+    height = required.mean(axis=1)[:, None]
+    body = np.vstack([parts[j][0] for j in (0, 1, 6, 7, 8, 9, 12)])
+    local = (body-park.centre) @ park.rotation.T
+    local = local[np.argsort(local[:, 2])]
+    _, keep = np.unique(np.floor(local[:, :2]/.075), axis=0, return_index=True)
+    u, v, w = local[keep].T
+    side = v*np.cos(tilt)-w*np.sin(tilt)
+    h = height+v*np.sin(tilt)+w*np.cos(tilt)
+    gap = h-ground.height(x0+u*c-side*s, y0+u*s+side*c)
+    check(gap.min() > .1, "Body or shaft grounding on departure")
+    return gap.min(), np.degrees(abs(tilt).max())
+
+
 def main():
     bench.reset()
     ground = Ground()
@@ -96,8 +127,13 @@ def main():
         coords = (parts[j][0]-park.centre) @ park.rotation.T
         r = np.linalg.norm(coords[:, [0, 2]], axis=1)
         check((abs(coords[r < .67, 1]) < .69).all(), "Body cuts into wheel")
+    grain = array(objects[11].data.attributes["holding_surface"].data, "vector", 3)
+    check(np.sum((grain[:, 2] == 22.) & (grain[:, :2] == 0.).all(axis=1)) == 9,
+          "Missing cut face on a bundle")
     count = seated(ground, parts)
     radius, margin = sweep(park, parts, boxes)
+    clear, tilt = breakover(ground, park, parts)
+    print(f"Loaded departure, {clear:.3f} m lower hull sample, {tilt:.2f} degrees peak roll")
     print(f"CART PASS  {sum(len(f) for _, f in parts)} triangles, "
           f"{len(barriers)} barriers, {count} supported sections, "
           f"{radius:.2f} m radius, {margin:.3f} m horizontal clearance")

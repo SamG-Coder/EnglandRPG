@@ -3,12 +3,11 @@ import numpy as np
 
 import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
-from aperture_craft import TAU, colour, cos, mix, noise, ramp, sin
+from holding_yard_crops import allium, cole, pea
+from aperture_craft import colour, cos, noise, ramp, sin
 from holding_yard_forms import PALE, RIND, STRAW, UP, X, Y, lump, rectangle, rod, stem, wrap
 
-LOAM = np.array([.118, .072, .042])
-GREEN = np.array([.074, .131, .043])
-OCHRE = np.array([.218, .155, .039])
+LOAM = np.array([.091, .053, .031])
 
 
 class Bed:
@@ -40,91 +39,60 @@ class Bed:
         x, y = p[..., 0], p[..., 1]
         edge = ramp(abs(w), 1., .69)*ramp(abs(t-.5), .5, .42)
         rough = noise(x*7.6, y*7.9, self.key)
-        ridge = .118+.026*cos(w*15.+rough)+.024*rough+.032*noise(x*2., y*4., self.key+1)
+        ridge = (.117+.022*cos(w*15.+rough)+.016*rough+.029*noise(x*2., y*4., self.key+1)+
+                 .019*noise(x*19., y*21., self.key+2)+.007*noise(x*42., y*29., self.key+3))
+        if self.key in (704, 706):
+            ridge += .023*sin(t*112.+4.*w+rough)*ramp(abs(w), .73, .4)
         z = self.ground.height(x, y)-.032+ridge*edge-bury
         return np.stack((x, y, z), axis=-1)
 
     def mound(self, earth, rng):
-        t = np.linspace(0., 1., 55)[:, None]
-        w = np.linspace(-1., 1., 19)[None]
+        t = np.linspace(0., 1., 103)[:, None]
+        w = np.linspace(-1., 1., 32)[None]
         p = self.at(t, w)
         self.grid = p
         crumb = noise(p[:, :, 0]*19., p[:, :, 1]*23., self.key+15)
         line = cos(w*16.+.72*crumb)
-        light = .99+.23*crumb+.15*line+.16*sin(t*7.+self.key)
-        earth.grid(p, colour(LOAM, light), .013+.004*line, .835+.038*crumb)
+        moisture = noise(p[:, :, 0]*3., p[:, :, 1]*4., self.key+14)
+        light = .98+.31*crumb+.156*line+.112*sin(t*7.+self.key)+.26*moisture
+        earth.grid(p, colour(LOAM, light), .017+.005*line, .801+.052*crumb+.049*moisture)
+        # Lock the diagonal used in at(). Blender may otherwise flip a bent quad.
+        quads = earth.faces.pop()
+        earth.faces.extend([quads[:, (0, 1, 2)], quads[:, (0, 2, 3)]])
+        self.litter(earth)
         # Harvested patches include old stalks and a few pieces of chalk.
         count = 66
         centres = self.at(rng.uniform(.067, .935, count), rng.uniform(-.81, .81, count), .002)
         for j, p in enumerate(centres):
             r = rng.uniform(.013, .047)
             tint = LOAM*rng.uniform(.76, 1.32) if j%9 else np.array([.319, .267, .197])
-            lump(earth, p, r, r*.79, r*.72, tint, self.key+j, sides=5,
-                 material=surface.EARTH if j%9 else surface.STONE)
+            lump(earth, p, r, r*(.716+.213*sin(j)), r*(.562+.248*cos(j)), tint,
+                 self.key+j, sides=10, material=surface.EARTH if j%9 else surface.STONE)
 
-
-def cole(g, p, size, key, rng, cut=False):
-    """Loose rosette, older leaves down, newer leaves folded around the bud."""
-    height = .144*size
-    rod(g, p-.025*UP, p+height*UP, .018*size, [.146, .195, .057],
-        end=.012*size, sides=8, key=key, steps=5)
-    if cut:
-        for j in range(3):
-            angle = key+j*2.4
-            d = X*cos(angle)+Y*sin(angle)
-            rod(g, p+height*.5*UP, p+height*.93*UP+.053*d, .008, [.215, .224, .095],
-                sides=5, key=key+j, end=.004)
-        return
-    # A swept leaf with a proud, pale midrib and lobed, gently crimped margins.
-    t = np.array([0., .147, .234, .343, .512, .65, .781, .91, .976, 1.])[:, None]
-    s = np.array([-1., -.701, -.364, -.055, 0., .055, .364, .701, 1.])[None]
-    for j in range(9):
-        age = (8-j)/8.
-        angle = key*4.33+j*2.397+rng.uniform(-.207, .207)
-        d = X*cos(angle)+Y*sin(angle)
-        lateral = Y*cos(angle)-X*sin(angle)
-        length = size*(.114+.223*age)*rng.uniform(.84, 1.13)
-        breadth = size*(.032+.093*age)*rng.uniform(.76, 1.1)
-        shape = np.array([.032, .074, .224, .487, .907, 1., .924, .635, .325, .042])[:, None]
-        bite = .0
-        if j < 3 and key%2:
-            bite = .26*np.exp(-((t-.645)/.066)**2)*ramp(s, .47, 1.)
-        ruffle = sin(t*31.+angle+s*.85)
-        half = breadth*shape*(1.+.139*ruffle*s*s-bite)
-        w = s*half+.023*size*sin(4*t+angle)*t
-        radial = length*(t*(.41+.73*age)-(.33-.205*age)*t*t)
-        z = height*(.982-.595*age)+length*(t*(1.687-.37*age)-age*t*t*1.37)
-        z = z+half*(s*s*(.475-.22*age)+.175*s**3*ruffle)
-        z += half*(.054*np.exp(-(s/.094)**2)+.036*cos(t*29.-abs(s)*2.5))
-        xyz = p+radial[:, :, None]*d+w[:, :, None]*lateral+z[:, :, None]*UP
-        tint = np.array([.061, .133, .059])*rng.uniform(.77, 1.17)
-        if j == 0 and key%3 == 1:
-            tint = [.178, .157, .047]
-        rib = np.exp(-(s/.052)**2)*(.85-.53*t)+.47*ramp(t, .3, 0.)
-        rgb = mix(tint, [.206, .271, .114], np.minimum(rib, 1.))
-        mottling = noise(t*5.+j, s*4., key)
-        tip = ramp(t, .78, 1.)*age*ramp(abs(s), .44, 1.)
-        rgb = mix(rgb, OCHRE, .31*tip)
-        # Column tangent points laterally. Reverse it to face the sky.
-        shade = 1.+.172*mottling+.085*ruffle+.045*cos(t*29.-abs(s)*2.5)
-        g.grid(xyz[:, ::-1], colour(rgb, shade)[:, ::-1], .043, .483)
-
-
-def allium(g, base, key, size, rng):
-    c = base+.009*UP
-    lump(g, c, .033*size, .029*size, .037*size, [.316, .19, .066], key, sides=7)
-    t = np.linspace(0., 1., 8)
-    for k in range(4):
-        a = key*.77+k*2.41
-        d = X*cos(a)+Y*sin(a)
-        scale = size*rng.uniform(.213, .384)
-        tired = 1.-k/4.
-        x = t*t*scale*(.19+.65*tired)
-        z = scale*(1.31*t-1.18*tired*t**2)
-        xyz = c+(x+.007)[:, None]*d+UP*z[:, None]
-        rgb = mix([.075, .143, .068], [.286, .209, .066], ramp(t, .43, .98)*tired)
-        stem(g, xyz, .0074*size*(1.04-.92*t**3), rgb[:, None], sides=5,
-             rough=.62, key=key+k, hint=np.cross(UP, d))
+    def litter(self, g):
+        """Crumbled clots, loose chalk, short pieces of fibre in the worked strips."""
+        rng = np.random.default_rng(self.key+713)
+        patches = 32 if self.key in (704, 706) else 22
+        anchors = np.column_stack([rng.uniform(.083, .92, patches), rng.uniform(-.79, .79, patches)])
+        offsets = rng.normal(size=(patches, 6, 2))*[.014, .073]
+        local = np.clip(anchors[:, None]+offsets, [.055, -.88], [.947, .88])
+        points = self.at(*local.reshape(-1, 2).T, .0017)
+        for j, p in enumerate(points):
+            r = rng.uniform(.008, .023)
+            chalk = rng.random() < .074
+            tint = (np.array([.286, .232, .173]) if chalk else LOAM)*rng.uniform(.63, 1.61)
+            lump(g, p, r, r*rng.uniform(.46, 1.23), r*rng.uniform(.48, .91),
+                 tint, self.key+j+179, sides=7, material=surface.STONE if chalk else surface.EARTH)
+        for t, w in anchors[::2]:
+            for j in range(1+int(rng.random() > .54)):
+                start = t+rng.uniform(-.007, .007)
+                xy = np.array([start, w])
+                end = xy+rng.uniform([-.027, -.116], [.029, .11])
+                end[1] = np.clip(end[1], -.855, .855)
+                line = self.at(*np.linspace(xy, end, 6).T)
+                line[:, 2] += [-.004, .002, .005, .004, .002, -.002]
+                stem(g, line, rng.uniform(.0018, .0031), STRAW*rng.uniform(.22, .56),
+                     key=self.key+j, material=surface.STRAW)
 
 
 def runners(g, bed, boxes, rng):
@@ -140,43 +108,22 @@ def runners(g, bed, boxes, rng):
             base = bed.at(t, .632*sign, .089)
             contacts.append(base)
             tip = top+UP*rng.uniform(.067, .195)-sign*.046*X+sign*.021*Y
+            bow = Y*rng.uniform(-.033, .039)
             rod(g, base, tip, .0173 if j in (0, 6) else .014, RIND*rng.uniform(.87, 1.54),
-                sides=7, key=k, end=.009, steps=6, material=surface.BARK, bow=Y*rng.uniform(-.033, .039))
+                sides=7, key=k, end=.009, steps=6, material=surface.BARK, bow=bow)
             wrap(g, top+.013*sign*Y, UP, .039, .038, 2., .004, .017, STRAW*.672, k)
             if (k*7+j)%5 == 0:
                 continue
-            h = np.linspace(.095, rng.uniform(.68, .942), 10)
-            around = TAU*2.1*h+sign
-            shoot = base+(tip-base)*h[:, None]+.035*(cos(around)[:, None]*X+sin(around)[:, None]*Y)
-            shoot[0] = base+.031*UP
-            col = mix([.174, .131, .037], GREEN, .13+.61*h)
-            stem(g, shoot, .0049-.0025*h, col[:, None], 5, key=k)
-            for m in (2, 3, 5, 6, 7, 8):
-                start = shoot[m]
-                d = .91*X*sign+Y*sin(k+m)
-                end = start+.111*d+UP*rng.uniform(.022, .104)
-                rod(g, start, end+.09*(end-start), .0036, col[m], sides=4, key=m)
-                for leaf in (-1, 1):
-                    u = np.linspace(0., 1., 6)[:, None]
-                    w = np.array([-.97, -.26, 0., .26, .97])[None]
-                    width = .042*(.055+sin(u*np.pi)**.78)
-                    xyz = (end+.091*u[:, :, None]*(leaf*Y+.46*d)+
-                           width[:, :, None]*w[:, :, None]*X+
-                           UP*(.043*sin(u*np.pi)-.038*u+.013*w*w)[:, :, None])
-                    rgb = colour(col[m], 1.+.147*cos(w*4.)+.073*sin(u*10.+k))
-                    g.grid(xyz, rgb, .018, .694)
-                if m == 6 and j%2 == 0:
-                    pod = [end, end+.021*X-.021*UP, end+.018*X-.066*UP, end-.085*UP]
-                    stem(g, pod, [.002, .013, .011, .0016], OCHRE, 6, key=k)
+            pea(g, base, tip, bow, sign, 870+j*10+sign, rng.uniform(.67, .953))
     stem(g, tops, .019, PALE*.53, 8, key=bed.key, material=surface.BARK)
     boxes.append(rectangle(contacts, .093))
 
 
 def garden(ground, boxes):
     earth = Group("Garth earth | six worked strips and two shorter beds", surface.EARTH)
-    greens = Group("Loose cole | broad ribbed leaves and cut stalks", surface.LEAF)
-    bulbs = Group("Alliums | drying tips and exposed shoulders", surface.LEAF)
-    sticks = Group("Spent legumes | tied sticks, yellowing vines and pods", surface.LEAF)
+    greens = Group("Loose cole | broad ribbed leaves and cut stalks", surface.BLADE)
+    bulbs = Group("Alliums | drying tips and exposed shoulders", surface.BLADE)
+    sticks = Group("Spent legumes | tied sticks, yellowing vines and pods", surface.BLADE)
     rng = np.random.default_rng(13680903)
     beds = []
     for j, x in enumerate((-24.428, -26.287, -28.187, -30.062, -31.82, -33.612)):
@@ -191,14 +138,16 @@ def garden(ground, boxes):
                 t = .088+.843*k/14+rng.uniform(-.013, .013)
                 w = .423*(-1)**k+rng.uniform(-.115, .097)
                 bare = (j == 1 and k < 7) or (j == 7 and k in (4, 5, 6, 9, 11))
-                cole(greens, bed.at(t, w, .023), rng.uniform(.72, 1.13), j*137+k, rng, bare)
+                size = (.61 if (k+j*17)%6 == 0 else .918)*rng.uniform(.894, 1.169)
+                cole(greens, bed.at(t, w, .023), size, j*137+k, bare)
         elif j in (2, 6):
             for k in range(59):
                 if (j == 6 and k > 41) or rng.random() < .084:
                     continue
                 t = .083+.839*(k//3)/19+rng.uniform(-.011, .011)
                 w = (k%3-1)*.524+rng.uniform(-.092, .091)
-                allium(bulbs, bed.at(t, w, .01), j*89+k, rng.uniform(.68, 1.14), rng)
+                maturity = np.clip(.405+.37*t+rng.uniform(-.343, .398), 0., 1.)
+                allium(bulbs, bed.at(t, w, .004), j*89+k, rng.uniform(.69, 1.08), maturity)
         elif j == 4:
             runners(sticks, bed, boxes, rng)
         else:
@@ -206,7 +155,9 @@ def garden(ground, boxes):
             for k in range(27 if j == 5 else 8):
                 t = rng.uniform(.076, .91)
                 p = bed.at(t, rng.uniform(-.61, .61), .018)
-                d = .037*Y+.039*X*sin(k)
-                stem(sticks, [p, p+.078*UP, p+.119*UP+d], [.005, .003, .002],
-                     STRAW*.616, sides=5, key=501+k)
+                d = .033*Y*sin(6.995*k)+.044*X*sin(k)
+                u = np.linspace(0., 1., 7)
+                line = p+(.059+.022*cos(k*4.3))*u[:, None]*UP+u[:, None]**2*d
+                stem(sticks, line, .0053-.0028*u, STRAW*(.334+.147*sin(k)), sides=8,
+                     key=501+k, material=surface.STRAW)
     return [g.object() for g in (earth, greens, bulbs, sticks)]

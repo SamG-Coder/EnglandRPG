@@ -55,12 +55,12 @@ def load(site):
                 continue
             root = np.array([1.006*sign, j*.347, .437])
             top = np.array([.082*sign, j*.32, .459+rng.uniform(-.026, .031)])
-            bundle(straw, root, top, 890+17*sign+j, rng, stalks=19)
+            bundle(straw, root, top, 890+17*sign+j, rng, stalks=26, exposed=True)
     for j, x in enumerate((-.881, -.503, -.119, .261)):
         sign = (-1)**j
         root = np.array([x, sign*.431, .704])
         top = np.array([x-.031, -sign*.409, .665])
-        bundle(straw, root, top, 249+j, rng, stalks=19)
+        bundle(straw, root, top, 249+j, rng, stalks=26, exposed=True)
     stock(ties, np.array([1.067, -.571, .368]), np.array([1.067, .571, .368]),
           .078, .042, 687, OAK*.817)
     for x in (-.893, .264):

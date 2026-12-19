@@ -35,7 +35,7 @@ def geometry(obj):
     chart = array(surface.data, "vector", 3)
     family = chart[faces, 2]
     check(surface.domain == 'POINT' and np.isfinite(chart).all() and
-          np.isin(family, np.arange(1, 11)).all() and (family == family[:, :1]).all(),
+          np.isin(family, np.r_[1:11, 18, 20, 22]).all() and (family == family[:, :1]).all(),
           "Invalid or mixed native surface family "+obj.name)
     u, v, w = chart[faces, :2].transpose(1, 0, 2)
     ds, dt = (v-u).T
@@ -127,6 +127,22 @@ def routes(boxes):
     path("Croft", -40.5, 15.86, -18.16, 16.91)
 
 
+def foliage(obj, code):
+    """Each blade has a signed transverse distance and a centreline in metres."""
+    chart = array(obj.data.attributes["holding_surface"].data, "vector", 3)
+    blade = chart[chart[:, 2] == code]
+    check(len(blade) and blade[:, 0].min() < 0. < blade[:, 0].max() and
+          blade[:, 1].min() == 0., "Blade chart axes "+obj.name)
+    indices = np.flatnonzero((chart[:, 2] == code) & (chart[:, 0] == 0.))
+    xyz = array(obj.data.vertices, "co", 3)[indices]
+    arc = chart[indices, 1]
+    running = arc[1:] > 0.
+    check(np.allclose(np.diff(arc)[running], np.linalg.norm(np.diff(xyz, axis=0), axis=1)[running],
+                      atol=.00001), "Blade midrib length mismatch "+obj.name)
+    print(f"{(arc == 0.).sum()} fitted blades in family {code}, "
+          f"V up to {arc.max():.3f} m")
+
+
 def main():
     bench.reset()
     ground = Ground()
@@ -134,6 +150,8 @@ def main():
     routes(boxes)
     objects = list(bpy.context.scene.objects)
     parts = [geometry(obj) for obj in objects]
+    foliage(objects[12], 9)
+    foliage(objects[14], 20)
     h01 = sum(len(faces) for _, faces in parts[:15])
     adjacent = sum(len(faces) for _, faces in parts[15:])
     check(len(parts) == 20, "Recheck the assembly partitions for new groups")

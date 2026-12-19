@@ -37,12 +37,12 @@ def deck(site):
                              [-.051, .0, -.076], [-.074, .0, -.065],
                              [-.081, .026*k, .091], [-.071, .056*k, .136]])
             path[2:6, 1] = -.061*k
-            stem(g, c+path, .0106, RUST, sides=11, hint=Y, rough=.452,
-                 gloss=.23, key=995, material=surface.METAL)
+            stem(g, c+path, .0106, RUST, sides=11, hint=Y, rough=.637,
+                 gloss=.083, key=995, material=surface.METAL)
         for dx in (-.071, .071):
             rod(g, [dx, sign*.312, .136], [dx, sign*.442, .136],
                 .0084, IRON, end=.0089, sides=11, steps=3, key=34,
-                material=surface.METAL, rough=.44, gloss=.23)
+                material=surface.METAL, rough=.647, gloss=.093)
     return g.object()
 
 
@@ -79,7 +79,7 @@ def rails(site):
         p, q = np.array([-1.136, .488*sign, .204]), np.array([-1.435, .514*sign, .977])
         stock(tail, p, q, .069, .062, 880+sign, OAK*.75, axis=Y, cuts=13)
         rod(tail, p-.072*Y, p+.079*Y, .0138, RUST, key=591+sign, sides=14,
-            rough=.422, gloss=.198, material=surface.METAL)
+            rough=.651, gloss=.096, material=surface.METAL)
         # A retaining tie reaches the projecting top of the rear stake.
         anchor = np.array([-1.16, .599*sign, .788])
         stem(tail, [anchor, anchor+.01*UP, q-.028*UP, q-.045*UP-.024*X,
