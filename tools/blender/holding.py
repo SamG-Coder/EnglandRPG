@@ -150,6 +150,7 @@ def main():
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
     p.add_argument('--grazing',type=int,default=3360)
+    p.add_argument('--pasture',type=int,default=22000)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -215,7 +216,8 @@ def main():
     if 'hills' in args.layers:
         import holding_wolds
         terrain = holding_wolds.Hills(ground)
-    grazing = {'waysides','green'}.issubset(args.layers) and args.waysides and args.grazing > 0
+    frontage = {'waysides','green'}.issubset(args.layers) and args.waysides
+    grazing = frontage and args.grazing > 0
     if grazing:
         import holding_grazing
         # The habitat search uses the existing sward. Only the exported
@@ -237,6 +239,9 @@ def main():
         holding_eaves.add(ground, walls, patches)
     if grazing:
         holding_grazing.add(ground, walls, patches, args.grazing, rick=rick)
+    if frontage and args.pasture > 0:
+        import holding_pasture
+        holding_pasture.add(ground, walls, patches, args.pasture, rick='neighbours' in args.layers)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

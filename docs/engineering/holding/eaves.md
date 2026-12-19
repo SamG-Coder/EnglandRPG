@@ -17,7 +17,9 @@ The [eaves module](../../../tools/blender/holding_eaves.py) serves the house fro
 1. Before terrain export, [splash](../../../tools/blender/holding_ground_detail.py) reads the drift mask. Unequal pockets follow each wall with irregular variation across and along the slope. Colour, surface roughness and the mixture of the two ground maps vary locally. Doorways have zero influence. Terrain position, collisions and ground height stay fixed.
 2. After the [wayside library](local-growth.md), add the instances. Use the actual mesh to find support points on earlier templates. If a library is absent or partial, generate the missing pieces locally. New stalks, blades and stones use the existing metre-scale surface maps. Each placement takes the local slopes and a turn about the vertical axis. Every independent section must have a point under the terrain and a visible point above it. An attached head or seed uses its stem for support.
 
-A disc enclosing every scaled mesh clears the building footprint by at least 143 mm, leaving the foot of the wall to the existing spalls. Discs also avoid the wider door approaches, sheaves, both neighbouring work areas and active collision rectangles. The small grass fans can fit closer to the stones than the larger, spreading clumps of ribwort. The routine fills only the available places up to 32,000 entries in the shared patch table. If the previous layers already use that allowance it leaves them unchanged.
+A disc enclosing every scaled mesh clears the building footprint by at least 143 mm, leaving the foot of the wall to the existing spalls. Discs also avoid the wider door approaches, sheaves, both neighbouring work areas and active collision rectangles. The small grass fans can fit closer to the stones than the larger, spreading clumps of ribwort.
+
+The shared placement table allows 60,000 entries across field, wayside, eaves, grazing and pasture growth. Each pass uses only the remaining allowance. The native limit also counts static objects and trees, so the exporter leaves room for these in the scene.
 
 | Geometry in the standard village | New templates | Added placements |
 |---|---:|---:|

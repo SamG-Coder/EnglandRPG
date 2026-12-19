@@ -111,7 +111,7 @@ MIX = (
     ("Worn shoots", 4, (45, 42, 23, 24, 22, 11, 13)),
     ("Wall foot", 4, (27, 22, 12, 11, 13, 5, 7)),
 )
-MAX_PATCHES = 32000
+MAX_PATCHES = 60000
 
 
 def _straw(patch, rng, index):
