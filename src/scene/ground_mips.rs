@@ -2,6 +2,7 @@
 //! Only the combined base crosses a float interface. The shader walks the
 //! tightly packed records with integer word offsets.
 
+use super::{SRGB_TO_LINEAR, linear_to_srgb};
 use anyhow::{Context, Result, ensure};
 
 const SOURCE: usize = 2048;
@@ -35,24 +36,6 @@ fn start(words: usize) -> Result<usize> {
     Ok(first)
 }
 
-fn linear(code: usize) -> f64 {
-    let x = code as f64 / 255.;
-    if x <= 0.04045 {
-        x / 12.92
-    } else {
-        ((x + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn srgb(x: f64) -> u8 {
-    let code = if x <= 0.0031308 {
-        12.92 * x
-    } else {
-        1.055 * x.powf(1. / 2.4) - 0.055
-    };
-    (255. * code).round() as u8
-}
-
 // Retain unquantized sums at every level. Each linear channel fits in a
 // u32 even for the final 2048² texel footprint (255 * 2^22 < 2^30).
 #[derive(Clone, Copy, Default)]
@@ -74,7 +57,7 @@ impl Sum {
     }
 
     fn encode(&self, count: u32) -> [u32; 3] {
-        let [r, g, b] = self.rgb.map(|s| srgb(s / count as f64));
+        let [r, g, b] = self.rgb.map(|s| linear_to_srgb(s / count as f64));
         let average = |s: u32| ((s + count / 2) / count) as u8;
         // Unpack signed tangent components before normalizing their sum.
         // Flat is the limiting fallback for exactly cancelling normals.
@@ -156,13 +139,12 @@ pub(crate) fn append(data: &[u32], base: usize, tables: &mut Vec<u32>) -> Result
         .and_then(|s| s.get(..2 * record(SOURCE)))
         .context("truncated ground map pair")?;
     let mut tail = vec![0; WORDS];
-    let lut = std::array::from_fn(linear);
     for (layer, map) in source.chunks_exact(record(SOURCE)).enumerate() {
         ensure!(
             map[..2] == [SOURCE as u32; 2],
             "expected two 2048² ground maps"
         );
-        filter(&map[2..], layer, &lut, &mut tail)?;
+        filter(&map[2..], layer, &SRGB_TO_LINEAR, &mut tail)?;
     }
     tables.try_reserve_exact(first - words + WORDS)?;
     tables.resize(first - data.len(), 0);
@@ -200,9 +182,6 @@ mod tests {
         assert_eq!(paint.to_le_bytes(), [188, 255, 0, 255]);
         assert_eq!(normal.to_le_bytes(), [128, 128, 255, 128]);
         assert_eq!(orm.to_le_bytes(), [0, 128, 62, 255]);
-        for i in 0..256 {
-            assert_eq!(srgb(linear(i)), i as u8);
-        }
     }
 
     #[test]

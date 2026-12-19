@@ -24,6 +24,7 @@ mod breeze_test;
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
+mod history;
 mod power;
 mod presentation_check;
 mod sky;
@@ -508,6 +509,7 @@ pub struct Renderer {
     old_wind: f32,
     transforms: Buffer,
     objects: Vec<Transform>,
+    moving_parts: Vec<history::Receiver>,
     pub update_ms: f64,
     pub reconstruct_ms: f64,
     /// Counters replay only. Unused passes take zero time.
@@ -575,11 +577,14 @@ impl Renderer {
             g,
             &mut q,
             s,
-            level,
-            settings.temporal
-                && settings.dlss == crate::dlss::Mode::Reference
-                && settings.coverage > 0
-                && !field_edges,
+            crate::accel::UploadOptions {
+                micromap: level,
+                coverage: settings.temporal
+                    && settings.dlss == crate::dlss::Mode::Reference
+                    && settings.coverage > 0
+                    && !field_edges,
+                filtered_maps: settings.temporal,
+            },
         )?;
         let free_canopy = !s.wind.is_empty() && s.portal.is_none();
         crate::load_mark("world uploaded");
@@ -655,6 +660,7 @@ impl Renderer {
             fire_field,
             sky,
             old_wind: 0.,
+            moving_parts: history::Receiver::moving_parts(s),
             update_ms: 0.,
             reconstruct_ms: 0.,
             filter_ms: None,
@@ -740,6 +746,10 @@ impl Renderer {
         display: bool,
         mut surface: Option<&mut crate::present::Chain>,
     ) -> Result<Vec<f64>> {
+        ensure!(
+            !self.q.pending(),
+            "retire the previous frame before updating GPU state"
+        );
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
@@ -760,28 +770,23 @@ impl Renderer {
         };
         let delta = (light[0] - self.loaded.light[0]).length()
             / (light[1].length() + light[2].length()).max(1e-4);
-        let angular = self.camera.forward.dot(self.loaded.camera.forward);
+        let object_change = history::travel(
+            &self.moving_parts,
+            &self.pose.transforms,
+            &self.loaded.transforms,
+        );
+        // Mirror the slowest diffuse history in reproject.comp. After a
+        // change this large there is no shared lighting history for SR to
+        // extend, even if the shutter or emitter stayed outside the view.
+        let light_cut = 32. * delta + 1.5 * object_change >= 1.;
         // A spatial ablation uses the same input, passes and thresholds as
         // the full filter but never gathers a previous observation.
         let spatial = s.debug_view == 2;
         let valid = self.valid
             && !spatial
             && (0.02..=50.).contains(&ratio)
-            && delta < 0.2
-            && angular > 0.86
-            && (self.camera.fov - self.loaded.camera.fov).abs() < 16.;
-        let object_change = self
-            .pose
-            .transforms
-            .iter()
-            .zip(&self.loaded.transforms)
-            .zip(&self.objects)
-            .filter(|(_, p)| p.flags.w & 1 != 0)
-            .map(|((a, b), _)| {
-                let m = *a - *b;
-                m.w_axis.length() + m.x_axis.length() + m.y_axis.length()
-            })
-            .fold(0.0f32, f32::max);
+            && !light_cut
+            && history::continuous(self.camera, self.loaded.camera);
         let mut portal = Vec4::ZERO;
         let mut proposal = Vec4::new(0., 0., 0., s.nee as f32);
         if let Some(p) = self.portal.filter(|_| !s.uniform) {
@@ -857,17 +862,9 @@ impl Renderer {
             legend: f.legend.rect,
             weather: Vec4::new(self.pose.fire, 0., 0., 0.),
             daylight: Vec4::new(
-                if s.temporal {
-                    self.world.ground_tail
-                } else {
-                    0.
-                },
+                self.world.ground_tail,
                 f.output[0] as f32,
-                if s.temporal {
-                    self.world.surface_tail
-                } else {
-                    0.
-                },
+                self.world.surface_tail,
                 if self.outdoor {
                     light[3].x / 18000.
                 } else {

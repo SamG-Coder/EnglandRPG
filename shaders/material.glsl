@@ -99,6 +99,50 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
 
 #include "ground.glsl"
 
+// TreeGen stores four independent cells. Clamp to the current cell's
+// texel centres and use its filtered coverage only as a material weight.
+// Opacity queries still see the original atlas at its original cutoff.
+Coating leafTap(vec4 uv,uint off) {
+    float inset=.5/float(texels[off]);
+    vec2 cell=.5*step(vec2(.5),uv.xy);
+    vec4 local=uv;
+    local.xy=clamp(uv.xy,cell+inset,cell+.5-inset);
+    Footprint fp=footprintAt(local,off);
+    uvec4 k=fp.taps;
+    vec4 a=fetchMap(k.x,true), b=fetchMap(k.y,true);
+    vec4 c=fetchMap(k.z,true), d=fetchMap(k.w,true);
+    vec2 f=fp.f;
+    vec4 w=vec4(a.a,b.a,c.a,d.a)*vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
+    float total=dot(w,vec4(1.));
+    if(total<=0.)return layerAt(footprint(uv),0.);
+    w/=total;
+    vec3 colour=mat4x3(a.rgb,b.rgb,c.rgb,d.rgb)*w;
+    k+=fp.stride;
+    vec3 normal=mat4x3(fetchMap(k.x,false).rgb,fetchMap(k.y,false).rgb,
+                       fetchMap(k.z,false).rgb,fetchMap(k.w,false).rgb)*w;
+    k+=fp.stride;
+    vec4 rough=vec4(fetchMap(k.x,false).g,fetchMap(k.y,false).g,
+                    fetchMap(k.z,false).g,fetchMap(k.w,false).g);
+    return Coating(colour,2.*normal-1.,sqrt(dot(w,rough*rough)));
+}
+
+Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
+    uint base=uint(uv.z);
+    vec4 unused;
+    float span=surfaceSpan(d,t,du,dv,det,vec2(texels[base],texels[base+1u]),unused);
+    if(span<=1.)return layerAt(footprint(uv),0.);
+    uint head=surfaceRecord(base);
+    if(head==0u)return layerAt(footprint(uv),0.);
+    uint last=texels[head+1u];
+    float lod=min(float(last),log2(span));
+    // The first stored leaf level is 1/4, so interpolate over two stops.
+    if(lod<2.)return blendLayers(layerAt(footprint(uv),0.),leafTap(uv,texels[head+3u]),.5*lod);
+    uint level=uint(lod);
+    Coating a=leafTap(uv,texels[head+level+1u]);
+    if(level==last)return a;
+    return blendLayers(a,leafTap(uv,texels[head+level+2u]),fract(lod));
+}
+
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
     Vertex b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
     mat3 rotation=mat3(objects[h.objectID].current);
@@ -139,6 +183,8 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
         Coating tile;
         if(eyeRay && uv.z==0. && uv.w<0. && frame.daylight.x>0.)
             tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
+        else if(eyeRay && groove && sheet && frame.daylight.z>0.)
+            tile=leafAt(uv,d,h.t,du,dv,det);
         else if(eyeRay && !groove && uv.z>0. && uv.w==0. && frame.daylight.z>0.)
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);

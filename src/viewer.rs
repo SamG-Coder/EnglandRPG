@@ -32,6 +32,8 @@ struct Playback {
     last_guide: Option<scene::Camera>,
     light: bool,
     hinge: bool,
+    panel_stop: Option<f32>,
+    shutter_stop: Option<f32>,
     breeze: bool,
     blackout: bool,
 }
@@ -54,6 +56,8 @@ impl Playback {
             last_guide: None,
             light: true,
             hinge: true,
+            panel_stop: None,
+            shutter_stop: None,
             breeze: true,
             blackout: false,
         }
@@ -67,6 +71,32 @@ impl Playback {
             }
         }
         self.last_guide = Some(*camera);
+    }
+    // The authored tour never quite reaches the ends of the physical
+    // travel. Hold an exact endpoint without seeking the saved phase.
+    fn snap_studio(&mut self, key: K) {
+        if !self.tour {
+            return;
+        }
+        let (active, stop, position) = match key {
+            K::KeyJ => (
+                &mut self.light,
+                &mut self.panel_stop,
+                tour::panel(self.phase[1]),
+            ),
+            K::KeyK => (
+                &mut self.hinge,
+                &mut self.shutter_stop,
+                tour::hinge(self.phase[2]),
+            ),
+            _ => return,
+        };
+        *stop = Some(if stop.unwrap_or(position) < 0.5 {
+            1.
+        } else {
+            0.
+        });
+        *active = false;
     }
     fn advance(&mut self, dt: f32) -> Time {
         if self.running {
@@ -89,10 +119,23 @@ impl Playback {
             self.fire = (self.fire + f64::from(dt)) % 86400.;
         }
         if self.tour {
+            // Resuming a channel while paused must not change this pose.
+            if self.running && dt > 0. {
+                if self.light {
+                    self.panel_stop = None;
+                }
+                if self.hinge {
+                    self.shutter_stop = None;
+                }
+            }
             return Time {
                 camera: 0.,
-                light: tour::panel(self.phase[1]),
-                rigid: tour::hinge(self.phase[2]),
+                light: self
+                    .panel_stop
+                    .unwrap_or_else(|| tour::panel(self.phase[1])),
+                rigid: self
+                    .shutter_stop
+                    .unwrap_or_else(|| tour::hinge(self.phase[2])),
                 wind: self.wind as f32,
             };
         }
@@ -630,6 +673,7 @@ impl Live {
                     p.running = true;
                 }
             }
+            K::KeyJ | K::KeyK if !r.outdoor => p.snap_studio(k),
             K::KeyL => p.light = !p.light,
             K::KeyG => p.hinge = !p.hinge,
             K::KeyB => p.breeze = !p.breeze,
@@ -763,7 +807,7 @@ impl Live {
             if let (Some(job), Some(floor)) = (&mut self.errand, &self.footing) {
                 job.advance(floor, old_eye, &mut pose.camera, dt);
             }
-            if landed || pose.camera.eye.distance_squared(old_eye) > 0.25 {
+            if landed {
                 r.cut();
             }
         }
@@ -1396,6 +1440,8 @@ mod tests {
             K::KeyP,
             K::KeyR,
             K::KeyO,
+            K::KeyJ,
+            K::KeyK,
             K::F11,
             K::Escape,
         ] {
@@ -1748,6 +1794,80 @@ mod tests {
         p.running = true;
         p.advance(0.25);
         assert_eq!((p.wind, p.fire), (0., 1.75));
+    }
+
+    #[test]
+    fn studio_jumps_reverse_even_with_the_clock_and_power_off() {
+        let o = Options::parse(["opening", "--tour"].into_iter().map(str::to_owned)).unwrap();
+        let mut p = Playback::new(&o);
+        p.running = false;
+        p.blackout = true;
+        let start = p.advance(0.);
+        assert!(start.light > 0.5 && start.rigid > 0.5);
+        p.snap_studio(K::KeyJ);
+        assert_eq!(p.advance(1.), Time { light: 0., ..start });
+        p.snap_studio(K::KeyK);
+        assert_eq!(
+            p.advance(1.),
+            Time {
+                light: 0.,
+                rigid: 0.,
+                ..start
+            }
+        );
+        p.snap_studio(K::KeyJ);
+        p.snap_studio(K::KeyK);
+        let held = Time {
+            light: 1.,
+            rigid: 1.,
+            ..start
+        };
+        assert_eq!(p.advance(1.), held);
+        assert!(p.blackout && !p.running && p.follow && !p.light && !p.hinge);
+
+        p.light = true;
+        assert_eq!(p.advance(1.), held);
+        p.running = true;
+        assert_eq!(p.advance(0.), held);
+        let resumed = p.advance(1.);
+        assert_eq!(resumed.light, tour::panel(1. / tour::PERIOD));
+        assert_eq!(resumed.rigid, 1.);
+    }
+
+    #[test]
+    fn studio_jump_holds_only_the_selected_channel_and_saves_its_phase() {
+        let o = Options::parse(["opening", "--tour"].into_iter().map(str::to_owned)).unwrap();
+        let mut p = Playback::new(&o);
+        let mut control = Playback::new(&o);
+        let start = p.advance(9.);
+        control.advance(9.);
+        assert!(start.rigid < 0.5);
+        p.snap_studio(K::KeyK);
+        for _ in 0..2 {
+            assert_eq!(
+                p.advance(0.25),
+                Time {
+                    rigid: 1.,
+                    ..control.advance(0.25)
+                }
+            );
+            assert_eq!(p.phase[0], control.phase[0]);
+            assert_eq!(p.phase[2], 0.75);
+        }
+        p.hinge = true;
+        assert_eq!(
+            p.advance(0.25).rigid,
+            tour::hinge(0.75 + 0.25 / tour::PERIOD)
+        );
+    }
+
+    #[test]
+    fn studio_jumps_leave_regular_walk_playback_untouched() {
+        let o = Options::parse(["opening", "--walk"].into_iter().map(str::to_owned)).unwrap();
+        let mut p = Playback::new(&o);
+        p.snap_studio(K::KeyJ);
+        p.snap_studio(K::KeyK);
+        assert_eq!(p.advance(1.), Playback::new(&o).advance(1.));
     }
 
     #[test]

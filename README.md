@@ -21,7 +21,7 @@ Press **1** to watch the grass move beside the gate, **7** for the pond edge or 
 | 7, 8, 9, 0, F7 | Visit the pond, garden, north house, east house or North Manor barn. |
 | R, P | Reset the visit, gate and trough or follow a short path to the house. The path needs both leaves open. |
 | C, Q/E | Alternate between walking and free inspection, fly down/up. |
-| Space, B, O | Pause the scene clock, hold wind or switch the daylight source. |
+| Space, B, O | Pause the scene clock, hold wind or switch all light sources off or on together. |
 | [ and ], H | Adjust exposure by half a stop or change the highlight curve. |
 
 The village is an interactive reconstruction under review. [Scope and measurements](docs/engineering/holding/README.md) include the extent, performance, evidence and known omissions. **Phase 2B remains open.** The [plan](docs/production/plan.md) still requires further reference comparisons, historical review and individual asset acceptance. The first complete story interaction is pending.
@@ -61,6 +61,7 @@ This controlled room is a separate scene in the same Rust/Vulkan renderer. The f
 | Q/E, C | Fly down or up. C switches between free inspection and walking. An invalid landing returns to safe ground. |
 | P, R, Space | Follow or leave the guided route, reset the view, pause or resume scene movement. |
 | L, G, B, O | Hold or resume panel travel, shutter travel and wind independently. O switches power off or on. |
+| J, K | Jump the light panel (J) or shutter (K) to the opposite end of its travel. Press again to reverse, even when paused. L or G resumes that channel from its saved place in the tour when the clock runs. |
 | F, T, V | Compare reconstructed, raw and spatial lighting. Inspect history and motion. Separate direct diffuse, indirect diffuse and glossy signals. |
 | [ and ], H | Adjust exposure by half a stop or switch the highlight curve. |
 | F11, Esc | Toggle borderless fullscreen. Escape releases mouse capture first, then exits. |

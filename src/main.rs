@@ -56,6 +56,7 @@ Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
 8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
 X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
+Studio tour only. J jumps the light panel, K jumps the shutter. L and G resume their travel.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit with cursor free.
 Camera input takes over the walk.";
 

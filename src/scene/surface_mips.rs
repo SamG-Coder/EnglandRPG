@@ -1,10 +1,36 @@
-//! Opaque V01 materials. Each independent chain starts at an aligned combined
+//! V01 materials. Each independent chain starts at an aligned combined
 //! word address. Headers and integer offsets inside the chain have no padding.
 
+use super::{SRGB_TO_LINEAR, linear_to_srgb};
 use anyhow::{Context, Result, ensure};
 
 const LIMIT: usize = 128 * 1024 * 1024;
 const MAX_SIDE: usize = 8192;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Chain {
+    Opaque(u32),
+    // TreeGen places four independent materials in a square atlas. Start
+    // at quarter size and stop with one sample per cell, never a shared 1×1.
+    Leaf,
+}
+
+impl Chain {
+    pub(super) fn leaf_size(w: usize, h: usize) -> bool {
+        w == h && w >= 8 && w.is_power_of_two()
+    }
+
+    pub(super) fn first(self) -> u32 {
+        match self {
+            Self::Opaque(level) => level,
+            Self::Leaf => 2,
+        }
+    }
+
+    pub(super) fn last(self, w: usize, h: usize) -> u32 {
+        w.max(h).ilog2() - u32::from(self == Self::Leaf)
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Level {
@@ -14,39 +40,41 @@ struct Level {
 }
 
 impl Level {
-    fn write(self, dest: &mut [u32], x: usize, y: usize, sum: &Sum, count: usize) {
+    fn write(self, dest: &mut [u32], x: usize, y: usize, texel: [u32; 3]) {
         let start = self.at + 2 + y * self.w + x;
-        for (i, word) in sum.encode(count as f64).into_iter().enumerate() {
+        for (i, word) in texel.into_iter().enumerate() {
             dest[start + i * self.w * self.h] = word;
         }
     }
 }
 
-fn plan(w: usize, h: usize, first_level: u32) -> Result<(Vec<Level>, usize)> {
+fn plan(w: usize, h: usize, chain: Chain) -> Result<(Vec<Level>, usize)> {
     ensure!(
         (1..=MAX_SIDE).contains(&w) && (1..=MAX_SIDE).contains(&h),
         "surface mip dimensions"
     );
+    ensure!(
+        chain != Chain::Leaf || Chain::leaf_size(w, h),
+        "leaf mip atlas dimensions"
+    );
+    let first_level = chain.first();
     ensure!(
         matches!(first_level, 1 | 2) && w.max(h) >= 1 << first_level,
         "surface mip starting level"
     );
     let mut levels = Vec::new();
     let mut at = 0;
-    for level in first_level.. {
+    for level in first_level..=chain.last(w, h) {
         let (w, h) = ((w >> level).max(1), (h >> level).max(1));
         levels.push(Level { w, h, at });
         at += 2 + 3 * w * h;
-        if (w, h) == (1, 1) {
-            break;
-        }
     }
     Ok((levels, at))
 }
 
 /// Size of one tail including headers, excluding the initial alignment.
-pub(crate) fn words(width: usize, height: usize, first_level: u32) -> Result<usize> {
-    Ok(plan(width, height, first_level)?.1)
+pub(super) fn words(width: usize, height: usize, chain: Chain) -> Result<usize> {
+    Ok(plan(width, height, chain)?.1)
 }
 
 fn start(prefix: usize, len: usize) -> Result<usize> {
@@ -60,24 +88,6 @@ fn start(prefix: usize, len: usize) -> Result<usize> {
         "surface mip tail exceeds material budget"
     );
     Ok(first)
-}
-
-fn linear(code: usize) -> f64 {
-    let x = code as f64 / 255.;
-    if x <= 0.04045 {
-        x / 12.92
-    } else {
-        ((x + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn srgb(x: f64) -> u8 {
-    let y = if x <= 0.0031308 {
-        12.92 * x
-    } else {
-        1.055 * x.powf(1. / 2.4) - 0.055
-    };
-    (255. * y).round() as u8
 }
 
 // Linear RGB, encoded normal and auxiliary byte, then ORM with squared
@@ -103,7 +113,7 @@ impl Sum {
         } else {
             xyz.map(|v| (127.5 * (1. + v / len)).round() as u8)
         };
-        let [r, g, b] = [0, 1, 2].map(|i| srgb(s[i] / count));
+        let [r, g, b] = [0, 1, 2].map(|i| linear_to_srgb(s[i] / count));
         let rough = (s[8] / count).sqrt().round() as u8;
         [
             u32::from_le_bytes([r, g, b, 255]),
@@ -119,7 +129,7 @@ struct Source<'a> {
     colour: &'a [u32],
     normal: &'a [u32],
     orm: &'a [u32],
-    rgb: [f64; 256],
+    rgb: &'a [f64; 256],
 }
 
 impl Source<'_> {
@@ -144,34 +154,73 @@ impl Source<'_> {
 
     // Within each aligned dyadic block visit the original pixels once.
     // Emit every nested level on the way out and return the exact sum.
-    fn block(&self, dest: &mut [u32], levels: &[Level], x: usize, y: usize) -> Sum {
+    fn block<const LEAF: bool>(
+        &self,
+        dest: &mut [u32],
+        levels: &[Level],
+        x: usize,
+        y: usize,
+    ) -> (Sum, f64) {
         let (current, finer) = levels.split_last().unwrap();
         let side = self.w / current.w;
         let mut sum = Sum::default();
+        let mut weight = if LEAF { 0. } else { (side * side) as f64 };
         if finer.is_empty() {
             for row in y * side..(y + 1) * side {
-                let a = row * self.w + x * side;
-                for i in a..a + side {
-                    sum.add(self.get(i), 1.);
+                let start = row * self.w + x * side;
+                for i in start..start + side {
+                    if LEAF {
+                        let alpha = (self.colour[i] >> 24) as f64;
+                        if alpha > 0. {
+                            sum.add(self.get(i), alpha);
+                            weight += alpha;
+                        }
+                    } else {
+                        sum.add(self.get(i), 1.);
+                    }
                 }
             }
         } else {
             for j in 0..2 {
                 for i in 0..2 {
-                    sum.add(self.block(dest, finer, 2 * x + i, 2 * y + j), 1.);
+                    let (child, child_weight) =
+                        self.block::<LEAF>(dest, finer, 2 * x + i, 2 * y + j);
+                    sum.add(child, 1.);
+                    if LEAF {
+                        weight += child_weight;
+                    }
                 }
             }
         }
-        current.write(dest, x, y, &sum, side * side);
-        sum
+        let mut texel = if weight > 0. {
+            sum.encode(weight)
+        } else {
+            [0; 3]
+        };
+        if LEAF && weight > 0. {
+            // Only the interpolation weights use this channel. Visibility
+            // and opacity micromaps always use the original full-size alpha.
+            let alpha = (weight / (side * side) as f64).round().max(1.) as u32;
+            texel[0] = (texel[0] & 0x00ff_ffff) | (alpha << 24);
+        }
+        current.write(dest, x, y, texel);
+        (sum, weight)
     }
 
-    fn filter(&self, dest: &mut [u32], levels: &[Level], first_level: u32) {
+    fn filter(&self, dest: &mut [u32], levels: &[Level], chain: Chain) {
         for s in levels {
             dest[s.at..s.at + 2].copy_from_slice(&[s.w as u32, s.h as u32]);
         }
+        if chain == Chain::Leaf {
+            for y in 0..2 {
+                for x in 0..2 {
+                    self.block::<true>(dest, levels, x, y);
+                }
+            }
+            return;
+        }
         let dyadic = self.w.trailing_zeros().min(self.h.trailing_zeros());
-        let n = (dyadic + 1).saturating_sub(first_level) as usize;
+        let n = (dyadic + 1).saturating_sub(chain.first()) as usize;
         // Keep the coarsest regular lattice for exact odd reductions.
         // For example the 1664-square plaster map leaves 13 × 13 cells.
         // With an arbitrary large odd source, stream from the original.
@@ -181,7 +230,7 @@ impl Source<'_> {
             let mut bins = Vec::with_capacity(if cache { root.w * root.h } else { 0 });
             for y in 0..root.h {
                 for x in 0..root.w {
-                    let value = self.block(dest, &levels[..n], x, y);
+                    let (value, _) = self.block::<false>(dest, &levels[..n], x, y);
                     if cache {
                         bins.push(value);
                     }
@@ -225,19 +274,19 @@ fn area(
                         sum.add(get(j * w + i), (dx * dy) as f64);
                     }
                 }
-                s.write(dest, x, y, &sum, count);
+                s.write(dest, x, y, sum.encode(count as f64));
             }
         }
     }
 }
 
-/// Append a half-size (level 1) or quarter-size (level 2) chain down to 1 × 1.
+/// Append the levels selected for an opaque surface or a TreeGen atlas.
 /// Source words and earlier tables are untouched. The result indexes their
 /// combined word buffer, aligned for an exact float32 address.
-pub(crate) fn append(
+pub(super) fn append(
     data: &[u32],
     base: usize,
-    first_level: u32,
+    chain: Chain,
     tables: &mut Vec<u32>,
 ) -> Result<usize> {
     let src = data
@@ -245,7 +294,7 @@ pub(crate) fn append(
         .filter(|s| s.len() >= 2)
         .context("surface mip header")?;
     let (w, h) = (src[0] as usize, src[1] as usize);
-    let (levels, size) = plan(w, h, first_level)?;
+    let (levels, size) = plan(w, h, chain)?;
     let (colour, rest) = src
         .get(2..2 + 3 * w * h)
         .context("truncated surface mip source")?
@@ -257,7 +306,7 @@ pub(crate) fn append(
         .context("surface mip address")?;
     let first = start(prefix, size)?;
     ensure!(
-        colour.iter().all(|c| c >> 24 == 255),
+        chain == Chain::Leaf || colour.iter().all(|c| c >> 24 == 255),
         "nonopaque surface mip source"
     );
     let source = Source {
@@ -266,18 +315,19 @@ pub(crate) fn append(
         colour,
         normal,
         orm,
-        rgb: std::array::from_fn(linear),
+        rgb: &SRGB_TO_LINEAR,
     };
     tables.try_reserve_exact(first - prefix + size)?;
     let at = first - data.len();
     tables.resize(at + size, 0);
-    source.filter(&mut tables[at..], &levels, first_level);
+    source.filter(&mut tables[at..], &levels, chain);
     Ok(first)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Chain::{Leaf, Opaque};
 
     fn image(w: usize, h: usize) -> Vec<u32> {
         let mut data = vec![0xff00_0000; 2 + 3 * w * h];
@@ -287,27 +337,81 @@ mod tests {
     }
 
     #[test]
+    fn leaf_cells_keep_materials_separate_and_ignore_transparent_texels() {
+        let mut data = image(16, 16);
+        let n = 16 * 16;
+        data[2..2 + n].fill(0x00ff_ffff);
+        for y in 0..16 {
+            for x in 0..16 {
+                let i = 2 + 16 * y + x;
+                // First cell has a fractional red/blue edge and fully
+                // transparent white padding with opposing normals.
+                match (x / 8, y / 8) {
+                    (0, 0) if x < 2 => {
+                        let bright = x == 0;
+                        data[i] = u32::from_le_bytes(if bright {
+                            [255, 0, 0, 192]
+                        } else {
+                            [0, 0, 255, 64]
+                        });
+                        data[i + 2 * n] = if bright { 0 } else { 0xffff_ffff };
+                    }
+                    (1, 0) => data[i] = u32::from_le_bytes([0, 255, 0, 255]),
+                    (0, 1) => data[i] = u32::from_le_bytes([7, 19, 34, 128]),
+                    _ => data[i + n] = 0,
+                }
+            }
+        }
+        let original = data.clone();
+        let mut tables = vec![17, 29];
+        let first = append(&data, 0, Leaf, &mut tables).unwrap() - data.len();
+        assert_eq!(data, original);
+        assert_eq!(tables[..2], [17, 29]);
+        assert_eq!(tables[first..first + 2], [4, 4]);
+        assert_eq!(tables.len() - first, words(16, 16, Leaf).unwrap());
+        let last = first + 2 + 3 * 16;
+        assert_eq!(tables.len(), last + 2 + 3 * 4);
+        assert_eq!(tables[last..last + 2], [2, 2]);
+        let pixel = |i: usize| tables[last + 2 + i].to_le_bytes();
+        assert_eq!(pixel(0), [225, 0, 137, 32]);
+        assert_eq!(pixel(1), [0, 255, 0, 255]);
+        assert_eq!(pixel(2), [7, 19, 34, 128]);
+        assert_eq!(pixel(3), [0; 4]);
+        assert_eq!(pixel(4), [128, 128, 255, 255]);
+        assert_eq!(pixel(8), [64, 128, 64, 64]);
+    }
+
+    #[test]
+    fn leaf_atlas_ends_at_four_cells() {
+        assert_eq!(words(8, 8, Leaf).unwrap(), 14);
+        assert_eq!(words(512, 512, Leaf).unwrap(), 65_546);
+        for (w, h) in [(4, 4), (8, 16), (12, 12)] {
+            assert!(words(w, h, Leaf).is_err());
+        }
+    }
+
+    #[test]
     fn aligned_prefix_and_atomic_errors() {
-        assert_eq!(words(768, 1024, 1).unwrap(), 786_449);
-        assert_eq!(words(768, 1024, 2).unwrap(), 196_623);
-        assert_eq!(words(1664, 1664, 1).unwrap(), 2_768_885);
-        assert_eq!(words(1280, 2048, 2).unwrap(), 655_373);
-        assert!(words(8193, 2, 1).is_err());
-        assert!(words(1, 1, 1).is_err());
-        assert!(words(4, 4, 3).is_err());
+        assert_eq!(words(768, 1024, Opaque(1)).unwrap(), 786_449);
+        assert_eq!(words(768, 1024, Opaque(2)).unwrap(), 196_623);
+        assert_eq!(words(1664, 1664, Opaque(1)).unwrap(), 2_768_885);
+        assert_eq!(words(1280, 2048, Opaque(2)).unwrap(), 655_373);
+        assert!(words(8193, 2, Opaque(1)).is_err());
+        assert!(words(1, 1, Opaque(1)).is_err());
+        assert!(words(4, 4, Opaque(3)).is_err());
         assert_eq!(start(LIMIT - 16, 16).unwrap(), LIMIT - 16);
         assert!(start(LIMIT - 15, 1).is_err());
         assert!(start(usize::MAX, usize::MAX).is_err());
         let mut data = image(4, 8);
         let mut tables = vec![11, 21];
-        assert!(append(&data, usize::MAX, 1, &mut tables).is_err());
-        assert!(append(&data[..data.len() - 1], 0, 1, &mut tables).is_err());
-        assert!(append(&data, 0, 0, &mut tables).is_err());
+        assert!(append(&data, usize::MAX, Opaque(1), &mut tables).is_err());
+        assert!(append(&data[..data.len() - 1], 0, Opaque(1), &mut tables).is_err());
+        assert!(append(&data, 0, Opaque(0), &mut tables).is_err());
         data[11] = 0x7fff_ffff;
-        assert!(append(&data, 0, 1, &mut tables).is_err());
+        assert!(append(&data, 0, Opaque(1), &mut tables).is_err());
         assert_eq!(tables, [11, 21]);
         data[11] = 0xffff_ffff;
-        let first = append(&data, 0, 1, &mut tables).unwrap();
+        let first = append(&data, 0, Opaque(1), &mut tables).unwrap();
         assert_eq!(first, (data.len() + 2).next_multiple_of(16));
         let at = first - data.len();
         assert!(tables[2..at].iter().all(|&x| x == 0));
@@ -318,10 +422,13 @@ mod tests {
         }
         assert_eq!(tables.len(), k);
         let original = tables.clone();
-        let second = append(&data, 0, 2, &mut tables).unwrap();
+        let second = append(&data, 0, Opaque(2), &mut tables).unwrap();
         assert_eq!(second, (data.len() + k).next_multiple_of(16));
         assert_eq!(tables[..k], original);
-        assert_eq!(tables.len() + data.len(), second + words(4, 8, 2).unwrap());
+        assert_eq!(
+            tables.len() + data.len(),
+            second + words(4, 8, Opaque(2)).unwrap()
+        );
     }
 
     #[test]
@@ -335,13 +442,10 @@ mod tests {
             data[10 + i] = u32::from_le_bytes([a, a, 13 + a / 3, 97]);
         }
         let mut tables = vec![];
-        let i = append(&data, 0, 1, &mut tables).unwrap() - data.len();
+        let i = append(&data, 0, Opaque(1), &mut tables).unwrap() - data.len();
         assert_eq!(tables[i + 2].to_le_bytes(), [188, 128, 7, 255]);
         assert_eq!(tables[i + 3].to_le_bytes(), [128, 128, 255, 128]);
         assert_eq!(tables[i + 4].to_le_bytes(), [128, 180, 56, 97]);
-        for k in 0..256 {
-            assert_eq!(srgb(linear(k)), k as u8);
-        }
     }
 
     #[test]
@@ -350,17 +454,17 @@ mod tests {
             let mut data = image(w, h);
             data[2 + 3] = u32::MAX;
             let mut tables = vec![];
-            let a = append(&data, 0, 1, &mut tables).unwrap() - data.len();
+            let a = append(&data, 0, Opaque(1), &mut tables).unwrap() - data.len();
             assert_eq!(
                 tables[a..a + 2],
                 [(w / 2).max(1) as u32, (h / 2).max(1) as u32]
             );
             assert_eq!(tables[a + 2].to_le_bytes()[0], 0);
-            assert_eq!(tables[a + 3].to_le_bytes()[0], srgb(3. / 7.));
+            assert_eq!(tables[a + 3].to_le_bytes()[0], linear_to_srgb(3. / 7.));
             assert_eq!(tables[a + 4].to_le_bytes()[0], 0);
             let b = a + 2 + 3 * 3;
             assert_eq!(tables[b..b + 2], [1, 1]);
-            assert_eq!(tables[b + 2].to_le_bytes()[0], srgb(1. / 7.));
+            assert_eq!(tables[b + 2].to_le_bytes()[0], linear_to_srgb(1. / 7.));
         }
     }
 
@@ -376,21 +480,21 @@ mod tests {
             }
         }
         let mut tables = vec![];
-        let a = append(&data, 0, 1, &mut tables).unwrap() - data.len();
+        let a = append(&data, 0, Opaque(1), &mut tables).unwrap() - data.len();
         let b = a + 2 + 3 * 13 * 2;
         assert_eq!(tables[b..b + 2], [6, 1]);
         for i in 0..6 {
             let ratio: f64 = if i == 2 || i == 3 { 3. / 13. } else { 0. };
-            assert_eq!(tables[b + 2 + i].to_le_bytes()[0], srgb(ratio));
+            assert_eq!(tables[b + 2 + i].to_le_bytes()[0], linear_to_srgb(ratio));
             assert_eq!(
                 tables[b + 14 + i].to_le_bytes()[1],
                 (255. * ratio.sqrt()).round() as u8
             );
         }
         let last = tables.len() - 5;
-        assert_eq!(tables[last + 2].to_le_bytes()[0], srgb(1. / 13.));
+        assert_eq!(tables[last + 2].to_le_bytes()[0], linear_to_srgb(1. / 13.));
         let mut other = vec![];
-        let c = append(&data, 0, 2, &mut other).unwrap() - data.len();
+        let c = append(&data, 0, Opaque(2), &mut other).unwrap() - data.len();
         assert_eq!(tables[b..], other[c..]);
     }
 }

@@ -75,8 +75,7 @@ fn build_ngx() {
     let include = root.join("include");
     let lib = root.join("lib/Windows_x86_64/x64");
     assert!(
-        include.join("nvsdk_ngx_helpers_vk.h").is_file()
-            && lib.join("nvsdk_ngx_d.lib").is_file(),
+        include.join("nvsdk_ngx_helpers_vk.h").is_file() && lib.join("nvsdk_ngx_d.lib").is_file(),
         "DLSS_SDK must contain NVIDIA's Vulkan headers and Windows x64 NGX development library"
     );
     println!("cargo:rerun-if-changed={}", include.display());

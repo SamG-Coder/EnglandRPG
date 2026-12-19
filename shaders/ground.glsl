@@ -1,7 +1,6 @@
-// Primary outdoor rays can cover hundreds of soil texels across the
-// hillside. Only filter when even the *short* pixel axis is unresolved.
-// Preserve the longitudinal detail of wheel cuts and the original source
-// for offline accumulation and indirect hits.
+// Outdoor rays can span a long strip of ground even a few metres ahead.
+// Integrate elongated primary footprints along the projected chart axis.
+// Offline accumulation and indirect hits retain the original source.
 struct Coating {
     vec3 colour;
     vec3 normal;
@@ -42,9 +41,25 @@ float surfaceSpan(vec3 d,float t,vec3 du,vec3 dv,float det,vec2 size,out vec4 sh
     return size.x*size.y*abs(det)*width*inversesqrt(max(major,1.e-30));
 }
 
-float groundSpan(vec3 d,float t,vec3 du,vec3 dv,float det) {
-    vec4 unused;
-    return surfaceSpan(d,t,du,dv,det,vec2(2048.),unused);
+// xy is a symmetric pair of offsets in UV space. z is the short width
+// in source texels and w interpolates between the source and mip tail.
+vec4 groundSpan(vec3 d,float t,vec3 du,vec3 dv,float det) {
+    vec4 shape;
+    float span=surfaceSpan(d,t,du,dv,det,vec2(2048.),shape);
+    float field=smoothstep(5.,12.,span);
+    vec4 result=vec4(0.,0.,span,field);
+    if(t<=4. || span>=12. || span*shape.z<=1.5*max(1.,span)*shape.w ||
+       shape.z<=1.e-30)return result;
+    // Split the long axis into two strips. Limit the separation near the
+    // horizon, where a tangent plane can run well beyond the receiver.
+    float major=min(32.,span*shape.z/max(shape.w,1.e-30));
+    float split=smoothstep(4.,5.5,t)*smoothstep(1.5,2.25,major/max(1.,span))*(1.-field);
+    result.xy=(.225/2048.)*major*split*normalize(shape.xy/shape.z);
+    // The source is followed by an 8x8 box mip. Interpolate across that
+    // gap using the mean width of each strip, retaining cross-track detail.
+    float width=.5*span+.25*major;
+    result.w=mix(field,max(field,clamp((width-1.)/7.,0.,1.)),split);
+    return result;
 }
 
 // A repeated opaque footprint can cross either seam by at most one
@@ -66,6 +81,18 @@ Coating surfaceTap(vec2 uv,uint lo,uint hi,float w,ivec2 size) {
         a=blendLayers(a,layerAt(opaqueFootprint(uv,hi,next),0.),w);
     }
     return a;
+}
+
+// Match the bounded open-addressed table in scene/surface_table.rs.
+uint surfaceRecord(uint base) {
+    uint hash=((base>>4u)*0x9e3779b9u)>>22u;
+    for(uint i=0u;i<8u;i++) {
+        uint head=uint(frame.daylight.z)+16u*((hash+i)&1023u);
+        uint id=texels[head];
+        if(id==0u)break;
+        if(id==base)return head;
+    }
+    return 0u;
 }
 
 // Primary opaque materials such as thatch have sub-millimetre chart
@@ -93,42 +120,44 @@ Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
         delta=reach*normalize(shape.xy/shape.z)/size;
         span=width*(1.+smoothstep(3.,5.,ratio)/3.);
     }
-    uint hash=((base>>4u)*0x9e3779b9u)>>22u;
-    for(uint i=0u;i<8u;i++) {
-        uint head=uint(frame.daylight.z)+16u*((hash+i)&1023u);
-        uint id=texels[head];
-        if(id==0u)break;
-        if(id!=base)continue;
-        uint last=texels[head+1u];
-        float lod=min(float(last),log2(span));
-        uint level=uint(lod);
-        uint lo=level>0u?texels[head+level+1u]:base;
-        // Match the V01 writer and share both sizes across taps. Even
-        // a single remaining texel along either axis keeps its width.
-        ivec2 dims=max(ivec2(1),full>>level);
-        if(level==last)return layerAt(opaqueFootprint(uv.xy,lo,dims),0.);
-        uint hi=texels[head+level+2u];
-        Coating value=surfaceTap(uv.xy-delta,lo,hi,fract(lod),dims);
-        if(pair)value=blendLayers(value,surfaceTap(uv.xy+delta,lo,hi,fract(lod),dims),.5);
-        return value;
-    }
-    return layerAt(opaqueFootprint(uv.xy,base,full),0.);
+    uint head=surfaceRecord(base);
+    if(head==0u)return layerAt(opaqueFootprint(uv.xy,base,full),0.);
+    uint last=texels[head+1u];
+    float lod=min(float(last),log2(span));
+    uint level=uint(lod);
+    uint lo=level>0u?texels[head+level+1u]:base;
+    // Match the V01 writer and share both sizes across taps. Even
+    // a single remaining texel along either axis keeps its width.
+    ivec2 dims=max(ivec2(1),full>>level);
+    if(level==last)return layerAt(opaqueFootprint(uv.xy,lo,dims),0.);
+    uint hi=texels[head+level+2u];
+    Coating value=surfaceTap(uv.xy-delta,lo,hi,fract(lod),dims);
+    if(pair)value=blendLayers(value,surfaceTap(uv.xy+delta,lo,hi,fract(lod),dims),.5);
+    return value;
+}
+
+Coating groundPair(vec2 uv,float cover,vec2 delta,uint base,uint side) {
+    Coating a=layerAt(opaqueFootprint(uv-delta,base,ivec2(side)),cover);
+    if(all(equal(delta,vec2(0.))))return a;
+    Coating b=layerAt(opaqueFootprint(uv+delta,base,ivec2(side)),cover);
+    return blendLayers(a,b,.5);
 }
 
 // The paired 256², 128², ... 1² records each contain four header
 // words and six planes. All the internal addresses stay integers.
-Coating groundAt(vec4 uv,float cover,float span) {
-    if(span<=5.)return layerAt(footprint(uv),cover);
+Coating groundAt(vec4 uv,float cover,vec4 area) {
+    if(area.w<=0.)return groundPair(uv.xy,cover,area.xy,uint(uv.z),2048u);
+    float span=area.z;
     float level=clamp(log2(span)-3.,0.,8.);
     uint index=uint(level);
     uint side=256u>>index;
     uint address=uint(frame.daylight.x)+4u*index+8u*(65536u-side*side);
-    Coating field=layerAt(footprintAt(uv,address),cover);
+    Coating field=groundPair(uv.xy,cover,area.xy,address,side);
     float q=fract(level);
     if(q>0. && index<8u) {
         uint next=address+4u+6u*side*side;
-        field=blendLayers(field,layerAt(footprintAt(uv,next),cover),q);
+        field=blendLayers(field,groundPair(uv.xy,cover,area.xy,next,side>>1u),q);
     }
-    if(span>=12.)return field;
-    return blendLayers(layerAt(footprint(uv),cover),field,smoothstep(5.,12.,span));
+    if(area.w>=1.)return field;
+    return blendLayers(groundPair(uv.xy,cover,area.xy,uint(uv.z),2048u),field,area.w);
 }

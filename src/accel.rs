@@ -281,6 +281,14 @@ fn bottom_geometry(
         .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: tris })
 }
 
+#[derive(Default)]
+pub struct UploadOptions {
+    pub micromap: u32,
+    pub coverage: bool,
+    /// Only temporal rendering samples the filtered ground and surface maps.
+    pub filtered_maps: bool,
+}
+
 pub struct World {
     top: Structure,
     bottom: Vec<Structure>,
@@ -371,13 +379,7 @@ impl World {
         self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
     }
 
-    pub fn upload(
-        g: &Rc<Gpu>,
-        q: &mut Queue,
-        s: &Scene,
-        micromap: u32,
-        coverage: bool,
-    ) -> Result<Self> {
+    pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
         let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
@@ -388,18 +390,22 @@ impl World {
         };
         let vertices = stage.upload(&s.vertices, input | Usage::TRANSFER_SRC)?;
         let indices = stage.upload(&s.indices, input)?;
-        let (prefix_offsets, mut tables) = mask::prefixes(s, coverage)?;
+        let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
-        let ground_tail = if s.paired_ground() {
+        let ground_tail = if options.filtered_maps && s.paired_ground() {
             let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
             crate::scene::map_address(at)?
         } else {
             0.
         };
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
-        let (surface_tail, filtered_surfaces, surface_bytes) =
-            crate::scene::surface_table::append(s, &mut tables)?;
-        crate::load_mark("filtered surface maps");
+        let (surface_tail, filtered_surfaces, surface_bytes) = if options.filtered_maps {
+            let surface = crate::scene::surface_table::append(s, &mut tables)?;
+            crate::load_mark("filtered surface maps");
+            surface
+        } else {
+            (0., 0, 0)
+        };
         let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
         drop(tables);
         let stems = meadow::stems(s);
@@ -446,7 +452,7 @@ impl World {
                 Level::BOTTOM_LEVEL,
                 Geometry {
                     raw: bottom_geometry(&vertices, &indices, s, part),
-                    mask: opacity::Map::build(&mut stage, s, part, micromap)?,
+                    mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
                 },
                 part.count,
                 moves,
@@ -548,7 +554,7 @@ impl World {
             .filter_map(|b| b.geometry.mask.as_ref())
             .collect();
         let report = serde_json::json!({
-            "opacity_level":if masks.is_empty() {0} else {micromap},
+            "opacity_level":if masks.is_empty() {0} else {options.micromap},
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
             "coverage_table_bytes":prefix_bytes,
             "ground_table_bytes":ground_bytes,

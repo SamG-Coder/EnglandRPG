@@ -1,9 +1,12 @@
-//! Address the opaque Blender V01 records without changing their original
+//! Address the Blender and TreeGen V01 records without changing their original
 //! headers. Individual levels can lie beyond exact f32 integer range.
 //! Keep all of their offsets in u32 words on both sides of the interface.
-use super::{Kind, Scene, map_address, map_entries, surface_mips};
+use super::{
+    Kind, Scene, map_address, map_entries,
+    surface_mips::{self, Chain},
+};
 use anyhow::{Result, ensure};
-use std::mem::size_of_val;
+use std::{collections::BTreeSet, mem::size_of_val};
 
 const SLOTS: usize = 1024;
 const STRIDE: usize = 16;
@@ -17,39 +20,52 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
     if !s.paired_ground() {
         return Ok((0., 0, 0));
     }
-    // The site loader appends the TreeGen records after the Blender maps.
-    // Alpha and bark have their own ray and reconstruction contracts.
-    let end = s
-        .parts
-        .iter()
-        .filter(|p| p.kind == Kind::Foliage)
-        .map(|p| s.vertices[s.indices[3 * p.first as usize] as usize].uv.z as usize)
-        .min()
-        .unwrap_or(s.maps.len());
     let data = &s.maps;
+    // TreeGen prototypes follow the Blender records. Each prototype has
+    // one material per part. Keep bark on its existing reconstruction path.
+    let mut end = data.len();
+    let mut leaves = BTreeSet::new();
+    for p in s.parts.iter().filter(|p| p.kind == Kind::Foliage) {
+        let uv = s.vertices[s.indices[3 * p.first as usize] as usize].uv;
+        end = end.min(uv.z as usize);
+        if uv.w > 0. && uv.w <= 1. {
+            leaves.insert(uv.z as usize);
+        }
+    }
     let source = map_entries(data)?;
+    let start = data.len() + tables.len();
+    let addr = start.next_multiple_of(16);
+    let mut total = addr + SLOTS * STRIDE;
     let mut maps = Vec::new();
-    for base in source.into_iter().skip(2).take_while(|&b| b < end) {
+    for base in source.into_iter().skip(2) {
         let (w, h) = (data[base] as usize, data[base + 1] as usize);
-        if w.max(h) < 2
-            || !data[base + 2..base + 2 + w * h]
+        let chain = if base >= end {
+            if !leaves.contains(&base) || !Chain::leaf_size(w, h) {
+                continue;
+            }
+            Chain::Leaf
+        } else if w.max(h) >= 2
+            && data[base + 2..base + 2 + w * h]
                 .iter()
                 .all(|p| p >> 24 == 255)
         {
+            Chain::Opaque(1)
+        } else {
+            continue;
+        };
+        let next = total.next_multiple_of(16) + surface_mips::words(w, h, chain)?;
+        if chain == Chain::Leaf && next > LIMIT {
+            // A large pack may have room for the existing surface tables
+            // alone. Missing leaf records use the original atlas.
             continue;
         }
-        maps.push((base, w, h));
+        total = next;
+        maps.push((base, w, h, chain));
     }
     if maps.is_empty() {
         return Ok((0., 0, 0));
     }
 
-    let start = data.len() + tables.len();
-    let addr = start.next_multiple_of(16);
-    let mut total = addr + SLOTS * STRIDE;
-    for &(_, w, h) in &maps {
-        total = total.next_multiple_of(16) + surface_mips::words(w, h, 1)?;
-    }
     ensure!(
         total <= LIMIT,
         "surface mip table exceeds V01 storage budget"
@@ -58,9 +74,9 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
     let prefix = addr - data.len();
     tables.resize(prefix + SLOTS * STRIDE, 0);
     let before = size_of_val(tables.as_slice());
-    for &(base, w, h) in &maps {
-        // Match surfaceAt in ground.glsl. A zero key is an empty slot.
-        // Each record holds [full address, last level, 1/2, 1/4, ...].
+    for &(base, w, h, chain) in &maps {
+        // Match surfaceRecord in ground.glsl. A zero key is an empty slot.
+        // [full address, last level, 1/2 (absent on leaves), 1/4, ...].
         let mut id = slot(base);
         let mut probes = 0;
         while tables[prefix + id * STRIDE] != 0 {
@@ -70,10 +86,10 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
         }
         let head = prefix + id * STRIDE;
         tables[head] = base as u32;
-        let last = w.max(h).ilog2();
+        let last = chain.last(w, h);
         tables[head + 1] = last;
-        let mut at = surface_mips::append(data, base, 1, tables)?;
-        for level in 1..=last {
+        let mut at = surface_mips::append(data, base, chain, tables)?;
+        for level in chain.first()..=last {
             tables[head + 1 + level as usize] = at as u32;
             at += 2 + 3 * (w >> level).max(1) * (h >> level).max(1);
         }

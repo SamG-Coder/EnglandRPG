@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
-use std::{collections::BTreeSet, fs, io::Read, path::Path};
+use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 pub(crate) mod ground_mips;
 mod surface_mips;
@@ -93,6 +93,27 @@ impl Camera {
             (up * d * h as f32 / w as f32).extend(0.),
         ]
     }
+}
+
+// Both mip generators average albedo in linear light and encode only the final texels.
+static SRGB_TO_LINEAR: LazyLock<[f64; 256]> = LazyLock::new(|| {
+    std::array::from_fn(|code| {
+        let x = code as f64 / 255.;
+        if x <= 0.04045 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
+        }
+    })
+});
+
+fn linear_to_srgb(x: f64) -> u8 {
+    let code = if x <= 0.0031308 {
+        12.92 * x
+    } else {
+        1.055 * x.powf(1. / 2.4) - 0.055
+    };
+    (255. * code).round() as u8
 }
 
 /// A combined room can cross the consecutive-integer range of f32.
@@ -494,6 +515,13 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mip_albedo_round_trips_every_srgb_byte() {
+        for (code, &linear) in SRGB_TO_LINEAR.iter().enumerate() {
+            assert_eq!(linear_to_srgb(linear), code as u8);
+        }
+    }
 
     #[test]
     fn direct_read_preserves_both_ranges_and_checks_for_truncation_and_growth() {

@@ -28,7 +28,14 @@ void main(){
     } else {
         // The native reprojector addresses the previous jittered grid.
         // NGX expects previous minus current in unjittered render pixels.
-        motion=unpackHalf2x16(hit.x)+frame.jitter.zw-frame.jitter.xy;
+        uint previous=hit.x;
+        vec2 material=unpackHalf2x16(hit.w);
+        // A pure polished mirror carries the motion of its virtual hit.
+        // Keep the physical receiver for layered or transmitted signals.
+        if((hit.z&(GLASS|LEAF|LAMP|RIGID))==0u && material.x<=.22 &&
+           material.y>=.999 && unpackHalf2x16(reflection[i].y).x>0.)
+            previous=reflection[i].x;
+        motion=unpackHalf2x16(previous)+frame.jitter.zw-frame.jitter.xy;
     }
     // Infinite far projection. The first hit's recorded range is along
     // the ray. Use camera Z for hardware depth and reserve zero for sky.
