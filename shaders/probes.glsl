@@ -1,3 +1,9 @@
+// For dense jobs pong.direct.x is either the original emitter fraction
+// in [0,1), or -1 minus that fraction for an additional coat estimate.
+// These two zero-emitter cases cannot overlap either encoding.
+const float LAYERED_GAP=2.;
+const float FRONT_CANOPY=-3.;
+
 // An index identifies the same primary position in both passes. The
 // 32-point sequence visits its 16-point prefix in dispersed order.
 vec2 probePosition(uint j,uint count) {

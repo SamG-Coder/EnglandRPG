@@ -2,6 +2,7 @@
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
 #include "reconstruction.glsl"
+layout(constant_id=0) const uint freeCanopy=0u;
 const float EPS=.000025;
 uvec4 rays;
 #include "visibility.glsl"
@@ -23,7 +24,11 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
     vec2 extent=vec2(length(U),length(V));
     U/=extent.x;
     V/=extent.y;
-    vec2 axis=vec2(dot(center,U),dot(center,V));
+    // Both axes are unit length. The studio emitter is a slightly
+    // skew parallelogram. Resolve the centre in its dual basis and
+    // retain the area Jacobian of the actual connection in world space.
+    float sine=length(cross(U,V));
+    vec2 axis=vec2(dot(center,cross(V,N)),dot(center,cross(N,U)))/max(sine,.001);
     // A separable truncated Cauchy in the emitter plane. Multiply by its
     // reciprocal area density before the usual cosine-over-distance term.
     vec2 a=atan((axis-extent)/hgt);
@@ -31,6 +36,14 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
     vec2 slope=tan(a+span*xi);
     vec3 delta=hgt*(-N+U*slope.x+V*slope.y);
     vec2 derivative=hgt*span*(1.+slope*slope);
+    // At very shallow angles a truncated interval can collapse to
+    // one representable float. Use a uniform sample on the original
+    // parallelogram instead. Both proposals integrate the same area.
+    if(sine<.001 || any(lessThan(span,vec2(.0001)))) {
+        vec2 ab=extent*(2.*xi-1.);
+        delta=center+U*ab.x+V*ab.y;
+        derivative=2.*extent;
+    }
     float r=length(delta);
     vec3 wi=delta/r;
     vec3 f;
@@ -46,7 +59,7 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
         if(pdf<=0.)return vec3(0.);
     }
     if(occluded(p,wi,r,h.tri))return vec3(0.);
-    float scale=derivative.x*derivative.y*hgt/(r*r*r);
+    float scale=sine*derivative.x*derivative.y*hgt/(r*r*r);
     return f*frame.emission.rgb*scale;
 }
 
@@ -178,12 +191,12 @@ void main() {
     uint tile=gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x;
     uint groups=gl_NumWorkGroups.x*gl_NumWorkGroups.y;
     uint lane=gl_LocalInvocationIndex;
-    // The first entries store the total queue length and the number
-    // of fine visibility jobs. Tiny films may have just one pixel.
-    bool pair=frame.film.x*frame.film.y>1u;
-    uint last=encoded[0]+uint(pair);
+    // Always check the pixels reserved by the queue counters. A film
+    // can be smaller than the counter block.
+    uint pixels=frame.film.x*frame.film.y;
+    uint last=encoded[0]+min(pixels,3u)-1u;
     for(uint slot=tile;slot<=last;slot+=groups) {
-        uint i=slot<2u?slot:encoded[slot];
+        uint i=slot<3u?slot:encoded[slot];
         vec2 match=ping[i].direct;
         bool enabled=match.x<0. && frame.mode.w!=6u;
         vec2 detail=pong[i].direct;
@@ -201,6 +214,8 @@ void main() {
             }
         }
         vec3 light=vec3(0.);
+        bool openLeaf=freeCanopy!=0u && detail.x==FRONT_CANOPY;
+        bool layered=detail.x==LAYERED_GAP;
         bool refine=detail.x<0. && frame.mode.w!=6u;
         vec4 leaf=vec4(0.);
         rays=uvec4(0);
@@ -209,14 +224,18 @@ void main() {
         if(detail.y>0.) {
             // Only count blades when sharing the extra ray budget. A
             // shutter bevel must never halve the quality of a whole crown.
-            uint jobs=pair?max(1u,encoded[1]):1u;
-            float budget=4194304./float(jobs);
+            uint counter=layered?2u:1u;
+            uint jobs=pixels>counter?max(1u,encoded[counter]):1u;
+            uint limit=layered?2097152u:4194304u;
+            float budget=float(limit)/float(jobs);
             float pitch=detail.y;
             float target=min(min(1024.,budget),max(128.,5120000.*pitch*pitch));
-            blend=smoothstep(.0012,.0019,pitch)*smoothstep(16.,96.,target);
+            if(openLeaf)target=min(target,min(256.,3145728./float(jobs)));
+            if(layered)target=min(256.,budget);
+            blend=smoothstep(.0012,.0019,pitch)*smoothstep(16.,openLeaf?56.:96.,target);
             uint pairs=pitch>.005?min(1024u,3145728u/jobs):0u;
             if(blend>0.) {
-                n=min(4194304u/jobs,uint(target));
+                n=min(limit/jobs,uint(target));
                 for(uint k=lane;k<n;k+=64u) {
                     // Ramp in each new ray over the last quarter of the
                     // sequence instead of moving all points at once.
@@ -226,8 +245,11 @@ void main() {
                     if(trace(frame.eye.xyz,ray,10000.,false,h)) {
                         if(objects[h.objectID].flags.z!=0u) {
                             if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
-                        } else if(refine && k<pairs && verts[corner(h.tri,0)].tex.w>0.) {
+                        } else if(refine && k<pairs && (verts[corner(h.tri,0)].tex.w>0. ||
+                                  (openLeaf && objects[h.objectID].flags.x!=0u))) {
                             leaf+=vec4(coatAt(h,ray,k),1.)*w;
+                        } else if(openLeaf && objects[h.objectID].flags.x==0u) {
+                            light.z+=w;
                         }
                     }
                     light.y+=w;
@@ -256,13 +278,15 @@ void main() {
             float traced=0.;
             if(n>0u) {
                 vec2 lit=vec2(0.);
+                float backdrop=0.;
                 vec4 coats=vec4(0.);
                 for(uint k=0u;k<64u;k++) {
                     lit+=samples[k].xy;
+                    backdrop+=samples[k].z;
                     traced+=samples[k].w;
                     coats+=bladeSamples[k];
                 }
-                float before=detail.x<0.?-1.-detail.x:detail.x;
+                float before=openLeaf || layered?0.:(detail.x<0.?-1.-detail.x:detail.x);
                 float after=mix(before,lit.x/lit.y,blend);
                 float ratio=(1.-after)/(1.-before);
                 float settled=(frame.mode.w==2u||frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
@@ -285,6 +309,16 @@ void main() {
                     vec3 fresh=glossy[i].rgb+(1.-settled)*connections/float(count);
                     float amount=blend*smoothstep(.005,.007,detail.y)*coats.w/(coats.w+10.);
                     shade=mix(shade,fresh,amount);
+                }
+                // Keep conditional light from the actual backdrop and
+                // foreground donors. Replace only their relative areas.
+                if(openLeaf && lit.x==0.) {
+                    vec4 prior=uintBitsToFloat(reflection[i]);
+                    if(prior.w>0. && prior.w<1.) {
+                        float area=mix(prior.w,backdrop/lit.y,blend);
+                        shade=prior.rgb*(area/prior.w)+
+                              max(vec3(0.),shade-prior.rgb)*((1.-area)/(1.-prior.w));
+                    }
                 }
                 result=shade*ratio+after*emitter+fixedPart;
             }

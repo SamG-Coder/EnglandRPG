@@ -2,6 +2,7 @@
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
 #include "reconstruction.glsl"
+layout(constant_id=0) const uint freeCanopy=0u;
 const float EPS=.000025;
 uvec4 rays;
 #include "visibility.glsl"
@@ -43,6 +44,7 @@ uint visibleLight;
 float bladeDepth;
 uint blades;
 vec3 bladeBounce;
+vec3 woodBounce;
 bool otherMissing;
 uint woodMiss;
 uint woodLane;
@@ -98,6 +100,7 @@ vec3 woodProbe(Hit h,vec3 ray,Vertex a,uint j) {
     vec3 result=pong[j].diffuse.rgb+(rho-demod(j))*light.rgb;
     // Restore only the bounce at this probe's actual mapped normal.
     float relative=barkFacing(s.n)/barkFacing(guide[j].xyz);
+    woodBounce=rho*(light.rgb-direct)*relative;
     result+=rho*(light.rgb-direct)*(relative-1.);
     vec3 p=frame.eye.xyz+h.t*ray;
     if(panelBehind(p,s.ng))result-=rho*direct;
@@ -202,7 +205,8 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
 }
 // Test the actual projected extent, including when every primary in the
 // footprint hit a blade or a narrow gap instead of the surface behind it.
-bool acrossLight(uvec2 xy,float depth) {
+bool acrossLight(uvec2 xy,float depth,out float distanceToLight) {
+    distanceToLight=1.e20;
     vec2 uv=(vec2(xy)+.5)*2./vec2(frame.film.xy)-1.;
     vec3 r=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
     vec3 u=frame.lightU.xyz,v=frame.lightV.xyz;
@@ -211,6 +215,7 @@ bool acrossLight(uvec2 xy,float depth) {
     if(q>=-1.e-8)return false;
     vec3 toLight=frame.lightCenter.xyz-frame.eye.xyz;
     float t=dot(toLight,n)/q;
+    distanceToLight=t;
     vec3 offset=t*r-toLight;
     return t>=depth*.996 && abs(dot(offset,u))<=dot(u,u) &&
            abs(dot(offset,v))<=dot(v,v);
@@ -345,26 +350,41 @@ void main() {
     crease=crease && !bark && !leaf;
     float woodPitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
     bool coarse=bark && woodPitch>.0012;
-    bool backlit=lamp || (leaf && acrossLight(xy,depth));
+    float lampDistance=1.e20;
+    bool backlit=lamp || (leaf && acrossLight(xy,depth,lampDistance));
+    // A front-lit canopy can reveal an opaque background through holes
+    // even when the entire neighbourhood shares a single leaf part.
+    bool openLeaf=freeCanopy!=0u && leaf && !backlit && (nearby&GLASS)==0u &&
+        dot(probeRay(xy,vec2(.5)),cross(frame.lightU.xyz,frame.lightV.xyz))>0. &&
+        woodPitch>.005;
     if(settled<1. && backlit && !edge && (tag&LEAF)!=0u && closedSheet(xy,i,tag,depth)) {
         // A closer blade can still change the shading. Only skip the
         // silhouette probes on an otherwise continuous neighbourhood.
         backlit=false;
     }
-    if(settled<1. && (edge || backlit || coarse)) {
+    if(settled<1. && (edge || backlit || coarse || openLeaf)) {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
         if(coarse || crease || contact!=0u)count=16u;
         if(backlit)count=max(leaf?32u:(edge?64u:16u),count);
+        if(openLeaf) {
+            // Cap extra camera work even if foliage fills the view.
+            uint limit=max(4u,4194304u/(frame.film.x*frame.film.y));
+            count=max(count,min(64u,1u<<uint(findMSB(limit))));
+        }
 
+        vec4 backdrop;
+        uint branches;
         uint pattern=count;
         for(int attempt=0;attempt<2;attempt++) {
+            backdrop=vec4(0.);
             visibleLight=0u;
             bladeDepth=0.;
             blades=0u;
             bladeBounce=vec3(0.);
             otherMissing=false;
             woodMiss=0u;
+            branches=0u;
             woodLane=0u;
             nearestWood=2.;
             misses=0.;
@@ -373,7 +393,7 @@ void main() {
             pattern=count;
             opaqueMask=uvec2(0u);
             result=vec3(0.);
-            bool adaptive=count==32u;
+            bool adaptive=count==32u && !openLeaf;
             // Do not end early in an already mixed neighbourhood. A
             // jittered primary must not decide whether a thin gap exists.
             bool mixed=lamp && solid;
@@ -393,9 +413,19 @@ void main() {
                     } else {
                         uint n=blades;
                         float lost=misses;
+                        woodBounce=vec3(0.);
                         vec3 c=atSurface(xy,sub,h,dir,j);
                         if(n==blades) {
-                            bladeBounce+=c;
+                            // A slender branch can cross several sheets and
+                            // appear at a single neighbouring primary. Keep
+                            // its bounced light and resolve the direct lobe
+                            // at the measured material points below.
+                            if(openLeaf && objects[h.objectID].flags.x!=0u) {
+                                branches++;
+                                bladeBounce+=woodBounce;
+                            } else bladeBounce+=c;
+                            if(openLeaf && objects[h.objectID].flags.x==0u)
+                                backdrop+=vec4(c,1.);
                             if(lost!=misses && objects[h.objectID].flags.x==0u)otherMissing=true;
                         }
                         result+=c;
@@ -413,7 +443,7 @@ void main() {
         float supportWeight=(1.-settled)*weight/float(count);
         // A primary can land on the lamp through a tiny gap that every
         // other sample missed. Set the scale by the nearer blades.
-        float receiver=(tag&LEAF)!=0u?depth:(((tag&LAMP)!=0u || bark)?bladeDepth:0.);
+        float receiver=(tag&LEAF)!=0u?depth:(((tag&LAMP)!=0u || bark || openLeaf)?bladeDepth:0.);
         float pitch=receiver*2.*length(frame.right.xyz)/float(frame.film.x);
         // A bevel can span several unmatched normals inside one pixel.
         // Pass its exact sample set to the lighting pass. Independent
@@ -432,12 +462,23 @@ void main() {
         // At display resolution spend the fine budget at a possible
         // opening in the silhouette. Include neighbours of emitter hits
         // even if every probe is dark, to recover missed pinholes.
-        bool refinePanel=pitch>.0012 && (lamp || visibleLight>0u);
+        // A distant blade visible among much closer ones can hide a
+        // very small opening from every primary and the first 16 probes.
+        // Keep those probes as the shaded estimate. Resolve only the
+        // light's area again on this subset with an independent budget.
+        bool layered=!grouped && backlit && !lamp && visibleLight==0u &&
+                     pitch>.0012 && pitch<=.005 && (tag&LEAF)!=0u &&
+                     bladeDepth>max(1.04*depth,.30*depth+.50*lampDistance);
+        bool refinePanel=pitch>.0012 && (lamp || visibleLight>0u || layered);
         bool dense=!grouped && backlit && (pitch>.005 || refinePanel) && visibleLight<count;
+        // Direct connections and rough reflection must use the same
+        // visible blades as the camera. Keep the existing bounced light.
+        dense=dense || (openLeaf && !grouped && pitch>.005 && blades>0u &&
+                        !otherMissing && opaque==0. && visibleLight==0u && frame.mode.w!=6u);
         if(dense) {
-            // Keep the complete contribution of any neighbouring wood
-            // and the blades' bounced diffuse. The other blade lobes can
-            // be estimated separately after wavelet filtering.
+            // Retain bounced diffuse. On the backlit side keep all of
+            // the wood signal too. On the front, connect wood jointly
+            // with the blades so a lone branch donor cannot dominate.
             bool sheet=blades>0u && !otherMissing && opaque==0.;
             if(sheet) {
                 // A missing woody fragment must receive its own lighting
@@ -446,16 +487,25 @@ void main() {
                 // adaptive sixteen-ray prefix of the 32-point pattern.
                 uint packed=blades|(woodMiss<<7u)|(woodLane<<14u)|
                             (uint(findMSB(count))<<20u)|(uint(pattern!=count)<<23u);
+                if(openLeaf)packed=(blades+branches)|(uint(findMSB(count))<<20u);
                 glossy[i]=vec4(bladeBounce*supportWeight,float(packed));
             }
             float oldPanel=float(visibleLight)/float(count);
-            pong[i].direct=vec2(sheet?-1.-oldPanel:oldPanel,pitch);
+            pong[i].direct=vec2(layered?LAYERED_GAP:(sheet?-1.-oldPanel:oldPanel),pitch);
+            if(openLeaf) {
+                // This primary is not glass. Its triangle record has
+                // already served its last reader in closedSheet.
+                reflection[i]=floatBitsToUint(vec4(backdrop.rgb*supportWeight,backdrop.w/float(count)));
+                pong[i].direct.x=FRONT_CANOPY;
+            }
         }
-        // Two counters share the start of the output buffer. Work for
-        // pixels 0 and 1 is always checked without appending indices.
-        if(dense && frame.film.x*frame.film.y>1u)atomicAdd(encoded[1],1u);
-        if(i>1u && (dense || grouped)) {
-            uint slot=atomicAdd(encoded[0],1u)+2u;
+        // Reserve the first three pixels for queue length and two
+        // independent area budgets. Process those indices unconditionally.
+        uint pixels=frame.film.x*frame.film.y;
+        uint counter=layered?2u:1u;
+        if(dense && pixels>counter)atomicAdd(encoded[counter],1u);
+        if(i>=3u && (dense || grouped)) {
+            uint slot=atomicAdd(encoded[0],1u)+3u;
             encoded[slot]=i;
         }
         counts[i].w+=rays.x;

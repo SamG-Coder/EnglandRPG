@@ -82,7 +82,7 @@ impl Drop for Programs {
     }
 }
 impl Programs {
-    fn new(g: &Rc<Gpu>, temporal: bool, has_glass: bool) -> Result<Self> {
+    fn new(g: &Rc<Gpu>, temporal: bool, has_glass: bool, free_canopy: bool) -> Result<Self> {
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -156,6 +156,7 @@ impl Programs {
                 let profile = match i {
                     0 => u32::from(temporal) | (u32::from(has_glass) << 1),
                     3 => 0u32,
+                    4 | 6 => u32::from(free_canopy),
                     9 => 1u32,
                     10 => 2u32,
                     _ => u32::MAX,
@@ -376,7 +377,8 @@ impl Renderer {
             settings.temporal && settings.coverage > 0,
         )?;
         let has_glass = s.vertices.iter().any(|v| v.uv.z == -2.);
-        let programs = Programs::new(g, settings.temporal, has_glass)?;
+        let free_canopy = !s.wind.is_empty() && s.portal.is_none();
+        let programs = Programs::new(g, settings.temporal, has_glass, free_canopy)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
         let objects = s

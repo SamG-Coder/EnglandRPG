@@ -167,7 +167,7 @@ void main() {
     uint i=indexOf(pixel);
     // Until display, use the output buffer as a compact list of pixels
     // that need fresh lighting. The next dispatch fills the list.
-    if(i<2u && waveletLevel==2u && frame.view.z>0.)encoded[i]=0u;
+    if(i<3u && waveletLevel==2u && frame.view.z>0.)encoded[i]=0u;
     uvec4 key=hitInfo[i];
     Signal center=loadSignal(i);
     if(passthrough(key.z)){storeSignal(i,center,0.);return;}
