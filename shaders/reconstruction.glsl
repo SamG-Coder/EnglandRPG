@@ -4,7 +4,7 @@ struct History {
     vec4 geom;              // world shading normal and ray distance
     uvec4 meta;             // part, albedo/roughness, lengths, distance or -reflected ID/spec
     vec4 diffuse, specular;  // linear RGB, second luminance moment
-    vec4 direct;             // direct irradiance, its second moment, age, spare
+    vec4 direct;             // direct irradiance, its second moment, age, local support
 };
 struct Signal {
     vec4 diffuse, specular;  // w is variance of the mean

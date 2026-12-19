@@ -227,7 +227,7 @@ void main() {
     direct=mix(a.direct.xy,direct,1./directAge);
     uvec4 meta=uvec4(hit.z,packUnorm4x8(vec4(base,material.x)),packHalf2x16(count),
         packHalf2x16(vec2(path,material.y)));
-    records[i]=History(g,meta,diff,spec,vec4(direct,directAge,0.));
+    records[i]=History(g,meta,diff,spec,vec4(direct,directAge,support));
     vec2 v=mix(vec2(vd,vs)*2.,vec2(variance(diff),variance(spec)),
                smoothstep(vec2(1.),vec2(6.),count))/count;
     float vx=mix(variance(nx)*1.4,variance(direct),smoothstep(1.,5.,directAge))/directAge;

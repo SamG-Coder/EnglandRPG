@@ -33,6 +33,50 @@ void storeSignal(uint i, Signal s, float age){
         }
     }
 }
+
+// A thin fragment can have no statistically useful indirect measurement.
+// Estimate incident diffuse radiance on nearby, well-sampled supporting
+// surfaces. Restrict distance along each donor's normal to avoid projecting
+// a background through a foreground object. Keep the hit material and all
+// direct, specular, and raw measurements independent.
+vec3 worldRay(vec2 offset) {
+    vec2 uv=2.*(offset+frame.jitter.xy)/vec2(frame.film.xy)-1.;
+    return normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+}
+vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,float selfWeight) {
+    uint tag=hitInfo[i].z;
+    if((tag&(GLASS|LAMP|LEAF|RIGID))!=0u || records[i].direct.w>3. || selfWeight>2. ||
+       history>10. || unpackHalf2x16(hitInfo[i].w).y>.25)return own;
+    vec3 point=surface.w*worldRay(vec2(pixel));
+    float footprint=surface.w*2.*length(frame.right.xyz)/float(frame.film.x);
+    float height=clamp(2.0*footprint,.0004,.008);
+    float radius=clamp(3.5*footprint,.001,.015);
+    vec3 sum=vec3(0.);
+    float weight=0.;
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
+        ivec2 at=ivec2(pixel)+ivec2(x,y);
+        if(!inBounds(at))continue;
+        uint j=indexOf(uvec2(at));
+        uint id=hitInfo[j].z;
+        if(id==0u || (id&(GLASS|LEAF|LAMP|RIGID))!=0u ||
+           records[j].direct.w<5. || unpackHalf2x16(hitInfo[j].w).y>.25)continue;
+        vec4 q=guide[j];
+        if(abs(q.w-surface.w)>radius) continue;
+        vec3 delta=point-q.w*worldRay(vec2(at));
+        float h=dot(delta,q.xyz);
+        float d=dot(delta,delta);
+        if(abs(h)>height || d>radius*radius)continue;
+        float agree=dot(surface.xyz,q.xyz);
+        if(agree<-.12)continue;
+        float a=(.25+.75*max(0.,agree))*(1.-d/(radius*radius))*exp(-abs(h)/height);
+        weight+=a;
+        sum+=a*ping[j].diffuse.rgb;
+    }
+    if(weight<.20)return own;
+    float trust=smoothstep(.2,1.1,weight)*(1.-smoothstep(3.,10.,history));
+    return mix(own,sum/weight,.99*trust);
+}
+
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
@@ -122,5 +166,6 @@ void main() {
     d/=vec4(vec3(total.x),total.x*total.x);
     s/=vec4(vec3(total.y),total.y*total.y);
     direct/=vec2(totalX,totalX*totalX);
+    if(pass.level==2u)d.rgb=supportIndirect(pixel,i,g,d.rgb,age,total.x);
     storeSignal(i,Signal(d,s,direct),age);
 }
