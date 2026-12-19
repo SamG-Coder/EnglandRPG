@@ -25,7 +25,7 @@ def require(condition,message):
         raise ValueError(message)
 
 
-def inspect(obj,trial,pieces):
+def inspect(obj,trial,pieces,ground):
     """Weld cut-end transitions for the edge test only. Test each solid's winding."""
     mesh=obj.data
     name=obj.name
@@ -45,7 +45,17 @@ def inspect(obj,trial,pieces):
     kinds=set(np.unique(codes))
     require(kinds.issubset(FAMILY) and obj["holding_material"] in {FAMILY[i] for i in kinds},
             name+" missing surface label")
-    if END in kinds:
+    chip = name.removeprefix("Common oven | ") in ("Cold sweepings","Split fuel","Tread chalk")
+    if chip:
+        # The chip rims also split at their top and underside charts.
+        from holding_tread_check import measure, surface
+        require(len(kinds)==1,name+" unexpected chips in surface family")
+        a,b,c=charts[tri,:2].astype(float).transpose(1,0,2)
+        u,w=b-a,c-a
+        area=abs(u[:,0]*w[:,1]-u[:,1]*w[:,0])
+        require(area.min()>1.e-12,name+" degenerate fragment chart")
+        measure(ground,surface(ground,p),p,tri,next(iter(kinds)))
+    if END in kinds or chip:
         # A central fan and its duplicate rim have no topological connection
         # to the stock before welding. Map each cut back to its parent ring.
         _,first,key=np.unique(p,axis=0,return_index=True,return_inverse=True)
@@ -115,6 +125,39 @@ def contact(ground,pieces):
             require(any(pieces[j][0]==pairs[name] for j in links[i]),
                     f"{name} needs contact with {pairs[name]} near {low[i]}")
     print("Support",len(seen),"solids linked to graded earth",flush=True)
+
+
+def grading(base, ground, origin):
+    """One spur only. Preserve the routed hillside across the lane."""
+    x0, y0, level = origin
+    x, y, z = ground.xyz.T
+    region = (abs(y-y0) < 3.) & (x > x0-25.) & (x < x0-8.)
+    ids = np.flatnonzero(region)
+    west = ids[x[ids] <= base.lane_x(y[ids])]
+    require(len(west) > 100, "missing opposite bank samples")
+    a, b = x[west], y[west]
+    for field in ("_cover", "sward"):
+        original = base._lookup(a, b, getattr(base, field))
+        require(np.max(abs(getattr(ground, field)[west]-original)) < 1.e-6,
+                "spur beyond the lane in "+field)
+    require(np.max(abs(z[west]-base.height(a,b))) < 2.e-6,
+            "oven grading cut the opposite hill")
+    offsets = np.array([-1.10, .0, 1.10])[:,None]
+    yy = y0+np.linspace(-2.,2.,49)
+    xx = base.lane_x(yy)+offsets
+    require(np.max(abs(ground.height(xx,yy)-base.height(xx,yy))) < 2.e-6,
+            "oven grading changed the wheel beds")
+    # Traverse the intended approach, including the shoulder and the
+    # transition from the walking surface to the level loading area.
+    xx = np.linspace(float(base.lane_x(y0))+1.31, x0-1.38, 181)
+    yy = np.linspace(-.32,.32,5)[:,None]+y0
+    path = ground.height(xx, yy)
+    require(np.max(abs(path[:,-1]-level)) < 1.e-5, "oven entrance datum")
+    require(ground.cover(xx, yy).max() < .35, "missing eastern approach")
+    grade = np.max(abs(np.diff(path, axis=1)/np.diff(xx)))
+    require(grade < .36, "sharp lip on the approach")
+    print("Approach", len(west), "unaltered uphill samples,",
+          path.size, "entry samples, steepest interval", round(grade,3))
 
 
 def access(scene,origin,boxes):
@@ -204,9 +247,10 @@ def main():
         scene=bench.reset()
         origin=np.array(xyz)
         ground=holding_oven_ground.apply(base,trial)
+        grading(base,ground,origin)
         obstacles=holding_oven.make(ground)
         pieces=[]
-        stats=np.sum([inspect(o,trial,pieces) for o in scene.objects],axis=0)
+        stats=np.sum([inspect(o,trial,pieces,ground) for o in scene.objects],axis=0)
         print(trial,len(scene.objects),"groups,",*stats,"vertices / triangles / solids",
               len(obstacles),"collision rectangles",flush=True)
         require(len(pieces)==stats[2],"contact inventory")

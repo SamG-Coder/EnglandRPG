@@ -26,12 +26,20 @@ Coordinates are metres east, north and up from the holding origin. The 6 × 7 m 
 
 The [ground layer](../../../tools/blender/holding_oven_ground.py) preserves the route centre. It returns a new graded terrain when called after routes and any fields. Run `ground = holding_oven_ground.apply(ground, trial)` before `ground.make()`. Then add the rectangles from `holding_oven.make(ground)` to the walk blockers. All material families pass through the shared metre charts and native sidecar. The structure is a static scene study. Smoke, tool handling and the firing cycle remain unmodelled.
 
+## Wear on the approach
+
+**E** [Wessex Archaeology at Fulston Manor](https://www.wessexarch.co.uk/our-work/fulston-manor) found charcoal on a clay bakery floor alongside pottery of the mid-eleventh to early thirteenth centuries. Its account describes clearing a hot oven before putting in bread. The [Bodiam study, §2.10.93](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/7/57/files/2016/12/Bodiam-CMP-2016-Understanding-and-significance-Final-198ra7y.pdf#page=103) discusses raking out fires alongside later medieval comparisons. Neither comparison locates an ash deposit at Wharram Percy.
+
+**R** Project the approach onto the curved lane. At both sites the road runs south, with the oven on its eastern side. Only positive distances across the road feed the entrance grading. This leaves the uphill bank and both wheel beds at their routed elevations. The [apron](../../../tools/blender/holding_oven_apron.py) carries a broken strip of compacted earth to the loading floor and smaller steps towards the two ledges. On the exposed centre of the approach the additional relief stays within −8 to +4 mm. At the turn, dry fill and damp patches follow the older wheel beds without changing their depth.
+
+**C** A little cold ash lies off the loading line beside the fuel. The broken bark and individual charred pieces record a possible sweep of the rake. Pressed chalk and the thinning turf at the corners are choices for this particular waiting area. All pieces use the established char, bark and chalk maps.
+
 ## Repeatable checks
 
 ```powershell
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_oven_check.py --pack out/holding_oven
 ```
 
-Each alternative has 33 groups, 516,966 source vertices, 983,424 triangles and 23 obstacle rectangles. The test checks the winding of 4,471 solids and the paired edges after identifying coincident end-grain rims. Every piece must connect through mesh contacts to the ground. Each of the 2,552 individual slope tiles touches a lath. Both tools touch the rack, the leaning stop touches a slab, and both dough and linen touch the work surface.
+Each alternative has 36 groups, 550,570 source vertices, 1,026,784 triangles and 23 obstacle rectangles. The test checks the winding of 5,013 solids and the paired edges after identifying coincident cut rims. Each of the 542 small pieces on the ground must cross the actual terrain mesh. Every piece must connect through mesh contacts to the ground. Each of the 2,552 individual slope tiles touches a lath. Both tools touch the rack, the leaning stop touches a slab, and both dough and linen touch the work surface.
 
-The two runs each checked 99 collision positions, 858 walk rays, 1,584 overhead rays, 117 loaded peel paths, 117 rear closures and 429 floor samples. Both native exports retained every oven triangle. Their minimum absolute UV determinant after packing was 3.06 × 10⁻⁶. These geometric tests establish measured clearances at the sample locations. They do not simulate airflow, load bearing or heat transfer.
+The two runs each checked 99 collision positions, 858 walk rays, 1,584 overhead rays, 117 loaded peel paths, 117 rear closures and 429 floor samples. The grading checks compare 886 western bank points at the common site and 929 at the alternative with the unmodified approach. They also compare elevations on 49 sections at the lane centre and both wheel lips, then follow 905 samples up to each loading floor. The optional packing pass checks that the texture coordinates of each exported triangle enclose an area. These geometric tests establish measured clearances at the sample locations. They do not simulate airflow, load bearing or heat transfer.

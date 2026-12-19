@@ -6,8 +6,9 @@ overlaps a terrace occupied by much later farm buildings on W7.
 """
 import numpy as np
 
+import holding_oven_apron as apron
 from holding_fields import Fields, _REFINEMENT, _retile
-from holding_routes import ROAD, Routed, _blend, _box, _distance, _noise, _smooth, _tint
+from holding_routes import Routed, _blend, _box, _noise, _smooth, _tint
 
 
 SITES = {"common": (14., -55., -6.76), "controlled": (-8., -127., -11.72)}
@@ -36,7 +37,10 @@ def _grade(g, old, x, y, z, trial):
     x0, y0, level = SITES[trial]
     ids = np.flatnonzero((x > x0-23.) & (x < x0+11.) & (abs(y-y0) < 10.))
     u, v = x[ids]-x0, y[ids]-y0
-    lane = _distance(x[ids], y[ids], ROAD)
+    # The route runs south at both candidate sites. Its signed transverse
+    # distance is positive on the oven side. The opposite hillside and the
+    # wheel beds retain the routed grade and vegetation.
+    station, lane, _ = old.road.project(x[ids], y[ids])
     pad = _box(u, v, -3., 3., -3.5, 3.5)
     mouth = _box(u, v, -3.65, -2.98, -1.14, 1.14)
     court = _box(u, v, -10., -3., -2.5, 2.5)
@@ -67,7 +71,8 @@ def _grade(g, old, x, y, z, trial):
     inlet = _blend(old.height(start, y0), level+2.*rise, _smooth(start, x0-9.35, x[ids]))
     inlet += .006*tuft+.004*chip-.006*grind
     grade = _blend(grade, inlet, approach)
-    source = np.where((pad == 0.) | (mouth == 0.), level, grade)
+    pressed, ash, chalk, fringe, relief = apron.traffic(u, v, lane, step, tuft, chip, grind)
+    source = np.where((pad == 0.) | (mouth == 0.), level, grade+relief)
     z[ids] = source
     interior = _smooth(.16, .015, pad)
     soot = _smooth(1.73, .15, np.hypot(u+3.16, 1.34*v))
@@ -78,9 +83,12 @@ def _grade(g, old, x, y, z, trial):
     glare = .012+.008*interior+.004*approach
     roughness = .799-.078*interior+.052*chip-.039*path
     surface = np.column_stack((soil, glare, roughness))
-    g.surface[ids] = _tint(g.surface[ids], surface, worn)
+    surface = apron.earth(surface, pressed, ash, chalk)
+    base = g.surface[ids]
+    apron.lane(base, station, lane, x[ids], y[ids], v, chip)
+    g.surface[ids] = _tint(base, surface, worn*(1.-.79*fringe))
     g._cover[ids] *= 1.-np.maximum(worn, _smooth(.93, .12, np.minimum(court, pad)))
-    g.sward[ids] *= 1.-worn
+    g.sward[ids] *= 1.-worn*(1.-.79*fringe)
 
 
 def apply(ground, trial):

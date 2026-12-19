@@ -3,6 +3,7 @@ from holding_oven_parts import Shop
 from holding_oven_shelter import shelter
 from holding_oven_body import oven
 from holding_oven_work import work
+from holding_oven_apron import sweepings
 
 
 def make(ground,trial=None):
@@ -17,4 +18,5 @@ def make(ground,trial=None):
     shelter(s)
     oven(s)
     work(s)
+    sweepings(s)
     return s.finish()
