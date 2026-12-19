@@ -17,6 +17,8 @@ GPU = ("update", "trace", "reconstruct", "display")
 STAGES = (*GPU, "gpu_total", "host_including_wait", "extract", "submit",
           "fence_wait", "host_excluding_fence", "record_and_other")
 RAYS = ("path", "shadow", "reflection_guide", "coverage")
+FILTERS = ("transmission", "reproject", "atrous_1", "atrous_2", "atrous_4",
+           "coverage", "support", "glass_aa")
 
 
 def require(ok, msg):
@@ -98,7 +100,7 @@ def capture(args, extra):
 def parameters(report):
     # Include any new renderer settings by default. Build durations vary independently.
     variable = {"mode", "stats", "memory", "setup_ms", "elapsed_ms_including_io",
-                "frames", "ray_totals_for_captured_frames"}
+                "frames", "ray_totals_for_captured_frames", "filter_order"}
     fixed = {k: v for k, v in report.items() if k not in variable}
     fixed["as"] = {k: v for k, v in report["as"].items() if not k.endswith("_ms")}
     return fixed
@@ -110,6 +112,10 @@ def counts(row, n):
 
 def verify(name, report, control):
     counter = name == "counters"
+    profiled = "filter_order" in report
+    if profiled:
+        require(counter and report["temporal"] and tuple(report["filter_order"]) == FILTERS,
+                f"{name} unexpected filter stages")
     require(report["mode"] == ("Counters" if counter else "Timing"), f"{name} wrong mode")
     fixed, other = parameters(control), parameters(report)
     if fixed != other:
@@ -127,6 +133,13 @@ def verify(name, report, control):
                 isclose(sum(ms[:4]), ms[4], abs_tol=1e-8) and ms[4] > 0 and
                 isclose(ms[8] + ms[9], ms[5], abs_tol=1e-8),
                 f"{label} inconsistent stage times")
+        require(("filter_ms" in frame) == profiled, f"{label} missing or extra filter data")
+        if profiled:
+            costs = frame["filter_ms"]
+            require(len(costs) == len(FILTERS) and all(isfinite(x) and x >= 0 for x in costs)
+                    and isclose(sum(costs), ms[2], abs_tol=1e-8)
+                    and (report["coverage"] or not any(costs[5:])),
+                    f"{label} inconsistent filter times")
         if counter or i == len(report["frames"]) - 1:
             rays = frame["rays"]
             require(counts(rays, len(RAYS)) and rays == ref["rays"], f"{label} ray disagreement")
@@ -209,10 +222,14 @@ def grade(root):
     ops = dict(zip(control["update_order"], map(sum, zip(*(f["updates"] for f in frames)))))
     poses = [[f["axes"], f["light"], f["step"]] for f in frames]
     pose_hash = sha256(json.dumps(poses, sort_keys=True, allow_nan=False).encode()).hexdigest()
-    return dict(manifest=meta, settings=profile, pose_sha256=pose_hash,
-                moving_camera=any(f["axes"] != frames[0]["axes"] for f in frames),
-                operation="rebuild" if profile["rebuild"] else "refit",
-                operations_per_route=ops, rays_per_pixel=rays, runs=runs, pooled=pooled)
+    result = dict(manifest=meta, settings=profile, pose_sha256=pose_hash,
+                  moving_camera=any(f["axes"] != frames[0]["axes"] for f in frames),
+                  operation="rebuild" if profile["rebuild"] else "refit",
+                  operations_per_route=ops, rays_per_pixel=rays, runs=runs, pooled=pooled)
+    if "filter_order" in control:
+        result["instrumented_filter_ms"] = {
+            key: stats(f["filter_ms"][i] for f in frames) for i, key in enumerate(FILTERS)}
+    return result
 
 
 def display(data):

@@ -514,6 +514,9 @@ impl Buffer {
     }
 }
 
+// Start, scene update, trace, up to eight reconstruction passes, display, copy.
+const MAX_STAMPS: u32 = 13;
+
 pub struct Queue {
     g: Rc<Gpu>,
     pool: vk::CommandPool,
@@ -563,7 +566,7 @@ impl Queue {
             q.stamps = g.dev.create_query_pool(
                 &vk::QueryPoolCreateInfo::default()
                     .query_type(vk::QueryType::TIMESTAMP)
-                    .query_count(8),
+                    .query_count(MAX_STAMPS),
                 None,
             )?;
             Ok(q)
@@ -579,14 +582,16 @@ impl Queue {
                 &vk::CommandBufferBeginInfo::default()
                     .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
             )?;
-            self.g.dev.cmd_reset_query_pool(self.cmd, self.stamps, 0, 8);
+            self.g
+                .dev
+                .cmd_reset_query_pool(self.cmd, self.stamps, 0, MAX_STAMPS);
             self.n = 0;
             self.stamp();
             Ok(self.cmd)
         }
     }
     pub fn stamp(&mut self) {
-        assert!(self.n < 8);
+        assert!(self.n < MAX_STAMPS);
         unsafe {
             self.g.dev.cmd_write_timestamp(
                 self.cmd,

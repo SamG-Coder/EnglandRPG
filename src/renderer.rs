@@ -301,6 +301,8 @@ pub struct Renderer {
     objects: Vec<Transform>,
     pub update_ms: f64,
     pub reconstruct_ms: f64,
+    /// Counters replay only. Unused passes take zero time.
+    pub filter_ms: Option<[f64; 8]>,
     frame_index: u32,
     valid: bool,
     has_glass: bool,
@@ -370,6 +372,7 @@ impl Renderer {
             old_wind: 0.,
             update_ms: 0.,
             reconstruct_ms: 0.,
+            filter_ms: None,
             frame_index: 0,
             valid: false,
             has_glass: s.vertices.iter().any(|v| v.uv.z == -2.),
@@ -539,23 +542,27 @@ impl Renderer {
         dispatch(0);
         self.q.stamp();
         let reconstruct = s.temporal && display;
+        let profiling = self.filter_ms.is_some();
+        let mut timed = [false; 8];
         if reconstruct {
-            let separate = || {
+            let mut filter = |slot: usize, shader: usize| {
                 self.q.barrier(
                     compute,
                     compute,
                     Access::SHADER_WRITE,
                     Access::SHADER_READ | Access::SHADER_WRITE,
-                )
+                );
+                dispatch(shader);
+                if profiling {
+                    self.q.stamp();
+                    timed[slot] = true;
+                }
             };
-            separate();
             if self.has_glass {
-                dispatch(5);
-                separate();
+                filter(0, 5);
             }
-            dispatch(2);
+            filter(1, 2);
             for step in 0u32..3 {
-                separate();
                 unsafe {
                     d.cmd_push_constants(
                         cmd,
@@ -565,19 +572,18 @@ impl Renderer {
                         bytemuck::bytes_of(&step),
                     )
                 };
-                dispatch(3);
+                filter(2 + step as usize, 3);
             }
             if s.coverage > 0 {
-                separate();
-                dispatch(4);
-                separate();
-                dispatch(6);
+                filter(5, 4);
+                filter(6, 6);
                 if self.has_glass {
-                    separate();
-                    dispatch(7);
+                    filter(7, 7);
                 }
             }
-            self.q.stamp();
+            if !profiling {
+                self.q.stamp();
+            }
         }
         if display {
             self.q
@@ -600,7 +606,16 @@ impl Renderer {
         };
         let mut times = self.q.finish(sem)?;
         self.update_ms = if update { times.remove(0) } else { 0. };
-        self.reconstruct_ms = if reconstruct { times.remove(1) } else { 0. };
+        self.reconstruct_ms = if let Some(passes) = &mut self.filter_ms {
+            for (elapsed, active) in passes.iter_mut().zip(timed) {
+                *elapsed = if active { times.remove(1) } else { 0. };
+            }
+            passes.iter().sum()
+        } else if reconstruct {
+            times.remove(1)
+        } else {
+            0.
+        };
         self.valid = reconstruct;
         self.last_power = power;
         self.frame_index = self.frame_index.wrapping_add(1);

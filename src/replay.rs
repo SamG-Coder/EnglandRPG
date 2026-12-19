@@ -168,6 +168,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     } else {
         None
     };
+    if counters.is_some() && play {
+        r.filter_ms = Some([0.; 8]);
+    }
     let first = steps[0].extract(scene, o.camera)?;
     r.set_pose(first);
     for _ in 0..o.warmup {
@@ -244,14 +247,17 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
                 *sum += n;
             }
         }
-        frames.push(
-            json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates}),
-        );
+        let mut frame =
+            json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates});
+        if let Some(profile) = r.filter_ms {
+            frame["filter_ms"] = json!(profile);
+        }
+        frames.push(frame);
     }
     if let Some(mut v) = video {
         v.flush()?;
     }
-    let report = json!({
+    let mut report = json!({
         "version":1, "device":g.name,"driver_raw":g.driver,"validation":o.validate,
         "leaf_normals":o.leaf_normals,"leaf_response":crate::tree::LEAF_RESPONSE,
         "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,"elder":o.elder,
@@ -272,6 +278,18 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
+    if r.filter_ms.is_some() {
+        report["filter_order"] = json!([
+            "transmission",
+            "reproject",
+            "atrous_1",
+            "atrous_2",
+            "atrous_4",
+            "coverage",
+            "support",
+            "glass_aa"
+        ]);
+    }
     drop(r);
     drop(g);
     ensure!(

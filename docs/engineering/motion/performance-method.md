@@ -27,6 +27,8 @@ Retain the directory with its four native reports and `manifest.json`. The manif
 
 ## Read the results
 
+In a temporal counter replay, `filter_order` names the entries of each frame's `filter_ms`. The profiler places a GPU timestamp after each dispatched reconstruction pass. A disabled pass contributes zero. The checker verifies the sum against the reconstruction interval and reports `instrumented_filter_ms` separately. These extra timestamps can affect scheduling. Use the three ordinary timing replays for budget decisions. Older reports without this breakdown remain readable.
+
 `runs` contains each repetition. `pooled` combines the frame values from all three timing runs using nearest-rank percentiles. Inspect the worst run too. Stage percentiles may occur on different frames. Compare total GPU time directly with 16.7 ms and 33.3 ms. The miss counts use strict greater-than. Host time through the fence can overlap device work. The reported active estimate subtracts the explicit wait.
 
 `rays_per_pixel` counts queries in the instrumented replay. Each category includes a mean over all pixels and frames, plus percentiles of the per-frame average. `operations_per_route` counts post-upload BLAS and TLAS operations for one traversal. Initial setup, upload and builds are separate. Renderer setup starts after device creation. It excludes loading the scene from disk.
