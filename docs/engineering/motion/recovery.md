@@ -51,7 +51,7 @@ For this check the jittered primary and all four immediate neighbours must hit t
 | v140 | 5.37% | −0.51% | 1.883 | 5.040 | 11,458 | 7 |
 | v147 | 4.82% | −1.07% | 1.407 | 2.431 | 42 | 1 |
 
-Frame 78 at (815, 669) fell from 162.0 to 34.6 against 43.8. Across all 29,833,093 room interiors, linear absolute error fell from 4.915% to 4.771%. The separate frame timbers went from 0.971% to 1.039%, and the fruit from 10.06% to 10.26%. The shutter remained at 6.38%, with 1,403 errors above +40. The [full-size view of the fruit](walk-302.png) also shows tiny contours in the shade where interpolated specular weight crosses the 0.03 cutoff. Across the 18 retained frames, average coverage queries rose from 4.399 to 5.412 per pixel. The path, shadow and reflection counts stayed at 4.048, 11.385 and 0.003.
+Frame 78 at (815, 669) fell from 162.0 to 34.6 against 43.8. Across all 29,833,093 room interiors, linear absolute error fell from 4.915% to 4.771%. The separate frame timbers went from 0.971% to 1.039%, and the fruit from 10.06% to 10.26%. The shutter remained at 6.38%, with 1,403 errors above +40. The [full-size view of the fruit](walk-302.png) also shows [tiny contours in the shade](seams.md) where interpolated specular weight crosses the 0.03 cutoff. Across the 18 retained frames, average coverage queries rose from 4.399 to 5.412 per pixel. The path, shadow and reflection counts stayed at 4.048, 11.385 and 0.003.
 
 Use the [surface comparison](../../../tools/check_room_edges.py) with a fresh report name after the [native capture](occlusion.md). Keep frame 170 as well as the moving poses and both late controls.
 
