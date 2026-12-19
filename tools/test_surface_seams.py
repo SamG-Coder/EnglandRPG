@@ -62,7 +62,7 @@ class ReportTests(unittest.TestCase):
                        ray_order=["path", "shadow", "reflection", "coverage"], leaf_normals="surface",
                        leaf_response="paired_lift", seed=1, primary_nee=16, bounce_nee=8,
                        coverage=4, keyframes=list(seams.MARKS))
-        profile["as"] = dict(opacity_level=5, triangles=902147, vertices=1, blas_count=1)
+        profile["as"] = dict(opacity_level=5, triangles=902147, vertices=547914, blas_count=21)
         self.film = SimpleNamespace(report=profile, w=seams.WIDTH, h=seams.HEIGHT,
                                     frames=frames, analysis=True)
         self.refs = []
@@ -75,6 +75,12 @@ class ReportTests(unittest.TestCase):
 
     def check(self):
         seams.validate(self.film, self.refs, None, self.route)
+
+    def test_wrong_vertex_count(self):
+        for film in (self.film, *self.refs):
+            film.report["as"]["vertices"] += 1
+        with self.assertRaises(ValueError):
+            self.check()
 
     def test_seed_and_earlier_steps(self):
         self.check()

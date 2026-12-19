@@ -10,6 +10,7 @@ import subprocess
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_motion import Film, LAMP, LEAF_NORMALS, Visibility, Y, leaf_profile, match_leaves, neighborhood, require
 import walk_route as walk
 
@@ -59,6 +60,8 @@ def route(scene=SCENE):
 def verify(live, ref, steps, scene=SCENE):
     a, b = live.report, ref.report
     match_leaves(a, b)
+    require((a["as"]["vertices"], a["as"]["triangles"]) == room_counts(scene, True),
+            "wrong room geometry")
     for key in ("width", "height", "depth", "power", "parts", "portal", "reinhard", "exposure"):
         require(a[key] == b[key], f"different {key}")
     for key in ("vertices", "triangles", "blas_count"):

@@ -5,6 +5,7 @@ import json
 from pathlib import Path, PureWindowsPath
 import subprocess
 
+from check_rounded import counts as room_counts
 from check_foliage import TREE, route
 from check_foliage_front import face_route
 from check_motion import LEAF_NORMALS, leaf_profile, match_leaves, require
@@ -27,9 +28,12 @@ def compare(a, b, level, *, scene=None, leaf_normals=None):
             and y["as"]["opacity_unique"] > 0, "no active micromap or missing control")
     match_leaves(x, y)
     profile = leaf_profile(x, leaf_normals)
-    require(profile, "need a TreeGen film")
+    require("leaf_normals" in profile, "need a TreeGen film")
     if scene is not None:
         require(recorded_asset(x["scene"], scene), f"expected scene {scene}")
+        if scene != TREE:
+            require((x["as"]["vertices"], x["as"]["triangles"]) == room_counts(scene, True),
+                    "unexpected placed room dimensions")
         require(x["elder"] is None if scene == TREE else recorded_asset(x["elder"], TREE),
                 "wrong elder placement or pack")
     for key in ("tree_sampling", "warmup", "ray_order", "update_order", "keyframes"):
@@ -55,7 +59,8 @@ def compare(a, b, level, *, scene=None, leaf_normals=None):
 
 
 def run(args):
-    room = Path("out")/("seated" if args.seat_fruit else "grain")/"grain.json"
+    room = args.scene or Path("out")/("seated" if args.seat_fruit else "grain")/"grain.json"
+    room_counts(room, True)
     if args.exe:
         for asset in (TREE, room, room.with_suffix(".bin"), room.with_suffix(".maps")):
             require(asset.is_file(), f"missing capture input {asset}")
@@ -93,7 +98,9 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--tag", default="check")
     parser.add_argument("--exe", type=Path, help="omit to verify an existing set of films")
-    parser.add_argument("--seat-fruit", action="store_true",
+    model = parser.add_mutually_exclusive_group()
+    model.add_argument("--scene", type=Path)
+    model.add_argument("--seat-fruit", action="store_true",
                         help="use or require out/seated/grain.json for the combined walk")
     parser.add_argument("--leaf-normals", choices=LEAF_NORMALS,
                         help="record or require this profile on all three walks")

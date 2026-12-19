@@ -12,6 +12,7 @@ import subprocess
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_dark import tone
 from check_motion import Film, Y, leaf_profile, matched, require
 from check_occlusion import CPU, Mesh, jitter, load_scene, unit
@@ -25,12 +26,12 @@ CROP = (870, 604, 400, 315)
 REFS = (("refA", 40001, 4096), ("refB", 83001, 8192))
 
 
-def poses():
-    return route(SCENE, 720, preroll=60)[:MARKS[-1]+1]
+def poses(scene=SCENE):
+    return route(scene, 720, preroll=60)[:MARKS[-1]+1]
 
 
 def capture(args, steps):
-    common = [args.exe.resolve(), SCENE, "--elder", ELDER, "--leaf-normals", "surface",
+    common = [args.exe.resolve(), args.scene, "--elder", ELDER, "--leaf-normals", "surface",
               "--micromap", "5", "--validate", "--width", str(WIDTH), "--height", str(HEIGHT),
               "--depth", "12", "--reinhard", "--exposure", "1.65"]
     args.root.mkdir(exist_ok=True, parents=True)
@@ -54,15 +55,17 @@ def capture(args, steps):
                     "--keyframes", ",".join(map(str, MARKS))], check=True)
 
 
-def validate(film, refs, control, steps):
+def validate(film, refs, control, steps, scene=SCENE):
+    vertices, triangles = room_counts(scene, True)
     r = film.report
     for item in [film, *refs] + ([control] if control else []):
         s = item.report
         require(s["validation"] and s["reinhard"] and abs(s["exposure"]-1.65) < 1.e-6
                 and not s["filter"] and s["power"] == 1. and s["portal"]
                 and s["display"] == s["warmup"] == 0 and s["depth"] == 12
-                and (item.w, item.h) == (WIDTH, HEIGHT) and s["as"]["triangles"] == 902147
-                and s["as"]["opacity_level"] == 5 and Path(s["scene"]).resolve() == SCENE.resolve()
+                and (item.w, item.h) == (WIDTH, HEIGHT) and s["as"]["triangles"] == triangles
+                and s["as"]["vertices"] == vertices and s["as"]["blas_count"] == 21
+                and s["as"]["opacity_level"] == 5 and Path(s["scene"]).resolve() == scene.resolve()
                 and Path(s["elder"]).resolve() == ELDER.resolve(), "unexpected capture settings")
         require(leaf_profile(s, "surface") == leaf_profile(r) and
                 all(s[k] == r[k] for k in ("device", "driver_raw", "parts", "ray_order")),
@@ -155,14 +158,14 @@ def paired(groups, brightness, reference):
 
 
 def measure(args):
-    steps = poses()
+    steps = poses(args.scene)
     if args.exe:
         capture(args, steps)
     film = Film(args.root/args.label, "Analysis")
     refs = [Film(args.root/name, "Reference") for name, _, _ in REFS]
     control = Film(args.root/args.control, "Analysis") if args.control else None
-    validate(film, refs, control, steps)
-    scene, v, tri, tags = load_scene(SCENE)
+    validate(film, refs, control, steps, args.scene)
+    scene, v, tri, tags = load_scene(args.scene)
     crop = [p["name"].split(" |")[0] for p in scene["parts"]].index("Crop")+1
     cpu = CPU(args.embree)
     mesh = Mesh(cpu, v[:, :3], tri)
@@ -217,6 +220,7 @@ def main():
     p.add_argument("--control", help="require identical raw and guide data")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--output", type=Path, help="new JSON for all five groups")
+    p.add_argument("--scene", type=Path, default=SCENE)
     a = p.parse_args()
     if a.references and not a.exe:
         p.error("--references needs --exe")

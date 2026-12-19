@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_dark import tone
 from check_display_motion import display_rgb
 from check_motion import Film, Y, require
@@ -22,19 +23,21 @@ VISIBLE = (24, 25, 58, 59, 67, 68, 117, 118, 124, 125, 170)
 BOARD, KNIFE = 13, 17
 
 
-def validate(live, refs, walk, selected):
+def validate(live, refs, walk, selected, scene=SCENE):
+    vertices, triangles = room_counts(scene, True)
     if walk:
-        validate_walk(live, refs, None, poses())
+        validate_walk(live, refs, None, poses(scene), scene)
     else:
-        steps = route(SCENE)
+        steps = route(scene)
         for ref in refs:
-            verify(live, ref, steps, SCENE)
+            verify(live, ref, steps, scene)
     for f in (live, *refs):
         s = f.report
         require(s["validation"] and s["reinhard"] and abs(s["exposure"]-1.65) < 1.e-6
                 and not s["filter"] and s["power"] == 1. and s["portal"] and s["leaf_normals"] == "surface"
                 and s["display"] == s["warmup"] == 0 and s["depth"] == 12
-                and (f.w, f.h) == (1920, 1080) and s["as"]["triangles"] == 902147
+                and (f.w, f.h) == (1920, 1080) and s["as"]["triangles"] == triangles
+                and s["as"]["vertices"] == vertices and s["as"]["blas_count"] == 21
                 and s["as"]["opacity_level"] == 5, "expected validated native room with V01")
         require(all(s.get(k) == live.report.get(k) for k in ("parts", "device", "driver_raw", "bark_response")),
                 "inconsistent parts, device or bark model")
@@ -49,8 +52,8 @@ def validate(live, refs, walk, selected):
             "missing live frames, explicitly choose --only to test fewer poses")
 
 
-def geometry_key(live, selected):
-    settings = {"version": 1, "mesh": digest(SCENE.with_suffix(".bin")), "scene": digest(SCENE),
+def geometry_key(live, selected, scene=SCENE):
+    settings = {"version": 1, "mesh": digest(scene.with_suffix(".bin")), "scene": digest(scene),
                 "parts": live.report["parts"], "seed": live.report["seed"],
                 "poses": [[i, live.frames[i]["step"], live.frames[i]["axes"]] for i in selected]}
     return sha256(json.dumps(settings, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -89,8 +92,8 @@ def footprint(mesh, tags, points, first, live, i):
     return np.column_stack([positions, np.tile(dy, len(index)), blade, distance])[keep]
 
 
-def collect(live, selected, embree):
-    header, v, t, tags = load_scene(SCENE)
+def collect(live, selected, embree, scene=SCENE):
+    header, v, t, tags = load_scene(scene)
     for k, name in ((BOARD, "Working board"), (KNIFE, "Personal knife")):
         require(header["parts"][k-1]["name"].split(" |")[0] == name, "part order changed")
     faces = np.flatnonzero(tags == KNIFE)
@@ -159,6 +162,7 @@ def main():
     p.add_argument("--embree", type=Path)
     p.add_argument("--cache", type=Path, help="new or existing compressed geometry file")
     p.add_argument("--out", type=Path, help="new JSON report")
+    p.add_argument("--scene", type=Path, default=SCENE)
     args = p.parse_args()
     if args.out:
         require(not args.out.exists(), "report already exists")
@@ -167,8 +171,8 @@ def main():
     marks, visible = (MARKS, MARKS) if args.walk else (CHECK, VISIBLE)
     selected = args.only or list(visible)
     require(selected == sorted(set(selected)) and set(selected) <= set(visible), "invalid selected frames")
-    validate(live, refs, args.walk, selected)
-    key = geometry_key(live, selected)
+    validate(live, refs, args.walk, selected, args.scene)
+    key = geometry_key(live, selected, args.scene)
     reuse = args.cache and args.cache.exists()
     if reuse:
         with np.load(args.cache, allow_pickle=False) as f:
@@ -178,7 +182,7 @@ def main():
     else:
         if not args.embree:
             p.error("provide --embree to trace the selected poses")
-        geom = collect(live, selected, args.embree)
+        geom = collect(live, selected, args.embree, args.scene)
     rows = []
     hits = sha256()
     for i in selected:

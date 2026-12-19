@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_motion import Film, Y, require
 from check_takeover import CHECK, REST, route, verify
 
@@ -54,7 +55,8 @@ def intervals(live, refs):
     return ranges
 
 
-def validate(live, refs, pairs=PAIRS):
+def validate(live, refs, pairs=PAIRS, scene=SCENE):
+    vertices, triangles = room_counts(scene, True)
     r = live.report
     require((live.w, live.h) == (1920, 1080) and len(live.frames) == REST+13
             and r["parts"][PANEL-1:] == ["Emitter", "bark", "leaf"], "expected native V01 walk")
@@ -71,14 +73,14 @@ def validate(live, refs, pairs=PAIRS):
         require(p["validation"] and not p["filter"] and p["warmup"] == p["display"] == 0,
                 f"expected validated raw capture at {f.path}")
         require((p["as"]["triangles"], p["as"]["vertices"], p["as"]["blas_count"],
-                 p["as"]["opacity_level"]) == (902147, 547914, 21, 5), "wrong geometry")
+                 p["as"]["opacity_level"]) == (triangles, vertices, 21, 5), "wrong geometry")
         for field in ("device", "driver_raw", "lens"):
             require(p.get(field) == r.get(field), f"mismatched {field} at {f.path}")
     for i, frame in enumerate(live.frames):
         for field in ("axes", "light"):
             a = np.asarray(frame[field], dtype=float)
             require(a.shape == (4, 4) and np.isfinite(a).all(), f"bad {field} at frame {i}")
-    steps = route(SCENE)
+    steps = route(scene)
     for f in refs:
         retained(f, map(ref_index, wanted))
         p = f.report
@@ -86,7 +88,7 @@ def validate(live, refs, pairs=PAIRS):
                 f"wrong raw reference profile at {f.path}")
         # Check every step, the full hold, leaf response, geometry and the exact
         # axes and light at each reference pose, including unused controls.
-        verify(live, f, steps, SCENE)
+        verify(live, f, steps, scene)
 
 
 def display_rgb(rgb, ev):
@@ -196,13 +198,14 @@ def main():
                    metavar=("REF4096", "REF8192"))
     p.add_argument("--held", action="store_true", help="only the held span and last adjacent pair")
     p.add_argument("--out", type=Path, help="new JSON with additive scores and input digests")
+    p.add_argument("--scene", type=Path, default=SCENE)
     a = p.parse_args()
     if a.out:
         require(not a.out.exists(), "report already present")
     live = Film(a.root/a.label, "Analysis")
     refs = [Film(a.root/n, "Reference") for n in a.reference]
     pairs = HELD if a.held else PAIRS
-    validate(live, refs, pairs)
+    validate(live, refs, pairs, a.scene)
     print("Canopy display levels. Absolute residual counts use strict thresholds.")
     print("kind from to pixels abs RMS", *(f">{k}" for k in LEVELS), "new-frame MAE")
     rows = []

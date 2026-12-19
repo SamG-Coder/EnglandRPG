@@ -12,6 +12,7 @@ import subprocess
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_motion import Film, LEAF_NORMALS, Y, leaf_profile, match_leaves, matched, require
 from walk_route import route
 
@@ -24,8 +25,8 @@ FLOOR, MARGINS, BOARD = 4, 5, 13
 START, FINAL = 104, 115
 
 
-def render(exe, live, reference, poses, seed, new_reference, leaf_normals=None):
-    common = [exe.resolve(), ROOM, "--elder", TREE, "--width", "720", "--height", "405",
+def render(exe, live, reference, poses, seed, new_reference, leaf_normals=None, scene=ROOM):
+    common = [exe.resolve(), scene, "--elder", TREE, "--width", "720", "--height", "405",
               "--exposure", "1.65", "--reinhard", "--validate", "--depth", "12"]
     if leaf_normals:
         common.extend(["--leaf-normals", leaf_normals])
@@ -49,7 +50,8 @@ def recorded_path(value):
     return Path(value.replace("\\", "/")).resolve()
 
 
-def check_inputs(live, reference, poses):
+def check_inputs(live, reference, poses, scene=None):
+    vertices, triangles = room_counts(scene or ROOM, True)
     a, b = live.report, reference.report
     match_leaves(a, b)
     require((live.w, live.h) == SIZE and len(live.frames) == len(poses)
@@ -62,7 +64,8 @@ def check_inputs(live, reference, poses):
         require(a[key] == b[key], f"mismatched {key}")
     for key in ("triangles", "vertices", "blas_count"):
         require(a["as"][key] == b["as"][key], f"geometry mismatch at {key}")
-    require(a["as"]["triangles"] == 902147
+    require(a["as"]["triangles"] == triangles and a["as"]["vertices"] == vertices
+            and (scene is None or recorded_path(a["scene"]) == scene.resolve())
             and recorded_path(a["elder"]).name == TREE.name
             and recorded_path(a["scene"]).name == ROOM.name,
             "expected the mapped opening and full V01")
@@ -442,19 +445,23 @@ def main():
     parser.add_argument("--control", type=Path, help="also check unchanged raw films and guides")
     parser.add_argument("--legacy-probes", action="store_true", help="diagnose the v37 control")
     parser.add_argument("--out", type=Path, help="new JSON summary")
+    parser.add_argument("--scene", type=Path)
     args = parser.parse_args()
+    if args.legacy_probes and args.scene and args.scene.resolve() != ROOM.resolve():
+        parser.error("--legacy-probes requires the original grain room")
     require(args.live.resolve() != args.reference.resolve(), "use distinct output paths")
-    poses = route(ROOM, 240)[START:FINAL+1]
+    poses = route(args.scene or ROOM, 240)[START:FINAL+1]
     if args.exe:
-        render(args.exe, args.live, args.reference, poses, args.seed, args.new_reference, args.leaf_normals)
+        render(args.exe, args.live, args.reference, poses, args.seed, args.new_reference,
+               args.leaf_normals, args.scene or ROOM)
     elif args.new_reference:
         parser.error("provide --exe to generate a reference")
     live = Film(args.live, "Analysis")
     reference = Film(args.reference, "Reference")
     control = Film(args.control, "Analysis") if args.control else None
-    check_inputs(live, reference, poses)
+    check_inputs(live, reference, poses, args.scene)
     if control:
-        check_inputs(control, reference, poses)
+        check_inputs(control, reference, poses, args.scene)
     result = dict(**leaf_profile(live.report, args.leaf_normals),
                   live=str(args.live), reference=str(args.reference),
                   seed=live.report["seed"], scores=score(live, reference, control),

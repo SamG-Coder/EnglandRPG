@@ -15,6 +15,7 @@ from time import perf_counter
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from check_foliage_rays import covered
 from check_motion import Film, Y, neighborhood, require
 from check_reveal import jitter
@@ -64,7 +65,7 @@ def load_scene(scene):
     h = json.loads(scene.read_text(encoding="utf8"))
     mesh = scene.with_suffix(".bin")
     n, m = h["vertices"], h["triangles"]
-    require((n, m) == (345393, 667788) and mesh.stat().st_size == 64*n+12*m,
+    require((n, m) == room_counts(scene) and mesh.stat().st_size == 64*n+12*m,
             "expected grain geometry")
     v = np.fromfile(mesh, "<f4", count=16*n).reshape(-1, 16)
     faces = np.fromfile(mesh, "<u4", offset=64*n).reshape(-1, 3)
