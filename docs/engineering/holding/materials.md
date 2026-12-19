@@ -17,7 +17,7 @@ The counts describe the nominal local weave. Creases, pressure and small changes
 
 ## Wood, clay and stone
 
-- Split and hewn boards carry longitudinal grain around the section. A separate two-dimensional cut plane gives exposed ends eccentric growth rings and transverse tool marks. The native exporter duplicates a rim for these two charts after Blender checks the welded volume. See [end grain](../../../tools/blender/holding_endgrain.py).
+- [Hewn and carved wood](wood.md) carries longitudinal grain around the section. A separate two-dimensional cut plane gives exposed ends eccentric growth rings and transverse tool marks. The native exporter duplicates a rim for these two charts after Blender checks the welded volume. See [end grain](../../../tools/blender/holding_endgrain.py).
 - The [building study](buildings.md) distinguishes chalk fragments, bedding, wash, repair, straw laid down the pitch, transverse cut straw, iron and dark roof surfaces. The [church](church.md) adds a separate dressed stone treatment. A site or excavation can support construction choices. Original pigments and variations in age remain estimates.
 - The same fired body can have a darkened exterior at the hearth, a dry break, or an uneven glazed face. Turned surfaces follow their physical sections. In the [neighbouring houses](neighbours.md) vesicular lava, coarse meal, flax and fleece have independent scales and responses. A [service book](fittings.md) adds worked skin, a stacked fore-edge and small metal fittings.
 - [Ground](ground.md), [yard](yard.md) and [margin](margins.md) treatments place soil, root mat and plant tissues in metres. The eight initial TreeGen recipes use the full close-up level with independent bark and leaf records.

@@ -81,6 +81,13 @@ def seam(name,vertices,triangles):
         return vertices,triangles
     uv=np.empty((len(attr.data),3),'f')
     attr.data.foreach_get('vector',uv.ravel())
+    blank=ob.data.attributes.get('holding_blank')
+    if blank is not None:
+        from holding_wood import section
+        stock=np.empty_like(uv)
+        blank.data.foreach_get('vector',stock.ravel())
+        vertices,triangles,uv=section(vertices,triangles,uv,stock)
+        CORNERS[name]=uv
     size=ob.matrix_world.to_scale()[0]
     change=project(vertices,triangles,uv[:,:2].astype(float)*size)
     if change is None:

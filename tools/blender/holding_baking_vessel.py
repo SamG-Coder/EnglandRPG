@@ -33,7 +33,7 @@ def split(vertices, triangles):
     chart = np.empty((len(source), 3), np.float32)
     chart[:, 0] = np.where(plane == 1, z-.109, y+.013)
     chart[:, 1] = np.where(plane == 0, z-.178, x)
-    chart[:, 2] = np.where(plane == 0, surface.END, surface.TIMBER)
+    chart[:, 2] = np.where(plane == 0, surface.END, surface.CARVED)
     holding_charts.CORNERS[NAME] = chart
     return vertices[source], remap.astype(np.int32)
 
@@ -119,6 +119,6 @@ def trough(g):
     tint += .19*inside*side*np.exp(-((h-.059-.026*cos(48.*x))/.022)**2)
     g.grid(xyz, colour(ALDER, tint), .018+.031*wear,
            .691+.043*gouge-.116*wear-.064*rim, around=True,
-           material=surface.TIMBER)
+           material=surface.CARVED)
     close_floor(g, xyz)
     return g.object()

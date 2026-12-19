@@ -39,7 +39,7 @@ def geometry(obj):
     tags = uv[faces, 2]
     normals = array(mesh.vertices, "normal", 3)
     check(np.isfinite(uv).all() and (tags == tags[:, :1]).all() and
-          np.isin(tags, [1, 3, 6, 14, 26, 32]).all(), "Invalid chart "+obj.name)
+          np.isin(tags, [1, 3, 6, 14, 26, 32, 34]).all(), "Invalid chart "+obj.name)
     check(np.allclose(np.linalg.norm(normals, axis=1), 1., atol=1.e-4),
           "Invalid normals "+obj.name)
     a, b, c = xyz[faces].transpose(1, 0, 2)
@@ -50,7 +50,7 @@ def geometry(obj):
     projected = abs(x*t-y*s)
     check(projected.min() > 2.e-10 and geom.min() > 2.e-10, "Degenerate chart "+obj.name)
     if obj.name == vessel.NAME:
-        check(set(tags[:, 0]) == {1, 3} and np.all(projected > .569*geom),
+        check(set(tags[:, 0]) == {3, 34} and np.all(projected > .569*geom),
               "Trough grain stretched around end cuts")
     return (world, tri), (local, tri)
 

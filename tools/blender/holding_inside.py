@@ -60,12 +60,12 @@ class Tableware(Group):
 
     def grid(self, xyz, *args, **kwargs):
         head = self.name.partition(' |')[0]
-        family = {'Working board':surface.TIMBER, 'Bowl':surface.TIMBER,
+        family = {'Working board':surface.TIMBER, 'Bowl':surface.CARVED,
                   'Comparator':GLAZE, 'Crop':FRUIT, 'Linen':LINEN,
                   'Personal knife':EDGE}[head]
         cap = None
         if head=='Personal knife' and self.first:
-            family = surface.TIMBER
+            family, cap = surface.CARVED, surface.END
         if head=='Crop' and len(xyz[0])==6:
             family = BLADE
         if head in ('Bowl','Comparator'):
@@ -75,6 +75,7 @@ class Tableware(Group):
             # the floor stripes on the same stock as the raised lip.
             p = xyz-xyz.mean(axis=(0,1))
             kwargs['uv'] = np.stack((p[...,1]+.36*p[...,2],p[...,0]),axis=-1)
+            kwargs['blank'] = p
         return super().grid(xyz,*args,material=family,cap_material=cap,**kwargs)
 
 

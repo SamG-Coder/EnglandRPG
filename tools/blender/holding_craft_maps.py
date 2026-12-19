@@ -8,6 +8,7 @@ import numpy as np
 
 from holding_build_maps import Field, encode, smooth
 import holding_work_maps as work
+from holding_wood import CARVED, CARVED_SPEC, hardwood
 
 PHI = 2*np.pi
 CLAY, GLAZE, WOOL, LINEN, EDGE, FRUIT, CHAR, BLADE, HIDE = range(11, 20)
@@ -17,11 +18,12 @@ FAMILY = {1:'timber', 2:'bark', 3:'endgrain', 4:'osier', 5:'iron', 6:'cord',
           7:'straw', 8:'earth', 9:'veins', 10:'chalk', CLAY:'clay', GLAZE:'glaze',
           WOOL:'wool', LINEN:'linen', EDGE:'edge', FRUIT:'fruit', CHAR:'char',
           BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette', 22:'stubble',
-          27:'striped',28:'tabby',31:'extended', FADED_WOOL:'faded_wool'}
+          27:'striped',28:'tabby',31:'extended', FADED_WOOL:'faded_wool', CARVED:'carved'}
 # Texel counts, physical repeat, generator seed and albedo retention.
 SPEC = {
     'bark':     (512,768, .348,.685, 431, .91),
     'endgrain': (512,512, .406,.406, 183, .98),
+    'carved':   CARVED_SPEC,
     'osier':    (256,512, .072,.295, 719, .97),
     'cord':     (256,512, .046,.092, 573, .96),
     'earth':    (512,512, .572,.572,  76, .93),
@@ -253,6 +255,7 @@ def hide(f):
 
 
 RECIPES = dict(bark=bark,endgrain=endgrain,osier=osier,cord=cord,earth=earth,
+               carved=lambda f: hardwood(f, carved=True),
                veins=lambda f: veins(f,'veins'),pea=lambda f: veins(f,'pea'),
                rosette=lambda f: veins(f,'rosette'),
                clay=lambda f: ceramic(f,False),glaze=lambda f: ceramic(f,True),

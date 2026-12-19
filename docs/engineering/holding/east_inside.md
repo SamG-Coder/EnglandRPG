@@ -46,7 +46,7 @@ Family 33, `faded_wool`, is an E1 variant of the [York twill comparison](materia
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_east_inside_check.py
 ```
 
-The check uses the Blender scene and native exporter in memory. The 16 groups contain 459,342 triangles and 546 connected sections. The export gives 240,193 vertices after chart splits, with nine physical maps. Tests check support through the floor or a neighbouring component, contacts at the seam, material continuity across each face and the E1 furniture against the house, including the hearth.
+The check uses the Blender scene and native exporter in memory. With the [turned wood charts](wood.md), the 16 groups contain 459,342 triangles and 545 connected sections. The export gives 241,306 vertices after chart splits, with ten physical maps. Tests check support through the floor or a neighbouring component, contacts at the seam, material continuity across each face and the E1 furniture against the house, including the hearth.
 
 The 73 furniture barriers join 260 shell barriers. The existing passage test covers 171 positions and 1,530 rays. Two further routes reach the sewing board and bedding, sampling 726 positions and 1,452 rays between 51 mm and 1.916 m above the floor. They retain a minimum centre distance of 0.368 m from the barriers. The approach from the hall screen runs through local (1.065, 0.894) and (3.332, 0.894), then turns towards the gable beyond the hearth. The route check covers geometric clearance. Runtime controls, the reach of a player character and operative tools require separate gameplay tests.
 

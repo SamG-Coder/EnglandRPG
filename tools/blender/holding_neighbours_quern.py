@@ -176,7 +176,7 @@ def dress(site):
             (.148, .092), (.148, .096), (.146, .099), (.142, .1), (.139, .098),
             (.137, .093), (.133, .081), (.121, .06), (.108, .045), (.089, .031),
             (.066, .022), (.036, .019), (.016, .018)]
-    turn(g, p, UP, bowl, ELM*.865, surface.TIMBER, 738, gloss=.029, rough=.572,
+    turn(g, p, UP, bowl, ELM*.865, surface.CARVED, 738, gloss=.029, rough=.572,
          jitter=.0065, sides=88, uv=(Y+.418*UP, X))
     mound(g, p+.067*UP, .1288, .027, 367)
     sack(g, np.array([.627, -.154, site.top-.0006]))
@@ -200,18 +200,20 @@ def dress(site):
     shell = np.stack((width*s, (.175*u-.087)+s*0., depth), axis=-1)
     top = centre+shell+UP*.0059
     bottom = centre+shell
-    g.grid(top, ELM*.926, .022, .651)
-    g.grid(bottom[:, ::-1], ELM*.684, .017, .713)
+    grain_uv = shell[..., :2]
+    g.grid(top, ELM*.926, .022, .651, uv=grain_uv, material=surface.CARVED)
+    g.grid(bottom[:, ::-1], ELM*.684, .017, .713, uv=grain_uv[:, ::-1], material=surface.CARVED)
     for i in range(2):
         line = 0 if i == 0 else -1
         rim = np.array([bottom[line], top[line]])
-        g.grid(rim if not i else rim[:, ::-1], ELM*.894, .022, .621)
+        g.grid(rim if not i else rim[:, ::-1], ELM*.894, .022, .621, material=surface.END)
         flank = np.array([bottom[:, line], top[:, line]])
-        g.grid(flank if i else flank[:, ::-1], ELM*.897, .022, .621)
+        wall = flank if i else flank[:, ::-1]
+        g.grid(wall, ELM*.897, .022, .621, uv=(wall-centre)[..., [2, 1]], material=surface.CARVED)
     stem(g, [centre+[.0, -.074, .019], centre+[.0, -.101, .018],
              centre+[.0, -.127, .014], centre+[.0, -.169, .008],
              centre+[.0, -.186, .008]], [.0095, .0083, .0072, .0088, .0067],
-         ELM*.748, key=893, sides=18, hint=X, oval=.906)
+         ELM*.748, key=893, sides=18, hint=X, oval=.906, material=surface.CARVED)
     rng = np.random.default_rng(405)
     for i in range(76):
         a = rng.uniform(-.172, 1.869)

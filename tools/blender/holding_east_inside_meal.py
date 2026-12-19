@@ -7,7 +7,7 @@ from holding_craft_maps import CLAY
 from holding_east_inside_frame import Part
 from holding_neighbours_forms import turn
 from holding_yard_forms import UP, X, Y, stem
-from holding_yard_surface import METAL, TIMBER
+from holding_yard_surface import CARVED, END, METAL
 
 BODY = np.array([.253, .105, .054])
 
@@ -104,7 +104,8 @@ def bowl(site):
                             (112, 51.3), (99, 34.4), (83, 22), (62, 13),
                             (46, 10.53), (18, 10.3)], 4.5)*.001
     turn(g, [.035, -.022, site.h-.00012], UP, profile, [.195, .104, .049],
-         TIMBER, 541, gloss=.039, rough=.581, jitter=.0031, sides=96)
+         CARVED, 541, gloss=.039, rough=.581, jitter=.0031, sides=96,
+         uv=(Y+.331*UP, X))
     return g.object()
 
 
@@ -128,7 +129,8 @@ def spoon(site):
     z = h+thick*s*(1.-.48*basin*v**4)+dish+.000343*v*sin(61.*x)
     # Shallow diagonal across the board. The bowl and heel both touch.
     p = np.stack((.296+.927*x-.375*y, -.044+.375*x+.927*y, site.h+z), axis=-1)
+    blank = np.stack(np.broadcast_arrays(x, y, z), axis=-1)
     wear = .937+.126*noise(47.*x, 66.*y, 146)-.227*basin
     g.grid(p, colour([.292, .161, .067], wear), .049, .601,
-           around=True, caps=True)
+           around=True, caps=True, material=CARVED, cap_material=END, blank=blank)
     return g.object()

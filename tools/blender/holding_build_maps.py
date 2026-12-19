@@ -15,7 +15,7 @@ import numpy as np
 SPEC={
     'plaster':(1024,1024,2.64,2.64,781,.903),
     'straw':(768,1024,1.226,1.785,982,.816),
-    'timber':(512,1024,.497,1.54,728,.853),
+    'timber':(1280,2048,.497,1.54,728,.853),
     'chalk':(512,512,.93,.93,319,.819),
     'iron':(384,384,.192,.192,678,.92),
     'slate':(384,384,.575,.575,479,.903),
@@ -123,31 +123,8 @@ def straw(f):
 
 
 def timber(f):
-    flow=f(4,6)
-    tool=f(8,57)
-    ripple=f(13,18)
-    warp=.011*flow+.004*ripple+.001*tool
-    knots=np.zeros((f.h,f.w),'f')
-    # Shearing near the heart of each knot bends all the fibres together.
-    for i in range(4):
-        u,v=f.rng.uniform(.08,.92,2)
-        x=((f.u-u+.5)%1.-.5)/f.rng.uniform(.021,.044)
-        y=((f.v-v+.5)%1.-.5)/f.rng.uniform(.015,.034)
-        r=x*x+y*y
-        warp-=.041*x*np.exp(-r*.41)
-        knots+=.527*smooth((.92-r)*1.63)+.24*np.exp(-((r-1.22)*2.31)**2)
-    long=f(86,5,warp)
-    rays=f(238,14,warp)
-    edge=f(405,38,warp)
-    pores=f(434,308,warp)
-    hard=(.5+.5*np.cos(2.*np.pi*((f.u+warp)*57.+.31*f(14,5))))**5
-    split=smooth((-long-.46*rays-.824)*6.)*smooth((.45-flow)*1.58)
-    height=(.0014*flow+.00076*tool+.00053*long+.00031*rays+.00026*edge+
-            .00021*pores-.00094*split-.00122*knots+.00028*hard)
-    intensity=(1.+.166*flow+.161*tool+.267*long+.16*rays+.176*edge+
-               .182*pores-.469*split-.843*knots-.249*hard)
-    warm=.076*flow+.038*tool+.063*long+.038*pores-.08*knots
-    return height,intensity,warm,.873+.068*tool+.068*rays-.104*hard
+    from holding_wood import hardwood
+    return hardwood(f)
 
 
 def chalk(f):
@@ -291,8 +268,8 @@ def pack(path,data,charts,registered=None):
     for kind in table:
         if kind not in family:
             continue
-        if cursor>=2**24 or kind not in SPEC:
-            cursor=(cursor+15)//16*16
+        # Record starts are whole 64-byte cache lines even for short scenes.
+        cursor=(cursor+15)//16*16
         if int(np.float32(cursor))!=cursor:
             raise ValueError("inexact shader address")
         width,height,_,_,_,gain=table[kind]
@@ -302,7 +279,9 @@ def pack(path,data,charts,registered=None):
         digest.update(head)
         digest.update(planes)
         cursor+=2+3*width*height
-    if cursor*4-offset>36_000_000+shared:
+    # The 1280 × 2048 hewn stock replaces a 512 × 1024 three-plane record.
+    hewn_delta=24*1024**2 if 'timber' in family else 0
+    if cursor*4-offset>36_000_000+hewn_delta+shared:
         raise ValueError("building texture budget exceeded")
     for name,entries in family.items():
         tint=materials[name][3]

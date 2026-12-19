@@ -109,5 +109,6 @@ def turn(g, pivot, axis, shape, tint, family, key, *, gloss=.019, rough=.684,
         chart = (xyz-pivot) @ np.array(uv).T
     else:
         chart = None
+    blank = xyz-pivot if family == surface.CARVED and uv is not None else None
     g.grid(xyz, colour(tint, grain), gloss, rough, around=True, caps=not bore,
-           material=family, cap_material=family, uv=chart)
+           material=family, cap_material=family, uv=chart, blank=blank)

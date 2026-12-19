@@ -22,7 +22,7 @@ def geometry(obj):
     f = array(d.loop_triangles, 'vertices', 3, np.int32)
     uv = array(d.attributes['holding_surface'].data, 'vector', 3)
     tags = uv[f, 2]
-    valid = [1, 2, 3, 6, 10, 11, 14, LAVA, FLEECE, FLAX, MEAL]
+    valid = [1, 2, 3, 6, 10, 11, 14, LAVA, FLEECE, FLAX, MEAL, 34]
     n = array(d.vertices, 'normal', 3)
     col = array(d.color_attributes['surface'].data, 'color', 4)
     rough = array(d.attributes['roughness'].data, 'value', 1)

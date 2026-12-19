@@ -137,7 +137,7 @@ class Piece(Group):
         delta=mid[-1]-mid[0]
         if np.linalg.norm(delta)<1.e-7:
             raise ValueError("missing wood axis")
-        chart=fibre(xyz,kwargs.get('around',False))/np.array([.497,1.54])
+        chart=fibre(xyz,kwargs.get('around',False),timber=True)/np.array([.497,1.54])
         if kwargs.get("caps"):
             count=xyz.shape[1]
             # A solid stays manifold in Blender. On export each end gets
