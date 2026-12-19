@@ -48,8 +48,7 @@ void main() {
         if(pdf<=0.)continue;
         if(frame.mode.w==5u)f=max(vec3(0.),f-vec3(coat));
         if(frame.mode.w==7u)f=vec3(coat);
-        Hit blocker;
-        if(!trace(p,wi,r-2.*EPS,true,blocker))
+        if(!occluded(p,wi,r,h.tri))
             sum+=f*(area*cosLight/(r*r*densityScale(panel,v)));
     }
     finalImage[i].rgb+=sum*frame.emission.rgb*(match.x/float(N));

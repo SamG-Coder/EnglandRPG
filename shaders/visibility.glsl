@@ -34,30 +34,46 @@ bool covered(int tri,vec3 b) {
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
-bool traceFrom(vec3 o,vec3 d,float nearT,float farT,bool shadow,out Hit hit){
+bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,int skip,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
+    if(skip>=0)flags|=gl_RayFlagsNoOpaqueEXT;
     rayQueryInitializeEXT(q,world,flags,0xff,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
             int tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,false)+
                     rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
             vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(covered(tri,b))rayQueryConfirmIntersectionEXT(q);
+            if(tri!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
+    hit.tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)+
+            rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
     if(!shadow){
         hit.t=rayQueryGetIntersectionTEXT(q,true);
-        hit.tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)+
-                rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
         hit.objectID=rayQueryGetIntersectionInstanceIdEXT(q,true);
         hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
     }
     return true;
 }
 
+bool traceFrom(vec3 o,vec3 d,float nearT,float farT,bool shadow,out Hit hit) {
+    return query(o,d,nearT,farT,shadow,-1,hit);
+}
+
 bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
     return traceFrom(o,d,EPS,farT,shadow,hit);
+}
+
+// After rounding, long triangles can block light leaving their own
+// surface. If and only if the source primitive won, re-test the entire
+// segment with all candidates visible to the shader. Omit only that exact
+// triangle. Every other occluder, including a close neighbour, still counts.
+bool occluded(vec3 p,vec3 wi,float r,int source) {
+    Hit blocker;
+    if(!trace(p,wi,r-2.*EPS,true,blocker))return false;
+    if(blocker.tri!=source)return true;
+    return query(p,wi,EPS,r-2.*EPS,true,source,blocker);
 }

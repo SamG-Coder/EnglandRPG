@@ -243,10 +243,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             f=evaluate(s,wo,wi,pdf,glossyTerm);
             if(cl<=0. || pdf<=0. || r<=4.*EPS)continue;
             float p=r*r/(area*cl)*densityScale(panel,xy)*samples;
-            Hit blocker;
-            // Shorten exactly this segment. Offsetting the origin without
-            // recomputing its direction can make the emitter occlude itself.
-            if(!trace(pos,wi,r-2.*EPS,true,blocker)){
+            if(!occluded(pos,wi,r,h.tri)){
                 vec3 direct=weight*f*frame.emission.xyz*((last?1.:mis(p,pdf))/p);
                 if(nesting>0)direct*=exp(-verts[media[nesting-1]].tint.xyz*r);
                 L+=direct;
