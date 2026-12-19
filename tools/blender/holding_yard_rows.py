@@ -1,7 +1,9 @@
 """Two contextual West Row yards, each with an independent route to the lane."""
 import numpy as np
 
-from aperture_craft import Group, TAU, basis, colour, cos, mix, noise, ramp, sin, timber
+import holding_yard_surface as surface
+from holding_yard_surface import YardGroup as Group
+from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, sin, timber
 from holding_yard_forms import (OAK, PALE, RIND, STRAW, UP, X, Y, cut_pole,
                                 foot, lump, rectangle, rod, stem, wrap)
 from holding_yard_gate import hurdle
@@ -29,7 +31,7 @@ def chalk(g, p, u, w, h, d, key, tint, slope, cope=False):
     pore = cos(83.*x+5.*crag+key)*sin(62.*y+3.*dent+key)
     wet = .10*ramp(z, .67, 1.) if cope else .12*ramp(z, .47, .0)
     rgb = colour(tint, .78+.18*z+.101*dent+.086*crag+rain+.137*pore-wet)
-    g.grid(xyz, rgb, .012+.002*crag, .817+.049*dent, around=True, caps=True)
+    g.grid(xyz, rgb, .012+.002*crag, .817+.049*dent, around=True, caps=True, material=surface.STONE)
 
 
 def wall(g, ground, start, end, rng, boxes):
@@ -133,7 +135,7 @@ def hood(g, low, high, x0, x1, y0, y1):
     tint = mix([.117, .065, .029], tint, lift)
     tint = mix(tint, [.482, .319, .139], edge*(.69-.49*lift))
     g.grid(coords, colour(tint, 1.+.168*fibre+.119*wear),
-           .014, .876, around=True, caps=True)
+           .014, .876, around=True, caps=True, material=surface.STRAW)
     # Loose straws along the cut lower margin and bleached ends on the face.
     pitch = Y+UP*(high-low)/(y1-y0)
     rng = np.random.default_rng(832)
@@ -144,7 +146,7 @@ def hood(g, low, high, x0, x1, y0, y1):
         toe = root-pitch*rng.uniform(.059, .157)
         tip = root+pitch*rng.uniform(.29, .777)
         rod(g, toe, tip, rng.uniform(.0029, .0068), STRAW*rng.uniform(.58, .963),
-            end=.002, key=k, sides=4, steps=5, bow=.024*UP)
+            end=.002, key=k, sides=4, steps=5, material=surface.STRAW, bow=.024*UP)
     for j, w in enumerate((.198, .749)):
         a = np.array([x0-.019, y0+w*(y1-y0), low+w*(high-low)+.209])
         path = np.linspace(a, a+X*(x1-x0+.038), 20)
@@ -214,12 +216,12 @@ def shelter(ground, boxes):
 
 def neighbours(ground, boxes):
     rng = np.random.default_rng(136809)
-    chalkwork = Group("South return | capped chalk and packed rubble")
+    chalkwork = Group("South return | capped chalk and packed rubble", surface.STONE)
     for start, end in (((-.14, -19.63), (-.14, -12.408)),
                        ((-.14, -8.186), (-.14, -.114)),
                        ((-.361, -19.62), (-21.055, -19.62))):
         wall(chalkwork, ground, np.r_[start, 0.], np.r_[end, 0.], rng, boxes)
-    north = Group("North hurdles | a lower return beside the opening")
+    north = Group("North hurdles | a lower return beside the opening", surface.WICKER)
     for start, end, n in (((-.074, 20.031), (-.09, 27.798), 4),
                           ((-.107, 31.623), (-.297, 39.71), 4),
                           ((-.298, 39.71), (-11.765, 39.685), 6)):

@@ -1,7 +1,9 @@
 """Fuel, splitting place, wooden rake and grain still in the straw."""
 import numpy as np
 
-from aperture_craft import Group, TAU, basis, colour, cos, ring, sin, timber
+import holding_yard_surface as surface
+from holding_yard_surface import YardGroup as Group
+from aperture_craft import TAU, basis, colour, cos, ring, sin, timber
 from holding_yard_forms import (IRON, OAK, PALE, RIND, RUST, STRAW, UP, X, Y,
                                 cut_pole, foot, lump, rectangle, rod, stem, wrap)
 
@@ -50,7 +52,7 @@ def cord(ground, boxes):
             radius = rng.uniform(.027, .033)
             rod(g, p-rng.uniform(.42, .73)*X, p+rng.uniform(.45, .63)*X,
                 radius, RIND*rng.uniform(.74, 1.33), key=66*j+row,
-                end=radius*.82, steps=6, bow=UP*rng.uniform(-.008, .008))
+                end=radius*.82, steps=6, material=surface.BARK, bow=UP*rng.uniform(-.008, .008))
             g.colours[-1][:, :3] = PALE*.76
             g.colours[-2][:, :3] = PALE*.77
         for dx in (-.303, .281):
@@ -76,26 +78,28 @@ def axe(g, centre):
     xyz = position[:, None]+offset+.009*UP*cos(t)[:, None]**2
     polished = np.linspace(1., 0., len(levels))[:, None]
     rgb = colour(RUST, 1.-.18*cos(3*t)+.62*polished)
-    g.grid(xyz, rgb, .24+.24*polished, .55-.26*polished, around=True, caps=True)
-    ring(g, eye, haft, .031, .063, .0182, IRON*1.35, sides=18)
+    g.grid(xyz, rgb, .24+.24*polished, .55-.26*polished, around=True, caps=True, material=surface.METAL)
+    g.material = surface.METAL
+    ring(g, eye, haft, .031, .063, .0182, IRON*1.35, sides=28)
     rod(g, eye+.02*z, eye+.055*z, .024, IRON*1.6, end=.022,
         sides=12, steps=4, rough=.5, gloss=.23, oval=1.13)
+    g.material = surface.TIMBER
     t = np.array([-.044, -.041, -.025, .03, .065, .11, .21, .38, .47, .519, .543, .556])
     path = eye+t[:, None]*haft+(.011*sin(t*11.)-.009*sin(t*6.))[:, None]*z
     radii = [.016, .0188, .019, .0187, .021, .020, .018, .017, .018, .021, .019, .015]
-    stem(g, path, radii, PALE*.69, sides=13, oval=.89, hint=z, rough=.57, key=139)
+    stem(g, path, radii, PALE*.69, sides=22, oval=.89, hint=z, rough=.57, key=139)
     rod(g, eye-.044*haft-.011*z, eye-.044*haft+.011*z, .002,
         RIND, sides=5, key=6)
 
 
 def block(ground, boxes):
     g = Group("Splitting place | checked stump, axe and loose billets")
-    waste = Group("Cleft wood | splinters, curls and bark offcuts")
+    waste = Group("Cleft wood | splinters, curls and bark offcuts", surface.END)
     rng = np.random.default_rng(54489)
     x, y = -20.56, 13.086
     p = foot(ground, x, y, .09)
     q = p+.539*UP
-    cut_pole(g, p, q, .238, 369, sides=47, bark=RIND*.77, sap=PALE*.69)
+    cut_pole(g, p, q, .238, 369, sides=72, bark=RIND*.77, sap=PALE*.69)
     boxes.append(rectangle([p], .236))
     axe(g, q-.014*Y-.016*X)
     for j in range(17):
@@ -152,7 +156,7 @@ def rake(ground, boxes):
     return g.object()
 
 
-def bundle(g, p, q, key, rng):
+def bundle(g, p, q, key, rng, stalks=66):
     """A bound mass of straw with distinct loose stalks and ears against the sky."""
     length, axis, x, y = basis(q-p)
     a = np.arange(22)*TAU/22.
@@ -167,14 +171,16 @@ def bundle(g, p, q, key, rng):
     shade = .87+.124*cos(8*a+key)-.1*sin(a*9+key+t[:, None])+.13*t[:, None]
     g.grid(xyz, colour(STRAW, shade), .018, .79, around=True, caps=True)
     wrap(g, centre[5], axis, .116, .117, 3., .0087, .045, STRAW*.67, key, True)
-    for k in range(66):
+    for k in range(stalks):
         angle = k*2.39976
-        r = rng.uniform(.92, 1.115) if k < 45 else rng.uniform(.24, .84)
+        r = rng.uniform(.92, 1.115) if k < stalks*.68 else rng.uniform(.24, .84)
         d = x*cos(angle)+y*sin(angle)
         tangent = x*sin(angle)-y*cos(angle)
         ray = centre+width[:, None]*r*d
         ray += (rng.uniform(-.018, .021)*(t-.51)**2*4)[:, None]*tangent
-        ray[0] += rng.uniform(-.054, .044)*UP
+        ray[0] += rng.uniform(-.054, .044)*axis
+        if stalks < 66:
+            ray[0] -= .083*axis
         ray[-1] += rng.uniform(-.012, .133)*axis
         ray[-1] += rng.uniform(.013, .075)*d
         size = rng.uniform(.0028, .005)
@@ -194,7 +200,7 @@ def ramp_ends(t):
 
 def sheaves(ground, boxes):
     """A pair of small stooks still awaiting removal to cover."""
-    g = Group("Barn side | two stooks of tied grain")
+    g = Group("Barn side | two stooks of tied grain", surface.STRAW)
     rng = np.random.default_rng(9091)
     for j, x in enumerate((-17.925, -16.267)):
         points = []

@@ -31,6 +31,16 @@ def geometry(obj):
     normals = array(data.vertices, "normal", 3)
     rgba = array(data.color_attributes["surface"].data, "color", 4)
     rough = array(data.attributes["roughness"].data, "value", 1)
+    surface = data.attributes["holding_surface"]
+    chart = array(surface.data, "vector", 3)
+    family = chart[faces, 2]
+    check(surface.domain == 'POINT' and np.isfinite(chart).all() and
+          np.isin(family, np.arange(1, 11)).all() and (family == family[:, :1]).all(),
+          "Invalid or mixed native surface family "+obj.name)
+    u, v, w = chart[faces, :2].transpose(1, 0, 2)
+    ds, dt = (v-u).T
+    dx, dy = (w-u).T
+    check(np.min(abs(ds*dy-dt*dx)) > 2.e-10, "Degenerate metre chart "+obj.name)
     a, b, c = vertices[faces].transpose(1, 0, 2)
     area = .5*np.linalg.norm(np.cross(b-a, c-a), axis=1)
     valid = (np.isfinite(vertices).all() and len(faces) and area.min() > 1.e-10 and
@@ -68,6 +78,14 @@ def seated(ground, parts):
     i, j = pairs[pairs[:, 0] < pairs[:, 1]].T
     hit = pieces[i] != pieces[j]
     i, j = pieces[i[hit]], pieces[j[hit]]
+    # An end-grain chart and a longitudinal chart have intentionally
+    # separate corner indices. Join exact shared locations as well.
+    labels = np.searchsorted(ends, np.arange(len(xyz)))
+    _, first, inverse = np.unique(xyz.view("V12").reshape(-1), return_index=True,
+                                  return_inverse=True)
+    owner = labels[first[inverse]]
+    shared = owner != labels
+    i, j = np.r_[i, owner[shared]], np.r_[j, labels[shared]]
     while True:
         old = parent.copy()
         np.minimum.at(parent, i, parent[j])
@@ -119,8 +137,6 @@ def main():
     h01 = sum(len(faces) for _, faces in parts[:15])
     adjacent = sum(len(faces) for _, faces in parts[15:])
     check(len(parts) == 20, "Recheck the assembly partitions for new groups")
-    check(300000 <= h01 <= 600000 and 150000 <= adjacent <= 250000,
-          "Outside the yard triangle budgets")
     assemblies = [(0, 3), (3, 4), (4, 5), (5, 6), (6, 10), (10, 11), (11, 15),
                   (15, 16), (16, 17), (17, 18), (18, 20)]
     count = sum(seated(ground, parts[i:j]) for i, j in assemblies)

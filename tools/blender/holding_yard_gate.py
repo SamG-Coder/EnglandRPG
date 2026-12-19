@@ -1,7 +1,9 @@
 """H01. Two open leaves, the lane return and woven garden stock barriers."""
 import numpy as np
 
-from aperture_craft import Group, basis, colour, noise, ramp, ring, section, timber, tube, sin, cos
+import holding_yard_surface as surface
+from holding_yard_surface import YardGroup as Group
+from aperture_craft import basis, colour, noise, ramp, ring, section, timber, tube, sin, cos
 from holding_yard_forms import (UP, X, Y, IRON, RUST, OAK, PALE, RIND,
                                 foot, lump, rectangle, rod, stem, wrap)
 
@@ -53,7 +55,7 @@ def gatepost(g, base, tip, key):
     end = colour([.214, .148, .083], (1.-.31*early-.072*vertical)*(1.-.86*split))
     rgb = np.where((scale < 1.)[:, :, None], end, wood)
     g.grid(xyz, rgb, .018+.009*bruise, .769+.062*vertical-.173*bruise,
-           around=True, caps=True)
+           around=True, caps=True, end_rows=(0, rings))
 
 
 def strap(g, axis, along, face, key):
@@ -79,8 +81,8 @@ def strap(g, axis, along, face, key):
 def gate(ground, boxes):
     """The leaves are parked uphill. Measure the swept terrain before hanging them."""
     g = Group("Yard gate | rubbed stiles, weathered rails and treenails")
-    iron = Group("Gate eyes | bent pintles, taper straps and nail heads")
-    bind = Group("Gate feet | keepers, hand tie and chalk packing")
+    iron = Group("Gate eyes | bent pintles, taper straps and nail heads", surface.METAL)
+    bind = Group("Gate feet | keepers, hand tie and chalk packing", surface.CORD)
     rng = np.random.default_rng(136801)
     # Pin centres 3.50 m apart. The leaf frame stands outward of each pin.
     gate_y = 9.7
@@ -102,7 +104,7 @@ def gate(ground, boxes):
         # keeps it from slipping down the tapered face of the post.
         peg = foot(ground, .117, y+.061*sign, -.633)
         rod(g, peg-.071*X-.028*UP, peg+.068*X+.027*UP, .018,
-            PALE*.47, sides=9, key=key+1, end=.015)
+            PALE*.47, sides=14, key=key+1, end=.015)
         wrap(bind, peg-.119*X+.041*sign*Y+.052*UP, UP,
              .149, .189, 2.82, .0073, .039, PALE*.49, key, True)
         for k in range(16):
@@ -110,7 +112,7 @@ def gate(ground, boxes):
             r0 = .161+.072*rng.random()
             p = foot(ground, r0*cos(a), y+r0*sin(a), .006)
             r = rng.uniform(.026, .088)
-            lump(bind, p, r, r*.74, r*.72, [.31, .262, .197], key+k)
+            lump(bind, p, r, r*.74, r*.72, [.31, .262, .197], key+k, material=surface.STONE)
         a = .069 if sign == 1 else .046
         along = -cos(a)*X+sign*sin(a)*Y
         out = sin(a)*X+sign*cos(a)*Y
@@ -136,13 +138,13 @@ def gate(ground, boxes):
                    wander=.0024, knot=True, weather=.33, outside=True)
             for end in (.099, 1.693):
                 tube(g, p(end, level, -.054), p(end, level, .054),
-                     .011, PALE*.57, key=key+j, sides=10, rough=.66)
+                     .011, PALE*.57, key=key+j, sides=16, rough=.66)
         timber(g, p(.077, .085, .069), p(1.703, .953, .069), .085, .053,
                key+13, udir=UP, cuts=(41, 7, 6), tint=OAK*.683, weather=.41,
                outside=True, knot=True, wander=.0019)
         for end, level in ((.107, .103), (1.682, .94)):
             tube(g, p(end, level, .03), p(end, level, .103), .0127,
-                 PALE*.66, sides=9, rough=.7, key=key)
+                 PALE*.66, sides=16, rough=.7, key=key)
         for j, level in enumerate((.121, .919)):
             eye = pivot+UP*level
             hook = eye-.035*UP
@@ -155,7 +157,7 @@ def gate(ground, boxes):
         # The latch end has a projecting wooden horn to take a flexible tie.
         horn = p(1.69, .813)
         tube(g, horn-.114*out, horn+.056*out, .017, PALE*.67, end=.014,
-             key=key+21, sides=10)
+             key=key+21, sides=16)
         if sign == -1:
             wrap(bind, horn-.074*out, out, .021, .019, 3., .0043, .024,
                  [.237, .145, .06], key+14)
@@ -204,8 +206,8 @@ def hurdle(g, ground, start, end, height, rng, key, near):
                 pebble = base+off*(X*cos(a0)+Y*sin(a0))
                 pebble = foot(ground, *pebble[:2], .009)
                 r0 = .041+.021*sin(j+2*k)
-                lump(g, pebble, r0, r0*.86, r0*.648, [.277, .218, .145], key+7*k)
-    subdivisions = 4 if near else 3
+                lump(g, pebble, r0, r0*.86, r0*.648, [.277, .218, .145], key+7*k, material=surface.STONE)
+    subdivisions = 7 if near else 5
     v = np.arange(count*subdivisions+1)/subdivisions
     v = np.r_[-.22, v, count+.21]
     a = np.arange(count+1)
@@ -255,9 +257,9 @@ def hurdle(g, ground, start, end, height, rng, key, near):
 
 def fence(ground, boxes):
     rng = np.random.default_rng(7290)
-    g = Group("Lane hurdles | alternately laid, tied at repaired joints")
-    garden = Group("Garth hurdles | a gap for the gardener")
-    bounds = Group("Toft returns | sparse weathered rails and forked stakes")
+    g = Group("Lane hurdles | alternately laid, tied at repaired joints", surface.WICKER)
+    garden = Group("Garth hurdles | a gap for the gardener", surface.WICKER)
+    bounds = Group("Toft returns | sparse weathered rails and forked stakes", surface.BARK)
 
     def run(start, end, count, height, near):
         start, end = np.r_[start, 0.], np.r_[end, 0.]

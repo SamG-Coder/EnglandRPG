@@ -1,7 +1,9 @@
 """The possible H01 garden. Late-season cole, alliums, tired legume sticks and ground."""
 import numpy as np
 
-from aperture_craft import Group, TAU, colour, cos, mix, noise, ramp, sin
+import holding_yard_surface as surface
+from holding_yard_surface import YardGroup as Group
+from aperture_craft import TAU, colour, cos, mix, noise, ramp, sin
 from holding_yard_forms import PALE, RIND, STRAW, UP, X, Y, lump, rectangle, rod, stem, wrap
 
 LOAM = np.array([.118, .072, .042])
@@ -57,7 +59,8 @@ class Bed:
         for j, p in enumerate(centres):
             r = rng.uniform(.013, .047)
             tint = LOAM*rng.uniform(.76, 1.32) if j%9 else np.array([.319, .267, .197])
-            lump(earth, p, r, r*.79, r*.72, tint, self.key+j, sides=5)
+            lump(earth, p, r, r*.79, r*.72, tint, self.key+j, sides=5,
+                 material=surface.EARTH if j%9 else surface.STONE)
 
 
 def cole(g, p, size, key, rng, cut=False):
@@ -138,7 +141,7 @@ def runners(g, bed, boxes, rng):
             contacts.append(base)
             tip = top+UP*rng.uniform(.067, .195)-sign*.046*X+sign*.021*Y
             rod(g, base, tip, .0173 if j in (0, 6) else .014, RIND*rng.uniform(.87, 1.54),
-                sides=7, key=k, end=.009, steps=6, bow=Y*rng.uniform(-.033, .039))
+                sides=7, key=k, end=.009, steps=6, material=surface.BARK, bow=Y*rng.uniform(-.033, .039))
             wrap(g, top+.013*sign*Y, UP, .039, .038, 2., .004, .017, STRAW*.672, k)
             if (k*7+j)%5 == 0:
                 continue
@@ -165,15 +168,15 @@ def runners(g, bed, boxes, rng):
                 if m == 6 and j%2 == 0:
                     pod = [end, end+.021*X-.021*UP, end+.018*X-.066*UP, end-.085*UP]
                     stem(g, pod, [.002, .013, .011, .0016], OCHRE, 6, key=k)
-    stem(g, tops, .019, PALE*.53, 8, key=bed.key)
+    stem(g, tops, .019, PALE*.53, 8, key=bed.key, material=surface.BARK)
     boxes.append(rectangle(contacts, .093))
 
 
 def garden(ground, boxes):
-    earth = Group("Garth earth | six worked strips and two shorter beds")
-    greens = Group("Loose cole | broad ribbed leaves and cut stalks")
-    bulbs = Group("Alliums | drying tips and exposed shoulders")
-    sticks = Group("Spent legumes | tied sticks, yellowing vines and pods")
+    earth = Group("Garth earth | six worked strips and two shorter beds", surface.EARTH)
+    greens = Group("Loose cole | broad ribbed leaves and cut stalks", surface.LEAF)
+    bulbs = Group("Alliums | drying tips and exposed shoulders", surface.LEAF)
+    sticks = Group("Spent legumes | tied sticks, yellowing vines and pods", surface.LEAF)
     rng = np.random.default_rng(13680903)
     beds = []
     for j, x in enumerate((-24.428, -26.287, -28.187, -30.062, -31.82, -33.612)):

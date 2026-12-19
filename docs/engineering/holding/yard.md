@@ -20,16 +20,46 @@ This is the exterior study for September 1368. Local X points east, Y north, Z u
 
 **C** The southern household is repairing a low stone return. Two battered faces enclose rubble with through stones on top. Local use of chalk makes this material plausible, but placement and construction of the enclosure are provisional. A stool and maul sit by spare stone. The northern household keeps spare poles under a freestanding single-pitch straw shelter. Its open front, tied battens, forked posts and rear braces model a small dry store. The shelter implies no oven, kiln or particular rights. Both neighbouring openings have their own route to the house.
 
+## The southern cart
+
+**E** [W1, pp. 320–321](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=337) discusses movement of sheaves by cart, possible iron cart fittings and a pair of tracks at North Manor about 1.5 m apart. Page 325 also discusses smaller loads carried in baskets. [British Library Add MS 42130, f. 173v](https://searcharchives.bl.uk/catalog/032-002085986) offers an English harvest cart comparator. The [Bayleaf study, p. 20](https://www.wealddown.co.uk/wp-content/uploads/2020/12/The-Bayleaf-Medieval-Farmstead-booklet.pdf#page=20) discusses the evidence for a shaft horse, two wheels, side rails, rear ladder, segmented wooden felloes and nailed iron strakes. These analogies leave the details of local wheel construction open.
+
+**R** Two wheels on an oak axle carry a pegged floor between flared side stakes. Twelve spokes enter six felloes on each wheel. Six iron strakes bridge the wooden joints. Each banded nave has a continuous bore, shoulder, wear ring, linchpin and loop. The nave is set out from the tread line by about 38 mm at the spoke roots. The dish is experimental. Wheel radius 666 mm, tread breadth 78 mm, nominal gauge 1.50 m. A rigid rotation fits the parked axle to both contact patches on the triangulated terrain. The two shafts are open between their forward tips for the shaft horse.
+
+**C** A small part-load of tied sheaves and a removable woven basket occupies the bed. The northern lower rail has been replaced in part and bound over a short cleat. A separate rest supports both shafts and four wedges hold the wheels. The cart stands east-facing at X −8.65, Y −13.64. Work on this particular load, its owner, the abundance of iron and the exact fittings have no claim to an excavated example. The [household study](../../history/people.md) motivates an interrupted harvest without assigning this vehicle to a named person.
+
+## Native surface labels
+
+Use `holding_yard_surface.YardGroup` where the yard and cart mix materials. Each call to `grid` takes its group's default family or an explicit `material=` override. The generated Blender mesh has linear RGB and gloss in `surface`, a separate `roughness` and a point-domain `FLOAT_VECTOR` attribute named `holding_surface`. Read its three components in vertex order as U metres, V metres and an integer family number. Pass that array through the native sidecar packer with the same mesh order as the geometry. Adding a Blender UV layer to these groups changes the exporter’s indexing.
+
+| Code | Material | Mapping |
+| --- | --- | --- |
+| 1 | Hewn or split timber | U across the grain, V along the piece |
+| 2 | Bark and unstripped rods | U across the section, V along the rod |
+| 3 | Exposed end grain | U and V in the cut plane, centred on the stock |
+| 4 | Woven rods | U across the strip, V following each bent weaver |
+| 5 | Iron | U across the section, V along the forged piece |
+| 6 | Fibre bindings | U across the strand, V along each turn |
+| 7 | Straw | U across stalks, V following the stems |
+| 8 | Worked earth | U across, V along a bed |
+| 9 | Garden plants | U across a blade or stem, V from base to tip |
+| 10 | Chalk and rubble | U across, V along the shaped section |
+
+The default chart integrates mean station spacing and section lengths. Closed stock folds U on its far side, preserving smooth normals and a continuous join around each section. A deterministic offset varies the sampled patch between pieces. Explicit `uv=` can supply a fitted chart for a particular form. Wood, bark and wicker duplicate their cut rim so each triangle has one family on all three corners. This also preserves a hard transition from the side to the cut face.
+
 ## Reproduce the checks
 
-Run from the repository root with BlenderCLI. Neither command renders an image.
+Run from the repository root with BlenderCLI. The following commands build meshes without rendering.
 
 ~~~powershell
 $b = 'D:\BlenderCLR\install\blender.exe'
 & $b tools/blender/holding_yard_check.py
-& $b tools/blender/holding.py out/holding_yard --tag check --layers ground yard
+& $b tools/blender/holding_cart_check.py
+& $b tools/blender/holding.py out/holding_yard --tag check --layers ground yard cart
 ~~~
 
-The yard generator emits 20 editable groups with point-domain linear colour, glossy weight and roughness. H01 contributes 512,332 triangles and the two neighbours contribute 196,432. The combined ground and yard check export has 1,191,942 triangles including terrain and the light. The 110 solid rectangles exclude low crops, loose stones, chips and straw.
+The yard has 20 groups, 940,684 H01 triangles and 332,686 triangles across the two adjoining plots. Its 110 solid rectangles exclude low crops, loose stones, chips and straw. The cart adds 14 groups, 180,040 triangles and seven collision rectangles.
 
-The check validates normals, positive triangle areas and finite native material channels. It follows touching mesh sections to the ground using a 0.4 mm BVH tolerance and a 1 mm seating allowance. All 5,959 sections pass. It also tests unobstructed rectangles through all three gate mouths at 3.4 m, dwelling and barn approaches, the garth entrance and a turn west to the croft. These are yard-only checks. They do not establish the strength of joints, an animated hinge sweep, passage of a particular laden vehicle, or controller clearance against separately added structures and trees.
+The checks validate normal length, positive triangle area, finite surface values and a single valid material family per triangle. They follow touching sections to the ground using a 0.4 mm BVH tolerance and a 1 mm seating allowance. All 7,131 yard and 755 cart sections pass. The three gate mouths retain a 3.4 m clear route. Checks also cover the house and barn approaches, garden entrance and a turn west to the croft.
+
+The second check verifies tire contact, gauge and wheel space. With the chocks and shaft rest removed, two tangent 3.80 m radius arcs bring the axle to a straight departure through the south opening. A four-axis separation test sweeps each laden group against the yard obstacles and a house envelope. The measured minimum plan margin is 0.258 m after allowing 130 mm at each side for lean and 30 mm for sampling. This limited test covers the static cart as far as the lane. Harness, horse, handler, vertical breakover on the approach, a turn along the lane, moving gates, structural strength, other scenery and runtime control remain separate checks.
