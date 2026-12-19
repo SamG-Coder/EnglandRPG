@@ -85,7 +85,13 @@ impl Drop for Programs {
     }
 }
 impl Programs {
-    fn new(g: &Rc<Gpu>, temporal: bool, has_glass: bool, free_canopy: bool) -> Result<Self> {
+    fn new(
+        g: &Rc<Gpu>,
+        temporal: bool,
+        has_glass: bool,
+        free_canopy: bool,
+        field_edges: bool,
+    ) -> Result<Self> {
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -140,7 +146,11 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/resolve.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/reproject.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice(),
+                if field_edges {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/field_edges.spv")).as_slice()
+                } else {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice()
+                },
                 include_bytes!(concat!(env!("OUT_DIR"), "/transmission.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/support.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/glass_aa.spv")).as_slice(),
@@ -159,6 +169,7 @@ impl Programs {
                 let profile = match i {
                     0 => u32::from(temporal) | (u32::from(has_glass) << 1),
                     3 => 0u32,
+                    4 if field_edges => u32::MAX,
                     4 | 6 => u32::from(free_canopy),
                     9 => 1u32,
                     10 => 2u32,
@@ -373,16 +384,17 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, |support| support.max_level.min(5))
         });
+        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2.);
+        let field_edges = s.site.is_some() && !has_glass;
         let world = World::upload(
             g,
             &mut q,
             s,
             level,
-            settings.temporal && settings.coverage > 0,
+            settings.temporal && settings.coverage > 0 && !field_edges,
         )?;
-        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2.);
         let free_canopy = !s.wind.is_empty() && s.portal.is_none();
-        let programs = Programs::new(g, settings.temporal, has_glass, free_canopy)?;
+        let programs = Programs::new(g, settings.temporal, has_glass, free_canopy, field_edges)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
         let objects = s
@@ -637,7 +649,9 @@ impl Renderer {
                 filter(4, 10);
                 if s.coverage > 0 {
                     filter(5, 4);
-                    filter(6, 6);
+                    if !self.outdoor || self.has_glass {
+                        filter(6, 6);
+                    }
                     if self.has_glass {
                         filter(7, 7);
                     }

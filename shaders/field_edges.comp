@@ -1,0 +1,128 @@
+#version 460
+#extension GL_EXT_ray_query : require
+// Outdoor view only. Resolve actual visible subpixel surfaces with a fixed
+// camera budget. Thin stems need not trigger the studio light's penumbra
+// search or a second silhouette pass across the entire field.
+#include "frame.glsl"
+#include "daylight.glsl"
+#include "reconstruction.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+#include "material.glsl"
+#include "probes.glsl"
+
+shared uint tags[100];
+shared float depth[100];
+void fetchFootprint() {
+    ivec2 base=ivec2(gl_WorkGroupID.xy)*8-1;
+    for(uint k=gl_LocalInvocationIndex;k<100u;k+=64u) {
+        ivec2 p=clamp(base+ivec2(k%10u,k/10u),ivec2(0),ivec2(frame.film.xy)-1);
+        uint i=indexOf(uvec2(p));
+        tags[k]=hitInfo[i].z;
+        depth[k]=guide[i].w;
+    }
+    barrier();
+}
+
+// At a true disocclusion the visible object may have no support. Use
+// real shadow rays and a cosine sample to the sky in that case. These
+// additional estimates are display-only and never feed the histories.
+vec3 isolated(Hit h,vec3 ray,vec2 xi) {
+    Vertex a=verts[corner(h.tri,0)];
+    bool entering;
+    float rough;
+    Surface s=material(h,a,ray,entering,rough);
+    vec3 p=frame.eye.xyz+h.t*ray;
+    vec2 delta=xi*2.-1.;
+    vec3 l=frame.lightCenter.xyz-p+delta.x*frame.lightU.xyz+delta.y*frame.lightV.xyz;
+    vec3 wi=normalize(l);
+    float pdf,coat;
+    vec3 f=evaluate(s,-ray,wi,pdf,coat);
+    vec3 result=vec3(0.);
+    if(frame.mode.w!=6u && pdf>0. && !occluded(p,wi,length(l),h.tri)) {
+        float area=4.*max(0.,dot(cross(frame.lightU.xyz,frame.lightV.xyz),-wi));
+        if(frame.mode.w==5u)f-=vec3(coat);
+        if(frame.mode.w==7u)f=vec3(coat);
+        result=frame.emission.rgb*f*(area/dot(l,l));
+    }
+    if(frame.mode.w<5u || frame.mode.w==6u) {
+        vec2 uv=fract(xi*vec2(.7548777,1.618034)+vec2(.32,.45));
+        vec3 d=basis(s.n)*vec3(sqrt(uv.x)*vec2(cos(2.*PI*uv.y),sin(2.*PI*uv.y)),sqrt(1.-uv.x));
+        Hit other;
+        if(dot(d,s.ng)>0. && !trace(p,d,10000.,true,other))
+            result+=s.rho*(1.-s.spec)*(1.-s.transmit)*daylight(d);
+    }
+    return result;
+}
+
+vec3 sampleAt(uvec2 xy,int center,vec2 sub) {
+    vec3 ray=probeRay(xy,sub);
+    Hit h;
+    if(!trace(frame.eye.xyz,ray,10000.,false,h))
+        return frame.mode.w<=5u?daylight(ray):vec3(0.);
+    uint id=uint(h.objectID+1);
+    // Select the closest actual path estimate on the same part and depth
+    // layer. Searching in the jittered pixel grid keeps the union of the
+    // two sides of a silhouette fixed when the path sample moves.
+    int best=-1;
+    float score=1.e9;
+    float zmax=h.t*.019+.00015;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        int at=center+y*10+x;
+        float dz=abs(depth[at]-h.t);
+        if((tags[at]&65535u)!=id || dz>zmax)continue;
+        vec2 q=vec2(x,y)+frame.jitter.xy-sub;
+        float d=dot(q,q)+4.*dz/zmax;
+        if(d<score) {score=d;best=at;}
+    }
+    if(best<0)return isolated(h,ray,sub);
+    ivec2 delta=ivec2(best%10-center%10,best/10-center/10);
+    uint j=indexOf(uvec2(clamp(ivec2(xy)+delta,ivec2(0),ivec2(frame.film.xy)-1)));
+    vec3 result=pong[j].diffuse.rgb;
+    if((tags[best]&LAMP)!=0u || frame.mode.w==7u)return result;
+    // Retain subpixel pigment instead of painting all stalks with the
+    // neighbour's colour. Hold the donor's specular part independent.
+    Vertex a=verts[corner(h.tri,0)];
+    Vertex b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
+    vec3 pigment=h.b.x*a.tint.rgb+h.b.y*b.tint.rgb+h.b.z*c.tint.rgb;
+    if(a.tex.z>=0.) {
+        vec4 uv=a.tex;
+        uv.xy=h.b.x*uv.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+        pigment=min(vec3(1.),pigment*samplePlane(footprint(uv),0u,true).rgb);
+    }
+    vec3 ratio=clamp((pigment+.015)/(albedo[j].rgb+.015),vec3(.33),vec3(3.));
+    vec3 sheen=min(result,glossy[j].rgb);
+    return max(vec3(0.),(result-sheen)*ratio+sheen);
+}
+
+void main() {
+    fetchFootprint();
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(xy,frame.film.xy)))return;
+    uint i=indexOf(xy);
+    int c=int(gl_LocalInvocationID.y)*10+int(gl_LocalInvocationID.x)+11;
+    vec4 center=pong[i].diffuse;
+    vec3 result=center.rgb;
+    float settled=frame.mode.w==0u?smoothstep(64.,768.,float(frame.film.z)):0.;
+    bool edge=false;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        int j=c+y*10+x;
+        edge=edge || tags[c]!=tags[j] || abs(depth[c]-depth[j])>.018*depth[c];
+    }
+    if(edge && settled<1.) {
+        rays=uvec4(0);
+        uint n=uint(frame.view.z);
+        result=vec3(0.);
+        for(uint lane=0u;lane<n;lane++)result+=sampleAt(xy,c,probePosition(lane,n));
+        result/=float(n);
+        counts[i].w+=rays.x+rays.y;
+    } else if(tags[c]!=0u && settled<1.) {
+        vec2 p=clamp(vec2(xy)+.5-frame.jitter.xy,vec2(0.),vec2(frame.film.xy)-1.);
+        uvec2 a=uvec2(p),b=min(a+1u,frame.film.xy-1u);
+        vec2 t=fract(p);
+        result=mix(mix(pong[indexOf(a)].diffuse.rgb,pong[indexOf(uvec2(b.x,a.y))].diffuse.rgb,t.x),
+                   mix(pong[indexOf(uvec2(a.x,b.y))].diffuse.rgb,pong[indexOf(b)].diffuse.rgb,t.x),t.y);
+    }
+    finalImage[i]=vec4(mix(result,mean[i].rgb,settled),center.w);
+}

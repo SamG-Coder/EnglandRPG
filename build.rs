@@ -8,6 +8,7 @@ fn main() {
         "reproject",
         "atrous",
         "coverage",
+        "field_edges",
         "transmission",
         "support",
         "glass_aa",
