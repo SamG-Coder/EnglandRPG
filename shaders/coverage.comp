@@ -51,6 +51,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     uint other=i;
     for(int r=1;r<=3;r+=2) {
         for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++) {
+            if(r==3 && max(abs(x),abs(y))<2)continue;
             ivec2 p=ivec2(xy)+ivec2(x,y);
             if(!inBounds(p))continue;
             uint j=indexOf(uvec2(p));
@@ -60,10 +61,14 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             if(wood && abs(dz)>.012)continue;
             float score=dot(d,d)+2.e4*dz*dz;
             if(plant && score<fallback) {fallback=score;other=j;}
+            // The remaining terms can only increase the score. Wait to
+            // compare until after considering a fallback on another blade.
+            if(score>=best)continue;
             if(smoothSurface) {
+                if(plant && abs(dz)>.005)continue;
                 if(distance(primaryChart(j),uv)>.06)continue;
                 float agree=dot(guide[j].xyz,n);
-                if(agree<(plant?.65:.94) || (plant && abs(dz)>.005))continue;
+                if(agree<(plant?.65:.94))continue;
                 // Two sides of a reveal can share material and orientation
                 // but lie in distinct planes. Reject light from the far lip.
                 vec2 st=2.*(vec2(p)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
