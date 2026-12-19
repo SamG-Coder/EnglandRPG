@@ -28,6 +28,8 @@ struct Frame {
     mode: UVec4,
     jitter: Vec4,
     change: Vec4,
+    portal: Vec4,
+    proposal: Vec4,
 }
 
 #[repr(C)]
@@ -48,6 +50,8 @@ pub struct Settings {
     pub reinhard: bool,
     pub power: f32,
     pub rebuild: bool,
+    pub uniform: bool,
+    pub nee: u32,
     pub temporal: bool,
     pub debug_view: u32,
 }
@@ -292,6 +296,7 @@ pub struct Renderer {
     frame_index: u32,
     valid: bool,
     last_power: f32,
+    portal: Option<crate::scene::Portal>,
     pub settings: Settings,
 }
 pub struct Capture {
@@ -347,6 +352,7 @@ impl Renderer {
             frame_index: 0,
             valid: false,
             last_power: 0.,
+            portal: s.portal,
             settings,
         })
     }
@@ -424,6 +430,15 @@ impl Renderer {
                 m.w_axis.length() + m.x_axis.length() + m.y_axis.length()
             })
             .fold(0.0f32, f32::max);
+        let mut portal = Vec4::ZERO;
+        let mut proposal = Vec4::new(0., 0., 0., s.nee as f32);
+        if let Some(p) = self.portal.filter(|_| !s.uniform) {
+            let [x, y, z] = p.center;
+            portal = Vec4::new(x, y, z, p.thickness * 0.5);
+            proposal.x = p.half_size[0];
+            proposal.y = p.half_size[1];
+            proposal.z = 0.96;
+        }
         let frame = Frame {
             camera: self.camera.vectors(w, h),
             light,
@@ -444,6 +459,8 @@ impl Renderer {
                 object_change,
                 (self.pose.wind - self.loaded.wind).abs(),
             ),
+            portal,
+            proposal,
         };
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;

@@ -13,6 +13,7 @@ layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]
 layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
 const float PI=3.14159265359;
 const float EPS=0.000025; // metre-scale trials only
+#include "lighting.glsl"
 uint state;
 uvec2 rays;
 uint scramble(uint x) {
@@ -302,16 +303,21 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
         deltaEvent=false;
         vec3 wo=-d;
         Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
-        vec2 xy=random2()*2.-1.;
-        vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
-        float r=length(delta);
-        vec3 wi=delta/r;
-        float cl=dot(ln,-wi);
         bool last=level+1==frame.config.x;
+        Panel panel=panelBounds(pos,ln);
+        vec2 xi=random2();
+        float samples=level==0?frame.proposal.w:1.;
         float pdf,glossyTerm;
-        vec3 f=evaluate(s,wo,wi,pdf,glossyTerm);
-        if(cl>0. && pdf>0. && r>4.*EPS){
-            float p=r*r/(area*cl);
+        vec3 wi,f;
+        for(uint k=0;k<uint(samples);k++){
+            vec2 xy=lightSample(panel,shifted(xi,k,samples));
+            vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
+            float r=length(delta);
+            wi=delta/r;
+            float cl=dot(ln,-wi);
+            f=evaluate(s,wo,wi,pdf,glossyTerm);
+            if(cl<=0. || pdf<=0. || r<=4.*EPS)continue;
+            float p=r*r/(area*cl)*densityScale(panel,xy)*samples;
             Hit blocker;
             // Shorten exactly this segment. Offsetting the origin without
             // recomputing its direction can make the emitter occlude itself.
@@ -342,7 +348,12 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
             if(rand()>=survival)break;
             weight/=survival;
         }
-        previous=pdf;
+        previous=pdf/samples;
+        if(panel.mixIn>0. && dot(wi,ln)<0.){
+            vec3 origin=pos-frame.lightCenter.xyz;
+            vec2 xy=lightAxes(origin-wi*(dot(origin,ln)/dot(wi,ln)));
+            previous/=densityScale(panel,xy);
+        }
         o=pos+ng*(dot(wi,ng)<0.?-EPS:EPS);
         d=wi;
     }

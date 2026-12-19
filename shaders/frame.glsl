@@ -9,6 +9,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 mode;     // movement, valid history, frame index, debug display
     vec4 jitter;    // [0,1) camera offset, current xy and previous zw
     vec4 change;    // power ratio, panel travel, rigid change, wind delta
+    vec4 portal;    // centre in world coordinates, half thickness
+    vec4 proposal;  // portal half width and height, mixture weight, primary NEE count
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

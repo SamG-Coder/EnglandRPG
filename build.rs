@@ -20,5 +20,6 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
     println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
+    println!("cargo:rerun-if-changed=shaders/lighting.glsl");
     println!("cargo:rerun-if-changed=shaders/reconstruction.glsl");
 }

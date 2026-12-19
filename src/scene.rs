@@ -32,6 +32,17 @@ struct Header {
     triangles: usize,
     parts: Vec<Section>,
     track: Option<Track>,
+    portal: Option<Portal>,
+}
+
+/// Optional proposal for light samples. Describes a rectangular opening
+/// parallel to the source, in metres. Does not affect geometry or transport.
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Portal {
+    pub center: [f32; 3],
+    pub half_size: [f32; 2],
+    pub thickness: f32,
 }
 
 pub struct Scene {
@@ -41,6 +52,7 @@ pub struct Scene {
     pub parts: Vec<Part>,
     pub wind: Vec<u32>,
     pub light: [Vec4; 4],
+    pub portal: Option<Portal>,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub maps: Vec<u32>,
@@ -136,6 +148,7 @@ impl Scene {
                 .track
                 .unwrap_or_else(|| Track::inspection(camera, aim, light)),
             light,
+            portal: desc.portal,
             vertices: v
                 .chunks_exact(size_of::<Vertex>())
                 .map(bytemuck::pod_read_unaligned)
@@ -159,6 +172,15 @@ impl Scene {
                 && power.min_element() >= 0.,
             "invalid light"
         );
+        if let Some(p) = self.portal {
+            ensure!(
+                Vec3::from(p.center).abs().max_element() < 10000.
+                    && p.half_size.iter().all(|v| (0.0001..10000.).contains(v))
+                    && (0.0..10000.).contains(&p.thickness)
+                    && u.normalize().dot(v.normalize()).abs() < 1e-5,
+                "invalid rectangular portal or skew light axes"
+            );
+        }
         ensure!(
             self.indices.len().is_multiple_of(3)
                 && !self.indices.is_empty()

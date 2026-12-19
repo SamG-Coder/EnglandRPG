@@ -26,7 +26,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
-  --phase 0..1 --wind SECONDS --rebuild
+  --phase 0..1 --wind SECONDS --rebuild --uniform --nee 1|2|4|8
   --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
@@ -81,6 +81,8 @@ impl Options {
                 reinhard: false,
                 power: 1.,
                 rebuild: false,
+                uniform: false,
+                nee: 1,
                 temporal: false,
                 debug_view: 0,
             },
@@ -155,6 +157,8 @@ impl Options {
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
+                "--uniform" => s.settings.uniform = true,
+                "--nee" => s.settings.nee = next()?.parse()?,
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
                 "--filter" => s.settings.filter = true,
@@ -213,6 +217,7 @@ impl Options {
             (1..=8192).contains(&s.width)
                 && (1..=8192).contains(&s.height)
                 && (1..=32).contains(&s.settings.depth)
+                && matches!(s.settings.nee, 1 | 2 | 4 | 8)
                 && (1..=8).contains(&s.batch)
                 && (1..=65536).contains(&s.samples)
                 && s.warmup <= 10000
@@ -323,6 +328,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "scene":o.path,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
         "motion":o.time,"rebuild":o.settings.rebuild,
+        "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
         "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,

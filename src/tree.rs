@@ -177,6 +177,7 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
         camera,
         aim,
         light,
+        portal: None,
         parts,
         wind,
         track: Track::inspection(camera, aim, light),
