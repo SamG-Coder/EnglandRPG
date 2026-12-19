@@ -1,0 +1,46 @@
+[
+  {
+    "id": "J01.1",
+    "name": "Hard Orange jug",
+    "status": "Rejected — requires revision",
+    "references": ["docs/history/jug.md"],
+    "review": "docs/engineering/jug/README.md",
+    "previews": ["docs/engineering/jug/jg1.png"],
+    "deficiencies": ["Self-intersecting rod and shoulder", "Missing glaze across handle", "Regular turning marks"],
+    "dependencies": [],
+    "decision": "Discard the first union. Rebuild the pads and delay coating until the mesh is a single closed solid."
+  },
+  {
+    "id": "J01.2",
+    "name": "Hard Orange jug",
+    "status": "Rejected — requires revision",
+    "references": ["docs/history/jug.md", "docs/history/sources.md"],
+    "review": "docs/engineering/jug/README.md",
+    "previews": ["docs/engineering/jug/j-native.png", "docs/engineering/jug/j-side.png", "docs/engineering/jug/j-grip.png", "docs/engineering/jug/j-back.png", "docs/engineering/jug/j-lip.png", "docs/engineering/jug/j-heel.png", "docs/engineering/jug/J01.png"],
+    "deficiencies": ["Unverified loaded lift and mass", "Insufficient pad deformation and glaze relief", "No calibrated colour or wet test", "No in-world review"],
+    "dependencies": [],
+    "decision": "Retain the editable solid for transport research. Investigate a smaller documented water carrier before assigning this one to the walk."
+  },
+  {
+    "id": "V01.1",
+    "name": "Black Elder",
+    "status": "Rejected — requires revision",
+    "references": ["docs/history/place.md", "docs/history/sources.md"],
+    "review": "docs/engineering/elder/README.md",
+    "previews": ["docs/engineering/elder/pair1.png", "docs/engineering/elder/root.png", "docs/engineering/elder/leaf.png"],
+    "deficiencies": ["Overlarge trunk", "Crowded foliage with flat repeated sprays", "No fruiting treatment"],
+    "dependencies": [],
+    "decision": "Revisit blade scale and curvature and make the branching visible before assessing close-range suitability."
+  },
+  {
+    "id": "V01.2",
+    "name": "Black Elder",
+    "status": "Rejected — requires revision",
+    "references": ["docs/history/place.md", "docs/history/sources.md", "fixtures/elder/recipe.json"],
+    "review": "docs/engineering/elder/README.md",
+    "previews": ["docs/engineering/elder/pair2.png", "docs/engineering/elder/leaf2.png", "docs/engineering/elder/root2.png", "docs/engineering/elder/canopy.png"],
+    "deficiencies": ["Angular root terminations", "Repeated leaf surfaces", "Missing fruit and wind review", "Unverified outdoor transport"],
+    "dependencies": [],
+    "decision": "Retain as a TGE1 fixture only. Investigate root bedding, individual leaflet geometry, season and driven deformation."
+  }
+]

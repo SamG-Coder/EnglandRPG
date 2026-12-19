@@ -12,6 +12,8 @@ Choose this problem for the first complete interaction because a twenty-centimet
 
 ## Ordered gates
 
+**19 December 2026.** The [diffuse room](../engineering/room/README.md) met its controlled numerical checks. 2B is open. The [jug](../engineering/jug/README.md) tests curved glossy surfaces against Cycles. The [elder](../engineering/elder/README.md) tests geometry, coverage, colour and normal translation from TreeGen. Both studies need revision. [No assets are approved](../../assets/registry.json). Keep the full jug off the planned carry until load and grip evidence support it. Next test changing geometry and light with matched offline frames, disocclusions and motion history. Also test the leaf material independently, a dielectric and the angular response of the coating before outdoor production.
+
 | Gate | Deliverable and dependency | Evidence needed to advance |
 |---|---|---|
 | 1 · Pre-production | [Place](../history/place.md), [people](../history/people.md), [plates](../history/plates/README.md), [ground study](../history/atlas/README.md), [engine](../engineering/engine.md), [transport](../engineering/transport.md), [asset rules](assets.md), this plan | Falsifiable period choice, comparable alternatives, measurements and rights trail. Log uncertainties and provisional budgets. Only controlled experiments next. |
