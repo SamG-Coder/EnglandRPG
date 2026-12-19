@@ -1,0 +1,28 @@
+{
+  "case": "prism",
+  "resolution": 384,
+  "samples": 2048,
+  "seed_native": 1,
+  "seed_cycles": 37,
+  "payload": "83c63ea1a64513e0dde8fbded30696286eb0bbda0dfcdf55b0ac1ed280515bde",
+  "views": {
+    "0": {
+      "frame_l2": 0.010314459462390431,
+      "cycles_sha256": "09efb57734666a32dcadcf787dbbf8ba470784990c5b0f126f1655ad39c32522",
+      "mean_bias": [
+        8.775829141506443e-06,
+        8.775823984545164e-06,
+        8.775823747697586e-06
+      ],
+      "critical_degrees": 41.810314895778596,
+      "air_degrees": -4.787626120042641,
+      "critical_column": 137.21167810179475,
+      "predicted_first_above_085": 138,
+      "observed_first_above_085": 138,
+      "mean_absolute_error": 0.0021133410478244206,
+      "max_absolute_error": 0.01074220135717363
+    }
+  },
+  "device": "NVIDIA GeForce RTX 5080",
+  "driver_raw": 2584739840
+}

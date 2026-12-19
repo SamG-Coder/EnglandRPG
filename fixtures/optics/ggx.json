@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "eye": [
+    -0.545,
+    -2.75,
+    1.04
+  ],
+  "aim": [
+    0.0,
+    0.0,
+    0.435
+  ],
+  "fov": 29.0,
+  "light": [
+    [
+      -0.53,
+      -0.62,
+      1.67
+    ],
+    [
+      0.255,
+      -0.195,
+      0.0
+    ],
+    [
+      -0.24,
+      -0.315,
+      -0.27
+    ],
+    [
+      8.7,
+      8.7,
+      8.7
+    ]
+  ],
+  "track": {
+    "eye_end": [
+      0.86,
+      -2.75,
+      1.04
+    ],
+    "aim_end": [
+      0.0,
+      0.0,
+      0.435
+    ],
+    "light_delta": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "power_end": 1.0
+  },
+  "vertices": 24672,
+  "triangles": 49292,
+  "parts": [
+    {
+      "name": "GGX roughness 0.18",
+      "triangles": 12320
+    },
+    {
+      "name": "GGX roughness 0.34",
+      "triangles": 12320
+    },
+    {
+      "name": "GGX roughness 0.54",
+      "triangles": 12320
+    },
+    {
+      "name": "GGX roughness 0.78",
+      "triangles": 12320
+    },
+    {
+      "name": "Steps",
+      "triangles": 8
+    },
+    {
+      "name": "Return card",
+      "triangles": 2
+    },
+    {
+      "name": "Emitter",
+      "triangles": 2
+    }
+  ]
+}

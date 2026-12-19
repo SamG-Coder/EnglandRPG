@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "eye": [
+    0.0,
+    -2.0,
+    0.0
+  ],
+  "aim": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "fov": 41.0,
+  "light": [
+    [
+      -2.14,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.73,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.64
+    ],
+    [
+      0.78,
+      0.78,
+      0.78
+    ]
+  ],
+  "track": {
+    "eye_end": [
+      0.0,
+      -2.0,
+      0.0
+    ],
+    "aim_end": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "light_delta": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "power_end": 1.0
+  },
+  "vertices": 33,
+  "triangles": 19,
+  "parts": [
+    {
+      "name": "Polished panel",
+      "triangles": 2
+    },
+    {
+      "name": "Matte rim",
+      "triangles": 8
+    },
+    {
+      "name": "Moving flag",
+      "triangles": 7,
+      "motion": {
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "degrees": 0.0,
+        "translation": [
+          0.0,
+          -1.36,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "Emitter",
+      "triangles": 2
+    }
+  ]
+}

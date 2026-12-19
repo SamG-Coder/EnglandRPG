@@ -1,0 +1,222 @@
+{
+  "case": "furnace",
+  "resolution": 128,
+  "samples": 4096,
+  "seed_native": 1,
+  "seed_cycles": 37,
+  "payload": "de038103a746f36e869af3d6482f92466de248a0fc59485929cf05c8df846927",
+  "views": {
+    "0": {
+      "frame_l2": 0.0043362556419250945,
+      "cycles_sha256": "bbe2791324b774dea9e21f104ab0ad24b7de6ff182c44bce95d8b4e9c0593f5d",
+      "mean_bias": [
+        0.000490248447022168,
+        0.0004902496184513438,
+        0.0004902482360193972
+      ],
+      "strips": [
+        {
+          "roughness": null,
+          "pixels": 106,
+          "view_degrees": 82.0324350291368,
+          "native": 0.9998225288571052,
+          "cycles": 0.9993237635600117,
+          "hemisphere_at_mean_cosine": 1.0
+        },
+        {
+          "roughness": 0.18,
+          "pixels": 78,
+          "view_degrees": 82.02787956817536,
+          "native": 0.9672664090608939,
+          "cycles": 0.9674621921528606,
+          "hemisphere_at_mean_cosine": 0.9678328505012946
+        },
+        {
+          "roughness": 0.34,
+          "pixels": 76,
+          "view_degrees": 82.02560854861055,
+          "native": 0.8804163564192621,
+          "cycles": 0.8798098107968507,
+          "hemisphere_at_mean_cosine": 0.8801243694139028
+        },
+        {
+          "roughness": 0.54,
+          "pixels": 76,
+          "view_degrees": 82.02560854861055,
+          "native": 0.8674455410555789,
+          "cycles": 0.8651393660556328,
+          "hemisphere_at_mean_cosine": 0.8657166035629864
+        },
+        {
+          "roughness": 0.78,
+          "pixels": 78,
+          "view_degrees": 82.02787956817536,
+          "native": 0.8035383530152149,
+          "cycles": 0.8029598878530354,
+          "hemisphere_at_mean_cosine": 0.8035994623290121
+        },
+        {
+          "roughness": 1.0,
+          "pixels": 106,
+          "view_degrees": 82.0324350291368,
+          "native": 0.7088070225040868,
+          "cycles": 0.7074602387716183,
+          "hemisphere_at_mean_cosine": 0.708099302165043
+        }
+      ]
+    },
+    "47": {
+      "frame_l2": 0.005082809548397472,
+      "cycles_sha256": "cf48795fbac3457aa55af3d9bb192f5239ce5d3db5f5e677105a30318baeab77",
+      "mean_bias": [
+        0.0003687771568365861,
+        0.00036877688216918614,
+        0.00036877672755508684
+      ],
+      "strips": [
+        {
+          "roughness": null,
+          "pixels": 136,
+          "view_degrees": 44.538289453268966,
+          "native": 0.9999800749561366,
+          "cycles": 0.9993014582541934,
+          "hemisphere_at_mean_cosine": 1.0
+        },
+        {
+          "roughness": 0.18,
+          "pixels": 104,
+          "view_degrees": 44.50960743079011,
+          "native": 0.9982250665242856,
+          "cycles": 0.9983513100922108,
+          "hemisphere_at_mean_cosine": 0.9983417155606078
+        },
+        {
+          "roughness": 0.34,
+          "pixels": 104,
+          "view_degrees": 44.49729731664286,
+          "native": 0.9753537011834291,
+          "cycles": 0.975292530432802,
+          "hemisphere_at_mean_cosine": 0.9754059258992793
+        },
+        {
+          "roughness": 0.54,
+          "pixels": 104,
+          "view_degrees": 44.497297316642864,
+          "native": 0.8546247671429927,
+          "cycles": 0.8525891290438863,
+          "hemisphere_at_mean_cosine": 0.8531218827397533
+        },
+        {
+          "roughness": 0.78,
+          "pixels": 104,
+          "view_degrees": 44.50960743079011,
+          "native": 0.6030917127545063,
+          "cycles": 0.6017381318151951,
+          "hemisphere_at_mean_cosine": 0.6022881196209826
+        },
+        {
+          "roughness": 1.0,
+          "pixels": 136,
+          "view_degrees": 44.53828945326896,
+          "native": 0.3748537751243395,
+          "cycles": 0.37462636253093096,
+          "hemisphere_at_mean_cosine": 0.3751044639841645
+        }
+      ]
+    },
+    "100": {
+      "frame_l2": 0.00515641524472924,
+      "cycles_sha256": "2643bce4995e25aae3b4c974c988babdfbdb1f1cd3b728e94a401a90622330e2",
+      "mean_bias": [
+        0.0003874943449773127,
+        0.000387494905226049,
+        0.00038749539271520916
+      ],
+      "strips": [
+        {
+          "roughness": null,
+          "pixels": 104,
+          "view_degrees": 1.7728577441575812,
+          "native": 0.9998274244941198,
+          "cycles": 0.9993543893646735,
+          "hemisphere_at_mean_cosine": 1.0
+        },
+        {
+          "roughness": 0.18,
+          "pixels": 80,
+          "view_degrees": 1.1127794160590394,
+          "native": 0.9989125944674015,
+          "cycles": 0.9987709962972998,
+          "hemisphere_at_mean_cosine": 0.998942789684431
+        },
+        {
+          "roughness": 0.34,
+          "pixels": 80,
+          "view_degrees": 0.6825166220574006,
+          "native": 0.983937456458807,
+          "cycles": 0.9836649994339048,
+          "hemisphere_at_mean_cosine": 0.9839890319099388
+        },
+        {
+          "roughness": 0.54,
+          "pixels": 80,
+          "view_degrees": 0.6825166220574006,
+          "native": 0.8861622311174869,
+          "cycles": 0.8836727112029493,
+          "hemisphere_at_mean_cosine": 0.8842087012351497
+        },
+        {
+          "roughness": 0.78,
+          "pixels": 80,
+          "view_degrees": 1.1127794160590394,
+          "native": 0.5833031289279461,
+          "cycles": 0.5831578636287154,
+          "hemisphere_at_mean_cosine": 0.5837681546014762
+        },
+        {
+          "roughness": 1.0,
+          "pixels": 104,
+          "view_degrees": 1.7728577441575812,
+          "native": 0.3076913339587358,
+          "cycles": 0.3065816133653315,
+          "hemisphere_at_mean_cosine": 0.3069436212884786
+        }
+      ]
+    }
+  },
+  "device": "NVIDIA GeForce RTX 5080",
+  "driver_raw": 2584739840,
+  "analytic_white_furnace": [
+    [
+      0.9989440366644755,
+      0.9983144101148602,
+      0.990021904865972,
+      0.9680263351456173
+    ],
+    [
+      0.9839388417175996,
+      0.9751005116386295,
+      0.909899160759395,
+      0.8801516219435257
+    ],
+    [
+      0.8842431335230247,
+      0.8523541746708301,
+      0.826334038036168,
+      0.8654811662678397
+    ],
+    [
+      0.5837736086503278,
+      0.6029785426339738,
+      0.7242142914288678,
+      0.8031966986214207
+    ],
+    [
+      0.3068590698472942,
+      0.37677452296067165,
+      0.590600345927869,
+      0.7074105568044529
+    ]
+  ],
+  "quadrature_change": 0.0004716171157234106
+}

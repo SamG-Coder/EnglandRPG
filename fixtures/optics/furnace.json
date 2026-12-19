@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "eye": [
+    0.0,
+    -1.0,
+    0.14
+  ],
+  "aim": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "fov": 6.0,
+  "light": [
+    [
+      0.0,
+      0.0,
+      1.2
+    ],
+    [
+      256.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      -256.0,
+      0.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "track": {
+    "eye_end": [
+      0.0,
+      -0.01,
+      1.0
+    ],
+    "aim_end": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "light_delta": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "power_end": 1.0
+  },
+  "vertices": 28,
+  "triangles": 14,
+  "parts": [
+    {
+      "name": "Lambert",
+      "triangles": 2
+    },
+    {
+      "name": "Single scatter 0.18",
+      "triangles": 2
+    },
+    {
+      "name": "Single scatter 0.34",
+      "triangles": 2
+    },
+    {
+      "name": "Single scatter 0.54",
+      "triangles": 2
+    },
+    {
+      "name": "Single scatter 0.78",
+      "triangles": 2
+    },
+    {
+      "name": "Single scatter 1.00",
+      "triangles": 2
+    },
+    {
+      "name": "Emitter",
+      "triangles": 2
+    }
+  ]
+}
