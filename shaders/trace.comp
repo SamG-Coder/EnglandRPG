@@ -1,6 +1,7 @@
 #version 460
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
+#include "daylight.glsl"
 
 // These two properties stay fixed for the lifetime of the renderer.
 layout(constant_id=0) const uint profile=0u;
@@ -177,6 +178,11 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         Hit h;
         if(branch>0u && level==0u)h=firstHit;
         else if(!traceFrom(o,d,hasGlass && deltaEvent?0.:EPS,10000.,false,h)){
+            if(frame.daylight.w>0.) {
+                vec3 sky=weight*daylight(d);
+                L+=sky;
+                highlight.rgb+=share*sky;
+            }
             if(level==0){
                 recordGuide(i,initial,vec4(0),vec4(0));
                 if(liveCamera)hitInfo[i]=uvec4(0);

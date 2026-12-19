@@ -30,6 +30,7 @@ fn main() {
         assert!(status.success(), "invalid module from {src}");
     }
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
+    println!("cargo:rerun-if-changed=shaders/daylight.glsl");
     println!("cargo:rerun-if-changed=shaders/probes.glsl");
     println!("cargo:rerun-if-changed=shaders/material.glsl");
     println!("cargo:rerun-if-changed=shaders/sheet.glsl");

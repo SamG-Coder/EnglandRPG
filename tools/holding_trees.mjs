@@ -1,0 +1,53 @@
+// Original September planting trials for the West Row. Build these from
+// TreeGen Studio in the neighbouring checkout, without changing that project.
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const [treegen, destination] = process.argv.slice(2)
+if (!treegen || !destination) throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION')
+const source = relative => import(pathToFileURL(resolve(treegen, relative)).href)
+const { createTree, presets } = await source('src/index.js')
+const { enginePack } = await source('editor/engine-pack.js')
+const commit = execFileSync('git', ['-C', treegen, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+const output = join(destination, 'trees')
+mkdirSync(output, { recursive: true })
+
+// This is a reconstruction of a small number of trees near boundaries,
+// using the ecology study. No excavated stump or individually dated tree
+// is implied. Suppress showy spring blossom on all September shrubs.
+const entries = [
+  ['elder', 'Black Elder', 1368, 4.35, 0.109, 0.306, 14, 7, 1.03, 0.075],
+  ['thorn', 'Common Hawthorn', 4612, 4.15, 0.153, 0.178, 15, 8, 1.21, 0.095],
+  ['hazel', 'Common Hazel', 9087, 3.65, 0.078, 0.247, 12, 6, 0.98, 0.130],
+  ['sloe', 'Blackthorn', 3246, 2.58, 0.064, 0.172, 12, 5, 1.04, 0.053],
+  ['elm', 'Field Elm', 3720, 12.20, 0.342, 0.225, 17, 7, 1.29, 0.068],
+  ['oak', 'English Oak', 7231, 13.54, 0.392, 0.221, 17, 8, 1.25, 0.042],
+  ['rowan', 'European Rowan', 2441, 7.26, 0.174, 0.277, 13, 6, 0.95, 0.127],
+  ['thicket', 'Common Hawthorn', 2195, 2.94, 0.106, 0.195, 10, 5, 0.93, 0.121],
+]
+const plants = []
+for (const [id, species, seed, height, radius, leafSize, branches, forks, density, autumn] of entries) {
+  if (!Object.hasOwn(presets, species)) throw Error('TreeGen does not contain ' + species)
+  const recipe = {
+    species, seed, height, radius, leafSize, branches, forks, density, autumn,
+    resolution: id === 'thicket' ? 128 : 256, heightMode: 'natural',
+    organDensity: 0, detail: 'balanced', trunkNoise: 0.125, leafTwist: 0.19,
+    leafCurl: 0.068, leafFold: 0.1, leafCup: 0.038,
+  }
+  const tree = createTree(recipe)
+  try {
+    const pack = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
+    const sha256 = createHash('sha256').update(pack).digest('hex')
+    const item = {id, recipe, sha256, bounds: tree.bounds, stats: tree.stats}
+    plants.push(item)
+    writeFileSync(join(output, id + '.treegen'), pack)
+    console.log(id, tree.stats.triangles, tree.stats.leaves, tree.bounds.max.y.toFixed(2))
+  } finally {
+    tree.dispose()
+  }
+}
+writeFileSync(join(output, 'species.json'), JSON.stringify({commit, plants}, null, 2) + '\n')
+copyFileSync(join(treegen, 'LICENSE'), join(output, 'TreeGen-LICENSE.txt'))

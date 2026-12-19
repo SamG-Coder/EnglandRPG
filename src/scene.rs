@@ -33,6 +33,7 @@ struct Header {
     parts: Vec<Section>,
     track: Option<Track>,
     portal: Option<Portal>,
+    site: Option<crate::site::Site>,
     #[serde(default)]
     maps: bool,
 }
@@ -55,6 +56,7 @@ pub struct Scene {
     pub wind: Vec<u32>,
     pub light: [Vec4; 4],
     pub portal: Option<Portal>,
+    pub site: Option<crate::site::Site>,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub maps: Vec<u32>,
@@ -182,7 +184,7 @@ impl Scene {
             parts.push(part);
             first += section.triangles;
         }
-        let scene = Self {
+        let mut scene = Self {
             camera,
             aim,
             parts,
@@ -192,6 +194,7 @@ impl Scene {
                 .unwrap_or_else(|| Track::inspection(camera, aim, light)),
             light,
             portal: desc.portal,
+            site: desc.site,
             vertices: v
                 .chunks_exact(size_of::<Vertex>())
                 .map(bytemuck::pod_read_unaligned)
@@ -206,6 +209,10 @@ impl Scene {
                 vec![0]
             },
         };
+        if let Some(site) = scene.site.take() {
+            site.place(&mut scene, &path)?;
+            scene.site = Some(site);
+        }
         scene.validate()?;
         Ok(scene)
     }
@@ -279,6 +286,10 @@ impl Scene {
             let glass = v.uv.z == -2.;
             let max_tint = if glass {
                 10000.
+            } else if v.uv.z >= 0. && v.uv.w > 0. {
+                // TGE1 varies leaf tint relative to a linear colour map.
+                // material.glsl caps the resulting reflectance at one.
+                2.5
             } else if v.uv.z >= 0. {
                 2.
             } else {

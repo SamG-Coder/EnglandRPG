@@ -1,5 +1,4 @@
-//! Optional eye-height inspection of the aperture room. All lengths are metres.
-//! This only constrains a manual camera. No geometry or animation is changed.
+//! Swept walking and eye height on the room mesh and exported site surfaces.
 
 use crate::{
     motion::{Kind, Time},
@@ -100,6 +99,7 @@ struct Contact {
 struct Floor {
     bounds: Rect,
     scale: Vec2,
+    cols: usize,
     heights: Vec<f32>,
 }
 
@@ -138,6 +138,7 @@ impl Floor {
         Some(Self {
             bounds: Rect { lo, hi },
             scale,
+            cols: Self::COLS,
             heights: points.iter().map(|v| v.position.z).collect(),
         })
     }
@@ -146,14 +147,14 @@ impl Floor {
         let grid = (xy - self.bounds.lo) * self.scale;
         let cell = grid.floor();
         let uv = grid - cell;
-        let i = cell.y as usize * Self::COLS + cell.x as usize;
+        let i = cell.y as usize * self.cols + cell.x as usize;
         let z = &self.heights;
         let a = z[i];
-        let d = z[i + Self::COLS + 1];
+        let d = z[i + self.cols + 1];
         if uv.x >= uv.y {
             a * (1. - uv.x) + z[i + 1] * (uv.x - uv.y) + d * uv.y
         } else {
-            a * (1. - uv.y) + z[i + Self::COLS] * (uv.y - uv.x) + d * uv.x
+            a * (1. - uv.y) + z[i + self.cols] * (uv.y - uv.x) + d * uv.x
         }
     }
 
@@ -186,6 +187,29 @@ pub struct Footing {
 
 impl Footing {
     pub fn new(scene: &Scene) -> Option<Self> {
+        if let Some(site) = &scene.site {
+            let ground = Self {
+                floor: Floor {
+                    bounds: Rect {
+                        lo: site.lower.into(),
+                        hi: site.upper(),
+                    },
+                    scale: Vec2::splat(site.pitch.recip()),
+                    cols: site.shape[0],
+                    heights: site.height_mm.iter().map(|&z| z as f32 * 0.001).collect(),
+                },
+                blocks: site
+                    .barriers
+                    .iter()
+                    .map(|&[x, y, u, v]| Rect {
+                        lo: Vec2::new(x, y),
+                        hi: Vec2::new(u, v),
+                    })
+                    .collect(),
+                home: scene.camera.eye.truncate(),
+            };
+            return ground.clear(ground.home).then_some(ground);
+        }
         let find = |label: &str| scene.parts.iter().position(|p| p.name.starts_with(label));
         let floor_id = find("Floor | trodden earth")?;
         let shutter = find("Shutter | three boards")?;

@@ -1,0 +1,19 @@
+@echo off
+setlocal
+pushd "%~dp0"
+if not exist "out\EnglandRPG.exe" goto missing
+if not exist "out\holding\village.json" goto missing
+echo EnglandRPG    /    Wharram Percy    /    September 1368
+echo Walk with WASD and look with Tab or the left mouse button.
+echo Follow the lane through the open gate. Press R to return here.
+echo F11 for fullscreen. Esc releases the mouse or exits.
+"out\EnglandRPG.exe" --village %*
+set "result=%errorlevel%"
+if not "%result%"=="0" pause
+popd
+exit /b %result%
+:missing
+echo Prepare the village first with tools\prepare.ps1 from PowerShell.
+pause
+popd
+exit /b 1

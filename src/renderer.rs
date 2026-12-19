@@ -33,6 +33,7 @@ struct Frame {
     portal: Vec4,
     proposal: Vec4,
     reflector: Vec4,
+    daylight: Vec4,
 }
 
 #[repr(C)]
@@ -326,6 +327,7 @@ pub struct Renderer {
     has_glass: bool,
     last_power: f32,
     portal: Option<crate::scene::Portal>,
+    pub outdoor: bool,
     reflector: Vec4,
     pub settings: Settings,
 }
@@ -427,6 +429,7 @@ impl Renderer {
             has_glass,
             last_power: 0.,
             portal: s.portal,
+            outdoor: s.site.is_some(),
             reflector: reflector_bounds(s),
             settings,
         })
@@ -548,6 +551,11 @@ impl Renderer {
             portal,
             proposal,
             reflector: self.reflector,
+            daylight: if self.outdoor {
+                Vec4::new(0.16, 0.31, 0.59, 1.) * (light[3].x / 18000.)
+            } else {
+                Vec4::ZERO
+            },
         };
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;

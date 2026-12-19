@@ -9,6 +9,7 @@ mod replay;
 #[cfg(test)]
 mod room_test;
 mod scene;
+mod site;
 mod tour;
 mod tree;
 #[cfg(test)]
@@ -28,7 +29,8 @@ use std::{
     time::Instant,
 };
 
-const HELP: &str = "EnglandRPG | native Vulkan lighting studies
+const HELP: &str = "EnglandRPG | Wharram Percy
+englandrpg --village [viewer options]  (walk West Row)
 englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen --leaf-normals authored|surface
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
@@ -420,6 +422,42 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     Ok(())
 }
 // A prepared build can be double-clicked from any working directory.
+fn village_args(dir: &std::path::Path) -> Vec<String> {
+    let site = dir.join("holding/village.json");
+    if !site.is_file() || !site.with_extension("bin").is_file() {
+        return Vec::new();
+    }
+    let mut args = vec![site.to_string_lossy().into_owned()];
+    args.extend(
+        [
+            "--view",
+            "--animate",
+            "--leaf-normals",
+            "surface",
+            "--micromap",
+            "auto",
+            "--width",
+            "1600",
+            "--height",
+            "900",
+            "--nee",
+            "2",
+            "--bounce-nee",
+            "1",
+            "--depth",
+            "8",
+            "--coverage",
+            "4",
+            "--exposure",
+            "0.95",
+            "--reinhard",
+        ]
+        .into_iter()
+        .map(String::from),
+    );
+    args
+}
+
 fn launch_args(dir: &std::path::Path) -> Vec<String> {
     for (name, mapped) in [
         ("seated/grain.json", true),
@@ -477,9 +515,17 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
 
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args().skip(1).collect();
-    if args.is_empty() || args.first().is_some_and(|a| a == "--play") {
+    if args.is_empty()
+        || args
+            .first()
+            .is_some_and(|a| a == "--play" || a == "--village")
+    {
         let exe = env::current_exe()?;
-        let mut play = launch_args(exe.parent().context("missing executable folder")?);
+        let dir = exe.parent().context("missing executable folder")?;
+        let mut play = village_args(dir);
+        if args.first().is_some_and(|a| a == "--play") || (args.is_empty() && play.is_empty()) {
+            play = launch_args(dir);
+        }
         ensure!(
             !play.is_empty(),
             "No prepared scenes beside the executable. Run tools/prepare.ps1 in the project folder."

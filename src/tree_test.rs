@@ -75,6 +75,7 @@ fn plane(texel: [u8; 4], leaf: bool, backlit: bool) -> Result<Scene> {
         wind: vec![0; 8],
         light,
         portal: None,
+        site: None,
         vertices,
         indices: vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
         maps: vec![1, 1, u32::MAX, u32::from_le_bytes(texel), u32::MAX],

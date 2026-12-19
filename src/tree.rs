@@ -25,14 +25,18 @@ impl LeafNormals {
         if self == Self::Authored {
             return Ok(());
         }
-        let part = scene
+        let mut found = false;
+        for part in scene
             .parts
             .iter()
-            .find(|p| p.kind == Kind::Foliage && p.name == "leaf")
-            .context("--leaf-normals surface requires a TreeGen tree")?;
-        let start = part.first as usize * 3;
-        let indices = &scene.indices[start..start + part.count as usize * 3];
-        surface_normals(&mut scene.vertices, indices);
+            .filter(|p| p.kind == Kind::Foliage && p.name == "leaf")
+        {
+            let start = part.first as usize * 3;
+            let indices = &scene.indices[start..start + part.count as usize * 3];
+            surface_normals(&mut scene.vertices, indices);
+            found = true;
+        }
+        ensure!(found, "--leaf-normals surface requires a TreeGen tree");
         Ok(())
     }
 }
@@ -232,8 +236,12 @@ fn read(bytes: &[u8]) -> Result<Tree> {
             indices.push(first + i);
         }
     }
+    // On a spreading shrub the bottom edge of a sloping root collar can
+    // extend below the centre of the trunk. Preserve that seating geometry.
     ensure!(
-        cursor.0.is_empty() && low.abs() < 0.001 && (high - low - m.height).abs() < 0.001,
+        cursor.0.is_empty()
+            && (-0.025..0.001).contains(&low)
+            && (high - low - m.height).abs() < 0.001,
         "unexpected tree bounds or trailing bytes"
     );
     Ok(Tree {
@@ -269,6 +277,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
         aim,
         light,
         portal: None,
+        site: None,
         parts,
         wind,
         track: Track::inspection(camera, aim, light),

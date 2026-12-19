@@ -403,7 +403,11 @@ impl Live {
         renderer.settings.bgra = chain.bgra;
         let footing = Footing::new(scene);
         ensure!(
-            !o.tour || footing.is_some(),
+            scene.site.is_none() || footing.is_some(),
+            "outdoor start obstructed or outside the walkable terrain"
+        );
+        ensure!(
+            !o.tour || (footing.is_some() && scene.site.is_none()),
             "--tour requires the aperture or grain room"
         );
         let mut playback = Playback::new(o);
@@ -424,7 +428,7 @@ impl Live {
             },
             window,
             mouse_look: false,
-            grounded: o.walk && footing.is_some(),
+            grounded: (o.walk || (scene.site.is_some() && o.camera.is_none())) && footing.is_some(),
             footing,
             clock: Instant::now(),
             frames: 0,
@@ -514,7 +518,8 @@ impl Live {
             }
             K::KeyR => {
                 r.camera = self.home;
-                self.grounded = o.walk && self.footing.is_some();
+                self.grounded =
+                    (o.walk || (r.outdoor && o.camera.is_none())) && self.footing.is_some();
                 *p = Playback::new(o);
                 r.cut();
             }

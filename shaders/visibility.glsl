@@ -73,9 +73,12 @@ bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
 // triangle. Every other occluder, including a close neighbour, still counts.
 bool occluded(vec3 p,vec3 wi,float r,int source) {
     Hit blocker;
-    if(!trace(p,wi,r-2.*EPS,true,blocker))return false;
+    // At the outdoor emitter, one float step can be larger than the
+    // entire room-scale endpoint offset. Leave the final few steps clear.
+    float end=r-max(2.*EPS,frame.daylight.w>0.?r*1.e-6:0.);
+    if(!trace(p,wi,end,true,blocker))return false;
     if(blocker.tri!=source)return true;
-    return query(p,wi,EPS,r-2.*EPS,true,source,blocker);
+    return query(p,wi,EPS,end,true,source,blocker);
 }
 
 // Only the preview uses the spare albedo channel as a chart guide.

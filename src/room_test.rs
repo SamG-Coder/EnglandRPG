@@ -76,6 +76,7 @@ fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
             vec![0]
         },
         portal: None,
+        site: None,
     };
     scene.validate()?;
     Ok(scene)

@@ -1,6 +1,7 @@
 #version 460
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
+#include "daylight.glsl"
 #include "reconstruction.glsl"
 layout(constant_id=0) const uint freeCanopy=0u;
 const float EPS=.000025;
@@ -460,7 +461,10 @@ void main() {
                         }
                         result+=c;
                     }
-                } else mixed=true;
+                } else {
+                    if(frame.daylight.w>0. && frame.mode.w<=5u)result+=daylight(dir);
+                    mixed=true;
+                }
             }
             // A sparse two-point estimate can turn a pinhole into a full
             // pixel of light. Refine it before resolving missing fragments.

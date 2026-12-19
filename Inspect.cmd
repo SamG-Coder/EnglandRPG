@@ -34,7 +34,7 @@ if errorlevel 5 goto reflection
 if errorlevel 4 goto slit
 if errorlevel 3 goto jug
 if errorlevel 2 goto tree
-"out\EnglandRPG.exe"
+"out\EnglandRPG.exe" --play
 goto check
 :isolated
 set "room=fixtures\aperture\aperture.json"
