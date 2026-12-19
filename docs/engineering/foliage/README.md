@@ -2,7 +2,7 @@
 
 **Phase 2B diagnostic · 19 December 2026.** This uses the retained [Black Elder](../elder/README.md) straight from TreeGen Studio. One real emitting rectangle shines through the [wind-driven crown](../acceleration.md). The striking black and white contrast isolates small changes in visibility. The plant remains rejected for production.
 
-The revised backlit pass preserves every feature at the stated 30% threshold. The [front-lit control](front.md) still reveals severe error on small leaves against the grey sweep. A good result against the lamp cannot sign off the plant.
+The revised backlit pass preserves every feature at the stated 30% threshold. The [front-lit control](front.md) still reveals severe error on small leaves against the grey sweep. The [1100 × 900 follow-up](native-front.md) measures the leaves and bark separately on both sides of their boundary. A good result against the lamp cannot sign off the plant.
 
 | Start | Reversal | Return |
 |---|---|---|
