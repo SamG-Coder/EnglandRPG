@@ -350,7 +350,7 @@ def run(args):
                 and r["primary_nee"] == r["bounce_nee"] == 1, "expected raw references")
     require((base.w, base.h) == (320, 180) and base.report["parts"][18:] == ["Emitter", "bark", "leaf"]
             and base.report["seed"] == 1 and base.report["leaf_normals"] == "surface"
-            and base.report["leaf_response"] == "paired_lift", "use surface-normal takeover")
+            and base.report["leaf_response"] in ("paired_lift", "groove_v1"), "use surface-normal takeover")
     ranges = [(r.report["seed"], r.report["samples"]) for r in refs]
     for name, film in films.items():
         matched(base, film)

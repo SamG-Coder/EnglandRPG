@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
 // Version the transport convention independently of the supplied mesh.
-pub const LEAF_RESPONSE: &str = "paired_lift";
+pub const LEAF_RESPONSE: &str = "groove_v1";
+pub const BARK_RESPONSE: &str = "groove_v1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

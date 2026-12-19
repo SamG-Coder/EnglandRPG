@@ -288,6 +288,8 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     let mut report = json!({
         "version":1, "device":g.name,"driver_raw":g.driver,"validation":o.validate,
         "leaf_normals":o.leaf_normals,"leaf_response":crate::tree::LEAF_RESPONSE,
+        "bark_response":crate::tree::BARK_RESPONSE,
+        "opaque_response":crate::renderer::OPAQUE_RESPONSE,
         "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,"elder":o.elder,
         "samples":o.samples,"seed":o.settings.seed,"depth":o.settings.depth,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,

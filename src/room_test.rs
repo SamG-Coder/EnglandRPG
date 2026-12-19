@@ -1,0 +1,227 @@
+//! A tilted opaque plane under a finite emitter. Independent angular
+//! integration checks both direct illumination and mixed continuation.
+//! The black pigment in the blue channel isolates the white GGX term.
+use crate::{
+    gpu::{self, Gpu},
+    motion::{Kind, Part, Track},
+    renderer::{Renderer, Settings},
+    scene::{Camera, Scene, Vertex},
+};
+use anyhow::Result;
+use glam::{DVec3, Vec3, Vec4};
+use std::f64::consts::PI;
+
+const SIDE: u32 = 32;
+const P: Vec3 = Vec3::Z;
+const TEXEL: [u8; 4] = [208, 135, 224, 255];
+
+fn viewpoint(z: f32, sign: f32) -> Result<Camera> {
+    let outward = Vec3::new(sign * (1. - z * z).sqrt(), 0., z);
+    Camera::new(P + 0.25 * outward, P, 1.)
+}
+
+fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
+    let n = if mapped {
+        Vec3::Z
+    } else {
+        Vec3::new(0.6, 0., 0.8)
+    };
+    let mut vertices = Vec::new();
+    for (x, y) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
+        vertices.push(Vertex {
+            position: Vec4::new(x, y, 1., roughness),
+            color: Vec4::new(red, 0.4 * red, 0., 0.),
+            normal: n.extend(0.35),
+            uv: Vec4::new(x, y, if mapped { 0. } else { -1. }, 0.),
+        });
+    }
+    let camera = viewpoint(0.5, 1.)?;
+    let center = P + Vec3::new(-0.55, 0.12, 1.);
+    let u = 1.33 * Vec3::X;
+    let v = -0.95 * Vec3::Y;
+    let light = [
+        center.extend(0.),
+        u.extend(0.),
+        v.extend(0.),
+        Vec3::ONE.extend(0.),
+    ];
+    for p in [
+        center - u - v,
+        center + u - v,
+        center + u + v,
+        center - u + v,
+    ] {
+        vertices.push(Vertex {
+            position: p.extend(1.),
+            color: Vec4::ONE,
+            normal: (-Vec3::Z).extend(0.),
+            uv: Vec4::new(0., 0., -1., 0.),
+        });
+    }
+    let scene = Scene {
+        camera,
+        aim: P,
+        track: Track::inspection(camera, P, light),
+        parts: vec![
+            Part::new("plane", 0, 2, Kind::Static),
+            Part::new("emitter", 2, 2, Kind::Emitter),
+        ],
+        wind: vec![],
+        light,
+        vertices,
+        indices: vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+        maps: if mapped {
+            vec![1, 1, u32::MAX, u32::from_le_bytes(TEXEL), u32::MAX]
+        } else {
+            vec![0]
+        },
+        portal: None,
+    };
+    scene.validate()?;
+    Ok(scene)
+}
+
+fn midpoints(a: f64, b: f64, count: u32) -> impl Iterator<Item = f64> {
+    (0..count).map(move |k| a + (b - a) * (f64::from(k) + 0.5) / f64::from(count))
+}
+
+// Integrate solid angle directly. Longitude runs across the panel in X.
+// At a fixed longitude the two Y edges bound a latitude interval. Its
+// spherical area element is cos(latitude) d(latitude) d(longitude).
+// The three output channels are red matte, green matte and white gloss.
+fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
+    let [center, u, v, _] = scene.light.map(|x| x.truncate().as_dvec3());
+    let [eye, d, dx, dy] = cam.vectors(SIDE, SIDE).map(|x| x.truncate().as_dvec3());
+    let vertex = scene.vertices[0];
+    let pigment = vertex.color.truncate().as_dvec3();
+    let spec = f64::from(vertex.normal.w);
+    let r = f64::from(vertex.position.w);
+    let alpha2 = r.powi(4);
+    let n = if vertex.uv.z < 0. {
+        vertex.normal.truncate().as_dvec3().normalize()
+    } else {
+        let [x, y, z, _] = TEXEL.map(f64::from);
+        (DVec3::new(x, y, z) - 127.5).normalize()
+    };
+    let t = ((r - 0.48) / 0.19).clamp(0., 1.);
+    let m = n.lerp(DVec3::Z, t * t * (3. - 2. * t)).normalize();
+    let amp = (1. / pigment.max_element() - 1.).clamp(0., 0.75);
+    let odd = |w: DVec3| {
+        if amp == 0. {
+            return 1.;
+        }
+        let a = n.x * w.x + n.y * w.y;
+        1. + a / ((a / amp).powi(2) + w.z * w.z + 0.16 * 0.16).sqrt()
+    };
+    let root = |z: f64| (alpha2 + (1. - alpha2) * z * z).sqrt();
+    let steps = order * 8;
+    let mut sum = DVec3::ZERO;
+    for x in midpoints(-1., 1., order) {
+        for y in midpoints(-1., 1., order) {
+            let o = -(d + x * dx + y * dy).normalize();
+            let hit = eye + o * ((1. - eye.z) / o.z);
+            assert!(hit.abs().truncate().max_element() < 1.);
+            let co = m.dot(o);
+            let p = center - hit;
+            let lo = ((p.x - u.x) / p.z).atan();
+            let hi = ((p.x + u.x) / p.z).atan();
+            for longitude in midpoints(lo, hi, steps) {
+                let (sx, cx) = longitude.sin_cos();
+                let a = ((p.y - v.y.abs()) * cx / p.z).atan();
+                let b = ((p.y + v.y.abs()) * cx / p.z).atan();
+                for latitude in midpoints(a, b, steps) {
+                    let (sy, cy) = latitude.sin_cos();
+                    let i = DVec3::new(sx * cy, sy, cx * cy);
+                    let ci = m.dot(i);
+                    let mut f = pigment * ((1. - spec) * 0.5 * (1. + odd(i) * odd(o)));
+                    if ci > 0. && co > 0. {
+                        let h = m.dot((i + o).normalize());
+                        let dist = alpha2 / (1. - (1. - alpha2) * h * h).powi(2);
+                        let smith = 0.5 / (ci * root(co) + co * root(ci));
+                        f.z = spec * dist * smith * (ci / i.z).min(co / o.z);
+                    }
+                    sum += f * (i.z * cy * (hi - lo) * (b - a));
+                }
+            }
+        }
+    }
+    sum / (PI * f64::from(steps * order).powi(2))
+}
+
+#[test]
+#[ignore = "requires Vulkan ray queries and validation"]
+fn room_material_gpu() -> Result<()> {
+    let device = Gpu::new(None, true, "")?;
+    let settings = Settings {
+        depth: 1,
+        seed: 9831,
+        filter: false,
+        bgra: false,
+        exposure: 0.,
+        reinhard: false,
+        power: 1.,
+        rebuild: false,
+        micromap: Some(0),
+        uniform: true,
+        nee: 1,
+        coverage: 0,
+        bounce_nee: 1,
+        temporal: false,
+        debug_view: 0,
+    };
+    // Exercise sharp, blended and geometric gloss, a texture, an authored
+    // tilt and three pigment headrooms. On the far side of the tilt a
+    // rejected glossy trial must still leave matte energy in the film.
+    for (mapped, rough, red) in [(false, 0.4, 0.67), (true, 0.565, 0.48), (true, 0.72, 1.)] {
+        let scene = plane(mapped, rough, red)?;
+        let mut r = Renderer::new(&device, &scene, SIDE, SIDE, settings)?;
+        let mut peak = DVec3::ZERO;
+        for (z, sign) in [
+            (0.03, 1.),
+            (0.03, -1.),
+            (0.16, 1.),
+            (0.48, -1.),
+            (0.72, -1.),
+            (0.92, 1.),
+            (0.97, -1.),
+        ] {
+            r.camera = viewpoint(z, sign)?;
+            let coarse = integral(&scene, r.camera, 8);
+            let fine = integral(&scene, r.camera, 16);
+            assert!(fine.is_finite() && coarse.is_finite());
+            let denom = fine.max(DVec3::splat(1.0e-12));
+            assert!(((coarse - fine) / denom).abs().max_element() < 0.002);
+            for depth in [1, 2] {
+                r.settings.depth = depth;
+                r.cut();
+                for _ in 0..8 {
+                    r.render(128, false, None)?;
+                }
+                let raw = r.capture()?;
+                assert_eq!(raw.rgb.len(), (SIDE * SIDE) as usize);
+                assert!(raw.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.));
+                assert!(raw.counts[0] >= u64::from(SIDE * SIDE * 1024));
+                let rgb = raw
+                    .rgb
+                    .into_iter()
+                    .map(|p| Vec4::from(p).truncate().as_dvec3())
+                    .sum::<DVec3>()
+                    / f64::from(SIDE * SIDE);
+                let actual = DVec3::new(rgb.x - rgb.z, rgb.y - rgb.z, rgb.z);
+                if fine.z == 0. {
+                    assert_eq!(actual.z, 0.);
+                }
+                let err = ((actual - fine) / denom).abs();
+                peak = peak.max(err);
+                assert!(
+                    err.is_finite() && err.max_element() < 0.01,
+                    "mapped={mapped} rough={rough} z={z} sign={sign} depth={depth}, {actual} vs {fine}, error {err}"
+                );
+            }
+        }
+        eprintln!("roughness {rough}, 14 cases, maximum relative split error {peak}");
+    }
+    drop(device);
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}

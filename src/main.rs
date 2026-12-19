@@ -6,9 +6,13 @@ mod motion;
 mod present;
 mod renderer;
 mod replay;
+#[cfg(test)]
+mod room_test;
 mod scene;
 mod tour;
 mod tree;
+#[cfg(test)]
+mod tree_test;
 mod viewer;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -395,6 +399,8 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     writer.finish()?;
     let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
         "leaf_normals":o.leaf_normals,"leaf_response":tree::LEAF_RESPONSE,
+        "bark_response":tree::BARK_RESPONSE,
+        "opaque_response":renderer::OPAQUE_RESPONSE,
         "scene":o.path,"elder":o.elder,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
         "motion":o.time,"rebuild":o.settings.rebuild,

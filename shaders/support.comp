@@ -48,11 +48,13 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
     vec3 wi=delta/r;
     vec3 f;
     if(matteOnly) {
-        float c=dot(s.n,wi);
+        float c=(s.groove || s.sloped)?dot(s.ng,wi):dot(s.n,wi);
         if(c*dot(s.ng,wi)<=0.)return vec3(0.);
         float share=c<0.?s.transmit:1.-s.transmit;
         if(share<=0.)return vec3(0.);
         f=s.rho*((1.-s.spec)*share*abs(c)/PI);
+        if(s.groove)f*=grooveDiffuse(s,wo,c<0.?-wi:wi);
+        if(s.sloped)f*=roomDiffuse(s,wo,wi);
     } else {
         float pdf,gloss;
         f=evaluate(s,wo,wi,pdf,gloss);
@@ -92,6 +94,7 @@ vec3 coatAt(Hit h,vec3 ray,uint lane) {
     // above is diffuse only and this direction measures only the coat.
     float go=smithG1(co,s.alpha),gi=smithG1(ci,s.alpha);
     float factor=s.spec*gi/max(gi+go-gi*go,1.e-15);
+    if(s.sloped)factor*=coatMask(s,wo,wi);
     vec3 o=p+s.ng*EPS;
     Hit other;
     if(!trace(o,wi,10000.,false,other))return result;

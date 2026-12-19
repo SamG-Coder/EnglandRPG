@@ -48,7 +48,7 @@ float sheetScale(SheetLamp a,Surface s,vec3 U,vec3 V,vec3 wi,
     vec2 du=a.span*(1.+t*t);
     float qGloss=0.;
     if(dot(s.ng,wi)>0. && dot(s.m,wi)>0.) {
-        float cosN=dot(s.n,wi);
+        float cosN=dot(s.groove?s.ng:s.n,wi);
         float matte=(1.-s.spec)*(cosN<0.?s.transmit:1.-s.transmit)*abs(cosN)/PI;
         qGloss=max(0.,bsdfPdf-matte)/s.spec;
     }

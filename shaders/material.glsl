@@ -1,7 +1,7 @@
 // Shared material evaluation for transport and unresolved coverage.
 const float PI=3.14159265359;
 float sq(float x){return x*x;}
-struct Surface {vec3 n; vec3 m; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};
+struct Surface {vec3 n; vec3 m; vec3 ng; vec3 rho; float spec; float alpha; float transmit; bool groove; bool sloped;};
 // Lift a smooth reflection that would start under the triangle. In the
 // section spanned by n and ng, wo has coordinates (tangent, height).
 // The outgoing ray keeps its length in that section. Set its height to
@@ -24,13 +24,59 @@ vec3 reflectionNormal(vec3 n,vec3 ng,vec3 wo) {
 float smithG1(float cosV,float a){
     return (2.*cosV)/(cosV+sqrt(a*a+(1.-a*a)*cosV*cosV));
 }
+// Return from a tilted patch and its upright neighbour, in units
+// of Lambert scattering. Their combined surface is white. Tint it
+// once, after including all diffuse interreflections in the groove.
+// See docs/engineering/foliage/bark-light.md for the derivation.
+float grooveDiffuse(Surface s,vec3 wo,vec3 wi) {
+    float c=clamp(dot(s.n,s.ng),.01,1.);
+    vec3 along=c*s.ng-s.n;
+    float t=length(along)/(1.+c);
+    vec2 z=vec2(dot(wo,s.ng),dot(wi,s.ng));
+    // Projected fraction of each direction seeing the upright patch.
+    vec2 q=clamp(vec2(dot(wo,along),dot(wi,along))/max(c*z,vec2(1.e-15)),0.,1.);
+    float mean=t/(1.+t);
+    float contrast=(1.-t*t)/(2.+t+t*t);
+    // Regularise near the horizon symmetrically, with a bound on
+    // excess directional reflectance under the geometric cosine.
+    const float band=0.160;
+    vec2 b=smoothstep(0.,band,z)*(q-mean);
+    float extra=contrast*min(mean,.30*band*band*(.5-mean));
+    return (1.+contrast*b.x*b.y/max(mean,1.e-6))/(1.+extra);
+}
+// A bounded diffuse response for smooth meshes. The tangent term is
+// odd on the geometric disk. Each factor therefore has unit cosine
+// mean, even for directions below the shading normal. The brightest
+// channel sets the available headroom for directional reflection.
+float roomDiffuse(Surface s,vec3 wo,vec3 wi) {
+    vec3 t=s.n-dot(s.n,s.ng)*s.ng;
+    float pigment=max(max(s.rho.r,s.rho.g),s.rho.b);
+    float m=clamp(1./max(pigment,1.e-6)-1.,0.,.75);
+    if(m<=0.)return 1.;
+    vec2 z=vec2(dot(wo,s.ng),dot(wi,s.ng));
+    vec2 v=vec2(dot(wo,t),dot(wi,t));
+    vec2 f=1.+m*v*inversesqrt(max(v*v+m*m*(z*z+.16*.16),vec2(1.e-30)));
+    return mix(1.,f.x*f.y,0.500);
+}
+// Use the smaller projected area ratio at the two ends of a glossy
+// path. The native VNDF includes the incoming shading cosine already.
+// Rejected samples keep their probability mass as null events.
+float coatMask(Surface s,vec3 wo,vec3 wi) {
+    float zi=dot(s.ng,wi),zo=dot(s.ng,wo),ci=dot(s.m,wi),co=dot(s.m,wo);
+    return clamp((zi*co)/max(zo*ci,1.e-30),0.,1.);
+}
 // Returns f * abs(cos_i) and the density of the complete proposal.
 // Glossy is a weighted white single-scattering lobe, not a dielectric stack.
 vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
-    float cosine=dot(s.n,wi),side=dot(s.ng,wi);
+    float side=dot(s.ng,wi);
+    float cosine=(s.groove || s.sloped)?side:dot(s.n,wi);
     bool diffuse=cosine*side>0.;
     float matte=(1.-s.spec)*(cosine<0.?s.transmit:1.-s.transmit)*abs(cosine)/PI;
     vec3 f=diffuse?s.rho*matte:vec3(0.);
+    // An opposite-side connection sees the same geometry in reverse.
+    // Fold both diffuse lobes onto the geometric upper hemisphere.
+    if(s.groove && matte>0.)f*=grooveDiffuse(s,wo,side<0.?-wi:wi);
+    if(s.sloped && matte>0.)f*=roomDiffuse(s,wo,wi);
     // Count any component that can propose the direction even if only
     // the other contributes there after the geometric side test.
     pdf=matte;
@@ -44,6 +90,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
         pdf+=p;
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
         if(side>0.)glossyTerm=p*gi/max(gi+go-gi*go,1.e-15);
+        if(s.sloped && glossyTerm>0.)glossyTerm*=coatMask(s,wo,wi);
         f+=vec3(glossyTerm);
     }
     if(!diffuse && glossyTerm==0.)pdf=0.;
@@ -60,7 +107,14 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     bool reversed=dot(n,ng)<0.;
     if(reversed)n=-n;
     bool sheet=a.tex.z>=0. && a.tex.w>0.;
-    if(!sheet && dot(n,d)>-1.e-4)n=ng;
+    bool groove=a.tex.z>=0. && objects[h.objectID].flags.x!=0u;
+    bool sloped=a.tex.w==0. && a.tint.w<.5 && a.tex.z!=-2. && !groove;
+    // Keep the slope frame independent of the camera. Extremely steep
+    // interpolated normals settle smoothly onto the geometric surface.
+    if(groove || sloped) {
+        float tilt=dot(n,ng);
+        if(tilt<.35)n=normalize(mix(ng,n,smoothstep(.15,.35,tilt)));
+    } else if(!sheet && dot(n,d)>-1.e-4)n=ng;
     vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
     vec3 rho=tint.xyz;
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
@@ -84,10 +138,11 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
             t=normalize(t);
             vec3 bt=cross(n,t);
             vec3 bumped=normalize(t*tn.x+bt*sign(dot(bt,dv))*tn.y+n*tn.z);
-            if(dot(bumped,ng)>.15 && (sheet || dot(bumped,d)<-.01))n=bumped;
+            if(groove || sloped)n=normalize(mix(n,bumped,smoothstep(.15,.35,dot(bumped,ng))));
+            else if(dot(bumped,ng)>.15 && (sheet || dot(bumped,d)<-.01))n=bumped;
         }
     }
-    if(sheet) {
+    if(sheet && !groove) {
         // Keep a mapped blade facing the viewer continuously through grazing
         // incidence. Snapping to the face normal can flip the lit hemisphere.
         float h=max(dot(ng,-d),1.e-8);
@@ -95,8 +150,11 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
-    vec3 m=spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n;
-    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),a.tex.w);
+    // The VNDF and cosine proposals both use the geometric half-space
+    // for V01. Only the numerator includes the two visible slopes.
+    vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
+    if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
+    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),a.tex.w,groove,sloped);
 }
 
 mat3 basis(vec3 n) {

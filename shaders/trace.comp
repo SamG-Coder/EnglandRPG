@@ -121,11 +121,11 @@ uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughnes
                  packHalf2x16(vec2(depth,float(other.objectID+1))),
                  floatBitsToUint(other.t),floatBitsToUint(radius));
 }
-void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 d,float roughness,float spec,uint flags) {
+void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,float spec,uint flags) {
     vec3 old=previousWorld(h);
     vec3 ray=old-frame.oldEye.xyz;
     vec2 motion=previousMotion(i,ray);
-    if(flags==0u && roughness<=.22 && spec>.015)
+    if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
         reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
     if(objects[h.objectID].flags.w!=0u)flags|=RIGID;
     uint tag=uint(h.objectID+1)|flags;
@@ -138,7 +138,7 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 d,float roughness,float spec
 // native PDF after evaluate(), before mixing any room-return density.
 float scatterDensity(Surface s,vec3 wi,float nativePdf,float rate) {
     if(rate==s.spec)return nativePdf;
-    float c=dot(s.n,wi);
+    float c=dot(s.groove?s.ng:s.n,wi);
     float side=c<0.?s.transmit:1.-s.transmit;
     float cosine=side*abs(c)/PI;
     // Match the arithmetic in evaluate(). A direction can be proposed
@@ -202,7 +202,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             // optical history and lobe width elsewhere in the filter.
             if(flags==LEAF)reflection[i]=uvec4(uint(h.tri),0u,packUnorm2x16(h.b.yz),0u);
             if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
-            primary(i,h,o+h.t*d,m,d,
+            primary(i,h,o+h.t*d,m,ng,d,
                     roughness,glass?1.:s.spec,flags);
         }
         if(a.tint.w>.5){
@@ -331,12 +331,13 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         if(event<g.rate)wi=returnDirection(g,ln,axisU,axisV,u);
         else {
             event=(event-g.rate)/(1.-g.rate);
-            mat3 frameN=basis(event<scatterRate?m:n);
+            mat3 frameN=basis(event<scatterRate?m:((s.groove || s.sloped)?ng:n));
             if(event<scatterRate){
+                if(s.sloped && dot(m,wo)<=0.)break;
                 wi=reflect(d,frameN*visibleNormal(transpose(frameN)*wo,s.alpha,u));
                 // A VNDF can reflect below its own hemisphere. This is a null
                 // event, even if diffuse transmission could reach the direction.
-                if(dot(m,wi)<=0.)break;
+                if(dot(m,wi)<=0. || (s.sloped && dot(ng,wi)<=0.))break;
             }else{
                 float z=sqrt(1.-u.x);
                 if(event<scatterRate+(1.-scatterRate)*s.transmit)z=-z;

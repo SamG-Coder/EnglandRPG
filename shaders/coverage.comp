@@ -129,8 +129,8 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
             vec3 ng=normalize(mat3(objects[h.objectID].current)*cross(ab,ac));
             if(dot(ng,ray)>=0.)ng=-ng;
             if(dot(n,ng)<0.)n=-n;
-            float height=max(dot(ng,-ray),1.e-8);
-            n=normalize(n+ng*max(0.,(min(.01,.95*height)+dot(n,ray))/height));
+            float tilt=dot(n,ng);
+            if(tilt<.35)n=normalize(mix(ng,n,smoothstep(.15,.35,tilt)));
         } else if(dot(n,ray)>0.)n=-n;
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t

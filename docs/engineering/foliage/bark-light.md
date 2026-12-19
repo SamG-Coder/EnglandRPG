@@ -62,6 +62,10 @@ python -B tools/test_folded_sheet.py
 
 The one-degree check measures integrated absolute angular change over this sample set. Individual highlights can move further. These CPU results alone do not certify compiled shaders, tree visibility, or the appearance of the [front-lit walk](native-front.md).
 
+## Test the finite light on the GPU
+
+The [Vulkan plane tests](../grain/response.md) use `groove_v1` on textured bark and leaves. The 126 tree cases cover transmitted and reflected light, a change of sign in the view direction along the tilt and three mapped normals. They exercise single light sampling and the mixed estimator against independent numerical integrals. The full tree also needs the visibility, deformation and motion checks below.
+
 ## Match a native tree frame
 
 Use the two 192 × 108 routes in the [crown](README.md) and [front lighting](front.md) studies with one temporal sample, validation enabled, seed 1 and no warmup. The first pose must have zero wind. Point the checker at each analysis directory. These examples assume the recording names below.

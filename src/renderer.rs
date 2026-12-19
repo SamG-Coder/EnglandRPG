@@ -16,6 +16,8 @@ use std::{
     rc::Rc,
 };
 
+pub const OPAQUE_RESPONSE: &str = "projected_v1";
+
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
 struct Frame {
