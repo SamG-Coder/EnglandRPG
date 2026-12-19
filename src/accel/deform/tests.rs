@@ -30,6 +30,19 @@ fn blade_bindings() -> Result<()> {
     let leaves: Vec<_> = rig.iter().filter(|v| v.wind >> 24 != 0).collect();
     assert_eq!(leaves.len(), 155_530);
     assert_eq!(leaves.iter().filter(|v| v.wind & 255 == 0).count(), 36_735);
+    assert_eq!(leaves.iter().filter(|v| v.wind & 255 == 2).count(), 175 * 7);
+    let mut compound = 0;
+    for blade in leaves.chunk_by(|a, b| a.wind >> 8 == b.wind >> 8) {
+        // Refined shoots contain disconnected islands. Their leaflets and
+        // rachis must rotate together, even at nonzero attachment weights.
+        assert!(matches!(blade.len(), 9 | 259));
+        compound += usize::from(blade.len() == 259);
+        let hinge = blade[0];
+        assert!(blade.iter().all(|v| {
+            v.bend.truncate() == hinge.bend.truncate() && v.stem.truncate() == hinge.stem.truncate()
+        }));
+    }
+    assert_eq!(compound, 175);
     for v in &leaves {
         assert!(v.bend.truncate().is_normalized() && v.stem.truncate().is_normalized());
         assert!(v.bend.truncate().dot(v.stem.truncate()).abs() < 1e-4);
@@ -89,6 +102,50 @@ fn check_previous(rig: &[Driver], current: &[Vertex], old: &[Vec4]) {
     }
 }
 
+#[derive(Default)]
+struct Distortion {
+    mean: f64,
+    peak: f32,
+    stretch: f32,
+    area: f64,
+    displacement: f32,
+}
+
+impl Distortion {
+    // Measure all three edges per triangle, including the interior edges
+    // shared between triangles. Compare against bind pose, never a prior
+    // frame, so small per-step errors cannot hide cumulative drift.
+    fn measure(&mut self, indices: &[u32], rest: &[Vertex], live: &[Vertex], t: f32) {
+        let mut rest_area = 0.;
+        let mut live_area = 0.;
+        let mut sum = 0.;
+        for (i, tri) in indices.chunks_exact(3).enumerate() {
+            let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            let a = ids.map(|id| rest[id].position.truncate());
+            let b = ids.map(|id| live[id].position.truncate());
+            let n0 = (a[1] - a[0]).cross(a[2] - a[0]);
+            let n1 = (b[1] - b[0]).cross(b[2] - b[0]);
+            assert!(
+                n0.dot(n1) > 0.,
+                "invalid or folded leaf triangle {i} at {t} s"
+            );
+            rest_area += f64::from(n0.length());
+            live_area += f64::from(n1.length());
+            for j in 0..3 {
+                let k = (j + 1) % 3;
+                let length = a[j].distance(a[k]);
+                let delta = (b[j].distance(b[k]) - length).abs();
+                self.stretch = self.stretch.max(delta);
+                self.peak = self.peak.max(delta / length);
+                self.displacement = self.displacement.max(b[j].distance(a[j]));
+                sum += f64::from(delta / length);
+            }
+        }
+        self.area = self.area.max((live_area / rest_area - 1.).abs());
+        self.mean += sum / indices.len() as f64;
+    }
+}
+
 #[test]
 #[ignore = "requires Vulkan ray queries and synchronization validation"]
 fn wind_gpu() -> Result<()> {
@@ -128,6 +185,7 @@ fn wind_gpu() -> Result<()> {
     let height = rig.iter().map(|v| v.rest.z).fold(0f32, f32::max);
     let mut peak = 0f32;
     let mut tip_change = 0f32;
+    let mut ring_change = 0f32;
     for v in &rig {
         let i = v.vertex as usize;
         let p = a[i].position.truncate();
@@ -147,12 +205,18 @@ fn wind_gpu() -> Result<()> {
             v.rest + Vec3::new(0.96, -0.28, 0.) * (h * h * wave * (0.024 * height).min(0.14));
         if v.wind & 255 == 0 {
             assert!(p.abs_diff_eq(branch, 1e-5), "detached root {i}");
+        } else if v.wind & 255 == 2 {
+            // The seven attachment vertices of each detailed shoot
+            // rotate about their centre, with a lever arm up to 2.4 mm.
+            ring_change = ring_change.max(p.distance(branch));
         } else if v.wind & 255 == 255 {
             tip_change = tip_change.max(p.distance(branch));
         }
     }
     assert!(peak > 0.01 && tip_change > 0.001);
+    assert!(ring_change < 0.0004);
     println!("Peak elder displacement {peak:.6} m, peak flutter at tips {tip_change:.6} m");
+    println!("Peak flutter at the detailed attachment rings {ring_change:.6} m");
     let (b, prev) = frame(1.46, 0.72, false)?;
     check_previous(&rig, &a, &prev);
     let (_, prev) = frame(1.46, 1.46, false)?;
@@ -160,11 +224,37 @@ fn wind_gpu() -> Result<()> {
     let (rewound, prev) = frame(0., 1.46, false)?;
     check_previous(&rig, &b, &prev);
     assert!(bytemuck::cast_slice::<_, u8>(&rewound) == bytemuck::cast_slice::<_, u8>(&rest));
-    // Deliberately seek past 0.72 seconds. The history must be evaluated
-    // for the requested time rather than copied from the last submission.
+    // Deliberately seek past 0.72 seconds. The required history is pose A.
     let (rebuilt, prev) = frame(1.46, 0.72, true)?;
     check_previous(&rig, &a, &prev);
     assert!(bytemuck::cast_slice::<_, u8>(&rebuilt) == bytemuck::cast_slice::<_, u8>(&b));
+
+    // Sweep the whole authored wind interval, including the gust onset.
+    const FRAMES: u32 = 120;
+    let leaf = s.parts.iter().find(|p| p.name == "leaf").unwrap();
+    let indices = super::super::triangles(&s, leaf);
+    let mut stats = Distortion::default();
+    let (mut last_t, mut last) = (1.46, rebuilt);
+    for i in 0..FRAMES {
+        let t = 4. * i as f32 / (FRAMES - 1) as f32;
+        let (live, prev) = frame(t, last_t, false)?;
+        check_previous(&rig, &last, &prev);
+        stats.measure(indices, &rest, &live, t);
+        (last_t, last) = (t, live);
+    }
+    let mean = stats.mean / f64::from(FRAMES);
+    println!(
+        "{FRAMES} GPU poses, {} leaf triangles per pose. Edge strain {:.4}% mean, {:.4}% peak. \
+        Peak edge change {:.3} mm, area change {:.4}%, displacement {:.6} m",
+        indices.len() / 3,
+        100. * mean,
+        100. * stats.peak,
+        1000. * stats.stretch,
+        100. * stats.area,
+        stats.displacement
+    );
+    assert!(mean < 0.02 && stats.peak < 0.1 && stats.stretch < 0.015);
+    assert!(stats.area < 0.02 && (0.1..0.2).contains(&stats.displacement));
     drop(world);
     drop(q);
     drop(vertices);
