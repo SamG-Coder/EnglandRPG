@@ -1,0 +1,45 @@
+# Shrubs on the dale slopes
+
+From the East Row yard, look past the near tree to the opposite slope. Two small groups stand low in the valley, with a higher group on the right and open grazing between them. From the lane below the oven the new crowns stay to the left of the church. At the pool, a few bushes interrupt the rising bank behind the rushes. The landing and the long view over the water stay open.
+
+## What the evidence allows
+
+**E · Local evidence.** [W1, pp. 294–295 and fig. 106](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=310) and the [Historic England site record](https://historicengland.org.uk/listing/the-list/list-entry/1011377) describe extensive traces of cultivation. [W1, p. 318](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=334) distinguishes the steep dales from the ploughable ground and describes scarce permanent pasture supplemented by fallow and stubble. Its figure of 20 acres of wood dates from 1436. The woodland area and any locations in 1368 remain uncertain.
+
+[W2, pp. 175–176](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/Wharram_X_Water_Resources.pdf#page=187) describes the living comparison, including hawthorn around an earlier pond outline and willow in the vicinity of the church. Its discontinuous sediment samples belong to earlier phases. [W2, pp. 183–184](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/Wharram_X_Water_Resources.pdf#page=195) suggests a little local elder and willow. Hawthorn escaped detection even in modern pollen samples. Neither the present landscape nor pollen abundance supplies medieval planting positions or tree counts.
+
+**R · Reconstruction.** The [regional landscape study, section on the Western Wolds dry valleys](https://historicengland.org.uk/research/results/reports/8016/HistoricLandscapeCharacterisationofTheEastRidingofYorkshireandKingston-Upon-HullVolume1#page=72) associates expansion of hawthorn scrub with reduced grazing in the modern landscape. Here the animals are assumed to have kept most of the dale open. Isolated thorn and a few short groups survive on irregular breaks in the slope. Some lower groups could represent suckers or regrowth protected from browsing within an older bush. A few willows stand on a low shelf behind an interrupted margin of sedges and rushes. No line marks a new property boundary. The [local vegetation brief](../../history/place.md#plant-communities-and-season) explains the distinction between gathered wood and its source.
+
+**C · Staging.** The 26 groups, heights and turns are authored choices. Seven existing TreeGen recipes supply 44 [hawthorns](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/hawthorn), 24 [blackthorns](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/blackthorn), three [grey willows](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/grey-willow) and two more distant elm shapes. These links describe present-day plants. The `elm-young` recipe depicts [field elm](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/field-elm), whose stated British native range is southern England. Use those two crowns only as provisional elm forms. A Yorkshire identification remains open, including the earlier elm recipes. The photographs guided the spacing of groups against open slopes. Present plantation blocks, the line of thorn around the old pond and modern enclosures were excluded.
+
+## Placement and contact
+
+The [dale pass](../../../tools/blender/holding_dale.py) runs with trees, fields and hills enabled. It appends records after the lower growth and the bank plants have been placed. There is no new random sequence, template mesh or material tile. The [earlier litter pass](litter.md) still handles the original trees. The new groups use its bark seating method without adding leaf scatter or changing the generated turf.
+
+| Group | Positions | Setting |
+|---|---:|---|
+| North | 7 | Two small groups on the near drop beyond the manor |
+| East | 22 | Broken grazing in the dale beyond East Row |
+| Chalk | 13 | Shoulders below the cultivated eastern land |
+| Pool | 16 | Wet shelf and adjoining steeper ground |
+| Far | 15 | Four scattered groups on the outer slopes beneath the field runs |
+
+The [village terrain](fields.md) supplies 58 contact surfaces, including the 33 trees inside the walking bounds. The [outer hills](hills.md) supply the other 15. Each query uses the corresponding triangle mesh, including local subdivisions. Twelve samples around the nominal stem give a starting elevation. The basal rings of the actual bark mesh determine any further lowering. Collision uses the established trunk rectangles. The contact test measures the wider spread of bark within 25 mm of grade separately.
+
+## Verification
+
+Run these checks against the same full common-oven export. Omitting `--match` from the dale check allows a trial against an earlier terrain pack before appending the new trees.
+
+```powershell
+$pack = 'out/holding_world/village27.json'
+& 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_dale_check.py --scene $pack --match
+& 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_banks_check.py --scene $pack --match
+& 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_pasture_check.py --scene $pack --match
+& 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_grazing_check.py --scene $pack --match
+```
+
+The three earlier placement checks recognise the exact sequence of late trunk centres. They regenerate with the earlier obstacle set and check physical clearance against the full collision array. In the tested export all 53,934 earlier patch transforms, 89 older trees, 2,567 earlier barriers and the complete walking grid survived unchanged. The banks contributed 4,100 new placements.
+
+The [dale check](../../../tools/blender/holding_dale_check.py) matched all 3,054,506 terrain triangles and the new placements. There are 1,234 basal sections. Minimum cover was 6.00 mm at the basal rim and 8.22 mm for the deepest vertex of each section. The lowest branch and leaf vertices stood 60.95 and 83.42 mm above grade. Basal spread cleared the 58,034 placed patch discs by at least 239 mm. Plan clearance from the sampled crown radii to the four approaches, nine water views and four rays towards the church was at least 16.76 m. These measurements use the undeformed plants.
+
+The 73 placements add 10,410,772 instanced triangles. At the standing cameras, the smallest outer crowns occupy only a few pixels. In the southward view across the pond several short forms appear almost aligned in projection. The soil and growth immediately beneath these additional shrubs carry the existing grazing treatment.

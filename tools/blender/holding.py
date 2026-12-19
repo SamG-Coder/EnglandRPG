@@ -151,6 +151,7 @@ def main():
     p.add_argument('--waysides',type=int,default=20000)
     p.add_argument('--grazing',type=int,default=3360)
     p.add_argument('--pasture',type=int,default=22000)
+    p.add_argument('--banks',type=int,default=4100)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -242,6 +243,14 @@ def main():
     if frontage and args.pasture > 0:
         import holding_pasture
         holding_pasture.add(ground, walls, patches, args.pasture, rick='neighbours' in args.layers)
+    if 'margins' in args.layers and args.banks > 0:
+        import holding_banks
+        holding_banks.add(ground, walls, patches, args.banks)
+    if plants and {'fields', 'hills'}.issubset(args.layers):
+        # The dale groups use both surveyed surfaces. They follow the bank
+        # pass so the original placement choices and tree order are stable.
+        import holding_dale
+        holding_dale.add(ground, terrain, destination, walls, plants)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

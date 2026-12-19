@@ -19,6 +19,7 @@ import holding_manor_ground
 import holding_oven_ground
 import holding_rick
 import holding_routes
+from holding_dale_check import prior_barriers
 from holding_fields_check import _world
 from holding_ground import Ground
 from holding_local_growth import _lines
@@ -207,7 +208,7 @@ def run(g, boxes, table, samples, reference):
     check(grass.add(g, boxes, table, 0) == 0, "disabled grazing changed scene")
     full = {"full": [None]*grass.MAX_PATCHES}
     check(grass.add(g, boxes, full) == 0, "full patch table changed scene")
-    placed = grass.add(g, boxes, table, audit=audit, rick=True)
+    placed = grass.add(g, prior_barriers(boxes), table, audit=audit, rick=True)
     check(placed == grass.COUNT and sum(map(len, table.values())) <= grass.MAX_PATCHES, "wrong count")
     check(all(table[name] == rows for name, rows in before.items()), "previous planting changed")
     check(set(table)-set(before) == groups and len(groups) == sum(h.variants for h in grass.HABITS),

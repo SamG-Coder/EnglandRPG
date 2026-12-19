@@ -17,6 +17,7 @@ import holding_manor_ground
 import holding_oven_ground
 import holding_pasture as turf
 import holding_routes
+from holding_dale_check import prior_barriers
 from holding_fields_check import _world
 from holding_grazing_check import packed_points, signature
 from holding_ground import Ground
@@ -139,7 +140,7 @@ def run(g, boxes, table, samples, meshes, reference, limit):
     full = {"full": [None]*turf.holding_eaves.MAX_PATCHES}
     check(not turf.add(g, boxes, full), "added growth to a full site")
     started = monotonic()
-    placed = turf.add(g, boxes, table, limit, rick=True, meshes=meshes)
+    placed = turf.add(g, prior_barriers(boxes), table, limit, rick=True, meshes=meshes)
     print(f"Built {placed:,} placements in {monotonic()-started:.2f} s", flush=True)
     check(placed == limit, "pasture count")
     check(all(table[name] == rows for name, rows in before.items()), "original plants changed")
