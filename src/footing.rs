@@ -387,6 +387,9 @@ impl Footing {
 mod site_tests;
 
 #[cfg(test)]
+mod review_walks;
+
+#[cfg(test)]
 mod takeover_tests;
 
 #[cfg(test)]

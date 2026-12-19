@@ -26,7 +26,7 @@ pub enum Record {
     Timing,
     /// Measure the exact total ray workload at each pose in a separate replay.
     Counters,
-    /// Top-down RGBA8 suitable for feeding ffmpeg.
+    /// Top-down RGBA8 for ffmpeg, or selected final PNGs with --keyframes.
     Movie,
     /// Unfiltered linear mean, filtered linear frame, hit data, guide and display.
     Analysis,
@@ -179,7 +179,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
     let mut frames = Vec::new();
     let mut stages: [Vec<f64>; 11] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
-    let mut video = if record == Record::Movie {
+    let mut video = if record == Record::Movie && o.sequence.keyframes.is_none() {
         Some(new_file(dir, "preview.rgba")?)
     } else {
         None
@@ -250,9 +250,19 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
             .is_none_or(|keep| keep.binary_search(&index).is_ok());
         if let Some(buf) = &counters {
             rays = Some(r.counter_totals(buf)?);
-        } else if record == Record::Movie {
+        } else if record == Record::Movie && retain {
             let rgba = r.preview_bytes()?;
-            video.as_mut().unwrap().write_all(&rgba)?;
+            if let Some(stream) = &mut video {
+                stream.write_all(&rgba)?;
+            } else {
+                let file = new_file(dir, &format!("{index:05}.png"))?;
+                let mut encoder = png::Encoder::new(file, o.width, o.height);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.set_depth(png::BitDepth::Eight);
+                let mut writer = encoder.write_header()?;
+                writer.write_image_data(&rgba)?;
+                writer.finish()?;
+            }
         } else if retain && (record != Record::Timing || index == steps.len() - 1) {
             let c = r.capture()?;
             ensure!(

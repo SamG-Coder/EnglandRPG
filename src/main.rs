@@ -43,7 +43,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
   --dlss off|auto|dlaa|quality|balanced|performance    NVIDIA Ray Reconstruction
-  --keyframes 0,4,58   save only these zero-based frames of an analysis replay
+  --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
   --filter --reinhard --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
@@ -265,8 +265,12 @@ impl Options {
         );
         ensure!(
             s.sequence.keyframes.is_none()
-                || (sequence && s.sequence.record == replay::Record::Analysis),
-            "--keyframes requires --sequence and --record analysis"
+                || (sequence
+                    && matches!(
+                        s.sequence.record,
+                        replay::Record::Analysis | replay::Record::Movie
+                    )),
+            "--keyframes requires --sequence and --record analysis or movie"
         );
         ensure!(
             sequence
@@ -640,13 +644,14 @@ mod tests {
     }
 
     #[test]
-    fn keyframes_are_only_for_analysis() {
+    fn keyframes_retain_analysis_or_displayed_movie_frames() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
         let o =
             parse("room --keyframes 0,4 --sequence tests --record analysis --temporal").unwrap();
         assert_eq!(o.sequence.keyframes, Some(vec![0, 4]));
         assert!(parse("room --keyframes 0,4 --tour").is_err());
-        assert!(parse("room --sequence tests --record movie --keyframes 0").is_err());
+        assert!(parse("room --sequence tests --record movie --keyframes 0").is_ok());
+        assert!(parse("room --sequence tests --record timing --keyframes 0").is_err());
         assert!(
             parse("room --sequence tests --keyframes 1 --keyframes 2 --record analysis").is_err()
         );
