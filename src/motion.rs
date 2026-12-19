@@ -1,0 +1,229 @@
+//! Extract a pose in metres from immutable bind geometry. The same function
+//! drives interactive motion, deterministic walkthroughs and frozen references.
+use crate::scene::{Camera, Scene};
+use anyhow::{Result, ensure};
+use glam::{Mat4, Quat, Vec3, Vec4};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Static,
+    Emitter,
+    Rigid,
+    Foliage,
+}
+
+#[derive(Debug)]
+pub struct Part {
+    pub name: String,
+    pub first: u32,
+    pub count: u32,
+    pub kind: Kind,
+    pub motion: Option<Motion>,
+}
+
+impl Part {
+    pub fn new(name: &str, first: usize, count: usize, kind: Kind) -> Self {
+        Self {
+            name: name.into(),
+            first: first as u32,
+            count: count as u32,
+            kind,
+            motion: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Motion {
+    pivot: [f32; 3],
+    axis: [f32; 3],
+    degrees: f32,
+    translation: [f32; 3],
+}
+
+impl Motion {
+    pub fn validate(&self) -> Result<()> {
+        let axis = Vec3::from(self.axis);
+        ensure!(
+            axis.length().is_finite()
+                && axis.length() > 1e-6
+                && Vec3::from(self.pivot).abs().max_element() < 1e4
+                && Vec3::from(self.translation).abs().max_element() < 1e4
+                && self.degrees.abs() <= 3600.,
+            "invalid motion"
+        );
+        Ok(())
+    }
+    fn matrix(self, t: f32) -> Mat4 {
+        if t == 0. {
+            return Mat4::IDENTITY;
+        }
+        let pivot = Vec3::from(self.pivot);
+        let rotation = Quat::from_axis_angle(
+            Vec3::from(self.axis).normalize(),
+            self.degrees.to_radians() * t,
+        );
+        Mat4::from_rotation_translation(
+            rotation,
+            pivot - rotation * pivot + Vec3::from(self.translation) * t,
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Track {
+    pub eye_end: [f32; 3],
+    pub aim_end: [f32; 3],
+    pub light_delta: [f32; 3],
+    pub power_end: f32,
+}
+
+impl Track {
+    // A modest inspection move for the original stationary material studies.
+    pub fn inspection(camera: Camera, aim: Vec3, light: [Vec4; 4]) -> Self {
+        let lateral = camera.forward.cross(Vec3::Z).normalize();
+        let distance = camera.eye.distance(aim);
+        Self {
+            eye_end: (camera.eye + distance * (0.27 * lateral + 0.12 * camera.forward)).to_array(),
+            aim_end: aim.to_array(),
+            light_delta: (light[1].truncate() * 0.96).to_array(),
+            power_end: 0.86,
+        }
+    }
+    pub fn validate(&self) -> Result<()> {
+        Camera::new(self.eye_end.into(), self.aim_end.into(), 45.)?;
+        ensure!(
+            (0.0..=10000.).contains(&self.power_end)
+                && Vec3::from(self.light_delta).abs().max_element() < 1e4,
+            "invalid light track"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Default, Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Time {
+    pub camera: f32,
+    pub light: f32,
+    pub rigid: f32,
+    pub wind: f32,
+}
+impl Time {
+    pub fn at(t: f32) -> Self {
+        Self {
+            camera: t,
+            light: t,
+            rigid: t,
+            wind: 4. * t,
+        }
+    }
+    pub fn validate(self) -> Result<()> {
+        ensure!(
+            [self.light, self.camera, self.rigid]
+                .iter()
+                .all(|v| (0.0..=1.).contains(v))
+                && (0.0..=86400.).contains(&self.wind),
+            "time outside the authored range"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Pose {
+    pub camera: Camera,
+    pub light: [Vec4; 4],
+    pub transforms: Vec<Mat4>,
+    pub wind: f32,
+}
+
+impl Scene {
+    pub fn pose(&self, time: Time) -> Result<Pose> {
+        time.validate()?;
+        let track = self.track;
+        let camera = if time.camera == 0. {
+            self.camera
+        } else {
+            Camera::new(
+                self.camera.eye.lerp(track.eye_end.into(), time.camera),
+                self.aim.lerp(track.aim_end.into(), time.camera),
+                self.camera.fov,
+            )?
+        };
+        let delta = Vec3::from(track.light_delta) * time.light;
+        let mut light = self.light;
+        light[0] += delta.extend(0.);
+        light[3] *= 1. + time.light * (track.power_end - 1.);
+        let transforms = self
+            .parts
+            .iter()
+            .map(|part| match part.kind {
+                Kind::Emitter => Mat4::from_translation(delta),
+                Kind::Rigid => part
+                    .motion
+                    .expect("validated rigid part")
+                    .matrix(time.rigid),
+                Kind::Static | Kind::Foliage => Mat4::IDENTITY,
+            })
+            .collect();
+        Ok(Pose {
+            camera,
+            light,
+            transforms,
+            wind: if self.wind.is_empty() { 0. } else { time.wind },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn hinge_preserves_pivot_and_arc_length() {
+        let m = Motion {
+            pivot: [1., 2., 0.],
+            axis: [0., 0., 2.],
+            degrees: 90.,
+            translation: [0., 0., 0.],
+        };
+        m.validate().unwrap();
+        let pivot = Vec3::from(m.pivot);
+        for t in [0., 0.5, 1.] {
+            let transform = m.matrix(t);
+            assert!(transform.transform_point3(pivot).abs_diff_eq(pivot, 1e-6));
+            assert!(
+                (transform.transform_point3(pivot + Vec3::X).distance(pivot) - 1.).abs() < 1e-6
+            );
+        }
+        assert!(
+            m.matrix(1.)
+                .transform_point3(pivot + Vec3::X)
+                .abs_diff_eq(pivot + Vec3::Y, 1e-6)
+        );
+        assert!(Motion { axis: [0.; 3], ..m }.validate().is_err());
+    }
+    #[test]
+    fn moving_emitter_stays_coincident() {
+        let s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let rest = s.pose(Time::default()).unwrap();
+        assert!(rest.transforms.iter().all(|m| *m == Mat4::IDENTITY));
+        let p = s
+            .parts
+            .iter()
+            .position(|p| p.kind == Kind::Emitter)
+            .unwrap();
+        let middle = s.pose(Time::at(0.5)).unwrap();
+        assert_ne!(middle.light[0], rest.light[0]);
+        let moved = middle.transforms[p] * s.light[0].truncate().extend(1.);
+        assert!(
+            moved
+                .truncate()
+                .abs_diff_eq(middle.light[0].truncate(), 1e-6)
+        );
+        assert!(s.pose(Time::at(1.1)).is_err());
+    }
+}

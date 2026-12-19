@@ -1,5 +1,6 @@
 mod accel;
 mod gpu;
+mod motion;
 mod present;
 mod renderer;
 mod scene;

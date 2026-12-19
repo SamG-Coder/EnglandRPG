@@ -1,5 +1,6 @@
 //! TreeGen Studio 2.19.1. The first supported TGE1 profile is one full
-//! static tree with bark and cutout foliage. No engine runtime dependency.
+//! tree with bark and cutout foliage. No engine runtime dependency.
+use crate::motion::{Kind, Part, Track};
 use crate::scene::{Camera, Scene, Vertex};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec3, Vec4};
@@ -28,11 +29,11 @@ struct Size {
 
 #[derive(Deserialize)]
 struct Level {
-    parts: Vec<Part>,
+    parts: Vec<PackPart>,
 }
 
 #[derive(Deserialize)]
-struct Part {
+struct PackPart {
     name: String,
     n: usize,
     i: usize,
@@ -100,6 +101,8 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
 
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
+    let mut wind = Vec::new();
+    let mut parts = Vec::new();
     let mut low = f32::INFINITY;
     let mut high = f32::NEG_INFINITY;
     for ((part, mat), offset) in m.levels[0].parts.iter().zip(&m.materials).zip(offsets) {
@@ -116,8 +119,18 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
         let normal = cursor.take(count * 12)?;
         let tint = cursor.take(count * 12)?;
         let uv = cursor.take(count * 8)?;
-        // Four packed wind bytes stay in the retained source for the animation trial.
-        let _wind = cursor.take(count * 4)?;
+        wind.extend(
+            cursor
+                .take(count * 4)?
+                .chunks_exact(4)
+                .map(bytemuck::pod_read_unaligned::<u32>),
+        );
+        parts.push(Part::new(
+            &part.name,
+            indices.len() / 3,
+            part.i / 3,
+            Kind::Foliage,
+        ));
         let triangles = cursor.take(part.i * 4)?;
         let first = vertices.len() as u32;
         for i in 0..count {
@@ -157,9 +170,16 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
     let u = Vec3::new(0.39, -0.44, 0.) * h;
     let v = Vec3::new(-0.31, -0.28, -0.44) * h;
     let power = Vec3::new(9.2, 9.1, 8.9);
+    let aim = Vec3::Z * h * 0.49;
+    let camera = Camera::new(Vec3::new(0., -2.3, 0.55) * h, aim, 29.5)?;
+    let light = [centre, u, v, power].map(|v| v.extend(0.));
     let mut scene = Scene {
-        camera: Camera::new(Vec3::new(0., -2.3, 0.55) * h, Vec3::Z * h * 0.49, 29.5)?,
-        light: [centre, u, v, power].map(|v| v.extend(0.)),
+        camera,
+        aim,
+        light,
+        parts,
+        wind,
+        track: Track::inspection(camera, aim, light),
         vertices,
         indices,
         maps,
@@ -167,6 +187,7 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
     let floor = Vec3::new(0.32, 0.315, 0.30);
     let mut y = -1.8;
     let mut z = 0.;
+    let start = scene.indices.len() / 3;
     for i in 0..=49 {
         let angle = (i.min(48) as f32) * std::f32::consts::FRAC_PI_2 / 48.;
         let next_y = 0.71 + 0.64 * angle.sin();
@@ -186,7 +207,15 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
         y = next_y;
         z = next_z;
     }
+    let end = scene.indices.len() / 3;
+    scene
+        .parts
+        .push(Part::new("Sweep", start, end - start, Kind::Static));
     quad(&mut scene, centre, u, v, power, true);
+    scene
+        .parts
+        .push(Part::new("Emitter", end, 2, Kind::Emitter));
+    scene.wind.resize(scene.vertices.len(), 0);
     scene.validate()?;
     Ok(scene)
 }
@@ -211,6 +240,11 @@ mod tests {
     fn full_elder_and_invalid_input() {
         let mut b = std::fs::read("fixtures/elder/V01.treegen").unwrap();
         let s = read(&b).unwrap();
+        let pose = s.pose(crate::motion::Time::at(0.5)).unwrap();
+        assert_ne!(pose.camera, s.camera);
+        assert_eq!(pose.wind, 2.);
+        assert_eq!(s.wind.len(), s.vertices.len());
+        assert!(s.wind.iter().any(|v| *v != 0));
         assert_eq!(s.indices.len() / 3, 234_359 + 102);
         assert_eq!(s.vertices.len(), 202_521 + 204);
         assert_eq!(s.maps.len(), 2 * (2 + 3 * 512 * 512));

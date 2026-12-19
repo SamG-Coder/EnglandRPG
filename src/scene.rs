@@ -1,3 +1,4 @@
+use crate::motion::{Kind, Motion, Part, Track};
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
@@ -10,7 +11,14 @@ pub struct Vertex {
     pub position: Vec4, // w = roughness
     pub normal: Vec4,   // w = specular mixture weight
     pub color: Vec4,    // w = light membership
-    pub uv: Vec4,       // z = map offset or -1, w = leaf transmission weight
+    pub uv: Vec4,       // z = map offset or -1; -2 selects a dielectric with IOR in w
+}
+
+#[derive(Deserialize)]
+struct Section {
+    name: String,
+    triangles: usize,
+    motion: Option<Motion>,
 }
 
 #[derive(Deserialize)]
@@ -22,17 +30,23 @@ struct Header {
     light: [[f32; 3]; 4],
     vertices: usize,
     triangles: usize,
+    parts: Vec<Section>,
+    track: Option<Track>,
 }
 
 pub struct Scene {
     pub camera: Camera,
+    pub aim: Vec3,
+    pub track: Track,
+    pub parts: Vec<Part>,
+    pub wind: Vec<u32>,
     pub light: [Vec4; 4],
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub maps: Vec<u32>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     pub eye: Vec3,
     pub forward: Vec3,
@@ -91,9 +105,37 @@ impl Scene {
         let bytes = fs::read(path)?;
         ensure!(bytes.len() == expected, "payload changed during read");
         let (v, i) = bytes.split_at(split);
+        let camera = Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?;
+        let aim = Vec3::from(desc.aim);
+        let light = desc.light.map(|v| Vec3::from(v).extend(0.));
+        let mut first = 0;
+        let mut parts = Vec::new();
+        for section in desc.parts {
+            ensure!(
+                section.triangles > 0 && section.triangles <= desc.triangles - first,
+                "invalid part interval"
+            );
+            let kind = if section.name == "Emitter" {
+                Kind::Emitter
+            } else if section.motion.is_some() {
+                Kind::Rigid
+            } else {
+                Kind::Static
+            };
+            let mut part = Part::new(&section.name, first, section.triangles, kind);
+            part.motion = section.motion;
+            parts.push(part);
+            first += section.triangles;
+        }
         let scene = Self {
-            camera: Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?,
-            light: desc.light.map(|v| Vec3::from(v).extend(0.)),
+            camera,
+            aim,
+            parts,
+            wind: vec![],
+            track: desc
+                .track
+                .unwrap_or_else(|| Track::inspection(camera, aim, light)),
+            light,
             vertices: v
                 .chunks_exact(size_of::<Vertex>())
                 .map(bytemuck::pod_read_unaligned)
@@ -109,6 +151,7 @@ impl Scene {
     }
 
     pub fn validate(&self) -> Result<()> {
+        self.track.validate()?;
         let [_, u, v, power] = self.light;
         ensure!(
             self.light.iter().all(|v| v.is_finite())
@@ -125,7 +168,52 @@ impl Scene {
                     .all(|&i| (i as usize) < self.vertices.len()),
             "index outside vertex buffer"
         );
+        ensure!(
+            self.wind.is_empty() || self.wind.len() == self.vertices.len(),
+            "wind vertex count"
+        );
+        let mut first = 0;
+        for p in &self.parts {
+            let count = p.count as usize;
+            ensure!(
+                !p.name.is_empty()
+                    && p.first as usize == first
+                    && count > 0
+                    && count <= self.indices.len() / 3 - first,
+                "bad part range for {}",
+                p.name
+            );
+            ensure!(
+                p.motion.is_some() == (p.kind == Kind::Rigid)
+                    && (p.kind != Kind::Foliage || !self.wind.is_empty()),
+                "invalid animation for {}",
+                p.name
+            );
+            if let Some(m) = p.motion {
+                m.validate()?;
+            }
+            let expected = if p.kind == Kind::Emitter { 1. } else { 0. };
+            ensure!(
+                self.indices[first * 3..(first + count) * 3]
+                    .iter()
+                    .all(|&i| self.vertices[i as usize].color.w == expected),
+                "emitter must be a separate named part"
+            );
+            first += count;
+        }
+        ensure!(
+            first == self.indices.len() / 3 && self.parts.len() <= 1024,
+            "incomplete or excessive partition"
+        );
         for v in &self.vertices {
+            let glass = v.uv.z == -2.;
+            let max_tint = if glass {
+                10000.
+            } else if v.uv.z >= 0. {
+                2.
+            } else {
+                1.
+            };
             ensure!(
                 v.position.is_finite()
                     && v.normal.is_finite()
@@ -133,15 +221,20 @@ impl Scene {
                     && v.uv.is_finite()
                     && v.normal.truncate().length_squared() > 0.5
                     && v.color.min_element() >= 0.
-                    && (v.color.w == 1.
-                        || (v.color.w == 0.
-                            && v.color.max_element() <= if v.uv.z >= 0. { 2. } else { 1. }))
+                    && (v.color.w == 1. || (v.color.w == 0. && v.color.max_element() <= max_tint))
                     && (0.0..=1.0).contains(&v.normal.w)
                     && (0.0..=1.0).contains(&v.position.w)
-                    && (0.0..=1.0).contains(&v.uv.w),
+                    && if glass {
+                        (1.0..=3.0).contains(&v.uv.w)
+                            && v.position.w == 0.
+                            && v.normal.w == 0.
+                            && v.color.w == 0.
+                    } else {
+                        (0.0..=1.0).contains(&v.uv.w)
+                    },
                 "bad vertex {v:?}"
             );
-            if v.uv.z != -1. {
+            if v.uv.z != -1. && !glass {
                 let offset = v.uv.z as usize;
                 ensure!(
                     (0.0..=16777216.0).contains(&v.uv.z)
@@ -208,6 +301,16 @@ mod tests {
         assert!(r.abs_diff_eq(Vec4::X, 1e-6));
         assert!(u.abs_diff_eq(Vec4::Z * 0.5, 1e-6));
         assert!(Camera::new(Vec3::ZERO, Vec3::Z, 30.).is_err());
+    }
+
+    #[test]
+    fn reject_gaps_and_incorrect_emitter_membership() {
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        s.parts[1].first += 1;
+        assert!(s.validate().is_err());
+        s.parts[1].first -= 1;
+        s.parts[0].kind = Kind::Emitter;
+        assert!(s.validate().is_err());
     }
 
     #[test]
