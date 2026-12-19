@@ -241,6 +241,33 @@ def _fibres(rng, clusters, leaves, length, width, flow, *, twist=.19):
     return tile.reshape((SIZE, SIZE))
 
 
+def splash(ground, drift):
+    """Darker earth and a little live turf in breaks along the drip line.
+
+    Affect only the surface of the chosen patches. Keep cover lookup,
+    traffic, planting tests and the terrain itself independent of this.
+    """
+    from holding_ground import _noise, _smooth, _tint
+    x, y = ground.xyz[:, :2].T
+    influence = drift(x, y)
+    ids = np.flatnonzero(influence > 0.)
+    if not len(ids):
+        return
+    x, y, weight = x[ids], y[ids], influence[ids]
+    veil = _noise(x, y, .234, 4213)
+    grit = _noise(x+.043*veil, y, .079, 5308)
+    moss = _smooth(-.87, .6, grit+.71*veil)
+    # Use the measured colour/roughness mixture of the two native ground
+    # tiles for this amount of turf. No precomputed contact shadow.
+    top = ground.surface[ids]
+    soil = _tint([.069, .047, .027], [.117, .108, .041], moss)
+    top[:, :3] = _tint(top[:, :3], soil, weight*(.73+.13*moss))
+    top[:, 4] += weight*(.727+.133*moss-top[:, 4])
+    ground.surface[ids] = top
+    turf = ground.sward[ids]
+    ground.sward[ids] += weight*np.maximum(0., .282+.541*moss-turf)
+
+
 def sward_material():
     """Low grazed regrowth, darker runners and loose cut grass over roots."""
     rng = np.random.default_rng(13680512)

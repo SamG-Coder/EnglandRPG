@@ -145,7 +145,7 @@ def main():
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
               'neighbours','margins','fittings','fields','oven','pond','baking','green',
               'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear',
-              'litter')
+              'litter','eaves')
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
@@ -204,6 +204,10 @@ def main():
         holding_litter.seat(ground, plants, destination)
         holding_litter.tone(ground, plants)
         walls.extend(holding_litter.make(ground, plants))
+    eaves = {'buildings', 'eaves'}.issubset(args.layers)
+    if eaves:
+        import holding_eaves
+        holding_ground_detail.splash(ground, holding_eaves.drift)
     # Plants are conditional on the solid placements. Only their actual
     # root collars modify the mixture of exposed turf and loose soil.
     terrain = ground
@@ -220,6 +224,8 @@ def main():
         if patches.keys() & nearby.keys():
             raise ValueError('field and wayside prototypes require distinct names')
         patches.update(nearby)
+    if eaves:
+        holding_eaves.add(ground, walls, patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]
