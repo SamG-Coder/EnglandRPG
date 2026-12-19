@@ -1,0 +1,20 @@
+#version 460
+#include "frame.glsl"
+#include "daylight.glsl"
+#include "cloud_layer.glsl"
+
+void main(){
+    uvec2 id=gl_GlobalInvocationID.xy;
+    vec2 world=((vec2(id)+.5)/float(SHADE_SIZE)-.5)*SHADE_EXTENT;
+    vec3 o=cloudPoint(vec3(world,0.));
+    vec3 sun=normalize(frame.lightCenter.xyz);
+    const int N=34;
+    float pass=1./max(.085,sun.z);
+    float stepKm=CLOUD_DEPTH*pass/float(N);
+    vec3 first=o+sun*(CLOUD_BASE*pass);
+    float depth=0.;
+    for(int i=0;i<N;i++)
+        depth+=cloudDensity(first+sun*((float(i)+.5)*stepKm),1.);
+    float tau=CLOUD_EXTINCTION*depth*stepKm+cirrusDepth(o,sun);
+    skyData[SHADE_BEGIN+id.x+id.y*SHADE_SIZE]=vec4(exp(-tau),tau,0.,0.);
+}

@@ -1,0 +1,43 @@
+#version 460
+#include "frame.glsl"
+#include "daylight.glsl"
+
+// Curved atmosphere in kilometres. Stratify quadratically by distance
+// to resolve the short scale height of aerosol near the ground.
+void main(){
+    uvec2 id=gl_GlobalInvocationID.xy;
+    vec2 uv=(vec2(id)+.5)/vec2(AIR_SIZE);
+    float h=uv.y*uv.y;
+    float mu=1.-2.*uv.x*uv.x;
+    const float R=6360.;
+    const vec3 rayleigh=vec3(.00580,.01356,.03310);
+    const float aerosol=.0064;
+    float g=.77;
+    float phaseR=.11936621*.5*(1.+mu*mu);
+    float phaseM=.07957747*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+    float sn=normalize(frame.lightCenter.xyz).z;
+    float maxT=sqrt(R*R*h*h+60.*(2.*R+60.))-h*R;
+    vec3 trans=vec3(1.),scatter=vec3(0.);
+    const int N=32;
+    float t0=0.;
+    for(int i=1;i<=N;i++){
+        float f=float(i)/float(N);
+        float t1=f*f*maxT;
+        float t=.5*(t0+t1), stepKm=t1-t0;
+        t0=t1;
+        float alt=sqrt(t*t+2.*R*h*t+R*R)-R;
+        vec3 air=rayleigh*exp(-alt/8.);
+        float dust=aerosol*exp(-alt/1.2);
+        float solarHeight=clamp((R*sn+mu*t)/(R+alt),.02,1.);
+        vec3 solar=exp(-(8.*air+1.2*dust)/solarHeight);
+        vec3 extinction=air+dust;
+        vec3 through=exp(-extinction*stepKm);
+        vec3 lighting=(phaseR*air+phaseM*.9*dust)*solar;
+        // Approximate broad, multiply scattered skylight.
+        lighting+=extinction*vec3(.011,.017,.024)*(1.-.46*solar);
+        scatter+=trans*lighting*(1.-through)/max(extinction,vec3(1.e-9));
+        trans*=through;
+    }
+    vec3 color=vec3(17.9,20.5,21.8)*scatter;
+    skyData[id.x+id.y*AIR_SIZE.x]=vec4(color,1.);
+}

@@ -222,8 +222,10 @@ impl Gpu {
                 if a.acceleration_structure == 0
                     || q.ray_query == 0
                     || b.buffer_device_address == 0
-                    || props.limits.max_per_stage_descriptor_storage_buffers < 21
-                    || props.limits.max_descriptor_set_storage_buffers < 21
+                    || props.limits.max_per_stage_descriptor_storage_buffers < 22
+                    || props.limits.max_descriptor_set_storage_buffers < 22
+                    || props.limits.max_per_stage_descriptor_storage_images < 5
+                    || props.limits.max_descriptor_set_storage_images < 5
                 {
                     continue;
                 }
@@ -387,6 +389,20 @@ impl Gpu {
                 peak: 0.into(),
             }))
         }
+    }
+    pub(crate) fn device_memory_index(&self, bits: u32) -> Result<u32> {
+        let i = self
+            .memory
+            .memory_types_as_slice()
+            .iter()
+            .enumerate()
+            .position(|(i, m)| {
+                bits & (1 << i) != 0
+                    && m.property_flags
+                        .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+            })
+            .context("no device-local image memory")?;
+        Ok(i as u32)
     }
     #[cfg(ngx)]
     pub(crate) fn ngx_parts(

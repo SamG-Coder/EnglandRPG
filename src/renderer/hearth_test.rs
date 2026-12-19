@@ -23,24 +23,7 @@ fn heat_is_scoped_to_the_authored_groups() {
 }
 
 fn readback(r: &mut Renderer) -> Result<Vec<[u32; 4]>> {
-    let dest = Buffer::new(&r.g, r.fire_field.size, Usage::TRANSFER_DST, true)?;
-    let cmd = r.q.begin()?;
-    r.q.barrier(
-        Stage::COMPUTE_SHADER,
-        Stage::TRANSFER,
-        Access::SHADER_WRITE,
-        Access::TRANSFER_READ,
-    );
-    r.fire_field.copy_to(cmd, &dest);
-    r.q.barrier(
-        Stage::TRANSFER,
-        Stage::HOST,
-        Access::TRANSFER_WRITE,
-        Access::HOST_READ,
-    );
-    r.q.stamp();
-    r.q.finish(None)?;
-    dest.read()
+    read_field(&r.g, &mut r.q, &r.fire_field)
 }
 
 fn positive_half(x: u32) -> f64 {

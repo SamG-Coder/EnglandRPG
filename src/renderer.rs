@@ -20,6 +20,29 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
 mod hearth_test;
+mod sky;
+
+#[cfg(test)]
+fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
+    let dest = Buffer::new(g, field.size, Usage::TRANSFER_DST, true)?;
+    let cmd = q.begin()?;
+    q.barrier(
+        Stage::COMPUTE_SHADER,
+        Stage::TRANSFER,
+        Access::SHADER_WRITE,
+        Access::TRANSFER_READ,
+    );
+    field.copy_to(cmd, &dest);
+    q.barrier(
+        Stage::TRANSFER,
+        Stage::HOST,
+        Access::TRANSFER_WRITE,
+        Access::HOST_READ,
+    );
+    q.stamp();
+    q.finish(None)?;
+    dest.read()
+}
 
 const FIRE_WORDS: u64 = 64 * 64 * 128 + 8 * 8 * 128 + 128 + 8192;
 
@@ -128,7 +151,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 14],
+    pipes: [vk::Pipeline; 18],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -155,7 +178,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..23)
+            let bindings = (0..26)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -163,6 +186,8 @@ impl Programs {
                         .descriptor_type(match i {
                             0 => uniform,
                             1 => accel,
+                            24 => Dt::STORAGE_IMAGE,
+                            25 => Dt::COMBINED_IMAGE_SAMPLER,
                             _ => storage,
                         })
                         .stage_flags(vk::ShaderStageFlags::COMPUTE)
@@ -179,10 +204,16 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 14],
+                pipes: [vk::Pipeline::null(); 18],
             };
-            let sizes = [(storage, 42), (accel, 2), (uniform, 2)]
-                .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
+            let sizes = [
+                (storage, 44),
+                (accel, 2),
+                (uniform, 2),
+                (Dt::STORAGE_IMAGE, 2),
+                (Dt::COMBINED_IMAGE_SAMPLER, 2),
+            ]
+            .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
                     .max_sets(2)
@@ -219,6 +250,10 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/burn.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/fire_distribution.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/fire_samples.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/cloud_noise.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/air.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/clouds.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/cloud_shadow.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -264,7 +299,14 @@ impl Programs {
             Ok(out)
         }
     }
-    fn bind(&self, world: &World, film: &Film, transforms: &Buffer, volume: &Buffer) {
+    fn bind(
+        &self,
+        world: &World,
+        film: &Film,
+        transforms: &Buffer,
+        volume: &Buffer,
+        sky: &sky::Sky,
+    ) {
         unsafe {
             for (slot, &set) in self.sets.iter().enumerate() {
                 let buffers = [
@@ -290,6 +332,7 @@ impl Programs {
                     &film.reflections,
                     &film.label,
                     volume,
+                    &sky.table,
                 ];
                 let desc = buffers.map(Buffer::desc);
                 let mut writes = desc
@@ -318,6 +361,16 @@ impl Programs {
                         .descriptor_count(1)
                         .push_next(&mut a),
                 );
+                let info = [sky.descriptor()];
+                for (binding, kind) in [(24, Dt::STORAGE_IMAGE), (25, Dt::COMBINED_IMAGE_SAMPLER)] {
+                    writes.push(
+                        vk::WriteDescriptorSet::default()
+                            .dst_set(set)
+                            .dst_binding(binding)
+                            .descriptor_type(kind)
+                            .image_info(&info),
+                    );
+                }
                 self.g.dev.update_descriptor_sets(&writes, &[]);
             }
         }
@@ -425,6 +478,7 @@ pub struct Renderer {
     pub outdoor: bool,
     fires: Vec<Vec4>,
     fire_field: Buffer,
+    sky: sky::Sky,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
     pub settings: Settings,
@@ -535,7 +589,9 @@ impl Renderer {
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
-        programs.bind(&world, &film, &transforms, &fire_field);
+        let sky = sky::Sky::new(g, s.site.is_some())?;
+        programs.bind(&world, &film, &transforms, &fire_field, &sky);
+        sky.initialize(&mut q, &programs, s.site.is_some())?;
         Ok(Self {
             g: g.clone(),
             dlss,
@@ -551,6 +607,7 @@ impl Renderer {
             objects,
             transforms,
             fire_field,
+            sky,
             old_wind: 0.,
             update_ms: 0.,
             reconstruct_ms: 0.,
@@ -598,8 +655,13 @@ impl Renderer {
         self.dlss =
             crate::dlss::Dlss::create(&self.g, &mut self.q, self.programs.dsl, mode, output)?;
         let film = Film::new(&self.g, output, self.settings.temporal, self.dlss.as_ref())?;
-        self.programs
-            .bind(&self.world, &film, &self.transforms, &self.fire_field);
+        self.programs.bind(
+            &self.world,
+            &film,
+            &self.transforms,
+            &self.fire_field,
+            &self.sky,
+        );
         self.film = film;
         self.cut();
         Ok(())
@@ -702,7 +764,7 @@ impl Renderer {
             *f = source;
             f.w *= s.power;
         }
-        let frame = Frame {
+        let mut frame = Frame {
             camera: self.camera.vectors(w, h),
             light,
             film: UVec4::new(w, h, self.samples, spp),
@@ -747,11 +809,12 @@ impl Renderer {
             legend: f.legend.rect,
             weather: Vec4::new(self.pose.fire, 0., 0., 0.),
             daylight: if self.outdoor {
-                Vec4::new(0.16, 0.31, 0.59, 1.) * (light[3].x / 18000.)
+                Vec4::W * (light[3].x / 18000.)
             } else {
                 Vec4::ZERO
             },
         };
+        frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;
         let moving = self.pose.transforms != self.loaded.transforms;
@@ -799,6 +862,9 @@ impl Renderer {
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
             d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
         };
+        if self.outdoor {
+            self.sky.update(&self.q, p, &frame);
+        }
         if !self.fires.is_empty() {
             // Only the importance sampler depends on the render sequence.
             // Random-access evaluation keeps replay and pausing deterministic.

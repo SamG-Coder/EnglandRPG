@@ -1,0 +1,53 @@
+#version 460
+layout(local_size_x=8,local_size_y=8) in;
+layout(set=0,binding=24,rgba8) writeonly uniform image3D weatherNoise;
+
+// A periodic basis for advection. The channels carry different scales
+// of billows, erosion and weather. There is no lighting in this texture.
+vec3 scatter(ivec3 p,int period){
+    uvec3 a=uvec3((p+period)%period);
+    a=a*1664525u+1013904223u;
+    a.x+=a.y*a.z;
+    a.y+=a.z*a.x;
+    a.z+=a.x*a.y;
+    a^=a>>16u;
+    a.x+=a.y*a.z;
+    a.y+=a.z*a.x;
+    a.z+=a.x*a.y;
+    return vec3(a>>8u)*(1./16777216.);
+}
+float cells(vec3 uv,int n) {
+    vec3 q=uv*float(n);
+    ivec3 i=ivec3(floor(q));
+    vec3 f=fract(q);
+    float nearest=1.;
+    for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        ivec3 o=ivec3(x,y,z);
+        vec3 v=vec3(o)+scatter(i+o,n)*.94+.03-f;
+        nearest=min(nearest,dot(v,v));
+    }
+    return 1.-sqrt(nearest);
+}
+float smoothField(vec3 uv,int n){
+    vec3 q=uv*float(n);
+    ivec3 i=ivec3(floor(q));
+    vec3 f=fract(q);
+    f=f*f*f*(f*(f*6.-15.)+10.);
+    vec4 a,b;
+    for(int j=0;j<4;j++){
+        ivec3 p=i+ivec3(0,j&1,j>>1);
+        a[j]=scatter(p,n).x;
+        b[j]=scatter(p+ivec3(1,0,0),n).x;
+    }
+    vec4 h=mix(a,b,f.x);
+    return mix(mix(h.x,h.y,f.y),mix(h.z,h.w,f.y),f.z);
+}
+void main(){
+    ivec3 cell=ivec3(gl_GlobalInvocationID);
+    vec3 p=(vec3(cell)+.5)/vec3(imageSize(weatherNoise));
+    float a=cells(p,4),b=cells(p,8),c=cells(p,16),d=cells(p,32);
+    float weather=.52*smoothField(p,4)+.26*smoothField(p,8)+.14*smoothField(p,16)+.08*smoothField(p,32);
+    float base=.59*a+.255*b+.112*c+.043*d;
+    float detail=.55*b+.29*c+.16*d;
+    imageStore(weatherNoise,cell,vec4(base,detail,c*.61+d*.39,weather));
+}

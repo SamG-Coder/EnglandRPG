@@ -1,0 +1,55 @@
+#version 460
+#include "frame.glsl"
+#include "daylight.glsl"
+#include "cloud_layer.glsl"
+
+void main() {
+    uvec2 id=gl_GlobalInvocationID.xy;
+    if(frame.weather.y>=0.) {
+        uint phase=uint(frame.weather.y);
+        id=2u*id+uvec2((phase^(phase>>1u))&1u,phase&1u);
+    }
+    vec3 d=skyDirection(id);
+    vec3 sun=normalize(frame.lightCenter.xyz);
+    float mu=dot(d,sun);
+    vec3 sky=skyClear(d.z,mu);
+    vec3 light=vec3(0.);
+    float trans=1.;
+    vec3 eye=cloudPoint(frame.eye.xyz);
+    float high=cirrusDepth(eye,d);
+    vec3 veil=vec3(1.52,1.63,1.84)*(.96+.48*pow(max(mu,0.),10.));
+    sky=mix(veil,sky,exp(-high));
+    if(d.z>.026 && eye.z<CLOUD_BASE+CLOUD_DEPTH) {
+        float nearKm=max(.0,(CLOUD_BASE-eye.z)/d.z);
+        float farKm=(CLOUD_BASE+CLOUD_DEPTH-eye.z)/d.z;
+        // A continuous spacing avoids jumping between two incompatible
+        // sets of samples along adjacent elevations. Clip the final step.
+        float steps=36.+32./(d.z+.112);
+        float ds=(farKm-nearKm)/steps;
+        float detail=1.-smoothstep(.036,.112,ds);
+        // Sunlit edges scatter more light forward. Charge the underside
+        // with scattered blue light and a weak return from the ground.
+        float forward=.56+.45*pow(max(mu,0.),8.)+2.6*pow(max(mu,0.),45.);
+        vec3 tint=vec3(1.,.965,.914)*forward;
+        for(int j=0;float(j)<steps;j++) {
+            float span=min(steps-float(j),1.)*ds;
+            float t=nearKm+float(j)*ds+.5*span;
+            vec3 p=eye+d*t;
+            float rho=cloudDensity(p,detail);
+            if(rho<.0004)continue;
+            float depth=sunCloud(p,sun);
+            float h=(p.z-CLOUD_BASE)/CLOUD_DEPTH;
+            vec3 ambient=mix(vec3(.15,.184,.216),vec3(.56,.643,.745),smoothstep(.06,.73,h));
+            float incoming=2.75*exp(-depth)+.79*exp(-.39*depth)+.22*exp(-.125*depth);
+            float pass=exp(-CLOUD_EXTINCTION*rho*span);
+            light+=trans*(1.-pass)*(ambient+tint*incoming);
+            trans*=pass;
+            if(trans<.006)break;
+        }
+        vec3 clear=exp(-nearKm*vec3(.046,.061,.088))*smoothstep(.026,.115,d.z);
+        sky+=clear*(light-(1.-trans)*sky);
+    }
+    trans*=exp(-high);
+    sky+=vec3(1.,.853,.6)*trans*(1.38*exp(-340.*(1.-mu))+6.8*exp(-4000.*(1.-mu)));
+    skyData[SKY_BEGIN+id.x+id.y*SKY_SIZE.x]=vec4(max(sky,vec3(0.)),trans);
+}

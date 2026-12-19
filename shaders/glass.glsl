@@ -58,7 +58,7 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
         d=wi;
         if(!traceFrom(o,d,0.,10000.,false,h)) {
 #ifdef OPEN_SKY
-            if(used)return weight*daylight(d);
+            if(used)return weight*(daylight(d)+solarDisc(o,d));
 #endif
             break;
         }

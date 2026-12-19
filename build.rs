@@ -7,6 +7,10 @@ fn main() {
         "burn",
         "fire_distribution",
         "fire_samples",
+        "cloud_noise",
+        "air",
+        "clouds",
+        "cloud_shadow",
         "sr_input",
         "sr_display",
         "resolve",
@@ -41,6 +45,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/display.glsl");
     println!("cargo:rerun-if-changed=shaders/radiance.glsl");
     println!("cargo:rerun-if-changed=shaders/daylight.glsl");
+    println!("cargo:rerun-if-changed=shaders/cloud_layer.glsl");
     println!("cargo:rerun-if-changed=shaders/hearth.glsl");
     println!("cargo:rerun-if-changed=shaders/fire_grid.glsl");
     println!("cargo:rerun-if-changed=shaders/apertures.glsl");

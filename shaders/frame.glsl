@@ -12,12 +12,12 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 portal;    // centre in world coordinates, half thickness
     vec4 proposal;  // portal half width and height, mixture weight, primary NEE count
     vec4 reflector; // projected lower, upper bounds of the static envelope
-    vec4 daylight;  // zenith radiance and daylight exposure, zero in the room
+    vec4 daylight;  // w = daylight exposure, zero in the room
     vec4 climate;   // seconds, local source count, indoor stops, opening count
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[20]; // center xyz, half-height then half-edge xy, 1/length, full area
     uvec4 legend;     // displayed pixel width, height, top row, opacity
-    vec4 weather;     // fire time in seconds, independent of the breeze
+    vec4 weather;     // fire time, angular cloud update phase (-1 for full)
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -53,6 +53,7 @@ const uint BELOW_PANEL=0xffffffffu;
 // Maximum signed height of a point on the rectangle above this triangle.
 // Only valid for opaque receivers. Keep grazing cases on the sampled path.
 bool panelBehind(vec3 p,vec3 ng) {
+    if(frame.daylight.w>0.)return dot(normalize(frame.lightCenter.xyz),ng)<-.0047;
     float extent=abs(dot(frame.lightU.xyz,ng))+abs(dot(frame.lightV.xyz,ng));
     return dot(frame.lightCenter.xyz-p,ng)+extent<-.0001;
 }

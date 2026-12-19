@@ -408,11 +408,18 @@ impl World {
                     &mut once_bytes
                 },
             )?;
+            // Outdoor metadata retains a reference area and orientation.
+            // Its two triangles must not occlude the directional sky.
+            let visible = if s.site.is_some() && part.kind == Kind::Emitter {
+                0
+            } else {
+                0xff00_0000
+            };
             poses.push(Instance {
                 rows: rows(part.placement),
                 // Reserve the last custom index for full-width offsets
                 // stored with the instance transform (visibility.glsl).
-                triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
+                triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
                 sbt_and_flags: 0,
                 blas: b.address(),
             });

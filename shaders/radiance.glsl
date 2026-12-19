@@ -1,4 +1,5 @@
 #include "hearth.glsl"
+#include "daylight.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally
 // uses the original short spatial preview on the accumulating mean.
@@ -38,9 +39,12 @@ vec3 displaySample(uint i,uvec2 xy) {
 }
 vec3 displayRadiance(uint i, uvec2 xy) {
     vec3 display=displaySample(i,xy);
-    if(live() && frame.climate.y>0. && frame.mode.w<=2u) {
+    if(live() && (frame.daylight.w>0. || frame.climate.y>0.) && frame.mode.w<=2u) {
         vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        if(guide[i].w>18. && (hitInfo[i].z&LAMP)==0u)
+            display=airlight(display,d,guide[i].w);
+        if(frame.climate.y<=0.)return display;
         uint tag=hitInfo[i].z&65535u;
         if(tag!=0u) {
             uint kind=objects[tag-1u].flags.w>>1u;
