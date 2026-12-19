@@ -3,29 +3,52 @@ setlocal
 pushd "%~dp0"
 if not exist "out\EnglandRPG.exe" goto missing
 echo.
-echo    EnglandRPG    /    Vulkan study viewer
+echo    EnglandRPG    /    Phase 2B    /    Vulkan
 echo.
-echo    1    Hard Orange jug
-echo    2    Black Elder
-echo    3    Diffuse room
-echo    4    Exit
+echo    1    Walk past the opening and moving shutter
+echo    2    Black Elder in the wind
+echo    3    Hard Orange jug
+echo    4    Moving light and shutter test
+echo    5    Off-camera reflection
+echo    6    Glass
+echo    7    Diffuse room
+echo    8    Exit
 echo.
 echo    WASD moves, Q and E change height, left drag looks around.
 echo    Wheel zooms, left Shift slows movement, R resets the view.
-echo    F toggles filtering, [ and ] change exposure, Esc closes.
+echo    Space pauses motion, P follows the camera route, O toggles power.
+echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
+echo    F compares filters, T shows history and motion, V shows light components.
+echo    Esc closes the window.
 echo.
-choice /c 1234 /n /m "   Open a study [1-4] "
-if errorlevel 4 goto done
-if errorlevel 3 goto room
+choice /c 12345678 /n /m "   Open a study [1-8] "
+if errorlevel 8 goto done
+if errorlevel 7 goto room
+if errorlevel 6 goto glass
+if errorlevel 5 goto reflection
+if errorlevel 4 goto slit
+if errorlevel 3 goto jug
 if errorlevel 2 goto tree
+"out\EnglandRPG.exe"
+goto check
+:jug
 if not exist "out\studies\J01.json" goto missing
-"out\EnglandRPG.exe" "out\studies\J01.json" --view --filter
+"out\EnglandRPG.exe" "out\studies\J01.json" --view --width 920 --height 920 --nee 4
 goto check
 :tree
-"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --filter --exposure 0.75
+"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --animate --width 1100 --height 900 --exposure 0.75
+goto check
+:slit
+"out\EnglandRPG.exe" "fixtures\slit\slit.json" --view --walk --width 1280 --height 854 --nee 4
+goto check
+:reflection
+"out\EnglandRPG.exe" "fixtures\optics\mirror.json" --view --walk --width 900 --height 900
+goto check
+:glass
+"out\EnglandRPG.exe" "fixtures\optics\glass.json" --view --walk --width 900 --height 900
 goto check
 :room
-"out\EnglandRPG.exe" "fixtures\room\room.json" --view --filter
+"out\EnglandRPG.exe" "fixtures\room\room.json" --view --width 900 --height 900
 :check
 if not errorlevel 1 goto done
 echo See the error above. The viewer requires Vulkan hardware ray queries.

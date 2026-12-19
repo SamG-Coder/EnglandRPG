@@ -16,11 +16,16 @@ try {
     $studies = Join-Path $root 'out\studies'
     New-Item -ItemType Directory -Path $studies -Force | Out-Null
     & $Blender tools/blender/jug.py $studies --tag J01 --turn -27
-    if ($LASTEXITCODE) { throw 'BlenderCLI export failed' }
+    if ($LASTEXITCODE) { throw 'Jug export failed' }
+    $grain = Join-Path $root 'out\grain'
+    & $Blender tools/blender/grain.py $grain
+    if ($LASTEXITCODE) { throw 'Opening material export failed' }
+    & $Blender tools/blender/grain_check.py $grain
+    if ($LASTEXITCODE) { throw 'Packed opening material verification failed' }
     $exe = Join-Path $root 'out\EnglandRPG.exe'
     Copy-Item -LiteralPath (Join-Path $build 'release\englandrpg.exe') -Destination $exe
     Write-Output "Prepared $exe"
-    Write-Output 'Run Inspect.cmd for the other studies.'
+    Write-Output 'Run Walk.cmd for the moving room or Inspect.cmd to choose a study.'
 } finally {
     Pop-Location
 }

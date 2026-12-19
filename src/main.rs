@@ -354,19 +354,54 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     fs::write(report_path, serde_json::to_string_pretty(&report)? + "\n")?;
     Ok(())
 }
+// A prepared build can be double-clicked from any working directory.
+fn launch_args(dir: &std::path::Path) -> Vec<String> {
+    let grain = dir.join("grain/grain.json");
+    let aperture = dir.join("../fixtures/aperture/aperture.json");
+    for scene in [grain.clone(), aperture] {
+        if scene.is_file()
+            && scene.with_extension("bin").is_file()
+            && (scene != grain || scene.with_extension("maps").is_file())
+        {
+            let mut args = vec![scene.to_string_lossy().into_owned()];
+            args.extend(
+                [
+                    "--walk",
+                    "--width",
+                    "1440",
+                    "--height",
+                    "900",
+                    "--nee",
+                    "16",
+                    "--bounce-nee",
+                    "8",
+                    "--exposure",
+                    "1.65",
+                    "--reinhard",
+                ]
+                .into_iter()
+                .map(String::from),
+            );
+            return args;
+        }
+    }
+    let jug = dir.join("studies/J01.json");
+    if jug.is_file() {
+        return vec![
+            jug.to_string_lossy().into_owned(),
+            "--view".into(),
+            "--filter".into(),
+        ];
+    }
+    Vec::new()
+}
+
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args().skip(1).collect();
-    if args.is_empty() {
-        let default = env::current_exe()?
-            .with_file_name("studies")
-            .join("J01.json");
-        if default.is_file() {
-            args = vec![
-                default.to_string_lossy().into_owned(),
-                "--view".into(),
-                "--filter".into(),
-            ];
-        }
+    if args.is_empty()
+        && let Some(dir) = env::current_exe()?.parent()
+    {
+        args = launch_args(dir);
     }
     if args.is_empty() || args.iter().any(|a| a == "--help") {
         println!("{HELP}");
@@ -395,6 +430,17 @@ mod tests {
         assert!(parse("j.json --camera 0,-2,1 0,0,1 0").is_err());
         assert!(parse("j.json --camera 0,-2 0,0,1 25").is_err());
         assert!(parse("j.json --view --output capture").is_err());
+    }
+
+    #[test]
+    fn launch_from_prepared_folder() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let args = super::launch_args(&root.join("fixtures"));
+        let o = super::Options::parse(args.into_iter()).unwrap();
+        assert!(o.path.ends_with("aperture/aperture.json"));
+        assert!(o.walk && o.settings.temporal && o.settings.reinhard);
+        assert_eq!((o.width, o.height), (1440, 900));
+        assert!(super::launch_args(&root.join("fixtures/room")).is_empty());
     }
 
     #[test]
