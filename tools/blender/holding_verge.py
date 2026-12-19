@@ -5,6 +5,8 @@ is stable in metres and independent of the eye. All blades are real geometry.
 """
 import numpy as np
 
+import holding_tread
+
 from aperture_craft import noise, quads
 from holding_yard_surface import YardGroup as Group, STRAW, STONE, EARTH
 from holding_craft_maps import BLADE
@@ -229,7 +231,11 @@ def shards(g, ground, rng):
         u = w[k]*scale*np.cos(edge)
         v = w[k]*scale*np.sin(edge)*rng.uniform(.39,.85)
         # One break shears the tip off, another chips the flanking corner.
-        u = np.minimum(u,w[k]*rng.uniform(.53,.85)-.20*v)
+        # Move along each ray to the cut so chipped edges keep their
+        # original winding on both sides of the bevel.
+        span = w[k]*rng.uniform(.53, .85)
+        trim = span/np.maximum(span, u+.2*v)
+        u, v = u*trim, v*trim
         c,s = np.cos(theta[k]),np.sin(theta[k])
         thickness = w[k]*rng.uniform(.23,.48) if mineral else w[k]*rng.uniform(.37,.71)
         z = thickness*np.array([-.91,.47,.76])[:,None]
@@ -237,8 +243,8 @@ def shards(g, ground, rng):
         z += rng.uniform(-.105,.105,z.shape)*thickness
         reach = np.array([.69,1.,rng.uniform(.69,.89)])[:,None]
         xyz = np.stack((a[k]+reach*(u*c-v*s),b[k]+reach*(v*c+u*s),
-                        height[k]+z-.0011),axis=2)
-        base = np.array([.369,.309,.218] if mineral else [.102,.064,.043])
+                        height[k]+z-min(.0011, .275*thickness)),axis=2)
+        base = np.array([.369,.309,.218] if mineral else [.116,.075,.043])
         factor = (.84+.218*np.sin(key)) * rng.uniform(.79,1.22)
         rgb = base*factor*np.array([.59,.88,1.06])[:,None,None]
         g.grid(xyz,rgb,.022,.66 if mineral else .79,around=True,caps=True,
@@ -261,24 +267,8 @@ def straw(g, ground, rng):
     x,y,a = x[keep],y[keep],a[keep]
     n = len(x)
     a += rng.normal(0.,.57,n)
-    direction = np.stack((np.cos(a),np.sin(a)),axis=1)
-    across = np.stack((-np.sin(a),np.cos(a)),axis=1)
-    span = direction*rng.uniform(.033,.237,(n,1))
-    width = rng.uniform(.0011,.00236,(n,1))
-    flex = rng.uniform(-.017,.017,(n,1))
-    bow = rng.uniform(.001,.012,n)
-    rings = []
-    for t,tip in ((0.,.79),(.27,1.),(.52,1.),(.79,.95),(1.,.46)):
-        p = np.column_stack((x,y))+span*t+across*(flex*t*(1.-t)*4.)
-        z = ground.height(*p.T)+.00091+bow*(4.*t*(1.-t))
-        center = np.column_stack((p,z))
-        side = np.column_stack((across*(width*tip),np.zeros(n)))
-        ridge = center.copy()
-        ridge[:,2] += .00081*tip
-        rings.extend((center+side,ridge,center-side))
-    tint = blend(np.array([.172,.099,.033]),[.548,.413,.192],rng.random(n))
-    colour = tint[:,None,:]*np.tile([.89,1.11,.95],5)[None,:,None]
-    append(g,np.stack(rings,axis=1),quads(5,3),colour,section=3,material=STRAW)
+    xyz, colour = holding_tread.curls(ground, rng, x, y, a)
+    append(g, xyz, quads(8,5), colour, section=5, material=STRAW)
     return n
 
 
@@ -286,7 +276,9 @@ def scatter(ground, rng):
     g = Group('Lane | chips in the tread and broken straw')
     chips = shards(g,ground,rng)
     stems = straw(g,ground,rng)
-    print('LANE',chips,'chalk and earth fragments,',stems,'folded straw pieces')
+    clods = holding_tread.clods(g, ground, rng)
+    print('LANE', chips, 'chalk and earth fragments,', stems, 'folded straw pieces,',
+          clods, 'broken edges')
     g.object()
 
 

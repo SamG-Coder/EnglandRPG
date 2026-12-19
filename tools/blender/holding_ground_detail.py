@@ -42,10 +42,13 @@ def _inclusions(rng, concentration):
     Work in texel units on a torus. One shape crosses an atlas boundary as
     easily as a mesh edge. Each mark has its own shape, tilt and exposure.
     """
+    cut_rng = np.random.default_rng(211368)
+    fracture = .75*_noise(cut_rng, 1147)+.46*_noise(cut_rng, 507)
     light = np.zeros((SIZE, SIZE), "f")
     dark = np.zeros_like(light)
     fibre = np.zeros_like(light)
     bump = np.zeros_like(light)
+    pressed = np.zeros_like(light)
     for family, count, lo, hi in (
         ("pore", 16_000, .8, 2.4),
         ("earth", 10_000, 1.1, 5.74),
@@ -66,7 +69,7 @@ def _inclusions(rng, concentration):
             i, j = rng.integers(0, SIZE, (2, n, 1))
             density = concentration[j, i]
             if family == "chalk":
-                chance = .16+.84*density
+                chance = (.15+.85*density)*(.58 if lo > 7. else 1.)
             elif family == "earth":
                 chance = .92-.46*density
             elif family == "fibre":
@@ -105,6 +108,9 @@ def _inclusions(rng, concentration):
                         nick = _smooth(1.16-abs(split)*a)*_smooth(
                             (v+draw(-.66, 1.))*b)*draw(.0, 1.)
                         edge += np.maximum(.0, 1.-edge)*nick*.86
+                    # Crumbling edges interrupt even the larger faces.
+                    grit = fracture[(j+y) % SIZE, (i+x) % SIZE]
+                    edge += (.019+.704/b)*grit*_smooth(2.*edge-.65)
                 mask = _smooth((1.-edge)*np.maximum(1., b)+.47)
                 gain = amount*mask
                 if family == "pore":
@@ -117,8 +123,22 @@ def _inclusions(rng, concentration):
                     plane = .77+draw(-.35, .35)*u+draw(-.31, .31)*v
                     shoulder = 1.72-1.29*edge+draw(-.19, .19)*v
                     ridge = np.maximum(.09, np.minimum(plane, shoulder))
-                    height = mask*ridge*np.minimum(.0078, a*PITCH*.36)
-                    gain *= .85+.15*ridge
+                    height = mask*ridge*np.minimum(.0087, a*PITCH*.36)
+                    gain *= (.557+.143*ridge+.124*grit)
+                    if lo > 3.:
+                        # Bury one edge of a chip and work fine
+                        # earth back into its split. The depressed collar
+                        # and its darker silt follow the same outline.
+                        bury = _smooth(.36+.75*u-.28*v+.26*grit)
+                        bevel = _smooth(2.75*(edge-.52))
+                        loss = .24*bevel+.33*bury+.26*nick
+                        height *= 1.-loss
+                        gain *= 1.-.89*loss
+                        collar = _smooth(1.13-abs(edge-.97)*5.9)
+                        collar *= (.11+.84*bury)*accept
+                        k, p = np.nonzero(collar > 0.)
+                        rc = (j[k, 0]+y[p]) % SIZE, (i[k, 0]+x[p]) % SIZE
+                        np.maximum.at(pressed, rc, collar[k, p])
                     pigment = light
             points, pixels = np.nonzero(gain > 0.)
             row = (j[points, 0]+y[pixels]) % SIZE
@@ -128,7 +148,7 @@ def _inclusions(rng, concentration):
                 np.minimum.at(bump, (row, col), height[points, pixels])
             else:
                 np.maximum.at(bump, (row, col), height[points, pixels])
-    return light, dark, fibre, bump
+    return light, np.maximum(dark, .77*pressed), fibre, bump-.00257*pressed
 
 
 def _encode(v):
@@ -233,12 +253,12 @@ def material():
                                      (1, .405, .866, .527, -.056),
                                      (2, .285, .932, .228, -.11)):
         body = base*value*(1.+humus*(loam-1.48*meal-.51*shard))
-        facet = lime*(.942+.044*patch+.051*grit+.053*sand)
+        facet = lime*(.942+.044*patch+.079*grit+.081*sand)
         tint = body+(facet-body)*chalk
         tint += (dry-tint)*straw
         maps[0, :, :, i], mean = _plane(tint)
         gains.append(mean)
-    maps[2, :, :, 1] = _encode(.934+.06*sand-.108*chalk-.106*earth-.07*straw
+    maps[2, :, :, 1] = _encode(.934+.06*sand-.088*chalk-.106*earth-.07*straw
                               +.036*shard-.123*seam-.09*loam)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
@@ -361,25 +381,25 @@ def sward_material():
     wash = _noise(rng, 26)
     # Leave small windows onto darker soil. Retain pale broken stems and
     # fine runners between groups of live blades, including at their toes.
-    earth = _smooth(.019+.76*wash+.73*soil+.51*clump+.19*leaf)
-    roots = _fibres(rng, 21500, 3, 15., .82, flow, twist=.31)
-    green = _fibres(rng, 38200, 4, 26., 1.05, flow, twist=.116)
+    earth = _smooth(.003+.68*wash+.68*soil+.623*clump+.21*leaf)
+    roots = _fibres(rng, 29800, 3, 14., .85, flow, twist=.37)
+    green = _fibres(rng, 38600, 4, 24., .97, flow, twist=.156)
     spent = _fibres(rng, 14500, 3, 33., .95, flow, twist=.14)
     broad, ridge = _rosettes(rng, earth)
     fresh = green*(1.-.89*earth)*(.94+.12*clump)
     dry = spent*(1.-.74*fresh)*(.83+.25*bend)
     base = roots*(1.-.83*fresh)*(1.-.58*dry)
-    z = (.00332*soil+.00219*clump+.00073*leaf+.00056*grit-.00233*earth+
-         .0043*fresh+.00259*dry+.0015*base+ridge)
+    z = (.00332*soil+.00219*clump+.00104*leaf+.000679*grit-.00233*earth+
+         .00398*fresh+.00259*dry+.00173*base+ridge)
     maps = _normal_planes(z)
     # Colours are separately compensated for the broad vertex tint. Wet
     # earth and old runners stay warm, with cooler green at the crowns.
-    gain = .96+.141*soil+.154*clump+.099*leaf+.122*grit+.076*bend
+    gain = .96+.151*soil+.163*clump+.172*leaf+.189*grit+.076*bend
     gains = []
     for channel, mat, soil_rgb, root, straw, blade, crown in (
-            (0, .374, .294, .251, .823, .425, .389),
-            (1, .391, .178, .154, .642, .724, .717),
-            (2, .358, .296, .244, .624, .29, .329)):
+            (0, .37, .285, .22, .773, .449, .399),
+            (1, .384, .227, .169, .61, .642, .651),
+            (2, .346, .275, .201, .601, .372, .38)):
         body = mat+(soil_rgb-mat)*earth
         body += (root-body)*base
         body += (straw-body)*dry
