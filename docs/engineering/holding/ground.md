@@ -1,0 +1,52 @@
+# Walking the West Row holding
+
+Stand at the gate and look west. The dwelling occupies the high side of the yard. The straighter run between the walls takes a cart towards the working area. A narrower tread turns behind the stack and skirts the north end of the garden to reach the croft. Looking back down the same slope, the compacted yard gives way to two wheel beds in exposed chalk.
+
+## What fixes the location
+
+**Evidence.** The [Environment Agency 2022 composite](https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-dtm-2022-1m) gives modern ground at one-metre intervals. The contributing surveys have ±15 cm vertical RMSE. The [local atlas](../../history/atlas/README.md) records the tile, projection, contributing survey, checksums and limitations. The [loader](../../../tools/terrain.py) verifies that data on each construction.
+
+The [2002 earthwork survey, pp. 30, 57–58](https://historicengland.org.uk/research/results/reports/6454/WharramPercyDesertedMedievalVillageNorthYorkshire_ArchaeologicalInvestigationandSurvey_SurveyReport#page=62) distinguishes Track 4 along the West Row frontage from a hollow way used later. It describes six regular tofts averaging about 18.5 m of frontage and one smaller plot. It interprets the more open ground behind the front yards as possible gardens. See also [W1, pp. 33–38, 314–316 and 321](../../history/sources.md#wharram-percy) and the [H01 layout study](../../history/place.md#work-one-holding-before-building-a-row).
+
+**Reconstruction.** Coordinates are local metres east, north and up. The origin is E485876.5 N464434.5 in British National Grid, at 153.10 m above Ordnance Datum Newlyn. Thus atlas column 376 and row 265 mark the south-east corner of the working plot. The dwelling centre lies 1.35 m from the atlas West Row reading point. That point was placed by eye. This proximity identifies a plausible part of the slope. Neither a surveyed footprint nor an occupation in 1368 can be inferred from it.
+
+**Design choices.** H01 keeps the 40 × 20 m working envelope. Its westward coordinate becomes negative local X. The two adjacent house pads test sight lines and access at the same spacing. Their locations, the gate returns and the timing of repairs are provisional. Stationing a household on the row does not determine its tenure. The open route past the gate and the route into the private yard have different functions.
+
+## Elevations and earthworks
+
+The unmodified 41 × 21 toft samples give a fitted gradient of −7.69% east and +3.63% north. Across the dwelling the ground drops far enough to require a real cut and fill. The floor datum was chosen close to the measured mean. The barn sits a step lower. All four trodden floors belong to the ground mesh.
+
+| Footprint | X and Y bounds, metres | Modern mean, m ODN | Finished local Z, m | Cut / fill, m³ |
+|---|---|---:|---:|---:|
+| Dwelling | −17.5…−4, 13…18 | 153.101 | 0 | 8.26 / 8.16 |
+| Barn | −19.5…−4.5, 2…6.5 | 152.883 | −0.20 | 2.76 / 3.91 |
+| South house | −17.5…−4, −7…−2 | 152.643 | −0.50 | 11.30 / 8.39 |
+| North house | −17.5…−4, 33…38 | 153.750 | +0.65 | 9.02 / 9.05 |
+
+The table compares the model to bilinear interpolation of the modern survey, with 6.25 cm integration cells. These are repeatable model outputs. Excavation, collapse, later farming and modern access could each have changed the starting surface. Across H01 including the yard, the calculation gives 58.05 m³ of cuts and 32.76 m³ of fills. The destination of any surplus is unresolved. Reuse in a boundary is one possibility to test.
+
+The [ground generator](../../../tools/blender/holding_ground.py) retains the source array. It blends a six-pass local binomial filter within the occupied strip, the garden and the lane. A shallow interception run along the uphill end of the house and a dip beside the east wheel bed give water possible exits. Water flow, wetness and the course of a medieval drain remain unverified. Each apron grades back into local earth, with extra room at its downhill end. The gate centre at (0, 9.7) is −0.80 m. The lane centre passes (2.5, 9.7). Across 301 mesh sections the wheel beds have median spacing 1.50 m and median depth 35.6 mm below a chord across the shoulders. The spacing tests a North Manor observation recorded in W1. The depth, wear and route are choices for this holding.
+
+## Mesh and materials
+
+The ground-only mesh has 241,775 shared vertices and 483,176 triangles. The finest 6.25 cm grid covers X −20…6 and Y 2…18. Seven rings double the spacing out to 8 m. The last ring reaches all outer survey cell centres. Split coarse edges use the finer ring's actual midpoint. This leaves a single open rim at the crop boundary. The outer relief provides context only. The crop ends before the full natural horizon and includes later earthworks, the railway and altered water surfaces.
+
+`Ground.height(x, y)` and `Ground.cover(x, y)` accept scalars or broadcast NumPy arrays. Each interpolates the same triangles that Blender exports, including split edges. Cover ranges from zero on bare ground and thresholds to one in undisturbed turf. Use it when seating separate plants. The scatter pass owns their geometry.
+
+After the BlenderCLI export, [ground detail](../../../tools/blender/holding_ground_detail.py) maps only this part. A 6.144 m repeating field has 2048 × 2048 texels at a nominal 3 mm pitch. Its three RGBA8 planes carry linear-light pigment encoded as sRGB, tangent normals from a periodic height field, and roughness. Chalk chips, flint, cavities and dry stems are generated independently of the lighting. Compensation keeps the original mean linear tint. The map is applied to the native export after Blender writes the scene. A saved Blender file alone shows the broad vertex material.
+
+The first record occupies 12,582,914 32-bit words. Its SHA-256 on the tested BlenderCLI installation is `c0b8112f1dc81c5a78c8666f768419e3b88e6909216bf33f020471a392431671`. Later materials can be appended. Check header address precision after adding vegetation.
+
+## Reproduction
+
+Run these from the project root. The last command reads a prepared scene and checks the ground geometry, UV orientation, material flags, normal lengths and linear colour compensation.
+
+```powershell
+python -B tools/terrain.py --check
+python -B tools/check_holding_ground.py
+python -B tools/check_holding_ground.py --export out/holding/village
+```
+
+The CPU test checks every internal edge, one unequal barycentric sample in every triangle, all five door approaches, the gate levels and the garden mask. It also mirrors the original 12.5 cm walking grid on X −49…25, Y −28…49. On 100,000 seeded points, grid height differed from the rendered triangle by 1.94 mm at the 99th percentile and 12.93 mm at most. The nine-point foot support gave 4.88 mm and 17.20 mm respectively. These figures apply to the H01 core before any wider route edits. They do not measure frame rate or controller collisions.
+
+Modern elevation data © Environment Agency copyright and/or database right 2022. All rights reserved. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
