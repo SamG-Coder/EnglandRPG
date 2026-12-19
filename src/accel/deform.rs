@@ -9,7 +9,7 @@ use crate::{
 use anyhow::{Result, ensure};
 use ash::{util::read_spv, vk};
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 use std::{io::Cursor, rc::Rc};
 
 #[cfg(test)]
@@ -22,8 +22,10 @@ struct Driver {
     vertex: u32,
     normal: Vec3,
     wind: u32,
-    bend: Vec4,
-    stem: Vec4,
+    pivot: Vec3,
+    phase: f32,
+    hinge: Vec3,
+    flex: f32,
 }
 const _: () = assert!(size_of::<Driver>() == 64);
 
@@ -37,39 +39,54 @@ struct Pose {
     flags: u32,
 }
 
+// TreeGen builds each regular grid from the centre of its first UV row.
+// The other basal points are the curled sides of the blade. Detailed
+// stalks have a ring at the base with one repeated point on the UV seam.
+fn endpoint(s: &Scene, blade: &[Driver], weight: u32) -> Vec3 {
+    let points = blade.iter().filter(|v| v.wind & 255 == weight);
+    let first = points.clone().next().unwrap();
+    if weight == 0 || weight == 255 {
+        let u = |v: &Driver| s.vertices[v.vertex as usize].uv.x;
+        let (lo, hi) = points.clone().fold((u(first), u(first)), |(lo, hi), v| {
+            (lo.min(u(v)), hi.max(u(v)))
+        });
+        let middle = (lo + hi) * 0.5;
+        if hi > lo
+            && let Some(p) = points.clone().find(|p| (u(p) - middle).abs() < 1e-6)
+        {
+            return p.rest;
+        }
+    }
+    let mut sum = Vec3::ZERO;
+    let mut count = 1;
+    for v in points.filter(|v| v.rest != first.rest) {
+        sum += v.rest - first.rest;
+        count += 1;
+    }
+    first.rest + sum / count as f32
+}
+
 // A detailed compound leaf contains separate mesh islands for its rachis
 // and leaflets. TGE1 writes all these vertices together with the same packed
 // phase, flex and span. Resolve consecutive runs, never merging separate
 // leaves elsewhere in the crown whose packed values happen to collide.
-fn bind_blade(blade: &mut [Driver], normals: &[Vec3]) {
+fn bind_blade(s: &Scene, blade: &mut [Driver], normals: &[Vec3]) {
     let weight = |v: &Driver| v.wind & 255;
-    let centroid = |w: u32| {
-        let mut sum = Vec3::ZERO;
-        let mut count = 0u32;
-        for v in blade.iter().filter(|v| weight(v) == w) {
-            sum += v.rest;
-            count += 1;
-        }
-        sum / (count as f32)
-    };
-    let base = centroid(blade.iter().map(weight).min().unwrap());
-    let head = centroid(blade.iter().map(weight).max().unwrap());
-    let axis = (head - base).normalize_or_zero();
+    let pivot = endpoint(s, blade, blade.iter().map(weight).min().unwrap());
+    let head = endpoint(s, blade, blade.iter().map(weight).max().unwrap());
     let normal: Vec3 = blade.iter().map(|v| normals[v.vertex as usize]).sum();
-    let side = axis.cross(normal).normalize_or_zero();
-    let bend = side.cross(axis).normalize_or_zero();
+    let hinge = (head - pivot).cross(normal).normalize_or_zero();
+    let phase = ((blade[0].wind >> 8) & 255) as f32 / 255. * std::f32::consts::TAU;
+    let flex = ((blade[0].wind >> 16) & 255) as f32 / 255.;
     for v in blade {
         // A degenerate or uniformly weighted patch follows the branch alone.
-        if bend == Vec3::ZERO || axis == Vec3::ZERO {
+        if hinge == Vec3::ZERO {
             v.wind = 0;
         } else {
-            let local = if weight(v) == 0 {
-                Vec3::ZERO
-            } else {
-                v.rest - base
-            };
-            v.bend = bend.extend(bend.dot(local));
-            v.stem = axis.extend(axis.dot(local));
+            v.pivot = pivot;
+            v.hinge = hinge;
+            v.phase = phase;
+            v.flex = flex;
         }
     }
 }
@@ -120,14 +137,16 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
                 vertex: i as u32,
                 normal: v.normal.truncate(),
                 wind: s.wind[i],
-                bend: Vec4::ZERO,
-                stem: Vec4::ZERO,
+                pivot: Vec3::ZERO,
+                phase: 0.,
+                hinge: Vec3::ZERO,
+                flex: 0.,
             });
         }
     }
     for blade in out.chunk_by_mut(|a, b| group[a.vertex as usize] == group[b.vertex as usize]) {
         if blade[0].wind >> 24 != 0 {
-            bind_blade(blade, &normals);
+            bind_blade(s, blade, &normals);
         }
     }
     Ok(out)

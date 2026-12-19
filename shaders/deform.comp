@@ -7,8 +7,8 @@ struct Vertex { vec4 p, n, tint, tex; };
 struct Driver {
     vec3 rest; uint vertex;
     vec3 normal; uint wind;
-    vec4 bend;
-    vec4 stem;
+    vec3 pivot; float phase;
+    vec3 hinge; float flex;
 };
 layout(std430,set=0,binding=0) readonly buffer Rig { Driver drivers[]; };
 layout(std430,set=0,binding=1) buffer LiveMesh { Vertex vertices[]; };
@@ -31,29 +31,17 @@ vec3 shearNormal(vec3 n,vec3 d,vec3 gradient) {
     return n-gradient*(dot(n,d)/(1.+dot(d,gradient)));
 }
 
+// Rodrigues rotation. The two coefficients incorporate any axis length.
+vec3 rotateAbout(vec3 v,vec3 axis,float a,float b) {
+    return v+cross(axis,a*v+b*cross(axis,v));
+}
+
 vec3 positionAt(Driver v,float t,out vec3 n) {
     n=v.normal;
-    vec3 p=v.rest;
-    if (t==0.) return p; // exact bind pose, including normals
+    if (t==0.) return v.rest; // exact bind pose, including normals
     float ramp=smoothstep(0.,.28,abs(t));
-
-    // TreeGen wind bytes are normalized root-to-tip weight, phase, flex and
-    // span in metres. All islands of a compound leaf share one hinge.
-    vec4 leaf=unpackUnorm4x8(v.wind);
-    if (leaf.w>0.) {
-        float phase=6.2831853*leaf.y;
-        float rate=8.+7.*leaf.z;
-        float wave=sin(rate*t+phase)+.31*sin(1.71*rate*t+2.71*phase);
-        float angle=(.042+.065*leaf.z)*ramp*wave;
-        float s=sin(angle), c=cos(angle)-1.;
-        // .w holds the signed rest-space offsets in the plane of the
-        // hinge. Root-row vertices have both offsets explicitly zero.
-        vec3 d=v.stem.xyz, b=v.bend.xyz;
-        float x=v.stem.w, y=v.bend.w;
-        p+=d*(c*x-s*y)+b*(s*x+c*y);
-        x=dot(n,d); y=dot(n,b);
-        n+=d*(c*x-s*y)+b*(s*x+c*y);
-    }
+    bool leaf=(v.wind>>24u)!=0u;
+    vec3 p=leaf?v.pivot:v.rest;
 
     // A continuous quadratic flex field keeps the root and its slope fixed.
     // This models a small breeze, not independent branch joint simulation.
@@ -64,8 +52,32 @@ vec3 positionAt(Driver v,float t,out vec3 n) {
     vec2 slope=vec2(.68,.31)*cos(phase);
     vec3 gradient=h*h*(waveA*slope.x+waveB*slope.y);
     if (p.z>0. && p.z<=pose.height) gradient.z+=2.*h*sway/pose.height;
-    n=normalize(shearNormal(n,breeze,amp*gradient));
-    return p+breeze*(amp*h*h*sway);
+    gradient*=amp;
+    vec3 moved=p+breeze*(amp*h*h*sway);
+    if (!leaf) {
+        n=normalize(shearNormal(n,breeze,gradient));
+        return moved;
+    }
+
+    // One petiole hinge for all vertices of a shoot, including the sides
+    // of a curved basal row. Keep the TreeGen phase and angular rate.
+    float rate=8.+7.*v.flex;
+    float wave=sin(rate*t+v.phase)+.31*sin(1.71*rate*t+2.71*v.phase);
+    float angle=(.042+.065*v.flex)*ramp*wave;
+    float s=sin(angle), hsin=sin(.5*angle);
+    float c=2.*hsin*hsin;
+    vec3 delta=rotateAbout(v.rest-p,v.hinge,s,c);
+    n=rotateAbout(n,v.hinge,s,c);
+
+    // Carry the shoot in the proper rotation of the branch deformation
+    // gradient I + breeze * gradient^T. Its polar factor rotates about w
+    // through atan(length(w), k). No division by a vanishing axis length.
+    vec3 w=cross(gradient,breeze);
+    float k=2.+dot(breeze,gradient);
+    float r=sqrt(k*k+dot(w,w));
+    float a=1./r, b=a/(r+k);
+    n=normalize(rotateAbout(n,w,a,b));
+    return moved+rotateAbout(delta,w,a,b);
 }
 
 void main() {
