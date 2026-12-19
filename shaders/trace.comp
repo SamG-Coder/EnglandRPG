@@ -29,7 +29,7 @@ vec2 stratified(uint sampleIndex,uint n,uint domain) {
     uint index=rank*n+sampleIndex;
     // Second Sobol direction numbers from v[k+1]=v[k] XOR (v[k] >> 1).
     uint value=0u;
-    for(uint j=0u,v=0x80000000u;j<9u;j++,v^=v>>1u)
+    for(uint j=0u,v=0x80000000u;j<11u;j++,v^=v>>1u)
         if((index&(1u<<j))!=0u)value^=v;
     uvec2 shift=uvec2(key,scramble(key^0xf9216aecu));
     return vec2((uvec2(bitfieldReverse(index),value)^shift)>>8u)*(1./16777216.);
@@ -271,7 +271,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         bool last=level+1==frame.config.x;
         Panel panel=panelBounds(pos,ln);
         vec2 xi=random2();
-        float samples=level==0?frame.proposal.w:1.;
+        float samples=level==0?frame.proposal.w:(level==1?frame.view.w:1.);
         float pdf,glossyTerm;
         vec3 wi,f;
         for(uint k=0;k<uint(samples);k++){

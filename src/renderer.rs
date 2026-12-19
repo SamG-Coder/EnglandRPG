@@ -53,6 +53,7 @@ pub struct Settings {
     pub uniform: bool,
     pub nee: u32,
     pub coverage: u32,
+    pub bounce_nee: u32,
     pub temporal: bool,
     pub debug_view: u32,
 }
@@ -450,7 +451,7 @@ impl Renderer {
                 s.exposure.exp2(),
                 s.reinhard as u32 as f32,
                 s.coverage as f32,
-                0.,
+                s.bounce_nee as f32,
             ),
             previous: self.loaded.camera.vectors(w, h),
             mode: UVec4::new(

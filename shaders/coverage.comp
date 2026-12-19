@@ -16,6 +16,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
         return pong[i].diffuse.rgb;
     Vertex a=verts[corner(h.tri,0)];
     if(a.tint.w>.5) {
+        if(frame.mode.w>5u)return vec3(0.);
         vec3 normal=cross(frame.lightU.xyz,frame.lightV.xyz);
         return dot(normal,ray)<0.?frame.emission.rgb:vec3(0.);
     }
@@ -53,7 +54,7 @@ void main() {
         edge=edge || neighbor!=tag || abs(guide[j].w-depth)>.035*depth;
         nearby|=neighbor;
     }
-    float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
+    float settled=(frame.mode.w==2u || frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
     vec3 result=center.rgb;
     if(settled<1. && edge) {
         rays=uvec4(0);

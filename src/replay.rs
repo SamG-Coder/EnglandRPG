@@ -227,6 +227,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,
         "samples":o.samples,"seed":o.settings.seed,"depth":o.settings.depth,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
+        "bounce_nee":o.settings.bounce_nee,
         "temporal":play,"display":o.settings.debug_view,"filter":o.settings.filter,"power":o.settings.power,
         "exposure":o.settings.exposure,"reinhard":o.settings.reinhard,"rebuild":o.settings.rebuild,
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,

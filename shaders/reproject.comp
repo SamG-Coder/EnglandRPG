@@ -166,13 +166,25 @@ void main() {
     float speed=length(unpackHalf2x16(hit.x)-frame.jitter.xy+frame.jitter.zw);
     bool leaf=(hit.z&LEAF)!=0u;
     bool glass=(hit.z&GLASS)!=0u;
+    if(!glass && support>=5. && reflection[i].y==0u) {
+        // Bound isolated hot paths *only* during preview. Do not attenuate
+        // a directly visible source or a tracked narrow reflected lobe.
+        vec2 here=vec2(luma(diff.rgb),luma(spec.rgb));
+        vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/(support-1.));
+        vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
+        vec2 ceiling=luma(frame.emission.rgb)*vec2(.013,.003)
+                    +max(other,recent)*vec2(26.,26.);
+        vec2 ratio=min(vec2(1.),ceiling/max(here,vec2(1.e-12)));
+        diff*=vec4(vec3(ratio.x),ratio.x*ratio.x);
+        spec*=vec4(vec3(ratio.y),ratio.y*ratio.y);
+    }
     float change=clamp(14.*frame.change.y+2.*frame.change.z+frame.change.w,0.,1.);
     // In a light sweep the relevant response is the fraction of NEW light
     // per frame. Interpolating frame counts leaves long, dim tails.
     float diffuseMax=1./mix(leaf?1./14.:1./32.,1.,change);
     float motion=clamp(.14*speed+change,0.,1.);
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
-    if(reflection[i].y==0u)specMax=min(specMax,1./mix(1./24.,1.,change));
+    if(reflection[i].y==0u && !glass)specMax=min(specMax,1./mix(1./24.,1.,min(1.,change*2.)));
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
     float directChange=clamp(45.*frame.change.y+4.*frame.change.z+frame.change.w,0.,1.);
     float directAge=min(a.direct.z+1.,1./mix(1./20.,1.,directChange));

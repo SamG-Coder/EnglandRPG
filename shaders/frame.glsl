@@ -4,7 +4,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 lightCenter, lightU, lightV, emission;
     uvec4 film;     // width, height, samples so far, new samples
     uvec4 config;   // depth, seed, filter, BGRA
-    vec4 view;      // scene-linear multiplier, display curve, edge coverage, unused
+    vec4 view;      // scene-linear multiplier, display curve, edge coverage, second vertex NEE
     vec4 oldEye, oldForward, oldRight, oldUp;
     uvec4 mode;     // movement, valid history, frame index, debug display
     vec4 jitter;    // [0,1) camera offset, current xy and previous zw

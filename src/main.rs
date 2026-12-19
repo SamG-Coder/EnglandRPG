@@ -26,13 +26,15 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
-  --phase 0..1 --wind SECONDS --rebuild --uniform --nee 1|2|4|8 --coverage 0|2|4|8|16
+  --phase 0..1 --wind SECONDS --rebuild --uniform
+  --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
-  --display final|raw|spatial|age|motion --legacy --animate --walk
+  --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
 WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
-F final/raw/spatial, T history age/motion, [ ] exposure, Esc quit. Input takes over the walk.";
+F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
+Camera input takes over the walk.";
 
 struct Options {
     path: PathBuf,
@@ -84,6 +86,7 @@ impl Options {
                 uniform: false,
                 nee: 1,
                 coverage: 4,
+                bounce_nee: 1,
                 temporal: false,
                 debug_view: 0,
             },
@@ -147,6 +150,9 @@ impl Options {
                         "spatial" => 2,
                         "age" => 3,
                         "motion" => 4,
+                        "direct" => 5,
+                        "indirect" => 6,
+                        "glossy" => 7,
                         _ => bail!("unknown display"),
                     }
                 }
@@ -161,6 +167,7 @@ impl Options {
                 "--uniform" => s.settings.uniform = true,
                 "--nee" => s.settings.nee = next()?.parse()?,
                 "--coverage" => s.settings.coverage = next()?.parse()?,
+                "--bounce-nee" => s.settings.bounce_nee = next()?.parse()?,
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
                 "--filter" => s.settings.filter = true,
@@ -219,8 +226,9 @@ impl Options {
             (1..=8192).contains(&s.width)
                 && (1..=8192).contains(&s.height)
                 && (1..=32).contains(&s.settings.depth)
-                && matches!(s.settings.nee, 1 | 2 | 4 | 8)
+                && matches!(s.settings.nee, 1 | 2 | 4 | 8 | 16 | 32)
                 && matches!(s.settings.coverage, 0 | 2 | 4 | 8 | 16)
+                && matches!(s.settings.bounce_nee, 1 | 2 | 4 | 8)
                 && (1..=8).contains(&s.batch)
                 && (1..=65536).contains(&s.samples)
                 && s.warmup <= 10000
@@ -332,6 +340,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
         "motion":o.time,"rebuild":o.settings.rebuild,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
+        "bounce_nee":o.settings.bounce_nee,
         "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
         "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,

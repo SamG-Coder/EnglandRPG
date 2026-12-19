@@ -11,15 +11,21 @@ void storeSignal(uint i, Signal s, float age){
     if(pass.level==0u)pong[i]=s;
     else if(pass.level==1u)ping[i]=s;
     else {
-        vec3 result=passthrough(hitInfo[i].z)?signalNow[i].rgb:
-                    demod(i)*s.diffuse.rgb+s.specular.rgb+directBase(i)*s.direct.x;
+        vec3 result=vec3(0.);
+        if(passthrough(hitInfo[i].z)) {
+            if(frame.mode.w<=5u)result=signalNow[i].rgb;
+        } else {
+            if(frame.mode.w<=5u)result+=directBase(i)*s.direct.x;
+            if(frame.mode.w<5u||frame.mode.w==6u)result+=demod(i)*s.diffuse.rgb;
+            if(frame.mode.w<5u||frame.mode.w==7u)result+=s.specular.rgb;
+        }
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
         if(frame.view.z>0.) {
             // Last level reads ping. Reuse pong as the input to coverage.
             pong[i].diffuse=vec4(result,age);
         } else {
-            float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
+            float settled=(frame.mode.w==2u || frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
             finalImage[i]=vec4(mix(result,mean[i].rgb,settled),age);
         }
     }
@@ -37,6 +43,7 @@ void main() {
     vec4 g=guide[i];
     vec2 material=unpackHalf2x16(key.w);
     float stepSize=float(1u<<pass.level);
+    float dense=smoothstep(1.,10.,frame.proposal.w);
     bool leaf=(key.z&LEAF)!=0u;
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
@@ -87,9 +94,13 @@ void main() {
         float ax=weight[abs(x)]*weight[abs(y)]*
             exp(-(pass.level==0u?0.:dx/(.025*center.direct.x+.001+3.*sigmaX)) - dw.x - 36.*(1.-nd));
         if(pass.level==2u)ax*=frame.proposal.w>1.?.15:.6;
+        if(pass.level==1u)ax*=1.-.86*dense;
+        if(pass.level==2u)ax*=1.-.99*dense;
         totalX+=ax;
         direct+=sampleJ.direct*vec2(ax,ax*ax);
         if(glass && pass.level>0u)a.y*=.14;
+        if(!glass && pass.level>0u && center.direct.x>.01)
+            a.y*=1.-dense*(pass.level==1u?.64:.99);
         total+=a;
         d+=sampleJ.diffuse*vec4(vec3(a.x),a.x*a.x);
         s+=sampleJ.specular*vec4(vec3(a.y),a.y*a.y);

@@ -144,7 +144,20 @@ impl Live {
             K::KeyG => p.hinge = !p.hinge,
             K::KeyB => p.breeze = !p.breeze,
             K::KeyO => p.blackout = !p.blackout,
-            K::KeyF if s.temporal => s.debug_view = (s.debug_view + 1) % 3,
+            K::KeyF if s.temporal => {
+                s.debug_view = if s.debug_view >= 2 {
+                    0
+                } else {
+                    s.debug_view + 1
+                }
+            }
+            K::KeyV if s.temporal => {
+                s.debug_view = match s.debug_view {
+                    5 | 6 => s.debug_view + 1,
+                    7 => 0,
+                    _ => 5,
+                };
+            }
             K::KeyF => s.filter = !s.filter,
             K::KeyT if s.temporal => {
                 s.debug_view = match s.debug_view {
@@ -220,8 +233,16 @@ impl Live {
         self.dirty = !self.chain.present()?;
         if self.frames.is_multiple_of(15) {
             let view = if r.settings.temporal {
-                ["reconstructed", "one path", "spatial", "age", "motion"]
-                    [r.settings.debug_view as usize]
+                [
+                    "reconstructed",
+                    "one path",
+                    "spatial",
+                    "age",
+                    "motion",
+                    "direct diffuse",
+                    "indirect diffuse",
+                    "glossy",
+                ][r.settings.debug_view as usize]
             } else if r.settings.filter {
                 "spatial mean"
             } else {

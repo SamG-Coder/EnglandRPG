@@ -5,7 +5,7 @@
 // uses the original short spatial preview on the accumulating mean.
 vec3 displaySample(uint i,uvec2 xy) {
     if(live()) {
-        if(frame.mode.w==0u||frame.mode.w==2u)return finalImage[i].rgb;
+        if(frame.mode.w==0u||frame.mode.w==2u||frame.mode.w>=5u)return finalImage[i].rgb;
         if(frame.mode.w==1u)return signalNow[i].rgb;
         if(frame.mode.w==3u){
             float t=finalImage[i].w/32.;
