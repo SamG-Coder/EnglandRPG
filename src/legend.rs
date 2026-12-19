@@ -47,7 +47,8 @@ fn face() -> Option<&'static Font> {
 
 const HELP: &[&str] = &[
     "Wharram Percy",
-    "WASD   Walk       Tab   Look       Shift   Slow       Wheel   Zoom",
+    "WASD   Walk       Hold Shift   Run       Wheel   Zoom",
+    "Click   Mouse look       Esc   Release cursor       Tab   Toggle mouse look",
     "1   Lane       2   Cart       3   Dough       4   Oven       X   Handle the trough or gate",
     "5   Churchyard       6   Nave       7   Pond       8   Garden",
     "9   North house      0   East house      F7   North Manor barn      F8   Gate",

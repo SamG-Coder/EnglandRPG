@@ -49,13 +49,13 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
-WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
-Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
+WASD walk, hold Shift to run, Q/E fly, C walk/fly, arrows look.
+Click to look, Esc releases the cursor, Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
 8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
 X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
-F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
+F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit with cursor free.
 Camera input takes over the walk.";
 
 struct Options {
