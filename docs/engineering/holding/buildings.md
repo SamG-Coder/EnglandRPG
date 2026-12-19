@@ -9,6 +9,7 @@ The [H01 brief](../../history/place.md#work-one-holding-before-building-a-row) d
 | E | The [Wharram synthesis, pp. 314–316](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=330) discusses an example of parallel working and domestic buildings, a three-bay frame carried by four pairs of curved timbers and different possible uses for similar footprints. | The unusually long example on Site 12 has its own unresolved history. A byre or domestic oven would need additional evidence. |
 | E | [Dyer and contributors, pp. 329–330](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=345) discuss hearths, local chalk under timber, other stone mixed in, a protected smoke opening, shuttered windows and the possibility of a stone pivot. | The wall bases do not resolve the height of the superstructure, plaster recipe, roof pitch, joints or precise openings. The glazed example remains exceptional. |
 | R | Explore curved pairs on separate pads, with ties, high collars, side carriers, bracing, rafters and horizontal laths. [Stang End](https://www.ryedalefolkmuseum.co.uk/realising-a-vision-stang-end-cottage/) illustrates a later regional example of raising curved pairs. [Hangleton](https://www.wealddown.co.uk/buildings/medieval-building-hangleton/) helps test how different wall and hearth interpretations change light in a room. | Both comparators are reconstructions. Their timber dimensions, dates, roof weights and contents cannot supply missing Wharram measurements. The bearing interfaces overlap in this study. Internal mortices, peg holes and load capacity remain open. |
+| R | [Historic England on traditional thatch](https://historicengland.org.uk/education/training-skills/training/webinars/recordings/webinar-on-conservation-of-traditional-thatch) describes how split rods and spars hold material near exposed edges. This trial uses continuous long straw down the slope, a cut transverse face at the eaves and split rods over selected margins. | This technical comparison does not identify a local historic fastening pattern. The number of rods and the distinction between a worn edge and a renewed edge are creative decisions. |
 | C | Model a low chalk facing over earth, some warmer pieces, a daubed wall on rods, a separate renewal of the thatch crown and a small local cover over the smoke eye. | The broken patches, split work, ridge ties, earth stains, roof ageing and all individual repairs are proposed histories. No source of robbed stone is assigned. |
 
 ## Walking dimensions
@@ -26,9 +27,15 @@ The principal pairs in H01 stand across the building at x −17.16, −12.90, �
 
 The [generator](../../../tools/blender/holding_buildings.py) accepts another building description through `create(ground, spec)`. Each description carries its own truss stations, pitch, eave projection, surface colours, rain damage, openings and floor. Window and door leaves have thickness and real clearances in the displayed pose. The openings and static swept positions do not implement an interactive hinge or a lock. All four structures use the same detail rules, including curved plaster around lined recesses, bevelled stock, through-pin bearings, iron straps, slider loops and ring pulls. Floor access is checked on all of them.
 
+## Age and repairs
+
+The chalk sits in a broken lower bed with smaller pieces and more closely packed shoulders above. The near-flush earth behind it follows the base of the daub. Small chips occupy some joints. Damp is strongest against the ground and the treatment continues around corners. The chalk mix, weathering and sizes are hypotheses.
+
+The principal house has visible rods at both verges and eaves and exposed wattle on the south. The barn has an older, darker coat and a tied ridge with no extra rods at the lower margins. The south neighbour has smaller packed chalk, a conspicuous repair to the south wall and a double run of spars on an older roof. The north house has a brighter coat with a local renewal to the eastern gable. The differential weathering is a visual test. It carries no claim about tenancy, poverty, plague damage or construction dates.
+
 ## Material and access checks
 
-The [finish pass](../../../tools/blender/holding_build_maps.py) uses separate repeating maps for chalk, daub, longitudinal timber, laid straw, hammered iron and cleft slate. The underlying surfaces vary continuously at larger scales. Tile height produces tangent normals. The native colour sampler linearises each of the four sRGB taps before interpolation. The roughness channel multiplies the stored roughness. A partial mean compensation retains different base colours for the four materials. The material records add 34,996,272 bytes after the terrain map. Their word addresses have to survive float32 conversion exactly. A colour or normal map cannot supply missing geometry or block a ray.
+The [finish pass](../../../tools/blender/holding_build_maps.py) uses separate repeating maps for chalk, daub, longitudinal timber, laid straw, cut stalk ends, hammered iron and cleft slate. The underlying surfaces vary continuously at larger scales. Tile height produces tangent normals. The native colour sampler linearises each of the four sRGB taps before interpolation. The roughness channel multiplies the stored roughness. A partial mean compensation retains different base colours for each material. In the ground and buildings test below the material records add 42,074,552 bytes after the two terrain records, including alignment and one cut-stalk tile shared with the yard. Their word addresses have to survive float32 conversion exactly. A colour or normal map cannot supply missing geometry or block a ray.
 
 Run from the project root with the local BlenderCLI build. The second command exports only the ground and the four buildings, with their material sidecar. Render a separate integrated review with the yard, vegetation and furniture for sight lines and walkability.
 
@@ -40,12 +47,12 @@ $blender = 'D:\BlenderCLR\install\blender.exe'
 
 | Geometry tested | Vertices | Triangles |
 |---|---:|---:|
-| Dwelling | 484,968 | 953,588 |
-| Barn | 494,468 | 971,432 |
-| South neighbour | 467,296 | 918,292 |
-| North neighbour | 465,530 | 915,012 |
+| Dwelling | 597,540 | 1,175,712 |
+| Barn | 586,406 | 1,153,372 |
+| South neighbour | 600,931 | 1,181,626 |
+| North neighbour | 571,538 | 1,124,296 |
 
-The structure export has 3,758,324 triangles with point-domain maps on all 1,912,262 vertices. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
+The structure export has 4,635,006 triangles with point-domain maps on all 2,356,415 vertices. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
 
 | Label | Mesh groups | Tile pixels | Metres per repeat U × V | Physical hypothesis |
 |---|---:|---:|---:|---|
@@ -53,6 +60,7 @@ The structure export has 3,758,324 triangles with point-domain maps on all 1,912
 | `plaster` | 4 | 1024 × 1024 | 2.640 × 2.640 | Rubbed daub, short straw, coarse inclusions and local drying checks. Expose the woven backing only inside a worn recess. |
 | `timber` | 37 | 512 × 1024 | 0.497 × 1.540 | Riven and dressed stock with long grain, knots, tighter latewood, scarred ends and pegs. |
 | `straw` | 12 | 768 × 1024 | 1.226 × 1.785 | Compressed stalks running down the pitch and a different sweep over the tied crown. |
+| `stubble` | 4 | 768 × 768 | 0.292 × 0.292 | [Packed cut culms](../../../tools/blender/holding_craft_maps.py) over the ragged lip, stretched in the direction of the sloping cut. |
 | `iron` | 4 | 384 × 384 | 0.192 × 0.192 | Small-scale hammer facets, oxide, through-pins and polished wear. |
 | `slate` | 3 | 384 × 384 | 0.575 × 0.575 | Flaking split surfaces on the three experimental smoke covers. |
 

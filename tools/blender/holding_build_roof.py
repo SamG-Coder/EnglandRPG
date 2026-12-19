@@ -12,7 +12,6 @@ def covering(h):
     for sign in (-1,1):
         key=h.key()
         slope(h,low,high,sign,key,eave)
-        verge(h,low,high,eave,sign,key)
     if h.spec.vent is not None:
         smoke(h,h.spec.vent)
     ridge(h,low,high)
@@ -40,7 +39,7 @@ def slope(h,a,b,sign,key,eave):
         keep &= ~((abs(xx-eye)<.337)[:,None]&((rr>.473)&(rr<.885))[None,:])
     x=xline[None,:,None]
     r=rline[None,None,:]
-    u=np.array([1.,.956,.84,.62,.35,.114,.034,0.])[:,None,None]
+    u=np.array([1.,.956,.882,.791,.691,.596,.495,.387,.287,.173,.089,.034,0.])[:,None,None]
     f=noise(x*1.9,r*1.3,key+10)
     bundle=noise(x*6.1+.36*f,r*1.39,key+11)
     stems=noise(x*21.6+.44*bundle,r*3.07,key+12)
@@ -81,50 +80,126 @@ def slope(h,a,b,sign,key,eave):
         gain*=1.-.43*leak
     rgb=colour(coat,gain)
     xyz=np.stack((across,h.cy+sign*radial,height),axis=-1)
-    uv=np.stack(((across+.019*bundle+.012*f)/1.226,
-                  (r*np.hypot(1.,h.pitch)+.39*(1.-u)+.033*f+.071*bundle)/1.785+
-                  np.zeros_like(across)),axis=-1)
+    # At the gable the fibre runs down the pitch. Unwrap the thickness
+    # normal to that direction so the lateral cut keeps its own grain.
+    scale=np.hypot(1.,h.pitch)
+    thickness_uv=.423*(1.-u)/scale
+    gable=np.sign(x-(a+b)*.5)*ramp(np.minimum(x-a,b-x),.701,.0)
+    uv=np.stack(((across+.011*bundle+.009*f+gable*thickness_uv)/1.226,
+                  (r*scale+thickness_uv*h.pitch+.025*f+.048*bundle)/1.785),axis=-1)
     skin(g,xyz,rgb,.015,.862,keep,sign<0,uv)
+    verge(h,a,b,eave,sign,key,xline,rline,xyz[0],xyz[::-1,:,-1].transpose(1,0,2))
 
 
-def verge(h,low,high,eave,sign,key):
-    """Culms at the lip vary in exposure and length and break the cut line."""
+def sample(xline,yline,xyz,x,y):
+    """Attach small pieces to the interpolated coat instead of a flat roof."""
+    x,y=np.broadcast_arrays(x,y)
+    i=np.clip(np.searchsorted(xline,x)-1,0,len(xline)-2)
+    j=np.clip(np.searchsorted(yline,y)-1,0,len(yline)-2)
+    dx=(x-xline[i])/(xline[i+1]-xline[i])
+    dy=(y-yline[j])/(yline[j+1]-yline[j])
+    return mix(mix(xyz[i,j],xyz[i+1,j],dx),mix(xyz[i,j+1],xyz[i+1,j+1],dx),dy)
+
+
+def cut_face(h,sign,key,ends):
+    """Model transverse cut stalks independently of the laid long straw."""
+    g=h.group("Cut straw")
+    x=ends[...,0]
+    z=ends[...,2]
+    t=np.linspace(0.,1.,x.shape[1])
+    bundle=noise(x*7.23,t*1.13+.046*x,key+18)
+    broken=noise(x*22.53,t*6.11,key+37)
+    crimp=noise(x*39.53,t*14.07,key+99)
+    lip=(.032+.011*bundle+.011*broken+.009*crimp)*(.364+.636*sin(np.pi*t))
+    # Return into the old face at the top and bottom. The broken edge is
+    # backed by the full roof, including the underside at the wall plate.
+    thickness=np.array([1.,.72,.07,-.75])[:,None,None,None]
+    xyz=ends[None]+lip[None,:,:,None]*thickness*Y*sign
+    tint=mix(h.spec.straw,[.175,.124,.083],.221+.51*h.spec.ageing)
+    damp=ramp(t+.127*broken,.53,.07)
+    tone=(1.063+.271*bundle+.263*broken+.186*crimp-.428*damp)
+    dye=colour(tint,tone)
+    # The stalk section elongates where the sheaf is cut on a slant.
+    uv=np.stack(((x+.017*bundle+.006*broken)/.292,
+                 (z+.018*bundle+.007*crimp)/(.292*np.hypot(h.pitch,1.))),axis=-1)
+    skin(g,xyz,dye,.012,.897,np.ones(np.subtract(x.shape,1),bool),sign>0,uv)
+    return xyz[0],t
+
+
+def bent(g,path,width,tint):
+    """Flattened split stick following the thatch surface."""
+    direction=np.gradient(path,axis=0)
+    direction/=np.linalg.norm(direction,axis=1,keepdims=True)
+    side=np.cross(direction,Z)
+    side/=np.linalg.norm(side,axis=1,keepdims=True)
+    up=np.cross(direction,side)
+    phi=np.arange(8)[:,None]*(np.pi/4.)
+    ring=side[:,None,:]*cos(phi)+up[:,None,:]*sin(phi)*.615
+    points=path[:,None,:]+width*ring
+    g.grid(points,tint,.015,.809,around=True,caps=True)
+
+
+def bind(h,key,eave,xline,rline,coat):
+    """Split rods and spar ends at wind-exposed gables and eaves."""
+    g=h.group("Ridge binders")
+    a,b=xline[0],xline[-1]
+    rng=np.random.default_rng(key+409)
+    for run in range(h.spec.liggers):
+        # A light second rod lies upslope on the older repair.
+        d=.13+run*.161
+        for side in (-1,0,1):
+            def seat(t,across=0.):
+                if side:
+                    s=(a if side<0 else b)-side*(d+across)
+                    r=t
+                else:
+                    s=t
+                    r=eave-d-across
+                return sample(xline,rline,coat,s,r)
+            start,end=(.29,eave-.077) if side else (a+.062,b-.062)
+            count=max(2,round((end-start)/1.128))
+            nodes=np.linspace(start,end,count+1)
+            for l,r in zip(nodes,nodes[1:]):
+                t=np.linspace(l-.015,r+.016,16)
+                path=seat(t,.013*sin(t*6.671+key))+.011*Z
+                bent(g,path,rng.uniform(.012,.019),colour(OAK,rng.uniform(.563,1.112)))
+            for k in np.arange(start+.118,end-.054,.384):
+                # Paired sharpened ends bury into the coat on either side.
+                t=np.linspace(-1.,1.,8)
+                path=seat(k+.048*t,.079*t)+(.035-.081*t*t)[:,None]*Z
+                bent(g,path,.008,colour(WALNUT,rng.uniform(.937,1.618)))
+
+
+def verge(h,low,high,eave,sign,key,xline,rline,coat,ends):
+    """Buried culms project along the pitch and fray beside the split rod."""
     g=h.group("Loose straw")
-    n=int((high-low)*46.)
-    if n:
-        x=h.rng.uniform(low+.014,high-.014,n)
-        run=h.rng.uniform(.054,.257,n)
-        r=eave-run
-        start=h.under(r)+thickness(x,r,1.,key)-.031
-        end=h.under(eave)+thickness(x,eave,1.,key)-h.rng.uniform(.039,.175,n)
-        spread=h.rng.uniform(-.042,.047,n)
-        lip=h.rng.uniform(.054,.143,n)
-        tint=colour(STRAW,h.rng.uniform(.53,1.51,n))
-        for i in range(n):
-            a=(x[i],h.cy+sign*r[i],start[i])
-            b=(x[i]+spread[i],h.cy+sign*(eave+lip[i]),end[i])
-            stick(g,a,b,h.rng.uniform(.002,.0057),tint[i],sides=4,end=.0016)
-    # Burst ends run from buried roots out through the cut face. Vary the
-    # exposure of bunches independently of the underlying broad envelope.
-    n=int((high-low)*32)
     rng=np.random.default_rng(key+137)
-    x=np.repeat(rng.uniform(low+.016,high-.016,n),2)
-    x+=rng.uniform(-.018,.018,len(x))
-    t=rng.uniform(.07,.94,len(x))
-    z=h.under(eave)+thickness(x,eave,t,key)
-    f=noise(x*1.9,eave*1.3,key+10)
-    b=noise(x*6.1+.36*f,eave*1.39,key+11)
-    ends=noise(x*35.5+t*2.1,eave*19.+t*13.,key+13)
-    fall=.023*f+.035*b+.016*ends+.029*sin(2.47*x+key)+.057*sin(.964*x+key)
-    z-=.035*t+.016*ends+.32*fall
-    radius=eave+.069*t+fall
-    gain=rng.uniform(.54,1.53,len(x))*(.94-h.spec.ageing*.264)
-    length=rng.uniform(.027,.121,len(x))
-    for i in range(len(x)):
-        p=(x[i],h.cy+sign*(radius[i]-.042),z[i]+.018)
-        q=(x[i]+rng.uniform(-.03,.03),h.cy+sign*(radius[i]+length[i]*.68),
-           z[i]-length[i])
-        stick(g,p,q,rng.uniform(.0022,.0053),colour(STRAW,gain[i]),sides=3,end=.0014)
+    edge,t=cut_face(h,sign,key,ends)
+    # Ragged eave tufts have adjacent stems with a common direction.
+    count=int((high-low)*26.)
+    x=np.repeat(rng.uniform(low+.018,high-.018,count),4)
+    x=np.clip(x+rng.uniform(-.021,.021,len(x)),low+.002,high-.002)
+    v=np.repeat(rng.uniform(.054,.937,count),4)+rng.uniform(-.038,.038,len(x))
+    root=sample(xline,t,edge,x,v)
+    length=np.repeat(rng.uniform(.016,.103,count),4)*rng.uniform(.661,1.427,len(x))
+    start=root-.033*sign*Y+.044*Z
+    end=root+length[:,None]*(.676*sign*Y-.903*Z)+rng.uniform(-.019,.019,(len(x),1))*X
+    tint=mix(h.spec.straw,[.152,.108,.063],.534*h.spec.ageing)
+    gain=rng.uniform(.543,1.466,len(x))
+    for p,q,tone in zip(start,end,gain):
+        stick(g,p,q,rng.uniform(.0014,.0031),colour(tint,tone),sides=6,end=.0011)
+    # The two cut gables expose the ends of each laid course in section.
+    for side in (-1,1):
+        edge_x=(low if side<0 else high)
+        x=edge_x-side*rng.uniform(.012,.049,144)
+        r=rng.uniform(.247,eave-.163,len(x))
+        p=sample(xline,rline,coat,x,r)
+        L=rng.uniform(.092,.321,(len(x),1))
+        q=p+L*(sign*Y-h.pitch*Z)+rng.uniform(.006,.057,(len(x),1))*side*X
+        for start,end in zip(p-.028*Z,q):
+            stick(g,start,end,rng.uniform(.0023,.0039),colour(tint,rng.uniform(.61,1.437)),
+                  sides=6,end=.0013)
+    bind(h,key,eave,xline,rline,coat)
     # The undercloak projects at each end. The two rods support the end of
     # every lath and give the edge a clean dark shadow.
     g=h.group('Verge stock')

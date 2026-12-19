@@ -117,7 +117,8 @@ class Piece(Group):
         self.layout=[]
         self.kind=('timber' if label in WOOD else 'straw' if label in COVERS else
                    'chalk' if label in STONE else 'plaster' if label=='Daub and washes' else
-                   'straw' if label=='Loose straw' else 'iron' if label=='Straps and bearings' else
+                   'straw' if label=='Loose straw' else 'stubble' if label=='Cut straw' else
+                   'iron' if label=='Straps and bearings' else
                    'slate' if label=='Smoke cover' else None)
         self.label=label
 
@@ -298,6 +299,16 @@ class Wall:
         # Moisture darkens the lower clay and soil is carried up by feet.
         mark=ramp(z+.17*grime+.12*curtain+.063*dust,.79,.318)
         wash=mix(wash,[.144,.089,.051],mark*.59*(1.-depth))
+        if h.spec.patch and self.side==h.spec.patch[0]:
+            # An overlapping margin of fresh daub, still marked by stroking
+            # and carried a little beyond the broken earlier coat.
+            _,x,y,a,b=h.spec.patch
+            rr=abs((s-x+.144*cloud+.084*w)/a)**3+abs((z-y+.114*grime+.077*cloud)/b)**3
+            renewal=ramp(rr+.319*dust,1.303,.857)*(1.-depth)
+            tool=noise(s*3.721+cloud,z*29.6+.77*w,key+67)
+            d-=(.015+.004*tool)*renewal
+            wash=mix(wash,colour(h.spec.wash,1.14+.136*tool+.074*cloud),
+                     (.756-.221*mark)*renewal)
         modulation=1.+.094*w+.099*cloud+.108*dust+.108*curtain
         rgb=colour(wash,modulation)
         xyz=self.p(s,d,z)

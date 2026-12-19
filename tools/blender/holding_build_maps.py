@@ -270,22 +270,30 @@ def pack(path,data,charts,registered=None):
                 np.any(v[:,11]!=0.) or np.any(v[:,15]!=0.)):
             raise ValueError("unexpected vertex layout "+name)
         family.setdefault(kind,[]).append((span,uv))
+    # Share the cut-straw record with the yard. Every family stays bound
+    # in a buildings-only export as well as in the integrated village.
+    table=dict(SPEC)
+    shared=0
+    if 'stubble' in family:
+        import holding_craft_maps as craft
+        table['stubble']=craft.SPEC['stubble']
+        shared=12*table['stubble'][0]*table['stubble'][1]+64
     cursor=offset//4
-    for kind in SPEC:
+    for kind in table:
         if kind not in family:
             continue
-        if cursor>=2**24:
+        if cursor>=2**24 or kind=='stubble':
             cursor=(cursor+15)//16*16
         if int(np.float32(cursor))!=cursor:
             raise ValueError("inexact shader address")
-        width,height,_,_,_,gain=SPEC[kind]
-        planes,mean,rough=tile(kind)
+        width,height,_,_,_,gain=table[kind]
+        planes,mean,rough=tile(kind) if kind in SPEC else craft.tile(kind)
         head=struct.pack("<II",width,height)
         materials[kind]=(cursor,head,planes,gain/mean,rough)
         digest.update(head)
         digest.update(planes)
         cursor+=2+3*width*height
-    if cursor*4-offset>36_000_000:
+    if cursor*4-offset>36_000_000+shared:
         raise ValueError("building texture budget exceeded")
     for name,entries in family.items():
         tint=materials[name][3]
@@ -310,7 +318,7 @@ def pack(path,data,charts,registered=None):
     if registered is not None:
         registered.clear()
         for name,(address,_,_,tint,rough) in materials.items():
-            registered[name]=dict(address=address,metres=SPEC[name][2:4],
+            registered[name]=dict(address=address,metres=table[name][2:4],
                                   tint=tuple(float(v) for v in tint),roughness=1./rough)
     data['maps']=True
     print("Building maps",target.stat().st_size-offset,"bytes,",
