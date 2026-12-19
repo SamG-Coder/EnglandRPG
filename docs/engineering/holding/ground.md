@@ -35,18 +35,28 @@ The ground-only mesh has 241,775 shared vertices and 483,176 triangles. The fine
 
 After the BlenderCLI export, [ground detail](../../../tools/blender/holding_ground_detail.py) maps only this part. Each 6.144 m repeating field has 2048 × 2048 texels at a nominal 3 mm pitch. Its three RGBA8 planes carry linear-light pigment encoded as sRGB, tangent normals from a periodic height field, and roughness. A saved Blender file alone shows the broad vertex material.
 
-The soil record includes chalk chips, flint, cavities and dry stems. A second record carries darker runners, short bent blades in tufts and loose cut grass. Call `holding_ground_detail.apply(path, data, ground)` to pack both. The soil record begins at word zero. The turf record follows at word 12,582,914 with no intervening padding. The next free word is 25,165,828. The paired SHA-256 on the tested BlenderCLI installation is `061e49b21e2437f6241339296261d113070ad17445332c292e0ec1d0871bcd01`. Omitting the ground argument retains the earlier single-record interface. Check header address precision after adding vegetation.
+The soil record includes chalk chips, flint, cavities and dry stems. A second record carries darker runners, short bent blades in tufts and loose cut grass. Call `holding_ground_detail.apply(path, data, ground)` to pack both. The soil record begins at word zero. The turf record follows at word 12,582,914 with no intervening padding. The next free word is 25,165,828. The paired SHA-256 on the tested BlenderCLI installation is `e57ed4524b707564e1b5b1833b67f9a2f9f2ecd3e7583b356de23d60796c2a10`. Omitting the ground argument retains the earlier single-record interface. Check header address precision after adding vegetation.
 
 For the pair, all three vertices of each triangle keep the soil address in `uv.z`. The fourth component is `−1 − ground.sward`, encoding zero root cover at −1 and a complete mat at −2. It interpolates across the verge. Positive cutout labels remain available for leaves. `ground.sward` describes the material left after traffic or digging. `ground.cover(x, y)` further varies the density of upright plants. Neither changes with the time of day. The packer compensates the tint and roughness using the per-vertex mixture of both records' means.
 
+## Worn approaches in the village
+
+**Evidence.** [W1, p. 321](../../history/sources.md#wharram-percy) puts paired wheel ruts by the North Manor about 1.5 m apart. The 2002 survey locates an older track along West Row. Those sources give no colour, fresh track marks, tread depth or weather for the morning of this walk.
+
+**Reconstruction.** The [wear pass](../../../tools/blender/holding_loam.py) follows the bearings and wheel centres that cut the terrain. Depressions may expose darker damp earth with a narrower specular lobe. Disturbed chalk gathers on the lips. Variation in the fill interrupts each side independently. Beneath the roof edge a thin splash line follows the building. The intervening strip varies in roughness and colour. The two material records retain 3 mm sampling. The height field for a drying patch includes partial cracks and lifted edges of compressed soil. All these terms enter surface scattering before light transport. There is no shadow in the maps.
+
+**Scene choices.** Irregular central prints, loose stems from the barn, individual clods, chips and the relative dryness of the yard belong to the trial. They cannot identify an animal or a particular passage. [The near scatter](../../../tools/blender/holding_verge.py) clusters broken fragments and shapes the folded cross section of the larger stems. Within the fine part of the road and yard, relief changes by −11 to +7 mm. The gate centre, four house and barn pads and the parked cart keep their support levels. On the worn ground trial, the median depth across 301 sections is 49.5 mm. Over the same walking sample below, the 99th percentile height discrepancy is 1.88 mm with a maximum of 17.44 mm, or 4.98 and 21.50 mm for the nine-point support.
+
 ## Reproduction
 
-Run these from the project root. The last command reads a prepared scene and checks the ground geometry, UV orientation, material flags, normal lengths and linear colour compensation.
+Run these from the project root. The fourth command reads the small ground-only trial and checks the ground geometry, UV orientation, material flags, normal lengths and linear colour compensation.
 
 ```powershell
 python -B tools/terrain.py --check
 python -B tools/check_holding_ground.py
-python -B tools/check_holding_ground.py --export out/holding/village
+& 'D:\BlenderCLR\install\blender.exe' tools/blender/holding.py out/ground_wear --tag ground --layers ground wear
+python -B tools/check_holding_ground.py --wear --export out/ground_wear/ground
+python -B tools/check_holding.py out/holding/village.json
 ```
 
 The CPU test checks every internal edge, one unequal barycentric sample in every triangle, all five door approaches, the gate levels and the garden mask. It also mirrors the original 12.5 cm walking grid on X −49…25, Y −28…49. On 100,000 seeded points, grid height differed from the rendered triangle by 1.81 mm at the 99th percentile and 13.29 mm at most. The nine-point foot support gave 5.03 mm and 18.16 mm respectively. These figures apply to the H01 core before any wider route edits. They do not measure frame rate or controller collisions.

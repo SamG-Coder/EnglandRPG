@@ -144,10 +144,10 @@ def main():
     p.add_argument('--tag', default='village')
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
               'neighbours','margins','fittings','fields','oven','pond','baking','green',
-              'east','east_inside','east_yard','east_flax','manor','hills','waysides')
+              'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear')
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
-    p.add_argument('--waysides',type=int,default=15000)
+    p.add_argument('--waysides',type=int,default=20000)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -181,6 +181,9 @@ def main():
     if 'manor' in args.layers:
         import holding_manor_ground
         ground = holding_manor_ground.apply(ground,blocked=args.block_manor_east)
+    if 'wear' in args.layers:
+        import holding_loam
+        holding_loam.finish(ground)
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')

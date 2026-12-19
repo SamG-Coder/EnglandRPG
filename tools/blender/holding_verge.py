@@ -10,7 +10,6 @@ from holding_yard_surface import YardGroup as Group, STRAW, STONE, EARTH
 from holding_craft_maps import BLADE
 
 ROSETTE = 21
-from holding_yard_forms import lump
 
 
 def blend(a, b, t):
@@ -188,37 +187,106 @@ def leaffans(ground, roots, rng):
     g.object()
 
 
+def shards(g, ground, rng):
+    """Splintered chalk and clods. Concentrate fragments on the rut shoulders."""
+    from holding_ground import _bell, _noise, axle, yard_track
+    # A parent fragment breaks at the point of contact. Offspring cluster
+    # alongside it with a few outliers. Smooth beds lose the largest pieces.
+    n = 1910
+    yard = np.arange(n) < 810
+    y = rng.uniform(-16.,39.,n)
+    x = ground.lane_x(y)+rng.normal(0.,1.25,n)
+    x[yard] = rng.uniform(-18.6,1.15,yard.sum())
+    y[yard] = rng.uniform(6.74,12.78,yard.sum())
+    hump = _noise(x,y,1.37,7)
+    _, lane = axle(x-ground.lane_x(y),y,hump)
+    gap = np.where(yard,abs(yard_track(x,y,0.,hump))-.75,lane)
+    lip = _bell(abs(gap)-.23,.16)
+    keep = rng.random(n) < (.53+.4*lip-.28*_bell(gap,.13))*(1.-.66*ground.cover(x,y))
+    parent = np.flatnonzero(keep)
+    count = rng.integers(2,7,len(parent))
+    seq = np.repeat(parent,count)
+    idx = np.arange(len(seq))-np.repeat(count.cumsum()-count,count)
+    size = rng.uniform(.012,.041,n)*(.9+.25*lip-.43*_bell(gap,.14))
+    w = size[seq]*rng.uniform(.64,1.37,len(seq))/(1.+.55*idx)
+    heading = np.where(yard,0.,np.pi/2.)+rng.normal(0.,.67,n)
+    theta = heading[seq]+rng.normal(0.,.71,len(seq))
+    spread = (.34+.36*idx)*rng.normal(0.,.101,len(seq))
+    a = x[seq]+np.cos(theta)*spread
+    b = y[seq]+np.sin(theta)*spread
+    height = ground.height(a,b)
+    # The exposed face is a separate chart meeting the bevel at a sharp
+    # break. Long sides run along inherited planes of weakness.
+    dark = rng.random(n)[seq] < .31+.15*lip[seq]
+    good = ~avoid(a,b)
+    for k in np.flatnonzero(good):
+        mineral = not dark[k]
+        family = STONE if mineral else EARTH
+        key = int(seq[k])
+        sides = 12 if w[k]>.022 else 8
+        edge = (np.arange(sides)+rng.uniform(-.27,.27,sides))*(2.*np.pi/sides)
+        scale = rng.uniform(.8,1.19,sides)
+        u = w[k]*scale*np.cos(edge)
+        v = w[k]*scale*np.sin(edge)*rng.uniform(.39,.85)
+        # One break shears the tip off, another chips the flanking corner.
+        u = np.minimum(u,w[k]*rng.uniform(.53,.85)-.20*v)
+        c,s = np.cos(theta[k]),np.sin(theta[k])
+        thickness = w[k]*rng.uniform(.23,.48) if mineral else w[k]*rng.uniform(.37,.71)
+        z = thickness*np.array([-.91,.47,.76])[:,None]
+        z = z+u*rng.uniform(-.18,.18)+v*rng.uniform(-.22,.22)
+        z += rng.uniform(-.105,.105,z.shape)*thickness
+        reach = np.array([.69,1.,rng.uniform(.69,.89)])[:,None]
+        xyz = np.stack((a[k]+reach*(u*c-v*s),b[k]+reach*(v*c+u*s),
+                        height[k]+z-.0011),axis=2)
+        base = np.array([.369,.309,.218] if mineral else [.102,.064,.043])
+        factor = (.84+.218*np.sin(key)) * rng.uniform(.79,1.22)
+        rgb = base*factor*np.array([.59,.88,1.06])[:,None,None]
+        g.grid(xyz,rgb,.022,.66 if mineral else .79,around=True,caps=True,
+               material=family,cap_material=family)
+    return int(good.sum())
+
+
+def straw(g, ground, rng):
+    """Pressed splinters of broken stems, from the barn towards the gate."""
+    # Accumulate small handfuls at the stack and sparsely across the yard.
+    x,y = rng.uniform([-18.91,6.71],[-5.14,7.39],size=(185,2)).T
+    y += 3.28*rng.random(len(y))**3
+    x = np.r_[x,rng.uniform(-17.6,1.23,137)]
+    y = np.r_[y,rng.normal(9.38,1.39,137)]
+    group = np.repeat(np.arange(len(x)),rng.integers(5,19,len(x)))
+    a = rng.uniform(0.,np.pi*2.,len(x))[group]
+    x = x[group]+rng.normal(0.,.17,len(group))
+    y = y[group]+rng.normal(0.,.139,len(group))
+    keep = (y>6.67)&(y<12.77)&(x<1.48)
+    x,y,a = x[keep],y[keep],a[keep]
+    n = len(x)
+    a += rng.normal(0.,.57,n)
+    direction = np.stack((np.cos(a),np.sin(a)),axis=1)
+    across = np.stack((-np.sin(a),np.cos(a)),axis=1)
+    span = direction*rng.uniform(.033,.237,(n,1))
+    width = rng.uniform(.0011,.00236,(n,1))
+    flex = rng.uniform(-.017,.017,(n,1))
+    bow = rng.uniform(.001,.012,n)
+    rings = []
+    for t,tip in ((0.,.79),(.27,1.),(.52,1.),(.79,.95),(1.,.46)):
+        p = np.column_stack((x,y))+span*t+across*(flex*t*(1.-t)*4.)
+        z = ground.height(*p.T)+.00091+bow*(4.*t*(1.-t))
+        center = np.column_stack((p,z))
+        side = np.column_stack((across*(width*tip),np.zeros(n)))
+        ridge = center.copy()
+        ridge[:,2] += .00081*tip
+        rings.extend((center+side,ridge,center-side))
+    tint = blend(np.array([.172,.099,.033]),[.548,.413,.192],rng.random(n))
+    colour = tint[:,None,:]*np.tile([.89,1.11,.95],5)[None,:,None]
+    append(g,np.stack(rings,axis=1),quads(5,3),colour,section=3,material=STRAW)
+    return n
+
+
 def scatter(ground, rng):
     g = Group('Lane | chips in the tread and broken straw')
-    y = rng.uniform(-19., 40., 4800)
-    x = ground.lane_x(y)+rng.normal(0., 1.34, len(y))
-    x[:1700] = rng.uniform(-19., .8, 1700)
-    y[:1700] = rng.uniform(6.42, 13.05, 1700)
-    z = ground.height(x,y)
-    cover = ground.cover(x,y)
-    good = (rng.random(len(x)) < .64-.51*cover) & ~avoid(x,y)
-    for j in np.flatnonzero(good):
-        w = .006+.039*rng.random()**3
-        dark = rng.random() < .53
-        tint = np.array([.092,.057,.032] if dark else [.40,.36,.278])*rng.uniform(.56,1.18)
-        lump(g, [x[j],y[j],z[j]-.0013], w, w*rng.uniform(.49,1.05),
-             w*rng.uniform(.27,.64), tint,j,sides=12 if w>.023 else 8,material=EARTH if dark else STONE)
-    # A few small fans of loose stalks disperse outwards from the barn.
-    n = 2350
-    x = rng.uniform(-18.98, -5.3, n)
-    y = 6.54 + rng.random(n)**2*3.52
-    angle = rng.normal(.85,.86,n)+.7*np.sin(x*8.)
-    length = rng.uniform(.045,.235,n)
-    heading = np.column_stack((np.cos(angle),np.sin(angle),np.zeros(n)))
-    width = np.column_stack((-heading[:,1],heading[:,0],heading[:,2]))*.00175
-    p = np.column_stack((x,y,ground.height(x,y)+.002))
-    q = p + heading * length[:,None]
-    q[:,2] = ground.height(q[:,0], q[:,1])+.001
-    m = (p+q)*.5 + width*rng.uniform(-4,4,(n,1))
-    m[:,2] = ground.height(m[:,0],m[:,1])+rng.uniform(.0006,.014,n)
-    rgb = np.array([.358,.237,.083])[None,None,:]*rng.uniform(.55,1.26,(n,1,1))
-    append(g, np.stack((p-width,p+width,m-width,m+width,q-width,q+width),axis=1),
-           [[0,1,2],[2,1,3],[2,3,4],[4,3,5]],rgb,section=2,material=STRAW)
+    chips = shards(g,ground,rng)
+    stems = straw(g,ground,rng)
+    print('LANE',chips,'chalk and earth fragments,',stems,'folded straw pieces')
     g.object()
 
 

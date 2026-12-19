@@ -132,6 +132,48 @@ def _normal_planes(z):
     return maps
 
 
+def _crumbs(rng, patch, clod, fines, grit):
+    """Irregular scales of drying clay, 3–14 cm across with broken rims.
+
+    The jittered cell field wraps at both edges. Warp the sampling position
+    before comparing distances, so joins and corners weather together.
+    """
+    count = 72
+    grain = rng.uniform(.05,.95,(count,count,2)).astype('f')
+    seed = rng.uniform(-1.,1.,(count,count)).astype('f')
+    cp = ((np.arange(SIZE,dtype='f')+.5)*(count/SIZE))
+    colour = np.empty_like(patch)
+    fissure = np.empty_like(patch)
+    relief = np.empty_like(patch)
+    for start in range(0,SIZE,128):
+        r = slice(start,start+128)
+        u = cp[None,:]+.138*clod[r]+.051*fines[r]+.019*grit[r]
+        v = cp[r,None]+.167*fines[r]+.04*grit[r]+.33*patch[r]
+        x,y = np.floor(u).astype('i'),np.floor(v).astype('i')
+        u -= x
+        v -= y
+        first = second = np.full_like(u,10.)
+        age = np.zeros_like(u)
+        for j in (-1,0,1):
+            for i in (-1,0,1):
+                k = (y+j)%count,(x+i)%count
+                a,b = np.moveaxis(grain[k],-1,0)
+                d = (a+i-u)**2 + (b+j-v)**2
+                second = np.minimum(second,np.maximum(first,d))
+                age = np.where(d<first,seed[k],age)
+                first = np.minimum(first,d)
+        # Fill shallow joints with fines. Only fragments of the pattern
+        # survive within patches that have degassed and dried out.
+        seam = np.sqrt(second)-np.sqrt(first)
+        exposed = _smooth(.26+.81*patch[r]+.84*clod[r]+.43*fines[r])
+        dark = exposed*_smooth(1.17-10.4*seam+.29*grit[r])
+        rim = exposed*_smooth(5.7*seam)
+        colour[r] = age*(.28+.72*exposed)
+        fissure[r] = dark
+        relief[r] = .0038*rim*(.6+.34*age)-.0027*dark
+    return colour,fissure,relief
+
+
 def material():
     """Crushed chalk, occasional flint and short fibres in packed soil."""
     rng = np.random.default_rng(13680903)
@@ -141,19 +183,21 @@ def material():
     fines = _noise(rng, 231)
     grit = _noise(rng, 527)
     sand = _noise(rng, 1193)
+    shard, seam, relief = _crumbs(rng,patch,clod,fines,grit)
     # Small, unevenly broken crumbs over a granular matrix. Heights are in m.
-    z += .00091*clod+.00094*fines+.00076*grit+.00058*sand
-    z += .00076*_smooth((.67*fines+.68*grit+.28*sand-.28)*2.9)
+    z += relief+.00158*clod+.00119*fines+.00091*grit+.00061*sand
+    z += .00095*_smooth((.67*fines+.68*grit+.28*sand-.28)*2.9)
     maps = _normal_planes(z)
-    gain = (1.+.032*patch+.083*clod+.102*fines+.119*grit+.169*sand
-            +.46*chalk-.39*flint+.27*straw)
+    gain = (1.+.107*patch+.121*clod+.124*fines+.161*grit+.187*sand
+            +.71*chalk-.49*flint+.47*straw+.23*shard-.41*seam)
     gains = []
     for channel, mineral, stem in ((0, -.045, .105), (1, .006, .024), (2, .104, -.21)):
-        tint = .612*gain*(1.+mineral*(chalk+.27*patch)+stem*straw)
+        tint = .528*gain*(1.+mineral*(chalk+.46*patch+.65*shard)+stem*straw)
         colour, mean = _plane(tint)
         gains.append(mean)
         maps[0, :, :, channel] = colour
-    maps[2, :, :, 1] = _encode(.944+.072*sand-.119*chalk-.19*flint-.07*straw)
+    maps[2, :, :, 1] = _encode(.933+.064*sand-.156*chalk-.21*flint-.07*straw
+                              +.057*shard-.094*seam)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
 
@@ -212,11 +256,11 @@ def sward_material():
     live = fresh*(.91+.09*clump)
     dry = spent*(1.-.64*fresh)
     base = roots*(1.-.82*fresh)*(1.-.64*spent)
-    z = (.00107*soil+.00125*clump+.00076*leaf+.00048*grit+
-         .00256*live+.00166*dry+.00073*base)
+    z = (.00176*soil+.0016*clump+.00082*leaf+.00048*grit+
+         .0031*live+.00187*dry+.00093*base)
     maps = _normal_planes(z)
-    gain = .546*(.84+.067*soil+.116*clump+.133*leaf+.162*grit
-                 +.46*live+.61*dry-.36*base)
+    gain = .507*(.82+.135*soil+.19*clump+.133*leaf+.162*grit+.082*flow
+                 +.58*live+.77*dry-.4*base)
     gains = []
     for channel, green, stem, root in (
             (0, -.14, .25, .19), (1, .11, .009, -.14), (2, -.09, -.053, -.10)):

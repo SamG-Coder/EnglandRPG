@@ -1,7 +1,7 @@
 """CPU checks for the ground mesh, earthworks, entrances and native material.
 
 From the project root run python tools/check_holding_ground.py. Optionally pass
---export out/holding/village to inspect the already generated .bin and .maps.
+--export out/holding/ground to inspect the ground-only .bin and .maps.
 No GPU, Blender process or scene output is required for the numerical checks.
 """
 from argparse import ArgumentParser
@@ -165,6 +165,14 @@ def exported(g, path):
     require(np.array_equal(a[:, :3], g.xyz) and np.array_equal(tri, g.triangles),
             "ground geometry differs from generator")
     dual = data.get("sward", False)
+    # A full village export moves the tile index out of the runtime
+    # manifest. Retain the earlier standalone packer's header path too.
+    registry = path.with_suffix(".surfaces.json")
+    if registry.is_file():
+        maps = json.loads(registry.read_text(encoding="utf8"))["maps"]
+        dual = 'sward' in maps
+        if dual:
+            require(maps['sward']['address']==2+3*SIZE**2, 'misplaced sward')
     require(np.all(a[:, [11, 14]] == 0.) and
             np.array_equal(a[:, 15], -1.-g.sward if dual else np.zeros(len(a))),
             "invalid ground material flags")
@@ -204,11 +212,39 @@ def exported(g, path):
     print(f"Ground map SHA-256 {digest.hexdigest()}, following word {len(means)*record//4:,}")
 
 
+def wear(g):
+    from holding_loam import finish
+    from holding_ground import _box
+    xyz = g.xyz.copy()
+    old = g.surface.copy()
+    roots = g.sward.copy()
+    ids, pressure, damp, dz = finish(g)
+    require(np.isfinite(g.surface).all() and g.surface.min() > 0. and g.surface.max() <= 1.,
+            'invalid soil parameters')
+    x,y,z = xyz.T
+    fixed = np.minimum.reduce([_box(x,y,s) for s in (*HOUSES,BARN)]) <= .05
+    fixed |= (abs(x)<.11) | (y<3.) | (y>17.) | (x<-16.4) | (x>5.8)
+    require(np.array_equal(g.xyz[fixed],xyz[fixed]), 'changed support levels or cart seats')
+    require(np.array_equal(g.sward,roots), 'changed plant coverage')
+    require(dz.min()>=-.011001 and dz.max()<=.007001 and (abs(dz)>.001).sum()>1000,
+            'unexpected relief')
+    # A darker, smoother material is revealed by compression. Check the
+    # generated material in actual worn depressions rather than preset values.
+    beds = ids[(pressure>.58)&(damp>.5)]
+    delta = np.median(g.surface[beds]-old[beds],axis=0)
+    require(len(beds)>500 and (delta[:3]<0.).all() and delta[4]<-.06,
+            'compacted earth missing from ruts')
+    print('Compacted samples',len(beds),'median material change',delta.round(4))
+
+
 def main():
     p = ArgumentParser(description=__doc__)
     p.add_argument("--export", type=Path)
+    p.add_argument("--wear", action="store_true")
     args = p.parse_args()
     g = Ground()
+    if args.wear:
+        wear(g)
     topology(g)
     datum(g)
     access(g)

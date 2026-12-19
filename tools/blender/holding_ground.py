@@ -85,6 +85,18 @@ def _bell(d, width):
     return np.exp(-np.square(d/width))
 
 
+def axle(d, y, hummock):
+    """Signed distance from the moving axle centre and from its nearer wheel."""
+    track = d-.057*np.sin(.91*y)-.023*np.sin(2.34*y+.83)-.012*hummock
+    track -= .118*_streak(.1*y,y*.171,31)
+    gauge = 1.5+.047*np.sin(.33*y-1.3)
+    return track, abs(track)-.5*gauge
+
+
+def yard_track(x, y, offset, hummock):
+    return y-9.7-offset-.19*np.sin(.44*x+.23*offset)-.07*hummock
+
+
 def _read_dtm():
     # Reuse the atlas reader, including all checksums and orientation controls,
     # without changing Blender's module path or importing a system terrain module.
@@ -273,10 +285,7 @@ class Ground:
         t = y-9.7
         gate = self.gate_z+.03125*t+.0000625*t*t
         road = _mix(road, gate-.174, _strip(t, 21., 43.))
-        track = d-.057*np.sin(.91*y)-.023*np.sin(2.34*y+.83)-.012*hummock
-        track -= .118*_streak(.1*y,y*.171,31)
-        gauge = 1.5+.047*np.sin(.33*y-1.3)
-        gap = abs(track)-.5*gauge
+        track, gap = axle(d, y, hummock)
         streak = _streak(track*9., y*.84, 4)
         scrape = _streak(track*14.+.18*streak, y*3.2, 13)
         # Use one wandering axle. Dry infill and displaced earth interrupt
@@ -307,7 +316,7 @@ class Ground:
         wheel = np.zeros_like(x)
         for offset, floor, gate_z in ((0., 0., -.8), (-20., -.5, -1.4), (20., .65, -.15)):
             v = y-9.7-offset
-            path = v-.19*np.sin(.44*x+.23*offset)-.07*hummock
+            path = yard_track(x, y, offset, hummock)
             reach = _smooth(-24., -17., x)*_smooth(2.4, .5, x)
             wheel = np.maximum(wheel, _bell(abs(path)-.75, .175)*reach)
             passage = _strip(path+.12*scuff, 1.56, 2.49)*reach
