@@ -59,9 +59,9 @@ void main() {
     if(settled<1. && edge) {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
-        if((nearby&LAMP)!=0u)count=max(16u,count);
+        if((nearby&LAMP)!=0u)count=max(64u,count);
         if((nearby&LEAF)!=0u && count<=4u)count=2u;
-        uint stride=count>=16u?7u:3u;
+        uint stride=count==64u?25u:count>=16u?7u:3u;
         uint shift=count>=4u?count/4u:0u;
         result=vec3(0.);
         for(uint k=0u;k<count;k++) {
