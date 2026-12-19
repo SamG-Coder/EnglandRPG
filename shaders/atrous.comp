@@ -17,7 +17,10 @@ void storeSignal(uint i, Signal s, float age){
         } else {
             if(frame.mode.w<=5u)result+=directBase(i)*s.direct.x;
             if(frame.mode.w<5u||frame.mode.w==6u)result+=demod(i)*s.diffuse.rgb;
-            if(frame.mode.w<5u||frame.mode.w==7u)result+=s.specular.rgb;
+            if(frame.mode.w<5u||frame.mode.w==7u) {
+                result+=s.specular.rgb;
+                if((hitInfo[i].z&GLASS)!=0u)result+=uintBitsToFloat(reflection[i].xyz);
+            }
         }
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
@@ -50,6 +53,8 @@ void main() {
     vec2 uv=2.*(vec2(pixel)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
     vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
     float foreshorten=max(.14,abs(dot(normalize(ray),g.xyz)));
+    float rim=glass?1.-smoothstep(.22,.44,foreshorten):0.;
+    normalPower=mix(normalPower,32.,rim);
     vec2 centerY=vec2(luma(center.diffuse.xyz),luma(center.specular.xyz));
     vec2 centerV=vec2(center.diffuse.w,center.specular.w);
     vec2 tolerance=.018*centerY+vec2(.002,.0008);
@@ -64,6 +69,8 @@ void main() {
         if(!inBounds(p))continue;
         uint j=indexOf(uvec2(p));
         if(hitInfo[j].z!=key.z)continue;
+        bool crossBand=glass && glossy[j].w!=glossy[i].w;
+        if(crossBand && (rim==0. || pass.level>0u))continue;
         vec4 q=guide[j];
         float nd=clamp(dot(g.xyz,q.xyz),0.,1.);
         if(nd<.7)continue;
@@ -85,10 +92,17 @@ void main() {
             exponent.y=min(exponent.y,.8*spread*spread);
         }
         vec2 dw=vec2(20.,normalPower)*(1.-nd)+depth;
+        if(glass && pass.level==0u) {
+            // The refracted image changes very rapidly at a curved grazing
+            // edge. A single hit key has too little support over this pixel.
+            exponent.y*=.12*(1.-rim);
+            dw.y=mix(dw.y,dw.y-.75*depth,rim);
+        }
         vec2 other=unpackHalf2x16(hitInfo[j].w);
         dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);
         if(leaf)dw+=10.*distance(albedo[i].xyz,albedo[j].xyz);
         vec2 a=weight[abs(x)]*weight[abs(y)]*exp(-exponent-dw);
+        if(crossBand)a.y*=rim;
         float sigmaX=sqrt(max(0.,center.direct.y+sampleJ.direct.y));
         float dx=abs(sampleJ.direct.x-center.direct.x);
         float ax=weight[abs(x)]*weight[abs(y)]*

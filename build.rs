@@ -8,6 +8,7 @@ fn main() {
         "reproject",
         "atrous",
         "coverage",
+        "transmission",
     ] {
         let src = format!("shaders/{name}.comp");
         println!("cargo:rerun-if-changed={src}");

@@ -64,7 +64,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 5],
+    pipes: [vk::Pipeline; 6],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -109,7 +109,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 5],
+                pipes: [vk::Pipeline::null(); 6],
             };
             let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
@@ -141,6 +141,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/reproject.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/transmission.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -298,6 +299,7 @@ pub struct Renderer {
     pub reconstruct_ms: f64,
     frame_index: u32,
     valid: bool,
+    has_glass: bool,
     last_power: f32,
     portal: Option<crate::scene::Portal>,
     pub settings: Settings,
@@ -354,6 +356,7 @@ impl Renderer {
             reconstruct_ms: 0.,
             frame_index: 0,
             valid: false,
+            has_glass: s.vertices.iter().any(|v| v.uv.z == -2.),
             last_power: 0.,
             portal: s.portal,
             settings,
@@ -529,6 +532,10 @@ impl Renderer {
                 )
             };
             separate();
+            if self.has_glass {
+                dispatch(5);
+                separate();
+            }
             dispatch(2);
             for step in 0u32..3 {
                 separate();

@@ -46,7 +46,7 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
             abs(prev.geom.w-depth)>max(.0015,depth*(leaf?.009:.06)))continue;
         vec2 w=mix(1.-f,f,vec2(delta));
         float weight=w.x*w.y;
-        if(transparent && abs(path.x-glossy[indexOf(uvec2(xy))].w)>.1)weight*=.4;
+        if(transparent && abs(path.x-glossy[indexOf(uvec2(xy))].w)>.1)continue;
         a.weight+=weight;
         a.age+=weight*unpackHalf2x16(prev.meta.z);
         a.diffuse+=weight*prev.diffuse;
@@ -103,6 +103,12 @@ vec3 mirrorSample(uvec2 xy,uint i,vec3 normal,out float path) {
 // Demodulate the first visible diffuse connection separately. It changes
 // rapidly at a shadow edge. Higher bounces can support a wider filter.
 void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
+    if((hitInfo[i].z&GLASS)!=0u) {
+        direct=vec2(0.);
+        spec=measured(glossy[i].rgb);
+        indirect=vec4(0.);
+        return;
+    }
     vec4 raw=signalNow[i];
     vec3 b=directBase(i);
     float x=raw.w/max(luma(b),1.e-15);
@@ -126,7 +132,7 @@ void main() {
     }
     Gather a=prior(vec2(pixel),hit,g,base,material,0.);
     float path=glossy[i].w;
-    if(reflection[i].y!=0u) {
+    if((hit.z&GLASS)==0u && reflection[i].y!=0u) {
         vec3 target=mirrorSample(pixel,i,g.xyz,path);
         // Negative keys are reflected instance numbers. A miss has its own
         // key. Reject history rather than pairing a newly exposed light with
@@ -150,6 +156,7 @@ void main() {
         uint j=indexOf(uvec2(p));
         vec4 q=guide[j];
         if(hitInfo[j].z!=hit.z || dot(g.xyz,q.xyz)<.92 || abs(g.w-q.w)>.04*g.w)continue;
+        if((hit.z&GLASS)!=0u && glossy[i].w!=glossy[j].w)continue;
         vec4 sd,ss;
         vec2 sx;
         separate(j,sd,ss,sx);

@@ -201,6 +201,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
     int nesting=0;
     float etaCompensation=1.;
     bool deltaEvent=false;
+    bool pure=true,reflected=false;
+    int choices=0;
     for(uint level=0;level<frame.config.x;level++){
         Hit h;
         if(!trace(o,d,10000.,false,h)){
@@ -251,6 +253,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         vec3 m=normalData.w>0. && !glass?reflectionNormal(n,ng,-d):n;
         if(live() && level==0) {
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
+            if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,d,
                     roughness,glass?1.:normalData.w,flags);
         }
@@ -258,6 +261,9 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             float cl=dot(ln,-d);
             if(cl>0.) {
                 vec3 e=weight*frame.emission.xyz*(level==0 || deltaEvent?1.:mis(previous,h.t*h.t/(cl*area)));
+                // The glass preview integrates these delta connections
+                // separately. Leave the raw Monte Carlo estimate untouched.
+                if(live() && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=e;
                 highlight.rgb+=share*e;
                 if(level==1)visible+=luma((1.-share)*e);
@@ -272,9 +278,19 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             float eta=fromIOR/toIOR;
             bool transmitted;
             float xi=rand();
-            vec3 wi=scatterInterface(d,n,eta,xi,transmitted);
-            if((dot(ng,wi)<0.)!=transmitted)
+            float fresnel;
+            vec3 wi=sampleInterface(d,n,eta,xi,transmitted,fresnel);
+            if((dot(ng,wi)<0.)!=transmitted) {
+                pure=false;
                 wi=scatterInterface(d,ng,eta,xi,transmitted);
+            }
+            if(fresnel<1.) {
+                if(!transmitted) {
+                    if(choices>1 || reflected)pure=false;
+                    reflected=true;
+                }
+                choices++;
+            }
             if(transmitted) {
                 if(entering){
                     if(nesting==4)break;
@@ -289,6 +305,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             continue;
         }
         deltaEvent=false;
+        pure=false;
         vec3 wo=-d;
         Surface s=Surface(n,m,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
         bool last=level+1==frame.config.x;
