@@ -28,9 +28,9 @@ Call `holding_margins.make(ground)` with the routed ground. The result is an emp
 | Rush tufts | 219,392 | 6,856 |
 | Rush fruit and side branches | 60,016 | 1,452 |
 | Bank turf | 160,768 | 10,048 |
-| Brooklime | 116,412 | 2,215 |
-| Water mint | 85,968 | 1,474 |
-| **Total** | **1,096,572** | **38,910** |
+| Brooklime | 186,412 | 2,215 |
+| Water mint | 131,088 | 1,474 |
+| **Total** | **1,211,692** | **38,910** |
 
 Run the isolated contact and clearance test with the project BlenderCLI.
 
@@ -39,6 +39,8 @@ Run the isolated contact and clearance test with the project BlenderCLI.
 ~~~
 
 The tested route produced 1,037 sedge crowns, 546 rush tufts, 1,256 turf tufts, 175 brooklime and 94 mint plants. The check verifies every triangle and chart, basal contact or a chain of intersecting supported sections, and at least one above-ground vertex per section. The closest plant vertex lay 1.110 m from a path centreline. Nine rays from three standing viewpoints to the water were clear of these plants. The checks exclude the other scene layers. The first viewpoint looks across the open pool and the last one looks towards the nearest taller growth.
+
+The additional field refinement exposes different root pockets. With this terrain the seven directly placed groups comprise 1,217,056 triangles in 39,120 supported sections, at least 0.892 m from the tested path centrelines. These leaves share their [September surface treatment](banks.md#leaf-and-blade-detail) with the instanced bank plants.
 
 | Eye XYZ in local metres | Aim XYZ |
 |---|---|

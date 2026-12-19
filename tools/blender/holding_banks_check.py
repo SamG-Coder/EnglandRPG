@@ -11,6 +11,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
+import holding_bank_detail as detail
 import holding_banks as banks
 import holding_bank_plants as plants
 import holding_fields
@@ -60,7 +61,7 @@ def _sections(obj, packed):
     normals = array(mesh.vertices, "normal", 3)
     check(np.allclose(np.linalg.norm(normals, axis=1), 1., atol=1.e-4), "invalid normals")
     family = uv[f, 2]
-    check(np.isin(family, [7, 9, 18, 20, 22]).all() and np.all(family == family[:, :1]),
+    check(np.isin(family, [7, 9, 18, 20, 22, *detail.FAMILY]).all() and np.all(family == family[:, :1]),
           "mixed or unknown material")
     for p in (v, uv):
         a, b, c = p[f].transpose(1, 0, 2)

@@ -13,6 +13,7 @@ import numpy as np
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import holding_bank_detail as detail
 from holding_routes import BANK_PATH, ROAD, WATER, _distance, _noise, _shore_distance, _smooth
 
 
@@ -138,6 +139,9 @@ class _Batch:
             return
         from aperture_craft import quads
         group = self.group
+        if not around:
+            xyz, rgb, family, gloss, rough = detail.finish(
+                group.name, xyz, rgb, family, gloss, rough)
         n, rows, cols = xyz.shape[:3]
         size = rows*cols
         faces = quads(rows, cols, around).astype("i4")
@@ -163,7 +167,9 @@ class _Batch:
         else:
             u -= u[:, :, half:half+1].copy()
         chart[..., 0] = u
-        if family not in (LEAF, PAIRED, ROSETTE):
+        if family in detail.FAMILY:
+            detail.chart(chart, xyz)
+        elif family not in (LEAF, PAIRED, ROSETTE):
             phase = np.remainder(mid[:, 0, :2], (.445, .325))
             chart[..., :2] += phase[:, None, None]
         group.points.append(xyz.reshape(-1, 3).astype("f"))
@@ -476,7 +482,7 @@ def _check(ground):
         chart = array(d.attributes["holding_surface"].data, "vector", 3)
         normals = array(d.vertices, "normal", 3)
         family = chart[f, 2]
-        check(np.isfinite(chart).all() and np.isin(family, [7, 9, 18, 20, 21, 22]).all()
+        check(np.isfinite(chart).all() and np.isin(family, [7, 9, 18, 20, 21, 22, *detail.FAMILY]).all()
               and (family == family[:, :1]).all(), "mixed pond material")
         for xyz in (p, chart):
             a, b, c = xyz[f].transpose(1, 0, 2)
@@ -498,9 +504,9 @@ def _check(ground):
         print(f"{len(f):7,} triangles, {len(starts):6,} parts, {obj.name}")
         total += len(f)
         sections += len(starts)
-    # The more detailed field layer exposes a few more viable root
-    # pockets. Retain the original cap on the unmodified route.
-    limit = 1_110_000 if hasattr(ground, "arable") else 1_100_000
+    # Two extra shoulders and one extra row across the paired leaves.
+    # The field layer exposes a few more viable root pockets.
+    limit = 1_230_000 if hasattr(ground, "arable") else 1_220_000
     check(500_000 <= total <= limit, "review plant mesh budget")
     check(nearest > .55, "bank approach obstructed")
     # Line-of-sight test from standing eye height to three open water patches.
