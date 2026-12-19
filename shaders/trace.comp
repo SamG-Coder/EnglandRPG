@@ -200,6 +200,9 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
             // Reflection words y and w stay zero for a leaf. They mark
             // optical history and lobe width elsewhere in the filter.
+            // Only co<=0 kills the entire GGX lobe. When just the
+            // ideal reflection crosses the horizon its tail can still hit.
+            if(s.sloped && dot(m,d)>=0.)reflection[i].x=NO_COAT;
             if(flags==LEAF)reflection[i]=uvec4(uint(h.tri),0u,packUnorm2x16(h.b.yz),0u);
             if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,ng,d,

@@ -296,5 +296,8 @@ void main() {
     direct/=vec2(totalX,totalX*totalX);
     if(waveletLevel==2u)d.rgb=supportIndirect(pixel,i,g,d.rgb,age,total.x);
     if(spreadLeaf>0.)d.rgb=mix(d.rgb,nearbyBounce/bounceWeight,spreadLeaf);
+    // The coat is mathematically zero at this primary. Mixed pixels
+    // can still receive glossy energy from their other camera probes.
+    if(coatAbsent(i))s=vec4(0.);
     storeSignal(i,Signal(d,s,direct),age);
 }

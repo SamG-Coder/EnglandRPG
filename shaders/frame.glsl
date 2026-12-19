@@ -31,6 +31,12 @@ const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;
 const uint LEAF=0x40000u;
 const uint RIGID=0x80000u;
+// The packed motion of a virtual reflection is finite. Its x word
+// cannot be a pair of NaNs. Glass and leaf triangle IDs cannot be -1.
+const uint NO_COAT=0xffffffffu;
+bool coatAbsent(uint i) {
+    return reflection[i].x==NO_COAT && reflection[i].y==0u;
+}
 struct Transform {mat4 current; mat4 previous; uvec4 flags;};
 layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 

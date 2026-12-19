@@ -30,7 +30,7 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
     // branch. Accumulate a second diffuse estimate, retaining the material,
     // depth and plane tests and the original direct and glossy thresholds.
     bool wood=!leaf && objects[(h.z&65535u)-1u].flags.x!=0u;
-    float broadWeight=0.,broadAge=0.;
+    float broadWeight=0.,broadAge=0.,specWeight=0.;
     vec4 broad=vec4(0.);
     for(int k=0;k<4;k++) {
         ivec2 delta=ivec2(k&1,k>>1);
@@ -51,6 +51,13 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
         float offPlane=abs(dot(witness-expected,prev.geom.xyz));
         if(offPlane>max(.00028,(leaf?.0018:.0035)*depth)||
             abs(prev.geom.w-depth)>max(.0015,depth*(leaf?.009:.06)))continue;
+        // At a rounded rim a point on the near side can lie on the
+        // tangent plane of the far side. Require agreement with both
+        // planes on static geometry. The animated normal belongs to
+        // the current pose and cannot constrain a previous world point.
+        if((h.z&(LEAF|GLASS|RIGID))==0u && !wood && secondary==0. &&
+           abs(prev.geom.w-depth)>0.0120*depth &&
+           abs(dot(witness-expected,g.xyz))>max(.00028,0.0035*depth))continue;
         vec2 w=mix(1.-f,f,vec2(delta));
         float weight=w.x*w.y;
         if(transparent && abs(path.x-glossy[indexOf(uvec2(xy))].w)>.1)continue;
@@ -61,19 +68,34 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
             if(agree<.86)continue;
         }
         a.weight+=weight;
-        a.age+=weight*unpackHalf2x16(prev.meta.z);
+        vec2 ages=unpackHalf2x16(prev.meta.z);
+        a.age.x+=weight*ages.x;
         a.diffuse+=weight*prev.diffuse;
-        a.specular+=weight*prev.specular;
+        // A negative key belongs to a tracked reflection. Only the
+        // matching virtual-image gather may borrow that specular history.
+        // Diffuse and direct still follow the ordinary surface motion.
+        if(secondary!=0. || path.x>=0.) {
+            specWeight+=weight;
+            a.age.y+=weight*ages.y;
+            a.specular+=weight*prev.specular;
+        }
         a.direct+=weight*prev.direct.xyz;
     }
     if(a.weight>.045) {
         float scale=frame.change.x;
-        vec4 exposure=vec4(vec3(scale),scale*scale)/a.weight;
+        vec4 power=vec4(vec3(scale),scale*scale);
+        vec4 exposure=power/a.weight;
         a.diffuse*=exposure;
-        a.specular*=exposure;
+        if(specWeight>.045) {
+            a.specular*=power/specWeight;
+            a.age.y*=min(1.,1.8*specWeight)/specWeight;
+        } else {
+            a.specular=vec4(0.);
+            a.age.y=0.;
+        }
         a.direct.xy*=exposure.xw;
         a.direct.z*=min(1.,1.8*a.weight)/a.weight;
-        a.age*=min(1.,1.8*a.weight)/a.weight;
+        a.age.x*=min(1.,1.8*a.weight)/a.weight;
     } else {
         a=emptyHistory();
     }
@@ -153,7 +175,13 @@ void main() {
     }
     Gather a=prior(vec2(pixel),hit,g,base,material,0.);
     float path=glossy[i].w;
-    if((hit.z&GLASS)==0u && reflection[i].y!=0u) {
+    if(coatAbsent(i)) {
+        // Direct diffuse and indirect diffuse still have valid history.
+        // Record a separate key so the first valid coat starts afresh.
+        path=-1026.;
+        a.specular=vec4(0.);
+        a.age.y=0.;
+    } else if((hit.z&GLASS)==0u && reflection[i].y!=0u) {
         vec3 target=mirrorSample(pixel,i,g.xyz,path);
         // Negative keys are reflected instance numbers. A miss has its own
         // key. Reject history rather than pairing a newly exposed light with
