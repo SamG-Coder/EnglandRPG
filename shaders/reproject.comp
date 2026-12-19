@@ -197,7 +197,11 @@ void main() {
         diff*=vec4(vec3(ratio.x),ratio.x*ratio.x);
         spec*=vec4(vec3(ratio.y),ratio.y*ratio.y);
     }
-    float change=clamp(32.*frame.change.y+5.*frame.change.z+frame.change.w,0.,1.);
+    // A rotating surface changes orientation as well as visibility.
+    // Reflected rays and moving receivers need faster turnover than
+    // bounced diffuse light on the static surfaces around them.
+    bool fast=(hit.z&RIGID)!=0u || glass || reflection[i].y!=0u;
+    float change=clamp(dot(frame.change.yzw,fast?vec3(32.,5.,1.):vec3(32.,1.5,0.25)),0.,1.);
     // In a light sweep the relevant response is the fraction of NEW light
     // per frame. Interpolating frame counts leaves long, dim tails.
     float diffuseMax=1./mix(leaf?1./14.:1./32.,1.,change);
@@ -205,7 +209,7 @@ void main() {
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
     if(reflection[i].y==0u && !glass)specMax=min(specMax,1./mix(1./24.,1.,min(1.,change*2.)));
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
-    float directChange=clamp(110.*frame.change.y+10.*frame.change.z+frame.change.w,0.,1.);
+    float directChange=clamp(dot(frame.change.yzw,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);
     float directAge=min(a.direct.z+1.,1./mix(1./20.,1.,directChange));
     // Respond to changes outside the expected statistical variation. Never
     // overwrite the unfiltered input or treat an offscreen sample as black.
