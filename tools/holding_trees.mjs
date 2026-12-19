@@ -27,6 +27,14 @@ const entries = [
   ['oak', 'English Oak', 7231, 13.54, 0.392, 0.221, 17, 8, 1.25, 0.042],
   ['rowan', 'European Rowan', 2441, 7.26, 0.174, 0.277, 13, 6, 0.95, 0.127],
   ['thicket', 'Common Hawthorn', 2195, 2.94, 0.106, 0.195, 10, 5, 0.93, 0.121],
+  // A few wet-margin specimens. Willow pollen does not identify the
+  // species. These two growth habits are a reversible visual trial.
+  ['salix', 'Grey Willow', 21681, 4.78, 0.135, 0.155, 16, 7, 1.32, 0.063],
+  ['sallow', 'Grey Willow', 14009, 2.73, 0.092, 0.131, 12, 6, 1.21, 0.038],
+  ['willow', 'White Willow', 14674, 9.16, 0.255, 0.149, 18, 8, 1.45, 0.046],
+  ['elm-young', 'Field Elm', 7291, 7.48, 0.217, 0.18, 14, 7, 1.24, 0.112],
+  ['elder-old', 'Black Elder', 3707, 5.60, 0.174, 0.243, 16, 7, 1.14, 0.047],
+  ['thorn-open', 'Common Hawthorn', 32709, 3.38, 0.115, 0.182, 14, 7, 1.02, 0.119],
 ]
 const plants = []
 

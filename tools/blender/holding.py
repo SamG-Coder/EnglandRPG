@@ -43,6 +43,9 @@ def walk_surface(ground, barriers, plants, routes=False):
     # Reserve an extra sample ring beyond the walking boundary. A 12.5 cm
     # pitch follows the relief under the 16 cm nine-point footprint.
     lower, upper = ((-118.,-323.),(42.,55.)) if routes else ((-49.,-28.),(25.,49.))
+    if hasattr(ground, 'green'):
+        from holding_green import LOWER, UPPER
+        lower, upper = LOWER, UPPER
     pitch = .125
     x, y = [np.arange(a, b + .5*pitch, pitch) for a, b in zip(lower, upper)]
     height = np.empty((len(y),len(x)),np.int32)
@@ -60,7 +63,11 @@ def planting(ground, directory, barriers):
     details = json.loads((directory/'trees/species.json').read_text(encoding='utf8'))
     radii = {row['id']: row['recipe']['radius'] for row in details['plants']}
     result = []
-    for species, x, y, turn, size in STEMS:
+    stems = STEMS.copy()
+    if hasattr(ground, 'green'):
+        import holding_stems
+        stems.extend(holding_stems.additional(ground, barriers))
+    for species, x, y, turn, size in stems:
         if not (directory/'trees'/(species+'.treegen')).is_file():
             raise FileNotFoundError(species)
         r = radii[species] * size
@@ -107,6 +114,10 @@ def exposure(site, layers, ground):
             x,y=church_xy(u,v)
             center = [float(x), float(y), CHURCH[2]+2.78]
             room(center,[w,d,3.15],4.8,holding_church.apertures(center),CHURCH_YAW)
+    if 'oven' in layers:
+        from holding_oven_ground import SITES
+        x,y,z = SITES[ground.oven_trial]
+        room([x,y,z+1.48],[3.27,3.02,1.83],1.18,[])
     site['interiors'] = zones
     if 'inside' in layers:
         from holding_inside import HEARTHS
@@ -118,7 +129,8 @@ def main():
     p.add_argument('directory', type=Path)
     p.add_argument('--tag', default='village')
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
-              'neighbours','margins','fittings','fields','oven','pond','baking')
+              'neighbours','margins','fittings','fields','oven','pond','baking','green')
+    p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -129,7 +141,7 @@ def main():
     scene = bench.reset()
     clock = time.monotonic()
     ground = Ground()
-    if {'church','margins','fields','oven','pond'}.intersection(args.layers) and 'routes' not in args.layers:
+    if {'church','margins','fields','oven','pond','green'}.intersection(args.layers) and 'routes' not in args.layers:
         raise ValueError('the church, margins and fields require the route grading')
     if 'fittings' in args.layers and 'church' not in args.layers:
         raise ValueError('church fittings require the church')
@@ -142,6 +154,9 @@ def main():
     if 'oven' in args.layers:
         import holding_oven_ground
         ground = holding_oven_ground.apply(ground,args.oven_site)
+    if 'green' in args.layers:
+        import holding_green
+        ground = holding_green.apply(ground)
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')
@@ -155,6 +170,9 @@ def main():
             walls.extend(module.make(ground))
             print('Built', layer, len(walls), 'colliders at', round(time.monotonic()-clock, 1), flush=True)
     plants = planting(ground, destination, walls) if 'trees' in args.layers else []
+    patches = {}
+    if 'fields' in args.layers and args.patches:
+        patches = holding_fields.patch_library(ground, args.patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]
@@ -183,6 +201,7 @@ def main():
         finishes.update(holding_church.MATERIALS)
     holding_materials.pack(path, data, finishes)
     data['site'] = walk_surface(ground, walls, plants,'routes' in args.layers)
+    data['site']['patches'] = patches
     exposure(data['site'],args.layers,ground)
     path.with_suffix('.json').write_text(json.dumps(data, separators=(',',':'), allow_nan=False)+'\n', encoding='utf8')
     print('HOLDING', len(walls), 'collision rectangles', len(plants), 'TreeGen instances',
