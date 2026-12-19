@@ -14,12 +14,13 @@ echo    6    Glass
 echo    7    Diffuse room
 echo    8    Exit
 echo.
-echo    WASD moves, Q and E change height, left drag looks around.
+echo    WASD moves. Q and E fly, C switches between walking and flying in the room.
+echo    Tab locks or releases mouse look. Left drag looks around. F11 for fullscreen.
 echo    Wheel zooms, left Shift slows movement, R resets the view.
 echo    Space pauses motion, P follows the camera route, O toggles power.
 echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
 echo    F compares filters, T shows history and motion, V shows light components.
-echo    Esc closes the window.
+echo    H switches the highlight curve. Esc releases the mouse or closes.
 echo.
 choice /c 12345678 /n /m "   Open a study [1-8] "
 if errorlevel 8 goto done

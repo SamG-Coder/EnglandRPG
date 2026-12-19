@@ -1,0 +1,445 @@
+//! Optional eye-height inspection of the aperture room. All lengths are metres.
+//! This only constrains a manual camera. No geometry or animation is changed.
+
+use crate::{
+    motion::{Kind, Time},
+    scene::Scene,
+};
+use glam::{Vec2, Vec3};
+
+const RADIUS: f32 = 0.22;
+const CLEARANCE: f32 = RADIUS + 0.0005;
+const EYE: f32 = 1.60;
+
+#[derive(Clone, Copy)]
+struct Rect {
+    lo: Vec2,
+    hi: Vec2,
+}
+
+impl Rect {
+    fn empty() -> Self {
+        Self {
+            lo: Vec2::INFINITY,
+            hi: Vec2::NEG_INFINITY,
+        }
+    }
+
+    fn include(&mut self, p: Vec2) {
+        self.lo = self.lo.min(p);
+        self.hi = self.hi.max(p);
+    }
+
+    fn separation(self, p: Vec2) -> Vec2 {
+        p - p.clamp(self.lo, self.hi)
+    }
+
+    // A disk swept against a rectangle touches a straight side or a
+    // quarter-circle. Check the whole segment, including on a long frame.
+    fn sweep(self, p: Vec2, v: Vec2, hit: &mut Contact) {
+        let end = p + v * hit.fraction;
+        if p.max(end).cmplt(self.lo - CLEARANCE).any()
+            || p.min(end).cmpgt(self.hi + CLEARANCE).any()
+            || self.separation(p).dot(v) >= 0.
+        {
+            return;
+        }
+        for i in 0..2 {
+            if v[i] == 0. {
+                continue;
+            }
+            let sign = -v[i].signum();
+            let side = if sign > 0. { self.hi[i] } else { self.lo[i] };
+            if (p[i] - side) * sign < 0. {
+                continue;
+            }
+            // Starting in the half-millimetre skin is a zero-time
+            // contact. Keep tangential motion even at very low speeds.
+            let u = ((side + sign * CLEARANCE - p[i]) / v[i]).max(0.);
+            let j = 1 - i;
+            let on_side = p[j] + u * v[j];
+            if u < hit.fraction && (self.lo[j]..=self.hi[j]).contains(&on_side) {
+                hit.fraction = u;
+                hit.normal = Vec2::AXES[i] * sign;
+            }
+        }
+        for x in [self.lo.x, self.hi.x] {
+            for y in [self.lo.y, self.hi.y] {
+                let q = p - Vec2::new(x, y);
+                let b = -v.dot(q);
+                if b <= 0. {
+                    continue;
+                }
+                let c = q.length_squared() - CLEARANCE * CLEARANCE;
+                let disc = b * b - v.length_squared() * c;
+                if disc <= 0. {
+                    continue;
+                }
+                let u = c.max(0.) / (b + disc.sqrt());
+                if u < hit.fraction {
+                    hit.fraction = u;
+                    hit.normal = (q + u * v).normalize_or_zero();
+                }
+            }
+        }
+    }
+}
+
+struct Contact {
+    fraction: f32,
+    normal: Vec2,
+}
+
+// The floor in tools/blender/aperture_shell.py is an indexed, row-major
+// 161 by 167 height field. Verify its layout before using direct indexing.
+struct Floor {
+    bounds: Rect,
+    scale: Vec2,
+    heights: Vec<f32>,
+}
+
+impl Floor {
+    const COLS: usize = 161;
+    const ROWS: usize = 167;
+
+    fn read(scene: &Scene, ids: &[u32]) -> Option<Self> {
+        let first = *ids.first()? as usize;
+        let points = scene.vertices.get(first..first + Self::COLS * Self::ROWS)?;
+        let lo = points.first()?.position.truncate().truncate();
+        let hi = points.last()?.position.truncate().truncate();
+        let scale = Vec2::new((Self::COLS - 1) as f32, (Self::ROWS - 1) as f32) / (hi - lo);
+        if !scale.is_finite()
+            || scale.min_element() <= 0.
+            || ids.len() != 6 * (Self::COLS - 1) * (Self::ROWS - 1)
+        {
+            return None;
+        }
+        for (i, v) in points.iter().enumerate() {
+            let col = i % Self::COLS;
+            let row = i / Self::COLS;
+            let xy = v.position.truncate().truncate();
+            if !(lo + Vec2::new(col as f32, row as f32) / scale).abs_diff_eq(xy, 1.0e-5) {
+                return None;
+            }
+            if col + 1 < Self::COLS && row + 1 < Self::ROWS {
+                let j = (i + first) as u32;
+                let k = j + Self::COLS as u32;
+                let start = (row * (Self::COLS - 1) + col) * 6;
+                if ids[start..start + 6] != [j, j + 1, k + 1, j, k + 1, k] {
+                    return None;
+                }
+            }
+        }
+        Some(Self {
+            bounds: Rect { lo, hi },
+            scale,
+            heights: points.iter().map(|v| v.position.z).collect(),
+        })
+    }
+
+    fn sample(&self, xy: Vec2) -> f32 {
+        let grid = (xy - self.bounds.lo) * self.scale;
+        let cell = grid.floor();
+        let uv = grid - cell;
+        let i = cell.y as usize * Self::COLS + cell.x as usize;
+        let z = &self.heights;
+        let a = z[i];
+        let d = z[i + Self::COLS + 1];
+        if uv.x >= uv.y {
+            a * (1. - uv.x) + z[i + 1] * (uv.x - uv.y) + d * uv.y
+        } else {
+            a * (1. - uv.y) + z[i + Self::COLS] * (uv.y - uv.x) + d * uv.x
+        }
+    }
+
+    // Smooth the small grit frequencies under a 16 cm footprint. The
+    // shoulder clearance also keeps all nine samples inside the grid.
+    fn support(&self, p: Vec2) -> f32 {
+        let mut z = 0.;
+        for y in -1..=1 {
+            for x in -1..=1 {
+                z += self.sample(p + 0.08 * Vec2::new(x as f32, y as f32));
+            }
+        }
+        z / 9.
+    }
+}
+
+fn root(parent: &mut [usize], mut i: usize) -> usize {
+    while parent[i] != i {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    i
+}
+
+pub struct Footing {
+    floor: Floor,
+    blocks: Vec<Rect>,
+    home: Vec2,
+}
+
+impl Footing {
+    pub fn new(scene: &Scene) -> Option<Self> {
+        let find = |label: &str| scene.parts.iter().position(|p| p.name.starts_with(label));
+        let floor_id = find("Floor | trodden earth")?;
+        let shutter = find("Shutter | three boards")?;
+        if scene.parts[shutter].kind != Kind::Rigid {
+            return None;
+        }
+        let indices = |i: usize| {
+            let part = &scene.parts[i];
+            &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
+        };
+        let floor = Floor::read(scene, indices(floor_id))?;
+        let point = |id: u32| scene.vertices[id as usize].position.truncate();
+        let mut blocks = Vec::new();
+        let mut parent: Vec<_> = (0..scene.vertices.len()).collect();
+        let mut groups = vec![usize::MAX; parent.len()];
+        // Split at disconnected pieces after removing overhead geometry.
+        // One box for the entire roof, for instance, would fill the room.
+        for (i, part) in scene.parts.iter().enumerate() {
+            if i == floor_id
+                || i == shutter
+                || part.kind == Kind::Emitter
+                || part.name.starts_with("Margins |")
+            {
+                continue;
+            }
+            if part.kind != Kind::Static {
+                return None;
+            }
+            let within_height = |t: &&[u32]| t.iter().any(|&j| point(j).z <= 1.85);
+            for t in indices(i).chunks_exact(3).filter(within_height) {
+                let a = root(&mut parent, t[0] as usize);
+                for &k in &t[1..] {
+                    let b = root(&mut parent, k as usize);
+                    parent[b] = a;
+                }
+            }
+            for t in indices(i).chunks_exact(3).filter(within_height) {
+                let a = root(&mut parent, t[0] as usize);
+                if groups[a] == usize::MAX {
+                    groups[a] = blocks.len();
+                    blocks.push(Rect::empty());
+                }
+                for &k in t {
+                    blocks[groups[a]].include(point(k).truncate());
+                }
+            }
+        }
+
+        // Bound the angular motion between neighbouring shutter poses by
+        // the circular segment height, 0.5 * chord * tan(angle / 4).
+        let mut sweep = Rect::empty();
+        let mut chord: f32 = 0.;
+        let mut seen = vec![false; scene.vertices.len()];
+        let shutter_points: Vec<_> = indices(shutter)
+            .iter()
+            .filter(|&&id| !std::mem::replace(&mut seen[id as usize], true))
+            .map(|&id| point(id))
+            .collect();
+        // At 32 intervals the validated motion limit guarantees a turn
+        // below 180 degrees per interval. Require the room's vertical hinge.
+        let at = |k| Some(scene.pose(Time::at(k as f32 / 32.)).ok()?.transforms[shutter]);
+        let first = at(1)?;
+        if !first.z_axis.truncate().abs_diff_eq(Vec3::Z, 1.0e-6)
+            || !(first * first).abs_diff_eq(at(2)?, 1.0e-6)
+        {
+            return None;
+        }
+        let angle = first.x_axis.x.clamp(-1., 1.).acos();
+        for k in 0..=32 {
+            let m = at(k)?;
+            for &p in &shutter_points {
+                let q = m.transform_point3(p);
+                if k == 1 {
+                    chord = chord.max(q.distance(p));
+                }
+                sweep.include(q.truncate());
+            }
+        }
+        let pad = 0.5 * chord * (angle * 0.25).tan() + 0.0001;
+        blocks.push(Rect {
+            lo: sweep.lo - pad,
+            hi: sweep.hi + pad,
+        });
+
+        let room = Self {
+            floor,
+            blocks,
+            home: scene.camera.eye.truncate(),
+        };
+        room.clear(room.home).then_some(room)
+    }
+
+    fn clear(&self, p: Vec2) -> bool {
+        let area = self.floor.bounds;
+        p.cmpge(area.lo + RADIUS).all()
+            && p.cmple(area.hi - RADIUS).all()
+            && self
+                .blocks
+                .iter()
+                .all(|b| b.separation(p).length_squared() >= RADIUS * RADIUS)
+    }
+
+    /// Manual travel only. An invalid position after free inspection
+    /// returns to the original safe starting point on engagement.
+    pub fn step(&self, eye: Vec3, displacement: Vec3) -> Vec3 {
+        let mut p = eye.truncate();
+        let mut v = displacement.truncate();
+        if !self.clear(p) || !v.is_finite() {
+            p = self.home;
+            v = Vec2::ZERO;
+        }
+        for _ in 0..6 {
+            if v.length_squared() < 1.0e-14 {
+                break;
+            }
+            let mut hit = Contact {
+                fraction: 1.,
+                normal: Vec2::ZERO,
+            };
+            for b in &self.blocks {
+                b.sweep(p, v, &mut hit);
+            }
+            let next = p + v * hit.fraction;
+            if !self.clear(next) {
+                break;
+            }
+            p = next;
+            if hit.fraction == 1. {
+                break;
+            }
+            v *= 1. - hit.fraction;
+            v -= hit.normal * v.dot(hit.normal).min(0.);
+        }
+        p.extend(EYE + self.floor.support(p))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{path::Path, sync::OnceLock};
+
+    fn room() -> &'static (Scene, Footing) {
+        static ROOM: OnceLock<(Scene, Footing)> = OnceLock::new();
+        ROOM.get_or_init(|| {
+            let scene = Scene::load(Path::new("fixtures/aperture/aperture.json")).unwrap();
+            let floor = Footing::new(&scene).unwrap();
+            (scene, floor)
+        })
+    }
+
+    #[test]
+    fn camera_handoff_and_swept_leaf() {
+        let (scene, f) = room();
+        let id = scene
+            .parts
+            .iter()
+            .position(|p| p.kind == Kind::Rigid)
+            .unwrap();
+        let part = &scene.parts[id];
+        let mut ids =
+            scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3].to_vec();
+        ids.sort_unstable();
+        ids.dedup();
+        let sweep = f.blocks.last().unwrap();
+        for k in 0..=120 {
+            let pose = scene.pose(Time::at(k as f32 / 120.)).unwrap();
+            let eye = pose.camera.eye;
+            assert_eq!(f.step(eye, Vec3::ZERO).truncate(), eye.truncate());
+            for &j in &ids {
+                let p = pose.transforms[id]
+                    .transform_point3(scene.vertices[j as usize].position.truncate());
+                assert_eq!(sweep.separation(p.truncate()), Vec2::ZERO);
+            }
+        }
+        let home = f.step(scene.camera.eye, Vec3::ZERO);
+        assert_eq!(f.step(Vec3::new(-0.48, -1.43, 2.9), Vec3::ZERO), home);
+        assert_eq!(f.step(Vec3::splat(-42.), Vec3::X), home);
+        let other = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        assert!(Footing::new(&other).is_none());
+    }
+
+    #[test]
+    fn stops_before_post_board_shutter_and_walls() {
+        let (_, f) = room();
+        for (x, stop) in [
+            (-0.48, -1.696),
+            (-0.95, -1.178),
+            (0.34, -1.305),
+            (1.31, -0.372),
+        ] {
+            let start = Vec3::new(x, -2.32, 1.6);
+            let end = f.step(start, Vec3::Y * 10.);
+            assert!((end.y - stop).abs() < 0.003, "{x} reached {end}");
+            assert!(f.clear(end.truncate()));
+            let mut p = start;
+            for _ in 0..120 {
+                p = f.step(p, Vec3::Y / 30.);
+            }
+            assert!(end.abs_diff_eq(p, 1.0e-5));
+        }
+        for (v, stop) in [(Vec3::X, 1.807), (-Vec3::X, 1.807), (-Vec3::Y, 4.153)] {
+            let end = f.step(Vec3::new(0., -2.32, 1.6), v * 10.);
+            assert!((end.dot(v) - stop).abs() < 0.003);
+        }
+    }
+
+    #[test]
+    fn slide_remains_mobile_at_a_corner_and_at_low_speed() {
+        let (_, f) = room();
+        let corner = f.step(Vec3::new(1.4, -3.0, 1.6), Vec3::new(3., 3., 0.));
+        assert!(f.clear(corner.truncate()));
+        let wall = f.step(Vec3::new(0., -2.32, 1.6), Vec3::X * 3.);
+        let mut p = wall;
+        for _ in 0..200 {
+            p = f.step(p, Vec3::new(0.0001, 0.001, 0.));
+        }
+        assert!((p.x - wall.x).abs() < 1.0e-6 && (p.y - wall.y - 0.2).abs() < 0.0001);
+        assert!(f.step(p, -Vec3::X).x < p.x - 0.99);
+        let mut hit = Contact {
+            fraction: 1.,
+            normal: Vec2::ZERO,
+        };
+        let square = Rect {
+            lo: Vec2::ZERO,
+            hi: Vec2::ONE,
+        };
+        square.sweep(-Vec2::ONE, Vec2::splat(2.), &mut hit);
+        assert!((hit.fraction - (1. - CLEARANCE / 2_f32.sqrt()) * 0.5).abs() < 1.0e-5);
+        assert!(hit.normal.abs_diff_eq(-Vec2::ONE.normalize(), 1.0e-5));
+    }
+
+    #[test]
+    fn route_around_post_at_floor_height() {
+        let (scene, f) = room();
+        let mut eye = f.step(scene.camera.eye, Vec3::ZERO);
+        for (x, y) in [
+            (-1.1, -1.26),
+            (-1.1, -1.95),
+            (0.34, -1.95),
+            (0.34, -1.31),
+            (1.31, -1.31),
+            (1.31, -0.38),
+            (1.31, -2.52),
+            (-1.24, -2.52),
+        ] {
+            let target = Vec2::new(x, y);
+            for _ in 0..160 {
+                let delta = (target - eye.truncate()).clamp_length_max(1.25 / 60.);
+                let next = f.step(eye, delta.extend(0.4));
+                assert!(f.clear(next.truncate()));
+                assert!((next.z - eye.z).abs() < 0.004);
+                assert!((next.z - EYE - f.floor.sample(next.truncate())).abs() < 0.012);
+                eye = next;
+            }
+            assert!(
+                target.abs_diff_eq(eye.truncate(), 1.0e-5),
+                "{eye} failed to reach {target}"
+            );
+        }
+    }
+}

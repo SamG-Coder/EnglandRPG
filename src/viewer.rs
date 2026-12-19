@@ -1,4 +1,5 @@
 use super::*;
+use footing::Footing;
 use glam::Vec3;
 use motion::Time;
 use present::Chain;
@@ -6,10 +7,10 @@ use std::collections::HashSet;
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode as K, PhysicalKey},
-    window::{Window, WindowId},
+    window::{CursorGrabMode, Fullscreen, Window, WindowId},
 };
 
 /// Smooth the turnaround of the authored moves. Wind has a continuous clock
@@ -69,6 +70,9 @@ struct Live {
     window: Window,
     held: HashSet<K>,
     drag: bool,
+    mouse_look: bool,
+    footing: Option<Footing>,
+    grounded: bool,
     last: Option<(f64, f64)>,
     clock: Instant,
     frames: u32,
@@ -112,6 +116,7 @@ impl Live {
             pose.camera = camera;
         }
         let home = pose.camera;
+        let footing = Footing::new(scene);
         renderer.set_pose(pose);
         Ok(Self {
             renderer,
@@ -119,6 +124,9 @@ impl Live {
             window,
             held: HashSet::new(),
             drag: false,
+            mouse_look: false,
+            grounded: o.walk && footing.is_some(),
+            footing,
             last: None,
             clock: Instant::now(),
             frames: 0,
@@ -127,11 +135,43 @@ impl Live {
             home,
         })
     }
+    fn mouse_look(&mut self, enable: bool) {
+        self.last = None;
+        self.drag = false;
+        let available = if enable {
+            self.window
+                .set_cursor_grab(CursorGrabMode::Confined)
+                .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Locked))
+                .is_ok()
+        } else {
+            let _ = self.window.set_cursor_grab(CursorGrabMode::None);
+            false
+        };
+        self.window.set_cursor_visible(!available);
+        self.mouse_look = available;
+        if available {
+            self.playback.follow = false;
+        }
+    }
     fn press(&mut self, k: K, o: &Options) {
         let r = &mut self.renderer;
         let p = &mut self.playback;
         let s = &mut r.settings;
         match k {
+            K::KeyC if self.footing.is_some() => {
+                self.grounded = !self.grounded;
+                p.follow = false;
+                r.cut();
+            }
+            K::KeyH => s.reinhard = !s.reinhard,
+            K::F11 => {
+                let target = self
+                    .window
+                    .fullscreen()
+                    .is_none()
+                    .then_some(Fullscreen::Borderless(None));
+                self.window.set_fullscreen(target);
+            }
             K::Space => p.running = !p.running,
             K::KeyP => {
                 p.follow = !p.follow;
@@ -168,6 +208,7 @@ impl Live {
             }
             K::KeyR => {
                 r.camera = self.home;
+                self.grounded = o.walk && self.footing.is_some();
                 *p = Playback::new(o);
                 r.cut();
             }
@@ -214,20 +255,36 @@ impl Live {
             self.playback.follow = false;
             look(r, turn * dt, tilt * dt);
         }
-        let fwd = r.camera.forward;
-        let movement = fwd * axis(K::KeyW, K::KeyS)
-            + fwd.cross(Vec3::Z).normalize() * axis(K::KeyD, K::KeyA)
-            + Vec3::Z * axis(K::KeyE, K::KeyQ);
+        let height = axis(K::KeyE, K::KeyQ);
+        if height != 0. {
+            self.grounded = false;
+        }
+        let forward = if self.grounded {
+            r.camera.forward.with_z(0.).normalize_or_zero()
+        } else {
+            r.camera.forward
+        };
+        let movement = forward * axis(K::KeyW, K::KeyS)
+            + forward.cross(Vec3::Z).normalize_or_zero() * axis(K::KeyD, K::KeyA)
+            + Vec3::Z * height;
         if movement.length_squared() > 0. {
             self.playback.follow = false;
-            r.camera.eye += movement.normalize()
-                * dt
-                * if self.held.contains(&K::ShiftLeft) {
-                    0.14
-                } else {
-                    1.25
-                };
-            r.samples = 0;
+        }
+        if !self.playback.follow {
+            let slow = self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight);
+            let delta = movement.normalize_or_zero() * dt * if slow { 0.14 } else { 1.25 };
+            let old_eye = r.camera.eye;
+            let eye = match &self.footing {
+                Some(floor) if self.grounded => floor.step(old_eye, delta),
+                _ => old_eye + delta,
+            };
+            if eye != old_eye {
+                if eye.distance_squared(old_eye) > 0.25 {
+                    r.cut();
+                }
+                r.camera.eye = eye;
+                r.samples = 0;
+            }
         }
         let times = r.render(1, true, Some(&mut self.chain))?;
         self.dirty = !self.chain.present()?;
@@ -249,15 +306,16 @@ impl Live {
                 "raw mean"
             };
             let p = &self.playback;
-            let playback = if !p.running {
-                "paused"
-            } else if p.follow {
-                "walk"
+            let playback = if p.follow {
+                "guided"
+            } else if self.grounded {
+                "walking"
             } else {
                 "free"
             };
+            let state = if p.running { "" } else { " paused" };
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
-            self.window.set_title(&format!("EnglandRPG    |    {} × {}    |    {playback}    |    {view}    |    {:.2} ms GPU    |    EV {:+.1}    |    Space  pause     P  walk     F  compare",
+            self.window.set_title(&format!("EnglandRPG    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     Space  pause     P  route     F  compare",
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;
@@ -299,6 +357,11 @@ impl ApplicationHandler for App {
                                 live.held.extend([K::KeyD, K::ArrowRight]);
                             } else if live.frames == 4 {
                                 live.held.clear();
+                            } else if live.frames == 5 {
+                                live.held.insert(K::KeyQ);
+                            } else if live.frames == 6 {
+                                live.held.clear();
+                                live.press(K::KeyC, &self.o);
                             } else if live.frames == 7 {
                                 live.dirty = true;
                             } else if live.frames == 9 {
@@ -321,6 +384,16 @@ impl ApplicationHandler for App {
             }
         }
     }
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        if let Some(l) = self.live.as_mut()
+            && l.mouse_look
+            && let DeviceEvent::MouseMotion { delta: (dx, dy) } = event
+            && (dx != 0. || dy != 0.)
+        {
+            l.playback.follow = false;
+            look(&mut l.renderer, dx as f32 * 0.002, -dy as f32 * 0.002);
+        }
+    }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(l) = self.live.as_mut() else { return };
         match event {
@@ -328,6 +401,9 @@ impl ApplicationHandler for App {
             WindowEvent::Resized(_) => l.dirty = true,
             WindowEvent::Focused(false) => {
                 l.held.clear();
+                if l.mouse_look {
+                    l.mouse_look(false);
+                }
                 l.drag = false;
                 l.last = None;
             }
@@ -342,10 +418,16 @@ impl ApplicationHandler for App {
                 if !l.held.insert(k) {
                     return;
                 }
-                if k == K::Escape {
-                    el.exit();
-                } else {
-                    l.press(k, &self.o);
+                match k {
+                    K::Escape if l.mouse_look => l.mouse_look(false),
+                    K::Escape => el.exit(),
+                    K::Tab => l.mouse_look(!l.mouse_look),
+                    _ => {
+                        if l.mouse_look && matches!(k, K::KeyP | K::KeyR) {
+                            l.mouse_look(false);
+                        }
+                        l.press(k, &self.o);
+                    }
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -363,7 +445,7 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
-                l.drag = state == ElementState::Pressed;
+                l.drag = !l.mouse_look && state == ElementState::Pressed;
                 l.last = None;
             }
             WindowEvent::CursorMoved { position, .. } if l.drag => {

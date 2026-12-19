@@ -1,4 +1,5 @@
 mod accel;
+mod footing;
 mod gpu;
 mod motion;
 mod present;
@@ -31,7 +32,8 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
-WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset.
+WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
+Tab toggles mouse look, wheel zoom, F11 fullscreen, R reset.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
 Camera input takes over the walk.";
