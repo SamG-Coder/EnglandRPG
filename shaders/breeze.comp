@@ -1,0 +1,50 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#define MEADOW_WRITE
+#include "frame.glsl"
+
+// One invocation per rooted patch. Its leaf tips and tiny attached fruits
+// share the same transform for all ray directions, including off-camera.
+struct Stem { uint id; float scale; float limit; float phase; };
+struct Instance { vec4 a; vec4 b; vec4 c; uvec4 reference; };
+layout(std430,set=0,binding=2) readonly buffer Meadow { Stem stems[]; };
+layout(std430,set=0,binding=3) buffer TopLevel { Instance poses[]; };
+
+vec2 breeze(vec2 p,float t,float phase) {
+    const vec2 along=vec2(.96,-.28);
+    const vec2 across=vec2(.28,.96);
+    float x=dot(p,along), y=dot(p,across);
+    // An advancing broad front with smaller waves at its leading edge.
+    float front=.57*sin(.43*x+.28*y-1.48*t)
+                +.43*sin(.25*x-.46*y-.86*t+.5);
+    float load=smoothstep(-.72,.85,front);
+    float wave=sin(1.53*x+.66*y-5.04*t+.62*front);
+    float flurry=sin(3.57*x-2.36*y-9.76*t+.65*phase);
+    float bend=.10+.55*load+(.12+.08*load)*wave+.085*flurry;
+    float twist=.12*sin(.88*y-.26*x+1.71*t)+.06*cos(4.16*t+phase);
+    // Maximum length sqrt(.935²+.18²) < 1. The initial and final poses
+    // match the tree clock exactly, with zero speed across its wrap.
+    return smoothstep(0.,.28,min(t,86400.-t))*(along*bend+across*twist);
+}
+
+void main() {
+    uint i=gl_WorkGroupID.x*64u+gl_LocalInvocationIndex;
+    if(i>=stems.length())return;
+    Stem s=stems[i];
+    uint id=s.id;
+    vec3 a=objects[id].current[0].xyz;
+    vec3 b=objects[id].current[1].xyz;
+    vec2 p=objects[id].current[3].xy;
+    vec2 lateral=s.limit*breeze(p,frame.climate.x,s.phase);
+    // The first two columns span the original ground tangent after
+    // rotation and scale. Adding their linear combination to column 2
+    // leaves the determinant and every root on local z=0 unchanged.
+    vec3 up=vec3(0.,0.,s.scale)+(a*dot(a.xy,lateral)+b*dot(b.xy,lateral))/s.scale;
+    objects[id].previous[2]=objects[id].current[2];
+    objects[id].current[2]=vec4(up,0.);
+    // VkTransformMatrixKHR stores three rows. Keep every other component,
+    // the visibility mask and the complete 64-bit BLAS reference intact.
+    poses[id].a.z=up.x;
+    poses[id].b.z=up.y;
+    poses[id].c.z=up.z;
+}

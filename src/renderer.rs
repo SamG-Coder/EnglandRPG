@@ -19,6 +19,8 @@ use std::{
 pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
+mod breeze_test;
+#[cfg(test)]
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
@@ -151,9 +153,11 @@ struct Programs {
     g: Rc<Gpu>,
     dsl: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
-    sets: [vk::DescriptorSet; 2],
+    // Frame history pair followed by the grass update. Its private
+    // bindings keep the existing per-stage storage buffer limit.
+    sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 18],
+    pipes: [vk::Pipeline; 19],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -204,21 +208,21 @@ impl Programs {
                 g: g.clone(),
                 dsl,
                 pool: vk::DescriptorPool::null(),
-                sets: [vk::DescriptorSet::null(); 2],
+                sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 18],
+                pipes: [vk::Pipeline::null(); 19],
             };
             let sizes = [
-                (storage, 44),
-                (accel, 2),
-                (uniform, 2),
-                (Dt::STORAGE_IMAGE, 2),
-                (Dt::COMBINED_IMAGE_SAMPLER, 2),
+                (storage, 66),
+                (accel, 3),
+                (uniform, 3),
+                (Dt::STORAGE_IMAGE, 3),
+                (Dt::COMBINED_IMAGE_SAMPLER, 3),
             ]
             .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(2)
+                    .max_sets(3)
                     .pool_sizes(&sizes),
                 None,
             )?;
@@ -226,7 +230,7 @@ impl Programs {
                 &d.allocate_descriptor_sets(
                     &vk::DescriptorSetAllocateInfo::default()
                         .descriptor_pool(out.pool)
-                        .set_layouts(&[dsl, dsl]),
+                        .set_layouts(&[dsl, dsl, dsl]),
                 )?,
             );
             out.layout = d.create_pipeline_layout(
@@ -256,6 +260,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/air.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/clouds.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/cloud_shadow.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/breeze.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -310,7 +315,21 @@ impl Programs {
         sky: &sky::Sky,
     ) {
         unsafe {
-            for (slot, &set) in self.sets.iter().enumerate() {
+            let breeze = [
+                (0, Dt::UNIFORM_BUFFER, film.uniform.desc()),
+                (2, Dt::STORAGE_BUFFER, world.meadow.desc()),
+                (3, Dt::STORAGE_BUFFER, world.instances.desc()),
+                (10, Dt::STORAGE_BUFFER, transforms.desc()),
+            ];
+            let writes = breeze.each_ref().map(|(binding, kind, buffer)| {
+                vk::WriteDescriptorSet::default()
+                    .dst_set(self.sets[2])
+                    .dst_binding(*binding)
+                    .descriptor_type(*kind)
+                    .buffer_info(buffer)
+            });
+            self.g.dev.update_descriptor_sets(&writes, &[]);
+            for (slot, &set) in self.sets[..2].iter().enumerate() {
                 let buffers = [
                     &film.uniform,
                     &world.vertices,
@@ -829,14 +848,53 @@ impl Renderer {
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;
         let moving = self.pose.transforms != self.loaded.transforms;
-        let update =
-            moving || self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        if moving || self.objects.iter().any(|p| p.previous != p.current) {
-            for (p, &mat) in self.objects.iter_mut().zip(&self.pose.transforms) {
+        let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
+        let update = moving || wind_dirty;
+        ensure!(
+            self.pose.transforms.len() == self.loaded.transforms.len(),
+            "incomplete instance pose"
+        );
+        let dynamic = &mut self.objects[..self.pose.transforms.len()];
+        if moving || dynamic.iter().any(|p| p.previous != p.current) {
+            for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
                 p.previous = p.current;
                 p.current = mat;
             }
-            self.transforms.write(&self.objects)?;
+            self.transforms.write_prefix(dynamic)?;
+        }
+        let compute = Stage::COMPUTE_SHADER;
+        if wind_dirty && self.world.stem_count() != 0 {
+            // Previous frame's fence has retired all reads of the shared
+            // transforms. Also publish writes to the previous-motion input.
+            let p = &self.programs;
+            self.q.barrier(
+                compute,
+                compute,
+                Access::SHADER_WRITE,
+                Access::SHADER_READ | Access::SHADER_WRITE,
+            );
+            unsafe {
+                self.g.dev.cmd_bind_descriptor_sets(
+                    cmd,
+                    vk::PipelineBindPoint::COMPUTE,
+                    p.layout,
+                    0,
+                    &[p.sets[2]],
+                    &[],
+                );
+                self.g
+                    .dev
+                    .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[18]);
+                self.g
+                    .dev
+                    .cmd_dispatch(cmd, self.world.stem_count().div_ceil(64), 1, 1);
+            }
+            self.q.barrier(
+                compute,
+                compute | Stage::ACCELERATION_STRUCTURE_BUILD_KHR | Stage::HOST,
+                Access::SHADER_WRITE,
+                Access::SHADER_READ | Access::ACCELERATION_STRUCTURE_READ_KHR | Access::HOST_READ,
+            );
         }
         self.world.updates = [0; 2];
         if update {
@@ -850,7 +908,6 @@ impl Renderer {
             )?;
             self.q.stamp();
         }
-        let compute = Stage::COMPUTE_SHADER;
         self.q.barrier(
             compute,
             compute,
@@ -1167,9 +1224,7 @@ impl Renderer {
                 && objects
                     .iter()
                     .zip(&self.objects)
-                    .all(|(a, b)| a.current == b.current
-                        && a.previous == b.previous
-                        && a.flags == b.flags)
+                    .all(|(a, b)| a.flags == b.flags)
                 && objects
                     .iter()
                     .take(current.transforms.len())
@@ -1180,7 +1235,15 @@ impl Renderer {
                     }),
             "{stage} wrong instance motion"
         );
-        self.world.check_instances(stage, current, previous)
+        self.world.check_instances(
+            stage,
+            current,
+            previous,
+            objects
+                .iter()
+                .zip(&self.objects)
+                .map(|(a, b)| ([a.current, a.previous], [b.current, b.previous])),
+        )
     }
 
     pub fn capture(&mut self) -> Result<Capture> {

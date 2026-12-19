@@ -44,7 +44,11 @@ bool coatAbsent(uint i) {
     return reflection[i].x==NO_COAT && reflection[i].y==0u;
 }
 struct Transform {mat4 current; mat4 previous; uvec4 flags;};
+#ifdef MEADOW_WRITE
+layout(std430,set=0,binding=10) buffer Transforms { Transform objects[]; };
+#else
 layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
+#endif
 
 // A front-facing hit on a static matte can face entirely away from
 // the light. Its optical record carries no reflection or leaf data.

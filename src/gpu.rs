@@ -507,14 +507,26 @@ impl Buffer {
             } else {
                 vk::MemoryPropertyFlags::DEVICE_LOCAL
             };
-            let idx = g
-                .memory
-                .memory_types_as_slice()
-                .iter()
-                .enumerate()
-                .position(|(i, m)| {
-                    req.memory_type_bits & (1 << i) != 0 && m.property_flags.contains(wanted)
-                })
+            // Only small, directly mapped storage (transforms and instance
+            // records) is both CPU-written and GPU read/write every frame.
+            // Prefer the graphics heap for those when a mapped window exists.
+            // Upload staging, readback and uniforms retain their old policy.
+            let find = |flags| {
+                g.memory
+                    .memory_types_as_slice()
+                    .iter()
+                    .enumerate()
+                    .position(|(i, m)| {
+                        req.memory_type_bits & (1 << i) != 0 && m.property_flags.contains(flags)
+                    })
+            };
+            let preferred = if host && usage.contains(Usage::STORAGE_BUFFER) && size <= 16 << 20 {
+                wanted | vk::MemoryPropertyFlags::DEVICE_LOCAL
+            } else {
+                wanted
+            };
+            let idx = find(preferred)
+                .or_else(|| find(wanted))
                 .ok_or_else(|| anyhow!("missing memory type {wanted:?}"))?;
             let mut flags = vk::MemoryAllocateFlagsInfo::default()
                 .flags(vk::MemoryAllocateFlags::DEVICE_ADDRESS);
@@ -551,10 +563,26 @@ impl Buffer {
     /// Stage an optional suffix in the same mapping, without making a
     /// temporary copy of a large texture atlas.
     pub fn write_pair<T: bytemuck::Pod>(&self, data: &[T], tail: &[T]) -> Result<()> {
+        ensure!(
+            size_of_val(data).checked_add(size_of_val(tail)) == Some(self.size as usize),
+            "host write size"
+        );
+        self.write_start(data, tail)
+    }
+    /// Update CPU-owned rows only. A GPU-owned suffix must survive an
+    /// unrelated rigid pose change (including the last frame of a swing).
+    pub fn write_prefix<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
+        self.write_start(data, &[])
+    }
+    fn write_start<T: bytemuck::Pod>(&self, data: &[T], tail: &[T]) -> Result<()> {
         let bytes = bytemuck::cast_slice::<T, u8>(data);
         let end = bytemuck::cast_slice::<T, u8>(tail);
         ensure!(
-            self.host && bytes.len().checked_add(end.len()) == Some(self.size as usize),
+            self.host
+                && bytes
+                    .len()
+                    .checked_add(end.len())
+                    .is_some_and(|n| n <= self.size as usize),
             "host write size"
         );
         unsafe {

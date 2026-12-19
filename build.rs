@@ -11,6 +11,7 @@ fn main() {
         "air",
         "clouds",
         "cloud_shadow",
+        "breeze",
         "sr_input",
         "sr_display",
         "resolve",

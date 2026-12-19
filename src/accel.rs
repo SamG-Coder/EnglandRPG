@@ -3,6 +3,7 @@
 //! owns submission and retires the previous frame before recording again.
 mod deform;
 mod mask;
+mod meadow;
 mod opacity;
 
 use crate::{
@@ -284,7 +285,9 @@ pub struct World {
     top: Structure,
     bottom: Vec<Structure>,
     scratch: Scratch,
-    instances: Buffer,
+    pub instances: Buffer,
+    pub meadow: Buffer,
+    stems: Vec<meadow::Stem>,
     poses: Vec<Instance>,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
@@ -299,29 +302,55 @@ pub struct World {
 }
 
 impl World {
-    /// Check both host inputs to the most recent acceleration updates.
+    pub fn stem_count(&self) -> u32 {
+        self.stems.len() as u32
+    }
+
+    /// Compare the actual motion records and TLAS inputs, including
+    /// the GPU-owned suffix. No BLAS or instance metadata may change.
     pub fn check_instances(
         &self,
         stage: &str,
         current: &crate::motion::Pose,
         previous: &crate::motion::Pose,
+        pairs: impl ExactSizeIterator<Item = ([Mat4; 2], [Mat4; 2])>,
     ) -> Result<()> {
         let instances = self.instances.read::<Instance>()?;
         ensure!(
             current.transforms.len() == self.kinds.len()
                 && instances.len() == self.poses.len()
-                && instances
-                    .iter()
-                    .zip(&self.poses)
-                    .all(|(i, p)| i.rows == p.rows
-                        && i.blas == p.blas
-                        && i.triangle_and_mask == p.triangle_and_mask)
+                && pairs.len() == self.poses.len()
                 && instances
                     .iter()
                     .zip(&current.transforms)
                     .all(|(instance, m)| instance.rows == rows(*m)),
             "{stage} wrong TLAS input"
         );
+        let mut stems = self.stems.iter().peekable();
+        for (slot, ((instance, bind), (live, cpu))) in
+            instances.iter().zip(&self.poses).zip(pairs).enumerate()
+        {
+            ensure!(
+                instance.blas == bind.blas
+                    && instance.triangle_and_mask == bind.triangle_and_mask
+                    && instance.sbt_and_flags == bind.sbt_and_flags
+                    && instance.rows == rows(live[0]),
+                "{stage} mismatched ray input at {slot}"
+            );
+            if let Some(stem) = stems.next_if(|v| v.slot() == slot) {
+                ensure!(
+                    stem.accepts(cpu[0], live[0], current.wind)
+                        && stem.accepts(cpu[1], live[1], previous.wind),
+                    "{stage} displaced planting at {slot}"
+                );
+            } else {
+                ensure!(
+                    live == cpu && instance.rows == bind.rows,
+                    "{stage} wrong transform at {slot}"
+                );
+            }
+        }
+        ensure!(stems.next().is_none(), "{stage} incomplete planting");
         ensure!(
             self.deform
                 .as_ref()
@@ -369,6 +398,12 @@ impl World {
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
         let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
         drop(tables);
+        let stems = meadow::stems(s);
+        let empty = [meadow::Stem::zeroed()];
+        let meadow = stage.upload(
+            if stems.is_empty() { &empty } else { &stems[..] },
+            Usage::empty(),
+        )?;
         let deform = Deformer::new(g, &mut stage, s, &vertices)?;
         q.barrier(
             Stage::TRANSFER,
@@ -457,7 +492,12 @@ impl World {
                 });
             }
         }
-        let instances = Buffer::new(g, size_of_val(poses.as_slice()) as u64, input, true)?;
+        let instances = Buffer::new(
+            g,
+            size_of_val(poses.as_slice()) as u64,
+            input | Usage::STORAGE_BUFFER,
+            true,
+        )?;
         instances.write(&poses)?;
         ensure!(
             instances.address().is_multiple_of(16),
@@ -511,6 +551,7 @@ impl World {
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
             "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k==Kind::Foliage).count(),
             "instance_count":poses.len(),"hidden_templates":hidden,
+            "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
@@ -521,6 +562,8 @@ impl World {
             scratch,
             instances,
             poses,
+            meadow,
+            stems,
             kinds,
             deform,
             vertices,
@@ -577,14 +620,16 @@ impl World {
             }
         }
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
-        if !moved && animate.is_none() {
+        let sway = !self.stems.is_empty() && wind_time != previous_wind_time;
+        if !moved && !sway && animate.is_none() {
             return Ok(());
         }
         if moved {
             for (pose, m) in self.poses.iter_mut().zip(transforms) {
                 pose.rows = rows(*m);
             }
-            self.instances.write(&self.poses)?;
+            self.instances
+                .write_prefix(&self.poses[..transforms.len()])?;
         }
         let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
         q.barrier(
@@ -611,7 +656,7 @@ impl World {
                 moved = true;
             }
         }
-        if moved {
+        if moved || sway {
             Self::record_top(q, cmd, &self.top, &self.scratch, mode);
             self.updates[1] += 1;
         }

@@ -161,7 +161,8 @@ fn check_village_daylight() -> Result<()> {
         sample(&mut r, base.clone())? == first,
         "wind rewind failed to restore the original sky"
     );
-    super::super::ground_test::compare(&mut r, &scene, base)?;
+    super::super::ground_test::compare(&mut r, &scene, base.clone())?;
+    super::super::breeze_test::compare(&mut r, &scene, base)?;
     drop(r);
     drop(gpu);
     assert_eq!(crate::gpu::validation_errors(), 0);
