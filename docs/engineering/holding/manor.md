@@ -16,6 +16,14 @@ The two broad western doorways open from the working yard. Each faces a second o
 
 **C** The patched lower coat above the northern yard doorway, stained washes, sill repairs, door straps, exact wheel wear on the clay, straw bindings, scattered culms, loose grain and twelve sheaves are original staging. The surviving remains do not give the contents, crop variety, exact repair history or order of work in this building. Leaves are posed open. The stops are alternative construction states selected at export.
 
+## Preparing a small batch
+
+**E** Dyer’s discussion of small batches and Oswald’s reading of the two possible cross draughts inform the setting. The tools rely on comparisons. In [Medieval Morden, under “Threshing and winnowing”, notes 328–331](https://mertonhistoricalsociety.org.uk/medieval-morden-the-manorial-economy/), Peter Hopkins describes a wooden flail joined with leather. He cautions that the implement behind the account word *tribula* is ambiguous. He also records a 1346–47 payment for a withy basket for tossing grain. These are Surrey comparisons. [C. A. Morris, Wood and Woodworking in Anglo-Scandinavian and Medieval York, basketry discussion](https://collections.yorkarchaeologicaltrust.co.uk/files/original/74502/GB2837-PUB-AY-17-13_Wood-and-Woodworking-in-Anglo-Scandinavian-and-Medieval-York_C-A-Morris_web.pdf#page=216) distinguishes a fourteenth-century illustration of a flat-bottomed carrying basket with two handles from a later fifteenth-century example used in winnowing. The latter provides a comparison across time as well as place.
+
+**R** The spread ears point towards the harder southern working surface. Two more sheaves rest beside them, apart from the twelve stored in the other bays. A loosened binding lies near the cut heels. The staff and shorter beater fold beside the grain, leaving room for a worker to step in from the centre. Both lanes remain clear. The fan could be used after beating to toss a portion of grain in a draught.
+
+**C** The exact proportions, leather eyes folded over the shoulders and held with a narrow thong, transverse link, thirty-one stakes, weaving pattern, lower fan lip and lifted grips are a construction study. Remnant kernels and fragments of straw are staged for scale. No tool survives here to confirm this arrangement. These are static objects without use animations. Both eastern doorway states keep the same batch so their lighting and clearance can be compared.
+
 ## Geometry and lighting
 
 See the [roof and wall foot study](roofs.md) for the uneven outer coat, attached projecting stems and swept thresholds. The dressing and work floor are held constant between both eastern doorway arrangements.
@@ -28,7 +36,7 @@ The [W7 survey](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031
 | East pair when open | U −5.35 and +4.00 | 2.78 m | 2.613 m |
 | North end | V 0.00 | 1.44 m | 2.166 m |
 
-Use the same `blocked` value for `holding_manor_ground.apply(ground, blocked)` after the green, `holding_manor.make(ground, blocked)` after other house layers and `holding_manor.apertures(ground.manor, blocked)`. The latter returns world centres, horizontal half edges and vertical half heights. Sampling those rectangles leaves actual ray visibility to the path tracer. The 25 or 27 physical groups contain no emitters. Construction and work surfaces use the existing material pack. End grain, cut stalks, chalk, dark earth, iron, timber, plaster and laid straw keep distinct charts. The clay surface reaches roughly 1–2 cm above the base grade. Light, cast shadows and contact darkening remain dynamic.
+Use the same `blocked` value for `holding_manor_ground.apply(ground, blocked)` after the green, `holding_manor.make(ground, blocked)` after other house layers and `holding_manor.apertures(ground.manor, blocked)`. The latter returns world centres, horizontal half edges and vertical half heights. Sampling those rectangles leaves actual ray visibility to the path tracer. The 29 or 31 physical groups contain no emitters. Construction and work surfaces use the existing material pack. End grain, cut stalks, chalk, dark earth, iron, timber, plaster and laid straw keep distinct charts. The clay surface reaches roughly 1–2 cm above the base grade. Light, cast shadows and contact darkening remain dynamic.
 
 ## Checks
 
@@ -38,20 +46,22 @@ From the repository root, run both variants in memory.
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_manor_check.py
 ```
 
-Use `--east open` or `--east blocked` for an individual arrangement. The paired run also compares positions and surface colours across the 17 unchanged groups.
+Use `--east open` or `--east blocked` for an individual arrangement. The paired run also compares positions and surface colours across the 21 unchanged groups.
 
 | BlenderCLI measurement | Open | Blocked |
 | --- | ---: | ---: |
-| Groups | 25 | 27 |
-| Source vertices | 1,425,454 | 1,397,921 |
-| Vertices after chart splits | 1,640,851 | 1,613,921 |
-| Triangles | 2,789,324 | 2,734,354 |
-| Solids connected to grade | 15,153 | 15,125 |
-| Collision boxes | 536 | 552 |
+| Groups | 29 | 31 |
+| Source vertices | 1,551,042 | 1,523,509 |
+| Vertices after chart splits | 1,768,325 | 1,741,395 |
+| Triangles | 3,035,468 | 2,980,498 |
+| Solids connected to grade | 15,797 | 15,769 |
+| Collision boxes | 580 | 596 |
 | Aperture rays | 1,575 | 945 |
 | Wall rays | 13,570 | 14,458 |
 
-Both configurations passed 633 collision positions, 2,997 clearance rays, 8,692 upward roof rays, surface topology and positive volume checks. The crop includes duplicated cut rings for the stubble chart. The edge audit joins only exactly coincident positions there. The contact audit uses triangle overlap at 0.45 mm tolerance per object and a 1 mm contact allowance at grade. The chart test preserves each triangle position through the native seam hook, requires one material per triangle and measured a minimum absolute UV determinant of about 6.25 × 10⁻⁸ in both variants. It uses the physical chart sizes and substitute material addresses in memory. The shared village export separately checks actual sidecar offsets and texture data. These tests do not assess load capacity or historical authenticity.
+Both configurations passed 633 collision positions, 2,997 clearance rays, 8,692 upward roof rays, surface topology and positive volume checks. The crop and withies include duplicated rings where material charts change. The edge and volume audits join exactly coincident positions on those two groups. The contact audit uses triangle overlap at 0.45 mm tolerance per object and a 1 mm contact allowance at grade. The chart test preserves each triangle position through the native seam hook, requires one material per triangle and measured a minimum absolute UV determinant of about 4.44 × 10⁻⁸ in both variants. It uses the physical chart sizes and substitute material addresses in memory. The shared village export separately checks actual sidecar offsets and texture data. These tests do not assess load capacity or historical authenticity.
+
+The check reads [the native manor walks](../../../fixtures/holding/manor.json) and measures their horizontal distance to the barn collision boxes. Subtracting half a step from the minimum sampled distance bounds the whole segment, including gaps between samples. The open version passes all four paths with at least 0.608 m to the nearest box. The blocked version omits `paired_doors` and passes the other three paths with at least 0.440 m. Both exceed the 0.30 m body radius. These checks isolate this building. The native tests also include the surrounding settlement.
 
 ## Review views
 
@@ -66,3 +76,9 @@ Use world metres and horizontal field of view. Outside, add the listed eye heigh
 | Stored sheaves | −48.5713, 119.4281, 5.371 | −48.8588, 117.7313, 4.459 | 64° |
 | Beaten floor | −50.4337, 124.1050, 5.462 | −47.8483, 124.2888, 4.130 | 76° |
 | Grain and culms | −48.9622, 124.6366, 4.382 | −48.4636, 125.1414, 4.114 | 53° |
+| Batch from the centre | −48.0303, 126.302, 5.69 | −49.783, 126.8771, 4.232 | 81° |
+| Withy fan | −49.341, 128.3686, 4.702 | −50.0743, 128.4587, 4.147 | 62° |
+| Opened sheaf | −49.0316, 125.2196, 4.472 | −49.8114, 125.8035, 4.193 | 67° |
+| Folded staff | −48.8191, 126.6576, 4.363 | −49.0429, 127.1178, 4.146 | 61° |
+| Leather linkage | −48.8281, 126.8397, 4.279 | −49.0162, 126.994, 4.127 | 52° |
+| South lane | −49.0513, 124.5785, 5.394 | −49.899, 126.6973, 4.273 | 77° |

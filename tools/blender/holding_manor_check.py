@@ -1,5 +1,6 @@
 """BlenderCLI North Manor check for each eastern closure, entirely in memory."""
 import argparse
+import json
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
@@ -22,6 +23,32 @@ from holding_build_parts import SKINS
 from holding_east_check import supports, world
 from holding_ground import Ground
 from holding_yard_check import array
+
+
+CUTS=("Bound crop and cut ends","Withy winnowing fan")
+
+
+def fixture_routes(boxes,blocked):
+    """Conservative continuous clearance for the native walking fixture."""
+    fixture=Path(__file__).resolve().parents[2]/"fixtures"/"holding"/"manor.json"
+    paths=json.loads(fixture.read_text(encoding="utf-8"))
+    walls=np.asarray(boxes)
+    margins={}
+    for name,points in paths.items():
+        if blocked and name=="paired_doors":
+            continue
+        minimum=np.inf
+        for a,b in zip(points,points[1:]):
+            length=np.linalg.norm(np.subtract(b,a))
+            n=max(1,int(np.ceil(length/.036)))
+            p=np.linspace(a,b,n+1)[:,None,:]
+            # Distance to the closest box is 1-Lipschitz. Subtract half a
+            # step to cover every point between the sampled positions.
+            d=np.linalg.norm(p-np.clip(p,walls[:,:2],walls[:,2:]),axis=2)
+            minimum=min(minimum,d.min()-.5*length/n)
+        require(minimum>.30,f"insufficient fixture clearance on {name} at {minimum} m")
+        margins[name]=round(float(minimum),4)
+    return margins
 
 
 def routes(scene,site,boxes,blocked):
@@ -92,7 +119,7 @@ def enclosure(scene,site,blocked):
 
 
 def cut_ends(obj):
-    """Test exposed crop cut faces on both sides of the exact UV split."""
+    """Test exposed crop and withy cut faces on both sides of the exact UV split."""
     mesh=obj.data
     mesh.calc_loop_triangles()
     xyz=array(mesh.vertices,"co",3)
@@ -109,7 +136,7 @@ def cut_ends(obj):
     directed=edges[:,0]*len(points)+edges[:,1]
     reverse=edges[:,1]*len(points)+edges[:,0]
     require(np.array_equal(np.sort(directed),np.unique(reverse)),
-            obj.name+" open or non-manifold crop cut")
+            obj.name+" open or non-manifold cut")
     return len(xyz),len(tri)
 
 
@@ -170,14 +197,15 @@ def trial(base,blocked):
             "grading and building footprints differ")
     for o in scene.objects:
         require(o.get("holding_plot")==site.key,o.name+" missing plot")
-    sizes=[cut_ends(o) if o.name.endswith("Bound crop and cut ends") else topology(o)
+    sizes=[cut_ends(o) if o.name.endswith(CUTS) else topology(o)
            for o in scene.objects]
     n,m=np.sum(sizes,axis=0)
     print("Blocked" if blocked else "Open",len(scene.objects),"groups",n,"vertices",
           m,"triangles",len(boxes),"boxes",flush=True)
+    print("Fixture clearance",fixture_routes(boxes,blocked),flush=True)
     print("Access",routes(scene,site,boxes,blocked),flush=True)
     print("Cover",enclosure(scene,site,blocked),flush=True)
-    print("Linked solids",supports(scene,ground),flush=True)
+    print("Linked solids",supports(scene,ground,CUTS),flush=True)
     # A change of use at two doorways cannot change unrelated workmanship.
     unchanged={}
     for obj in scene.objects:

@@ -72,6 +72,7 @@ def make(ground,blocked=False):
     from holding_manor_wall import shell
     from holding_manor_roof import covering
     from holding_manor_work import work
+    from holding_manor_tools import prepare
     site=ground.manor
     if abs(ground.height(*site.centre[:2])-site.centre[2])>.002:
         raise ValueError("North Manor requires the graded barn floor")
@@ -84,6 +85,7 @@ def make(ground,blocked=False):
     shell(h)
     covering(h)
     work(h)
+    prepare(h)
     from holding_build_apron import house
     house(h)
     return h.finish()

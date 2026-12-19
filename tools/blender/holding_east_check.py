@@ -50,7 +50,7 @@ def routes(scene,site,boxes):
     return dict(counts)
 
 
-def supports(scene,ground):
+def supports(scene,ground,split_ends=()):
     """Recover the original solids and check each connection to the graded earth."""
     from mathutils.bvhtree import BVHTree
     pieces=[]
@@ -60,6 +60,14 @@ def supports(scene,ground):
         mesh.vertices.foreach_get("co",p.ravel())
         tri=np.empty((len(mesh.loop_triangles),3),np.int32)
         mesh.loop_triangles.foreach_get("vertices",tri.ravel())
+        if split_ends and obj.name.endswith(split_ends):
+            # Split cap rings carry an independent chart in Blender. Weld
+            # coincident positions in this audit only, preserving the order
+            # of the original disconnected solids for the volume test.
+            _,first,inverse=np.unique(p,axis=0,return_index=True,return_inverse=True)
+            order=np.argsort(first)
+            p=p[first[order]]
+            tri=np.argsort(order)[inverse.ravel()[tri]]
         # Each appended solid is contiguous before the native chart pass.
         first,last=tri.min(1),tri.max(1)
         boundaries=np.bincount(first,minlength=len(p))-np.bincount(last,minlength=len(p))
