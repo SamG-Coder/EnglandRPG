@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from check_room import ROOT, Y, check, l2
+from check_room import ROOT, Y, check, l2, opaque_response
 
 
 FIXTURE = ROOT / "fixtures/optics/mirror.json"
@@ -148,6 +148,7 @@ def soft_edge(row, label, mask, residual):
 def timeline(analysis, reference, output):
     geometry()
     a, b = report(analysis, "Analysis"), report(reference, "Reference")
+    response = opaque_response(a, b)
     w = a["width"]
     route = json.loads(FIXTURE.with_name("mirror-route.json").read_text())
     times = [row["time"]["rigid"] for row in route]
@@ -226,6 +227,8 @@ def timeline(analysis, reference, output):
                   moving_median_lag_px=float(np.median([r["lag_px"] for r in moving])),
                   moving_p95_motion_rmse=float(np.quantile([r["motion_rmse"] for r in moving], .95)),
                   max_frame_l2=max(r["filtered_l2"] for r in rows))
+    if response is not None:
+        result["opaque_response"] = response
     encoded = json.dumps(result, indent=2, allow_nan=False)
     output.with_suffix(".json").write_text(encoded+"\n", encoding="utf8")
     print(encoded)

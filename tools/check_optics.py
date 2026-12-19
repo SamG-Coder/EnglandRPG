@@ -14,7 +14,7 @@ import subprocess
 
 import numpy as np
 
-from check_room import ROOT, Y, check, l2, load_pfm
+from check_room import ROOT, Y, check, l2, load_pfm, opaque_response
 import check_optics_mirror as mirror
 
 
@@ -315,7 +315,7 @@ def capture(args, prefix, p, samples, depth=16, seed=1):
     return raw, profile
 
 
-def repeat_glass(args, temp, scene):
+def repeat_glass(args, temp, scene, sources):
     # Keep samples and seed fixed for the native depth test. Also check
     # a new pair with more samples and a different seed for each estimator.
     repeat = temp / "repeat"
@@ -325,9 +325,10 @@ def repeat_glass(args, temp, scene):
     # The native sequence adds the seed to each path index. Separate the
     # two ranges by more than the longer sample count.
     seed = 90017
-    alternate, _ = capture(args, repeat/"glass-n050-same", 50, 4096, 16, seed)
-    deep, _ = capture(args, repeat/"glass-n050-deep", 50, 4096, 24, seed)
-    new, _ = capture(args, repeat/"glass-n050", 50, 8192, 24, seed)
+    alternate, a = capture(args, repeat/"glass-n050-same", 50, 4096, 16, seed)
+    deep, b = capture(args, repeat/"glass-n050-deep", 50, 4096, 24, seed)
+    new, c = capture(args, repeat/"glass-n050", 50, 8192, 24, seed)
+    sources.extend((a, b, c))
     new_ref = load_pfm(repeat/"glass-p050.pfm")
     eye, rays = lens(scene, .5, len(new))
     check(l2(deep, alternate) < .003, "native depth sensitivity")
@@ -347,12 +348,14 @@ def run(args):
     fixture = FIXTURES / (name+".json")
     scene = prepare(args, temp, samples, phases)
 
+    sources = []
     report = dict(case=name, resolution=width, samples=samples, seed_native=1,
                   seed_cycles=37, payload=digest(fixture.with_suffix(".bin")), views={})
     for p in phases:
         tag = f"{name}-n{p:03d}"
         prefix = temp / tag
         raw, profile = capture(args, prefix, p, samples)
+        sources.append(profile)
         reference_file = temp / f"{name}-p{p:03d}.pfm"
         ref = load_pfm(reference_file)
         eye, rays = lens(scene, p/100, width)
@@ -382,12 +385,13 @@ def run(args):
         report["views"][p] = {**result, **detail}
         print(f"{name} phase {p/100:.2f}, frame relative L2 {error:.4%}")
     if args.repeat:
-        report["repeat"] = repeat_glass(args, temp, scene)
+        report["repeat"] = repeat_glass(args, temp, scene, sources)
     if name == "sheet":
         ratio = np.array(report["views"][100]["native"])/report["views"][0]["native"]
         exact_pair(ratio, .34/.66, .005, "back/front ratio")
         report["transmitted_over_reflected"] = ratio.tolist()
-        edge, _ = capture(args, temp/"sheet-edge", 50, 64)
+        edge, profile = capture(args, temp/"sheet-edge", 50, 64)
+        sources.append(profile)
         check(edge.max() == 0., "edge-on tissue covers nonzero projected area")
         report["edge_on_native_peak"] = float(edge.max())
     if name == "furnace":
@@ -396,6 +400,9 @@ def run(args):
         check(b.min() > 0 and b.max() < 1.01, "hemispherical energy bound")
         report["analytic_white_furnace"] = b.tolist()
         report["quadrature_change"] = float(np.max(np.abs(a-b)))
+    response = opaque_response(*sources)
+    if response is not None:
+        report["opaque_response"] = response
     (temp / (name + "-check.json")).write_text(
         json.dumps(report, indent=2, allow_nan=False)+"\n", encoding="utf8")
 

@@ -8,8 +8,9 @@ import subprocess
 
 import numpy as np
 
+from check_rounded import counts as room_counts
 from blender.aperture_views import GRAIN
-from check_room import Y, check, l2, load_pfm
+from check_room import Y, check, l2, load_pfm, opaque_response
 
 # Additional packed Cycles renders. Reproduction steps in
 # docs/engineering/grain/crosscheck.md. PFMs themselves carry no sample counts.
@@ -46,15 +47,17 @@ def norm(x):
     return x / np.linalg.norm(x)
 
 
-def native(folder, pose, seed, count):
+def native(folder, pose, seed, count, model):
+    vertices, triangles = room_counts(model)
     name, size, _, ev, phase, eye, aim, fov = pose
     prefix = folder/("grain-"+name)
     m = json.loads(prefix.with_suffix(".json").read_text(encoding="utf8"))
     check(m['samples'] == count > 0 and m['seed'] == seed >= 0 and seed+count <= 2**32
           and m["width"] == m["height"] == size and m["batch"] == 8
           and Path(m["scene"].replace("\\", "/")).name == "grain.json"
-          and not m.get("elder") and m["as"]["triangles"] == 667788
-          and m["as"]["vertices"] == 345393 and m["as"]["blas_count"] == 19
+          and Path(m["scene"].replace("\\", "/")).resolve() == model.resolve()
+          and not m.get("elder") and m["as"]["triangles"] == triangles
+          and m["as"]["vertices"] == vertices and m["as"]["blas_count"] == 19
           and m["max_vertices"] == 18 and m["power"] == 1 and m["validation"]
           and m["primary_nee"] == m["bounce_nee"] == 1 and m["portal"]
           and not m["preview_filter"] and not m["reinhard"]
@@ -69,7 +72,7 @@ def native(folder, pose, seed, count):
     check(rgb.shape == (size, size, 3)
           and np.allclose(rgb.mean((0, 1)), m["mean_rgb"], rtol=1.e-10, atol=1.e-12),
           f"{path} does not match metadata")
-    return rgb, digest(path), (m["device"], m["driver_raw"])
+    return rgb, digest(path), (m["device"], m["driver_raw"]), opaque_response(m)
 
 
 def stats(a, ref, mask):
@@ -190,8 +193,47 @@ def panel_segments(q, t, ids, upright, panel, size):
     return rays, visible, omit
 
 
-def rear_witness(model, header):
+def smooth(a, b, value):
+    t = np.clip((value-a)/(b-a), 0., 1.)
+    return t*t*(3.-2.*t)
+
+
+def projected_response(ng, n, wo, wi, rho, spec, roughness):
+    """Return diffuse RGB and a white GGX term, both with incident cosine."""
+    zi, zo = wi @ ng, wo @ ng
+    check(zo > 0., "eye below witness")
+    t = n-(n @ ng)*ng
+    amp = np.clip(1./max(rho.max(), 1.e-6)-1., 0., .75)
+
+    def factor(w, z):
+        if amp == 0.:
+            return 1.
+        v = w @ t
+        return 1.+v/np.sqrt((v/amp)**2+z*z+.16**2)
+
+    response = .5+.5*factor(wi, zi)*factor(wo, zo)
+    diffuse = (1.-spec)*(response*np.maximum(zi, 0.))[:, None]*rho/np.pi
+    # Compute the symmetric BRDF directly. Rejected directions contribute
+    # zero even in the diagnostic that omits the upright as a blocker.
+    m = norm(n+smooth(.48, .67, roughness)*(ng-n))
+    ci, co = wi @ m, wo @ m
+    glossy = np.zeros_like(zi)
+    keep = (zi > 0.) & (ci > 0.) & (co > 0.)
+    if keep.any():
+        h = wi[keep]+wo
+        nh = np.clip((h @ m)/np.linalg.norm(h, axis=1), 0., 1.)
+        alpha2 = max(.01, roughness**2)**2
+        dist = alpha2/(np.pi*(1.-(1.-alpha2)*nh**2)**2)
+        z, c = zi[keep], ci[keep]
+        gi = np.sqrt(alpha2+(1.-alpha2)*c*c)
+        go = np.sqrt(alpha2+(1.-alpha2)*co*co)
+        glossy[keep] = spec*.5*dist*np.minimum(c, z*co/zo)/(co*gi+c*go)
+    return diffuse, glossy
+
+
+def rear_witness(model, header, response=None):
     """Single first-bounce witness at (421, 210). No indirect transport or pixel integration."""
+    check(response in (None, "projected_v1"), "unknown opaque response")
     v, t, ids, parts, light, eye, d = rear_scene(model, header)
     center, u, w, power = light
     # The emitter is behind the wall. It is the endpoint of panel segments.
@@ -223,13 +265,18 @@ def rear_witness(model, header):
     pigment, bump, orm = np.einsum("ijk,j->ik", tex, mix)
     delta = np.array([b-a, c-a])
     du, dv = np.linalg.solve(delta[:, 12:14], delta[:, :3])
+    if response is not None:
+        n = norm(ng+smooth(.15, .35, n @ ng)*(n-ng))
     tangent = norm(du-n*(du @ n))
     bitangent = np.cross(n, tangent)
     tx, ty, tz = 2*bump-1
     mapped = norm(tx*tangent+ty*np.sign(bitangent @ dv)*bitangent+tz*n)
+    if response is not None:
+        mapped = norm(n+smooth(.15, .35, mapped @ ng)*(mapped-n))
     co = mapped @ -d
-    check(mapped @ ng > .15 and co > .01 and (d+2*co*mapped) @ ng > .01,
-          "witness requires a different normal treatment")
+    if response is None:
+        check(mapped @ ng > .15 and co > .01 and (d+2*co*mapped) @ ng > .01,
+              "witness requires a different normal treatment")
     valid = np.arange(len(t)) != k
     rows = {}
     for size in (256, 512):
@@ -237,16 +284,20 @@ def rear_witness(model, header):
                                              (center-hit[:3], u, w), size)
         distances = np.linalg.norm(rays, axis=1)
         wi = rays/distances[:, None]
-        half = wi-d
-        half /= np.linalg.norm(half, axis=1, keepdims=True)
-        ci = wi @ mapped
-        check(np.all(ci > 0) and np.all(wi @ n > 0), "witness crosses shading horizon")
-        alpha2 = (hit[3]*orm[1])**4
-        density = alpha2/(np.pi*(1+(alpha2-1)*(half @ mapped)**2)**2)
-        gi, go = (2*z/(z+np.sqrt(alpha2+(1-alpha2)*z*z)) for z in (ci, co))
-        smith = gi*go/(gi+go-gi*go)
-        diffuse = (1-hit[7])*ci[:, None]*(hit[8:11]*pigment)/np.pi
-        glossy = hit[7]*density*smith/(4*co)
+        if response is not None:
+            diffuse, glossy = projected_response(
+                ng, mapped, -d, wi, np.minimum(1., hit[8:11]*pigment), hit[7], hit[3]*orm[1])
+        else:
+            half = wi-d
+            half /= np.linalg.norm(half, axis=1, keepdims=True)
+            ci = wi @ mapped
+            check(np.all(ci > 0) and np.all(wi @ n > 0), "witness crosses shading horizon")
+            alpha2 = (hit[3]*orm[1])**4
+            density = alpha2/(np.pi*(1+(alpha2-1)*(half @ mapped)**2)**2)
+            gi, go = (2*z/(z+np.sqrt(alpha2+(1-alpha2)*z*z)) for z in (ci, co))
+            smith = gi*go/(gi+go-gi*go)
+            diffuse = (1-hit[7])*ci[:, None]*(hit[8:11]*pigment)/np.pi
+            glossy = hit[7]*density*smith/(4*co)
         weight = 4*u[0]*w[2]*wi[:, 1]/(size**2*distances**2)
         y = weight*((diffuse+glossy[:, None])*power @ Y)
         front = wi @ ng > 0
@@ -280,7 +331,7 @@ def controls(folder, tags, now, ref, shade):
 def measure(args):
     model = args.source/"grain.json"
     header = json.loads(model.read_text(encoding="utf8"))
-    check(header.get("maps") and header["triangles"] == 667788, "expected mapped aperture")
+    check(header.get("maps") and (header["vertices"], header["triangles"]) == room_counts(model), "expected mapped aperture")
     check(args.out.resolve() != args.source.resolve(), "keep the Cycles films separate")
     inputs = {s: digest(model.with_suffix(s)) for s in ('.bin', '.maps', '.json')}
     report = {"inputs": inputs, "seed": args.seed, "depth": 18, "frames": {}}
@@ -307,7 +358,11 @@ def measure(args):
                             "--batch", "8", "--validate", "--width", str(size), "--phase", str(phase),
                             "--samples", str(count), "--seed", str(args.seed), "--exposure", str(ev),
                             *extra], check=True, stdout=subprocess.PIPE)
-        a, sha, adapter = native(args.out, pose, args.seed, count)
+        a, sha, adapter, response = native(args.out, pose, args.seed, count, model)
+        if report["frames"]:
+            check(response == opaque_response(report), f"{name} changed opaque response")
+        elif response is not None:
+            report["opaque_response"] = response
         check(device in (None, adapter), "device or driver changed between views")
         device = adapter
         shade = ref.max(axis=2) < 1
@@ -318,7 +373,8 @@ def measure(args):
             first = entry["samples"]
             check(base["seed"]+first <= args.seed or args.seed+count <= base["seed"],
                   f"{name} overlapping native seeds")
-            old, old_sha, previous_device = native(args.compare, pose, base["seed"], first)
+            old, old_sha, previous_device, old_response = native(args.compare, pose, base["seed"], first, model)
+            check(old_response == opaque_response(base) == response, f"{name} mixed opaque responses")
             check(sha != old_sha and old_sha == entry["native"] and entry["reference"] == frame["reference"]
                   and previous_device == adapter, f"{name} changed film or adapter")
             frame["base"] = dict(samples=first, native=old_sha, **stats(old, ref, shade))
@@ -335,7 +391,7 @@ def measure(args):
                                           ("repeat", second)]}
         if args.upright_controls and name == "rear":
             frame["controls"] = controls(args.source, args.upright_controls, a, ref, shade)
-            frame["witness"] = rear_witness(model, header)
+            frame["witness"] = rear_witness(model, header, response)
         report["frames"][name] = frame
         if not args.stdout:
             print(f"{name:6} frame {frame['frame_l2']:.3%}, shaded {frame['shade_l2']:.3%}, "

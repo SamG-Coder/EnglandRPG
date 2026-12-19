@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from check_room import check, l2, load_pfm
+from check_room import check, l2, load_pfm, opaque_response
 
 
 def measure(root):
@@ -48,6 +48,7 @@ def compare(root):
         results[tag] = {"frame_l2": err, "difference_mean": (raw-ref).mean((0, 1)).tolist(),
                         "native": {k: v for k, v in report.items() if k != "scene"}}
         check(err < (.05 if tag == "J01" else .09), "check the pair visually for drift")
+    opaque_response(*(row["native"] for row in results.values()))
     return results
 
 

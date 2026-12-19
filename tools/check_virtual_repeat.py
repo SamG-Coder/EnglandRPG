@@ -7,7 +7,7 @@ import subprocess
 
 import numpy as np
 
-from check_room import ROOT, Y, check, l2
+from check_room import ROOT, Y, check, l2, opaque_response
 from check_virtual import CUT, FIXTURES, JUMP, RADIUS, Film, lens, parts, refracted, route, verify
 
 FRAMES = (7, 31, 55, JUMP-1, JUMP, CUT)
@@ -17,6 +17,7 @@ def compare(folder, label, control, high):
     data = Film(folder/label, "Analysis")
     scene, _ = parts('glass')
     steps = route("glass")
+    opaque_response(data.report, control.report, high.report)
     verify(data, control, "glass", scene, steps)
     check(len(high.frames) == len(FRAMES)
           and high.w == high.h == data.w == 192

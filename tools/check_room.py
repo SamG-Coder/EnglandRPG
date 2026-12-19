@@ -44,6 +44,15 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
+def opaque_response(first, *others):
+    """All native films must use one supported response. Older captures lack the tag."""
+    for record in (first, *others):
+        if "opaque_response" in record:
+            check(record["opaque_response"] == "projected_v1", "unknown opaque response")
+        check(record.get("opaque_response") == first.get("opaque_response"), "mixed opaque responses")
+    return first.get("opaque_response")
+
+
 def mean(a,rect):
     x,y,w,h=rect
     return a[y:y+h,x:x+w].mean((0,1))
@@ -105,6 +114,7 @@ def main():
         check(abs(delta)<.03 and abs(repeat)<.03,"region mismatch: "+name)
         print(name,"delta %.3f%%, repeat %.3f%%"%(100*delta,100*repeat))
     check(table["occluded"]["native"][1]>.01,"missing indirect light")
+    opaque_response(*(entry["profile"] for entry in results.values()))
     result={"reference_sha256":hashes,"regions":table,"runs":results}
     (args.out/"comparison.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf8")
 

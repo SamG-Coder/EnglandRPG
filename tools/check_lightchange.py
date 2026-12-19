@@ -14,6 +14,7 @@ import subprocess
 import numpy as np
 
 from check_motion import Film, Y, require
+from check_room import opaque_response
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = ROOT / "fixtures/slit/slit.json"
@@ -229,9 +230,12 @@ def stream_means(film):
 
 
 def references(path, shape):
-    values = [stream_means(read(path/f'ref{seed}', STATES, seed, CAP)) for seed in REF_SEEDS]
+    refs = [read(path/f'ref{seed}', STATES, seed, CAP) for seed in REF_SEEDS]
     instant = [STEPS[i] for i in DIRECT]
-    direct = stream_means(read(path/'direct', instant, DIRECT_SEED, 1))
+    probe = read(path/'direct', instant, DIRECT_SEED, 1)
+    opaque_response(probe.report, *(f.report for f in refs))
+    values = [stream_means(f) for f in refs]
+    direct = stream_means(probe)
     tests = []
     for i, step, y in zip(DIRECT, instant, direct):
         coarse = quadrature(SCENE_DATA, shape, step, 96)
@@ -250,7 +254,7 @@ def references(path, shape):
             at_step = film[STATES.index(STEPS[i])]
             require(np.allclose(at_step, unit_frame*STEPS[i]['gain'], rtol=1e-5, atol=0.),
                     'source power check failed')
-    return mean, noise, tests, float(abs(gap).max())
+    return mean, noise, tests, float(abs(gap).max()), probe.report
 
 
 def quarter_band(error, level):
@@ -385,11 +389,12 @@ def main():
         require(digest(args.exe) == build['sha256'], 'build changed during replay')
     build, ref_build = [json.loads((p/'build.json').read_text()) for p in (path, ref)]
     require(build['scene_sha256'] == ref_build['scene_sha256'] == hashes, 'scene changed')
-    target, uncertainty, direct, reference_gap = references(ref, shape)
+    target, uncertainty, direct, reference_gap, control = references(ref, shape)
     runs = []
     raw_hash = sha256()
     for seed in LIVE_SEEDS:
         film = read(path/f'live{seed}', steps, seed, CAP, args.nee)
+        opaque_response(film.report, control)
         runs.append(measure(film, target, uncertainty, steps, raw_hash))
     with (path/'timeline.csv').open('w', newline='', encoding='utf8') as fp:
         output = csv.DictWriter(fp, fieldnames=list(runs[0][0]), lineterminator='\n')
@@ -410,6 +415,8 @@ def main():
                    max_reference_mean_gap=reference_gap,
                    direct_seed=DIRECT_SEED, dark_floor=FLOOR, swept_margins_m=margins,
                    direct=direct, holds=holds, sweeps=sweeps, band=band, checks=checks)
+    if "opaque_response" in control:
+        summary["opaque_response"] = control["opaque_response"]
     (path/'summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False)+'\n',
                                      encoding='utf8')
     for name, r in holds.items():
