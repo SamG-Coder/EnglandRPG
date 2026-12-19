@@ -202,7 +202,13 @@ def sew():
     lift=.00143+.00246*ramp(np.arange(len(r)),12.,15.)
     path=sample(mid_t+r[:,None]*t,mid_a+r[:,None]*a,lift[:,None])
     shade=.923+.096*cos(12.*r[:,None]+23.*t)+.114*sin(9.*a)+.11*r[:,None]
-    g.grid(path,colour((.109,.056,.033),shade),.016,.802,around=True,caps=True)
+    # The construction rings are not the weave. Carry the offcut's two
+    # straight yarn directions across the fold and the turned-under edges.
+    r_uv=r.copy()
+    r_uv[14]=1.008
+    uv=np.stack((a*.283,t*.362),axis=-1)*r_uv[:,None,None]
+    g.grid(path,colour((.109,.056,.033),shade),.016,.802,around=True,caps=True,uv=uv)
+    g.charts[-1][-2:,:2]=uv[[0,-1]].mean(axis=1)
     # Catch the offcut and underlying fabric on both sides of each edge.
     for i in range(2):
         u=(a+(np.roll(a,-1)-a)*i*.5)[:,None]

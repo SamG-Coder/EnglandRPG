@@ -10,7 +10,7 @@ The two pegs are on the north face of the room opposite the door, at the exposed
 
 **E** [A summary of London hood 247](https://lib.utulsa.edu/speccoll/marccarlson/cloth/londhd1b.html), citing Crowfoot, Pritchard and Staniland, describes two triangular inserts in a late fourteenth-century tabby-woven example. [London Museum 88.461/2](https://www.londonmuseum.org.uk/collections/v/object-31244/belt/) records a fragmentary fourteenth-century leather belt with a buckle and plate, with a low catalogue quality rating. These are urban construction comparisons. The original patterns and dimensions of the household items remain uncertain.
 
-**R** A short shoulder cape opens below a narrower hood. The angular side seams mark two gores. The face and lower openings remain open through the doubled mesh. A small separate offcut crosses a worn area, with individual stitches passing through the cloth. The weave uses the village’s faded wool twill. The belt has six through-holes, one elongated, a folded plate with a slot for the tongue, a single frame, axle and two rivets. Two wooden pins fix a short rail to the blade at a nominal height of 1.64 m.
+**R** A short shoulder cape opens below a narrower hood. The angular side seams mark two gores. The face and lower openings remain open through the doubled mesh. A separate offcut crosses a worn area, with individual stitches passing through the cloth. Its weave follows the patch’s two cut axes across the fold. The weave uses the village’s faded wool twill. The belt has six through-holes, one elongated, a folded plate with a slot for the tongue, a single frame, axle and two rivets. Two wooden pins fix a short rail to the blade at a nominal height of 1.64 m.
 
 **C** The rail, peg positions, folds, soft red, contrasting patch, exact cut, tin-coloured highlights on the metal surface and ownership are creative choices. The active palette uses timber, transverse grain, faded wool, wool, linen, hide and metal from the common material set. A reddish appearance does not identify a dye, garment price or legal status. The hooks and clothes are stationary. The reach study has no dressing animation or pickup interaction.
 
@@ -28,7 +28,7 @@ The test assembles the original H01 house, the furnishings and the bread equipme
 | --- | ---: |
 | Mesh groups | 5 |
 | Source vertices | 93,617 |
-| Vertices after native chart splits | 95,315 |
+| Vertices after native chart splits | 95,104 |
 | Triangles | 185,722 |
 | Minimum absolute chart determinant | 8.52 × 10⁻⁹ m² |
 | Clearance from the new box to the established walks | 2.453 m or more |
