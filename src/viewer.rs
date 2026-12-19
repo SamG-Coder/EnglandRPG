@@ -1,5 +1,6 @@
 use super::*;
 use glam::Vec3;
+use motion::Time;
 use present::Chain;
 use std::collections::HashSet;
 use winit::{
@@ -11,6 +12,57 @@ use winit::{
     window::{Window, WindowId},
 };
 
+/// Smooth the turnaround of the authored moves. Wind has a continuous clock
+/// in seconds. Each switch pauses its own channel without seeking the others.
+struct Playback {
+    phase: [f64; 3],
+    wind: f64,
+    running: bool,
+    follow: bool,
+    light: bool,
+    hinge: bool,
+    breeze: bool,
+    blackout: bool,
+}
+impl Playback {
+    fn new(o: &Options) -> Self {
+        let time = o.time;
+        Self {
+            phase: [time.camera, time.light, time.rigid].map(|x| (1. - 2. * f64::from(x)).acos()),
+            wind: f64::from(time.wind),
+            running: o.animate,
+            follow: o.walk,
+            light: true,
+            hinge: true,
+            breeze: true,
+            blackout: false,
+        }
+    }
+    fn advance(&mut self, dt: f32) -> Time {
+        if self.running {
+            for (p, active) in self
+                .phase
+                .iter_mut()
+                .zip([self.follow, self.light, self.hinge])
+            {
+                if active {
+                    *p += f64::from(dt) * std::f64::consts::PI / 4.;
+                }
+            }
+            if self.breeze {
+                self.wind = (self.wind + f64::from(dt)) % 86400.;
+            }
+        }
+        let [camera, light, rigid] = self.phase.map(|p| ((1. - p.cos()) * 0.5) as f32);
+        Time {
+            camera,
+            light,
+            rigid,
+            wind: self.wind as f32,
+        }
+    }
+}
+
 struct Live {
     renderer: Renderer,
     chain: Chain,
@@ -21,6 +73,8 @@ struct Live {
     clock: Instant,
     frames: u32,
     dirty: bool,
+    playback: Playback,
+    home: scene::Camera,
 }
 fn look(r: &mut Renderer, dx: f32, dy: f32) {
     let v = r.camera.forward;
@@ -57,6 +111,7 @@ impl Live {
         if let Some(camera) = o.camera {
             pose.camera = camera;
         }
+        let home = pose.camera;
         renderer.set_pose(pose);
         Ok(Self {
             renderer,
@@ -68,27 +123,82 @@ impl Live {
             clock: Instant::now(),
             frames: 0,
             dirty: false,
+            playback: Playback::new(o),
+            home,
         })
     }
-    fn draw(&mut self, o: &Options) -> Result<bool> {
+    fn press(&mut self, k: K, o: &Options) {
+        let r = &mut self.renderer;
+        let p = &mut self.playback;
+        let s = &mut r.settings;
+        match k {
+            K::Space => p.running = !p.running,
+            K::KeyP => {
+                p.follow = !p.follow;
+                if p.follow {
+                    p.running = true;
+                    r.cut();
+                }
+            }
+            K::KeyL => p.light = !p.light,
+            K::KeyG => p.hinge = !p.hinge,
+            K::KeyB => p.breeze = !p.breeze,
+            K::KeyO => p.blackout = !p.blackout,
+            K::KeyF if s.temporal => s.debug_view = (s.debug_view + 1) % 3,
+            K::KeyF => s.filter = !s.filter,
+            K::KeyT if s.temporal => {
+                s.debug_view = match s.debug_view {
+                    3 => 4,
+                    4 => 0,
+                    _ => 3,
+                };
+            }
+            K::KeyR => {
+                r.camera = self.home;
+                *p = Playback::new(o);
+                r.cut();
+            }
+            K::BracketLeft => s.exposure = (s.exposure - 0.5).max(-16.),
+            K::BracketRight => s.exposure = (s.exposure + 0.5).min(16.),
+            _ => {}
+        }
+    }
+    fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
         let r = &mut self.renderer;
         if self.dirty {
             let size = self.window.inner_size();
             if size.width == 0 || size.height == 0 {
                 return Ok(false);
             }
-            self.chain = Chain::new(&r.g, size.width, size.height)?;
+            self.chain.resize(size.width, size.height)?;
             r.resize(self.chain.extent.width, self.chain.extent.height)?;
             r.settings.bgra = self.chain.bgra;
             self.dirty = false;
         }
-        let dt = self.clock.elapsed().as_secs_f32().min(0.05);
+        let dt = if o.smoke > 0 {
+            1. / 60.
+        } else {
+            self.clock.elapsed().as_secs_f32().min(0.05)
+        };
         self.clock = Instant::now();
+        if !self.chain.acquire()? {
+            self.dirty = true;
+            return Ok(false);
+        }
+        let mut pose = scene.pose(self.playback.advance(dt))?;
+        if !self.playback.follow {
+            pose.camera = r.camera;
+        }
+        if self.playback.blackout {
+            pose.light[3] = glam::Vec4::ZERO;
+        }
+        r.set_pose(pose);
         let axis =
             |a, b| self.held.contains(&a) as i32 as f32 - self.held.contains(&b) as i32 as f32;
         let turn = axis(K::ArrowRight, K::ArrowLeft);
         let tilt = axis(K::ArrowUp, K::ArrowDown);
         if turn != 0. || tilt != 0. {
+            self.playback.follow = false;
             look(r, turn * dt, tilt * dt);
         }
         let fwd = r.camera.forward;
@@ -96,6 +206,7 @@ impl Live {
             + fwd.cross(Vec3::Z).normalize() * axis(K::KeyD, K::KeyA)
             + Vec3::Z * axis(K::KeyE, K::KeyQ);
         if movement.length_squared() > 0. {
+            self.playback.follow = false;
             r.camera.eye += movement.normalize()
                 * dt
                 * if self.held.contains(&K::ShiftLeft) {
@@ -105,23 +216,39 @@ impl Live {
                 };
             r.samples = 0;
         }
-        if o.smoke > 0 && self.frames == 2 {
-            look(r, 0.05, 0.);
-        }
-        if !self.chain.acquire()? {
-            self.dirty = true;
-            return Ok(false);
-        }
         let times = r.render(1, true, Some(&mut self.chain))?;
         self.dirty = !self.chain.present()?;
         if self.frames.is_multiple_of(15) {
-            self.window.set_title(&format!("EnglandRPG   |   {} × {}   |   1 spp, {} accumulated   |   {:.2} ms trace   |   filter {}   |   EV {:+.1}",
-                self.chain.extent.width,self.chain.extent.height,r.samples,times[0],r.settings.filter,r.settings.exposure));
+            let view = if r.settings.temporal {
+                ["reconstructed", "one path", "spatial", "age", "motion"]
+                    [r.settings.debug_view as usize]
+            } else if r.settings.filter {
+                "spatial mean"
+            } else {
+                "raw mean"
+            };
+            let p = &self.playback;
+            let playback = if !p.running {
+                "paused"
+            } else if p.follow {
+                "walk"
+            } else {
+                "free"
+            };
+            let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
+            self.window.set_title(&format!("EnglandRPG    |    {} × {}    |    {playback}    |    {view}    |    {:.2} ms GPU    |    EV {:+.1}    |    Space  pause     P  walk     F  compare",
+                self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;
         if o.smoke > 0 && self.frames == o.smoke {
             let c = r.capture()?;
-            ensure!(c.rgb.iter().any(|v| v[0] > 0.), "empty viewer");
+            ensure!(
+                c.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.),
+                "invalid viewer capture"
+            );
+            if o.settings.power > 0. && !self.playback.blackout {
+                ensure!(c.rgb.iter().any(|v| v[0] > 0.), "empty viewer");
+            }
             println!(
                 "Presented {} native frames, {} samples after reset, last GPU ms {:?}",
                 self.frames, r.samples, times
@@ -147,7 +274,16 @@ impl ApplicationHandler for App {
                     let frames = self.o.smoke;
                     let result = (|| -> Result<()> {
                         for _ in 0..frames.saturating_add(8) {
-                            if live.draw(&self.o)? {
+                            if live.frames == 2 {
+                                live.held.extend([K::KeyD, K::ArrowRight]);
+                            } else if live.frames == 4 {
+                                live.held.clear();
+                            } else if live.frames == 7 {
+                                live.dirty = true;
+                            } else if live.frames == 9 {
+                                live.press(K::KeyR, &self.o);
+                            }
+                            if live.draw(&self.o, &self.scene)? {
                                 return Ok(());
                             }
                         }
@@ -185,20 +321,14 @@ impl ApplicationHandler for App {
                 if !l.held.insert(k) {
                     return;
                 }
-                let r = &mut l.renderer;
-                match k {
-                    K::Escape => el.exit(),
-                    K::KeyF => r.settings.filter = !r.settings.filter,
-                    K::KeyR => {
-                        r.camera = self.scene.camera;
-                        r.samples = 0;
-                    }
-                    K::BracketLeft => r.settings.exposure = (r.settings.exposure - 0.5).max(-16.),
-                    K::BracketRight => r.settings.exposure = (r.settings.exposure + 0.5).min(16.),
-                    _ => {}
+                if k == K::Escape {
+                    el.exit();
+                } else {
+                    l.press(k, &self.o);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                l.playback.follow = false;
                 let steps = match delta {
                     MouseScrollDelta::LineDelta(_, lines) => lines,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
@@ -217,6 +347,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } if l.drag => {
                 if let Some((x, y)) = l.last {
+                    l.playback.follow = false;
                     look(
                         &mut l.renderer,
                         (position.x - x) as f32 * 0.003,
@@ -225,7 +356,7 @@ impl ApplicationHandler for App {
                 }
                 l.last = Some((position.x, position.y));
             }
-            WindowEvent::RedrawRequested => match l.draw(&self.o) {
+            WindowEvent::RedrawRequested => match l.draw(&self.o, &self.scene) {
                 Ok(true) => el.exit(),
                 Ok(false) => {}
                 Err(e) => {
@@ -257,4 +388,37 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
         return Err(e);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pause_takeover_and_return() {
+        let o = Options::parse(["a", "--walk"].map(str::to_string).into_iter()).unwrap();
+        let mut p = Playback::new(&o);
+        assert_eq!(p.advance(0.), Time::at(0.));
+        let halfway = p.advance(2.);
+        assert_eq!(halfway, Time::at(0.5));
+        p.running = false;
+        assert_eq!(p.advance(11.), halfway);
+        p.follow = false;
+        p.breeze = false;
+        p.light = false;
+        p.running = true;
+        assert_eq!(
+            p.advance(2.),
+            Time {
+                rigid: 1.,
+                ..halfway
+            }
+        );
+        assert_eq!(
+            p.advance(4.),
+            Time {
+                rigid: 0.,
+                ..halfway
+            }
+        );
+    }
 }

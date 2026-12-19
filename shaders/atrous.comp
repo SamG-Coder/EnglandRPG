@@ -1,0 +1,71 @@
+#version 460
+#include "frame.glsl"
+#include "reconstruction.glsl"
+layout(push_constant) uniform Pass {uint level;} pass;
+
+Signal loadSignal(uint i){
+    if(pass.level==1u)return pong[i];
+    return ping[i];
+}
+void storeSignal(uint i, Signal s, float age){
+    if(pass.level==0u)pong[i]=s;
+    else if(pass.level==1u)ping[i]=s;
+    else {
+        vec3 result=passthrough(hitInfo[i].z)?signalNow[i].rgb:
+                    demod(i)*s.diffuse.rgb+s.specular.rgb;
+        // A long stationary inspection converges back to the raw running
+        // mean. Independent moving-frame captures never enter that branch.
+        finalImage[i]=vec4(mix(result,mean[i].rgb,smoothstep(64.,768.,float(frame.film.z))),age);
+    }
+}
+void main() {
+    uvec2 pixel=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(pixel,frame.film.xy)))return;
+    uint i=indexOf(pixel);
+    uvec4 key=hitInfo[i];
+    Signal center=loadSignal(i);
+    if(passthrough(key.z)){storeSignal(i,center,0.);return;}
+    vec2 lengths=unpackHalf2x16(records[i].meta.z);
+    bool glass=(key.z&GLASS)!=0u;
+    float age=glass?lengths.y:lengths.x;
+    vec4 g=guide[i];
+    vec2 material=unpackHalf2x16(key.w);
+    float stepSize=float(1u<<pass.level);
+    bool leaf=(key.z&LEAF)!=0u;
+    float normalPower=mix(230.,28.,material.x);
+    float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
+    vec2 centerY=vec2(luma(center.diffuse.xyz),luma(center.specular.xyz));
+    vec2 centerV=vec2(center.diffuse.w,center.specular.w);
+    vec2 tolerance=.018*centerY+vec2(.002,.0008);
+    const float weight[3]=float[3](1.,2./3.,1./6.);
+    vec2 total=vec2(1.);
+    vec4 d=center.diffuse,s=center.specular;
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
+        if(x==0 && y==0)continue;
+        ivec2 p=ivec2(pixel)+ivec2(x,y)*int(stepSize);
+        if(!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        if(hitInfo[j].z!=key.z)continue;
+        vec4 q=guide[j];
+        float nd=clamp(dot(g.xyz,q.xyz),0.,1.);
+        if(nd<.7)continue;
+        float depth=abs(g.w-q.w)/(phiDepth*max(1.,length(vec2(x,y))));
+        if(depth>4.)continue;
+        Signal sampleJ=loadSignal(j);
+        vec2 delta=abs(centerY-vec2(luma(sampleJ.diffuse.rgb),luma(sampleJ.specular.rgb)));
+        vec2 sigma=sqrt(max(centerV+vec2(sampleJ.diffuse.w,sampleJ.specular.w),vec2(0.)));
+        vec2 exponent=delta/(tolerance+sigma*vec2(2.6,1.65));
+        vec2 dw=vec2(20.,normalPower)*(1.-nd)+depth;
+        vec2 other=unpackHalf2x16(hitInfo[j].w);
+        dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);
+        if(leaf)dw+=10.*distance(albedo[i].xyz,albedo[j].xyz);
+        vec2 a=weight[abs(x)]*weight[abs(y)]*exp(-exponent-dw);
+        if(glass && pass.level>0u)a.y*=.14;
+        total+=a;
+        d+=sampleJ.diffuse*vec4(vec3(a.x),a.x*a.x);
+        s+=sampleJ.specular*vec4(vec3(a.y),a.y*a.y);
+    }
+    d/=vec4(vec3(total.x),total.x*total.x);
+    s/=vec4(vec3(total.y),total.y*total.y);
+    storeSignal(i,Signal(d,s),age);
+}

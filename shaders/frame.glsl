@@ -5,11 +5,25 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 film;     // width, height, samples so far, new samples
     uvec4 config;   // depth, seed, filter, BGRA
     vec4 view;      // scene-linear multiplier, display curve, unused
+    vec4 oldEye, oldForward, oldRight, oldUp;
+    uvec4 mode;     // movement, valid history, frame index, debug display
+    vec4 jitter;    // [0,1) camera offset, current xy and previous zw
+    vec4 change;    // power ratio, panel travel, rigid change, wind delta
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
 layout(std430,set=0,binding=7) buffer RadianceGuide { vec4 albedo[]; };
 layout(std430,set=0,binding=8) buffer Rays { uvec2 counts[]; };
 layout(std430,set=0,binding=9) buffer Output { uint encoded[]; };
+layout(std430,set=0,binding=12) buffer HitBuffer { uvec4 hitInfo[]; };
+layout(std430,set=0,binding=13) buffer GlossBuffer { vec4 glossy[]; };
+layout(std430,set=0,binding=18) buffer FinalBuffer { vec4 finalImage[]; };
+layout(std430,set=0,binding=19) buffer SampleBuffer { vec4 signalNow[]; };
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
 uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
+bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
+bool live(){return frame.mode.x!=0u;}
+const uint GLASS=0x10000u;
+const uint LAMP=0x20000u;
+const uint LEAF=0x40000u;
+const uint RIGID=0x80000u;

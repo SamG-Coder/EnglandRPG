@@ -3,6 +3,7 @@ mod gpu;
 mod motion;
 mod present;
 mod renderer;
+mod replay;
 mod scene;
 mod tree;
 mod viewer;
@@ -21,19 +22,25 @@ use std::{
 };
 
 const HELP: &str = "EnglandRPG | native Vulkan lighting studies
-englandrpg <scene.json | V01.treegen> [--view | --output STEM]
+englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild
+  --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
+  --display final|raw|spatial|age|motion --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
-Camera: WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset,
-        F spatial filter, [ ] exposure, Esc quit. Movement clears history.";
+WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset.
+Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
+F final/raw/spatial, T history age/motion, [ ] exposure, Esc quit. Input takes over the walk.";
 
 struct Options {
     path: PathBuf,
     camera: Option<scene::Camera>,
     time: motion::Time,
+    sequence: replay::Sequence,
+    animate: bool,
+    walk: bool,
     output: Option<PathBuf>,
     width: u32,
     height: u32,
@@ -53,6 +60,9 @@ impl Options {
             path,
             camera: None,
             time: motion::Time::default(),
+            sequence: replay::Sequence::default(),
+            animate: false,
+            walk: false,
             output: None,
             width: 0,
             height: 0,
@@ -71,10 +81,14 @@ impl Options {
                 reinhard: false,
                 power: 1.,
                 rebuild: false,
+                temporal: false,
+                debug_view: 0,
             },
         };
         let mut view = false;
         let mut wind = None;
+        let mut legacy = false;
+        let mut specified = false;
         while let Some(name) = args.next() {
             let mut next = || {
                 args.next()
@@ -100,7 +114,39 @@ impl Options {
                 "--output" => s.output = Some(next()?.into()),
                 "--width" => s.width = next()?.parse()?,
                 "--height" => s.height = next()?.parse()?,
-                "--samples" => s.samples = next()?.parse()?,
+                "--samples" => {
+                    s.samples = next()?.parse()?;
+                    specified = true;
+                }
+                "--temporal" => s.settings.temporal = true,
+                "--legacy" => legacy = true,
+                "--animate" => s.animate = true,
+                "--walk" => {
+                    s.animate = true;
+                    s.walk = true;
+                }
+                "--sequence" => s.sequence.output = Some(next()?.into()),
+                "--route" => s.sequence.path = Some(next()?.into()),
+                "--frames" => s.sequence.count = Some(next()?.parse()?),
+                "--record" => {
+                    s.sequence.record = match next()?.as_str() {
+                        "timing" => replay::Record::Timing,
+                        "movie" => replay::Record::Movie,
+                        "analysis" => replay::Record::Analysis,
+                        "reference" => replay::Record::Reference,
+                        _ => bail!("unknown sequence output"),
+                    }
+                }
+                "--display" => {
+                    s.settings.debug_view = match next()?.as_str() {
+                        "final" => 0,
+                        "raw" => 1,
+                        "spatial" => 2,
+                        "age" => 3,
+                        "motion" => 4,
+                        _ => bail!("unknown display"),
+                    }
+                }
                 "--batch" => s.batch = next()?.parse()?,
                 "--warmup" => s.warmup = next()?.parse()?,
                 "--depth" => s.settings.depth = next()?.parse()?,
@@ -118,10 +164,41 @@ impl Options {
                 _ => bail!("unknown option {name}\n{HELP}"),
             }
         }
+        let sequence = s.sequence.output.is_some();
+        let live = !sequence && s.output.is_none();
         ensure!(
-            !(view && s.output.is_some()) && (s.smoke == 0 || s.output.is_none()),
-            "choose either viewer or capture"
+            !(sequence && s.output.is_some()) && (live || !(view || s.smoke > 0 || s.animate)),
+            "choose viewer, capture or sequence"
         );
+        ensure!(
+            sequence
+                || (s.sequence.count.is_none()
+                    && s.sequence.path.is_none()
+                    && s.sequence.record == replay::Record::Timing),
+            "use --sequence with route settings"
+        );
+        ensure!(
+            !(s.settings.temporal && legacy),
+            "incompatible history controls"
+        );
+        ensure!(
+            s.output.is_none() || !s.settings.temporal,
+            "use --sequence to inspect temporal reconstruction"
+        );
+        if live {
+            s.settings.temporal = !legacy;
+        }
+        ensure!(
+            !s.walk || s.camera.is_none(),
+            "--walk uses the scene camera"
+        );
+        ensure!(
+            s.settings.temporal || s.settings.debug_view == 0,
+            "display modes require temporal buffers"
+        );
+        if sequence && !specified {
+            s.samples = 1;
+        }
         if let Some(w) = wind {
             s.time.wind = w;
         }
@@ -275,7 +352,9 @@ fn main() -> Result<()> {
     }
     let o = Options::parse(args.into_iter())?;
     let scene = Scene::load(&o.path)?;
-    if let Some(stem) = o.output.clone() {
+    if let Some(dir) = &o.sequence.output {
+        replay::run(&o, &scene, dir)?;
+    } else if let Some(stem) = o.output.clone() {
         capture(&o, &scene, stem)?;
     } else {
         viewer::run(o, scene)?;
@@ -301,5 +380,23 @@ mod tests {
         let s = super::stats(&[3., 0., 1.]);
         assert_eq!(s["p50"], 1.);
         assert_eq!(s["p95"], 3.);
+    }
+    #[test]
+    fn motion_modes() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let walk = parse("a --walk").unwrap();
+        assert!(walk.settings.temporal && walk.animate && walk.walk);
+        assert!(!parse("a --view --legacy").unwrap().settings.temporal);
+        assert_eq!(parse("a --sequence b --temporal").unwrap().samples, 1);
+        for s in [
+            "a --output b --temporal",
+            "a --view --sequence b",
+            "a --phase -0.2",
+            "a --legacy --display age",
+            "a --route b",
+            "a --walk --camera 0,0,0 0,1,0 45",
+        ] {
+            assert!(parse(s).is_err(), "{s}");
+        }
     }
 }

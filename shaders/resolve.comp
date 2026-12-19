@@ -3,8 +3,20 @@
 
 // Deliberately separate from accumulated radiance. This is only a spatial preview.
 vec3 displaySample(uint i,uvec2 xy) {
+    if(live()) {
+        if(frame.mode.w==0u)return finalImage[i].rgb;
+        if(frame.mode.w==1u)return signalNow[i].rgb;
+        if(frame.mode.w==3u){
+            float t=finalImage[i].w/32.;
+            return mix(vec3(.85,.05,.018),vec3(.05,.5,.8),sqrt(clamp(t,0.,1.)));
+        }
+        if(frame.mode.w==4u){
+            vec2 motion=unpackHalf2x16(hitInfo[i].x)-frame.jitter.xy+frame.jitter.zw;
+            return vec3(.2+.04*motion,.02);
+        }
+    }
     vec3 c=mean[i].rgb;
-    if(frame.config.z==0 || guide[i].w<=0. || albedo[i].w>.5)return c;
+    if((!live() && frame.config.z==0u) || guide[i].w<=0. || albedo[i].w>.5)return c;
     vec3 sum=c;
     float total=1.;
     for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){

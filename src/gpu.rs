@@ -199,8 +199,8 @@ impl Gpu {
                 if a.acceleration_structure == 0
                     || q.ray_query == 0
                     || b.buffer_device_address == 0
-                    || props.limits.max_per_stage_descriptor_storage_buffers < 10
-                    || props.limits.max_descriptor_set_storage_buffers < 10
+                    || props.limits.max_per_stage_descriptor_storage_buffers < 18
+                    || props.limits.max_descriptor_set_storage_buffers < 18
                 {
                     continue;
                 }
@@ -233,7 +233,7 @@ impl Gpu {
                 }
             }
             let (_,physical,props,name,family,bits,budget_ext)=suitable.into_iter().max_by_key(|d|d.0)
-           .context("No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, ten storage slots and timestamped compute queue")?;
+           .context("No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 18 storage slots and timestamped compute queue")?;
             if budget_ext {
                 required.push(ash::ext::memory_budget::NAME);
             }

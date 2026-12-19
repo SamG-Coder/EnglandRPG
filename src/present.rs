@@ -29,6 +29,15 @@ impl Drop for Chain {
 }
 impl Chain {
     pub fn new(g: &Rc<Gpu>, width: u32, height: u32) -> Result<Self> {
+        Self::create(g, width, height, vk::SwapchainKHR::null())
+    }
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
+        // The old chain still owns this window. Retire it through the create
+        // call, then wait for its outstanding presents in Drop before release.
+        *self = Self::create(&self.g, width, height, self.handle)?;
+        Ok(())
+    }
+    fn create(g: &Rc<Gpu>, width: u32, height: u32, old: vk::SwapchainKHR) -> Result<Self> {
         unsafe {
             let (surface, s, physical, loader) = g.presentation()?;
             let caps = surface.get_physical_device_surface_capabilities(physical, s)?;
@@ -65,6 +74,7 @@ impl Chain {
             }
             let ci = vk::SwapchainCreateInfoKHR::default()
                 .surface(s)
+                .old_swapchain(old)
                 .min_image_count(count)
                 .image_format(f.format)
                 .image_color_space(f.color_space)

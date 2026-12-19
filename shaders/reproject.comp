@@ -1,0 +1,124 @@
+#version 460
+#include "frame.glsl"
+#include "reconstruction.glsl"
+
+vec4 measured(vec3 rgb) {
+    float y=luma(rgb);
+    return vec4(rgb,y*y);
+}
+
+struct Gather {
+    vec4 diffuse, specular;
+    vec2 age;
+    float weight;
+};
+Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material) {
+    Gather a=Gather(vec4(0.),vec4(0.),vec2(0.),0.);
+    if(frame.mode.y==0u)return a;
+    vec2 at=xy+unpackHalf2x16(h.x);
+    if(any(lessThan(at,vec2(-1.)))||any(greaterThanEqual(at,vec2(frame.film.xy))))return a;
+    float depth=uintBitsToFloat(h.y);
+    vec3 expected=oldDirection(at)*depth;
+    vec2 f=fract(at);
+    bool leaf=(h.z&LEAF)!=0u;
+    bool transparent=(h.z&GLASS)!=0u;
+    for(int k=0;k<4;k++) {
+        ivec2 delta=ivec2(k&1,k>>1);
+        ivec2 q=ivec2(floor(at))+delta;
+        if(!inBounds(q))continue;
+        uint r=indexOf(uvec2(q));
+        History prev=old[r];
+        if(prev.meta.x!=h.z || dot(prev.geom.xyz,g.xyz)<(leaf?.92:.86))continue;
+        vec4 c=unpackUnorm4x8(prev.meta.y);
+        if(abs(c.w-material.x)>.14||distance(c.rgb,base)>(leaf?.16:.23))continue;
+        vec2 path=unpackHalf2x16(prev.meta.w);
+        if(abs(path.y-material.y)>.09)continue;
+        // The reprojected point lies between pixel samples. Reject a depth
+        // step by the point-to-tangent-plane error, allowing sloped surfaces.
+        vec3 witness=oldDirection(vec2(q))*prev.geom.w;
+        float offPlane=abs(dot(witness-expected,prev.geom.xyz));
+        if(offPlane>max(.00028,(leaf?.0018:.0035)*depth)||
+            abs(prev.geom.w-depth)>max(.0015,depth*(leaf?.009:.06)))continue;
+        vec2 w=mix(1.-f,f,vec2(delta));
+        float weight=w.x*w.y;
+        if(transparent && abs(path.x-glossy[indexOf(uvec2(xy))].w)>.1)weight*=.4;
+        a.weight+=weight;
+        a.age+=weight*unpackHalf2x16(prev.meta.z);
+        a.diffuse+=weight*prev.diffuse;
+        a.specular+=weight*prev.specular;
+    }
+    if(a.weight>.045) {
+        float scale=frame.change.x;
+        vec4 exposure=vec4(vec3(scale),scale*scale)/a.weight;
+        a.diffuse*=exposure;
+        a.specular*=exposure;
+        a.age*=min(1.,1.8*a.weight)/a.weight;
+    } else {
+        a=Gather(vec4(0.),vec4(0.),vec2(0.),0.);
+    }
+    return a;
+}
+
+void main() {
+    uvec2 pixel=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(pixel,frame.film.xy)))return;
+    uint i=indexOf(pixel);
+    vec4 g=guide[i];
+    uvec4 hit=hitInfo[i];
+    vec2 material=unpackHalf2x16(hit.w);
+    vec3 base=albedo[i].rgb;
+    vec3 raw=signalNow[i].rgb;
+    if(passthrough(hit.z)) {
+        records[i]=History(g,uvec4(hit.z,0u,0u,0u),vec4(raw,0.),vec4(0.));
+        ping[i]=Signal(vec4(raw,0.),vec4(0.));
+        return;
+    }
+    Gather a=prior(vec2(pixel),hit,g,base,material);
+    vec4 spec=measured(glossy[i].rgb);
+    vec4 diff=measured(max(vec3(0.),raw-spec.rgb)/demod(i));
+    // Spatial moments fall back to the current measurement at a silhouette.
+    vec4 nd=diff,ns=spec;
+    float support=1.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 p=ivec2(pixel)+ivec2(x,y);
+        if((x==0 && y==0)||!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        vec4 q=guide[j];
+        if(hitInfo[j].z!=hit.z || dot(g.xyz,q.xyz)<.92 || abs(g.w-q.w)>.04*g.w)continue;
+        vec3 sp=glossy[j].rgb;
+        nd+=measured(max(vec3(0.),signalNow[j].rgb-sp)/demod(j));
+        ns+=measured(sp);
+        support+=1.;
+    }
+    nd/=support;
+    ns/=support;
+    float vd=variance(nd);
+    float vs=variance(ns);
+    float speed=length(unpackHalf2x16(hit.x)-frame.jitter.xy+frame.jitter.zw);
+    bool leaf=(hit.z&LEAF)!=0u;
+    bool glass=(hit.z&GLASS)!=0u;
+    float change=clamp(14.*frame.change.y+2.*frame.change.z+frame.change.w,0.,1.);
+    float diffuseMax=mix(leaf?14.:32.,5.,change);
+    float motion=clamp(.14*speed+change,0.,1.);
+    float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
+    vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
+    // Respond to changes outside the expected statistical variation. Never
+    // overwrite the unfiltered input or treat an offscreen sample as black.
+    if(support>=4.) {
+        vec2 oldY=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
+        vec2 localY=vec2(luma(nd.rgb),luma(ns.rgb));
+        vec2 stdError=sqrt(max(vec2(0.),vec2(vd,vs)/support+
+             vec2(variance(a.diffuse),variance(a.specular))/max(a.age,vec2(1.))));
+        vec2 tolerance=2.2*stdError+.14*max(localY,oldY)+vec2(.01,.003);
+        vec2 activity=smoothstep(vec2(1.),vec2(2.4),abs(localY-oldY)/tolerance);
+        count=mix(count,min(count,vec2(2.)),activity);
+    }
+    diff=mix(a.diffuse,diff,1./count.x);
+    spec=mix(a.specular,spec,1./count.y);
+    uvec4 meta=uvec4(hit.z,packUnorm4x8(vec4(base,material.x)),packHalf2x16(count),
+        packHalf2x16(vec2(glossy[i].w,material.y)));
+    records[i]=History(g,meta,diff,spec);
+    vec2 v=mix(vec2(vd,vs)*2.,vec2(variance(diff),variance(spec)),
+               smoothstep(vec2(1.),vec2(6.),count))/count;
+    ping[i]=Signal(vec4(diff.rgb,v.x),vec4(spec.rgb,v.y));
+}

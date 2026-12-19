@@ -1,0 +1,257 @@
+//! Headless replay of the same pose changes and render calls as the viewer.
+//! Each film in a reference replay accumulates at a frozen instant. Real-time
+//! replays only submit one new sample, with a new sequence index, per frame.
+use crate::{
+    Options,
+    gpu::{self, Gpu},
+    motion::Time,
+    renderer::Renderer,
+    scene::{Camera, Scene},
+    stats,
+};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::{
+    fs,
+    io::{BufWriter, Write},
+    path::{Path, PathBuf},
+    time::Instant,
+};
+
+#[derive(PartialEq, Debug, Clone, Copy, Default)]
+pub enum Record {
+    /// Timing only. Read back once after the final frame.
+    #[default]
+    Timing,
+    /// Top-down RGBA8 suitable for feeding ffmpeg.
+    Movie,
+    /// Unfiltered linear mean, filtered linear frame, hit data, guide and display.
+    Analysis,
+    /// Unfiltered scene-linear RGB and second moment only.
+    Reference,
+}
+
+#[derive(Default)]
+pub struct Sequence {
+    pub output: Option<PathBuf>,
+    pub path: Option<PathBuf>,
+    pub count: Option<u32>,
+    pub record: Record,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    pub time: Time,
+    #[serde(default)]
+    pub eye: Option<[f32; 3]>,
+    #[serde(default)]
+    pub aim: Option<[f32; 3]>,
+    #[serde(default)]
+    pub fov: Option<f32>,
+    #[serde(default)]
+    pub gain: Option<f32>,
+    #[serde(default)]
+    pub cut: bool,
+}
+
+impl Step {
+    pub fn motion(time: Time) -> Self {
+        Self {
+            time,
+            eye: None,
+            aim: None,
+            fov: None,
+            gain: None,
+            cut: false,
+        }
+    }
+    pub fn extract(
+        &self,
+        scene: &Scene,
+        override_camera: Option<Camera>,
+    ) -> Result<crate::motion::Pose> {
+        let mut pose = scene.pose(self.time)?;
+        if let Some(c) = override_camera {
+            pose.camera = c;
+        }
+        let camera = pose.camera;
+        if self.eye.is_some() || self.aim.is_some() || self.fov.is_some() {
+            let eye = self.eye.map(Into::into).unwrap_or(camera.eye);
+            let aim = self.aim.map(Into::into).unwrap_or(eye + camera.forward);
+            pose.camera = Camera::new(eye, aim, self.fov.unwrap_or(camera.fov))?;
+        }
+        if let Some(factor) = self.gain {
+            ensure!((0.0..=10000.).contains(&factor), "invalid gain");
+            pose.light[3] *= factor;
+        }
+        Ok(pose)
+    }
+}
+
+impl Sequence {
+    fn steps(&self) -> Result<Vec<Step>> {
+        let steps = if let Some(path) = &self.path {
+            ensure!(
+                fs::metadata(path)?.len() <= 64 * 1024 * 1024,
+                "oversized route"
+            );
+            let steps: Vec<Step> = serde_json::from_slice(&fs::read(path)?)?;
+            if let Some(n) = self.count {
+                ensure!(n as usize == steps.len(), "frame count differs from route");
+            }
+            steps
+        } else {
+            let n = self.count.unwrap_or(120);
+            ensure!((1..=65536).contains(&n), "bad number of frames");
+            (0..n)
+                .map(|i| Step::motion(Time::at(i as f32 / (n - 1).max(1) as f32)))
+                .collect()
+        };
+        ensure!(
+            (1..=65536).contains(&steps.len()),
+            "empty or oversized route"
+        );
+        Ok(steps)
+    }
+}
+
+fn new_file(dir: &Path, name: &str) -> Result<BufWriter<fs::File>> {
+    Ok(BufWriter::new(fs::File::create_new(dir.join(name))?))
+}
+
+pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
+    let steps = o.sequence.steps()?;
+    let record = o.sequence.record;
+    let play = o.settings.temporal;
+    let work = o.samples;
+    ensure!(
+        !play || work == 1,
+        "reprojection expects one path per frame"
+    );
+    ensure!(
+        record != Record::Analysis || play,
+        "use --temporal for analysis"
+    );
+    ensure!(
+        record != Record::Reference || !play,
+        "disable temporal for reference"
+    );
+    for step in &steps {
+        step.extract(scene, o.camera)?;
+    }
+    fs::create_dir_all(dir)?;
+    ensure!(
+        dir.read_dir()?.next().is_none(),
+        "use a new directory for each recording"
+    );
+    let g = Gpu::new(None, o.validate, &o.adapter)?;
+    let start = Instant::now();
+    let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
+    let init_ms = start.elapsed().as_secs_f64() * 1e3;
+    let mut frames = Vec::new();
+    let mut stages: [Vec<f64>; 6] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
+    let mut video = if record == Record::Movie {
+        Some(new_file(dir, "preview.rgba")?)
+    } else {
+        None
+    };
+    let first = steps[0].extract(scene, o.camera)?;
+    r.set_pose(first);
+    for _ in 0..o.warmup {
+        r.samples = 0;
+        r.render(1, true, None)?;
+    }
+    r.reset_history();
+    let begin = Instant::now();
+    let mut path_count = 0;
+    let mut shadow_count = 0;
+    for (index, step) in steps.iter().enumerate() {
+        let now = Instant::now();
+        if step.cut {
+            r.cut();
+        }
+        let pose = step.extract(scene, o.camera)?;
+        let axes = pose.camera.vectors(o.width, o.height).map(|v| v.to_array());
+        let light = pose.light.map(|v| v.to_array());
+        r.set_pose(pose);
+        // Do not let the raw mean absorb a second frame, even on a hold.
+        r.samples = 0;
+        let mut cost = [0.; 6];
+        while r.samples < work {
+            let count = (work - r.samples).min(o.batch);
+            let t = r.render(count, r.samples + count == work, None)?;
+            cost[0] += r.update_ms;
+            cost[1] += t[0];
+            cost[2] += r.reconstruct_ms;
+            if let Some(ms) = t.get(1) {
+                cost[3] += ms;
+            }
+        }
+        cost[4] = cost[..4].iter().sum();
+        cost[5] = now.elapsed().as_secs_f64() * 1e3;
+        for (s, &v) in stages.iter_mut().zip(&cost) {
+            s.push(v);
+        }
+        let mut rays = None;
+        if record == Record::Movie {
+            let rgba = r.preview_bytes()?;
+            video.as_mut().unwrap().write_all(&rgba)?;
+        } else if record != Record::Timing || index == steps.len() - 1 {
+            let c = r.capture()?;
+            ensure!(
+                c.rgb.iter().flatten().all(|x| x.is_finite() && *x >= 0.),
+                "bad raw radiance at {index}"
+            );
+            rays = Some(c.counts);
+            path_count += c.counts[0];
+            shadow_count += c.counts[1];
+            if record != Record::Timing {
+                let mut stream = new_file(dir, &format!("{index:05}.bin"))?;
+                stream.write_all(bytemuck::cast_slice(&c.rgb))?;
+                if record == Record::Analysis {
+                    r.write_analysis(&mut stream)?;
+                    stream.write_all(bytemuck::cast_slice(&c.pixels))?;
+                }
+                stream.flush()?;
+            }
+        }
+        frames.push(json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays}));
+    }
+    if let Some(mut v) = video {
+        v.flush()?;
+    }
+    let report = json!({
+        "version":1, "device":g.name,"driver_raw":g.driver,"validation":o.validate,
+        "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,
+        "samples":o.samples,"seed":o.settings.seed,"depth":o.settings.depth,
+        "temporal":play,"filter":o.settings.filter,"power":o.settings.power,
+        "exposure":o.settings.exposure,"reinhard":o.settings.reinhard,"rebuild":o.settings.rebuild,
+        "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
+        "as":r.world.report,"memory":g.memory_stats(),
+        "ray_totals_for_captured_frames":[path_count,shadow_count],
+        "stage_order":["update","trace","reconstruct","display","gpu_total","host_including_wait"],
+        "stats":stages.iter().map(|v|stats(v)).collect::<Vec<_>>(),
+        "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
+        "frames":frames
+    });
+    drop(r);
+    drop(g);
+    ensure!(
+        gpu::validation_errors() == 0,
+        "Vulkan validation errors in replay"
+    );
+    let mut output = new_file(dir, "report.json")?;
+    serde_json::to_writer(&mut output, &report).context("write motion report")?;
+    output.flush()?;
+    println!(
+        "{} frames, {record:?}, {}x{}, GPU p95 {:.3} ms, host incl. wait {:.3} ms",
+        steps.len(),
+        o.width,
+        o.height,
+        report["stats"][4]["p95"].as_f64().unwrap(),
+        report["stats"][5]["p95"].as_f64().unwrap()
+    );
+    Ok(())
+}

@@ -101,9 +101,10 @@ vec3 visibleNormal(vec3 wo,float a,vec2 xi){
 }
 // Returns f * abs(cos_i) and the density of the complete proposal.
 // Glossy is a weighted white single-scattering lobe, not a dielectric stack.
-vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf) {
+vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
     float ci=dot(s.n,wi),co=dot(s.n,wo);
     pdf=0.;
+    glossyTerm=0.;
     if(ci*dot(s.ng,wi)<=0. || co<=0.)return vec3(0.);
     float matte=(1.-s.spec)*(ci<0.?s.transmit:1.-s.transmit)*abs(ci)/PI;
     vec3 f=s.rho*matte;
@@ -115,7 +116,8 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf) {
         float p=s.spec*D*go/(4.*co);
         pdf+=p;
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
-        f+=vec3(p*gi/max(gi+go-gi*go,1.e-15));
+        glossyTerm=p*gi/max(gi+go-gi*go,1.e-15);
+        f+=vec3(glossyTerm);
     }
     return f;
 }
@@ -132,8 +134,35 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
     if(abs(g.w-first.w)>.012*first.w || dot(g.xyz,first.xyz)<.97
        || distance(color,albedo[i])>.07)albedo[i].w=2.;
 }
-vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
+// Project the SAME barycentric surface point with its preceding geometry,
+// transform and camera. Screen coordinates index sample centres, not edges.
+void primary(uint i,Hit h,vec3 local,vec3 worldPos,float roughness,float spec,uint flags){
+    if(objects[h.objectID].flags.x!=0u) {
+        local=h.b.x*oldPositions[corner(h.tri,0)].xyz
+             +h.b.y*oldPositions[corner(h.tri,1)].xyz
+             +h.b.z*oldPositions[corner(h.tri,2)].xyz;
+    }
+    vec3 old=(objects[h.objectID].previous*vec4(local,1.)).xyz;
+    vec3 ray=old-frame.oldEye.xyz;
+    float z=dot(ray,frame.oldForward.xyz);
+    vec2 p=vec2(i%frame.film.x,i/frame.film.x);
+    vec2 motion=vec2(-16384.);
+    if(z>EPS) {
+        vec2 clip=vec2(dot(ray,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
+                      -dot(ray,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/z;
+        vec2 prev=(clip+1.)*.5*vec2(frame.film.xy)-frame.jitter.zw;
+        motion=clamp(prev-p,-16384.,16384.);
+    }
+    if(objects[h.objectID].flags.w!=0u)flags|=RIGID;
+    uint tag=uint(h.objectID+1)|flags;
+    hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(length(ray)),tag,
+        packHalf2x16(vec2(roughness,spec)));
+}
+
+vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
     vec3 L=vec3(0),weight=vec3(1);
+    vec3 share=vec3(0.);
+    highlight=vec4(0.);
     vec3 span=cross(frame.lightU.xyz,frame.lightV.xyz);
     float area=4.*length(span);
     vec3 ln=normalize(span);
@@ -147,9 +176,13 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
     for(uint level=0;level<frame.config.x;level++){
         Hit h;
         if(!trace(o,d,10000.,false,h)){
-            if(level==0)recordGuide(i,initial,vec4(0),vec4(0));
+            if(level==0){
+                recordGuide(i,initial,vec4(0),vec4(0));
+                if(live())hitInfo[i]=uvec4(0);
+            }
             break;
         }
+        if(level==1)highlight.w=h.t;
         Vertex a=verts[corner(h.tri,0)], b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
         mat3 rotation=mat3(objects[h.objectID].current);
         vec3 ng=normalize(rotation*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
@@ -186,13 +219,24 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         if(nesting>0)weight*=exp(-verts[media[nesting-1]].tint.xyz*h.t);
         else if(inside)weight*=exp(-rho*h.t);
         if(level==0)recordGuide(i,initial,vec4(n,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,tint.w));
+        vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
+        if(live() && level==0) {
+            uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
+            primary(i,h,a.p.xyz*h.b.x+b.p.xyz*h.b.y+c.p.xyz*h.b.z,o+h.t*d,
+                    roughness,glass?1.:normalData.w,flags);
+        }
         if(a.tint.w>.5){
             float cl=dot(ln,-d);
-            if(cl>0.) L+=weight*frame.emission.xyz*(level==0 || deltaEvent?1.:mis(previous,h.t*h.t/(cl*area)));
+            if(cl>0.) {
+                vec3 e=weight*frame.emission.xyz*(level==0 || deltaEvent?1.:mis(previous,h.t*h.t/(cl*area)));
+                L+=e;
+                highlight.rgb+=share*e;
+            }
             break;
         }
         vec3 pos=o+h.t*d;
         if(glass) {
+            if(level==0)share=vec3(1.);
             float fromIOR=nesting>0?verts[media[nesting-1]].tex.w:(inside?a.tex.w:1.);
             float toIOR=entering?a.tex.w:(nesting>1?verts[media[nesting-2]].tex.w:1.);
             float eta=fromIOR/toIOR;
@@ -216,7 +260,6 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         }
         deltaEvent=false;
         vec3 wo=-d;
-        vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
         Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
         vec2 xy=random2()*2.-1.;
         vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
@@ -224,8 +267,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         vec3 wi=delta/r;
         float cl=dot(ln,-wi);
         bool last=level+1==frame.config.x;
-        float pdf;
-        vec3 f=evaluate(s,wo,wi,pdf);
+        float pdf,glossyTerm;
+        vec3 f=evaluate(s,wo,wi,pdf,glossyTerm);
         if(cl>0. && pdf>0. && r>4.*EPS){
             float p=r*r/(area*cl);
             Hit blocker;
@@ -235,6 +278,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
                 vec3 direct=weight*f*frame.emission.xyz*((last?1.:mis(p,pdf))/p);
                 if(nesting>0)direct*=exp(-verts[media[nesting-1]].tint.xyz*r);
                 L+=direct;
+                highlight.rgb+=direct*(level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share);
             }
         }
         if(last)break;
@@ -248,8 +292,9 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
             if(event<s.spec+(1.-s.spec)*s.transmit)z=-z;
             wi=frameN*vec3(sqrt(u.x)*cos(2.*PI*u.y),sqrt(u.x)*sin(2.*PI*u.y),z);
         }
-        f=evaluate(s,wo,wi,pdf);
+        f=evaluate(s,wo,wi,pdf,glossyTerm);
         if(pdf<=0.)break;
+        if(level==0)share=vec3(glossyTerm)/max(f,vec3(1.e-18));
         weight*=f/pdf;
         if(level>=3){
             float survival=clamp(etaCompensation*max(weight.r,max(weight.g,weight.b)),.05,.95);
@@ -270,11 +315,19 @@ void main(){
     vec4 sum=vec4(0);
     rays=uvec2(0);
     for(uint s=0;s<frame.film.w;s++){
-        state=scramble(i^scramble(frame.film.z+s+frame.config.y));
-        vec2 uv=2.*(vec2(xy)+random2())/vec2(frame.film.xy)-1.;
+        uint seq=live()?frame.mode.z:frame.film.z;
+        state=scramble(i^scramble(seq+s+frame.config.y));
+        vec2 offset=random2();
+        if(live())offset=frame.jitter.xy;
+        vec2 uv=2.*(vec2(xy)+offset)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
-        vec3 l=radiance(i,frame.film.z+s==0u,frame.eye.xyz,d);
+        vec4 highlight;
+        vec3 l=radiance(i,live() || frame.film.z+s==0u,frame.eye.xyz,d,highlight);
         sum+=vec4(l,sq(luma(l)));
+        if(live()){
+            signalNow[i]=sum;
+            glossy[i]=vec4(min(highlight.rgb,l),highlight.w);
+        }
     }
     if(frame.film.z>0u){
         sum+=mean[i]*frame.film.z;
