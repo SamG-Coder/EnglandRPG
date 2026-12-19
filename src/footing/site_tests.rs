@@ -2,6 +2,118 @@
 use super::*;
 use std::{collections::BTreeMap, path::PathBuf};
 
+type Paths = BTreeMap<String, Vec<[f32; 2]>>;
+
+fn beside(scene: &Scene, label: &str, point: [f32; 2]) {
+    // Check a real mesh point at the working position. A clear walk to the
+    // former location of a table or stack would otherwise pass unnoticed.
+    let part = scene
+        .parts
+        .iter()
+        .find(|p| p.name.starts_with(label))
+        .unwrap_or_else(|| panic!("missing {label}"));
+    let first = part.first as usize * 3;
+    let target = Vec2::from(point);
+    let gap = scene.indices[first..first + part.count as usize * 3]
+        .iter()
+        .map(|&id| {
+            scene.vertices[id as usize]
+                .position
+                .truncate()
+                .truncate()
+                .distance(target)
+        })
+        .fold(f32::INFINITY, f32::min);
+    assert!(gap < 0.9, "{label} is {gap:.3} m from {target}");
+}
+
+fn work_paths(scene: &Scene, floor: &Footing) -> Paths {
+    let site = scene.site.as_ref().unwrap();
+    let has = |prefix: &str| scene.parts.iter().any(|p| p.name.starts_with(prefix));
+    let room_at = |x: f32, y: f32| {
+        site.interiors
+            .iter()
+            .find(|r| (r.center[0] - x).abs() < 0.01 && (r.center[1] - y).abs() < 0.01)
+    };
+    let mut paths = Paths::new();
+    if has("E1 House |") {
+        let east: Paths =
+            serde_json::from_str(include_str!("../../fixtures/holding/east.json")).unwrap();
+        let mut route = east["lane_to_hall"].clone();
+        if has("E1 Mending |") {
+            // Back away from the occupied board before crossing the hall
+            // again. Continue to the rear door without resetting the eye.
+            let hall = *route.last().unwrap();
+            let spur = &east["mending"];
+            route.extend(spur);
+            beside(scene, "E1 Mending | Cleft board", *route.last().unwrap());
+            route.extend(spur.iter().rev().skip(1));
+            route.push(hall);
+        }
+        route.extend(&east["rear_door"]);
+        if has("E1 flax |") {
+            route.extend(&east["flax"]);
+            beside(
+                scene,
+                "E1 flax | polished striking stone",
+                *route.last().unwrap(),
+            );
+        }
+        paths.insert("east_row".into(), route);
+        if has("E1 yard |") {
+            paths.insert("east_gate_to_croft".into(), east["gate_to_croft"].clone());
+        }
+    }
+    if has("North Manor barn |") {
+        let mut manor: Paths =
+            serde_json::from_str(include_str!("../../fixtures/holding/manor.json")).unwrap();
+        let barn = room_at(-47.95, 129.32).expect("missing North Manor interior");
+        let crop = "North Manor barn | Bound crop";
+        beside(scene, crop, *manor["green_to_south_crop"].last().unwrap());
+        beside(scene, crop, manor["north_crop_and_service"][3]);
+        // Use the exported apertures to distinguish the stopped east wall.
+        // Inferring this from obstructions would hide a blocked open door.
+        match barn.openings.len() {
+            5 => {}
+            3 => {
+                let across = manor.remove("paired_doors").unwrap();
+                // Each half runs between the two aprons through a threshing
+                // floor centre. Sweep from both centres towards the east.
+                for (center, outside) in [(2, 4), (7, 5)] {
+                    let from = Vec2::from(across[center]);
+                    let delta = Vec2::from(across[outside]) - from;
+                    let stop = floor.step(from.extend(0.), delta.extend(0.));
+                    assert!(
+                        (3.0..4.2).contains(&from.distance(stop.truncate())),
+                        "expected the stopped east wall at {stop}"
+                    );
+                }
+            }
+            n => panic!("unexpected North Manor aperture count {n}"),
+        }
+        paths.extend(manor);
+    }
+    let baking: Paths =
+        serde_json::from_str(include_str!("../../fixtures/holding/baking.json")).unwrap();
+    if has("H01 bread work |") {
+        beside(
+            scene,
+            "H01 bread work | Single broad board",
+            *baking["baking_board"].last().unwrap(),
+        );
+        paths.insert("baking_board".into(), baking["baking_board"].clone());
+    }
+    if has("Common oven | Serving ledge") && room_at(14., -55.).is_some() {
+        beside(
+            scene,
+            "Common oven | Serving ledge",
+            *baking["serving_board"].last().unwrap(),
+        );
+        paths.insert("serving_board".into(), baking["serving_board"].clone());
+    }
+    paths
+}
+
 #[test]
 #[ignore = "requires BlenderCLI and TreeGen village export"]
 fn walk_all_holding_approaches_in_both_directions() {
@@ -16,7 +128,6 @@ fn walk_all_holding_approaches_in_both_directions() {
         crate::bread::verify_route(&scene, &floor);
     }
     assert!(!site.plants.is_empty());
-    type Paths = BTreeMap<String, Vec<[f32; 2]>>;
     let mut paths: Paths =
         serde_json::from_str(include_str!("../../fixtures/holding/paths.json")).unwrap();
     if site.lower[1] <= -302. {
@@ -24,12 +135,16 @@ fn walk_all_holding_approaches_in_both_directions() {
             serde_json::from_str(include_str!("../../fixtures/holding/valley.json")).unwrap();
         paths.extend(south);
     }
+    paths.extend(work_paths(&scene, &floor));
     let mut distance = 0.;
     for (name, waypoints) in paths {
         let mut low = f32::INFINITY;
         let mut steps = 0;
         let mut length = 0.;
-        let mut eye = floor.step(Vec2::from(waypoints[0]).extend(0.), Vec3::ZERO);
+        assert!(waypoints.len() >= 2, "empty route {name}");
+        let start = Vec2::from(waypoints[0]);
+        let mut eye = floor.step(start.extend(0.), Vec3::ZERO);
+        assert_eq!(eye.truncate(), start, "{name} start was blocked");
         for &target in waypoints
             .iter()
             .skip(1)
