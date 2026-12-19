@@ -61,3 +61,19 @@ python -B tools/test_folded_sheet.py
 | One-degree change in angular diffuse distribution, L1 | 8.398% | 8.394% |
 
 The one-degree check measures integrated absolute angular change over this sample set. Individual highlights can move further. These CPU results alone do not certify compiled shaders, tree visibility, or the appearance of the [front-lit walk](native-front.md).
+
+## Match a native tree frame
+
+Use the two 192 × 108 routes in the [crown](README.md) and [front lighting](front.md) studies with one temporal sample, validation enabled, seed 1 and no warmup. The first pose must have zero wind. Point the checker at each analysis directory. These examples assume the recording names below.
+
+~~~powershell
+python -B tools/test_tree_guides.py
+python -B tools/check_tree_guides.py out/sheet/front/live
+python -B tools/check_tree_guides.py out/sheet/crown/live
+~~~
+
+[The checker](../../../tools/check_tree_guides.py) casts the recorded primary rays again on the CPU, looks up the leaf and bark normal maps with their different boundary rules and compares predictions with the recorded normals. It also turns the view half a degree in each direction at the same hit. The two predictions can be nearly identical. To distinguish them, check where they differ by more than 0.10 in unit-vector distance. The reported response must be the closer one on at least 95% of those hits. There must be at least one such hit per material. Check the absolute error as well. The repeated high-frequency bark map magnifies small differences in barycentric coordinates. Its tolerance is wider and the output includes its full error percentiles.
+
+On the original paired-lift films, all 11,848 and 16,888 leaf ranges and all 1,116 and 669 bark ranges agreed within 0.1 mm at the front and crown respectively. The old response was closer on all 171 distinguishable leaf hits and 230 distinguishable bark hits. This is a control for detecting the earlier normal convention.
+
+Pass `--control` with an older recording to verify that changing only tree shading preserved hit IDs, material parameters, motion vectors, primary ranges and all other normals. Use `--guides-only` with that option for a placed tree. Compare two films of the same room material version. A path can see the tree after hitting the room, so the check permits the resulting radiance to change.
