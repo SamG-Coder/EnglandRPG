@@ -1,18 +1,56 @@
 # EnglandRPG
 
-A first-person historical RPG in development. The first setting is **Wharram Percy, Yorkshire Wolds, September 1368**. Project direction and scope are preserved in the [original brief](docs/brief.md).
+A first-person historical RPG in development. The working setting is **Wharram Percy, Yorkshire Wolds, September 1368**. Project direction and scope are preserved in the [original brief](docs/brief.md).
 
 This is a local production repository. A research source, a test fixture and an accepted game asset have different uses. Only individually approved assets may enter a production scene.
 
+## Walk through the village
+
+Open [Village.cmd](Village.cmd) or double-click `out\EnglandRPG.exe` in a prepared village build. Follow the wheel tracks between the gate posts. The house is on the right. The lane runs downhill to the common oven, church and pond, and uphill towards the North Manor barn.
+
+| Input | What happens |
+|---|---|
+| WASD, Shift | Walk. Hold Shift to slow down. |
+| Tab, left drag, arrows, wheel | Capture the mouse, drag to look, turn or adjust the field of view. |
+| F1, F11, Esc | Show controls, toggle fullscreen, release the mouse or exit. |
+| F8, X | Visit the yard gate. Look at the projecting wooden peg near either end. X starts or stops the swing. After a stop, X reverses it. |
+| 3, X | Visit the dough board and lift the trough. Press X at the same board to put it back. To deliver it, back away, turn into the yard and go through the open gate. Follow the lane downhill and press X at the oven board. |
+| 1, 2, 3, 4, 5, 6 | Visit the lane, cart, dough board, common oven, churchyard or nave. |
+| 7, 8, 9, 0, F7 | Visit the pond, garden, north house, east house or North Manor barn. |
+| R, P | Reset the visit, gate and trough or follow a short path to the house. The path needs both leaves open. |
+| C, Q/E | Alternate between walking and free inspection, fly down/up. |
+| Space, B, O | Pause the scene clock, hold wind or switch the daylight source. |
+| [ and ], H | Adjust exposure by half a stop or change the highlight curve. |
+
+The village is an interactive reconstruction under review. [Scope and measurements](docs/engineering/holding/README.md) include the extent, performance, evidence and known omissions. **Phase 2B remains open.** The [plan](docs/production/plan.md) still requires further reference comparisons, historical review and individual asset acceptance. The first complete story interaction is pending.
+
+### Prepare a local build
+
+Use Windows x64, a compatible GeForce RTX adapter, the [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS), a Vulkan 1.2 driver with hardware ray queries, buffer device addresses and acceleration structures, the Vulkan SDK with `glslc` and `spirv-val`, Rust with the MSVC toolchain, Node, TreeGen and BlenderCLI. The full-detail game uses substantial VRAM. [Test conditions](docs/engineering/holding/README.md) cover the development RTX 5080. TreeGen, Node and BlenderCLI are build dependencies only.
+
+~~~powershell
+$env:DLSS_SDK = 'D:\SDKs\DLSS'  # use your own SDK root
+./tools/prepare.ps1 -BuildSet Village -Blender 'D:\BlenderCLR\install\blender.exe' -TreeGen 'D:\TreeGen'
+./Village.cmd
+~~~
+
+Preparation builds the native renderer, exports the trees and Blender geometry, audits surface assignments and places the result in `out`. Add `-Offline` to use cached Cargo dependencies or `-Review` to prepare a separate copy in `out\review`. Choose `-BuildSet Engine` for a code-only rebuild. Omit `-BuildSet` to include all the earlier room studies.
+
+**DLSS 4.5 Quality** is required for all game views. Use the NVIDIA Windows x64 release library from the SDK. The build looks for `nvngx_dlss.dll` in the existing game's `dlss` subfolder or in `lib/Windows_x86_64/rel` inside the SDK. Override that path with `-DlssRuntime`. It checks the NVIDIA signature and the version before copying. Tested with 310.9.1. No NVIDIA runtime is committed. If the feature fails, the game reports an error and exits.
+
+~~~powershell
+./Village.cmd --width 1920 --height 1080
+~~~
+
 ## Walk through the lighting study
 
-Open [Walk.cmd](Walk.cmd) or double-click `out\EnglandRPG.exe`. The guided [twelve-second walk](docs/engineering/motion/walk.md) approaches the shutter, looks down at the working board and steps back. The full [TreeGen elder](docs/engineering/elder/README.md) moves in the wind. Its shadows and indirect light change even when the tree leaves the picture. The [BlenderCLI opening](docs/engineering/grain/README.md) and the elder share the same scene and acceleration structures. The white area behind the branches is a finite test light.
+Open [Walk.cmd](Walk.cmd) in a build with the room studies. The guided [twelve-second walk](docs/engineering/motion/walk.md) approaches the shutter, looks down at the working board and steps back. The full [TreeGen elder](docs/engineering/elder/README.md) moves in the wind. Its shadows and indirect light change even when the tree leaves the picture. The [BlenderCLI opening](docs/engineering/grain/README.md) and the elder share the same scene and acceleration structures. The white area behind the branches is a finite test light.
 
 ![The opening from eye height, 0.27 seconds into the walk](docs/engineering/motion/walk-16.png)
 
 Follow [the bowl and jug at five seconds](docs/engineering/motion/walk-302.png), then [the shutter at nine seconds](docs/engineering/motion/walk-533.png). These are full-size 1920 × 1080 frames. The [recording instructions](docs/engineering/motion/walk.md) reproduce this pass. On the development machine the complete recording is in `out\EnglandRPG-Phase2B.mp4`.
 
-**Phase 2B remains open.** The native Rust/Vulkan build lets you walk at eye level inside a single controlled room. The floor follows the mesh and a swept circle keeps shoulders away from walls, furniture and the shutter's range of travel. There is also a free inspection camera. The wider settlement, character, quest and daylight cycle are future work. The room, vegetation and [Hard Orange jug](docs/engineering/jug/README.md) remain research objects.
+This controlled room is a separate scene in the same Rust/Vulkan renderer. The floor follows the mesh and a swept circle keeps shoulders away from walls, furniture and the shutter's range of travel. There is also a free inspection camera. The room, vegetation and [Hard Orange jug](docs/engineering/jug/README.md) remain research objects.
 
 | Input | What happens |
 |---|---|
@@ -26,17 +64,6 @@ Follow [the bowl and jug at five seconds](docs/engineering/motion/walk-302.png),
 | F11, Esc | Toggle borderless fullscreen. Escape releases mouse capture first, then exits. |
 
 [Inspect.cmd](Inspect.cmd) opens the same walk or individual studies. The walk uses the [revised placement of the fruit](docs/engineering/grain/seating.md) on the board. Choose 8 to inspect the opening without the tree or 0 for the previous placement with the tree. The renderer traces a fresh jittered camera ray for every pixel. On the walk, a bark hit starts four transport paths from that hit and a leaf hit starts two. They share the direct light sampling budget. The renderer also checks the moving silhouettes with new rays. A stationary scene can accumulate more samples. See the [motion tests and current limits](docs/engineering/motion/README.md), [off-camera wind test](docs/engineering/combined/README.md), [glass and moving reflections](docs/engineering/optics/walk/README.md) and [leaf tests](docs/engineering/foliage/README.md).
-
-### Local build
-
-The viewer requires Windows and a Vulkan 1.2 driver with hardware ray queries, buffer device addresses and acceleration structures. [Build prerequisites](docs/engineering/room/README.md) include the Vulkan SDK and Rust. The [full-detail TreeGen pack](fixtures/elder/V01.treegen) is already exported. The [original jug](fixtures/jug/J01.blend) and mapped opening are prepared with BlenderCLI. Play has no runtime dependency on Blender, Node or TreeGen.
-
-~~~powershell
-./tools/prepare.ps1 -Blender 'D:\BlenderCLR\install\blender.exe'
-./Walk.cmd
-~~~
-
-Preparation writes to `out`. Add `-Offline` to reuse Cargo's local cache. For a smaller native window try `./Walk.cmd --width 1280 --height 720`. Use `--micromap 0` to force the shader-only leaf test. Preparation checks both mapped exports. The launcher prefers `out\seated`, then `out\grain`, then the untextured aperture fixture. You can run the same room without the elder if the tree pack is missing.
 
 ## Research and production
 

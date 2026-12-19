@@ -322,9 +322,9 @@ impl Film {
         g: &Rc<Gpu>,
         output: [u32; 2],
         temporal: bool,
-        rr: Option<&crate::dlss::Dlss>,
+        sr: Option<&crate::dlss::Dlss>,
     ) -> Result<Self> {
-        let [w, h] = rr.map_or(output, |d| d.input);
+        let [w, h] = sr.map_or(output, |d| d.input);
         let n = u64::from(w) * u64::from(h);
         let display_pixels = u64::from(output[0]) * u64::from(output[1]);
         ensure!(
@@ -343,13 +343,6 @@ impl Film {
                 false,
             )
         };
-        let history = |k| {
-            if rr.is_none() {
-                live(k)
-            } else {
-                Buffer::new(g, 64, Usage::STORAGE_BUFFER, false)
-            }
-        };
         Ok(Self {
             w,
             h,
@@ -367,10 +360,10 @@ impl Film {
             )?,
             hits: live(16)?,
             glossy: live(16)?,
-            histories: [history(80)?, history(80)?],
-            ping: history(48)?,
-            pong: history(48)?,
-            image: history(16)?,
+            histories: [live(80)?, live(80)?],
+            ping: live(48)?,
+            pong: live(48)?,
+            image: live(16)?,
             signal: live(16)?,
             reflections: live(16)?,
             label: Buffer::new(g, crate::legend::BYTES, Usage::STORAGE_BUFFER, true)?,
@@ -457,7 +450,10 @@ impl Renderer {
             &mut q,
             s,
             level,
-            settings.temporal && settings.coverage > 0 && !field_edges,
+            settings.temporal
+                && settings.dlss == crate::dlss::Mode::Reference
+                && settings.coverage > 0
+                && !field_edges,
         )?;
         let free_canopy = !s.wind.is_empty() && s.portal.is_none();
         let programs = Programs::new(g, settings.temporal, has_glass, free_canopy, field_edges)?;
@@ -542,7 +538,7 @@ impl Renderer {
     pub fn mode(&self) -> crate::dlss::Mode {
         self.dlss
             .as_ref()
-            .map_or(crate::dlss::Mode::Off, |d| d.mode)
+            .map_or(crate::dlss::Mode::Reference, |d| d.mode)
     }
     pub fn render_size(&self) -> [u32; 2] {
         [self.film.w, self.film.h]
@@ -557,13 +553,11 @@ impl Renderer {
         if [w, h] == self.film.output {
             return Ok(());
         }
-        self.reconstruct_at(self.settings.dlss, [w, h])
-    }
-    pub fn reconstruct_at(&mut self, mode: crate::dlss::Mode, output: [u32; 2]) -> Result<()> {
+        let output = [w, h];
+        let mode = self.settings.dlss;
         self.dlss = None;
         self.dlss =
             crate::dlss::Dlss::create(&self.g, &mut self.q, self.programs.dsl, mode, output)?;
-        self.settings.dlss = mode;
         let film = Film::new(&self.g, output, self.settings.temporal, self.dlss.as_ref())?;
         self.programs.bind(&self.world, &film, &self.transforms);
         self.film = film;
@@ -675,8 +669,8 @@ impl Renderer {
             view: Vec4::new(
                 (s.exposure + indoor).exp2(),
                 s.curve as u32 as f32,
-                // NGX replaces the native coverage pass. Decide after
-                // device and runtime capability checks, including fallback.
+                // Super Resolution resolves jittered edges itself. Keep the
+                // path denoiser, without the second silhouette resolve.
                 if self.dlss.is_some() {
                     -1.
                 } else {
@@ -769,19 +763,7 @@ impl Renderer {
         let profiling = self.filter_ms.is_some();
         let mut timed = [false; 8];
         let descriptor = p.sets[self.frame_index as usize & 1];
-        if let Some(rr) = self.dlss.as_ref().filter(|_| reconstruct) {
-            rr.evaluate(
-                &self.q,
-                crate::dlss::Evaluation {
-                    set: descriptor,
-                    camera: self.camera,
-                    jitter: frame.jitter,
-                    reset: !valid,
-                    milliseconds: self.frame_ms,
-                },
-            )?;
-            self.q.stamp();
-        } else if reconstruct {
+        if reconstruct {
             let mut filter = |slot: usize, shader: usize| {
                 self.q.barrier(
                     compute,
@@ -807,7 +789,7 @@ impl Renderer {
                 filter(2, 3);
                 filter(3, 9);
                 filter(4, 10);
-                if s.coverage > 0 {
+                if self.dlss.is_none() && s.coverage > 0 {
                     filter(5, 4);
                     if !self.outdoor {
                         filter(6, 6);
@@ -817,12 +799,23 @@ impl Renderer {
                     }
                 }
             }
+            if let Some(sr) = &self.dlss {
+                sr.evaluate(
+                    &self.q,
+                    crate::dlss::Evaluation {
+                        set: descriptor,
+                        jitter: frame.jitter,
+                        reset: !valid,
+                        milliseconds: self.frame_ms,
+                    },
+                )?;
+            }
             if !profiling {
                 self.q.stamp();
             }
         }
-        if let Some(rr) = self.dlss.as_ref().filter(|_| display) {
-            rr.display(&self.q, descriptor);
+        if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
+            sr.display(&self.q, descriptor);
             self.q.stamp();
         } else if display {
             self.q.barrier(

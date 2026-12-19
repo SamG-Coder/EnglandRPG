@@ -1,4 +1,4 @@
-//! Exercise the live Windows window, including mode switches, shortcuts
+//! Exercise the live Windows window, including diagnostic views, shortcuts
 //! and handling. Read back the very bytes presented to the swapchain.
 use super::*;
 use crate::dlss::Mode;
@@ -46,10 +46,9 @@ impl Live {
             self.errand.is_some() && self.grounded,
             "review needs the walkable village and trough"
         );
-        let quality = matches!(self.renderer.mode(), Mode::Auto | Mode::Quality);
         ensure!(
-            quality || self.renderer.mode() == Mode::Off,
-            "start with auto, quality or off"
+            self.renderer.mode() == Mode::Quality,
+            "DLSS 4.5 Quality required"
         );
         let mut attempts = 0;
         self.input.focus(true);
@@ -57,9 +56,10 @@ impl Live {
         let mut checks = vec![
             (24, K::Digit1, "lane"),
             (25, K::F1, "help"),
-            (46, K::F6, "antialias"),
-            (66, K::F6, "native"),
-            (86, K::F6, "quality"),
+            (27, K::F1, "final"),
+            (46, K::KeyT, "age"),
+            (66, K::KeyT, "motion"),
+            (86, K::KeyT, "quality"),
             (103, K::Digit0, "east"),
             (120, K::F7, "manor"),
             (139, K::Digit3, "dough"),
@@ -80,7 +80,7 @@ impl Live {
         for (end, key, name) in checks {
             // Requesting a tour or a visit partway through the swing
             // must leave both the player and the moving solid in place.
-            if quality || key != K::F6 {
+            {
                 ensure!(
                     self.input.key(key, ElementState::Pressed, false, false),
                     "ignored {key:?}"
@@ -94,15 +94,10 @@ impl Live {
                 self.draw(o, scene)?;
             }
             let mode = self.renderer.mode();
-            let expected = if !quality || end == 66 {
-                Mode::Off
-            } else if end == 46 {
-                Mode::Dlaa
-            } else {
-                Mode::Quality
-            };
+            let extent = self.chain.extent;
+            let expected = [extent.width, extent.height].map(|v| (2 * v + 1) / 3);
             ensure!(
-                mode.label() == expected.label(),
+                mode == Mode::Quality && self.renderer.render_size() == expected,
                 "wrong reconstruction at {name}"
             );
             if matches!(key, K::Digit1 | K::Digit0 | K::Digit3 | K::F7) {

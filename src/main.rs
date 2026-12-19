@@ -43,14 +43,14 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
-  --dlss off|auto|dlaa|quality|balanced|performance    NVIDIA Ray Reconstruction
+  --dlss quality    DLSS 4.5 Super Resolution, preset M (required for play)
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
-  --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
+  --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
-Tab toggles mouse look, wheel zoom, F1 controls, F6 Quality/DLAA/native, F11 fullscreen, R reset.
+Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
 8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
 X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
@@ -107,7 +107,7 @@ impl Options {
             smoke_pause: false,
             smoke_village: None,
             settings: Settings {
-                dlss: dlss::Mode::Off,
+                dlss: dlss::Mode::Reference,
                 depth: 12,
                 seed: 1,
                 filter: false,
@@ -128,7 +128,6 @@ impl Options {
         let mut view = false;
         let mut smoke_frames = None;
         let mut wind = None;
-        let mut legacy = false;
         let mut specified = false;
         while let Some(name) = args.next() {
             let mut next = || {
@@ -169,7 +168,6 @@ impl Options {
                 }
                 "--temporal" => s.settings.temporal = true,
                 "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
-                "--legacy" => legacy = true,
                 "--animate" => s.animate = true,
                 "--walk" | "--tour" => {
                     s.tour |= name == "--tour";
@@ -241,7 +239,6 @@ impl Options {
             ensure!(
                 live && !s.smoke_pause
                     && !s.tour
-                    && !legacy
                     && smoke_frames.is_none()
                     && s.warmup == 0
                     && s.settings.debug_view == 0
@@ -251,7 +248,7 @@ impl Options {
             viewer::VILLAGE_FRAMES
         } else if s.smoke_pause {
             ensure!(
-                live && s.tour && !legacy && s.settings.debug_view == 0 && s.settings.power > 0.,
+                live && s.tour && s.settings.debug_view == 0 && s.settings.power > 0.,
                 "--smoke-pause requires --play or --tour, positive power and the final temporal view"
             );
             ensure!(
@@ -283,38 +280,26 @@ impl Options {
             "use --sequence with route settings"
         );
         ensure!(
-            !(s.settings.temporal && legacy),
-            "incompatible history controls"
-        );
-        ensure!(
             s.output.is_none() || !s.settings.temporal,
             "use --sequence to inspect temporal reconstruction"
         );
-        if live {
-            s.settings.temporal = !legacy;
-        }
-        if s.settings.dlss == dlss::Mode::Auto
-            && (!s.settings.temporal
-                || s.settings.debug_view != 0
-                || s.smoke_pause
-                || matches!(
+        // Gameplay, window diagnostics, movies and presentation timings
+        // follow the same pipeline. Raw numerical files have no upscaler.
+        let presented = live
+            || (sequence
+                && matches!(
                     s.sequence.record,
-                    replay::Record::Analysis | replay::Record::Reference
-                ))
-        {
-            s.settings.dlss = dlss::Mode::Off;
+                    replay::Record::Movie | replay::Record::Timing | replay::Record::Counters
+                ));
+        if presented {
+            s.settings.temporal = true;
+            s.settings.dlss = dlss::Mode::Quality;
+        } else {
+            ensure!(
+                s.settings.dlss == dlss::Mode::Reference,
+                "raw film exports cannot include DLSS output, use --record movie for display frames"
+            );
         }
-        ensure!(
-            s.settings.dlss == dlss::Mode::Off
-                || (s.settings.temporal
-                    && s.settings.debug_view == 0
-                    && !s.smoke_pause
-                    && !matches!(
-                        s.sequence.record,
-                        replay::Record::Analysis | replay::Record::Reference
-                    )),
-            "DLSS requires the live temporal display or timing/movie replay"
-        );
         ensure!(
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
@@ -492,7 +477,7 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
             "--view",
             "--animate",
             "--dlss",
-            "auto",
+            "quality",
             "--leaf-normals",
             "surface",
             "--micromap",
@@ -618,34 +603,40 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn dlss_is_for_the_final_live_or_movie_display() {
+    fn every_display_requires_dlss_quality() {
         use super::dlss::Mode;
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
-        assert_eq!(parse("v --dlss auto").unwrap().settings.dlss, Mode::Auto);
-        assert_eq!(
-            parse("v --dlss auto --dlss off").unwrap().settings.dlss,
-            Mode::Off
-        );
-        assert_eq!(
-            parse("v --dlss auto --display motion")
-                .unwrap()
-                .settings
-                .dlss,
-            Mode::Off
-        );
-        assert!(parse("v --dlss quality --display motion").is_err());
+        for arg in [
+            "v",
+            "v --dlss quality",
+            "v --walk",
+            "v --animate",
+            "v --tour",
+            "v --smoke-village d",
+            "v --tour --smoke-pause",
+            "v --display motion",
+            "v --sequence d --record movie",
+            "v --sequence d --record timing",
+            "v --sequence d --record counters",
+        ] {
+            let o = parse(arg).unwrap();
+            assert_eq!(o.settings.dlss, Mode::Quality, "{arg}");
+            assert!(o.settings.temporal);
+        }
+        for mode in ["off", "auto", "dlaa", "balanced", "performance"] {
+            assert!(parse(&format!("v --dlss quality --dlss {mode}")).is_err());
+        }
         assert!(parse("v --dlss quality --legacy").is_err());
         assert!(parse("v --dlss quality --output test").is_err());
         assert!(parse("v --temporal --dlss quality --sequence d --record analysis").is_err());
-        assert_eq!(
-            parse("v --temporal --dlss auto --sequence d --record analysis")
-                .unwrap()
-                .settings
-                .dlss,
-            Mode::Off
-        );
+        for arg in [
+            "v --output test",
+            "v --temporal --sequence d --record analysis",
+            "v --sequence d --record reference",
+        ] {
+            assert_eq!(parse(arg).unwrap().settings.dlss, Mode::Reference);
+        }
         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
-        assert!(parse("v --smoke-village d --dlss auto").is_ok());
     }
 
     #[test]
@@ -784,7 +775,7 @@ mod tests {
             2.
         );
         assert!(walk.settings.temporal && walk.animate && walk.walk);
-        assert!(!parse("a --view --legacy").unwrap().settings.temporal);
+        assert!(parse("a --view --legacy").is_err());
         assert_eq!(parse("a --sequence b --temporal").unwrap().samples, 1);
         for s in [
             "a --output b --temporal",

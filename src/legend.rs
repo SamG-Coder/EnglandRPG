@@ -51,7 +51,7 @@ const HELP: &[&str] = &[
     "1   Lane       2   Cart       3   Dough       4   Oven       X   Handle the trough or gate",
     "5   Churchyard       6   Nave       7   Pond       8   Garden",
     "9   North house      0   East house      F7   North Manor barn      F8   Gate",
-    "F6   Quality, DLAA or native       F11   Fullscreen       R   Return       F1   Close",
+    "DLSS 4.5 Quality       F11   Fullscreen       R   Return       F1   Close",
 ];
 
 struct Strip {

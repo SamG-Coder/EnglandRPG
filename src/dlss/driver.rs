@@ -1,7 +1,7 @@
 //! Thin Vulkan image bridge. All geometry, sampling, animation, hit data
-//! and display mapping come from the native renderer. Only the denoising
-//! and reconstruction of the radiance buffer use the optional NGX runtime.
-use super::{Evaluation, Mode};
+//! and denoising stay in the renderer. NGX resolves the denoised, jittered
+//! HDR image to the display at DLSS 4.5 Super Resolution Quality.
+use super::Evaluation;
 use crate::gpu::{Gpu, Queue};
 use anyhow::{Context, Result, ensure};
 use ash::{
@@ -31,16 +31,11 @@ struct Inputs {
     output: Image,
     depth: Image,
     motion: Image,
-    normal: Image,
-    diffuse: Image,
-    specular: Image,
     x: f32,
     y: f32,
     w: u32,
     h: u32,
     reset: i32,
-    world_to_view: [f32; 16],
-    view_to_clip: [f32; 16],
     milliseconds: f32,
 }
 
@@ -60,14 +55,7 @@ unsafe extern "C" {
         libs: *const u16,
         data: *const u16,
     ) -> i32;
-    fn er_dlss_create(
-        cmd: vk::CommandBuffer,
-        w: u32,
-        h: u32,
-        output_w: u32,
-        output_h: u32,
-        quality: i32,
-    ) -> i32;
+    fn er_dlss_create(cmd: vk::CommandBuffer, w: u32, h: u32, output_w: u32, output_h: u32) -> i32;
     fn er_dlss_evaluate(cmd: vk::CommandBuffer, args: *const Inputs) -> i32;
     fn er_dlss_shutdown();
 }
@@ -92,13 +80,10 @@ pub fn extensions(instance: bool) -> Vec<CString> {
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 const COLOR: vk::Format = vk::Format::R16G16B16A16_SFLOAT;
-const GUIDE_FORMATS: [vk::Format; 7] = [
+const GUIDE_FORMATS: [vk::Format; 4] = [
     COLOR,
     vk::Format::R32_SFLOAT,
     vk::Format::R16G16_SFLOAT,
-    COLOR,
-    COLOR,
-    COLOR,
     COLOR,
 ];
 fn subresource() -> vk::ImageSubresourceRange {
@@ -145,7 +130,6 @@ impl Driver {
         g: &Rc<Gpu>,
         q: &mut Queue,
         base: vk::DescriptorSetLayout,
-        mode: Mode,
         [w, h]: [u32; 2],
         out: [u32; 2],
     ) -> Result<Self> {
@@ -156,8 +140,8 @@ impl Driver {
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| folder.join("dlss"));
         ensure!(
-            home.join("nvngx_dlssd.dll").is_file(),
-            "missing nvngx_dlssd.dll in {}",
+            home.join("nvngx_dlss.dll").is_file(),
+            "missing nvngx_dlss.dll in {}",
             home.display()
         );
         let wide = |p: &Path| {
@@ -180,11 +164,11 @@ impl Driver {
         );
         ensure!(
             !ACTIVE.swap(true, Ordering::AcqRel),
-            "another Ray Reconstruction session is running"
+            "another Super Resolution session is running"
         );
         let mut this = Self {
             g: Rc::clone(g),
-            images: Vec::with_capacity(7),
+            images: Vec::with_capacity(GUIDE_FORMATS.len()),
             dsl: vk::DescriptorSetLayout::null(),
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
@@ -203,19 +187,13 @@ impl Driver {
             );
             ensure!(
                 r == 0,
-                "NGX initialization or RR support failed ({r:#010x})"
+                "NGX initialization or Super Resolution support failed ({r:#010x})"
             );
         }
         for (i, format) in GUIDE_FORMATS.into_iter().enumerate() {
-            this.allocate(format, if i == 6 { out } else { [w, h] })?;
+            this.allocate(format, if i == 3 { out } else { [w, h] })?;
         }
         this.pipelines(base)?;
-        let mode = match mode {
-            Mode::Dlaa => 0,
-            Mode::Balanced => 2,
-            Mode::Performance => 3,
-            _ => 1,
-        };
         let cmd = q.begin()?;
         let barriers = this
             .images
@@ -241,7 +219,7 @@ impl Driver {
                 &[],
                 &barriers,
             );
-            er_dlss_create(cmd, w, h, out[0], out[1], mode)
+            er_dlss_create(cmd, w, h, out[0], out[1])
         };
         q.finish(None)?;
         ensure!(r == 0, "NGX create feature failed ({r:#010x})");
@@ -292,7 +270,7 @@ impl Driver {
                         && m.property_flags
                             .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
                 })
-                .context("no device-local RR image memory")?;
+                .context("no device-local Super Resolution image memory")?;
             *mem = d.allocate_memory(
                 &vk::MemoryAllocateInfo::default()
                     .memory_type_index(index as u32)
@@ -315,7 +293,7 @@ impl Driver {
     fn pipelines(&mut self, base: vk::DescriptorSetLayout) -> Result<()> {
         let d = &self.g.dev;
         let storage = vk::DescriptorType::STORAGE_IMAGE;
-        let bindings = (0..7)
+        let bindings = (0..GUIDE_FORMATS.len() as u32)
             .map(|i| {
                 vk::DescriptorSetLayoutBinding::default()
                     .binding(i)
@@ -331,7 +309,7 @@ impl Driver {
             )?;
             let sizes = [vk::DescriptorPoolSize::default()
                 .ty(storage)
-                .descriptor_count(7)];
+                .descriptor_count(GUIDE_FORMATS.len() as u32)];
             self.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
                     .max_sets(1)
@@ -369,8 +347,8 @@ impl Driver {
                 None,
             )?;
             for (slot, code) in [
-                include_bytes!(concat!(env!("OUT_DIR"), "/rr_guides.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/rr_display.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice(),
             ]
             .into_iter()
             .enumerate()
@@ -431,67 +409,22 @@ impl Driver {
             Access::SHADER_WRITE,
             Access::MEMORY_READ | Access::MEMORY_WRITE,
         );
-        let [eye, forward, right, up] = f.camera.vectors(w, h).map(|v| v.truncate());
-        let (a, b) = (right.length_recip(), up.length_recip());
-        let (r, u, v) = (right * a, up * b, forward);
-        // NGX uses row vectors. View Z increases forwards. Supply the
-        // unjittered projection and the offset of the projection centre.
-        let z = 10000. / (10000. - 0.015);
         let args = Inputs {
             color: input,
-            output: image(6),
+            output: image(3),
             depth: image(1),
             motion: image(2),
-            normal: image(3),
-            diffuse: image(4),
-            specular: image(5),
             x: 0.5 - f.jitter.x,
             y: 0.5 - f.jitter.y,
             w,
             h,
             reset: f.reset as i32,
-            world_to_view: [
-                r.x,
-                u.x,
-                v.x,
-                0.,
-                r.y,
-                u.y,
-                v.y,
-                0.,
-                r.z,
-                u.z,
-                v.z,
-                0.,
-                -eye.dot(r),
-                -eye.dot(u),
-                -eye.dot(v),
-                1.,
-            ],
-            view_to_clip: [
-                a,
-                0.,
-                0.,
-                0.,
-                0.,
-                b,
-                0.,
-                0.,
-                0.,
-                0.,
-                z,
-                1.,
-                0.,
-                0.,
-                -0.015 * z,
-                0.,
-            ],
             milliseconds: f.milliseconds,
         };
         let result = unsafe { er_dlss_evaluate(q.cmd, &args) };
         ensure!(
             result == 0,
-            "DLSS Ray Reconstruction failed to evaluate ({result:#010x})"
+            "DLSS Super Resolution failed to evaluate ({result:#010x})"
         );
         Ok(())
     }
@@ -503,6 +436,6 @@ impl Driver {
             Access::MEMORY_WRITE,
             Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        self.dispatch(q, set, 1, self.images[6].0);
+        self.dispatch(q, set, 1, self.images[3].0);
     }
 }

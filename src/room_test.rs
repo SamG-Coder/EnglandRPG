@@ -154,7 +154,7 @@ fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
 fn room_material_gpu() -> Result<()> {
     let device = Gpu::new(None, true, "")?;
     let settings = Settings {
-        dlss: crate::dlss::Mode::Off,
+        dlss: crate::dlss::Mode::Reference,
         depth: 1,
         seed: 9831,
         filter: false,

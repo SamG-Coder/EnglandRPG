@@ -1,0 +1,56 @@
+# Walking the village
+
+The build opens on the lane in front of a West Row yard. [Village.cmd](../../../Village.cmd) starts in first person. [Controls and preparation](../../../README.md) cover local rebuilding and camera shortcuts. [Walk.cmd](../../../Walk.cmd) retains the separate shutter experiment.
+
+## What the player can reach
+
+The test covers four houses, two barns, the church and the oven shelter. The trials share one continuous surface. The gate, cart and house come first. The lane continues past the gardens, forks across the green towards the eastern plots and leads downhill to the church and pond. At the other end the North Manor barn has its own standing crop and working floor. A key visit moves the player to a tested standing position in this same scene.
+
+The walking terrain fits inside a 398 × 492 metre rectangle. The rectangle includes walls, wet ground and inaccessible edges. The [8 km surround](hills.md) supplies the horizon outside this area. Neither figure measures the extent of the medieval settlement. The modern terrain model, the archaeological record and individual design choices have different dates and levels of confidence. See the [site evidence](../../history/place.md), [sources](../../history/sources.md) and [working date](../../history/setting.md).
+
+| Area | Geometry and interpretation |
+|---|---|
+| West Row | [Building fabric](buildings.md), [roof](roofs.md), [stone foot](plinth.md), [worked wood](wood.md), [hanging clothes](hooks.md), [yard and cart](yard.md), [neighbours](neighbours.md), [stored crop](rick.md), [drip line](eaves.md) |
+| Across the green | [Tracks](green.md), [east house](east.md), [interior](east_inside.md), [yard and flax](east-yard.md) |
+| North Manor | [Ground](manor-ground.md), [barn](manor.md) |
+| Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [wet margins](margins.md) |
+| Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |
+
+In export 17, BlenderCLI produced 447 mapped groups and 40 material tiles. TreeGen supplied 14 full-detail recipes with 28 more tiles, used at 89 positions. The field and verge used 62 additional templates at 28,574 positions. There were 34,761,298 distinct triangles, 322,594,871 after instancing. Those are geometry counts. The [asset registry](../../../assets/registry.json) has no production approvals. The houses, tools and vegetation remain study work. The scene loads as a whole.
+
+## Physical tests
+
+Look at a free end and press X. Both gate leaves use their own exported pivot, horn and angle. The game checks the approach and arc against the actual footing. The same angular state drives contact, the visible mesh, reflected rays, motion vectors and shadows. Interrupt with X and press it again to reverse. The rope remains unfastened. Closing both leaves blocks the direct path for the player and a carried object. Reset returns the leaves to their open positions.
+
+At the dough board press X to lift, back away and turn to the doorway. While carrying, the player can look ahead of the load. The sides still have to clear the jamb. The route to the oven board measures 97.45 m in the walking fixture. Both hands are occupied. To open a closed gate first press X at the original board to set the trough back down. Carrying disables inspection shortcuts which would move the object across the map. The load tests a passage in the proposed [first errand](../../production/plan.md). It does not establish the mass of a filled jug. There is no animated body, witness, loan, loss, baking simulation or persistent outcome yet.
+
+For the current prepared game, run in PowerShell from the repository root. The window check wants a new output folder because it preserves each displayed frame it inspects.
+
+~~~powershell
+$env:ENGLANDRPG_SITE = 'out/holding/village.json'
+cargo test --locked --release walk_all_holding -- --ignored --nocapture
+cargo test --locked --release operate_the_exported_gate -- --ignored --nocapture
+./out/EnglandRPG.exe --village --validate --smoke-village out/holding/look/switch-test
+~~~
+
+The walking test traversed 19 routes both ways, 2,329.82 m, in export 17. It checks height continuity and the distance to the nearest static or moving solid at each step. A separate gate trial operates both leaves at 24, 60 and 144 updates per second, checks stopping and reversing, and verifies clearance for the player and a load. In the Windows run, readback uses the presented byte order. The test verifies that the same Quality setting survives diagnostic changes, visits, handling and traversal through a full swing. It runs in a hidden window at a fixed simulation step. It cannot establish subjective comfort or input latency.
+
+## Reconstruction
+
+Every game view uses DLSS 4.5 Super Resolution Quality. The engine traces a jittered image at two thirds of the display width and height. It denoises diffuse, indirect and glossy signals at that size. NGX receives scene-linear HDR, reversed camera depth, unjittered pixel motion, the subpixel offset and history resets. The display curve and controls come afterwards. This also applies to guided walks, diagnostics, paused frames and movies. Raw numerical exports such as reference radiance stay in their original sample coordinates.
+
+The Vulkan bridge began with the local SmartImposter integration and retains [its licence](../../../native/SmartImposter-LICENSE.txt). The new path calls NGX Super Sampling and explicitly requests MaxQuality and preset M on every creation. The [NVIDIA FAQ](https://www.nvidia.com/en-us/geforce/forums/geforce-graphics-cards/5/580689/dlss-45-super-resolution-faq-updated-jan-14/) confirms Model M supports Quality. The code checks the values returned in the NGX parameter block. The driver can apply a separate profile. The application cannot attest to that internal selection. There is no automatic downgrade or runtime mode switch.
+
+Build v434 uses the signed Windows x64 release `nvngx_dlss.dll` from [NVIDIA's SDK](https://github.com/NVIDIA/DLSS/tree/3749594), version 310.9.1.0, SHA-256 `3975567b8943c53acce397f2b72380092f84f162d00b0d2c7d08a1025c563983`. The prepared village reported 1067 × 600 to 1600 × 900, including the diagnostic views and the working gate. The launcher check took 101 frames with 12 warm frames. On the opening view, p95 was 7.47 ms on the GPU and 9.10 ms through present in a hidden window with Vulkan validation. These are stationary test measurements.
+
+### Baseline before the working gate and Super Resolution switch
+
+The retired configuration paired Ray Reconstruction Quality with a native comparison. These are GPU frame times in milliseconds for **export 15, build v430**, RTX 5080, 1920 × 1080 output. Each line uses the same authored walk and wind clock for both paths. Each run warmed 60 frames, then measured 600 timed steps. Quality traced 1280 × 720. Native traced 1920 × 1080 with its own edge sampling. Both used depth 8, two primary light samples, one bounce light sample, surface leaf normals, automatic opacity micromaps and the filmic curve. Quality also used one continuation on indoor opaque surfaces where native used two. The comparison includes the resulting sampling difference.
+
+| Walk | Native GPU median / p95 | Quality GPU median / p95 | Native host p95 | Quality host p95 |
+|---|---:|---:|---:|---:|
+| Gate | 18.65 / 19.42 | 8.54 / 8.90 | 19.77 | 9.26 |
+| House board | 35.37 / 38.11 | 10.02 / 10.72 | 38.53 | 11.05 |
+| Church porch | 30.86 / 31.21 | 8.94 / 9.25 | 31.65 | 10.08 |
+
+Host timing includes waiting for the GPU. Timed replays exclude window presentation. Raw local reports are in `out/holding/look/{gate,board,porch}_v430_{off,quality}A15/report.json`. These are single development passes. The native p95 exceeded the 16.7 ms target on all three routes. The [acceptance plan](../../production/plan.md) also requires repeat runs, motion and lighting comparisons, and wider hardware testing. A faster GPU time alone cannot close the quality review.

@@ -1,11 +1,11 @@
 // Adapted from SmartImposter, native/dlss_shim.cpp. See SmartImposter-LICENSE.txt.
 // Only this translation unit depends on the NVIDIA C++ header helpers.
-// Thin C ABI over NVIDIA NGX DLSS Ray Reconstruction (DLSS-RR) for Vulkan.
+// NVIDIA DLSS 4.5 Super Resolution on Vulkan, Quality ratio with a Model M request.
 //
 // The NGX headers are C++ (overloads, default arguments) with the parameter plumbing in inline
 // helpers, so they cannot be called from Rust directly. This file is only compiled when the
 // DLSS SDK is found (build.rs, DLSS_SDK=<path to the SDK root with include/ and lib/>). The SDK
-// and the nvngx_dlssd.dll runtime are NVIDIA's and are not part of this repository.
+// and the nvngx_dlss.dll runtime are NVIDIA's and are not part of this repository.
 
 #include <vulkan/vulkan.h>
 #include <cstdint>
@@ -13,9 +13,6 @@
 
 #include "nvsdk_ngx_vk.h"
 #include "nvsdk_ngx_helpers_vk.h"
-#include "nvsdk_ngx_defs_dlssd.h"
-#include "nvsdk_ngx_params_dlssd.h"
-#include "nvsdk_ngx_helpers_dlssd_vk.h"
 
 namespace {
 NVSDK_NGX_Parameter* g_params = nullptr;
@@ -35,20 +32,15 @@ struct ErImage {
 };
 
 struct ErDlssEval {
-    ErImage color;        // noisy HDR radiance, render resolution
-    ErImage output;       // denoised + upscaled HDR, output resolution (storage)
-    ErImage depth;        // linear view depth, render resolution
-    ErImage motion;       // pixel motion (prev - cur), render resolution
-    ErImage normal_rough; // world-space normal xyz, roughness w
-    ErImage diff_albedo;  // diffuse albedo
-    ErImage spec_albedo;  // specular albedo (pre-integrated)
+    ErImage color;        // denoised scene-linear HDR at input resolution
+    ErImage output;       // reconstructed HDR at display resolution
+    ErImage depth;        // reverse Z, 1 at the near plane and 0 at infinity
+    ErImage motion;       // previous minus current, unjittered input pixels
     float jitter_x;       // sub-pixel offset of this frame's samples, render pixels
     float jitter_y;
     uint32_t render_w;
     uint32_t render_h;
     int32_t reset;
-    float world_to_view[16]; // row-major, row-vector convention (DirectX style)
-    float view_to_clip[16];
     float frame_time_ms;
 };
 
@@ -68,9 +60,9 @@ int er_dlss_required_extensions(uint32_t* inst_count, const char*** inst_exts, u
     return NVSDK_NGX_SUCCEED(r) ? 0 : (int)r;
 }
 
-// Initialise NGX and check that Ray Reconstruction is available. dll_dir is searched for
-// nvngx_dlssd.dll (besides the executable's folder); data_dir receives NGX logs.
-// Returns 0 when DLSS-RR can be used, otherwise an NGX result code (or -2: not available).
+// Initialise NGX and check that Super Resolution is available. dll_dir is searched for
+// nvngx_dlss.dll (besides the executable's folder); data_dir receives NGX logs.
+// Returns 0 when DLSS Super Resolution can be used, otherwise an NGX result code (or -2: not available).
 int er_dlss_init(VkInstance instance, VkPhysicalDevice pd, VkDevice device, PFN_vkGetInstanceProcAddr gipa,
                  PFN_vkGetDeviceProcAddr gdpa, const wchar_t* dll_dir, const wchar_t* data_dir) {
     NVSDK_NGX_FeatureCommonInfo info;
@@ -87,51 +79,48 @@ int er_dlss_init(VkInstance instance, VkPhysicalDevice pd, VkDevice device, PFN_
     r = NVSDK_NGX_VULKAN_GetCapabilityParameters(&g_params);
     if (NVSDK_NGX_FAILED(r)) return (int)r;
     int available = 0;
-    NVSDK_NGX_Parameter_GetI(g_params, NVSDK_NGX_Parameter_SuperSamplingDenoising_Available, &available);
+    NVSDK_NGX_Parameter_GetI(g_params, NVSDK_NGX_Parameter_SuperSampling_Available, &available);
     return available ? 0 : -2;
 }
 
-// Create (or re-create) the Ray Reconstruction feature. quality: 0 DLAA, 1 Quality, 2 Balanced,
-// 3 Performance, 4 Ultra Performance. Records into cb; submit it before evaluating.
-int er_dlss_create(VkCommandBuffer cb, uint32_t render_w, uint32_t render_h, uint32_t out_w, uint32_t out_h, int quality) {
-    if (!g_params) return -1;
-    if (g_feature) {
-        NVSDK_NGX_VULKAN_ReleaseFeature(g_feature);
-        g_feature = nullptr;
-    }
-    static const NVSDK_NGX_PerfQuality_Value q[5] = {NVSDK_NGX_PerfQuality_Value_DLAA, NVSDK_NGX_PerfQuality_Value_MaxQuality,
-                                                      NVSDK_NGX_PerfQuality_Value_Balanced, NVSDK_NGX_PerfQuality_Value_MaxPerf,
-                                                      NVSDK_NGX_PerfQuality_Value_UltraPerformance};
-    NVSDK_NGX_DLSSD_Create_Params p;
-    std::memset(&p, 0, sizeof(p));
-    p.InDenoiseMode = NVSDK_NGX_DLSS_Denoise_Mode_DLUnified;
-    p.InRoughnessMode = NVSDK_NGX_DLSS_Roughness_Mode_Packed;
-    p.InUseHWDepth = NVSDK_NGX_DLSS_Depth_Type_Linear;
-    p.InWidth = render_w;
-    p.InHeight = render_h;
-    p.InTargetWidth = out_w;
-    p.InTargetHeight = out_h;
-    p.InPerfQualityValue = q[quality < 0 ? 0 : (quality > 4 ? 4 : quality)];
-    p.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR | NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
-    p.InEnableOutputSubrects = false;
-    NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSSD_EXT1(g_device, cb, 1, 1, &g_feature, g_params, &p);
-    return NVSDK_NGX_SUCCEED(r) ? 0 : (int)r;
+// Quality otherwise defaults to K. Request the second-generation
+// transformer explicitly every time NGX creates the feature, including
+// after a resize. Never change the quality ratio on a failed creation.
+int er_dlss_create(VkCommandBuffer cb, uint32_t render_w, uint32_t render_h, uint32_t out_w, uint32_t out_h) {
+    if (!g_params || g_feature) return -1;
+    const auto preset = NVSDK_NGX_DLSS_Hint_Render_Preset_M;
+    NVSDK_NGX_Parameter_SetUI(g_params, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality, preset);
+    NVSDK_NGX_DLSS_Create_Params p = {};
+    p.Feature.InWidth = render_w;
+    p.Feature.InHeight = render_h;
+    p.Feature.InTargetWidth = out_w;
+    p.Feature.InTargetHeight = out_h;
+    p.Feature.InPerfQualityValue = NVSDK_NGX_PerfQuality_Value_MaxQuality;
+    p.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR |
+                             NVSDK_NGX_DLSS_Feature_Flags_MVLowRes |
+                             NVSDK_NGX_DLSS_Feature_Flags_DepthInverted |
+                             NVSDK_NGX_DLSS_Feature_Flags_AutoExposure;
+    NVSDK_NGX_Result r = NGX_VULKAN_CREATE_DLSS_EXT1(g_device, cb, 1, 1, &g_feature, g_params, &p);
+    if (NVSDK_NGX_FAILED(r)) return (int)r;
+    // Parameter round-trip verifies the API request. The driver may
+    // independently apply an NVIDIA application profile.
+    unsigned int hint = 0;
+    int quality = -1;
+    r = NVSDK_NGX_Parameter_GetUI(g_params, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality, &hint);
+    if (NVSDK_NGX_FAILED(r) || hint != preset) return -3;
+    r = NVSDK_NGX_Parameter_GetI(g_params, NVSDK_NGX_Parameter_PerfQualityValue, &quality);
+    return NVSDK_NGX_SUCCEED(r) && quality == NVSDK_NGX_PerfQuality_Value_MaxQuality ? 0 : -4;
 }
 
 int er_dlss_evaluate(VkCommandBuffer cb, const ErDlssEval* e) {
     if (!g_feature) return -1;
-    NVSDK_NGX_Resource_VK color = res(e->color, false), output = res(e->output, true), depth = res(e->depth, false),
-                          motion = res(e->motion, false), normals = res(e->normal_rough, false),
-                          diff = res(e->diff_albedo, false), spec = res(e->spec_albedo, false);
-    NVSDK_NGX_VK_DLSSD_Eval_Params p;
-    std::memset(&p, 0, sizeof(p));
-    p.pInColor = &color;
-    p.pInOutput = &output;
+    auto color = res(e->color, false), output = res(e->output, true);
+    auto depth = res(e->depth, false), motion = res(e->motion, false);
+    NVSDK_NGX_VK_DLSS_Eval_Params p = {};
+    p.Feature.pInColor = &color;
+    p.Feature.pInOutput = &output;
     p.pInDepth = &depth;
     p.pInMotionVectors = &motion;
-    p.pInNormals = &normals;
-    p.pInDiffuseAlbedo = &diff;
-    p.pInSpecularAlbedo = &spec;
     p.InJitterOffsetX = e->jitter_x;
     p.InJitterOffsetY = e->jitter_y;
     p.InRenderSubrectDimensions.Width = e->render_w;
@@ -141,10 +130,8 @@ int er_dlss_evaluate(VkCommandBuffer cb, const ErDlssEval* e) {
     p.InMVScaleY = 1.0f;
     p.InPreExposure = 1.0f;
     p.InExposureScale = 1.0f;
-    p.pInWorldToViewMatrix = const_cast<float*>(e->world_to_view);
-    p.pInViewToClipMatrix = const_cast<float*>(e->view_to_clip);
     p.InFrameTimeDeltaInMsec = e->frame_time_ms;
-    NVSDK_NGX_Result r = NGX_VULKAN_EVALUATE_DLSSD_EXT(cb, g_feature, g_params, &p);
+    NVSDK_NGX_Result r = NGX_VULKAN_EVALUATE_DLSS_EXT(cb, g_feature, g_params, &p);
     return NVSDK_NGX_SUCCEED(r) ? 0 : (int)r;
 }
 

@@ -1,9 +1,6 @@
-//! Optional NVIDIA Ray Reconstruction for the live path. The raw reference
-//! integrator and image analysis still run at their requested film size.
-use crate::{
-    gpu::{Gpu, Queue},
-    scene::Camera,
-};
+//! Every playable view uses Super Resolution Quality. The non-interactive
+//! reference integrator and numerical exports retain raw film coordinates.
+use crate::gpu::{Gpu, Queue};
 use anyhow::{Result, bail};
 use ash::vk;
 use glam::Vec4;
@@ -17,48 +14,34 @@ pub use driver::extensions;
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
     #[default]
-    Off,
-    Auto,
-    Dlaa,
+    Reference,
     Quality,
-    Balanced,
-    Performance,
 }
 impl Mode {
     pub fn parse(s: &str) -> Result<Self> {
-        Ok(match s {
-            "off" => Self::Off,
-            "auto" => Self::Auto,
-            "dlaa" => Self::Dlaa,
-            "quality" => Self::Quality,
-            "balanced" => Self::Balanced,
-            "performance" => Self::Performance,
-            _ => bail!("--dlss expects auto, off, dlaa, quality, balanced or performance"),
-        })
+        if s != "quality" {
+            bail!(
+                "the only supported game mode is --dlss quality (DLSS 4.5 Super Resolution, preset M)"
+            );
+        }
+        Ok(Self::Quality)
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Off => "Native",
-            Self::Auto | Self::Quality => "DLSS RR Quality",
-            Self::Dlaa => "DLSS RR DLAA",
-            Self::Balanced => "DLSS RR Balanced",
-            Self::Performance => "DLSS RR Performance",
+            Self::Reference => "Offline reference",
+            Self::Quality => "DLSS 4.5 Quality",
         }
     }
     fn resolution(self, output: [u32; 2]) -> [u32; 2] {
-        let scale = match self {
-            Self::Off | Self::Dlaa => 1.,
-            Self::Auto | Self::Quality => 2. / 3.,
-            Self::Balanced => 0.58,
-            Self::Performance => 0.5,
-        };
-        output.map(|n| ((n as f32 * scale).round() as u32).max(1))
+        match self {
+            Self::Reference => output,
+            Self::Quality => output.map(|n| ((2 * u64::from(n) + 1) / 3).max(1) as u32),
+        }
     }
 }
 
 pub struct Evaluation {
     pub set: vk::DescriptorSet,
-    pub camera: Camera,
     pub jitter: Vec4,
     pub reset: bool,
     pub milliseconds: f32,
@@ -79,40 +62,33 @@ impl Dlss {
         mode: Mode,
         output: [u32; 2],
     ) -> Result<Option<Self>> {
-        if mode == Mode::Off {
+        if mode == Mode::Reference {
             return Ok(None);
         }
         let input = mode.resolution(output);
         #[cfg(ngx)]
-        let initialize =
-            driver::Driver::new(g, q, layout, mode, input, output).map(|driver| Self {
-                driver,
-                input,
-                mode,
-            });
+        let initialize = driver::Driver::new(g, q, layout, input, output).map(|driver| Self {
+            driver,
+            input,
+            mode,
+        });
         #[cfg(not(ngx))]
         let initialize: Result<Self> = {
             let _ = (g, q, layout, input);
-            Err(anyhow::anyhow!("binary built without the NVIDIA NGX SDK"))
+            Err(anyhow::anyhow!(
+                "DLSS 4.5 Quality required for gameplay. Rebuild with the NVIDIA NGX SDK."
+            ))
         };
-        match initialize {
-            Ok(dlss) => {
-                println!(
-                    "{}    {} x {} -> {} x {}",
-                    mode.label(),
-                    input[0],
-                    input[1],
-                    output[0],
-                    output[1]
-                );
-                Ok(Some(dlss))
-            }
-            Err(e) if mode == Mode::Auto => {
-                eprintln!("DLSS unavailable ({e:#}). Using native reconstruction.");
-                Ok(None)
-            }
-            Err(e) => Err(e),
-        }
+        let dlss = initialize?;
+        println!(
+            "{}    {} x {} -> {} x {}    NGX Super Resolution, preset M requested",
+            mode.label(),
+            input[0],
+            input[1],
+            output[0],
+            output[1]
+        );
+        Ok(Some(dlss))
     }
     pub fn evaluate(&self, q: &Queue, frame: Evaluation) -> Result<()> {
         #[cfg(ngx)]
@@ -120,13 +96,12 @@ impl Dlss {
         #[cfg(not(ngx))]
         {
             let Evaluation {
-                camera,
                 set,
                 jitter,
                 reset,
                 milliseconds,
             } = frame;
-            let _ = (q, camera, set, jitter, reset, milliseconds);
+            let _ = (q, set, jitter, reset, milliseconds);
             bail!("no NGX in this build")
         }
     }
@@ -144,8 +119,10 @@ mod tests {
     #[test]
     fn quality_is_two_thirds_on_each_axis() {
         assert_eq!(Mode::Quality.resolution([1920, 1080]), [1280, 720]);
-        assert_eq!(Mode::Dlaa.resolution([2560, 1440]), [2560, 1440]);
-        assert_eq!(Mode::Auto.resolution([1600, 900]), [1067, 600]);
-        assert!(Mode::parse("5").is_err());
+        assert_eq!(Mode::Quality.resolution([2560, 1440]), [1707, 960]);
+        assert_eq!(Mode::Quality.resolution([1600, 900]), [1067, 600]);
+        for mode in ["off", "auto", "balanced", "performance", "dlaa", "5"] {
+            assert!(Mode::parse(mode).is_err());
+        }
     }
 }

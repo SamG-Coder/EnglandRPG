@@ -10,7 +10,7 @@ echo 1 lane    2 cart    3 dough    4 oven    5 churchyard    6 nave
 echo 7 pond    8 garden    9 north house    0 east house    F7 North Manor barn
 echo F8 takes you to the gate. Look at the end and press X to move or stop it.
 echo X lifts the trough, puts it back or sets it down at the oven.
-echo F1 controls. F6 cycles Quality, DLAA and native. F11 fullscreen.
+echo DLSS 4.5 Quality. F1 controls. F11 fullscreen.
 echo Esc releases the mouse or exits.
 "out\EnglandRPG.exe" --village %*
 set "result=%errorlevel%"

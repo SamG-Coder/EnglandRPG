@@ -4,8 +4,8 @@ fn main() {
     build_ngx();
     for name in [
         "trace",
-        "rr_guides",
-        "rr_display",
+        "sr_input",
+        "sr_display",
         "resolve",
         "deform",
         "reproject",
@@ -36,6 +36,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
     println!("cargo:rerun-if-changed=shaders/legend.glsl");
     println!("cargo:rerun-if-changed=shaders/display.glsl");
+    println!("cargo:rerun-if-changed=shaders/radiance.glsl");
     println!("cargo:rerun-if-changed=shaders/daylight.glsl");
     println!("cargo:rerun-if-changed=shaders/hearth.glsl");
     println!("cargo:rerun-if-changed=shaders/apertures.glsl");
@@ -63,7 +64,7 @@ fn build_ngx() {
     let include = root.join("include");
     let lib = root.join("lib/Windows_x86_64/x64");
     assert!(
-        include.join("nvsdk_ngx_helpers_dlssd_vk.h").is_file()
+        include.join("nvsdk_ngx_helpers_vk.h").is_file()
             && lib.join("nvsdk_ngx_d.lib").is_file(),
         "DLSS_SDK must contain NVIDIA's Vulkan headers and Windows x64 NGX development library"
     );

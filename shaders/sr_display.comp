@@ -2,7 +2,7 @@
 #include "frame.glsl"
 #include "legend.glsl"
 #include "display.glsl"
-layout(set=1,binding=6,rgba16f) readonly uniform image2D reconstructed;
+layout(set=1,binding=3,rgba16f) readonly uniform image2D reconstructed;
 
 void main(){
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);

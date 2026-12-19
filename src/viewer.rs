@@ -353,7 +353,6 @@ struct Live {
     frames: u32,
     timing: Vec<[f64; 14]>,
     dirty: bool,
-    next_mode: Option<dlss::Mode>,
     help: bool,
     cue: (&'static str, f32),
     playback: Playback,
@@ -442,7 +441,6 @@ impl Live {
             frames: 0,
             timing: Vec::new(),
             dirty: false,
-            next_mode: None,
             help: false,
             cue: if scene.site.is_some() && o.smoke == 0 {
                 ("WASD   Walk       Tab   Look       F1   Controls", 5.)
@@ -554,22 +552,9 @@ impl Live {
             r.cut();
             return;
         }
-        // Queue changes after the preceding present and before the next
-        // acquire. The diagnostic passes need full native history buffers.
-        if r.settings.temporal {
-            let mode = self.next_mode.unwrap_or_else(|| r.mode());
-            if k == K::F6 {
-                self.next_mode = Some(match mode {
-                    dlss::Mode::Off => dlss::Mode::Auto,
-                    dlss::Mode::Dlaa => dlss::Mode::Off,
-                    _ => dlss::Mode::Dlaa,
-                });
-                r.settings.debug_view = 0;
-                return;
-            }
-            if mode != dlss::Mode::Off && matches!(k, K::KeyF | K::KeyV | K::KeyT) {
-                self.next_mode = Some(dlss::Mode::Off);
-            }
+        if matches!(k, K::KeyF | K::KeyV | K::KeyT) {
+            // Do not let a diagnostic signal bleed into a different view.
+            r.cut();
         }
         let s = &mut r.settings;
         match k {
@@ -640,7 +625,7 @@ impl Live {
             .then_some(size)
     }
     fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
-        let resizing = self.dirty || self.next_mode.is_some();
+        let resizing = self.dirty;
         if self.dirty {
             let Some(size) = self.drawable_size() else {
                 return Ok(false);
@@ -651,25 +636,7 @@ impl Live {
         }
         let r = &mut self.renderer;
         let extent = self.chain.extent;
-        if let Some(mode) = self.next_mode.take() {
-            let size = [extent.width, extent.height];
-            if let Err(e) = r.reconstruct_at(mode, size) {
-                if mode == dlss::Mode::Off {
-                    return Err(e);
-                }
-                eprintln!(
-                    "Unable to select {} ({e:#}). Returning to native.",
-                    mode.label()
-                );
-                r.reconstruct_at(dlss::Mode::Off, size)?;
-            }
-            self.help = false;
-            self.cue = if mode != dlss::Mode::Off && r.mode() == dlss::Mode::Off {
-                ("Native    ·    DLSS unavailable", 3.)
-            } else {
-                (r.mode().label(), 2.3)
-            };
-        } else if resizing {
+        if resizing {
             r.resize(extent.width, extent.height)?;
         }
         let dt = if o.smoke > 0 {
@@ -802,24 +769,17 @@ impl Live {
             ]);
         }
         if self.frames.is_multiple_of(15) {
-            let view = if r.mode() != dlss::Mode::Off {
-                r.mode().label()
-            } else if r.settings.temporal {
-                [
-                    "Native",
-                    "raw camera sample",
-                    "spatial",
-                    "age",
-                    "motion",
-                    "direct diffuse",
-                    "indirect diffuse",
-                    "glossy",
-                ][r.settings.debug_view as usize]
-            } else if r.settings.filter {
-                "spatial mean"
-            } else {
-                "raw mean"
-            };
+            let view = r.mode().label();
+            let channel = [
+                "",
+                "   sample",
+                "   spatial",
+                "   age",
+                "   motion",
+                "   direct diffuse",
+                "   indirect diffuse",
+                "   glossy",
+            ][r.settings.debug_view as usize];
             let p = &self.playback;
             let playback = if p.follow {
                 "guided"
@@ -831,7 +791,7 @@ impl Live {
             let state = if p.running { "" } else { " paused" };
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
             let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
-            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     F6  quality     F11  fullscreen",
+            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}{channel}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     F11  fullscreen",
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;

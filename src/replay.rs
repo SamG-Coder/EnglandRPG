@@ -189,7 +189,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     } else {
         None
     };
-    if counters.is_some() && play && r.mode() == crate::dlss::Mode::Off {
+    if counters.is_some() && play && r.mode() == crate::dlss::Mode::Reference {
         r.filter_ms = Some([0.; 8]);
     }
     let first = steps[0].extract(scene, o.camera)?;
@@ -309,7 +309,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
         "as":r.world.report,"memory":g.memory_stats(),
         "reconstruction":r.mode().label(),"render_size":r.render_size(),
-        "coverage": if play && r.mode() == crate::dlss::Mode::Off {o.settings.coverage} else {0},
+        "coverage": if play && r.mode() == crate::dlss::Mode::Reference {o.settings.coverage} else {0},
         "ray_order":["path","shadow","reflection_guide","coverage"],
         "ray_totals_for_captured_frames":ray_totals,
         "stage_order":["update","trace","reconstruct","display","gpu_total","host_including_wait",
