@@ -36,10 +36,18 @@ def main():
     views.add_argument('--inspect', nargs='+', choices=DETAILS)
     parser.add_argument('--no-bump-correction', action='store_true',
                         help='diagnostic uncorrected Cycles glossy normals after export')
+    parser.add_argument('--zero-upright-offset', action='store_true',
+                        help='diagnose the rear view with no Cycles geometry offset on the upright')
     args = parser.parse_args()
     if args.size < 1 or args.samples < 0 or any(not 0 <= t <= 1 for t in args.phases):
         parser.error("Positive image size, non-negative samples and phases in [0,1] required")
     folder = args.directory.resolve()
+    if args.zero_upright_offset:
+        if not (args.packed and args.inspect == ['rear'] and args.tag and args.samples
+                and not args.no_bump_correction):
+            parser.error("Use --packed --inspect rear, positive samples and a fresh --tag")
+        if any((folder/(args.tag+"-rear."+ext)).exists() for ext in ("pfm", "exr", "png")):
+            parser.error("Use a fresh --tag for the upright experiment")
     folder.mkdir(exist_ok=True, parents=True)
     path = folder/"grain"
     blend = path if args.packed else SOURCE
@@ -53,6 +61,10 @@ def main():
         del transfer
     if not args.samples:
         return
+    if args.zero_upright_offset:
+        upright = scene.objects["Upright | near occlusion edge and prop"]
+        print("Upright geometry offset", upright.shadow_terminator_geometry_offset, "to 0")
+        upright.shadow_terminator_geometry_offset = 0.
     if args.no_bump_correction:
         for mat in bpy.data.materials:
             if mat.name.startswith(("Grain |", "Aperture |")):
