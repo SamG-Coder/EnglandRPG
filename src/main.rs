@@ -49,6 +49,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
+  --review-live N  hidden live pacing and control checks for 32 to 10000 frames
 WASD walk, hold Shift to run, Q/E fly, C walk/fly, arrows look.
 Click to look, Esc releases the cursor, Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
@@ -79,6 +80,7 @@ struct Options {
     smoke: u32,
     smoke_pause: bool,
     smoke_village: Option<PathBuf>,
+    review_live: Option<u32>,
     settings: Settings,
 }
 
@@ -106,6 +108,7 @@ impl Options {
             smoke: 0,
             smoke_pause: false,
             smoke_village: None,
+            review_live: None,
             settings: Settings {
                 dlss: dlss::Mode::Reference,
                 depth: 12,
@@ -230,11 +233,27 @@ impl Options {
                 "--smoke-frames" => smoke_frames = Some(next()?.parse()?),
                 "--smoke-pause" => s.smoke_pause = true,
                 "--smoke-village" => s.smoke_village = Some(next()?.into()),
+                "--review-live" => {
+                    ensure!(s.review_live.is_none(), "repeated --review-live");
+                    s.review_live = Some(next()?.parse()?);
+                }
                 _ => bail!("unknown option {name}\n{HELP}"),
             }
         }
         let sequence = s.sequence.output.is_some();
         let live = !sequence && s.output.is_none();
+        if let Some(count) = s.review_live {
+            ensure!(
+                live && (32..=10000).contains(&count)
+                    && smoke_frames.is_none()
+                    && !s.smoke_pause
+                    && s.smoke_village.is_none()
+                    && s.warmup == 0
+                    && s.settings.debug_view == 0
+                    && s.settings.power > 0.,
+                "--review-live needs 32 to 10000 live frames, positive power and the final display, with no smoke or warmup options"
+            );
+        }
         s.smoke = if s.smoke_village.is_some() {
             ensure!(
                 live && !s.smoke_pause
@@ -655,6 +674,34 @@ mod tests {
             assert_eq!(parse(arg).unwrap().settings.dlss, Mode::Reference);
         }
         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
+    }
+
+    #[test]
+    fn live_review_is_explicit_and_separate_from_fixed_steps() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        assert!(parse("v --view --validate").unwrap().review_live.is_none());
+        for extra in ["", "--validate"] {
+            let o = parse(&format!("v --review-live 120 {extra}")).unwrap();
+            assert_eq!(o.review_live, Some(120));
+            assert_eq!(o.smoke, 0);
+            assert_eq!(o.validate, !extra.is_empty());
+            assert_eq!(o.settings.dlss, super::dlss::Mode::Quality);
+        }
+        for bad in [
+            "31",
+            "10001",
+            "120 --review-live 32",
+            "120 --smoke-frames 0",
+            "120 --smoke-village d",
+            "120 --tour --smoke-pause",
+            "120 --warmup 12",
+            "120 --output d",
+            "120 --sequence d",
+            "120 --display motion",
+            "120 --power 0",
+        ] {
+            assert!(parse(&format!("v --review-live {bad}")).is_err(), "{bad}");
+        }
     }
 
     #[test]

@@ -1062,17 +1062,20 @@ impl Renderer {
             None
         };
         let mut times = self.q.finish(sem)?;
-        self.update_ms = if update { times.remove(0) } else { 0. };
-        self.reconstruct_ms = if let Some(passes) = &mut self.filter_ms {
-            for (elapsed, active) in passes.iter_mut().zip(timed) {
-                *elapsed = if active { times.remove(1) } else { 0. };
-            }
-            passes.iter().sum()
-        } else if reconstruct {
-            times.remove(1)
-        } else {
-            0.
-        };
+        // The interactive viewer collects the live GPU total at retirement.
+        if !self.q.pending() {
+            self.update_ms = if update { times.remove(0) } else { 0. };
+            self.reconstruct_ms = if let Some(passes) = &mut self.filter_ms {
+                for (elapsed, active) in passes.iter_mut().zip(timed) {
+                    *elapsed = if active { times.remove(1) } else { 0. };
+                }
+                passes.iter().sum()
+            } else if reconstruct {
+                times.remove(1)
+            } else {
+                0.
+            };
+        }
         self.valid = reconstruct;
         self.last_power = power;
         self.frame_index = self.frame_index.wrapping_add(1);

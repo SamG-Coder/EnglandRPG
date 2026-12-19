@@ -1,5 +1,5 @@
-//! The device outlives all child handles. The initial submission policy waits
-//! for a fence per dispatch so tests can attribute timestamps and readback.
+//! The device outlives all child handles. Offline work and tests wait on
+//! each batch. The live window can process events while one batch runs.
 use anyhow::{Context, Result, anyhow, ensure};
 use ash::{
     ext::debug_utils,
@@ -636,6 +636,8 @@ pub struct Queue {
     fence: vk::Fence,
     stamps: vk::QueryPool,
     n: u32,
+    defer_presentation: bool,
+    pending: bool,
     /// CPU times for the most recently completed batch, excluding readback.
     pub submit_ms: f64,
     pub wait_ms: f64,
@@ -666,6 +668,8 @@ impl Queue {
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 n: 0,
+                defer_presentation: false,
+                pending: false,
                 submit_ms: 0.,
                 wait_ms: 0.,
             };
@@ -685,6 +689,7 @@ impl Queue {
         }
     }
     pub fn begin(&mut self) -> Result<vk::CommandBuffer> {
+        ensure!(!self.pending, "previous presentation still owns this queue");
         unsafe {
             self.g
                 .dev
@@ -714,6 +719,40 @@ impl Queue {
         };
         self.n += 1;
     }
+    /// Leave only a live display submission outstanding. Uploads, DLSS
+    /// creation, diagnostic copies and all other commands stay synchronous.
+    pub fn defer_presentation(&mut self) {
+        self.defer_presentation = true;
+    }
+    pub fn pending(&self) -> bool {
+        self.pending
+    }
+    /// Call before *any* of the submitted frame's shared resources can be
+    /// touched again. Blocking is reserved for shutdown. The timestamps are
+    /// read after the fence, before the next command resets the query pool.
+    pub fn retire_present(&mut self, block: bool) -> Result<Option<f64>> {
+        ensure!(self.pending, "no queued presentation to retire");
+        let ready = unsafe {
+            if block {
+                self.g
+                    .dev
+                    .wait_for_fences(&[self.fence], true, u64::MAX)
+                    .map(|()| true)
+            } else {
+                self.g.dev.get_fence_status(self.fence)
+            }
+        };
+        if matches!(ready, Err(vk::Result::ERROR_DEVICE_LOST)) {
+            // A lost device cannot yield a usable frame or valid timestamps.
+            // Do not retry this fence when the window is torn down.
+            self.pending = false;
+        }
+        if !ready? {
+            return Ok(None);
+        }
+        self.pending = false;
+        Ok(Some(self.timestamps()?.iter().sum()))
+    }
     pub fn finish(&mut self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
         unsafe {
             let d = &self.g.dev;
@@ -734,10 +773,20 @@ impl Queue {
             d.queue_submit(self.g.queue, &[info], self.fence)?;
             let wait = std::time::Instant::now();
             self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
+            if self.defer_presentation && present.is_some() {
+                self.pending = true;
+                self.wait_ms = 0.;
+                return Ok(Vec::new());
+            }
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
             self.wait_ms = wait.elapsed().as_secs_f64() * 1e3;
+        }
+        self.timestamps()
+    }
+    fn timestamps(&self) -> Result<Vec<f64>> {
+        unsafe {
             let mut stamps = vec![0u64; self.n as usize];
-            d.get_query_pool_results(
+            self.g.dev.get_query_pool_results(
                 self.stamps,
                 0,
                 &mut stamps,

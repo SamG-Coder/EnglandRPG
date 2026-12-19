@@ -4,6 +4,33 @@ use anyhow::{Context, Result, ensure};
 use ash::{khr::swapchain, vk};
 use std::rc::Rc;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Acquired {
+    Ready,
+    Retry,
+    OutOfDate,
+}
+
+fn presentation(
+    interactive: bool,
+    modes: &[vk::PresentModeKHR],
+    min: u32,
+    max: u32,
+) -> (vk::PresentModeKHR, u32) {
+    use vk::PresentModeKHR as Mode;
+    // Mailbox replaces stale pending presents at a display boundary. In
+    // FIFO, favour the shortest supported queue for live controls. The
+    // synchronous, fixed-step diagnostics keep their original extra image.
+    let (mode, images) = if interactive && modes.contains(&Mode::MAILBOX) {
+        (Mode::MAILBOX, (min + 1).max(3))
+    } else if interactive {
+        (Mode::FIFO, min.max(2))
+    } else {
+        (Mode::FIFO, min + 1)
+    };
+    (mode, if max == 0 { images } else { images.min(max) })
+}
+
 pub struct Chain {
     g: Rc<Gpu>,
     loader: swapchain::Device,
@@ -12,6 +39,8 @@ pub struct Chain {
     available: vk::Semaphore,
     ready: Vec<vk::Semaphore>,
     index: usize,
+    interactive: bool,
+    pub mode: vk::PresentModeKHR,
     pub extent: vk::Extent2D,
     pub bgra: bool,
 }
@@ -28,16 +57,22 @@ impl Drop for Chain {
     }
 }
 impl Chain {
-    pub fn new(g: &Rc<Gpu>, width: u32, height: u32) -> Result<Self> {
-        Self::create(g, width, height, vk::SwapchainKHR::null())
+    pub fn new(g: &Rc<Gpu>, width: u32, height: u32, interactive: bool) -> Result<Self> {
+        Self::create(g, width, height, vk::SwapchainKHR::null(), interactive)
     }
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
         // The old chain still owns this window. Retire it through the create
         // call, then wait for its outstanding presents in Drop before release.
-        *self = Self::create(&self.g, width, height, self.handle)?;
+        *self = Self::create(&self.g, width, height, self.handle, self.interactive)?;
         Ok(())
     }
-    fn create(g: &Rc<Gpu>, width: u32, height: u32, old: vk::SwapchainKHR) -> Result<Self> {
+    fn create(
+        g: &Rc<Gpu>,
+        width: u32,
+        height: u32,
+        old: vk::SwapchainKHR,
+        interactive: bool,
+    ) -> Result<Self> {
         unsafe {
             let (surface, s, physical, loader) = g.presentation()?;
             let caps = surface.get_physical_device_surface_capabilities(physical, s)?;
@@ -68,10 +103,17 @@ impl Chain {
             } else {
                 caps.current_extent
             };
-            let mut count = caps.min_image_count + 1;
-            if caps.max_image_count != 0 {
-                count = count.min(caps.max_image_count);
-            }
+            let modes = if interactive {
+                surface.get_physical_device_surface_present_modes(physical, s)?
+            } else {
+                Vec::new()
+            };
+            let (mode, count) = presentation(
+                interactive,
+                &modes,
+                caps.min_image_count,
+                caps.max_image_count,
+            );
             let ci = vk::SwapchainCreateInfoKHR::default()
                 .surface(s)
                 .old_swapchain(old)
@@ -84,7 +126,7 @@ impl Chain {
                 .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
                 .pre_transform(caps.current_transform)
                 .composite_alpha(vk::CompositeAlphaFlagsKHR::OPAQUE)
-                .present_mode(vk::PresentModeKHR::FIFO)
+                .present_mode(mode)
                 .clipped(true);
             let handle = loader.create_swapchain(&ci, None)?;
             let mut out = Self {
@@ -95,6 +137,8 @@ impl Chain {
                 ready: Vec::new(),
                 available: vk::Semaphore::null(),
                 index: 0,
+                interactive,
+                mode,
                 extent,
                 bgra: matches!(
                     f.format,
@@ -113,19 +157,25 @@ impl Chain {
             Ok(out)
         }
     }
-    pub fn acquire(&mut self) -> Result<bool> {
+    pub fn image_count(&self) -> usize {
+        self.images.len()
+    }
+    pub fn acquire(&mut self) -> Result<Acquired> {
         unsafe {
             match self.loader.acquire_next_image(
                 self.handle,
-                u64::MAX,
+                if self.interactive { 0 } else { u64::MAX },
                 self.available,
                 vk::Fence::null(),
             ) {
                 Ok((i, _)) => {
                     self.index = i as usize;
-                    Ok(true)
+                    Ok(Acquired::Ready)
                 }
-                Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => Ok(false),
+                Err(vk::Result::NOT_READY | vk::Result::TIMEOUT) if self.interactive => {
+                    Ok(Acquired::Retry)
+                }
+                Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => Ok(Acquired::OutOfDate),
                 Err(e) => Err(e.into()),
             }
         }
@@ -213,5 +263,22 @@ impl Chain {
                 Err(e) => Err(e.into()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vk::PresentModeKHR as Mode;
+
+    #[test]
+    fn presentation_stays_within_the_surface_limits() {
+        let both = [Mode::FIFO, Mode::MAILBOX];
+        assert_eq!(presentation(true, &both, 2, 0), (Mode::MAILBOX, 3));
+        assert_eq!(presentation(true, &both, 3, 3), (Mode::MAILBOX, 3));
+        assert_eq!(presentation(true, &[Mode::FIFO], 2, 0), (Mode::FIFO, 2));
+        assert_eq!(presentation(true, &[Mode::FIFO], 1, 1), (Mode::FIFO, 1));
+        assert_eq!(presentation(false, &both, 2, 0), (Mode::FIFO, 3));
+        assert_eq!(presentation(false, &both, 2, 2), (Mode::FIFO, 2));
     }
 }

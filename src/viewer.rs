@@ -14,7 +14,10 @@ use winit::{
 };
 #[cfg(test)]
 mod input_review;
+mod pacing;
+mod pacing_review;
 mod village_review;
+use pacing::Pacing;
 pub(super) use village_review::VILLAGE_FRAMES;
 
 /// Smooth the turnaround of the authored moves. Wind has a continuous clock
@@ -389,6 +392,7 @@ struct Live {
     gate: Option<gate::Gate>,
     grounded: bool,
     clock: Instant,
+    pacing: Pacing,
     frames: u32,
     timing: Vec<[f64; 14]>,
     dirty: bool,
@@ -428,16 +432,21 @@ fn look(r: &mut Renderer, dx: f32, dy: f32) {
 impl Live {
     fn create(el: &ActiveEventLoop, o: &Options, source: Scene) -> Result<Self> {
         let scene = &source;
+        let interactive = o.smoke == 0;
+        let pacing = Pacing::new(o);
+        // No blank window eating clicks while the geometry and DLSS load.
+        // Show it from resumed once the live event handler owns the scene.
         let window = el.create_window(
             Window::default_attributes()
                 .with_title("EnglandRPG")
-                .with_visible(o.smoke == 0)
+                .with_visible(false)
+                .with_active(interactive && !pacing.reviewing())
                 .with_inner_size(PhysicalSize::new(o.width, o.height)),
         )?;
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
         crate::load_mark("Vulkan device and window");
         let size = window.inner_size();
-        let chain = Chain::new(&g, size.width, size.height)?;
+        let chain = Chain::new(&g, size.width, size.height, interactive)?;
         let mut renderer = Renderer::new(
             &g,
             scene,
@@ -465,6 +474,9 @@ impl Live {
         }
         let home = pose.camera;
         renderer.set_pose(pose);
+        if interactive {
+            renderer.q.defer_presentation();
+        }
         Ok(Self {
             renderer,
             chain,
@@ -479,6 +491,7 @@ impl Live {
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
+            pacing,
             frames: 0,
             timing: Vec::new(),
             dirty: false,
@@ -660,6 +673,9 @@ impl Live {
             .then_some(size)
     }
     fn draw(&mut self, o: &Options) -> Result<bool> {
+        // A resize, a host write to the legend or camera, and a command
+        // pool reset all require the preceding frame's fence first.
+        ensure!(!self.renderer.q.pending(), "live frame still in flight");
         let resizing = self.dirty;
         if self.dirty {
             let Some(size) = self.drawable_size() else {
@@ -673,22 +689,27 @@ impl Live {
         let extent = self.chain.extent;
         if resizing {
             r.resize(extent.width, extent.height)?;
+            self.pacing.freeze();
         }
+        let acquire = Instant::now();
+        match self.chain.acquire()? {
+            present::Acquired::Ready => {}
+            result => {
+                self.dirty = result == present::Acquired::OutOfDate;
+                self.pacing.retry_image();
+                return Ok(false);
+            }
+        }
+        // An unavailable surface image consumes neither the clock nor
+        // movement taps. Sample the elapsed time at the actual takeover.
+        let simulation = Instant::now();
+        let interval = simulation - self.clock;
+        self.clock = simulation;
         let dt = if o.smoke > 0 {
             1. / 60.
-        } else if resizing {
-            // Minimized time and swapchain recreation aren't camera travel.
-            0.
         } else {
-            live_step(self.clock.elapsed().as_secs_f32())
+            self.pacing.elapsed(interval)
         };
-        self.clock = Instant::now();
-        let acquire = self.clock;
-        if !self.chain.acquire()? {
-            self.dirty = true;
-            return Ok(false);
-        }
-        let simulation = Instant::now();
         // Hand over the last drawn camera before the route can take another
         // step. This also covers input held while a route was reset.
         let mut keys = self.input.camera_keys(dt);
@@ -786,9 +807,14 @@ impl Live {
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
         let present = Instant::now();
-        self.dirty = !self.chain.present()?;
-        if self.frames == 0 {
-            crate::load_mark("first present");
+        if o.smoke == 0 {
+            ensure!(r.q.pending(), "live frame did not queue");
+            self.pacing.queued(acquire, simulation, present, interval);
+        } else {
+            self.dirty = !self.chain.present()?;
+            if self.frames == 0 {
+                crate::load_mark("first present");
+            }
         }
         if o.smoke > 0 && !o.smoke_pause && o.smoke_village.is_none() && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
@@ -811,7 +837,7 @@ impl Live {
                 gpu,
             ]);
         }
-        if self.frames.is_multiple_of(15) {
+        if self.frames.is_multiple_of(15) && (o.smoke > 0 || self.pacing.gpu_ms.is_some()) {
             let view = r.mode().label();
             let channel = [
                 "",
@@ -832,12 +858,18 @@ impl Live {
                 "free"
             };
             let state = if p.running { "" } else { " paused" };
-            let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
+            let gpu = self
+                .pacing
+                .gpu_ms
+                .unwrap_or_else(|| times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
             let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
             self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}{channel}    |    {:.2} ms GPU    |    EV {:+.2}    |    Click  look     Esc  release     F11  fullscreen",
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;
+        if o.smoke == 0 {
+            return self.review_queued(o);
+        }
         if o.smoke_village.is_some() {
             return Ok(self.frames == VILLAGE_FRAMES);
         }
@@ -1188,7 +1220,13 @@ impl ApplicationHandler for App {
                     self.err = result.err();
                     el.exit();
                 }
-                Ok(live) => self.live = Some(live),
+                Ok(live) => {
+                    let live = self.live.insert(live);
+                    if !live.pacing.reviewing() {
+                        live.window.set_visible(true);
+                        live.input.focus(live.window.has_focus());
+                    }
+                }
                 Err(e) => {
                     self.err = Some(e);
                     el.exit();
@@ -1198,6 +1236,7 @@ impl ApplicationHandler for App {
     }
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let Some(l) = self.live.as_mut()
+            && !l.pacing.reviewing()
             && let DeviceEvent::MouseMotion { delta } = event
             && let Some((dx, dy)) = l.input.raw_motion(delta)
         {
@@ -1209,6 +1248,9 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(_) => l.dirty = true,
+            // The hidden review has no OS focus or physical user input.
+            // Its draws are driven by the same fence and acquire deadlines.
+            _ if l.pacing.reviewing() => {}
             WindowEvent::Focused(focused) => l.input.window_focus(&l.window, focused),
             WindowEvent::KeyboardInput {
                 event,
@@ -1246,7 +1288,7 @@ impl ApplicationHandler for App {
             {
                 l.mouse_look(true);
             }
-            WindowEvent::RedrawRequested => match l.draw(&self.o) {
+            WindowEvent::RedrawRequested if l.can_draw() => match l.draw(&self.o) {
                 Ok(true) => el.exit(),
                 Ok(false) => {}
                 Err(e) => {
@@ -1257,18 +1299,31 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
-    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
-        if let Some(l) = &self.live
-            && l.drawable_size().is_some()
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if !el.exiting()
+            && let Some(l) = &mut self.live
+            && let Err(error) = l.schedule(el, &self.o)
         {
-            l.window.request_redraw();
+            self.err = Some(error);
+            el.exit();
+        }
+        // The Windows loop can enter its message wait once more after
+        // AboutToWait requests exit. Do not sleep with no future wake.
+        if el.exiting() {
+            el.set_control_flow(winit::event_loop::ControlFlow::Poll);
         }
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        if let Some(l) = &mut self.live
-            && l.input.captured
-        {
-            l.mouse_look(false);
+        if let Some(l) = &mut self.live {
+            if l.input.captured {
+                l.mouse_look(false);
+            }
+            if self.err.is_some() {
+                l.pacing.review = None;
+            }
+            if let Err(error) = l.finish_live() {
+                self.err.get_or_insert(error);
+            }
         }
     }
 }
