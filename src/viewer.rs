@@ -17,6 +17,7 @@ use winit::{
 /// in seconds. Each switch pauses its own channel without seeking the others.
 struct Playback {
     phase: [f64; 3],
+    tour: bool,
     wind: f64,
     running: bool,
     follow: bool,
@@ -29,7 +30,14 @@ impl Playback {
     fn new(o: &Options) -> Self {
         let time = o.time;
         Self {
-            phase: [time.camera, time.light, time.rigid].map(|x| (1. - 2. * f64::from(x)).acos()),
+            phase: [time.camera, time.light, time.rigid].map(|x| {
+                if o.tour {
+                    f64::from(x)
+                } else {
+                    (1. - 2. * f64::from(x)).acos()
+                }
+            }),
+            tour: o.tour,
             wind: f64::from(time.wind),
             running: o.animate,
             follow: o.walk,
@@ -37,6 +45,15 @@ impl Playback {
             hinge: true,
             breeze: true,
             blackout: false,
+        }
+    }
+    fn guide(&self, camera: &mut scene::Camera, floor: Option<&Footing>) {
+        if let Some(ground) = floor {
+            if self.tour {
+                *camera = tour::camera(self.phase[0], ground);
+            } else {
+                camera.eye = ground.step(camera.eye, Vec3::ZERO);
+            }
         }
     }
     fn advance(&mut self, dt: f32) -> Time {
@@ -47,12 +64,24 @@ impl Playback {
                 .zip([self.follow, self.light, self.hinge])
             {
                 if active {
-                    *p += f64::from(dt) * std::f64::consts::PI / 4.;
+                    if self.tour {
+                        *p = (*p + f64::from(dt) / tour::PERIOD).rem_euclid(1.);
+                    } else {
+                        *p += f64::from(dt) * std::f64::consts::PI / 4.;
+                    }
                 }
             }
             if self.breeze {
                 self.wind = (self.wind + f64::from(dt)) % 86400.;
             }
+        }
+        if self.tour {
+            return Time {
+                camera: 0.,
+                light: tour::panel(self.phase[1]),
+                rigid: tour::hinge(self.phase[2]),
+                wind: self.wind as f32,
+            };
         }
         let [camera, light, rigid] = self.phase.map(|p| ((1. - p.cos()) * 0.5) as f32);
         Time {
@@ -81,16 +110,19 @@ struct Live {
     playback: Playback,
     home: scene::Camera,
 }
-fn look(r: &mut Renderer, dx: f32, dy: f32) {
-    let v = r.camera.forward;
-    let sensitivity = (r.camera.fov / 45.).clamp(0.12, 1.3);
+pub(crate) fn turn(camera: &mut scene::Camera, dx: f32, dy: f32) {
+    let v = camera.forward;
+    let sensitivity = (camera.fov / 45.).clamp(0.12, 1.3);
     let yaw = v.x.atan2(v.y) + dx * sensitivity;
     let pitch = (v.z.clamp(-1., 1.).asin() + dy * sensitivity).clamp(-1.53, 1.53);
-    r.camera.forward = Vec3::new(
+    camera.forward = Vec3::new(
         yaw.sin() * pitch.cos(),
         yaw.cos() * pitch.cos(),
         pitch.sin(),
     );
+}
+fn look(r: &mut Renderer, dx: f32, dy: f32) {
+    turn(&mut r.camera, dx, dy);
     r.samples = 0;
 }
 impl Live {
@@ -112,12 +144,19 @@ impl Live {
             o.settings,
         )?;
         renderer.settings.bgra = chain.bgra;
-        let mut pose = scene.pose(o.time)?;
+        let footing = Footing::new(scene);
+        ensure!(
+            !o.tour || footing.is_some(),
+            "--tour requires the aperture or grain room"
+        );
+        let mut playback = Playback::new(o);
+        let mut pose = scene.pose(playback.advance(0.))?;
         if let Some(camera) = o.camera {
             pose.camera = camera;
+        } else if playback.follow {
+            playback.guide(&mut pose.camera, footing.as_ref());
         }
         let home = pose.camera;
-        let footing = Footing::new(scene);
         renderer.set_pose(pose);
         Ok(Self {
             renderer,
@@ -133,7 +172,7 @@ impl Live {
             frames: 0,
             timing: Vec::new(),
             dirty: false,
-            playback: Playback::new(o),
+            playback,
             home,
         })
     }
@@ -178,6 +217,7 @@ impl Live {
             K::KeyP => {
                 p.follow = !p.follow;
                 if p.follow {
+                    self.grounded = self.footing.is_some();
                     p.running = true;
                     r.cut();
                 }
@@ -243,10 +283,33 @@ impl Live {
             return Ok(false);
         }
         let simulation = Instant::now();
+        // Hand over the last drawn camera before the route can take another
+        // step. This also covers input held while a route was reset.
+        if self.playback.follow
+            && self.held.iter().any(|key| {
+                matches!(
+                    key,
+                    K::KeyW
+                        | K::KeyA
+                        | K::KeyS
+                        | K::KeyD
+                        | K::KeyE
+                        | K::KeyQ
+                        | K::ArrowLeft
+                        | K::ArrowRight
+                        | K::ArrowUp
+                        | K::ArrowDown
+                )
+            })
+        {
+            self.playback.follow = false;
+        }
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
         let mut pose = scene.pose(time)?;
-        if !self.playback.follow {
+        if self.playback.follow {
+            self.playback.guide(&mut pose.camera, self.footing.as_ref());
+        } else {
             pose.camera = r.camera;
         }
         if self.playback.blackout {
@@ -584,5 +647,34 @@ mod tests {
                 ..halfway
             }
         );
+    }
+    #[test]
+    fn guide_loops_while_light_hinge_and_breeze_can_pause_independently() {
+        let o = Options::parse(["opening", "--tour"].into_iter().map(str::to_owned)).unwrap();
+        let mut p = Playback::new(&o);
+        let first = p.advance(0.);
+        p.hinge = false;
+        let a = p.advance(2.);
+        assert_eq!(a.rigid, first.rigid);
+        assert_ne!(a.light, first.light);
+        p.light = false;
+        p.hinge = true;
+        p.breeze = false;
+        let b = p.advance(2.);
+        assert_ne!(a.rigid, b.rigid);
+        assert_eq!(a.light, b.light);
+        assert_eq!(a.wind, b.wind);
+        p.follow = false;
+        let saved = p.phase[0];
+        p.advance(1.);
+        assert_eq!(p.phase[0], saved);
+        p.running = false;
+        assert_eq!(p.advance(0.), p.advance(2.));
+        let mut p = Playback::new(&o);
+        let next = p.advance(tour::PERIOD as f32);
+        assert_eq!(first.light, next.light);
+        assert_eq!(first.rigid, next.rigid);
+        assert_eq!(p.phase[0], 0.);
+        assert!(next.wind > first.wind);
     }
 }

@@ -7,6 +7,7 @@ mod present;
 mod renderer;
 mod replay;
 mod scene;
+mod tour;
 mod tree;
 mod viewer;
 
@@ -24,14 +25,14 @@ use std::{
 };
 
 const HELP: &str = "EnglandRPG | native Vulkan lighting studies
-englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
+englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
-  --phase 0..1 --wind SECONDS --rebuild --uniform --micromap 0..6
+  --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
-  --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk
+  --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
   --filter --reinhard --validate --smoke-frames N
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
 Tab toggles mouse look, wheel zoom, F11 fullscreen, R reset.
@@ -47,6 +48,7 @@ struct Options {
     sequence: replay::Sequence,
     animate: bool,
     walk: bool,
+    tour: bool,
     output: Option<PathBuf>,
     width: u32,
     height: u32,
@@ -70,6 +72,7 @@ impl Options {
             sequence: replay::Sequence::default(),
             animate: false,
             walk: false,
+            tour: false,
             output: None,
             width: 0,
             height: 0,
@@ -88,7 +91,7 @@ impl Options {
                 reinhard: false,
                 power: 1.,
                 rebuild: false,
-                micromap: 0,
+                micromap: Some(0),
                 uniform: false,
                 nee: 1,
                 coverage: 4,
@@ -134,7 +137,8 @@ impl Options {
                 "--temporal" => s.settings.temporal = true,
                 "--legacy" => legacy = true,
                 "--animate" => s.animate = true,
-                "--walk" => {
+                "--walk" | "--tour" => {
+                    s.tour |= name == "--tour";
                     s.animate = true;
                     s.walk = true;
                 }
@@ -172,7 +176,10 @@ impl Options {
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
-                "--micromap" => s.settings.micromap = next()?.parse()?,
+                "--micromap" => {
+                    let v = next()?;
+                    s.settings.micromap = if v == "auto" { None } else { Some(v.parse()?) };
+                }
                 "--uniform" => s.settings.uniform = true,
                 "--nee" => s.settings.nee = next()?.parse()?,
                 "--coverage" => s.settings.coverage = next()?.parse()?,
@@ -221,6 +228,9 @@ impl Options {
         if sequence && !specified {
             s.samples = 1;
         }
+        if s.tour {
+            s.time.wind = (tour::WIND_START + tour::PERIOD * f64::from(s.time.camera)) as f32;
+        }
         if let Some(w) = wind {
             s.time.wind = w;
         }
@@ -235,7 +245,7 @@ impl Options {
             (1..=8192).contains(&s.width)
                 && (1..=8192).contains(&s.height)
                 && (1..=32).contains(&s.settings.depth)
-                && s.settings.micromap <= 6
+                && s.settings.micromap.is_none_or(|level| level <= 6)
                 && matches!(s.settings.nee, 1 | 2 | 4 | 8 | 16 | 32)
                 && matches!(s.settings.coverage, 0 | 2 | 4 | 8 | 16)
                 && matches!(s.settings.bounce_nee, 1 | 2 | 4 | 8)
@@ -375,11 +385,20 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
             && (scene != grain || scene.with_extension("maps").is_file())
         {
             let mut args = vec![scene.to_string_lossy().into_owned()];
+            let tree = dir.join("../fixtures/elder/V01.treegen");
+            if tree.is_file() {
+                args.extend([
+                    "--elder".into(),
+                    tree.to_string_lossy().into_owned(),
+                    "--micromap".into(),
+                    "auto".into(),
+                ]);
+            }
             args.extend(
                 [
-                    "--walk",
+                    "--tour",
                     "--width",
-                    "1440",
+                    "1600",
                     "--height",
                     "900",
                     "--nee",
@@ -409,10 +428,15 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
 
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args().skip(1).collect();
-    if args.is_empty()
-        && let Some(dir) = env::current_exe()?.parent()
-    {
-        args = launch_args(dir);
+    if args.is_empty() || args.first().is_some_and(|a| a == "--play") {
+        let exe = env::current_exe()?;
+        let mut play = launch_args(exe.parent().context("missing executable folder")?);
+        ensure!(
+            !play.is_empty(),
+            "No prepared scenes beside the executable. Run tools/prepare.ps1 in the project folder."
+        );
+        play.extend(args.into_iter().skip(1));
+        args = play;
     }
     if args.is_empty() || args.iter().any(|a| a == "--help") {
         println!("{HELP}");
@@ -453,7 +477,11 @@ mod tests {
         let o = super::Options::parse(args.into_iter()).unwrap();
         assert!(o.path.ends_with("aperture/aperture.json"));
         assert!(o.walk && o.settings.temporal && o.settings.reinhard);
-        assert_eq!((o.width, o.height), (1440, 900));
+        assert_eq!((o.width, o.height), (1600, 900));
+        assert!(o.tour && o.animate);
+        assert!(o.elder.unwrap().ends_with("elder/V01.treegen"));
+        assert_eq!(o.settings.micromap, None);
+        assert_eq!(o.time.wind, crate::tour::WIND_START as f32);
         assert!(super::launch_args(&root.join("fixtures/room")).is_empty());
     }
 
@@ -467,6 +495,11 @@ mod tests {
     fn motion_modes() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
         let walk = parse("a --walk").unwrap();
+        assert_eq!(parse("a --tour --phase 0.5").unwrap().time.wind, 11.69);
+        assert_eq!(
+            parse("a --tour --phase 0.5 --wind 2").unwrap().time.wind,
+            2.
+        );
         assert!(walk.settings.temporal && walk.animate && walk.walk);
         assert!(!parse("a --view --legacy").unwrap().settings.temporal);
         assert_eq!(parse("a --sequence b --temporal").unwrap().samples, 1);

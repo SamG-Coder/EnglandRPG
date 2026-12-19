@@ -319,6 +319,9 @@ impl Footing {
 }
 
 #[cfg(test)]
+mod takeover_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::{path::Path, sync::OnceLock};

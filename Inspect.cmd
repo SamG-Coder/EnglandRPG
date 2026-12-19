@@ -5,14 +5,15 @@ if not exist "out\EnglandRPG.exe" goto missing
 echo.
 echo    EnglandRPG    /    Phase 2B    /    Vulkan
 echo.
-echo    1    Walk past the opening and moving shutter
+echo    1    Walk to the opening with the elder outside
 echo    2    Black Elder in the wind
 echo    3    Hard Orange jug
 echo    4    Moving light and shutter test
 echo    5    Off-camera reflection
 echo    6    Glass
 echo    7    Diffuse room
-echo    8    Exit
+echo    8    Opening without the elder
+echo    9    Exit
 echo.
 echo    WASD moves. Q and E fly, C switches between walking and flying in the room.
 echo    Tab locks or releases mouse look. Left drag looks around. F11 for fullscreen.
@@ -22,8 +23,9 @@ echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
 echo    F compares filters, T shows history and motion, V shows light components.
 echo    H switches the highlight curve. Esc releases the mouse or closes.
 echo.
-choice /c 12345678 /n /m "   Open a study [1-8] "
-if errorlevel 8 goto done
+choice /c 123456789 /n /m "   Open a study [1-9] "
+if errorlevel 9 goto done
+if errorlevel 8 goto isolated
 if errorlevel 7 goto room
 if errorlevel 6 goto glass
 if errorlevel 5 goto reflection
@@ -32,12 +34,17 @@ if errorlevel 3 goto jug
 if errorlevel 2 goto tree
 "out\EnglandRPG.exe"
 goto check
+:isolated
+set "room=out\grain\grain.json"
+if not exist "%room%" set "room=fixtures\aperture\aperture.json"
+"out\EnglandRPG.exe" "%room%" --view --tour --width 1600 --height 900 --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
+goto check
 :jug
 if not exist "out\studies\J01.json" goto missing
 "out\EnglandRPG.exe" "out\studies\J01.json" --view --width 920 --height 920 --nee 4
 goto check
 :tree
-"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --animate --width 1100 --height 900 --exposure 0.75
+"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --animate --micromap auto --width 1100 --height 900 --exposure 0.75
 goto check
 :slit
 "out\EnglandRPG.exe" "fixtures\slit\slit.json" --view --walk --width 1280 --height 854 --nee 4

@@ -50,7 +50,7 @@ pub struct Settings {
     pub reinhard: bool,
     pub power: f32,
     pub rebuild: bool,
-    pub micromap: u32,
+    pub micromap: Option<u32>,
     pub uniform: bool,
     pub nee: u32,
     pub coverage: u32,
@@ -317,7 +317,12 @@ pub struct Capture {
 impl Renderer {
     pub fn new(g: &Rc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
         let mut q = Queue::new(g)?;
-        let world = World::upload(g, &mut q, s, settings.micromap)?;
+        let level = settings.micromap.unwrap_or_else(|| {
+            g.opacity
+                .as_ref()
+                .map_or(0, |support| support.max_level.min(5))
+        });
+        let world = World::upload(g, &mut q, s, level)?;
         let programs = Programs::new(g)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
