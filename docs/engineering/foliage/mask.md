@@ -49,3 +49,16 @@ To repeat timings, build once and run the release test executable 31 times from 
 ~~~powershell
 python tools/check_micromap.py out/mask-review --exe out/EnglandRPG.exe
 ~~~
+
+## A covered pixel on a moving blade
+
+The [coverage pass](../../../shaders/coverage.comp) normally traces additional subpixel rays across the backlit crown. A large, solid blade in front of the panel can rule out the panel over the whole pixel. Keep the extra rays on edges, grazing views, mixed masks, nearly degenerate triangles and anywhere the test is inconclusive. On the remaining blades, project the four corners of a slightly expanded pixel onto the current deformed triangle. Check its boundaries and depth relative to the emitter, then bound the full bilinear footprint in UV space. A summed area table counts the texels on the opaque side of the cut. All must agree. This uses the original opacity map and costs 1,052,676 additional bytes for V01 when reconstruction with coverage is enabled. It works independently of the Vulkan extension.
+
+The test can exclude exposed panel area. A nearer leaf could still shade the pixel differently, so this changes the reconstructed estimate. On an RTX 5080 at 1920 × 1080, 120 matched poses, the extra visibility rays changed as follows. The primary, path and shadow workloads stayed fixed. The [counter capture](../motion/performance-method.md) includes instrumentation overhead.
+
+| Route | Earlier rays | With the test | Rays per pixel before → after |
+|---|---:|---:|---:|
+| Backlit crown | 4,277,491,370 | 2,201,651,799 | 17.19 → 8.85 |
+| Combined room | 449,013,391 | 402,460,143 | 1.80 → 1.62 |
+
+Repeat the backlit view at poses 0, 27, 54, 88 and 108 in order. Use surface normals, level 5, one live path, the default four coverage probes, −3.25 EV and an independent 512-path reference at seed 330000. All 10,368,000 raw records, primary guides and hit records matched the earlier build bit for bit. The largest single change to reconstructed luminance reached 13.02% of panel luminance. Mean absolute change per frame ranged from 0.00093% to 0.00152%. Against the reference the number of deviations above 10% of panel luminance fell from 385 to 383, with none over 20% in either build. Five views bound the observed changes only. Grazing, distant and overlapping leaves still need separate checks.

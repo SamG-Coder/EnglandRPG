@@ -279,7 +279,7 @@ fn wind_gpu() -> Result<()> {
     let rig = drivers(&s)?;
     let g = Gpu::new(None, true, "")?;
     let mut q = Queue::new(&g)?;
-    let mut world = World::upload(&g, &mut q, &s, 0)?;
+    let mut world = World::upload(&g, &mut q, &s, 0, false)?;
     let transforms = vec![Mat4::IDENTITY; s.parts.len()];
     let readback = |stride: u64| {
         Buffer::new(

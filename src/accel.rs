@@ -38,9 +38,13 @@ struct Staging<'a> {
 
 impl Staging<'_> {
     fn upload<T: Pod>(&mut self, data: &[T], extra: Usage) -> Result<Buffer> {
-        let size = size_of_val(data) as u64;
+        self.upload_pair(data, &[], extra)
+    }
+
+    fn upload_pair<T: Pod>(&mut self, data: &[T], tail: &[T], extra: Usage) -> Result<Buffer> {
+        let size = (size_of_val(data) + size_of_val(tail)) as u64;
         let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
-        src.write(data)?;
+        src.write_pair(data, tail)?;
         let dst = Buffer::new(
             self.g,
             size,
@@ -287,6 +291,7 @@ pub struct World {
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
+    pub prefix_offsets: Vec<u32>,
     pub report: serde_json::Value,
     /// Commands actually recorded at this pose, excluding the initial build.
     pub updates: [u32; 2],
@@ -303,7 +308,13 @@ impl World {
         self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
     }
 
-    pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, micromap: u32) -> Result<Self> {
+    pub fn upload(
+        g: &Rc<Gpu>,
+        q: &mut Queue,
+        s: &Scene,
+        micromap: u32,
+        coverage: bool,
+    ) -> Result<Self> {
         let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
@@ -314,7 +325,10 @@ impl World {
         };
         let vertices = stage.upload(&s.vertices, input | Usage::TRANSFER_SRC)?;
         let indices = stage.upload(&s.indices, input)?;
-        let maps = stage.upload(&s.maps, Usage::empty())?;
+        let (prefix_offsets, tables) = mask::prefixes(s, coverage)?;
+        let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
+        let prefix_bytes = size_of_val(tables.as_slice());
+        drop(tables);
         let deform = Deformer::new(g, &mut stage, s, &vertices)?;
         q.barrier(
             Stage::TRANSFER,
@@ -421,6 +435,7 @@ impl World {
         let report = serde_json::json!({
             "opacity_level":if masks.is_empty() {0} else {micromap},
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
+            "coverage_table_bytes":prefix_bytes,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
@@ -439,6 +454,7 @@ impl World {
             vertices,
             indices,
             maps,
+            prefix_offsets,
             report,
             updates: [0; 2],
         })

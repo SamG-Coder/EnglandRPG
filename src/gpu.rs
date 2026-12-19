@@ -461,9 +461,16 @@ impl Buffer {
             .range(self.size)]
     }
     pub fn write<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
+        self.write_pair(data, &[])
+    }
+
+    /// Stage an optional suffix in the same mapping, without making a
+    /// temporary copy of a large texture atlas.
+    pub fn write_pair<T: bytemuck::Pod>(&self, data: &[T], tail: &[T]) -> Result<()> {
         let bytes = bytemuck::cast_slice::<T, u8>(data);
+        let end = bytemuck::cast_slice::<T, u8>(tail);
         ensure!(
-            self.host && bytes.len() as u64 == self.size,
+            self.host && bytes.len().checked_add(end.len()) == Some(self.size as usize),
             "host write size"
         );
         unsafe {
@@ -471,7 +478,9 @@ impl Buffer {
                 self.gpu
                     .dev
                     .map_memory(self.memory, 0, self.size, vk::MemoryMapFlags::empty())?;
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), p.cast(), bytes.len());
+            let target = p.cast::<u8>();
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), target, bytes.len());
+            std::ptr::copy_nonoverlapping(end.as_ptr(), target.add(bytes.len()), end.len());
             self.gpu.dev.unmap_memory(self.memory);
         }
         Ok(())

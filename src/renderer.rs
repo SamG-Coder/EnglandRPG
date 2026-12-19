@@ -322,19 +322,26 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, |support| support.max_level.min(5))
         });
-        let world = World::upload(g, &mut q, s, level)?;
+        let world = World::upload(
+            g,
+            &mut q,
+            s,
+            level,
+            settings.temporal && settings.coverage > 0,
+        )?;
         let programs = Programs::new(g)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
         let objects = s
             .parts
             .iter()
-            .map(|p| Transform {
+            .zip(&world.prefix_offsets)
+            .map(|(p, &prefix)| Transform {
                 current: p.placement,
                 previous: p.placement,
                 flags: UVec4::new(
                     (p.kind == Kind::Foliage) as u32,
-                    p.first,
+                    prefix,
                     p.count,
                     (p.kind == Kind::Rigid) as u32,
                 ),

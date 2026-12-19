@@ -116,6 +116,48 @@ impl Atlas {
     }
 }
 
+/// Extra words for the live coverage pass. Offsets address u32s in the
+/// combined GPU buffer. Keep all original map records and indices intact.
+/// Zero disables the shortcut for a part, including any mixed atlas.
+pub(super) fn prefixes(scene: &Scene, enabled: bool) -> Result<(Vec<u32>, Vec<u32>)> {
+    let mut offsets = vec![0; scene.parts.len()];
+    let mut tables = Vec::new();
+    if !enabled {
+        return Ok((offsets, tables));
+    }
+    let mut seen = HashMap::new();
+    for (part, address) in scene.parts.iter().zip(&mut offsets) {
+        if part.kind != Kind::Foliage {
+            continue;
+        }
+        let indices = super::triangles(scene, part);
+        let first = scene.vertices[indices[0] as usize].uv;
+        if first.z < 0.
+            || first.w <= 0.
+            || indices.iter().any(|&index| {
+                let uv = scene.vertices[index as usize].uv;
+                uv.z != first.z
+                    || uv.w <= 0.
+                    || !(0.0..=1.).contains(&uv.x)
+                    || !(0.0..=1.).contains(&uv.y)
+            })
+        {
+            continue;
+        }
+        let key = first.z as usize;
+        if let Some(offset) = seen.get(&key) {
+            *address = *offset;
+            continue;
+        }
+        let map = &scene.maps[key..];
+        let atlas = Atlas::new(map[0] as usize, map[1] as usize, &map[2..]);
+        *address = u32::try_from(scene.maps.len() + tables.len())?;
+        tables.extend_from_slice(&atlas.sums);
+        seen.insert(key, *address);
+    }
+    Ok((offsets, tables))
+}
+
 pub(super) fn prepare(s: &Scene, p: &Part, level: u32) -> Result<Option<Mask>> {
     if level == 0 || p.kind != Kind::Foliage || p.count == 0 {
         return Ok(None);
@@ -349,6 +391,31 @@ mod tests {
             seen.len(),
             mask.unique
         );
+        Ok(())
+    }
+    #[test]
+    fn coverage_preserves_map_addresses_and_bounds_each_tap() -> Result<()> {
+        let mut s = Scene::load(Path::new("fixtures/elder/V01.treegen"))?;
+        let (idle, empty) = prefixes(&s, false)?;
+        assert!(empty.is_empty() && idle.iter().all(|&p| p == 0));
+        let (offsets, prefix) = prefixes(&s, true)?;
+        assert_eq!(offsets.iter().filter(|&&p| p > 0).count(), 1);
+        assert_eq!(offsets[1] as usize, s.maps.len());
+        let vertex = super::super::triangles(&s, &s.parts[1])[0] as usize;
+        let start = s.vertices[vertex].uv.z as usize;
+        let map = &s.maps[start..];
+        let (w, h) = (map[0] as usize, map[1] as usize);
+        assert_eq!(prefix.len(), (w + 1) * (h + 1));
+        for y in 0..h {
+            for x in 0..w {
+                let a = y * (w + 1) + x;
+                let b = a + w + 1;
+                let count = prefix[a] + prefix[b + 1] - prefix[a + 1] - prefix[b];
+                assert_eq!(count, u32::from(map[2 + y * w + x] >> 24 >= 110));
+            }
+        }
+        s.vertices[vertex].uv.w = 0.;
+        assert!(prefixes(&s, true)?.1.is_empty());
         Ok(())
     }
 }

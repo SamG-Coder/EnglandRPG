@@ -106,6 +106,63 @@ bool acrossLight(uvec2 xy,float depth) {
     return t>=depth*.996 && abs(dot(offset,u))<=dot(u,u) &&
            abs(dot(offset,v))<=dot(v,v);
 }
+// A triangle spanning a whole pixel can prove that no ray through that
+// pixel reaches the emitter. Intersect an expanded film square with its
+// plane. Barycentrics and UVs are affine over that convex quadrilateral.
+// Its most extreme values occur at corners. Near edge-on, keep tracing.
+uint prefixAt(uint start,int stride,ivec2 p) {
+    return texels[start+uint(p.y*stride+p.x)];
+}
+bool closedSheet(uvec2 xy,uint i,uint tag,float depth) {
+    uint id=(tag&65535u)-1u;
+    uint table=objects[id].flags.y;
+    if(table==0u)return false;
+    int tri=int(reflection[i].x);
+    Vertex a=verts[corner(tri,0)],b=verts[corner(tri,1)],c=verts[corner(tri,2)];
+    mat3 rot=mat3(objects[id].current);
+    vec3 e1=rot*(b.p.xyz-a.p.xyz),e2=rot*(c.p.xyz-a.p.xyz);
+    vec3 ng=cross(e1,e2);
+    float det=dot(ng,ng);
+    if(det<max(1.e-18,1.e-5*dot(e1,e1)*dot(e2,e2)))return false;
+    vec3 db=cross(e2,ng)/det,dc=cross(ng,e1)/det;
+    vec2 primary=unpackUnorm2x16(reflection[i].z);
+    vec2 inv=2./vec2(frame.film.xy);
+    vec2 st=(vec2(xy)+frame.jitter.xy)*inv-1.;
+    vec3 center=frame.forward.xyz+st.x*frame.right.xyz-st.y*frame.up.xyz;
+    float base=depth/length(center);
+    vec3 plane=normalize(cross(frame.lightU.xyz,frame.lightV.xyz));
+    vec3 offset=frame.eye.xyz-frame.lightCenter.xyz;
+    vec2 lo=vec2(1.),hi=vec2(0.);
+    float cos0=dot(center,ng);
+    if(abs(cos0)<.02*sqrt(det) || dot(plane,offset)<=.0001)return false;
+    for(uint cornerId=0u;cornerId<4u;cornerId++) {
+        vec2 duv=(vec2(cornerId&1u,cornerId>>1u)*1.02-.01-frame.jitter.xy)*inv;
+        vec3 delta=duv.x*frame.right.xyz-duv.y*frame.up.xyz;
+        vec3 ray=center+delta;
+        float q=dot(ray,ng);
+        if(q*cos0<=0.)return false;
+        float change=-dot(delta,ng)/q;
+        float t=(1.+change)*base;
+        if(t<=2.*EPS || t*length(ray)>9999. || dot(plane,offset+t*ray)<=.0001)return false;
+        vec3 stepWorld=base*(delta+change*ray);
+        vec2 p=primary+vec2(dot(db,stepWorld),dot(dc,stepWorld));
+        if(min(min(p.x,p.y),1.-p.x-p.y)<.0005)return false;
+        vec2 uv=a.tex.xy+p.x*(b.tex.xy-a.tex.xy)+p.y*(c.tex.xy-a.tex.xy);
+        lo=min(lo,uv);
+        hi=max(hi,uv);
+    }
+    uint map=uint(a.tex.z);
+    ivec2 size=ivec2(texels[map],texels[map+1u]);
+    // Include both bilinear taps and allow extra room for hit rounding.
+    ivec2 low=clamp(ivec2(floor(lo*vec2(size)-.625)),ivec2(0),size-1);
+    ivec2 high=clamp(ivec2(floor(hi*vec2(size)-.375))+2,ivec2(1),size);
+    int stride=size.x+1;
+    uint solids=prefixAt(table,stride,high)+prefixAt(table,stride,low)-
+        prefixAt(table,stride,ivec2(low.x,high.y))-prefixAt(table,stride,ivec2(high.x,low.y));
+    ivec2 extent=high-low;
+    return solids==uint(extent.x*extent.y);
+}
+
 void main() {
     uvec2 xy=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
@@ -138,6 +195,11 @@ void main() {
     bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
     bool coarse=bark && depth*2.*length(frame.right.xyz)/float(frame.film.x)>.004;
     bool backlit=lamp || (leaf && acrossLight(xy,depth));
+    if(settled<1. && backlit && !edge && (tag&LEAF)!=0u && closedSheet(xy,i,tag,depth)) {
+        // A closer blade can still change the shading. Only skip the
+        // silhouette probes on an otherwise continuous neighbourhood.
+        backlit=false;
+    }
     if(settled<1. && (edge || backlit || coarse)) {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
