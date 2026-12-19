@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import holding_short_turf as turf
 from holding_field_patches import _clearance
 from holding_local_plants import TYPES, fringe, prototype
 from holding_oven_ground import SITES
@@ -15,7 +16,9 @@ from holding_routes import (WATER, YARD, Routed, _SHORE, _box, _church_footprint
                             _shore_distance, _smooth, church_uv, church_xy)
 
 
-MAX_COUNT = sum(n for _, _, n in TYPES)
+BASE_COUNT = sum(n for _, _, n in TYPES)
+MAX_COUNT = BASE_COUNT+sum(n for _, _, n in turf.TYPES)
+DEFAULT_COUNT = 20000
 
 
 def _lines(g):
@@ -269,13 +272,19 @@ class _Spacing:
     def __init__(self):
         self.occupied = {}
 
-    def accept(self, x, y, r):
+    def free(self, x, y, r):
         i, j = math.floor(x/.52), math.floor(y/.52)
         for a in (i-1, i, i+1):
             for b in (j-1, j, j+1):
                 for u, v, h in self.occupied.get((a, b), ()):
                     if (x-u)**2+(y-v)**2 < (r+h)**2:
                         return False
+        return True
+
+    def accept(self, x, y, r):
+        if not self.free(x, y, r):
+            return False
+        i, j = math.floor(x/.52), math.floor(y/.52)
         self.occupied.setdefault((i, j), []).append((x, y, r))
         return True
 
@@ -304,7 +313,7 @@ def _shoots(g, sites, space, limit):
     rng = np.random.default_rng(13680921)
     result = 0
     for label, amount, zone in parts:
-        count = round(amount*limit/MAX_COUNT)
+        count = round(amount*limit/BASE_COUNT)
         if not count:
             continue
         ids = np.flatnonzero(zone & room)
@@ -322,33 +331,51 @@ def _shoots(g, sites, space, limit):
     return result
 
 
-def _fit(ground, stock, sites, space, ids, rows, target):
+def _fit(ground, stock, sites, space, ids, rows, target, compact=False):
     """Tilt with the local terrain and solve for a valid vertical interval."""
     stone = stock.label == "Chalk"
     burial, growth, shift = (.003, .0035, .005) if stone else (.007, .011, .017)
     feet, crowns = np.concatenate(stock.feet), np.concatenate(stock.crowns)
-    free = sites.clear[ids] > stock.radius*rows[:, 4]+.016
-    rows = rows[free]
     accepted = []
-    for first in range(0, len(rows), 128):
-        block = rows[first:first+128].copy()
-        top = np.minimum(shift, -burial-_clearance(ground, block, feet).max(1))
-        base = np.maximum(-shift, growth-_clearance(ground, block, crowns).min(1))
-        block[:, 2] += np.clip(0., base, top)
-        for row in block[base <= top]:
-            spacing = min(.246, max(.052, .258*stock.radius*float(row[4])))
-            if space.accept(float(row[0]), float(row[1]), spacing):
-                accepted.append(row)
-                if len(accepted) == target:
-                    return np.array(accepted)
+    # The route alone lacks the broad northern working pasture.
+    # Revisit remaining narrow pockets with smaller groups of low blades
+    # when necessary, retaining the same contact and path constraints.
+    for attempt in range(2 if compact else 1):
+        if attempt:
+            rows = rows.copy()
+            rows[:, 3] += 1.615
+            rows[:, 4] = .767+.043*(rows[:, 4]-.80)
+        free = sites.clear[ids] > stock.radius*rows[:, 4]+.016
+        available = rows[free]
+        factor = (.163 if attempt else .258)*stock.radius
+        for first in range(0, len(available), 128):
+            block = available[first:first+128]
+            if compact:
+                # Skip already occupied candidates before sampling hundreds
+                # of vertices. Test again at acceptance within each block.
+                keep = [space.free(float(row[0]), float(row[1]),
+                                   min(.246, max(.052, factor*float(row[4])))) for row in block]
+                if not any(keep):
+                    continue
+                block = block[keep]
+            top = np.minimum(shift, -burial-_clearance(ground, block, feet).max(1))
+            base = np.maximum(-shift, growth-_clearance(ground, block, crowns).min(1))
+            block[:, 2] += np.clip(0., base, top)
+            for row in block[base <= top]:
+                spacing = min(.246, max(.052, factor*float(row[4])))
+                if space.accept(float(row[0]), float(row[1]), spacing):
+                    accepted.append(row)
+                    if len(accepted) == target:
+                        return np.array(accepted)
     raise ValueError(f"{len(accepted)} supported placements for {stock.group.name}, need {target}")
 
 
-def library(ground, barriers, limit=MAX_COUNT, audit=None):
+def library(ground, barriers, limit=DEFAULT_COUNT, audit=None):
     """Create ordinary Blender prototypes and native patch descriptors.
 
     Each row is x, y, z, yaw in radians, uniform scale and slopes dz/dx,
     dz/dy. Pass all active XY collision boxes including planted tree trunks.
+    Limits above 15,000 retain the original layer and add low grazing.
     """
     if not isinstance(ground, Routed):
         raise ValueError("Apply the village route before fitting the waysides")
@@ -359,29 +386,43 @@ def library(ground, barriers, limit=MAX_COUNT, audit=None):
     sites = _Habitat(ground, barriers, _rebuilt())
     space = _Spacing()
     result = {}
-    previous = 0
-    for i, (label, variants, weight) in enumerate(TYPES):
-        total = previous+weight
-        count = round(total*limit/MAX_COUNT)-round(previous*limit/MAX_COUNT)
-        previous = total
-        if not count:
-            continue
-        ids, rows = sites.candidates(label, 13681081+i)
-        for j in range(variants):
-            target = (count+variants-1-j)//variants
-            if not target:
+    coverage = turf.Coverage(sites) if limit > BASE_COUNT else None
+
+    def place(types, build, candidates, amount, mesh_seed, site_seed, *, low=False):
+        maximum = sum(n for _, _, n in types)
+        previous = 0
+        for i, (label, variants, weight) in enumerate(types):
+            total = previous+weight
+            count = round(total*amount/maximum)-round(previous*amount/maximum)
+            previous = total
+            if not count:
                 continue
-            stock = prototype(label, j, 13680907+i*7+j)
-            positions = _fit(ground, stock, sites, space, ids[j::variants], rows[j::variants], target)
-            obj = stock.finish()
-            if obj.name != stock.group.name or obj.name in result:
-                raise ValueError("Repeated wayside library object "+obj.name)
-            if audit is not None:
-                audit(obj, stock, positions)
-            result[obj.name] = positions.tolist()
+            ids, rows = candidates(label, site_seed+i)
+            for j in range(variants):
+                target = (count+variants-1-j)//variants
+                if not target:
+                    continue
+                stock = build(label, j, mesh_seed+i*7+j)
+                positions = _fit(ground, stock, sites, space, ids[j::variants],
+                                 rows[j::variants], target, compact=low)
+                if coverage is not None and not low:
+                    coverage.add(stock, positions)
+                obj = stock.finish()
+                if obj.name != stock.group.name or obj.name in result:
+                    raise ValueError("Repeated wayside library object "+obj.name)
+                if audit is not None:
+                    audit(obj, stock, positions)
+                result[obj.name] = positions.tolist()
+
+    baseline = min(limit, BASE_COUNT)
+    place(TYPES, prototype, sites.candidates, baseline, 13680907, 13681081)
+    shoots = _shoots(ground, sites, space, baseline)
+    if coverage is not None:
+        gaps = turf.Gaps(ground, sites, coverage)
+        place(turf.TYPES, turf.prototype, lambda label, seed: gaps.candidates(sites, label, seed),
+              limit-BASE_COUNT, 13681202, 13681376, low=True)
     if sum(map(len, result.values())) != limit:
         raise ValueError("Missing wayside placement")
-    shoots = _shoots(ground, sites, space, limit)
     print("WAYSIDE LIBRARY", len(result), "objects,", limit, "placements,", shoots,
           "directly rooted tufts")
     return result

@@ -68,8 +68,57 @@ def _clear(g, barriers, x, y, radius, *, individual=False):
     return float(np.min(tread-radius)), float(np.min(objects-radius))
 
 
-def _build(g, barriers):
+class _Foreground:
+    """Measure grounded shoots in front of a standing view on a 10 cm grid."""
+    def __init__(self, name, origin, normal):
+        self.name = name
+        self.origin = np.asarray(origin)
+        x, y = normal
+        self.axes = np.array([[x, -y], [y, x]])/np.hypot(x, y)
+        self.occupied = np.zeros((2, 141, 221), bool)
+
+    def add(self, rows, feet, low):
+        centers = (rows[:, :2]-self.origin)@self.axes
+        use = (abs(centers[:, 1]) < 13.) & (abs(centers[:, 0]-7.) < 9.)
+        if not use.any():
+            return
+        u, v = feet[:, :2].T
+        x, y, _, a, s, _, _ = rows[use].T[:, :, None]
+        c, q = np.cos(a)*s, np.sin(a)*s
+        px, py = x+c*u-q*v, y+q*u+c*v
+        xy = (np.column_stack((px.ravel(), py.ravel()))-self.origin)@self.axes
+        i, j = np.rint(10.*xy).astype(int).T
+        inside = (i >= 0) & (i <= 140) & (abs(j) <= 110)
+        self.occupied[int(low), i[inside], j[inside]+110] = True
+
+    def check(self, g, boxes, extended):
+        i, j = np.indices(self.occupied.shape[1:])
+        view = (i > 41) & (i < 132) & (abs(j-110) < .65*i)
+        x, y = (np.column_stack((i[view], j[view]-110))*.1@self.axes.T+self.origin).T
+        floor, tread = growth._paths(g, x, y, growth._rebuilt())
+        obstacles, _ = growth._obstacles(x, y, boxes)
+        keep = (g.cover(x, y) > .52) & (floor > .45) & (tread > .33) & (obstacles > .31)
+        check(keep.sum() > 500, "insufficient grass samples at "+self.name)
+        # A nearby plant within one grid interval counts as cover. This
+        # is a plan measure, independent of lighting or pixel resolution.
+        nearby = np.logical_or.reduce([np.roll(self.occupied, (u, v), axis=(1, 2))
+                                       for u in (-1, 0, 1) for v in (-1, 0, 1)])
+        old, new = nearby[:, view][:, keep]
+        empty = (~old).sum()
+        filled = (new & ~old).sum()
+        print(f"{self.name} {len(old)} ground samples, {empty} first-pass gaps, "
+              f"{filled} now have short blades")
+        if extended:
+            check(filled > .20*empty, "short grazing did not fill the gaps at "+self.name)
+
+
+def _build(g, barriers, limit):
     totals = np.zeros(3, np.int64)
+    budget = np.zeros(2, np.int64)
+    short = {label for label, _, _ in growth.turf.TYPES}
+    views = [_Foreground("Churchyard", (-65., -245.), (.63268, .77411))]
+    if hasattr(g, "manor"):
+        views.append(_Foreground("Manor", (-64.2645, 106.3913), (.59094, .80559)))
     bounds = [-np.inf, np.inf]
     placements = []
     shoreline = [np.inf]
@@ -97,17 +146,25 @@ def _build(g, barriers):
                 shore = _shore_distance(x+c*u-q*w, y+q*u+c*w)
                 shoreline[0] = min(shoreline[0], shore.min())
         totals[:] += (len(f), len(f)*len(rows), len(feet)*len(rows))
+        low = stock.label in short
+        budget[int(low)] += len(f)
+        if stock.label != "Chalk":
+            for view in views:
+                view.add(rows, feet, low)
         placements.append(np.column_stack((rows[:, :2], stock.radius*rows[:, 4])))
         print(f"{obj.name}, {len(f):,} triangles, {len(rows)} placements", flush=True)
 
-    stock = growth.library(g, barriers, audit=audit)
-    check(len(stock) == sum(v for _, v, _ in growth.TYPES), "missing stock")
-    check(0 < totals[0] <= 180000 and sum(map(len, stock.values())) == 15000,
-          "instance budget exceeded")
+    stock = growth.library(g, barriers, limit=limit, audit=audit)
+    extra_types = growth.turf.TYPES if limit > growth.BASE_COUNT else ()
+    check(len(stock) == sum(v for _, v, _ in growth.TYPES+extra_types), "missing stock")
+    check(0 < budget[0] <= 180000 and budget[1] <= 125000, "stock budget exceeded")
+    check(sum(map(len, stock.values())) == limit, "instance budget exceeded")
     check(bounds[0] < -.0029 and bounds[1] > .0034, "support in native precision")
     check(4.45 < shoreline[0] < 10., "wet fringe clearance")
     x, y, radius = np.concatenate(placements).T
     path, obstacle = _clear(g, barriers, x, y, radius)
+    for view in views:
+        view.check(g, barriers, limit >= growth.DEFAULT_COUNT)
     if hasattr(g, "manor"):
         u, w = g.manor.uv(x, y)
         apron = (u > -26.) & (u < -13.) & (w > 4.) & (w < 19.)
@@ -141,6 +198,8 @@ def main():
     parser.add_argument("--controlled", action="store_true")
     parser.add_argument("--rebuilt", action="store_true", help="Check the comparative chancel")
     parser.add_argument("--structures", action="store_true", help="Include detailed building colliders")
+    parser.add_argument("--waysides", type=int, default=growth.DEFAULT_COUNT,
+                        choices=(growth.BASE_COUNT, growth.DEFAULT_COUNT, growth.MAX_COUNT))
     args = parser.parse_args(sys.argv[1:])
     bench.reset()
     g = holding_routes.apply(Ground())
@@ -170,7 +229,7 @@ def main():
         for _, x, y, _, _ in holding_stems.additional(g, boxes):
             boxes.append((x-.245, y-.245, x+.245, y+.245))
     check(growth.library(g, boxes, 0) == {}, "zero budget")
-    _build(g, boxes)
+    _build(g, boxes, args.waysides)
     print("WAYSIDE PASS", len(boxes), "collision rectangles")
 
 
