@@ -86,10 +86,11 @@ def verify_post(v, t, orig):
     require(np.max(abs(p.min(0)-orig[:, :3].min(0))) < .0001 and
             np.max(abs(p.max(0)-orig[:, :3].max(0))) < .0001, "post moved")
     # The previous points, including both cap centres, must still occur
-    # with their original pigment and lobe weights. Normals and UVs can move.
-    cols = [0, 1, 2, 3, 7, 8, 9, 10]
-    all_points = np.concatenate((u[first][:, cols], orig[:, cols]))
-    require(len(np.unique(all_points, axis=0)) == len(p), "old post points or finish changed")
+    # with their original pigment, lobe weights and UVs. Include both sides
+    # of the meridian and the rim copies. Only the normals may change.
+    cols = [0, 1, 2, 3, 7, 8, 9, 10, 12, 13, 14]
+    all_points = np.concatenate((u[:, cols], orig[:, cols])).view("<u4")
+    require(len(np.unique(all_points, axis=0)) == len(u), "old post points or finish changed")
     faces = weld[labels].reshape(-1, 3)
     a, b, c = p.astype(float)[faces].transpose(1, 0, 2)
     cross = np.cross(b-a, c-a)

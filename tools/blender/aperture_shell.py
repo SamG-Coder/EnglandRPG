@@ -169,13 +169,19 @@ def rafters():
             tube(g, (-2.08, y0-side*d, 2.311+d*FALL), (2.07, y0-side*d, 2.325+d*FALL),
                  .036, CANE, sides=9, key=182+i, bend=(0., -.011, -.012))
     g.object()
+    upright()
+
+
+def upright(segments=2):
+    """Only the near post uses the optional fine section."""
     g = Group("Upright | near occlusion edge and prop")
     timber(g, (-.493, -1.429, -.02), (-.461, -1.433, 3.061), .076, .087, 135,
-           bevel=.009, tint=OAK, cuts=(110, 12, 10), knot=True, wander=.0025)
+           bevel=.009, tint=OAK, cuts=(110, 12, 10), knot=True, wander=.0025,
+           segments=segments)
     timber(g, (-.627, -1.432, 3.054), (-.296, -1.431, 3.057), .107, .062, 107,
            bevel=.006, tint=OAK, cuts=(13, 5, 4))
     timber(g, (-.483, -1.428, 2.478), (-1.082, -1.429, 3.091), .079, .074, 12,
            udir=(0., 1., 0.), bevel=.009, tint=OAK, wander=.003, cuts=(18, 5, 5),
            crook=lambda t: sin(pi*t)*np.array([.046, 0., .056]))
     tube(g, (-.485, -1.39, 2.503), (-.485, -1.49, 2.507), .010, CANE, sides=10)
-    g.object()
+    return g.object()

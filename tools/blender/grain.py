@@ -23,6 +23,8 @@ def main():
     parser.add_argument("directory", type=Path, nargs='?')
     parser.add_argument('--seat-fruit', action='store_true',
                         help='export the optional three-apple placement to out/seated')
+    parser.add_argument('--round-upright', action='store_true',
+                        help='refine the 9 mm corners of the nearest post on a seated copy')
     parser.add_argument('--size', type=int, default=512)
     parser.add_argument('--samples', type=int, default=0)
     parser.add_argument('--seed', type=int, default=37)
@@ -43,7 +45,10 @@ def main():
     args = parser.parse_args()
     if args.size < 1 or args.samples < 0 or any(not 0 <= t <= 1 for t in args.phases):
         parser.error("Positive image size, non-negative samples and phases in [0,1] required")
-    folder = (args.directory or ROOT/"out"/("seated" if args.seat_fruit else "grain")).resolve()
+    variant = "rounded" if args.round_upright else ("seated" if args.seat_fruit else "grain")
+    folder = (args.directory or ROOT/"out"/variant).resolve()
+    if args.round_upright and (not args.seat_fruit or folder == (ROOT/"out"/"seated").resolve()):
+        parser.error("Use --round-upright with --seat-fruit and a separate output directory")
     if args.seat_fruit:
         if args.control or args.packed or args.preview:
             parser.error("Use --seat-fruit when exporting a fresh copy")
@@ -61,7 +66,12 @@ def main():
     bpy.ops.wm.open_mainfile(filepath=str(blend.with_suffix(".blend")))
     scene = bpy.context.scene
     if not (args.control or args.packed):
-        transfer = Transfer(scene, SOURCE)
+        source, chart = SOURCE, None
+        if args.round_upright:
+            from grain_post import refine
+            source = folder/"post-control"
+            chart = refine(scene, SOURCE, source)
+        transfer = Transfer(scene, source, upright_chart=chart)
         transfer.apply(pack=not args.preview)
         if not args.preview:
             if args.seat_fruit:

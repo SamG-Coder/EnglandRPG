@@ -160,9 +160,12 @@ class Group:
         return obj
 
 
-def section(width, height, bevel, across, along):
+def section(width, height, bevel, across, along, segments=2):
     """An adzed section with deliberate bevel and support along broad faces."""
     # Four trimmed straight runs connected by quarter circles.
+    if segments < 2:
+        raise ValueError("Two or more chords per corner required")
+    angles = np.linspace(-pi/2, 0., segments+1)[1:-1]
     a, b = width*.5, height*.5
     r = min(bevel, a*.62, b*.62)
     pieces = []
@@ -173,7 +176,7 @@ def section(width, height, bevel, across, along):
         steps = np.unique(np.r_[np.linspace(-span, span, count+1),
                                 -span+.38*r, span-.38*r])
         face = np.stack((steps, np.full_like(steps, -t)), axis=1)
-        arc = np.array([[s-r+r*cos(-pi/4), -t+r+r*sin(-pi/4)]])
+        arc = np.stack((s-r+r*cos(angles), -t+r+r*sin(angles)), axis=1)
         transform = np.array([[cos(off), sin(off)], [-sin(off), cos(off)]])
         pieces.append(np.concatenate((face, arc)) @ transform)
     return np.concatenate(pieces)
@@ -208,12 +211,12 @@ def growth(u, v, s, key, tint, weather, knot, air=0.):
 
 def timber(g, p, q, width, height, key, *, udir=None, bevel=.006, cuts=(12, 8, 4),
            tint=(.239, .128, .059), weather=.18, wander=.0014, knot=False, stone=False,
-           outside=False, crook=None, tabletop=False):
+           outside=False, crook=None, tabletop=False, segments=2):
     """Hew a single beam from p to q. Local x follows udir, z follows the fibre."""
     p, q = np.asarray(p), np.asarray(q)
     length, _, udir, vdir = basis(q-p, udir)
     count, across, along = cuts
-    base = section(width, height, bevel, across, along)
+    base = section(width, height, bevel, across, along, segments)
     t = np.r_[0, min(bevel*.31/length, .33/count),
               np.linspace(0, 1, count+1)[1:-1], 1-min(bevel*.31/length, .33/count), 1][:, None]
     station = length*t

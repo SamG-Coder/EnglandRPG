@@ -76,15 +76,16 @@ class Rounded(TestCase):
             with self.assertRaisesRegex(ValueError, "rounded maps"):
                 cr.check_files(cr.SEATED, cr.ROUNDED)
 
-    def test_retinted_post(self):
+    def test_retinted_or_remapped_post(self):
         _, v, t = self.trial
         j = t[cr.STOP-1, 2]
-        v.view("<u4")[j, 9] ^= 1
-        try:
-            with self.assertRaisesRegex(ValueError, "finish"):
-                cr.compare(self.base, self.trial)
-        finally:
-            v.view("<u4")[j, 9] ^= 1
+        for column in (9, 12, 13):
+            v.view("<u4")[j, column] ^= 1
+            try:
+                with self.subTest(column=column), self.assertRaisesRegex(ValueError, "finish"):
+                    cr.compare(self.base, self.trial)
+            finally:
+                v.view("<u4")[j, column] ^= 1
 
     def test_headers(self):
         h = deepcopy(self.trial[0])

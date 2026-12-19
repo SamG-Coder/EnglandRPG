@@ -114,7 +114,7 @@ def paired(name, films, samples, shade):
     return result
 
 
-def rear_scene(model, header):
+def rear_scene(model, header, pixel=(421, 210)):
     """Pose the packed triangles directly, without the renderer or Blender."""
     raw = model.with_suffix(".bin")
     v = np.fromfile(raw, "<f4", count=header["vertices"]*16).reshape(-1, 16).astype(float)
@@ -136,7 +136,9 @@ def rear_scene(model, header):
     v[jj, :3] = (v[jj, :3]-pivot) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])+pivot
     f = norm(np.subtract(aim, eye))
     r = norm(np.cross(f, [0, 0, 1]))
-    d = norm(f+np.tan(np.radians(fov)/2)*((421.5/224-1)*r+(1-210.5/224)*np.cross(r, f)))
+    x, y = pixel
+    check(0 <= x < 448 and 0 <= y < 448, "rear probe out of bounds")
+    d = norm(f+np.tan(np.radians(fov)/2)*(((x+.5)/224-1)*r+(1-(y+.5)/224)*np.cross(r, f)))
     return v, t, ids, parts, (light, u, w, power), np.array(eye), d
 
 
@@ -231,10 +233,10 @@ def projected_response(ng, n, wo, wi, rho, spec, roughness):
     return diffuse, glossy
 
 
-def rear_witness(model, header, response=None):
-    """Single first-bounce witness at (421, 210). No indirect transport or pixel integration."""
+def rear_witness(model, header, response=None, pixel=(421, 210)):
+    """Direct light at one pixel centre. No indirect transport or pixel integration."""
     check(response in (None, "projected_v1"), "unknown opaque response")
-    v, t, ids, parts, light, eye, d = rear_scene(model, header)
+    v, t, ids, parts, light, eye, d = rear_scene(model, header, pixel)
     center, u, w, power = light
     # The emitter is behind the wall. It is the endpoint of panel segments.
     keep = ids != np.flatnonzero(parts == "Emitter").item()

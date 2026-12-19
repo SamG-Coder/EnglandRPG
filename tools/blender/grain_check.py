@@ -107,16 +107,26 @@ def main():
     parser.add_argument('directory', type=Path, nargs='?')
     parser.add_argument('--seat-fruit', action='store_true',
                         help='check the optional three-apple placement in out/seated')
+    parser.add_argument('--round-upright', action='store_true',
+                        help='compare the finer post with the unchanged seated export')
     parser.add_argument('--seat-views', type=Path,
                         help='also project fruit gaps into frames 275 and 413 of a walk report')
     args = parser.parse_args()
     if args.seat_views and not args.seat_fruit:
         parser.error("--seat-views requires --seat-fruit")
-    folder = args.directory or ROOT/"out"/("seated" if args.seat_fruit else "grain")
+    if args.round_upright and not args.seat_fruit:
+        parser.error("--round-upright requires --seat-fruit")
+    variant = "rounded" if args.round_upright else ("seated" if args.seat_fruit else "grain")
+    folder = args.directory or ROOT/"out"/variant
     source = folder.resolve()/"grain"
     bpy.ops.wm.open_mainfile(filepath=str(source.with_suffix('.blend')))
     model = read(source)
     control = read(SOURCE)
+    if args.round_upright:
+        from grain_post import check_stock
+        refined = read(source.with_name("post-control"))
+        check_stock(control, refined)
+        control = refined
     maps = check_maps(source, model[1])
     if args.seat_fruit:
         from grain_seating import translate, verify
@@ -136,8 +146,13 @@ def main():
     if args.seat_fruit:
         reference = ROOT/"docs"/"engineering"/"grain"/"materials.json"
         expected = json.loads(reference.read_text(encoding="utf8"))["sha256"]
-        restored = {**hashes, "grain.bin": seating["restored_sha256"]}
-        check(restored == expected, "Changes beyond fruit placement in grain data")
+        if args.round_upright:
+            baseline = ROOT/"out"/"seated"/"grain"
+            check(hashes["grain.maps"] == expected["grain.maps"], "Shared timber atlas changed")
+            result["upright"] = check_stock(read(baseline), model)
+        else:
+            restored = {**hashes, "grain.bin": seating["restored_sha256"]}
+            check(restored == expected, "Changes beyond fruit placement in grain data")
         result["seating"] = seating
     source.with_name("materials.json").write_text(json.dumps(result, indent=2)+'\n', encoding='utf8')
     print("VERIFIED", result["triangles"], "triangles", result["mapped"], "textured")

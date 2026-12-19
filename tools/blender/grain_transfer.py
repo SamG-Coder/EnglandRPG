@@ -92,7 +92,7 @@ def shader(atlas, pack):
 
 
 class Transfer:
-    def __init__(self, scene, source):
+    def __init__(self, scene, source, *, upright_chart=None):
         self.scene = scene
         self.header = json.loads(source.with_suffix('.json').read_text(encoding='utf8'))
         with source.with_suffix('.bin').open('rb') as stream:
@@ -124,7 +124,16 @@ class Transfer:
             start = end
         if self.parts.keys() != SELECT.keys() | set(SHEETS):
             raise ValueError("A named timber group is missing")
-        self.atlases, self.layout = make_atlases(self.pieces)
+        # The near post supplies one shared cut. A finer corner needs its
+        # own unwrap, while the atlas is still sampled on the original cut.
+        chart_pieces = self.pieces.copy()
+        self.tint_medians = {}
+        if upright_chart is not None:
+            from grain_post import pin_chart
+            key = ("Upright", 0)
+            chart_pieces[key], self.tint_medians[key] = upright_chart
+            self.pieces[key] = pin_chart(chart_pieces[key], self.pieces[key])
+        self.atlases, self.layout = make_atlases(chart_pieces)
         self.slot = {a.name: i+1 for i, a in enumerate(self.atlases)}
         self.v = self.base.copy()
         self.t = self.index.copy()
@@ -185,7 +194,10 @@ class Transfer:
         # headroom for lighter bands and local polishing in the map.
         tint = all_wood[:, 8:11]
         retention = .58 if p.kind == 'Shutter' else .70
-        tint[:] = np.minimum(2., (retention*tint+(1-retention)*np.median(tint, 0))/.61)
+        median = self.tint_medians.get((p.kind, p.number))
+        if median is None:
+            median = np.median(tint, 0)
+        tint[:] = np.minimum(2., (retention*tint+(1-retention)*median)/.61)
         all_wood[:, 3] = np.minimum(.997, all_wood[:, 3]/.763)
         distance = (p.length-p.along if reverse else p.along)+margin
         s = distance/chart.length
