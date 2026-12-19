@@ -112,6 +112,34 @@ impl CameraKeys {
         // Normalization limits diagonals. Restore the short tap fraction.
         movement.normalize_or_zero() * dt * self.axes.abs().max_element() * speed
     }
+    fn walk(&self, floor: &Footing, camera: scene::Camera, dt: f32) -> Vec3 {
+        let mut eye = floor.step(camera.eye, Vec3::ZERO);
+        if eye.truncate() != camera.eye.truncate() || self.axes == Vec3::ZERO || dt == 0. {
+            return eye;
+        }
+        // Follow the arc traced by held keys at the midpoint of each
+        // interval. Keep contacts about 5 mm apart even on a long frame.
+        // The view has already turned to its final heading for this draw.
+        let steps = (dt * 240.).ceil() as u32;
+        let h = dt / steps as f32;
+        let end = camera.forward.x.atan2(camera.forward.y);
+        let turn = self.yaw * h * look_gain(camera.fov);
+        for i in (0..steps).rev() {
+            let (sin, cos) = (end - (i as f32 + 0.5) * turn).sin_cos();
+            eye = floor.step(eye, self.travel(Vec3::new(sin, cos, 0.), h));
+        }
+        eye
+    }
+}
+
+fn look_gain(fov: f32) -> f32 {
+    (fov / 45.).clamp(0.12, 1.3)
+}
+
+fn live_step(seconds: f32) -> f32 {
+    // Bound pauses and OS stalls without slowing the scene, controls and
+    // lighting together on displays taking 50–125 ms per frame.
+    seconds.min(0.125)
 }
 
 #[derive(Default)]
@@ -273,7 +301,7 @@ struct Live {
 }
 pub(crate) fn turn(camera: &mut scene::Camera, dx: f32, dy: f32) {
     let v = camera.forward;
-    let sensitivity = (camera.fov / 45.).clamp(0.12, 1.3);
+    let sensitivity = look_gain(camera.fov);
     let yaw = v.x.atan2(v.y) + dx * sensitivity;
     let pitch = (v.z.clamp(-1., 1.).asin() + dy * sensitivity).clamp(-1.53, 1.53);
     // Pressing further into the vertical limit cannot move the eye.
@@ -453,7 +481,7 @@ impl Live {
             // Minimized time and swapchain recreation aren't camera travel.
             0.
         } else {
-            self.clock.elapsed().as_secs_f32().min(0.05)
+            live_step(self.clock.elapsed().as_secs_f32())
         };
         self.clock = Instant::now();
         let acquire = self.clock;
@@ -487,17 +515,11 @@ impl Live {
         if keys.axes.z != 0. {
             self.grounded = false;
         }
-        let forward = if self.grounded {
-            r.camera.forward.with_z(0.).normalize_or_zero()
-        } else {
-            r.camera.forward
-        };
         if !self.playback.follow {
-            let delta = keys.travel(forward, dt);
             let old_eye = r.camera.eye;
             let eye = match &self.footing {
-                Some(floor) if self.grounded => floor.step(old_eye, delta),
-                _ => old_eye + delta,
+                Some(floor) if self.grounded => keys.walk(floor, r.camera, dt),
+                _ => old_eye + keys.travel(r.camera.forward, dt),
             };
             if eye != old_eye {
                 if eye.distance_squared(old_eye) > 0.25 {
@@ -1076,6 +1098,49 @@ mod tests {
         );
         assert!(wheel_fov(62., pixels(0., 80.)).unwrap() < 62.);
         assert!(wheel_fov(62., pixels(0., -80.)).unwrap() > 62.);
+    }
+
+    #[test]
+    fn held_turn_uses_the_same_ground_arc_on_fast_and_slow_frames() {
+        let scene = Scene::load(std::path::Path::new("fixtures/aperture/aperture.json")).unwrap();
+        let floor = Footing::new(&scene).unwrap();
+        let start = Vec3::new(0., -3.1, 1.6);
+        let keys = CameraKeys {
+            axes: Vec3::Y,
+            yaw: 1.,
+            ..CameraKeys::default()
+        };
+        let strafe = CameraKeys {
+            axes: Vec3::X,
+            yaw: -1.,
+            ..CameraKeys::default()
+        };
+        let expected = start + (1.25 / 1.3) * Vec3::new(1. - 1.3_f32.cos(), 1.3_f32.sin(), 0.);
+        for hz in [8, 15, 20, 30, 44, 60, 144, 240] {
+            let dt = live_step(1. / hz as f32);
+            let mut view = scene::Camera::new(start, start + Vec3::Y, 62.).unwrap();
+            for _ in 0..hz {
+                turn(&mut view, keys.yaw * dt, 0.);
+                view.eye = keys.walk(&floor, view, dt);
+            }
+            assert!(
+                view.eye.truncate().distance(expected.truncate()) < 0.0001,
+                "{hz}: {view:?}"
+            );
+            // Taking over at six seconds, follow the curved end of the
+            // shutter. Coarse stepping used to send the view back to the post.
+            let mut view = tour::camera(0.5, &floor);
+            for _ in 0..2 * hz {
+                turn(&mut view, strafe.yaw * dt, 0.);
+                view.eye = strafe.walk(&floor, view, dt);
+            }
+            assert!(view.eye.x > 0.74 && view.eye.y > -0.68, "{hz}: {view:?}");
+        }
+        let home = floor.step(scene.camera.eye, Vec3::ZERO);
+        let mut flying = scene.camera;
+        flying.eye = Vec3::new(-0.48, -1.43, 3.);
+        assert_eq!(keys.walk(&floor, flying, 0.05), home);
+        assert_eq!(live_step(1.), 0.125);
     }
 
     #[test]

@@ -38,9 +38,14 @@ impl Rect {
     // quarter-circle. Check the whole segment, including on a long frame.
     fn sweep(self, p: Vec2, v: Vec2, hit: &mut Contact) {
         let end = p + v * hit.fraction;
+        // At a rounded corner, rounding p after a contact can make a
+        // tangent look very slightly inward. Re-hitting at t=0 would
+        // consume all six sweeps without moving. At live walking speed
+        // this threshold is under a micrometre, well inside the skin.
+        let grazing = 16. * f32::EPSILON * CLEARANCE * v.abs().max_element();
         if p.max(end).cmplt(self.lo - CLEARANCE).any()
             || p.min(end).cmpgt(self.hi + CLEARANCE).any()
-            || self.separation(p).dot(v) >= 0.
+            || self.separation(p).dot(v) >= -grazing
         {
             return;
         }
@@ -312,7 +317,8 @@ impl Footing {
                 break;
             }
             v *= 1. - hit.fraction;
-            v -= hit.normal * v.dot(hit.normal).min(0.);
+            let tangent = hit.normal.perp();
+            v = tangent * v.dot(tangent);
         }
         p.extend(EYE + self.floor.support(p))
     }
@@ -414,6 +420,33 @@ mod tests {
         square.sweep(-Vec2::ONE, Vec2::splat(2.), &mut hit);
         assert!((hit.fraction - (1. - CLEARANCE / 2_f32.sqrt()) * 0.5).abs() < 1.0e-5);
         assert!(hit.normal.abs_diff_eq(-Vec2::ONE.normalize(), 1.0e-5));
+    }
+
+    #[test]
+    fn rounded_shutter_contact_keeps_the_tangential_remainder() {
+        let (_, floor) = room();
+        // This first step meets the shutter almost head-on. The previous
+        // solver repeated the zero-time contact and lost 6 mm of slide.
+        let p = Vec3::new(0.69377774, -1.2313138, EYE);
+        let d = Vec3::new(-0.042338498, 0.045975015, 0.);
+        let end = floor.step(p, d);
+        assert!(floor.clear(end.truncate()));
+        assert!(
+            end.truncate()
+                .abs_diff_eq(Vec2::new(0.69771, -1.22670), 0.0001),
+            "{end}"
+        );
+        // Suppressing a roundoff re-hit must not disable a second, real
+        // approach to the same piece.
+        let normal = floor
+            .blocks
+            .last()
+            .unwrap()
+            .separation(end.truncate())
+            .normalize();
+        let inward = floor.step(end, -0.01 * normal.extend(0.));
+        assert!(floor.clear(inward.truncate()));
+        assert!(inward.distance(end) < 0.0005);
     }
 
     #[test]

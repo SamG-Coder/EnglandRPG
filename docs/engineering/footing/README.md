@@ -29,3 +29,26 @@ Run `cargo test --release --offline --locked footing::` in the project root. The
 Additional CPU measurements on 19 December 2026 used the same code in a separate release test harness. With both exports the eight legs in `route_around_post_at_floor_height` covered 10.628 m in 514 moving samples at 1.25 m/s and 60 Hz. Eye height ranged from 1.580 to 1.610 m. The largest change per moving sample was 2.10 mm. The support average deviated from the triangle directly under the centre by at most 4.68 mm on that walk.
 
 The original yielded 136 rectangles and the mapped version 181 because separate texture seams can split connected components. All 366,823 eligible static triangles in each export had their three corners inside a common obstacle rectangle. Sampling every unique shutter vertex at 241 poses gave 9,764,356 and 10,083,440 enclosed positions respectively. A further 10,000 requested steps per fixture, from 0.1 mm to 10 m, included 6,495 first contacts in each. An independent double-precision nearest-distance calculation split each segment at rectangle-side crossings up to the first contact. The minimum clearance was 220.495 mm. These CPU checks do not measure rendering speed or certify a player rig.
+
+## Steering while following a moving shadow
+
+Use the player controls to repeat the same turn at high and low frame rates. The easiest check starts six seconds into the guided walk. Press **D** and **Left arrow** together for two seconds. The eye should round the end of the shutter's safety region. On the previous steering code, a 30 Hz draw interval ended back beside the post.
+
+**What changed on 20 December.** A held turn used to rotate the view first, then walk the entire stride along the new heading. The eye now follows the changing heading in steps of up to 1/240 s. Each step takes its direction at the middle of the interval, so walking at 1.25 m/s requests at most 5.21 mm per step. The camera, light, shutter and wind now share the elapsed interval up to 125 ms. Longer interruptions still cap the advance. A resize holds the clock. Scripted film captures use their own fixed times.
+
+At the curved end of the shutter a second bug could discard the rest of a stride. Starting from (0.69377774, −1.2313138) m and stepping by (−0.042338498, 0.045975015) m touched the corner after about 0.14 mm. Rounding the position moved the next tangent imperceptibly inward. The next five sweeps repeated that contact, exhausting the solver and losing 6.04 mm of sliding. Projecting directly onto the tangent and ignoring roundoff at grazing incidence preserves the remainder. The 0.5 mm clearance margin and final check against the 220 mm radius still apply.
+
+### CPU checks
+
+The [controller test](../../../src/viewer.rs) checks the analytic path of a one-second right turn and a two-second move around the shutter at 8, 15, 20, 30, 44, 60, 144 and 240 Hz. A separate [contact regression](../../../src/footing.rs) checks the lost slide and a return toward the same corner.
+
+An additional local CPU harness started at 60 equally spaced poses on the guided walk through the revised mapped room. At each pose the camera spent two seconds going forward on a left turn, forward on a right turn, left on a right turn and right on a left turn in separate runs. Each combination ran through four sequences of variable frame times, with the final interval shortened to land at exactly two seconds. Each row covers 960 endpoints. The reference used the revised controller at 480 Hz. Reproduce the two regressions with `cargo test --release held_turn` and `cargo test --release rounded_shutter`.
+
+| Frame interval | Previous p95 endpoint difference | Revised p95 | Revised maximum |
+|---|---:|---:|---:|
+| 7–17 ms | 66.75 mm | 1.17 mm | 7.31 mm |
+| 16–35 ms | 137.93 mm | 1.27 mm | 8.21 mm |
+| 22–50 ms | 180.71 mm | 1.28 mm | 8.57 mm |
+| 35–117 ms | 894.51 mm | 1.44 mm | 9.08 mm |
+
+These are distances between camera positions in three dimensions. The last row includes the cost of the old 50 ms clock limit. This comparison measures timestep sensitivity within the same simplified model of the room. It does not establish GPU speed, mouse delivery, a physical body or a historically appropriate gait.
