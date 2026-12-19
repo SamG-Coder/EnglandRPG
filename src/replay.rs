@@ -40,6 +40,21 @@ pub struct Sequence {
     pub path: Option<PathBuf>,
     pub count: Option<u32>,
     pub record: Record,
+    pub keyframes: Option<Vec<usize>>,
+}
+
+pub fn keyframes(input: &str) -> Result<Vec<usize>> {
+    let indices = input
+        .split(',')
+        .map(str::parse::<u16>)
+        .map(|result| result.map(usize::from))
+        .collect::<Result<Vec<_>, _>>()
+        .context("--keyframes expects comma-separated frame indices from 0 to 65535")?;
+    ensure!(
+        indices.windows(2).all(|pair| pair[0] < pair[1]),
+        "list --keyframes in increasing order without duplicates"
+    );
+    Ok(indices)
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -115,6 +130,12 @@ impl Sequence {
             (1..=65536).contains(&steps.len()),
             "empty or oversized route"
         );
+        if let Some(keep) = &self.keyframes {
+            ensure!(
+                keep.last().is_some_and(|&i| i < steps.len()),
+                "--keyframes index outside the recorded route"
+            );
+        }
         Ok(steps)
     }
 }
@@ -220,12 +241,19 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
             s.push(v);
         }
         let mut rays = None;
+        // Retention affects the readback only. The full sequence drives
+        // the pose, BVH updates, accumulation and reconstruction history.
+        let retain = o
+            .sequence
+            .keyframes
+            .as_ref()
+            .is_none_or(|keep| keep.binary_search(&index).is_ok());
         if let Some(buf) = &counters {
             rays = Some(r.counter_totals(buf)?);
         } else if record == Record::Movie {
             let rgba = r.preview_bytes()?;
             video.as_mut().unwrap().write_all(&rgba)?;
-        } else if record != Record::Timing || index == steps.len() - 1 {
+        } else if retain && (record != Record::Timing || index == steps.len() - 1) {
             let c = r.capture()?;
             ensure!(
                 c.rgb.iter().flatten().all(|x| x.is_finite() && *x >= 0.),
@@ -278,6 +306,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
+    if let Some(retained) = &o.sequence.keyframes {
+        report["keyframes"] = json!(retained);
+    }
     if r.filter_ms.is_some() {
         report["filter_order"] = json!([
             "transmission",
@@ -308,4 +339,25 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         report["stats"][5]["p95"].as_f64().unwrap()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_retained_frame_indices_before_rendering() {
+        for bad in ["", ",1", "0,", "2,2", "1,0", "-1", "65536", "a"] {
+            assert!(keyframes(bad).is_err(), "{bad}");
+        }
+        let mut sequence = Sequence {
+            count: Some(5),
+            keyframes: Some(keyframes("0,2,4").unwrap()),
+            record: Record::Analysis,
+            ..Default::default()
+        };
+        assert_eq!(sequence.steps().unwrap().len(), 5);
+        sequence.keyframes = Some(vec![5]);
+        assert!(sequence.steps().is_err());
+    }
 }

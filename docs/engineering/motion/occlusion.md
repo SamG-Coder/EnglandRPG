@@ -12,7 +12,7 @@ The [second measurement](../../../tools/check_occlusion.py) asks when the same p
 4. On the held frames require identical centre tags, no newly exposed points and no age-four exposures. Calibrate a separate set of rays with the actual jitter against native part numbers and depths. The two queries have different jobs.
 5. Apply the existing interior brightness test to pooled linear references. The four adjacent **centre** hits must agree on the part and the shading classification. Sum absolute luminance error and divide by summed reference luminance with a 0.01 floor per observation. The reported reference standard error is the sum of the individual estimates over that denominator. Use it to judge the noise in individual references. Errors on the route can be correlated.
 
-The implementation checks the 15 measured moving poses at 320 × 180 and eight later poses at rest. It uses all six required snapshots for each pose. The [optional Windows binding](../../../tools/embree_cpu.py) targets a specific local 64-bit build of Embree 4.4.1. It verifies the exact library before assuming the packet layout and tests a triangle with known intersections before loading the room. The game has no dependency on this diagnostic. No DLL is distributed here.
+The full test checks 15 moving poses and eight later poses at rest. Sparse captures use the same moving poses and the last two controls. Each test uses all six required geometry snapshots for each measured pose. Supported film sizes are 320 × 180, 960 × 540 and 1920 × 1080. The [optional Windows binding](../../../tools/embree_cpu.py) targets a specific local 64-bit build of Embree 4.4.1. It verifies the exact library before assuming the packet layout and tests a triangle with known intersections before loading the room. The game has no dependency on this diagnostic. No DLL is distributed here.
 
 ## Exposure after four frames
 
@@ -43,3 +43,21 @@ python tools/check_occlusion.py out/occlusion/check --scene $scene --live out/oc
 ~~~
 
 The geometry key covers the scene and binary mesh, the TreeGen pack, the resolution and all recorded poses, axes and light parameters. Changing any of those requires a new trace. Regenerate the lighting references when a map, sampling law for the reference, or material changes. A stored file path does not verify unchanged pigments.
+
+## Native resolution and disk use
+
+Use the same route JSON files from the preceding example. A retained analysis frame costs 68 bytes per pixel. Keeping 18 of 183 frames at 1920 × 1080 reduces the payload from 25.80 GB to 2.54 GB. Frame 170 is available to inspect the start of the hold. Only the 15 moving checks and frames 181 and 182 enter the sparse score. The renderer traverses every pose and advances all filter history. Its report records indices in `keyframes` and leaves the ray totals of skipped frames null. The reference still has 16 complete poses.
+
+~~~powershell
+$opts = @($scene, '--elder', 'fixtures/elder/V01.treegen', '--leaf-normals', 'surface', '--micromap', '5', '--width', '1920', '--height', '1080', '--depth', '12', '--exposure', '1.65', '--reinhard', '--validate', '--adapter', 'NVIDIA')
+$keep = '24,25,58,59,67,68,77,78,88,103,104,117,118,124,125,170,181,182'
+& $exe @opts --sequence out/hd/live --route out/occlusion/films/live.json --temporal --nee 16 --bounce-nee 8 --record analysis --keyframes $keep
+python tools/check_occlusion.py out/hd/masks --scene $scene --live out/hd/live --trace-only --embree 'D:\BlenderCLR\install\blender.shared'
+& $exe @opts --sequence out/hd/refA --route out/occlusion/films/reference.json --record reference --samples 4096 --batch 8 --seed 230000
+& $exe @opts --sequence out/hd/refB --route out/occlusion/films/reference.json --record reference --samples 8192 --batch 8 --seed 530000
+python tools/check_occlusion.py out/hd/grade --scene $scene --live out/hd/live --reference out/hd/refA --also out/hd/refB --reuse out/hd/masks
+~~~
+
+At 1080p a stationary control exposed three false positives. A point reconstructed from the rounded barycentrics was 0.17 to 0.87 micrometres off the original ray. That was enough to cross a leaf silhouette. Version 2 starts at the exact ray times its range and uses barycentrics only on **vertex displacements** from that frame. The retrace still runs on held frames. At 320 × 180, all 23 full masks survived the change bit for bit. All 18 retained buffers, ray counts and the 183 pose records matched a full capture of the same build. Both grades gave 13.5917% on that intermediate build.
+
+The sparse 1920 × 1080 CPU test used 251,712,229 rays with 24,072,153 transparent rejections. At native jitter, 42 of 35,251,200 rays differed in part and 40 others differed by over 1 mm. The two stationary controls gave zero false reveals. Reusing a mask validates its format, dimensions, tested poses, geometry key and content hash. Retrace when upgrading from the first version or changing between sparse and full controls.

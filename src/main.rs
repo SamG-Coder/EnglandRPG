@@ -32,6 +32,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
+  --keyframes 0,4,58   save only these zero-based frames of an analysis replay
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
   --filter --reinhard --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
@@ -158,6 +159,10 @@ impl Options {
                 "--sequence" => s.sequence.output = Some(next()?.into()),
                 "--route" => s.sequence.path = Some(next()?.into()),
                 "--frames" => s.sequence.count = Some(next()?.parse()?),
+                "--keyframes" => {
+                    ensure!(s.sequence.keyframes.is_none(), "repeated --keyframes");
+                    s.sequence.keyframes = Some(replay::keyframes(&next()?)?);
+                }
                 "--record" => {
                     s.sequence.record = match next()?.as_str() {
                         "timing" => replay::Record::Timing,
@@ -225,6 +230,11 @@ impl Options {
         ensure!(
             !(sequence && s.output.is_some()) && (live || !(view || s.smoke > 0 || s.animate)),
             "choose viewer, capture or sequence"
+        );
+        ensure!(
+            s.sequence.keyframes.is_none()
+                || (sequence && s.sequence.record == replay::Record::Analysis),
+            "--keyframes requires --sequence and --record analysis"
         );
         ensure!(
             sequence
@@ -494,6 +504,19 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn keyframes_are_only_for_analysis() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let o =
+            parse("room --keyframes 0,4 --sequence tests --record analysis --temporal").unwrap();
+        assert_eq!(o.sequence.keyframes, Some(vec![0, 4]));
+        assert!(parse("room --keyframes 0,4 --tour").is_err());
+        assert!(parse("room --sequence tests --record movie --keyframes 0").is_err());
+        assert!(
+            parse("room --sequence tests --keyframes 1 --keyframes 2 --record analysis").is_err()
+        );
+    }
+
     #[test]
     fn pause_smoke_uses_a_hidden_tour_and_a_fixed_schedule() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
