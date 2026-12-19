@@ -25,6 +25,7 @@ from holding_yard_check import array
 VIEWS=(
     ((13.85,56.15,1.2011),(8.26,61.02,.60)),
     ((10.62,61.86,1.0961),(8.26,61.02,.709)),
+    ((9.841,60.861,.223),(9.045,60.957,.107)),
     ((9.839,60.451,-.346),(8.874,60.762,-.438)),
     ((6.795,60.372,-.198),(7.649,60.72,-.354)),
 )
@@ -74,6 +75,32 @@ def bearing(scene,ground,z):
             hit=scene.ray_cast(context,Vector(origin),Vector(-radial),distance=.497)
             require(hit[0],f"visible through platform at angle {a}")
     print("Direct bearing",count,"sheaves and 194 low views",flush=True)
+
+
+def tied(scene):
+    """Keep every clump, projecting stalk and binding with its own sheaf."""
+    body=[]
+    radius=0.
+    for p,f in pieces(scene.objects[rick.STORE]):
+        # Each course appends the broad closed sheaf, then its smaller ties
+        # and stems. Work on the original solids after welding UV seams.
+        if len(p)>200:
+            body.append([])
+        radius=max(radius,np.linalg.norm(p[:,:2]-rick.CENTRE,axis=1).max())
+        tree=BVHTree.FromPolygons(p.tolist(),f.tolist(),all_triangles=True)
+        require(not tree.overlap(tree),f"folded straw on sheaf {len(body)}")
+        body[-1].append(tree)
+    require(len(body)==93 and radius<1.02,"cut ends extend into walking space")
+    for i,group in enumerate(body):
+        linked=[group[0]]
+        loose=group[1:]
+        for host in linked:
+            for piece in loose.copy():
+                if host.overlap(piece):
+                    loose.remove(piece)
+                    linked.append(piece)
+        require(not loose,f"{len(loose)} loose pieces on sheaf {i+1}")
+    print("Bound sheaves",len(body),"outer radius",round(radius,5),flush=True)
 
 
 def clearance(p,walls):
@@ -168,6 +195,7 @@ def main():
     counts=[cut_ends(o) if o.name.endswith(split) else topology(o) for o in scene.objects]
     print("Vertices, triangles",np.sum(counts,axis=0),flush=True)
     bearing(scene,ground,z)
+    tied(scene)
     walk=access(ground,boxes)
     rays=views(scene,ground)
     if len(sys.argv)>1:

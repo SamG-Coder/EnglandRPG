@@ -106,6 +106,89 @@ def footing(rock,earth,height,rng):
         lump(rock,p,r*1.149,r,r*.684,(.277,.218,.162),i+29,sides=9)
 
 
+def cut_map(g,offset):
+    """Place neighbouring cut clusters in different parts of the stubble chart."""
+    indices,uv,_,end,rows,_=g.cuts[-1]
+    n=len(indices)*rows
+    uv[:,:2]+=offset
+    face=g.charts[-1]
+    face[-2+end,:2]+=offset
+    if end:
+        face[-2-n:-2,:2]+=offset
+    else:
+        face[:n,:2]+=offset
+
+
+def hollow(g,base,top,radius,tint,phase):
+    """The cut wall turns into a very short hollow at the end of a culm."""
+    u=top-base
+    u/=np.linalg.norm(u)
+    across=np.cross(Z,u)
+    across/=np.linalg.norm(across)
+    up=np.cross(u,across)
+    theta=TAU*np.arange(9)/9.+phase
+    r=radius*np.array([1.11,1.,.959,.614,.586,.391])[:,None]
+    p=np.array([.0,.914,1.,1.,.953,.87])[:,None,None]
+    w=cos(theta)[:,None]*across+.831*sin(theta)[:,None]*up
+    slant=u*(.744*sin(theta+.72)+.24*sin(3.*theta+phase))[:,None]
+    shape=base+(top-base)*p+r[...,None]*(w+p*slant)
+    light=np.array([.781,1.019,1.108,1.142,.772,.639])[:,None]
+    lum=light*(1.+.092*sin(theta*2.+phase))
+    g.grid(shape,colour(tint,lum),.011,.816,around=True,caps=True)
+
+
+def heel(g,centre,radial,tangent,width,i,tint):
+    """Tight knots of severed straw and separate ends in the open spaces."""
+    rng=np.random.default_rng(13072+i)
+    for j in range(7):
+        theta=j*2.39996+.799*i+rng.uniform(-.17,.24)
+        d=np.sqrt((j+rng.uniform(.087,.821))/7.)
+        offset=tangent*(width*d*cos(theta))-Z*(.099*d*sin(theta))
+        width0=rng.uniform(.014,.036)
+        reach=rng.uniform(.012,.048)+.008*sin(13.*theta+i)
+        root=centre+.709*offset-.104*radial
+        top=centre+offset+reach*radial
+        turn=theta+.81
+        a=cos(turn)*tangent+sin(turn)*Z
+        b=-sin(turn)*tangent+cos(turn)*Z
+        # Let one shoulder of a small tuft of stems run ahead of its
+        # neighbours. Independent projected ends continue past it.
+        angle=TAU*np.arange(9)/9.+theta
+        pos=cos(angle)[:,None]*a+.583*sin(angle)[:,None]*b
+        w=width0*rng.uniform(.739,1.167,len(angle))
+        length=.0071*cos(3.*angle+i)+rng.uniform(-.008,.008,len(angle))
+        travel=np.array([.0,.659,1.,1.])[:,None,None]
+        spread=np.array([.821,1.108,1.,.411])[:,None,None]
+        p=root+(top-root)*travel+(w[:,None]*pos)*spread
+        p+=radial*length[:,None]*travel*spread
+        p[-1]+=radial*rng.uniform(-.008,.009,(len(angle),1))
+        shade=tint*rng.uniform(.641,1.127)
+        lum=rng.uniform(.712,1.16,p.shape[:2])
+        g.grid(p,colour(shade,lum),.014,.834,around=True,caps=True,
+               end_rows=(0,1),cap_material=(None,STUBBLE))
+        cut_map(g,rng.uniform(-.131,.131,2))
+        for k in range(6):
+            angle=rng.uniform(.0,TAU)
+            shift=cos(angle)*a+sin(angle)*b*.671
+            start=root+shift*((.518+.014*k)*width0)
+            w=width0*rng.uniform(.197,1.23)
+            head=top+shift*w+radial*rng.uniform(-.006,.028)
+            head+=Z*rng.uniform(-.005,.006)
+            r=rng.uniform(.00143,.00352)
+            hue=tint*rng.uniform(.548,1.26)
+            if k==0:
+                hollow(g,start,head,r,hue,turn)
+            elif k==1:
+                # A twisted, split outer sheath, broad at the root and
+                # curling away under its own weight at the tip.
+                tip=head+radial*rng.uniform(.021,.056)+shift*.018-.031*Z
+                line=[start,.744*head+.256*start,head,tip]
+                stem(g,line,r*np.array([1.21,1.55,1.239,.264]),hue,
+                     hint=Z,key=i+j,oval=.237)
+            else:
+                stem(g,[start,head],[r*1.141,r*.871],hue,hint=Z,
+                     key=i*331+j*41+k,oval=rng.uniform(.448,.98))
+
 def sheaf(g,a,radius,z,width,i,rng):
     """Compress the waist. Keep the cut heels outwards and the heads towards the post."""
     radial,tangent=out(a),side(a)
@@ -113,29 +196,36 @@ def sheaf(g,a,radius,z,width,i,rng):
     # At the centre the heads turn past the pole and overlap their neighbours.
     lean=rng.uniform(.157,.229)
     axis=-radial+lean*Z
-    n=22
+    n=31
     u=TAU*np.arange(n)/n
     s=np.array([.0,.047,.163,.394,.463,.544,.716,.861,.951,1.])
     v=np.array([1.,1.032,.919,.682,.591,.632,.726,.68,.414,.172])
     r=v[:,None]*(1.+.082*cos(4.*u+i)+.047*sin(u*7.+2.*s[:,None]+i))
-    r*=1.+.051*sin(11.*u-i*1.31)
+    r*=1.+.063*sin(11.*u-i*1.31)
+    r*=1.+.043*sin(13.*u+1.27*i)*ramp(s[:,None],.39,.0)
     r[0]*=.976+.037*sin(u*3.+.5*i)
     dy=r*width*cos(u)
     dz=-r*rng.uniform(.098,.121)*sin(u)+dy*.13*sin(4.7*i)
     step=s*radius
     line=start+axis*step[:,None]+.127*tangent*s[:,None]**1.38
     p=line[:,None]+dy[:,:,None]*tangent+dz[:,:,None]*Z
-    cuts=.009*cos(u+.32*i)+.008*sin(8.*u-.64*i)+.0043*cos(3.*u+i)
-    p+=axis*(ramp(s[:,None],.225,.0)*cuts)[:,:,None]
-    w=np.array([.082,.32,.539,.818,.935])[:,None]
+    # The clipped face is a broken section through many stalks. Its
+    # relief follows tangles and torn-away patches at several scales.
+    cuts=.013*cos(u+.32*i)+.011*sin(8.*u-.64*i)+.0083*cos(3.*u+i)
+    cuts+=.008*sin(13.*u-.74*i)+.0047*sin(5.*u+.43*i)
+    p+=radial*(ramp(s[:,None],.244,.0)*cuts)[:,:,None]
+    w=np.array([.071,.213,.369,.53,.683,.821,.917])[:,None]
     q=start+w[:,:,None]*(p[0]-start)
-    splinter=.007*sin(u*7.+w*9.+i)+.006*cos(u*4.-w*12.+i)
-    q+=axis*(splinter*w)[:,:,None]
-    gain=.791+.173*cos(6.*u+1.3*i)+.077*sin(19.*u+7.*s[:,None])
+    rag=noise(w*cos(u)*6.21,w*sin(u)*4.12,i+135)
+    grit=noise(w*cos(u)*15.7,w*sin(u)*11.89,i+267)
+    splinter=.016*rag+.011*grit+.0077*sin(u*6.+w*15.+i)*w
+    q+=radial*(splinter*ramp(w,.014,.213)*ramp(w,1.016,.80))[:,:,None]
+    gain=.791+.173*cos(6.*u+1.3*i)+.104*sin(19.*u+7.*s[:,None])
     tint=CORN*rng.uniform(.731,1.017)
-    cross=.910+.139*cos(7.*u+w*33.+i)+11.3*splinter
+    cross=.837+.112*cos(7.*u+w*33.+i)+.238*grit+.142*rag
     g.grid(np.vstack((q,p)),colour(tint,np.vstack((cross,gain))),.013,.843,
            around=True,caps=True,end_rows=(len(w),0),cap_material=(STUBBLE,None))
+    cut_map(g,np.array([.127*cos(i*2.63),.125*sin(i*1.411)]))
     # Individual stalks turn under a binding and project unevenly from the cut.
     for j in range(11):
         angle=j*2.39996+rng.uniform(-.129,.216)
@@ -152,25 +242,12 @@ def sheaf(g,a,radius,z,width,i,rng):
                            line[2]+outward*1.061,mid,tip))
         stem(g,path,rng.uniform(.00137,.00306),tint*rng.uniform(.601,1.25),
              key=i+j,hint=Z)
-    # Recent cuts expose groups of short hollow-looking culms. Change
-    # both the extent of each group and the reach of individual points.
-    tips=np.random.default_rng(13072+i)
-    for j in range(32):
-        a=j*2.39996+i*.799+tips.uniform(-.19,.16)
-        d=np.sqrt(tips.uniform(.006,.965))
-        reach=tips.uniform(.025,.052)+.0056*sin(17.*a+i)
-        pos=tangent*(width*d*cos(a))-Z*(.097*d*sin(a))
-        head=start+pos+radial*reach
-        head+=tangent*tips.uniform(-.009,.008)+Z*tips.uniform(-.006,.009)
-        root=start+.094*axis+.762*pos
-        radius=tips.uniform(.00173,.00328)
-        stem(g,[root,head],[radius*1.119,radius*.961],tint*tips.uniform(.627,1.221),
-             hint=Z,key=i*33+j,oval=.878)
+    heel(g,start,radial,tangent,width,i,tint)
     angle=np.linspace(-.042,TAU+.095,17)[:,None]
     band=line[4]+.612*(tangent*width*cos(angle)-.103*Z*sin(angle))
-    band+=axis*.0067*sin(3.*angle+i)
+    # Offset the two overlapping ends by a finger width along the grain.
+    band+=axis*(.0067*sin(3.*angle+i)+.021*(angle/TAU-.5))
     stem(g,band,.00512,BIND,key=74+i,hint=radial,material=CORD)
-
 
 def store(g,rng):
     """Stagger the butt joins on each successive course."""

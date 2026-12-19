@@ -12,6 +12,8 @@ The [upper store](../../../tools/blender/holding_rick.py) tests holding a batch 
 
 **C** Local east 8.26 m, north 61.02 m is a placement trial. Two irregular chalk courses and darker packing carry 93 bound sheaves in six staggered tiers. The crop, shallow outward spread, exposed heels, crown, ties, pole and timing before threshing are choices. The scene assigns no particular crop species, household or rights. The existing chalk, earth, bark, laid and cut straw and cord materials keep the bindings and ends distinct at close range.
 
+The weathered cut faces break into overlapping clusters. Each sheaf has seven small clumps of short ends, each with a hollow stalk and a longer peeling sheath. The narrow returns inside the hollow stalks and the changing depth of the cuts catch light between their neighbours. These forms and their counts describe the artwork. No individual harvest or bundle size can be recovered from the platform.
+
 ## Checks and review views
 
 Run the [BlenderCLI check](../../../tools/blender/holding_rick_check.py) from the repository root. For a scene comparison, append a village JSON path with its matching binary alongside.
@@ -20,15 +22,16 @@ Run the [BlenderCLI check](../../../tools/blender/holding_rick_check.py) from th
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_rick_check.py
 ```
 
-The seven groups have 210,126 source vertices, 211,297 after chart splits and 394,556 triangles. Twelve narrow collision boxes approximate the rounded edge. The isolated terrain retained its original four neighbour barriers. The extended trial added only the twelve store boxes.
+The seven groups have 311,775 source vertices, 320,189 after chart splits and 578,138 triangles. Twelve narrow collision boxes approximate the rounded edge. The isolated terrain retained its original four neighbour barriers. The extended trial added only the twelve store boxes.
 
-All 5,365 closed pieces connect to ground. Each of the 14 lowest sheaves intersects its bedding or stone support. At 97 azimuths, rays 42 mm below and 24 mm above the stand top meet the assembly. These are geometry checks. Load capacity and water shedding remain open.
+All 6,946 closed pieces connect to ground. Each attached stalk, clump and tie also connects to its own sheaf. The crop extends to a radius of 0.993 m within the 1.02 m barrier. Each of the 14 lowest sheaves intersects its bedding or stone support. At 97 azimuths, rays 42 mm below and 24 mm above the stand top meet the assembly. These are geometry checks. Load capacity and water shedding remain open.
 
-The centre lies 6.725 m from Road 1B and 7.306 m from Track 4. A sampled approach from the track, a complete walking circuit and four sightlines cleared the prior village 16 obstacles. The stand top is at local z −0.377 m. Review positions are local world metres and horizontal fields of view.
+The centre lies 6.725 m from Road 1B and 7.306 m from Track 4. A sampled approach from the track, a complete walking circuit and five sightlines cleared the prior village 24 obstacles. The stand top is at local z −0.377 m. Review positions are local world metres and horizontal fields of view.
 
 | View | Eye | Aim | FOV |
 | --- | --- | --- | ---: |
 | Track approach | 13.85, 56.15, 1.201 | 8.26, 61.02, 0.600 | 65° |
 | Cut ends and twists | 10.62, 61.86, 1.096 | 8.26, 61.02, 0.709 | 78° |
+| Broken clusters | 9.841, 60.861, 0.223 | 9.045, 60.957, 0.107 | 65° |
 | Stone and bedding | 9.839, 60.451, −0.346 | 8.874, 60.762, −0.438 | 78° |
 | Uphill bearing | 6.795, 60.372, −0.198 | 7.649, 60.72, −0.354 | 74° |
