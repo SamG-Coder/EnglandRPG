@@ -10,7 +10,7 @@ import subprocess
 import numpy as np
 
 from check_motion import Film, matched, neighborhood
-from check_room import ROOT, Y, check, l2
+from check_room import ROOT, Y, check, l2, opaque_response
 
 FIXTURES = ROOT/"fixtures"/"optics"
 JUMP, CUT = 96, 112
@@ -300,15 +300,17 @@ def stripe_profiles(current, ref, x, valid):
 
 def verify(a, b, name, scene, steps=None):
     matched(a, b)
+    opaque_response(a.report, b.report)
     check(a.w == a.h and a.w >= 96 and a.report["depth"] == 12, "unexpected lens or path cap")
     check(b.report['samples'] >= 256 and a.report['display'] in (0, 2), "incompatible replay")
     check(a.report["seed"]+len(a.frames) <= b.report["seed"] or
           b.report["seed"]+b.report["samples"] <= a.report["seed"], "shared sample range")
     for film in (a, b):
         m = film.report
-        check(m["validation"] and Path(m["scene"]).name == name+'.json'
+        check(m["validation"] and Path(m["scene"]).resolve() == (FIXTURES/(name+'.json')).resolve()
+              and not m.get("elder") and m["warmup"] == 0
               and m['power'] == 1 and not m['filter'] and m['exposure'] == 0
-              and m['as']['triangles'] == scene['triangles']
+              and m['as']['triangles'] == scene['triangles'] and m['as']['vertices'] == scene['vertices']
               and m['parts'] == [p['name'] for p in scene['parts']], "changed test fixture")
     if steps is None:
         steps = route(name)
@@ -484,6 +486,8 @@ def timeline(name, folder, args):
     else:
         for key in ("theory_bias", "ref_theory_bias"):
             desc["abs_"+key] = describe(rows, key, True)
+    if "opaque_response" in a.report:
+        result["opaque_response"] = a.report["opaque_response"]
     return result, rows, profiles
 
 

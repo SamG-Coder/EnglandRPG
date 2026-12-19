@@ -296,6 +296,8 @@ def measure(name, folder, args):
                              ("glass_edge", "outside_edge", "held_edge", "held_switch")}
         result["bright_to_dark"] = sum(row["bright_to_dark"] for row in rows)
         result["threshold_x_range"] = [min(r["expected_x"] for r in rows), max(r["expected_x"] for r in rows)]
+    if "opaque_response" in a.report:
+        result["opaque_response"] = a.report["opaque_response"]
     return result, rows
 
 

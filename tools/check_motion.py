@@ -26,17 +26,26 @@ def require(condition, message):
 
 
 def leaf_profile(report, requested=None):
-    """Only a standalone or placed TreeGen model uses mapped blade normals."""
+    """Identify all surface responses that can contribute to a camera path."""
+    profile = {}
+    if "opaque_response" in report:
+        opaque = report["opaque_response"]
+        require(isinstance(opaque, str) and opaque, "invalid opaque_response")
+        profile["opaque_response"] = opaque
     if not (report.get("elder") or str(report.get("scene", "")).lower().endswith(".treegen")
             or "leaf" in report.get("parts", ())):
-        return {}
+        return profile
     # Original films used the authored normals and pre-correction tangent map.
     normals = report.get("leaf_normals", "authored")
     response = report.get("leaf_response", "legacy")
     require(normals in LEAF_NORMALS, "unknown leaf_normals")
     require(isinstance(response, str) and response, "invalid leaf_response")
     require(requested is None or requested == normals, "requested leaf_normals differ from film")
-    return dict(leaf_normals=normals, leaf_response=response)
+    # An indirect path can reach bark even from a room or leaf primary.
+    # Earlier recordings rejected the mapped slope at a fixed angle.
+    bark = report.get("bark_response", "hard_cutoff")
+    require(isinstance(bark, str) and bark, "invalid bark_response")
+    return dict(**profile, leaf_normals=normals, leaf_response=response, bark_response=bark)
 
 
 def match_leaves(a, b):
@@ -76,8 +85,19 @@ class Film:
         return a
 
 
+def same_scene(left, right):
+    """Identical part counts and cameras can still hide a moved object."""
+    for key in ("scene", "elder"):
+        a, b = left.get(key), right.get(key)
+        require(a == b or (a and b and Path(a).resolve() == Path(b).resolve()),
+                f"mismatched {key}")
+    for key in ("portal", "lens"):
+        require(left.get(key) == right.get(key), f"mismatched {key}")
+
+
 def matched(a, b):
     match_leaves(a.report, b.report)
+    same_scene(a.report, b.report)
     for key in ('width', 'height', 'depth', 'power', 'exposure', 'reinhard', 'parts', 'as'):
         if key == 'as':
             for field in ('triangles', 'vertices', 'blas_count'):
@@ -216,12 +236,7 @@ class ReferencePair:
         for film in (first, second, spatial):
             if film is None:
                 continue
-            for key in ('scene', 'elder'):
-                a, b = live.report.get(key), film.report.get(key)
-                require(a == b or (a and b and Path(a).resolve() == Path(b).resolve()),
-                        f'mismatched {key}')
-            for key in ('portal', 'lens'):
-                require(live.report.get(key) == film.report.get(key), f'mismatched {key}')
+            same_scene(live.report, film.report)
         if spatial:
             require(live.report['seed'] == spatial.report['seed'], 'different spatial seed')
         for key in ('primary_nee', 'bounce_nee', 'coverage', 'filter'):

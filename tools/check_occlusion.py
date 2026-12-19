@@ -17,7 +17,7 @@ import numpy as np
 
 from check_rounded import counts as room_counts
 from check_foliage_rays import covered
-from check_motion import Film, Y, neighborhood, require
+from check_motion import Film, Y, leaf_profile, neighborhood, require
 from check_reveal import jitter
 from check_takeover import CHECK, ELDER, REST, SCENE, metric, route, verify
 from check_tree_reveal import Elder, rotation, unit
@@ -482,6 +482,8 @@ def main():
     if args.trace_only:
         print(args.out/"witness.json", f"{live.w} x {live.h}", f"{data['elapsed']:.2f} s")
         return
+    if "opaque_response" in live.report or "bark_response" in live.report:
+        result.update(leaf_profile(live.report))
     result.update(scene=str(args.scene), live=str(args.live), refs=[str(r.path) for r in refs],
                   seed_counts=intervals, resolution=[live.w, live.h], geometry=data["geometry"],
                   controls=[i for i in retained(live) if i > REST],

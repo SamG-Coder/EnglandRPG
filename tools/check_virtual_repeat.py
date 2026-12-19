@@ -3,10 +3,12 @@
 import argparse
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import subprocess
 
 import numpy as np
 
+from check_motion import matched
 from check_room import ROOT, Y, check, l2, opaque_response
 from check_virtual import CUT, FIXTURES, JUMP, RADIUS, Film, lens, parts, refracted, route, verify
 
@@ -19,6 +21,11 @@ def compare(folder, label, control, high):
     steps = route("glass")
     opaque_response(data.report, control.report, high.report)
     verify(data, control, "glass", scene, steps)
+    subset = SimpleNamespace(report=control.report, frames=[control.frames[i] for i in FRAMES])
+    matched(subset, high)
+    check(all(high.report[k] == control.report[k] for k in
+              ("validation", "warmup", "display", "filter", "primary_nee", "bounce_nee", "coverage")),
+          "different high-sample reference settings")
     check(len(high.frames) == len(FRAMES)
           and high.w == high.h == data.w == 192
           and Path(high.report['scene']).name == 'glass.json'
@@ -28,9 +35,6 @@ def compare(folder, label, control, high):
           "wrong high-sample rig or overlapping sample range")
     result = {}
     for j, i in enumerate(FRAMES):
-        for key in ('axes', 'light', 'step'):
-            check(high.frames[j][key] == control.frames[i][key] == data.frames[i][key],
-                  f"wrong {key} at {i}")
         x = control.load(i)[0, ..., :3]
         target = high.load(j)[0]
         q = target[..., :3]
