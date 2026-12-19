@@ -246,6 +246,7 @@ def spans(data,faces):
 
 
 def pack(path,data,charts,registered=None):
+    from holding_endgrain import CHARTS
     """Append records at actual sidecar word addresses, retaining the terrain."""
     target=Path(path).with_suffix('.maps')
     mesh=Path(path).with_suffix('.bin')
@@ -269,20 +270,28 @@ def pack(path,data,charts,registered=None):
                 uv.shape!=(len(v),2) or np.any(v[:,14]!=-1.) or
                 np.any(v[:,11]!=0.) or np.any(v[:,15]!=0.)):
             raise ValueError("unexpected vertex layout "+name)
-        family.setdefault(kind,[]).append((span,uv))
+        if name in CHARTS:
+            cut=CHARTS[name]
+            side=np.ones(len(v),bool)
+            side[cut]=False
+            family.setdefault('endgrain',[]).append((span.start+cut,uv[cut]))
+            family.setdefault(kind,[]).append((span.start+np.flatnonzero(side),uv[side]))
+        else:
+            family.setdefault(kind,[]).append((span,uv))
     # Share the cut-straw record with the yard. Every family stays bound
     # in a buildings-only export as well as in the integrated village.
     table=dict(SPEC)
     shared=0
-    if 'stubble' in family:
-        import holding_craft_maps as craft
-        table['stubble']=craft.SPEC['stubble']
-        shared=12*table['stubble'][0]*table['stubble'][1]+64
+    for kind in ('stubble','endgrain'):
+        if kind in family:
+            import holding_craft_maps as craft
+            table[kind]=craft.SPEC[kind]
+            shared+=12*table[kind][0]*table[kind][1]+64
     cursor=offset//4
     for kind in table:
         if kind not in family:
             continue
-        if cursor>=2**24 or kind=='stubble':
+        if cursor>=2**24 or kind not in SPEC:
             cursor=(cursor+15)//16*16
         if int(np.float32(cursor))!=cursor:
             raise ValueError("inexact shader address")
@@ -314,6 +323,8 @@ def pack(path,data,charts,registered=None):
             v[:,14]=address
             v[:,8:11]*=tint
             v[:,3]=np.minimum(.96,v[:,3]/rough)
+            if not isinstance(span,slice):
+                verts[span]=v
     verts.flush()
     if registered is not None:
         registered.clear()
@@ -322,6 +333,6 @@ def pack(path,data,charts,registered=None):
                                   tint=tuple(float(v) for v in tint),roughness=1./rough)
     data['maps']=True
     print("Building maps",target.stat().st_size-offset,"bytes,",
-          sum(s.stop-s.start for rows in family.values() for s,_ in rows),
+          sum(len(uv) for rows in family.values() for _,uv in rows),
           "vertices, SHA-256",digest.hexdigest(),flush=True)
     return digest.hexdigest()

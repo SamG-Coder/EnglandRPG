@@ -123,7 +123,7 @@ def room():
                       ((0,1,1.99),(.31,0,0),(0,-.245,0),(12,12,12)))
 
 
-def export(stem, data):
+def export(stem, data, *, seam=None):
     # One corner per loop for flat edges, UV seams and split normals.
     # No attempt to translate arbitrary Blender shader graphs.
     deps = bpy.context.evaluated_depsgraph_get()
@@ -148,8 +148,6 @@ def export(stem, data):
                 tri = vi[tri]
                 n = len(me.vertices)
                 vi = np.arange(n)
-            indices.append(tri.astype("<u4")+first)
-            first += n
             a = np.zeros((n,16),dtype='<f4')
             verts = np.empty((len(me.vertices),3),np.float32)
             me.vertices.foreach_get('co',verts.ravel())
@@ -183,6 +181,10 @@ def export(stem, data):
                     a[:,3] = rough[vi]
                 else:
                     a[:,3]=float(src['roughness'])
+            if seam is not None:
+                a,tri = seam(src.name,a,tri)
+            indices.append(tri.astype("<u4")+first)
+            first += len(a)
             if not np.isfinite(a).all():
                 raise ValueError(src.name+" has invalid vertex data")
             vertices.append(a)

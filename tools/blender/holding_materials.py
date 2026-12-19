@@ -44,6 +44,19 @@ def assign(name, v, materials, out):
         raise ValueError(f'wrong point layout for {name}, expected {len(v)}, got {len(chart.data)}')
     coords = np.empty((len(v),3),np.float32)
     chart.data.foreach_get('vector',coords.ravel())
+    if name == 'Linen | folded over working edge':
+        # Solidify copies the top coordinates to the reverse. Carry the
+        # weave around the four free edges over the real folded thickness.
+        points = len(ob.data.vertices)
+        if len(v)!=2*points or not np.array_equal(coords[:points],coords[points:]):
+            raise ValueError('unexpected solidified table linen')
+        uv = coords[points:,:2]
+        thickness = np.linalg.norm(v[:points,:3]-v[points:,:3], axis=1)
+        for axis in range(2):
+            lo,hi = uv[:,axis].min(),uv[:,axis].max()
+            for value,direction in ((lo,-1.),(hi,1.)):
+                rim = uv[:,axis]==value
+                uv[rim,axis] += thickness[rim]*direction
     scale = np.asarray(ob.matrix_world.to_scale(),float)
     if not np.allclose(scale,scale[0]) or scale[0]<=0.:
         raise ValueError('non-uniform material scale for '+name)

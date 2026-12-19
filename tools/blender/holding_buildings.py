@@ -5,7 +5,7 @@ The ground export supplies the finished trodden floor in all four buildings.
 """
 from dataclasses import dataclass
 
-from holding_build_parts import Parts, Wall, SKINS
+from holding_build_parts import Parts, Wall, SKINS, ENDS
 from holding_build_frame import structure, opening
 from holding_build_roof import covering
 
@@ -80,6 +80,7 @@ def make(ground, secondary=True):
     """Export both H01 buildings and, by default, the two neighbouring dwellings."""
     MATERIALS.clear()
     SKINS.clear()
+    ENDS.clear()
     blocked=[]
     for spec in layouts(ground)[:4 if secondary else 2]:
         blocked.extend(create(ground,spec))

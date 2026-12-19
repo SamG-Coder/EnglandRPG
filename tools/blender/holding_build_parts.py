@@ -104,6 +104,7 @@ def skin(g,xyz,rgb,gloss,rough,keep,reverse=False,uv=None):
 # A UV chart is kept beside each procedural island until bench.export()
 # has emitted the point-domain records. No Blender loop-vertex duplication.
 SKINS={}
+ENDS={}
 WOOD={"Paired crucks and ties","Rafters and purlins","Door and window linings",
       "Riven shutters","Hung leaves","Ridge binders","Revealed weave",
       "Verge stock","Smoke eye","Frame pins"}
@@ -115,6 +116,7 @@ class Piece(Group):
     def __init__(self,name,label):
         super().__init__(name+" | "+label)
         self.layout=[]
+        self.ends=[]
         self.kind=('timber' if label in WOOD else 'straw' if label in COVERS else
                    'chalk' if label in STONE else 'plaster' if label=='Daub and washes' else
                    'straw' if label=='Loose straw' else 'stubble' if label=='Cut straw' else
@@ -128,24 +130,29 @@ class Piece(Group):
         super().grid(xyz,*args,**kwargs)
         if self.kind!='timber':
             return self
-        # Unwrap the wood in a local straightened frame. A skew across the
-        # square avoids collapsing the width of the side faces to zero.
+        # Section arc length keeps knots and split fibres at the correct
+        # scale over each arris, even along a curved or tapering member.
+        from holding_yard_surface import chart as fibre
         mid=xyz.mean(axis=1)
         delta=mid[-1]-mid[0]
         if np.linalg.norm(delta)<1.e-7:
             raise ValueError("missing wood axis")
-        _,_,u,v=basis(delta)
-        sweep=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(mid,axis=0),axis=1))][:,None]
-        cross=(xyz-mid[:,None,:])@(u*.938+v*.792)
-        s=.473*mid[0,0]+.493*mid[0,1]+.23*mid[0,2]
-        a=cross/.497+(s*37.)%1.
-        b=(sweep+.034*cross)/1.54+(s*7.)%1.
-        uv=np.stack((a,b),axis=-1)
-        chart=uv.reshape(-1,2)
+        chart=fibre(xyz,kwargs.get('around',False))/np.array([.497,1.54])
         if kwargs.get("caps"):
-            chart=np.vstack((chart,uv[[0,-1]].mean(axis=1)))
+            count=xyz.shape[1]
+            # A solid stays manifold in Blender. On export each end gets
+            # an independent chart and a sharp edge at the final cut.
+            self.ends.extend([(start,self.first-2,count),
+                              (self.first-2-count,self.first-1,count)])
+            chart=np.vstack((chart,chart[:count].mean(0),chart[-count:].mean(0)))
         self.layout.append((start,chart))
         return self
+
+    def object(self):
+        obj=super().object()
+        if self.ends:
+            ENDS[obj.name]=self.ends
+        return obj
 
     def remember(self):
         if self.kind is None:
