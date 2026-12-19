@@ -29,10 +29,12 @@ Apply `holding_green.apply(ground, sites=("E1",))` before terrain creation. Appe
 
 ## Checks
 
+The [roof study](roofs.md) covers the shared long-straw weathering coat and the seated straw ends. The [plinths and wall repairs](plinth.md) study gives the wall treatment.
+
 ```powershell
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_east_check.py --pack out/holding_east
 ```
 
-The architecture run produced 30 groups, 684,555 source vertices, 1,350,186 triangles and 260 walk blockers. All 4,737 closed pieces have positive winding and a contact path to the ground. This includes the small metal bearing below each loose ring and the dressed courses where each roof plane meets the hip. Mesh contact alone cannot establish load capacity.
+The architecture run produced 30 groups, 813,277 source vertices, 1,598,902 triangles and 260 walk blockers. All 6,919 closed pieces have positive winding and a contact path to the ground. This includes the small metal bearing below each loose ring and the dressed courses where each roof plane meets the hip. Mesh contact alone cannot establish load capacity.
 
-The test cleared 171 actor positions and 1,530 body-height rays, then sampled 585 unobstructed paths through the five reveals, 3,441 overhead paths and 4,285 opaque wall sections. Native packing retained the triangle count and produced a minimum absolute UV determinant of 7.48 × 10⁻⁸. Location, dimensions, state of repair and occupancy remain adjustable.
+The test cleared 171 actor positions and 1,530 body-height rays, then sampled 585 unobstructed paths through the five reveals, 3,441 overhead paths and 4,285 opaque wall sections. The in-memory native seam test retained the triangle count, emitted 925,622 chart vertices and measured a minimum absolute UV determinant of 7.46 × 10⁻⁸. Location, dimensions, state of repair and occupancy remain adjustable.

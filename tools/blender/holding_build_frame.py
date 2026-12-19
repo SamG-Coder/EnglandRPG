@@ -196,7 +196,8 @@ def door_pull(g,axis,n,along,length,height,depth):
     """A forged drop-ring crossing a fixed staple, opposite the sliding bar."""
     p=axis+along*(length-.161)+Z*(.49*height)-n*(.5*depth+.047)
     ring(g,p,n,.048,.012,.035,IRON,sides=32)
-    ctr=p+Z*.044
+    # The lower arm passes through the opening and bears on the inner rim.
+    ctr=p+Z*.0472
     for z in (-.018,.018):
         stick(g,ctr+Z*z+n*.078,ctr+Z*z-n*.017,.0062,IRON,gloss=.21,rough=.42)
         stick(g,ctr+Z*z+n*.047,ctr+Z*z+n*.041,.0125,IRON,gloss=.21,rough=.43)

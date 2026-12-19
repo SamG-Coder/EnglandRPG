@@ -1,6 +1,8 @@
 """Full-depth, double-pitched laid straw. Profiles remain open at the smoke eye."""
 import numpy as np
 
+import holding_build_coat as coatwork
+
 from holding_build_parts import (X, Y, Z, SMOKED, STRAW, OAK, WALNUT, ramp,
                                  mix, colour, noise, cos, sin, rod, stick, tube, skin, station)
 
@@ -87,7 +89,9 @@ def slope(h,a,b,sign,key,eave):
     gable=np.sign(x-(a+b)*.5)*ramp(np.minimum(x-a,b-x),.701,.0)
     uv=np.stack(((across+.011*bundle+.009*f+gable*thickness_uv)/1.226,
                   (r*scale+thickness_uv*h.pitch+.025*f+.048*bundle)/1.785),axis=-1)
+    coatwork.dress(h,x,r,key,eave,u,xyz,rgb)
     skin(g,xyz,rgb,.015,.862,keep,sign<0,uv)
+    coatwork.tufts(h,key,xline,rline,xyz[0],rgb[0],eye)
     verge(h,a,b,eave,sign,key,xline,rline,xyz[0],xyz[::-1,:,-1].transpose(1,0,2))
 
 
@@ -113,14 +117,16 @@ def cut_face(h,sign,key,ends):
     bundle=noise(x*7.23,t*1.13+.046*x,key+18)
     broken=noise(x*22.53,t*6.11,key+37)
     crimp=noise(x*39.53,t*14.07,key+99)
-    lip=(.027+.0052*bundle+.0037*broken+.0024*crimp)*(.493+.507*sin(np.pi*t))
+    nick=noise(x*11.87,t*3.33+.357*broken,key+43)
+    tooth=ramp(-.517*broken+.719*nick+.674*crimp,.041,.653)
+    lip=(.031+.0094*bundle+.0071*broken+.0041*crimp+.015*tooth)*(.52+.48*sin(np.pi*t))
     # Return into the old face at the top and bottom. The broken edge is
     # backed by the full roof, including the underside at the wall plate.
     thickness=np.array([1.,.72,.07,-.75])[:,None,None,None]
     xyz=ends[None]+lip[None,:,:,None]*thickness*Y*sign
     tint=mix(h.spec.straw,[.175,.124,.083],.221+.51*h.spec.ageing)
     damp=ramp(t+.127*broken,.53,.07)
-    tone=(1.043+.227*bundle+.184*broken+.147*crimp-.419*damp)
+    tone=(.976+.272*bundle+.248*broken+.197*crimp+.143*tooth-.376*damp)
     dye=colour(tint,tone)
     # The stalk section elongates where the sheaf is cut on a slant.
     uv=np.stack(((x+.006*bundle+.002*broken)/.292,
@@ -130,6 +136,7 @@ def cut_face(h,sign,key,ends):
     depth=(thickness-1.)*lip[None,:,:,None]
     uv=uv[None]+depth*np.array([.628,.793])/.292
     skin(g,xyz,dye,.012,.897,np.ones(np.subtract(x.shape,1),bool),sign>0,uv)
+    coatwork.ends(h,key,t,xyz[0],Y*sign)
     return xyz[0],t
 
 
@@ -198,12 +205,14 @@ def verge(h,low,high,eave,sign,key,xline,rline,coat,ends):
     # The two cut gables expose the ends of each laid course in section.
     for side in (-1,1):
         edge_x=(low if side<0 else high)
-        x=edge_x-side*rng.uniform(.012,.049,144)
-        r=rng.uniform(.247,eave-.163,len(x))
+        x=edge_x-side*rng.uniform(.058,.103,144)
+        r=rng.uniform(.247,eave-.329,len(x))
         p=sample(xline,rline,coat,x,r)
         L=rng.uniform(.092,.321,(len(x),1))
-        q=p+L*(sign*Y-h.pitch*Z)+rng.uniform(.006,.057,(len(x),1))*side*X
-        for start,end in zip(p-.028*Z,q):
+        q=p+L*(sign*Y-h.pitch*Z)
+        margin=sample(xline,rline,coat,edge_x,r+L[:,0])[:,0]
+        q[:,0]=margin+side*rng.uniform(.018,.062,len(x))
+        for start,end in zip(p-.047*Z,q):
             stick(g,start,end,rng.uniform(.0023,.0039),colour(tint,rng.uniform(.61,1.437)),
                   sides=6,end=.0013)
     bind(h,key,eave,xline,rline,coat)
@@ -231,7 +240,7 @@ def ridge(h,low,high):
     f=noise(x*3.8,r*2.33,key)
     tufts=noise(x*19.,r*4.52,key+1)
     y=h.cy+r+sway(x)+(.014*f+.029*tufts)*ramp(abs(r),.29,.469)
-    z=rise(x,r)+.013*f+.020*tufts-(1.-u)*(.289-abs(r)*.413)
+    z=rise(x,r)+.013*f+.020*tufts-(1.-u)*(.312-abs(r)*.234)
     cut=x+(.035*f+.016*tufts)*ramp(np.minimum(x-low,high-x),.125,.0)
     wear=noise(x*1.72,r*4.,key+38)*.24+h.spec.ageing
     grey=mix(h.spec.straw,[.153,.118,.084],.76*wear)

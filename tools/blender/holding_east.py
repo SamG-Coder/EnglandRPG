@@ -123,4 +123,6 @@ def make(ground):
     screen(h)
     covering(h)
     hearth(h)
+    from holding_build_apron import house
+    house(h)
     return h.finish()

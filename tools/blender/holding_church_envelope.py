@@ -2,6 +2,7 @@
 import numpy as np
 
 from holding_routes import SOUTH, NORTH
+from holding_build_apron import church as apron
 from holding_church_parts import X,Y,Z,DRESS,ASH,CARVE,OCHRE,rod,column,courses
 from holding_church_wall import Wall,Apse,Eye
 from holding_church_openings import (WEST,EAST,SOUTH_AISLE,NORTH_AISLE,NAVE,START_NORTH,
@@ -34,6 +35,7 @@ def outer_wall(f,side,plane,a,b,thick,top,lights=(),other=()):
     w=Wall(f,side,plane,a,b,thick,top)
     w.window_lights=lights
     w.wall([*lights,*other])
+    apron(w)
     for e in lights:
         window(w,e)
     return w
@@ -47,7 +49,8 @@ def cradle(f,north):
     spring=3.211 if north else 2.929
     thickness=.954
     bearing=sign*(NAVE-thickness*.5)
-    crown=nave(face)+.381
+    # Stop the spandrel inside the roof bed, below the slate tails.
+    crown=nave(face)+.18
     for i,(a,b) in enumerate(zip(positions,positions[1:])):
         r=(b-a)*.5-(.387 if north else .481)
         height=2.549 if north else r
@@ -77,19 +80,20 @@ def cradle(f,north):
 def arcades(f):
     start,end=cradle(f,False)
     for a,b in ((WEST,start),(end,EAST)):
-        Wall(f,'S',-NAVE,a,b,.954,nave(-NAVE)+.38,face=False).wall()
+        Wall(f,'S',-NAVE,a,b,.954,nave(-NAVE)+.18,face=False).wall()
     start,end=cradle(f,True)
     # North door through the older west section. Preserve the round inner
     # rerearch and give its outer lining the later two-centred head.
     north=lights(f,'north door')[0]
-    w=Wall(f,'N',NORTH[1],WEST,start,.954,nave(NAVE)+.393).wall([north])
+    w=Wall(f,'N',NORTH[1],WEST,start,.954,nave(NAVE)+.158).wall([north])
+    apron(w)
     band(w,north,-.009,.256,-.053,.214,chamfer=.072)
     jamb(w,north,-.009,.256,-.053,.214)
     rear=Eye(NORTH[0],.663,2.657,.663)
     band(w,rear,-.006,.173,.773,1.009,chamfer=.037)
     jamb(w,rear,-.006,.173,.773,1.009)
     leaf(f,w.p(NORTH[0]+.662,1.027,.053),.812*X-.58367*Y,1.281,2.46)
-    Wall(f,'N',NORTH[1],end,EAST,.954,nave(NAVE)+.381,face=False).wall()
+    Wall(f,'N',NORTH[1],end,EAST,.954,nave(NAVE)+.18,face=False).wall()
 
 
 def nave_walls(f):
@@ -108,6 +112,7 @@ def nave_walls(f):
                lambda s:4.317-.557*np.abs(s-SOUTH[0]))
     front.wall([Eye(door.s,1.412,door.spring,1.412,border=.134)])
     portal(front,door)
+    apron(front)
     for sign in (-1,1):
         f.bounds((door.s+sign*.766,SOUTH_AISLE-.813),
                  (door.s+sign*1.451,SOUTH_AISLE+.062))
@@ -154,6 +159,7 @@ def older_chancel(f):
     eyes=lights(f,'apse')
     w.window_lights=eyes
     w.wall(eyes)
+    apron(w)
     for e in eyes:
         window(w,e)
     e=Eye(.0,2.221,2.607,2.221)
@@ -212,6 +218,8 @@ def tower(f):
             segment=Wall(f,side,w.origin[1 if side in 'SN' else 0],
                          w.a,w.b,w.thick,high,foot=low)
             segment.wall(features)
+            if low<.0 and side!='E':
+                apron(segment)
         for light in windows+bell:
             window(w,light,grille=False)
         for e in entry:

@@ -3,10 +3,11 @@ from math import ceil, pi
 
 import numpy as np
 
-from aperture_craft import mix, noise
+from aperture_craft import noise
+from holding_church_slate import beds as graded, widths, lay as batch
 from holding_build_parts import rod, stick, skin
 from holding_church_parts import (X, Y, Z, DARK, DRESS, OAK, SLATE, EAVE, RUST,
-                                  courses, cord, column, oak, unit, colour)
+                                  cord, column, oak, unit, colour)
 from holding_church_envelope import (SOUTH, WEST, EAST, SOUTH_AISLE, NORTH_AISLE,
                                     START_NORTH, NAVE, TOWER_W, TOWER_E, TOWER_HALF,
                                     TOWER_HEIGHT, LATE_END, CHORD, APSE_R, RIDGE, FALL,
@@ -20,21 +21,9 @@ def grid(a,b,size):
 def deck(f,xy,level,reverse=False):
     """The weathering course under the slates gives a continuous shadow."""
     g=f.group("Slate beds","slate")
-    p=xy[None]+(level[None]+np.array([.293,.276,-.043,-.075])[:,None,None])[...,None]*Z
+    p=xy[None]+(level[None]+np.array([.302,.276,-.043,-.075])[:,None,None])[...,None]*Z
     dye=colour(EAVE,.934+.092*noise(p[...,0]*3.,p[...,1],19))
     skin(g,p,dye,.017,.77,np.ones(np.subtract(p.shape[1:3],1),bool),reverse)
-
-
-def batch(f,cuts):
-    """Lay each course in a distinct bond with small variations of gauge."""
-    g=f.group("Stone slates","slate")
-    rng=f.rng
-    p,a,b,c=np.stack(cuts).transpose((1,0,2))
-    cloud=noise(p[:,0]*.57,p[:,1]*.48,32)
-    tone=.913+cloud*.118+rng.uniform(-.142,.151,len(p))
-    mixin=mix(SLATE,[.101,.112,.128],rng.uniform(.083,.607,len(p)))
-    dye=mix(mixin,[.256,.196,.133],.15+.11*cloud)
-    courses(g,p,a,b,c,colour(dye,tone),rng,thin=True)
 
 
 def divisions(rng,a,b,w):
@@ -57,18 +46,19 @@ def slope(f,origin,axis,side,a,b,r0,r1,fall,*,boards=True):
     xy=origin+u*axis+r*out
     deck(f,xy,-fall*r[...,0],side<0)
     rng=f.rng
-    pitch=.232/np.linalg.norm(down)
     cuts=[]
-    beds=grid(r0,r1,pitch)
+    beds=graded(r0,r1,fall)
     stock=f.group("Riven roof boards","timber")
     for i,(r,s) in enumerate(zip(beds,beds[1:])):
         dr=s-r
-        for x,w in divisions(rng,a,b,.307):
-            h=rng.uniform(.334,.361)
-            p=origin+(r+.456*dr)*down+x*axis+Z*h
-            aa=axis*side*w*.495
-            bb=down*dr*.669+normal*rng.uniform(.012,.021)
-            cc=normal*rng.uniform(.012,.021)
+        for x,w in widths(rng,a,b,dr*np.linalg.norm(down)):
+            # Seat the upper end into the bed and let its dressed tail
+            # ride over the plate below. The rake remains continuous.
+            h=rng.uniform(.314,.324)
+            p=origin+(r+rng.uniform(.431,.503)*dr)*down+x*axis+Z*h
+            aa=axis*side*w*.496
+            bb=down*dr*rng.uniform(.663,.719)+normal*rng.uniform(.016,.023)
+            cc=normal*rng.uniform(.015,.024)
             cuts.append((p,aa,bb,cc))
         if boards:
             # Longitudinal planks are carried by successive rafters.
@@ -101,7 +91,7 @@ def apse(f):
     unit_r=X*np.cos(a)+Y*np.sin(a)
     deck(f,origin+rs*unit_r,-.655*rs[...,0])
     courses_out=[]
-    beds=grid(.031,rmax,.193)
+    beds=graded(.031,rmax,.655)
     g=f.group("Apse rafters","timber")
     for i,(r1,r2) in enumerate(zip(beds,beds[1:])):
         r=(r1+r2)*.5
@@ -111,7 +101,7 @@ def apse(f):
             normal=unit(Z+direction*.655)
             aa=np.cross(direction,Z)*w*max(.168,r)*.531
             bb=(direction-Z*.655)*dr*.693+normal*.016
-            p=origin+(direction-Z*.655)*r+Z*f.rng.uniform(.329,.354)
+            p=origin+(direction-Z*.655)*r+Z*f.rng.uniform(.312,.325)
             courses_out.append((p,aa,bb,normal*.018))
     batch(f,courses_out)
     for a in np.linspace(-pi*.5,pi*.5,23):
@@ -160,14 +150,14 @@ def tower_roof(f):
         x=np.linspace(-1.,1.,21)[None,:,None]
         deck(f,p+s*(axis+other*x*r2/r1),-fall*s[...,0])
         normal=unit(Z+axis*fall)
-        beds=grid(.029,r1,.157)
+        beds=graded(.029,r1,fall)
         for r,u in zip(beds,beds[1:]):
             v=.5*(r+u)
             w=v*r2/r1
             for t,l in divisions(f.rng,-w,w,.271):
                 a=-other*l*.539
                 b=(axis-Z*fall)*(u-r)*.657+normal*.014
-                q=p+v*(axis-Z*fall)+other*t+Z*f.rng.uniform(.329,.354)
+                q=p+v*(axis-Z*fall)+other*t+Z*f.rng.uniform(.312,.324)
                 cuts.append((q,a,b,normal*.018))
         hip=axis*r1+other*r2-Z*1.832
         ridge(f,p+.358*Z,p+.358*Z+hip)

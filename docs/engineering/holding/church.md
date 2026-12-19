@@ -40,7 +40,9 @@ From the repository root, this command checks both variants, including their bin
 
 | Variant | Vertices | Triangles | Collision boxes | Movement rays | Overhead rays |
 |---|---:|---:|---:|---:|---:|
-| Apse | 1,480,734 | 2,889,824 | 652 | 756 | 2,866 |
-| Rebuilt | 1,661,116 | 3,240,716 | 631 | 1,134 | 3,203 |
+| Apse | 1,702,908 | 3,335,380 | 652 | 756 | 2,866 |
+| Rebuilt | 1,917,610 | 3,754,848 | 631 | 1,134 | 3,203 |
+
+The [roof study](roofs.md) checks stones on the continuous beds and sight lines across the top of each arcade. The table records the Blender geometry before any chart split. The support and sight checks run without a texture export.
 
 All 21 earlier and 23 later sampling planes passed an opening test. The checks cover closed and consistently wound mesh islands, vertex normals, chart coverage, terrain beneath the thresholds, floor samples, door and aisle clearances and overhead coverage. The doors stand open. The window lead and glass treatment remains unresolved. Open lights with iron bars admit direct daylight throughout this trial. The walk surface follows the ground beneath the paving. Collision boxes protect the raised platforms. The tower landings have no playable climb. The test cannot establish medieval visibility, structural capacity, long-term weathering, a frame rate or the appearance of either option from every approach.

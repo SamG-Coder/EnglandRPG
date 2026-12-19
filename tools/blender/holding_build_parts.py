@@ -247,7 +247,10 @@ class Wall:
         h=self.h
         g=h.group("Daub and washes")
         key=h.key()
-        step=.046
+        study=h.spec.name in ("H01 House","H01 Barn","E1 House")
+        close=(h.spec.name,self.side) in {("H01 House","S"),("H01 House","E"),
+                                          ("H01 Barn","N"),("E1 House","N")}
+        step=.043 if close else .046
         tangent=[]
         levels=[]
         openings=[]
@@ -316,7 +319,12 @@ class Wall:
             d-=(.015+.004*tool)*renewal
             wash=mix(wash,colour(h.spec.wash,1.14+.136*tool+.074*cloud),
                      (.756-.221*mark)*renewal)
-        modulation=1.+.094*w+.099*cloud+.108*dust+.108*curtain
+        if study:
+            from holding_build_daub import surface
+            d,wash=surface(self,s,z,depth,d,wash,exposed,key)
+            modulation=1.+.108*w+.063*cloud+.052*dust+.042*curtain
+        else:
+            modulation=1.+.094*w+.099*cloud+.108*dust+.108*curtain
         rgb=colour(wash,modulation)
         xyz=self.p(s,d,z)
         # Offset and angle every coat. The low, slow displacement breaks
@@ -373,15 +381,17 @@ def lattice(w):
               colour(WALNUT,rng.uniform(.68,1.02)),end=.0122)
     for index,v in enumerate(np.arange(y-b-.042,y+b+.056,.026)):
         key=index*.91+x
-        u=np.linspace(-n*inc,n*inc,6*n+1)
-        depth=.056+.026*cos(u*(np.pi/inc)+np.pi*index)
+        u=np.linspace(-n*inc,n*inc,14*n+1)
+        # Compress the woven rods against alternate sides of the stakes.
+        # Include all bearing stations, even those hidden by sound daub.
+        depth=.0555+.0211*cos(u*(np.pi/inc)+np.pi*index)
         z=v+.0033*sin(31*u+key)+.004*sin(7.2*u)
         p=w.p(u+x,depth,z)
         tangent=np.gradient(p,axis=0)
         tangent/=np.linalg.norm(tangent,axis=1,keepdims=True)
         out=np.cross(tangent,Z)
         out/=np.linalg.norm(out,axis=1,keepdims=True)
-        phi=np.arange(6)[:,None]*(np.pi/3.)
+        phi=np.arange(12)[:,None]*(np.pi/6.)
         radius=rng.uniform(.0088,.0125)
         curve=p[:,None,:]+radius*(Z*cos(phi)+out[:,None,:]*sin(phi))
         g.grid(curve,colour(OAK,rng.uniform(.72,1.37)),.018,.815,around=True,caps=True)

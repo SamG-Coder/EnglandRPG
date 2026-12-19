@@ -4,7 +4,7 @@ import numpy as np
 from holding_build_parts import (X,Y,Z,OAK,WALNUT,BLEACHED,SMOKED,Wall,rod,
                                  stick,skin,lattice,colour,mix,noise,ramp)
 from holding_build_frame import opening,plank
-from holding_oven_stone import facing
+from holding_build_plinth import east
 from holding_yard_surface import STONE,EARTH
 
 
@@ -20,7 +20,7 @@ def base(w,a,b,height):
     level=Z*(height*.5-.071)
     rod(body,p+level,q+level,depth-.053,height+.109,[.162,.128,.084],side,.114)
     hue=np.array([.934,.927,.873]) if w.side!="N" else np.array([1.,.976,.953])
-    facing(stone,h.rng,p,b-a,depth,w.t,side,-.131,height,hue,.251)
+    east(w,stone,p,b-a,depth,height,hue,h.key())
     # Occasional dark, hard blocks below high bearing loads. In the road
     # wall one end of the horizontal sill has been cut back and renewed.
     g=h.stock("Spliced sill","Door and window linings")

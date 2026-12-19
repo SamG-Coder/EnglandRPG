@@ -21,9 +21,9 @@ def cut(loop,u,v,a):
     return result
 
 
-def courses(a,b,rng,width):
+def courses(a,b,rng,width,broken=False):
     """Lay a broken bottom bed, a lighter fill and intermittent capping pieces."""
-    stretch=rng.uniform(1.34,1.82)
+    stretch=rng.uniform(1.57,2.03) if broken else rng.uniform(1.34,1.82)
     base=-.069*stretch
     upper=.371*stretch
     sites=[]
@@ -31,11 +31,15 @@ def courses(a,b,rng,width):
         start=a
         while start<b-.016:
             w=rng.uniform(.158,.381)*([1.243,.947,.817][j])*width
+            if broken:
+                w*=rng.uniform(.713,1.287)
             if b-start<w+.106:
                 w=b-start
             center=start+w*rng.uniform(.385,.62)
-            if j!=1 or rng.random()>.137:
+            if j!=1 or rng.random()>(.194 if broken else .137):
                 z=[.044,.193,.326][j]+rng.uniform(-.031,.037)
+                if broken:
+                    z+=.026*sin(4.719*center+j*2.19)
                 sites.append((center,z*stretch))
             start+=w
     if not sites:
@@ -55,7 +59,7 @@ def courses(a,b,rng,width):
             continue
         # A fractured return or a second, flatter chink in a wide joint.
         span=max(xx for xx,_ in bounds)-min(xx for xx,_ in bounds)
-        if rng.random()<.094 and span>.277:
+        if rng.random()<(.264 if broken else .094) and span>.277:
             nx,ny=rng.uniform(-.81,.74),1.
             at=nx*x+ny*y+rng.uniform(-.049,.065)
             shapes=[cut(bounds,nx,ny,at),cut(bounds,-nx,-ny,-at)]
@@ -126,7 +130,7 @@ def piece(w,g,shape,rng,key,depth=None):
     g.grid(w.p(u,d,z),rgb,.012+.019*stain,.857-.177*stain,around=True,caps=True)
 
 
-def backing(w,a,b,key):
+def backing(w,a,b,key,broken=False):
     """A rippled, near-flush earth bed with both faces below the stone arrises."""
     u=station(a,b,[],.074)[None,:,None]
     z=np.array([-.235,-.081,.015,.088,.181,.259,.32,.352,.361])[None,None,:]
@@ -137,6 +141,8 @@ def backing(w,a,b,key):
     if w.long:
         tuck=tuck+.027*ramp(np.minimum(u-a,b-u),.226,.062)
     d=-.017+.313*depth+.007*void+.003*grit+tuck*(1.-depth)
+    if broken:
+        d-=(.014+.004*grit)*(1.-depth)
     wet=ramp(z+.081*void,.303,.007)
     tint=mix([.213,.171,.125],[.087,.059,.036],.83*wet)
     rgb=colour(tint,1.+.231*grit+.238*void)
@@ -149,7 +155,8 @@ def masonry(w,a,b):
     h=w.h
     key=h.key()
     rng=np.random.default_rng(key)
-    backing(w,a,b,key)
+    broken=h.spec.name in ('H01 House','H01 Barn')
+    backing(w,a,b,key,broken)
     g=h.group("Course work")
     if w.long:
         a=max(a,w.a+.146)
@@ -157,7 +164,13 @@ def masonry(w,a,b):
     else:
         a-=.028
         b+=.028
-    profile=[*courses(a,b,rng,h.spec.stone_spacing)]
+    profile=[*courses(a,b,rng,h.spec.stone_spacing,broken)]
+    if broken:
+        import holding_build_plinth
+        for rock in profile:
+            holding_build_plinth.piece(w,g,rock,rng,key)
+        holding_build_plinth.packing(w,g,profile,rng,key,a,b,.371)
+        return
     for rock in profile:
         piece(w,g,rock,rng,key)
     # Small pieces of chalk in open joints. Avoid duplicating the same

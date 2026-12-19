@@ -35,7 +35,9 @@ The principal house has visible rods at both verges and eaves and exposed wattle
 
 ## Material and access checks
 
-The [finish pass](../../../tools/blender/holding_build_maps.py) uses separate repeating maps for chalk, daub, longitudinal timber, laid straw, cut stalk ends, hammered iron and cleft slate. The underlying surfaces vary continuously at larger scales. Tile height produces tangent normals. The native colour sampler linearises each of the four sRGB taps before interpolation. The roughness channel multiplies the stored roughness. A partial mean compensation retains different base colours for each material. In the ground and buildings test below the material records add 42,074,552 bytes after the two terrain records, including alignment and one cut-stalk tile shared with the yard. Their word addresses have to survive float32 conversion exactly. A colour or normal map cannot supply missing geometry or block a ray.
+See [roofs at walking distance](roofs.md) for the common long-straw geometry and [plinths and wall repairs](plinth.md) for the exposed chalk, wattle, render and joint treatment. The lower arm of each hanging staple passes through the ring and bears against its inner edge. The support check includes these small iron parts.
+
+The [finish pass](../../../tools/blender/holding_build_maps.py) uses separate repeating maps for chalk, daub, longitudinal timber, laid straw, cut stalk ends, hammered iron and cleft slate. The underlying surfaces vary continuously at larger scales. Tile height produces tangent normals. The native colour sampler linearises each of the four sRGB taps before interpolation. The roughness channel multiplies the stored roughness. A partial mean compensation retains different base colours for each material. The eight shared structural tiles use 100,466,688 bytes of colour, normal and roughness planes, plus headers and alignment. This includes the cut-stalk and end-grain records shared with other articles. Their word addresses have to survive float32 conversion exactly. A colour or normal map cannot supply missing geometry or block a ray.
 
 Run from the project root with the local BlenderCLI build. The second command exports only the ground and the four buildings, with their material sidecar. Render a separate integrated review with the yard, vegetation and furniture for sight lines and walkability.
 
@@ -45,20 +47,21 @@ $blender = 'D:\BlenderCLR\install\blender.exe'
 & $blender tools/blender/holding.py out/holding_build --tag milestone --layers ground buildings
 ~~~
 
-| Geometry tested | Vertices | Triangles |
+| Geometry tested | Source vertices | Triangles |
 |---|---:|---:|
-| Dwelling | 597,540 | 1,175,712 |
-| Barn | 586,406 | 1,153,372 |
-| South neighbour | 600,931 | 1,181,626 |
-| North neighbour | 571,538 | 1,124,296 |
+| Dwelling | 727,364 | 1,426,464 |
+| Barn | 734,370 | 1,439,616 |
+| South neighbour | 686,185 | 1,342,650 |
+| North neighbour | 636,986 | 1,246,640 |
 
-The structure export has 4,635,006 triangles with point-domain maps on all 2,356,415 vertices. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
+The four structures have 5,455,370 triangles with point-domain maps on all 2,784,905 source vertices. The [component and roof check](../../../tools/blender/holding_roof_check.py) found 28,626 supported solids, 3,155,617 vertices after native chart splits and a minimum absolute UV determinant of 6.27 × 10⁻⁸. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
 
 | Label | Mesh groups | Tile pixels | Metres per repeat U × V | Physical hypothesis |
 |---|---:|---:|---:|---|
-| `chalk` | 12 | 512 × 512 | 0.930 × 0.930 | Local pale mineral, chips, pores and darker damp faces. Includes chalk-rich bedding and padstones. |
-| `plaster` | 4 | 1024 × 1024 | 2.640 × 2.640 | Rubbed daub, short straw, coarse inclusions and local drying checks. Expose the woven backing only inside a worn recess. |
-| `timber` | 37 | 512 × 1024 | 0.497 × 1.540 | Riven and dressed stock with long grain, knots, tighter latewood, scarred ends and pegs. |
+| `chalk` | 12 | 1024 × 1024 | 0.930 × 0.930 | Local pale mineral, chips, pores and darker damp faces. Includes chalk-rich bedding and padstones. |
+| `plaster` | 4 | 1664 × 1664 | 2.640 × 2.640 | Rubbed daub, short straw, coarse inclusions and local drying checks. Expose the woven backing only inside a worn recess. |
+| `timber` | 37 | 1280 × 2048 | 0.497 × 1.540 | [Riven and dressed stock](wood.md) with long grain, knots, tighter latewood and pegs. End grain receives its own chart across the cuts. |
+| `endgrain` | shared cuts | 512 × 512 | 0.406 × 0.406 | The cut ends of timber components share an independent transverse chart. |
 | `straw` | 12 | 768 × 1024 | 1.226 × 1.785 | Compressed stalks running down the pitch and a different sweep over the tied crown. |
 | `stubble` | 4 | 768 × 768 | 0.292 × 0.292 | [Packed cut culms](../../../tools/blender/holding_craft_maps.py) over the ragged lip, stretched in the direction of the sloping cut. |
 | `iron` | 4 | 384 × 384 | 0.192 × 0.192 | Small-scale hammer facets, oxide, through-pins and polished wear. |

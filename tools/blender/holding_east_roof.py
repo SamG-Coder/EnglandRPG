@@ -1,6 +1,8 @@
 """A full-depth roof with one hipped end, a held-down ridge and a smoke eye."""
 import numpy as np
 
+import holding_build_coat as coatwork
+
 from holding_build_parts import (X,Y,Z,OAK,SMOKED,WALNUT,skin,colour,noise,
                                  ramp,mix,sin,cos,station,stick)
 from holding_build_roof import bent,ridge,sample,smoke
@@ -59,7 +61,10 @@ def slope(h,sign):
     # a separate unwrapped return at the eaves and at the eastern gable.
     uv=np.stack(np.broadcast_arrays((x+.279*depth+.006*sheaf)/1.226,
                                     (r*np.hypot(1.,h.pitch)+.234*depth+.011*swell)/1.785),axis=-1)
-    skin(group,xyz,colour(tint,tone),.013,.865,keep,sign<0,uv)
+    dye=colour(tint,tone)
+    coatwork.dress(h,x,r,key,eave,depth,xyz,dye)
+    skin(group,xyz,dye,.013,.865,keep,sign<0,uv)
+    coatwork.tufts(h,key,xline,rline,xyz[0],dye[0],vent,end)
     edge=xyz[::-1,:,-1].transpose(1,0,2)
     fringe(h,edge,d,t,sign,key)
     rods(h,xline,rline,xyz[0],sign,key)
@@ -76,7 +81,8 @@ def fringe(h,ends,d,t,sign,key):
     curl=noise(along*8.13,frac*1.933,key+41)
     poke=noise(along*26.3,frac*7.012,key+42)
     chaff=noise(along*42.28,frac*15.49,key+46)
-    bulge=(.019+.004*curl+.005*poke+.003*chaff)*(.49+.51*sin(np.pi*frac))
+    tooth=ramp(-.52*poke+.769*curl+.684*chaff,.147,.654)
+    bulge=(.026+.0061*curl+.0074*poke+.0049*chaff+.013*tooth)*(.53+.47*sin(np.pi*frac))
     dt=np.array([1.,.68,.017,-1.41])[:,None,None]
     xyz=root+(bulge*dt)[...,None]*d
     base=mix(h.spec.straw,[.136,.093,.043],.37)
@@ -87,6 +93,7 @@ def fringe(h,ends,d,t,sign,key):
     skin(g,xyz,dye,.016,.902,np.ones(np.subtract(along.shape,1),bool),sign>=0,uv)
     loose=h.group("Loose straw")
     axis=along[:,0]
+    coatwork.ends(h,key,frac,xyz[0],d)
     count=round(25.*(axis[-1]-axis[0]))
     x=np.repeat(rng.uniform(axis[0]+.027,axis[-1]-.027,count),4)
     x+=rng.uniform(-.017,.017,len(x))
