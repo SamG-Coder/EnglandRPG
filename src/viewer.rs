@@ -346,6 +346,7 @@ struct Live {
     input: Input,
     mouse_look: bool,
     footing: Option<Footing>,
+    visits: visits::Visits,
     grounded: bool,
     clock: Instant,
     frames: u32,
@@ -429,6 +430,7 @@ impl Live {
             window,
             mouse_look: false,
             grounded: (o.walk || (scene.site.is_some() && o.camera.is_none())) && footing.is_some(),
+            visits: visits::Visits::new(scene, footing.as_ref()),
             footing,
             clock: Instant::now(),
             frames: 0,
@@ -465,6 +467,15 @@ impl Live {
     fn press(&mut self, k: K, o: &Options) {
         let r = &mut self.renderer;
         let p = &mut self.playback;
+        if let Some(camera) = self.visits.at(k) {
+            p.follow = false;
+            self.grounded = true;
+            self.input.cancel_pointer();
+            self.input.clear_pending();
+            r.camera = camera;
+            r.cut();
+            return;
+        }
         let s = &mut r.settings;
         match k {
             K::KeyC if self.footing.is_some() => {

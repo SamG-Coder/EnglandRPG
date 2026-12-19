@@ -6,6 +6,8 @@ if not exist "out\holding\village.json" goto missing
 echo EnglandRPG    /    Wharram Percy    /    September 1368
 echo Walk with WASD and look with Tab or the left mouse button.
 echo Follow the lane through the open gate. Press R to return here.
+echo 1 lane    2 cart    3 dough    4 oven    5 churchyard    6 nave
+echo 7 pond    8 garden    9 north house
 echo F11 for fullscreen. Esc releases the mouse or exits.
 "out\EnglandRPG.exe" --village %*
 set "result=%errorlevel%"

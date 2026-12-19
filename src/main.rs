@@ -15,6 +15,7 @@ mod tree;
 #[cfg(test)]
 mod tree_test;
 mod viewer;
+mod visits;
 
 use anyhow::{Context, Result, bail, ensure};
 use gpu::Gpu;
@@ -44,6 +45,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
 Tab toggles mouse look, wheel zoom, F11 fullscreen, R reset.
+Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
+8 garden, 9 north house, 0 east house when present.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
 Camera input takes over the walk.";
