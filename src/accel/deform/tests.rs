@@ -8,7 +8,7 @@ use crate::{
 use anyhow::Result;
 use ash::vk::{AccessFlags as Access, PipelineStageFlags as Stage};
 use glam::{DMat3, DVec3, Mat4, Vec4};
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 fn elder() -> Result<Scene> {
     Scene::load(Path::new("fixtures/elder/V01.treegen"))
@@ -27,6 +27,20 @@ fn blade_bindings() -> Result<()> {
     ids.sort_unstable();
     ids.dedup();
     assert!(ids.iter().copied().eq(rig.iter().map(|v| v.vertex)));
+    let mut seams = BTreeMap::new();
+    let mut nearby = 0;
+    for v in rig.iter().filter(|v| v.wind >> 24 == 0) {
+        let same = seams
+            .entry(super::WoodOrigins::key(v.rest))
+            .or_insert(v.pivot);
+        assert_eq!(*same, v.pivot);
+        assert!(v.rest.distance(v.pivot) <= 0.00008);
+        if v.rest.z == 0. {
+            assert_eq!(v.rest, v.pivot);
+        }
+        nearby += usize::from(v.rest != v.pivot);
+    }
+    assert_eq!(nearby, 251);
     let leaves: Vec<_> = rig.iter().filter(|v| v.wind >> 24 != 0).collect();
     assert_eq!(leaves.len(), 155_530);
     assert_eq!(leaves.iter().filter(|v| v.wind & 255 == 0).count(), 36_735);
@@ -125,32 +139,62 @@ fn check_previous(rig: &[Driver], current: &[Vertex], old: &[Vec4]) {
     }
 }
 
-fn branch(p: DVec3, height: f64, t: f64) -> DVec3 {
+const DIRECTION: DVec3 = DVec3::new(0.96, -0.28, 0.);
+
+fn gust(p: DVec3, height: f64, t: f64) -> f64 {
     let u = (t / 0.28).clamp(0., 1.);
     let ramp = u * u * (3. - 2. * u);
     let h = (p.z / height).clamp(0., 1.);
     let wave = 0.29
         + 0.68 * (1.72 * t + p.dot(DVec3::new(0.35, -0.22, 0.06))).sin()
         + 0.31 * (2.45 * t + p.dot(DVec3::new(-0.15, 0.17, 0.91))).sin();
-    p + DVec3::new(0.96, -0.28, 0.) * (h * h * wave * (0.024 * height).min(0.14) * ramp)
+    h * h * wave * (0.024 * height).min(0.14) * ramp
+}
+
+// Integrate the tangent independently of the polynomial antiderivatives
+// used on the GPU. Four Gauss-Legendre nodes integrate through degree 7.
+fn beam(p: DVec3, height: f64, t: f64) -> (DVec3, DMat3) {
+    let span = height / 6.;
+    let q = 0.8 * gust(DVec3::Z * height, height, t) / (height - 0.5 * span);
+    let tangent = |z: f64| {
+        let u = (z / span).clamp(0., 1.);
+        let x = q * u * u * (3. - 2. * u);
+        DIRECTION * x + DVec3::Z * (1. - 0.5 * x * x)
+    };
+    let half = p.z.clamp(0., span) * 0.5;
+    let mut centre = DVec3::ZERO;
+    for (node, weight) in [
+        (0.3399810435848563, 0.6521451548625461),
+        (0.8611363115940526, 0.3478548451374538),
+    ] {
+        centre += (tangent(half - half * node) + tangent(half + half * node)) * (half * weight);
+    }
+    let dir = tangent(p.z);
+    centre += dir * (p.z - 2. * half);
+    let turn = DMat3::from_axis_angle(DVec3::Z.cross(DIRECTION), dir.dot(DIRECTION).atan2(dir.z));
+    (centre + turn * (p - DVec3::Z * p.z), turn)
+}
+
+fn branch(p: DVec3, height: f64, t: f64) -> DVec3 {
+    beam(p + DIRECTION * (0.2 * gust(p, height, t)), height, t).0
+}
+
+fn jacobian(at: impl Fn(DVec3) -> DVec3, point: DVec3) -> DMat3 {
+    let column = |d: DVec3| (at(point + d * 1e-5) - at(point - d * 1e-5)) / 2e-5;
+    DMat3::from_cols(column(DVec3::X), column(DVec3::Y), column(DVec3::Z))
 }
 
 // Independent double-precision reference. Recover the deformation gradient
 // by finite differences, then its polar rotation by Newton iteration.
 fn check_leaves(rig: &[Driver], live: &[Vertex], height: f64, t: f64) {
-    let at = |p| branch(p, height, t);
+    let at = |p| p + DIRECTION * (0.2 * gust(p, height, t));
     for blade in rig.chunk_by(|a, b| a.wind >> 8 == b.wind >> 8) {
         let v = blade[0];
         if v.wind >> 24 == 0 {
             continue;
         }
         let base = v.pivot.as_dvec3();
-        let derivative = |d: DVec3| (at(base + d * 1e-5) - at(base - d * 1e-5)) / 2e-5;
-        let mut r = DMat3::from_cols(
-            derivative(DVec3::X),
-            derivative(DVec3::Y),
-            derivative(DVec3::Z),
-        );
+        let mut r = jacobian(at, base);
         for _ in 0..4 {
             r = (r + r.inverse().transpose()) * 0.5;
         }
@@ -160,8 +204,8 @@ fn check_leaves(rig: &[Driver], live: &[Vertex], height: f64, t: f64) {
         let u = (t / 0.28).clamp(0., 1.);
         let wave = (x + phase).sin() + 0.31 * (1.71 * x + 2.71 * phase).sin();
         let angle = (0.042 + 0.065 * flex) * wave * u * u * (3. - 2. * u);
-        let rotation = r * DMat3::from_axis_angle(v.hinge.as_dvec3().normalize(), angle);
-        let moved = at(base);
+        let (moved, turn) = beam(at(base), height, t);
+        let rotation = turn * r * DMat3::from_axis_angle(v.hinge.as_dvec3().normalize(), angle);
         for v in blade {
             let p = moved + rotation * (v.rest.as_dvec3() - base);
             let n = rotation * v.normal.as_dvec3().normalize();
@@ -195,10 +239,7 @@ impl Distortion {
             let b = ids.map(|id| live[id].position.truncate());
             let n0 = (a[1] - a[0]).cross(a[2] - a[0]);
             let n1 = (b[1] - b[0]).cross(b[2] - b[0]);
-            assert!(
-                n0.dot(n1) > 0.,
-                "invalid or folded leaf triangle {i} at {t} s"
-            );
+            assert!(n0.dot(n1) > 0., "invalid or folded triangle {i} at {t} s");
             rest_area += f64::from(n0.length());
             live_area += f64::from(n1.length());
             for j in 0..3 {
@@ -213,6 +254,21 @@ impl Distortion {
         }
         self.area = self.area.max((live_area / rest_area - 1.).abs());
         self.mean += sum / indices.len() as f64;
+    }
+
+    fn report(&self, part: &str, indices: &[u32], frames: u32) -> f64 {
+        let mean = self.mean / f64::from(frames);
+        println!(
+            "{frames} poses, {} {part} triangles per pose. Edge strain {:.6}% mean, {:.6}% peak. \
+            Peak edge change {:.6} mm, area change {:.7}%, displacement {:.6} m",
+            indices.len() / 3,
+            100. * mean,
+            100. * self.peak,
+            1000. * self.stretch,
+            100. * self.area,
+            self.displacement
+        );
+        mean
     }
 }
 
@@ -268,7 +324,15 @@ fn wind_gpu() -> Result<()> {
         peak = peak.max(p.distance(v.rest));
         // Every petiole centre must follow the wood at the same point.
         let wood = branch(v.rest.as_dvec3(), height, 0.72).as_vec3();
-        if v.wind >> 24 == 0 || v.pivot == v.rest {
+        if v.wind >> 24 == 0 {
+            assert!(p.abs_diff_eq(wood, 1e-5), "bad wood motion {i}");
+            let grad = jacobian(|x| branch(x, height, 0.72), v.pivot.as_dvec3());
+            let n = (grad.inverse().transpose() * v.normal.as_dvec3()).normalize();
+            assert!(a[i].normal.truncate().abs_diff_eq(n.as_vec3(), 1e-4));
+            if v.rest.z == 0. {
+                assert_eq!(p, v.rest);
+            }
+        } else if v.pivot == v.rest {
             assert!(p.abs_diff_eq(wood, 1e-5), "detached root {i}");
         } else if v.wind & 255 == 2 {
             ring_change = ring_change.max(p.distance(wood));
@@ -294,15 +358,51 @@ fn wind_gpu() -> Result<()> {
 
     // Sweep the whole authored wind interval, including the gust onset.
     const FRAMES: u32 = 120;
-    let leaf = s.parts.iter().find(|p| p.name == "leaf").unwrap();
-    let indices = super::super::triangles(&s, leaf);
+    let triangles = |name: &str| {
+        let part = s.parts.iter().find(|p| p.name == name).unwrap();
+        super::super::triangles(&s, part)
+    };
+    let indices = triangles("leaf");
+    let wood = triangles("bark");
     let mut stats = Distortion::default();
+    let mut bark = Distortion::default();
+    // Control for the old shear-only motion. Evaluate in double precision,
+    // then store positions in the same metre-scale floats used for the GPU.
+    let mut shear = Distortion::default();
+    let mut control = rest.clone();
+    let mut seen = BTreeMap::new();
+    let mut seams = Vec::new();
+    let mut supports = Vec::new();
+    let mut points = Vec::new();
+    for v in rig.iter().filter(|v| v.wind >> 24 == 0) {
+        let id = v.vertex as usize;
+        points.push(id);
+        if v.rest.z == 0. {
+            supports.push(id);
+        }
+        if let Some(other) = seen.insert(super::WoodOrigins::key(v.rest), id) {
+            seams.push((other, id));
+        }
+    }
+    assert_eq!(supports.len(), 637);
+    println!("Verifying {} exact wood seam pairs per pose", seams.len());
     let mut step = 0f32;
     let (mut last_t, mut last) = (1.46, rebuilt);
     for i in 0..FRAMES {
         let t = 4. * i as f32 / (FRAMES - 1) as f32;
         let (live, prev) = frame(t, last_t, false)?;
         check_previous(&rig, &last, &prev);
+        for &id in &supports {
+            assert_eq!(live[id].position, rest[id].position);
+        }
+        for &(a, b) in &seams {
+            assert_eq!(live[a].position, live[b].position);
+        }
+        for &id in &points {
+            let p = rest[id].position.truncate().as_dvec3();
+            let old = p + DIRECTION * gust(p, height, f64::from(t));
+            control[id].position = old.as_vec3().extend(rest[id].position.w);
+        }
         if i > 0 {
             for v in &rig {
                 let id = v.vertex as usize;
@@ -311,23 +411,21 @@ fn wind_gpu() -> Result<()> {
         }
         check_leaves(&rig, &live, height, f64::from(t));
         stats.measure(indices, &rest, &live, t);
+        bark.measure(wood, &rest, &live, t);
+        shear.measure(wood, &rest, &control, t);
         (last_t, last) = (t, live);
     }
-    let mean = stats.mean / f64::from(FRAMES);
-    println!(
-        "{FRAMES} GPU poses, {} leaf triangles per pose. Edge strain {:.6}% mean, {:.6}% peak. \
-        Peak edge change {:.6} mm, area change {:.7}%, displacement {:.6} m, step {step:.6} m",
-        indices.len() / 3,
-        100. * mean,
-        100. * stats.peak,
-        1000. * stats.stretch,
-        100. * stats.area,
-        stats.displacement
-    );
+    let mean = stats.report("GPU leaf", indices, FRAMES);
+    let wood_mean = bark.report("GPU bark", wood, FRAMES);
+    let reference_mean = shear.report("CPU shear control bark", wood, FRAMES);
+    println!("Maximum step {step:.6} m");
     // Rigid shoots keep lengths to within a few float ulps at tree scale.
     // The smallest detailed edges are fractions of a millimetre long.
     assert!(mean < 5e-5 && stats.peak < 0.01 && stats.stretch < 2e-6);
     assert!(stats.area < 2e-5 && (0.13..0.15).contains(&stats.displacement));
+    assert!(wood_mean < 0.002 && bark.peak < 0.04 && bark.stretch < 0.0025);
+    assert!(bark.area < 0.003 && (0.11..0.14).contains(&bark.displacement));
+    assert!(wood_mean < reference_mean && bark.peak < shear.peak && bark.stretch < shear.stretch);
     assert!((0.018..0.030).contains(&step));
     drop(world);
     drop(q);

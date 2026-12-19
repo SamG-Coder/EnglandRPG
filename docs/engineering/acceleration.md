@@ -31,7 +31,9 @@ This relies on the [serial queue](../../src/gpu.rs). Overlapping submissions wou
 
 The [retained V01 revision 2](elder/README.md) supplies 72,699 bark and 161,660 leaf triangles. Its first translation study was static. The current implementation uses TreeGen's [wind attribute](https://github.com/SamG-Coder/ProcThreeTree/blob/5df8658d11978d37c63622b7d07b191880ef7ec1/src/leaf-wind.js) and [oscillator conventions](https://github.com/SamG-Coder/ProcThreeTree/blob/5df8658d11978d37c63622b7d07b191880ef7ec1/src/wind.js) from the [pinned export](../../tools/elder.mjs). The four normalised bytes encode weight, phase, flexibility and span. The source asset and [licence](../../fixtures/elder/TreeGen-LICENSE.txt) remain unchanged.
 
-[Binding](../../src/accel/deform.rs) visits the indexed mesh once at load. It assigns 201,771 drivers, 64 bytes each, to 46,241 referenced bark vertices and 155,530 leaf vertices. It skips 750 unreferenced wood points. The V01 export keeps each shoot's phase, flex and span together in vertex order. There are 12,245 nine-vertex grids and 175 detailed 259-vertex shoots. Each detailed shoot contains a stalk and five separate leaflet meshes. Treating each connected island as a separate hinge gave an unstable plane on a near-cylindrical stalk. The binding now uses a common plane per consecutive run, with the hinge transverse to the stem and the area-weighted face normal. Mixing runs within a blade triangle fails loading. Future exporters that reorder vertices or merge adjacent packed identifiers need explicit shoot IDs.
+[Binding](../../src/accel/deform.rs) prepares the indexed mesh at load. It assigns 201,771 drivers, 64 bytes each, to 46,241 referenced bark vertices and 155,530 leaf vertices. It skips 750 unreferenced wood points. The V01 export keeps each shoot's phase, flex and span together in vertex order. There are 12,245 nine-vertex grids and 175 detailed 259-vertex shoots. Each detailed shoot contains a stalk and five separate leaflet meshes. Treating each connected island as a separate hinge gave an unstable plane on a near-cylindrical stalk. The binding now uses a common plane per consecutive run, with the hinge transverse to the stem and the area-weighted face normal. Mixing runs within a blade triangle fails loading. Future exporters that reorder vertices or merge adjacent packed identifiers need explicit shoot IDs.
+
+### Where the leaf attaches
 
 The first working version fixed all 36,735 zero-weight vertices to the local wood displacement. The largest absolute change in leaf edge length was 9.292 mm. Two choices caused strain. The branch shear acted on every leaf vertex. The hinge also held both curled corners of each basal row stationary while the rest of that leaf rotated.
 
@@ -43,7 +45,19 @@ For `g = ∇f`, the gradient `I + d gᵀ` acts in the plane of `d` and `g`. Its 
 
 At time zero the shader returns the bind geometry exactly. For continuous motion it saves the prior live position before overwriting it. Seeking evaluates the requested previous time directly. A pause refreshes the previous position to the current one.
 
-This is a controlled small breeze for one full-detail tree. [Wind-tunnel experiments on ficus](https://yakari.polytechnique.fr/Django-pub/documents/tadrist2015rp-1pp.pdf) distinguish bending from torsional flutter. This fixture uses prescribed bending, with no independently modelled torsion or field calibration for elder. The wood still uses the continuous shear field. Branch joints, blade flex within a shoot, collision and canopy contact remain outside this test. The original asset review still applies.
+### How the trunk carries the crown
+
+Applying the full gust as shear also stretched the wood. The current model assigns 80% of the crown-centre wind displacement to coherent trunk bending and 20% to the spatially varying local field. The wave frequencies, direction, onset and overall amplitude stay fixed. Broad crowns reduce the trunk share to at most height divided by radius to bound compression. These proportions and the compliant length are modelling choices.
+
+The [Euler–Bernoulli section assumptions](https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Structural_Mechanics_%28Wierzbicki%29/01%3A_The_Concept_of_Strain/1.05%3A_Euler-Bernoulli_Hypothesis) motivate rotating each cross section to stay normal to the bent centreline. For tree height `H`, let `L = H/6` and `u = clamp(z/L, 0, 1)`. Set `S = 3u² − 2u³`. The centreline tangent has windward and vertical components `(qS, 1 − (qS)²/2)`, where `q` is the shared lateral displacement divided by `H − L/2`. Its length differs from unity only at fourth order in `q`. Integrating the two components gives the bent centreline. The tangent and its derivative are continuous at the ground and at the end of the bending region.
+
+Apply the local gust first, then carry the result on the bent section. The wood normal accounts for both the shear and the axial compression across a bend. Leaf origins follow the same two motions. Each petiole inherits both rotations without inheriting the local stretch. The two shared wave values for the current and previous times travel in the same 32-byte push constant block as the other pose controls.
+
+The shortest wood edge measures 4.22 µm. Rounding two nearby positions independently at crown height can change their apparent separation substantially. At binding, connected points within `64 × f32::EPSILON × H` (35.9 µm here, capped at 100 µm) can share a motion origin. Each still has a separate vertex ID, index, rest offset and material data. Exact source positions link coincident seams. Limit the offset from a shared origin to twice the threshold. This changes the motion origin of 251 referenced points in V01.
+
+An early test caught five ground points sharing an origin with a neighbour above the soil. A point at height zero picked up a vertical displacement of `2.27 × 10⁻¹³` m. The binding now leaves every point on the support plane at its own origin. The exact equality check remains in place.
+
+This is a controlled small breeze for one full-detail tree. [Wind-tunnel experiments on ficus](https://yakari.polytechnique.fr/Django-pub/documents/tadrist2015rp-1pp.pdf) distinguish bending from torsional flutter. This fixture uses prescribed bending, with no independently modelled torsion or field calibration for elder. Branch joints, blade flex within a shoot, collision and canopy contact remain outside this test. The original asset review still applies.
 
 ## Repeatable checks
 
@@ -56,22 +70,33 @@ cargo test --release --locked --offline wind_gpu -- --ignored --nocapture
 
 The [GPU test](../../src/accel/deform/tests.rs) reads the actual vertex buffers. It checks exact rest and rewind, current and prior positions across motion, pause and seek, unchanged material channels, unit normals, root displacement against an independent evaluation, and identical live geometry for a rebuild and a refit at 1.46 s.
 
-The sweep samples `t = 4i/119` seconds for `i = 0…119`. For every leaf triangle it checks that the deformed face normal has positive dot product with the rest face normal. Edge strain is the absolute change in length divided by the rest length. Every triangle contributes three edges, so shared interior edges appear twice. Area change is measured on the total geometric leaf area per pose, before alpha coverage. The independent CPU reference uses double-precision centred differences of the branch displacement and four iterations of `R ← (R + R⁻ᵀ)/2`. It checks each GPU leaf position to 10 µm per axis and each normal component to 0.0001. This diagnostic includes GPU readbacks and CPU inspection. It does not measure interactive frame time.
+The sweep samples `t = 4i/119` seconds for `i = 0…119`. For every bark and leaf triangle it checks that the deformed face normal has positive dot product with the rest face normal. Edge strain is the absolute change in length divided by the rest length. Every triangle contributes three edges, so shared interior edges appear twice. Area change is measured on the total geometric area per pose, before alpha coverage.
+
+The independent CPU reference uses double-precision centred differences of the displacement and four iterations of `R ← (R + R⁻ᵀ)/2` for the local polar rotation. Four-point Gauss–Legendre quadrature integrates the stem tangent independently of the shader's polynomial integrals. The test checks each GPU leaf position to 10 µm per axis and each normal component to 0.0001. It applies the same limits to the wood at 0.72 s. The old shear-only wood control uses double precision for displacement, then rounds to the same single-precision metre coordinates before measurement. This diagnostic includes GPU readbacks and CPU inspection. It does not measure interactive frame time.
 
 ## Measurements · 19 December 2026
 
-NVIDIA GeForce RTX 5080, driver 616.64, synchronization validation enabled. At 0.72 s the corrected peak displacement was 0.106864 m. The largest extra displacement from the common branch field was 0.036752 m at a full-weight tip and 0.000225 m on the attachment rings. These were 0.106879 m, 0.034850 m and 0.000249 m respectively in the first trial.
+NVIDIA GeForce RTX 5080, driver 616.64, synchronization validation enabled. The final test checked **28,123,080 triangle poses** with zero reversals or collapses. On every frame 637 ground points retained their exact rest position and 7,212 pairs of coincident wood vertices remained coincident. The largest step of any point between consecutive sweep samples was 0.024014 m.
 
-| GPU readback over 120 poses | Pinned basal row (`8293772`) | Petiole rotation |
+| GPU leaf readback, 120 poses | Pinned row (`8293772`) | Petiole (`6ce6720`) | Petiole and bent stem |
+|---|---:|---:|---:|
+| Mean absolute edge strain | 0.6815% | 0.000987% | 0.000983% |
+| Peak absolute edge strain | 6.9913% | 0.384072% | 0.373924% |
+| Largest absolute edge length change | 9.292 mm | 0.000483 mm | 0.000483 mm |
+| Largest absolute change in total leaf area | 1.0527% | 0.0000013% | 0.0000109% |
+| Furthest leaf vertex displacement from rest | 0.137792 m | 0.135059 m | 0.140671 m |
+
+| Wood, 120 poses | Shear control (CPU) | Bent stem (GPU) |
 |---|---:|---:|
-| Reversed or collapsed leaf faces in 19,399,200 checks | 0 | 0 |
-| Mean absolute edge strain | 0.6815% | 0.000987% |
-| Peak absolute edge strain | 6.9913% | 0.384072% |
-| Largest absolute length change of any edge | 9.292 mm | 0.000483 mm |
-| Largest absolute change in total leaf area | 1.0527% | 0.0000013% |
-| Furthest leaf vertex displacement from rest | 0.137792 m | 0.135059 m |
+| Mean absolute edge strain | 0.343166% | 0.077272% |
+| Peak absolute edge strain | 4.524673% | 1.714292% |
+| Largest absolute edge length change | 7.788867 mm | 1.541242 mm |
+| Largest absolute change in total bark area | 0.5299390% | 0.0998368% |
+| Furthest wood vertex displacement from rest | 0.121648 m | 0.122818 m |
 
-At this cadence the largest step of a wood or leaf point was 0.023323 m. Very short edges amplify relative error from single-precision metre coordinates. The peak absolute leaf length error after correction is below half a micrometre. These strain numbers cover the leaves only.
+Very short edges amplify relative error from single-precision metre coordinates. The peak absolute leaf length error after correction is below half a micrometre. At 0.72 s the final peak displacement of any point was 0.116112 m. The largest extra displacement from the branch field was 0.033784 m at a full-weight tip and 0.000219 m on the attachment rings. The corresponding first trial measured 0.106879 m, 0.034850 m and 0.000249 m.
+
+## Refit and rebuild
 
 The [matched shutter images](motion/frozen.md) exercise actual traversal with a moving emitter and rigid occlusion. For deforming geometry, compare fresh renders of the elder at 1.43 s in a working directory. Keep the camera, source, exposure, samples and random seed locked.
 
@@ -92,6 +117,6 @@ print(l2(a, b), delta.max(), np.count_nonzero(delta.max(axis=2)))
 '@ | python - $work
 ~~~
 
-Four BLASes cover the bark, leaves, studio and emitter. Two deform. The four occupied 14,118,528 bytes in total, the TLAS 2,944 bytes and retained scratch 980,480 bytes. With petiole rotation the pose update and rebuild yielded a relative L2 of **0.001546%** across the linear RGB frame. Four of 147,456 pixels differed, with a maximum absolute channel difference of 0.001438 at (195, 62) measured from the top left. Two displayed pixels differed after encoding, by at most one code value per channel. I could see no break in the tree outline or gap under its foot in the pair.
+Four BLASes cover the bark, leaves, studio and emitter. Two deform. The four occupied 14,118,528 bytes in total, the TLAS 2,944 bytes and retained scratch 980,480 bytes. With petiole rotation and stem bending the pose update and rebuild yielded a relative L2 of **0.000898%** across the linear RGB frame. Four of 147,456 pixels differed, with a maximum absolute channel difference of 0.000533 at (184, 121) measured from the top left. Three displayed pixels differed after encoding, by at most three code values per channel. I could see no break in the tree outline or gap under its foot in the pair.
 
-The rebuild traced nine fewer path rays and five fewer shadow rays. The precise cause of the few differing paths remains unresolved. The earlier pinned-row control measured 0.001726% relative L2 with six differing pixels. This comparison covers one frozen pose on one driver. It cannot rule out traversal differences at other viewpoints, nor measure flicker or history lag.
+The rebuild traced three fewer path rays and three fewer shadow rays. The precise cause of the few differing paths remains unresolved. The earlier pinned-row control measured 0.001726% relative L2 with six differing pixels. Petiole rotation alone measured 0.001546% with four differing pixels. Each comparison covers one frozen pose on one driver. It cannot rule out traversal differences at other viewpoints, nor measure flicker or history lag.

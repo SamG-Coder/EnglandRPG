@@ -10,7 +10,7 @@ use anyhow::{Result, ensure};
 use ash::{util::read_spv, vk};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use std::{io::Cursor, rc::Rc};
+use std::{collections::BTreeMap, io::Cursor, rc::Rc};
 
 #[cfg(test)]
 mod tests;
@@ -37,6 +37,57 @@ struct Pose {
     height: f32,
     count: u32,
     flags: u32,
+    trunk_share: f32,
+    crown_wave: [f32; 2],
+}
+
+// Some TreeGen twig caps have edges only a few micrometres long. A single
+// ulp at crown height can be large relative to their lengths. Evaluate
+// motion at one endpoint for these tiny connected groups and add the original
+// offsets back. Position keys keep coincident vertices on UV seams together.
+type Point = [u32; 3];
+
+#[derive(Default)]
+struct WoodOrigins(BTreeMap<Point, Point>);
+
+impl WoodOrigins {
+    fn key(p: Vec3) -> Point {
+        p.to_array().map(|v| (v + 0.).to_bits())
+    }
+
+    fn root(&mut self, p: Vec3) -> Point {
+        let start = Self::key(p);
+        let mut end = start;
+        while let Some(next) = self.0.get(&end) {
+            end = *next;
+        }
+        if end != start {
+            self.0.insert(start, end);
+        }
+        end
+    }
+
+    fn link(&mut self, a: Vec3, b: Vec3) {
+        // Ground points are absolute constraints. Even a neighbour a few
+        // micrometres above the plane would impart some vertical motion.
+        if a.z <= 0. || b.z <= 0. {
+            return;
+        }
+        let (a, b) = (self.root(a), self.root(b));
+        if a != b {
+            self.0.insert(a.max(b), a.min(b));
+        }
+    }
+
+    fn origin(&mut self, p: Vec3, tolerance: f32) -> Vec3 {
+        let q = Vec3::from_array(self.root(p).map(f32::from_bits));
+        // Long chains cannot turn an entire branch into a translating patch.
+        if p.distance_squared(q) <= 4. * tolerance * tolerance {
+            q
+        } else {
+            p
+        }
+    }
 }
 
 // TreeGen builds each regular grid from the centre of its first UV row.
@@ -92,6 +143,16 @@ fn bind_blade(s: &Scene, blade: &mut [Driver], normals: &[Vec3]) {
 }
 
 fn drivers(s: &Scene) -> Result<Vec<Driver>> {
+    let p = |i: u32| s.vertices[i as usize].position.truncate();
+    let height = s
+        .parts
+        .iter()
+        .filter(|part| part.kind == Kind::Foliage)
+        .flat_map(|part| super::triangles(s, part))
+        .map(|&id| p(id).z)
+        .fold(0f32, f32::max);
+    let tolerance = (64. * f32::EPSILON * height).min(1e-4);
+    let mut wood = WoodOrigins::default();
     let mut owner = vec![None; s.vertices.len()];
     let mut normals = vec![Vec3::ZERO; s.vertices.len()];
     let mut count = 0;
@@ -113,18 +174,27 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
                     "vertex shared by static and deforming geometry"
                 );
             }
-            if live && tri.iter().any(|&id| s.wind[id as usize] >> 24 != 0) {
+            if !live {
+                continue;
+            }
+            if tri.iter().any(|&id| s.wind[id as usize] >> 24 != 0) {
                 let a = tri[0] as usize;
                 ensure!(
                     tri.iter().all(|&id| group[id as usize] == group[a]),
                     "inconsistent blade phase, flex or span"
                 );
-                let p = |i: u32| s.vertices[i as usize].position.truncate();
                 let e1 = p(tri[1]) - p(tri[0]);
                 let e2 = p(tri[2]) - p(tri[0]);
                 // Sum once per face. The whole shoot defines the plane,
                 // including leaflets whose own attachment has nonzero weight.
                 normals[a] += e1.cross(e2);
+            } else {
+                let [a, b, c] = [p(tri[0]), p(tri[1]), p(tri[2])];
+                for (x, y) in [(a, b), (b, c), (c, a)] {
+                    if x != y && x.distance_squared(y) < tolerance * tolerance {
+                        wood.link(x, y);
+                    }
+                }
             }
         }
     }
@@ -137,7 +207,11 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
                 vertex: i as u32,
                 normal: v.normal.truncate(),
                 wind: s.wind[i],
-                pivot: Vec3::ZERO,
+                pivot: if s.wind[i] >> 24 == 0 {
+                    wood.origin(v.position.truncate(), tolerance)
+                } else {
+                    v.position.truncate()
+                },
                 phase: 0.,
                 hinge: Vec3::ZERO,
                 flex: 0.,
@@ -157,6 +231,7 @@ pub(super) struct Deformer {
     pub previous: Buffer,
     count: u32,
     height: f32,
+    trunk_share: f32,
     layout: vk::PipelineLayout,
     pipe: vk::Pipeline,
     dsl: vk::DescriptorSetLayout,
@@ -198,6 +273,14 @@ impl Deformer {
             .fold(0f32, f32::max)
             .max(0.001);
         let count = data.len() as u32;
+        // Bound axial compression for unusually broad crowns. The elder's
+        // main trunk carries 80% of the deflection at the crown centre.
+        let radius = data
+            .iter()
+            .map(|v| v.rest.truncate().length_squared())
+            .fold(0f32, f32::max)
+            .sqrt();
+        let trunk_share = (height / height.max(radius)).min(0.8);
         let rig = stage.upload(&data, Usage::empty())?;
         let previous = Buffer::new(
             g,
@@ -210,6 +293,7 @@ impl Deformer {
             previous,
             count,
             height,
+            trunk_share,
             layout: vk::PipelineLayout::null(),
             pipe: vk::Pipeline::null(),
             dsl: vk::DescriptorSetLayout::null(),
@@ -316,6 +400,12 @@ impl Deformer {
             count: self.count,
             flags: u32::from(times[0] != self.times[0])
                 | (u32::from(times[1] == self.times[0]) << 1),
+            trunk_share: self.trunk_share,
+            // Wind at the crown centre, shared by all trunk cross sections.
+            crown_wave: times.map(|t| {
+                0.29 + 0.68 * (1.72 * t + 0.06 * self.height).sin()
+                    + 0.31 * (2.45 * t + 0.91 * self.height).sin()
+            }),
         };
         unsafe {
             d.cmd_bind_pipeline(cmd, bind, self.pipe);

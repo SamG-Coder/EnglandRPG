@@ -19,6 +19,8 @@ layout(push_constant) uniform Pose {
     float height;
     uint count;
     uint flags;
+    float trunkShare;
+    vec2 crownWave;
 } pose;
 
 const vec3 breeze=vec3(.96,-.28,0.);
@@ -36,12 +38,41 @@ vec3 rotateAbout(vec3 v,vec3 axis,float a,float b) {
     return v+cross(axis,a*v+b*cross(axis,v));
 }
 
-vec3 positionAt(Driver v,float t,out vec3 n) {
+// Rigid section rotation in the plane spanned by breeze and the vertical.
+vec3 turnSection(vec3 v,vec2 sc) {
+    float x=dot(v,breeze);
+    vec3 outV=v+breeze*((sc.y-1.)*x+sc.x*v.z);
+    outV.z=sc.y*v.z-sc.x*x;
+    return outV;
+}
+
+// Bend a lower stem with a continuous tangent and carry the crown on it.
+// u = arc parameter within the lower stem. The lateral tangent q*S(u)
+// uses S(u) = 3u²-2u³. The vertical tangent 1-(q*S)²/2 approximates
+// inextensibility to fourth order. I and J integrate S and S² in metres.
+vec3 bendStem(vec3 p,float q,out vec2 sc,out float axial) {
+    float L=pose.height/6.;
+    float u=clamp(p.z/L,0.,1.), u2=u*u;
+    float upper=max(p.z-L,0.);
+    float I=L*u2*u*(1.-.5*u)+upper;
+    float J=L*u2*u2*u*(1.8-2.*u+(4./7.)*u2)+upper;
+    float s=q*u2*(3.-2.*u), c=1.-.5*s*s;
+    float speed=length(vec2(s,c));
+    sc=vec2(s,c)/speed;
+    float x=dot(p,breeze);
+    float turnRate=(q*6.*u*(1.-u)/L)*(1.+.5*s*s)/(speed*speed);
+    axial=speed-x*turnRate;
+    vec3 moved=p+breeze*(q*I+x*(sc.y-1.));
+    moved.z-=.5*q*q*J+x*sc.x;
+    return moved;
+}
+
+vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
     n=v.normal;
     if (t==0.) return v.rest; // exact bind pose, including normals
     float ramp=smoothstep(0.,.28,abs(t));
     bool leaf=(v.wind>>24u)!=0u;
-    vec3 p=leaf?v.pivot:v.rest;
+    vec3 p=v.pivot;
 
     // A continuous quadratic flex field keeps the root and its slope fixed.
     // This models a small breeze, not independent branch joint simulation.
@@ -52,11 +83,21 @@ vec3 positionAt(Driver v,float t,out vec3 n) {
     vec2 slope=vec2(.68,.31)*cos(phase);
     vec3 gradient=h*h*(waveA*slope.x+waveB*slope.y);
     if (p.z>0. && p.z<=pose.height) gradient.z+=2.*h*sway/pose.height;
-    gradient*=amp;
-    vec3 moved=p+breeze*(amp*h*h*sway);
+    float localAmp=amp*(1.-pose.trunkShare);
+    gradient*=localAmp;
+    // At z = height, I = height - L/2. Preserve the centreline amplitude.
+    float q=amp*pose.trunkShare*crownWave/(pose.height*(11./12.));
+    vec2 sc;
+    float axial;
+    vec3 moved=bendStem(p+breeze*(localAmp*h*h*sway),q,sc,axial);
     if (!leaf) {
-        n=normalize(shearNormal(n,breeze,gradient));
-        return moved;
+        n=shearNormal(n,breeze,gradient);
+        n.z/=axial;
+        n=normalize(turnSection(n,sc));
+        // Tiny connected caps share a motion origin. Preserve each
+        // source vertex's offset, including the UV seams.
+        precise vec3 wood=moved+(v.rest-p);
+        return wood;
     }
 
     // One petiole hinge for all vertices of a shoot, including the sides
@@ -76,8 +117,8 @@ vec3 positionAt(Driver v,float t,out vec3 n) {
     float k=2.+dot(breeze,gradient);
     float r=sqrt(k*k+dot(w,w));
     float a=1./r, b=a/(r+k);
-    n=normalize(rotateAbout(n,w,a,b));
-    return moved+rotateAbout(delta,w,a,b);
+    n=normalize(turnSection(rotateAbout(n,w,a,b),sc));
+    return moved+turnSection(rotateAbout(delta,w,a,b),sc);
 }
 
 void main() {
@@ -89,10 +130,10 @@ void main() {
     vec3 live=vertices[v.vertex].p.xyz;
     bool move=(pose.flags&1u)!=0u;
     vec3 n;
-    vec3 p=move?positionAt(v,pose.t,n):live;
+    vec3 p=move?positionAt(v,pose.t,pose.crownWave.x,n):live;
     vec3 oldN;
     vec3 last=pose.oldT==pose.t?p:
-        ((pose.flags&2u)!=0u?live:positionAt(v,pose.oldT,oldN));
+        ((pose.flags&2u)!=0u?live:positionAt(v,pose.oldT,pose.crownWave.y,oldN));
     previousPosition[v.vertex]=vec4(last,1.);
     if (move) {
         vertices[v.vertex].p.xyz=p;
