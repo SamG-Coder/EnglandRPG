@@ -8,6 +8,7 @@ import numpy as np
 
 from holding_build_maps import Field, encode, smooth
 import holding_work_maps as work
+import holding_rick_straw as rick
 from holding_wood import CARVED, CARVED_SPEC, hardwood
 
 PHI = 2*np.pi
@@ -269,6 +270,9 @@ RECIPES = dict(bark=bark,endgrain=endgrain,osier=osier,cord=cord,earth=earth,
 FAMILY.update(work.FAMILY)
 SPEC.update(work.SPEC)
 RECIPES.update(work.RECIPES)
+FAMILY.update(rick.FAMILY)
+SPEC.update(rick.SPEC)
+RECIPES.update(rick.RECIPES)
 
 
 def tile(name):

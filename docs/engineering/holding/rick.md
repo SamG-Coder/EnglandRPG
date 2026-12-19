@@ -10,9 +10,11 @@ The [upper store](../../../tools/blender/holding_rick.py) tests holding a batch 
 
 **R** [Gardiner, pp. 24–25 and 35](https://eureact.unisi.it/wp-content/uploads/sites/39/2016/12/A._Vigil_Escalera_G._Bianchi_J._A._Quiro.compressed-ilovepdf-compressed-ilovepdf-compressed.pdf#page=24) discusses inward-facing heads, a weathering layer and the advantage of smaller batches. A separate Wharram example around 1200 had a central post and enclosing ditch. This trial combines a post with the diameter of the stone surface. It omits the ditch. The age of the wider upper profile is uncertain.
 
-**C** Local east 8.26 m, north 61.02 m is a placement trial. Two irregular chalk courses and darker packing carry 93 bound sheaves in six staggered tiers. The crop, shallow outward spread, exposed heels, crown, ties, pole and timing before threshing are choices. The scene assigns no particular crop species, household or rights. The existing chalk, earth, bark, laid and cut straw and cord materials keep the bindings and ends distinct at close range.
+**C** Local east 8.26 m, north 61.02 m is a placement trial. Two irregular chalk courses and darker packing carry 93 bound sheaves in six staggered tiers. The crop, shallow outward spread, exposed heels, crown, ties, pole and timing before threshing are choices. The scene assigns no particular crop species, household or rights. The [chalk stand](../../../tools/blender/holding_rick_stone.py) has irregular rounded fractures and staggered joints. Earth and smaller broken chalk fill the gaps. The lower surfaces darken according to the distance to the bank.
 
-The weathered cut faces break into overlapping clusters. Each sheaf has seven small clumps of short ends, each with a hollow stalk and a longer peeling sheath. The narrow returns inside the hollow stalks and the changing depth of the cuts catch light between their neighbours. These forms and their counts describe the artwork. No individual harvest or bundle size can be recovered from the platform.
+The weathered cut faces break into overlapping clusters. Each sheaf has seven small clumps of short ends, each with a hollow stalk and two peeling outer skins. The narrow returns inside the hollow stalks and the changing depth of the cuts catch light between their neighbours. These forms and their counts describe the artwork. No individual harvest or bundle size can be recovered from the platform.
+
+The [dedicated straw surfaces](../../../tools/blender/holding_rick_straw.py) follow the change in grain. The cut tile repeats over 212 × 212 mm and includes crushed openings, exposed flanks and overlapping shreds. Each cut has its own angle and position in the repeat. The lengthwise tile covers 144 × 180 mm. Its splits follow the curvature of the stalks. The two maps add 6,193,152 bytes of pigment, normal and ORM texels before size words and alignment. The covering keeps its original thatch map.
 
 ## Checks and review views
 
@@ -22,11 +24,11 @@ Run the [BlenderCLI check](../../../tools/blender/holding_rick_check.py) from th
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_rick_check.py
 ```
 
-The seven groups have 311,775 source vertices, 320,189 after chart splits and 578,138 triangles. Twelve narrow collision boxes approximate the rounded edge. The isolated terrain retained its original four neighbour barriers. The extended trial added only the twelve store boxes.
+The seven groups have 426,325 source vertices, 449,693 after chart splits and 796,778 triangles. Twelve narrow collision boxes approximate the rounded edge. The isolated terrain retained its original four neighbour barriers. The extended trial added only the twelve store boxes.
 
-All 6,946 closed pieces connect to ground. Each attached stalk, clump and tie also connects to its own sheaf. The crop extends to a radius of 0.993 m within the 1.02 m barrier. Each of the 14 lowest sheaves intersects its bedding or stone support. At 97 azimuths, rays 42 mm below and 24 mm above the stand top meet the assembly. These are geometry checks. Load capacity and water shedding remain open.
+All 7,701 closed pieces connect to ground. Each attached stalk, clump and tie also connects to its own sheaf. The crop extends to a radius of 0.998 m within the 1.02 m barrier. Each of the 14 lowest sheaves intersects its bedding or stone support. At 97 azimuths, rays 42 mm below and 24 mm above the stand top meet the assembly. The checks also reject self-intersections in individual chalk pieces and sheaf parts, verify that the stalk texture follows the grain, and check all native UV determinants after chart splitting. Load capacity and water shedding remain open.
 
-The centre lies 6.725 m from Road 1B and 7.306 m from Track 4. A sampled approach from the track, a complete walking circuit and five sightlines cleared the prior village 24 obstacles. The stand top is at local z −0.377 m. Review positions are local world metres and horizontal fields of view.
+The centre lies 6.725 m from Road 1B and 7.306 m from Track 4. A sampled approach from the track, a complete walking circuit and five sightlines cleared the prior village 26 obstacles. The stand top is at local z −0.377 m. Review positions are local world metres and horizontal fields of view.
 
 | View | Eye | Aim | FOV |
 | --- | --- | --- | ---: |

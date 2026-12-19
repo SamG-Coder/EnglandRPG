@@ -59,6 +59,9 @@ def bearing(scene,ground,z):
     for obj in (scene.objects[rick.PAD],scene.objects[rick.BED]):
         supports.append(tree(array(obj.data.vertices,"co",3),
                              array(obj.data.loop_triangles,"vertices",3,np.int32)))
+    for p,f in pieces(scene.objects[rick.PAD]):
+        stone=BVHTree.FromPolygons(p.tolist(),f.tolist(),all_triangles=True)
+        require(not stone.overlap(stone),"self-overlapping chalk")
     count=0
     for p,f in pieces(scene.objects[rick.STORE]):
         if len(p)>200 and p[:,2].min()<z+.075:
@@ -101,6 +104,30 @@ def tied(scene):
                     linked.append(piece)
         require(not loose,f"{len(loose)} loose pieces on sheaf {i+1}")
     print("Bound sheaves",len(body),"outer radius",round(radius,5),flush=True)
+
+
+def materials(scene):
+    """Verify both dedicated charts and check the physical grain direction."""
+    import holding_craft_maps as craft
+    import holding_rick_straw as straw
+
+    surface=scene.objects[rick.STORE].data.attributes["holding_surface"]
+    labels=array(surface.data,"vector",3)[:,2]
+    require(set(labels)=={rick.CORD,straw.CUT,straw.CULM},"incomplete sheaf materials")
+    size=0
+    for code,key in straw.FAMILY.items():
+        require(craft.FAMILY[code]==key,"wrong shared material registration")
+        pixels,tint,rough=craft.tile(key)
+        w,h,_,_,_,_=straw.SPEC[key]
+        require(pixels.shape==(3,h,w,4) and np.all(pixels[:,:,:,3]==255),"invalid rick tile")
+        require(.63<rough<.97 and np.all((tint>.25)&(tint<.72)),"invalid rick tint")
+        red=pixels[0,:,:,0].astype(float)
+        if code==straw.CULM:
+            require(np.std(np.diff(red,axis=1))>np.std(np.diff(red,axis=0))*1.5,
+                    "grain does not follow the stalks")
+        size+=pixels.nbytes
+    require(size<=6*1024**2,"rick tile budget exceeded")
+    print("Dedicated stalk maps",size,"bytes",flush=True)
 
 
 def clearance(p,walls):
@@ -195,6 +222,7 @@ def main():
     counts=[cut_ends(o) if o.name.endswith(split) else topology(o) for o in scene.objects]
     print("Vertices, triangles",np.sum(counts,axis=0),flush=True)
     bearing(scene,ground,z)
+    materials(scene)
     tied(scene)
     walk=access(ground,boxes)
     rays=views(scene,ground)
