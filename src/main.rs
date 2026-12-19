@@ -1,4 +1,5 @@
 mod accel;
+mod combined;
 mod footing;
 mod gpu;
 mod motion;
@@ -24,7 +25,7 @@ use std::{
 
 const HELP: &str = "EnglandRPG | native Vulkan lighting studies
 englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
-  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
+  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild --uniform
@@ -40,6 +41,7 @@ Camera input takes over the walk.";
 
 struct Options {
     path: PathBuf,
+    elder: Option<PathBuf>,
     camera: Option<scene::Camera>,
     time: motion::Time,
     sequence: replay::Sequence,
@@ -62,6 +64,7 @@ impl Options {
         let path = args.next().context(HELP)?.into();
         let mut s = Self {
             path,
+            elder: None,
             camera: None,
             time: motion::Time::default(),
             sequence: replay::Sequence::default(),
@@ -104,6 +107,7 @@ impl Options {
             };
             match name.as_str() {
                 "--view" => view = true,
+                "--elder" => s.elder = Some(next()?.into()),
                 "--camera" => {
                     let triple = |s: String| -> Result<glam::Vec3> {
                         let xyz = s
@@ -338,7 +342,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     writer.write_image_data(bytemuck::cast_slice(&c.pixels))?;
     writer.finish()?;
     let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
-        "scene":o.path,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
+        "scene":o.path,"elder":o.elder,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
         "motion":o.time,"rebuild":o.settings.rebuild,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
@@ -410,7 +414,10 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let o = Options::parse(args.into_iter())?;
-    let scene = Scene::load(&o.path)?;
+    let mut scene = Scene::load(&o.path)?;
+    if let Some(path) = &o.elder {
+        scene = combined::with_elder(scene, path)?;
+    }
     if let Some(dir) = &o.sequence.output {
         replay::run(&o, &scene, dir)?;
     } else if let Some(stem) = o.output.clone() {

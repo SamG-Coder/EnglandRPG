@@ -5,6 +5,7 @@ use crate::scene::{Camera, Scene, Vertex};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
+use std::{fs, path::Path};
 
 #[derive(Deserialize)]
 struct Manifest {
@@ -64,7 +65,26 @@ fn z_up(v: Vec3) -> Vec3 {
     Vec3::new(v.x, -v.z, v.y)
 }
 
-pub fn read(bytes: &[u8]) -> Result<Scene> {
+/// Full-detail mesh in local metres. The sweep and panel belong only to
+/// the stand-alone studio, so a placed tree carries neither one.
+pub struct Tree {
+    pub parts: Vec<Part>,
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub wind: Vec<u32>,
+    pub maps: Vec<u32>,
+    height: f32,
+}
+
+pub fn load(path: &Path) -> Result<Tree> {
+    ensure!(
+        fs::metadata(path)?.len() <= 160 * 1024 * 1024,
+        "oversized TreeGen trial"
+    );
+    read(&fs::read(path)?)
+}
+
+fn read(bytes: &[u8]) -> Result<Tree> {
     let mut cursor = Cursor(bytes);
     ensure!(cursor.take(4)? == b"TGE1", "unsupported TreeGen version");
     let length = cursor.word()? as usize;
@@ -162,10 +182,27 @@ pub fn read(bytes: &[u8]) -> Result<Scene> {
         cursor.0.is_empty() && low.abs() < 0.001 && (high - low - m.height).abs() < 0.001,
         "unexpected tree bounds or trailing bytes"
     );
+    Ok(Tree {
+        vertices,
+        indices,
+        wind,
+        maps,
+        parts,
+        height: m.height,
+    })
+}
 
+pub fn studio(tree: Tree) -> Result<Scene> {
     // A controlled, metre-scale sweep. The light is present in the BLAS,
     // including when a reflection hits the sampled panel.
-    let h = m.height;
+    let Tree {
+        vertices,
+        indices,
+        wind,
+        maps,
+        parts,
+        height: h,
+    } = tree;
     let centre = Vec3::new(-0.69, -0.62, 1.39) * h;
     let u = Vec3::new(0.39, -0.44, 0.) * h;
     let v = Vec3::new(-0.31, -0.28, -0.44) * h;
@@ -240,7 +277,7 @@ mod tests {
     #[test]
     fn full_elder_and_invalid_input() {
         let mut b = std::fs::read("fixtures/elder/V01.treegen").unwrap();
-        let s = read(&b).unwrap();
+        let s = studio(read(&b).unwrap()).unwrap();
         let pose = s.pose(crate::motion::Time::at(0.5)).unwrap();
         assert_ne!(pose.camera, s.camera);
         assert_eq!(pose.wind, 2.);

@@ -14,7 +14,7 @@ Each [scene part](../../src/motion.rs) is a contiguous range of global triangles
 | Current wind time unchanged, previous time changed | Refresh only previous positions |
 | No pose change | Skip the update |
 
-The emitter transform moves the visible source and its sampling centre together. Instance transforms are proper rigid maps. The tree vertices already use world metres, Z up, and their instance transforms stay at identity. Moving and fixed geometry cannot share a deformed vertex. For reprojection the previous position is evaluated at the same barycentric coordinates on the same triangle. Previous vertex data is defined only for referenced deforming vertices. Other parts use the previous object matrix.
+The emitter transform moves the visible source and its sampling centre together. Instance transforms are proper rigid maps. The tree uses local metres, Z up. In the studio its instance transforms are identity. In the [combined test](../../src/combined.rs) bark and leaves share a fixed translation and rotation. Wind and previous positions remain in tree-local space, then use those instance transforms for world-space shading and reprojection. Moving and fixed geometry cannot share a deformed vertex. For reprojection the previous position is evaluated at the same barycentric coordinates on the same triangle. Previous vertex data is defined only for referenced deforming vertices. Other parts use the previous object matrix.
 
 ## Vulkan lifetime and ordering
 

@@ -224,7 +224,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     }
     let report = json!({
         "version":1, "device":g.name,"driver_raw":g.driver,"validation":o.validate,
-        "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,
+        "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,"elder":o.elder,
         "samples":o.samples,"seed":o.settings.seed,"depth":o.settings.depth,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,

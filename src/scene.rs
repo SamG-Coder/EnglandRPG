@@ -89,6 +89,13 @@ impl Camera {
     }
 }
 
+/// A combined room can cross the consecutive-integer range of f32.
+/// Every header address must still survive a round trip to the shader.
+pub fn map_address(i: usize) -> Result<f32> {
+    ensure!(i as f32 as usize == i, "inexact material address {i}");
+    Ok(i as f32)
+}
+
 /// V01 stores three adjacent RGBA8 planes after two size words. The same
 /// format can accompany a Blender export. Offsets are exact integer word
 /// addresses, not material numbers or byte indices.
@@ -99,7 +106,8 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     }
     let mut i = 0;
     while i < data.len() {
-        ensure!(i + 2 <= data.len() && i <= 16_777_216, "map header");
+        ensure!(i + 2 <= data.len(), "map header");
+        map_address(i)?;
         let (w, h) = (data[i] as usize, data[i + 1] as usize);
         ensure!(
             (1..=8192).contains(&w) && (1..=8192).contains(&h),
@@ -133,11 +141,7 @@ impl Scene {
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
-            ensure!(
-                fs::metadata(path)?.len() <= 160 * 1024 * 1024,
-                "oversized TreeGen trial"
-            );
-            return crate::tree::read(&fs::read(path)?);
+            return crate::tree::studio(crate::tree::load(path)?);
         }
         let desc: Header = serde_json::from_slice(&fs::read(path).context("read scene header")?)?;
         ensure!(
@@ -303,9 +307,7 @@ impl Scene {
             if v.uv.z != -1. && !glass {
                 let offset = v.uv.z as usize;
                 ensure!(
-                    (0.0..=16777216.0).contains(&v.uv.z)
-                        && v.uv.z.fract() == 0.
-                        && entries.contains(&offset),
+                    v.uv.z >= 0. && v.uv.z.fract() == 0. && entries.contains(&offset),
                     "map offset"
                 );
             }
@@ -355,6 +357,11 @@ mod tests {
     use super::*;
     #[test]
     fn material_offsets_point_to_headers() {
+        for header in [0, 786_434, 1_572_868, 11_010_054, 17_301_512, 18_223_114] {
+            assert_eq!(map_address(header).unwrap() as usize, header);
+        }
+        assert!(map_address(16_777_217).is_err());
+        assert!(map_address(18_223_115).is_err());
         assert!(map_entries(&[0]).unwrap().is_empty());
         assert_eq!(
             map_entries(&[1, 1, 2, 3, 4, 1, 1, 4, 3, 2]).unwrap(),

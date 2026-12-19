@@ -323,8 +323,8 @@ impl Renderer {
             .parts
             .iter()
             .map(|p| Transform {
-                current: Mat4::IDENTITY,
-                previous: Mat4::IDENTITY,
+                current: p.placement,
+                previous: p.placement,
                 flags: UVec4::new(
                     (p.kind == Kind::Foliage) as u32,
                     p.first,

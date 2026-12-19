@@ -20,6 +20,9 @@ pub struct Part {
     pub count: u32,
     pub kind: Kind,
     pub motion: Option<Motion>,
+    /// World placement of the local wind frame. The immutable room and
+    /// original stand-alone material studies use identity throughout.
+    pub placement: Mat4,
 }
 
 impl Part {
@@ -30,6 +33,7 @@ impl Part {
             count: count as u32,
             kind,
             motion: None,
+            placement: Mat4::IDENTITY,
         }
     }
 }
@@ -165,7 +169,7 @@ impl Scene {
                     .motion
                     .expect("validated rigid part")
                     .matrix(time.rigid),
-                Kind::Static | Kind::Foliage => Mat4::IDENTITY,
+                Kind::Static | Kind::Foliage => part.placement,
             })
             .collect();
         Ok(Pose {

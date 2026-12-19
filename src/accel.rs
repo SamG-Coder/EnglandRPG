@@ -318,6 +318,11 @@ impl World {
                 "triangle offset exceeds instance custom index"
             );
             let moves = part.kind == Kind::Foliage;
+            ensure!(
+                rigid(part.placement) && (moves || part.placement == Mat4::IDENTITY),
+                "invalid bind placement for {}",
+                part.name
+            );
             let b = Structure::new(
                 g,
                 Level::BOTTOM_LEVEL,
@@ -331,7 +336,7 @@ impl World {
                 },
             )?;
             poses.push(Instance {
-                rows: rows(Mat4::IDENTITY),
+                rows: rows(part.placement),
                 triangle_and_mask: part.first | 0xff00_0000,
                 sbt_and_flags: 0,
                 blas: b.address(),
@@ -430,7 +435,7 @@ impl World {
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         let mut moved = false;
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
-            if matches!(kind, Kind::Emitter | Kind::Rigid) {
+            if matches!(kind, Kind::Emitter | Kind::Rigid | Kind::Foliage) {
                 ensure!(rigid(*m), "expected a proper rigid instance transform");
                 moved |= rows(*m) != pose.rows;
             } else {
