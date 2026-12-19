@@ -3,6 +3,7 @@ import numpy as np
 
 from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, sin, timber
 from holding_yard_forms import UP, PALE, OAK, RIND
+import holding_yard_hewing as hewing
 from holding_yard_surface import BARK, TIMBER
 
 
@@ -19,8 +20,20 @@ class Blank:
 def dressed(g, p, q, width, height, key, *, tongue=False, **kwargs):
     """Keep the exposed end independent of the side grain and support the arris."""
     stock = Blank()
+    frame = basis(q-p, kwargs['udir'])
+    length, pole, udir, vdir = frame
+    stile = pole[2] > .99
+    rail = abs(pole[2]) < .07
+    if not tongue:
+        count = 63 if stile else (74 if rail else 51)
+        kwargs['cuts'] = (count, *kwargs['cuts'][1:])
     timber(stock, p, q, width, height, key, **kwargs)
-    length, pole, udir, vdir = basis(q-p, kwargs['udir'])
+    marks = []
+    if not tongue:
+        hewing.relief(stock, frame, p, width, height, key)
+        if stile:
+            marks = hewing.checking(stock, frame, p, width, key)
+        hewing.shoulder(g, stock, frame, p)
     xyz = stock.xyz
     station = (xyz-p) @ pole
     dx = (xyz-p) @ udir
@@ -40,7 +53,9 @@ def dressed(g, p, q, width, height, key, *, tongue=False, **kwargs):
         centre = rim.mean(0)
         r = np.array([.973, .921, .841, .698, .481, .263, .102])[:, None]
         if tongue:
-            r = np.array([.953, .741, .327])[:, None]
+            r = np.array([.921, .543])[:, None]
+        elif rail:
+            r = np.array([.93, .641])[:, None]
         offset = r[..., None]*(rim-centre)
         x = offset @ udir
         y = offset @ vdir
@@ -51,17 +66,26 @@ def dressed(g, p, q, width, height, key, *, tongue=False, **kwargs):
         # The internal rows carry the tool marks. Keep the outermost
         # row close to the rim so the edge casts a fine wrapping shadow.
         z = ramp(r, 1., .742)*(rake+.00061*trace-.0028*split)
+        if rail and not tongue:
+            z = .0007*ramp(r, 1., .762)
         endgrain = centre+offset+end*z[..., None]*pole
+        if rail and not tongue:
+            depth = hewing.trim(g.stiles[i], endgrain, -end*pole)
+            endgrain -= end*depth[..., None]*pole
         turn = np.hypot(x-.008, y+.009)+.0009*trace
         ring = (.5+.5*cos(TAU*turn/.00536))**3
         streak = .93-.221*ring+.088*trace-.562*split
         tint = colour(PALE*(.616 if tongue else .483), streak)
+        if marks and end > 0:
+            tint *= .72
+            hewing.shake_end(r, marks, endgrain, tint, pole, key)
         ends.append((endgrain, tint, .014+.016*ring, .717+.052*trace))
     def full(i, body):
         return np.concatenate((ends[0][i][::-1], body, ends[1][i]))
-    g.grid(full(0, xyz), full(1, stock.rgb), full(2, stock.gloss),
+    surface = full(0, xyz)
+    g.grid(surface, full(1, stock.rgb), full(2, stock.gloss),
            full(3, stock.rough), around=True, caps=True,
-           end_rows=(len(r), len(r)), material=TIMBER)
+           end_rows=(len(r), len(r)), material=TIMBER, uv=hewing.fibre(surface, key))
 
 
 def through(g, p, level, heavy, key):
@@ -93,7 +117,17 @@ def pin(g, p, q, radius, key, horn=False):
     z = length*t+radius*scale*(.067*grain+.141*cut*(1.-2.*t))
     xyz = p+axis*z[..., None]+x*(r*cos(a))[..., None]+y*(r*sin(a))[..., None]
     tint = colour(PALE*(.468 if horn else .632), .917+.268*grain-.563*cut)
-    g.grid(xyz, tint, .023, .628+.093*grain, around=True, caps=True,
+    gloss, rough = .023, .628+.093*grain
+    # A thin weathered skin on the pegs. The bearing surfaces under
+    # the tie carry a narrower track left by repeated use.
+    if horn:
+        cord = ramp(abs(t-.258), .149, .086)
+        rub = np.maximum(.773*cord, ramp(t, .231, .13)*ramp(xyz[..., 2]-p[2], -.01, .004))
+        tint = mix(tint, [.073, .036, .016], .716*rub)
+        gloss, rough = .023+.031*rub, rough-.114*rub
+    elif radius < .014:
+        tint *= (.786+.112*grain)[..., None]
+    g.grid(xyz, tint, gloss, rough, around=True, caps=True,
            end_rows=(len(s), len(s)), material=TIMBER)
 
 

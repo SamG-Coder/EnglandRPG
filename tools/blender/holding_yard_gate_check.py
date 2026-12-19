@@ -66,6 +66,38 @@ def islands(part):
         yield q, faces
 
 
+def cut_depth(rail, stile, direction):
+    """Measure how far a fitted rail shoulder projects into its stile."""
+    along = rail @ direction
+    close = rail[along > along.max()-.019]
+    depth = []
+    for point in close:
+        hit = stile.ray_cast(point-.067*direction, direction, .088)
+        if hit[0] is not None:
+            depth.append(.067-hit[3])
+    check(depth, 'No contact rays landed on the stile')
+    return max(depth)
+
+
+def fitted_stock(parts, sign, turn):
+    """Test the actual upright faces, omitting the tongues buried in the joints."""
+    stock = []
+    for p, f in parts[:25]:
+        bvh = BVHTree.FromPolygons(p.tolist(), f.tolist(), all_triangles=True)
+        i, j = np.asarray(bvh.overlap(bvh), np.int32).reshape(-1, 2).T
+        adjacent = (f[i, None, :] == f[j, :, None]).any((1, 2))
+        check(not ((i < j) & ~adjacent).any(), 'Folded cut surface')
+        stock.append(bvh)
+    along = np.r_[rotated([.0, -sign], -turn), .0]
+    depths = []
+    for i in (2, 7, 12, 17):
+        for stile, outward in zip(stock[:2], (-along, along)):
+            check(stile.overlap(stock[i]), 'Rail shoulder misses the stile')
+            depths.append(cut_depth(parts[i][0], stile, outward))
+    check(.0 < min(depths) and max(depths) < .002, 'Rail buried through the stile')
+    print('Shoulder seats in mm', 1000.*min(depths), 1000.*max(depths))
+
+
 def fittings(leaf, pins, posts, handle, south):
     """Trace every join on a single moving leaf, including the free tie."""
     parts = list(islands(leaf))
@@ -142,6 +174,7 @@ def sweep(ground, parts, meta):
         p, horn = np.array(spec['pivot']), np.array(spec['horn'])
         turn = spec['turn']
         pieces = fittings(part, pins[4*i:4*i+4], stock, horn, sign < 0)
+        fitted_stock(pieces, sign, turn)
         check(np.allclose(p[:2], [-.161, 9.7+sign*1.75]) and
               np.pi/2. < turn*sign < 1.65, 'Unexpected swing')
         close = p[:2]+rotated(horn[:2]-p[:2], turn)
