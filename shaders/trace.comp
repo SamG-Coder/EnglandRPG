@@ -136,7 +136,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
         vec3 pos=o+h.t*d;
         vec3 wo=-d;
         vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
-        Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(a.p.w)),a.tex.w);
+        float roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
+        Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
         vec2 xy=random2()*2.-1.;
         vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
         float r=length(delta);

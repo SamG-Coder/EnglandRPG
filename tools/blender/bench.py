@@ -13,16 +13,17 @@ import numpy as np
 from mathutils import Vector
 
 
-def arguments():
+def arguments(default="room"):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("--size", type=int, default=384)
     p.add_argument("--samples", type=int, default=0)
     p.add_argument("--seed", type=int, default=37)
-    p.add_argument("--tag", default="room")
+    p.add_argument("--tag", default=default)
     p.add_argument("--cpu", action="store_true")
     p.add_argument("--exposure", type=float, default=0)
     p.add_argument("--turn", type=float, default=0)
+    p.add_argument("--view", choices=("front", "grip", "mouth", "base", "rake"), default="front")
     args = p.parse_args(sys.argv[1:])
     args.directory = args.directory.resolve()
     args.directory.mkdir(parents=True, exist_ok=True)
@@ -137,17 +138,28 @@ def export(stem, data):
             n = len(me.loops)
             tri = np.empty(len(me.loop_triangles)*3, np.int32)
             me.loop_triangles.foreach_get("loops",tri)
+            vi = np.empty(n,np.int32)
+            me.loops.foreach_get('vertex_index',vi)
+            # Smooth, point-domain surfaces need one vertex per point.
+            # Retain the corner path for flat faces, custom normals and UV seams.
+            by_point = ('surface' in me.color_attributes and
+                        me.normals_domain == 'POINT' and not me.uv_layers.active)
+            if by_point:
+                tri = vi[tri]
+                n = len(me.vertices)
+                vi = np.arange(n)
             indices.append(tri.astype("<u4")+first)
             first += n
             a = np.zeros((n,16),dtype='<f4')
             verts = np.empty((len(me.vertices),3),np.float32)
             me.vertices.foreach_get('co',verts.ravel())
-            vi = np.empty(n,np.int32)
-            me.loops.foreach_get('vertex_index',vi)
             mat = np.array(obj.matrix_world,dtype=np.float32)
             a[:,:3]=verts[vi]@mat[:3,:3].T+mat[:3,3]
             normals=np.empty((n,3),np.float32)
-            me.corner_normals.foreach_get('vector',normals.ravel())
+            if by_point:
+                me.vertex_normals.foreach_get('vector',normals.ravel())
+            else:
+                me.corner_normals.foreach_get('vector',normals.ravel())
             normals=normals@np.linalg.inv(mat[:3,:3])
             a[:,4:7]=normals/np.linalg.norm(normals,axis=1,keepdims=True)
             a[:,3]=.5
@@ -165,7 +177,12 @@ def export(stem, data):
                 attr.data.foreach_get('color',rgb.ravel())
                 a[:,8:11]=rgb[vi,:3]
                 a[:,7]=rgb[vi,3]
-                a[:,3]=float(src['roughness'])
+                if "roughness" in me.attributes:
+                    rough = np.empty(len(verts), np.float32)
+                    me.attributes["roughness"].data.foreach_get('value', rough)
+                    a[:,3] = rough[vi]
+                else:
+                    a[:,3]=float(src['roughness'])
             if not np.isfinite(a).all():
                 raise ValueError(src.name+" has invalid vertex data")
             vertices.append(a)
