@@ -133,7 +133,10 @@ def backing(w,a,b,key):
     depth=np.array([0.,.051,.934,1.])[:,None,None]
     void=noise(u*6.839,z*7.184,key+283)
     grit=noise(u*11.72,z*16.24,key+128)
-    d=-.017+.313*depth+.007*void+.003*grit
+    tuck=.034*ramp(z,.296,.354)
+    if w.long:
+        tuck=tuck+.027*ramp(np.minimum(u-a,b-u),.226,.062)
+    d=-.017+.313*depth+.007*void+.003*grit+tuck*(1.-depth)
     wet=ramp(z+.081*void,.303,.007)
     tint=mix([.213,.171,.125],[.087,.059,.036],.83*wet)
     rgb=colour(tint,1.+.231*grit+.238*void)

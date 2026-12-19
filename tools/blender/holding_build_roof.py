@@ -48,10 +48,10 @@ def slope(h,a,b,sign,key,eave):
     finish=ramp(np.minimum(x-a,b-x),.31,0.)
     # Depth across a sheaf is measured vertically. A 430 mm vertical
     # offset gives about 300 mm normal depth on the house rake.
-    fall=.023*f+.035*bundle+.016*ends+.029*sin(2.47*x+key)+.057*sin(.964*x+key)
+    fall=.023*f+.031*bundle+.005*ends+.029*sin(2.47*x+key)+.057*sin(.964*x+key)
     radial=r+edge*(.069*u+fall)
-    across=x+(x-(a+b)*.5)*finish*(.005*f+.0012*ends)
-    height=h.under(r)+thickness(x,r,u,key)-edge*(.035*u+.016*ends+.32*fall)
+    across=x+(x-(a+b)*.5)*finish*(.004*f+.00041*ends)
+    height=h.under(r)+thickness(x,r,u,key)-edge*(.035*u+.0037*ends+.32*fall)
     underside=mix(SMOKED,[.205,.126,.059],.37+.26*stems+.18*f)
     if h.barn:
         underside=colour(underside,1.28)
@@ -104,24 +104,31 @@ def sample(xline,yline,xyz,x,y):
 def cut_face(h,sign,key,ends):
     """Model transverse cut stalks independently of the laid long straw."""
     g=h.group("Cut straw")
+    t=np.linspace(0.,1.,ends.shape[1])
+    # Dress each end in one stroke. Interpolating its upper and lower
+    # boundaries avoids reversed grain or folded triangles between layers.
+    ends=mix(ends[:,:1],ends[:,-1:],t)
     x=ends[...,0]
     z=ends[...,2]
-    t=np.linspace(0.,1.,x.shape[1])
     bundle=noise(x*7.23,t*1.13+.046*x,key+18)
     broken=noise(x*22.53,t*6.11,key+37)
     crimp=noise(x*39.53,t*14.07,key+99)
-    lip=(.032+.011*bundle+.011*broken+.009*crimp)*(.364+.636*sin(np.pi*t))
+    lip=(.027+.0052*bundle+.0037*broken+.0024*crimp)*(.493+.507*sin(np.pi*t))
     # Return into the old face at the top and bottom. The broken edge is
     # backed by the full roof, including the underside at the wall plate.
     thickness=np.array([1.,.72,.07,-.75])[:,None,None,None]
     xyz=ends[None]+lip[None,:,:,None]*thickness*Y*sign
     tint=mix(h.spec.straw,[.175,.124,.083],.221+.51*h.spec.ageing)
     damp=ramp(t+.127*broken,.53,.07)
-    tone=(1.063+.271*bundle+.263*broken+.186*crimp-.428*damp)
+    tone=(1.043+.227*bundle+.184*broken+.147*crimp-.419*damp)
     dye=colour(tint,tone)
     # The stalk section elongates where the sheaf is cut on a slant.
-    uv=np.stack(((x+.017*bundle+.006*broken)/.292,
-                 (z+.018*bundle+.007*crimp)/(.292*np.hypot(h.pitch,1.))),axis=-1)
+    uv=np.stack(((x+.006*bundle+.002*broken)/.292,
+                 (z+.008*bundle+.002*crimp)/(.292*np.hypot(h.pitch,1.))),axis=-1)
+    # Return the chart around the narrow cut thickness at both short and
+    # long margins. Keep the cut face unchanged and carry metres into the fold.
+    depth=(thickness-1.)*lip[None,:,:,None]
+    uv=uv[None]+depth*np.array([.628,.793])/.292
     skin(g,xyz,dye,.012,.897,np.ones(np.subtract(x.shape,1),bool),sign>0,uv)
     return xyz[0],t
 
@@ -230,8 +237,14 @@ def ridge(h,low,high):
     grey=mix(h.spec.straw,[.153,.118,.084],.76*wear)
     rgb=colour(grey,.98+.167*f+.31*tufts-.144*wear)
     xyz=np.stack(np.broadcast_arrays(cut,y,z),axis=-1)
-    uv=np.stack(np.broadcast_arrays((x+.011*f)/1.226,(r*1.53+.013*tufts)/1.785),
-                axis=-1)
+    # The wrap-over returns into the gable. Unfold transverse thickness
+    # at both ends rather than sending the roof texture through the seam.
+    tip=np.sign(x-.5*(low+high))*ramp(np.minimum(x-low,high-x),.435,.0)
+    transverse=tip*(1.-u)*(.271-abs(r)*.371)
+    cut=cut+tip*(.074*(4.*u*(1.-u))-.023*ramp(u,.19,.0))
+    xyz[...,0]=cut
+    uv=np.stack(np.broadcast_arrays((x+transverse+.011*f)/1.226,
+                                    (r*1.53+.013*tufts+.026*u)/1.785),axis=-1)
     keep=np.ones((x.size-1,count-1),bool)
     skin(g,xyz,rgb,.018,.783,keep,False,uv)
     # A split rod along each slope holds pairs of small binding spars. The
