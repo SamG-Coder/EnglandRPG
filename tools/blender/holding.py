@@ -39,13 +39,16 @@ STEMS = [
 ]
 
 
-def walk_surface(ground, barriers, plants):
+def walk_surface(ground, barriers, plants, routes=False):
     # Reserve an extra sample ring beyond the walking boundary. A 12.5 cm
     # pitch follows the relief under the 16 cm nine-point footprint.
-    lower, upper, pitch = (-49., -28.), (25., 49.), .125
+    lower, upper = ((-118.,-323.),(42.,55.)) if routes else ((-49.,-28.),(25.,49.))
+    pitch = .125
     x, y = [np.arange(a, b + .5*pitch, pitch) for a, b in zip(lower, upper)]
-    xx, yy = np.meshgrid(x, y)
-    height = np.rint(1000. * ground.height(xx, yy)).astype(np.int32)
+    height = np.empty((len(y),len(x)),np.int32)
+    for row in range(0,len(y),96):
+        xx, yy = np.meshgrid(x, y[row:row+96])
+        height[row:row+96] = np.rint(1000.*ground.height(xx, yy)).astype(np.int32)
     walls = np.asarray(barriers, float).reshape(-1, 4)
     if not (np.isfinite(walls).all() and (walls[:, :2] <= walls[:, 2:]).all()):
         raise ValueError('expected planar obstacle bounds')
@@ -69,11 +72,53 @@ def planting(ground, directory, barriers):
     return result
 
 
+def apertures(spec):
+    """Importance-sampling planes at the middle of the actual reveals."""
+    x0, y0, x1, y1 = spec.bounds
+    holes = []
+    for side, items in spec.holes.items():
+        for _, a, b, lo, hi in items:
+            mid, span = .5*(a+b), .5*(b-a)
+            if side in 'SN':
+                x, y, hx, hy = mid, (y0+.14 if side == 'S' else y1-.14), span, 0.
+            else:
+                x, y, hx, hy = (x0+.14 if side == 'W' else x1-.14), mid, 0., span
+            holes.append([x, y, spec.z+.5*(lo+hi), hx, hy, .5*(hi-lo)])
+    return holes
+
+
+def exposure(site, layers, ground):
+    zones = []
+    def room(center,half,stops,openings,yaw=0.,ends=(0.,0.)):
+        zones.append(dict(center=center,half=half,angle=float(np.radians(yaw)),stops=stops,
+                          openings=openings,ends=ends))
+    if 'buildings' in layers:
+        from holding_buildings import layouts
+        adaptation = [(3.40, (2.35,.67)), (4.28, (3.12,2.91)),
+                      (3.81, (2.09,.14)), (5.36, (1.34,1.46))]
+        for spec, (stops, ends) in zip(layouts(ground), adaptation, strict=True):
+            x0,y0,x1,y1 = spec.bounds
+            room([.5*(x0+x1), .5*(y0+y1), spec.z+1.72],
+                 [.5*(x1-x0)-.29, .5*(y1-y0)-.27, 2.1], stops, apertures(spec), ends=ends)
+    if 'church' in layers:
+        import holding_church
+        from holding_routes import CHURCH, CHURCH_YAW, church_xy
+        for u,v,w,d in ((-4.,-.18,7.94,6.84),(7.73,0.,5.69,3.22)):
+            x,y=church_xy(u,v)
+            center = [float(x), float(y), CHURCH[2]+2.78]
+            room(center,[w,d,3.15],4.8,holding_church.apertures(center),CHURCH_YAW)
+    site['interiors'] = zones
+    if 'inside' in layers:
+        from holding_inside import HEARTHS
+        site['fires'] = [[x+.166,y-.158,z+.095,power] for x,y,z,key,power in HEARTHS if power]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('directory', type=Path)
     p.add_argument('--tag', default='village')
-    layers = ('ground','yard','buildings','inside','cart','verge','trees')
+    layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
+              'neighbours','margins','fittings')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
     args = p.parse_args(sys.argv[1:])
@@ -83,11 +128,20 @@ def main():
     scene = bench.reset()
     clock = time.monotonic()
     ground = Ground()
+    if {'church','margins'}.intersection(args.layers) and 'routes' not in args.layers:
+        raise ValueError('the church and margins require the route grading')
+    if 'fittings' in args.layers and 'church' not in args.layers:
+        raise ValueError('church fittings require the church')
+    if 'routes' in args.layers:
+        import holding_routes
+        ground = holding_routes.apply(ground)
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')
     ground.make()
-    for layer in ('buildings','yard','inside','cart','verge'):
+    if 'routes' in args.layers:
+        walls.extend(ground.boundary())
+    for layer in ('buildings','church','fittings','yard','inside','neighbours','cart','verge','margins'):
         if layer in args.layers:
             module = __import__('holding_'+layer)
             walls.extend(module.make(ground))
@@ -100,19 +154,26 @@ def main():
     data = bench.setup_view(eye, aim, 78., SUN)
     scene.camera.data.clip_end = 5000
     scene.render.resolution_x, scene.render.resolution_y = 1600, 900
-    data['track'] = dict(eye_end=[-4.48,9.56,float(ground.height(-4.48,9.56))+1.60],
+    data['track'] = dict(eye_end=[-4.48,10.95,float(ground.height(-4.48,10.95))+1.60],
                          aim_end=[-7.24,13.20,1.42],light_delta=[0.,0.,0.],power_end=1.)
     if args.blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(path.with_suffix('.blend')), compress=True)
-    bench.export(path, data)
-    holding_ground_detail.apply(path, data)
+    import holding_endgrain
+    holding_endgrain.CHARTS.clear()
+    bench.export(path, data, seam=holding_endgrain.split)
+    holding_ground_detail.apply(path, data, ground)
     finishes = {}
-    if 'buildings' in args.layers:
+    if 'buildings' in args.layers or 'church' in args.layers:
         import holding_buildings
         holding_buildings.pack(path, data)
         finishes.update(holding_buildings.MATERIALS)
+    if 'church' in args.layers:
+        import holding_church
+        holding_church.pack(path,data)
+        finishes.update(holding_church.MATERIALS)
     holding_materials.pack(path, data, finishes)
-    data['site'] = walk_surface(ground, walls, plants)
+    data['site'] = walk_surface(ground, walls, plants,'routes' in args.layers)
+    exposure(data['site'],args.layers,ground)
     path.with_suffix('.json').write_text(json.dumps(data, separators=(',',':'), allow_nan=False)+'\n', encoding='utf8')
     print('HOLDING', len(walls), 'collision rectangles', len(plants), 'TreeGen instances',
           len(data['parts']), 'mesh groups', 'elapsed', round(time.monotonic()-clock, 1), flush=True)

@@ -7,6 +7,7 @@ Arrays are periodic, heights in metres, colour factors in linear light.
 import numpy as np
 
 from holding_build_maps import Field, encode, smooth
+import holding_work_maps as work
 
 PHI = 2*np.pi
 CLAY, GLAZE, WOOL, LINEN, EDGE, FRUIT, CHAR, BLADE, HIDE = range(11, 20)
@@ -14,7 +15,8 @@ CLAY, GLAZE, WOOL, LINEN, EDGE, FRUIT, CHAR, BLADE, HIDE = range(11, 20)
 FAMILY = {1:'timber', 2:'bark', 3:'endgrain', 4:'osier', 5:'iron', 6:'cord',
           7:'straw', 8:'earth', 9:'veins', 10:'chalk', CLAY:'clay', GLAZE:'glaze',
           WOOL:'wool', LINEN:'linen', EDGE:'edge', FRUIT:'fruit', CHAR:'char',
-          BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette', 22:'stubble'}
+          BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette', 22:'stubble',
+          27:'striped',28:'tabby',31:'extended'}
 # Texel counts, physical repeat, generator seed and albedo retention.
 SPEC = {
     'bark':     (512,768, .348,.685, 431, .91),
@@ -27,8 +29,11 @@ SPEC = {
     'rosette':  (256,512, .078,.174, 111, .96),
     'clay':     (512,512, .249,.249, 197, .96),
     'glaze':    (512,512, .224,.224, 267, .99),
-    'wool':     (512,512, .128,.128, 956, .96),
-    'linen':    (512,512, .084,.084, 947, .99),
+    'wool':     (512,512, .080,.080, 956, .96),
+    'striped':  (512,512, .080,.080, 264, .96),
+    'extended': (512,1024,.080,.080, 871, .96),
+    'tabby':    (512,512, .080,.080, 608, .97),
+    'linen':    (512,512, .050,.050, 947, .99),
     'edge':     (256,512, .043,.091, 647, .99),
     'fruit':    (384,384, .101,.101, 153, .98),
     'char':     (384,384, .235,.235, 991, .96),
@@ -172,22 +177,33 @@ def ceramic(f, glass):
     return z,gain,.111*firing-.128*grit,(.92 if glass else .83)+.043*turns+.093*pit-.064*grit
 
 
-def textile(f, twill):
-    # Two-up two-down wool twill versus plain one-over-one linen. Model
-    # individual thread profiles, imperfect spacing and small slubs.
-    repeat = 80 if twill else 96
-    u = (f.u+.0022*f(7,8)+.00059*f(38,40))*repeat
-    v = (f.v+.0022*f(6,8)+.00051*f(42,39))*repeat
-    course = np.floor(u)+np.floor(v)
+def textile(f, name):
+    # Walton AY 17/5. 1421 has 11 x 8–10 per cm, 1417 has 9 x 9–10,
+    # 1420 has 13–14 x 13–14, and 1445 has 20 x 12. Keep integer
+    # repeats in the weave, including a full four-thread run on 1421.
+    warp,weft = {'wool':(88,72),'striped':(72,76),'tabby':(108,108),
+                 'extended':(72,136),'linen':(100,60)}[name]
+    twill = name=='wool'
+    linen = name=='linen'
+    u = (f.u+.00191*f(7,8)+.00053*f(38,40))*warp
+    v = (f.v+.00213*f(6,8)+.00057*f(42,39))*weft
+    # In 1417 the weft stripes work in pairs over the same warps.
+    course = np.floor(u)+np.floor(.5*v if name=='extended' else v)
     above = (course % (4 if twill else 2)) < (2 if twill else 1)
     a,b = np.sin(np.pi*(u%1.)), np.sin(np.pi*(v%1.))
     lift = np.where(above,a,b)
     under = np.where(above,b,a)
-    slub = np.where(above, f(repeat,12), f(14,repeat))
+    slub = np.where(above, f(warp,12), f(14,weft))
+    twist = np.where(above, np.sin(PHI*(u-2.*v)), np.sin(PHI*(v+(-2. if linen else 2.)*u)))
     nap = f(431,452)
-    z = (.00039 if twill else .000219)*(.72*lift+.25*lift*under+.2*slub+.16*nap)
-    gain = .671+.376*lift+.155*under+.127*slub+.155*nap+.078*above
-    return z,gain,.073*slub,.886+.084*nap+.048*under
+    z = (.000167 if linen else .000292)*(.72*lift+.25*lift*under+.2*slub+.16*nap+.086*twist)
+    gain = .671+.376*lift+.155*under+.127*slub+.155*nap+.078*above+.067*twist
+    warm = .073*slub
+    if twill:
+        # A green-blue warp and a softer pale weft catch the light in turn.
+        warm += np.where(above,-.58,.43)
+        gain *= np.where(above,.67,1.29)
+    return z,gain,warm,.886+.084*nap+.048*under
 
 
 def edge(f):
@@ -230,8 +246,15 @@ RECIPES = dict(bark=bark,endgrain=endgrain,osier=osier,cord=cord,earth=earth,
                veins=lambda f: veins(f,'veins'),pea=lambda f: veins(f,'pea'),
                rosette=lambda f: veins(f,'rosette'),
                clay=lambda f: ceramic(f,False),glaze=lambda f: ceramic(f,True),
-               wool=lambda f: textile(f,True),linen=lambda f: textile(f,False),
+               wool=lambda f: textile(f,'wool'),linen=lambda f: textile(f,'linen'),
+               striped=lambda f: textile(f,'striped'),tabby=lambda f: textile(f,'tabby'),
+               extended=lambda f: textile(f,'extended'),
                edge=edge,fruit=fruit,char=char,blade=blade,hide=hide,stubble=stubble)
+
+
+FAMILY.update(work.FAMILY)
+SPEC.update(work.SPEC)
+RECIPES.update(work.RECIPES)
 
 
 def tile(name):

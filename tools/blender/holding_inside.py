@@ -2,8 +2,8 @@
 
 All assignments to households are provisional. W1, W5 and the table,
 hearth and leisure section of docs/history/people.md inform the choices.
-Grain remains in its straw. Hearth rake-out and an unlit cooking pot are a
-time-of-day choice. No baked fire colour or untraced dummy light is used.
+Grain remains in its straw. Cooking heat and a cold hearth are time-of-day
+choices. Fire is evaluated in the native integrator, never in these colours.
 """
 import bpy
 import numpy as np
@@ -17,6 +17,11 @@ from holding_yard_forms import (UP, X, Y, OAK, IRON, RUST, RIND, PALE, STRAW,
 
 WALNUT = np.array([.119, .056, .025])
 WARM = np.array([.244, .123, .058])
+
+# Local bed centre, floor, shape seed and source scale. The north house
+# has a raked-out hearth during this part of the working day.
+HEARTHS = [(-10.60,15.68,0.,71,.86),(-6.97,-4.18,-.50,45,.48),
+           (-11.30,35.56,.65,61,0.)]
 
 
 def group_at(name, p):
@@ -184,7 +189,7 @@ def hearth(barriers,x,y,z,key=71):
     ash = np.array([.025,.022,.018])
     for k in range(4):
         u = k*.077
-        rod(g,[.082+u,-.384,.070],[.038+.81*u,.047,.068],.044,ash*(.69+.27*k),sides=8,key=k,bow=.007,steps=4)
+        rod(g,[.082+u,-.384,.070],[.038+.81*u,.047,.068],.044,ash*(.69+.27*k),sides=28,key=k,bow=.007,steps=18)
     pot = np.array([-.173,.061,.032])
     g.material = CLAY
     turned(g,[(.085,.000),(.111,.005),(.119,.027),(.139,.068),(.154,.139),(.156,.170),
@@ -245,17 +250,31 @@ def pallet(barriers, x, y, z, tint, key):
            around=True,caps=True,material=LINEN,cap_material=LINEN)
     # Folded blanket with a narrow pair of woven stripes. The roll turns
     # down over both long edges with alternating pressure from the cords.
-    f,v = np.meshgrid(np.linspace(0.,1.,95),np.linspace(-1.,1.,76))
+    fabric = {42:27,12:28,54:WOOL}[key]
+    # Preserve the same warp across changes of weft at the two ends.
+    bands = ((.057,.012,[.166,.032,.014]),(.086,.006,[.085,.047,.022]),
+             (.940,.013,[.199,.041,.025]),(.917,.005,[.104,.059,.03])) if fabric==27 else ()
+    bounds = sorted([0.,1.,*(a for c,r,_ in bands for a in (c-r,c+r))])
+    runs = [np.linspace(a,b,max(3,int(np.ceil((b-a)*260))+1))[:-1]
+            for a,b in zip(bounds,bounds[1:])]
+    f,v = np.meshgrid(np.concatenate([*runs,[1.]]),np.linspace(-1.,1.,131))
     xx = -.531+1.395*f+.021*sin(4.*v+key)+.012*cos(13*v+1.)
     yy = .479*np.clip(v*1.19,-1.,1.)+.033*ramp(abs(v),.81,1.)*v
     pleat = .021*sin(24.*f+5.6*v)+.009*cos(47*f+5*v+key)+.0036*sin(101*f-6*v)
     drop = ramp(abs(v),.765,1.)
     zz = .356+pleat-.24*drop+.011*cos(7.*v+2.*f)+.024*ramp(f,.15,0.)
     rgb = colour(tint,1.+.088*noise(f*67,v*50,key)+pleat*3.)
-    for c,margin in ((.057,.012),(.088,.007),(.94,.014)):
-        band = ramp(abs(f-c),margin+.005,margin-.002)
-        rgb += (np.array([.37,.270,.161])-rgb)*band[...,None]
-    g.grid(np.stack([xx,yy,zz],axis=2),rgb,.012,.875,material=WOOL)
+    blanket = np.stack([xx,yy,zz],axis=2)
+    uv = surface.chart(blanket,False)[:,::-1].reshape((*f.shape,2))
+    start = 0
+    for run in runs:
+        col = slice(start,start+len(run)+1)
+        mid = .5*(run[0]+f[0,start+len(run)])
+        dye = next((t for c,r,t in bands if abs(c-mid)<r),None)
+        tint_run = rgb[:,col] if dye is None else rgb[:,col]*(np.array(dye)/tint)
+        g.grid(blanket[:,col],tint_run,.012,.875,material=fabric if dye is None else 31,
+               uv=uv[:,col])
+        start += len(run)
     # Folded sack at the head. Radius contracts under the knotted ends.
     u = np.linspace(-1.,1.,27)[:,None]
     k = .245+.755*ramp(abs(u),1.,.64)
@@ -331,9 +350,10 @@ def make(ground):
     workbench(barriers)
     stool(barriers,-14.81,14.84,0.,.31)
     stool(barriers,-11.69,14.14,0.,1.11,.91)
-    hearth(barriers,-10.60,15.68,0.)
+    for x,y,z,key,_ in HEARTHS:
+        hearth(barriers,x,y,z,key)
     kist(barriers,-10.81,17.25,0.,.014)
-    pallet(barriers,-15.31,16.86,0.,[.163,.050,.024],42)
+    pallet(barriers,-15.31,16.86,0.,[.283,.215,.140],42)
     basket(barriers,-8.26,13.86,0.,1.20,35)
     basket(barriers,-11.65,16.97,0.,.86,45)
     store(barriers,-5.45,16.97,0.,1.,15)
@@ -341,14 +361,12 @@ def make(ground):
     barn(barriers, ground.barn_z)
     # Each neighbouring interior has a different arrangement and clear
     # entrance. Keep a folding stool and chest together on the dry side.
-    hearth(barriers,-6.97,-4.18,-.50,45)
     kist(barriers,-15.36,-6.06,-.50,np.pi-.035,.92)
     stool(barriers,-8.06,-5.14,-.50,.61)
     pallet(barriers,-15.23,-3.31,-.50,[.159,.112,.061],12)
     store(barriers,-5.34,-5.8,-.50,.75,92)
-    hearth(barriers,-11.30,35.56,.65,61)
     stool(barriers,-10.25,34.47,.65,1.32,.93)
     basket(barriers,-14.62,34.35,.65,1.21,89)
-    pallet(barriers,-15.24,36.93,.65,[.051,.082,.065],54)
+    pallet(barriers,-15.24,36.93,.65,[.072,.120,.125],54)
     kist(barriers,-5.17,36.38,.65,np.pi/2,.88)
     return barriers
