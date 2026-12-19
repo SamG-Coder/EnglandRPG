@@ -2,13 +2,14 @@
 //! Only site-scale metadata is stored here. Mesh and material payloads keep
 //! the same layout used for the Blender and TreeGen inspections.
 use crate::{
+    motion::Kind,
     scene::{Scene, map_address},
     tree,
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::Deserialize;
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
@@ -25,10 +26,44 @@ pub struct Site {
     pub barriers: Vec<[f32; 4]>,
     #[serde(default)]
     pub plants: Vec<Plant>,
+    /// Local mesh name to [x,y,z, radians, scale, dz/dx, dz/dy].
+    #[serde(default)]
+    pub patches: BTreeMap<String, Vec<[f32; 7]>>,
+    #[serde(skip)]
+    pub instances: Vec<Placement>,
     #[serde(default)]
     pub fires: Vec<[f32; 4]>,
     #[serde(default)]
     pub interiors: Vec<Interior>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Placement {
+    pub prototype: usize,
+    pub matrix: Mat4,
+}
+
+fn drape([x, y, z, yaw, scale, dx, dy]: [f32; 7]) -> Result<Mat4> {
+    let anchor = Vec3::new(x, y, z);
+    ensure!(
+        anchor.is_finite()
+            && anchor.abs().max_element() < 10000.
+            && yaw.is_finite()
+            && (0.1..=4.).contains(&scale)
+            && dx.hypot(dy) <= 2.,
+        "invalid patch placement"
+    );
+    // The slope is measured in world axes. Apply it after the heading,
+    // otherwise blades on opposite sides of a patch can leave the ground.
+    let mut tilt = Mat4::from_translation(anchor);
+    tilt.x_axis.z = dx;
+    tilt.y_axis.z = dy;
+    Ok(tilt
+        * Mat4::from_scale_rotation_translation(
+            Vec3::splat(scale),
+            Quat::from_rotation_z(yaw),
+            Vec3::ZERO,
+        ))
 }
 
 /// The exposure control follows the eye across a doorway. Opening rectangles
@@ -150,11 +185,47 @@ impl Site {
         Ok(())
     }
 
-    pub fn place(&self, scene: &mut Scene, mesh: &Path) -> Result<()> {
+    pub fn place(&mut self, scene: &mut Scene, mesh: &Path) -> Result<()> {
         self.validate()?;
+        self.instances.clear();
+        for (name, placements) in &self.patches {
+            let mut candidates = scene
+                .parts
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.name == *name);
+            let (prototype, part) = candidates.next().context("missing field patch geometry")?;
+            ensure!(
+                part.kind == Kind::Static
+                    && candidates.next().is_none()
+                    && !placements.is_empty()
+                    && scene.parts.len() + self.instances.len() + placements.len()
+                        <= u16::MAX as usize,
+                "invalid static field patch {name}"
+            );
+            for &row in placements {
+                self.instances.push(Placement {
+                    prototype,
+                    matrix: drape(row)?,
+                });
+            }
+        }
         let directory = mesh.parent().context("missing site folder")?.join("trees");
-        let mut offsets = std::collections::BTreeMap::new();
+        let mut recipes: BTreeMap<&str, (usize, f32)> = BTreeMap::new();
         for p in &self.plants {
+            if let Some(&(first, size)) = recipes.get(p.species.as_str()) {
+                let matrix = Mat4::from_scale_rotation_translation(
+                    Vec3::splat(p.scale / size),
+                    Quat::from_rotation_z(p.angle),
+                    p.root.into(),
+                );
+                // A TreeGen recipe has one bark and one leaf BLAS. Share
+                // the local wind deformation and both sets of previous positions.
+                for prototype in first..first + 2 {
+                    self.instances.push(Placement { prototype, matrix });
+                }
+                continue;
+            }
             let name = directory.join(format!("{}.treegen", p.species));
             let mut source = tree::load(&name)
                 .with_context(|| format!("opening planted tree {}", name.display()))?;
@@ -164,10 +235,12 @@ impl Site {
                 "site exceeds native geometry budget"
             );
             // Keep foliage in the local rest frame for the wind solver.
-            // Apply size to the mesh so every instance transform stays rigid.
+            // Keep the first placement rigid for the wind solver.
+            ensure!(source.parts.len() == 2, "expected bark and leaf geometry");
+            recipes.insert(&p.species, (scene.parts.len(), p.scale));
             let placement =
                 Mat4::from_rotation_translation(Quat::from_rotation_z(p.angle), p.root.into());
-            let addresses = *offsets.entry(&p.species).or_insert_with(|| {
+            let addresses = {
                 if scene.maps == [0] {
                     scene.maps.clear();
                 }
@@ -180,7 +253,7 @@ impl Site {
                     scene.maps.extend_from_slice(plane);
                     first
                 })
-            });
+            };
             ensure!(
                 scene.maps.len() <= 128 * 1024 * 1024,
                 "excessive site textures"
@@ -202,6 +275,10 @@ impl Site {
                 .extend(source.indices.into_iter().map(|id| id + base));
             scene.parts.append(&mut source.parts);
         }
+        ensure!(
+            scene.parts.len() + self.instances.len() <= u16::MAX as usize,
+            "site exceeds the motion buffer's instance id range"
+        );
         Ok(())
     }
 }
@@ -209,6 +286,28 @@ impl Site {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn world_slope_is_applied_after_plant_heading() {
+        let m = drape([17., 6., -2., std::f32::consts::FRAC_PI_2, 1.25, 0.35, -0.2]).unwrap();
+        let actual = m.transform_point3(Vec3::new(0.3, 0.4, 0.1));
+        let expected = Vec3::new(16.5, 6.375, -2. - 0.5 * 0.35 - 0.375 * 0.2 + 0.125);
+        assert!(actual.abs_diff_eq(expected, 2.0e-6));
+        assert!(m.determinant() > 0.);
+        let up = m
+            .inverse()
+            .transpose()
+            .transform_vector3(Vec3::Z)
+            .normalize();
+        assert!(up.abs_diff_eq(Vec3::new(-0.35, 0.2, 1.).normalize(), 2.0e-6));
+        for i in 0..7 {
+            let mut a = [1.; 7];
+            a[i] = f32::NAN;
+            assert!(drape(a).is_err());
+        }
+        assert!(drape([1., 1., 1., 1., 0., 0., 0.]).is_err());
+        assert!(drape([1., 1., 1., 1., 1., 1.8, 1.8]).is_err());
+    }
 
     #[test]
     fn reject_invalid_plant_and_ragged_ground() {
@@ -219,6 +318,8 @@ mod tests {
             height_mm: vec![0; 6],
             barriers: vec![[-5.0, 7.5, -3.0, 8.0]],
             plants: vec![],
+            patches: BTreeMap::new(),
+            instances: vec![],
             fires: vec![],
             interiors: vec![],
         };

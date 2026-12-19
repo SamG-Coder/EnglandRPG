@@ -225,7 +225,7 @@ impl Scene {
             },
         };
         drop(bytes);
-        if let Some(site) = scene.site.take() {
+        if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
         }

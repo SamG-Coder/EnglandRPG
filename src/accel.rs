@@ -307,7 +307,14 @@ impl World {
     ) -> Result<()> {
         let instances = self.instances.read::<Instance>()?;
         ensure!(
-            instances.len() == current.transforms.len()
+            current.transforms.len() == self.kinds.len()
+                && instances.len() == self.poses.len()
+                && instances
+                    .iter()
+                    .zip(&self.poses)
+                    .all(|(i, p)| i.rows == p.rows
+                        && i.blas == p.blas
+                        && i.triangle_and_mask == p.triangle_and_mask)
                 && instances
                     .iter()
                     .zip(&current.transforms)
@@ -411,6 +418,30 @@ impl World {
             });
             bottom.push(b);
         }
+        let mut placed_triangles = (s.indices.len() / 3) as u64;
+        let mut hidden = 0;
+        if let Some(site) = &s.site {
+            poses.reserve(site.instances.len());
+            for placement in &site.instances {
+                let id = placement.prototype;
+                let part = &s.parts[id];
+                // Plant libraries are authored around local zero. Bind their
+                // geometry once but never let a ray see this storage pose.
+                // A tree's first placement is a real, visible wind frame.
+                if part.kind == Kind::Static && poses[id].triangle_and_mask >> 24 != 0 {
+                    poses[id].triangle_and_mask &= 0x00ff_ffff;
+                    placed_triangles -= u64::from(part.count);
+                    hidden += 1;
+                }
+                placed_triangles += u64::from(part.count);
+                poses.push(Instance {
+                    rows: rows(placement.matrix),
+                    triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
+                    sbt_and_flags: 0,
+                    blas: bottom[id].address(),
+                });
+            }
+        }
         let instances = Buffer::new(g, size_of_val(poses.as_slice()) as u64, input, true)?;
         instances.write(&poses)?;
         ensure!(
@@ -463,6 +494,8 @@ impl World {
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
             "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k==Kind::Foliage).count(),
+            "instance_count":poses.len(),"hidden_templates":hidden,
+            "placed_triangles":placed_triangles,
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
@@ -509,7 +542,7 @@ impl World {
         rebuild: bool,
     ) -> Result<()> {
         ensure!(
-            transforms.len() == self.poses.len(),
+            transforms.len() == self.kinds.len(),
             "incomplete instance pose"
         );
         let times = [wind_time, previous_wind_time];

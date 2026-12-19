@@ -402,7 +402,7 @@ impl Renderer {
         let programs = Programs::new(g, settings.temporal, has_glass, free_canopy, field_edges)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
-        let objects = s
+        let mut objects = s
             .parts
             .iter()
             .zip(&world.prefix_offsets)
@@ -417,6 +417,21 @@ impl Renderer {
                 ),
             })
             .collect::<Vec<_>>();
+        if let Some(site) = &s.site {
+            objects.reserve(site.instances.len());
+            for p in &site.instances {
+                // Outdoor edges use actual subpixel rays. The otherwise
+                // unused coverage offset tags a scaled or sloped placement
+                // and carries its base id for half-float reflection keys.
+                let mut flags = objects[p.prototype].flags;
+                flags.y = 0x8000_0000 | (p.prototype as u32 + 1);
+                objects.push(Transform {
+                    current: p.matrix,
+                    previous: p.matrix,
+                    flags,
+                });
+            }
+        }
         let transforms = Buffer::new(
             g,
             (objects.len() * size_of::<Transform>()) as u64,
@@ -912,11 +927,23 @@ impl Renderer {
         );
         let objects = self.transforms.read::<Transform>()?;
         ensure!(
-            objects.len() == current.transforms.len()
-                && objects.iter().enumerate().all(|(i, object)| {
-                    object.current == current.transforms[i]
-                        && object.previous == previous.transforms[i]
-                }),
+            current.transforms.len() == previous.transforms.len()
+                && objects.len() == self.objects.len()
+                && objects.len() >= current.transforms.len()
+                && objects
+                    .iter()
+                    .zip(&self.objects)
+                    .all(|(a, b)| a.current == b.current
+                        && a.previous == b.previous
+                        && a.flags == b.flags)
+                && objects
+                    .iter()
+                    .take(current.transforms.len())
+                    .enumerate()
+                    .all(|(i, object)| {
+                        object.current == current.transforms[i]
+                            && object.previous == previous.transforms[i]
+                    }),
             "{stage} wrong instance motion"
         );
         self.world.check_instances(stage, current, previous)

@@ -107,6 +107,7 @@ uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughnes
     }
     vec3 object=previousWorld(other);
     mat3 toOld=mat3(objects[h.objectID].previous)*transpose(mat3(objects[h.objectID].current));
+    if((objects[h.objectID].flags.y&0x80000000u)!=0u)toOld=mat3(1.);
     vec3 normal=normalize(toOld*n);
     vec3 virtualPoint=object-2.*dot(object-old,normal)*normal;
     vec3 ray=virtualPoint-frame.oldEye.xyz;
@@ -118,8 +119,10 @@ uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughnes
     // contracts as the reflected object approaches the reflecting plane.
     float radius=max(.01,sq(roughness))*float(frame.film.x)/length(frame.right.xyz)
                  *other.t/(other.t+h.t);
+    uint extra=objects[other.objectID].flags.y;
+    uint id=(extra&0x80000000u)!=0u?(extra&65535u):uint(other.objectID+1);
     return uvec4(packHalf2x16(previousMotion(i,ray)),
-                 packHalf2x16(vec2(depth,float(other.objectID+1))),
+                 packHalf2x16(vec2(depth,float(id))),
                  floatBitsToUint(other.t),floatBitsToUint(radius));
 }
 void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,float spec,uint flags) {

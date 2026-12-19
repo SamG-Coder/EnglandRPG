@@ -100,10 +100,16 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
 Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     Vertex b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
     mat3 rotation=mat3(objects[h.objectID].current);
-    vec3 ng=normalize(rotation*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
+    // Cofactors transform normals under the world-space slope of a
+    // draped field clump. These transforms have positive determinants.
+    mat3 normals=rotation;
+    if((objects[h.objectID].flags.y&0x80000000u)!=0u)
+        normals=mat3(cross(rotation[1],rotation[2]),cross(rotation[2],rotation[0]),
+                     cross(rotation[0],rotation[1]));
+    vec3 ng=normalize(normals*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
     entering=dot(ng,d)<0.;
     ng=entering?ng:-ng;
-    vec3 n=normalize(rotation*(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
+    vec3 n=normalize(normals*(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
     bool reversed=dot(n,ng)<0.;
     if(reversed)n=-n;
     bool sheet=a.tex.z>=0. && a.tex.w>0. && a.tex.w<=1.;

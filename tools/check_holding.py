@@ -128,6 +128,18 @@ def inspect(path):
         parts[name] = dict(triangles=count,area_m2=float(area),collapsed=unc,degenerate=deg,
                            unmapped_m2=float(lost),tenfold_area_difference_m2=float(stretched))
     check(cursor==m and set(parts)==set(groups), 'incomplete inventory')
+    patches=data['site'].get('patches',{})
+    template=instances=placed=0
+    for name,poses in patches.items():
+        check(name in parts and len(poses)>0, 'missing plant template '+name)
+        p=np.asarray(poses, dtype=np.float32)
+        check(p.shape==(len(poses),7) and np.isfinite(p).all() and
+              np.all(np.abs(p[:,:3])<10000.) and np.all((p[:,4]>=.1)&(p[:,4]<=4.)) and
+              np.all(np.hypot(p[:,5],p[:,6])<=2.), 'invalid field transform '+name)
+        instances+=len(poses)
+        template+=parts[name]['triangles']
+        placed+=parts[name]['triangles']*len(poses)
+        parts[name]['placements']=len(poses)
     trees = {}
     plants = Counter(p['species'] for p in data['site']['plants'])
     if plants:
@@ -142,9 +154,16 @@ def inspect(path):
                     if piece['collapsed'] or piece['degenerate']:
                         bad.append(name+' '+label)
         check(set(plants)==set(trees),'missing planted species')
+    tree_geometry=sum(t['triangles'] for t in trees.values())
+    tree_triangles=sum(t['placed']*t['triangles'] for t in trees.values())
+    total=len(parts)+1+2*sum(plants.values())+instances
+    check(total<=65535, 'instance index overflow')
     return dict(scene=path.name,groups=len(parts),mapped_tiles=len(names),native_triangles=m,
+                templates=len(patches),field_instances=instances,placed_field_triangles=placed,
+                instance_count=total,unique_triangles=m+tree_geometry,
+                placed_triangles=m-template+placed+tree_triangles,
                 trees=sum(plants.values()),tree_recipes=len(trees),tree_tiles=2*len(trees),
-                placed_tree_triangles=sum(t['placed']*t['triangles'] for t in trees.values()),
+                placed_tree_triangles=tree_triangles,
                 failures=bad,parts=parts,tree_assets=trees)
 
 
