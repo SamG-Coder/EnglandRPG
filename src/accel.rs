@@ -549,7 +549,10 @@ impl World {
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         let mut moved = false;
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
-            if matches!(kind, Kind::Emitter | Kind::Rigid | Kind::Foliage) {
+            if matches!(
+                kind,
+                Kind::Emitter | Kind::Rigid | Kind::Carried | Kind::Foliage
+            ) {
                 ensure!(rigid(*m), "expected a proper rigid instance transform");
                 moved |= rows(*m) != pose.rows;
             } else {

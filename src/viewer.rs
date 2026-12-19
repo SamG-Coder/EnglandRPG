@@ -347,6 +347,7 @@ struct Live {
     mouse_look: bool,
     footing: Option<Footing>,
     visits: visits::Visits,
+    errand: Option<bread::Errand>,
     grounded: bool,
     clock: Instant,
     frames: u32,
@@ -431,6 +432,7 @@ impl Live {
             mouse_look: false,
             grounded: (o.walk || (scene.site.is_some() && o.camera.is_none())) && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
+            errand: bread::Errand::new(scene),
             footing,
             clock: Instant::now(),
             frames: 0,
@@ -467,6 +469,23 @@ impl Live {
     fn press(&mut self, k: K, o: &Options) {
         let r = &mut self.renderer;
         let p = &mut self.playback;
+        if let Some(job) = &mut self.errand {
+            if k == K::KeyX && self.grounded {
+                if let Some(floor) = &self.footing
+                    && job.interact(r.camera, floor)
+                {
+                    p.follow = false;
+                    self.input.clear_pending();
+                }
+                return;
+            }
+            if k == K::KeyR {
+                job.reset();
+            }
+            if job.busy() && (self.visits.at(k).is_some() || matches!(k, K::KeyC | K::KeyP)) {
+                return;
+            }
+        }
         if let Some(camera) = self.visits.at(k) {
             p.follow = false;
             self.grounded = true;
@@ -595,29 +614,32 @@ impl Live {
         if self.playback.blackout {
             pose.light[3] = glam::Vec4::ZERO;
         }
-        r.set_pose(pose);
         let input = Instant::now();
-        let before_arrows = r.camera;
+        let before_arrows = pose.camera;
         if keys.yaw != 0. || keys.tilt != 0. {
-            look(r, keys.yaw * dt, keys.tilt * dt);
+            turn(&mut pose.camera, keys.yaw * dt, keys.tilt * dt);
         }
-        if keys.axes.z != 0. {
+        if keys.axes.z != 0. && !self.errand.as_ref().is_some_and(bread::Errand::busy) {
             self.grounded = false;
         }
         if !self.playback.follow {
-            let old_eye = r.camera.eye;
+            let old_eye = pose.camera.eye;
             let (eye, landed) = match &self.footing {
-                Some(floor) if self.grounded => keys.walk(floor, r.camera, dt),
+                Some(floor) if self.grounded => keys.walk(floor, pose.camera, dt),
                 _ => (old_eye + keys.flight(before_arrows, dt), false),
             };
-            if eye != old_eye {
-                if landed || eye.distance_squared(old_eye) > 0.25 {
-                    r.cut();
-                }
-                r.camera.eye = eye;
-                r.samples = 0;
+            pose.camera.eye = eye;
+            if let (Some(job), Some(floor)) = (&mut self.errand, &self.footing) {
+                job.advance(floor, old_eye, &mut pose.camera, dt);
+            }
+            if landed || pose.camera.eye.distance_squared(old_eye) > 0.25 {
+                r.cut();
             }
         }
+        if let Some(job) = &self.errand {
+            job.apply(&mut pose);
+        }
+        r.set_pose(pose);
         let record = Instant::now();
         let times = r.render(1, true, Some(&mut self.chain))?;
         let present = Instant::now();
@@ -670,7 +692,8 @@ impl Live {
             };
             let state = if p.running { "" } else { " paused" };
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
-            self.window.set_title(&format!("EnglandRPG    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     Space  pause     P  route     F  compare",
+            let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
+            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     Space  pause     P  route     F  compare",
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;

@@ -8,7 +8,7 @@ use glam::{Vec2, Vec3};
 
 const RADIUS: f32 = 0.22;
 const CLEARANCE: f32 = RADIUS + 0.0005;
-const EYE: f32 = 1.60;
+pub const EYE: f32 = 1.60;
 
 #[derive(Clone, Copy)]
 struct Rect {
@@ -302,7 +302,7 @@ impl Footing {
         room.clear(room.home).then_some(room)
     }
 
-    fn clear(&self, p: Vec2) -> bool {
+    pub fn clear(&self, p: Vec2) -> bool {
         let area = self.floor.bounds;
         p.cmpge(area.lo + RADIUS).all()
             && p.cmple(area.hi - RADIUS).all()
@@ -310,6 +310,41 @@ impl Footing {
                 .blocks
                 .iter()
                 .all(|b| b.separation(p).length_squared() >= RADIUS * RADIUS)
+    }
+
+    /// Separating axes for a level, two-handed load against the same
+    /// solids as the walker. Only the source and receiving boards admit
+    /// overlap, and only while the base is above their working surfaces.
+    pub fn admits(&self, base: Vec3, along: Vec2, extent: Vec2, boards: [Vec3; 2]) -> bool {
+        let p = base.truncate();
+        let across = along.perp();
+        let span = extent.x * along.abs() + extent.y * across.abs();
+        if (p - span).cmplt(self.floor.bounds.lo).any()
+            || (p + span).cmpgt(self.floor.bounds.hi).any()
+        {
+            return false;
+        }
+        for &b in &self.blocks {
+            if (p + span).cmplt(b.lo).any() || (p - span).cmpgt(b.hi).any() {
+                continue;
+            }
+            let center = 0.5 * (b.lo + b.hi);
+            let dims = 0.5 * (b.hi - b.lo);
+            let d = p - center;
+            if d.dot(along).abs() > extent.x + along.abs().dot(dims)
+                || d.dot(across).abs() > extent.y + across.abs().dot(dims)
+            {
+                continue;
+            }
+            if boards
+                .into_iter()
+                .any(|top| base.z >= top.z - 0.001 && b.separation(top.truncate()) == Vec2::ZERO)
+            {
+                continue;
+            }
+            return false;
+        }
+        true
     }
 
     /// Manual travel only. An invalid position after free inspection

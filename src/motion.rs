@@ -10,6 +10,7 @@ pub enum Kind {
     Static,
     Emitter,
     Rigid,
+    Carried,
     Foliage,
 }
 
@@ -169,7 +170,7 @@ impl Scene {
                     .motion
                     .expect("validated rigid part")
                     .matrix(time.rigid),
-                Kind::Static | Kind::Foliage => part.placement,
+                Kind::Static | Kind::Foliage | Kind::Carried => part.placement,
             })
             .collect();
         Ok(Pose {

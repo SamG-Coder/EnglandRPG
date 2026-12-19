@@ -32,6 +32,8 @@ pub struct Site {
     #[serde(skip)]
     pub instances: Vec<Placement>,
     #[serde(default)]
+    pub trough: Option<crate::bread::Trough>,
+    #[serde(default)]
     pub fires: Vec<[f32; 4]>,
     #[serde(default)]
     pub interiors: Vec<Interior>,
@@ -188,6 +190,9 @@ impl Site {
     pub fn place(&mut self, scene: &mut Scene, mesh: &Path) -> Result<()> {
         self.validate()?;
         self.instances.clear();
+        if let Some(work) = &mut self.trough {
+            work.bind(scene)?;
+        }
         for (name, placements) in &self.patches {
             let mut candidates = scene
                 .parts
@@ -320,6 +325,7 @@ mod tests {
             plants: vec![],
             patches: BTreeMap::new(),
             instances: vec![],
+            trough: None,
             fires: vec![],
             interiors: vec![],
         };

@@ -12,6 +12,9 @@ fn walk_all_holding_approaches_in_both_directions() {
     let site = scene.site.as_ref().expect("expected a village");
     let floor = Footing::new(&scene).expect("start must be walkable");
     crate::visits::Visits::new(&scene, Some(&floor)).verify(&scene, &floor);
+    if site.trough.is_some() {
+        crate::bread::verify_route(&scene, &floor);
+    }
     assert!(!site.plants.is_empty());
     type Paths = BTreeMap<String, Vec<[f32; 2]>>;
     let mut paths: Paths =
