@@ -14,14 +14,14 @@ A single compound leaf can fill the view beside the gate. At this scale the pair
 
 The village 16 gate inspection used an eye at (−1.91, 14.57, 0.337), looking towards (−1.87, 15.52, −0.317). Projecting the rest geometry onto this camera places the foreground spray about 0.20 m forward. The upper, lower and terminal leaflets all lie on grid 158, counted from zero in the compacted leaf stream. This identifies the source geometry approximately. The original game frame also includes wind.
 
-TreeGen Studio 2.19.1 catalogue 1744 uses a 512 × 512 leaf atlas. The two lower UV quadrants carry whole compound sprays, each with five leaflets in 256 × 256 texels. The selected detailed meshes use a separate quadrant. A close view can still meet one of the more numerous eight-triangle grids.
+TreeGen Studio 2.19.1 catalogue 1744 uses a 512 × 512 leaf atlas. The two lower UV quadrants carry whole compound sprays, each with five leaflets in 256 × 256 texels. The selected detailed meshes use a separate quadrant. The original packs have the following distribution.
 
 | Recipe | Ordinary 3 × 3 grids | More detailed sprays | Total tree triangles |
 |---|---:|---:|---:|
 | elder | 8,907 | 175 | 205,005 |
 | elder-old | 14,606 | 175 | 258,859 |
 
-The current [material model](../../../shaders/material.glsl) uses the geometry for the glossy direction, and the tangent normal modifies the diffuse response. This matters on the centre fold. Grid 158 has a change of about 35° between adjacent visible faces. Surface roughness can soften a highlight. It cannot remove the change in geometric normal, give a leaflet an independent bend or change the outline in profile. The stems and the fully modelled sprays retain their original geometry. Subtexel veins may soften at distance or during reconstruction.
+The [material model](../../../shaders/material.glsl) uses the geometry for the glossy direction on the moving trees, and the tangent normal modifies the diffuse response. This matters on the centre fold. The original grid 158 has a change of about 35° between adjacent visible faces. Surface roughness can soften a highlight. It cannot remove the change in geometric normal, give a leaflet an independent bend or change the outline in profile. Subtexel veins may soften at distance or during reconstruction.
 
 ## Material pass
 
@@ -32,17 +32,34 @@ The current [material model](../../../shaders/material.glsl) uses the geometry f
 3. Preserve the area mean of each linear colour channel separately in each quadrant. Carry the error from 8-bit rounding to the next opaque sample. Keep all lighting, including reflection and transmission, live. There is no painted highlight or fixed occlusion.
 4. Keep the bark, transparent texels, other quadrants, header, vertices, tint, UVs, wind data and indices byte-identical. This preserves every input to the [opacity micromap](../foliage/mask.md) and its bilinear fallback. The additional material uses no new texture storage. The two modified records in species.json retain the upstream hash alongside the new file hash.
 
+## Low branches
+
+The [geometry pass](../../../tools/holding_sprays.mjs) follows the material pass. It changes only the ordinary elder grids with a lowest vertex below 2 m in local tree coordinates, before the village applies individual plant scales. This includes the close spray at the gate. The higher grids and all 350 detailed sprays retain their positions, normals, colours, UVs, motion groups and topology. The two bark streams and all six textures per tree are unchanged by this step.
+
+The original nine control points define a quadratic surface in each parameter. Sampling it at nine points across the central fold and seven along the stem captures the curl of the original grid. Splitting each cell along the opposite diagonal reduces the creases. A cell can be removed only if every texel in both bilinear footprints is transparent, with an extra sixteenth of a texel at the edge. This leaves 47 vertices and 64 triangles per low spray. An earlier seven by seven trial used 49 vertices and 72 triangles, with a larger 90th percentile change in face direction across visible edges.
+
+The centre of the first row stays attached at TreeGen's original pivot. Moving its UV into the opaque stem at row 7.5 of 512 removes the tiny transparent gap at the twig. The second row retains its intended UV before the first leaflet pair. The tip, phase, flex and span are unchanged. The new weights let the [motion rig](../../../src/accel/deform.rs) rotate the whole leaf around one hinge. Independent bends of individual leaflets and the thickness of the outline are still absent on these grids.
+
+| Recipe | Changed grids | Total tree triangles | 90th percentile angle before and after | Mean relative GGX peak loss before and after |
+|---|---:|---:|---:|---:|
+| elder | 3,170 | 382,525 | 36.77° → 9.10° | 0.338 → 0.122 |
+| elder-old | 2,892 | 420,811 | 36.07° → 8.95° | 0.329 → 0.117 |
+
+Together the packs add 230,356 vertices and 339,472 triangles, occupying an additional 15,130,753 bytes on disk. There are no new texture layers. Rebuild the [opacity micromaps](../foliage/mask.md) for the changed triangles and UVs.
+
 ## Reproduction and checks
 
-For a full village export, the usual generation command applies the detailed leaves. The optional comparison flag writes the original materials to a separate directory.
+The normal `node tools/holding_trees.mjs D:/TreeGen OUT` generation command applies both passes. Use `--atlas-elders` for a complete tree set with the first pass alone. Use `--original-elders` for the original TreeGen set. The following commands build two small overlays in fresh directories for comparison.
 
 ~~~powershell
 node tools/holding_trees.mjs D:/TreeGen out/elder-reference --original-elders
 node tools/holding_leaflets.mjs out/elder-reference out/elder-study
 node tools/holding_leaflets_check.mjs out/elder-reference out/elder-study
+node tools/holding_sprays.mjs out/elder-study out/elder-curve
+& D:/BlenderCLR/install/blender.exe tools/holding_sprays_check.py out/elder-study out/elder-curve --site out/holding/village.json
 ~~~
 
-Use an existing original tree directory as the first input where available. The second command stages only the two changed packs and the full updated metadata in a fresh trees directory. It leaves the other twelve packs at the reference location. The [checker](../../../tools/holding_leaflets_check.mjs) requires the original directory and optionally compares a staged output. It verifies all source hashes, byte preservation, colour, normal range and an analytical angular response. The two staged packs matched fresh in-memory TreeGen generation.
+Use an existing original tree directory as the first input where available. Each overlay contains only the two changed packs and the full updated metadata. It leaves the other twelve packs at the reference location. The [material checker](../../../tools/holding_leaflets_check.mjs) requires the original directory and optionally compares a staged output. It verifies all source hashes, byte preservation, colour, normal range and an analytical angular response. Both overlays matched fresh in-memory TreeGen generation.
 
 | Measured property | Result for the four affected quadrants |
 |---|---:|
@@ -53,4 +70,8 @@ Use an existing original tree directory as the first input where available. The 
 | Glossy peak divided by earlier response | 0.523–0.525 |
 | Glossy response away from the peak, divided by earlier response | 1.452–1.460 |
 
-The angular check evaluates the flat, front-facing material at unit vertex tint. Eye direction (0.6, 0, 0.8) pairs with the mirror direction (−0.6, 0, 0.8) and a second incident direction (0, 0.8, 0.6). Exchanging light and eye tests reciprocity. These are local numerical probes. The in-game comparison at DLSS 4.5 Quality needs the same camera, sun and wind on both revisions to judge the actual moving result.
+The angular check evaluates the flat, front-facing material at unit vertex tint. Eye direction (0.6, 0, 0.8) pairs with the mirror direction (−0.6, 0, 0.8) and a second incident direction (0, 0.8, 0.6). Exchanging light and eye tests reciprocity.
+
+The [geometry checker](../../../tools/holding_sprays_check.py) samples each shared edge at 17 points. At least two must pass the bilinear opacity test. For each retained edge the half-vector aligns with the first face. The change in the GGX distribution at the second face measures the sensitivity to a crease at the local mean roughness. The values above average this relative change across all retained edges. This probes orientation continuity and omits the remaining factors of the full scattering calculation.
+
+Ten CPU poses follow the [wind equations](../../../shaders/deform.comp), including the start, ramp and daily wrap. Each pose tests the actual fork against the opaque petiole, including triangle intersections at tiny contacts. The village test uses the scene's wind height and first placement scales. Omit `--site` to repeat with only the two elders setting the wind height. Both trials together verified 121,240 opaque contacts. The largest hinge change was 0.792° and no edge changed length by more than 0.25 µm. These are local numerical probes. An in-game comparison at DLSS 4.5 Quality needs the same camera, sun and wind on both revisions to judge the actual moving result.

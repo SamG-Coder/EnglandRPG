@@ -6,10 +6,12 @@ import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { detailElder } from './holding_leaflets.mjs'
+import { curveElder } from './holding_sprays.mjs'
 
 const [treegen, destination, comparison] = process.argv.slice(2)
-if (!treegen || !destination || (comparison && comparison !== '--original-elders') || process.argv.length > 5) {
-  throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION [--original-elders]')
+const comparisons = ['--original-elders', '--atlas-elders']
+if (!treegen || !destination || (comparison && !comparisons.includes(comparison)) || process.argv.length > 5) {
+  throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION [--original-elders | --atlas-elders]')
 }
 const source = relative => import(pathToFileURL(resolve(treegen, relative)).href)
 const { createTree, presets } = await source('src/index.js')
@@ -73,11 +75,12 @@ for (const [id, species, seed, height, radius, leafSize, branches, forks, densit
     tree.bounds.copy(visibleBounds(tree))
     const raw = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
     const sha256 = createHash('sha256').update(raw).digest('hex')
-    const item = {id, recipe, sha256, bounds: tree.bounds, stats: tree.stats}
-    const pack = comparison === '--original-elders' ? raw : detailElder(item, raw)
+    const item = {id, recipe, sha256, bounds: tree.bounds, stats: {...tree.stats}}
+    const detailed = comparison === '--original-elders' ? raw : detailElder(item, raw)
+    const pack = comparison ? detailed : curveElder(item, detailed)
     plants.push(item)
     writeFileSync(join(output, id + '.treegen'), pack)
-    console.log(id, tree.stats.triangles, tree.stats.leaves, tree.bounds.max.y.toFixed(2))
+    console.log(id, item.stats.triangles, item.stats.leaves, tree.bounds.max.y.toFixed(2))
   } finally {
     tree.dispose()
   }
