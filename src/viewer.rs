@@ -93,16 +93,59 @@ impl Playback {
     }
 }
 
+#[derive(Default)]
+struct Input {
+    focused: bool,
+    held: HashSet<K>,
+    drag: bool,
+    last: Option<(f64, f64)>,
+}
+impl Input {
+    fn set_drag(&mut self, active: bool) {
+        self.drag = active;
+        self.last = None;
+    }
+    fn focus(&mut self, focused: bool) {
+        self.focused = focused;
+        if !focused {
+            self.held.clear();
+            self.set_drag(false);
+        }
+    }
+    fn key(&mut self, k: K, state: ElementState, synthetic: bool, repeat: bool) -> bool {
+        if state == ElementState::Released {
+            self.held.remove(&k);
+            return false;
+        }
+        // On focus gain winit synthesizes a press for every key already
+        // held. Require a fresh physical press before moving or toggling.
+        if !self.focused || synthetic || repeat || !self.held.insert(k) {
+            return false;
+        }
+        if matches!(k, K::KeyP | K::KeyR) {
+            self.set_drag(false);
+        }
+        true
+    }
+}
+
+fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
+    let steps = match delta {
+        MouseScrollDelta::LineDelta(_, lines) => lines,
+        MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
+    };
+    let next = (fov * 0.88f32.powf(steps)).clamp(6., 110.);
+    (steps.is_finite() && steps != 0. && next != fov).then_some(next)
+}
+
 struct Live {
     renderer: Renderer,
     chain: Chain,
     window: Window,
-    held: HashSet<K>,
-    drag: bool,
+    input: Input,
     mouse_look: bool,
     footing: Option<Footing>,
     grounded: bool,
-    last: Option<(f64, f64)>,
     clock: Instant,
     frames: u32,
     timing: Vec<[f64; 14]>,
@@ -161,13 +204,14 @@ impl Live {
         Ok(Self {
             renderer,
             chain,
+            input: Input {
+                focused: window.has_focus(),
+                ..Input::default()
+            },
             window,
-            held: HashSet::new(),
-            drag: false,
             mouse_look: false,
             grounded: o.walk && footing.is_some(),
             footing,
-            last: None,
             clock: Instant::now(),
             frames: 0,
             timing: Vec::new(),
@@ -177,8 +221,7 @@ impl Live {
         })
     }
     fn mouse_look(&mut self, enable: bool) {
-        self.last = None;
-        self.drag = false;
+        self.input.set_drag(false);
         let available = if enable {
             self.window
                 .set_cursor_grab(CursorGrabMode::Confined)
@@ -259,18 +302,25 @@ impl Live {
             _ => {}
         }
     }
+    fn drawable_size(&self) -> Option<PhysicalSize<u32>> {
+        let size = self.window.inner_size();
+        (size.width > 0 && size.height > 0 && self.window.is_minimized() != Some(true))
+            .then_some(size)
+    }
     fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
-        let r = &mut self.renderer;
         if self.dirty {
-            let size = self.window.inner_size();
-            if size.width == 0 || size.height == 0 {
+            let Some(size) = self.drawable_size() else {
                 return Ok(false);
-            }
+            };
             self.chain.resize(size.width, size.height)?;
-            r.resize(self.chain.extent.width, self.chain.extent.height)?;
-            r.settings.bgra = self.chain.bgra;
+            self.renderer
+                .resize(self.chain.extent.width, self.chain.extent.height)?;
+            self.renderer.settings.bgra = self.chain.bgra;
             self.dirty = false;
+            // Minimized time and swapchain recreation aren't camera travel.
+            self.clock = Instant::now();
         }
+        let r = &mut self.renderer;
         let dt = if o.smoke > 0 {
             1. / 60.
         } else {
@@ -286,7 +336,7 @@ impl Live {
         // Hand over the last drawn camera before the route can take another
         // step. This also covers input held while a route was reset.
         if self.playback.follow
-            && self.held.iter().any(|key| {
+            && self.input.held.iter().any(|key| {
                 matches!(
                     key,
                     K::KeyW
@@ -317,8 +367,8 @@ impl Live {
         }
         r.set_pose(pose);
         let input = Instant::now();
-        let axis =
-            |a, b| self.held.contains(&a) as i32 as f32 - self.held.contains(&b) as i32 as f32;
+        let held = &self.input.held;
+        let axis = |a, b| held.contains(&a) as i32 as f32 - held.contains(&b) as i32 as f32;
         let turn = axis(K::ArrowRight, K::ArrowLeft);
         let tilt = axis(K::ArrowUp, K::ArrowDown);
         if turn != 0. || tilt != 0. {
@@ -341,7 +391,7 @@ impl Live {
             self.playback.follow = false;
         }
         if !self.playback.follow {
-            let slow = self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight);
+            let slow = held.contains(&K::ShiftLeft) || held.contains(&K::ShiftRight);
             let delta = movement.normalize_or_zero() * dt * if slow { 0.14 } else { 1.25 };
             let old_eye = r.camera.eye;
             let eye = match &self.footing {
@@ -478,13 +528,13 @@ impl ApplicationHandler for App {
                     let result = (|| -> Result<()> {
                         for _ in 0..frames.saturating_add(8) {
                             if live.frames == 2 {
-                                live.held.extend([K::KeyD, K::ArrowRight]);
+                                live.input.held.extend([K::KeyD, K::ArrowRight]);
                             } else if live.frames == 4 {
-                                live.held.clear();
+                                live.input.held.clear();
                             } else if live.frames == 5 {
-                                live.held.insert(K::KeyQ);
+                                live.input.held.insert(K::KeyQ);
                             } else if live.frames == 6 {
-                                live.held.clear();
+                                live.input.held.clear();
                                 live.press(K::KeyC, &self.o);
                             } else if live.frames == 7 {
                                 live.dirty = true;
@@ -510,6 +560,7 @@ impl ApplicationHandler for App {
     }
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let Some(l) = self.live.as_mut()
+            && l.input.focused
             && l.mouse_look
             && let DeviceEvent::MouseMotion { delta: (dx, dy) } = event
             && (dx != 0. || dy != 0.)
@@ -523,23 +574,21 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(_) => l.dirty = true,
-            WindowEvent::Focused(false) => {
-                l.held.clear();
-                if l.mouse_look {
+            WindowEvent::Focused(focused) => {
+                l.input.focus(focused);
+                if !focused && l.mouse_look {
                     l.mouse_look(false);
                 }
-                l.drag = false;
-                l.last = None;
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 let PhysicalKey::Code(k) = event.physical_key else {
                     return;
                 };
-                if event.state == ElementState::Released {
-                    l.held.remove(&k);
-                    return;
-                }
-                if !l.held.insert(k) {
+                if !l.input.key(k, event.state, is_synthetic, event.repeat) {
                     return;
                 }
                 match k {
@@ -554,14 +603,13 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::MouseWheel { delta, .. } => {
-                l.playback.follow = false;
-                let steps = match delta {
-                    MouseScrollDelta::LineDelta(_, lines) => lines,
-                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
+            WindowEvent::MouseWheel { delta, .. } if l.input.focused => {
+                let Some(fov) = wheel_fov(l.renderer.camera.fov, delta) else {
+                    return;
                 };
+                l.playback.follow = false;
                 let r = &mut l.renderer;
-                r.camera.fov = (r.camera.fov * 0.88f32.powf(steps)).clamp(6., 110.);
+                r.camera.fov = fov;
                 r.samples = 0;
             }
             WindowEvent::MouseInput {
@@ -569,11 +617,13 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
-                l.drag = !l.mouse_look && state == ElementState::Pressed;
-                l.last = None;
+                l.input
+                    .set_drag(l.input.focused && !l.mouse_look && state == ElementState::Pressed);
             }
-            WindowEvent::CursorMoved { position, .. } if l.drag => {
-                if let Some((x, y)) = l.last {
+            WindowEvent::CursorMoved { position, .. } if l.input.drag => {
+                if let Some((x, y)) = l.input.last
+                    && (position.x != x || position.y != y)
+                {
                     l.playback.follow = false;
                     look(
                         &mut l.renderer,
@@ -581,7 +631,7 @@ impl ApplicationHandler for App {
                         (y - position.y) as f32 * 0.003,
                     );
                 }
-                l.last = Some((position.x, position.y));
+                l.input.last = Some((position.x, position.y));
             }
             WindowEvent::RedrawRequested => match l.draw(&self.o, &self.scene) {
                 Ok(true) => el.exit(),
@@ -595,11 +645,10 @@ impl ApplicationHandler for App {
         }
     }
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
-        if let Some(l) = &self.live {
-            let size = l.window.inner_size();
-            if size.width > 0 && size.height > 0 {
-                l.window.request_redraw();
-            }
+        if let Some(l) = &self.live
+            && l.drawable_size().is_some()
+        {
+            l.window.request_redraw();
         }
     }
 }
@@ -620,6 +669,74 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use winit::dpi::PhysicalPosition;
+
+    #[test]
+    fn focus_requires_a_fresh_key_press() {
+        use ElementState::{Pressed, Released};
+        for k in [
+            K::Tab,
+            K::KeyW,
+            K::KeyP,
+            K::KeyR,
+            K::KeyO,
+            K::F11,
+            K::Escape,
+        ] {
+            let mut input = Input::default();
+            assert!(!input.key(k, Pressed, false, false));
+            input.focus(true);
+            assert!(input.key(k, Pressed, false, false));
+            assert!(!input.key(k, Pressed, false, false));
+            input.set_drag(true);
+            input.last = Some((24., 37.));
+            input.focus(false);
+            assert!(input.held.is_empty() && !input.drag && input.last.is_none());
+            // Focus events and synthesized keyboard events may interleave.
+            assert!(!input.key(k, Pressed, true, false));
+            input.focus(true);
+            assert!(!input.key(k, Pressed, true, false));
+            assert!(!input.key(k, Pressed, false, true));
+            assert!(input.held.is_empty());
+            assert!(!input.key(k, Released, false, false));
+            assert!(input.key(k, Pressed, false, false));
+            assert!(input.held.contains(&k));
+            assert!(!input.key(k, Released, true, false));
+            assert!(!input.held.contains(&k));
+        }
+    }
+
+    #[test]
+    fn restoring_camera_ends_drag_but_other_controls_do_not() {
+        let mut input = Input::default();
+        input.focus(true);
+        for key in [K::KeyP, K::KeyR] {
+            input.set_drag(true);
+            input.last = Some((24., 37.));
+            assert!(input.key(K::Space, ElementState::Pressed, false, false));
+            assert!(input.drag && input.last.is_some());
+            input.key(K::Space, ElementState::Released, false, false);
+            assert!(input.key(key, ElementState::Pressed, false, false));
+            assert!(!input.drag && input.last.is_none());
+        }
+    }
+
+    #[test]
+    fn only_effective_vertical_wheel_input_takes_over() {
+        use MouseScrollDelta::{LineDelta, PixelDelta};
+        let pixels = |x, y| PixelDelta(PhysicalPosition::new(x, y));
+        assert_eq!(wheel_fov(62., LineDelta(1., 0.)), None);
+        assert_eq!(wheel_fov(62., pixels(-12., 0.)), None);
+        assert_eq!(wheel_fov(6., LineDelta(0., 1.)), None);
+        assert_eq!(wheel_fov(110., LineDelta(0., -1.)), None);
+        assert_eq!(
+            wheel_fov(62., pixels(1., 80.)),
+            wheel_fov(62., LineDelta(0., 1.))
+        );
+        assert!(wheel_fov(62., pixels(0., 80.)).unwrap() < 62.);
+        assert!(wheel_fov(62., pixels(0., -80.)).unwrap() > 62.);
+    }
+
     #[test]
     fn pause_takeover_and_return() {
         let o = Options::parse(["a", "--walk"].map(str::to_string).into_iter()).unwrap();
