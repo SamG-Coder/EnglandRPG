@@ -69,8 +69,10 @@ vec3 bendStem(vec3 p,float q,out vec2 sc,out float axial) {
 
 vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
     n=v.normal;
-    if (t==0.) return v.rest; // exact bind pose, including normals
-    float ramp=smoothstep(0.,.28,abs(t));
+    if (t==0. || t==86400.) return v.rest; // exact bind pose, including normals
+    // Playback wraps at 24 hours. Finish the gust with the same
+    // zero displacement and zero slope that begin the next cycle.
+    float ramp=smoothstep(0.,.28,min(t,86400.-t));
     bool leaf=(v.wind>>24u)!=0u;
     vec3 p=v.pivot;
 

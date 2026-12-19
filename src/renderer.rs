@@ -517,6 +517,7 @@ impl Renderer {
             proposal.y = p.half_size[1];
             proposal.z = 0.96;
         }
+        let wind_step = (self.pose.wind - self.loaded.wind).abs();
         let frame = Frame {
             camera: self.camera.vectors(w, h),
             light,
@@ -540,7 +541,7 @@ impl Renderer {
                 ratio,
                 delta,
                 object_change,
-                (self.pose.wind - self.loaded.wind).abs(),
+                wind_step.min(86400. - wind_step),
             ),
             portal,
             proposal,

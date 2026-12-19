@@ -142,7 +142,7 @@ fn check_previous(rig: &[Driver], current: &[Vertex], old: &[Vec4]) {
 const DIRECTION: DVec3 = DVec3::new(0.96, -0.28, 0.);
 
 fn gust(p: DVec3, height: f64, t: f64) -> f64 {
-    let u = (t / 0.28).clamp(0., 1.);
+    let u = (t.min(86400. - t) / 0.28).clamp(0., 1.);
     let ramp = u * u * (3. - 2. * u);
     let h = (p.z / height).clamp(0., 1.);
     let wave = 0.29
@@ -201,7 +201,7 @@ fn check_leaves(rig: &[Driver], live: &[Vertex], height: f64, t: f64) {
         let flex = f64::from((v.wind >> 16) & 255) / 255.;
         let phase = f64::from((v.wind >> 8) & 255) * std::f64::consts::TAU / 255.;
         let x = (8. + 7. * flex) * t;
-        let u = (t / 0.28).clamp(0., 1.);
+        let u = (t.min(86400. - t) / 0.28).clamp(0., 1.);
         let wave = (x + phase).sin() + 0.31 * (1.71 * x + 2.71 * phase).sin();
         let angle = (0.042 + 0.065 * flex) * wave * u * u * (3. - 2. * u);
         let (moved, turn) = beam(at(base), height, t);
@@ -427,6 +427,22 @@ fn wind_gpu() -> Result<()> {
     assert!(bark.area < 0.003 && (0.11..0.14).contains(&bark.displacement));
     assert!(wood_mean < reference_mean && bark.peak < shear.peak && bark.stretch < shear.stretch);
     assert!((0.018..0.030).contains(&step));
+
+    // The last step of a day returns smoothly to the exact bind pose.
+    let t = 86400. - 1. / 60.;
+    let (final_pose, prev) = frame(t, last_t, false)?;
+    check_previous(&rig, &last, &prev);
+    let (wrapped, prev) = frame(0., t, false)?;
+    check_previous(&rig, &final_pose, &prev);
+    for v in &rig {
+        let id = v.vertex as usize;
+        assert!(final_pose[id].position.distance(wrapped[id].position) < 0.002);
+    }
+    let (end, prev) = frame(86400., 0., false)?;
+    check_previous(&rig, &wrapped, &prev);
+    for pose in [&wrapped, &end] {
+        assert!(bytemuck::cast_slice::<_, u8>(pose) == bytemuck::cast_slice::<_, u8>(&rest));
+    }
     drop(world);
     drop(q);
     drop(vertices);

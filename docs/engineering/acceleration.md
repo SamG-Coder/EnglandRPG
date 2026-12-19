@@ -59,6 +59,12 @@ An early test caught five ground points sharing an origin with a neighbour above
 
 This is a controlled small breeze for one full-detail tree. [Wind-tunnel experiments on ficus](https://yakari.polytechnique.fr/Django-pub/documents/tadrist2015rp-1pp.pdf) distinguish bending from torsional flutter. This fixture uses prescribed bending, with no independently modelled torsion or field calibration for elder. Branch joints, blade flex within a shoot, collision and canopy contact remain outside this test. The original asset review still applies.
 
+### When the wind clock wraps
+
+The viewer advances a wind clock in seconds and wraps it after 86,400 s of playback. It used to cut directly from a gust to the rest pose. Both ends of the clock now share a 0.28 s smoothstep ramp on the stem, branch sway and leaf flutter. The end poses use the original positions and normals. The lighting history sees the shorter elapsed interval around the wrap. A seek to an unrelated pose still uses its actual previous geometry.
+
+The [independent CPU model](../../tools/check_tree_reveal.py) gives a maximum 0.7244 mm vertex step from the single-precision time 86,399.984375 s to zero in V01. Positions at 0.28, 3.6, 4.69, 5.69, 6.1 and 17.69 s were identical to the earlier model. This checks the formula using a seek, without waiting a day. The separate vertex-buffer test below requires a maximum step under 2 mm at that transition, a valid previous position on each side and exact rest bytes at both endpoints.
+
 ## Repeatable checks
 
 From the project root with the [native toolchain](room/README.md), run the CPU suite and the separate GPU test with ray queries and synchronization validation enabled.

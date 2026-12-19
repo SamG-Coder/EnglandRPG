@@ -137,8 +137,10 @@ class Elder:
         p, h, leaf = self.pivot, self.h, self.leaf
         d = np.array([.96, -.28, 0.])
         a, b = np.array([.35, -.22, .06]), np.array([-.15, .17, .91])
-        require(t >= .28, "takeover starts after the wind ramp")
-        amp = min(.14, .024*h)
+        require(0. <= t <= 86400., "invalid wind time")
+        u = min(1., min(t, 86400.-t)/.28)
+        ramp = u*u*(3.-2.*u)
+        amp = min(.14, .024*h)*ramp
         upper = amp*(1.-self.share)
         phase = .29 + .68*np.sin(1.72*t+.06*h) + .31*np.sin(2.45*t+.91*h)
         q = amp*self.share*phase/(h*(11/12))
@@ -161,7 +163,7 @@ class Elder:
         flex = ((self.wind[leaf] >> 16) & 255) / 255.
         phi = ((self.wind[leaf] >> 8) & 255) / 255. * 2*np.pi
         rate = 8.+7.*flex
-        angle = (.042+.065*flex)*(np.sin(rate*t+phi)+.31*np.sin(1.71*rate*t+2.71*phi))
+        angle = (.042+.065*flex)*ramp*(np.sin(rate*t+phi)+.31*np.sin(1.71*rate*t+2.71*phi))
         delta = rotate(self.rest[leaf]-p[leaf], self.axis[leaf], np.sin(angle), 2*np.sin(.5*angle)**2)
         w = np.cross(gradient[leaf], d)
         k = 2. + gradient[leaf] @ d
