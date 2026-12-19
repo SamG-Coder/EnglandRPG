@@ -34,6 +34,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
   --filter --reinhard --validate --smoke-frames N
+  --smoke-pause  hidden pause, takeover and power checks with --play or --tour
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
 Tab toggles mouse look, wheel zoom, F11 fullscreen, R reset.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
@@ -59,6 +60,7 @@ struct Options {
     adapter: String,
     validate: bool,
     smoke: u32,
+    smoke_pause: bool,
     settings: Settings,
 }
 
@@ -84,6 +86,7 @@ impl Options {
             adapter: String::new(),
             validate: false,
             smoke: 0,
+            smoke_pause: false,
             settings: Settings {
                 depth: 12,
                 seed: 1,
@@ -103,6 +106,7 @@ impl Options {
             },
         };
         let mut view = false;
+        let mut smoke_frames = None;
         let mut wind = None;
         let mut legacy = false;
         let mut specified = false;
@@ -198,12 +202,26 @@ impl Options {
                 "--filter" => s.settings.filter = true,
                 "--reinhard" => s.settings.reinhard = true,
                 "--validate" => s.validate = true,
-                "--smoke-frames" => s.smoke = next()?.parse()?,
+                "--smoke-frames" => smoke_frames = Some(next()?.parse()?),
+                "--smoke-pause" => s.smoke_pause = true,
                 _ => bail!("unknown option {name}\n{HELP}"),
             }
         }
         let sequence = s.sequence.output.is_some();
         let live = !sequence && s.output.is_none();
+        s.smoke = if s.smoke_pause {
+            ensure!(
+                live && s.tour && !legacy && s.settings.debug_view == 0 && s.settings.power > 0.,
+                "--smoke-pause requires --play or --tour, positive power and the final temporal view"
+            );
+            ensure!(
+                smoke_frames.is_none() && s.warmup == 0,
+                "--smoke-pause has a fixed duration, omit --smoke-frames and --warmup"
+            );
+            viewer::PAUSE_FRAMES
+        } else {
+            smoke_frames.unwrap_or(0)
+        };
         ensure!(
             !(sequence && s.output.is_some()) && (live || !(view || s.smoke > 0 || s.animate)),
             "choose viewer, capture or sequence"
@@ -476,6 +494,28 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pause_smoke_uses_a_hidden_tour_and_a_fixed_schedule() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let o = parse("room --smoke-pause --tour").unwrap();
+        assert!(o.smoke_pause && o.settings.temporal);
+        assert_eq!(o.smoke, super::viewer::PAUSE_FRAMES);
+        let normal = parse("room --tour --smoke-frames 800").unwrap();
+        assert!(!normal.smoke_pause && normal.smoke == 800);
+        assert!(parse("room --walk --smoke-pause").is_err());
+        for extra in [
+            "--legacy",
+            "--display raw",
+            "--power 0",
+            "--output capture",
+            "--sequence frames",
+            "--smoke-frames 0",
+            "--warmup 12",
+        ] {
+            assert!(parse(&format!("room --tour {extra} --smoke-pause")).is_err());
+        }
+    }
+
     #[test]
     fn leaf_normal_profiles() {
         use crate::tree::LeafNormals::{Authored, Surface};

@@ -138,6 +138,30 @@ fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
     (steps.is_finite() && steps != 0. && next != fov).then_some(next)
 }
 
+pub(super) const PAUSE_FRAMES: u32 = 800;
+
+// A settled display should encode the accumulated mean through resolve.comp.
+// Use an independent CPU conversion and allow a single code of rounding.
+fn display_error(c: &renderer::Capture, s: Settings) -> u8 {
+    let mut error = 0;
+    for (linear, pixel) in c.rgb.iter().zip(&c.pixels) {
+        for (i, x) in linear[..3].iter().enumerate() {
+            let mut v = *x * s.exposure.exp2();
+            if s.reinhard {
+                v /= 1. + v;
+            }
+            let srgb = if v <= 0.0031308 {
+                12.92 * v
+            } else {
+                1.055 * v.powf(1. / 2.4) - 0.055
+            };
+            let observed = pixel[if s.bgra { 2 - i } else { i }];
+            error = error.max(observed.abs_diff((srgb * 255.).round() as u8));
+        }
+    }
+    error
+}
+
 struct Live {
     renderer: Renderer,
     chain: Chain,
@@ -410,7 +434,7 @@ impl Live {
         let times = r.render(1, true, Some(&mut self.chain))?;
         let present = Instant::now();
         self.dirty = !self.chain.present()?;
-        if o.smoke > 0 && self.frames >= o.warmup {
+        if o.smoke > 0 && !o.smoke_pause && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
             let submitted = Instant::now();
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
@@ -462,6 +486,9 @@ impl Live {
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;
+        if o.smoke_pause {
+            return Ok(self.frames == PAUSE_FRAMES);
+        }
         if o.smoke > 0 && self.frames == o.smoke {
             let order = [
                 "acquire",
@@ -510,6 +537,111 @@ impl Live {
         }
         Ok(false)
     }
+
+    fn check_pause(&mut self, o: &Options, scene: &Scene) -> Result<()> {
+        // Endpoint in presented frames, keys for this interval, expected
+        // accumulated samples. The last moving frame is sample one.
+        let stages: &[(&str, u32, &[K], u32)] = &[
+            ("guided", 10, &[], 1),
+            ("pause", 11, &[K::Space], 2),
+            ("threshold", 777, &[], 768),
+            ("settled", 779, &[], 770),
+            ("step", 780, &[K::KeyD, K::ArrowRight], 1),
+            ("still", 781, &[], 2),
+            ("off", 782, &[K::KeyO], 1),
+            ("hold_off", 783, &[], 2),
+            ("on", 784, &[K::KeyO], 1),
+            ("hold_on", 785, &[], 2),
+            ("resume", 786, &[K::KeyP], 1),
+            ("moving_off", 787, &[K::KeyO], 1),
+            ("moving_on", 788, &[K::KeyO], 1),
+            ("end", PAUSE_FRAMES, &[], 1),
+        ];
+        let mut rows = Vec::new();
+        let mut attempts = 0;
+        // Hidden windows have no OS focus. Exercise only the local input
+        // state and release keys between intervals, including repeated O.
+        self.input.focus(true);
+        for &(stage, end, keys, samples) in stages {
+            let before = self.renderer.camera;
+            let wind = self.playback.wind;
+            for &key in keys {
+                ensure!(
+                    self.input.key(key, ElementState::Pressed, false, false),
+                    "{stage} ignored {key:?}"
+                );
+                self.press(key, o);
+            }
+            while self.frames < end {
+                attempts += 1;
+                ensure!(attempts <= PAUSE_FRAMES + 8, "{stage} failed to present");
+                self.draw(o, scene)?;
+            }
+            for &key in keys {
+                self.input.key(key, ElementState::Released, false, false);
+            }
+            let r = &mut self.renderer;
+            let p = &self.playback;
+            let paused = (11..786).contains(&end);
+            let manual = (780..786).contains(&end);
+            let off = matches!(end, 782 | 783 | 787);
+            ensure!(
+                p.running != paused
+                    && p.follow != manual
+                    && p.blackout == off
+                    && (wind == p.wind) == paused,
+                "{stage} unexpected playback state"
+            );
+            if end == 780 {
+                ensure!(
+                    before.eye != r.camera.eye && before.forward != r.camera.forward,
+                    "paused step did not move and turn"
+                );
+            } else {
+                ensure!((before == r.camera) == paused, "{stage} camera motion");
+            }
+            ensure!(
+                r.samples == samples,
+                "{stage} expected {samples} samples, got {}",
+                r.samples
+            );
+            let c = r.capture()?;
+            ensure!(
+                c.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.),
+                "{stage} invalid film"
+            );
+            let y = c
+                .rgb
+                .iter()
+                .map(|v| {
+                    0.2126 * f64::from(v[0]) + 0.7152 * f64::from(v[1]) + 0.0722 * f64::from(v[2])
+                })
+                .sum::<f64>()
+                / c.rgb.len() as f64;
+            let lit = c.pixels.iter().filter(|v| v[..3] != [0; 3]).count();
+            let error = (samples > 768).then(|| display_error(&c, r.settings));
+            rows.push(json!({
+                "stage":stage, "frame":end, "samples":r.samples, "mean_y":y, "lit_pixels":lit,
+                "max_display_error":error, "running":p.running, "guided":p.follow,
+                "blackout":p.blackout, "wind":p.wind, "eye":r.camera.eye.to_array(),
+                "forward":r.camera.forward.to_array()
+            }));
+            ensure!(
+                (y == 0.) == off && (lit == 0) == off,
+                "{stage} unexpected light, mean {y}, {lit} lit pixels"
+            );
+            ensure!(
+                error.is_none_or(|e| e <= 1),
+                "{stage} display differs from mean by {error:?} codes"
+            );
+        }
+        let report = json!({
+            "device":self.renderer.g.name, "validation":o.validate, "frames":self.frames,
+            "width": self.chain.extent.width, "height":self.chain.extent.height, "stages":rows
+        });
+        println!("PAUSE {report}");
+        Ok(())
+    }
 }
 struct App {
     live: Option<Live>,
@@ -521,6 +653,10 @@ impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.live.is_none() {
             match Live::create(el, &self.o, &self.scene) {
+                Ok(mut live) if self.o.smoke_pause => {
+                    self.err = live.check_pause(&self.o, &self.scene).err();
+                    el.exit();
+                }
                 Ok(mut live) if self.o.smoke > 0 => {
                     // Hidden windows may never receive WM_PAINT. Exercise the
                     // complete acquire/render/present path explicitly.
@@ -670,6 +806,27 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
 mod tests {
     use super::*;
     use winit::dpi::PhysicalPosition;
+
+    #[test]
+    fn settled_mean_obeys_the_display_curve_and_channel_order() {
+        let mut s = Options::parse(["room".to_string()].into_iter())
+            .unwrap()
+            .settings;
+        let mut c = renderer::Capture {
+            rgb: vec![[1., 0.5, 0.001, 0.]],
+            pixels: vec![[255, 188, 3, 255]],
+            counts: [0; 4],
+            ms: 0.,
+        };
+        assert_eq!(display_error(&c, s), 0);
+        s.exposure = 1.;
+        s.reinhard = true;
+        s.bgra = true;
+        c.pixels[0] = [7, 188, 213, 255];
+        assert_eq!(display_error(&c, s), 0);
+        c.pixels[0][1] += 2;
+        assert_eq!(display_error(&c, s), 2);
+    }
 
     #[test]
     fn focus_requires_a_fresh_key_press() {

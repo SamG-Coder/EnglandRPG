@@ -25,14 +25,28 @@ The 20 fps preview at 5.75 s exposed thin black marks and occasional bright flec
 
 Those readings use weights 0.2126, 0.7152 and 0.0722 **after** the display transform. Mean absolute difference across the patch was only 1.40 codes. Keep individual pixels in the comparison. A separate replay of frames 104–115 with seed 105 reproduced the extremes. The reference used the same pose, seed 230000, one light sample per bounce and no temporal filter. Recheck support for indirectly lit subpixel geometry when revising the filter.
 
+## Pause, step and restart
+
+The normal replay resets the raw mean at every pose, even on a hold. To exercise the persistent mean on the Windows presentation path, run the following after preparing the launcher.
+
+~~~powershell
+./Walk.cmd --smoke-pause --validate --width 384 --height 216
+~~~
+
+This hidden test presents 800 frames. It drives the viewer's key state and action handlers locally, without sending keys to the desktop. A `PAUSE` JSON record contains 14 checkpoints. A missed state, invalid radiance, retained light during blackout or failed display comparison causes a nonzero exit from the executable.
+
+On the RTX 5080 with the [revised board](../grain/seating.md) and elder, the camera and wind held still after frame 10. Frame 777 reached 768 accumulated samples. At frame 779 the 770-sample mean, converted independently on the CPU, agreed with every displayed colour channel within one 8-bit code. Moving right and turning together at frame 780 took control of the camera while the scene remained paused. The sample count returned to one. It advanced to two on the next hold. Both paused blackouts and the moving blackout had zero raw luminance and zero illuminated display pixels. The first frame after each power restoration was lit. Following the tour resumed camera and wind travel together.
+
+This is a functional check. The repeated GPU readbacks affect timing and the scripted keys do not test OS focus delivery.
+
 ## Repeat
 
 Run from the project root after preparing the native build and maps. Choose fresh output names. Python needs NumPy. The first command writes a route for a 600-frame timing run. The second includes a second of earlier motion to fill temporal history before a film. Both use the same walk.
 
 ~~~powershell
-python tools/walk_route.py out/walk/timing.json --frames 600
-python tools/walk_route.py out/walk/film.json --fps 60 --preroll 60
-out/EnglandRPG.exe out/grain/grain.json --elder fixtures/elder/V01.treegen --sequence out/walk/film --route out/walk/film.json --temporal --record movie --width 1920 --height 1080 --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
+python tools/walk_route.py out/walk/timing.json --scene out/seated/grain.json --frames 600
+python tools/walk_route.py out/walk/film.json --scene out/seated/grain.json --fps 60 --preroll 60
+out/EnglandRPG.exe out/seated/grain.json --elder fixtures/elder/V01.treegen --leaf-normals surface --micromap auto --sequence out/walk/film --route out/walk/film.json --temporal --record movie --width 1920 --height 1080 --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
 ffmpeg -n -f rawvideo -pixel_format rgba -video_size 1920x1080 -framerate 60 -i out/walk/film/preview.rgba -vf "trim=start_frame=60,setpts=PTS-STARTPTS" -c:v libx264 -crf 14 -pix_fmt yuv420p -movflags +faststart out/walk/film.mp4
 ~~~
 
