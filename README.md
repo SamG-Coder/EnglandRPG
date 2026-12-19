@@ -8,10 +8,12 @@ This is a local production repository. A research source, a test fixture and an 
 
 Open [Village.cmd](Village.cmd) or double-click `out\EnglandRPG.exe` in a prepared village build. Follow the wheel tracks between the gate posts. The house is on the right. The lane runs downhill to the common oven, church and pond, and uphill towards the North Manor barn.
 
+Press **1** to watch the grass move beside the gate, **7** for the pond edge or **F7** for a long view across the fields. Look up to follow the clouds and back down to see their shadows. Inside the first house, turn left towards the open hearth. The same ray scene supplies direct views, cast shadows and reflections. See [how to replay the walks](docs/engineering/holding/walk-review.md).
+
 | Input | What happens |
 |---|---|
-| WASD, Shift | Walk. Hold Shift to slow down. |
-| Tab, left drag, arrows, wheel | Capture the mouse, drag to look, turn or adjust the field of view. |
+| WASD, Shift | Walk. Hold Shift to run. Carrying the trough slows you to a walk. |
+| Left click, Tab, arrows, wheel | Click inside the window to hide the cursor and look around. Tab toggles capture. The arrows turn the view and the wheel adjusts the field of view. |
 | F1, F11, Esc | Show controls, toggle fullscreen, release the mouse or exit. |
 | F8, X | Visit the yard gate. Look at the projecting wooden peg near either end. X starts or stops the swing. After a stop, X reverses it. |
 | 3, X | Visit the dough board and lift the trough. Press X at the same board to put it back. To deliver it, back away, turn into the yard and go through the open gate. Follow the lane downhill and press X at the oven board. |
@@ -54,8 +56,8 @@ This controlled room is a separate scene in the same Rust/Vulkan renderer. The f
 
 | Input | What happens |
 |---|---|
-| WASD, Shift | Take control and walk. Hold Shift to slow down. |
-| Tab, left drag or arrows | Capture or release the mouse, drag to look or turn with the keyboard. Scroll to change the lens. |
+| WASD, Shift | Take control and walk. Hold Shift to run. |
+| Left click, Tab or arrows | Click to capture the mouse. Tab toggles capture. Turn with the mouse or arrows and scroll to change the lens. |
 | Q/E, C | Fly down or up. C switches between free inspection and walking. An invalid landing returns to safe ground. |
 | P, R, Space | Follow or leave the guided route, reset the view, pause or resume scene movement. |
 | L, G, B, O | Hold or resume panel travel, shutter travel and wind independently. O switches power off or on. |

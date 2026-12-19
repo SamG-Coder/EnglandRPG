@@ -10,14 +10,15 @@ The walking terrain fits inside a 398 × 492 metre rectangle. The rectangle incl
 
 | Area | Geometry and interpretation |
 |---|---|
-| West Row | [Building fabric](buildings.md), [roof](roofs.md), [stone foot](plinth.md), [worked wood](wood.md), [hanging clothes](hooks.md), [yard and cart](yard.md), [neighbours](neighbours.md), [stored crop](rick.md), [drip line](eaves.md) |
+| West Row | [Building fabric](buildings.md), [roof](roofs.md), [surface filtering](roof-filter.md), [stone foot](plinth.md), [worked wood](wood.md), [hanging clothes](hooks.md), [yard and cart](yard.md), [neighbours](neighbours.md), [stored crop](rick.md), [drip line](eaves.md) |
 | Across the green | [Tracks](green.md), [east house](east.md), [interior](east_inside.md), [yard and flax](east-yard.md) |
 | North Manor | [Ground](manor-ground.md), [barn](manor.md) |
-| Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [wet margins](margins.md) |
+| Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [bank contact](pond-edge.md), [wet margins](margins.md) |
 | Cooking | [Fuel, ash and pot](hob.md), [fire and lighting](hearth.md) |
-| Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |
+| Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [distance filtering](ground-filter.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |
+| Environment in motion | [Sky and cloud shade](sky.md), [rooted grass](meadow.md), [pond plants](banks.md), [dale planting](dale.md), [walking checks](walk-review.md) |
 
-In export 17, BlenderCLI produced 447 mapped groups and 40 material tiles. TreeGen supplied 14 full-detail recipes with 28 more tiles, used at 89 positions. The field and verge used 62 additional templates at 28,574 positions. There were 34,761,298 distinct triangles, 322,594,871 after instancing. Those are geometry counts. The [asset registry](../../../assets/registry.json) has no production approvals. The houses, tools and vegetation remain study work. The scene loads as a whole.
+In the 20 December village export, BlenderCLI produced 539 mapped groups and 44 material tiles. TreeGen supplied 14 full-detail recipes with 28 more tiles, used at 162 positions. The field, verge and pond margin used 120 additional templates at 58,034 positions. The GPU moves 56,612 of those patches. The remaining 1,422 include chalk and loose straw. There were 37,828,994 distinct triangles, 451,450,535 after instancing. Those are geometry counts. The [asset registry](../../../assets/registry.json) has no production approvals. The houses, tools and vegetation remain study work. The scene loads as a whole.
 
 ## Physical tests
 
@@ -34,7 +35,7 @@ cargo test --locked --release operate_the_exported_gate -- --ignored --nocapture
 ./out/EnglandRPG.exe --village --validate --smoke-village out/holding/look/switch-test
 ~~~
 
-The walking test traversed 19 routes both ways, 2,329.82 m, in export 17. It checks height continuity and the distance to the nearest static or moving solid at each step. A separate gate trial operates both leaves at 24, 60 and 144 updates per second, checks stopping and reversing, and verifies clearance for the player and a load. In the Windows run, readback uses the presented byte order. The test verifies that the same Quality setting survives diagnostic changes, visits, handling and traversal through a full swing. It runs in a hidden window at a fixed simulation step. It cannot establish subjective comfort or input latency.
+The walking test traversed 19 routes both ways, covering 2,329.82 m against 2,640 collision rectangles. It checks height continuity and the distance to the nearest static or moving solid at each step. A separate gate trial operates both leaves at 24, 60 and 144 updates per second, checks stopping and reversing, and verifies clearance for the player and a load. In the Windows run, readback uses the presented byte order. The test verifies that the same Quality setting survives diagnostic changes, visits, handling and traversal through a full swing. It runs in a hidden window at a fixed simulation step. It cannot establish subjective comfort or input latency.
 
 ## Reconstruction
 

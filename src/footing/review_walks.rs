@@ -13,7 +13,7 @@ struct Walk {
     gaze: &'static [(u32, f32, f32)],
 }
 
-const WALKS: [Walk; 8] = [
+const WALKS: [Walk; 10] = [
     Walk {
         name: "gate",
         feet: &[
@@ -158,6 +158,55 @@ const WALKS: [Walk; 8] = [
             (599, 69., 0.),
         ],
     },
+    Walk {
+        // Continue from the porch. Settle at the nave inspection point,
+        // cross the screen and turn towards the two south chancel lights.
+        name: "nave",
+        feet: &[
+            (0, [-53.0885, -222.3965]),
+            (144, [-50.33, -223.20]),
+            (189, [-50.33, -223.20]),
+            (554, [-43.1264, -225.3474]),
+            (599, [-43.1264, -225.3474]),
+        ],
+        gaze: &[
+            (0, 105., -2.),
+            (67, 82., 8.),
+            (144, 106.61, 6.78),
+            (189, 106.61, 6.78),
+            (284, 126., 10.),
+            (379, 105., 2.),
+            (465, 105., 1.),
+            (554, 176.3, 12.2),
+            (599, 176.3, 12.2),
+        ],
+    },
+    Walk {
+        // Follow the barn's eastern hip from the gateway, then walk
+        // along its north face and look up at the cut ends of the straw.
+        name: "thatch",
+        feet: &[
+            (0, [0.82, 9.7]),
+            (142, [-1.93, 9.79]),
+            (187, [-1.93, 9.79]),
+            (322, [-4.49, 9.09]),
+            (444, [-6.75, 8.35]),
+            (554, [-8.77, 7.55]),
+            (599, [-8.77, 7.55]),
+        ],
+        gaze: &[
+            (0, -130., 9.),
+            (72, -125., 20.),
+            (142, -137., 26.),
+            (187, -137., 26.),
+            (262, -142., 31.),
+            (346, -152., 36.),
+            (441, -126., 28.),
+            (490, -135., 35.),
+            (554, -157., 57.),
+            (599, -157., 57.),
+        ],
+    },
 ];
 
 fn interpolate<T: Copy>(now: u32, frames: &[(u32, T)], blend: impl Fn(T, T, f32) -> T) -> T {
@@ -211,6 +260,15 @@ fn renderable_steps(w: &Walk, floor: &Footing) -> Vec<Step> {
         .collect()
 }
 
+fn same_view(a: &Step, b: &Step, name: &str) {
+    for (from, to) in [(a.eye, b.eye), (a.aim, b.aim)] {
+        assert!(
+            Vec3::from(from.unwrap()).abs_diff_eq(to.unwrap().into(), 0.001),
+            "{name} discontinuity"
+        );
+    }
+}
+
 #[test]
 #[ignore = "requires the village export. Set ENGLANDRPG_ROUTES to write new 600-frame camera replays"]
 fn author_village_replays() {
@@ -240,19 +298,26 @@ fn author_village_replays() {
         }
         takes.insert(w.name, steps);
     }
+    // The camera remains still for 0.75 s while wind and fire continue.
+    // These diagnostic walks have their own files and leave the review
+    // sequence and its four cuts untouched.
+    same_view(&takes["porch"][599], &takes["nave"][0], "nave");
+    for (name, first) in [("nave", 144), ("thatch", 142)] {
+        let walk = &takes[name];
+        assert_eq!(walk.len(), 600);
+        for start in [first, 554] {
+            for step in &walk[start + 1..=start + 45] {
+                same_view(&walk[start], step, name);
+            }
+        }
+    }
     // Four continuous takes at 60 Hz. Do not restart the sky, wind or
     // hearth clock between sections, even at a camera cut.
     let mut review: Vec<Step> = Vec::new();
     for name in ["gate", "hearth", "descent", "oven", "clouds", "bank"] {
         let mut walk = takes.remove(name).unwrap();
         if matches!(name, "hearth" | "oven") {
-            let previous = review.last().unwrap();
-            for (a, b) in [(previous.eye, walk[0].eye), (previous.aim, walk[0].aim)] {
-                assert!(
-                    Vec3::from(a.unwrap()).abs_diff_eq(b.unwrap().into(), 0.001),
-                    "{name} discontinuity"
-                );
-            }
+            same_view(review.last().unwrap(), &walk[0], name);
         } else {
             walk[0].cut = true;
         }
