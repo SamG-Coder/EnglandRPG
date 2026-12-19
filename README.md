@@ -6,6 +6,9 @@ This is a local production repository. A research source, a test fixture and an 
 
 ## Start here
 
+- [Production plan and acceptance tests](docs/production/plan.md) · [Visual and asset standard](docs/production/assets.md)
+- [Engine design](docs/engineering/engine.md) · [Rendering research and decisions](docs/engineering/transport.md)
+
 - [Setting decision and competing candidates](docs/history/setting.md)
 - [Historical reference library](docs/history/sources.md)
 - [Land, lanes and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Jug study](docs/history/jug.md)
