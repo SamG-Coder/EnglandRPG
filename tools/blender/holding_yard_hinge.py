@@ -118,7 +118,10 @@ def hinge(fixed, g, centre, sign, along, out, key, low):
     t = arc[:, None]
     forge = noise(t*118., z*77., key)
     width = w*(1.-.168*t)+.00069*forge
-    h = z*taper[:, None]-.017*t+.00067*forge+.0011*sin(27.5*t+key)
+    # The blow texture narrows with the point so a raised edge cannot
+    # overtake the neighbouring fibres of the last hammered section.
+    edge = taper[:, None]
+    h = z*edge-.017*t+.00067*forge*np.minimum(1., edge/.36)+.0011*sin(27.5*t+key)
     # The first few millimetres of the return cover the eye, clearing the
     # pin and its running clearance. The broad face bears into the timber.
     d = .01284+.0051*ramp(t, .046, .014)+.00058*sin(42.*t+key)

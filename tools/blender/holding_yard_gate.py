@@ -5,11 +5,11 @@ import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
 from holding_yard_hurdle import stake, weaver
 from holding_yard_hinge import hinge
-from holding_yard_ties import STANDOFF, KEEPER, bight, lashing
+from holding_yard_ties import STANDOFF, KEEPER, bight, binding, lashing
 from holding_yard_joinery import dressed, through, pin, rind
 from aperture_craft import basis, colour, noise, ramp, section, sin, cos
 from holding_yard_forms import (UP, X, Y, OAK, PALE, RIND,
-                                foot, lump, rectangle, rod, stem, wrap)
+                                foot, lump, rectangle, rod, stem)
 
 
 def gatepost(g, base, tip, key):
@@ -156,12 +156,15 @@ def gate(ground, boxes):
             through(g, p, level, j in (0, 3), key+j+143)
             for end in (.099, 1.693):
                 # Peg first, then cover the driven end with the strap.
-                recess = -.043 if end == .099 and j in (0, 3) else -.054
-                pin(g, p(end, level, recess), p(end, level, .054), .011, key+j)
+                recess = -.0465 if end == .099 and j in (0, 3) else -.054
+                # Cut covered pegs flush before fitting the diagonal.
+                covered = (end == .099 and j == 0) or (end == 1.693 and j == 3)
+                pin(g, p(end, level, recess), p(end, level, .039 if covered else .054),
+                    .011, key+j)
         dressed(g, p(.077, .085, .069), p(1.703, .953, .069), .085, .053,
                key+13, udir=UP, cuts=(41, 7, 6), tint=OAK*.683, weather=.41,
                outside=True, knot=True, wander=.0019)
-        for end, level in ((.107, .103), (1.682, .94)):
+        for end, level in ((.103, .091), (1.674, .948)):
             pin(g, p(end, level, .03), p(end, level, .103), .0127, key)
         for j, level in enumerate((.121, .919)):
             hinge(iron, g, pivot+UP*level, sign, along, out, key+22*j, j == 0)
@@ -271,14 +274,16 @@ def hurdle(g, ground, start, end, height, rng, key, near):
         top = base+(.927*height+.065)*UP+.024*side
         stake(g, base, top, .029, .022, PALE*.61, 753)
         for h in (.163, .442):
-            wrap(g, post[2]+.027*axis+h*UP, UP, .081, .079, 3.,
-                 .005, .032, PALE*.41, 31, True)
+            binding(g, post[2]+.027*axis+h*UP, 3, 31)
     if near:
         for j in (0, count):
             if j == terminal:
                 continue
-            knot = post[j]+lean[j]*side*.85+UP*(height*.85+.064)
-            wrap(g, knot, UP, .061, .06, 2., .0047, .029, PALE*.56, key+j, True)
+            # Keep opposing panel ties at separate levels. Follow the
+            # local lean so the turns stay around the end stave.
+            level = .85 if j else .56
+            knot = post[j]+lean[j]*side*level+UP*(height*level+.064)
+            binding(g, knot, 2, key+j)
 
 
 def fence(ground, boxes):

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
 import holding_charts
 from holding_yard_gate import gate, fence, opening
+from holding_yard_surface import CORD
 from holding_ground import Ground
 from holding_loam import finish
 from holding_yard_check import array, check, geometry, routes, seated
@@ -79,15 +80,55 @@ def cut_depth(rail, stile, direction):
     return max(depth)
 
 
-def fitted_stock(parts, sign, turn):
-    """Test the actual upright faces, omitting the tongues buried in the joints."""
+def unfolded(parts):
+    """No two non-adjacent triangles of a physical piece can cross."""
     stock = []
-    for p, f in parts[:25]:
+    for p, f in parts:
         bvh = BVHTree.FromPolygons(p.tolist(), f.tolist(), all_triangles=True)
         i, j = np.asarray(bvh.overlap(bvh), np.int32).reshape(-1, 2).T
         adjacent = (f[i, None, :] == f[j, :, None]).any((1, 2))
-        check(not ((i < j) & ~adjacent).any(), 'Folded cut surface')
+        check(not ((i < j) & ~adjacent).any(), f'Folded surface near {p[0]}')
         stock.append(bvh)
+    return stock
+
+
+def panel_ties(obj, part):
+    """No turns or tails can pass through a neighbouring panel tie."""
+    p, f = part
+    attr = obj.data.attributes['holding_surface']
+    cord = array(attr.data, 'vector', 3)[:, 2] == CORD
+    knots = [tree(piece) for piece in islands((p, f[cord[f[:, 0]]]))]
+    check(len(knots) == 16, 'Missing hurdle turn or frayed apart')
+    for i, knot in enumerate(knots):
+        check(not any(knot.overlap(other) for other in knots[:i]),
+              'Panel bindings run through one another')
+
+
+def fixed_fittings(posts, pins, ties, hurdles):
+    """The last hurdle and post share a lashing supported over its peg."""
+    stakes = unfolded(islands(posts))
+    fixed = unfolded(pins)
+    cords = unfolded(islands(ties))
+    rods = unfolded(islands(hurdles))
+    check(len(stakes) == 10 and len(cords) == 52, 'Changed post assembly')
+    for i in (0, 1):
+        upright, *rind, peg = stakes[5*i:5*i+5]
+        check(all(t.overlap(upright) for t in [peg, *rind]), 'Detached peg or rind')
+        turns, frap, *ends = cords[26*i:26*i+10]
+        check(turns.overlap(upright) and turns.overlap(peg) and frap.overlap(turns)
+              and any(turns.overlap(rod) for rod in rods), 'Loose hurdle binding')
+        for tail, *fray in (ends[:4], ends[4:]):
+            check(frap.overlap(tail) and all(tail.overlap(t) for t in fray),
+                  'Detached cord end')
+    print('Fixed solids checked', len(stakes)+len(fixed)+len(cords)+len(rods))
+
+
+def fitted_stock(parts, sign, turn):
+    """Test the actual upright faces, omitting the tongues buried in the joints."""
+    stock = unfolded(parts)
+    for i, post, pin in ((23, 0, 5), (24, 1, 21)):
+        check(stock[i].overlap(stock[post]) and stock[i].overlap(stock[22])
+              and not stock[i].overlap(stock[pin]), 'Misplaced brace peg')
     along = np.r_[rotated([.0, -sign], -turn), .0]
     depths = []
     for i in (2, 7, 12, 17):
@@ -162,6 +203,7 @@ def sweep(ground, parts, meta):
     posts, iron, ties, south, north, hurdles = parts
     pins = list(islands(iron))
     check(len(pins) == 8, 'Missing fixed pins')
+    fixed_fittings(posts, pins, ties, hurdles)
     stock = tree(posts)
     # Ignore only loose packing at grade for the open passage.
     all_points = np.vstack([p for p, _ in parts])
@@ -221,6 +263,7 @@ def main():
     check(len(boxes) == 2, 'Retain only the fixed gateposts in the static barriers')
     groups += fence(ground, boxes)[:1]
     parts = [geometry(obj) for obj in groups]
+    panel_ties(groups[-1], parts[-1])
     routes(boxes)
     leaves = opening(ground)['leaves']
     check([o.name for o in groups[3:5]] == [item['part'] for item in leaves], 'Leaf names')

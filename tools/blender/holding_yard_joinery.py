@@ -154,6 +154,10 @@ def rind(g, xyz, t, outline, key):
         raised = noise(across*3.65+.31*sin(6.*along+key), along*2.57, key+i+481)
         h = (.0056+.0034*raised+.0019*cos(across*6.97+key))*tear
         h -= .0037*(1.-tear)+.004*ramp(abs(across)+.19*raised, .684, 1.03)
+        # Both ends return below the surviving surface. Keep the final
+        # section parallel-sided so the hidden cap stays inside the rind.
+        face[[0, -1], :, 0] = face[[0, -1], :, 0].min(axis=1)[:, None]
+        h[[0, -1]] = -.004
         surface = face.copy()
         surface[..., 0] += h
         back = face[:, ::-1].copy()
