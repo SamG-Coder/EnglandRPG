@@ -5,9 +5,12 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { detailElder } from './holding_leaflets.mjs'
 
-const [treegen, destination] = process.argv.slice(2)
-if (!treegen || !destination) throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION')
+const [treegen, destination, comparison] = process.argv.slice(2)
+if (!treegen || !destination || (comparison && comparison !== '--original-elders') || process.argv.length > 5) {
+  throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION [--original-elders]')
+}
 const source = relative => import(pathToFileURL(resolve(treegen, relative)).href)
 const { createTree, presets } = await source('src/index.js')
 const { enginePack } = await source('editor/engine-pack.js')
@@ -68,9 +71,10 @@ for (const [id, species, seed, height, radius, leafSize, branches, forks, densit
   const tree = createTree(recipe)
   try {
     tree.bounds.copy(visibleBounds(tree))
-    const pack = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
-    const sha256 = createHash('sha256').update(pack).digest('hex')
+    const raw = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
+    const sha256 = createHash('sha256').update(raw).digest('hex')
     const item = {id, recipe, sha256, bounds: tree.bounds, stats: tree.stats}
+    const pack = comparison === '--original-elders' ? raw : detailElder(item, raw)
     plants.push(item)
     writeFileSync(join(output, id + '.treegen'), pack)
     console.log(id, tree.stats.triangles, tree.stats.leaves, tree.bounds.max.y.toFixed(2))
