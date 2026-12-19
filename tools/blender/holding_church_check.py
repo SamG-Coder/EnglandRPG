@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bench
+import holding
 import holding_buildings
 import holding_routes
 import holding_church as church
@@ -48,14 +49,16 @@ def check_route(scene,ground,barriers,variant):
                 require(block is None,f"{block} at {a} to {b}, {r:.3f}, {z:.3f}")
                 counts["clear movement rays"]+=1
 
-    # The renderer samples these exact cuts in world space. Test every
-    # candidate, including those outside the static ten, through real stone.
+    # Check real stone and the exact sets delivered to the two eye zones.
     choices=church.all_apertures(variant)
-    selected=church.apertures(variant=variant)
-    ranked=church.apertures(eye=CHURCH,variant=variant)
     require(len(choices)==(21 if variant=='apse' else 23),"unexpected opening count")
-    require(len(selected)==len(ranked)==10 and all(x in choices for x in selected+ranked),
-            "invalid portal selection")
+    require(len(set(map(tuple,choices)))==len(choices)<=24,"duplicate or excess openings")
+    if variant=='apse':
+        site={}
+        holding.exposure(site,('church',),ground)
+        rooms=site['interiors']
+        require(len(rooms)==2 and all(r['openings']==choices for r in rooms),
+                "both church zones need the complete, ordered physical openings")
     for record in choices:
         cx,cy,cz,hx,hy,hz=record
         centre=np.array([cx,cy,cz])

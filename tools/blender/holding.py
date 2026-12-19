@@ -118,10 +118,13 @@ def exposure(site, layers, ground):
     if 'church' in layers:
         import holding_church
         from holding_routes import CHURCH, CHURCH_YAW, church_xy
+        # A ray from the nave can hit the choir or a surface illuminated
+        # through the high west lights. Let the receiver weight every cut.
+        lights = holding_church.all_apertures()
         for u,v,w,d in ((-4.,-.18,7.94,6.84),(7.73,0.,5.69,3.22)):
             x,y=church_xy(u,v)
             center = [float(x), float(y), CHURCH[2]+2.78]
-            room(center,[w,d,3.15],4.8,holding_church.apertures(center),CHURCH_YAW)
+            room(center,[w,d,3.15],4.8,lights,CHURCH_YAW)
     if 'oven' in layers:
         from holding_oven_ground import SITES
         x,y,z = SITES[ground.oven_trial]
@@ -219,13 +222,18 @@ def main():
         terrain = holding_wolds.Hills(ground)
     frontage = {'waysides','green'}.issubset(args.layers) and args.waysides
     grazing = frontage and args.grazing > 0
-    if grazing:
+    wet_bank = {'pond','fields'}.issubset(args.layers)
+    if grazing or wet_bank:
         import holding_grazing
-        # The habitat search uses the existing sward. Only the exported
-        # material receives the scuff beside the optional stack.
+        # Keep local surface finishes out of the habitat search.
         if terrain is ground:
             terrain = holding_grazing.material_view(ground)
+    if grazing:
         rick = holding_grazing.scuff(terrain)
+    if wet_bank:
+        import holding_pond_edge
+        holding_pond_edge.stain(terrain)
+        holding_pond_edge.make(ground)
     terrain.make()
     patches = {}
     if 'fields' in args.layers and args.patches:
