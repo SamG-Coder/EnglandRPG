@@ -36,7 +36,73 @@ fn luminance(a: &Samples, i: usize) -> f64 {
     pigment.dot(Vec3::new(0.2126, 0.7152, 0.0722)) as f64
 }
 
+// Keep the same jitter and geometry, then rotate the eye by 1/4 of one
+// display pixel. Measure only hits that stay on the same roof material.
+fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
+    let ground = r.world.ground_tail;
+    let surfaces = r.world.surface_tail;
+    assert!(surfaces > ground);
+    base.camera = Camera::new(
+        Vec3::new(3.394, 7.688, 0.721),
+        Vec3::new(-5.76, 4.534, 2.364),
+        63.,
+    )?;
+    let mut turn = base.clone();
+    let angle = 0.5 * (0.5 * base.camera.fov.to_radians()).tan() / r.film.output[0] as f32;
+    turn.camera.forward = Quat::from_rotation_z(angle) * base.camera.forward;
+    r.world.surface_tail = 0.;
+    let raw = capture(r, base.clone(), ground)?;
+    let raw_step = capture(r, turn.clone(), ground)?;
+    r.world.surface_tail = surfaces;
+    let filtered = capture(r, base, ground)?;
+    let filtered_step = capture(r, turn, ground)?;
+    let mut count = 0;
+    let mut shift = [0.; 2];
+    let mut energy = [0.; 2];
+    let mut tilt = [0.; 2];
+    for (i, hit) in raw.id.iter().enumerate() {
+        let tag = hit.z & 65535;
+        if tag == 0 || (raw_step.id[i].z & 65535) != tag {
+            continue;
+        }
+        // Additional tree and meadow instances follow the authored parts.
+        let Some(part) = scene.parts.get(tag as usize - 1) else {
+            continue;
+        };
+        let name = &part.name;
+        if !(name.ends_with("| Laid straw") || name.ends_with("| Cut straw")) {
+            continue;
+        }
+        for (k, (a, b)) in [(&raw, &raw_step), (&filtered, &filtered_step)]
+            .into_iter()
+            .enumerate()
+        {
+            assert_eq!(a.id[i].z & 65535, tag);
+            assert_eq!(b.id[i].z & 65535, tag);
+            assert_eq!(raw.depth[i].w, a.depth[i].w);
+            assert_eq!(raw_step.depth[i].w, b.depth[i].w);
+            let y = luminance(a, i);
+            shift[k] += (luminance(b, i) - y).powi(2);
+            tilt[k] += (b.depth[i].truncate() - a.depth[i].truncate()).length_squared() as f64;
+            energy[k] += y;
+        }
+        count += 1;
+    }
+    assert!(count > 5000 && energy[0] > 0.);
+    let rms = shift.map(|e| 100. * (e * count as f64).sqrt() / energy[0]);
+    let normal = tilt.map(|e| (e / count as f64).sqrt());
+    let gain = energy[1] / energy[0];
+    println!(
+        "Thatch {count} stable hits. Quarter pixel luma RMS {rms:.3?}% and normal RMS {normal:.4?}, mean gain {gain:.4}"
+    );
+    assert!(rms[1] < 0.68 * rms[0], "lost straw filtering");
+    assert!(normal[1] < normal[0], "lost normal filtering");
+    assert!((0.94..1.06).contains(&gain), "changed mean straw colour");
+    Ok(())
+}
+
 pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
+    compare_thatch(r, scene, base.clone())?;
     let table = r.world.ground_tail;
     assert!(table > 0.);
     base.camera = Camera::new(

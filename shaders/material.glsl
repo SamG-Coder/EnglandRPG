@@ -139,6 +139,8 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
         Coating tile;
         if(eyeRay && uv.z==0. && uv.w<0. && frame.daylight.x>0.)
             tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
+        else if(eyeRay && !groove && uv.z>0. && uv.w==0. && frame.daylight.z>0.)
+            tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
         rho=min(vec3(1.),rho*tile.colour);
         roughness*=tile.roughness;

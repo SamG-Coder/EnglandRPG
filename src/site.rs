@@ -11,6 +11,10 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
+// Two consecutive vec4s per rectangular aperture in shaders/frame.glsl.
+const MAX_OPENINGS: usize = 24;
+pub const WINDOW_WORDS: usize = MAX_OPENINGS * 2;
+
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
 pub const VERTEX_BUDGET: usize = 25_000_000;
@@ -107,7 +111,7 @@ impl Interior {
         (self.stops + extra) * t * t * (3. - 2. * t)
     }
 
-    pub fn apertures(&self, out: &mut [glam::Vec4; 20]) -> usize {
+    pub fn apertures(&self, out: &mut [glam::Vec4; WINDOW_WORDS]) -> usize {
         for (&[x, y, z, dx, dy, h], pair) in self.openings.iter().zip(out.chunks_exact_mut(2)) {
             let width = dx.hypot(dy);
             pair[0] = glam::Vec4::new(x, y, z, h);
@@ -150,7 +154,7 @@ impl Site {
                         && (0.0..=10.).contains(&r.stops)
                         && r.ends.iter().all(|v| (0.0..=10. - r.stops).contains(v))
                         && r.half.iter().all(|v| (0.01..=100.).contains(v))
-                        && r.openings.len() <= 10
+                        && r.openings.len() <= MAX_OPENINGS
                         && r.openings.iter().all(|v| {
                             v.iter().all(|s| s.is_finite() && s.abs() <= 10000.)
                                 && (0.01..=50.).contains(&v[3].hypot(v[4]))
@@ -379,14 +383,18 @@ mod tests {
             openings: vec![[0., -1., 2., 0.3, 0.4, 0.7]],
         });
         assert!(s.validate().is_ok());
-        let mut out = [glam::Vec4::ZERO; 20];
+        let mut out = [glam::Vec4::ZERO; WINDOW_WORDS];
         assert_eq!(s.interiors[0].apertures(&mut out), 1);
         assert_eq!(out[0].w, 0.7);
         assert_eq!(out[1].z, 2.);
         assert_eq!(out[1].w, 1.4);
         s.interiors[0]
             .openings
-            .resize(11, [0., -1., 2., 0.3, 0.4, 0.7]);
+            .resize(MAX_OPENINGS, [0., -1., 2., 0.3, 0.4, 0.7]);
+        assert!(s.validate().is_ok());
+        assert_eq!(s.interiors[0].apertures(&mut out), MAX_OPENINGS);
+        assert_eq!(out[WINDOW_WORDS - 1].w, 1.4);
+        s.interiors[0].openings.push([0., -1., 2., 0.3, 0.4, 0.7]);
         assert!(s.validate().is_err());
         s.interiors[0].openings = vec![[0., 0., 1., 0., 0., 1.]];
         assert!(s.validate().is_err());

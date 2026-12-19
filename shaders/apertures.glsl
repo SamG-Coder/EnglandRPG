@@ -9,9 +9,8 @@ struct Openings {
 float windowWeight(int j, vec3 p, vec3 n) {
     vec4 mid=frame.windows[2*j], edge=frame.windows[2*j+1];
     vec3 d=mid.xyz-p;
-    float height=mid.w, width=1./edge.z;
     float projected=abs(dot(d.xy,vec2(-edge.y,edge.x)))*edge.z;
-    float r2=width*width+height*height;
+    float r2=dot(edge.xy,edge.xy)+mid.w*mid.w;
     float front=max(0.,dot(d,n)+.55*sqrt(r2));
     float d2=dot(d,d)+.27*r2;
     return edge.w*projected*front/(d2*d2);
@@ -46,13 +45,16 @@ float windowDensity(vec3 p, vec3 n, Openings g, vec3 d, float fallback) {
         vec4 mid=frame.windows[2*j],edge=frame.windows[2*j+1];
         vec2 axis=edge.xy*edge.z, perp=vec2(-axis.y,axis.x);
         float side=dot(d.xy,perp);
-        if(abs(side)<1.e-8)continue;
+        float span=abs(side);
         vec3 gap=mid.xyz-p;
-        float t=dot(gap.xy,perp)/side;
-        if(t<=0.)continue;
-        vec3 off=d*t-gap;
-        if(abs(off.z)<=mid.w && abs(dot(off.xy,axis))*edge.z<=1.)
-            sum+=windowWeight(j,p,n)*(t*t)/(abs(side)*edge.w);
+        float travel=dot(gap.xy,perp);
+        if(span<1.e-8 || travel*side<=0.)continue;
+        // Multiply the plane hit and both extents by the same |side|.
+        // Only a rectangle containing the hit needs a distance or PDF.
+        vec3 off=d*travel-gap*side;
+        if(abs(off.z)>mid.w*span || abs(dot(off.xy,axis))*edge.z>span)continue;
+        float t=travel/side;
+        sum+=windowWeight(j,p,n)*(t*t)/(span*edge.w);
     }
     return mix(fallback,sum/g.total,g.rate);
 }

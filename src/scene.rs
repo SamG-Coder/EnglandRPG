@@ -6,6 +6,8 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path};
 
 pub(crate) mod ground_mips;
+mod surface_mips;
+pub(crate) mod surface_table;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]

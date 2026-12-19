@@ -68,7 +68,7 @@ struct Frame {
     daylight: Vec4,
     climate: Vec4,
     fires: [Vec4; 8],
-    windows: [Vec4; 20],
+    windows: [Vec4; crate::site::WINDOW_WORDS],
     legend: UVec4,
     weather: Vec4,
 }
@@ -793,7 +793,7 @@ impl Renderer {
             .iter()
             .map(|zone| zone.adjustment(self.camera.eye))
             .fold(0., f32::max);
-        let mut windows = [Vec4::ZERO; 20];
+        let mut windows = [Vec4::ZERO; crate::site::WINDOW_WORDS];
         let openings = self
             .interiors
             .iter()
@@ -859,7 +859,11 @@ impl Renderer {
                     0.
                 },
                 f.output[0] as f32,
-                0.,
+                if s.temporal {
+                    self.world.surface_tail
+                } else {
+                    0.
+                },
                 if self.outdoor {
                     light[3].x / 18000.
                 } else {

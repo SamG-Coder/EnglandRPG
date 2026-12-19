@@ -295,6 +295,7 @@ pub struct World {
     pub indices: Buffer,
     pub maps: Buffer,
     pub ground_tail: f32,
+    pub surface_tail: f32,
     pub prefix_offsets: Vec<u32>,
     pub report: serde_json::Value,
     /// Commands actually recorded at this pose, excluding the initial build.
@@ -396,6 +397,9 @@ impl World {
             0.
         };
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
+        let (surface_tail, filtered_surfaces, surface_bytes) =
+            crate::scene::surface_table::append(s, &mut tables)?;
+        crate::load_mark("filtered surface maps");
         let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
         drop(tables);
         let stems = meadow::stems(s);
@@ -548,6 +552,7 @@ impl World {
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
             "coverage_table_bytes":prefix_bytes,
             "ground_table_bytes":ground_bytes,
+            "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
@@ -572,6 +577,7 @@ impl World {
             indices,
             maps,
             ground_tail,
+            surface_tail,
             prefix_offsets,
             report,
             updates: [0; 2],
