@@ -368,6 +368,45 @@ impl Footing {
                 .all(|b| b.separation(p).length_squared() >= RADIUS * RADIUS)
     }
 
+    /// A guided interaction checks many small steps in the same area.
+    /// Cull once around its pivot. Check the moving obstacles afresh
+    /// for each step, using the same swept disk as ordinary travel.
+    pub fn nearby(&self, pivot: Vec2, reach: f32) -> impl Fn(Vec2, Vec2, &[Obstacle]) -> bool {
+        let radius = (reach + CLEARANCE).powi(2);
+        let fixed: Vec<Rect> = self
+            .blocks
+            .iter()
+            .copied()
+            .filter(|b| b.separation(pivot).length_squared() <= radius)
+            .collect();
+        let area = self.floor.bounds;
+        move |p, q, moving| {
+            for at in [p, q] {
+                if at.distance_squared(pivot) > reach * reach
+                    || at.cmplt(area.lo + RADIUS).any()
+                    || at.cmpgt(area.hi - RADIUS).any()
+                    || fixed
+                        .iter()
+                        .any(|b| b.separation(at).length_squared() < RADIUS * RADIUS)
+                    || moving.iter().any(|b| b.distance(at) < RADIUS)
+                {
+                    return false;
+                }
+            }
+            let mut hit = Contact {
+                fraction: 1.,
+                normal: Vec2::ZERO,
+            };
+            for b in &fixed {
+                b.sweep(p, q - p, &mut hit);
+            }
+            for b in moving {
+                b.sweep(p, q - p, &mut hit);
+            }
+            hit.fraction == 1.
+        }
+    }
+
     /// Separating axes for a level, two-handed load against the same
     /// solids as the walker. Only the source and receiving boards admit
     /// overlap, and only while the base is above their working surfaces.

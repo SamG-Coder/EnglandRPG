@@ -4,7 +4,7 @@ use super::*;
 use crate::dlss::Mode;
 use std::path::Path;
 
-pub(crate) const VILLAGE_FRAMES: u32 = 690;
+pub(crate) const VILLAGE_FRAMES: u32 = 794;
 
 impl Live {
     fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
@@ -65,14 +65,15 @@ impl Live {
             (139, K::Digit3, "dough"),
             (181, K::KeyX, "lift"),
             (241, K::Digit4, "carried"),
-            (252, K::KeyR, "reset"),
+            (345, K::KeyX, "returned"),
+            (356, K::KeyR, "reset"),
         ];
         if self.gate.is_some() {
             checks.extend([
-                (274, K::F8, "gate"),
-                (372, K::KeyX, "swing"),
-                (480, K::KeyP, "closed"),
-                (578, K::KeyX, "opening"),
+                (378, K::F8, "gate"),
+                (476, K::KeyX, "swing"),
+                (584, K::KeyP, "closed"),
+                (682, K::KeyX, "opening"),
                 (VILLAGE_FRAMES, K::Digit2, "open"),
             ]);
         }
@@ -109,7 +110,7 @@ impl Live {
                 ensure!(self.renderer.camera == expected, "failed to walk at {name}");
             }
             let job = self.errand.as_ref().unwrap();
-            if key == K::Digit3 {
+            if key == K::Digit3 || name == "returned" {
                 ensure!(
                     job.hint(self.renderer.camera).starts_with('X'),
                     "cannot lift"
@@ -125,7 +126,7 @@ impl Live {
                         && gate.open() == !matches!(name, "swing" | "closed" | "opening"),
                     "wrong gate position at {name}"
                 );
-                if end >= 274 {
+                if end >= 378 {
                     let prompt = gate.hint(self.renderer.camera, false);
                     let expected = match name {
                         "gate" | "open" => "X   Close the south",

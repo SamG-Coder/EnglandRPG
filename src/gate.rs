@@ -262,35 +262,28 @@ impl Gate {
     /// Check the approach and both sides of the entire swing against the
     /// active footing first. No clearance through a post, wall or other leaf
     /// is granted by pressing the interaction key.
-    fn admits(&self, mut action: Action, floor: &mut Footing) -> bool {
+    fn admits(&self, mut action: Action, floor: &Footing) -> bool {
         let leaf = &self.leaves[action.index];
-        let old = floor.moving[action.index];
-        let mut eye = action.start.eye;
-        let mut ok = true;
+        let mut moving = floor.moving.clone();
+        let mut eye = action.start.eye.truncate();
+        let reach = eye.distance(leaf.origin()).max(action.offset.length()) + 0.01;
+        let clear = floor.nearby(leaf.origin(), reach);
         // At most 11 mm of free-end travel at peak angular velocity.
         for j in 1..=720 {
             action.elapsed = (action.align + action.duration) * (j as f32 / 720.);
             let (q, pos, _) = action.sample(leaf);
-            floor.moving[action.index] = leaf.solid(q);
-            let next = floor.step(eye, (pos - eye.truncate()).extend(0.));
-            if !next.truncate().abs_diff_eq(pos, 0.0001) {
-                ok = false;
-                break;
+            moving[action.index] = leaf.solid(q);
+            if !clear(eye, pos, &moving) {
+                return false;
             }
-            eye = next;
+            eye = pos;
         }
-        floor.moving[action.index] = old;
-        ok
+        true
     }
 
     /// None means another nearby object may handle the key. A message
     /// reports rejection. The empty string signals a successful interaction.
-    pub fn interact(
-        &mut self,
-        c: Camera,
-        floor: &mut Footing,
-        loaded: bool,
-    ) -> Option<&'static str> {
+    pub fn interact(&mut self, c: Camera, floor: &Footing, loaded: bool) -> Option<&'static str> {
         if let Some(a) = self.action.take() {
             // Cancelling before the gate has turned must not change the next
             // available direction. Mid-travel the next press reverses it.

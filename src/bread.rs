@@ -106,7 +106,33 @@ pub fn verify_route(scene: &Scene, floor: &Footing) {
         step(&mut job, &mut camera, Vec3::ZERO);
     }
     assert!(matches!(job.stage, Stage::Carrying));
-    assert!(!job.interact(camera, floor));
+    // A shut gate is a reason to turn back. Carry the load away, return
+    // to the same table and leave the item available for a second lift.
+    let first = camera.eye;
+    for dir in [-1., 1.] {
+        for _ in 0..23 {
+            step(&mut job, &mut camera, Vec3::X * dir * 0.022);
+        }
+    }
+    assert!(camera.eye.abs_diff_eq(first, 0.0001));
+    assert!(job.hint(camera).contains("Put it back"));
+    assert!(job.interact(camera, floor));
+    for _ in 0..50 {
+        step(&mut job, &mut camera, Vec3::ZERO);
+    }
+    assert!(!job.busy() && matches!(job.stage, Stage::Waiting));
+    job.apply(&mut pose);
+    assert!(
+        job.item
+            .members
+            .iter()
+            .all(|&i| pose.transforms[i] == Mat4::IDENTITY)
+    );
+    assert!(job.interact(camera, floor));
+    for _ in 0..50 {
+        step(&mut job, &mut camera, Vec3::ZERO);
+    }
+    assert!(matches!(job.stage, Stage::Carrying));
     let mut length = 0.;
     let route = [
         [-5.973, 15.806],
@@ -197,10 +223,17 @@ impl Load {
 }
 
 #[derive(Clone, Copy, Debug)]
+enum Transfer {
+    Lift,
+    Return,
+    Deliver,
+}
+
+#[derive(Clone, Copy, Debug)]
 enum Stage {
     Waiting,
     Handling {
-        put_down: bool,
+        transfer: Transfer,
         elapsed: f32,
         from: Camera,
         load: Load,
@@ -272,6 +305,9 @@ impl Errand {
         match self.stage {
             Stage::Waiting if self.near(c, false) => "X   Lift the dough trough",
             Stage::Carrying if self.near(c, true) => "X   Set the dough on the oven board",
+            Stage::Carrying if self.near(c, false) => {
+                "Back away towards the door       X   Put it back"
+            }
             Stage::Carrying if self.obstructed => "Leave room for the trough",
             Stage::Carrying if c.eye.y > 12. => "Back away and turn towards the open door",
             Stage::Carrying if c.eye.x < 0. && c.eye.y > 1. => {
@@ -286,15 +322,17 @@ impl Errand {
     }
 
     pub fn interact(&mut self, c: Camera, floor: &Footing) -> bool {
-        let put_down = matches!(self.stage, Stage::Carrying);
-        if !(put_down || matches!(self.stage, Stage::Waiting)) || !self.near(c, put_down) {
-            return false;
-        }
+        let transfer = match self.stage {
+            Stage::Waiting if self.near(c, false) => Transfer::Lift,
+            Stage::Carrying if self.near(c, true) => Transfer::Deliver,
+            Stage::Carrying if self.near(c, false) => Transfer::Return,
+            _ => return false,
+        };
         // Resolve the last small alignment before lifting. Reject a reach
         // through a blocked corner even if both endpoints are clear.
         let mut prev = c.eye;
         for i in 1..=160 {
-            let (eye, load) = self.handling(floor, c, self.load, put_down, i as f32 / 160.);
+            let (eye, load) = self.handling(floor, c, self.load, transfer, i as f32 / 160.);
             let walk = floor.step(prev, eye.eye - prev);
             if !walk.abs_diff_eq(eye.eye, 0.0002) || !self.item.admits(floor, load) {
                 return false;
@@ -302,7 +340,7 @@ impl Errand {
             prev = walk;
         }
         self.stage = Stage::Handling {
-            put_down,
+            transfer,
             elapsed: 0.,
             from: c,
             load: self.load,
@@ -316,9 +354,11 @@ impl Errand {
         floor: &Footing,
         from: Camera,
         start: Load,
-        end: bool,
+        transfer: Transfer,
         t: f32,
     ) -> (Camera, Load) {
+        let end = matches!(transfer, Transfer::Deliver);
+        let put_down = !matches!(transfer, Transfer::Lift);
         let align = ease(t / 0.33);
         let extend = ease((t - 0.33) / 0.26);
         let vertical = ease((t - 0.59) / 0.41);
@@ -327,13 +367,15 @@ impl Errand {
         let eye = floor.step(xy.extend(0.), Vec3::ZERO);
         let mut camera = from;
         camera.eye = eye;
-        let along = if end {
+        let along = if put_down && align < 1. {
             rotate(start.along, Vec2::X, align)
         } else {
             Vec2::X
         };
         let swing = self.item.held(eye, along);
-        let base = if end {
+        let base = if put_down && t >= 1. {
+            top
+        } else if put_down {
             let over = swing.base.lerp(top.truncate().extend(swing.base.z), extend);
             over.lerp(top, vertical)
         } else {
@@ -350,25 +392,27 @@ impl Errand {
     pub fn advance(&mut self, floor: &Footing, old_eye: Vec3, c: &mut Camera, dt: f32) {
         match self.stage {
             Stage::Handling {
-                put_down,
+                transfer,
                 elapsed,
                 from,
                 load,
             } => {
                 let elapsed = elapsed + dt;
                 let t = (elapsed / 1.57).min(1.);
-                (*c, self.load) = self.handling(floor, from, load, put_down, t);
+                (*c, self.load) = self.handling(floor, from, load, transfer, t);
                 self.stage = if t < 1. {
                     Stage::Handling {
-                        put_down,
+                        transfer,
                         elapsed,
                         from,
                         load,
                     }
-                } else if put_down {
-                    Stage::Delivered
                 } else {
-                    Stage::Carrying
+                    match transfer {
+                        Transfer::Lift => Stage::Carrying,
+                        Transfer::Return => Stage::Waiting,
+                        Transfer::Deliver => Stage::Delivered,
+                    }
                 };
             }
             Stage::Carrying => {
