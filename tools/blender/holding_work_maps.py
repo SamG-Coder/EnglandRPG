@@ -8,7 +8,7 @@ import numpy as np
 
 from holding_build_maps import smooth
 
-FAMILY = {23:'lava', 24:'fleece', 25:'flax', 26:'meal', 29:'parchment', 30:'latten'}
+FAMILY = {23:'lava', 24:'fleece', 25:'flax', 26:'meal', 29:'parchment', 30:'latten', 32:'dough'}
 SPEC = {
     'lava':    (768,768, .378,.378, 2067, .91),
     'fleece':  (512,512, .162,.162, 1991, .95),
@@ -16,6 +16,7 @@ SPEC = {
     'meal':    (512,512, .072,.072, 1184, .96),
     'parchment':(512,1536,.116,.086,1308, .98),
     'latten':  (512,512, .108,.119, 4241, .95),
+    'dough':   (512,512, .116,.105, 1217, .99),
 }
 
 
@@ -105,5 +106,22 @@ def latten(f):
     return z,gain,.095*grain-.68*corrosion,.572+.094*grain+.066*score+.21*corrosion
 
 
+def dough(f):
+    """Knuckle lines in a moist skin, a few trapped bubbles and bran."""
+    skin=f(7,9)
+    slip=.041*skin+.012*f(15,14)
+    drag=f(28,9,slip)
+    grain=f(171,157)
+    dust=f(411)
+    bran=f.cuts(1132,.82,2.35)
+    gas=f.cuts(357,2.8,.81)
+    fold=smooth((.15-abs(drag))*7.)*smooth((.18-skin+.28*grain)*2.8)
+    flour=smooth((.55*dust+.65*grain+.455*drag-.36)*3.8)
+    z=(.00021*skin+.00013*drag+.000057*grain+.000044*dust-.00028*fold+
+       .00028*gas+.000073*bran+.000049*flour)
+    gain=1.+.074*skin+.054*grain+.083*drag+.192*flour-.49*bran-.117*fold
+    return z,gain,.296*bran-.097*flour,.719+.062*grain+.141*flour-.081*gas
+
+
 RECIPES = dict(lava=lava,fleece=fleece,flax=flax,meal=meal,
-               parchment=parchment,latten=latten)
+               parchment=parchment,latten=latten,dough=dough)
