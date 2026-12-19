@@ -17,8 +17,8 @@ echo    0    Original fruit placement with the elder
 echo    9    Exit
 echo.
 echo    WASD moves. Q and E fly, C switches between walking and flying in the room.
-echo    Tab locks or releases mouse look. Left drag looks around. F11 for fullscreen.
-echo    Wheel zooms, left Shift slows movement, R resets the view.
+echo    Click to look around. Tab releases or captures the mouse. F11 for fullscreen.
+echo    Wheel zooms, hold Shift to run, R resets the view.
 echo    Space pauses motion, P follows the camera route, O toggles power.
 echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
 echo    F compares filters, T shows history and motion, V shows light components.
