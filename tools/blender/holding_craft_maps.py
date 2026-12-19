@@ -11,12 +11,13 @@ import holding_work_maps as work
 
 PHI = 2*np.pi
 CLAY, GLAZE, WOOL, LINEN, EDGE, FRUIT, CHAR, BLADE, HIDE = range(11, 20)
+FADED_WOOL = 33
 # Numbers 1–10 are the cross-module codes in holding_yard_surface.
 FAMILY = {1:'timber', 2:'bark', 3:'endgrain', 4:'osier', 5:'iron', 6:'cord',
           7:'straw', 8:'earth', 9:'veins', 10:'chalk', CLAY:'clay', GLAZE:'glaze',
           WOOL:'wool', LINEN:'linen', EDGE:'edge', FRUIT:'fruit', CHAR:'char',
           BLADE:'blade', HIDE:'hide', 20:'pea', 21:'rosette', 22:'stubble',
-          27:'striped',28:'tabby',31:'extended'}
+          27:'striped',28:'tabby',31:'extended', FADED_WOOL:'faded_wool'}
 # Texel counts, physical repeat, generator seed and albedo retention.
 SPEC = {
     'bark':     (512,768, .348,.685, 431, .91),
@@ -30,6 +31,7 @@ SPEC = {
     'clay':     (512,512, .249,.249, 197, .96),
     'glaze':    (512,512, .224,.224, 267, .99),
     'wool':     (512,512, .080,.080, 956, .96),
+    'faded_wool':(512,512,.080,.080, 956, .96),
     'striped':  (512,512, .080,.080, 264, .96),
     'extended': (512,1024,.080,.080, 871, .96),
     'tabby':    (512,512, .080,.080, 608, .97),
@@ -181,9 +183,9 @@ def textile(f, name):
     # Walton AY 17/5. 1421 has 11 x 8–10 per cm, 1417 has 9 x 9–10,
     # 1420 has 13–14 x 13–14, and 1445 has 20 x 12. Keep integer
     # repeats in the weave, including a full four-thread run on 1421.
-    warp,weft = {'wool':(88,72),'striped':(72,76),'tabby':(108,108),
+    warp,weft = {'wool':(88,72),'faded_wool':(88,72),'striped':(72,76),'tabby':(108,108),
                  'extended':(72,136),'linen':(100,60)}[name]
-    twill = name=='wool'
+    twill = name in ('wool','faded_wool')
     linen = name=='linen'
     u = (f.u+.00191*f(7,8)+.00053*f(38,40))*warp
     v = (f.v+.00213*f(6,8)+.00057*f(42,39))*weft
@@ -203,6 +205,14 @@ def textile(f, name):
         # A green-blue warp and a softer pale weft catch the light in turn.
         warm += np.where(above,-.58,.43)
         gain *= np.where(above,.67,1.29)
+    if name=='faded_wool':
+        # Wear mixes neighbouring fibres. Follow the two yarns independently
+        # and retain every original course of the E1 sleeve and offcut.
+        yarn = np.where(above,f(warp,4),f(6,weft))
+        wear = f(12,13)
+        gain = 1.+.604*(gain-1.)+.074*yarn+.031*wear
+        warm = .588*warm+.069*yarn+.042*wear
+        z = .68*z+.000022*yarn+.000014*wear
     return z,gain,warm,.886+.084*nap+.048*under
 
 
@@ -247,6 +257,7 @@ RECIPES = dict(bark=bark,endgrain=endgrain,osier=osier,cord=cord,earth=earth,
                rosette=lambda f: veins(f,'rosette'),
                clay=lambda f: ceramic(f,False),glaze=lambda f: ceramic(f,True),
                wool=lambda f: textile(f,'wool'),linen=lambda f: textile(f,'linen'),
+               faded_wool=lambda f: textile(f,'faded_wool'),
                striped=lambda f: textile(f,'striped'),tabby=lambda f: textile(f,'tabby'),
                extended=lambda f: textile(f,'extended'),
                edge=edge,fruit=fruit,char=char,blade=blade,hide=hide,stubble=stubble)
