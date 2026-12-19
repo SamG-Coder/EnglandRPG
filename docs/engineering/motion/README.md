@@ -4,6 +4,14 @@
 
 **Phase 2B remains open.** This is one [BlenderCLI room](../grain/README.md) and a full [TreeGen elder](../elder/README.md), lit by a moving finite rectangle. White behind the tree is the emitter. The [plan](../../production/plan.md) reserves outdoor sun and sky, multiple lights, atmosphere and streaming for the next gate. The placed objects are under review.
 
+## The same walk from three positions
+
+Open any frame at its native size. The [route and capture settings](walk.md) give the precise times and controls.
+
+| [Approach](walk-16.png) | [Look down](walk-302.png) | [Step back](walk-533.png) |
+|---|---|---|
+| [![Tree and opening](walk-16.png)](walk-16.png) | [![Bowl and glaze](walk-302.png)](walk-302.png) | [![Shutter crossing the light](walk-533.png)](walk-533.png) |
+
 ## How to inspect a failure
 
 | Watch for | Reproduce and measure |

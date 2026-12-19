@@ -8,7 +8,9 @@ This is a local production repository. A research source, a test fixture and an 
 
 Open [Walk.cmd](Walk.cmd) or double-click `out\EnglandRPG.exe`. The guided [twelve-second walk](docs/engineering/motion/walk.md) approaches the shutter, looks down at the working board and steps back. The full [TreeGen elder](docs/engineering/elder/README.md) moves in the wind. Its shadows and indirect light change even when the tree leaves the picture. The [BlenderCLI opening](docs/engineering/grain/README.md) and the elder share the same scene and acceleration structures. The white area behind the branches is a finite test light.
 
-![Native frame of the moving shutter, tree and work surface](docs/engineering/combined/walk-47.png)
+![The opening from eye height, 0.27 seconds into the walk](docs/engineering/motion/walk-16.png)
+
+Follow [the bowl and jug at five seconds](docs/engineering/motion/walk-302.png), then [the shutter at nine seconds](docs/engineering/motion/walk-533.png). These are full-size 1920 × 1080 frames. The [recording instructions](docs/engineering/motion/walk.md) reproduce this pass. On the development machine the complete recording is in `out\EnglandRPG-Phase2B.mp4`.
 
 **Phase 2B remains open.** The native Rust/Vulkan build lets you walk at eye level inside a single controlled room. The floor follows the mesh and a swept circle keeps shoulders away from walls, furniture and the shutter's range of travel. There is also a free inspection camera. The wider settlement, character, quest and daylight cycle are future work. The room, vegetation and [Hard Orange jug](docs/engineering/jug/README.md) remain research objects.
 

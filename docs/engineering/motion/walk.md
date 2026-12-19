@@ -9,6 +9,18 @@ This [twelve-second route](../../../fixtures/aperture/walk.json) tests what the 
 | 7–10 | A step back clears the shutter as its dark face crosses the opening. The gap at the hinge stays bright. |
 | 10–12 | The eye returns to the opening view. Watch the handle and the edge of the foreground post as the shutter moves away. |
 
+## Look at the captured walk
+
+The 20 December recording uses the revised [board](../grain/seating.md) and V01 elder, one primary camera sample per pixel, depth 12, 16 primary light proposals and eight at the next hit. It uses coverage setting 4, level 5 opacity micromaps, temporal reconstruction, +1.65 stops and Reinhard display mapping. The build is v147 on the RTX 5080. The scene is silent. The bright white rectangle is visible through the shutter and has no sky detail.
+
+| Film frame | Time | Inspect at 1920 × 1080 |
+|---|---:|---|
+| [16](walk-16.png) | 0.267 s | The edge of the post, the leaf gaps and the handle against the light |
+| [302](walk-302.png) | 5.033 s | Contact under the bowl and jug and the texture along the knife |
+| [533](walk-533.png) | 8.883 s | The hinge, the advancing shadow and the last bright gaps |
+
+The PNGs match the renderer's RGB bytes on steps 76, 362 and 593, including the one-second lead-in. The local 12 s H.264 file `out\EnglandRPG-Phase2B.mp4` decoded through all 720 frames. The compressed copy loses fine detail. For these three frames, the 99th percentile of absolute channel differences against the native output was 10, 5 and 5 respectively on a scale of 0 to 255. Use the PNGs for single pixels and [linear captures](occlusion.md) for lighting measurements. This film advances the simulation in fixed steps. Its 60 fps playback rate does not measure interactive speed.
+
 ## Movement checks
 
 The [route generator](../../../tools/walk_route.py) and the [guided viewer](../../../src/tour.rs) evaluate the same 16 controls. Each row gives X and Y in metres, yaw and pitch in degrees, and shutter fraction. Positive yaw turns from +Y towards +X. A periodic uniform cubic B-spline gives a smooth join without duplicating the first frame. The light moves independently on a sinusoidal track. The breeze advances one second per second starting at 5.69 s. This brings the V01 crown close to the same deflection after one lap. Individual leaves have different flutter rates. Keep the wind clock advancing on subsequent laps.
@@ -37,7 +49,7 @@ This hidden test presents 800 frames. It drives the viewer's key state and actio
 
 On the RTX 5080 with the [revised board](../grain/seating.md) and elder, the camera and wind held still after frame 10. Frame 777 reached 768 accumulated samples. At frame 779 the 770-sample mean, converted independently on the CPU, agreed with every displayed colour channel within one 8-bit code. Moving right and turning together at frame 780 took control of the camera while the scene remained paused. The sample count returned to one. It advanced to two on the next hold. Both paused blackouts and the moving blackout had zero raw luminance and zero illuminated display pixels. The first frame after each power restoration was lit. Following the tour resumed camera and wind travel together.
 
-This is a functional check. The repeated GPU readbacks affect timing and the scripted keys do not test OS focus delivery.
+The test also exercises a complete press and release between frames and a same-size swapchain replacement. A short tap must still interrupt the tour. Replacing the swapchain at frame 779 with no new dimensions must preserve the settled light. The [viewer unit tests](../../../src/viewer.rs) separately check a drag that ends before the next draw and a tap while simulation time is stationary. Repeated GPU readbacks affect timing and the scripted keys do not test OS focus delivery.
 
 ## Repeat
 
