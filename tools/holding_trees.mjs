@@ -29,16 +29,37 @@ const entries = [
   ['thicket', 'Common Hawthorn', 2195, 2.94, 0.106, 0.195, 10, 5, 0.93, 0.121],
 ]
 const plants = []
+
+// Refined TreeGen leaves retain the original corners for LOD generation.
+// enginePack's visibleGeometry deliberately drops those loose anchors.
+// Write the dimensions of that exact visible level into both manifests.
+function visibleBounds(tree) {
+  const box = tree.bounds.clone().makeEmpty()
+  const point = box.min.clone()
+  for (const { geometry } of tree.children) {
+    const a = geometry.attributes.position
+    if (geometry.userData.refinedCards) {
+      for (const i of geometry.index.array) box.expandByPoint(point.fromBufferAttribute(a, i))
+    } else {
+      for (let i = 0; i < a.count; ++i) box.expandByPoint(point.fromBufferAttribute(a, i))
+    }
+  }
+  if (box.isEmpty() || !tree.bounds.containsBox(box)) throw Error('Invalid visible tree extent')
+  return box
+}
+
 for (const [id, species, seed, height, radius, leafSize, branches, forks, density, autumn] of entries) {
   if (!Object.hasOwn(presets, species)) throw Error('TreeGen does not contain ' + species)
   const recipe = {
     species, seed, height, radius, leafSize, branches, forks, density, autumn,
-    resolution: id === 'thicket' ? 128 : 256, heightMode: 'natural',
-    organDensity: 0, detail: 'balanced', trunkNoise: 0.125, leafTwist: 0.19,
+    resolution: 512, heightMode: 'natural',
+    organ: 'none', organDensity: 0, detail: 'closeup', trunkNoise: 0.125, leafTwist: 0.19,
+    ...(presets[species].shape === 'bloom' ? {tips: '#9ba44d'} : {}),
     leafCurl: 0.068, leafFold: 0.1, leafCup: 0.038,
   }
   const tree = createTree(recipe)
   try {
+    tree.bounds.copy(visibleBounds(tree))
     const pack = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
     const sha256 = createHash('sha256').update(pack).digest('hex')
     const item = {id, recipe, sha256, bounds: tree.bounds, stats: tree.stats}

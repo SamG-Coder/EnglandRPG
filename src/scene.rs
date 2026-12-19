@@ -106,8 +106,18 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     if data == [0] {
         return Ok(entries);
     }
-    let mut i = 0;
+    let mut i: usize = 0;
     while i < data.len() {
+        // Older exports pack records tightly. A larger site can align the
+        // next header to 16 words to keep its address exact in a float.
+        if data[i] == 0 && !i.is_multiple_of(16) {
+            let end = i.next_multiple_of(16);
+            ensure!(
+                end + 2 <= data.len() && data[i..end].iter().all(|&v| v == 0),
+                "invalid material padding"
+            );
+            i = end;
+        }
         ensure!(i + 2 <= data.len(), "map header");
         map_address(i)?;
         let (w, h) = (data[i] as usize, data[i + 1] as usize);
@@ -146,10 +156,15 @@ impl Scene {
             return crate::tree::studio(crate::tree::load(path)?);
         }
         let desc: Header = serde_json::from_slice(&fs::read(path).context("read scene header")?)?;
+        let limit = if desc.site.is_some() {
+            (1 << 24) - 1
+        } else {
+            8_000_000
+        };
         ensure!(
             desc.version == 1
-                && (3..=8_000_000).contains(&desc.vertices)
-                && (1..=8_000_000).contains(&desc.triangles),
+                && (3..=limit).contains(&desc.vertices)
+                && (1..=limit).contains(&desc.triangles),
             "bad scene version or counts"
         );
         let path = path.with_extension("bin");
@@ -366,6 +381,20 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aligned_map_headers_require_exact_zero_fill_between_records() {
+        let mut padded = vec![1, 1, 2, 3, 4];
+        padded.resize(16, 0);
+        assert!(map_entries(&padded).is_err());
+        padded.extend([1, 1, 4, 3, 2]);
+        assert_eq!(map_entries(&padded).unwrap(), BTreeSet::from([0, 16]));
+        padded[10] = 1;
+        assert!(map_entries(&padded).is_err());
+        padded[10] = 0;
+        padded.insert(5, 0);
+        assert!(map_entries(&padded).is_err());
+    }
+
     #[test]
     fn material_offsets_point_to_headers() {
         for header in [0, 786_434, 1_572_868, 11_010_054, 17_301_512, 18_223_114] {

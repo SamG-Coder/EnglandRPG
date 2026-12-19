@@ -83,7 +83,7 @@ impl Site {
             let mut source = tree::load(&name)
                 .with_context(|| format!("opening planted tree {}", name.display()))?;
             ensure!(
-                scene.vertices.len() + source.vertices.len() <= 12_000_000
+                scene.vertices.len() + source.vertices.len() < (1 << 24)
                     && (scene.indices.len() + source.indices.len()) / 3 < (1 << 24),
                 "site exceeds native geometry budget"
             );
@@ -91,13 +91,19 @@ impl Site {
             // Apply size to the mesh so every instance transform stays rigid.
             let placement =
                 Mat4::from_rotation_translation(Quat::from_rotation_z(p.angle), p.root.into());
-            let offset = *offsets.entry(&p.species).or_insert_with(|| {
+            let addresses = *offsets.entry(&p.species).or_insert_with(|| {
                 if scene.maps == [0] {
                     scene.maps.clear();
                 }
-                let base = scene.maps.len();
-                scene.maps.append(&mut source.maps);
-                base
+                // TGE1 has a bark and a leaf record. Pad both, even on a
+                // very large site where only every eighth word is exact.
+                let split = 2 + 3 * source.maps[0] as usize * source.maps[1] as usize;
+                [&source.maps[..split], &source.maps[split..]].map(|plane| {
+                    let first = scene.maps.len().next_multiple_of(16);
+                    scene.maps.resize(first, 0);
+                    scene.maps.extend_from_slice(plane);
+                    first
+                })
             });
             ensure!(
                 scene.maps.len() <= 128 * 1024 * 1024,
@@ -105,7 +111,7 @@ impl Site {
             );
             for v in &mut source.vertices {
                 v.position = (v.position.truncate() * p.scale).extend(v.position.w);
-                v.uv.z = map_address(v.uv.z as usize + offset)?;
+                v.uv.z = map_address(addresses[usize::from(v.uv.z > 0.)])?;
             }
             let base = scene.vertices.len() as u32;
             for part in &mut source.parts {
