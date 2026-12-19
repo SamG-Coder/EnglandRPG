@@ -17,6 +17,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[20]; // center xyz, half-height then half-edge xy, 1/length, full area
     uvec4 legend;     // displayed pixel width, height, top row, opacity
+    vec4 weather;     // fire time in seconds, independent of the breeze
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

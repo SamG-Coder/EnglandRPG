@@ -1,0 +1,106 @@
+#version 460
+#include "frame.glsl"
+#include "fire_grid.glsl"
+
+// Local model of a wood diffusion flame. Follow packets of fuel upwards
+// through successively finer eddies. Luminous soot lives on the mixing
+// surface, leaving gaps in the middle where there is too little air.
+uint coalHash(ivec3 i) {
+    uvec3 p=uvec3(i)*uvec3(0x9368e53du,0x59e74b43u,0xab23c1b5u);
+    uint x=p.x^p.y^p.z;
+    x^=x>>16u; x*=0x7feb352du; x^=x>>15u; x*=0x846ca68bu;
+    return x^(x>>16u);
+}
+float coal(ivec3 p) { return float(coalHash(p)>>8u)*(2./16777216.)-1.; }
+float curlNoise(vec3 p) {
+    ivec3 i=ivec3(floor(p));
+    vec3 f=fract(p);
+    f=f*f*(3.-2.*f);
+    vec4 a=vec4(coal(i),coal(i+ivec3(0,1,0)),coal(i+ivec3(0,0,1)),coal(i+ivec3(0,1,1)));
+    i.x++;
+    vec4 b=vec4(coal(i),coal(i+ivec3(0,1,0)),coal(i+ivec3(0,0,1)),coal(i+ivec3(0,1,1)));
+    vec4 h=mix(a,b,f.x);
+    return mix(mix(h.x,h.y,f.y),mix(h.z,h.w,f.y),f.z);
+}
+vec4 burning(vec3 p,vec4 fire) {
+    float z=p.z;
+    float edge=1.-smoothstep(.20,.244,max(abs(p.x),abs(p.y)));
+    edge*=smoothstep(-.036,-.012,z)*(1.-smoothstep(.58,.75,z));
+    if(edge<=0. || fire.w<=0.)return vec4(0.);
+    float t=frame.weather.x+dot(fire.xy,vec2(.85,.48));
+    float rise=sqrt(max(0.,.11+z))-.33166;
+    float stretched=1.13*rise;
+    vec3 a=vec3(p.xy*6.2,5.7*stretched-3.8*t);
+    vec2 drift=vec2(curlNoise(a),curlNoise(a.yzx+16.31));
+    float h=max(z,0.);
+    vec2 center=vec2(.095,-.048)*h+(.016+.23*h)*drift;
+    vec2 q=p.xy-center;
+    float lift=7.2*stretched-5.4*t;
+    vec3 b=vec3(q*13.8,lift)+vec3(18.8,-5.9,0.);
+    vec2 turns=vec2(curlNoise(b),curlNoise(b.zxy+3.78));
+    vec2 flow=q-(.008+min(h,.35)*.146)*turns;
+    vec3 c=vec3(flow*28.,2.57*lift+turns.x);
+    float cell=curlNoise(c);
+    float seam=curlNoise(c.yzx+7.43);
+    flow+=.013*vec2(seam,cell);
+    float eddies=curlNoise(b+vec3(6.1,7.7,13.4));
+    float soot=curlNoise(a+vec3(23.1,-4.67,41.7));
+    // Exposed seams along three irregular breaks in the fuel bed.
+    vec2 u=mat2(.81,-.586,.586,.81)*flow;
+    u.x+=.025*turns.y;
+    vec2 l=u+vec2(.012,.005);
+    vec2 r=u-vec2(.045,.068)+vec2(.24*u.y,.17*u.x);
+    vec2 s=u+vec2(.031,.082)-vec2(.18*u.y,.23*u.x);
+    l/=vec2(.118,.034);
+    r/=vec2(.076,.027);
+    s/=vec2(.092,.033);
+    float mixSurface=min(dot(l,l),min(.24+dot(r,r),.13+dot(s,s)));
+    float lean=.57*smoothstep(.091,.32,h);
+    float column=dot(flow*vec2(11.,14.),flow*vec2(11.,14.));
+    float supply=mix(mixSurface,column,lean);
+    float fuel=curlNoise(vec3(flow.xy*vec2(16.,14.),stretched*2.94-t*2.3));
+    float availability=curlNoise(vec3(flow*vec2(26.,21.),4.71*stretched-3.6*t));
+    float gas=.79-supply+.54*eddies+.38*soot+.16*cell+.12*seam+.83*fuel+.49*availability;
+    gas-=3.13*h+1.74*h*h;
+    float reaction=1.-smoothstep(.01,.25,abs(gas-.07));
+    float tip=smoothstep(-.045,.12,z);
+    float heat=clamp(.74+.25*cell+.34*eddies+.22*availability-1.79*h-.24*gas,0.,1.);
+    float veil=smoothstep(-.32,.28,gas)*(1.-smoothstep(.28,1.35,gas));
+    float glow=(reaction*reaction+.046*veil)*(.045+heat*heat);
+    float feed=smoothstep(-.03,.023+seam*.014,z);
+    float power=107.*glow*edge*feed*(1.-smoothstep(.29,.51,h));
+    vec3 warm=vec3(1.,.035+.151*heat*heat,.00033+.0081*heat*heat*heat);
+    float smoke=smoothstep(.14,.42,z)*smoothstep(-.6,.77,soot+.64*turns.x+.46*cell);
+    smoke*=1.-smoothstep(.018,.14+.052*seam,length(flow));
+    // Wispy grey particles above the flame. Scattering is an approximate
+    // local fill and stays out of the direct light proposal.
+    float sigma=edge*(.33*smoke+.28*reaction*tip);
+    return vec4(warm*power,sigma);
+}
+
+shared float masses[64];
+void main(){
+    uvec3 cell=gl_GlobalInvocationID;
+    uint base=(cell.z>>7u)*FIRE_WORDS;
+    vec4 fire=frame.fires[cell.z>>7u];
+    cell.z&=127u;
+    vec3 center=FIRE_MIN+(vec3(cell)+.5)*FIRE_DX;
+    vec4 e=burning(center,fire);
+    uvec2 paired=uvec2(packHalf2x16(e.rg),packHalf2x16(e.ba));
+    uint lane=gl_LocalInvocationIndex;
+    uint id=voxelID(cell);
+    float m=fuelWeight(hotGas(paired).rgb);
+    // A reproducible, non-decreasing CDF even for very dim trailing cells.
+    masses[lane]=m;
+    barrier();
+    if(lane==0u) {
+        float total=0.;
+        for(uint j=0u;j<64u;j++) {
+            total+=masses[j];
+            masses[j]=total;
+        }
+        furnace[base+FIRE_TILE+(id>>6u)]=uvec4(floatBitsToUint(total),0u,0u,0u);
+    }
+    barrier();
+    furnace[base+id]=uvec4(paired,floatBitsToUint(masses[lane]),0u);
+}

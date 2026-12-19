@@ -131,7 +131,7 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,fl
     vec2 motion=previousMotion(i,ray);
     if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
         reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
-    if(objects[h.objectID].flags.w!=0u)flags|=RIGID;
+    if((objects[h.objectID].flags.w&1u)!=0u)flags|=RIGID;
     uint tag=uint(h.objectID+1)|flags;
     hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(length(ray)),tag,
         packHalf2x16(vec2(roughness,spec)));
@@ -175,8 +175,8 @@ float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
 }
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
-vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec3 flame){
-    flame=vec3(0.);
+vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec4 flame){
+    flame=vec4(0.,0.,0.,1.);
     vec3 L=vec3(0),weight=vec3(1);
     vec3 share=vec3(0.);
     highlight=vec4(0.);
@@ -206,14 +206,14 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
                 highlight.rgb+=share*sky;
             }
             if(level==0){
-                if(frame.climate.y>0.)flame=fireSight(o,d,10000.);
+                if(!liveCamera && frame.climate.y>0.)flame=fireSight(o,d,10000.);
                 recordGuide(i,initial,vec4(0),vec4(0));
                 if(liveCamera)hitInfo[i]=uvec4(0);
             }
             break;
         }
         if(liveCamera && branch==0u && level==0u)firstHit=h;
-        if(level==0 && frame.climate.y>0.)flame=fireSight(o,d,h.t);
+        if(!liveCamera && level==0 && frame.climate.y>0.)flame=fireSight(o,d,h.t);
         if(level==1)highlight.w=h.t;
         Vertex a=verts[corner(h.tri,0)];
         bool entering;
@@ -260,6 +260,17 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             break;
         }
         vec3 pos=o+h.t*d;
+        // Hot charcoal can also be found by continuation rays. It is
+        // separate from the volume proposal. Composite the primary
+        // surface after denoising, preserving the very thin fissures.
+        if((level>0u || !liveCamera) && frame.climate.y>0.) {
+            uint kind=objects[h.objectID].flags.w>>1u;
+            if(kind!=0u) {
+                vec3 hot=weight*emberHeat(pos,kind);
+                L+=hot;
+                highlight.rgb+=share*hot;
+            }
+        }
         if(glass) {
             if(level==0)share=vec3(1.);
             float fromIOR=nesting>0?verts[media[nesting-1]].tex.w:(inside?a.tex.w:1.);
@@ -350,7 +361,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         // summing to one or less on leaves, and a float in [0,1] on glass.
         // The sentinel cannot alias those records.
         if(liveCamera && level==0u && unlit && roughness>.35 && s.spec<.03 &&
-           objects[h.objectID].flags.x==0u && objects[h.objectID].flags.w==0u)
+           objects[h.objectID].flags.x==0u && (objects[h.objectID].flags.w&1u)==0u)
             reflection[i].z=BELOW_PANEL;
         uint trials=unlit?0u:uint(samples);
         for(uint k=0;k<trials;k++){
@@ -453,7 +464,6 @@ void main(){
     if(liveCamera)reflection[i]=uvec4(0);
     branches=1u;
     vec4 components=vec4(0.);
-    vec3 emitted=vec3(0.);
     float totalDirect=0.;
     for(uint s=0;s<(liveCamera?1u:frame.film.w)*branches;s++){
         branch=liveCamera?s:0u;
@@ -465,10 +475,9 @@ void main(){
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
         vec4 highlight;
         float visible;
-        vec3 flame;
+        vec4 flame;
         vec3 l=radiance(i,liveCamera || frame.film.z+s==0u,frame.eye.xyz,d,highlight,visible,flame);
-        l+=flame;
-        emitted+=flame;
+        l=l*flame.a+flame.rgb;
         sum+=vec4(l,sq(luma(l)));
         if(liveCamera){
             totalDirect+=visible;
@@ -479,7 +488,7 @@ void main(){
         sum/=float(branches);
         // The moving flame is composited at this instant after the
         // spatial denoiser. Its reflected light still follows normal paths.
-        signalNow[i]=vec4(max(vec3(0.),sum.rgb-emitted/float(branches)),totalDirect/float(branches));
+        signalNow[i]=vec4(max(vec3(0.),sum.rgb),totalDirect/float(branches));
         glossy[i]=components/float(branches);
     }
     if(frame.film.z>0u){

@@ -1,0 +1,42 @@
+#version 460
+#include "frame.glsl"
+#include "fire_grid.glsl"
+
+float fraction(uint n) {
+    uint seed=(n^frame.config.y)*747796405u+2891336453u;
+    uint x=((seed>>((seed>>28u)+4u))^seed)*277803737u;
+    return float(((x>>22u)^x)>>8u)*(1./16777216.);
+}
+float prefix(uint i) { return uintBitsToFloat(furnace[i].z); }
+// Return the first interval whose right end is strictly greater than x.
+// Keep x local to that interval. Clamp one ulp below the next total
+// because the parent sum may have lost precision over empty space.
+uint selectMass(uint start,uint count,inout float x) {
+    float total=prefix(start+count-1u);
+    x=clamp(x,0.,uintBitsToFloat(max(1u,floatBitsToUint(total))-1u));
+    uint offset=0u;
+    for(uint n=count>>1u;n!=0u;n>>=1u) {
+        if(prefix(start+offset+n-1u)<=x)offset+=n;
+    }
+    if(offset!=0u)x-=prefix(start+offset-1u);
+    return offset;
+}
+void main() {
+    uint i=gl_WorkGroupID.x*64u+gl_LocalInvocationIndex;
+    uint base=gl_WorkGroupID.z*FIRE_WORDS;
+    uint dst=base+FIRE_TABLE+i;
+    float total=prefix(base+FIRE_PLANE+127u);
+    if(total<=0.) {
+        furnace[dst]=uvec4(0u);
+        return;
+    }
+    uint seed=i+FIRE_N*(gl_WorkGroupID.z+frame.mode.z*8u);
+    float x=(float(i)+fraction(seed))*(total/float(FIRE_N));
+    uint z=selectMass(base+FIRE_PLANE,128u,x);
+    uint tile=z*64u+selectMass(base+FIRE_TILE+z*64u,64u,x);
+    uint voxel=tile*64u+selectMass(base+tile*64u,64u,x);
+    vec3 e=hotGas(furnace[base+voxel].xy).rgb;
+    float cellVolume=FIRE_DX.x*FIRE_DX.y*FIRE_DX.z;
+    vec3 intensity=e*(total*cellVolume/max(1.e-20,fuelWeight(e)));
+    furnace[dst]=uvec4(voxel,floatBitsToUint(intensity));
+}

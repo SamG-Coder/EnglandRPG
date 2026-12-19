@@ -172,7 +172,7 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     // A narrow, partly hidden reflection can dominate the 16 panel
     // trials on a rounded edge. Use a second proposal for sharp glazes.
     bool glazed=frame.proposal.z>0. && s.transmit==0. && s.spec>0.030 &&
-                 co>0. && frame.mode.w!=5u && roughness<0.360 && objects[h.objectID].flags.w==0u;
+                 co>0. && frame.mode.w!=5u && roughness<0.360 && (objects[h.objectID].flags.w&1u)==0u;
     if(glazed)sum=vec3(float(N)*probeGloss(h,p,s,-dir,co,panel,normal,area,shift,float(N)));
     for(uint k=0u;k<N;k++) {
         vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);

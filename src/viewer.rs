@@ -21,6 +21,7 @@ struct Playback {
     phase: [f64; 3],
     tour: bool,
     wind: f64,
+    fire: f64,
     running: bool,
     follow: bool,
     last_guide: Option<scene::Camera>,
@@ -42,6 +43,7 @@ impl Playback {
             }),
             tour: o.tour,
             wind: f64::from(time.wind),
+            fire: f64::from(time.wind),
             running: o.animate,
             follow: o.walk,
             last_guide: None,
@@ -79,6 +81,7 @@ impl Playback {
             if self.breeze {
                 self.wind = (self.wind + f64::from(dt)) % 86400.;
             }
+            self.fire = (self.fire + f64::from(dt)) % 86400.;
         }
         if self.tour {
             return Time {
@@ -663,6 +666,9 @@ impl Live {
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
         let mut pose = scene.pose(time)?;
+        if scene.site.as_ref().is_some_and(|s| !s.fires.is_empty()) {
+            pose.fire = self.playback.fire as f32;
+        }
         if self.playback.follow {
             // Manual control freezes the route clock. Returning from the
             // same viewpoint is a normal step, even if P resumed playback.
@@ -1657,6 +1663,7 @@ mod tests {
         assert_eq!(halfway, Time::at(0.5));
         p.running = false;
         assert_eq!(p.advance(11.), halfway);
+        assert_eq!(p.fire, 2.);
         p.follow = false;
         p.breeze = false;
         p.light = false;
@@ -1676,6 +1683,22 @@ mod tests {
             }
         );
     }
+    #[test]
+    fn only_the_master_pause_stops_burning() {
+        let o = Options::parse(["a", "--walk"].map(str::to_string).into_iter()).unwrap();
+        let mut p = Playback::new(&o);
+        p.light = false;
+        p.breeze = false;
+        p.advance(1.5);
+        assert_eq!((p.wind, p.fire), (0., 1.5));
+        p.running = false;
+        p.advance(2.);
+        assert_eq!(p.fire, 1.5);
+        p.running = true;
+        p.advance(0.25);
+        assert_eq!((p.wind, p.fire), (0., 1.75));
+    }
+
     #[test]
     fn guide_loops_while_light_hinge_and_breeze_can_pause_independently() {
         let o = Options::parse(["opening", "--tour"].into_iter().map(str::to_owned)).unwrap();

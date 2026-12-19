@@ -4,6 +4,9 @@ fn main() {
     build_ngx();
     for name in [
         "trace",
+        "burn",
+        "fire_distribution",
+        "fire_samples",
         "sr_input",
         "sr_display",
         "resolve",
@@ -39,6 +42,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/radiance.glsl");
     println!("cargo:rerun-if-changed=shaders/daylight.glsl");
     println!("cargo:rerun-if-changed=shaders/hearth.glsl");
+    println!("cargo:rerun-if-changed=shaders/fire_grid.glsl");
     println!("cargo:rerun-if-changed=shaders/apertures.glsl");
     println!("cargo:rerun-if-changed=shaders/probes.glsl");
     println!("cargo:rerun-if-changed=shaders/material.glsl");

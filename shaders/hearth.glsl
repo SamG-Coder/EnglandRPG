@@ -1,94 +1,92 @@
-// A thin emitting volume over blackened billets. The same normalised
-// density is integrated along the camera segment and importance sampled
-// for light paths. Each wisp bends continuously as it rises.
-struct Tongue {
-    vec3 root;
-    float width, height;
-    vec2 lean;
-    float phase, intensity;
-};
-const int LOBES=7;
-const float FLAME_PI=3.14159265359;
+#include "fire_grid.glsl"
 
-Tongue tongue(vec4 fire,int k) {
-    float arm=float(k);
-    float t=frame.climate.x+fire.x*2.16+arm*3.6;
-    float a=sin(9.7*t+sin(6.83*t)), b=sin(13.2*t+1.24*cos(5.7*t));
-    float swell=sin(frame.climate.x*6.4+fire.y)+.57*b;
-    float rise=.21+.049*swell+.058*a;
-    if(k==0)rise+=.184;
-    if(k==3 || k==5)rise+=.079;
-    vec2 root=vec2(.097*cos(arm*2.55),.131*sin(arm*2.55));
-    if(k==0)root*=.15;
-    vec2 bend=vec2(.023+.047*b,-.012+.036*a)-.28*root;
-    float width=.041+.007*a;
-    float energy=fire.w*(1.+.087*swell+.06*a)/float(LOBES);
-    return Tongue(fire.xyz+vec3(root,-.028),width,rise,bend,9.31*t+.76*b,energy);
-}
-
-// For height fraction h use 3(1-h)^2. The horizontal cross section
-// has its own normalised quadratic profile, even at a moving pinch.
-vec3 sliceAt(Tongue f,float h) {
-    float turn=f.phase-h*9.83;
-    vec2 bend=h*(f.lean+vec2(.028*sin(turn),.022*cos(turn*1.27)));
-    bend+=.011*h*vec2(cos(2.31*turn),sin(2.86*turn));
-    float width=f.width*(1.-h)*(.88+.53*h+.22*sin(turn*1.8)+.095*cos(turn*3.17));
-    return vec3(bend,max(width,1.e-6));
-}
-vec3 flameColor(float h,float r2) {
-    float hot=(1.-smoothstep(.06,.76,h))*(1.-smoothstep(.09,.99,r2));
-    return vec3(1.,.042+.337*hot,.000065+.007*hot*hot);
-}
-
-vec3 flameIntegral(Tongue f,vec3 o,vec3 d,float lo,float hi) {
-    vec3 q=o-f.root;
-    if(abs(d.z)>1.e-6) {
-        float z0=-q.z/d.z,z1=(f.height-q.z)/d.z;
-        lo=max(lo,min(z0,z1));
-        hi=min(hi,max(z0,z1));
+// Incandescence belongs to physical chips and torn edges of the billets.
+// A skin of dark ash survives on cooler parts of their surfaces.
+vec3 emberHeat(vec3 pos,uint kind) {
+    if(kind==0u)return vec3(0.);
+    for(int i=0;i<int(frame.climate.y);i++) {
+        vec3 p=pos-frame.fires[i].xyz;
+        if(dot(p,p)>.32*.32)continue;
+        float t=frame.weather.x;
+        vec3 f=p*vec3(83.,91.,128.);
+        float crust=.43*sin(1.72*f.x+f.y)+.29*sin(f.z+1.98*f.y)+.24*sin(3.7*f.x+f.z-f.y)
+                    +.21*cos(6.17*f.y+3.57*f.z+f.x);
+        float light=.57+.25*sin(2.18*t+.83*f.x-.61*f.y)+.18*cos(3.72*t+.43*f.z+.42*f.y);
+        float heat=smoothstep(-.38,.88,crust+.55*light);
+        float pulse=(.54+light*.46)*frame.fires[i].w;
+        float flux=kind==1u?.06+.81*heat*heat:.62+1.98*heat;
+        return vec3(1.,.011+.038*heat+.019*float(kind==2u),.0016*heat)*flux*pulse;
     }
-    if(lo>=hi)return vec3(0.);
-    // Bound the curved axis by a straight cylinder with a small margin.
-    vec2 source=q.xy-q.z*f.lean/f.height;
-    vec2 axis=d.xy-d.z*f.lean/f.height;
-    float den=dot(axis,axis);
-    if(den>1.e-8) {
-        float mid=-dot(axis,source)/den;
-        vec2 closest=source+mid*axis;
-        float gap=.088*.088-dot(closest,closest);
-        if(gap<=0.)return vec3(0.);
-        float halfLen=sqrt(gap/den);
-        lo=max(lo,mid-halfLen);
-        hi=min(hi,mid+halfLen);
-    }
-    if(hi<=lo)return vec3(0.);
-    const int STEPS=52;
-    float stepSize=(hi-lo)/float(STEPS);
-    vec3 total=vec3(0.);
-    for(int j=0;j<STEPS;j++) {
-        vec3 p=q+(lo+stepSize*(float(j)+.5))*d;
-        float h=p.z/f.height;
-        if(h<0. || h>=1.)continue;
-        vec3 slice=sliceAt(f,h);
-        vec2 xy=(p.xy-slice.xy)/slice.z;
-        float r2=dot(xy,xy);
-        if(r2>=1.)continue;
-        float density=(1.-h)/slice.z;
-        total+=flameColor(h,r2)*((1.-r2)*density*density);
-    }
-    return total*(6.*stepSize*f.intensity/(FLAME_PI*f.height));
+    return vec3(0.);
 }
 
-vec3 fireSight(vec3 o,vec3 d,float extent) {
-    vec3 result=vec3(0.);
+// Fine eddies travel with the plume. Three successive shears rotate
+// small details across the lattice without changing volume. Use the
+// exact inverse on the sampled lights, so the PDF needs no correction.
+float sweepX(float y,float z,float t) {
+    return .0041*sin(94.*y+57.*z-31.*t+.81*sin(68.*z-32.*t))
+          +.0018*cos(187.*y-107.*z+67.*t);
+}
+float sweepY(float z,float x,float t) {
+    return .0043*cos(86.*x-52.*z+27.*t+.93*cos(69.*z-34.*t))
+          +.002*sin(170.*x+104.*z-64.*t);
+}
+float sweepZ(float x,float y,float t) {
+    return .0042*cos(93.*x+41.*y+7.*t)*sin(86.*y-54.*x-9.*t);
+}
+vec3 fuelCoordinates(vec3 p,float t) {
+    p.x+=sweepX(p.y,p.z,t);
+    p.y+=sweepY(p.z,p.x,t);
+    p.z+=sweepZ(p.x,p.y,t);
+    return p;
+}
+vec3 gasPosition(vec3 p,float t) {
+    p.z-=sweepZ(p.x,p.y,t);
+    p.y-=sweepY(p.z,p.x,t);
+    p.x-=sweepX(p.y,p.z,t);
+    return p;
+}
+
+vec4 gasAt(uint base,uvec3 p) {
+    return hotGas(furnace[base+voxelID(p)].xy);
+}
+vec4 fireSlice(uint base,uvec3 c,vec2 f) {
+    return mix(mix(gasAt(base,c),gasAt(base,c+uvec3(1,0,0)),f.x),
+               mix(gasAt(base,c+uvec3(0,1,0)),gasAt(base,c+uvec3(1,1,0)),f.x),f.y);
+}
+vec4 flameDensity(uint base,vec3 p) {
+    vec3 q=clamp((p-FIRE_MIN)/FIRE_DX-.5,vec3(0.),vec3(62.9999,62.9999,126.9999));
+    uvec3 c=uvec3(q);
+    vec3 f=fract(q);
+    return mix(fireSlice(base,c,f.xy),fireSlice(base,c+uvec3(0,0,1),f.xy),f.z);
+}
+
+// Integrate only the part of the volume in front of the first surface.
+// Return emitted radiance and the remaining fraction of the background.
+vec4 fireSight(vec3 o,vec3 d,float extent) {
+    vec4 result=vec4(0.,0.,0.,1.);
+    vec3 inv=1./mix(d,vec3(1.e-12),lessThan(abs(d),vec3(1.e-12)));
     for(int i=0;i<int(frame.climate.y);i++) {
         vec4 fire=frame.fires[i];
-        vec3 offset=fire.xyz+vec3(0.,0.,.232)-o;
-        float at=dot(d,offset);
-        vec3 delta=offset-d*clamp(at,0.,extent);
-        if(fire.w<=0. || dot(delta,delta)>.217)continue;
-        for(int k=0;k<LOBES;k++) {
-            result+=flameIntegral(tongue(fire,k),o,d,max(at-.47,0.),min(at+.47,extent));
+        if(fire.w<=0.)continue;
+        vec3 rel=o-fire.xyz;
+        vec3 a=(FIRE_MIN-.008-rel)*inv,b=(FIRE_MAX+.008-rel)*inv;
+        vec3 low=min(a,b),high=max(a,b);
+        float lo=max(0.,max(low.x,max(low.y,low.z)));
+        float hi=min(extent,min(high.x,min(high.y,high.z)));
+        if(lo>=hi)continue;
+        int steps=int(ceil((hi-lo)/.0037));
+        float ds=(hi-lo)/float(steps);
+        uint base=uint(i)*FIRE_WORDS;
+        vec3 first=rel+(lo+.5*ds)*d;
+        for(int j=0;j<steps;j++) {
+            vec3 p=fuelCoordinates(first+(ds*float(j))*d,frame.weather.x+fire.y);
+            vec4 field=flameDensity(base,p);
+            float optical=field.a*ds;
+            float trans=exp(-optical);
+            result.rgb+=result.a*((1.-.5*optical)*ds*field.rgb*fire.w+
+                                    (1.-trans)*vec3(.061,.051,.043)*frame.daylight.w);
+            result.a*=trans;
         }
     }
     return result;
@@ -104,14 +102,16 @@ void connectFire(vec3 p,int source,Surface s,vec3 wo,vec3 weight,vec3 share,
         // with roulette, retaining the reciprocal sampling probability.
         float chance=min(1.,34./max(.001,dot(center,center)));
         if(fire.w<=0. || rand()>=chance)continue;
-        int k=min(int(rand()*float(LOBES)),LOBES-1);
-        Tongue l=tongue(fire,k);
-        vec2 xi=random2();
-        float h=1.-pow(max(1.e-8,1.-xi.x),1./3.),angle=6.28318530718*xi.y;
-        float r2=1.-sqrt(1.-rand());
-        vec3 slice=sliceAt(l,h);
-        vec2 xy=slice.xy+slice.z*sqrt(r2)*vec2(cos(angle),sin(angle));
-        vec3 toLight=l.root-p+vec3(xy,h*l.height);
+        uint pick=uint(rand()*float(FIRE_N));
+        uvec4 proposal=furnace[uint(i)*FIRE_WORDS+FIRE_TABLE+pick];
+        vec3 intensity=uintBitsToFloat(proposal.yzw)*fire.w;
+        if(intensity.r<=0.)continue;
+        // Each voxel's hat function is a product of three tent densities,
+        // matching trilinear interpolation in the camera integral.
+        vec3 jitter=vec3(random2(),rand());
+        jitter+=vec3(random2(),rand())-1.;
+        vec3 cell=vec3(voxelXYZ(proposal.x))+.5+jitter;
+        vec3 toLight=center+gasPosition(FIRE_MIN+cell*FIRE_DX,frame.weather.x+fire.y);
         float d2=dot(toLight,toLight);
         if(d2<16.*EPS*EPS)continue;
         float r=sqrt(d2);
@@ -119,7 +119,7 @@ void connectFire(vec3 p,int source,Surface s,vec3 wo,vec3 weight,vec3 share,
         float pdf,spec;
         vec3 f=evaluate(s,wo,wi,pdf,spec);
         if(pdf<=0. || occluded(p,wi,r,source))continue;
-        vec3 e=weight*flameColor(h,r2)*(float(LOBES)*l.intensity/(chance*d2));
+        vec3 e=weight*intensity/(chance*d2);
         sum+=e*f;
         highlights+=primaryHit?e*spec:share*e*f;
     }

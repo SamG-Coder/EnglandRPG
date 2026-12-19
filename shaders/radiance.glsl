@@ -41,8 +41,13 @@ vec3 displayRadiance(uint i, uvec2 xy) {
     if(live() && frame.climate.y>0. && frame.mode.w<=2u) {
         vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
-        float settled=frame.mode.w==0u?smoothstep(64.,768.,float(frame.film.z)):0.;
-        display+=(1.-settled)*fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
+        uint tag=hitInfo[i].z&65535u;
+        if(tag!=0u) {
+            uint kind=objects[tag-1u].flags.w>>1u;
+            if(kind!=0u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind);
+        }
+        vec4 flame=fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
+        display=display*flame.a+flame.rgb;
     }
     return display;
 }

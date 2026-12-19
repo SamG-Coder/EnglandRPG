@@ -14,6 +14,7 @@ The walking terrain fits inside a 398 × 492 metre rectangle. The rectangle incl
 | Across the green | [Tracks](green.md), [east house](east.md), [interior](east_inside.md), [yard and flax](east-yard.md) |
 | North Manor | [Ground](manor-ground.md), [barn](manor.md) |
 | Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [wet margins](margins.md) |
+| Cooking | [Fuel, ash and pot](hob.md), [fire and lighting](hearth.md) |
 | Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |
 
 In export 17, BlenderCLI produced 447 mapped groups and 40 material tiles. TreeGen supplied 14 full-detail recipes with 28 more tiles, used at 89 positions. The field and verge used 62 additional templates at 28,574 positions. There were 34,761,298 distinct triangles, 322,594,871 after instancing. Those are geometry counts. The [asset registry](../../../assets/registry.json) has no production approvals. The houses, tools and vegetation remain study work. The scene loads as a whole.

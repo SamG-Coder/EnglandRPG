@@ -143,6 +143,7 @@ pub struct Pose {
     pub light: [Vec4; 4],
     pub transforms: Vec<Mat4>,
     pub wind: f32,
+    pub fire: f32,
 }
 
 impl Scene {
@@ -179,6 +180,13 @@ impl Scene {
             light,
             transforms,
             wind: if self.wind.is_empty() { 0. } else { time.wind },
+            // Existing recorded routes use the environment time in seconds.
+            // Live playback also permits stopping the breeze independently.
+            fire: if self.site.as_ref().is_some_and(|s| !s.fires.is_empty()) {
+                time.wind
+            } else {
+                0.
+            },
         })
     }
 }

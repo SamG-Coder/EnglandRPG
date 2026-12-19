@@ -1,0 +1,26 @@
+#version 460
+#include "frame.glsl"
+#include "fire_grid.glsl"
+
+shared float power[128];
+void main() {
+    uint lane=gl_LocalInvocationIndex;
+    uint base=gl_WorkGroupID.x*FIRE_WORDS;
+    for(uint z=lane;z<128u;z+=64u) {
+        float total=0.;
+        for(uint t=0u;t<64u;t++) {
+            uint id=base+FIRE_TILE+z*64u+t;
+            total+=uintBitsToFloat(furnace[id].x);
+            furnace[id].z=floatBitsToUint(total);
+        }
+        power[z]=total;
+    }
+    barrier();
+    if(lane==0u) {
+        float total=0.;
+        for(uint z=0u;z<128u;z++) {
+            total+=power[z];
+            furnace[base+FIRE_PLANE+z]=uvec4(floatBitsToUint(power[z]),0u,floatBitsToUint(total),0u);
+        }
+    }
+}

@@ -18,6 +18,11 @@ use std::{
 
 pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
+#[cfg(test)]
+mod hearth_test;
+
+const FIRE_WORDS: u64 = 64 * 64 * 128 + 8 * 8 * 128 + 128 + 8192;
+
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
 struct Frame {
@@ -38,6 +43,7 @@ struct Frame {
     fires: [Vec4; 8],
     windows: [Vec4; 20],
     legend: UVec4,
+    weather: Vec4,
 }
 
 #[repr(C)]
@@ -46,6 +52,23 @@ struct Transform {
     current: Mat4,
     previous: Mat4,
     flags: UVec4,
+}
+
+// Bit 0 of flags.w belongs to the motion guides. Only the independently
+// authored exposed surfaces of a lit hearth may incandesce.
+fn thermal_group(name: &str) -> u32 {
+    let base = name.split_once('.').map_or(name, |(base, suffix)| {
+        if suffix.len() == 3 && suffix.bytes().all(|c| c.is_ascii_digit()) {
+            base
+        } else {
+            name
+        }
+    });
+    match base {
+        "Hearth | Exposed ember cores" => 1,
+        "Hearth | Heat fissures" => 2,
+        _ => 0,
+    }
 }
 
 #[repr(u32)]
@@ -105,7 +128,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 11],
+    pipes: [vk::Pipeline; 14],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -132,7 +155,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..22)
+            let bindings = (0..23)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -156,9 +179,9 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 11],
+                pipes: [vk::Pipeline::null(); 14],
             };
-            let sizes = [(storage, 40), (accel, 2), (uniform, 2)]
+            let sizes = [(storage, 42), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
@@ -193,6 +216,9 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/counters.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/burn.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/fire_distribution.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/fire_samples.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -238,7 +264,7 @@ impl Programs {
             Ok(out)
         }
     }
-    fn bind(&self, world: &World, film: &Film, transforms: &Buffer) {
+    fn bind(&self, world: &World, film: &Film, transforms: &Buffer, volume: &Buffer) {
         unsafe {
             for (slot, &set) in self.sets.iter().enumerate() {
                 let buffers = [
@@ -263,6 +289,7 @@ impl Programs {
                     &film.signal,
                     &film.reflections,
                     &film.label,
+                    volume,
                 ];
                 let desc = buffers.map(Buffer::desc);
                 let mut writes = desc
@@ -397,6 +424,7 @@ pub struct Renderer {
     portal: Option<crate::scene::Portal>,
     pub outdoor: bool,
     fires: Vec<Vec4>,
+    fire_field: Buffer,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
     pub settings: Settings,
@@ -471,7 +499,8 @@ impl Renderer {
                     (p.kind == Kind::Foliage) as u32,
                     prefix,
                     (p.first << 1) | (p.kind == Kind::Emitter) as u32,
-                    matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32,
+                    (thermal_group(&p.name) << 1)
+                        | matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32,
                 ),
             })
             .collect::<Vec<_>>();
@@ -497,7 +526,16 @@ impl Renderer {
             true,
         )?;
         transforms.write(&objects)?;
-        programs.bind(&world, &film, &transforms);
+        // Same dimensions as fire_grid.glsl. The field is in world space
+        // and never resized with the window.
+        let count = s.site.as_ref().map_or(0, |v| v.fires.len()) as u64;
+        let fire_field = Buffer::new(
+            g,
+            (count * FIRE_WORDS * 16).max(16),
+            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+            false,
+        )?;
+        programs.bind(&world, &film, &transforms, &fire_field);
         Ok(Self {
             g: g.clone(),
             dlss,
@@ -512,6 +550,7 @@ impl Renderer {
             pose,
             objects,
             transforms,
+            fire_field,
             old_wind: 0.,
             update_ms: 0.,
             reconstruct_ms: 0.,
@@ -559,7 +598,8 @@ impl Renderer {
         self.dlss =
             crate::dlss::Dlss::create(&self.g, &mut self.q, self.programs.dsl, mode, output)?;
         let film = Film::new(&self.g, output, self.settings.temporal, self.dlss.as_ref())?;
-        self.programs.bind(&self.world, &film, &self.transforms);
+        self.programs
+            .bind(&self.world, &film, &self.transforms, &self.fire_field);
         self.film = film;
         self.cut();
         Ok(())
@@ -577,6 +617,7 @@ impl Renderer {
             || self.pose.transforms != pose.transforms
             || self.pose.light != pose.light
             || self.pose.wind != pose.wind
+            || self.pose.fire != pose.fire
         {
             self.samples = 0;
         }
@@ -625,7 +666,7 @@ impl Renderer {
             .iter()
             .zip(&self.loaded.transforms)
             .zip(&self.objects)
-            .filter(|(_, p)| p.flags.w != 0)
+            .filter(|(_, p)| p.flags.w & 1 != 0)
             .map(|((a, b), _)| {
                 let m = *a - *b;
                 m.w_axis.length() + m.x_axis.length() + m.y_axis.length()
@@ -704,6 +745,7 @@ impl Renderer {
             fires,
             windows,
             legend: f.legend.rect,
+            weather: Vec4::new(self.pose.fire, 0., 0., 0.),
             daylight: if self.outdoor {
                 Vec4::new(0.16, 0.31, 0.59, 1.) * (light[3].x / 18000.)
             } else {
@@ -757,6 +799,27 @@ impl Renderer {
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
             d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
         };
+        if !self.fires.is_empty() {
+            // Only the importance sampler depends on the render sequence.
+            // Random-access evaluation keeps replay and pausing deterministic.
+            let count = self.fires.len() as u32;
+            for (i, x, y, z) in [
+                (11, 8, 8, 128 * count),
+                (12, count, 1, 1),
+                (13, 128, 1, count),
+            ] {
+                unsafe {
+                    d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[i]);
+                    d.cmd_dispatch(cmd, x, y, z);
+                }
+                self.q.barrier(
+                    compute,
+                    compute,
+                    Access::SHADER_WRITE,
+                    Access::SHADER_READ | Access::SHADER_WRITE,
+                );
+            }
+        }
         dispatch(0);
         self.q.stamp();
         let reconstruct = s.temporal && display;
