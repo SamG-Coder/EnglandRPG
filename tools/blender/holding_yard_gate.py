@@ -3,19 +3,23 @@ import numpy as np
 
 import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
-from aperture_craft import basis, colour, noise, ramp, ring, section, timber, tube, sin, cos
-from holding_yard_forms import (UP, X, Y, IRON, RUST, OAK, PALE, RIND,
+from holding_yard_hurdle import stake, weaver
+from holding_yard_hinge import hinge
+from holding_yard_ties import STANDOFF, KEEPER, bight, lashing
+from holding_yard_joinery import dressed, through, pin, rind
+from aperture_craft import basis, colour, noise, ramp, section, sin, cos
+from holding_yard_forms import (UP, X, Y, OAK, PALE, RIND,
                                 foot, lump, rectangle, rod, stem, wrap)
 
 
 def gatepost(g, base, tip, key):
     """A tapered butt, chipped arrises, patches of rind, sloping head and end shakes."""
-    outline = section(.224, .238, .017, 26, 24)
-    rings = 17
-    t = np.r_[np.linspace(0., .988, 85), .998, np.ones(rings+1)][:, None]
-    scale = np.r_[np.ones(87), np.linspace(.974, .057, rings)][:, None]
+    outline = section(.224, .238, .014, 31, 33, segments=3)
+    rings = 23
+    t = np.r_[np.linspace(0., .989, 107), .998, np.ones(rings+1)][:, None]
+    scale = np.r_[np.ones(109), np.linspace(.976, .045, rings)][:, None]
     u, v = outline[:, 0], outline[:, 1]
-    angle = np.arctan2(v, u)
+    angle = np.arctan2(v*scale+.017*(1.-scale), u*scale-.013*(1.-scale))
     length = tip[2]-base[2]
     z = t*length
     # Work along the fibre. A weathered corner keeps a strip of outer bark.
@@ -30,25 +34,34 @@ def gatepost(g, base, tip, key):
     head = ramp(t, .79, 1.)
     heel = ramp(t, .32, .035)
     split = 0.
-    for j, a in enumerate((-.54, .165, .606, 1.72, 2.86, -1.96)):
+    for j, a in enumerate((-.661, .161, 1.931, -2.22)):
         angle0 = a+.34*sin(key*1.1+j*3.)+.021*broad+.018*vertical
         dist = np.abs(sin((angle-angle0)*.5))
         long = ramp(t, .615+.28*cos(7*j+key), 1.) if j != 2 else ramp(t, .12, .41)
         length_cut = ramp(scale, .173+.096*sin(j+key), .61+.131*cos(j*3.+key))
-        split += np.exp(-np.square(dist/.022))*long*length_cut
+        spread = .021+.009*cos(17.*j+key)+.007*vertical
+        split += np.exp(-np.square(dist/spread))*long*length_cut
     # A dull cart rub at the narrow return and a knock on one arris.
     bruise = ramp(abs(v), .083, .111)*ramp(abs(z-.635-.041*broad), .137, .026)
     chip = ramp(abs(v-.081), .051, .016)*ramp(u, .065, .109)*head
+    # The cut branch sits within the lane-facing cheek. Its fibres lift
+    # around a hard core. A wider tear follows the opposite wet arris.
+    eye = np.hypot(v-.041*sin(key), .683*(z-.993-.122*cos(key)))
+    scar = np.exp(-np.square(eye/.021))*ramp(u, .061, .108)
+    lip = np.exp(-np.square((eye-.032)/.0064))*ramp(u, .061, .108)
+    peel = ramp(cut+.531*vertical+.258*broad, .342, .776)*bark
     radius = (1.076-.115*t+.017*broad+.017*vertical+.021*cut-.024*adze-
-              .072*split+.035*bark-.063*bruise-.053*chip)
+              .096*split+.035*bark-.078*bruise-.111*chip+
+              .031*lip-.057*scar-.062*peel)
     x = u*radius*scale+.0057*sin(5.*t+key)+.009*t*sin(key)
     y = v*radius*scale+.0042*sin(7.*t+key)
     peak = (.118+x)*(.28+.136*cos(key))
-    height = z-head*(peak+scale*(.0031*cut+.004*split+.012*chip))
+    height = z-head*(peak+scale*(.0031*cut+.008*split+.015*chip))
     xyz = base+np.stack((x, y, height), axis=-1)
-    pigment = .80+.195*broad+.183*vertical+.13*cut-.142*adze
-    pigment *= (1.-.738*split)*(1.-.44*bark)*(1.-.55*heel)
-    wood = colour([.158, .103, .057], pigment)
+    pigment = .907+.216*broad+.221*vertical+.14*cut-.264*adze+.221*lip
+    pigment *= (1.-.829*split)*(1.-.62*bark)*(1.-.661*heel)*(1.-.631*scar)
+    wood = colour([.161, .106, .064], pigment)
+    wood = wood+(PALE*.502-wood)*(.69*peel+.253*bruise)[..., None]
     # Expose eccentric annual rings, with dark open checks across the end.
     a = np.hypot(x-.017, y+.028)+.0015*vertical
     early = (.5+.5*sin(a*338.+.42*cut))**3
@@ -56,26 +69,8 @@ def gatepost(g, base, tip, key):
     rgb = np.where((scale < 1.)[:, :, None], end, wood)
     g.grid(xyz, rgb, .018+.009*bruise, .769+.062*vertical-.173*bruise,
            around=True, caps=True, end_rows=(0, rings))
-
-
-def strap(g, axis, along, face, key):
-    """A slightly flared forged strap with an open eye and four clenched nails."""
-    ring(g, axis, UP, .024, .047, .0136, RUST, sides=20)
-    profile = section(.008, .047, .0017, 1, 3)
-    t = np.array([-.005, .013, .048, .071, .118, .203, .282, .331, .387, .413, .431, .444])
-    h = np.array([.89, .98, 1., .98, .93, .89, .75, .68, .71, .84, .61, .28])
-    w, z = profile.T
-    side = face*np.sign(np.dot(np.cross(face, UP), along))
-    xyz = (axis+along*t[:, None, None]-.012*face+
-           side*w[None, :, None]+UP*(z*h[:, None])[:, :, None])
-    oxide = sin(180*t[:, None]+8*key+z*71.)*cos(w*210.+key)
-    g.grid(xyz, colour(RUST, .93+.27*oxide), .19+.07*oxide, .48+.08*oxide,
-           around=True, caps=True)
-    for j, at in enumerate((.068, .147, .261, .407)):
-        pin = axis+at*along-.008*face
-        tube(g, pin-.021*face, pin+.002*face, .004, IRON, sides=7, forged=True)
-        lump(g, pin+.001*face, .008, .007, .0044, IRON*1.27,
-             key+5*j, sides=7, axis=face, gloss=.27, rough=.39)
+    rind(g, xyz, t[:, 0], outline, key)
+    return xyz
 
 
 def gate(ground, boxes):
@@ -98,15 +93,13 @@ def gate(ground, boxes):
         y = gate_y+sign*1.864
         base = foot(ground, 0., y, .166)
         tip = np.array([.009*sign, y+.007, sill+1.22+.043*sign])
-        gatepost(g, base, tip, key)
+        post = gatepost(g, base, tip, key)
         boxes.append(rectangle([base, tip], .126))
         # An exposed tie to the adjacent terminal stake. The short peg
         # keeps it from slipping down the tapered face of the post.
-        peg = foot(ground, .117, y+.061*sign, -.633)
-        rod(g, peg-.071*X-.028*UP, peg+.068*X+.027*UP, .018,
-            PALE*.47, sides=14, key=key+1, end=.015)
-        wrap(bind, peg-.119*X+.041*sign*Y+.052*UP, UP,
-             .149, .189, 2.82, .0073, .039, PALE*.49, key, True)
+        peg = foot(ground, .117, y+.061*sign, -KEEPER)
+        pin(g, peg-.071*X-.028*UP, peg+.068*X+.027*UP, .018, key+1)
+        lashing(bind, post, base, peg, sign, key)
         for k in range(16):
             a = rng.random()*np.pi*2.
             r0 = .161+.072*rng.random()
@@ -116,7 +109,6 @@ def gate(ground, boxes):
         a = .069 if sign == 1 else .046
         along = -cos(a)*X+sign*sin(a)*Y
         out = sin(a)*X+sign*cos(a)*Y
-        face = -out
         pivot = np.array([-.161, gate_y+sign*1.75, sill])
         origin = pivot+out*.061
 
@@ -124,7 +116,7 @@ def gate(ground, boxes):
             return origin+along*x+UP*(z-.017*x)+out*side
 
         for j, distance in enumerate((.099, 1.693)):
-            timber(g, p(distance, -.016), p(distance, 1.034+.021*j),
+            dressed(g, p(distance, -.016), p(distance, 1.034+.021*j),
                    .112 if not j else .095, .091, key+j+2, udir=along,
                    bevel=.007, tint=OAK*.676, cuts=(29, 8, 8), knot=True, weather=.44,
                    outside=True, wander=.0018)
@@ -132,40 +124,27 @@ def gate(ground, boxes):
             thickness = .085 if j in (0, 3) else .056
             # The slimmer rails enter the stiles. Face the heavy rails
             # to the straps and leave the diagonal clear behind them.
-            timber(g, p(.137, level, -.003), p(1.661, level, -.003),
+            dressed(g, p(.137, level, -.003), p(1.661, level, -.003),
                    .106 if j in (0, 3) else .077, thickness, key+j+7,
                    cuts=(48, 9, 7), udir=UP, bevel=.006, tint=OAK*(.678+.059*j),
                    wander=.0024, knot=True, weather=.33, outside=True)
+            through(g, p, level, j in (0, 3), key+j+143)
             for end in (.099, 1.693):
-                tube(g, p(end, level, -.054), p(end, level, .054),
-                     .011, PALE*.57, key=key+j, sides=16, rough=.66)
-        timber(g, p(.077, .085, .069), p(1.703, .953, .069), .085, .053,
+                # Peg first, then cover the driven end with the strap.
+                recess = -.043 if end == .099 and j in (0, 3) else -.054
+                pin(g, p(end, level, recess), p(end, level, .054), .011, key+j)
+        dressed(g, p(.077, .085, .069), p(1.703, .953, .069), .085, .053,
                key+13, udir=UP, cuts=(41, 7, 6), tint=OAK*.683, weather=.41,
                outside=True, knot=True, wander=.0019)
         for end, level in ((.107, .103), (1.682, .94)):
-            tube(g, p(end, level, .03), p(end, level, .103), .0127,
-                 PALE*.66, sides=16, rough=.7, key=key)
+            pin(g, p(end, level, .03), p(end, level, .103), .0127, key)
         for j, level in enumerate((.121, .919)):
-            eye = pivot+UP*level
-            hook = eye-.035*UP
-            tube(iron, hook+.13*X+sign*.034*Y, hook-.008*X, .0135, RUST,
-                 end=.0125, sides=12, key=key+j, forged=True)
-            tube(iron, hook-.006*UP, eye+.049*UP, .0117, IRON*1.26,
-                 sides=14, forged=True, key=key+j+5)
-            ring(iron, eye-.026*UP, UP, .018, .006, .012, IRON, sides=14)
-            strap(iron, eye, along, face, key+22*j)
+            hinge(iron, pivot+UP*level, sign, along, out, key+22*j, j == 0)
         # The latch end has a projecting wooden horn to take a flexible tie.
         horn = p(1.69, .813)
-        tube(g, horn-.114*out, horn+.056*out, .017, PALE*.67, end=.014,
-             key=key+21, sides=16)
+        pin(g, horn-.114*out, horn+.056*out, .017, key+21, horn=True)
         if sign == -1:
-            wrap(bind, horn-.074*out, out, .021, .019, 3., .0043, .024,
-                 [.237, .145, .06], key+14)
-            # Free rope bight hung over the horn, slightly twisted as it falls.
-            t = np.linspace(0., 2*np.pi, 33)
-            points = (horn-.075*out+.041*sin(t)[:, None]*along+
-                      (.202*cos(t)-.181)[:, None]*UP+.018*sin(2*t)[:, None]*out)
-            stem(bind, points, .0051, [.21, .132, .058], 7, key=key, hint=out)
+            bight(bind, horn, along, out, key+14)
         boxes.append(rectangle([p(.047, 0.), p(1.738, 0.)], .099))
     return [g.object(), iron.object(), bind.object()]
 
@@ -183,22 +162,33 @@ def hurdle(g, ground, start, end, height, rng, key, near):
     radius[[0, -1]] = .044
     # Each panel owns its end staves, set in from the binding seam.
     s = .026+.948*s
+    # Set the last upright clear of the splayed post foot. Both bindings
+    # use the same standoff. The displaced end stops before the post.
+    terminal = None
+    sign = 1 if start[1] > 9.7 else -1
+    if near and (abs(start[1]-11.63) < .01 or abs(end[1]-7.769) < .01):
+        terminal = 0 if sign == 1 else count
+        base_y = 9.7+sign*(1.864+STANDOFF)
+        s[terminal] = (base_y-start[1])/(end[1]-start[1])
+        offsets[terminal] = -(start[0]+(end[0]-start[0])*s[terminal])/side[0]
+        lean[terminal] = .0
     post = start+(end-start)*s[:, None]+offsets[:, None]*side
     post[:, 2] = ground.height(post[:, 0], post[:, 1])-.064
     for j, base in enumerate(post):
         head = height+rng.uniform(.035, .157)
         tip = base+UP*(head+.064)+lean[j]*side
-        if near:
+        if near and j != terminal:
             tip += .035*sin(j+key)*axis+.036*cos(j*2.+key)*UP
-        rod(g, base, tip, radius[j], RIND*rng.uniform(.84, 1.34),
-            sides=8 if near else 6, end=radius[j]*.78, key=key+j, steps=5)
-        g.colours[-1][:, :3] = PALE*.61
-        g.colours[-3][-len(g.points[-3])//5:, :3] *= 1.28
+        dye = RIND*rng.uniform(.84, 1.34)
+        if near:
+            stake(g, base, tip, radius[j], .78*radius[j], dye, key+j)
+        else:
+            rod(g, base, tip, radius[j], dye, sides=6, end=radius[j]*.78, key=key+j, steps=5)
+            g.colours[-1][:, :3] = PALE*.61
+            g.colours[-3][-len(g.points[-3])//5:, :3] *= 1.28
         if near and (j+key)%3 == 1:
             spur = .93*tip+.07*base
-            rod(g, spur, spur+.043*side+.064*UP, .015, RIND,
-                sides=6, end=.0081, key=key+j)
-            g.colours[-1][:, :3] = PALE*.71
+            stake(g, spur, spur+.043*side+.064*UP, .015, .0081, dye, key+j, short=True)
         if near and (j+key)%4 == 1:
             for k in range(5):
                 a0 = 2.14*k+key
@@ -213,6 +203,9 @@ def hurdle(g, ground, start, end, height, rng, key, near):
     a = np.arange(count+1)
     along = np.interp(v, a, s)
     along[0], along[-1] = -.013, 1.017
+    if terminal is not None:
+        # A free end lies between the post and the last upright.
+        along[0 if not terminal else -1] = s[terminal]-.036*sign/length
     root = start+along[:, None]*(end-start)
     root[:, 2] = ground.height(root[:, 0], root[:, 1])
     n = round(height/(.046 if near else .063))
@@ -232,25 +225,34 @@ def hurdle(g, ground, start, end, height, rng, key, near):
         if near:
             # Keep a few unsnipped tips beyond the meeting of the two panels.
             end_id = 0 if k%3 == 0 else -1
-            if (k+key)%4 == 1:
+            if (k+key)%4 == 1 and terminal != (count if end_id else 0):
                 path[end_id] += ((-.087 if end_id == 0 else .105)*axis+
                                  .046*sin(k*3.2+key)*side+.036*cos(k+key)*UP)
             path += (.011*sin(1.83*v+key+.4*k))[:, None]*UP
         if repaired and 4 <= k <= 7:
             tint = PALE*(.67+.088*sin(k))
-        stem(g, path, r*taper, tint, sides=6 if near else 5, key=k+key, oval=.94, hint=UP)
-        if near and k%3 == 1:
-            g.colours[-1][:, :3] = PALE*.58
+        if terminal is not None:
+            # Leave a little room for the binding behind its keeper peg.
+            fall = ramp(abs(v-terminal), .833, .097)
+            centre = ground.height(.117, 9.7+sign*1.925)+KEEPER+.042
+            dz = path[:, 2]-centre
+            path[:, 2] += fall*np.sign(dz)*np.maximum(.0, .051-abs(dz))
+        if near:
+            weaver(g, path, r*taper, tint, key*43+k, repaired and 4 <= k <= 7)
+        else:
+            stem(g, path, r*taper, tint, sides=5, key=k+key, oval=.94, hint=UP)
     if repaired:
         # A short fresh sister stake supports the replacement weavers.
         base = post[2]+.054*axis-.025*side
         top = base+(.927*height+.065)*UP+.024*side
-        rod(g, base, top, .029, PALE*.61, 8, end=.022, key=753, steps=5)
+        stake(g, base, top, .029, .022, PALE*.61, 753)
         for h in (.163, .442):
             wrap(g, post[2]+.027*axis+h*UP, UP, .081, .079, 3.,
                  .005, .032, PALE*.41, 31, True)
     if near:
         for j in (0, count):
+            if j == terminal:
+                continue
             knot = post[j]+lean[j]*side*.85+UP*(height*.85+.064)
             wrap(g, knot, UP, .061, .06, 2., .0047, .029, PALE*.56, key+j, True)
 
