@@ -46,6 +46,9 @@ def walk_surface(ground, barriers, plants, routes=False):
     if hasattr(ground, 'green'):
         from holding_green import LOWER, UPPER
         lower, upper = LOWER, UPPER
+    if hasattr(ground,'manor'):
+        from holding_manor_ground import UPPER
+        upper = UPPER
     pitch = .125
     x, y = [np.arange(a, b + .5*pitch, pitch) for a, b in zip(lower, upper)]
     height = np.empty((len(y),len(x)),np.int32)
@@ -107,6 +110,11 @@ def exposure(site, layers, ground):
             x0,y0,x1,y1 = spec.bounds
             room([.5*(x0+x1), .5*(y0+y1), spec.z+1.72],
                  [.5*(x1-x0)-.29, .5*(y1-y0)-.27, 2.1], stops, apertures(spec), ends=ends)
+    if 'east' in layers:
+        import holding_east
+        plot = ground.green.plots['E1']
+        x,y,z = plot.centre
+        room([x,y,z+1.72],[5.21,1.98,2.1],4.1,holding_east.apertures(plot),plot.yaw,(1.2,.72))
     if 'church' in layers:
         import holding_church
         from holding_routes import CHURCH, CHURCH_YAW, church_xy
@@ -118,6 +126,12 @@ def exposure(site, layers, ground):
         from holding_oven_ground import SITES
         x,y,z = SITES[ground.oven_trial]
         room([x,y,z+1.48],[3.27,3.02,1.83],1.18,[])
+    if 'manor' in layers:
+        import holding_manor
+        plot = ground.manor
+        x,y,z = plot.centre
+        room([x,y,z+2.1],[14.,3.75,2.37],3.65,
+             holding_manor.apertures(plot,ground.manor_blocked),plot.yaw,(1.1,1.18))
     site['interiors'] = zones
     if 'inside' in layers:
         from holding_inside import HEARTHS
@@ -129,8 +143,11 @@ def main():
     p.add_argument('directory', type=Path)
     p.add_argument('--tag', default='village')
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
-              'neighbours','margins','fittings','fields','oven','pond','baking','green')
+              'neighbours','margins','fittings','fields','oven','pond','baking','green',
+              'east','east_inside','east_yard','east_flax','manor','hills','waysides')
+    p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
+    p.add_argument('--waysides',type=int,default=15000)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -141,10 +158,14 @@ def main():
     scene = bench.reset()
     clock = time.monotonic()
     ground = Ground()
-    if {'church','margins','fields','oven','pond','green'}.intersection(args.layers) and 'routes' not in args.layers:
+    if {'church','margins','fields','oven','pond','green','waysides'}.intersection(args.layers) and 'routes' not in args.layers:
         raise ValueError('the church, margins and fields require the route grading')
     if 'fittings' in args.layers and 'church' not in args.layers:
         raise ValueError('church fittings require the church')
+    if {'east','manor'}.intersection(args.layers) and 'green' not in args.layers:
+        raise ValueError('East Row and North Manor require the tracks across the green')
+    if {'east_inside','east_yard','east_flax'}.intersection(args.layers) and 'east' not in args.layers:
+        raise ValueError('East Row furnishings require the house')
     if 'routes' in args.layers:
         import holding_routes
         ground = holding_routes.apply(ground)
@@ -156,29 +177,44 @@ def main():
         ground = holding_oven_ground.apply(ground,args.oven_site)
     if 'green' in args.layers:
         import holding_green
-        ground = holding_green.apply(ground)
+        ground = holding_green.apply(ground, sites=('E1',) if 'east' in args.layers else ())
+    if 'manor' in args.layers:
+        import holding_manor_ground
+        ground = holding_manor_ground.apply(ground,blocked=args.block_manor_east)
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')
-    ground.make()
+    terrain = ground
+    if 'hills' in args.layers:
+        import holding_wolds
+        terrain = holding_wolds.Hills(ground)
+    terrain.make()
     if 'routes' in args.layers:
         walls.extend(ground.boundary())
-    for layer in ('buildings','church','fittings','yard','inside','neighbours','cart','verge',
+    for layer in ('buildings','east','east_inside','east_yard','east_flax','manor',
+                  'church','fittings','yard','inside','neighbours','cart','verge',
                   'margins','fields','oven','pond','baking'):
         if layer in args.layers:
             module = __import__('holding_'+layer)
-            walls.extend(module.make(ground))
+            options = dict(blocked=ground.manor_blocked) if layer=='manor' else {}
+            walls.extend(module.make(ground,**options))
             print('Built', layer, len(walls), 'colliders at', round(time.monotonic()-clock, 1), flush=True)
     plants = planting(ground, destination, walls) if 'trees' in args.layers else []
     patches = {}
     if 'fields' in args.layers and args.patches:
         patches = holding_fields.patch_library(ground, args.patches)
+    if 'waysides' in args.layers and args.waysides:
+        import holding_local_growth
+        nearby = holding_local_growth.library(ground, walls, args.waysides)
+        if patches.keys() & nearby.keys():
+            raise ValueError('field and wayside prototypes require distinct names')
+        patches.update(nearby)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]
     aim = [-5.7, 11.42, 1.37]
     data = bench.setup_view(eye, aim, 78., SUN)
-    scene.camera.data.clip_end = 5000
+    scene.camera.data.clip_end = 10000
     scene.render.resolution_x, scene.render.resolution_y = 1600, 900
     data['track'] = dict(eye_end=[-4.48,10.95,float(ground.height(-4.48,10.95))+1.60],
                          aim_end=[-7.24,13.20,1.42],light_delta=[0.,0.,0.],power_end=1.)
@@ -189,9 +225,9 @@ def main():
     holding_endgrain.CHARTS.clear()
     holding_charts.CORNERS.clear()
     bench.export(path, data, seam=holding_charts.seam)
-    holding_ground_detail.apply(path, data, ground)
+    holding_ground_detail.apply(path, data, terrain)
     finishes = {}
-    if 'buildings' in args.layers or 'church' in args.layers:
+    if {'buildings','east','church','manor'}.intersection(args.layers):
         import holding_buildings
         holding_buildings.pack(path, data)
         finishes.update(holding_buildings.MATERIALS)
@@ -202,6 +238,22 @@ def main():
     holding_materials.pack(path, data, finishes)
     data['site'] = walk_surface(ground, walls, plants,'routes' in args.layers)
     data['site']['patches'] = patches
+    if {'baking','oven'}.issubset(args.layers):
+        import holding_baking
+        from holding_oven_ground import SITES
+        frames = holding_baking.carry_frames(ground)
+        x,y,z = SITES[ground.oven_trial]
+        # Both work tops face west. Match the sculpted underside to
+        # the clear portion of the north serving board at the oven.
+        data['site']['trough'] = dict(
+            parts=frames['parts'],
+            origin=[row[3] for row in frames['world_from_trough'][:3]],
+            counter=[x-2.823,y+1.96,z+.878],
+            reach=holding_baking.STANDOFF,
+            worktop=holding_baking.HEIGHT,
+            forward=frames['forward'], lift=frames['lift'],
+            half_width=frames['half_width'], half_depth=frames['half_depth'],
+            height=frames['height'])
     exposure(data['site'],args.layers,ground)
     path.with_suffix('.json').write_text(json.dumps(data, separators=(',',':'), allow_nan=False)+'\n', encoding='utf8')
     print('HOLDING', len(walls), 'collision rectangles', len(plants), 'TreeGen instances',

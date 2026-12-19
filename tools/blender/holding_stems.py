@@ -66,8 +66,49 @@ BOUNDARIES = (
 )
 
 
+# Short broken groups over the northward rise and round the outside
+# of the working ground. The 1436 woodland figure in W1 p.318 is late
+# and gives no tree positions. Use small thorn and hazel stands, leaving
+# both the common grazing and the open field shoulders visible between.
+RIM = (
+    ('thicket', -104.4, 127.8, .9, 1.17),
+    ('sloe', -103.1, 128.3, -.13, .85),
+    ('hazel', -106.6, 127.2, -1.48, .94),
+    ('thorn-open', -105.3, 138.66, -2.83, .91),
+    ('elm-young', -101.8, 142.8, .82, .96),
+    ('elder', -99.34, 151.47, 1.62, .68),
+    ('thorn', -82.81, 167.30, 1.16, .91),
+    ('sloe', -81.67, 166.87, -.19, 1.08),
+    ('hazel', -80.04, 167.96, -2.67, 1.24),
+    ('thicket', -77.18, 166.82, -2.33, .81),
+    ('elm-young', -55.3, 167.44, 1.53, .95),
+    ('thorn-open', -53.26, 168.63, -.42, 1.25),
+    ('sloe', -52.48, 167.09, .7, .78),
+    ('elder-old', -47.36, 170.84, -.11, .82),
+    ('thicket', -42.17, 171.22, 2.91, 1.05),
+    ('hazel', -40.49, 169.62, .44, 1.12),
+    ('elm', -22.1, 125.30, -1.84, .82),
+    ('elder', -20.83, 121.01, 2.48, .77),
+    ('thorn', -23.46, 120.4, .49, 1.06),
+    ('sloe', -22.4, 119.9, -1.22, .97),
+    ('hazel', -24.9, 115.02, 1.86, 1.23),
+    ('thicket', -23.72, 112.42, .2, .66),
+    ('sloe', -30.98, 24.27, .2, 1.26),
+    ('thicket', -33.71, 23.88, -1.11, .92),
+    ('hazel', -34.97, 24.59, .79, .89),
+    ('elm-young', -47.51, 20.64, .95, .93),
+    ('thorn', -47.73, 23.26, 1.74, 1.02),
+    ('sloe', -45.65, 24.75, 1.83, .91),
+    ('elder-old', -52.22, 9.18, -.31, .88),
+    ('thorn-open', -53.71, 6.71, -.89, .92),
+    ('thicket', 59.71, -26.4, 2.44, 1.03),
+    ('hazel', 59.53, -24.67, -1.41, 1.23),
+    ('thorn-open', 63.94, -20.6, .70, .74),
+)
+
+
 def additional(ground, barriers):
-    rows = BOUNDARIES + POOL
+    rows = BOUNDARIES + POOL + (RIM if hasattr(ground, 'manor') else ())
     x,y = np.array([(x,y) for _,x,y,_,_ in rows]).T
     clear = _shore_distance(x,y) > .7
     for line in (ROAD, NORTH_PATH, SOUTH_PATH, BANK_PATH):
@@ -76,6 +117,8 @@ def additional(ground, barriers):
         clear &= ground.arable(x,y)<.02
     if hasattr(ground,'green'):
         clear &= ~ground.green.reserve(x,y)
+    if hasattr(ground,'manor'):
+        clear &= ~ground.manor.reserve(x,y)
     for a,b,c,d in barriers:
         clear &= (x<a-.63)|(x>c+.63)|(y<b-.63)|(y>d+.63)
     print('Additional planted stems', int(np.sum(clear)), 'of', len(rows), flush=True)
