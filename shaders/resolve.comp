@@ -1,0 +1,34 @@
+#version 460
+#include "frame.glsl"
+
+// Deliberately separate from accumulated radiance. This is only a spatial preview.
+vec3 displaySample(uint i,uvec2 xy) {
+    vec3 c=mean[i].rgb;
+    if(frame.config.z==0 || guide[i].w<=0. || albedo[i].w>.5)return c;
+    vec3 sum=c;
+    float total=1.;
+    for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+        if(dx==0 && dy==0)continue;
+        ivec2 p=ivec2(xy)+ivec2(dx,dy);
+        if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,ivec2(frame.film.xy))))continue;
+        uint j=indexOf(uvec2(p));
+        if(albedo[j].w>.5 || guide[j].w<=0.) continue;
+        vec3 dc=albedo[i].rgb-albedo[j].rgb;
+        float w=exp(-.22*float(dx*dx+dy*dy)-80.*dot(dc,dc)
+                    -80.*abs(guide[j].w-guide[i].w)/guide[i].w)
+              *pow(clamp(dot(guide[i].xyz,guide[j].xyz),0.,1.),32.);
+        sum+=w*mean[j].xyz;
+        total+=w;
+    }
+    float n=float(frame.film.z+frame.film.w);
+    return mix(sum/total,c,smoothstep(48.,1024.,n));
+}
+void main() {
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(xy,frame.film.xy)))return;
+    uint i=indexOf(xy);
+    vec3 c=max(vec3(0),displaySample(i,xy)*frame.view.x);
+    if(frame.view.y>0.)c=c/(1.+c);
+    vec3 outc=mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
+    encoded[i]=packUnorm4x8(vec4(frame.config.w!=0?outc.bgr:outc,1.));
+}

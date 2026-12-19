@@ -1,0 +1,22 @@
+use std::{env, path::PathBuf, process::Command};
+
+fn main() {
+    for name in ["trace", "resolve"] {
+        let src = format!("shaders/{name}.comp");
+        println!("cargo:rerun-if-changed={src}");
+        let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
+        let status = Command::new("glslc")
+            .args(["--target-env=vulkan1.2", "-O", &src, "-o"])
+            .arg(&out)
+            .status()
+            .expect("Install the Vulkan SDK with glslc on PATH");
+        assert!(status.success(), "compiling {src}");
+        let status = Command::new("spirv-val")
+            .args(["--target-env", "vulkan1.2"])
+            .arg(out)
+            .status()
+            .expect("Install spirv-val from the Vulkan SDK");
+        assert!(status.success(), "invalid module from {src}");
+    }
+    println!("cargo:rerun-if-changed=shaders/frame.glsl");
+}

@@ -1,0 +1,202 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+
+layout(set=0,binding=1) uniform accelerationStructureEXT world;
+struct Vertex { vec4 p, n, tint, tex; };
+layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
+layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
+layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
+const float PI=3.14159265359;
+const float EPS=0.000025; // metre-scale trials only
+uint state;
+uvec2 rays;
+uint scramble(uint x) {
+    x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
+    return x^(x>>16);
+}
+float rand() {
+    state=state*747796405u+2891336453u;
+    uint x=((state>>((state>>28u)+4u))^state)*277803737u;
+    return float(((x>>22u)^x)>>8u)*(1.0/16777216.);
+}
+vec2 random2(){float a=rand(); return vec2(a,rand());}
+float sq(float x){return x*x;}
+float mis(float a,float b) {return 1./(1.+sq(b/max(a,1.e-24)));}
+vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
+uint corner(int tri,int k) {return indices[3*tri+k];}
+vec4 surfaceMap(int tri,vec3 b) {
+    vec4 a=verts[corner(tri,0)].tex;
+    if(a.z<0.)return vec4(1.);
+    vec2 uv=b.x*a.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
+    uint off=uint(a.z);
+    uvec2 size=uvec2(texels[off],texels[off+1]);
+    uvec2 xy=min(uvec2(fract(uv)*vec2(size)),size-1u);
+    vec4 t=unpackUnorm4x8(texels[off+2u+xy.y*size.x+xy.x]);
+    t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));
+    return t;
+}
+struct Hit { float t; int tri; vec3 b; };
+bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
+    if(shadow)rays.y++;else rays.x++;
+    rayQueryEXT q;
+    uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
+    rayQueryInitializeEXT(q,world,flags,0xff,o,EPS,d,farT);
+    while(rayQueryProceedEXT(q)){
+        if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
+            int tri=rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
+            vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
+            if(surfaceMap(tri,b).w>=.5)rayQueryConfirmIntersectionEXT(q);
+        }
+    }
+    if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
+    if(!shadow){
+        hit.t=rayQueryGetIntersectionTEXT(q,true);
+        hit.tri=rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
+        hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
+    }
+    return true;
+}
+
+struct Surface {vec3 n; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};
+mat3 basis(vec3 n) {
+    vec3 x=normalize(cross(abs(n.z)<.99?vec3(0,0,1):vec3(0,1,0),n));
+    return mat3(x,cross(n,x),n);
+}
+float smithG1(float cosV,float a){
+    return (2.*cosV)/(cosV+sqrt(a*a+(1.-a*a)*cosV*cosV));
+}
+// Isotropic GGX visible normal sampling in the local normal frame.
+vec3 visibleNormal(vec3 wo,float a,vec2 xi){
+    vec3 v=normalize(vec3(wo.xy*a,wo.z));
+    float len2=dot(v.xy,v.xy);
+    vec3 t=len2>0.?vec3(-v.y,v.x,0)/sqrt(len2):vec3(1,0,0);
+    vec2 p=sqrt(xi.x)*vec2(cos(2.*PI*xi.y),sin(2.*PI*xi.y));
+    p.y=mix(sqrt(max(0.,1.-p.x*p.x)),p.y,.5*(1.+v.z));
+    vec3 m=t*p.x+cross(v,t)*p.y+v*sqrt(max(0.,1.-dot(p,p)));
+    return normalize(vec3(a*m.xy,max(0.,m.z)));
+}
+// Returns f * abs(cos_i) and the density of the complete proposal.
+// Glossy is a weighted white single-scattering lobe, not a dielectric stack.
+vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf) {
+    float ci=dot(s.n,wi),co=dot(s.n,wo);
+    pdf=0.;
+    if(ci*dot(s.ng,wi)<=0. || co<=0.)return vec3(0.);
+    float matte=(1.-s.spec)*(ci<0.?s.transmit:1.-s.transmit)*abs(ci)/PI;
+    vec3 f=s.rho*matte;
+    pdf=matte;
+    if(s.spec>0. && ci>0.){
+        float nh=clamp(dot(s.n,normalize(wi+wo)),0.,1.);
+        float D=sq(s.alpha)/(PI*sq(1.+(sq(s.alpha)-1.)*sq(nh)));
+        float p=s.spec*D*smithG1(co,s.alpha)/(4.*co);
+        pdf+=p;
+        f+=vec3(p*smithG1(ci,s.alpha));
+    }
+    return f;
+}
+
+void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
+    if(initial) {
+        guide[i]=g;
+        albedo[i]=color;
+        return;
+    }
+    // Pixels crossing a silhouette or emitter boundary already contain
+    // subpixel coverage. Never filter that coverage as a flat patch.
+    vec4 first=guide[i];
+    if(abs(g.w-first.w)>.012*first.w || dot(g.xyz,first.xyz)<.97
+       || distance(color,albedo[i])>.07)albedo[i].w=2.;
+}
+vec3 radiance(uint i,bool initial,vec3 o,vec3 d){
+    vec3 L=vec3(0),weight=vec3(1);
+    vec3 span=cross(frame.lightU.xyz,frame.lightV.xyz);
+    float area=4.*length(span);
+    vec3 ln=normalize(span);
+    float previous=0.;
+    for(uint level=0;level<frame.config.x;level++){
+        Hit h;
+        if(!trace(o,d,10000.,false,h)){
+            if(level==0)recordGuide(i,initial,vec4(0),vec4(0));
+            break;
+        }
+        Vertex a=verts[corner(h.tri,0)], b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
+        vec3 ng=normalize(cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
+        ng=dot(ng,d)>0.?-ng:ng;
+        vec3 n=normalize(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z);
+        if(dot(n,ng)<0.)n=-n;
+        if(dot(n,d)>-1.e-4)n=ng;
+        vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
+        vec3 rho=tint.xyz*surfaceMap(h.tri,h.b).xyz;
+        if(level==0)recordGuide(i,initial,vec4(n,h.t),vec4(rho,tint.w));
+        if(a.tint.w>.5){
+            float cl=dot(ln,-d);
+            if(cl>0.) L+=weight*frame.emission.xyz*(level==0?1.:mis(previous,h.t*h.t/(cl*area)));
+            break;
+        }
+        vec3 pos=o+h.t*d;
+        vec3 wo=-d;
+        vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
+        Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(a.p.w)),a.tex.w);
+        vec2 xy=random2()*2.-1.;
+        vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
+        float r=length(delta);
+        vec3 wi=delta/r;
+        float cl=dot(ln,-wi);
+        bool last=level+1==frame.config.x;
+        float pdf;
+        vec3 f=evaluate(s,wo,wi,pdf);
+        if(cl>0. && pdf>0. && r>4.*EPS){
+            float p=r*r/(area*cl);
+            Hit blocker;
+            // Shorten exactly this segment. Offsetting the origin without
+            // recomputing its direction can make the emitter occlude itself.
+            if(!trace(pos,wi,r-2.*EPS,true,blocker)){
+                L+=weight*f*frame.emission.xyz*((last?1.:mis(p,pdf))/p);
+            }
+        }
+        if(last)break;
+        mat3 frameN=basis(n);
+        vec2 u=random2();
+        float event=rand();
+        if(event<s.spec){
+            wi=reflect(d,frameN*visibleNormal(transpose(frameN)*wo,s.alpha,u));
+        }else{
+            float z=sqrt(1.-u.x);
+            if(event<s.spec+(1.-s.spec)*s.transmit)z=-z;
+            wi=frameN*vec3(sqrt(u.x)*cos(2.*PI*u.y),sqrt(u.x)*sin(2.*PI*u.y),z);
+        }
+        f=evaluate(s,wo,wi,pdf);
+        if(pdf<=0.)break;
+        weight*=f/pdf;
+        if(level>=3){
+            float survival=clamp(max(weight.r,max(weight.g,weight.b)),.05,.95);
+            if(rand()>=survival)break;
+            weight/=survival;
+        }
+        previous=pdf;
+        o=pos+ng*(dot(wi,ng)<0.?-EPS:EPS);
+        d=wi;
+    }
+    return L;
+}
+
+void main(){
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(xy,frame.film.xy)))return;
+    uint i=indexOf(xy);
+    vec4 sum=vec4(0);
+    rays=uvec2(0);
+    for(uint s=0;s<frame.film.w;s++){
+        state=scramble(i^scramble(frame.film.z+s+frame.config.y));
+        vec2 uv=2.*(vec2(xy)+random2())/vec2(frame.film.xy)-1.;
+        vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        vec3 l=radiance(i,frame.film.z+s==0u,frame.eye.xyz,d);
+        sum+=vec4(l,sq(luma(l)));
+    }
+    if(frame.film.z>0u){
+        sum+=mean[i]*frame.film.z;
+        rays+=counts[i];
+    }
+    mean[i]=sum/float(frame.film.z+frame.film.w);
+    counts[i]=rays;
+}

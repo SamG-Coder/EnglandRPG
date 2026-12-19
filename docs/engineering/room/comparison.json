@@ -1,0 +1,715 @@
+{
+  "reference_sha256": {
+    "room.bin": "de7ac1bd6e28238b8015a68af9bd1f321adcf91c87908063b22c735f2ddf3f08",
+    "cycles.pfm": "107b421ca5ad7a0121feb96cccebf8ea04dc212fe8b99cfbb35078b5f79c3b0f"
+  },
+  "regions": {
+    "back": {
+      "cycles": [
+        0.3354144720922387,
+        0.3169180841022541,
+        0.29766116924583913
+      ],
+      "native": [
+        0.3354322842189244,
+        0.3169477012126692,
+        0.29769448821861594
+      ],
+      "luminance_delta": 8.569035122074631e-05,
+      "deeper_independent_delta": -6.915284283015577e-05,
+      "direct_Y": 0.23597436497017504
+    },
+    "occluded": {
+      "cycles": [
+        0.015408066346757478,
+        0.017362624048723328,
+        0.013515484221987244
+      ],
+      "native": [
+        0.015395819502551675,
+        0.01735400350555531,
+        0.013498650637641321
+      ],
+      "luminance_delta": -0.0005989731669828746,
+      "deeper_independent_delta": 0.0006131158301052597,
+      "direct_Y": 0.0
+    },
+    "tall": {
+      "cycles": [
+        0.097540412699947,
+        0.09144359164676824,
+        0.08074872481599177
+      ],
+      "native": [
+        0.09750018508170114,
+        0.09139511756899156,
+        0.08069792776999675
+      ],
+      "luminance_delta": -0.0005098381986037293,
+      "deeper_independent_delta": 0.000510887827868789,
+      "direct_Y": 0.03973959431482049
+    },
+    "floor": {
+      "cycles": [
+        0.18330218594032105,
+        0.191975077670632,
+        0.17435901796426437
+      ],
+      "native": [
+        0.1832446598570154,
+        0.1919801002368331,
+        0.1743386820184462
+      ],
+      "luminance_delta": -5.351157733624046e-05,
+      "deeper_independent_delta": 0.00015334761053487078,
+      "direct_Y": 0.15256166177792377
+    },
+    "red": {
+      "cycles": [
+        0.266138127474366,
+        0.03022149568977388,
+        0.015107178929689768
+      ],
+      "native": [
+        0.26618468424758396,
+        0.030223324946757103,
+        0.015107131725982636
+      ],
+      "luminance_delta": 0.00014129644336713376,
+      "deeper_independent_delta": -0.00033253086527262887,
+      "direct_Y": 0.05898083874847458
+    },
+    "green": {
+      "cycles": [
+        0.03212700912152373,
+        0.17037339061676038,
+        0.03768493455435549
+      ],
+      "native": [
+        0.03213370482126872,
+        0.17043346805054518,
+        0.0376962493107255
+      ],
+      "luminance_delta": 0.0003440417668716389,
+      "deeper_independent_delta": -0.0004383927283778677,
+      "direct_Y": 0.10117384617154991
+    },
+    "source": {
+      "cycles": [
+        12.0,
+        12.0,
+        12.0
+      ],
+      "native": [
+        12.000045776367188,
+        12.000045776367188,
+        12.000045776367188
+      ],
+      "luminance_delta": 3.8146972654029554e-06,
+      "deeper_independent_delta": 2.3047041397550316e-06,
+      "direct_Y": 12.000005722045898
+    }
+  },
+  "runs": {
+    "off": {
+      "frame_l2": 1.0,
+      "non_emitter_l2": 1.0,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.083744,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004736,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.16048,
+        "cpu_submit_wait_ms": {
+          "max": 1.135,
+          "mean": 1.135,
+          "n": 1,
+          "p50": 1.135,
+          "p95": 1.135,
+          "p99": 1.135
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 1.1355,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002304,
+          "mean": 0.002304,
+          "n": 1,
+          "p50": 0.002304,
+          "p95": 0.002304,
+          "p99": 0.002304
+        },
+        "gpu_trace_ms": {
+          "max": 0.21728,
+          "mean": 0.21728,
+          "n": 1,
+          "p50": 0.21728,
+          "p95": 0.21728,
+          "p99": 0.21728
+        },
+        "height": 384,
+        "init_after_device_ms": 149.1641,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 1973331,
+        "power": 0.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 4,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 1189258,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "direct": {
+      "frame_l2": 0.046216380398028584,
+      "non_emitter_l2": 0.4098789689003803,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.081696,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.024576,
+          "triangles": 36,
+          "upload_ms": 0.004256,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.160608,
+        "cpu_submit_wait_ms": {
+          "max": 0.49529999999999996,
+          "mean": 0.19682343749999998,
+          "n": 64,
+          "p50": 0.17679999999999998,
+          "p95": 0.28200000000000003,
+          "p99": 0.49529999999999996
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 12.6099,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.00288,
+          "mean": 0.0022995000000000008,
+          "n": 64,
+          "p50": 0.002304,
+          "p95": 0.002304,
+          "p99": 0.00288
+        },
+        "gpu_trace_ms": {
+          "max": 0.210912,
+          "mean": 0.061371499999999996,
+          "n": 64,
+          "p50": 0.058944,
+          "p95": 0.06048,
+          "p99": 0.210912
+        },
+        "height": 384,
+        "init_after_device_ms": 6.7896,
+        "max_vertices": 1,
+        "mean_rgb": [
+          0.184490369579828,
+          0.17846029396404262,
+          0.16936372890440943
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 37748736,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 256,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 26445500,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "raw": {
+      "frame_l2": 0.03751253661507877,
+      "non_emitter_l2": 0.1670109196974128,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.083328,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004288,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.160448,
+        "cpu_submit_wait_ms": {
+          "max": 0.5358999999999999,
+          "mean": 0.38915,
+          "n": 4,
+          "p50": 0.3341,
+          "p95": 0.5358999999999999,
+          "p99": 0.5358999999999999
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 1.5575,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002304,
+          "mean": 0.002288,
+          "n": 4,
+          "p50": 0.002272,
+          "p95": 0.002304,
+          "p99": 0.002304
+        },
+        "gpu_trace_ms": {
+          "max": 0.219456,
+          "mean": 0.21734399999999998,
+          "n": 4,
+          "p50": 0.216384,
+          "p95": 0.219456,
+          "p99": 0.219456
+        },
+        "height": 384,
+        "init_after_device_ms": 6.3694,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.24126642245211125,
+          0.22107374986280798,
+          0.1968504138984335
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 7892581,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 16,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 4755956,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "filtered": {
+      "frame_l2": 0.03751253661507877,
+      "non_emitter_l2": 0.1670109196974128,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.083456,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004384,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.160736,
+        "cpu_submit_wait_ms": {
+          "max": 0.6417,
+          "mean": 0.48592500000000005,
+          "n": 4,
+          "p50": 0.364,
+          "p95": 0.6417,
+          "p99": 0.6417
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 1.9446999999999999,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.037152,
+          "mean": 0.036832,
+          "n": 4,
+          "p50": 0.03696,
+          "p95": 0.037152,
+          "p99": 0.037152
+        },
+        "gpu_trace_ms": {
+          "max": 0.2184,
+          "mean": 0.216888,
+          "n": 4,
+          "p50": 0.216768,
+          "p95": 0.2184,
+          "p99": 0.2184
+        },
+        "height": 384,
+        "init_after_device_ms": 5.8267,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.24126642245211125,
+          0.22107374986280798,
+          0.1968504138984335
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 7892581,
+        "power": 1.0,
+        "preview_filter": true,
+        "reinhard": false,
+        "samples": 16,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 4755956,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "serial": {
+      "frame_l2": 0.03751255692044858,
+      "non_emitter_l2": 0.16701095315521022,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.081728,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004288,
+          "vertices": 72
+        },
+        "batch": 1,
+        "capture_gpu_copy_ms": 0.160544,
+        "cpu_submit_wait_ms": {
+          "max": 0.45370000000000005,
+          "mean": 0.23820625,
+          "n": 16,
+          "p50": 0.2125,
+          "p95": 0.45370000000000005,
+          "p99": 0.45370000000000005
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 3.8154999999999997,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002336,
+          "mean": 0.002306,
+          "n": 16,
+          "p50": 0.002304,
+          "p95": 0.002336,
+          "p99": 0.002336
+        },
+        "gpu_trace_ms": {
+          "max": 0.072928,
+          "mean": 0.069294,
+          "n": 16,
+          "p50": 0.06944,
+          "p95": 0.072928,
+          "p99": 0.072928
+        },
+        "height": 384,
+        "init_after_device_ms": 6.4945,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.24126648309879992,
+          0.22107380665492526,
+          0.19685046600872694
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 7892581,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 16,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 4755956,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "medium": {
+      "frame_l2": 0.009899295379210594,
+      "non_emitter_l2": 0.042153633401531616,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.081696,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004224,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.16048,
+        "cpu_submit_wait_ms": {
+          "max": 0.6209,
+          "mean": 0.33467968750000004,
+          "n": 64,
+          "p50": 0.3076,
+          "p95": 0.41609999999999997,
+          "p99": 0.6209
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 21.4284,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002304,
+          "mean": 0.0022950000000000006,
+          "n": 64,
+          "p50": 0.002304,
+          "p95": 0.002304,
+          "p99": 0.002304
+        },
+        "gpu_trace_ms": {
+          "max": 0.45808,
+          "mean": 0.22143749999999998,
+          "n": 64,
+          "p50": 0.217024,
+          "p95": 0.228448,
+          "p99": 0.45808
+        },
+        "height": 384,
+        "init_after_device_ms": 5.7843,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.24105120917790968,
+          0.22086857982643127,
+          0.1966662513807908
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 126243758,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 256,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 76061535,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "native": {
+      "frame_l2": 0.0035838325874502598,
+      "non_emitter_l2": 0.016238031248352203,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.083616,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.024576,
+          "triangles": 36,
+          "upload_ms": 0.004448,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.160864,
+        "cpu_submit_wait_ms": {
+          "max": 0.6870999999999999,
+          "mean": 0.3615814453124994,
+          "n": 512,
+          "p50": 0.36460000000000004,
+          "p95": 0.4534,
+          "p99": 0.5733
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 185.2075,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002848,
+          "mean": 0.0022938749999999964,
+          "n": 512,
+          "p50": 0.002304,
+          "p95": 0.002304,
+          "p99": 0.002304
+        },
+        "gpu_trace_ms": {
+          "max": 0.410464,
+          "mean": 0.21880074999999996,
+          "n": 512,
+          "p50": 0.217664,
+          "p95": 0.224544,
+          "p99": 0.231008
+        },
+        "height": 384,
+        "init_after_device_ms": 6.048,
+        "max_vertices": 20,
+        "mean_rgb": [
+          0.24103627914304188,
+          0.22087079205108143,
+          0.19666083003093227
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 1009940364,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 2048,
+        "scene": "fixtures/room/room.json",
+        "seed": 1,
+        "shadow_rays": 608476368,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    },
+    "independent": {
+      "frame_l2": 0.0025546812076000917,
+      "non_emitter_l2": 0.01270935303402841,
+      "profile": {
+        "as": {
+          "blas_bytes": 5248,
+          "blas_ms": 0.081792,
+          "tlas_bytes": 2048,
+          "tlas_ms": 0.022528,
+          "triangles": 36,
+          "upload_ms": 0.004256,
+          "vertices": 72
+        },
+        "batch": 4,
+        "capture_gpu_copy_ms": 0.160384,
+        "cpu_submit_wait_ms": {
+          "max": 1.5758,
+          "mean": 0.3353087890625,
+          "n": 1024,
+          "p50": 0.3097,
+          "p95": 0.41550000000000004,
+          "p99": 0.5738
+        },
+        "device": "NVIDIA GeForce RTX 5080",
+        "driver_raw": 2584739840,
+        "elapsed_ms": 343.4672,
+        "exposure_ev": 0.0,
+        "gpu_resolve_ms": {
+          "max": 0.002848,
+          "mean": 0.00229484375000005,
+          "n": 1024,
+          "p50": 0.002304,
+          "p95": 0.002304,
+          "p99": 0.002336
+        },
+        "gpu_trace_ms": {
+          "max": 0.45152,
+          "mean": 0.21999071875000006,
+          "n": 1024,
+          "p50": 0.21792,
+          "p95": 0.225984,
+          "p99": 0.230688
+        },
+        "height": 384,
+        "init_after_device_ms": 5.889,
+        "max_vertices": 24,
+        "mean_rgb": [
+          0.2410244594797265,
+          0.22085250508054083,
+          0.19664418789795607
+        ],
+        "memory": {
+          "buffer_bytes": 8860112,
+          "driver_device_local_bytes": [
+            {
+              "budget": 15947792384,
+              "usage": 100577280
+            }
+          ],
+          "peak_buffer_bytes": 12988880
+        },
+        "path_rays": 2019908692,
+        "power": 1.0,
+        "preview_filter": false,
+        "reinhard": false,
+        "samples": 4096,
+        "scene": "fixtures/room/room.json",
+        "seed": 9001,
+        "shadow_rays": 1216987494,
+        "timestamp_period_ns": 1.0,
+        "validation": true,
+        "warmup": 0,
+        "width": 384
+      }
+    }
+  }
+}

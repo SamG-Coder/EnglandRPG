@@ -1,0 +1,233 @@
+mod accel;
+mod gpu;
+mod present;
+mod renderer;
+mod scene;
+mod viewer;
+
+use anyhow::{Context, Result, bail, ensure};
+use gpu::Gpu;
+use renderer::{Renderer, Settings};
+use scene::Scene;
+use serde_json::json;
+use std::{
+    env,
+    fs::{self, File},
+    io::{BufWriter, Write},
+    path::PathBuf,
+    time::Instant,
+};
+
+const HELP: &str = "EnglandRPG | native Vulkan lighting studies
+englandrpg <scene.json> [--view | --output STEM]
+  --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
+  --warmup 0 --power 1 --exposure 0 --adapter NAME
+  --filter --reinhard --validate --smoke-frames N
+Camera: WASD travel, Q/E vertical, arrows or left drag look, R reset,
+        F spatial filter, [ ] exposure, Esc quit. Movement clears history.";
+
+struct Options {
+    path: PathBuf,
+    output: Option<PathBuf>,
+    width: u32,
+    height: u32,
+    samples: u32,
+    warmup: u32,
+    batch: u32,
+    adapter: String,
+    validate: bool,
+    smoke: u32,
+    settings: Settings,
+}
+
+impl Options {
+    fn parse() -> Result<Self> {
+        let mut args = env::args().skip(1);
+        let path = args.next().context(HELP)?.into();
+        let mut s = Self {
+            path,
+            output: None,
+            width: 0,
+            height: 0,
+            samples: 64,
+            warmup: 0,
+            batch: 1,
+            adapter: String::new(),
+            validate: false,
+            smoke: 0,
+            settings: Settings {
+                depth: 12,
+                seed: 1,
+                filter: false,
+                bgra: false,
+                exposure: 0.,
+                reinhard: false,
+                power: 1.,
+            },
+        };
+        let mut view = false;
+        while let Some(name) = args.next() {
+            let mut next = || {
+                args.next()
+                    .with_context(|| format!("missing value after {name}"))
+            };
+            match name.as_str() {
+                "--view" => view = true,
+                "--output" => s.output = Some(next()?.into()),
+                "--width" => s.width = next()?.parse()?,
+                "--height" => s.height = next()?.parse()?,
+                "--samples" => s.samples = next()?.parse()?,
+                "--batch" => s.batch = next()?.parse()?,
+                "--warmup" => s.warmup = next()?.parse()?,
+                "--depth" => s.settings.depth = next()?.parse()?,
+                "--seed" => s.settings.seed = next()?.parse()?,
+                "--power" => s.settings.power = next()?.parse()?,
+                "--adapter" => s.adapter = next()?,
+                "--exposure" => s.settings.exposure = next()?.parse()?,
+                "--filter" => s.settings.filter = true,
+                "--reinhard" => s.settings.reinhard = true,
+                "--validate" => s.validate = true,
+                "--smoke-frames" => s.smoke = next()?.parse()?,
+                _ => bail!("unknown option {name}\n{HELP}"),
+            }
+        }
+        ensure!(
+            !(view && s.output.is_some()) && (s.smoke == 0 || s.output.is_none()),
+            "choose either viewer or capture"
+        );
+        if s.width == 0 {
+            s.width = if s.output.is_some() { 384 } else { 800 };
+        }
+        if s.height == 0 {
+            s.height = s.width;
+        }
+        ensure!(
+            (1..=8192).contains(&s.width)
+                && (1..=8192).contains(&s.height)
+                && (1..=32).contains(&s.settings.depth)
+                && (1..=8).contains(&s.batch)
+                && (1..=65536).contains(&s.samples)
+                && s.warmup <= 10000
+                && (-16.0..=16.).contains(&s.settings.exposure)
+                && (0.0..=10000.).contains(&s.settings.power),
+            "settings out of range"
+        );
+        Ok(s)
+    }
+}
+fn stats(samples: &[f64]) -> serde_json::Value {
+    let mut x = samples.to_vec();
+    x.sort_by(f64::total_cmp);
+    let rank = |p: usize| x[(x.len() * p).div_ceil(100) - 1];
+    json!({"n":x.len(),"mean":x.iter().sum::<f64>()/x.len() as f64,
+           "p50":rank(50),"p95":rank(95),"p99":rank(99),"max":rank(100)})
+}
+fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
+    if let Some(parent) = stem.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let report_path = stem.with_extension("json");
+    if report_path.exists() {
+        ensure!(
+            report_path.canonicalize()? != o.path.canonicalize()?,
+            "choose an output distinct from scene"
+        );
+        let previous: serde_json::Value = serde_json::from_slice(&fs::read(&report_path)?)?;
+        ensure!(
+            previous.get("gpu_trace_ms").is_some(),
+            "refusing to replace a non-render report"
+        );
+    }
+    let g = Gpu::new(None, o.validate, &o.adapter)?;
+    let init = Instant::now();
+    let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
+    let setup = init.elapsed().as_secs_f64() * 1000.;
+    for _ in 0..o.warmup {
+        r.samples = 0;
+        r.render(o.batch, true, None)?;
+    }
+    r.samples = 0;
+    let mut trace = Vec::new();
+    let mut resolve = Vec::new();
+    let mut cpu = Vec::new();
+    let start = Instant::now();
+    while r.samples < o.samples {
+        let now = Instant::now();
+        let ms = r.render(o.batch.min(o.samples - r.samples), true, None)?;
+        cpu.push(now.elapsed().as_secs_f64() * 1000.);
+        trace.push(ms[0]);
+        resolve.push(ms[1]);
+    }
+    let elapsed = start.elapsed().as_secs_f64() * 1000.;
+    let c = r.capture()?;
+    let memory = g.memory_stats();
+    let w = o.width as usize;
+    ensure!(
+        c.rgb.iter().flatten().all(|x| x.is_finite() && *x >= 0.),
+        "negative or nonfinite output"
+    );
+    let mut pfm = BufWriter::new(File::create(stem.with_extension("pfm"))?);
+    writeln!(pfm, "PF\n{} {}\n-1.0", o.width, o.height)?;
+    let mut sum = [0f64; 3];
+    for row in c.rgb.chunks_exact(w).rev() {
+        for p in row {
+            pfm.write_all(bytemuck::cast_slice(&p[..3]))?;
+            for k in 0..3 {
+                sum[k] += p[k] as f64;
+            }
+        }
+    }
+    pfm.flush()?;
+    let mut enc = png::Encoder::new(
+        BufWriter::new(File::create(stem.with_extension("png"))?),
+        o.width,
+        o.height,
+    );
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut writer = enc.write_header()?;
+    writer.write_image_data(bytemuck::cast_slice(&c.pixels))?;
+    writer.finish()?;
+    let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
+        "scene":o.path,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
+        "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
+        "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
+        "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,
+        "gpu_trace_ms":stats(&trace),"gpu_resolve_ms":stats(&resolve),"cpu_submit_wait_ms":stats(&cpu),
+        "capture_gpu_copy_ms":c.ms,"elapsed_ms":elapsed,"memory":memory,
+        "path_rays":c.counts[0],"shadow_rays":c.counts[1],"mean_rgb":sum.map(|v|v/c.rgb.len() as f64)});
+    drop(r);
+    drop(g);
+    ensure!(gpu::validation_errors() == 0, "validation errors recorded");
+    println!("{report}");
+    fs::write(
+        stem.with_extension("json"),
+        serde_json::to_string_pretty(&report)? + "\n",
+    )?;
+    Ok(())
+}
+fn main() -> Result<()> {
+    if env::args().len() == 1 || env::args().any(|a| a == "--help") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    let o = Options::parse()?;
+    let scene = Scene::load(&o.path)?;
+    if let Some(stem) = o.output.clone() {
+        capture(&o, &scene, stem)?;
+    } else {
+        viewer::run(o, scene)?;
+    }
+    ensure!(gpu::validation_errors() == 0, "Vulkan reported errors");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn percentiles() {
+        let s = super::stats(&[3., 0., 1.]);
+        assert_eq!(s["p50"], 1.);
+        assert_eq!(s["p95"], 3.);
+    }
+}

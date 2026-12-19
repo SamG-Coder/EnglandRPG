@@ -6,6 +6,9 @@ This is a local production repository. A research source, a test fixture and an 
 
 ## Start here
 
+- [Native build, controls, reproducible tests and limitations](docs/engineering/room/README.md)
+  · [Cycles scene](fixtures/room/room.blend) · [Linear comparison](docs/engineering/room/comparison.json)
+
 - [Production plan and acceptance tests](docs/production/plan.md) · [Visual and asset standard](docs/production/assets.md)
 - [Engine design](docs/engineering/engine.md) · [Rendering research and decisions](docs/engineering/transport.md)
 

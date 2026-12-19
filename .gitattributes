@@ -6,6 +6,8 @@
 *.blend binary
 *.glb binary
 *.exr binary
+*.pfm binary
+*.bin binary
 *.tif binary
 *.treegen binary
 docs/brief.md -text
