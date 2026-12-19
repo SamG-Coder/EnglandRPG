@@ -15,7 +15,8 @@ void storeSignal(uint i, Signal s, float age){
                     demod(i)*s.diffuse.rgb+s.specular.rgb;
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
-        finalImage[i]=vec4(mix(result,mean[i].rgb,smoothstep(64.,768.,float(frame.film.z))),age);
+        float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
+        finalImage[i]=vec4(mix(result,mean[i].rgb,settled),age);
     }
 }
 void main() {

@@ -231,12 +231,19 @@ fn stats(samples: &[f64]) -> serde_json::Value {
            "p50":rank(50),"p95":rank(95),"p99":rank(99),"max":rank(100)})
 }
 fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
+    // The argument is a stem. Preserve decimals in phase and exposure tags.
+    let output = |suffix: &str| {
+        let mut path = stem.as_os_str().to_os_string();
+        path.push(".");
+        path.push(suffix);
+        PathBuf::from(path)
+    };
     if let Some(parent) = stem.parent() {
         fs::create_dir_all(parent)?;
     }
-    let report_path = stem.with_extension("json");
+    let report_path = output("json");
     for extension in ["json", "png", "pfm"] {
-        let target = stem.with_extension(extension);
+        let target = output(extension);
         ensure!(!target.is_symlink(), "refusing to follow a capture symlink");
         if target.try_exists()? {
             ensure!(
@@ -290,7 +297,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         c.rgb.iter().flatten().all(|x| x.is_finite() && *x >= 0.),
         "negative or nonfinite output"
     );
-    let mut pfm = BufWriter::new(File::create(stem.with_extension("pfm"))?);
+    let mut pfm = BufWriter::new(File::create(output("pfm"))?);
     writeln!(pfm, "PF\n{} {}\n-1.0", o.width, o.height)?;
     let mut sum = [0f64; 3];
     for row in c.rgb.chunks_exact(w).rev() {
@@ -303,7 +310,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     }
     pfm.flush()?;
     let mut enc = png::Encoder::new(
-        BufWriter::new(File::create(stem.with_extension("png"))?),
+        BufWriter::new(File::create(output("png"))?),
         o.width,
         o.height,
     );
@@ -326,10 +333,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     drop(g);
     ensure!(gpu::validation_errors() == 0, "validation errors recorded");
     println!("{report}");
-    fs::write(
-        stem.with_extension("json"),
-        serde_json::to_string_pretty(&report)? + "\n",
-    )?;
+    fs::write(report_path, serde_json::to_string_pretty(&report)? + "\n")?;
     Ok(())
 }
 fn main() -> Result<()> {

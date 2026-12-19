@@ -403,7 +403,11 @@ impl Renderer {
         let delta = (light[0] - self.loaded.light[0]).length()
             / (light[1].length() + light[2].length()).max(1e-4);
         let angular = self.camera.forward.dot(self.loaded.camera.forward);
+        // A spatial ablation uses the same input, passes and thresholds as
+        // the full filter but never gathers a previous observation.
+        let spatial = s.debug_view == 2;
         let valid = self.valid
+            && !spatial
             && (0.02..=50.).contains(&ratio)
             && delta < 0.2
             && angular > 0.86
