@@ -104,13 +104,26 @@ def check_meshes(model, control, reports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('directory', type=Path, nargs='?', default=ROOT/"out"/"grain")
+    parser.add_argument('directory', type=Path, nargs='?')
+    parser.add_argument('--seat-fruit', action='store_true',
+                        help='check the optional three-apple placement in out/seated')
+    parser.add_argument('--seat-views', type=Path,
+                        help='also project fruit gaps into frames 275 and 413 of a walk report')
     args = parser.parse_args()
-    source = args.directory.resolve()/"grain"
+    if args.seat_views and not args.seat_fruit:
+        parser.error("--seat-views requires --seat-fruit")
+    folder = args.directory or ROOT/"out"/("seated" if args.seat_fruit else "grain")
+    source = folder.resolve()/"grain"
     bpy.ops.wm.open_mainfile(filepath=str(source.with_suffix('.blend')))
     model = read(source)
     control = read(SOURCE)
     maps = check_maps(source, model[1])
+    if args.seat_fruit:
+        from grain_seating import translate, verify
+        seating = verify(model, control, bpy.context.scene, args.seat_views)
+        # Apply the declared placement to the in-memory control, then compare
+        # every corner with exactly the same checks as the material study.
+        translate(*control)
     groups = check_meshes(model, control, maps)
     sizes, hashes = {}, {}
     for ext in (".bin", ".json", ".maps"):
@@ -120,6 +133,12 @@ def main():
     result = dict(bytes=sizes, sha256=hashes, control_vertices=len(control[1]),
                   vertices=len(model[1]), triangles=len(model[2]), mapped=sum(groups.values()),
                   mapped_by_part=groups, maps=maps)
+    if args.seat_fruit:
+        reference = ROOT/"docs"/"engineering"/"grain"/"materials.json"
+        expected = json.loads(reference.read_text(encoding="utf8"))["sha256"]
+        restored = {**hashes, "grain.bin": seating["restored_sha256"]}
+        check(restored == expected, "Changes beyond fruit placement in grain data")
+        result["seating"] = seating
     source.with_name("materials.json").write_text(json.dumps(result, indent=2)+'\n', encoding='utf8')
     print("VERIFIED", result["triangles"], "triangles", result["mapped"], "textured")
 

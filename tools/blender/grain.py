@@ -1,4 +1,4 @@
-"""Material-only variant of the aperture study. Run using BlenderCLI."""
+"""Aperture material study with optional fruit placement. Run using BlenderCLI."""
 
 import argparse
 from math import radians, tan
@@ -20,7 +20,9 @@ SOURCE = ROOT/"fixtures"/"aperture"/"aperture"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, nargs='?', default=ROOT/"out"/"grain")
+    parser.add_argument("directory", type=Path, nargs='?')
+    parser.add_argument('--seat-fruit', action='store_true',
+                        help='export the optional three-apple placement to out/seated')
     parser.add_argument('--size', type=int, default=512)
     parser.add_argument('--samples', type=int, default=0)
     parser.add_argument('--seed', type=int, default=37)
@@ -41,7 +43,12 @@ def main():
     args = parser.parse_args()
     if args.size < 1 or args.samples < 0 or any(not 0 <= t <= 1 for t in args.phases):
         parser.error("Positive image size, non-negative samples and phases in [0,1] required")
-    folder = args.directory.resolve()
+    folder = (args.directory or ROOT/"out"/("seated" if args.seat_fruit else "grain")).resolve()
+    if args.seat_fruit:
+        if args.control or args.packed or args.preview:
+            parser.error("Use --seat-fruit when exporting a fresh copy")
+        if folder == (ROOT/"out"/"grain").resolve() or folder.is_relative_to((ROOT/"fixtures").resolve()):
+            parser.error("Use a separate directory for the seated variant")
     if args.zero_upright_offset:
         if not (args.packed and args.inspect == ['rear'] and args.tag and args.samples
                 and not args.no_bump_correction):
@@ -57,6 +64,9 @@ def main():
         transfer = Transfer(scene, SOURCE)
         transfer.apply(pack=not args.preview)
         if not args.preview:
+            if args.seat_fruit:
+                from grain_seating import translate
+                translate(transfer.header, transfer.v, transfer.t, scene)
             transfer.save(path)
         del transfer
     if not args.samples:

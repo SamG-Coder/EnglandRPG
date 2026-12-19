@@ -2,6 +2,8 @@
 
 **Phase 2B material test. Rejected for production.** The [original fixture](../aperture/README.md) stays intact. This optional revision puts more detail into the surfaces that a person can approach. Both columns below use the same camera, shutter angle, light, geometry, samples and exposure. Open the images at full size to inspect the wood around the bent nails and the cloth over the near edge.
 
+The [fruit placement test](seating.md) uses a separate export. The comparisons and hashes on this page retain the original positions.
+
 | Control | Revised surfaces |
 |---|---|
 | ![Original broad shutter bands beneath the turned nail ends](control-nail.png) | ![Wood fibres turn at knots and short dark runs appear under the clenched nails](grain-nail.png) |
