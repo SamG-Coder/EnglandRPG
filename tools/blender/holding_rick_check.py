@@ -80,15 +80,59 @@ def bearing(scene,ground,z):
     print("Direct bearing",count,"sheaves and 194 low views",flush=True)
 
 
+def visibility(obj,labels):
+    """Measure which stalks cover the two close views before lighting or filtering."""
+    p=array(obj.data.vertices,"co",3)
+    f=array(obj.data.loop_triangles,"vertices",3,np.int32)
+    kinds=np.concatenate(labels)
+    require(len(kinds)==len(f),"missing cut surface classes")
+    raw=array(obj.data.attributes['holding_surface'].data,'vector',3)[:,2]
+    require(np.all(raw[f[kinds==2,0]]==rick.CULM),"mislabelled hollow stalks")
+    kinds[(kinds==0)&(raw[f[:,0]]==rick.CUT)]=3
+    bvh=BVHTree.FromPolygons(p.tolist(),f.tolist(),all_triangles=True)
+    for k,fov in ((2,65.),(3,78.)):
+        eye,target=VIEWS[k]
+        forward=(Vector(target)-Vector(eye)).normalized()
+        right=forward.cross(Vector((.0,.0,1.))).normalized()
+        up=right.cross(forward)
+        scale=np.tan(np.radians(fov*.5))/200.
+        hits=np.zeros(4,int)
+        origin=Vector(eye)
+        for row in range(225):
+            d=forward+up*((112-row)*scale)
+            for col in range(400):
+                hit=bvh.ray_cast(origin,(d+right*((col-199.5)*scale)).normalized(),3.1)
+                if hit[2] is not None:
+                    hits[kinds[hit[2]]]+=1
+        require(hits.sum()>22000 and hits[2]>.21*hits.sum(),"too little exposed straw")
+        require(hits[2]+hits[1]>.46*hits.sum(),"clipped ends dominate the view")
+        print("Sheaf view",k,"side, separate, hollow, clipped",hits,
+              "percent",np.round(hits*(100./hits.sum()),2),flush=True)
+
+
 def tied(scene):
     """Keep every clump, projecting stalk and binding with its own sheaf."""
     body=[]
     radius=0.
+    labels=[]
+    count=0
     for p,f in pieces(scene.objects[rick.STORE]):
         # Each course appends the broad closed sheaf, then its smaller ties
         # and stems. Work on the original solids after welding UV seams.
         if len(p)>200:
             body.append([])
+        kind=0 if len(p)>100 else 1
+        # The hollow has four six-sided rings, distinct from a solid stem
+        # with three eight-sided rings. Test the actual throat dimensions.
+        if len(p)==26 and np.count_nonzero(f==24)==6:
+            rim=p[6:12]-p[6:12].mean(0)
+            lip=p[12:18]-p[12:18].mean(0)
+            require(.54<np.linalg.norm(lip)/np.linalg.norm(rim)<.82,"missing straw wall")
+            depth=np.linalg.norm(p[12:18].mean(0)-p[18:24].mean(0))
+            require(.0037<depth<.0082,"shallow or displaced straw throat")
+            count+=1
+            kind=2
+        labels.append(np.full(len(f),kind,np.uint8))
         radius=max(radius,np.linalg.norm(p[:,:2]-rick.CENTRE,axis=1).max())
         tree=BVHTree.FromPolygons(p.tolist(),f.tolist(),all_triangles=True)
         require(not tree.overlap(tree),f"folded straw on sheaf {len(body)}")
@@ -103,7 +147,9 @@ def tied(scene):
                     loose.remove(piece)
                     linked.append(piece)
         require(not loose,f"{len(loose)} loose pieces on sheaf {i+1}")
-    print("Bound sheaves",len(body),"outer radius",round(radius,5),flush=True)
+    require(count>11000,"missing hollow stalks")
+    print("Bound sheaves",len(body),"outer radius",round(radius,5),"open stalks",count,flush=True)
+    visibility(scene.objects[rick.STORE],labels)
 
 
 def materials(scene):
@@ -122,6 +168,8 @@ def materials(scene):
         require(pixels.shape==(3,h,w,4) and np.all(pixels[:,:,:,3]==255),"invalid rick tile")
         require(.63<rough<.97 and np.all((tint>.25)&(tint<.72)),"invalid rick tint")
         red=pixels[0,:,:,0].astype(float)
+        if code==straw.CUT:
+            require(np.percentile(red,5)<127.,'sealed or faded cut tile')
         if code==straw.CULM:
             require(np.std(np.diff(red,axis=1))>np.std(np.diff(red,axis=0))*1.5,
                     "grain does not follow the stalks")

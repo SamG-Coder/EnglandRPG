@@ -20,7 +20,7 @@ def shreds(f):
     relief=np.zeros((f.h,f.w),'f')
     pale=np.zeros_like(relief)
     rng=f.rng
-    for n,num in ((11,633),(24,345),(49,117)):
+    for n,num in ((11,385),(24,291),(49,149)):
         def field(lo,hi):
             return rng.uniform(lo,hi,(num,1,1)).astype('f')
         i=rng.integers(0,f.w,(num,1,1))
@@ -46,11 +46,13 @@ def shreds(f):
 
 def cut(f):
     """A mix of oblique, broken and almost closed straw ends."""
-    n=58
+    # Preserve the darker openings at a close viewing distance. Broken
+    # edges expose strips of the shaft beneath the almost transverse cuts.
+    n=45
     bend,tuft,chaff=f(18),f(10,13),f(27,24)
     angle=2.1*f(8)+1.19*f(17,14)
-    x=f.u*n+.525*bend+.26*chaff
-    y=f.v*n+.428*f(21)+.43*tuft
+    x=f.u*n+.289*bend+.133*chaff
+    y=f.v*n+.24*f(21)+.21*tuft
     i,j=np.floor(x).astype('i'),np.floor(y).astype('i')
     x,y=x-i.astype('f'),y-j.astype('f')
     grain=f(402)
@@ -65,30 +67,30 @@ def cut(f):
             dx=x-.5-a-.42*cx
             dy=y-.5-b-.42*cy
             u,v=np.cos(angle+turn*.73),np.sin(angle+turn*.73)
-            along=(dx*u+dy*v)/(.67+.17*r)
-            across=(dy*u-dx*v+.074*along*along*h)/(.383+.124*h)
+            along=(dx*u+dy*v)/(.689+.19*r)
+            across=(dy*u-dx*v+.074*along*along*h)/(.419+.137*h)
             slit=across+.21*r+.27*turn
-            d=np.hypot(along,across)+.093*grain
+            d=np.hypot(along,across)+.046*grain
             choose=d<nearest
-            opening=np.hypot(along*1.04+.137*turn,slit*(1.42-.56*h))
-            hole=smooth((.63-opening)*4.5)*smooth(.663+h-.43*tuft)
+            opening=np.hypot(along*1.04+.137*turn,slit*(1.142-.33*h))
+            hole=smooth((.729-opening)*5.32)*smooth(1.067+.869*h-.487*tuft)
             hollow=np.where(choose,hole,hollow)
             shade=np.where(choose,tint,shade)
             line=np.sin(7.4*across+1.711*turn)+.61*np.cos(13.*across+along)
             grainline=np.where(choose,line,grainline)
             np.minimum(nearest,d,out=nearest)
     shell=smooth((1.26-nearest)*2.3)
-    rim=smooth((.327-abs(.696-nearest))*4.31)
+    rim=smooth((.248-abs(.793-nearest))*5.87)
     shred,pale=shreds(f)
     fibre=grainline*shell*(1.-hollow)
-    relief=.00063*shell+.00032*rim-.00051*hollow+.00017*shade
-    z=relief+.00016*chaff+.00013*fibre+.000082*grain+.00076*shred
-    value=.682+.262*shell+.16*rim-.337*hollow+.156*shade+.061*fibre
-    value+=.097*tuft+.094*chaff+.061*grain
+    relief=.00092*shell+.00038*rim-.00136*hollow+.00023*shade
+    z=relief+.00014*chaff+.00011*fibre+.000066*grain+.00109*shred
+    value=.356+.574*shell+.295*rim-.662*hollow+.184*shade+.064*fibre
+    value+=.124*tuft+.107*chaff+.043*grain
     value=value*(1.-.78*shred)+.375*shred+.941*pale
     warm=.064*shade-.092*shred+.075*bend+.049*chaff
     rough=.864+.043*chaff-.049*shred-.046*rim+.053*hollow
-    return z*.673,value,warm,rough
+    return z*.738,value,warm,rough
 
 
 def culm(f):
@@ -122,9 +124,9 @@ def culm(f):
             lit=np.where(choose,hue,lit)
             np.minimum(span,d,out=span)
     shell=smooth((1.247-span)*1.12)
-    z=.00104*shell+.00022*lit+.00019*stain+.000131*fibre
+    z=.00147*shell+.00028*lit+.00019*stain+.000131*fibre
     z+=.00012*grain-.00038*split+.00026*rub
-    value=.781+.387*shell+.192*lit+.154*fibre+.079*grain
+    value=.573+.608*shell+.221*lit+.152*fibre+.065*grain
     value+=.117*stain-.237*split+.103*rub
     return z*.693,value,.106*stain+.122*lit-.084*shell,.811-.041*lit+.072*split+.045*grain
 

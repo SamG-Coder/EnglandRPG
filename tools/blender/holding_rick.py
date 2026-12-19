@@ -10,6 +10,7 @@ from holding_build_parts import X, Y, Z
 from holding_yard_forms import cut_pole, stem
 from holding_rick_stone import chalk, scree
 from holding_yard_surface import BARK, CORD, EARTH, STONE, STRAW, YardGroup, chart
+from holding_rick_ends import heel
 from holding_rick_straw import CUT, CULM
 
 CENTRE=(8.26,61.02)
@@ -118,98 +119,6 @@ def cut_map(g,offset,turn):
         p[:]=p@m+offset
 
 
-def sheath(g,rng,root,top,radial,direction,width,tint,key):
-    """A thin split skin projecting beyond the stalks and folding across them."""
-    tip=top+radial*rng.uniform(.017,.043)
-    turn=rng.uniform(.034,.071)*direction
-    tip-=Z*rng.uniform(.0,.024)
-    turn*=.664+.391*sin(key*2.711)
-    bend=(.024+.011*cos(key*1.79))*radial
-    p=np.stack((root,.176*root+.824*tip+.013*turn,
-                tip+.24*bend+.148*turn,
-                tip+.732*bend+.503*turn,tip+bend+turn))
-    r=width*np.array([.67,.94,1.,.71,.19])
-    stem(g,p,r,tint,hint=np.cross(radial,direction),key=key,oval=.211)
-
-
-def hollow(g,base,top,radius,tint,phase):
-    """The cut wall turns into a very short hollow at the end of a culm."""
-    u=top-base
-    u/=np.linalg.norm(u)
-    across=np.cross(Z,u)
-    across/=np.linalg.norm(across)
-    up=np.cross(u,across)
-    theta=TAU*np.arange(9)/9.+phase
-    r=radius*np.array([1.11,1.,.959,.614,.586,.391])[:,None]
-    p=np.array([.0,.914,1.,1.,.953,.87])[:,None,None]
-    w=cos(theta)[:,None]*across+.831*sin(theta)[:,None]*up
-    slant=u*(.744*sin(theta+.72)+.24*sin(3.*theta+phase))[:,None]
-    shape=base+(top-base)*p+r[...,None]*(w+p*slant)
-    light=np.array([.781,1.019,1.108,1.142,.772,.639])[:,None]
-    lum=light*(1.+.092*sin(theta*2.+phase))
-    g.grid(shape,colour(tint,lum),.011,.816,around=True,caps=True)
-
-
-def heel(g,centre,radial,tangent,width,i,tint):
-    """Tight knots of severed straw and separate ends in the open spaces."""
-    rng=np.random.default_rng(13072+i)
-    for j in range(7):
-        theta=j*2.39996+.799*i+rng.uniform(-.17,.24)
-        d=np.sqrt((j+rng.uniform(.087,.821))/7.)
-        offset=tangent*(width*d*cos(theta))-Z*(.099*d*sin(theta))
-        width0=rng.uniform(.011,.028)
-        reach=rng.uniform(.008,.036)+.008*sin(13.*theta+i)
-        root=centre+.709*offset-.104*radial
-        top=centre+offset+reach*radial
-        turn=theta+.81
-        a=cos(turn)*tangent+sin(turn)*Z
-        b=-sin(turn)*tangent+cos(turn)*Z
-        # Some stems break off short of the lip and expose the flanks of
-        # others beside them. Pull the outer shoulder into separate teeth.
-        angle=TAU*np.arange(13)/13.+theta
-        crush=rng.uniform(.348,.647)
-        pos=cos(angle)[:,None]*a+crush*sin(angle)[:,None]*b
-        w=width0*rng.uniform(.742,1.193,len(angle))
-        w*=1.+.226*cos(4.*angle+3.71*i)+.179*sin(5.*angle-1.07*j)
-        length=.008*cos(3.*angle+i)+rng.uniform(-.007,.007,len(angle))
-        length+=.007*sin(angle+turn)
-        travel=np.array([.0,.544,.741,1.,1.])[:,None,None]
-        spread=np.array([.821,1.046,1.064,.944,.458])[:,None,None]
-        p=top+radial*np.dot(root-top,radial)*(1.-travel)+(w[:,None]*pos)*spread
-        p[0]=root+(w[:,None]*pos)*spread[0]
-        p[-2:]+=radial*length[:,None]*spread[-2:]
-        p[1]+=a*rng.uniform(-.003,.003)
-        p[-1]+=radial*rng.uniform(-.008,.012,(len(angle),1))
-        shade=tint*rng.uniform(.732,1.109)
-        lum=rng.uniform(.798,1.139,p.shape[:2])
-        g.grid(p,colour(shade,lum),.014,.834,around=True,caps=True,
-               end_rows=(0,1),cap_material=(None,CUT))
-        cut_map(g,rng.uniform(-.117,.117,2),turn)
-        for k in range(6):
-            angle=rng.uniform(.0,TAU)
-            shift=cos(angle)*a+sin(angle)*b*.671
-            start=root+shift*((.518+.014*k)*width0)
-            w=width0*rng.uniform(.221,1.381)
-            head=top+shift*w+radial*rng.uniform(.014,.047)
-            head+=Z*rng.uniform(-.007,.009)
-            r=rng.uniform(.0011,.00273)
-            hue=tint*rng.uniform(.706,1.328)
-            if k==0:
-                hollow(g,start,head,r,hue,turn)
-            elif k==1:
-                shear=rng.uniform(-1.,1.)
-                fold=cos(shear)*a+sin(shear)*b
-                sheath(g,rng,start,head,radial,fold,r*1.692,hue,i+j)
-            else:
-                path=[start,head]
-                if k<4:
-                    path.insert(1,.359*start+.641*head+.007*shift)
-                stem(g,path,np.linspace(r*1.141,r*.778,len(path)),hue,hint=Z,
-                     key=i*331+j*41+k,oval=rng.uniform(.448,.98))
-        # A second, broader strip turns across the lower face of the tuft.
-        sheath(g,rng,root,top,radial,-b,rng.uniform(.0017,.0048),tint*.917,i*71+j)
-
-
 def sheaf(g,a,radius,z,width,i,rng):
     """Compress the waist. Keep the cut heels outwards and the heads towards the post."""
     radial,tangent=out(a),side(a)
@@ -223,8 +132,8 @@ def sheaf(g,a,radius,z,width,i,rng):
     v=np.array([1.,1.032,.919,.682,.591,.632,.726,.68,.414,.172])
     r=v[:,None]*(1.+.082*cos(4.*u+i)+.047*sin(u*7.+2.*s[:,None]+i))
     r*=1.+.063*sin(11.*u-i*1.31)
-    r*=1.+.043*sin(13.*u+1.27*i)*ramp(s[:,None],.39,.0)
-    r*=1.+.052*sin(19.*u+.91*i)*ramp(s[:,None],.271,.0)
+    r*=1.+.019*sin(13.*u+1.27*i)*ramp(s[:,None],.39,.0)
+    r*=1.+.014*sin(19.*u+.91*i)*ramp(s[:,None],.271,.0)
     r[0]*=.976+.037*sin(u*3.+.5*i)
     dy=r*width*cos(u)
     dz=-r*rng.uniform(.098,.121)*sin(u)+dy*.13*sin(4.7*i)
@@ -233,20 +142,20 @@ def sheaf(g,a,radius,z,width,i,rng):
     p=line[:,None]+dy[:,:,None]*tangent+dz[:,:,None]*Z
     # The clipped face is a broken section through many stalks. Its
     # relief follows tangles and torn-away patches at several scales.
-    cuts=.017*cos(u+.32*i)+.011*sin(8.*u-.64*i)+.0083*cos(3.*u+i)
-    cuts+=.0064*cos(19.*u+i*3.91)
-    cuts+=.009*sin(13.*u-.74*i)+.0047*sin(5.*u+.43*i)
+    cuts=.009*cos(u+.32*i)+.003*sin(8.*u-.64*i)+.0053*cos(3.*u+i)
+    cuts+=.0018*cos(19.*u+i*3.91)
+    cuts+=.00171*sin(13.*u-.74*i)+.0024*sin(5.*u+.43*i)
     p+=radial*(ramp(s[:,None],.244,.0)*cuts)[:,:,None]
     w=np.array([.064,.189,.331,.476,.604,.756,.862,.94])[:,None]
     q=start+w[:,:,None]*(p[0]-start)
     rag=noise(w*cos(u)*6.21,w*sin(u)*4.12,i+135)
     grit=noise(w*cos(u)*15.7,w*sin(u)*11.89,i+267)
-    splinter=.026*rag+.017*grit+.0112*sin(u*6.+w*15.+i)*w
+    splinter=.0041*rag+.0029*grit+.0023*sin(u*6.+w*15.+i)*w
     q+=radial*(splinter*ramp(w,.014,.213)*ramp(w,1.016,.80))[:,:,None]
     gain=.817+.169*cos(6.*u+1.3*i)+.117*sin(19.*u+7.*s[:,None])
     tint=CORN*rng.uniform(.731,1.017)
     tint*=np.array([.837,.859,.991])**ramp(z,.452,.091)
-    cross=.821+.088*cos(7.*u+w*29.+i)+.183*grit+.185*rag
+    cross=.712+.049*cos(7.*u+w*29.+i)+.073*grit+.119*rag
     # Measure the outer stalks along the shaft only. Including the cut
     # cross-section would compress their metre chart around the perimeter.
     uv=np.zeros((len(p)+len(q),n,2))
@@ -270,7 +179,7 @@ def sheaf(g,a,radius,z,width,i,rng):
                            line[2]+outward*1.061,mid,tip))
         stem(g,path,rng.uniform(.00137,.00306),tint*rng.uniform(.601,1.25),
              key=i+j,hint=Z)
-    heel(g,start,radial,tangent,width,i,tint)
+    heel(g,start,radial,tangent,width,i,tint,p[0],p[1],p[2])
     angle=np.linspace(-.042,TAU+.095,17)[:,None]
     band=line[4]+.612*(tangent*width*cos(angle)-.103*Z*sin(angle))
     # Offset the two overlapping ends by a finger width along the grain.
