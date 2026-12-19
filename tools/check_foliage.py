@@ -13,7 +13,7 @@ import subprocess
 
 import numpy as np
 
-from check_motion import Film, Y, matched, require
+from check_motion import Film, LEAF_NORMALS, Y, leaf_profile, matched, require
 
 TREE = Path("fixtures/elder/V01.treegen")
 SETTINGS = ("--validate", "--width", "192", "--height", "108",
@@ -34,14 +34,17 @@ def route():
     return path
 
 
-def capture(exe, out, label, references):
+def capture(exe, out, label, references, leaf_normals=None):
     out.mkdir(exist_ok=True, parents=True)
     path = out/"walk.json"
     if path.exists():
         require(json.loads(path.read_text()) == route(), "route changed")
     else:
         path.write_text(json.dumps(route(), indent=2)+"\n", encoding="utf8")
-    command = [exe.resolve(), TREE, *SETTINGS, "--route", path, "--sequence"]
+    command = [exe.resolve(), TREE, *SETTINGS, "--route", path]
+    if leaf_normals:
+        command.extend(["--leaf-normals", leaf_normals])
+    command.append("--sequence")
     if references:
         for name, seed in (("ref37", 37001), ("ref79", 79001)):
             subprocess.run([*command, out/name, "--record", "reference", "--samples", "256",
@@ -170,8 +173,9 @@ def same_input(film, control):
                 f"ablation inputs differ at {i}")
 
 
-def measure(folder, label, control=None):
+def measure(folder, label, control=None, leaf_normals=None):
     film = Film(folder/label, "Analysis")
+    profile = leaf_profile(film.report, leaf_normals)
     if control:
         same_input(film, Film(folder/control, "Analysis"))
     refs = [Film(folder/k, "Reference") for k in ("ref37", "ref79")]
@@ -193,6 +197,7 @@ def measure(folder, label, control=None):
     masks = truth, dark, bright, blank, leaf, lamp, pin
     meta = {k: film.report[k] for k in ('width', 'height', 'seed', 'depth', 'coverage', 'display',
                                        'device', 'driver_raw', 'power', 'exposure')}
+    meta.update(profile)
     rays = sum(frame["rays"][3] for frame in film.frames)
     meta.update(frame_count=len(film.frames), panel_margin=margin, matched_control=control,
                 ref_seed_spp=[[f.report['seed'], f.report['samples']] for f in refs],
@@ -211,6 +216,7 @@ if __name__ == "__main__":
     p.add_argument('label', help="analysis directory under --out")
     p.add_argument('--out', type=Path, default=Path("out/foliage"))
     p.add_argument('--exe', type=Path, help="record a new analysis sequence")
+    p.add_argument('--leaf-normals', choices=LEAF_NORMALS, help="record or require a leaf profile")
     p.add_argument('--references', action='store_true', help="record both references first")
     p.add_argument('--strict', action='store_true', help="fail on a lost silhouette or light gap")
     p.add_argument('--control', help="require matching raw paths and guides in another analysis")
@@ -218,8 +224,8 @@ if __name__ == "__main__":
     if args.references and not args.exe:
         p.error("--references needs --exe")
     if args.exe:
-        capture(args.exe, args.out, args.label, args.references)
-    result = measure(args.out, args.label, args.control)
+        capture(args.exe, args.out, args.label, args.references, args.leaf_normals)
+    result = measure(args.out, args.label, args.control, args.leaf_normals)
     (args.out/args.label/"silhouette.json").write_text(
         json.dumps(result, indent=2, allow_nan=False)+"\n", encoding="utf8")
     print(json.dumps(result["reconstructed"], indent=2))

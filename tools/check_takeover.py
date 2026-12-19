@@ -10,7 +10,7 @@ import subprocess
 
 import numpy as np
 
-from check_motion import Film, LAMP, Visibility, Y, neighborhood, require
+from check_motion import Film, LAMP, LEAF_NORMALS, Visibility, Y, leaf_profile, match_leaves, neighborhood, require
 import walk_route as walk
 
 
@@ -58,6 +58,7 @@ def route():
 
 def verify(live, ref, steps):
     a, b = live.report, ref.report
+    match_leaves(a, b)
     for key in ("width", "height", "depth", "power", "parts", "portal", "reinhard", "exposure"):
         require(a[key] == b[key], f"different {key}")
     for key in ("vertices", "triangles", "blas_count"):
@@ -184,7 +185,8 @@ def grade(live, ref, steps, other=None):
     require(exposed and totals["post_to_light_age0"][0] and totals["post_to_light_age4"][0],
             "no tracked upright-to-emitter reveal in the selected frames")
     require(totals["interior_age4"][0], "no age-four interior support")
-    return dict(device=live.report["device"], size=[w, h], frames=len(steps), min_post_pixels=min_post,
+    return dict(**leaf_profile(live.report), device=live.report["device"],
+                size=[w, h], frames=len(steps), min_post_pixels=min_post,
                 settings={k: live.report[k] for k in ("depth", "coverage", "primary_nee", "bounce_nee")},
                 reference_samples=samples, seeds=[f.report["seed"] for f in [live] + refs],
                 post_to_light_pixels=exposed, interior_age4_by_part={k: metric(s) for k, s in surfaces.items()},
@@ -212,10 +214,13 @@ def main():
     p.add_argument("--reference", type=Path, help="reuse an existing reference film directory")
     p.add_argument("--also", type=Path, help="pool a second independent reference film")
     p.add_argument("--adapter")
+    p.add_argument("--leaf-normals", choices=LEAF_NORMALS, help="record or require a leaf profile")
     p.add_argument("--width", type=int, default=320)
     p.add_argument("--height", type=int, default=180)
     p.add_argument("--spp", type=int, default=1024)
     args = p.parse_args()
+    if args.plan and args.leaf_normals:
+        p.error("--leaf-normals applies to --run or --grade")
     steps = route()
     base = args.out
     reference = args.reference or base/"reference"
@@ -231,6 +236,8 @@ def main():
                   "--exposure", "1.65", "--reinhard"]
         if args.adapter:
             common += ["--adapter", args.adapter]
+        if args.leaf_normals:
+            common += ["--leaf-normals", args.leaf_normals]
         subprocess.run(common + ["--sequence", base/"live", "--route", base/"live.json",
                        "--record", "analysis", "--temporal", "--seed", "1", "--samples", "1",
                        "--nee", "16", "--bounce-nee", "8", "--coverage", "4"], check=True)
@@ -239,7 +246,9 @@ def main():
                            "--record", "reference", "--seed", "230000", "--samples", str(args.spp),
                            "--batch", "8"], check=True)
     other = Film(args.also, "Reference") if args.also else None
-    result = grade(Film(base/"live", "Analysis"), Film(reference, "Reference"), steps, other)
+    live = Film(base/"live", "Analysis")
+    leaf_profile(live.report, args.leaf_normals)
+    result = grade(live, Film(reference, "Reference"), steps, other)
     suffix = "-pooled" if other else ("-" + reference.name if args.reference else "")
     dest = base/f"scores{suffix}.json"
     dest.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf8")

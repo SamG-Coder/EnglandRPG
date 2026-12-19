@@ -17,11 +17,32 @@ import numpy as np
 Y = np.array([.2126, .7152, .0722], dtype=np.float32)
 LAMP = 0x20000
 AGE_LIMIT = 8
+LEAF_NORMALS = ("authored", "surface")
 
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def leaf_profile(report, requested=None):
+    """Only a standalone or placed TreeGen model uses mapped blade normals."""
+    if not (report.get("elder") or str(report.get("scene", "")).lower().endswith(".treegen")
+            or "leaf" in report.get("parts", ())):
+        return {}
+    # Original films used the authored normals and pre-correction tangent map.
+    normals = report.get("leaf_normals", "authored")
+    response = report.get("leaf_response", "legacy")
+    require(normals in LEAF_NORMALS, "unknown leaf_normals")
+    require(isinstance(response, str) and response, "invalid leaf_response")
+    require(requested is None or requested == normals, "requested leaf_normals differ from film")
+    return dict(leaf_normals=normals, leaf_response=response)
+
+
+def match_leaves(a, b):
+    left, right = leaf_profile(a), leaf_profile(b)
+    for key in left.keys() | right.keys():
+        require(left.get(key) == right.get(key), f"mismatched {key}")
 
 
 def ratio(num, den):
@@ -56,6 +77,7 @@ class Film:
 
 
 def matched(a, b):
+    match_leaves(a.report, b.report)
     for key in ('width', 'height', 'depth', 'power', 'exposure', 'reinhard', 'parts', 'as'):
         if key == 'as':
             for field in ('triangles', 'vertices', 'blas_count'):
@@ -228,6 +250,7 @@ def compare(path, reference, spatial=None, floor=.01):
         frames.append(output)
     info = {key: a.report[key] for key in ('device','driver_raw','width','height','scene',
                                           'samples','depth','seed','exposure','power')}
+    info.update(leaf_profile(a.report))
     info.update(floor=floor, reference_samples=b.report['samples'], reference_seed=rs,
                 raw_sha256=raw_hash.hexdigest(), frame_count=len(frames),
                 results={name:m.summary() for name,m in metrics.items()}, frames=frames)

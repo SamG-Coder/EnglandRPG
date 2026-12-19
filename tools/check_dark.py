@@ -12,7 +12,7 @@ import subprocess
 
 import numpy as np
 
-from check_motion import Film, Y, matched, require
+from check_motion import Film, LEAF_NORMALS, Y, leaf_profile, match_leaves, matched, require
 from walk_route import route
 
 
@@ -24,9 +24,11 @@ FLOOR, MARGINS, BOARD = 4, 5, 13
 START, FINAL = 104, 115
 
 
-def render(exe, live, reference, poses, seed, new_reference):
+def render(exe, live, reference, poses, seed, new_reference, leaf_normals=None):
     common = [exe.resolve(), ROOM, "--elder", TREE, "--width", "720", "--height", "405",
               "--exposure", "1.65", "--reinhard", "--validate", "--depth", "12"]
+    if leaf_normals:
+        common.extend(["--leaf-normals", leaf_normals])
     for dst, frames, flags in [
         (live, poses, ["--seed", str(seed), "--record", "analysis", "--temporal",
                        "--nee", "16", "--bounce-nee", "8", "--coverage", "4"]),
@@ -49,6 +51,7 @@ def recorded_path(value):
 
 def check_inputs(live, reference, poses):
     a, b = live.report, reference.report
+    match_leaves(a, b)
     require((live.w, live.h) == SIZE and len(live.frames) == len(poses)
             and len(reference.frames) == 1, "expected 12 frames and a final reference")
     for key in ("scene", "elder"):
@@ -433,6 +436,7 @@ def main():
     parser.add_argument("live", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("--exe", type=Path, help="record a fresh analysis")
+    parser.add_argument("--leaf-normals", choices=LEAF_NORMALS, help="record or require a leaf profile")
     parser.add_argument("--new-reference", action="store_true")
     parser.add_argument("--seed", type=int, default=105, help="fresh capture seed")
     parser.add_argument("--control", type=Path, help="also check unchanged raw films and guides")
@@ -442,7 +446,7 @@ def main():
     require(args.live.resolve() != args.reference.resolve(), "use distinct output paths")
     poses = route(ROOM, 240)[START:FINAL+1]
     if args.exe:
-        render(args.exe, args.live, args.reference, poses, args.seed, args.new_reference)
+        render(args.exe, args.live, args.reference, poses, args.seed, args.new_reference, args.leaf_normals)
     elif args.new_reference:
         parser.error("provide --exe to generate a reference")
     live = Film(args.live, "Analysis")
@@ -451,7 +455,8 @@ def main():
     check_inputs(live, reference, poses)
     if control:
         check_inputs(control, reference, poses)
-    result = dict(live=str(args.live), reference=str(args.reference),
+    result = dict(**leaf_profile(live.report, args.leaf_normals),
+                  live=str(args.live), reference=str(args.reference),
                   seed=live.report["seed"], scores=score(live, reference, control),
                   movement=movement(live))
     for name, row in result["scores"].items():

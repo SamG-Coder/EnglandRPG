@@ -44,7 +44,7 @@ if not exist "out\studies\J01.json" goto missing
 "out\EnglandRPG.exe" "out\studies\J01.json" --view --width 920 --height 920 --nee 4
 goto check
 :tree
-"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --animate --micromap auto --width 1100 --height 900 --exposure 0.75
+"out\EnglandRPG.exe" "fixtures\elder\V01.treegen" --view --animate --leaf-normals surface --micromap auto --width 1100 --height 900 --exposure 0.75
 goto check
 :slit
 "out\EnglandRPG.exe" "fixtures\slit\slit.json" --view --walk --width 1280 --height 854 --nee 4

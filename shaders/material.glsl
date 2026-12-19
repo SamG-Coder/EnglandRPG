@@ -57,8 +57,10 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     entering=dot(ng,d)<0.;
     ng=entering?ng:-ng;
     vec3 n=normalize(rotation*(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
-    if(dot(n,ng)<0.)n=-n;
-    if(dot(n,d)>-1.e-4)n=ng;
+    bool reversed=dot(n,ng)<0.;
+    if(reversed)n=-n;
+    bool sheet=a.tex.z>=0. && a.tex.w>0.;
+    if(!sheet && dot(n,d)>-1.e-4)n=ng;
     vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
     vec3 rho=tint.xyz;
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
@@ -69,6 +71,9 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
         rho=min(vec3(1.),rho*samplePlane(fp,0u,true).rgb);
         roughness*=samplePlane(fp,2u,false).g;
         vec3 tn=samplePlane(fp,1u,false).rgb*2.-1.;
+        // A thin sheet has the same physical slopes seen from either side.
+        // Both UV axes stay fixed when the oriented base normal changes sign.
+        if(reversed && a.tex.w>0.)tn.xy=-tn.xy;
         vec2 st1=b.tex.xy-a.tex.xy, st2=c.tex.xy-a.tex.xy;
         vec3 e1=rotation*(b.p.xyz-a.p.xyz),e2=rotation*(c.p.xyz-a.p.xyz);
         float det=st1.x*st2.y-st1.y*st2.x;
@@ -79,8 +84,15 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
             t=normalize(t);
             vec3 bt=cross(n,t);
             vec3 bumped=normalize(t*tn.x+bt*sign(dot(bt,dv))*tn.y+n*tn.z);
-            if(dot(bumped,ng)>.15 && dot(bumped,d)<-.01)n=bumped;
+            if(dot(bumped,ng)>.15 && (sheet || dot(bumped,d)<-.01))n=bumped;
         }
+    }
+    if(sheet) {
+        // Keep a mapped blade facing the viewer continuously through grazing
+        // incidence. Snapping to the face normal can flip the lit hemisphere.
+        float h=max(dot(ng,-d),1.e-8);
+        float lift=max(0.,(min(.01,.95*h)-dot(n,-d))/h);
+        n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
     vec3 m=spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n;

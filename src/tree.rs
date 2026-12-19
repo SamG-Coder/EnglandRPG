@@ -3,9 +3,62 @@
 use crate::motion::{Kind, Part, Track};
 use crate::scene::{Camera, Scene, Vertex};
 use anyhow::{Context, Result, ensure};
-use glam::{Vec3, Vec4};
-use serde::Deserialize;
+use glam::{DVec3, Vec3, Vec4};
+use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
+
+// Version the transport convention independently of the supplied mesh.
+pub const LEAF_RESPONSE: &str = "paired_lift";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LeafNormals {
+    Authored,
+    Surface,
+}
+
+impl LeafNormals {
+    /// Both the standalone studio and the placed elder retain local bind
+    /// coordinates until the wind and instance transforms run on the GPU.
+    pub fn apply(self, scene: &mut Scene) -> Result<()> {
+        if self == Self::Authored {
+            return Ok(());
+        }
+        let part = scene
+            .parts
+            .iter()
+            .find(|p| p.kind == Kind::Foliage && p.name == "leaf")
+            .context("--leaf-normals surface requires a TreeGen tree")?;
+        let start = part.first as usize * 3;
+        let indices = &scene.indices[start..start + part.count as usize * 3];
+        surface_normals(&mut scene.vertices, indices);
+        Ok(())
+    }
+}
+
+/// Sum signed face areas in the original winding. Each indexed corner
+/// contributes only to its own vertex, preserving split UV seams.
+fn surface_normals(vertices: &mut [Vertex], indices: &[u32]) {
+    let (Some(&first), Some(&last)) = (indices.iter().min(), indices.iter().max()) else {
+        return;
+    };
+    let vertices = &mut vertices[first as usize..=last as usize];
+    let mut sums = vec![DVec3::ZERO; vertices.len()];
+    for tri in indices.chunks_exact(3) {
+        let corners = [tri[0], tri[1], tri[2]].map(|i| (i - first) as usize);
+        let [a, b, c] = corners.map(|i| vertices[i].position.truncate().as_dvec3());
+        let area = (b - a).cross(c - a);
+        for i in corners {
+            sums[i] += area;
+        }
+    }
+    for (v, sum) in vertices.iter_mut().zip(sums) {
+        // Unused, degenerate and cancelling faces keep their authored normal.
+        if let Some(n) = sum.try_normalize() {
+            v.normal = n.as_vec3().extend(v.normal.w);
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct Manifest {
@@ -274,6 +327,69 @@ fn quad(scene: &mut Scene, c: Vec3, u: Vec3, v: Vec3, rgb: Vec3, emits: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signed_area_preserves_splits_and_degenerate_fallback() {
+        let mut vertices = [
+            Vec3::ZERO,
+            Vec3::X,
+            Vec3::Y,
+            2. * Vec3::Z,
+            Vec3::ZERO,
+            Vec3::Y,
+        ]
+        .map(|p| Vertex {
+            position: p.extend(1.),
+            normal: Vec3::Y.extend(0.036),
+            color: Vec4::ONE,
+            uv: Vec4::ZERO,
+        });
+        // Corner 4 occupies the same point as 0 across a UV seam. Faces
+        // cancel at 3. The last face has no area.
+        vertices[4].uv.x = 1.;
+        surface_normals(&mut vertices, &[0, 1, 2, 0, 2, 3, 4, 3, 2, 5, 5, 5]);
+        let expected = Vec3::new(2., 0., 1.).normalize();
+        assert!(vertices[0].normal.truncate().abs_diff_eq(expected, 1e-6));
+        assert_eq!(vertices[4].normal.truncate(), -Vec3::X);
+        assert_eq!(vertices[3].normal.truncate(), Vec3::Y);
+        assert_eq!(vertices[5].normal.truncate(), Vec3::Y);
+        assert!(vertices.iter().all(|v| v.normal.w == 0.036));
+    }
+
+    #[test]
+    fn studio_and_placed_elder_share_only_the_leaf_normal_change() -> Result<()> {
+        let path = Path::new("fixtures/elder/V01.treegen");
+        let mut studio = Scene::load(path)?;
+        let room = Scene::load(Path::new("fixtures/aperture/aperture.json"))?;
+        let start = room.vertices.len();
+        let mut placed = crate::combined::with_elder(room, path)?;
+        let count = placed.vertices.len() - start;
+        let original = studio.vertices[..count].to_vec();
+        LeafNormals::Authored.apply(&mut studio)?;
+        assert_eq!(
+            bytemuck::cast_slice::<_, u8>(&studio.vertices[..count]),
+            bytemuck::cast_slice::<_, u8>(&original)
+        );
+        LeafNormals::Surface.apply(&mut studio)?;
+        LeafNormals::Surface.apply(&mut placed)?;
+        assert_eq!(
+            bytemuck::cast_slice::<_, u8>(&studio.vertices[..count]),
+            bytemuck::cast_slice::<_, u8>(&placed.vertices[start..])
+        );
+        let mut changed = 0;
+        for (mut before, after) in original.into_iter().zip(&studio.vertices) {
+            if before.normal != after.normal {
+                assert!(before.uv.w > 0.);
+                assert!((after.normal.truncate().length() - 1.).abs() < 1e-6);
+                before.normal = after.normal.truncate().extend(before.normal.w);
+                changed += 1;
+            }
+            assert_eq!(bytemuck::bytes_of(&before), bytemuck::bytes_of(after));
+        }
+        assert!(changed > 0);
+        Ok(())
+    }
+
     #[test]
     fn full_elder_and_invalid_input() {
         let mut b = std::fs::read("fixtures/elder/V01.treegen").unwrap();

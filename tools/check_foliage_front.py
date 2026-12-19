@@ -8,7 +8,7 @@ import subprocess
 import numpy as np
 
 from check_foliage import TREE, same_input
-from check_motion import Film, Y, Visibility, matched, neighborhood, require
+from check_motion import Film, LEAF_NORMALS, Y, Visibility, leaf_profile, matched, neighborhood, require
 
 
 def face_route():
@@ -31,7 +31,10 @@ def capture(args):
     else:
         route.write_text(json.dumps(face_route(), indent=2)+"\n", encoding="utf8")
     command = [args.exe.resolve(), TREE, "--validate", "--route", route, "--width", "192",
-               "--height", "108", "--exposure", ".75", "--depth", "12", "--sequence"]
+               "--height", "108", "--exposure", ".75", "--depth", "12"]
+    if args.leaf_normals:
+        command.extend(["--leaf-normals", args.leaf_normals])
+    command.append("--sequence")
     if args.references:
         for name, seed in (("refA", 47001), ("refB", 88001)):
             subprocess.run([*command, folder/name, "--record", "reference", "--samples", "128",
@@ -93,8 +96,9 @@ def split_error(folder, pair, film, refs, preview, target, half, masks):
     return result
 
 
-def evaluate(folder, label, control=None, pair=None):
+def evaluate(folder, label, control=None, pair=None, leaf_normals=None):
     movie = Film(folder/label, "Analysis")
+    profile = leaf_profile(movie.report, leaf_normals)
     if control:
         same_input(movie, Film(folder/control, "Analysis"))
     refs = [Film(folder/k, "Reference") for k in ("refA", "refB")]
@@ -148,6 +152,7 @@ def evaluate(folder, label, control=None, pair=None):
     hold_mae = total(abs(np.diff(preview[108:], axis=0))[hold])
     stats = {k: movie.report[k] for k in ("width", "height", "depth", "seed", "exposure", "device",
                                          "driver_raw", "coverage", "primary_nee", "bounce_nee", "display")}
+    stats.update(profile)
     stats.update(frame_count=len(expected), groups=groups, matched_control=control,
                  reference_seed_spp=[[r.report["seed"], r.report["samples"]] for r in refs],
                  leaf_hold_pairs=int(hold.sum()),
@@ -165,6 +170,7 @@ if __name__ == "__main__":
     parser.add_argument('label', help="recording name under --out")
     parser.add_argument('--out', type=Path, default=Path("out/foliage/front"))
     parser.add_argument('--exe', type=Path, help="record a new walk")
+    parser.add_argument('--leaf-normals', choices=LEAF_NORMALS, help="record or require a leaf profile")
     parser.add_argument('--references', action="store_true", help="also record both references")
     parser.add_argument('--control', help="check for identical raw paths and guides")
     parser.add_argument('--coverage', type=int, default=4)
@@ -178,7 +184,7 @@ if __name__ == "__main__":
         parser.error("--references needs --exe")
     if options.exe:
         capture(options)
-    data = evaluate(options.out, options.label, options.control, options.pair)
+    data = evaluate(options.out, options.label, options.control, options.pair, options.leaf_normals)
     (options.out/options.label/"front.json").write_text(
         json.dumps(data, indent=2, allow_nan=False)+"\n", encoding="utf8")
     print("part             pixels    abs Y      bias     noise   flicker")

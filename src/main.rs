@@ -26,7 +26,7 @@ use std::{
 
 const HELP: &str = "EnglandRPG | native Vulkan lighting studies
 englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
-  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen
+  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen --leaf-normals authored|surface
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
@@ -43,6 +43,7 @@ Camera input takes over the walk.";
 struct Options {
     path: PathBuf,
     elder: Option<PathBuf>,
+    leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
     time: motion::Time,
     sequence: replay::Sequence,
@@ -67,6 +68,7 @@ impl Options {
         let mut s = Self {
             path,
             elder: None,
+            leaf_normals: tree::LeafNormals::Authored,
             camera: None,
             time: motion::Time::default(),
             sequence: replay::Sequence::default(),
@@ -112,6 +114,13 @@ impl Options {
             match name.as_str() {
                 "--view" => view = true,
                 "--elder" => s.elder = Some(next()?.into()),
+                "--leaf-normals" => {
+                    s.leaf_normals = match next()?.as_str() {
+                        "authored" => tree::LeafNormals::Authored,
+                        "surface" => tree::LeafNormals::Surface,
+                        _ => bail!("expected --leaf-normals authored or surface"),
+                    }
+                }
                 "--camera" => {
                     let triple = |s: String| -> Result<glam::Vec3> {
                         let xyz = s
@@ -357,6 +366,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     writer.write_image_data(bytemuck::cast_slice(&c.pixels))?;
     writer.finish()?;
     let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
+        "leaf_normals":o.leaf_normals,"leaf_response":tree::LEAF_RESPONSE,
         "scene":o.path,"elder":o.elder,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
         "motion":o.time,"rebuild":o.settings.rebuild,
@@ -390,6 +400,8 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
                 args.extend([
                     "--elder".into(),
                     tree.to_string_lossy().into_owned(),
+                    "--leaf-normals".into(),
+                    "surface".into(),
                     "--micromap".into(),
                     "auto".into(),
                 ]);
@@ -447,6 +459,7 @@ fn main() -> Result<()> {
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }
+    o.leaf_normals.apply(&mut scene)?;
     if let Some(dir) = &o.sequence.output {
         replay::run(&o, &scene, dir)?;
     } else if let Some(stem) = o.output.clone() {
@@ -460,6 +473,20 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn leaf_normal_profiles() {
+        use crate::tree::LeafNormals::{Authored, Surface};
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        assert_eq!(parse("a.treegen").unwrap().leaf_normals, Authored);
+        let a = parse("a.treegen --leaf-normals authored").unwrap();
+        let b = parse("room.json --leaf-normals surface --elder a.treegen").unwrap();
+        assert_eq!(a.leaf_normals, Authored);
+        assert_eq!(b.leaf_normals, Surface);
+        assert_eq!(serde_json::json!(b.leaf_normals), "surface");
+        assert!(parse("a.treegen --leaf-normals").is_err());
+        assert!(parse("a.treegen --leaf-normals other").is_err());
+    }
+
     #[test]
     fn camera_args() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
