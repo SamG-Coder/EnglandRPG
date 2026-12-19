@@ -136,29 +136,86 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     Ok(entries)
 }
 
-fn read_maps(path: &Path) -> Result<Vec<u32>> {
-    let mut file = fs::File::open(path).context("material maps sidecar")?;
+fn map_source(path: &Path) -> Result<(fs::File, usize)> {
+    let file = fs::File::open(path).context("material maps sidecar")?;
     let len = file.metadata()?.len();
     ensure!(
         (20..=512 * 1024 * 1024).contains(&len) && len.is_multiple_of(4),
         "invalid material package size"
     );
-    let mut data = vec![0u32; len as usize / 4];
-    file.read_exact(bytemuck::cast_slice_mut(&mut data))?;
-    Ok(data)
+    Ok((file, len as usize / 4))
 }
 
-// Decode directly into the typed upload buffers. A second copy of the
-// village payload would keep another 1.7 GB live while opening the maps.
+#[derive(Clone, Copy)]
+struct Capacity {
+    vertices: usize,
+    indices: usize,
+    map_words: usize,
+}
+
+impl Capacity {
+    fn include(&mut self, tree: crate::tree::Layout) -> Result<()> {
+        // Individual manifest fields have already passed strict size bounds.
+        self.vertices += tree.vertices;
+        self.indices += tree.indices;
+        ensure!(
+            self.vertices <= crate::site::VERTEX_BUDGET
+                && self.indices <= 3 * crate::site::TRIANGLE_BUDGET,
+            "site exceeds native geometry budget"
+        );
+        for words in tree.records {
+            self.map_words = self.map_words.next_multiple_of(16) + words;
+        }
+        ensure!(
+            self.map_words <= 128 * 1024 * 1024,
+            "excessive site textures"
+        );
+        Ok(())
+    }
+
+    fn planned(desc: &Header, mesh: &Path, map_words: usize) -> Result<Self> {
+        let mut result = Self {
+            vertices: desc.vertices,
+            indices: desc.triangles * 3,
+            map_words,
+        };
+        if let Some(site) = &desc.site {
+            // Validate species and the planting limit before using any
+            // asset path. Count each prototype in first-placement order.
+            site.validate()?;
+            let directory = mesh.parent().context("missing site folder")?.join("trees");
+            let mut seen = BTreeSet::new();
+            for plant in &site.plants {
+                if seen.insert(&plant.species) {
+                    let path = directory.join(format!("{}.treegen", plant.species));
+                    let tree = crate::tree::layout(&path)
+                        .with_context(|| format!("inspecting planted tree {}", path.display()))?;
+                    result.include(tree)?;
+                }
+            }
+        }
+        Ok(result)
+    }
+}
+
+// Read only the original records. The spare capacity lets Site::place
+// append TreeGen recipes without reallocating entire village buffers.
+fn read_records<T: Pod>(source: &mut impl Read, len: usize, capacity: usize) -> Result<Vec<T>> {
+    let mut result = Vec::new();
+    result.try_reserve_exact(capacity)?;
+    result.resize(len, T::zeroed());
+    source.read_exact(bytemuck::cast_slice_mut(&mut result))?;
+    Ok(result)
+}
+
 fn read_geometry(
     mut source: impl Read,
     vertices: usize,
     triangles: usize,
+    capacity: Capacity,
 ) -> Result<(Vec<Vertex>, Vec<u32>)> {
-    let mut points = vec![Vertex::zeroed(); vertices];
-    source.read_exact(bytemuck::cast_slice_mut(&mut points))?;
-    let mut indices = vec![0u32; 3 * triangles];
-    source.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
+    let points = read_records(&mut source, vertices, capacity.vertices)?;
+    let indices = read_records(&mut source, 3 * triangles, capacity.indices)?;
     ensure!(
         source.read(&mut [0])? == 0,
         "scene payload grew during read"
@@ -194,7 +251,26 @@ impl Scene {
             file.metadata()?.len() == expected as u64,
             "invalid scene payload size"
         );
-        let (vertices, indices) = read_geometry(file, desc.vertices, desc.triangles)?;
+        let materials = desc
+            .maps
+            .then(|| map_source(&path.with_extension("maps")))
+            .transpose()?;
+        let words = materials.as_ref().map_or(0, |(_, n)| *n);
+        let capacity = Capacity::planned(&desc, &path, words)?;
+        let (vertices, indices) = read_geometry(file, desc.vertices, desc.triangles, capacity)?;
+        let mut wind = Vec::new();
+        if capacity.vertices > desc.vertices {
+            wind.try_reserve_exact(capacity.vertices)?;
+        }
+        let maps = if let Some((mut file, len)) = materials {
+            read_records(&mut file, len, capacity.map_words)?
+        } else {
+            // Site::place clears the unmapped sentinel on the first tree.
+            let mut maps = Vec::new();
+            maps.try_reserve_exact(capacity.map_words.max(1))?;
+            maps.push(0);
+            maps
+        };
         let camera = Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?;
         let aim = Vec3::from(desc.aim);
         let light = desc.light.map(|v| Vec3::from(v).extend(0.));
@@ -221,7 +297,7 @@ impl Scene {
             camera,
             aim,
             parts,
-            wind: vec![],
+            wind,
             track: desc
                 .track
                 .unwrap_or_else(|| Track::inspection(camera, aim, light)),
@@ -230,11 +306,7 @@ impl Scene {
             site: desc.site,
             vertices,
             indices,
-            maps: if desc.maps {
-                read_maps(&path.with_extension("maps"))?
-            } else {
-                vec![0]
-            },
+            maps,
         };
         if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
@@ -428,16 +500,57 @@ mod tests {
         bytes[2].uv.w = -1.75;
         let mut payload = bytemuck::cast_slice::<Vertex, u8>(&bytes).to_vec();
         payload.extend_from_slice(bytemuck::cast_slice(&[2u32, 0, 1]));
-        let (v, t) = read_geometry(&payload[..], 3, 1).unwrap();
+        let capacity = Capacity {
+            vertices: 23,
+            indices: 9,
+            map_words: 0,
+        };
+        let (v, t) = read_geometry(&payload[..], 3, 1, capacity).unwrap();
+        assert!(v.capacity() >= 23 && t.capacity() >= 9);
         assert_eq!(
             bytemuck::cast_slice::<Vertex, u8>(&v),
             bytemuck::cast_slice::<Vertex, u8>(&bytes)
         );
         assert_eq!(t, [2, 0, 1]);
-        assert!(read_geometry(&payload[..payload.len() - 1], 3, 1).is_err());
-        assert!(read_geometry(&payload[..32], 3, 1).is_err());
+        assert!(read_geometry(&payload[..payload.len() - 1], 3, 1, capacity).is_err());
+        assert!(read_geometry(&payload[..32], 3, 1, capacity).is_err());
         payload.push(0);
-        assert!(read_geometry(&payload[..], 3, 1).is_err());
+        assert!(read_geometry(&payload[..], 3, 1, capacity).is_err());
+    }
+
+    #[test]
+    fn planting_capacity_aligns_both_maps_and_rejects_overflow() {
+        let tree = || crate::tree::Layout {
+            vertices: 17,
+            indices: 24,
+            records: [29, 50],
+        };
+        let base = Capacity {
+            vertices: 12,
+            indices: 30,
+            map_words: 34,
+        };
+        let mut planned = base;
+        planned.include(tree()).unwrap();
+        assert_eq!(planned.vertices, 29);
+        assert_eq!(planned.indices, 54);
+        assert_eq!(planned.map_words, 130); // 48 + 29, then 80 + 50
+        for mut full in [
+            Capacity {
+                vertices: crate::site::VERTEX_BUDGET,
+                ..base
+            },
+            Capacity {
+                indices: crate::site::TRIANGLE_BUDGET * 3,
+                ..base
+            },
+            Capacity {
+                map_words: 128 * 1024 * 1024 - 79,
+                ..base
+            },
+        ] {
+            assert!(full.include(tree()).is_err());
+        }
     }
 
     #[test]

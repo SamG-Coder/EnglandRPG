@@ -121,11 +121,10 @@ fn endpoint(s: &Scene, blade: &[Driver], weight: u32) -> Vec3 {
 // and leaflets. TGE1 writes all these vertices together with the same packed
 // phase, flex and span. Resolve consecutive runs, never merging separate
 // leaves elsewhere in the crown whose packed values happen to collide.
-fn bind_blade(s: &Scene, blade: &mut [Driver], normals: &[Vec3]) {
+fn bind_blade(s: &Scene, blade: &mut [Driver], normal: Vec3) {
     let weight = |v: &Driver| v.wind & 255;
     let pivot = endpoint(s, blade, blade.iter().map(weight).min().unwrap());
     let head = endpoint(s, blade, blade.iter().map(weight).max().unwrap());
-    let normal: Vec3 = blade.iter().map(|v| normals[v.vertex as usize]).sum();
     let hinge = (head - pivot).cross(normal).normalize_or_zero();
     let phase = ((blade[0].wind >> 8) & 255) as f32 / 255. * std::f32::consts::TAU;
     let flex = ((blade[0].wind >> 16) & 255) as f32 / 255.;
@@ -144,43 +143,42 @@ fn bind_blade(s: &Scene, blade: &mut [Driver], normals: &[Vec3]) {
 
 fn drivers(s: &Scene) -> Result<Vec<Driver>> {
     let p = |i: u32| s.vertices[i as usize].position.truncate();
-    let height = s
-        .parts
-        .iter()
-        .filter(|part| part.kind == Kind::Foliage)
-        .flat_map(|part| super::triangles(s, part))
-        .map(|&id| p(id).z)
-        .fold(0f32, f32::max);
+    // Find the foliage span while measuring its height. In a village this
+    // excludes millions of immutable vertices before the planted trees.
+    let foliage = s.parts.iter().filter(|part| part.kind == Kind::Foliage);
+    let (mut first, mut end, mut height) = (s.vertices.len(), 0, 0f32);
+    for &id in foliage.clone().flat_map(|part| super::triangles(s, part)) {
+        first = first.min(id as usize);
+        end = end.max(id as usize + 1);
+        height = height.max(p(id).z);
+    }
+    if end == 0 {
+        return Ok(Vec::new());
+    }
     let tolerance = (64. * f32::EPSILON * height).min(1e-4);
     let mut wood = WoodOrigins::default();
-    let mut owner = vec![None; s.vertices.len()];
-    let mut normals = vec![Vec3::ZERO; s.vertices.len()];
+    let wind = &s.wind[first..end];
+    let local = |id: u32| id as usize - first;
+    let mut used = vec![false; wind.len()];
+    let mut normals = vec![Vec3::ZERO; wind.len()];
     let mut count = 0;
-    let mut group = vec![0u32; s.wind.len()];
-    for i in 1..s.wind.len() {
-        group[i] = group[i - 1] + u32::from(s.wind[i - 1] >> 8 != s.wind[i] >> 8);
+    // Preserve all intervening wind words, including unused vertices and
+    // static gaps. Equal phase keys in separate runs are different blades.
+    let mut group = vec![0u32; wind.len()];
+    for i in 1..wind.len() {
+        group[i] = group[i - 1] + u32::from(wind[i - 1] >> 8 != wind[i] >> 8);
     }
-    for part in &s.parts {
-        let live = part.kind == Kind::Foliage;
+    for part in foliage {
         for tri in super::triangles(s, part).chunks_exact(3) {
             for &id in tri {
-                let state = &mut owner[id as usize];
-                if state.is_none() {
-                    *state = Some(live);
-                    count += usize::from(live);
-                }
-                ensure!(
-                    *state == Some(live),
-                    "vertex shared by static and deforming geometry"
-                );
-            }
-            if !live {
-                continue;
+                let slot = &mut used[local(id)];
+                count += usize::from(!*slot);
+                *slot = true;
             }
             if tri.iter().any(|&id| s.wind[id as usize] >> 24 != 0) {
-                let a = tri[0] as usize;
+                let a = local(tri[0]);
                 ensure!(
-                    tri.iter().all(|&id| group[id as usize] == group[a]),
+                    tri.iter().all(|&id| group[local(id)] == group[a]),
                     "inconsistent blade phase, flex or span"
                 );
                 let e1 = p(tri[1]) - p(tri[0]);
@@ -198,9 +196,21 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
             }
         }
     }
+    // Check static ownership after marking every moving vertex. This also
+    // catches shared points when static parts occur before the first tree.
+    for part in s.parts.iter().filter(|part| part.kind != Kind::Foliage) {
+        ensure!(
+            super::triangles(s, part).iter().all(|&id| {
+                let i = id as usize;
+                i < first || i >= end || !used[i - first]
+            }),
+            "vertex shared by static and deforming geometry"
+        );
+    }
     let mut out = Vec::with_capacity(count);
-    for (i, state) in owner.into_iter().enumerate() {
-        if state == Some(true) {
+    for (offset, live) in used.into_iter().enumerate() {
+        if live {
+            let i = first + offset;
             let v = s.vertices[i];
             out.push(Driver {
                 rest: v.position.truncate(),
@@ -218,12 +228,60 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
             });
         }
     }
-    for blade in out.chunk_by_mut(|a, b| group[a.vertex as usize] == group[b.vertex as usize]) {
+    for blade in out.chunk_by_mut(|a, b| group[local(a.vertex)] == group[local(b.vertex)]) {
         if blade[0].wind >> 24 != 0 {
-            bind_blade(s, blade, &normals);
+            let normal = blade.iter().map(|v| normals[local(v.vertex)]).sum();
+            bind_blade(s, blade, normal);
         }
     }
     Ok(out)
+}
+
+#[test]
+fn noncontiguous_planting_keeps_global_ids_and_distinct_blades() -> Result<()> {
+    use crate::{motion::Part, scene::Vertex};
+
+    let mut scene = Scene::load(std::path::Path::new("fixtures/room/room.json"))?;
+    scene.vertices = vec![Vertex::zeroed(); 15];
+    scene.wind = vec![0; 15];
+    // Equal packed blade keys on either side of an unrelated static island.
+    // Reverse their part order. Drivers must still be ordered by vertex ID.
+    scene.indices = vec![0, 1, 2, 9, 10, 11, 6, 7, 8, 3, 4, 5, 12, 13, 14];
+    scene.parts = vec![
+        Part::new("before", 0, 1, Kind::Static),
+        Part::new("second", 1, 1, Kind::Foliage),
+        Part::new("between", 2, 1, Kind::Static),
+        Part::new("first", 3, 1, Kind::Foliage),
+        Part::new("after", 4, 1, Kind::Static),
+    ];
+    for (start, root, across, along) in [
+        (3, Vec3::Z, Vec3::X, Vec3::Y),
+        (9, 3. * Vec3::Z, Vec3::Z, Vec3::X),
+    ] {
+        for (j, p) in [root, root + across, root + along].into_iter().enumerate() {
+            scene.vertices[start + j].position = p.extend(1.);
+            scene.wind[start + j] = 0x0181_3f00 | [0, 127, 255][j];
+        }
+    }
+    let rig = drivers(&scene)?;
+    assert!(rig.iter().map(|v| v.vertex).eq([3, 4, 5, 9, 10, 11]));
+    assert!(
+        rig[..3]
+            .iter()
+            .all(|v| v.pivot == Vec3::Z && v.hinge == Vec3::X)
+    );
+    assert!(
+        rig[3..]
+            .iter()
+            .all(|v| v.pivot == 3. * Vec3::Z && v.hinge == Vec3::Z)
+    );
+    // Neither an earlier nor a later static part may share a moving point.
+    scene.indices[0] = 3;
+    assert!(drivers(&scene).is_err());
+    scene.indices[0] = 0;
+    scene.indices[14] = 11;
+    assert!(drivers(&scene).is_err());
+    Ok(())
 }
 
 pub(super) struct Deformer {

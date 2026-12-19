@@ -15,6 +15,9 @@ use std::{collections::BTreeMap, path::Path};
 // a signed 2 GiB storage range, even with all planted meshes loaded.
 pub const VERTEX_BUDGET: usize = 24_000_000;
 pub const TRIANGLE_BUDGET: usize = 40_000_000;
+// A placement reuses two local meshes. Distinct recipes are still
+// bounded by the geometry budgets and the total 16-bit object count.
+const PLANT_LIMIT: usize = 224;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -127,7 +130,7 @@ impl Site {
             + self.pitch * Vec2::new((self.shape[0] - 1) as f32, (self.shape[1] - 1) as f32)
     }
 
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         let [w, h] = self.shape;
         ensure!(
             self.fires.len() <= 8
@@ -161,9 +164,12 @@ impl Site {
                 && self.height_mm.iter().all(|n| n.unsigned_abs() < 500_000)
                 && (0.025..=2.0).contains(&self.pitch)
                 && Vec2::from(self.lower).is_finite()
-                && self.upper().is_finite()
-                && self.plants.len() <= 96,
+                && self.upper().is_finite(),
             "invalid outdoor height field"
+        );
+        ensure!(
+            self.plants.len() <= PLANT_LIMIT,
+            "excessive TreeGen plant count"
         );
         ensure!(
             self.barriers.len() <= 16384
@@ -349,6 +355,16 @@ mod tests {
         assert!(s.validate().is_err());
         s.plants[0].species = "elder-1".into();
         assert!(s.validate().is_ok());
+        s.plants.resize_with(PLANT_LIMIT + 1, || Plant {
+            species: "elder-1".into(),
+            root: [0.; 3],
+            angle: 0.,
+            scale: 1.,
+        });
+        assert!(s.validate().is_err());
+        s.plants.pop();
+        assert!(s.validate().is_ok());
+        s.plants.truncate(1);
         s.fires = vec![[0., 1., 2., 1.]; 9];
         assert!(s.validate().is_err());
         s.fires.clear();

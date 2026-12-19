@@ -5,7 +5,7 @@ use crate::scene::{Camera, Scene, Vertex};
 use anyhow::{Context, Result, ensure};
 use glam::{DVec3, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path};
+use std::{fs, io::Read, path::Path};
 
 // Version the transport convention independently of the supplied mesh.
 pub const LEAF_RESPONSE: &str = "groove_v1";
@@ -109,10 +109,6 @@ impl<'a> Cursor<'a> {
         self.0 = remaining;
         Ok(chunk)
     }
-
-    fn word(&mut self) -> Result<u32> {
-        Ok(bytemuck::pod_read_unaligned(self.take(4)?))
-    }
 }
 
 fn vector(block: &[u8], i: usize) -> Vec3 {
@@ -134,20 +130,32 @@ pub struct Tree {
     height: f32,
 }
 
-pub fn load(path: &Path) -> Result<Tree> {
-    ensure!(
-        fs::metadata(path)?.len() <= 160 * 1024 * 1024,
-        "oversized TreeGen trial"
-    );
-    read(&fs::read(path)?)
+const MAX_BYTES: u64 = 160 * 1024 * 1024;
+
+/// Output sizes for a single, validated TGE1 manifest. Both V01 records
+/// include their two size words. The site aligns each record separately.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Layout {
+    pub vertices: usize,
+    pub indices: usize,
+    pub records: [usize; 2],
 }
 
-fn read(bytes: &[u8]) -> Result<Tree> {
-    let mut cursor = Cursor(bytes);
-    ensure!(cursor.take(4)? == b"TGE1", "unsupported TreeGen version");
-    let length = cursor.word()? as usize;
-    ensure!((1..=256 * 1024).contains(&length), "oversized header");
-    let m: Manifest = serde_json::from_slice(cursor.take(length)?)?;
+fn manifest(mut input: impl Read, file_bytes: u64) -> Result<(Manifest, Layout)> {
+    ensure!(file_bytes <= MAX_BYTES, "oversized TreeGen trial");
+    let mut prefix = [0u8; 8];
+    input
+        .read_exact(&mut prefix)
+        .context("truncated TGE1 prefix")?;
+    ensure!(&prefix[..4] == b"TGE1", "unsupported TreeGen version");
+    let length = u32::from_le_bytes(prefix[4..].try_into().unwrap()) as usize;
+    ensure!(
+        (1..=256 * 1024).contains(&length) && (length + prefix.len()) as u64 <= file_bytes,
+        "invalid TGE1 header length"
+    );
+    let mut header = vec![0; length];
+    input.read_exact(&mut header)?;
+    let m: Manifest = serde_json::from_slice(&header)?;
     ensure!(
         m.profile == "full"
             && (0.1..=80.).contains(&m.height)
@@ -156,9 +164,14 @@ fn read(bytes: &[u8]) -> Result<Tree> {
             && m.levels[0].parts.len() == 2,
         "expected a single full bark and leaf level"
     );
-    let mut maps = Vec::new();
-    let mut offsets = Vec::new();
-    for (mat, name) in m.materials.iter().zip(["bark", "leaf"]) {
+    let mut layout = Layout {
+        vertices: 0,
+        indices: 0,
+        records: [0; 2],
+    };
+    let mut expected = prefix.len() + length;
+    for (i, name) in ["bark", "leaf"].into_iter().enumerate() {
+        let mat = &m.materials[i];
         let size = &mat.maps[0];
         ensure!(
             mat.name == name
@@ -168,6 +181,50 @@ fn read(bytes: &[u8]) -> Result<Tree> {
                 && (1..=1024).contains(&size.height),
             "incompatible colour, normal or ORM maps"
         );
+        let part = &m.levels[0].parts[i];
+        ensure!(
+            part.name == mat.name
+                && (3..=750_000).contains(&part.n)
+                && (3..=4_500_000).contains(&part.i)
+                && part.i.is_multiple_of(3),
+            "bad part counts"
+        );
+        let words = 3 * size.width * size.height;
+        layout.records[i] = 2 + words;
+        layout.vertices += part.n;
+        layout.indices += part.i;
+        // Input has no map size words. Each point contributes position,
+        // normal, tint, UV and one wind word before the triangle indices.
+        expected += 4 * words + 48 * part.n + 4 * part.i;
+    }
+    ensure!(file_bytes == expected as u64, "wrong TGE1 payload size");
+    Ok((m, layout))
+}
+
+/// Read only the bounded manifest. The full decoder independently rechecks
+/// it and still validates every point, triangle, material and height.
+pub(crate) fn layout(path: &Path) -> Result<Layout> {
+    let file = fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    Ok(manifest(file, len)?.1)
+}
+
+pub fn load(path: &Path) -> Result<Tree> {
+    ensure!(
+        fs::metadata(path)?.len() <= MAX_BYTES,
+        "oversized TreeGen trial"
+    );
+    read(&fs::read(path)?)
+}
+
+fn read(mut bytes: &[u8]) -> Result<Tree> {
+    let len = bytes.len() as u64;
+    let (m, layout) = manifest(&mut bytes, len)?;
+    let mut cursor = Cursor(bytes);
+    let mut maps = Vec::with_capacity(layout.records.iter().sum());
+    let mut offsets = Vec::with_capacity(2);
+    for mat in &m.materials {
+        let size = &mat.maps[0];
         let data = cursor.take(size.width * size.height * 12)?;
         offsets.push(maps.len() as f32);
         maps.extend([size.width as u32, size.height as u32]);
@@ -177,22 +234,15 @@ fn read(bytes: &[u8]) -> Result<Tree> {
         );
     }
 
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    let mut wind = Vec::new();
-    let mut parts = Vec::new();
+    let mut vertices = Vec::with_capacity(layout.vertices);
+    let mut indices = Vec::with_capacity(layout.indices);
+    let mut wind = Vec::with_capacity(layout.vertices);
+    let mut parts = Vec::with_capacity(2);
     let mut low = f32::INFINITY;
     let mut high = f32::NEG_INFINITY;
     for ((part, mat), offset) in m.levels[0].parts.iter().zip(&m.materials).zip(offsets) {
         let leaf = mat.name == "leaf";
         let count = part.n;
-        ensure!(
-            part.name == mat.name
-                && (3..=750_000).contains(&count)
-                && (3..=4_500_000).contains(&part.i)
-                && part.i.is_multiple_of(3),
-            "bad part counts"
-        );
         let position = cursor.take(count * 12)?;
         let normal = cursor.take(count * 12)?;
         let tint = cursor.take(count * 12)?;
@@ -398,6 +448,39 @@ mod tests {
         }
         assert!(changed > 0);
         Ok(())
+    }
+
+    #[test]
+    fn manifest_requires_supported_counts_and_exact_file_length() {
+        let bytes = fs::read("fixtures/elder/V01.treegen").unwrap();
+        let len = bytes.len() as u64;
+        let prefix = 8 + u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        let header = &bytes[..prefix];
+        let (_, plan) = manifest(header, len).unwrap();
+        assert_eq!(plan.vertices, 202_521);
+        assert_eq!(plan.indices, 234_359 * 3);
+        assert_eq!(plan.records, [2 + 3 * 512 * 512; 2]);
+        for wrong in [len - 1, len + 1, MAX_BYTES + 1] {
+            assert!(manifest(header, wrong).is_err());
+        }
+        assert!(manifest(&header[..prefix - 1], len).is_err());
+
+        // Oversized metadata must fail before allocating a typed payload.
+        let mut value: serde_json::Value = serde_json::from_slice(&header[8..]).unwrap();
+        for key in [
+            "/levels/0/parts/1/n",
+            "/levels/0/parts/1/i",
+            "/materials/0/maps/0/width",
+        ] {
+            let old = value.pointer(key).unwrap().clone();
+            *value.pointer_mut(key).unwrap() = serde_json::json!(u64::MAX);
+            let text = serde_json::to_vec(&value).unwrap();
+            let mut invalid = b"TGE1".to_vec();
+            invalid.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            invalid.extend_from_slice(&text);
+            assert!(manifest(&invalid[..], len).is_err());
+            *value.pointer_mut(key).unwrap() = old;
+        }
     }
 
     #[test]
