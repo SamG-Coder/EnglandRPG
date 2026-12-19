@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from holding_ground import Ground, _noise, _smooth, _tint
+import holding_outer
 
 _spec = spec_from_file_location('survey_wolds', Path(__file__).resolve().parents[1]/'wolds.py')
 terrain = module_from_spec(_spec)
@@ -100,10 +101,12 @@ class Hills:
         self.surface = np.vstack([ground.surface, colour.astype('f')])
         self.sward = np.r_[ground.sward, mat.astype('f')]
         self.z = z.astype('f')
-        print('HILLS', len(self.seam), 'shared vertices,', len(f), 'outer triangles', flush=True)
+        self.refined = holding_outer.refine(self, ground)
+        print('HILLS', len(self.seam), 'shared vertices,',
+              len(self.triangles)-len(ground.triangles), 'outer triangles', flush=True)
 
     def height(self, x, y):
-        """Interpolate the exact two planes under a distant tree root."""
+        """Interpolate the exported triangle under a distant tree root."""
         i = np.searchsorted(self.x, x)-1
         j = np.searchsorted(self.y, y)-1
         if np.any((i < 0) | (j < 0) | (i >= len(self.x)-1) | (j >= len(self.y)-1)):
@@ -113,5 +116,6 @@ class Hills:
             raise ValueError("Use the walking surface inside the village")
         a = (x-self.x[i])/(self.x[i+1]-self.x[i])
         b = (y-self.y[j])/(self.y[j+1]-self.y[j])
-        return ((1.-np.maximum(a, b))*self.z[j, i]+np.minimum(a, b)*self.z[j+1, i+1]
+        base = ((1.-np.maximum(a, b))*self.z[j, i]+np.minimum(a, b)*self.z[j+1, i+1]
                 +np.maximum(a-b, 0.)*self.z[j, i+1]+np.maximum(b-a, 0.)*self.z[j+1, i])
+        return holding_outer.heights(self, x, y, i, j, base)

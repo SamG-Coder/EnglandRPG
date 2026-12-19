@@ -8,6 +8,44 @@ from holding_ground import Ground
 from holding_wolds import Hills, terrain
 
 
+def _banks(h, outer):
+    """Check all the transitions between split and unsplit cells."""
+    x, y = h.xyz[:, :2].T
+    a, b = outer.ravel(), outer[:, [1, 2, 0]].ravel()
+    # The outer square is open at its far limit. The village supplies
+    # the other winding at the inner rim, verified separately below.
+    shared = np.zeros(len(x), bool)
+    shared[h.seam] = True
+    ends = (((abs(x[a]) == 4000.) & (x[a] == x[b])) |
+            ((abs(y[a]) == 4000.) & (y[a] == y[b])) |
+            (shared[a] & shared[b] & ((x[a] == x[b]) | (y[a] == y[b]))))
+    a, b = a[~ends].astype(np.int64), b[~ends].astype(np.int64)
+    forward = np.unique(a*len(x)+b)
+    reverse = np.unique(b*len(x)+a)
+    assert len(forward) == len(a) and np.array_equal(forward, reverse)
+    # Nothing touches even the first coarse ring of triangles. A shared
+    # vertex here changes the exported normals inside the original study.
+    offset, count, faces = h.refined
+    nodes = np.unique(faces)
+    rim_x, rim_y = h.xyz[h.seam, :2].max(axis=0)
+    assert (np.maximum(x[nodes]-rim_x, y[nodes]-rim_y) >= 19.).all()
+    n = len(x)-int(h.index.max())-1
+    assert 0 < n < 160000 and len(outer) == 397710+2*n
+    assert count.sum() == len(faces) and np.array_equal(offset >= 0, count > 0)
+    # The only height term beyond the coarse triangle planes is the
+    # shallow relief of the ridges and the grass at their ends.
+    px, py = x[nodes].astype(float), y[nodes].astype(float)
+    i, j = np.searchsorted(h.x, px)-1, np.searchsorted(h.y, py)-1
+    u = (px-h.x[i])/(h.x[i+1]-h.x[i])
+    v = (py-h.y[j])/(h.y[j+1]-h.y[j])
+    survey = ((1.-np.maximum(u, v))*h.z[j, i]+np.minimum(u, v)*h.z[j+1, i+1]
+              +np.maximum(u-v, 0.)*h.z[j, i+1]+np.maximum(v-u, 0.)*h.z[j+1, i])
+    dz = h.xyz[nodes, 2]-survey
+    assert dz.min() < -.04 < .04 < dz.max() and np.max(abs(dz)) < .18
+    print(f'{n} added vertices, {len(forward)//2} paired edges, '
+          f'relief {dz.min():.4f} to {dz.max():.4f} m')
+
+
 def check():
     g = Ground()
     old = g.xyz.copy()
@@ -20,11 +58,13 @@ def check():
         raise AssertionError('terrain datum changed')
     assert np.array_equal(h.xyz[:len(old)], old)
     assert np.array_equal(h.surface[:len(old)], surface)
+    assert np.array_equal(h.sward[:len(old)], g.sward)
     assert np.array_equal(h.triangles[:len(g.triangles)], g.triangles)
     assert h.xyz.shape[0] == h.surface.shape[0] == len(h.sward)
     assert np.isfinite(h.xyz).all() and np.isfinite(h.surface).all()
     assert np.all((0. <= h.sward) & (h.sward <= 1.))
     outer = h.triangles[len(g.triangles):]
+    _banks(h, outer)
     xyz = h.xyz[outer].astype(float)
     normal = np.cross(xyz[:, 1]-xyz[:, 0], xyz[:, 2]-xyz[:, 0])
     assert normal[:, 2].min() > 0.
