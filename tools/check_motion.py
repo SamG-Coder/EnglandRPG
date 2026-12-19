@@ -132,6 +132,10 @@ class Visibility:
             age[event] = 0
         self.id, self.depth, self.age = tag, depth, age
 
+    def flicker(self, diff, previous, flat, last, denom):
+        same = self.same & flat & last[self.links]
+        return diff[same] - previous[self.links][same], denom[same]
+
 
 class Metrics:
     def __init__(self, floor):
@@ -164,9 +168,7 @@ class Metrics:
         e['flat_abs'] += absolute[flat].sum(dtype='d')
         e['flat_y'] += denom[flat].sum(dtype='d')
         if self.previous is not None and not cut:
-            same = v.same & flat & self.last[v.links]
-            flicker = diff[same] - self.previous[v.links][same]
-            divisor = denom[same]
+            flicker, divisor = v.flicker(diff, self.previous, flat, self.last, denom)
             e['flicker_abs'] += np.abs(flicker).sum(dtype='d')
             e['flicker_y'] += divisor.sum(dtype='d')
             e['flicker_sq'] += (flicker*flicker).sum(dtype='d')
@@ -201,13 +203,83 @@ class Metrics:
         return result
 
 
-def compare(path, reference, spatial=None, floor=.01):
+class ReferencePair:
+    """Pool independent raw films and estimate noise on the pooled support."""
+
+    def __init__(self, live, first, second, spatial, floor):
+        matched(live, second)
+        self.refs = first, second
+        self.floor = floor
+        self.totals = defaultdict(lambda: np.zeros(6))
+        self.previous = None
+        self.flicker_abs = self.flicker_y = 0.
+        for film in (first, second, spatial):
+            if film is None:
+                continue
+            for key in ('scene', 'elder'):
+                a, b = live.report.get(key), film.report.get(key)
+                require(a == b or (a and b and Path(a).resolve() == Path(b).resolve()),
+                        f'mismatched {key}')
+            for key in ('portal', 'lens'):
+                require(live.report.get(key) == film.report.get(key), f'mismatched {key}')
+        if spatial:
+            require(live.report['seed'] == spatial.report['seed'], 'different spatial seed')
+        for key in ('primary_nee', 'bounce_nee', 'coverage', 'filter'):
+            require(first.report.get(key) == second.report.get(key),
+                    f'different reference {key}')
+        ranges = []
+        for film in (live, first, second):
+            seed = film.report['seed']
+            count = len(film.frames) if film.analysis else film.report['samples']
+            require(type(seed) is int and type(count) is int and 0 <= seed < seed+count <= 2**32,
+                    'invalid or wrapping path seed range')
+            require(all(seed >= end or seed+count <= start for start, end in ranges),
+                    'overlapping path seed ranges')
+            ranges.append((seed, seed+count))
+        self.n, self.m = (film.report['samples'] for film in self.refs)
+        self.samples = self.n + self.m
+
+    def load(self, i):
+        a, b = (film.load(i)[0].astype(float) for film in self.refs)
+        # For per-path variance V, Var(A-B) = V*(1/n+1/m). Scale to V/(n+m).
+        residual = (a[..., :3] - b[..., :3]) * (np.sqrt(self.n*self.m) / self.samples)
+        pooled = (self.n*a + self.m*b) / self.samples
+        return pooled[..., :3], pooled[..., 3], residual
+
+    def measure(self, v, ref, target, moment, residual, crop, shade, flat, cut):
+        denom = np.maximum(target, self.floor)
+        diff = residual @ Y
+        absolute = np.abs(diff)
+        se = np.sqrt(np.maximum(0., moment-target**2) / (self.samples-1))
+        error, mass = (residual**2).sum(axis=2), (ref**2).sum(axis=2)
+        for name, mask in [('centre', crop), ('shade', shade), ('interior', flat),
+                           ('interior_age4', flat & (v.age == 4))]:
+            d = denom[mask]
+            self.totals[name] += (d.size, d.sum(), absolute[mask].sum(),
+                                  se[mask].sum(), error[mask].sum(), mass[mask].sum())
+        # The reference uses the same seed range at consecutive poses.
+        if self.previous is not None and not cut:
+            flicker, divisor = v.flicker(diff, self.previous, flat, self.last, denom)
+            self.flicker_abs += np.abs(flicker).sum()
+            self.flicker_y += divisor.sum()
+        self.previous, self.last = diff, flat
+
+    def summary(self):
+        result = {name: dict(pixels=int(count), y_abs=ratio(delta, denom),
+                             y_se=ratio(se, denom), rgb_l2=rms(error, mass))
+                  for name, (count, denom, delta, se, error, mass) in self.totals.items()}
+        result['interior']['flicker_abs'] = ratio(self.flicker_abs, self.flicker_y)
+        return result
+
+
+def compare(path, reference, spatial=None, floor=.01, also=None):
     a, b = Film(path, 'Analysis'), Film(reference, 'Reference')
     require(np.isfinite(floor) and floor > 0., "use a positive dark floor")
     matched(a, b)
     rs, ss = b.report['seed'], a.report['seed']
-    require(rs >= ss+len(a.frames) or ss >= rs+b.report['samples'],
-            'overlapping path seed ranges')
+    if not also:
+        require(rs >= ss+len(a.frames) or ss >= rs+b.report['samples'],
+                'overlapping path seed ranges')
     ablation = None
     names = ['raw', 'reconstructed']
     if spatial:
@@ -215,6 +287,7 @@ def compare(path, reference, spatial=None, floor=.01):
         require(ablation.report.get('display') == 2, 'expected --display spatial')
         matched(a, ablation)
         names.append('spatial')
+    pair = ReferencePair(a, b, Film(also, 'Reference'), ablation, floor) if also else None
     w, h = a.w, a.h
     crop = np.s_[h//4:3*h//4, w//4:3*w//4]
     v = Visibility(h, w)
@@ -223,7 +296,10 @@ def compare(path, reference, spatial=None, floor=.01):
     frames = []
     for i, frame in enumerate(a.frames):
         buf = a.load(i)
-        ref = b.load(i)[0, ..., :3]
+        if pair:
+            ref, moment, residual = pair.load(i)
+        else:
+            ref = b.load(i)[0, ..., :3]
         now = [buf[0, ..., :3], buf[1, ..., :3]]
         raw_hash.update(buf[0])
         if spatial:
@@ -237,6 +313,8 @@ def compare(path, reference, spatial=None, floor=.01):
         lamp = (v.id & LAMP) != 0
         shade = (ref.max(axis=-1) < 1.) & ~lamp & (v.id > 0)
         flat = shade & neighborhood(v.id) & neighborhood(shade)
+        if pair:
+            pair.measure(v, ref, target, moment, residual, crop, shade, flat, cut)
         output = {'i': i, 'reveal': int((v.age == 0).sum()),
                   'mean_confidence': float(buf[1, ..., 3].mean()),
                   'traced_pixels': int((v.id > 0).sum()), 'shade_pixels': int(shade.sum())}
@@ -254,6 +332,11 @@ def compare(path, reference, spatial=None, floor=.01):
     info.update(floor=floor, reference_samples=b.report['samples'], reference_seed=rs,
                 raw_sha256=raw_hash.hexdigest(), frame_count=len(frames),
                 results={name:m.summary() for name,m in metrics.items()}, frames=frames)
+    if pair:
+        info.update(reference_samples=pair.samples,
+                    references=[dict(seed=f.report['seed'], samples=f.report['samples'])
+                                for f in pair.refs],
+                    reference_noise=pair.summary())
     return info
 
 
@@ -261,17 +344,22 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('analysis', type=Path)
     p.add_argument('reference', type=Path)
+    p.add_argument('--also', type=Path, help='pool a second independent reference and estimate noise')
     p.add_argument('--spatial', type=Path)
     p.add_argument('--floor', type=float, default=.01)
     p.add_argument('--out', type=Path, required=True)
     args = p.parse_args()
-    data = compare(args.analysis, args.reference, args.spatial, args.floor)
+    data = compare(args.analysis, args.reference, args.spatial, args.floor, args.also)
     args.out.write_text(json.dumps(data, indent=2, allow_nan=False)+'\n', encoding='utf8')
     for k, m in data['results'].items():
         print(k, {field: float(f'{m[field]:.5f}') if m[field] is not None else None
                   for field in ('frame_rgb_l2', 'centre_rgb_l2', 'shade_rgb_l2',
                                 'shade_y_abs', 'shade_y_bias', 'interior_y_abs', 'flicker_abs')})
         print('at reveal+4', m['new_interior'][4])
+    if args.also:
+        print('pooled reference spp', data['reference_samples'])
+        for name, stats in data['reference_noise'].items():
+            print('reference noise', name, stats)
 
 
 if __name__ == '__main__':
