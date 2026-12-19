@@ -343,6 +343,7 @@ fn display_error(c: &renderer::Capture, s: Settings) -> u8 {
 
 struct Live {
     renderer: Renderer,
+    rig: motion::Rig,
     chain: Chain,
     window: Window,
     input: Input,
@@ -390,7 +391,8 @@ fn look(r: &mut Renderer, dx: f32, dy: f32) {
     }
 }
 impl Live {
-    fn create(el: &ActiveEventLoop, o: &Options, scene: &Scene) -> Result<Self> {
+    fn create(el: &ActiveEventLoop, o: &Options, source: Scene) -> Result<Self> {
+        let scene = &source;
         let window = el.create_window(
             Window::default_attributes()
                 .with_title("EnglandRPG")
@@ -398,6 +400,7 @@ impl Live {
                 .with_inner_size(PhysicalSize::new(o.width, o.height)),
         )?;
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
+        crate::load_mark("Vulkan device and window");
         let size = window.inner_size();
         let chain = Chain::new(&g, size.width, size.height)?;
         let mut renderer = Renderer::new(
@@ -409,6 +412,7 @@ impl Live {
         )?;
         renderer.settings.bgra = chain.bgra;
         let footing = Footing::new(scene);
+        crate::load_mark("collision");
         ensure!(
             scene.site.is_none() || footing.is_some(),
             "outdoor start obstructed or outside the walkable terrain"
@@ -452,6 +456,7 @@ impl Live {
             },
             playback,
             home,
+            rig: source.into_rig(),
         })
     }
     fn pointer_look(&mut self, dx: f32, dy: f32) {
@@ -627,7 +632,7 @@ impl Live {
         (size.width > 0 && size.height > 0 && self.window.is_minimized() != Some(true))
             .then_some(size)
     }
-    fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
+    fn draw(&mut self, o: &Options) -> Result<bool> {
         let resizing = self.dirty;
         if self.dirty {
             let Some(size) = self.drawable_size() else {
@@ -665,8 +670,8 @@ impl Live {
         }
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
-        let mut pose = scene.pose(time)?;
-        if scene.site.as_ref().is_some_and(|s| !s.fires.is_empty()) {
+        let mut pose = self.rig.pose(time)?;
+        if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
         }
         if self.playback.follow {
@@ -753,6 +758,9 @@ impl Live {
         let times = r.render(1, true, Some(&mut self.chain))?;
         let present = Instant::now();
         self.dirty = !self.chain.present()?;
+        if self.frames == 0 {
+            crate::load_mark("first present");
+        }
         if o.smoke > 0 && !o.smoke_pause && o.smoke_village.is_none() && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
             let submitted = Instant::now();
@@ -864,7 +872,7 @@ impl Live {
         Ok(false)
     }
 
-    fn check_pause(&mut self, o: &Options, scene: &Scene) -> Result<()> {
+    fn check_pause(&mut self, o: &Options) -> Result<()> {
         // Endpoint in presented frames, keys for this interval, expected
         // accumulated samples. The last moving frame is sample one.
         let stages: &[(&str, u32, &[K], u32)] = &[
@@ -931,7 +939,7 @@ impl Live {
             while self.frames < end {
                 attempts += 1;
                 ensure!(attempts <= PAUSE_FRAMES + 8, "{stage} failed to present");
-                self.draw(o, scene)?;
+                self.draw(o)?;
             }
             if !tap {
                 for &key in keys {
@@ -964,7 +972,7 @@ impl Live {
             // history bit can distinguish a continuation from a full cut.
             let history = !matches!(end, 782..=784 | 786..=788 | 792 | 794);
             let pose = |phase: [f64; 3], wind: f64| {
-                scene.pose(Time {
+                self.rig.pose(Time {
                     camera: 0.,
                     light: tour::panel(phase[1]),
                     rigid: tour::hinge(phase[2]),
@@ -1005,13 +1013,18 @@ impl Live {
                 // A moving camera alone leaves the acceleration structures
                 // untouched. Compare extracted transforms so absent foliage
                 // and a stationary hinge require no spurious updates.
-                let blades = scene
+                let blades = self
+                    .rig
                     .parts
                     .iter()
                     .filter(|part| part.kind == motion::Kind::Foliage)
                     .count() as u32;
                 let bottom = if a.wind == b.wind { 0 } else { blades };
-                let top = u32::from(a.transforms != b.transforms || bottom > 0);
+                let top = u32::from(
+                    a.transforms != b.transforms
+                        || bottom > 0
+                        || (a.wind != b.wind && r.world.stem_count() > 0),
+                );
                 ensure!(
                     r.world.updates == [bottom, top],
                     "{stage} expected [{bottom}, {top}] updates, got {:?}",
@@ -1102,19 +1115,19 @@ impl Live {
 struct App {
     live: Option<Live>,
     o: Options,
-    scene: Scene,
+    scene: Option<Scene>,
     err: Option<anyhow::Error>,
 }
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        if self.live.is_none() {
-            match Live::create(el, &self.o, &self.scene) {
+        if let Some(scene) = self.scene.take() {
+            match Live::create(el, &self.o, scene) {
                 Ok(mut live) if self.o.smoke_pause => {
-                    self.err = live.check_pause(&self.o, &self.scene).err();
+                    self.err = live.check_pause(&self.o).err();
                     el.exit();
                 }
                 Ok(mut live) if self.o.smoke_village.is_some() => {
-                    self.err = live.check_village(&self.o, &self.scene).err();
+                    self.err = live.check_village(&self.o).err();
                     el.exit();
                 }
                 Ok(mut live) if self.o.smoke > 0 => {
@@ -1137,7 +1150,7 @@ impl ApplicationHandler for App {
                             } else if live.frames == 9 {
                                 live.press(K::KeyR, &self.o);
                             }
-                            if live.draw(&self.o, &self.scene)? {
+                            if live.draw(&self.o)? {
                                 return Ok(());
                             }
                         }
@@ -1224,7 +1237,7 @@ impl ApplicationHandler for App {
                     l.pointer_look(dx as f32 * 0.003, dy as f32 * 0.003);
                 }
             }
-            WindowEvent::RedrawRequested => match l.draw(&self.o, &self.scene) {
+            WindowEvent::RedrawRequested => match l.draw(&self.o) {
                 Ok(true) => el.exit(),
                 Ok(false) => {}
                 Err(e) => {
@@ -1247,7 +1260,7 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
     let mut app = App {
         live: None,
         o,
-        scene,
+        scene: Some(scene),
         err: None,
     };
     EventLoop::new()?.run_app(&mut app)?;

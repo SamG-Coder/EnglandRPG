@@ -173,9 +173,24 @@ impl Drop for Programs {
     }
 }
 impl Programs {
+    // The reconstruction backend and the geometry class are fixed for
+    // this renderer, including across resize. Do not compile a traversal
+    // program whose dispatch is unreachable in this configuration.
+    fn needed(i: usize, mode: crate::dlss::Mode, has_glass: bool, outdoor: bool) -> bool {
+        let reference = mode == crate::dlss::Mode::Reference;
+        match i {
+            1 | 4 => reference,         // native resolve and edge samples
+            5 => has_glass,             // transmission
+            6 => reference && !outdoor, // edge support in the test room
+            7 => reference && !outdoor && has_glass,
+            11..=18 => outdoor, // hearth, weather and meadow
+            _ => true,          // includes replay counters
+        }
+    }
+
     fn new(
         g: &Rc<Gpu>,
-        temporal: bool,
+        settings: Settings,
         has_glass: bool,
         free_canopy: bool,
         field_edges: bool,
@@ -265,13 +280,16 @@ impl Programs {
             .iter()
             .enumerate()
             {
+                if !Self::needed(i, settings.dlss, has_glass, field_edges) {
+                    continue;
+                }
                 let spv = read_spv(&mut Cursor::new(code))?;
                 let m = d.create_shader_module(
                     &vk::ShaderModuleCreateInfo::default().code(&spv),
                     None,
                 )?;
                 let profile = match i {
-                    0 => u32::from(temporal) | (u32::from(has_glass) << 1),
+                    0 => u32::from(settings.temporal) | (u32::from(has_glass) << 1),
                     3 => 0u32,
                     4 if field_edges => u32::MAX,
                     4 | 6 => u32::from(free_canopy),
@@ -302,6 +320,7 @@ impl Programs {
                 );
                 d.destroy_shader_module(m, None);
                 out.pipes[i] = result.map_err(|(_, e)| e)?[0];
+                crate::load_mark(format_args!("compute {i}"));
             }
             Ok(out)
         }
@@ -540,6 +559,7 @@ fn reflector_bounds(s: &Scene) -> Vec4 {
 
 impl Renderer {
     pub fn new(g: &Rc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
+        crate::load_mark("renderer start");
         let mut q = Queue::new(g)?;
         let level = settings.micromap.unwrap_or_else(|| {
             g.opacity
@@ -548,6 +568,7 @@ impl Renderer {
         });
         let has_glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
         let field_edges = s.site.is_some();
+        crate::load_mark("geometry flags");
         let world = World::upload(
             g,
             &mut q,
@@ -559,7 +580,8 @@ impl Renderer {
                 && !field_edges,
         )?;
         let free_canopy = !s.wind.is_empty() && s.portal.is_none();
-        let programs = Programs::new(g, settings.temporal, has_glass, free_canopy, field_edges)?;
+        crate::load_mark("world uploaded");
+        let programs = Programs::new(g, settings, has_glass, free_canopy, field_edges)?;
         let dlss = crate::dlss::Dlss::create(g, &mut q, programs.dsl, settings.dlss, [w, h])?;
         let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
         let pose = s.pose(Time::default())?;
@@ -613,6 +635,7 @@ impl Renderer {
         let sky = sky::Sky::new(g, s.site.is_some())?;
         programs.bind(&world, &film, &transforms, &fire_field, &sky);
         sky.initialize(&mut q, &programs, s.site.is_some())?;
+        crate::load_mark("film and sky");
         Ok(Self {
             g: g.clone(),
             dlss,
@@ -927,6 +950,7 @@ impl Renderer {
             )
         };
         let dispatch = |index: usize| unsafe {
+            assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
             d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
         };

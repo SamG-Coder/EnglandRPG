@@ -176,6 +176,7 @@ impl Driver {
             pipes: [vk::Pipeline::null(); 2],
         };
         unsafe {
+            crate::load_mark("NGX start");
             let r = er_dlss_init(
                 inst.handle(),
                 pd,
@@ -190,10 +191,12 @@ impl Driver {
                 "NGX initialization or Super Resolution support failed ({r:#010x})"
             );
         }
+        crate::load_mark("NGX ready");
         for (i, format) in GUIDE_FORMATS.into_iter().enumerate() {
             this.allocate(format, if i == 3 { out } else { [w, h] })?;
         }
         this.pipelines(base)?;
+        crate::load_mark("SR guides");
         let cmd = q.begin()?;
         let barriers = this
             .images
@@ -221,7 +224,9 @@ impl Driver {
             );
             er_dlss_create(cmd, w, h, out[0], out[1])
         };
+        crate::load_mark("SR feature created");
         q.finish(None)?;
+        crate::load_mark("SR ready");
         ensure!(r == 0, "NGX create feature failed ({r:#010x})");
         Ok(this)
     }

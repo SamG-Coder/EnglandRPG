@@ -146,7 +146,59 @@ pub struct Pose {
     pub fire: f32,
 }
 
+/// After upload the viewer needs the authored motion and part ordering,
+/// not the CPU copies of the mesh, maps, planting tables or wind words.
+/// The borrowed form is used during extraction before the GPU is ready.
+pub struct Rig<P = Vec<Part>> {
+    pub parts: P,
+    camera: Camera,
+    aim: Vec3,
+    light: [Vec4; 4],
+    track: Track,
+    pub animated: bool,
+    pub has_fires: bool,
+    pub has_portal: bool,
+}
+
 impl Scene {
+    fn rig_with<P>(&self, parts: P) -> Rig<P> {
+        Rig {
+            parts,
+            camera: self.camera,
+            aim: self.aim,
+            light: self.light,
+            track: self.track,
+            animated: !self.wind.is_empty()
+                || self.site.as_ref().is_some_and(|s| !s.patches.is_empty()),
+            has_fires: self.site.as_ref().is_some_and(|s| !s.fires.is_empty()),
+            has_portal: self.portal.is_some(),
+        }
+    }
+
+    pub fn rig(&self) -> Rig<&[Part]> {
+        self.rig_with(&self.parts)
+    }
+
+    pub fn into_rig(mut self) -> Rig {
+        let parts = std::mem::take(&mut self.parts);
+        let retained = self.rig_with(parts);
+        let bytes = size_of_val(self.vertices.as_slice())
+            + size_of_val(self.indices.as_slice())
+            + size_of_val(self.maps.as_slice())
+            + size_of_val(self.wind.as_slice());
+        drop(self);
+        crate::load_mark(format_args!(
+            "released {bytes} CPU geometry, map and wind bytes"
+        ));
+        retained
+    }
+
+    pub fn pose(&self, time: Time) -> Result<Pose> {
+        self.rig().pose(time)
+    }
+}
+
+impl<P: AsRef<[Part]>> Rig<P> {
     pub fn pose(&self, time: Time) -> Result<Pose> {
         time.validate()?;
         let track = self.track;
@@ -165,6 +217,7 @@ impl Scene {
         light[3] *= 1. + time.light * (track.power_end - 1.);
         let transforms = self
             .parts
+            .as_ref()
             .iter()
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
@@ -179,14 +232,10 @@ impl Scene {
             camera,
             light,
             transforms,
-            wind: if self.wind.is_empty() { 0. } else { time.wind },
+            wind: if self.animated { time.wind } else { 0. },
             // Existing recorded routes use the environment time in seconds.
             // Live playback also permits stopping the breeze independently.
-            fire: if self.site.as_ref().is_some_and(|s| !s.fires.is_empty()) {
-                time.wind
-            } else {
-                0.
-            },
+            fire: if self.has_fires { time.wind } else { 0. },
         })
     }
 }
@@ -195,6 +244,24 @@ impl Scene {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn dropping_upload_sources_preserves_random_access_playback() {
+        for name in ["fixtures/room/room.json", "fixtures/elder/V01.treegen"] {
+            let source = Scene::load(Path::new(name)).unwrap();
+            let times = [0., 0.7, 0.09, 1., 0.];
+            let snapshots = times.map(|t| source.pose(Time::at(t)).unwrap());
+            let rig = source.into_rig();
+            for (t, before) in times.into_iter().zip(snapshots) {
+                let after = rig.pose(Time::at(t)).unwrap();
+                assert_eq!(after.transforms, before.transforms);
+                assert_eq!(after.camera, before.camera);
+                assert_eq!(after.light, before.light);
+                assert_eq!(after.wind, before.wind);
+                assert_eq!(after.fire, before.fire);
+            }
+        }
+    }
 
     #[test]
     fn hinge_preserves_pivot_and_arc_length() {

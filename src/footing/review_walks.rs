@@ -13,7 +13,7 @@ struct Walk {
     gaze: &'static [(u32, f32, f32)],
 }
 
-const WALKS: [Walk; 3] = [
+const WALKS: [Walk; 8] = [
     Walk {
         name: "gate",
         feet: &[
@@ -68,6 +68,94 @@ const WALKS: [Walk; 3] = [
             (380, 16., -7.),
             (495, 28., 1.),
             (599, 105., -2.),
+        ],
+    },
+    Walk {
+        // Starts on the final gate step. Enter, turn left and look
+        // down at the live hearth, retaining the full standing eye height.
+        name: "hearth",
+        feet: &[
+            (0, [-3.95, 9.66]),
+            (113, [-6.15, 9.61]),
+            (231, [-7.35, 11.6]),
+            (396, [-7.35, 14.87]),
+            (465, [-8.66, 14.64]),
+            (507, [-9.39, 14.35]),
+            (565, [-10.47, 14.21]),
+            (599, [-10.47, 14.21]),
+        ],
+        gaze: &[
+            (0, -45., -3.),
+            (58, -55., -6.),
+            (189, -5., -6.),
+            (258, -22., -9.),
+            (394, -72., -20.),
+            (438, -67., -24.),
+            (501, -47., -34.),
+            (570, 1., -43.),
+            (599, 1., -43.),
+        ],
+    },
+    Walk {
+        name: "bank",
+        feet: &[
+            (0, [-66.92, -290.9]),
+            (58, [-67., -292.]),
+            (366, [-66.3, -298.]),
+            (582, [-65.5, -302.]),
+            (599, [-65.5, -302.]),
+        ],
+        gaze: &[
+            (0, 153., -11.),
+            (162, 160., -15.),
+            (345, 129., -28.),
+            (465, 104., -32.),
+            (584, 92., -6.),
+            (599, 92., -6.),
+        ],
+    },
+    Walk {
+        name: "descent",
+        feet: &[
+            (0, [-2.31, -42.1]),
+            (151, [-2.8, -45.]),
+            (563, [-1.6, -53.]),
+            (599, [-1.6, -53.7]),
+        ],
+        gaze: &[
+            (0, 176., -17.),
+            (139, 170., -8.),
+            (310, 171., -17.),
+            (415, 159., -12.),
+            (565, 98., -6.),
+            (599, 98., -6.),
+        ],
+    },
+    Walk {
+        name: "oven",
+        feet: &[(0, [-1.6, -53.7]), (68, [-1.6, -55.]), (599, [8.70, -55.])],
+        gaze: &[
+            (0, 98., -6.),
+            (87, 89., -4.),
+            (186, 93., 2.),
+            (336, 82., -17.),
+            (452, 92., -12.),
+            (599, 67., -6.),
+        ],
+    },
+    Walk {
+        name: "clouds",
+        feet: &[
+            (0, [-79.55, -225.6]),
+            (475, [-80.2, -235.]),
+            (599, [-79.99, -237.3]),
+        ],
+        gaze: &[
+            (0, 157., -10.),
+            (155, 117., 1.),
+            (333, 81., 30.),
+            (459, 71., 19.),
+            (599, 69., 0.),
         ],
     },
 ];
@@ -133,6 +221,7 @@ fn author_village_replays() {
     )
     .unwrap();
     let floor = Footing::new(&scene).unwrap();
+    let mut takes = std::collections::BTreeMap::new();
     for w in WALKS {
         let steps = renderable_steps(&w, &floor);
         let length = steps
@@ -141,7 +230,7 @@ fn author_village_replays() {
             .sum::<f32>();
         println!("{} {:.3} m, {} steps", w.name, length, steps.len());
         for s in &steps {
-            s.extract(&scene, None).unwrap();
+            s.extract(&scene.rig(), None).unwrap();
         }
         if let Some(dir) = env::var_os("ENGLANDRPG_ROUTES").map(PathBuf::from) {
             fs::create_dir_all(&dir).unwrap();
@@ -149,5 +238,34 @@ fn author_village_replays() {
             let file = fs::File::create_new(path).unwrap();
             serde_json::to_writer(std::io::BufWriter::new(file), &steps).unwrap();
         }
+        takes.insert(w.name, steps);
+    }
+    // Four continuous takes at 60 Hz. Do not restart the sky, wind or
+    // hearth clock between sections, even at a camera cut.
+    let mut review: Vec<Step> = Vec::new();
+    for name in ["gate", "hearth", "descent", "oven", "clouds", "bank"] {
+        let mut walk = takes.remove(name).unwrap();
+        if matches!(name, "hearth" | "oven") {
+            let previous = review.last().unwrap();
+            for (a, b) in [(previous.eye, walk[0].eye), (previous.aim, walk[0].aim)] {
+                assert!(
+                    Vec3::from(a.unwrap()).abs_diff_eq(b.unwrap().into(), 0.001),
+                    "{name} discontinuity"
+                );
+            }
+        } else {
+            walk[0].cut = true;
+        }
+        for mut step in walk {
+            step.time.wind = review.len() as f32 / 60.;
+            step.extract(&scene.rig(), None).unwrap();
+            review.push(step);
+        }
+    }
+    assert_eq!(review.len(), 3600);
+    assert_eq!(review.iter().filter(|s| s.cut).count(), 4);
+    if let Some(dir) = env::var_os("ENGLANDRPG_ROUTES").map(PathBuf::from) {
+        let file = fs::File::create_new(dir.join("village.json")).unwrap();
+        serde_json::to_writer(std::io::BufWriter::new(file), &review).unwrap();
     }
 }

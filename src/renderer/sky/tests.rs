@@ -5,6 +5,28 @@ use super::*;
 const HORIZON: usize = (AIR[0] * AIR[1]) as usize;
 const PROJECTED: usize = HORIZON + (DOME[0] * DOME[1]) as usize;
 
+#[test]
+fn allocate_all_reachable_passes() {
+    use crate::dlss::Mode;
+    for outdoor in [true, false] {
+        for glass in [true, false] {
+            for mode in [Mode::Quality, Mode::Reference] {
+                let has = |index| Programs::needed(index, mode, glass, outdoor);
+                assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
+                assert_eq!(has(5), glass);
+                assert!((11..=18).all(|i| has(i) == outdoor));
+                if mode == Mode::Quality {
+                    assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
+                } else {
+                    assert!(has(1) && has(4));
+                    assert_eq!(has(6), !outdoor);
+                    assert_eq!(has(7), !outdoor && glass);
+                }
+            }
+        }
+    }
+}
+
 fn sample(r: &mut Renderer, pose: Pose) -> Result<Vec<Vec4>> {
     r.set_pose(pose);
     r.render(1, true, None)?;

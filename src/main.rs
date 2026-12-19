@@ -559,7 +559,22 @@ fn launch_args(dir: &std::path::Path) -> Vec<String> {
     Vec::new()
 }
 
+/// Optional cumulative startup timings include the scene read and the
+/// first presented frame. Replay setup_ms covers only renderer creation.
+fn load_mark(stage: impl std::fmt::Display) {
+    static START: std::sync::OnceLock<Option<Instant>> = std::sync::OnceLock::new();
+    if let Some(t) =
+        START.get_or_init(|| env::var_os("ENGLANDRPG_LOAD_TIMINGS").map(|_| Instant::now()))
+    {
+        eprintln!(
+            "load {:10.3} ms  {stage}",
+            t.elapsed().as_secs_f64() * 1000.
+        );
+    }
+}
+
 fn main() -> Result<()> {
+    load_mark("entry");
     let mut args: Vec<_> = env::args().skip(1).collect();
     if args.is_empty()
         || args
@@ -584,13 +599,16 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let o = Options::parse(args.into_iter())?;
+    load_mark("options");
     let mut scene = Scene::load(&o.path)?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }
+    load_mark("scene");
     o.leaf_normals.apply(&mut scene)?;
+    load_mark("leaf normals");
     if let Some(dir) = &o.sequence.output {
-        replay::run(&o, &scene, dir)?;
+        replay::run(&o, scene, dir)?;
     } else if let Some(stem) = o.output.clone() {
         capture(&o, &scene, stem)?;
     } else {

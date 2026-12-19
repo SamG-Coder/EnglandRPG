@@ -84,9 +84,9 @@ impl Step {
             cut: false,
         }
     }
-    pub fn extract(
+    pub fn extract<P: AsRef<[crate::motion::Part]>>(
         &self,
-        scene: &Scene,
+        scene: &crate::motion::Rig<P>,
         override_camera: Option<Camera>,
     ) -> Result<crate::motion::Pose> {
         let mut pose = scene.pose(self.time)?;
@@ -144,7 +144,7 @@ fn new_file(dir: &Path, name: &str) -> Result<BufWriter<fs::File>> {
     Ok(BufWriter::new(fs::File::create_new(dir.join(name))?))
 }
 
-pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
+pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     let steps = o.sequence.steps()?;
     let record = o.sequence.record;
     let play = o.settings.temporal;
@@ -166,7 +166,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "counter reduction expects at least four pixels and at most eight paths per pixel"
     );
     for step in &steps {
-        step.extract(scene, o.camera)?;
+        step.extract(&scene.rig(), o.camera)?;
     }
     fs::create_dir_all(dir)?;
     ensure!(
@@ -175,8 +175,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     );
     let g = Gpu::new(None, o.validate, &o.adapter)?;
     let start = Instant::now();
-    let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
+    let mut r = Renderer::new(&g, &scene, o.width, o.height, o.settings)?;
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
+    let rig = scene.into_rig();
     let mut frames = Vec::new();
     let mut stages: [Vec<f64>; 11] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
     let mut video = if record == Record::Movie && o.sequence.keyframes.is_none() {
@@ -192,7 +193,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     if counters.is_some() && play && r.mode() == crate::dlss::Mode::Reference {
         r.filter_ms = Some([0.; 8]);
     }
-    let first = steps[0].extract(scene, o.camera)?;
+    let first = steps[0].extract(&rig, o.camera)?;
     r.set_pose(first);
     for _ in 0..o.warmup {
         r.samples = 0;
@@ -206,7 +207,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         if step.cut {
             r.cut();
         }
-        let pose = step.extract(scene, o.camera)?;
+        let pose = step.extract(&rig, o.camera)?;
         let extracted = now.elapsed().as_secs_f64() * 1e3;
         let axes = pose.camera.vectors(o.width, o.height).map(|v| v.to_array());
         let light = pose.light.map(|v| v.to_array());
@@ -302,7 +303,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "opaque_response":crate::renderer::OPAQUE_RESPONSE,
         "width":o.width,"height":o.height,"mode":format!("{record:?}"),"scene":o.path,"elder":o.elder,
         "samples":o.samples,"seed":o.settings.seed,"depth":o.settings.depth,
-        "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
+        "portal":rig.has_portal&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,
         "temporal":play,"display":o.settings.debug_view,"filter":o.settings.filter,"power":o.settings.power,
         "exposure":o.settings.exposure,"rebuild":o.settings.rebuild,
@@ -316,14 +317,14 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
             "extract","submit","fence_wait","host_excluding_fence","record_and_other"],
         "update_order":["blas","tlas"],
         "stats":stages.iter().map(|v|stats(v)).collect::<Vec<_>>(),
-        "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
+        "parts":rig.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
     report["curve"] = json!(o.settings.curve);
     report["reinhard"] = json!(o.settings.curve == crate::renderer::Curve::Reinhard);
     // The camera sampler and the tree continuation budget are distinct.
     // Pairing tools need to know when several paths share a primary hit.
-    if play && !scene.wind.is_empty() && scene.portal.is_some() && !o.settings.uniform {
+    if play && rig.animated && rig.has_portal && !o.settings.uniform {
         let nee = o.settings.nee;
         report["tree_sampling"] = json!({
             "primary_camera_samples":1,

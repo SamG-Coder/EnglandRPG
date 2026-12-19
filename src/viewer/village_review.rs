@@ -39,7 +39,7 @@ impl Live {
         Ok(())
     }
 
-    pub(super) fn check_village(&mut self, o: &Options, scene: &Scene) -> Result<()> {
+    pub(super) fn check_village(&mut self, o: &Options) -> Result<()> {
         let dir = o.smoke_village.as_ref().unwrap();
         fs::create_dir_all(dir)?;
         ensure!(
@@ -91,7 +91,7 @@ impl Live {
             while self.frames < end {
                 attempts += 1;
                 ensure!(attempts <= VILLAGE_FRAMES + 16, "no present for {name}");
-                self.draw(o, scene)?;
+                self.draw(o)?;
             }
             let mode = self.renderer.mode();
             let extent = self.chain.extent;

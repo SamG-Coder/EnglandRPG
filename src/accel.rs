@@ -405,6 +405,7 @@ impl World {
             Usage::empty(),
         )?;
         let deform = Deformer::new(g, &mut stage, s, &vertices)?;
+        crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
             BUILD | COMPUTE,
@@ -535,6 +536,7 @@ impl World {
         }
         q.stamp();
         Self::record_top(q, cmd, &top, &scratch, Mode::BUILD);
+        crate::load_mark("acceleration recorded");
         q.stamp();
         let times = q.finish(None)?;
         let masks: Vec<_> = bottom

@@ -13,8 +13,10 @@ use std::{collections::BTreeMap, path::Path};
 
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
-pub const VERTEX_BUDGET: usize = 24_000_000;
+pub const VERTEX_BUDGET: usize = 25_000_000;
 pub const TRIANGLE_BUDGET: usize = 40_000_000;
+const _: () = assert!(VERTEX_BUDGET * size_of::<crate::scene::Vertex>() <= i32::MAX as usize);
+const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usize);
 // A placement reuses two local meshes. Distinct recipes are still
 // bounded by the geometry budgets and the total 16-bit object count.
 const PLANT_LIMIT: usize = 224;
