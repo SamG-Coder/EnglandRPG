@@ -8,9 +8,9 @@ use glam::{Vec2, Vec3};
 use winit::keyboard::KeyCode as K;
 
 #[derive(Default)]
-pub struct Visits([Option<Camera>; 10]);
+pub struct Visits([Option<Camera>; 11]);
 
-const KEYS: [K; 10] = [
+const KEYS: [K; 11] = [
     K::Digit1,
     K::Digit2,
     K::Digit3,
@@ -21,9 +21,10 @@ const KEYS: [K; 10] = [
     K::Digit8,
     K::Digit9,
     K::Digit0,
+    K::F7,
 ];
 type Place = (&'static str, [f32; 2], [f32; 3], f32);
-const PLACES: [Place; 10] = [
+const PLACES: [Place; 11] = [
     ("Yard gate", [6.88, 6.42], [-5.70, 11.42, 1.37], 78.),
     ("South cart", [-5.39, -10.092], [-8.02, -13.56, 0.317], 71.),
     (
@@ -44,6 +45,12 @@ const PLACES: [Place; 10] = [
     ("Garth hurdles", [-22.09, 9.61], [-28.95, 7.74, 1.32], 75.),
     ("North spinning", [-7.75, 34.46], [-11.8, 35.58, 1.7], 83.),
     ("E1 House", [34.233, -25.104], [45.253, -23.572, -8.08], 76.),
+    (
+        "North Manor barn",
+        [-64.2645, 106.3913],
+        [-49.1441, 127.004, 7.086],
+        73.,
+    ),
 ];
 
 impl Visits {

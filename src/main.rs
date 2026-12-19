@@ -1,6 +1,7 @@
 mod accel;
 mod bread;
 mod combined;
+mod dlss;
 mod footing;
 mod gpu;
 mod motion;
@@ -40,14 +41,17 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
+  --dlss off|auto|dlaa|quality|balanced|performance    NVIDIA Ray Reconstruction
   --keyframes 0,4,58   save only these zero-based frames of an analysis replay
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
   --filter --reinhard --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
+  --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
-Tab toggles mouse look, wheel zoom, F11 fullscreen, R reset.
+Tab toggles mouse look, wheel zoom, F6 Quality/DLAA/native, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
-8 garden, 9 north house, 0 east house when present.
+8 garden, 9 north house, 0 east house, F7 North Manor barn when present.
+X at the board to lift the trough or set it down at the oven.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
 Camera input takes over the walk.";
@@ -72,6 +76,7 @@ struct Options {
     validate: bool,
     smoke: u32,
     smoke_pause: bool,
+    smoke_village: Option<PathBuf>,
     settings: Settings,
 }
 
@@ -98,7 +103,9 @@ impl Options {
             validate: false,
             smoke: 0,
             smoke_pause: false,
+            smoke_village: None,
             settings: Settings {
+                dlss: dlss::Mode::Off,
                 depth: 12,
                 seed: 1,
                 filter: false,
@@ -159,6 +166,7 @@ impl Options {
                     specified = true;
                 }
                 "--temporal" => s.settings.temporal = true,
+                "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
                 "--legacy" => legacy = true,
                 "--animate" => s.animate = true,
                 "--walk" | "--tour" => {
@@ -219,12 +227,25 @@ impl Options {
                 "--validate" => s.validate = true,
                 "--smoke-frames" => smoke_frames = Some(next()?.parse()?),
                 "--smoke-pause" => s.smoke_pause = true,
+                "--smoke-village" => s.smoke_village = Some(next()?.into()),
                 _ => bail!("unknown option {name}\n{HELP}"),
             }
         }
         let sequence = s.sequence.output.is_some();
         let live = !sequence && s.output.is_none();
-        s.smoke = if s.smoke_pause {
+        s.smoke = if s.smoke_village.is_some() {
+            ensure!(
+                live && !s.smoke_pause
+                    && !s.tour
+                    && !legacy
+                    && smoke_frames.is_none()
+                    && s.warmup == 0
+                    && s.settings.debug_view == 0
+                    && s.camera.is_none(),
+                "--smoke-village needs the regular village view and has its own schedule"
+            );
+            viewer::VILLAGE_FRAMES
+        } else if s.smoke_pause {
             ensure!(
                 live && s.tour && !legacy && s.settings.debug_view == 0 && s.settings.power > 0.,
                 "--smoke-pause requires --play or --tour, positive power and the final temporal view"
@@ -264,6 +285,28 @@ impl Options {
         if live {
             s.settings.temporal = !legacy;
         }
+        if s.settings.dlss == dlss::Mode::Auto
+            && (!s.settings.temporal
+                || s.settings.debug_view != 0
+                || s.smoke_pause
+                || matches!(
+                    s.sequence.record,
+                    replay::Record::Analysis | replay::Record::Reference
+                ))
+        {
+            s.settings.dlss = dlss::Mode::Off;
+        }
+        ensure!(
+            s.settings.dlss == dlss::Mode::Off
+                || (s.settings.temporal
+                    && s.settings.debug_view == 0
+                    && !s.smoke_pause
+                    && !matches!(
+                        s.sequence.record,
+                        replay::Record::Analysis | replay::Record::Reference
+                    )),
+            "DLSS requires the live temporal display or timing/movie replay"
+        );
         ensure!(
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
@@ -438,6 +481,8 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
         [
             "--view",
             "--animate",
+            "--dlss",
+            "auto",
             "--leaf-normals",
             "surface",
             "--micromap",
@@ -562,6 +607,37 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dlss_is_for_the_final_live_or_movie_display() {
+        use super::dlss::Mode;
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        assert_eq!(parse("v --dlss auto").unwrap().settings.dlss, Mode::Auto);
+        assert_eq!(
+            parse("v --dlss auto --dlss off").unwrap().settings.dlss,
+            Mode::Off
+        );
+        assert_eq!(
+            parse("v --dlss auto --display motion")
+                .unwrap()
+                .settings
+                .dlss,
+            Mode::Off
+        );
+        assert!(parse("v --dlss quality --display motion").is_err());
+        assert!(parse("v --dlss quality --legacy").is_err());
+        assert!(parse("v --dlss quality --output test").is_err());
+        assert!(parse("v --temporal --dlss quality --sequence d --record analysis").is_err());
+        assert_eq!(
+            parse("v --temporal --dlss auto --sequence d --record analysis")
+                .unwrap()
+                .settings
+                .dlss,
+            Mode::Off
+        );
+        assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
+        assert!(parse("v --smoke-village d --dlss auto").is_ok());
+    }
+
     #[test]
     fn keyframes_are_only_for_analysis() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));

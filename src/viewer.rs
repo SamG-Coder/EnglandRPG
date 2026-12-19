@@ -12,6 +12,8 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{CursorGrabMode, Fullscreen, Window, WindowId},
 };
+mod village_review;
+pub(super) use village_review::VILLAGE_FRAMES;
 
 /// Smooth the turnaround of the authored moves. Wind has a continuous clock
 /// in seconds. Each switch pauses its own channel without seeking the others.
@@ -353,6 +355,7 @@ struct Live {
     frames: u32,
     timing: Vec<[f64; 14]>,
     dirty: bool,
+    next_mode: Option<dlss::Mode>,
     playback: Playback,
     home: scene::Camera,
 }
@@ -438,6 +441,7 @@ impl Live {
             frames: 0,
             timing: Vec::new(),
             dirty: false,
+            next_mode: None,
             playback,
             home,
         })
@@ -494,6 +498,23 @@ impl Live {
             r.camera = camera;
             r.cut();
             return;
+        }
+        // Queue changes after the preceding present and before the next
+        // acquire. The diagnostic passes need full native history buffers.
+        if r.settings.temporal {
+            let mode = self.next_mode.unwrap_or_else(|| r.mode());
+            if k == K::F6 {
+                self.next_mode = Some(match mode {
+                    dlss::Mode::Off => dlss::Mode::Auto,
+                    dlss::Mode::Dlaa => dlss::Mode::Off,
+                    _ => dlss::Mode::Dlaa,
+                });
+                r.settings.debug_view = 0;
+                return;
+            }
+            if mode != dlss::Mode::Off && matches!(k, K::KeyF | K::KeyV | K::KeyT) {
+                self.next_mode = Some(dlss::Mode::Off);
+            }
         }
         let s = &mut r.settings;
         match k {
@@ -564,18 +585,32 @@ impl Live {
             .then_some(size)
     }
     fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
-        let resizing = self.dirty;
-        if resizing {
+        let resizing = self.dirty || self.next_mode.is_some();
+        if self.dirty {
             let Some(size) = self.drawable_size() else {
                 return Ok(false);
             };
             self.chain.resize(size.width, size.height)?;
-            self.renderer
-                .resize(self.chain.extent.width, self.chain.extent.height)?;
             self.renderer.settings.bgra = self.chain.bgra;
             self.dirty = false;
         }
         let r = &mut self.renderer;
+        let extent = self.chain.extent;
+        if let Some(mode) = self.next_mode.take() {
+            let size = [extent.width, extent.height];
+            if let Err(e) = r.reconstruct_at(mode, size) {
+                if mode == dlss::Mode::Off {
+                    return Err(e);
+                }
+                eprintln!(
+                    "Unable to select {} ({e:#}). Returning to native.",
+                    mode.label()
+                );
+                r.reconstruct_at(dlss::Mode::Off, size)?;
+            }
+        } else if resizing {
+            r.resize(extent.width, extent.height)?;
+        }
         let dt = if o.smoke > 0 {
             1. / 60.
         } else if resizing {
@@ -641,10 +676,11 @@ impl Live {
         }
         r.set_pose(pose);
         let record = Instant::now();
+        r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
         let present = Instant::now();
         self.dirty = !self.chain.present()?;
-        if o.smoke > 0 && !o.smoke_pause && self.frames >= o.warmup {
+        if o.smoke > 0 && !o.smoke_pause && o.smoke_village.is_none() && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
             let submitted = Instant::now();
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
@@ -666,9 +702,11 @@ impl Live {
             ]);
         }
         if self.frames.is_multiple_of(15) {
-            let view = if r.settings.temporal {
+            let view = if r.mode() != dlss::Mode::Off {
+                r.mode().label()
+            } else if r.settings.temporal {
                 [
-                    "reconstructed",
+                    "Native",
                     "raw camera sample",
                     "spatial",
                     "age",
@@ -693,10 +731,13 @@ impl Live {
             let state = if p.running { "" } else { " paused" };
             let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
             let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
-            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     Space  pause     P  route     F  compare",
+            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}    |    {:.2} ms GPU    |    EV {:+.2}    |    Tab  look     F6  quality     F11  fullscreen",
                 self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
         }
         self.frames += 1;
+        if o.smoke_village.is_some() {
+            return Ok(self.frames == VILLAGE_FRAMES);
+        }
         if o.smoke_pause {
             return Ok(self.frames == PAUSE_FRAMES);
         }
@@ -728,6 +769,7 @@ impl Live {
                 })
                 .collect::<std::collections::BTreeMap<_, _>>();
             let report = json!({"width":self.chain.extent.width,"height":self.chain.extent.height,
+                "reconstruction":r.mode().label(),"render_size":r.render_size(),
                 "device":r.g.name,"driver_raw":r.g.driver,"validation":o.validate,
                 "hidden":true,"present_mode":"FIFO","warmup":o.warmup,
                 "memory":r.g.memory_stats(),"ms":stages});
@@ -739,9 +781,16 @@ impl Live {
             );
             if o.settings.power > 0. && !self.playback.blackout {
                 ensure!(c.rgb.iter().any(|v| v[0] > 0.), "empty viewer");
+                ensure!(
+                    c.pixels.len()
+                        == self.chain.extent.width as usize * self.chain.extent.height as usize
+                        && c.pixels.iter().any(|v| v[..3].iter().any(|&b| b != 0))
+                        && c.pixels.iter().all(|v| v[3] == 255),
+                    "incomplete or black presentation image"
+                );
             }
             println!(
-                "Presented {} native frames, {} samples after reset, last GPU ms {:?}",
+                "Presented {} frames, {} samples after reset, last GPU ms {:?}",
                 self.frames, r.samples, times
             );
             return Ok(true);
@@ -996,6 +1045,10 @@ impl ApplicationHandler for App {
             match Live::create(el, &self.o, &self.scene) {
                 Ok(mut live) if self.o.smoke_pause => {
                     self.err = live.check_pause(&self.o, &self.scene).err();
+                    el.exit();
+                }
+                Ok(mut live) if self.o.smoke_village.is_some() => {
+                    self.err = live.check_village(&self.o, &self.scene).err();
                     el.exit();
                 }
                 Ok(mut live) if self.o.smoke > 0 => {

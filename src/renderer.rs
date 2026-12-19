@@ -49,6 +49,7 @@ struct Transform {
 
 #[derive(Clone, Copy)]
 pub struct Settings {
+    pub dlss: crate::dlss::Mode,
     pub depth: u32,
     pub seed: u32,
     pub filter: bool,
@@ -265,6 +266,7 @@ impl Programs {
 struct Film {
     w: u32,
     h: u32,
+    output: [u32; 2],
     uniform: Buffer,
     mean: Buffer,
     guide: Buffer,
@@ -281,10 +283,17 @@ struct Film {
     reflections: Buffer,
 }
 impl Film {
-    fn new(g: &Rc<Gpu>, w: u32, h: u32, temporal: bool) -> Result<Self> {
+    fn new(
+        g: &Rc<Gpu>,
+        output: [u32; 2],
+        temporal: bool,
+        rr: Option<&crate::dlss::Dlss>,
+    ) -> Result<Self> {
+        let [w, h] = rr.map_or(output, |d| d.input);
         let n = u64::from(w) * u64::from(h);
+        let display_pixels = u64::from(output[0]) * u64::from(output[1]);
         ensure!(
-            w > 0 && h > 0 && n <= 16_777_216,
+            w > 0 && h > 0 && display_pixels <= 16_777_216,
             "unsupported film size {w}x{h}"
         );
         let storage =
@@ -299,21 +308,34 @@ impl Film {
                 false,
             )
         };
+        let history = |k| {
+            if rr.is_none() {
+                live(k)
+            } else {
+                Buffer::new(g, 64, Usage::STORAGE_BUFFER, false)
+            }
+        };
         Ok(Self {
             w,
             h,
+            output,
             uniform: Buffer::new(g, size_of::<Frame>() as u64, Usage::UNIFORM_BUFFER, true)?,
             mean: storage(16)?,
             guide: storage(16)?,
             albedo: storage(16)?,
             rays: storage(16)?,
-            encoded: storage(4)?,
+            encoded: Buffer::new(
+                g,
+                4 * display_pixels,
+                Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+                false,
+            )?,
             hits: live(16)?,
             glossy: live(16)?,
-            histories: [live(80)?, live(80)?],
-            ping: live(48)?,
-            pong: live(48)?,
-            image: live(16)?,
+            histories: [history(80)?, history(80)?],
+            ping: history(48)?,
+            pong: history(48)?,
+            image: history(16)?,
             signal: live(16)?,
             reflections: live(16)?,
         })
@@ -321,6 +343,8 @@ impl Film {
 }
 pub struct Renderer {
     pub g: Rc<Gpu>,
+    dlss: Option<crate::dlss::Dlss>,
+    pub frame_ms: f32,
     pub q: Queue,
     programs: Programs,
     pub world: World,
@@ -400,7 +424,8 @@ impl Renderer {
         )?;
         let free_canopy = !s.wind.is_empty() && s.portal.is_none();
         let programs = Programs::new(g, settings.temporal, has_glass, free_canopy, field_edges)?;
-        let film = Film::new(g, w, h, settings.temporal)?;
+        let dlss = crate::dlss::Dlss::create(g, &mut q, programs.dsl, settings.dlss, [w, h])?;
+        let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
         let pose = s.pose(Time::default())?;
         let mut objects = s
             .parts
@@ -442,6 +467,8 @@ impl Renderer {
         programs.bind(&world, &film, &transforms);
         Ok(Self {
             g: g.clone(),
+            dlss,
+            frame_ms: 1000. / 60.,
             q,
             programs,
             world,
@@ -475,13 +502,28 @@ impl Renderer {
             settings,
         })
     }
+    pub fn mode(&self) -> crate::dlss::Mode {
+        self.dlss
+            .as_ref()
+            .map_or(crate::dlss::Mode::Off, |d| d.mode)
+    }
+    pub fn render_size(&self) -> [u32; 2] {
+        [self.film.w, self.film.h]
+    }
     pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
         // A new swapchain at the old dimensions can reuse all the film
         // buffers and live history. The presentation format is separate.
-        if (w, h) == (self.film.w, self.film.h) {
+        if [w, h] == self.film.output {
             return Ok(());
         }
-        let film = Film::new(&self.g, w, h, self.settings.temporal)?;
+        self.reconstruct_at(self.settings.dlss, [w, h])
+    }
+    pub fn reconstruct_at(&mut self, mode: crate::dlss::Mode, output: [u32; 2]) -> Result<()> {
+        self.dlss = None;
+        self.dlss =
+            crate::dlss::Dlss::create(&self.g, &mut self.q, self.programs.dsl, mode, output)?;
+        self.settings.dlss = mode;
+        let film = Film::new(&self.g, output, self.settings.temporal, self.dlss.as_ref())?;
         self.programs.bind(&self.world, &film, &self.transforms);
         self.film = film;
         self.cut();
@@ -678,7 +720,20 @@ impl Renderer {
         let reconstruct = s.temporal && display;
         let profiling = self.filter_ms.is_some();
         let mut timed = [false; 8];
-        if reconstruct {
+        let descriptor = p.sets[self.frame_index as usize & 1];
+        if let Some(rr) = self.dlss.as_ref().filter(|_| reconstruct) {
+            rr.evaluate(
+                &self.q,
+                crate::dlss::Evaluation {
+                    set: descriptor,
+                    camera: self.camera,
+                    jitter: frame.jitter,
+                    reset: !valid,
+                    milliseconds: self.frame_ms,
+                },
+            )?;
+            self.q.stamp();
+        } else if reconstruct {
             let mut filter = |slot: usize, shader: usize| {
                 self.q.barrier(
                     compute,
@@ -718,7 +773,10 @@ impl Renderer {
                 self.q.stamp();
             }
         }
-        if display {
+        if let Some(rr) = self.dlss.as_ref().filter(|_| display) {
+            rr.display(&self.q, descriptor);
+            self.q.stamp();
+        } else if display {
             self.q.barrier(
                 compute,
                 compute,
@@ -837,12 +895,7 @@ impl Renderer {
 
     pub fn preview_bytes(&mut self) -> Result<Vec<u8>> {
         let f = &self.film;
-        let b = Buffer::new(
-            &self.g,
-            4 * f.w as u64 * f.h as u64,
-            Usage::TRANSFER_DST,
-            true,
-        )?;
+        let b = Buffer::new(&self.g, f.encoded.size, Usage::TRANSFER_DST, true)?;
         let cmd = self.q.begin()?;
         self.q.barrier(
             Stage::COMPUTE_SHADER,
@@ -955,7 +1008,7 @@ impl Renderer {
         let readback = |k: u64| Buffer::new(&self.g, k * n, Usage::TRANSFER_DST, true);
         let rgb = readback(16)?;
         let rays = readback(16)?;
-        let png = readback(4)?;
+        let png = Buffer::new(&self.g, f.encoded.size, Usage::TRANSFER_DST, true)?;
         let cmd = self.q.begin()?;
         self.q.barrier(
             Stage::COMPUTE_SHADER,

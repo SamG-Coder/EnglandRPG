@@ -301,6 +301,7 @@ dependencies = [
  "ash",
  "ash-window",
  "bytemuck",
+ "cc",
  "glam",
  "png",
  "serde",

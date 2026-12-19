@@ -87,6 +87,21 @@ impl Instance {
             let app = vk::ApplicationInfo::default()
                 .application_name(c"EnglandRPG")
                 .api_version(vk::API_VERSION_1_2);
+            #[cfg(ngx)]
+            let ngx_names = crate::dlss::extensions(true);
+            #[cfg(ngx)]
+            {
+                let advertised = entry.enumerate_instance_extension_properties(None)?;
+                for name in &ngx_names {
+                    if advertised
+                        .iter()
+                        .any(|x| x.extension_name_as_c_str() == Ok(name))
+                        && !ext.iter().any(|&p| CStr::from_ptr(p) == name.as_c_str())
+                    {
+                        ext.push(name.as_ptr());
+                    }
+                }
+            }
             let checks = [vk::ValidationFeatureEnableEXT::SYNCHRONIZATION_VALIDATION];
             let mut validation =
                 vk::ValidationFeaturesEXT::default().enabled_validation_features(&checks);
@@ -277,6 +292,21 @@ impl Gpu {
                     ash::khr::synchronization2::NAME,
                 ]);
             }
+            #[cfg(ngx)]
+            let ngx_names = crate::dlss::extensions(false);
+            #[cfg(ngx)]
+            {
+                let available = inst.enumerate_device_extension_properties(physical)?;
+                for ext in &ngx_names {
+                    if !required.contains(&ext.as_c_str())
+                        && available
+                            .iter()
+                            .any(|x| x.extension_name_as_c_str() == Ok(ext))
+                    {
+                        required.push(ext.as_c_str());
+                    }
+                }
+            }
             let memory = inst.get_physical_device_memory_properties(physical);
             let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
                 .acceleration_structure(true);
@@ -293,6 +323,27 @@ impl Gpu {
                 .push_next(&mut a)
                 .push_next(&mut q)
                 .push_next(&mut b);
+            #[cfg(ngx)]
+            let features = vk::PhysicalDeviceFeatures::default()
+                .shader_storage_image_write_without_format(
+                    inst.get_physical_device_features(physical)
+                        .shader_storage_image_write_without_format
+                        == vk::TRUE,
+                )
+                .shader_storage_image_read_without_format(
+                    inst.get_physical_device_features(physical)
+                        .shader_storage_image_read_without_format
+                        == vk::TRUE,
+                )
+                .shader_storage_image_extended_formats(
+                    inst.get_physical_device_features(physical)
+                        .shader_storage_image_extended_formats
+                        == vk::TRUE,
+                );
+            #[cfg(ngx)]
+            {
+                create = create.enabled_features(&features);
+            }
             let mut enable_sync =
                 vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
             let mut enable_mic =
@@ -337,6 +388,23 @@ impl Gpu {
             }))
         }
     }
+    #[cfg(ngx)]
+    pub(crate) fn ngx_parts(
+        &self,
+    ) -> (
+        &ash::Entry,
+        &ash::Instance,
+        vk::PhysicalDevice,
+        &vk::PhysicalDeviceMemoryProperties,
+    ) {
+        (
+            &self.instance._entry,
+            &self.instance.raw,
+            self.physical,
+            &self.memory,
+        )
+    }
+
     pub fn presentation(
         &self,
     ) -> Result<(
