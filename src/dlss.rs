@@ -105,6 +105,13 @@ impl Dlss {
             bail!("no NGX in this build")
         }
     }
+    pub(crate) fn output_image(&self) -> Result<vk::Image> {
+        #[cfg(ngx)]
+        return Ok(self.driver.output_image());
+        #[cfg(not(ngx))]
+        bail!("no NGX in this build")
+    }
+
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
         #[cfg(ngx)]
         self.driver.display(q, set);

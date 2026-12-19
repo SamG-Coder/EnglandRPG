@@ -101,7 +101,7 @@ impl Step {
         }
         if let Some(factor) = self.gain {
             ensure!((0.0..=10000.).contains(&factor), "invalid gain");
-            pose.light[3] *= factor;
+            pose.gain = factor;
         }
         Ok(pose)
     }
@@ -210,7 +210,9 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         let pose = step.extract(&rig, o.camera)?;
         let extracted = now.elapsed().as_secs_f64() * 1e3;
         let axes = pose.camera.vectors(o.width, o.height).map(|v| v.to_array());
-        let light = pose.light.map(|v| v.to_array());
+        let mut light = pose.light;
+        light[3] *= pose.gain;
+        let light = light.map(|v| v.to_array());
         r.set_pose(pose);
         // Do not let the raw mean absorb a second frame, even on a hold.
         r.samples = 0;

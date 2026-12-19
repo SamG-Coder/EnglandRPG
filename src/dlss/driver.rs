@@ -434,6 +434,10 @@ impl Driver {
         Ok(())
     }
 
+    pub(super) fn output_image(&self) -> vk::Image {
+        self.images[3].0.raw
+    }
+
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
         q.barrier(
             Stage::ALL_COMMANDS,

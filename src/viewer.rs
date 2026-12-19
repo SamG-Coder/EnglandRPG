@@ -361,11 +361,12 @@ fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
 
 pub(super) const PAUSE_FRAMES: u32 = 800;
 
-// A settled display should encode the accumulated mean through resolve.comp.
+// Check sr_display.comp against the full-size HDR image it receives.
 // Use an independent CPU conversion and allow a single code of rounding.
-fn display_error(c: &renderer::Capture, s: Settings) -> u8 {
+fn display_error(hdr: &[[f32; 4]], pixels: &[[u8; 4]], s: Settings) -> u8 {
+    assert_eq!(hdr.len(), pixels.len());
     let mut error = 0;
-    for (linear, pixel) in c.rgb.iter().zip(&c.pixels) {
+    for (linear, pixel) in hdr.iter().zip(pixels) {
         for (i, x) in linear[..3].iter().enumerate() {
             let v = s.curve.preview(*x * s.exposure.exp2());
             let srgb = if v <= 0.0031308 {
@@ -737,7 +738,7 @@ impl Live {
             pose.camera = r.camera;
         }
         if self.playback.blackout {
-            pose.light[3] = glam::Vec4::ZERO;
+            pose.gain = 0.;
         }
         let input = Instant::now();
         let before_arrows = pose.camera;
@@ -944,10 +945,10 @@ impl Live {
             ("settled", 779, &[K::KeyC, K::KeyP, K::Space], 770),
             ("step", 780, &[K::KeyD, K::ArrowRight], 1),
             ("still", 781, &[], 2),
-            ("off", 782, &[K::KeyO], 1),
-            ("hold_off", 783, &[], 2),
-            ("on", 784, &[K::KeyO], 1),
-            ("hold_on", 785, &[], 2),
+            ("off", 782, &[K::KeyO], 3),
+            ("hold_off", 783, &[], 4),
+            ("on", 784, &[K::KeyO], 5),
+            ("hold_on", 785, &[], 6),
             ("resume", 786, &[K::KeyP], 1),
             ("moving_off", 787, &[K::KeyO], 1),
             ("moving_on", 788, &[K::KeyO], 1),
@@ -1031,7 +1032,7 @@ impl Live {
             );
             // A moving camera always has one raw sample. Only the submitted
             // history bit can distinguish a continuation from a full cut.
-            let history = !matches!(end, 782..=784 | 786..=788 | 792 | 794);
+            let history = !matches!(end, 786 | 792 | 794);
             let pose = |phase: [f64; 3], wind: f64| {
                 self.rig.pose(Time {
                     camera: 0.,
@@ -1050,7 +1051,7 @@ impl Live {
                 tour::camera(p.phase[0], floor)
             };
             if off {
-                b.light[3] = glam::Vec4::ZERO;
+                b.gain = 0.;
             }
             // Only the first interval spans multiple moving frames.
             if end > 10 {
@@ -1146,7 +1147,13 @@ impl Live {
                 .sum::<f64>()
                 / c.rgb.len() as f64;
             let lit = c.pixels.iter().filter(|v| v[..3] != [0; 3]).count();
-            let error = (samples > 768).then(|| display_error(&c, r.settings));
+            // Compare the actual output-size HDR against the presented
+            // bytes. The path tracer's raw mean is on a different grid.
+            let error = if samples > 768 || matches!(end, 782..=785 | 787..=788) {
+                Some(display_error(&r.presented_hdr()?, &c.pixels, r.settings))
+            } else {
+                None
+            };
             rows.push(json!({
                 "stage":stage, "frame":end, "samples":r.samples, "mean_y":y, "lit_pixels":lit,
                 "max_display_error":error, "running":p.running, "guided":p.follow,
@@ -1162,7 +1169,7 @@ impl Live {
             );
             ensure!(
                 error.is_none_or(|e| e <= 1),
-                "{stage} display differs from mean by {error:?} codes"
+                "{stage} display differs from reconstructed HDR by {error:?} codes"
             );
         }
         let report = json!({
@@ -1347,24 +1354,20 @@ mod tests {
     use winit::dpi::PhysicalPosition;
 
     #[test]
-    fn settled_mean_obeys_the_display_curve_and_channel_order() {
+    fn reconstructed_hdr_obeys_the_display_curve_and_channel_order() {
         let mut s = Options::parse(["room".to_string()].into_iter())
             .unwrap()
             .settings;
-        let mut c = renderer::Capture {
-            rgb: vec![[1., 0.5, 0.001, 0.]],
-            pixels: vec![[255, 188, 3, 255]],
-            counts: [0; 4],
-            ms: 0.,
-        };
-        assert_eq!(display_error(&c, s), 0);
+        let hdr = [[1., 0.5, 0.001, 0.]];
+        let mut pixels = [[255, 188, 3, 255]];
+        assert_eq!(display_error(&hdr, &pixels, s), 0);
         s.exposure = 1.;
         s.curve = renderer::Curve::Reinhard;
         s.bgra = true;
-        c.pixels[0] = [7, 188, 213, 255];
-        assert_eq!(display_error(&c, s), 0);
-        c.pixels[0][1] += 2;
-        assert_eq!(display_error(&c, s), 2);
+        pixels[0] = [7, 188, 213, 255];
+        assert_eq!(display_error(&hdr, &pixels, s), 0);
+        pixels[0][1] += 2;
+        assert_eq!(display_error(&hdr, &pixels, s), 2);
     }
 
     #[test]

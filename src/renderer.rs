@@ -24,6 +24,8 @@ mod breeze_test;
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
+mod power;
+mod presentation_check;
 mod sky;
 
 #[cfg(test)]
@@ -722,6 +724,7 @@ impl Renderer {
         if pose.camera != self.camera
             || self.pose.transforms != pose.transforms
             || self.pose.light != pose.light
+            || (self.dlss.is_none() && self.pose.gain != pose.gain)
             || self.pose.wind != pose.wind
             || self.pose.fire != pose.fire
         {
@@ -740,14 +743,15 @@ impl Renderer {
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
+        let source = power::Scale::new(s.power, self.pose.gain, self.dlss.is_some());
         let mut light = self.pose.light;
-        light[3] *= s.power;
+        light[3] *= source.trace;
         ensure!(
             !s.temporal || spp == 1,
             "temporal reconstruction requires 1 spp"
         );
-        // Keep ratios exact for an intensity step. A zero-power transition
-        // has no invertible history. A large discontinuity acts as a cut.
+        // The common switch is factored out of live transport. Changes to
+        // the emitter itself must still update the history in source units.
         let power = light[3].max_element();
         let ratio = if self.last_power > 0. {
             power / self.last_power
@@ -804,9 +808,9 @@ impl Renderer {
             })
             .map_or(0, |r| r.apertures(&mut windows));
         let mut fires = [Vec4::ZERO; 8];
-        for (f, &source) in fires.iter_mut().zip(&self.fires) {
-            *f = source;
-            f.w *= s.power;
+        for (f, &hearth) in fires.iter_mut().zip(&self.fires) {
+            *f = hearth;
+            f.w *= source.trace;
         }
         let mut frame = Frame {
             camera: self.camera.vectors(w, h),
@@ -814,7 +818,7 @@ impl Renderer {
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                (s.exposure + indoor).exp2(),
+                (s.exposure + indoor).exp2() * source.display(s.debug_view),
                 s.curve as u32 as f32,
                 // Super Resolution resolves jittered edges itself. Keep the
                 // path denoiser, without the second silhouette resolve.
@@ -1235,8 +1239,15 @@ impl Renderer {
         let f = &self.film;
         let frame = f.uniform.read::<Frame>()?[0];
         let mut light = current.light;
-        light[3] *= self.settings.power;
+        let source = power::Scale::new(self.settings.power, current.gain, self.dlss.is_some());
+        light[3] *= source.trace;
         ensure!(frame.light == light, "{stage} wrong emitter");
+        ensure!(
+            frame.view.x
+                == (self.settings.exposure + frame.climate.z).exp2()
+                    * source.display(self.settings.debug_view),
+            "{stage} wrong power at display"
+        );
         ensure!(
             frame.camera == current.camera.vectors(f.w, f.h)
                 && frame.previous == previous.camera.vectors(f.w, f.h),
@@ -1308,8 +1319,11 @@ impl Renderer {
                 *total += u64::from(n);
             }
         }
+        let mut rgb = rgb.read()?;
+        power::Scale::new(self.settings.power, self.loaded.gain, self.dlss.is_some())
+            .resolve(&mut rgb);
         Ok(Capture {
-            rgb: rgb.read()?,
+            rgb,
             pixels: png.read()?,
             counts,
             ms,

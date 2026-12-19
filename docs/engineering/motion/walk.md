@@ -42,12 +42,14 @@ Those readings use weights 0.2126, 0.7152 and 0.0722 **after** the display trans
 The normal replay resets the raw mean at every pose, even on a hold. To exercise the persistent mean on the Windows presentation path, run the following after preparing the launcher.
 
 ~~~powershell
-./Walk.cmd --smoke-pause --validate --width 384 --height 216
+./Walk.cmd --smoke-pause --validate --width 960 --height 540
 ~~~
 
 This hidden test presents 800 frames. It drives the viewer's key state and action handlers locally, without sending keys to the desktop. A `PAUSE` JSON record contains 26 checkpoints. A missed state, invalid radiance, retained light during blackout or failed display comparison causes a nonzero exit from the executable.
 
-On the RTX 5080 with the [revised board](../grain/seating.md) and elder, the camera and wind held still after frame 10. Frame 777 reached 768 accumulated samples. At frame 779 the 770-sample mean, converted independently on the CPU, agreed with every displayed colour channel within one 8-bit code. Moving right and turning together at frame 780 took control of the camera while the scene remained paused. The sample count returned to one. It advanced to two on the next hold. Both paused blackouts and the moving blackout had zero raw luminance and zero illuminated display pixels. The first frame after each power restoration was lit. Following the tour resumed camera and wind travel together.
+The RTX 5080 check used the [revised board](../grain/seating.md), elder and DLSS 4.5 Quality, with a 640 × 360 ray grid and 960 × 540 display. At frames 778, 779, 782–785, 787 and 788, the CPU applied the curve and channel ordering to the reconstructed HDR output. The displayed bytes agreed exactly at those eight checkpoints. The separate raw measurement includes the current power and the square of that power on its second moment.
+
+While paused, a turn and a step at frame 780 restarted accumulation. The camera held still for the next five frames. The transport solver followed the scene at the original power through the switch. At frames 782 and 783 both raw radiance and all displayed RGB values were zero. Frame 784 restored light immediately at sample five. The moving blackout at frame 787 also reached zero, with light restored on 788. See [consecutive power changes](pulses.md) for matched controls and the limits of this technique.
 
 The viewer can change modes without moving the eye. At frame 778 switching to flight on the spot kept sample 769. A return to walking at the same height, rejoining the paused tour and restoring the swapchain at the same size kept sample 770. At 789 an arrow tap against a pointer turn changed heading and moved the eye along the turn. Rising, hovering and landing then checked the sloped floor. A landing after a height change must restart history.
 

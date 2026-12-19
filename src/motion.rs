@@ -141,6 +141,9 @@ impl Time {
 pub struct Pose {
     pub camera: Camera,
     pub light: [Vec4; 4],
+    /// Common power multiplier. The authored emitter position, colour,
+    /// shutter and wind keep advancing even while the switch is off.
+    pub gain: f32,
     pub transforms: Vec<Mat4>,
     pub wind: f32,
     pub fire: f32,
@@ -231,6 +234,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
         Ok(Pose {
             camera,
             light,
+            gain: 1.,
             transforms,
             wind: if self.animated { time.wind } else { 0. },
             // Existing recorded routes use the environment time in seconds.
