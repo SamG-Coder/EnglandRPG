@@ -347,6 +347,7 @@ def barn(barriers,z):
 
 
 def make(ground):
+    from holding_hooks import make as wall_pegs
     barriers = []
     workbench(barriers)
     stool(barriers,-14.81,14.84,0.,.31)
@@ -359,6 +360,7 @@ def make(ground):
     basket(barriers,-11.65,16.97,0.,.86,45)
     store(barriers,-5.45,16.97,0.,1.,15)
     store(barriers,-6.06,17.14,0.,.83,56)
+    barriers.extend(wall_pegs())
     barn(barriers, ground.barn_z)
     # Each neighbouring interior has a different arrangement and clear
     # entrance. Keep a folding stool and chest together on the dry side.
