@@ -228,7 +228,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             // Preserve mapped normals for transport. Over an indoor
             // footprint, rough cloth and lime can share diffuse energy
             // with fibres whose fine tangent slopes happen to differ.
-            float roughRoom=liveCamera && !glass && s.transmit==0.?
+            float roughRoom=liveCamera && frame.view.z>=0. && !glass && s.transmit==0.?
                 smoothstep(.3,2.,frame.climate.z)*smoothstep(.34,.65,roughness):0.;
             vec3 receiver=roughRoom>0.?normalize(mix(n,ng,.73*roughRoom)):n;
             recordGuide(i,initial,vec4(receiver,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
@@ -319,7 +319,10 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             // two light budgets among them, preserving each path's MIS.
             branches=s.transmit==0.?4u:(frame.proposal.w>=16.?2u:1u);
         }
-        if(liveCamera && level==0 && frame.climate.z>1. && s.transmit==0.)
+        // Only the native indoor denoiser needs the second continuation.
+        // Keep both direct light samples, the aperture proposal and all
+        // bounces with RR. Leave the dielectric split at the pond intact.
+        if(liveCamera && frame.view.z>=0. && level==0 && frame.climate.z>1. && s.transmit==0.)
             branches=2u;
         if(liveCamera && level<=1u)samples=max(1.,ceil(samples/float(branches)));
         bool sheet=treePath && level<=1 && frame.proposal.z>0. && panel.mixIn==0. &&

@@ -644,7 +644,13 @@ impl Renderer {
             view: Vec4::new(
                 (s.exposure + indoor).exp2(),
                 s.reinhard as u32 as f32,
-                s.coverage as f32,
+                // NGX replaces the native coverage pass. Decide after
+                // device and runtime capability checks, including fallback.
+                if self.dlss.is_some() {
+                    -1.
+                } else {
+                    s.coverage as f32
+                },
                 s.bounce_nee as f32,
             ),
             previous: self.loaded.camera.vectors(w, h),
