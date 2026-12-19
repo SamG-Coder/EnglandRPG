@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "eye": [
+    -1.24,
+    -2.52,
+    1.6
+  ],
+  "aim": [
+    -0.335,
+    -0.22,
+    1.228
+  ],
+  "fov": 69.0,
+  "light": [
+    [
+      -0.431,
+      0.54,
+      1.937
+    ],
+    [
+      0.938,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.034
+    ],
+    [
+      32.0,
+      36.0,
+      42.0
+    ]
+  ],
+  "track": {
+    "eye_end": [
+      0.365,
+      -2.32,
+      1.6
+    ],
+    "aim_end": [
+      -0.186,
+      -0.303,
+      1.218
+    ],
+    "light_delta": [
+      0.315,
+      0.0,
+      -0.084
+    ],
+    "power_end": 1.075
+  },
+  "portal": {
+    "center": [
+      -0.2,
+      0.081,
+      1.5055
+    ],
+    "half_size": [
+      0.438,
+      0.3845
+    ],
+    "thickness": 0.114
+  },
+  "vertices": 336732,
+  "triangles": 667788,
+  "parts": [
+    {
+      "name": "Envelope | light stops and exposed reveals",
+      "triangles": 34
+    },
+    {
+      "name": "Walls | worn pale skim on daub",
+      "triangles": 69212
+    },
+    {
+      "name": "Plinth | chalk blocks and sandstone packing",
+      "triangles": 38400
+    },
+    {
+      "name": "Floor | trodden earth and chalk fines",
+      "triangles": 53120
+    },
+    {
+      "name": "Margins | short stems and embedded chalk chips",
+      "triangles": 12282
+    },
+    {
+      "name": "Canopy | smoke-darkened straw over battens",
+      "triangles": 26414
+    },
+    {
+      "name": "Roof | cropped crucks, common rafters and purlins",
+      "triangles": 88080
+    },
+    {
+      "name": "Upright | near occlusion edge and prop",
+      "triangles": 16320
+    },
+    {
+      "name": "Opening | hewn jambs, lintel and sill",
+      "triangles": 47488
+    },
+    {
+      "name": "Frame | sleeper, edge posts and braces",
+      "triangles": 27288
+    },
+    {
+      "name": "Pintles | fixed eye supports",
+      "triangles": 1440
+    },
+    {
+      "name": "Shutter | three boards, ledges and wrought straps",
+      "triangles": 80856,
+      "motion": {
+        "pivot": [
+          0.242,
+          -0.198,
+          0.0
+        ],
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "degrees": 88.0,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "Working board | three lengths and two trestles",
+      "triangles": 85280
+    },
+    {
+      "name": "Comparator | red body and partial copper glaze",
+      "triangles": 65744
+    },
+    {
+      "name": "Bowl | turned wood and eccentric drying",
+      "triangles": 23540
+    },
+    {
+      "name": "Crop | September fruit",
+      "triangles": 14368
+    },
+    {
+      "name": "Personal knife | rubbed edge and dark whittle haft",
+      "triangles": 1380
+    },
+    {
+      "name": "Linen | folded over working edge",
+      "triangles": 16540
+    },
+    {
+      "name": "Emitter",
+      "triangles": 2
+    }
+  ]
+}
