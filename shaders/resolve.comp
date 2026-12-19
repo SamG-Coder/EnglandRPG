@@ -1,5 +1,6 @@
 #version 460
 #include "frame.glsl"
+#include "hearth.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally
 // uses the original short spatial preview on the accumulating mean.
@@ -41,7 +42,14 @@ void main() {
     uvec2 xy=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);
-    vec3 c=max(vec3(0),displaySample(i,xy)*frame.view.x);
+    vec3 display=displaySample(i,xy);
+    if(live() && frame.climate.y>0. && frame.mode.w<=2u) {
+        vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
+        vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        float settled=frame.mode.w==0u?smoothstep(64.,768.,float(frame.film.z)):0.;
+        display+=(1.-settled)*fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
+    }
+    vec3 c=max(vec3(0),display*frame.view.x);
     if(frame.view.y>0.)c=c/(1.+c);
     vec3 outc=mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
     encoded[i]=packUnorm4x8(vec4(frame.config.w!=0?outc.bgr:outc,1.));

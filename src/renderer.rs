@@ -34,6 +34,9 @@ struct Frame {
     proposal: Vec4,
     reflector: Vec4,
     daylight: Vec4,
+    climate: Vec4,
+    fires: [Vec4; 8],
+    windows: [Vec4; 20],
 }
 
 #[repr(C)]
@@ -339,6 +342,8 @@ pub struct Renderer {
     last_power: f32,
     portal: Option<crate::scene::Portal>,
     pub outdoor: bool,
+    fires: Vec<Vec4>,
+    interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
     pub settings: Settings,
 }
@@ -442,6 +447,15 @@ impl Renderer {
             last_power: 0.,
             portal: s.portal,
             outdoor: s.site.is_some(),
+            fires: s
+                .site
+                .iter()
+                .flat_map(|site| site.fires.iter().copied().map(Vec4::from))
+                .collect(),
+            interiors: s
+                .site
+                .as_ref()
+                .map_or_else(Vec::new, |site| site.interiors.clone()),
             reflector: reflector_bounds(s),
             settings,
         })
@@ -535,13 +549,33 @@ impl Renderer {
             proposal.z = 0.96;
         }
         let wind_step = (self.pose.wind - self.loaded.wind).abs();
+        let indoor = self
+            .interiors
+            .iter()
+            .map(|zone| zone.adjustment(self.camera.eye))
+            .fold(0., f32::max);
+        let mut windows = [Vec4::ZERO; 20];
+        let openings = self
+            .interiors
+            .iter()
+            .filter(|r| !s.uniform && !r.openings.is_empty() && r.margin(self.camera.eye) > -1.2)
+            .max_by(|a, b| {
+                a.margin(self.camera.eye)
+                    .total_cmp(&b.margin(self.camera.eye))
+            })
+            .map_or(0, |r| r.apertures(&mut windows));
+        let mut fires = [Vec4::ZERO; 8];
+        for (f, &source) in fires.iter_mut().zip(&self.fires) {
+            *f = source;
+            f.w *= s.power;
+        }
         let frame = Frame {
             camera: self.camera.vectors(w, h),
             light,
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                s.exposure.exp2(),
+                (s.exposure + indoor).exp2(),
                 s.reinhard as u32 as f32,
                 s.coverage as f32,
                 s.bounce_nee as f32,
@@ -563,6 +597,14 @@ impl Renderer {
             portal,
             proposal,
             reflector: self.reflector,
+            climate: Vec4::new(
+                self.pose.wind,
+                self.fires.len() as f32,
+                indoor,
+                openings as f32,
+            ),
+            fires,
+            windows,
             daylight: if self.outdoor {
                 Vec4::new(0.16, 0.31, 0.59, 1.) * (light[3].x / 18000.)
             } else {

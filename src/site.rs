@@ -25,6 +25,52 @@ pub struct Site {
     pub barriers: Vec<[f32; 4]>,
     #[serde(default)]
     pub plants: Vec<Plant>,
+    #[serde(default)]
+    pub fires: Vec<[f32; 4]>,
+    #[serde(default)]
+    pub interiors: Vec<Interior>,
+}
+
+/// The exposure control follows the eye across a doorway. Opening rectangles
+/// offer path proposals only. They never emit light or bypass occlusion.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Interior {
+    pub center: [f32; 3],
+    pub half: [f32; 3],
+    pub angle: f32,
+    pub stops: f32,
+    /// Further eye adaptation towards the darker left and right bays.
+    #[serde(default)]
+    pub ends: [f32; 2],
+    /// Midpoint xyz, horizontal half edge xy, vertical half extent.
+    #[serde(default)]
+    pub openings: Vec<[f32; 6]>,
+}
+
+impl Interior {
+    pub fn margin(&self, eye: Vec3) -> f32 {
+        let q = Quat::from_rotation_z(-self.angle) * (eye - Vec3::from(self.center));
+        (Vec3::from(self.half) - q.abs()).min_element()
+    }
+
+    pub fn adjustment(&self, eye: Vec3) -> f32 {
+        let t = (0.5 + self.margin(eye) / 1.64).clamp(0., 1.);
+        let x = (eye - Vec3::from(self.center)).dot(Quat::from_rotation_z(self.angle) * Vec3::X)
+            / self.half[0];
+        let falloff = (x.abs() * 1.37).min(1.);
+        let extra = self.ends[(x > 0.) as usize] * falloff * falloff * (3. - 2. * falloff);
+        (self.stops + extra) * t * t * (3. - 2. * t)
+    }
+
+    pub fn apertures(&self, out: &mut [glam::Vec4; 20]) -> usize {
+        for (&[x, y, z, dx, dy, h], pair) in self.openings.iter().zip(out.chunks_exact_mut(2)) {
+            let width = dx.hypot(dy);
+            pair[0] = glam::Vec4::new(x, y, z, h);
+            pair[1] = glam::Vec4::new(dx, dy, width.recip(), 4. * width * h);
+        }
+        self.openings.len()
+    }
 }
 
 #[derive(Deserialize)]
@@ -44,6 +90,31 @@ impl Site {
 
     fn validate(&self) -> Result<()> {
         let [w, h] = self.shape;
+        ensure!(
+            self.fires.len() <= 8
+                && self.fires.iter().all(|f| {
+                    f.iter().all(|v| v.is_finite() && v.abs() < 10000.)
+                        && (0.0..=50.).contains(&f[3])
+                }),
+            "invalid hearth source"
+        );
+        ensure!(
+            self.interiors.len() <= 128
+                && self.interiors.iter().all(|r| {
+                    Vec3::from(r.center).is_finite()
+                        && r.angle.is_finite()
+                        && (0.0..=10.).contains(&r.stops)
+                        && r.ends.iter().all(|v| (0.0..=10. - r.stops).contains(v))
+                        && r.half.iter().all(|v| (0.01..=100.).contains(v))
+                        && r.openings.len() <= 10
+                        && r.openings.iter().all(|v| {
+                            v.iter().all(|s| s.is_finite() && s.abs() <= 10000.)
+                                && (0.01..=50.).contains(&v[3].hypot(v[4]))
+                                && (0.01..=50.).contains(&v[5])
+                        })
+                }),
+            "invalid interior exposure volume"
+        );
         ensure!(
             (2..=4096).contains(&w)
                 && (2..=4096).contains(&h)
@@ -148,6 +219,8 @@ mod tests {
             height_mm: vec![0; 6],
             barriers: vec![[-5.0, 7.5, -3.0, 8.0]],
             plants: vec![],
+            fires: vec![],
+            interiors: vec![],
         };
         assert!(s.validate().is_ok());
         assert_eq!(s.upper(), Vec2::new(-6.5, -2.75));
@@ -163,5 +236,47 @@ mod tests {
         assert!(s.validate().is_err());
         s.plants[0].species = "elder-1".into();
         assert!(s.validate().is_ok());
+        s.fires = vec![[0., 1., 2., 1.]; 9];
+        assert!(s.validate().is_err());
+        s.fires.clear();
+        s.interiors.push(Interior {
+            center: [0.; 3],
+            half: [2.; 3],
+            angle: 0.,
+            stops: 2.,
+            ends: [0.; 2],
+            openings: vec![[0., -1., 2., 0.3, 0.4, 0.7]],
+        });
+        assert!(s.validate().is_ok());
+        let mut out = [glam::Vec4::ZERO; 20];
+        assert_eq!(s.interiors[0].apertures(&mut out), 1);
+        assert_eq!(out[0].w, 0.7);
+        assert_eq!(out[1].z, 2.);
+        assert_eq!(out[1].w, 1.4);
+        s.interiors[0]
+            .openings
+            .resize(11, [0., -1., 2., 0.3, 0.4, 0.7]);
+        assert!(s.validate().is_err());
+        s.interiors[0].openings = vec![[0., 0., 1., 0., 0., 1.]];
+        assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn exposure_tracks_an_oblique_door_and_fades_outside() {
+        let zone = Interior {
+            center: [1., 0., 1.],
+            half: [4., 2., 1.8],
+            angle: std::f32::consts::FRAC_PI_2,
+            stops: 3.,
+            ends: [2., 1.],
+            openings: vec![],
+        };
+        let at = |x| zone.adjustment(Vec3::new(x, 0., 1.));
+        assert_eq!(at(1.), 3.);
+        assert!((at(3.) - 1.5).abs() < 1e-5);
+        assert!(at(3.25) < at(3.));
+        assert_eq!(at(4.), 0.);
+        assert_eq!(zone.adjustment(Vec3::new(1., -3., 1.)), 5.);
+        assert_eq!(zone.adjustment(Vec3::new(1., 3., 1.)), 4.);
     }
 }

@@ -409,6 +409,8 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,
         "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
+        "interior_ev":scene.site.iter().flat_map(|s| &s.interiors)
+            .map(|zone|zone.adjustment(camera.eye)).fold(0.,f32::max),
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
         "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,
         "gpu_trace_ms":stats(&trace),"gpu_resolve_ms":stats(&resolve),"cpu_submit_wait_ms":stats(&cpu),
