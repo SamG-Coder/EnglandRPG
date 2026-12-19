@@ -164,12 +164,18 @@ class Wall:
         skin(g,pts,dye,.012,.81,np.ones((s.size-1,v.size-1),bool),self.reverse)
 
     def stones(self):
-        # Lay broken lengths in shallow beds. Continue the bond up each
-        # return, leaving free space for the radially jointed arch stones.
+        # Keep the dressed beds level. In the older ranges vary the bond
+        # and set some pairs of smaller ashlars one above the other.
+        from holding_church_openings import TOWER_W,TOWER_E,TOWER_HALF,SOUTH_AISLE
+        tower=((self.side in "EW" and self.origin[0] in (TOWER_W,TOWER_E)) or
+               (self.side in "NS" and abs(self.origin[1])==TOWER_HALF))
+        old_south=self.side=="S" and self.origin[1]<=SOUTH_AISLE
         rng=np.random.default_rng(331+self.salt)
+        setter=np.random.default_rng(1824+self.salt)
         z=self.stone_min
         top=max(self.top(np.linspace(self.a,self.b,121)))
         blocks=[]
+        course=0
         while z<top-.038:
             height=min(float(rng.uniform(.197,.298)),top-z)
             if top-z-height<.064:
@@ -183,13 +189,40 @@ class Wall:
             lo=self.a
             for a,b in sorted(gaps)+[(self.b,self.b)]:
                 stop=min(a,self.b)
-                length=stop-lo
-                if length>.069:
-                    n=max(1,round(length/rng.uniform(.378,.568)))
+                span=stop-lo
+                if span>.069:
+                    n=max(1,round(span/rng.uniform(.378,.568)))
                     widths=rng.uniform(.609,1.53,n)
-                    widths*=length/sum(widths)
+                    # A longer return alternates with a shorter one at
+                    # exposed corners. Keep firm blocks against each jamb.
+                    # Leave partial beds cut by the raking gable alone.
+                    full=np.min(self.top(np.linspace(lo,stop,9)))>=z+height-.0001
+                    if full and n>=3:
+                        widths*=setter.uniform(.739,1.277,n)
+                        widths[0]=(1.57 if course%2 else 1.066) if lo==self.a else 1.137
+                        widths[-1]=(.994 if course%2 else 1.581) if stop==self.b else 1.123
+                    split=-1
+                    chance=.493 if tower or old_south else .304
+                    if full and n>3 and height>.229 and setter.random()<chance:
+                        split=int(setter.integers(1,n-2))
+                        widths[split:split+2]*=.717
+                    widths*=span/widths.sum()
                     offset=lo
-                    for w in widths:
+                    for i,w in enumerate(widths):
+                        if i==split:
+                            width=w+widths[i+1]
+                            u=offset+.5*width
+                            head=min(self.top(np.asarray(offset)),
+                                     self.top(np.asarray(offset+width)))
+                            if width<.817 and head>z+height+.073:
+                                h=height*setter.uniform(.403,.588)
+                                blocks.append((u,width,z+h*.5,h))
+                                blocks.append((u,width,z+(height+h)*.5,height-h))
+                                offset+=width
+                                continue
+                            split=-1
+                        if split>=0 and i==split+1:
+                            continue
                         u=offset+.5*w
                         cap=float(self.top(np.asarray(u)))
                         dh=min(height,cap-z)
@@ -198,40 +231,53 @@ class Wall:
                         offset+=w
                 lo=max(lo,b)
             z+=height
+            course+=1
         if not blocks:
             return
         s,w,z,h=np.asarray(blocks).T
         n=len(z)
-        drift=.011*np.sin(s*.496+self.salt)+.006*noise(s*.983,z*.421,self.salt)
+        patch=noise(s*.617,z*.891,28+self.salt)
+        run=noise(s*1.806,z*.943,571+self.salt)
+        reuse=ramp(.687*patch+.456*run+.497*setter.uniform(-1.,1.,n),.057,.719)
+        reuse*=ramp(z,10.32,4.829) if tower else (.844 if old_south else .626)
+        age=.66 if tower else (.571 if old_south else .408)
+        drift=.016*np.sin(s*.496+self.salt)+.009*noise(s*.983,z*.421,self.salt)
         z+=drift
-        tide=ramp(z,.731,.249)
-        d=.074-.021*tide+rng.uniform(-.009,.006,n)
+        tide=ramp(z+.216*run,.821,.146)
+        d=.069-.019*tide+rng.uniform(-.018,.009,n)-.013*reuse
         corners=self.p(s,d,z)
-        u=self.p(s+.489*w,d,z+.003*w*np.cos(.496*s+self.salt))-corners
-        v=self.p(s,d+.095+.018*tide,z)-corners
-        t=(.477*h)[:,None]*Z
+        angle=.0078*np.cos(.496*s+self.salt)+setter.uniform(-.007,.007,n)
+        joint=setter.uniform(.0031,.0073,n)+.0024*reuse
+        edge=np.maximum(.37*w,.5*w-joint)
+        u=self.p(s+edge,d,z+angle*edge)-corners
+        v=self.p(s,d+.099+.017*tide,z)-corners
+        t=np.maximum(.386*h,.5*h-joint*.83)[:,None]*Z
         if self.reverse:
             u=-u
         salt=rng.uniform(-.189,.194,n)
-        patch=noise(s*.617,z*.891,28+self.salt)
         repair=ramp(patch+.306*noise(s*.964,z*1.625,self.salt),.238,.629)
         hues=mix(ASH,[.467,.425,.365],.258+.243*sin_band(s,z,self.salt)+salt)
-        ash=mix(hues,[.296,.203,.143],(rng.random(n)<.109)*.66)
-        ash=mix(ash,[.257,.209,.167],repair*.569)
-        # Water below the returns and the bare ends of sills leaves long
-        # streaks, interrupted towards the dry stone under the roof.
-        streak=ramp(noise(s*3.2,z*.371,self.salt+1)+.34*patch,.213,.704)
-        damp=ramp(z+.477*patch,1.653,.141)
+        ash=mix(hues,[.338,.204,.119],(rng.random(n)<.109)*.731)
+        ash=mix(ash,[.218,.169,.131],.573*reuse)
+        ash=mix(ash,[.491,.427,.339],.493*repair)
+        # Local splash and mineral staining interrupt several beds. Small
+        # areas of better sheltered masonry survive alongside recent repairs.
+        streak=ramp(noise(s*3.2+.318*patch,z*.371,self.salt+1)+.34*run,.162,.704)
+        damp=ramp(z+.582*patch+.334*run,1.479,.126)
+        crown=ramp(self.top(s)-z+.26*run,.781,.046)
+        streak*=.437+.563*ramp(patch,-.608,.611)
         sill=np.zeros(n)
         for light in self.holes:
             if light.sill<.29:
                 continue
             dist=abs(abs(s-light.s)-light.r-.115)
-            sill=np.maximum(sill,ramp(dist,.407,.062)*ramp(light.sill-z,-.04,.191)*
-                            ramp(light.sill-z,1.79,.217))
-        stain=np.clip(.284*streak+.249*damp+.388*sill+.13*repair,0.,.642)
-        ash=mix(ash,[.141,.126,.077],stain)
-        courses(self.house.group("Coursed stone"),corners,u,v,t,ash,rng,.383)
+            sill=np.maximum(sill,ramp(dist,.419,.037)*ramp(light.sill-z,-.04,.191)*
+                            ramp(light.sill-z,1.857,.217))
+        stain=np.clip(.416*streak+.449*damp+.537*sill+.267*crown+.122*reuse,0.,.81)
+        ash=mix(ash,[.124,.101,.067],stain*(1.-.233*repair))
+        lime=ramp(.72*run-.268*patch+.316*salt,.217,.69)
+        ash=mix(ash,[.178,.174,.084],.57*lime*damp)
+        courses(self.house.group("Coursed stone"),corners,u,v,t,ash,rng,age)
 
 
 def sin_band(s,z,key):
