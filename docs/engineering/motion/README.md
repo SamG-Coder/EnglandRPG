@@ -17,7 +17,7 @@ Open any frame at its native size. The [route and capture settings](walk.md) giv
 | Watch for | Reproduce and measure |
 |---|---|
 | A bright edge sticks to the dark post as it moves | [Take over during a turn](takeover.md), check [centre visibility using Embree](occlusion.md), then compare [recovery and local failures](recovery.md). Follow [every step](continuous.md) for the longer check. |
-| The dark strip under a bowl floats away or the board glows | [Contact reconstruction](recovery.md), [creases](creases.md), [fruit placement](../grain/seating.md) and [footing](../footing/README.md). |
+| The dark strip under a bowl floats away or the board glows | [Contact reconstruction](recovery.md), [knife shadow](knife.md), [creases](creases.md), [fruit placement](../grain/seating.md) and [footing](../footing/README.md). |
 | Light freezes when the camera looks away | [Off-camera tree](../combined/README.md), [moving reflection and refraction](../optics/walk/README.md), [light response](response.md) and [power changes](lightchange/README.md). |
 | A leaf disappears or flashes | [Display changes across the gaps](display.md), [backlit silhouettes](../foliage/README.md), [front-lit wind](../foliage/front.md), [raw and reconstructed tree light](tree-return.md), [unsupported fragments](support.md) and [normal conventions](../transport-audit.md). |
 | Motion looks noisy or slow | Compare [fixed references](frozen.md), [noise](reference-noise.md), [dark regions](dark.md), [matched moving frames](measurement.md), [timed profiles](performance-method.md) and [device checks](adapters.md). |
