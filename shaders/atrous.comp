@@ -117,9 +117,9 @@ void main() {
         if(crossBand && (rim==0. || pass.level>0u))continue;
         vec4 q=guide[j];
         float nd=clamp(dot(g.xyz,q.xyz),0.,1.);
-        if(nd<.7)continue;
+        if(nd<(leaf && pass.level==0u?.25:.7))continue;
         float depth=foreshorten*abs(g.w-q.w)/(phiDepth*max(1.,length(vec2(x,y))));
-        if(depth>4.)continue;
+        if(depth>4. && (!leaf || pass.level!=0u))continue;
         Signal sampleJ=loadSignal(j);
         vec2 delta=abs(centerY-vec2(luma(sampleJ.diffuse.rgb),luma(sampleJ.specular.rgb)));
         vec2 sigma=sqrt(max(centerV+vec2(sampleJ.diffuse.w,sampleJ.specular.w),vec2(0.)));
@@ -154,6 +154,15 @@ void main() {
         if(pass.level==2u)ax*=frame.proposal.w>1.?.15:.6;
         if(pass.level==1u)ax*=1.-.86*dense;
         if(pass.level==2u)ax*=1.-.99*dense;
+        if(leaf && pass.level==0u) {
+            // Thin sheets provide little support for a single shadow
+            // connection. Limit the wider kernel to this first fine level.
+            float dz=(q.w-g.w)/g.w;
+            float sheet=exp(-2500.*dz*dz-4.*(1.-nd)-.24*float(x*x+y*y));
+            float spread=1.-.92*dense;
+            a=mix(a,vec2(sheet),spread);
+            ax=mix(ax,sheet,spread);
+        }
         totalX+=ax;
         direct+=sampleJ.direct*vec2(ax,ax*ax);
         if(glass && pass.level>0u)a.y*=.14;

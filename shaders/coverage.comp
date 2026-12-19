@@ -10,7 +10,7 @@ uvec4 rays;
 // primary pixel observed. Subsequent direct lighting uses actual geometry.
 Hit unsupported;
 vec3 view;
-uint misses;
+float misses;
 float priority;
 vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     uint id=uint(h.objectID+1);
@@ -22,7 +22,8 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
         return dot(normal,ray)<0.?frame.emission.rgb:vec3(0.);
     }
     vec2 uv=chart(h,a);
-    bool smoothSurface=a.tex.w==0. && a.tex.z!=-2.;
+    bool plant=a.tex.w>0. && a.tex.z!=-2.;
+    bool smoothSurface=a.tex.z!=-2.;
     vec3 n=vec3(0.);
     if(smoothSurface){
         n=mat3(objects[h.objectID].current)*(h.b.x*a.n.xyz+h.b.y*verts[corner(h.tri,1)].n.xyz
@@ -30,13 +31,15 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
         n=normalize(n);
         if(dot(n,ray)>0.)n=-n;
     }
-    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<.012*h.t
+    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>.85 && distance(primaryChart(i),uv)<.06)))
         return pong[i].diffuse.rgb;
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
     float best=1.e9;
     uint selected=i;
+    float fallback=1.e9;
+    uint other=i;
     for(int r=1;r<=3;r+=2) {
         for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++) {
             ivec2 p=ivec2(xy)+ivec2(x,y);
@@ -46,10 +49,11 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             vec2 d=vec2(x,y)+frame.jitter.xy-sub;
             float dz=(guide[j].w-h.t)/h.t;
             float score=dot(d,d)+2.e4*dz*dz;
+            if(plant && score<fallback) {fallback=score;other=j;}
             if(smoothSurface) {
                 if(distance(primaryChart(j),uv)>.06)continue;
                 float agree=dot(guide[j].xyz,n);
-                if(agree<.45)continue;
+                if(agree<(plant?.65:.45) || (plant && abs(dz)>.005))continue;
                 // Two sides of a reveal can share material and orientation
                 // but lie in distinct planes. Reject light from the far lip.
                 vec2 st=2.*(vec2(p)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
@@ -64,14 +68,18 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
         }
         if(best<1.e9)return pong[selected].diffuse.rgb;
     }
-    misses++;
+    // Several blades can be visible in one pixel. A single unsupported
+    // hit would assign one blade's illumination to every unmatched ray.
+    // Blend its estimate with that ray's nearest visible leaf sample.
+    float reuse=plant && fallback<1.e9?mix(.45,.68,smoothstep(1.,10.,frame.proposal.w)):0.;
+    misses+=1.-reuse;
     float dist=dot(sub-.5,sub-.5);
     if(dist<priority) {
         priority=dist;
         unsupported=h;
         view=ray;
     }
-    return vec3(0.);
+    return pong[other].diffuse.rgb*reuse;
 }
 // Test the actual projected extent, including when every primary in the
 // footprint hit a blade or a narrow gap instead of the surface behind it.
@@ -122,9 +130,9 @@ void main() {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
         if(backlit)count=max(leaf?32u:(edge?64u:16u),count);
-        else if(leaf && count<=4u)count=2u;
+
         for(int attempt=0;attempt<2;attempt++) {
-            misses=0u;
+            misses=0.;
             priority=1.;
             const uint row[32]=uint[32](6,14,25,31,19,4,11,0,23,28,17,8,12,3,24,20,
                 30,13,7,1,16,21,29,10,26,2,15,22,5,9,27,18);
@@ -145,6 +153,8 @@ void main() {
                 }
                 uint ordinate=adaptive?row[k]:(stride*k+shift)%count;
                 if(count==4u)ordinate=(2u*k+1u)%5u;
+                const uint rotated[16]=uint[16](12,5,2,8,14,0,10,6,3,11,15,7,1,13,4,9);
+                if(count==16u)ordinate=rotated[k];
                 vec2 sub=(vec2(k,ordinate)+.5)/float(count);
                 vec2 uv=2.*(vec2(xy)+sub)/vec2(frame.film.xy)-1.;
                 vec3 dir=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
@@ -156,14 +166,14 @@ void main() {
             }
             // A sparse two-point estimate can turn a pinhole into a full
             // pixel of light. Refine it before resolving missing fragments.
-            if(misses==0u || count>=16u)break;
+            if(misses==0. || count>=16u || (leaf && count>=4u))break;
             count=16u;
         }
         result/=float(count);
-        if(misses>0u) {
+        if(misses>0.) {
             ping[i].diffuse=vec4(unsupported.b,unsupported.t);
             ping[i].specular=vec4(view,intBitsToFloat(unsupported.tri));
-            ping[i].direct=vec2((1.-settled)*float(misses)/float(count),float(unsupported.objectID));
+            ping[i].direct=vec2((1.-settled)*misses/float(count),float(unsupported.objectID));
         }
         counts[i].w+=rays.x;
     } else if(tag!=0u && !passthrough(tag) && settled<1.) {
