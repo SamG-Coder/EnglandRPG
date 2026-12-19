@@ -9,6 +9,8 @@ fn main() {
         "atrous",
         "coverage",
         "transmission",
+        "support",
+        "glass_aa",
     ] {
         let src = format!("shaders/{name}.comp");
         println!("cargo:rerun-if-changed={src}");
@@ -27,6 +29,8 @@ fn main() {
         assert!(status.success(), "invalid module from {src}");
     }
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
+    println!("cargo:rerun-if-changed=shaders/material.glsl");
+    println!("cargo:rerun-if-changed=shaders/glass.glsl");
     println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
     println!("cargo:rerun-if-changed=shaders/lighting.glsl");
     println!("cargo:rerun-if-changed=shaders/visibility.glsl");

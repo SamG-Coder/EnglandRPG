@@ -34,11 +34,11 @@ bool covered(int tri,vec3 b) {
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
-bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
+bool traceFrom(vec3 o,vec3 d,float nearT,float farT,bool shadow,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
-    rayQueryInitializeEXT(q,world,flags,0xff,o,EPS,d,farT);
+    rayQueryInitializeEXT(q,world,flags,0xff,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
             int tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,false)+
@@ -56,4 +56,8 @@ bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
         hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
     }
     return true;
+}
+
+bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
+    return traceFrom(o,d,EPS,farT,shadow,hit);
 }

@@ -64,7 +64,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 6],
+    pipes: [vk::Pipeline; 8],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -109,7 +109,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 6],
+                pipes: [vk::Pipeline::null(); 8],
             };
             let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
@@ -142,6 +142,8 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/transmission.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/support.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/glass_aa.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -553,6 +555,12 @@ impl Renderer {
             if s.coverage > 0 {
                 separate();
                 dispatch(4);
+                separate();
+                dispatch(6);
+                if self.has_glass {
+                    separate();
+                    dispatch(7);
+                }
             }
             self.q.stamp();
         }

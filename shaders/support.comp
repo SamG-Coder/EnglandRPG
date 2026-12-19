@@ -1,0 +1,57 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "reconstruction.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+#include "material.glsl"
+#include "lighting.glsl"
+
+// Only needed when geometry seen by a coverage ray has no corresponding
+// primary surface in a 7x7 neighbourhood. Estimate direct light once and
+// scale by its measured fraction. This does not launch another path or
+// alter the estimator, its moments, or temporal history.
+void main() {
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(xy,frame.film.xy)))return;
+    uint i=indexOf(xy);
+    vec2 match=ping[i].direct;
+    if(match.x==0. || frame.mode.w==6u)return;
+    vec4 point=ping[i].diffuse;
+    vec4 dir=ping[i].specular;
+    Hit h=Hit(point.w,floatBitsToInt(dir.w),int(match.y),point.xyz);
+    Vertex a=verts[corner(h.tri,0)];
+    if(a.tex.z==-2.)return;
+    bool entering;
+    float roughness;
+    Surface s=material(h,a,dir.xyz,entering,roughness);
+    vec3 p=frame.eye.xyz+h.t*dir.xyz;
+    vec3 span=cross(frame.lightU.xyz,frame.lightV.xyz);
+    float area=4.*length(span);
+    vec3 normal=normalize(span);
+    Panel panel=panelBounds(p,normal);
+    vec3 sum=vec3(0.);
+    rays=uvec4(0);
+    const uint N=16u;
+    for(uint k=0u;k<N;k++) {
+        vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);
+        vec2 v=lightSample(panel,t);
+        vec3 delta=frame.lightCenter.xyz+v.x*frame.lightU.xyz+v.y*frame.lightV.xyz-p;
+        float r=length(delta);
+        if(r<=4.*EPS)continue;
+        vec3 wi=delta/r;
+        float cosLight=-dot(normal,wi);
+        if(cosLight<=0.)continue;
+        float pdf,coat;
+        vec3 f=evaluate(s,-dir.xyz,wi,pdf,coat);
+        if(pdf<=0.)continue;
+        if(frame.mode.w==5u)f=max(vec3(0.),f-vec3(coat));
+        if(frame.mode.w==7u)f=vec3(coat);
+        Hit blocker;
+        if(!trace(p,wi,r-2.*EPS,true,blocker))
+            sum+=f*(area*cosLight/(r*r*densityScale(panel,v)));
+    }
+    finalImage[i].rgb+=sum*frame.emission.rgb*(match.x/float(N));
+    counts[i].w+=rays.y;
+}

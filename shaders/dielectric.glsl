@@ -19,3 +19,13 @@ vec3 scatterInterface(vec3 d,vec3 n,float eta,float xi,out bool refracted) {
     float fresnel;
     return sampleInterface(d,n,eta,xi,refracted,fresnel);
 }
+
+// Interfaces can be much closer together than the regular scene epsilon
+// near a corner. Offset once on the selected geometric side. Use a zero
+// ray lower bound for this already-offset segment, including its probes.
+vec3 nextInterface(vec3 p,vec3 ng,bool transmitted) {
+    vec3 size=abs(p);
+    float reach=max(max(size.x,size.y),max(size.z,1.));
+    float offset=reach*9.5367431640625e-7;
+    return p+ng*(transmitted?-offset:offset);
+}
