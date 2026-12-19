@@ -109,6 +109,44 @@ vec3 coatAt(Hit h,vec3 ray,uint lane) {
     return result;
 }
 
+// The conditional VNDF density omits the lobe-selection probability.
+// Every one of these extra samples proposes a glossy direction.
+float glossPDF(Surface s,vec3 wo,vec3 wi,float co) {
+    float nh=clamp(dot(s.m,normalize(wo+wi)),0.,1.);
+    float d=sq(s.alpha)/(PI*sq(1.+(sq(s.alpha)-1.)*sq(nh)));
+    return d*smithG1(co,s.alpha)/(4.*co);
+}
+vec2 panelProbe(uint k);
+const uint GLOSS_TRIALS=16u;
+float probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal,
+                    float area,vec2 shift,float trials) {
+    vec3 origin=p-frame.lightCenter.xyz;
+    float height=dot(origin,normal);
+    if(height<=0.)return 0.;
+    mat3 axes=basis(s.m);
+    vec3 local=transpose(axes)*wo;
+    float go=smithG1(co,s.alpha);
+    float result=0.;
+    for(uint k=0u;k<GLOSS_TRIALS;k++) {
+        vec2 uv=fract(panelProbe(k+64u)+shift.yx+vec2(.27345,.61803));
+        vec3 wh=axes*visibleNormal(local,s.alpha,uv);
+        vec3 wi=reflect(-wo,wh);
+        float cl=-dot(normal,wi),ci=dot(s.m,wi);
+        if(cl<=0. || ci<=0. || dot(s.ng,wi)<=0.)continue;
+        float r=height/cl;
+        vec2 v=lightAxes(origin+r*wi);
+        if(r<=4.*EPS || any(greaterThan(abs(v),vec2(1.))) || occluded(p,wi,r,h.tri))continue;
+        float gi=smithG1(ci,s.alpha);
+        float factor=s.spec*gi/max(gi+go-gi*go,1.e-15);
+        if(s.sloped)factor*=coatMask(s,wo,wi);
+        float pv=float(GLOSS_TRIALS)*glossPDF(s,wo,wi,co);
+        float pl=trials*r*r*densityScale(panel,v)/(area*cl);
+        factor/=1.+sq(pl/max(pv,1.e-18));
+        result+=factor;
+    }
+    return result/float(GLOSS_TRIALS);
+}
+
 // A fragment either has no donor or needs its own direct connections.
 vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     Vertex a=verts[corner(h.tri,0)];
@@ -130,6 +168,12 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     SheetLamp lamp=sheetLamp(p,normal,U,V,sheet?.5:0.);
     vec3 sum=vec3(0.);
     const uint N=16u;
+    float co=dot(s.m,-dir);
+    // A narrow, partly hidden reflection can dominate the 16 panel
+    // trials on a rounded edge. Use a second proposal for sharp glazes.
+    bool glazed=frame.proposal.z>0. && s.transmit==0. && s.spec>0.030 &&
+                 co>0. && frame.mode.w!=5u && roughness<0.360 && objects[h.objectID].flags.w==0u;
+    if(glazed)sum=vec3(float(N)*probeGloss(h,p,s,-dir,co,panel,normal,area,shift,float(N)));
     for(uint k=0u;k<N;k++) {
         vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);
         vec2 u=fract(t+shift);
@@ -153,6 +197,12 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
         if(frame.mode.w==5u)f=max(vec3(0.),f-vec3(coat));
         if(frame.mode.w==7u)f=vec3(coat);
         float relative=lamp.rate>0.?sheetScale(lamp,s,U,V,wi,cosLight,area,pdf):densityScale(panel,v);
+        if(glazed && coat>0.) {
+            vec3 matte=max(vec3(0.),f-vec3(coat));
+            float pv=float(GLOSS_TRIALS)*glossPDF(s,-dir,wi,co);
+            float pl=float(N)*r*r*relative/(area*cosLight);
+            f=matte+vec3(coat/(1.+sq(pv/max(pl,1.e-18))));
+        }
         if(!occluded(p,wi,r,h.tri))
             sum+=f*(area*cosLight/(r*r*relative));
     }

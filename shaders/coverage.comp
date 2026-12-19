@@ -39,6 +39,7 @@ float priority;
 uint fallbackLane;
 uvec2 opaqueMask;
 bool crease;
+bool splitCoat;
 uint contact;
 uint visibleLight;
 float bladeDepth;
@@ -69,8 +70,16 @@ vec3 shadeBlade(Hit h,Vertex a,uint j,float reuse) {
     bladeBounce+=indirect;
     return shade;
 }
-vec3 donor(Hit h,Vertex a,uint j,vec3 ray,uint sampleID) {
+vec3 donor(Hit h,Vertex a,uint j,vec3 ray,uint sampleID,bool checkCoat,bool blank) {
     if(a.tex.w>0. && a.tex.z!=-2.)return shadeBlade(h,a,j,1.);
+    // A smooth rim can cross the projected GGX horizon inside a pixel.
+    // Keep the donor's indirect diffuse. Connect this probe to the panel
+    // independently instead of copying a forbidden or empty highlight.
+    if(checkCoat && noGlossAtPrimary(j)!=blank) {
+        splitCoat=true;
+        opaqueMask[sampleID>>5u]|=1u<<(sampleID&31u);
+        return pong[j].specular.rgb;
+    }
     if(contact==uint(h.objectID+1)) {
         opaqueMask[sampleID>>5u]|=1u<<(sampleID&31u);
         return pong[j].specular.rgb;
@@ -115,6 +124,10 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
     if(plant) {blades++;bladeDepth=max(bladeDepth,h.t);}
     bool wood=!plant && objects[h.objectID].flags.x!=0u;
     bool smoothSurface=a.tex.z!=-2. && !wood;
+    // Vertex roughness and the interpolated normal fully describe an
+    // untextured prop. A normal map requires a separate material lookup.
+    bool checkCoat=smoothSurface && !plant && a.tex.z<0.;
+    bool blank=false;
     vec3 n=vec3(0.);
     if(smoothSurface){
         n=mat3(objects[h.objectID].current)*(h.b.x*a.n.xyz+h.b.y*verts[corner(h.tri,1)].n.xyz
@@ -130,10 +143,15 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
         if(dot(n,ng)<0.)n=-n;
         float tilt=dot(n,ng);
         if(tilt<.35)n=normalize(mix(ng,n,smoothstep(.15,.35,tilt)));
+        // If both normals face the camera, every mix also faces it.
+        if(checkCoat && dot(n,ray)>=0.) {
+            float roughness=dot(h.b,vec3(a.p.w,verts[corner(h.tri,1)].p.w,verts[corner(h.tri,2)].p.w));
+            blank=dot(mix(n,ng,smoothstep(.48,.67,roughness)),ray)>=0.;
+        }
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
-        return wood?woodProbe(h,ray,a,i):donor(h,a,i,ray,sampleID);
+        return wood?woodProbe(h,ray,a,i):donor(h,a,i,ray,sampleID,checkCoat,blank);
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
     float best=1.e9;
@@ -172,7 +190,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
             }
             if(score<best) {selected=j;best=score;}
         }
-        if(best<1.e9)return wood?woodProbe(h,ray,a,selected):donor(h,a,selected,ray,sampleID);
+        if(best<1.e9)return wood?woodProbe(h,ray,a,selected):donor(h,a,selected,ray,sampleID,checkCoat,blank);
     }
     // Several blades can be visible in one pixel. A single unsupported
     // hit would assign one blade's illumination to every unmatched ray.
@@ -311,6 +329,8 @@ void main() {
         }
         if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u) {
             float align=dot(localGuide[at].xyz,guide[i].xyz);
+            if(surface.y>.015 && surface.x<.50 &&
+               noGlossAtPrimary(i)!=noGlossAtPrimary(indexOf(uvec2(p))))edge=true;
             if(matte && surface.y<.03 && align<.9995) {
                 bool dark=pong[i].specular.w<0.;
                 bool otherDark=pong[indexOf(uvec2(p))].specular.w<0.;
@@ -401,6 +421,7 @@ void main() {
             fallbackLane=0u;
             pattern=count;
             opaqueMask=uvec2(0u);
+            splitCoat=false;
             result=vec3(0.);
             bool adaptive=count==32u && !openLeaf;
             // Do not end early in an already mixed neighbourhood. A
@@ -458,7 +479,7 @@ void main() {
         // Pass its exact sample set to the lighting pass. Independent
         // leaf and glass filters retain their own support rules.
         float opaque=float(bitCount(opaqueMask.x)+bitCount(opaqueMask.y));
-        bool grouped=opaque>0. && (opaque>1. || crease || contact!=0u || misses>0.);
+        bool grouped=opaque>0. && (opaque>1. || crease || splitCoat || contact!=0u || misses>0.);
         if(grouped) {
             ping[i].diffuse=vec4(opaqueMask&65535u,opaqueMask>>16u);
             ping[i].specular=vec4(float(fallbackLane),misses,0.,0.);

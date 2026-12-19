@@ -12,6 +12,13 @@ struct Signal {
 };
 layout(std430,set=0,binding=14) readonly buffer Last { History old[]; };
 layout(std430,set=0,binding=15) buffer Current { History records[]; };
+// Scene IDs stop at 1024. -1025 is already used for a tracked miss.
+// Read this stable record in coverage. The reflection scratch storage
+// can be reused by canopy probes in other workgroups by that point.
+const float NO_COAT_PATH=-1026.;
+bool noGlossAtPrimary(uint i){
+    return unpackHalf2x16(records[i].meta.w).x==NO_COAT_PATH;
+}
 layout(std430,set=0,binding=16) buffer First { Signal ping[]; };
 layout(std430,set=0,binding=17) buffer Second { Signal pong[]; };
 

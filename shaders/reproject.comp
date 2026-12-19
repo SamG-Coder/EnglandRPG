@@ -178,7 +178,7 @@ void main() {
     if(coatAbsent(i)) {
         // Direct diffuse and indirect diffuse still have valid history.
         // Record a separate key so the first valid coat starts afresh.
-        path=-1026.;
+        path=NO_COAT_PATH;
         a.specular=vec4(0.);
         a.age.y=0.;
     } else if((hit.z&GLASS)==0u && reflection[i].y!=0u) {

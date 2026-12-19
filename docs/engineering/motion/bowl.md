@@ -53,3 +53,43 @@ On the seated scene with the revised response, a separate CPU ray cast used the 
 | Also reject empty coats and test both planes | 0 | 0 | 0 |
 
 At the preceding pose (1258, 671) the mapped cosine was +0.09735 and the final primary glossy luminance was 0.09346. At 118 the cosine was −0.00514. Coverage four still gave 0.00044 there. Other camera probes within a pixel may legitimately see a reflecting surface. The zero test applies only to the primary. It does not establish correct energy at every mixed edge.
+
+## When the centre and the rest of the pixel disagree
+
+A primary without a coating contribution cannot stand in for a neighbouring ray that sees the glaze. The original primary fix left a dark hole at (1359, 673) on pose 125. Its own mapped eye cosine is −0.023. All four initial coverage samples see the jug on the positive side of the coating, at cosines between 0.056 and 0.278. Reusing the centre made the whole glossy pixel black.
+
+[Coverage](../../../shaders/coverage.comp) now compares a probe's projected coating side with its donor. On opaque props with vertex normals and roughness the shader can make that decision without a texture read. It retains the donor's diffuse bounce, requests independent direct connections on opposite sides and keeps even one mismatched probe in the group. A change in coating visibility between neighbouring primaries also triggers coverage on smooth shiny surfaces. Mapped materials still need a separate normal lookup to make the same comparison.
+
+A tight lobe can fall between the sixteen light proposals. The [support pass](../../../shaders/support.comp) also draws sixteen visible microfacet normals on qualifying static sharp probes. It weights the two ways of reaching the panel with the power heuristic, using the conditional glossy density and the mixture of the portal and the whole area. Only the shared direct coat is weighted this way. The matte term keeps its original area estimate. The raw path and the primary history are unchanged.
+
+On the rounded room with V01, the [CPU check](../../../tools/check_coat_motion.py) projects every triangle of the four props, traces their bounding regions through the moving scene, then reconstructs the shading frames from the actual corners and barycentrics. It checks the complete path, light, camera, seed, material profile and six retained poses. The range test rejected one observation and the normal and material check rejected one more. Of 232,366 eligible hits, all 176 with no possible primary coat had exactly zero glossy contribution at coverage zero in both runs. Of 1,905 legal views with the ideal reflection below the geometric horizon, 1,903 remained positive.
+
+| Pose and pixel | Glossy with original coverage | Glossy with revised coverage | Independent direct coat, CPU |
+|---|---:|---:|---:|
+| 118 · (1275, 671) | 0.00044 | 0.20865 | 0.20938 |
+| 124 · (1374, 671) | 0.57795 | 0.50571 | 0.59399 |
+| 124 · (1375, 672) | 0.42561 | 0.37241 | 0.63068 |
+| 125 · (1359, 673) | 0 | 0.62361 | 0.70360 |
+| 125 · (1356, 670) | 0 | 0.45798 | 0.50628 |
+
+The numbers are scene-linear Y. The independent estimate integrated visible-normal reflections toward the emitter over the pixel in twelve scrambles of 65,536 camera and directional samples. It excludes indirect gloss and gives a useful lower bound in expectation. It does not predict individual finite-sample results. Both pose 124 sites remain too dim. Retaining the rest of the glossy return during a contact refresh is a separate problem.
+
+In a second test of the final colour across sixteen poses, the jug's normalised absolute error went from 17.15% to 16.48% against the pooled 4,096 and 8,192 path controls. Display error went from 2.67 to 2.65 levels. All eighteen saved poses including the two holds matched on raw light, hits and guides. The executable prefixes are `f06d59e7571c4c7` and `cbe8efa6c6369a4`.
+
+To repeat the support test, use the [takeover camera file](takeover.md) and a prepared rounded room. The viewer writes only selected frames but evaluates the intervening steps.
+
+~~~powershell
+$exe = 'out/EnglandRPG.exe'
+$scene = 'out/rounded/grain.json'
+$embree = 'D:\BlenderCLR\install\blender.shared'
+foreach ($c in 0,4) {
+    $film = "out/coat-$c"
+    & $exe $scene --elder fixtures/elder/V01.treegen --leaf-normals surface --micromap 5 `
+        --route out/takeover/seated/live.json --sequence $film --record analysis --temporal `
+        --width 1920 --height 1080 --keyframes 58,59,117,118,124,125 --depth 12 --seed 1 `
+        --display glossy --coverage $c --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard --validate
+    if ($LASTEXITCODE) { throw "Native capture failed at coverage $c" }
+    python -B tools/check_coat_motion.py $film --scene $scene --embree $embree
+    if ($LASTEXITCODE) { throw "Glossy check failed at coverage $c" }
+}
+~~~
