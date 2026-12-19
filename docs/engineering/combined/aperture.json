@@ -1,0 +1,43 @@
+{
+  "device": "NVIDIA GeForce RTX 5080",
+  "driver_raw": 2584739840,
+  "scene": "fixtures/aperture/aperture.json",
+  "binary_sha256": "970db8b3a87984d5641e6149381cc12ee982067ec1c0b25c0f7030f8fe9d1c1b",
+  "triangles": 902147,
+  "vertices": 539253,
+  "walk_frames": 33,
+  "visible": {
+    "Emitter": {
+      "min_hits": 229,
+      "max_hits": 1185
+    },
+    "bark": {
+      "min_hits": 67,
+      "max_hits": 918
+    },
+    "leaf": {
+      "min_hits": 290,
+      "max_hits": 2905
+    }
+  },
+  "board": {
+    "clearance_below_sill_m": 0.1736665786340541,
+    "rewind_max_rgb_error": 0.0,
+    "source_off_max_rgb": 0.0,
+    "refit_rebuild_max_rgb": 0.0,
+    "mean_y_direct": 0.020995287224650383,
+    "mean_y_depth12": 0.02763572335243225,
+    "wind": [
+      {
+        "seconds": 0.8500000238418579,
+        "changed_pixels": 5127,
+        "seed_correlation": 0.7879225549204993
+      },
+      {
+        "seconds": 2.25,
+        "changed_pixels": 5119,
+        "seed_correlation": 0.3795115959581175
+      }
+    ]
+  }
+}
