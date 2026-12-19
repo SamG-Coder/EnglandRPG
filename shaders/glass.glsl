@@ -23,6 +23,7 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
         vec3 n=normalize(r*(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
         if(dot(n,ng)<0.)n=-n;
         if(dot(n,d)>-1.e-4)n=ng;
+        if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
 
         bool inside=!entering && nesting==0;
         if(nesting>0)weight*=exp(-verts[media[nesting-1]].tint.xyz*h.t);
@@ -55,9 +56,14 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
         }
         o=nextInterface(o+h.t*d,ng,transmit);
         d=wi;
-        if(!traceFrom(o,d,0.,10000.,false,h))break;
+        if(!traceFrom(o,d,0.,10000.,false,h)) {
+#ifdef OPEN_SKY
+            if(used)return weight*daylight(d);
+#endif
+            break;
+        }
         Vertex target=verts[corner(h.tri,0)];
-        if(target.tex.z!=-2.) {
+        if(!isInterface(target)) {
             terminal=uint(h.objectID+1);
             if(target.tint.w>.5 && used &&
                dot(d,cross(frame.lightU.xyz,frame.lightV.xyz))<0.)

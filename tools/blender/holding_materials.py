@@ -15,6 +15,7 @@ import numpy as np
 import holding_build_maps as house
 import holding_craft_maps as craft
 import holding_ground_detail as soil
+import holding_charts
 
 
 def append_tile(out, name, materials):
@@ -34,16 +35,24 @@ def append_tile(out, name, materials):
 
 
 def assign(name, v, materials, out):
+    import holding_pond
+    if name==holding_pond.NAME:
+        return holding_pond.assign(v,materials,out)
     ob = bpy.context.scene.objects[name]
     # Match bench.export's evaluated geometry, including the cloth selvage.
     mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data if ob.modifiers else ob.data
     chart = mesh.attributes.get('holding_surface')
     if chart is None or chart.domain != 'POINT' or chart.data_type != 'FLOAT_VECTOR':
         raise ValueError('missing authored surface on '+name)
-    if len(chart.data) != len(v) or np.any(v[:,14] != -1.) or np.any(v[:,11] != 0.):
+    seam = holding_charts.CORNERS.get(name)
+    if ((len(chart.data) if seam is None else len(seam)) != len(v)
+            or np.any(v[:,14] != -1.) or np.any(v[:,11] != 0.)):
         raise ValueError(f'wrong point layout for {name}, expected {len(v)}, got {len(chart.data)}')
-    coords = np.empty((len(v),3),np.float32)
-    chart.data.foreach_get('vector',coords.ravel())
+    if seam is None:
+        coords = np.empty((len(v),3),np.float32)
+        chart.data.foreach_get('vector',coords.ravel())
+    else:
+        coords = seam
     if name == 'Linen | folded over working edge':
         # Solidify copies the top coordinates to the reverse. Carry the
         # weave around the four free edges over the real folded thickness.

@@ -2,6 +2,8 @@
 #extension GL_EXT_ray_query : require
 #include "frame.glsl"
 #include "dielectric.glsl"
+#define OPEN_SKY
+#include "daylight.glsl"
 
 #include "glass.glsl"
 void main() {
@@ -13,6 +15,13 @@ void main() {
     vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
     uvec4 first=reflection[i];
     Hit h=Hit(guide[i].w,int(first.x),int(hitInfo[i].z&65535u)-1,bary(uintBitsToFloat(first.yz)));
+    if(isPond(verts[corner(h.tri,0)])) {
+        // The open water already traced both weighted directions. Preserve
+        // their combined energy in one history and filter the moving image.
+        glossy[i]=vec4(signalNow[i].rgb,0.);
+        reflection[i]=uvec4(0u);
+        return;
+    }
     rays=uvec4(0);
     uint key;
     vec3 known=through(h,d,key);

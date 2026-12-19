@@ -389,8 +389,8 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, |support| support.max_level.min(5))
         });
-        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2.);
-        let field_edges = s.site.is_some() && !has_glass;
+        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
+        let field_edges = s.site.is_some();
         let world = World::upload(
             g,
             &mut q,
@@ -691,10 +691,10 @@ impl Renderer {
                 filter(4, 10);
                 if s.coverage > 0 {
                     filter(5, 4);
-                    if !self.outdoor || self.has_glass {
+                    if !self.outdoor {
                         filter(6, 6);
                     }
-                    if self.has_glass {
+                    if self.has_glass && !self.outdoor {
                         filter(7, 7);
                     }
                 }

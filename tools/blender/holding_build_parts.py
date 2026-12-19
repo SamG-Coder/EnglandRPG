@@ -319,8 +319,14 @@ class Wall:
         modulation=1.+.094*w+.099*cloud+.108*dust+.108*curtain
         rgb=colour(wash,modulation)
         xyz=self.p(s,d,z)
-        uv=np.stack(np.broadcast_arrays((s+.27*d)/2.64+key*.67%1.,
-                                        (z+.07*d)/2.64+.142*w*.118),axis=-1)
+        # Offset and angle every coat. The low, slow displacement breaks
+        # repeated drying cracks without changing the scale of straw grit.
+        # Carry both coordinates around the full thickness of each reveal.
+        a=key*.38917
+        u=s+.71*d+.081*noise(s*.632,z*.73,key+12)+.022*w
+        v=z+.69*d+.087*noise(s*.54,z*.67,key+19)+.039*grime
+        uv=np.stack(np.broadcast_arrays((cos(a)*u-sin(a)*v)/2.64+(key*.67)%1.,
+                                        (sin(a)*u+cos(a)*v)/2.64+(key*.313)%1.),axis=-1)
         skin(g,xyz,rgb,.009,.817+.057*dust,keep,self.reverse,uv)
 
     def build(self):

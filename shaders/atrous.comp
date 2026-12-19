@@ -245,6 +245,11 @@ void main() {
             exponent.y=min(exponent.y,.8*spread*spread);
         }
         vec2 dw=vec2(20.,normalPower)*(1.-nd)+depth;
+        if(frame.climate.z>.5 && !leaf && !glass && material.x>.42) {
+            // Interleave low-energy sky and fire returns on the same
+            // receiver. Keep material, depth and direct-shadow tests.
+            exponent*=mix(vec2(1.),vec2(.28,.47),smoothstep(.5,2.,frame.climate.z));
+        }
         if(glass && waveletLevel==0u) {
             // The refracted image changes very rapidly at a curved grazing
             // edge. A single hit key has too little support over this pixel.
@@ -282,7 +287,10 @@ void main() {
         }
         totalX+=ax;
         direct+=sampleJ.direct*vec2(ax,ax*ax);
-        if(glass && waveletLevel>0u)a.y*=.14;
+        // Keep the short waves on the reach. The final 4 px taps are
+        // mostly background, even when the water itself is contiguous.
+        if(glass && waveletLevel>0u)
+            a.y*=frame.daylight.w>0.?(waveletLevel==1u?.12:.03):.14;
         if(!glass && waveletLevel>0u && center.direct.x>.01) {
             float scale=1.-dense*(waveletLevel==1u?.64:.99);
             a.y*=mix(scale,waveletLevel==1u?1.:max(scale,.6),fresh);

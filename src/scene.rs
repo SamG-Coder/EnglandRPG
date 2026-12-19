@@ -299,7 +299,8 @@ impl Scene {
         );
         let entries = map_entries(&self.maps)?;
         for v in &self.vertices {
-            let glass = v.uv.z == -2.;
+            let mapped_interface = v.uv.z >= 0. && v.uv.w > 1.;
+            let glass = v.uv.z == -2. || mapped_interface;
             let max_tint = if glass {
                 10000.
             } else if v.uv.z >= 0. && v.uv.w > 0. {
@@ -332,7 +333,7 @@ impl Scene {
                     },
                 "bad vertex {v:?}"
             );
-            if v.uv.z != -1. && !glass {
+            if v.uv.z != -1. && v.uv.z != -2. {
                 let offset = v.uv.z as usize;
                 ensure!(
                     v.uv.z >= 0. && v.uv.z.fract() == 0. && entries.contains(&offset),
@@ -405,6 +406,30 @@ mod tests {
         padded[10] = 0;
         padded.insert(5, 0);
         assert!(map_entries(&padded).is_err());
+    }
+
+    #[test]
+    fn mapped_water_requires_a_valid_record_and_loss_coefficients() {
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let ids = s.indices[0..6].to_vec();
+        s.maps = vec![1, 1, 2, 3, 4];
+        for &i in &ids {
+            let v = &mut s.vertices[i as usize];
+            v.uv.z = 0.;
+            v.uv.w = 1.333;
+            v.color = Vec4::new(1.17, 0.71, 1.03, 0.);
+            v.normal.w = 0.;
+            v.position.w = 0.;
+        }
+        s.validate().unwrap();
+        let id = ids[0] as usize;
+        s.vertices[id].color.x = -0.01;
+        assert!(s.validate().is_err());
+        s.vertices[id].color.x = 1.;
+        for &i in &ids {
+            s.vertices[i as usize].uv.z = 4.;
+        }
+        assert!(s.validate().is_err());
     }
 
     #[test]

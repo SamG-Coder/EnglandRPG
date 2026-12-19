@@ -267,7 +267,7 @@ fn bottom_geometry(
     let cutout = s.maps.len() > 1
         && triangles(s, p).iter().any(|&id| {
             let uv = s.vertices[id as usize].uv;
-            uv.z >= 0. && uv.w > 0.
+            uv.z >= 0. && uv.w > 0. && uv.w <= 1.
         });
     let flags = if cutout {
         vk::GeometryFlagsKHR::empty()

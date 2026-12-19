@@ -106,7 +106,7 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     vec3 n=normalize(rotation*(a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
     bool reversed=dot(n,ng)<0.;
     if(reversed)n=-n;
-    bool sheet=a.tex.z>=0. && a.tex.w>0.;
+    bool sheet=a.tex.z>=0. && a.tex.w>0. && a.tex.w<=1.;
     bool groove=a.tex.z>=0. && objects[h.objectID].flags.x!=0u;
     bool sloped=a.tex.w<=0. && a.tint.w<.5 && a.tex.z!=-2. && !groove;
     // Keep the slope frame independent of the camera. Extremely steep
@@ -118,7 +118,8 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
     vec3 rho=tint.xyz;
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
-    if(a.tex.z>=0.){
+    if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
+    else if(a.tex.z>=0.){
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         Footprint fp=footprint(uv);

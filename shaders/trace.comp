@@ -156,6 +156,20 @@ float branchOffset;
 #define FIRE_CONNECTION
 #include "hearth.glsl"
 #include "apertures.glsl"
+// A narrow proposal about the solar direction after refraction at a flat
+// interface. The actual path must still intersect the moving wave normal,
+// transmit, clear the bank, and meet the finite source. This proposal adds
+// no irradiance and retains support for skylight through the BSDF.
+const float WATER_SPREAD=.00035; // 1-cos(half angle)
+vec3 waterProposal(vec3 axis,vec2 u) {
+    float z=1.-u.x*WATER_SPREAD;
+    vec2 radial=sqrt(max(0.,1.-z*z))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
+    return normalize(basis(axis)*vec3(radial,z));
+}
+float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
+    float p=dot(axis,d)>=1.-WATER_SPREAD?1./(2.*PI*WATER_SPREAD):0.;
+    return mix(bsdf,p,rate);
+}
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
 vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec3 flame){
@@ -184,6 +198,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         else if(!traceFrom(o,d,hasGlass && deltaEvent?0.:EPS,10000.,false,h)){
             if(frame.daylight.w>0.) {
                 vec3 sky=weight*daylight(d);
+                if(liveCamera && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=sky;
                 highlight.rgb+=share*sky;
             }
@@ -202,11 +217,19 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         float roughness;
         Surface s=material(h,a,d,entering,roughness);
         vec3 n=s.n,ng=s.ng,rho=s.rho,m=s.m;
-        bool glass=hasGlass && a.tex.z==-2.;
+        bool glass=hasGlass && isInterface(a);
         bool inside=glass && !entering && nesting==0;
         if(hasGlass && nesting>0)weight*=exp(-verts[media[nesting-1]].tint.xyz*h.t);
         else if(inside)weight*=exp(-rho*h.t);
-        if(level==0 && branch==0u)recordGuide(i,initial,vec4(n,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
+        if(level==0 && branch==0u) {
+            // Preserve mapped normals for transport. Over an indoor
+            // footprint, rough cloth and lime can share diffuse energy
+            // with fibres whose fine tangent slopes happen to differ.
+            float roughRoom=liveCamera && !glass && s.transmit==0.?
+                smoothstep(.3,2.,frame.climate.z)*smoothstep(.34,.65,roughness):0.;
+            vec3 receiver=roughRoom>0.?normalize(mix(n,ng,.73*roughRoom)):n;
+            recordGuide(i,initial,vec4(receiver,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
+        }
         if(liveCamera && level==0 && branch==0u) {
             albedo[i].w=uintBitsToFloat(packHalf2x16(chart(h,a)));
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
@@ -240,13 +263,22 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             float toIOR=entering?a.tex.w:(nesting>1?verts[media[nesting-2]].tex.w:1.);
             float eta=fromIOR/toIOR;
             bool transmitted;
+            // The open reach has a single, visible interface. Following
+            // both primary directions keeps the bed and the reflected
+            // bank in the same moving reconstruction, even at grazing view.
+            bool split=liveCamera && level==0 && isPond(a) && entering;
             float xi=rand();
+            if(split) {
+                branches=2u;
+                xi=branch==0u?-1.:1.;
+            }
             float fresnel;
             vec3 wi=sampleInterface(d,n,eta,xi,transmitted,fresnel);
             if((dot(ng,wi)<0.)!=transmitted) {
                 pure=false;
-                wi=scatterInterface(d,ng,eta,xi,transmitted);
+                wi=sampleInterface(d,ng,eta,xi,transmitted,fresnel);
             }
+            if(split && fresnel<1.)weight*=2.*(transmitted?1.-fresnel:fresnel);
             if(fresnel<1.) {
                 if(!transmitted) {
                     if(choices>1 || reflected)pure=false;
@@ -284,6 +316,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             // two light budgets among them, preserving each path's MIS.
             branches=s.transmit==0.?4u:(frame.proposal.w>=16.?2u:1u);
         }
+        if(liveCamera && level==0 && frame.climate.z>1. && s.transmit==0.)
+            branches=2u;
         if(liveCamera && level<=1u)samples=max(1.,ceil(samples/float(branches)));
         bool sheet=treePath && level<=1 && frame.proposal.z>0. && panel.mixIn==0. &&
                    s.transmit>0. && s.spec>.001 && samples>=4.;
@@ -291,7 +325,13 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         float guideRate=returns?(sheet?0.5:.75):0.;
         ReturnGuide g=returnGuide(pos,ng,s.transmit==0.,ln,axisU,axisV,guideRate);
         Openings openings=Openings(0.,0.);
-        if(!last && frame.climate.w>0. && level<3 && s.transmit==0.)
+        vec3 bentSun=vec3(0.);
+        bool inPool=hasGlass && nesting>0 && isPond(verts[media[max(0,nesting-1)]]);
+        if(inPool && level+2u<frame.config.x) {
+            bentSun=-refract(normalize(pos-frame.lightCenter.xyz),vec3(0.,0.,1.),
+                             1./verts[media[nesting-1]].tex.w);
+            if(dot(ng,bentSun)>0.)openings.rate=.39;
+        } else if(!inPool && !last && frame.climate.w>0. && level<3 && s.transmit==0.)
             openings=windowGuide(pos,ng,level==0?.55:.38);
         SheetLamp lamp=sheetLamp(pos,ln,axisU,axisV,sheet?.5:0.);
         float pdf,glossyTerm;
@@ -328,7 +368,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
                 // Front-side emitter directions have dot(ln,wi)<0.
                 // The return proposal is restricted to the other hemisphere.
                 pdf=scatterDensity(s,wi,pdf,scatterRate);
-                pdf=windowDensity(pos,ng,openings,wi,(1.-g.rate)*pdf);
+                pdf=inPool?waterPdf(bentSun,wi,(1.-g.rate)*pdf,openings.rate):
+                           windowDensity(pos,ng,openings,wi,(1.-g.rate)*pdf);
                 vec3 direct=weight*f*frame.emission.xyz*((last?1.:mis(p,pdf))/p);
                 if(hasGlass && nesting>0)direct*=exp(-verts[media[nesting-1]].tint.xyz*r);
                 L+=direct;
@@ -350,7 +391,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             event=fract(branchOffset+float(branch)/float(branches));
         }
         if(event<openings.rate) {
-            wi=windowDirection(pos,ng,openings,u,event/openings.rate);
+            wi=inPool?waterProposal(bentSun,u):windowDirection(pos,ng,openings,u,event/openings.rate);
         } else {
             event=(event-openings.rate)/(1.-openings.rate);
             if(event<g.rate)wi=returnDirection(g,ln,axisU,axisV,u);
@@ -378,7 +419,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             sheetWeight=max(1.e-20,sheetScale(lamp,s,axisU,axisV,wi,-dot(wi,ln),area,pdf));
         pdf=scatterDensity(s,wi,pdf,scatterRate);
         if(g.rate>0.)pdf=mix(pdf,returnDensity(g,ln,axisU,axisV,wi),g.rate);
-        pdf=windowDensity(pos,ng,openings,wi,pdf);
+        pdf=inPool?waterPdf(bentSun,wi,pdf,openings.rate):windowDensity(pos,ng,openings,wi,pdf);
         weight*=f/pdf;
         if(level>=3){
             float survival=clamp(etaCompensation*max(weight.r,max(weight.g,weight.b)),.05,.95);

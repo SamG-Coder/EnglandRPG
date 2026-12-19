@@ -1,6 +1,8 @@
 // Common scene visibility for transport, motion probes and silhouette coverage.
 layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };
+bool isPond(Vertex a) { return a.tex.z>=0. && a.tex.w>1.; }
+bool isInterface(Vertex a) { return a.tex.z==-2. || a.tex.w>1.; }
 layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
 layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
 layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
@@ -43,11 +45,29 @@ float coverageWeight(vec3 b,Vertex a,Vertex v,Vertex w) {
 }
 bool covered(int tri,vec3 b) {
     vec4 uv=verts[corner(tri,0)].tex;
-    if(uv.z<0. || uv.w<=0.)return true;
+    if(uv.z<0. || uv.w<=0. || uv.w>1.)return true;
     uv.xy=b.x*uv.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
+// A dielectric with a map has three bands of slopes instead of pigment,
+// normal and roughness. The chart follows world X,Y and its measure is
+// 2.14 m. The low swell is in the mesh. Faster waves move independently.
+vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
+    vec2 p=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+    float t=frame.climate.x;
+    vec2 steep=vec2(0.);
+    const vec2 velocity[3]=vec2[3](vec2(.31,.092),vec2(.203,-.049),vec2(.102,.082));
+    for(uint k=0u;k<3u;k++) {
+        vec2 coord=p-t*velocity[k];
+        vec4 field=samplePlane(footprint(vec4(coord,a.tex.z,0.)),k,false);
+        steep+=.125*(field.rg*2.-1.);
+    }
+    vec3 w=normalize(n+vec3(steep*n.z,0.));
+    // Do not reflect across the wrong side of the actual interface.
+    float clear=dot(reflect(d,w),ng);
+    return normalize(mix(ng,w,smoothstep(.0,.06,clear)));
+}
 int triangleBase(int custom,int instance) {
     if(custom!=0xffffff)return custom;
     return int(objects[instance].flags.z>>1u);

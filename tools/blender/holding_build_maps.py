@@ -89,13 +89,13 @@ def plaster(f):
     stalk=f.cuts(1360,.83,8.4)
     # Interrupted, wandering drying checks follow the clay-rich islands.
     drift=.009*palm+.0037*scrape+.001*grog
-    line=f(7,5,drift,-.017*mud+.0037*scrape)
-    crack=smooth((.016-abs(line))*83.)*smooth((.26-mud-.35*palm)*1.7)
+    line=f(13,9,drift,-.017*mud+.0037*scrape)
+    crack=smooth((.014-abs(line))*78.)*smooth((.09-mud-.35*palm)*1.61)
     hole=smooth((-grog-.33*grit-.56)*3.2)
     height=(.0023*palm+.0017*scrape+.0012*grog+.00092*grit+.00057*sand+
-            .0013*lime+.0013*stalk-.0025*crack-.0019*hole)
+            .0013*lime+.0013*stalk-.00142*crack-.0019*hole)
     intensity=(1.+.12*mud+.095*palm+.121*scrape+.164*grog+.165*grit+.134*sand+
-               .38*lime+.25*stalk-.53*crack-.26*hole)
+               .38*lime+.25*stalk-.318*crack-.26*hole)
     warm=.039*mud+.04*scrape+.042*grog+.17*stalk-.105*lime
     return height,intensity,warm,.91+.056*grit+.04*grog-.08*lime
 

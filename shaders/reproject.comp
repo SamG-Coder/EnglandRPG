@@ -231,10 +231,19 @@ void main() {
         float y=luma(spec.rgb);
         float other=support>1.?max(0.,(support*luma(ns.rgb)-y)/(support-1.)):0.;
         float bound=.019*luma(frame.emission.rgb)+8.*max(other,luma(a.specular.rgb));
+        if(frame.daylight.w>0.) {
+            // An isolated secondary caustic must not turn into a broad
+            // green spot. A directly reflected sun is several orders of
+            // magnitude brighter. Leave that family and the raw film alone.
+            float cap=frame.daylight.w*.12+3.5*max(other,luma(a.specular.rgb));
+            if(y<120.*frame.daylight.w)bound=min(bound,cap);
+            taper=1.;
+        }
         float t=mix(1.,min(1.,bound/max(y,1.e-12)),taper);
         spec*=vec4(vec3(t),t*t);
     }
-    if(!glass && support>=5. && reflection[i].y==0u) {
+    bool interior=frame.climate.z>.5 && !leaf && !glass && material.x>.32;
+    if(!glass && support>=(interior?3.:5.) && reflection[i].y==0u) {
         // Bound isolated hot paths *only* during preview. Do not attenuate
         // a directly visible source or a tracked narrow reflected lobe.
         vec2 here=vec2(luma(diff.rgb),luma(spec.rgb));
@@ -242,6 +251,16 @@ void main() {
         vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
         vec2 ceiling=luma(frame.emission.rgb)*vec2(.013,.003)
                     +max(other,recent)*vec2(26.,26.);
+        if(interior) {
+            // The sun's radiance exceeds the scattered light inside a
+            // shuttered house by orders of magnitude. Use incident power
+            // and local support to reject isolated outliers. Direct solar
+            // samples stay in their own untrimmed channel. Preview only.
+            float power=frame.daylight.w;
+            float adapt=exp2(-min(frame.climate.z,6.));
+            vec2 floorY=vec2(.23,.031)*sqrt(adapt)+vec2(.014,.0015);
+            ceiling=min(ceiling,power*floorY+max(other,recent)*vec2(13.,11.));
+        }
         vec2 ratio=min(vec2(1.),ceiling/max(here,vec2(1.e-12)));
         diff*=vec4(vec3(ratio.x),ratio.x*ratio.x);
         spec*=vec4(vec3(ratio.y),ratio.y*ratio.y);

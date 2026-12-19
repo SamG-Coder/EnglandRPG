@@ -118,7 +118,8 @@ def main():
     p.add_argument('directory', type=Path)
     p.add_argument('--tag', default='village')
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
-              'neighbours','margins','fittings')
+              'neighbours','margins','fittings','fields','oven','pond','baking')
+    p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
     args = p.parse_args(sys.argv[1:])
@@ -128,20 +129,27 @@ def main():
     scene = bench.reset()
     clock = time.monotonic()
     ground = Ground()
-    if {'church','margins'}.intersection(args.layers) and 'routes' not in args.layers:
-        raise ValueError('the church and margins require the route grading')
+    if {'church','margins','fields','oven','pond'}.intersection(args.layers) and 'routes' not in args.layers:
+        raise ValueError('the church, margins and fields require the route grading')
     if 'fittings' in args.layers and 'church' not in args.layers:
         raise ValueError('church fittings require the church')
     if 'routes' in args.layers:
         import holding_routes
         ground = holding_routes.apply(ground)
+    if 'fields' in args.layers:
+        import holding_fields
+        ground = holding_fields.apply(ground)
+    if 'oven' in args.layers:
+        import holding_oven_ground
+        ground = holding_oven_ground.apply(ground,args.oven_site)
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')
     ground.make()
     if 'routes' in args.layers:
         walls.extend(ground.boundary())
-    for layer in ('buildings','church','fittings','yard','inside','neighbours','cart','verge','margins'):
+    for layer in ('buildings','church','fittings','yard','inside','neighbours','cart','verge',
+                  'margins','fields','oven','pond','baking'):
         if layer in args.layers:
             module = __import__('holding_'+layer)
             walls.extend(module.make(ground))
@@ -159,8 +167,10 @@ def main():
     if args.blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(path.with_suffix('.blend')), compress=True)
     import holding_endgrain
+    import holding_charts
     holding_endgrain.CHARTS.clear()
-    bench.export(path, data, seam=holding_endgrain.split)
+    holding_charts.CORNERS.clear()
+    bench.export(path, data, seam=holding_charts.seam)
     holding_ground_detail.apply(path, data, ground)
     finishes = {}
     if 'buildings' in args.layers or 'church' in args.layers:

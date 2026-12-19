@@ -33,6 +33,17 @@ vec3 isolated(Hit h,vec3 ray,vec2 xi) {
     bool entering;
     float rough;
     Surface s=material(h,a,ray,entering,rough);
+    if(isInterface(a)) {
+        // A narrow first-water hit can lack a matching neighbour. Retain
+        // visible sky reflection only on those otherwise unsupported taps.
+        vec3 r=reflect(ray,s.n);
+        Hit other;
+        float r0=sq((1.-a.tex.w)/(1.+a.tex.w));
+        float f=r0+(1.-r0)*pow(max(0.,1.+dot(s.n,ray)),5.);
+        if(frame.mode.w<=4u || frame.mode.w==7u)
+            if(!trace(frame.eye.xyz+h.t*ray,r,10000.,true,other))return f*daylight(r);
+        return vec3(0.);
+    }
     vec3 p=frame.eye.xyz+h.t*ray;
     vec2 delta=xi*2.-1.;
     vec3 l=frame.lightCenter.xyz-p+delta.x*frame.lightU.xyz+delta.y*frame.lightV.xyz;
@@ -80,7 +91,7 @@ vec3 sampleAt(uvec2 xy,int center,vec2 sub) {
     ivec2 delta=ivec2(best%10-center%10,best/10-center/10);
     uint j=indexOf(uvec2(clamp(ivec2(xy)+delta,ivec2(0),ivec2(frame.film.xy)-1)));
     vec3 result=pong[j].diffuse.rgb;
-    if((tags[best]&LAMP)!=0u || frame.mode.w==7u)return result;
+    if((tags[best]&(LAMP|GLASS))!=0u || frame.mode.w==7u)return result;
     // Retain subpixel pigment instead of painting all stalks with the
     // neighbour's colour. Hold the donor's specular part independent.
     Vertex a=verts[corner(h.tri,0)];
