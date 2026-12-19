@@ -12,6 +12,14 @@ Hit unsupported;
 vec3 view;
 float misses;
 float priority;
+vec3 woodProbe(Hit h,Vertex a,uint j) {
+    Vertex b=verts[corner(h.tri,1)],c=verts[corner(h.tri,2)];
+    vec4 uv=a.tex;
+    uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+    vec3 tint=h.b.x*a.tint.xyz+h.b.y*b.tint.xyz+h.b.z*c.tint.xyz;
+    vec3 rho=clamp(tint*samplePlane(footprint(uv),0u,true).rgb,vec3(.025),vec3(1.));
+    return max(vec3(0.),pong[j].diffuse.rgb+(rho-demod(j))*pong[j].specular.rgb);
+}
 vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     uint id=uint(h.objectID+1);
     uint i=indexOf(xy);
@@ -23,7 +31,8 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     }
     vec2 uv=chart(h,a);
     bool plant=a.tex.w>0. && a.tex.z!=-2.;
-    bool smoothSurface=a.tex.z!=-2.;
+    bool wood=!plant && objects[h.objectID].flags.x!=0u;
+    bool smoothSurface=a.tex.z!=-2. && !wood;
     vec3 n=vec3(0.);
     if(smoothSurface){
         n=mat3(objects[h.objectID].current)*(h.b.x*a.n.xyz+h.b.y*verts[corner(h.tri,1)].n.xyz
@@ -33,7 +42,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
-        return pong[i].diffuse.rgb;
+        return wood?woodProbe(h,a,i):pong[i].diffuse.rgb;
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
     float best=1.e9;
@@ -48,6 +57,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             if((hitInfo[j].z&65535u)!=id)continue;
             vec2 d=vec2(x,y)+frame.jitter.xy-sub;
             float dz=(guide[j].w-h.t)/h.t;
+            if(wood && abs(dz)>.012)continue;
             float score=dot(d,d)+2.e4*dz*dz;
             if(plant && score<fallback) {fallback=score;other=j;}
             if(smoothSurface) {
@@ -66,7 +76,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             }
             if(score<best) {selected=j;best=score;}
         }
-        if(best<1.e9)return pong[selected].diffuse.rgb;
+        if(best<1.e9)return wood?woodProbe(h,a,selected):pong[selected].diffuse.rgb;
     }
     // Several blades can be visible in one pixel. A single unsupported
     // hit would assign one blade's illumination to every unmatched ray.
@@ -125,10 +135,13 @@ void main() {
     vec3 result=center.rgb;
     bool leaf=(nearby&LEAF)!=0u;
     bool lamp=(nearby&LAMP)!=0u;
+    bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    bool coarse=bark && depth*2.*length(frame.right.xyz)/float(frame.film.x)>.004;
     bool backlit=lamp || (leaf && acrossLight(xy,depth));
-    if(settled<1. && (edge || backlit)) {
+    if(settled<1. && (edge || backlit || coarse)) {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
+        if(coarse)count=16u;
         if(backlit)count=max(leaf?32u:(edge?64u:16u),count);
 
         for(int attempt=0;attempt<2;attempt++) {

@@ -3,6 +3,36 @@
 #include "reconstruction.glsl"
 layout(push_constant) uniform Pass {uint level;} pass;
 
+// Estimate the incident light of a rough trunk on a small depth-checked
+// neighbourhood. Resolve the colour of each footprint separately.
+vec3 barkFilter(uint i,Signal own) {
+    float depth=guide[i].w;
+    float spread=smoothstep(.0008,.005,depth*2.*length(frame.right.xyz)/float(frame.film.x));
+    uvec2 pixel=gl_GlobalInvocationID.xy;
+    vec3 light=vec3(0.),glint=vec3(0.);
+    float total=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 p=ivec2(pixel)+ivec2(x,y);
+        if(!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        if(hitInfo[j].z!=hitInfo[i].z)continue;
+        float dz=(guide[j].w-depth)/depth;
+        if(abs(dz)>.025)continue;
+        vec2 d=vec2(x,y)+frame.jitter.xy-.5;
+        float k=i==j?mix(1.,exp(-.66*dot(d,d)),spread):spread*exp(-.66*dot(d,d)-1.e4*dz*dz);
+        Signal s=ping[j];
+        if(i==j)s=own;
+        if(frame.mode.w<=5u)light+=k*directBase(j)*s.direct.x/demod(j);
+        if(frame.mode.w<5u||frame.mode.w==6u)light+=k*s.diffuse.rgb;
+        if(frame.mode.w<5u||frame.mode.w==7u)glint+=k*s.specular.rgb;
+        total+=k;
+    }
+    light/=total;
+    glint/=total;
+    pong[i].specular=vec4(light,0.);
+    return demod(i)*light+glint;
+}
+
 Signal loadSignal(uint i){
     if(pass.level==1u)return pong[i];
     return ping[i];
@@ -22,6 +52,9 @@ void storeSignal(uint i, Signal s, float age){
                 if((hitInfo[i].z&GLASS)!=0u)result+=uintBitsToFloat(reflection[i].xyz);
             }
         }
+        uint tag=hitInfo[i].z;
+        if(!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u)
+            result=barkFilter(i,s);
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
         if(frame.view.z>0.) {
