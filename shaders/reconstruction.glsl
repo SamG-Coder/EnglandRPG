@@ -2,7 +2,7 @@
 // separately so a mottled albedo is restored at full resolution after filtering.
 struct History {
     vec4 geom;              // world shading normal and ray distance
-    uvec4 meta;             // part, albedo/roughness, lengths, path distance/spec
+    uvec4 meta;             // part, albedo/roughness, lengths, distance or -reflected ID/spec
     vec4 diffuse, specular;  // linear RGB, second luminance moment
 };
 struct Signal {

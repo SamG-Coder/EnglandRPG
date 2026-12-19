@@ -199,8 +199,8 @@ impl Gpu {
                 if a.acceleration_structure == 0
                     || q.ray_query == 0
                     || b.buffer_device_address == 0
-                    || props.limits.max_per_stage_descriptor_storage_buffers < 18
-                    || props.limits.max_descriptor_set_storage_buffers < 18
+                    || props.limits.max_per_stage_descriptor_storage_buffers < 19
+                    || props.limits.max_descriptor_set_storage_buffers < 19
                 {
                     continue;
                 }

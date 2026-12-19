@@ -134,16 +134,22 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
     if(abs(g.w-first.w)>.012*first.w || dot(g.xyz,first.xyz)<.97
        || distance(color,albedo[i])>.07)albedo[i].w=2.;
 }
-// Project the SAME barycentric surface point with its preceding geometry,
-// transform and camera. Screen coordinates index sample centres, not edges.
-void primary(uint i,Hit h,vec3 local,vec3 worldPos,float roughness,float spec,uint flags){
+// Sample the same barycentric point on the preceding pose.
+vec3 previousWorld(Hit h) {
+    vec3 local;
     if(objects[h.objectID].flags.x!=0u) {
         local=h.b.x*oldPositions[corner(h.tri,0)].xyz
              +h.b.y*oldPositions[corner(h.tri,1)].xyz
              +h.b.z*oldPositions[corner(h.tri,2)].xyz;
+    } else {
+        local=h.b.x*verts[corner(h.tri,0)].p.xyz
+             +h.b.y*verts[corner(h.tri,1)].p.xyz
+             +h.b.z*verts[corner(h.tri,2)].p.xyz;
     }
-    vec3 old=(objects[h.objectID].previous*vec4(local,1.)).xyz;
-    vec3 ray=old-frame.oldEye.xyz;
+    return (objects[h.objectID].previous*vec4(local,1.)).xyz;
+}
+// Screen coordinates index sample centres, not edges.
+vec2 previousMotion(uint i, vec3 ray) {
     float z=dot(ray,frame.oldForward.xyz);
     vec2 p=vec2(i%frame.film.x,i/frame.film.x);
     vec2 motion=vec2(-16384.);
@@ -153,6 +159,41 @@ void primary(uint i,Hit h,vec3 local,vec3 worldPos,float roughness,float spec,ui
         vec2 prev=(clip+1.)*.5*vec2(frame.film.xy)-frame.jitter.zw;
         motion=clamp(prev-p,-16384.,16384.);
     }
+    return motion;
+}
+
+// A polished plane can be stationary while everything in it moves. Follow
+// the virtual image of the reflected hit. A separate deterministic ray
+// selects the centre of the lobe, never supplies energy to the integrator
+// and does not consume random numbers. Curved mirrors use a tangent plane.
+uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughness){
+    Hit other;
+    if(!trace(pos,reflect(d,n),10000.,false,other)) {
+        return uvec4(0u,packHalf2x16(vec2(0.,-1.)),floatBitsToUint(10000.),0u);
+    }
+    vec3 object=previousWorld(other);
+    mat3 toOld=mat3(objects[h.objectID].previous)*transpose(mat3(objects[h.objectID].current));
+    vec3 normal=normalize(toOld*n);
+    vec3 virtualPoint=object-2.*dot(object-old,normal)*normal;
+    vec3 ray=virtualPoint-frame.oldEye.xyz;
+    float along=dot(normal,ray);
+    float factor=along<0.?dot(normal,old-frame.oldEye.xyz)/along:0.;
+    // Expected previous range to the mirror, not to the virtual object.
+    float depth=factor>0. && factor<=1. ? factor*length(ray) : 0.;
+    // Project the GGX half-vector spread to a radius on the film. It
+    // contracts as the reflected object approaches the reflecting plane.
+    float radius=max(.01,sq(roughness))*float(frame.film.x)/length(frame.right.xyz)
+                 *other.t/(other.t+h.t);
+    return uvec4(packHalf2x16(previousMotion(i,ray)),
+                 packHalf2x16(vec2(depth,float(other.objectID+1))),
+                 floatBitsToUint(other.t),floatBitsToUint(radius));
+}
+void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 d,float roughness,float spec,uint flags) {
+    vec3 old=previousWorld(h);
+    vec3 ray=old-frame.oldEye.xyz;
+    vec2 motion=previousMotion(i,ray);
+    if(flags==0u && roughness<=.22 && spec>.015)
+        reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
     if(objects[h.objectID].flags.w!=0u)flags|=RIGID;
     uint tag=uint(h.objectID+1)|flags;
     hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(length(ray)),tag,
@@ -222,7 +263,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
         vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
         if(live() && level==0) {
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
-            primary(i,h,a.p.xyz*h.b.x+b.p.xyz*h.b.y+c.p.xyz*h.b.z,o+h.t*d,
+            primary(i,h,o+h.t*d,n,d,
                     roughness,glass?1.:normalData.w,flags);
         }
         if(a.tint.w>.5){
@@ -314,6 +355,7 @@ void main(){
     uint i=indexOf(xy);
     vec4 sum=vec4(0);
     rays=uvec2(0);
+    if(live())reflection[i]=uvec4(0);
     for(uint s=0;s<frame.film.w;s++){
         uint seq=live()?frame.mode.z:frame.film.z;
         state=scramble(i^scramble(seq+s+frame.config.y));

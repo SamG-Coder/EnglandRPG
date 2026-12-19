@@ -79,7 +79,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..20)
+            let bindings = (0..21)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -105,7 +105,7 @@ impl Programs {
                 layout: vk::PipelineLayout::null(),
                 pipes: [vk::Pipeline::null(); 4],
             };
-            let sizes = [(storage, 36), (accel, 2), (uniform, 2)]
+            let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
@@ -183,6 +183,7 @@ impl Programs {
                     &film.pong,
                     &film.image,
                     &film.signal,
+                    &film.reflections,
                 ];
                 let desc = buffers.map(Buffer::desc);
                 let mut writes = desc
@@ -232,6 +233,7 @@ struct Film {
     pong: Buffer,
     image: Buffer,
     signal: Buffer,
+    reflections: Buffer,
 }
 impl Film {
     fn new(g: &Rc<Gpu>, w: u32, h: u32, temporal: bool) -> Result<Self> {
@@ -268,6 +270,7 @@ impl Film {
             pong: live(32)?,
             image: live(16)?,
             signal: live(16)?,
+            reflections: live(16)?,
         })
     }
 }

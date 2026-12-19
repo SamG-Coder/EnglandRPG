@@ -12,7 +12,7 @@ struct Gather {
     vec2 age;
     float weight;
 };
-Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material) {
+Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary) {
     Gather a=Gather(vec4(0.),vec4(0.),vec2(0.),0.);
     if(frame.mode.y==0u)return a;
     vec2 at=xy+unpackHalf2x16(h.x);
@@ -33,6 +33,7 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material) {
         if(abs(c.w-material.x)>.14||distance(c.rgb,base)>(leaf?.16:.23))continue;
         vec2 path=unpackHalf2x16(prev.meta.w);
         if(abs(path.y-material.y)>.09)continue;
+        if(secondary!=0. && path.x!=secondary)continue;
         // The reprojected point lies between pixel samples. Reject a depth
         // step by the point-to-tangent-plane error, allowing sloped surfaces.
         vec3 witness=oldDirection(vec2(q))*prev.geom.w;
@@ -59,6 +60,39 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material) {
     return a;
 }
 
+// Track the penumbra as well as the central ray of a rough reflection.
+// Nearby foreground owns the soft edge, including the part of the lobe
+// whose centre hits the background. Retain this key in history to reject
+// the entire vacated edge when the object moves away.
+vec3 mirrorSample(uvec2 xy,uint i,vec3 normal,out float path) {
+    uvec4 target=reflection[i];
+    float reach=clamp(uintBitsToFloat(target.w)*4.,2.,32.);
+    float closest=uintBitsToFloat(target.z);
+    vec2 at=vec2(xy);
+    for(int k=0;k<16;k++) {
+        const vec2 ring[8]=vec2[8](vec2(1,0),vec2(0,1),vec2(-1,0),vec2(0,-1),
+            vec2(.707),vec2(.707,-.707),vec2(-.707,.707),vec2(-.707));
+        ivec2 p=ivec2(xy)+ivec2(round(ring[k&7]*reach*(k<8?.4:1.)));
+        if(!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        uvec4 h=reflection[j];
+        if(h.y==0u || uintBitsToFloat(h.z)>.90*closest || hitInfo[j].z!=hitInfo[i].z
+           || dot(guide[j].xyz,normal)<.997)continue;
+        closest=uintBitsToFloat(h.z);
+        at=vec2(p);
+        target=h;
+    }
+    vec2 m=unpackHalf2x16(target.x),key=unpackHalf2x16(target.y);
+    path=key.y>0.?-key.y:-1025.;
+    // Continue the neighbour's tangent plane to this pixel, accounting for
+    // the obliquity of the mirror instead of assuming constant ray depth.
+    if(any(notEqual(at,vec2(xy)))) {
+        float d=dot(normal,oldDirection(vec2(xy)+m));
+        key.x*=dot(normal,oldDirection(at+m))/min(-.001,d);
+    }
+    return vec3(m,key.x);
+}
+
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
@@ -73,7 +107,19 @@ void main() {
         ping[i]=Signal(vec4(raw,0.),vec4(0.));
         return;
     }
-    Gather a=prior(vec2(pixel),hit,g,base,material);
+    Gather a=prior(vec2(pixel),hit,g,base,material,0.);
+    float path=glossy[i].w;
+    if(reflection[i].y!=0u) {
+        vec3 target=mirrorSample(pixel,i,g.xyz,path);
+        // Negative keys are reflected instance numbers. A miss has its own
+        // key. Reject history rather than pairing a newly exposed light with
+        // the occluder that used to cover it, even on an unchanged mirror.
+        uvec4 mirror=hit;
+        if(path!=-1025.)mirror.xy=uvec2(packHalf2x16(target.xy),floatBitsToUint(target.z));
+        Gather b=prior(vec2(pixel),mirror,g,base,material,path);
+        a.specular=b.specular;
+        a.age.y=b.age.y;
+    }
     vec4 spec=measured(glossy[i].rgb);
     vec4 diff=measured(max(vec3(0.),raw-spec.rgb)/demod(i));
     // Spatial moments fall back to the current measurement at a silhouette.
@@ -116,7 +162,7 @@ void main() {
     diff=mix(a.diffuse,diff,1./count.x);
     spec=mix(a.specular,spec,1./count.y);
     uvec4 meta=uvec4(hit.z,packUnorm4x8(vec4(base,material.x)),packHalf2x16(count),
-        packHalf2x16(vec2(glossy[i].w,material.y)));
+        packHalf2x16(vec2(path,material.y)));
     records[i]=History(g,meta,diff,spec);
     vec2 v=mix(vec2(vd,vs)*2.,vec2(variance(diff),variance(spec)),
                smoothstep(vec2(1.),vec2(6.),count))/count;

@@ -27,7 +27,7 @@ void main() {
     if(passthrough(key.z)){storeSignal(i,center,0.);return;}
     vec2 lengths=unpackHalf2x16(records[i].meta.z);
     bool glass=(key.z&GLASS)!=0u;
-    float age=glass?lengths.y:lengths.x;
+    float age=glass||unpackHalf2x16(key.w).y>.5?lengths.y:lengths.x;
     vec4 g=guide[i];
     vec2 material=unpackHalf2x16(key.w);
     float stepSize=float(1u<<pass.level);
@@ -55,6 +55,14 @@ void main() {
         vec2 delta=abs(centerY-vec2(luma(sampleJ.diffuse.rgb),luma(sampleJ.specular.rgb)));
         vec2 sigma=sqrt(max(centerV+vec2(sampleJ.diffuse.w,sampleJ.specular.w),vec2(0.)));
         vec2 exponent=delta/(tolerance+sigma*vec2(2.6,1.65));
+        // One sample of an emitter through a rough reflection can be nearly
+        // binary. Convolve the noisy lobe inside its optical footprint before
+        // trusting a per-pixel variance calculated from a handful of samples.
+        if(reflection[i].w!=0u) {
+            float footprint=uintBitsToFloat(reflection[i].w);
+            float spread=stepSize*length(vec2(x,y))/max(1.,.7*footprint);
+            exponent.y=min(exponent.y,.8*spread*spread);
+        }
         vec2 dw=vec2(20.,normalPower)*(1.-nd)+depth;
         vec2 other=unpackHalf2x16(hitInfo[j].w);
         dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);

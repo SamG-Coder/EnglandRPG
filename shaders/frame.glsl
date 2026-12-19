@@ -19,6 +19,7 @@ layout(std430,set=0,binding=12) buffer HitBuffer { uvec4 hitInfo[]; };
 layout(std430,set=0,binding=13) buffer GlossBuffer { vec4 glossy[]; };
 layout(std430,set=0,binding=18) buffer FinalBuffer { vec4 finalImage[]; };
 layout(std430,set=0,binding=19) buffer SampleBuffer { vec4 signalNow[]; };
+layout(std430,set=0,binding=20) buffer ReflectionBuffer { uvec4 reflection[]; };
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
 uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
 bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
