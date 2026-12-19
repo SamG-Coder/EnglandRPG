@@ -1,0 +1,94 @@
+{
+  "geometry": "eb9e6c4afa10b499a838e3b5afd773be3de4eaaf662bb7d3d5b13e9ff45b8c63",
+  "frames": [
+    {
+      "phase": 0.0,
+      "panel_fraction": 0.005603790283203125,
+      "median_luminance": 0.002259798592689913,
+      "clipped_fraction": 0.0067138671875,
+      "frame_l2": 0.002405514504284539,
+      "shade_l2": 0.07389879509971158
+    },
+    {
+      "phase": 0.5,
+      "panel_fraction": 0.02185821533203125,
+      "median_luminance": 0.006473831875494215,
+      "clipped_fraction": 0.02695465087890625,
+      "frame_l2": 0.001973121421215587,
+      "shade_l2": 0.04531193889436999
+    },
+    {
+      "phase": 1.0,
+      "panel_fraction": 0.042438507080078125,
+      "median_luminance": 0.00961287652272731,
+      "clipped_fraction": 0.0636138916015625,
+      "frame_l2": 0.0016665320122479389,
+      "shade_l2": 0.0353289749100435
+    }
+  ],
+  "files": {
+    "aperture-0000.pfm": "8e939a9a1f595b075cb276ce868adbb0e974478f2960a4537c31f8a8b13c516e",
+    "apertureA-0.pfm": "ae2002fbc570884b73aae686d11a9bd18b21bad11ea137d46c099e92ef727fcb",
+    "aperture-0500.pfm": "cf74616bee2cf2822ed649b8eed7ca3f89abe6144393af893916cf86c40d88d4",
+    "apertureA-5.pfm": "68bd7a6dd02759d620a05aeaf945733a7debbb0885e1681f8101b44ff704865b",
+    "aperture-1000.pfm": "cb825f23c14e44665ac82b9085340604b0f3d29649d56fb779e31d593c25213b",
+    "apertureA-10.pfm": "0f834f0ea6aa1e7c3acf90d978d6c960f065bb90173c55b17a78042c836cd5b8",
+    "apertureB-0000.pfm": "3b6ebf984411cc54e7931896547a58bb137cb71ef8076f069c242b20a909be00",
+    "apertureC-0000.pfm": "fad0e7da5db5c3c2480edbd7aafc258b31609581c24e8dfde6ea01eb836a2433",
+    "apertureB-0.pfm": "29155d9a9e93ed39c50063a8f501291b204cc251fb09bdd9162a47dd4229e18c"
+  },
+  "repeat": {
+    "frame_l2": 0.0012268625829261243,
+    "shade_l2": 0.03684946749330196,
+    "mask_changed_pixels": 1,
+    "fixed": {
+      "pixels": 260424,
+      "native_cycles_A": 0.07389879509971158,
+      "native_cycles_B": 0.03679706802923116,
+      "native_raw_B": 0.04552495777277777,
+      "cycles_A_B": 0.043410836193147534,
+      "native_A_B": 0.07140770623307612
+    },
+    "knife": {
+      "pixels": 507,
+      "native_cycles_A": 0.06843327649569628,
+      "native_cycles_B": 0.034350536752023805,
+      "native_raw_B": 0.11298593170122753,
+      "cycles_A_B": 0.03878099306988775,
+      "native_A_B": 0.07030729558442779
+    },
+    "opening": {
+      "pixels": 17057,
+      "native_cycles_A": 0.07356679552768962,
+      "native_cycles_B": 0.03133595625593695,
+      "native_raw_B": 0.03138398978521313,
+      "cycles_A_B": 0.03620714176277529,
+      "native_A_B": 0.07873866497184331
+    },
+    "rest": {
+      "pixels": 242860,
+      "native_cycles_A": 0.07436995881018825,
+      "native_cycles_B": 0.03765100686591634,
+      "native_raw_B": 0.03758378189006289,
+      "cycles_A_B": 0.04462987568054724,
+      "native_A_B": 0.07048303782661872
+    },
+    "pixel_242_355": {
+      "cycles": [
+        0.6795013546943665,
+        0.7474067807197571,
+        0.856004536151886
+      ],
+      "cycles_raw": [
+        0.5302426815032959,
+        0.5806523561477661,
+        0.6621144413948059
+      ],
+      "native": [
+        0.6604256629943848,
+        0.7264777421951294,
+        0.8316559791564941
+      ]
+    }
+  }
+}

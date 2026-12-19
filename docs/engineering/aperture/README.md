@@ -74,6 +74,21 @@ At phase zero we repeated both estimators at 16,384 samples per pixel with indep
 
 The opening and surrounding room improved substantially with four times the sampling. The knife retained a structured deficit. In the glint, smooth shading normals can aim a reflection below the geometric surface. Cycles can raise that glossy normal near the horizon. On the original renderer, the green channel at (242, 355) was 0.56477 against 0.74741 in Cycles. A fresh run, changing only the shared material’s `use_bump_map_correction` to false, gave 0.58065 at the same Cycles seed. Both comparisons are retained. This isolates a consequential convention for this blade. It does not establish agreement on arbitrary materials or eliminate sampling error.
 
+### Native glossy normal revision
+
+The [shader](../../../shaders/trace.comp) now forms a second normal for the glossy lobe. The projection of the eye vector into the geometric and shading normal plane has tangent component b and height a. Require a reflected height of at least h = min(0.01, 0.9a). If the original reflected direction falls short, its replacement in this plane has components (√(b² + a² − h²), h). The sign selects the crossing towards the geometric normal. The orthogonal component reverses sign. Bisect with the projected eye vector, using a rationalised tangent sum when b is negative. Sample the visible GGX normal, evaluate its density and follow its reflected motion with that same correction. Diffuse shading retains its original normal. Reject a glossy sample falling below its own hemisphere, including on a transmissive leaf.
+
+Repeating the above protocol with **the same seeds, masks, triangle stream and uniform sampling** gave these [measurements](normal-revision.json). Reproduce with the commands below and a new capture directory.
+
+| Fixed region | Original at 16,384 | Revised at 4,096 | Revised at 16,384 |
+|---|---:|---:|---:|
+| All shaded | 4.593% | 7.390% | 3.680% |
+| Knife | 10.922% | 6.843% | 3.435% |
+| Opening | 3.172% | 7.357% | 3.134% |
+| Rest | 3.794% | 7.437% | 3.765% |
+
+At (242, 355) green is now 0.72648. Comparing the revised blade against the **disabled** correction raises the error to 11.299%. This reversal supports the diagnosis. The ten existing [optical tests](../optics/README.md), including the independent glass repeat, all passed again. A lifted glossy normal is a view-dependent modelling convention. Curved silhouettes and normal maps still warrant checks for energy loss and discontinuities.
+
 ## Reproduce
 
 Run BlenderCLI at the project root. The generator uses custom sections to follow bent timbers, turning profiles and material growth. BlenderCLI `shape folds` deforms the cloth, `shape sweep` checks the assembled moving leaf, and the common exporter writes point-domain albedo, gloss weight, roughness and normals. There is no external texture dependency. Use a separate review directory to preserve the shipped fixture.

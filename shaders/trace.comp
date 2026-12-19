@@ -42,7 +42,26 @@ float rand() {
 vec2 random2(){float a=rand(); return vec2(a,rand());}
 float sq(float x){return x*x;}
 float mis(float a,float b) {return 1./(1.+sq(b/max(a,1.e-24)));}
-struct Surface {vec3 n; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};
+struct Surface {vec3 n; vec3 m; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};
+// Lift a smooth reflection that would start under the triangle. In the
+// section spanned by n and ng, wo has coordinates (tangent, height).
+// The outgoing ray keeps its length in that section. Set its height to
+// the clearance and bisect the two directions to obtain the new half
+// vector. The out-of-section components cancel. Keep diffuse n unchanged.
+vec3 reflectionNormal(vec3 n,vec3 ng,vec3 wo) {
+    float height=dot(ng,wo);
+    float clearance=min(.01,.9*height);
+    if(dot(ng,reflect(-wo,n))>=clearance)return n;
+    vec3 axis=n-ng*dot(ng,n);
+    if(dot(axis,axis)<1.e-14 || height<=0.)return ng;
+    axis=normalize(axis);
+    float tangent=dot(axis,wo);
+    float spare=(height-clearance)*(height+clearance);
+    float reach=sqrt(tangent*tangent+spare);
+    // Avoid cancellation when the eye lies on the opposite side.
+    float along=tangent<0.?spare/(reach-tangent):tangent+reach;
+    return normalize((height+clearance)*ng+along*axis);
+}
 mat3 basis(vec3 n) {
     vec3 x=normalize(cross(abs(n.z)<.99?vec3(0,0,1):vec3(0,1,0),n));
     return mat3(x,cross(n,x),n);
@@ -63,23 +82,26 @@ vec3 visibleNormal(vec3 wo,float a,vec2 xi){
 // Returns f * abs(cos_i) and the density of the complete proposal.
 // Glossy is a weighted white single-scattering lobe, not a dielectric stack.
 vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
-    float ci=dot(s.n,wi),co=dot(s.n,wo);
-    pdf=0.;
-    glossyTerm=0.;
-    if(ci*dot(s.ng,wi)<=0. || co<=0.)return vec3(0.);
-    float matte=(1.-s.spec)*(ci<0.?s.transmit:1.-s.transmit)*abs(ci)/PI;
-    vec3 f=s.rho*matte;
+    float cosine=dot(s.n,wi),side=dot(s.ng,wi);
+    bool diffuse=cosine*side>0.;
+    float matte=(1.-s.spec)*(cosine<0.?s.transmit:1.-s.transmit)*abs(cosine)/PI;
+    vec3 f=diffuse?s.rho*matte:vec3(0.);
+    // Count any component that can propose the direction even if only
+    // the other contributes there after the geometric side test.
     pdf=matte;
-    if(s.spec>0. && ci>0.){
-        float nh=clamp(dot(s.n,normalize(wi+wo)),0.,1.);
+    glossyTerm=0.;
+    float ci=dot(s.m,wi),co=dot(s.m,wo);
+    if(s.spec>0. && ci>0. && co>0.){
+        float nh=clamp(dot(s.m,normalize(wi+wo)),0.,1.);
         float D=sq(s.alpha)/(PI*sq(1.+(sq(s.alpha)-1.)*sq(nh)));
         float go=smithG1(co,s.alpha),gi=smithG1(ci,s.alpha);
         float p=s.spec*D*go/(4.*co);
         pdf+=p;
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
-        glossyTerm=p*gi/max(gi+go-gi*go,1.e-15);
+        if(side>0.)glossyTerm=p*gi/max(gi+go-gi*go,1.e-15);
         f+=vec3(glossyTerm);
     }
+    if(!diffuse && glossyTerm==0.)pdf=0.;
     return f;
 }
 
@@ -226,9 +248,10 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         else if(inside)weight*=exp(-rho*h.t);
         if(level==0)recordGuide(i,initial,vec4(n,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,tint.w));
         vec4 normalData=a.n*h.b.x+b.n*h.b.y+c.n*h.b.z;
+        vec3 m=normalData.w>0. && !glass?reflectionNormal(n,ng,-d):n;
         if(live() && level==0) {
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
-            primary(i,h,o+h.t*d,n,d,
+            primary(i,h,o+h.t*d,m,d,
                     roughness,glass?1.:normalData.w,flags);
         }
         if(a.tint.w>.5){
@@ -267,7 +290,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         }
         deltaEvent=false;
         vec3 wo=-d;
-        Surface s=Surface(n,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
+        Surface s=Surface(n,m,ng,rho,normalData.w,max(.01,sq(roughness)),a.tex.w);
         bool last=level+1==frame.config.x;
         Panel panel=panelBounds(pos,ln);
         vec2 xi=random2();
@@ -299,12 +322,15 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         // from indirect light. The matching BSDF hit is added above.
         if(level==0)visible=luma(max(L-highlight.rgb,vec3(0.)));
         if(last)break;
-        mat3 frameN=basis(n);
         vec2 u=random2();
         if(live() && level==0)u=stratified(0u,1u,0x1e35a7bdu);
         float event=rand();
+        mat3 frameN=basis(event<s.spec?m:n);
         if(event<s.spec){
             wi=reflect(d,frameN*visibleNormal(transpose(frameN)*wo,s.alpha,u));
+            // A VNDF can reflect below its own hemisphere. This is a null
+            // event, even if diffuse transmission could reach the direction.
+            if(dot(m,wi)<=0.)break;
         }else{
             float z=sqrt(1.-u.x);
             if(event<s.spec+(1.-s.spec)*s.transmit)z=-z;
