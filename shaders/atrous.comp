@@ -184,6 +184,12 @@ void main() {
     float dense=smoothstep(1.,10.,frame.proposal.w);
     bool leaf=(key.z&LEAF)!=0u;
     bool bark=!leaf && objects[(key.z&65535u)-1u].flags.x!=0u;
+    // A newly visible indoor wall may have only one or two returns through
+    // a narrow opening. Spread the same tap budget over a wider patch of
+    // that receiver until the history has enough independent measurements.
+    bool room=frame.climate.z>1. && !leaf && !glass && !bark &&
+              material.x>.42 && material.y<.1 && reflection[i].w==0u;
+    if(room && waveletLevel>0u)stepSize=waveletLevel==1u?3.:9.;
     float fresh=freshSurface(ivec2(pixel),i,key.z,g,age,material);
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
@@ -196,6 +202,9 @@ void main() {
     vec2 centerV=vec2(center.diffuse.w,center.specular.w);
     vec2 tolerance=.018*centerY+vec2(.002,.0008);
     const float weight[3]=float[3](1.,2./3.,1./6.);
+    // Triangular weights sum equally at all three offsets modulo three.
+    // This prevents stripes when the next pass gathers every third pixel.
+    const float wide[3]=float[3](1.,2./3.,1./3.);
     vec2 total=vec2(1.);
     float totalX=1.;
     vec2 direct=center.direct;
@@ -249,6 +258,7 @@ void main() {
             // Interleave low-energy sky and fire returns on the same
             // receiver. Keep material, depth and direct-shadow tests.
             exponent*=mix(vec2(1.),vec2(.28,.47),smoothstep(.5,2.,frame.climate.z));
+            if(room)dw.x-=10.*(1.-nd);
         }
         if(glass && waveletLevel==0u) {
             // The refracted image changes very rapidly at a curved grazing
@@ -259,7 +269,9 @@ void main() {
         vec2 other=unpackHalf2x16(hitInfo[j].w);
         dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);
         if(leaf)dw+=10.*distance(albedo[i].xyz,albedo[j].xyz);
-        vec2 a=weight[abs(x)]*weight[abs(y)]*exp(-exponent-dw);
+        float tap=weight[abs(x)]*weight[abs(y)];
+        if(room && waveletLevel<2u)tap=wide[abs(x)]*wide[abs(y)];
+        vec2 a=tap*exp(-exponent-dw);
         if(crossBand)a.y*=rim;
         float sigmaX=sqrt(max(0.,center.direct.y+sampleJ.direct.y));
         float dx=abs(sampleJ.direct.x-center.direct.x);
@@ -267,6 +279,9 @@ void main() {
             exp(-(waveletLevel==0u?0.:dx/(.025*center.direct.x+.001+3.*sigmaX)) - dw.x - 36.*(1.-nd));
         if(waveletLevel==1u)ax*=mix(1.-.86*dense,1.,fresh);
         if(waveletLevel==2u)ax*=mix((frame.proposal.w>1.?.15:.6)*(1.-.99*dense),.6,fresh);
+        // Direct sun and its contact shadows already have support at
+        // finer levels. Never widen the penumbra to match indirect light.
+        if(room && waveletLevel==2u)ax=0.;
         if(leaf && waveletLevel==0u) {
             // Thin sheets provide little support for a single shadow
             // connection. Limit the wider kernel to this first fine level.
