@@ -94,22 +94,93 @@ impl Playback {
 }
 
 #[derive(Default)]
+struct CameraKeys {
+    axes: Vec3, // strafe, forward, vertical
+    yaw: f32,
+    tilt: f32,
+    slow: bool,
+}
+impl CameraKeys {
+    fn takes_over(&self) -> bool {
+        self.axes != Vec3::ZERO || self.yaw != 0. || self.tilt != 0.
+    }
+    fn travel(&self, forward: Vec3, dt: f32) -> Vec3 {
+        let movement = forward * self.axes.y
+            + forward.cross(Vec3::Z).normalize_or_zero() * self.axes.x
+            + Vec3::Z * self.axes.z;
+        let speed = if self.slow { 0.14 } else { 1.25 };
+        // Normalization limits diagonals. Restore the short tap fraction.
+        movement.normalize_or_zero() * dt * self.axes.abs().max_element() * speed
+    }
+}
+
+#[derive(Default)]
 struct Input {
     focused: bool,
     held: HashSet<K>,
+    pending: HashSet<K>,
+    slow_tap: bool,
     drag: bool,
     last: Option<(f64, f64)>,
 }
 impl Input {
     fn set_drag(&mut self, active: bool) {
         self.drag = active;
+    }
+    fn cancel_pointer(&mut self) {
+        self.drag = false;
         self.last = None;
+    }
+    fn cursor(&mut self, xy: (f64, f64)) -> Option<(f64, f64)> {
+        if !self.focused {
+            return None;
+        }
+        // Remember hover positions. A complete drag may have only one
+        // move event, and a button event carries no cursor coordinates.
+        let (x, y) = self.last.replace(xy)?;
+        (self.drag && xy != (x, y)).then_some((xy.0 - x, y - xy.1))
+    }
+    fn slow(&self) -> bool {
+        self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight)
+    }
+    fn clear_pending(&mut self) {
+        self.pending.clear();
+        self.slow_tap = false;
+    }
+    fn camera_keys(&mut self, dt: f32) -> CameraKeys {
+        // Window events carry no press duration. Honor a press and release
+        // between draws once, for at most one 60 Hz step. A key that is
+        // still down always gets just the usual full step.
+        let tap = if dt > 1. / 60. { (1. / 60.) / dt } else { 1. };
+        let amount = |k| {
+            if self.held.contains(&k) {
+                1.
+            } else if self.pending.contains(&k) {
+                tap
+            } else {
+                0.
+            }
+        };
+        let axis = |a, b| amount(a) - amount(b);
+        let keys = CameraKeys {
+            axes: Vec3::new(
+                axis(K::KeyD, K::KeyA),
+                axis(K::KeyW, K::KeyS),
+                axis(K::KeyE, K::KeyQ),
+            ),
+            yaw: axis(K::ArrowRight, K::ArrowLeft),
+            tilt: axis(K::ArrowUp, K::ArrowDown),
+            slow: self.slow() || self.slow_tap,
+        };
+        self.clear_pending();
+        keys
     }
     fn focus(&mut self, focused: bool) {
         self.focused = focused;
         if !focused {
             self.held.clear();
-            self.set_drag(false);
+            self.clear_pending();
+            self.cancel_pointer();
         }
     }
     fn key(&mut self, k: K, state: ElementState, synthetic: bool, repeat: bool) -> bool {
@@ -123,7 +194,23 @@ impl Input {
             return false;
         }
         if matches!(k, K::KeyP | K::KeyR) {
-            self.set_drag(false);
+            self.cancel_pointer();
+            self.clear_pending();
+        } else if matches!(
+            k,
+            K::KeyW
+                | K::KeyA
+                | K::KeyS
+                | K::KeyD
+                | K::KeyE
+                | K::KeyQ
+                | K::ArrowLeft
+                | K::ArrowRight
+                | K::ArrowUp
+                | K::ArrowDown
+        ) {
+            self.pending.insert(k);
+            self.slow_tap |= self.slow();
         }
         true
     }
@@ -182,6 +269,11 @@ pub(crate) fn turn(camera: &mut scene::Camera, dx: f32, dy: f32) {
     let sensitivity = (camera.fov / 45.).clamp(0.12, 1.3);
     let yaw = v.x.atan2(v.y) + dx * sensitivity;
     let pitch = (v.z.clamp(-1., 1.).asin() + dy * sensitivity).clamp(-1.53, 1.53);
+    // Pressing further into the vertical limit cannot move the eye.
+    // Avoid perturbing its yaw by a round trip through atan2.
+    if dx == 0. && (dy == 0. || pitch.sin() == v.z) {
+        return;
+    }
     camera.forward = Vec3::new(
         yaw.sin() * pitch.cos(),
         yaw.cos() * pitch.cos(),
@@ -189,8 +281,11 @@ pub(crate) fn turn(camera: &mut scene::Camera, dx: f32, dy: f32) {
     );
 }
 fn look(r: &mut Renderer, dx: f32, dy: f32) {
+    let before = r.camera;
     turn(&mut r.camera, dx, dy);
-    r.samples = 0;
+    if before != r.camera {
+        r.samples = 0;
+    }
 }
 impl Live {
     fn create(el: &ActiveEventLoop, o: &Options, scene: &Scene) -> Result<Self> {
@@ -245,7 +340,8 @@ impl Live {
         })
     }
     fn mouse_look(&mut self, enable: bool) {
-        self.input.set_drag(false);
+        self.input.cancel_pointer();
+        self.input.clear_pending();
         let available = if enable {
             self.window
                 .set_cursor_grab(CursorGrabMode::Confined)
@@ -359,23 +455,8 @@ impl Live {
         let simulation = Instant::now();
         // Hand over the last drawn camera before the route can take another
         // step. This also covers input held while a route was reset.
-        if self.playback.follow
-            && self.input.held.iter().any(|key| {
-                matches!(
-                    key,
-                    K::KeyW
-                        | K::KeyA
-                        | K::KeyS
-                        | K::KeyD
-                        | K::KeyE
-                        | K::KeyQ
-                        | K::ArrowLeft
-                        | K::ArrowRight
-                        | K::ArrowUp
-                        | K::ArrowDown
-                )
-            })
-        {
+        let keys = self.input.camera_keys(dt);
+        if keys.takes_over() {
             self.playback.follow = false;
         }
         let time = self.playback.advance(dt);
@@ -391,16 +472,10 @@ impl Live {
         }
         r.set_pose(pose);
         let input = Instant::now();
-        let held = &self.input.held;
-        let axis = |a, b| held.contains(&a) as i32 as f32 - held.contains(&b) as i32 as f32;
-        let turn = axis(K::ArrowRight, K::ArrowLeft);
-        let tilt = axis(K::ArrowUp, K::ArrowDown);
-        if turn != 0. || tilt != 0. {
-            self.playback.follow = false;
-            look(r, turn * dt, tilt * dt);
+        if keys.yaw != 0. || keys.tilt != 0. {
+            look(r, keys.yaw * dt, keys.tilt * dt);
         }
-        let height = axis(K::KeyE, K::KeyQ);
-        if height != 0. {
+        if keys.axes.z != 0. {
             self.grounded = false;
         }
         let forward = if self.grounded {
@@ -408,15 +483,8 @@ impl Live {
         } else {
             r.camera.forward
         };
-        let movement = forward * axis(K::KeyW, K::KeyS)
-            + forward.cross(Vec3::Z).normalize_or_zero() * axis(K::KeyD, K::KeyA)
-            + Vec3::Z * height;
-        if movement.length_squared() > 0. {
-            self.playback.follow = false;
-        }
         if !self.playback.follow {
-            let slow = held.contains(&K::ShiftLeft) || held.contains(&K::ShiftRight);
-            let delta = movement.normalize_or_zero() * dt * if slow { 0.14 } else { 1.25 };
+            let delta = keys.travel(forward, dt);
             let old_eye = r.camera.eye;
             let eye = match &self.footing {
                 Some(floor) if self.grounded => floor.step(old_eye, delta),
@@ -559,8 +627,8 @@ impl Live {
         ];
         let mut rows = Vec::new();
         let mut attempts = 0;
-        // Hidden windows have no OS focus. Exercise only the local input
-        // state and release keys between intervals, including repeated O.
+        // Hidden windows have no OS focus. Exercise the local input
+        // state, including a complete tap and repeated power changes.
         self.input.focus(true);
         for &(stage, end, keys, samples) in stages {
             let before = self.renderer.camera;
@@ -571,14 +639,21 @@ impl Live {
                     "{stage} ignored {key:?}"
                 );
                 self.press(key, o);
+                // Both movement edges arrive before we draw again. The
+                // first manual frame must consume each tap exactly once.
+                if end == 780 {
+                    self.input.key(key, ElementState::Released, false, false);
+                }
             }
             while self.frames < end {
                 attempts += 1;
                 ensure!(attempts <= PAUSE_FRAMES + 8, "{stage} failed to present");
                 self.draw(o, scene)?;
             }
-            for &key in keys {
-                self.input.key(key, ElementState::Released, false, false);
+            if end != 780 {
+                for &key in keys {
+                    self.input.key(key, ElementState::Released, false, false);
+                }
             }
             let r = &mut self.renderer;
             let p = &self.playback;
@@ -709,7 +784,11 @@ impl ApplicationHandler for App {
         let Some(l) = self.live.as_mut() else { return };
         match event {
             WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::Resized(_) => l.dirty = true,
+            WindowEvent::Resized(_) => {
+                l.input.cancel_pointer();
+                l.dirty = true;
+            }
+            WindowEvent::CursorLeft { .. } => l.input.cancel_pointer(),
             WindowEvent::Focused(focused) => {
                 l.input.focus(focused);
                 if !focused && l.mouse_look {
@@ -756,18 +835,11 @@ impl ApplicationHandler for App {
                 l.input
                     .set_drag(l.input.focused && !l.mouse_look && state == ElementState::Pressed);
             }
-            WindowEvent::CursorMoved { position, .. } if l.input.drag => {
-                if let Some((x, y)) = l.input.last
-                    && (position.x != x || position.y != y)
-                {
+            WindowEvent::CursorMoved { position, .. } if !l.mouse_look => {
+                if let Some((dx, dy)) = l.input.cursor((position.x, position.y)) {
                     l.playback.follow = false;
-                    look(
-                        &mut l.renderer,
-                        (position.x - x) as f32 * 0.003,
-                        (y - position.y) as f32 * 0.003,
-                    );
+                    look(&mut l.renderer, dx as f32 * 0.003, dy as f32 * 0.003);
                 }
-                l.input.last = Some((position.x, position.y));
             }
             WindowEvent::RedrawRequested => match l.draw(&self.o, &self.scene) {
                 Ok(true) => el.exit(),
@@ -876,6 +948,99 @@ mod tests {
             assert!(input.key(key, ElementState::Pressed, false, false));
             assert!(!input.drag && input.last.is_none());
         }
+    }
+
+    #[test]
+    fn look_clamped_at_the_pole_preserves_a_settled_camera() {
+        for direction in [-1., 1.] {
+            let mut c = scene::Camera::new(Vec3::ZERO, Vec3::new(0.72, 1., 0.), 62.).unwrap();
+            turn(&mut c, 0., 4. * direction);
+            let limit = c;
+            turn(&mut c, 0., 0.01 * direction);
+            assert_eq!(c, limit);
+            turn(&mut c, 0., -0.01 * direction);
+            assert_ne!(c, limit);
+        }
+    }
+
+    #[test]
+    fn taps_take_over_once_and_held_keys_keep_full_speed() {
+        use ElementState::{Pressed, Released};
+        let mut input = Input::default();
+        input.focus(true);
+        for k in [K::KeyW, K::KeyA, K::ArrowRight] {
+            assert!(input.key(k, Pressed, false, false));
+            assert!(!input.key(k, Released, false, false));
+        }
+        let dt = 0.05;
+        let keys = input.camera_keys(dt);
+        assert!(keys.takes_over());
+        let d = keys.travel(Vec3::Y, dt);
+        assert!(d.x < 0. && d.y > 0.);
+        assert!((d.length() - 1.25 / 60.).abs() < 1e-6);
+        assert!((keys.yaw * dt - 1. / 60.).abs() < 1e-6);
+        assert!(!input.camera_keys(dt).takes_over());
+        assert!(input.key(K::KeyW, Pressed, false, false));
+        for _ in 0..3 {
+            let d = input.camera_keys(dt).travel(Vec3::Y, dt);
+            assert_eq!(d, Vec3::Y * dt * 1.25);
+        }
+        input.key(K::KeyW, Released, false, false);
+        assert!(!input.camera_keys(dt).takes_over());
+        for k in [K::ShiftRight, K::KeyQ] {
+            assert!(input.key(k, Pressed, false, false));
+        }
+        for k in [K::KeyQ, K::ShiftRight] {
+            input.key(k, Released, false, false);
+        }
+        let fast = 1. / 120.;
+        let d = input.camera_keys(fast).travel(Vec3::Y, fast);
+        assert_eq!(d, -Vec3::Z * fast * 0.14);
+    }
+    #[test]
+    fn cancel_short_taps_on_focus_loss_or_camera_restore() {
+        use ElementState::{Pressed, Released};
+        let mut input = Input::default();
+        input.focus(true);
+        for action in [None, Some(K::KeyP), Some(K::KeyR)] {
+            assert!(input.key(K::KeyD, Pressed, false, false));
+            input.key(K::KeyD, Released, false, false);
+            if let Some(k) = action {
+                assert!(input.key(k, Pressed, false, false));
+                input.key(k, Released, false, false);
+            } else {
+                input.focus(false);
+                input.focus(true);
+            }
+            assert!(!input.camera_keys(0.05).takes_over());
+        }
+        assert!(!input.key(K::KeyD, Pressed, true, false));
+        assert!(!input.key(K::KeyD, Pressed, false, true));
+        assert!(!input.camera_keys(0.05).takes_over());
+        // A real tap after a reset is a new takeover.
+        assert!(input.key(K::KeyD, Pressed, false, false));
+        input.key(K::KeyD, Released, false, false);
+        assert!(input.camera_keys(0.05).takes_over());
+    }
+    #[test]
+    fn one_event_drag_uses_hover_anchor_and_cancels_cleanly() {
+        let mut input = Input::default();
+        input.focus(true);
+        assert_eq!(input.cursor((17., 23.)), None);
+        input.set_drag(true);
+        assert_eq!(input.cursor((42., 14.)), Some((25., 9.)));
+        input.set_drag(false);
+        assert_eq!(input.cursor((45., 14.)), None);
+        input.set_drag(true);
+        assert_eq!(input.cursor((46., 17.)), Some((1., -3.)));
+        input.cancel_pointer();
+        assert!(!input.drag && input.last.is_none());
+        input.set_drag(true);
+        assert_eq!(input.cursor((500., 500.)), None);
+        assert_eq!(input.cursor((500., 500.)), None);
+        input.focus(false);
+        assert_eq!(input.cursor((1., 1.)), None);
+        assert!(!input.drag && input.last.is_none());
     }
 
     #[test]
