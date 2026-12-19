@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "legend.glsl"
+#include "display.glsl"
 #include "hearth.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally
@@ -50,9 +51,7 @@ void main() {
         float settled=frame.mode.w==0u?smoothstep(64.,768.,float(frame.film.z)):0.;
         display+=(1.-settled)*fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
     }
-    vec3 c=max(vec3(0),display*frame.view.x);
-    if(frame.view.y>0.)c=c/(1.+c);
-    vec3 outc=mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
+    vec3 outc=toDisplay(display);
     outc=legendAt(xy,frame.film.x,outc);
     encoded[i]=packUnorm4x8(vec4(frame.config.w!=0?outc.bgr:outc,1.));
 }

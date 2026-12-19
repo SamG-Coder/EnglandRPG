@@ -48,6 +48,37 @@ struct Transform {
     flags: UVec4,
 }
 
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Curve {
+    Linear,
+    Reinhard,
+    Filmic,
+}
+
+impl Curve {
+    pub fn next(self, village: bool) -> Self {
+        match self {
+            Self::Linear if village => Self::Filmic,
+            Self::Linear | Self::Filmic => Self::Reinhard,
+            Self::Reinhard => Self::Linear,
+        }
+    }
+
+    // Independent CPU path used to verify the final readback after a hold.
+    pub fn preview(self, x: f32) -> f32 {
+        let v = x.clamp(0., 1.0e12);
+        match self {
+            Self::Linear => v,
+            Self::Reinhard => v / (1. + v),
+            Self::Filmic => {
+                0.919 * v * (v + 0.216) / (v * (v + 0.815) + 0.333) + 0.081 * v / (v + 8.)
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Settings {
     pub dlss: crate::dlss::Mode,
@@ -56,7 +87,7 @@ pub struct Settings {
     pub filter: bool,
     pub bgra: bool,
     pub exposure: f32,
-    pub reinhard: bool,
+    pub curve: Curve,
     pub power: f32,
     pub rebuild: bool,
     pub micromap: Option<u32>,
@@ -643,7 +674,7 @@ impl Renderer {
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
                 (s.exposure + indoor).exp2(),
-                s.reinhard as u32 as f32,
+                s.curve as u32 as f32,
                 // NGX replaces the native coverage pass. Decide after
                 // device and runtime capability checks, including fallback.
                 if self.dlss.is_some() {

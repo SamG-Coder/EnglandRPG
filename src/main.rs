@@ -22,7 +22,7 @@ mod visits;
 
 use anyhow::{Context, Result, bail, ensure};
 use gpu::Gpu;
-use renderer::{Renderer, Settings};
+use renderer::{Curve, Renderer, Settings};
 use scene::Scene;
 use serde_json::json;
 use std::{
@@ -45,7 +45,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --dlss off|auto|dlaa|quality|balanced|performance    NVIDIA Ray Reconstruction
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk --tour
-  --filter --reinhard --validate --smoke-frames N
+  --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
@@ -112,7 +112,7 @@ impl Options {
                 filter: false,
                 bgra: false,
                 exposure: 0.,
-                reinhard: false,
+                curve: Curve::Linear,
                 power: 1.,
                 rebuild: false,
                 micromap: Some(0),
@@ -224,7 +224,9 @@ impl Options {
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
                 "--filter" => s.settings.filter = true,
-                "--reinhard" => s.settings.reinhard = true,
+                "--linear" => s.settings.curve = Curve::Linear,
+                "--reinhard" => s.settings.curve = Curve::Reinhard,
+                "--filmic" => s.settings.curve = Curve::Filmic,
                 "--validate" => s.validate = true,
                 "--smoke-frames" => smoke_frames = Some(next()?.parse()?),
                 "--smoke-pause" => s.smoke_pause = true,
@@ -451,7 +453,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     let mut writer = enc.write_header()?;
     writer.write_image_data(bytemuck::cast_slice(&c.pixels))?;
     writer.finish()?;
-    let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
+    let mut report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
         "leaf_normals":o.leaf_normals,"leaf_response":tree::LEAF_RESPONSE,
         "bark_response":tree::BARK_RESPONSE,
         "opaque_response":renderer::OPAQUE_RESPONSE,
@@ -460,7 +462,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "motion":o.time,"rebuild":o.settings.rebuild,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,
-        "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
+        "exposure_ev":o.settings.exposure,"power":o.settings.power,
         "interior_ev":scene.site.iter().flat_map(|s| &s.interiors)
             .map(|zone|zone.adjustment(camera.eye)).fold(0.,f32::max),
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
@@ -468,6 +470,8 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "gpu_trace_ms":stats(&trace),"gpu_resolve_ms":stats(&resolve),"cpu_submit_wait_ms":stats(&cpu),
         "capture_gpu_copy_ms":c.ms,"elapsed_ms":elapsed,"memory":memory,
         "path_rays":c.counts[0],"shadow_rays":c.counts[1],"mean_rgb":sum.map(|v|v/c.rgb.len() as f64)});
+    report["curve"] = json!(o.settings.curve);
+    report["reinhard"] = json!(o.settings.curve == Curve::Reinhard);
     drop(r);
     drop(g);
     ensure!(gpu::validation_errors() == 0, "validation errors recorded");
@@ -506,7 +510,7 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
             "4",
             "--exposure",
             "0.95",
-            "--reinhard",
+            "--filmic",
         ]
         .into_iter()
         .map(String::from),
@@ -709,7 +713,7 @@ mod tests {
         let args = super::launch_args(&root.join("fixtures"));
         let o = super::Options::parse(args.into_iter()).unwrap();
         assert!(o.path.ends_with("aperture/aperture.json"));
-        assert!(o.walk && o.settings.temporal && o.settings.reinhard);
+        assert!(o.walk && o.settings.temporal && o.settings.curve == super::Curve::Reinhard);
         assert_eq!((o.width, o.height), (1600, 900));
         assert!(o.tour && o.animate);
         assert!(o.elder.unwrap().ends_with("elder/V01.treegen"));

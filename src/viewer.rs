@@ -325,10 +325,7 @@ fn display_error(c: &renderer::Capture, s: Settings) -> u8 {
     let mut error = 0;
     for (linear, pixel) in c.rgb.iter().zip(&c.pixels) {
         for (i, x) in linear[..3].iter().enumerate() {
-            let mut v = *x * s.exposure.exp2();
-            if s.reinhard {
-                v /= 1. + v;
-            }
+            let v = s.curve.preview(*x * s.exposure.exp2());
             let srgb = if v <= 0.0031308 {
                 12.92 * v
             } else {
@@ -543,7 +540,7 @@ impl Live {
                 self.grounded = !self.grounded;
                 p.follow = false;
             }
-            K::KeyH => s.reinhard = !s.reinhard,
+            K::KeyH => s.curve = s.curve.next(r.outdoor),
             K::F11 => {
                 let target = self
                     .window
@@ -1255,12 +1252,29 @@ mod tests {
         };
         assert_eq!(display_error(&c, s), 0);
         s.exposure = 1.;
-        s.reinhard = true;
+        s.curve = renderer::Curve::Reinhard;
         s.bgra = true;
         c.pixels[0] = [7, 188, 213, 255];
         assert_eq!(display_error(&c, s), 0);
         c.pixels[0][1] += 2;
         assert_eq!(display_error(&c, s), 2);
+    }
+
+    #[test]
+    fn village_curve_preserves_shadow_and_highlight_order() {
+        use renderer::Curve;
+        let curve = Curve::Filmic;
+        assert_eq!(curve.preview(0.), 0.);
+        let mut prev = 0.;
+        for i in -120..=110 {
+            let v = curve.preview(2f32.powf(i as f32 / 10.));
+            assert!(v > prev && v <= 1.);
+            prev = v;
+        }
+        assert!(curve.preview(0.1) < Curve::Reinhard.preview(0.1));
+        assert!(curve.preview(64.) < Curve::Reinhard.preview(64.));
+        assert_eq!(curve.next(true).next(true).next(true), curve);
+        assert_eq!(Curve::Linear.next(false).next(false), Curve::Linear);
     }
 
     #[test]

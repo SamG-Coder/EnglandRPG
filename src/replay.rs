@@ -305,7 +305,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,
         "temporal":play,"display":o.settings.debug_view,"filter":o.settings.filter,"power":o.settings.power,
-        "exposure":o.settings.exposure,"reinhard":o.settings.reinhard,"rebuild":o.settings.rebuild,
+        "exposure":o.settings.exposure,"rebuild":o.settings.rebuild,
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
         "as":r.world.report,"memory":g.memory_stats(),
         "reconstruction":r.mode().label(),"render_size":r.render_size(),
@@ -319,6 +319,8 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
+    report["curve"] = json!(o.settings.curve);
+    report["reinhard"] = json!(o.settings.curve == crate::renderer::Curve::Reinhard);
     // The camera sampler and the tree continuation budget are distinct.
     // Pairing tools need to know when several paths share a primary hit.
     if play && !scene.wind.is_empty() && scene.portal.is_some() && !o.settings.uniform {

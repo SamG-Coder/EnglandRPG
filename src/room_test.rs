@@ -160,7 +160,7 @@ fn room_material_gpu() -> Result<()> {
         filter: false,
         bgra: false,
         exposure: 0.,
-        reinhard: false,
+        curve: crate::renderer::Curve::Linear,
         power: 1.,
         rebuild: false,
         micromap: Some(0),
