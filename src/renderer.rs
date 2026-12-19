@@ -64,7 +64,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 8],
+    pipes: [vk::Pipeline; 9],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -109,7 +109,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 8],
+                pipes: [vk::Pipeline::null(); 9],
             };
             let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
@@ -144,6 +144,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/transmission.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/support.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/glass_aa.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/counters.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -487,6 +488,7 @@ impl Renderer {
             }
             self.transforms.write(&self.objects)?;
         }
+        self.world.updates = [0; 2];
         if update {
             self.world.update(
                 &self.q,
@@ -594,6 +596,78 @@ impl Renderer {
         self.loaded.camera = self.camera;
         self.samples += spp;
         Ok(times)
+    }
+
+    /// Instrumented replay only. No stall or extra work in the live viewer.
+    pub fn counter_buffer(&self) -> Result<Buffer> {
+        let f = &self.film;
+        let bytes = u64::from(f.w.div_ceil(32) * f.h.div_ceil(32)) * 16;
+        ensure!(bytes <= f.encoded.size, "counter scratch too small");
+        Buffer::new(&self.g, bytes, Usage::TRANSFER_DST, true)
+    }
+
+    /// Reuse the disposable display buffer and read just 16 bytes per tile.
+    /// Full totals on the host use u64. Replays limit per-tile work to u32.
+    pub fn counter_totals(&mut self, staging: &Buffer) -> Result<[u64; 4]> {
+        let f = &self.film;
+        let x = f.w.div_ceil(32);
+        let y = f.h.div_ceil(32);
+        ensure!(
+            staging.size == 16 * u64::from(x * y)
+                && staging.size <= f.encoded.size
+                && self.samples <= 8,
+            "counter capture incompatible with frame"
+        );
+        let cmd = self.q.begin()?;
+        let d = &self.g.dev;
+        let p = &self.programs;
+        let compute = Stage::COMPUTE_SHADER;
+        self.q.barrier(
+            compute,
+            compute,
+            Access::SHADER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        unsafe {
+            d.cmd_bind_descriptor_sets(
+                cmd,
+                vk::PipelineBindPoint::COMPUTE,
+                p.layout,
+                0,
+                &[p.sets[self.frame_index.wrapping_sub(1) as usize & 1]],
+                &[],
+            );
+            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[8]);
+            d.cmd_dispatch(cmd, x, y, 1);
+        }
+        self.q.barrier(
+            compute,
+            Stage::TRANSFER,
+            Access::SHADER_WRITE,
+            Access::TRANSFER_READ,
+        );
+        unsafe {
+            d.cmd_copy_buffer(
+                cmd,
+                f.encoded.raw,
+                staging.raw,
+                &[vk::BufferCopy::default().size(staging.size)],
+            )
+        };
+        self.q.barrier(
+            Stage::TRANSFER,
+            Stage::HOST,
+            Access::TRANSFER_WRITE,
+            Access::HOST_READ,
+        );
+        self.q.finish(None)?;
+        let mut counts = [0_u64; 4];
+        for tile in staging.read::<[u32; 4]>()? {
+            for (sum, v) in counts.iter_mut().zip(tile) {
+                *sum += u64::from(v);
+            }
+        }
+        Ok(counts)
     }
 
     pub fn preview_bytes(&mut self) -> Result<Vec<u8>> {

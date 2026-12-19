@@ -328,7 +328,7 @@ pub struct Buffer {
     pub gpu: Rc<Gpu>,
     pub raw: vk::Buffer,
     memory: vk::DeviceMemory,
-    size: u64,
+    pub size: u64,
     allocated: u64,
     host: bool,
 }
@@ -462,6 +462,9 @@ pub struct Queue {
     fence: vk::Fence,
     stamps: vk::QueryPool,
     n: u32,
+    /// CPU times for the most recently completed batch, excluding readback.
+    pub submit_ms: f64,
+    pub wait_ms: f64,
 }
 impl Drop for Queue {
     fn drop(&mut self) {
@@ -489,6 +492,8 @@ impl Queue {
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 n: 0,
+                submit_ms: 0.,
+                wait_ms: 0.,
             };
             q.cmd = g.dev.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
@@ -533,7 +538,7 @@ impl Queue {
         };
         self.n += 1;
     }
-    pub fn finish(&self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
+    pub fn finish(&mut self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
         unsafe {
             let d = &self.g.dev;
             d.end_command_buffer(self.cmd)?;
@@ -549,8 +554,12 @@ impl Queue {
                     .wait_dst_stage_mask(&[vk::PipelineStageFlags::TRANSFER]);
             }
             d.reset_fences(&[self.fence])?;
+            let submit = std::time::Instant::now();
             d.queue_submit(self.g.queue, &[info], self.fence)?;
+            let wait = std::time::Instant::now();
+            self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            self.wait_ms = wait.elapsed().as_secs_f64() * 1e3;
             let mut stamps = vec![0u64; self.n as usize];
             d.get_query_pool_results(
                 self.stamps,

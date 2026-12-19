@@ -262,6 +262,8 @@ pub struct World {
     pub indices: Buffer,
     pub maps: Buffer,
     pub report: serde_json::Value,
+    /// Commands actually recorded at this pose, excluding the initial build.
+    pub updates: [u32; 2],
 }
 
 impl World {
@@ -399,6 +401,7 @@ impl World {
             indices,
             maps,
             report,
+            updates: [0; 2],
         })
     }
 
@@ -471,6 +474,7 @@ impl World {
                 for (b, kind) in self.bottom.iter().zip(&self.kinds) {
                     if *kind == Kind::Foliage {
                         b.record(cmd, self.scratch.address, mode);
+                        self.updates[0] += 1;
                     }
                 }
                 moved = true;
@@ -478,6 +482,7 @@ impl World {
         }
         if moved {
             Self::record_top(q, cmd, &self.top, &self.scratch, mode);
+            self.updates[1] += 1;
         }
         Ok(())
     }

@@ -76,6 +76,7 @@ struct Live {
     last: Option<(f64, f64)>,
     clock: Instant,
     frames: u32,
+    timing: Vec<[f64; 14]>,
     dirty: bool,
     playback: Playback,
     home: scene::Camera,
@@ -130,6 +131,7 @@ impl Live {
             last: None,
             clock: Instant::now(),
             frames: 0,
+            timing: Vec::new(),
             dirty: false,
             playback: Playback::new(o),
             home,
@@ -235,11 +237,15 @@ impl Live {
             self.clock.elapsed().as_secs_f32().min(0.05)
         };
         self.clock = Instant::now();
+        let acquire = self.clock;
         if !self.chain.acquire()? {
             self.dirty = true;
             return Ok(false);
         }
-        let mut pose = scene.pose(self.playback.advance(dt))?;
+        let simulation = Instant::now();
+        let time = self.playback.advance(dt);
+        let extraction = Instant::now();
+        let mut pose = scene.pose(time)?;
         if !self.playback.follow {
             pose.camera = r.camera;
         }
@@ -247,6 +253,7 @@ impl Live {
             pose.light[3] = glam::Vec4::ZERO;
         }
         r.set_pose(pose);
+        let input = Instant::now();
         let axis =
             |a, b| self.held.contains(&a) as i32 as f32 - self.held.contains(&b) as i32 as f32;
         let turn = axis(K::ArrowRight, K::ArrowLeft);
@@ -286,8 +293,31 @@ impl Live {
                 r.samples = 0;
             }
         }
+        let record = Instant::now();
         let times = r.render(1, true, Some(&mut self.chain))?;
+        let present = Instant::now();
         self.dirty = !self.chain.present()?;
+        if o.smoke > 0 && self.frames >= o.warmup {
+            let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
+            let submitted = Instant::now();
+            let gpu = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
+            self.timing.push([
+                elapsed(acquire, simulation),
+                elapsed(simulation, extraction),
+                elapsed(extraction, input),
+                elapsed(input, record),
+                (elapsed(record, present) - r.q.submit_ms - r.q.wait_ms).max(0.),
+                r.q.submit_ms,
+                r.q.wait_ms,
+                elapsed(present, submitted),
+                elapsed(acquire, submitted),
+                r.update_ms,
+                times[0],
+                r.reconstruct_ms,
+                times[1] + times[2],
+                gpu,
+            ]);
+        }
         if self.frames.is_multiple_of(15) {
             let view = if r.settings.temporal {
                 [
@@ -320,6 +350,37 @@ impl Live {
         }
         self.frames += 1;
         if o.smoke > 0 && self.frames == o.smoke {
+            let order = [
+                "acquire",
+                "simulation",
+                "extract",
+                "input",
+                "record_and_other",
+                "submit",
+                "fence_wait",
+                "present",
+                "host_through_present",
+                "update",
+                "trace",
+                "reconstruct",
+                "display_and_copy",
+                "gpu_total",
+            ];
+            let stages = order
+                .iter()
+                .enumerate()
+                .map(|(i, name)| {
+                    (
+                        *name,
+                        stats(&self.timing.iter().map(|t| t[i]).collect::<Vec<_>>()),
+                    )
+                })
+                .collect::<std::collections::BTreeMap<_, _>>();
+            let report = json!({"width":self.chain.extent.width,"height":self.chain.extent.height,
+                "device":r.g.name,"driver_raw":r.g.driver,"validation":o.validate,
+                "hidden":true,"present_mode":"FIFO","warmup":o.warmup,
+                "memory":r.g.memory_stats(),"ms":stages});
+            println!("WSI {report}");
             let c = r.capture()?;
             ensure!(
                 c.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.),

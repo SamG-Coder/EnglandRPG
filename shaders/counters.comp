@@ -1,0 +1,24 @@
+#version 460
+#include "frame.glsl"
+
+// 64 lanes share a 32x32 tile. A separate, instrumented submission
+// after display leaves the estimator, all geometry and history untouched.
+shared uvec4 partial[64];
+void main() {
+    uvec2 corner=gl_WorkGroupID.xy*32u+gl_LocalInvocationID.xy;
+    uvec4 sum=uvec4(0);
+    for(uint y=0u;y<32u;y+=8u)for(uint x=0u;x<32u;x+=8u){
+        uvec2 p=corner+uvec2(x,y);
+        if(all(lessThan(p,frame.film.xy)))sum+=counts[indexOf(p)];
+    }
+    uint lane=gl_LocalInvocationIndex;
+    partial[lane]=sum;
+    for(uint step=32u;step>0u;step/=2u){
+        barrier();
+        if(lane<step)partial[lane]+=partial[lane+step];
+    }
+    if(lane==0u){
+        uint base=4u*(gl_WorkGroupID.x+gl_WorkGroupID.y*gl_NumWorkGroups.x);
+        for(uint k=0u;k<4u;k++)encoded[base+k]=partial[0][k];
+    }
+}

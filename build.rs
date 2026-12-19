@@ -11,6 +11,7 @@ fn main() {
         "transmission",
         "support",
         "glass_aa",
+        "counters",
     ] {
         let src = format!("shaders/{name}.comp");
         println!("cargo:rerun-if-changed={src}");

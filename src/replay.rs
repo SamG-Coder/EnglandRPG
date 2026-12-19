@@ -24,6 +24,8 @@ pub enum Record {
     /// Timing only. Read back once after the final frame.
     #[default]
     Timing,
+    /// Measure the exact total ray workload at each pose in a separate replay.
+    Counters,
     /// Top-down RGBA8 suitable for feeding ffmpeg.
     Movie,
     /// Unfiltered linear mean, filtered linear frame, hit data, guide and display.
@@ -138,6 +140,10 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         record != Record::Reference || !play,
         "disable temporal for reference"
     );
+    ensure!(
+        record != Record::Counters || (o.width * o.height >= 4 && work <= 8),
+        "counter reduction expects at least four pixels and at most eight paths per pixel"
+    );
     for step in &steps {
         step.extract(scene, o.camera)?;
     }
@@ -151,9 +157,14 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
     let mut frames = Vec::new();
-    let mut stages: [Vec<f64>; 6] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
+    let mut stages: [Vec<f64>; 11] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
     let mut video = if record == Record::Movie {
         Some(new_file(dir, "preview.rgba")?)
+    } else {
+        None
+    };
+    let counters = if record == Record::Counters {
+        Some(r.counter_buffer()?)
     } else {
         None
     };
@@ -172,15 +183,23 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
             r.cut();
         }
         let pose = step.extract(scene, o.camera)?;
+        let extracted = now.elapsed().as_secs_f64() * 1e3;
         let axes = pose.camera.vectors(o.width, o.height).map(|v| v.to_array());
         let light = pose.light.map(|v| v.to_array());
         r.set_pose(pose);
         // Do not let the raw mean absorb a second frame, even on a hold.
         r.samples = 0;
-        let mut cost = [0.; 6];
+        let mut cost = [0.; 11];
+        let mut updates = [0; 2];
+        cost[6] = extracted;
         while r.samples < work {
             let count = (work - r.samples).min(o.batch);
             let t = r.render(count, r.samples + count == work, None)?;
+            cost[7] += r.q.submit_ms;
+            cost[8] += r.q.wait_ms;
+            for (n, extra) in updates.iter_mut().zip(r.world.updates) {
+                *n += extra;
+            }
             cost[0] += r.update_ms;
             cost[1] += t[0];
             cost[2] += r.reconstruct_ms;
@@ -190,11 +209,17 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         }
         cost[4] = cost[..4].iter().sum();
         cost[5] = now.elapsed().as_secs_f64() * 1e3;
+        // The active estimate includes extraction and submission. Driver
+        // work outside the explicit fence wait is charged to the host.
+        cost[9] = (cost[5] - cost[8]).max(0.);
+        cost[10] = (cost[9] - cost[6] - cost[7]).max(0.);
         for (s, &v) in stages.iter_mut().zip(&cost) {
             s.push(v);
         }
         let mut rays = None;
-        if record == Record::Movie {
+        if let Some(buf) = &counters {
+            rays = Some(r.counter_totals(buf)?);
+        } else if record == Record::Movie {
             let rgba = r.preview_bytes()?;
             video.as_mut().unwrap().write_all(&rgba)?;
         } else if record != Record::Timing || index == steps.len() - 1 {
@@ -204,9 +229,6 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
                 "bad raw radiance at {index}"
             );
             rays = Some(c.counts);
-            for (sum, n) in ray_totals.iter_mut().zip(c.counts) {
-                *sum += n;
-            }
             if record != Record::Timing {
                 let mut stream = new_file(dir, &format!("{index:05}.bin"))?;
                 stream.write_all(bytemuck::cast_slice(&c.rgb))?;
@@ -217,7 +239,14 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
                 stream.flush()?;
             }
         }
-        frames.push(json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays}));
+        if let Some(values) = rays {
+            for (sum, n) in ray_totals.iter_mut().zip(values) {
+                *sum += n;
+            }
+        }
+        frames.push(
+            json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates}),
+        );
     }
     if let Some(mut v) = video {
         v.flush()?;
@@ -235,7 +264,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "coverage": if play {o.settings.coverage} else {0},
         "ray_order":["path","shadow","reflection_guide","coverage"],
         "ray_totals_for_captured_frames":ray_totals,
-        "stage_order":["update","trace","reconstruct","display","gpu_total","host_including_wait"],
+        "stage_order":["update","trace","reconstruct","display","gpu_total","host_including_wait",
+            "extract","submit","fence_wait","host_excluding_fence","record_and_other"],
+        "update_order":["blas","tlas"],
         "stats":stages.iter().map(|v|stats(v)).collect::<Vec<_>>(),
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames

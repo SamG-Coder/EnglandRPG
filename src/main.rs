@@ -30,7 +30,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild --uniform
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
-  --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
+  --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
@@ -143,6 +143,7 @@ impl Options {
                 "--record" => {
                     s.sequence.record = match next()?.as_str() {
                         "timing" => replay::Record::Timing,
+                        "counters" => replay::Record::Counters,
                         "movie" => replay::Record::Movie,
                         "analysis" => replay::Record::Analysis,
                         "reference" => replay::Record::Reference,
@@ -238,6 +239,7 @@ impl Options {
                 && (1..=8).contains(&s.batch)
                 && (1..=65536).contains(&s.samples)
                 && s.warmup <= 10000
+                && (s.smoke == 0 || (s.warmup < s.smoke && s.smoke <= 100000))
                 && (-16.0..=16.).contains(&s.settings.exposure)
                 && (0.0..=10000.).contains(&s.settings.power),
             "settings out of range"
