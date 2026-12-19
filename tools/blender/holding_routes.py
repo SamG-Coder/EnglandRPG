@@ -300,8 +300,9 @@ def _selection(pitch, x, y):
 class _Ring:
     """Dyadic cells with matching edges on both sides of a resolution change."""
 
-    def __init__(self, base, finer, points, faces, first):
+    def __init__(self, base, finer, points, faces, first, refinement=None):
         h = self.step = base.x[1]-base.x[0]
+        patch = refinement.get(h) if refinement else None
         if h in (.0625, 8.):
             self.x, self.y = base.x, base.y
         else:
@@ -309,10 +310,19 @@ class _Ring:
                 .125: (-88., -312.), .25: (-92., -316.), .5: (-100., -324.),
                 1.: (-120., -432.), 2.: (-144., -440.), 4.: (-208., -448.),
             }[h]
-            self.x = np.arange(left, max(16., base.x[-1])+h*.5, h)
-            self.y = np.arange(south, base.y[-1]+h*.5, h)
+            right, north = max(16., base.x[-1]), base.y[-1]
+            if patch is not None:
+                # Extra terrain studies may add distant refinement. Keep
+                # every level aligned with its enclosing coarse ring.
+                (west, east, bottom, top), _ = patch
+                left, right = min(left, west), max(right, east)
+                south, north = min(south, bottom), max(north, top)
+            self.x = np.arange(left, right+h*.5, h)
+            self.y = np.arange(south, north+h*.5, h)
         xs, ys = self.x[:-1]+.5*h, self.y[:-1]+.5*h
         requested = _selection(h, xs, ys)
+        if patch is not None:
+            requested |= patch[1](h, xs[None, :], ys[:, None])
         requested |= ((xs[None, :] >= base.x[0]) & (xs[None, :] < base.x[-1]) &
                       (ys[:, None] >= base.y[0]) & (ys[:, None] < base.y[-1]))
         cutout = np.zeros_like(requested)

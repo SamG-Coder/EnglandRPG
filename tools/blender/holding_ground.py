@@ -274,19 +274,27 @@ class Ground:
         gate = self.gate_z+.03125*t+.0000625*t*t
         road = _mix(road, gate-.174, _strip(t, 21., 43.))
         track = d-.057*np.sin(.91*y)-.023*np.sin(2.34*y+.83)-.012*hummock
+        track -= .118*_streak(.1*y,y*.171,31)
         gauge = 1.5+.047*np.sin(.33*y-1.3)
         gap = abs(track)-.5*gauge
         streak = _streak(track*9., y*.84, 4)
         scrape = _streak(track*14.+.18*streak, y*3.2, 13)
-        rut = _bell(gap, .125+.013*hummock+.010*scrape)
-        tread = _bell(gap, .208+.034*streak)
-        rolled = _bell(abs(gap)-.191, .074+.014*scuff)
+        # Use one wandering axle. Dry infill and displaced earth interrupt
+        # each of its grooves separately. An older pass has softer edges.
+        fill = _smooth(-.33,.64,.73*_streak(track*.86,y*.29,17)+
+                       .42*scuff+.29*hummock+.17*grit)
+        drift = .219*_streak(y*.067, y*.106, 25)+.058*scuff
+        old = _bell(abs(track-drift)-.73,.161+.023*streak)
+        cut = _bell(gap-.015*scrape, .118+.016*hummock+.017*scrape)
+        rut = cut*(1.-.73*fill)
+        tread = _bell(gap, .208+.034*streak)*(1.-.43*fill)+.34*old
+        rolled = _bell(abs(gap)-.191, .074+.014*scuff)*(1.-.86*fill)
         hooves = _bell(track-.061*hummock, .274)
         bed = _strip(d+.082*scuff, 1.18, 1.86)*longitudinal
         gutter = _bell(d-1.76-.05*hummock, .29)*longitudinal
         verge = _bell(abs(d)-2.13, .51)*longitudinal
         lane = (road-.042*d-.017*np.minimum(d*d, 5.)+.054*verge
-                -.055*gutter-.016*hooves
+                -.055*gutter-.016*hooves-.005*old
                 -(.045+.008*hummock+.006*scrape)*rut-.014*tread+.011*rolled
                 +.008*scuff+.004*crumb+.002*grit+.003*scrape)
         z = _mix(z, lane, longitudinal*_strip(d, 1.92, 4.55))

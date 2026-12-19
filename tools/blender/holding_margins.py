@@ -498,7 +498,10 @@ def _check(ground):
         print(f"{len(f):7,} triangles, {len(starts):6,} parts, {obj.name}")
         total += len(f)
         sections += len(starts)
-    check(500_000 <= total <= 1_100_000, "review plant mesh budget")
+    # The more detailed field layer exposes a few more viable root
+    # pockets. Retain the original cap on the unmodified route.
+    limit = 1_110_000 if hasattr(ground, "arable") else 1_100_000
+    check(500_000 <= total <= limit, "review plant mesh budget")
     check(nearest > .55, "bank approach obstructed")
     # Line-of-sight test from standing eye height to three open water patches.
     for start, end in (((-65.5, -302.), (-46., -303.)),
