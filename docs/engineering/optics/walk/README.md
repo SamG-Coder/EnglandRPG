@@ -69,6 +69,12 @@ Three effects were distinguishable.
 
 The [v31 film](prism.mp4) and [frame table](prism-v31.csv) retain the earlier solution for inspection. The small increase in peak transition error and band error in v35 accompanies the change in sphere recovery.
 
+### Does the outside edge of the prism stay put?
+
+The central critical-angle crossing can look stable while the silhouette changes shape. The [turn checker](../../../../tools/check_virtual_turn.py) also measures the glass and background sides of that silhouette. Use each primary hit with at least one of the four direct neighbours on the opposite side, excluding image borders. At rest, subtract successive errors on the union of those two contours. Include pixels where jitter changed the hit from prism to background or back again.
+
+In the 128-frame v35 recording against the 1,024-sample reference, 4 of 53,103 glass-side samples and 1,162 of 53,123 outside samples missed by more than 0.10 in linear luminance. The largest outside miss was 0.3702 at (137, 31) on frame 118. Among 40,106 pairs from 37 stationary transitions, 729 changes of residual exceeded 0.10. The primary class switched on 723 of those pairs. These are observations of temporal instability even though every tracked critical-angle crossing was present.
+
 ## Moving reflection and flat transmission
 
 [Watch v35 and reference](mirror.mp4) · [v35 measurements](controls-v35.json) · [v31 measurements](camera.json)

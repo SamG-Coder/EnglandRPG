@@ -50,6 +50,14 @@ To repeat timings, build once and run the release test executable 31 times from 
 python tools/check_micromap.py out/mask-review --exe out/EnglandRPG.exe
 ~~~
 
+For the [current placement](../grain/seating.md) and the launcher's surface normals, run the following from the repository root after preparation. The original command retains the previous placement. Both commands require a new label or folder when recording. Omit `--exe` to repeat the comparison using the existing films.
+
+~~~powershell
+python -B tools/check_micromap.py out/mask-review --tag seated --exe out/EnglandRPG.exe --levels 5 --seat-fruit --leaf-normals surface
+~~~
+
+The checker verifies the asset path suffix, leaf response, sampler profile and coverage setting before it compares numbered frame bytes. Paths alone cannot establish asset identity. Keep the scene and maps fixed when testing both paths. Changing the requested scene or leaf normals causes the comparison to fail.
+
 ## A covered pixel on a moving blade
 
 The [coverage pass](../../../shaders/coverage.comp) normally traces additional subpixel rays across the backlit crown. A large, solid blade in front of the panel can rule out the panel over the whole pixel. Keep the extra rays on edges, grazing views, mixed masks, nearly degenerate triangles and anywhere the test is inconclusive. On the remaining blades, project the four corners of a slightly expanded pixel onto the current deformed triangle. Check its boundaries and depth relative to the emitter, then bound the full bilinear footprint in UV space. A summed area table counts the texels on the opaque side of the cut. All must agree. This uses the original opacity map and costs 1,052,676 additional bytes for V01 when reconstruction with coverage is enabled. It works independently of the Vulkan extension.

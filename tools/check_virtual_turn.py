@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from check_motion import neighborhood
 from check_optics import fresnel
 from check_room import ROOT, Y, check, l2
 from check_virtual import (BRIGHT, CUT, Film, describe, dot, lens, mirror_geometry,
@@ -157,6 +158,57 @@ def endcap(axes, image, ref):
                 cap_peak=float(image[band].max()))
 
 
+def contour_errors(row, label, mask, error):
+    """Measure absolute error per observation in units of the white prism panel."""
+    if not mask.any():
+        return
+    values = error[mask]
+    y, x = np.unravel_index(np.where(mask, abs(error), -1.).argmax(), error.shape)
+    row[label+"_n"] = len(values)
+    row[label+"_mae"] = float(abs(values).mean())
+    row[label+"_bias"] = float(values.mean())
+    row[label+"_over_tenth"] = int((abs(values) > .10).sum())
+    row[label+"_peak"] = float(abs(error[y, x]))
+    row[label+"_x"], row[label+"_y"] = int(x), int(y)
+
+
+def prism_contour(row, frame, flags, error, previous):
+    """Score both sides. A jittered primary can miss a partly visible prism."""
+    glass = (flags & 0x10000) != 0
+    check(np.array_equal(glass, (flags & 65535) == 1), "unexpected prism tag")
+    # Use four immediate neighbours. Exclude film borders with missing neighbours.
+    edge = ~neighborhood(glass)
+    edge[[0, -1], :] = False
+    edge[:, [0, -1]] = False
+    contour_errors(row, "glass_edge", edge & glass, error)
+    contour_errors(row, "outside_edge", edge & ~glass, error)
+    if previous is not None and not frame["step"]["cut"]:
+        prior, old_glass, old_edge, old_error = previous
+        if (frame["axes"] == prior["axes"] and frame["light"] == prior["light"]
+                and frame["step"]["time"] == prior["step"]["time"]):
+            # Either observation can expose the contour. Keep changes of
+            # primary class, which a same-material history test would drop.
+            held = edge | old_edge
+            contour_errors(row, "held_edge", held, error-old_error)
+            contour_errors(row, "held_switch", held & (glass != old_glass), error-old_error)
+    return frame, glass, edge, error
+
+
+def contour_summary(rows, label):
+    """Weight by observations so a small frame has no extra influence."""
+    rows = [r for r in rows if label+"_n" in r]
+    if not rows:
+        return None
+    n = sum(r[label+"_n"] for r in rows)
+    peak = max(rows, key=lambda r: r[label+"_peak"])
+    return dict(frames=len(rows), n=n,
+                mae=sum(r[label+"_n"]*r[label+"_mae"] for r in rows)/n,
+                bias=sum(r[label+"_n"]*r[label+"_bias"] for r in rows)/n,
+                over_tenth=sum(r[label+"_over_tenth"] for r in rows),
+                peak=peak[label+"_peak"], frame=peak["frame"],
+                x=peak[label+"_x"], y=peak[label+"_y"])
+
+
 def waist(axes, size):
     # Matching points on both dark sides at a range of heights,
     # preserving trapezoidal perspective and the camera tilt.
@@ -173,11 +225,13 @@ def measure(name, folder, args):
     verify(a, b, name, scene, steps)
     check(a.w == 160 and b.report['samples'] >= 512, "mismatched trials")
     rows, probes = [], []
+    previous_contour = None
     for i, s in enumerate(steps):
         axes = lens(s, scene["fov"])
         live, ref = a.load(i), b.load(i)
         y, z = live[1, ..., :3] @ Y, ref[0, ..., :3] @ Y
-        tag = live[2, ..., 2].view('<u4') & 65535
+        flags = live[2, ..., 2].view('<u4')
+        tag = flags & 65535
         check(not (tag == len(mesh)).any(), "unexpected primary source hit")
         row = dict(frame=i, frame_l2=l2(y, z), history_max=float(live[1, ..., 3].max()))
         if name == "mirror":
@@ -213,6 +267,7 @@ def measure(name, folder, args):
             expected = profile_edge(control, .85)
             check(predicted is not None and expected is not None, "ambiguous reference transition")
             row.update(endcap(axes, y, z))
+            previous_contour = prism_contour(row, a.frames[i], flags, y-z, previous_contour)
             row.update(gap_m=gap, expected_x=float(region[1][0]+.5+expected),
                        theory_error_px=expected-predicted,
                        threshold_error_px=observed-expected if observed is not None else None,
@@ -237,6 +292,8 @@ def measure(name, folder, args):
         result["missing_crossings"] = sum(r["threshold_error_px"] is None for r in rows)
         result["critical_angle_degrees"] = float(np.degrees(np.arcsin(1/1.5)))
         result["probes"] = probes
+        result["contour"] = {k: contour_summary(rows, k) for k in
+                             ("glass_edge", "outside_edge", "held_edge", "held_switch")}
         result["bright_to_dark"] = sum(row["bright_to_dark"] for row in rows)
         result["threshold_x_range"] = [min(r["expected_x"] for r in rows), max(r["expected_x"] for r in rows)]
     return result, rows
@@ -274,6 +331,11 @@ def main():
         if name == "prism":
             print(f"  missing crossings {result['missing_crossings']}, "
                   f"bright to dark {result['bright_to_dark']}")
+            for label, stats in result["contour"].items():
+                if stats:
+                    print(f"  {label} MAE {stats['mae']:.5f}, above .10 "
+                          f"{stats['over_tenth']}/{stats['n']}, peak {stats['peak']:.5f} "
+                          f"at frame {stats['frame']} ({stats['x']}, {stats['y']})")
         else:
             print(f"  missing waist edges {result['missing_edges']}")
 
