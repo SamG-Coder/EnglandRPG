@@ -5,6 +5,8 @@ approach edits so no earlier material survives beneath a later building.
 """
 import numpy as np
 
+import holding_cart_path as cart_path
+
 from holding_ground import (BARN, HOUSES, Ground, _bell, _box, _noise, _smooth,
                             _streak, _strip, axle, yard_track)
 
@@ -73,6 +75,23 @@ def finish(g):
         take = other[:,0] > wear[:,0]
         wear[take] = other[take]
         yard = np.maximum(yard,_strip(path-.14*clod,1.24,2.85)*reach)
+    # The cart can take either the existing through track or the short
+    # turn out of its work patch. The latter follows the loaded wheel
+    # contacts through both arcs, including the offset due to crossfall.
+    apron = np.flatnonzero((x > -9.4) & (x < -1.25) & (y > -15.24) & (y < -8.71))
+    station, across = cart_path.project(x[apron], y[apron])
+    track, gap = cart_path.treads(g, station, across)
+    along = _smooth(-.49, .02, station)*_smooth(.89, -.17, station-cart_path.LENGTH)
+    branch = _strip(track, 1.06, 1.43)*along
+    cue = wheels(track, gap, station, clod[apron], branch)
+    # A narrow stripe can vanish between adjacent 25 cm samples. Let
+    # the older, broader tread survive below the broken sharper pass.
+    firm = _smooth(-.54, .55, _streak(track*2.32, station*1.13, 52)+.52*clod[apron])
+    cue[:,0] = .59*cue[:,0]+(.14+.29*firm)*branch*_bell(gap, .169)
+    cue[:,5] *= .74
+    select = cue[:,0] > wear[apron,0]
+    wear[apron[select]] = cue[select]
+    yard[apron] = np.maximum(yard[apron], branch)
     packed,lip,hoof,streak,transfer,smear,spill = wear.T
     # At the drip line splash cuts through the loose chalk. Behind the
     # sill, a narrower dry strip has a different colour from the open yard.
@@ -124,4 +143,7 @@ def finish(g):
     relief += transfer*bare_track
     dz = work*clear*np.clip(relief,-.011,.007)
     g.xyz[ids,2] += dz
+    if hasattr(g, "south"):
+        import holding_churchyard_tread
+        holding_churchyard_tread.wear(g)
     return ids, packed*work, damp*work, dz

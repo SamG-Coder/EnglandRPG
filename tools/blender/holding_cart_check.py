@@ -8,6 +8,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
 import holding_cart
+import holding_cart_path as cart_path
+import holding_loam
 import holding_yard
 from holding_cart_frame import CENTRE, Park, RADIUS, TRACK
 from holding_ground import Ground
@@ -95,7 +97,38 @@ def breakover(ground, park, parts):
     h = height+v*np.sin(tilt)+w*np.cos(tilt)
     gap = h-ground.height(x0+u*c-side*s, y0+u*s+side*c)
     check(gap.min() > .1, "Body or shaft grounding on departure")
-    return gap.min(), np.degrees(abs(tilt).max())
+    return gap.min(), np.degrees(abs(tilt).max()), dy
+
+
+def turn_wear(ground, offset):
+    """Compare the marks with both actual contacts in the independent sweep."""
+    centre, phi, _ = exit_curve()
+    c, s = np.cos(phi)[:,None], np.sin(phi)[:,None]
+    x, y = centre[:,:1]-s*offset, centre[:,1:]+c*offset
+    station, side = cart_path.project(x,y)
+    _, gap = cart_path.treads(ground,station,side)
+    curved = station[:,0] <= cart_path.LENGTH+1.e-6
+    error = np.max(abs(gap[curved]))
+    check(np.max(abs(np.diff(station,axis=1))) < 1.e-8, "Separated wheel stations")
+    check(error < .001, "Projected marks miss the loaded wheels")
+    contact = ground.height(x,y)
+    holding_loam.finish(ground)
+    check(np.array_equal(contact,ground.height(x,y)), "Changed cart support")
+
+    def sample(field, distance):
+        return ground._lookup(x-s*distance,y+c*distance,field)[curved]
+
+    check(sample(ground.sward,.0).max() < .25, "Grass across a wheel line")
+    # The older chips and scuffs break the dark tread intermittently. Check
+    # the run as a whole, including both shoulders on each side of the cart.
+    pigment = ground.surface[:,1]
+    lip = (sample(pigment,-.282)+sample(pigment,.282))*.5
+    contrast = 1.-sample(pigment,.0)/lip
+    median = np.median(contrast,axis=0)
+    check(np.all((median > .12) & (median < .58)), "Missing or excessive wheel stain")
+    check((contrast < .10).any(axis=0).all(), "Unbroken stripes in the turn")
+    print("Turn", int(curved.sum()), "axle stations, peak miss", round(error*1000.,3),
+          "mm, median contrast", np.round(median,3))
 
 
 def main():
@@ -132,7 +165,8 @@ def main():
           "Missing cut face on a bundle")
     count = seated(ground, parts)
     radius, margin = sweep(park, parts, boxes)
-    clear, tilt = breakover(ground, park, parts)
+    clear, tilt, offset = breakover(ground, park, parts)
+    turn_wear(ground, offset)
     print(f"Loaded departure, {clear:.3f} m lower hull sample, {tilt:.2f} degrees peak roll")
     print(f"CART PASS  {sum(len(f) for _, f in parts)} triangles, "
           f"{len(barriers)} barriers, {count} supported sections, "

@@ -81,6 +81,34 @@ def measure(ground, bed, vertices, faces, material):
     return len(origins)
 
 
+def pieces(g, prefix, families):
+    item, = [o for o in bpy.context.scene.objects if o.name.startswith(prefix)]
+    xyz, f = geometry(item)
+    count = native(item, (xyz, f))
+    codes = array(item.data.attributes['holding_surface'].data, 'vector', 3)[:, 2]
+    check(set(codes) == set(families), 'Unrecognised scatter material')
+    bed = surface(g, xyz)
+    total = sum(measure(g, bed, xyz, f[codes[f[:, 0]] == code], code)
+                for code in families)
+    print(prefix, total, 'pieces,', count, 'native vertices')
+    return total, count
+
+
+def approaches(g, before):
+    """Both trodden centres darken while the turf and survey remain intact."""
+    for walk in (g.south, g.north):
+        s = np.linspace(2.36, walk.length-1.13, 241)
+        x, y, _ = walk.at(s)
+        centre = g._lookup(x, y, g.surface[:, 1])
+        former = g._lookup(x, y, before)
+        contrast = 1.-centre/former
+        check(g.cover(x, y).max() < .1, 'Standing growth across an approach')
+        check(.042 < np.median(contrast) < .52, 'Missing or excessive foot wear')
+        check(np.std(contrast) > .043, 'Unbroken tread')
+        print('Approach', round(walk.length, 2), 'm, median change',
+              round(float(np.median(contrast)), 3))
+
+
 def main():
     bench.reset()
     g = holding_fields.apply(holding_routes.apply(Ground()))
@@ -88,19 +116,18 @@ def main():
     g = holding_green.apply(g, ('E1',))
     g = holding_manor_ground.apply(g, blocked=False)
     cover, roots = g._cover.copy(), g.sward.copy()
+    region = g.xyz[:, 1] < -190.
+    height, pigment = g.xyz[region, 2].copy(), g.surface[:, 1].copy()
     holding_loam.finish(g)
+    check(np.array_equal(height, g.xyz[region, 2]), 'Changed church or pond grade')
+    approaches(g, pigment)
     check(np.array_equal(cover, g._cover) and np.array_equal(roots, g.sward),
           'Altered planting or ground cover')
     holding_verge.make(g)
-    lane, = [o for o in bpy.context.scene.objects if o.name.startswith('Lane | chips')]
-    xyz, f = geometry(lane)
-    count = native(lane, (xyz, f))
-    check(count <= 252_924+450_000, 'Lane vertex budget')
-    codes = array(lane.data.attributes['holding_surface'].data, 'vector', 3)[:, 2]
-    bed = surface(g, xyz)
-    pieces = sum(measure(g, bed, xyz, f[codes[f[:, 0]] == code], code)
-                 for code in (STRAW, STONE, EARTH))
-    print('TREAD PASS', pieces, 'pieces,', count, 'native vertices')
+    chips, lane = pieces(g, 'Lane | chips', (STRAW, STONE, EARTH))
+    grit, yard = pieces(g, 'Churchyard | Dispersed', (STONE, EARTH))
+    check(lane+yard <= 252_924+450_000, 'Combined tread vertex budget')
+    print('TREAD PASS', chips+grit, 'pieces,', lane+yard, 'native vertices')
 
 
 if __name__ == '__main__':

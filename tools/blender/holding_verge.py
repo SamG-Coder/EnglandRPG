@@ -288,5 +288,8 @@ def make(ground):
     grass(ground, roots, rng)
     leaffans(ground, roots, rng)
     scatter(ground, rng)
+    if hasattr(ground, "south"):
+        import holding_churchyard_tread
+        holding_churchyard_tread.chips(ground)
     print('VERGE', len(roots), 'tufts')
     return []

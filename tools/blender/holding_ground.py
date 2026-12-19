@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
+import holding_cart_path as cart_path
+
 
 # The plot coordinates are a working hypothesis. Heights are finished floor
 # levels. A barn has a door on both long sides, each house opens to the south.
@@ -387,8 +389,12 @@ class Ground:
         worn = np.maximum.reduce((worn, apron, floor_area, foot))
         # Keep the parked cart's actual support points. Wear on its turn
         # towards the gate affects the soil and root mat only.
-        pull = y-(-13.64+3.34*_smooth(-7.4, -2.5, x))
-        parked = _bell(abs(pull)-.75, .173)*_smooth(-9.15, -8.62, x)*_smooth(-1.4, -2.4, x)
+        parked = np.zeros_like(worn)
+        near = (x > -9.4) & (x < -1.25) & (y > -15.24) & (y < -8.71)
+        station, cross = cart_path.project(x[near], y[near])
+        reach = _smooth(-.49, .02, station)*_smooth(.89, -.17, station-cart_path.LENGTH)
+        gap = abs(cross)-.5*cart_path.TRACK
+        parked[near] = _bell(gap, .204)*reach
         turn = _smooth(.88, -.13, _box(x, y, (-10.3, -5.5, -14.8, -12.3))+.23*scuff)
         worn = np.maximum.reduce((worn, .85*turn, parked))
         wheel = np.maximum(wheel, parked)
