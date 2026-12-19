@@ -38,14 +38,14 @@ Run the following [BlenderCLI check](../../../tools/blender/holding_build_plinth
 | Wall groups | Triangles | Change from village12 | Supported solids |
 | --- | ---: | ---: | ---: |
 | H01 house | 540,952 | +147,748 | 678 |
-| H01 barn | 560,712 | +180,028 | 632 |
+| H01 barn | 547,640 | +166,956 | 616 |
 | South neighbour | 436,498 | +25,632 | 901 |
 | North neighbour | 371,076 | 0 | 666 |
 | E1 | 469,940 | +141,428 | 861 |
-| **Total** | **2,379,178** | **+494,836** | **3,738** |
+| **Total** | **2,366,106** | **+481,764** | **3,722** |
 
-The totals include the daub, wattle, earth bed and stone facing before the independent ground apron. Each volume passed winding, edge closure and support tests. The native seams retained the positions on every triangle. The smallest absolute chart determinant exceeded 4.16 × 10⁻⁷. The maps added 30,081,024 bytes. The [complete building](../../../tools/blender/holding_build_check.py) and [E1](../../../tools/blender/holding_east_check.py) checks also cover clearances and wall gaps.
+The totals include the daub, wattle, earth bed and stone facing before the independent ground apron. Each volume passed winding, edge closure and support tests. The native seams retained the positions on every triangle. The smallest absolute chart determinant exceeded 3.80 × 10⁻⁷. The maps added 30,081,024 bytes. The [complete building](../../../tools/blender/holding_build_check.py) and [E1](../../../tools/blender/holding_east_check.py) checks also cover clearances and wall gaps.
 
-The H01 rubble and earth beds add 56,860 triangles over village14 with unchanged maps. The house has 637 stones and wedges and the barn has 570. For each one the check rejects intersections between triangles with no shared vertex. The exposed faces project up to 93 mm from the wall datum. The entrance, wall envelope and neighbouring yards keep their earlier collision rectangles.
+The H01 rubble and earth beds add 57,708 triangles over village14 with unchanged maps. The house has 637 stones and wedges and the barn with its hipped east end has 554. For each one the check rejects intersections between triangles with no shared vertex. The exposed faces project up to 93 mm from the wall datum. The entrance, wall envelope and neighbouring yards keep their earlier collision rectangles.
 
 Compare the doorway from (−4.031, 10.945, 1.019) towards (−6.280, 12.984, 0.325) at 37 mm. For the return use (−2.823, 11.772, 0.914) towards (−4.225, 12.988, 0.279) at 35 mm. The first checks of these views used CPU Blender previews of geometry and vertex colours on a 36 mm sensor.

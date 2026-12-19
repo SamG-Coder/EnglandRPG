@@ -33,34 +33,45 @@ The chalk sits in a broken lower bed with smaller pieces and more closely packed
 
 The principal house has visible rods at both verges and eaves and exposed wattle on the south. The barn has an older, darker coat and a tied ridge with no extra rods at the lower margins. The south neighbour has smaller packed chalk, a conspicuous repair to the south wall and a double run of spars on an older roof. The north house has a brighter coat with a local renewal to the eastern gable. The differential weathering is a visual test. It carries no claim about tenancy, poverty, plague damage or construction dates.
 
+## The barn's east hip
+
+**E** [Dyer in W1, pp. 315 and 321](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=331) discusses cruck-built barns, thatch and secure storage of the harvest. [W1, p. 330](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=346) identifies the gavel fork, an additional cruck at a hipped end, in some Wharram houses. [Wrathmell, p. 341](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=357) considers the applicability of a common framing model to excavated houses and barns. No east hip on this barn is attested.
+
+**R** The [east hip trial](../../../tools/blender/holding_build_hip.py) keeps three transverse pairs and the western gable. A single blade rises through the east wall from its pad, turns in over the tie and bears the shortened ridge near x −6.75. A pair of braced posts takes the end tie. The diagonals carry the shorter rafters and the eastern ends of the side purlins. The straw sweeps through two rounded corners in one skin. The low folded crown returns onto this slope. In the gabled alternative `end_hip=False`, the front pair of crucks and two verges replace these parts.
+
+**C** The exact sweep, joint details, rounded lip, turned crown and state of wear are choices. The [focused check](../../../tools/blender/holding_build_hip_check.py) tests 221 timber contacts, nine pads on stone cores, 30 laths against the straw and 10,283 rays through the hipped end. It checks intended bearing and coverage by mesh contact. Timber strength, cut joints and actual load capacity remain open.
+
+Both alternatives retain the same 21 shell barriers. The eastern row of sheaves starts at (−6.36, 5.13) so the last bundle clears the chalk and daub. No stored item intersects either shell. The lower clearance bounds are 0.609 m on the barn fixture, 0.657 m on the stores route rounded to the nearest millimetre and 0.539 m along the eastern aisle. Review the slope from (3.394, 7.688, 0.721) toward (−5.76, 4.534, 2.364) at 63° horizontal. From (−8.60, 4.096, 1.386), aim at (−4.728, 4.318, 2.379) at 88° to inspect the blade and tie.
+
 ## Material and access checks
 
 See [roofs at walking distance](roofs.md) for the common long-straw geometry and [plinths and wall repairs](plinth.md) for the exposed chalk, wattle, render and joint treatment. The lower arm of each hanging staple passes through the ring and bears against its inner edge. The support check includes these small iron parts.
 
 The [finish pass](../../../tools/blender/holding_build_maps.py) uses separate repeating maps for chalk, daub, longitudinal timber, laid straw, cut stalk ends, hammered iron and cleft slate. The underlying surfaces vary continuously at larger scales. Tile height produces tangent normals. The native colour sampler linearises each of the four sRGB taps before interpolation. The roughness channel multiplies the stored roughness. A partial mean compensation retains different base colours for each material. The eight shared structural tiles use 100,466,688 bytes of colour, normal and roughness planes, plus headers and alignment. This includes the cut-stalk and end-grain records shared with other articles. Their word addresses have to survive float32 conversion exactly. A colour or normal map cannot supply missing geometry or block a ray.
 
-Run from the project root with the local BlenderCLI build. The second command exports only the ground and the four buildings, with their material sidecar. Render a separate integrated review with the yard, vegetation and furniture for sight lines and walkability.
+Run from the project root with the local BlenderCLI build. The last command exports only the ground and the four buildings, with their material sidecar. Render a separate integrated review with the yard, vegetation and furniture for sight lines and walkability.
 
 ~~~powershell
 $blender = 'D:\BlenderCLR\install\blender.exe'
 & $blender tools/blender/holding_build_check.py
+& $blender tools/blender/holding_build_hip_check.py
 & $blender tools/blender/holding.py out/holding_build --tag milestone --layers ground buildings
 ~~~
 
 | Geometry tested | Source vertices | Triangles |
 |---|---:|---:|
-| Dwelling | 727,364 | 1,426,464 |
-| Barn | 734,370 | 1,439,616 |
+| Dwelling | 739,730 | 1,451,492 |
+| Barn | 843,329 | 1,656,654 |
 | South neighbour | 686,185 | 1,342,650 |
 | North neighbour | 636,986 | 1,246,640 |
 
-The four structures have 5,455,370 triangles with point-domain maps on all 2,784,905 source vertices. The [component and roof check](../../../tools/blender/holding_roof_check.py) found 28,626 supported solids, 3,155,617 vertices after native chart splits and a minimum absolute UV determinant of 6.27 × 10⁻⁸. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
+The four structures have 5,697,436 triangles with point-domain maps on all 2,906,230 source vertices. The [component and roof check](../../../tools/blender/holding_roof_check.py) found 28,772 supported solids, 3,268,503 vertices after native chart splits and a minimum absolute UV determinant of 6.27 × 10⁻⁸. The four buildings share procedural fields, each interpreted in metres against its own chart. Every group has a `holding_material` label in Blender. No photographic association is claimed. See the [mapping code](../../../tools/blender/holding_build_maps.py) for the synthesis of each surface and its calibration to the stored sRGB taps.
 
 | Label | Mesh groups | Tile pixels | Metres per repeat U × V | Physical hypothesis |
 |---|---:|---:|---:|---|
 | `chalk` | 12 | 1024 × 1024 | 0.930 × 0.930 | Local pale mineral, chips, pores and darker damp faces. Includes chalk-rich bedding and padstones. |
 | `plaster` | 4 | 1664 × 1664 | 2.640 × 2.640 | Rubbed daub, short straw, coarse inclusions and local drying checks. Expose the woven backing only inside a worn recess. |
-| `timber` | 37 | 1280 × 2048 | 0.497 × 1.540 | [Riven and dressed stock](wood.md) with long grain, knots, tighter latewood and pegs. End grain receives its own chart across the cuts. |
+| `timber` | 41 | 1280 × 2048 | 0.497 × 1.540 | [Riven and dressed stock](wood.md) with long grain, knots, tighter latewood and pegs. End grain receives its own chart across the cuts. |
 | `endgrain` | shared cuts | 512 × 512 | 0.406 × 0.406 | The cut ends of timber components share an independent transverse chart. |
 | `straw` | 12 | 768 × 1024 | 1.226 × 1.785 | Compressed stalks running down the pitch and a different sweep over the tied crown. |
 | `stubble` | 4 | 768 × 768 | 0.292 × 0.292 | [Packed cut culms](../../../tools/blender/holding_craft_maps.py) over the ragged lip, stretched in the direction of the sloping cut. |

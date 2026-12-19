@@ -259,7 +259,8 @@ class Wall:
             tangent.extend(e[:2])
             levels.extend(e[2:])
             openings.append(e)
-        gable=not self.long
+        under_hip=self.side=='E' and getattr(h.spec,'end_hip',False)
+        gable=not self.long and not under_hip
         if gable:
             tangent.append(h.cy)
         # Keep the lower edge of the triangular part below both eaves.
@@ -291,7 +292,7 @@ class Wall:
         depth=np.array([0.,.041,.961,1.])[:,None,None]
         face=.019*w+.011*cloud+.004*dust+.009*curtain
         d=.006+.268*depth+(2.*depth-1.)*face
-        if gable:
+        if not self.long:
             s=s+np.where(s>h.cy,-1.,1.)*(.018+.024*depth)*rounded
             d=d+.022*rounded
         exposed=wear(self,s,z,cloud,dust)
@@ -325,6 +326,13 @@ class Wall:
             modulation=1.+.108*w+.063*cloud+.052*dust+.042*curtain
         else:
             modulation=1.+.094*w+.099*cloud+.108*dust+.108*curtain
+        if under_hip:
+            # Turn the inner plaster round the blade as it rises off the pad.
+            # Leave the outer face continuous against driven rain.
+            t=ramp((z-.315)/(h.top-h.z-.621),0.,1.)
+            offset=s-h.cy-.021*sin(np.pi*t)
+            cheek=ramp(abs(offset),.183,.092)*ramp(depth,.20,.88)
+            d+=cheek*(.187*depth+.006*w-d)
         rgb=colour(wash,modulation)
         xyz=self.p(s,d,z)
         # Offset and angle every coat. The low, slow displacement breaks

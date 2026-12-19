@@ -19,7 +19,8 @@ def structure(h):
     high = h.half-.254
     # Different pieces have different sweeps but the shoulders and plate
     # positions come from the same layout. Curved work is never tiled.
-    for index, x in enumerate(h.frames):
+    hip=getattr(h.spec,'end_hip',False)
+    for index, x in enumerate(h.frames[:-1] if hip else h.frames):
         off = .106 if x<h.x1-.6 else -.106
         for sign in [-1,1]:
             fy = h.cy+sign*high
@@ -40,6 +41,11 @@ def structure(h):
             h.beam(g,(x+off,h.cy-r,z),(x+off,h.cy+r,z),w,d,
                    X,SMOKED if z==collar else WALNUT,23,.015,.075,knot=True,faces=5)
         stick(j,q-X*.128-Z*.075,q+X*.128-Z*.075,.016,BLEACHED,sides=10)
+
+    if hip:
+        from holding_build_hip import end_frame
+        end_frame(h)
+        return
 
     # Ridge carrier and a pair of heavy side purlins, then knees and wind braces.
     h.beam(roof,(h.x0-.17,h.cy,peak+.074),(h.x1+.17,h.cy,peak+.078),.167,.169,

@@ -319,7 +319,7 @@ def barn(barriers,z):
     from holding_yard_work import bundle
     rng = np.random.default_rng(1382)
     g = Group('Under cover | grain kept in the straw',surface.STRAW)
-    for j,(x,y) in enumerate(((-17.46,3.03),(-5.77,5.19))):
+    for j,(x,y) in enumerate(((-17.46,3.03),(-6.36,5.13))):
         for k in range(4):
             dx = x+k*.382
             bundle(g,np.array([dx,y+.103*sin(k*5),z+.015]),

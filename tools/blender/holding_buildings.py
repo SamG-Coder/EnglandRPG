@@ -32,6 +32,7 @@ class Building:
     stone_spacing: float = 1.
     liggers: int = 1
     patch: tuple = None
+    end_hip: bool = False
 
 
 def layouts(ground):
@@ -47,7 +48,8 @@ def layouts(ground):
             'N':[('pair',-13.22,-10.78,0.,2.21)],
             'S':[('outer',-12.65,-11.35,0.,2.025)]},342,2.735,.978,.434,
                  (.314,.236,.157),(.285,.181,.092),barn=True,
-                 spall=('N',-7.043,.953,.684,.427),ageing=.83,stone_spacing=1.159,liggers=0),
+                 spall=('N',-7.043,.953,.684,.427),ageing=.83,stone_spacing=1.159,liggers=0,
+                 end_hip=True),
         Building("South House",(-17.50,-7.,-4.,-2.),-.50,
                  (-17.18,-13.16,-8.24,-4.34),{
             'S':[('door',-11.65,-10.55,0.,2.02),('half',-7.64,-6.99,1.14,1.84)],
@@ -72,7 +74,11 @@ def create(ground, spec):
         wall.build()
         for aperture in wall.holes:
             opening(wall,*aperture)
-    covering(h)
+    if spec.end_hip:
+        from holding_build_hip import covering as hipped
+        hipped(h)
+    else:
+        covering(h)
     from holding_build_apron import house
     house(h)
     return h.finish()
