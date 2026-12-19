@@ -2,9 +2,9 @@
 from math import pi
 import numpy as np
 
-from aperture_craft import TAU, colour, noise, ring
+from aperture_craft import TAU, colour, noise, ring, ramp
 from holding_church_parts import (Z,DRESS,CARVE,RUST,DARK,OAK,
-                                  column,cord,courses,stick,rod,oak)
+                                  column,cord,courses,stick,rod,oak,octants)
 from holding_church_wall import Eye
 
 
@@ -78,14 +78,18 @@ def jamb(w,e,inner,outer,front,back,tint=DRESS):
 
 
 def sill(w,e):
-    a,b=e.span
-    mid=w.p(e.s,.5*w.thick,e.sill-.032)
-    u=(w.p(b+.274,w.thick*.5,e.sill-.032)-mid)
-    v=w.p(e.s,w.thick+.076,e.sill-.032)-mid
-    if w.reverse:
-        u=-u
-    courses(w.house.group("Jamb blocks"),mid[None,:],u,v,Z*.087,
-            DRESS,w.house.rng,.38)
+    """A projecting drip and a broad inner sill follow the splayed wall."""
+    depth=np.array([-.142,-.119,-.097,.041,.207,.431,
+                    w.thick-.071,w.thick+.039,w.thick+.061])[:,None]
+    sizes=np.array([.852,.967,1.,1.,.997,1.,.992,.97,.871])[:,None]
+    profile=octants(.197)
+    if not w.reverse:
+        profile=profile[::-1]
+    s=e.s+profile[None,:,0]*(e.r+.201)*sizes
+    z=e.sill-.044+.077*profile[None,:,1]*sizes-.024*ramp(depth,.187,-.11)
+    pts=w.p(s,depth,z)
+    tint=colour(DRESS,.981+.065*noise(s*8.,depth*9.,w.salt))
+    w.house.group("Jamb blocks").grid(pts,tint,.021,.781,around=True,caps=True)
 
 
 def traceries(w,e):

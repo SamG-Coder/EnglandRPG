@@ -253,6 +253,13 @@ def edges(f,west,east_nave,end):
         verge(f,p,p+1.374*Y,sign*X)
         if not f.early:
             across(end,0.,ch_v,east,X)
+    # A narrow split off-cut closes the apex joint at the projecting door.
+    peak=4.317*Z+SOUTH[0]*X+(SOUTH_AISLE-1.151)*Y
+    g=f.group("Roof edges","timber")
+    rod(g,peak-.103*Z,peak+.304*Z,.141,.058,DARK*.793,X,.343)
+    for z in (-.021,.201):
+        p=peak+z*Z
+        stick(g,p-.037*Y,p+.104*Y,.013,OAK,sides=14)
     if f.early:
         rs=APSE_R+.218
         a=np.linspace(-pi*.5,pi*.5,27)

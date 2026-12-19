@@ -3,10 +3,10 @@ from math import pi
 
 import numpy as np
 
-from aperture_craft import colour, noise, mix
+from aperture_craft import colour, noise, mix, ramp, ring
 from holding_build_parts import rod, stick
 from holding_church_parts import (X,Y,Z,OAK,DARK,RUST,DRESS,BED,ASH,CARVE,TILES,
-                                  OCHRE,courses,column,cord,oak)
+                                  OCHRE,courses,column,cord,oak,octants,triple)
 from holding_church_envelope import (SOUTH,NORTH,CHORD,APSE_R,LATE_END,TOWER_W,TOWER_E)
 from holding_church_roof import divisions, grid
 
@@ -71,31 +71,110 @@ def floor(f):
         flags(f,4.417,5.721,7.496,8.347,.044)
 
 
+def font_bowl(g,p):
+    """Carve an actual shallow cross into one face below a segmental arch."""
+    profile=[(.152,.477),(.202,.472),(.226,.443),(.24,.405),(.267,.412),
+             (.286,.417),(.304,.406),(.339,.397)]
+    contour=[-.104,-.095,-.091,-.087,-.082,-.016,-.008,-.004,0.,
+              .004,.008,.016,.082,.087,.091,.095,.104]
+    profile.extend((.54+z,.394) for z in contour)
+    profile.extend([(.866,.394),(.901,.416),(.921,.421),(.939,.408),(.953,.381),
+                    (.956,.328),(.944,.302),(.927,.291),(.837,.285),(.792,.273),
+                    (.741,.257),(.697,.227),(.655,.187),(.631,.142),(.616,.086),(.614,.031)])
+    tangent=np.array([-.075,-.067,-.063,-.059,-.055,-.016,-.009,-.004,0.,
+                      .004,.009,.016,.055,.059,.063,.067,.075])
+    phi0=np.linspace(.218,2.*pi-.218,99)
+    a=np.r_[tangent/.394,phi0][None,:]
+    z,r=np.asarray(profile).T[:,:,None]
+    dx=np.sin(a)*.394
+    height=z-.54
+    dist_v=np.hypot(dx,np.maximum(0.,abs(height)-.089))
+    dist_h=np.hypot(np.maximum(0.,abs(dx)-.061),height)
+    cut=ramp(np.minimum(dist_v,dist_h),.0089,0.)*(np.cos(a)>.87)*(r>.386)
+    radius=r-.0067*cut
+    xyz=p+triple(radius*np.cos(a),radius*np.sin(a),z)
+    pigment=1.+.073*noise(xyz[...,0]*9.,xyz[...,2]*17.,71)-.173*cut
+    g.grid(xyz,colour(DRESS,pigment),.017,.719,around=True,caps=True)
+
+
+def nailhead(g,p,n,t,size,tint):
+    """An irregular four-sided stone pyramid, low and chamfered at the tip."""
+    shape=octants(.181)
+    run=shape[:,:1]*t+shape[:,1:]*np.cross(n,t)
+    depth=size*np.array([-.346,.125,.856,.961])[:,None,None]
+    scale=size*np.array([.936,1.,.256,.147])[:,None,None]
+    g.grid(p+run*scale+n*depth,tint,.023,.709,around=True,caps=True)
+
+
+def cover(f,p):
+    """Closed oak lid, strapped and held by a staple on the near side."""
+    wood=f.group("Font lid","timber")
+    iron=f.group("Font strap","iron")
+    radius=.362
+    edges=np.linspace(-radius+.008,radius-.008,9)
+    shape=octants(.204)
+    for a,b in zip(edges,edges[1:]):
+        t=np.array([-1.,-.978,-.935,-.571,0.,.541,.935,.978,1.])[:,None]
+        y=.5*(b+a)+.493*(b-a)*shape[None,:,0]
+        extent=np.sqrt(radius*radius-y*y)
+        x=t*extent
+        z=.978+.024*shape[None,:,1]-.002*abs(t)+.004*np.sin(y*23.)
+        wood.grid(p+triple(x,y,z),OAK*f.rng.uniform(.633,1.098),.021,.727,
+                  around=True,caps=True)
+    for sign in (-1,1):
+        o=p+sign*X*.187+Z*1.013
+        oak(f,wood,o-Y*.261,o+Y*.261,.047,.039,X,DARK,8)
+        for v in (-.205,-.12,.121,.212):
+            q=o+Y*v
+            stick(wood,q-.02*Z,q+.026*Z,.0076,OAK*1.104,sides=14)
+    # Lay the hasp across both battens and carry the catch into the stone.
+    for x in (-.353,-.067,.342):
+        q=p+X*x+Z*1.016
+        stick(iron,q-.034*Y,q+.034*Y,.021,RUST,sides=24,gloss=.281,rough=.412)
+    for a,b in ((-.348,-.078),(-.059,.339)):
+        rod(iron,p+a*X+1.041*Z,p+b*X+1.041*Z,.055,.012,RUST,Y,.472,.215,.452)
+    for x in (-.191,.188):
+        q=p+x*X+Z*1.043
+        stick(iron,q-.021*Z,q+.009*Z,.011,RUST*1.554,sides=16,gloss=.278)
+    for sign in (-1,1):
+        xx=X*sign
+        rod(iron,p+.336*xx+Z*1.039,p+.427*xx+Z*.942,.042,.013,RUST,Y,.24,.246,.483)
+        rod(iron,p+.427*xx+Z*.956,p+.427*xx+Z*.867,.053,.016,RUST,Y,.24,.25,.449)
+        stick(iron,p+.389*xx+Z*.892,p+.449*xx+Z*.892,.0137,RUST*1.472,sides=17)
+    ring(iron,p+.452*X+Z*.891,Y,.031,.009,.022,RUST,22)
+
+
 def font(f):
-    """Cylindrical bowl with a hollow cut and worked rim."""
+    """Interpret the replacement bowl with wide blind arcades and nailheads."""
     g=f.group("Font")
     p=-9.382*X-1.768*Y
     column(g,p,[(.018,.641),(.082,.648),(.143,.631),(.164,.598),(.171,.572)],ASH,80,8)
-    column(g,p,[(.152,.477),(.202,.472),(.226,.443),(.24,.405),(.267,.412),
-                (.286,.417),(.304,.406),(.339,.397),(.866,.394),(.901,.416),
-                (.921,.421),(.939,.408),(.953,.381),(.956,.328),(.944,.302),
-                (.927,.291),(.837,.285),(.792,.273),(.741,.257),(.697,.227),
-                (.655,.187),(.631,.142),(.616,.086),(.614,.031)],DRESS,96)
-    # Modest roll along the foot with intersecting shallow arcades.
-    for z in (.381,.807):
+    font_bowl(g,p)
+    for z in (.381,.817):
         column(g,p,[(z-.031,.386),(z-.019,.399),(z,.409),(z+.017,.401),
                     (z+.026,.389)],CARVE,96)
-    for a in np.arange(14)*2.*pi/14:
-        v=np.linspace(0.,pi,21)
-        angle=a+pi/14*np.cos(v)
-        path=p+.398*np.column_stack((np.cos(angle),np.sin(angle),np.zeros_like(v)))
-        low=path[0]+Z*.388
-        high=path[0]+Z*.68
-        stick(g,low,high,.016,DRESS*1.049,sides=12)
-        for z in (.425,.641):
-            stick(g,path[0]+Z*z,path[0]+Z*(z+.026),.029,DRESS*1.089,sides=16)
-        path+=(.679+.094*np.sin(v))[:,None]*Z
-        cord(g,path,.018,CARVE,12,np.cos(a)*X+np.sin(a)*Y)
+    bays=7
+    for a in np.arange(bays)*2.*pi/bays:
+        t=np.linspace(-1.,1.,37)
+        angle=a+t*pi/bays
+        normals=triple(np.cos(angle),np.sin(angle),0.)
+        tangent=np.cross(Z,normals)
+        rise=np.sqrt(.243**2-(.175*t)**2)-.1686
+        path=p+.397*normals+(.664+rise)[:,None]*Z
+        foot=p+.396*normals[0]
+        stick(g,foot+Z*.385,foot+Z*.678,.026,DRESS*1.053,sides=18)
+        for z in (.419,.641):
+            stick(g,foot+Z*z,foot+Z*(z+.023),.033,DRESS*1.086,sides=20)
+        for z in np.linspace(.465,.616,5):
+            nailhead(g,foot+.024*normals[0]+Z*z,normals[0],tangent[0],
+                     f.rng.uniform(.0127,.0149),CARVE)
+        cord(g,path,.027,CARVE,16,np.cos(a)*X+np.sin(a)*Y)
+        for j in range(2,36,3):
+            n=normals[j]
+            v=path[j+1]-path[j-1]
+            v-=n*np.dot(n,v)
+            nailhead(g,path[j]+.024*n,n,v/np.linalg.norm(v),f.rng.uniform(.012,.016),DRESS*1.113)
+    cover(f,p)
     f.bounds(p,p,.61)
 
 

@@ -1,4 +1,5 @@
 """Public entry point for the playable St Martin's reconstruction."""
+from holding_church_openings import apertures, all_apertures
 from holding_build_parts import SKINS
 from holding_church_parts import Fabric, LAYOUTS
 from holding_church_envelope import envelope

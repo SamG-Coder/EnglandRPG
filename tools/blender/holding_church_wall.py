@@ -69,9 +69,29 @@ class Wall:
         self.salt=church.key()
         self.holes=[]
         self.stone_min=foot
+        self.window_lights=()
+        self.flare=[]
+
+    def splayed(self,s,d,z):
+        # The narrow jamb and ironwork stand in the outer fifth of the
+        # wall. Widen the return towards the room, keeping a continuous
+        # lining. The taper dies away before another opening or a roof.
+        s=np.asarray(s)
+        if not self.flare:
+            return s
+        depth=np.clip((np.asarray(d)-.211)/(self.thick-.211),0.,1.)
+        free=ramp(self.top(s)-z,.016,.332)
+        shift=0.
+        for eye,limit in self.flare:
+            distance=np.abs(s-eye.s)
+            edge=np.clip((s-eye.s)/eye.r,-1.,1.)
+            taper=np.clip(1.-(distance-eye.r)/limit,0.,1.)
+            shift+=edge*taper*min(.472,.601*limit)*ramp(z,eye.sill-.382,eye.sill-.091)
+        return s+depth*free*shift
 
     def p(self,s,d,z):
-        return (self.origin+np.asarray(s)[...,None]*self.axis+
+        s=self.splayed(s,d,z)
+        return (self.origin+s[...,None]*self.axis+
                 np.asarray(d)[...,None]*self.inside+np.asarray(z)[...,None]*Z)
 
     def barrier(self,a,b,front=-.091,back=None):
@@ -81,6 +101,13 @@ class Wall:
 
     def wall(self,holes=()):
         self.holes=sorted(holes,key=lambda k:k.s)
+        for eye in self.window_lights:
+            limits=[.954,eye.s-self.a-eye.r-.013,self.b-eye.s-eye.r-.013]
+            limits.extend(.49*(abs(other.s-eye.s)-other.r-eye.r)
+                          for other in self.holes if other!=eye)
+            limit=min(limits)
+            if limit>.176:
+                self.flare.append((eye,limit))
         cursor=self.a
         solid=self.a
         for hole in self.holes:
@@ -121,7 +148,8 @@ class Wall:
         u=s[None,:,None]
         z=.21*noise(s[None,:,None]*3.23,h*2.8,self.salt)+.48*noise(u,h,self.salt+1)
         rise=ramp(h+.157*z,1.39,.026)
-        f=np.array([0.,.024,.975,1.])[:,None,None]
+        f=np.array([0.,.024,.211/self.thick,.466,.783,.975,1.] if self.flare else
+                   [0.,.024,.975,1.])[:,None,None]
         # A shallow lime joint stays near the arris. The lowest bed kicks
         # out slightly where the wall broadens above the buried footing.
         tide=ramp(h+.131*z,.678,.206)
@@ -218,7 +246,7 @@ class Apse(Wall):
         self.x=x
 
     def p(self,s,d,z):
-        a=np.asarray(s)/self.r
+        a=self.splayed(s,d,z)/self.r
         return triple(self.x+(self.r-d)*np.cos(a),(self.r-d)*np.sin(a),z)
 
     def barrier(self,a,b,front=-.091,back=None):

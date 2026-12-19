@@ -48,6 +48,30 @@ def check_route(scene,ground,barriers,variant):
                 require(block is None,f"{block} at {a} to {b}, {r:.3f}, {z:.3f}")
                 counts["clear movement rays"]+=1
 
+    # The renderer samples these exact cuts in world space. Test every
+    # candidate, including those outside the static ten, through real stone.
+    choices=church.all_apertures(variant)
+    selected=church.apertures(variant=variant)
+    ranked=church.apertures(eye=CHURCH,variant=variant)
+    require(len(choices)==(21 if variant=='apse' else 23),"unexpected opening count")
+    require(len(selected)==len(ranked)==10 and all(x in choices for x in selected+ranked),
+            "invalid portal selection")
+    for record in choices:
+        cx,cy,cz,hx,hy,hz=record
+        centre=np.array([cx,cy,cz])
+        edge=np.array([hx,hy,0.])
+        normal=np.array([hy,-hx,0.])/np.linalg.norm(edge)
+        require(np.isfinite(record).all() and hz>.0 and np.isfinite(normal).all(),
+                "degenerate opening")
+        clear=0
+        for x in (-.71,-.42,-.19,.19,.42,.71):
+            for z in (-.614,-.418,-.257,.091,.367):
+                p=centre+x*edge+np.array([0.,0.,z*hz])
+                clear+=int(cast(Vector(p-1.025*normal),Vector(p+.334*normal)) is None)
+        require(clear>0,f"blocked sampling plane {record}")
+        counts["open sampling planes"]+=1
+        counts["clear aperture rays"]+=clear
+
     walking((SOUTH[0],-9.89),(SOUTH[0],0.))
     walking((NORTH[0],6.68),(NORTH[0],0.))
     walking((-10.18,0.),(10.003,0.))

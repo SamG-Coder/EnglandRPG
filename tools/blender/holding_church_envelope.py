@@ -4,17 +4,13 @@ import numpy as np
 from holding_routes import SOUTH, NORTH
 from holding_church_parts import X,Y,Z,DRESS,ASH,CARVE,OCHRE,rod,column,courses
 from holding_church_wall import Wall,Apse,Eye
+from holding_church_openings import (WEST,EAST,SOUTH_AISLE,NORTH_AISLE,NAVE,START_NORTH,
+                                    TOWER_W,TOWER_E,TOWER_HALF,TOWER_HEIGHT,CHORD,APSE_R,
+                                    LATE_END,catalogue)
 from holding_church_arches import band,jamb,portal,shaft,chevron,window,leaf
 
-WEST,EAST=-13.10,3.75
-SOUTH_AISLE,NORTH_AISLE=SOUTH[1],8.26
-NAVE=NORTH[1]
-START_NORTH=-7.09
 SOUTH_PIERS=(-11.367,-8.102,-4.801,-1.596)
 NORTH_PIERS=(-6.254,-2.087,2.037)
-TOWER_W,TOWER_E,TOWER_HALF,TOWER_HEIGHT=-14.361,-10.607,1.754,10.910
-CHORD,APSE_R=10.2,4.12
-LATE_END=16.12
 RIDGE=9.385
 FALL=.741
 
@@ -27,8 +23,16 @@ def east(v):
     return 7.801-.655*np.abs(v)
 
 
+def lights(f,zone):
+    """Share aperture dimensions with the renderer sampling catalogue."""
+    variant="apse" if f.early else "rebuilt"
+    return [Eye(v.s,v.radius,v.spring,v.rise,v.sill) for v in catalogue(variant)
+            if v.zone==zone]
+
+
 def outer_wall(f,side,plane,a,b,thick,top,lights=(),other=()):
     w=Wall(f,side,plane,a,b,thick,top)
+    w.window_lights=lights
     w.wall([*lights,*other])
     for e in lights:
         window(w,e)
@@ -77,7 +81,7 @@ def arcades(f):
     start,end=cradle(f,True)
     # North door through the older west section. Preserve the round inner
     # rerearch and give its outer lining the later two-centred head.
-    north=Eye(NORTH[0],.648,2.568,.826)
+    north=lights(f,'north door')[0]
     w=Wall(f,'N',NORTH[1],WEST,start,.954,nave(NAVE)+.393).wall([north])
     band(w,north,-.009,.256,-.053,.214,chamfer=.072)
     jamb(w,north,-.009,.256,-.053,.214)
@@ -92,8 +96,8 @@ def nave_walls(f):
     arcades(f)
     # Three round bays open on the south. Carry the aisle as far east
     # as the crossing arch. The possible half-bay overlap is held back.
-    door=Eye(SOUTH[0],.783,2.142,.783)
-    south_lights=[Eye(u,.272,2.121,.486,1.07) for u in (-10.736,-2.30,1.567)]
+    door=lights(f,'south door')[0]
+    south_lights=lights(f,'south aisle')
     w=outer_wall(f,'S',SOUTH_AISLE,WEST,EAST,.856,nave(SOUTH_AISLE)+.193,
                  south_lights,[door])
     band(w,door,-.019,.199,.711,.917,chamfer=.037)
@@ -107,17 +111,17 @@ def nave_walls(f):
     for sign in (-1,1):
         f.bounds((door.s+sign*.766,SOUTH_AISLE-.813),
                  (door.s+sign*1.451,SOUTH_AISLE+.062))
-    north_lights=[Eye(u,.213,2.116,.589,1.027) for u in (-4.945,-1.35,1.788)]
+    north_lights=lights(f,'north aisle')
     outer_wall(f,'N',NORTH_AISLE,START_NORTH,EAST,.917,nave(NORTH_AISLE)+.184,north_lights)
     # High west lights flank the retained arch of the earlier tower.
     outer_wall(f,'W',WEST,SOUTH_AISLE,-TOWER_HALF,.985,nave,
-               [Eye(-2.73,.217,5.207,.217,4.127),Eye(-5.648,.232,2.57,.49,1.277)])
-    outer_wall(f,'W',WEST,TOWER_HALF,NAVE,.985,nave,[Eye(2.774,.197,5.174,.197,4.159)])
+               lights(f,'west south'))
+    outer_wall(f,'W',WEST,TOWER_HALF,NAVE,.985,nave,lights(f,'west north'))
     outer_wall(f,'W',START_NORTH,NAVE,NORTH_AISLE,.902,nave,
-               [Eye(6.31,.224,2.482,.473,1.258)])
-    outer_wall(f,'E',EAST,SOUTH_AISLE,-NAVE,.89,nave,[Eye(-5.922,.305,2.55,.537,1.14)])
+               lights(f,'aisle west'))
+    outer_wall(f,'E',EAST,SOUTH_AISLE,-NAVE,.89,nave,lights(f,'east south'))
     if f.early:
-        outer_wall(f,'E',EAST,NAVE,NORTH_AISLE,.914,nave,[Eye(6.267,.281,2.59,.589,1.182)])
+        outer_wall(f,'E',EAST,NAVE,NORTH_AISLE,.914,nave,lights(f,'east north'))
     else:
         inter=Eye(6.242,.722,2.331,1.023)
         w=Wall(f,'E',EAST,NAVE,NORTH_AISLE,.914,nave,face=False).wall([inter])
@@ -143,11 +147,12 @@ def older_chancel(f):
     # Chord wall and eastern crossing are different arches. The apse and
     # three radial window splays require a curved solid soffit above.
     for side,sign in (("N",1),("S",-1)):
-        lights=[Eye(u,.272,3.271,.272,1.422) for u in (5.513,8.676)]
+        windows=lights(f,'old '+side)
         outer_wall(f,side,sign*APSE_R,EAST-.092,CHORD+.024,.942,
-                   east(APSE_R)+.175,lights)
+                   east(APSE_R)+.175,windows)
     w=Apse(f,CHORD,APSE_R,.942,east(APSE_R)+.168)
-    eyes=[Eye(a*APSE_R,.286,3.362,.286,1.491) for a in (-1.011,0.,1.011)]
+    eyes=lights(f,'apse')
+    w.window_lights=eyes
     w.wall(eyes)
     for e in eyes:
         window(w,e)
@@ -165,23 +170,21 @@ def older_chancel(f):
 def later_chancel(f):
     # A separate comparative run. The tower remains earlier in this option.
     for side,sign in (('N',1),('S',-1)):
-        windows=[Eye(u,.561,3.054,1.267,1.01) for u in (11.346,14.215)]
-        if sign<0:
-            windows.append(Eye(8.057,.49,3.01,1.103,1.062))
-        access=Eye(5.079,.526,2.11,.608)
+        windows=lights(f,'new '+side)
+        access=lights(f,'side door')[0]
         w=outer_wall(f,side,sign*APSE_R,EAST-.098,LATE_END,.939,
                      east(APSE_R)+.201,windows,[access])
         band(w,access,-.014,.204,-.037,.273)
         jamb(w,access,-.014,.204,-.037,.273)
-    outer_wall(f,'E',LATE_END,-APSE_R,APSE_R,.961,east,[Eye(0.,1.314,3.297,2.183,1.244)])
+    outer_wall(f,'E',LATE_END,-APSE_R,APSE_R,.961,east,lights(f,'east end'))
     # Offset chapel in the north-east angle, entered independently.
-    door=Eye(5.057,.647,2.126,.721)
+    door=lights(f,'chapel door')[0]
     w=outer_wall(f,'N',8.249,EAST-.057,10.313,.871,3.451,
-                 [Eye(8.352,.477,2.078,.685,.906)],[door])
+                 lights(f,'chapel N'),[door])
     band(w,door,-.019,.221,-.061,.234)
     jamb(w,door,-.019,.221,-.061,.234)
     outer_wall(f,'E',10.313,APSE_R-.107,8.249,.88,lambda y:6.653-.391*y,
-               [Eye(6.173,.442,2.321,.814,.935)])
+               lights(f,'chapel E'))
 
 
 def tower(f):
@@ -196,7 +199,7 @@ def tower(f):
             c=0.
         windows=[]
         if side=='W':
-            windows=[Eye(0.,.115,1.908,.115,1.129),Eye(0.,.231,7.423,.231,5.87)]
+            windows=lights(f,'tower foot')+[Eye(0.,.231,7.423,.231,5.87)]
         entry=[Eye(0.,.694,2.466,.694)] if side=='E' else []
         # A provisional bell opening without the later parapet, spire or masks.
         sill=9.776 if side=='E' else 9.196
@@ -204,11 +207,11 @@ def tower(f):
               Eye(c+.364,.236,10.151,.236,sill)]
         # Three beds of pierced work allow two lights above one another
         # and leave a deep, uninterrupted seat at each timber landing.
-        for low,high,lights in ((-.16,4.074,entry+windows[:1]),(4.071,8.503,windows[1:]),
+        for low,high,features in ((-.16,4.074,entry+windows[:1]),(4.071,8.503,windows[1:]),
                                 (8.499,TOWER_HEIGHT,bell)):
             segment=Wall(f,side,w.origin[1 if side in 'SN' else 0],
                          w.a,w.b,w.thick,high,foot=low)
-            segment.wall(lights)
+            segment.wall(features)
         for light in windows+bell:
             window(w,light,grille=False)
         for e in entry:
