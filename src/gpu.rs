@@ -135,11 +135,19 @@ impl Instance {
     }
 }
 
+/// Optional four-state micromaps. Other adapters keep the shader cutout.
+pub struct OpacitySupport {
+    pub loader: ash::ext::opacity_micromap::Device,
+    pub sync: ash::khr::synchronization2::Device,
+    pub max_level: u32,
+}
+
 pub struct Gpu {
     instance: Instance,
     physical: vk::PhysicalDevice,
     pub dev: ash::Device,
     pub accel: accel::Device,
+    pub opacity: Option<OpacitySupport>,
     pub queue: vk::Queue,
     family: u32,
     pub name: String,
@@ -228,12 +236,14 @@ impl Gpu {
                         i as u32,
                         f.timestamp_valid_bits,
                         has(ash::ext::memory_budget::NAME),
+                        has(ash::ext::opacity_micromap::NAME)
+                            && has(ash::khr::synchronization2::NAME),
                     ));
                     break;
                 }
             }
-            let (_,physical,props,name,family,bits,budget_ext)=suitable.into_iter().max_by_key(|d|d.0)
-           .context("No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 18 storage slots and timestamped compute queue")?;
+            let (_,physical,props,name,family,bits,budget_ext,can_mask)=suitable.into_iter().max_by_key(|d|d.0)
+           .context("No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 19 storage slots and timestamped compute queue")?;
             if budget_ext {
                 required.push(ash::ext::memory_budget::NAME);
             }
@@ -242,6 +252,31 @@ impl Gpu {
                 physical,
                 &mut vk::PhysicalDeviceProperties2::default().push_next(&mut asp),
             );
+            let mut sync = vk::PhysicalDeviceSynchronization2Features::default();
+            let mut mic = vk::PhysicalDeviceOpacityMicromapFeaturesEXT::default();
+            let mut limit = 0;
+            if can_mask {
+                inst.get_physical_device_features2(
+                    physical,
+                    &mut vk::PhysicalDeviceFeatures2::default()
+                        .push_next(&mut mic)
+                        .push_next(&mut sync),
+                );
+                if sync.synchronization2 != 0 && mic.micromap != 0 {
+                    let mut p = vk::PhysicalDeviceOpacityMicromapPropertiesEXT::default();
+                    inst.get_physical_device_properties2(
+                        physical,
+                        &mut vk::PhysicalDeviceProperties2::default().push_next(&mut p),
+                    );
+                    limit = p.max_opacity4_state_subdivision_level;
+                }
+            }
+            if limit > 0 {
+                required.extend([
+                    ash::ext::opacity_micromap::NAME,
+                    ash::khr::synchronization2::NAME,
+                ]);
+            }
             let memory = inst.get_physical_device_memory_properties(physical);
             let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
                 .acceleration_structure(true);
@@ -252,13 +287,27 @@ impl Gpu {
                 .queue_family_index(family)
                 .queue_priorities(&[1.])];
             let exts = required.iter().map(|s| s.as_ptr()).collect::<Vec<_>>();
-            let create = vk::DeviceCreateInfo::default()
+            let mut create = vk::DeviceCreateInfo::default()
                 .queue_create_infos(&queue_info)
                 .enabled_extension_names(&exts)
                 .push_next(&mut a)
                 .push_next(&mut q)
                 .push_next(&mut b);
+            let mut enable_sync =
+                vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
+            let mut enable_mic =
+                vk::PhysicalDeviceOpacityMicromapFeaturesEXT::default().micromap(true);
+            if limit > 0 {
+                create = create
+                    .push_next(&mut enable_sync)
+                    .push_next(&mut enable_mic);
+            }
             let dev = inst.create_device(physical, &create, None)?;
+            let opacity = (limit > 0).then(|| OpacitySupport {
+                loader: ash::ext::opacity_micromap::Device::new(inst, &dev),
+                sync: ash::khr::synchronization2::Device::new(inst, &dev),
+                max_level: limit,
+            });
             let queue = dev.get_device_queue(family, 0);
             let accel = accel::Device::new(inst, &dev);
             eprintln!(
@@ -270,6 +319,7 @@ impl Gpu {
                 physical,
                 dev,
                 accel,
+                opacity,
                 queue,
                 family,
                 name,

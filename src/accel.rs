@@ -2,6 +2,8 @@
 //! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
 //! owns submission and retires the previous frame before recording again.
 mod deform;
+mod mask;
+mod opacity;
 
 use crate::{
     gpu::{Buffer, Gpu, Queue, Usage},
@@ -51,12 +53,32 @@ impl Staging<'_> {
     }
 }
 
-// Keep the build description itself immutable for UPDATE. It contains device
-// addresses owned by World, and no pointers to temporary host-side objects.
+// The optional attachment borrows its owning Map for one call only.
+struct Geometry {
+    raw: vk::AccelerationStructureGeometryKHR<'static>,
+    mask: Option<opacity::Map>,
+}
+impl Geometry {
+    fn with_attachment<'a>(
+        &'a self,
+        chain: &'a mut vk::AccelerationStructureTrianglesOpacityMicromapEXT<'a>,
+    ) -> vk::AccelerationStructureGeometryKHR<'a> {
+        let mut geometry: vk::AccelerationStructureGeometryKHR<'a> = self.raw;
+        if let Some(m) = &self.mask {
+            debug_assert_eq!(geometry.geometry_type, vk::GeometryTypeKHR::TRIANGLES);
+            *chain = m.attach();
+            let input = unsafe { geometry.geometry.triangles };
+            geometry.geometry = vk::AccelerationStructureGeometryDataKHR {
+                triangles: input.push_next(chain),
+            };
+        }
+        geometry
+    }
+}
 struct Structure {
     raw: vk::AccelerationStructureKHR,
     backing: Buffer,
-    geometry: vk::AccelerationStructureGeometryKHR<'static>,
+    geometry: Geometry,
     count: u32,
     level: Level,
     flags: Flags,
@@ -79,7 +101,7 @@ impl Structure {
     fn new(
         g: &Rc<Gpu>,
         level: Level,
-        geometry: vk::AccelerationStructureGeometryKHR<'static>,
+        geometry: Geometry,
         count: u32,
         updatable: bool,
         scratch_cursor: &mut u64,
@@ -88,10 +110,12 @@ impl Structure {
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
         }
+        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
+        let geo = geometry.with_attachment(&mut attachment);
         let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
             .ty(level)
             .flags(flags)
-            .geometries(std::slice::from_ref(&geometry));
+            .geometries(std::slice::from_ref(&geo));
         let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
         unsafe {
             g.accel.get_acceleration_structure_build_sizes(
@@ -141,11 +165,13 @@ impl Structure {
     }
 
     fn record(&self, cmd: vk::CommandBuffer, scratch: u64, mode: Mode) {
+        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
+        let geo = self.geometry.with_attachment(&mut attachment);
         let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
             .ty(self.level)
             .mode(mode)
             .flags(self.flags)
-            .geometries(std::slice::from_ref(&self.geometry))
+            .geometries(std::slice::from_ref(&geo))
             .dst_acceleration_structure(self.raw)
             .scratch_data(vk::DeviceOrHostAddressKHR {
                 device_address: scratch + self.scratch_offset,
@@ -277,7 +303,7 @@ impl World {
         self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
     }
 
-    pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene) -> Result<Self> {
+    pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, micromap: u32) -> Result<Self> {
         let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
@@ -328,7 +354,10 @@ impl World {
             let b = Structure::new(
                 g,
                 Level::BOTTOM_LEVEL,
-                bottom_geometry(&vertices, &indices, s, part),
+                Geometry {
+                    raw: bottom_geometry(&vertices, &indices, s, part),
+                    mask: opacity::Map::build(&mut stage, s, part, micromap)?,
+                },
                 part.count,
                 moves,
                 if moves {
@@ -362,7 +391,10 @@ impl World {
         let top = Structure::new(
             g,
             Level::TOP_LEVEL,
-            geo,
+            Geometry {
+                raw: geo,
+                mask: None,
+            },
             poses.len() as u32,
             true,
             &mut top_bytes,
@@ -382,7 +414,14 @@ impl World {
         Self::record_top(q, cmd, &top, &scratch, Mode::BUILD);
         q.stamp();
         let times = q.finish(None)?;
+        let masks: Vec<_> = bottom
+            .iter()
+            .filter_map(|b| b.geometry.mask.as_ref())
+            .collect();
         let report = serde_json::json!({
+            "opacity_level":if masks.is_empty() {0} else {micromap},
+            "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
+            "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
             "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k==Kind::Foliage).count(),

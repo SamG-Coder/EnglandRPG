@@ -28,7 +28,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
-  --phase 0..1 --wind SECONDS --rebuild --uniform
+  --phase 0..1 --wind SECONDS --rebuild --uniform --micromap 0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion|direct|indirect|glossy --legacy --animate --walk
@@ -88,6 +88,7 @@ impl Options {
                 reinhard: false,
                 power: 1.,
                 rebuild: false,
+                micromap: 0,
                 uniform: false,
                 nee: 1,
                 coverage: 4,
@@ -171,6 +172,7 @@ impl Options {
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
+                "--micromap" => s.settings.micromap = next()?.parse()?,
                 "--uniform" => s.settings.uniform = true,
                 "--nee" => s.settings.nee = next()?.parse()?,
                 "--coverage" => s.settings.coverage = next()?.parse()?,
@@ -233,6 +235,7 @@ impl Options {
             (1..=8192).contains(&s.width)
                 && (1..=8192).contains(&s.height)
                 && (1..=32).contains(&s.settings.depth)
+                && s.settings.micromap <= 6
                 && matches!(s.settings.nee, 1 | 2 | 4 | 8 | 16 | 32)
                 && matches!(s.settings.coverage, 0 | 2 | 4 | 8 | 16)
                 && matches!(s.settings.bounce_nee, 1 | 2 | 4 | 8)
