@@ -12,7 +12,9 @@ Choose this problem for the first complete interaction because a twenty-centimet
 
 ## Ordered gates
 
-**19 December 2026.** The [diffuse room](../engineering/room/README.md) met its controlled numerical checks. 2B is open. The [jug](../engineering/jug/README.md) tests curved glossy surfaces against Cycles. The [elder](../engineering/elder/README.md) tests geometry, coverage, colour and normal translation from TreeGen. Both studies need revision. [No assets are approved](../../assets/registry.json). Keep the full jug off the planned carry until load and grip evidence support it. Next test changing geometry and light with matched offline frames, disocclusions and motion history. Also test the leaf material independently, a dielectric and the angular response of the coating before outdoor production.
+**20 December 2026.** The [diffuse room](../engineering/room/README.md) met its controlled numerical checks. **2B remains open.** [Walk.cmd](../../Walk.cmd) runs the [motion study](../engineering/motion/README.md) in the native viewer. The player can take control during the walk, change the shutter, stop the wind and switch the light. The [optical controls](../engineering/optics/README.md) cover glass, coatings and leaves. The [moving tree and board](../engineering/motion/recovery.md) have matched offline checks and a separate CPU visibility test.
+
+Keep testing fine gaps, front-lit foliage, contact shadows and movement cost. Check the full route as well as its selected difficult frames. The room uses one rectangular light. Sun, sky, multiple emitters, atmospheric transport and streaming belong to 2C. The [jug](../engineering/jug/README.md) and [elder](../engineering/elder/README.md) both need revision. [No assets are approved](../../assets/registry.json). Keep the full jug off the planned carry until load and grip evidence support it.
 
 | Gate | Deliverable and dependency | Evidence needed to advance |
 |---|---|---|

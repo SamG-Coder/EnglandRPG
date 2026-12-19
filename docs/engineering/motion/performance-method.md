@@ -4,14 +4,15 @@ Use [the replay harness](../../../tools/check_performance.py) to compare the sam
 
 ## Record
 
-Start at the project root with the [prepared build](../../../tools/prepare.ps1) and the GPU free of other tests. These commands benchmark the moving room with the full elder. Use a fresh output folder for each profile.
+Start at the project root with the [prepared build](../../../tools/prepare.ps1) and the GPU free of other tests. These commands benchmark the moving room with the full elder. Generate the [camera route](walk.md) once on the revised board. Use a fresh output folder for each profile.
 
 ~~~powershell
-python tools/check_performance.py out/grain/grain.json out/perf/combined --exe out/EnglandRPG.exe --elder fixtures/elder/V01.treegen --temporal -- --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
-python tools/check_performance.py out/grain/grain.json out/perf/raw --exe out/EnglandRPG.exe --elder fixtures/elder/V01.treegen --raw -- --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
+python tools/walk_route.py out/walk/seat-600.json --scene out/seated/grain.json --frames 600
+python tools/check_performance.py out/seated/grain.json out/perf/combined --exe out/EnglandRPG.exe --elder fixtures/elder/V01.treegen --micromap 5 --route out/walk/seat-600.json --temporal -- --leaf-normals surface --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
+python tools/check_performance.py out/seated/grain.json out/perf/raw --exe out/EnglandRPG.exe --elder fixtures/elder/V01.treegen --micromap 5 --route out/walk/seat-600.json --raw -- --leaf-normals surface --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
 ~~~
 
-- Each invocation launches three fresh timing processes, then one matched counter process. The defaults follow the [plan](../../production/plan.md) with 60 warm frames at the first pose, a history reset, 600 measured steps at 1920 × 1080 and one new path per pixel. The renderer still performs its normal display encoding. The counter readbacks run separately.
+- Each invocation launches three fresh timing processes, then one matched counter process. The defaults follow the [plan](../../production/plan.md) with 60 warm frames at the first pose, a history reset, 600 measured steps at 1920 × 1080 and one jittered primary per pixel. On the live guided route with 16 and eight connections, four continuations share the initial intersection on bark and two on blades. Each takes a share of the first two light budgets. The raw offline comparison samples a single path. Inspect `tree_sampling` and actual query counts before comparing trace times. The renderer still performs its normal display encoding. The counter readbacks run separately.
 - By default the scene follows its linear phase sweep. Add `--route FILE` before `--` to use the steps in a JSON array. Its length sets the measured frame count. An explicit `--frames N` must agree. Smaller `--width`, `--height`, `--frames` and `--warmup` values help check the harness and cannot establish the 1080p budget.
 - `--temporal` enables the live reconstruction and is the default. `--raw` omits temporal buffers, reconstruction and coverage probes. The two modes can have different sampling sequences. Viewing the raw signal in a temporal run still pays the cost of the reconstruction.
 - Set `--micromap N` before `--` to require the effective four-state opacity level in the report. Use 0 for the disabled control. Put renderer settings such as the adapter, seed, lighting samples or `--rebuild` after `--`. Do Vulkan validation in a separate run.

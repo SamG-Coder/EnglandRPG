@@ -1,0 +1,17 @@
+# Moving light in the native viewer
+
+[Walk.cmd](../../../Walk.cmd) starts the controlled room. Use **WASD** to take control, drag to look and press **P** to rejoin the [twelve-second route](walk.md). Hold **Shift** for a slow pass over the knife, jug and bowl. **O** switches off the only light. **G**, **L** and **B** independently stop and restart the shutter, panel travel and breeze. Pause everything with **Space** and step sideways to see what happens to accumulated light. **F** cycles the reconstructed, raw and spatial views. [Full controls and preparation](../../../README.md) cover flight, fullscreen, the build and the separate studies.
+
+**Phase 2B remains open.** This is one [BlenderCLI room](../grain/README.md) and a full [TreeGen elder](../elder/README.md), lit by a moving finite rectangle. White behind the tree is the emitter. The [plan](../../production/plan.md) reserves outdoor sun and sky, multiple lights, atmosphere and streaming for the next gate. The placed objects are under review.
+
+## How to inspect a failure
+
+| Watch for | Reproduce and measure |
+|---|---|
+| A bright edge sticks to the dark post as it moves | [Take over during a turn](takeover.md), check [centre visibility using Embree](occlusion.md), then compare [recovery and local failures](recovery.md). |
+| The dark strip under a bowl floats away or the board glows | [Contact reconstruction](recovery.md), [creases](creases.md), [fruit placement](../grain/seating.md) and [footing](../footing/README.md). |
+| Light freezes when the camera looks away | [Off-camera tree](../combined/README.md), [moving reflection and refraction](../optics/walk/README.md), [light response](response.md) and [power changes](lightchange/README.md). |
+| A leaf disappears or flashes | [Backlit silhouettes](../foliage/README.md), [front-lit wind](../foliage/front.md), [raw and reconstructed tree light](tree-return.md), [unsupported fragments](support.md) and [normal conventions](../transport-audit.md). |
+| Motion looks noisy or slow | Compare [fixed references](frozen.md), [noise](reference-noise.md), [dark regions](dark.md), [matched moving frames](measurement.md), [timed profiles](performance-method.md) and [device checks](adapters.md). |
+
+The raw optical tests use [Blender Cycles controls](../optics/README.md). The motion tests use much longer runs of the native path tracer with independent seeds. The CPU visibility check follows geometry instead of estimating the quality of the lighting. A good result on one of these tests leaves the others open.
