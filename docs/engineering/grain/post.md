@@ -50,3 +50,23 @@ Both independent exports agreed on the following SHA-256 digests.
 | `grain.maps` | `4a4a38f29cba16d102d9fad4223e010c08bd45677c621d85e153806d2778b416` |
 
 Use `--scene out/rounded/grain.json` for [visibility](../motion/occlusion.md) and [continuous motion](../motion/continuous.md) with fresh raw references and a new cache. The earlier agreement on the path through the room does not imply identical visibility.
+
+## Does the moving highlight belong on the curve?
+
+A score over the rounded part alone can reward the wrong shape. At takeover frames 24 and 25 the right edge of the bright region can sit on the adjacent flat. Follow both projected tangents by scanline, including the camera jitter. The [gradient test](../../../tools/check_post_gradient.py) checks the part under every pixel and measures six pixels on either side of that second tangent. At 1920 × 1080 the entire curved band is 18–21 pixels wide. The twelve-pixel comparison covers 12,960 sites per pose. The two strips are disjoint in screen space. For the motion score, compare the change in displayed luminance at all 25,920 fixed addresses with the change in a matched pair of long references.
+
+Pool 4,096 and 8,192 paths per pixel by their sample counts before applying the viewer curve at +1.65 EV. The split is the mean absolute difference between the two unpooled reference displays. The rise is the median across rows of the largest positive step. All four columns use levels on the 0–255 scale.
+
+| Mesh, response and frame | Mean absolute error | Split | Live rise | Reference rise |
+|---|---:|---:|---:|---:|
+| Seated, original, 24 | 4.333 | 0.889 | 18.79 | 29.48 |
+| Seated, original, 25 | 4.533 | 0.872 | 19.14 | 30.13 |
+| Rounded, projected, 24 | 4.566 | 0.917 | 18.00 | 24.28 |
+| Rounded, projected, 25 | 4.924 | 0.897 | 19.00 | 24.85 |
+
+On the projected baseline in the rounded run the broad filter spreads the change across the corner. The mean absolute error in motion is 4.738 levels, with 103 errors over 20 and none over 40. The corresponding earlier seated result was 4.778, 585 and zero. Both the material law and the geometry changed between those films. Use the two-ray test above to isolate the mesh change. A narrower displayed highlight can be more faithful here. Check against the matching reference before reducing contrast.
+
+~~~powershell
+python -B tools/check_post_gradient.py out/postHD/v339 out/postHD/refA out/postHD/refB
+python -B tools/check_post_gradient.py out/hd1920/v147 out/hd1920/reference out/hd1920/referenceB
+~~~
