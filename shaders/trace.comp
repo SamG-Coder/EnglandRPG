@@ -172,6 +172,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         else if(inside)weight*=exp(-rho*h.t);
         if(level==0)recordGuide(i,initial,vec4(n,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
         if(live() && level==0) {
+            albedo[i].w=uintBitsToFloat(packHalf2x16(chart(h,a)));
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
             if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,d,

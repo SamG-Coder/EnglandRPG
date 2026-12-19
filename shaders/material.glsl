@@ -1,6 +1,4 @@
 // Shared material evaluation for transport and unresolved coverage.
-struct Transform {mat4 current; mat4 previous; uvec4 flags;};
-layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 const float PI=3.14159265359;
 float sq(float x){return x*x;}
 struct Surface {vec3 n; vec3 m; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};

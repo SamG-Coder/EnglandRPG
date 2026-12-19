@@ -1,6 +1,4 @@
 const float EPS=.000025;
-struct Transform {mat4 current; mat4 previous; uvec4 flags;};
-layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 uvec4 rays;
 #include "visibility.glsl"
 

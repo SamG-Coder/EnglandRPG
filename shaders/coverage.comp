@@ -15,14 +15,24 @@ float priority;
 vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
     uint id=uint(h.objectID+1);
     uint i=indexOf(xy);
-    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<.012*h.t)
-        return pong[i].diffuse.rgb;
     Vertex a=verts[corner(h.tri,0)];
     if(a.tint.w>.5) {
         if(frame.mode.w>5u)return vec3(0.);
         vec3 normal=cross(frame.lightU.xyz,frame.lightV.xyz);
         return dot(normal,ray)<0.?frame.emission.rgb:vec3(0.);
     }
+    vec2 uv=chart(h,a);
+    bool smoothSurface=a.tex.w==0. && a.tex.z!=-2.;
+    vec3 n=vec3(0.);
+    if(smoothSurface){
+        n=mat3(objects[h.objectID].current)*(h.b.x*a.n.xyz+h.b.y*verts[corner(h.tri,1)].n.xyz
+            +h.b.z*verts[corner(h.tri,2)].n.xyz);
+        n=normalize(n);
+        if(dot(n,ray)>0.)n=-n;
+    }
+    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<.012*h.t
+        && (!smoothSurface || (dot(guide[i].xyz,n)>.85 && distance(primaryChart(i),uv)<.06)))
+        return pong[i].diffuse.rgb;
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
     float best=1.e9;
@@ -36,6 +46,20 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             vec2 d=vec2(x,y)+frame.jitter.xy-sub;
             float dz=(guide[j].w-h.t)/h.t;
             float score=dot(d,d)+2.e4*dz*dz;
+            if(smoothSurface) {
+                if(distance(primaryChart(j),uv)>.06)continue;
+                float agree=dot(guide[j].xyz,n);
+                if(agree<.45)continue;
+                // Two sides of a reveal can share material and orientation
+                // but lie in distinct planes. Reject light from the far lip.
+                vec2 st=2.*(vec2(p)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
+                vec3 w=normalize(frame.forward.xyz+st.x*frame.right.xyz-st.y*frame.up.xyz);
+                vec3 gap=guide[j].w*w-h.t*ray;
+                float reach=max(.0005,2.*length(frame.right.xyz)/float(frame.film.x))*h.t;
+                float off=abs(dot(gap,n))/reach;
+                if(off>.9)continue;
+                score+=12.*max(0.,1.-agree)+6.*off*off;
+            }
             if(score<best) {selected=j;best=score;}
         }
         if(best<1.e9)return pong[selected].diffuse.rgb;
@@ -81,6 +105,8 @@ void main() {
         uint j=indexOf(uvec2(p));
         uint neighbor=hitInfo[j].z;
         edge=edge || neighbor!=tag || abs(guide[j].w-depth)>.035*depth;
+        if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u)
+            edge=edge || distance(primaryChart(i),primaryChart(j))>.06 || dot(guide[j].xyz,guide[i].xyz)<.85;
         nearby|=neighbor;
         solid=solid || (neighbor&LAMP)==0u;
     }
@@ -117,7 +143,9 @@ void main() {
                     if(j==16u && !mixed) {count=16u;break;}
                     k=j<8u?4u*j+1u:(j<16u?4u*(j-8u)+2u:j<24u?4u*(j-16u):4u*(j-24u)+3u);
                 }
-                vec2 sub=(vec2(k,adaptive?row[k]:(stride*k+shift)%count)+.5)/float(count);
+                uint ordinate=adaptive?row[k]:(stride*k+shift)%count;
+                if(count==4u)ordinate=(2u*k+1u)%5u;
+                vec2 sub=(vec2(k,ordinate)+.5)/float(count);
                 vec2 uv=2.*(vec2(xy)+sub)/vec2(frame.film.xy)-1.;
                 vec3 dir=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
                 Hit h;

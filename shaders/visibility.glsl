@@ -1,3 +1,5 @@
+struct Transform {mat4 current; mat4 previous; uvec4 flags;};
+layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 // Common scene visibility for transport, motion probes and silhouette coverage.
 layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };
@@ -77,3 +79,12 @@ bool occluded(vec3 p,vec3 wi,float r,int source) {
     if(blocker.tri!=source)return true;
     return query(p,wi,EPS,r-2.*EPS,true,source,blocker);
 }
+
+// Only the preview uses the spare albedo channel as a chart guide.
+// Pack in [1,2] so the float remains normal throughout half conversion.
+vec2 chart(Hit h,Vertex a) {
+    if(a.tex.z<0. || a.tex.w!=0.)return vec2(0.);
+    vec2 uv=h.b.x*a.tex.xy+h.b.y*verts[corner(h.tri,1)].tex.xy+h.b.z*verts[corner(h.tri,2)].tex.xy;
+    return 1.+clamp(uv,0.,1.);
+}
+vec2 primaryChart(uint i) { return unpackHalf2x16(floatBitsToUint(albedo[i].w)); }
