@@ -349,6 +349,9 @@ impl Footing {
 }
 
 #[cfg(test)]
+mod site_tests;
+
+#[cfg(test)]
 mod takeover_tests;
 
 #[cfg(test)]

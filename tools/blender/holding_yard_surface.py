@@ -8,6 +8,7 @@ import numpy as np
 from aperture_craft import Group, basis
 
 TIMBER, BARK, END, WICKER, METAL, CORD, STRAW, EARTH, LEAF, STONE = range(1, 11)
+BLADE, PEA = 18, 20
 
 
 def chart(xyz, around):

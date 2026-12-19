@@ -29,8 +29,8 @@ def smooth(v):
 
 class Field:
     """A toroidal tile sampled at pixel centres."""
-    def __init__(self,name):
-        w,h,dx,dy,seed,_=SPEC[name]
+    def __init__(self,name,table=SPEC):
+        w,h,dx,dy,seed,_=table[name]
         self.w,self.h=w,h
         self.pitch=(dx/w,dy/h)
         self.u=(np.arange(w,dtype='f')[None,:]+.5)/w
@@ -200,7 +200,11 @@ def tile(name):
     f=Field(name)
     fields={'plaster':plaster,'chalk':chalk,'timber':timber,'straw':straw,
             'iron':iron,'slate':slate}
-    z,intensity,warm,rough=fields[name](f)
+    return encode(f, *fields[name](f))
+
+
+def encode(f, z, intensity, warm, rough):
+    """Pack a physical height in metres, pigment variations and roughness."""
     out=np.full((3,f.h,f.w,4),255,'u1')
     means=[]
     # Decode the stored values using the same law as visibility.glsl before
