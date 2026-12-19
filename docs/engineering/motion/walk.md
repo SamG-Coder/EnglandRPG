@@ -45,11 +45,28 @@ The normal replay resets the raw mean at every pose, even on a hold. To exercise
 ./Walk.cmd --smoke-pause --validate --width 384 --height 216
 ~~~
 
-This hidden test presents 800 frames. It drives the viewer's key state and action handlers locally, without sending keys to the desktop. A `PAUSE` JSON record contains 14 checkpoints. A missed state, invalid radiance, retained light during blackout or failed display comparison causes a nonzero exit from the executable.
+This hidden test presents 800 frames. It drives the viewer's key state and action handlers locally, without sending keys to the desktop. A `PAUSE` JSON record contains 26 checkpoints. A missed state, invalid radiance, retained light during blackout or failed display comparison causes a nonzero exit from the executable.
 
 On the RTX 5080 with the [revised board](../grain/seating.md) and elder, the camera and wind held still after frame 10. Frame 777 reached 768 accumulated samples. At frame 779 the 770-sample mean, converted independently on the CPU, agreed with every displayed colour channel within one 8-bit code. Moving right and turning together at frame 780 took control of the camera while the scene remained paused. The sample count returned to one. It advanced to two on the next hold. Both paused blackouts and the moving blackout had zero raw luminance and zero illuminated display pixels. The first frame after each power restoration was lit. Following the tour resumed camera and wind travel together.
 
-The test also exercises a complete press and release between frames and a same-size swapchain replacement. A short tap must still interrupt the tour. Replacing the swapchain at frame 779 with no new dimensions must preserve the settled light. The [viewer unit tests](../../../src/viewer.rs) separately check a drag that ends before the next draw and a tap while simulation time is stationary. Repeated GPU readbacks affect timing and the scripted keys do not test OS focus delivery.
+The viewer can change modes without moving the eye. At frame 778 switching to flight on the spot kept sample 769. A return to walking at the same height, rejoining the paused tour and restoring the swapchain at the same size kept sample 770. At 789 an arrow tap against a pointer turn changed heading and moved the eye along the turn. Rising, hovering and landing then checked the sloped floor. A landing after a height change must restart history.
+
+At frames 795 through 799 the camera moved continuously. The test held all other motion, then let just the shutter, the panel, the wind and finally all three advance. The [renderer checks](../../../src/renderer.rs) read back the camera pair, light, surfaces and history flag submitted to the GPU. The [instance checks](../../../src/accel.rs) verify both wind times and the transformed instances. On this scene the camera or panel alone requires no acceleration structure update. The shutter changes the top level. The wind refits the bark and leaf structures and updates the top level. Each of these gradual changes must retain history. Two deliberately broken builds swapped the shutter and panel commands or cut history during motion. Both were rejected at frame 795.
+
+The [viewer unit tests](../../../src/viewer.rs) check a drag or key tap ending before the next draw. Ground movement follows the turn in steps of at most 1/240 second, with a collision check at each step. Free flight follows yaw and pitch over the same intervals. At 8 through 240 Hz, flight tests compare simultaneous turns and travel with the integrated path, including cancelling pointer and arrow inputs. The tests inject events locally. They leave OS focus delivery and visible input latency unmeasured. Repeated readbacks affect timing.
+
+### Switch while walking
+
+Use fresh labels. Each command creates a short paired sequence under `out/light_continuity`. Add `--scene out/rounded/grain.json` for the [rounded post](../grain/post.md) experiment. To inspect an existing capture use `--read` in place of `--run out/EnglandRPG.exe`.
+
+~~~powershell
+python -B tools/check_switch.py recovery --components --run out/EnglandRPG.exe
+python -B tools/check_switch.py larger --run out/EnglandRPG.exe
+~~~
+
+The [moving power test](../../../tools/check_switch.py) compares a moving blackout with an always-lit replay that clears history at each corresponding restoration. There are 18 poses. Both cameras keep strafing at 1.25 m/s. The shutter, panel and wind also move separately within the sequence. Each blackout should give exactly zero raw light, reconstructed colour and displayed RGB. Each restoration must agree bit for bit with the explicit restart, including motion, raw light, filtered light and displayed colour. At 160 × 90 the test additionally sums direct diffuse, indirect diffuse and glossy radiance before applying the display curve. At 320 × 180 it checks the complete image.
+
+On the RTX 5080 with the seated board and V01, all five dark frames were black. Restored frames 9, 11, 13 and 16 matched their explicit restarts exactly, in every tested view. The largest discrepancy between the full image and the three components together was 0.5524 display levels, below the one-level limit. Frame 17 reached history age two again. This checks power and continuity under motion. The absolute accuracy of the light still depends on the [independent reference tests](continuous.md).
 
 ## Repeat
 

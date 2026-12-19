@@ -21,6 +21,7 @@ struct Playback {
     wind: f64,
     running: bool,
     follow: bool,
+    last_guide: Option<scene::Camera>,
     light: bool,
     hinge: bool,
     breeze: bool,
@@ -41,13 +42,14 @@ impl Playback {
             wind: f64::from(time.wind),
             running: o.animate,
             follow: o.walk,
+            last_guide: None,
             light: true,
             hinge: true,
             breeze: true,
             blackout: false,
         }
     }
-    fn guide(&self, camera: &mut scene::Camera, floor: Option<&Footing>) {
+    fn guide(&mut self, camera: &mut scene::Camera, floor: Option<&Footing>) {
         if let Some(ground) = floor {
             if self.tour {
                 *camera = tour::camera(self.phase[0], ground);
@@ -55,6 +57,7 @@ impl Playback {
                 camera.eye = ground.step(camera.eye, Vec3::ZERO);
             }
         }
+        self.last_guide = Some(*camera);
     }
     fn advance(&mut self, dt: f32) -> Time {
         if self.running {
@@ -98,6 +101,8 @@ struct CameraKeys {
     axes: Vec3, // strafe, forward, vertical
     yaw: f32,
     tilt: f32,
+    pointer_yaw: f32,
+    pitch_before_pointer: Option<f32>,
     slow: bool,
 }
 impl CameraKeys {
@@ -112,23 +117,57 @@ impl CameraKeys {
         // Normalization limits diagonals. Restore the short tap fraction.
         movement.normalize_or_zero() * dt * self.axes.abs().max_element() * speed
     }
-    fn walk(&self, floor: &Footing, camera: scene::Camera, dt: f32) -> Vec3 {
-        let mut eye = floor.step(camera.eye, Vec3::ZERO);
-        if eye.truncate() != camera.eye.truncate() || self.axes == Vec3::ZERO || dt == 0. {
-            return eye;
+    // Mouse turns are already visible here. Arrow turns follow in draw().
+    // Integrate both over the same interval as the ground step. Flight
+    // also follows pitch, including any time at its vertical limit.
+    fn flight(&self, camera: scene::Camera, dt: f32) -> Vec3 {
+        if self.axes == Vec3::ZERO || dt == 0. {
+            return Vec3::ZERO;
         }
-        // Follow the arc traced by held keys at the midpoint of each
+        // Equal and opposite mouse and arrow turns leave the final
+        // heading fixed, but this camera still carries the mouse turn.
+        if self.pitch_before_pointer.is_none() && self.yaw == 0. && self.tilt == 0. {
+            return self.travel(camera.forward, dt);
+        }
+        let gain = dt * look_gain(camera.fov);
+        let yaw = self.pointer_yaw + self.yaw * gain;
+        let pitch = elevation(camera.forward);
+        let start = self.pitch_before_pointer.unwrap_or(pitch);
+        let tilt = pitch - start + self.tilt * gain;
+        let heading = camera.forward.x.atan2(camera.forward.y) - self.pointer_yaw;
+        let steps = (dt * 240.).ceil() as u32;
+        let h = dt / steps as f32;
+        let mut delta = Vec3::ZERO;
+        for i in 0..steps {
+            let t = (i as f32 + 0.5) / steps as f32;
+            let (sy, cy) = (heading + t * yaw).sin_cos();
+            let (sp, cp) = (start + t * tilt)
+                .clamp(-PITCH_LIMIT, PITCH_LIMIT)
+                .sin_cos();
+            delta += self.travel(Vec3::new(sy * cp, cy * cp, sp), h);
+        }
+        delta
+    }
+    // The flag separates a change in floor support on landing from
+    // ordinary travel along the same surface. Either can move the eye.
+    fn walk(&self, floor: &Footing, camera: scene::Camera, dt: f32) -> (Vec3, bool) {
+        let mut eye = floor.step(camera.eye, Vec3::ZERO);
+        let landed = eye != camera.eye;
+        if eye.truncate() != camera.eye.truncate() || self.axes == Vec3::ZERO || dt == 0. {
+            return (eye, landed);
+        }
+        // Follow the turn from both mouse and keys at the midpoint of each
         // interval. Keep contacts about 5 mm apart even on a long frame.
         // The view has already turned to its final heading for this draw.
         let steps = (dt * 240.).ceil() as u32;
         let h = dt / steps as f32;
         let end = camera.forward.x.atan2(camera.forward.y);
-        let turn = self.yaw * h * look_gain(camera.fov);
+        let turn = self.yaw * h * look_gain(camera.fov) + self.pointer_yaw / steps as f32;
         for i in (0..steps).rev() {
             let (sin, cos) = (end - (i as f32 + 0.5) * turn).sin_cos();
             eye = floor.step(eye, self.travel(Vec3::new(sin, cos, 0.), h));
         }
-        eye
+        (eye, landed)
     }
 }
 
@@ -148,6 +187,8 @@ struct Input {
     held: HashSet<K>,
     pending: HashSet<K>,
     slow_tap: bool,
+    pointer_yaw: f32,
+    pitch_before_pointer: Option<f32>,
     drag: bool,
     last: Option<(f64, f64)>,
 }
@@ -171,14 +212,26 @@ impl Input {
     fn slow(&self) -> bool {
         self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight)
     }
+    fn begin_pointer_turn(&mut self, camera: scene::Camera, dx: f32) {
+        self.pointer_yaw += dx * look_gain(camera.fov);
+        // Keep the initial pitch once. A clamped mouse turn can be much
+        // smaller than the sum of its raw motion events.
+        self.pitch_before_pointer
+            .get_or_insert_with(|| elevation(camera.forward));
+    }
     fn clear_pending(&mut self) {
         self.pending.clear();
         self.slow_tap = false;
+        self.pointer_yaw = 0.;
+        self.pitch_before_pointer = None;
     }
     fn camera_keys(&mut self, dt: f32) -> CameraKeys {
         // Keep press edges through swapchain recreation. The next real
         // timestep can still consume a tap even after release.
         if dt == 0. {
+            // The displayed view will already include the turn on this draw.
+            self.pointer_yaw = 0.;
+            self.pitch_before_pointer = None;
             return CameraKeys::default();
         }
         // Window events carry no press duration. Honor a press and release
@@ -203,6 +256,8 @@ impl Input {
             ),
             yaw: axis(K::ArrowRight, K::ArrowLeft),
             tilt: axis(K::ArrowUp, K::ArrowDown),
+            pointer_yaw: self.pointer_yaw,
+            pitch_before_pointer: self.pitch_before_pointer,
             slow: self.slow() || self.slow_tap,
         };
         self.clear_pending();
@@ -299,11 +354,16 @@ struct Live {
     playback: Playback,
     home: scene::Camera,
 }
+const PITCH_LIMIT: f32 = 1.53;
+fn elevation(forward: Vec3) -> f32 {
+    forward.z.clamp(-1., 1.).asin()
+}
+
 pub(crate) fn turn(camera: &mut scene::Camera, dx: f32, dy: f32) {
     let v = camera.forward;
     let sensitivity = look_gain(camera.fov);
     let yaw = v.x.atan2(v.y) + dx * sensitivity;
-    let pitch = (v.z.clamp(-1., 1.).asin() + dy * sensitivity).clamp(-1.53, 1.53);
+    let pitch = (elevation(v) + dy * sensitivity).clamp(-PITCH_LIMIT, PITCH_LIMIT);
     // Pressing further into the vertical limit cannot move the eye.
     // Avoid perturbing its yaw by a round trip through atan2.
     if dx == 0. && (dy == 0. || pitch.sin() == v.z) {
@@ -374,6 +434,12 @@ impl Live {
             home,
         })
     }
+    fn pointer_look(&mut self, dx: f32, dy: f32) {
+        self.playback.follow = false;
+        // Apply each event immediately, retaining the angles for travel.
+        self.input.begin_pointer_turn(self.renderer.camera, dx);
+        look(&mut self.renderer, dx, dy);
+    }
     fn mouse_look(&mut self, enable: bool) {
         self.input.cancel_pointer();
         self.input.clear_pending();
@@ -398,9 +464,10 @@ impl Live {
         let s = &mut r.settings;
         match k {
             K::KeyC if self.footing.is_some() => {
+                // The control switch alone cannot invalidate a stationary
+                // image. A real landing is detected by the next draw.
                 self.grounded = !self.grounded;
                 p.follow = false;
-                r.cut();
             }
             K::KeyH => s.reinhard = !s.reinhard,
             K::F11 => {
@@ -417,7 +484,6 @@ impl Live {
                 if p.follow {
                     self.grounded = self.footing.is_some();
                     p.running = true;
-                    r.cut();
                 }
             }
             K::KeyL => p.light = !p.light,
@@ -500,7 +566,13 @@ impl Live {
         let extraction = Instant::now();
         let mut pose = scene.pose(time)?;
         if self.playback.follow {
+            // Manual control freezes the route clock. Returning from the
+            // same viewpoint is a normal step, even if P resumed playback.
+            let returning = self.playback.last_guide != Some(r.camera);
             self.playback.guide(&mut pose.camera, self.footing.as_ref());
+            if returning && pose.camera != r.camera {
+                r.cut();
+            }
         } else {
             pose.camera = r.camera;
         }
@@ -509,6 +581,7 @@ impl Live {
         }
         r.set_pose(pose);
         let input = Instant::now();
+        let before_arrows = r.camera;
         if keys.yaw != 0. || keys.tilt != 0. {
             look(r, keys.yaw * dt, keys.tilt * dt);
         }
@@ -517,12 +590,12 @@ impl Live {
         }
         if !self.playback.follow {
             let old_eye = r.camera.eye;
-            let eye = match &self.footing {
+            let (eye, landed) = match &self.footing {
                 Some(floor) if self.grounded => keys.walk(floor, r.camera, dt),
-                _ => old_eye + keys.travel(r.camera.forward, dt),
+                _ => (old_eye + keys.flight(before_arrows, dt), false),
             };
             if eye != old_eye {
-                if eye.distance_squared(old_eye) > 0.25 {
+                if landed || eye.distance_squared(old_eye) > 0.25 {
                     r.cut();
                 }
                 r.camera.eye = eye;
@@ -644,7 +717,8 @@ impl Live {
             ("guided", 10, &[], 1),
             ("pause", 11, &[K::Space], 2),
             ("threshold", 777, &[], 768),
-            ("settled", 779, &[], 770),
+            ("free", 778, &[K::KeyC], 769),
+            ("settled", 779, &[K::KeyC, K::KeyP, K::Space], 770),
             ("step", 780, &[K::KeyD, K::ArrowRight], 1),
             ("still", 781, &[], 2),
             ("off", 782, &[K::KeyO], 1),
@@ -654,6 +728,17 @@ impl Live {
             ("resume", 786, &[K::KeyP], 1),
             ("moving_off", 787, &[K::KeyO], 1),
             ("moving_on", 788, &[K::KeyO], 1),
+            ("retake", 789, &[K::Space, K::KeyD, K::ArrowRight], 1),
+            ("rise", 790, &[K::KeyE], 1),
+            ("hover", 791, &[], 2),
+            ("land", 792, &[K::KeyC], 1),
+            ("landed", 793, &[], 2),
+            ("return", 794, &[K::KeyP], 1),
+            ("camera_only", 795, &[K::KeyG, K::KeyL, K::KeyB], 1),
+            ("hinge_only", 796, &[K::KeyG], 1),
+            ("panel_only", 797, &[K::KeyG, K::KeyL], 1),
+            ("wind_only", 798, &[K::KeyL, K::KeyB], 1),
+            ("together", 799, &[K::KeyG, K::KeyL], 1),
             ("end", PAUSE_FRAMES, &[], 1),
         ];
         let mut rows = Vec::new();
@@ -663,7 +748,9 @@ impl Live {
         self.input.focus(true);
         for &(stage, end, keys, samples) in stages {
             let before = self.renderer.camera;
+            let phase = self.playback.phase;
             let wind = self.playback.wind;
+            let tap = matches!(end, 780 | 789);
             if end == 779 {
                 // The same-size swapchain must survive recreation with
                 // its paused radiance and accumulated samples intact.
@@ -677,36 +764,137 @@ impl Live {
                 self.press(key, o);
                 // Both movement edges arrive before we draw again. The
                 // first manual frame must consume each tap exactly once.
-                if end == 780 {
+                if tap {
                     self.input.key(key, ElementState::Released, false, false);
                 }
+            }
+            // Steer against the arrow tap. A ground step must include
+            // the pointer contribution exactly once in its curved path.
+            const POINTER: f32 = -30. * 0.002;
+            if end == 789 {
+                self.pointer_look(POINTER, 0.);
             }
             while self.frames < end {
                 attempts += 1;
                 ensure!(attempts <= PAUSE_FRAMES + 8, "{stage} failed to present");
                 self.draw(o, scene)?;
             }
-            if end != 780 {
+            if !tap {
                 for &key in keys {
                     self.input.key(key, ElementState::Released, false, false);
                 }
             }
             let r = &mut self.renderer;
             let p = &self.playback;
-            let paused = (11..786).contains(&end);
-            let manual = (780..786).contains(&end);
+            let paused = matches!(end, 11..=785 | 789..=793);
+            let manual = matches!(end, 778 | 780..=785 | 789..=793);
+            let flight = matches!(end, 778 | 790 | 791);
             let off = matches!(end, 782 | 783 | 787);
+            let channels = match end {
+                795 => [false; 3],
+                796 => [false, true, false],
+                797 => [true, false, false],
+                798 => [false, false, true],
+                _ => [true; 3],
+            };
             ensure!(
                 p.running != paused
                     && p.follow != manual
+                    && self.grounded != flight
                     && p.blackout == off
-                    && (wind == p.wind) == paused,
+                    && [p.light, p.hinge, p.breeze] == channels
+                    && (wind == p.wind) == (paused || !p.breeze),
                 "{stage} unexpected playback state"
             );
-            if end == 780 {
+            // A moving camera always has one raw sample. Only the submitted
+            // history bit can distinguish a continuation from a full cut.
+            let history = !matches!(end, 782..=784 | 786..=788 | 792 | 794);
+            let pose = |phase: [f64; 3], wind: f64| {
+                scene.pose(Time {
+                    camera: 0.,
+                    light: tour::panel(phase[1]),
+                    rigid: tour::hinge(phase[2]),
+                    wind: wind as f32,
+                })
+            };
+            let mut a = pose(phase, wind)?;
+            let mut b = pose(p.phase, p.wind)?;
+            a.camera = before;
+            b.camera = if manual {
+                r.camera
+            } else {
+                let floor = self.footing.as_ref().context("missing tour footing")?;
+                tour::camera(p.phase[0], floor)
+            };
+            if off {
+                b.light[3] = glam::Vec4::ZERO;
+            }
+            // Only the first interval spans multiple moving frames.
+            if end > 10 {
+                r.check_present(stage, &a, &b, history)?;
+            }
+            if end >= 794 {
+                // These intervals are exactly one presented frame. Test
+                // continuation from the old phase, including paused channels.
+                let dt = f64::from(1.0f32 / 60.);
+                for (i, active) in [true, p.light, p.hinge].into_iter().enumerate() {
+                    let expected = if active {
+                        (phase[i] + dt / tour::PERIOD).rem_euclid(1.)
+                    } else {
+                        phase[i]
+                    };
+                    ensure!(p.phase[i] == expected, "{stage} lost phase {i}");
+                }
+                if p.breeze {
+                    ensure!(p.wind == (wind + dt) % 86400., "{stage} lost wind phase");
+                }
+                // A moving camera alone leaves the acceleration structures
+                // untouched. Compare extracted transforms so absent foliage
+                // and a stationary hinge require no spurious updates.
+                let blades = scene
+                    .parts
+                    .iter()
+                    .filter(|part| part.kind == motion::Kind::Foliage)
+                    .count() as u32;
+                let bottom = if a.wind == b.wind { 0 } else { blades };
+                let top = u32::from(a.transforms != b.transforms || bottom > 0);
+                ensure!(
+                    r.world.updates == [bottom, top],
+                    "{stage} expected [{bottom}, {top}] updates, got {:?}",
+                    r.world.updates
+                );
+            }
+            if tap {
                 ensure!(
                     before.eye != r.camera.eye && before.forward != r.camera.forward,
-                    "paused step did not move and turn"
+                    "{stage} did not move and turn"
+                );
+                if end == 789 {
+                    let mut expected = before;
+                    turn(&mut expected, POINTER + 1. / 60., 0.);
+                    let right = (before.forward + expected.forward)
+                        .cross(Vec3::Z)
+                        .normalize();
+                    // Ground level varies even during a short strafe.
+                    let floor = self.footing.as_ref().context("missing tour footing")?;
+                    let step = floor.step(before.eye, right * (1.25 / 60.));
+                    ensure!(
+                        expected.forward.distance(r.camera.forward) < 2.0e-6
+                            && step.distance(r.camera.eye) < 0.000025,
+                        "{stage} inconsistent mouse and keyboard turn"
+                    );
+                }
+            } else if matches!(end, 790 | 792) {
+                let dz = if flight { 1.25 / 60. } else { -1.25 / 60. };
+                ensure!(
+                    before.forward == r.camera.forward
+                        && before.eye.truncate() == r.camera.eye.truncate()
+                        && (r.camera.eye.z - before.eye.z - dz).abs() < 1.0e-6
+                        && (flight
+                            || self.footing.as_ref().is_some_and(|floor| {
+                                floor.step(before.eye, Vec3::ZERO) == r.camera.eye
+                            })),
+                    "{stage} unexpected vertical movement"
                 );
             } else {
                 ensure!((before == r.camera) == paused, "{stage} camera motion");
@@ -734,7 +922,10 @@ impl Live {
             rows.push(json!({
                 "stage":stage, "frame":end, "samples":r.samples, "mean_y":y, "lit_pixels":lit,
                 "max_display_error":error, "running":p.running, "guided":p.follow,
-                "blackout":p.blackout, "wind":p.wind, "eye":r.camera.eye.to_array(),
+                "blackout":p.blackout, "grounded":self.grounded, "wind":p.wind,
+                "phase":p.phase, "channels":channels, "updates":r.world.updates,
+                "history":(end > 10).then_some(history), "lamp":b.light[0].to_array(),
+                "eye":r.camera.eye.to_array(),
                 "forward":r.camera.forward.to_array()
             }));
             ensure!(
@@ -812,8 +1003,7 @@ impl ApplicationHandler for App {
             && let DeviceEvent::MouseMotion { delta: (dx, dy) } = event
             && (dx != 0. || dy != 0.)
         {
-            l.playback.follow = false;
-            look(&mut l.renderer, dx as f32 * 0.002, -dy as f32 * 0.002);
+            l.pointer_look(dx as f32 * 0.002, -dy as f32 * 0.002);
         }
     }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -873,8 +1063,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } if !l.mouse_look => {
                 if let Some((dx, dy)) = l.input.cursor((position.x, position.y)) {
-                    l.playback.follow = false;
-                    look(&mut l.renderer, dx as f32 * 0.003, dy as f32 * 0.003);
+                    l.pointer_look(dx as f32 * 0.003, dy as f32 * 0.003);
                 }
             }
             WindowEvent::RedrawRequested => match l.draw(&self.o, &self.scene) {
@@ -1101,6 +1290,44 @@ mod tests {
     }
 
     #[test]
+    fn a_mouse_turn_uses_the_ground_arc_once_per_frame() {
+        let scene = Scene::load(std::path::Path::new("fixtures/aperture/aperture.json")).unwrap();
+        let floor = Footing::new(&scene).unwrap();
+        for hz in [8, 15, 20, 30, 44, 60, 144, 240] {
+            let mut input = Input::default();
+            input.focus(true);
+            input.key(K::KeyD, ElementState::Pressed, false, false);
+            let dt = live_step(1. / hz as f32);
+            let mut view = tour::camera(0.5, &floor);
+            // Five hundred counts per second to the left at a 62-degree
+            // lens. Round cumulative counts to avoid losing short events.
+            let mut previous = 0.;
+            for k in 1..=2 * hz {
+                let count = (-500. * k as f32 / hz as f32).round();
+                let dx = (count - previous) * 0.002;
+                previous = count;
+                input.begin_pointer_turn(view, dx);
+                turn(&mut view, dx, 0.);
+                let keys = input.camera_keys(dt);
+                assert_eq!(keys.yaw, 0.);
+                assert_eq!(input.pointer_yaw, 0.);
+                view.eye = keys.walk(&floor, view, dt).0;
+            }
+            assert!(view.eye.x > 0.74 && view.eye.y > -0.68, "{hz}: {view:?}");
+        }
+        let mut input = Input::default();
+        input.focus(true);
+        input.pointer_yaw = 0.2;
+        input.camera_keys(0.);
+        assert_eq!(input.camera_keys(0.02).pointer_yaw, 0.);
+        input.pointer_yaw = 0.2;
+        input.key(K::KeyR, ElementState::Pressed, false, false);
+        assert_eq!(input.camera_keys(0.02).pointer_yaw, 0.);
+        input.pointer_yaw = 0.2;
+        input.focus(false);
+        assert_eq!(input.camera_keys(0.02).pointer_yaw, 0.);
+    }
+    #[test]
     fn held_turn_uses_the_same_ground_arc_on_fast_and_slow_frames() {
         let scene = Scene::load(std::path::Path::new("fixtures/aperture/aperture.json")).unwrap();
         let floor = Footing::new(&scene).unwrap();
@@ -1121,7 +1348,7 @@ mod tests {
             let mut view = scene::Camera::new(start, start + Vec3::Y, 62.).unwrap();
             for _ in 0..hz {
                 turn(&mut view, keys.yaw * dt, 0.);
-                view.eye = keys.walk(&floor, view, dt);
+                view.eye = keys.walk(&floor, view, dt).0;
             }
             assert!(
                 view.eye.truncate().distance(expected.truncate()) < 0.0001,
@@ -1132,15 +1359,124 @@ mod tests {
             let mut view = tour::camera(0.5, &floor);
             for _ in 0..2 * hz {
                 turn(&mut view, strafe.yaw * dt, 0.);
-                view.eye = strafe.walk(&floor, view, dt);
+                let (eye, landed) = strafe.walk(&floor, view, dt);
+                assert!(!landed, "unexpected correction while walking at {hz} Hz");
+                view.eye = eye;
             }
             assert!(view.eye.x > 0.74 && view.eye.y > -0.68, "{hz}: {view:?}");
         }
         let home = floor.step(scene.camera.eye, Vec3::ZERO);
         let mut flying = scene.camera;
         flying.eye = Vec3::new(-0.48, -1.43, 3.);
-        assert_eq!(keys.walk(&floor, flying, 0.05), home);
+        assert_eq!(keys.walk(&floor, flying, 0.05), (home, true));
         assert_eq!(live_step(1.), 0.125);
+    }
+
+    #[test]
+    fn free_turns_follow_the_same_arc_at_different_frame_rates() {
+        // Looking along +Y with yaw and pitch both advancing at w,
+        // W follows (sin(wt) cos(wt), cos²(wt), sin(wt)).
+        let w = 1.3_f32;
+        let expected = Vec3::new(
+            w.sin().powi(2) / (2. * w),
+            0.5 + (2. * w).sin() / (4. * w),
+            (1. - w.cos()) / w,
+        ) * 1.25;
+        let right = Vec3::new(w.sin(), w.cos() - 1., 0.) * (1.25 / w);
+        for hz in [8, 15, 20, 30, 44, 60, 144, 240] {
+            let dt = live_step(1. / hz as f32);
+            for (mouse, arrows) in [(0., 1.), (1., 0.), (0.5, 0.5)] {
+                let mut input = Input::default();
+                input.focus(true);
+                input.key(K::KeyW, ElementState::Pressed, false, false);
+                let mut view = scene::Camera::new(Vec3::ZERO, Vec3::Y, 62.).unwrap();
+                let mut strafe = Vec3::ZERO;
+                for _ in 0..hz {
+                    if mouse > 0. {
+                        let a = 0.5 * mouse * dt;
+                        for _ in 0..2 {
+                            input.begin_pointer_turn(view, a);
+                            turn(&mut view, a, a);
+                        }
+                    }
+                    let mut keys = input.camera_keys(dt);
+                    keys.yaw = arrows;
+                    keys.tilt = arrows;
+                    let movement = keys.flight(view, dt);
+                    view.eye += movement;
+                    keys.axes = Vec3::X;
+                    strafe += keys.flight(view, dt);
+                    turn(&mut view, keys.yaw * dt, keys.tilt * dt);
+                }
+                assert!(
+                    view.eye.distance(expected) < 0.0001,
+                    "{hz} {mouse} {view:?}"
+                );
+                assert!(strafe.distance(right) < 0.0001, "{hz} {mouse} {strafe:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn opposed_pointer_and_arrow_turns_preserve_the_original_heading_in_flight() {
+        let mut input = Input::default();
+        input.focus(true);
+        let mut view = scene::Camera::new(Vec3::ZERO, Vec3::Y, 62.).unwrap();
+        for key in [K::KeyW, K::ArrowRight, K::ArrowUp] {
+            input.key(key, ElementState::Pressed, false, false);
+        }
+        let dt = 0.125;
+        input.begin_pointer_turn(view, -dt);
+        turn(&mut view, -dt, -dt);
+        let keys = input.camera_keys(dt);
+        assert!(keys.flight(view, dt).distance(Vec3::Y * (dt * 1.25)) < 1e-6);
+        assert!(input.camera_keys(dt).pitch_before_pointer.is_none());
+    }
+
+    #[test]
+    fn flight_keeps_still_and_straight_steps_exact_and_respects_the_pitch_limit() {
+        let mut view = scene::Camera::new(Vec3::ZERO, Vec3::Y, 62.).unwrap();
+        let mut keys = CameraKeys {
+            yaw: 1.,
+            ..CameraKeys::default()
+        };
+        assert_eq!(keys.flight(view, 0.125), Vec3::ZERO);
+        keys.yaw = 0.;
+        keys.axes = Vec3::Y;
+        turn(&mut view, 0., 1.4 / 1.3);
+        assert_eq!(keys.flight(view, 0.125), keys.travel(view.forward, 0.125));
+        assert_eq!(keys.flight(view, 0.), Vec3::ZERO);
+        // From 1.40 rad, 0.10 s to the stop and 0.025 s at the stop.
+        keys.tilt = 1.;
+        let expected = Vec3::new(
+            0.,
+            (PITCH_LIMIT.sin() - 1.4_f32.sin()) / 1.3 + 0.025 * PITCH_LIMIT.cos(),
+            (1.4_f32.cos() - PITCH_LIMIT.cos()) / 1.3 + 0.025 * PITCH_LIMIT.sin(),
+        ) * 1.25;
+        assert!(keys.flight(view, 0.125).distance(expected) < 0.00001);
+    }
+
+    #[test]
+    fn switching_at_eye_height_preserves_the_view_but_a_landing_corrects_it() {
+        let scene = Scene::load(std::path::Path::new("fixtures/aperture/aperture.json")).unwrap();
+        let floor = Footing::new(&scene).unwrap();
+        let hold = CameraKeys::default();
+        let step = CameraKeys {
+            axes: Vec3::Y,
+            ..CameraKeys::default()
+        };
+        let dt = 1. / 60.;
+        for i in 0..120 {
+            let view = tour::camera(f64::from(i) / 120., &floor);
+            let mut lifted = view;
+            lifted.eye.z += 1.25 * dt;
+            assert_eq!(hold.walk(&floor, view, dt), (view.eye, false));
+            assert_eq!(hold.walk(&floor, lifted, dt), (view.eye, true));
+            let (travel, corrected) = step.walk(&floor, view, dt);
+            assert!(!corrected);
+            assert_ne!(travel, view.eye);
+            assert_eq!(step.walk(&floor, lifted, dt), (travel, true));
+        }
     }
 
     #[test]

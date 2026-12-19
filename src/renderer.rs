@@ -820,6 +820,42 @@ impl Renderer {
         Ok(())
     }
 
+    /// Pause test only. Inspect the inputs submitted to the last draw after
+    /// its fence, independently of the channels' playback state.
+    pub fn check_present(
+        &self,
+        stage: &str,
+        previous: &Pose,
+        current: &Pose,
+        history: bool,
+    ) -> Result<()> {
+        let f = &self.film;
+        let frame = f.uniform.read::<Frame>()?[0];
+        let mut light = current.light;
+        light[3] *= self.settings.power;
+        ensure!(frame.light == light, "{stage} wrong emitter");
+        ensure!(
+            frame.camera == current.camera.vectors(f.w, f.h)
+                && frame.previous == previous.camera.vectors(f.w, f.h),
+            "{stage} wrong camera pair"
+        );
+        ensure!(
+            frame.mode.y == u32::from(history),
+            "{stage} unexpected history flag {}",
+            frame.mode.y
+        );
+        let objects = self.transforms.read::<Transform>()?;
+        ensure!(
+            objects.len() == current.transforms.len()
+                && objects.iter().enumerate().all(|(i, object)| {
+                    object.current == current.transforms[i]
+                        && object.previous == previous.transforms[i]
+                }),
+            "{stage} wrong instance motion"
+        );
+        self.world.check_instances(stage, current, previous)
+    }
+
     pub fn capture(&mut self) -> Result<Capture> {
         let f = &self.film;
         let n = u64::from(f.w) * u64::from(f.h);

@@ -298,6 +298,31 @@ pub struct World {
 }
 
 impl World {
+    /// Check both host inputs to the most recent acceleration updates.
+    pub fn check_instances(
+        &self,
+        stage: &str,
+        current: &crate::motion::Pose,
+        previous: &crate::motion::Pose,
+    ) -> Result<()> {
+        let instances = self.instances.read::<Instance>()?;
+        ensure!(
+            instances.len() == current.transforms.len()
+                && instances
+                    .iter()
+                    .zip(&current.transforms)
+                    .all(|(instance, m)| instance.rows == rows(*m)),
+            "{stage} wrong TLAS input"
+        );
+        ensure!(
+            self.deform
+                .as_ref()
+                .is_none_or(|d| !d.changed([current.wind, previous.wind])),
+            "{stage} wrong wind pair"
+        );
+        Ok(())
+    }
+
     pub fn tlas(&self) -> vk::AccelerationStructureKHR {
         self.top.raw
     }
