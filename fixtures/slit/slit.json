@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "eye": [
+    -0.86,
+    -1.32,
+    1.35
+  ],
+  "aim": [
+    -0.08,
+    2.67,
+    1.32
+  ],
+  "fov": 57,
+  "light": [
+    [
+      -0.31,
+      4.56,
+      1.78
+    ],
+    [
+      1.1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0.93
+    ],
+    [
+      8,
+      6.8,
+      5.2
+    ]
+  ],
+  "vertices": 168,
+  "triangles": 84,
+  "parts": [
+    {
+      "name": "Floor",
+      "triangles": 2
+    },
+    {
+      "name": "Soffit",
+      "triangles": 2
+    },
+    {
+      "name": "Rear",
+      "triangles": 2
+    },
+    {
+      "name": "West",
+      "triangles": 2
+    },
+    {
+      "name": "East",
+      "triangles": 2
+    },
+    {
+      "name": "Shutter",
+      "triangles": 12,
+      "motion": {
+        "pivot": [
+          1.34,
+          4.19,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "degrees": 84,
+        "translation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Post",
+      "triangles": 12
+    },
+    {
+      "name": "Needle",
+      "triangles": 12
+    },
+    {
+      "name": "Bench",
+      "triangles": 12
+    },
+    {
+      "name": "Slider",
+      "triangles": 12,
+      "motion": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "degrees": 0,
+        "translation": [
+          1.14,
+          -0.15,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Block",
+      "triangles": 12
+    },
+    {
+      "name": "Emitter",
+      "triangles": 2
+    }
+  ],
+  "track": {
+    "eye_end": [
+      0.91,
+      -0.73,
+      1.48
+    ],
+    "aim_end": [
+      0.11,
+      2.62,
+      1.34
+    ],
+    "light_delta": [
+      0.64,
+      0,
+      -0.24
+    ],
+    "power_end": 0.86
+  }
+}
