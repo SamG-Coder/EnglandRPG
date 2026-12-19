@@ -34,6 +34,10 @@ const uint RIGID=0x80000u;
 struct Transform {mat4 current; mat4 previous; uvec4 flags;};
 layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 
+// A front-facing hit on a static matte can face entirely away from
+// the light. Its optical record carries no reflection or leaf data.
+const uint BELOW_PANEL=0xffffffffu;
+
 // Maximum signed height of a point on the rectangle above this triangle.
 // Only valid for opaque receivers. Keep grazing cases on the sampled path.
 bool panelBehind(vec3 p,vec3 ng) {

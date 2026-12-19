@@ -287,6 +287,7 @@ void main() {
     float depth=guide[i].w;
     uint nearby=tag;
     bool solid=(tag&LAMP)==0u;
+    bool horizon=false;
     bool edge=false;
     crease=false;
     contact=0u;
@@ -311,7 +312,13 @@ void main() {
             }
         }
         if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u) {
-            crease=crease || dot(localGuide[at].xyz,guide[i].xyz)<.85;
+            float align=dot(localGuide[at].xyz,guide[i].xyz);
+            if(matte && surface.y<.03 && align<.9995) {
+                bool dark=pong[i].specular.w<0.;
+                bool otherDark=pong[indexOf(uvec2(p))].specular.w<0.;
+                horizon=horizon || (dark!=otherDark) || (dark && align<.96);
+            }
+            crease=crease || align<.85 || horizon;
             edge=edge || crease || distance(primaryChart(i),unpackHalf2x16(localHit[at].y))>.06;
         }
         nearby|=neighbor;
@@ -348,6 +355,10 @@ void main() {
     bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
     if(leaf || lamp)contact=0u;
     crease=crease && !bark && !leaf;
+    // The panel clips the rounded edge over several shallow turns.
+    // The primary normal alone cannot decide which side of this
+    // pixel is in shadow. Trace light at the actual subpixel hits.
+    if(horizon)contact=tag&65535u;
     float woodPitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
     bool coarse=bark && woodPitch>.0012;
     float lampDistance=1.e20;

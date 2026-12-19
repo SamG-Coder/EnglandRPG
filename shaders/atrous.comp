@@ -70,10 +70,14 @@ void storeSignal(uint i, Signal s, float age){
         if(passthrough(hitInfo[i].z)) {
             if(frame.mode.w<=5u)result=signalNow[i].rgb;
         } else {
-            if(frame.mode.w<=5u)result+=directBase(i)*s.direct.x;
+            // A primary triangle entirely beyond the light's geometric
+            // horizon cannot receive its direct diffuse component. The
+            // coverage pass still integrates adjacent faces independently.
+            if(frame.mode.w<=5u && reflection[i].z!=BELOW_PANEL)
+                result+=directBase(i)*s.direct.x;
             vec3 bounced=(frame.mode.w<5u||frame.mode.w==6u)?demod(i)*s.diffuse.rgb:vec3(0.);
             result+=bounced;
-            if(frame.view.z>0.)pong[i].specular.rgb=bounced;
+            if(frame.view.z>0.)pong[i].specular=vec4(bounced,reflection[i].z==BELOW_PANEL?-1.:0.);
             if(frame.mode.w<5u||frame.mode.w==7u) {
                 result+=s.specular.rgb;
                 if((hitInfo[i].z&GLASS)!=0u)result+=uintBitsToFloat(reflection[i].xyz);

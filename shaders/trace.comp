@@ -280,7 +280,15 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         vec3 wi,f;
         // The random shift and sample count above still feed the path
         // and MIS. Only the zero-valued direct connections can be omitted.
-        uint trials=s.transmit==0. && panelBehind(pos,ng)?0u:uint(samples);
+        bool unlit=s.transmit==0. && panelBehind(pos,ng);
+        // On other materials the optical guide's z word holds a
+        // positive finite distance on mirrors, a packed barycentric pair
+        // summing to one or less on leaves, and a float in [0,1] on glass.
+        // The sentinel cannot alias those records.
+        if(liveCamera && level==0u && unlit && roughness>.35 && s.spec<.03 &&
+           objects[h.objectID].flags.x==0u && objects[h.objectID].flags.w==0u)
+            reflection[i].z=BELOW_PANEL;
+        uint trials=unlit?0u:uint(samples);
         for(uint k=0;k<trials;k++){
             vec2 lightXi=(liveCamera && level==0)?stratified(branch*uint(samples)+k,branches*uint(samples),0u):shifted(xi,k,samples);
             float r;
