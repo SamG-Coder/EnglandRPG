@@ -1,0 +1,132 @@
+"""Run the H01 and neighbouring yard checks with BlenderCLI, without rendering."""
+from pathlib import Path
+import sys
+
+import bpy
+import numpy as np
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench
+from holding_ground import Ground
+from holding_yard import make
+
+
+def check(predicate, message):
+    if not predicate:
+        raise ValueError(message)
+
+
+def array(data, prop, n, dtype=np.float32):
+    a = np.empty((len(data), n), dtype=dtype)
+    data.foreach_get(prop, a.ravel())
+    return a
+
+
+def geometry(obj):
+    data = obj.data
+    data.calc_loop_triangles()
+    vertices = array(data.vertices, "co", 3)
+    faces = array(data.loop_triangles, "vertices", 3, np.int32)
+    normals = array(data.vertices, "normal", 3)
+    rgba = array(data.color_attributes["surface"].data, "color", 4)
+    rough = array(data.attributes["roughness"].data, "value", 1)
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    area = .5*np.linalg.norm(np.cross(b-a, c-a), axis=1)
+    valid = (np.isfinite(vertices).all() and len(faces) and area.min() > 1.e-10 and
+             np.allclose(np.linalg.norm(normals, axis=1), 1., atol=1.e-4) and
+             data.color_attributes["surface"].domain == "POINT" and
+             data.attributes["roughness"].domain == "POINT" and
+             (rgba >= 0.).all() and (rgba <= 1.).all() and
+             (rough >= .10).all() and (rough <= 1.).all() and obj["emitter"] == 0)
+    check(valid, "Invalid yard surface "+obj.name)
+    print(f"{len(faces):6d} triangles  {obj.name}")
+    return vertices, faces
+
+
+def seated(ground, parts):
+    """Trace support from the terrain through touching pieces of each assembly.
+
+    Group.grid appends connected sections in index order. A break after vertex
+    k is real only if no indexed triangle spans both sides of that break.
+    """
+    points, faces = [], []
+    count = 0
+    for xyz, indices in parts:
+        points.append(xyz)
+        faces.append(indices+count)
+        count += len(xyz)
+    xyz, tri = np.concatenate(points), np.concatenate(faces)
+    delta = np.zeros(len(xyz), dtype=np.int32)
+    np.add.at(delta, tri.min(1), 1)
+    np.add.at(delta, tri.max(1), -1)
+    ends = np.flatnonzero(np.cumsum(delta) == 0)
+    pieces = np.searchsorted(ends, tri[:, 0])
+    parent = np.arange(len(ends))
+    tree = BVHTree.FromPolygons(xyz.tolist(), tri.tolist(), all_triangles=True, epsilon=.0004)
+    pairs = np.asarray(tree.overlap(tree), np.int32).reshape(-1, 2)
+    i, j = pairs[pairs[:, 0] < pairs[:, 1]].T
+    hit = pieces[i] != pieces[j]
+    i, j = pieces[i[hit]], pieces[j[hit]]
+    while True:
+        old = parent.copy()
+        np.minimum.at(parent, i, parent[j])
+        np.minimum.at(parent, j, parent[i])
+        parent = parent[parent]
+        if np.array_equal(old, parent):
+            break
+    group = parent[np.searchsorted(ends, np.arange(len(xyz)))]
+    lower = np.full(len(ends), np.inf)
+    offsets = xyz[:, 2]-ground.height(xyz[:, 0], xyz[:, 1])
+    np.minimum.at(lower, group, offsets)
+    airborne = np.flatnonzero(np.isfinite(lower) & (lower > .001))
+    if len(airborne):
+        k = airborne[0]
+        raise ValueError(f"{len(airborne)} airborne sections, first near "
+                         f"{xyz[group == k].mean(0)} with {lower[k]:.4f} m clearance")
+    return len(ends)
+
+
+def routes(boxes):
+    boxes = np.asarray(boxes, float)
+    check(np.isfinite(boxes).all() and (boxes[:, :2] < boxes[:, 2:]).all(),
+          "Non-finite or inverted collision rectangles")
+
+    def path(name, x0, y0, x1, y1):
+        overlap = ((boxes[:, 0] < x1) & (boxes[:, 2] > x0) &
+                   (boxes[:, 1] < y1) & (boxes[:, 3] > y0))
+        check(not overlap.any(), f"{name} blocked by {boxes[overlap]}")
+
+    for y in (-10.3, 9.7, 29.7):
+        path("Gate", -2., y-1.7, 1.7, y+1.7)
+        path("Wheel track", -19.48, y-1.29, 1.72, y+1.29)
+    path("Dwelling", -7.77, 9.7, -6.93, 13.1)
+    path("Barn", -12.87, 6.41, -11.21, 9.7)
+    path("South house", -11.48, -10.3, -10.72, -6.95)
+    path("North house", -8.17, 29.7, -7.33, 33.05)
+    path("Garden", -29., 9.22, -18., 10.22)
+    path("Croft turn", -19.19, 9.7, -18.16, 16.55)
+    path("Croft", -40.5, 15.86, -18.16, 16.91)
+
+
+def main():
+    bench.reset()
+    ground = Ground()
+    boxes = make(ground)
+    routes(boxes)
+    objects = list(bpy.context.scene.objects)
+    parts = [geometry(obj) for obj in objects]
+    h01 = sum(len(faces) for _, faces in parts[:15])
+    adjacent = sum(len(faces) for _, faces in parts[15:])
+    check(len(parts) == 20, "Recheck the assembly partitions for new groups")
+    check(300000 <= h01 <= 600000 and 150000 <= adjacent <= 250000,
+          "Outside the yard triangle budgets")
+    assemblies = [(0, 3), (3, 4), (4, 5), (5, 6), (6, 10), (10, 11), (11, 15),
+                  (15, 16), (16, 17), (17, 18), (18, 20)]
+    count = sum(seated(ground, parts[i:j]) for i, j in assemblies)
+    print(f"YARD PASS  {h01} H01 + {adjacent} adjacent triangles, "
+          f"{len(boxes)} barriers, {count} supported sections")
+
+
+if __name__ == "__main__":
+    main()
