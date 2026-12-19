@@ -27,7 +27,7 @@ The full test checks 15 moving poses and eight later poses at rest. Sparse captu
 | Bark | 225 | 15.96% | −4.35% | 2.80% |
 | Leaf | 321 | 33.63% | −4.28% | 5.12% |
 
-The subsets overlap. Bright panel pixels have a different scale. At 214 points where the upright revealed the panel the error was 0.39%. The overall interior result exceeds the proposed 10% criterion. The largest errors are on the elder. At frame 117, pixel (277, 29), the v85 measurement was 0.354 against 0.092. Varying the live path seed across 1, 65537, 131073 and 196609 gave 16.95% to 18.87% overall on v85. These low-resolution films diagnose the renderer under a wide footprint. Test native display resolution independently.
+The subsets overlap. Bright panel pixels have a different scale. At 214 points where the upright revealed the panel the error was 0.39%. The overall interior result exceeds the proposed 10% criterion. The largest errors are on the elder. At frame 117, pixel (277, 29), the v85 measurement was 0.354 against 0.092. Varying the live path seed across 1, 65537, 131073 and 196609 gave 16.95% to 18.87% overall on v85. These low-resolution films diagnose the renderer under a wide footprint. The [tree lighting study](tree-return.md) repeats the experiment at native display resolution and compares four live seeds at this wider footprint.
 
 ## Reproduction
 
