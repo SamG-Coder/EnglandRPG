@@ -356,6 +356,8 @@ struct Live {
     timing: Vec<[f64; 14]>,
     dirty: bool,
     next_mode: Option<dlss::Mode>,
+    help: bool,
+    cue: (&'static str, f32),
     playback: Playback,
     home: scene::Camera,
 }
@@ -442,6 +444,12 @@ impl Live {
             timing: Vec::new(),
             dirty: false,
             next_mode: None,
+            help: false,
+            cue: if scene.site.is_some() && o.smoke == 0 {
+                ("WASD   Walk       Tab   Look       F1   Controls", 5.)
+            } else {
+                ("", 0.)
+            },
             playback,
             home,
         })
@@ -473,6 +481,17 @@ impl Live {
     fn press(&mut self, k: K, o: &Options) {
         let r = &mut self.renderer;
         let p = &mut self.playback;
+        if k == K::F1 && r.outdoor {
+            self.help = !self.help;
+            self.cue.1 = 0.;
+            return;
+        }
+        if matches!(k, K::KeyW | K::KeyA | K::KeyS | K::KeyD | K::KeyX | K::KeyR)
+            || self.visits.at(k).is_some()
+        {
+            self.help = false;
+            self.cue.1 = 0.;
+        }
         if let Some(job) = &mut self.errand {
             if k == K::KeyX && self.grounded {
                 if let Some(floor) = &self.footing
@@ -608,6 +627,12 @@ impl Live {
                 );
                 r.reconstruct_at(dlss::Mode::Off, size)?;
             }
+            self.help = false;
+            self.cue = if mode != dlss::Mode::Off && r.mode() == dlss::Mode::Off {
+                ("Native    ·    DLSS unavailable", 3.)
+            } else {
+                (r.mode().label(), 2.3)
+            };
         } else if resizing {
             r.resize(extent.width, extent.height)?;
         }
@@ -675,6 +700,27 @@ impl Live {
             job.apply(&mut pose);
         }
         r.set_pose(pose);
+        if r.outdoor {
+            use crate::legend::Text;
+            let hint = self
+                .errand
+                .as_ref()
+                .filter(|_| self.grounded)
+                .map_or("", |job| job.hint(r.camera));
+            let (text, alpha) = if r.settings.debug_view != 0 {
+                (Text::Hidden, 0.)
+            } else if self.help {
+                (Text::Help, 1.)
+            } else if self.cue.1 > 0. {
+                (Text::Message(self.cue.0), (self.cue.1 * 2.5).min(1.))
+            } else if !hint.is_empty() {
+                (Text::Message(hint), 1.)
+            } else {
+                (Text::Hidden, 0.)
+            };
+            r.notice(text, alpha)?;
+            self.cue.1 = (self.cue.1 - dt).max(0.);
+        }
         let record = Instant::now();
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;

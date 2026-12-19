@@ -37,6 +37,7 @@ struct Frame {
     climate: Vec4,
     fires: [Vec4; 8],
     windows: [Vec4; 20],
+    legend: UVec4,
 }
 
 #[repr(C)]
@@ -100,7 +101,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..21)
+            let bindings = (0..22)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -126,7 +127,7 @@ impl Programs {
                 layout: vk::PipelineLayout::null(),
                 pipes: [vk::Pipeline::null(); 11],
             };
-            let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
+            let sizes = [(storage, 40), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
@@ -230,6 +231,7 @@ impl Programs {
                     &film.image,
                     &film.signal,
                     &film.reflections,
+                    &film.label,
                 ];
                 let desc = buffers.map(Buffer::desc);
                 let mut writes = desc
@@ -281,6 +283,8 @@ struct Film {
     image: Buffer,
     signal: Buffer,
     reflections: Buffer,
+    label: Buffer,
+    legend: crate::legend::Legend,
 }
 impl Film {
     fn new(
@@ -338,6 +342,8 @@ impl Film {
             image: history(16)?,
             signal: live(16)?,
             reflections: live(16)?,
+            label: Buffer::new(g, crate::legend::BYTES, Usage::STORAGE_BUFFER, true)?,
+            legend: crate::legend::Legend::default(),
         })
     }
 }
@@ -510,6 +516,10 @@ impl Renderer {
     pub fn render_size(&self) -> [u32; 2] {
         [self.film.w, self.film.h]
     }
+    pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
+        let f = &mut self.film;
+        f.legend.update(text, alpha, f.output, &f.label)
+    }
     pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
         // A new swapchain at the old dimensions can reuse all the film
         // buffers and live history. The presentation format is separate.
@@ -662,6 +672,7 @@ impl Renderer {
             ),
             fires,
             windows,
+            legend: f.legend.rect,
             daylight: if self.outdoor {
                 Vec4::new(0.16, 0.31, 0.59, 1.) * (light[3].x / 18000.)
             } else {

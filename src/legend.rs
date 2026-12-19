@@ -1,0 +1,212 @@
+//! Small, optional cues over the finished display. Rasterise only on
+//! changes. Use the platform face in place, without bundling its files.
+use crate::gpu::Buffer;
+use anyhow::Result;
+use fontdue::Font;
+use glam::UVec4;
+use std::{env, fs, path::PathBuf, sync::OnceLock};
+
+const WIDTH: usize = 1536;
+const HEIGHT: usize = 320;
+pub const BYTES: u64 = (WIDTH * HEIGHT * 4) as u64;
+
+#[derive(Default, PartialEq, Eq, Copy, Clone)]
+pub enum Text {
+    #[default]
+    Hidden,
+    Message(&'static str),
+    Help,
+}
+
+#[derive(Default)]
+pub struct Legend {
+    previous: Text,
+    pub rect: UVec4,
+}
+
+fn face() -> Option<&'static Font> {
+    static FACE: OnceLock<Option<Font>> = OnceLock::new();
+    FACE.get_or_init(|| {
+        let fonts = PathBuf::from(env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into()))
+            .join("Fonts");
+        [
+            "georgia.ttf",
+            "times.ttf",
+            "cambria.ttf",
+            "segoeui.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+            "/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf",
+        ]
+        .iter()
+        .find_map(|file| {
+            Font::from_bytes(fs::read(fonts.join(file)).ok()?, Default::default()).ok()
+        })
+    })
+    .as_ref()
+}
+
+const HELP: &[&str] = &[
+    "Wharram Percy",
+    "WASD   Walk       Tab   Look       Shift   Slow       Wheel   Zoom",
+    "1   Lane       2   Cart       3   Dough       4   Oven       X   Lift or set down",
+    "5   Churchyard       6   Nave       7   Pond       8   Garden",
+    "9   North house       0   East house       F7   North Manor barn",
+    "F6   Quality, DLAA or native       F11   Fullscreen       R   Return       F1   Close",
+];
+
+struct Strip {
+    pixels: Vec<[u8; 4]>,
+    w: usize,
+    h: usize,
+}
+impl Strip {
+    fn add(&mut self, x: i32, y: i32, channel: usize, strength: f32) {
+        if (0..self.w as i32).contains(&x) && (0..self.h as i32).contains(&y) {
+            let cell = &mut self.pixels[x as usize + self.w * y as usize][channel];
+            *cell = (*cell).max((strength * 255.).round() as u8);
+        }
+    }
+    fn line(&mut self, font: &Font, row: &str, size: f32, y: f32, gold: bool) {
+        let mut x = (self.w as f32 - length(font, row, size)) * 0.5;
+        let mut prior = None;
+        for c in row.chars() {
+            if let Some(p) = prior {
+                x += font.horizontal_kern(p, c, size).unwrap_or(0.);
+            }
+            let (metrics, ink) = font.rasterize(c, size);
+            let left = x.round() as i32 + metrics.xmin;
+            let top = y.round() as i32 - metrics.ymin - metrics.height as i32;
+            for (i, byte) in ink.into_iter().enumerate() {
+                let a = byte as f32 / 255.;
+                let x = left + (i % metrics.width) as i32;
+                let y = top + (i / metrics.width) as i32;
+                self.add(x + 1, y + 2, 2, a * 0.96);
+                self.add(x, y, usize::from(gold), a);
+            }
+            x += metrics.advance_width;
+            prior = Some(c);
+        }
+    }
+}
+fn length(font: &Font, row: &str, size: f32) -> f32 {
+    let mut prior = None;
+    row.chars()
+        .map(|c| {
+            let kern = prior
+                .and_then(|p| font.horizontal_kern(p, c, size))
+                .unwrap_or(0.);
+            prior = Some(c);
+            kern + font.metrics(c, size).advance_width
+        })
+        .sum()
+}
+
+fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> {
+    if width < 270 || height < 170 {
+        return None;
+    }
+    let alone;
+    let rows = match text {
+        Text::Hidden | Text::Message("") => return None,
+        Text::Help => HELP,
+        Text::Message(row) => {
+            alone = [row];
+            &alone
+        }
+    };
+    let maximum = rows.iter().map(|s| length(font, s, 1.)).fold(0., f32::max);
+    let labels = rows.len() as f32;
+    let full = (height as f32 / 38.).clamp(18., 38.);
+    let size = full
+        .min((width as usize).min(WIDTH) as f32 / (maximum + 7.))
+        .min((height as usize).min(HEIGHT) as f32 / (labels * 1.36 + 2.));
+    let w = (((maximum + 6.8) * size).ceil() as usize)
+        .min(WIDTH)
+        .min(width as usize);
+    let h = (((labels * 1.36 + 1.56) * size).ceil() as usize)
+        .min(HEIGHT)
+        .min(height as usize);
+    let mut strip = Strip {
+        pixels: vec![[0; 4]; WIDTH * HEIGHT],
+        w,
+        h,
+    };
+    let fade = |x: f32| {
+        let t = x.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    for y in 0..h {
+        let fy = fade(y.min(h - 1 - y) as f32 / (size * 1.12));
+        for x in 0..w {
+            let fx = fade(x.min(w - 1 - x) as f32 / (size * 3.32));
+            strip.pixels[y * w + x][2] = (fy * fx * 190.) as u8;
+        }
+    }
+    let body = font.horizontal_line_metrics(size)?;
+    let baseline = (h as f32 - (labels - 1.) * size * 1.36 + body.ascent + body.descent) * 0.5;
+    for (index, line) in rows.iter().enumerate() {
+        let accent = text == Text::Help && index == 0;
+        strip.line(
+            font,
+            line,
+            if accent { size * 1.15 } else { size },
+            baseline + index as f32 * size * 1.36,
+            accent,
+        );
+    }
+    Some(strip)
+}
+
+impl Legend {
+    pub fn update(
+        &mut self,
+        text: Text,
+        alpha: f32,
+        output: [u32; 2],
+        buffer: &Buffer,
+    ) -> Result<()> {
+        if self.previous != text {
+            self.previous = text;
+            self.rect = UVec4::ZERO;
+            if text != Text::Hidden
+                && let Some(font) = face()
+                && let Some(strip) = compose(font, text, output)
+            {
+                buffer.write(&strip.pixels)?;
+                let top = output[1].saturating_sub(strip.h as u32 + output[1] / 19);
+                self.rect = UVec4::new(strip.w as u32, strip.h as u32, top, 0);
+            }
+        }
+        self.rect.w = if self.rect.x == 0 {
+            0
+        } else {
+            (alpha.clamp(0., 1.) * 255.).round() as u32
+        };
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cues_fit_changed_display_extents() {
+        let Some(font) = face() else { return };
+        for size in [
+            [270, 170],
+            [800, 600],
+            [1600, 900],
+            [3840, 2160],
+            [5120, 1440],
+        ] {
+            for cue in [Text::Help, Text::Message("X   Lift the dough trough")] {
+                let s = compose(font, cue, size).unwrap();
+                assert!(s.w <= size[0] as usize && s.h <= size[1] as usize);
+                assert_eq!(s.pixels.len() as u64 * 4, BYTES);
+                assert!(s.pixels[..s.w * s.h].iter().any(|p| p[0] > 48));
+                assert!(s.pixels[s.w * s.h..].iter().all(|v| *v == [0; 4]));
+            }
+        }
+        assert!(compose(font, Text::Hidden, [1600, 900]).is_none());
+    }
+}

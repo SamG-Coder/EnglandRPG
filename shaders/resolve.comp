@@ -1,5 +1,6 @@
 #version 460
 #include "frame.glsl"
+#include "legend.glsl"
 #include "hearth.glsl"
 
 // Resolve changes only what reaches the display. Reference mode optionally
@@ -52,5 +53,6 @@ void main() {
     vec3 c=max(vec3(0),display*frame.view.x);
     if(frame.view.y>0.)c=c/(1.+c);
     vec3 outc=mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
+    outc=legendAt(xy,frame.film.x,outc);
     encoded[i]=packUnorm4x8(vec4(frame.config.w!=0?outc.bgr:outc,1.));
 }

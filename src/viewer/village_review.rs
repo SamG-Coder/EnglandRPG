@@ -56,6 +56,7 @@ impl Live {
         // At 60 Hz the trough takes 95 frames to leave its board.
         for (end, key, name) in [
             (24, K::Digit1, "lane"),
+            (25, K::F1, "help"),
             (46, K::F6, "antialias"),
             (66, K::F6, "native"),
             (86, K::F6, "quality"),

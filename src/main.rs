@@ -4,6 +4,7 @@ mod combined;
 mod dlss;
 mod footing;
 mod gpu;
+mod legend;
 mod motion;
 mod present;
 mod renderer;
@@ -48,7 +49,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
-Tab toggles mouse look, wheel zoom, F6 Quality/DLAA/native, F11 fullscreen, R reset.
+Tab toggles mouse look, wheel zoom, F1 controls, F6 Quality/DLAA/native, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
 8 garden, 9 north house, 0 east house, F7 North Manor barn when present.
 X at the board to lift the trough or set it down at the oven.
