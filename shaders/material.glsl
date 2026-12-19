@@ -108,7 +108,7 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     if(reversed)n=-n;
     bool sheet=a.tex.z>=0. && a.tex.w>0.;
     bool groove=a.tex.z>=0. && objects[h.objectID].flags.x!=0u;
-    bool sloped=a.tex.w==0. && a.tint.w<.5 && a.tex.z!=-2. && !groove;
+    bool sloped=a.tex.w<=0. && a.tint.w<.5 && a.tex.z!=-2. && !groove;
     // Keep the slope frame independent of the camera. Extremely steep
     // interpolated normals settle smoothly onto the geometric surface.
     if(groove || sloped) {
@@ -122,9 +122,10 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         Footprint fp=footprint(uv);
-        rho=min(vec3(1.),rho*samplePlane(fp,0u,true).rgb);
-        roughness*=samplePlane(fp,2u,false).g;
-        vec3 tn=samplePlane(fp,1u,false).rgb*2.-1.;
+        float cover=coverageWeight(h.b,a,b,c);
+        rho=min(vec3(1.),rho*sampleLayer(fp,0u,true,cover).rgb);
+        roughness*=sampleLayer(fp,2u,false,cover).g;
+        vec3 tn=sampleLayer(fp,1u,false,cover).rgb*2.-1.;
         // A thin sheet has the same physical slopes seen from either side.
         // Both UV axes stay fixed when the oriented base normal changes sign.
         if(reversed && a.tex.w>0.)tn.xy=-tn.xy;
@@ -154,7 +155,7 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
-    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),a.tex.w,groove,sloped);
+    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),max(0.,a.tex.w),groove,sloped);
 }
 
 mat3 basis(vec3 n) {

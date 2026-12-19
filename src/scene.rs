@@ -11,7 +11,7 @@ pub struct Vertex {
     pub position: Vec4, // w = roughness
     pub normal: Vec4,   // w = specular mixture weight
     pub color: Vec4,    // w = light membership
-    pub uv: Vec4,       // z = map offset or -1; -2 selects a dielectric with IOR in w
+    pub uv: Vec4,       // z = map offset, -1 plain, -2 dielectric. w in [-2,-1] blends opaque maps.
 }
 
 #[derive(Deserialize)]
@@ -156,15 +156,15 @@ impl Scene {
             return crate::tree::studio(crate::tree::load(path)?);
         }
         let desc: Header = serde_json::from_slice(&fs::read(path).context("read scene header")?)?;
-        let limit = if desc.site.is_some() {
-            (1 << 24) - 1
+        let (max_v, max_t) = if desc.site.is_some() {
+            (crate::site::VERTEX_BUDGET, crate::site::TRIANGLE_BUDGET)
         } else {
-            8_000_000
+            (8_000_000, 8_000_000)
         };
         ensure!(
             desc.version == 1
-                && (3..=limit).contains(&desc.vertices)
-                && (1..=limit).contains(&desc.triangles),
+                && (3..=max_v).contains(&desc.vertices)
+                && (1..=max_t).contains(&desc.triangles),
             "bad scene version or counts"
         );
         let path = path.with_extension("bin");
@@ -224,6 +224,7 @@ impl Scene {
                 vec![0]
             },
         };
+        drop(bytes);
         if let Some(site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
@@ -327,6 +328,7 @@ impl Scene {
                             && v.color.w == 0.
                     } else {
                         (0.0..=1.0).contains(&v.uv.w)
+                            || (v.uv.z >= 0. && (-2.0..=-1.0).contains(&v.uv.w))
                     },
                 "bad vertex {v:?}"
             );
@@ -336,6 +338,14 @@ impl Scene {
                     v.uv.z >= 0. && v.uv.z.fract() == 0. && entries.contains(&offset),
                     "map offset"
                 );
+                if v.uv.w < 0. {
+                    let size = &self.maps[offset..offset + 2];
+                    let next = offset + 2 + 3 * size[0] as usize * size[1] as usize;
+                    ensure!(
+                        entries.contains(&next) && &self.maps[next..next + 2] == size,
+                        "expected matching second material"
+                    );
+                }
             }
         }
         // A light hit and a sampled point must describe the same rectangle.
@@ -353,7 +363,9 @@ impl Scene {
             for &i in tri {
                 let b = self.vertices[i as usize];
                 ensure!(
-                    a.color.w == b.color.w && a.uv.z == b.uv.z && a.uv.w == b.uv.w,
+                    a.color.w == b.color.w
+                        && a.uv.z == b.uv.z
+                        && (a.uv.w == b.uv.w || (a.uv.w < 0. && b.uv.w < 0.)),
                     "mixed triangle material"
                 );
                 if a.color.w == 1. {
@@ -393,6 +405,29 @@ mod tests {
         padded[10] = 0;
         padded.insert(5, 0);
         assert!(map_entries(&padded).is_err());
+    }
+
+    #[test]
+    fn paired_ground_maps_must_match_and_cannot_mix_with_leaf_vertices() {
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        s.maps = vec![1, 1, 2, 3, 4, 1, 1, 5, 6, 7];
+        let ids = s.indices[0..6].to_vec();
+        for &i in &ids {
+            s.vertices[i as usize].uv.z = 0.;
+            s.vertices[i as usize].uv.w = -1.25;
+        }
+        let i = ids[0] as usize;
+        s.vertices[i].uv.w = -2.;
+        s.validate().unwrap();
+        for forbidden in [0., 0.26, -2.1, -0.9] {
+            s.vertices[i].uv.w = forbidden;
+            assert!(s.validate().is_err());
+        }
+        s.vertices[i].uv.w = -1.;
+        s.maps.truncate(5);
+        assert!(s.validate().is_err());
+        s.maps.extend([1, 2, 5, 6, 7, 8, 9, 10]);
+        assert!(s.validate().is_err());
     }
 
     #[test]

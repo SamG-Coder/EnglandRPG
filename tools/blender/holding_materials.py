@@ -74,6 +74,8 @@ def pack(path, data, registered):
         raise ValueError('invalid native material export')
     materials = dict(registered)
     materials['ground'] = dict(address=0,metres=[soil.PERIOD]*2)
+    if data.pop('sward',False):
+        materials['sward'] = dict(address=2+3*soil.SIZE**2,metres=[soil.PERIOD]*2)
     with maps.open('ab') as out:
         for name,span in ranges.items():
             if name!='Emitter' and np.any(v[span,14]<0.):

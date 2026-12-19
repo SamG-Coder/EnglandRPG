@@ -380,10 +380,6 @@ impl World {
         let mut bottom = Vec::with_capacity(s.parts.len());
         let mut poses = Vec::with_capacity(s.parts.len());
         for part in &s.parts {
-            ensure!(
-                part.first < 1 << 24,
-                "triangle offset exceeds instance custom index"
-            );
             let moves = part.kind == Kind::Foliage;
             ensure!(
                 rigid(part.placement) && (moves || part.placement == Mat4::IDENTITY),
@@ -407,7 +403,9 @@ impl World {
             )?;
             poses.push(Instance {
                 rows: rows(part.placement),
-                triangle_and_mask: part.first | 0xff00_0000,
+                // Reserve the last custom index for full-width offsets
+                // stored with the instance transform (visibility.glsl).
+                triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
                 sbt_and_flags: 0,
                 blas: b.address(),
             });

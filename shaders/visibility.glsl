@@ -27,13 +27,31 @@ vec4 samplePlane(Footprint fp,uint layer,bool colour) {
     return mix(mix(fetchMap(k.x,colour),fetchMap(k.y,colour),fp.f.x),
                mix(fetchMap(k.z,colour),fetchMap(k.w,colour),fp.f.x),fp.f.y);
 }
+// Two opaque tiles with identical texel grids can share a tangent basis.
+// Negative w is separate from positive sheet transmission and is only
+// interpreted on mapped triangles. Offsets are in uint words.
+vec4 sampleLayer(Footprint fp,uint plane,bool colour,float cover) {
+    if(cover<=0.)return samplePlane(fp,plane,colour);
+    Footprint grass=fp;
+    grass.taps+=2u+3u*fp.stride;
+    vec4 top=samplePlane(grass,plane,colour);
+    if(cover>=1.)return top;
+    return mix(samplePlane(fp,plane,colour),top,cover);
+}
+float coverageWeight(vec3 b,Vertex a,Vertex v,Vertex w) {
+    return a.tex.w<0.?clamp(-1.-dot(b,vec3(a.tex.w,v.tex.w,w.tex.w)),0.,1.):0.;
+}
 bool covered(int tri,vec3 b) {
     vec4 uv=verts[corner(tri,0)].tex;
-    if(uv.z<0. || uv.w==0.)return true;
+    if(uv.z<0. || uv.w<=0.)return true;
     uv.xy=b.x*uv.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
+int triangleBase(int custom,int instance) {
+    if(custom!=0xffffff)return custom;
+    return int(objects[instance].flags.z>>1u);
+}
 bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,int skip,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
     rayQueryEXT q;
@@ -42,14 +60,16 @@ bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,int skip,out Hit hit
     rayQueryInitializeEXT(q,world,flags,0xff,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
-            int tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,false)+
+            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),
+                                 rayQueryGetIntersectionInstanceIdEXT(q,false))+
                     rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
             vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
             if(tri!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
-    hit.tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)+
+    hit.tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),
+                         rayQueryGetIntersectionInstanceIdEXT(q,true))+
             rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
     if(!shadow){
         hit.t=rayQueryGetIntersectionTEXT(q,true);
@@ -84,7 +104,7 @@ bool occluded(vec3 p,vec3 wi,float r,int source) {
 // Only the preview uses the spare albedo channel as a chart guide.
 // Pack in [1,2] so the float remains normal throughout half conversion.
 vec2 chart(Hit h,Vertex a) {
-    if(a.tex.z<0. || a.tex.w!=0.)return vec2(0.);
+    if(a.tex.z<0. || a.tex.w>0.)return vec2(0.);
     vec2 uv=h.b.x*a.tex.xy+h.b.y*verts[corner(h.tri,1)].tex.xy+h.b.z*verts[corner(h.tri,2)].tex.xy;
     return 1.+clamp(uv,0.,1.);
 }

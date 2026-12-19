@@ -296,7 +296,7 @@ void main() {
                     vec3 ray=probeRay(xy,panelProbe(k));
                     Hit h;
                     if(trace(frame.eye.xyz,ray,10000.,false,h)) {
-                        if(objects[h.objectID].flags.z!=0u) {
+                        if((objects[h.objectID].flags.z&1u)!=0u) {
                             if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
                         } else if(refine && k<pairs && (verts[corner(h.tri,0)].tex.w>0. ||
                                   (openLeaf && objects[h.objectID].flags.x!=0u))) {

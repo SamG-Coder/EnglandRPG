@@ -407,7 +407,7 @@ impl Renderer {
                 flags: UVec4::new(
                     (p.kind == Kind::Foliage) as u32,
                     prefix,
-                    (p.kind == Kind::Emitter) as u32,
+                    (p.first << 1) | (p.kind == Kind::Emitter) as u32,
                     (p.kind == Kind::Rigid) as u32,
                 ),
             })

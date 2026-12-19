@@ -10,6 +10,11 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::Deserialize;
 use std::path::Path;
 
+// Limit each buffer independently. The vertex buffer must stay within
+// a signed 2 GiB storage range, even with all planted meshes loaded.
+pub const VERTEX_BUDGET: usize = 24_000_000;
+pub const TRIANGLE_BUDGET: usize = 40_000_000;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Site {
@@ -83,8 +88,8 @@ impl Site {
             let mut source = tree::load(&name)
                 .with_context(|| format!("opening planted tree {}", name.display()))?;
             ensure!(
-                scene.vertices.len() + source.vertices.len() < (1 << 24)
-                    && (scene.indices.len() + source.indices.len()) / 3 < (1 << 24),
+                scene.vertices.len() + source.vertices.len() <= VERTEX_BUDGET
+                    && (scene.indices.len() + source.indices.len()) / 3 <= TRIANGLE_BUDGET,
                 "site exceeds native geometry budget"
             );
             // Keep foliage in the local rest frame for the wind solver.

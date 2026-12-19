@@ -274,6 +274,8 @@ def pack(path,data,charts,registered=None):
     for kind in SPEC:
         if kind not in family:
             continue
+        if cursor>=2**24:
+            cursor=(cursor+15)//16*16
         if int(np.float32(cursor))!=cursor:
             raise ValueError("inexact shader address")
         width,height,_,_,_,gain=SPEC[kind]
@@ -293,6 +295,7 @@ def pack(path,data,charts,registered=None):
                 raise ValueError("building colour out of range")
     with target.open('ab' if offset else 'wb') as f:
         for cursor,head,planes,_,_ in materials.values():
+            f.write(bytes(cursor*4-f.tell()))
             f.write(head)
             f.write(planes)
     for kind,entries in family.items():

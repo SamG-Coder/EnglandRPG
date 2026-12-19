@@ -89,7 +89,7 @@ vec3 sampleAt(uvec2 xy,int center,vec2 sub) {
     if(a.tex.z>=0.) {
         vec4 uv=a.tex;
         uv.xy=h.b.x*uv.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
-        pigment=min(vec3(1.),pigment*samplePlane(footprint(uv),0u,true).rgb);
+        pigment=min(vec3(1.),pigment*sampleLayer(footprint(uv),0u,true,coverageWeight(h.b,a,b,c)).rgb);
     }
     vec3 ratio=clamp((pigment+.015)/(albedo[j].rgb+.015),vec3(.33),vec3(3.));
     vec3 sheen=min(result,glossy[j].rgb);

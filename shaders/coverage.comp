@@ -434,7 +434,7 @@ void main() {
                 vec3 dir=probeRay(xy,sub);
                 Hit h;
                 if(trace(frame.eye.xyz,dir,10000.,false,h)) {
-                    bool panel=objects[h.objectID].flags.z!=0u;
+                    bool panel=(objects[h.objectID].flags.z&1u)!=0u;
                     if(adaptive && panel!=((tag&LAMP)!=0u))mixed=true;
                     if(panel) {
                         if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),dir)<0.) {
