@@ -459,7 +459,7 @@ impl Live {
             let view = if r.settings.temporal {
                 [
                     "reconstructed",
-                    "one path",
+                    "raw camera sample",
                     "spatial",
                     "age",
                     "motion",

@@ -15,7 +15,23 @@ layout(std430,set=0,binding=15) buffer Current { History records[]; };
 layout(std430,set=0,binding=16) buffer First { Signal ping[]; };
 layout(std430,set=0,binding=17) buffer Second { Signal pong[]; };
 
-vec3 demod(uint i) {return max(albedo[i].rgb,vec3(.025));}
+// A bark pigment can be darker than the general reconstruction floor.
+// Use its own safe denominator both here and when evaluating wood probes.
+const float BARK_FLOOR=.005;
+// For broad illumination reflected by the outer wall, separate a
+// bounded projected hemisphere factor from the measured irradiance.
+// It cancels on a patch with uniform normals. The light still comes
+// entirely from this frame's path estimates and valid history.
+float barkFacing(vec3 n) {
+    if(frame.proposal.z<=0.)return 1.;
+    vec3 axis=normalize(cross(frame.lightU.xyz,frame.lightV.xyz));
+    return 1.+1.*max(0.,dot(n,axis));
+}
+vec3 demod(uint i) {
+    uint tag=hitInfo[i].z;
+    bool bark=tag!=0u && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    return max(albedo[i].rgb,vec3(bark?BARK_FLOOR:.025));
+}
 vec3 directBase(uint i){
     return albedo[i].rgb * (frame.emission.rgb/max(1.e-20,luma(frame.emission.rgb)));
 }

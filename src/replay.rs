@@ -314,7 +314,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
             "primary_camera_samples":1,
             "bark_branches":if nee >= 4 {4} else {1},
             "leaf_branches":if nee >= 16 {2} else {1},
-            "return_guide_probability_when_available":0.75,
+            "default_return_guide_probability_when_available":0.75,
+            "leaf_return_guide_probability_with_panel_proposal":0.5,
+            "leaf_conditional_vndf_probability_with_panel_proposal":0.375,
             "leaf_panel_vndf_probability_when_available":0.5,
             "light_budget_split_levels":[0,1]
         });

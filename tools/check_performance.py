@@ -235,9 +235,12 @@ def grade(root):
 def display(data):
     s, c = data["settings"], data["manifest"]
     print(f"{s['device']} driver {s['driver_raw']}, {s['width']}x{s['height']}, "
-          f"{'temporal' if s['temporal'] else 'raw'}, {s['samples']} path(s)/px, "
+          f"{'temporal' if s['temporal'] else 'raw'}, {s['samples']} camera sample(s)/px, "
           f"opacity level {s['as'].get('opacity_level', 0)}, "
           f"{s['warmup']} warm + 3 x {c['frames']} timed frames")
+    if tree := s.get("tree_sampling"):
+        print(f"Tree continuations per camera hit  bark {tree['bark_branches']}  "
+              f"leaf {tree['leaf_branches']}")
     print("               GPU ms p50/p95/p99     stage p95 ms AS/trace/filter/display"
           "   host/wait p95    misses >16.7/>33.3")
     for name, run in (*data["runs"].items(), ("pooled", data["pooled"])):

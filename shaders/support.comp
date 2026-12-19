@@ -214,7 +214,7 @@ void main() {
             float pitch=detail.y;
             float target=min(min(1024.,budget),max(128.,5120000.*pitch*pitch));
             blend=smoothstep(.0012,.0019,pitch)*smoothstep(16.,96.,target);
-            uint pairs=pitch>.005?min(256u,1048576u/jobs):0u;
+            uint pairs=pitch>.005?min(1024u,3145728u/jobs):0u;
             if(blend>0.) {
                 n=min(4194304u/jobs,uint(target));
                 for(uint k=lane;k<n;k+=64u) {
@@ -270,14 +270,26 @@ void main() {
                 vec3 fixedPart=mean[i].rgb*settled;
                 vec3 shade=max(vec3(0.),result-before*emitter-fixedPart);
                 if(refine && coats.w>0.) {
-                    vec3 fresh=glossy[i].rgb+(1.-settled)*glossy[i].w*coats.rgb/coats.w;
-                    float amount=blend*smoothstep(.005,.007,detail.y)*coats.w/(coats.w+24.);
+                    uint mask=uint(glossy[i].w);
+                    uint blades=mask&127u;
+                    uint wood=(mask>>7u)&127u;
+                    uint count=1u<<((mask>>20u)&7u);
+                    vec3 connections=float(blades)*coats.rgb/coats.w;
+                    if(wood!=0u) {
+                        uint pattern=(mask>>23u)!=0u?32u:count;
+                        vec3 ray=probeRay(xy,probePosition((mask>>14u)&63u,pattern));
+                        Hit h;
+                        if(trace(frame.eye.xyz,ray,10000.,false,h))
+                            connections+=float(wood)*directAt(h,ray,vec2(0.));
+                    }
+                    vec3 fresh=glossy[i].rgb+(1.-settled)*connections/float(count);
+                    float amount=blend*smoothstep(.005,.007,detail.y)*coats.w/(coats.w+10.);
                     shade=mix(shade,fresh,amount);
                 }
                 result=shade*ratio+after*emitter+fixedPart;
             }
             finalImage[i].rgb=result;
-            counts[i].w+=uint(traced)+rays.y;
+            counts[i].w+=uint(traced)+rays.x+rays.y;
         } else if(lane==0u && enabled) {
             vec4 sum=vec4(0.);
             for(uint group=0u;group<2u;group++) {

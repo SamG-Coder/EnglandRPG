@@ -33,6 +33,19 @@ Panel panelBounds(vec3 p,vec3 normal) {
     if(fraction<1.e-5 || fraction>=.9999)return all;
     return Panel(vec4(low,high),frame.proposal.z,frame.proposal.z/fraction);
 }
+// Project the receiver's positive geometric half-space onto the panel.
+// At a fixed u the best height over v is h + q.x*u + abs(q.y).
+// Apply the same bound on v. Keep a uniform component in the mixture.
+Panel frontBounds(vec3 p,vec3 ng,Panel all) {
+    vec2 q=vec2(dot(frame.lightU.xyz,ng),dot(frame.lightV.xyz,ng));
+    float h=dot(frame.lightCenter.xyz-p,ng);
+    vec2 b=clamp((h+abs(q.yx))/max(abs(q),vec2(1.e-6)),-1.,1.);
+    vec2 lo=mix(vec2(-1.),-b,greaterThan(q,vec2(1.e-6)));
+    vec2 hi=mix(vec2( 1.), b,lessThan(q,vec2(-1.e-6)));
+    float area=.25*(hi.x-lo.x)*(hi.y-lo.y);
+    if(area<1.e-5 || area>=.9999)return all;
+    return Panel(vec4(lo,hi),frame.proposal.z,frame.proposal.z/area);
+}
 // Ratio of proposal area density to uniform density. The very same function
 // weights direct lighting and a BSDF-sampled direction that hits the panel.
 float densityScale(Panel p,vec2 xy) {

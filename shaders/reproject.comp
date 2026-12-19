@@ -132,7 +132,10 @@ void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
     float x=raw.w/max(luma(b),1.e-15);
     direct=vec2(x,x*x);
     spec=measured(glossy[i].rgb);
-    indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/demod(i));
+    uint tag=hitInfo[i].z;
+    bool wood=(tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    float facing=wood?barkFacing(guide[i].xyz):1.;
+    indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/(demod(i)*facing));
 }
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;

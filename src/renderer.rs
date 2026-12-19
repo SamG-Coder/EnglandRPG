@@ -66,7 +66,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 9],
+    pipes: [vk::Pipeline; 11],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -82,7 +82,7 @@ impl Drop for Programs {
     }
 }
 impl Programs {
-    fn new(g: &Rc<Gpu>) -> Result<Self> {
+    fn new(g: &Rc<Gpu>, temporal: bool, has_glass: bool) -> Result<Self> {
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -111,7 +111,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 9],
+                pipes: [vk::Pipeline::null(); 11],
             };
             let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
@@ -129,12 +129,7 @@ impl Programs {
                 )?,
             );
             out.layout = d.create_pipeline_layout(
-                &vk::PipelineLayoutCreateInfo::default()
-                    .set_layouts(&[dsl])
-                    .push_constant_ranges(&[vk::PushConstantRange::default()
-                        .stage_flags(vk::ShaderStageFlags::COMPUTE)
-                        .offset(0)
-                        .size(4)]),
+                &vk::PipelineLayoutCreateInfo::default().set_layouts(&[dsl]),
                 None,
             )?;
             for (i, code) in [
@@ -147,6 +142,8 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/support.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/glass_aa.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/counters.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -156,10 +153,27 @@ impl Programs {
                     &vk::ShaderModuleCreateInfo::default().code(&spv),
                     None,
                 )?;
-                let stage = vk::PipelineShaderStageCreateInfo::default()
+                let profile = match i {
+                    0 => u32::from(temporal) | (u32::from(has_glass) << 1),
+                    3 => 0u32,
+                    9 => 1u32,
+                    10 => 2u32,
+                    _ => u32::MAX,
+                };
+                let map = [vk::SpecializationMapEntry::default()
+                    .constant_id(0)
+                    .offset(0)
+                    .size(size_of::<u32>())];
+                let info = vk::SpecializationInfo::default()
+                    .map_entries(&map)
+                    .data(bytemuck::bytes_of(&profile));
+                let mut stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
                     .module(m)
                     .name(c"main");
+                if profile != u32::MAX {
+                    stage = stage.specialization_info(&info);
+                }
                 let result = d.create_compute_pipelines(
                     vk::PipelineCache::null(),
                     &[vk::ComputePipelineCreateInfo::default()
@@ -361,7 +375,8 @@ impl Renderer {
             level,
             settings.temporal && settings.coverage > 0,
         )?;
-        let programs = Programs::new(g)?;
+        let has_glass = s.vertices.iter().any(|v| v.uv.z == -2.);
+        let programs = Programs::new(g, settings.temporal, has_glass)?;
         let film = Film::new(g, w, h, settings.temporal)?;
         let pose = s.pose(Time::default())?;
         let objects = s
@@ -405,7 +420,7 @@ impl Renderer {
             filter_ms: None,
             frame_index: 0,
             valid: false,
-            has_glass: s.vertices.iter().any(|v| v.uv.z == -2.),
+            has_glass,
             last_power: 0.,
             portal: s.portal,
             reflector: reflector_bounds(s),
@@ -594,23 +609,20 @@ impl Renderer {
                 filter(0, 5);
             }
             filter(1, 2);
-            for step in 0u32..3 {
-                unsafe {
-                    d.cmd_push_constants(
-                        cmd,
-                        p.layout,
-                        vk::ShaderStageFlags::COMPUTE,
-                        0,
-                        bytemuck::bytes_of(&step),
-                    )
-                };
-                filter(2 + step as usize, 3);
-            }
-            if s.coverage > 0 {
-                filter(5, 4);
-                filter(6, 6);
-                if self.has_glass {
-                    filter(7, 7);
+            // A stationary inspection has faded all the way to the raw
+            // mean. Keep advancing the histories so the next step is live.
+            // Offline capture and component views still need finalImage.
+            let inspecting = surface.is_some() && self.samples >= 768 && s.debug_view == 0;
+            if !inspecting {
+                filter(2, 3);
+                filter(3, 9);
+                filter(4, 10);
+                if s.coverage > 0 {
+                    filter(5, 4);
+                    filter(6, 6);
+                    if self.has_glass {
+                        filter(7, 7);
+                    }
                 }
             }
             if !profiling {
