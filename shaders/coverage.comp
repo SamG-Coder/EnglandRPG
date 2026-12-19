@@ -1,0 +1,87 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "reconstruction.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+
+// Reconstruct the pixel footprint after the lighting filter. Visibility
+// samples use actual triangles (including alpha cutouts) rather than blurring
+// across an unknown edge. Only the centre path evaluates radiance.
+vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
+    uint id=uint(h.objectID+1);
+    uint i=indexOf(xy);
+    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<.012*h.t)
+        return pong[i].diffuse.rgb;
+    Vertex a=verts[corner(h.tri,0)];
+    if(a.tint.w>.5) {
+        vec3 normal=cross(frame.lightU.xyz,frame.lightV.xyz);
+        return dot(normal,ray)<0.?frame.emission.rgb:vec3(0.);
+    }
+    // The relevant radiance belongs to the nearest matching hit in this
+    // frame. Favour the correct side of a depth step within a single mesh.
+    float best=1.e9;
+    uint selected=i;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 p=ivec2(xy)+ivec2(x,y);
+        if(!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        if((hitInfo[j].z&65535u)!=id)continue;
+        vec2 d=vec2(x,y)+frame.jitter.xy-sub;
+        float dz=(guide[j].w-h.t)/h.t;
+        float score=dot(d,d)+2.e4*dz*dz;
+        if(score<best){selected=j;best=score;}
+    }
+    return pong[selected].diffuse.rgb;
+}
+void main() {
+    uvec2 xy=gl_GlobalInvocationID.xy;
+    if(any(greaterThanEqual(xy,frame.film.xy)))return;
+    uint i=indexOf(xy);
+    vec4 center=pong[i].diffuse;
+    uint tag=hitInfo[i].z;
+    float depth=guide[i].w;
+    uint nearby=tag;
+    bool edge=false;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        if(x==0 && y==0)continue;
+        ivec2 p=ivec2(xy)+ivec2(x,y);
+        if(!inBounds(p))continue;
+        uint j=indexOf(uvec2(p));
+        uint neighbor=hitInfo[j].z;
+        edge=edge || neighbor!=tag || abs(guide[j].w-depth)>.035*depth;
+        nearby|=neighbor;
+    }
+    float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
+    vec3 result=center.rgb;
+    if(settled<1. && edge) {
+        rays=uvec4(0);
+        uint count=uint(frame.view.z);
+        if((nearby&LAMP)!=0u)count=max(16u,count);
+        if((nearby&LEAF)!=0u && count<=4u)count=2u;
+        uint stride=count>=16u?7u:3u;
+        uint shift=count>=4u?count/4u:0u;
+        result=vec3(0.);
+        for(uint k=0u;k<count;k++) {
+            vec2 sub=(vec2(k,(stride*k+shift)%count)+.5)/float(count);
+            vec2 uv=2.*(vec2(xy)+sub)/vec2(frame.film.xy)-1.;
+            vec3 dir=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+            Hit h;
+            if(trace(frame.eye.xyz,dir,10000.,false,h))
+                result+=atSurface(xy,sub,h,dir);
+        }
+        result/=float(count);
+        counts[i].w+=rays.x;
+    } else if(tag!=0u && !passthrough(tag) && settled<1.) {
+        // Return the jittered sample lattice to the centre of the film. At
+        // these pixels every neighbour has the same continuous primary hit.
+        vec2 pos=clamp(vec2(xy)+.5-frame.jitter.xy,vec2(0.),vec2(frame.film.xy)-1.);
+        uvec2 a=uvec2(pos);
+        uvec2 b=min(a+1u,frame.film.xy-1u);
+        vec2 t=fract(pos);
+        result=mix(mix(pong[indexOf(a)].diffuse.rgb,pong[indexOf(uvec2(b.x,a.y))].diffuse.rgb,t.x),
+                   mix(pong[indexOf(uvec2(a.x,b.y))].diffuse.rgb,pong[indexOf(b)].diffuse.rgb,t.x),t.y);
+    }
+    finalImage[i]=vec4(mix(result,mean[i].rgb,settled),center.w);
+}

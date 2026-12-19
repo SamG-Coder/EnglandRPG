@@ -4,7 +4,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 lightCenter, lightU, lightV, emission;
     uvec4 film;     // width, height, samples so far, new samples
     uvec4 config;   // depth, seed, filter, BGRA
-    vec4 view;      // scene-linear multiplier, display curve, unused
+    vec4 view;      // scene-linear multiplier, display curve, edge coverage, unused
     vec4 oldEye, oldForward, oldRight, oldUp;
     uvec4 mode;     // movement, valid history, frame index, debug display
     vec4 jitter;    // [0,1) camera offset, current xy and previous zw
@@ -15,7 +15,7 @@ layout(std140,set=0,binding=0) uniform Frame {
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
 layout(std430,set=0,binding=7) buffer RadianceGuide { vec4 albedo[]; };
-layout(std430,set=0,binding=8) buffer Rays { uvec2 counts[]; };
+layout(std430,set=0,binding=8) buffer Rays { uvec4 counts[]; };
 layout(std430,set=0,binding=9) buffer Output { uint encoded[]; };
 layout(std430,set=0,binding=12) buffer HitBuffer { uvec4 hitInfo[]; };
 layout(std430,set=0,binding=13) buffer GlossBuffer { vec4 glossy[]; };

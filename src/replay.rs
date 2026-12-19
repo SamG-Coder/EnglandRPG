@@ -165,8 +165,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     }
     r.reset_history();
     let begin = Instant::now();
-    let mut path_count = 0;
-    let mut shadow_count = 0;
+    let mut ray_totals = [0u64; 4];
     for (index, step) in steps.iter().enumerate() {
         let now = Instant::now();
         if step.cut {
@@ -205,8 +204,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
                 "bad raw radiance at {index}"
             );
             rays = Some(c.counts);
-            path_count += c.counts[0];
-            shadow_count += c.counts[1];
+            for (sum, n) in ray_totals.iter_mut().zip(c.counts) {
+                *sum += n;
+            }
             if record != Record::Timing {
                 let mut stream = new_file(dir, &format!("{index:05}.bin"))?;
                 stream.write_all(bytemuck::cast_slice(&c.rgb))?;
@@ -231,7 +231,9 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "exposure":o.settings.exposure,"reinhard":o.settings.reinhard,"rebuild":o.settings.rebuild,
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
         "as":r.world.report,"memory":g.memory_stats(),
-        "ray_totals_for_captured_frames":[path_count,shadow_count],
+        "coverage": if play {o.settings.coverage} else {0},
+        "ray_order":["path","shadow","reflection_guide","coverage"],
+        "ray_totals_for_captured_frames":ray_totals,
         "stage_order":["update","trace","reconstruct","display","gpu_total","host_including_wait"],
         "stats":stages.iter().map(|v|stats(v)).collect::<Vec<_>>(),
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),

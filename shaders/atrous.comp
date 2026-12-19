@@ -15,8 +15,13 @@ void storeSignal(uint i, Signal s, float age){
                     demod(i)*s.diffuse.rgb+s.specular.rgb+directBase(i)*s.direct.x;
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
-        float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
-        finalImage[i]=vec4(mix(result,mean[i].rgb,settled),age);
+        if(frame.view.z>0.) {
+            // Last level reads ping. Reuse pong as the input to coverage.
+            pong[i].diffuse=vec4(result,age);
+        } else {
+            float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
+            finalImage[i]=vec4(mix(result,mean[i].rgb,settled),age);
+        }
     }
 }
 void main() {

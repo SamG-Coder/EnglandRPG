@@ -3,11 +3,6 @@
 #include "frame.glsl"
 #include "dielectric.glsl"
 
-layout(set=0,binding=1) uniform accelerationStructureEXT world;
-struct Vertex { vec4 p, n, tint, tex; };
-layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
-layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
-layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
 struct Transform {mat4 current; mat4 previous; uvec4 flags;};
 layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
@@ -15,7 +10,8 @@ const float PI=3.14159265359;
 const float EPS=0.000025; // metre-scale trials only
 #include "lighting.glsl"
 uint state;
-uvec2 rays;
+uvec4 rays;
+#include "visibility.glsl"
 uint scramble(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
     return x^(x>>16);
@@ -46,60 +42,6 @@ float rand() {
 vec2 random2(){float a=rand(); return vec2(a,rand());}
 float sq(float x){return x*x;}
 float mis(float a,float b) {return 1./(1.+sq(b/max(a,1.e-24)));}
-vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
-uint corner(int tri,int k) {return indices[3*tri+k];}
-// TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
-// Filter colour in linear space. Preserve alpha and all material data as-is.
-struct Footprint { uvec4 taps; vec2 f; uint stride; };
-Footprint footprint(vec4 uv) {
-    uint off=uint(uv.z);
-    ivec2 size=ivec2(texels[off],texels[off+1]);
-    vec2 p=(uv.w>0.?clamp(uv.xy,0.,1.):fract(uv.xy))*vec2(size)-.5;
-    ivec4 xy=ivec4(floor(p).xyxy)+ivec4(0,0,1,1);
-    xy=uv.w>0.?clamp(xy,ivec4(0),size.xyxy-1):(xy+size.xyxy)%size.xyxy;
-    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
-}
-vec4 fetchMap(uint i,bool colour) {
-    vec4 t=unpackUnorm4x8(texels[i]);
-    if(colour)t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));
-    return t;
-}
-vec4 samplePlane(Footprint fp,uint layer,bool colour) {
-    uvec4 k=fp.taps+layer*fp.stride;
-    return mix(mix(fetchMap(k.x,colour),fetchMap(k.y,colour),fp.f.x),
-               mix(fetchMap(k.z,colour),fetchMap(k.w,colour),fp.f.x),fp.f.y);
-}
-bool covered(int tri,vec3 b) {
-    vec4 uv=verts[corner(tri,0)].tex;
-    if(uv.z<0. || uv.w==0.)return true;
-    uv.xy=b.x*uv.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
-    return samplePlane(footprint(uv),0u,false).w>=.43;
-}
-struct Hit { float t; int tri; int objectID; vec3 b; };
-bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
-    if(shadow)rays.y++;else rays.x++;
-    rayQueryEXT q;
-    uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
-    rayQueryInitializeEXT(q,world,flags,0xff,o,EPS,d,farT);
-    while(rayQueryProceedEXT(q)){
-        if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
-            int tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,false)+
-                    rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
-            vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(covered(tri,b))rayQueryConfirmIntersectionEXT(q);
-        }
-    }
-    if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
-    if(!shadow){
-        hit.t=rayQueryGetIntersectionTEXT(q,true);
-        hit.tri=rayQueryGetIntersectionInstanceCustomIndexEXT(q,true)+
-                rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
-        hit.objectID=rayQueryGetIntersectionInstanceIdEXT(q,true);
-        hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
-    }
-    return true;
-}
-
 struct Surface {vec3 n; vec3 ng; vec3 rho; float spec; float alpha; float transmit;};
 mat3 basis(vec3 n) {
     vec3 x=normalize(cross(abs(n.z)<.99?vec3(0,0,1):vec3(0,1,0),n));
@@ -187,7 +129,10 @@ vec2 previousMotion(uint i, vec3 ray) {
 // and does not consume random numbers. Curved mirrors use a tangent plane.
 uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughness){
     Hit other;
-    if(!trace(pos,reflect(d,n),10000.,false,other)) {
+    bool found=trace(pos,reflect(d,n),10000.,false,other);
+    rays.x--;
+    rays.z++;
+    if(!found) {
         return uvec4(0u,packHalf2x16(vec2(0.,-1.)),floatBitsToUint(10000.),0u);
     }
     vec3 object=previousWorld(other);
@@ -391,7 +336,7 @@ void main(){
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);
     vec4 sum=vec4(0);
-    rays=uvec2(0);
+    rays=uvec4(0);
     if(live())reflection[i]=uvec4(0);
     for(uint s=0;s<frame.film.w;s++){
         uint seq=live()?frame.mode.z:frame.film.z;

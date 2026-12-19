@@ -1,7 +1,14 @@
 use std::{env, path::PathBuf, process::Command};
 
 fn main() {
-    for name in ["trace", "resolve", "deform", "reproject", "atrous"] {
+    for name in [
+        "trace",
+        "resolve",
+        "deform",
+        "reproject",
+        "atrous",
+        "coverage",
+    ] {
         let src = format!("shaders/{name}.comp");
         println!("cargo:rerun-if-changed={src}");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
@@ -21,5 +28,6 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
     println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
     println!("cargo:rerun-if-changed=shaders/lighting.glsl");
+    println!("cargo:rerun-if-changed=shaders/visibility.glsl");
     println!("cargo:rerun-if-changed=shaders/reconstruction.glsl");
 }

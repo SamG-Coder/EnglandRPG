@@ -52,6 +52,7 @@ pub struct Settings {
     pub rebuild: bool,
     pub uniform: bool,
     pub nee: u32,
+    pub coverage: u32,
     pub temporal: bool,
     pub debug_view: u32,
 }
@@ -62,7 +63,7 @@ struct Programs {
     pool: vk::DescriptorPool,
     sets: [vk::DescriptorSet; 2],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 4],
+    pipes: [vk::Pipeline; 5],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -107,7 +108,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 2],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 4],
+                pipes: [vk::Pipeline::null(); 5],
             };
             let sizes = [(storage, 38), (accel, 2), (uniform, 2)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
@@ -138,6 +139,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/resolve.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/reproject.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -265,7 +267,7 @@ impl Film {
             mean: storage(16)?,
             guide: storage(16)?,
             albedo: storage(16)?,
-            rays: storage(8)?,
+            rays: storage(16)?,
             encoded: storage(4)?,
             hits: live(16)?,
             glossy: live(16)?,
@@ -302,7 +304,7 @@ pub struct Renderer {
 pub struct Capture {
     pub rgb: Vec<[f32; 4]>,
     pub pixels: Vec<[u8; 4]>,
-    pub counts: [u64; 2],
+    pub counts: [u64; 4],
     pub ms: f64,
 }
 impl Renderer {
@@ -444,7 +446,12 @@ impl Renderer {
             light,
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
-            view: Vec4::new(s.exposure.exp2(), s.reinhard as u32 as f32, 0., 0.),
+            view: Vec4::new(
+                s.exposure.exp2(),
+                s.reinhard as u32 as f32,
+                s.coverage as f32,
+                0.,
+            ),
             previous: self.loaded.camera.vectors(w, h),
             mode: UVec4::new(
                 s.temporal as u32,
@@ -534,6 +541,10 @@ impl Renderer {
                     )
                 };
                 dispatch(3);
+            }
+            if s.coverage > 0 {
+                separate();
+                dispatch(4);
             }
             self.q.stamp();
         }
@@ -640,7 +651,7 @@ impl Renderer {
         let n = u64::from(f.w) * u64::from(f.h);
         let readback = |k: u64| Buffer::new(&self.g, k * n, Usage::TRANSFER_DST, true);
         let rgb = readback(16)?;
-        let rays = readback(8)?;
+        let rays = readback(16)?;
         let png = readback(4)?;
         let cmd = self.q.begin()?;
         self.q.barrier(
@@ -660,10 +671,11 @@ impl Renderer {
         );
         self.q.stamp();
         let ms = self.q.finish(None)?[0];
-        let mut counts = [0u64; 2];
-        for [x, y] in rays.read::<[u32; 2]>()? {
-            counts[0] += u64::from(x);
-            counts[1] += u64::from(y);
+        let mut counts = [0u64; 4];
+        for value in rays.read::<[u32; 4]>()? {
+            for (total, n) in counts.iter_mut().zip(value) {
+                *total += u64::from(n);
+            }
         }
         Ok(Capture {
             rgb: rgb.read()?,

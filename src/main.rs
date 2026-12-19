@@ -26,7 +26,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
-  --phase 0..1 --wind SECONDS --rebuild --uniform --nee 1|2|4|8
+  --phase 0..1 --wind SECONDS --rebuild --uniform --nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|movie|analysis|reference --temporal
   --display final|raw|spatial|age|motion --legacy --animate --walk
   --filter --reinhard --validate --smoke-frames N
@@ -83,6 +83,7 @@ impl Options {
                 rebuild: false,
                 uniform: false,
                 nee: 1,
+                coverage: 4,
                 temporal: false,
                 debug_view: 0,
             },
@@ -159,6 +160,7 @@ impl Options {
                 "--rebuild" => s.settings.rebuild = true,
                 "--uniform" => s.settings.uniform = true,
                 "--nee" => s.settings.nee = next()?.parse()?,
+                "--coverage" => s.settings.coverage = next()?.parse()?,
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
                 "--filter" => s.settings.filter = true,
@@ -218,6 +220,7 @@ impl Options {
                 && (1..=8192).contains(&s.height)
                 && (1..=32).contains(&s.settings.depth)
                 && matches!(s.settings.nee, 1 | 2 | 4 | 8)
+                && matches!(s.settings.coverage, 0 | 2 | 4 | 8 | 16)
                 && (1..=8).contains(&s.batch)
                 && (1..=65536).contains(&s.samples)
                 && s.warmup <= 10000
