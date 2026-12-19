@@ -10,7 +10,8 @@ pub enum Kind {
     Static,
     Emitter,
     Rigid,
-    Carried,
+    /// A rigid instance posed by player interaction in the live world.
+    Interactive,
     Foliage,
 }
 
@@ -170,7 +171,7 @@ impl Scene {
                     .motion
                     .expect("validated rigid part")
                     .matrix(time.rigid),
-                Kind::Static | Kind::Foliage | Kind::Carried => part.placement,
+                Kind::Static | Kind::Foliage | Kind::Interactive => part.placement,
             })
             .collect();
         Ok(Pose {

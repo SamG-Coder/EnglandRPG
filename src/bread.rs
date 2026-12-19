@@ -56,7 +56,7 @@ impl Trough {
                 "invalid carried mesh {name}"
             );
             *member = id;
-            part.kind = Kind::Carried;
+            part.kind = Kind::Interactive;
         }
         Ok(())
     }

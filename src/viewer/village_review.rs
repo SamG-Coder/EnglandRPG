@@ -4,7 +4,7 @@ use super::*;
 use crate::dlss::Mode;
 use std::path::Path;
 
-pub(crate) const VILLAGE_FRAMES: u32 = 252;
+pub(crate) const VILLAGE_FRAMES: u32 = 690;
 
 impl Live {
     fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
@@ -54,7 +54,7 @@ impl Live {
         let mut attempts = 0;
         self.input.focus(true);
         // At 60 Hz the trough takes 95 frames to leave its board.
-        for (end, key, name) in [
+        let mut checks = vec![
             (24, K::Digit1, "lane"),
             (25, K::F1, "help"),
             (46, K::F6, "antialias"),
@@ -65,8 +65,20 @@ impl Live {
             (139, K::Digit3, "dough"),
             (181, K::KeyX, "lift"),
             (241, K::Digit4, "carried"),
-            (VILLAGE_FRAMES, K::KeyR, "reset"),
-        ] {
+            (252, K::KeyR, "reset"),
+        ];
+        if self.gate.is_some() {
+            checks.extend([
+                (274, K::F8, "gate"),
+                (372, K::KeyX, "swing"),
+                (480, K::KeyP, "closed"),
+                (578, K::KeyX, "opening"),
+                (VILLAGE_FRAMES, K::Digit2, "open"),
+            ]);
+        }
+        for (end, key, name) in checks {
+            // Requesting a tour or a visit partway through the swing
+            // must leave both the player and the moving solid in place.
             if quality || key != K::F6 {
                 ensure!(
                     self.input.key(key, ElementState::Pressed, false, false),
@@ -104,9 +116,28 @@ impl Live {
                 );
             }
             ensure!(
-                job.busy() == matches!(key, K::KeyX | K::Digit4),
+                job.busy() == matches!(name, "lift" | "carried"),
                 "wrong handling stage at {name}"
             );
+            if let Some(gate) = &self.gate {
+                ensure!(
+                    gate.busy() == matches!(name, "swing" | "opening")
+                        && gate.open() == !matches!(name, "swing" | "closed" | "opening"),
+                    "wrong gate position at {name}"
+                );
+                if end >= 274 {
+                    let prompt = gate.hint(self.renderer.camera, false);
+                    let expected = match name {
+                        "gate" | "open" => "X   Close the south",
+                        "closed" => "X   Open the south",
+                        _ => "X   Stop",
+                    };
+                    ensure!(
+                        prompt.starts_with(expected),
+                        "lost the grip at {name}: {prompt}"
+                    );
+                }
+            }
             if key == K::Digit4 {
                 ensure!(
                     self.renderer.camera.eye.y > 12. && !job.hint(self.renderer.camera).is_empty(),

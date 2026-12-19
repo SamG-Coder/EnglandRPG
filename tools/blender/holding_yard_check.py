@@ -150,13 +150,13 @@ def main():
     routes(boxes)
     objects = list(bpy.context.scene.objects)
     parts = [geometry(obj) for obj in objects]
-    foliage(objects[12], 9)
-    foliage(objects[14], 20)
-    h01 = sum(len(faces) for _, faces in parts[:15])
-    adjacent = sum(len(faces) for _, faces in parts[15:])
-    check(len(parts) == 20, "Recheck the assembly partitions for new groups")
-    assemblies = [(0, 3), (3, 4), (4, 5), (5, 6), (6, 10), (10, 11), (11, 15),
-                  (15, 16), (16, 17), (17, 18), (18, 20)]
+    foliage(objects[14], 9)
+    foliage(objects[16], 20)
+    h01 = sum(len(faces) for _, faces in parts[:17])
+    adjacent = sum(len(faces) for _, faces in parts[17:])
+    check(len(parts) == 22 and len(boxes) == 108, "Recheck the assembly partitions for new groups")
+    assemblies = [(0, 5), (5, 6), (6, 7), (7, 8), (8, 12), (12, 13), (13, 17),
+                  (17, 18), (18, 19), (19, 20), (20, 22)]
     count = sum(seated(ground, parts[i:j]) for i, j in assemblies)
     print(f"YARD PASS  {h01} H01 + {adjacent} adjacent triangles, "
           f"{len(boxes)} barriers, {count} supported sections")

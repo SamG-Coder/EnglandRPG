@@ -94,6 +94,54 @@ struct Contact {
     normal: Vec2,
 }
 
+/// Upright, moveable solid. The walker's disk stays round in its frame.
+/// Sweeping the same side and corner tests there keeps narrow clearances
+/// when a leaf is oblique and the long axis of a carried load is turning.
+#[derive(Clone, Copy, Debug)]
+pub struct Obstacle {
+    pub centre: Vec2,
+    pub along: Vec2,
+    pub half: Vec2,
+}
+
+impl Obstacle {
+    fn project(self, v: Vec2) -> Vec2 {
+        Vec2::new(v.dot(self.along), v.dot(self.along.perp()))
+    }
+    fn rect(self) -> Rect {
+        Rect {
+            lo: -self.half,
+            hi: self.half,
+        }
+    }
+    pub fn distance(self, p: Vec2) -> f32 {
+        self.rect()
+            .separation(self.project(p - self.centre))
+            .length()
+    }
+    fn sweep(self, p: Vec2, v: Vec2, hit: &mut Contact) {
+        let mut local = Contact {
+            fraction: hit.fraction,
+            normal: Vec2::ZERO,
+        };
+        self.rect()
+            .sweep(self.project(p - self.centre), self.project(v), &mut local);
+        if local.fraction < hit.fraction {
+            hit.fraction = local.fraction;
+            hit.normal = self.along.rotate(local.normal);
+        }
+    }
+    pub fn intersects(self, other: Self) -> bool {
+        fn apart(a: Obstacle, b: Obstacle) -> bool {
+            let d = a.project(b.centre - a.centre).abs();
+            let r = a.project(b.along).abs();
+            let radius = b.half.x * r + b.half.y * Vec2::new(r.y, r.x);
+            d.cmpgt(a.half + radius).any()
+        }
+        !apart(self, other) && !apart(other, self)
+    }
+}
+
 // The floor in tools/blender/aperture_shell.py is an indexed, row-major
 // 161 by 167 height field. Verify its layout before using direct indexing.
 struct Floor {
@@ -182,6 +230,7 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
 pub struct Footing {
     floor: Floor,
     blocks: Vec<Rect>,
+    pub moving: Vec<Obstacle>,
     home: Vec2,
 }
 
@@ -206,6 +255,11 @@ impl Footing {
                         hi: Vec2::new(u, v),
                     })
                     .collect(),
+                moving: site
+                    .gate
+                    .as_ref()
+                    .map(|g| g.obstacles().to_vec())
+                    .unwrap_or_default(),
                 home: scene.camera.eye.truncate(),
             };
             return ground.clear(ground.home).then_some(ground);
@@ -297,6 +351,7 @@ impl Footing {
         let room = Self {
             floor,
             blocks,
+            moving: Vec::new(),
             home: scene.camera.eye.truncate(),
         };
         room.clear(room.home).then_some(room)
@@ -306,6 +361,7 @@ impl Footing {
         let area = self.floor.bounds;
         p.cmpge(area.lo + RADIUS).all()
             && p.cmple(area.hi - RADIUS).all()
+            && self.moving.iter().all(|b| b.distance(p) >= RADIUS)
             && self
                 .blocks
                 .iter()
@@ -319,8 +375,14 @@ impl Footing {
         let p = base.truncate();
         let across = along.perp();
         let span = extent.x * along.abs() + extent.y * across.abs();
+        let load = Obstacle {
+            centre: p,
+            along,
+            half: extent,
+        };
         if (p - span).cmplt(self.floor.bounds.lo).any()
             || (p + span).cmpgt(self.floor.bounds.hi).any()
+            || self.moving.iter().any(|b| b.intersects(load))
         {
             return false;
         }
@@ -367,6 +429,9 @@ impl Footing {
             for b in &self.blocks {
                 b.sweep(p, v, &mut hit);
             }
+            for b in &self.moving {
+                b.sweep(p, v, &mut hit);
+            }
             let next = p + v * hit.fraction;
             if !self.clear(next) {
                 break;
@@ -404,6 +469,42 @@ mod tests {
             let floor = Footing::new(&scene).unwrap();
             (scene, floor)
         })
+    }
+
+    #[test]
+    fn a_turning_panel_sweeps_the_walker_and_rejects_a_crossing_load() {
+        for i in 0..61 {
+            let a = Vec2::from_angle(i as f32 * 0.107);
+            let b = a.perp();
+            let centre = Vec2::new(-1.1, 9.68);
+            let solid = Obstacle {
+                centre,
+                along: a,
+                half: Vec2::new(0.85, 0.07),
+            };
+            let mut hit = Contact {
+                fraction: 1.,
+                normal: Vec2::ZERO,
+            };
+            solid.sweep(centre + 2. * b, -5. * b, &mut hit);
+            assert!((5. * hit.fraction - (2. - 0.07 - CLEARANCE)).abs() < 2e-6);
+            assert!(hit.normal.abs_diff_eq(b, 2e-6));
+            let load = Obstacle {
+                centre: centre + 0.37 * b,
+                along: b,
+                half: Vec2::new(0.31, 0.17),
+            };
+            assert!(solid.intersects(load));
+            assert!(load.intersects(solid));
+            assert!(!solid.intersects(Obstacle {
+                centre: centre + 0.39 * b,
+                ..load
+            }));
+            assert!(!load.intersects(Obstacle {
+                centre: centre + 1.03 * a,
+                ..solid
+            }));
+        }
     }
 
     #[test]

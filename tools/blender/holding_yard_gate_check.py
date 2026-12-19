@@ -8,8 +8,9 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
 import holding_charts
-from holding_yard_gate import gate, fence
+from holding_yard_gate import gate, fence, opening
 from holding_ground import Ground
+from holding_loam import finish
 from holding_yard_check import array, check, geometry, routes, seated
 
 
@@ -65,66 +66,115 @@ def islands(part):
         yield q, faces
 
 
-def hinges(iron, stock):
-    pieces = list(islands(iron))
-    check(len(pieces) == 4*12, 'Changed hardware grouping')
-    timber = tree(stock)
-    moving = []
-    for i in range(0, len(pieces), 12):
-        group = pieces[i:i+12]
-        pin, seat, eye, strap, *nails = [tree(p) for p in group]
-        check(pin.overlap(timber) and pin.overlap(seat), 'Unseated pintle')
+def fittings(leaf, pins, posts, handle, south):
+    """Trace every join on a single moving leaf, including the free tie."""
+    parts = list(islands(leaf))
+    check(len(parts) == (48 if south else 46), 'Changed leaf assembly')
+    left, right, *stock = [tree(item) for item in parts[:25]]
+    for i in range(0, 20, 5):
+        rail, tenon, tongue, drive, peg = stock[i:i+5]
+        for stile, end, pin in ((left, tenon, drive), (right, tongue, peg)):
+            check(stile.overlap(end) and end.overlap(rail) and pin.overlap(stile)
+                  and pin.overlap(end), 'Unpinned rail')
+    for j in (0, 1):
+        pin, seat = [tree(p) for p in pins[2*j:2*j+2]]
+        eye, strap, *nails = [tree(p) for p in parts[25+10*j:35+10*j]]
+        rail = stock[15*j]
+        check(pin.overlap(posts) and pin.overlap(seat), 'Unseated pintle')
         check(seat.overlap(eye) and eye.overlap(strap), 'Loose strap or washer')
         check(not pin.overlap(eye) and not pin.overlap(strap), 'Pin strikes the hinge')
-        check(strap.overlap(timber), 'Strap misses timber')
+        check(strap.overlap(rail), 'Strap misses timber')
         for head, shank in zip(nails[::2], nails[1::2]):
-            check(head.overlap(strap) and head.overlap(shank) and shank.overlap(timber),
-                  'Incomplete clench')
-        moving.extend(p[0] for p in group[2:])
-    return np.vstack(moving)
+            check(head.overlap(strap) and head.overlap(shank) and
+                  (shank.overlap(rail) or shank.overlap(left)), 'Incomplete clench')
+    horn = tree(parts[45])
+    check(horn.overlap(right), 'Detached horn')
+    hit = horn.find_nearest(handle)
+    check(.01 < hit[3] < .023, 'Horn centre lies outside the shaft')
+    if south:
+        turns, hanging = map(tree, parts[46:])
+        check(horn.overlap(turns) and turns.overlap(hanging), 'Detached tie')
+    return parts
 
 
-def frame(stock):
-    members = list(islands(stock))
-    check(len(members) == 2*31, f'Changed gate components {len(members)}')
-    moving = []
-    for side in (0, 31):
-        leaf = members[side+5:side+31]
-        left, right, *rest = [tree(item) for item in leaf]
-        for i in range(0, 20, 5):
-            rail, tenon, tongue, drive, peg = rest[i:i+5]
-            for stile, end, pin in ((left, tenon, drive), (right, tongue, peg)):
-                check(stile.overlap(end) and end.overlap(rail) and pin.overlap(stile)
-                      and pin.overlap(end), 'Unpinned rail')
-        moving.extend(p[0] for p in leaf)
-    return np.vstack(moving)
+def rotated(xy, yaw):
+    c, s = np.cos(yaw), np.sin(yaw)
+    return xy @ np.array([[c, s], [-s, c]])
 
 
-def sweep(ground, parts):
-    stock, iron, ties, _ = parts
-    cords = ties[0][ties[0][:, 0] < -1.4]
-    moving = np.vstack((hinges(iron, stock), frame(stock), cords))
-    # Test the jambs and the open leaves together. Ignore only loose packing
-    # at grade. The full 3.4 m aperture stays open beyond the lane turn.
+def clearance(fixed, leaf, pivot, turn, sign):
+    """Separate every post, lashing, packing and hurdle triangle over the arc."""
+    # A plane slightly oblique to the post separates it even from the
+    # nearest corners of the iron eyes. Test all three vertices of every
+    # fixed triangle reaching into this half of the opening at leaf height.
+    direction = np.array([1., sign*.218])
+    direction /= np.linalg.norm(direction)
+    front = np.inf
+    for points, faces in fixed:
+        z = points[faces, 2].max(1) >= leaf[:, 2].min()
+        y = ((points[faces, 1]-9.7)*sign).max(1) >= .0
+        ids = np.unique(faces[z & y])
+        if len(ids):
+            front = min(front, ((points[ids, :2]-pivot[:2]) @ direction).min())
+    # The maximum projection of a point on a circular arc is at an
+    # endpoint, or where the radius points directly along the normal.
+    xy = leaf[:, :2]-pivot[:2]
+    angle = np.arctan2(direction[1], direction[0])-np.arctan2(xy[:, 1], xy[:, 0])
+    inside = np.remainder(sign*angle, 2.*np.pi) <= abs(turn)
+    peak = np.maximum(xy @ direction, rotated(xy, turn) @ direction)
+    peak[inside] = np.linalg.norm(xy[inside], axis=1)
+    return front-peak.max()
+
+
+def sweep(ground, parts, meta):
+    posts, iron, ties, south, north, hurdles = parts
+    pins = list(islands(iron))
+    check(len(pins) == 8, 'Missing fixed pins')
+    stock = tree(posts)
+    # Ignore only loose packing at grade for the open passage.
     all_points = np.vstack([p for p, _ in parts])
     account = all_points[:, 2]-ground.height(*all_points[:, :2].T) > .084
     passage = 2.*np.min(abs(all_points[account, 1]-9.7))
     check(passage >= 3.4, 'Visual gate narrower than the passage')
     lift, seam = np.inf, np.inf
-    for sign in (-1, 1):
-        leaf = moving[(moving[:, 1]-9.7)*sign > 0.]
-        p = np.array([-.161, 9.7+sign*1.75])
-        xy = leaf[:, :2]-p
-        open_angle = .046 if sign < 0 else .069
-        u = xy @ [-np.cos(open_angle), sign*np.sin(open_angle)]
-        v = xy @ [np.sin(open_angle), sign*np.cos(open_angle)]
-        # Every vertex stays on its own side of the meeting line. A
-        # radial check also bounds positions between two sampled poses.
-        seam = min(seam, 2.*(1.75-np.hypot(u, v).max()))
+    for i, (part, sign) in enumerate(((south, -1), (north, 1))):
+        spec = meta[i]
+        p, horn = np.array(spec['pivot']), np.array(spec['horn'])
+        turn = spec['turn']
+        pieces = fittings(part, pins[4*i:4*i+4], stock, horn, sign < 0)
+        check(np.allclose(p[:2], [-.161, 9.7+sign*1.75]) and
+              np.pi/2. < turn*sign < 1.65, 'Unexpected swing')
+        close = p[:2]+rotated(horn[:2]-p[:2], turn)
+        check(np.allclose(close, [-.138, 9.7+.06*sign]), 'Closed horn misaligned')
+        leaf = part[0].astype(float)
+        xy = leaf[:, :2]-p[:2]
+        shut = rotated(xy, turn)
+        local = np.column_stack((-sign*shut[:, 1], -shut[:, 0], leaf[:, 2]-p[2]))
+        check((local.min(0) >= [-.026, -.054, -.047]).all() and
+              (local.max(0) <= [1.748, .165, 1.035]).all(), 'Outgrew collision box')
+        # The radial bound covers every intervening angle and either order
+        # of travel. It includes the cord tied to the south horn.
+        seam = min(seam, 2.*(1.75-np.linalg.norm(xy, axis=1).max()))
+        if sign < 0:
+            cord = np.vstack([q for q, _ in pieces[46:]])
+            gap = 1.75-np.linalg.norm(cord[:, :2]-p[:2], axis=1).max()
+            check(gap > .02, 'Loop reaches the other leaf')
+            print('Tie clear of centre by', gap)
+        margin = clearance([posts, ties, hurdles], leaf, p, turn, sign)
+        check(margin > .005, 'Jamb or hurdle strikes moving leaf')
+        print(spec['part'], 'fixed stock clearance', margin)
+        # Rotate the hooks back into the leaf frame. The bearing
+        # washers are the intentional contact between static and moving.
+        hooks = pins[4*i:4*i+4:2]
+        bent = np.vstack([q for q, _ in hooks])
+        faces = np.vstack([hooks[0][1], hooks[1][1]+len(hooks[0][0])])
+        moving = tree(part)
         low = leaf[:, 2] < leaf[:, 2].min()+.172
-        for a in np.linspace(open_angle, -np.pi/2., 121):
-            x = p[0]-np.cos(a)*u[low]+np.sin(a)*v[low]
-            y = p[1]+sign*(np.sin(a)*u[low]+np.cos(a)*v[low])
+        for a in np.linspace(0., turn, 181):
+            q = bent.copy()
+            q[:, :2] = p[:2]+rotated(bent[:, :2]-p[:2], -a)
+            check(not tree((q, faces)).overlap(moving), 'Pintle strikes moving leaf')
+            x, y = (p[:2]+rotated(xy[low], a)).T
             lift = min(lift, (leaf[low, 2]-ground.height(x, y)).min())
     check(lift > .026 and seam > .0, f'Sweep clearance {lift}, meeting gap {seam}')
     print('Passage', passage, 'meeting gap', seam, 'lowest sampled clearance', lift)
@@ -133,16 +183,21 @@ def sweep(ground, parts):
 def main():
     bench.reset()
     ground, boxes = Ground(), []
-    groups = gate(ground, boxes)+fence(ground, boxes)[:1]
+    finish(ground)
+    groups = gate(ground, boxes)
+    check(len(boxes) == 2, 'Retain only the fixed gateposts in the static barriers')
+    groups += fence(ground, boxes)[:1]
     parts = [geometry(obj) for obj in groups]
     routes(boxes)
+    leaves = opening(ground)['leaves']
+    check([o.name for o in groups[3:5]] == [item['part'] for item in leaves], 'Leaf names')
     extra = sum(len(f) for _, f in parts)-312020
     check(extra <= 350_000, 'Gate and lane triangle budget')
     holding_charts.CORNERS.clear()
     vertices = sum(native(o, part) for o, part in zip(groups, parts))
-    supported = seated(ground, parts[:3])+seated(ground, parts[3:])
+    supported = seated(ground, parts[:5])+seated(ground, parts[5:])
     print('Native vertices', vertices, 'supported', supported, 'added triangles', extra)
-    sweep(ground, parts)
+    sweep(ground, parts, leaves)
     print('GATE PASS')
 
 

@@ -73,32 +73,61 @@ def gatepost(g, base, tip, key):
     return xyz
 
 
-def gate(ground, boxes):
-    """The leaves are parked uphill. Measure the swept terrain before hanging them."""
-    g = Group("Yard gate | rubbed stiles, weathered rails and treenails")
-    iron = Group("Gate eyes | bent pintles, taper straps and nail heads", surface.METAL)
-    bind = Group("Gate feet | keepers, hand tie and chalk packing", surface.CORD)
-    rng = np.random.default_rng(136801)
+GATE_Y = 9.7
+LEAVES = ("H01 gate | South leaf", "H01 gate | North leaf")
+
+
+def spans(ground):
+    """Measure the whole uphill sweep before hanging both leaves level."""
     # Pin centres 3.50 m apart. The leaf frame stands outward of each pin.
-    gate_y = 9.7
     ground_max = ground.gate_z
     for sign in (-1, 1):
         theta = np.linspace(-.105, np.pi/2, 23)
         r = np.linspace(0., 1.74, 19)[:, None]
-        q = ground.height(-.161-r*cos(theta), gate_y+sign*(1.75-r*sin(theta)))
+        q = ground.height(-.161-r*cos(theta), GATE_Y+sign*(1.75-r*sin(theta)))
         ground_max = max(ground_max, float(np.max(q)))
     sill = ground_max+.089
     for sign in (-1, 1):
+        a = .069 if sign == 1 else .046
+        along = -cos(a)*X+sign*sin(a)*Y
+        out = sin(a)*X+sign*cos(a)*Y
+        pivot = np.array([-.161, GATE_Y+sign*1.75, sill])
+        yield sign, pivot, along, out, sign*(np.pi/2.+a)
+
+
+def horn_centre(pivot, along, out):
+    """The pin crosses the far stile at the same rake as the long rails."""
+    return pivot+.061*out+1.69*along+(.813-.017*1.69)*UP
+
+
+def opening(ground):
+    """Export open-world pivots, exposed horn shafts and signed closure yaw."""
+    leaves = []
+    for name, (_, pivot, along, out, turn) in zip(LEAVES, spans(ground)):
+        grip = horn_centre(pivot, along, out)-.084*out
+        leaves.append(dict(part=name, pivot=pivot.tolist(), horn=grip.tolist(), turn=float(turn)))
+    return dict(leaves=leaves)
+
+
+def gate(ground, boxes):
+    """Post rectangles stay fixed. Each leaf travels with its strap eyes."""
+    posts = Group("Yard gate | tapered posts and keeper pegs")
+    iron = Group("Gate eyes | fixed pintles and bearing washers", surface.METAL)
+    bind = Group("Gate feet | keeper lashings and chalk packing", surface.CORD)
+    leaves = [Group(name) for name in LEAVES]
+    rng = np.random.default_rng(136801)
+    for g, (sign, pivot, along, out, _) in zip(leaves, spans(ground)):
+        sill = pivot[2]
         key = 450+sign*32
-        y = gate_y+sign*1.864
+        y = GATE_Y+sign*1.864
         base = foot(ground, 0., y, .166)
         tip = np.array([.009*sign, y+.007, sill+1.22+.043*sign])
-        post = gatepost(g, base, tip, key)
+        post = gatepost(posts, base, tip, key)
         boxes.append(rectangle([base, tip], .126))
         # An exposed tie to the adjacent terminal stake. The short peg
         # keeps it from slipping down the tapered face of the post.
         peg = foot(ground, .117, y+.061*sign, -KEEPER)
-        pin(g, peg-.071*X-.028*UP, peg+.068*X+.027*UP, .018, key+1)
+        pin(posts, peg-.071*X-.028*UP, peg+.068*X+.027*UP, .018, key+1)
         lashing(bind, post, base, peg, sign, key)
         for k in range(16):
             a = rng.random()*np.pi*2.
@@ -106,10 +135,6 @@ def gate(ground, boxes):
             p = foot(ground, r0*cos(a), y+r0*sin(a), .006)
             r = rng.uniform(.026, .088)
             lump(bind, p, r, r*.74, r*.72, [.31, .262, .197], key+k, material=surface.STONE)
-        a = .069 if sign == 1 else .046
-        along = -cos(a)*X+sign*sin(a)*Y
-        out = sin(a)*X+sign*cos(a)*Y
-        pivot = np.array([-.161, gate_y+sign*1.75, sill])
         origin = pivot+out*.061
 
         def p(x, z, side=0.):
@@ -139,14 +164,13 @@ def gate(ground, boxes):
         for end, level in ((.107, .103), (1.682, .94)):
             pin(g, p(end, level, .03), p(end, level, .103), .0127, key)
         for j, level in enumerate((.121, .919)):
-            hinge(iron, pivot+UP*level, sign, along, out, key+22*j, j == 0)
+            hinge(iron, g, pivot+UP*level, sign, along, out, key+22*j, j == 0)
         # The latch end has a projecting wooden horn to take a flexible tie.
-        horn = p(1.69, .813)
+        horn = horn_centre(pivot, along, out)
         pin(g, horn-.114*out, horn+.056*out, .017, key+21, horn=True)
         if sign == -1:
-            bight(bind, horn, along, out, key+14)
-        boxes.append(rectangle([p(.047, 0.), p(1.738, 0.)], .099))
-    return [g.object(), iron.object(), bind.object()]
+            bight(g, horn, along, out, key+14)
+    return [part.object() for part in (posts, iron, bind, *leaves)]
 
 
 def hurdle(g, ground, start, end, height, rng, key, near):

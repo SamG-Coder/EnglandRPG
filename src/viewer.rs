@@ -347,6 +347,7 @@ struct Live {
     footing: Option<Footing>,
     visits: visits::Visits,
     errand: Option<bread::Errand>,
+    gate: Option<gate::Gate>,
     grounded: bool,
     clock: Instant,
     frames: u32,
@@ -435,6 +436,7 @@ impl Live {
             grounded: (o.walk || (scene.site.is_some() && o.camera.is_none())) && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
             errand: bread::Errand::new(scene),
+            gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
             frames: 0,
@@ -488,6 +490,43 @@ impl Live {
         {
             self.help = false;
             self.cue.1 = 0.;
+        }
+        if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
+            let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
+            if k == K::KeyR {
+                gate.reset(floor);
+            }
+            if k == K::KeyX
+                && self.grounded
+                && let Some(msg) = gate.interact(r.camera, floor, loaded)
+            {
+                self.cue = (msg, if msg.is_empty() { 0. } else { 2.1 });
+                p.follow = false;
+                self.input.clear_pending();
+                return;
+            }
+            if gate.busy()
+                && (self.visits.at(k).is_some() || matches!(k, K::KeyP | K::KeyC | K::F8))
+            {
+                return;
+            }
+            if k == K::KeyP && !gate.open() {
+                self.cue = ("Open both gates to follow the walk", 2.4);
+                return;
+            }
+            if k == K::F8 && !loaded {
+                if let Some(c) = gate.visit(floor, 0) {
+                    self.grounded = true;
+                    self.help = false;
+                    self.cue.1 = 0.;
+                    self.input.cancel_pointer();
+                    self.input.clear_pending();
+                    p.follow = false;
+                    r.camera = c;
+                    r.cut();
+                }
+                return;
+            }
         }
         if let Some(job) = &mut self.errand {
             if k == K::KeyX && self.grounded {
@@ -676,10 +715,16 @@ impl Live {
         if keys.yaw != 0. || keys.tilt != 0. {
             turn(&mut pose.camera, keys.yaw * dt, keys.tilt * dt);
         }
-        if keys.axes.z != 0. && !self.errand.as_ref().is_some_and(bread::Errand::busy) {
+        let swinging = self.gate.as_ref().is_some_and(gate::Gate::busy);
+        if !swinging && keys.axes.z != 0. && !self.errand.as_ref().is_some_and(bread::Errand::busy)
+        {
             self.grounded = false;
         }
-        if !self.playback.follow {
+        if swinging {
+            if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
+                gate.advance(floor, &mut pose.camera, dt);
+            }
+        } else if !self.playback.follow {
             let old_eye = pose.camera.eye;
             let (eye, landed) = match &self.footing {
                 Some(floor) if self.grounded => keys.walk(floor, pose.camera, dt),
@@ -696,14 +741,26 @@ impl Live {
         if let Some(job) = &self.errand {
             job.apply(&mut pose);
         }
+        if let Some(gate) = &self.gate {
+            gate.apply(&mut pose);
+        }
         r.set_pose(pose);
         if r.outdoor {
             use crate::legend::Text;
-            let hint = self
+            let mut hint = self
                 .errand
                 .as_ref()
                 .filter(|_| self.grounded)
                 .map_or("", |job| job.hint(r.camera));
+            if self.grounded
+                && let Some(gate) = &self.gate
+            {
+                let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
+                let prompt = gate.hint(r.camera, loaded);
+                if !prompt.is_empty() {
+                    hint = prompt;
+                }
+            }
             let (text, alpha) = if r.settings.debug_view != 0 {
                 (Text::Hidden, 0.)
             } else if self.help {

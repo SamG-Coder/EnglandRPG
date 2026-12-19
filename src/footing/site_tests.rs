@@ -170,6 +170,7 @@ fn walk_all_holding_approaches_in_both_directions() {
                     .blocks
                     .iter()
                     .map(|b| b.separation(eye.truncate()).length())
+                    .chain(floor.moving.iter().map(|b| b.distance(eye.truncate())))
                     .fold(f32::INFINITY, f32::min);
                 low = low.min(clearance);
                 assert!(

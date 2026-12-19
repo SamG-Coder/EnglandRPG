@@ -3,6 +3,7 @@ mod bread;
 mod combined;
 mod dlss;
 mod footing;
+mod gate;
 mod gpu;
 mod legend;
 mod motion;
@@ -51,8 +52,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
 WASD travel, Q/E fly, C walk/fly in the room, Shift slow, arrows or left drag look.
 Tab toggles mouse look, wheel zoom, F1 controls, F6 Quality/DLAA/native, F11 fullscreen, R reset.
 Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
-8 garden, 9 north house, 0 east house, F7 North Manor barn when present.
-X at the board to lift the trough or set it down at the oven.
+8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
+X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit.
 Camera input takes over the walk.";

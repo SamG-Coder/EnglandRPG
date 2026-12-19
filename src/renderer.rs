@@ -475,7 +475,7 @@ impl Renderer {
                     (p.kind == Kind::Foliage) as u32,
                     prefix,
                     (p.first << 1) | (p.kind == Kind::Emitter) as u32,
-                    matches!(p.kind, Kind::Rigid | Kind::Carried) as u32,
+                    matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32,
                 ),
             })
             .collect::<Vec<_>>();

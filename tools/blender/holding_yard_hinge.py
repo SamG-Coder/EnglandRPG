@@ -6,6 +6,7 @@ over the bend in a fixed pin. Separate nails pass right through the wood.
 import numpy as np
 
 from aperture_craft import TAU, colour, cos, mix, noise, quads, ramp, section, sin
+from holding_yard_surface import METAL
 from holding_yard_forms import UP, X, Y, IRON, RUST
 
 EYE = .0136
@@ -22,7 +23,7 @@ def finish(g, xyz, key, wear, caps=True):
     base = mix(IRON*.958, RUST*1.77, brown)
     tint = colour(base, 1.031+.217*pits+.168*scale+.276*wear)
     g.grid(xyz, tint, .064+.041*pits+.149*wear,
-           .687+.091*scale-.301*wear, around=True, caps=caps)
+           .687+.091*scale-.301*wear, around=True, caps=caps, material=METAL)
 
 
 def collar(g, centre, r, aperture, height, key, washer=False):
@@ -102,9 +103,9 @@ def clench(g, p, along, rear, out, key):
     finish(g, xyz, key+32, .112)
 
 
-def hinge(g, centre, sign, along, out, key, low):
+def hinge(fixed, g, centre, sign, along, out, key, low):
     """Closed strap eye and tapering pointed tongue on a sloping rail."""
-    pintle(g, centre, sign, key)
+    pintle(fixed, centre, sign, key)
     collar(g, centre, .0248, EYE, HALF*2., key+9)
     arc = np.r_[.011, .014, .019, .022, .029, .041, .049, np.linspace(.055, .39, 32),
                 .395, .404, .409, .417, .421, .424, .433, .437, .439, .443]

@@ -551,7 +551,7 @@ impl World {
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
             if matches!(
                 kind,
-                Kind::Emitter | Kind::Rigid | Kind::Carried | Kind::Foliage
+                Kind::Emitter | Kind::Rigid | Kind::Interactive | Kind::Foliage
             ) {
                 ensure!(rigid(*m), "expected a proper rigid instance transform");
                 moved |= rows(*m) != pose.rows;

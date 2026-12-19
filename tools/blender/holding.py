@@ -23,7 +23,7 @@ SUN = [[1536., -2048., 2048.], [20., 15., 0.], [9., -12., -18.75],
 STEMS = [
     ('elder', -1.88, 15.81, 1.27, .94),
     ('thorn', -.84, 4.06, -1.89, .85),
-    ('hazel', -19.67, 17.88, .29, .89),
+    ('hazel', -20.30, 17.67, 1.47, .89),
     ('sloe', -20.69, 18.75, 1.31, .76),
     ('elm', -35.11, 18.89, .31, .91),
     ('thicket', -1.08, 21.11, -1.06, .91),
@@ -32,7 +32,7 @@ STEMS = [
     ('thorn', -4.46, -15.46, .18, .80),
     ('thicket', -2.89, -16.47, -.95, .93),
     ('oak', -52.94, -19.35, 2.77, 1.14),
-    ('hazel', -18.56, 36.93, 1.72, .86),
+    ('hazel', -20.03, 37.23, 2.85, .86),
     ('elm', 45.79, 37.73, 1.73, .93),
     ('sloe', 18.18, -5.30, .17, .81),
     ('oak', 82.21, -42.29, -.11, 1.12),
@@ -144,7 +144,8 @@ def main():
     p.add_argument('--tag', default='village')
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
               'neighbours','margins','fittings','fields','oven','pond','baking','green',
-              'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear')
+              'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear',
+              'litter')
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
@@ -187,11 +188,6 @@ def main():
     walls = []
     if 'ground' not in args.layers:
         raise ValueError('terrain required')
-    terrain = ground
-    if 'hills' in args.layers:
-        import holding_wolds
-        terrain = holding_wolds.Hills(ground)
-    terrain.make()
     if 'routes' in args.layers:
         walls.extend(ground.boundary())
     for layer in ('buildings','east','east_inside','east_yard','east_flax','manor',
@@ -203,6 +199,18 @@ def main():
             walls.extend(module.make(ground,**options))
             print('Built', layer, len(walls), 'colliders at', round(time.monotonic()-clock, 1), flush=True)
     plants = planting(ground, destination, walls) if 'trees' in args.layers else []
+    if plants and 'litter' in args.layers:
+        import holding_litter
+        holding_litter.seat(ground, plants, destination)
+        holding_litter.tone(ground, plants)
+        walls.extend(holding_litter.make(ground, plants))
+    # Plants are conditional on the solid placements. Only their actual
+    # root collars modify the mixture of exposed turf and loose soil.
+    terrain = ground
+    if 'hills' in args.layers:
+        import holding_wolds
+        terrain = holding_wolds.Hills(ground)
+    terrain.make()
     patches = {}
     if 'fields' in args.layers and args.patches:
         patches = holding_fields.patch_library(ground, args.patches)
@@ -241,6 +249,9 @@ def main():
     holding_materials.pack(path, data, finishes)
     data['site'] = walk_surface(ground, walls, plants,'routes' in args.layers)
     data['site']['patches'] = patches
+    if 'yard' in args.layers:
+        from holding_yard_gate import opening
+        data['site']['gate'] = opening(ground)
     if {'baking','oven'}.issubset(args.layers):
         import holding_baking
         from holding_oven_ground import SITES

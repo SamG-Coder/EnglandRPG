@@ -1,0 +1,364 @@
+//! A double gate, exported standing open. The player takes the free end
+//! and moves with it. Both collision tests and path tracing use that pose.
+//! A closed leaf rests against its mate. There is no secured state yet.
+
+use crate::{
+    footing::{Footing, Obstacle},
+    motion::{Kind, Pose},
+    scene::{Camera, Scene},
+};
+use anyhow::{Context, Result, ensure};
+use glam::{Mat4, Quat, Vec2, Vec3};
+use serde::Deserialize;
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Leaf {
+    part: String,
+    pivot: [f32; 3],
+    horn: [f32; 3],
+    turn: f32,
+    #[serde(skip)]
+    index: usize,
+    #[serde(skip)]
+    centre: Vec2,
+    #[serde(skip)]
+    half: Vec2,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gate {
+    leaves: [Leaf; 2],
+    #[serde(skip)]
+    shut: [f32; 2],
+    #[serde(skip)]
+    reopen: [bool; 2],
+    #[serde(skip)]
+    action: Option<Action>,
+}
+
+impl Leaf {
+    fn origin(&self) -> Vec2 {
+        Vec3::from(self.pivot).truncate()
+    }
+    fn basis(&self, q: f32) -> (Vec2, Vec2) {
+        let angle = Vec2::from_angle((q - 1.) * self.turn);
+        (angle.rotate(Vec2::NEG_Y * self.turn.signum()), -angle)
+    }
+
+    fn handle(&self, q: f32) -> Vec3 {
+        self.matrix(q).transform_point3(self.horn.into())
+    }
+    fn matrix(&self, q: f32) -> Mat4 {
+        let p = Vec3::from(self.pivot);
+        let rot = Quat::from_rotation_z(self.turn * q);
+        Mat4::from_rotation_translation(rot, p - rot * p)
+    }
+    fn solid(&self, q: f32) -> Obstacle {
+        let (u, v) = self.basis(q);
+        Obstacle {
+            centre: self.origin() + u * self.centre.x + v * self.centre.y,
+            along: u,
+            half: self.half,
+        }
+    }
+
+    fn bind(&mut self, scene: &mut Scene, side: f32) -> Result<()> {
+        let pivot = Vec3::from(self.pivot);
+        let horn = Vec3::from(self.horn);
+        ensure!(
+            pivot.is_finite()
+                && horn.is_finite()
+                && pivot.abs().max_element() < 10000.
+                && (1.5..=1.85).contains(&(self.turn * side)),
+            "implausible gate swing"
+        );
+        let (u, v) = self.basis(0.);
+        let grip = horn - pivot;
+        ensure!(
+            (1.5..=1.81).contains(&grip.truncate().dot(u))
+                && grip.truncate().dot(v).abs() < 0.23
+                && (0.61..1.1).contains(&grip.z),
+            "grip does not lie on the free end of {}",
+            self.part
+        );
+        let mut parts = scene
+            .parts
+            .iter_mut()
+            .enumerate()
+            .filter(|(_, p)| p.name == self.part);
+        let (id, part) = parts.next().context("missing gate leaf")?;
+        ensure!(
+            parts.next().is_none() && part.kind == Kind::Static && part.count > 0,
+            "invalid gate part {}",
+            self.part
+        );
+        // Measure the envelope of the actual packed vertices, including
+        // ironwork, tie and wooden horn, in the local frame of this leaf.
+        let ids = &scene.indices[3 * part.first as usize..3 * (part.first + part.count) as usize];
+        let mut lo = Vec3::INFINITY;
+        let mut hi = Vec3::NEG_INFINITY;
+        let mut nearest = f32::INFINITY;
+        for &j in ids {
+            let p = scene
+                .vertices
+                .get(j as usize)
+                .context("invalid gate vertex")?
+                .position
+                .truncate();
+            let d = p - pivot;
+            let local = Vec3::new(d.truncate().dot(u), d.truncate().dot(v), d.z);
+            nearest = nearest.min(p.distance_squared(horn));
+            lo = lo.min(local);
+            hi = hi.max(local);
+        }
+        ensure!(
+            lo.cmpge(Vec3::new(-0.09, -0.19, -0.13)).all()
+                && hi.cmple(Vec3::new(1.78, 0.24, 1.30)).all()
+                && lo.x < 0.09
+                && hi.x > 1.68
+                && hi.z > 0.9
+                && lo.z < 0.1
+                && nearest < 0.04f32.powi(2),
+            "gate hardware or hinge does not match {} ({lo} .. {hi})",
+            self.part
+        );
+        self.centre = 0.5 * (lo + hi).truncate();
+        self.half = 0.5 * (hi - lo).truncate() + Vec2::splat(0.011);
+        self.index = id;
+        part.kind = Kind::Interactive;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Action {
+    start: Camera,
+    elapsed: f32,
+    align: f32,
+    duration: f32,
+    index: usize,
+    from: f32,
+    to: f32,
+    offset: Vec2,
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+impl Action {
+    fn sample(&self, leaf: &Leaf) -> (f32, Vec2, Vec3) {
+        let t = ease(self.elapsed / self.align);
+        let f = ease((self.elapsed - self.align) / self.duration);
+        // Return the exact endpoint even after interrupting a swing. The
+        // route across the yard is unlocked only by two fully open leaves.
+        let q = if self.elapsed >= self.align + self.duration {
+            self.to
+        } else {
+            self.from + (self.to - self.from) * f
+        };
+        let (u, v) = leaf.basis(q);
+        let stance = leaf.origin() + self.offset.x * u + self.offset.y * v;
+        let xy = self.start.eye.truncate().lerp(stance, t);
+        // Look a little above the hand to retain the latching stile and
+        // the way beyond it. Preserve the lens and initial gaze on entry.
+        let hand = leaf.handle(q);
+        let look = (hand.truncate() - xy).extend(-0.36).normalize_or_zero();
+        (q, xy, self.start.forward.lerp(look, t).normalize_or_zero())
+    }
+}
+
+impl Gate {
+    pub fn bind(&mut self, scene: &mut Scene) -> Result<()> {
+        let [south, north] = &mut self.leaves;
+        south.bind(scene, -1.)?;
+        north.bind(scene, 1.)?;
+        ensure!(
+            (north.origin() - south.origin()).abs_diff_eq(Vec2::new(0., 3.5), 0.01)
+                && south.handle(1.).distance(north.handle(1.)) < 0.19,
+            "gate leaves do not meet"
+        );
+        Ok(())
+    }
+    pub fn obstacles(&self) -> [Obstacle; 2] {
+        std::array::from_fn(|i| self.leaves[i].solid(self.shut[i]))
+    }
+    pub fn apply(&self, pose: &mut Pose) {
+        for (i, leaf) in self.leaves.iter().enumerate() {
+            pose.transforms[leaf.index] = leaf.matrix(self.shut[i]);
+        }
+    }
+    pub fn busy(&self) -> bool {
+        self.action.is_some()
+    }
+    pub fn open(&self) -> bool {
+        self.shut == [0., 0.] && !self.busy()
+    }
+    pub fn reset(&mut self, floor: &mut Footing) {
+        self.shut = [0., 0.];
+        self.reopen = [false; 2];
+        self.action = None;
+        floor.moving.copy_from_slice(&self.obstacles());
+    }
+
+    /// A grounded inspection start beside the actual horn, on the lane
+    /// side when shut. It moves with the leaf rather than cutting into it.
+    pub fn visit(&self, floor: &Footing, index: usize) -> Option<Camera> {
+        let leaf = &self.leaves[index];
+        let q = self.shut[index];
+        let (u, v) = leaf.basis(q);
+        let pos = leaf.origin() + u * 1.37 - v * 0.56;
+        if !floor.clear(pos) {
+            return None;
+        }
+        let eye = floor.step(pos.extend(0.), Vec3::ZERO);
+        Camera::new(eye, leaf.handle(q) + 0.24 * Vec3::Z, 87.).ok()
+    }
+
+    fn target(&self, viewer: Camera) -> Option<usize> {
+        // Looking at a horn picks one leaf even when the two meet.
+        let mut best = None;
+        let mut high = -1.;
+        let bearing = viewer.forward.truncate().normalize_or_zero();
+        for (i, leaf) in self.leaves.iter().enumerate() {
+            let d = leaf.handle(self.shut[i]) - viewer.eye;
+            let xy = d.truncate().length();
+            // Pitch limits reach, but rank by bearing. Looking just over
+            // a grip otherwise favours the further horn at a closed seam.
+            let alignment = bearing.dot(d.truncate().normalize_or_zero());
+            if (0.26..=1.25).contains(&xy)
+                && (-1.19..=-0.31).contains(&d.z)
+                && viewer.forward.dot(d.normalize_or_zero()) > 0.54
+                && alignment > high
+            {
+                high = alignment;
+                best = Some(i);
+            }
+        }
+        best
+    }
+
+    pub fn hint(&self, viewer: Camera, loaded: bool) -> &'static str {
+        if self.busy() {
+            return "X   Stop swinging the gate";
+        }
+        let Some(i) = self.target(viewer) else {
+            return "";
+        };
+        if loaded {
+            return "You need a free hand for the gate";
+        }
+        match (i, self.reopen[i]) {
+            (0, false) => "X   Close the south gate leaf",
+            (0, true) => "X   Open the south gate leaf",
+            (_, false) => "X   Close the north gate leaf",
+            (_, true) => "X   Open the north gate leaf",
+        }
+    }
+
+    /// Check the approach and both sides of the entire swing against the
+    /// active footing first. No clearance through a post, wall or other leaf
+    /// is granted by pressing the interaction key.
+    fn admits(&self, mut action: Action, floor: &mut Footing) -> bool {
+        let leaf = &self.leaves[action.index];
+        let old = floor.moving[action.index];
+        let mut eye = action.start.eye;
+        let mut ok = true;
+        // At most 11 mm of free-end travel at peak angular velocity.
+        for j in 1..=720 {
+            action.elapsed = (action.align + action.duration) * (j as f32 / 720.);
+            let (q, pos, _) = action.sample(leaf);
+            floor.moving[action.index] = leaf.solid(q);
+            let next = floor.step(eye, (pos - eye.truncate()).extend(0.));
+            if !next.truncate().abs_diff_eq(pos, 0.0001) {
+                ok = false;
+                break;
+            }
+            eye = next;
+        }
+        floor.moving[action.index] = old;
+        ok
+    }
+
+    /// None means another nearby object may handle the key. A message
+    /// reports rejection. The empty string signals a successful interaction.
+    pub fn interact(
+        &mut self,
+        c: Camera,
+        floor: &mut Footing,
+        loaded: bool,
+    ) -> Option<&'static str> {
+        if let Some(a) = self.action.take() {
+            // Cancelling before the gate has turned must not change the next
+            // available direction. Mid-travel the next press reverses it.
+            if self.shut[a.index] == a.from {
+                self.reopen[a.index] = a.to == 0.;
+            }
+            return Some("");
+        }
+        let i = self.target(c)?;
+        if loaded {
+            return Some("You need a free hand for the gate");
+        }
+        let leaf = &self.leaves[i];
+        let from = self.shut[i];
+        let to = if self.reopen[i] { 0. } else { 1. };
+        let (u, v) = leaf.basis(from);
+        let offset = c.eye.truncate() - leaf.origin();
+        let side = if offset.dot(v) > leaf.centre.y {
+            1.
+        } else {
+            -1.
+        };
+        // Approach on the side where the player started. The outside
+        // stance needs additional offset for the projecting brace.
+        let grip = Vec2::new(1.40, leaf.centre.y + 0.525 * side);
+        let distance = (grip.x * u + grip.y * v - offset).length();
+        let a = Action {
+            start: c,
+            elapsed: 0.,
+            align: (distance * 1.25).clamp(0.31, 1.51),
+            duration: 2.78 * (to - from).abs().max(0.12),
+            index: i,
+            from,
+            to,
+            offset: grip,
+        };
+        if !self.admits(a, floor) {
+            return Some("Step closer to the free end of the gate");
+        }
+        self.action = Some(a);
+        self.reopen[i] = to == 1.;
+        Some("")
+    }
+
+    pub fn advance(&mut self, floor: &mut Footing, camera: &mut Camera, dt: f32) {
+        let Some(mut a) = self.action else { return };
+        let leaf = &self.leaves[a.index];
+        let stop = (a.elapsed + dt).min(a.align + a.duration);
+        let mut eye = camera.eye;
+        while a.elapsed < stop {
+            a.elapsed = (a.elapsed + 1. / 240.).min(stop);
+            let (q, xy, forward) = a.sample(leaf);
+            let solid = leaf.solid(q);
+            let old = std::mem::replace(&mut floor.moving[a.index], solid);
+            let next = floor.step(eye, (xy - eye.truncate()).extend(0.));
+            if !next.truncate().abs_diff_eq(xy, 0.0001) {
+                floor.moving[a.index] = old;
+                self.action = None;
+                return;
+            }
+            self.shut[a.index] = q;
+            eye = next;
+            camera.eye = eye;
+            camera.forward = forward;
+        }
+        self.action = (a.elapsed < a.align + a.duration).then_some(a);
+    }
+}
+
+#[cfg(test)]
+mod tests;
