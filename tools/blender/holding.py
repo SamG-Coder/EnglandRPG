@@ -149,6 +149,7 @@ def main():
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
+    p.add_argument('--grazing',type=int,default=3360)
     p.add_argument('--oven-site',choices=('controlled','common'),default='common')
     p.add_argument('--layers', nargs='+', choices=layers, default=layers)
     p.add_argument('--blend', action='store_true')
@@ -226,6 +227,9 @@ def main():
         patches.update(nearby)
     if eaves:
         holding_eaves.add(ground, walls, patches)
+    if {'waysides','green'}.issubset(args.layers) and args.waysides and args.grazing:
+        import holding_grazing
+        holding_grazing.add(ground, walls, patches, args.grazing)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]
