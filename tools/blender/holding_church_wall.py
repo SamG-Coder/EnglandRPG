@@ -1,0 +1,229 @@
+"""Pierced mass walls, individual course work and rounded apse walls."""
+from dataclasses import dataclass
+from math import ceil, pi
+
+import numpy as np
+
+from aperture_craft import colour, mix, noise, ramp
+from holding_build_parts import skin, station
+from holding_church_parts import X, Y, Z, ASH, BED, WASH, courses, triple
+
+
+@dataclass(frozen=True)
+class Eye:
+    """Clear width, springing and arch rise before fitting the surround."""
+    s: float
+    r: float
+    spring: float
+    rise: float
+    sill: float = -.20
+    border: float = .219
+
+    @property
+    def centre(self):
+        return (self.rise**2-self.r**2)/(2.*self.r)
+
+    @property
+    def span(self):
+        return self.s-self.r,self.s+self.r
+
+    @property
+    def angle(self):
+        return np.arctan2(self.rise,self.centre)
+
+    def at(self,s):
+        v=np.abs(s-self.s)+self.centre
+        return self.spring+np.sqrt(np.maximum(0.,(self.centre+self.r)**2-v*v))
+
+    def cover(self,z):
+        """Extent of the surrounding band in a given horizontal bed."""
+        if z<self.sill-.095:
+            return None
+        h=max(0.,z-self.spring)
+        radius=self.centre+self.r+self.border*.723
+        if h>=radius:
+            return None
+        spread=np.sqrt(radius*radius-h*h)-self.centre
+        return None if spread<=.0 else (self.s-spread,self.s+spread)
+
+    def stations(self,n):
+        v=np.linspace(0.,self.angle,n+1)
+        u=np.maximum(0.,(self.r+self.centre)*np.cos(v)-self.centre)
+        u[-1]=0.
+        return np.r_[self.s-u[:-1],self.s+u[::-1]]
+
+
+class Wall:
+    """S and N use local east as length. E and W use local north."""
+    def __init__(self,church,side,plane,a,b,thick,top,*,foot=-.16,face=True):
+        self.house=church
+        self.side=side
+        self.axis=X if side in "NS" else Y
+        self.inside=dict(S=Y,N=-Y,W=X,E=-X)[side]
+        self.origin=(Y if side in "NS" else X)*plane
+        self.reverse=np.cross(self.axis,self.inside)[2]<0.
+        self.a,self.b=a,b
+        self.thick,self.foot=thick,foot
+        self.top=top if callable(top) else lambda s: np.zeros_like(s)+top
+        self.face=face
+        self.salt=church.key()
+        self.holes=[]
+        self.stone_min=foot
+
+    def p(self,s,d,z):
+        return (self.origin+np.asarray(s)[...,None]*self.axis+
+                np.asarray(d)[...,None]*self.inside+np.asarray(z)[...,None]*Z)
+
+    def barrier(self,a,b,front=-.091,back=None):
+        back=self.thick+.031 if back is None else back
+        if b>a:
+            self.house.bounds(self.p(a,front,0.),self.p(b,back,0.))
+
+    def wall(self,holes=()):
+        self.holes=sorted(holes,key=lambda k:k.s)
+        cursor=self.a
+        solid=self.a
+        for hole in self.holes:
+            a,b=hole.span
+            if a<cursor-.0001 or b>self.b+.0001:
+                raise ValueError(f"intersecting opening at {self.side} {self.origin} {a} {b}")
+            if a>cursor+.002:
+                u=station(cursor,a,[],.347)
+                self.filling(u,self.foot,self.top(u))
+            if hole.sill>self.foot+.03:
+                u=station(a,b,[],.249)
+                self.filling(u,self.foot,hole.sill)
+            u=hole.stations(22 if hole.r>.65 else 14)
+            self.filling(u,hole.at(u),self.top(u))
+            if self.foot<1.82 and hole.sill<.18:
+                self.barrier(solid,a)
+                solid=b
+            cursor=b
+        if self.b>cursor+.002:
+            u=station(cursor,self.b,[],.347)
+            self.filling(u,self.foot,self.top(u))
+        if self.foot<1.82:
+            self.barrier(solid,self.b)
+        if self.face:
+            self.stones()
+        return self
+
+    def filling(self,s,bottom,top):
+        # Two shadows can meet on an arched return. Keep its actual depth
+        # and carry the inner lime finish all the way around the reveal.
+        bottom=np.broadcast_to(bottom,s.shape)
+        top=np.broadcast_to(top,s.shape)
+        if np.min(top-bottom)<.017:
+            raise ValueError(f"head out of height {self.side} {self.origin} at {s} {np.min(top-bottom)}")
+        n=max(3,ceil(np.max(top-bottom)/.329))
+        v=np.r_[0.,.014,np.linspace(.044,.956,n+1),.986,1.][None,None,:]
+        h=bottom[None,:,None]+v*(top-bottom)[None,:,None]
+        u=s[None,:,None]
+        z=.21*noise(s[None,:,None]*3.23,h*2.8,self.salt)+.48*noise(u,h,self.salt+1)
+        rise=ramp(h+.157*z,1.39,.026)
+        f=np.array([0.,.024,.975,1.])[:,None,None]
+        # A shallow lime joint stays near the arris. The lowest bed kicks
+        # out slightly where the wall broadens above the buried footing.
+        tide=ramp(h+.131*z,.678,.206)
+        front=-.004-.031*tide if self.face else .018
+        d=front+(self.thick-front)*f+.0041*z
+        raw=mix(WASH,[.239,.171,.097],np.clip(.36*rise+.109*z,0.,1.))
+        mortar=mix([.301,.262,.201],BED,rise)
+        pigment=mix(mortar,raw,ramp(f,.14,.827)) if self.face else raw
+        dye=colour(pigment,1.+.233*z)
+        pts=self.p(u,d,h)
+        g=self.house.group("Renders and reveals","plaster")
+        skin(g,pts,dye,.012,.81,np.ones((s.size-1,v.size-1),bool),self.reverse)
+
+    def stones(self):
+        # Lay broken lengths in shallow beds. Continue the bond up each
+        # return, leaving free space for the radially jointed arch stones.
+        rng=np.random.default_rng(331+self.salt)
+        z=self.stone_min
+        top=max(self.top(np.linspace(self.a,self.b,121)))
+        blocks=[]
+        while z<top-.038:
+            height=min(float(rng.uniform(.197,.298)),top-z)
+            if top-z-height<.064:
+                height=top-z
+            centre=z+height*.5
+            gaps=[]
+            for hole in self.holes:
+                cut=hole.cover(centre)
+                if cut is not None:
+                    gaps.append(cut)
+            lo=self.a
+            for a,b in sorted(gaps)+[(self.b,self.b)]:
+                stop=min(a,self.b)
+                length=stop-lo
+                if length>.069:
+                    n=max(1,round(length/rng.uniform(.378,.568)))
+                    widths=rng.uniform(.609,1.53,n)
+                    widths*=length/sum(widths)
+                    offset=lo
+                    for w in widths:
+                        u=offset+.5*w
+                        cap=float(self.top(np.asarray(u)))
+                        dh=min(height,cap-z)
+                        if dh>.068:
+                            blocks.append((u,w,z+dh*.5,dh))
+                        offset+=w
+                lo=max(lo,b)
+            z+=height
+        if not blocks:
+            return
+        s,w,z,h=np.asarray(blocks).T
+        n=len(z)
+        drift=.011*np.sin(s*.496+self.salt)+.006*noise(s*.983,z*.421,self.salt)
+        z+=drift
+        tide=ramp(z,.731,.249)
+        d=.074-.021*tide+rng.uniform(-.009,.006,n)
+        corners=self.p(s,d,z)
+        u=self.p(s+.489*w,d,z+.003*w*np.cos(.496*s+self.salt))-corners
+        v=self.p(s,d+.095+.018*tide,z)-corners
+        t=(.477*h)[:,None]*Z
+        if self.reverse:
+            u=-u
+        salt=rng.uniform(-.189,.194,n)
+        patch=noise(s*.617,z*.891,28+self.salt)
+        repair=ramp(patch+.306*noise(s*.964,z*1.625,self.salt),.238,.629)
+        hues=mix(ASH,[.467,.425,.365],.258+.243*sin_band(s,z,self.salt)+salt)
+        ash=mix(hues,[.296,.203,.143],(rng.random(n)<.109)*.66)
+        ash=mix(ash,[.257,.209,.167],repair*.569)
+        # Water below the returns and the bare ends of sills leaves long
+        # streaks, interrupted towards the dry stone under the roof.
+        streak=ramp(noise(s*3.2,z*.371,self.salt+1)+.34*patch,.213,.704)
+        damp=ramp(z+.477*patch,1.653,.141)
+        sill=np.zeros(n)
+        for light in self.holes:
+            if light.sill<.29:
+                continue
+            dist=abs(abs(s-light.s)-light.r-.115)
+            sill=np.maximum(sill,ramp(dist,.407,.062)*ramp(light.sill-z,-.04,.191)*
+                            ramp(light.sill-z,1.79,.217))
+        stain=np.clip(.284*streak+.249*damp+.388*sill+.13*repair,0.,.642)
+        ash=mix(ash,[.141,.126,.077],stain)
+        courses(self.house.group("Coursed stone"),corners,u,v,t,ash,rng,.383)
+
+
+def sin_band(s,z,key):
+    return .7*np.sin(s*.88+key*.58)+.41*np.cos(z*4.38+key*.78)
+
+
+class Apse(Wall):
+    """Arc length from the centre of the east face. Positive towards north."""
+    def __init__(self,church,x,radius,thick,top):
+        super().__init__(church,'E',x,-radius*pi*.5,radius*pi*.5,thick,top)
+        self.r=radius
+        self.x=x
+
+    def p(self,s,d,z):
+        a=np.asarray(s)/self.r
+        return triple(self.x+(self.r-d)*np.cos(a),(self.r-d)*np.sin(a),z)
+
+    def barrier(self,a,b,front=-.091,back=None):
+        back=self.thick+.031 if back is None else back
+        u=np.linspace(a,b,max(2,ceil((b-a)/.35)+1))
+        for x,y in zip(u,u[1:]):
+            p=self.p(np.array([x,y,x,y]),np.array([front,front,back,back]),0.)
+            self.house.bounds(p.min(axis=0),p.max(axis=0))
