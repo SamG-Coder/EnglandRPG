@@ -430,6 +430,11 @@ impl Renderer {
         })
     }
     pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
+        // A new swapchain at the old dimensions can reuse all the film
+        // buffers and live history. The presentation format is separate.
+        if (w, h) == (self.film.w, self.film.h) {
+            return Ok(());
+        }
         let film = Film::new(&self.g, w, h, self.settings.temporal)?;
         self.programs.bind(&self.world, &film, &self.transforms);
         self.film = film;

@@ -148,6 +148,11 @@ impl Input {
         self.slow_tap = false;
     }
     fn camera_keys(&mut self, dt: f32) -> CameraKeys {
+        // Keep press edges through swapchain recreation. The next real
+        // timestep can still consume a tap even after release.
+        if dt == 0. {
+            return CameraKeys::default();
+        }
         // Window events carry no press duration. Honor a press and release
         // between draws once, for at most one 60 Hz step. A key that is
         // still down always gets just the usual full step.
@@ -221,7 +226,9 @@ fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
         MouseScrollDelta::LineDelta(_, lines) => lines,
         MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
     };
-    let next = (fov * 0.88f32.powf(steps)).clamp(6., 110.);
+    // A custom camera can start outside the interactive range. Never
+    // reverse the direction of a wheel step to enter that interval.
+    let next = (fov * 0.88f32.powf(steps)).clamp(fov.min(6.), fov.max(110.));
     (steps.is_finite() && steps != 0. && next != fov).then_some(next)
 }
 
@@ -428,7 +435,8 @@ impl Live {
             .then_some(size)
     }
     fn draw(&mut self, o: &Options, scene: &Scene) -> Result<bool> {
-        if self.dirty {
+        let resizing = self.dirty;
+        if resizing {
             let Some(size) = self.drawable_size() else {
                 return Ok(false);
             };
@@ -437,12 +445,13 @@ impl Live {
                 .resize(self.chain.extent.width, self.chain.extent.height)?;
             self.renderer.settings.bgra = self.chain.bgra;
             self.dirty = false;
-            // Minimized time and swapchain recreation aren't camera travel.
-            self.clock = Instant::now();
         }
         let r = &mut self.renderer;
         let dt = if o.smoke > 0 {
             1. / 60.
+        } else if resizing {
+            // Minimized time and swapchain recreation aren't camera travel.
+            0.
         } else {
             self.clock.elapsed().as_secs_f32().min(0.05)
         };
@@ -633,6 +642,11 @@ impl Live {
         for &(stage, end, keys, samples) in stages {
             let before = self.renderer.camera;
             let wind = self.playback.wind;
+            if end == 779 {
+                // The same-size swapchain must survive recreation with
+                // its paused radiance and accumulated samples intact.
+                self.dirty = true;
+            }
             for &key in keys {
                 ensure!(
                     self.input.key(key, ElementState::Pressed, false, false),
@@ -972,6 +986,7 @@ mod tests {
             assert!(input.key(k, Pressed, false, false));
             assert!(!input.key(k, Released, false, false));
         }
+        assert!(!input.camera_keys(0.).takes_over());
         let dt = 0.05;
         let keys = input.camera_keys(dt);
         assert!(keys.takes_over());
@@ -1050,6 +1065,10 @@ mod tests {
         assert_eq!(wheel_fov(62., LineDelta(1., 0.)), None);
         assert_eq!(wheel_fov(62., pixels(-12., 0.)), None);
         assert_eq!(wheel_fov(6., LineDelta(0., 1.)), None);
+        assert_eq!(wheel_fov(3., LineDelta(0., 1.)), None);
+        assert_eq!(wheel_fov(140., LineDelta(0., -1.)), None);
+        assert!(wheel_fov(3., LineDelta(0., -1.)).unwrap() > 3.);
+        assert!(wheel_fov(140., LineDelta(0., 1.)).unwrap() < 140.);
         assert_eq!(wheel_fov(110., LineDelta(0., -1.)), None);
         assert_eq!(
             wheel_fov(62., pixels(1., 80.)),
