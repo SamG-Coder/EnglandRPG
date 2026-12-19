@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
+from aperture_views import DETAILS
 from aperture_board import worktop
 from aperture_checks import check_sections
 from aperture_shell import ground, rafters
@@ -37,16 +38,6 @@ INNER = .024
 OUTER = .138
 X_LIMITS = (-.638, .238)
 Z_LIMITS = (1.121, 1.890)
-DETAILS = {
-    # Independent lens positions for inspecting corners hidden during the walk.
-    # Phase, eye, target, horizontal field of view.
-    "roof": (.71, (-1.405, -1.966, 1.60), (-.385, -.453, 2.482), 68),
-    "ground": (1., (.96, -2.57, 1.60), (.36, -1.20, .09), 71),
-    "under": (.92, (.89, -2.19, .442), (-.393, -.55, .377), 68),
-    "rear": (.96, (-.607, -1.418, 1.60), (.343, -.621, 1.48), 52),
-    "face": (.56, (1.19, -1.272, 1.60), (.137, -.531, 1.473), 58),
-    "board": (.79, (-.833, -1.250, 1.374), (-.553, -.682, .911), 65),
-}
 
 
 def point(x, y, z):

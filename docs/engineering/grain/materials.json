@@ -1,0 +1,48 @@
+{
+  "bytes": {
+    "grain.bin": 30118608,
+    "grain.json": 3026,
+    "grain.maps": 142098464
+  },
+  "sha256": {
+    "grain.bin": "dc70e15d6cbb721abbf1216a177cb380dc6bb6d9bd925d38c19fa33761e990da",
+    "grain.json": "b6980932ac227840bebdd2204e18fb4104961b43013e243921c78c23fbccd748",
+    "grain.maps": "4a4a38f29cba16d102d9fad4223e010c08bd45677c621d85e153806d2778b416"
+  },
+  "control_vertices": 336732,
+  "vertices": 345393,
+  "triangles": 667788,
+  "mapped": 414712,
+  "mapped_by_part": {
+    "Walls": 69212,
+    "Roof": 82640,
+    "Upright": 16160,
+    "Opening": 46784,
+    "Frame": 27288,
+    "Shutter": 71576,
+    "Working board": 84512,
+    "Linen": 16540
+  },
+  "maps": {
+    "Trestle board": {
+      "offset_words": 0,
+      "width": 1536,
+      "height": 2048
+    },
+    "Shutter": {
+      "offset_words": 9437186,
+      "width": 2048,
+      "height": 1024
+    },
+    "End sections": {
+      "offset_words": 15728644,
+      "width": 960,
+      "height": 320
+    },
+    "Frame and finishes": {
+      "offset_words": 16650246,
+      "width": 2048,
+      "height": 3072
+    }
+  }
+}
