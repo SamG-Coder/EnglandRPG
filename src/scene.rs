@@ -146,6 +146,24 @@ fn read_maps(path: &Path) -> Result<Vec<u32>> {
     Ok(data)
 }
 
+// Decode directly into the typed upload buffers. A second copy of the
+// village payload would keep another 1.7 GB live while opening the maps.
+fn read_geometry(
+    mut source: impl Read,
+    vertices: usize,
+    triangles: usize,
+) -> Result<(Vec<Vertex>, Vec<u32>)> {
+    let mut points = vec![Vertex::zeroed(); vertices];
+    source.read_exact(bytemuck::cast_slice_mut(&mut points))?;
+    let mut indices = vec![0u32; 3 * triangles];
+    source.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
+    ensure!(
+        source.read(&mut [0])? == 0,
+        "scene payload grew during read"
+    );
+    Ok((points, indices))
+}
+
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
         ensure!(
@@ -168,15 +186,13 @@ impl Scene {
             "bad scene version or counts"
         );
         let path = path.with_extension("bin");
-        let split = desc.vertices * size_of::<Vertex>();
-        let expected = split + desc.triangles * 12;
+        let expected = desc.vertices * size_of::<Vertex>() + desc.triangles * 12;
+        let file = fs::File::open(&path)?;
         ensure!(
-            fs::metadata(&path)?.len() == expected as u64,
+            file.metadata()?.len() == expected as u64,
             "invalid scene payload size"
         );
-        let bytes = fs::read(&path)?;
-        ensure!(bytes.len() == expected, "payload changed during read");
-        let (v, i) = bytes.split_at(split);
+        let (vertices, indices) = read_geometry(file, desc.vertices, desc.triangles)?;
         let camera = Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?;
         let aim = Vec3::from(desc.aim);
         let light = desc.light.map(|v| Vec3::from(v).extend(0.));
@@ -210,21 +226,14 @@ impl Scene {
             light,
             portal: desc.portal,
             site: desc.site,
-            vertices: v
-                .chunks_exact(size_of::<Vertex>())
-                .map(bytemuck::pod_read_unaligned)
-                .collect(),
-            indices: i
-                .chunks_exact(4)
-                .map(bytemuck::pod_read_unaligned)
-                .collect(),
+            vertices,
+            indices,
             maps: if desc.maps {
                 read_maps(&path.with_extension("maps"))?
             } else {
                 vec![0]
             },
         };
-        drop(bytes);
         if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
@@ -394,6 +403,26 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_read_preserves_both_ranges_and_checks_for_truncation_and_growth() {
+        let mut bytes = [Vertex::zeroed(); 3];
+        bytes[0].position.x = 1.25;
+        bytes[2].uv.w = -1.75;
+        let mut payload = bytemuck::cast_slice::<Vertex, u8>(&bytes).to_vec();
+        payload.extend_from_slice(bytemuck::cast_slice(&[2u32, 0, 1]));
+        let (v, t) = read_geometry(&payload[..], 3, 1).unwrap();
+        assert_eq!(
+            bytemuck::cast_slice::<Vertex, u8>(&v),
+            bytemuck::cast_slice::<Vertex, u8>(&bytes)
+        );
+        assert_eq!(t, [2, 0, 1]);
+        assert!(read_geometry(&payload[..payload.len() - 1], 3, 1).is_err());
+        assert!(read_geometry(&payload[..32], 3, 1).is_err());
+        payload.push(0);
+        assert!(read_geometry(&payload[..], 3, 1).is_err());
+    }
+
     #[test]
     fn aligned_map_headers_require_exact_zero_fill_between_records() {
         let mut padded = vec![1, 1, 2, 3, 4];
