@@ -11,7 +11,7 @@ from mathutils import Matrix
 from aperture_craft import TAU, timber, colour, noise, ramp, cos, sin
 import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
-from holding_craft_maps import FRUIT, GLAZE, EDGE, WOOL, LINEN, CLAY, CHAR, BLADE, HIDE
+from holding_craft_maps import FRUIT, GLAZE, EDGE, WOOL, LINEN, CLAY, BLADE, HIDE
 from holding_yard_forms import (UP, X, Y, OAK, IRON, RUST, RIND, PALE, STRAW,
                                 stem, rod, wrap, lump, cut_pole)
 
@@ -162,35 +162,10 @@ def kist(barriers,x,y,z,angle,scale=1.):
     barriers.append([x-w,y-h,x+w,y+h])
 
 
-def hearth(barriers,x,y,z,key=71):
-    rng = np.random.default_rng(key)
-    g,finish = group_at('Hearth | ash rake, pot and blackened billets', (x,y,z))
-    # Irregular shallow bed, flat chalk at two sides. Do not build
-    # a modern decorative fire ring.
-    a = np.arange(66)[None,:]*TAU/66
-    f = np.linspace(.012,1.,25)[:,None]
-    r = f*(.694+.05*sin(a*3.)+.04*cos(a*7+.4))
-    l,m = r*cos(a),r*sin(a)
-    cinders = noise(l*26,m*34,key)
-    p = np.stack([l,.868*m,.029+.009*cinders+.006*sin(6.*l+5*m)-.049*f**5],axis=-1)
-    tint = colour([.091,.080,.069], np.clip(.8+.71*cinders+.29*sin(18*l+2.*m),.14,1.7))
-    g.grid(p,tint,.003,.91,around=True,uv=p[...,:2],material=CHAR)
-    for i in range(12):
-        t = (i%6)*.3-.66+np.pi*(i//6)
-        lump(g,[.626*cos(t),.543*sin(t),.018],rng.uniform(.082,.130),.096,
-             rng.uniform(.042,.084),rng.uniform(.51,1.25)*np.array([.201,.170,.141]),i,18,
-             material=surface.STONE)
-    g.material = CHAR
-    for i in range(86):
-        px,py = rng.uniform(-.45,.45,2)
-        if px*px+py*py > .214 or (px+.17)**2+(py-.04)**2 < .034:
-            continue
-        w = .009+.028*rng.random()
-        lump(g,[px,py,.026],w,w*.79,w*.56, rng.uniform(.55,1.46)*np.array([.043,.033,.026]),i,10)
-    ash = np.array([.025,.022,.018])
-    for k in range(4):
-        u = k*.077
-        rod(g,[.082+u,-.384,.070],[.038+.81*u,.047,.068],.044,ash*(.69+.27*k),sides=28,key=k,bow=.007,steps=18)
+def hearth(barriers,x,y,z,key=71,power=.86):
+    from holding_hob import make as fuel
+    fuel((x,y,z),key,power)
+    g,finish=group_at('Hearth | Sooted cooking pot',(x,y,z))
     pot = np.array([-.173,.061,.032])
     g.material = CLAY
     turned(g,[(.085,.000),(.111,.005),(.119,.027),(.139,.068),(.154,.139),(.156,.170),
@@ -352,8 +327,8 @@ def make(ground):
     workbench(barriers)
     stool(barriers,-14.81,14.84,0.,.31)
     stool(barriers,-11.69,14.14,0.,1.11,.91)
-    for x,y,z,key,_ in HEARTHS:
-        hearth(barriers,x,y,z,key)
+    for x,y,z,key,power in HEARTHS:
+        hearth(barriers,x,y,z,key,power)
     kist(barriers,-10.81,17.25,0.,.014)
     pallet(barriers,-15.31,16.86,0.,[.283,.215,.140],42)
     basket(barriers,-8.26,13.86,0.,1.20,35)
