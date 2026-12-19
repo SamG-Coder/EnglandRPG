@@ -30,3 +30,5 @@ const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;
 const uint LEAF=0x40000u;
 const uint RIGID=0x80000u;
+struct Transform {mat4 current; mat4 previous; uvec4 flags;};
+layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };

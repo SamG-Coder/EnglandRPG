@@ -1,5 +1,3 @@
-struct Transform {mat4 current; mat4 previous; uvec4 flags;};
-layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
 // Common scene visibility for transport, motion probes and silhouette coverage.
 layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };

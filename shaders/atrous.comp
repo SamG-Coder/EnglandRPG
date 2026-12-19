@@ -92,6 +92,7 @@ void main() {
     float stepSize=float(1u<<pass.level);
     float dense=smoothstep(1.,10.,frame.proposal.w);
     bool leaf=(key.z&LEAF)!=0u;
+    bool bark=!leaf && objects[(key.z&65535u)-1u].flags.x!=0u;
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
     vec2 uv=2.*(vec2(pixel)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
@@ -117,7 +118,7 @@ void main() {
         if(crossBand && (rim==0. || pass.level>0u))continue;
         vec4 q=guide[j];
         float nd=clamp(dot(g.xyz,q.xyz),0.,1.);
-        if(nd<(leaf && pass.level==0u?.25:.7))continue;
+        if(nd<(bark?.15:leaf && pass.level==0u?.25:.7))continue;
         float depth=foreshorten*abs(g.w-q.w)/(phiDepth*max(1.,length(vec2(x,y))));
         if(depth>4. && (!leaf || pass.level!=0u))continue;
         Signal sampleJ=loadSignal(j);
@@ -162,6 +163,15 @@ void main() {
             float spread=1.-.92*dense;
             a=mix(a,vec2(sheet),spread);
             ax=mix(ax,sheet,spread);
+        }
+        if(bark) {
+            // Average only the irradiance, for a rough, densely bumped
+            // curved surface. Keep the direct and glossy lobes separate.
+            float dz=(q.w-g.w)/g.w;
+            float xdist=float(x*x+y*y);
+            float peer=exp(-2.8*(1.-nd)-8000.*dz*dz-.25*xdist);
+            if(pass.level==0u)a.x=peer;
+            else if(pass.level==1u)a.x=max(a.x,.65*peer);
         }
         totalX+=ax;
         direct+=sampleJ.direct*vec2(ax,ax*ax);

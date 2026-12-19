@@ -32,7 +32,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
         if(dot(n,ray)>0.)n=-n;
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
-        && (!smoothSurface || (dot(guide[i].xyz,n)>.85 && distance(primaryChart(i),uv)<.06)))
+        && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
         return pong[i].diffuse.rgb;
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
@@ -53,7 +53,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray) {
             if(smoothSurface) {
                 if(distance(primaryChart(j),uv)>.06)continue;
                 float agree=dot(guide[j].xyz,n);
-                if(agree<(plant?.65:.45) || (plant && abs(dz)>.005))continue;
+                if(agree<(plant?.65:.94) || (plant && abs(dz)>.005))continue;
                 // Two sides of a reveal can share material and orientation
                 // but lie in distinct planes. Reject light from the far lip.
                 vec2 st=2.*(vec2(p)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
