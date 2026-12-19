@@ -20,6 +20,24 @@ uint scramble(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
     return x^(x>>16);
 }
+// A digitally shifted two-dimensional net. Low index bits enumerate direct
+// connections, then the pixels of 2x2, 4x4 and 8x8 neighbourhoods. A uniform
+// 24-bit translation per tile, domain and frame preserves the marginal PDF.
+vec2 stratified(uint sampleIndex,uint n,uint domain) {
+    uvec2 p=gl_GlobalInvocationID.xy;
+    uint tile=(p.x>>3)+((p.y>>3)<<16);
+    uint key=scramble(tile^scramble((frame.mode.z+frame.config.y)^domain));
+    if(domain!=0u)p=p.yx;
+    uint rank=(p.x&1u)|((p.y&1u)<<1)|((p.x&2u)<<1)|((p.y&2u)<<2)
+              |((p.x&4u)<<2)|((p.y&4u)<<3);
+    uint index=rank*n+sampleIndex;
+    // Second Sobol direction numbers from v[k+1]=v[k] XOR (v[k] >> 1).
+    uint value=0u;
+    for(uint j=0u,v=0x80000000u;j<9u;j++,v^=v>>1u)
+        if((index&(1u<<j))!=0u)value^=v;
+    uvec2 shift=uvec2(key,scramble(key^0xf9216aecu));
+    return vec2((uvec2(bitfieldReverse(index),value)^shift)>>8u)*(1./16777216.);
+}
 float rand() {
     state=state*747796405u+2891336453u;
     uint x=((state>>((state>>28u)+4u))^state)*277803737u;
@@ -201,10 +219,11 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 d,float roughness,float spec
         packHalf2x16(vec2(roughness,spec)));
 }
 
-vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
+vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float visible){
     vec3 L=vec3(0),weight=vec3(1);
     vec3 share=vec3(0.);
     highlight=vec4(0.);
+    visible=0.;
     vec3 span=cross(frame.lightU.xyz,frame.lightV.xyz);
     float area=4.*length(span);
     vec3 ln=normalize(span);
@@ -273,6 +292,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
                 vec3 e=weight*frame.emission.xyz*(level==0 || deltaEvent?1.:mis(previous,h.t*h.t/(cl*area)));
                 L+=e;
                 highlight.rgb+=share*e;
+                if(level==1)visible+=luma((1.-share)*e);
             }
             break;
         }
@@ -310,7 +330,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
         float pdf,glossyTerm;
         vec3 wi,f;
         for(uint k=0;k<uint(samples);k++){
-            vec2 xy=lightSample(panel,shifted(xi,k,samples));
+            vec2 lightXi=(live() && level==0)?stratified(k,uint(samples),0u):shifted(xi,k,samples);
+            vec2 xy=lightSample(panel,lightXi);
             vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
             float r=length(delta);
             wi=delta/r;
@@ -328,9 +349,14 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight){
                 highlight.rgb+=direct*(level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share);
             }
         }
+        // The diffuse part of a single-segment connection to the source
+        // has a known chromaticity. Preserve its scalar power separately
+        // from indirect light. The matching BSDF hit is added above.
+        if(level==0)visible=luma(max(L-highlight.rgb,vec3(0.)));
         if(last)break;
         mat3 frameN=basis(n);
         vec2 u=random2();
+        if(live() && level==0)u=stratified(0u,1u,0x1e35a7bdu);
         float event=rand();
         if(event<s.spec){
             wi=reflect(d,frameN*visibleNormal(transpose(frameN)*wo,s.alpha,u));
@@ -375,10 +401,11 @@ void main(){
         vec2 uv=2.*(vec2(xy)+offset)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
         vec4 highlight;
-        vec3 l=radiance(i,live() || frame.film.z+s==0u,frame.eye.xyz,d,highlight);
+        float visible;
+        vec3 l=radiance(i,live() || frame.film.z+s==0u,frame.eye.xyz,d,highlight,visible);
         sum+=vec4(l,sq(luma(l)));
         if(live()){
-            signalNow[i]=sum;
+            signalNow[i]=vec4(l,visible);
             glossy[i]=vec4(min(highlight.rgb,l),highlight.w);
         }
     }

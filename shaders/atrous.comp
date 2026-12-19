@@ -12,7 +12,7 @@ void storeSignal(uint i, Signal s, float age){
     else if(pass.level==1u)ping[i]=s;
     else {
         vec3 result=passthrough(hitInfo[i].z)?signalNow[i].rgb:
-                    demod(i)*s.diffuse.rgb+s.specular.rgb;
+                    demod(i)*s.diffuse.rgb+s.specular.rgb+directBase(i)*s.direct.x;
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
         float settled=frame.mode.w==2u?0.:smoothstep(64.,768.,float(frame.film.z));
@@ -35,11 +35,16 @@ void main() {
     bool leaf=(key.z&LEAF)!=0u;
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
+    vec2 uv=2.*(vec2(pixel)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
+    vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
+    float foreshorten=max(.14,abs(dot(normalize(ray),g.xyz)));
     vec2 centerY=vec2(luma(center.diffuse.xyz),luma(center.specular.xyz));
     vec2 centerV=vec2(center.diffuse.w,center.specular.w);
     vec2 tolerance=.018*centerY+vec2(.002,.0008);
     const float weight[3]=float[3](1.,2./3.,1./6.);
     vec2 total=vec2(1.);
+    float totalX=1.;
+    vec2 direct=center.direct;
     vec4 d=center.diffuse,s=center.specular;
     for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
         if(x==0 && y==0)continue;
@@ -50,12 +55,15 @@ void main() {
         vec4 q=guide[j];
         float nd=clamp(dot(g.xyz,q.xyz),0.,1.);
         if(nd<.7)continue;
-        float depth=abs(g.w-q.w)/(phiDepth*max(1.,length(vec2(x,y))));
+        float depth=foreshorten*abs(g.w-q.w)/(phiDepth*max(1.,length(vec2(x,y))));
         if(depth>4.)continue;
         Signal sampleJ=loadSignal(j);
         vec2 delta=abs(centerY-vec2(luma(sampleJ.diffuse.rgb),luma(sampleJ.specular.rgb)));
         vec2 sigma=sqrt(max(centerV+vec2(sampleJ.diffuse.w,sampleJ.specular.w),vec2(0.)));
-        vec2 exponent=delta/(tolerance+sigma*vec2(2.6,1.65));
+        vec2 exponent=delta/(tolerance+sigma*vec2(4.,2.2));
+        // Individual light samples can be zero next to a bright one. Start
+        // with the surface guide, then trust radiance after gaining support.
+        if(pass.level==0u && !glass)exponent*=.08;
         // One sample of an emitter through a rough reflection can be nearly
         // binary. Convolve the noisy lobe inside its optical footprint before
         // trusting a per-pixel variance calculated from a handful of samples.
@@ -69,6 +77,13 @@ void main() {
         dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);
         if(leaf)dw+=10.*distance(albedo[i].xyz,albedo[j].xyz);
         vec2 a=weight[abs(x)]*weight[abs(y)]*exp(-exponent-dw);
+        float sigmaX=sqrt(max(0.,center.direct.y+sampleJ.direct.y));
+        float dx=abs(sampleJ.direct.x-center.direct.x);
+        float ax=weight[abs(x)]*weight[abs(y)]*
+            exp(-(pass.level==0u?0.:dx/(.025*center.direct.x+.001+3.*sigmaX)) - dw.x - 36.*(1.-nd));
+        if(pass.level==2u)ax*=frame.proposal.w>1.?.15:.6;
+        totalX+=ax;
+        direct+=sampleJ.direct*vec2(ax,ax*ax);
         if(glass && pass.level>0u)a.y*=.14;
         total+=a;
         d+=sampleJ.diffuse*vec4(vec3(a.x),a.x*a.x);
@@ -76,5 +91,6 @@ void main() {
     }
     d/=vec4(vec3(total.x),total.x*total.x);
     s/=vec4(vec3(total.y),total.y*total.y);
-    storeSignal(i,Signal(d,s),age);
+    direct/=vec2(totalX,totalX*totalX);
+    storeSignal(i,Signal(d,s,direct),age);
 }

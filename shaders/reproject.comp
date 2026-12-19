@@ -9,11 +9,15 @@ vec4 measured(vec3 rgb) {
 
 struct Gather {
     vec4 diffuse, specular;
+    vec3 direct;
     vec2 age;
     float weight;
 };
+Gather emptyHistory() {
+    return Gather(vec4(0.),vec4(0.),vec3(0.),vec2(0.),0.);
+}
 Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary) {
-    Gather a=Gather(vec4(0.),vec4(0.),vec2(0.),0.);
+    Gather a=emptyHistory();
     if(frame.mode.y==0u)return a;
     vec2 at=xy+unpackHalf2x16(h.x);
     if(any(lessThan(at,vec2(-1.)))||any(greaterThanEqual(at,vec2(frame.film.xy))))return a;
@@ -47,15 +51,18 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
         a.age+=weight*unpackHalf2x16(prev.meta.z);
         a.diffuse+=weight*prev.diffuse;
         a.specular+=weight*prev.specular;
+        a.direct+=weight*prev.direct.xyz;
     }
     if(a.weight>.045) {
         float scale=frame.change.x;
         vec4 exposure=vec4(vec3(scale),scale*scale)/a.weight;
         a.diffuse*=exposure;
         a.specular*=exposure;
+        a.direct.xy*=exposure.xw;
+        a.direct.z*=min(1.,1.8*a.weight)/a.weight;
         a.age*=min(1.,1.8*a.weight)/a.weight;
     } else {
-        a=Gather(vec4(0.),vec4(0.),vec2(0.),0.);
+        a=emptyHistory();
     }
     return a;
 }
@@ -93,6 +100,16 @@ vec3 mirrorSample(uvec2 xy,uint i,vec3 normal,out float path) {
     return vec3(m,key.x);
 }
 
+// Demodulate the first visible diffuse connection separately. It changes
+// rapidly at a shadow edge. Higher bounces can support a wider filter.
+void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
+    vec4 raw=signalNow[i];
+    vec3 b=directBase(i);
+    float x=raw.w/max(luma(b),1.e-15);
+    direct=vec2(x,x*x);
+    spec=measured(glossy[i].rgb);
+    indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/demod(i));
+}
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
@@ -103,8 +120,8 @@ void main() {
     vec3 base=albedo[i].rgb;
     vec3 raw=signalNow[i].rgb;
     if(passthrough(hit.z)) {
-        records[i]=History(g,uvec4(hit.z,0u,0u,0u),vec4(raw,0.),vec4(0.));
-        ping[i]=Signal(vec4(raw,0.),vec4(0.));
+        records[i]=History(g,uvec4(hit.z,0u,0u,0u),vec4(raw,0.),vec4(0.),vec4(0.));
+        ping[i]=Signal(vec4(raw,0.),vec4(0.),vec2(0.));
         return;
     }
     Gather a=prior(vec2(pixel),hit,g,base,material,0.);
@@ -120,10 +137,12 @@ void main() {
         a.specular=b.specular;
         a.age.y=b.age.y;
     }
-    vec4 spec=measured(glossy[i].rgb);
-    vec4 diff=measured(max(vec3(0.),raw-spec.rgb)/demod(i));
+    vec4 spec,diff;
+    vec2 direct;
+    separate(i,diff,spec,direct);
     // Spatial moments fall back to the current measurement at a silhouette.
     vec4 nd=diff,ns=spec;
+    vec2 nx=direct;
     float support=1.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         ivec2 p=ivec2(pixel)+ivec2(x,y);
@@ -131,13 +150,17 @@ void main() {
         uint j=indexOf(uvec2(p));
         vec4 q=guide[j];
         if(hitInfo[j].z!=hit.z || dot(g.xyz,q.xyz)<.92 || abs(g.w-q.w)>.04*g.w)continue;
-        vec3 sp=glossy[j].rgb;
-        nd+=measured(max(vec3(0.),signalNow[j].rgb-sp)/demod(j));
-        ns+=measured(sp);
+        vec4 sd,ss;
+        vec2 sx;
+        separate(j,sd,ss,sx);
+        nd+=sd;
+        ns+=ss;
+        nx+=sx;
         support+=1.;
     }
     nd/=support;
     ns/=support;
+    nx/=support;
     float vd=variance(nd);
     float vs=variance(ns);
     float speed=length(unpackHalf2x16(hit.x)-frame.jitter.xy+frame.jitter.zw);
@@ -151,6 +174,8 @@ void main() {
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
     if(reflection[i].y==0u)specMax=min(specMax,1./mix(1./24.,1.,change));
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
+    float directChange=clamp(45.*frame.change.y+4.*frame.change.z+frame.change.w,0.,1.);
+    float directAge=min(a.direct.z+1.,1./mix(1./20.,1.,directChange));
     // Respond to changes outside the expected statistical variation. Never
     // overwrite the unfiltered input or treat an offscreen sample as black.
     if(support>=4.) {
@@ -161,13 +186,19 @@ void main() {
         vec2 tolerance=2.2*stdError+.14*max(localY,oldY)+vec2(.01,.003);
         vec2 activity=smoothstep(vec2(1.),vec2(2.4),abs(localY-oldY)/tolerance);
         count=mix(count,min(count,vec2(2.)),activity);
+        float directError=sqrt(variance(nx)/support+variance(a.direct.xy)/max(1.,a.direct.z));
+        float directTolerance=2.4*directError+.08*max(nx.x,a.direct.x)+.003;
+        float reactive=smoothstep(1.,2.4,abs(nx.x-a.direct.x)/directTolerance);
+        directAge=mix(directAge,min(1.5,directAge),reactive);
     }
     diff=mix(a.diffuse,diff,1./count.x);
     spec=mix(a.specular,spec,1./count.y);
+    direct=mix(a.direct.xy,direct,1./directAge);
     uvec4 meta=uvec4(hit.z,packUnorm4x8(vec4(base,material.x)),packHalf2x16(count),
         packHalf2x16(vec2(path,material.y)));
-    records[i]=History(g,meta,diff,spec);
+    records[i]=History(g,meta,diff,spec,vec4(direct,directAge,0.));
     vec2 v=mix(vec2(vd,vs)*2.,vec2(variance(diff),variance(spec)),
                smoothstep(vec2(1.),vec2(6.),count))/count;
-    ping[i]=Signal(vec4(diff.rgb,v.x),vec4(spec.rgb,v.y));
+    float vx=mix(variance(nx)*1.4,variance(direct),smoothstep(1.,5.,directAge))/directAge;
+    ping[i]=Signal(vec4(diff.rgb,v.x),vec4(spec.rgb,v.y),vec2(direct.x,vx));
 }
