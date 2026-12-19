@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, io::Read, path::Path};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -33,6 +33,8 @@ struct Header {
     parts: Vec<Section>,
     track: Option<Track>,
     portal: Option<Portal>,
+    #[serde(default)]
+    maps: bool,
 }
 
 /// Optional proposal for light samples. Describes a rectangular opening
@@ -87,6 +89,43 @@ impl Camera {
     }
 }
 
+/// V01 stores three adjacent RGBA8 planes after two size words. The same
+/// format can accompany a Blender export. Offsets are exact integer word
+/// addresses, not material numbers or byte indices.
+fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
+    let mut entries = BTreeSet::new();
+    if data == [0] {
+        return Ok(entries);
+    }
+    let mut i = 0;
+    while i < data.len() {
+        ensure!(i + 2 <= data.len() && i <= 16_777_216, "map header");
+        let (w, h) = (data[i] as usize, data[i + 1] as usize);
+        ensure!(
+            (1..=8192).contains(&w) && (1..=8192).contains(&h),
+            "map dimensions"
+        );
+        entries.insert(i);
+        ensure!(entries.len() <= 4096, "excessive material count");
+        i += 2 + 3 * w * h;
+        ensure!(i <= data.len(), "truncated material record");
+    }
+    ensure!(!entries.is_empty(), "empty material package");
+    Ok(entries)
+}
+
+fn read_maps(path: &Path) -> Result<Vec<u32>> {
+    let mut file = fs::File::open(path).context("material maps sidecar")?;
+    let len = file.metadata()?.len();
+    ensure!(
+        (20..=512 * 1024 * 1024).contains(&len) && len.is_multiple_of(4),
+        "invalid material package size"
+    );
+    let mut data = vec![0u32; len as usize / 4];
+    file.read_exact(bytemuck::cast_slice_mut(&mut data))?;
+    Ok(data)
+}
+
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
         ensure!(
@@ -114,7 +153,7 @@ impl Scene {
             fs::metadata(&path)?.len() == expected as u64,
             "invalid scene payload size"
         );
-        let bytes = fs::read(path)?;
+        let bytes = fs::read(&path)?;
         ensure!(bytes.len() == expected, "payload changed during read");
         let (v, i) = bytes.split_at(split);
         let camera = Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?;
@@ -157,7 +196,11 @@ impl Scene {
                 .chunks_exact(4)
                 .map(bytemuck::pod_read_unaligned)
                 .collect(),
-            maps: vec![0],
+            maps: if desc.maps {
+                read_maps(&path.with_extension("maps"))?
+            } else {
+                vec![0]
+            },
         };
         scene.validate()?;
         Ok(scene)
@@ -227,6 +270,7 @@ impl Scene {
             first == self.indices.len() / 3 && self.parts.len() <= 1024,
             "incomplete or excessive partition"
         );
+        let entries = map_entries(&self.maps)?;
         for v in &self.vertices {
             let glass = v.uv.z == -2.;
             let max_tint = if glass {
@@ -261,15 +305,8 @@ impl Scene {
                 ensure!(
                     (0.0..=16777216.0).contains(&v.uv.z)
                         && v.uv.z.fract() == 0.
-                        && offset + 2 <= self.maps.len(),
+                        && entries.contains(&offset),
                     "map offset"
-                );
-                let (w, h) = (self.maps[offset] as usize, self.maps[offset + 1] as usize);
-                ensure!(
-                    (1..=8192).contains(&w)
-                        && (1..=8192).contains(&h)
-                        && offset + 2 + 3 * w * h <= self.maps.len(),
-                    "map range"
                 );
             }
         }
@@ -316,6 +353,36 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn material_offsets_point_to_headers() {
+        assert!(map_entries(&[0]).unwrap().is_empty());
+        assert_eq!(
+            map_entries(&[1, 1, 2, 3, 4, 1, 1, 4, 3, 2]).unwrap(),
+            BTreeSet::from([0, 5])
+        );
+        for data in [
+            vec![],
+            vec![5],
+            vec![1, 1, 1, 1],
+            vec![1, 1, 1, 1, 1, 2],
+            vec![0, 1],
+            vec![8193, 8192],
+        ] {
+            assert!(map_entries(&data).is_err());
+        }
+        let mut s = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        s.maps = vec![1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+        let ids = s.indices[0..6].to_vec();
+        for i in &ids {
+            s.vertices[*i as usize].uv.z = 5.;
+        }
+        s.validate().unwrap();
+        // A payload may start with what look like valid dimensions.
+        for i in ids {
+            s.vertices[i as usize].uv.z = 2.;
+        }
+        assert!(s.validate().is_err());
+    }
     #[test]
     fn pinhole_axes_and_aspect() {
         let c = Camera::new(Vec3::ZERO, Vec3::Y, 90.).unwrap();
