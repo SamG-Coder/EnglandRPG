@@ -51,6 +51,7 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/apertures.glsl");
     println!("cargo:rerun-if-changed=shaders/probes.glsl");
     println!("cargo:rerun-if-changed=shaders/material.glsl");
+    println!("cargo:rerun-if-changed=shaders/ground.glsl");
     println!("cargo:rerun-if-changed=shaders/sheet.glsl");
     println!("cargo:rerun-if-changed=shaders/glass.glsl");
     println!("cargo:rerun-if-changed=shaders/dielectric.glsl");

@@ -84,6 +84,15 @@ fn check_village_daylight() -> Result<()> {
     let gpu = Gpu::new(None, true, &o.adapter)?;
     let mut r = Renderer::new(&gpu, &scene, 960, 540, o.settings)?;
     assert_eq!(r.mode(), crate::dlss::Mode::Quality);
+    assert!(
+        scene.paired_ground(),
+        "missing terrain pair in village export"
+    );
+    assert_eq!(
+        r.world.ground_tail as usize,
+        scene.maps.len().next_multiple_of(16),
+        "expected the filtered ground after the source maps"
+    );
     let base = scene.pose(Time::default())?;
     let first = sample(&mut r, base.clone())?;
     check(&first);
@@ -149,9 +158,10 @@ fn check_village_daylight() -> Result<()> {
         "sun did not move cloud shade"
     );
     assert!(
-        sample(&mut r, base)? == first,
+        sample(&mut r, base.clone())? == first,
         "wind rewind failed to restore the original sky"
     );
+    super::super::ground_test::compare(&mut r, &scene, base)?;
     drop(r);
     drop(gpu);
     assert_eq!(crate::gpu::validation_errors(), 0);

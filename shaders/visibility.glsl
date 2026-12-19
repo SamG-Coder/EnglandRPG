@@ -11,14 +11,14 @@ uint corner(int tri,int k) {return indices[3*tri+k];}
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
 // Filter colour in linear space. Preserve alpha and all material data as-is.
 struct Footprint { uvec4 taps; vec2 f; uint stride; };
-Footprint footprint(vec4 uv) {
-    uint off=uint(uv.z);
+Footprint footprintAt(vec4 uv,uint off) {
     ivec2 size=ivec2(texels[off],texels[off+1]);
     vec2 p=(uv.w>0.?clamp(uv.xy,0.,1.):fract(uv.xy))*vec2(size)-.5;
     ivec4 xy=ivec4(floor(p).xyxy)+ivec4(0,0,1,1);
     xy=uv.w>0.?clamp(xy,ivec4(0),size.xyxy-1):(xy+size.xyxy)%size.xyxy;
     return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
 }
+Footprint footprint(vec4 uv) { return footprintAt(uv,uint(uv.z)); }
 vec4 fetchMap(uint i,bool colour) {
     vec4 t=unpackUnorm4x8(texels[i]);
     if(colour)t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));

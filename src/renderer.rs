@@ -19,6 +19,8 @@ use std::{
 pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
+mod ground_test;
+#[cfg(test)]
 mod hearth_test;
 mod sky;
 
@@ -808,11 +810,20 @@ impl Renderer {
             windows,
             legend: f.legend.rect,
             weather: Vec4::new(self.pose.fire, 0., 0., 0.),
-            daylight: if self.outdoor {
-                Vec4::W * (light[3].x / 18000.)
-            } else {
-                Vec4::ZERO
-            },
+            daylight: Vec4::new(
+                if s.temporal {
+                    self.world.ground_tail
+                } else {
+                    0.
+                },
+                f.output[0] as f32,
+                0.,
+                if self.outdoor {
+                    light[3].x / 18000.
+                } else {
+                    0.
+                },
+            ),
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;

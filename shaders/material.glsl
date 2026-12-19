@@ -97,7 +97,9 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
     return f;
 }
 
-Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
+#include "ground.glsl"
+
+Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
     Vertex b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
     mat3 rotation=mat3(objects[h.objectID].current);
     // Cofactors transform normals under the world-space slope of a
@@ -128,19 +130,22 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     else if(a.tex.z>=0.){
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
-        Footprint fp=footprint(uv);
         float cover=coverageWeight(h.b,a,b,c);
-        rho=min(vec3(1.),rho*sampleLayer(fp,0u,true,cover).rgb);
-        roughness*=sampleLayer(fp,2u,false,cover).g;
-        vec3 tn=sampleLayer(fp,1u,false,cover).rgb*2.-1.;
-        // A thin sheet has the same physical slopes seen from either side.
-        // Both UV axes stay fixed when the oriented base normal changes sign.
-        if(reversed && a.tex.w>0.)tn.xy=-tn.xy;
         vec2 st1=b.tex.xy-a.tex.xy, st2=c.tex.xy-a.tex.xy;
         vec3 e1=rotation*(b.p.xyz-a.p.xyz),e2=rotation*(c.p.xyz-a.p.xyz);
         float det=st1.x*st2.y-st1.y*st2.x;
         vec3 du=(st2.y*e1-st1.y*e2)*sign(det);
         vec3 dv=(st1.x*e2-st2.x*e1)*sign(det);
+        Coating tile;
+        if(eyeRay && uv.z==0. && uv.w<0. && frame.daylight.x>0.)
+            tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
+        else tile=layerAt(footprint(uv),cover);
+        rho=min(vec3(1.),rho*tile.colour);
+        roughness*=tile.roughness;
+        vec3 tn=tile.normal;
+        // A thin sheet has the same physical slopes seen from either side.
+        // Both UV axes stay fixed when the oriented base normal changes sign.
+        if(reversed && a.tex.w>0.)tn.xy=-tn.xy;
         vec3 t=du-n*dot(n,du);
         if(abs(det)>1e-12 && dot(t,t)>1e-20){
             t=normalize(t);
@@ -163,6 +168,10 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),max(0.,a.tex.w),groove,sloped);
+}
+
+Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
+    return materialAt(h,a,d,false,entering,roughness);
 }
 
 mat3 basis(vec3 n) {

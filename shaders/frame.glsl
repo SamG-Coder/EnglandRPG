@@ -12,7 +12,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 portal;    // centre in world coordinates, half thickness
     vec4 proposal;  // portal half width and height, mixture weight, primary NEE count
     vec4 reflector; // projected lower, upper bounds of the static envelope
-    vec4 daylight;  // w = daylight exposure, zero in the room
+    vec4 daylight;  // ground mip address, output width, unused, daylight exposure
     vec4 climate;   // seconds, local source count, indoor stops, opening count
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[20]; // center xyz, half-height then half-edge xy, 1/length, full area

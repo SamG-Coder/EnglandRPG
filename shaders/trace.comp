@@ -225,7 +225,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         Vertex a=verts[corner(h.tri,0)];
         bool entering;
         float roughness;
-        Surface s=material(h,a,d,entering,roughness);
+        Surface s=materialAt(h,a,d,liveCamera && level==0u,entering,roughness);
         vec3 n=s.n,ng=s.ng,rho=s.rho,m=s.m;
         bool glass=hasGlass && isInterface(a);
         bool inside=glass && !entering && nesting==0;

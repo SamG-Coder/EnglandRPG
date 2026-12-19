@@ -291,6 +291,7 @@ pub struct World {
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
+    pub ground_tail: f32,
     pub prefix_offsets: Vec<u32>,
     pub report: serde_json::Value,
     /// Commands actually recorded at this pose, excluding the initial build.
@@ -357,9 +358,16 @@ impl World {
         };
         let vertices = stage.upload(&s.vertices, input | Usage::TRANSFER_SRC)?;
         let indices = stage.upload(&s.indices, input)?;
-        let (prefix_offsets, tables) = mask::prefixes(s, coverage)?;
-        let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
+        let (prefix_offsets, mut tables) = mask::prefixes(s, coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
+        let ground_tail = if s.paired_ground() {
+            let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
+            crate::scene::map_address(at)?
+        } else {
+            0.
+        };
+        let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
+        let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
         drop(tables);
         let deform = Deformer::new(g, &mut stage, s, &vertices)?;
         q.barrier(
@@ -497,6 +505,7 @@ impl World {
             "opacity_level":if masks.is_empty() {0} else {micromap},
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
             "coverage_table_bytes":prefix_bytes,
+            "ground_table_bytes":ground_bytes,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
@@ -517,6 +526,7 @@ impl World {
             vertices,
             indices,
             maps,
+            ground_tail,
             prefix_offsets,
             report,
             updates: [0; 2],
