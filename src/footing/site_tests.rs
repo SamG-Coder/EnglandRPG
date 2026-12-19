@@ -12,8 +12,14 @@ fn walk_all_holding_approaches_in_both_directions() {
     let site = scene.site.as_ref().expect("expected a village");
     let floor = Footing::new(&scene).expect("start must be walkable");
     assert!(!site.plants.is_empty());
-    let paths: BTreeMap<String, Vec<[f32; 2]>> =
+    type Paths = BTreeMap<String, Vec<[f32; 2]>>;
+    let mut paths: Paths =
         serde_json::from_str(include_str!("../../fixtures/holding/paths.json")).unwrap();
+    if site.lower[1] <= -302. {
+        let south: Paths =
+            serde_json::from_str(include_str!("../../fixtures/holding/valley.json")).unwrap();
+        paths.extend(south);
+    }
     let mut distance = 0.;
     for (name, waypoints) in paths {
         let mut low = f32::INFINITY;
@@ -29,9 +35,12 @@ fn walk_all_holding_approaches_in_both_directions() {
             let delta = xy - eye.truncate();
             let count = (delta.length() / (1.25 / 60.)).ceil().max(1.) as usize;
             length += delta.length();
-            let v = (delta / count as f32).extend(0.);
             for j in 0..count {
                 let previous = eye;
+                // At the pond a single float step is about 30 microns.
+                // Re-aim at each station as a player would to avoid a
+                // cumulative miss over a long unobstructed descent.
+                let v = ((xy - eye.truncate()) / (count - j) as f32).extend(0.);
                 eye = floor.step(previous, v);
                 assert!(floor.clear(eye.truncate()));
                 assert!(
@@ -51,7 +60,7 @@ fn walk_all_holding_approaches_in_both_directions() {
             }
             assert!(
                 eye.truncate().distance(xy) < 0.004,
-                "{name} missed {target:?}"
+                "{name} missed {target:?} at {eye}"
             );
             steps += count;
         }
