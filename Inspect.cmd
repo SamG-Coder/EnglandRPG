@@ -13,6 +13,7 @@ echo    5    Off-camera reflection
 echo    6    Glass
 echo    7    Diffuse room
 echo    8    Opening without the elder
+echo    0    Original fruit placement with the elder
 echo    9    Exit
 echo.
 echo    WASD moves. Q and E fly, C switches between walking and flying in the room.
@@ -23,7 +24,8 @@ echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
 echo    F compares filters, T shows history and motion, V shows light components.
 echo    H switches the highlight curve. Esc releases the mouse or closes.
 echo.
-choice /c 123456789 /n /m "   Open a study [1-9] "
+choice /c 1234567890 /n /m "   Open a study [0-9] "
+if errorlevel 10 goto baseline
 if errorlevel 9 goto done
 if errorlevel 8 goto isolated
 if errorlevel 7 goto room
@@ -35,9 +37,19 @@ if errorlevel 2 goto tree
 "out\EnglandRPG.exe"
 goto check
 :isolated
+set "room=fixtures\aperture\aperture.json"
+for %%S in (out\grain\grain out\seated\grain) do (
+    if exist "%%S.json" if exist "%%S.bin" if exist "%%S.maps" set "room=%%S.json"
+)
+set "elder="
+goto opening
+:baseline
+for %%E in (json bin maps) do if not exist "out\grain\grain.%%E" goto missing
+if not exist "fixtures\elder\V01.treegen" goto missing
 set "room=out\grain\grain.json"
-if not exist "%room%" set "room=fixtures\aperture\aperture.json"
-"out\EnglandRPG.exe" "%room%" --view --tour --width 1600 --height 900 --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
+set "elder=--elder fixtures\elder\V01.treegen --leaf-normals surface --micromap auto"
+:opening
+"out\EnglandRPG.exe" "%room%" %elder% --view --tour --width 1600 --height 900 --nee 16 --bounce-nee 8 --exposure 1.65 --reinhard
 goto check
 :jug
 if not exist "out\studies\J01.json" goto missing

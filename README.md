@@ -23,7 +23,7 @@ Open [Walk.cmd](Walk.cmd) or double-click `out\EnglandRPG.exe`. The guided [twel
 | [ and ], H | Adjust exposure by half a stop or switch the highlight curve. |
 | F11, Esc | Toggle borderless fullscreen. Escape releases mouse capture first, then exits. |
 
-[Inspect.cmd](Inspect.cmd) opens the same walk or individual studies. Choose 8 for the opening without the tree. The renderer traces one new camera path per pixel and measures visibility against current geometry. Temporal reconstruction, light samples and silhouette probes are additional work. A stationary scene can accumulate more samples. See the [motion measurements](docs/engineering/motion/measurement.md), [off-camera wind test](docs/engineering/combined/README.md), [glass and moving reflections](docs/engineering/optics/walk/README.md) and [leaf tests](docs/engineering/foliage/README.md).
+[Inspect.cmd](Inspect.cmd) opens the same walk or individual studies. The walk uses the [revised placement of the fruit](docs/engineering/grain/seating.md) on the board. Choose 8 to inspect the opening without the tree or 0 for the previous placement with the tree. The renderer traces one new camera path per pixel and measures visibility against current geometry. Temporal reconstruction, light samples and silhouette probes are additional work. A stationary scene can accumulate more samples. See the [motion measurements](docs/engineering/motion/measurement.md), [off-camera wind test](docs/engineering/combined/README.md), [glass and moving reflections](docs/engineering/optics/walk/README.md) and [leaf tests](docs/engineering/foliage/README.md).
 
 ### Local build
 
@@ -34,7 +34,7 @@ The viewer requires Windows and a Vulkan 1.2 driver with hardware ray queries, b
 ./Walk.cmd
 ~~~
 
-Preparation writes to `out`. Add `-Offline` to reuse Cargo's local cache. For a smaller native window try `./Walk.cmd --width 1280 --height 720`. Use `--micromap 0` to force the shader-only leaf test. The launcher can open the untextured aperture fixture if the mapped export is missing.
+Preparation writes to `out`. Add `-Offline` to reuse Cargo's local cache. For a smaller native window try `./Walk.cmd --width 1280 --height 720`. Use `--micromap 0` to force the shader-only leaf test. Preparation checks both mapped exports. The launcher prefers `out\seated`, then `out\grain`, then the untextured aperture fixture. You can run the same room without the elder if the tree pack is missing.
 
 ## Research and production
 

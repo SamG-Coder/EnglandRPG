@@ -21,8 +21,8 @@ FPS, TAKE, REST = 60, 24, 170
 CHECK = (24, 25, 58, 59, 67, 68, 77, 78, 88, 103, 104, 117, 118, 124, 125, REST)
 
 
-def route():
-    grid, blocks = walk.room(SCENE)
+def route(scene=SCENE):
+    grid, blocks = walk.room(scene)
     i = np.arange(REST + 13)
     phase = np.minimum(i, REST) / (FPS * walk.SECONDS)
     tour = walk.sample(phase)
@@ -56,7 +56,7 @@ def route():
     return steps
 
 
-def verify(live, ref, steps):
+def verify(live, ref, steps, scene=SCENE):
     a, b = live.report, ref.report
     match_leaves(a, b)
     for key in ("width", "height", "depth", "power", "parts", "portal", "reinhard", "exposure"):
@@ -64,9 +64,9 @@ def verify(live, ref, steps):
     for key in ("vertices", "triangles", "blas_count"):
         require(a["as"][key] == b["as"][key], f"different {key}")
     for r in (a, b):
-        require(Path(r["scene"]).resolve() == SCENE.resolve()
+        require(Path(r["scene"]).resolve() == scene.resolve()
                 and r["elder"] and Path(r["elder"]).resolve() == ELDER.resolve(),
-                "expected the mapped opening with V01")
+                f"expected {scene} with V01")
     require(len(live.frames) == len(steps) and len(ref.frames) == len(CHECK), "route length")
     require(b["seed"] >= a["seed"]+len(steps) or a["seed"] >= b["seed"]+b["samples"],
             "overlapping path seeds")
@@ -84,10 +84,10 @@ def verify(live, ref, steps):
                 require(live.frames[k][field] == ref.frames[j][field], f"different {field} at {k}")
 
 
-def grade(live, ref, steps, other=None):
+def grade(live, ref, steps, other=None, scene=SCENE):
     refs = [ref] if other is None else [ref, other]
     for film in refs:
-        verify(live, film, steps)
+        verify(live, film, steps, scene)
     if other:
         a, b = ref.report, other.report
         require(b["seed"] >= a["seed"]+a["samples"] or a["seed"] >= b["seed"]+b["samples"],
@@ -213,6 +213,8 @@ def main():
     action.add_argument("--grade", action="store_true", help="read existing recordings on CPU")
     p.add_argument("--reference", type=Path, help="reuse an existing reference film directory")
     p.add_argument("--also", type=Path, help="pool a second independent reference film")
+    p.add_argument("--scene", type=Path, default=SCENE,
+                   help="opening for collision checks, live and reference films (default %(default)s)")
     p.add_argument("--adapter")
     p.add_argument("--leaf-normals", choices=LEAF_NORMALS, help="record or require a leaf profile")
     p.add_argument("--width", type=int, default=320)
@@ -221,7 +223,7 @@ def main():
     args = p.parse_args()
     if args.plan and args.leaf_normals:
         p.error("--leaf-normals applies to --run or --grade")
-    steps = route()
+    steps = route(args.scene)
     base = args.out
     reference = args.reference or base/"reference"
     if not args.grade:
@@ -231,7 +233,7 @@ def main():
     if args.plan:
         return
     if args.run:
-        common = [args.run.resolve(), SCENE, "--elder", ELDER, "--width", str(args.width),
+        common = [args.run.resolve(), args.scene, "--elder", ELDER, "--width", str(args.width),
                   "--height", str(args.height), "--validate", "--micromap", "auto", "--depth", "12",
                   "--exposure", "1.65", "--reinhard"]
         if args.adapter:
@@ -248,7 +250,7 @@ def main():
     other = Film(args.also, "Reference") if args.also else None
     live = Film(base/"live", "Analysis")
     leaf_profile(live.report, args.leaf_normals)
-    result = grade(live, Film(reference, "Reference"), steps, other)
+    result = grade(live, Film(reference, "Reference"), steps, other, args.scene)
     suffix = "-pooled" if other else ("-" + reference.name if args.reference else "")
     dest = base/f"scores{suffix}.json"
     dest.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf8")

@@ -387,12 +387,15 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
 }
 // A prepared build can be double-clicked from any working directory.
 fn launch_args(dir: &std::path::Path) -> Vec<String> {
-    let grain = dir.join("grain/grain.json");
-    let aperture = dir.join("../fixtures/aperture/aperture.json");
-    for scene in [grain.clone(), aperture] {
+    for (name, mapped) in [
+        ("seated/grain.json", true),
+        ("grain/grain.json", true),
+        ("../fixtures/aperture/aperture.json", false),
+    ] {
+        let scene = dir.join(name);
         if scene.is_file()
             && scene.with_extension("bin").is_file()
-            && (scene != grain || scene.with_extension("maps").is_file())
+            && (!mapped || scene.with_extension("maps").is_file())
         {
             let mut args = vec![scene.to_string_lossy().into_owned()];
             let tree = dir.join("../fixtures/elder/V01.treegen");
@@ -510,6 +513,51 @@ mod tests {
         assert_eq!(o.settings.micromap, None);
         assert_eq!(o.time.wind, crate::tour::WIND_START as f32);
         assert!(super::launch_args(&root.join("fixtures/room")).is_empty());
+    }
+
+    #[test]
+    fn prefer_complete_seated_export_and_keep_viewer_overrides() -> std::io::Result<()> {
+        use std::fs;
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        let root = std::env::temp_dir().join(format!(
+            "EnglandRPG launch {}-{}",
+            std::process::id(),
+            stamp.as_nanos()
+        ));
+        fs::create_dir(&root)?;
+        let out = root.join("out");
+        let aperture = root.join("fixtures/aperture/aperture.json");
+        let grain = out.join("grain/grain.json");
+        let seated = out.join("seated/grain.json");
+        for scene in [&aperture, &grain, &seated] {
+            fs::create_dir_all(scene.parent().unwrap())?;
+            fs::write(scene, "{}")?;
+            fs::write(scene.with_extension("bin"), [1])?;
+        }
+        let launch = || super::Options::parse(super::launch_args(&out).into_iter()).unwrap();
+        assert!(launch().path.ends_with("aperture/aperture.json"));
+        fs::write(grain.with_extension("maps"), [1])?;
+        assert_eq!(launch().path, grain);
+        fs::write(seated.with_extension("maps"), [1])?;
+        assert_eq!(launch().path, seated);
+        assert!(launch().elder.is_none());
+        let tree = root.join("fixtures/elder/V01.treegen");
+        fs::create_dir(tree.parent().unwrap())?;
+        fs::write(tree, [1])?;
+        let mut args = super::launch_args(&out);
+        args.extend(["--width", "1025", "--nee", "4", "--micromap", "0"].map(String::from));
+        let o = super::Options::parse(args.into_iter()).unwrap();
+        assert_eq!(o.path, seated);
+        assert!(o.elder.unwrap().ends_with("elder/V01.treegen"));
+        assert_eq!((o.width, o.height, o.settings.nee), (1025, 900, 4));
+        assert_eq!(o.settings.micromap, Some(0));
+        fs::remove_file(seated.with_extension("bin"))?;
+        assert_eq!(launch().path, grain);
+        fs::remove_file(grain)?;
+        assert!(launch().path.ends_with("aperture/aperture.json"));
+        fs::remove_dir_all(root)
     }
 
     #[test]

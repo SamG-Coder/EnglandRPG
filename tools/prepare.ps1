@@ -22,6 +22,11 @@ try {
     if ($LASTEXITCODE) { throw 'Opening material export failed' }
     & $Blender tools/blender/grain_check.py $grain
     if ($LASTEXITCODE) { throw 'Packed opening material verification failed' }
+    $seated = Join-Path $root 'out\seated'
+    & $Blender tools/blender/grain.py $seated --seat-fruit --cpu
+    if ($LASTEXITCODE) { throw 'Seated fruit export failed' }
+    & $Blender tools/blender/grain_check.py $seated --seat-fruit
+    if ($LASTEXITCODE) { throw 'Seated fruit verification failed' }
     $exe = Join-Path $root 'out\EnglandRPG.exe'
     Copy-Item -LiteralPath (Join-Path $build 'release\englandrpg.exe') -Destination $exe
     Write-Output "Prepared $exe"
