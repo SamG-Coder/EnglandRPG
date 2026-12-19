@@ -1,17 +1,69 @@
-//! One BLAS for the controlled static fixture, identity instance in a TLAS.
-//! All vertices use world metres. The temporary build buffers live to the fence.
+//! A persistent BLAS per part. Rigid poses edit only TLAS instances.
+//! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
+//! owns submission and retires the previous frame before recording again.
+mod deform;
+
 use crate::{
     gpu::{Buffer, Gpu, Queue, Usage},
+    motion::{Kind, Part},
     scene::{Scene, Vertex},
 };
-use anyhow::Result;
-use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
+use anyhow::{Result, ensure};
+use ash::vk::{
+    self, AccelerationStructureTypeKHR as Level, AccessFlags as Access,
+    BuildAccelerationStructureFlagsKHR as Flags, BuildAccelerationStructureModeKHR as Mode,
+    PipelineStageFlags as Stage,
+};
+use bytemuck::{Pod, Zeroable};
+use deform::Deformer;
+use glam::{Mat3, Mat4, Vec4};
 use std::rc::Rc;
 
+const BUILD: Stage = Stage::ACCELERATION_STRUCTURE_BUILD_KHR;
+const COMPUTE: Stage = Stage::COMPUTE_SHADER;
+const AS_READ: Access = Access::ACCELERATION_STRUCTURE_READ_KHR;
+const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
+
+fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
+    &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
+}
+
+struct Staging<'a> {
+    g: &'a Rc<Gpu>,
+    cmd: vk::CommandBuffer,
+    uploads: Vec<Buffer>,
+}
+
+impl Staging<'_> {
+    fn upload<T: Pod>(&mut self, data: &[T], extra: Usage) -> Result<Buffer> {
+        let size = size_of_val(data) as u64;
+        let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
+        src.write(data)?;
+        let dst = Buffer::new(
+            self.g,
+            size,
+            Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra,
+            false,
+        )?;
+        src.copy_to(self.cmd, &dst);
+        self.uploads.push(src);
+        Ok(dst)
+    }
+}
+
+// Keep the build description itself immutable for UPDATE. It contains device
+// addresses owned by World, and no pointers to temporary host-side objects.
 struct Structure {
     raw: vk::AccelerationStructureKHR,
     backing: Buffer,
+    geometry: vk::AccelerationStructureGeometryKHR<'static>,
+    count: u32,
+    level: Level,
+    flags: Flags,
+    bytes: u64,
+    scratch_offset: u64,
 }
+
 impl Drop for Structure {
     fn drop(&mut self) {
         unsafe {
@@ -23,157 +75,275 @@ impl Drop for Structure {
     }
 }
 
-fn build(
-    g: &Rc<Gpu>,
-    cmd: vk::CommandBuffer,
-    kind: vk::AccelerationStructureTypeKHR,
-    geo: vk::AccelerationStructureGeometryKHR<'_>,
-    count: u32,
-) -> Result<(Structure, Buffer, u64)> {
-    let geometries = [geo];
-    let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-        .ty(kind)
-        .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
-        .flags(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE)
-        .geometries(&geometries);
-    let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
-    unsafe {
-        g.accel.get_acceleration_structure_build_sizes(
-            vk::AccelerationStructureBuildTypeKHR::DEVICE,
-            &info,
-            &[count],
-            &mut size,
-        )
-    };
-    let backing = Buffer::new(
-        g,
-        size.acceleration_structure_size,
-        Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
-        false,
-    )?;
-    let ci = vk::AccelerationStructureCreateInfoKHR::default()
-        .ty(kind)
-        .buffer(backing.raw)
-        .size(size.acceleration_structure_size);
-    let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
-    let object = Structure { raw, backing };
-    let scratch = Buffer::new(
-        g,
-        size.build_scratch_size + g.scratch_alignment,
-        Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS,
-        false,
-    )?;
-    let address = scratch.address().next_multiple_of(g.scratch_alignment);
-    info = info
-        .dst_acceleration_structure(raw)
-        .scratch_data(vk::DeviceOrHostAddressKHR {
-            device_address: address,
+impl Structure {
+    fn new(
+        g: &Rc<Gpu>,
+        level: Level,
+        geometry: vk::AccelerationStructureGeometryKHR<'static>,
+        count: u32,
+        updatable: bool,
+        scratch_cursor: &mut u64,
+    ) -> Result<Self> {
+        let mut flags = Flags::PREFER_FAST_TRACE;
+        if updatable {
+            flags |= Flags::ALLOW_UPDATE;
+        }
+        let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(level)
+            .flags(flags)
+            .geometries(std::slice::from_ref(&geometry));
+        let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
+        unsafe {
+            g.accel.get_acceleration_structure_build_sizes(
+                vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                &info,
+                &[count],
+                &mut size,
+            )
+        };
+        let bytes = size.acceleration_structure_size;
+        let backing = Buffer::new(
+            g,
+            bytes,
+            Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
+            false,
+        )?;
+        let ci = vk::AccelerationStructureCreateInfoKHR::default()
+            .ty(level)
+            .buffer(backing.raw)
+            .size(bytes);
+        let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
+        let scratch_offset = *scratch_cursor;
+        let required = size.build_scratch_size.max(size.update_scratch_size);
+        *scratch_cursor += required.next_multiple_of(g.scratch_alignment);
+        Ok(Self {
+            raw,
+            backing,
+            geometry,
+            count,
+            level,
+            flags,
+            bytes,
+            scratch_offset,
+        })
+    }
+
+    fn address(&self) -> u64 {
+        unsafe {
+            self.backing
+                .gpu
+                .accel
+                .get_acceleration_structure_device_address(
+                    &vk::AccelerationStructureDeviceAddressInfoKHR::default()
+                        .acceleration_structure(self.raw),
+                )
+        }
+    }
+
+    fn record(&self, cmd: vk::CommandBuffer, scratch: u64, mode: Mode) {
+        let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(self.level)
+            .mode(mode)
+            .flags(self.flags)
+            .geometries(std::slice::from_ref(&self.geometry))
+            .dst_acceleration_structure(self.raw)
+            .scratch_data(vk::DeviceOrHostAddressKHR {
+                device_address: scratch + self.scratch_offset,
+            });
+        if mode == Mode::UPDATE {
+            debug_assert!(self.flags.contains(Flags::ALLOW_UPDATE));
+            info = info.src_acceleration_structure(self.raw);
+        }
+        let range =
+            [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(self.count)];
+        unsafe {
+            self.backing
+                .gpu
+                .accel
+                .cmd_build_acceleration_structures(cmd, &[info], &[&range])
+        }
+    }
+}
+
+struct Scratch {
+    _allocation: Buffer,
+    address: u64,
+}
+
+impl Scratch {
+    fn new(g: &Rc<Gpu>, bytes: u64) -> Result<Self> {
+        // Both the base address and every subrange must be aligned.
+        let buffer = Buffer::new(
+            g,
+            bytes + g.scratch_alignment,
+            Usage::STORAGE_BUFFER | Usage::SHADER_DEVICE_ADDRESS,
+            false,
+        )?;
+        let address = buffer.address().next_multiple_of(g.scratch_alignment);
+        Ok(Self {
+            _allocation: buffer,
+            address,
+        })
+    }
+}
+
+// VkAccelerationStructureInstanceKHR encoded explicitly, avoiding a cast
+// through an uninitialised union. The custom index is the triangle base,
+// while gl_InstanceID is the part slot and indexes current and old poses.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Instance {
+    rows: [[f32; 4]; 3],
+    triangle_and_mask: u32,
+    sbt_and_flags: u32,
+    blas: u64,
+}
+const _: () = assert!(size_of::<Instance>() == size_of::<vk::AccelerationStructureInstanceKHR>());
+
+fn rows(m: Mat4) -> [[f32; 4]; 3] {
+    [
+        m.row(0).to_array(),
+        m.row(1).to_array(),
+        m.row(2).to_array(),
+    ]
+}
+
+fn rigid(m: Mat4) -> bool {
+    let r = Mat3::from_mat4(m);
+    m.is_finite()
+        && m.row(3) == Vec4::W
+        && r.determinant() > 0.
+        && (r.transpose() * r).abs_diff_eq(Mat3::IDENTITY, 1e-4)
+}
+
+fn bottom_geometry(
+    vertices: &Buffer,
+    indices: &Buffer,
+    s: &Scene,
+    p: &Part,
+) -> vk::AccelerationStructureGeometryKHR<'static> {
+    let tris = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
+        .vertex_format(vk::Format::R32G32B32_SFLOAT)
+        .vertex_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: vertices.address(),
+        })
+        .vertex_stride(size_of::<Vertex>() as u64)
+        .max_vertex((s.vertices.len() - 1) as u32)
+        .index_type(vk::IndexType::UINT32)
+        .index_data(vk::DeviceOrHostAddressConstKHR {
+            device_address: indices.address() + u64::from(p.first) * 12,
         });
-    let r = [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(count)];
-    unsafe {
-        g.accel
-            .cmd_build_acceleration_structures(cmd, &[info], &[&r])
+    // Avoid visiting every bark triangle in the alpha candidate loop.
+    let cutout = s.maps.len() > 1
+        && triangles(s, p).iter().any(|&id| {
+            let uv = s.vertices[id as usize].uv;
+            uv.z >= 0. && uv.w > 0.
+        });
+    let flags = if cutout {
+        vk::GeometryFlagsKHR::empty()
+    } else {
+        vk::GeometryFlagsKHR::OPAQUE
     };
-    Ok((object, scratch, size.acceleration_structure_size))
+    vk::AccelerationStructureGeometryKHR::default()
+        .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
+        .flags(flags)
+        .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: tris })
 }
 
 pub struct World {
     top: Structure,
-    _bottom: Structure,
+    bottom: Vec<Structure>,
+    scratch: Scratch,
+    instances: Buffer,
+    poses: Vec<Instance>,
+    kinds: Vec<Kind>,
+    deform: Option<Deformer>,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
     pub report: serde_json::Value,
 }
+
 impl World {
     pub fn tlas(&self) -> vk::AccelerationStructureKHR {
         self.top.raw
     }
+
+    /// Previous local positions by global vertex ID, for foliage hits only.
+    /// A non-deforming scene binds the vertex buffer as an unused valid slot.
+    pub fn previous_positions(&self) -> &Buffer {
+        self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
+    }
+
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene) -> Result<Self> {
         let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
-        let mut staging = Vec::new();
-        let mut upload = |bytes: &[u8], extra: Usage| -> Result<Buffer> {
-            let src = Buffer::new(g, bytes.len() as u64, Usage::TRANSFER_SRC, true)?;
-            src.write(bytes)?;
-            let out = Buffer::new(
-                g,
-                bytes.len() as u64,
-                Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra,
-                false,
-            )?;
-            src.copy_to(cmd, &out);
-            staging.push(src);
-            Ok(out)
-        };
-        let vertices = upload(bytemuck::cast_slice(&s.vertices), input)?;
-        let indices = upload(bytemuck::cast_slice(&s.indices), input)?;
-        let maps = upload(bytemuck::cast_slice(&s.maps), Usage::empty())?;
-        let stage = Stage::ACCELERATION_STRUCTURE_BUILD_KHR;
-        q.barrier(
-            Stage::TRANSFER,
-            stage | Stage::COMPUTE_SHADER,
-            Access::TRANSFER_WRITE,
-            Access::SHADER_READ,
-        );
-        q.stamp();
-        let tris = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
-            .vertex_format(vk::Format::R32G32B32_SFLOAT)
-            .vertex_data(vk::DeviceOrHostAddressConstKHR {
-                device_address: vertices.address(),
-            })
-            .vertex_stride(size_of::<Vertex>() as u64)
-            .max_vertex((s.vertices.len() - 1) as u32)
-            .index_type(vk::IndexType::UINT32)
-            .index_data(vk::DeviceOrHostAddressConstKHR {
-                device_address: indices.address(),
-            });
-        let flags = if s.maps.len() == 1 {
-            vk::GeometryFlagsKHR::OPAQUE
-        } else {
-            vk::GeometryFlagsKHR::empty()
-        };
-        let geo = vk::AccelerationStructureGeometryKHR::default()
-            .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
-            .flags(flags)
-            .geometry(vk::AccelerationStructureGeometryDataKHR { triangles: tris });
-        let (bottom, _bs, blas_bytes) = build(
+        let mut stage = Staging {
             g,
             cmd,
-            vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL,
-            geo,
-            (s.indices.len() / 3) as u32,
-        )?;
+            uploads: Vec::new(),
+        };
+        let vertices = stage.upload(&s.vertices, input | Usage::TRANSFER_SRC)?;
+        let indices = stage.upload(&s.indices, input)?;
+        let maps = stage.upload(&s.maps, Usage::empty())?;
+        let deform = Deformer::new(g, &mut stage, s, &vertices)?;
         q.barrier(
-            stage,
-            stage,
-            Access::ACCELERATION_STRUCTURE_WRITE_KHR,
-            Access::ACCELERATION_STRUCTURE_READ_KHR,
+            Stage::TRANSFER,
+            BUILD | COMPUTE,
+            Access::TRANSFER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
         );
+        if let Some(d) = &deform {
+            d.initial(cmd);
+            q.barrier(
+                COMPUTE,
+                BUILD | COMPUTE,
+                Access::SHADER_WRITE,
+                Access::SHADER_READ,
+            );
+        }
         q.stamp();
-        let addr = unsafe {
-            g.accel.get_acceleration_structure_device_address(
-                &vk::AccelerationStructureDeviceAddressInfoKHR::default()
-                    .acceleration_structure(bottom.raw),
-            )
-        };
-        let instance = vk::AccelerationStructureInstanceKHR {
-            transform: vk::TransformMatrixKHR {
-                matrix: [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0.],
-            },
-            instance_custom_index_and_mask: vk::Packed24_8::new(0, 0xff),
-            instance_shader_binding_table_record_offset_and_flags: vk::Packed24_8::new(0, 0),
-            acceleration_structure_reference: vk::AccelerationStructureReferenceKHR {
-                device_handle: addr,
-            },
-        };
-        // VkAccelerationStructureInstanceKHR is 48 + 4 + 4 + 8 initialized bytes.
-        const _: () = assert!(size_of::<vk::AccelerationStructureInstanceKHR>() == 64);
-        let raw =
-            unsafe { std::slice::from_raw_parts(std::ptr::from_ref(&instance).cast::<u8>(), 64) };
-        let instances = Buffer::new(g, 64, input, true)?;
-        instances.write(raw)?;
+
+        // Immutable BLAS scratch is needed only during upload. Dynamic BLASes
+        // use disjoint offsets, then the TLAS reuses the same arena after a barrier.
+        let mut once_bytes = 0;
+        let mut wind_bytes = 0;
+        let mut top_bytes = 0;
+        let mut bottom = Vec::with_capacity(s.parts.len());
+        let mut poses = Vec::with_capacity(s.parts.len());
+        for part in &s.parts {
+            ensure!(
+                part.first < 1 << 24,
+                "triangle offset exceeds instance custom index"
+            );
+            let moves = part.kind == Kind::Foliage;
+            let b = Structure::new(
+                g,
+                Level::BOTTOM_LEVEL,
+                bottom_geometry(&vertices, &indices, s, part),
+                part.count,
+                moves,
+                if moves {
+                    &mut wind_bytes
+                } else {
+                    &mut once_bytes
+                },
+            )?;
+            poses.push(Instance {
+                rows: rows(Mat4::IDENTITY),
+                triangle_and_mask: part.first | 0xff00_0000,
+                sbt_and_flags: 0,
+                blas: b.address(),
+            });
+            bottom.push(b);
+        }
+        let instances = Buffer::new(g, size_of_val(poses.as_slice()) as u64, input, true)?;
+        instances.write(&poses)?;
+        ensure!(
+            instances.address().is_multiple_of(16),
+            "misaligned TLAS instances"
+        );
         let ins = vk::AccelerationStructureGeometryInstancesDataKHR::default().data(
             vk::DeviceOrHostAddressConstKHR {
                 device_address: instances.address(),
@@ -182,25 +352,146 @@ impl World {
         let geo = vk::AccelerationStructureGeometryKHR::default()
             .geometry_type(vk::GeometryTypeKHR::INSTANCES)
             .geometry(vk::AccelerationStructureGeometryDataKHR { instances: ins });
-        let (top, _ts, tlas_bytes) =
-            build(g, cmd, vk::AccelerationStructureTypeKHR::TOP_LEVEL, geo, 1)?;
-        q.barrier(
-            stage,
-            Stage::COMPUTE_SHADER,
-            Access::ACCELERATION_STRUCTURE_WRITE_KHR,
-            Access::ACCELERATION_STRUCTURE_READ_KHR,
-        );
+        let top = Structure::new(
+            g,
+            Level::TOP_LEVEL,
+            geo,
+            poses.len() as u32,
+            true,
+            &mut top_bytes,
+        )?;
+        let scratch = Scratch::new(g, wind_bytes.max(top_bytes))?;
+        let once = Scratch::new(g, once_bytes)?;
+        let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
+        for (b, kind) in bottom.iter().zip(&kinds) {
+            let base = if *kind == Kind::Foliage {
+                scratch.address
+            } else {
+                once.address
+            };
+            b.record(cmd, base, Mode::BUILD);
+        }
         q.stamp();
-        let t = q.finish(None)?;
-        let report = serde_json::json!({"upload_ms":t[0],"blas_ms":t[1],"tlas_ms":t[2],"blas_bytes":blas_bytes,
-            "tlas_bytes":tlas_bytes,"triangles":s.indices.len()/3,"vertices":s.vertices.len()});
+        Self::record_top(q, cmd, &top, &scratch, Mode::BUILD);
+        q.stamp();
+        let times = q.finish(None)?;
+        let report = serde_json::json!({
+            "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
+            "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
+            "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k==Kind::Foliage).count(),
+            "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
+            "triangles":s.indices.len()/3,"vertices":s.vertices.len()
+        });
         Ok(Self {
             top,
-            _bottom: bottom,
+            bottom,
+            scratch,
+            instances,
+            poses,
+            kinds,
+            deform,
             vertices,
             indices,
             maps,
             report,
         })
+    }
+
+    fn record_top(
+        q: &Queue,
+        cmd: vk::CommandBuffer,
+        top: &Structure,
+        scratch: &Scratch,
+        mode: Mode,
+    ) {
+        // AS read/write on scratch must be ordered as well as BLAS writes.
+        // Host-coherent instance writes complete before this submission.
+        q.barrier(BUILD, BUILD, AS_READ | AS_WRITE, AS_READ | AS_WRITE);
+        top.record(cmd, scratch.address, mode);
+        q.barrier(BUILD, COMPUTE, AS_WRITE, AS_READ);
+    }
+
+    /// Record in the current command buffer. The owner waits a fence before
+    /// starting another submission, so the mapped instance list can be reused.
+    pub fn update(
+        &mut self,
+        q: &Queue,
+        cmd: vk::CommandBuffer,
+        transforms: &[Mat4],
+        wind_time: f32,
+        previous_wind_time: f32,
+        rebuild: bool,
+    ) -> Result<()> {
+        ensure!(
+            transforms.len() == self.poses.len(),
+            "incomplete instance pose"
+        );
+        let times = [wind_time, previous_wind_time];
+        ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
+        let mut moved = false;
+        for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
+            if matches!(kind, Kind::Emitter | Kind::Rigid) {
+                ensure!(rigid(*m), "expected a proper rigid instance transform");
+                moved |= rows(*m) != pose.rows;
+            } else {
+                ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
+            }
+        }
+        let animate = self.deform.as_mut().filter(|d| d.changed(times));
+        if !moved && animate.is_none() {
+            return Ok(());
+        }
+        if moved {
+            for (pose, m) in self.poses.iter_mut().zip(transforms) {
+                pose.rows = rows(*m);
+            }
+            self.instances.write(&self.poses)?;
+        }
+        let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
+        q.barrier(
+            BUILD | COMPUTE,
+            BUILD | COMPUTE,
+            AS_WRITE | Access::SHADER_WRITE,
+            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        if let Some(d) = animate {
+            let changed = d.advance(cmd, times);
+            q.barrier(
+                COMPUTE,
+                BUILD | COMPUTE,
+                Access::SHADER_WRITE,
+                Access::SHADER_READ,
+            );
+            if changed {
+                for (b, kind) in self.bottom.iter().zip(&self.kinds) {
+                    if *kind == Kind::Foliage {
+                        b.record(cmd, self.scratch.address, mode);
+                    }
+                }
+                moved = true;
+            }
+        }
+        if moved {
+            Self::record_top(q, cmd, &self.top, &self.scratch, mode);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec3;
+
+    #[test]
+    fn instance_layout_and_rigidity() {
+        let m = Mat4::from_translation(Vec3::new(3., 4., 5.)) * Mat4::from_rotation_z(1.2);
+        let p = Vec3::new(-1., 2., 0.5);
+        assert!(rigid(m));
+        let v = Vec3::from_array(rows(m).map(|row| Vec4::from_array(row).dot(p.extend(1.))));
+        assert!(v.abs_diff_eq(m.transform_point3(p), 1e-6));
+        assert!(!rigid(Mat4::from_scale(Vec3::new(-1., 1., 1.))));
+        assert!(!rigid(Mat4::from_scale(Vec3::splat(2.))));
+        assert!(!rigid(Mat4::ZERO));
     }
 }

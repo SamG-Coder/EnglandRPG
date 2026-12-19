@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf, process::Command};
 
 fn main() {
-    for name in ["trace", "resolve"] {
+    for name in ["trace", "resolve", "deform"] {
         let src = format!("shaders/{name}.comp");
         println!("cargo:rerun-if-changed={src}");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
@@ -19,4 +19,5 @@ fn main() {
         assert!(status.success(), "invalid module from {src}");
     }
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
+    println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
 }

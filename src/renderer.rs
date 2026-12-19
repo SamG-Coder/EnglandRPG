@@ -1,6 +1,7 @@
 use crate::{
     accel::World,
     gpu::{Buffer, Gpu, Queue, Usage},
+    motion::{Kind, Pose, Time},
     scene::{Camera, Scene},
 };
 use anyhow::{Result, ensure};
@@ -9,7 +10,7 @@ use ash::{
     vk::{self, AccessFlags as Access, DescriptorType as Dt, PipelineStageFlags as Stage},
 };
 use bytemuck::{Pod, Zeroable};
-use glam::{UVec4, Vec4};
+use glam::{Mat4, UVec4, Vec4};
 use std::{io::Cursor, rc::Rc};
 
 #[repr(C)]
@@ -22,6 +23,14 @@ struct Frame {
     view: Vec4,
 }
 
+#[repr(C)]
+#[derive(Copy, Clone, Pod, Zeroable)]
+struct Transform {
+    current: Mat4,
+    previous: Mat4,
+    flags: UVec4,
+}
+
 #[derive(Clone, Copy)]
 pub struct Settings {
     pub depth: u32,
@@ -31,6 +40,7 @@ pub struct Settings {
     pub exposure: f32,
     pub reinhard: bool,
     pub power: f32,
+    pub rebuild: bool,
 }
 
 struct Programs {
@@ -60,7 +70,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..10)
+            let bindings = (0..12)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -86,7 +96,7 @@ impl Programs {
                 layout: vk::PipelineLayout::null(),
                 pipes: [vk::Pipeline::null(); 2],
             };
-            let sizes = [(storage, 8), (accel, 1), (uniform, 1)]
+            let sizes = [(storage, 10), (accel, 1), (uniform, 1)]
                 .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
@@ -132,7 +142,7 @@ impl Programs {
             Ok(out)
         }
     }
-    fn bind(&self, world: &World, film: &Film) {
+    fn bind(&self, world: &World, film: &Film, transforms: &Buffer) {
         unsafe {
             let buffers = [
                 &film.uniform,
@@ -144,6 +154,8 @@ impl Programs {
                 &film.albedo,
                 &film.rays,
                 &film.encoded,
+                transforms,
+                world.previous_positions(),
             ];
             let desc = buffers.map(Buffer::desc);
             let mut writes = desc
@@ -215,7 +227,12 @@ pub struct Renderer {
     film: Film,
     pub samples: u32,
     pub camera: Camera,
-    pub light: [Vec4; 4],
+    pose: Pose,
+    loaded: Pose,
+    old_wind: f32,
+    transforms: Buffer,
+    objects: Vec<Transform>,
+    pub update_ms: f64,
     pub settings: Settings,
 }
 pub struct Capture {
@@ -230,7 +247,24 @@ impl Renderer {
         let world = World::upload(g, &mut q, s)?;
         let programs = Programs::new(g)?;
         let film = Film::new(g, w, h)?;
-        programs.bind(&world, &film);
+        let pose = s.pose(Time::default())?;
+        let objects = s
+            .parts
+            .iter()
+            .map(|p| Transform {
+                current: Mat4::IDENTITY,
+                previous: Mat4::IDENTITY,
+                flags: UVec4::new((p.kind == Kind::Foliage) as u32, p.first, p.count, 0),
+            })
+            .collect::<Vec<_>>();
+        let transforms = Buffer::new(
+            g,
+            (objects.len() * size_of::<Transform>()) as u64,
+            Usage::STORAGE_BUFFER,
+            true,
+        )?;
+        transforms.write(&objects)?;
+        programs.bind(&world, &film, &transforms);
         Ok(Self {
             g: g.clone(),
             q,
@@ -239,17 +273,34 @@ impl Renderer {
             film,
             samples: 0,
             camera: s.camera,
-            light: s.light,
+            loaded: pose.clone(),
+            pose,
+            objects,
+            transforms,
+            old_wind: 0.,
+            update_ms: 0.,
             settings,
         })
     }
     pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
         let film = Film::new(&self.g, w, h)?;
-        self.programs.bind(&self.world, &film);
+        self.programs.bind(&self.world, &film, &self.transforms);
         self.film = film;
         self.samples = 0;
         Ok(())
     }
+    pub fn set_pose(&mut self, pose: Pose) {
+        if pose.camera != self.camera
+            || self.pose.transforms != pose.transforms
+            || self.pose.light != pose.light
+            || self.pose.wind != pose.wind
+        {
+            self.samples = 0;
+        }
+        self.camera = pose.camera;
+        self.pose = pose;
+    }
+
     pub fn render(
         &mut self,
         spp: u32,
@@ -259,7 +310,7 @@ impl Renderer {
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
-        let mut light = self.light;
+        let mut light = self.pose.light;
         light[3] *= s.power;
         let frame = Frame {
             camera: self.camera.vectors(w, h),
@@ -270,6 +321,27 @@ impl Renderer {
         };
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;
+        let moving = self.pose.transforms != self.loaded.transforms;
+        let update =
+            moving || self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
+        if moving || self.objects.iter().any(|p| p.previous != p.current) {
+            for (p, &mat) in self.objects.iter_mut().zip(&self.pose.transforms) {
+                p.previous = p.current;
+                p.current = mat;
+            }
+            self.transforms.write(&self.objects)?;
+        }
+        if update {
+            self.world.update(
+                &self.q,
+                cmd,
+                &self.pose.transforms,
+                self.pose.wind,
+                self.loaded.wind,
+                s.rebuild,
+            )?;
+            self.q.stamp();
+        }
         let compute = Stage::COMPUTE_SHADER;
         self.q.barrier(
             compute,
@@ -314,7 +386,11 @@ impl Renderer {
         } else {
             None
         };
-        let times = self.q.finish(sem)?;
+        let mut times = self.q.finish(sem)?;
+        self.update_ms = if update { times.remove(0) } else { 0. };
+        self.old_wind = self.loaded.wind;
+        self.loaded.clone_from(&self.pose);
+        self.loaded.camera = self.camera;
         self.samples += spp;
         Ok(times)
     }

@@ -1,0 +1,89 @@
+#version 460
+
+// Rest-space deformation precedes BLAS construction. Shared positions on
+// branches and blade roots see the same gust field. No camera dependency.
+layout(local_size_x=128) in;
+struct Vertex { vec4 p, n, tint, tex; };
+struct Driver {
+    vec3 rest; uint vertex;
+    vec3 normal; uint wind;
+    vec4 bend;
+    vec4 stem;
+};
+layout(std430,set=0,binding=0) readonly buffer Rig { Driver drivers[]; };
+layout(std430,set=0,binding=1) buffer LiveMesh { Vertex vertices[]; };
+layout(std430,set=0,binding=2) writeonly buffer OldPose { vec4 previousPosition[]; };
+layout(push_constant) uniform Pose {
+    float t;
+    float oldT;
+    float height;
+    uint count;
+    uint flags;
+} pose;
+
+const vec3 breeze=vec3(.96,-.28,0.);
+const vec3 waveA=vec3(.35,-.22,.06);
+const vec3 waveB=vec3(-.15,.17,.91);
+
+// Apply (I + d * gradient^T)^(-T) to a normal for a displacement d*f(p).
+// The bounded slopes below keep 1 + dot(d,gradient) strictly positive.
+vec3 shearNormal(vec3 n,vec3 d,vec3 gradient) {
+    return n-gradient*(dot(n,d)/(1.+dot(d,gradient)));
+}
+
+vec3 positionAt(Driver v,float t,out vec3 n) {
+    n=v.normal;
+    vec3 p=v.rest;
+    if (t==0.) return p; // exact bind pose, including normals
+    float ramp=smoothstep(0.,.28,abs(t));
+
+    // TreeGen wind bytes are normalized root-to-tip weight, phase, flex and
+    // span in metres. All islands of a compound leaf share one hinge.
+    vec4 leaf=unpackUnorm4x8(v.wind);
+    if (leaf.w>0.) {
+        float phase=6.2831853*leaf.y;
+        float rate=8.+7.*leaf.z;
+        float wave=sin(rate*t+phase)+.31*sin(1.71*rate*t+2.71*phase);
+        float angle=(.042+.065*leaf.z)*ramp*wave;
+        float s=sin(angle), c=cos(angle)-1.;
+        // .w holds the signed rest-space offsets in the plane of the
+        // hinge. Root-row vertices have both offsets explicitly zero.
+        vec3 d=v.stem.xyz, b=v.bend.xyz;
+        float x=v.stem.w, y=v.bend.w;
+        p+=d*(c*x-s*y)+b*(s*x+c*y);
+        x=dot(n,d); y=dot(n,b);
+        n+=d*(c*x-s*y)+b*(s*x+c*y);
+    }
+
+    // A continuous quadratic flex field keeps the root and its slope fixed.
+    // This models a small breeze, not independent branch joint simulation.
+    float h=clamp(p.z/pose.height,0.,1.);
+    float amp=min(.14,.024*pose.height)*ramp;
+    vec2 phase=vec2(1.72,2.45)*t+vec2(dot(p,waveA),dot(p,waveB));
+    float sway=.29+dot(vec2(.68,.31),sin(phase));
+    vec2 slope=vec2(.68,.31)*cos(phase);
+    vec3 gradient=h*h*(waveA*slope.x+waveB*slope.y);
+    if (p.z>0. && p.z<=pose.height) gradient.z+=2.*h*sway/pose.height;
+    n=normalize(shearNormal(n,breeze,amp*gradient));
+    return p+breeze*(amp*h*h*sway);
+}
+
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if (i>=pose.count) return;
+    Driver v=drivers[i];
+    // Each global vertex occurs exactly once. Reuse the actual previous
+    // pose during continuous motion, or evaluate it directly after a seek.
+    vec3 live=vertices[v.vertex].p.xyz;
+    bool move=(pose.flags&1u)!=0u;
+    vec3 n;
+    vec3 p=move?positionAt(v,pose.t,n):live;
+    vec3 oldN;
+    vec3 last=pose.oldT==pose.t?p:
+        ((pose.flags&2u)!=0u?live:positionAt(v,pose.oldT,oldN));
+    previousPosition[v.vertex]=vec4(last,1.);
+    if (move) {
+        vertices[v.vertex].p.xyz=p;
+        vertices[v.vertex].n.xyz=n;
+    }
+}

@@ -53,6 +53,11 @@ impl Live {
             o.settings,
         )?;
         renderer.settings.bgra = chain.bgra;
+        let mut pose = scene.pose(o.time)?;
+        if let Some(camera) = o.camera {
+            pose.camera = camera;
+        }
+        renderer.set_pose(pose);
         Ok(Self {
             renderer,
             chain,

@@ -25,6 +25,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
+  --phase 0..1 --wind SECONDS --rebuild
   --filter --reinhard --validate --smoke-frames N
 Camera: WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset,
         F spatial filter, [ ] exposure, Esc quit. Movement clears history.";
@@ -32,6 +33,7 @@ Camera: WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel z
 struct Options {
     path: PathBuf,
     camera: Option<scene::Camera>,
+    time: motion::Time,
     output: Option<PathBuf>,
     width: u32,
     height: u32,
@@ -50,6 +52,7 @@ impl Options {
         let mut s = Self {
             path,
             camera: None,
+            time: motion::Time::default(),
             output: None,
             width: 0,
             height: 0,
@@ -67,9 +70,11 @@ impl Options {
                 exposure: 0.,
                 reinhard: false,
                 power: 1.,
+                rebuild: false,
             },
         };
         let mut view = false;
+        let mut wind = None;
         while let Some(name) = args.next() {
             let mut next = || {
                 args.next()
@@ -101,6 +106,9 @@ impl Options {
                 "--depth" => s.settings.depth = next()?.parse()?,
                 "--seed" => s.settings.seed = next()?.parse()?,
                 "--power" => s.settings.power = next()?.parse()?,
+                "--phase" => s.time = motion::Time::at(next()?.parse()?),
+                "--wind" => wind = Some(next()?.parse()?),
+                "--rebuild" => s.settings.rebuild = true,
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
                 "--filter" => s.settings.filter = true,
@@ -114,6 +122,10 @@ impl Options {
             !(view && s.output.is_some()) && (s.smoke == 0 || s.output.is_none()),
             "choose either viewer or capture"
         );
+        if let Some(w) = wind {
+            s.time.wind = w;
+        }
+        s.time.validate()?;
         if s.width == 0 {
             s.width = if s.output.is_some() { 384 } else { 800 };
         }
@@ -170,6 +182,12 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     let g = Gpu::new(None, o.validate, &o.adapter)?;
     let init = Instant::now();
     let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
+    let mut pose = scene.pose(o.time)?;
+    if let Some(camera) = o.camera {
+        pose.camera = camera;
+    }
+    let camera = pose.camera;
+    r.set_pose(pose);
     let setup = init.elapsed().as_secs_f64() * 1000.;
     for _ in 0..o.warmup {
         r.samples = 0;
@@ -219,7 +237,8 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     writer.finish()?;
     let report = json!({"device":g.name,"driver_raw":g.driver,"timestamp_period_ns":g.timestamp_ns,
         "scene":o.path,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
-        "eye":scene.camera.eye.to_array(),"forward":scene.camera.forward.to_array(),"fov":scene.camera.fov,
+        "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
+        "motion":o.time,"rebuild":o.settings.rebuild,
         "exposure_ev":o.settings.exposure,"reinhard":o.settings.reinhard,"power":o.settings.power,
         "max_vertices":o.settings.depth,"preview_filter":o.settings.filter,"warmup":o.warmup,
         "validation":o.validate,"as":r.world.report,"init_after_device_ms":setup,
@@ -255,10 +274,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let o = Options::parse(args.into_iter())?;
-    let mut scene = Scene::load(&o.path)?;
-    if let Some(camera) = o.camera {
-        scene.camera = camera;
-    }
+    let scene = Scene::load(&o.path)?;
     if let Some(stem) = o.output.clone() {
         capture(&o, &scene, stem)?;
     } else {

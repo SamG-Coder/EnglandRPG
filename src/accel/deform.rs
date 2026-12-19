@@ -1,0 +1,314 @@
+//! Derive leaf bending planes once at load time, then update only the
+//! vertex positions and normals inside the native GPU vertex buffer.
+use super::Staging;
+use crate::{
+    gpu::{Buffer, Gpu, Usage},
+    motion::Kind,
+    scene::Scene,
+};
+use anyhow::{Result, ensure};
+use ash::{util::read_spv, vk};
+use bytemuck::{Pod, Zeroable};
+use glam::{Vec3, Vec4};
+use std::{io::Cursor, rc::Rc};
+
+#[cfg(test)]
+mod tests;
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Driver {
+    rest: Vec3,
+    vertex: u32,
+    normal: Vec3,
+    wind: u32,
+    bend: Vec4,
+    stem: Vec4,
+}
+const _: () = assert!(size_of::<Driver>() == 64);
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Pose {
+    time: f32,
+    previous: f32,
+    height: f32,
+    count: u32,
+    flags: u32,
+}
+
+// A detailed compound leaf contains separate mesh islands for its rachis
+// and leaflets. TGE1 writes all these vertices together with the same packed
+// phase, flex and span. Resolve consecutive runs, never merging separate
+// leaves elsewhere in the crown whose packed values happen to collide.
+fn bind_blade(blade: &mut [Driver], normals: &[Vec3]) {
+    let weight = |v: &Driver| v.wind & 255;
+    let centroid = |w: u32| {
+        let mut sum = Vec3::ZERO;
+        let mut count = 0u32;
+        for v in blade.iter().filter(|v| weight(v) == w) {
+            sum += v.rest;
+            count += 1;
+        }
+        sum / (count as f32)
+    };
+    let base = centroid(blade.iter().map(weight).min().unwrap());
+    let head = centroid(blade.iter().map(weight).max().unwrap());
+    let axis = (head - base).normalize_or_zero();
+    let normal: Vec3 = blade.iter().map(|v| normals[v.vertex as usize]).sum();
+    let side = axis.cross(normal).normalize_or_zero();
+    let bend = side.cross(axis).normalize_or_zero();
+    for v in blade {
+        // A degenerate or uniformly weighted patch follows the branch alone.
+        if bend == Vec3::ZERO || axis == Vec3::ZERO {
+            v.wind = 0;
+        } else {
+            let local = if weight(v) == 0 {
+                Vec3::ZERO
+            } else {
+                v.rest - base
+            };
+            v.bend = bend.extend(bend.dot(local));
+            v.stem = axis.extend(axis.dot(local));
+        }
+    }
+}
+
+fn drivers(s: &Scene) -> Result<Vec<Driver>> {
+    let mut owner = vec![None; s.vertices.len()];
+    let mut normals = vec![Vec3::ZERO; s.vertices.len()];
+    let mut count = 0;
+    let mut group = vec![0u32; s.wind.len()];
+    for i in 1..s.wind.len() {
+        group[i] = group[i - 1] + u32::from(s.wind[i - 1] >> 8 != s.wind[i] >> 8);
+    }
+    for part in &s.parts {
+        let live = part.kind == Kind::Foliage;
+        for tri in super::triangles(s, part).chunks_exact(3) {
+            for &id in tri {
+                let state = &mut owner[id as usize];
+                if state.is_none() {
+                    *state = Some(live);
+                    count += usize::from(live);
+                }
+                ensure!(
+                    *state == Some(live),
+                    "vertex shared by static and deforming geometry"
+                );
+            }
+            if live && tri.iter().any(|&id| s.wind[id as usize] >> 24 != 0) {
+                let a = tri[0] as usize;
+                ensure!(
+                    tri.iter().all(|&id| group[id as usize] == group[a]),
+                    "inconsistent blade phase, flex or span"
+                );
+                let p = |i: u32| s.vertices[i as usize].position.truncate();
+                let e1 = p(tri[1]) - p(tri[0]);
+                let e2 = p(tri[2]) - p(tri[0]);
+                // Sum once per face. The whole shoot defines the plane,
+                // including leaflets whose own attachment has nonzero weight.
+                normals[a] += e1.cross(e2);
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(count);
+    for (i, state) in owner.into_iter().enumerate() {
+        if state == Some(true) {
+            let v = s.vertices[i];
+            out.push(Driver {
+                rest: v.position.truncate(),
+                vertex: i as u32,
+                normal: v.normal.truncate(),
+                wind: s.wind[i],
+                bend: Vec4::ZERO,
+                stem: Vec4::ZERO,
+            });
+        }
+    }
+    for blade in out.chunk_by_mut(|a, b| group[a.vertex as usize] == group[b.vertex as usize]) {
+        if blade[0].wind >> 24 != 0 {
+            bind_blade(blade, &normals);
+        }
+    }
+    Ok(out)
+}
+
+pub(super) struct Deformer {
+    rig: Buffer,
+    pub previous: Buffer,
+    count: u32,
+    height: f32,
+    layout: vk::PipelineLayout,
+    pipe: vk::Pipeline,
+    dsl: vk::DescriptorSetLayout,
+    pool: vk::DescriptorPool,
+    set: vk::DescriptorSet,
+    times: [f32; 2],
+}
+
+impl Drop for Deformer {
+    fn drop(&mut self) {
+        unsafe {
+            let d = &self.rig.gpu.dev;
+            d.destroy_pipeline(self.pipe, None);
+            d.destroy_pipeline_layout(self.layout, None);
+            d.destroy_descriptor_pool(self.pool, None);
+            d.destroy_descriptor_set_layout(self.dsl, None);
+        }
+    }
+}
+
+impl Deformer {
+    pub fn new(
+        g: &Rc<Gpu>,
+        stage: &mut Staging<'_>,
+        s: &Scene,
+        vertices: &Buffer,
+    ) -> Result<Option<Self>> {
+        if !s.parts.iter().any(|part| part.kind == Kind::Foliage) {
+            return Ok(None);
+        }
+        ensure!(
+            s.wind.len() == s.vertices.len(),
+            "expected one wind word per vertex"
+        );
+        let data = drivers(s)?;
+        let height = data
+            .iter()
+            .map(|v| v.rest.z)
+            .fold(0f32, f32::max)
+            .max(0.001);
+        let count = data.len() as u32;
+        let rig = stage.upload(&data, Usage::empty())?;
+        let previous = Buffer::new(
+            g,
+            s.vertices.len() as u64 * 16,
+            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+            false,
+        )?;
+        let mut out = Self {
+            rig,
+            previous,
+            count,
+            height,
+            layout: vk::PipelineLayout::null(),
+            pipe: vk::Pipeline::null(),
+            dsl: vk::DescriptorSetLayout::null(),
+            pool: vk::DescriptorPool::null(),
+            set: vk::DescriptorSet::null(),
+            times: [0.; 2],
+        };
+        out.setup(vertices)?;
+        Ok(Some(out))
+    }
+
+    fn setup(&mut self, vertices: &Buffer) -> Result<()> {
+        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
+        let code = read_spv(&mut Cursor::new(shader))?;
+        let d = &self.rig.gpu.dev;
+        let storage = vk::DescriptorType::STORAGE_BUFFER;
+        let compute = vk::ShaderStageFlags::COMPUTE;
+        let bindings = [0, 1, 2].map(|binding| {
+            vk::DescriptorSetLayoutBinding::default()
+                .binding(binding)
+                .descriptor_type(storage)
+                .descriptor_count(1)
+                .stage_flags(compute)
+        });
+        unsafe {
+            self.dsl = d.create_descriptor_set_layout(
+                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
+                None,
+            )?;
+            let counts = [vk::DescriptorPoolSize::default()
+                .ty(storage)
+                .descriptor_count(3)];
+            self.pool = d.create_descriptor_pool(
+                &vk::DescriptorPoolCreateInfo::default()
+                    .max_sets(1)
+                    .pool_sizes(&counts),
+                None,
+            )?;
+            self.set = d.allocate_descriptor_sets(
+                &vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(self.pool)
+                    .set_layouts(&[self.dsl]),
+            )?[0];
+            let buffers = [&self.rig, vertices, &self.previous].map(Buffer::desc);
+            let writes = [0, 1, 2].map(|i| {
+                vk::WriteDescriptorSet::default()
+                    .dst_set(self.set)
+                    .dst_binding(i)
+                    .descriptor_type(storage)
+                    .buffer_info(&buffers[i as usize])
+            });
+            d.update_descriptor_sets(&writes, &[]);
+            let constants = [vk::PushConstantRange::default()
+                .stage_flags(compute)
+                .size(size_of::<Pose>() as u32)];
+            self.layout = d.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default()
+                    .set_layouts(&[self.dsl])
+                    .push_constant_ranges(&constants),
+                None,
+            )?;
+            let module =
+                d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None)?;
+            let stage = vk::PipelineShaderStageCreateInfo::default()
+                .stage(compute)
+                .module(module)
+                .name(c"main");
+            let result = d.create_compute_pipelines(
+                vk::PipelineCache::null(),
+                &[vk::ComputePipelineCreateInfo::default()
+                    .layout(self.layout)
+                    .stage(stage)],
+                None,
+            );
+            d.destroy_shader_module(module, None);
+            self.pipe = result.map_err(|(_, err)| err)?[0];
+        }
+        Ok(())
+    }
+
+    pub fn initial(&self, cmd: vk::CommandBuffer) {
+        // Fill every referenced position from the staged bind pose.
+        self.dispatch(cmd, [0.; 2]);
+    }
+
+    pub fn changed(&self, times: [f32; 2]) -> bool {
+        times != self.times
+    }
+
+    pub fn advance(&mut self, cmd: vk::CommandBuffer, times: [f32; 2]) -> bool {
+        let moved = times[0] != self.times[0];
+        self.dispatch(cmd, times);
+        self.times = times;
+        moved
+    }
+
+    fn dispatch(&self, cmd: vk::CommandBuffer, times: [f32; 2]) {
+        let d = &self.rig.gpu.dev;
+        let bind = vk::PipelineBindPoint::COMPUTE;
+        let pose = Pose {
+            time: times[0],
+            previous: times[1],
+            height: self.height,
+            count: self.count,
+            flags: u32::from(times[0] != self.times[0])
+                | (u32::from(times[1] == self.times[0]) << 1),
+        };
+        unsafe {
+            d.cmd_bind_pipeline(cmd, bind, self.pipe);
+            d.cmd_bind_descriptor_sets(cmd, bind, self.layout, 0, &[self.set], &[]);
+            d.cmd_push_constants(
+                cmd,
+                self.layout,
+                vk::ShaderStageFlags::COMPUTE,
+                0,
+                bytemuck::bytes_of(&pose),
+            );
+            d.cmd_dispatch(cmd, self.count.div_ceil(128), 1, 1);
+        }
+    }
+}
