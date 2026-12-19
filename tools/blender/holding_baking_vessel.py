@@ -1,7 +1,8 @@
 """A hollowed wooden trough. The long axis follows the original roundwood."""
 import numpy as np
 
-from aperture_craft import TAU, colour, cos, noise, ramp, sin
+from holding_baking_wear import carved
+from aperture_craft import TAU, cos, noise, ramp, sin
 import holding_yard_surface as surface
 
 ALDER = np.array([.369, .216, .105])
@@ -31,7 +32,11 @@ def split(vertices, triangles):
     source, plane = divmod(seam, 3)
     x, y, z = local[source].T
     chart = np.empty((len(source), 3), np.float32)
-    chart[:, 0] = np.where(plane == 1, z-.109, y+.013)
+    # Runout and a small sweep left in the blank carry the longitudinal
+    # grain through a crooked piece of wood without rotating it at the lip.
+    sweep = .019*x+.0037*sin(12.4*x-1.43)+.00121*cos(28.5*x)
+    across = np.where(plane == 1, np.sign(y)*(z+.009), y)
+    chart[:, 0] = across+.013+np.where(plane == 0, .0, sweep)
     chart[:, 1] = np.where(plane == 0, z-.178, x)
     chart[:, 2] = np.where(plane == 0, surface.END, surface.CARVED)
     holding_charts.CORNERS[NAME] = chart
@@ -87,8 +92,17 @@ def trough(g):
         [.213, .1128, .0311, .0], [.205, .1078, .027, .0],
         [.198, .1032, .024, .0], [.191, .1, .0224, .0],
         [.185, .097, .022, .0], [.181, .095, .022, .0]])
-    a, b, h, lip = rings.T[:, :, None]
-    angle = TAU*np.arange(256)/256
+    # Carry shallow cuts along long, exposed faces and across the flat
+    # floor. Keep the profile around the hand purchase unchanged.
+    insert = [i for i in range(len(rings)-1) if .029 < rings[i, 2] < .114]
+    extra = np.array([i+.5 for i in insert]+[16.5, 21.5, 27.5, 34.5, 35.5, 36.5])
+    stations = np.sort(np.r_[np.arange(len(rings)), extra])
+    rings = np.stack([np.interp(stations, np.arange(len(rings)), x) for x in rings.T], axis=1)
+    inner = np.searchsorted(stations, 40.)
+    floor = np.linspace(.932, .069, 9)[:, None]*rings[-1]
+    floor[:, 2] = .022
+    a, b, h, lip = np.vstack([rings, floor]).T[:, :, None]
+    angle = TAU*np.arange(352)/352
     u, v = cos(angle), sin(angle)
     # Rounded ends, straighter sides, intentionally short of a perfect oval.
     d = (abs(u)**3.27+abs(v)**3.27)**(-1./3.27)
@@ -97,7 +111,7 @@ def trough(g):
     x += np.sign(u)*lip*grip
     x += .0011*sin(v*7.+.18)+.00136*noise(x*21., y*14., 74)
     y += .0022*sin(u*3.+.86)+.00098*noise(y*11., x*18., 85)
-    inside = (np.arange(len(a)) >= 40)[:, None]
+    inside = (np.arange(len(a)) >= inner)[:, None]
     # A few shallow, overlapping adze scoops along the hollow. The side
     # walls have more hewing marks. The floor and the base retain true flats.
     side = ramp(abs(v), .39, .75)
@@ -112,13 +126,11 @@ def trough(g):
     y += side*flat*np.sign(y)*(.0011*gouge+np.where(inside, .00094*cuts, -.00042*cuts))
     z = h+height*(.0013*cos(19.*x+13.*y)+.00097*sin(14.*y-4.*x))
     z += rim*(.0007*gouge-.00278*dip)
-    xyz = np.stack((x, y, z), axis=2)
     wear = np.exp(-((abs(x)-.336)/.061)**2-(y/.088)**6)
     tint = .837+.15*gouge+.055*sin(82.*x+23.*y)-.168*wear
     tint *= 1.-.22*ramp(h, .079, .0)-.19*inside+.083*rim-.28*dip
     tint += .19*inside*side*np.exp(-((h-.059-.026*cos(48.*x))/.022)**2)
-    g.grid(xyz, colour(ALDER, tint), .018+.031*wear,
-           .691+.043*gouge-.116*wear-.064*rim, around=True,
-           material=surface.CARVED)
+    xyz, rgb, gloss, rough = carved(x, y, z, h, inside, side, wear, tint, gouge, rim, ALDER)
+    g.grid(xyz, rgb, gloss, rough, around=True, material=surface.CARVED)
     close_floor(g, xyz)
     return g.object()

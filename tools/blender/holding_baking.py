@@ -4,7 +4,8 @@ from mathutils import Matrix
 
 from holding_yard_forms import OAK, PALE, UP, X, Y, rod
 from holding_yard_surface import YardGroup, TIMBER
-from holding_neighbours_forms import ELM, Group, Site, plank, stock
+from holding_neighbours_forms import ELM, Group, Site, stock
+from holding_baking_wear import board
 from holding_baking_vessel import trough
 from holding_baking_meal import batch
 from holding_baking_linen import linen
@@ -77,7 +78,7 @@ def stand(site, boxes):
     """A low trestle-height work surface. The top is clear between the pins."""
     g = Group(site, "Single broad board on splayed legs")
     t = site.top
-    plank(g, np.array([-.138, .0, t-.031]), 1.218, .462, .062, 716, ELM*.956)
+    board(g, np.array([-.138, .0, t-.031]), 1.218, .462, .062, 716, ELM*.956)
     # Irregular splay on the two pairs of legs and pegs visible in the end rails.
     for side in (-1, 1):
         x = -.138+.482*side
@@ -110,7 +111,7 @@ def make(ground):
     stand(site, boxes)
     base = rest(ground)
     wood = trough(Part(NAMES[0], base))
-    dough = batch(Part(NAMES[1], base))
+    dough = batch(Part(NAMES[1], base), wood)
     linen(Part(NAMES[2], base), wood, dough)
     sieve(site)
     return boxes

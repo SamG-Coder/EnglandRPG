@@ -2,7 +2,7 @@
 import numpy as np
 
 from aperture_craft import TAU, colour, cos, noise, ramp, section, sin
-from holding_baking_meal import dust
+from holding_baking_dust import flecks
 from holding_craft_maps import LINEN
 from holding_neighbours_forms import ELM, Group
 from holding_yard_forms import PALE, UP, stem
@@ -21,8 +21,12 @@ def ring(g, p, radius, thick, depth, base, start, key):
     z = base+y*(1.+.019*cos(5.*a)+.008*sin(17.*a))
     xyz = p+np.stack((r*cos(a), r*sin(a), z), axis=2)
     grain = noise(q*2., y*103., key)
-    g.grid(xyz, colour(ELM, .859+.199*grain-.182*tip-.174*seam),
-           .022, .68+.025*grain, around=True, caps=True, material=TIMBER)
+    heel = noise(q*5.62, y*59., key+41)
+    packed = ramp(y+.003*heel, .026, .006)*ramp(heel+.37*grain, -.416, .372)
+    tint = colour(ELM, .893+.276*grain+.131*heel-.182*tip-.174*seam)
+    tint += packed[..., None]*[.131, .119, .081]
+    g.grid(xyz, tint, .022, .68+.025*grain+.113*packed,
+           around=True, caps=True, material=TIMBER)
     # Three independent lashings pass through the overlap.
     for j, h in enumerate(np.linspace(.21, .79, 3)):
         angle = np.linspace(0., TAU, 26)
@@ -48,7 +52,11 @@ def sieve(site):
     r = levels+.0018*cos(3.*a+.141)*ramp(levels, .076, .122)
     z = h+.00059*sin(19.*a)*ramp(levels, .106, .124)
     xyz = p+np.stack((r*cos(a), r*sin(a), z), axis=2)
-    tint = colour([.342, .252, .154], .886+.142*cos(a*12.)*ramp(levels, .077, .119))
+    bran = noise(68.*r*cos(a), 52.*r*sin(a), 342)
+    rub = np.exp(-np.square((r-.071-.011*cos(4.32*a)-.014*bran)/.025))
+    zone = rub*(.481+.286*sin(a)+.216*bran)
+    tint = colour([.361, .259, .151], .751+.138*bran+.54*zone-
+                  .112*cos(a*12.)*ramp(levels, .077, .119))
     # Close the centre with a flat fan. Keep the lower cloth
     # surface above the board even where meal presses it down.
     g.grid(xyz, tint, .01, .844, around=True, material=LINEN, uv=xyz[:, :, :2])
@@ -59,7 +67,6 @@ def sieve(site):
     g.colours.append(g.colours[-1][-1:])
     g.charts.append(np.array([[*base[:2], LINEN]]))
     g.first += 1
-    dust(g, base+np.array([-.028, .043, .0]), [.044, .013], .43, 232)
-    dust(g, base+np.array([.031, .037, .0]), [.023, .012], -.73, 421)
-    dust(g, np.array([-.532, .148, site.top]), [.038, .0073], .216, 862)
+    flecks(g, base, 169, 421, hoop=True)
+    flecks(g, [-.529, .151, site.top], 58, 862)
     return g.object()

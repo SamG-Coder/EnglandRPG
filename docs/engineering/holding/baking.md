@@ -14,6 +14,8 @@ The [first errand](../../production/plan.md) puts pressure on a household before
 
 **C** The colour of alder, household allocation, board height, mixture, rise and a cloth pulled back to expose one kneaded batch are choices. The three rounds at the oven show a separate, later stage. The scene assigns no fixed ration or recipe. Carrying this particular trough to the oven is a gameplay trial. A transfer to a board after shaping is also possible.
 
+**C** Uneven adze cuts, a worn place on the lip and darker handholds suggest repeated use. The dough has slack folds, a tucked edge and small pits in the skin. Dry meal collects against it, among the cuts on the trough and near the sieve. The cover has two sewn margins, two loose thread ends and skewed folds resting over the curved rim. The placement, amount of meal and exact finishing of this cloth are choices for close viewing.
+
 ## Pickup and transport
 
 `holding_baking.make(ground)` returns one fixed rectangle, [−5.042, 15.046, −4.554, 16.290]. The stand, hoop and meal spill stay behind. `holding_baking.carry_frames(ground)` returns the three member names and rigid transforms as row-major arrays acting on column vectors. Use its names to select the already exported world geometry. For each point apply `current_world_from_trough @ inverse(rest_world_from_trough)`. Use only the rotation for normals. Keep the member charts and their material IDs attached throughout.
@@ -32,21 +34,21 @@ Grip matrices point +X outward at each end, +Y along that lip and +Z up. Use the
 
 | Carried piece | Enclosed volume | Centroid relative to pivot in mm |
 | --- | --- | --- |
-| Trough wood | 8.7993 L | −0.2, +0.5, 68.1 |
-| Batch including meal | 2.9266 L | −14.4, +2.4, 57.7 |
-| Linen envelope | 0.0456 L | +106.8, −5.3, 112.3 |
+| Trough wood | 8.7493 L | −0.3, +0.4, 68.1 |
+| Batch including meal | 2.9080 L | −23.6, +3.0, 58.1 |
+| Linen envelope | 0.0454 L | +99.8, +0.2, 114.7 |
 
-For a trial weight, take [dried alder at 535 kg/m³](https://www.wood-database.com/european-alder/), [one modern dough measurement near 1,280 kg/m³](https://www.sciencedirect.com/science/article/pii/S0963996904000626) and an assumed 18 g for the cloth. That gives about 8.47 kg, with the centre of mass about 6 mm towards the right hand. In static balance the left and right hands support about 40.8 and 42.3 N. These are engineering inputs. Moisture content, aeration, the mix and the actual cloth weight are unknown. The third volume is a geometric envelope that includes air between fibres.
+For a trial weight, take [dried alder at 535 kg/m³](https://www.wood-database.com/european-alder/), [one modern dough measurement near 1,280 kg/m³](https://www.sciencedirect.com/science/article/pii/S0963996904000626) and an assumed 18 g for the cloth. That gives about 8.42 kg, with the centre of mass about 10 mm towards the right hand. In static balance the left and right hands support about 40.0 and 42.6 N. These are engineering inputs. Moisture content, aeration, the mix and the actual cloth weight are unknown. The third volume is a geometric envelope that includes air between fibres.
 
 ## Verification
 
 ~~~powershell
-& 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_baking_check.py out/holding_hd/village08.json
+& 'D:\BlenderCLR\install\blender.exe' tools/blender/holding_baking_check.py out/holding_hd/village14.json
 ~~~
 
-The optional manifest requires its adjacent binary. The BlenderCLI test checks 214,200 triangles, 318 connected sections for support, three closed carried volumes and chart area. The native seam in `holding_baking_vessel.split` retains the positions on the smoothed lip while giving the end cuts their own grain. Family 32 uses a 116 × 105 mm repeat across and up the dough, with a separate planar crown. The trough uses [carved wood](wood.md) and end grain. The other families are timber, cord, linen and meal. The original ground and station export verified six mapped groups and eight surface tiles before the addition of the separate carved wood map.
+The optional manifest requires its adjacent binary. The BlenderCLI test checks 356,744 triangles, 1,210 connected sections for support, three closed carried volumes and chart area. A separate check verifies that each of 252 stitches and the two loose ends touch the cloth and clear the wood. The native seam in `holding_baking_vessel.split` retains the positions on the smoothed lip while giving the end cuts their own grain. Family 32 uses a 116 × 105 mm repeat across and up the dough, with a separate planar crown. The trough uses [carved wood](wood.md) and end grain. The other families are timber, cord, linen and meal. The original ground and station export verified six mapped groups and eight surface tiles before the addition of the separate carved wood map.
 
-With `village08` the check excludes the station’s earlier geometry and one matching collision rectangle. The new stand clears all 1,347 other barriers. Existing fixture paths remain at least 2.305 m away. The 1,956 sampled poses in `holding_baking_route.py` test lifting and drawing back, turning, exiting south and turning east through the gate to (1.35, 9.70). The minimum sampled body clearance after a step allowance is 0.318 m. A 0.245 m test radius leaves room beyond the viewer’s 0.22 m. The carried envelope clears the other barriers and nearby rendered triangle bounds.
+With `village14` the check excludes the station’s earlier geometry and one matching collision rectangle. The new stand clears all 2,555 other barriers. Existing fixture paths remain at least 2.305 m away. The 1,956 sampled poses in `holding_baking_route.py` test lifting and drawing back, turning, exiting south and turning east through the gate to (1.35, 9.70). The minimum sampled body clearance after a step allowance is 0.318 m. A 0.245 m test radius leaves room beyond the viewer’s 0.22 m. The carried envelope clears the other barriers and nearby rendered triangle bounds.
 
 This is a geometric test. Grasp animation, arm reach, acceleration, slips and dynamic cloth response remain untested. The initial trial ends at the lane. The door and gate are open.
 

@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
 import holding_baking as baking
 import holding_baking_vessel as vessel
+import holding_baking_linen as cloth
 import holding_charts
 from holding_baking_route import poses
 from holding_ground import Ground
@@ -29,13 +30,10 @@ def geometry(obj):
     uv = array(mesh.attributes["holding_surface"].data, "vector", 3)
     pose = np.array(obj.matrix_world, np.float32)
     world = local @ pose[:3, :3].T+pose[:3, 3]
-    xyz = world
-    faces = tri
-    if obj.name == vessel.NAME:
-        split, index = vessel.split(world, tri.ravel())
-        check(np.array_equal(split[index], world[tri.ravel()]), "Native vessel shape changed")
-        xyz, faces = split, index.reshape(-1, 3)
-        uv = holding_charts.CORNERS[obj.name]
+    xyz, index = holding_charts.seam(obj.name, world, tri.copy().ravel())
+    faces = index.reshape(-1, 3)
+    check(np.array_equal(xyz[faces], world[tri]), "Native shape changed "+obj.name)
+    uv = holding_charts.CORNERS.get(obj.name, uv)
     tags = uv[faces, 2]
     normals = array(mesh.vertices, "normal", 3)
     check(np.isfinite(uv).all() and (tags == tags[:, :1]).all() and
@@ -102,6 +100,26 @@ def hands(ground, moving, obs):
     return np.round(volume, 4), np.round(centres*1000., 1)
 
 
+def thread_contact(garment, local):
+    """Every thread enters the visible cloth. The stitching clears the trough."""
+    p, f = local[2]
+    start = garment['holding_hem_start']
+    count = garment['holding_hem_stitches']
+    hem = bvh(p, f[f.max(1) < start])
+    threads = f[f.min(1) >= start]
+    # Recover the closed thread shells in authoring order.
+    i = threads.min(1)-start
+    j = threads.max(1)-start
+    cuts = np.bincount(i, minlength=len(p)-start)-np.bincount(j, minlength=len(p)-start)
+    ids = np.searchsorted(np.flatnonzero(cuts.cumsum() == 0), i)
+    sewn = bvh(p, threads)
+    hits = np.asarray(sewn.overlap(hem)).reshape(-1, 2)
+    check(len(hits) and np.array_equal(np.unique(ids[hits[:, 0]]), np.arange(count+2)),
+          "Detached stitch or trailing end")
+    check(not sewn.overlap(bvh(*local[0])), "Thread entered trough")
+    print(f"HEM PASS  {count} stitches, two free ends attached")
+
+
 def contact(ground, parts):
     trees = [bvh(*part) for part in parts]
     for i, j in ((0, 1), (0, 4), (1, 2), (1, 3)):
@@ -111,7 +129,7 @@ def contact(ground, parts):
     # Face 0 of the fabric is the exposed field. Only the hidden underside
     # may be in compression against either rim.
     p, tri = parts[3]
-    outer = tri[tri.max(axis=1) < 83*(177+2*47)]
+    outer = tri[tri.max(axis=1) < cloth.WIDTH*(cloth.FIELD+2*cloth.FALL)]
     check(len(outer) > 42000 and not bvh(p, outer).overlap(trees[1]),
           "Wood through the exposed face of the cloth")
     return seated(ground, parts)
@@ -217,13 +235,16 @@ def native(ground, boxes, parts, path):
 def main():
     scene = bench.reset()
     ground = Ground()
+    holding_charts.CORNERS.clear()
     boxes = baking.make(ground)
     scene.view_layers[0].update()
     objects = list(bpy.context.scene.objects)
     check(len(objects) == 5 and len(boxes) == 1, "Unexpected baking inventory")
     parts, local = zip(*(geometry(o) for o in objects))
     volume, centres = hands(ground, local[1:4], objects[1:4])
+    thread_contact(objects[3], local[1:4])
     sections = contact(ground, parts)
+    check(sum(len(f) for _, f in parts) <= 214200+170000, 'Baking detail budget')
     print(f"BAKING PASS  {sum(len(f) for _, f in parts)} triangles, "
           f"{sections} supported sections, volumes {volume} litres, "
           f"local centroids {centres.tolist()} mm", flush=True)
