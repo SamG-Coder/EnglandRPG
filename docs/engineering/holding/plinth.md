@@ -12,9 +12,11 @@ The [H01 dwelling and barn](buildings.md) and [E1 house](east.md) test the [buil
 
 ## Reconstruction
 
-**R** On H01 the [base](../../../tools/blender/holding_build_stone.py) occupies about the lowest 0.37 m. Broad stones sit low, smaller pieces close the upper bed and some deep stones displace a middle course. The [fracture model](../../../tools/blender/holding_build_plinth.py) gives each stone a projecting plane, chipped corners, a narrower inclined shoulder and an irregular rear. Short wedges partly fill the gaps over a continuous, recessed earth bed. Mud darkens the lower surfaces. A few warmer stones test a sandstone inclusion. [E1](../../../tools/blender/holding_east_wall.py) retains its differing bed heights and spliced sill. The adjoining two dwellings retain their earlier stone shapes.
+**R** On H01 the [base](../../../tools/blender/holding_build_stone.py) occupies about the lowest 0.37 m. The [H01 rubble](../../../tools/blender/holding_build_rubble.py) follows local bedding heights. Broad stones sit low, smaller pieces close the upper bed and some deep stones displace part of the middle bed. The next layer bridges these changes. At the corners a long piece covers the end of the adjacent wall, and the next one turns the other way. Each projecting face has two fracture planes with chips, a narrow shoulder and worn edges. The generator probes the laid faces in both directions along potential joints to size short wedges. These partly fill the gaps over a recessed earth bed of varying thickness. Mud darkens the lower surfaces. A few warmer stones test a sandstone inclusion. [E1](../../../tools/blender/holding_east_wall.py) retains its differing bed heights and spliced sill. The adjoining two dwellings retain their earlier stone shapes.
 
 **R** The [coat](../../../tools/blender/holding_build_parts.py) turns into the openings. Its worn section exposes a short span of alternating horizontal rods over uprights set about 148 mm apart. The outer weave seats against the stakes and disappears inside the remaining coat. The wattle is modelled only around losses. Continuous backing keeps the wall closed. These checks address contact and enclosure. They do not establish the structural performance of the frame.
+
+**C** Neither the three irregular beds nor the bonding pattern at the corners can be recovered from the local account. They test one way of setting uneven lengths of stone. The model includes a continuous core for support and enclosure. A driving point or the rear of a buried piece can enter the core or the neighbouring stone.
 
 **C** The patches record possible local failure and repair. At H01 a loss under the eaves exposes older work west of the main window. Two unequal, overlapping strokes renew a smaller area east of the door. A separate repair lies close to the barn entrance. E1 retains its south renewal and has a small one on the east return. Water from the ends of projecting sills leaves narrow interrupted stains. Frequent contact wears the clay next to the entrance linings. The replacement coat partly covers the earlier splash marks. Colours, relative ages, placements and exact dimensions are staging choices.
 
@@ -35,13 +37,15 @@ Run the following [BlenderCLI check](../../../tools/blender/holding_build_plinth
 
 | Wall groups | Triangles | Change from village12 | Supported solids |
 | --- | ---: | ---: | ---: |
-| H01 house | 515,924 | +122,720 | 752 |
-| H01 barn | 528,880 | +148,196 | 672 |
+| H01 house | 540,952 | +147,748 | 678 |
+| H01 barn | 560,712 | +180,028 | 632 |
 | South neighbour | 436,498 | +25,632 | 901 |
 | North neighbour | 371,076 | 0 | 666 |
 | E1 | 469,940 | +141,428 | 861 |
-| **Total** | **2,322,318** | **+437,976** | **3,852** |
+| **Total** | **2,379,178** | **+494,836** | **3,738** |
 
-The totals include the daub, wattle, earth bed and stone facing before the independent ground apron. Each volume passed winding, edge closure and support tests. The native seams retained the positions on every triangle. The smallest absolute chart determinant exceeded 3.32 × 10⁻⁷. The maps added 30,081,024 bytes. The [complete building](../../../tools/blender/holding_build_check.py) and [E1](../../../tools/blender/holding_east_check.py) checks also cover clearances and wall gaps.
+The totals include the daub, wattle, earth bed and stone facing before the independent ground apron. Each volume passed winding, edge closure and support tests. The native seams retained the positions on every triangle. The smallest absolute chart determinant exceeded 4.16 × 10⁻⁷. The maps added 30,081,024 bytes. The [complete building](../../../tools/blender/holding_build_check.py) and [E1](../../../tools/blender/holding_east_check.py) checks also cover clearances and wall gaps.
 
-The native lane inspection on village13 includes the chalk, wattle and both new maps. The local patch and rain-stain changes followed that export. Their inspection used a CPU Blender view of the geometry and vertex colours.
+The H01 rubble and earth beds add 56,860 triangles over village14 with unchanged maps. The house has 637 stones and wedges and the barn has 570. For each one the check rejects intersections between triangles with no shared vertex. The exposed faces project up to 93 mm from the wall datum. The entrance, wall envelope and neighbouring yards keep their earlier collision rectangles.
+
+Compare the doorway from (−4.031, 10.945, 1.019) towards (−6.280, 12.984, 0.325) at 37 mm. For the return use (−2.823, 11.772, 0.914) towards (−4.225, 12.988, 0.279) at 35 mm. The first checks of these views used CPU Blender previews of geometry and vertex colours on a 36 mm sensor.

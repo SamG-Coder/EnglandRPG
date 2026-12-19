@@ -86,6 +86,28 @@ def native(ob):
     return area.min()
 
 
+def rubble(spec, ob):
+    """A folded face can still be manifold and have positive signed volume."""
+    from mathutils.bvhtree import BVHTree
+    p = array(ob.data.vertices, 'co', 3)
+    f = array(ob.data.loop_triangles, 'vertices', 3, np.int32)
+    # Each clast has its own contiguous set of vertices. Overlap with a
+    # second piece seated against it is intentional. Test self-contact.
+    delta = np.bincount(f.min(1), minlength=len(p))-np.bincount(f.max(1), minlength=len(p))
+    ends = np.flatnonzero(np.cumsum(delta) == 0)
+    part = np.searchsorted(ends, f[:, 0])
+    tree = BVHTree.FromPolygons(p.tolist(), f.tolist(), all_triangles=True)
+    i, j = np.asarray(tree.overlap(tree), dtype=np.int32).reshape(-1, 2).T
+    same = (i < j) & (part[i] == part[j])
+    common = (f[i[same], None, :] == f[j[same], :, None]).any((1, 2))
+    require(common.all(), spec.name+' stone intersects itself')
+    x0, y0, x1, y1 = spec.bounds
+    require((p.min(0) >= [x0-.094, y0-.094, spec.z-.115]).all() and
+            (p.max(0) <= [x1+.094, y1+.094, spec.z+.427]).all(),
+            spec.name+' stone out of bounds')
+    print(spec.name, 'checked individual stones and wedges', len(ends))
+
+
 def walls(ground, spec):
     """Advance each building's actual random stream up to each wall."""
     for registry in (SKINS, ENDS, holding_charts.CORNERS, holding_endgrain.CHARTS):
@@ -106,6 +128,12 @@ def walls(ground, spec):
                 holding_buildings.opening(wall, *aperture)
     h.groups = {k: g for k, g in h.groups.items() if k in GROUPS}
     h.finish()
+    if spec.name.startswith('H01 '):
+        blocks = scene.objects[spec.name+' | Course work']
+        rubble(spec, blocks)
+        mass = len(blocks.data.loop_triangles)+len(scene.objects[spec.name+' | Chalk core'].data.loop_triangles)
+        previous = 234660 if spec.name == 'H01 House' else 201264
+        require(mass <= previous+50_000, spec.name+' rubble budget')
     total = sum(topology(ob)[1] for ob in scene.objects)
     count = supports(scene, ground)
     least = min(native(ob) for ob in scene.objects)
