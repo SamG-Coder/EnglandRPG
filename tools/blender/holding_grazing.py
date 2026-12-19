@@ -12,6 +12,7 @@ from holding_field_patches import _clearance
 from holding_local_growth import _paths, _Spacing
 from holding_local_plants import Patch
 from holding_margins import BLADE, STRAW, TAU, UP, _along, _bearing, _mix, _unit
+from holding_rick import CENTRE, PAD
 from holding_routes import _box, _noise, _smooth
 
 
@@ -29,13 +30,60 @@ class Habit:
 
 
 HABITS = (
-    Habit("New growth", 3, 130, 4, (1.012, .672), .095, .62, .29, (1120, 241, 159)),
-    Habit("Grazed fans", 4, 72, 5, (.569, .427), .131, .48, .31, (514, 335, 271)),
-    Habit("Flattened", 4, 31, 5, (.478, .142), .082, .69, .47, (88, 235, 207)),
-    Habit("Torn ends", 3, 24, 6, (.183, .123), .073, .73, .37, (34, 76, 80)),
+    Habit("New growth", 3, 108, 4, (1.075, .731), .095, .62, .29, (1080, 218, 130)),
+    Habit("Grazed fans", 4, 63, 5, (.594, .432), .131, .48, .31, (468, 304, 223)),
+    Habit("Flattened", 4, 31, 5, (.478, .142), .082, .69, .47, (78, 237, 155)),
+    Habit("Torn ends", 3, 24, 6, (.183, .123), .073, .73, .37, (53, 85, 62)),
+    Habit("Sheltered", 3, 24, 6, (.267, .091), .133, .34, .244, (24, 177, 66)),
 )
 COUNT = sum(sum(h.targets) for h in HABITS)
 ZONES = ("Green", "West Row", "East Row")
+
+
+def _handling(x, y):
+    """Wear near the stack, tapering towards the closest point on Track 4."""
+    x, y = x-CENTRE[0], y-CENTRE[1]
+    u, v = .841*x-.541*y, .541*x+.841*y
+    broken = _noise(x/.279, y/.218, 157)
+    clods = _noise(x/.713, y/.817, 251)
+    reach = u+.151*clods+.082*broken
+    across = v+.184*np.sin(1.49*u)-.173*clods+.077*broken
+    # Unequal patches against the sheaf ends, a clear footing at the
+    # loading side, and a few steps towards the track. Avoid a bare ring.
+    bed = _smooth(1.87, .716, np.hypot(.963*reach, across))
+    turn = _smooth(1.88, .23, np.hypot((reach-1.27)*1.07, (across-.257)*.71))
+    heel = _smooth(1.01, .286, np.hypot((reach+.472)*1.06, across+1.06))
+    walk = _smooth(5.06, 1.71, reach)*_smooth(-.05, 1.12, reach)
+    walk *= _smooth(.756, .136, abs(across-.094))
+    worn = np.maximum.reduce((.89*bed, .93*turn, .721*heel, .623*walk))
+    return np.clip(worn*(.941+.346*clods+.238*broken), 0., .961)
+
+
+def material_view(ground):
+    """Isolate the two surface streams in exports without the outer hills."""
+    terrain = object.__new__(type(ground))
+    terrain.__dict__.update(vars(ground))
+    terrain.sward = ground.sward.copy()
+    terrain.surface = ground.surface.copy()
+    return terrain
+
+
+def scuff(ground):
+    """Blend a small dry footing only in scenes with the rick platform."""
+    import bpy
+    if bpy.context.scene.objects.get(PAD) is None:
+        return False
+    sx, sy = ground.xyz[:, :2].T
+    a, b = CENTRE
+    ids = np.flatnonzero((abs(sx-a) < 6.) & (abs(sy-b) < 6.))
+    x, y = ground.xyz[ids, :2].astype(float).T
+    wear = _handling(x, y)
+    speckle = .59*_noise(x/.47, y/.35, 59)+.41*_noise(x/.125, y/.13, 197)
+    dry = _smooth(-.64, .71, speckle)
+    soil = _mix([.119, .081, .048, .013, .773], [.238, .171, .109, .017, .824], dry)
+    ground.surface[ids] = _mix(ground.surface[ids], soil, wear)
+    ground.sward[ids] *= 1.-wear
+    return True
 
 
 def _roots(rng, habit, index):
@@ -133,7 +181,8 @@ def _prototype(habit, j, rng):
     stock.group.name = f"Grazing | {habit.name} {j+1:02d}"
     centres, edge = _roots(rng, habit, j)
     _blades(stock, rng, centres, edge, habit, habit.height*(1.+.141*np.sin(.51+j*2.41)),
-            habit.dry+.097*np.cos(j*2.231), rng.uniform(-.47, .47), fine=habit.shoots <= 31)
+            habit.dry+.097*np.cos(j*2.231), rng.uniform(-.47, .47),
+            fine=habit.name in ("Torn ends", "Flattened"))
     xyz = np.concatenate(stock.group.points)
     stock.radius = float(np.max(np.hypot(*xyz[:, :2].T)))
     return stock
@@ -172,10 +221,11 @@ def _density(x, y, patches):
 
 
 class _Sites:
-    def __init__(self, g, barriers, patches):
+    def __init__(self, g, barriers, patches, rick):
         rng = np.random.default_rng(13680913)
-        green = rng.uniform([-9.4, 36.8], [23.8, 80.8], (46800, 2))
+        green = rng.uniform([-23.6, 32.1], [31.7, 90.8], (63800, 2))
         west = rng.uniform([-3.47, -15.9], [10.7, 38.41], (42200, 2))
+        west = np.vstack((west, rng.uniform([-3.23, .73], [1.24, 19.7], (13200, 2))))
         areas = [green, west]
         if any(plot.key == "E1" for plot in g.green.active):
             u, v = rng.uniform([-15.41, -4.07], [11.4, 12.91], (42100, 2)).T
@@ -203,20 +253,28 @@ class _Sites:
         self.weight /= 1.+2.79*_density(x, y, patches)
         self.touch = _smooth(1.231, .21, self.clear)
 
-        # Keep the upper green tied to the grazed land below and behind the
-        # rick. Taper out into the established verge on the three roads.
-        rick = np.hypot(x-8.26, y-61.02)
-        green = _box(x, y, -1.3, 16.2, 49., 69.)
-        intensity = .15+1.31*_smooth(10.6, .4, green)+1.36*_smooth(7.1, 1.2, rick)
+        # A long ragged edge loses height and density as it reaches the
+        # outer slopes. Avoid a line of equally tall tufts at the boundary.
+        a = x+2.36*swell+.45*ripple+.137*(y-61.)
+        b = y+1.74*self.wither+.84*ripple-.139*(x-6.)
+        reach = _box(a, b, -1.8, 15.3, 48.3, 70.7)
+        intensity = _smooth(13.1, .51, reach)**1.43
+        intensity += .096*_smooth(19.3, 3., reach)**1.52
+        self.outside = _smooth(3.7, 16., reach)*(zone == 0)
         self.weight[zone == 0] *= intensity[zone == 0]
-        self.rick = rick
-        self.weight *= .147+.853*_smooth(1.36, 2.25, rick)
+        self.wear = _handling(x, y) if rick else np.zeros_like(x)
+        self.weight *= (.05+.95*_smooth(.857, .042, self.wear))
 
         lip = abs(x-g.lane_x(y))
         refuge = np.exp(-.39*(lip-2.29)**2)
         frontage = _smooth(26.6, 6.4, abs(y-9.7))
         intensity = (1.35*refuge+.33)*(.26+1.17*frontage)
         self.weight[zone == 1] *= intensity[zone == 1]
+        lane = _smooth(.58, .154, abs(x-.671))
+        south = _smooth(4.61, 1.89, abs(y-4.81))
+        north = _smooth(4.74, 1.92, abs(y-14.93))
+        self.opening = lane*(south+.88*north)
+        self.elder = _smooth(1.79, .42, np.hypot(x+1.74, (y-15.63)*1.17))
         if len(areas) == 3:
             u, v = g.green.plots["E1"].uv(x, y)
             left = _box(u, v, -10.4, -2.27, .26, 6.45)
@@ -229,13 +287,20 @@ class _Sites:
     def candidates(self, habit, radius, zone, rng):
         short = habit.shoots <= 31
         edge = self.touch
-        if short:
+        if habit.name == "Sheltered":
+            weight = self.weight*(.016+edge)*_smooth(.258, .72, self.cover)
+            if zone == 1:
+                weight *= .003+.87*self.elder+1.53*self.opening
+        elif short:
             weight = self.weight*(.084+2.06*edge)*_smooth(.135, .56, self.cover)
+            weight *= 1.+self.elder+1.73*self.opening
         else:
             weight = self.weight*(.38+.62*(1.-edge))*_smooth(.38, .84, self.cover)
-            if habit.shoots == 130:
-                weight *= _smooth(1.18, 2.6, self.rick)
+            weight *= _smooth(.57, .043, self.wear)
+            if habit.name == "Grazed fans":
+                weight *= _smooth(.79, .018, self.outside)
         size = rng.uniform(.792, 1.217, len(edge))
+        size -= (size-.79)*self.outside
         ids = np.flatnonzero((self.zone == zone) & (weight > .001) & (self.clear > radius*size+.009))
         rank = rng.exponential(size=len(ids))/weight[ids]
         k = ids[np.argsort(rank)]
@@ -273,8 +338,8 @@ def _fit(g, sites, stock, habit, zone, rng, count):
 
 def _border(g, sites, rng, fraction):
     """Narrow, strongly curved lips where even a small shared patch bridges soil."""
-    totals = (488, 1480, 1084)
-    habit = HABITS[-1]
+    totals = (464, 1856, 732)
+    habit = next(h for h in HABITS if h.name == "Torn ends")
     n = 0
     for zone, target in enumerate(totals[:sites.zones]):
         count = round(target*fraction)
@@ -282,6 +347,7 @@ def _border(g, sites, rng, fraction):
             continue
         mask = ((sites.zone == zone) & (sites.clear > .179) & (sites.clear < 1.42))
         weight = sites.weight*(.049+sites.touch**2)*_smooth(.187, .572, sites.cover)
+        weight *= 1.+5.12*sites.elder+2.83*sites.opening
         ids = np.flatnonzero(mask & (weight > .001))
         rank = rng.exponential(size=len(ids))/weight[ids]
         sample = []
@@ -296,7 +362,9 @@ def _border(g, sites, rng, fraction):
         patch.group.name = "Grazing | "+ZONES[zone]+" edge shoots"
         xy = np.column_stack((sites.x[sample], sites.y[sample], np.zeros(len(sample))))
         height = .057+.017*sites.wither[sample]+.019*sites.cover[sample]
+        height += .022*sites.opening[sample]+.012*sites.elder[sample]
         dry = .422-.21*sites.wither[sample]
+        dry -= .168*sites.elder[sample]
         _blades(patch, rng, xy, np.zeros(len(xy)), habit, height, dry,
                 sites.tangent[sample], fine=True, ground=g)
         vertices = np.concatenate(patch.group.points)
@@ -306,7 +374,7 @@ def _border(g, sites, rng, fraction):
     return n
 
 
-def add(ground, barriers, patches, limit=COUNT, audit=None):
+def add(ground, barriers, patches, limit=COUNT, audit=None, *, rick=False):
     """Add the grass library to the exported table, returning the number placed."""
     if not hasattr(ground, "green"):
         return 0
@@ -314,7 +382,7 @@ def add(ground, barriers, patches, limit=COUNT, audit=None):
     if limit <= 0:
         return 0
     fraction = limit/COUNT
-    sites = _Sites(ground, barriers, patches)
+    sites = _Sites(ground, barriers, patches, rick)
     placed, extra = 0, 0
     for i, habit in enumerate(HABITS):
         for j in range(habit.variants):

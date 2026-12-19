@@ -215,6 +215,14 @@ def main():
     if 'hills' in args.layers:
         import holding_wolds
         terrain = holding_wolds.Hills(ground)
+    grazing = {'waysides','green'}.issubset(args.layers) and args.waysides and args.grazing > 0
+    if grazing:
+        import holding_grazing
+        # The habitat search uses the existing sward. Only the exported
+        # material receives the scuff beside the optional stack.
+        if terrain is ground:
+            terrain = holding_grazing.material_view(ground)
+        rick = holding_grazing.scuff(terrain)
     terrain.make()
     patches = {}
     if 'fields' in args.layers and args.patches:
@@ -227,9 +235,8 @@ def main():
         patches.update(nearby)
     if eaves:
         holding_eaves.add(ground, walls, patches)
-    if {'waysides','green'}.issubset(args.layers) and args.waysides and args.grazing:
-        import holding_grazing
-        holding_grazing.add(ground, walls, patches, args.grazing)
+    if grazing:
+        holding_grazing.add(ground, walls, patches, args.grazing, rick=rick)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]
