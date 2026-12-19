@@ -30,6 +30,7 @@ struct Frame {
     change: Vec4,
     portal: Vec4,
     proposal: Vec4,
+    reflector: Vec4,
 }
 
 #[repr(C)]
@@ -308,6 +309,7 @@ pub struct Renderer {
     has_glass: bool,
     last_power: f32,
     portal: Option<crate::scene::Portal>,
+    reflector: Vec4,
     pub settings: Settings,
 }
 pub struct Capture {
@@ -316,6 +318,34 @@ pub struct Capture {
     pub counts: [u64; 4],
     pub ms: f64,
 }
+// Project the static envelope into the orthonormal axes of the portal.
+// The range controls the proposal only, so empty or flat ranges turn it off.
+fn reflector_bounds(s: &Scene) -> Vec4 {
+    if s.portal.is_none() || s.wind.is_empty() {
+        return Vec4::ZERO;
+    }
+    let u = s.light[1].truncate().normalize();
+    let v = s.light[2].truncate().normalize();
+    let mut lo = glam::Vec2::splat(f32::INFINITY);
+    let mut hi = glam::Vec2::splat(f32::NEG_INFINITY);
+    for part in s.parts.iter().filter(|p| p.kind == Kind::Static) {
+        let range = 3 * part.first as usize..3 * (part.first + part.count) as usize;
+        for &i in &s.indices[range] {
+            let p = part
+                .placement
+                .transform_point3(s.vertices[i as usize].position.truncate());
+            let xy = glam::Vec2::new(p.dot(u), p.dot(v));
+            lo = lo.min(xy);
+            hi = hi.max(xy);
+        }
+    }
+    if lo.cmplt(hi).all() {
+        Vec4::new(lo.x, lo.y, hi.x, hi.y)
+    } else {
+        Vec4::ZERO
+    }
+}
+
 impl Renderer {
     pub fn new(g: &Rc<Gpu>, s: &Scene, w: u32, h: u32, settings: Settings) -> Result<Self> {
         let mut q = Queue::new(g)?;
@@ -378,6 +408,7 @@ impl Renderer {
             has_glass: s.vertices.iter().any(|v| v.uv.z == -2.),
             last_power: 0.,
             portal: s.portal,
+            reflector: reflector_bounds(s),
             settings,
         })
     }
@@ -491,6 +522,7 @@ impl Renderer {
             ),
             portal,
             proposal,
+            reflector: self.reflector,
         };
         f.uniform.write(&[frame])?;
         let cmd = self.q.begin()?;

@@ -151,7 +151,7 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
     let work = o.samples;
     ensure!(
         !play || work == 1,
-        "reprojection expects one path per frame"
+        "reprojection expects one camera sample per pixel per frame"
     );
     ensure!(
         record != Record::Analysis || play,
@@ -306,6 +306,19 @@ pub fn run(o: &Options, scene: &Scene, dir: &Path) -> Result<()> {
         "parts":scene.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
+    // The camera sampler and the tree continuation budget are distinct.
+    // Pairing tools need to know when several paths share a primary hit.
+    if play && !scene.wind.is_empty() && scene.portal.is_some() && !o.settings.uniform {
+        let nee = o.settings.nee;
+        report["tree_sampling"] = json!({
+            "primary_camera_samples":1,
+            "bark_branches":if nee >= 4 {4} else {1},
+            "leaf_branches":if nee >= 16 {2} else {1},
+            "return_guide_probability_when_available":0.75,
+            "leaf_panel_vndf_probability_when_available":0.5,
+            "light_budget_split_levels":[0,1]
+        });
+    }
     if let Some(retained) = &o.sequence.keyframes {
         report["keyframes"] = json!(retained);
     }

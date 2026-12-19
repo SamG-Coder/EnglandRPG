@@ -50,3 +50,42 @@ vec2 shifted(vec2 start,uint k,float count) {
     return k==0u ? start : fract(start+vec2(float(k)/count,
                                 float(bitfieldReverse(k))*2.3283064365386963e-10));
 }
+
+// A rectangle on the outer face of the opening, bounded by the static
+// geometry projected onto its two axes. Sample two truncated Cauchy
+// distributions and keep a BSDF component to cover all other directions.
+// This proposal never supplies light or substitutes for a traced hit.
+struct ReturnGuide {
+    vec2 lo,hi;
+    vec2 angle,span;
+    float h,rate;
+};
+ReturnGuide returnGuide(vec3 p,vec3 ng,bool opaque,vec3 N,vec3 U,vec3 V,float strength) {
+    ReturnGuide g=ReturnGuide(vec2(0.),vec2(0.),vec2(0.),vec2(0.),0.,0.);
+    float h=dot(frame.portal.xyz-p,N)-frame.portal.w;
+    if(strength<=0. || frame.proposal.z<=0. || h<=.05 ||
+       any(lessThanEqual(frame.reflector.zw,frame.reflector.xy)))return g;
+    vec2 at=vec2(dot(p,U),dot(p,V));
+    vec2 lo=frame.reflector.xy-at,hi=frame.reflector.zw-at;
+    vec2 axis=vec2(dot(ng,U),dot(ng,V));
+    vec2 reach=max(lo*axis,hi*axis);
+    if(opaque && h*dot(N,ng)+reach.x+reach.y<=0.)return g;
+    vec2 a=atan(lo/h);
+    vec2 d=atan(hi/h)-a;
+    if(any(lessThan(d,vec2(.0001))))return g;
+    return ReturnGuide(lo,hi,a,d,h,strength);
+}
+vec3 returnDirection(ReturnGuide g,vec3 N,vec3 U,vec3 V,vec2 u) {
+    vec2 t=tan(g.angle+g.span*u);
+    return normalize(N+U*t.x+V*t.y);
+}
+float returnDensity(ReturnGuide g,vec3 N,vec3 U,vec3 V,vec3 d) {
+    float c=dot(N,d);
+    if(c<=0.)return 0.;
+    float r=g.h/c;
+    vec2 q=r*vec2(dot(U,d),dot(V,d));
+    if(any(lessThan(q,g.lo)) || any(greaterThan(q,g.hi)))return 0.;
+    // Area density times squared distance over the projected cosine.
+    vec2 density=g.h/(g.span*(g.h*g.h+q*q));
+    return density.x*density.y*(r*r/c);
+}

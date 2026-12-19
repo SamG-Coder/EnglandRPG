@@ -6,8 +6,92 @@ const float EPS=.000025;
 uvec4 rays;
 #include "visibility.glsl"
 #include "material.glsl"
+#include "sheet.glsl"
 #include "lighting.glsl"
 #include "probes.glsl"
+
+// One material evaluation on an existing camera probe. The matte term
+// uses a sample on the emitter. A separate visible GGX direction measures
+// the coat and can receive the emitter over one more scattering vertex.
+// Return no emission for the other vertices. They retain their own passes.
+vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
+    vec3 U=frame.lightU.xyz,V=frame.lightV.xyz;
+    vec3 N=normalize(cross(U,V));
+    vec3 center=frame.lightCenter.xyz-p;
+    float hgt=-dot(center,N);
+    if(hgt<=4.*EPS || (s.transmit==0. && panelBehind(p,s.ng)))return vec3(0.);
+    vec2 extent=vec2(length(U),length(V));
+    U/=extent.x;
+    V/=extent.y;
+    vec2 axis=vec2(dot(center,U),dot(center,V));
+    // A separable truncated Cauchy in the emitter plane. Multiply by its
+    // reciprocal area density before the usual cosine-over-distance term.
+    vec2 a=atan((axis-extent)/hgt);
+    vec2 span=atan((axis+extent)/hgt)-a;
+    vec2 slope=tan(a+span*xi);
+    vec3 delta=hgt*(-N+U*slope.x+V*slope.y);
+    vec2 derivative=hgt*span*(1.+slope*slope);
+    float r=length(delta);
+    vec3 wi=delta/r;
+    vec3 f;
+    if(matteOnly) {
+        float c=dot(s.n,wi);
+        if(c*dot(s.ng,wi)<=0.)return vec3(0.);
+        float share=c<0.?s.transmit:1.-s.transmit;
+        if(share<=0.)return vec3(0.);
+        f=s.rho*((1.-s.spec)*share*abs(c)/PI);
+    } else {
+        float pdf,gloss;
+        f=evaluate(s,wo,wi,pdf,gloss);
+        if(pdf<=0.)return vec3(0.);
+    }
+    if(occluded(p,wi,r,h.tri))return vec3(0.);
+    float scale=derivative.x*derivative.y*hgt/(r*r*r);
+    return f*frame.emission.rgb*scale;
+}
+
+vec3 coatAt(Hit h,vec3 ray,uint lane) {
+    if(frame.mode.w==6u)return vec3(0.);
+    Vertex a=verts[corner(h.tri,0)];
+    if(a.tex.z==-2. || a.tint.w>.5)return vec3(0.);
+    bool entering;
+    float roughness;
+    Surface s=material(h,a,ray,entering,roughness);
+    vec3 p=frame.eye.xyz+h.t*ray;
+    vec3 wo=-ray;
+    // Fixed probe order stabilizes the connection pattern under camera
+    // motion. Give the next vertex its own two sample dimensions.
+    vec2 offset=float(lane)*vec2(.754877666,.569840291);
+    vec2 panel=fract(offset+vec2(.872931,.507314));
+    vec2 primary=fract(offset+vec2(.693631,.882614));
+    vec2 secondary=fract(float(lane)*vec2(.414213562,.732050808)+vec2(.04323,.83828));
+    vec3 result=vec3(0.);
+    if(frame.mode.w<=5u)result=coatConnection(h,p,s,wo,panel,true);
+    float co=dot(s.m,wo);
+    if(frame.mode.w==5u || s.spec<=0. || co<=0.)return result;
+    mat3 axes=basis(s.m);
+    vec3 halfVector=axes*visibleNormal(transpose(axes)*wo,s.alpha,primary);
+    vec3 wi=reflect(ray,halfVector);
+    float ci=dot(s.m,wi);
+    if(ci<=0. || dot(s.ng,wi)<=0.)return result;
+    // f_coat*cos / pdf_VNDF. The same height-correlated Smith term is
+    // used by evaluate. No area/BSDF overlap since the first connection
+    // above is diffuse only and this direction measures only the coat.
+    float go=smithG1(co,s.alpha),gi=smithG1(ci,s.alpha);
+    float factor=s.spec*gi/max(gi+go-gi*go,1.e-15);
+    vec3 o=p+s.ng*EPS;
+    Hit other;
+    if(!trace(o,wi,10000.,false,other))return result;
+    Vertex b=verts[corner(other.tri,0)];
+    if(b.tint.w>.5) {
+        if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),wi)<0.)
+            result+=factor*frame.emission.rgb;
+    } else if(frame.config.x>=2u && b.tex.z!=-2.) {
+        Surface nextSurface=material(other,b,wi,entering,roughness);
+        result+=factor*coatConnection(other,o+other.t*wi,nextSurface,-wi,secondary,false);
+    }
+    return result;
+}
 
 // A fragment either has no donor or needs its own direct connections.
 vec3 directAt(Hit h,vec3 dir,vec2 shift) {
@@ -22,15 +106,29 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     float area=4.*length(span);
     vec3 normal=normalize(span);
     Panel panel=panelBounds(p,normal);
+    // A narrow rough reflection on an unseen blade can dominate an
+    // entire group of missing probes. Sample the same two distributions
+    // used on the primary, with no BSDF continuation or MIS here.
+    bool sheet=frame.proposal.z>0. && panel.mixIn==0. && s.transmit>0. && s.spec>.001;
+    vec3 U=normalize(frame.lightU.xyz),V=normalize(frame.lightV.xyz);
+    SheetLamp lamp=sheetLamp(p,normal,U,V,sheet?.5:0.);
     vec3 sum=vec3(0.);
     const uint N=16u;
     for(uint k=0u;k<N;k++) {
         vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);
-        vec2 v=lightSample(panel,fract(t+shift));
-        vec3 delta=frame.lightCenter.xyz+v.x*frame.lightU.xyz+v.y*frame.lightV.xyz-p;
-        float r=length(delta);
+        vec2 u=fract(t+shift);
+        vec3 wi;
+        float r;
+        vec2 v=vec2(0.);
+        if(lamp.rate>0.) {
+            if(!sheetDirection(lamp,s,-dir,normal,U,V,u,wi,r))continue;
+        } else {
+            v=lightSample(panel,u);
+            vec3 delta=frame.lightCenter.xyz+v.x*frame.lightU.xyz+v.y*frame.lightV.xyz-p;
+            r=length(delta);
+            wi=delta/r;
+        }
         if(r<=4.*EPS)continue;
-        vec3 wi=delta/r;
         float cosLight=-dot(normal,wi);
         if(cosLight<=0.)continue;
         float pdf,coat;
@@ -38,8 +136,9 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
         if(pdf<=0.)continue;
         if(frame.mode.w==5u)f=max(vec3(0.),f-vec3(coat));
         if(frame.mode.w==7u)f=vec3(coat);
+        float relative=lamp.rate>0.?sheetScale(lamp,s,U,V,wi,cosLight,area,pdf):densityScale(panel,v);
         if(!occluded(p,wi,r,h.tri))
-            sum+=f*(area*cosLight/(r*r*densityScale(panel,v)));
+            sum+=f*(area*cosLight/(r*r*relative));
     }
     return sum*frame.emission.rgb/float(N);
 }
@@ -63,6 +162,7 @@ vec2 panelProbe(uint k) {
 // The long bevel jobs would serialize up to 64 separate connections
 // on one invocation. Assign a group to each job, one lane per subray.
 shared vec4 samples[64];
+shared vec4 bladeSamples[64];
 void main() {
 
     uvec2 pos=gl_GlobalInvocationID.xy;
@@ -101,6 +201,8 @@ void main() {
             }
         }
         vec3 light=vec3(0.);
+        bool refine=detail.x<0. && frame.mode.w!=6u;
+        vec4 leaf=vec4(0.);
         rays=uvec4(0);
         uint n=0u;
         float blend=0.;
@@ -110,8 +212,9 @@ void main() {
             uint jobs=pair?max(1u,encoded[1]):1u;
             float budget=4194304./float(jobs);
             float pitch=detail.y;
-            float target=min(min(1024.,budget),5120000.*pitch*pitch);
-            blend=smoothstep(.005,.007,pitch)*smoothstep(16.,96.,target);
+            float target=min(min(1024.,budget),max(128.,5120000.*pitch*pitch));
+            blend=smoothstep(.0012,.0019,pitch)*smoothstep(16.,96.,target);
+            uint pairs=pitch>.005?min(256u,1048576u/jobs):0u;
             if(blend>0.) {
                 n=min(4194304u/jobs,uint(target));
                 for(uint k=lane;k<n;k+=64u) {
@@ -120,8 +223,13 @@ void main() {
                     float w=1.-smoothstep(.75*target,target,float(k+1u));
                     vec3 ray=probeRay(xy,panelProbe(k));
                     Hit h;
-                    if(trace(frame.eye.xyz,ray,10000.,false,h) && objects[h.objectID].flags.z!=0u &&
-                       dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
+                    if(trace(frame.eye.xyz,ray,10000.,false,h)) {
+                        if(objects[h.objectID].flags.z!=0u) {
+                            if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
+                        } else if(refine && k<pairs && verts[corner(h.tri,0)].tex.w>0.) {
+                            leaf+=vec4(coatAt(h,ray,k),1.)*w;
+                        }
+                    }
                     light.y+=w;
                 }
             }
@@ -139,24 +247,37 @@ void main() {
             }
         }
         samples[lane]=vec4(light,float(rays.x+rays.y));
+        bladeSamples[lane]=leaf;
         barrier();
         if(lane==0u && detail.y>0.) {
             vec3 result=finalImage[i].rgb;
             rays=uvec4(0);
             if(match.x>0. && frame.mode.w!=6u)result+=directMissing(i,match);
+            float traced=0.;
             if(n>0u) {
                 vec2 lit=vec2(0.);
-                for(uint k=0u;k<64u;k++)lit+=samples[k].xy;
-                float before=detail.x;
+                vec4 coats=vec4(0.);
+                for(uint k=0u;k<64u;k++) {
+                    lit+=samples[k].xy;
+                    traced+=samples[k].w;
+                    coats+=bladeSamples[k];
+                }
+                float before=detail.x<0.?-1.-detail.x:detail.x;
                 float after=mix(before,lit.x/lit.y,blend);
                 float ratio=(1.-after)/(1.-before);
                 float settled=(frame.mode.w==2u||frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
                 vec3 emitter=frame.mode.w<=5u?(1.-settled)*frame.emission.xyz:vec3(0.);
                 vec3 fixedPart=mean[i].rgb*settled;
-                result=max(vec3(0.),result-before*emitter-fixedPart)*ratio+after*emitter+fixedPart;
+                vec3 shade=max(vec3(0.),result-before*emitter-fixedPart);
+                if(refine && coats.w>0.) {
+                    vec3 fresh=glossy[i].rgb+(1.-settled)*glossy[i].w*coats.rgb/coats.w;
+                    float amount=blend*smoothstep(.005,.007,detail.y)*coats.w/(coats.w+24.);
+                    shade=mix(shade,fresh,amount);
+                }
+                result=shade*ratio+after*emitter+fixedPart;
             }
             finalImage[i].rgb=result;
-            counts[i].w+=n+rays.y;
+            counts[i].w+=uint(traced)+rays.y;
         } else if(lane==0u && enabled) {
             vec4 sum=vec4(0.);
             for(uint group=0u;group<2u;group++) {

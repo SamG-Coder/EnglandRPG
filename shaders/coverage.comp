@@ -38,7 +38,12 @@ uint fallbackLane;
 uvec2 opaqueMask;
 bool crease;
 uint visibleLight;
+float bladeDepth;
+uint blades;
+vec3 bladeBounce;
+bool otherMissing;
 vec3 donor(Hit h,Vertex a,uint j,vec3 ray,uint sampleID) {
+    if(a.tex.w>0. && a.tex.z!=-2.)bladeBounce+=pong[j].specular.rgb;
     if(crease && a.tex.w==0. && a.tex.z!=-2.) {
         vec3 ab=verts[corner(h.tri,1)].p.xyz-a.p.xyz;
         vec3 ac=verts[corner(h.tri,2)].p.xyz-a.p.xyz;
@@ -68,6 +73,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
     Vertex a=verts[corner(h.tri,0)];
     vec2 uv=chart(h,a);
     bool plant=a.tex.w>0. && a.tex.z!=-2.;
+    if(plant) {blades++;bladeDepth=max(bladeDepth,h.t);}
     bool wood=!plant && objects[h.objectID].flags.x!=0u;
     bool smoothSurface=a.tex.z!=-2. && !wood;
     vec3 n=vec3(0.);
@@ -75,7 +81,18 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
         n=mat3(objects[h.objectID].current)*(h.b.x*a.n.xyz+h.b.y*verts[corner(h.tri,1)].n.xyz
             +h.b.z*verts[corner(h.tri,2)].n.xyz);
         n=normalize(n);
-        if(dot(n,ray)>0.)n=-n;
+        if(plant) {
+            // Use the actual side of the triangle, as in material().
+            // At grazing angles the smooth normal can face away from the
+            // ray even though its mapped primary is on the correct side.
+            vec3 ab=verts[corner(h.tri,1)].p.xyz-a.p.xyz;
+            vec3 ac=verts[corner(h.tri,2)].p.xyz-a.p.xyz;
+            vec3 ng=normalize(mat3(objects[h.objectID].current)*cross(ab,ac));
+            if(dot(ng,ray)>=0.)ng=-ng;
+            if(dot(n,ng)<0.)n=-n;
+            float height=max(dot(ng,-ray),1.e-8);
+            n=normalize(n+ng*max(0.,(min(.01,.95*height)+dot(n,ray))/height));
+        } else if(dot(n,ray)>0.)n=-n;
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
@@ -140,6 +157,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
     if(crease && !wood && !plant && a.tex.z!=-2. && (hitInfo[i].z&65535u)==id &&
         abs(guide[i].w-h.t)<.012*h.t && dot(guide[i].xyz,n)>.25)
         return pong[i].specular.rgb;
+    if(reuse>0.)bladeBounce+=pong[other].specular.rgb*reuse;
     return pong[other].diffuse.rgb*reuse;
 }
 // Test the actual projected extent, including when every primary in the
@@ -250,7 +268,8 @@ void main() {
     bool lamp=(nearby&LAMP)!=0u;
     bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
     crease=crease && !bark && !leaf;
-    bool coarse=bark && depth*2.*length(frame.right.xyz)/float(frame.film.x)>.004;
+    float woodPitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
+    bool coarse=bark && woodPitch>.0012;
     bool backlit=lamp || (leaf && acrossLight(xy,depth));
     if(settled<1. && backlit && !edge && (tag&LEAF)!=0u && closedSheet(xy,i,tag,depth)) {
         // A closer blade can still change the shading. Only skip the
@@ -266,6 +285,10 @@ void main() {
         uint pattern=count;
         for(int attempt=0;attempt<2;attempt++) {
             visibleLight=0u;
+            bladeDepth=0.;
+            blades=0u;
+            bladeBounce=vec3(0.);
+            otherMissing=false;
             misses=0.;
             priority=2.;
             fallbackLane=0u;
@@ -289,7 +312,16 @@ void main() {
                             visibleLight++;
                             if(frame.mode.w<=5u)result+=frame.emission.rgb;
                         }
-                    } else result+=atSurface(xy,sub,h,dir,j);
+                    } else {
+                        uint n=blades;
+                        float lost=misses;
+                        vec3 c=atSurface(xy,sub,h,dir,j);
+                        if(n==blades) {
+                            bladeBounce+=c;
+                            if(lost!=misses)otherMissing=true;
+                        }
+                        result+=c;
+                    }
                 } else mixed=true;
             }
             // A sparse two-point estimate can turn a pinhole into a full
@@ -298,8 +330,13 @@ void main() {
             count=16u;
         }
         result/=float(count);
-        float supportWeight=(1.-settled)/float(count);
-        float pitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
+        float weight=(!edge && !backlit && coarse)?smoothstep(.0012,.0026,woodPitch):1.;
+        if(weight<1.)result=mix(center.rgb,result,weight);
+        float supportWeight=(1.-settled)*weight/float(count);
+        // A primary can land on the lamp through a tiny gap that every
+        // other sample missed. Set the scale by the nearer blades.
+        float receiver=(tag&LEAF)!=0u?depth:(((tag&LAMP)!=0u || bark)?bladeDepth:0.);
+        float pitch=receiver*2.*length(frame.right.xyz)/float(frame.film.x);
         // A bevel can span several unmatched normals inside one pixel.
         // Pass its exact sample set to the lighting pass. Independent
         // leaf and glass filters retain their own support rules.
@@ -314,8 +351,20 @@ void main() {
             ping[i].specular=vec4(view,intBitsToFloat(unsupported.tri));
             ping[i].direct=vec2(supportWeight*(misses+opaque),float(unsupported.objectID));
         }
-        bool dense=!grouped && backlit && (tag&LEAF)!=0u && pitch>.005 && visibleLight<count;
-        if(dense)pong[i].direct=vec2(float(visibleLight)/float(count),pitch);
+        // At display resolution spend the fine budget at a possible
+        // opening in the silhouette. Include neighbours of emitter hits
+        // even if every probe is dark, to recover missed pinholes.
+        bool refinePanel=pitch>.0012 && (lamp || visibleLight>0u);
+        bool dense=!grouped && backlit && (pitch>.005 || refinePanel) && visibleLight<count;
+        if(dense) {
+            // Keep the complete contribution of any neighbouring wood
+            // and the blades' bounced diffuse. The other blade lobes can
+            // be estimated separately after wavelet filtering.
+            bool sheet=blades>0u && !otherMissing && opaque==0.;
+            if(sheet)glossy[i]=vec4(bladeBounce*supportWeight,float(blades)/float(count));
+            float oldPanel=float(visibleLight)/float(count);
+            pong[i].direct=vec2(sheet?-1.-oldPanel:oldPanel,pitch);
+        }
         // Two counters share the start of the output buffer. Work for
         // pixels 0 and 1 is always checked without appending indices.
         if(dense && frame.film.x*frame.film.y>1u)atomicAdd(encoded[1],1u);

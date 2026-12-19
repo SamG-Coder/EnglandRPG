@@ -98,3 +98,18 @@ Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {
     vec3 m=spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n;
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),a.tex.w);
 }
+
+mat3 basis(vec3 n) {
+    vec3 x=normalize(cross(abs(n.z)<.99?vec3(0,0,1):vec3(0,1,0),n));
+    return mat3(x,cross(n,x),n);
+}
+// Isotropic GGX visible normal sampling in the local normal frame.
+vec3 visibleNormal(vec3 wo,float a,vec2 xi){
+    vec3 v=normalize(vec3(wo.xy*a,wo.z));
+    float len2=dot(v.xy,v.xy);
+    vec3 t=len2>0.?vec3(-v.y,v.x,0)/sqrt(len2):vec3(1,0,0);
+    vec2 p=sqrt(xi.x)*vec2(cos(2.*PI*xi.y),sin(2.*PI*xi.y));
+    p.y=mix(sqrt(max(0.,1.-p.x*p.x)),p.y,.5*(1.+v.z));
+    vec3 m=t*p.x+cross(v,t)*p.y+v*sqrt(max(0.,1.-dot(p,p)));
+    return normalize(vec3(a*m.xy,max(0.,m.z)));
+}
