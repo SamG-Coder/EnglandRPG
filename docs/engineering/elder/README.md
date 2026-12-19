@@ -47,4 +47,4 @@ $tree = 'fixtures/elder/V01.treegen'
 python tools/check_elder.py $exe
 ~~~
 
-For negative vector arguments, use quoted strings in PowerShell if it parses them as expressions. The binary matches the recorded pair of component sizes. Changed counts and a corrupt header or index fail the test suite.
+For negative vector arguments, use quoted strings in PowerShell if it parses them as expressions. The retained sample has 46,991 bark vertices and 155,530 leaf vertices. Native tests verify the fixture counts, an invalid index and a truncated or malformed header and payload.

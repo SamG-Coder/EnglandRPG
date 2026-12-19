@@ -25,7 +25,7 @@ englandrpg <scene.json | V01.treegen> [--view | --output STEM]
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --filter --reinhard --validate --smoke-frames N
-Camera: WASD travel, Q/E vertical, arrows or left drag look, R reset,
+Camera: WASD travel, Q/E vertical, Shift slow, arrows or left drag look, wheel zoom, R reset,
         F spatial filter, [ ] exposure, Esc quit. Movement clears history.";
 
 struct Options {
@@ -44,8 +44,7 @@ struct Options {
 }
 
 impl Options {
-    fn parse() -> Result<Self> {
-        let mut args = env::args().skip(1);
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self> {
         let path = args.next().context(HELP)?.into();
         let mut s = Self {
             path,
@@ -237,11 +236,24 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     Ok(())
 }
 fn main() -> Result<()> {
-    if env::args().len() == 1 || env::args().any(|a| a == "--help") {
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    if args.is_empty() {
+        let default = env::current_exe()?
+            .with_file_name("studies")
+            .join("J01.json");
+        if default.is_file() {
+            args = vec![
+                default.to_string_lossy().into_owned(),
+                "--view".into(),
+                "--filter".into(),
+            ];
+        }
+    }
+    if args.is_empty() || args.iter().any(|a| a == "--help") {
         println!("{HELP}");
         return Ok(());
     }
-    let o = Options::parse()?;
+    let o = Options::parse(args.into_iter())?;
     let mut scene = Scene::load(&o.path)?;
     if let Some(camera) = o.camera {
         scene.camera = camera;
@@ -257,6 +269,16 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn camera_args() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let o = parse("j.json --camera 0,-2,1 0,0,1 25").unwrap();
+        assert_eq!(o.camera.unwrap().forward, glam::Vec3::Y);
+        assert!(parse("j.json --camera 0,-2,1 0,0,1 0").is_err());
+        assert!(parse("j.json --camera 0,-2 0,0,1 25").is_err());
+        assert!(parse("j.json --view --output capture").is_err());
+    }
+
     #[test]
     fn percentiles() {
         let s = super::stats(&[3., 0., 1.]);

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{ElementState, MouseButton, WindowEvent},
+    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode as K, PhysicalKey},
     window::{Window, WindowId},
@@ -24,8 +24,9 @@ struct Live {
 }
 fn look(r: &mut Renderer, dx: f32, dy: f32) {
     let v = r.camera.forward;
-    let yaw = v.x.atan2(v.y) + dx;
-    let pitch = (v.z.asin() + dy).clamp(-1.53, 1.53);
+    let sensitivity = (r.camera.fov / 45.).clamp(0.12, 1.3);
+    let yaw = v.x.atan2(v.y) + dx * sensitivity;
+    let pitch = (v.z.clamp(-1., 1.).asin() + dy * sensitivity).clamp(-1.53, 1.53);
     r.camera.forward = Vec3::new(
         yaw.sin() * pitch.cos(),
         yaw.cos() * pitch.cos(),
@@ -191,6 +192,15 @@ impl ApplicationHandler for App {
                     K::BracketRight => r.settings.exposure = (r.settings.exposure + 0.5).min(16.),
                     _ => {}
                 }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, lines) => lines,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
+                };
+                let r = &mut l.renderer;
+                r.camera.fov = (r.camera.fov * 0.88f32.powf(steps)).clamp(6., 110.);
+                r.samples = 0;
             }
             WindowEvent::MouseInput {
                 state,
