@@ -5,11 +5,12 @@ layout(push_constant) uniform Pass {uint level;} pass;
 
 // Estimate the incident light of a rough trunk on a small depth-checked
 // neighbourhood. Resolve the colour of each footprint separately.
+vec3 worldRay(vec2 offset);
 vec3 barkFilter(uint i,Signal own) {
     float depth=guide[i].w;
     float spread=smoothstep(.0008,.005,depth*2.*length(frame.right.xyz)/float(frame.film.x));
     uvec2 pixel=gl_GlobalInvocationID.xy;
-    vec3 light=vec3(0.),glint=vec3(0.);
+    vec3 light=vec3(0.),glint=vec3(0.),bounce=vec3(0.);
     float total=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         ivec2 p=ivec2(pixel)+ivec2(x,y);
@@ -23,11 +24,34 @@ vec3 barkFilter(uint i,Signal own) {
         Signal s=ping[j];
         if(i==j)s=own;
         if(frame.mode.w<=5u)light+=k*directBase(j)*s.direct.x/demod(j);
-        if(frame.mode.w<5u||frame.mode.w==6u)light+=k*s.diffuse.rgb;
+        if(frame.mode.w<5u||frame.mode.w==6u)bounce+=k*s.diffuse.rgb;
         if(frame.mode.w<5u||frame.mode.w==7u)glint+=k*s.specular.rgb;
         total+=k;
     }
-    light/=total;
+    // Indirect illumination on a rough branch can be shared over a
+    // larger patch than contact shadows, highlights or pigment. Widen
+    // only where the receiver covers several millimetres per pixel.
+    if(spread>0. && (frame.mode.w<5u||frame.mode.w==6u)) {
+        vec3 point=worldRay(vec2(pixel))*depth;
+        float footprint=depth*2.*length(frame.right.xyz)/float(frame.film.x);
+        float scale=1./(32.*footprint*footprint);
+        vec3 indirect=vec3(0.);
+        float n=0.;
+        for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
+            ivec2 q=ivec2(pixel)+3*ivec2(x,y);
+            if(!inBounds(q))continue;
+            uint j=indexOf(uvec2(q));
+            if(hitInfo[j].z!=hitInfo[i].z)continue;
+            float dz=(guide[j].w-depth)/depth;
+            if(abs(dz)>.025)continue;
+            vec3 delta=worldRay(vec2(q))*guide[j].w-point;
+            float w=exp(-dot(delta,delta)*scale-4000.*dz*dz-.5*(1.-dot(guide[i].xyz,guide[j].xyz)));
+            indirect+=w*ping[j].diffuse.rgb;
+            n+=w;
+        }
+        bounce=mix(bounce,total*indirect/n,spread*smoothstep(1.,4.,n));
+    }
+    light=(light+bounce)/total;
     glint/=total;
     pong[i].specular=vec4(light,0.);
     return demod(i)*light+glint;
@@ -114,6 +138,9 @@ void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
     uint i=indexOf(pixel);
+    // Until display, use the output buffer as a compact list of pixels
+    // that need fresh lighting. The next dispatch fills the list.
+    if(i==0u && pass.level==2u && frame.view.z>0.)encoded[0]=0u;
     uvec4 key=hitInfo[i];
     Signal center=loadSignal(i);
     if(passthrough(key.z)){storeSignal(i,center,0.);return;}

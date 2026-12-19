@@ -26,9 +26,15 @@ vec2 stratified(uint sampleIndex,uint n,uint domain) {
               |((p.x&4u)<<2)|((p.y&4u)<<3);
     uint index=rank*n+sampleIndex;
     // Second Sobol direction numbers from v[k+1]=v[k] XOR (v[k] >> 1).
-    uint value=0u;
-    for(uint j=0u,v=0x80000000u;j<11u;j++,v^=v>>1u)
-        if((index&(1u<<j))!=0u)value^=v;
+    // Each direction contributes to its subsets (Pascal mod 2).
+    // Fold a whole block of direction bits at each stage. The largest
+    // index is 64 pixels times 32 light samples minus one.
+    uint b=index;
+    b^=(b&0xaaaau)>>1u;
+    b^=(b&0xccccu)>>2u;
+    b^=(b&0xf0f0u)>>4u;
+    b^=(b&0xff00u)>>8u;
+    uint value=bitfieldReverse(b);
     uvec2 shift=uvec2(key,scramble(key^0xf9216aecu));
     return vec2((uvec2(bitfieldReverse(index),value)^shift)>>8u)*(1./16777216.);
 }

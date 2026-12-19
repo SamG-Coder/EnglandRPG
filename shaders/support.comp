@@ -7,22 +7,12 @@ uvec4 rays;
 #include "visibility.glsl"
 #include "material.glsl"
 #include "lighting.glsl"
+#include "probes.glsl"
 
-// Only needed when geometry seen by a coverage ray has no corresponding
-// primary surface in a 7x7 neighbourhood. Estimate direct light once and
-// scale by its measured fraction. This does not launch another path or
-// alter the estimator, its moments, or temporal history.
-void main() {
-    uvec2 xy=gl_GlobalInvocationID.xy;
-    if(any(greaterThanEqual(xy,frame.film.xy)))return;
-    uint i=indexOf(xy);
-    vec2 match=ping[i].direct;
-    if(match.x==0. || frame.mode.w==6u)return;
-    vec4 point=ping[i].diffuse;
-    vec4 dir=ping[i].specular;
-    Hit h=Hit(point.w,floatBitsToInt(dir.w),int(match.y),point.xyz);
+// Only for fragments with no matching primary in the local 7x7.
+vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     Vertex a=verts[corner(h.tri,0)];
-    if(a.tex.z==-2.)return;
+    if(a.tex.z==-2.)return vec3(0.);
     bool entering;
     float roughness;
     Surface s=material(h,a,dir.xyz,entering,roughness);
@@ -32,11 +22,10 @@ void main() {
     vec3 normal=normalize(span);
     Panel panel=panelBounds(p,normal);
     vec3 sum=vec3(0.);
-    rays=uvec4(0);
     const uint N=16u;
     for(uint k=0u;k<N;k++) {
         vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);
-        vec2 v=lightSample(panel,t);
+        vec2 v=lightSample(panel,fract(t+shift));
         vec3 delta=frame.lightCenter.xyz+v.x*frame.lightU.xyz+v.y*frame.lightV.xyz-p;
         float r=length(delta);
         if(r<=4.*EPS)continue;
@@ -51,6 +40,65 @@ void main() {
         if(!occluded(p,wi,r,h.tri))
             sum+=f*(area*cosLight/(r*r*densityScale(panel,v)));
     }
-    finalImage[i].rgb+=sum*frame.emission.rgb*(match.x/float(N));
-    counts[i].w+=rays.y;
+    return sum*frame.emission.rgb/float(N);
+}
+// The long bevel jobs would serialize up to 64 separate connections
+// on one invocation. Assign a group to each job, one lane per subray.
+shared vec4 samples[64];
+void main() {
+    if(frame.mode.w==6u)return;
+    uvec2 pos=gl_GlobalInvocationID.xy;
+    if(inBounds(ivec2(pos))) {
+        uint id=indexOf(pos);
+        vec2 m=ping[id].direct;
+        if(m.x>0.) {
+            vec4 p=ping[id].diffuse;
+            vec4 dir=ping[id].specular;
+            Hit h=Hit(p.w,floatBitsToInt(dir.w),int(m.y),p.xyz);
+            rays=uvec4(0);
+            finalImage[id].rgb+=directAt(h,dir.xyz,vec2(0.))*m.x;
+            counts[id].w+=rays.y;
+        }
+    }
+    uint tile=gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x;
+    uint groups=gl_NumWorkGroups.x*gl_NumWorkGroups.y;
+    uint lane=gl_LocalInvocationIndex;
+    // Slot zero reserves pixel zero so that a count and all other
+    // indices always fit in the temporary film, down to a single pixel.
+    for(uint slot=tile;slot<=encoded[0];slot+=groups) {
+        uint i=slot>0u?encoded[slot]:0u;
+        vec2 match=ping[i].direct;
+        bool enabled=match.x<0.;
+        uvec2 xy=uvec2(i%frame.film.x,i/frame.film.x);
+        uvec2 bits=uvec2(0u);
+        if(enabled) {
+            vec4 point=ping[i].diffuse;
+            bits=uvec2(point.xy)|(uvec2(point.zw)<<16u);
+        }
+        vec3 light=vec3(0.);
+        rays=uvec4(0);
+        if((bits[lane>>5u]&(1u<<(lane&31u)))!=0u) {
+            vec3 ray=probeRay(xy,probePosition(lane,uint(match.y)));
+            Hit h;
+            // Avoid repeating the same shadows at every nearby normal.
+            vec2 shift=fract(float(lane)*vec2(.754877666,.569840291));
+            if(trace(frame.eye.xyz,ray,10000.,false,h))light=directAt(h,ray,shift);
+        }
+        samples[lane]=vec4(light,float(rays.x+rays.y));
+        barrier();
+        if(lane==0u && enabled) {
+            vec4 sum=vec4(0.);
+            for(uint group=0u;group<2u;group++) {
+                uint mask=bits[group];
+                while(mask!=0u) {
+                    uint k=32u*group+uint(findLSB(mask));
+                    mask&=mask-1u;
+                    sum+=samples[k];
+                }
+            }
+            finalImage[i].rgb+=sum.rgb*abs(match.x);
+            counts[i].w+=uint(sum.w);
+        }
+        barrier();
+    }
 }

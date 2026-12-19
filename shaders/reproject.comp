@@ -26,13 +26,20 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
     vec2 f=fract(at);
     bool leaf=(h.z&LEAF)!=0u;
     bool transparent=(h.z&GLASS)!=0u;
+    // Bump normals on bark can differ even between samples of the same
+    // branch. Accumulate a second diffuse estimate, retaining the material,
+    // depth and plane tests and the original direct and glossy thresholds.
+    bool wood=!leaf && objects[(h.z&65535u)-1u].flags.x!=0u;
+    float broadWeight=0.,broadAge=0.;
+    vec4 broad=vec4(0.);
     for(int k=0;k<4;k++) {
         ivec2 delta=ivec2(k&1,k>>1);
         ivec2 q=ivec2(floor(at))+delta;
         if(!inBounds(q))continue;
         uint r=indexOf(uvec2(q));
         History prev=old[r];
-        if(prev.meta.x!=h.z || dot(prev.geom.xyz,g.xyz)<(leaf?.92:.86))continue;
+        float agree=dot(prev.geom.xyz,g.xyz);
+        if(prev.meta.x!=h.z || agree<(wood?.40:leaf?.92:.86))continue;
         vec4 c=unpackUnorm4x8(prev.meta.y);
         if(abs(c.w-material.x)>.14||distance(c.rgb,base)>(leaf?.16:.23))continue;
         vec2 path=unpackHalf2x16(prev.meta.w);
@@ -47,6 +54,12 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
         vec2 w=mix(1.-f,f,vec2(delta));
         float weight=w.x*w.y;
         if(transparent && abs(path.x-glossy[indexOf(uvec2(xy))].w)>.1)continue;
+        if(wood) {
+            broadWeight+=weight;
+            broadAge+=weight*unpackHalf2x16(prev.meta.z).x;
+            broad+=weight*prev.diffuse;
+            if(agree<.86)continue;
+        }
         a.weight+=weight;
         a.age+=weight*unpackHalf2x16(prev.meta.z);
         a.diffuse+=weight*prev.diffuse;
@@ -63,6 +76,11 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
         a.age*=min(1.,1.8*a.weight)/a.weight;
     } else {
         a=emptyHistory();
+    }
+    if(wood && broadWeight>.045) {
+        float power=frame.change.x;
+        a.diffuse=broad*vec4(vec3(power),power*power)/broadWeight;
+        a.age.x=broadAge*min(1.,1.8*broadWeight)/broadWeight;
     }
     return a;
 }

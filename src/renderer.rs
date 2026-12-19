@@ -586,8 +586,12 @@ impl Renderer {
             }
         }
         if display {
-            self.q
-                .barrier(compute, compute, Access::SHADER_WRITE, Access::SHADER_READ);
+            self.q.barrier(
+                compute,
+                compute,
+                Access::SHADER_WRITE,
+                Access::SHADER_READ | Access::SHADER_WRITE,
+            );
             dispatch(1);
             self.q.stamp();
         }
