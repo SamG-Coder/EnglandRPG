@@ -53,6 +53,8 @@ No shutter hit occurs in this age-four interior mask. Within four horizontal or 
 
 Reference A at 2,048 paths measured 28.41% age-four interior error on 3,009 observations. B at 8,192 measured 27.82% on 3,007. The reference threshold slightly changes membership. Pool the first and second moments weighted by path count before applying the mask. For each pixel estimate the standard error of the reference mean with `sqrt(max(0, mean(Y²) − mean(Y)²) / (N − 1))`. Summing these estimates with the same luminance denominator gives 2.77% at 10,240 paths. Observations differing by more than three estimated standard errors account for 95.21% of the absolute error. These describe reference noise only. Rare light paths may be missed and the same reference seeds recur across poses.
 
+The sample-grid score includes changes in the location of camera samples. See the [fixed-centre occlusion check](occlusion.md) for same-part occluders, individual trajectories and a stationary negative control.
+
 ## Repeat
 
 Use the [prepared room](../grain/README.md), V01, Python and NumPy. The v49 run used an RTX 5080, driver 2584739840, Vulkan validation, 320 × 180, depth 12 and no warmup. The executable SHA-256 was `D7FA7866F0EA2D4A374FC25603C8063B894A37C0B6DC94F0328E20978E781A45`. Each live frame used one path, starting at seed 1, with 16 primary and 8 secondary light samples and coverage 4. Both unfiltered references used one light sample per vertex.
