@@ -7,8 +7,6 @@ uvec4 rays;
 #include "visibility.glsl"
 #include "probes.glsl"
 
-// Preserve one representative subray for a visible fragment that no
-// primary pixel observed. Subsequent direct lighting uses actual geometry.
 // Each 8 by 8 group can search three pixels beyond its own footprint.
 shared uvec2 localHit[196];
 shared vec4 localGuide[196];
@@ -36,7 +34,26 @@ Hit unsupported;
 vec3 view;
 float misses;
 float priority;
+uint fallbackLane;
 uvec2 opaqueMask;
+bool crease;
+uint visibleLight;
+vec3 donor(Hit h,Vertex a,uint j,vec3 ray,uint sampleID) {
+    if(crease && a.tex.w==0. && a.tex.z!=-2.) {
+        vec3 ab=verts[corner(h.tri,1)].p.xyz-a.p.xyz;
+        vec3 ac=verts[corner(h.tri,2)].p.xyz-a.p.xyz;
+        vec3 n=normalize(mat3(objects[h.objectID].current)*cross(ab,ac));
+        if(dot(n,ray)>=0.)n=-n;
+        // Retain broad bounced light. Cast fresh connections on a face
+        // tilted away from the donor, even when it shares the same map.
+        if(dot(guide[j].xyz,n)<.999) {
+            if(panelBehind(frame.eye.xyz+h.t*ray,n))return pong[j].specular.rgb;
+            opaqueMask[sampleID>>5u]|=1u<<(sampleID&31u);
+            return pong[j].specular.rgb;
+        }
+    }
+    return pong[j].diffuse.rgb;
+}
 vec3 woodProbe(Hit h,Vertex a,uint j) {
     Vertex b=verts[corner(h.tri,1)],c=verts[corner(h.tri,2)];
     vec4 uv=a.tex;
@@ -49,11 +66,6 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
     uint id=uint(h.objectID+1);
     uint i=indexOf(xy);
     Vertex a=verts[corner(h.tri,0)];
-    if(a.tint.w>.5) {
-        if(frame.mode.w>5u)return vec3(0.);
-        vec3 normal=cross(frame.lightU.xyz,frame.lightV.xyz);
-        return dot(normal,ray)<0.?frame.emission.rgb:vec3(0.);
-    }
     vec2 uv=chart(h,a);
     bool plant=a.tex.w>0. && a.tex.z!=-2.;
     bool wood=!plant && objects[h.objectID].flags.x!=0u;
@@ -67,7 +79,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
     }
     if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
-        return wood?woodProbe(h,a,i):pong[i].diffuse.rgb;
+        return wood?woodProbe(h,a,i):donor(h,a,i,ray,sampleID);
     // Select by part, depth and subpixel position. Expand the search
     // only if all nine primary samples missed the required surface.
     float best=1.e9;
@@ -106,21 +118,28 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
             }
             if(score<best) {selected=j;best=score;}
         }
-        if(best<1.e9)return wood?woodProbe(h,a,selected):pong[selected].diffuse.rgb;
+        if(best<1.e9)return wood?woodProbe(h,a,selected):donor(h,a,selected,ray,sampleID);
     }
     // Several blades can be visible in one pixel. A single unsupported
     // hit would assign one blade's illumination to every unmatched ray.
     // Blend its estimate with that ray's nearest visible leaf sample.
     float reuse=plant && fallback<1.e9?mix(.45,.68,smoothstep(1.,10.,frame.proposal.w)):0.;
-    if(!plant && !wood && a.tex.z!=-2.)
-        opaqueMask[sampleID>>5u]|=1u<<(sampleID&31u);
-    misses+=1.-reuse;
+    bool matte=!plant && !wood && a.tex.z!=-2.;
+    if(matte)opaqueMask[sampleID>>5u]|=1u<<(sampleID&31u);
+    else misses+=1.-reuse;
     float dist=dot(sub-.5,sub-.5);
+    // Keep one representative among the non-opaque or branch hits.
+    // The solid lanes keep their own samples even at a mixed silhouette.
+    if(matte)dist+=1.;
     if(dist<priority) {
+        fallbackLane=sampleID;
         priority=dist;
         unsupported=h;
         view=ray;
     }
+    if(crease && !wood && !plant && a.tex.z!=-2. && (hitInfo[i].z&65535u)==id &&
+        abs(guide[i].w-h.t)<.012*h.t && dot(guide[i].xyz,n)>.25)
+        return pong[i].specular.rgb;
     return pong[other].diffuse.rgb*reuse;
 }
 // Test the actual projected extent, including when every primary in the
@@ -206,6 +225,7 @@ void main() {
     uint nearby=tag;
     bool solid=(tag&LAMP)==0u;
     bool edge=false;
+    crease=false;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         if(x==0 && y==0)continue;
         ivec2 p=ivec2(xy)+ivec2(x,y);
@@ -213,8 +233,10 @@ void main() {
         int at=localCenter()+14*y+x;
         uint neighbor=localHit[at].x;
         edge=edge || neighbor!=tag || abs(localGuide[at].w-depth)>.035*depth;
-        if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u)
-            edge=edge || distance(primaryChart(i),unpackHalf2x16(localHit[at].y))>.06 || dot(localGuide[at].xyz,guide[i].xyz)<.85;
+        if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u) {
+            crease=crease || dot(localGuide[at].xyz,guide[i].xyz)<.85;
+            edge=edge || crease || distance(primaryChart(i),unpackHalf2x16(localHit[at].y))>.06;
+        }
         nearby|=neighbor;
         solid=solid || (neighbor&LAMP)==0u;
     }
@@ -222,10 +244,12 @@ void main() {
     // The last wavelet pass has finished reading ping. Reuse that
     // storage for a sparse record of missing material samples.
     ping[i].direct.x=0.;
+    pong[i].direct=vec2(0.);
     vec3 result=center.rgb;
     bool leaf=(nearby&LEAF)!=0u;
     bool lamp=(nearby&LAMP)!=0u;
     bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    crease=crease && !bark && !leaf;
     bool coarse=bark && depth*2.*length(frame.right.xyz)/float(frame.film.x)>.004;
     bool backlit=lamp || (leaf && acrossLight(xy,depth));
     if(settled<1. && backlit && !edge && (tag&LEAF)!=0u && closedSheet(xy,i,tag,depth)) {
@@ -236,13 +260,15 @@ void main() {
     if(settled<1. && (edge || backlit || coarse)) {
         rays=uvec4(0);
         uint count=uint(frame.view.z);
-        if(coarse)count=16u;
+        if(coarse || crease)count=16u;
         if(backlit)count=max(leaf?32u:(edge?64u:16u),count);
 
         uint pattern=count;
         for(int attempt=0;attempt<2;attempt++) {
+            visibleLight=0u;
             misses=0.;
-            priority=1.;
+            priority=2.;
+            fallbackLane=0u;
             pattern=count;
             opaqueMask=uvec2(0u);
             result=vec3(0.);
@@ -256,30 +282,45 @@ void main() {
                 vec3 dir=probeRay(xy,sub);
                 Hit h;
                 if(trace(frame.eye.xyz,dir,10000.,false,h)) {
-                    if(adaptive && (verts[corner(h.tri,0)].tint.w>.5)!=((tag&LAMP)!=0u))mixed=true;
-                    result+=atSurface(xy,sub,h,dir,j);
+                    bool panel=objects[h.objectID].flags.z!=0u;
+                    if(adaptive && panel!=((tag&LAMP)!=0u))mixed=true;
+                    if(panel) {
+                        if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),dir)<0.) {
+                            visibleLight++;
+                            if(frame.mode.w<=5u)result+=frame.emission.rgb;
+                        }
+                    } else result+=atSurface(xy,sub,h,dir,j);
                 } else mixed=true;
             }
             // A sparse two-point estimate can turn a pinhole into a full
             // pixel of light. Refine it before resolving missing fragments.
-            if(misses==0. || count>=16u || (leaf && count>=4u))break;
+            if((misses==0. && all(equal(opaqueMask,uvec2(0u)))) || count>=16u || (leaf && count>=4u))break;
             count=16u;
         }
         result/=float(count);
+        float supportWeight=(1.-settled)/float(count);
+        float pitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
         // A bevel can span several unmatched normals inside one pixel.
         // Pass its exact sample set to the lighting pass. Independent
         // leaf and glass filters retain their own support rules.
         float opaque=float(bitCount(opaqueMask.x)+bitCount(opaqueMask.y));
-        if(opaque>1. && opaque==misses) {
+        bool grouped=opaque>0. && (opaque>1. || crease || misses>0.);
+        if(grouped) {
             ping[i].diffuse=vec4(opaqueMask&65535u,opaqueMask>>16u);
-            ping[i].direct=vec2(-(1.-settled)/float(count),float(pattern));
-        } else if(misses>0.) {
+            ping[i].specular=vec4(float(fallbackLane),misses,0.,0.);
+            ping[i].direct=vec2(-supportWeight,float(pattern));
+        } else if(misses+opaque>0.) {
             ping[i].diffuse=vec4(unsupported.b,unsupported.t);
             ping[i].specular=vec4(view,intBitsToFloat(unsupported.tri));
-            ping[i].direct=vec2((1.-settled)*misses/float(count),float(unsupported.objectID));
+            ping[i].direct=vec2(supportWeight*(misses+opaque),float(unsupported.objectID));
         }
-        if(i>0u && opaque>1. && opaque==misses) {
-            uint slot=atomicAdd(encoded[0],1u)+1u;
+        bool dense=!grouped && backlit && (tag&LEAF)!=0u && pitch>.005 && visibleLight<count;
+        if(dense)pong[i].direct=vec2(float(visibleLight)/float(count),pitch);
+        // Two counters share the start of the output buffer. Work for
+        // pixels 0 and 1 is always checked without appending indices.
+        if(dense && frame.film.x*frame.film.y>1u)atomicAdd(encoded[1],1u);
+        if(i>1u && (dense || grouped)) {
+            uint slot=atomicAdd(encoded[0],1u)+2u;
             encoded[slot]=i;
         }
         counts[i].w+=rays.x;

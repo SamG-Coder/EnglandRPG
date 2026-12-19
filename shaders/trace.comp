@@ -243,7 +243,10 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         float samples=level==0?frame.proposal.w:(level==1?frame.view.w:1.);
         float pdf,glossyTerm;
         vec3 wi,f;
-        for(uint k=0;k<uint(samples);k++){
+        // The random shift and sample count above still feed the path
+        // and MIS. Only the zero-valued direct connections can be omitted.
+        uint trials=s.transmit==0. && panelBehind(pos,ng)?0u:uint(samples);
+        for(uint k=0;k<trials;k++){
             vec2 lightXi=(live() && level==0)?stratified(k,uint(samples),0u):shifted(xi,k,samples);
             vec2 xy=lightSample(panel,lightXi);
             vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;

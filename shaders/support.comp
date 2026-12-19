@@ -9,7 +9,7 @@ uvec4 rays;
 #include "lighting.glsl"
 #include "probes.glsl"
 
-// Only for fragments with no matching primary in the local 7x7.
+// A fragment either has no donor or needs its own direct connections.
 vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     Vertex a=verts[corner(h.tri,0)];
     if(a.tex.z==-2.)return vec3(0.);
@@ -17,6 +17,7 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     float roughness;
     Surface s=material(h,a,dir.xyz,entering,roughness);
     vec3 p=frame.eye.xyz+h.t*dir.xyz;
+    if(s.transmit==0. && panelBehind(p,s.ng))return vec3(0.);
     vec3 span=cross(frame.lightU.xyz,frame.lightV.xyz);
     float area=4.*length(span);
     vec3 normal=normalize(span);
@@ -42,51 +43,121 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     }
     return sum*frame.emission.rgb/float(N);
 }
+vec3 directMissing(uint i,vec2 m) {
+    vec4 p=ping[i].diffuse;
+    vec4 dir=ping[i].specular;
+    Hit h=Hit(p.w,floatBitsToInt(dir.w),int(m.y),p.xyz);
+    return directAt(h,dir.xyz,vec2(0.))*m.x;
+}
+// Fixed nested 2D Sobol prefixes. Shift away from the pixel borders.
+// k < 1024, so the top ten bits after reversal contain the whole point.
+vec2 panelProbe(uint k) {
+    uint b=k;
+    b^=(b&0xaaaau)>>1u;
+    b^=(b&0xccccu)>>2u;
+    b^=(b&0xf0f0u)>>4u;
+    b^=(b&0xff00u)>>8u;
+    uvec2 point=uvec2(bitfieldReverse(k),bitfieldReverse(b))>>22u;
+    return (vec2(point^uvec2(341u,821u))+.5)/1024.;
+}
 // The long bevel jobs would serialize up to 64 separate connections
 // on one invocation. Assign a group to each job, one lane per subray.
 shared vec4 samples[64];
 void main() {
-    if(frame.mode.w==6u)return;
+
     uvec2 pos=gl_GlobalInvocationID.xy;
     if(inBounds(ivec2(pos))) {
         uint id=indexOf(pos);
         vec2 m=ping[id].direct;
-        if(m.x>0.) {
-            vec4 p=ping[id].diffuse;
-            vec4 dir=ping[id].specular;
-            Hit h=Hit(p.w,floatBitsToInt(dir.w),int(m.y),p.xyz);
+        if(m.x>0. && frame.mode.w!=6u && pong[id].direct.y==0.) {
             rays=uvec4(0);
-            finalImage[id].rgb+=directAt(h,dir.xyz,vec2(0.))*m.x;
+            finalImage[id].rgb+=directMissing(id,m);
             counts[id].w+=rays.y;
         }
     }
     uint tile=gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x;
     uint groups=gl_NumWorkGroups.x*gl_NumWorkGroups.y;
     uint lane=gl_LocalInvocationIndex;
-    // Slot zero reserves pixel zero so that a count and all other
-    // indices always fit in the temporary film, down to a single pixel.
-    for(uint slot=tile;slot<=encoded[0];slot+=groups) {
-        uint i=slot>0u?encoded[slot]:0u;
+    // The first entries store the total queue length and the number
+    // of fine visibility jobs. Tiny films may have just one pixel.
+    bool pair=frame.film.x*frame.film.y>1u;
+    uint last=encoded[0]+uint(pair);
+    for(uint slot=tile;slot<=last;slot+=groups) {
+        uint i=slot<2u?slot:encoded[slot];
         vec2 match=ping[i].direct;
-        bool enabled=match.x<0.;
+        bool enabled=match.x<0. && frame.mode.w!=6u;
+        vec2 detail=pong[i].direct;
         uvec2 xy=uvec2(i%frame.film.x,i/frame.film.x);
         uvec2 bits=uvec2(0u);
+        float fallbackWeight=0.;
         if(enabled) {
+            vec2 other=ping[i].specular.xy;
             vec4 point=ping[i].diffuse;
             bits=uvec2(point.xy)|(uvec2(point.zw)<<16u);
+            if(other.y>0.) {
+                uint k=uint(other.x);
+                bits[k>>5u]|=1u<<(k&31u);
+                if(k==lane)fallbackWeight=other.y;
+            }
         }
         vec3 light=vec3(0.);
         rays=uvec4(0);
-        if((bits[lane>>5u]&(1u<<(lane&31u)))!=0u) {
+        uint n=0u;
+        float blend=0.;
+        if(detail.y>0.) {
+            // Only count blades when sharing the extra ray budget. A
+            // shutter bevel must never halve the quality of a whole crown.
+            uint jobs=pair?max(1u,encoded[1]):1u;
+            float budget=4194304./float(jobs);
+            float pitch=detail.y;
+            float target=min(min(1024.,budget),5120000.*pitch*pitch);
+            blend=smoothstep(.005,.007,pitch)*smoothstep(16.,96.,target);
+            if(blend>0.) {
+                n=min(4194304u/jobs,uint(target));
+                for(uint k=lane;k<n;k+=64u) {
+                    // Ramp in each new ray over the last quarter of the
+                    // sequence instead of moving all points at once.
+                    float w=1.-smoothstep(.75*target,target,float(k+1u));
+                    vec3 ray=probeRay(xy,panelProbe(k));
+                    Hit h;
+                    if(trace(frame.eye.xyz,ray,10000.,false,h) && objects[h.objectID].flags.z!=0u &&
+                       dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
+                    light.y+=w;
+                }
+            }
+        } else if((bits[lane>>5u]&(1u<<(lane&31u)))!=0u) {
             vec3 ray=probeRay(xy,probePosition(lane,uint(match.y)));
             Hit h;
             // Avoid repeating the same shadows at every nearby normal.
             vec2 shift=fract(float(lane)*vec2(.754877666,.569840291));
-            if(trace(frame.eye.xyz,ray,10000.,false,h))light=directAt(h,ray,shift);
+            // Non-solid support keeps the same unshifted set as it
+            // would receive in a pixel with no additional solid faces.
+            if(fallbackWeight>0.)shift=vec2(0.);
+            if(trace(frame.eye.xyz,ray,10000.,false,h)) {
+                light=directAt(h,ray,shift);
+                if(fallbackWeight>0.)light*=fallbackWeight;
+            }
         }
         samples[lane]=vec4(light,float(rays.x+rays.y));
         barrier();
-        if(lane==0u && enabled) {
+        if(lane==0u && detail.y>0.) {
+            vec3 result=finalImage[i].rgb;
+            rays=uvec4(0);
+            if(match.x>0. && frame.mode.w!=6u)result+=directMissing(i,match);
+            if(n>0u) {
+                vec2 lit=vec2(0.);
+                for(uint k=0u;k<64u;k++)lit+=samples[k].xy;
+                float before=detail.x;
+                float after=mix(before,lit.x/lit.y,blend);
+                float ratio=(1.-after)/(1.-before);
+                float settled=(frame.mode.w==2u||frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
+                vec3 emitter=frame.mode.w<=5u?(1.-settled)*frame.emission.xyz:vec3(0.);
+                vec3 fixedPart=mean[i].rgb*settled;
+                result=max(vec3(0.),result-before*emitter-fixedPart)*ratio+after*emitter+fixedPart;
+            }
+            finalImage[i].rgb=result;
+            counts[i].w+=n+rays.y;
+        } else if(lane==0u && enabled) {
             vec4 sum=vec4(0.);
             for(uint group=0u;group<2u;group++) {
                 uint mask=bits[group];

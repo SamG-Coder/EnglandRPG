@@ -70,7 +70,9 @@ void storeSignal(uint i, Signal s, float age){
             if(frame.mode.w<=5u)result=signalNow[i].rgb;
         } else {
             if(frame.mode.w<=5u)result+=directBase(i)*s.direct.x;
-            if(frame.mode.w<5u||frame.mode.w==6u)result+=demod(i)*s.diffuse.rgb;
+            vec3 bounced=(frame.mode.w<5u||frame.mode.w==6u)?demod(i)*s.diffuse.rgb:vec3(0.);
+            result+=bounced;
+            if(frame.view.z>0.)pong[i].specular.rgb=bounced;
             if(frame.mode.w<5u||frame.mode.w==7u) {
                 result+=s.specular.rgb;
                 if((hitInfo[i].z&GLASS)!=0u)result+=uintBitsToFloat(reflection[i].xyz);
@@ -140,7 +142,7 @@ void main() {
     uint i=indexOf(pixel);
     // Until display, use the output buffer as a compact list of pixels
     // that need fresh lighting. The next dispatch fills the list.
-    if(i==0u && pass.level==2u && frame.view.z>0.)encoded[0]=0u;
+    if(i<2u && pass.level==2u && frame.view.z>0.)encoded[i]=0u;
     uvec4 key=hitInfo[i];
     Signal center=loadSignal(i);
     if(passthrough(key.z)){storeSignal(i,center,0.);return;}

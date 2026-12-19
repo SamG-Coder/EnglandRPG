@@ -32,3 +32,10 @@ const uint LEAF=0x40000u;
 const uint RIGID=0x80000u;
 struct Transform {mat4 current; mat4 previous; uvec4 flags;};
 layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]; };
+
+// Maximum signed height of a point on the rectangle above this triangle.
+// Only valid for opaque receivers. Keep grazing cases on the sampled path.
+bool panelBehind(vec3 p,vec3 ng) {
+    float extent=abs(dot(frame.lightU.xyz,ng))+abs(dot(frame.lightV.xyz,ng));
+    return dot(frame.lightCenter.xyz-p,ng)+extent<-.0001;
+}
