@@ -83,70 +83,9 @@ def plaster(f):
     return coat(f)
 
 
-def shafts(f):
-    """Bent, split culms with broken and pointed ends on a wrapping grid."""
-    # Use a separate generator so the field of matted straw underneath can
-    # continue through sparse patches of coarser exposed shafts.
-    rng=np.random.default_rng(55476)
-    height=np.zeros((f.h,f.w),'f')
-    dark=np.zeros_like(height)
-    pale=np.zeros_like(height)
-    for i in range(29):
-        count=112
-        def vary(lo,hi):
-            return rng.uniform(lo,hi,(count,1,1)).astype('f')
-        x0,y0=vary(0.,f.w),rng.integers(0,f.h,(count,1,1))
-        y=np.arange(208)[None,:,None]
-        dx=np.arange(-3,4)[None,None,:]
-        length=vary(33.,208.)
-        t=y/length
-        curve=t*(1.-t)*vary(-28.,28.)
-        angle=vary(-.094,.094)+smooth(vary(-1.,.28))*vary(-.77,.77)
-        centre=x0+y*angle+curve+.714*np.sin(9.417*t+vary(0.,6.28))
-        x=np.floor(centre).astype('i')+dx
-        # Straw was threshed and turned. Both ears and butts can show.
-        along=np.where(vary(0.,1.)<.5,t,1.-t)
-        node=smooth((.013-abs(along-vary(.05,.94)))*177.)
-        taper=1.-vary(.0,.86)*smooth((along-.764)/.236)
-        half=vary(.818,1.62)*taper+.481*node
-        edge=smooth((.019-abs(t-.5)+.5)*31.)
-        d=abs(x-centre)/np.maximum(.31,half)
-        rim=smooth((1.449-d)*1.663)*edge
-        body=rim*(.441+.559*np.sqrt(np.maximum(0.,1.-d*d)))
-        broken=body*(1.-.708*smooth((d-.221)*4.)*smooth((along-.44)*4.))
-        cleft=rim*smooth((.224-d)*7.1)*smooth((along-.537)*5.91)
-        pos=(y0+y)%f.h,x%f.w
-        np.maximum.at(height,pos,.00182*body+.00091*node*rim)
-        np.maximum.at(pale,pos,broken*vary(.36,1.079)+.237*node*rim)
-        np.maximum.at(dark,pos,.773*cleft+.366*rim*smooth((d-.741)*3.41))
-    return height,pale,dark
-
-
 def straw(f):
-    # Pressed handfuls and split stems follow the rake. Leave longitudinal
-    # fibres continuous across the occasional parted, projecting culms.
-    bunch=f(11,5)
-    fold=f(31,13)
-    shift=.0076*f(7,10)+.00231*fold+.00111*f(54,15)
-    mat=f(74,8,shift)
-    stems=f(228,9,shift)
-    rind=f(379,17,shift)
-    split=f(628,33,shift)
-    ends=f(231,167,shift)
-    twist=f(512,432,shift)
-    node=smooth((ends+.46*stems-.691)*5.54)
-    crack=smooth((-stems-.57*rind-.55)*3.7)
-    valley=smooth((-.66*mat-fold*.294-.424)*4.91)
-    broken=f.cuts(1870,.87,2.22)
-    shaft,pale,dark=shafts(f)
-    raised=1.-.617*pale
-    height=(.0031*bunch+.0035*fold+.0038*mat+.0023*stems+.00133*rind+.00115*split+
-            .00043*twist+.00082*node-.0017*crack+.0007*broken+shaft-.0011*dark)
-    intensity=(.953+.15*bunch+.196*fold+.264*mat-.307*valley+.372*pale-.37*dark+
-               raised*(.368*stems+.222*rind+.142*split+.133*ends+.091*twist+
-                       .204*node-.392*crack+.107*broken))
-    warm=.077*bunch+.054*fold+.072*stems+.04*twist+.085*node+.169*pale-.136*valley
-    return height,intensity,warm,.932+.067*stems+.047*twist-.115*node-.117*pale
+    from holding_straw import straw as coat
+    return coat(f)
 
 
 def timber(f):

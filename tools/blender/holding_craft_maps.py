@@ -110,9 +110,13 @@ def stubble(f):
     rind = smooth((.354-abs(centre-.765))*6.39)
     shell = smooth((1.2-centre)*5.4)
     grit = f(589)
-    z = .00128*shell+.0014*rind+.00087*shade+.00021*grit
-    gain = .47+.16*shell+.87*rind+.19*shade+.16*warp+.10*grit
-    return z,gain,.19*shade-.066*rind,.91-.098*rind+.051*grit
+    # The wall of each stalk is thin. Keep the depth of an open pith
+    # separate from that of its projecting rim. Pressed ends within one
+    # handful fray and weather together, even at coarser sampling scales.
+    group = f(16, 8, .021*warp)+.61*f(45, 12, .012*warp)
+    z = .00031*shell+.00034*rind+.00044*shade+.000085*grit+.00065*group
+    gain = .697+.123*shell+.453*rind+.182*shade+.15*warp+.056*grit+.261*group
+    return z,gain,.15*shade-.049*rind+.068*group,.91-.098*rind+.047*grit-.028*group
 
 
 def cord(f):
@@ -176,11 +180,17 @@ def ceramic(f, glass):
     firing = f(11,8)
     pit = smooth((-sand-.46*wipe-.831)*5.)
     grit = f.cuts(1806,1.16,.62)
-    z = .00016*turns+.000097*wipe+.000061*sand-.00023*pit+.00017*grit
     if glass:
-        z *= .59
+        # The painted vessel already carries the firing clouds, glaze runs,
+        # flecks and a spatially varying gloss lobe. A fused coat levels the
+        # fine grit more strongly than the broader throwing ridges. Keep the
+        # relief in metres before differencing, with muted pigment variation.
+        z = .000027*turns+.000004*wipe+.000002*sand-.000009*pit+.000008*grit
+        gain = 1.+.033*firing+.028*turns+.014*wipe+.012*sand-.114*pit+.112*grit
+        return z,gain,.053*firing-.057*grit,.92+.013*turns+.019*pit-.025*grit
+    z = .00016*turns+.000097*wipe+.000061*sand-.00023*pit+.00017*grit
     gain = 1.+.088*firing+.08*turns+.047*wipe+.065*sand-.38*pit+.31*grit
-    return z,gain,.111*firing-.128*grit,(.92 if glass else .83)+.043*turns+.093*pit-.064*grit
+    return z,gain,.111*firing-.128*grit,.83+.043*turns+.093*pit-.064*grit
 
 
 def textile(f, name):

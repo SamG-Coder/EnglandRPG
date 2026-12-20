@@ -81,7 +81,7 @@ def chamber(control):
         block("Frame | Foot", (x, 1.9, .395), (.157, .126, .076), FRAME)
 
 
-def table():
+def table(*, artist=False):
     for i in range(4):
         block("Trestle | Plank", (0., .654 + i * .238, BENCH - .031),
               (3.14, .237, .062), OAK, .004, scale=1.11 + .055 * np.cos(i * 5.))
@@ -101,7 +101,7 @@ def table():
     block("Trestle | Apron", (0., .633, .695), (2.303, .064, .142), FRAME)
     for z in (.636, .653, .741):
         block("Trestle | Moulding", (0., .599, z), (2.304, .014, .013), OAK, .006)
-    rosettes()
+    rosettes(artist=artist)
     for x in (-1.23, 1.23):
         pin("Trestle | Wedge", (x, .548, .716), .018, OAK)
 
@@ -115,9 +115,9 @@ def build(directory, control):
     scene.render.use_file_extension = True
     scene.render.fps = 60
     chamber(control)
-    table()
+    table(artist=not control)
     comparisons()
-    still_life(BENCH)
+    still_life(BENCH, artist=not control)
     if control:
         data = bench.setup_view(EYE, AIM, FOV, LIGHT)
     else:

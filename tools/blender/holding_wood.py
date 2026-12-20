@@ -86,6 +86,55 @@ def figure(f, width, shift, carved):
     return delta, radial, early, late, density, colour, bow
 
 
+def fibres(f, drift, early, knot):
+    """Open vessels and short torn splinters in the local fibre direction.
+
+    The coarse ring pattern alone turns into uninterrupted stripes on a
+    wide board. Scatter finite, tapered cuts along its deflected fibres.
+    Draw in periodic stock space so both lips meet at the tile boundary.
+    """
+    pores = np.zeros((f.h, f.w), np.float32)
+    splinters = np.zeros_like(pores)
+    px, py = f.pitch
+    rng = f.rng
+    area = f.w*px*f.h*py
+    for field, density, width, length in (
+            (pores, 92_000, .00057, .008),
+            (splinters, 3_500, .0012, .049)):
+        count = round(density*area)
+        du = np.arange(-int(width*2/px)-2, int(width*2/px)+3)
+        dv = np.arange(-int(length/py)-1, int(length/py)+2)
+        for start in range(0, count, 256):
+            size = (min(256, count-start), 1, 1)
+            centre = rng.integers(0, f.w, size)
+            row = rng.integers(0, f.h, size)
+            offset = rng.uniform(-.5, .5, size)
+            radius = width*rng.uniform(.33, 1., size)
+            height = length*rng.uniform(.17, 1., size)
+            v = dv[None, :, None]*py/height
+            u = (du[None, None, :]-offset)*px/radius + v*rng.uniform(-1., 1., size)
+            shape = np.maximum(0., 1.-(v*v+u*u))
+            ink = rng.uniform(.35, 1., size)*shape
+            np.maximum.at(field, ((row+dv[None, :, None]) % f.h,
+                                  (centre+du[None, None, :]) % f.w), ink.astype('f'))
+    # Pull both features through the full warp, including the shoulders
+    # of knots. Linear interpolation keeps 1-texel pores continuous.
+    x = np.arange(f.w, dtype='f')+drift*f.w
+    i = np.floor(x).astype('i')
+    r = np.arange(f.h)[:, None]
+    t = (x-i).astype('f')
+
+    def warp(field):
+        a, b = field[r, i % f.w], field[r, (i+1) % f.w]
+        return a+(b-a)*t
+
+    opened = warp(pores)*(.74+.48*early)*(1.-knot)
+    checks = warp(splinters)*(1.-knot)
+    # The wedge exposes pale heartwood down one broken edge.
+    lip = np.maximum(0., np.roll(checks, 2, axis=1)-checks)
+    return opened, checks, lip
+
+
 def hardwood(f, carved=False):
     """A worn hewn face or finer diffuse-porous stock cut for small work."""
     width, length = f.pitch[0]*f.w, f.pitch[1]*f.h
@@ -114,17 +163,25 @@ def hardwood(f, carved=False):
     strength = .61 if carved else 1.
     groove = (.35+.683*early) if not carved else .49
     pore *= groove*(1.-knot)
-    ring = (.147*late-.224*early+.082*density)*(1.-knot)
-    grain = .087*run+.129*strand+.088*fleck+.062*tooth
+    opened, checks, lip = fibres(f, drift, early, knot)
+    # Short changes in the direction and density of torn fibres break
+    # up the longer growth bands. Keep figure subdued on the turned ware.
+    weather = f(117, 41, drift)+.53*f(48, 82)
+    erosion = smooth(.47+.58*weather-.3*pressure)
+    rings = (.104*late-.171*early+.053*density)*(1.-knot)
+    ring = rings*(.91-.39*erosion)
+    grain = .069*run+.183*strand+.152*fleck+.141*tooth
     wear = .067*face+.068*heel-.102*skip-.079*stop
-    tint = (1.006+grain+.104*bow+.081*pressure-.82*dark-.34*pore+
-            strength*(ring+wear+.251*rays-.421*cracks)+.158*scratch)
-    hue = .067*bow+.052*tone-.12*knot+.082*early-.071*rays-.104*pressure
-    height = (.00017*bow+.000049*fleck+.000044*tooth-.000069*scratch-
-              .00014*pore-strength*sunk+strength*(.00024*face-.000173*stop-
-              .000071*skip+.000038*rays+.000124*ring-.00047*cracks+
-              .000091*run+.000078*strand))
-    rough = .877+.055*heel+.081*pore-.119*pressure-.101*rays+.071*dark
+    broken = .46*lip-.83*checks-.57*opened
+    tint = (1.108+grain+.117*bow+.07*pressure-.82*dark-.43*pore+
+            strength*(ring+wear+.332*rays-.455*cracks+broken)+.195*scratch-.109*weather)
+    hue = .062*bow+.039*tone-.12*knot+.065*early-.084*rays-.117*pressure+.067*weather
+    height = (.00017*bow+.000091*fleck+.000119*tooth-.000107*scratch-
+              .00021*pore-strength*sunk+strength*(.00027*face-.000223*stop-
+              .00012*skip+.000071*rays+.000124*ring-.00047*cracks+
+              .000121*run+.000138*strand+.000122*lip-.00054*checks-.00025*opened))
+    rough = (.866+.062*heel+.081*pore-.119*pressure-.11*rays+.071*dark+
+             strength*(.107*checks+.086*opened+.046*weather-.051*lip))
     return height, np.maximum(tint, .112), hue, rough
 
 

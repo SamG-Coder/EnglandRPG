@@ -12,7 +12,7 @@ from holding_build_parts import SKINS
 CORNERS = {}
 
 
-def project(vertices,triangles,coords):
+def project(vertices,triangles,coords,*,max_ratio=None):
     """Input coordinates are in metres. A split keeps the shared outline."""
     tri = triangles.reshape(-1,3)
     xyz = vertices[:,:3].astype(float)
@@ -25,6 +25,15 @@ def project(vertices,triangles,coords):
     projected = np.abs(a[:,0]*b[:,1]-a[:,1]*b[:,0])
     # Use the authored directions wherever they describe the material.
     edge = (projected < .155*area) | (projected>area*6.5)
+    if max_ratio is not None:
+        # The joined strap and tiny cap fans can have the expected area
+        # while stretching in opposite directions along the two axes.
+        # The trace divided by the area product equals r + 1/r for the
+        # ratio r of the two principal stretches. Avoid division at a pole.
+        du = b[:,1:2]*ab-a[:,1:2]*ac
+        dv = a[:,0:1]*ac-b[:,0:1]*ab
+        trace = np.sum(du*du+dv*dv, axis=1)
+        edge |= trace > (max_ratio+1./max_ratio)*area*projected
     if not edge.any():
         return None
     axis = np.zeros(len(tri),dtype='i4')
@@ -42,6 +51,27 @@ def project(vertices,triangles,coords):
     return source,indices.astype('i4'),uv
 
 
+def fired(vertices, triangles, uv, coverage):
+    """Split only the address at the glaze boundary. Keep interpolated paint."""
+    from holding_craft_maps import CLAY, GLAZE
+    if (coverage.domain != 'POINT' or coverage.data_type != 'FLOAT'
+            or len(coverage.data) != len(vertices) or len(uv) != len(vertices)):
+        raise ValueError('expected fired ware in point order')
+    amount = np.empty(len(vertices), np.float32)
+    coverage.data.foreach_get('value', amount)
+    if not np.all((amount >= 0.) & (amount <= 1.)):
+        raise ValueError('invalid glaze coverage')
+    # The firing colour, specular weight and roughness still interpolate
+    # through the transition. A texture record is constant over a triangle.
+    tri = triangles.reshape(-1, 3)
+    coated = amount[tri].mean(axis=1) >= .5
+    keys, indices = np.unique((tri*2+coated[:,None]).ravel(), return_inverse=True)
+    source, glass = divmod(keys, 2)
+    chart = uv[source]
+    chart[:,2] = np.where(glass, GLAZE, CLAY)
+    return vertices[source], indices.astype('i4'), chart
+
+
 def seam(name,vertices,triangles):
     if name=='H01 bread work | Hollowed trough and end grips':
         import holding_baking_vessel
@@ -55,16 +85,20 @@ def seam(name,vertices,triangles):
         surfaces = holding_church_parts.LAYOUTS
     if name in surfaces:
         kind,uv,xyz = surfaces[name]
-        if kind not in ('ashlar','chalk','slate','iron','plaster','straw'):
+        if kind not in ('ashlar','chalk','slate','iron','plaster','straw','stubble'):
             return vertices,triangles
         if not np.array_equal(vertices[:,:3],xyz):
             raise ValueError('unregistered structural surface '+name)
         if kind=='ashlar':
             from holding_church_parts import PERIODS
             period=PERIODS[kind]
+        elif kind=='stubble':
+            import holding_craft_maps as craft
+            period=craft.SPEC[kind][2:4]
         else:
             period=house.SPEC[kind][2:4]
-        change=project(vertices,triangles,uv*period)
+        change=project(vertices,triangles,uv*period,
+                       max_ratio=6.5 if kind in ('straw','stubble') else None)
         if change is None:
             return vertices,triangles
         source,idx,chart=change
@@ -81,6 +115,10 @@ def seam(name,vertices,triangles):
         return vertices,triangles
     uv=np.empty((len(attr.data),3),'f')
     attr.data.foreach_get('vector',uv.ravel())
+    coverage=ob.data.attributes.get('glaze_coverage')
+    if coverage is not None:
+        vertices,triangles,uv=fired(vertices,triangles,uv,coverage)
+        CORNERS[name]=uv
     blank=ob.data.attributes.get('holding_blank')
     if blank is not None:
         from holding_wood import section
@@ -89,7 +127,8 @@ def seam(name,vertices,triangles):
         vertices,triangles,uv=section(vertices,triangles,uv,stock)
         CORNERS[name]=uv
     size=ob.matrix_world.to_scale()[0]
-    change=project(vertices,triangles,uv[:,:2].astype(float)*size)
+    change=project(vertices,triangles,uv[:,:2].astype(float)*size,
+                   max_ratio=6.5 if coverage is not None else None)
     if change is None:
         return vertices,triangles
     source,idx,chart=change

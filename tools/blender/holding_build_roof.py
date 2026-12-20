@@ -91,6 +91,7 @@ def slope(h,a,b,sign,key,eave):
                   (r*scale+thickness_uv*h.pitch+.025*f+.048*bundle)/1.785),axis=-1)
     coatwork.dress(h,x,r,key,eave,u,xyz,rgb)
     skin(g,xyz,rgb,.015,.862,keep,sign<0,uv)
+    coatwork.turn(h,key,xyz,rgb,uv,Y*sign)
     coatwork.tufts(h,key,xline,rline,xyz[0],rgb[0],eye)
     verge(h,a,b,eave,sign,key,xline,rline,xyz[0],xyz[::-1,:,-1].transpose(1,0,2))
 
@@ -105,7 +106,7 @@ def sample(xline,yline,xyz,x,y):
     return mix(mix(xyz[i,j],xyz[i+1,j],dx),mix(xyz[i,j+1],xyz[i+1,j+1],dx),dy)
 
 
-def cut_face(h,sign,key,ends):
+def cut_face(h,sign,key,ends,*,loose=None):
     """Model transverse cut stalks independently of the laid long straw."""
     g=h.group("Cut straw")
     t=np.linspace(0.,1.,ends.shape[1])
@@ -136,8 +137,7 @@ def cut_face(h,sign,key,ends):
     depth=(thickness-1.)*lip[None,:,:,None]
     uv=uv[None]+depth*np.array([.628,.793])/.292
     skin(g,xyz,dye,.012,.897,np.ones(np.subtract(x.shape,1),bool),sign>0,uv)
-    coatwork.ends(h,key,t,xyz[0],Y*sign)
-    return xyz[0],t
+    coatwork.ends(h,key,t,xyz[0],Y*sign,loose=loose)
 
 
 def bent(g,path,width,tint):
@@ -188,20 +188,8 @@ def verge(h,low,high,eave,sign,key,xline,rline,coat,ends):
     """Buried culms project along the pitch and fray beside the split rod."""
     g=h.group("Loose straw")
     rng=np.random.default_rng(key+137)
-    edge,t=cut_face(h,sign,key,ends)
-    # Ragged eave tufts have adjacent stems with a common direction.
-    count=int((high-low)*26.)
-    x=np.repeat(rng.uniform(low+.018,high-.018,count),4)
-    x=np.clip(x+rng.uniform(-.021,.021,len(x)),low+.002,high-.002)
-    v=np.repeat(rng.uniform(.054,.937,count),4)+rng.uniform(-.038,.038,len(x))
-    root=sample(xline,t,edge,x,v)
-    length=np.repeat(rng.uniform(.016,.103,count),4)*rng.uniform(.661,1.427,len(x))
-    start=root-.033*sign*Y+.044*Z
-    end=root+length[:,None]*(.676*sign*Y-.903*Z)+rng.uniform(-.019,.019,(len(x),1))*X
+    cut_face(h,sign,key,ends)
     tint=mix(h.spec.straw,[.152,.108,.063],.534*h.spec.ageing)
-    gain=rng.uniform(.543,1.466,len(x))
-    for p,q,tone in zip(start,end,gain):
-        stick(g,p,q,rng.uniform(.0014,.0031),colour(tint,tone),sides=6,end=.0011)
     # The two cut gables expose the ends of each laid course in section.
     for side in (-1,1):
         edge_x=(low if side<0 else high)
@@ -256,6 +244,7 @@ def ridge(h,low,high):
                                     (r*1.53+.013*tufts+.026*u)/1.785),axis=-1)
     keep=np.ones((x.size-1,count-1),bool)
     skin(g,xyz,rgb,.018,.783,keep,False,uv)
+    coatwork.crest(h,key,x.ravel(),r.ravel(),xyz[0])
     # A split rod along each slope holds pairs of small binding spars. The
     # bent spars span the whole ridge and both ends enter the coat below.
     for side in [-1,1]:

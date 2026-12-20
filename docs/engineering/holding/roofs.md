@@ -12,9 +12,11 @@ Follow a line from the lower edge of the straw towards the ridge. Along a short 
 
 ## Construction
 
-[The shared outer coat](../../../tools/blender/holding_build_coat.py) follows the full-depth shells of the four West Row buildings, the hipped East Row house and the North Manor barn. At each smoke opening the two long slopes retain the existing cut. The raised bundles avoid the opening and follow the real upper surface of the laid straw. Short bent tips also project across the section at the eaves. A chart in physical metres carries the grain along the sweep of each tuft.
+[The shared outer coat](../../../tools/blender/holding_build_coat.py) follows the full-depth shells of the four West Row buildings, the hipped East Row house and the North Manor barn. The builder smooths short folds in the outer layer relative to the roof pitch. It keeps the undercoat and the cuts around smoke openings. Raised tufts follow the outer surface, avoiding those openings. At the eave, small bunches and individual stems emerge through the cut face. The stems change direction around the hip and part at the tips. The low ends are trimmed for clearance.
 
-[The straw and slate maps](../../../tools/blender/holding_build_maps.py) vary pigment, tangent normals and roughness. The laid straw tile uses 768 × 1024 texels over 1.226 × 1.785 m. Its individual culms bend, narrow, split and carry short swollen nodes. The transverse cut uses the separate stubble chart. The slate tile uses 384 × 384 texels over 0.575 × 0.575 m. It adds short fractures along mineral layers. Both tile dimensions are unchanged. The geometry provides relief and ray visibility at distances where the finest stems become smaller than a pixel. The tests make no assumption about the reconstruction filter used by the game.
+[The laid straw tile](../../../tools/blender/holding_straw.py) uses 768 × 1024 texels over 1.226 × 1.785 m. Culms bend, narrow and split. Groups 6–19 mm across retain a common direction as individual culms become too small to resolve. A height field supplies tangent normals. The pigment blends neighbouring fibres near the top of each group. The folded edge carries the grain and colour of the slope around the lip. The [transverse cut](../../../tools/blender/holding_craft_maps.py) uses 768 × 768 texels over 0.292 × 0.292 m for the rims and hollow centres of broken stems. These dimensions are modelling choices. Neither tile stores lighting.
+
+The structural charts use physical metres. Where a narrow face stretches the grain by more than 6.5 times in one principal direction relative to the other, the [native exporter](../../../tools/blender/holding_charts.py) projects that face onto its broadest coordinate plane. The split preserves positions, normals and triangles. The [slate tile](../../../tools/blender/holding_build_maps.py) uses 384 × 384 texels over 0.575 × 0.575 m for short fractures along mineral layers.
 
 [Stone slates](../../../tools/blender/holding_church_slate.py) have independently split outlines and four layers around the edge. The sizes are sorted into groups as they rise from the eaves. The upper end of each exposed plate seats into a continuous bed. The hidden depth is simplified. Individual concealed laps, pegs and bedding details remain unresolved. The tops of the masonry over the nave arcades end below the upper surface of the bed.
 
@@ -22,10 +24,12 @@ Follow a line from the lower edge of the straw towards the ridge. Along a short 
 
 ## Repeating the checks
 
-Run the following in the repository root. These geometry checks use BlenderCLI without a render or a scene export.
+Run the following in the repository root. These checks use BlenderCLI without a render or a scene export. The [straw check](../../../tools/blender/holding_straw_check.py) also runs with Python and NumPy alone. It measures pigment variation along and across the stems at the source size and one eighth of that size. It checks wrap continuity, nominal scale, roughness and the packed normals. [Projected filtering tests](roof-filter.md) use a separate scene export.
 
 ```powershell
 $blender = 'D:\BlenderCLR\install\blender.exe'
+& $blender tools/blender/holding_straw_check.py
+& $blender tools/blender/holding_build_hip_check.py
 & $blender tools/blender/holding_build_check.py
 & $blender tools/blender/holding_roof_check.py
 & $blender tools/blender/holding_east_check.py

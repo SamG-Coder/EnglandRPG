@@ -55,19 +55,54 @@ def spline(points,step):
     return np.vstack([*rings,p[-1:]])
 
 
-def solid(name,xyz):
+def fan_caps(bm,sides):
+    # Narrow ears of a nearly circular N-gon can become collinear when
+    # placed in float32. Only use the fan on the two convex end rings.
+    caps=[f for f in bm.faces if len(f.verts)==sides]
+    if sides<=4 or len(caps)!=2:
+        raise ValueError("Expected a pair of intact circular end rings")
+    bmesh.ops.poke(bm,faces=caps,center_mode='MEAN')
+
+
+def split_pads(seam):
+    # The union leaves a few two-edge vertices between a quad and an
+    # irregular pad. If both polygons clip off the same ear, their triangles
+    # coincide with opposite winding. Force the other diagonal on the quad.
+    for v in seam:
+        if v.is_valid and len(v.link_edges)==2:
+            quad=next((face for face in v.link_faces if len(face.verts)==4),None)
+            if quad is not None:
+                ring=list(quad.verts)
+                bmesh.utils.face_split(quad,v,ring[(ring.index(v)+2)%4])
+
+
+def solid(name,xyz,*,radial_caps=False,fired_chart=False):
     rows,n,_=xyz.shape
     i=np.arange((rows-1)*n)
     j=i+1-(i%n==n-1)*n
     faces=np.column_stack([i,j,j+n,i+n]).tolist()
     faces.extend([list(range(n-1,-1,-1)),list(range((rows-1)*n,rows*n))])
     obj=bench.mesh(name,(xyz.reshape(-1,3)*.001).tolist(),faces)
+    if fired_chart:
+        # Turn the shell and pull the strap in their own directions. The
+        # continuous point chart survives the union and the pressed pads.
+        from holding_yard_surface import chart
+        from holding_craft_maps import CLAY
+        uv=chart(xyz*.001,around=True)
+        attr=obj.data.attributes.new("holding_surface","FLOAT_VECTOR","POINT")
+        attr.data.foreach_set("vector",np.column_stack((uv,np.full(len(uv),CLAY))).astype('f').ravel())
+    if radial_caps:
+        bm=bmesh.new()
+        bm.from_mesh(obj.data)
+        fan_caps(bm,n)
+        bm.to_mesh(obj.data)
+        bm.free()
     if obj.data.validate():
         raise ValueError("Invalid topology in "+name)
     return obj
 
 
-def throw():
+def throw(*,artist=False):
     section=spline(OUT+INSIDE,1.48)
     radius,z=section.T[:,:,None]
     a=np.arange(544)[None,:]*2*PI/544
@@ -105,12 +140,12 @@ def throw():
         r0,r1=np.linalg.norm(inner[:,:,:2],axis=2)[:-1],np.linalg.norm(inner[:,:,:2],axis=2)[1:]
         return float(PI*np.mean(np.sum((z0-z1)*(r0*r0+r0*r1+r1*r1)/3,axis=0))/1e6)
     print("Estimated litres under lip",capacity(spill),"at 100 mm",capacity(100))
-    shell=solid("J01 | Wheel-thrown wall and foot",xyz)
+    shell=solid("J01 | Wheel-thrown wall and foot",xyz,fired_chart=artist)
     shell["estimated_spill_litres"]=capacity(spill)
     return shell,xyz[:lip]
 
 
-def pull(profile):
+def pull(profile,*,artist=False):
     # X, Z and two radii in the plane normal to the spine.
     track=spline([(46,359,26,20),(51,359,26.2,19.6),(59,358,21,16.5),
                   (72,356,16.5,14.9),(91,351,14.9,14.5),(112,341,14.2,14.1),
@@ -145,7 +180,7 @@ def pull(profile):
     sx=sx*(1-pad)+pressed*pad
     top=ramp(.1,0,t)
     sx=sx*(1-top)+(surface-3+28*t*4.4-2.3*well)*top
-    return solid("J01 | Pulled and ribbed rod",np.stack([sx,y,sz],axis=-1))
+    return solid("J01 | Pulled and ribbed rod",np.stack([sx,y,sz],axis=-1),fired_chart=artist)
 
 
 def noise(p,period,seed):
@@ -163,7 +198,7 @@ def noise(p,period,seed):
     return result
 
 
-def coat(obj):
+def coat(obj,*,keep_glaze=False):
     mesh=obj.data
     points=np.empty((len(mesh.vertices),3),np.float32)
     mesh.vertices.foreach_get("co",points.ravel())
@@ -208,6 +243,8 @@ def coat(obj):
     color=mesh.color_attributes.new(name='surface',type='FLOAT_COLOR',domain='POINT')
     color.data.foreach_set("color",rgba.ravel())
     mesh.attributes.new("roughness","FLOAT","POINT").data.foreach_set("value",rough.astype(np.float32))
+    if keep_glaze:
+        mesh.attributes.new("glaze_coverage","FLOAT","POINT").data.foreach_set("value",glass.astype(np.float32))
     # Both renderers evaluate the same restricted diffuse / glossy mixture.
     mat=bpy.data.materials.new("J01 | Hard Orange and partial glaze")
     if mat.node_tree is None:
@@ -243,9 +280,9 @@ def coat(obj):
     obj['emitter']=0
 
 
-def build():
-    shell,profile=throw()
-    handle=pull(profile)
+def build(*,artist=False):
+    shell,profile=throw(artist=artist)
+    handle=pull(profile,artist=artist)
     # Constrain the diagonals of the curved pads on both sides of the cut.
     for piece in (handle,shell):
         bm=bmesh.new()
@@ -278,6 +315,11 @@ def build():
         bmesh.ops.smooth_vert(bm,verts=[v for v in seam if v.is_valid and
                               (.195<v.co.z<.252 or .328<v.co.z<.389 and v.co.x<.064)],
                               factor=.38,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    if artist:
+        # Keep the exact input order of the Boolean and smoothing passes.
+        # They do not touch the two caps inside the foot.
+        fan_caps(bm,profile.shape[1])
+        split_pads(seam)
     if any(not e.is_manifold or not e.is_contiguous for e in bm.edges):
         raise ValueError("Non-manifold union")
     shell["clay_volume_litres"]=bm.calc_volume(signed=True)*1000
@@ -288,7 +330,7 @@ def build():
     bm.to_mesh(shell.data)
     bm.free()
     shell.data.polygons.foreach_set("use_smooth",np.ones(len(shell.data.polygons),bool))
-    coat(shell)
+    coat(shell,keep_glaze=artist)
     return [shell]
 
 

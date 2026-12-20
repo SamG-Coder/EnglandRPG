@@ -64,6 +64,7 @@ def slope(h,sign):
     dye=colour(tint,tone)
     coatwork.dress(h,x,r,key,eave,depth,xyz,dye)
     skin(group,xyz,dye,.013,.865,keep,sign<0,uv)
+    coatwork.turn(h,key,xyz,dye,uv,d)
     coatwork.tufts(h,key,xline,rline,xyz[0],dye[0],vent,end)
     edge=xyz[::-1,:,-1].transpose(1,0,2)
     fringe(h,edge,d,t,sign,key)
@@ -73,7 +74,6 @@ def slope(h,sign):
 
 def fringe(h,ends,d,t,sign,key):
     """A broken face of transverse cut stalks and individually frayed tufts."""
-    rng=np.random.default_rng(key+89)
     g=h.group("Cut straw")
     frac=np.linspace(0.,1.,ends.shape[1])
     root=mix(ends[:,:1],ends[:,-1:],frac)
@@ -91,21 +91,7 @@ def fringe(h,ends,d,t,sign,key):
     uv=np.stack(np.broadcast_arrays((along+.004*curl+.613*bulge*dt)/.292,
                 (root[...,2]+.002*poke+.906*bulge*dt)/(.292*np.hypot(1.,h.pitch))),axis=-1)
     skin(g,xyz,dye,.016,.902,np.ones(np.subtract(along.shape,1),bool),sign>=0,uv)
-    loose=h.group("Loose straw")
-    axis=along[:,0]
     coatwork.ends(h,key,frac,xyz[0],d)
-    count=round(25.*(axis[-1]-axis[0]))
-    x=np.repeat(rng.uniform(axis[0]+.027,axis[-1]-.027,count),4)
-    x+=rng.uniform(-.017,.017,len(x))
-    v=np.repeat(rng.uniform(.091,.89,count),4)+rng.uniform(-.047,.047,len(x))
-    seat=sample(axis,frac,xyz[0],x,v)
-    rise=rng.uniform(.027,.052,(len(x),1))
-    first=seat-.046*d+rise*Z
-    length=np.repeat(rng.uniform(.019,.111,count),4)[:,None]*rng.uniform(.68,1.31,(len(x),1))
-    tips=seat+length*(.624*d-.879*Z)+rng.uniform(-.028,.028,(len(x),1))*t
-    for a,b in zip(first,tips):
-        stick(loose,a,b,rng.uniform(.0017,.0034),colour(base,rng.uniform(.672,1.663)),
-              sides=6,end=.0012)
 
 
 def rods(h,xline,rline,coat,sign,key):

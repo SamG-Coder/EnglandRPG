@@ -34,6 +34,52 @@ def append_tile(out, name, materials):
                            roughness=1./rough)
 
 
+def extend_hem(ob, vertices, uv, triangles=None):
+    """Carry a rectangular metre chart around the four sides of a solidified cloth.
+
+    The village linen has a point chart. The studio runner has a loop chart
+    and can unwrap each side independently, leaving both broad faces intact.
+    """
+    n = len(ob.data.vertices)
+    if triangles is None:
+        xyz, chart = vertices[:, :3], uv
+    else:
+        mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        if len(mesh.vertices) != 2*n or len(mesh.loops) != len(uv):
+            raise ValueError("unexpected solidified loops on "+ob.name)
+        ids = np.empty(len(uv), np.int32)
+        mesh.loops.foreach_get("vertex_index", ids)
+        xyz = np.full((2*n, 3), np.nan, np.float32)
+        chart = np.full((2*n, 2), np.nan, np.float32)
+        xyz[ids], chart[ids] = vertices[:, :3], uv
+        if not np.array_equal(chart[ids], uv):
+            raise ValueError("expected a continuous cloth chart on "+ob.name)
+        face = triangles.reshape(-1, 3)
+        reverse = ids[face] >= n
+        side = reverse.any(axis=1) & ~reverse.all(axis=1)
+        rim_faces = face[side]
+        remaining = np.ones(len(rim_faces), bool)
+    if len(xyz) != 2*n or not np.array_equal(chart[:n], chart[n:]):
+        raise ValueError("unpaired solidified cloth on "+ob.name)
+    thickness = np.linalg.norm(xyz[:n]-xyz[n:], axis=1)
+    if not np.isfinite(thickness).all() or thickness.min() <= 0.:
+        raise ValueError("invalid cloth thickness on "+ob.name)
+    for axis in range(2):
+        column = chart[:n, axis]
+        for value, direction in ((column.min(), -1.), (column.max(), 1.)):
+            if triangles is None:
+                rim = column == value
+                uv[n:, axis][rim] += thickness[rim]*direction
+            else:
+                along = (chart[ids[rim_faces], axis] == value).all(axis=1)
+                corners = np.unique(rim_faces[along])
+                back = corners[ids[corners] >= n]
+                uv[back, axis] += thickness[ids[back]-n]*direction
+                remaining[along] = False
+    if triangles is not None and (not len(rim_faces) or remaining.any()):
+        raise ValueError("incomplete cloth perimeter on "+ob.name)
+
+
 def assign(name, v, materials, out):
     import holding_pond
     if name==holding_pond.NAME:
@@ -54,18 +100,10 @@ def assign(name, v, materials, out):
     else:
         coords = seam
     if name == 'Linen | folded over working edge':
-        # Solidify copies the top coordinates to the reverse. Carry the
-        # weave around the four free edges over the real folded thickness.
         points = len(ob.data.vertices)
-        if len(v)!=2*points or not np.array_equal(coords[:points],coords[points:]):
+        if len(v)!=2*points or not np.array_equal(coords[:points,2],coords[points:,2]):
             raise ValueError('unexpected solidified table linen')
-        uv = coords[points:,:2]
-        thickness = np.linalg.norm(v[:points,:3]-v[points:,:3], axis=1)
-        for axis in range(2):
-            lo,hi = uv[:,axis].min(),uv[:,axis].max()
-            for value,direction in ((lo,-1.),(hi,1.)):
-                rim = uv[:,axis]==value
-                uv[rim,axis] += thickness[rim]*direction
+        extend_hem(ob, v, coords[:,:2])
     scale = np.asarray(ob.matrix_world.to_scale(),float)
     if not np.allclose(scale,scale[0]) or scale[0]<=0.:
         raise ValueError('non-uniform material scale for '+name)
@@ -98,9 +136,10 @@ def pack(path, data, registered):
     materials['ground'] = dict(address=0,metres=[soil.PERIOD]*2)
     if data.pop('sward',False):
         materials['sward'] = dict(address=2+3*soil.SIZE**2,metres=[soil.PERIOD]*2)
+    panels = {name for name, span in ranges.items() if v[span.start, 11] in (1., 2.)}
     with maps.open('ab') as out:
         for name,span in ranges.items():
-            if name!='Emitter' and np.any(v[span,14]<0.):
+            if name not in panels and np.any(v[span,14]<0.):
                 assign(name,v[span],materials,out)
     v.flush()
     # Inventory the actual payload. Keep part counts and material counts
@@ -114,7 +153,7 @@ def pack(path, data, registered):
         name,count = part['name'],part['triangles']
         ids = faces[offset:offset+count]
         offset += count
-        if name=='Emitter':
+        if name in panels:
             continue
         tags = v[ids,14]
         if np.any(tags!=tags[:,:1]) or np.min(tags)<0:

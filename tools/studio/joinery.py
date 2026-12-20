@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 import bench
 import holding_charts
-from holding_materials import append_tile, assign
+from holding_materials import append_tile, assign, extend_hem
 
 
 # Linear pigment, perceptual roughness, glossy mixture and physical tile.
@@ -120,6 +120,8 @@ def export(path, data, shutter, prop=None):
             if not family:
                 return vertices, triangles
             if obj.data.uv_layers.active:
+                if obj.get("mapped_hem"):
+                    extend_hem(obj, vertices, vertices[:, 12:14], triangles)
                 ends = np.zeros(len(vertices), bool)
             else:
                 vertices, triangles, ends = projected(obj, vertices, triangles)

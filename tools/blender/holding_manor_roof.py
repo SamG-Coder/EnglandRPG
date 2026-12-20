@@ -51,22 +51,13 @@ def side(h,sign,a,b):
     dye=colour(tint,wash)
     coatwork.dress(h,x,r,key,eave,t,xyz,dye)
     skin(g,xyz,dye,.013,.862,keep,sign<0,uv)
+    coatwork.turn(h,key,xyz,dye,uv,Y*sign)
     coatwork.tufts(h,key,xl,yl,xyz[0],dye[0])
     bind(h,key,eave,xl,yl,xyz[0])
     ends=xyz[::-1,:,-1].transpose(1,0,2)
-    edge,u=cut_face(h,sign,key,ends)
-    loose=h.group("Loose straw")
     rng=h.rng
-    number=round(17.8*(b-a))
-    seeds=np.repeat(rng.uniform(a+.027,b-.026,number),3)
-    seeds+=rng.uniform(-.018,.018,len(seeds))
-    layers=np.repeat(rng.uniform(.061,.926,number),3)+rng.uniform(-.041,.041,len(seeds))
-    seat=sample(xl,u,edge,seeds,layers)
-    fall=np.repeat(rng.uniform(.017,.107,number),3)[:,None]*rng.uniform(.713,1.311,(len(seeds),1))
-    tips=seat+(.717*sign*Y-.914*Z)*fall+rng.uniform(-.025,.028,(len(seeds),1))*X
-    for p,q in zip(seat-sign*.042*Y+.041*Z,tips):
-        stick(loose,p,q,rng.uniform(.0016,.0032),colour(h.spec.straw,rng.uniform(.49,1.171)),
-              sides=6,end=.0012)
+    cut_face(h,sign,key,ends,loose=(rng,round(17.8*(b-a)),3))
+    loose=h.group("Loose straw")
     g=h.group("Verge stock")
     for outer,hand in ((a,-1.),(b,1.)):
         # The outer stock carries the lath ends, under the cut sheaves.
@@ -113,6 +104,7 @@ def compression(h,a,b):
                                    (y*1.416+.018*folded+.057*t)/1.785),axis=-1)
     keep=np.ones((len(xlines)-1,len(across)-1),bool)
     skin(g,xyz,dye,.016,.826,keep,False,uv)
+    coatwork.crest(h,key,xlines,across,xyz[0])
     for sign in (-1.,1.):
         nodes=np.linspace(a+.048,b-.038,31)
         for l,r in zip(nodes,nodes[1:]):

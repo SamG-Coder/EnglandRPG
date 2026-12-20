@@ -8,7 +8,9 @@ import numpy as np
 
 from aperture_craft import TAU, colour, mix, noise, ramp, timber, quads
 from holding_build_parts import Piece, SKINS, X, Y, Z, stick, rod
+from holding_church_maps import ASHLAR_METRES
 from holding_routes import CHURCH, church_xy
+from holding_stone_chart import course_chart, place_courses
 
 ASH=np.array([.382,.313,.224])
 DRESS=np.array([.498,.425,.319])
@@ -25,7 +27,7 @@ TILES=np.array([.232,.178,.116])
 LAYOUTS={}
 
 # Name UV periods consistently with the building material tables.
-PERIODS={'ashlar':(1.61,1.14),'iron':(.192,.192),'chalk':(.93,.93),
+PERIODS={'ashlar':ASHLAR_METRES,'iron':(.192,.192),'chalk':(.93,.93),
          'slate':(.575,.575),'plaster':(2.64,2.64),'timber':(.497,1.54)}
 
 
@@ -102,6 +104,8 @@ class Fabric:
                 else:
                     s,t=.913*x+.842*y+.036*z,z+.269*y-.223*x
                 uv=np.stack((s,t),axis=1)/PERIODS[kind]
+                if kind=='ashlar':
+                    place_courses(uv,group.layout,ASHLAR_METRES)
             local[:,0],local[:,1]=church_xy(local[:,0],local[:,1])
             local[:,2]+=CHURCH[2]
             group.points=[local]
@@ -198,6 +202,8 @@ def courses(g,centres,half_a,half_b,half_c,tint,rng,age=0.,thin=False):
         hairline=noise(xyz[...,0]*11.+xyz[...,1]*13.,xyz[...,2]*14.,43)
         base=mix(base,[.147,.161,.071],age*stain*ramp(hairline+tide,.231,.631))
         tone*=1.+.083*hairline
+    if getattr(g,'kind',None)=='ashlar':
+        g.layout.append((g.first,course_chart(xyz,centres,a,c,thin)))
     row(g,xyz,colour(base,tone),.021 if thin else .015,.713 if thin else .781)
 
 

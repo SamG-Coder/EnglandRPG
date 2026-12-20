@@ -172,7 +172,7 @@ def sweep(h,rline):
     y=-r+np.zeros_like(x)
     # Texture width follows the fold, with a longer course opening into
     # the turn. Reserve the true down-slope direction on the straight ends.
-    rr=.612*r+.388*1.914
+    rr=.84*r+.16*1.71
     run=.789*rr
     width=run+np.pi*.5*.211*rr
     su=(a-1.)*(turn-low)+(fan-1.)*1.531-2.145+fan*(2.145-width)
@@ -233,11 +233,12 @@ def covering(h):
     gain*=1.-.186*dried-.29*edge*ramp(.847*washed+.383*tide,-.332,.413)
     dye=colour(tint,gain)
     depth=.427*(1.-u)/np.hypot(1.,h.pitch)
-    uv=np.stack(((across+.009*bundle+.011*roll+.734*depth)/1.226,
-                 (r*np.hypot(1.,h.pitch)+.022*roll+.032*bundle+.723*depth)/1.785),axis=-1)
+    uv=np.stack(((across+.0031*bundle+.005*roll+.734*depth)/1.226,
+                 (r*np.hypot(1.,h.pitch)+.009*roll+.008*bundle+.723*depth)/1.785),axis=-1)
     coatwork.dress(h,s,r,key,e,u,xyz,dye)
     keep=np.ones((len(axis)-1,len(rline)-1),bool)
     skin(g,xyz,dye,.015,.879,keep,True,uv)
+    coatwork.turn(h,key,xyz,dye,uv,out)
     coatwork.tufts(h,key,axis,rline,xyz[0],dye[0])
     fringe(h,key,axis,xyz[::-1,:,-1].transpose(1,0,2),out)
     west_gable(h,key,axis,rline,xyz[0])
@@ -246,7 +247,6 @@ def covering(h):
 
 def fringe(h,key,s,ends,out):
     """A pressed, uneven face of transverse cuts with projecting heels."""
-    rng=np.random.default_rng(key+419)
     g=h.group("Cut straw")
     t=np.linspace(.0,1.,ends.shape[1])
     edge=mix(ends[:,:1],ends[:,-1:],t)
@@ -267,35 +267,7 @@ def fringe(h,key,s,ends,out):
                  (edge[...,2]+.004*breakage+.002*split+.866*lip*d)/
                  (.292*np.hypot(h.pitch,1.))),axis=-1)
     skin(g,xyz,dye,.013,.894,np.ones((len(x)-1,len(t)-1),bool),False,uv)
-    # An actual fibre either leaves the cut edge singly or in a small
-    # group. Interpolate the turned direction through both corners.
-    def roots(stations,depth):
-        outward=np.column_stack([np.interp(stations,s,k) for k in out.T])
-        side=np.cross(outward,Z)
-        return sample(s,t,xyz[0],stations,depth),outward,side
-    count=round(s[-1]*17.38)
-    a=rng.uniform(.035,s[-1]-.035,count)
-    f=rng.uniform(.068,.918,count)
-    p,d,b=roots(a,f)
-    reach=np.array([-.052,.0,.051,.089])*rng.uniform(.634,1.328,(count,1))
-    fall=.873*d-.956*Z+b*rng.uniform(-.374,.374,(count,1))
-    path=p[:,None,:]+reach[...,None]*fall[:,None,:]
-    path[:,0]-=.048*d
-    path[:,2]+=.007*Z
-    w=rng.uniform(.0037,.0119,count)
-    coatwork._sprays(h.group("Laid straw"),colour(base,.73+.37*f),
-                     path,w,w*rng.uniform(.37,.61,count),rng)
-    loose=h.group("Loose straw")
-    count=round(s[-1]*25.46)
-    a=np.repeat(rng.uniform(.031,s[-1]-.031,count),4)
-    a+=rng.uniform(-.019,.019,len(a))
-    f=np.repeat(rng.uniform(.053,.926,count),4)+rng.uniform(-.044,.044,len(a))
-    p,d,b=roots(a,f)
-    length=np.repeat(rng.uniform(.021,.096,count),4)[:,None]*rng.uniform(.661,1.381,(len(a),1))
-    q=p+length*(.653*d-.88*Z)+rng.uniform(-.017,.017,(len(a),1))*b
-    for toe,end in zip(p-.049*d+.034*Z,q):
-        stick(loose,toe,end,rng.uniform(.0015,.0033),colour(base,rng.uniform(.649,1.556)),
-              sides=6,end=.00116)
+    coatwork.ends(h,key,t,xyz[0],out,s)
 
 
 def west_gable(h,key,s,rline,coat):
@@ -352,6 +324,7 @@ def cap(h):
     chart=np.stack(np.broadcast_arrays((x+.137*depth+.013*stalk)/1.226,
                (y*1.349+.267*depth+.017*hand)/1.785),axis=-1)
     skin(g,xyz,dye,.015,.854,np.ones((len(xline)-1,len(yline)-1),bool),False,chart)
+    coatwork.crest(h,key,xline,yline,xyz[0])
     rods=h.group("Ridge binders")
     rng=np.random.default_rng(key+1368)
     for sign in (-1,1):

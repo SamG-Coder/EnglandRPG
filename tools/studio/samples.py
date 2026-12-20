@@ -6,7 +6,7 @@ from joinery import CLAY, FRAME, OAK, TIN, beam, bench, block, finish, pin
 import jug
 
 
-def turned(name, center, profile, material, sides=144, step=3.5, thrown=False):
+def turned(name, center, profile, material, sides=144, step=3.5, thrown=False, *, radial_caps=False):
     """A closed section in millimetres, including foot, lip, bore and inner floor."""
     section = jug.spline(profile, step)
     radius, height = section.T[:, :, None]
@@ -21,7 +21,7 @@ def turned(name, center, profile, material, sides=144, step=3.5, thrown=False):
         height = height + lift * .76 * np.cos(2. * theta + .008 * height)
     xyz = np.stack(np.broadcast_arrays(radius * np.cos(theta), radius * np.sin(theta),
                                        height), axis=-1)
-    obj = jug.solid(name, xyz)
+    obj = jug.solid(name, xyz, radial_caps=radial_caps)
     obj.location = center
     return finish(obj, material, smooth=True)
 
@@ -48,7 +48,7 @@ def comparisons():
         finish(ball, ((.18,) * 3, rough, .56, None), smooth=True)
 
 
-def rosettes():
+def rosettes(*, artist=False):
     """A carved six-petal boss between the two beads on the table apron."""
     angle = np.arange(96)[None, :] * (2. * np.pi / 96)
     face = np.linspace(28., .75, 21)[:, None]
@@ -59,7 +59,7 @@ def rosettes():
     depth = np.vstack((np.tile(base, (1, 96)), height))
     points = np.stack((radius * np.cos(angle), radius * np.sin(angle), depth), axis=-1)
     for x in (-.69, -.345, 0., .345, .69):
-        obj = jug.solid("Trestle | Rosette", points)
+        obj = jug.solid("Trestle | Rosette", points, radial_caps=artist)
         obj.location = (x, .601, .697)
         obj.rotation_euler.x = np.pi * .5
         finish(obj, OAK, grain=0, smooth=True)
@@ -85,7 +85,7 @@ def spoon(top):
     finish(obj, ((.419, .235, .109), .51, .032, "timber"), grain=0, smooth=True)
 
 
-def runner(top):
+def runner(top, *, artist=False):
     # Work in the flat pattern so warp length and woven bands continue
     # uninterrupted round the eased front of the table and down the drop.
     width = .603
@@ -129,14 +129,16 @@ def runner(top):
     layer.data.foreach_set("uv", uv[faces.ravel()].astype("f").ravel())
     hem = obj.modifiers.new("Woven thickness", "SOLIDIFY")
     hem.thickness = .002
+    if artist:
+        obj["mapped_hem"] = True
 
 
-def still_life(top):
-    runner(top)
+def still_life(top, *, artist=False):
+    runner(top, artist=artist)
     spoon(top)
     # Reuse the village's authored J01 section and pressed strap. Retain
     # the point-domain firing colours and the separate glazed shoulder.
-    vessel, = jug.build()
+    vessel, = jug.build(artist=artist)
     vessel.name = "J01 | Ewer"
     vessel.rotation_euler.z = -.34
     vessel.location = (-.492, 1.023, top)
@@ -166,7 +168,7 @@ def still_life(top):
             (98, 256), (108, 261), (109, 274), (104, 281), (95, 281), (89, 274),
             (83, 245), (92, 233), (131, 196), (146, 148), (145, 100), (112, 46),
             (92, 25), (78, 18), (1, 18)], ((.21, .102, .045), .74, .021, "clay"),
-           192, 3., True)
+           192, 3., True, radial_caps=artist)
     turned("Oak | Turned lid", (1.023, 1.205, top + .282),
            [(1, -6), (80, -6), (82, -1), (103, 0), (106, 4), (104, 8), (95, 12),
             (43, 25), (21, 26), (16, 35), (24, 43), (23, 50), (16, 55), (1, 56)], OAK)
