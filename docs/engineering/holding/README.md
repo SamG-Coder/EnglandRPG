@@ -1,6 +1,6 @@
 # Walking the village
 
-The build opens on the lane in front of a West Row yard. [Village.cmd](../../../Village.cmd) starts in first person. [Controls and preparation](../../../README.md) cover local rebuilding and camera shortcuts. [Walk.cmd](../../../Walk.cmd) retains the separate shutter experiment.
+The build opens on the lane in front of a West Row yard. [Village.cmd](../../../Village.cmd) starts in first person. [Controls and preparation](../../running.md#village) cover local rebuilding and camera shortcuts. [Walk.cmd](../../../Walk.cmd) retains the separate shutter experiment.
 
 ## What the player can reach
 

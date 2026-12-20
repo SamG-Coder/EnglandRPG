@@ -1,0 +1,130 @@
+# Build and run EnglandRPG
+
+[Overview](../README.md) · [Prepare a build](#prepare-a-build) · [Village](#village) · [Lighting studio](#lighting-studio) · [Guided walk and studies](#guided-walk-and-studies)
+
+## Prepare a build
+
+The Windows build generates the village, trees and material maps locally. The repository includes the scene generators, source data and small test scenes. The launchers look for the resulting files under `out`. A complete local build occupies about 3.2 GiB there. Allow extra space for Cargo, the tools and the temporary copy of a scene during rebuilding.
+
+### Requirements
+
+| Component | What the build uses |
+|---|---|
+| Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. The development GPU is a GeForce RTX 5080. Memory use depends on resolution and scene. |
+| Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
+| [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
+| [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) | The NGX headers, x64 development library and signed Windows release runtime. Game views use DLSS 4.5 Quality. |
+| [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
+| Village only | Git, Node.js (tested on 24), npm and a [TreeGen Git checkout](https://github.com/SamG-Coder/ProcThreeTree). The exporter uses both the source and editor modules. |
+
+### First build
+
+Run PowerShell from the EnglandRPG root. Adjust the example paths to point at your local SDK, NVIDIA release runtime and BlenderCLI installation. Set them again if you open a new shell.
+
+~~~powershell
+$env:DLSS_SDK = 'D:\SDKs\DLSS'
+$runtime = 'D:\SDKs\DLSS\lib\Windows_x86_64\rel\nvngx_dlss.dll'
+$blender = 'D:\BlenderCLR\install\blender.exe'
+~~~
+
+Some SDK installs omit the runtime. In that case set `$runtime` to the actual location of your signed NVIDIA Super Resolution DLL. The build checks it before invoking Cargo.
+
+For the village, prepare TreeGen once. If you already use a compatible checkout, set `$trees` to its directory and skip the clone. The commands below put the reviewed [2.19.1 revision](https://github.com/SamG-Coder/ProcThreeTree/tree/5df8658d11978d37c63622b7d07b191880ef7ec1) beside EnglandRPG.
+
+~~~powershell
+$trees = Join-Path (Split-Path -Parent $PWD.Path) 'TreeGen'
+git clone https://github.com/SamG-Coder/ProcThreeTree.git $trees
+git -C $trees checkout --detach 5df8658d11978d37c63622b7d07b191880ef7ec1
+npm.cmd --prefix $trees ci
+~~~
+
+Build the village, check its geometry and placements, then start a walk.
+
+~~~powershell
+.\tools\prepare.ps1 -BuildSet Village -DlssRuntime $runtime -Blender $blender -TreeGen $trees
+.\Village.cmd
+~~~
+
+The village opens at 1600 × 900 by default. For 1440p, use `.\Village.cmd --width 2560 --height 1440`.
+
+For a smaller first build, the studio only needs the renderer toolchain and BlenderCLI. It works without Node or TreeGen.
+
+~~~powershell
+.\tools\prepare.ps1 -BuildSet Studio -DlssRuntime $runtime -Blender $blender
+.\Studio.cmd
+~~~
+
+### Build sets
+
+| `-BuildSet` | Assets prepared | Launch |
+|---|---|---|
+| `Village` | Walkable site, surfaces, trees, woodland placements and audits | [Village.cmd](../Village.cmd) |
+| `Studio` | Two light panels, shutter, movable vessel, material samples and a wood fire | [Studio.cmd](../Studio.cmd) |
+| `Studies` | Jug, opening and alternate placement studies | [Walk.cmd](../Walk.cmd) or [Inspect.cmd](../Inspect.cmd) |
+| `Engine` | Rebuilds the executable and checks the DLSS runtime. Keeps existing scenes. | Any previously prepared scene |
+| `All` | Default when the flag is omitted. Prepares every set. | All four launchers |
+
+The [preparation script](../tools/prepare.ps1) builds a locked release. Add `-Offline` for cached Cargo dependencies. Add `-Review` to create a separate copy in `out\review`. Launch a review village with `.\out\review\EnglandRPG.exe --village`. Close the copy you are rebuilding first.
+
+**DLSS runtime.** Set `DLSS_SDK` to the root containing `include\nvsdk_ngx_helpers_vk.h` and `lib\Windows_x86_64\x64\nvsdk_ngx_d.lib`. The script checks for `dlss\nvngx_dlss.dll` under the output folder, then `lib\Windows_x86_64\rel\nvngx_dlss.dll` in the SDK. You can specify the file explicitly with `-DlssRuntime`. The script verifies the NVIDIA signature and version before installing it. The script requires version 310.5.0.0 or newer. The tested runtime is 310.9.1. The NVIDIA DLL is obtained separately. A failed DLSS initialization stops the game with a diagnostic.
+
+## Village
+
+Start at the open gate on West Row. The house is on the right. From the lane follow the wheel tracks downhill towards the oven, church and pond, or walk uphill towards the North Manor barn. [Site notes](engineering/holding/README.md) describe the reconstruction, its measured extent and known omissions.
+
+| Key | Action |
+|---|---|
+| Left click, Tab | Capture the mouse to look around. Tab releases or recaptures it. |
+| WASD, Shift | Walk or hold Shift to run. Carrying the trough limits movement to walking speed. |
+| Arrows, wheel | Turn the view and adjust the field of view. |
+| 1 through 6 | Jump to the lane, cart, dough board, oven, churchyard or nave. |
+| 7 through 0 | Jump to the pond, garden, north house or east house. |
+| F7, F8 | Visit the North Manor barn or yard gate. |
+| X | At a gate leaf, look at its projecting peg and start, stop or reverse the swing. At the dough board, lift or replace the trough. Set the trough down at the oven board. |
+| R, P | Reset the visit or follow the short route towards the house. Open both gate leaves for the route. |
+| C, Q, E | Switch between walking and free inspection. Fly down with Q and up with E. |
+| Space, B, O | Pause the clock, hold wind or toggle all sources. |
+| [ and ], H | Change exposure in half stops or switch the highlight curve. |
+| F1, F11, Esc | Show controls, toggle borderless fullscreen or release the cursor on the first press and exit on the next. |
+
+[Recorded village walks](engineering/holding/walk-review.md) use fixed camera and input paths. You can also start `.\Village.cmd --experiment` to try the studio shake control at a village viewpoint.
+
+## Lighting studio
+
+The studio uses the same renderer as the village. The stone inside the hearth sees the flames directly. The plaster behind the hood only receives firelight after a bounce. Try the two light switches separately, then move the vessel across the light and shake the camera.
+
+| Key | Experiment |
+|---|---|
+| F6 | Shake the current view, apply a sharp jolt and recover. |
+| M | Start the vessel moving back and forth or return it to its mark. |
+| U, I, N | Switch the key, fill or fire independently. |
+| O | Cut or restore all power in one frame. |
+| J, K | Move the key or shutter between endpoints, even while paused. |
+| L, G | Start or stop continuous motion of the key or shutter. |
+| Space, R | Pause the experiment, including the flame and camera shake, or reset it. |
+| [ and ] | Adjust exposure. Raise it to examine firelight alone. |
+
+The [studio test guide](engineering/studio.md) covers reproducible shake, lighting and motion experiments, source isolation and high-sample reference comparisons.
+
+## Guided walk and studies
+
+Prepare the `Studies` set first. The test [jug](history/jug.md), [shuttered opening](engineering/grain/README.md) and [diffuse room](engineering/room/README.md) each have separate checks. See the [Cycles scene](../fixtures/room/room.blend) and [linear comparison](engineering/room/comparison.json) for the room test.
+
+[Walk.cmd](../Walk.cmd) opens a [twelve-second route](engineering/motion/walk.md) past a moving shutter, a working board and the elder outside the opening. The light behind the elder is a finite test panel. Its moving leaves affect shadows even after leaving the frame.
+
+[![Sunlit opening with the elder outside](engineering/motion/walk-16.png)](engineering/motion/walk-16.png)
+
+[Working board at five seconds](engineering/motion/walk-302.png) · [Shutter at nine seconds](engineering/motion/walk-533.png) · [Shutter and wind tests](engineering/motion/README.md) · [Off-camera shadows](engineering/combined/README.md)
+
+| Key | Action |
+|---|---|
+| WASD, Shift, click, Tab, wheel | Walk, run, capture or release the cursor and adjust the lens. |
+| Q, E, C | Fly down or up and switch between free inspection and walking. |
+| P, R, Space | Follow or leave the guided route, reset the view or hold the scene. |
+| L, G, B, O | Hold or resume the panel, shutter and wind independently, or toggle power. |
+| J, K | Move the panel or shutter immediately. Resume continuous travel with L or G. |
+| F, T, V | Compare reconstruction and raw or spatial lighting, inspect history and motion, or isolate lighting components. |
+| [ and ], H | Adjust exposure or switch the highlight curve. |
+| F11, Esc | Toggle fullscreen or release the cursor and exit. |
+
+[Inspect.cmd](../Inspect.cmd) also opens individual studies. Choose **2** for the [elder](engineering/elder/README.md), **3** for the [jug](engineering/jug/README.md), **4** for the shutter, **5** for an off-camera reflection, **6** for glass and **7** for a diffuse room. **8** removes the tree from the opening. **0** restores the earlier [fruit placement](engineering/grain/seating.md). See the [glass comparisons](engineering/optics/walk/README.md) and [foliage tests](engineering/foliage/README.md) for the measured limitations.
