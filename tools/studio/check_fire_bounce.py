@@ -152,7 +152,7 @@ def measure(patch, films, samples):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
-    p.add_argument("--scene", type=Path, default=Path("out/room_lab/v5/room.json"))
+    p.add_argument("--scene", type=Path, default=Path("out/studio/room.json"))
     p.add_argument("--prefix", default="labFlameDepth")
     p.add_argument("--samples", type=int, default=2048)
     p.add_argument("--seed", type=int, default=20501)
