@@ -16,7 +16,7 @@ The walking terrain fits inside a 398 × 492 metre rectangle. The rectangle incl
 | Downhill | [Oven](oven.md), [church](church.md), [fittings](fittings.md), [pond](pond.md), [bank contact](pond-edge.md), [wet margins](margins.md) |
 | Cooking | [Fuel, ash and pot](hob.md), [fire and lighting](hearth.md) |
 | Surface and cover | [Path](routes.md), [fields](fields.md), [soil](ground.md), [distance filtering](ground-filter.md), [wayside plants](local-growth.md), [trees and litter](litter.md), [surface charts](materials.md) |
-| Environment in motion | [Sky and cloud shade](sky.md), [rooted grass](meadow.md), [pond plants](banks.md), [dale planting](dale.md), [walking checks](walk-review.md) |
+| Environment in motion | [Sky and cloud shade](sky.md), [rooted grass](meadow.md), [chalk grassland](flora.md), [pond plants](banks.md), [dale planting](dale.md), [walking checks](walk-review.md) |
 
 In the 20 December export before the catchment revision, BlenderCLI produced 564 mapped groups and 44 material tiles. TreeGen supplied 14 full-detail recipes with 28 more tiles, used at 162 positions. The field, verge and pond margin used 145 templates at 58,569 positions. The site audit counted 39,317,814 distinct triangles and 453,132,683 after instancing, before the additional planting file. Those are geometry counts. The [asset registry](../../../assets/registry.json) has no production approvals. The houses, tools and vegetation remain study work. The scene loads as a whole.
 

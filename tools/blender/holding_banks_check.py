@@ -18,6 +18,7 @@ import holding_fields
 import holding_margins
 import holding_routes
 from holding_dale_check import prior_barriers
+from holding_flora import PREFIX as FLORA
 from holding_fields_check import _world
 from holding_grazing_check import packed_points, signature
 from holding_ground import Ground
@@ -215,7 +216,7 @@ def main():
         data = json.loads(args.scene.read_bytes())
         barriers = data["site"]["barriers"]
         patches = data["site"]["patches"]
-        table = {k: v for k, v in patches.items() if not k.startswith(plants.PREFIX)}
+        table = {k: v for k, v in patches.items() if not k.startswith((plants.PREFIX, FLORA))}
         if args.match:
             reference = {k: v for k, v in patches.items() if k.startswith(plants.PREFIX)}
             check(reference, "no bank meshes in reference")

@@ -23,6 +23,9 @@ fn compliance(name: &str) -> f32 {
     }
     match kind {
         "Wayside | Bent" | "Wayside | Bent tips" | "Wayside | Rough pasture" => 0.078,
+        "Chalk grassland | Quaking grass" => 0.094,
+        "Chalk grassland | Harebell" => 0.061,
+        "Chalk grassland | Sheep fescue" => 0.038,
         "Banks | Spent grass" => 0.073,
         "Fields | Dale slope"
         | "Fields | Fallow"
@@ -137,6 +140,10 @@ mod tests {
         }
         assert!(compliance("Banks | Spent grass 01") > compliance("Banks | Curled dock 01"));
         assert!(compliance("Banks | Brooklime 02") > 0.);
+        let stiff = compliance("Chalk grassland | Sheep fescue 01");
+        let flower = compliance("Chalk grassland | Harebell 02");
+        let seed = compliance("Chalk grassland | Quaking grass 03");
+        assert!(0. < stiff && stiff < flower && flower < seed && seed < 0.1);
     }
 
     #[test]

@@ -126,6 +126,8 @@ try {
         if ($audit.failures.Count -ne 0 -or $audit.groups -lt 1 -or $audit.trees -lt 1) {
             throw 'Missing or invalid assets in the village audit'
         }
+        & $Blender tools/blender/holding_flora_check.py --scene (Join-Path $staging 'village.json')
+        if ($LASTEXITCODE) { throw 'Grassland placement or ground contact failed' }
         $forest = Get-OutputFolder $staging 'plantings'
         & $Blender tools/holding_forest.py $staging --output $forest
         if ($LASTEXITCODE) { throw 'Woodland export failed' }
@@ -135,11 +137,12 @@ try {
         $holding = Get-OutputFolder $out 'holding'
         $trees = Get-OutputFolder $holding 'trees'
         $species = Get-Content -LiteralPath (Join-Path $treeStage 'species.json') -Raw | ConvertFrom-Json
-        foreach ($tree in $species.plants) {
-            if ($tree.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid tree name' }
-            Install-SceneOutput $treeStage ($tree.id+'.treegen') $trees
+        $flora = Get-Content -LiteralPath (Join-Path $treeStage 'flora.json') -Raw | ConvertFrom-Json
+        foreach ($plant in ($species.plants + $flora.plants)) {
+            if ($plant.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid plant name' }
+            Install-SceneOutput $treeStage ($plant.id+'.treegen') $trees
         }
-        foreach ($name in 'TreeGen-LICENSE.txt','species.json') {
+        foreach ($name in 'TreeGen-LICENSE.txt','species.json','flora.json') {
             Install-SceneOutput $treeStage $name $trees
         }
         Install-SceneOutput $forest 'forest15000.json' $holding 'village.plants.json'

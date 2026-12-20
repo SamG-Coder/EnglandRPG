@@ -148,7 +148,7 @@ def main():
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
               'neighbours','margins','fittings','fields','oven','pond','baking','green',
               'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear',
-              'litter','eaves')
+              'litter','eaves','flora')
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
@@ -271,6 +271,9 @@ def main():
     if wet_bank:
         import holding_shingle
         holding_shingle.add(ground, patches)
+    if {'flora', 'trees', 'fields', 'green', 'manor'}.issubset(args.layers):
+        import holding_flora
+        holding_flora.add(ground, destination, walls, patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { writeFlora } from './holding_flora.mjs'
 import { detailElder } from './holding_leaflets.mjs'
 import { curveElder } from './holding_sprays.mjs'
 
@@ -14,7 +15,7 @@ if (!treegen || !destination || (comparison && !comparisons.includes(comparison)
   throw Error('node tools/holding_trees.mjs TREEGEN DESTINATION [--original-elders | --atlas-elders]')
 }
 const source = relative => import(pathToFileURL(resolve(treegen, relative)).href)
-const { createTree, presets } = await source('src/index.js')
+const { createTree, presets, speciesCatalog } = await source('src/index.js')
 const { enginePack } = await source('editor/engine-pack.js')
 const commit = execFileSync('git', ['-C', treegen, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 const output = join(destination, 'trees')
@@ -86,4 +87,5 @@ for (const [id, species, seed, height, radius, leafSize, branches, forks, densit
   }
 }
 writeFileSync(join(output, 'species.json'), JSON.stringify({commit, plants}, null, 2) + '\n')
+writeFlora(output, commit, { createTree, speciesCatalog, enginePack })
 copyFileSync(join(treegen, 'LICENSE'), join(output, 'TreeGen-LICENSE.txt'))
