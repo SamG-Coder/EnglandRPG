@@ -1,6 +1,5 @@
 use crate::{
     accel::World,
-    dlss::Reconstruction,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
     scene::{Camera, Scene},
@@ -191,15 +190,12 @@ struct Programs {
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
     pipes: [vk::Pipeline; 19],
-    camera: [vk::Pipeline; 4],
-    trace_profile: u32,
-    map_bias: u32,
 }
 impl Drop for Programs {
     fn drop(&mut self) {
         unsafe {
             let d = &self.g.dev;
-            for p in self.pipes.into_iter().chain(self.camera) {
+            for p in self.pipes {
                 d.destroy_pipeline(p, None);
             }
             d.destroy_pipeline_layout(self.layout, None);
@@ -273,12 +269,6 @@ impl Programs {
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
                 pipes: [vk::Pipeline::null(); 19],
-                camera: [vk::Pipeline::null(); 4],
-                map_bias,
-                trace_profile: u32::from(settings.temporal)
-                    | (u32::from(has_glass) << 1)
-                    | (u32::from(has_fill) << 2)
-                    | (u32::from(scene.portal.is_some()) << 3),
             };
             let sizes = [
                 (storage, 66),
@@ -336,8 +326,18 @@ impl Programs {
                 if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire) {
                     continue;
                 }
+                let spv = read_spv(&mut Cursor::new(code))?;
+                let m = d.create_shader_module(
+                    &vk::ShaderModuleCreateInfo::default().code(&spv),
+                    None,
+                )?;
                 let profile = match i {
-                    0 => out.trace_profile,
+                    0 => {
+                        u32::from(settings.temporal)
+                            | (u32::from(has_glass) << 1)
+                            | (u32::from(has_fill) << 2)
+                            | (u32::from(scene.portal.is_some()) << 3)
+                    }
                     3 => 0u32,
                     4 if field_edges => u32::MAX,
                     4 | 6 => u32::from(free_canopy),
@@ -345,64 +345,27 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                out.pipes[i] = out.compile(code, profile)?;
+                let constants = [profile, map_bias];
+                let info = crate::gpu::shader_constants(&constants);
+                let stage = vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::COMPUTE)
+                    .module(m)
+                    .name(c"main")
+                    .specialization_info(&info);
+                let result = d.create_compute_pipelines(
+                    vk::PipelineCache::null(),
+                    &[vk::ComputePipelineCreateInfo::default()
+                        .layout(out.layout)
+                        .stage(stage)],
+                    None,
+                );
+                d.destroy_shader_module(m, None);
+                out.pipes[i] = result.map_err(|(_, e)| e)?[0];
                 crate::load_mark(format_args!("compute {i}"));
             }
             Ok(out)
         }
     }
-    fn compile(&self, code: &[u8], profile: u32) -> Result<vk::Pipeline> {
-        let d = &self.g.dev;
-        unsafe {
-            let spv = read_spv(&mut Cursor::new(code))?;
-            let m =
-                d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&spv), None)?;
-            let constants = [profile, self.map_bias];
-            let info = crate::gpu::shader_constants(&constants);
-            let stage = vk::PipelineShaderStageCreateInfo::default()
-                .stage(vk::ShaderStageFlags::COMPUTE)
-                .module(m)
-                .name(c"main")
-                .specialization_info(&info);
-            let result = d.create_compute_pipelines(
-                vk::PipelineCache::null(),
-                &[vk::ComputePipelineCreateInfo::default()
-                    .layout(self.layout)
-                    .stage(stage)],
-                None,
-            );
-            d.destroy_shader_module(m, None);
-            Ok(result.map_err(|(_, e)| e)?[0])
-        }
-    }
-
-    // Only the camera variant needs triangle IDs and a narrower lighting
-    // kernel. Cache its four pipelines once, independently of output size.
-    fn prepare_camera(&mut self) -> Result<()> {
-        let trace = include_bytes!(concat!(env!("OUT_DIR"), "/camera_trace.spv"));
-        let filter = include_bytes!(concat!(env!("OUT_DIR"), "/camera_atrous.spv"));
-        for (i, profile) in [self.trace_profile, 0, 1, 2].into_iter().enumerate() {
-            if self.camera[i] == vk::Pipeline::null() {
-                let code: &[u8] = if i == 0 { trace } else { filter };
-                self.camera[i] = self.compile(code, profile)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn pipeline(&self, index: usize, method: Reconstruction) -> vk::Pipeline {
-        if method == Reconstruction::Camera {
-            match index {
-                0 => return self.camera[0],
-                3 => return self.camera[1],
-                9 => return self.camera[2],
-                10 => return self.camera[3],
-                _ => {}
-            }
-        }
-        self.pipes[index]
-    }
-
     fn bind(
         &self,
         world: &World,
@@ -583,7 +546,6 @@ impl Film {
 pub struct Renderer {
     pub g: Rc<Gpu>,
     dlss: Option<crate::dlss::Dlss>,
-    reconstruction: Reconstruction,
     pub frame_ms: f32,
     pub q: Queue,
     programs: Programs,
@@ -740,7 +702,6 @@ impl Renderer {
         Ok(Self {
             g: g.clone(),
             dlss,
-            reconstruction: Reconstruction::Dlss,
             frame_ms: 1000. / 60.,
             q,
             programs,
@@ -786,38 +747,6 @@ impl Renderer {
             .as_ref()
             .map_or(crate::dlss::Mode::Reference, |d| d.mode)
     }
-    pub fn reconstruction(&self) -> Reconstruction {
-        self.reconstruction
-    }
-
-    pub fn display_label(&self) -> &'static str {
-        if self.dlss.is_some() {
-            self.reconstruction().label()
-        } else {
-            self.mode().label()
-        }
-    }
-
-    pub fn set_reconstruction(&mut self, method: Reconstruction) -> Result<()> {
-        if self.reconstruction == method {
-            return Ok(());
-        }
-        ensure!(
-            !self.q.pending(),
-            "cannot change reconstruction while a frame is pending"
-        );
-        let Some(sr) = &mut self.dlss else {
-            anyhow::bail!("reconstruction requires a Quality input film");
-        };
-        if method == Reconstruction::Camera {
-            self.programs.prepare_camera()?;
-        }
-        sr.prepare_reconstruction(&mut self.q, method)?;
-        self.reconstruction = method;
-        self.cut();
-        Ok(())
-    }
-
     pub fn render_size(&self) -> [u32; 2] {
         [self.film.w, self.film.h]
     }
@@ -825,16 +754,16 @@ impl Renderer {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
     }
-    pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
-        // A new swapchain at the old dimensions can reuse all the film
-        // buffers and live history. The presentation format is separate.
-        if [w, h] == self.film.output && self.mode() == self.settings.dlss {
+    pub fn resize(&mut self, output: [u32; 2], mode: crate::dlss::Mode) -> Result<()> {
+        // A replacement swapchain alone can reuse the entire film.
+        if output == self.film.output && self.mode() == mode {
             return Ok(());
         }
-        let output = [w, h];
-        let mode = self.settings.dlss;
+        ensure!(!self.q.pending(), "cannot resize while a frame is pending");
+        // Only one NGX feature may be active. Leave the current film bound
+        // until the new one succeeds, so rollback can reuse its buffers.
         self.dlss = None;
-        let mut resized = crate::dlss::Dlss::create(
+        let resized = crate::dlss::Dlss::create(
             &self.g,
             &mut self.q,
             self.programs.dsl,
@@ -842,20 +771,20 @@ impl Renderer {
             output,
             self.world.map_bias,
         )?;
-        if let Some(sr) = &mut resized {
-            sr.prepare_reconstruction(&mut self.q, self.reconstruction)?;
+        if output != self.film.output || mode.resolution(output) != self.render_size() {
+            let film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+            self.programs.bind(
+                &self.world,
+                &film,
+                &self.transforms,
+                &self.fire_field,
+                &self.sky,
+                &self.terrain,
+            );
+            self.film = film;
         }
-        let film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
         self.dlss = resized;
-        self.programs.bind(
-            &self.world,
-            &film,
-            &self.transforms,
-            &self.fire_field,
-            &self.sky,
-            &self.terrain,
-        );
-        self.film = film;
+        self.settings.dlss = mode;
         self.cut();
         Ok(())
     }
@@ -1129,9 +1058,8 @@ impl Renderer {
             )
         };
         let dispatch = |index: usize| unsafe {
-            let pipe = p.pipeline(index, self.reconstruction);
-            assert_ne!(pipe, vk::Pipeline::null(), "missing pass {index}");
-            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe);
+            assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
+            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
             d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
         };
         if self.outdoor {
@@ -1192,7 +1120,6 @@ impl Renderer {
                         jitter: frame.jitter,
                         reset: !valid,
                         milliseconds: self.frame_ms,
-                        reconstruction: self.reconstruction,
                     },
                 )?;
             }
@@ -1201,10 +1128,7 @@ impl Renderer {
             }
         }
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
-            // The native reconstruction passes also encode the display.
-            if self.reconstruction == Reconstruction::Dlss {
-                sr.display(&self.q, descriptor);
-            }
+            sr.display(&self.q, descriptor);
             self.q.stamp();
         } else if display {
             self.q.barrier(

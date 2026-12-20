@@ -1,3 +1,0 @@
-#version 460
-#define METHOD 0
-#include "resolve_lab.glsl"

@@ -2,17 +2,17 @@
 //! The review never grabs the mouse or reads or writes a player's settings.
 use super::*;
 use crate::{
-    dlss::Reconstruction,
-    menu::{Action, Page},
+    menu::{Action, Feedback, Page, TRIAL_SECS},
+    upscaler::Upscaler,
 };
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
 impl Live {
     fn menu_frames(&mut self, o: &Options, n: u32) -> Result<()> {
         let end = self.frames + n;
         for _ in 0..n + 32 {
             self.draw(o)?;
-            if self.frames == end {
+            if self.frames >= end && !self.dirty {
                 return Ok(());
             }
         }
@@ -20,6 +20,14 @@ impl Live {
     }
 
     fn test_click(&mut self, o: &Options, action: Action) -> Result<()> {
+        if !self.pause.ready() {
+            self.menu_frames(o, 1)?;
+        }
+        ensure!(self.pause.ready(), "menu unavailable for {action:?}");
+        self.send_click(o, action)
+    }
+
+    fn send_click(&mut self, o: &Options, action: Action) -> Result<()> {
         let panel = self.pause_panel().context("menu closed before click")?;
         let [w, h] = self.chain.output();
         let [x, y] = panel.center([w, h], action);
@@ -53,7 +61,6 @@ impl Live {
 
     pub(super) fn review_menu(&mut self, o: &Options) -> Result<()> {
         use Action::*;
-        use Reconstruction::*;
         let dir = o.smoke_menu.as_ref().unwrap();
         fs::create_dir_all(dir)?;
         self.input.focus(true);
@@ -87,6 +94,16 @@ impl Live {
         };
         self.test_click(o, Resolution(alternate))?;
         self.test_click(o, Apply)?;
+        // Simulate a double click across the page transition. Apply and
+        // Keep occupy the same slot, but the player has seen only Apply.
+        self.apply_changes()?;
+        ensure!(
+            self.pause_panel().is_some_and(|p| p.page == Page::Confirm) && !self.pause.ready(),
+            "new display trial must wait for its own presentation"
+        );
+        self.send_click(o, Keep)?;
+        self.pause
+            .schedule_timeout(Instant::now() + Duration::from_secs(u64::from(TRIAL_SECS)));
         self.page_shot(o, Page::Confirm, dir, "confirm")?;
         ensure!(
             self.chain.output() == alternate,
@@ -95,16 +112,39 @@ impl Live {
         self.test_click(o, Revert)?;
         self.menu_frames(o, 2)?;
         ensure!(self.chain.output() == start, "resolution rollback failed");
-        // Switch in place. Keep the same pose, brightness, wind and shader
-        // resources through a second visit to the original implementation.
-        for method in [Orthographic, Camera, Perspective, Dlss] {
+
+        // Exercise timeout after presentation without sleeping in the review.
+        self.test_click(o, Open(Page::Resolution))?;
+        self.test_click(o, Resolution(alternate))?;
+        self.test_click(o, Apply)?;
+        self.menu_frames(o, 1)?;
+        ensure!(
+            self.pause.ready() && self.chain.output() == alternate,
+            "missing display trial"
+        );
+        self.pause
+            .schedule_timeout(Instant::now() + Duration::from_secs(u64::from(TRIAL_SECS)));
+        self.menu_frames(o, 1)?;
+        ensure!(
+            self.chain.output() == start
+                && self
+                    .pause_panel()
+                    .is_some_and(|p| p.feedback == Feedback::Reverted),
+            "expired trial did not restore the previous resolution"
+        );
+        // The enabled catalog controls both menu selection and the render
+        // mode. Re-selecting the active method needs no Apply or history cut.
+        for method in Upscaler::AVAILABLE {
             self.test_click(o, Open(Page::Upscaler))?;
-            self.test_click(o, Upscaler(method))?;
-            self.test_click(o, Apply)?;
-            self.menu_frames(o, 4)?;
+            self.test_click(o, ChooseUpscaler(method))?;
+            if self.pause.active.upscaler != method {
+                self.test_click(o, Apply)?;
+            }
+            self.menu_frames(o, 2)?;
             ensure!(
-                self.renderer.reconstruction() == method,
-                "failed to select {method:?}"
+                self.renderer.mode() == method.mode()
+                    && self.renderer.render_size() == method.mode().resolution(start),
+                "incorrect render size or upscaler"
             );
             ensure!(
                 self.renderer.camera == camera
@@ -112,7 +152,6 @@ impl Live {
                     && self.playback.phase == time,
                 "simulation advanced while paused"
             );
-            self.save_presented(dir, &format!("active-{method:?}"))?;
         }
         self.test_click(o, Back)?;
         self.menu_back();
@@ -122,6 +161,22 @@ impl Live {
         self.menu_back();
         self.test_click(o, Open(Page::Quit))?;
         self.page_shot(o, Page::Quit, dir, "quit")?;
+        self.test_click(o, Back)?;
+        // Keep a real, delivered trial in this session. A hidden review
+        // must never save to the player's settings file.
+        self.test_click(o, Open(Page::Options))?;
+        self.test_click(o, Open(Page::Resolution))?;
+        self.test_click(o, Resolution(alternate))?;
+        self.test_click(o, Apply)?;
+        self.test_click(o, Keep)?;
+        self.menu_frames(o, 1)?;
+        ensure!(
+            self.chain.output() == alternate
+                && self
+                    .pause_panel()
+                    .is_some_and(|p| p.page == Page::Options && p.feedback == Feedback::Applied),
+            "Keep did not apply the displayed resolution in this session"
+        );
         self.test_click(o, Back)?;
         self.test_click(o, Open(Page::Quit))?;
         self.test_click(o, Quit)?;

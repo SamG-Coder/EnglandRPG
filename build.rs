@@ -25,36 +25,42 @@ fn main() {
         "glass_aa",
         "counters",
     ] {
-        compile(name, name, false);
+        let src = format!("shaders/{name}.comp");
+        println!("cargo:rerun-if-changed={src}");
+        let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
+        let status = Command::new("glslc")
+            .args(["--target-env=vulkan1.2", "-O", &src, "-o"])
+            .arg(&out)
+            .status()
+            .expect("Install the Vulkan SDK with glslc on PATH");
+        assert!(status.success(), "compiling {src}");
+        let status = Command::new("spirv-val")
+            .args(["--target-env", "vulkan1.2"])
+            .arg(out)
+            .status()
+            .expect("Install spirv-val from the Vulkan SDK");
+        assert!(status.success(), "invalid module from {src}");
     }
-    compile("reconstruction/perspective", "perspective", false);
-    compile("reconstruction/orthographic", "orthographic", false);
-    compile("reconstruction/orthographic", "camera_reconstruction", true);
-    compile("trace", "camera_trace", true);
-    compile("atrous", "camera_atrous", true);
-    // Includes are shared by several entries. Track additions as well as edits.
-    println!("cargo:rerun-if-changed=shaders");
-}
-
-fn compile(source: &str, name: &str, camera: bool) {
-    let src = format!("shaders/{source}.comp");
-    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
-    let mut compiler = Command::new("glslc");
-    if camera {
-        compiler.arg("-DCAMERA_RECONSTRUCTION=1");
-    }
-    let status = compiler
-        .args(["--target-env=vulkan1.2", "-O", "-Ishaders", &src, "-o"])
-        .arg(&out)
-        .status()
-        .expect("Install the Vulkan SDK with glslc on PATH");
-    assert!(status.success(), "compiling {src} for {name}");
-    let status = Command::new("spirv-val")
-        .args(["--target-env", "vulkan1.2"])
-        .arg(out)
-        .status()
-        .expect("Install spirv-val from the Vulkan SDK");
-    assert!(status.success(), "invalid {name} module from {src}");
+    println!("cargo:rerun-if-changed=shaders/frame.glsl");
+    println!("cargo:rerun-if-changed=shaders/legend.glsl");
+    println!("cargo:rerun-if-changed=shaders/display.glsl");
+    println!("cargo:rerun-if-changed=shaders/radiance.glsl");
+    println!("cargo:rerun-if-changed=shaders/daylight.glsl");
+    println!("cargo:rerun-if-changed=shaders/cloud_layer.glsl");
+    println!("cargo:rerun-if-changed=shaders/hearth.glsl");
+    println!("cargo:rerun-if-changed=shaders/fire_grid.glsl");
+    println!("cargo:rerun-if-changed=shaders/apertures.glsl");
+    println!("cargo:rerun-if-changed=shaders/probes.glsl");
+    println!("cargo:rerun-if-changed=shaders/material.glsl");
+    println!("cargo:rerun-if-changed=shaders/ground.glsl");
+    println!("cargo:rerun-if-changed=shaders/sheet.glsl");
+    println!("cargo:rerun-if-changed=shaders/glass.glsl");
+    println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
+    println!("cargo:rerun-if-changed=shaders/lighting.glsl");
+    println!("cargo:rerun-if-changed=shaders/visibility.glsl");
+    println!("cargo:rerun-if-changed=shaders/vertex_pages.glsl");
+    println!("cargo:rerun-if-changed=shaders/sky_coverage.glsl");
+    println!("cargo:rerun-if-changed=shaders/reconstruction.glsl");
 }
 
 fn build_ngx() {

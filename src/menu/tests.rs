@@ -14,8 +14,8 @@ const OUTPUTS: [[u32; 2]; 6] = [
 fn panel(studio: bool, page: Page) -> Panel {
     Panel {
         page,
-        current: Preferences::new(1366, 768, false, Reconstruction::Dlss),
-        proposed: Preferences::new(1536, 864, true, Reconstruction::Camera),
+        current: Preferences::new(1366, 768, false, Upscaler::Dlss),
+        proposed: Preferences::new(1536, 864, true, Upscaler::Dlss),
         desktop: [5120, 1440],
         scene: SceneState {
             village: !studio,
@@ -75,6 +75,25 @@ fn reachable(p: Panel, actions: &[Action]) {
     for a in actions {
         assert!(enabled.contains(a), "{a:?} missing from {:?}", p.page);
     }
+}
+
+#[test]
+fn village_camera_experiment_keeps_site_controls_without_studio_props() {
+    let mut p = panel(false, Page::Scene);
+    p.scene.studio = true;
+    reachable(
+        p,
+        &[
+            Scene(Motion),
+            Scene(Wind),
+            Scene(Power),
+            Scene(Camera),
+            Scene(Follow),
+            Scene(Shake),
+            Scene(Home),
+            Back,
+        ],
+    );
 }
 
 #[test]
@@ -185,7 +204,7 @@ fn resolutions_include_distinct_desktop_current_and_pending_sizes() {
             .all(|b| b.action != Resolution(p.desktop))
     );
     p.desktop = [1920, 1080];
-    p.current = Preferences::new(1920, 1080, false, Reconstruction::Dlss);
+    p.current = Preferences::new(1920, 1080, false, Upscaler::Dlss);
     p.proposed = p.current;
     check_hits(p);
     assert_eq!(checked(p), [Resolution(p.desktop)]);
@@ -202,18 +221,13 @@ fn checked(p: Panel) -> Vec<Action> {
 #[test]
 fn each_reconstructor_can_be_selected() {
     let mut p = panel(false, Page::Upscaler);
-    let choices = [
-        Reconstruction::Dlss,
-        Reconstruction::Perspective,
-        Reconstruction::Orthographic,
-        Reconstruction::Camera,
-    ];
+    let choices = Upscaler::AVAILABLE;
     for method in choices {
-        p.proposed.reconstruction = method;
-        let mut expected = choices.map(Upscaler).to_vec();
+        p.proposed.upscaler = method;
+        let mut expected = choices.map(ChooseUpscaler).to_vec();
         expected.push(Back);
         reachable(p, &expected);
-        assert_eq!(checked(p), [Upscaler(method)]);
+        assert_eq!(checked(p), [ChooseUpscaler(method)]);
     }
 }
 

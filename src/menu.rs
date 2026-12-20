@@ -1,6 +1,6 @@
 //! The paint list and hit testing share one set of logical rectangles.
 //! Only a changed page, selection or confirmation timer needs rasterizing.
-use crate::{dlss::Reconstruction, viewer::preferences::Preferences};
+use crate::{upscaler::Upscaler, viewer::preferences::Preferences};
 mod art;
 #[cfg(test)]
 mod tests;
@@ -47,7 +47,7 @@ pub enum Action {
     Open(Page),
     WindowMode,
     Resolution([u32; 2]),
-    Upscaler(Reconstruction),
+    ChooseUpscaler(Upscaler),
     Sensitivity(i16),
     Invert,
     Apply,
@@ -259,10 +259,7 @@ impl Panel {
                 }
             }
             Page::Options => {
-                let method = match opts.reconstruction {
-                    Reconstruction::Camera => "Camera detail",
-                    _ => opts.reconstruction.label(),
-                };
+                let method = opts.upscaler.label();
                 for (y, action, label, value) in [
                     (
                         161,
@@ -343,41 +340,16 @@ impl Panel {
                 out.push(footer(Back, "Back", false));
             }
             Page::Upscaler => {
-                use Reconstruction::*;
-                for (index, (method, name, description)) in [
-                    (
-                        Dlss,
-                        "DLSS 4.5 Quality",
-                        "NVIDIA Super Resolution   ·   Default",
-                    ),
-                    (
-                        Orthographic,
-                        "Orthographic",
-                        "Adaptive edges and two surface histories",
-                    ),
-                    (
-                        Camera,
-                        "Orthographic + camera detail",
-                        "Samples material detail during camera motion",
-                    ),
-                    (
-                        Perspective,
-                        "Perspective",
-                        "Extra traced paths   ·   Very high GPU cost",
-                    ),
-                ]
-                .into_iter()
-                .enumerate()
-                {
+                for (index, method) in Upscaler::AVAILABLE.into_iter().enumerate() {
                     out.push(
                         Button::new(
-                            Upscaler(method),
-                            Rect(10, 138 + index as i32 * 94, 500, 91),
-                            name,
+                            ChooseUpscaler(method),
+                            Rect(10, 154 + index as i32 * 84, 500, 81),
+                            method.label(),
                             Choice,
                         )
-                        .detail(description)
-                        .checked(opts.reconstruction == method),
+                        .detail(method.description())
+                        .checked(opts.upscaler == method),
                     );
                 }
                 out.push(footer(Back, "Back", false));
@@ -402,7 +374,7 @@ impl Panel {
                             .enabled(enabled),
                     );
                 };
-                if state.studio {
+                if state.studio && !state.village {
                     add(KeyLight, "Warm panel", on(state.studio_lights[0]), true);
                     add(FillLight, "Cool panel", on(state.studio_lights[1]), true);
                     add(Fire, "Hearth", on(state.studio_lights[2]), true);
@@ -428,6 +400,9 @@ impl Panel {
                         );
                     }
                     add(Follow, "Guided walk", on(state.follow), state.free);
+                    if state.studio {
+                        add(Shake, "Shake camera", "Start", true);
+                    }
                 }
                 add(Home, "Return to start", "Reset", true);
                 out.push(footer(Back, "Back", false));

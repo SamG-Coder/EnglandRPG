@@ -506,9 +506,11 @@ impl Live {
         let mut chain = Chain::new(&g, size.width, size.height, interactive)?;
         chain.set_output([video.width, video.height])?;
         let [width, height] = chain.output();
-        let mut renderer = Renderer::new(&g, scene, width, height, o.settings)?;
+        let mut settings = o.settings;
+        settings.dlss = video.upscaler.mode();
+        let mut renderer = Renderer::new(&g, scene, width, height, settings)?;
         renderer.settings.bgra = chain.bgra;
-        renderer.set_reconstruction(video.reconstruction)?;
+        println!("Display  {width} × {height}  {}", renderer.mode().label());
         let footing = Footing::new(scene);
         crate::load_mark("collision");
         ensure!(
@@ -669,12 +671,11 @@ impl Live {
             }
             K::KeyH => s.curve = s.curve.next(r.outdoor),
             K::F11 => {
-                let target = self
-                    .window
-                    .fullscreen()
-                    .is_none()
-                    .then_some(Fullscreen::Borderless(None));
-                self.window.set_fullscreen(target);
+                let fullscreen = self.window.fullscreen().is_none();
+                self.window
+                    .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+                self.pause.sync_fullscreen(fullscreen);
+                self.dirty = true;
             }
             K::Space => p.running = !p.running,
             K::KeyP => {
@@ -733,12 +734,22 @@ impl Live {
         (size.width > 0 && size.height > 0 && self.window.is_minimized() != Some(true))
             .then_some(size)
     }
+    fn present_frame(&mut self) -> Result<()> {
+        self.dirty |= !self.chain.present()?;
+        if self.dirty {
+            self.pause.invalidate();
+        } else {
+            self.pause.presented(Instant::now());
+        }
+        Ok(())
+    }
     fn draw(&mut self, o: &Options) -> Result<bool> {
         // A resize, a host write to the legend or camera, and a command
         // pool reset all require the preceding frame's fence first.
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
         self.apply_changes()?;
         if self.dirty {
+            self.pause.invalidate();
             let Some(size) = self.drawable_size() else {
                 return Ok(false);
             };
@@ -882,6 +893,7 @@ impl Live {
         let record = Instant::now();
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
+        self.pause.queued();
         // Keep the rendered camera in history and the unmodified one for input.
         r.camera = input_camera;
         let present = Instant::now();
@@ -889,7 +901,7 @@ impl Live {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
         } else {
-            self.dirty = !self.chain.present()?;
+            self.present_frame()?;
             if self.frames == 0 {
                 crate::load_mark("first present");
             }
@@ -898,6 +910,7 @@ impl Live {
             self.frames += 1;
             return Ok(false);
         }
+        let r = &mut self.renderer;
         if o.smoke > 0 && !o.smoke_pause && o.smoke_village.is_none() && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
             let submitted = Instant::now();
@@ -920,7 +933,7 @@ impl Live {
             ]);
         }
         if self.frames.is_multiple_of(15) && (o.smoke > 0 || self.pacing.gpu_ms.is_some()) {
-            let view = r.display_label();
+            let view = r.mode().label();
             let channel = [
                 "",
                 "   sample",
@@ -990,7 +1003,7 @@ impl Live {
                 })
                 .collect::<std::collections::BTreeMap<_, _>>();
             let report = json!({"width":width,"height":height,
-                "reconstruction":r.display_label(),"render_size":r.render_size(),
+                "reconstruction":r.mode().label(),"render_size":r.render_size(),
                 "device":r.g.name,"driver_raw":r.g.driver,"validation":o.validate,
                 "hidden":true,"present_mode":"FIFO","warmup":o.warmup,
                 "memory":r.g.memory_stats(),"ms":stages});
@@ -1344,13 +1357,20 @@ impl ApplicationHandler for App {
         let Some(l) = self.live.as_mut() else { return };
         match event {
             WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::Resized(_) => l.dirty = true,
+            WindowEvent::Resized(_) => {
+                l.dirty = true;
+                l.pause.invalidate();
+            }
             // The hidden review has no OS focus or physical user input.
             // Its draws are driven by the same fence and acquire deadlines.
             _ if l.pacing.reviewing() => {}
             WindowEvent::Focused(focused) => {
                 l.pause.clear_pointer();
                 l.input.window_focus(&l.window, focused);
+            }
+            WindowEvent::Moved(_) if l.pause.open() => {
+                // A monitor change can alter the Desktop resolution choice.
+                l.pause.invalidate();
             }
             WindowEvent::CursorMoved { position, .. } if !l.input.captured => {
                 l.menu_pointer(Some([position.x, position.y]))
@@ -1397,17 +1417,14 @@ impl ApplicationHandler for App {
                 r.camera.fov = fov;
                 r.samples = 0;
             }
-            WindowEvent::MouseInput {
-                button: MouseButton::Left,
-                state,
-                ..
-            } if l.pause.open() && l.menu_click(state.is_pressed(), &self.o) => {
-                el.exit();
-            }
-            WindowEvent::MouseInput { button, state, .. }
-                if !l.pause.open() && l.input.wants_capture(button, state) =>
-            {
-                l.mouse_look(true);
+            WindowEvent::MouseInput { button, state, .. } => {
+                if l.pause.open() {
+                    if button == MouseButton::Left && l.menu_click(state.is_pressed(), &self.o) {
+                        el.exit();
+                    }
+                } else if l.input.wants_capture(button, state) {
+                    l.mouse_look(true);
+                }
             }
             WindowEvent::RedrawRequested if l.can_draw() => match l.draw(&self.o) {
                 Ok(true) => el.exit(),

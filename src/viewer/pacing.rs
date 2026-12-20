@@ -99,7 +99,7 @@ impl Live {
             // until the whole trace completes. Enter it only after the
             // submission fence, preserving a resize received in the meantime.
             let present = Instant::now();
-            self.dirty |= !self.chain.present()?;
+            self.present_frame()?;
             if let Some(review) = &mut self.pacing.review {
                 review.completed(ms, present);
             }

@@ -30,7 +30,7 @@ impl Live {
         writer.finish()?;
         println!(
             "{stem}  {}  {:?}  {}",
-            self.renderer.display_label(),
+            self.renderer.mode().label(),
             self.renderer.render_size(),
             self.errand
                 .as_ref()

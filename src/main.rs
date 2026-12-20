@@ -19,6 +19,7 @@ mod tour;
 mod tree;
 #[cfg(test)]
 mod tree_test;
+mod upscaler;
 mod viewer;
 mod visits;
 
@@ -50,7 +51,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --plantings FILE   append transforms for a site's existing TreeGen species
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --dlss quality    Quality input resolution and DLSS preset M
-  --upscaler dlss|perspective|orthographic|camera   select reconstruction for display
+  --upscaler dlss   DLSS 4.5 Quality for display output
   --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -60,17 +61,14 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
   --smoke-menu DIR  hidden menu, resolution rollback and upscaler test
   --review-live N  hidden live pacing and control checks for 32 to 10000 frames
-WASD walk, hold Shift to run, Q/E fly, C walk/fly, arrows look.
-Click to look, Esc releases the cursor, Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
-Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
-8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
+Click to look, Tab toggles mouse look, wheel zooms. WASD walks, Shift runs.
+Esc opens the menu. Options includes resolution, display mode, upscaler and mouse controls.
+Use Viewpoints to visit the village and Scene controls to reset, follow a walk or change lighting.
 X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
-Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
-Experiments use F6 for a shake and jolt, M for prop motion and N for fire.
-U and I toggle the two panels independently when present.
-J jumps the light panel, K jumps the shutter. L and G resume their travel.
-F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit with cursor free.
-Camera input takes over the walk.";
+Q/E fly down/up, arrows look. Camera input takes over the walk.
+Studio shortcuts: Space clock, F6 shake, M prop, U/I panels, N fire, O power.
+J/K move the panel or shutter, L/G resume motion. R resets. F11 toggles fullscreen.
+F final/raw/spatial, T history age/motion, V light components, [ ] exposure.";
 
 struct Options {
     path: PathBuf,
@@ -99,7 +97,7 @@ struct Options {
     smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
     settings: Settings,
-    reconstruction: Option<dlss::Reconstruction>,
+    upscaler: Option<upscaler::Upscaler>,
     restore_display: bool,
     fullscreen: bool,
 }
@@ -133,7 +131,7 @@ impl Options {
             smoke_village: None,
             smoke_menu: None,
             review_live: None,
-            reconstruction: None,
+            upscaler: None,
             restore_display: false,
             fullscreen: false,
             settings: Settings {
@@ -210,7 +208,7 @@ impl Options {
                 }
                 "--temporal" => s.settings.temporal = true,
                 "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
-                "--upscaler" => s.reconstruction = Some(next()?.parse()?),
+                "--upscaler" => s.upscaler = Some(upscaler::Upscaler::parse(&next()?)?),
                 "--animate" => s.animate = true,
                 "--experiment" => s.experiment = true,
                 "--walk" | "--tour" => {
@@ -318,7 +316,7 @@ impl Options {
                     && s.warmup == 0
                     && smoke_frames.is_none()
                     && s.settings.debug_view == 0
-                    && s.reconstruction.is_none(),
+                    && s.upscaler.is_none(),
                 "--smoke-menu requires a standard live view and has its own schedule"
             );
             1
@@ -382,10 +380,10 @@ impl Options {
         s.settings.sky_coverage = sky_coverage.unwrap_or(if presented { 8 } else { 0 });
         if presented {
             s.settings.temporal = true;
-            s.settings.dlss = dlss::Mode::Quality;
+            s.settings.dlss = s.upscaler.unwrap_or_default().mode();
         } else {
             ensure!(
-                s.settings.dlss == dlss::Mode::Reference && s.reconstruction.is_none(),
+                s.settings.dlss == dlss::Mode::Reference && s.upscaler.is_none(),
                 "raw film exports cannot include reconstruction, use --record movie for display frames"
             );
         }
@@ -744,24 +742,16 @@ fn main() -> Result<()> {
 mod tests {
     #[test]
     fn upscalers_only_affect_displayed_frames() {
-        use super::dlss::Reconstruction;
+        use super::upscaler::Upscaler;
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
-        for (name, method) in [
-            ("dlss", Reconstruction::Dlss),
-            ("perspective", Reconstruction::Perspective),
-            ("orthographic", Reconstruction::Orthographic),
-            ("camera", Reconstruction::Camera),
-        ] {
-            let arg = format!("v --upscaler {name}");
-            let o = parse(&arg).unwrap();
-            assert_eq!(o.reconstruction, Some(method));
-            assert_eq!(o.settings.dlss, super::dlss::Mode::Quality);
-            assert_eq!(
-                parse(&format!("{arg} --sequence d --record movie"))
-                    .unwrap()
-                    .reconstruction,
-                Some(method)
-            );
+        for method in Upscaler::AVAILABLE {
+            let name = serde_json::to_value(method).unwrap();
+            let arg = format!("v --upscaler {}", name.as_str().unwrap());
+            for tail in ["", " --sequence d --record movie"] {
+                let o = parse(&format!("{arg}{tail}")).unwrap();
+                assert_eq!(o.upscaler, Some(method));
+                assert_eq!(o.settings.dlss, method.mode());
+            }
             assert!(parse(&format!("{arg} --output file")).is_err());
             assert!(parse(&format!("{arg} --sequence d --record reference")).is_err());
         }

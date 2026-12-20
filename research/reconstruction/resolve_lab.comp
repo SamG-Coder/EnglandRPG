@@ -1,4 +1,0 @@
-#version 460
-#define METHOD 2
-#define REVISION 2
-#include "resolve_lab.glsl"

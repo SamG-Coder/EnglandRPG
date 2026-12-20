@@ -7,7 +7,7 @@ echo WASD to walk, hold Shift to run, click to look, Tab to release, F11 for ful
 echo Q and E for flight, C to return to the floor. Brackets change exposure.
 echo O switches power. J moves the panel instantly. K snaps the shutter open or closed.
 echo L resumes panel travel. G resumes shutter travel.
-echo Space pauses motion, P follows the walk, R resets, Esc releases the mouse or exits.
+echo Space pauses motion, P follows the walk, R resets, Esc opens the menu.
 "out\EnglandRPG.exe" --play %*
 if not errorlevel 1 goto done
 pause

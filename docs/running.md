@@ -45,7 +45,7 @@ Build the village, check its geometry and placements, then start a walk.
 .\Village.cmd
 ~~~
 
-The village opens at 1600 × 900 by default. For 1440p, use `.\Village.cmd --width 2560 --height 1440`.
+The village opens at 1600 × 900 on the first run and remembers settings you apply. For 1440p, use `.\Village.cmd --width 2560 --height 1440`.
 
 For a smaller first build, the studio only needs the renderer toolchain and BlenderCLI. It works without Node or TreeGen.
 
@@ -72,22 +72,23 @@ The [preparation script](../tools/prepare.ps1) builds a locked release. Add `-Of
 
 Start at the open gate on West Row. The house is on the right. From the lane follow the wheel tracks downhill towards the oven, church and pond, or walk uphill towards the North Manor barn. [Site notes](engineering/holding/README.md) describe the reconstruction, its measured extent and known omissions.
 
-| Key | Action |
+Press **Esc** to pause and release the mouse. Click **Options** to set the display mode, resolution, upscaler, mouse sensitivity and vertical look direction. Choose **Apply**. When the display size or mode changes, select **Keep settings** within 15 seconds or the previous settings return. Esc backs out of a page. **Quit to desktop** asks for confirmation.
+
+[![The Village pause menu, display options and upscaler settings](images/options.webp)](images/options.webp)
+
+**Upscaler** shows the input and output sizes. The current build offers DLSS 4.5 Quality. At 2560 × 1600 it traces 1707 × 1067 pixels. Borderless fullscreen retains the desktop mode and fits the selected output to the screen without stretching. Run `.\Village.cmd --fullscreen --width 2560 --height 1600` to match the size of most [gallery views](images/README.md). Explicit dimensions override saved display settings for that run. Applying settings in the Village saves them in `%LOCALAPPDATA%\EnglandRPG\settings.json`.
+
+| Control | Action |
 |---|---|
-| Left click, Tab | Capture the mouse to look around. Tab releases or recaptures it. |
+| Left click, Tab | Click to look around. Tab releases or recaptures the mouse. |
 | WASD, Shift | Walk or hold Shift to run. Carrying the trough limits movement to walking speed. |
 | Arrows, wheel | Turn the view and adjust the field of view. |
-| 1 through 6 | Jump to the lane, cart, dough board, oven, churchyard or nave. |
-| 7 through 0 | Jump to the pond, garden, north house or east house. |
-| F7, F8 | Visit the North Manor barn or yard gate. |
-| X | At a gate leaf, look at its projecting peg and start, stop or reverse the swing. At the dough board, lift or replace the trough. Set the trough down at the oven board. |
-| R, P | Reset the visit or follow the short route towards the house. Open both gate leaves for the route. |
-| C, Q, E | Switch between walking and free inspection. Fly down with Q and up with E. |
-| Space, B, O | Pause the clock, hold wind or toggle all sources. |
-| [ and ], H | Change exposure in half stops or switch the highlight curve. |
-| F1, F11, Esc | Show controls, toggle borderless fullscreen or release the cursor on the first press and exit on the next. |
+| Q, E | Fly down or up. Use Scene controls to return to walking. |
+| X | Look at a gate peg to swing or stop the leaf. At the board, lift or replace the trough. Set the trough down at the oven board. |
+| Esc → Viewpoints | Visit West Row, the cart, the bread board, the oven, the churchyard, the nave, the pond, the garden, the north and east houses, the North Manor barn or the gate. |
+| Esc → Scene controls | Hold motion or wind, switch the lighting, choose walking or free flight, start the guided walk or return to the start. Open both gate leaves for the walk. |
 
-[Recorded village walks](engineering/holding/walk-review.md) use fixed camera and input paths. You can also start `.\Village.cmd --experiment` to try the studio shake control at a village viewpoint.
+[Recorded village walks](engineering/holding/walk-review.md) use fixed camera and input paths. Start `.\Village.cmd --experiment` to add the camera shake test to Scene controls.
 
 ## Lighting studio
 
@@ -125,6 +126,6 @@ Prepare the `Studies` set first. The test [jug](history/jug.md), [shuttered open
 | J, K | Move the panel or shutter immediately. Resume continuous travel with L or G. |
 | F, T, V | Compare reconstruction and raw or spatial lighting, inspect history and motion, or isolate lighting components. |
 | [ and ], H | Adjust exposure or switch the highlight curve. |
-| F11, Esc | Toggle fullscreen or release the cursor and exit. |
+| F11, Esc | F11 toggles fullscreen. Esc opens the pause menu. |
 
 [Inspect.cmd](../Inspect.cmd) also opens individual studies. Choose **2** for the [elder](engineering/elder/README.md), **3** for the [jug](engineering/jug/README.md), **4** for the shutter, **5** for an off-camera reflection, **6** for glass and **7** for a diffuse room. **8** removes the tree from the opening. **0** restores the earlier [fruit placement](engineering/grain/seating.md). See the [glass comparisons](engineering/optics/walk/README.md) and [foliage tests](engineering/foliage/README.md) for the measured limitations.

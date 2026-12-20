@@ -167,7 +167,7 @@ try {
         Write-Output 'Run Studio.cmd from the project folder to experiment with motion and lighting.'
     }
     if (Test-Path -LiteralPath (Join-Path $out 'holding\village.json')) {
-        Write-Output 'Run the executable to walk the village. F1 shows the controls.'
+        Write-Output 'Run the executable to walk the village. Esc opens the menu and display settings.'
     }
 } finally {
     $env:DLSS_SDK = $originalSdk

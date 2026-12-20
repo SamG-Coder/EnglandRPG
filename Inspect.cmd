@@ -22,7 +22,7 @@ echo    Wheel zooms, hold Shift to run, R resets the view.
 echo    Space pauses motion, P follows the camera route, O toggles power.
 echo    G toggles the shutter, L the lamp, B the wind. Brackets change exposure.
 echo    F compares filters, T shows history and motion, V shows light components.
-echo    H switches the highlight curve. Esc releases the mouse or closes.
+echo    H switches the highlight curve. Esc opens the menu.
 echo.
 choice /c 1234567890 /n /m "   Open a study [0-9] "
 if errorlevel 10 goto baseline

@@ -28,7 +28,7 @@ Follow the [first build guide](docs/running.md#first-build) to set up Rust, the 
 .\Village.cmd --width 2560 --height 1440
 ~~~
 
-Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **1** for the lane, **6** for the nave, **7** for the pond or **F1** for all controls.
+Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. The [settings page](docs/running.md#village) shows the render and output resolutions. For the 2560 × 1600 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
 
 ## Lighting studio
 

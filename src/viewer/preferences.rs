@@ -1,5 +1,5 @@
 //! Per-user video and camera choices. Only an explicit save may create or replace a file.
-use crate::dlss::Reconstruction;
+use crate::upscaler::Upscaler;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -26,11 +26,23 @@ pub(crate) struct Preferences {
     pub width: u32,
     pub height: u32,
     pub fullscreen: bool,
-    pub reconstruction: Reconstruction,
+    #[serde(
+        rename = "reconstruction",
+        default,
+        deserialize_with = "saved_upscaler"
+    )]
+    pub upscaler: Upscaler,
     #[serde(default = "default_sensitivity")]
     pub sensitivity: u16,
     #[serde(default)]
     pub invert_y: bool,
+}
+
+// A settings file may come from a build with different upscaler support.
+// Recover the rest of a valid profile without rewriting it during startup.
+fn saved_upscaler<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Upscaler, D::Error> {
+    let name = String::deserialize(de)?;
+    Ok(Upscaler::parse(&name).unwrap_or_default())
 }
 
 const fn default_sensitivity() -> u16 {
@@ -51,17 +63,12 @@ fn settings_path() -> Result<PathBuf> {
 }
 
 impl Preferences {
-    pub(crate) const fn new(
-        width: u32,
-        height: u32,
-        fullscreen: bool,
-        reconstruction: Reconstruction,
-    ) -> Self {
+    pub(crate) const fn new(width: u32, height: u32, fullscreen: bool, upscaler: Upscaler) -> Self {
         Self {
             width,
             height,
             fullscreen,
-            reconstruction,
+            upscaler,
             sensitivity: default_sensitivity(),
             invert_y: false,
         }
@@ -147,7 +154,7 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Reconstruction::{Camera, Dlss, Orthographic, Perspective};
+    use Upscaler::Dlss;
 
     const WINDOW: Preferences = Preferences::new(1920, 1080, false, Dlss);
 
@@ -192,21 +199,19 @@ mod tests {
         with_settings(|path| {
             assert_eq!(Preferences::read(path)?, None);
             assert!(!path.exists());
-            for (reconstruction, name) in [
-                (Dlss, "dlss"),
-                (Perspective, "perspective"),
-                (Orthographic, "orthographic"),
-                (Camera, "camera"),
-            ] {
+            for upscaler in Upscaler::AVAILABLE {
                 let video = Preferences {
-                    reconstruction,
-                    fullscreen: reconstruction != Dlss,
+                    upscaler,
+                    fullscreen: true,
                     ..WINDOW
                 };
                 video.write(path)?;
                 let saved: serde_json::Value = serde_json::from_slice(&fs::read(path)?)?;
                 assert_eq!(saved["version"], 1);
-                assert_eq!(saved["video"]["reconstruction"], name);
+                assert_eq!(
+                    saved["video"]["reconstruction"],
+                    serde_json::to_value(upscaler)?
+                );
                 assert_eq!(Preferences::read(path)?, Some(video));
                 let invalid = Preferences { width: 0, ..video };
                 assert!(invalid.write(path).is_err());
@@ -235,6 +240,28 @@ mod tests {
                 next.write(path)?;
                 assert_eq!(Preferences::read(path)?, Some(next));
             }
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn unavailable_upscaler_preserves_the_rest_of_the_profile() -> Result<()> {
+        with_settings(|path| {
+            let original = br#"{"version":1,"video":{"width":2560,"height":1600,"fullscreen":true,"reconstruction":"unavailable","sensitivity":145,"invert_y":true}}"#;
+            fs::write(path, original)?;
+            let actual = Preferences::read(path)?.unwrap();
+            assert_eq!(
+                actual,
+                Preferences {
+                    width: 2560,
+                    height: 1600,
+                    fullscreen: true,
+                    upscaler: Dlss,
+                    sensitivity: 145,
+                    invert_y: true,
+                }
+            );
+            assert_eq!(fs::read(path)?, original);
             Ok(())
         })
     }
@@ -274,7 +301,7 @@ mod tests {
             for bad in [
                 "{".to_owned(),
                 valid.replace("1920", "0"),
-                valid.replace("dlss", "unknown"),
+                valid.replace("\"dlss\"", "42"),
                 valid.replace("false", "1"),
                 valid.replace("\"version\":1", "\"version\":2"),
                 valid + &" ".repeat(MAX_BYTES as usize),

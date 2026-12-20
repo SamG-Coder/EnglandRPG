@@ -352,7 +352,7 @@ impl Canvas {
                 let status = format!(
                     "{}   ·   {}",
                     size_text([v.width, v.height]),
-                    v.reconstruction.label()
+                    v.upscaler.label()
                 );
                 self.text(&status, [13, 604], 17., SOFT, Align::Left);
                 self.rule(13, 571, 489);
@@ -378,6 +378,19 @@ impl Canvas {
                 };
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
             }
+            Page::Upscaler => {
+                let output = [v.width, v.height];
+                let input = v.upscaler.mode().resolution(output);
+                self.caption("IMAGE SIZE", 20, 362);
+                for (y, name, size) in [
+                    (409, "Render resolution", input),
+                    (467, "Output resolution", output),
+                ] {
+                    self.text(name, [22, y], 20., PAPER, Align::Left);
+                    self.text(&size_text(size), [480, y], 19., GOLD, Align::Right);
+                    self.rule(12, y + 29, 508);
+                }
+            }
             Page::Viewpoints if !p.scene.free => {
                 self.text(
                     "Finish the current action before moving.",
@@ -389,7 +402,7 @@ impl Canvas {
             }
             Page::Confirm => {
                 self.heading(&size_text([v.width, v.height]), 14, 210, 34., PAPER);
-                self.text(v.reconstruction.label(), [14, 264], 22., GOLD, Align::Left);
+                self.text(v.upscaler.label(), [14, 264], 22., GOLD, Align::Left);
                 self.text(
                     &format!("Reverting in {} seconds", p.seconds),
                     [14, 353],
