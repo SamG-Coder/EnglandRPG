@@ -19,6 +19,7 @@ import holding_pasture as turf
 import holding_routes
 from holding_dale_check import prior_barriers
 from holding_flora import PREFIX as FLORA
+from holding_dale_growth import PREFIX as DALE
 from holding_fields_check import _world
 from holding_grazing_check import packed_points, signature
 from holding_ground import Ground
@@ -218,7 +219,7 @@ def main():
     data = json.loads(args.scene.read_bytes())
     boxes = data["site"]["barriers"]
     patches = data["site"]["patches"]
-    table = {k: v for k, v in patches.items() if not k.startswith((turf.PREFIX, FLORA))}
+    table = {k: v for k, v in patches.items() if not k.startswith((turf.PREFIX, FLORA, DALE))}
     reference = {}
     if args.match:
         reference = {k: v for k, v in patches.items() if k.startswith(turf.PREFIX)}

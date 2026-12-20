@@ -274,6 +274,9 @@ def main():
     if {'flora', 'trees', 'fields', 'green', 'manor'}.issubset(args.layers):
         import holding_flora
         holding_flora.add(ground, destination, walls, patches)
+    if {'landscape', 'fields', 'hills'}.issubset(args.layers) and args.patches:
+        import holding_dale_growth
+        holding_dale_growth.add(ground, plants, patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

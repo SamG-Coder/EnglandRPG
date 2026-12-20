@@ -128,6 +128,8 @@ try {
         }
         & $Blender tools/blender/holding_flora_check.py --scene (Join-Path $staging 'village.json')
         if ($LASTEXITCODE) { throw 'Grassland placement or ground contact failed' }
+        & $Blender tools/blender/holding_dale_check.py --scene (Join-Path $staging 'village.json') --match
+        if ($LASTEXITCODE) { throw 'Dale tree placement or ground contact failed' }
         $forest = Get-OutputFolder $staging 'plantings'
         & $Blender tools/holding_forest.py $staging --output $forest
         if ($LASTEXITCODE) { throw 'Woodland export failed' }

@@ -7,6 +7,7 @@ OGL v3.0. The surface and placement functions need only NumPy.
 """
 import numpy as np
 
+from holding_dale_relief import sculpt
 from holding_ground import _filter
 import holding_railway
 from holding_routes import (BANK_PATH, ROAD, WATER, Routed, _Ring, _SHORE, _bell,
@@ -51,8 +52,12 @@ def _refine(pitch, x, y):
         collar = close if pitch == .125 else close+3.4
         return (d < collar) & (y < -283.) & (y > -424.)
     if pitch == .5:
-        return ((x > -119.) & (x < 109.) & (y > -391.) & (y < -162.) &
+        pond = ((x > -119.) & (x < 109.) & (y > -391.) & (y < -162.) &
                 ((x > -23.) | (y < -275.) | (x < -91.)))
+        along, across = (x+y)*.70710678, (x-y)*.70710678
+        bank = ((along > -142.) & (along < 94.) & (x > 16.) &
+                (across > 139.) & (across < 227.))
+        return pond | bank
     if pitch == 1.:
         # Leave even the unsown corner between nave and southern wall at
         # its old resolution. Re-splitting a transition fan can swap its
@@ -67,7 +72,7 @@ def _refine(pitch, x, y):
 _REFINEMENT = {
     .125: ((-90., 18., -426., 26.), _refine),
     .25: ((-98., 20., -434., 48.), _refine),
-    .50: ((-132., 118., -442., 60.), _refine),
+    .50: ((-132., 236., -442., 60.), _refine),
     1.: ((-316., 252., -464., 182.), _refine),
     2.: ((-364., 308., -516., 252.), _refine),
     4.: ((-368., 312., -520., 256.), _refine),
@@ -311,6 +316,7 @@ class Fields(Routed):
         close = _filter(survey, 1)
         for start in range(0, len(ids), 98304):
             self._plot(xx, yy, zz, ids[start:start+98304], grade, close)
+        sculpt(grade, xx, yy, zz)
 
     def _plot(self, xx, yy, zz, ids, grade, close):
         x, y = xx[ids], yy[ids]
@@ -399,7 +405,23 @@ def _stooks(g):
         (94., -257., -.79, 5),
         (132., -239., -.87, 4),
     )
-    rng = np.random.default_rng(13680929)
+    return _rows(g, runs, 13680929)
+
+
+def gathering(g):
+    """Additional runs on selected crowns of the east field."""
+    return _rows(g, (
+        (117., -251., -.78, 5),
+        (138., -258., -.83, 4),
+        (144., -211., -.84, 4),
+        (169., -219., -.91, 7),
+        (175., -199., -.85, 3),
+        (219., -204., -.81, 5),
+    ), 13680925)
+
+
+def _rows(g, runs, seed):
+    rng = np.random.default_rng(seed)
     rows = []
     for key, (x, y, angle, count) in enumerate(runs):
         tangent = np.array([np.cos(angle), np.sin(angle)])

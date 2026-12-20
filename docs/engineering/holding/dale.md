@@ -70,3 +70,9 @@ The three earlier placement checks recognise the exact sequence of late trunk ce
 On the first export the [dale check](../../../tools/blender/holding_dale_check.py) matched all 3,054,506 terrain triangles and the new placements. There are 1,234 basal sections. Minimum cover was 6.00 mm at the basal rim and 8.22 mm for the deepest vertex of each section. The lowest branch and leaf vertices stood 60.95 and 83.42 mm above grade. Basal spread cleared the 58,034 placed patch discs by at least 239 mm. Plan clearance from the sampled crown radii to the four approaches, nine water views and four rays towards the church was at least 16.76 m. These measurements use the undeformed plants.
 
 The 73 placements add 10,410,772 instanced triangles. At the standing cameras, the smallest outer crowns occupy only a few pixels. In the southward view across the pond several short forms appear almost aligned in projection. The soil and growth immediately beneath these additional shrubs carry the existing grazing treatment.
+
+## South-east bank
+
+The [east bank study](landscape.md) adds 95 placements in 20 groups. Willow and sallow favour the lower ground. Hawthorn and blackthorn break up the steeper grazing in short, irregular groups. These are illustrative positions. A few low blackthorn crowns intersected the uphill turf, so the final planting turns them or uses a higher branching hawthorn in the same spot.
+
+The packed site now has 317 dale placements, including 15 on the outer hills. The contact check covers all 5,753 basal sections. The nearest patch disc clears the basal spread by 185 mm. The nearest tested branch and leaf clear the ground by 20.70 and 26.78 mm respectively. These are measurements at rest.

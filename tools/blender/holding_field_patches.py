@@ -1,7 +1,7 @@
 """Reusable, terrain-fitted vegetation for the outer Wharram field study."""
 import numpy as np
 
-from holding_fields import Fields, TAU, _limits, _outside, _stooks
+from holding_fields import Fields, TAU, _limits, _outside, _ridges, _stooks, gathering
 from holding_margins import BLADE, ROSETTE, STRAW, UP, _Batch, _along, _bearing, _mix, _tube, _unit
 from holding_routes import _noise, _smooth
 
@@ -74,7 +74,7 @@ def _cut(batch, rng, centres, height):
     lip = rng.normal(0., .00051, (n, 6))+.0014*np.sin(angle+theta[:, None])
     xyz[:, 4:] += UP*lip[:, None, :, None]
     dry = rng.uniform(.0, 1., n)
-    tint = _mix([.209, .122, .030], [.452, .337, .139], dry)
+    tint = _mix([.294, .173, .049], [.549, .417, .179], dry)
     tone = np.array([.49, .81, .94, 1.08, 1.23, .85, .29])
     stripe = 1.+.068*np.sin(angle*2.+theta[:, None])
     batch.add(xyz, tint[:, None, None]*tone[:, None, None]*stripe[:, None, :, None],
@@ -166,8 +166,13 @@ def _prototype(label, index, seed):
     rng = np.random.default_rng(seed)
     stock = _Stock(f"Fields | {label} {index+1:02d}")
     if label == "Cut grain":
-        _cut(stock, rng, _scatter(rng, 42), (.19, .233, .165)[index])
-        _sward(stock, rng, _scatter(rng, 17), .182, .73, 7, True)
+        # Broken ribbons of cut straw across the width of the sickle.
+        # Space the roots out along the cut instead of compact upright tufts.
+        line = rng.uniform([-.98, -.19], [.98, .19], (59, 2))
+        line[:, 1] += .18*np.sin(2.6*line[:, 0]+index)
+        line[:, 0] *= (1.21, .92, 1.04)[index]
+        _cut(stock, rng, line[:42], (.144, .183, .157)[index])
+        _sward(stock, rng, line[42:], .141, .89, 7, True)
     elif label == "Fallow":
         _cut(stock, rng, _scatter(rng, 11), .132)
         _sward(stock, rng, _scatter(rng, 32), .223, .52, 10, True)
@@ -197,7 +202,7 @@ def _sites(ground, label, count, rng):
             amount //= 3
         pieces.append(rng.uniform([left, south], [right, north], (amount, 2)))
     x, y = np.concatenate(pieces).T
-    west, east, _, _ = _limits(x, y)
+    west, east, _, way = _limits(x, y)
     arable = ground.arable(x, y)
     cut = ground.cut(x, y)
     scatter = (_noise(x/9., y/8., 85)*.36+_noise(x/2.4, y/3.1, 86)*.24+
@@ -206,9 +211,12 @@ def _sites(ground, label, count, rng):
     if label == "Cut grain":
         use = cut > .935
         # Keep bundles and the space immediately around them clear.
-        for _, (u, v), _, _ in _stooks(ground):
+        for _, (u, v), _, _ in _stooks(ground)+gathering(ground):
             use &= (x-u)**2+(y-v)**2 > 1.91**2
-        score += .19*_smooth(54., 5., np.maximum(west, east))
+        # Leave thin lines between the scattered remnants on a worked strip.
+        # The underlying soil and the cropped ends share one furrow phase.
+        phase = _ridges(x, y, west, east, way)[0]
+        score += .3*np.cos(TAU*phase)+.15*np.sin(phase*TAU*2.3)
     elif label == "Fallow":
         use = (arable > .918) & (cut < .03)
     else:

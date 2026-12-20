@@ -10,6 +10,14 @@ From just south of the West Row gate, look past the tiled oven towards the high 
 
 **Creative choices.** The climb, short contour treads, individual patches of chalk and the colours of the September regrowth are illustrative. They do not locate a documented medieval road, property line or specific crop in 1368. Later structures and plantation blocks on the measured plan are excluded.
 
+## Ground and planting
+
+A [half-metre mesh](../../../tools/blender/holding_fields.py) follows the steep bank. The [relief pass](../../../tools/blender/holding_dale_relief.py) uses the same climb and short contour lines as the material. The hollows are wider than the worn centres. The offsets taper to zero before the field boundary and the low meadow. The first comparison of the walking grids found changes between −16.3 and +16.9 cm, all at least 139 m from the village origin.
+
+The [late planting pass](../../../tools/blender/holding_dale_growth.py) adds 574 clumps of rush and sedge in the wet hollow and 936 of spent or rough grass on the bank. Six short runs on the cultivated crowns add 28 stooks of six or eight sheaves each. Cut stems follow the working strips and leave clearance around the stooks. The numbers, exact locations and state of the harvest are illustrative. The [woodland notes](dale.md) cover the choice of shrubs.
+
+The Village preparation step replays both planting passes. The [flora check](../../../tools/blender/holding_flora_check.py) compares the geometry and transforms with the packed file, checks the feet and tips in world coordinates and tests every vertex of the new stooks against the harvested area. The [dale check](../../../tools/blender/holding_dale_check.py) tests ground contact, crown clearance, routes and sight lines with all patch discs present.
+
 ## Ground map
 
 The default Village [export](../../../tools/blender/holding.py) includes `landscape` with `fields`. The [authoring code](../../../tools/blender/holding_landscape.py) writes one 2048² RGBA8 `.land` file alongside the ground pair. Its rectangle is 340 × 405 metres, starting at local coordinates (−20, −385). The first texel is at the southwest. Increasing X runs within a row. Increasing Y advances to the next row. The outside rim is neutral. Exported scene JSON stores `origin`, `extent` and `side` in `landscape`. A scene without that entry requires no extra file.

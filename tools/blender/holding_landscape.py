@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from holding_dale_relief import valley_axis, wear
 from holding_fields import _limits, _ridges
 from holding_ground import _filter
 import holding_railway
@@ -20,59 +21,16 @@ SIDE = 2048
 UNITY = 96
 
 
-def _line(t, points):
-    """Offset along a run with a tangent continuous through each station."""
-    s, d = np.asarray(points).T
-    p = np.linspace(s[0], s[-1], round(4*(s[-1]-s[0]))+1)
-    v = np.interp(p, s, d)
-    kernel = np.exp(-.5*(np.arange(-24, 25)/8.)**2)
-    centre = np.convolve(np.pad(v, 24, mode='edge'), kernel/kernel.sum(), mode='valid')
-    return np.interp(t, p, centre)
-
-
-def _wear(s, w, z, slope, drift, tuft, broken):
-    # An oblique climb from the valley floor. A short alternative line
-    # diverges where a convex lump interrupts the upper stretch.
-    approach = _line(s, ((-70, 236), (-56, 224), (-45, 217), (-29, 209),
-                         (-21, 209), (-9, 204), (5, 194), (19, 190),
-                         (28, 188), (41, 176), (56, 164), (75, 158), (89, 149)))
-    side = w-approach+.82*drift+.107*tuft+.081*broken
-    width = .68+.148*drift+.094*tuft
-    flank = side-_bell(s+13., 12.)*(3.7+.72*tuft)
-    tread = np.maximum(_bell(side, width), .72*_bell(flank, .67*width))
-    tread *= _smooth(-69., -53., s)*_smooth(91., 67., s)
-    tread *= .82+.20*broken+.13*tuft
-
-    # Short ledges in the steeper, unploughed turf. Positions follow
-    # elevations with local departures. Divide vertical separation by
-    # gradient to measure the width of each worn strip in plan.
-    step = np.zeros_like(w)
-    for left, right, level, rise, size in (
-            (-157., -81., -8.8, 2.15, .36), (-119., -49., -14.9, 1.1, .23),
-            (-102., 13., -10.7, -2.2, .4), (-79., -23., -8., -.5, .27),
-            (-67., 21., -6.1, -2.7, .32), (-9., 47., -15.8, 1.5, .27),
-            (11., 84., -13.2, 3.3, .41), (34., 75., -7.6, -2.3, .32)):
-        here = (s > left) & (s < right) & (slope > .11) & (w > 145.)
-        u = (s[here]-left)/(right-left)
-        cross = (z[here]-level-rise*u+.22*drift[here])/slope[here]+.18*tuft[here]
-        ends = _smooth(0., .16, np.minimum(u, 1.-u))
-        step[here] = np.maximum(step[here], ends*_bell(cross, size))
-    step *= _smooth(.11, .28, slope)*_smooth(145., 165., w)
-    step *= _smooth(-.61, .64, .37+.73*tuft+.51*broken+.32*drift)
-    return np.clip(np.maximum(tread, .76*step), 0., 1.)
-
-
 def _pasture(x, y, z, slope, hollow, tuft, broken, fleck):
     # Two axes approximately parallel and transverse to the valley.
     s, w = (x+y)*.70710678, (x-y)*.70710678
     drift = _noise(s/7.2, w/5.1, 124)
     shelves = _noise(s/4.7+.18*tuft, z/.56+w*.147+.28*drift, 134)
     fibre = _noise(s/1.52, w/.41+.34*drift, 131)
-    tread = _wear(s, w, z, slope, drift, tuft, broken)
+    tread = wear(s, w, z, slope, drift, tuft, broken)
     # A green, irregular toe and a narrower core of rank vegetation on
     # the lower ground. Do not cut a channel through the modern rail fill.
-    toe = _line(s, ((-175, 155), (-122, 141), (-91, 131), (-67, 127),
-                    (-35, 130), (10, 135), (50, 139), (76, 140), (126, 133)))
+    toe = valley_axis(s)
     damp = _smooth(-16., -21., z)*_smooth(.22, .04, slope)
     low = _bell(w-toe+2.1*drift+.74*tuft, 5.2+1.4*drift)*damp
     run = .34*drift+.43*shelves+.31*tuft+.17*broken-.24*hollow

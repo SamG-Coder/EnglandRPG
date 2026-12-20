@@ -21,6 +21,7 @@ import holding_rick
 import holding_routes
 from holding_dale_check import prior_barriers
 from holding_flora import PREFIX as FLORA
+from holding_dale_growth import PREFIX as DALE
 from holding_fields_check import _world
 from holding_ground import Ground
 from holding_local_growth import _lines
@@ -272,7 +273,7 @@ def main():
     if args.scene:
         data = json.loads(args.scene.read_bytes())
         boxes = data["site"]["barriers"]
-        table = {k: v for k, v in data["site"]["patches"].items() if not k.startswith(("Grazing | ", FLORA))}
+        table = {k: v for k, v in data["site"]["patches"].items() if not k.startswith(("Grazing | ", FLORA, DALE))}
         if args.match:
             reference = {k: v for k, v in data["site"]["patches"].items() if k.startswith("Grazing | ")}
             check(reference, "no exported grazing layer")
