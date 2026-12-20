@@ -7,7 +7,8 @@ Append --panels to either command to select the separate rapid key/fill
 experiment. Use prepare ROOT --depths for the four routes checked by
 check_fire_bounce.py. Prepare writes fresh routes and prints the native commands.
 It never launches the renderer. Verify reads reports, linear films and
-retained DLSS images. Use the same scene and route files for both steps.
+retained DLSS images. Pass verify ROOT --live NAME to check another live
+sequence under ROOT recorded against the same route and references.
 """
 import argparse
 from dataclasses import dataclass
@@ -88,10 +89,9 @@ def prepare(args):
         print(subprocess.list2cmdline(list(map(str, cmd))))
 
 
-def check_report(root, name, job, path, scene):
-    folder = root/name
-    h = report(folder)
-    archived = json.loads((root/(name + "-route.json")).read_bytes())
+def check_report(root, name, job, path, scene, route_name):
+    h = report(root/name)
+    archived = json.loads((root/(route_name + "-route.json")).read_bytes())
     require(archived == job.route and len(h["frames"]) == len(job.route), f"{name} route")
     require(Path(h["scene"]).resolve() == path.resolve()
             and all(h["as"][k] == scene[k] for k in ("vertices", "triangles")), f"{name} scene")
@@ -109,15 +109,15 @@ def check_report(root, name, job, path, scene):
     if not live:
         require(h["render_size"] == list(job.size), f"{name} reference raster")
     axes = camera_axes(scene)
-    for k, (frame, step) in enumerate(zip(h["frames"], job.route)):
-        want = dict(step, time=dict(step["time"], camera=0.), gain=None)
+    for k, (frame, pose) in enumerate(zip(h["frames"], job.route)):
+        want = dict(pose, time=dict(pose["time"], camera=0.), gain=None)
         require(frame["step"] == want and
                 np.allclose(np.asarray(frame["axes"])[:, :3], axes, atol=2.e-6, rtol=0.),
                 f"{name} pose {k}")
-        for lamp, power in zip(("light", "fill"), step["lamps"]):
+        for lamp, power in zip(("light", "fill"), pose["lamps"]):
             panel = np.array(scene[lamp], dtype=float)
             if lamp == "light":
-                panel[0] += step["time"]["light"] * np.asarray(scene["track"]["light_delta"])
+                panel[0] += pose["time"]["light"] * np.asarray(scene["track"]["light_delta"])
             panel[3] *= power
             require(np.allclose(np.asarray(frame[lamp])[:, :3], panel, atol=2.e-6, rtol=1.e-6),
                     f"{name} panel {lamp} at {k}")
@@ -182,6 +182,16 @@ def state(step):
     return (*step["lamps"], step["fire_power"])
 
 
+def tile_errors(error):
+    # Coherent flashes can be missed by a global average. Report signed
+    # mean Y error over 20x20 display pixels, with the top-left coordinate.
+    h, w = error.shape
+    means = error.reshape(h//20, 20, w//20, 20).mean(axis=(1, 3))
+    y, x = np.unravel_index(np.argmax(np.abs(means)), means.shape)
+    return dict(x=int(20*x), y=int(20*y), bias=float(means[y, x]),
+                p99_abs=float(np.percentile(np.abs(means), 99)))
+
+
 def live_checks(root, name, job, goals):
     rows = {}
     dark = (0, 0, 0)
@@ -192,8 +202,9 @@ def live_checks(root, name, job, goals):
         goal = goals[key]
         require(image.shape == goal.shape, f"{name} raster at {k}")
         delta = image-goal
+        error = delta @ Y
         row = dict(rgb_mae=float(np.abs(delta).mean()), bias=float(delta.mean()),
-                   peak=int(image.max()), sources=key)
+                   peak=int(image.max()), sources=key, tile=tile_errors(error))
         require((row["peak"] == 0) == (key == dark), f"{name} unexpected light at {k}")
         if key != old:
             # Signed projection measures the fraction of the old contrast
@@ -201,7 +212,7 @@ def live_checks(root, name, job, goals):
             contrast = (goals[old]-goal) @ Y
             mask = np.abs(contrast) > 20.
             d = contrast[mask].astype(float)
-            e = (delta @ Y)[mask].astype(float)
+            e = error[mask].astype(float)
             require(d.size > 0, f"{name} no reference contrast at {k}")
             row.update(changed=int(d.size), changed_mae=float(np.abs(e).mean()),
                        previous_fraction=float((e @ d)/(d @ d)))
@@ -209,6 +220,10 @@ def live_checks(root, name, job, goals):
             print(f"{k:3d} {key}  RGB MAE {row['rgb_mae']:.3f}  "
                   f"previous {row['previous_fraction']:+.2%}")
         rows[k] = row
+    k = max(rows, key=lambda i: abs(rows[i]["tile"]["bias"]))
+    worst = rows[k]["tile"]
+    print(f"Worst 20x20 tile at frame {k}, x={worst['x']} y={worst['y']}, "
+          f"display Y bias {worst['bias']:+.3f}")
     return rows
 
 
@@ -219,15 +234,17 @@ def verify(args):
     linear = ref if args.panels else "labRefFire"
     path = Path(report(args.root/ref)["scene"])
     scene = json.loads(path.read_bytes())
-    headers = {n: check_report(args.root, n, j, path, scene) for n, j in jobs.items()}
-    data = {"linear": linear_checks(args.root/linear, jobs[linear], args.panels)}
+    live = args.live or name
+    headers = {n: check_report(args.root, live if n == name else n, j, path, scene, n)
+               for n, j in jobs.items()}
+    data = {"replay": live, "linear": linear_checks(args.root/linear, jobs[linear], args.panels)}
     if linear != ref:
         film(args.root/ref, jobs[ref], 0)
     goals = {state(s): target(args.root/ref, k, headers[ref]["exposure"])
              for k, s in enumerate(jobs[ref].route)}
     if not args.panels:
         goals[(0, 0, 0)] = np.zeros_like(goals[(0, 0, 1)])
-    data["live"] = live_checks(args.root, name, jobs[name], goals)
+    data["live"] = live_checks(args.root, live, jobs[name], goals)
     if args.out:
         with args.out.open("x", encoding="utf8") as out:
             json.dump(data, out, indent=2, allow_nan=False)
@@ -241,6 +258,7 @@ def main():
     plan.add_argument("--scene", type=Path, default=Path("out/studio/room.json"))
     check = sub.add_parser("verify")
     check.add_argument("--out", type=Path)
+    check.add_argument("--live", help="alternative sequence name using the original route")
     for p in (plan, check):
         p.add_argument("root", type=Path)
         choice = p.add_mutually_exclusive_group()

@@ -21,6 +21,8 @@ layout(push_constant) uniform Pose {
     uint flags;
     float trunkShare;
     vec2 crownWave;
+    uint streamPrefix;
+    uint previousBase;
 } pose;
 
 const vec3 breeze=vec3(.96,-.28,0.);
@@ -129,16 +131,17 @@ void main() {
     Driver v=drivers[i];
     // Each global vertex occurs exactly once. Reuse the actual previous
     // pose during continuous motion, or evaluate it directly after a seek.
-    vec3 live=vertices[v.vertex].p.xyz;
+    uint liveID=v.vertex-pose.streamPrefix;
+    vec3 live=vertices[liveID].p.xyz;
     bool move=(pose.flags&1u)!=0u;
     vec3 n;
     vec3 p=move?positionAt(v,pose.t,pose.crownWave.x,n):live;
     vec3 oldN;
     vec3 last=pose.oldT==pose.t?p:
         ((pose.flags&2u)!=0u?live:positionAt(v,pose.oldT,pose.crownWave.y,oldN));
-    previousPosition[v.vertex]=vec4(last,1.);
+    previousPosition[v.vertex-pose.previousBase]=vec4(last,1.);
     if (move) {
-        vertices[v.vertex].p.xyz=p;
-        vertices[v.vertex].n.xyz=n;
+        vertices[liveID].p.xyz=p;
+        vertices[liveID].n.xyz=n;
     }
 }

@@ -4,6 +4,7 @@
 mod deform;
 mod mask;
 mod meadow;
+mod mesh_inputs;
 mod opacity;
 
 use crate::{
@@ -20,6 +21,8 @@ use ash::vk::{
 use bytemuck::{Pod, Zeroable};
 use deform::Deformer;
 use glam::{Mat3, Mat4, Vec4};
+use mesh_inputs::MeshInputs;
+pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use std::rc::Rc;
 
 const BUILD: Stage = Stage::ACCELERATION_STRUCTURE_BUILD_KHR;
@@ -248,22 +251,12 @@ fn rigid(m: Mat4) -> bool {
 }
 
 fn bottom_geometry(
-    vertices: &Buffer,
-    indices: &Buffer,
+    mesh: &MeshInputs,
     s: &Scene,
-    p: &Part,
+    part: usize,
 ) -> vk::AccelerationStructureGeometryKHR<'static> {
-    let tris = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
-        .vertex_format(vk::Format::R32G32B32_SFLOAT)
-        .vertex_data(vk::DeviceOrHostAddressConstKHR {
-            device_address: vertices.address(),
-        })
-        .vertex_stride(size_of::<Vertex>() as u64)
-        .max_vertex((s.vertices.len() - 1) as u32)
-        .index_type(vk::IndexType::UINT32)
-        .index_data(vk::DeviceOrHostAddressConstKHR {
-            device_address: indices.address() + u64::from(p.first) * 12,
-        });
+    let p = &s.parts[part];
+    let tris = mesh.triangles(part, p);
     // Avoid visiting every bark triangle in the alpha candidate loop.
     let cutout = s.maps.len() > 1
         && triangles(s, p).iter().any(|&id| {
@@ -283,6 +276,9 @@ fn bottom_geometry(
 
 #[derive(Default)]
 pub struct UploadOptions {
+    /// Immutable source vertices managed by the renderer's device cache.
+    /// Zero keeps the original single-slab layout.
+    pub stream_prefix: u32,
     pub micromap: u32,
     pub coverage: bool,
     /// Only temporal rendering samples the filtered ground and surface maps.
@@ -299,6 +295,8 @@ pub struct World {
     poses: Vec<Instance>,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
+    // Wind BLASes keep device addresses into this rebased index array.
+    _wind_indices: Option<Buffer>,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
@@ -373,7 +371,13 @@ impl World {
         self.top.raw
     }
 
-    /// Previous local positions by global vertex ID, for foliage hits only.
+    /// Global vertex corresponding to previous_positions()[0]. The live
+    /// vertex buffer can start earlier, even when streaming is disabled.
+    pub fn previous_base(&self) -> u32 {
+        self.deform.as_ref().map_or(0, |d| d.previous_base)
+    }
+
+    /// Previous local positions by global ID minus previous_base, for foliage only.
     /// A non-deforming scene binds the vertex buffer as an unused valid slot.
     pub fn previous_positions(&self) -> &Buffer {
         self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
@@ -388,8 +392,7 @@ impl World {
             cmd,
             uploads: Vec::new(),
         };
-        let vertices = stage.upload(&s.vertices, input | Usage::TRANSFER_SRC)?;
-        let indices = stage.upload(&s.indices, input)?;
+        let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix)?;
         let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
         let ground_tail = if options.filtered_maps && s.paired_ground() {
@@ -414,7 +417,7 @@ impl World {
             if stems.is_empty() { &empty } else { &stems[..] },
             Usage::empty(),
         )?;
-        let deform = Deformer::new(g, &mut stage, s, &vertices)?;
+        let deform = Deformer::new(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
         crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
@@ -440,7 +443,7 @@ impl World {
         let mut top_bytes = 0;
         let mut bottom = Vec::with_capacity(s.parts.len());
         let mut poses = Vec::with_capacity(s.parts.len());
-        for part in &s.parts {
+        for (index, part) in s.parts.iter().enumerate() {
             let moves = part.kind == Kind::Foliage;
             ensure!(
                 rigid(part.placement) && (moves || part.placement == Mat4::IDENTITY),
@@ -451,7 +454,7 @@ impl World {
                 g,
                 Level::BOTTOM_LEVEL,
                 Geometry {
-                    raw: bottom_geometry(&vertices, &indices, s, part),
+                    raw: bottom_geometry(&mesh, s, index),
                     mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
                 },
                 part.count,
@@ -567,6 +570,10 @@ impl World {
             "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
+            "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
+            "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
+            "previous_base":deform.as_ref().map_or(0, |d| d.previous_base),
+            "previous_position_bytes":deform.as_ref().map_or(0, |d| d.previous.size),
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
         Ok(Self {
@@ -579,8 +586,9 @@ impl World {
             stems,
             kinds,
             deform,
-            vertices,
-            indices,
+            _wind_indices: mesh.wind_indices,
+            vertices: mesh.vertices,
+            indices: mesh.indices,
             maps,
             ground_tail,
             surface_tail,

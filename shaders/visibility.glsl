@@ -8,6 +8,7 @@ layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
 layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
 uint corner(int tri,int k) {return indices[3*tri+k];}
+#include "vertex_pages.glsl"
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
 // Filter colour in linear space. Preserve alpha and all material data as-is.
 struct Footprint { uvec4 taps; vec2 f; uint stride; };
@@ -44,9 +45,9 @@ float coverageWeight(vec3 b,Vertex a,Vertex v,Vertex w) {
     return a.tex.w<0.?clamp(-1.-dot(b,vec3(a.tex.w,v.tex.w,w.tex.w)),0.,1.):0.;
 }
 bool covered(int tri,vec3 b) {
-    vec4 uv=verts[corner(tri,0)].tex;
+    vec4 uv=loadVertex(corner(tri,0)).tex;
     if(uv.z<0. || uv.w<=0. || uv.w>1.)return true;
-    uv.xy=b.x*uv.xy+b.y*verts[corner(tri,1)].tex.xy+b.z*verts[corner(tri,2)].tex.xy;
+    uv.xy=b.x*uv.xy+b.y*loadVertex(corner(tri,1)).tex.xy+b.z*loadVertex(corner(tri,2)).tex.xy;
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
@@ -126,7 +127,7 @@ bool occluded(vec3 p,vec3 wi,float r,Hit source) {
 // Pack in [1,2] so the float remains normal throughout half conversion.
 vec2 chart(Hit h,Vertex a) {
     if(a.tex.z<0. || a.tex.w>0.)return vec2(0.);
-    vec2 uv=h.b.x*a.tex.xy+h.b.y*verts[corner(h.tri,1)].tex.xy+h.b.z*verts[corner(h.tri,2)].tex.xy;
+    vec2 uv=h.b.x*a.tex.xy+h.b.y*loadVertex(corner(h.tri,1)).tex.xy+h.b.z*loadVertex(corner(h.tri,2)).tex.xy;
     return 1.+clamp(uv,0.,1.);
 }
 vec2 primaryChart(uint i) { return unpackHalf2x16(floatBitsToUint(albedo[i].w)); }

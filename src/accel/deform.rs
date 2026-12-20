@@ -6,7 +6,7 @@ use crate::{
     motion::Kind,
     scene::Scene,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use ash::{util::read_spv, vk};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -39,7 +39,10 @@ struct Pose {
     flags: u32,
     trunk_share: f32,
     crown_wave: [f32; 2],
+    stream_prefix: u32,
+    previous_base: u32,
 }
+const _: () = assert!(size_of::<Pose>() == 40);
 
 // Some TreeGen twig caps have edges only a few micrometres long. A single
 // ulp at crown height can be large relative to their lengths. Evaluate
@@ -237,6 +240,15 @@ fn drivers(s: &Scene) -> Result<Vec<Driver>> {
     Ok(out)
 }
 
+/// Drivers are emitted in global vertex order. Retain intervening gaps so
+/// one subtraction resolves any foliage corner, including after a seek.
+fn previous_span(rig: &[Driver], prefix: u32) -> Result<std::ops::Range<u32>> {
+    let first = rig.first().context("empty wind rig")?.vertex;
+    let last = rig.last().unwrap().vertex;
+    ensure!(first >= prefix, "moving vertex in immutable prefix");
+    Ok(first..last + 1)
+}
+
 #[test]
 fn noncontiguous_planting_keeps_global_ids_and_distinct_blades() -> Result<()> {
     use crate::{motion::Part, scene::Vertex};
@@ -265,6 +277,7 @@ fn noncontiguous_planting_keeps_global_ids_and_distinct_blades() -> Result<()> {
     }
     let rig = drivers(&scene)?;
     assert!(rig.iter().map(|v| v.vertex).eq([3, 4, 5, 9, 10, 11]));
+    assert_eq!(previous_span(&rig, 0)?, 3..12);
     assert!(
         rig[..3]
             .iter()
@@ -284,9 +297,27 @@ fn noncontiguous_planting_keeps_global_ids_and_distinct_blades() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn motion_history_uses_identical_offsets_with_or_without_streaming() -> Result<()> {
+    let rig = [2050, 2051, 3080].map(|vertex| Driver {
+        vertex,
+        ..Driver::zeroed()
+    });
+    for prefix in [0, 1024, 2048] {
+        let span = previous_span(&rig, prefix)?;
+        assert_eq!(span, 2050..3081);
+        assert!(rig.iter().map(|v| v.vertex - span.start).eq([0, 1, 1030]));
+    }
+    assert!(previous_span(&rig, 3072).is_err());
+    assert!(previous_span(&[], 0).is_err());
+    Ok(())
+}
+
 pub(super) struct Deformer {
     rig: Buffer,
     pub previous: Buffer,
+    pub previous_base: u32,
+    stream_prefix: u32,
     count: u32,
     height: f32,
     trunk_share: f32,
@@ -316,6 +347,7 @@ impl Deformer {
         stage: &mut Staging<'_>,
         s: &Scene,
         vertices: &Buffer,
+        stream_prefix: u32,
     ) -> Result<Option<Self>> {
         if !s.parts.iter().any(|part| part.kind == Kind::Foliage) {
             return Ok(None);
@@ -325,6 +357,7 @@ impl Deformer {
             "expected one wind word per vertex"
         );
         let data = drivers(s)?;
+        let history = previous_span(&data, stream_prefix)?;
         let height = data
             .iter()
             .map(|v| v.rest.z)
@@ -342,13 +375,15 @@ impl Deformer {
         let rig = stage.upload(&data, Usage::empty())?;
         let previous = Buffer::new(
             g,
-            s.vertices.len() as u64 * 16,
+            history.len() as u64 * 16,
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
         let mut out = Self {
             rig,
             previous,
+            previous_base: history.start,
+            stream_prefix,
             count,
             height,
             trunk_share,
@@ -464,6 +499,8 @@ impl Deformer {
                 0.29 + 0.68 * (1.72 * t + 0.06 * self.height).sin()
                     + 0.31 * (2.45 * t + 0.91 * self.height).sin()
             }),
+            stream_prefix: self.stream_prefix,
+            previous_base: self.previous_base,
         };
         unsafe {
             d.cmd_bind_pipeline(cmd, bind, self.pipe);

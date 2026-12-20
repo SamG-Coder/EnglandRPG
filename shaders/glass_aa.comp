@@ -16,10 +16,11 @@ vec3 residual(uint i,bool glass) {
 
 vec3 fragment(ivec2 xy,vec2 sub,Hit h,vec3 ray) {
     uint id=uint(h.objectID+1);
-    Vertex a=verts[corner(h.tri,0)];
+    Vertex a=loadVertex(corner(h.tri,0));
     if(a.tint.w>.5) {
-        return frame.mode.w!=7u && dot(ray,cross(frame.lightU.xyz,frame.lightV.xyz))<0.?
-            frame.emission.rgb:vec3(0.);
+        vec3 radiance;
+        if(frame.mode.w!=7u && panelHit(a.tint.w,ray,radiance))return radiance;
+        return vec3(0.);
     }
     bool glass=a.tex.z==-2.;
     uint key=0u;

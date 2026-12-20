@@ -127,16 +127,120 @@ fn sample(
 }
 
 fn check_previous(rig: &[Driver], current: &[Vertex], old: &[Vec4]) {
+    let first = rig.first().unwrap().vertex as usize;
+    assert_eq!(old.len(), rig.last().unwrap().vertex as usize + 1 - first);
     for v in rig {
         let i = v.vertex as usize;
         assert!(
             current[i]
                 .position
                 .truncate()
-                .abs_diff_eq(old[i].truncate(), 1e-5),
+                .abs_diff_eq(old[i - first].truncate(), 1e-5),
             "wrong previous position at vertex {i}"
         );
     }
+}
+
+/// Deliberately offset the wind origin from both the start of the slab and
+/// a block boundary. A fixed triangle still references a prefix vertex.
+fn shifted_elder() -> Result<Scene> {
+    let mut s = elder()?;
+    let corner = s
+        .parts
+        .iter()
+        .find(|p| p.kind == Kind::Static)
+        .unwrap()
+        .first as usize
+        * 3;
+    let fixed = s.vertices[s.indices[corner] as usize];
+    let pad = crate::accel::STREAM_BLOCK_VERTICES as usize + 7;
+    s.vertices.splice(..0, std::iter::repeat_n(fixed, pad));
+    s.wind.splice(..0, std::iter::repeat_n(0, pad));
+    for index in &mut s.indices {
+        *index += pad as u32;
+    }
+    s.indices[corner] = 0;
+    s.validate()?;
+    Ok(s)
+}
+
+#[test]
+fn shifted_elder_keeps_the_same_wind_history() -> Result<()> {
+    let scene = shifted_elder()?;
+    let rig = drivers(&scene)?;
+    let prefix = crate::accel::STREAM_BLOCK_VERTICES;
+    let history = super::previous_span(&rig, 0)?;
+    assert_eq!(super::previous_span(&rig, prefix)?, history);
+    assert_eq!(history.start as usize, World::stream_limit(&scene));
+    assert!(history.start > prefix && (history.end as usize) < scene.vertices.len());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Vulkan ray queries and synchronization validation"]
+fn split_wind_gpu() -> Result<()> {
+    let s = shifted_elder()?;
+    let rig = drivers(&s)?;
+    let prefix = crate::accel::STREAM_BLOCK_VERTICES;
+    let transforms = vec![Mat4::IDENTITY; s.parts.len()];
+    let g = Gpu::new(None, true, "")?;
+    let mut q = Queue::new(&g)?;
+    let mut full = World::upload(&g, &mut q, &s, UploadOptions::default())?;
+    let mut split = World::upload(
+        &g,
+        &mut q,
+        &s,
+        UploadOptions {
+            stream_prefix: prefix,
+            ..Default::default()
+        },
+    )?;
+    assert_eq!(full.previous_base(), split.previous_base());
+    assert_eq!(
+        full.previous_positions().size,
+        split.previous_positions().size
+    );
+    let base = full.previous_base();
+    let read = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
+    let global = read(&full.vertices)?;
+    let suffix = read(&split.vertices)?;
+    let past = read(full.previous_positions())?;
+    for (times, rebuild) in [
+        ([0., 0.], false),
+        ([0.72, 0.], false),
+        ([1.46, 0.72], false),
+        ([0.31, 1.13], true),
+    ] {
+        let (a, old_a) = sample(
+            &mut full,
+            &mut q,
+            &global,
+            &past,
+            &transforms,
+            times,
+            rebuild,
+        )?;
+        let (b, old_b) = sample(
+            &mut split,
+            &mut q,
+            &suffix,
+            &past,
+            &transforms,
+            times,
+            rebuild,
+        )?;
+        assert!(
+            bytemuck::cast_slice::<_, u8>(&a[prefix as usize..])
+                == bytemuck::cast_slice::<_, u8>(&b)
+        );
+        for v in &rig {
+            let i = (v.vertex - base) as usize;
+            assert_eq!(old_a[i], old_b[i]);
+        }
+    }
+    drop((global, suffix, past, full, split, q, g));
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
 }
 
 const DIRECTION: DVec3 = DVec3::new(0.96, -0.28, 0.);
@@ -281,16 +385,10 @@ fn wind_gpu() -> Result<()> {
     let mut q = Queue::new(&g)?;
     let mut world = World::upload(&g, &mut q, &s, UploadOptions::default())?;
     let transforms = vec![Mat4::IDENTITY; s.parts.len()];
-    let readback = |stride: u64| {
-        Buffer::new(
-            &g,
-            stride * s.vertices.len() as u64,
-            Usage::TRANSFER_DST,
-            true,
-        )
-    };
-    let vertices = readback(size_of::<Vertex>() as u64)?;
-    let previous = readback(16)?;
+    assert_eq!(world.previous_base(), rig.first().unwrap().vertex);
+    let readback = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
+    let vertices = readback(&world.vertices)?;
+    let previous = readback(world.previous_positions())?;
     let mut frame = |now, old, rebuild| {
         sample(
             &mut world,

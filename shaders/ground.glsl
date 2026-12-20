@@ -90,7 +90,7 @@ uint surfaceRecord(uint base) {
         uint head=uint(frame.daylight.z)+16u*((hash+i)&1023u);
         uint id=texels[head];
         if(id==0u)break;
-        if(id==base)return head;
+        if(id==base+1u)return head;
     }
     return 0u;
 }

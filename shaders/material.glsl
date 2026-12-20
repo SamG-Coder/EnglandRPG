@@ -144,7 +144,7 @@ Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
 }
 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
-    Vertex b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
+    Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
     mat3 rotation=mat3(objects[h.objectID].current);
     // Cofactors transform normals under the world-space slope of a
     // draped field clump. These transforms have positive determinants.
@@ -185,7 +185,7 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
             tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
         else if(eyeRay && groove && sheet && frame.daylight.z>0.)
             tile=leafAt(uv,d,h.t,du,dv,det);
-        else if(eyeRay && !groove && uv.z>0. && uv.w==0. && frame.daylight.z>0.)
+        else if(eyeRay && !groove && uv.w==0. && frame.daylight.z>0.)
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
         rho=min(vec3(1.),rho*tile.colour);

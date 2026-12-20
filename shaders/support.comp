@@ -67,7 +67,7 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
 
 vec3 coatAt(Hit h,vec3 ray,uint lane) {
     if(frame.mode.w==6u)return vec3(0.);
-    Vertex a=verts[corner(h.tri,0)];
+    Vertex a=loadVertex(corner(h.tri,0));
     if(a.tex.z==-2. || a.tint.w>.5)return vec3(0.);
     bool entering;
     float roughness;
@@ -98,7 +98,7 @@ vec3 coatAt(Hit h,vec3 ray,uint lane) {
     vec3 o=p+s.ng*EPS;
     Hit other;
     if(!trace(o,wi,10000.,false,other))return result;
-    Vertex b=verts[corner(other.tri,0)];
+    Vertex b=loadVertex(corner(other.tri,0));
     if(b.tint.w>.5) {
         if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),wi)<0.)
             result+=factor*frame.emission.rgb;
@@ -149,7 +149,7 @@ float probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal
 
 // A fragment either has no donor or needs its own direct connections.
 vec3 directAt(Hit h,vec3 dir,vec2 shift) {
-    Vertex a=verts[corner(h.tri,0)];
+    Vertex a=loadVertex(corner(h.tri,0));
     if(a.tex.z==-2.)return vec3(0.);
     bool entering;
     float roughness;
@@ -298,7 +298,7 @@ void main() {
                     if(trace(frame.eye.xyz,ray,10000.,false,h)) {
                         if((objects[h.objectID].flags.z&1u)!=0u) {
                             if(dot(cross(frame.lightU.xyz,frame.lightV.xyz),ray)<0.)light.x+=w;
-                        } else if(refine && k<pairs && (verts[corner(h.tri,0)].tex.w>0. ||
+                        } else if(refine && k<pairs && (loadVertex(corner(h.tri,0)).tex.w>0. ||
                                   (openLeaf && objects[h.objectID].flags.x!=0u))) {
                             leaf+=vec4(coatAt(h,ray,k),1.)*w;
                         } else if(openLeaf && objects[h.objectID].flags.x==0u) {

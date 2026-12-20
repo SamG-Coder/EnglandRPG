@@ -17,8 +17,10 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[48]; // 24 pairs, see site::WINDOW_WORDS. Center xyz, half-height then half-edge xy, 1/length, full area
     uvec4 legend;     // displayed pixel width, height, top row, opacity
-    vec4 weather;     // fire time, angular cloud phase (-1 for full), direct shadow travel
+    vec4 weather;     // fire time, cloud phase, direct shadow travel, identical camera
     vec4 fillCenter, fillU, fillV, fillEmission;
+    uvec4 streaming;    // streamed vertex prefix, sky probes, first old position, count probes
+    uvec4 pageAddresses; // two device pointers (low, high) for page table and feedback
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -63,6 +65,16 @@ layout(std430,set=0,binding=10) readonly buffer Transforms { Transform objects[]
 // A front-facing hit on a static matte can face entirely away from
 // the light. Its optical record carries no reflection or leaf data.
 const uint BELOW_PANEL=0xffffffffu;
+
+// Vertex tint.w selects the emitting rectangle. Keep geometric coverage
+// even when the selected panel is switched off.
+bool panelHit(float tag,vec3 ray,out vec3 radiance) {
+    bool fill=tag>1.5;
+    vec3 normal=fill?cross(frame.fillU.xyz,frame.fillV.xyz):
+                     cross(frame.lightU.xyz,frame.lightV.xyz);
+    radiance=fill?frame.fillEmission.rgb:frame.emission.rgb;
+    return dot(ray,normal)<0.;
+}
 
 // Maximum signed height of a point on the rectangle above this triangle.
 // Only valid for opaque receivers. Keep grazing cases on the sampled path.

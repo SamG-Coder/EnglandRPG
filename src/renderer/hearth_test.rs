@@ -26,8 +26,20 @@ fn readback(r: &mut Renderer) -> Result<Vec<[u32; 4]>> {
     read_field(&r.g, &mut r.q, &r.fire_field)
 }
 
+fn check_paused(previous: &[[u32; 4]], current: &[[u32; 4]]) {
+    let words = FIRE_WORDS as usize;
+    assert_eq!(previous.len(), current.len());
+    for (before, after) in previous
+        .chunks_exact(words)
+        .zip(current.chunks_exact(words))
+    {
+        assert!(before[..TABLE] == after[..TABLE], "flame volume changed");
+        assert!(before[TABLE..] != after[TABLE..], "stale light samples");
+    }
+}
+
 fn positive_half(x: u32) -> f64 {
-    let raw = super::object_number(x);
+    let raw = x & 0xffff;
     assert!(raw < 0x7c00, "negative or non-finite channel");
     let e = raw >> 10;
     let f = (raw & 1023) as f64;
@@ -37,6 +49,12 @@ fn positive_half(x: u32) -> f64 {
         (1. + f / 1024.) * 2_f64.powi(e as i32 - 15)
     }
 }
+#[test]
+fn half_channels_are_independent_of_the_upper_word() {
+    assert_eq!(positive_half(0x3400_3c00), 1.);
+    assert_eq!(positive_half(0x3c00_0000), 0.);
+}
+
 fn flux(v: [u32; 4]) -> DVec3 {
     DVec3::new(
         positive_half(v[0]),
@@ -157,15 +175,47 @@ fn check_village_hearth_volume() -> Result<()> {
         }
         if t == 0. {
             if let Some(old) = &paused {
-                assert!(data[..TABLE] == **old, "pausing changed the emitted field");
+                check_paused(old, &data);
             }
-            paused = Some(data[..TABLE].to_vec());
+            paused = Some(data);
         }
     }
     assert!(different);
+    let paused = paused.unwrap();
+    let mut pose = scene.pose(Time::default())?;
+    pose.fire = 0.;
+    pose.fire_power = 0.25;
+    renderer.set_pose(pose.clone());
+    renderer.render(1, true, None)?;
+    let dim = readback(&mut renderer)?;
+    check_paused(&paused, &dim);
+    pose.fire_power = 1.;
+    renderer.set_pose(pose.clone());
+    renderer.render(1, true, None)?;
+    check_paused(&dim, &readback(&mut renderer)?);
+    let power = renderer.settings.power;
     renderer.settings.power = 0.;
     renderer.render(1, true, None)?;
     assert!(readback(&mut renderer)?.iter().all(|rec| *rec == [0; 4]));
+    renderer.settings.power = power;
+    pose.fire = 0.17;
+    pose.fire_power = 0.;
+    renderer.set_pose(pose.clone());
+    renderer.render(1, true, None)?;
+    assert!(readback(&mut renderer)?.iter().all(|rec| *rec == [0; 4]));
+    pose.fire = 0.;
+    pose.fire_power = 1.;
+    renderer.set_pose(pose);
+    renderer.render(1, true, None)?;
+    let relit = readback(&mut renderer)?;
+    check_paused(&paused, &relit);
+    for (source, field) in renderer
+        .fires
+        .iter()
+        .zip(relit.chunks_exact(FIRE_WORDS as usize))
+    {
+        check_field(field, *source);
+    }
     drop(renderer);
     drop(gpu);
     assert_eq!(crate::gpu::validation_errors(), 0);

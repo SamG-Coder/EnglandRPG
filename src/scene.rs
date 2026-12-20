@@ -413,12 +413,8 @@ impl Scene {
     // material manifest. Look at the same record the rays actually hit.
     // Scene validation has already checked both headers and all indices.
     pub fn paired_ground(&self) -> bool {
-        self.site.is_some()
-            && self.maps.starts_with(&[2048, 2048])
+        self.maps.starts_with(&[2048, 2048])
             && self.parts.iter().any(|p| {
-                if p.kind != Kind::Static || !p.name.starts_with("Ground |") {
-                    return false;
-                }
                 let v = self.vertices[self.indices[p.first as usize * 3] as usize];
                 v.uv.z == 0. && v.uv.w < 0.
             })

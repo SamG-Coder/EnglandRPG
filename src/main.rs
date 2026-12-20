@@ -45,7 +45,9 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
+  --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
+  --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --dlss quality    DLSS 4.5 Super Resolution, preset M (required for play)
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -136,6 +138,8 @@ impl Options {
                 uniform: false,
                 nee: 1,
                 coverage: 4,
+                sky_coverage: 0,
+                mesh_cache_mib: 0,
                 bounce_nee: 1,
                 temporal: false,
                 debug_view: 0,
@@ -144,6 +148,7 @@ impl Options {
         let mut view = false;
         let mut smoke_frames = None;
         let mut wind = None;
+        let mut sky_coverage = None;
         let mut specified = false;
         while let Some(name) = args.next() {
             let mut next = || {
@@ -244,6 +249,14 @@ impl Options {
                 "--uniform" => s.settings.uniform = true,
                 "--nee" => s.settings.nee = next()?.parse()?,
                 "--coverage" => s.settings.coverage = next()?.parse()?,
+                "--sky-coverage" => sky_coverage = Some(next()?.parse()?),
+                "--mesh-cache-mib" => {
+                    s.settings.mesh_cache_mib = next()?.parse()?;
+                    ensure!(
+                        s.settings.mesh_cache_mib <= 2048,
+                        "expected 0..2048 MiB for the vertex cache"
+                    );
+                }
                 "--bounce-nee" => s.settings.bounce_nee = next()?.parse()?,
                 "--adapter" => s.adapter = next()?,
                 "--exposure" => s.settings.exposure = next()?.parse()?,
@@ -336,6 +349,7 @@ impl Options {
                     s.sequence.record,
                     replay::Record::Movie | replay::Record::Timing | replay::Record::Counters
                 ));
+        s.settings.sky_coverage = sky_coverage.unwrap_or(if presented { 8 } else { 0 });
         if presented {
             s.settings.temporal = true;
             s.settings.dlss = dlss::Mode::Quality;
@@ -376,6 +390,8 @@ impl Options {
                 && s.settings.micromap.is_none_or(|level| level <= 6)
                 && matches!(s.settings.nee, 1 | 2 | 4 | 8 | 16 | 32)
                 && matches!(s.settings.coverage, 0 | 2 | 4 | 8 | 16)
+                && (s.settings.sky_coverage == 0
+                    || (presented && matches!(s.settings.sky_coverage, 4 | 8)))
                 && matches!(s.settings.bounce_nee, 1 | 2 | 4 | 8)
                 && (1..=8).contains(&s.batch)
                 && (1..=65536).contains(&s.samples)
@@ -699,8 +715,27 @@ mod tests {
         ] {
             let o = parse(arg).unwrap();
             assert_eq!(o.settings.dlss, Mode::Quality, "{arg}");
+            assert_eq!(o.settings.sky_coverage, 8);
             assert!(o.settings.temporal);
         }
+        assert_eq!(
+            parse("v --sky-coverage 0").unwrap().settings.sky_coverage,
+            0
+        );
+        assert_eq!(
+            parse("v --sky-coverage 4").unwrap().settings.sky_coverage,
+            4
+        );
+        assert!(parse("v --sky-coverage 7").is_err());
+        assert!(parse("v --sky-coverage 4 --sequence d --record reference").is_err());
+        assert!(parse("v --mesh-cache-mib 2049").is_err());
+        assert_eq!(
+            parse("v --mesh-cache-mib 512")
+                .unwrap()
+                .settings
+                .mesh_cache_mib,
+            512
+        );
         for mode in ["off", "auto", "dlaa", "balanced", "performance"] {
             assert!(parse(&format!("v --dlss quality --dlss {mode}")).is_err());
         }
@@ -713,6 +748,7 @@ mod tests {
             "v --sequence d --record reference",
         ] {
             assert_eq!(parse(arg).unwrap().settings.dlss, Mode::Reference);
+            assert_eq!(parse(arg).unwrap().settings.sky_coverage, 0);
         }
         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
     }

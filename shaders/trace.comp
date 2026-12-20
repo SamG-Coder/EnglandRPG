@@ -70,13 +70,14 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
 vec3 previousWorld(Hit h) {
     vec3 local;
     if(objects[h.objectID].flags.x!=0u) {
-        local=h.b.x*oldPositions[corner(h.tri,0)].xyz
-             +h.b.y*oldPositions[corner(h.tri,1)].xyz
-             +h.b.z*oldPositions[corner(h.tri,2)].xyz;
+        uint base=frame.streaming.z;
+        local=h.b.x*oldPositions[corner(h.tri,0)-base].xyz
+             +h.b.y*oldPositions[corner(h.tri,1)-base].xyz
+             +h.b.z*oldPositions[corner(h.tri,2)-base].xyz;
     } else {
-        local=h.b.x*verts[corner(h.tri,0)].p.xyz
-             +h.b.y*verts[corner(h.tri,1)].p.xyz
-             +h.b.z*verts[corner(h.tri,2)].p.xyz;
+        local=h.b.x*loadVertex(corner(h.tri,0)).p.xyz
+             +h.b.y*loadVertex(corner(h.tri,1)).p.xyz
+             +h.b.z*loadVertex(corner(h.tri,2)).p.xyz;
     }
     return (objects[h.objectID].previous*vec4(local,1.)).xyz;
 }
@@ -84,7 +85,7 @@ vec3 previousWorld(Hit h) {
 vec2 previousMotion(uint i, vec3 ray) {
     float z=dot(ray,frame.oldForward.xyz);
     vec2 p=vec2(i%frame.film.x,i/frame.film.x);
-    vec2 motion=vec2(-16384.);
+    precise vec2 motion=vec2(-16384.);
     if(z>EPS) {
         vec2 clip=vec2(dot(ray,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
                       -dot(ray,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/z;
@@ -127,14 +128,22 @@ uvec4 reflectedGuide(uint i,Hit h,vec3 pos,vec3 n,vec3 d,vec3 old,float roughnes
                  floatBitsToUint(other.t),floatBitsToUint(radius));
 }
 void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,float spec,uint flags) {
-    vec3 old=previousWorld(h);
-    vec3 ray=old-frame.oldEye.xyz;
-    vec2 motion=previousMotion(i,ray);
+    // Static hits already contain a camera-relative position. Rebuilding
+    // the world point from vertices and subtracting a kilometre-sized eye
+    // loses the subpixel displacement needed by reprojection and SR.
+    uvec4 instance=objects[h.objectID].flags;
+    bool mobile=((instance.z|instance.w)&1u)!=0u;
+    bool deforms=(instance.x!=0u || (instance.y&0x80000000u)!=0u) && frame.change.w>0.;
+    bool fixedHit=!mobile && !deforms;
+    bool held=fixedHit && frame.weather.w!=0.;
+    vec3 old=fixedHit?worldPos:previousWorld(h);
+    precise vec3 ray=fixedHit?(frame.eye.xyz-frame.oldEye.xyz)+h.t*d:old-frame.oldEye.xyz;
+    vec2 motion=held?frame.jitter.xy-frame.jitter.zw:previousMotion(i,ray);
     if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
         reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
-    if((objects[h.objectID].flags.w&1u)!=0u)flags|=RIGID;
+    if((instance.w&1u)!=0u)flags|=RIGID;
     uint tag=objectTag(uint(h.objectID+1))|flags;
-    hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(length(ray)),tag,
+    hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(held?h.t:length(ray)),tag,
         packHalf2x16(vec2(roughness,spec)));
 }
 
@@ -160,23 +169,45 @@ float branchOffset;
 #define FIRE_CONNECTION
 #include "hearth.glsl"
 #include "apertures.glsl"
-// A narrow proposal about the solar direction after refraction at a flat
-// interface. The actual path must still intersect the moving wave normal,
-// transmit, clear the bank, and meet the finite source. This proposal adds
-// no irradiance and retains support for skylight through the BSDF.
-const float WATER_SPREAD=.00035; // 1-cos(half angle)
+// Concentrate samples near the sun refracted through a level interface.
+// The tail covers connections through steeper wave slopes. Actual hits
+// still determine visibility and transmission through the moving surface.
+// For a=1-cos(theta), integrate
+// p(a) over dOmega=2*pi*da to obtain F(a)=a*(1+c/2)/(a+c), F(2)=1.
+const float WATER_SPREAD=.00115;
+vec3 waterAxis(vec3 v) {
+    float m=dot(v,v);
+    return m>1.e-12?v*inversesqrt(m):vec3(0.,0.,1.);
+}
+float waterWidth(vec3 axis) {
+    // Snell's normal coefficient cos(t)-eta*cos(i) grows at grazing sun.
+    // Nominal water IOR shapes the guide only. Actual transport uses the
+    // hit material and the resolved moving interface.
+    const float eta=1./1.333;
+    float ct=clamp(abs(axis.z),sqrt(1.-eta*eta),1.);
+    float tilt=ct-sqrt(max(0.,ct*ct-(1.-eta*eta)));
+    return WATER_SPREAD*tilt*tilt;
+}
 vec3 waterProposal(vec3 axis,vec2 u) {
-    float z=1.-u.x*WATER_SPREAD;
-    vec2 radial=sqrt(max(0.,1.-z*z))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
-    return normalize(basis(axis)*vec3(radial,z));
+    axis=waterAxis(axis);
+    float c=waterWidth(axis);
+    float a=min(2.,c*u.x/((1.-u.x)+.5*c));
+    vec2 radial=sqrt(max(0.,a*(2.-a)))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
+    return normalize(basis(axis)*vec3(radial,1.-a));
 }
 float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
-    float p=dot(axis,d)>=1.-WATER_SPREAD?1./(2.*PI*WATER_SPREAD):0.;
+    if(rate<=0.)return bsdf;
+    axis=waterAxis(axis);
+    float c=waterWidth(axis);
+    vec3 delta=d-axis;
+    float a=.5*dot(delta,delta);
+    float p=c*(1.+.5*c)/(2.*PI*(a+c)*(a+c));
     return mix(bsdf,p,rate);
 }
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
-vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec4 flame){
+vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec4 flame){
+    bool initial=liveCamera || frame.film.z+sampleIndex==0u;
     flame=vec4(0.,0.,0.,1.);
     vec3 L=vec3(0),weight=vec3(1);
     vec3 share=vec3(0.);
@@ -230,14 +261,20 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         if(!liveCamera && level==0u)firstRange=h.t;
         if(!liveCamera && level==0 && frame.climate.y>0.)flame=fireSight(o,d,h.t);
         if(level==1)highlight.w=h.t;
-        Vertex a=verts[corner(h.tri,0)];
+        // Collect demand once per submission, including later reference
+        // batches. Only the first batch initializes the persistent guides.
+        if(frame.streaming.x!=0u && sampleIndex==0u) {
+            uint sampleKey=scramble(i^(frame.mode.z*0x9e3779b9u));
+            if((sampleKey&(level==0u?15u:127u))==0u)requestBlocks(h.tri);
+        }
+        Vertex a=loadVertex(corner(h.tri,0));
         bool entering;
         float roughness;
         Surface s=materialAt(h,a,d,liveCamera && level==0u,entering,roughness);
         vec3 n=s.n,ng=s.ng,rho=s.rho,m=s.m;
         bool glass=hasGlass && isInterface(a);
         bool inside=glass && !entering && nesting==0;
-        if(hasGlass && nesting>0)weight*=exp(-verts[media[nesting-1]].tint.xyz*h.t);
+        if(hasGlass && nesting>0)weight*=exp(-loadVertex(media[nesting-1]).tint.xyz*h.t);
         else if(inside)weight*=exp(-rho*h.t);
         if(level==0 && branch==0u) {
             // Preserve mapped normals for transport. Over an indoor
@@ -294,8 +331,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         }
         if(glass) {
             if(level==0)share=vec3(1.);
-            float fromIOR=nesting>0?verts[media[nesting-1]].tex.w:(inside?a.tex.w:1.);
-            float toIOR=entering?a.tex.w:(nesting>1?verts[media[nesting-2]].tex.w:1.);
+            float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:1.);
+            float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:1.);
             float eta=fromIOR/toIOR;
             bool transmitted;
             // The open reach has a single, visible interface. Following
@@ -364,10 +401,10 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         ReturnGuide g=returnGuide(pos,ng,s.transmit==0.,ln,axisU,axisV,guideRate);
         Openings openings=Openings(0.,0.);
         vec3 bentSun=vec3(0.);
-        bool inPool=hasGlass && nesting>0 && isPond(verts[media[max(0,nesting-1)]]);
+        bool inPool=hasGlass && nesting>0 && isPond(loadVertex(media[max(0,nesting-1)]));
         if(inPool && level+2u<frame.config.x) {
             bentSun=-refract(normalize((outdoors?vec3(0.):pos)-frame.lightCenter.xyz),vec3(0.,0.,1.),
-                             1./verts[media[nesting-1]].tex.w);
+                             1./loadVertex(media[nesting-1]).tex.w);
             if(dot(ng,bentSun)>0.)openings.rate=.39;
         } else if(!inPool && !last && frame.climate.w>0. && level<3 && s.transmit==0.)
             openings=windowGuide(pos,ng,level==0?.55:.38);
@@ -434,7 +471,7 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
                            windowDensity(pos,ng,openings,wi,(1.-g.rate)*pdf);
                 vec3 source=outdoors?solarRadiance(pos):(fill?frame.fillEmission.xyz:frame.emission.xyz);
                 vec3 direct=weight*f*source*((last?1.:mis(p,pdf))/p);
-                if(hasGlass && nesting>0)direct*=exp(-verts[media[nesting-1]].tint.xyz*r);
+                if(hasGlass && nesting>0)direct*=exp(-loadVertex(media[nesting-1]).tint.xyz*r);
                 L+=direct;
                 vec3 coating=level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share;
                 highlight.rgb+=direct*coating;
@@ -528,7 +565,7 @@ void main(){
         vec4 highlight;
         float visible;
         vec4 flame;
-        vec3 l=radiance(i,liveCamera || frame.film.z+s==0u,frame.eye.xyz,d,highlight,visible,flame);
+        vec3 l=radiance(i,s,frame.eye.xyz,d,highlight,visible,flame);
         l=l*flame.a+flame.rgb;
         sum+=vec4(l,sq(luma(l)));
         if(liveCamera){

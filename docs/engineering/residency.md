@@ -1,0 +1,62 @@
+# Visibility, memory and motion
+
+The aim is to keep the same surfaces available to every ray at any viewing distance. The placement layer instances full TreeGen prototypes. MeshMerge groups compatible mesh ranges for I/O. An optional GPU cache controls where a ray reads **immutable vertex attributes**. These choices are independent.
+
+## What stays resident
+
+All acceleration structures, indices, wind inputs and animated positions stay on the device. Primary, shadow, glass, hearth and later bounce queries traverse the same instance set. No visibility or distance test removes an object from the scene. The static source prefix is split into complete 64 KiB blocks of 1,024 vertices. Each logical block address resolves to a coherent host record or a byte-identical copy in device memory. The final partial block stays in the live buffer. This makes a miss a bandwidth cost.
+
+Use `--mesh-cache-mib 512` to cap the immutable attribute cache at 512 MiB. Zero, the default, keeps all vertices on the device. If all complete blocks already fit the renderer uses the direct path. The budget does not include acceleration structures, the live suffix, the complete host copy, maps or image buffers. The source is still loaded at startup. Disk paging during game play and eviction of acceleration structures are outside this implementation.
+
+The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (4 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
+
+## Reproduce the storage comparison
+
+Use a prepared village and the same planting file across all runs. Generate the route as in the [studio guide](studio.md). Choose fresh output directories. Run separate timing passes with `--record timing` to exclude image capture overhead.
+
+~~~powershell
+$exe = './out/EnglandRPG.exe'
+$scene = 'out/holding/village.json'
+& $exe $scene --mesh-merge out/pages-test
+$run = @($scene, '--mesh-stream', 'out/pages-test', '--plantings', 'out/forest/forest15000.json',
+         '--route', 'out/forest/proof.json', '--dlss', 'quality', '--temporal', '--validate',
+         '--width', '1600', '--height', '900', '--warmup', '24', '--depth', '8',
+         '--nee', '2', '--bounce-nee', '1', '--exposure', '0.95', '--filmic',
+         '--micromap', 'auto', '--leaf-normals', 'surface', '--sky-coverage', '8',
+         '--record', 'movie', '--keyframes', '63,127,191,255,319,383,447,511,575,639')
+& $exe @run --sequence out/resident
+& $exe @run --sequence out/cache --mesh-cache-mib 512
+& $exe @run --sequence out/repeat
+python -B tools/studio/check_residency.py out/resident out/cache --out out/comparison.json
+python -B tools/studio/check_residency.py out/resident out/repeat --repeat --out out/repeat.json
+~~~
+
+The checker compares retained data exactly and reports the first difference. A mismatch exits nonzero. Movie captures contain only the final display, so no path count conclusion follows from those captures. Use separate analysis passes to inspect the linear planes and ray totals. Keep the dimensions, warmup, seed, depth, coverage, layer, route and validation state matched.
+
+## Baseline results
+
+Measured on a GeForce RTX 5080, the original 30-view village pack with 15,000 extra plantings contained 568 bottom-level structures, 88,898 instances, 37,828,994 distinct triangles and 2,806,802,442 triangles counting placements. In an omission test one oak blocked all 61 sampled solar rays to a patch of ground. When the camera faced away, removing the tree raised mean display luminance there from 44.11 to 78.96. Three unrelated areas were unchanged.
+
+The 640-frame replay with 24 warmup frames used 21,075 static blocks. The 512 MiB configuration had 8,192 slots and replaced 2,172 blocks. Resident vertex payload fell from 1,596,640,752 to 791,535,464 bytes, saving about 768 MiB. The allocation report separately tracks host backing, peak buffers and driver usage.
+
+| Comparison | Evidence | Exact match |
+|---|---|---|
+| Room under cache pressure | 40 frames, 82,944,000 display bytes and 83 evictions | Yes |
+| Forest, 960 × 540 analysis | Ten retained frames. Raw, hit, guide and display matched. The filtered buffer differed in 93 channels by at most 7.45 × 10⁻⁹. | No |
+| Forest, 1600 × 900 DLSS 4.5 Quality | Nine of ten retained images matched. At frame 383 mean absolute RGB difference was 0.1105 display levels and the maximum was 41. | No |
+| Same forest, direct storage twice | The same frame differed. Mean absolute RGB difference was 0.1102 levels and the maximum was 38. | No |
+
+The repeat is important. The outlier occurs even with an unchanged memory layout. Keep the cache opt-in until the source of the mismatch and the bandwidth tradeoff are better characterized.
+
+## Wind and bright sky
+
+Run `python -B tools/studio/forest_motion.py --scene out/holding/village.json --plantings out/forest/forest15000.json --exe out/EnglandRPG.exe`. The script prints matched capture and scoring commands. Use a single species at a time to limit temporary files. Each replay moves the leaves for 240 frames, then holds the same pose for 240 frames. Two independently seeded reference films and a projected canopy mask separate real motion from image instability. The mask is checked at both 8 × 8 and 16 × 16 samples per pixel.
+
+`--sky-coverage 8` is the default for presentation. It takes fixed, centred visibility probes only near high-contrast foliage against the sky. A non-foliage obstruction cancels the correction. This pass follows reconstruction and cannot feed back into transport, motion or history. Linear references omit it. Use `--sky-coverage 0` for a presentation control.
+
+| Canopy | Static edge RMS | Fast motion RMS | Held fluctuation RMS | Median display overhead |
+|---|---:|---:|---:|---:|
+| Thorn, 0 → 8 probes | 28.861 → 21.255 | 16.511 → 14.517 | 2.313 → 1.687 | 0.246 ms |
+| Oak, 0 → 8 probes | 41.903 → 29.579 | 26.765 → 23.181 | 4.086 → 2.886 | 0.371 ms |
+
+Values are display luminance levels at 1600 × 900 with Quality input 1067 × 600 and validation on. The edge and fast-motion columns use the split-reference noise correction. Held fluctuation measures stability alone. The sky pass has a measurable cost on canopy-heavy views and does not address noise on opaque walls.

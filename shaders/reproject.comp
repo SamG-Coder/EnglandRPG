@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "reconstruction.glsl"
+#include "fire_grid.glsl"
 
 vec4 measured(vec3 rgb) {
     float y=luma(rgb);
@@ -159,6 +160,37 @@ void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
     float facing=wood?barkFacing(guide[i].xyz):1.;
     indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/(demod(i)*facing));
 }
+
+// Allow for a return supported by source power alone when neighbours
+// and history are both dark. A bright, narrow panel can subtend a tiny
+// solid angle. Retain eight stops of headroom for paths that pass closer
+// to the source than the primary receiver does.
+const float PANEL_ALLOWANCE=.013;
+float panelAllowance(vec3 p,vec3 center,vec3 u,vec3 v,float emission) {
+    if(emission<=0.)return 0.;
+    vec3 d=center-p;
+    float solidAngle=4.*length(cross(u,v))/max(dot(d,d),1.e-8);
+    return emission*clamp(solidAngle,PANEL_ALLOWANCE/256.,PANEL_ALLOWANCE);
+}
+
+// The final CDF entry sums the luminous gas importance across the volume.
+// Its cell integral gives a conservative incident scale for the warm
+// spectrum. Bound the inverse-square estimate inside the source volume.
+// This changes only the outlier threshold. No radiance is added.
+float volumeAllowance(vec3 p) {
+    const float volume=FIRE_DX.x*FIRE_DX.y*FIRE_DX.z;
+    const vec3 halfExtent=.5*(FIRE_MAX-FIRE_MIN);
+    float allowance=0.;
+    for(uint j=0u;j<uint(frame.climate.y);j++) {
+        vec4 fire=frame.fires[j];
+        if(fire.w<=0.)continue;
+        vec3 d=fire.xyz-p;
+        float mass=uintBitsToFloat(furnace[j*FIRE_WORDS+FIRE_TABLE-1u].z);
+        allowance+=mass*fire.w/max(dot(d,d),dot(halfExtent,halfExtent));
+    }
+    return allowance*(volume/3.14159265);
+}
+
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
@@ -249,8 +281,9 @@ void main() {
         vec2 here=vec2(luma(diff.rgb),luma(spec.rgb));
         vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/(support-1.));
         vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
-        vec2 ceiling=max(luma(frame.emission.rgb),luma(frame.fillEmission.rgb))*vec2(.013,.003)
-                    +max(other,recent)*vec2(26.,26.);
+        float key=luma(frame.emission.rgb),fill=luma(frame.fillEmission.rgb);
+        vec2 local=26.*max(other,recent);
+        vec2 ceiling=max(key,fill)*vec2(PANEL_ALLOWANCE,.003)+local;
         if(interior) {
             // The sun's radiance exceeds the scattered light inside a
             // shuttered house by orders of magnitude. Use incident power
@@ -260,6 +293,17 @@ void main() {
             float adapt=exp2(-min(frame.climate.z,6.));
             vec2 floorY=vec2(.23,.031)*sqrt(adapt)+vec2(.014,.0015);
             ceiling=min(ceiling,power*floorY+max(other,recent)*vec2(13.,11.));
+        } else if(frame.daylight.w==0. && !leaf && material.x>.42 && material.y<.1 &&
+                  here.x>local.x) {
+            // Only the unsupported matte residual needs this work. Leave
+            // direct shadows, glossy estimates and tracked returns alone.
+            vec2 uv=(vec2(pixel)+frame.jitter.xy)*2./vec2(frame.film.xy)-1.;
+            vec3 p=frame.eye.xyz+g.w*normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+            float a0=panelAllowance(p,frame.lightCenter.xyz,frame.lightU.xyz,frame.lightV.xyz,key);
+            float a1=panelAllowance(p,frame.fillCenter.xyz,frame.fillU.xyz,frame.fillV.xyz,fill);
+            ceiling.x=local.x+max(a0,a1);
+            if(frame.climate.y>0. && here.x>ceiling.x)
+                ceiling.x+=volumeAllowance(p);
         }
         vec2 ratio=min(vec2(1.),ceiling/max(here,vec2(1.e-12)));
         diff*=vec4(vec3(ratio.x),ratio.x*ratio.x);
@@ -295,6 +339,9 @@ void main() {
         float reactive=smoothstep(1.,2.4,abs(nx.x-a.direct.x)/directTolerance);
         directAge=mix(directAge,min(1.5,directAge),reactive);
     }
+    // Sparse support at a rigid silhouette often mixes two distinct
+    // normal fields. Limit old direct light while keeping broad surfaces.
+    if((hit.z&RIGID)!=0u && support<9.)directAge=min(directAge,3.);
     diff=mix(a.diffuse,diff,1./count.x);
     spec=mix(a.specular,spec,1./count.y);
     direct=mix(a.direct.xy,direct,1./directAge);

@@ -169,6 +169,8 @@ fn room_material_gpu() -> Result<()> {
         uniform: true,
         nee: 1,
         coverage: 0,
+        sky_coverage: 0,
+        mesh_cache_mib: 0,
         bounce_nee: 1,
         temporal: false,
         debug_view: 0,

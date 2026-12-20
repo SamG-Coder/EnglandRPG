@@ -4,9 +4,8 @@ uvec4 rays;
 
 // Exact delta connections for the moving image. Trace the transmitted ray
 // and the two paths that reflect once, at the first or second interface where both directions exist.
-// Only paths terminating on the one-sided source within the original depth
-// limit contribute. Ignore all other emission here. The ordinary sampled
-// estimator remains intact in mean and signalNow.
+// Use the same one-sided panels and outdoor sky as the sampled paths.
+// The ordinary estimator remains intact in mean and signalNow.
 vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
     uvec4 media=uvec4(0u);
     int nesting=0;
@@ -15,7 +14,7 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
     int choices=0;
     bool used=reflectAt<0;
     for(int level=0;level<8 && level+1<int(frame.config.x);level++) {
-        Vertex a=verts[corner(h.tri,0)], b=verts[corner(h.tri,1)], c=verts[corner(h.tri,2)];
+        Vertex a=loadVertex(corner(h.tri,0)), b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
         mat3 r=mat3(objects[h.objectID].current);
         vec3 ng=normalize(r*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
         bool entering=dot(ng,d)<0.;
@@ -26,10 +25,10 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
         if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
 
         bool inside=!entering && nesting==0;
-        if(nesting>0)weight*=exp(-verts[media[nesting-1]].tint.xyz*h.t);
+        if(nesting>0)weight*=exp(-loadVertex(media[nesting-1]).tint.xyz*h.t);
         else if(inside)weight*=exp(-a.tint.xyz*h.t);
-        float fromIOR=nesting>0?verts[media[nesting-1]].tex.w:(inside?a.tex.w:1.);
-        float toIOR=entering?a.tex.w:(nesting>1?verts[media[nesting-2]].tex.w:1.);
+        float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:1.);
+        float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:1.);
         float eta=fromIOR/toIOR;
         bool transmit;
         float fresnel;
@@ -58,16 +57,16 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal) {
         d=wi;
         if(!traceFrom(o,d,0.,10000.,false,h)) {
 #ifdef OPEN_SKY
-            if(used)return weight*(daylight(d)+solarDisc(o,d));
+            if(used && frame.daylight.w>0.)return weight*(daylight(d)+solarDisc(o,d));
 #endif
             break;
         }
-        Vertex target=verts[corner(h.tri,0)];
+        Vertex target=loadVertex(corner(h.tri,0));
         if(!isInterface(target)) {
             terminal=uint(h.objectID+1);
-            if(target.tint.w>.5 && used &&
-               dot(d,cross(frame.lightU.xyz,frame.lightV.xyz))<0.)
-                return weight*frame.emission.rgb;
+            vec3 radiance;
+            if(used && target.tint.w>.5 && panelHit(target.tint.w,d,radiance))
+                return weight*radiance;
             break;
         }
     }

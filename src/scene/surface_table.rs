@@ -17,17 +17,18 @@ fn slot(base: usize) -> usize {
 }
 
 pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, usize)> {
-    if !s.paired_ground() {
+    if s.maps == [0] {
         return Ok((0., 0, 0));
     }
     let data = &s.maps;
-    // TreeGen prototypes follow the Blender records. Each prototype has
-    // one material per part. Keep bark on its existing reconstruction path.
-    let mut end = data.len();
+    // A room can start with a material at word zero, and combined scenes
+    // may place TreeGen records before or after the other opaque surfaces.
+    // Each foliage part refers to one atlas. Bark is filtered separately.
+    let mut foliage = BTreeSet::new();
     let mut leaves = BTreeSet::new();
     for p in s.parts.iter().filter(|p| p.kind == Kind::Foliage) {
         let uv = s.vertices[s.indices[3 * p.first as usize] as usize].uv;
-        end = end.min(uv.z as usize);
+        foliage.insert(uv.z as usize);
         if uv.w > 0. && uv.w <= 1. {
             leaves.insert(uv.z as usize);
         }
@@ -37,9 +38,10 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
     let addr = start.next_multiple_of(16);
     let mut total = addr + SLOTS * STRIDE;
     let mut maps = Vec::new();
-    for base in source.into_iter().skip(2) {
+    let paired = if s.paired_ground() { 2 } else { 0 };
+    for base in source.into_iter().skip(paired) {
         let (w, h) = (data[base] as usize, data[base + 1] as usize);
-        let chain = if base >= end {
+        let chain = if foliage.contains(&base) {
             if !leaves.contains(&base) || !Chain::leaf_size(w, h) {
                 continue;
             }
@@ -54,9 +56,9 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
             continue;
         };
         let next = total.next_multiple_of(16) + surface_mips::words(w, h, chain)?;
-        if chain == Chain::Leaf && next > LIMIT {
-            // A large pack may have room for the existing surface tables
-            // alone. Missing leaf records use the original atlas.
+        if next > LIMIT {
+            // Omit optional levels if a valid source pack leaves no space
+            // in the addressable tail. Its original maps remain available.
             continue;
         }
         total = next;
@@ -66,17 +68,13 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
         return Ok((0., 0, 0));
     }
 
-    ensure!(
-        total <= LIMIT,
-        "surface mip table exceeds V01 storage budget"
-    );
     tables.try_reserve_exact(total - start)?;
     let prefix = addr - data.len();
     tables.resize(prefix + SLOTS * STRIDE, 0);
     let before = size_of_val(tables.as_slice());
     for &(base, w, h, chain) in &maps {
         // Match surfaceRecord in ground.glsl. A zero key is an empty slot.
-        // [full address, last level, 1/2 (absent on leaves), 1/4, ...].
+        // [address + 1, last level, 1/2 (absent on leaves), 1/4, ...].
         let mut id = slot(base);
         let mut probes = 0;
         while tables[prefix + id * STRIDE] != 0 {
@@ -85,7 +83,7 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
             id = (id + 1) % SLOTS;
         }
         let head = prefix + id * STRIDE;
-        tables[head] = base as u32;
+        tables[head] = base as u32 + 1;
         let last = chain.last(w, h);
         tables[head + 1] = last;
         let mut at = surface_mips::append(data, base, chain, tables)?;
@@ -103,6 +101,26 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
         "invalid material tail"
     );
     Ok((map_address(addr)?, maps.len(), (total - start) * 4))
+}
+
+#[test]
+fn the_first_room_material_can_start_at_zero() {
+    let mut s = Scene::load(std::path::Path::new("fixtures/room/room.json")).unwrap();
+    s.maps = vec![2, 2];
+    s.maps.extend([0xff80_8080; 4]);
+    s.maps.extend([0xffff_8080; 4]);
+    s.maps.extend([0xff00_a0ff; 4]);
+    let mut tables = vec![42; 3];
+    let (address, count, bytes) = append(&s, &mut tables).unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(bytes, 4 * (tables.len() - 3));
+    assert_eq!(&tables[..3], &[42; 3]);
+    let head = address as usize - s.maps.len() + slot(0) * STRIDE;
+    assert_eq!(&tables[head..head + 2], &[1, 1]);
+    let last = tables[head + 2] as usize - s.maps.len();
+    assert_eq!(&tables[last..last + 2], &[1, 1]);
+    assert_eq!(tables[last + 2], s.maps[2]);
+    assert_eq!(tables[last + 4], s.maps[10]);
 }
 
 #[test]

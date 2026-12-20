@@ -58,6 +58,8 @@ fn main() {
     println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
     println!("cargo:rerun-if-changed=shaders/lighting.glsl");
     println!("cargo:rerun-if-changed=shaders/visibility.glsl");
+    println!("cargo:rerun-if-changed=shaders/vertex_pages.glsl");
+    println!("cargo:rerun-if-changed=shaders/sky_coverage.glsl");
     println!("cargo:rerun-if-changed=shaders/reconstruction.glsl");
 }
 

@@ -20,11 +20,15 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
 mod breeze_test;
+mod fire;
 #[cfg(test)]
 mod ground_test;
 #[cfg(test)]
 mod hearth_test;
 mod history;
+mod residency;
+mod vertex_cache;
+use vertex_cache::Cache;
 
 /// Match the film tag in frame.glsl, including placements beyond 65,535.
 #[cfg(test)]
@@ -94,6 +98,8 @@ struct Frame {
     legend: UVec4,
     weather: Vec4,
     fill: [Vec4; 4],
+    streaming: UVec4,
+    page_addresses: UVec4,
 }
 
 #[repr(C)]
@@ -167,6 +173,8 @@ pub struct Settings {
     pub uniform: bool,
     pub nee: u32,
     pub coverage: u32,
+    pub sky_coverage: u32,
+    pub mesh_cache_mib: u32,
     pub bounce_nee: u32,
     pub temporal: bool,
     pub debug_view: u32,
@@ -530,6 +538,7 @@ pub struct Renderer {
     pub q: Queue,
     programs: Programs,
     pub world: World,
+    cache: Option<Cache>,
     film: Film,
     pub samples: u32,
     pub camera: Camera,
@@ -551,6 +560,8 @@ pub struct Renderer {
     pub outdoor: bool,
     fires: Vec<Vec4>,
     fire_field: Buffer,
+    fire_state: fire::State,
+    count_probes: bool,
     sky: sky::Sky,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
@@ -602,11 +613,14 @@ impl Renderer {
         let has_glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
         let field_edges = s.site.is_some();
         crate::load_mark("geometry flags");
+        let cache = Cache::new(g, &mut q, s, settings.mesh_cache_mib)?;
+        let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
         let world = World::upload(
             g,
             &mut q,
             s,
             crate::accel::UploadOptions {
+                stream_prefix,
                 micromap: level,
                 coverage: settings.temporal
                     && settings.dlss == crate::dlss::Mode::Reference
@@ -678,6 +692,7 @@ impl Renderer {
             q,
             programs,
             world,
+            cache,
             film,
             samples: 0,
             camera: s.camera,
@@ -686,6 +701,8 @@ impl Renderer {
             objects,
             transforms,
             fire_field,
+            fire_state: fire::State::default(),
+            count_probes: false,
             sky,
             old_wind: 0.,
             moving_parts: history::Receiver::moving_parts(s),
@@ -706,6 +723,9 @@ impl Renderer {
             reflector: reflector_bounds(s),
             settings,
         })
+    }
+    pub fn cache_report(&self) -> Option<serde_json::Value> {
+        self.cache.as_ref().map(Cache::report)
     }
     pub fn mode(&self) -> crate::dlss::Mode {
         self.dlss
@@ -775,6 +795,10 @@ impl Renderer {
         ensure!(
             !self.q.pending(),
             "retire the previous frame before updating GPU state"
+        );
+        ensure!(
+            self.pose.transforms.len() == self.loaded.transforms.len(),
+            "incomplete instance pose"
         );
         let f = &self.film;
         let (w, h) = (f.w, f.h);
@@ -898,8 +922,20 @@ impl Renderer {
             fires,
             windows,
             legend: f.legend.rect,
-            weather: Vec4::new(self.pose.fire, 0., travel.direct, 0.),
+            weather: Vec4::new(
+                self.pose.fire,
+                0.,
+                travel.direct,
+                u32::from(self.camera == self.loaded.camera) as f32,
+            ),
             fill,
+            streaming: UVec4::new(
+                self.cache.as_ref().map_or(0, Cache::prefix),
+                s.sky_coverage,
+                self.world.previous_base(),
+                u32::from(self.count_probes),
+            ),
+            page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
             daylight: Vec4::new(
                 self.world.ground_tail,
                 f.output[0] as f32,
@@ -913,14 +949,16 @@ impl Renderer {
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
+        if let Some(cache) = &mut self.cache {
+            cache.prepare()?;
+        }
         let cmd = self.q.begin()?;
+        if let Some(cache) = &self.cache {
+            cache.upload(&self.q);
+        }
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
         let update = moving || wind_dirty;
-        ensure!(
-            self.pose.transforms.len() == self.loaded.transforms.len(),
-            "incomplete instance pose"
-        );
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
@@ -1001,28 +1039,12 @@ impl Renderer {
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
         }
-        if !self.fires.is_empty() {
-            // Only the importance sampler depends on the render sequence.
-            // Random-access evaluation keeps replay and pausing deterministic.
-            let count = self.fires.len() as u32;
-            for (i, x, y, z) in [
-                (11, 8, 8, 128 * count),
-                (12, count, 1, 1),
-                (13, 128, 1, count),
-            ] {
-                unsafe {
-                    d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[i]);
-                    d.cmd_dispatch(cmd, x, y, z);
-                }
-                self.q.barrier(
-                    compute,
-                    compute,
-                    Access::SHADER_WRITE,
-                    Access::SHADER_READ | Access::SHADER_WRITE,
-                );
-            }
-        }
+        let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
+        fire.record(self.fire_state, &self.q, p);
         dispatch(0);
+        if let Some(cache) = &self.cache {
+            cache.collect(&self.q);
+        }
         self.q.stamp();
         let reconstruct = s.temporal && display;
         let profiling = self.filter_ms.is_some();
@@ -1106,6 +1128,10 @@ impl Renderer {
             None
         };
         let mut times = self.q.finish(sem)?;
+        self.fire_state = fire;
+        if let Some(cache) = &mut self.cache {
+            cache.submitted();
+        }
         // The interactive viewer collects the live GPU total at retirement.
         if !self.q.pending() {
             self.update_ms = if update { times.remove(0) } else { 0. };
@@ -1131,7 +1157,8 @@ impl Renderer {
     }
 
     /// Instrumented replay only. No stall or extra work in the live viewer.
-    pub fn counter_buffer(&self) -> Result<Buffer> {
+    pub fn counter_buffer(&mut self) -> Result<Buffer> {
+        self.count_probes = true;
         let f = &self.film;
         let bytes = u64::from(f.w.div_ceil(32) * f.h.div_ceil(32)) * 16;
         ensure!(bytes <= f.encoded.size, "counter scratch too small");

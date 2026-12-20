@@ -465,6 +465,7 @@ pub struct Buffer {
     pub size: u64,
     allocated: u64,
     host: bool,
+    device_local: bool,
 }
 impl Drop for Buffer {
     fn drop(&mut self) {
@@ -500,6 +501,7 @@ impl Buffer {
                 size,
                 allocated: 0,
                 host,
+                device_local: false,
             };
             let req = g.dev.get_buffer_memory_requirements(raw);
             let wanted = if host {
@@ -528,6 +530,10 @@ impl Buffer {
             let idx = find(preferred)
                 .or_else(|| find(wanted))
                 .ok_or_else(|| anyhow!("missing memory type {wanted:?}"))?;
+            let heap = g.memory.memory_types[idx].heap_index as usize;
+            buf.device_local = g.memory.memory_heaps[heap]
+                .flags
+                .contains(vk::MemoryHeapFlags::DEVICE_LOCAL);
             let mut flags = vk::MemoryAllocateFlagsInfo::default()
                 .flags(vk::MemoryAllocateFlags::DEVICE_ADDRESS);
             let mut info = vk::MemoryAllocateInfo::default()
@@ -543,6 +549,9 @@ impl Buffer {
             g.dev.bind_buffer_memory(raw, buf.memory, 0)?;
             Ok(buf)
         }
+    }
+    pub fn device_local(&self) -> bool {
+        self.device_local
     }
     pub fn address(&self) -> u64 {
         unsafe {
