@@ -71,26 +71,35 @@ def shafts(f):
     height = np.zeros((f.h, f.w), 'f')
     dark = np.zeros_like(height)
     pale = np.zeros_like(height)
-    count = 112
-    y = np.arange(208)[None, :, None]
-    dx = np.arange(-3, 4)[None, None, :]
+    count = 160
+    y = np.arange(134)[None, :, None]
+    dx = np.arange(-4, 5)[None, None, :]
 
     def vary(lo, hi):
         return rng.uniform(lo, hi, (count, 1, 1)).astype('f')
 
-    for _ in range(48):
-        x0, y0 = vary(0., f.w), rng.integers(0, f.h, (count, 1, 1))
-        length = vary(33., 208.)
+    def pair(lo, hi):
+        value = rng.uniform(lo, hi, (count//2, 1, 1)).astype('f')
+        return np.repeat(value, 2, axis=0)
+
+    spacing = np.tile(np.array([-1.64, 1.64]), count//2)[:, None, None]
+    for _ in range(26):
+        # Short pairs emerge together, then splay and curl across the
+        # grain. Adjacent stalks end at different distances down the slope.
+        x0 = pair(0., f.w)+spacing
+        y0 = np.floor(pair(0., f.h)+vary(-11., 11.)).astype('i')
+        length = vary(19., 134.)
         t = y/length
-        curve = t*(1.-t)*vary(-28., 28.)
-        angle = vary(-.094, .094)+smooth(vary(-1., .28))*vary(-.77, .77)
-        centre = x0+y*angle+curve+.714*np.sin(9.417*t+vary(0., 6.28))
+        curve = t*(1.-t)*vary(-18., 18.)
+        angle = pair(-.137, .137)+vary(-.045, .045)
+        angle += smooth(pair(-.694, .48))*pair(-.73, .73)
+        centre = x0+y*angle+curve+.549*np.sin(9.417*t+vary(0., 6.28))
         x = np.floor(centre).astype('i')+dx
         # Straw was threshed and turned. Both ears and butts can show.
         along = np.where(vary(0., 1.) < .5, t, 1.-t)
         node = smooth((.013-abs(along-vary(.05, .94)))*177.)
         taper = 1.-vary(.0, .86)*smooth((along-.764)/.236)
-        half = vary(.713, 1.317)*taper+.481*node
+        half = vary(.946, 1.867)*taper+.481*node
         edge = smooth((.019-abs(t-.5)+.5)*31.)
         d = abs(x-centre)/np.maximum(.31, half)
         rim = smooth((1.449-d)*1.663)*edge
@@ -98,8 +107,8 @@ def shafts(f):
         broken = body*(1.-.708*smooth((d-.221)*4.)*smooth((along-.44)*4.))
         cleft = rim*smooth((.224-d)*7.1)*smooth((along-.537)*5.91)
         pos = (y0+y)%f.h, x%f.w
-        np.maximum.at(height, pos, .00182*body+.00091*node*rim)
-        np.maximum.at(pale, pos, broken*vary(.36, 1.079)+.237*node*rim)
+        np.maximum.at(height, pos, .0031*body+.00073*node*rim)
+        np.maximum.at(pale, pos, broken*vary(.264, 1.37)+.312*node*rim)
         np.maximum.at(dark, pos, .773*cleft+.366*rim*smooth((d-.741)*3.41))
     return height, pale, dark
 
@@ -121,14 +130,14 @@ def straw(f):
     valley = smooth((-.66*mat-fold*.294-.424)*4.91)
     broken = f.cuts(1870, .87, 2.22)
     shaft, pale, dark = shafts(f)
-    raised = 1.-.617*pale
+    raised = 1.-.464*pale
     height = (.0031*bunch+.0035*fold+.0038*mat+.0023*stems+.00133*rind+.00115*split+
               .00043*twist+.00082*node-.0017*crack+.0007*broken+shaft-.0011*dark)
-    intensity = (.953+.192*bunch+.259*fold+.264*mat-.307*valley+.783*pale-.601*dark+
+    intensity = (.953+.192*bunch+.259*fold+.264*mat-.307*valley+1.19*pale-.876*dark+
                  raised*(.368*stems+.222*rind+.142*split+.133*ends+.091*twist+
                          .204*node-.392*crack+.107*broken))
-    warm = .077*bunch+.054*fold+.072*stems+.04*twist+.085*node+.169*pale-.136*valley
-    rough = .939+.067*stems+.047*twist-.115*node-.117*pale
+    warm = .077*bunch+.054*fold+.072*stems+.04*twist+.085*node+.109*pale-.136*valley
+    rough = .941+.067*stems+.047*twist-.115*node-.117*pale
 
     # Individual split shafts eventually become smaller than one pixel.
     # The larger coherent bunches retain their grain at that distance.
@@ -136,7 +145,7 @@ def straw(f):
     bundle = np.minimum(1., top/.0076)
     variation = .29*np.tanh(pigment*1.71)+.476*(bundle-.5)+.134*grain
     variation -= variation.mean()
-    shift = .993*(intensity-intensity.mean())+2.*variation
-    value = 1.005+.779*np.tanh(shift/.825)
+    shift = .983*(intensity-intensity.mean())+1.942*variation
+    value = 1.005+.747*np.tanh(shift/.814)
     warmth = .72*warm+.026*variation+.016*bundle
     return .711*height+.801*top, value, warmth, rough-.091*variation

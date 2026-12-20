@@ -106,7 +106,7 @@ def sample(xline,yline,xyz,x,y):
     return mix(mix(xyz[i,j],xyz[i+1,j],dx),mix(xyz[i,j+1],xyz[i+1,j+1],dx),dy)
 
 
-def cut_face(h,sign,key,ends,*,loose=None):
+def cut_face(h,sign,key,ends):
     """Model transverse cut stalks independently of the laid long straw."""
     g=h.group("Cut straw")
     t=np.linspace(0.,1.,ends.shape[1])
@@ -123,7 +123,7 @@ def cut_face(h,sign,key,ends,*,loose=None):
     lip=(.031+.0094*bundle+.0071*broken+.0041*crimp+.015*tooth)*(.52+.48*sin(np.pi*t))
     # Return into the old face at the top and bottom. The broken edge is
     # backed by the full roof, including the underside at the wall plate.
-    thickness=np.array([1.,.72,.07,-.75])[:,None,None,None]
+    thickness=coatwork.cut_layers([1.,.72,.07,-.75],t)[...,None]
     xyz=ends[None]+lip[None,:,:,None]*thickness*Y*sign
     tint=mix(h.spec.straw,[.175,.124,.083],.221+.51*h.spec.ageing)
     damp=ramp(t+.127*broken,.53,.07)
@@ -137,7 +137,6 @@ def cut_face(h,sign,key,ends,*,loose=None):
     depth=(thickness-1.)*lip[None,:,:,None]
     uv=uv[None]+depth*np.array([.628,.793])/.292
     skin(g,xyz,dye,.012,.897,np.ones(np.subtract(x.shape,1),bool),sign>0,uv)
-    coatwork.ends(h,key,t,xyz[0],Y*sign,loose=loose)
 
 
 def bent(g,path,width,tint):

@@ -83,7 +83,7 @@ def fringe(h,ends,d,t,sign,key):
     chaff=noise(along*42.28,frac*15.49,key+46)
     tooth=ramp(-.52*poke+.769*curl+.684*chaff,.147,.654)
     bulge=(.026+.0061*curl+.0074*poke+.0049*chaff+.013*tooth)*(.53+.47*sin(np.pi*frac))
-    dt=np.array([1.,.68,.017,-1.41])[:,None,None]
+    dt=coatwork.cut_layers([1.,.68,.017,-1.41],frac)
     xyz=root+(bulge*dt)[...,None]*d
     base=mix(h.spec.straw,[.136,.093,.043],.37)
     wet=ramp(frac+.08*poke,.611,.031)
@@ -91,7 +91,6 @@ def fringe(h,ends,d,t,sign,key):
     uv=np.stack(np.broadcast_arrays((along+.004*curl+.613*bulge*dt)/.292,
                 (root[...,2]+.002*poke+.906*bulge*dt)/(.292*np.hypot(1.,h.pitch))),axis=-1)
     skin(g,xyz,dye,.016,.902,np.ones(np.subtract(along.shape,1),bool),sign>=0,uv)
-    coatwork.ends(h,key,frac,xyz[0],d)
 
 
 def rods(h,xline,rline,coat,sign,key):

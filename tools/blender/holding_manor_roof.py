@@ -51,12 +51,12 @@ def side(h,sign,a,b):
     dye=colour(tint,wash)
     coatwork.dress(h,x,r,key,eave,t,xyz,dye)
     skin(g,xyz,dye,.013,.862,keep,sign<0,uv)
-    coatwork.turn(h,key,xyz,dye,uv,Y*sign)
+    coatwork.turn(h,key,xyz,dye,uv,Y*sign,loose=(h.rng,round(17.8*(b-a)),3))
     coatwork.tufts(h,key,xl,yl,xyz[0],dye[0])
     bind(h,key,eave,xl,yl,xyz[0])
     ends=xyz[::-1,:,-1].transpose(1,0,2)
     rng=h.rng
-    cut_face(h,sign,key,ends,loose=(rng,round(17.8*(b-a)),3))
+    cut_face(h,sign,key,ends)
     loose=h.group("Loose straw")
     g=h.group("Verge stock")
     for outer,hand in ((a,-1.),(b,1.)):

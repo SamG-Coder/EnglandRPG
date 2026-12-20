@@ -190,11 +190,17 @@ def direction(x, axis, out):
     return face/np.linalg.norm(face, axis=1)[:, None]
 
 
-def turn(h, key, xyz, dye, chart, out):
-    """Return the continuous outer coat over the upper part of the cut."""
+def cut_layers(offsets, fraction):
+    """Tuck the upper ends beneath the laid coat without thinning the cut."""
+    return np.asarray(offsets)[:, None, None]-1.65*ramp(fraction, .716, .986)
+
+
+def turn(h, key, xyz, dye, chart, out, *, loose=None):
+    """Carry the continuous outer coat down to a narrow exposed cut."""
     edge = xyz[0, :, -1]
     axis = np.r_[0., np.linalg.norm(np.diff(edge, axis=0), axis=1).cumsum()]
     x = np.linspace(.0, axis[-1], round(axis[-1]*43.)+1)
+
     def along(value):
         return np.column_stack([np.interp(x, axis, c) for c in value.T])
 
@@ -206,13 +212,18 @@ def turn(h, key, xyz, dye, chart, out):
     wear = noise(1.537*x, x*.375, key+433)
     # The upper edge enters under the slope. Lower down each handful
     # varies in length while its free ends stay backed by the main coat.
-    broken = .027*hand+.046*tip+.013*wear
-    down = np.array([-.047, -.029, -.006, .026, .064, .113])
-    reach = np.array([-.096, -.035, .013, .043, .061, .074])
-    down = down+broken[:, None]*np.array([0., 0., 0., .079, .438, 1.])
-    reach = reach+(.016*hand+.011*tip)[:, None]*np.array([0., .15, .41, .748, .94, 1.])
+    depth = p[:, 2]-along(xyz[-1, :, -1])[:, 2]
+    broken = .029*hand+.047*tip+.013*wear
+    fraction = np.array([0., .0, .0, .125, .308, .531, .746, .909, 1.])
+    down = np.array([-.047, -.029, -.006, .0, .0, .0, .0, .0, .0])
+    down = down+(.751*depth+broken)[:, None]*fraction
+    reach = np.array([-.096, -.035, .013, .048, .076, .086, .089, .082, .071])
+    relief = .021*hand+.016*tip+.011*wear
+    reach = reach+relief[:, None]*np.array([0., .15, .41, .748, .94, 1., 1., 1., .91])
+    reach += .011*noise(x[:, None]*27., down*9.43, key+434)*fraction
     front = p[:, None, :]+face[:, None, :]*reach[..., None]-Z*down[..., None]
-    back = front-(.072*face[:, None, :]+.036*Z)*np.array([.54, .83, 1., 1., .78, .194])[:, None]
+    thickness = np.array([.54, .83, 1., 1., 1., 1., 1., .737, .219])
+    back = front-(.097*face[:, None, :]+.049*Z)*thickness[:, None]
     # Continue both the local weathering and the existing grain. Along
     # the bend, advance V by the arc length from the old outer edge.
     dist = np.linalg.norm(np.diff(front, axis=1), axis=2)
@@ -220,13 +231,23 @@ def turn(h, key, xyz, dye, chart, out):
     run = arc-arc[:, 2:3]+.013
     uv = along(chart[0, :, -1])[:, None, :]*PERIOD
     uv = uv+np.stack((.041*tip[:, None]*run, run), axis=-1)
-    depth = np.linalg.norm(back-front, axis=2)
-    uv = np.stack((uv, uv+depth[..., None]*np.array([.684, .729])))
+    edge_depth = np.linalg.norm(back-front, axis=2)
+    uv = np.stack((uv, uv+edge_depth[..., None]*np.array([.684, .729])))
     tint = along(dye[0, :, -1])
     tone = colour(tint, 1.+.087*hand+.106*tip+.088*wear)
     keep = np.ones((len(x)-1, dist.shape[1]), bool)
     skin(h.group("Laid straw"), np.stack((front, back)), tone[:, None, :],
          .013, .864, keep, reverse, uv/PERIOD)
+    # Measure the free stems from the returned coat, leaving only a
+    # narrow reveal of the transverse cut under the lowest projecting tips.
+    lip = front[:, :1:-1]
+    frac = 1.-fraction[:1:-1]
+    hanging_courses(h, key, frac, lip, face, x)
+    if loose is None:
+        loose = np.random.default_rng(key+174), round(x[-1]*20.4), 5
+    loose_ends(h, frac, lip, face, x, *loose)
+    loose_ends(h, frac, lip, face, x, np.random.default_rng(key+195),
+               round(x[-1]*15.8), 5, upper=True)
 
 
 def hanging_courses(h, key, frac, edge, out, axis):
@@ -242,13 +263,13 @@ def hanging_courses(h, key, frac, edge, out, axis):
         side = np.cross(face, Z)
         weather = noise(x*4.39, x*.76, key+417)
         if upper:
-            f = rng.uniform(.779, .995, count)
-            fall = .181+.038*weather+rng.uniform(-.073, .079, count)
-            reach = rng.uniform(.089, .134, (count, 1))
+            f = rng.uniform(.414, .927, count)
+            fall = .113+.024*weather+rng.uniform(-.043, .062, count)
+            reach = rng.uniform(.033, .074, (count, 1))
         else:
-            f = rng.uniform(.068, .618, count)
-            fall = .107+.024*weather+rng.uniform(-.043, .054, count)
-            reach = rng.uniform(.043, .087, (count, 1))
+            f = rng.uniform(.057, .381, count)
+            fall = .092+.024*weather+rng.uniform(-.041, .038, count)
+            reach = rng.uniform(.028, .071, (count, 1))
         p = sample(axis, frac, edge, x, f)
         # Keep both root and shoulder inside the mass at the cut. The
         # free stem follows the rake before its own weight turns it down.
@@ -275,7 +296,7 @@ def loose_ends(h, frac, edge, out, axis, rng, bunches, strands, *, upper=False):
     n = bunches*strands
     x = (np.arange(bunches)+rng.uniform(.17, .83, bunches))*axis[-1]/bunches
     x = np.clip(np.repeat(x, strands)+rng.uniform(-.021, .021, n), .0, axis[-1])
-    lower, higher = (.727, .96) if upper else (.096, .847)
+    lower, higher = (.51, .919) if upper else (.066, .562)
     layer = np.repeat(rng.uniform(lower, higher, bunches), strands)
     layer += rng.uniform(-.038, .038, n)
     p = sample(axis, frac, edge, x, layer)
@@ -287,15 +308,15 @@ def loose_ends(h, frac, edge, out, axis, rng, bunches, strands, *, upper=False):
     size, light = rng.random((n, 2)).T
     # Shorter lower fibres hang past the cut edge. Longer ones descend
     # from the upper coat. Keep some tucked in and others reaching ahead.
-    reach = (.064+.078*layer)*pull*(.442+.537*tear)
-    drop = (.079+.132*layer)*tear*pull
+    reach = (.043+.054*layer)*pull*(.442+.537*tear)
+    drop = (.072+.097*layer)*tear*pull
     # Only an occasional full-length stem survives the dressing of the lip.
     stray = tear > 1.261
     reach[stray] *= 1.31
     drop[stray] *= 1.53
     tip = p+reach[:, None]*face+splay*side-exposed_length(h, p, drop)[:, None]*Z
-    root = p-.057*face+.033*Z
-    middle = .46*root+.54*tip+.011*Z+(.007+.094*reach)[:, None]*face
+    root = p-.091*face+.042*Z
+    middle = .42*root+.58*tip+.008*Z+(.011+.071*reach)[:, None]*face
     path = np.stack((root, middle, tip), axis=1)
     # Cross sections perpendicular to the chord remain parallel at the
     # bend so even a trimmed stem stays closed and has positive volume.
@@ -329,17 +350,3 @@ def crest(h, key, xline, yline, coat):
     width = rng.uniform(.0031, .0128, count)
     tint = mix(h.spec.straw, [.134, .109, .081], .374+.14*noise(x[:, 0]*4., .0, key))
     _sprays(h.group("Ridge roll"), tint, path, width, .53*width, rng)
-
-
-def ends(h, key, frac, edge, out, axis=None, *, loose=None):
-    """Turn groups of tapering stems down over the cut edge of an eave."""
-    # Measure even a buckled lip by arc length. A hipped roof provides a
-    # continuous station and direction field through both rounded corners.
-    if axis is None:
-        axis = np.r_[0., np.linalg.norm(np.diff(edge[:, 0, :], axis=0), axis=1).cumsum()]
-    hanging_courses(h, key, frac, edge, out, axis)
-    if loose is None:
-        loose = np.random.default_rng(key+174), round(axis[-1]*20.4), 5
-    loose_ends(h, frac, edge, out, axis, *loose)
-    loose_ends(h, frac, edge, out, axis, np.random.default_rng(key+195),
-               round(axis[-1]*15.8), 5, upper=True)

@@ -257,7 +257,7 @@ def fringe(h,key,s,ends,out):
     nick=noise(x*11.91,t*3.21+.471*breakage,key+38)
     tip=ramp(.519*nick-.513*breakage+.713*split,.056,.671)
     lip=(.033+.011*lump+.0075*breakage+.004*split+.016*tip)*(.51+.49*sin(np.pi*t))
-    d=np.array([1.,.664,.12,-1.163])[:,None,None]
+    d=coatwork.cut_layers([1.,.664,.12,-1.163],t)
     xyz=edge+(lip*d)[...,None]*out[:,None,:]
     damp=ramp(t+.091*breakage,.617,.029)
     tone=.994+.296*lump+.266*breakage+.204*split+.189*tip-.362*damp
@@ -267,7 +267,6 @@ def fringe(h,key,s,ends,out):
                  (edge[...,2]+.004*breakage+.002*split+.866*lip*d)/
                  (.292*np.hypot(h.pitch,1.))),axis=-1)
     skin(g,xyz,dye,.013,.894,np.ones((len(x)-1,len(t)-1),bool),False,uv)
-    coatwork.ends(h,key,t,xyz[0],out,s)
 
 
 def west_gable(h,key,s,rline,coat):
