@@ -12,9 +12,19 @@ From the East Row yard, look past the near tree to the opposite slope. Two small
 
 **C · Staging.** The 26 groups, heights and turns are authored choices. Seven existing TreeGen recipes supply 44 [hawthorns](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/hawthorn), 24 [blackthorns](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/blackthorn), three [grey willows](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/grey-willow) and two more distant elm shapes. These links describe present-day plants. The `elm-young` recipe depicts [field elm](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/field-elm), whose stated British native range is southern England. Use those two crowns only as provisional elm forms. A Yorkshire identification remains open, including the earlier elm recipes. The photographs guided the spacing of groups against open slopes. Present plantation blocks, the line of thorn around the old pond and modern enclosures were excluded.
 
-## Placement and contact
+## Middle distance, 21 December 2026
 
-The [dale pass](../../../tools/blender/holding_dale.py) runs with trees, fields and hills enabled. It appends records after the lower growth and the bank plants have been placed. There is no new random sequence, template mesh or material tile. The [earlier litter pass](litter.md) still handles the original trees. The new groups use its bark seating method without adding leaf scatter or changing the generated turf.
+**E · Landscape.** [Fraser, pp. 162–164](https://etheses.whiterose.ac.uk/id/eprint/27470/1/T_Fraser_Livestock%20_and_Landscape.pdf#page=163) describes rotation in the two open fields and grazing on several kinds of land. Read alongside W1 and W2 above, this argues for sightlines across the dale and leaving worked ground clear. The evidence cannot place a particular shrub in 1368.
+
+**R · Vegetation.** There is room for small patches of taller growth on breaks in rough ground. Review the climb towards East Row, the reverse look from below the oven and the view north from the pond together. Keep the length of each open slope legible. A few stools behind the settlement are a trial, with no inference of a planted hedge, modern enclosure or continuous strip of wood.
+
+**C · Positions.** The `REFUGES` group adds 149 original TreeGen placements in 30 irregular groups. Starting from loose candidate areas, favour local concavities and mild inclines while excluding worked land, existing plant discs, proposed plots, the northern way, walking lanes, pond views and the church profile. The coordinates are fixed in [the dale pass](../../../tools/blender/holding_dale.py) so that a contact fix leaves the other groups alone. These include 69 hawthorns, 48 blackthorns, 23 hazels, five rowans, two elders and two grey willows. Of these 149, 86 are inside the walking bounds. Three existing bank shrubs moved less than 0.7 m apiece to clear the later bank grass. Two outer blackthorns moved to a flatter shelf because the revised terrain had covered their branches.
+
+On the common-oven pack the dale check found 222 placements including the original groups. It measured 4,215 basal sections, at least 6.00 mm rim cover, 8.07 mm section cover, 42.31 mm branch clearance, 59.40 mm leaf clearance and 134 mm separation from the 59,979 patch discs. Minimum plan clearance to the tested views and paths was 16.567 m. Bank, pasture and grazing matches passed against all 2,789 barriers. The 89 earlier trees, walk heights and other surface data were unchanged. The separate [forest pass](../../../tools/holding_forest.py) reproduced all 15,000 additional placements. The 22-view, 572-frame Village inspection at 1600 × 900 used DLSS Quality and the Natural neural profile with synchronization validation. These checks cover the static contact geometry and sampled views. They do not close the moving foliage or botanical reviews.
+
+## Original placement and contact
+
+The first [dale pass](../../../tools/blender/holding_dale.py) ran with trees, fields and hills enabled. It appends records after the lower growth and the bank plants have been placed. There is no new random sequence, template mesh or material tile. The [earlier litter pass](litter.md) still handles the original trees. The new groups use its bark seating method without adding leaf scatter or changing the generated turf.
 
 | Group | Positions | Setting |
 |---|---:|---|
@@ -24,14 +34,14 @@ The [dale pass](../../../tools/blender/holding_dale.py) runs with trees, fields 
 | Pool | 16 | Wet shelf and adjoining steeper ground |
 | Far | 15 | Four scattered groups on the outer slopes beneath the field runs |
 
-The [village terrain](fields.md) supplies 58 contact surfaces, including the 33 trees inside the walking bounds. The [outer hills](hills.md) supply the other 15. Each query uses the corresponding triangle mesh, including local subdivisions. Twelve samples around the nominal stem give a starting elevation. The basal rings of the actual bark mesh determine any further lowering. Collision uses the established trunk rectangles. The contact test measures the wider spread of bark within 25 mm of grade separately.
+The [village terrain](fields.md) originally supplied 58 contact surfaces, including the 33 trees inside the walking bounds. The [outer hills](hills.md) supply the other 15. Each query uses the corresponding triangle mesh, including local subdivisions. Twelve samples around the nominal stem give a starting elevation. The basal rings of the actual bark mesh determine any further lowering. Collision uses the established trunk rectangles. The contact test measures the wider spread of bark within 25 mm of grade separately.
 
 ## Verification
 
-Run these checks against the same full common-oven export. Omitting `--match` from the dale check allows a trial against an earlier terrain pack before appending the new trees.
+Run these checks against the same full common-oven export. Use a matching export for all four checks.
 
 ```powershell
-$pack = 'out/holding_world/village27.json'
+$pack = 'out/holding/village.json'
 & 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_dale_check.py --scene $pack --match
 & 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_banks_check.py --scene $pack --match
 & 'D:/BlenderCLR/install/blender.exe' tools/blender/holding_pasture_check.py --scene $pack --match
@@ -40,6 +50,6 @@ $pack = 'out/holding_world/village27.json'
 
 The three earlier placement checks recognise the exact sequence of late trunk centres. They regenerate with the earlier obstacle set and check physical clearance against the full collision array. In the tested export all 53,934 earlier patch transforms, 89 older trees, 2,567 earlier barriers and the complete walking grid survived unchanged. The banks contributed 4,100 new placements.
 
-The [dale check](../../../tools/blender/holding_dale_check.py) matched all 3,054,506 terrain triangles and the new placements. There are 1,234 basal sections. Minimum cover was 6.00 mm at the basal rim and 8.22 mm for the deepest vertex of each section. The lowest branch and leaf vertices stood 60.95 and 83.42 mm above grade. Basal spread cleared the 58,034 placed patch discs by at least 239 mm. Plan clearance from the sampled crown radii to the four approaches, nine water views and four rays towards the church was at least 16.76 m. These measurements use the undeformed plants.
+On the first export the [dale check](../../../tools/blender/holding_dale_check.py) matched all 3,054,506 terrain triangles and the new placements. There are 1,234 basal sections. Minimum cover was 6.00 mm at the basal rim and 8.22 mm for the deepest vertex of each section. The lowest branch and leaf vertices stood 60.95 and 83.42 mm above grade. Basal spread cleared the 58,034 placed patch discs by at least 239 mm. Plan clearance from the sampled crown radii to the four approaches, nine water views and four rays towards the church was at least 16.76 m. These measurements use the undeformed plants.
 
 The 73 placements add 10,410,772 instanced triangles. At the standing cameras, the smallest outer crowns occupy only a few pixels. In the southward view across the pond several short forms appear almost aligned in projection. The soil and growth immediately beneath these additional shrubs carry the existing grazing treatment.

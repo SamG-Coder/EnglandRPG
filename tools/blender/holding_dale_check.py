@@ -132,7 +132,11 @@ def _bearing(path, ground, hills, plants, boxes, patches, fixtures):
             check(litter._approach(walks, low) > .32, "crown in walking lane")
             crowns[i] = np.hypot(*(t[:, :2]-xy[i]).T).max()
             feet[i] = np.hypot(*(w[gap < .025, :2]-xy[i]).T).max()
-            result.append((roots.sum(), rim, buried, gap[branches].min(), leaf_gap.min()))
+            twig, blade = gap[branches].min(), leaf_gap.min()
+            result.append((roots.sum(), rim, buried, twig, blade))
+            if min(rim, buried) <= .0058 or min(twig, blade) <= .02:
+                print(f"{name} ({x}, {y}): rim {rim:.4f}, root {buried:.4f}, "
+                      f"branch {twig:.4f}, leaf {blade:.4f} m", flush=True)
     total, rim, foot, branch, leaf = np.array(result).T
     check(min(rim.min(), foot.min()) > .0058 and min(branch.min(), leaf.min()) > .02,
           "open basal ring or buried crown")
@@ -144,9 +148,9 @@ def _bearing(path, ground, hills, plants, boxes, patches, fixtures):
         dx = np.maximum(0., np.maximum(bases[:, 0]-x, x-bases[:, 2]))
         dy = np.maximum(0., np.maximum(bases[:, 1]-y, y-bases[:, 3]))
         check(np.hypot(dx, dy).min() > r+.3, "basal spread hits older fixture")
-        clearance = min(clearance, np.min(np.hypot(patches[:, 0]-x, patches[:, 1]-y)
-                                           -patches[:, 2]-r))
-    check(clearance > .05, "new root overlaps older patch")
+        gap = np.min(np.hypot(patches[:, 0]-x, patches[:, 1]-y)-patches[:, 2]-r)
+        check(gap > .05, f"root at ({x}, {y}) clears nearest patch by {gap:.4f} m")
+        clearance = min(clearance, gap)
     _land(ground, hills, xy, crowns)
     view = _views(ground, xy, crowns)
     triangles = sum(stock[p["species"]]["stats"]["triangles"] for p in plants)
