@@ -20,6 +20,9 @@ uvec4 rays;
 #include "visibility.glsl"
 #include "material.glsl"
 #include "sheet.glsl"
+#define TRACE_LAYERS
+#include "layers.glsl"
+uint layerRecordNow;
 
 uint scramble(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
@@ -187,41 +190,7 @@ float branchOffset;
 #define FIRE_CONNECTION
 #include "hearth.glsl"
 #include "apertures.glsl"
-// Concentrate samples near the sun refracted through a level interface.
-// The tail covers connections through steeper wave slopes. Actual hits
-// still determine visibility and transmission through the moving surface.
-// For a=1-cos(theta), integrate
-// p(a) over dOmega=2*pi*da to obtain F(a)=a*(1+c/2)/(a+c), F(2)=1.
-const float WATER_SPREAD=.00115;
-vec3 waterAxis(vec3 v) {
-    float m=dot(v,v);
-    return m>1.e-12?v*inversesqrt(m):vec3(0.,0.,1.);
-}
-float waterWidth(vec3 axis) {
-    // Snell's normal coefficient cos(t)-eta*cos(i) grows at grazing sun.
-    // Nominal water IOR shapes the guide only. Actual transport uses the
-    // hit material and the resolved moving interface.
-    const float eta=1./1.333;
-    float ct=clamp(abs(axis.z),sqrt(1.-eta*eta),1.);
-    float tilt=ct-sqrt(max(0.,ct*ct-(1.-eta*eta)));
-    return WATER_SPREAD*tilt*tilt;
-}
-vec3 waterProposal(vec3 axis,vec2 u) {
-    axis=waterAxis(axis);
-    float c=waterWidth(axis);
-    float a=min(2.,c*u.x/((1.-u.x)+.5*c));
-    vec2 radial=sqrt(max(0.,a*(2.-a)))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
-    return normalize(basis(axis)*vec3(radial,1.-a));
-}
-float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
-    if(rate<=0.)return bsdf;
-    axis=waterAxis(axis);
-    float c=waterWidth(axis);
-    vec3 delta=d-axis;
-    float a=.5*dot(delta,delta);
-    float p=c*(1.+.5*c)/(2.*PI*(a+c)*(a+c));
-    return mix(bsdf,p,rate);
-}
+#include "water.glsl"
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
 // A ray reaching an opaque face from the visible side gives us an interior
@@ -268,6 +237,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
     bool pure=hasGlass,reflected=false;
     bool treePath=false;
     bool outdoors=frame.daylight.w>0.;
+    bool sampledUnderwaterSun=false;
+    bool splitWater=false;
     float firstRange=0.;
     vec3 directionAtEye=d;
     int choices=0;
@@ -277,12 +248,15 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         else if(!traceFrom(o,d,level==0u?EPS:0.,10000.,false,h)){
             if(frame.daylight.w>0.) {
                 float balance=level==0 || deltaEvent ? 1. : mis(previous,1./SUN_OMEGA);
-                vec3 beam=weight*balance*solarDisc(o,d);
+                vec3 beam=(sampledUnderwaterSun && level==3u)?vec3(0.):weight*balance*solarDisc(o,d);
                 vec3 sky=weight*daylight(d)+beam;
                 if(level==1)visible+=luma((1.-share)*beam);
                 if(liveCamera && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=sky;
-                highlight.rgb+=share*sky;
+                // The reflection branch of a split dielectric always
+                // samples this direction. Do not smear the current sky
+                // into a history of differently oriented wave facets.
+                if(!splitWater || level!=1u)highlight.rgb+=share*sky;
             }
             if(level==0){
                 if(!liveCamera && frame.climate.y>0.)flame=fireSight(o,d,10000.);
@@ -303,8 +277,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         }
         Vertex a=loadVertex(corner(h.tri,0));
         bool entering;
-        float roughness;
-        Surface s=materialAt(h,a,d,liveCamera && level==0u,entering,roughness);
+        float roughness,turf;
+        Surface s=materialAt(h,a,d,liveCamera && level==0u,entering,roughness,turf);
         vec3 n=s.n,ng=s.ng,rho=s.rho,m=s.m;
         bool glass=hasGlass && isInterface(a);
         bool inside=glass && !entering && nesting==0;
@@ -320,6 +294,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             recordGuide(i,initial,vec4(receiver,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
         }
         if(liveCamera && level==0 && branch==0u) {
+            if(layered())layerRecordNow=layerRecord(h,a,glass,turf);
             // When NGX reconstructs noisy lighting it needs the conductor
             // share of the specular lobe rather than the native UV chart.
             albedo[i].w=frame.reconstruction.y!=0u && frame.mode.w==0u?
@@ -367,6 +342,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             }
         }
         if(glass) {
+            if(liveCamera && level==0u && layered())
+                branches=max(1u,control(dominantLayer(layerRecordNow))>>24u);
             if(level==0)share=vec3(1.);
             float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:1.);
             float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:1.);
@@ -378,8 +355,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             bool split=liveCamera && level==0 && isPond(a) && entering;
             float xi=rand();
             if(split) {
-                branches=2u;
-                xi=branch==0u?-1.:1.;
+                splitWater=true;
+                branches=max(2u,branches);
+                xi=(branch&1u)==0u?-1.:1.;
             }
             float fresnel;
             vec3 wi=sampleInterface(d,n,eta,xi,transmitted,fresnel);
@@ -387,6 +365,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 pure=false;
                 wi=sampleInterface(d,ng,eta,xi,transmitted,fresnel);
             }
+            if(level==2u && sampledUnderwaterSun)
+                sampledUnderwaterSun=transmitted && !entering && isPond(a);
             if(split && fresnel<1.)weight*=2.*(transmitted?1.-fresnel:fresnel);
             if(fresnel<1.) {
                 if(!transmitted) {
@@ -408,6 +388,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             deltaEvent=true;
             continue;
         }
+        if(level==2u)sampledUnderwaterSun=false;
         deltaEvent=false;
         pure=false;
         vec3 wo=-d;
@@ -433,6 +414,13 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // bounces with SR. Leave the dielectric split at the pond intact.
         if(liveCamera && frame.view.z>=0. && level==0 && frame.climate.z>1. && s.transmit==0.)
             branches=2u;
+        // Split the existing direct-light budget across independent
+        // continuations of this same camera sample. Keep the per-path
+        // light count in both sides of MIS.
+        if(liveCamera && level==0u && layered()) {
+            uint paths=control(dominantLayer(layerRecordNow))>>24u;
+            if(paths!=0u)branches=paths;
+        }
         if(liveCamera && level<=1u)samples=max(1.,ceil(samples/float(branches)));
         bool sheet=hasPortal && treePath && level<=1 && frame.proposal.z>0. && panel.mixIn==0. &&
                    s.transmit>0. && s.spec>.001 && samples>=4.;
@@ -442,7 +430,17 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         Openings openings=Openings(0.,0.,0.);
         vec3 bentSun=vec3(0.);
         bool inPool=hasGlass && nesting>0 && isPond(loadVertex(media[max(0,nesting-1)]));
-        if(inPool && level+2u<frame.config.x) {
+        bool connectWater=liveCamera && inPool && outdoors && level==1u && level+2u<frame.config.x;
+        if(connectWater) {
+            // Replace just receiver -> water exit -> solar disc. The sky
+            // and longer paths continue normally. Offline retains the
+            // full caustic proposal with the exact moving interface.
+            vec3 bed=weight*submergedSun(s,pos,wo,loadVertex(media[0]),xi);
+            // The explicit receiver connection is in the full signal
+            // but not in the noisy residual. See transmission.comp.
+            L+=bed;
+            sampledUnderwaterSun=true;
+        } else if(inPool && level+2u<frame.config.x) {
             bentSun=-refract(normalize((outdoors?vec3(0.):pos)-frame.lightCenter.xyz),vec3(0.,0.,1.),
                              1./loadVertex(media[nesting-1]).tex.w);
             if(dot(ng,bentSun)>0.)openings.rate=.39;
@@ -477,7 +475,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         if(liveCamera && level==0u && unlit && roughness>.35 && s.spec<.03 &&
            objects[h.objectID].flags.x==0u && (objects[h.objectID].flags.w&1u)==0u)
             reflection[i].z=BELOW_PANEL;
-        uint trials=noLamp?0u:uint(samples);
+        uint trials=noLamp || connectWater?0u:uint(samples);
         for(uint k=0;k<trials;k++){
             vec2 lightXi=(liveCamera && level==0)?stratified(branch*uint(samples)+k,branches*uint(samples),0u):shifted(xi,k,samples);
             float r;
@@ -599,6 +597,7 @@ void main(){
     rays=uvec4(0);
     if(liveCamera)reflection[i]=uvec4(0);
     branches=1u;
+    layerRecordNow=SKY_LAYER;
     vec4 components=vec4(0.);
     float totalDirect=0.;
     for(uint s=0;s<(liveCamera?1u:frame.film.w)*branches;s++){
@@ -621,6 +620,11 @@ void main(){
         }
     }
     if(liveCamera) {
+        if(layered()) {
+            uint layer=layerRecordNow&15u;
+            bool scatters=layer!=SKY_LAYER && layer!=LIGHT_LAYER;
+            layerHits[i]=layerRecordNow | ((scatters?branches:0u)<<28u);
+        }
         sum/=float(branches);
         // The moving flame is composited at this instant after the
         // spatial denoiser. Its reflected light still follows normal paths.

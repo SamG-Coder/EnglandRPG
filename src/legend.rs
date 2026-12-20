@@ -16,13 +16,13 @@ pub enum Text {
     #[default]
     Hidden,
     Message(&'static str),
-    Menu(crate::menu::Panel),
     Help,
 }
 
 #[derive(Default)]
 pub struct Legend {
     previous: Text,
+    menu: Option<crate::menu::Panel>,
     pub rect: UVec4,
 }
 
@@ -107,7 +107,7 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
     }
     let alone;
     let rows = match text {
-        Text::Hidden | Text::Message("") | Text::Menu(_) => return None,
+        Text::Hidden | Text::Message("") => return None,
         Text::Help => HELP,
         Text::Message(row) => {
             alone = [row];
@@ -158,6 +158,21 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
 }
 
 impl Legend {
+    pub fn menu(
+        &mut self,
+        panel: crate::menu::Panel,
+        output: [u32; 2],
+        buffer: &Buffer,
+    ) -> Result<()> {
+        if self.menu != Some(panel) {
+            let (pixels, rect) = crate::menu::raster(panel, output)?;
+            buffer.write_prefix(&pixels)?;
+            self.rect = rect;
+            self.menu = Some(panel);
+        }
+        Ok(())
+    }
+
     pub fn update(
         &mut self,
         text: Text,
@@ -165,16 +180,7 @@ impl Legend {
         output: [u32; 2],
         buffer: &Buffer,
     ) -> Result<()> {
-        if let Text::Menu(panel) = text {
-            if self.previous != text {
-                let (pixels, rect) = crate::menu::raster(panel, output)?;
-                buffer.write_prefix(&pixels)?;
-                self.rect = rect;
-                self.previous = text;
-            }
-            return Ok(());
-        }
-        if self.previous != text {
+        if self.menu.take().is_some() || self.previous != text {
             self.previous = text;
             self.rect = UVec4::ZERO;
             if text != Text::Hidden

@@ -28,6 +28,8 @@ pub enum Record {
     Counters,
     /// Top-down RGBA8 for ffmpeg, or selected final PNGs with --keyframes.
     Movie,
+    /// Per-part hit counts and bounds, plus material and path counts when layered.
+    Surfaces,
     /// Live shading buffers at the render extent and the matching RGBA8 output.
     Layers,
     /// Unfiltered linear mean, filtered linear frame, hit data, guide and display.
@@ -198,6 +200,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     let start = Instant::now();
     let mut r = Renderer::new(&g, &scene, o.width, o.height, o.settings)?;
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
+    let survey = (record == Record::Surfaces).then(|| crate::renderer::Survey::new(&scene));
     let rig = scene.into_rig();
     let mut frames = Vec::new();
     let mut stages: [Vec<f64>; 11] = std::array::from_fn(|_| Vec::with_capacity(steps.len()));
@@ -272,6 +275,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         }
         let mut rays = None;
         let mut layers = None;
+        let mut surfaces = None;
         // Retention affects the readback only. The full sequence drives
         // the pose, BVH updates, accumulation and reconstruction history.
         let retain = o
@@ -281,6 +285,10 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             .is_none_or(|keep| keep.binary_search(&index).is_ok());
         if let Some(buf) = &counters {
             rays = Some(r.counter_totals(buf)?);
+        } else if let Some(s) = &survey {
+            if retain {
+                surfaces = Some(s.frame(&mut r)?);
+            }
         } else if record == Record::Layers && retain {
             let mut stream = new_file(dir, &format!("{index:05}.layers"))?;
             layers = Some(r.write_layers(&mut stream)?);
@@ -325,6 +333,9 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         if let Some(fill) = fill {
             frame["fill"] = json!(fill);
         }
+        if let Some(metadata) = surfaces {
+            frame["surfaces"] = metadata;
+        }
         if let Some(metadata) = layers {
             frame["layers"] = metadata;
         }
@@ -350,6 +361,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
         "as":r.world.report,"memory":g.memory_stats(),
         "reconstruction":r.mode().label(),"render_size":r.render_size(),
+        "neural": r.mode().neural(),
         "coverage": if play && r.mode() == crate::dlss::Mode::Reference {o.settings.coverage} else {0},
         "ray_order":["path","shadow","reflection_guide","coverage"],
         "ray_totals_for_captured_frames":ray_totals,

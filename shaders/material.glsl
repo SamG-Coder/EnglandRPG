@@ -138,7 +138,7 @@ Coating leafTap(vec4 uv,uint off) {
     k+=fp.stride;
     vec4 rough=vec4(fetchMap(k.x,false).g,fetchMap(k.y,false).g,
                     fetchMap(k.z,false).g,fetchMap(k.w,false).g);
-    return Coating(colour,2.*normal-1.,sqrt(dot(w,rough*rough)),0.,0.);
+    return Coating(colour,2.*normal-1.,sqrt(dot(w,rough*rough)),0.,0.,0.);
 }
 
 Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
@@ -158,7 +158,9 @@ Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     return blendLayers(a,leafTap(uv,mapWord(head+level+2u)),fract(lod));
 }
 
-Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
+Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
+                   out float roughness,out float turf) {
+    turf=0.;
     Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
     mat3 rotation=mat3(objects[h.objectID].current);
     // Cofactors transform normals under the world-space slope of a
@@ -208,6 +210,7 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
         else if(eyeRay && !groove && uv.w==0. && frame.daylight.z>0.)
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
+        turf=tile.turf;
         rho=min(vec3(1.),rho*tile.colour);
         roughness*=tile.roughness;
         // A modeled thin surface still occludes a visibility ray. ORM.a
@@ -245,6 +248,11 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
     vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped);
+}
+
+Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
+    float unused;
+    return materialAt(h,a,d,eyeRay,entering,roughness,unused);
 }
 
 Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {

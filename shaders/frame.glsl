@@ -24,9 +24,12 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fillCenter, fillU, fillV, fillEmission;
     uvec4 streaming;    // streamed vertex prefix, sky probes, first old position, count probes
     uvec4 pageAddresses; // two device pointers (low, high) for page table and feedback
-    uvec4 reconstruction; // connected bounds, Ray Reconstruction, NR mask, reserved
+    uvec4 reconstruction; // connected bounds, Ray Reconstruction, NR mask, layer enable + diagnostic
     RoomBounds rooms[128]; // site::MAX_INTERIORS
     vec4 sunPatch, patchU, patchV; // estimated target only, no emitted energy
+    uvec4 materialLayers[32]; // open-addressed map word -> surface group
+    uvec4 layerControls[4]; // three mask gains and a path count
+    uvec4 layerColours[4]; // signed lightness, warmth, saturation
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

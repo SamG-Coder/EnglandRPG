@@ -5,7 +5,9 @@ use crate::{
     viewer::preferences::Preferences,
 };
 mod graphics;
+mod neural;
 pub use graphics::Graphics;
+pub use neural::{Edit as NeuralEdit, Editor, Field};
 mod art;
 #[cfg(test)]
 mod tests;
@@ -23,6 +25,7 @@ pub enum Page {
     Resolution,
     Upscaler,
     Graphics(Graphics),
+    Neural(Editor),
     Viewpoints,
     Scene,
     Confirm,
@@ -54,6 +57,8 @@ pub enum Action {
     WindowMode,
     Resolution([u32; 2]),
     Configure(Nvidia),
+    Neural(NeuralEdit),
+    Readout(Field),
     Sensitivity(i16),
     Invert,
     Apply,
@@ -142,6 +147,8 @@ enum Kind {
     Link,
     Setting,
     Step,
+    Readout,
+    Swatch(crate::nvidia::layers::Layer),
     Place,
     Choice,
     Primary,
@@ -199,6 +206,10 @@ pub const PLACES: [&str; 12] = [
     "Yard gate",
 ];
 
+fn on(value: bool) -> &'static str {
+    if value { "On" } else { "Off" }
+}
+
 fn size_text([w, h]: [u32; 2]) -> String {
     format!("{w} × {h}")
 }
@@ -244,7 +255,6 @@ impl Panel {
                 if primary { Primary } else { Secondary },
             )
         };
-        let on = |v| if v { "On" } else { "Off" };
         match self.page {
             Page::Pause => {
                 let mut y = 164;
@@ -348,8 +358,33 @@ impl Panel {
             }
             Page::Upscaler => {
                 Graphics::rows(opts.nvidia, state.capabilities, &mut out);
+                let n = opts.nvidia.reconstruction.neural;
+                use crate::nvidia::runtime::Runtime;
+                let (hint, available) = match state.capabilities.neural {
+                    Runtime::Signed(_) => (on(n.enabled), true),
+                    Runtime::Missing => ("Missing runtime", false),
+                    Runtime::Unverified => ("Unverified", false),
+                };
+                out.push(
+                    Button::new(
+                        Open(Page::Neural(Editor::Main)),
+                        Rect(10, 443, 500, 43),
+                        "Neural Rendering",
+                        Setting,
+                    )
+                    .detail(hint)
+                    .enabled(available || n.enabled),
+                );
                 out.push(footer(Back, "Back", false));
                 out.push(footer(Apply, "Apply", true).enabled(opts != self.current));
+            }
+            Page::Neural(editor) => {
+                editor.controls(opts.nvidia.reconstruction.neural, &mut out);
+                out.push(footer(Back, "Back", false));
+                out.push(
+                    footer(Apply, "Apply", true)
+                        .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
+                );
             }
             Page::Graphics(key) => {
                 key.choices(opts.nvidia, state.capabilities, selected, &mut out);

@@ -60,6 +60,64 @@ impl Live {
         self.save_presented(dir, stem)
     }
 
+    fn review_neural(&mut self, o: &Options, dir: &Path) -> Result<()> {
+        use crate::{
+            menu::{Editor, Field, NeuralEdit},
+            nvidia::layers::Layer,
+        };
+        use Action::*;
+        let initial = self.pause.active.nvidia.reconstruction.neural;
+        let timber = Layer::Wood as usize;
+        let page = |editor| Page::Neural(editor);
+        for (editor, name) in [(Editor::Main, "neural"), (Editor::Advanced, "advanced")] {
+            self.test_click(o, Open(page(editor)))?;
+            self.page_shot(o, page(editor), dir, name)?;
+        }
+        self.test_click(o, Back)?;
+        for (editor, name) in [
+            (Editor::Layers, "layers"),
+            (Editor::Layer(Layer::Wood), "timber"),
+        ] {
+            self.test_click(o, Open(page(editor)))?;
+            self.page_shot(o, page(editor), dir, name)?;
+        }
+        for delta in [1, -1] {
+            self.test_click(o, Neural(NeuralEdit::Step(Field::Paths, delta)))?;
+            self.test_click(o, Apply)?;
+            self.menu_frames(o, 2)?;
+            let live = self
+                .renderer
+                .mode()
+                .neural()
+                .context("Neural Rendering was lost")?;
+            ensure!(
+                live == self.pause.active.nvidia.reconstruction.neural
+                    && (live.layers.mix[timber].paths != initial.layers.mix[timber].paths)
+                        == (delta > 0),
+                "layer change was not applied"
+            );
+        }
+        if !initial.layers.enabled {
+            self.test_click(o, Back)?;
+            self.test_click(o, Neural(NeuralEdit::UseLayers))?;
+            self.test_click(o, Apply)?;
+        } else {
+            self.test_click(o, Back)?;
+        }
+        self.test_click(o, Back)?;
+        for enabled in [false, true] {
+            self.test_click(o, Neural(NeuralEdit::Enable))?;
+            self.test_click(o, Apply)?;
+            self.menu_frames(o, 2)?;
+            ensure!(
+                self.renderer.mode().neural() == enabled.then_some(initial),
+                "Neural Rendering toggle failed"
+            );
+        }
+        self.test_click(o, Back)?;
+        Ok(())
+    }
+
     pub(super) fn review_menu(&mut self, o: &Options) -> Result<()> {
         use Action::*;
         let dir = o.smoke_menu.as_ref().unwrap();
@@ -84,6 +142,9 @@ impl Live {
         self.page_shot(o, Page::Options, dir, "options")?;
         self.test_click(o, Open(Page::Upscaler))?;
         self.page_shot(o, Page::Upscaler, dir, "upscaler")?;
+        if self.pause.active.nvidia.reconstruction.neural.enabled {
+            self.review_neural(o, dir)?;
+        }
         self.menu_back();
         self.test_click(o, Open(Page::Resolution))?;
         self.page_shot(o, Page::Resolution, dir, "resolution")?;

@@ -615,7 +615,7 @@ class Routed:
         soil = _tint(soil, (.353, .298, .209), np.clip(chalk, 0., 1.))
         soil = _tint(soil, (.114, .080, .047), track)
         soil = _tint(soil, (.081, .052, .031), wet)
-        soil = _tint(soil, (.060, .062, .033), _smooth(.28, -1.2, shore)*.86)
+        soil = _tint(soil, (.078, .057, .029), _smooth(.28, -1.2, shore)*.86)
         soil *= (1.+.042*meadow+.046*clump+.055*scuff+.079*grit)[:, None]
         colour = _tint(turf, soil, worn)
         gloss = .008+.009*worn+.007*track+.028*wet

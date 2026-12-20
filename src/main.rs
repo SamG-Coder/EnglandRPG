@@ -40,12 +40,12 @@ use std::{
 const HELP: &str = "EnglandRPG | Wharram Percy
 englandrpg --village [viewer options]  (walk West Row)
 englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
-  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV  --elder V01.treegen --leaf-normals authored|surface
+  --camera EYE_X,Y,Z AIM_X,Y,Z HFOV [--grounded]  --elder V01.treegen --leaf-normals authored|surface
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
-  --frames 120 --route FILE --record timing|counters|movie|layers|analysis|reference --temporal
+  --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
@@ -56,6 +56,10 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --dlss-nr off|on  --nr-style 0|1|2  --nr-preset auto|a..g
   --nr-intensity 0..100  --nr-tone 0..100  --nr-structure 0..100
   --nr-mask full|surfaces|opaque  --nr-auto-mask off|on  --nr-skin 0..100
+  --nr-profile uniform|natural  --nr-layer NAME=INTENSITY,TONE,STRUCTURE,PATHS
+                 PATHS is 0 for Auto, or 1, 2 or 4 paths at the visible hit
+  --nr-colour NAME=LIGHTNESS,WARMTH,SATURATION[,CONTRAST]  (-50..50 each)
+  --nr-view beauty|layers|samples|intensity|tone|structure
   --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain movie PNGs, display layers or analysis at zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -81,6 +85,7 @@ struct Options {
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
+    grounded: bool,
     time: motion::Time,
     sequence: replay::Sequence,
     animate: bool,
@@ -117,6 +122,7 @@ impl Options {
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
+            grounded: false,
             time: motion::Time::default(),
             sequence: replay::Sequence::default(),
             animate: false,
@@ -190,6 +196,7 @@ impl Options {
                         _ => bail!("expected --leaf-normals authored or surface"),
                     }
                 }
+                "--grounded" => s.grounded = true,
                 "--camera" => {
                     let triple = |s: String| -> Result<glam::Vec3> {
                         let xyz = s
@@ -225,6 +232,10 @@ impl Options {
                 | "--nr-skin"
                 | "--nr-auto-mask"
                 | "--nr-mask"
+                | "--nr-profile"
+                | "--nr-layer"
+                | "--nr-colour"
+                | "--nr-view"
                 | "--reflex"
                 | "--frame-generation"
                 | "--dynamic-fps"
@@ -250,6 +261,7 @@ impl Options {
                         "counters" => replay::Record::Counters,
                         "movie" => replay::Record::Movie,
                         "layers" => replay::Record::Layers,
+                        "surfaces" => replay::Record::Surfaces,
                         "analysis" => replay::Record::Analysis,
                         "reference" => replay::Record::Reference,
                         _ => bail!("unknown sequence output"),
@@ -375,9 +387,12 @@ impl Options {
                 || (sequence
                     && matches!(
                         s.sequence.record,
-                        replay::Record::Analysis | replay::Record::Movie | replay::Record::Layers
+                        replay::Record::Analysis
+                            | replay::Record::Movie
+                            | replay::Record::Layers
+                            | replay::Record::Surfaces
                     )),
-            "--keyframes requires --sequence and --record analysis, movie or layers"
+            "--keyframes requires --sequence and --record analysis, movie, layers or surfaces"
         );
         ensure!(
             s.sequence.record != replay::Record::Layers
@@ -404,6 +419,7 @@ impl Options {
                     s.sequence.record,
                     replay::Record::Movie
                         | replay::Record::Layers
+                        | replay::Record::Surfaces
                         | replay::Record::Timing
                         | replay::Record::Counters
                 ));
@@ -426,6 +442,10 @@ impl Options {
                 "raw film exports cannot include reconstruction, use --record movie for display frames"
             );
         }
+        ensure!(
+            !s.grounded || (live && s.camera.is_some()),
+            "--grounded needs a live --camera start"
+        );
         ensure!(
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
@@ -940,6 +960,13 @@ mod tests {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
         let o = parse("j.json --camera 0,-2,1 0,0,1 25").unwrap();
         assert_eq!(o.camera.unwrap().forward, glam::Vec3::Y);
+        assert!(
+            parse("j.json --view --camera 0,-2,1 0,0,1 25 --grounded")
+                .unwrap()
+                .grounded
+        );
+        assert!(parse("j.json --view --grounded").is_err());
+        assert!(parse("j.json --camera 0,-2,1 0,0,1 25 --grounded").is_err());
         assert!(parse("j.json --camera 0,-2,1 0,0,1 0").is_err());
         assert!(parse("j.json --camera 0,-2 0,0,1 25").is_err());
         assert!(parse("j.json --view --output capture").is_err());

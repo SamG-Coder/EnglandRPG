@@ -269,11 +269,13 @@ class _Habitat:
 class _Spacing:
     """Disc rejection only. The search cells never determine a position."""
 
-    def __init__(self):
+    def __init__(self, cell=.52):
+        # The cell side must span the largest possible pair of radii.
+        self.cell = cell
         self.occupied = {}
 
     def free(self, x, y, r):
-        i, j = math.floor(x/.52), math.floor(y/.52)
+        i, j = math.floor(x/self.cell), math.floor(y/self.cell)
         for a in (i-1, i, i+1):
             for b in (j-1, j, j+1):
                 for u, v, h in self.occupied.get((a, b), ()):
@@ -284,7 +286,7 @@ class _Spacing:
     def accept(self, x, y, r):
         if not self.free(x, y, r):
             return False
-        i, j = math.floor(x/.52), math.floor(y/.52)
+        i, j = math.floor(x/self.cell), math.floor(y/self.cell)
         self.occupied.setdefault((i, j), []).append((x, y, r))
         return True
 

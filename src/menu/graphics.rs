@@ -92,7 +92,7 @@ impl Graphics {
             buttons.push(
                 Button::new(
                     Action::Open(Page::Graphics(key)),
-                    Rect(10, 135 + i as i32 * 50, 500, 49),
+                    Rect(10, 135 + i as i32 * 44, 500, 43),
                     key.name(),
                     Kind::Setting,
                 )

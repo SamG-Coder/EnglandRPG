@@ -16,10 +16,13 @@ void main() {
     uvec4 first=reflection[i];
     Hit h=Hit(guide[i].w,int(first.x),int(objectNumber(hitInfo[i].z))-1,bary(uintBitsToFloat(first.yz)));
     if(isPond(loadVertex(corner(h.tri,0)))) {
-        // The open water already traced both weighted directions. Preserve
-        // their combined energy in one history and filter the moving image.
-        glossy[i]=vec4(signalNow[i].rgb,0.);
-        reflection[i]=uvec4(0u);
+        // The primary split traces both directions. Keep the present
+        // reflected sky and direct bed response at the current footprint.
+        // Only the remaining stochastic paths need a temporal history.
+        vec3 noisy=glossy[i].rgb;
+        vec3 resolved=max(vec3(0.),signalNow[i].rgb-noisy);
+        glossy[i]=vec4(noisy,0.);
+        reflection[i]=uvec4(floatBitsToUint(resolved),0u);
         return;
     }
     rays=uvec4(0);

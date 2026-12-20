@@ -11,6 +11,7 @@ struct Coating {
     float roughness;
     float metal;
     float transmit;
+    float turf; // Resolved coverage, including height and footprint filtering.
 };
 
 // ORM.a is independent of surface coverage. The paired ground also
@@ -19,7 +20,7 @@ Coating coatingAt(Footprint fp,out float height) {
     vec4 slope=samplePlane(fp,1u,false);
     vec3 orm=samplePlane(fp,2u,false).gba;
     height=slope.a;
-    return Coating(samplePlane(fp,0u,true).rgb,2.*slope.rgb-1.,orm.x,orm.y,1.-orm.z);
+    return Coating(samplePlane(fp,0u,true).rgb,2.*slope.rgb-1.,orm.x,orm.y,1.-orm.z,0.);
 }
 
 float fringe(float cover,float soil,float turf) {
@@ -33,17 +34,18 @@ float fringe(float cover,float soil,float turf) {
 Coating blendLayers(Coating a,Coating b,float w) {
     return Coating(mix(a.colour,b.colour,w),mix(a.normal,b.normal,w),
                    mix(a.roughness,b.roughness,w),mix(a.metal,b.metal,w),
-                   mix(a.transmit,b.transmit,w));
+                   mix(a.transmit,b.transmit,w),mix(a.turf,b.turf,w));
 }
 
 Coating layerAt(Footprint fp,float cover) {
     float soil,turf;
     Footprint top=fp;
     top.taps+=2u+3u*fp.stride;
-    if(cover>=1.)return coatingAt(top,turf);
-    Coating a=coatingAt(fp,soil);
-    if(cover<=0.)return a;
+    if(cover<=0.)return coatingAt(fp,soil);
     Coating b=coatingAt(top,turf);
+    b.turf=1.;
+    if(cover>=1.)return b;
+    Coating a=coatingAt(fp,soil);
     return blendLayers(a,b,fringe(cover,soil,turf));
 }
 
@@ -109,7 +111,7 @@ Coating terrainRawTap(ivec4 xy,vec2 f,int layer,out float height) {
     vec4 paint=terrainBilinear(terrainCodes,true,xy,layer,f);
     vec4 relief=terrainBilinear(terrainRelief,false,xy,layer,f);
     height=relief.a;
-    return Coating(paint.rgb,2.*relief.rgb-1.,paint.a,0.,0.);
+    return Coating(paint.rgb,2.*relief.rgb-1.,paint.a,0.,0.,float(layer));
 }
 Coating terrainSource(vec2 uv,float cover) {
     vec2 p=fract(uv)*2048.-.5;
@@ -126,7 +128,7 @@ Coating terrainLayer(vec3 st,vec2 dx,vec2 dy,out float height) {
     vec4 pigment=textureGrad(terrainPigment,st,dx,dy);
     vec4 relief=textureGrad(terrainRelief,st,dx,dy);
     height=relief.a;
-    return Coating(pigment.rgb,normalize(2.*relief.rgb-1.),pigment.a,0.,0.);
+    return Coating(pigment.rgb,normalize(2.*relief.rgb-1.),pigment.a,0.,0.,st.z);
 }
 
 Coating terrainPair(vec2 uv,float cover,vec2 dx,vec2 dy) {

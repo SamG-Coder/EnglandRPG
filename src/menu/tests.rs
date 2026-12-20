@@ -298,3 +298,53 @@ fn raster_matches_physical_overlay_and_premultiplies_ink() -> anyhow::Result<()>
     }
     Ok(())
 }
+
+#[test]
+fn material_controls_require_a_runtime_and_are_reachable_by_mouse() {
+    use crate::nvidia::{layers::Layer, runtime::Runtime};
+    let mut p = panel(false, Page::Upscaler);
+    let entry = Open(Page::Neural(Editor::Main));
+    for runtime in [
+        Runtime::Missing,
+        Runtime::Unverified,
+        Runtime::Signed([310, 8, 0, 0]),
+    ] {
+        p.scene.capabilities.neural = runtime;
+        assert_eq!(
+            p.buttons().iter().any(|b| b.enabled && b.action == entry),
+            matches!(runtime, Runtime::Signed(_))
+        );
+    }
+    for editor in [Editor::Main, Editor::Advanced, Editor::Layers]
+        .into_iter()
+        .chain(Layer::ALL.map(Editor::Layer))
+    {
+        p.page = Page::Neural(editor);
+        check_hits(p);
+        for size in OUTPUTS {
+            assert_eq!(p.target(size, [size[0] - 1, size[1] - 1]), None);
+        }
+    }
+}
+
+#[test]
+fn changing_and_resetting_a_material_preserves_other_layers() {
+    use crate::nvidia::{Neural as Model, layers::Layer};
+    let mut n = Model::DEFAULT;
+    let wood = Editor::Layer(Layer::Wood);
+    let bark = Editor::Layer(Layer::Bark);
+    bark.edit(&mut n, NeuralEdit::Step(Field::Tone, 1));
+    let before = n;
+    for paths in [1, 2, 4, 0] {
+        wood.edit(&mut n, NeuralEdit::Step(Field::Paths, 1));
+        assert_eq!(n.layers.mix[Layer::Wood as usize].paths, paths);
+    }
+    wood.edit(&mut n, NeuralEdit::Step(Field::Contrast, 1));
+    assert_eq!(n.layers.mix[Layer::Wood as usize].colour.contrast, 5);
+    wood.edit(&mut n, NeuralEdit::Step(Field::Intensity, -1));
+    assert_ne!(n, before);
+    wood.edit(&mut n, NeuralEdit::Reset);
+    assert_eq!(n, before);
+    Editor::Layers.edit(&mut n, NeuralEdit::Natural);
+    assert_eq!(n, Model::DEFAULT);
+}

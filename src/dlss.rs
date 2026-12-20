@@ -37,11 +37,32 @@ impl Mode {
         }
     }
 
+    pub fn neural(self) -> Option<crate::nvidia::Neural> {
+        match self {
+            Self::Dlss(r) if r.neural.enabled => Some(r.neural),
+            _ => None,
+        }
+    }
+
     pub fn mask(self) -> crate::nvidia::Mask {
         match self {
             Self::Dlss(r) if r.neural.enabled => r.neural.mask,
             _ => crate::nvidia::Mask::Full,
         }
+    }
+
+    // NGX retains both the preset and the resource bindings. Strength and
+    // per-material changes are evaluation parameters on the existing pass.
+    fn reusable_for(self, next: Self) -> bool {
+        let (Self::Dlss(a), Self::Dlss(b)) = (self, next) else {
+            return false;
+        };
+        let binding = |m: Self| m.neural().map(|n| (n.preset, n.uses_mask()));
+        Reconstruction {
+            neural: b.neural,
+            ..a
+        } == b
+            && binding(self) == binding(next)
     }
 
     pub fn denoises(self) -> bool {
@@ -114,10 +135,25 @@ impl Dlss {
             }
         );
         if profile.neural.enabled {
-            println!("Neural Rendering   {:?}", profile.neural);
+            let n = profile.neural;
+            println!(
+                "Neural Rendering   style {}   {}%   mask {:?}   layers {}",
+                n.style, n.intensity, n.mask, n.layers.enabled
+            );
         }
         Ok(Some(dlss))
     }
+    pub fn retune(&mut self, next: Mode) -> Result<bool> {
+        if !self.mode.reusable_for(next) {
+            return Ok(false);
+        }
+        if let Some(n) = next.neural() {
+            n.validate()?;
+        }
+        self.mode = next;
+        Ok(true)
+    }
+
     pub(crate) fn ray_available(&self) -> bool {
         #[cfg(ngx)]
         return self.driver.ray_available;
@@ -127,7 +163,7 @@ impl Dlss {
 
     pub fn evaluate(&self, q: &Queue, frame: Evaluation) -> Result<()> {
         #[cfg(ngx)]
-        return self.driver.evaluate(q, frame);
+        return self.driver.evaluate(q, frame, self.mode.neural());
         #[cfg(not(ngx))]
         {
             let Evaluation {
@@ -159,6 +195,27 @@ impl Dlss {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_reuse_compatible_neural_bindings() {
+        let mut a = Reconstruction::DEFAULT;
+        a.neural.enabled = true;
+        let old = Mode::Dlss(a);
+        let check = |n| old.reusable_for(Mode::Dlss(n));
+        a.neural.style = 2;
+        a.neural.layers.mix[0].paths = 4;
+        assert!(check(a));
+        assert!(!old.reusable_for(Mode::QUALITY));
+        assert!(!check(Reconstruction {
+            quality: ScaleMode::Dlaa,
+            ..a
+        }));
+        a.neural.preset = 1;
+        assert!(!check(a));
+        a.neural.preset = 0;
+        a.neural.layers.enabled = false;
+        assert!(!check(a));
+    }
+
     #[test]
     fn quality_is_two_thirds_on_each_axis() {
         assert_eq!(Mode::QUALITY.resolution([1920, 1080]), [1280, 720]);

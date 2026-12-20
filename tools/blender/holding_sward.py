@@ -8,7 +8,12 @@ emerges along the worn fringe. These materials carry no view or sun terms.
 import numpy as np
 
 from holding_detail import sample, relief as surface_relief
-from holding_ground_detail import PITCH, SIZE, _encode, _noise, _plane, _smooth
+from holding_ground_detail import PERIOD, SIZE as BASE, _encode, _noise, _plane, _smooth
+
+# Rasterise at half pitch for edge antialiasing. The export is one
+# ordinary 2048-square V01 chart, including its normals and roughness.
+SIZE = 2*BASE
+PITCH = PERIOD/SIZE
 
 # Keep the change in the diffuse target distinct from normalising the tile.
 # Zero cover leaves the original soil pigment exactly intact.
@@ -20,9 +25,19 @@ def pigment(weight):
     return 1.+np.asarray(weight, 'f')[..., None]*(RETAINED-1.)
 
 
-def _linear(tile):
-    code = tile[0, :, :, :3].astype('f')/255.
-    return np.where(code <= .04045, code/12.92, ((code+.055)/1.055)**2.4)
+def _expand(a):
+    """Reconstruct the understorey at the higher grid's texel centres."""
+    for axis in (0, 1):
+        x = np.moveaxis(a, axis, 0)
+        y = np.empty((2*len(x), *x.shape[1:]), 'f')
+        y[0::2] = .75*x+.25*np.roll(x, 1, 0)
+        y[1::2] = .75*x+.25*np.roll(x, -1, 0)
+        a = np.moveaxis(y, 0, axis)
+    return a
+
+
+def _average(a):
+    return .25*((a[0::2, 0::2]+a[0::2, 1::2])+(a[1::2, 0::2]+a[1::2, 1::2]))
 
 
 def _box(x, r):
@@ -42,118 +57,155 @@ def _rank(height):
     return out.reshape(height.shape)
 
 
-def _fan(rng, flow, dry, clusters, blades, length, radius, span, twist):
-    """Rasterise each family of curved, tapered leaves onto a torus."""
-    live = np.zeros(SIZE*SIZE, 'f')
-    dead = live.copy()
-    t = np.linspace(0., 1., int(1.17*length)+1, dtype='f')
-    belly = 4.*t*(1.-t)
-    taper = (.78+.21*_smooth(7.*t))*(1.-.74*t*t)
-    for k in range(0, clusters, 350):
-        batches = min(clusters-k, 350)
-        n = batches*blades
-        i, j = rng.integers(0, SIZE, (2, batches))
+def _canopy(rng, flow, dry, gaps, tuft):
+    """Rasterise overlapping leaf ribbons onto the periodic turf chart.
 
-        def draw(low, high):
-            return rng.uniform(low, high, (n, 1)).astype('f')
+    Millimetre relief, blade maturity and roughness must all come from
+    the uppermost leaf at each crossing. Rank by crest height, then pack
+    the winning blade's coverage, maturity and longitudinal pigment.
+    """
+    top = np.zeros(SIZE*SIZE, 'u8')
+    # Resolve tapered edges at sub-texel intervals. Keep the whole blade's
+    # hue coherent, including the transition from sheath to dry tip.
+    # Match the widths of holding_short_turf's section meshes. Feet
+    # overlap but the tips rarely cover a whole texel at this pitch.
+    families = ((15600, 7, .092, .00323),
+                (22600, 5, .065, .00244),
+                (1660, 3, .126, .00169))
+    for groups, count, length_m, half_m in families:
+        reach, width = length_m/PITCH, half_m/PITCH
+        t = np.linspace(0., 1., 1+int(1.24*reach), dtype='f')
+        taper = (.78+.22*_smooth(t*5.))*(1.-.93*t**2.4)
+        for base in range(0, groups, 192):
+            m = min(192, groups-base)
+            i, j = rng.integers(0, SIZE, (2, m))
 
-        def group(a):
-            return np.repeat(a, blades).astype('f')[:, None]
+            def draw(a, b):
+                return rng.uniform(a, b, (m*count, 1)).astype('f')
 
-        base = group(1.62*flow[j, i]+rng.uniform(-1.25, 1.25, batches))
-        angle = base+draw(-span, span)
-        reach = draw(.47, 1.)*length
-        curl = draw(-twist, twist)*reach
-        x0, y0 = group(i)+draw(-1.55, 1.55), group(j)+draw(-1.55, 1.55)
-        c, s = np.cos(angle), np.sin(angle)
-        x = x0+c*(reach*t)-s*(curl*belly)
-        y = y0+s*(reach*t)+c*(curl*belly)
-        rad = radius*draw(.62, 1.14)*taper
-        fading = group(dry[j, i]+rng.uniform(-.15, .20, batches))+draw(-.23, .17)
-        seed = _smooth((fading-.26)*1.82+.86*t*t)
-        ripeness = draw(.58, .98)*(.64+.39*_smooth(2.*t))
-        extent = int(radius*1.14+1.1)
-        home = np.floor(x+.5).astype('i4')
-        row = np.floor(y+.5).astype('i4')
-        fx, fy = x-home.astype('f'), y-row.astype('f')
-        # Samples overlap along the stem. Limit the transverse extent to
-        # the rim of the widest blade plus the partial outer texel.
-        for dy in range(-extent, extent+1):
-            for dx in range(-extent, extent+1):
-                a, b = home+dx, row+dy
-                u, v = fx-dx, fy-dy
-                d = np.sqrt(u*u+v*v)
-                alpha = np.clip(rad+.60-d, 0., 1.)*ripeness
-                off = ((b % SIZE)*SIZE+a % SIZE).ravel()
-                np.maximum.at(live, off, (alpha*(1.-seed)).ravel())
-                np.maximum.at(dead, off, (alpha*seed).ravel())
-    return live.reshape(SIZE, SIZE), dead.reshape(SIZE, SIZE)
+            def repeat(x):
+                return np.repeat(x, count).astype('f')[:, None]
+
+            strong = repeat(tuft[j, i])
+            age = repeat(dry[j, i]) + draw(-.29, .34) + .17-.32*strong
+            old = _smooth((age-.155)*1.65+.49*t*t)
+            if length_m > .115:
+                old = .7+.3*old
+            # Alternate the two sides of each crown. Individual fans open
+            # out, whereas fallen straw tends to follow the surrounding lay.
+            angle = repeat(2.83*flow[j, i]+rng.uniform(-1.52, 1.52, m))
+            spread = np.tile(np.linspace(-1., 1., count, dtype='f'), m)[:, None]
+            angle += spread*repeat(rng.uniform(.74, 2.66, m))+draw(-.28, .28)
+            length = reach*draw(.59, 1.06)*(.72+.31*strong)
+            curl = length*draw(-.35, .35)
+            u = length*(t+.22*t*(1.-t))
+            v = curl*(4.*t*(1.-t))*(.76+.43*t)
+            co, si = np.cos(angle), np.sin(angle)
+            x = repeat(i)+draw(-2.83, 2.83)+co*u-si*v
+            y = repeat(j)+draw(-2.83, 2.83)+si*u+co*v
+            a, b = np.floor(x+.5).astype('i4'), np.floor(y+.5).astype('i4')
+            fx, fy = x-a.astype('f'), y-b.astype('f')
+            r = draw(.63, 1.)*width*taper
+            vigour = (1.-.91*repeat(gaps[j, i]))*(.67+.33*strong)
+            arch = vigour*draw(.39, .87)*(.24+.76*_smooth(t*2.4))*(1.-.39*t**3)
+            value = draw(.49, 1.)*(.24+.76*_smooth(t*2.21))
+            extent = int(width+1.)
+            for dy in range(-extent, extent+1):
+                for dx in range(-extent, extent+1):
+                    distance = np.hypot(fx-dx, fy-dy)
+                    opacity = np.clip(r+.58-distance, 0., 1.)*vigour
+                    take = opacity > .02
+                    if not take.any():
+                        continue
+                    # The folded midrib shares the curved centreline with
+                    # the pigment. Lower margins reveal the blade below.
+                    ridge = np.maximum(0., 1.-distance/(r+.18))
+                    height = (arch+.112*ridge)*opacity
+
+                    def byte(field):
+                        return np.rint(field[take]*255.).astype('u8')
+
+                    score = (byte(height) << 32) | (byte(opacity) << 24)
+                    score |= (byte(old) << 16) | (byte(value) << 8) | byte(ridge)
+                    index = ((b[take]+dy) % SIZE)*SIZE+(a[take]+dx) % SIZE
+                    np.maximum.at(top, index, score)
+    return [((top.reshape(SIZE, SIZE) >> k) & 255).astype('f')/255.
+            for k in (32, 24, 16, 8, 0)]
 
 
 def finish(source):
-    """Add the folded leaves to the existing low rosettes and soil breaks."""
-    if source.shape != (3, SIZE, SIZE, 4) or source.dtype != np.uint8:
+    """Resolve subtexel grass coverage in linear light to the paired map."""
+    if source.shape != (3, BASE, BASE, 4) or source.dtype != np.uint8:
         raise ValueError('expected the original opaque turf tile')
     rng = np.random.default_rng(13680923)
-    flow = _noise(rng, 9)+.47*_noise(rng, 21)
-    lay = _noise(rng, 43)+.41*_noise(rng, 83)
-    dry = .55*_noise(rng, 19)+.39*_noise(rng, 62)+.18*_noise(rng, 157)
-    block = .71*_noise(rng, 67)+.56*_noise(rng, 158)+.30*_noise(rng, 318)
-    fans, spent = _fan(rng, flow, dry, 5460, 5, 41., 1.81, .743, .221)
-    shoots, tips = _fan(rng, flow, dry, 13760, 5, 34., .93, .94, .252)
-    old = _linear(source)
-    patch = .64*block+.38*lay
-    gold = _smooth(.06+.95*dry+.29*block)
-    green = np.clip(.90*fans+.56*shoots-.37*spent, 0., 1.)
-    straw = np.clip(.80*spent+1.02*tips-.21*shoots, 0., 1.)
-    height = .0062*fans+.0036*shoots+.0032*spent+.0034*tips+.0019*patch
-    # Suppress broad ridges in the fringe. Retain ridges across the individual
-    # folded leaves, between the crowns and beside the exposed hard ground.
-    relief = height-.85*_box(height, 19)+.0011*block+.0006*_noise(rng, 578)
-    relief += .0005*(old[..., 1]-_box(old[..., 1], 4))
-    scatter = .953+.145*patch+.054*dry
-    # Old, curved stems bridge gaps between the standing blades. Vary
-    # their exposure over the same patches as the living crowns. Keep the
-    # registered colour, slope and roughness together as the soil emerges.
-    warp = (.011*lay+.003*flow, -.009*flow+.004*lay)
-    mat, mat_z, mat_r = sample('grass', old.shape[:2], (2, 2), warp)
-    litter, litter_z, litter_r = sample('hay', old.shape[:2], (2, 2), warp)
-    old_grass = _smooth(.48+.68*dry+.26*lay)
-    dry_stems = _smooth((litter-.39)*.71)*(.31+.69*old_grass)
-    rich = _smooth((mat-.59)*.74)*(1.-dry_stems)
-    scatter *= np.exp(.246*mat+.219*litter-.058*block)
-    leaf = surface_relief(mat_z+.78*litter_z, (PITCH, PITCH), .318)
-    relief = .51*relief+leaf+.002*dry_stems+.0014*rich
+
+    def field(count):
+        return _noise(rng, count, SIZE)
+
+    flow = field(9)+.47*field(21)
+    lay = field(43)+.41*field(83)
+    dry = .52*field(19)+.39*field(62)+.16*field(157)
+    block = .71*field(67)+.56*field(158)+.30*field(318)
+    tuft = _smooth(.54+.64*field(24)+.65*lay+.32*block-.13*dry)
+    gaps = _smooth(-.12+.47*field(28)+.51*block+.36*field(119)-.35*tuft)
+    crest, opacity, age, value, ridge = _canopy(rng, flow, dry, gaps, tuft)
+    patch = .43*block+.35*lay
+    # The understorey changes with the crown density. Warp only at low
+    # frequencies so the map's local scale never turns over.
+    warp = (.0008*lay+.002*flow, -.0018*flow+.00055*lay)
+    mat, mat_z, mat_r = sample('grass', tuft.shape, (2, 2), warp)
+    litter, litter_z, litter_r = sample('hay', tuft.shape, (2, 2), warp)
+    del warp, flow
+    straw = _smooth(.38+.68*dry-.19*tuft)*_smooth((litter-.29)*.62)
+    scatter = np.exp(.196*mat+.079*litter+.14*patch+.052*dry)
+    mat_height = surface_relief(mat_z+.45*litter_z, (PITCH, PITCH), .16)
+    del mat, mat_z, litter, litter_z, lay, block
+    relief = (.0048*crest+.009*tuft+.0017*patch+.00085*straw+
+              mat_height*(1.-.79*opacity)-.0043*gaps)
+    del mat_height, crest
+
     output = source.copy()
     means = np.empty(3, 'f')
-    for k, live, withered, shift in (
-            (0, .213, .947, .113), (1, .497, .787, .010), (2, .233, .529, .041)):
-        channel = old[:, :, k]
-        average = np.float32(channel.mean(dtype=float))
-        # Subdue the earlier broad brush-like greens between the leaves.
-        val = (.32*channel+.68*average)*(.91+.115*gold)+shift*gold
-        val += .55*(live-val)*rich+.58*(withered-val)*dry_stems
-        val += (live-val)*green*.46
-        val += (withered-val)*straw*.54
-        val *= scatter
-        val -= .62*(_box(val, 23)-average)
-        val += .053*(tips-_box(tips, 8))
+    for k, fresh, faded, earth in (
+            (0, .472, .97, .297), (1, .896, .872, .213), (2, .394, .787, .246)):
+        code = source[0, :, :, k].astype('f')/255.
+        old = np.where(code <= .04045, code/12.92, ((code+.055)/1.055)**2.4)
+        average = np.float32(old.mean(dtype=float))
+        mat_colour = .34*_expand(old)+.31*average
+        mat_colour += (earth-mat_colour)*gaps
+        mat_colour += (faded-mat_colour)*straw*.46
+        blade = (fresh+(faded-fresh)*age)*value*(.787+.295*ridge)
+        val = mat_colour*scatter*(1.-opacity)+blade*opacity
+        val *= 1.+.142*dry-.157*tuft
+        val -= .19*(_box(val, 72)-average)
         val = np.maximum(.014, val)
-        val *= RETAINED[k]*np.mean(channel, dtype=float)/np.mean(val, dtype=float)
-        output[0, :, :, k], means[k] = _plane(val)
-    # Combine gradients in the existing chart frame. Limit steep overlap
-    # normals before quantisation, as on the adjacent packed ground.
-    n = source[1, :, :, :3].astype('f')/127.5-1.
-    xy = n[:, :, :2]/np.maximum(n[:, :, 2:], .25)
+        val *= RETAINED[k]*average/np.mean(val, dtype=float)
+        output[0, :, :, k], means[k] = _plane(_average(np.clip(val, .015, 1.)))
+    del scatter, mat_colour, blade, val, dry, tuft, gaps
+    # Gloss follows the unworn rib. Dry tips and flattened litter have
+    # broader lobes. Keep the same variation in the lower levels.
+    mat_rough = .849+.064*mat_r+.036*litter_r+.049*patch+.07*straw
+    blade_rough = .611+.211*age-.073*ridge+.121*(1.-value)
+    surface = np.clip(mat_rough+(blade_rough-mat_rough)*opacity, .44, .98)
+    output[2, :, :, 1] = _encode(_average(surface))
+    del mat_r, litter_r, patch, straw, mat_rough, blade_rough, surface, age, ridge, value
+
+    # Folded blades, raised groups and ground relief share one tangent
+    # frame. Renormalise after downsampling, keeping the slope bounded.
+    slopes = []
     for k, axis in enumerate((1, 0)):
         slope = (np.roll(relief, 1, axis)-np.roll(relief, -1, axis))/(2.*PITCH)
-        xy[:, :, k] = .43*xy[:, :, k]+slope
-    xy /= np.maximum(1., np.linalg.norm(xy, axis=-1, keepdims=True)/.76)
-    out = np.dstack([xy, np.ones_like(height)])
-    out /= np.linalg.norm(out, axis=-1, keepdims=True)
-    output[1, :, :, :3] = _encode(.5+.5*out)
-    output[1, :, :, 3] = _rank(relief)
-    rough = source[2, :, :, 1].astype('f')/255.
-    delta = .041*straw-.061*green+.023*patch+.029*mat_r+.024*litter_r
-    output[2, :, :, 1] = _encode(rough+delta-np.mean(delta))
+        xy = source[1, :, :, k].astype('f')-127.5
+        slopes.append(slope+(.30-.26*opacity)*_expand(xy/(source[1, :, :, 2].astype('f')-127.5)))
+    x, y = slopes
+    r = np.maximum(1., np.sqrt(x*x+y*y)/.76)
+    inv = 1./np.sqrt(x*x+y*y+r*r)
+    coarse = np.empty((BASE, BASE, 3), 'f')
+    for k, component in enumerate((x, y, r)):
+        unit = component*inv
+        coarse[:, :, k] = _average(unit)
+    coarse /= np.linalg.norm(coarse, axis=-1, keepdims=True)
+    output[1, :, :, :3] = _encode(.5+.5*coarse)
+    # Resolve height along the same four samples as pigment and slope.
+    output[1, :, :, 3] = np.rint(_average(_rank(relief).astype('f'))).astype('u1')
     return output, means, float(np.mean(output[2, :, :, 1])/255.)

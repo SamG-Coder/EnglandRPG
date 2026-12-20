@@ -1,5 +1,6 @@
 //! NVIDIA reconstruction and presentation choices. Quality/M remains the
 //! default. A raw reference film never passes through either component.
+pub mod layers;
 mod neural;
 pub mod runtime;
 pub use neural::{Mask, Neural};

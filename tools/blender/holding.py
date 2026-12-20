@@ -264,6 +264,13 @@ def main():
         holding_dale.add(ground, terrain, destination, walls, plants)
     if 'verge' in args.layers:
         holding_relief.add(ground, patches, tread)
+    if wet_bank and 'margins' in args.layers and args.banks > 0:
+        import holding_bank_turf
+        holding_bank_turf.add(ground, walls, patches, round(
+            holding_bank_turf.COUNT*args.banks/holding_banks.COUNT))
+    if wet_bank:
+        import holding_shingle
+        holding_shingle.add(ground, patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

@@ -20,10 +20,10 @@ PERIOD = 6.144
 PITCH = PERIOD/SIZE
 
 
-def _noise(rng, count):
+def _noise(rng, count, side=SIZE):
     """Smooth periodic noise. A texel centre is half a step into the tile."""
     field = rng.uniform(-1., 1., (count, count)).astype("f")
-    x = (np.arange(SIZE, dtype="f")+.5)*(count/SIZE)
+    x = (np.arange(side, dtype="f")+.5)*(count/side)
     i = x.astype(np.int32)
     j = (i+1) % count
     t = x-i.astype("f")
@@ -464,11 +464,14 @@ def apply(path, data, ground=None):
     if (not np.isfinite(v).all() or np.any(v[:, 14] != -1.) or
             np.any(v[:, 15] != 0.) or np.any(v[:, 11] != 0.)):
         raise ValueError("The ground must be unmapped, opaque and non-emissive")
-    # Rotate the tile relative to the lane. Warp both axes a little, keeping
-    # the Jacobian positive. The renderer wraps at the tap, after interpolation.
+    # Vary the lay across a field without extra taps or per-frame jitter.
+    # The broad, non-commensurate bends offset repeated crowns. Derivatives
+    # stay small so the paired soil and turf retain their metre scale.
     x, y = v[:, 0], v[:, 1]
-    u = (.8*x+.6*y+.061*np.sin(.87*x+.42*y)+.074*np.sin(.36*y))/PERIOD
-    w = (.8*y-.6*x+.054*np.sin(.99*y-.35*x)+.082*np.cos(.43*x))/PERIOD
+    u = (.8*x+.6*y+.061*np.sin(.87*x+.42*y)+.074*np.sin(.36*y)
+         +.316*np.sin(.202*x-.134*y)+.029*np.cos(.945*x+1.77*y))/PERIOD
+    w = (.8*y-.6*x+.054*np.sin(.99*y-.35*x)+.082*np.cos(.43*x)
+         +.293*np.cos(.167*x+.221*y)+.023*np.sin(2.04*x-.51*y))/PERIOD
     maps, mean, rough = material()
     paint = v[:, 8:11]
     paired = ground is not None

@@ -90,6 +90,17 @@ The **Upscaler** page exposes Super Resolution model hints and Ray Reconstructio
 
 Use `--nr-style 0|1|2`, `--nr-intensity`, `--nr-tone`, `--nr-structure` and `--nr-skin` (integer percentages), `--nr-auto-mask on|off` and `--nr-mask full|surfaces|opaque`. The optional `--nr-preset auto|a|b|c|d|e|f|g` requests a preset at creation. The presence of a key or successful creation does not establish that the DLL contains different weights for each hint. Offline transport references bypass all NVIDIA image transforms.
 
+[Bank.cmd](../Bank.cmd) opens the prepared Village on foot at the pond in 2560 × 1440 borderless fullscreen. It requests DLSS Quality and the Natural Neural Rendering profile. Prepare the Village again after changing the Blender assets. The bank test needs the optional runtime above. [Village.cmd](../Village.cmd) remains the normal entry point.
+
+Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. Choose a material to adjust its intensity, tone, structure, colour and sample count. Use Apply to keep the changes. The engine derives the layers from surface hits, including the grass fraction on blended ground. The renderer allocates the light paths. The experimental runtime receives colour and a control mask.
+
+```powershell
+.\Bank.cmd --nr-layer grass=95,15,100,2 --nr-colour grass=0,10,20,15
+.\Bank.cmd --nr-view layers
+```
+
+`--nr-layer` takes intensity, tone and structure percentages followed by paths per camera hit. Use 0 for automatic, 1, 2 or 4. Water always follows at least two directions. `--nr-colour` takes signed lightness, warmth, saturation and optional contrast. `--nr-view` accepts `beauty`, `layers`, `samples`, `intensity`, `tone` or `structure`. For bounded replay reports, `--record surfaces` summarizes visible parts and materials without writing a sequence of images.
+
 | Control | Action |
 |---|---|
 | Left click, Tab | Click to look around. Tab releases or recaptures the mouse. |

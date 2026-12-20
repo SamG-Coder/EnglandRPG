@@ -85,12 +85,21 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     float t=frame.climate.x;
     vec2 steep=vec2(0.);
     const vec2 velocity[3]=vec2[3](vec2(.31,.092),vec2(.203,-.049),vec2(.102,.082));
+    // Bend the three travelling bands on longer swells. Slightly
+    // different periods stop neighbouring ripples locking into a grid.
+    vec2 bend=sin(vec2(dot(p,vec2(1.32,.76)),dot(p,vec2(-.87,1.23)))
+                  -vec2(.31,.24)*t);
+    p+=vec2(.051,.035)*bend;
+    const float rate[3]=float[3](1.,1.143,1.217);
     for(uint k=0u;k<3u;k++) {
-        vec2 coord=p-t*velocity[k];
+        vec2 coord=p*rate[k]-t*velocity[k];
         vec4 field=samplePlane(footprint(vec4(coord,a.tex.z,0.)),k,false);
         steep+=.125*(field.rg*2.-1.);
     }
-    vec3 w=normalize(n+vec3(steep*n.z,0.));
+    // The modelled swell flattens on the shelf. Soften the shorter
+    // waves at the same shallow interface without changing the IOR.
+    float amplitude=.81+.19*smoothstep(.002,.018,length(n.xy));
+    vec3 w=normalize(n+vec3(steep*(amplitude*n.z),0.));
     // Do not reflect across the wrong side of the actual interface.
     float clear=dot(reflect(d,w),ng);
     return normalize(mix(ng,w,smoothstep(.0,.06,clear)));

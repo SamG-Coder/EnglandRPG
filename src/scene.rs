@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 pub(crate) mod ground_mips;
+pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
 mod section;
 mod surface_mips;
@@ -64,6 +65,7 @@ pub struct Scene {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub maps: Vec<u32>,
+    pub layers: layer_index::Index,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -365,6 +367,10 @@ impl Scene {
             site: desc.site,
             vertices,
             indices,
+            layers: layer_index::Index::read(&path, &maps).unwrap_or_else(|err| {
+                eprintln!("Surface layers unavailable for {}: {err}", path.display());
+                Default::default()
+            }),
             maps,
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen

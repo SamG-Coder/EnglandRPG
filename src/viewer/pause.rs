@@ -81,6 +81,16 @@ impl Pause {
                 Ok(None) => {}
             }
         }
+        // A local runtime may have been removed since the last save.
+        // A new explicit request still goes through the strict loader.
+        if active.nvidia.reconstruction.neural.enabled
+            && !matches!(
+                crate::nvidia::runtime::neural_rendering(),
+                crate::nvidia::runtime::Runtime::Signed(_)
+            )
+        {
+            active.nvidia.reconstruction.neural.enabled = false;
+        }
         // Invalid CLI combinations were already rejected during parsing.
         active.nvidia = o
             .nvidia
@@ -253,6 +263,7 @@ impl Live {
             Some(Page::Pause) => self.resume(self.pause.recapture),
             Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
+            Some(Page::Neural(editor)) => self.pause.set_page(editor.parent()),
             Some(Page::Resolution | Page::Upscaler) => self.pause.set_page(Page::Options),
             _ => {
                 self.pause.edit = self.pause.active;
@@ -310,6 +321,12 @@ impl Live {
                 p.edit.nvidia = config;
                 p.set_page(Page::Upscaler);
             }
+            Neural(edit) => {
+                if let Some(Page::Neural(editor)) = p.page {
+                    editor.edit(&mut p.edit.nvidia.reconstruction.neural, edit);
+                }
+            }
+            Readout(_) => {}
             Sensitivity(step) => {
                 p.edit.sensitivity = p
                     .edit
@@ -429,7 +446,15 @@ impl Live {
                 });
                 self.pause.set_page(Page::Confirm);
             }
-            Change::Apply => self.pause.commit(),
+            Change::Apply => {
+                let page = self.pause.page;
+                self.pause.commit();
+                if matches!(page, Some(Page::Neural(_)))
+                    && self.pause.feedback != Feedback::SaveFailed
+                {
+                    self.pause.page = page;
+                }
+            }
         }
         println!(
             "Display  {} × {}  {}  {}",

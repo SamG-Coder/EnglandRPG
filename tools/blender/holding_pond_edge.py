@@ -30,13 +30,13 @@ def stain(ground):
     h = z-WATER
     smear = _noise((x+.35*y)/.69, (y-.35*x)/.52, 239)
     grain = _noise((x+y)/.28, (x-y)/.26, 253)
-    reach = .113+.056*smear+.034*grain
-    damp = _smooth(reach, -.012, h)*_smooth(-.34, -.075, h)
-    contact = _smooth(.062+.026*grain, .005, abs(h))
+    reach = .134+.060*smear+.036*grain
+    damp = _smooth(reach, -.021, h)*_smooth(-.31, -.062, h)
+    contact = _smooth(.077+.027*grain, .002, abs(h))
     clay = np.array([.031, .025, .016])*(1.+.21*smear+.14*grain)[:, None]
     clay *= (1.+.17*_smooth(-.02, -.17, h)-.14*contact)[:, None]
-    saturated = np.column_stack((clay, .026+.005*contact,
-                                 .46+.036*grain-.156*contact))
+    saturated = np.column_stack((clay, .029+.006*contact,
+                                 .49+.035*grain-.172*contact))
     surface = ground.surface[ids]
     amount = overlap*damp*(.80+.15*contact)
     ground.surface[ids] = _blend(surface, saturated, amount[:, None])

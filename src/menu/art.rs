@@ -204,6 +204,7 @@ impl Canvas {
             Page::Resolution => ("OPTIONS", "Resolution"),
             Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
             Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
+            Page::Neural(editor) => editor.title(),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Confirm => ("OPTIONS", "Keep changes?"),
@@ -313,6 +314,34 @@ impl Canvas {
                     self.line([rx - 3., my + side * 5.], [rx + 2., my], 1.7, accent, 0.85);
                 }
             }
+            Kind::Swatch(layer) => {
+                // Same order as the first-hit palette in nr_output.comp.
+                let colours = [
+                    [133, 138, 145],
+                    [110, 196, 255],
+                    [163, 97, 59],
+                    [150, 204, 56],
+                    [20, 128, 94],
+                    [199, 120, 46],
+                    [252, 204, 71],
+                    [247, 227, 184],
+                    [130, 117, 171],
+                    [97, 148, 194],
+                    [199, 82, 133],
+                    [217, 79, 48],
+                    [28, 214, 235],
+                    [255, 255, 255],
+                    [255, 33, 135],
+                    [128, 59, 255],
+                ];
+                self.diamond((x + 16) as f32, middle as f32, 6., colours[layer as usize]);
+                self.text(b.label, [x + 31, middle], 17., accent, Align::Left);
+                self.text(&b.detail, [x + w - 10, middle], 16., GOLD, Align::Right);
+            }
+            Kind::Readout => {
+                self.text(b.label, [x + 12, middle], 20., PAPER, Align::Left);
+                self.text(&b.detail, [374, middle], 18., GOLD, Align::Center);
+            }
             Kind::Place => {
                 let title = if b.detail.is_empty() {
                     b.label
@@ -403,6 +432,38 @@ impl Canvas {
                     }
                 };
                 self.text(&status, [20, 530], 16., SOFT, Align::Left);
+            }
+            Page::Neural(Editor::Main) => {
+                self.text(
+                    "Surface layers follow materials automatically.",
+                    [20, 518],
+                    17.,
+                    SOFT,
+                    Align::Left,
+                );
+            }
+            Page::Neural(Editor::Advanced) => {
+                for (i, line) in [
+                    "Surfaces protects the sky and light sources.",
+                    "Opaque also excludes leaves and glass.",
+                    "A preset hint can be ignored by the driver.",
+                    "The interface is drawn after Neural Rendering.",
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    self.text(line, [22, 417 + 31 * i as i32], 17., SOFT, Align::Left);
+                }
+            }
+            Page::Neural(Editor::Layer(layer)) => {
+                let note = if layer == crate::nvidia::layers::Layer::Water {
+                    "Reflection and refraction"
+                } else if layer.scatters() {
+                    "More paths cost GPU time"
+                } else {
+                    "No additional paths"
+                };
+                self.text(note, [502, 532], 16., SOFT, Align::Right);
             }
             Page::Graphics(Graphics::Generation) => {
                 self.text(

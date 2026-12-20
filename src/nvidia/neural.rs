@@ -1,5 +1,6 @@
 //! Local DLSS Neural Rendering is a separate display transform. Percentages
 //! keep settings files exact and are normalised only at the driver boundary.
+use super::layers::{self, Layers};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,7 @@ pub struct Neural {
     pub skin: u8,
     pub auto_mask: bool,
     pub mask: Mask,
+    pub layers: Layers,
 }
 
 impl Neural {
@@ -38,6 +40,7 @@ impl Neural {
         skin: 0,
         auto_mask: false,
         mask: Mask::Full,
+        layers: Layers::NATURAL,
     };
 
     pub fn validate(self) -> Result<()> {
@@ -49,7 +52,11 @@ impl Neural {
                 .all(|x| x <= 100),
             "Neural Rendering strengths must be percentages from 0 to 100"
         );
-        Ok(())
+        self.layers.validate()
+    }
+
+    pub fn uses_mask(self) -> bool {
+        self.mask != Mask::Full || self.layers.enabled
     }
 }
 
@@ -107,6 +114,7 @@ pub(super) struct Adjust {
     skin: Option<u8>,
     auto_mask: Option<bool>,
     mask: Option<Mask>,
+    layers: layers::Adjust,
 }
 
 impl Adjust {
@@ -127,7 +135,7 @@ impl Adjust {
             "--nr-skin" => self.skin = Some(value.parse()?),
             "--nr-auto-mask" => self.auto_mask = Some(super::toggle(flag, value)?),
             "--nr-mask" => self.mask = Some(super::choice(flag, value)?),
-            _ => anyhow::bail!("unknown Neural Rendering option {flag}"),
+            _ => return self.layers.set(flag, value),
         }
         Ok(())
     }
@@ -141,6 +149,7 @@ impl Adjust {
         n.skin = self.skin.unwrap_or(n.skin);
         n.auto_mask = self.auto_mask.unwrap_or(n.auto_mask);
         n.mask = self.mask.unwrap_or(n.mask);
+        self.layers.apply(&mut n.layers);
         n.validate()
     }
 }

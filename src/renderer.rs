@@ -29,11 +29,12 @@ mod history;
 #[cfg(test)]
 mod leak_test;
 mod residency;
+mod survey;
+pub use survey::Survey;
 mod vertex_cache;
 use vertex_cache::Cache;
 
 /// Match the film tag in frame.glsl, including placements beyond 65,535.
-#[cfg(test)]
 fn object_number(tag: u32) -> u32 {
     (tag & 0xffff) | ((tag >> 4) & 0x0fff_0000)
 }
@@ -105,6 +106,9 @@ struct Frame {
     reconstruction: UVec4,
     rooms: [[Vec4; 2]; crate::site::MAX_INTERIORS],
     sun_footprint: [Vec4; 3],
+    material_layers: [UVec4; 32],
+    layer_controls: [UVec4; 4],
+    layer_colours: [UVec4; 4],
 }
 
 #[repr(C)]
@@ -246,7 +250,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..29)
+            let bindings = (0..30)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -275,7 +279,7 @@ impl Programs {
                 pipes: [vk::Pipeline::null(); 19],
             };
             let sizes = [
-                (storage, 66),
+                (storage, 69),
                 (accel, 3),
                 (uniform, 3),
                 (Dt::STORAGE_IMAGE, 3),
@@ -420,6 +424,7 @@ impl Programs {
                     volume,
                     &sky.table,
                 ];
+                let layer_info = film.layers.desc();
                 let desc = buffers.map(Buffer::desc);
                 let mut writes = desc
                     .iter()
@@ -436,6 +441,13 @@ impl Programs {
                             .buffer_info(b)
                     })
                     .collect::<Vec<_>>();
+                writes.push(
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(set)
+                        .dst_binding(29)
+                        .descriptor_type(Dt::STORAGE_BUFFER)
+                        .buffer_info(&layer_info),
+                );
                 let handles = [world.tlas()];
                 let mut a = vk::WriteDescriptorSetAccelerationStructureKHR::default()
                     .acceleration_structures(&handles);
@@ -481,6 +493,7 @@ struct Film {
     guide: Buffer,
     albedo: Buffer,
     rays: Buffer,
+    layers: Buffer,
     encoded: Buffer,
     hits: Buffer,
     glossy: Buffer,
@@ -494,6 +507,14 @@ struct Film {
     legend: crate::legend::Legend,
 }
 impl Film {
+    fn layer_buffer(g: &Rc<Gpu>, n: u64, active: bool) -> Result<Buffer> {
+        Buffer::new(
+            g,
+            if active { 4 * n } else { 4 },
+            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+            false,
+        )
+    }
     fn new(
         g: &Rc<Gpu>,
         output: [u32; 2],
@@ -528,6 +549,7 @@ impl Film {
             guide: storage(16)?,
             albedo: storage(16)?,
             rays: storage(16)?,
+            layers: Self::layer_buffer(g, n, sr.is_some_and(|d| d.mode.neural().is_some()))?,
             encoded: Buffer::new(
                 g,
                 4 * display_pixels,
@@ -563,6 +585,7 @@ pub struct Renderer {
     old_wind: f32,
     transforms: Buffer,
     objects: Vec<Transform>,
+    material_layers: crate::scene::layer_index::Index,
     moving_parts: Vec<history::Receiver>,
     pub update_ms: f64,
     pub reconstruct_ms: f64,
@@ -722,6 +745,7 @@ impl Renderer {
             loaded: pose.clone(),
             pose,
             objects,
+            material_layers: s.layers,
             transforms,
             fire_field,
             fire_state: fire::State::default(),
@@ -762,6 +786,11 @@ impl Renderer {
     pub fn render_size(&self) -> [u32; 2] {
         [self.film.w, self.film.h]
     }
+    pub fn menu(&mut self, panel: crate::menu::Panel) -> Result<()> {
+        let f = &mut self.film;
+        f.legend.menu(panel, f.output, &f.label)
+    }
+
     pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
@@ -772,8 +801,17 @@ impl Renderer {
             return Ok(());
         }
         ensure!(!self.q.pending(), "cannot resize while a frame is pending");
+        if output == self.film.output
+            && let Some(dlss) = &mut self.dlss
+            && dlss.retune(mode)?
+        {
+            self.settings.dlss = mode;
+            self.cut();
+            return Ok(());
+        }
         // Only one NGX feature may be active. Leave the current film bound
         // until the new one succeeds, so rollback can reuse its buffers.
+        let changed_layers = self.settings.dlss.neural().is_some() != mode.neural().is_some();
         self.dlss = None;
         let resized = crate::dlss::Dlss::create(
             &self.g,
@@ -783,17 +821,23 @@ impl Renderer {
             output,
             self.world.map_bias,
         )?;
-        if output != self.film.output || mode.resolution(output) != self.render_size() {
-            let film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+        let resized_film =
+            output != self.film.output || mode.resolution(output) != self.render_size();
+        if resized_film {
+            self.film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+        } else if changed_layers {
+            let n = u64::from(self.film.w) * u64::from(self.film.h);
+            self.film.layers = Film::layer_buffer(&self.g, n, mode.neural().is_some())?;
+        }
+        if resized_film || changed_layers {
             self.programs.bind(
                 &self.world,
-                &film,
+                &self.film,
                 &self.transforms,
                 &self.fire_field,
                 &self.sky,
                 &self.terrain,
             );
-            self.film = film;
         }
         self.dlss = resized;
         self.settings.dlss = mode;
@@ -915,6 +959,11 @@ impl Renderer {
             *f = hearth;
             f.w *= fire_scale;
         }
+        let layers = s
+            .dlss
+            .neural()
+            .map(|n| n.layers)
+            .unwrap_or(crate::nvidia::layers::Layers::FLAT);
         let mut frame = Frame {
             camera: self.camera.vectors(w, h),
             light,
@@ -976,8 +1025,23 @@ impl Renderer {
                 room_count as u32,
                 u32::from(s.dlss.denoises()),
                 s.dlss.mask() as u32,
-                0,
+                if layers.enabled {
+                    1 | ((layers.view as u32) << 1)
+                } else {
+                    0
+                },
             ),
+            material_layers: self.material_layers.0,
+            layer_controls: std::array::from_fn(|i| {
+                UVec4::from_array(std::array::from_fn(|j| layers.mix[4 * i + j].word()))
+            }),
+            layer_colours: std::array::from_fn(|i| {
+                UVec4::from_array(std::array::from_fn(|j| {
+                    layers.mix[4 * i + j]
+                        .colour
+                        .word(s.dlss.neural().map_or(0, |n| n.intensity))
+                }))
+            }),
             rooms,
             sun_footprint,
             daylight: Vec4::new(

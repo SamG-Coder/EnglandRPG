@@ -66,6 +66,7 @@ fn plane(
         });
     }
     let scene = Scene {
+        layers: Default::default(),
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

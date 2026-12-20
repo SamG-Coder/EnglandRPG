@@ -45,6 +45,8 @@ fn main() {
         assert!(status.success(), "invalid module from {src}");
     }
     println!("cargo:rerun-if-changed=shaders/frame.glsl");
+    println!("cargo:rerun-if-changed=shaders/layers.glsl");
+    println!("cargo:rerun-if-changed=shaders/water.glsl");
     println!("cargo:rerun-if-changed=shaders/legend.glsl");
     println!("cargo:rerun-if-changed=shaders/display.glsl");
     println!("cargo:rerun-if-changed=shaders/radiance.glsl");

@@ -125,8 +125,10 @@ impl Preferences {
         Ok(Some(video))
     }
 
-    fn write(self, path: &Path) -> Result<()> {
+    fn write(mut self, path: &Path) -> Result<()> {
         self.validate()?;
+        // Debug views are for this session only. Always reopen on the scene.
+        self.nvidia.reconstruction.neural.layers.view = crate::nvidia::layers::View::Beauty;
         let mut data = serde_json::to_vec_pretty(&Settings {
             version: VERSION,
             video: self,
@@ -196,6 +198,22 @@ mod tests {
         ] {
             assert!(!Preferences::supports_size(w, h));
         }
+    }
+
+    #[test]
+    fn save_materials_but_reopen_on_the_finished_picture() -> Result<()> {
+        use crate::nvidia::layers::{Layer, View};
+        with_settings(|path| {
+            let mut p = WINDOW;
+            let n = &mut p.nvidia.reconstruction.neural;
+            n.enabled = true;
+            n.layers.mix[Layer::Wood as usize].paths = 4;
+            n.layers.view = View::Tone;
+            p.write(path)?;
+            p.nvidia.reconstruction.neural.layers.view = View::Beauty;
+            assert_eq!(Preferences::read(path)?, Some(p));
+            Ok(())
+        })
     }
 
     #[test]

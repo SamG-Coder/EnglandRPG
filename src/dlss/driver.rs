@@ -502,7 +502,12 @@ impl Driver {
         }
     }
 
-    pub fn evaluate(&self, q: &Queue, f: Evaluation) -> Result<()> {
+    pub fn evaluate(
+        &self,
+        q: &Queue,
+        f: Evaluation,
+        neural: Option<crate::nvidia::Neural>,
+    ) -> Result<()> {
         let image = |i: usize| self.images[i].0;
         let input = image(0);
         let (w, h) = (input.w, input.h);
@@ -553,7 +558,12 @@ impl Driver {
                 Access::SHADER_WRITE,
                 Access::MEMORY_READ | Access::MEMORY_WRITE,
             );
-            pass.evaluate(self, q.cmd, f.reset)?;
+            pass.evaluate(
+                self,
+                q.cmd,
+                f.reset,
+                neural.context("missing Neural Rendering controls")?,
+            )?;
         }
         Ok(())
     }

@@ -1,7 +1,7 @@
 //! Display-space neural rendering. NGX owns its temporal state. Keep the
 //! render-resolution depth and motion images alive through EvaluateFeature.
 use super::{Driver, Image};
-use crate::nvidia::{Mask, Neural, runtime};
+use crate::nvidia::{Neural, runtime};
 use anyhow::{Context, Result, ensure};
 use ash::vk;
 use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path, ptr};
@@ -47,7 +47,7 @@ unsafe extern "C" {
 
 pub(super) struct Pass {
     handle: *mut c_void,
-    options: Neural,
+    preset: u8,
     pub(super) offset: usize,
     path: Vec<u16>,
     dir: Vec<u16>,
@@ -86,7 +86,7 @@ impl Pass {
         println!("Neural Rendering   {version:?}");
         Ok(Some(Self {
             handle: ptr::null_mut(),
-            options,
+            preset: options.preset,
             offset,
             path: wide(&file),
             dir: wide(dir),
@@ -104,26 +104,31 @@ impl Pass {
                 cmd,
                 w,
                 h,
-                self.options.preset.into(),
+                self.preset.into(),
                 self.path.as_ptr(),
                 &mut self.handle,
             )
         }
     }
 
-    pub fn evaluate(&self, driver: &Driver, cmd: vk::CommandBuffer, reset: bool) -> Result<()> {
+    pub fn evaluate(
+        &self,
+        driver: &Driver,
+        cmd: vk::CommandBuffer,
+        reset: bool,
+        options: Neural,
+    ) -> Result<()> {
         let image = |i: usize| driver.images[i].0;
         let n = self.offset;
-        let options = self.options;
         let source = Source {
             colour: image(n),
             output: image(n + 1),
             depth: image(1),
             motion: image(2),
-            mask: if options.mask == Mask::Full {
-                Image::default()
-            } else {
+            mask: if options.uses_mask() {
                 image(n + 2)
+            } else {
+                Image::default()
             },
         };
         let percent = |v: u8| f32::from(v) * 0.01;

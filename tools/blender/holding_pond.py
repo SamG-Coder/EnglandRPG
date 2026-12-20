@@ -12,7 +12,7 @@ NAME = "Pond | water over the southern bed"
 SIZE = 512
 PERIOD = 2.14
 # Assumed bulk loss per metre for a pool with suspended material.
-LOSS = np.array([1.17, .71, 1.03])
+LOSS = np.array([.96, .71, 1.19])
 IOR = 1.333
 
 

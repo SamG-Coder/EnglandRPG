@@ -525,6 +525,17 @@ impl Live {
         let mut pose = scene.pose(playback.advance(0.))?;
         if let Some(camera) = o.camera {
             pose.camera = camera;
+            if o.grounded {
+                let floor = footing
+                    .as_ref()
+                    .context("camera start needs a walkable scene")?;
+                let eye = floor.step(camera.eye, Vec3::ZERO);
+                ensure!(
+                    eye.truncate() == camera.eye.truncate(),
+                    "camera start is obstructed or outside the walkable terrain"
+                );
+                pose.camera.eye = eye;
+            }
         } else if playback.follow {
             playback.guide(&mut pose.camera, footing.as_ref());
         }
@@ -542,7 +553,8 @@ impl Live {
                 ..Input::default()
             },
             window,
-            grounded: (o.walk || (scene.site.is_some() && o.camera.is_none())) && footing.is_some(),
+            grounded: (o.grounded || o.walk || (scene.site.is_some() && o.camera.is_none()))
+                && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
             errand: bread::Errand::new(scene),
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
@@ -719,8 +731,8 @@ impl Live {
             }
             K::KeyR => {
                 r.camera = self.home;
-                self.grounded =
-                    (o.walk || (r.outdoor && o.camera.is_none())) && self.footing.is_some();
+                self.grounded = (o.grounded || o.walk || (r.outdoor && o.camera.is_none()))
+                    && self.footing.is_some();
                 *p = Playback::new(o);
                 r.cut();
             }
@@ -857,7 +869,7 @@ impl Live {
         }
         r.set_pose(pose);
         if let Some(panel) = panel {
-            r.notice(crate::legend::Text::Menu(panel), 1.)?;
+            r.menu(panel)?;
         } else if r.outdoor {
             use crate::legend::Text;
             let mut hint = self

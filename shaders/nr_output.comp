@@ -3,17 +3,40 @@
 #include "frame.glsl"
 #include "legend.glsl"
 #include "finish.glsl"
+#include "layers.glsl"
 
 layout(set=1,binding=8,rgba16f) readonly uniform image2D nrColour;
 layout(set=1,binding=9,rgba16f) readonly uniform image2D nrResult;
 layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
 
+vec3 diagnostic(ivec2 p,ivec2 size,uint mode,vec3 weights) {
+    if(mode>=3u)return vec3(weights[mode-3u]);
+    vec2 pixel=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
+    ivec2 at=clamp(ivec2(floor(pixel+.5)),ivec2(0),ivec2(frame.film.xy)-1);
+    uint record=layerHits[indexOf(uvec2(at))];
+    if(mode==2u) {
+        uint paths=record>>28u;
+        if(paths==0u)return vec3(.07);
+        if(paths==1u)return vec3(.17,.46,.78);
+        if(paths==2u)return vec3(.2,.82,.61);
+        return vec3(1.,.57,.15);
+    }
+    const vec3 palette[16]=vec3[16](
+        vec3(.52,.54,.57),vec3(.43,.77,1.),vec3(.64,.38,.23),vec3(.59,.8,.22),
+        vec3(.08,.50,.37),vec3(.78,.47,.18),vec3(.99,.8,.28),vec3(.97,.89,.72),
+        vec3(.51,.46,.67),vec3(.38,.58,.76),vec3(.78,.32,.52),vec3(.85,.31,.19),
+        vec3(.11,.84,.92),vec3(1.),vec3(1.,.13,.53),vec3(.5,.23,1.));
+    return palette[dominantLayer(record)];
+}
+
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
     ivec2 size=imageSize(nrResult);
     if(any(greaterThanEqual(p,size)))return;
-    bool protect=frame.mode.w!=0u;
-    if(frame.reconstruction.z!=0u)protect=protect || imageLoad(nrControl,p).r==0.;
+    vec3 weights=vec3(1.);
+    if(layered() || frame.reconstruction.z!=0u)weights=imageLoad(nrControl,p).rgb;
+    bool protect=frame.mode.w!=0u || weights.r==0.;
     vec3 srgb=protect?imageLoad(nrColour,p).rgb:imageLoad(nrResult,p).rgb;
+    if(frame.mode.w==0u && layerView()!=0u)srgb=diagnostic(p,size,layerView(),weights);
     putDisplay(p,size,srgb);
 }
