@@ -29,6 +29,19 @@ The route starts stationary, adds multi-axis shake, a sharp jolt and stop, moves
 
 Display error is the absolute RGB difference in display codes, averaged across channels and pixels after the same exposure, tone curve and sRGB transfer. The 8 × 8 average helps distinguish large brightness errors from grain. It cannot measure sharpness by itself. Linear fire tests use the original radiance buffers.
 
+## Material and ground checks
+
+The [metal control](../../tools/studio/check_metal.py) compares linear HDR swatches against independent integration of a finite panel. Run `python -B tools/studio/check_metal.py prepare out/metal-test`, run both printed capture commands, then run `python -B tools/studio/check_metal.py verify out/metal-test`. The ignored Rust tests `room_material_gpu` and `room_grass_gpu` exercise metallic reflection and light passing through modeled blades.
+
+Use [ground motion](../../tools/studio/ground_motion.py) to generate matching village routes. Each view lasts 240 frames at 60 Hz. The moving route changes camera position and orientation with wind running. The hold keeps both fixed for temporal noise checks.
+
+~~~powershell
+python -B tools/studio/ground_motion.py out/ground-travel.json
+python -B tools/studio/ground_motion.py out/ground-hold.json --hold
+~~~
+
+Pass each file to the village renderer with `--route`. Record timings separately from movie captures. For an image comparison, retain both scene exports, planting files and matching movie keyframes. [check_sward.py](../../tools/studio/check_sward.py) measures visible vegetation and exposed ground by distance. It uses Python 3.11+, NumPy, Pillow and the project's Embree binding. An optional reference image is for visual interpretation only.
+
 ## Isolate direct and bounced light
 
 ~~~powershell

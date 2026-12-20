@@ -22,6 +22,8 @@ def append_tile(out, name, materials):
     source = craft if name in craft.SPEC else house
     w,h,dx,dy,_,retention = source.SPEC[name]
     payload, albedo, rough = source.tile(name)
+    if name in craft.BLADE_TILES:
+        retention *= craft.BLADE_SCATTER
     if out.tell()%4 or payload.shape != (3,h,w,4):
         raise ValueError('unexpected physical map layout '+name)
     out.write(bytes((-out.tell())%64))
@@ -118,7 +120,7 @@ def assign(name, v, materials, out):
         v[ids,12:14] = coords[ids,:2]*(scale[0]/np.asarray(mat['metres']))
         v[ids,14] = mat['address']
         v[ids,3] = np.minimum(1.,v[ids,3]*mat['roughness'])
-        v[ids,8:11] *= mat['tint']
+        house.apply_colour(family, v, mat['tint'], ids)
     if not np.isfinite(v).all() or v[:,8:11].max()>2.:
         raise ValueError('invalid material values on '+name)
 

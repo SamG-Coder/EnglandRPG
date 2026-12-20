@@ -182,7 +182,7 @@ def exported(g, path):
     record = 8+12*SIZE*SIZE
     path = path.with_suffix(".maps")
     digest = sha256()
-    means, roughness = [], []
+    means, roughness, ranked = [], [], []
     for i in range(2 if dual else 1):
         with path.open("rb") as f:
             f.seek(record*i)
@@ -192,7 +192,12 @@ def exported(g, path):
         digest.update(payload)
         print("Sward" if i else "Soil", "record SHA-256", sha256(payload).hexdigest())
         maps = np.frombuffer(payload, "u1", offset=8).reshape(3, SIZE, SIZE, 4)
-        require(np.all(maps[:, :, :, 3] == 255), "unintended cutout on ground")
+        require(np.all(maps[0, :, :, 3] == 255) and np.all(maps[2, :, :, 3] == 255),
+                "unintended cutout or transmission on ground")
+        alpha = maps[1, :, :, 3]
+        ranked.append(bool(alpha.max() < 255))
+        require((ranked[-1] and alpha.min() >= 1) or alpha.min() == 255,
+                "ground height ranks must use only 1..254 or be entirely unassigned")
         slope = maps[1, :, :, :3].astype("f")*(2./255.)-1.
         require(np.min(slope[:, :, 2]) > .77 and np.max(abs(np.linalg.norm(slope, axis=2)-1)) < .007,
                 "invalid tangent normal")
@@ -201,12 +206,16 @@ def exported(g, path):
         means.append(np.mean(colour, axis=(0, 1), dtype=float))
         roughness.append(float(np.mean(maps[2, :, :, 1]))/255.)
     mean, rough = means[0], roughness[0]
+    target = g.surface[:, :3]
     if dual:
         require(np.linalg.norm(means[0]-means[1]) > .01, "indistinguishable soil and turf")
         w = -1.-a[:, 15]
         mean = mean+(means[1]-mean)*w[:, None]
         rough = rough+(roughness[1]-rough)*w
-    require(np.max(abs(a[:, 8:11]*mean-g.surface[:, :3])) < 1.e-5, "altered linear diffuse mean")
+        if ranked[1]:
+            from holding_sward import pigment
+            target = target*pigment(w)
+    require(np.max(abs(a[:, 8:11]*mean-target)) < 1.e-5, "altered linear diffuse mean")
     require(np.max(abs(a[:, 3]-np.minimum(1., g.surface[:, 4]/rough))) < 2.e-6,
             "altered roughness")
     print(f"Ground map SHA-256 {digest.hexdigest()}, following word {len(means)*record//4:,}")

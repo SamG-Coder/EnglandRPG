@@ -116,7 +116,8 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         if(d2<16.*EPS*EPS)continue;
         float r=sqrt(d2);
         vec3 wi=toLight/r;
-        float pdf,spec;
+        float pdf;
+        vec3 spec;
         vec3 f=evaluate(s,wo,wi,pdf,spec);
         if(pdf<=0. || occluded(p,wi,r,source))continue;
         vec3 e=weight*intensity/(chance*d2);

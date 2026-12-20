@@ -1,7 +1,11 @@
 // Shared material evaluation for transport and unresolved coverage.
 const float PI=3.14159265359;
 float sq(float x){return x*x;}
-struct Surface {vec3 n; vec3 m; vec3 ng; vec3 rho; float spec; float alpha; float transmit; bool groove; bool sloped;};
+struct Surface {
+    vec3 n, m, ng, rho;
+    float spec, alpha, transmit, metalShare;
+    bool groove, sloped;
+};
 // Lift a smooth reflection that would start under the triangle. In the
 // section spanned by n and ng, wo has coordinates (tangent, height).
 // The outgoing ray keeps its length in that section. Set its height to
@@ -65,9 +69,16 @@ float coatMask(Surface s,vec3 wo,vec3 wi) {
     float zi=dot(s.ng,wi),zo=dot(s.ng,wo),ci=dot(s.m,wi),co=dot(s.m,wo);
     return clamp((zi*co)/max(zo*ci,1.e-30),0.,1.);
 }
+// The VNDF is sampled with p = (1-metal)*coat + metal. Of those
+// samples metal/p see a conductor with RGB F0 and Schlick Fresnel.
+// The rest keep the authored white coat. The ratio is bounded by one.
+vec3 coatTint(Surface s,vec3 wo,vec3 wh) {
+    if(s.metalShare==0.)return vec3(1.);
+    float v=1.-clamp(dot(wo,wh),0.,1.);
+    return mix(vec3(1.),s.rho,s.metalShare*(1.-v*sq(sq(v))));
+}
 // Returns f * abs(cos_i) and the density of the complete proposal.
-// Glossy is a weighted white single-scattering lobe, not a dielectric stack.
-vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
+vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
     float side=dot(s.ng,wi);
     float cosine=(s.groove || s.sloped)?side:dot(s.n,wi);
     bool diffuse=cosine*side>0.;
@@ -76,24 +87,28 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
     // An opposite-side connection sees the same geometry in reverse.
     // Fold both diffuse lobes onto the geometric upper hemisphere.
     if(s.groove && matte>0.)f*=grooveDiffuse(s,wo,side<0.?-wi:wi);
-    if(s.sloped && matte>0.)f*=roomDiffuse(s,wo,wi);
+    if(s.sloped && matte>0.)f*=roomDiffuse(s,wo,side<0.?-wi:wi);
     // Count any component that can propose the direction even if only
     // the other contributes there after the geometric side test.
     pdf=matte;
-    glossyTerm=0.;
+    glossyTerm=vec3(0.);
     float ci=dot(s.m,wi),co=dot(s.m,wo);
     if(s.spec>0. && ci>0. && co>0.){
-        float nh=clamp(dot(s.m,normalize(wi+wo)),0.,1.);
+        vec3 wh=normalize(wi+wo);
+        float nh=clamp(dot(s.m,wh),0.,1.);
         float D=sq(s.alpha)/(PI*sq(1.+(sq(s.alpha)-1.)*sq(nh)));
         float go=smithG1(co,s.alpha),gi=smithG1(ci,s.alpha);
         float p=s.spec*D*go/(4.*co);
         pdf+=p;
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
-        if(side>0.)glossyTerm=p*gi/max(gi+go-gi*go,1.e-15);
-        if(s.sloped && glossyTerm>0.)glossyTerm*=coatMask(s,wo,wi);
-        f+=vec3(glossyTerm);
+        if(side>0.) {
+            float weight=p*gi/max(gi+go-gi*go,1.e-15);
+            if(s.sloped)weight*=coatMask(s,wo,wi);
+            glossyTerm=weight*coatTint(s,wo,wh);
+            f+=glossyTerm;
+        }
     }
-    if(!diffuse && glossyTerm==0.)pdf=0.;
+    if(!diffuse && glossyTerm==vec3(0.))pdf=0.;
     return f;
 }
 
@@ -103,7 +118,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out float glossyTerm) {
 // texel centres and use its filtered coverage only as a material weight.
 // Opacity queries still see the original atlas at its original cutoff.
 Coating leafTap(vec4 uv,uint off) {
-    float inset=.5/float(texels[off]);
+    float inset=.5/float(mapWord(off));
     vec2 cell=.5*step(vec2(.5),uv.xy);
     vec4 local=uv;
     local.xy=clamp(uv.xy,cell+inset,cell+.5-inset);
@@ -123,24 +138,24 @@ Coating leafTap(vec4 uv,uint off) {
     k+=fp.stride;
     vec4 rough=vec4(fetchMap(k.x,false).g,fetchMap(k.y,false).g,
                     fetchMap(k.z,false).g,fetchMap(k.w,false).g);
-    return Coating(colour,2.*normal-1.,sqrt(dot(w,rough*rough)));
+    return Coating(colour,2.*normal-1.,sqrt(dot(w,rough*rough)),0.,0.);
 }
 
 Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     uint base=uint(uv.z);
     vec4 unused;
-    float span=surfaceSpan(d,t,du,dv,det,vec2(texels[base],texels[base+1u]),unused);
+    float span=surfaceSpan(d,t,du,dv,det,vec2(mapWord(base),mapWord(base+1u)),unused);
     if(span<=1.)return layerAt(footprint(uv),0.);
     uint head=surfaceRecord(base);
     if(head==0u)return layerAt(footprint(uv),0.);
-    uint last=texels[head+1u];
+    uint last=mapWord(head+1u);
     float lod=min(float(last),log2(span));
     // The first stored leaf level is 1/4, so interpolate over two stops.
-    if(lod<2.)return blendLayers(layerAt(footprint(uv),0.),leafTap(uv,texels[head+3u]),.5*lod);
+    if(lod<2.)return blendLayers(layerAt(footprint(uv),0.),leafTap(uv,mapWord(head+3u)),.5*lod);
     uint level=uint(lod);
-    Coating a=leafTap(uv,texels[head+level+1u]);
+    Coating a=leafTap(uv,mapWord(head+level+1u));
     if(level==last)return a;
-    return blendLayers(a,leafTap(uv,texels[head+level+2u]),fract(lod));
+    return blendLayers(a,leafTap(uv,mapWord(head+level+2u)),fract(lod));
 }
 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
@@ -169,6 +184,8 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
     } else if(!sheet && dot(n,d)>-1.e-4)n=ng;
     vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
     vec3 rho=tint.xyz;
+    float metal=0.;
+    float transmit=max(0.,a.tex.w);
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
     else if(a.tex.z>=0.){
@@ -181,19 +198,29 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
         vec3 du=(st2.y*e1-st1.y*e2)*sign(det);
         vec3 dv=(st1.x*e2-st2.x*e1)*sign(det);
         Coating tile;
-        if(eyeRay && uv.z==0. && uv.w<0. && frame.daylight.x>0.)
+        if(uv.z==0. && uv.w<0. && frame.daylight.x<0.) {
+            if(eyeRay)tile=terrainAt(uv.xy,cover,d,h.t,du,dv,det);
+            else tile=terrainPair(uv.xy,cover,vec2(0.),vec2(0.));
+        } else if(eyeRay && uv.z==0. && uv.w<0. && frame.daylight.x>0.) {
             tile=groundAt(uv,cover,groundSpan(d,h.t,du,dv,det));
-        else if(eyeRay && groove && sheet && frame.daylight.z>0.)
+        } else if(eyeRay && groove && sheet && frame.daylight.z>0.)
             tile=leafAt(uv,d,h.t,du,dv,det);
         else if(eyeRay && !groove && uv.w==0. && frame.daylight.z>0.)
             tile=surfaceAt(uv,d,h.t,du,dv,det);
         else tile=layerAt(footprint(uv),cover);
         rho=min(vec3(1.),rho*tile.colour);
         roughness*=tile.roughness;
+        // A modeled thin surface still occludes a visibility ray. ORM.a
+        // divides its diffuse energy between its two sides without a
+        // coverage test. Legacy solid surfaces retain the default 255.
+        if(sloped && uv.w==0.) {
+            metal=tile.metal;
+            transmit=tile.transmit;
+        }
         vec3 tn=tile.normal;
         // A thin sheet has the same physical slopes seen from either side.
         // Both UV axes stay fixed when the oriented base normal changes sign.
-        if(reversed && a.tex.w>0.)tn.xy=-tn.xy;
+        if(reversed && transmit>0.)tn.xy=-tn.xy;
         vec3 t=du-n*dot(n,du);
         if(abs(det)>1e-12 && dot(t,t)>1e-20){
             t=normalize(t);
@@ -211,11 +238,13 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
+    spec=mix(spec,1.,metal);
+    float metalShare=metal>0.?metal/spec:0.;
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
-    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),max(0.,a.tex.w),groove,sloped);
+    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped);
 }
 
 Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {

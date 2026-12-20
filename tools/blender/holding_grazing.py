@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from holding_blades import fitted
 from holding_eaves import MAX_PATCHES, _room
 from holding_field_patches import _clearance
 from holding_local_growth import _paths, _Spacing
@@ -396,6 +397,7 @@ def add(ground, barriers, patches, limit=COUNT, audit=None, *, rick=False):
                 rows.extend(_fit(ground, sites, stock, habit, zone, rng, n))
             if not rows:
                 continue
+            stock = fitted(ground, stock, rows)
             extra += len(rows)*sum(len(f) for f in stock.group.faces)*2
             obj = stock.finish()
             if obj.name != stock.group.name or obj.name in patches:

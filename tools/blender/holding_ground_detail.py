@@ -50,12 +50,12 @@ def _inclusions(rng, concentration):
     bump = np.zeros_like(light)
     pressed = np.zeros_like(light)
     for family, count, lo, hi in (
-        ("pore", 16_000, .8, 2.4),
-        ("earth", 10_000, 1.1, 5.74),
-        ("chalk", 25_000, 1., 3.2),
-        ("chalk", 3_500, 3.2, 7.6),
-        ("chalk", 435, 7.6, 14.5),
-        ("fibre", 4_200, 4., 15.),
+        ("pore", 29_000, .62, 1.8),
+        ("earth", 19_200, .91, 3.62),
+        ("chalk", 48_000, .91, 2.85),
+        ("chalk", 2_370, 2.85, 5.34),
+        ("chalk", 235, 5.34, 8.4),
+        ("fibre", 3_230, 4., 13.),
     ):
         pad = int(np.ceil(hi*1.25+1.5))
         y, x = np.mgrid[-pad:pad+1, -pad:pad+1].reshape(2, -1)
@@ -69,7 +69,7 @@ def _inclusions(rng, concentration):
             i, j = rng.integers(0, SIZE, (2, n, 1))
             density = concentration[j, i]
             if family == "chalk":
-                chance = (.15+.85*density)*(.58 if lo > 7. else 1.)
+                chance = (.363+.593*density)*(.68 if lo > 5. else 1.)
             elif family == "earth":
                 chance = .92-.46*density
             elif family == "fibre":
@@ -85,7 +85,7 @@ def _inclusions(rng, concentration):
             v = dv*c-du*s
             amount = draw(.47, 1.)*accept
             if family == "fibre":
-                width = draw(.31, .81)
+                width = draw(.43, .95)
                 v += (u*u-.4)*draw(-1.22, 1.22)
                 mask = _smooth(width+.53-abs(v))*_smooth((1.-abs(u))*a)
                 gain = mask*amount
@@ -103,7 +103,7 @@ def _inclusions(rng, concentration):
                                               draw(-.66, .12)*u-v))
                     # Some thicker pieces have a partial split where the
                     # exposed face has broken away from a smaller flake.
-                    if lo > 3.:
+                    if lo > 2.8:
                         split = u+draw(-.48, .48)+v*draw(-.52, .52)
                         nick = _smooth(1.16-abs(split)*a)*_smooth(
                             (v+draw(-.66, 1.))*b)*draw(.0, 1.)
@@ -124,16 +124,16 @@ def _inclusions(rng, concentration):
                     shoulder = 1.72-1.29*edge+draw(-.19, .19)*v
                     ridge = np.maximum(.09, np.minimum(plane, shoulder))
                     height = mask*ridge*np.minimum(.0087, a*PITCH*.36)
-                    gain *= (.557+.143*ridge+.124*grit)
-                    if lo > 3.:
+                    gain = np.minimum(1., gain*(1.24+.19*ridge+.21*grit))
+                    if lo > 2.8:
                         # Bury one edge of a chip and work fine
                         # earth back into its split. The depressed collar
                         # and its darker silt follow the same outline.
                         bury = _smooth(.36+.75*u-.28*v+.26*grit)
                         bevel = _smooth(2.75*(edge-.52))
                         loss = .24*bevel+.33*bury+.26*nick
-                        height *= 1.-loss
-                        gain *= 1.-.89*loss
+                        height *= 1.-.79*loss
+                        gain *= 1.-.68*loss
                         collar = _smooth(1.13-abs(edge-.97)*5.9)
                         collar *= (.11+.84*bury)*accept
                         k, p = np.nonzero(collar > 0.)
@@ -148,7 +148,7 @@ def _inclusions(rng, concentration):
                 np.minimum.at(bump, (row, col), height[points, pixels])
             else:
                 np.maximum.at(bump, (row, col), height[points, pixels])
-    return light, np.maximum(dark, .77*pressed), fibre, bump-.00257*pressed
+    return light, np.maximum(dark, .92*pressed), fibre, bump-.00305*pressed
 
 
 def _encode(v):
@@ -242,16 +242,19 @@ def material():
     # Keep larger faces as distinct planes. The matrix no longer rises
     # through a broken chip, nor do their heights add at overlaps.
     z = .00227*clod+.00146*fines+.00165*marl
-    z += (.00111*grit+.00059*sand+crust+.00125*powder)*bare+raised
+    z += (.00115*grit+.00081*sand+crust+.00125*powder)*bare+raised
     maps = _normal_planes(z)
-    value = (1.+.067*patch+.04*marl+.092*clod+.102*fines+.114*grit+
-             .153*sand+.198*shard-.466*seam-.427*earth+.178*meal-.18*loam)
+    # Relief above the broader bed, normalised to a local depth interval.
+    lift = .00115*grit+.00081*sand+.00125*(powder-.33)+raised
+    maps[1, :, :, 3] = np.clip(_encode(.5+lift/.013), 1, 254)
+    value = (1.+.067*patch+.04*marl+.092*clod+.096*fines+.133*grit+
+             .288*sand+.092*shard-.33*seam-.562*earth+.141*meal-.125*loam)
     # Allow more room in the blue channel to retain the cooler chalk
     # against the warmer soil after per-channel vertex compensation.
     gains = []
-    for i, base, lime, dry, humus in ((0, .454, .79, .69, .027),
-                                     (1, .405, .866, .527, -.056),
-                                     (2, .285, .932, .228, -.11)):
+    for i, base, lime, dry, humus in ((0, .257, .934, .644, .027),
+                                     (1, .238, .929, .518, -.056),
+                                     (2, .176, .911, .286, -.11)):
         body = base*value*(1.+humus*(loam-1.48*meal-.51*shard))
         facet = lime*(.942+.044*patch+.079*grit+.081*sand)
         tint = body+(facet-body)*chalk
@@ -371,6 +374,7 @@ def _rosettes(rng, exposed):
 
 def sward_material():
     """Broken greensward with short crowns, wiry runners and dry blades."""
+    from holding_sward import finish
     rng = np.random.default_rng(13680512)
     bend = _noise(rng, 17)
     flow = .98*bend+.47*_noise(rng, 53)
@@ -395,7 +399,6 @@ def sward_material():
     # Colours are separately compensated for the broad vertex tint. Wet
     # earth and old runners stay warm, with cooler green at the crowns.
     gain = .96+.151*soil+.163*clump+.172*leaf+.189*grit+.076*bend
-    gains = []
     for channel, mat, soil_rgb, root, straw, blade, crown in (
             (0, .37, .285, .22, .773, .449, .399),
             (1, .384, .227, .169, .61, .642, .651),
@@ -405,12 +408,11 @@ def sward_material():
         body += (straw-body)*dry
         body += (blade-body)*fresh
         body += (crown-body)*broad
-        maps[0, :, :, channel], mean = _plane(gain*body)
-        gains.append(mean)
+        maps[0, :, :, channel], _ = _plane(gain*body)
     maps[2, :, :, 1] = _encode(.963+.04*grit-.155*fresh-.073*dry+.013*base
                               -.121*earth-.145*broad)
     maps[2, :, :, 2] = 0
-    return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
+    return finish(maps)
 
 
 def _target(data, triangles):
@@ -458,18 +460,21 @@ def apply(path, data, ground=None):
     u = (.8*x+.6*y+.061*np.sin(.87*x+.42*y)+.074*np.sin(.36*y))/PERIOD
     w = (.8*y-.6*x+.054*np.sin(.99*y-.35*x)+.082*np.cos(.43*x))/PERIOD
     maps, mean, rough = material()
+    paint = v[:, 8:11]
     paired = ground is not None
     if paired:
+        from holding_sward import pigment
         weight = np.asarray(ground.sward, "f")
         if (len(weight) != len(v) or not np.array_equal(ground.xyz, v[:, :3])
                 or not np.all((weight >= 0.) & (weight <= 1.))):
             raise ValueError("Ground material weights must belong to this mesh")
         turf, mean2, rough2 = sward_material()
+        paint = paint*pigment(weight)
         # The tint and roughness modulate the sampled mixture at a point.
         # Compensate them for the mean values of that same mixture.
         mean = mean+(mean2-mean)*weight[:, None]
         rough = rough+(rough2-rough)*weight
-    compensated = v[:, 8:11]/mean
+    compensated = paint/mean
     if np.min(compensated) < 0. or np.max(compensated) > 2.:
         raise ValueError("Compensated ground colour outside the native range")
     header = struct.pack("<II", SIZE, SIZE)

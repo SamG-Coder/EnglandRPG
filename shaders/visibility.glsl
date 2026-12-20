@@ -6,40 +6,66 @@ bool isInterface(Vertex a) { return a.tex.z==-2. || a.tex.w>1.; }
 layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
 layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
 layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
+// The archive addresses stay absolute when a paired ground prefix is
+// represented by images. All other records and table entries keep their IDs.
+layout(constant_id=1) const uint omittedWords=0u;
+uint mapWord(uint word) { return texels[word-omittedWords]; }
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
 uint corner(int tri,int k) {return indices[3*tri+k];}
 #include "vertex_pages.glsl"
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
 // Filter colour in linear space. Preserve alpha and all material data as-is.
 struct Footprint { uvec4 taps; vec2 f; uint stride; };
+// A repeated opaque footprint can cross either seam by at most one
+// texel. The two neighbours independently wrap 0 and size-1.
+Footprint opaqueFootprint(vec2 uv,uint off,ivec2 size) {
+    vec2 p=fract(uv)*vec2(size)-.5;
+    ivec2 lo=ivec2(floor(p));
+    ivec2 hi=lo+1;
+    lo=mix(lo,size-1,lessThan(lo,ivec2(0)));
+    hi=mix(hi,ivec2(0),greaterThanEqual(hi,size));
+    ivec4 xy=ivec4(lo,hi);
+    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
+}
+
 Footprint footprintAt(vec4 uv,uint off) {
-    ivec2 size=ivec2(texels[off],texels[off+1]);
-    vec2 p=(uv.w>0.?clamp(uv.xy,0.,1.):fract(uv.xy))*vec2(size)-.5;
+    ivec2 size=ivec2(mapWord(off),mapWord(off+1));
+    if(uv.w<=0.)return opaqueFootprint(uv.xy,off,size);
+    vec2 p=clamp(uv.xy,0.,1.)*vec2(size)-.5;
     ivec4 xy=ivec4(floor(p).xyxy)+ivec4(0,0,1,1);
-    xy=uv.w>0.?clamp(xy,ivec4(0),size.xyxy-1):(xy+size.xyxy)%size.xyxy;
+    xy=clamp(xy,ivec4(0),size.xyxy-1);
     return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
 }
 Footprint footprint(vec4 uv) { return footprintAt(uv,uint(uv.z)); }
-vec4 fetchMap(uint i,bool colour) {
-    vec4 t=unpackUnorm4x8(texels[i]);
+#ifdef SHARED_SRGB
+// A path can shade several textured hits. Decode the 256 possible
+// colour codes once for the 8 by 8 group, including partial tiles.
+shared float linear8[256];
+void prepareColour() {
+    uint i=gl_LocalInvocationIndex;
+    vec4 t=unpackUnorm4x8(0xc0804000u+0x01010101u*i);
+    vec4 v=mix(pow((t+.055)/1.055,vec4(2.4)),t/12.92,lessThanEqual(t,vec4(.04045)));
+    linear8[i]=v.x;
+    linear8[i+64u]=v.y;
+    linear8[i+128u]=v.z;
+    linear8[i+192u]=v.w;
+    barrier();
+}
+#endif
+vec4 decodeMap(uint p,bool colour) {
+    vec4 t=unpackUnorm4x8(p);
+#ifdef SHARED_SRGB
+    if(colour)t.rgb=vec3(linear8[p&255u],linear8[(p>>8)&255u],linear8[(p>>16)&255u]);
+#else
     if(colour)t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));
+#endif
     return t;
 }
+vec4 fetchMap(uint i,bool colour) { return decodeMap(mapWord(i),colour); }
 vec4 samplePlane(Footprint fp,uint layer,bool colour) {
     uvec4 k=fp.taps+layer*fp.stride;
     return mix(mix(fetchMap(k.x,colour),fetchMap(k.y,colour),fp.f.x),
                mix(fetchMap(k.z,colour),fetchMap(k.w,colour),fp.f.x),fp.f.y);
-}
-// Two opaque tiles with identical texel grids can share a tangent basis.
-// Negative w is separate from positive sheet transmission and is only
-// interpreted on mapped triangles. Offsets are in uint words.
-vec4 sampleLayer(Footprint fp,uint plane,bool colour,float cover) {
-    if(cover<=0.)return samplePlane(fp,plane,colour);
-    Footprint grass=fp;
-    grass.taps+=2u+3u*fp.stride;
-    vec4 top=samplePlane(grass,plane,colour);
-    if(cover>=1.)return top;
-    return mix(samplePlane(fp,plane,colour),top,cover);
 }
 float coverageWeight(vec3 b,Vertex a,Vertex v,Vertex w) {
     return a.tex.w<0.?clamp(-1.-dot(b,vec3(a.tex.w,v.tex.w,w.tex.w)),0.,1.):0.;

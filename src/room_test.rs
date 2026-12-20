@@ -1,14 +1,14 @@
-//! A tilted opaque plane under a finite emitter. Independent angular
+//! A tilted surface under a finite emitter. Independent angular
 //! integration checks both direct illumination and mixed continuation.
-//! The black pigment in the blue channel isolates the white GGX term.
+//! A pigment with zero blue isolates the white coat and grazing Fresnel.
 use crate::{
     gpu::{self, Gpu},
-    motion::{Kind, Part, Track},
+    motion::{Kind, Part, Time, Track},
     renderer::{Renderer, Settings},
     scene::{Camera, Scene, Vertex},
 };
 use anyhow::Result;
-use glam::{DVec3, Vec3, Vec4};
+use glam::{DVec2, DVec3, Vec3, Vec4};
 use std::f64::consts::PI;
 
 const SIDE: u32 = 32;
@@ -20,7 +20,14 @@ fn viewpoint(z: f32, sign: f32) -> Result<Camera> {
     Camera::new(P + 0.25 * outward, P, 1.)
 }
 
-fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
+fn plane(
+    orm: Option<[u8; 2]>,
+    roughness: f32,
+    pigment: Vec3,
+    spec: f32,
+    side: f32,
+) -> Result<Scene> {
+    let mapped = orm.is_some();
     let n = if mapped {
         Vec3::Z
     } else {
@@ -30,15 +37,15 @@ fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
     for (x, y) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
         vertices.push(Vertex {
             position: Vec4::new(x, y, 1., roughness),
-            color: Vec4::new(red, 0.4 * red, 0., 0.),
-            normal: n.extend(0.35),
+            color: pigment.extend(0.),
+            normal: n.extend(spec),
             uv: Vec4::new(x, y, if mapped { 0. } else { -1. }, 0.),
         });
     }
     let camera = viewpoint(0.5, 1.)?;
-    let center = P + Vec3::new(-0.55, 0.12, 1.);
+    let center = P + Vec3::new(-0.55, 0.12, side);
     let u = 1.33 * Vec3::X;
-    let v = -0.95 * Vec3::Y;
+    let v = -0.95 * side * Vec3::Y;
     let light = [
         center.extend(0.),
         u.extend(0.),
@@ -54,7 +61,7 @@ fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
         vertices.push(Vertex {
             position: p.extend(1.),
             color: Vec4::ONE,
-            normal: (-Vec3::Z).extend(0.),
+            normal: (-side * Vec3::Z).extend(0.),
             uv: Vec4::new(0., 0., -1., 0.),
         });
     }
@@ -70,8 +77,9 @@ fn plane(mapped: bool, roughness: f32, red: f32) -> Result<Scene> {
         light,
         vertices,
         indices: vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
-        maps: if mapped {
-            vec![1, 1, u32::MAX, u32::from_le_bytes(TEXEL), u32::MAX]
+        maps: if let Some([metal, retained]) = orm {
+            let orm = u32::from_le_bytes([255, 255, metal, retained]);
+            vec![1, 1, u32::MAX, u32::from_le_bytes(TEXEL), orm]
         } else {
             vec![0]
         },
@@ -91,13 +99,20 @@ fn midpoints(a: f64, b: f64, count: u32) -> impl Iterator<Item = f64> {
 // Integrate solid angle directly. Longitude runs across the panel in X.
 // At a fixed longitude the two Y edges bound a latitude interval. Its
 // spherical area element is cos(latitude) d(latitude) d(longitude).
-// The three output channels are red matte, green matte and white gloss.
-fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
-    let [center, u, v, _] = scene.light.map(|x| x.truncate().as_dvec3());
+// The first two channels isolate the pigment-dependent part of red and
+// green. Blue is black at normal incidence on bare metal. Its reflection
+// measures the neutral part of the response independently at grazing.
+fn integral(scene: &Scene, cam: Camera, light: [Vec4; 4], order: u32) -> DVec3 {
+    let [center, u, v, _] = light.map(|x| x.truncate().as_dvec3());
     let [eye, d, dx, dy] = cam.vectors(SIDE, SIDE).map(|x| x.truncate().as_dvec3());
     let vertex = scene.vertices[0];
     let pigment = vertex.color.truncate().as_dvec3();
     let spec = f64::from(vertex.normal.w);
+    let metal = if vertex.uv.z >= 0. {
+        f64::from(scene.maps[4].to_le_bytes()[2]) / 255.
+    } else {
+        0.
+    };
     let r = f64::from(vertex.position.w);
     let alpha2 = r.powi(4);
     let n = if vertex.uv.z < 0. {
@@ -117,15 +132,21 @@ fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
         1. + a / ((a / amp).powi(2) + w.z * w.z + 0.16 * 0.16).sqrt()
     };
     let root = |z: f64| (alpha2 + (1. - alpha2) * z * z).sqrt();
-    let steps = order * 8;
+    // A pure conductor's blue response is only the fifth-power Fresnel
+    // tail. Sample the panel more densely to resolve that small term.
+    let steps = order * if metal == 1. { 24 } else { 8 };
     let mut sum = DVec3::ZERO;
     for x in midpoints(-1., 1., order) {
         for y in midpoints(-1., 1., order) {
             let o = -(d + x * dx + y * dy).normalize();
             let hit = eye + o * ((1. - eye.z) / o.z);
             assert!(hit.abs().truncate().max_element() < 1.);
+            // Express both directions on the authored +Z face. Keep the
+            // actual camera footprint. This gives the unsplit pigment term
+            // for either face, independent of the stored transmission.
+            let o = o * o.z.signum();
             let co = m.dot(o);
-            let p = center - hit;
+            let p = (center - hit) * (center.z - 1.).signum();
             let lo = ((p.x - u.x) / p.z).atan();
             let hi = ((p.x + u.x) / p.z).atan();
             for longitude in midpoints(lo, hi, steps) {
@@ -136,12 +157,17 @@ fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
                     let (sy, cy) = latitude.sin_cos();
                     let i = DVec3::new(sx * cy, sy, cx * cy);
                     let ci = m.dot(i);
-                    let mut f = pigment * ((1. - spec) * 0.5 * (1. + odd(i) * odd(o)));
+                    let matte = (1. - metal) * (1. - spec) * 0.5 * (1. + odd(i) * odd(o));
+                    let mut f = pigment * matte;
                     if ci > 0. && co > 0. {
-                        let h = m.dot((i + o).normalize());
+                        let halfway = (i + o).normalize();
+                        let h = m.dot(halfway);
                         let dist = alpha2 / (1. - (1. - alpha2) * h * h).powi(2);
                         let smith = 0.5 / (ci * root(co) + co * root(ci));
-                        f.z = spec * dist * smith * (ci / i.z).min(co / o.z);
+                        let glossy = dist * smith * (ci / i.z).min(co / o.z);
+                        let edge = (1. - halfway.dot(o).clamp(0., 1.)).powi(5);
+                        f += pigment * (metal * (1. - edge) * glossy);
+                        f.z = ((1. - metal) * spec + metal * edge) * glossy;
                     }
                     sum += f * (i.z * cy * (hi - lo) * (b - a));
                 }
@@ -151,11 +177,20 @@ fn integral(scene: &Scene, cam: Camera, order: u32) -> DVec3 {
     sum / (PI * f64::from(steps * order).powi(2))
 }
 
-#[test]
-#[ignore = "requires Vulkan ray queries and validation"]
-fn room_material_gpu() -> Result<()> {
-    let device = Gpu::new(None, true, "")?;
-    let settings = Settings {
+fn control(scene: &Scene, cam: Camera, light: [Vec4; 4]) -> DVec3 {
+    let coarse = integral(scene, cam, light, 8);
+    let fine = integral(scene, cam, light, 16);
+    assert!(fine.is_finite() && coarse.is_finite());
+    let denom = fine.max(DVec3::splat(1.0e-12));
+    assert!(
+        ((coarse - fine) / denom).abs().max_element() < 0.002,
+        "panel integral at {cam:?}, light {light:?}, {coarse} vs {fine}"
+    );
+    fine
+}
+
+fn settings() -> Settings {
+    Settings {
         dlss: crate::dlss::Mode::Reference,
         depth: 1,
         seed: 9831,
@@ -174,13 +209,45 @@ fn room_material_gpu() -> Result<()> {
         bounce_nee: 1,
         temporal: false,
         debug_view: 0,
-    };
+    }
+}
+
+fn measure(r: &mut Renderer, depth: u32) -> Result<DVec3> {
+    r.settings.depth = depth;
+    r.cut();
+    for _ in 0..8 {
+        r.render(128, false, None)?;
+    }
+    let raw = r.capture()?;
+    assert_eq!(raw.rgb.len(), (SIDE * SIDE) as usize);
+    assert!(raw.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.));
+    assert!(raw.counts[0] >= u64::from(SIDE * SIDE * 1024));
+    let rgb = raw
+        .rgb
+        .into_iter()
+        .map(|p| Vec4::from(p).truncate().as_dvec3())
+        .sum::<DVec3>()
+        / f64::from(SIDE * SIDE);
+    Ok(DVec3::new(rgb.x - rgb.z, rgb.y - rgb.z, rgb.z))
+}
+
+#[test]
+#[ignore = "requires Vulkan ray queries and validation"]
+fn room_material_gpu() -> Result<()> {
+    let device = Gpu::new(None, true, "")?;
     // Exercise sharp, blended and geometric gloss, a texture, an authored
     // tilt and three pigment headrooms. On the far side of the tilt a
     // rejected glossy trial must still leave matte energy in the film.
-    for (mapped, rough, red) in [(false, 0.4, 0.67), (true, 0.565, 0.48), (true, 0.72, 1.)] {
-        let scene = plane(mapped, rough, red)?;
-        let mut r = Renderer::new(&device, &scene, SIDE, SIDE, settings)?;
+    for (metal, rough, red) in [
+        (None, 0.4, 0.67),
+        (Some(0), 0.565, 0.48),
+        (Some(0), 0.72, 1.),
+        (Some(128), 0.565, 0.48),
+        (Some(255), 0.565, 0.48),
+    ] {
+        let pigment = Vec3::new(red, 0.4 * red, 0.);
+        let scene = plane(metal.map(|m| [m, 255]), rough, pigment, 0.35, 1.)?;
+        let mut r = Renderer::new(&device, &scene, SIDE, SIDE, settings())?;
         let mut peak = DVec3::ZERO;
         for (z, sign) in [
             (0.03, 1.),
@@ -192,28 +259,10 @@ fn room_material_gpu() -> Result<()> {
             (0.97, -1.),
         ] {
             r.camera = viewpoint(z, sign)?;
-            let coarse = integral(&scene, r.camera, 8);
-            let fine = integral(&scene, r.camera, 16);
-            assert!(fine.is_finite() && coarse.is_finite());
+            let fine = control(&scene, r.camera, scene.light);
             let denom = fine.max(DVec3::splat(1.0e-12));
-            assert!(((coarse - fine) / denom).abs().max_element() < 0.002);
             for depth in [1, 2] {
-                r.settings.depth = depth;
-                r.cut();
-                for _ in 0..8 {
-                    r.render(128, false, None)?;
-                }
-                let raw = r.capture()?;
-                assert_eq!(raw.rgb.len(), (SIDE * SIDE) as usize);
-                assert!(raw.rgb.iter().flatten().all(|v| v.is_finite() && *v >= 0.));
-                assert!(raw.counts[0] >= u64::from(SIDE * SIDE * 1024));
-                let rgb = raw
-                    .rgb
-                    .into_iter()
-                    .map(|p| Vec4::from(p).truncate().as_dvec3())
-                    .sum::<DVec3>()
-                    / f64::from(SIDE * SIDE);
-                let actual = DVec3::new(rgb.x - rgb.z, rgb.y - rgb.z, rgb.z);
+                let actual = measure(&mut r, depth)?;
                 if fine.z == 0. {
                     assert_eq!(actual.z, 0.);
                 }
@@ -221,11 +270,65 @@ fn room_material_gpu() -> Result<()> {
                 peak = peak.max(err);
                 assert!(
                     err.is_finite() && err.max_element() < 0.01,
-                    "mapped={mapped} rough={rough} z={z} sign={sign} depth={depth}, {actual} vs {fine}, error {err}"
+                    "metal={metal:?} rough={rough} z={z} sign={sign} depth={depth}, {actual} vs {fine}, error {err}"
                 );
             }
         }
-        eprintln!("roughness {rough}, 14 cases, maximum relative split error {peak}");
+        eprintln!(
+            "metal {metal:?}, roughness {rough}, 14 cases, maximum relative split error {peak}"
+        );
+    }
+    drop(device);
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Vulkan ray queries and validation"]
+fn room_grass_gpu() -> Result<()> {
+    let device = Gpu::new(None, true, "")?;
+    // Field blade roughness and coat, with blue reserved for gloss. The
+    // low retained fraction also catches treating ORM alpha as a cutout.
+    let pigment = Vec3::new(0.043, 0.119, 0.);
+    for (side, retained) in [(1., 192), (-1., 72), (1., 255)] {
+        let mut scene = plane(Some([0, retained]), 0.804, pigment, 0.012, side)?;
+        scene.track.power_end = 1.;
+        let mut r = Renderer::new(&device, &scene, SIDE, SIDE, settings())?;
+        let reflect = f64::from(retained) / 255.;
+        let mut peak = DVec3::ZERO;
+        for light in [0., 1.] {
+            let mut budget = [DVec2::ZERO; 2];
+            for (view, fraction) in [(side, reflect), (-side, 1. - reflect)] {
+                let mut pose = scene.pose(Time {
+                    light,
+                    ..Time::default()
+                })?;
+                pose.camera = viewpoint(0.32 * view, view)?;
+                let base = control(&scene, pose.camera, pose.light);
+                r.set_pose(pose);
+                let gloss = if view == side { base.z } else { 0. };
+                let expected = (base.truncate() * fraction).extend(gloss);
+                for (depth, total) in [1, 2].into_iter().zip(&mut budget) {
+                    let actual = measure(&mut r, depth)?;
+                    if view != side {
+                        assert_eq!(actual.z, 0., "transmitted gloss");
+                    }
+                    let err = ((actual - expected) / expected.max(DVec3::splat(1.0e-12))).abs();
+                    assert!(
+                        err.is_finite() && err.max_element() < 0.01,
+                        "retained={retained} view={view} light={light} depth={depth}, {actual} vs {expected}, error {err}"
+                    );
+                    peak = peak.max(err);
+                    // Remove each camera's finite footprint before adding
+                    // the opposing views. The two share one pigment budget.
+                    *total += actual.truncate() / base.truncate();
+                }
+            }
+            for total in budget {
+                assert!((total - DVec2::ONE).abs().max_element() < 0.01, "{total}");
+            }
+        }
+        eprintln!("grass retained={retained}, 8 cases, maximum relative split error {peak}");
     }
     drop(device);
     assert_eq!(gpu::validation_errors(), 0);

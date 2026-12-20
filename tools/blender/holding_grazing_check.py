@@ -171,9 +171,18 @@ def signature(v, f):
 
 def packed_points(obj, v, f, expected):
     uv = array(obj.data.attributes["holding_surface"].data, "vector", 3)
+    short = obj.name.startswith(("Grazing | ", "Pasture | ")) and obj.name[-2:].isdigit()
+    if short:
+        check(np.all(uv[:, 2] == grass.BLADE), "short grass uses non-blade material in "+obj.name)
     change = holding_charts.project(v, f.ravel(), uv[:, :2].astype(float))
     if change is not None:
         v, f = v[change[0]], change[1]
+    if short:
+        chart = uv[:, :2] if change is None else change[2]
+        corners = chart[f.reshape(-1, 3)]
+        a, b = corners[:, 1]-corners[:, 0], corners[:, 2]-corners[:, 0]
+        check(np.min(abs(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0])) > 1.e-10,
+              "collapsed blade chart in "+obj.name)
     if expected:
         check(signature(v, f) == expected[obj.name], "native mesh mismatch in "+obj.name)
     return len(v)

@@ -1,5 +1,5 @@
 //! Read the primary material before temporal reconstruction. The control
-//! switches off the filtered table only on this test's own renderer.
+//! switches off ground filtering only on this test's own renderer.
 use super::*;
 use glam::{Quat, Vec3};
 
@@ -9,9 +9,9 @@ struct Samples {
     id: Vec<UVec4>,
 }
 
-fn capture(r: &mut Renderer, pose: Pose, table: f32) -> Result<Samples> {
+fn capture(r: &mut Renderer, pose: Pose, source: f32) -> Result<Samples> {
     r.reset_history();
-    r.world.ground_tail = table;
+    r.world.ground_source = source;
     r.set_pose(pose);
     r.render(1, true, None)?;
     Ok(Samples {
@@ -39,9 +39,9 @@ fn luminance(a: &Samples, i: usize) -> f64 {
 // Keep the same jitter and geometry, then rotate the eye by 1/4 of one
 // display pixel. Measure only hits that stay on the same roof material.
 fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
-    let ground = r.world.ground_tail;
+    let ground = r.world.ground_source;
     let surfaces = r.world.surface_tail;
-    assert!(surfaces > ground);
+    assert!(surfaces > ground.max(0.));
     base.camera = Camera::new(
         Vec3::new(3.394, 7.688, 0.721),
         Vec3::new(-5.76, 4.534, 2.364),
@@ -103,15 +103,18 @@ fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()>
 
 pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
     compare_thatch(r, scene, base.clone())?;
-    let table = r.world.ground_tail;
-    assert!(table > 0.);
+    let source = r.world.ground_source;
+    assert!(source == -1. || source > 0.);
+    // Hardware renders have no paired source records in the buffer. Force
+    // exact base-level taps from the original bytes in the image views.
+    let unfiltered = if r.terrain.active() { -2. } else { 0. };
     base.camera = Camera::new(
         Vec3::new(-3.06, 10.23, 0.57),
         Vec3::new(-3.97, 10.50, -0.55),
         83.,
     )?;
-    let raw = capture(r, base.clone(), 0.)?;
-    let filtered = capture(r, base.clone(), table)?;
+    let raw = capture(r, base.clone(), unfiltered)?;
+    let filtered = capture(r, base.clone(), source)?;
     let mut near = 0usize;
     for (i, hit) in raw.depth.iter().enumerate() {
         if on_ground(scene, &raw, i) && hit.w < 4. {
@@ -128,10 +131,10 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result
     // Turn by a quarter of a display pixel at the optical axis.
     let angle = 0.5 * (0.5 * base.camera.fov.to_radians()).tan() / r.film.output[0] as f32;
     shifted.camera.forward = Quat::from_rotation_z(angle) * base.camera.forward;
-    let raw = capture(r, base.clone(), 0.)?;
-    let raw_step = capture(r, shifted.clone(), 0.)?;
-    let filtered = capture(r, base, table)?;
-    let filtered_step = capture(r, shifted, table)?;
+    let raw = capture(r, base.clone(), unfiltered)?;
+    let raw_step = capture(r, shifted.clone(), unfiltered)?;
+    let filtered = capture(r, base, source)?;
+    let filtered_step = capture(r, shifted, source)?;
     let mut far = 0usize;
     let mut energy = [0.; 2];
     let mut signal = 0.;

@@ -8,6 +8,7 @@ layout(constant_id=0) const uint profile=0u;
 const bool liveCamera=(profile&1u)!=0u;
 const bool hasGlass=(profile&2u)!=0u;
 const bool dualLights=(profile&4u)!=0u;
+const bool hasPortal=(profile&8u)!=0u;
 #include "dielectric.glsl"
 
 layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
@@ -15,6 +16,7 @@ const float EPS=0.000025; // metre-scale trials only
 #include "lighting.glsl"
 uint state;
 uvec4 rays;
+#define SHARED_SRGB
 #include "visibility.glsl"
 #include "material.glsl"
 #include "sheet.glsl"
@@ -375,11 +377,13 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         pure=false;
         vec3 wo=-d;
         bool last=level+1==frame.config.x;
-        Panel panel=panelBounds(pos,ln);
+        // The fixed rectangular light portal is distinct from site windows.
+        // Dropping its proposals when absent does not remove any geometry.
+        Panel panel=hasPortal?panelBounds(pos,ln):Panel(vec4(-1.,-1.,1.,1.),0.,0.);
         vec2 xi=random2();
         float samples=level==0?frame.proposal.w:(level==1?frame.view.w:1.);
-        if(level==0)treePath=liveCamera && objects[h.objectID].flags.x!=0u;
-        bool returns=treePath && level==0;
+        if(level==0)treePath=hasPortal && liveCamera && objects[h.objectID].flags.x!=0u;
+        bool returns=hasPortal && treePath && level==0;
         if(returns && s.transmit==0. && frame.proposal.z>0. && panel.mixIn==0.) {
             panel=frontBounds(pos,ng,panel);
         }
@@ -394,7 +398,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         if(liveCamera && frame.view.z>=0. && level==0 && frame.climate.z>1. && s.transmit==0.)
             branches=2u;
         if(liveCamera && level<=1u)samples=max(1.,ceil(samples/float(branches)));
-        bool sheet=treePath && level<=1 && frame.proposal.z>0. && panel.mixIn==0. &&
+        bool sheet=hasPortal && treePath && level<=1 && frame.proposal.z>0. && panel.mixIn==0. &&
                    s.transmit>0. && s.spec>.001 && samples>=4.;
         float scatterRate=returns && sheet?0.375:s.spec;
         float guideRate=returns?(sheet?0.5:.75):0.;
@@ -409,7 +413,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         } else if(!inPool && !last && frame.climate.w>0. && level<3 && s.transmit==0.)
             openings=windowGuide(pos,ng,level==0?.55:.38);
         SheetLamp lamp=sheetLamp(pos,ln,axisU,axisV,sheet?.5:0.);
-        float pdf,glossyTerm;
+        float pdf;
+        vec3 glossyTerm;
         vec3 wi,f;
         // The random shift and sample count above still feed the path
         // and MIS. Only the zero-valued direct connections can be omitted.
@@ -473,7 +478,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 vec3 direct=weight*f*source*((last?1.:mis(p,pdf))/p);
                 if(hasGlass && nesting>0)direct*=exp(-loadVertex(media[nesting-1]).tint.xyz*r);
                 L+=direct;
-                vec3 coating=level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share;
+                vec3 coating=level==0?glossyTerm/max(f,vec3(1.e-18)):share;
                 highlight.rgb+=direct*coating;
                 // The direct guide has the chromaticity of the key.
                 // Keep the broad fill as RGB in the diffuse residual.
@@ -517,7 +522,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         }
         f=evaluate(s,wo,wi,pdf,glossyTerm);
         if(pdf<=0.)break;
-        if(level==0)share=vec3(glossyTerm)/max(f,vec3(1.e-18));
+        if(level==0)share=glossyTerm/max(f,vec3(1.e-18));
         float sheetWeight=1.;
         if(!outdoors && lamp.rate>0. && dot(wi,ln)<-1.e-7)
             sheetWeight=max(1.e-20,sheetScale(lamp,s,axisU,axisV,wi,-dot(wi,ln),area,pdf));
@@ -545,6 +550,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
 }
 
 void main(){
+    prepareColour();
     uvec2 xy=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);

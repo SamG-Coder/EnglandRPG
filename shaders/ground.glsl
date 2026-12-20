@@ -1,20 +1,50 @@
+layout(set=0,binding=26) uniform sampler2DArray terrainPigment;
+layout(set=0,binding=27) uniform sampler2DArray terrainRelief;
+layout(set=0,binding=28) uniform sampler2DArray terrainCodes;
+
 // Outdoor rays can span a long strip of ground even a few metres ahead.
 // Integrate elongated primary footprints along the projected chart axis.
-// Offline accumulation and indirect hits retain the original source.
+// Offline accumulation and indirect hits retain full source resolution.
 struct Coating {
     vec3 colour;
     vec3 normal;
     float roughness;
+    float metal;
+    float transmit;
 };
 
-Coating layerAt(Footprint fp,float cover) {
-    return Coating(sampleLayer(fp,0u,true,cover).rgb,
-                   2.*sampleLayer(fp,1u,false,cover).rgb-1.,
-                   sampleLayer(fp,2u,false,cover).g);
+// ORM.a is independent of surface coverage. The paired ground also
+// stores local relief in normal.a. Older maps leave both bytes white.
+Coating coatingAt(Footprint fp,out float height) {
+    vec4 slope=samplePlane(fp,1u,false);
+    vec3 orm=samplePlane(fp,2u,false).gba;
+    height=slope.a;
+    return Coating(samplePlane(fp,0u,true).rgb,2.*slope.rgb-1.,orm.x,orm.y,1.-orm.z);
+}
+
+float fringe(float cover,float soil,float turf) {
+    // A raised stem crosses the loam first. Chips stand clear of the
+    // lower fibres. The centred height signal averages away with distance.
+    if(max(soil,turf)>.999)return cover;
+    float lift=(turf-.5)-.46*(soil-.5);
+    return clamp(cover+6.*cover*(1.-cover)*lift,0.,1.);
 }
 
 Coating blendLayers(Coating a,Coating b,float w) {
-    return Coating(mix(a.colour,b.colour,w),mix(a.normal,b.normal,w),mix(a.roughness,b.roughness,w));
+    return Coating(mix(a.colour,b.colour,w),mix(a.normal,b.normal,w),
+                   mix(a.roughness,b.roughness,w),mix(a.metal,b.metal,w),
+                   mix(a.transmit,b.transmit,w));
+}
+
+Coating layerAt(Footprint fp,float cover) {
+    float soil,turf;
+    Footprint top=fp;
+    top.taps+=2u+3u*fp.stride;
+    if(cover>=1.)return coatingAt(top,turf);
+    Coating a=coatingAt(fp,soil);
+    if(cover<=0.)return a;
+    Coating b=coatingAt(top,turf);
+    return blendLayers(a,b,fringe(cover,soil,turf));
 }
 
 float surfaceSpan(vec3 d,float t,vec3 du,vec3 dv,float det,vec2 size,out vec4 shape) {
@@ -62,16 +92,68 @@ vec4 groundSpan(vec3 d,float t,vec3 du,vec3 dv,float det) {
     return result;
 }
 
-// A repeated opaque footprint can cross either seam by at most one
-// texel. The two neighbours independently wrap 0 and size-1.
-Footprint opaqueFootprint(vec2 uv,uint off,ivec2 size) {
-    vec2 p=fract(uv)*vec2(size)-.5;
-    ivec2 lo=ivec2(floor(p));
-    ivec2 hi=lo+1;
-    lo=mix(lo,size-1,lessThan(lo,ivec2(0)));
-    hi=mix(hi,ivec2(0),greaterThanEqual(hi,size));
-    ivec4 xy=ivec4(lo,hi);
-    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
+// Close inspection uses the same unfiltered bytes and precise interpolation
+// as the archive. This view shares texels with the filtered sRGB sampler.
+vec4 terrainTexel(sampler2DArray map,ivec3 p,bool colour) {
+    uint raw=packUnorm4x8(texelFetch(map,p,0));
+    return decodeMap(raw,colour);
+}
+vec4 terrainBilinear(sampler2DArray map,bool colour,ivec4 xy,int layer,vec2 f) {
+    vec4 a=terrainTexel(map,ivec3(xy.xy,layer),colour);
+    vec4 b=terrainTexel(map,ivec3(xy.zy,layer),colour);
+    vec4 c=terrainTexel(map,ivec3(xy.xw,layer),colour);
+    vec4 d=terrainTexel(map,ivec3(xy.zw,layer),colour);
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
+Coating terrainRawTap(ivec4 xy,vec2 f,int layer,out float height) {
+    vec4 paint=terrainBilinear(terrainCodes,true,xy,layer,f);
+    vec4 relief=terrainBilinear(terrainRelief,false,xy,layer,f);
+    height=relief.a;
+    return Coating(paint.rgb,2.*relief.rgb-1.,paint.a,0.,0.);
+}
+Coating terrainSource(vec2 uv,float cover) {
+    vec2 p=fract(uv)*2048.-.5;
+    ivec4 xy=(ivec4(floor(p).xyxy)+ivec4(0,0,1,1))&2047;
+    vec2 f=fract(p);
+    float soil,turf;
+    Coating a=terrainRawTap(xy,f,int(cover>=1.),soil);
+    if(cover<=0. || cover>=1.)return a;
+    Coating b=terrainRawTap(xy,f,1,turf);
+    return blendLayers(a,b,fringe(cover,soil,turf));
+}
+
+Coating terrainLayer(vec3 st,vec2 dx,vec2 dy,out float height) {
+    vec4 pigment=textureGrad(terrainPigment,st,dx,dy);
+    vec4 relief=textureGrad(terrainRelief,st,dx,dy);
+    height=relief.a;
+    return Coating(pigment.rgb,normalize(2.*relief.rgb-1.),pigment.a,0.,0.);
+}
+
+Coating terrainPair(vec2 uv,float cover,vec2 dx,vec2 dy) {
+    float soil,turf;
+    Coating a=terrainLayer(vec3(uv,float(cover>=1.)),dx,dy,soil);
+    if(cover<=0. || cover>=1.)return a;
+    Coating b=terrainLayer(vec3(uv,1.),dx,dy,turf);
+    return blendLayers(a,b,fringe(cover,soil,turf));
+}
+
+Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) {
+    // Ray queries have no screen derivatives. Invert [du dv d] on the
+    // hit triangle, including the common chart scale carried by du,dv.
+    // Project one output pixel in each direction along the view ray.
+    vec3 u=cross(dv,d),v=cross(d,du);
+    float area=dot(du,u);
+    if(frame.daylight.x==-2. || t<=4. || abs(area)<1.e-25)
+        return terrainSource(uv,cover);
+    float scale=2.*t*dot(frame.forward.xyz,d)*abs(det)/(frame.daylight.y*area);
+    vec3 right=scale*frame.right.xyz;
+    vec3 down=-scale*frame.up.xyz*float(frame.film.x)/float(frame.film.y);
+    vec2 dx=vec2(dot(right,u),dot(right,v));
+    vec2 dy=vec2(dot(down,u),dot(down,v));
+    Coating tile=terrainPair(uv,cover,dx,dy);
+    if(t<5.5)tile=blendLayers(terrainSource(uv,cover),
+                              tile,smoothstep(4.,5.5,t));
+    return tile;
 }
 
 Coating surfaceTap(vec2 uv,uint lo,uint hi,float w,ivec2 size) {
@@ -88,7 +170,7 @@ uint surfaceRecord(uint base) {
     uint hash=((base>>4u)*0x9e3779b9u)>>22u;
     for(uint i=0u;i<8u;i++) {
         uint head=uint(frame.daylight.z)+16u*((hash+i)&1023u);
-        uint id=texels[head];
+        uint id=mapWord(head);
         if(id==0u)break;
         if(id==base+1u)return head;
     }
@@ -101,7 +183,7 @@ uint surfaceRecord(uint base) {
 // word addresses, including the small NPOT levels of cut straw.
 Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     uint base=uint(uv.z);
-    ivec2 full=ivec2(texels[base],texels[base+1u]);
+    ivec2 full=ivec2(mapWord(base),mapWord(base+1u));
     vec2 size=vec2(full);
     vec4 shape;
     float span=surfaceSpan(d,t,du,dv,det,size,shape);
@@ -122,15 +204,15 @@ Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     }
     uint head=surfaceRecord(base);
     if(head==0u)return layerAt(opaqueFootprint(uv.xy,base,full),0.);
-    uint last=texels[head+1u];
+    uint last=mapWord(head+1u);
     float lod=min(float(last),log2(span));
     uint level=uint(lod);
-    uint lo=level>0u?texels[head+level+1u]:base;
+    uint lo=level>0u?mapWord(head+level+1u):base;
     // Match the V01 writer and share both sizes across taps. Even
     // a single remaining texel along either axis keeps its width.
     ivec2 dims=max(ivec2(1),full>>level);
     if(level==last)return layerAt(opaqueFootprint(uv.xy,lo,dims),0.);
-    uint hi=texels[head+level+2u];
+    uint hi=mapWord(head+level+2u);
     Coating value=surfaceTap(uv.xy-delta,lo,hi,fract(lod),dims);
     if(pair)value=blendLayers(value,surfaceTap(uv.xy+delta,lo,hi,fract(lod),dims),.5);
     return value;

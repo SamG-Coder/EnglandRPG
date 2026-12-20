@@ -39,6 +39,8 @@ def _maps(scene, inventory):
             check(np.abs(actual.astype("i2")-tile).max() <= 1, "Unexpected map content")
             tile = actual
         check(np.all(tile[0, :, :, 3] == 255), "Unexpected cutout on a solid leaf")
+        retained = 193 if code == detail.BANK_BLADE else 255
+        check(np.all(tile[2, :, :, 3] == retained), f"Unexpected diffuse split on {label}")
         normal = tile[1, :, :, :3]/127.5-1.
         check(abs(np.linalg.norm(normal, axis=-1)-1.).max() < .007, "Bad tangent normals")
         check(normal[..., 2].min() > .8 and normal[..., :2].std() > .03, "Invalid relief")

@@ -382,6 +382,7 @@ def add(ground, barriers, patches, limit=COUNT, audit=None, *, rick=False, meshe
                 rows.extend(_fit(ground, sites, stock, habit, name, rng, target))
             if not rows:
                 continue
+            stock = grazing.fitted(ground, stock, rows)
             expanded += len(rows)*sum(len(f) for f in stock.group.faces)*2
             obj = stock.finish()
             if obj.name != stock.group.name or obj.name in patches:

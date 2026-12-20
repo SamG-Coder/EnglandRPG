@@ -5,6 +5,7 @@ is stable in metres and independent of the eye. All blades are real geometry.
 """
 import numpy as np
 
+import holding_relief
 import holding_tread
 
 from aperture_craft import noise, quads
@@ -273,10 +274,11 @@ def straw(g, ground, rng):
 
 
 def scatter(ground, rng):
-    g = Group('Lane | chips in the tread and broken straw')
+    g = Group(holding_relief.LANE)
     chips = shards(g,ground,rng)
     stems = straw(g,ground,rng)
     clods = holding_tread.clods(g, ground, rng)
+    stems += holding_relief.straw(g, ground)
     print('LANE', chips, 'chalk and earth fragments,', stems, 'folded straw pieces,',
           clods, 'broken edges')
     g.object()

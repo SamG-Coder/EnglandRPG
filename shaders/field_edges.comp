@@ -47,12 +47,13 @@ vec3 isolated(Hit h,vec3 ray,vec2 xi) {
     }
     vec3 p=frame.eye.xyz+h.t*ray;
     vec3 wi=sunDirection(xi);
-    float pdf,coat;
+    float pdf;
+    vec3 coat;
     vec3 f=evaluate(s,-ray,wi,pdf,coat);
     vec3 result=vec3(0.);
     if(frame.mode.w!=6u && pdf>0. && !occluded(p,wi,10000.,h)) {
-        if(frame.mode.w==5u)f-=vec3(coat);
-        if(frame.mode.w==7u)f=vec3(coat);
+        if(frame.mode.w==5u)f-=coat;
+        if(frame.mode.w==7u)f=coat;
         result=solarRadiance(p)*f*SUN_OMEGA;
     }
     if(frame.mode.w<5u || frame.mode.w==6u) {
@@ -98,12 +99,12 @@ vec3 sampleAt(uvec2 xy,int center,vec2 sub) {
     if(a.tex.z>=0.) {
         vec4 uv=a.tex;
         uv.xy=h.b.x*uv.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
-        if(uv.z==0. && uv.w<0. && frame.daylight.x>0.) {
+        if(uv.z==0. && uv.w<0.) {
             bool entering;
             float rough;
             pigment=materialAt(h,a,ray,true,entering,rough).rho;
         } else {
-            pigment=min(vec3(1.),pigment*sampleLayer(footprint(uv),0u,true,coverageWeight(h.b,a,b,c)).rgb);
+            pigment=min(vec3(1.),pigment*samplePlane(footprint(uv),0u,true).rgb);
         }
     }
     vec3 ratio=clamp((pigment+.015)/(albedo[j].rgb+.015),vec3(.33),vec3(3.));

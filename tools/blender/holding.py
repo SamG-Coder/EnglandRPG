@@ -204,6 +204,9 @@ def main():
             options = dict(blocked=ground.manor_blocked) if layer=='manor' else {}
             walls.extend(module.make(ground,**options))
             print('Built', layer, len(walls), 'colliders at', round(time.monotonic()-clock, 1), flush=True)
+    if 'verge' in args.layers:
+        import holding_relief
+        tread = holding_relief.samples(ground)
     plants = planting(ground, destination, walls) if 'trees' in args.layers else []
     if plants and 'litter' in args.layers:
         import holding_litter
@@ -259,6 +262,8 @@ def main():
         # pass so the original placement choices and tree order are stable.
         import holding_dale
         holding_dale.add(ground, terrain, destination, walls, plants)
+    if 'verge' in args.layers:
+        holding_relief.add(ground, patches, tread)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

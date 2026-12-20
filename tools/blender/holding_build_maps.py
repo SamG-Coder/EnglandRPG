@@ -1,7 +1,7 @@
 """Analytic building materials for the native path tracer.
 
 Retain the large-scale geometry and point-domain colour from BlenderCLI.
-Each tile adds periodic millimetre relief, pigment and roughness only. The
+Each tile adds periodic millimetre relief, pigment, roughness and metal coverage. The
 normal follows the same surface as the pigment. No light is stored here.
 """
 from hashlib import sha256
@@ -109,9 +109,14 @@ def iron(f):
     rust=smooth((.67*faces+.59*scale+.41*pits-.294)*2.63)
     score=f.cuts(510,.82,3.21)
     z=.00032*faces+.00018*scale+.00011*pits+.000068*fine-.000089*score-.00017*rust
-    gain=1.+.208*faces+.216*scale+.232*pits+.144*fine+.56*rust+.46*score
-    warm=.61*rust-.086*score-.104*scale
-    return z,gain,warm,.761+.164*rust+.068*scale-.108*score
+    wear=smooth((.19*faces-.25*scale+.33*pits+.25*fine+.54*score+.15)*1.72)
+    metal=(.095+.206*wear+.26*score)*(1.-.91*rust)
+    oxide=.148+.026*faces+.027*pits+.021*fine+.079*rust
+    steel=.93+.05*scale+.026*fine
+    gain=oxide+(steel-oxide)*metal
+    warm=(.21+.55*rust-.104*scale)*(1.-metal)
+    rough=.822+.112*rust+.048*scale-.217*metal-.048*score
+    return z,gain,warm,rough,metal
 
 
 def slate(f):
@@ -145,14 +150,21 @@ def tile(name):
     return encode(f, *fields[name](f))
 
 
-def encode(f, z, intensity, warm, rough):
-    """Pack a physical height in metres, pigment variations and roughness."""
+def encode(f, z, intensity, warm, rough, metal=None):
+    """Pack height in metres, linear colour, roughness and optional bare metal coverage."""
     out=np.full((3,f.h,f.w,4),255,'u1')
     means=[]
+    if metal is not None:
+        if (metal.shape!=(f.h,f.w) or not np.isfinite(metal).all() or
+                metal.min()<0. or metal.max()>1.):
+            raise ValueError("invalid metal coverage")
+    # Ordinary tiles modulate the authored diffuse pigment around their
+    # own mean. Metal tiles carry the oxide-to-bare reflectance ratio.
+    base=.548*intensity if metal is None else intensity
     # Decode the stored values using the same law as visibility.glsl before
     # compensating the coarse colour. The texture carries no baked shadows.
     for i,c in enumerate((.43,.08,-.661)):
-        v=np.clip(.548*intensity*(1.+c*warm),.028,1.)
+        v=np.clip(base*(1.+c*warm),.028,1.)
         out[0,:,:,i]=quantize(1.055*v**(1./2.4)-.055)
         s=out[0,:,:,i].astype('f')/255.
         means.append(np.mean(((s+.055)/1.055)**2.4,dtype=float))
@@ -164,8 +176,31 @@ def encode(f, z, intensity, warm, rough):
     for i,channel in enumerate((u*inverse,v*inverse,inverse)):
         out[1,:,:,i]=quantize(.5+.5*channel)
     out[2,:,:,1]=quantize(rough)
-    out[2,:,:,2]=0
+    out[2,:,:,2]=0 if metal is None else quantize(metal)
     return out,np.asarray(means),float(out[2,:,:,1].mean()/255.)
+
+
+# The old vertex paint describes oxide or a rubbed face. Use the local
+# variation from that paint, with less contrast on uncovered metal. Each
+# pair is a nominal painted RGB and an approximate linear RGB at normal
+# incidence. These are art choices, not measurements of specific alloys.
+STOCK={
+    'iron':   ((.058,.047,.041),(.53,.515,.49)),
+    'edge':   ((.125,.108,.094),(.54,.531,.513)),
+    'latten': ((.246,.134,.045),(.756,.49,.196)),
+}
+
+
+def apply_colour(kind, vertices, tint, ids=slice(None)):
+    if kind not in STOCK:
+        vertices[ids,8:11]*=tint
+        return
+    paint,substrate=STOCK[kind]
+    relative=np.clip(vertices[ids,8:11]/paint,.06,4.5)
+    vertices[ids,8:11]=np.minimum(.895,substrate*relative**.34)
+    # The white dielectric lobe belongs only to the oxide. The bare
+    # fraction has its own RGB Fresnel response in the transport shader.
+    vertices[ids,7]=.04
 
 
 def spans(data,faces):
@@ -267,7 +302,7 @@ def pack(path,data,charts,registered=None):
             v=verts[span]
             v[:,12:14]=uv
             v[:,14]=address
-            v[:,8:11]*=tint
+            apply_colour(kind,v,tint)
             v[:,3]=np.minimum(.96,v[:,3]/rough)
             if not isinstance(span,slice):
                 verts[span]=v

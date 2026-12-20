@@ -56,7 +56,8 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
         if(s.groove)f*=grooveDiffuse(s,wo,c<0.?-wi:wi);
         if(s.sloped)f*=roomDiffuse(s,wo,wi);
     } else {
-        float pdf,gloss;
+        float pdf;
+        vec3 gloss;
         f=evaluate(s,wo,wi,pdf,gloss);
         if(pdf<=0.)return vec3(0.);
     }
@@ -93,7 +94,7 @@ vec3 coatAt(Hit h,vec3 ray,uint lane) {
     // used by evaluate. No area/BSDF overlap since the first connection
     // above is diffuse only and this direction measures only the coat.
     float go=smithG1(co,s.alpha),gi=smithG1(ci,s.alpha);
-    float factor=s.spec*gi/max(gi+go-gi*go,1.e-15);
+    vec3 factor=coatTint(s,wo,halfVector)*(s.spec*gi/max(gi+go-gi*go,1.e-15));
     if(s.sloped)factor*=coatMask(s,wo,wi);
     vec3 o=p+s.ng*EPS;
     Hit other;
@@ -118,15 +119,15 @@ float glossPDF(Surface s,vec3 wo,vec3 wi,float co) {
 }
 vec2 panelProbe(uint k);
 const uint GLOSS_TRIALS=16u;
-float probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal,
+vec3 probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal,
                     float area,vec2 shift,float trials) {
     vec3 origin=p-frame.lightCenter.xyz;
     float height=dot(origin,normal);
-    if(height<=0.)return 0.;
+    if(height<=0.)return vec3(0.);
     mat3 axes=basis(s.m);
     vec3 local=transpose(axes)*wo;
     float go=smithG1(co,s.alpha);
-    float result=0.;
+    vec3 result=vec3(0.);
     for(uint k=0u;k<GLOSS_TRIALS;k++) {
         vec2 uv=fract(panelProbe(k+64u)+shift.yx+vec2(.27345,.61803));
         vec3 wh=axes*visibleNormal(local,s.alpha,uv);
@@ -142,7 +143,7 @@ float probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal
         float pv=float(GLOSS_TRIALS)*glossPDF(s,wo,wi,co);
         float pl=trials*r*r*densityScale(panel,v)/(area*cl);
         factor/=1.+sq(pl/max(pv,1.e-18));
-        result+=factor;
+        result+=factor*coatTint(s,wo,wh);
     }
     return result/float(GLOSS_TRIALS);
 }
@@ -173,7 +174,7 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
     // trials on a rounded edge. Use a second proposal for sharp glazes.
     bool glazed=frame.proposal.z>0. && s.transmit==0. && s.spec>0.030 &&
                  co>0. && frame.mode.w!=5u && roughness<0.360 && (objects[h.objectID].flags.w&1u)==0u;
-    if(glazed)sum=vec3(float(N)*probeGloss(h,p,s,-dir,co,panel,normal,area,shift,float(N)));
+    if(glazed)sum=float(N)*probeGloss(h,p,s,-dir,co,panel,normal,area,shift,float(N));
     for(uint k=0u;k<N;k++) {
         vec2 t=(vec2(k,(7u*k+4u)%N)+.5)/float(N);
         vec2 u=fract(t+shift);
@@ -191,17 +192,18 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
         if(r<=4.*EPS)continue;
         float cosLight=-dot(normal,wi);
         if(cosLight<=0.)continue;
-        float pdf,coat;
+        float pdf;
+        vec3 coat;
         vec3 f=evaluate(s,-dir.xyz,wi,pdf,coat);
         if(pdf<=0.)continue;
-        if(frame.mode.w==5u)f=max(vec3(0.),f-vec3(coat));
-        if(frame.mode.w==7u)f=vec3(coat);
+        if(frame.mode.w==5u)f=max(vec3(0.),f-coat);
+        if(frame.mode.w==7u)f=coat;
         float relative=lamp.rate>0.?sheetScale(lamp,s,U,V,wi,cosLight,area,pdf):densityScale(panel,v);
-        if(glazed && coat>0.) {
-            vec3 matte=max(vec3(0.),f-vec3(coat));
+        if(glazed && any(greaterThan(coat,vec3(0.)))) {
+            vec3 matte=max(vec3(0.),f-coat);
             float pv=float(GLOSS_TRIALS)*glossPDF(s,-dir,wi,co);
             float pl=float(N)*r*r*relative/(area*cosLight);
-            f=matte+vec3(coat/(1.+sq(pv/max(pl,1.e-18))));
+            f=matte+coat/(1.+sq(pv/max(pl,1.e-18)));
         }
         if(!occluded(p,wi,r,h))
             sum+=f*(area*cosLight/(r*r*relative));

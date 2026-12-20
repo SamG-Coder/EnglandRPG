@@ -283,6 +283,8 @@ pub struct UploadOptions {
     pub coverage: bool,
     /// Only temporal rendering samples the filtered ground and surface maps.
     pub filtered_maps: bool,
+    /// Leading material words replaced by the renderer's ground images.
+    pub map_bias: u32,
 }
 
 pub struct World {
@@ -300,7 +302,11 @@ pub struct World {
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
-    pub ground_tail: f32,
+    /// Virtual address of the first material word uploaded to the buffer.
+    pub map_bias: u32,
+    /// Zero reads source records, -1 uses filtered images and -2 forces
+    /// their raw base level for tests. Positive values point to software mips.
+    pub ground_source: f32,
     pub surface_tail: f32,
     pub prefix_offsets: Vec<u32>,
     pub report: serde_json::Value,
@@ -395,7 +401,16 @@ impl World {
         let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix)?;
         let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
-        let ground_tail = if options.filtered_maps && s.paired_ground() {
+        let map_bias = options.map_bias;
+        let ground_source = if map_bias != 0 {
+            ensure!(
+                options.filtered_maps
+                    && map_bias.is_multiple_of(16)
+                    && (map_bias as usize) < s.maps.len(),
+                "invalid ground image prefix"
+            );
+            -1.
+        } else if options.filtered_maps && s.paired_ground() {
             let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
             crate::scene::map_address(at)?
         } else {
@@ -409,7 +424,9 @@ impl World {
         } else {
             (0., 0, 0)
         };
-        let maps = stage.upload_pair(&s.maps, &tables, Usage::empty())?;
+        // Keep CPU, vertex-cache and table addresses in the original space.
+        // All GPU reads subtract the same specialization constant.
+        let maps = stage.upload_pair(&s.maps[map_bias as usize..], &tables, Usage::empty())?;
         drop(tables);
         let stems = meadow::stems(s);
         let empty = [meadow::Stem::zeroed()];
@@ -561,6 +578,7 @@ impl World {
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
             "coverage_table_bytes":prefix_bytes,
             "ground_table_bytes":ground_bytes,
+            "terrain_omitted_bytes":u64::from(map_bias)*4,
             "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
@@ -590,7 +608,8 @@ impl World {
             vertices: mesh.vertices,
             indices: mesh.indices,
             maps,
-            ground_tail,
+            map_bias,
+            ground_source,
             surface_tail,
             prefix_offsets,
             report,

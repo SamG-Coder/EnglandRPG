@@ -51,6 +51,7 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
 mod power;
 mod presentation_check;
 mod sky;
+mod terrain;
 
 #[cfg(test)]
 fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
@@ -226,7 +227,13 @@ impl Programs {
         }
     }
 
-    fn new(g: &Rc<Gpu>, settings: Settings, has_glass: bool, scene: &Scene) -> Result<Self> {
+    fn new(
+        g: &Rc<Gpu>,
+        settings: Settings,
+        has_glass: bool,
+        scene: &Scene,
+        map_bias: u32,
+    ) -> Result<Self> {
         let has_fill = scene.fill.is_some();
         let field_edges = scene.site.is_some();
         let has_fire = !scene.hearths().is_empty();
@@ -235,7 +242,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..26)
+            let bindings = (0..29)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -244,7 +251,7 @@ impl Programs {
                             0 => uniform,
                             1 => accel,
                             24 => Dt::STORAGE_IMAGE,
-                            25 => Dt::COMBINED_IMAGE_SAMPLER,
+                            25..=28 => Dt::COMBINED_IMAGE_SAMPLER,
                             _ => storage,
                         })
                         .stage_flags(vk::ShaderStageFlags::COMPUTE)
@@ -268,7 +275,7 @@ impl Programs {
                 (accel, 3),
                 (uniform, 3),
                 (Dt::STORAGE_IMAGE, 3),
-                (Dt::COMBINED_IMAGE_SAMPLER, 3),
+                (Dt::COMBINED_IMAGE_SAMPLER, 12),
             ]
             .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
@@ -329,6 +336,7 @@ impl Programs {
                         u32::from(settings.temporal)
                             | (u32::from(has_glass) << 1)
                             | (u32::from(has_fill) << 2)
+                            | (u32::from(scene.portal.is_some()) << 3)
                     }
                     3 => 0u32,
                     4 if field_edges => u32::MAX,
@@ -337,20 +345,13 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let map = [vk::SpecializationMapEntry::default()
-                    .constant_id(0)
-                    .offset(0)
-                    .size(size_of::<u32>())];
-                let info = vk::SpecializationInfo::default()
-                    .map_entries(&map)
-                    .data(bytemuck::bytes_of(&profile));
-                let mut stage = vk::PipelineShaderStageCreateInfo::default()
+                let constants = [profile, map_bias];
+                let info = crate::gpu::shader_constants(&constants);
+                let stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
                     .module(m)
-                    .name(c"main");
-                if profile != u32::MAX {
-                    stage = stage.specialization_info(&info);
-                }
+                    .name(c"main")
+                    .specialization_info(&info);
                 let result = d.create_compute_pipelines(
                     vk::PipelineCache::null(),
                     &[vk::ComputePipelineCreateInfo::default()
@@ -372,6 +373,7 @@ impl Programs {
         transforms: &Buffer,
         volume: &Buffer,
         sky: &sky::Sky,
+        terrain: &terrain::Terrain,
     ) {
         unsafe {
             let breeze = [
@@ -449,6 +451,16 @@ impl Programs {
                             .dst_binding(binding)
                             .descriptor_type(kind)
                             .image_info(&info),
+                    );
+                }
+                let layers = terrain.descriptors();
+                for (binding, layer) in (26..=28).zip(&layers) {
+                    writes.push(
+                        vk::WriteDescriptorSet::default()
+                            .dst_set(set)
+                            .dst_binding(binding)
+                            .descriptor_type(Dt::COMBINED_IMAGE_SAMPLER)
+                            .image_info(std::slice::from_ref(layer)),
                     );
                 }
                 self.g.dev.update_descriptor_sets(&writes, &[]);
@@ -563,6 +575,7 @@ pub struct Renderer {
     fire_state: fire::State,
     count_probes: bool,
     sky: sky::Sky,
+    terrain: terrain::Terrain,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
     pub settings: Settings,
@@ -615,7 +628,8 @@ impl Renderer {
         crate::load_mark("geometry flags");
         let cache = Cache::new(g, &mut q, s, settings.mesh_cache_mib)?;
         let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
-        let world = World::upload(
+        let ground = terrain::Plan::new(g, s, settings.temporal)?;
+        let mut world = World::upload(
             g,
             &mut q,
             s,
@@ -627,11 +641,19 @@ impl Renderer {
                     && settings.coverage > 0
                     && !field_edges,
                 filtered_maps: settings.temporal,
+                map_bias: ground.map_bias(),
             },
         )?;
         crate::load_mark("world uploaded");
-        let programs = Programs::new(g, settings, has_glass, s)?;
-        let dlss = crate::dlss::Dlss::create(g, &mut q, programs.dsl, settings.dlss, [w, h])?;
+        let programs = Programs::new(g, settings, has_glass, s, world.map_bias)?;
+        let dlss = crate::dlss::Dlss::create(
+            g,
+            &mut q,
+            programs.dsl,
+            settings.dlss,
+            [w, h],
+            world.map_bias,
+        )?;
         let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
         let pose = s.pose(Time::default())?;
         let mut objects = s
@@ -672,7 +694,9 @@ impl Renderer {
             false,
         )?;
         let sky = sky::Sky::new(g, s.site.is_some())?;
-        programs.bind(&world, &film, &transforms, &fire_field, &sky);
+        let terrain = terrain::Terrain::new(g, &mut q, s, ground)?;
+        world.report["terrain_image_bytes"] = terrain.allocated_bytes().into();
+        programs.bind(&world, &film, &transforms, &fire_field, &sky, &terrain);
         sky.initialize(&mut q, &programs, s.site.is_some())?;
         crate::load_mark("film and sky");
         Ok(Self {
@@ -694,6 +718,7 @@ impl Renderer {
             fire_state: fire::State::default(),
             count_probes: false,
             sky,
+            terrain,
             old_wind: 0.,
             moving_parts: history::Receiver::moving_parts(s),
             update_ms: 0.,
@@ -738,8 +763,14 @@ impl Renderer {
         let output = [w, h];
         let mode = self.settings.dlss;
         self.dlss = None;
-        self.dlss =
-            crate::dlss::Dlss::create(&self.g, &mut self.q, self.programs.dsl, mode, output)?;
+        self.dlss = crate::dlss::Dlss::create(
+            &self.g,
+            &mut self.q,
+            self.programs.dsl,
+            mode,
+            output,
+            self.world.map_bias,
+        )?;
         let film = Film::new(&self.g, output, self.settings.temporal, self.dlss.as_ref())?;
         self.programs.bind(
             &self.world,
@@ -747,6 +778,7 @@ impl Renderer {
             &self.transforms,
             &self.fire_field,
             &self.sky,
+            &self.terrain,
         );
         self.film = film;
         self.cut();
@@ -927,7 +959,7 @@ impl Renderer {
             ),
             page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
             daylight: Vec4::new(
-                self.world.ground_tail,
+                self.world.ground_source,
                 f.output[0] as f32,
                 self.world.surface_tail,
                 if self.outdoor {

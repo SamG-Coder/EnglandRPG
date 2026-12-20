@@ -436,7 +436,10 @@ def run(paths, output, base_only=False):
         result = dict(inputs=results, stretch_threshold=STRETCH,
                       interpretation="Albedo RGB is linearized. Alpha cuts positive sheet weights at 0.43. "
                                      "Normal XYZ is decoded to [-1,1]. ORM green scales vertex roughness. "
-                                     "ORM red/blue are stored but unused. Glossy weight is vertex n.w. "
+                                     "On mapped opaque surfaces, ORM blue sets bare metal coverage and alpha "
+                                     "is the reflected share of diffuse scattering. Red is reserved. "
+                                     "Ground normal alpha encodes relief for the soil and turf transition. "
+                                     "Vertex n.w controls the dielectric glossy weight. "
                                      "Water uses three slope bands. Area and chart scale are rest-pose diagnostics. "
                                      "Principal stretch uses registered metres or falls back to texels.")
         output.write_text(json.dumps(result, allow_nan=False, indent=2)+"\n", encoding="utf8")

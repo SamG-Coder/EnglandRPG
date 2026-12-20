@@ -6,7 +6,8 @@ Arrays are periodic, heights in metres, colour factors in linear light.
 """
 import numpy as np
 
-from holding_build_maps import Field, encode, smooth
+from holding_build_maps import Field, encode, quantize, smooth
+from holding_textile import textile
 import holding_work_maps as work
 import holding_rick_straw as rick
 import holding_bank_detail as bank
@@ -193,50 +194,19 @@ def ceramic(f, glass):
     return z,gain,.111*firing-.128*grit,.83+.043*turns+.093*pit-.064*grit
 
 
-def textile(f, name):
-    # Walton AY 17/5. 1421 has 11 x 8–10 per cm, 1417 has 9 x 9–10,
-    # 1420 has 13–14 x 13–14, and 1445 has 20 x 12. Keep integer
-    # repeats in the weave, including a full four-thread run on 1421.
-    warp,weft = {'wool':(88,72),'faded_wool':(88,72),'striped':(72,76),'tabby':(108,108),
-                 'extended':(72,136),'linen':(100,60)}[name]
-    twill = name in ('wool','faded_wool')
-    linen = name=='linen'
-    u = (f.u+.00191*f(7,8)+.00053*f(38,40))*warp
-    v = (f.v+.00213*f(6,8)+.00057*f(42,39))*weft
-    # In 1417 the weft stripes work in pairs over the same warps.
-    course = np.floor(u)+np.floor(.5*v if name=='extended' else v)
-    above = (course % (4 if twill else 2)) < (2 if twill else 1)
-    a,b = np.sin(np.pi*(u%1.)), np.sin(np.pi*(v%1.))
-    lift = np.where(above,a,b)
-    under = np.where(above,b,a)
-    slub = np.where(above, f(warp,12), f(14,weft))
-    twist = np.where(above, np.sin(PHI*(u-2.*v)), np.sin(PHI*(v+(-2. if linen else 2.)*u)))
-    nap = f(431,452)
-    z = (.000167 if linen else .000292)*(.72*lift+.25*lift*under+.2*slub+.16*nap+.086*twist)
-    gain = .671+.376*lift+.155*under+.127*slub+.155*nap+.078*above+.067*twist
-    warm = .073*slub
-    if twill:
-        # A green-blue warp and a softer pale weft catch the light in turn.
-        warm += np.where(above,-.58,.43)
-        gain *= np.where(above,.67,1.29)
-    if name=='faded_wool':
-        # Wear mixes neighbouring fibres. Follow the two yarns independently
-        # and retain every original course of the E1 sleeve and offcut.
-        yarn = np.where(above,f(warp,4),f(6,weft))
-        wear = f(12,13)
-        gain = 1.+.604*(gain-1.)+.074*yarn+.031*wear
-        warm = .588*warm+.069*yarn+.042*wear
-        z = .68*z+.000022*yarn+.000014*wear
-    return z,gain,warm,.886+.084*nap+.048*under
-
-
 def edge(f):
     whet = f(137,14,.003*f(3,7))
     score = f.cuts(229,.72,6.2)
     pits = smooth((-f(90,212)-.586)*3.65)
     scale = f(13,19)
     z = .000019*whet-.000026*score-.000043*pits+.000028*scale
-    return z,1.+.114*whet+.27*score-.35*pits+.084*scale,.26*pits-.08*score,.76+.13*whet-.095*score+.15*pits
+    # Breaks in the whetted lines hold scale. A new score exposes metal
+    # and leaves the adjacent oxidised patch rougher than the cut.
+    oxide = smooth((.54*scale-.43*whet-.45*score-.39)*2.5)
+    metal = (.91-.29*oxide)*(1.-.44*pits)
+    gain = .148+.016*whet+(.716+.045*whet+.051*score)*metal
+    rough = .635+.075*whet-.062*score+.263*(1.-metal)
+    return z,gain,.32*(1.-metal)-.042*score,rough,metal
 
 
 def fruit(f):
@@ -289,9 +259,20 @@ SPEC.update(bank.SPEC)
 RECIPES.update(bank.RECIPES)
 
 
+# Earlier blade paint described reflected light only. Give the tracer a
+# total scattering budget and the fraction that leaves the far side.
+# These are artistic material parameters, shared by all modeled blades.
+BLADE_TILES = frozenset(('blade', 'bank_blade'))
+BLADE_SCATTER = 1.425
+BLADE_TRANSMISSION = .245
+
+
 def tile(name):
     f=Field(name,SPEC)
     fields=RECIPES[name](f)
     if not all(np.isfinite(a).all() for a in fields):
         raise ValueError('Non-finite pigment, height or roughness in '+name)
-    return encode(f,*fields)
+    payload, mean, rough = encode(f, *fields)
+    if name in BLADE_TILES:
+        payload[2, :, :, 3] = quantize(1.-BLADE_TRANSMISSION)
+    return payload, mean, rough

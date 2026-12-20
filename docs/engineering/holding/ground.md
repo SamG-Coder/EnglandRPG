@@ -39,9 +39,17 @@ After the BlenderCLI export, [ground detail](../../../tools/blender/holding_grou
 
 **Reconstruction.** The exposed ground varies between warmer earth, patches of pale crushed chalk and broken dry crust. Each chip carries an inclined face and irregular fracture edges. Occasional larger flakes have a partial split. One side can press into the soil under a thin rim of darker silt. This changes the local slopes and the exposed pigment. Stems lie between them and the darker inclusions represent soil crumbs and small cavities. At the edge of the turf, small gaps open between crowns. The second record carries wiry runners, bunches of flattened blades, dry straw and occasional broad leaves folded along their midribs. The directions of bending vary across the texture. These are low surface details beneath the separate standing vegetation.
 
-Call `holding_ground_detail.apply(path, data, ground)` to pack both. The soil record begins at word zero. The turf record follows at word 12,582,914 with no intervening padding. The next free word is 25,165,828. The paired SHA-256 on the tested BlenderCLI installation is `acb25ab54a44c3462a74861d4fab30d4c9588cb97b6a064655a920a481f77933`. Omitting the ground argument retains the earlier single-record interface. Check header address precision after adding vegetation.
+Call `holding_ground_detail.apply(path, data, ground)` to pack both. The soil record begins at word zero. The turf record follows at word 12,582,914 with no intervening padding. The next free word is 25,165,828. The export and ground check below print the paired SHA-256 for comparison on the same installation. Omitting the ground argument retains the earlier single-record interface.
 
 For the pair, all three vertices of each triangle keep the soil address in `uv.z`. The fourth component is `−1 − ground.sward`, encoding zero root cover at −1 and a complete mat at −2. It interpolates across the verge. Positive cutout labels remain available for leaves. `ground.sward` describes the material left after traffic or digging. `ground.cover(x, y)` further varies the density of upright plants. Neither changes with the time of day. The packer compensates the tint and roughness using the per-vertex mixture of both records' means.
+
+## Ground in the path tracer
+
+The [terrain uploader](../../../src/renderer/terrain.rs) packs pigment and roughness into one two-layer image and normals and relief into another. Where the device and scene support it, this replaces 96 MiB of source records in the GPU material buffer. The [shader](../../../shaders/ground.glsl) projects each primary ray's footprint into the triangle's texture coordinates. Close views preserve the original texel values through four metres. Farther out, anisotropic filtering integrates detail along the slope. The software path uses the original records and a smaller mip chain. Offline accumulation keeps full source detail.
+
+The normal map's alpha channel records local relief. This breaks up the soil and turf boundary without changing pure soil, pure turf or the support height. The standing blades have a separate optical control. Their ORM alpha of 193 sends 62/255 of the diffuse response through the blade. Each blade still intercepts rays across its full area. This fraction and the colours of the [folded blades](../../../tools/blender/holding_blades.py) are visual design choices.
+
+The [tread scatter](../../../tools/blender/holding_relief.py) adds instanced chalk, clods and broken straw. The same triangles participate in camera visibility, shadows and indirect lighting. The contact test checks them against the exported terrain.
 
 ## Worn approaches in the village
 

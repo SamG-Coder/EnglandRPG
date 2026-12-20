@@ -61,20 +61,22 @@ impl Dlss {
         layout: vk::DescriptorSetLayout,
         mode: Mode,
         output: [u32; 2],
+        map_bias: u32,
     ) -> Result<Option<Self>> {
         if mode == Mode::Reference {
             return Ok(None);
         }
         let input = mode.resolution(output);
         #[cfg(ngx)]
-        let initialize = driver::Driver::new(g, q, layout, input, output).map(|driver| Self {
-            driver,
-            input,
-            mode,
-        });
+        let initialize =
+            driver::Driver::new(g, q, layout, input, output, map_bias).map(|driver| Self {
+                driver,
+                input,
+                mode,
+            });
         #[cfg(not(ngx))]
         let initialize: Result<Self> = {
-            let _ = (g, q, layout, input);
+            let _ = (g, q, layout, input, map_bias);
             Err(anyhow::anyhow!(
                 "DLSS 4.5 Quality required for gameplay. Rebuild with the NVIDIA NGX SDK."
             ))

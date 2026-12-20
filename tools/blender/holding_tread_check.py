@@ -8,11 +8,13 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
+import holding_cart_path as cart
 import holding_fields
 import holding_green
 import holding_loam
 import holding_manor_ground
 import holding_oven_ground
+import holding_relief
 import holding_routes
 import holding_verge
 from holding_ground import Ground
@@ -94,6 +96,57 @@ def pieces(g, prefix, families):
     return total, count
 
 
+def relief(g):
+    """Expand every rigid chalk placement with the native float transforms."""
+    from holding_eaves import MAX_PATCHES
+    from holding_meadow_check import RIGID
+
+    samples = holding_relief.samples(g)
+    full = {'full': [None]*MAX_PATCHES}
+    check(not holding_relief.add(g, full, samples), 'Exceeded the shared placement limit')
+    patches = {}
+    count = holding_relief.add(g, patches, samples)
+    check(count == holding_relief.COUNT == sum(map(len, patches.values())), 'Lost tread placements')
+    points, faces, families = [], [], []
+    unique = offset = 0
+    for name, poses in patches.items():
+        check(name[:-3] in RIGID and name[-2:].isdigit(), 'Wind on loose stone')
+        item = bpy.context.scene.objects[name]
+        p, f = geometry(item)
+        unique += native(item, (p, f))
+        chart = array(item.data.attributes['holding_surface'].data, 'vector', 3)[f]
+        a, b, c = chart[:, :, :2].astype(float).transpose(1, 0, 2)
+        axes = np.linalg.inv(np.stack((b-a, c-a), axis=1)) @ (p[f[:, 1:]]-p[f[:, :1]])
+        major, minor = np.linalg.svd(axes, compute_uv=False).T
+        check((major < 5.*minor).all(), 'Distorted fracture chart '+name)
+
+        x, y, z, yaw, scale, gx, gy = np.asarray(poses, 'f').T[:, :, None]
+        co, si = scale*np.cos(yaw), scale*np.sin(yaw)
+        u = co*p[:, 0]-si*p[:, 1]
+        v = si*p[:, 0]+co*p[:, 1]
+        world = np.stack((x+u, y+v, z+gx*u+gy*v+scale*p[:, 2]), axis=2)
+        points.append(world.reshape(-1, 3))
+        starts = offset+len(p)*np.arange(len(poses), dtype='i4')
+        faces.append((f+starts[:, None, None]).reshape(-1, 3))
+        families.append(np.tile(chart[:, 0, 2], len(poses)))
+        offset += len(p)*len(poses)
+
+    p, f, family = map(np.concatenate, (points, faces, families))
+    check(unique <= 12_000 and len(f) <= 260_000, 'Tread template or placement budget')
+    check(set(family) == {STONE, EARTH}, 'Unexpected loose material')
+    check((p[:, 2]-g.height(*p[:, :2].T)).max() < .0135, 'Excessive tread relief')
+    lane = bpy.context.scene.objects[holding_relief.LANE]
+    check(not tree(*geometry(lane)).overlap(tree(p, f)), 'New chip intersects existing scatter')
+    run, cross = cart.project(*p[:, :2].T)
+    _, gap = cart.treads(g, run, cross)
+    along = (run >= 0.) & (run <= cart.LENGTH)
+    check(along.any() and abs(gap[along]).min() > .08, 'Obstructed wheel contact')
+    bed = surface(g, p)
+    total = sum(measure(g, bed, p, f[family == code], code) for code in (STONE, EARTH))
+    print('Rigid tread', count, 'placements,', len(f), 'placed triangles')
+    return total, unique
+
+
 def approaches(g, before):
     """Both trodden centres darken while the turf and survey remain intact."""
     for walk in (g.south, g.north):
@@ -126,8 +179,9 @@ def main():
     holding_verge.make(g)
     chips, lane = pieces(g, 'Lane | chips', (STRAW, STONE, EARTH))
     grit, yard = pieces(g, 'Churchyard | Dispersed', (STONE, EARTH))
-    check(lane+yard <= 252_924+450_000, 'Combined tread vertex budget')
-    print('TREAD PASS', chips+grit, 'pieces,', lane+yard, 'native vertices')
+    loose, stock = relief(g)
+    check(lane+yard+stock <= 252_924+450_000, 'Combined tread vertex budget')
+    print('TREAD PASS', chips+grit+loose, 'pieces,', lane+yard+stock, 'native vertices')
 
 
 if __name__ == '__main__':

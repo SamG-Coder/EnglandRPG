@@ -132,6 +132,7 @@ impl Driver {
         base: vk::DescriptorSetLayout,
         [w, h]: [u32; 2],
         out: [u32; 2],
+        map_bias: u32,
     ) -> Result<Self> {
         use std::{env, os::windows::ffi::OsStrExt, path::Path};
         let exe = env::current_exe()?;
@@ -195,7 +196,7 @@ impl Driver {
         for (i, format) in GUIDE_FORMATS.into_iter().enumerate() {
             this.allocate(format, if i == 3 { out } else { [w, h] })?;
         }
-        this.pipelines(base)?;
+        this.pipelines(base, map_bias)?;
         crate::load_mark("SR guides");
         let cmd = q.begin()?;
         let barriers = this
@@ -295,7 +296,7 @@ impl Driver {
         Ok(())
     }
 
-    fn pipelines(&mut self, base: vk::DescriptorSetLayout) -> Result<()> {
+    fn pipelines(&mut self, base: vk::DescriptorSetLayout, map_bias: u32) -> Result<()> {
         let d = &self.g.dev;
         let storage = vk::DescriptorType::STORAGE_IMAGE;
         let bindings = (0..GUIDE_FORMATS.len() as u32)
@@ -363,10 +364,15 @@ impl Driver {
                     &vk::ShaderModuleCreateInfo::default().code(&words),
                     None,
                 )?;
+                // The display pass queries leaf opacity while reconstructing
+                // gaps in the canopy. It uses the renderer's map addresses.
+                let constants = [u32::MAX, map_bias];
+                let info = crate::gpu::shader_constants(&constants);
                 let stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
                     .module(module)
-                    .name(c"main");
+                    .name(c"main")
+                    .specialization_info(&info);
                 let result = d.create_compute_pipelines(
                     vk::PipelineCache::null(),
                     &[vk::ComputePipelineCreateInfo::default()

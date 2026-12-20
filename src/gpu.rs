@@ -19,6 +19,29 @@ use winit::{
 };
 
 static ERRORS: AtomicUsize = AtomicUsize::new(0);
+
+/// Constant 0 selects a pass profile when present. Constant 1 subtracts the
+/// omitted prefix of the material buffer in every shader using visibility.
+/// Vulkan ignores specialization entries absent from a particular module.
+pub(crate) fn shader_constants(values: &[u32; 2]) -> vk::SpecializationInfo<'_> {
+    const ENTRIES: [vk::SpecializationMapEntry; 2] = [
+        vk::SpecializationMapEntry {
+            constant_id: 0,
+            offset: 0,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 1,
+            offset: 4,
+            size: 4,
+        },
+    ];
+    let start = usize::from(values[0] == u32::MAX);
+    vk::SpecializationInfo::default()
+        .map_entries(&ENTRIES[start..])
+        .data(bytemuck::bytes_of(values))
+}
+
 pub fn validation_errors() -> usize {
     ERRORS.load(Ordering::Relaxed)
 }
@@ -165,6 +188,8 @@ pub struct Gpu {
     pub opacity: Option<OpacitySupport>,
     pub queue: vk::Queue,
     family: u32,
+    pub graphics_queue: bool,
+    pub sampler_anisotropy: f32,
     pub name: String,
     pub driver: u32,
     pub scratch_alignment: u64,
@@ -245,22 +270,27 @@ impl Gpu {
                         continue;
                     }
                     let discrete = props.device_type == vk::PhysicalDeviceType::DISCRETE_GPU;
+                    let graphics = f.queue_flags.contains(vk::QueueFlags::GRAPHICS);
                     suitable.push((
-                        discrete,
+                        (discrete, graphics),
                         physical,
                         props,
-                        name,
+                        name.clone(),
                         i as u32,
                         f.timestamp_valid_bits,
                         has(ash::ext::memory_budget::NAME),
                         has(ash::ext::opacity_micromap::NAME)
                             && has(ash::khr::synchronization2::NAME),
                     ));
-                    break;
+                    if graphics {
+                        break;
+                    }
                 }
             }
-            let (_,physical,props,name,family,bits,budget_ext,can_mask)=suitable.into_iter().max_by_key(|d|d.0)
-           .context("No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 19 storage slots and timestamped compute queue")?;
+            let ((_, graphics_queue), physical, props, name, family, bits, budget_ext, can_mask) =
+                suitable.into_iter().max_by_key(|d| d.0).context(
+                    "No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 22 storage slots and timestamped compute queue",
+                )?;
             if budget_ext {
                 required.push(ash::ext::memory_budget::NAME);
             }
@@ -325,27 +355,21 @@ impl Gpu {
                 .push_next(&mut a)
                 .push_next(&mut q)
                 .push_next(&mut b);
+            let supported = inst.get_physical_device_features(physical);
+            let anisotropic = supported.sampler_anisotropy == vk::TRUE;
+            let features = vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropic);
             #[cfg(ngx)]
-            let features = vk::PhysicalDeviceFeatures::default()
+            let features = features
                 .shader_storage_image_write_without_format(
-                    inst.get_physical_device_features(physical)
-                        .shader_storage_image_write_without_format
-                        == vk::TRUE,
+                    supported.shader_storage_image_write_without_format == vk::TRUE,
                 )
                 .shader_storage_image_read_without_format(
-                    inst.get_physical_device_features(physical)
-                        .shader_storage_image_read_without_format
-                        == vk::TRUE,
+                    supported.shader_storage_image_read_without_format == vk::TRUE,
                 )
                 .shader_storage_image_extended_formats(
-                    inst.get_physical_device_features(physical)
-                        .shader_storage_image_extended_formats
-                        == vk::TRUE,
+                    supported.shader_storage_image_extended_formats == vk::TRUE,
                 );
-            #[cfg(ngx)]
-            {
-                create = create.enabled_features(&features);
-            }
+            create = create.enabled_features(&features);
             let mut enable_sync =
                 vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
             let mut enable_mic =
@@ -375,6 +399,12 @@ impl Gpu {
                 opacity,
                 queue,
                 family,
+                graphics_queue,
+                sampler_anisotropy: if anisotropic {
+                    props.limits.max_sampler_anisotropy.min(4.)
+                } else {
+                    1.
+                },
                 name,
                 driver: props.driver_version,
                 scratch_alignment: asp
@@ -388,6 +418,40 @@ impl Gpu {
                 committed: 0.into(),
                 peak: 0.into(),
             }))
+        }
+    }
+    pub(crate) fn format_features(&self, format: vk::Format) -> vk::FormatFeatureFlags {
+        unsafe {
+            self.instance
+                .raw
+                .get_physical_device_format_properties(self.physical, format)
+                .optimal_tiling_features
+        }
+    }
+    /// Feature flags alone cannot confirm support for a mutable-format
+    /// array with this exact combination of image usages and mip levels.
+    pub(crate) fn supports_image(&self, info: &vk::ImageCreateInfo<'_>) -> Result<bool> {
+        let properties = unsafe {
+            self.instance
+                .raw
+                .get_physical_device_image_format_properties(
+                    self.physical,
+                    info.format,
+                    info.image_type,
+                    info.tiling,
+                    info.usage,
+                    info.flags,
+                )
+        };
+        match properties {
+            Ok(p) => Ok(info.extent.width <= p.max_extent.width
+                && info.extent.height <= p.max_extent.height
+                && info.extent.depth <= p.max_extent.depth
+                && info.mip_levels <= p.max_mip_levels
+                && info.array_layers <= p.max_array_layers
+                && p.sample_counts.contains(info.samples)),
+            Err(vk::Result::ERROR_FORMAT_NOT_SUPPORTED) => Ok(false),
+            Err(err) => Err(err.into()),
         }
     }
     pub(crate) fn device_memory_index(&self, bits: u32) -> Result<u32> {

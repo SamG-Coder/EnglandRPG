@@ -102,8 +102,11 @@ def latten(f):
     corrosion = smooth((-grain+.42*grit+.63*dints-.96)*3.5)
     pock = smooth((-grit-.58)*4.)*corrosion
     z = .000093*dints+.000026*grain+.000014*score-.000055*scratches-.000087*pock
-    gain = 1.+.072*dints+.089*grain+.111*score-.128*scratches-.47*corrosion-.14*pock
-    return z,gain,.095*grain-.68*corrosion,.572+.094*grain+.066*score+.21*corrosion
+    tarnish = smooth((-.53*grain+.46*dints+.23*score-.48*scratches-.28)*3.3)
+    metal = (.83-.59*corrosion)*(1.-.43*tarnish)
+    gain = .232+.026*grain-.066*pock+(.613+.053*dints+.052*score)*metal
+    rough = .526+.074*grain+.047*score+.27*(1.-metal)-.046*scratches
+    return z,gain,.046*grain-.63*corrosion,rough,metal
 
 
 def dough(f):

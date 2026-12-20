@@ -2,6 +2,7 @@
 import numpy as np
 
 import holding_yard_surface as surface
+from holding_sheaf import exposed_sheaf
 from holding_yard_surface import YardGroup as Group
 from aperture_craft import TAU, basis, colour, cos, ramp, ring, sin, timber
 from holding_yard_forms import (IRON, OAK, PALE, RIND, RUST, STRAW, UP, X, Y,
@@ -156,7 +157,7 @@ def rake(ground, boxes):
     return g.object()
 
 
-def grain_ear(g, p, q, tint, key, hint):
+def grain_ear(g, p, q, tint, key, hint, *, cap_material=None):
     """A slightly bent ear. Alternating groups of kernels lie along the rachis."""
     length, axis, across, along = basis(q-p, hint)
     t = np.linspace(0., 1., 19)[:, None]
@@ -169,31 +170,12 @@ def grain_ear(g, p, q, tint, key, hint):
     radius = .0055*shape*grooved
     xyz = centre[:, None]+radius[:, :, None]*(cos(a)[:, None]*across+sin(a)[:, None]*along)
     shade = (.926+.184*rows+.161*sin(3.*a+t*33.))*(.849+.226*t)
-    g.grid(xyz, colour(tint, shade), .014, .817, around=True, caps=True)
+    g.grid(xyz, colour(tint, shade), .014, .817, around=True, caps=True,
+           cap_material=cap_material)
     if key%3 == 0:
         awn = q+.034*axis+.007*along
         stem(g, [centre[-3], q, awn], [.00093, .0007, .00039],
              tint*.924, sides=8, key=key, hint=hint)
-
-
-def cut_straw(g, p, axis, x, y, key):
-    """A few projecting straw ends stand proud of the cut face, mostly near its rim."""
-    rng = np.random.default_rng(7641+key)
-    for j in range(69):
-        a = 2.399963*j+rng.uniform(-.084, .091)
-        distance = rng.uniform(.124, .183) if j%2 else np.sqrt(rng.random())*.151
-        outward = x*cos(a)+y*sin(a)
-        radial = distance*outward
-        if radial[2] < -.124:
-            continue
-        # Start inside the envelope so the split ends cannot detach.
-        q = p+radial-axis*rng.uniform(.049, .102)
-        r = rng.uniform(.00127, .00319)
-        start = p+.719*radial+.083*axis
-        mid = p+.918*radial+axis*rng.uniform(-.006, .009)
-        tint = STRAW*rng.uniform(.53, 1.259)
-        stem(g, [start, mid, q], [r*1.052, r, r*.829], tint, sides=8,
-             key=j, hint=x*sin(a)-y*cos(a))
 
 
 def bundle(g, p, q, key, rng, stalks=52, exposed=False):
@@ -215,17 +197,7 @@ def bundle(g, p, q, key, rng, stalks=52, exposed=False):
     shade = .776+.145*cos(8*a+key)-.132*sin(a*9+key+t[:, None])+.13*t[:, None]
     shade += .102*cos(17.*a+key+7.*t[:, None])
     if exposed:
-        # From the small central fan to the outer lip, vary the length of
-        # local clusters. The transverse chart is separate from the stalks.
-        ring_r = np.array([.097, .234, .402, .544, .69, .832, .921])[:, None]
-        annuli = p+ring_r[:, :, None]*(xyz[0]-p)
-        breaks = sin(11.*a+38.*ring_r+key)+.647*cos(7.*a-19.*ring_r+key)
-        annuli += axis*(.011*breaks*ring_r**.57)[:, :, None]
-        gain = .839+.124*breaks+.109*sin(a*17.+key+37.*ring_r)
-        g.grid(np.vstack((annuli, xyz)), colour(STRAW, np.vstack((gain, shade))),
-               .015, .801, around=True, caps=True, end_rows=(len(ring_r), 0),
-               cap_material=(surface.STUBBLE, None))
-        cut_straw(g, p, axis, x, y, key)
+        exposed_sheaf(g, centre, xyz, shade, axis, x, y, key)
     else:
         # The cut ends of the upright stooks bear directly against the earth.
         g.grid(xyz, colour(STRAW, shade), .015, .811, around=True, caps=True)
@@ -248,7 +220,8 @@ def bundle(g, p, q, key, rng, stalks=52, exposed=False):
              key=key+k, hint=tangent)
         if k%3 == 1:
             top = ray[-1]+axis*rng.uniform(.054, .099)+d*rng.uniform(.013, .051)
-            grain_ear(g, ray[-1], top, tint*.891, key+k, tangent)
+            grain_ear(g, ray[-1], top, tint*.891, key+k, tangent,
+                      cap_material=surface.STRAW if exposed else None)
 
 
 def sheaves(ground, boxes):

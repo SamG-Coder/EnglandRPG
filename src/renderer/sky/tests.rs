@@ -114,10 +114,32 @@ fn check_village_daylight() -> Result<()> {
         "missing terrain pair in village export"
     );
     assert_eq!(
-        r.world.ground_tail as usize,
-        scene.maps.len().next_multiple_of(16),
-        "expected the filtered ground after the source maps"
+        r.world.report["terrain_image_bytes"],
+        r.terrain.allocated_bytes()
     );
+    let table_bytes = r.world.report["ground_table_bytes"].as_u64().unwrap();
+    let omitted = r.world.report["terrain_omitted_bytes"].as_u64().unwrap();
+    assert_eq!(omitted, u64::from(r.world.map_bias) * 4);
+    assert_eq!(
+        r.world.maps.size + omitted,
+        size_of_val(scene.maps.as_slice()) as u64
+            + r.world.report["coverage_table_bytes"].as_u64().unwrap()
+            + table_bytes
+            + r.world.report["surface_table_bytes"].as_u64().unwrap()
+    );
+    if r.terrain.active() {
+        assert_eq!(omitted, 96 * 1024 * 1024);
+        assert_eq!(r.world.ground_source, -1.);
+        assert_eq!(table_bytes, 0, "redundant software ground mip table");
+    } else {
+        assert_eq!(omitted, 0);
+        assert!(table_bytes > 0);
+        assert_eq!(
+            r.world.ground_source as usize,
+            scene.maps.len().next_multiple_of(16),
+            "expected the filtered ground after the source maps"
+        );
+    }
     let base = scene.pose(Time::default())?;
     let first = sample(&mut r, base.clone())?;
     check(&first);
