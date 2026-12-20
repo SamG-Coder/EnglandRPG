@@ -8,6 +8,7 @@ mod gpu;
 mod legend;
 mod menu;
 mod motion;
+mod nvidia;
 mod present;
 mod renderer;
 mod replay;
@@ -50,8 +51,11 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
-  --dlss quality    Quality input resolution and DLSS preset M
-  --upscaler dlss   DLSS 4.5 Quality for display output
+  --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
+  --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
+  --dlss-nr off|on  --nr-style 0|1|2  --nr-preset auto|a..g
+  --nr-intensity 0..100  --nr-tone 0..100  --nr-structure 0..100
+  --nr-mask full|surfaces|opaque  --nr-auto-mask off|on  --nr-skin 0..100
   --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain movie PNGs, display layers or analysis at zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -98,6 +102,7 @@ struct Options {
     review_live: Option<u32>,
     settings: Settings,
     upscaler: Option<upscaler::Upscaler>,
+    nvidia: nvidia::Overrides,
     restore_display: bool,
     fullscreen: bool,
 }
@@ -132,6 +137,7 @@ impl Options {
             smoke_menu: None,
             review_live: None,
             upscaler: None,
+            nvidia: nvidia::Overrides::default(),
             restore_display: false,
             fullscreen: false,
             settings: Settings {
@@ -207,7 +213,22 @@ impl Options {
                     specified = true;
                 }
                 "--temporal" => s.settings.temporal = true,
-                "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
+                "--dlss"
+                | "--dlss-model"
+                | "--ray-reconstruction"
+                | "--dlss-nr"
+                | "--nr-style"
+                | "--nr-preset"
+                | "--nr-intensity"
+                | "--nr-tone"
+                | "--nr-structure"
+                | "--nr-skin"
+                | "--nr-auto-mask"
+                | "--nr-mask"
+                | "--reflex"
+                | "--frame-generation"
+                | "--dynamic-fps"
+                | "--vsync" => s.nvidia.set(&name, &next()?)?,
                 "--upscaler" => s.upscaler = Some(upscaler::Upscaler::parse(&next()?)?),
                 "--animate" => s.animate = true,
                 "--experiment" => s.experiment = true,
@@ -389,10 +410,19 @@ impl Options {
         s.settings.sky_coverage = sky_coverage.unwrap_or(if presented { 8 } else { 0 });
         if presented {
             s.settings.temporal = true;
-            s.settings.dlss = s.upscaler.unwrap_or_default().mode();
+            ensure!(
+                live || !s.nvidia.for_window(),
+                "frame generation, Reflex and VSync require a live window"
+            );
+            let graphics = s.nvidia.apply(nvidia::Nvidia::default())?;
+            ensure!(
+                graphics.presentation == nvidia::Presentation::default(),
+                "this build has no Streamline presentation backend"
+            );
+            s.settings.dlss = s.upscaler.unwrap_or_default().mode(graphics.reconstruction);
         } else {
             ensure!(
-                s.settings.dlss == dlss::Mode::Reference && s.upscaler.is_none(),
+                s.nvidia == nvidia::Overrides::default() && s.upscaler.is_none(),
                 "raw film exports cannot include reconstruction, use --record movie for display frames"
             );
         }
@@ -578,8 +608,6 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
         [
             "--view",
             "--animate",
-            "--dlss",
-            "quality",
             "--leaf-normals",
             "surface",
             "--micromap",
@@ -759,7 +787,7 @@ mod tests {
             for tail in ["", " --sequence d --record movie"] {
                 let o = parse(&format!("{arg}{tail}")).unwrap();
                 assert_eq!(o.upscaler, Some(method));
-                assert_eq!(o.settings.dlss, method.mode());
+                assert_eq!(o.settings.dlss, method.mode(Default::default()));
             }
             assert!(parse(&format!("{arg} --output file")).is_err());
             assert!(parse(&format!("{arg} --sequence d --record reference")).is_err());
@@ -768,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    fn every_display_requires_dlss_quality() {
+    fn every_display_defaults_to_dlss_quality() {
         use super::dlss::Mode;
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
         for arg in [
@@ -788,7 +816,7 @@ mod tests {
             "v --sequence d --record counters",
         ] {
             let o = parse(arg).unwrap();
-            assert_eq!(o.settings.dlss, Mode::Quality, "{arg}");
+            assert_eq!(o.settings.dlss, Mode::QUALITY, "{arg}");
             assert_eq!(o.settings.sky_coverage, 8);
             assert!(o.settings.temporal);
         }
@@ -810,7 +838,7 @@ mod tests {
                 .mesh_cache_mib,
             512
         );
-        for mode in ["off", "auto", "dlaa", "balanced", "performance"] {
+        for mode in ["off", "auto", "5", "bogus"] {
             assert!(parse(&format!("v --dlss quality --dlss {mode}")).is_err());
         }
         assert!(parse("v --dlss quality --legacy").is_err());
@@ -836,7 +864,7 @@ mod tests {
             assert_eq!(o.review_live, Some(120));
             assert_eq!(o.smoke, 0);
             assert_eq!(o.validate, !extra.is_empty());
-            assert_eq!(o.settings.dlss, super::dlss::Mode::Quality);
+            assert_eq!(o.settings.dlss, super::dlss::Mode::QUALITY);
         }
         for bad in [
             "31",

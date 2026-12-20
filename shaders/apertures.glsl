@@ -30,7 +30,7 @@ Openings windowGuide(vec3 p, vec3 n, float rate) {
 vec3 windowDirection(vec3 p, vec3 n, Openings g, vec2 u, float xi) {
     if(xi<g.patchRate) {
         vec2 offset=frame.patchU.xy*(2.*u.x-1.)+frame.patchV.xy*(2.*u.y-1.);
-        return normalize(frame.sunPatch.xyz+vec3(offset,0.)-p);
+        return normalize((frame.sunPatch.xyz-p)+vec3(offset,0.));
     }
     float choice=(xi-g.patchRate)/(1.-g.patchRate)*g.total;
     int pick=0;
@@ -69,7 +69,7 @@ float windowDensity(vec3 p, vec3 n, Openings g, vec3 d, float fallback) {
     float target=0.;
     if(g.patchRate>0. && d.z<0.) {
         float t=(frame.sunPatch.z-p.z)/d.z;
-        vec2 offset=p.xy+t*d.xy-frame.sunPatch.xy;
+        vec2 offset=(p.xy-frame.sunPatch.xy)+t*d.xy;
         vec2 uv=vec2(dot(offset,frame.patchU.zw),dot(offset,frame.patchV.zw));
         if(all(lessThanEqual(abs(uv),vec2(1.))))target=t*t/(-d.z*frame.sunPatch.w);
     }

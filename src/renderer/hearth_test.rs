@@ -147,7 +147,7 @@ fn check_village_hearth_volume() -> Result<()> {
     o.leaf_normals.apply(&mut scene)?;
     let gpu = Gpu::new(None, true, &o.adapter)?;
     let mut renderer = Renderer::new(&gpu, &scene, 960, 540, o.settings)?;
-    assert_eq!(renderer.mode(), crate::dlss::Mode::Quality);
+    assert_eq!(renderer.mode(), crate::dlss::Mode::QUALITY);
     assert_eq!(renderer.fires.len(), 2);
     for kind in 1..=2 {
         assert_eq!(

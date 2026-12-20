@@ -137,7 +137,7 @@ impl Live {
             self.window.is_visible() == Some(false)
                 && !self.window.has_focus()
                 && self.renderer.q.pending()
-                && self.renderer.mode() == dlss::Mode::Quality,
+                && self.renderer.mode() == dlss::Mode::QUALITY,
             "review must remain hidden, single-flight and in DLSS Quality"
         );
         let target = review.target;

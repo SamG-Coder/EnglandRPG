@@ -47,7 +47,7 @@ impl Live {
             "review needs the walkable village and trough"
         );
         ensure!(
-            self.renderer.mode() == Mode::Quality,
+            self.renderer.mode() == Mode::QUALITY,
             "DLSS 4.5 Quality required"
         );
         let mut attempts = 0;
@@ -97,7 +97,7 @@ impl Live {
             let extent = self.chain.extent;
             let expected = [extent.width, extent.height].map(|v| (2 * v + 1) / 3);
             ensure!(
-                mode == Mode::Quality && self.renderer.render_size() == expected,
+                mode == Mode::QUALITY && self.renderer.render_size() == expected,
                 "wrong reconstruction at {name}"
             );
             if matches!(key, K::Digit1 | K::Digit0 | K::Digit3 | K::F7) {

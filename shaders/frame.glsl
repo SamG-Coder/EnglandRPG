@@ -24,7 +24,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fillCenter, fillU, fillV, fillEmission;
     uvec4 streaming;    // streamed vertex prefix, sky probes, first old position, count probes
     uvec4 pageAddresses; // two device pointers (low, high) for page table and feedback
-    uvec4 roomCount;
+    uvec4 reconstruction; // connected bounds, Ray Reconstruction, NR mask, reserved
     RoomBounds rooms[128]; // site::MAX_INTERIORS
     vec4 sunPatch, patchU, patchV; // estimated target only, no emitted energy
 } frame;
@@ -98,7 +98,7 @@ vec3 roomLocal(RoomBounds room,vec3 delta) {
 }
 float roomMargin(vec3 delta) {
     float margin=-1.e6;
-    for(uint i=0u;i<frame.roomCount.x;i++) {
+    for(uint i=0u;i<frame.reconstruction.x;i++) {
         RoomBounds room=frame.rooms[i];
         vec3 q=room.halfSize.xyz-abs(room.eye.xyz+roomLocal(room,delta));
         margin=max(margin,min(q.x,min(q.y,q.z)));

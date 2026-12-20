@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import numpy as np
 
+from holding_detail import sample, relief
 from holding_build_maps import Field, encode, spans, smooth
 
 ASHLAR_METRES = (1.61, 1.14)
@@ -103,6 +104,14 @@ def _fields(f):
                .117*grain + .76*shell - .32*iron - .79*pits + .53*cuts)
     warmth = .066*cloud + .100*patch + .054*granular - .21*shell + .79*iron + .57*stain
     rough = .778 + .042*grit + .051*grain + .037*patch - .086*shell + .136*pits - .114*cuts
+    # Keep inclusions within a bed of finer mineral grains. Their original
+    # footprint was too prominent even after the masonry receded.
+    matrix, ledge, grain_gloss = sample('stone', cloud.shape, warp=(du, dv))
+    pores, speck, pit_gloss = sample('crust', cloud.shape, (2, 1))
+    pigment = .34*pigment+.137*matrix+.077*pores-.16*pits+.123*cuts
+    warmth = .36*warmth+.046*matrix-.048*pores
+    z = .62*z + relief(ledge+.47*speck, f.pitch, .183)
+    rough += .048*grain_gloss+.022*pit_gloss
     # Preserve the bulk stone colour as the distribution of inclusions varies.
     pigment += .952 - pigment.mean(dtype=float)
     pigment = np.clip(pigment, .18, 1.68)

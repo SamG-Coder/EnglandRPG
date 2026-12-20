@@ -102,6 +102,7 @@ def chalk(f):
 def iron(f):
     # Hammer marks survive in the dark oxide. Smaller scuffs cut through to
     # cooler metal around the rivet heads and the hand-worn catches.
+    from holding_detail import sample, relief
     faces=f(17,21)
     scale=f(69,58)
     pits=f(201,216)
@@ -113,10 +114,16 @@ def iron(f):
     metal=(.095+.206*wear+.26*score)*(1.-.91*rust)
     oxide=.148+.026*faces+.027*pits+.021*fine+.079*rust
     steel=.93+.05*scale+.026*fine
-    gain=oxide+(steel-oxide)*metal
     warm=(.21+.55*rust-.104*scale)*(1.-metal)
     rough=.822+.112*rust+.048*scale-.217*metal-.048*score
-    return z,gain,warm,rough,metal
+    scale, pits, drag = sample('oxide', faces.shape)
+    # Oxide follows the hammer marks and leaves bright metal on worked lips.
+    loss = smooth((.58*scale+.69*rust-.45*score-.32)*1.51)
+    metal = np.clip(metal*(1.-.64*loss)+.17*wear*smooth(-scale-.45), 0., 1.)
+    body = oxide*(1.+.132*scale+.36*loss)
+    gain = body+(steel-body)*metal
+    z += relief(pits, f.pitch, .104)
+    return z, gain, warm+.27*loss, rough+.053*drag, metal
 
 
 def slate(f):

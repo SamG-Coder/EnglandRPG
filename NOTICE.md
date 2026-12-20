@@ -12,7 +12,7 @@ EnglandRPG’s original code, tools, documentation and original artwork are avai
 | Four unmodified Geograph photographs | Chris, Jonathan Thacker, Dr Patty McAlpin and Trish Steel. The [study plates](docs/history/plates/README.md) give individual credits, original links and dates. The photographs retain [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). |
 | Two manuscript reproductions | See [Queen Mary Psalter and Luttrell Psalter](docs/history/plates/README.md) for the original records and public domain marks. |
 
-The historical plates are visual references. The village exporter uses its own modeled geometry and materials. External documents linked from the [source library](docs/history/sources.md) retain their own terms.
+The historical plates are visual references. The village exporter uses its own modeled geometry and material recipes. The [surface register](assets/surfaces/README.md) credits the [CC0](https://polyhaven.com/license) source textures from [Poly Haven](https://polyhaven.com) used to derive the detail fields. External documents linked from the [source library](docs/history/sources.md) retain their own terms.
 
 ## Build dependencies
 

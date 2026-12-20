@@ -1,0 +1,83 @@
+#include "frame.glsl"
+#include "radiance.glsl"
+
+layout(set=1,binding=0,rgba16f) writeonly uniform image2D radianceImage;
+layout(set=1,binding=1,r32f) writeonly uniform image2D depthImage;
+layout(set=1,binding=2,rg16f) writeonly uniform image2D motionImage;
+
+#ifdef RAY_RECONSTRUCTION
+layout(set=1,binding=4,rgba16f) writeonly uniform image2D diffuseAlbedo;
+layout(set=1,binding=5,rgba16f) writeonly uniform image2D specularAlbedo;
+layout(set=1,binding=6,rgba16f) writeonly uniform image2D normalRoughness;
+layout(set=1,binding=7,rg16f) writeonly uniform image2D reflectedMotion;
+
+void rayGuides(ivec2 p,uint i,uvec4 hit,vec3 ray,vec3 normal,vec2 motion) {
+    vec3 diffuse=vec3(0.), specular=vec3(0.);
+    vec2 virtualMotion=motion;
+    float roughness=1.;
+    if(hit.z!=0u && (hit.z&LAMP)==0u) {
+        vec2 material=unpackHalf2x16(hit.w);
+        roughness=clamp(material.x,0.,1.);
+        float coat=clamp(material.y,0.,1.);
+        vec3 base=clamp(albedo[i].rgb,0.,1.);
+        // Match the mixture in material.glsl. Conductors use their
+        // pigment as F0. The diffuse component carries the remaining mass.
+        float metal=clamp(albedo[i].w,0.,1.);
+        float grazing=pow(1.-clamp(abs(dot(normal,ray)),0.,1.),5.)*(1.-roughness);
+        diffuse=(1.-coat)*base;
+        specular=coat*mix(vec3(1.),mix(base,vec3(1.),grazing),metal);
+        if((hit.z&GLASS)!=0u)specular=vec3(mix(.04,1.,grazing));
+        if((hit.z&(GLASS|LEAF))==0u && unpackHalf2x16(reflection[i].y).x>0.)
+            virtualMotion=unpackHalf2x16(reflection[i].x)+frame.jitter.zw-frame.jitter.xy;
+    }
+    imageStore(diffuseAlbedo,p,vec4(diffuse,1.));
+    imageStore(specularAlbedo,p,vec4(specular,1.));
+    imageStore(normalRoughness,p,vec4(hit.z==0u?-ray:normal,roughness));
+    imageStore(reflectedMotion,p,vec4(clamp(virtualMotion,-16000.,16000.),0.,0.));
+}
+#endif
+
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(!inBounds(p))return;
+    uint i=indexOf(uvec2(p));
+    vec2 pixel=vec2(p)+frame.jitter.xy;
+    vec2 size=vec2(frame.film.xy);
+    vec2 uv=pixel*2./size-1.;
+    vec3 ray=normalize(frame.forward.xyz+frame.right.xyz*uv.x-frame.up.xyz*uv.y);
+    uvec4 hit=hitInfo[i];
+    vec4 g=guide[i];
+    bool sky=hit.z==0u;
+    vec3 hdr=displayRadiance(i,uvec2(p));
+    vec2 motion;
+    if(sky) {
+        // At infinity the camera can rotate but has no parallax.
+        float z=max(1.e-6,dot(frame.oldForward.xyz,ray));
+        vec2 prior=vec2(dot(ray,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
+                       -dot(ray,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/z;
+        motion=(prior-uv)*size*.5;
+    } else {
+        // The native reprojector addresses the previous jittered grid.
+        // NGX expects previous minus current in unjittered render pixels.
+        uint previous=hit.x;
+#ifndef RAY_RECONSTRUCTION
+        vec2 material=unpackHalf2x16(hit.w);
+        // A pure polished mirror carries the motion of its virtual hit.
+        // Keep the physical receiver for layered or transmitted signals.
+        if((hit.z&(GLASS|LEAF|LAMP|RIGID))==0u && material.x<=.22 &&
+           material.y>=.999 && unpackHalf2x16(reflection[i].y).x>0.)
+            previous=reflection[i].x;
+#endif
+        motion=unpackHalf2x16(previous)+frame.jitter.zw-frame.jitter.xy;
+    }
+#ifdef RAY_RECONSTRUCTION
+    rayGuides(p,i,hit,ray,g.xyz,motion);
+#endif
+    // Infinite far projection. The first hit's recorded range is along
+    // the ray. Use camera Z for hardware depth and reserve zero for sky.
+    float z=max(.015,g.w*dot(frame.forward.xyz,ray));
+    float depth=sky?0.:.015/z;
+    imageStore(radianceImage,p,vec4(clamp(hdr,vec3(0.),vec3(64000.)),1.));
+    imageStore(depthImage,p,vec4(depth));
+    imageStore(motionImage,p,vec4(clamp(motion,-16000.,16000.),0.,0.));
+}

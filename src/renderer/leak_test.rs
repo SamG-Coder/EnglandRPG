@@ -120,7 +120,6 @@ fn chamber_is_closed_along_each_axis() -> Result<()> {
 #[test]
 #[ignore = "needs ray queries, Vulkan validation and DLSS Quality"]
 fn no_sky_in_sealed_room_during_turn() -> Result<()> {
-    let mut total = 0;
     let opts = crate::Options::parse(
         ["room", "--view", "--depth", "8"]
             .into_iter()
@@ -154,7 +153,6 @@ fn no_sky_in_sealed_room_during_turn() -> Result<()> {
         r.render(1, true, None)?;
         assert!(r.preview_bytes()?.chunks_exact(4).any(|c| c[1] > 100));
         r.cut();
-        let mut misses = (0, 0);
         for k in 0..=96 {
             let angle = std::f32::consts::TAU * (k as f32 / 24.);
             pose.camera.eye = if corner {
@@ -175,25 +173,12 @@ fn no_sky_in_sealed_room_during_turn() -> Result<()> {
             let result = r.capture()?;
             let raw = result.rgb.iter().filter(|s| s[..3] != [0.; 3]).count();
             let display = result.pixels.iter().filter(|p| p[..3] != [0; 3]).count();
-            if raw > 0 || display > 0 {
-                let field = read_field::<Vec4>(&gpu, &mut r.q, &r.film.signal)?;
-                let geom = read_field::<Vec4>(&gpu, &mut r.q, &r.film.guide)?;
-                let (i, s) = field
-                    .iter()
-                    .enumerate()
-                    .max_by(|a, b| a.1.x.total_cmp(&b.1.x))
-                    .unwrap();
-                println!(
-                    "step {k} raw {raw} visible {display} @ {i} signal {s:?} g {:.4}",
-                    geom[i]
-                );
-            }
-            misses.0 += raw;
-            misses.1 += display;
+            assert_eq!(
+                (raw, display),
+                (0, 0),
+                "nonzero raw or displayed pixels in sealed room at {center:?}, frame {k}"
+            );
         }
-        println!("Room {center:?}, raw and visible: {misses:?}");
-        total += misses.0 + misses.1;
     }
-    assert_eq!(total, 0);
     Ok(())
 }

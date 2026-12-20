@@ -12,6 +12,7 @@ import struct
 import numpy as np
 
 from holding_ground import Ground
+from holding_detail import sample, relief
 
 
 SIZE = 2048
@@ -52,8 +53,8 @@ def _inclusions(rng, concentration):
     for family, count, lo, hi in (
         ("pore", 29_000, .62, 1.8),
         ("earth", 19_200, .91, 3.62),
-        ("chalk", 48_000, .91, 2.85),
-        ("chalk", 2_370, 2.85, 5.34),
+        ("chalk", 22_000, .79, 2.81),
+        ("chalk", 1_875, 2.85, 5.34),
         ("chalk", 235, 5.34, 8.4),
         ("fibre", 3_230, 4., 13.),
     ):
@@ -69,7 +70,7 @@ def _inclusions(rng, concentration):
             i, j = rng.integers(0, SIZE, (2, n, 1))
             density = concentration[j, i]
             if family == "chalk":
-                chance = (.363+.593*density)*(.68 if lo > 5. else 1.)
+                chance = (.125+.864*density)*(.68 if lo > 5. else 1.)
             elif family == "earth":
                 chance = .92-.46*density
             elif family == "fibre":
@@ -238,17 +239,26 @@ def material():
     powder = _smooth(.14+.42*patch+.71*clod+.56*fines+.35*grit+.29*sand)
     meal = exposed*powder
     loam = _smooth(.03-.48*marl-.61*patch+.53*clod+.37*fines+.43*grit)
+    # The compacted bed keeps its fine mineral structure. Loose material
+    # gathers in patches, and stops at the exposed tops of chalk chips.
     bare = 1.-chalk
+    warp = (.007*patch+.012*marl, .014*patch-.007*marl)
+    fleck, bed, drag = sample('path', bare.shape, (2, 2), warp)
+    rind, lump, powder_gloss = sample('clod', bare.shape, (3, 3), warp)
+    loose = _smooth(.26+.39*clod-.16*patch-.41*marl+.19*fines)*bare
+    layer = bed+.52*lump*loose
+    bump = relief(layer, (PITCH, PITCH), .241)*bare
     # Keep larger faces as distinct planes. The matrix no longer rises
     # through a broken chip, nor do their heights add at overlaps.
     z = .00227*clod+.00146*fines+.00165*marl
-    z += (.00115*grit+.00081*sand+crust+.00125*powder)*bare+raised
+    z += (.00071*grit+.00033*sand+.52*crust+.00125*powder)*bare+raised+bump
     maps = _normal_planes(z)
     # Relief above the broader bed, normalised to a local depth interval.
-    lift = .00115*grit+.00081*sand+.00125*(powder-.33)+raised
+    lift = .00071*grit+.00033*sand+.00125*(powder-.33)+raised+bump
     maps[1, :, :, 3] = np.clip(_encode(.5+lift/.013), 1, 254)
-    value = (1.+.067*patch+.04*marl+.092*clod+.096*fines+.133*grit+
-             .288*sand+.092*shard-.33*seam-.562*earth+.141*meal-.125*loam)
+    value = (1.+.053*patch+.041*marl+.089*clod+.071*fines+.064*grit+
+             .064*sand+.063*shard-.193*seam-.45*earth+.112*meal-.102*loam)
+    value *= np.exp(.223*fleck+.312*loose*rind)
     # Allow more room in the blue channel to retain the cooler chalk
     # against the warmer soil after per-channel vertex compensation.
     gains = []
@@ -256,13 +266,13 @@ def material():
                                      (1, .238, .929, .518, -.056),
                                      (2, .176, .911, .286, -.11)):
         body = base*value*(1.+humus*(loam-1.48*meal-.51*shard))
-        facet = lime*(.942+.044*patch+.079*grit+.081*sand)
+        facet = lime*(.775+.044*patch+.079*grit+.081*sand+.068*rind)
         tint = body+(facet-body)*chalk
         tint += (dry-tint)*straw
         maps[0, :, :, i], mean = _plane(tint)
         gains.append(mean)
     maps[2, :, :, 1] = _encode(.934+.06*sand-.088*chalk-.106*earth-.07*straw
-                              +.036*shard-.123*seam-.09*loam)
+                              +.036*shard-.123*seam-.09*loam+.036*drag+.031*loose*powder_gloss)
     maps[2, :, :, 2] = 0
     return maps, np.asarray(gains, "f"), float(np.mean(maps[2, :, :, 1])/255.)
 

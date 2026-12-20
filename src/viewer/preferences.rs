@@ -32,6 +32,8 @@ pub(crate) struct Preferences {
         deserialize_with = "saved_upscaler"
     )]
     pub upscaler: Upscaler,
+    #[serde(default)]
+    pub nvidia: crate::nvidia::Nvidia,
     #[serde(default = "default_sensitivity")]
     pub sensitivity: u16,
     #[serde(default)]
@@ -69,6 +71,7 @@ impl Preferences {
             height,
             fullscreen,
             upscaler,
+            nvidia: crate::nvidia::Nvidia::DEFAULT,
             sensitivity: default_sensitivity(),
             invert_y: false,
         }
@@ -103,7 +106,8 @@ impl Preferences {
             (25..=200).contains(&self.sensitivity),
             "mouse sensitivity must be between 25% and 200%"
         );
-        Ok(())
+        self.nvidia.reconstruction.neural.validate()?;
+        self.nvidia.presentation.validate()
     }
 
     fn read(path: &Path) -> Result<Option<Self>> {
@@ -257,6 +261,7 @@ mod tests {
                     height: 1600,
                     fullscreen: true,
                     upscaler: Dlss,
+                    nvidia: Default::default(),
                     sensitivity: 145,
                     invert_y: true,
                 }

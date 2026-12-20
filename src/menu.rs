@@ -1,6 +1,11 @@
 //! The paint list and hit testing share one set of logical rectangles.
 //! Only a changed page, selection or confirmation timer needs rasterizing.
-use crate::{upscaler::Upscaler, viewer::preferences::Preferences};
+use crate::{
+    nvidia::{Capabilities, Nvidia},
+    viewer::preferences::Preferences,
+};
+mod graphics;
+pub use graphics::Graphics;
 mod art;
 #[cfg(test)]
 mod tests;
@@ -17,6 +22,7 @@ pub enum Page {
     Options,
     Resolution,
     Upscaler,
+    Graphics(Graphics),
     Viewpoints,
     Scene,
     Confirm,
@@ -47,7 +53,7 @@ pub enum Action {
     Open(Page),
     WindowMode,
     Resolution([u32; 2]),
-    ChooseUpscaler(Upscaler),
+    Configure(Nvidia),
     Sensitivity(i16),
     Invert,
     Apply,
@@ -70,6 +76,7 @@ pub enum Feedback {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SceneState {
+    pub capabilities: Capabilities,
     pub village: bool,
     pub studio: bool,
     pub running: bool,
@@ -259,7 +266,7 @@ impl Panel {
                 }
             }
             Page::Options => {
-                let method = opts.upscaler.label();
+                let method = opts.upscaler.mode(opts.nvidia.reconstruction).label();
                 for (y, action, label, value) in [
                     (
                         161,
@@ -278,7 +285,7 @@ impl Panel {
                         "Resolution",
                         size_text(selected),
                     ),
-                    (279, Open(Page::Upscaler), "Upscaler", method.to_owned()),
+                    (279, Open(Page::Upscaler), "Graphics", method.to_owned()),
                     (
                         456,
                         Invert,
@@ -340,18 +347,12 @@ impl Panel {
                 out.push(footer(Back, "Back", false));
             }
             Page::Upscaler => {
-                for (index, method) in Upscaler::AVAILABLE.into_iter().enumerate() {
-                    out.push(
-                        Button::new(
-                            ChooseUpscaler(method),
-                            Rect(10, 154 + index as i32 * 84, 500, 81),
-                            method.label(),
-                            Choice,
-                        )
-                        .detail(method.description())
-                        .checked(opts.upscaler == method),
-                    );
-                }
+                Graphics::rows(opts.nvidia, state.capabilities, &mut out);
+                out.push(footer(Back, "Back", false));
+                out.push(footer(Apply, "Apply", true).enabled(opts != self.current));
+            }
+            Page::Graphics(key) => {
+                key.choices(opts.nvidia, state.capabilities, selected, &mut out);
                 out.push(footer(Back, "Back", false));
             }
             Page::Viewpoints => {

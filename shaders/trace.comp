@@ -314,13 +314,16 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             // Preserve mapped normals for transport. Over an indoor
             // footprint, rough cloth and lime can share diffuse energy
             // with fibres whose fine tangent slopes happen to differ.
-            float roughRoom=liveCamera && !glass && s.transmit==0.?
+            float roughRoom=frame.reconstruction.y==0u && liveCamera && !glass && s.transmit==0.?
                 smoothstep(.3,2.,frame.climate.z)*smoothstep(.34,.65,roughness):0.;
             vec3 receiver=roughRoom>0.?normalize(mix(n,ng,.73*roughRoom)):n;
             recordGuide(i,initial,vec4(receiver,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
         }
         if(liveCamera && level==0 && branch==0u) {
-            albedo[i].w=uintBitsToFloat(packHalf2x16(chart(h,a)));
+            // When NGX reconstructs noisy lighting it needs the conductor
+            // share of the specular lobe rather than the native UV chart.
+            albedo[i].w=frame.reconstruction.y!=0u && frame.mode.w==0u?
+                s.metalShare:uintBitsToFloat(packHalf2x16(chart(h,a)));
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
             // Reflection words y and w stay zero for a leaf. They mark
             // optical history and lobe width elsewhere in the filter.

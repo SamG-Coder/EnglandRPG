@@ -3,23 +3,11 @@
 #include "frame.glsl"
 #include "legend.glsl"
 #include "display.glsl"
-layout(set=1,binding=3,rgba16f) readonly uniform image2D reconstructed;
-#include "sky_coverage.glsl"
+#include "film.glsl"
+#include "finish.glsl"
 
-void main(){
-    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
-    ivec2 size=imageSize(reconstructed);
-    // Uniform across the workgroup. Partial edge groups must finish the
-    // shared hit-tag fetch before dropping out-of-bounds lanes.
-    bool supplement=(frame.streaming.y==4u || frame.streaming.y==8u)
-                 && live() && frame.mode.w==0u && frame.daylight.w>0.;
-    ivec2 samplePixel,localPixel;
-    if(supplement)skyFootprint(size,samplePixel,localPixel);
-    if(any(greaterThanEqual(p,size)))return;
-    vec3 hdr=imageLoad(reconstructed,p).rgb;
-    if(supplement && skyCutout(localPixel))
-        hdr=resolveSky(p,size,samplePixel,hdr);
-    vec3 srgb=toDisplay(hdr);
-    srgb=legendAt(uvec2(p),uint(size.x),srgb);
-    encoded[p.y*size.x+p.x]=packUnorm4x8(vec4(frame.config.w!=0u?srgb.bgr:srgb,1.));
+void main() {
+    ivec2 p, size;
+    vec3 srgb;
+    if(readFilm(p,size,srgb))putDisplay(p,size,srgb);
 }

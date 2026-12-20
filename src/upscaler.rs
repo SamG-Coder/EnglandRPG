@@ -13,19 +13,9 @@ pub(crate) enum Upscaler {
 impl Upscaler {
     pub const AVAILABLE: [Self; 1] = [Self::Dlss];
 
-    pub fn mode(self) -> Mode {
+    pub fn mode(self, profile: crate::nvidia::Reconstruction) -> Mode {
         match self {
-            Self::Dlss => Mode::Quality,
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        self.mode().label()
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Dlss => "NVIDIA Super Resolution",
+            Self::Dlss => Mode::Dlss(profile),
         }
     }
 

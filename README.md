@@ -20,7 +20,7 @@ The current build connects four houses, two barns, the oven shelter and St Marti
 
 ## Run at 1440p
 
-The repository contains the engine, scene generators and test fixtures. Build the scenes locally on **Windows x64** with a compatible **GeForce RTX** GPU. Interactive views use **DLSS 4.5 Quality**.
+The repository contains the engine, scene generators and test fixtures. Build the scenes locally on **Windows x64** with a compatible **GeForce RTX** GPU. Interactive views default to **DLSS 4.5 Quality**.
 
 Follow the [first build guide](docs/running.md#first-build) to set up Rust, the Vulkan and DLSS SDKs, [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) and [TreeGen](https://github.com/SamG-Coder/ProcThreeTree). Once the village is prepared, run this from the project root.
 
@@ -28,7 +28,7 @@ Follow the [first build guide](docs/running.md#first-build) to set up Rust, the 
 .\Village.cmd --width 2560 --height 1440
 ~~~
 
-Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. The [settings page](docs/running.md#village) shows the render and output resolutions. For the 2560 × 1600 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
+Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. The [settings page](docs/running.md#village) shows the render and output resolutions. For a 16∶9 display, use `.\Village.cmd --fullscreen --width 2560 --height 1440`. For the 16∶10 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
 
 ## Lighting studio
 

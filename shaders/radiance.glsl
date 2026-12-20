@@ -5,6 +5,11 @@
 // uses the original short spatial preview on the accumulating mean.
 vec3 displaySample(uint i,uvec2 xy) {
     if(live()) {
+#ifdef RAY_RECONSTRUCTION
+        // The network estimates illumination. Never supply the native
+        // temporal result as another noisy sample.
+        if(frame.mode.w==0u)return signalNow[i].rgb;
+#endif
         if(frame.mode.w==0u && frame.film.z>=768u)return mean[i].rgb;
         if(frame.mode.w==0u||frame.mode.w==2u||frame.mode.w>=5u)return finalImage[i].rgb;
         if(frame.mode.w==1u)return signalNow[i].rgb;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::upscaler::Upscaler;
 use Action::*;
 use Control::*;
 
@@ -219,15 +220,39 @@ fn checked(p: Panel) -> Vec<Action> {
 }
 
 #[test]
-fn each_reconstructor_can_be_selected() {
+fn nvidia_choices_are_reachable_and_capability_gated() {
     let mut p = panel(false, Page::Upscaler);
-    let choices = Upscaler::AVAILABLE;
-    for method in choices {
-        p.proposed.upscaler = method;
-        let mut expected = choices.map(ChooseUpscaler).to_vec();
-        expected.push(Back);
-        reachable(p, &expected);
-        assert_eq!(checked(p), [ChooseUpscaler(method)]);
+    check_hits(p);
+    let action = Open(Page::Graphics(Graphics::Generation));
+    assert!(!p.buttons().iter().any(|b| b.enabled && b.action == action));
+    let sync = Open(Page::Graphics(Graphics::Vsync));
+    assert!(!p.buttons().iter().any(|b| b.enabled && b.action == sync));
+    p.scene.capabilities = Capabilities {
+        ray: true,
+        max_multiplier: 6,
+        dynamic: true,
+        sync_generation: true,
+        vsync: true,
+        reflex: true,
+        ..Default::default()
+    };
+    p.proposed.nvidia.presentation.generation = crate::nvidia::Generation::Dynamic;
+    p.proposed.nvidia.presentation.reflex = crate::nvidia::Reflex::On;
+    for key in Graphics::ALL {
+        p.page = Page::Upscaler;
+        assert!(
+            p.buttons()
+                .iter()
+                .any(|b| b.enabled && b.action == Open(Page::Graphics(key)))
+        );
+        p.page = Page::Graphics(key);
+        check_hits(p);
+        assert_eq!(checked(p), [Configure(p.proposed.nvidia)]);
+        for b in p.buttons() {
+            if let Configure(n) = b.action {
+                n.presentation.validate().unwrap();
+            }
+        }
     }
 }
 

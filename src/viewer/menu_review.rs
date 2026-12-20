@@ -2,8 +2,9 @@
 //! The review never grabs the mouse or reads or writes a player's settings.
 use super::*;
 use crate::{
+    menu::Graphics,
     menu::{Action, Feedback, Page, TRIAL_SECS},
-    upscaler::Upscaler,
+    nvidia::{Ray, ScaleMode},
 };
 use std::{path::Path, time::Duration};
 
@@ -132,19 +133,37 @@ impl Live {
                     .is_some_and(|p| p.feedback == Feedback::Reverted),
             "expired trial did not restore the previous resolution"
         );
-        // The enabled catalog controls both menu selection and the render
-        // mode. Re-selecting the active method needs no Apply or history cut.
-        for method in Upscaler::AVAILABLE {
+        // Change the input size and model via real pointer hit testing.
+        // Only include RR when NGX reports that it can create the feature.
+        let base = self.pause.active.nvidia;
+        let mut balanced = base;
+        balanced.reconstruction.quality = ScaleMode::Balanced;
+        let mut choices = vec![(Graphics::Quality, balanced)];
+        if self.renderer.ray_available() {
+            let mut ray = balanced;
+            ray.reconstruction.ray = Ray::F;
+            choices.extend([(Graphics::Ray, ray), (Graphics::Ray, balanced)]);
+        }
+        choices.push((Graphics::Quality, base));
+        for (i, (key, config)) in choices.into_iter().enumerate() {
             self.test_click(o, Open(Page::Upscaler))?;
-            self.test_click(o, ChooseUpscaler(method))?;
-            if self.pause.active.upscaler != method {
-                self.test_click(o, Apply)?;
+            self.test_click(o, Open(Page::Graphics(key)))?;
+            if i < 2 {
+                self.page_shot(
+                    o,
+                    Page::Graphics(key),
+                    dir,
+                    if i == 0 { "quality" } else { "ray" },
+                )?;
             }
+            self.test_click(o, Configure(config))?;
+            self.test_click(o, Apply)?;
             self.menu_frames(o, 2)?;
+            let mode = self.pause.active.upscaler.mode(config.reconstruction);
             ensure!(
-                self.renderer.mode() == method.mode()
-                    && self.renderer.render_size() == method.mode().resolution(start),
-                "incorrect render size or upscaler"
+                self.renderer.mode() == mode
+                    && self.renderer.render_size() == mode.resolution(start),
+                "incorrect render size or reconstruction mode"
             );
             ensure!(
                 self.renderer.camera == camera

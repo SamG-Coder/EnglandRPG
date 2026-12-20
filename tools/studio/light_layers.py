@@ -29,6 +29,7 @@ class Layers:
         self.version = info.get('version')
         if report['mode'] != 'Layers' or self.version not in (1, 2):
             raise ValueError(f'Frame {frame} has no supported layer set')
+        self.folder = folder.resolve()
         self.frame = frame
         self.width, self.height = w, h = report['render_size']
         self.eye, self.forward, self.right, self.up = np.asarray(info['camera'], 'f')[:, :3]
@@ -64,7 +65,7 @@ class Layers:
         """Reproject the ray hits independently of the SR input shader."""
         if self.version != 2:
             raise ValueError('A capture with SR inputs is required')
-        for field in (self.raw, self.filtered, self.hdr, self.sr_depth, self.sr_motion):
+        for field in (self.guide, self.raw, self.filtered, self.hdr, self.sr_depth, self.sr_motion):
             if not np.isfinite(field).all():
                 raise ValueError(f'Non-finite lighting or guide at frame {self.frame}')
 
@@ -77,7 +78,8 @@ class Layers:
         surface = self.tags != 0
         expected = np.where(surface, np.maximum(.015, self.depth/length), 0.)
         z = self.camera_depth()
-        if (np.any(self.sr_depth[~surface] != 0.) or np.any(self.sr_depth < 0.)
+        if (np.any(surface != (self.depth > 0.)) or np.any(self.depth < 0.)
+                or np.any(self.sr_depth[~surface] != 0.) or np.any(self.sr_depth < 0.)
                 or not np.allclose(z, expected, rtol=5.e-6, atol=0.)):
             raise ValueError(f'SR depth disagrees with geometry at frame {self.frame}')
 
@@ -88,7 +90,8 @@ class Layers:
         motion = np.clip(self.motion(), -16000., 16000.)
         difference = abs(motion-self.sr_motion)
         # Allow one half precision spacing, including truncation.
-        if np.any((difference > abs(motion)/1024.+2.e-6).any(axis=-1) & surface & ~mirror):
+        bad = ~np.isfinite(motion) | (difference > abs(motion)/1024.+2.e-6)
+        if np.any(bad.any(axis=-1) & surface & ~mirror):
             raise ValueError(f'SR motion disagrees with geometry at frame {self.frame}')
         return np.max(abs(z-expected)/np.maximum(.015, expected))
 
@@ -108,7 +111,8 @@ class Layers:
 
     def previous(self, last):
         """Nearest reprojected signal, rejecting ID, normal and depth steps."""
-        if self.frame != last.frame+1 or not self.valid or self.depth.shape != last.depth.shape:
+        if (self.folder != last.folder or self.frame != last.frame+1
+                or not self.valid or self.depth.shape != last.depth.shape):
             raise ValueError('Expected consecutive frames from the same shot')
         y, x = np.indices(self.depth.shape, dtype='i4')
         delta = np.rint(self.motion(True)).astype('i4')
@@ -129,7 +133,7 @@ class Layers:
 def heat(value):
     stops = np.array([[7, 9, 18], [50, 30, 115], [21, 126, 190], [61, 206, 166],
                       [253, 212, 64], [242, 74, 28], [255, 245, 235]], 'f')
-    position = np.clip(value, 0., 1.)*(len(stops)-1)
+    position = np.nan_to_num(np.clip(value, 0., 1.))*(len(stops)-1)
     i = np.minimum(position.astype(int), len(stops)-2)
     return (stops[i]+(stops[i+1]-stops[i])*(position-i)[..., None]).astype('u1')
 
@@ -145,7 +149,7 @@ def planes(a, last):
     for name, plane in zip(('Direct', 'Indirect', 'Glossy'), a.components()):
         yield name+'  /  one sample', stops(plane*a.scale)
     yield 'Denoised  /  before air and flame', stops(luma(a.filtered)*a.scale)
-    yield 'History  /  0 to 32 frames', heat(a.age/32.)
+    yield 'History  /  0 to 96 frames', heat(a.age/96.)
     speed = np.linalg.norm(a.motion(), axis=2)
     yield 'Surface motion  /  0 to 255 px, log', heat(np.where(a.tags != 0, np.log2(1.+speed)/8., 0.))
     if a.version == 2:
@@ -214,6 +218,8 @@ if __name__ == '__main__':
     recent = None if args.previous is None else Layers(args.folder, args.previous)
     current = Layers(args.folder, args.frame)
     if args.check:
+        if recent is not None and not args.out:
+            current.previous(recent)
         for layer in (recent, current):
             if layer is not None:
                 error = layer.check_inputs()

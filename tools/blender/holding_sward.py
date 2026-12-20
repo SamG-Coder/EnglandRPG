@@ -7,6 +7,7 @@ emerges along the worn fringe. These materials carry no view or sun terms.
 """
 import numpy as np
 
+from holding_detail import sample, relief as surface_relief
 from holding_ground_detail import PITCH, SIZE, _encode, _noise, _plane, _smooth
 
 # Keep the change in the diffuse target distinct from normalising the tile.
@@ -111,19 +112,32 @@ def finish(source):
     relief = height-.85*_box(height, 19)+.0011*block+.0006*_noise(rng, 578)
     relief += .0005*(old[..., 1]-_box(old[..., 1], 4))
     scatter = .953+.145*patch+.054*dry
+    # Old, curved stems bridge gaps between the standing blades. Vary
+    # their exposure over the same patches as the living crowns. Keep the
+    # registered colour, slope and roughness together as the soil emerges.
+    warp = (.011*lay+.003*flow, -.009*flow+.004*lay)
+    mat, mat_z, mat_r = sample('grass', old.shape[:2], (2, 2), warp)
+    litter, litter_z, litter_r = sample('hay', old.shape[:2], (2, 2), warp)
+    old_grass = _smooth(.48+.68*dry+.26*lay)
+    dry_stems = _smooth((litter-.39)*.71)*(.31+.69*old_grass)
+    rich = _smooth((mat-.59)*.74)*(1.-dry_stems)
+    scatter *= np.exp(.246*mat+.219*litter-.058*block)
+    leaf = surface_relief(mat_z+.78*litter_z, (PITCH, PITCH), .318)
+    relief = .51*relief+leaf+.002*dry_stems+.0014*rich
     output = source.copy()
     means = np.empty(3, 'f')
     for k, live, withered, shift in (
             (0, .213, .947, .113), (1, .497, .787, .010), (2, .233, .529, .041)):
         channel = old[:, :, k]
-        val = channel*(.89+.145*gold)+shift*gold
-        val += (live-val)*green*.83
-        val += (withered-val)*straw
+        average = np.float32(channel.mean(dtype=float))
+        # Subdue the earlier broad brush-like greens between the leaves.
+        val = (.32*channel+.68*average)*(.91+.115*gold)+shift*gold
+        val += .55*(live-val)*rich+.58*(withered-val)*dry_stems
+        val += (live-val)*green*.46
+        val += (withered-val)*straw*.54
         val *= scatter
-        val += .73*(channel-_box(channel, 2))
-        val -= .71*_box(val-channel, 17)
-        val += 1.15*(_box(val, 2)-_box(val, 12))
-        val += .041*(tips-_box(tips, 8))
+        val -= .62*(_box(val, 23)-average)
+        val += .053*(tips-_box(tips, 8))
         val = np.maximum(.014, val)
         val *= RETAINED[k]*np.mean(channel, dtype=float)/np.mean(val, dtype=float)
         output[0, :, :, k], means[k] = _plane(val)
@@ -132,14 +146,14 @@ def finish(source):
     n = source[1, :, :, :3].astype('f')/127.5-1.
     xy = n[:, :, :2]/np.maximum(n[:, :, 2:], .25)
     for k, axis in enumerate((1, 0)):
-        slope = (np.roll(height, 1, axis)-np.roll(height, -1, axis))/(2.*PITCH)
-        xy[:, :, k] = 1.07*xy[:, :, k]+.46*slope
+        slope = (np.roll(relief, 1, axis)-np.roll(relief, -1, axis))/(2.*PITCH)
+        xy[:, :, k] = .43*xy[:, :, k]+slope
     xy /= np.maximum(1., np.linalg.norm(xy, axis=-1, keepdims=True)/.76)
     out = np.dstack([xy, np.ones_like(height)])
     out /= np.linalg.norm(out, axis=-1, keepdims=True)
     output[1, :, :, :3] = _encode(.5+.5*out)
     output[1, :, :, 3] = _rank(relief)
     rough = source[2, :, :, 1].astype('f')/255.
-    delta = .041*straw-.061*green+.023*patch
+    delta = .041*straw-.061*green+.023*patch+.029*mat_r+.024*litter_r
     output[2, :, :, 1] = _encode(rough+delta-np.mean(delta))
     return output, means, float(np.mean(output[2, :, :, 1])/255.)

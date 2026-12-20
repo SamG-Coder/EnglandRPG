@@ -7,6 +7,7 @@ both radial and near-tangential figure. The cut ends have their own charts.
 import numpy as np
 
 from holding_build_maps import smooth
+from holding_detail import relief, sample
 
 TAU = 2.*np.pi
 CARVED = 34
@@ -168,13 +169,20 @@ def hardwood(f, carved=False):
     # up the longer growth bands. Keep figure subdued on the turned ware.
     weather = f(117, 41, drift)+.53*f(48, 82)
     erosion = smooth(.47+.58*weather-.3*pressure)
+    # Both measurements follow the bole, including the deflection around
+    # the knots. The raised edges on a split end at the first rubbed face.
+    trace, vessel, gloss = sample('ray', knot.shape, (1, 2), (drift, .003*bow))
+    cut, cut_height, oxide = sample('split', knot.shape, (1, 2), (.72*drift, .004*bow))
+    tear = (.315 if carved else 1.)*(.54+.52*erosion)*(1.-knot)
+    split = (cut-.32*smooth(-cut-1.15))*tear
     rings = (.104*late-.171*early+.053*density)*(1.-knot)
     ring = rings*(.91-.39*erosion)
-    grain = .069*run+.183*strand+.152*fleck+.141*tooth
+    grain = (.063*run+.084*strand+.059*fleck+.063*tooth+
+             .17*trace*(1.-knot)+.246*split)
     wear = .067*face+.068*heel-.102*skip-.079*stop
-    broken = .46*lip-.83*checks-.57*opened
-    tint = (1.108+grain+.117*bow+.07*pressure-.82*dark-.43*pore+
-            strength*(ring+wear+.332*rays-.455*cracks+broken)+.195*scratch-.109*weather)
+    broken = .29*lip-.47*checks-.35*opened
+    tint = (1.108+grain+.117*bow+.07*pressure-.76*dark-.22*pore+
+            strength*(1.15*ring+wear+.244*rays-.265*cracks+broken)+.195*scratch-.109*weather)
     hue = .062*bow+.039*tone-.12*knot+.065*early-.084*rays-.117*pressure+.067*weather
     height = (.00017*bow+.000091*fleck+.000119*tooth-.000107*scratch-
               .00021*pore-strength*sunk+strength*(.00027*face-.000223*stop-
@@ -182,7 +190,11 @@ def hardwood(f, carved=False):
               .000121*run+.000138*strand+.000122*lip-.00054*checks-.00025*opened))
     rough = (.866+.062*heel+.081*pore-.119*pressure-.11*rays+.071*dark+
              strength*(.107*checks+.086*opened+.046*weather-.051*lip))
-    return height, np.maximum(tint, .112), hue, rough
+    height = .68*height + relief(vessel+.93*cut_height*tear, f.pitch, .133*strength)
+    rough += .027*gloss+.042*oxide*tear
+    # Retain the warm heartwood where the exposed fibres have been lost.
+    hue += .046*trace-.047*split
+    return height, np.maximum(tint, .105), hue, rough
 
 
 def section(vertices, triangles, chart, stock):

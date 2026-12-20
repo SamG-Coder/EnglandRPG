@@ -105,6 +105,35 @@ def special():
     assert not np.any(shader(r[:1], p+[2., 0., 0.], n, d)[0])
 
 
+def floor_returns():
+    """Check the packed floor target against a known area-to-angle Jacobian."""
+    rng = np.random.default_rng(814)
+    center = np.array([-62., 121., -5.], 'f')
+    # Skewed edges in both orders. Include a ring just outside the target.
+    uv = rng.uniform(-.995, .995, (16384, 2))
+    uv[::2, 1] = rng.choice((-1.005, 1.005), size=len(uv)//2)
+    p = center+rng.uniform((-7., -4., .12), (7., 4., 5.), (len(uv), 3))
+    a, b = np.array([[.18, .59], [-1.76, .32]], 'f')
+    for u, v in ((a, b), (b, a)):
+        q = np.tile(center.astype(float), (len(uv), 1))
+        q[:, :2] += uv @ np.array([u, v])
+        d = unit(q-p)
+        # Reference uses the known sample coordinates, not the packed inverse.
+        area = 4.*np.linalg.norm(np.cross(np.r_[u, 0.], np.r_[v, 0.]))
+        truth = dot(q-p, q-p)/(-d[:, 2]*area)
+        truth[::2] = 0.
+        # Float32 plane intersection and inverse as uploaded to the shader.
+        ray = d.astype('f')
+        origin = p.astype('f')
+        det = u[0]*v[1]-u[1]*v[0]
+        inverse = np.array([[v[1], -v[0]], [-u[1], u[0]]])/det
+        t = (center[2]-origin[:, 2])/ray[:, 2]
+        offset = (origin[:, :2]-center[:2])+t[:, None]*ray[:, :2]
+        hit = np.all(np.abs(offset @ inverse.T) <= 1., axis=1)
+        density = np.where(hit, t*t/(-ray[:, 2]*4.*abs(det)), 0.)
+        np.testing.assert_allclose(density, truth, rtol=1.e-5, atol=0.)
+
+
 def exercise(r, rng, count=32):
     centre = r[:, :3].mean(0)
     draws = tests = successes = changes = 0
@@ -149,6 +178,7 @@ def exercise(r, rng, count=32):
 
 if __name__ == "__main__":
     special()
+    floor_returns()
     for variant in ("apse", "rebuilt"):
         print(variant)
         exercise(np.asarray(all_apertures(variant), "f"), np.random.default_rng(20260918))

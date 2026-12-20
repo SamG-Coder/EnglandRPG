@@ -507,7 +507,7 @@ impl Live {
         chain.set_output([video.width, video.height])?;
         let [width, height] = chain.output();
         let mut settings = o.settings;
-        settings.dlss = video.upscaler.mode();
+        settings.dlss = video.upscaler.mode(video.nvidia.reconstruction);
         let mut renderer = Renderer::new(&g, scene, width, height, settings)?;
         renderer.settings.bgra = chain.bgra;
         println!("Display  {width} × {height}  {}", renderer.mode().label());

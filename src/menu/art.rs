@@ -202,7 +202,8 @@ impl Canvas {
             Page::Pause => ("PAUSED", place),
             Page::Options => ("PAUSED", "Options"),
             Page::Resolution => ("OPTIONS", "Resolution"),
-            Page::Upscaler => ("OPTIONS", "Upscaler"),
+            Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
+            Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Confirm => ("OPTIONS", "Keep changes?"),
@@ -210,7 +211,13 @@ impl Canvas {
         };
         self.crest(28., 23.);
         self.caption(tag, 59, 23);
-        self.heading(title, 10, 78, 50., PAPER);
+        self.heading(
+            title,
+            10,
+            78,
+            if title.len() >= 16 { 40. } else { 50. },
+            PAPER,
+        );
         self.rule(12, 123, 475);
         self.diamond(487., 123., 4., GOLD);
         self.rule(498, 123, 508);
@@ -352,7 +359,7 @@ impl Canvas {
                 let status = format!(
                     "{}   ·   {}",
                     size_text([v.width, v.height]),
-                    v.upscaler.label()
+                    v.upscaler.mode(v.nvidia.reconstruction).label()
                 );
                 self.text(&status, [13, 604], 17., SOFT, Align::Left);
                 self.rule(13, 571, 489);
@@ -380,15 +387,39 @@ impl Canvas {
             }
             Page::Upscaler => {
                 let output = [v.width, v.height];
-                let input = v.upscaler.mode().resolution(output);
-                self.caption("IMAGE SIZE", 20, 362);
-                for (y, name, size) in [
-                    (409, "Render resolution", input),
-                    (467, "Output resolution", output),
-                ] {
-                    self.text(name, [22, y], 20., PAPER, Align::Left);
-                    self.text(&size_text(size), [480, y], 19., GOLD, Align::Right);
-                    self.rule(12, y + 29, 508);
+                let input = v.upscaler.mode(v.nvidia.reconstruction).resolution(output);
+                let size = format!(
+                    "Render   {}     →     Output   {}",
+                    size_text(input),
+                    size_text(output)
+                );
+                self.text(&size, [20, 502], 17., GOLD, Align::Left);
+                use crate::nvidia::runtime::Runtime;
+                let status = match p.scene.capabilities.neural {
+                    Runtime::Missing => "Neural Rendering   ·   Runtime not found".to_owned(),
+                    Runtime::Unverified => "Neural Rendering   ·   Unverified runtime".to_owned(),
+                    Runtime::Signed([a, b, c, d]) => {
+                        format!("Neural Rendering   ·   {a}.{b}.{c}.{d} detected")
+                    }
+                };
+                self.text(&status, [20, 530], 16., SOFT, Align::Left);
+            }
+            Page::Graphics(Graphics::Generation) => {
+                self.text(
+                    "Frame Generation also enables NVIDIA Reflex.",
+                    [20, 435],
+                    17.,
+                    SOFT,
+                    Align::Left,
+                );
+                if p.scene.capabilities.dynamic {
+                    self.text(
+                        "Dynamic follows a target frame rate.",
+                        [20, 465],
+                        17.,
+                        SOFT,
+                        Align::Left,
+                    );
                 }
             }
             Page::Viewpoints if !p.scene.free => {
@@ -402,7 +433,13 @@ impl Canvas {
             }
             Page::Confirm => {
                 self.heading(&size_text([v.width, v.height]), 14, 210, 34., PAPER);
-                self.text(v.upscaler.label(), [14, 264], 22., GOLD, Align::Left);
+                self.text(
+                    v.upscaler.mode(v.nvidia.reconstruction).label(),
+                    [14, 264],
+                    22.,
+                    GOLD,
+                    Align::Left,
+                );
                 self.text(
                     &format!("Reverting in {} seconds", p.seconds),
                     [14, 353],

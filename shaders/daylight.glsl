@@ -68,7 +68,7 @@ vec2 roomInterval(RoomBounds room,vec3 d,float distanceM) {
 // Remove only the contiguous indoor segment. Overlap between adjacent
 // bays counts once. A distant view through an opening still sees air.
 float outdoorRange(vec3 d,float distanceM) {
-    uint count=frame.roomCount.x;
+    uint count=frame.reconstruction.x;
     if(count==0u)return distanceM;
     RoomBounds primary=frame.rooms[0];
     vec2 span=roomInterval(primary,d,distanceM);

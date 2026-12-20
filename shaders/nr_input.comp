@@ -1,0 +1,26 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "display.glsl"
+#include "film.glsl"
+
+layout(set=1,binding=8,rgba16f) writeonly uniform image2D nrColour;
+layout(set=1,binding=10,rgba8) writeonly uniform image2D nrControl;
+
+void main() {
+    ivec2 p, size;
+    vec3 srgb;
+    if(!readFilm(p,size,srgb))return;
+    imageStore(nrColour,p,vec4(clamp(srgb,0.,1.),1.));
+    if(frame.reconstruction.z==0u)return;
+    // Match the current jittered hit at this display sample. Preserve sky,
+    // lights and, optionally, thin or transmissive surfaces. A mask is a
+    // constraint on synthesis. It does not alter the original lighting.
+    ivec2 limit=ivec2(frame.film.xy);
+    vec2 pixel=(vec2(p)+.5)*vec2(limit)/vec2(size)-frame.jitter.xy;
+    uvec2 at=uvec2(clamp(ivec2(floor(pixel+.5)),ivec2(0),limit-1));
+    uint tag=hitInfo[indexOf(at)].z;
+    uint excluded=LAMP | (frame.reconstruction.z==2u?LEAF|GLASS:0u);
+    float weight=tag!=0u && (tag&excluded)==0u?1.:0.;
+    imageStore(nrControl,p,vec4(vec3(weight),1.));
+}

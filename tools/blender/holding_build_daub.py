@@ -2,6 +2,7 @@
 import numpy as np
 
 from holding_build_maps import smooth
+from holding_detail import sample, relief as relief_map
 
 
 def checks(f, count, size, breadth):
@@ -72,15 +73,25 @@ def plaster(f):
     chip = f.cuts(2146, 1.51, 1.63)*(.361+.639*exposed)
     fissure = checks(f, 45, .378, .00193)
     fissure *= smooth((1.03+.68*push+.59*swipe+.161*sand)*.82)
+    # Thin wash over a friable surface. The boundary of the last coat
+    # follows the substrate, so the light rim has a real change of slope.
+    plaster, lift, sheen = sample('crust', slow.shape, warp=(.003*slow, .005*push))
+    grain, rubble, drag = sample('wash', slow.shape, (2, 2), (.002*push, .003*slow))
+    level = .57*lift+.24*rubble+.21*plaster-.73*exposed-.29*clay
+    missing = smooth((-level-.85)*3.6)
+    lip = smooth((.155-abs(level+.98))*6.6)
     relief = (.00113*slow+.001*push+.00134*swipe+.00044*lines+.00071*clay+
               .000397*clump+.000332*lime+.000214*sand+.000131*aggregate+
               .00103*ridge+.00138*edge-.00196*exposed-.00128*dent+
               .00096*chip+.0012*straw-.00213*fissure)
-    intensity = (1.+.115*slow+.081*push+.126*swipe+.043*lines+.058*clay+
-                 .096*clump+.087*lime+.093*sand+.104*aggregate+.041*ridge+
-                 .082*edge-.236*exposed-.162*dent+.281*chip-.158*straw-.648*fissure)
-    hue = .037*slow+.038*clay+.093*exposed+.121*straw-.085*chip
-    rough = .858+.056*swipe+.063*exposed+.069*lime+.079*dent-.069*chip
+    relief = (.72*relief+.00055*lip-.00078*missing
+              +relief_map(lift+.45*rubble, f.pitch, .207))
+    intensity = (1.+.047*slow+.038*push+.059*swipe+.036*lines+.022*clay+
+                 .035*clump+.036*lime+.029*sand+.043*aggregate+.04*ridge+
+                 .06*edge-.099*exposed-.132*dent+.247*chip-.142*straw-.697*fissure+
+                 .145*plaster+(.049+.093*missing)*grain+.15*lip-.173*missing)
+    hue = .037*slow+.038*clay+.093*exposed+.121*straw-.085*chip+.073*missing+.026*plaster
+    rough = .858+.056*swipe+.063*exposed+.069*lime+.079*dent-.069*chip+.036*sheen+.028*drag
     return relief, np.maximum(.115, intensity), hue, rough
 
 
@@ -111,7 +122,14 @@ def chalk(f):
                  .176*flake-.266*nodule-.546*fissure)
     hue = .048*field-.071*nodule-.067*flake+.067*matrix-.057*grain
     rough = .908+.054*crush-.073*nodule+.071*pore+.064*bank-.103*flake
-    return relief, np.maximum(.103, intensity), hue, rough
+    stone, cut, gloss = sample('stone', field.shape)
+    rind, bed, dust = sample('wash', field.shape, warp=(.007*field, .009*matrix))
+    # A fractured face exposes the white bed through the weathered skin.
+    fresh = smooth((.77*stone+.31*rind+.48*matrix-.47*plane-.47)*2.65)
+    intensity = (.64+.36*intensity+.183*stone+.11*rind+
+                 .312*fresh-.12*broken-.33*fissure-.081*pore)
+    relief = .7*relief+relief_map(cut+.65*bed+.29*fresh, f.pitch, .266)
+    return relief, np.maximum(.103, intensity), hue+.05*rind-.11*fresh, rough+.046*gloss+.023*dust
 
 
 # Each renewal is placed at a different failure in the coat. Local metres

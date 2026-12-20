@@ -1,7 +1,10 @@
-//! Every playable view uses Super Resolution Quality. The non-interactive
+//! NVIDIA Super Resolution and Ray Reconstruction for displayed frames.
 //! reference integrator and numerical exports retain raw film coordinates.
 use crate::gpu::{Gpu, Queue};
-use anyhow::{Result, bail};
+use crate::nvidia::{Reconstruction, ScaleMode};
+use anyhow::Result;
+#[cfg(not(ngx))]
+use anyhow::bail;
 use ash::vk;
 use glam::Vec4;
 use std::rc::Rc;
@@ -15,27 +18,40 @@ pub use driver::extensions;
 pub enum Mode {
     #[default]
     Reference,
-    Quality,
+    Dlss(Reconstruction),
 }
+
 impl Mode {
-    pub fn parse(s: &str) -> Result<Self> {
-        if s != "quality" {
-            bail!(
-                "the only supported game mode is --dlss quality (DLSS 4.5 Super Resolution, preset M)"
-            );
-        }
-        Ok(Self::Quality)
-    }
+    pub const QUALITY: Self = Self::Dlss(Reconstruction::DEFAULT);
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Reference => "Offline reference",
-            Self::Quality => "DLSS 4.5 Quality",
+            Self::Dlss(r) => match r.quality {
+                ScaleMode::Dlaa => "NVIDIA DLAA",
+                ScaleMode::Quality => "DLSS 4.5 Quality",
+                ScaleMode::Balanced => "DLSS 4.5 Balanced",
+                ScaleMode::Performance => "DLSS 4.5 Performance",
+                ScaleMode::UltraPerformance => "DLSS 4.5 Ultra Performance",
+            },
         }
     }
+
+    pub fn mask(self) -> crate::nvidia::Mask {
+        match self {
+            Self::Dlss(r) if r.neural.enabled => r.neural.mask,
+            _ => crate::nvidia::Mask::Full,
+        }
+    }
+
+    pub fn denoises(self) -> bool {
+        matches!(self, Self::Dlss(r) if r.denoises())
+    }
+
     pub(crate) fn resolution(self, output: [u32; 2]) -> [u32; 2] {
         match self {
             Self::Reference => output,
-            Self::Quality => output.map(|n| ((2 * u64::from(n) + 1) / 3).max(1) as u32),
+            Self::Dlss(r) => r.quality.resolution(output),
         }
     }
 }
@@ -63,35 +79,52 @@ impl Dlss {
         output: [u32; 2],
         map_bias: u32,
     ) -> Result<Option<Self>> {
-        if mode == Mode::Reference {
+        let Mode::Dlss(profile) = mode else {
             return Ok(None);
-        }
+        };
         let input = mode.resolution(output);
         #[cfg(ngx)]
         let initialize =
-            driver::Driver::new(g, q, layout, input, output, map_bias).map(|driver| Self {
-                driver,
-                input,
-                mode,
+            driver::Driver::new(g, q, layout, input, output, map_bias, profile).map(|driver| {
+                Self {
+                    driver,
+                    input,
+                    mode,
+                }
             });
         #[cfg(not(ngx))]
         let initialize: Result<Self> = {
             let _ = (g, q, layout, input, map_bias);
             Err(anyhow::anyhow!(
-                "DLSS 4.5 Quality required for gameplay. Rebuild with the NVIDIA NGX SDK."
+                "DLSS is required for gameplay. Rebuild with the NVIDIA NGX SDK."
             ))
         };
         let dlss = initialize?;
         println!(
-            "{}    {} x {} -> {} x {}    NGX Super Resolution, preset M requested",
+            "{}    {} x {} -> {} x {}    NGX {}",
             mode.label(),
             input[0],
             input[1],
             output[0],
-            output[1]
+            output[1],
+            if profile.denoises() {
+                format!("Ray Reconstruction, preset {:?} requested", profile.ray)
+            } else {
+                format!("Super Resolution, preset {:?} requested", profile.model)
+            }
         );
+        if profile.neural.enabled {
+            println!("Neural Rendering   {:?}", profile.neural);
+        }
         Ok(Some(dlss))
     }
+    pub(crate) fn ray_available(&self) -> bool {
+        #[cfg(ngx)]
+        return self.driver.ray_available;
+        #[cfg(not(ngx))]
+        false
+    }
+
     pub fn evaluate(&self, q: &Queue, frame: Evaluation) -> Result<()> {
         #[cfg(ngx)]
         return self.driver.evaluate(q, frame);
@@ -128,11 +161,15 @@ mod tests {
     use super::*;
     #[test]
     fn quality_is_two_thirds_on_each_axis() {
-        assert_eq!(Mode::Quality.resolution([1920, 1080]), [1280, 720]);
-        assert_eq!(Mode::Quality.resolution([2560, 1440]), [1707, 960]);
-        assert_eq!(Mode::Quality.resolution([1600, 900]), [1067, 600]);
-        for mode in ["off", "auto", "balanced", "performance", "dlaa", "5"] {
-            assert!(Mode::parse(mode).is_err());
-        }
+        assert_eq!(Mode::QUALITY.resolution([1920, 1080]), [1280, 720]);
+        assert_eq!(Mode::QUALITY.resolution([2560, 1440]), [1707, 960]);
+        assert_eq!(Mode::QUALITY.resolution([1600, 900]), [1067, 600]);
+        assert_eq!(ScaleMode::Dlaa.resolution([2560, 1440]), [2560, 1440]);
+        assert_eq!(ScaleMode::Balanced.resolution([2560, 1440]), [1485, 835]);
+        assert_eq!(ScaleMode::Performance.resolution([2560, 1440]), [1280, 720]);
+        assert_eq!(
+            ScaleMode::UltraPerformance.resolution([2560, 1440]),
+            [853, 480]
+        );
     }
 }

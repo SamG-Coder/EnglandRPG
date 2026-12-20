@@ -1,0 +1,146 @@
+//! Local DLSS Neural Rendering is a separate display transform. Percentages
+//! keep settings files exact and are normalised only at the driver boundary.
+use anyhow::{Result, ensure};
+use serde::{Deserialize, Serialize};
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[repr(u32)]
+pub enum Mask {
+    #[default]
+    Full,
+    Surfaces,
+    Opaque,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Neural {
+    pub enabled: bool,
+    pub style: u8,
+    pub preset: u8,
+    pub intensity: u8,
+    pub tone: u8,
+    pub structure: u8,
+    pub skin: u8,
+    pub auto_mask: bool,
+    pub mask: Mask,
+}
+
+impl Neural {
+    pub const DEFAULT: Self = Self {
+        enabled: false,
+        style: 0,
+        preset: 0,
+        intensity: 100,
+        tone: 100,
+        structure: 100,
+        skin: 0,
+        auto_mask: false,
+        mask: Mask::Full,
+    };
+
+    pub fn validate(self) -> Result<()> {
+        ensure!(self.style <= 2, "Neural Rendering style must be 0, 1 or 2");
+        ensure!(self.preset <= 7, "NGX preset hint must be between 0 and 7");
+        ensure!(
+            [self.intensity, self.tone, self.structure, self.skin]
+                .into_iter()
+                .all(|x| x <= 100),
+            "Neural Rendering strengths must be percentages from 0 to 100"
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::nvidia::{Nvidia, Overrides};
+
+    #[test]
+    fn restoring_older_profiles_does_not_enable_synthesis() {
+        let old: Nvidia =
+            serde_json::from_str(r#"{"reconstruction":{"quality":"quality"}}"#).unwrap();
+        assert_eq!(old, Nvidia::DEFAULT);
+        let mut cli = Overrides::default();
+        cli.set("--nr-style", "2").unwrap();
+        cli.set("--nr-mask", "opaque").unwrap();
+        cli.set("--nr-preset", "b").unwrap();
+        let n = cli.apply(old).unwrap().reconstruction.neural;
+        assert!(!n.enabled);
+        assert_eq!(n.mask, Mask::Opaque);
+        assert_eq!((n.style, n.preset), (2, 2));
+    }
+
+    #[test]
+    fn validate_neural_controls_before_calling_the_driver() {
+        for (key, bad) in [
+            ("--nr-style", "3"),
+            ("--nr-preset", "8"),
+            ("--nr-tone", "101"),
+            ("--nr-structure", "101"),
+            ("--nr-intensity", "101"),
+            ("--nr-skin", "101"),
+        ] {
+            let mut cli = Overrides::default();
+            cli.set(key, bad).unwrap();
+            assert!(cli.apply(Nvidia::DEFAULT).is_err());
+        }
+    }
+}
+
+impl Default for Neural {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Adjust {
+    enabled: Option<bool>,
+    style: Option<u8>,
+    preset: Option<u8>,
+    intensity: Option<u8>,
+    tone: Option<u8>,
+    structure: Option<u8>,
+    skin: Option<u8>,
+    auto_mask: Option<bool>,
+    mask: Option<Mask>,
+}
+
+impl Adjust {
+    pub fn set(&mut self, flag: &str, value: &str) -> Result<()> {
+        match flag {
+            "--dlss-nr" => self.enabled = Some(super::toggle(flag, value)?),
+            "--nr-style" => self.style = Some(value.parse()?),
+            "--nr-preset" => {
+                self.preset = Some(match value {
+                    "auto" => 0,
+                    "a" | "b" | "c" | "d" | "e" | "f" | "g" => value.as_bytes()[0] - b'a' + 1,
+                    _ => value.parse()?,
+                })
+            }
+            "--nr-intensity" => self.intensity = Some(value.parse()?),
+            "--nr-tone" => self.tone = Some(value.parse()?),
+            "--nr-structure" => self.structure = Some(value.parse()?),
+            "--nr-skin" => self.skin = Some(value.parse()?),
+            "--nr-auto-mask" => self.auto_mask = Some(super::toggle(flag, value)?),
+            "--nr-mask" => self.mask = Some(super::choice(flag, value)?),
+            _ => anyhow::bail!("unknown Neural Rendering option {flag}"),
+        }
+        Ok(())
+    }
+    pub fn apply(self, n: &mut Neural) -> Result<()> {
+        n.enabled = self.enabled.unwrap_or(n.enabled);
+        n.style = self.style.unwrap_or(n.style);
+        n.preset = self.preset.unwrap_or(n.preset);
+        n.intensity = self.intensity.unwrap_or(n.intensity);
+        n.tone = self.tone.unwrap_or(n.tone);
+        n.structure = self.structure.unwrap_or(n.structure);
+        n.skin = self.skin.unwrap_or(n.skin);
+        n.auto_mask = self.auto_mask.unwrap_or(n.auto_mask);
+        n.mask = self.mask.unwrap_or(n.mask);
+        n.validate()
+    }
+}

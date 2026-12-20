@@ -102,7 +102,7 @@ struct Frame {
     fill: [Vec4; 4],
     streaming: UVec4,
     page_addresses: UVec4,
-    room_count: UVec4,
+    reconstruction: UVec4,
     rooms: [[Vec4; 2]; crate::site::MAX_INTERIORS],
     sun_footprint: [Vec4; 3],
 }
@@ -756,6 +756,9 @@ impl Renderer {
             .as_ref()
             .map_or(crate::dlss::Mode::Reference, |d| d.mode)
     }
+    pub fn ray_available(&self) -> bool {
+        self.dlss.as_ref().is_some_and(|d| d.ray_available())
+    }
     pub fn render_size(&self) -> [u32; 2] {
         [self.film.w, self.film.h]
     }
@@ -969,7 +972,12 @@ impl Renderer {
                 u32::from(self.count_probes),
             ),
             page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
-            room_count: UVec4::new(room_count as u32, 0, 0, 0),
+            reconstruction: UVec4::new(
+                room_count as u32,
+                u32::from(s.dlss.denoises()),
+                s.dlss.mask() as u32,
+                0,
+            ),
             rooms,
             sun_footprint,
             daylight: Vec4::new(
@@ -1100,25 +1108,29 @@ impl Renderer {
                     timed[slot] = true;
                 }
             };
-            if self.has_glass {
-                filter(0, 5);
-            }
-            filter(1, 2);
-            // A stationary inspection has faded all the way to the raw
-            // mean. Keep advancing the histories so the next step is live.
-            // Offline capture and component views still need finalImage.
-            let inspecting = surface.is_some() && self.samples >= 768 && s.debug_view == 0;
-            if !inspecting {
-                filter(2, 3);
-                filter(3, 9);
-                filter(4, 10);
-                if self.dlss.is_none() && s.coverage > 0 {
-                    filter(5, 4);
-                    if !self.outdoor {
-                        filter(6, 6);
-                    }
-                    if self.has_glass && !self.outdoor {
-                        filter(7, 7);
+            // Ray Reconstruction consumes noisy transport directly. Retain a
+            // parallel native estimate only for diagnostic layer readbacks.
+            if !s.dlss.denoises() || s.debug_view != 0 || profiling {
+                if self.has_glass {
+                    filter(0, 5);
+                }
+                filter(1, 2);
+                // A stationary inspection has faded all the way to the raw
+                // mean. Keep advancing the histories so the next step is live.
+                // Offline capture and component views still need finalImage.
+                let inspecting = surface.is_some() && self.samples >= 768 && s.debug_view == 0;
+                if !inspecting {
+                    filter(2, 3);
+                    filter(3, 9);
+                    filter(4, 10);
+                    if self.dlss.is_none() && s.coverage > 0 {
+                        filter(5, 4);
+                        if !self.outdoor {
+                            filter(6, 6);
+                        }
+                        if self.has_glass && !self.outdoor {
+                            filter(7, 7);
+                        }
                     }
                 }
             }

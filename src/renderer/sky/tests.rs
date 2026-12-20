@@ -10,7 +10,7 @@ fn allocate_all_reachable_passes() {
     use crate::dlss::Mode;
     for outdoor in [true, false] {
         for glass in [true, false] {
-            for mode in [Mode::Quality, Mode::Reference] {
+            for mode in [Mode::QUALITY, Mode::Reference] {
                 let has = |index| Programs::needed(index, mode, glass, outdoor, false);
                 assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
                 assert_eq!(has(5), glass);
@@ -18,7 +18,7 @@ fn allocate_all_reachable_passes() {
                     (11..=13).all(|i| !has(i) && Programs::needed(i, mode, glass, outdoor, true))
                 );
                 assert!((14..=18).all(|i| has(i) == outdoor));
-                if mode == Mode::Quality {
+                if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
                 } else {
                     assert!(has(1) && has(4));
@@ -108,7 +108,7 @@ fn check_village_daylight() -> Result<()> {
     o.leaf_normals.apply(&mut scene)?;
     let gpu = Gpu::new(None, true, &o.adapter)?;
     let mut r = Renderer::new(&gpu, &scene, 960, 540, o.settings)?;
-    assert_eq!(r.mode(), crate::dlss::Mode::Quality);
+    assert_eq!(r.mode(), crate::dlss::Mode::QUALITY);
     assert!(
         scene.paired_ground(),
         "missing terrain pair in village export"

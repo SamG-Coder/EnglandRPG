@@ -13,7 +13,7 @@ The first playable holding tests a particular September in 1368. The [historical
 | 1421 | Wool 2/2 twill. Green-blue warp, 11/cm. Pale weft, 8–10/cm. Indigotin identified on the warp. | 88 × 72 over 80 mm. A four-thread repeat gives alternating ridges. The thicker, softer weft takes more of the pale colour. | North house. Exact hues and value contrast are authored. |
 | 1445 | Grey-white flax tabby, 20 × 12/cm. Both directions Z-spun. | 100 × 60 over 50 mm, smaller relief than the wool. | Working cloth, bolster and other linen uses. |
 
-The counts describe the nominal local weave. Creases, pressure and small changes of thread regularity vary it. The joined stripe strips use the same warp coordinates on both sides of the change in weft. The linen at the table edge continues over the thickness added by Blender. Samples come from the [craft generator](../../../tools/blender/holding_craft_maps.py). No source illustration, game screenshot or photograph is a texture.
+The counts describe the nominal local weave. Creases, pressure and small changes of thread regularity vary it. The joined stripe strips use the same warp coordinates on both sides of the change in weft. The linen at the table edge continues over the thickness added by Blender. Samples come from the [craft generator](../../../tools/blender/holding_craft_maps.py). The weave is procedural. Other materials combine their authored structure with [detail fields derived from CC0 surface textures](../../../assets/surfaces/README.md).
 
 ## Wood, clay and stone
 

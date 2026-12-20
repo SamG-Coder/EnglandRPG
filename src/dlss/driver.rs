@@ -1,7 +1,7 @@
-//! Thin Vulkan image bridge. All geometry, sampling, animation, hit data
-//! and denoising stay in the renderer. NGX resolves the denoised, jittered
-//! HDR image to the display at DLSS 4.5 Super Resolution Quality.
-use super::Evaluation;
+//! Vulkan resource bridge to Super Resolution and Ray Reconstruction.
+//! Extra G-buffer images exist only while the ray model is selected.
+mod neural;
+use super::{Evaluation, Reconstruction};
 use crate::gpu::{Gpu, Queue};
 use anyhow::{Context, Result, ensure};
 use ash::{
@@ -16,7 +16,7 @@ use std::{
 };
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Image {
     raw: vk::Image,
     view: vk::ImageView,
@@ -37,6 +37,7 @@ struct Inputs {
     h: u32,
     reset: i32,
     milliseconds: f32,
+    ray: *const Image,
 }
 
 unsafe extern "C" {
@@ -54,10 +55,22 @@ unsafe extern "C" {
         gdpa: vk::PFN_vkGetDeviceProcAddr,
         libs: *const u16,
         data: *const u16,
+        guard_clears: bool,
+        neural_dir: *const u16,
     ) -> i32;
-    fn er_dlss_create(cmd: vk::CommandBuffer, w: u32, h: u32, output_w: u32, output_h: u32) -> i32;
+    fn er_dlss_create(
+        cmd: vk::CommandBuffer,
+        w: u32,
+        h: u32,
+        output_w: u32,
+        output_h: u32,
+        quality: u32,
+        model: u32,
+        ray: u32,
+    ) -> i32;
     fn er_dlss_evaluate(cmd: vk::CommandBuffer, args: *const Inputs) -> i32;
     fn er_dlss_shutdown();
+    fn er_dlss_supports_rr() -> bool;
 }
 
 pub fn extensions(instance: bool) -> Vec<CString> {
@@ -86,6 +99,7 @@ const GUIDE_FORMATS: [vk::Format; 4] = [
     vk::Format::R16G16_SFLOAT,
     COLOR,
 ];
+const RAY_FORMATS: [vk::Format; 4] = [COLOR, COLOR, COLOR, vk::Format::R16G16_SFLOAT];
 fn subresource() -> vk::ImageSubresourceRange {
     vk::ImageSubresourceRange::default()
         .aspect_mask(vk::ImageAspectFlags::COLOR)
@@ -94,13 +108,16 @@ fn subresource() -> vk::ImageSubresourceRange {
 }
 
 pub struct Driver {
+    pub(super) ray_available: bool,
     g: Rc<Gpu>,
     images: Vec<(Image, vk::DeviceMemory)>,
     dsl: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 2],
+    pipes: [vk::Pipeline; 3],
+    ray: bool,
+    neural: Option<neural::Pass>,
 }
 
 impl Drop for Driver {
@@ -108,6 +125,7 @@ impl Drop for Driver {
         unsafe {
             let d = &self.g.dev;
             let _ = d.device_wait_idle();
+            drop(self.neural.take());
             er_dlss_shutdown();
             for p in self.pipes {
                 d.destroy_pipeline(p, None);
@@ -133,6 +151,7 @@ impl Driver {
         [w, h]: [u32; 2],
         out: [u32; 2],
         map_bias: u32,
+        profile: Reconstruction,
     ) -> Result<Self> {
         use std::{env, os::windows::ffi::OsStrExt, path::Path};
         let exe = env::current_exe()?;
@@ -144,6 +163,28 @@ impl Driver {
             home.join("nvngx_dlss.dll").is_file(),
             "missing nvngx_dlss.dll in {}",
             home.display()
+        );
+        if profile.denoises() {
+            ensure!(
+                home.join("nvngx_dlssd.dll").is_file(),
+                "missing Ray Reconstruction runtime in {}",
+                home.display()
+            );
+        }
+        let count = GUIDE_FORMATS.len() + usize::from(profile.denoises()) * RAY_FORMATS.len();
+        let neural = neural::Pass::prepare(profile.neural, count)?;
+        let total = count + usize::from(neural.is_some()) * neural::FORMATS.len();
+        let limits = unsafe {
+            g.ngx_parts()
+                .1
+                .get_physical_device_properties(g.ngx_parts().2)
+        }
+        .limits;
+        ensure!(
+            limits.max_per_stage_descriptor_storage_images > total as u32
+                && limits.max_descriptor_set_storage_images > total as u32,
+            "NVIDIA configuration requires {} storage images",
+            total + 1
         );
         let wide = |p: &Path| {
             p.as_os_str()
@@ -168,13 +209,16 @@ impl Driver {
             "another Super Resolution session is running"
         );
         let mut this = Self {
+            ray_available: false,
             g: Rc::clone(g),
-            images: Vec::with_capacity(GUIDE_FORMATS.len()),
+            images: Vec::with_capacity(total),
             dsl: vk::DescriptorSetLayout::null(),
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
             layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 2],
+            pipes: [vk::Pipeline::null(); 3],
+            ray: profile.denoises(),
+            neural,
         };
         unsafe {
             crate::load_mark("NGX start");
@@ -186,15 +230,31 @@ impl Driver {
                 inst.fp_v1_0().get_device_proc_addr,
                 wide(&home).as_ptr(),
                 wide(&logs).as_ptr(),
+                profile.denoises() || this.neural.is_some(),
+                this.neural
+                    .as_ref()
+                    .map_or(std::ptr::null(), neural::Pass::directory),
             );
             ensure!(
                 r == 0,
                 "NGX initialization or Super Resolution support failed ({r:#010x})"
             );
         }
+        this.ray_available =
+            home.join("nvngx_dlssd.dll").is_file() && unsafe { er_dlss_supports_rr() };
         crate::load_mark("NGX ready");
         for (i, format) in GUIDE_FORMATS.into_iter().enumerate() {
             this.allocate(format, if i == 3 { out } else { [w, h] })?;
+        }
+        if profile.denoises() {
+            for format in RAY_FORMATS {
+                this.allocate(format, [w, h])?;
+            }
+        }
+        if this.neural.is_some() {
+            for format in neural::FORMATS {
+                this.allocate(format, out)?;
+            }
         }
         this.pipelines(base, map_bias)?;
         crate::load_mark("SR guides");
@@ -223,12 +283,36 @@ impl Driver {
                 &[],
                 &barriers,
             );
-            er_dlss_create(cmd, w, h, out[0], out[1])
+            er_dlss_create(
+                cmd,
+                w,
+                h,
+                out[0],
+                out[1],
+                profile.quality as u32,
+                profile.model as u32,
+                profile.ray as u32,
+            )
+        };
+        let nr = if r == 0
+            && let Some(pass) = &mut this.neural
+        {
+            pass.create(g.dev.handle(), cmd, out)
+        } else {
+            0
         };
         crate::load_mark("SR feature created");
         q.finish(None)?;
         crate::load_mark("SR ready");
-        ensure!(r == 0, "NGX create feature failed ({r:#010x})");
+        ensure!(r == 0, "NGX could not create {profile:?} ({r:#010x})");
+        ensure!(
+            nr != -3,
+            "NGX did not load the selected Neural Rendering DLL"
+        );
+        ensure!(
+            nr == 0,
+            "NGX could not create Neural Rendering ({nr:#010x})"
+        );
         Ok(this)
     }
 
@@ -299,10 +383,15 @@ impl Driver {
     fn pipelines(&mut self, base: vk::DescriptorSetLayout, map_bias: u32) -> Result<()> {
         let d = &self.g.dev;
         let storage = vk::DescriptorType::STORAGE_IMAGE;
-        let bindings = (0..GUIDE_FORMATS.len() as u32)
+        // Optional SR guides use 4..7. NR always starts at binding 8.
+        let binding = |i: usize| match &self.neural {
+            Some(pass) if i >= pass.offset => (8 + i - pass.offset) as u32,
+            _ => i as u32,
+        };
+        let bindings = (0..self.images.len())
             .map(|i| {
                 vk::DescriptorSetLayoutBinding::default()
-                    .binding(i)
+                    .binding(binding(i))
                     .descriptor_count(1)
                     .descriptor_type(storage)
                     .stage_flags(vk::ShaderStageFlags::COMPUTE)
@@ -315,7 +404,7 @@ impl Driver {
             )?;
             let sizes = [vk::DescriptorPoolSize::default()
                 .ty(storage)
-                .descriptor_count(GUIDE_FORMATS.len() as u32)];
+                .descriptor_count(self.images.len() as u32)];
             self.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
                     .max_sets(1)
@@ -342,7 +431,7 @@ impl Driver {
                 .map(|(i, img)| {
                     vk::WriteDescriptorSet::default()
                         .dst_set(self.set)
-                        .dst_binding(i as u32)
+                        .dst_binding(binding(i))
                         .descriptor_type(storage)
                         .image_info(img)
                 })
@@ -353,10 +442,20 @@ impl Driver {
                 None,
             )?;
             for (slot, code) in [
-                include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice(),
+                if self.ray {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/rr_input.spv")).as_slice()
+                } else {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice()
+                },
+                if self.neural.is_some() {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_output.spv")).as_slice()
+                } else {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice()
+                },
+                include_bytes!(concat!(env!("OUT_DIR"), "/nr_input.spv")).as_slice(),
             ]
             .into_iter()
+            .take(if self.neural.is_some() { 3 } else { 2 })
             .enumerate()
             {
                 let words = read_spv(&mut Cursor::new(code))?;
@@ -420,6 +519,7 @@ impl Driver {
             Access::SHADER_WRITE,
             Access::MEMORY_READ | Access::MEMORY_WRITE,
         );
+        let ray = (self.ray).then(|| [image(4), image(5), image(6), image(7)]);
         let args = Inputs {
             color: input,
             output: image(3),
@@ -431,12 +531,30 @@ impl Driver {
             h,
             reset: f.reset as i32,
             milliseconds: f.milliseconds,
+            ray: ray.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
         };
         let result = unsafe { er_dlss_evaluate(q.cmd, &args) };
         ensure!(
             result == 0,
-            "DLSS Super Resolution failed to evaluate ({result:#010x})"
+            "DLSS reconstruction failed to evaluate ({result:#010x})"
         );
+        if let Some(pass) = &self.neural {
+            // Keep the neural history up to date on frames without capture, too.
+            q.barrier(
+                Stage::ALL_COMMANDS,
+                Stage::COMPUTE_SHADER,
+                Access::MEMORY_WRITE,
+                Access::SHADER_READ | Access::SHADER_WRITE,
+            );
+            self.dispatch(q, f.set, 2, image(3));
+            q.barrier(
+                Stage::COMPUTE_SHADER,
+                Stage::ALL_COMMANDS,
+                Access::SHADER_WRITE,
+                Access::MEMORY_READ | Access::MEMORY_WRITE,
+            );
+            pass.evaluate(self, q.cmd, f.reset)?;
+        }
         Ok(())
     }
 

@@ -81,6 +81,11 @@ impl Pause {
                 Ok(None) => {}
             }
         }
+        // Invalid CLI combinations were already rejected during parsing.
+        active.nvidia = o
+            .nvidia
+            .apply(active.nvidia)
+            .expect("validated NVIDIA preferences");
         Self {
             active,
             edit: active,
@@ -174,6 +179,11 @@ impl Live {
         }
         let experiment = self.playback.experiment.as_ref();
         let scene = SceneState {
+            capabilities: crate::nvidia::Capabilities {
+                ray: self.renderer.ray_available(),
+                neural: crate::nvidia::runtime::neural_rendering(),
+                ..Default::default()
+            },
             village: self.renderer.outdoor,
             studio: experiment.is_some(),
             running: self.playback.running,
@@ -242,6 +252,7 @@ impl Live {
             None => self.show_menu(),
             Some(Page::Pause) => self.resume(self.pause.recapture),
             Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
+            Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
             Some(Page::Resolution | Page::Upscaler) => self.pause.set_page(Page::Options),
             _ => {
                 self.pause.edit = self.pause.active;
@@ -295,9 +306,9 @@ impl Live {
                 p.edit.height = h;
                 p.set_page(Page::Options);
             }
-            ChooseUpscaler(method) => {
-                p.edit.upscaler = method;
-                p.set_page(Page::Options);
+            Configure(config) => {
+                p.edit.nvidia = config;
+                p.set_page(Page::Upscaler);
             }
             Sensitivity(step) => {
                 p.edit.sensitivity = p
@@ -349,7 +360,8 @@ impl Live {
     // retains its desktop mode. A smaller window gets the same centred fit.
     fn try_video(&mut self, next: Preferences) -> Result<()> {
         let size = [next.width, next.height];
-        self.renderer.resize(size, next.upscaler.mode())?;
+        self.renderer
+            .resize(size, next.upscaler.mode(next.nvidia.reconstruction))?;
         self.chain.set_output(size)?;
         Ok(())
     }

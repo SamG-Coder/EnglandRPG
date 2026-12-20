@@ -1,0 +1,224 @@
+{
+  "rough_wood": {
+    "tile": "split",
+    "width_mm": 500,
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "side": 1280,
+    "keys": {
+      "Diffuse": [
+        "2k/rough_wood/rough_wood_diff_2k.jpg",
+        "0bd2b3195db9b54d55aa0f842801220ec5e1d389f5fc1e670b378bdaca3f8e7b"
+      ],
+      "nor_gl": [
+        "2k/rough_wood/rough_wood_nor_gl_2k.jpg",
+        "b75cb1e989407e442c3255f3e05ea8c40162c0e5dc2efc9ef2515fce61319194"
+      ],
+      "Rough": [
+        "2k/rough_wood/rough_wood_rough_2k.jpg",
+        "38343cb062e7fadcda513ded0b17271c9d7f1da56765d03508dc84c8ff1bd475"
+      ]
+    }
+  },
+  "white_oak_veneer": {
+    "tile": "ray",
+    "width_mm": 500,
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "side": 1024,
+    "keys": {
+      "Diffuse": [
+        "2k/white_oak_veneer/white_oak_veneer_diff_2k.jpg",
+        "00e09e2f901fb76c6d206e7a0197f257f8a9d5f662d3cd863c2258c9b287131e"
+      ],
+      "nor_gl": [
+        "2k/white_oak_veneer/white_oak_veneer_nor_gl_2k.jpg",
+        "262b2c0b9020e34abbba2f3d02a5d7184d5ef008f12499c5350187125929b053"
+      ],
+      "Rough": [
+        "2k/white_oak_veneer/white_oak_veneer_rough_2k.jpg",
+        "1e325ebc77729c09afb9a2c6ed3bf51b2f0b3f8c1731642dca39b197c79097f0"
+      ]
+    }
+  },
+  "sandstone_cracks": {
+    "tile": "crust",
+    "width_mm": 2000,
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "side": 1280,
+    "keys": {
+      "Diffuse": [
+        "2k/sandstone_cracks/sandstone_cracks_diff_2k.jpg",
+        "6d3f99604c85a818277150db784ac66e67a4d91ddc255dabf61b3e956564090d"
+      ],
+      "nor_gl": [
+        "2k/sandstone_cracks/sandstone_cracks_nor_gl_2k.jpg",
+        "904e852268e1fb1bd5c0d035382f6a0e64c98dceea784fe957b1983d98b0231a"
+      ],
+      "Rough": [
+        "2k/sandstone_cracks/sandstone_cracks_rough_2k.jpg",
+        "45347870225f1f1b223968e8fc0ac2125374c0b1e0907cda7ad93b1c5dda39f4"
+      ]
+    }
+  },
+  "worn_rock_natural_01": {
+    "tile": "stone",
+    "width_mm": 2000,
+    "authors": [
+      "Rob Tuytel",
+      "Dimitrios Savva"
+    ],
+    "side": 1024,
+    "keys": {
+      "Diffuse": [
+        "2k/worn_rock_natural_01/worn_rock_natural_01_diff_2k.jpg",
+        "084e528a8b63684cf6cd9c9c1d44cef32a8f4c9e8404394a4a1a40c70cbf000d"
+      ],
+      "nor_gl": [
+        "2k/worn_rock_natural_01/worn_rock_natural_01_nor_gl_2k.jpg",
+        "51fb7b64eda0d68babd621c43a06d89300d789f27fbe63d917cd7b6ab93365cb"
+      ],
+      "Rough": [
+        "2k/worn_rock_natural_01/worn_rock_natural_01_rough_2k.jpg",
+        "1aac2cf72392f1207b5dbf880cbe0ef58d4c7eecd9dadc12640f031670969395"
+      ]
+    }
+  },
+  "white_plaster_rough_02": {
+    "tile": "wash",
+    "width_mm": 1000,
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "side": 1024,
+    "keys": {
+      "Diffuse": [
+        "2k/white_plaster_rough_02/white_plaster_rough_02_diff_2k.jpg",
+        "36491f4237808049b438cfce7aea34db30e3c2c3e14ee17ff97b1357d7d04f2b"
+      ],
+      "nor_gl": [
+        "2k/white_plaster_rough_02/white_plaster_rough_02_nor_gl_2k.jpg",
+        "e3085595e98121f25e34f395f21cbf5113e816099b405eb8ec20bffaaaf3c64b"
+      ],
+      "Rough": [
+        "2k/white_plaster_rough_02/white_plaster_rough_02_rough_2k.jpg",
+        "3e84d3b5e50e4587312495ae087f48c0216bf61a593341ca987a2c2607ff24f6"
+      ]
+    }
+  },
+  "brown_mud_dry": {
+    "tile": "clod",
+    "width_mm": 1300,
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "side": 1024,
+    "keys": {
+      "Diffuse": [
+        "2k/brown_mud_dry/brown_mud_dry_diff_2k.jpg",
+        "5f567f61a7e139101441a1209e9c174a4f92dce489b28bb168f6bfd0ca07e411"
+      ],
+      "nor_gl": [
+        "2k/brown_mud_dry/brown_mud_dry_nor_gl_2k.jpg",
+        "b2cc46b8497f1c4a1e9cd51883175b1ae1c4eb8862c553573efb41ca0a4088bc"
+      ],
+      "Rough": [
+        "2k/brown_mud_dry/brown_mud_dry_rough_2k.jpg",
+        "f4038e84a4b3b9b7efa95d63d66bbdca27edddb2de9b496084cf140b18d75923"
+      ]
+    }
+  },
+  "dirt_floor": {
+    "tile": "path",
+    "width_mm": 2070,
+    "authors": [
+      "eye-candy.xyz"
+    ],
+    "side": 1280,
+    "keys": {
+      "Diffuse": [
+        "2k/dirt_floor/dirt_floor_diff_2k.jpg",
+        "1afaf974bc016e5019f48f6590a53e3e3730f48ae2eb5a1717519ad89038f661"
+      ],
+      "nor_gl": [
+        "2k/dirt_floor/dirt_floor_nor_gl_2k.jpg",
+        "da70ddc5c7d53d905d842ec189afbf7e2a7da84f281e94041346829b65f29786"
+      ],
+      "Rough": [
+        "2k/dirt_floor/dirt_floor_rough_2k.jpg",
+        "56d3faa1f0624c3e366d057596f50fe3264415a64c967830f61ca139b9a94bfc"
+      ]
+    }
+  },
+  "sparse_grass": {
+    "tile": "grass",
+    "width_mm": 2000,
+    "authors": [
+      "Amal Kumar"
+    ],
+    "side": 1280,
+    "keys": {
+      "Diffuse": [
+        "2k/sparse_grass/sparse_grass_diff_2k.jpg",
+        "3b655de96161164bf2324e136b3409ad8417c9f94750bc008e9c93ee507c2fac"
+      ],
+      "nor_gl": [
+        "2k/sparse_grass/sparse_grass_nor_gl_2k.jpg",
+        "5539a5913653a106a4e8a699a1d288f0b41907775b5fb36156ef5be2e937718b"
+      ],
+      "Rough": [
+        "2k/sparse_grass/sparse_grass_rough_2k.jpg",
+        "b023f187999956449b5f25df19f4eaae1c891f474e0a599b23d986118fe706d7"
+      ]
+    }
+  },
+  "withered_grass": {
+    "tile": "hay",
+    "width_mm": 2000,
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "side": 1536,
+    "keys": {
+      "Diffuse": [
+        "2k/withered_grass/withered_grass_diff_2k.jpg",
+        "0cf0fca68cbf4277199a2b9b7b3a8013357e4087247b1367f86d4a53b4fafa7e"
+      ],
+      "nor_gl": [
+        "2k/withered_grass/withered_grass_nor_gl_2k.jpg",
+        "5fd42baf06224086cb9afcb2f7a3b9f26feddd719bf1f9aed65ec49c586e7ff9"
+      ],
+      "Rough": [
+        "2k/withered_grass/withered_grass_rough_2k.jpg",
+        "86adb8d6f24d0a38eb96c6b625f2dd027b805f59af46fe2a05ffe29f633e33c8"
+      ]
+    }
+  },
+  "rust_coarse_01": {
+    "tile": "oxide",
+    "width_mm": 2200,
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "side": 512,
+    "keys": {
+      "Diffuse": [
+        "1k/rust_coarse_01/rust_coarse_01_diff_1k.jpg",
+        "369f69eb86a7dcc4e5b6e30b1f3a4da5ce6ba50cf417de937efb4f09101f88d4"
+      ],
+      "nor_gl": [
+        "1k/rust_coarse_01/rust_coarse_01_nor_gl_1k.jpg",
+        "08ae69576b453b0970f5982d359897f09aae41c7cb18c19c02de37324160625c"
+      ],
+      "Rough": [
+        "1k/rust_coarse_01/rust_coarse_01_rough_1k.jpg",
+        "f5b4a23044af1b49284e6adb082f49e6ea1a33c3753d5641e36f72de1ebf323e"
+      ]
+    }
+  }
+}

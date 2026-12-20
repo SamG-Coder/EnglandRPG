@@ -13,7 +13,7 @@ The Windows build generates the village, trees and material maps locally. The re
 | Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. The development GPU is a GeForce RTX 5080. Memory use depends on resolution and scene. |
 | Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
 | [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
-| [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) | The NGX headers, x64 development library and signed Windows release runtime. Game views use DLSS 4.5 Quality. |
+| [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) | The NGX headers, x64 development library and signed Windows release runtime. Game views default to DLSS 4.5 Quality. |
 | [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
 | Village only | Git, Node.js (tested on 24), npm and a [TreeGen Git checkout](https://github.com/SamG-Coder/ProcThreeTree). The exporter uses both the source and editor modules. |
 
@@ -76,7 +76,19 @@ Press **Esc** to pause and release the mouse. Click **Options** to set the displ
 
 [![The Village pause menu, display options and upscaler settings](images/options.webp)](images/options.webp)
 
-**Upscaler** shows the input and output sizes. The current build offers DLSS 4.5 Quality. At 2560 × 1600 it traces 1707 × 1067 pixels. Borderless fullscreen retains the desktop mode and fits the selected output to the screen without stretching. Run `.\Village.cmd --fullscreen --width 2560 --height 1600` to match the size of most [gallery views](images/README.md). Explicit dimensions override saved display settings for that run. Applying settings in the Village saves them in `%LOCALAPPDATA%\EnglandRPG\settings.json`.
+**Upscaler** shows the input and output sizes. Choose Quality, Balanced, Performance, Ultra Performance or DLAA. The default is DLSS 4.5 Quality with preset M. At 2560 × 1600 it traces 1707 × 1067 pixels. Borderless fullscreen retains the desktop mode and fits the selected output to the screen without stretching. Run `.\Village.cmd --fullscreen --width 2560 --height 1600` to match the size of most [gallery views](images/README.md). Explicit dimensions override saved display settings for that run. Applying settings in the Village saves them in `%LOCALAPPDATA%\EnglandRPG\settings.json`.
+
+On a 16:9 monitor, use `.\Village.cmd --fullscreen --width 2560 --height 1440` for a full 1440p output without pillarboxing.
+
+The **Upscaler** page exposes Super Resolution model hints and Ray Reconstruction when a compatible `nvngx_dlssd.dll` is present alongside `nvngx_dlss.dll`. Model hints are requests to the driver. The Frame Generation, Reflex and sync controls are unavailable in this checkpoint.
+
+**Optional Neural Rendering** runs on the tone-mapped frame before the overlay. The menu reports detection separately from activation. The renderer checks the NVIDIA signature and requires the requested library to load. The default search location is `C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll`. Set `ENGLANDRPG_DLSSNR` to the full DLL path to override it. This is an experimental use of NGX feature 18 and requires a compatible runtime and driver. No NVIDIA binaries are included.
+
+```powershell
+.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss-nr on --nr-style 0 --nr-intensity 50
+```
+
+Use `--nr-style 0|1|2`, `--nr-intensity`, `--nr-tone`, `--nr-structure` and `--nr-skin` (integer percentages), `--nr-auto-mask on|off` and `--nr-mask full|surfaces|opaque`. The optional `--nr-preset auto|a|b|c|d|e|f|g` requests a preset at creation. The presence of a key or successful creation does not establish that the DLL contains different weights for each hint. Offline transport references bypass all NVIDIA image transforms.
 
 | Control | Action |
 |---|---|
