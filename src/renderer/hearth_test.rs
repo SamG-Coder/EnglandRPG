@@ -8,16 +8,21 @@ const TABLE: usize = CELLS + 8192 + 128;
 const SAMPLES: usize = 8192;
 
 #[test]
-fn heat_is_scoped_to_the_authored_groups() {
-    assert_eq!(thermal_group("Hearth | Exposed ember cores"), 1);
-    assert_eq!(thermal_group("Hearth | Heat fissures.001"), 2);
-    for name in [
-        "Hearth | Ash",
-        "Hearth | Heat fissures cold",
-        "Hearth | Heat fissures.abc",
-        "Emitter",
+fn heat_flags_are_independent_of_motion() {
+    use crate::motion::Thermal;
+    for (role, bits) in [
+        (Thermal::Cold, 0),
+        (Thermal::EmberCore, 2),
+        (Thermal::HeatFissure, 4),
     ] {
-        assert_eq!(thermal_group(name), 0);
+        let mut part = Part::new("Renamed billet", 17, 4, Kind::Static);
+        part.thermal = role;
+        assert_eq!(
+            Transform::from_part(&part, 7).flags,
+            UVec4::new(0, 7, 34, bits)
+        );
+        part.kind = Kind::Rigid;
+        assert_eq!(Transform::from_part(&part, 7).flags.w, bits | 1);
     }
     assert_eq!(FIRE_WORDS as usize, TABLE + SAMPLES);
 }

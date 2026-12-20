@@ -1,6 +1,6 @@
 """A low domestic cooking fire for the West Row interior trials.
 
-Heat is assigned in the native renderer. Both hot mesh groups use the
+Each hot surface has its own thermal response. Both groups use the
 same opaque charcoal charts as the surrounding fuel when the fire is out.
 """
 import numpy as np
@@ -106,7 +106,12 @@ class Bed:
     def emit(self):
         for group in (self.bed,self.stone,self.ash,self.fuel,self.scales,self.cores,self.cracks):
             if group.first:
-                group.object().location=self.origin
+                obj=group.object()
+                obj.location=self.origin
+                if group is self.cores:
+                    obj["thermal_role"]="ember_core"
+                elif group is self.cracks:
+                    obj["thermal_role"]="heat_fissure"
 
     def radius(self,a):
         return 1.+.063*sin(3.*a+self.key)+.049*cos(7.*a+.4)+.021*sin(15.*a-.511)

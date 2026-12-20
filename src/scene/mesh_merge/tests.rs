@@ -1,5 +1,5 @@
 use super::*;
-use crate::motion::Part;
+use crate::motion::{Part, Thermal};
 use glam::Vec4;
 use std::{
     path::PathBuf,
@@ -369,6 +369,38 @@ fn contradictory_pages_are_rejected_even_with_matching_checksums() -> Result<()>
         let mut indices = vec![0; s.indices.len()];
         assert!(reader.restore(&mut vertices, &mut indices).is_err());
     }
+    Ok(())
+}
+
+#[test]
+fn section_roles_survive_streaming_and_invalidate_stale_pages() -> Result<()> {
+    let source = Scratch::new();
+    let packed = Scratch::new();
+    let path = source.0.join("room.json");
+    fs::copy("fixtures/room/room.bin", path.with_extension("bin"))?;
+    let mut desc: serde_json::Value =
+        serde_json::from_slice(&fs::read("fixtures/room/room.json")?)?;
+    let parts = desc["parts"].as_array_mut().unwrap();
+    for part in &mut *parts {
+        part["role"] = "surface".into();
+    }
+    parts[0]["name"] = "Emitter".into();
+    parts[1]["role"] = "ember_core".into();
+    parts[2]["role"] = "heat_fissure".into();
+    let panel = parts.last_mut().unwrap();
+    panel["name"] = "Renamed panel".into();
+    panel["role"] = "emitter".into();
+    fs::write(&path, serde_json::to_vec(&desc)?)?;
+    Scene::pack_mesh(&path, &packed.0)?;
+    for scene in [Scene::load(&path)?, Scene::load_streamed(&path, &packed.0)?] {
+        assert_eq!(scene.parts[0].kind, Kind::Static);
+        assert_eq!(scene.parts[1].thermal, Thermal::EmberCore);
+        assert_eq!(scene.parts[2].thermal, Thermal::HeatFissure);
+        assert_eq!(scene.parts.last().unwrap().kind, Kind::Emitter);
+    }
+    desc["parts"][1]["role"] = "surface".into();
+    fs::write(&path, serde_json::to_vec(&desc)?)?;
+    assert!(Scene::load_streamed(&path, &packed.0).is_err());
     Ok(())
 }
 

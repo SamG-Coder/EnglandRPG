@@ -96,8 +96,9 @@ def inspect(path):
         block = ids[cursor:cursor+count]
         cursor += count
         check(len(block)==count and count>0 and block.max()<n, 'mesh range '+name)
-        if name=='Emitter':
-            check(count==2 and (vert[block,11]==1.).all(),'source panel')
+        if vert[block[0,0],11]==1.:
+            check(count==2 and (vert[block,11]==1.).all() and
+                  entry.get('role','emitter')=='emitter','source panel')
             continue
         check(name not in parts and count==groups[name]['triangles'], 'group '+name)
         area = lost = stretched = 0.

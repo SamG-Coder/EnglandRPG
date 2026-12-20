@@ -85,6 +85,9 @@ def contacts(scene):
 
 def heat(scene,power):
     names={o.name:o for o in scene.objects}
+    responses={fire.CORES:"ember_core",fire.CRACKS:"heat_fissure"}
+    for name,obj in names.items():
+        require(bench.section_role(obj)==responses.get(name,"surface"),"thermal response "+name)
     if not power:
         require(fire.CORES not in names and fire.CRACKS not in names,"cold emitters")
         return

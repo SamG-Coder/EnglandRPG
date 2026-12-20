@@ -1,4 +1,4 @@
-use crate::motion::{Kind, Motion, Part, Track};
+use crate::motion::{Kind, Part, Thermal, Track};
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
@@ -7,6 +7,7 @@ use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 pub(crate) mod ground_mips;
 pub(crate) mod mesh_merge;
+mod section;
 mod surface_mips;
 pub(crate) mod surface_table;
 
@@ -17,13 +18,6 @@ pub struct Vertex {
     pub normal: Vec4,   // w = specular mixture weight
     pub color: Vec4,    // w = light membership
     pub uv: Vec4,       // z = map offset, -1 plain, -2 dielectric. w in [-2,-1] blends opaque maps.
-}
-
-#[derive(Deserialize)]
-struct Section {
-    name: String,
-    triangles: usize,
-    motion: Option<Motion>,
 }
 
 #[derive(Deserialize)]
@@ -38,7 +32,7 @@ struct Header {
     fires: Vec<[f32; 4]>,
     vertices: usize,
     triangles: usize,
-    parts: Vec<Section>,
+    parts: Vec<section::Section>,
     track: Option<Track>,
     portal: Option<Portal>,
     site: Option<crate::site::Site>,
@@ -350,19 +344,9 @@ impl Scene {
                 section.triangles > 0 && section.triangles <= desc.triangles - first,
                 "invalid part interval"
             );
-            let kind = if section.name == "Emitter" {
-                Kind::Emitter
-            } else if section.name == "Fill" && desc.fill.is_some() {
-                Kind::Fill
-            } else if section.motion.is_some() {
-                Kind::Rigid
-            } else {
-                Kind::Static
-            };
-            let mut part = Part::new(&section.name, first, section.triangles, kind);
-            part.motion = section.motion;
+            let part = section.into_part(first, desc.fill.is_some());
+            first += part.count as usize;
             parts.push(part);
-            first += section.triangles;
         }
         let mut scene = Self {
             camera,
@@ -492,12 +476,25 @@ impl Scene {
                 Kind::Fill => 2.,
                 _ => 0.,
             };
+            let indices = &self.indices[first * 3..(first + count) * 3];
             ensure!(
-                self.indices[first * 3..(first + count) * 3]
+                indices
                     .iter()
                     .all(|&i| self.vertices[i as usize].color.w == expected),
-                "emitter must be a separate named part"
+                "light membership disagrees with section role for {}",
+                p.name
             );
+            if p.thermal != Thermal::Cold {
+                ensure!(
+                    matches!(p.kind, Kind::Static | Kind::Rigid | Kind::Interactive)
+                        && indices.iter().all(|&i| {
+                            let uv = self.vertices[i as usize].uv;
+                            uv.z != -2. && uv.w <= 0.
+                        }),
+                    "thermal response requires an opaque surface for {}",
+                    p.name
+                );
+            }
             first += count;
         }
         ensure!(
@@ -788,6 +785,34 @@ mod tests {
         s.parts[1].first -= 1;
         s.parts[0].kind = Kind::Emitter;
         assert!(s.validate().is_err());
+    }
+
+    #[test]
+    fn thermal_roles_require_opaque_non_panel_surfaces() {
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        scene.parts[0].thermal = Thermal::EmberCore;
+        scene.validate().unwrap();
+        let panel = scene
+            .parts
+            .iter_mut()
+            .find(|p| p.kind == Kind::Emitter)
+            .unwrap();
+        panel.thermal = Thermal::HeatFissure;
+        assert!(scene.validate().is_err());
+
+        let mut glass = Scene::load(Path::new("fixtures/optics/glass.json")).unwrap();
+        let surface = glass
+            .parts
+            .iter_mut()
+            .find(|p| {
+                glass.vertices[glass.indices[p.first as usize * 3] as usize]
+                    .uv
+                    .z
+                    == -2.
+            })
+            .unwrap();
+        surface.thermal = Thermal::EmberCore;
+        assert!(glass.validate().is_err());
     }
 
     #[test]

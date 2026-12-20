@@ -123,6 +123,20 @@ def room():
                       ((0,1,1.99),(.31,0,0),(0,-.245,0),(12,12,12)))
 
 
+def section_role(obj):
+    """Preserve the authored light response even when an object is renamed."""
+    panel = obj["emitter"]
+    thermal = obj.get("thermal_role")
+    if panel == 0:
+        if thermal is None:
+            return "surface"
+        if thermal in ("ember_core", "heat_fissure"):
+            return thermal
+    elif panel in (1, 2) and thermal is None:
+        return "emitter" if panel == 1 else "fill"
+    raise ValueError(f"Invalid or conflicting section roles on {obj.name}")
+
+
 def export(stem, data, *, seam=None):
     # One corner per loop for flat edges, UV seams and split normals.
     # No attempt to translate arbitrary Blender shader graphs.
@@ -188,7 +202,7 @@ def export(stem, data, *, seam=None):
             if not np.isfinite(a).all():
                 raise ValueError(src.name+" has invalid vertex data")
             vertices.append(a)
-            parts.append(dict(name=src.name,triangles=len(tri)//3))
+            parts.append(dict(name=src.name,triangles=len(tri)//3,role=section_role(src)))
         finally:
             obj.to_mesh_clear()
     data.update(vertices=first, triangles=sum(len(i)//3 for i in indices),parts=parts)

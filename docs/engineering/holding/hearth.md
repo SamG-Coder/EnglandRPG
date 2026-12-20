@@ -12,7 +12,29 @@ Each voxel records emission, extinction and a cumulative weight. The [distributi
 
 The model approximates weak smoke scattering along the primary ray. It omits smoke self-shadowing, multiple scattering and room-scale smoke transport. The hot fissures and exposed charcoal are separate emissive surfaces reached by ordinary paths. Only the luminous gas has its own importance sampler. The recorded wind time supplies a deterministic replay clock. In the viewer Space pauses combustion with the scene, while B can hold the wind independently.
 
+## Section roles
+
+The [Blender exporter](../../../tools/blender/bench.py) writes a string `role` on every entry in `parts`. Object names remain available for display. The [loader](../../../src/scene/section.rs) resolves the role before motion and MeshMerge. A role change requires a fresh mesh stream because the scene header identifies its pages.
+
+| Section role | Blender object properties | Response |
+|---|---|---|
+| `surface` | `emitter = 0`, no `thermal_role` | Ordinary shading, including any unlit fuel |
+| `ember_core` | `emitter = 0`, `thermal_role = "ember_core"` | Exposed charcoal near a live volume |
+| `heat_fissure` | `emitter = 0`, `thermal_role = "heat_fissure"` | Hotter channels near a live volume |
+| `emitter` | `emitter = 1` | Primary rectangular light |
+| `fill` | `emitter = 2` | Secondary rectangular light |
+
+The thermal roles require opaque surfaces. They preserve the material's base colour and can move with a rigid section. Panel membership must still match the vertex tags and the sampled rectangles. The loader rejects unsupported roles.
+
+An omitted role preserves older V01 files. For those sections only, the loader recognizes `Emitter`, `Fill` when a second panel exists, and the old `Hearth | Exposed ember cores` and `Hearth | Heat fissures` labels. Only the two hearth labels accept a Blender suffix such as `.001`. An explicit `surface` always disables that inference.
+
 ## Checks
+
+The following CPU checks cover migration, invalid metadata, opacity, the shader flag layout and the MeshMerge round trip.
+
+```powershell
+cargo test --locked --offline -- section::tests thermal_roles heat_flags section_roles_survive_streaming
+```
 
 From a prepared development environment set `ENGLANDRPG_SITE` to the generated `out/holding/village.json` and use the same NGX SDK and runtime as the game.
 

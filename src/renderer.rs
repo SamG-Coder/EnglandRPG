@@ -1,7 +1,7 @@
 use crate::{
     accel::World,
     gpu::{Buffer, Gpu, Queue, Usage},
-    motion::{Kind, Pose, Time},
+    motion::{Kind, Part, Pose, Time},
     scene::{Camera, Scene},
 };
 use anyhow::{Result, ensure};
@@ -110,20 +110,20 @@ struct Transform {
     flags: UVec4,
 }
 
-// Bit 0 of flags.w belongs to the motion guides. Only the independently
-// authored exposed surfaces of a lit hearth may incandesce.
-fn thermal_group(name: &str) -> u32 {
-    let base = name.split_once('.').map_or(name, |(base, suffix)| {
-        if suffix.len() == 3 && suffix.bytes().all(|c| c.is_ascii_digit()) {
-            base
-        } else {
-            name
+impl Transform {
+    fn from_part(p: &Part, prefix: u32) -> Self {
+        // Bit zero of flags.w belongs to the motion guides.
+        let moving = matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32;
+        Self {
+            current: p.placement,
+            previous: p.placement,
+            flags: UVec4::new(
+                (p.kind == Kind::Foliage) as u32,
+                prefix,
+                (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
+                ((p.thermal as u32) << 1) | moving,
+            ),
         }
-    });
-    match base {
-        "Hearth | Exposed ember cores" => 1,
-        "Hearth | Heat fissures" => 2,
-        _ => 0,
     }
 }
 
@@ -638,17 +638,7 @@ impl Renderer {
             .parts
             .iter()
             .zip(&world.prefix_offsets)
-            .map(|(p, &prefix)| Transform {
-                current: p.placement,
-                previous: p.placement,
-                flags: UVec4::new(
-                    (p.kind == Kind::Foliage) as u32,
-                    prefix,
-                    (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
-                    (thermal_group(&p.name) << 1)
-                        | matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32,
-                ),
-            })
+            .map(|(p, &prefix)| Transform::from_part(p, prefix))
             .collect::<Vec<_>>();
         if let Some(site) = &s.site {
             objects.reserve(site.instances.len());

@@ -16,12 +16,24 @@ pub enum Kind {
     Foliage,
 }
 
+/// Local heat response, independent of placement and animation. The numeric
+/// values are shared with emberHeat() in shaders/hearth.glsl.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Thermal {
+    #[default]
+    Cold = 0,
+    EmberCore = 1,
+    HeatFissure = 2,
+}
+
 #[derive(Debug)]
 pub struct Part {
     pub name: String,
     pub first: u32,
     pub count: u32,
     pub kind: Kind,
+    pub thermal: Thermal,
     pub motion: Option<Motion>,
     /// World placement of the local wind frame. The immutable room and
     /// original stand-alone material studies use identity throughout.
@@ -35,6 +47,7 @@ impl Part {
             first: first as u32,
             count: count as u32,
             kind,
+            thermal: Thermal::Cold,
             motion: None,
             placement: Mat4::IDENTITY,
         }
