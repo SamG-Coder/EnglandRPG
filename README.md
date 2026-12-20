@@ -2,7 +2,9 @@
 
 A first-person historical RPG in development. The working setting is **Wharram Percy, Yorkshire Wolds, September 1368**. Project direction and scope are preserved in the [original brief](docs/brief.md).
 
-This is a local production repository. A research source, a test fixture and an accepted game asset have different uses. Only individually approved assets may enter a production scene.
+The native Rust and Vulkan renderer supports a walkable village and a separate lighting studio. The project is available under the [MIT License](LICENSE). See [licenses and credits](NOTICE.md) for the reference photographs, terrain data, third-party code and external build dependencies.
+
+This repository contains source, research and test fixtures. Prepare the village or studio locally using the commands below. Only individually approved assets may enter a production scene.
 
 ## Walk through the village
 
@@ -93,6 +95,7 @@ This controlled room is a separate scene in the same Rust/Vulkan renderer. The f
 - [Production plan and acceptance tests](docs/production/plan.md) · [Visual and asset standard](docs/production/assets.md)
 - [Individual revision records](assets/registry.json) · [Release check](tools/assets.py)
 - [Engine design](docs/engineering/engine.md) · [Rendering research and decisions](docs/engineering/transport.md)
+- [Lighting studio](docs/engineering/studio.md) · [Geometry streaming and foliage comparisons](docs/engineering/residency.md)
 
 - [Setting decision and competing candidates](docs/history/setting.md)
 - [Historical reference library](docs/history/sources.md)
