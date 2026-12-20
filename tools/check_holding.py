@@ -32,6 +32,46 @@ def dimensions(p, t):
     return world, tex
 
 
+def inspect_shoots(record, maps, points, uv, faces):
+    """Measure the packed supports and check each blade finishes inside its panel."""
+    shoots = record['shoots']
+    profile = shoots['profile']
+    name = record['id']
+    count = shoots['regular']
+    end = 9*count
+    check(len(points) == end+131*shoots['sculpted'], 'shoot count '+name)
+    panels = np.floor(uv*2).astype('i1')
+    tiles = panels[:, 0]+2*panels[:, 1]
+    check(not np.ptp(tiles[faces], axis=1).any(), 'leaf across atlas seam '+name)
+    cards = tiles[:end:9]
+    check(not np.any(cards > 2) and (cards == 2).sum() == shoots['singles'],
+          'single leaf panel '+name)
+    sculpted = tiles[end:].reshape(-1, 131)
+    check((sculpted[:, :119] == 2).all() and (sculpted[:, 119:] == 3).all(),
+          'sculpted leaf and petiole '+name)
+    coverage = []
+    for i in (0, 1):
+        alpha = maps[0, :256, 256*i:256*i+256, 3]
+        occupied = alpha >= 128
+        check(occupied[1, 122:134].any() and not alpha[-3:].any()
+              and not alpha[:, :3].any() and not alpha[:, -3:].any()
+              and not alpha[:3, :122].any() and not alpha[:3, 135:].any(),
+              'broken stem or clipped contour '+name)
+        coverage.append(int(occupied.sum()))
+    check(coverage == shoots['coverage'], 'changed leaf coverage '+name)
+    # TreeGen compacts the refined specimens in index order. Other
+    # specimens retain row order. Identify the apex from the first face.
+    tip = 6 if faces[0, 2] == 2 else 7
+    lengths = np.linalg.norm(points[tip:end:9]-points[1:end:9], axis=1)
+    lengths[cards != 2] *= profile['fraction']
+    detail = np.linalg.norm(points[end+115::131]-points[end+6::131], axis=1)
+    lengths = np.r_[lengths, detail]
+    ratio = lengths/profile['length']
+    check(.77 < ratio.min() and ratio.max() < 1.23, 'blade length '+name)
+    return dict(shoots=int((cards != 2).sum()), single_blades=int((cards == 2).sum()+len(detail)),
+                blade_mm=np.round(1000*np.percentile(lengths, [10, 50, 90]), 1).tolist())
+
+
 def inspect_tree(directory, record):
     name = record['id']
     check(name.replace('-', '').isalnum(), 'unexpected species key')
@@ -50,6 +90,9 @@ def inspect_tree(directory, record):
         check(material['name']==label and len(maps)==3 and w==h==record['recipe']['resolution']
               and all((x['width'],x['height'])==(w,h) for x in maps), 'tree maps '+name)
         details[label] = dict(texels=[w,h])
+        if label == "leaf" and "shoots" in record:
+            check(w == 512, "expected 512 px shoot atlas")
+            leaf_maps = np.frombuffer(blob, 'u1', 12*w*h, cursor).reshape(3, h, w, 4)
         cursor += 12*w*h
     triangles = 0
     for part in meta['levels'][0]['parts']:
@@ -59,6 +102,8 @@ def inspect_tree(directory, record):
         faces = np.frombuffer(blob,'<u4',m,cursor+48*n).reshape(-1,3)
         cursor += 48*n+4*m
         check(n>=3 and faces.max()<n, 'tree indices '+name)
+        if label == 'leaf' and 'shoots' in record:
+            details[label].update(inspect_shoots(record, leaf_maps, p, uv, faces))
         world, tex = dimensions(p[faces],uv[faces])
         details[label].update(triangles=len(faces),collapsed=int((tex<=1.e-12).sum()),
                               degenerate=int((world<=1.e-14).sum()))

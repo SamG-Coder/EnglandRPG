@@ -2,30 +2,13 @@
 // petiole pivot, tip and packed motion group together in the TGE1 stream.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { endianness } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { arrays, bounds, gridOrder, partBytes, sourceIndices } from './holding_tree_mesh.mjs'
 import { elderAtlas } from './holding_leaflets.mjs'
 
 const digest = pack => createHash('sha256').update(pack).digest('hex')
 const elder = id => id === 'elder' || id === 'elder-old'
-const original = [0, 1, 4, 3, 2, 5, 7, 6, 8]
-const sourceIndices = [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2, 3, 2, 6, 3, 6, 7, 2, 5, 8, 2, 8, 6]
-const length = part => 48 * part.n + 4 * part.i
-
-function arrays(bytes, n, i) {
-  if (endianness() !== 'LE') throw Error('TGE1 requires little-endian float32')
-  const buffer = bytes ? Uint8Array.from(bytes).buffer : new ArrayBuffer(48 * n + 4 * i)
-  return {
-    position: new Float32Array(buffer, 0, n * 3),
-    normal: new Float32Array(buffer, n * 12, n * 3),
-    colour: new Float32Array(buffer, n * 24, n * 3),
-    uv: new Float32Array(buffer, n * 36, n * 2),
-    wind: new Uint32Array(buffer, n * 44, n),
-    indices: new Uint32Array(buffer, n * 48, i),
-    buffer,
-  }
-}
 
 function cards(src) {
   const choices = []
@@ -37,7 +20,7 @@ function cards(src) {
     const phase = src.wind[v] >>> 8
     let low = Infinity
     for (let j = 0; j < 9; ++j) {
-      const i = v + original[j]
+      const i = v + gridOrder[j]
       const weight = Math.round(Math.floor(j / 3) * 127.5)
       if (src.wind[i] >>> 8 !== phase || (src.wind[i] & 255) !== weight) {
         throw Error('Unexpected compound wind group')
@@ -99,7 +82,7 @@ function patch(albedo) {
 function refine(src, first, dst, target, grid) {
   const sample = (stream, k, weights) => {
     let sum = 0
-    for (let j = 0; j < 9; ++j) sum += stream[(first + original[j]) * 3 + k] * weights[j]
+    for (let j = 0; j < 9; ++j) sum += stream[(first + gridOrder[j]) * 3 + k] * weights[j]
     return sum
   }
   const start = src.uv[first * 2], width = src.uv[(first + 4) * 2] - start
@@ -157,20 +140,6 @@ function curve(bytes, part, albedo) {
   return { count, bytes: Buffer.from(dst.buffer) }
 }
 
-function bounds(bark, leaf, header) {
-  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
-  for (const [i, vertices] of [bark, leaf].entries()) {
-    const n = header.levels[0].parts[i].n
-    for (let j = 0; j < 3 * n; ++j) {
-      const p = vertices.readFloatLE(j * 4)
-      min[j % 3] = Math.min(min[j % 3], p)
-      max[j % 3] = Math.max(max[j % 3], p)
-    }
-  }
-  if (!(Math.abs(max[1] - min[1] - header.height) < 1e-5)) throw Error('Changed tree height')
-  return { min, max }
-}
-
 export function curveElder(item, source) {
   if (!elder(item.id)) return source
   const upstream = digest(source)
@@ -179,7 +148,7 @@ export function curveElder(item, source) {
   const header = JSON.parse(source.toString('utf8', 8, 8 + source.readUInt32LE(4)))
   const [bark, leaf] = header.levels[0].parts
   if (bark.name !== 'bark' || leaf.name !== 'leaf') throw Error('Unexpected TGE1 mesh layout')
-  const start = end + length(bark)
+  const start = end + partBytes(bark)
   const { count, bytes } = curve(source.subarray(start), leaf, albedo)
   const json = Buffer.from(JSON.stringify(header))
   const size = Buffer.alloc(4)
@@ -190,6 +159,8 @@ export function curveElder(item, source) {
   ])
   item.sprays = { version: 1, count, upstream }
   item.bounds = bounds(source.subarray(end, start), bytes, header)
+  const height = item.bounds.max[1] - item.bounds.min[1]
+  if (!(Math.abs(height - header.height) < 1e-5)) throw Error('Changed tree height')
   item.stats.triangles = (bark.i + leaf.i) / 3
   item.sha256 = digest(pack)
   return pack

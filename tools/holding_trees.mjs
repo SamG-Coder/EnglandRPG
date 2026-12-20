@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { writeFlora } from './holding_flora.mjs'
 import { detailElder } from './holding_leaflets.mjs'
+import { fitShoots } from './holding_shoots.mjs'
 import { curveElder } from './holding_sprays.mjs'
 
 const [treegen, destination, comparison] = process.argv.slice(2)
@@ -29,16 +30,16 @@ const entries = [
   ['thorn', 'Common Hawthorn', 4612, 4.15, 0.153, 0.178, 15, 8, 1.21, 0.095],
   ['hazel', 'Common Hazel', 9087, 3.65, 0.078, 0.247, 12, 6, 0.98, 0.130],
   ['sloe', 'Blackthorn', 3246, 2.58, 0.064, 0.172, 12, 5, 1.04, 0.053],
-  ['elm', 'Field Elm', 3720, 12.20, 0.342, 0.225, 17, 7, 1.29, 0.068],
+  ['elm', 'Wych Elm', 3720, 12.20, 0.342, 0.225, 17, 7, 1.42, 0.068],
   ['oak', 'English Oak', 7231, 13.54, 0.392, 0.221, 17, 8, 1.25, 0.042],
   ['rowan', 'European Rowan', 2441, 7.26, 0.174, 0.277, 13, 6, 0.95, 0.127],
   ['thicket', 'Common Hawthorn', 2195, 2.94, 0.106, 0.195, 10, 5, 0.93, 0.121],
   // A few wet-margin specimens. Willow pollen does not identify the
   // species. These two growth habits are a reversible visual trial.
-  ['salix', 'Grey Willow', 21681, 4.78, 0.135, 0.155, 16, 7, 1.32, 0.063],
-  ['sallow', 'Grey Willow', 14009, 2.73, 0.092, 0.131, 12, 6, 1.21, 0.038],
-  ['willow', 'White Willow', 14674, 9.16, 0.255, 0.149, 18, 8, 1.45, 0.046],
-  ['elm-young', 'Field Elm', 7291, 7.48, 0.217, 0.18, 14, 7, 1.24, 0.112],
+  ['salix', 'Grey Willow', 21681, 4.78, 0.135, 0.155, 16, 7, 1.46, 0.063],
+  ['sallow', 'Grey Willow', 14009, 2.73, 0.092, 0.131, 12, 6, 1.34, 0.038],
+  ['willow', 'White Willow', 14674, 9.16, 0.255, 0.149, 18, 8, 1.80, 0.046],
+  ['elm-young', 'Wych Elm', 7291, 7.48, 0.217, 0.18, 14, 7, 1.34, 0.112],
   ['elder-old', 'Black Elder', 3707, 5.60, 0.174, 0.243, 16, 7, 1.14, 0.047],
   ['thorn-open', 'Common Hawthorn', 32709, 3.38, 0.115, 0.182, 14, 7, 1.02, 0.119],
 ]
@@ -69,6 +70,9 @@ for (const [id, species, seed, height, radius, leafSize, branches, forks, densit
     resolution: 512, heightMode: 'natural',
     organ: 'none', organDensity: 0, detail: 'closeup', trunkNoise: 0.125, leafTwist: 0.19,
     ...(presets[species].shape === 'bloom' ? {tips: '#9ba44d'} : {}),
+    ...(species === 'Wych Elm' ? {
+      spread: id === 'elm' ? .41 : .38, start: .25, bend: .4, lift: .58, twist: .5, droop: .21,
+    } : {}),
     leafCurl: 0.068, leafFold: 0.1, leafCup: 0.038,
   }
   const tree = createTree(recipe)
@@ -76,12 +80,13 @@ for (const [id, species, seed, height, radius, leafSize, branches, forks, densit
     tree.bounds.copy(visibleBounds(tree))
     const raw = enginePack(tree, {profile: 'full', count: 1, system: 'none'})
     const sha256 = createHash('sha256').update(raw).digest('hex')
-    const item = {id, recipe, sha256, bounds: tree.bounds, stats: {...tree.stats}}
+    const bounds = {min: tree.bounds.min.toArray(), max: tree.bounds.max.toArray()}
+    const item = {id, recipe, sha256, bounds, stats: {...tree.stats}}
     const detailed = comparison === '--original-elders' ? raw : detailElder(item, raw)
-    const pack = comparison ? detailed : curveElder(item, detailed)
+    const pack = fitShoots(item, comparison ? detailed : curveElder(item, detailed))
     plants.push(item)
     writeFileSync(join(output, id + '.treegen'), pack)
-    console.log(id, item.stats.triangles, item.stats.leaves, tree.bounds.max.y.toFixed(2))
+    console.log(id, item.stats.triangles, item.stats.leaves, item.bounds.max[1].toFixed(2))
   } finally {
     tree.dispose()
   }
