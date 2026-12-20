@@ -195,6 +195,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     let g = Gpu::new(None, o.validate, &o.adapter)?;
     let start = Instant::now();
     let mut r = Renderer::new(&g, &scene, o.width, o.height, o.settings)?;
+    r.set_reconstruction(o.reconstruction.unwrap_or_default())?;
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
     let rig = scene.into_rig();
     let mut frames = Vec::new();
@@ -337,7 +338,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         "exposure":o.settings.exposure,"rebuild":o.settings.rebuild,
         "warmup":o.warmup,"setup_ms":init_ms,"elapsed_ms_including_io":begin.elapsed().as_secs_f64()*1e3,
         "as":r.world.report,"memory":g.memory_stats(),
-        "reconstruction":r.mode().label(),"render_size":r.render_size(),
+        "reconstruction":r.display_label(),"render_size":r.render_size(),
         "coverage": if play && r.mode() == crate::dlss::Mode::Reference {o.settings.coverage} else {0},
         "ray_order":["path","shadow","reflection_guide","coverage"],
         "ray_totals_for_captured_frames":ray_totals,

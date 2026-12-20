@@ -7,11 +7,11 @@ use std::path::Path;
 pub(crate) const VILLAGE_FRAMES: u32 = 794;
 
 impl Live {
-    fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
+    pub(super) fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
         let mut pixels = self.renderer.preview_bytes()?;
-        let extent = self.chain.extent;
+        let [width, height] = self.chain.output();
         ensure!(
-            pixels.len() == 4 * extent.width as usize * extent.height as usize
+            pixels.len() == 4 * width as usize * height as usize
                 && pixels.chunks_exact(4).all(|p| p[3] == 255)
                 && pixels.chunks_exact(4).any(|p| p[..3] != pixels[..3]),
             "no scene at {stem}"
@@ -22,7 +22,7 @@ impl Live {
             }
         }
         let file = File::create_new(path.join(format!("{stem}.png")))?;
-        let mut encoder = png::Encoder::new(BufWriter::new(file), extent.width, extent.height);
+        let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
         let mut writer = encoder.write_header()?;
@@ -30,7 +30,7 @@ impl Live {
         writer.finish()?;
         println!(
             "{stem}  {}  {:?}  {}",
-            self.renderer.mode().label(),
+            self.renderer.display_label(),
             self.renderer.render_size(),
             self.errand
                 .as_ref()

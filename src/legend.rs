@@ -8,13 +8,15 @@ use std::{env, fs, path::PathBuf, sync::OnceLock};
 
 const WIDTH: usize = 1536;
 const HEIGHT: usize = 320;
-pub const BYTES: u64 = (WIDTH * HEIGHT * 4) as u64;
+pub const BYTES: u64 = crate::menu::BYTES;
+const _: () = assert!(BYTES >= (WIDTH * HEIGHT * 4) as u64);
 
 #[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub enum Text {
     #[default]
     Hidden,
     Message(&'static str),
+    Menu(crate::menu::Panel),
     Help,
 }
 
@@ -24,7 +26,7 @@ pub struct Legend {
     pub rect: UVec4,
 }
 
-fn face() -> Option<&'static Font> {
+pub(crate) fn face() -> Option<&'static Font> {
     static FACE: OnceLock<Option<Font>> = OnceLock::new();
     FACE.get_or_init(|| {
         let fonts = PathBuf::from(env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into()))
@@ -47,12 +49,9 @@ fn face() -> Option<&'static Font> {
 
 const HELP: &[&str] = &[
     "Wharram Percy",
-    "WASD   Walk       Hold Shift   Run       Wheel   Zoom",
-    "Click   Mouse look       Esc   Release cursor       Tab   Toggle mouse look",
-    "1   Lane       2   Cart       3   Dough       4   Oven       X   Handle the trough or gate",
-    "5   Churchyard       6   Nave       7   Pond       8   Garden",
-    "9   North house      0   East house      F7   North Manor barn      F8   Gate",
-    "DLSS 4.5 Quality       F11   Fullscreen       R   Return       F1   Close",
+    "WASD   Walk       Shift   Run       Wheel   Zoom",
+    "Click   Look       Tab   Release mouse       X   Interact",
+    "Esc   Options, viewpoints and scene controls",
 ];
 
 struct Strip {
@@ -89,7 +88,7 @@ impl Strip {
         }
     }
 }
-fn length(font: &Font, row: &str, size: f32) -> f32 {
+pub(crate) fn length(font: &Font, row: &str, size: f32) -> f32 {
     let mut prior = None;
     row.chars()
         .map(|c| {
@@ -108,7 +107,7 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
     }
     let alone;
     let rows = match text {
-        Text::Hidden | Text::Message("") => return None,
+        Text::Hidden | Text::Message("") | Text::Menu(_) => return None,
         Text::Help => HELP,
         Text::Message(row) => {
             alone = [row];
@@ -166,6 +165,15 @@ impl Legend {
         output: [u32; 2],
         buffer: &Buffer,
     ) -> Result<()> {
+        if let Text::Menu(panel) = text {
+            if self.previous != text {
+                let (pixels, rect) = crate::menu::raster(panel, output)?;
+                buffer.write_prefix(&pixels)?;
+                self.rect = rect;
+                self.previous = text;
+            }
+            return Ok(());
+        }
         if self.previous != text {
             self.previous = text;
             self.rect = UVec4::ZERO;
@@ -173,7 +181,7 @@ impl Legend {
                 && let Some(font) = face()
                 && let Some(strip) = compose(font, text, output)
             {
-                buffer.write(&strip.pixels)?;
+                buffer.write_prefix(&strip.pixels[..strip.w * strip.h])?;
                 let top = output[1].saturating_sub(strip.h as u32 + output[1] / 19);
                 self.rect = UVec4::new(strip.w as u32, strip.h as u32, top, 0);
             }
@@ -203,7 +211,7 @@ mod tests {
             for cue in [Text::Help, Text::Message("X   Lift the dough trough")] {
                 let s = compose(font, cue, size).unwrap();
                 assert!(s.w <= size[0] as usize && s.h <= size[1] as usize);
-                assert_eq!(s.pixels.len() as u64 * 4, BYTES);
+                assert!(s.pixels.len() as u64 * 4 <= BYTES);
                 assert!(s.pixels[..s.w * s.h].iter().any(|p| p[0] > 48));
                 assert!(s.pixels[s.w * s.h..].iter().all(|v| *v == [0; 4]));
             }

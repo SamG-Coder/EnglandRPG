@@ -6,6 +6,7 @@ mod footing;
 mod gate;
 mod gpu;
 mod legend;
+mod menu;
 mod motion;
 mod present;
 mod renderer;
@@ -48,13 +49,16 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
-  --dlss quality    DLSS 4.5 Super Resolution, preset M (required for play)
+  --dlss quality    Quality input resolution and DLSS preset M
+  --upscaler dlss|perspective|orthographic|camera   select reconstruction for display
+  --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
   --experiment  enable independent test controls in the viewer
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
+  --smoke-menu DIR  hidden menu, resolution rollback and upscaler test
   --review-live N  hidden live pacing and control checks for 32 to 10000 frames
 WASD walk, hold Shift to run, Q/E fly, C walk/fly, arrows look.
 Click to look, Esc releases the cursor, Tab toggles mouse look, wheel zoom, F1 controls, F11 fullscreen, R reset.
@@ -92,8 +96,12 @@ struct Options {
     smoke: u32,
     smoke_pause: bool,
     smoke_village: Option<PathBuf>,
+    smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
     settings: Settings,
+    reconstruction: Option<dlss::Reconstruction>,
+    restore_display: bool,
+    fullscreen: bool,
 }
 
 impl Options {
@@ -123,7 +131,11 @@ impl Options {
             smoke: 0,
             smoke_pause: false,
             smoke_village: None,
+            smoke_menu: None,
             review_live: None,
+            reconstruction: None,
+            restore_display: false,
+            fullscreen: false,
             settings: Settings {
                 dlss: dlss::Mode::Reference,
                 depth: 12,
@@ -157,6 +169,7 @@ impl Options {
             };
             match name.as_str() {
                 "--view" => view = true,
+                "--fullscreen" => s.fullscreen = true,
                 "--mesh-stream" => {
                     ensure!(s.mesh_stream.is_none(), "repeated --mesh-stream");
                     s.mesh_stream = Some(next()?.into());
@@ -197,6 +210,7 @@ impl Options {
                 }
                 "--temporal" => s.settings.temporal = true,
                 "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
+                "--upscaler" => s.reconstruction = Some(next()?.parse()?),
                 "--animate" => s.animate = true,
                 "--experiment" => s.experiment = true,
                 "--walk" | "--tour" => {
@@ -268,6 +282,7 @@ impl Options {
                 "--smoke-frames" => smoke_frames = Some(next()?.parse()?),
                 "--smoke-pause" => s.smoke_pause = true,
                 "--smoke-village" => s.smoke_village = Some(next()?.into()),
+                "--smoke-menu" => s.smoke_menu = Some(next()?.into()),
                 "--review-live" => {
                     ensure!(s.review_live.is_none(), "repeated --review-live");
                     s.review_live = Some(next()?.parse()?);
@@ -287,13 +302,27 @@ impl Options {
                     && smoke_frames.is_none()
                     && !s.smoke_pause
                     && s.smoke_village.is_none()
+                    && s.smoke_menu.is_none()
                     && s.warmup == 0
                     && s.settings.debug_view == 0
                     && s.settings.power > 0.,
                 "--review-live needs 32 to 10000 live frames, positive power and the final display, with no smoke or warmup options"
             );
         }
-        s.smoke = if s.smoke_village.is_some() {
+        s.smoke = if s.smoke_menu.is_some() {
+            ensure!(
+                live && s.smoke_village.is_none()
+                    && !s.smoke_pause
+                    && !s.tour
+                    && !s.walk
+                    && s.warmup == 0
+                    && smoke_frames.is_none()
+                    && s.settings.debug_view == 0
+                    && s.reconstruction.is_none(),
+                "--smoke-menu requires a standard live view and has its own schedule"
+            );
+            1
+        } else if s.smoke_village.is_some() {
             ensure!(
                 live && !s.smoke_pause
                     && !s.tour
@@ -343,6 +372,7 @@ impl Options {
         );
         // Gameplay, window diagnostics, movies and presentation timings
         // follow the same pipeline. Raw numerical files have no upscaler.
+        ensure!(!s.fullscreen || live, "--fullscreen requires a live view");
         let presented = live
             || (sequence
                 && matches!(
@@ -355,8 +385,8 @@ impl Options {
             s.settings.dlss = dlss::Mode::Quality;
         } else {
             ensure!(
-                s.settings.dlss == dlss::Mode::Reference,
-                "raw film exports cannot include DLSS output, use --record movie for display frames"
+                s.settings.dlss == dlss::Mode::Reference && s.reconstruction.is_none(),
+                "raw film exports cannot include reconstruction, use --record movie for display frames"
             );
         }
         ensure!(
@@ -653,6 +683,11 @@ fn load_mark(stage: impl std::fmt::Display) {
 fn main() -> Result<()> {
     load_mark("entry");
     let mut args: Vec<_> = env::args().skip(1).collect();
+    let restore_display = args.is_empty()
+        || (args[0] == "--village"
+            && !args
+                .iter()
+                .any(|a| matches!(a.as_str(), "--width" | "--height")));
     if args.is_empty()
         || args
             .first()
@@ -680,7 +715,8 @@ fn main() -> Result<()> {
     {
         return Scene::pack_mesh(scene.as_ref(), directory.as_ref());
     }
-    let o = Options::parse(args.into_iter())?;
+    let mut o = Options::parse(args.into_iter())?;
+    o.restore_display = restore_display && o.smoke == 0 && o.review_live.is_none();
     load_mark("options");
     let mut scene = match (o.mesh_stream.as_deref(), o.plantings.as_deref()) {
         (None, None) => Scene::load(&o.path)?,
@@ -706,6 +742,32 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn upscalers_only_affect_displayed_frames() {
+        use super::dlss::Reconstruction;
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        for (name, method) in [
+            ("dlss", Reconstruction::Dlss),
+            ("perspective", Reconstruction::Perspective),
+            ("orthographic", Reconstruction::Orthographic),
+            ("camera", Reconstruction::Camera),
+        ] {
+            let arg = format!("v --upscaler {name}");
+            let o = parse(&arg).unwrap();
+            assert_eq!(o.reconstruction, Some(method));
+            assert_eq!(o.settings.dlss, super::dlss::Mode::Quality);
+            assert_eq!(
+                parse(&format!("{arg} --sequence d --record movie"))
+                    .unwrap()
+                    .reconstruction,
+                Some(method)
+            );
+            assert!(parse(&format!("{arg} --output file")).is_err());
+            assert!(parse(&format!("{arg} --sequence d --record reference")).is_err());
+        }
+        assert!(parse("v --upscaler unknown").is_err());
+    }
+
     #[test]
     fn every_display_requires_dlss_quality() {
         use super::dlss::Mode;

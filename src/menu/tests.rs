@@ -1,0 +1,261 @@
+use super::*;
+use Action::*;
+use Control::*;
+
+const OUTPUTS: [[u32; 2]; 6] = [
+    [640, 360],
+    [1365, 767],
+    [1600, 900],
+    [2560, 1600],
+    [3440, 1440],
+    [3840, 2160],
+];
+
+fn panel(studio: bool, page: Page) -> Panel {
+    Panel {
+        page,
+        current: Preferences::new(1366, 768, false, Reconstruction::Dlss),
+        proposed: Preferences::new(1536, 864, true, Reconstruction::Camera),
+        desktop: [5120, 1440],
+        scene: SceneState {
+            village: !studio,
+            studio,
+            visits: if studio { 0 } else { (1 << PLACES.len()) - 1 },
+            free: true,
+            has_floor: !studio,
+            ..SceneState::default()
+        },
+        seconds: TRIAL_SECS,
+        hover: None,
+        pressed: None,
+        feedback: Feedback::None,
+    }
+}
+
+fn check_hits(p: Panel) {
+    let buttons = p.buttons();
+    assert!(!buttons.is_empty());
+    for (i, b) in buttons.iter().enumerate() {
+        let Rect(x, y, w, h) = b.bounds;
+        assert!(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT);
+        for other in &buttons[..i] {
+            let Rect(a, c, u, v) = other.bounds;
+            assert_ne!(b.action, other.action);
+            assert!(
+                x + w <= a || a + u <= x || y + h <= c || c + v <= y,
+                "overlapping {:?} and {:?} on {:?}",
+                b.action,
+                other.action,
+                p.page
+            );
+        }
+        for size in OUTPUTS {
+            let point = p.center(size, b.action);
+            assert!(point[0] < size[0] && point[1] < size[1]);
+            assert_eq!(
+                p.target(size, point),
+                b.enabled.then_some(b.action),
+                "{:?} on {:?} at {size:?}",
+                b.action,
+                p.page
+            );
+        }
+    }
+}
+
+fn reachable(p: Panel, actions: &[Action]) {
+    check_hits(p);
+    let enabled: Vec<_> = p
+        .buttons()
+        .into_iter()
+        .filter(|b| b.enabled)
+        .map(|b| b.action)
+        .collect();
+    assert_eq!(enabled.len(), actions.len(), "{:?}: {enabled:?}", p.page);
+    for a in actions {
+        assert!(enabled.contains(a), "{a:?} missing from {:?}", p.page);
+    }
+}
+
+#[test]
+fn village_and_studio_expose_their_own_controls() {
+    for studio in [false, true] {
+        let mut links = vec![
+            Resume,
+            Open(Page::Options),
+            Open(Page::Scene),
+            Open(Page::Quit),
+        ];
+        if !studio {
+            links.push(Open(Page::Viewpoints));
+        }
+        reachable(panel(studio, Page::Pause), &links);
+        reachable(panel(studio, Page::Quit), &[Back, Quit]);
+        reachable(panel(studio, Page::Confirm), &[Revert, Keep]);
+        let controls: &[Control] = if studio {
+            &[KeyLight, FillLight, Fire, Prop, Shake, Shutter, Home]
+        } else {
+            &[Motion, Wind, Power, Camera, Follow, Home]
+        };
+        let mut expected: Vec<_> = controls.iter().copied().map(Scene).collect();
+        expected.push(Back);
+        reachable(panel(studio, Page::Scene), &expected);
+    }
+}
+
+#[test]
+fn sparse_visits_keep_their_ids_and_busy_players_cannot_teleport() {
+    let mut p = panel(false, Page::Viewpoints);
+    let mut all: Vec<_> = (0..PLACES.len() as u8).map(Visit).collect();
+    all.push(Back);
+    reachable(p, &all);
+    p.scene.visits = (1 << 1) | (1 << 7) | (1 << 11);
+    reachable(p, &[Visit(1), Visit(7), Visit(11), Back]);
+    let previous = p.center(OUTPUTS[0], Visit(7));
+    p.scene.free = false;
+    reachable(p, &[Back]);
+    assert_eq!(p.target(OUTPUTS[0], previous), None);
+    p.page = Page::Scene;
+    reachable(
+        p,
+        &[Scene(Motion), Scene(Wind), Scene(Power), Scene(Home), Back],
+    );
+}
+
+#[test]
+fn settings_enforce_limits_and_allow_save_retry() {
+    let mut p = panel(false, Page::Options);
+    reachable(
+        p,
+        &[
+            WindowMode,
+            Open(Page::Resolution),
+            Open(Page::Upscaler),
+            Invert,
+            Sensitivity(-5),
+            Sensitivity(5),
+            Back,
+            Apply,
+        ],
+    );
+    let size = OUTPUTS[0];
+    let hit = |p: Panel, a| p.target(size, p.center(size, a));
+    p.proposed = p.current;
+    assert_eq!(hit(p, Apply), None);
+    p.feedback = Feedback::SaveFailed;
+    assert_eq!(hit(p, Apply), Some(Apply));
+    for (limit, blocked) in [(25, -5), (200, 5)] {
+        p.proposed.sensitivity = limit;
+        assert_eq!(hit(p, Sensitivity(blocked)), None);
+        assert_eq!(hit(p, Sensitivity(-blocked)), Some(Sensitivity(-blocked)));
+    }
+}
+
+#[test]
+fn resolutions_include_distinct_desktop_current_and_pending_sizes() {
+    let mut p = panel(false, Page::Resolution);
+    check_hits(p);
+    assert!(p.buttons().iter().all(|b| b.enabled));
+    assert!(p.buttons().iter().any(|b| b.action == Back));
+    let sizes: Vec<_> = p
+        .buttons()
+        .into_iter()
+        .filter_map(|b| match b.action {
+            Resolution(size) => Some(size),
+            _ => None,
+        })
+        .collect();
+    assert!(sizes.windows(2).all(|w| w[0] < w[1]));
+    for size in [
+        p.desktop,
+        [1366, 768],
+        [1536, 864],
+        [1600, 900],
+        [2560, 1600],
+        [3440, 1440],
+        [3840, 2160],
+    ] {
+        assert!(sizes.contains(&size));
+    }
+    assert_eq!(checked(p), [Resolution([1536, 864])]);
+    p.desktop = [7680, 4320];
+    assert!(
+        p.buttons()
+            .iter()
+            .all(|b| b.action != Resolution(p.desktop))
+    );
+    p.desktop = [1920, 1080];
+    p.current = Preferences::new(1920, 1080, false, Reconstruction::Dlss);
+    p.proposed = p.current;
+    check_hits(p);
+    assert_eq!(checked(p), [Resolution(p.desktop)]);
+}
+
+fn checked(p: Panel) -> Vec<Action> {
+    p.buttons()
+        .into_iter()
+        .filter(|b| b.checked)
+        .map(|b| b.action)
+        .collect()
+}
+
+#[test]
+fn each_reconstructor_can_be_selected() {
+    let mut p = panel(false, Page::Upscaler);
+    let choices = [
+        Reconstruction::Dlss,
+        Reconstruction::Perspective,
+        Reconstruction::Orthographic,
+        Reconstruction::Camera,
+    ];
+    for method in choices {
+        p.proposed.reconstruction = method;
+        let mut expected = choices.map(Upscaler).to_vec();
+        expected.push(Back);
+        reachable(p, &expected);
+        assert_eq!(checked(p), [Upscaler(method)]);
+    }
+}
+
+#[test]
+fn overlay_and_hit_region_fit_the_display_and_upload_buffer() {
+    for size in OUTPUTS {
+        let g = Geometry::new(size);
+        let [w, h] = g.size;
+        let [x, y] = g.origin;
+        assert!(w > 0 && h > 0 && x + w <= size[0] && y + h <= size[1]);
+        assert!(4 * u64::from(w) * u64::from(h) <= BYTES);
+        let p = panel(false, Page::Pause);
+        for point in [[0, 0], [x + w, y], [x, y + h], [size[0] - 1, size[1] - 1]] {
+            assert_eq!(p.target(size, point), None);
+        }
+    }
+}
+
+#[test]
+fn raster_matches_physical_overlay_and_premultiplies_ink() -> anyhow::Result<()> {
+    for (i, size) in OUTPUTS.into_iter().enumerate() {
+        let mut p = panel(i % 2 == 0, Page::Scene);
+        p.hover = Some(Scene(Home));
+        p.pressed = p.hover;
+        let (pixels, rect) = match raster(p, size) {
+            Ok(data) => data,
+            Err(e) if e.to_string() == "menu requires a system typeface" => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        let g = Geometry::new(size);
+        let [w, h] = g.size;
+        let [x, y] = g.origin;
+        assert_eq!(rect.to_array(), [w, h, x | (y << 16), 1 << 31]);
+        assert_eq!(pixels.len(), (w * h) as usize);
+        assert!(std::mem::size_of_val(pixels.as_slice()) as u64 <= BYTES);
+        assert!(pixels.iter().all(|&[r, g, b, a]| r.max(g).max(b) <= a));
+        let [cx, cy] = p.center(size, Scene(Home));
+        let index = ((cy - y) * w + cx - x) as usize;
+        assert!(
+            pixels[index][3] > 0,
+            "pressed button has no fill at {size:?}"
+        );
+    }
+    Ok(())
+}

@@ -1,16 +1,13 @@
-//! Thin Vulkan image bridge. All geometry, sampling, animation, hit data
-//! and denoising stay in the renderer. NGX resolves the denoised, jittered
-//! HDR image to the display at DLSS 4.5 Super Resolution Quality.
-use super::Evaluation;
+//! NGX and the native compute reconstructors share the Quality guide images.
+//! Only an explicitly selected native method needs the additional history.
+mod passes;
+use super::{Evaluation, Reconstruction};
 use crate::gpu::{Gpu, Queue};
 use anyhow::{Context, Result, ensure};
-use ash::{
-    util::read_spv,
-    vk::{self, AccessFlags as Access, PipelineStageFlags as Stage},
-};
+use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
+use passes::{Kernel, Passes};
 use std::{
     ffi::{CStr, CString, c_char},
-    io::Cursor,
     rc::Rc,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -86,40 +83,53 @@ const GUIDE_FORMATS: [vk::Format; 4] = [
     vk::Format::R16G16_SFLOAT,
     COLOR,
 ];
-fn subresource() -> vk::ImageSubresourceRange {
-    vk::ImageSubresourceRange::default()
-        .aspect_mask(vk::ImageAspectFlags::COLOR)
-        .level_count(1)
-        .layer_count(1)
+
+const TAGS: vk::Format = vk::Format::R32G32B32A32_UINT;
+const HISTORY_FORMATS: [vk::Format; 4] = [COLOR, COLOR, TAGS, TAGS];
+
+const SR_INPUT: Kernel = Kernel::new(0, include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")));
+const SR_DISPLAY: Kernel = Kernel::new(
+    1,
+    include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")),
+);
+
+impl Reconstruction {
+    fn kernel(self) -> Option<Kernel> {
+        match self {
+            Self::Dlss => None,
+            Self::Perspective => Some(
+                Kernel::new(
+                    0,
+                    include_bytes!(concat!(env!("OUT_DIR"), "/perspective.spv")),
+                )
+                .tiled(),
+            ),
+            Self::Orthographic => Some(Kernel::new(
+                1,
+                include_bytes!(concat!(env!("OUT_DIR"), "/orthographic.spv")),
+            )),
+            Self::Camera => Some(Kernel::new(
+                2,
+                include_bytes!(concat!(env!("OUT_DIR"), "/camera_reconstruction.spv")),
+            )),
+        }
+    }
 }
 
 pub struct Driver {
     g: Rc<Gpu>,
-    images: Vec<(Image, vk::DeviceMemory)>,
-    dsl: vk::DescriptorSetLayout,
-    pool: vk::DescriptorPool,
-    set: vk::DescriptorSet,
-    layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 2],
+    base: vk::DescriptorSetLayout,
+    map_bias: u32,
+    // Drop the extended descriptors before releasing the shared SR views.
+    native: Option<Passes<3>>,
+    sr: Passes<2>,
 }
 
 impl Drop for Driver {
     fn drop(&mut self) {
         unsafe {
-            let d = &self.g.dev;
-            let _ = d.device_wait_idle();
+            let _ = self.g.dev.device_wait_idle();
             er_dlss_shutdown();
-            for p in self.pipes {
-                d.destroy_pipeline(p, None);
-            }
-            d.destroy_pipeline_layout(self.layout, None);
-            d.destroy_descriptor_pool(self.pool, None);
-            d.destroy_descriptor_set_layout(self.dsl, None);
-            for (i, m) in &self.images {
-                d.destroy_image_view(i.view, None);
-                d.destroy_image(i.raw, None);
-                d.free_memory(*m, None);
-            }
         }
         ACTIVE.store(false, Ordering::Release);
     }
@@ -169,12 +179,10 @@ impl Driver {
         );
         let mut this = Self {
             g: Rc::clone(g),
-            images: Vec::with_capacity(GUIDE_FORMATS.len()),
-            dsl: vk::DescriptorSetLayout::null(),
-            pool: vk::DescriptorPool::null(),
-            set: vk::DescriptorSet::null(),
-            layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 2],
+            base,
+            map_bias,
+            native: None,
+            sr: Passes::new(g),
         };
         unsafe {
             crate::load_mark("NGX start");
@@ -193,38 +201,20 @@ impl Driver {
             );
         }
         crate::load_mark("NGX ready");
+        let usage = vk::ImageUsageFlags::SAMPLED
+            | vk::ImageUsageFlags::TRANSFER_SRC
+            | vk::ImageUsageFlags::TRANSFER_DST;
         for (i, format) in GUIDE_FORMATS.into_iter().enumerate() {
-            this.allocate(format, if i == 3 { out } else { [w, h] })?;
+            this.sr
+                .allocate(format, if i == 3 { out } else { [w, h] }, usage)?;
         }
-        this.pipelines(base, map_bias)?;
+        this.sr.bind(base, &[])?;
+        this.sr.compile(SR_INPUT, map_bias)?;
+        this.sr.compile(SR_DISPLAY, map_bias)?;
         crate::load_mark("SR guides");
         let cmd = q.begin()?;
-        let barriers = this
-            .images
-            .iter()
-            .map(|(i, _)| {
-                vk::ImageMemoryBarrier::default()
-                    .image(i.raw)
-                    .subresource_range(subresource())
-                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .old_layout(vk::ImageLayout::UNDEFINED)
-                    .new_layout(vk::ImageLayout::GENERAL)
-                    .dst_access_mask(Access::SHADER_READ | Access::SHADER_WRITE)
-            })
-            .collect::<Vec<_>>();
-        let r = unsafe {
-            g.dev.cmd_pipeline_barrier(
-                cmd,
-                Stage::TOP_OF_PIPE,
-                Stage::ALL_COMMANDS,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &barriers,
-            );
-            er_dlss_create(cmd, w, h, out[0], out[1])
-        };
+        this.sr.initialize(cmd, false);
+        let r = unsafe { er_dlss_create(cmd, w, h, out[0], out[1]) };
         crate::load_mark("SR feature created");
         q.finish(None)?;
         crate::load_mark("SR ready");
@@ -232,203 +222,103 @@ impl Driver {
         Ok(this)
     }
 
-    fn allocate(&mut self, format: vk::Format, [w, h]: [u32; 2]) -> Result<()> {
-        let d = &self.g.dev;
-        let (_, _, _, memory) = self.g.ngx_parts();
-        let info = vk::ImageCreateInfo::default()
-            .image_type(vk::ImageType::TYPE_2D)
-            .extent(vk::Extent3D {
-                width: w,
-                height: h,
-                depth: 1,
-            })
-            .format(format)
-            .tiling(vk::ImageTiling::OPTIMAL)
-            .array_layers(1)
-            .mip_levels(1)
-            .samples(vk::SampleCountFlags::TYPE_1)
-            .usage(
-                vk::ImageUsageFlags::STORAGE
-                    | vk::ImageUsageFlags::SAMPLED
-                    | vk::ImageUsageFlags::TRANSFER_SRC
-                    | vk::ImageUsageFlags::TRANSFER_DST,
-            );
-        unsafe {
-            let raw = d.create_image(&info, None)?;
-            self.images.push((
-                Image {
-                    raw,
-                    view: vk::ImageView::null(),
+    pub(super) fn prepare_reconstruction(
+        &mut self,
+        q: &mut Queue,
+        method: Reconstruction,
+    ) -> Result<()> {
+        let Some(kernel) = method.kernel() else {
+            return Ok(());
+        };
+        ensure!(
+            !q.pending(),
+            "retire the previous frame before preparing reconstruction"
+        );
+        if let Some(native) = &mut self.native {
+            return native.compile(kernel, self.map_bias);
+        }
+
+        // Set 0 contributes one storage image in addition to the eight in set 1.
+        let (_, instance, pd, _) = self.g.ngx_parts();
+        let limits = unsafe { instance.get_physical_device_properties(pd) }.limits;
+        let required = (1 + GUIDE_FORMATS.len() + HISTORY_FORMATS.len()) as u32;
+        ensure!(
+            limits.max_per_stage_descriptor_storage_images >= required
+                && limits.max_descriptor_set_storage_images >= required,
+            "native reconstruction requires {required} storage images"
+        );
+
+        // Build off to the side so an allocation or compilation failure leaves
+        // the existing DLSS session usable. All methods share this one history.
+        let guides: [Image; GUIDE_FORMATS.len()] = std::array::from_fn(|i| self.sr.image(i));
+        let output = guides[3];
+        let mut native = Passes::new(&self.g);
+        for format in HISTORY_FORMATS {
+            native
+                .allocate(
                     format,
-                    w,
-                    h,
-                },
-                vk::DeviceMemory::null(),
-            ));
-            let (item, mem) = self.images.last_mut().unwrap();
-            let req = d.get_image_memory_requirements(raw);
-            let index = memory
-                .memory_types_as_slice()
-                .iter()
-                .enumerate()
-                .position(|(i, m)| {
-                    req.memory_type_bits & (1 << i) != 0
-                        && m.property_flags
-                            .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
-                })
-                .context("no device-local Super Resolution image memory")?;
-            *mem = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .memory_type_index(index as u32)
-                    .allocation_size(req.size),
-                None,
-            )?;
-            d.bind_image_memory(raw, *mem, 0)?;
-            item.view = d.create_image_view(
-                &vk::ImageViewCreateInfo::default()
-                    .image(raw)
-                    .view_type(vk::ImageViewType::TYPE_2D)
-                    .format(format)
-                    .subresource_range(subresource()),
-                None,
-            )?;
+                    [output.w, output.h],
+                    vk::ImageUsageFlags::TRANSFER_DST,
+                )
+                .context("allocate native reconstruction history")?;
         }
-        Ok(())
-    }
-
-    fn pipelines(&mut self, base: vk::DescriptorSetLayout, map_bias: u32) -> Result<()> {
-        let d = &self.g.dev;
-        let storage = vk::DescriptorType::STORAGE_IMAGE;
-        let bindings = (0..GUIDE_FORMATS.len() as u32)
-            .map(|i| {
-                vk::DescriptorSetLayoutBinding::default()
-                    .binding(i)
-                    .descriptor_count(1)
-                    .descriptor_type(storage)
-                    .stage_flags(vk::ShaderStageFlags::COMPUTE)
-            })
-            .collect::<Vec<_>>();
-        unsafe {
-            self.dsl = d.create_descriptor_set_layout(
-                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
-                None,
-            )?;
-            let sizes = [vk::DescriptorPoolSize::default()
-                .ty(storage)
-                .descriptor_count(GUIDE_FORMATS.len() as u32)];
-            self.pool = d.create_descriptor_pool(
-                &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(1)
-                    .pool_sizes(&sizes),
-                None,
-            )?;
-            self.set = d.allocate_descriptor_sets(
-                &vk::DescriptorSetAllocateInfo::default()
-                    .descriptor_pool(self.pool)
-                    .set_layouts(&[self.dsl]),
-            )?[0];
-            let infos = self
-                .images
-                .iter()
-                .map(|(i, _)| {
-                    [vk::DescriptorImageInfo::default()
-                        .image_view(i.view)
-                        .image_layout(vk::ImageLayout::GENERAL)]
-                })
-                .collect::<Vec<_>>();
-            let writes = infos
-                .iter()
-                .enumerate()
-                .map(|(i, img)| {
-                    vk::WriteDescriptorSet::default()
-                        .dst_set(self.set)
-                        .dst_binding(i as u32)
-                        .descriptor_type(storage)
-                        .image_info(img)
-                })
-                .collect::<Vec<_>>();
-            d.update_descriptor_sets(&writes, &[]);
-            self.layout = d.create_pipeline_layout(
-                &vk::PipelineLayoutCreateInfo::default().set_layouts(&[base, self.dsl]),
-                None,
-            )?;
-            for (slot, code) in [
-                include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice(),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let words = read_spv(&mut Cursor::new(code))?;
-                let module = d.create_shader_module(
-                    &vk::ShaderModuleCreateInfo::default().code(&words),
-                    None,
-                )?;
-                // The display pass queries leaf opacity while reconstructing
-                // gaps in the canopy. It uses the renderer's map addresses.
-                let constants = [u32::MAX, map_bias];
-                let info = crate::gpu::shader_constants(&constants);
-                let stage = vk::PipelineShaderStageCreateInfo::default()
-                    .stage(vk::ShaderStageFlags::COMPUTE)
-                    .module(module)
-                    .name(c"main")
-                    .specialization_info(&info);
-                let result = d.create_compute_pipelines(
-                    vk::PipelineCache::null(),
-                    &[vk::ComputePipelineCreateInfo::default()
-                        .layout(self.layout)
-                        .stage(stage)],
-                    None,
-                );
-                d.destroy_shader_module(module, None);
-                self.pipes[slot] = result.map_err(|(_, err)| err)?[0];
+        native.bind(self.base, &guides)?;
+        native.compile(kernel, self.map_bias)?;
+        native.initialize(q.begin()?, true);
+        if let Err(error) = q.finish(None) {
+            // Submission can succeed before a fence wait fails.
+            unsafe {
+                let _ = self.g.dev.device_wait_idle();
             }
+            return Err(error);
         }
+        self.native = Some(native);
         Ok(())
-    }
-
-    fn dispatch(&self, q: &Queue, set: vk::DescriptorSet, pass: usize, extent: Image) {
-        let d = &self.g.dev;
-        unsafe {
-            d.cmd_bind_descriptor_sets(
-                q.cmd,
-                vk::PipelineBindPoint::COMPUTE,
-                self.layout,
-                0,
-                &[set, self.set],
-                &[],
-            );
-            d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, self.pipes[pass]);
-            d.cmd_dispatch(q.cmd, extent.w.div_ceil(8), extent.h.div_ceil(8), 1);
-        }
     }
 
     pub fn evaluate(&self, q: &Queue, f: Evaluation) -> Result<()> {
-        let image = |i: usize| self.images[i].0;
-        let input = image(0);
-        let (w, h) = (input.w, input.h);
+        let method = f.reconstruction;
+        let native = if let Some(kernel) = method.kernel() {
+            let passes = self
+                .native
+                .as_ref()
+                .filter(|p| p.ready(kernel))
+                .with_context(|| format!("{} reconstruction was not prepared", method.label()))?;
+            Some((passes, kernel))
+        } else {
+            None
+        };
+        let input = self.sr.image(0);
+        let output = self.sr.image(3);
         q.barrier(
             Stage::ALL_COMMANDS,
             Stage::COMPUTE_SHADER,
             Access::MEMORY_WRITE,
             Access::SHADER_WRITE | Access::SHADER_READ,
         );
-        self.dispatch(q, f.set, 0, input);
-        q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::ALL_COMMANDS,
-            Access::SHADER_WRITE,
-            Access::MEMORY_READ | Access::MEMORY_WRITE,
-        );
+        if method.needs_sr_input() {
+            self.sr.dispatch(q, f.set, SR_INPUT, input);
+            q.barrier(
+                Stage::COMPUTE_SHADER,
+                Stage::ALL_COMMANDS,
+                Access::SHADER_WRITE,
+                Access::MEMORY_READ | Access::MEMORY_WRITE,
+            );
+        }
+        if let Some((passes, kernel)) = native {
+            // These methods write both HDR and the encoded display in one pass.
+            passes.dispatch(q, f.set, kernel, output);
+            return Ok(());
+        }
         let args = Inputs {
             color: input,
-            output: image(3),
-            depth: image(1),
-            motion: image(2),
+            output,
+            depth: self.sr.image(1),
+            motion: self.sr.image(2),
             x: 0.5 - f.jitter.x,
             y: 0.5 - f.jitter.y,
-            w,
-            h,
+            w: input.w,
+            h: input.h,
             reset: f.reset as i32,
             milliseconds: f.milliseconds,
         };
@@ -441,7 +331,7 @@ impl Driver {
     }
 
     pub(super) fn output_image(&self) -> vk::Image {
-        self.images[3].0.raw
+        self.sr.image(3).raw
     }
 
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
@@ -451,6 +341,6 @@ impl Driver {
             Access::MEMORY_WRITE,
             Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        self.dispatch(q, set, 1, self.images[3].0);
+        self.sr.dispatch(q, set, SR_DISPLAY, self.sr.image(3));
     }
 }

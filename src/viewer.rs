@@ -15,8 +15,11 @@ use winit::{
 mod experiment;
 #[cfg(test)]
 mod input_review;
+mod menu_review;
 mod pacing;
 mod pacing_review;
+mod pause;
+pub(crate) mod preferences;
 mod village_review;
 use experiment::Experiment;
 use pacing::Pacing;
@@ -290,6 +293,20 @@ impl Input {
     fn shift(&self) -> bool {
         self.held.contains(&K::ShiftLeft) || self.held.contains(&K::ShiftRight)
     }
+    fn movement_key(k: K) -> bool {
+        Self::translation(k)
+            || matches!(
+                k,
+                K::ArrowLeft
+                    | K::ArrowRight
+                    | K::ArrowUp
+                    | K::ArrowDown
+                    | K::ShiftLeft
+                    | K::ShiftRight
+                    | K::Tab
+                    | K::KeyX
+            )
+    }
     fn translation(k: K) -> bool {
         matches!(k, K::KeyW | K::KeyA | K::KeyS | K::KeyD | K::KeyE | K::KeyQ)
     }
@@ -415,6 +432,7 @@ struct Live {
     renderer: Renderer,
     rig: motion::Rig,
     chain: Chain,
+    pause: pause::Pause,
     window: Window,
     input: Input,
     footing: Option<Footing>,
@@ -465,27 +483,32 @@ impl Live {
         let scene = &source;
         let interactive = o.smoke == 0;
         let pacing = Pacing::new(o);
+        let pause = pause::Pause::new(o, scene.site.is_some());
+        let video = pause.active;
+        let initial = if interactive && !pacing.reviewing() && !video.fullscreen {
+            pause::window_size(video, el.primary_monitor().as_ref())
+        } else {
+            PhysicalSize::new(video.width, video.height)
+        };
         // No blank window eating clicks while the geometry and DLSS load.
         // Show it from resumed once the live event handler owns the scene.
         let window = el.create_window(
             Window::default_attributes()
                 .with_title("EnglandRPG")
                 .with_visible(false)
+                .with_fullscreen(video.fullscreen.then_some(Fullscreen::Borderless(None)))
                 .with_active(interactive && !pacing.reviewing())
-                .with_inner_size(PhysicalSize::new(o.width, o.height)),
+                .with_inner_size(initial),
         )?;
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
         crate::load_mark("Vulkan device and window");
         let size = window.inner_size();
-        let chain = Chain::new(&g, size.width, size.height, interactive)?;
-        let mut renderer = Renderer::new(
-            &g,
-            scene,
-            chain.extent.width,
-            chain.extent.height,
-            o.settings,
-        )?;
+        let mut chain = Chain::new(&g, size.width, size.height, interactive)?;
+        chain.set_output([video.width, video.height])?;
+        let [width, height] = chain.output();
+        let mut renderer = Renderer::new(&g, scene, width, height, o.settings)?;
         renderer.settings.bgra = chain.bgra;
+        renderer.set_reconstruction(video.reconstruction)?;
         let footing = Footing::new(scene);
         crate::load_mark("collision");
         ensure!(
@@ -511,6 +534,7 @@ impl Live {
         Ok(Self {
             renderer,
             chain,
+            pause,
             input: Input {
                 focused: window.has_focus(),
                 ..Input::default()
@@ -529,7 +553,7 @@ impl Live {
             help: false,
             cue: if scene.site.is_some() && o.smoke == 0 {
                 (
-                    "Click to look       WASD   Walk       Shift   Run       F1   Controls",
+                    "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,
                 )
             } else {
@@ -713,21 +737,21 @@ impl Live {
         // A resize, a host write to the legend or camera, and a command
         // pool reset all require the preceding frame's fence first.
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
-        let resizing = self.dirty;
+        self.apply_changes()?;
         if self.dirty {
             let Some(size) = self.drawable_size() else {
                 return Ok(false);
             };
             self.chain.resize(size.width, size.height)?;
+            let v = self.pause.active;
+            self.chain.set_output([v.width, v.height])?;
             self.renderer.settings.bgra = self.chain.bgra;
+            self.pacing.freeze();
             self.dirty = false;
         }
+        let panel = self.pause_panel();
         let r = &mut self.renderer;
-        let extent = self.chain.extent;
-        if resizing {
-            r.resize(extent.width, extent.height)?;
-            self.pacing.freeze();
-        }
+        let [width, height] = self.chain.output();
         let acquire = Instant::now();
         match self.chain.acquire()? {
             present::Acquired::Ready => {}
@@ -742,7 +766,9 @@ impl Live {
         let simulation = Instant::now();
         let interval = simulation - self.clock;
         self.clock = simulation;
-        let dt = if o.smoke > 0 {
+        let dt = if panel.is_some() {
+            0.
+        } else if o.smoke > 0 {
             1. / 60.
         } else {
             self.pacing.elapsed(interval)
@@ -819,7 +845,9 @@ impl Live {
             experiment.apply(&mut pose)?;
         }
         r.set_pose(pose);
-        if r.outdoor {
+        if let Some(panel) = panel {
+            r.notice(crate::legend::Text::Menu(panel), 1.)?;
+        } else if r.outdoor {
             use crate::legend::Text;
             let mut hint = self
                 .errand
@@ -848,6 +876,8 @@ impl Live {
             };
             r.notice(text, alpha)?;
             self.cue.1 = (self.cue.1 - dt).max(0.);
+        } else {
+            r.notice(crate::legend::Text::Hidden, 0.)?;
         }
         let record = Instant::now();
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
@@ -863,6 +893,10 @@ impl Live {
             if self.frames == 0 {
                 crate::load_mark("first present");
             }
+        }
+        if o.smoke_menu.is_some() {
+            self.frames += 1;
+            return Ok(false);
         }
         if o.smoke > 0 && !o.smoke_pause && o.smoke_village.is_none() && self.frames >= o.warmup {
             let elapsed = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
@@ -886,7 +920,7 @@ impl Live {
             ]);
         }
         if self.frames.is_multiple_of(15) && (o.smoke > 0 || self.pacing.gpu_ms.is_some()) {
-            let view = r.mode().label();
+            let view = r.display_label();
             let channel = [
                 "",
                 "   sample",
@@ -905,14 +939,18 @@ impl Live {
             } else {
                 "free"
             };
-            let state = if p.running { "" } else { " paused" };
+            let state = if p.running && panel.is_none() {
+                ""
+            } else {
+                " paused"
+            };
             let gpu = self
                 .pacing
                 .gpu_ms
                 .unwrap_or_else(|| times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
             let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
-            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}{channel}    |    {:.2} ms GPU    |    EV {:+.2}    |    Click  look     Esc  release     F11  fullscreen",
-                self.chain.extent.width,self.chain.extent.height,gpu,r.settings.exposure));
+            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}{channel}    |    {:.2} ms GPU    |    EV {:+.2}    |    Esc  Menu",
+                width,height,gpu,r.settings.exposure));
         }
         self.frames += 1;
         if o.smoke == 0 {
@@ -951,8 +989,8 @@ impl Live {
                     )
                 })
                 .collect::<std::collections::BTreeMap<_, _>>();
-            let report = json!({"width":self.chain.extent.width,"height":self.chain.extent.height,
-                "reconstruction":r.mode().label(),"render_size":r.render_size(),
+            let report = json!({"width":width,"height":height,
+                "reconstruction":r.display_label(),"render_size":r.render_size(),
                 "device":r.g.name,"driver_raw":r.g.driver,"validation":o.validate,
                 "hidden":true,"present_mode":"FIFO","warmup":o.warmup,
                 "memory":r.g.memory_stats(),"ms":stages});
@@ -965,8 +1003,7 @@ impl Live {
             if o.settings.power > 0. && !self.playback.blackout {
                 ensure!(c.rgb.iter().any(|v| v[0] > 0.), "empty viewer");
                 ensure!(
-                    c.pixels.len()
-                        == self.chain.extent.width as usize * self.chain.extent.height as usize
+                    c.pixels.len() == width as usize * height as usize
                         && c.pixels.iter().any(|v| v[..3].iter().any(|&b| b != 0))
                         && c.pixels.iter().all(|v| v[3] == 255),
                     "incomplete or black presentation image"
@@ -1241,6 +1278,10 @@ impl ApplicationHandler for App {
                     self.err = live.check_pause(&self.o).err();
                     el.exit();
                 }
+                Ok(mut live) if self.o.smoke_menu.is_some() => {
+                    self.err = live.review_menu(&self.o).err();
+                    el.exit();
+                }
                 Ok(mut live) if self.o.smoke_village.is_some() => {
                     self.err = live.check_village(&self.o).err();
                     el.exit();
@@ -1294,7 +1335,9 @@ impl ApplicationHandler for App {
             && let DeviceEvent::MouseMotion { delta } = event
             && let Some((dx, dy)) = l.input.raw_motion(delta)
         {
-            l.pointer_look(dx, dy);
+            let prefs = l.pause.active;
+            let scale = f32::from(prefs.sensitivity) * 0.01;
+            l.pointer_look(dx * scale, dy * if prefs.invert_y { -scale } else { scale });
         }
     }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -1305,7 +1348,14 @@ impl ApplicationHandler for App {
             // The hidden review has no OS focus or physical user input.
             // Its draws are driven by the same fence and acquire deadlines.
             _ if l.pacing.reviewing() => {}
-            WindowEvent::Focused(focused) => l.input.window_focus(&l.window, focused),
+            WindowEvent::Focused(focused) => {
+                l.pause.clear_pointer();
+                l.input.window_focus(&l.window, focused);
+            }
+            WindowEvent::CursorMoved { position, .. } if !l.input.captured => {
+                l.menu_pointer(Some([position.x, position.y]))
+            }
+            WindowEvent::CursorLeft { .. } => l.menu_pointer(None),
             WindowEvent::KeyboardInput {
                 event,
                 is_synthetic,
@@ -1314,13 +1364,23 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(k) = event.physical_key else {
                     return;
                 };
+                if k == K::Escape {
+                    if l.input.focused && !is_synthetic && !event.repeat && event.state.is_pressed()
+                    {
+                        l.menu_back();
+                    }
+                    return;
+                }
+                // Keep navigation and renderer controls out of the movement
+                // key map. Inspection shortcuts remain in the standalone lab.
+                if l.pause.open() || (l.renderer.outdoor && !Input::movement_key(k)) {
+                    return;
+                }
                 if !l.input.key(k, event.state, is_synthetic, event.repeat) {
                     return;
                 }
                 if let Some(capture) = l.input.capture_key(k) {
                     l.mouse_look(capture);
-                } else if k == K::Escape {
-                    el.exit();
                 } else {
                     if l.input.captured && matches!(k, K::KeyP | K::KeyR) {
                         l.mouse_look(false);
@@ -1328,7 +1388,7 @@ impl ApplicationHandler for App {
                     l.press(k, &self.o);
                 }
             }
-            WindowEvent::MouseWheel { delta, .. } if l.input.focused => {
+            WindowEvent::MouseWheel { delta, .. } if l.input.focused && !l.pause.open() => {
                 let Some(fov) = wheel_fov(l.renderer.camera.fov, delta) else {
                     return;
                 };
@@ -1337,8 +1397,15 @@ impl ApplicationHandler for App {
                 r.camera.fov = fov;
                 r.samples = 0;
             }
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                state,
+                ..
+            } if l.pause.open() && l.menu_click(state.is_pressed(), &self.o) => {
+                el.exit();
+            }
             WindowEvent::MouseInput { button, state, .. }
-                if l.input.wants_capture(button, state) =>
+                if !l.pause.open() && l.input.wants_capture(button, state) =>
             {
                 l.mouse_look(true);
             }

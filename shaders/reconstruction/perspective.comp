@@ -1,0 +1,121 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "daylight.glsl"
+
+// Independent strata use the reference integrator, including the current
+// scene's materials, shadow queries, participating media and light budget.
+// An output index can exceed the entire input film. Disable guide writes
+// and use nonzero sample indices so these paths never record mesh demand.
+const bool liveCamera=false;
+const bool hasGlass=true;
+#define dualLights (dot(frame.fillU.xyz,frame.fillU.xyz)>0.)
+#define hasPortal (frame.proposal.z>0.)
+#include "dielectric.glsl"
+layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
+const float EPS=0.000025;
+#include "lighting.glsl"
+uint state;
+uvec4 rays;
+#define SHARED_SRGB
+#include "visibility.glsl"
+#include "material.glsl"
+#include "sheet.glsl"
+#define EXTRA_PATHS
+#include "transport.glsl"
+
+// The temporal estimate belongs to history. Extra rays only correct the
+// visible frame. Match the two half-float handoffs inside one invocation.
+vec4 temporalPixel;
+vec4 unpackFilm(vec4 c) {
+    return vec4(unpackHalf2x16(packHalf2x16(c.xy)),unpackHalf2x16(packHalf2x16(c.zw)));
+}
+#include "reconstruction/perspective/resolve.glsl"
+#include "legend.glsl"
+#include "display.glsl"
+
+layout(set=1,binding=3,rgba16f) writeonly uniform image2D corrected;
+
+vec3 planeRay(vec2 xy,vec2 size) {
+    vec2 uv=2.*xy/size-1.;
+    return frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
+}
+
+// Nearest selected input hit within the two-pixel margin. Fused Studio
+// Perspective retains the optical and rigid selections even at rest.
+float focusDepth(ivec2 center) {
+    float best=1.e20;
+    float range=0.;
+    for(int j=-2;j<=2;++j)for(int k=-2;k<=2;++k) {
+        ivec2 q=center+ivec2(k,j);
+        if(!inBounds(q))continue;
+        uint i=indexOf(uvec2(q));
+        uvec4 h=hitInfo[i];
+        vec2 rs=unpackHalf2x16(h.w);
+        bool rigid=(h.z&RIGID)!=0u;
+        bool optical=(h.z&GLASS)!=0u || (rs.y>.75 && rs.x<.55);
+        if(!rigid && !optical)continue;
+        float dist=float(j*j+k*k);
+        if(dist>=best)continue;
+        vec3 d=planeRay(vec2(q)+frame.jitter.xy,vec2(frame.film.xy));
+        range=guide[i].w/length(d);
+        best=dist;
+    }
+    return range;
+}
+
+void outputPixel(ivec2 p,vec4 c) {
+    imageStore(corrected,p,c);
+    uint width=uint(imageSize(corrected).x);
+    vec3 hdr=unpackFilm(c).rgb;
+    vec3 srgb=legendAt(uvec2(p),width,toDisplay(hdr));
+    encoded[uint(p.y)*width+uint(p.x)]=packUnorm4x8(vec4(frame.config.w!=0u?srgb.bgr:srgb,1.));
+}
+
+void main() {
+    // prepareColour contains a workgroup barrier, including partial tiles.
+    prepareColour();
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent=imageSize(corrected);
+    if(any(greaterThanEqual(p,extent)))return;
+    vec2 size=vec2(extent);
+    ivec2 center=ivec2(floor((vec2(p)+.5)*vec2(frame.film.xy)/size-frame.jitter.xy+.5));
+    reconstructPixel();
+    vec3 base=unpackFilm(temporalPixel).rgb;
+    float z=frame.mode.w==0u?focusDepth(center):0.;
+    if(z<=0.) {
+        outputPixel(p,vec4(base,0.));
+        return;
+    }
+
+    uint id=uint(p.y*extent.x+p.x);
+    rays=uvec4(0);
+    branches=1u;
+    vec3 sum=vec3(0.);
+    float moment=0.;
+    float pitch=2.*length(frame.right.xyz)*z/size.x;
+    uint side=pitch>.002?16u:(pitch>.001?8u:(pitch>.0005?4u:2u));
+    uint n=side*side;
+    for(uint k=0u;k<n;++k) {
+        state=scramble(id^scramble(frame.mode.z+0x6441de9bu)^scramble(k+0xb53e13b5u));
+        vec2 xy=vec2(p)+(vec2(k%side,k/side)+random2())/float(side);
+        vec3 desired=planeRay(xy,size);
+        vec3 d=normalize(desired);
+        branch=0u;
+        vec4 highlight,flame;
+        float visible;
+        vec3 c=radiance(id,k+1u,frame.eye.xyz,d,highlight,visible,flame);
+        c=c*flame.a+flame.rgb;
+        sum+=c;
+        moment+=sq(luma(c));
+    }
+    vec3 estimate=sum/float(n);
+    float energy=luma(estimate);
+    float variance=max(0.,moment/float(n)-energy*energy)/float(n-1u);
+    // Limit takeover by a single high-variance specular path.
+    float relative=variance/sq(.0005+energy);
+    float trust=1./(1.+8.*relative);
+    vec3 rgb=mix(base,estimate,trust);
+    // Alpha is the diagnostic mask. Perspective has no parallel acceptances.
+    outputPixel(p,vec4(clamp(rgb,vec3(0.),vec3(64000.)),1.));
+}

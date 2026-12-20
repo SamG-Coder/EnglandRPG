@@ -1,0 +1,412 @@
+//! Modal navigation. Window events change intent only. Vulkan resources
+//! are replaced on the next draw, after retirement of the previous frame.
+use super::{preferences::Preferences, *};
+use crate::menu::{Action, Control, Feedback, Page, Panel, SceneState, TRIAL_SECS};
+use std::time::Duration;
+use winit::window::CursorIcon;
+
+const VISITS: [K; 12] = [
+    K::Digit1,
+    K::Digit2,
+    K::Digit3,
+    K::Digit4,
+    K::Digit5,
+    K::Digit6,
+    K::Digit7,
+    K::Digit8,
+    K::Digit9,
+    K::Digit0,
+    K::F7,
+    K::F8,
+];
+
+#[derive(Clone, Copy)]
+enum Change {
+    Apply,
+    Revert,
+}
+
+struct Trial {
+    previous: Preferences,
+    deadline: Instant,
+}
+
+pub(super) struct Pause {
+    pub(super) active: Preferences,
+    edit: Preferences,
+    page: Option<Page>,
+    pending: Option<Change>,
+    trial: Option<Trial>,
+    feedback: Feedback,
+    cursor: Option<[f64; 2]>,
+    held: Option<Action>,
+    recapture: bool,
+    can_save: bool,
+}
+
+impl Pause {
+    pub(super) fn new(o: &Options, village: bool) -> Self {
+        let can_save = village && o.review_live.is_none() && o.smoke == 0;
+        let mut active = Preferences::new(
+            o.width,
+            o.height,
+            o.fullscreen,
+            o.reconstruction.unwrap_or_default(),
+        );
+        if can_save && o.restore_display {
+            match Preferences::load() {
+                Ok(Some(saved)) => {
+                    active = saved;
+                    active.fullscreen |= o.fullscreen;
+                    if let Some(method) = o.reconstruction {
+                        active.reconstruction = method;
+                    }
+                }
+                Err(e) => eprintln!("Ignoring unreadable settings. {e:#}"),
+                Ok(None) => {}
+            }
+        }
+        Self {
+            active,
+            edit: active,
+            page: None,
+            pending: None,
+            trial: None,
+            feedback: Feedback::None,
+            cursor: None,
+            held: None,
+            recapture: false,
+            can_save,
+        }
+    }
+    pub(super) fn open(&self) -> bool {
+        self.page.is_some()
+    }
+    fn set_page(&mut self, page: Page) {
+        self.held = None;
+        self.page = Some(page);
+        self.feedback = Feedback::None;
+    }
+    fn commit(&mut self) {
+        self.trial = None;
+        self.set_page(Page::Options);
+        if self.can_save
+            && let Err(e) = self.active.save()
+        {
+            self.feedback = Feedback::SaveFailed;
+            eprintln!("Settings are active for this session only. {e:#}");
+        } else {
+            self.feedback = if self.can_save {
+                Feedback::Saved
+            } else {
+                Feedback::Applied
+            };
+        }
+    }
+    fn seconds(&self, now: Instant) -> u8 {
+        self.trial.as_ref().map_or(0, |trial| {
+            trial
+                .deadline
+                .saturating_duration_since(now)
+                .as_secs_f32()
+                .ceil() as u8
+        })
+    }
+    fn schedule_timeout(&mut self, now: Instant) {
+        if self.trial.is_some() && self.seconds(now) == 0 {
+            self.pending = Some(Change::Revert);
+        }
+    }
+    pub(super) fn clear_pointer(&mut self) {
+        self.held = None;
+        self.cursor = None;
+    }
+}
+
+impl Live {
+    pub(super) fn pause_panel(&self) -> Option<Panel> {
+        let p = &self.pause;
+        let page = p.page?;
+        let mut visits = 0;
+        for (i, &key) in VISITS.iter().enumerate() {
+            if self.visits.at(key).is_some() || (key == K::F8 && self.gate.is_some()) {
+                visits |= 1 << i;
+            }
+        }
+        let experiment = self.playback.experiment.as_ref();
+        let scene = SceneState {
+            village: self.renderer.outdoor,
+            studio: experiment.is_some(),
+            running: self.playback.running,
+            wind: self.playback.breeze,
+            power: !self.playback.blackout,
+            walking: self.grounded,
+            follow: self.playback.follow,
+            visits,
+            studio_lights: experiment.map_or([false; 3], Experiment::lights),
+            prop: experiment.is_some_and(Experiment::moving),
+            has_floor: self.footing.is_some(),
+            free: !self.gate.as_ref().is_some_and(gate::Gate::busy)
+                && !self.errand.as_ref().is_some_and(bread::Errand::busy),
+        };
+        let desktop = self
+            .window
+            .current_monitor()
+            .map_or(self.chain.output(), |m| m.size().into());
+        let mut panel = Panel {
+            page,
+            current: p.active,
+            proposed: p.edit,
+            desktop,
+            scene,
+            seconds: p.seconds(Instant::now()),
+            hover: None,
+            pressed: p.held,
+            feedback: p.feedback,
+        };
+        panel.hover = p
+            .cursor
+            .and_then(|pt| self.chain.pixel(pt))
+            .and_then(|pixel| panel.target(self.chain.output(), pixel));
+        Some(panel)
+    }
+
+    pub(super) fn show_menu(&mut self) {
+        self.pause.recapture = self.input.captured;
+        self.mouse_look(false);
+        self.input.held.clear();
+        self.input.clear_pending();
+        self.cue.1 = 0.;
+        self.help = false;
+        self.pause.edit = self.pause.active;
+        self.pause.set_page(Page::Pause);
+    }
+
+    fn resume(&mut self, capture: bool) {
+        self.pause.page = None;
+        self.pause.clear_pointer();
+        self.input.held.clear();
+        self.input.clear_pending();
+        self.clock = Instant::now();
+        self.window.set_cursor(CursorIcon::Default);
+        if capture && self.input.focused {
+            self.mouse_look(true);
+        }
+    }
+
+    pub(super) fn menu_back(&mut self) {
+        if self.pause.pending.is_some() {
+            return;
+        }
+        match self.pause.page {
+            None => self.show_menu(),
+            Some(Page::Pause) => self.resume(self.pause.recapture),
+            Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
+            Some(Page::Resolution | Page::Upscaler) => self.pause.set_page(Page::Options),
+            _ => {
+                self.pause.edit = self.pause.active;
+                self.pause.set_page(Page::Pause);
+            }
+        }
+    }
+
+    pub(super) fn menu_pointer(&mut self, at: Option<[f64; 2]>) {
+        self.pause.cursor = at;
+        if self.pause.open() {
+            let over = self
+                .pause_panel()
+                .is_some_and(|panel| panel.hover.is_some());
+            self.window.set_cursor(if over {
+                CursorIcon::Pointer
+            } else {
+                CursorIcon::Default
+            });
+        }
+    }
+
+    pub(super) fn menu_click(&mut self, pressed: bool, o: &Options) -> bool {
+        if self.pause.pending.is_some() || !self.input.focused {
+            return false;
+        }
+        let action = self.pause_panel().and_then(|panel| panel.hover);
+        if pressed {
+            self.pause.held = action;
+        } else if self.pause.held.take() == action
+            && let Some(action) = action
+        {
+            return self.activate(action, o);
+        }
+        false
+    }
+
+    fn activate(&mut self, action: Action, o: &Options) -> bool {
+        use Action::*;
+        let p = &mut self.pause;
+        p.feedback = Feedback::None;
+        match action {
+            Resume => self.resume(true),
+            Back => self.menu_back(),
+            Quit => return true,
+            Open(page) => p.set_page(page),
+            WindowMode => p.edit.fullscreen ^= true,
+            Resolution([w, h]) => {
+                p.edit.width = w;
+                p.edit.height = h;
+                p.set_page(Page::Options);
+            }
+            Upscaler(method) => {
+                p.edit.reconstruction = method;
+                p.set_page(Page::Options);
+            }
+            Sensitivity(step) => {
+                p.edit.sensitivity = p
+                    .edit
+                    .sensitivity
+                    .saturating_add_signed(step)
+                    .clamp(25, 200)
+            }
+            Invert => p.edit.invert_y ^= true,
+            Apply => p.pending = Some(Change::Apply),
+            Keep => {
+                if p.seconds(Instant::now()) > 0 {
+                    p.commit();
+                } else {
+                    p.pending = Some(Change::Revert);
+                }
+            }
+            Revert => p.pending = Some(Change::Revert),
+            Visit(i) => {
+                self.press(VISITS[usize::from(i)], o);
+                self.resume(true);
+            }
+            Scene(control) => {
+                use Control::*;
+                let key = match control {
+                    Motion => K::Space,
+                    Wind => K::KeyB,
+                    Power => K::KeyO,
+                    Camera => K::KeyC,
+                    Follow => K::KeyP,
+                    Home => K::KeyR,
+                    KeyLight => K::KeyU,
+                    FillLight => K::KeyI,
+                    Fire => K::KeyN,
+                    Prop => K::KeyM,
+                    Shake => K::F6,
+                    Shutter => K::KeyK,
+                };
+                self.press(key, o);
+                if matches!(control, Follow | Home | Shake) {
+                    self.resume(false);
+                }
+            }
+        }
+        false
+    }
+
+    // Use the full requested reconstruction output. A borderless window
+    // retains its desktop mode. A smaller window gets the same centred fit.
+    fn try_video(&mut self, next: Preferences) -> Result<()> {
+        let size = [next.width, next.height];
+        self.renderer.resize(next.width, next.height)?;
+        self.renderer.set_reconstruction(next.reconstruction)?;
+        self.chain.set_output(size)?;
+        Ok(())
+    }
+
+    pub(super) fn apply_changes(&mut self) -> Result<()> {
+        self.pause.schedule_timeout(Instant::now());
+        let Some(change) = self.pause.pending.take() else {
+            return Ok(());
+        };
+        let old = self.pause.active;
+        let next = match change {
+            Change::Apply => self.pause.edit,
+            Change::Revert => {
+                self.pause
+                    .trial
+                    .take()
+                    .context("no display settings to revert")?
+                    .previous
+            }
+        };
+        let resize = old.width != next.width || old.height != next.height;
+        let switched = old.fullscreen != next.fullscreen;
+        self.pause.held = None;
+        if let Err(reason) = self.try_video(next) {
+            eprintln!("Could not switch to {next:?}. {reason:#}");
+            self.try_video(old)
+                .context("restore prior rendering settings")?;
+            self.pause.edit = old;
+            self.pause.set_page(Page::Options);
+            self.pause.feedback = Feedback::CouldNotApply;
+            return Ok(());
+        }
+        if switched {
+            let target = next
+                .fullscreen
+                .then_some(Fullscreen::Borderless(self.window.current_monitor()));
+            self.window.set_fullscreen(target);
+        }
+        if !next.fullscreen && (resize || switched) {
+            let monitor = self.window.current_monitor();
+            let size = window_size(next, monitor.as_ref());
+            self.window.set_maximized(false);
+            let _ = self.window.request_inner_size(size);
+            if let Some(m) = monitor {
+                let screen = m.size();
+                let mut at = m.position();
+                at.x += (screen.width.saturating_sub(size.width) / 2) as i32;
+                at.y += (screen.height.saturating_sub(size.height) / 2) as i32;
+                self.window.set_outer_position(at);
+            }
+        }
+        self.dirty |= switched || (resize && !next.fullscreen);
+        self.pause.active = next;
+        self.pause.edit = next;
+        self.pacing.freeze();
+        match change {
+            Change::Revert => {
+                self.pause.set_page(Page::Options);
+                self.pause.feedback = Feedback::Reverted;
+            }
+            Change::Apply if switched || resize => {
+                self.pause.trial = Some(Trial {
+                    previous: old,
+                    deadline: Instant::now() + Duration::from_secs(u64::from(TRIAL_SECS)),
+                });
+                self.pause.set_page(Page::Confirm);
+            }
+            Change::Apply => self.pause.commit(),
+        }
+        println!(
+            "Display  {} × {}  {}  {}",
+            next.width,
+            next.height,
+            if next.fullscreen {
+                "fullscreen"
+            } else {
+                "windowed"
+            },
+            self.renderer.display_label()
+        );
+        Ok(())
+    }
+}
+
+pub(super) fn window_size(
+    settings: Preferences,
+    monitor: Option<&winit::monitor::MonitorHandle>,
+) -> PhysicalSize<u32> {
+    let Preferences { width, height, .. } = settings;
+    let Some(screen) = monitor.map(|m| m.size()) else {
+        return PhysicalSize::new(width, height);
+    };
+    let scale = (screen.width.saturating_sub(32) as f64 / width as f64)
+        .min(screen.height.saturating_sub(110) as f64 / height as f64)
+        .clamp(0.1, 1.);
+    PhysicalSize::new(
+        (width as f64 * scale).round().max(1.) as u32,
+        (height as f64 * scale).round().max(1.) as u32,
+    )
+}

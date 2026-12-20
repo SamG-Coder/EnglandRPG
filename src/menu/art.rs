@@ -1,0 +1,452 @@
+use super::*;
+use anyhow::{Context, Result};
+use fontdue::Font;
+use glam::UVec4;
+use std::{env, fs, path::PathBuf, sync::OnceLock};
+
+type Colour = [u8; 3];
+const PAPER: Colour = [249, 244, 227];
+const GOLD: Colour = [228, 193, 125];
+const SOFT: Colour = [186, 188, 175];
+const INK: Colour = [21, 26, 24];
+
+fn sans() -> Option<&'static Font> {
+    static SANS: OnceLock<Option<Font>> = OnceLock::new();
+    SANS.get_or_init(|| {
+        let fonts = PathBuf::from(env::var_os("WINDIR").unwrap_or_else(|| "C:/Windows".into()))
+            .join("Fonts");
+        [
+            "segoeui.ttf",
+            "arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ]
+        .into_iter()
+        .find_map(|path| {
+            Font::from_bytes(fs::read(fonts.join(path)).ok()?, Default::default()).ok()
+        })
+    })
+    .as_ref()
+}
+
+#[derive(Clone, Copy)]
+enum Align {
+    Left,
+    Right,
+    Center,
+}
+
+struct Canvas {
+    pixels: Vec<[u8; 4]>,
+    area: Geometry,
+    serif: &'static Font,
+    sans: &'static Font,
+}
+
+impl Canvas {
+    // Premultiplied display colours keep glyph edges and thin rules smooth.
+    fn mark(&mut self, x: i32, y: i32, rgb: Colour, opacity: f32) {
+        let [w, h] = self.area.size;
+        if x < 0 || y < 0 || x as u32 >= w || y as u32 >= h || opacity <= 0. {
+            return;
+        }
+        let p = &mut self.pixels[y as usize * w as usize + x as usize];
+        let [r, g, b] = rgb;
+        for (v, c) in p.iter_mut().zip([r, g, b, 255]) {
+            *v = (*v as f32 * (1. - opacity) + c as f32 * opacity).round() as u8;
+        }
+    }
+
+    fn fill(&mut self, Rect(x, y, w, h): Rect, c: Colour, alpha: f32) {
+        let scale = self.area.scale;
+        let px = |x| (x as f32 * scale).round() as i32;
+        for j in px(y)..px(y + h) {
+            for i in px(x)..px(x + w) {
+                self.mark(i, j, c, alpha);
+            }
+        }
+    }
+
+    fn line(&mut self, a: [f32; 2], b: [f32; 2], width: f32, c: Colour, alpha: f32) {
+        let s = self.area.scale;
+        let [x0, y0] = a.map(|x| x * s);
+        let [x1, y1] = b.map(|x| x * s);
+        let [dx, dy] = [x1 - x0, y1 - y0];
+        let inv = 1. / (dx * dx + dy * dy).max(0.0001);
+        let r = (width * s * 0.5).max(0.4) + 0.5;
+        for j in (y0.min(y1) - r).floor() as i32..(y0.max(y1) + r).ceil() as i32 {
+            for i in (x0.min(x1) - r).floor() as i32..(x0.max(x1) + r).ceil() as i32 {
+                let x = i as f32 + 0.5 - x0;
+                let y = j as f32 + 0.5 - y0;
+                let t = ((x * dx + y * dy) * inv).clamp(0., 1.);
+                let dist = ((x - dx * t).powi(2) + (y - dy * t).powi(2)).sqrt();
+                self.mark(i, j, c, alpha * (r - dist).clamp(0., 1.));
+            }
+        }
+    }
+
+    fn diamond(&mut self, x: f32, y: f32, r: f32, colour: Colour) {
+        for sx in [-1., 1.] {
+            for sy in [-1., 1.] {
+                self.line([x + sx * r, y], [x, y + sy * r], 1.3, colour, 1.);
+            }
+        }
+    }
+
+    fn text(&mut self, label: &str, anchor: [i32; 2], size: f32, colour: Colour, align: Align) {
+        self.typeset(label, anchor, size, colour, align, self.sans, 0.);
+    }
+    fn heading(&mut self, label: &str, x: i32, y: i32, size: f32, colour: Colour) {
+        self.typeset(label, [x, y], size, colour, Align::Left, self.serif, 0.);
+    }
+    fn caption(&mut self, label: &str, x: i32, y: i32) {
+        self.typeset(label, [x, y], 14., GOLD, Align::Left, self.sans, 2.5);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn typeset(
+        &mut self,
+        label: &str,
+        anchor: [i32; 2],
+        size: f32,
+        colour: Colour,
+        align: Align,
+        font: &Font,
+        spacing: f32,
+    ) {
+        let scale = self.area.scale;
+        let size = size * scale;
+        let [mut x, y] = anchor.map(|v| v as f32 * scale);
+        let tracking = spacing * scale;
+        let width = crate::legend::length(font, label, size)
+            + tracking * label.chars().count().saturating_sub(1) as f32;
+        x -= match align {
+            Align::Left => 0.,
+            Align::Right => width,
+            Align::Center => width * 0.5,
+        };
+        let baseline = (y + size * 0.34).round() as i32;
+        let mut prior = None;
+        for letter in label.chars() {
+            if let Some(p) = prior {
+                x += font.horizontal_kern(p, letter, size).unwrap_or(0.) + tracking;
+            }
+            let (g, ink) = font.rasterize(letter, size);
+            let left = x.round() as i32 + g.xmin;
+            let top = baseline - g.ymin - g.height as i32;
+            for (i, a) in ink.into_iter().enumerate().filter(|&(_, a)| a != 0) {
+                self.mark(
+                    left + (i % g.width) as i32,
+                    top + (i / g.width) as i32,
+                    colour,
+                    a as f32 / 255.,
+                );
+            }
+            x += g.advance_width;
+            prior = Some(letter);
+        }
+    }
+
+    fn rule(&mut self, x: i32, y: i32, right: i32) {
+        self.line(
+            [x as f32, y as f32],
+            [right as f32, y as f32],
+            1.,
+            GOLD,
+            0.31,
+        );
+    }
+
+    // A pair of grain heads framing the chapter mark.
+    fn crest(&mut self, x: f32, y: f32) {
+        for side in [-1., 1.] {
+            self.line(
+                [x + side * 1.5, y + 15.],
+                [x + side * 13., y - 13.],
+                1.15,
+                GOLD,
+                0.95,
+            );
+            for i in 0..4 {
+                let t = i as f32;
+                let bx = x + side * (5.3 + 2. * t);
+                let by = y + 5. - t * 4.7;
+                for (dx, dy) in [(-0.6, -6.2), (5.3, -3.5)] {
+                    self.line(
+                        [bx, by],
+                        [bx + dx * side * 0.68, by + dy * 0.68],
+                        2.25,
+                        GOLD,
+                        0.95,
+                    );
+                    self.line(
+                        [bx + dx * side * 0.68, by + dy * 0.68],
+                        [bx + dx * side, by + dy],
+                        1.,
+                        GOLD,
+                        0.95,
+                    );
+                }
+            }
+        }
+        self.diamond(x, y - 5., 3., GOLD);
+    }
+
+    fn header(&mut self, p: &Panel) {
+        let place = if p.scene.village {
+            "Wharram Percy"
+        } else if p.scene.studio {
+            "Lighting studio"
+        } else {
+            "EnglandRPG"
+        };
+        let (tag, title) = match p.page {
+            Page::Pause => ("PAUSED", place),
+            Page::Options => ("PAUSED", "Options"),
+            Page::Resolution => ("OPTIONS", "Resolution"),
+            Page::Upscaler => ("OPTIONS", "Upscaler"),
+            Page::Viewpoints => ("PAUSED", "Viewpoints"),
+            Page::Scene => ("PAUSED", "Scene controls"),
+            Page::Confirm => ("OPTIONS", "Keep changes?"),
+            Page::Quit => ("PAUSED", "Quit to desktop?"),
+        };
+        self.crest(28., 23.);
+        self.caption(tag, 59, 23);
+        self.heading(title, 10, 78, 50., PAPER);
+        self.rule(12, 123, 475);
+        self.diamond(487., 123., 4., GOLD);
+        self.rule(498, 123, 508);
+    }
+
+    fn button(&mut self, p: &Panel, b: Button) {
+        let Rect(x, y, w, h) = b.bounds;
+        let middle = y + h / 2;
+        let hot = p.hover == Some(b.action) && b.enabled;
+        let down = hot && p.pressed == Some(b.action);
+        let link = b.kind == Kind::Link;
+        let primary = b.kind == Kind::Primary && b.enabled;
+        let accent = if !b.enabled {
+            [134, 136, 127]
+        } else if primary {
+            INK
+        } else if hot || b.checked {
+            GOLD
+        } else {
+            PAPER
+        };
+        if primary {
+            self.fill(
+                b.bounds,
+                if hot { PAPER } else { GOLD },
+                if down { 0.78 } else { 1. },
+            );
+        } else if hot || b.checked {
+            self.fill(
+                b.bounds,
+                GOLD,
+                if down {
+                    0.26
+                } else if hot {
+                    0.16
+                } else {
+                    0.09
+                },
+            );
+            self.fill(Rect(x, y + 3, 3, h - 6), GOLD, 0.95);
+        }
+        if !primary {
+            if matches!(b.kind, Kind::Step | Kind::Secondary | Kind::Primary) {
+                self.fill(b.bounds, SOFT, 0.085);
+                for r in [
+                    Rect(x, y, w, 1),
+                    Rect(x, y + h - 1, w, 1),
+                    Rect(x, y, 1, h),
+                    Rect(x + w - 1, y, 1, h),
+                ] {
+                    self.fill(r, GOLD, 0.40);
+                }
+            } else if !link || b.action != Action::Open(Page::Quit) {
+                self.line(
+                    [x as f32, (y + h) as f32],
+                    [(x + w) as f32, (y + h) as f32],
+                    1.,
+                    SOFT,
+                    0.21,
+                );
+            }
+        }
+        match b.kind {
+            Kind::Link => {
+                let active = hot || (p.hover.is_none() && b.action == Action::Resume);
+                if active {
+                    self.diamond((x + 19) as f32, middle as f32, 5., GOLD);
+                    self.fill(Rect(x + 18, middle - 1, 2, 2), GOLD, 1.);
+                }
+                self.heading(
+                    b.label,
+                    x + 40,
+                    middle,
+                    if b.action == Action::Open(Page::Quit) {
+                        25.
+                    } else {
+                        30.
+                    },
+                    if active { GOLD } else { accent },
+                );
+            }
+            Kind::Setting => {
+                self.text(b.label, [x + 12, middle], 20., accent, Align::Left);
+                self.text(
+                    &b.detail,
+                    [x + w - 44, middle],
+                    19.,
+                    if b.enabled { GOLD } else { SOFT },
+                    Align::Right,
+                );
+                let (rx, my) = ((x + w - 20) as f32, middle as f32);
+                for side in [1., -1.] {
+                    self.line([rx - 3., my + side * 5.], [rx + 2., my], 1.7, accent, 0.85);
+                }
+            }
+            Kind::Place => {
+                let title = if b.detail.is_empty() {
+                    b.label
+                } else {
+                    &b.detail
+                };
+                self.text(title, [x + 16, middle], 19., accent, Align::Left);
+                if !b.detail.is_empty() && !b.label.is_empty() {
+                    self.text(b.label, [x + w - 33, middle], 14., SOFT, Align::Right);
+                }
+            }
+            Kind::Choice => {
+                self.heading(b.label, x + 19, middle - 14, 24., accent);
+                self.text(&b.detail, [x + 19, middle + 17], 16., SOFT, Align::Left);
+                self.diamond(
+                    (x + w - 26) as f32,
+                    middle as f32,
+                    9.,
+                    if b.checked { GOLD } else { SOFT },
+                );
+            }
+            Kind::Step | Kind::Primary | Kind::Secondary => {
+                self.text(
+                    b.label,
+                    [x + w / 2, middle],
+                    if b.kind == Kind::Step { 27. } else { 20. },
+                    accent,
+                    Align::Center,
+                );
+            }
+        }
+        if b.checked {
+            let cx = (x + w - 26) as f32;
+            let cy = middle as f32;
+            self.line([cx - 3., cy], [cx + 3., cy], 3., GOLD, 1.);
+            self.line([cx, cy - 3.], [cx, cy + 3.], 3., GOLD, 1.);
+        }
+    }
+
+    fn annotations(&mut self, p: &Panel) {
+        let v = p.proposed;
+        match p.page {
+            Page::Pause => {
+                let status = format!(
+                    "{}   ·   {}",
+                    size_text([v.width, v.height]),
+                    v.reconstruction.label()
+                );
+                self.text(&status, [13, 604], 17., SOFT, Align::Left);
+                self.rule(13, 571, 489);
+            }
+            Page::Options => {
+                self.caption("DISPLAY", 20, 144);
+                self.caption("MOUSE", 20, 376);
+                self.text("Sensitivity", [22, 424], 20., PAPER, Align::Left);
+                self.text(
+                    &format!("{}%", v.sensitivity),
+                    [406, 424],
+                    19.,
+                    GOLD,
+                    Align::Center,
+                );
+                let status = match p.feedback {
+                    Feedback::Saved => "Settings saved",
+                    Feedback::Applied => "Settings applied for this session",
+                    Feedback::SaveFailed => "Could not save your settings. Try Apply again.",
+                    Feedback::Reverted => "Previous settings restored",
+                    Feedback::CouldNotApply => "Could not apply this display setting.",
+                    Feedback::None => "",
+                };
+                self.text(status, [20, 535], 16., GOLD, Align::Left);
+            }
+            Page::Viewpoints if !p.scene.free => {
+                self.text(
+                    "Finish the current action before moving.",
+                    [17, 531],
+                    17.,
+                    GOLD,
+                    Align::Left,
+                );
+            }
+            Page::Confirm => {
+                self.heading(&size_text([v.width, v.height]), 14, 210, 34., PAPER);
+                self.text(v.reconstruction.label(), [14, 264], 22., GOLD, Align::Left);
+                self.text(
+                    &format!("Reverting in {} seconds", p.seconds),
+                    [14, 353],
+                    21.,
+                    PAPER,
+                    Align::Left,
+                );
+                self.fill(Rect(14, 392, 484, 3), SOFT, 0.30);
+                self.fill(
+                    Rect(
+                        14,
+                        392,
+                        484 * i32::from(p.seconds) / i32::from(super::TRIAL_SECS),
+                        3,
+                    ),
+                    GOLD,
+                    0.95,
+                );
+            }
+            Page::Quit => {
+                self.text(
+                    "This will close EnglandRPG.",
+                    [14, 205],
+                    23.,
+                    PAPER,
+                    Align::Left,
+                );
+                self.text(
+                    "Your current position will be lost.",
+                    [14, 251],
+                    20.,
+                    SOFT,
+                    Align::Left,
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn raster(panel: Panel, output: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
+    let area = Geometry::new(output);
+    let serif = crate::legend::face()
+        .or_else(sans)
+        .context("menu requires a system typeface")?;
+    let [w, h] = area.size;
+    let mut canvas = Canvas {
+        pixels: vec![[0; 4]; (w * h) as usize],
+        area,
+        serif,
+        sans: sans().unwrap_or(serif),
+    };
+    canvas.header(&panel);
+    canvas.annotations(&panel);
+    for button in panel.buttons() {
+        canvas.button(&panel, button);
+    }
+    let [x, y] = area.origin;
+    Ok((canvas.pixels, UVec4::new(w, h, x | (y << 16), 1 << 31)))
+}

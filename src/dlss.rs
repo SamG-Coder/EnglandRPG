@@ -1,5 +1,5 @@
-//! Every playable view uses Super Resolution Quality. The non-interactive
-//! reference integrator and numerical exports retain raw film coordinates.
+//! Playable reconstruction methods share the Quality input resolution.
+//! Offline reference integration retains raw film coordinates.
 use crate::gpu::{Gpu, Queue};
 use anyhow::{Result, bail};
 use ash::vk;
@@ -40,7 +40,57 @@ impl Mode {
     }
 }
 
+/// The display reconstruction is independent of the input resolution policy.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Reconstruction {
+    #[default]
+    Dlss,
+    Perspective,
+    Orthographic,
+    Camera,
+}
+
+impl Reconstruction {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Dlss => Mode::Quality.label(),
+            Self::Perspective => "Perspective",
+            Self::Orthographic => "Orthographic",
+            Self::Camera => "Orthographic + camera detail",
+        }
+    }
+
+    #[cfg(any(ngx, test))]
+    fn needs_sr_input(self) -> bool {
+        matches!(self, Self::Dlss | Self::Perspective)
+    }
+}
+
+impl std::str::FromStr for Reconstruction {
+    type Err = serde::de::value::Error;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        use serde::{Deserialize, de::IntoDeserializer};
+        Self::deserialize(name.into_deserializer())
+    }
+}
+
+/// Cover the full grid exactly once in whole 8x8 workgroups. DispatchBase
+/// preserves the global pixel coordinates, including the random path seeds.
+#[cfg(any(ngx, test))]
+fn perspective_tiles([w, h]: [u32; 2], mut record: impl FnMut(u32, u32, u32, u32)) {
+    const WIDTH: u32 = 32;
+    const HEIGHT: u32 = 16;
+    for y in (0..h).step_by(HEIGHT as usize) {
+        for x in (0..w).step_by(WIDTH as usize) {
+            record(x, y, WIDTH.min(w - x), HEIGHT.min(h - y));
+        }
+    }
+}
+
 pub struct Evaluation {
+    pub reconstruction: Reconstruction,
     pub set: vk::DescriptorSet,
     pub jitter: Vec4,
     pub reset: bool,
@@ -92,18 +142,36 @@ impl Dlss {
         );
         Ok(Some(dlss))
     }
+
+    /// Prepare before recording a frame, after retiring any prior submission.
+    /// On a method change, invalidate frame history before the next evaluation.
+    pub fn prepare_reconstruction(
+        &mut self,
+        q: &mut Queue,
+        reconstruction: Reconstruction,
+    ) -> Result<()> {
+        #[cfg(ngx)]
+        return self.driver.prepare_reconstruction(q, reconstruction);
+        #[cfg(not(ngx))]
+        {
+            let _ = (q, reconstruction);
+            bail!("no NGX in this build")
+        }
+    }
+
     pub fn evaluate(&self, q: &Queue, frame: Evaluation) -> Result<()> {
         #[cfg(ngx)]
         return self.driver.evaluate(q, frame);
         #[cfg(not(ngx))]
         {
             let Evaluation {
+                reconstruction,
                 set,
                 jitter,
                 reset,
                 milliseconds,
             } = frame;
-            let _ = (q, set, jitter, reset, milliseconds);
+            let _ = (q, reconstruction, set, jitter, reset, milliseconds);
             bail!("no NGX in this build")
         }
     }
@@ -125,6 +193,55 @@ impl Dlss {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reconstruction_settings_and_input_dispatch() {
+        use Reconstruction::*;
+        assert_eq!(Reconstruction::default(), Dlss);
+        assert_eq!(Dlss.label(), Mode::Quality.label());
+        for (method, name, sr_input) in [
+            (Dlss, "dlss", true),
+            (Perspective, "perspective", true),
+            (Orthographic, "orthographic", false),
+            (Camera, "camera", false),
+        ] {
+            assert_eq!(serde_json::to_value(method).unwrap(), name);
+            assert_eq!(
+                serde_json::from_value::<Reconstruction>(name.into()).unwrap(),
+                method
+            );
+            assert_eq!(name.parse::<Reconstruction>().unwrap(), method);
+            assert_eq!(method.needs_sr_input(), sr_input);
+        }
+        assert!("unknown".parse::<Reconstruction>().is_err());
+    }
+
+    #[test]
+    fn perspective_tiles_keep_every_workgroup_exactly_once() {
+        for [width, height] in [
+            [1_u32, 1_u32],
+            [256, 128],
+            [257, 129],
+            [1600, 900],
+            [3840, 2160],
+        ] {
+            let [w, h] = [width.div_ceil(8), height.div_ceil(8)];
+            let mut visited = vec![false; (w * h) as usize];
+            perspective_tiles([w, h], |x, y, dx, dy| {
+                assert!((1..=32).contains(&dx) && (1..=16).contains(&dy));
+                assert!(x + dx <= w && y + dy <= h);
+                for row in y..y + dy {
+                    for column in x..x + dx {
+                        let i = (row * w + column) as usize;
+                        assert!(!visited[i]);
+                        visited[i] = true;
+                    }
+                }
+            });
+            assert!(visited.into_iter().all(|v| v));
+        }
+    }
+
     #[test]
     fn quality_is_two_thirds_on_each_axis() {
         assert_eq!(Mode::Quality.resolution([1920, 1080]), [1280, 720]);

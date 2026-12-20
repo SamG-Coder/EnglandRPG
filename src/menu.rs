@@ -1,0 +1,455 @@
+//! The paint list and hit testing share one set of logical rectangles.
+//! Only a changed page, selection or confirmation timer needs rasterizing.
+use crate::{dlss::Reconstruction, viewer::preferences::Preferences};
+mod art;
+#[cfg(test)]
+mod tests;
+pub use art::raster;
+
+pub const TRIAL_SECS: u8 = 15;
+const WIDTH: i32 = 520;
+const HEIGHT: i32 = 640;
+pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Pause,
+    Options,
+    Resolution,
+    Upscaler,
+    Viewpoints,
+    Scene,
+    Confirm,
+    Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Control {
+    Motion,
+    Wind,
+    Power,
+    Camera,
+    Follow,
+    Home,
+    KeyLight,
+    FillLight,
+    Fire,
+    Prop,
+    Shake,
+    Shutter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Resume,
+    Back,
+    Quit,
+    Open(Page),
+    WindowMode,
+    Resolution([u32; 2]),
+    Upscaler(Reconstruction),
+    Sensitivity(i16),
+    Invert,
+    Apply,
+    Keep,
+    Revert,
+    Visit(u8),
+    Scene(Control),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Feedback {
+    #[default]
+    None,
+    SaveFailed,
+    CouldNotApply,
+    Reverted,
+    Saved,
+    Applied,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SceneState {
+    pub village: bool,
+    pub studio: bool,
+    pub running: bool,
+    pub wind: bool,
+    pub power: bool,
+    pub walking: bool,
+    pub follow: bool,
+    pub visits: u16,
+    pub studio_lights: [bool; 3],
+    pub prop: bool,
+    pub has_floor: bool,
+    pub free: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Panel {
+    pub page: Page,
+    pub current: Preferences,
+    pub proposed: Preferences,
+    pub desktop: [u32; 2],
+    pub scene: SceneState,
+    pub seconds: u8,
+    pub hover: Option<Action>,
+    pub pressed: Option<Action>,
+    pub feedback: Feedback,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Geometry {
+    pub origin: [u32; 2],
+    pub size: [u32; 2],
+    scale: f32,
+}
+
+impl Geometry {
+    pub fn new([w, h]: [u32; 2]) -> Self {
+        let scale = (h as f32 / 840.).min(w as f32 / 650.).min(2.);
+        let size = [WIDTH, HEIGHT].map(|n| ((n as f32) * scale).round().max(1.) as u32);
+        let indent = ((w as f32 * 0.074).min(144. * scale)) as u32;
+        Self {
+            origin: [
+                indent.min(w.saturating_sub(size[0]) / 2),
+                h.saturating_sub(size[1]) / 2,
+            ],
+            size,
+            scale,
+        }
+    }
+}
+
+#[derive(Copy, Clone)]
+struct Rect(i32, i32, i32, i32);
+
+impl Rect {
+    fn contains(self, p: [f32; 2]) -> bool {
+        let Self(x, y, w, h) = self;
+        (x as f32..(x + w) as f32).contains(&p[0]) && (y as f32..(y + h) as f32).contains(&p[1])
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Link,
+    Setting,
+    Step,
+    Place,
+    Choice,
+    Primary,
+    Secondary,
+}
+
+struct Button {
+    action: Action,
+    bounds: Rect,
+    label: &'static str,
+    detail: String,
+    kind: Kind,
+    checked: bool,
+    enabled: bool,
+}
+
+impl Button {
+    fn new(action: Action, bounds: Rect, label: &'static str, kind: Kind) -> Self {
+        Self {
+            action,
+            bounds,
+            label,
+            detail: String::new(),
+            kind,
+            checked: false,
+            enabled: true,
+        }
+    }
+    fn detail(mut self, text: impl Into<String>) -> Self {
+        self.detail = text.into();
+        self
+    }
+    fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+    fn checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
+    }
+}
+
+pub const PLACES: [&str; 12] = [
+    "West Row",
+    "South cart",
+    "Bread board",
+    "Common oven",
+    "Churchyard",
+    "Nave",
+    "Pond",
+    "Garden",
+    "North house",
+    "East house",
+    "North Manor barn",
+    "Yard gate",
+];
+
+fn size_text([w, h]: [u32; 2]) -> String {
+    format!("{w} × {h}")
+}
+
+impl Panel {
+    pub fn target(self, size: [u32; 2], point: [u32; 2]) -> Option<Action> {
+        let g = Geometry::new(size);
+        let p = std::array::from_fn(|i| (point[i] as f32 + 0.5 - g.origin[i] as f32) / g.scale);
+        self.buttons()
+            .into_iter()
+            .find(|b| b.enabled && b.bounds.contains(p))
+            .map(|b| b.action)
+    }
+
+    pub(crate) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
+        let g = Geometry::new(size);
+        let Rect(x, y, w, h) = self
+            .buttons()
+            .into_iter()
+            .find(|b| b.action == action)
+            .unwrap()
+            .bounds;
+        let [dx, dy] = [x + w / 2, y + h / 2].map(|n| (n as f32 * g.scale).round() as u32);
+        [g.origin[0] + dx, g.origin[1] + dy]
+    }
+
+    fn buttons(self) -> Vec<Button> {
+        use Action::*;
+        use Kind::*;
+        let opts = self.proposed;
+        let selected = [opts.width, opts.height];
+        let state = self.scene;
+        let mut out = Vec::with_capacity(14);
+        let footer = |action, label, primary| {
+            Button::new(
+                action,
+                if primary {
+                    Rect(270, 559, 240, 58)
+                } else {
+                    Rect(10, 559, 240, 58)
+                },
+                label,
+                if primary { Primary } else { Secondary },
+            )
+        };
+        let on = |v| if v { "On" } else { "Off" };
+        match self.page {
+            Page::Pause => {
+                let mut y = 164;
+                for (action, name) in [
+                    (Resume, "Resume"),
+                    (Open(Page::Options), "Options"),
+                    (Open(Page::Viewpoints), "Viewpoints"),
+                    (Open(Page::Scene), "Scene controls"),
+                    (Open(Page::Quit), "Quit to desktop"),
+                ] {
+                    if action == Open(Page::Viewpoints) && state.visits == 0 {
+                        continue;
+                    }
+                    if action == Open(Page::Quit) {
+                        y += 24;
+                    }
+                    out.push(Button::new(action, Rect(10, y, 480, 65), name, Link));
+                    y += 69;
+                }
+            }
+            Page::Options => {
+                let method = match opts.reconstruction {
+                    Reconstruction::Camera => "Camera detail",
+                    _ => opts.reconstruction.label(),
+                };
+                for (y, action, label, value) in [
+                    (
+                        161,
+                        WindowMode,
+                        "Display mode",
+                        if opts.fullscreen {
+                            "Borderless fullscreen"
+                        } else {
+                            "Windowed"
+                        }
+                        .to_owned(),
+                    ),
+                    (
+                        220,
+                        Open(Page::Resolution),
+                        "Resolution",
+                        size_text(selected),
+                    ),
+                    (279, Open(Page::Upscaler), "Upscaler", method.to_owned()),
+                    (
+                        456,
+                        Invert,
+                        "Invert vertical look",
+                        on(opts.invert_y).to_owned(),
+                    ),
+                ] {
+                    out.push(
+                        Button::new(action, Rect(10, y, 500, 57), label, Setting).detail(value),
+                    );
+                }
+                for (x, delta) in [(303, -5), (454, 5)] {
+                    out.push(
+                        Button::new(
+                            Sensitivity(delta),
+                            Rect(x, 400, 56, 49),
+                            if delta > 0 { "+" } else { "−" },
+                            Step,
+                        )
+                        .enabled(if delta > 0 {
+                            opts.sensitivity < 200
+                        } else {
+                            opts.sensitivity > 25
+                        }),
+                    );
+                }
+                out.push(footer(Back, "Back", false));
+                out.push(
+                    footer(Apply, "Apply", true)
+                        .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
+                );
+            }
+            Page::Resolution => {
+                let mut sizes = vec![
+                    [1280, 720],
+                    [1600, 900],
+                    [1920, 1080],
+                    [1920, 1200],
+                    [2560, 1440],
+                    [2560, 1600],
+                    [3200, 1504],
+                    [3440, 1440],
+                    [3840, 2160],
+                    self.desktop,
+                    selected,
+                    [self.current.width, self.current.height],
+                ];
+                sizes.retain(|&[w, h]| Preferences::supports_size(w, h));
+                sizes.sort_unstable();
+                sizes.dedup();
+                for (i, size) in sizes.into_iter().enumerate() {
+                    let label = if size == self.desktop { "Desktop" } else { "" };
+                    out.push(
+                        Button::new(Resolution(size), grid(i), label, Place)
+                            .detail(size_text(size))
+                            .checked(selected == size),
+                    );
+                }
+                out.push(footer(Back, "Back", false));
+            }
+            Page::Upscaler => {
+                use Reconstruction::*;
+                for (index, (method, name, description)) in [
+                    (
+                        Dlss,
+                        "DLSS 4.5 Quality",
+                        "NVIDIA Super Resolution   ·   Default",
+                    ),
+                    (
+                        Orthographic,
+                        "Orthographic",
+                        "Adaptive edges and two surface histories",
+                    ),
+                    (
+                        Camera,
+                        "Orthographic + camera detail",
+                        "Samples material detail during camera motion",
+                    ),
+                    (
+                        Perspective,
+                        "Perspective",
+                        "Extra traced paths   ·   Very high GPU cost",
+                    ),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    out.push(
+                        Button::new(
+                            Upscaler(method),
+                            Rect(10, 138 + index as i32 * 94, 500, 91),
+                            name,
+                            Choice,
+                        )
+                        .detail(description)
+                        .checked(opts.reconstruction == method),
+                    );
+                }
+                out.push(footer(Back, "Back", false));
+            }
+            Page::Viewpoints => {
+                for (i, label) in PLACES.iter().enumerate() {
+                    if state.visits & (1 << i) != 0 {
+                        out.push(
+                            Button::new(Visit(i as u8), grid(i), label, Place).enabled(state.free),
+                        );
+                    }
+                }
+                out.push(footer(Back, "Back", false));
+            }
+            Page::Scene => {
+                use Control::*;
+                let mut add = |control, label, value, enabled| {
+                    let y = 136 + out.len() as i32 * 56;
+                    out.push(
+                        Button::new(Scene(control), Rect(10, y, 500, 54), label, Setting)
+                            .detail(value)
+                            .enabled(enabled),
+                    );
+                };
+                if state.studio {
+                    add(KeyLight, "Warm panel", on(state.studio_lights[0]), true);
+                    add(FillLight, "Cool panel", on(state.studio_lights[1]), true);
+                    add(Fire, "Hearth", on(state.studio_lights[2]), true);
+                    add(Prop, "Moving jug", on(state.prop), true);
+                    add(Shake, "Shake camera", "Start", true);
+                    add(Shutter, "Shutter", "Move", true);
+                } else {
+                    add(Motion, "World motion", on(state.running), true);
+                    if state.village {
+                        add(Wind, "Wind", on(state.wind), true);
+                    }
+                    add(Power, "Lighting", on(state.power), true);
+                    if state.has_floor {
+                        add(
+                            Camera,
+                            "Camera",
+                            if state.walking {
+                                "Walking"
+                            } else {
+                                "Free flight"
+                            },
+                            state.free,
+                        );
+                    }
+                    add(Follow, "Guided walk", on(state.follow), state.free);
+                }
+                add(Home, "Return to start", "Reset", true);
+                out.push(footer(Back, "Back", false));
+            }
+            Page::Confirm => {
+                out.push(footer(Revert, "Revert", false));
+                out.push(footer(Keep, "Keep settings", true));
+            }
+            Page::Quit => {
+                out.push(footer(Back, "Cancel", false));
+                out.push(footer(Quit, "Quit", true));
+            }
+        }
+        out
+    }
+}
+
+fn grid(i: usize) -> Rect {
+    Rect(
+        10 + 255 * (i as i32 % 2),
+        138 + 62 * (i as i32 / 2),
+        245,
+        60,
+    )
+}

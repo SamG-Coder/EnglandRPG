@@ -15,6 +15,14 @@ pub(super) struct Experiment {
 }
 
 impl Experiment {
+    pub(super) fn lights(&self) -> [bool; 3] {
+        [!self.panel_off[0], !self.panel_off[1], !self.fire_off]
+    }
+
+    pub(super) fn moving(&self) -> bool {
+        self.prop_time.is_some()
+    }
+
     pub(super) fn press(&mut self, key: K) {
         match key {
             K::KeyU => self.panel_off[0] ^= true,
