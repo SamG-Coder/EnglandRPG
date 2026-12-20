@@ -17,7 +17,7 @@ fn allocate_all_reachable_passes() {
                 assert!(
                     (11..=13).all(|i| !has(i) && Programs::needed(i, mode, glass, outdoor, true))
                 );
-                assert!((14..=20).all(|i| has(i) == outdoor));
+                assert!((14..=21).all(|i| has(i) == outdoor));
                 if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
                 } else {

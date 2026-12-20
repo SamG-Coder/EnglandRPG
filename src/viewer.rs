@@ -437,6 +437,7 @@ fn display_error(hdr: &[[f32; 4]], pixels: &[[u8; 4]], s: Settings) -> u8 {
 }
 
 struct Live {
+    audio: Option<crate::sound::Output>,
     renderer: Renderer,
     rig: motion::Rig,
     chain: Chain,
@@ -550,10 +551,30 @@ impl Live {
         }
         let home = pose.camera;
         renderer.set_pose(pose);
+        let audio = if scene.site.is_none() || o.mute || pacing.reviewing() {
+            None
+        } else if o.smoke_menu.is_some() {
+            renderer.listen()?;
+            Some(crate::sound::Output::monitor())
+        } else if interactive {
+            match crate::sound::Output::open().and_then(|output| {
+                renderer.listen()?;
+                Ok(output)
+            }) {
+                Ok(output) => Some(output),
+                Err(reason) => {
+                    eprintln!("Continuing without audio: {reason:#}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
         if interactive {
             renderer.q.defer_presentation();
         }
         Ok(Self {
+            audio,
             renderer,
             chain,
             pause,
@@ -756,6 +777,13 @@ impl Live {
             .then_some(size)
     }
     fn present_frame(&mut self) -> Result<()> {
+        if let Some(audio) = &mut self.audio {
+            if let Some(levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
+                audio.update(self.renderer.sound_field()?, levels);
+            } else {
+                audio.suspend();
+            }
+        }
         self.dirty |= !self.chain.present()?;
         if self.dirty {
             self.pause.invalidate();
@@ -874,6 +902,14 @@ impl Live {
             gate.apply(&mut pose);
         }
         let input_camera = pose.camera;
+        if let Some(audio) = &mut self.audio {
+            audio.motion = crate::sound::Travel {
+                eye: input_camera.eye,
+                seconds: dt,
+                grounded: self.grounded && !swinging && panel.is_none(),
+                loaded: keys.loaded,
+            };
+        }
         if let Some(experiment) = &self.playback.experiment {
             experiment.apply(&mut pose)?;
         }
@@ -1389,6 +1425,9 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(focused) => {
                 l.pause.clear_pointer();
                 l.input.window_focus(&l.window, focused);
+                if !focused && let Some(audio) = &mut l.audio {
+                    audio.suspend();
+                }
             }
             WindowEvent::Moved(_) if l.pause.open() => {
                 // A monitor change can alter the Desktop resolution choice.

@@ -55,6 +55,14 @@ pub(super) struct Pause {
 }
 
 impl Pause {
+    pub(super) fn audio_levels(&self) -> Option<crate::sound::Levels> {
+        match self.page {
+            None => Some(self.active.audio),
+            Some(Page::Audio) => Some(self.edit.audio),
+            _ => None,
+        }
+    }
+
     pub(super) fn new(o: &Options, village: bool) -> Self {
         let can_save = village && o.review_live.is_none() && o.smoke == 0;
         let mut active = Preferences::new(
@@ -76,6 +84,7 @@ impl Pause {
                     // A command-line display override leaves mouse preferences intact.
                     active.sensitivity = saved.sensitivity;
                     active.invert_y = saved.invert_y;
+                    active.audio = saved.audio;
                 }
                 Err(e) => eprintln!("Ignoring unreadable settings. {e:#}"),
                 Ok(None) => {}
@@ -195,6 +204,7 @@ impl Live {
                 ..Default::default()
             },
             village: self.renderer.outdoor,
+            audio: self.audio.is_some(),
             studio: experiment.is_some(),
             running: self.playback.running,
             wind: self.playback.breeze,
@@ -232,6 +242,9 @@ impl Live {
     }
 
     pub(super) fn show_menu(&mut self) {
+        if let Some(audio) = &mut self.audio {
+            audio.suspend();
+        }
         self.pause.recapture = self.input.captured;
         self.mouse_look(false);
         self.input.held.clear();
@@ -266,7 +279,9 @@ impl Live {
             Some(Page::Weather) => self.pause.set_page(Page::Scene),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
             Some(Page::Neural(editor)) => self.pause.set_page(editor.parent()),
-            Some(Page::Resolution | Page::Upscaler) => self.pause.set_page(Page::Options),
+            Some(Page::Resolution | Page::Upscaler | Page::Audio) => {
+                self.pause.set_page(Page::Options)
+            }
             _ => {
                 self.pause.edit = self.pause.active;
                 self.pause.set_page(Page::Pause);
@@ -326,6 +341,13 @@ impl Live {
             Neural(edit) => {
                 if let Some(Page::Neural(editor)) = p.page {
                     editor.edit(&mut p.edit.nvidia.reconstruction.neural, edit);
+                }
+            }
+            Volume(bus, delta) => bus.change(&mut p.edit.audio, delta),
+            RestoreAudio => p.edit.audio = crate::sound::Levels::FULL,
+            PreviewStep => {
+                if let Some(audio) = &mut self.audio {
+                    audio.test_step();
                 }
             }
             Readout(_) => {}

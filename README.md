@@ -28,7 +28,7 @@ Follow the [first build guide](docs/running.md#first-build) to set up Rust, the 
 .\Village.cmd --width 2560 --height 1440
 ~~~
 
-Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. The [settings page](docs/running.md#village) shows the render and output resolutions. For a 16∶9 display, use `.\Village.cmd --fullscreen --width 2560 --height 1440`. For the 16∶10 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
+Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. Run [Rain.cmd](Rain.cmd) to hear rain on the lane, under thatch and beside the pond. [Audio options](docs/running.md#audio) let you test a footstep on the current ground. The [settings page](docs/running.md#village) shows the render and output resolutions. For a 16∶9 display, use `.\Village.cmd --fullscreen --width 2560 --height 1440`. For the 16∶10 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
 
 ## Lighting studio
 

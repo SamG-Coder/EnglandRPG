@@ -149,6 +149,41 @@ impl Live {
         self.menu_back();
         self.test_click(o, Open(Page::Options))?;
         self.page_shot(o, Page::Options, dir, "options")?;
+        if self.renderer.outdoor {
+            use crate::menu::Bus;
+            self.test_click(o, Open(Page::Audio))?;
+            self.test_click(o, Volume(Bus::Rain, -5))?;
+            self.test_click(o, Volume(Bus::Steps, -5))?;
+            self.page_shot(o, Page::Audio, dir, "audio")?;
+            let levels = self.pause.audio_levels().context("missing audio page")?;
+            ensure!(
+                levels.rain == 95
+                    && levels.steps == 95
+                    && self.pause.active.audio == crate::sound::Levels::FULL,
+                "wrong audio edits"
+            );
+            if self.grounded
+                && let Some(audio) = &self.audio
+            {
+                ensure!(
+                    !audio.heard_preview(levels),
+                    "spurious step on entering audio controls"
+                );
+                self.test_click(o, PreviewStep)?;
+                self.menu_frames(o, 2)?;
+                ensure!(
+                    self.audio.as_ref().is_some_and(|a| a.heard_preview(levels)),
+                    "no surface under test step"
+                );
+            }
+            self.test_click(o, RestoreAudio)?;
+            ensure!(
+                self.pause.audio_levels().context("missing audio page")?
+                    == crate::sound::Levels::FULL,
+                "wrong volume reset"
+            );
+            self.test_click(o, Back)?;
+        }
         self.test_click(o, Open(Page::Upscaler))?;
         self.page_shot(o, Page::Upscaler, dir, "upscaler")?;
         if self.pause.active.nvidia.reconstruction.neural.enabled {

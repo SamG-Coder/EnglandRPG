@@ -1,0 +1,202 @@
+{
+  "model": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+  "revision": "517659da401f2702565ddafda9379efc7ccfc6ab",
+  "upstream": "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0",
+  "sample_rate": 48000,
+  "steps": 100,
+  "sigma_shift": 5,
+  "sources": {
+    "sole": {
+      "prompt": "Soft leather shoes, walking on packed dirt, distinct footsteps with a short scrape of the sole. Studio foley.",
+      "seed": 88401,
+      "seconds": 11,
+      "cfg": 3.2,
+      "band_hz": [74, 9900],
+      "contacts_ms": [730, 1920, 2310, 3910, 4400, 6630, 8070, 8600]
+    },
+    "earth": {
+      "prompt": "Footsteps walking slowly on dry dirt, close microphone.",
+      "seed": 936851,
+      "seconds": 9,
+      "cfg": 4,
+      "band_hz": [77, 12000],
+      "contacts_ms": [590, 1610, 2090, 2930, 3700, 5120, 6320, 8290]
+    },
+    "grass": {
+      "prompt": "Footsteps, walking on damp grass, soft crunching sound with every step. Close field recording.",
+      "seed": 38001,
+      "seconds": 10,
+      "cfg": 3.2,
+      "band_hz": [142, 14600],
+      "contacts_ms": [910, 2150, 2700, 3310, 4600, 5690, 6910, 9440]
+    },
+    "grit": {
+      "prompt": "Someone walks on a path covered in loose dirt and gravel. Steady footsteps crunching with fine gritty scuffs.",
+      "seed": 206624,
+      "seconds": 10,
+      "cfg": 4,
+      "band_hz": [120, 13000],
+      "contacts_ms": [280, 910, 1520, 2150, 3400, 5190, 6480, 9010]
+    },
+    "mud": {
+      "prompt": "Shoes steadily walking on a wet dirt path, close up moist footfalls in soft soil, gritty and slightly squelchy.",
+      "seed": 937132,
+      "seconds": 10,
+      "cfg": 3.45,
+      "band_hz": [105, 12500],
+      "contacts_ms": [610, 1100, 1830, 2970, 4080, 5660, 7500, 8170]
+    },
+    "wet": {
+      "prompt": "Footsteps walking on wet pavement after the rain. Close shoe slaps on wet stones, little splashes as each foot lifts.",
+      "seed": 638101,
+      "seconds": 9,
+      "cfg": 3.8,
+      "band_hz": [85, 14900],
+      "contacts_ms": [320, 940, 1630, 2280, 3580, 4870, 6250, 7630]
+    },
+    "stone": {
+      "prompt": "One person walking on a cobbled street in soft shoes. Clear close footsteps at walking pace in a quiet space.",
+      "seed": 60380,
+      "seconds": 10,
+      "cfg": 3.2,
+      "band_hz": [74, 10900],
+      "contacts_ms": [1260, 1870, 2510, 3180, 5320, 6590, 7230, 9070]
+    },
+    "boards": {
+      "prompt": "Footsteps walking on a wooden floor, soft shoes, creaky old floorboards. Quiet room.",
+      "seed": 75390,
+      "seconds": 9,
+      "cfg": 4,
+      "band_hz": [63, 9200],
+      "contacts_ms": [1430, 2000, 2590, 3810, 4410, 5070, 5680, 6850]
+    },
+    "straw": {
+      "prompt": "Slow footsteps crunching on straw, each step rustling and crackling in a quiet barn.",
+      "seed": 587211,
+      "seconds": 9,
+      "cfg": 4,
+      "band_hz": [95, 12600],
+      "contacts_ms": [1000, 1610, 3000, 3860, 4390, 5090, 6530, 7970]
+    },
+    "wade": {
+      "prompt": "Footsteps splashing through shallow water as someone walks through puddles, close up.",
+      "seed": 5404,
+      "seconds": 9,
+      "cfg": 4,
+      "band_hz": [106, 13700],
+      "contacts_ms": [150, 1150, 2090, 3080, 4090, 5130, 6140, 7290]
+    },
+    "drizzle": {
+      "prompt": "A gentle drizzle of light rain with sparse soft droplets quietly pattering on grass in the countryside. A faint delicate rainfall ambience.",
+      "seed": 20193,
+      "seconds": 22,
+      "cfg": 3.2,
+      "band_hz": [102, 11300],
+      "range_ms": [850, 20850]
+    },
+    "rain": {
+      "prompt": "Rain falling steadily on a dirt road in an open field. Many distinct tiny splats of raindrops close to the microphone with a continuous smooth wide soft distant rainfall rumble. Quiet natural outdoor rain ambience.",
+      "seed": 1370213,
+      "seconds": 26,
+      "cfg": 4,
+      "band_hz": [89, 16300],
+      "range_ms": [520, 19170]
+    },
+    "squall": {
+      "prompt": "Constant heavy rain falling on a grass field. Realistic strong rain pattering and splashing, a deep steady wash with many tiny droplets.",
+      "seed": 927681,
+      "seconds": 26,
+      "cfg": 3.4,
+      "band_hz": [55, 16400],
+      "range_ms": [830, 24980]
+    },
+    "distant": {
+      "prompt": "Heavy downpour in open countryside, a constant broad rushing sound of torrential rainfall pounding the ground and splashing against the wet earth. Strong natural rain wash and distinct nearby drops, continuous field recording.",
+      "seed": 1370210,
+      "seconds": 25,
+      "cfg": 4,
+      "band_hz": [55, 2650],
+      "range_ms": [570, 15720]
+    },
+    "leaves": {
+      "prompt": "Raindrops landing on large leaves, irregular taps and little ticks on top of a soft constant rainfall in the distance, natural continuous forest rain.",
+      "seed": 720901,
+      "seconds": 21,
+      "cfg": 3.2,
+      "band_hz": [150, 12400],
+      "range_ms": [1350, 20030]
+    },
+    "pond": {
+      "prompt": "Rain on water. Natural even pattering of rain on an open pond, a bed of gentle rain hiss with many delicate high droplets plinking on the surface.",
+      "seed": 38822,
+      "seconds": 21,
+      "cfg": 4.15,
+      "band_hz": [108, 14700],
+      "range_ms": [430, 20400]
+    },
+    "roof": {
+      "prompt": "Rain falls steadily on a thick thatch roof. The soft muted thumps of falling drops on dry straw, heard from just inside an open door. Quiet rain patter in the distance.",
+      "seed": 15371,
+      "seconds": 24,
+      "cfg": 3.65,
+      "band_hz": [170, 7000],
+      "range_ms": [1090, 22470]
+    },
+    "eaves": {
+      "prompt": "Inside a quiet little timber room under a thick thatched roof. Steady rain drumming softly on the straw roof overhead, a dense muted irregular patter with a few slightly heavier drops. Continuous pure rain sound.",
+      "seed": 1368104,
+      "seconds": 22,
+      "cfg": 4,
+      "band_hz": [164, 11800],
+      "range_ms": [380, 19820]
+    },
+    "turf": {
+      "prompt": "The sound of someone walking steadily through short soft grass. Soft thuds with a quiet swishing sound underfoot. Clean studio foley.",
+      "seed": 16842,
+      "seconds": 11,
+      "cfg": 3.3,
+      "band_hz": [111, 10500],
+      "contacts_ms": [590, 1280, 1950, 3390, 4140, 4900, 5620, 6360]
+    },
+    "brush": {
+      "prompt": "Walking on fresh springy green grass, soft cushioned footsteps with a gentle swish of grass blades, isolated foley, close microphone.",
+      "seed": 583162,
+      "seconds": 11,
+      "cfg": 3.5,
+      "band_hz": [260, 10600],
+      "contacts_ms": [570, 1460, 2480, 3390, 4810, 5550, 6640, 8560]
+    },
+    "floor": {
+      "prompt": "Close recording of slow footsteps on ancient stone slabs in soft shoes, small scuffs of leather soles and deep firm impacts, dry professional foley.",
+      "seed": 747330,
+      "seconds": 12,
+      "cfg": 3.75,
+      "band_hz": [86, 10800],
+      "contacts_ms": [270, 1110, 2790, 3780, 4740, 5800, 8540, 9550]
+    },
+    "paving": {
+      "prompt": "A natural rain shower on wet cobblestones in a quiet garden. Soft tinkling impacts of scattered rain drops. High quality close recording.",
+      "seed": 87215,
+      "seconds": 23,
+      "cfg": 4,
+      "band_hz": [180, 14200],
+      "range_ms": [530, 22170]
+    },
+    "planks": {
+      "prompt": "Rain drops hitting a wooden fence and dripping from its edge, a gentle spring shower. Detailed airy natural sound with many small separate impacts.",
+      "seed": 52226,
+      "seconds": 21,
+      "cfg": 3.65,
+      "band_hz": [143, 13000],
+      "range_ms": [510, 19850]
+    },
+    "verge": {
+      "prompt": "Numerous tiny droplets of rain land on grass. Delicate soft pattering of a light rain shower, soft deep background hiss. Natural ambience.",
+      "seed": 432115,
+      "seconds": 22,
+      "cfg": 3.65,
+      "band_hz": [190, 13000],
+      "range_ms": [515, 12870]
+    }
+  }
+}

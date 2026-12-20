@@ -16,6 +16,7 @@ mod replay;
 mod room_test;
 mod scene;
 mod site;
+mod sound;
 mod tour;
 mod tree;
 #[cfg(test)]
@@ -45,6 +46,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --weather fair|overcast|drizzle|rain|downpour|clearing|shower
+  --mute  disable live sound     --soundtrack  mix 60 Hz Village route to WAV
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
@@ -90,6 +92,8 @@ struct Options {
     grounded: bool,
     time: motion::Time,
     weather: weather::Weather,
+    mute: bool,
+    soundtrack: bool,
     sequence: replay::Sequence,
     animate: bool,
     experiment: bool,
@@ -128,6 +132,8 @@ impl Options {
             grounded: false,
             time: motion::Time::default(),
             weather: weather::Weather::default(),
+            mute: false,
+            soundtrack: false,
             sequence: replay::Sequence::default(),
             animate: false,
             experiment: false,
@@ -291,6 +297,8 @@ impl Options {
                 "--power" => s.settings.power = next()?.parse()?,
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
                 "--weather" => s.weather = next()?.parse()?,
+                "--mute" => s.mute = true,
+                "--soundtrack" => s.soundtrack = true,
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
                 "--micromap" => {
@@ -329,6 +337,11 @@ impl Options {
         }
         let sequence = s.sequence.output.is_some();
         let live = !sequence && s.output.is_none();
+        ensure!(!s.mute || live, "--mute applies to a live view");
+        ensure!(
+            !s.soundtrack || sequence && s.sequence.path.is_some(),
+            "--soundtrack needs --sequence and a 60 Hz --route"
+        );
         ensure!(
             !s.experiment || (live && !s.tour),
             "--experiment needs a live view without the fixed tour"

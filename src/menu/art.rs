@@ -201,6 +201,7 @@ impl Canvas {
         let (tag, title) = match p.page {
             Page::Pause => ("PAUSED", place),
             Page::Options => ("PAUSED", "Options"),
+            Page::Audio => ("OPTIONS", "Audio"),
             Page::Resolution => ("OPTIONS", "Resolution"),
             Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
             Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
@@ -395,8 +396,12 @@ impl Canvas {
                 self.rule(13, 571, 489);
             }
             Page::Options => {
-                self.caption("DISPLAY", 20, 144);
-                self.caption("MOUSE", 20, 376);
+                if p.scene.village {
+                    self.caption("DISPLAY, AUDIO AND MOUSE", 20, 144);
+                } else {
+                    self.caption("DISPLAY", 20, 144);
+                    self.caption("MOUSE", 20, 376);
+                }
                 self.text("Sensitivity", [22, 424], 20., PAPER, Align::Left);
                 self.text(
                     &format!("{}%", v.sensitivity),
@@ -414,6 +419,35 @@ impl Canvas {
                     Feedback::None => "",
                 };
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
+            }
+            Page::Audio => {
+                self.caption("VOLUME", 20, 144);
+                for (i, (_, label, value)) in audio_rows(v.audio).into_iter().enumerate() {
+                    let y = 189 + 71 * i as i32;
+                    self.text(label, [22, y - 5], 20., PAPER, Align::Left);
+                    self.fill(Rect(23, y + 16, 238, 3), SOFT, 0.32);
+                    self.fill(
+                        Rect(23, y + 16, 238 * i32::from(value) / 100, 3),
+                        GOLD,
+                        0.95,
+                    );
+                    self.text(&format!("{value}%"), [406, y], 19., GOLD, Align::Center);
+                }
+                let note = if !p.scene.audio {
+                    "Sound is off for this session."
+                } else if !p.scene.walking {
+                    "Return to walking to hear a test footstep."
+                } else {
+                    "Test a step on the ground beneath you."
+                };
+                self.text(note, [20, 484], 18., SOFT, Align::Left);
+                self.text(
+                    "Apply to keep your changes.",
+                    [20, 513],
+                    17.,
+                    SOFT,
+                    Align::Left,
+                );
             }
             Page::Upscaler => {
                 let output = [v.width, v.height];

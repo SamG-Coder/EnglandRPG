@@ -1,0 +1,99 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "daylight.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+#define TRACE_LAYERS
+#include "layers.glsl"
+
+// One group per listener, independent of the camera's resolution and
+// view direction. The audio thread only receives the reduced parameters.
+layout(buffer_reference,std430,buffer_reference_align=16) writeonly buffer Field {
+    vec4 samplePoint[64];
+};
+
+uint surface(Hit h,Vertex a) {
+    return layerRecord(h,a,isInterface(a),0.,a.n.w)&15u;
+}
+
+// Material and sub-foot turf blend, wetting and retained surface water.
+// A trace starting at the ankle would miss the surface in deeper water.
+// Only water can override a hit below the knee. Skip other obstructions
+// such as tables, and keep the search bounded around the walk mesh.
+vec4 foot(vec3 local) {
+    vec3 eye=frame.eye.xyz+local;
+    vec3 down=vec3(0.,0.,-1.);
+    float height=uintBitsToFloat(frame.listener.z);
+    Hit h;
+    if(!trace(eye,down,height+.44,false,h))return vec4(0.);
+    Vertex a=loadVertex(corner(h.tri,0));
+    if(h.t<height-.32 && !isPond(a)) {
+        if(!traceFrom(eye,down,height-.32,height+.44,false,h))return vec4(0.);
+        a=loadVertex(corner(h.tri,0));
+    }
+    uint layer=surface(h,a);
+    if(layer==WATER_LAYER)
+        return vec4(float(layer),0.,1.,smoothstep(0.,.30,height-h.t));
+    vec3 p=eye+down*h.t;
+    float wet=frame.storm.z>0.?frame.storm.z*rainExposure(p):0.;
+    float turf=layer==GRASS_LAYER || layer==LEAVES_LAYER?1.:0.;
+    float pool=0.;
+    if(a.tex.z==0. && a.tex.w<0.) {
+        Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
+        turf=coverageWeight(h.b,a,b,c);
+        if(wet>.02 && turf<.93) {
+            vec3 n=normalize(mat3(objects[h.objectID].current)*
+                (a.n.xyz*h.b.x+b.n.xyz*h.b.y+c.n.xyz*h.b.z));
+            float face=dot(n,normalize(vec3(-frame.fall.xy,1.)));
+            float amount=wet*(.11+.89*smoothstep(.02,.84,face));
+            pool=soilFilm(p,soilPores(p),amount,n.z,turf);
+        }
+    }
+    return vec4(float(layer),turf,wet,pool);
+}
+
+void main() {
+    uint i=gl_LocalInvocationIndex;
+    Field outputField=Field(frame.listener.xy);
+    vec3 right=normalize(frame.right.xyz);
+    if(i<2u) {
+        outputField.samplePoint[i]=foot(right*(i==0u?-.095:.095));
+        return;
+    }
+    Hit h;
+    if(i<40u) {
+        // Sample the roofs, foliage, water and ground actually struck by
+        // rain. A denser central disc follows the listener under eaves.
+        float t=float(i-2u);
+        float angle=t*2.39996323;
+        vec2 dir=vec2(cos(angle),sin(angle));
+        float r=.10+9.*t*t/(37.*37.);
+        vec3 up=vec3(-frame.fall.xy,1.);
+        vec3 o=frame.eye.xyz+vec3(r*dir,0.)+up*26.;
+        vec4 v=vec4(0.,-26.,r,dot(dir,right.xy));
+        if(trace(o,-up,50.,false,h)) {
+            Vertex a=loadVertex(corner(h.tri,0));
+            uint layer=surface(h,a);
+            if(a.tex.z==0. && a.tex.w<0.) {
+                Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
+                if(coverageWeight(h.b,a,b,c)>.50)layer=GRASS_LAYER;
+            }
+            v.x=float(layer);
+            v.y=26.-h.t;
+        }
+        outputField.samplePoint[i]=v;
+        return;
+    }
+    // Ear-height rays measure the direction of openings and the size
+    // and hardness of the nearby space, including off-camera walls.
+    float angle=(float(i-40u)+.5)*SKY_TAU/24.;
+    vec3 d=normalize(vec3(cos(angle),sin(angle),i%2u==0u?.09:-.07));
+    vec4 v=vec4(0.,24.,dot(d,right),0.);
+    if(trace(frame.eye.xyz,d,24.,false,h)) {
+        v.x=float(surface(h,loadVertex(corner(h.tri,0))));
+        v.y=h.t;
+    }
+    outputField.samplePoint[i]=v;
+}

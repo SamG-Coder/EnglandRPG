@@ -254,11 +254,8 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
         float porous=earth?mix(1.,.46,turf):sheet?.34:.71;
         float pool=0.;
         if(earth && amount>.02 && turf<.93) {
-            float pores=.62*moistureNoise(pos.xy*1.43)+.38*moistureNoise(pos.xy*6.7);
-            float grain=moistureNoise(pos.xy*23.1)+.21*moistureNoise(pos.xy*67.3);
-            float retention=.51*retainedWater(pos)+.93*pores+.34*grain+.57*amount;
-            pool=smoothstep(1.11,1.58,retention)*smoothstep(.914,.99,surfaceNormal.z)
-                *(1.-smoothstep(.12,.93,turf))*smoothstep(.22,.78,amount);
+            float pores=soilPores(pos);
+            pool=soilFilm(pos,pores,amount,surfaceNormal.z,turf);
             amount*=.76+.24*pores;
             // A thin standing film smooths the soil's microrelief. Retain
             // the geometric normal for masking and ray offsets.

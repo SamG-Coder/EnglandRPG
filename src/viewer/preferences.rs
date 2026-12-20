@@ -1,4 +1,4 @@
-//! Per-user video and camera choices. Only an explicit save may create or replace a file.
+//! Per-user video, camera and audio choices. Only an explicit save may create or replace a file.
 use crate::upscaler::Upscaler;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,8 @@ pub(crate) struct Preferences {
     pub sensitivity: u16,
     #[serde(default)]
     pub invert_y: bool,
+    #[serde(default)]
+    pub audio: crate::sound::Levels,
 }
 
 // A settings file may come from a build with different upscaler support.
@@ -74,6 +76,7 @@ impl Preferences {
             nvidia: crate::nvidia::Nvidia::DEFAULT,
             sensitivity: default_sensitivity(),
             invert_y: false,
+            audio: crate::sound::Levels::FULL,
         }
     }
 
@@ -105,6 +108,10 @@ impl Preferences {
         ensure!(
             (25..=200).contains(&self.sensitivity),
             "mouse sensitivity must be between 25% and 200%"
+        );
+        ensure!(
+            self.audio.master <= 100 && self.audio.rain <= 100 && self.audio.steps <= 100,
+            "audio levels must be between 0% and 100%"
         );
         self.nvidia.reconstruction.neural.validate()?;
         self.nvidia.presentation.validate()
@@ -282,9 +289,27 @@ mod tests {
                     nvidia: Default::default(),
                     sensitivity: 145,
                     invert_y: true,
+                    audio: Default::default(),
                 }
             );
             assert_eq!(fs::read(path)?, original);
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn audio_controls_round_trip_and_reject_out_of_range_values() -> Result<()> {
+        with_settings(|path| {
+            let mut v = WINDOW;
+            v.audio.master = 75;
+            v.audio.rain = 0;
+            v.audio.steps = 50;
+            v.write(path)?;
+            assert_eq!(Preferences::read(path)?, Some(v));
+            let mut invalid = v;
+            invalid.audio.steps = 101;
+            assert!(invalid.write(path).is_err());
+            assert_eq!(Preferences::read(path)?, Some(v));
             Ok(())
         })
     }

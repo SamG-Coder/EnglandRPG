@@ -51,6 +51,7 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
     }
 }
 
+mod listen;
 mod power;
 mod presentation_check;
 mod rain;
@@ -112,6 +113,7 @@ struct Frame {
     layer_colours: [UVec4; 4],
     storm: Vec4,
     fall: Vec4,
+    listener: UVec4,
 }
 
 #[repr(C)]
@@ -200,7 +202,7 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 21],
+    pipes: [vk::Pipeline; 22],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -233,7 +235,7 @@ impl Programs {
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && has_glass,
             11..=13 => has_fire, // a hearth can be lit in a studio too
-            14..=20 => outdoor,  // atmosphere, meadow, rain catchment and drops
+            14..=21 => outdoor,  // atmosphere, meadow, precipitation and listening probes
             _ => true,           // includes replay counters
         }
     }
@@ -279,7 +281,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 21],
+                pipes: [vk::Pipeline::null(); 22],
             };
             let sizes = [
                 (storage, 69),
@@ -332,6 +334,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/breeze.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_catch.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/listen.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -607,6 +610,7 @@ pub struct Renderer {
     fire_state: fire::State,
     count_probes: bool,
     sky: sky::Sky,
+    listener: Option<Buffer>,
     terrain: terrain::Terrain,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
@@ -755,6 +759,7 @@ impl Renderer {
             fire_field,
             fire_state: fire::State::default(),
             count_probes: false,
+            listener: None,
             sky,
             terrain,
             old_wind: 0.,
@@ -977,6 +982,7 @@ impl Renderer {
             Default::default()
         };
         let mut frame = Frame {
+            listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(
                 weather.drift,
@@ -1166,6 +1172,9 @@ impl Renderer {
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
             rain::catch(&self.q, p, &frame);
+            if self.listener.is_some() && display {
+                listen::sample(&self.q, p);
+            }
         }
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);

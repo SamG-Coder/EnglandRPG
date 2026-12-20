@@ -119,6 +119,14 @@ Open **Esc → Scene controls → Weather**. Selecting a condition resumes the w
 
 [Recorded village walks](engineering/holding/walk-review.md) use fixed camera and input paths. Start `.\Village.cmd --experiment` to add the camera shake test to Scene controls.
 
+### Audio
+
+[Rain.cmd](../Rain.cmd) starts the Village in steady rain. Walk from the ruts onto grass, through the open cottage doorway, or across the nave. Try **After rain** to hear your feet on wet ground without the falling rain. In flight the listener still hears the rain, with footsteps silent.
+
+Open **Esc → Options → Audio** to adjust **Master volume**, **Rain** and **Footsteps**. The Audio page previews your edits. While walking, **Test footstep** samples the surface beneath you. Use **Restore defaults** to return all three levels to 100% and **Apply** to save. The other pause pages and loss of focus silence playback.
+
+Use `.\Rain.cmd --mute` for a silent session. The game also continues silently if it cannot open the default audio output at startup. The [listening route](engineering/holding/sound.md) records 48 kHz stereo WAV from the same mixer without opening a device.
+
 ## Lighting studio
 
 The studio uses the same renderer as the village. The stone inside the hearth sees the flames directly. The plaster behind the hood only receives firelight after a bounce. Try the two light switches separately, then move the vessel across the light and shake the camera.

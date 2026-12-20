@@ -168,6 +168,7 @@ fn settings_enforce_limits_and_allow_save_retry() {
             WindowMode,
             Open(Page::Resolution),
             Open(Page::Upscaler),
+            Open(Page::Audio),
             Invert,
             Sensitivity(-5),
             Sensitivity(5),
@@ -186,6 +187,41 @@ fn settings_enforce_limits_and_allow_save_retry() {
         assert_eq!(hit(p, Sensitivity(blocked)), None);
         assert_eq!(hit(p, Sensitivity(-blocked)), Some(Sensitivity(-blocked)));
     }
+}
+
+#[test]
+fn audio_controls_follow_active_mix_and_restore_across_resolutions() {
+    let mut p = panel(false, Page::Audio);
+    p.scene.audio = true;
+    p.scene.walking = true;
+    p.proposed = p.current;
+    let mut expected = vec![
+        Back,
+        PreviewStep,
+        Volume(Bus::Master, -5),
+        Volume(Bus::Rain, -5),
+        Volume(Bus::Steps, -5),
+    ];
+    reachable(p, &expected);
+    Bus::Rain.change(&mut p.proposed.audio, -5);
+    assert_eq!(p.proposed.audio.rain, 95);
+    expected.extend([Volume(Bus::Rain, 5), Apply, RestoreAudio]);
+    reachable(p, &expected);
+    Bus::Master.change(&mut p.proposed.audio, -115);
+    assert_eq!(p.proposed.audio.master, 0);
+    assert!(
+        p.buttons()
+            .iter()
+            .any(|b| b.action == PreviewStep && !b.enabled)
+    );
+    Bus::Master.change(&mut p.proposed.audio, 105);
+    assert_eq!(p.proposed.audio.master, 100);
+    p.scene.audio = false;
+    assert!(
+        p.buttons()
+            .iter()
+            .any(|b| b.action == PreviewStep && !b.enabled)
+    );
 }
 
 #[test]

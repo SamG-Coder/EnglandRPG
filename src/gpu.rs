@@ -676,6 +676,16 @@ impl Buffer {
             "host read size"
         );
         let mut dst = vec![T::zeroed(); self.size as usize / size_of::<T>()];
+        self.read_into(&mut dst)?;
+        Ok(dst)
+    }
+
+    /// Read a host-coherent buffer after its submission fence has retired.
+    pub fn read_into<T: bytemuck::Pod>(&self, dst: &mut [T]) -> Result<()> {
+        ensure!(
+            self.host && size_of_val(dst) == self.size as usize,
+            "host read size"
+        );
         unsafe {
             let p =
                 self.gpu
@@ -684,7 +694,7 @@ impl Buffer {
             std::ptr::copy_nonoverlapping(p.cast(), dst.as_mut_ptr(), dst.len());
             self.gpu.dev.unmap_memory(self.memory);
         }
-        Ok(dst)
+        Ok(())
     }
     pub fn copy_to(&self, cmd: vk::CommandBuffer, other: &Buffer) {
         assert_eq!(self.size, other.size);

@@ -95,6 +95,16 @@ float retainedWater(vec3 p) {
     return basin*(1.-smoothstep(8.5,11.,max(r.x,r.y)));
 }
 
+float soilPores(vec3 pos) {
+    return .62*moistureNoise(pos.xy*1.43)+.38*moistureNoise(pos.xy*6.7);
+}
+float soilFilm(vec3 pos,float pores,float amount,float normalZ,float turf) {
+    float grain=moistureNoise(pos.xy*23.1)+.21*moistureNoise(pos.xy*67.3);
+    float retention=.51*retainedWater(pos)+.93*pores+.34*grain+.57*amount;
+    return smoothstep(1.11,1.58,retention)*smoothstep(.914,.99,normalZ)
+        *(1.-smoothstep(.12,.93,turf))*smoothstep(.22,.78,amount);
+}
+
 // Composite the finite shutter exposure in linear light once, outside
 // temporal history. The HUD and material diagnostics stay unaffected.
 vec3 rainFilm(vec3 surface,uint i) {

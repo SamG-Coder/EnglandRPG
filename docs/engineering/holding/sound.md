@@ -1,0 +1,43 @@
+# Listening to the Village
+
+[Audio controls](../../running.md#audio) · [Weather](weather.md) · [Recordings and generation](../../../assets/audio/README.md)
+
+## A walk through rain
+
+Start [Rain.cmd](../../../Rain.cmd). Move from exposed ruts to the verge, then cross the cottage sill. Listen to the shift from direct rainfall to small taps above the room. Stop in the nave to hear the flagstone return, then turn along the pond without moving to check where the water is. **After rain** keeps the wet footfalls while the rainfall dies away.
+
+## How the sound follows the scene
+
+[One compute group](../../../shaders/listen.comp) samples the path tracer’s acceleration structure at the listener. The two foot probes use the actual left and right contact positions, ground coverage, rain exposure and soil film. They also check the water surface between foot and eye so wading stays audible beyond ankle depth. A further 38 probes sample surfaces struck along the direction of rainfall. The final 24 inspect the surrounding walls and openings near ear height.
+
+The CPU reads 1 KiB after the existing frame fence. [Gait](../../../src/sound.rs) integrates horizontal displacement after collision response. A stride depends on speed and load. It resets across cuts, flight and long pauses. Each step chooses a different contact from a per-material set of eight. Blending occurs at the contact, so one foot can be on a board while the other is still on the path.
+
+The [mixer](../../../src/sound/mix.rs) places pond and canopy sounds relative to the camera. Openings admit outside rain. Shelter changes both the spectrum and the proportion of roof impacts. Early returns and four damped delays respond to the enclosed fraction and nearby hard surfaces. This approximates the acoustics of an opening or a masonry room. It does not trace individual sound waves or simulate the exact roof construction. At present a few materials share responses, including ceramic with stone, and cloth with straw.
+
+The device receives bounded updates through a small queue. It resamples from the decoded bank at the system output rate and mixes in stereo, with a mono fold-down when necessary. The callback uses preallocated storage. If the default device cannot be opened, rendering continues silently. Use `--mute` to skip the live stream and the listener work.
+
+## Reproduce the listening test
+
+From the root of a prepared Village, use a fresh route name and recording directory. The timing run writes the audio and report without saving a movie.
+
+```powershell
+python tools/studio/sound_walk.py out/holding/listen.json
+.\out\EnglandRPG.exe out/holding/village.json --plantings out/holding/village.plants.json --leaf-normals surface --micromap auto --route out/holding/listen.json --sequence out/holding/listen-test --record timing --soundtrack --width 1280 --height 720 --depth 8 --nee 2 --bounce-nee 1 --coverage 4 --exposure .95 --filmic --seed 1 --warmup 6 --temporal --dlss quality
+```
+
+Each route pose advances audio by 800 stereo frames at 48 kHz, independently of GPU time. Use 60 Hz routes with a ground-level walking camera. A `cut` resets the stride. Each entry of `report.json` includes `sound` and an optional `footfall` with the selected foot and surface. Recordings use full mix levels independent of the player's settings.
+
+| Seconds | Listening check |
+| --- | --- |
+| 0–5 | Dry dirt into grass |
+| 5–11 | Drizzle, then a run in a downpour |
+| 11–21 | Cottage sill, sheltered earth, turn towards the hearth, exit |
+| 21–27 | Stone in the nave and a stationary hold |
+| 27–39 | Pond direction, walk into water, run out |
+| 39–44 | Wet ground in clearing weather |
+
+Use `--record movie` without keyframes for synchronized RGBA video. At 1280 × 720 the raw 44-second stream occupies about 9.7 GB. An example from inside the new movie directory is
+
+```powershell
+ffmpeg -n -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 60 -i preview.rgba -i sound.wav -c:v libx264 -crf 17 -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 256k -movflags +faststart walk.mp4
+```

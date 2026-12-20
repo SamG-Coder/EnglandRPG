@@ -22,6 +22,7 @@ pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
 pub enum Page {
     Pause,
     Options,
+    Audio,
     Resolution,
     Upscaler,
     Graphics(Graphics),
@@ -31,6 +32,28 @@ pub enum Page {
     Scene,
     Confirm,
     Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bus {
+    Master,
+    Rain,
+    Steps,
+}
+
+impl Bus {
+    fn adjust(self, levels: &mut crate::sound::Levels) -> &mut u8 {
+        match self {
+            Self::Master => &mut levels.master,
+            Self::Rain => &mut levels.rain,
+            Self::Steps => &mut levels.steps,
+        }
+    }
+
+    pub fn change(self, levels: &mut crate::sound::Levels, delta: i8) {
+        let value = self.adjust(levels);
+        *value = value.saturating_add_signed(delta).min(100);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +84,9 @@ pub enum Action {
     Neural(NeuralEdit),
     Readout(Field),
     Sensitivity(i16),
+    Volume(Bus, i8),
+    RestoreAudio,
+    PreviewStep,
     Invert,
     Apply,
     Keep,
@@ -85,6 +111,7 @@ pub enum Feedback {
 pub struct SceneState {
     pub capabilities: Capabilities,
     pub village: bool,
+    pub audio: bool,
     pub studio: bool,
     pub running: bool,
     pub wind: bool,
@@ -209,6 +236,14 @@ pub const PLACES: [&str; 12] = [
     "Yard gate",
 ];
 
+fn audio_rows(v: crate::sound::Levels) -> [(Bus, &'static str, u8); 3] {
+    [
+        (Bus::Master, "Master volume", v.master),
+        (Bus::Rain, "Rain", v.rain),
+        (Bus::Steps, "Footsteps", v.steps),
+    ]
+}
+
 fn on(value: bool) -> &'static str {
     if value { "On" } else { "Off" }
 }
@@ -310,6 +345,17 @@ impl Panel {
                         Button::new(action, Rect(10, y, 500, 57), label, Setting).detail(value),
                     );
                 }
+                if state.village {
+                    let detail = if state.audio {
+                        format!("{}%", opts.audio.master)
+                    } else {
+                        "Off".to_string()
+                    };
+                    out.push(
+                        Button::new(Open(Page::Audio), Rect(10, 338, 500, 57), "Audio", Setting)
+                            .detail(detail),
+                    );
+                }
                 for (x, delta) in [(303, -5), (454, 5)] {
                     out.push(
                         Button::new(
@@ -325,6 +371,54 @@ impl Panel {
                         }),
                     );
                 }
+                out.push(footer(Back, "Back", false));
+                out.push(
+                    footer(Apply, "Apply", true)
+                        .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
+                );
+            }
+            Page::Audio => {
+                for (i, (bus, _, value)) in audio_rows(opts.audio).into_iter().enumerate() {
+                    let y = 165 + 71 * i as i32;
+                    for (x, delta) in [(303, -5), (454, 5)] {
+                        out.push(
+                            Button::new(
+                                Volume(bus, delta),
+                                Rect(x, y, 56, 49),
+                                if delta > 0 { "+" } else { "−" },
+                                Step,
+                            )
+                            .enabled(if delta > 0 {
+                                value < 100
+                            } else {
+                                value > 0
+                            }),
+                        );
+                    }
+                }
+                out.push(
+                    Button::new(
+                        PreviewStep,
+                        Rect(10, 394, 240, 53),
+                        "Test footstep",
+                        Secondary,
+                    )
+                    .enabled(
+                        state.audio
+                            && state.walking
+                            && opts.audio.master > 0
+                            && opts.audio.steps > 0,
+                    ),
+                );
+                out.push(
+                    Button::new(
+                        RestoreAudio,
+                        Rect(270, 394, 240, 53),
+                        "Restore defaults",
+                        Secondary,
+                    )
+                    .enabled(opts.audio != crate::sound::Levels::FULL),
+                );
                 out.push(footer(Back, "Back", false));
                 out.push(
                     footer(Apply, "Apply", true)

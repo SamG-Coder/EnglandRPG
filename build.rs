@@ -14,6 +14,7 @@ fn main() {
         "breeze",
         "rain_catch",
         "rain_fall",
+        "listen",
         "sr_input",
         "rr_input",
         "sr_display",

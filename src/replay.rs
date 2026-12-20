@@ -215,6 +215,12 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     let g = Gpu::new(None, o.validate, &o.adapter)?;
     let start = Instant::now();
     let mut r = Renderer::new(&g, &scene, o.width, o.height, o.settings)?;
+    let mut audio = if o.soundtrack {
+        r.listen()?;
+        Some(crate::sound::Recorder::new(new_file(dir, "sound.wav")?)?)
+    } else {
+        None
+    };
     let init_ms = start.elapsed().as_secs_f64() * 1e3;
     let survey = (record == Record::Surfaces).then(|| crate::renderer::Survey::new(&scene));
     let rig = scene.into_rig();
@@ -358,7 +364,17 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         if let Some(profile) = r.filter_ms {
             frame["filter_ms"] = json!(profile);
         }
+        if let Some(recorder) = &mut audio {
+            let field = r.sound_field()?;
+            frame["sound"] = json!(field);
+            if let Some(hit) = recorder.frame(field, r.camera.eye, step.cut)? {
+                frame["footfall"] = json!(hit);
+            }
+        }
         frames.push(frame);
+    }
+    if let Some(recorder) = audio {
+        recorder.finish()?;
     }
     if let Some(mut v) = video {
         v.flush()?;
