@@ -148,7 +148,7 @@ def main():
     layers = ('ground','yard','buildings','inside','cart','verge','trees','routes','church',
               'neighbours','margins','fittings','fields','oven','pond','baking','green',
               'east','east_inside','east_yard','east_flax','manor','hills','waysides','wear',
-              'litter','eaves','flora')
+              'litter','eaves','flora','landscape')
     p.add_argument('--block-manor-east',action='store_true')
     p.add_argument('--patches',type=int,default=8000)
     p.add_argument('--waysides',type=int,default=20000)
@@ -291,6 +291,9 @@ def main():
     holding_charts.CORNERS.clear()
     bench.export(path, data, seam=holding_charts.seam)
     holding_ground_detail.apply(path, data, terrain)
+    if {'landscape','fields'}.issubset(args.layers):
+        import holding_landscape
+        holding_landscape.write(path, data, ground.dtm)
     finishes = {}
     if {'buildings','east','church','manor'}.intersection(args.layers):
         import holding_buildings

@@ -146,7 +146,7 @@ try {
             Install-SceneOutput $treeStage $name $trees
         }
         Install-SceneOutput $forest 'forest15000.json' $holding 'village.plants.json'
-        foreach ($ext in 'bin','maps','surfaces.json','audit.json','json') {
+        foreach ($ext in 'bin','maps','land','surfaces.json','audit.json','json') {
             Install-SceneOutput $staging ("village.$ext") $holding
         }
     }

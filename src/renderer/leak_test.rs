@@ -50,6 +50,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
     let camera = Camera::new(center, aim, 81.)?;
     let scene = Scene {
         layers: Default::default(),
+        landscape: None,
         camera,
         aim,
         track: Track::inspection(camera, aim, light),

@@ -33,6 +33,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 storm; // cloud deck, rain rate, surface water, precipitation time
     vec4 fall;  // rain drift per metre of descent, full output width and height
     uvec4 listener; // host-visible acoustic samples address, eye height bits, reserved
+    vec4 landscape; // ground modifier origin XY and inverse extent, zero when absent
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

@@ -1,6 +1,31 @@
 layout(set=0,binding=26) uniform sampler2DArray terrainPigment;
 layout(set=0,binding=27) uniform sampler2DArray terrainRelief;
 layout(set=0,binding=28) uniform sampler2DArray terrainCodes;
+layout(set=0,binding=30) uniform sampler2DArray landscapeMap;
+
+// A field, worn bank or exposed seam spans many local material repeats.
+// Convert the projected pixel footprint into metres on the hit plane.
+// No viewing distance fade. Indirect paths use the same material at LOD 0.
+vec4 landscapeAt(vec2 world,vec3 d,vec3 ng,float t,bool primary) {
+    vec2 scale=frame.landscape.zw;
+    vec2 st=(world-frame.landscape.xy)*scale;
+    vec2 rim=min(st,1.-st);
+    if(min(rim.x,rim.y)<=0.)return vec4(1.,1.,1.,0.);
+    vec2 dx=vec2(0.),dy=vec2(0.);
+    if(primary) {
+        vec3 along=d/min(-1.e-5,dot(d,ng));
+        vec3 x=frame.right.xyz,y=frame.up.xyz;
+        vec2 pixel=2.*t*max(0.,dot(frame.forward.xyz,d))*scale/frame.daylight.y;
+        dx=(x.xy-along.xy*dot(x,ng))*pixel;
+        dy=(y.xy-along.xy*dot(y,ng))*pixel*(float(frame.film.x)/float(frame.film.y));
+    }
+    vec4 value=textureGrad(landscapeMap,vec3(st,0.),dx,dy);
+    // The detail sampler repeats. Keep even a grazing footprint from
+    // picking up a different end of this bounded region.
+    vec2 inside=rim/max(abs(dx)+abs(dy),vec2(1.e-6));
+    return mix(vec4(1.,1.,1.,0.),value*vec4(vec3(255./96.),1.),
+               smoothstep(0.,1.,min(inside.x,inside.y)));
+}
 
 // Outdoor rays can span a long strip of ground even a few metres ahead.
 // Integrate elongated primary footprints along the projected chart axis.

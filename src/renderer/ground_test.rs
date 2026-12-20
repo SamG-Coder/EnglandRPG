@@ -101,7 +101,47 @@ fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()>
     Ok(())
 }
 
+// On the eastern slope, the landscape map must change resolved materials
+// without changing a single primary intersection or shifting the horizon.
+fn compare_landscape(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result<()> {
+    let Some(land) = &scene.landscape else {
+        return Ok(());
+    };
+    let transform = r.terrain.transform;
+    assert_eq!(transform, land.transform);
+    let source = r.world.ground_source;
+    pose.camera = Camera::new(
+        Vec3::new(1.219, -15.114, -0.16036),
+        Vec3::new(41.08, -53.01, -0.98),
+        78.,
+    )?;
+    r.terrain.transform = Vec4::ZERO;
+    let control = capture(r, pose.clone(), source)?;
+    r.terrain.transform = transform;
+    let treated = capture(r, pose, source)?;
+    let mut changed = 0;
+    let mut unchanged = 0;
+    for (i, hit) in control.depth.iter().enumerate() {
+        if !on_ground(scene, &control, i) {
+            continue;
+        }
+        assert_eq!(hit.w, treated.depth[i].w);
+        let delta = (luminance(&control, i) - luminance(&treated, i)).abs();
+        if hit.w > 100. && delta > 0.003 {
+            changed += 1;
+        }
+        if hit.w < 30. {
+            assert_eq!(delta, 0., "landscape reached the occupied frontage");
+            unchanged += 1;
+        }
+    }
+    println!("Landscape changed {changed} far ground samples, preserved {unchanged} near samples");
+    assert!(changed > 1000 && unchanged > 100);
+    Ok(())
+}
+
 pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()> {
+    compare_landscape(r, scene, base.clone())?;
     compare_thatch(r, scene, base.clone())?;
     let source = r.world.ground_source;
     assert!(source == -1. || source > 0.);

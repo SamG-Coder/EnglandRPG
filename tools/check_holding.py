@@ -112,6 +112,25 @@ def inspect_tree(directory, record):
     return dict(triangles=triangles,parts=details)
 
 
+def inspect_landscape(path, data):
+    region = data.get('landscape')
+    if region is None:
+        return None
+    n = region['side']
+    origin, span = (np.asarray(region[k], float) for k in ('origin', 'extent'))
+    check(origin.shape == span.shape == (2,) and np.isfinite(origin+span).all()
+          and np.all(span > 0.), 'invalid landscape bounds')
+    source = path.with_suffix('.land')
+    check(isinstance(n, int) and 16 <= n <= 4096 and n & (n-1) == 0 and
+          source.stat().st_size == n*n*4, 'invalid landscape resolution')
+    image = np.memmap(source, 'u1', 'r', shape=(n, n, 4))
+    rim = np.vstack((image[0], image[-1], image[:, 0], image[:, -1]))
+    check(np.all(rim == [96, 96, 96, 0]), 'non-neutral landscape seam')
+    check(image[:, :, :3].min() > 0 and image[:, :, 3].max() > 0, 'empty landscape material')
+    return dict(side=n, metres_per_pixel=(span/n).tolist(),
+                worn_m2=float(np.mean(image[:, :, 3])*span.prod()/255.))
+
+
 def inspect(path):
     data = json.loads(path.read_bytes())
     surface = json.loads(path.with_suffix('.surfaces.json').read_bytes())
@@ -210,6 +229,7 @@ def inspect(path):
                 placed_triangles=m-template+placed+tree_triangles,
                 trees=sum(plants.values()),tree_recipes=len(trees),tree_tiles=2*len(trees),
                 placed_tree_triangles=tree_triangles,
+                landscape=inspect_landscape(path, data),
                 failures=bad,parts=parts,tree_assets=trees)
 
 

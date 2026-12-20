@@ -195,6 +195,15 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         float cover=coverageWeight(h.b,a,b,c);
+        if(frame.landscape.z>0. && uv.z==0. && uv.w<0.) {
+            vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+            vec2 world=(objects[h.objectID].current*vec4(local,1.)).xy;
+            vec4 land=landscapeAt(world,d,ng,h.t,eyeRay);
+            // Erasure exposes the soil's own colour, even under dark
+            // grazing. A fully bare tread inherits no green vertex tint.
+            rho=mix(rho,vec3(1.),land.a)*land.rgb;
+            cover*=1.-land.a;
+        }
         vec2 st1=b.tex.xy-a.tex.xy, st2=c.tex.xy-a.tex.xy;
         vec3 e1=rotation*(b.p.xyz-a.p.xyz),e2=rotation*(c.p.xyz-a.p.xyz);
         float det=st1.x*st2.y-st1.y*st2.x;

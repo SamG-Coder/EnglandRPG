@@ -324,6 +324,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
     let light = [centre, u, v, power].map(|v| v.extend(0.));
     let mut scene = Scene {
         layers: Default::default(),
+        landscape: None,
         camera,
         aim,
         light,

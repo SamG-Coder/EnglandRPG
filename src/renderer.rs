@@ -114,6 +114,7 @@ struct Frame {
     storm: Vec4,
     fall: Vec4,
     listener: UVec4,
+    landscape: Vec4,
 }
 
 #[repr(C)]
@@ -255,7 +256,7 @@ impl Programs {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
             let uniform = Dt::UNIFORM_BUFFER;
-            let bindings = (0..30)
+            let bindings = (0..=30)
                 .map(|i| {
                     vk::DescriptorSetLayoutBinding::default()
                         .binding(i)
@@ -264,7 +265,7 @@ impl Programs {
                             0 => uniform,
                             1 => accel,
                             24 => Dt::STORAGE_IMAGE,
-                            25..=28 => Dt::COMBINED_IMAGE_SAMPLER,
+                            25..=28 | 30 => Dt::COMBINED_IMAGE_SAMPLER,
                             _ => storage,
                         })
                         .stage_flags(vk::ShaderStageFlags::COMPUTE)
@@ -288,7 +289,7 @@ impl Programs {
                 (accel, 3),
                 (uniform, 3),
                 (Dt::STORAGE_IMAGE, 3),
-                (Dt::COMBINED_IMAGE_SAMPLER, 12),
+                (Dt::COMBINED_IMAGE_SAMPLER, 15),
             ]
             .map(|(ty, n)| vk::DescriptorPoolSize::default().ty(ty).descriptor_count(n));
             out.pool = d.create_descriptor_pool(
@@ -478,7 +479,7 @@ impl Programs {
                     );
                 }
                 let layers = terrain.descriptors();
-                for (binding, layer) in (26..=28).zip(&layers) {
+                for (binding, layer) in [26, 27, 28, 30].into_iter().zip(&layers) {
                     writes.push(
                         vk::WriteDescriptorSet::default()
                             .dst_set(set)
@@ -982,6 +983,7 @@ impl Renderer {
             Default::default()
         };
         let mut frame = Frame {
+            landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(

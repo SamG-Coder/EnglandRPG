@@ -19,6 +19,31 @@ struct Texture {
     memory: vk::DeviceMemory,
     view: vk::ImageView,
     bytes: u64,
+    side: u32,
+    levels: u32,
+}
+
+impl Texture {
+    fn allocate(&mut self, g: &Gpu, info: vk::ImageCreateInfo<'_>) -> Result<()> {
+        let d = &g.dev;
+        self.side = info.extent.width;
+        self.levels = info.mip_levels;
+        unsafe {
+            self.image = d.create_image(&info, None)?;
+            let req = d.get_image_memory_requirements(self.image);
+            self.bytes = req.size;
+            let allocation = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(g.device_memory_index(req.memory_type_bits)?);
+            self.memory = d.allocate_memory(&allocation, None)?;
+            d.bind_image_memory(self.image, self.memory, 0)?;
+            self.view = d.create_image_view(
+                &view_info(self.image, info.format, self.levels, info.array_layers),
+                None,
+            )?;
+        }
+        Ok(())
+    }
 }
 
 pub(super) struct Terrain {
@@ -26,7 +51,8 @@ pub(super) struct Terrain {
     maps: [Texture; 2],
     raw_pigment: vk::ImageView,
     sampler: vk::Sampler,
-    side: u32,
+    landscape: Texture,
+    pub transform: glam::Vec4,
 }
 
 impl Drop for Terrain {
@@ -35,7 +61,7 @@ impl Drop for Terrain {
         unsafe {
             d.destroy_sampler(self.sampler, None);
             d.destroy_image_view(self.raw_pigment, None);
-            for map in &self.maps {
+            for map in self.maps.iter().chain([&self.landscape]) {
                 d.destroy_image_view(map.view, None);
                 d.destroy_image(map.image, None);
                 d.free_memory(map.memory, None);
@@ -119,12 +145,13 @@ fn view_info(
     image: vk::Image,
     format: vk::Format,
     levels: u32,
+    layers: u32,
 ) -> vk::ImageViewCreateInfo<'static> {
     vk::ImageViewCreateInfo::default()
         .image(image)
         .view_type(vk::ImageViewType::TYPE_2D_ARRAY)
         .format(format)
-        .subresource_range(range(0, 2, 0, levels))
+        .subresource_range(range(0, layers, 0, levels))
 }
 
 // The scene has validated every header and triangle. Only a negative-w
@@ -186,7 +213,8 @@ impl Terrain {
             maps: Default::default(),
             raw_pigment: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
-            side,
+            landscape: Texture::default(),
+            transform: glam::Vec4::ZERO,
         };
         if !active {
             ensure!(
@@ -203,21 +231,40 @@ impl Terrain {
                 vk::Format::R8G8B8A8_UNORM
             };
             let info = image_info(format, side);
-            unsafe {
-                map.image = d.create_image(&info, None)?;
-                let req = d.get_image_memory_requirements(map.image);
-                map.bytes = req.size;
-                let allocation = vk::MemoryAllocateInfo::default()
-                    .memory_type_index(g.device_memory_index(req.memory_type_bits)?)
-                    .allocation_size(req.size);
-                map.memory = d.allocate_memory(&allocation, None)?;
-                d.bind_image_memory(map.image, map.memory, 0)?;
-                map.view = d.create_image_view(&view_info(map.image, format, levels), None)?;
+            map.allocate(g, info)?;
+        }
+        if let Some(land) = &scene.landscape {
+            let format = vk::Format::R8G8B8A8_UNORM;
+            let features = g.format_features(format);
+            ensure!(
+                features.contains(
+                    Features::SAMPLED_IMAGE
+                        | Features::TRANSFER_DST
+                        | Features::SAMPLED_IMAGE_FILTER_LINEAR
+                ),
+                "landscape requires linear RGBA8 sampling"
+            );
+            let mut info = image_info(format, land.side).array_layers(1);
+            // Compute-only queues can still sample the original map. They
+            // cannot generate its mip levels using vkCmdBlitImage.
+            if !g.graphics_queue
+                || !features
+                    .contains(Features::BLIT_SRC | Features::BLIT_DST | Features::TRANSFER_SRC)
+            {
+                info = info
+                    .mip_levels(1)
+                    .usage(vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST);
             }
+            ensure!(g.supports_image(&info)?, "unsupported landscape texture");
+            terrain.landscape.allocate(g, info)?;
+            terrain.transform = land.transform;
+            let staging = Buffer::new(g, land.pixels.len() as u64, Usage::TRANSFER_SRC, true)?;
+            staging.write(&land.pixels)?;
+            terrain.upload(q, &staging, std::array::from_ref(&terrain.landscape), 0, 1)?;
         }
         terrain.raw_pigment = unsafe {
             d.create_image_view(
-                &view_info(terrain.maps[0].image, vk::Format::R8G8B8A8_UNORM, 1),
+                &view_info(terrain.maps[0].image, vk::Format::R8G8B8A8_UNORM, 1, 2),
                 None,
             )?
         };
@@ -226,13 +273,13 @@ impl Terrain {
             .address_mode_v(vk::SamplerAddressMode::REPEAT)
             .address_mode_w(vk::SamplerAddressMode::REPEAT)
             .max_anisotropy(plan.limit)
-            .max_lod((levels - 1) as f32);
-        if active {
+            .max_lod((levels.max(terrain.landscape.levels) - 1) as f32);
+        if active || scene.landscape.is_some() {
             sampler = sampler
                 .min_filter(vk::Filter::LINEAR)
                 .mag_filter(vk::Filter::LINEAR)
                 .mipmap_mode(vk::SamplerMipmapMode::LINEAR)
-                .anisotropy_enable(true);
+                .anisotropy_enable(active);
         }
         terrain.sampler = unsafe { d.create_sampler(&sampler, None)? };
 
@@ -247,20 +294,26 @@ impl Terrain {
             for (layer, record) in pair.chunks_exact(RECORD).enumerate() {
                 let normal = pack(record, side, &mut color)?;
                 staging.write_pair(&color, normal)?;
-                terrain.upload(q, &staging, layer as u32, 1)?;
+                terrain.upload(q, &staging, &terrain.maps, layer as u32, 1)?;
             }
         } else {
             // White, fully rough albedo and flat normals in both layers.
             // A single copy submission works on compute-only queues.
             let staging = Buffer::new(g, 16, Usage::TRANSFER_SRC, true)?;
             staging.write_pair(&[u32::MAX; 2], &[0xffff_8080; 2])?;
-            terrain.upload(q, &staging, 0, 2)?;
+            terrain.upload(q, &staging, &terrain.maps, 0, 2)?;
         }
         Ok(terrain)
     }
 
-    pub fn descriptors(&self) -> [vk::DescriptorImageInfo; 3] {
-        [self.maps[0].view, self.maps[1].view, self.raw_pigment].map(|view| {
+    pub fn descriptors(&self) -> [vk::DescriptorImageInfo; 4] {
+        // Keep the descriptor valid even for old scenes without a region.
+        let land = if self.landscape.side == 0 {
+            self.maps[1].view
+        } else {
+            self.landscape.view
+        };
+        [self.maps[0].view, self.maps[1].view, self.raw_pigment, land].map(|view| {
             vk::DescriptorImageInfo::default()
                 .sampler(self.sampler)
                 .image_view(view)
@@ -270,17 +323,33 @@ impl Terrain {
 
     #[cfg(test)]
     pub fn active(&self) -> bool {
-        self.side > 1
+        self.maps[0].side > 1
     }
 
     pub fn allocated_bytes(&self) -> u64 {
-        self.maps.iter().map(|map| map.bytes).sum()
+        self.maps
+            .iter()
+            .chain([&self.landscape])
+            .map(|map| map.bytes)
+            .sum()
     }
 
-    fn upload(&self, q: &mut Queue, staging: &Buffer, layer: u32, count: u32) -> Result<()> {
+    fn upload<const N: usize>(
+        &self,
+        q: &mut Queue,
+        staging: &Buffer,
+        maps: &[Texture; N],
+        layer: u32,
+        count: u32,
+    ) -> Result<()> {
         let cmd = q.begin()?;
         let d = &self.gpu.dev;
-        let levels = self.side.ilog2() + 1;
+        let side = maps[0].side;
+        let levels = maps[0].levels;
+        debug_assert_eq!(
+            staging.size,
+            4 * u64::from(side).pow(2) * u64::from(count) * N as u64
+        );
         let dst = Layout::TRANSFER_DST_OPTIMAL;
         let src = Layout::TRANSFER_SRC_OPTIMAL;
         let read = Layout::SHADER_READ_ONLY_OPTIMAL;
@@ -298,7 +367,7 @@ impl Terrain {
                 Layout::TRANSFER_SRC_OPTIMAL => (Stage::TRANSFER, Access::TRANSFER_READ),
                 _ => (Stage::TRANSFER, Access::TRANSFER_WRITE),
             };
-            let barriers = self.maps.each_ref().map(|map| {
+            let barriers = maps.each_ref().map(|map| {
                 vk::ImageMemoryBarrier::default()
                     .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
                     .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
@@ -329,20 +398,20 @@ impl Terrain {
                 .mip_level(mip)
         };
         transition(0, levels, Layout::UNDEFINED, dst);
-        for (index, map) in self.maps.iter().enumerate() {
+        for (index, map) in maps.iter().enumerate() {
             let copy = vk::BufferImageCopy::default()
-                .buffer_offset(index as u64 * (staging.size / 2))
+                .buffer_offset(index as u64 * (staging.size / N as u64))
                 .image_subresource(subresource(0))
                 .image_extent(vk::Extent3D {
-                    width: self.side,
-                    height: self.side,
+                    width: side,
+                    height: side,
                     depth: 1,
                 });
             unsafe { d.cmd_copy_buffer_to_image(cmd, staging.raw, map.image, dst, &[copy]) };
         }
 
         let offsets = |mip: u32| {
-            let n = (self.side >> mip) as i32;
+            let n = (side >> mip) as i32;
             [vk::Offset3D::default(), vk::Offset3D { x: n, y: n, z: 1 }]
         };
         for mip in 1..levels {
@@ -352,7 +421,7 @@ impl Terrain {
                 .src_offsets(offsets(mip - 1))
                 .dst_subresource(subresource(mip))
                 .dst_offsets(offsets(mip));
-            for map in &self.maps {
+            for map in maps {
                 unsafe {
                     d.cmd_blit_image(
                         cmd,

@@ -67,6 +67,7 @@ fn plane(
     }
     let scene = Scene {
         layers: Default::default(),
+        landscape: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

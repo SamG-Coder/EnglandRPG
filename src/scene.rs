@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 pub(crate) mod ground_mips;
+mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
 mod section;
@@ -39,6 +40,7 @@ struct Header {
     site: Option<crate::site::Site>,
     #[serde(default)]
     maps: bool,
+    landscape: Option<landscape::Region>,
 }
 
 /// Optional proposal for light samples. Describes a rectangular opening
@@ -65,6 +67,7 @@ pub struct Scene {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub maps: Vec<u32>,
+    pub landscape: Option<landscape::Landscape>,
     pub layers: layer_index::Index,
 }
 
@@ -367,6 +370,10 @@ impl Scene {
             site: desc.site,
             vertices,
             indices,
+            landscape: desc
+                .landscape
+                .map(|region| region.load(&path))
+                .transpose()?,
             layers: layer_index::Index::read(&path, &maps).unwrap_or_else(|err| {
                 eprintln!("Surface layers unavailable for {}: {err}", path.display());
                 Default::default()
