@@ -18,13 +18,13 @@ At the West Row gate the first rise belongs to the crofts. The longer runs of cu
 | Slopes and crofts | Between the cultivated shoulders, clear of active surfaces | Chalk colour on steeper exposed ground, stronger greens in shallow hollows and rougher refuge strips beside grazed turf |
 | Northern edge | Mainly north of Y 190 | A narrow trial of meadow with a slight transverse grain |
 
-Local metres are east, north and up from the [holding datum](ground.md). The values in the table are placement ranges. The terrain in this crop still contains later features including the railway. The layer assigns no medieval function to them.
+Local metres are east, north and up from the [holding datum](ground.md). The values in the table are placement ranges. The [relief pass](relief.md) bridges the later rail cut and folds the dale back into the grazing surface. The original survey remains available for comparison.
 
 ## Walkable terrain and contact
 
 Apply `holding_fields.apply(holding_routes.apply(Ground()))` before `ground.make()`. Omitting this step restores the [routed surface](routes.md). The higher resolution mesh uses the same soil and turf maps with independently interpolated colour and root mat weights. The method `ground.arable(x, y)` returns the amount under strips, including fallow, and `ground.cut(x, y)` gives the recently cut portion. Each accepts scalar or broadcast NumPy input. Keep the centre of an open strip available to the plough.
 
-The finer surface contains 904,048 vertices and 1,807,722 triangles. Additional samples follow the measured shape outside protected areas. A short binomial filter softens the distant profile. The bank uses perpendicular distance to the two curved sides and their end caps. The old horizontal distance exaggerated the slope where the shoreline turned east. The new 12.5 cm collar eases into the old bed and landing. The water level and polygon are unchanged.
+Additional samples follow the measured shape outside protected areas. A short binomial filter softens the distant profile. The bank uses perpendicular distance to the two curved sides and their end caps. The old horizontal distance exaggerated the slope where the shoreline turned east. The new 12.5 cm collar eases into the old bed and landing. The water level and polygon are unchanged.
 
 | CPU check | Result |
 |---|---|

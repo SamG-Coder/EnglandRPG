@@ -1,4 +1,4 @@
-"""Locally refine the outermost measured slopes in the two view sectors.
+"""Adaptively refine the measured slopes beyond the Village.
 
 Stationary physical geometry shared by all views and both ray directions.
 Preserve the inner village grid and its surveyed seam, with no skirts.
@@ -8,20 +8,38 @@ import numpy as np
 from holding_ground import _noise, _smooth, _tint
 
 
-def _widths(hills):
+def _widths(hills, error):
+    """Subdivide where a straight chord misses the measured hillside.
+
+    Project the miss relative to the nearest walking position. Give the
+    nearby skyline a minimum sampling rate even where relief is shallow.
+    Retain the finer strip spacing where ridges are modelled explicitly.
+    """
     x = .5*(hills.x[:-1]+hills.x[1:])
     y = .5*(hills.y[:-1]+hills.y[1:])
     xx, yy = np.meshgrid(x, y)
-    # Pick outer cells by whole rows and columns. East and northeast are
-    # visible above E1 and the bakery, across the intervening steep dale.
-    # The smaller western tongue continues the north field over the brow.
-    # A complete coarse cell separates all insertions from the inner
-    # survey. The original Blender vertex normals on the rim survive.
+    distance = np.hypot(np.maximum(abs(xx)-200., 0.), np.maximum(abs(yy+81.)-246., 0.))
+    miss = error/(65.+distance)
+    ring = np.hypot(xx, yy+81.)
+    splits = np.where((ring < 1200.) | (miss > 1./4200.), 2, 1)
+    splits[(ring < 710.) | (miss > 1./1800.)] = 4
+    splits[(distance < 185.) | ((distance < 830.) & (miss > 1./650.))] = 8
+    # Leave the outermost cells whole. Never introduce a new vertex on
+    # the village seam. The common edge uses the coarser side's spacing.
+    outside = np.minimum.reduce([hills.index[1:, 1:], hills.index[1:, :-1],
+                                 hills.index[:-1, 1:], hills.index[:-1, :-1]]) >= 0
+    splits[~outside] = 1
+    splits[[0, -1], :] = 1
+    splits[:, [0, -1]] = 1
+    narrow = np.where(splits > 2, splits//2, splits)
+    along = np.where(np.diff(hills.x) > 13., splits, narrow)
+    across = np.where(np.diff(hills.y)[:, None] > 13., splits, narrow)
+
     east = (xx > 344.) & (xx < 1020.) & (yy > -671.) & (yy < 843.)
     north = (xx > -263.) & (xx <= 344.) & (yy > 286.) & (yy < 849.)
-    take = east | (north & ((xx > 173.) | (yy < 647.)))
-    along = np.where(take, 4, 1)
-    across = np.where(take, np.where(np.diff(hills.y)[:, None] > 13., 8, 4), 1)
+    crops = east | (north & ((xx > 173.) | (yy < 647.)))
+    along[crops] = np.maximum(along[crops], 4)
+    across = np.maximum(across, np.where(crops, np.where(np.diff(hills.y)[:, None] > 13., 8, 4), 1))
     return along, across
 
 
@@ -51,8 +69,8 @@ def _tile(j, i, nx, ny, width, depth, stride):
     return code[good], good.sum(axis=1)
 
 
-def _subdivide(h, ground):
-    width, depth = _widths(h)
+def _subdivide(h, ground, error):
+    width, depth = _widths(h, error)
     stride = 8*len(h.x)
     keep = width != 1
     outer = (np.minimum.reduce([h.index[1:, 1:], h.index[1:, :-1],
@@ -65,7 +83,7 @@ def _subdivide(h, ground):
     offset = np.full(width.shape, -1, np.int32)
     count = np.zeros(width.shape, np.int32)
     keys, total = [], 0
-    for nx, ny in ((4, 4), (4, 8)):
+    for nx, ny in sorted(set(zip(width[keep], depth[keep]))):
         j, i = np.nonzero((width == nx) & (depth == ny))
         code, sizes = _tile(j, i, nx, ny, width, depth, stride)
         offset[j, i] = total+sizes.cumsum()-sizes
@@ -94,6 +112,10 @@ def _inherit(h, j, i, u, v):
     take = (u != 0.) | (v != 0.)
     if np.any(vertices < 0) or np.any(mid[take] < 0) or np.any(ne[take] < 0):
         raise ValueError('attempt to refine the village')
+    # A coarse sample on the west or south edge can face into the
+    # village. Only its own weight is nonzero in that case.
+    mid[~take] = ne[~take] = vertices[~take]
+
     def project(data):
         return (data[vertices]*(1.-np.maximum(u, v))[:, None]+
                 data[mid]*abs(u-v)[:, None]+data[ne]*np.minimum(u, v)[:, None])
@@ -242,20 +264,56 @@ def _finish(xyz, surface, mat, slope):
     return xyz, surface, mat
 
 
-def refine(h, ground):
-    """Refine the measured hills in place. Return the inverse cell lookup."""
-    ids, insert, q, mesh = _subdivide(h, ground)
+def _pasture(h, first, survey):
+    """Carry the same slope-dependent pasture over the atlas edge."""
+    from holding_fields import _grazing
+
+    vertices = h.xyz[first:]
+    surface = h.surface[first:]
+    turf = h.sward[first:]
+    radius = np.max(abs(vertices[:, :2]), axis=1)
+    # Respect the worked strips, including their variation in soil cover.
+    amount = _smooth(.0091, .008, surface[:, 3])*_smooth(1880., 760., radius)
+    ids = np.flatnonzero(amount > 0.)
+    for start in range(0, len(ids), 65536):
+        take = ids[start:start+65536]
+        x, y, z = vertices[take].astype(float).T
+        a, b = survey.sample(x-5., y), survey.sample(x+5., y)
+        c, d = survey.sample(x, y-5.), survey.sample(x, y+5.)
+        slope = .1*np.hypot(a-b, c-d)
+        pocket = np.clip(.9*(a+b+c+d)-3.6*z, -1., 1.)
+        grass, mat = _grazing(x, y, z, slope, pocket)
+        # Gradually lose the short runs as the mesh spacing increases.
+        weight = amount[take]*(.61+.39*_smooth(970., 560., radius[take]))
+        surface[take, :3] = _tint(surface[take, :3], grass, weight)
+        turf[take] += weight*(mat-turf[take])
+
+
+def refine(h, ground, survey):
+    """Place the measured surface under the field relief and existing plants."""
+    error, corners = survey.errors(h, len(ground.xyz))
+    ids, insert, q, mesh = _subdivide(h, ground, error)
     xyz, surface, mat = _inherit(h, *q)
     slope = _slope(h, *q)
-    inner = ids < len(ground.xyz)
-    if np.any(inner):
-        raise ValueError('cultivation reached the shared village rim')
+    base = xyz[:, 2].copy()
     xyz, surface, mat = _finish(xyz, surface, mat, slope)
-    take = ~insert
-    h.xyz[ids[take]] = xyz[take]
+    raised = xyz[:, 2]-base
+
+    # Keep the broad planning surface for land use and repeatable planting.
+    # Use the finished heights for all geometry and ground intersections.
+    h.planning = h.z
+    outer = h.index >= len(ground.xyz)
+    h.xyz[h.index[outer], 2] = corners[outer]
+    take = ~insert & (ids >= len(ground.xyz))
+    h.xyz[ids[take], 2] += raised[take].astype('f')
     h.surface[ids[take]] = surface[take]
     h.sward[ids[take]] = mat[take]
-    h.xyz = np.vstack((h.xyz, xyz[insert].astype('f')))
+    added = xyz[insert].astype('f')
+    added[:, 2] = survey.sample(*added[:, :2].T)+raised[insert]
+    h.xyz = np.vstack((h.xyz, added))
     h.surface = np.vstack((h.surface, surface[insert].astype('f')))
     h.sward = np.r_[h.sward, mat[insert].astype('f')]
+    _pasture(h, len(ground.xyz), survey)
+    h.z = h.planning.copy()
+    h.z[outer] = h.xyz[h.index[outer], 2]
     return mesh

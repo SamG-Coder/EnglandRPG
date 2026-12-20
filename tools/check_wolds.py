@@ -6,6 +6,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent/'blender'))
 from holding_ground import Ground
 from holding_wolds import Hills, terrain
+from holding_wolds_detail import Relief
 
 
 def _banks(h, outer):
@@ -23,23 +24,22 @@ def _banks(h, outer):
     forward = np.unique(a*len(x)+b)
     reverse = np.unique(b*len(x)+a)
     assert len(forward) == len(a) and np.array_equal(forward, reverse)
-    # Nothing touches even the first coarse ring of triangles. A shared
-    # vertex here changes the exported normals inside the original study.
+    # Refinement now covers all four sides, right up to the shared rim.
+    # No original interior vertex may participate in an outer triangle.
     offset, count, faces = h.refined
-    nodes = np.unique(faces)
-    rim_x, rim_y = h.xyz[h.seam, :2].max(axis=0)
-    assert (np.maximum(x[nodes]-rim_x, y[nodes]-rim_y) >= 19.).all()
-    n = len(x)-int(h.index.max())-1
-    assert 0 < n < 160000 and len(outer) == 397710+2*n
+    first = int(h.index.max())+1
+    n = len(x)-first
+    assert 0 < n < 245000 and len(outer) == 397710+2*n
     assert count.sum() == len(faces) and np.array_equal(offset >= 0, count > 0)
-    # The only height term beyond the coarse triangle planes is the
-    # shallow relief of the ridges and the grass at their ends.
-    px, py = x[nodes].astype(float), y[nodes].astype(float)
-    i, j = np.searchsorted(h.x, px)-1, np.searchsorted(h.y, py)-1
-    u = (px-h.x[i])/(h.x[i+1]-h.x[i])
-    v = (py-h.y[j])/(h.y[j+1]-h.y[j])
-    survey = ((1.-np.maximum(u, v))*h.z[j, i]+np.minimum(u, v)*h.z[j+1, i+1]
-              +np.maximum(u-v, 0.)*h.z[j, i+1]+np.maximum(v-u, 0.)*h.z[j+1, i])
+    lo, hi = h.xyz[h.seam, :2].min(axis=0), h.xyz[h.seam, :2].max(axis=0)
+    added = h.xyz[first:, :2]
+    assert np.any((added < lo) | (added > hi), axis=1).all()
+    for axis in (0, 1):
+        assert (added[:, axis] < lo[axis]).any() and (added[:, axis] > hi[axis]).any()
+    # Ground use adds only the shallow cropped crowns and headlands.
+    nodes = np.unique(outer)
+    nodes = nodes[~shared[nodes]]
+    survey = Relief(terrain, Ground.datum).sample(x[nodes], y[nodes])
     dz = h.xyz[nodes, 2]-survey
     assert dz.min() < -.04 < .04 < dz.max() and np.max(abs(dz)) < .18
     print(f'{n} added vertices, {len(forward)//2} paired edges, '

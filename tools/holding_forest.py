@@ -90,7 +90,7 @@ class _Land:
         # One extra complete coarse cell for plough turns and overhang.
         self.clear = ~np.any(np.lib.stride_tricks.sliding_window_view(
             np.pad(block, 1, constant_values=True), (3, 3)), axis=(-1, -2))
-        self.ry, self.rx = np.gradient(hills.z.astype(float), hills.y, hills.x)
+        self.ry, self.rx = np.gradient(hills.planning.astype(float), hills.y, hills.x)
         self.slope = np.hypot(self.rx, self.ry)
         self.hollow = np.gradient(self.rx, hills.x, axis=1) + np.gradient(self.ry, hills.y, axis=0)
         rim = hills.xyz[hills.seam, :2]

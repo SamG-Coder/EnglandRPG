@@ -288,9 +288,16 @@ def _selection(pitch, x, y):
         active |= _corridor(x, y, YARD, min(3., apron))
     if pitch == .25:
         active |= (abs(x[None, :]+62.5) < 4.) & (abs(y[:, None]+300.) < 8.)
+    # Follow the narrow low ground east of the enclosure. At two metres
+    # a diagonal could bridge opposite sides and turn the hollow into a step.
+    if pitch == 1.:
+        active |= ((x[None, :] > -41.) & (x[None, :] < -13.) &
+                   (y[:, None] > -283.) & (y[:, None] < -223.))
     if pitch == .5:
         active |= ((x[None, :] >= -66.) & (x[None, :] < -30.) &
                    (y[:, None] >= -323.) & (y[:, None] < -287.))
+        # Refine the steepest cross sections as far as the new toe.
+        active |= _corridor(x, y, ROAD[17:24], 9.75)
     if pitch >= 1.:
         active |= ((x[None, :] >= -84.) & (x[None, :] < -26.) &
                    (y[:, None] >= -428.) & (y[:, None] < -283.))
@@ -319,7 +326,10 @@ class _Ring:
                 south, north = min(south, bottom), max(north, top)
             self.x = np.arange(left, right+h*.5, h)
             self.y = np.arange(south, north+h*.5, h)
-        xs, ys = self.x[:-1]+.5*h, self.y[:-1]+.5*h
+        # The survey rim has stretched end cells. Their centres must
+        # coincide with the diagonal used by the height query.
+        xs = .5*(self.x[:-1]+self.x[1:])
+        ys = .5*(self.y[:-1]+self.y[1:])
         requested = _selection(h, xs, ys)
         if patch is not None:
             requested |= patch[1](h, xs[None, :], ys[:, None])
@@ -367,6 +377,10 @@ class _Ring:
         # centre, assigning the centre the value on the original diagonal.
         self.centre = first+np.arange(np.sum(split), dtype="i4")
         self.diagonal = q[split][:, (0, 2)]
+        if h == 8.:
+            # The field pass samples these wide fans from the survey.
+            self.fan = np.full(len(q), -1, "i4")
+            self.fan[split] = self.centre
         points.append(np.column_stack((xs[i[split]], ys[j[split]])))
         for side in range(4):
             a = q[split, side]
@@ -399,6 +413,14 @@ class _Ring:
             weight = 2.*np.maximum(0., np.minimum(s, 1.-s)-inward[new])
             edge = field[q[new, side]]+field[q[new, (side+1) % 4]]
             z[new] += weight*(field[m[new, side]]-.5*edge)
+        if self.step == 8.:
+            fan = self.fan[k]
+            selected = fan >= 0
+            # Centre basis on the fan, zero at every boundary and one
+            # at the intersection of its two diagonals.
+            weight = 1.-2.*np.maximum(abs(u[selected]-.5), abs(v[selected]-.5))
+            centre = .5*(a[selected].astype(float)+c[selected])
+            z[selected] += weight*(field[fan[selected]]-centre)
         return ok, z
 
 
@@ -534,6 +556,7 @@ class Routed:
         renew = _smooth(-6., -14., yy)*np.maximum(_smooth(-19., -24., yy), _smooth(.30, 1.35, xx))
         influence = np.maximum.reduce((
             _smooth(10., 5., shoulder),
+            _smooth(11., 8.5, shoulder)*_smooth(-26., -39., yy)*_smooth(-275., -258., yy),
             _smooth(6., 4., abs(xx-self.base.lane_x(yy)))*_smooth(-110., -96., yy),
             _smooth(-88., -76., xx)*_smooth(-13., -23., xx)*
             _smooth(-170., -195., yy)*_smooth(-430., -423., yy)))
@@ -542,7 +565,7 @@ class Routed:
         height += .041*clump+.018*scuff+.007*grit
         passable = _smooth(3., 0., beyond)
         ride, worn, track, wet, chalk = self._road(
-            height, station, offset, road, clump, scuff, grit)
+            height, station, offset, road, clump, scuff, grit, banks=self._road_banks)
         height = _blend(height, ride, passable)
         worn *= passable
         track *= passable
@@ -579,7 +602,15 @@ class Routed:
         mouth = np.minimum(np.hypot(xx-YARD[0, 0], yy-YARD[0, 1]),
                            np.hypot(xx-YARD[4, 0], yy-YARD[4, 1]))
         closed = _smooth(1.0, 1.97, mouth)*(1.-foot)
-        bank = _bell(yard+.052*scuff, .70+.09*clump)*closed
+        # A bank running along an existing scarp spreads further into the
+        # slope. Preserve the turf crown, gate mouths and the boundary line.
+        apron = np.flatnonzero(yard < 4.)
+        bx, by = xx[apron], yy[apron]
+        dx = _survey(self.dtm, bx+1., by)-_survey(self.dtm, bx-1., by)
+        dy = _survey(self.dtm, bx, by+1.)-_survey(self.dtm, bx, by-1.)
+        width = .70+.09*clump
+        width[apron] += .28*_smooth(.16, .41, .5*np.hypot(dx, dy))
+        bank = _bell(yard+.035*scuff, width)*closed
         height += (.33+.054*clump+.034*scuff)*bank
         chalk = np.maximum(chalk, bank*.23)
         gate_wear = _smooth(4., 1.3, mouth)*_smooth(2., 0., yard)
@@ -628,8 +659,67 @@ class Routed:
         self.sward[ids] = _blend(self.sward[ids], 1.-worn, renew)
         z[ids] = _blend(z[ids], height, renew)
 
+    def _road_banks(self, z, s, d, grade, verge, rill, clump, scuff, grit):
+        """Spread the deeper cuts and fills without moving the wheel beds.
+
+        A fixed-width blend of road and ground multiplies the cross slope
+        by the derivative of the blend. Instead take profiles perpendicular
+        to the road, meeting the far bank at its measured height and slope.
+        """
+        walk = self.road
+        radius = abs(d)
+        x, y = walk.xy.T
+        tx, ty = walk.tangent.T
+        reach = _smooth(-26., -39., y)*_smooth(-275., -258., y)
+        for side in (-1., 1.):
+            ids = np.flatnonzero((side*d > 1.52) & (radius < 9.5))
+
+            def across(width):
+                return _survey(self.dtm, x-side*ty*width, y+side*tx*width)
+
+            # A short longitudinal average rejects isolated survey cells.
+            # Each side has its own extent, driven by the local relief.
+            cut = _smooth_samples(abs(across(4.)-(walk.z-.18*side-.065)), 2.8)
+            limit = 6.2+2.8*_smooth(.25, 2.1, cut)
+            end = _smooth_samples(across(limit), 1.2)
+            slope = _smooth_samples((across(limit+1.25)-across(limit-1.25))/2.5, 1.6)
+            strength = _smooth(.26, 1.1, cut)*reach
+
+            def at(values):
+                return np.interp(s[ids], walk.station, values)
+
+            start = 1.62
+            span = at(limit)-start
+            t = np.clip((radius[ids]-start)/span, 0., 1.)
+            foot = grade[ids]-.045*side*start-.013*start**2
+            top = at(end)
+            # Ease from the road fall to the central slope and back to
+            # the hillside tangent. Integrating two linear transitions
+            # avoids the steep midpoint of a single long cubic.
+            secant = (top-foot)/span
+            lo, hi = np.minimum(0., 2.*secant), np.maximum(0., 2.*secant)
+            a = np.clip(-.045*side-.026*start, lo, hi)
+            b = np.clip(at(slope), lo, hi)
+            ease = .275
+            mid = (secant-.5*ease*(a+b))/(1.-ease)
+            enter = np.minimum(t, ease)
+            leave = np.maximum(t-(1.-ease), 0.)
+            bank = foot+span*(mid*t+(a-mid)*enter*(1.-.5*enter/ease)
+                              +(b-mid)*.5*leave**2/ease)
+            # Retain a little of the measured bow in the middle. A
+            # squared bell leaves both endpoint slopes unchanged.
+            centre = _smooth_samples(across(.5*(start+limit)), 1.35)
+            bend = at(centre)-.5*(foot+top)
+            bound = .035*abs(top-foot)
+            bank += np.clip(.21*bend, -bound, bound)*(4.*t*(1.-t))**2
+            bank += (.067*verge[ids]-.075*rill[ids]+.012*scuff[ids]+.005*grit[ids]
+                     +.041*clump[ids]*_smooth(1.75, 3.9, radius[ids]))
+            amount = at(strength)*_smooth(1.52, 1.96, radius[ids])*_smooth(1., .81, t)
+            z[ids] = _blend(z[ids], bank, amount)
+        return z
+
     @staticmethod
-    def _road(z, s, d, grade, clump, scuff, grit):
+    def _road(z, s, d, grade, clump, scuff, grit, *, banks=None):
         # Moist dark lines and thrown-up lips on both sides of the wheel
         # beds. Fine mineral wear follows the direction of travel. A foot
         # line and intermittent turf share the narrow strip between wheels.
@@ -654,7 +744,9 @@ class Routed:
                 -(.044+.008*clump+.004*scrape)*rut-.013*tread+.011*lip
                 -.016*foot+.009*scuff+.004*grit+.003*scrape)
         shoulder = abs(d)+.093*clump+.055*scuff
-        z = _blend(z, ride, _smooth(5.1, 1.92, shoulder))
+        z = _blend(z, ride, _smooth(5.1, 1.92, abs(d)))
+        if banks is not None:
+            z = banks(z, s, d, grade, verge, rill, clump, scuff, grit)
         width = 1.38+.086*np.sin(.17*s)+.104*clump
         worn = _smooth(width+.47, width-.20, shoulder+.094*grit)
         worn = np.maximum(worn, .67*rill)

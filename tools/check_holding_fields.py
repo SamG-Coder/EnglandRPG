@@ -77,8 +77,15 @@ def oven_trial(ground, trial):
         x, y = np.meshgrid(np.linspace(x0+left, x0+right, 147), np.linspace(y0-half, y0+half, 137))
         if pad:
             require(abs(g.height(x, y)-z0).max() < 1.e-6, "oven pad is uneven")
-        require(g.cover(x, y).max() == g._lookup(x, y, g.sward).max() == 0.,
-                "living cover in oven or queue")
+        require(g.cover(x, y).max() == 0., "living cover in oven or queue")
+        # The later apron pass blends a turf *material* at the margins.
+        # The pad and worn centre still need bare soil across the full run.
+        turf = g._lookup(x, y, g.sward)
+        if pad:
+            require(turf.max() == 0., "turf on the oven floor")
+        else:
+            require(turf[abs(y-y0) <= .5].max() == 0., "turf on the loading path")
+            require(0. < turf.max() <= .790001, "missing or excessive apron fringe")
     x = np.arange(float(g.lane_x(y0)), x0-2.99, .025)
     z = g.height(x, y0)
     grade = abs(z[16:]-z[:-16]).max()/.4

@@ -2,8 +2,8 @@
 
 Horizontal coordinates are metres east and north of E485876.5 N464434.5.
 The original survey remains the reference for every section. W2 and W7
-are listed in docs/history/sources.md. This trial is separate from the
-Village export.
+are listed in docs/history/sources.md. The field layer uses this
+reconstruction before deriving its grazing and slope maps.
 """
 import numpy as np
 

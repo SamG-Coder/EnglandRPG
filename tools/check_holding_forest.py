@@ -38,7 +38,11 @@ def _terrain(h, scene):
     outside = np.any((xy < xy[h.seam].min(axis=0)) | (xy > xy[h.seam].max(axis=0)), axis=1)
     take = np.any(outside[h.triangles], axis=1)
     outer = h.triangles[take]
-    require(len(outer) == 668276 and np.all(take[-len(outer):]), "unexpected outer topology")
+    # Each inserted interior vertex adds two faces. Check the actual
+    # adaptive mesh against the export, including every seam triangle.
+    added = len(h.xyz)-int(h.index.max())-1
+    require(len(outer) == 397710+2*added and np.all(take[-len(outer):]),
+            "unexpected outer topology")
     real = faces[start-len(outer):start]
     require(np.array_equal(vertices[real, :3], h.xyz[outer]), "outer positions differ from export")
     site = data["site"]

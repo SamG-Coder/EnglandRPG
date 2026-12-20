@@ -10,6 +10,7 @@ import numpy as np
 
 from holding_ground import Ground, _noise, _smooth, _tint
 import holding_outer
+from holding_wolds_detail import Relief
 
 _spec = spec_from_file_location('survey_wolds', Path(__file__).resolve().parents[1]/'wolds.py')
 terrain = module_from_spec(_spec)
@@ -101,7 +102,7 @@ class Hills:
         self.surface = np.vstack([ground.surface, colour.astype('f')])
         self.sward = np.r_[ground.sward, mat.astype('f')]
         self.z = z.astype('f')
-        self.refined = holding_outer.refine(self, ground)
+        self.refined = holding_outer.refine(self, ground, Relief(terrain, ground.datum))
         print('HILLS', len(self.seam), 'shared vertices,',
               len(self.triangles)-len(ground.triangles), 'outer triangles', flush=True)
 

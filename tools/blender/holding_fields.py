@@ -8,6 +8,7 @@ OGL v3.0. The surface and placement functions need only NumPy.
 import numpy as np
 
 from holding_ground import _filter
+import holding_railway
 from holding_routes import (BANK_PATH, ROAD, WATER, Routed, _Ring, _SHORE, _bell,
                             _blend, _box, _distance, _noise, _shore_distance,
                             _smooth, _survey, _tint)
@@ -57,11 +58,10 @@ def _refine(pitch, x, y):
         # its old resolution. Re-splitting a transition fan can swap its
         # interpolation diagonal despite preserving the corner heights.
         yard = (x >= -96.) & (x <= -19.) & (y >= -276.) & (y <= -189.)
-        return ((x > -288.) & (x < 245.) & (y > -443.) & (y < 165.) & ~yard &
-                ((x < -132.) | (x > 53.) | (y < -172.) | (y > 89.)))
+        return (x > -288.) & (x < 245.) & (y > -443.) & (y < 165.) & ~yard
     if pitch == 2.:
-        return (x > -354.) & (x < 296.) & (y < 232.) & (y > -490.)
-    return (x > -362.) & (x < 304.) & (y < 240.) & (y > -504.)
+        return (x > -360.) & (x < 304.) & (y < 248.) & (y > -512.)
+    return (x > -368.) & (x < 312.) & (y < 256.) & (y > -520.)
 
 
 _REFINEMENT = {
@@ -69,8 +69,8 @@ _REFINEMENT = {
     .25: ((-98., 20., -434., 48.), _refine),
     .50: ((-132., 118., -442., 60.), _refine),
     1.: ((-316., 252., -464., 182.), _refine),
-    2.: ((-360., 304., -500., 240.), _refine),
-    4.: ((-368., 312., -512., 248.), _refine),
+    2.: ((-364., 308., -516., 252.), _refine),
+    4.: ((-368., 312., -520., 256.), _refine),
 }
 
 
@@ -150,9 +150,15 @@ def _grazing(x, y, z, slope, pocket):
     broad = _noise(u/45., v/29., 51)
     run = _noise(u/13.8, v/7.6, 52)
     clump = _noise(u/3.4, v/2.9, 53)
-    dry = _smooth(-.89, .81, .62*broad+.32*run+.23*clump+.46*slope-.27*pocket)
+    # Short dry runs follow the contour, with local interruptions where
+    # the ground turns. Dry grass still carries the turf normal map.
+    lay = _noise((u+3.2*run)/13.4, .54*z+.079*v+.31*run, 54)
+    straw = _smooth(-.18, .83, .63*lay+.43*run+.29*clump+.19*broad-.14*pocket)
+    dry = _smooth(-.9, .87, .54*broad+.26*run+.28*lay+.24*clump+.24*slope-.28*pocket)
     wet = _smooth(-5., -16., z)*_smooth(.24, .045, slope)*(.63+.2*run+.13*clump)
-    chalk = _smooth(.18, .45, slope)*_smooth(-.52, .82, .67*run+.39*clump-.39*pocket)
+    # Reserve exposed soil for broken, convex shoulders. A uniform steep
+    # slope by itself is insufficient evidence for bare ground.
+    chalk = _smooth(.21, .51, slope)*_smooth(-.02, .83, .41*run+.37*clump-.56*pocket+.32*lay)
     # The crofts fan out from West Row. Their low banks retain a thin
     # rougher strip beside closely grazed, occasionally cut sward.
     north = y+.125*x+1.42*np.sin(x/29.)+.013*x*np.sin(y/39.)
@@ -166,13 +172,14 @@ def _grazing(x, y, z, slope, pocket):
     # The northern meadow edge instead carries slight east-west runs.
     meadow = _smooth(179., 206., y)*_smooth(-174., -146., x)*_smooth(175., 144., x)
     meadow_run = .5+.5*np.cos((y-.102*x+.87*np.sin(x/27.))*TAU/11.6)
-    colour = _tint((.047, .087, .021), (.176, .150, .050), dry)
+    colour = _tint((.040, .079, .018), (.170, .158, .050), dry)
+    colour = _tint(colour, (.233, .197, .098), .59*straw)
     colour = _tint(colour, (.040, .084, .021), wet)
-    colour = _tint(colour, (.213, .191, .106), .78*chalk)
+    colour = _tint(colour, (.211, .194, .132), .62*chalk)
     colour = _tint(colour, (.126, .153, .038), meadow*(.47+.21*meadow_run))
     colour = _tint(colour, (.053, .077, .016), .72*bank)
-    colour *= (1.+.22*pressure+.058*clump+.052*run)[:, None]
-    return colour, np.clip(1.-.38*chalk, 0., 1.)
+    colour *= (1.+.17*pressure+.078*clump+.047*run+.056*lay)[:, None]
+    return colour, 1.-.27*chalk
 
 
 def _outside(x, y):
@@ -275,7 +282,8 @@ class Fields(Routed):
             matched = np.isin(_key(x[centre], y[centre]),
                               _key(*source.xyz[old.centre, :2].T))
             changed = ~matched | (z[q] != before[q]).any(1) | (z[centre] != before[centre])
-            z[centre[changed]] = z[q[changed]].mean(1)
+            if layer.step != 8.:
+                z[centre[changed]] = z[q[changed]].mean(1)
             active = changed | (_outside(x[centre], y[centre]) > 0.)
             for field in (self._cover, self.surface, self.sward, self._arable, self._cut):
                 field[centre[active]] = field[q[active]].mean(1)
@@ -294,25 +302,35 @@ class Fields(Routed):
         ids = np.flatnonzero((xx < -48.) | (xx > 21.) | (yy < -30.) | (yy > 49.))
         # Sample the survey again where the old silhouette had 4 and 8 m
         # intervals. Simply subdividing the planar faces preserves facets.
-        grade = _filter(self.dtm, 5)
+        # Keep the measured atlas unchanged. The interpreted valley must
+        # drive height, exposure and the location of grazing together.
+        y, x = np.ogrid[:self.dtm.shape[0], :self.dtm.shape[1]]
+        survey = holding_railway.correct(
+            x-376., 265.-y, self.dtm, lambda a, b: _survey(self.dtm, a, b))
+        grade = _filter(survey, 5)
+        close = _filter(survey, 1)
         for start in range(0, len(ids), 98304):
-            self._plot(xx, yy, zz, ids[start:start+98304], grade)
+            self._plot(xx, yy, zz, ids[start:start+98304], grade, close)
 
-    def _plot(self, xx, yy, zz, ids, grade):
+    def _plot(self, xx, yy, zz, ids, grade, close):
         x, y = xx[ids], yy[ids]
         strength = _outside(x, y)
         keep = strength > 0.
         ids, x, y, strength = ids[keep], x[keep], y[keep], strength[keep]
         z = zz[ids].astype(float)
-        conserve = _box(x, y, -118., 42., -162., 55.)
+        # Outside the prepared yards use the new metre samples, including
+        # the former two- and four-metre cells along the western crofts.
+        conserve = _box(x, y, -48., 21., -30., 49.)
+        coarse = _smooth(0., 12., _box(x, y, -118., 42., -162., 55.))
         bank = _box(x, y, -86., -30., -428., -287.)
         free = strength*_smooth(0., 12., conserve)*_smooth(1., 8., bank)
-        z = _blend(z, _survey(grade, x, y), free)
+        target = _blend(_survey(close, x, y), _survey(grade, x, y), coarse)
+        z = _blend(z, target, free)
         zz[ids] = z
-        a, b = _survey(self.dtm, x-5., y), _survey(self.dtm, x+5., y)
-        c, d = _survey(self.dtm, x, y-5.), _survey(self.dtm, x, y+5.)
+        a, b = _survey(close, x-5., y), _survey(close, x+5., y)
+        c, d = _survey(close, x, y-5.), _survey(close, x, y+5.)
         slope = .1*np.hypot(a-b, c-d)
-        pocket = np.clip(.9*(a+b+c+d)-3.6*_survey(self.dtm, x, y), -1., 1.)
+        pocket = np.clip(.9*(a+b+c+d)-3.6*_survey(close, x, y), -1., 1.)
         pasture, mat = _grazing(x, y, z, slope, pocket)
         west, east, south, way = _limits(x, y)
         edge = np.maximum.reduce((west, east, south))
