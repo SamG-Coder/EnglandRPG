@@ -26,7 +26,7 @@ vec3 diagnostic(ivec2 p,ivec2 size,uint mode,vec3 weights) {
         vec3(.08,.50,.37),vec3(.78,.47,.18),vec3(.99,.8,.28),vec3(.97,.89,.72),
         vec3(.51,.46,.67),vec3(.38,.58,.76),vec3(.78,.32,.52),vec3(.85,.31,.19),
         vec3(.11,.84,.92),vec3(1.),vec3(1.,.13,.53),vec3(.5,.23,1.));
-    return palette[dominantLayer(record)];
+    return mix(palette[dominantLayer(record)],palette[EARTH_LAYER],bedFraction(record));
 }
 
 void main() {

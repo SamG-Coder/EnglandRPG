@@ -1,6 +1,7 @@
 // One record per primary hit. Bits 0..3 identify the authored material,
 // bits 4..11 hold grass coverage, 12..19 hold a one-based map slot for
-// asset reviews and the high nibble counts light paths.
+// asset reviews, 20..27 hold exposed bed coverage under a shallow film,
+// and the high nibble counts light paths.
 // Keep object tags, motion vectors and all four ray counters independent.
 layout(std430,set=0,binding=29) buffer LayerHits { uint layerHits[]; };
 
@@ -18,6 +19,8 @@ uint dominantLayer(uint record) {
     return record&15u;
 }
 
+float bedFraction(uint record) { return float((record>>20u)&255u)/255.; }
+
 #ifdef TRACE_LAYERS
 // Matches scene/layer_index.rs. Missing catalogues leave unclassified
 // materials on Other. Attributes of actual hits still work in every scene.
@@ -32,13 +35,17 @@ uint surfaceLayer(uint base) {
     return 0u;
 }
 
-uint layerRecord(Hit h,Vertex a,bool glass,float grass) {
+uint layerRecord(Hit h,Vertex a,bool glass,float grass,float spec) {
     uint group=0u;
     uvec4 flags=objects[h.objectID].flags;
     if(a.tint.w>.5 || (flags.w>>1u)!=0u)return LIGHT_LAYER;
     if(flags.x!=0u)return a.tex.w>0.?LEAVES_LAYER:BARK_LAYER;
     if(a.tex.z>=0.)group=surfaceLayer(uint(a.tex.z));
-    if(glass)group=(group&~15u)|(isPond(a)?WATER_LAYER:GLASS_LAYER);
+    if(isPond(a)) {
+        uint bed=uint((1.-openWater(spec))*255.+.5);
+        return (group&~15u)|WATER_LAYER|(bed<<20u);
+    }
+    if(glass)group=(group&~15u)|GLASS_LAYER;
     else if(a.tex.w<0. && a.tex.z>=0.) {
         group=(group&~15u)|EARTH_LAYER;
     } else if(a.tex.z<0. && a.tex.w>0.)group=LEAVES_LAYER;

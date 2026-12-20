@@ -138,7 +138,9 @@ def valid_vertices(v, maps):
               np.isin(np.unique(off[mapped]), used).all(), "unknown or fractional texture address")
         glass = (off == -2) | (mapped & (w > 1.))
         ok = ((w >= 0.) & (w <= 1.)) | (mapped & (w >= -2.) & (w <= -1.))
-        interface = (w >= 1.) & (w <= 3.) & (q[:, 3] == 0.) & (q[:, 7] == 0.) & (light == 0.)
+        # Only mapped water uses the specular slot for the bed depth.
+        interface = ((w >= 1.) & (w <= 3.) & (q[:, 3] == 0.) & (light == 0.) &
+                     (mapped | (q[:, 7] == 0.)))
         check(np.where(glass, interface, ok).all(), "invalid transmission or terrain mix")
         check(((light == 0.) | (light == 1.) | (light == 2.)).all() and
               np.all((q[:, (3, 7)] >= 0.) & (q[:, (3, 7)] <= 1.)), "invalid emitter or BRDF weight")
@@ -511,6 +513,12 @@ def self_test():
     v[:, [3, 7]] = 0.
     check(sample(-2, 1.5)["modes"] == ["dielectric"] and
           sample(32, 1.333)["modes"] == ["water"], "interface")
+    v[:, 7] = [0., .75, 1.]
+    sample(32, 1.333)
+    rejected(lambda: sample(-2, 1.5))
+    v[:, 7] = 1.01
+    rejected(lambda: sample(32, 1.333))
+    v[:, 7] = 0.
     classify(maps[32])
     check("varies" not in maps[32], "slope bands are independent of ORM")
     v[2, 1] = 0.

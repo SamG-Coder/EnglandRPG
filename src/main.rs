@@ -966,7 +966,9 @@ mod tests {
                 .grounded
         );
         assert!(parse("j.json --view --grounded").is_err());
-        assert!(parse("j.json --camera 0,-2,1 0,0,1 25 --grounded").is_err());
+        // With no output target the live view is implicit.
+        assert!(parse("j.json --camera 0,-2,1 0,0,1 25 --grounded").is_ok());
+        assert!(parse("j.json --camera 0,-2,1 0,0,1 25 --grounded --output capture").is_err());
         assert!(parse("j.json --camera 0,-2,1 0,0,1 0").is_err());
         assert!(parse("j.json --camera 0,-2 0,0,1 25").is_err());
         assert!(parse("j.json --view --output capture").is_err());

@@ -77,28 +77,37 @@ bool covered(int tri,vec3 b) {
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
-// A dielectric with a map has three bands of slopes instead of pigment,
-// normal and roughness. The chart follows world X,Y and its measure is
-// 2.14 m. The low swell is in the mesh. Faster waves move independently.
+// The W channel of a mapped interface normal carries the signed water
+// column in metres, packed by holding_pond.shoal_weight. A legacy zero
+// means open water. The extra range above the lip preserves interpolation.
+float bedDepth(float packedDepth) { return .30-.40*packedDepth; }
+float openWater(float packedDepth) {
+    return smoothstep(.002,.115,bedDepth(packedDepth));
+}
+
+// Three travelling slope bands. Pull the sampled gradients back through
+// each chart rotation and the long-wave distortion. These keep the waves
+// attached to the world without a common repeat direction or grid.
 vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     vec2 p=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
     float t=frame.climate.x;
-    vec2 steep=vec2(0.);
-    const vec2 velocity[3]=vec2[3](vec2(.31,.092),vec2(.203,-.049),vec2(.102,.082));
-    // Bend the three travelling bands on longer swells. Slightly
-    // different periods stop neighbouring ripples locking into a grid.
-    vec2 bend=sin(vec2(dot(p,vec2(1.32,.76)),dot(p,vec2(-.87,1.23)))
-                  -vec2(.31,.24)*t);
-    p+=vec2(.051,.035)*bend;
+    const vec2 axis[3]=vec2[3](vec2(.9922,.1247),vec2(.9048,-.4259),vec2(.8354,.5496));
+    const vec2 velocity[3]=vec2[3](vec2(.31,.092),vec2(.169,-.105),vec2(.076,.104));
     const float rate[3]=float[3](1.,1.143,1.217);
+    const vec2 dx=vec2(1.41,.98),dy=vec2(-.77,1.65);
+    vec2 phase=vec2(dot(p,dx),dot(p,dy))-vec2(.36,.27)*t;
+    vec2 q=p+.11*sin(phase);
+    vec2 steep=vec2(0.);
     for(uint k=0u;k<3u;k++) {
-        vec2 coord=p*rate[k]-t*velocity[k];
+        mat2 chart=mat2(axis[k],vec2(-axis[k].y,axis[k].x));
+        vec2 coord=chart*q*rate[k]-t*velocity[k];
         vec4 field=samplePlane(footprint(vec4(coord,a.tex.z,0.)),k,false);
-        steep+=.125*(field.rg*2.-1.);
+        steep+=.125*((field.rg*2.-1.)*chart);
     }
-    // The modelled swell flattens on the shelf. Soften the shorter
-    // waves at the same shallow interface without changing the IOR.
-    float amplitude=.81+.19*smoothstep(.002,.018,length(n.xy));
+    vec2 bend=.11*cos(phase)*steep;
+    steep+=bend.x*dx+bend.y*dy;
+    float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
+    float amplitude=mix(.12,1.,smoothstep(.0,.19,column));
     vec3 w=normalize(n+vec3(steep*(amplitude*n.z),0.));
     // Do not reflect across the wrong side of the actual interface.
     float clear=dot(reflect(d,w),ng);

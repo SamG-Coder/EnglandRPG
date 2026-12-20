@@ -134,8 +134,36 @@ def _world_tips(tips, rows):
     return np.stack((x+dx, y+dy, z+scale*w+gx*dx+gy*dy), axis=-1).reshape(-1, 3)
 
 
+def _patch_contacts(g, name, packed, rows):
+    """Check the actual instanced mesh after UV splits and float packing."""
+    import holding_bank_turf as turf
+    import holding_shingle as stone
+    from holding_field_patches import _clearance
+    # A UV cut duplicates consecutive points in source vertex order.
+    p = packed[np.r_[True, np.any(packed[1:] != packed[:-1], axis=1)]]
+    rows = np.asarray(rows, np.float32)
+    if name.startswith(stone.PREFIX):
+        side = stone.SIDE
+        grid = p.reshape(stone.PIECES, side, side, 3)
+        rim = np.ones((side, side), bool)
+        rim[1:-1, 1:-1] = False
+        feet = grid[:, rim].reshape(-1, 3)
+        tips = grid[:, side//2, side//2]
+        check(_world_tips(p, rows)[:, 2].max() < WATER-.0189, "exposed gravel "+name)
+    else:
+        habit = next(h for h in turf.HABITS if name.startswith(turf.PREFIX+h.label))
+        blades = p.reshape(habit.shoots*habit.fan, 18 if habit.laid else 15, 3)
+        feet = blades[:, 0]
+        tips = blades[np.arange(len(blades)), blades[:, :, 2].argmax(axis=1)]
+    check(_clearance(g, rows, feet).max() < -.0039, "unseated "+name)
+    check(_clearance(g, rows, tips).min() > .0049, "covered "+name)
+    return len(rows)*len(tips)
+
+
 def _packed(path, g, trees, match):
     import holding_bank_plants
+    import holding_bank_turf
+    import holding_shingle
     from holding_grazing_check import signature
     data = json.loads(path.read_bytes())
     file = path.with_suffix(".bin")
@@ -143,7 +171,7 @@ def _packed(path, g, trees, match):
     check(file.stat().st_size == 64*n+12*count, "wrong packed size")
     v = np.memmap(file, "<f4", "r", 0, (n, 16))
     f = np.memmap(file, "<u4", "r", 64*n, (count, 3))
-    off = total = near = 0
+    off = total = near = blades = gravel = 0
     surfaces, margins = {}, []
     for part in data["parts"]:
         name = part["name"]
@@ -151,10 +179,27 @@ def _packed(path, g, trees, match):
         off += len(tri)
         patch = name.startswith(holding_bank_plants.PREFIX)
         margin = name.startswith("Pond | ") and name != holding_pond.NAME
-        if not (patch or margin or name in edge.GROUPS):
+        turf = name.startswith(holding_bank_turf.PREFIX)
+        stone = name.startswith(holding_shingle.PREFIX)
+        if not (patch or margin or name in edge.GROUPS or name == holding_pond.NAME or turf or stone):
             continue
         idx = tri.min()
         p = v[idx:tri.max()+1, :3]
+        if name == holding_pond.NAME:
+            column = v[idx:tri.max()+1, 7]
+            expected = holding_pond.shoal_weight(g, p)
+            check(np.max(abs(column-expected)) < 1.e-5, "mismatched bed depth")
+            check(column.min() == 0. and column.max() == 1. and
+                  ((column > .5) & (column < .75)).any(), "missing shallow transition")
+            print(len(column), "water column samples matched")
+            continue
+        if turf or stone:
+            contacts = _patch_contacts(g, name, p, data["site"]["patches"][name])
+            if stone:
+                gravel += contacts
+            else:
+                blades += contacts
+            continue
         if name in edge.GROUPS:
             surfaces[name] = signature(p, tri-idx)
             continue
@@ -172,6 +217,7 @@ def _packed(path, g, trees, match):
                 if hit is not None:
                     margins.append(z-hit.z)
     check(total > 0 and min(margins, default=.01) > 0., "missing or concealed planting")
+    print(blades, "short blades,", gravel, "gravel contacts")
     print(total, "packed plant sections,", near, "low tips,", len(margins), "over relief")
     if margins:
         print("Least height above relief", round(1000*min(margins), 2), "mm")

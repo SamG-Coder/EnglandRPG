@@ -245,7 +245,7 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
     float metalShare=metal>0.?metal/spec:0.;
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
-    vec3 m=groove?ng:(spec>0. && a.tex.z!=-2.?reflectionNormal(n,ng,-d):n);
+    vec3 m=groove?ng:(spec>0. && !isInterface(a)?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped);
 }

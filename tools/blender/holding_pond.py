@@ -31,11 +31,12 @@ def surface():
     # A low, irregular swell, reduced in shallow water. Smaller moving
     # capillary and gravity waves travel over this surface in the shader.
     edge = np.clip(-_shore_distance(x,y)/1.65,0.,1.)
+    packet = .5+.25*np.sin(.73*x+.46*y)+.25*np.sin(.32*x-.92*y)
     z = WATER + edge*edge*(3.-2.*edge)*(
-        .0035*np.sin(5.48*x+1.415*y+.75*np.cos(1.53*y))+
-        .0019*np.cos(2.79*x-4.386*y+.91*np.sin(.75*x))+
-        .0016*np.sin(8.824*x+5.896*y+.592*np.cos(1.261*y))+
-        .0012*np.sin(6.214*x-1.137*y+.623*np.cos(.754*x)))
+        (.0014+.0018*packet)*np.sin(5.48*x+1.415*y+1.22*np.cos(1.53*y))+
+        .0019*np.cos(2.79*x-4.386*y+1.19*np.sin(.75*x))+
+        (.0016-.001*packet)*np.sin(3.34*x+8.19*y+.92*np.cos(1.261*x))+
+        .0012*np.sin(6.214*x-1.137*y+.81*np.cos(.754*x+.42*y)))
     xyz = np.stack((x,y,z),axis=2).reshape(-1,3).astype('f')
     i = np.arange(x.size,dtype='i4').reshape(x.shape)[:-1,:-1].ravel()
     faces = np.column_stack((i,i+w,i+w+1,i,i+w+1,i+1)).reshape(-1,3)
@@ -61,6 +62,17 @@ def shoal(ground):
     return boxes
 
 
+def shoal_weight(ground, xyz):
+    """Encode the signed water column in the unused specular channel.
+
+    The interface is cut by sloping bed triangles, often between samples.
+    Keep ten centimetres of headroom on the buried side so interpolation
+    crosses zero at the contact. Zero is also the legacy deep-water value.
+    """
+    depth = xyz[:, 2]-ground.height(*xyz[:, :2].T)
+    return np.clip((.30-depth)/.40, 0., 1.).astype('f')
+
+
 def make(ground):
     from aperture_craft import Group
     xyz, faces = surface()
@@ -73,7 +85,9 @@ def make(ground):
         raise ValueError('exposed edge, water level or bank not compatible')
     group = Group(NAME)
     group.points.append(xyz)
-    group.colours.append(np.zeros((len(xyz),5),'f'))
+    surface_data = np.zeros((len(xyz), 5), 'f')
+    surface_data[:, 3] = shoal_weight(ground, xyz)
+    group.colours.append(surface_data)
     group.faces.append(faces)
     group.first=len(xyz)
     group.object()
@@ -82,25 +96,27 @@ def make(ground):
 
 
 def ripples():
-    """Three seamless travelling slope fields. Each texel stores XYZ data."""
-    a = (np.arange(SIZE,dtype='f')+.5)/SIZE
-    x, y = np.meshgrid(a,a)
+    """Periodic slopes from independent wind and cross-wave spectra."""
+    # Populate integer wavenumbers rather than stamping a small set of
+    # crests. Opposite Fourier bins stay conjugate for real-valued slopes.
+    k = np.fft.fftfreq(SIZE, 1./SIZE)
+    x, y = np.meshgrid(k, k)
+    radius = np.hypot(x, y)
+    f = np.maximum(radius, 1.)
     rng = np.random.default_rng(13680916)
-    result = np.empty((3,SIZE,SIZE,4),'u1')
-    for plane,(scale,spread,angle,slope) in enumerate(((7,5,.32,.022),
-                                                       (16,9,-.17,.016),
-                                                       (42,23,.67,.011))):
-        dx,dy,z = [np.zeros_like(x) for _ in range(3)]
-        for j in range(19):
-            theta = rng.normal(angle,.42)
-            count = max(3,rng.normal(scale,spread*.48))
-            k = np.rint(count*np.array([np.cos(theta),np.sin(theta)]))
-            p = 2.*np.pi*(k[0]*x+k[1]*y)+rng.uniform(-np.pi,np.pi)
-            height = rng.uniform(.68,1.28)/np.linalg.norm(k)
-            v = height*np.cos(p)
-            dx-=k[0]*v
-            dy-=k[1]*v
-            z+=height*np.sin(p)
+    result = np.empty((3, SIZE, SIZE, 4), 'u1')
+    for plane, (centre, width, bearing, slope) in enumerate((
+            (7., 2.5, .31, .022), (16., 5., -.58, .016), (39., 11., .95, .010))):
+        along = (x*np.cos(bearing)+y*np.sin(bearing))/f
+        # A prevailing direction with weaker crossing trains. Taper the
+        # shortest wavelengths rather than hard-clipping a narrow band.
+        envelope = np.exp(-.5*((radius-centre)/width)**2)
+        energy = envelope*(.23+.77*along**4)
+        energy[(radius < 2.5) | (radius > SIZE/4)] = 0.
+        wave = np.fft.fft2(rng.standard_normal(x.shape))*np.sqrt(energy)/f
+        z = np.fft.ifft2(wave).real
+        dx = np.fft.ifft2(-1j*x*wave).real
+        dy = np.fft.ifft2(-1j*y*wave).real
         factor = slope/np.sqrt(np.mean(dx*dx+dy*dy))
         for channel,values in enumerate((dx*factor/.125,dy*factor/.125,z/(4.*z.std()))):
             result[plane,:,:,channel] = np.rint(np.clip(.5+.5*values,0.,1.)*255.)
@@ -120,7 +136,6 @@ def assign(v,materials,out):
     out.write(planes)
     materials['ripples']=dict(address=address,metres=(PERIOD,PERIOD))
     v[:,3]=0.
-    v[:,7]=0.
     v[:,8:11]=LOSS
     v[:,12:14]=(v[:,:2]-[-58.,-301.])/PERIOD
     v[:,14]=address

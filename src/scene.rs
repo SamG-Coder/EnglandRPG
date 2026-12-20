@@ -16,7 +16,7 @@ pub(crate) mod surface_table;
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Vertex {
     pub position: Vec4, // w = roughness
-    pub normal: Vec4,   // w = specular mixture weight
+    pub normal: Vec4,   // w = specular mixture weight, or packed bed depth on mapped water
     pub color: Vec4,    // w = light membership
     pub uv: Vec4,       // z = map offset, -1 plain, -2 dielectric. w in [-2,-1] blends opaque maps.
 }
@@ -537,7 +537,7 @@ impl Scene {
                     && if glass {
                         (1.0..=3.0).contains(&v.uv.w)
                             && v.position.w == 0.
-                            && v.normal.w == 0.
+                            && (mapped_interface || v.normal.w == 0.)
                             && v.color.w == 0.
                     } else {
                         (0.0..=1.0).contains(&v.uv.w)
@@ -707,6 +707,12 @@ mod tests {
         }
         s.validate().unwrap();
         let id = ids[0] as usize;
+        // Only mapped water can carry a signed bed depth in normal.w.
+        s.vertices[id].normal.w = 0.75;
+        s.validate().unwrap();
+        s.vertices[id].normal.w = 1.01;
+        assert!(s.validate().is_err());
+        s.vertices[id].normal.w = 0.;
         s.vertices[id].color.x = -0.01;
         assert!(s.validate().is_err());
         s.vertices[id].color.x = 1.;

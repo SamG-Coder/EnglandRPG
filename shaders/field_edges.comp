@@ -40,6 +40,7 @@ vec3 isolated(Hit h,vec3 ray,vec2 xi) {
         Hit other;
         float r0=sq((1.-a.tex.w)/(1.+a.tex.w));
         float f=r0+(1.-r0)*pow(max(0.,1.+dot(s.n,ray)),5.);
+        if(isPond(a))f*=openWater(s.spec);
         if(frame.mode.w<=4u || frame.mode.w==7u)
             if(!trace(frame.eye.xyz+h.t*ray,r,10000.,true,other))
                 return f*(daylight(r)+solarDisc(frame.eye.xyz+h.t*ray,r));

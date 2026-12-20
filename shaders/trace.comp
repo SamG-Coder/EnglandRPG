@@ -294,7 +294,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             recordGuide(i,initial,vec4(receiver,h.t),glass?vec4(1.,1.,1.,0.):vec4(rho,a.tint.w));
         }
         if(liveCamera && level==0 && branch==0u) {
-            if(layered())layerRecordNow=layerRecord(h,a,glass,turf);
+            if(layered())layerRecordNow=layerRecord(h,a,glass,turf,s.spec);
             // When NGX reconstructs noisy lighting it needs the conductor
             // share of the specular lobe rather than the native UV chart.
             albedo[i].w=frame.reconstruction.y!=0u && frame.mode.w==0u?
@@ -367,7 +367,12 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             }
             if(level==2u && sampledUnderwaterSun)
                 sampledUnderwaterSun=transmitted && !entering && isPond(a);
-            if(split && fresnel<1.)weight*=2.*(transmitted?1.-fresnel:fresnel);
+            if(split && fresnel<1.) {
+                // A skim of water over rough wet silt has only partial
+                // mirror coverage. Return the lost weight to the real bed.
+                float mirror=fresnel*openWater(s.spec);
+                weight*=2.*(transmitted?1.-mirror:mirror);
+            }
             if(fresnel<1.) {
                 if(!transmitted) {
                     if(choices>1 || reflected)pure=false;
