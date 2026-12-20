@@ -228,7 +228,8 @@ void main() {
     vec2 direct;
     separate(i,diff,spec,direct);
     // Spatial moments fall back to the current measurement at a silhouette.
-    vec4 nd=diff,ns=spec;
+    // Retain the same rounding at a variance boundary across dispatches.
+    precise vec4 nd=diff,ns=spec;
     vec2 nx=direct;
     float support=1.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {

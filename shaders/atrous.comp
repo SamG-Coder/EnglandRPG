@@ -10,8 +10,8 @@ vec3 barkFilter(uint i,Signal own) {
     float depth=guide[i].w;
     float spread=smoothstep(.0008,.0026,depth*2.*length(frame.right.xyz)/float(frame.film.x));
     uvec2 pixel=gl_GlobalInvocationID.xy;
-    vec3 light=vec3(0.),glint=vec3(0.),bounce=vec3(0.);
-    float total=0.;
+    precise vec3 light=vec3(0.),glint=vec3(0.),bounce=vec3(0.);
+    precise float total=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         ivec2 p=ivec2(pixel)+ivec2(x,y);
         if(!inBounds(p))continue;
@@ -20,7 +20,8 @@ vec3 barkFilter(uint i,Signal own) {
         float dz=(guide[j].w-depth)/depth;
         if(abs(dz)>.025)continue;
         vec2 d=vec2(x,y)+frame.jitter.xy-.5;
-        float k=i==j?mix(1.,exp(-.66*dot(d,d)),spread):spread*exp(-.66*dot(d,d)-1.e4*dz*dz);
+        // Keep the fine and broad footprint weights stable across frames.
+        precise float k=i==j?mix(1.,exp(-.66*dot(d,d)),spread):spread*exp(-.66*dot(d,d)-1.e4*dz*dz);
         Signal s=ping[j];
         if(i==j)s=own;
         if(frame.mode.w<=5u)light+=k*directBase(j)*s.direct.x/demod(j);
@@ -35,8 +36,8 @@ vec3 barkFilter(uint i,Signal own) {
         vec3 point=worldRay(vec2(pixel))*depth;
         float footprint=depth*2.*length(frame.right.xyz)/float(frame.film.x);
         float scale=1./(32.*footprint*footprint);
-        vec3 indirect=vec3(0.);
-        float n=0.;
+        precise vec3 indirect=vec3(0.);
+        precise float n=0.;
         for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
             ivec2 q=ivec2(pixel)+3*ivec2(x,y);
             if(!inBounds(q))continue;
@@ -45,7 +46,7 @@ vec3 barkFilter(uint i,Signal own) {
             float dz=(guide[j].w-depth)/depth;
             if(abs(dz)>.025)continue;
             vec3 delta=worldRay(vec2(q))*guide[j].w-point;
-            float w=exp(-dot(delta,delta)*scale-4000.*dz*dz-.5*(1.-dot(guide[i].xyz,guide[j].xyz)));
+            precise float w=exp(-dot(delta,delta)*scale-4000.*dz*dz-.5*(1.-dot(guide[i].xyz,guide[j].xyz)));
             indirect+=w*ping[j].diffuse.rgb;
             n+=w;
         }
@@ -55,7 +56,8 @@ vec3 barkFilter(uint i,Signal own) {
     light=(light+barkFacing(guide[i].xyz)*bounce)/total;
     glint/=total;
     pong[i].specular=vec4(light,directional);
-    return demod(i)*light+glint;
+    precise vec3 resolved=demod(i)*light+glint;
+    return resolved;
 }
 
 Signal loadSignal(uint i){
