@@ -75,6 +75,17 @@ def verify(scene):
         check(np.array_equal(rows, placed[obj.name]), "changed placements for "+obj.name)
         free, _, _ = flora._grassland(g, barriers, *rows[:, :2].T)
         check(free.all(), "obstructed or cultivated land")
+        if "Quaking grass" in obj.name:
+            starts, step = flora._components(xyz, faces)
+            heads = starts[step == 30]
+            check(len(heads) > 0, "missing spikelets")
+            length = np.ptp(xyz[heads[:, None]+np.arange(30), 2], axis=1)
+            planted = length[:, None]*rows[:, 4]
+            check(planted.min() >= .004 and planted.max() <= .0072,
+                  "spikelets out of scale")
+            check(np.max(abs(xyz[heads[:, None]+np.arange(24, 29)].mean(1)
+                             -xyz[heads[:, None]-np.arange(2, 5)].mean(1))) < 2e-6,
+                  "detached spikelets")
         feet, tips = flora._supports(xyz, faces)
         points = np.vstack((feet, tips))
         for i in range(0, len(rows), 32):

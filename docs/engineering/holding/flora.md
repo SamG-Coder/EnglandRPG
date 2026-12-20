@@ -16,6 +16,8 @@ Follow the verges out of East Row or look down the slope towards the church. She
 | Quaking Grass | *Briza media* | 3 | 741 |
 | Harebell | *Campanula rotundifolia* | 2 | 138 |
 
+[Kew’s description of quaking grass](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A393294-1/general-information) puts the flattened spikelets at 4–7 mm long. The unmodified close-up model had rounded heads about 14 mm long before placement. The importer reshapes each around its own stalk tip, with varying length, broader shoulders and a thin profile. The placement check measures both length and attachment.
+
 ## Native build
 
 [TreeGen export](../../../tools/holding_flora.mjs) checks botanical identity and saves the generator revision, recipes and SHA-256 digests. [BlenderCLI](../../../tools/blender/holding_flora.py) takes the indexed geometry from each full TGE1 specimen. It checks that the selected panels are opaque, samples the sRGB albedo and linear roughness, and maps the organs onto the existing blade and rosette surfaces. Those physical tiles supply the fine normals. A separate material covers the harebell tube and lobes. No cutout cards or new runtime texture allocations are needed for these plants.

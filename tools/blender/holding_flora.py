@@ -70,6 +70,8 @@ def _read(path, record):
     petal = (tile == 11) | (rgb[:, 2] > rgb[:, 1]*1.1)
     if np.ptp(petal[faces].astype('i1'), axis=1).any():
         raise ValueError("Mixed petal and blade faces in "+path.name)
+    if record["recipe"]["species"] == "Quaking Grass":
+        _spikelets(xyz, faces, colour)
     colour[~petal] *= .78
     surface = np.column_stack((np.clip(colour, .003, .90), np.full(n, .018),
                                panels[2, y, x, 1]/255.))
@@ -83,15 +85,48 @@ def _read(path, record):
     return xyz, faces, surface, chart
 
 
-def _supports(xyz, faces):
+def _components(xyz, faces):
     # Separate contiguous components using the indexed triangles. The
     # high leaves and seed heads belong on stems, not on the ground.
     crossed = np.zeros(len(xyz), np.int32)
     np.add.at(crossed, faces.min(1), 1)
     np.add.at(crossed, faces.max(1), -1)
     starts = np.r_[0, np.flatnonzero(crossed.cumsum()[:-1] == 0)+1]
+    return starts, np.diff(np.r_[starts, len(xyz)])
+
+
+def _spikelets(xyz, faces, colour):
+    """Fit the pendant spikelets of Briza media, keeping their stalks attached."""
+    starts, steps = _components(xyz, faces)
+    heads = np.flatnonzero(steps == 30)
+    if not len(heads) or not np.all(steps[heads-1] == 8) or heads[0] == 0:
+        raise ValueError("Expected stalks and five rings per spikelet")
+    idx = starts[heads, None]+np.arange(30)
+    point = xyz[idx]
+    # Each ring closes with a duplicate vertex. The top ring meets the
+    # three-sided pedicel at its centre, even when the stalk is sloping.
+    pin = point[:, 24:29].mean(1)
+    end = xyz[starts[heads, None]-np.arange(2, 5)].mean(1)
+    height = np.ptp(point[:, :, 2], axis=1)
+    if (np.max(abs(pin-end)) > 2e-6 or (height < .010).any() or (height > .019).any()
+            or np.max(abs(point[:, :, 2].max(1)-pin[:, 2])) > 2e-6):
+        raise ValueError("Unexpected pendant layout")
+    # Give the overlapping scales a broad shoulder and a flattened
+    # cross-section. The stalk azimuth sets the lateral orientation.
+    radial = end[:, :2]-xyz[starts[heads, None]-np.arange(6, 9), :2].mean(1)
+    radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-6)
+    length = .0067+.0004*np.sin(heads*2.4)
+    delta = (point-pin[:, None, :])*(length/height)[:, None, None]
+    side = delta[:, :, :2]
+    side -= .44*(side*radial[:, None, :]).sum(2, keepdims=True)*radial[:, None, :]
+    side *= np.repeat([1., .83, 1.12, 1.48, 1.], 6)[None, :, None]
+    xyz[idx] = pin[:, None, :]+delta
+    colour[idx] *= np.repeat([.78, 1.07, .87, 1.15, .74], 6)[None, :, None]
+
+
+def _supports(xyz, faces):
+    starts, step = _components(xyz, faces)
     roots = np.minimum.reduceat(xyz[:, 2], starts) < .003
-    step = np.diff(np.r_[starts, len(xyz)])
     rooted = np.repeat(roots, step)
     feet = xyz[rooted & (xyz[:, 2] < .003)]
     top = np.maximum.reduceat(xyz[:, 2], starts)
