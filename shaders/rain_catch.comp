@@ -1,0 +1,41 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "daylight.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+
+// The rebound is along the top of the receiving surface. A vertical
+// face stops the drop but cannot launch a splash through the wall.
+float splash(Hit h,Vertex a,bool sheet,bool ground) {
+    if(sheet)return 0.;
+    if(isPond(a))return 1.;
+    if(ground)return .64;
+    mat3 transform=mat3(objects[h.objectID].current);
+    vec3 b=loadVertex(corner(h.tri,1)).p.xyz;
+    vec3 c=loadVertex(corner(h.tri,2)).p.xyz;
+    vec3 ng=cross(transform*(b-a.p.xyz),transform*(c-a.p.xyz));
+    return .48*smoothstep(.76,.97,abs(ng.z)/max(1.e-10,length(ng)));
+}
+
+void main() {
+    ivec2 c=ivec2(gl_GlobalInvocationID.xy);
+    int level=int(gl_GlobalInvocationID.z);
+    vec2 xy=rainColumn(rainOrigin(level)+c,level);
+    // Parameterise the ray by vertical descent, so t is measured in
+    // vertical metres even with a crosswind. Use the live acceleration
+    // structure, including moving doors, opacity cutouts and water.
+    float top=floor(frame.eye.z/16.)*16.+64.;
+    vec3 start=vec3(xy-top*frame.fall.xy,top);
+    vec3 ray=vec3(frame.fall.xy,-1.);
+    Hit h;
+    vec4 outCell=vec4(-10000.,0.,0.,0.);
+    if(traceFrom(start,ray,.0,160.,false,h)) {
+        Vertex a=loadVertex(corner(h.tri,0));
+        bool sheet=a.tex.z>=0. && a.tex.w>0. && a.tex.w<=1.;
+        bool ground=a.tex.z==0. && a.tex.w<0.;
+        outCell=vec4(top-h.t,sheet?.31:0.,splash(h,a,sheet,ground),float(ground));
+    }
+    skyData[rainIndex(c,level)]=outCell;
+}

@@ -183,3 +183,94 @@ fn no_sky_in_sealed_room_during_turn() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "needs Vulkan validation, ray queries and DLSS Quality"]
+fn downpour_stays_outside_the_sealed_shell() -> Result<()> {
+    use crate::weather::Weather;
+    let opts = crate::Options::parse(
+        ["room", "--view", "--depth", "4"]
+            .into_iter()
+            .map(str::to_string),
+    )?;
+    let gpu = Gpu::new(None, true, &opts.adapter)?;
+    let center = Vec3::new(-51.75, 66.125, -17.);
+    let scene = chamber(center)?;
+    let turn = Quat::from_rotation_z(scene.site.as_ref().unwrap().interiors[0].angle);
+    let mut r = Renderer::new(&gpu, &scene, 960, 600, opts.settings)?;
+    let mut pose = scene.pose(Time::default())?;
+
+    // Looking up above the roof, changing only the precipitation clock
+    // must move the drops. A disabled rain pass cannot pass this test.
+    pose.camera.eye = center + Vec3::Z * 8.;
+    pose.camera.forward = Vec3::new(0.7, 0., 0.6).normalize();
+    let mut above = |time| -> Result<Vec<u8>> {
+        pose.weather = Weather::Downpour.sample(time, true);
+        r.reset_history();
+        r.set_pose(pose.clone());
+        r.render(1, true, None)?;
+        r.preview_bytes()
+    };
+    let a = above(13.)?;
+    let b = above(13.04)?;
+    let changed = a
+        .chunks_exact(4)
+        .zip(b.chunks_exact(4))
+        .filter(|(x, y)| x[1].abs_diff(y[1]) > 2)
+        .count();
+    println!("Moving drops above the roof changed {changed} pixels");
+    assert!(changed > 120);
+    r.cut();
+    for i in 0..72 {
+        let angle = std::f32::consts::TAU * (i as f32 / 24.);
+        pose.weather = Weather::Downpour.sample(13. + i as f32 / 60., i < 48);
+        pose.camera.eye = center
+            + turn
+                * match i / 24 {
+                    0 => Vec3::new(2. * angle.sin(), angle.cos(), 0.),
+                    1 => Vec3::new(23.945, -5.94, 3.93),
+                    _ => Vec3::new(-22.5, 5.965, -3.9),
+                };
+        pose.camera.forward = turn
+            * Quat::from_rotation_z(angle)
+            * Quat::from_rotation_y(0.9 * angle.sin())
+            * Vec3::X;
+        r.set_pose(pose.clone());
+        r.render(1, true, None)?;
+        let leaks = r
+            .preview_bytes()?
+            .chunks_exact(4)
+            .filter(|p| p[..3] != [0; 3])
+            .count();
+        if leaks > 0 {
+            let raw = r
+                .capture()?
+                .rgb
+                .iter()
+                .filter(|pixel| pixel[..3] != [0.; 3])
+                .count();
+            println!("{raw} nonzero raw transport pixels, {leaks} on display");
+        }
+        assert_eq!(
+            leaks, 0,
+            "frame {i} at {:?} in closed room",
+            pose.camera.eye
+        );
+        if i == 0 {
+            // Read the GPU's actual catchments. Both grids must agree at
+            // this point, well within the roof and below world zero.
+            let data: Vec<Vec4> = read_field(&r.g, &mut r.q, &r.sky.table)?;
+            let n = rain::SIDE as usize;
+            let columns = &data[data.len() - rain::CELLS as usize..];
+            assert!(columns.iter().all(|v| v.is_finite()));
+            for level in columns.chunks_exact(n * n) {
+                let hit = level[n / 2 * n + n / 2];
+                assert!((hit.x - (center.z + 4.)).abs() < 0.001, "roof at {hit:?}");
+                assert_eq!([hit.y, hit.w], [0.; 2]); // opaque, non-ground roof
+                assert!(hit.z > 0. && hit.z < 1., "solid rebound at {hit:?}");
+            }
+        }
+    }
+    assert_eq!(crate::gpu::validation_errors(), 0);
+    Ok(())
+}

@@ -27,6 +27,7 @@ pub enum Page {
     Graphics(Graphics),
     Neural(Editor),
     Viewpoints,
+    Weather,
     Scene,
     Confirm,
     Quit,
@@ -66,6 +67,7 @@ pub enum Action {
     Revert,
     Visit(u8),
     Scene(Control),
+    SetWeather(crate::weather::Weather),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -86,6 +88,7 @@ pub struct SceneState {
     pub studio: bool,
     pub running: bool,
     pub wind: bool,
+    pub weather: crate::weather::Weather,
     pub power: bool,
     pub walking: bool,
     pub follow: bool,
@@ -400,12 +403,44 @@ impl Panel {
                 }
                 out.push(footer(Back, "Back", false));
             }
+            Page::Weather => {
+                for (i, (kind, _, label)) in
+                    crate::weather::Weather::CHOICES.into_iter().enumerate()
+                {
+                    out.push(
+                        Button::new(
+                            SetWeather(kind),
+                            Rect(10, 136 + 56 * i as i32, 500, 54),
+                            label,
+                            Choice,
+                        )
+                        .checked(state.weather == kind),
+                    );
+                }
+                out.push(footer(Back, "Back", false));
+            }
             Page::Scene => {
                 use Control::*;
-                let mut add = |control, label, value, enabled| {
-                    let y = 136 + out.len() as i32 * 56;
+                let step = if state.village && state.studio {
+                    51
+                } else {
+                    56
+                };
+                if state.village {
                     out.push(
-                        Button::new(Scene(control), Rect(10, y, 500, 54), label, Setting)
+                        Button::new(
+                            Open(Page::Weather),
+                            Rect(10, 136, 500, step - 2),
+                            "Weather",
+                            Setting,
+                        )
+                        .detail(state.weather.label()),
+                    );
+                }
+                let mut add = |control, label, value, enabled| {
+                    let y = 136 + out.len() as i32 * step;
+                    out.push(
+                        Button::new(Scene(control), Rect(10, y, 500, step - 2), label, Setting)
                             .detail(value)
                             .enabled(enabled),
                     );

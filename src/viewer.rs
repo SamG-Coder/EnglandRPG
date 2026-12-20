@@ -32,6 +32,8 @@ struct Playback {
     tour: bool,
     wind: f64,
     fire: f64,
+    weather: crate::weather::Weather,
+    weather_time: f64,
     running: bool,
     follow: bool,
     last_guide: Option<scene::Camera>,
@@ -57,6 +59,8 @@ impl Playback {
             tour: o.tour,
             wind: f64::from(time.wind),
             fire: f64::from(time.wind),
+            weather: o.weather,
+            weather_time: f64::from(time.wind),
             running: o.animate,
             follow: o.walk,
             last_guide: None,
@@ -68,6 +72,9 @@ impl Playback {
             blackout: false,
             experiment: o.experiment.then(Experiment::default),
         }
+    }
+    fn conditions(&self) -> crate::weather::Sample {
+        self.weather.sample(self.weather_time as f32, self.breeze)
     }
     fn guide(&mut self, camera: &mut scene::Camera, floor: Option<&Footing>) {
         if let Some(ground) = floor {
@@ -112,6 +119,7 @@ impl Playback {
                 self.wind = (self.wind + f64::from(dt)) % 86400.;
             }
             self.fire = (self.fire + f64::from(dt)) % 86400.;
+            self.weather_time = (self.weather_time + f64::from(dt)) % 86400.;
             if let Some(experiment) = &mut self.experiment {
                 experiment.advance(dt);
             }
@@ -523,6 +531,7 @@ impl Live {
         );
         let mut playback = Playback::new(o);
         let mut pose = scene.pose(playback.advance(0.))?;
+        pose.weather = playback.conditions();
         if let Some(camera) = o.camera {
             pose.camera = camera;
             if o.grounded {
@@ -813,6 +822,7 @@ impl Live {
             .as_ref()
             .map_or(0., Experiment::prop);
         let mut pose = self.rig.pose_with_prop(time, prop)?;
+        pose.weather = self.playback.conditions();
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
         }

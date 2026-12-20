@@ -8,7 +8,7 @@ echo WASD walks. Hold Shift to run. Click inside to hide the cursor and look.
 echo Tab releases or captures the mouse.
 echo Esc opens the pause menu. Choose Options for display and mouse settings.
 echo Viewpoints takes you directly to the houses, church, pond or barn.
-echo Scene controls include the guided walk, wind and lighting.
+echo Scene controls include weather, the guided walk, wind and lighting.
 echo X handles the gate or trough. Choose Quit from the pause menu.
 "out\EnglandRPG.exe" --village %*
 set "result=%errorlevel%"

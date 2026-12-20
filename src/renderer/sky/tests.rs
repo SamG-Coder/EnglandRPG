@@ -17,7 +17,7 @@ fn allocate_all_reachable_passes() {
                 assert!(
                     (11..=13).all(|i| !has(i) && Programs::needed(i, mode, glass, outdoor, true))
                 );
-                assert!((14..=18).all(|i| has(i) == outdoor));
+                assert!((14..=20).all(|i| has(i) == outdoor));
                 if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
                 } else {
@@ -33,7 +33,11 @@ fn allocate_all_reachable_passes() {
 fn sample(r: &mut Renderer, pose: Pose) -> Result<Vec<Vec4>> {
     r.set_pose(pose);
     r.render(1, true, None)?;
-    read_field(&r.g, &mut r.q, &r.sky.table)
+    let mut data = read_field(&r.g, &mut r.q, &r.sky.table)?;
+    let atmosphere = PROJECTED + (SHADOW * SHADOW) as usize;
+    assert_eq!(data.len(), atmosphere + rain::CELLS as usize);
+    data.truncate(atmosphere);
+    Ok(data)
 }
 
 fn check(data: &[Vec4]) {

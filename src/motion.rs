@@ -172,6 +172,7 @@ pub struct Pose {
     pub transforms: Vec<Mat4>,
     pub wind: f32,
     pub fire: f32,
+    pub weather: crate::weather::Sample,
     pub fire_power: f32,
 }
 
@@ -292,6 +293,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             // Live playback also permits stopping the breeze independently.
             fire: if self.has_fires { time.wind } else { 0. },
             fire_power: 1.,
+            weather: Default::default(),
         })
     }
 }

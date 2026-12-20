@@ -109,7 +109,13 @@ Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. 
 | Q, E | Fly down or up. Use Scene controls to return to walking. |
 | X | Look at a gate peg to swing or stop the leaf. At the board, lift or replace the trough. Set the trough down at the oven board. |
 | Esc → Viewpoints | Visit West Row, the cart, the bread board, the oven, the churchyard, the nave, the pond, the garden, the north and east houses, the North Manor barn or the gate. |
-| Esc → Scene controls | Hold motion or wind, switch the lighting, choose walking or free flight, start the guided walk or return to the start. Open both gate leaves for the walk. |
+| Esc → Scene controls | Choose weather, hold motion or wind, switch the lighting, choose walking or free flight, start the guided walk or return to the start. Open both gate leaves for the walk. |
+
+### Weather
+
+Open **Esc → Scene controls → Weather**. Selecting a condition resumes the walk. **Passing shower** runs a three-minute cycle from cloud build-up through heavy rain and a drying interval. **After rain** holds the wet ground and brighter sky. Hold world motion to freeze weather. Switching wind off keeps the rain falling vertically.
+
+[Rain.cmd](../Rain.cmd) launches the prepared Village in steady rain. The regular launcher still starts fair. For repeatable captures use `--weather fair|overcast|drizzle|rain|downpour|clearing|shower`. A recorded step can override that choice with its own `weather` field. In a route, `time.wind` supplies the clock in seconds. See [rain, shelter and wet ground](engineering/holding/weather.md) for the render path and checks.
 
 [Recorded village walks](engineering/holding/walk-review.md) use fixed camera and input paths. Start `.\Village.cmd --experiment` to add the camera shake test to Scene controls.
 

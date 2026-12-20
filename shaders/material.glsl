@@ -184,6 +184,7 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
         float tilt=dot(n,ng);
         if(tilt<.35)n=normalize(mix(ng,n,smoothstep(.15,.35,tilt)));
     } else if(!sheet && dot(n,d)>-1.e-4)n=ng;
+    vec3 surfaceNormal=n;
     vec4 tint=a.tint*h.b.x+b.tint*h.b.y+c.tint*h.b.z;
     vec3 rho=tint.xyz;
     float metal=0.;
@@ -241,6 +242,37 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
+#ifdef OUTDOOR_RAIN
+    if(frame.storm.z>0. && tint.w<.5 && !isInterface(a)) {
+        vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+        vec3 pos=(objects[h.objectID].current*vec4(local,1.)).xyz;
+        vec3 up=normalize(vec3(-frame.fall.xy,1.));
+        float face=dot(surfaceNormal,up);
+        float amount=frame.storm.z*rainExposure(pos);
+        amount*=sheet?.87:.11+.89*smoothstep(.02,.84,face);
+        bool earth=a.tex.z==0. && a.tex.w<0.;
+        float porous=earth?mix(1.,.46,turf):sheet?.34:.71;
+        float pool=0.;
+        if(earth && amount>.02 && turf<.93) {
+            float pores=.62*moistureNoise(pos.xy*1.43)+.38*moistureNoise(pos.xy*6.7);
+            float grain=moistureNoise(pos.xy*23.1)+.21*moistureNoise(pos.xy*67.3);
+            float retention=.51*retainedWater(pos)+.93*pores+.34*grain+.57*amount;
+            pool=smoothstep(1.11,1.58,retention)*smoothstep(.914,.99,surfaceNormal.z)
+                *(1.-smoothstep(.12,.93,turf))*smoothstep(.22,.78,amount);
+            amount*=.76+.24*pores;
+            // A thin standing film smooths the soil's microrelief. Retain
+            // the geometric normal for masking and ray offsets.
+            vec3 film=vec3(0.,0.,1.);
+            if(pool>.25)film=normalize(film+vec3(impactSlopes(pos,h.t),0.));
+            n=normalize(mix(n,film,.92*pool));
+        }
+        rho*=1.-(1.-metal)*min(.65,.37*porous*amount+.19*pool);
+        roughness=mix(roughness,max(.23,roughness*(sheet?.52:.63)),amount);
+        roughness=mix(roughness,.14,pool);
+        spec=mix(spec,max(spec,earth?.051:.042),amount);
+        spec=mix(spec,.23,pool);
+    }
+#endif
     spec=mix(spec,1.,metal);
     float metalShare=metal>0.?metal/spec:0.;
     // The VNDF and cosine proposals both use the geometric half-space

@@ -1,0 +1,122 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "daylight.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+
+// Project both ends of the world-space shutter interval. The focal
+// length and angular footprint change with field of view and resolution.
+vec2 projectDrop(vec3 ray,vec2 size) {
+    vec2 plane=vec2(dot(ray,frame.right.xyz)/dot(frame.right.xyz,frame.right.xyz),
+                   -dot(ray,frame.up.xyz)/dot(frame.up.xyz,frame.up.xyz));
+    return (.5+.5*plane/dot(ray,frame.forward.xyz))*size-.5;
+}
+
+// The exposure buffer is cleared to zero once per display. Independently
+// accumulate extinction and incoming radiance into its two half words.
+void deposit(ivec2 p,float depth,float alpha,float scatter) {
+    ivec2 size=ivec2(frame.fall.zw);
+    if(any(lessThan(p,ivec2(0))) || any(greaterThanEqual(p,size)) || alpha<.0005)return;
+    vec2 film=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
+    uvec2 pixel=uvec2(clamp(floor(film+.5),vec2(0.),vec2(frame.film.xy)-1.));
+    float nearest=guide[indexOf(pixel)].w;
+    if(nearest>0. && depth>=nearest)return;
+    uint optical=uint(round(4096.*alpha));
+    uint source=uint(round(4096.*alpha*scatter));
+    atomicAdd(encoded[p.y*size.x+p.x],optical+(source<<16u));
+}
+
+void streak(vec3 a,vec3 b,float width,float opacity,float intensity,float seed) {
+    vec2 size=frame.fall.zw;
+    float z=dot(a,frame.forward.xyz);
+    if(z<.45 || dot(b,frame.forward.xyz)<.38)return;
+    vec2 p=projectDrop(a,size),q=projectDrop(b,size);
+    if(any(lessThan(max(p,q),vec2(-2.))) || any(greaterThan(min(p,q),size+2.)))return;
+    vec2 extent=q-p;
+    bool flip=abs(extent.y)>abs(extent.x);
+    if(flip){p=p.yx;extent=extent.yx;}
+    float radius=width*.5*size.x/(z*length(frame.right.xyz));
+    float range=length(a);
+    float fade=smoothstep(.6,1.6,range)*(1.-smoothstep(7.,11.,range));
+    float tau=min(.27,radius*opacity)*fade;
+    // Convolve the subpixel line with a three-tap aperture footprint.
+    // More defocus near the eye, with the same integrated extinction.
+    float blur=.04+.23*(1.-smoothstep(1.1,4.2,range));
+    if(tau<.001)return;
+    // A jittered guide and a rasterised line do not sample exactly the
+    // same ray. Test the actual shutter midpoint against the live scene
+    // as well, including thin roofs and oblique walls.
+    Hit hit;
+    if(traceFrom(frame.eye.xyz,(a+b)*.5,EPS,1.,true,hit))return;
+    float end=length(b);
+    // Traverse the major screen axis once and distribute the line across
+    // the neighbouring pixels. No distance-dependent particle sprites.
+    int steps=clamp(int(ceil(abs(extent.x))),1,256);
+    for(int j=0;j<steps;j++) {
+        float t=(float(j)+.5)/float(steps);
+        vec2 v=p+t*extent;
+        ivec2 c=ivec2(floor(v+vec2(.5,0.)));
+        float fraction=fract(v.y);
+        float lobe=.76+.24*cos(t*14.+seed);
+        float edge=smoothstep(0.,.24,min(t,1.-t));
+        float coverage=tau*edge;
+        float depth=mix(range,end,t);
+        vec4 psf=vec4(blur,1.-2.*blur,blur,0.);
+        vec4 weights=coverage*mix(psf,psf.wxyz,fraction);
+        c.y--;
+        for(int tap=0;tap<4;tap++,c.y++)
+            deposit(flip?c.yx:c,depth,weights[tap],intensity*lobe);
+    }
+}
+
+void main() {
+    ivec2 c=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 cell=rainOrigin(0)+c;
+    uint seed=rainSeed(cell);
+    vec2 dice=rainNoise(rainHash(seed));
+    // Columns are in the plane normal to vertical descent. Thin them
+    // deterministically as a passing shower moves on.
+    if(dice.x>dropDensity())return;
+    vec2 xy=rainColumn(cell,0);
+    float lateral=length(xy-rainPlane(frame.eye.xyz));
+    if(lateral>11.5)return;
+    vec4 intercept=skyData[rainIndex(c,0)];
+    Drop drop=fallingDrop(seed,dice);
+    float shutter=drop.speed*.0125;
+    vec2 noise=drop.noise;
+    float gap=drop.gap,phase=drop.phase;
+    vec3 axis=vec3(-frame.fall.xy,1.);
+    vec3 base=vec3(xy,0.)-frame.eye.xyz;
+    float width=mix(.00045,.0016,dice.y)*(.78+.28*frame.storm.y);
+    float top=frame.eye.z+11.;
+    float low=max(frame.eye.z-11.,intercept.x);
+    float first=gap*(ceil(low/gap-phase)+phase);
+    if(intercept.x>top)return;
+    // A broad refracted sky return with a narrower directional glint.
+    // No emission when the outdoor light is switched off.
+    vec3 front=normalize(vec3(xy-rainPlane(frame.eye.xyz),.8));
+    // Store scattering per unit daylight. Raising source power must not
+    // overflow a fixed-point pixel before the display curve.
+    float scatter=luma(daylight(front))*(1.16+.63*noise.x)/max(frame.daylight.w,1.e-9);
+    float glint=max(0.,dot(front,normalize(frame.lightCenter.xyz)));
+    scatter+=skyTransmission(frame.eye.xyz)*pow(glint,24.)*.65;
+    for(float h=first;h<top;h+=gap) {
+        float dz=min(shutter,h-intercept.x);
+        if(dz<=0.)continue;
+        streak(base+h*axis,base+(h-dz)*axis,width,.21,scatter,noise.y*6.28);
+    }
+    // The same column drives its short rebound at the first solid hit.
+    // A drop ending on a branch cannot splash on the ground beneath it.
+    if(intercept.x<frame.eye.z-8. || intercept.x>top || intercept.z==0.)return;
+    float age=impactTime(drop,intercept.x);
+    if(age>=.086)return;
+    vec3 contact=base+intercept.x*axis;
+    float spin=noise.x*6.283185;
+    vec2 side=vec2(cos(spin),sin(spin))*.44;
+    float v=.56+.66*intercept.z;
+    vec3 a=contact+vec3(side*age,age*(v-6.*age));
+    vec3 b=a+vec3(side,v-12.*age)*.009;
+    streak(a,b,width*1.3,.24*intercept.z,scatter*1.4,spin);
+}

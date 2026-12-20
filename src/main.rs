@@ -23,6 +23,7 @@ mod tree_test;
 mod upscaler;
 mod viewer;
 mod visits;
+mod weather;
 
 use anyhow::{Context, Result, bail, ensure};
 use gpu::Gpu;
@@ -43,6 +44,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV [--grounded]  --elder V01.treegen --leaf-normals authored|surface
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
   --warmup 0 --power 1 --exposure 0 --adapter NAME
+  --weather fair|overcast|drizzle|rain|downpour|clearing|shower
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
@@ -87,6 +89,7 @@ struct Options {
     camera: Option<scene::Camera>,
     grounded: bool,
     time: motion::Time,
+    weather: weather::Weather,
     sequence: replay::Sequence,
     animate: bool,
     experiment: bool,
@@ -124,6 +127,7 @@ impl Options {
             camera: None,
             grounded: false,
             time: motion::Time::default(),
+            weather: weather::Weather::default(),
             sequence: replay::Sequence::default(),
             animate: false,
             experiment: false,
@@ -286,6 +290,7 @@ impl Options {
                 "--seed" => s.settings.seed = next()?.parse()?,
                 "--power" => s.settings.power = next()?.parse()?,
                 "--phase" => s.time = motion::Time::at(next()?.parse()?),
+                "--weather" => s.weather = next()?.parse()?,
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
                 "--micromap" => {
@@ -535,6 +540,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
     let init = Instant::now();
     let mut r = Renderer::new(&g, scene, o.width, o.height, o.settings)?;
     let mut pose = scene.pose(o.time)?;
+    pose.weather = o.weather.sample(o.time.wind, true);
     if let Some(camera) = o.camera {
         pose.camera = camera;
     }
@@ -593,7 +599,7 @@ fn capture(o: &Options, scene: &Scene, stem: PathBuf) -> Result<()> {
         "opaque_response":renderer::OPAQUE_RESPONSE,
         "scene":o.path,"elder":o.elder,"width":o.width,"height":o.height,"samples":r.samples,"batch":o.batch,"seed":o.settings.seed,
         "eye":camera.eye.to_array(),"forward":camera.forward.to_array(),"fov":camera.fov,
-        "motion":o.time,"rebuild":o.settings.rebuild,
+        "motion":o.time,"weather":o.weather,"rebuild":o.settings.rebuild,
         "portal":scene.portal.is_some()&&!o.settings.uniform,"primary_nee":o.settings.nee,
         "bounce_nee":o.settings.bounce_nee,
         "exposure_ev":o.settings.exposure,"power":o.settings.power,
@@ -781,6 +787,10 @@ fn main() -> Result<()> {
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }
+    ensure!(
+        scene.site.is_some() || o.weather == weather::Weather::Fair,
+        "weather requires an outdoor site"
+    );
     load_mark("scene");
     o.leaf_normals.apply(&mut scene)?;
     load_mark("leaf normals");

@@ -198,6 +198,7 @@ impl Live {
             studio: experiment.is_some(),
             running: self.playback.running,
             wind: self.playback.breeze,
+            weather: self.playback.weather,
             power: !self.playback.blackout,
             walking: self.grounded,
             follow: self.playback.follow,
@@ -262,6 +263,7 @@ impl Live {
             None => self.show_menu(),
             Some(Page::Pause) => self.resume(self.pause.recapture),
             Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
+            Some(Page::Weather) => self.pause.set_page(Page::Scene),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
             Some(Page::Neural(editor)) => self.pause.set_page(editor.parent()),
             Some(Page::Resolution | Page::Upscaler) => self.pause.set_page(Page::Options),
@@ -346,6 +348,14 @@ impl Live {
             Revert => p.pending = Some(Change::Revert),
             Visit(i) => {
                 self.press(VISITS[usize::from(i)], o);
+                self.resume(true);
+            }
+            SetWeather(weather) => {
+                if self.playback.weather != weather {
+                    self.playback.weather = weather;
+                    self.playback.weather_time = 0.;
+                    self.renderer.cut();
+                }
                 self.resume(true);
             }
             Scene(control) => {

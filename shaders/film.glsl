@@ -14,6 +14,6 @@ bool readFilm(out ivec2 p,out ivec2 size,out vec3 srgb) {
     vec3 hdr=imageLoad(reconstructed,p).rgb;
     if(supplement && skyCutout(localPixel))
         hdr=resolveSky(p,size,samplePixel,hdr);
-    srgb=toDisplay(hdr);
+    srgb=toDisplay(rainFilm(hdr,uint(p.y*size.x+p.x)));
     return true;
 }

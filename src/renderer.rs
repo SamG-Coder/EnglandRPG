@@ -53,6 +53,7 @@ fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
 
 mod power;
 mod presentation_check;
+mod rain;
 mod sky;
 mod terrain;
 
@@ -109,6 +110,8 @@ struct Frame {
     material_layers: [UVec4; 32],
     layer_controls: [UVec4; 4],
     layer_colours: [UVec4; 4],
+    storm: Vec4,
+    fall: Vec4,
 }
 
 #[repr(C)]
@@ -197,7 +200,7 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 19],
+    pipes: [vk::Pipeline; 21],
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -230,7 +233,7 @@ impl Programs {
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && has_glass,
             11..=13 => has_fire, // a hearth can be lit in a studio too
-            14..=18 => outdoor,  // weather and meadow
+            14..=20 => outdoor,  // atmosphere, meadow, rain catchment and drops
             _ => true,           // includes replay counters
         }
     }
@@ -276,7 +279,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 19],
+                pipes: [vk::Pipeline::null(); 21],
             };
             let sizes = [
                 (storage, 69),
@@ -327,6 +330,8 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/clouds.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/cloud_shadow.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/breeze.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/rain_catch.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -553,7 +558,7 @@ impl Film {
             encoded: Buffer::new(
                 g,
                 4 * display_pixels,
-                Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+                Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC | Usage::TRANSFER_DST,
                 false,
             )?,
             hits: live(16)?,
@@ -858,6 +863,7 @@ impl Renderer {
             || self.pose.light != pose.light
             || self.pose.fill != pose.fill
             || (self.dlss.is_none() && self.pose.gain != pose.gain)
+            || self.pose.weather != pose.weather
             || self.pose.wind != pose.wind
             || self.pose.fire != pose.fire
             || self.pose.fire_power != pose.fire_power
@@ -921,6 +927,7 @@ impl Renderer {
         let switched = self.pose.fill.is_some()
             && (self.pose.fill != self.loaded.fill || self.pose.light[3] != self.loaded.light[3]);
         let light_cut = switched
+            || self.pose.weather.discontinuity(self.loaded.weather)
             || self.pose.fire_power != self.loaded.fire_power
             || 32. * delta + 1.5 * object_change >= 1.;
         // A spatial ablation uses the same input, passes and thresholds as
@@ -964,7 +971,19 @@ impl Renderer {
             .neural()
             .map(|n| n.layers)
             .unwrap_or(crate::nvidia::layers::Layers::FLAT);
+        let weather = if self.outdoor {
+            self.pose.weather
+        } else {
+            Default::default()
+        };
         let mut frame = Frame {
+            storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
+            fall: Vec4::new(
+                weather.drift,
+                weather.drift * 0.33,
+                f.output[0] as f32,
+                f.output[1] as f32,
+            ),
             camera: self.camera.vectors(w, h),
             light,
             film: UVec4::new(w, h, self.samples, spp),
@@ -1146,6 +1165,7 @@ impl Renderer {
         };
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
+            rain::catch(&self.q, p, &frame);
         }
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);
@@ -1198,6 +1218,7 @@ impl Renderer {
                     }
                 }
             }
+            rain::expose(&self.q, p, &frame, &f.encoded);
             if let Some(sr) = &self.dlss {
                 sr.evaluate(
                     &self.q,
@@ -1217,6 +1238,8 @@ impl Renderer {
             if !profiling {
                 self.q.stamp();
             }
+        } else if display {
+            rain::expose(&self.q, p, &frame, &f.encoded);
         }
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
             sr.display(&self.q, descriptor);

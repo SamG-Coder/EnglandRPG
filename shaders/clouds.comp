@@ -51,5 +51,22 @@ void main() {
     }
     trans*=exp(-high);
     sky+=vec3(1.,.853,.6)*trans*(1.38*exp(-340.*(1.-mu))+6.8*exp(-4000.*(1.-mu)));
+    if(frame.storm.x>0.) {
+        // A shallow line of sight crosses more of the low ragged cloud.
+        float deck=frame.storm.x;
+        float weight=smoothstep(.015,.21,d.z);
+        vec3 foot=eye+d*((CLOUD_BASE-eye.z)/sqrt(d.z*d.z+.048));
+        vec4 bank=vapour(foot*.152);
+        vec4 billow=vapour(foot*.31+bank.bgr*.122);
+        vec4 curl=vapour(foot*.71+billow.rgb*.11);
+        float mass=.51*bank.a+.57*bank.r+.45*billow.r+.21*curl.g+.14*curl.b;
+        float cover=smoothstep(.53,1.14,mass);
+        float zenith=smoothstep(.28,.82,d.z);
+        float grey=mix(.165,1.23,zenith)*mix(1.55,.63,cover);
+        // Preserve low slashes of light between the volume billows.
+        vec3 base=vec3(.85,.989,1.195)*grey+.123*min(sky,vec3(1.7));
+        base=mix(base,vec3(luma(base)),.2);
+        sky=mix(sky,mix(rainHorizon(),base,weight),smoothstep(.0,.83,deck));
+    }
     skyData[SKY_BEGIN+id.x+id.y*SKY_SIZE.x]=vec4(max(sky,vec3(0.)),trans);
 }

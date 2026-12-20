@@ -65,6 +65,8 @@ pub fn keyframes(input: &str) -> Result<Vec<usize>> {
 #[serde(deny_unknown_fields)]
 pub struct Step {
     pub time: Time,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather: Option<crate::weather::Weather>,
     #[serde(default)]
     pub eye: Option<[f32; 3]>,
     #[serde(default)]
@@ -87,6 +89,7 @@ impl Step {
     pub fn motion(time: Time) -> Self {
         Self {
             time,
+            weather: None,
             eye: None,
             aim: None,
             fov: None,
@@ -103,6 +106,9 @@ impl Step {
         override_camera: Option<Camera>,
     ) -> Result<crate::motion::Pose> {
         let mut pose = scene.pose_with_prop(self.time, self.prop.unwrap_or_default())?;
+        if let Some(weather) = self.weather {
+            pose.weather = weather.sample(self.time.wind, true);
+        }
         if let Some(factor) = self.fire_power {
             ensure!(
                 scene.has_fires && (0.0..=16.).contains(&factor),
@@ -168,7 +174,17 @@ fn new_file(dir: &Path, name: &str) -> Result<BufWriter<fs::File>> {
 }
 
 pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
-    let steps = o.sequence.steps()?;
+    let mut steps = o.sequence.steps()?;
+    for step in &mut steps {
+        if o.weather != crate::weather::Weather::Fair {
+            step.weather.get_or_insert(o.weather);
+        }
+        let weather = step.weather.unwrap_or_default();
+        ensure!(
+            scene.site.is_some() || weather == crate::weather::Weather::Fair,
+            "weather requires an outdoor site"
+        );
+    }
     let record = o.sequence.record;
     let play = o.settings.temporal;
     let work = o.samples;

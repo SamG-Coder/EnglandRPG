@@ -32,6 +32,7 @@ float cloudDensity(vec3 p, float detail) {
     if(h<=0. || h>=1.)return 0.;
     vec2 r=p.xy+vec2(-.13,.034)*h;
     float weather=weatherAt(r);
+    weather+=frame.storm.x*(.51-weather*.43);
     float top=.42+.92*(weather-.35);
     vec3 uv=vec3(r*.315,h*.177);
     vec4 body=vapour(uv);

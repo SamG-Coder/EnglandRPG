@@ -137,6 +137,15 @@ impl Live {
         }
         self.test_click(o, Open(Page::Scene))?;
         self.page_shot(o, Page::Scene, dir, "scene")?;
+        if self.renderer.outdoor {
+            self.test_click(o, Open(Page::Weather))?;
+            self.page_shot(o, Page::Weather, dir, "weather")?;
+            self.test_click(o, Back)?;
+            ensure!(
+                self.pause_panel().is_some_and(|p| p.page == Page::Scene),
+                "weather lost the scene menu"
+            );
+        }
         self.menu_back();
         self.test_click(o, Open(Page::Options))?;
         self.page_shot(o, Page::Options, dir, "options")?;
@@ -238,6 +247,25 @@ impl Live {
         ensure!(!self.pause.open(), "resume failed");
         self.menu_frames(o, 8)?;
         self.save_presented(dir, "resumed")?;
+        if self.renderer.outdoor {
+            use crate::weather::Weather;
+            for (choice, name) in [
+                (Weather::Rain, "rain"),
+                (Weather::Clearing, "clearing"),
+                (Weather::Fair, "fair"),
+            ] {
+                self.menu_back();
+                self.test_click(o, Open(Page::Scene))?;
+                self.test_click(o, Open(Page::Weather))?;
+                self.test_click(o, SetWeather(choice))?;
+                ensure!(
+                    !self.pause.open() && self.playback.weather == choice,
+                    "weather switch failed"
+                );
+                self.menu_frames(o, 32)?;
+                self.save_presented(dir, name)?;
+            }
+        }
         self.menu_back();
         self.test_click(o, Open(Page::Quit))?;
         self.page_shot(o, Page::Quit, dir, "quit")?;

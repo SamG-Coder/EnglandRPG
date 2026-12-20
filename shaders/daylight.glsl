@@ -12,6 +12,7 @@ const uint SHADE_BEGIN=SKY_BEGIN+SKY_SIZE.x*SKY_SIZE.y;
 const uint SHADE_SIZE=512u;
 const float SHADE_EXTENT=8192.;
 layout(std430,set=0,binding=23) buffer Atmosphere {vec4 skyData[];};
+#include "rain.glsl"
 
 vec4 weatherLookup(uint base,uvec2 size,vec2 st,bool wrap) {
     vec2 xy=st*vec2(size)-.5;
@@ -93,6 +94,15 @@ vec3 airlight(vec3 surface,vec3 d,float distanceM) {
     vec3 sun=normalize(frame.lightCenter.xyz);
     vec3 horizon=skyClear(.0,dot(sun,d))*frame.daylight.w;
     vec3 transmittance=exp(-.001*(distanceM-18.)*vec3(.086,.105,.143));
+    if(frame.storm.x>0.) {
+        // In a shower the scattering colour must come from the same
+        // overcast hemisphere that illuminates and reflects in the ground.
+        // A long air path sees diffuse sky over a wide range of angles.
+        // A single sharp cloud sample would project a stripe down a hill.
+        horizon=mix(horizon,rainHorizon()*frame.daylight.w,smoothstep(.0,.85,frame.storm.x));
+        float haze=.00019*frame.storm.x+.0017*frame.storm.y;
+        transmittance*=exp(-haze*(distanceM-18.));
+    }
     return mix(horizon,surface,transmittance);
 }
 

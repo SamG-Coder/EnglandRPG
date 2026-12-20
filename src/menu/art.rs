@@ -207,6 +207,7 @@ impl Canvas {
             Page::Neural(editor) => editor.title(),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
+            Page::Weather => ("SCENE CONTROLS", "Weather"),
             Page::Confirm => ("OPTIONS", "Keep changes?"),
             Page::Quit => ("PAUSED", "Quit to desktop?"),
         };

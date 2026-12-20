@@ -1,0 +1,158 @@
+// Two world-aligned precipitation grids follow the eye in whole cells.
+// p.xy + p.z * drift is invariant along a falling drop. A lookup queries
+// the same line through space from either side of the camera.
+#define OUTDOOR_RAIN
+const int RAIN_SIDE=384;
+const uint RAIN_BEGIN=SHADE_BEGIN+SHADE_SIZE*SHADE_SIZE;
+
+vec3 rainHorizon() {
+    return vec3(.232,.251,.277)*(1.24-.35*frame.storm.x);
+}
+uint rainHash(uint n) {
+    n=(n^(n>>16))*0x7feb352du;
+    n=(n^(n>>15))*0x846ca68bu;
+    return n^(n>>16);
+}
+uint rainSeed(ivec2 cell) {
+    return rainHash(uint(cell.x)*0x9e3779b9u+uint(cell.y)*0x85ebca6bu);
+}
+vec2 rainNoise(uint x) { return vec2(x&65535u,x>>16u)*(1./65536.); }
+float rainPitch(int level) { return level==0?.0625:.25; }
+vec2 rainPlane(vec3 p) { return p.xy+p.z*frame.fall.xy; }
+ivec2 rainOrigin(int level) {
+    return ivec2(floor(rainPlane(frame.eye.xyz)/rainPitch(level)))-RAIN_SIDE/2;
+}
+uint rainIndex(ivec2 c,int level) {
+    return RAIN_BEGIN+uint(c.x+RAIN_SIDE*(c.y+level*RAIN_SIDE));
+}
+vec2 rainColumn(ivec2 cell,int level) {
+    // Stable jitter keeps the drop positions from drawing a visible grid.
+    vec2 jitter=(rainNoise(rainSeed(cell))-.5)*.74;
+    return (vec2(cell)+.5+jitter)*rainPitch(level);
+}
+float rainReach(vec4 cell,float z,float pitch) {
+    // Compare heights before interpolation to keep a wall vertical. Close
+    // blades and litter intercept rain but pass moisture to the soil.
+    float pass=smoothstep(.03,.12+pitch,cell.x-z);
+    return mix(1.,cell.y,pass);
+}
+float rainLevel(vec3 p,int level) {
+    float pitch=rainPitch(level);
+    vec2 cell=rainPlane(p)/pitch-.5;
+    ivec2 c=ivec2(floor(cell))-rainOrigin(level);
+    vec2 f=fract(cell);
+    uint i=rainIndex(c,level);
+    vec2 a=vec2(rainReach(skyData[i],p.z,pitch),rainReach(skyData[i+1u],p.z,pitch));
+    i+=uint(RAIN_SIDE);
+    vec2 b=vec2(rainReach(skyData[i],p.z,pitch),rainReach(skyData[i+1u],p.z,pitch));
+    vec2 q=mix(a,b,f.y);
+    return mix(q.x,q.y,f.x);
+}
+float rainExposure(vec3 p) {
+    vec2 r=abs(rainPlane(p)-rainPlane(frame.eye.xyz));
+    float d=max(r.x,r.y);
+    if(d<9.)return rainLevel(p,0);
+    if(d>46.)return 1.;
+    float far=rainLevel(p,1);
+    if(d<11.5)return mix(rainLevel(p,0),far,smoothstep(9.,11.5,d));
+    return mix(far,1.,smoothstep(36.,46.,d));
+}
+
+float moistureNoise(vec2 p) {
+    ivec2 i=ivec2(floor(p));
+    vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+    float a=rainNoise(rainSeed(i)).x;
+    float b=rainNoise(rainSeed(i+ivec2(1,0))).x;
+    float c=rainNoise(rainSeed(i+ivec2(0,1))).x;
+    float d=rainNoise(rainSeed(i+1)).x;
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
+
+// Compare opposing bank heights rather than absolute elevation. A
+// uniformly tilted road drains. A compacted wheel rut can hold water.
+float rainHollow(uint i) {
+    const uint n=uint(RAIN_SIDE)*4u;
+    vec4 left=skyData[i-4u],right=skyData[i+4u];
+    vec4 down=skyData[i-n],up=skyData[i+n];
+    vec4 h=vec4(left.x,right.x,down.x,up.x)-skyData[i].x;
+    // A cart, rampart or overhanging roof is not an uphill soil sample.
+    vec2 slope=vec2(h.x+h.y,h.z+h.w);
+    vec2 ground=vec2(left.w*right.w,down.w*up.w)*skyData[i].w;
+    vec2 shape=ground*clamp(slope,vec2(0.),vec2(.05));
+    return max(shape.x,shape.y);
+}
+float retainedWater(vec3 p) {
+    vec2 g=rainPlane(p)/rainPitch(0)-.5;
+    ivec2 c=ivec2(floor(g))-rainOrigin(0);
+    if(any(lessThan(c,ivec2(4))) || any(greaterThanEqual(c,ivec2(RAIN_SIDE-5))))return 0.;
+    uint i=rainIndex(c,0);
+    vec2 t=fract(g);
+    float a=mix(rainHollow(i),rainHollow(i+1u),t.x);
+    i+=uint(RAIN_SIDE);
+    float b=mix(rainHollow(i),rainHollow(i+1u),t.x);
+    float basin=smoothstep(.008,.05,mix(a,b,t.y));
+    vec2 r=abs(rainPlane(p)-rainPlane(frame.eye.xyz));
+    return basin*(1.-smoothstep(8.5,11.,max(r.x,r.y)));
+}
+
+// Composite the finite shutter exposure in linear light once, outside
+// temporal history. The HUD and material diagnostics stay unaffected.
+vec3 rainFilm(vec3 surface,uint i) {
+    if(frame.storm.y==0. || frame.mode.w!=0u)return surface;
+    uint word=encoded[i];
+    if(word==0u)return surface;
+    float depth=float(word&65535u)/4096.;
+    float scattered=float(word>>16u)/4096.;
+    vec3 light=vec3(.955,1.,1.085)*frame.daylight.w*(scattered/max(depth,.0001));
+    return mix(surface,light,1.-exp(-depth));
+}
+
+// A falling column and its impact use the same trajectory and clock.
+// Vertical phases are independent of the camera and the update rate.
+struct Drop {
+    float speed, gap, phase;
+    vec2 noise;
+};
+Drop fallingDrop(uint seed,vec2 dice) {
+    float speed=mix(3.6,7.9,dice.y);
+    vec2 noise=rainNoise(rainHash(seed^0xd24187edu));
+    // An integral number of periods in 64 s allows a bounded clock
+    // without a jump at wrap. Keep the gap longer than a visible ring.
+    float hz=round(64.*min(2.4,speed/mix(2.35,4.2,noise.x)))/64.;
+    float gap=speed/hz;
+    float phase=fract(noise.y-frame.storm.w*hz);
+    return Drop(speed,gap,phase,noise);
+}
+float impactTime(Drop drop,float z) {
+    return fract(z/drop.gap-drop.phase)*drop.gap/drop.speed;
+}
+float dropDensity() { return .71*frame.storm.y; }
+
+// Resolve one large impact per 3 x 3 group of columns. Its radial slope
+// drives Fresnel and the direction of both reflected and transmitted
+// rays. Smaller drops contribute the short surface chop and spray.
+vec2 impactSlopes(vec3 p,float range) {
+    float scale=1.-smoothstep(6.,20.,range);
+    if(scale<=0. || frame.storm.y<=0.)return vec2(0.);
+    vec2 slope=vec2(0.);
+    vec2 uv=rainPlane(p);
+    ivec2 base=ivec2(floor(uv/(3.*rainPitch(0))));
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++) {
+        ivec2 group=base+ivec2(i,j);
+        ivec2 cell=group*3+ivec2(rainNoise(rainSeed(group))*3.);
+        uint key=rainSeed(cell);
+        vec2 dice=rainNoise(rainHash(key));
+        if(dice.x>dropDensity())continue;
+        vec2 delta=uv-rainColumn(cell,0);
+        float radius=length(delta);
+        if(radius>=.18)continue;
+        Drop drop=fallingDrop(key,dice);
+        float age=impactTime(drop,p.z);
+        float wave=radius-age*.43;
+        float decay=(1.-smoothstep(.18,.41,age))*(1.-smoothstep(.136,.18,radius));
+        float envelope=exp(-wave*wave*1060.)*smoothstep(.0,.043,age)*decay;
+        float ring=sin(wave*196.)-.31*cos(wave*123.);
+        slope+=envelope*ring*delta/max(radius,.006);
+    }
+    return .111*scale*slope;
+}

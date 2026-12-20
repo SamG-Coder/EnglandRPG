@@ -44,7 +44,7 @@ impl Drop for Sky {
 impl Sky {
     pub fn new(g: &Rc<Gpu>, outdoor: bool) -> Result<Self> {
         let words = if outdoor {
-            AIR[0] * AIR[1] + DOME[0] * DOME[1] + SHADOW * SHADOW
+            AIR[0] * AIR[1] + DOME[0] * DOME[1] + SHADOW * SHADOW + rain::CELLS
         } else {
             1
         };
@@ -161,7 +161,7 @@ impl Sky {
         [
             frame.light[0],
             frame.camera[0],
-            Vec4::splat(frame.climate.x),
+            Vec4::new(frame.climate.x, frame.storm.x, 0., 0.),
         ]
     }
 
@@ -175,6 +175,7 @@ impl Sky {
         };
         frame.mode.x != 0
             && frame.mode.y != 0
+            && (time.y - frame.storm.x).abs() < 0.005
             && sun == frame.light[0]
             && (0.0..=0.045).contains(&(frame.climate.x - time.x))
             && eye.distance_squared(frame.camera[0]) <= 0.04
@@ -190,8 +191,8 @@ impl Sky {
 
     pub fn update(&mut self, q: &Queue, p: &Programs, frame: &Frame) {
         // A camera turn changes neither the sky behind it nor the light
-        // arriving on the opposite hillside. Rain-free weather is driven
-        // by the independent wind time, so a pause also avoids all work.
+        // arriving on the opposite hillside. The cloud deck and wind
+        // drive the lookup, independent of drops and residual wetness.
         let key = Self::key(frame);
         if self.last == Some(key) && (frame.mode.y != 0 || frame.mode.x == 0) {
             return;

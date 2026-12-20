@@ -85,6 +85,7 @@ fn village_camera_experiment_keeps_site_controls_without_studio_props() {
     reachable(
         p,
         &[
+            Open(Page::Weather),
             Scene(Motion),
             Scene(Wind),
             Scene(Power),
@@ -118,6 +119,15 @@ fn village_and_studio_expose_their_own_controls() {
             &[Motion, Wind, Power, Camera, Follow, Home]
         };
         let mut expected: Vec<_> = controls.iter().copied().map(Scene).collect();
+        if !studio {
+            expected.push(Open(Page::Weather));
+            let mut choices: Vec<_> = crate::weather::Weather::CHOICES
+                .into_iter()
+                .map(|(w, _, _)| SetWeather(w))
+                .collect();
+            choices.push(Back);
+            reachable(panel(false, Page::Weather), &choices);
+        }
         expected.push(Back);
         reachable(panel(studio, Page::Scene), &expected);
     }
@@ -138,7 +148,14 @@ fn sparse_visits_keep_their_ids_and_busy_players_cannot_teleport() {
     p.page = Page::Scene;
     reachable(
         p,
-        &[Scene(Motion), Scene(Wind), Scene(Power), Scene(Home), Back],
+        &[
+            Open(Page::Weather),
+            Scene(Motion),
+            Scene(Wind),
+            Scene(Power),
+            Scene(Home),
+            Back,
+        ],
     );
 }
 

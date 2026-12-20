@@ -106,6 +106,14 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     }
     vec2 bend=.11*cos(phase)*steep;
     steep+=bend.x*dx+bend.y*dy;
+#ifdef OUTDOOR_RAIN
+    steep*=1.-.39*frame.storm.y;
+    if(frame.storm.y>0. && h.t<20.) {
+        vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+        vec3 pos=(objects[h.objectID].current*vec4(local,1.)).xyz;
+        steep+=impactSlopes(pos,h.t)*rainExposure(pos);
+    }
+#endif
     float column=bedDepth(dot(h.b,vec3(a.n.w,b.n.w,c.n.w)));
     float amplitude=mix(.12,1.,smoothstep(.0,.19,column));
     vec3 w=normalize(n+vec3(steep*(amplitude*n.z),0.));
