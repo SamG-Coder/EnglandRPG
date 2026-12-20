@@ -14,9 +14,9 @@ import holding_local_growth as growth
 import holding_manor_ground
 import holding_oven_ground
 import holding_routes
-from holding_fields_check import _world
 from holding_ground import Ground
 from holding_routes import _box, _distance, _shore_distance
+from holding_plant_checks import ground_clearance
 from holding_yard_check import array, check, seated
 
 
@@ -135,8 +135,8 @@ def _build(g, barriers, limit):
         check(np.hypot(*v[:, :2].T).max() <= stock.radius+1.e-6, "unbounded stock")
         for first in range(0, len(rows), 96):
             block = rows[first:first+96]
-            bounds[0] = max(bounds[0], _world(g, block, feet).max())
-            bounds[1] = min(bounds[1], _world(g, block, crowns).min())
+            bounds[0] = max(bounds[0], ground_clearance(g, block, feet).max())
+            bounds[1] = min(bounds[1], ground_clearance(g, block, crowns).min())
             # Check every vertex near the fast-changing northern pond cap.
             bank = block[block[:, 1] < -280.]
             if len(bank):

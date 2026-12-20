@@ -15,10 +15,10 @@ import holding_pond
 import holding_pond_edge as edge
 import holding_routes
 from holding_grazing import material_view
-from holding_grazing_check import packed_points
 from holding_ground import Ground
 from holding_routes import WATER, _distance
 from holding_tread_check import sections, surface, tree
+from holding_plant_checks import packed_points, signature
 from holding_yard_check import check, geometry
 from holding_yard_gate_check import native
 
@@ -164,7 +164,6 @@ def _packed(path, g, trees, match):
     import holding_bank_plants
     import holding_bank_turf
     import holding_shingle
-    from holding_grazing_check import signature
     data = json.loads(path.read_bytes())
     file = path.with_suffix(".bin")
     n, count = data["vertices"], data["triangles"]

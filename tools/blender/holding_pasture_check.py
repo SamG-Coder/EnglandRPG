@@ -10,22 +10,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
-import holding_fields
-import holding_green
-import holding_loam
-import holding_manor_ground
-import holding_oven_ground
 import holding_pasture as turf
-import holding_routes
-from holding_dale_check import prior_barriers
-from holding_flora import PREFIX as FLORA
-from holding_dale_growth import PREFIX as DALE
-from holding_fields_check import _world
-from holding_grazing_check import packed_points, signature
-from holding_ground import Ground
 from holding_local_growth import _lines
 from holding_local_growth_check import _surface
 from holding_routes import _distance, church_xy
+from holding_plant_checks import (
+    ground_clearance, packed_points, prior_barriers, replay_patches, signature,
+    village_ground,
+)
 from holding_yard_check import check
 
 
@@ -176,7 +168,7 @@ def run(g, boxes, table, samples, meshes, reference, limit):
         check(np.all(feet[:, 2] < -.04) and np.all(crowns[:, 2] > .013), "empty blade")
         for start in range(0, len(rows), 128):
             part = rows[start:start+128]
-            gap = _world(g, part, np.vstack((feet, crowns)))
+            gap = ground_clearance(g, part, np.vstack((feet, crowns)))
             bounds[0] = max(bounds[0], gap[:, :len(feet)].max())
             bounds[1] = min(bounds[1], gap[:, len(feet):].min())
         samples.instance(feet, rows)
@@ -219,7 +211,7 @@ def main():
     data = json.loads(args.scene.read_bytes())
     boxes = data["site"]["barriers"]
     patches = data["site"]["patches"]
-    table = {k: v for k, v in patches.items() if not k.startswith((turf.PREFIX, FLORA, DALE))}
+    table = replay_patches(patches, turf.PREFIX)
     reference = {}
     if args.match:
         reference = {k: v for k, v in patches.items() if k.startswith(turf.PREFIX)}
@@ -227,10 +219,7 @@ def main():
     samples = Roots()
     meshes = samples.original(args.scene, data, table, args.match)
     del data
-    g = holding_fields.apply(holding_routes.apply(Ground()))
-    g = holding_oven_ground.apply(g, "common")
-    g = holding_manor_ground.apply(holding_green.apply(g, ("E1",)))
-    holding_loam.finish(g)
+    g = village_ground()
     run(g, boxes, table, samples, meshes, reference, args.limit)
     print("PASTURE PASS", len(boxes), "barriers")
 

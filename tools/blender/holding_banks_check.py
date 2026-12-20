@@ -17,13 +17,11 @@ import holding_bank_plants as plants
 import holding_fields
 import holding_margins
 import holding_routes
-from holding_dale_check import prior_barriers
-from holding_flora import PREFIX as FLORA
-from holding_dale_growth import PREFIX as DALE
-from holding_fields_check import _world
-from holding_grazing_check import packed_points, signature
 from holding_ground import Ground
 from holding_routes import WATER, _SHORE, _distance
+from holding_plant_checks import (
+    ground_clearance, packed_points, prior_barriers, replay_patches, signature,
+)
 from holding_yard_check import array, check
 
 
@@ -164,8 +162,8 @@ def run(g, barriers, table, existing, packed, reference):
             dock.append(rows)
         for k in range(0, len(rows), 96):
             block = rows[k:k+96]
-            gap = _world(g, block, np.vstack((feet, tips)))
-            air = _world(plants.Level(), block, tips)-WATER
+            gap = ground_clearance(g, block, np.vstack((feet, tips)))
+            air = ground_clearance(plants.Level(), block, tips)-WATER
             bounds[0] = max(bounds[0], gap[:, :len(feet)].max())
             bounds[1] = min(bounds[1], gap[:, len(feet):].min(), air.min())
             x, y, _, yaw, scale, _, _ = block.T[:, :, None]
@@ -217,7 +215,7 @@ def main():
         data = json.loads(args.scene.read_bytes())
         barriers = data["site"]["barriers"]
         patches = data["site"]["patches"]
-        table = {k: v for k, v in patches.items() if not k.startswith((plants.PREFIX, FLORA, DALE))}
+        table = replay_patches(patches, plants.PREFIX)
         if args.match:
             reference = {k: v for k, v in patches.items() if k.startswith(plants.PREFIX)}
             check(reference, "no bank meshes in reference")

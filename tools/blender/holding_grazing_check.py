@@ -1,6 +1,5 @@
 """Verify the new turf in BlenderCLI, optionally against an exported village."""
 from argparse import ArgumentParser
-from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -10,24 +9,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bench
-import holding_charts
-import holding_fields
 import holding_grazing as grass
-import holding_green
-import holding_loam
-import holding_manor_ground
-import holding_oven_ground
 import holding_rick
-import holding_routes
-from holding_dale_check import prior_barriers
-from holding_flora import PREFIX as FLORA
-from holding_dale_growth import PREFIX as DALE
-from holding_fields_check import _world
 from holding_ground import Ground
 from holding_local_growth import _lines
 from holding_local_growth_check import _surface
 from holding_routes import _distance
-from holding_yard_check import array, check
+from holding_plant_checks import (
+    ground_clearance, packed_points, prior_barriers, replay_patches, signature,
+    village_ground,
+)
+from holding_yard_check import check
 
 
 class Samples:
@@ -165,31 +157,6 @@ def scuff(g, soil):
     print(f"Stack scuff {len(change):,} terrain vertices, maximum reach {d.max():.2f} m")
 
 
-def signature(v, f):
-    digest = sha256(v.astype("<f4").tobytes())
-    digest.update(f.astype("<u4").tobytes())
-    return digest.digest()
-
-
-def packed_points(obj, v, f, expected):
-    uv = array(obj.data.attributes["holding_surface"].data, "vector", 3)
-    short = obj.name.startswith(("Grazing | ", "Pasture | ")) and obj.name[-2:].isdigit()
-    if short:
-        check(np.all(uv[:, 2] == grass.BLADE), "short grass uses non-blade material in "+obj.name)
-    change = holding_charts.project(v, f.ravel(), uv[:, :2].astype(float))
-    if change is not None:
-        v, f = v[change[0]], change[1]
-    if short:
-        chart = uv[:, :2] if change is None else change[2]
-        corners = chart[f.reshape(-1, 3)]
-        a, b = corners[:, 1]-corners[:, 0], corners[:, 2]-corners[:, 0]
-        check(np.min(abs(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0])) > 1.e-10,
-              "collapsed blade chart in "+obj.name)
-    if expected:
-        check(signature(v, f) == expected[obj.name], "native mesh mismatch in "+obj.name)
-    return len(v)
-
-
 def run(g, boxes, table, samples, reference):
     before = {name: list(rows) for name, rows in table.items()}
     names = set(bpy.context.scene.objects.keys())
@@ -208,8 +175,8 @@ def run(g, boxes, table, samples, reference):
         size = np.hypot(*v[:, :2].T).max()
         for i in range(0, len(rows), 96):
             block = rows[i:i+96]
-            bounds[0] = max(bounds[0], _world(g, block, feet).max())
-            bounds[1] = min(bounds[1], _world(g, block, crowns).min())
+            bounds[0] = max(bounds[0], ground_clearance(g, block, feet).max())
+            bounds[1] = min(bounds[1], ground_clearance(g, block, crowns).min())
         samples.transform(rows, feet)
         discs.append(np.column_stack((rows[:, :2], size*rows[:, 4])))
         groups.add(obj.name)
@@ -273,16 +240,13 @@ def main():
     if args.scene:
         data = json.loads(args.scene.read_bytes())
         boxes = data["site"]["barriers"]
-        table = {k: v for k, v in data["site"]["patches"].items() if not k.startswith(("Grazing | ", FLORA, DALE))}
+        table = replay_patches(data["site"]["patches"], "Grazing | ")
         if args.match:
             reference = {k: v for k, v in data["site"]["patches"].items() if k.startswith("Grazing | ")}
             check(reference, "no exported grazing layer")
         samples.original(args.scene, data, args.match)
         del data
-    g = holding_fields.apply(holding_routes.apply(Ground()))
-    g = holding_oven_ground.apply(g, "common")
-    g = holding_manor_ground.apply(holding_green.apply(g, ("E1",)))
-    holding_loam.finish(g)
+    g = village_ground()
     scuff(g, samples.soil)
     run(g, boxes, table, samples, reference)
     print("GRAZING PASS", len(boxes), "barriers")

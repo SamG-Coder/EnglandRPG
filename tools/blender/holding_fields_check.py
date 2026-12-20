@@ -12,22 +12,8 @@ import holding_fields
 import holding_margins
 import holding_routes
 from holding_ground import Ground
+from holding_plant_checks import ground_clearance
 from holding_yard_check import array, check, geometry, seated
-
-
-def _world(ground, transforms, vertices):
-    """Reconstruct the affine transform independently in native precision."""
-    x, y, z, angle, s, gx, gy = transforms.T.astype("f")
-    co, si = s*np.cos(angle), s*np.sin(angle)
-    matrix = np.zeros((len(x), 3, 3), "f")
-    matrix[:, 0, 0], matrix[:, 0, 1] = co, -si
-    matrix[:, 1, 0], matrix[:, 1, 1] = si, co
-    matrix[:, 2, 0] = gx*co+gy*si
-    matrix[:, 2, 1] = gy*co-gx*si
-    matrix[:, 2, 2] = s
-    check(np.min(np.linalg.det(matrix)) > .4, "invalid instance transform")
-    points = vertices@matrix.transpose(0, 2, 1)+np.column_stack((x, y, z))[:, None, :]
-    return points[:, :, 2]-ground.height(points[:, :, 0], points[:, :, 1])
 
 
 def _test_library(g):
@@ -63,8 +49,8 @@ def _test_library(g):
         check(np.array_equal(np.maximum.reduceat(v[:, 2], starts), tips[:, 2]), "leaf order changed")
         for first in range(0, len(rows), 128):
             block = rows[first:first+128]
-            bounds[0] = max(bounds[0], _world(g, block, feet).max())
-            bounds[1] = min(bounds[1], _world(g, block, tips).min())
+            bounds[0] = max(bounds[0], ground_clearance(g, block, feet).max())
+            bounds[1] = min(bounds[1], ground_clearance(g, block, tips).min())
         totals[:] += (len(f), len(f)*len(rows), len(feet)*len(rows))
         placements.append(rows)
         print(f"{obj.name}, {len(f):,} triangles, {len(rows)} placements")

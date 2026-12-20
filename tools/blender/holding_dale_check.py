@@ -8,34 +8,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import holding_dale as dale
-import holding_fields
-import holding_green
 import holding_litter_check as litter
-import holding_loam
-import holding_manor_ground
 import holding_outer
-import holding_oven_ground
 import holding_routes
 import holding_wolds
 from holding_banks import VIEWS
 from holding_ground import Ground
+from holding_plant_checks import prior_barriers, village_ground
 from holding_yard_check import check
-
-
-def prior_barriers(boxes):
-    """Replay a planting pass with exactly the obstacles present at its turn.
-
-    The exported collision array ends with one trunk box per TreeGen placement,
-    in plant order. Only remove the dale suffix if every centre agrees. Actual
-    clearance and coverage tests still run against all the exported boxes.
-    """
-    centres = np.array([[x, y] for _, x, y, _, _ in dale.NEAR+dale.FAR])
-    n = len(centres)
-    if 0 < n <= len(boxes):
-        tail = np.asarray(boxes[-n:])
-        if np.max(abs(.5*(tail[:, :2]+tail[:, 2:])-centres)) < 1.e-6:
-            return boxes[:-n]
-    return boxes
 
 
 def _pack(path, data, hills):
@@ -166,10 +146,7 @@ def main():
     parser.add_argument("--scene", type=Path, required=True)
     parser.add_argument("--match", action="store_true", help="Verify the packed dale placements")
     args = parser.parse_args(sys.argv[1:])
-    ground = holding_fields.apply(holding_routes.apply(Ground()))
-    ground = holding_oven_ground.apply(ground, "common")
-    ground = holding_manor_ground.apply(holding_green.apply(ground, ("E1",)))
-    holding_loam.finish(ground)
+    ground = village_ground()
     hills = holding_wolds.Hills(ground)
     data = json.loads(args.scene.read_bytes())
     patch = _pack(args.scene, data, hills)

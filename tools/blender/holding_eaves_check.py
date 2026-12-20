@@ -13,10 +13,10 @@ import holding_eaves as eaves
 import holding_ground_detail
 import holding_loam
 import holding_local_growth as growth
-from holding_fields_check import _world
 from holding_ground import BARN, HOUSES, Ground, _box
 from holding_litter_check import _walks
 from holding_local_growth_check import _Flat, _surface
+from holding_plant_checks import ground_clearance, village_ground
 from holding_yard_check import check, routes, seated
 
 
@@ -96,8 +96,8 @@ def _test(g, boxes, table):
         check(np.isin(witnesses.view("V12"), v.view("V12")).all(), "support outside mesh")
         check(np.isfinite(rows).all() and rows.shape[1] == 7, "non-finite placements")
         check(np.hypot(*v[:, :2].T).max() <= stock.radius+1.e-6, "short radius")
-        base = _world(g, rows, stock.feet).max()
-        crown = _world(g, rows, stock.crowns).min()
+        base = ground_clearance(g, rows, stock.feet).max()
+        crown = ground_clearance(g, rows, stock.crowns).min()
         lower, upper = (.0029, .0034) if label == "Chalk" else (.0069, .0109)
         check(base < -lower and crown > upper, "loss of contact on "+stock.name)
         bounds[:] = max(bounds[0], base), min(bounds[1], crown)
@@ -143,17 +143,11 @@ def main():
     args = parser.parse_args(sys.argv[1:])
     bench.reset()
     _mask()
-    g = Ground()
     if args.waysides:
-        import holding_fields
-        import holding_green
-        import holding_manor_ground
-        import holding_oven_ground
-        import holding_routes
-        g = holding_fields.apply(holding_routes.apply(g))
-        g = holding_oven_ground.apply(g, "common")
-        g = holding_manor_ground.apply(holding_green.apply(g, ("E1",)))
-    holding_loam.finish(g)
+        g = village_ground()
+    else:
+        g = Ground()
+        holding_loam.finish(g)
     _soil(g)
     boxes = json.loads(args.scene.read_bytes())["site"]["barriers"] if args.scene else []
     table = growth.library(g, boxes, args.waysides) if args.waysides else {}
