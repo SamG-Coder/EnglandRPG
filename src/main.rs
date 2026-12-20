@@ -44,7 +44,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --warmup 0 --power 1 --exposure 0 --adapter NAME
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
-  --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
+  --frames 120 --route FILE --record timing|counters|movie|layers|analysis|reference --temporal
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
@@ -53,7 +53,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --dlss quality    Quality input resolution and DLSS preset M
   --upscaler dlss   DLSS 4.5 Quality for display output
   --fullscreen  fit the selected output resolution to the desktop without cropping
-  --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
+  --keyframes 0,4,58   retain movie PNGs, display layers or analysis at zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
   --experiment  enable independent test controls in the viewer
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
@@ -228,6 +228,7 @@ impl Options {
                         "timing" => replay::Record::Timing,
                         "counters" => replay::Record::Counters,
                         "movie" => replay::Record::Movie,
+                        "layers" => replay::Record::Layers,
                         "analysis" => replay::Record::Analysis,
                         "reference" => replay::Record::Reference,
                         _ => bail!("unknown sequence output"),
@@ -353,9 +354,14 @@ impl Options {
                 || (sequence
                     && matches!(
                         s.sequence.record,
-                        replay::Record::Analysis | replay::Record::Movie
+                        replay::Record::Analysis | replay::Record::Movie | replay::Record::Layers
                     )),
-            "--keyframes requires --sequence and --record analysis or movie"
+            "--keyframes requires --sequence and --record analysis, movie or layers"
+        );
+        ensure!(
+            s.sequence.record != replay::Record::Layers
+                || (s.sequence.keyframes.is_some() && s.settings.debug_view == 0),
+            "use --record layers with --keyframes and the final display"
         );
         ensure!(
             sequence
@@ -375,7 +381,10 @@ impl Options {
             || (sequence
                 && matches!(
                     s.sequence.record,
-                    replay::Record::Movie | replay::Record::Timing | replay::Record::Counters
+                    replay::Record::Movie
+                        | replay::Record::Layers
+                        | replay::Record::Timing
+                        | replay::Record::Counters
                 ));
         s.settings.sky_coverage = sky_coverage.unwrap_or(if presented { 8 } else { 0 });
         if presented {
@@ -774,6 +783,7 @@ mod tests {
             "v --tour --smoke-pause",
             "v --display motion",
             "v --sequence d --record movie",
+            "v --sequence d --record layers --keyframes 0,2",
             "v --sequence d --record timing",
             "v --sequence d --record counters",
         ] {
@@ -846,8 +856,10 @@ mod tests {
     }
 
     #[test]
-    fn keyframes_retain_analysis_or_displayed_movie_frames() {
+    fn keyframes_retain_analysis_layers_or_displayed_movie_frames() {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        assert!(parse("v --sequence d --record layers").is_err());
+        assert!(parse("v --sequence d --record layers --keyframes 0 --display raw").is_err());
         let o =
             parse("room --keyframes 0,4 --sequence tests --record analysis --temporal").unwrap();
         assert_eq!(o.sequence.keyframes, Some(vec![0, 4]));

@@ -7,7 +7,7 @@ use crate::{
     tree,
 };
 use anyhow::{Context, Result, ensure};
-use glam::{Mat4, Quat, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,6 +18,7 @@ use std::{
 // Two consecutive vec4s per rectangular aperture in shaders/frame.glsl.
 const MAX_OPENINGS: usize = 24;
 pub const WINDOW_WORDS: usize = MAX_OPENINGS * 2;
+pub const MAX_INTERIORS: usize = 128;
 
 // Limit each buffer independently. The vertex buffer must stay within
 // a signed 2 GiB storage range, even with all planted meshes loaded.
@@ -102,15 +103,113 @@ pub struct Interior {
 }
 
 impl Interior {
+    fn local_eye(&self, eye: Vec3) -> Vec3 {
+        Quat::from_rotation_z(-self.angle) * (eye - Vec3::from(self.center))
+    }
+
+    /// A sampling target only. The projected footprint of the dominant
+    /// sun-facing aperture suggests directions toward likely floor returns.
+    /// Every proposal is traced against the same scene as a BSDF sample.
+    pub fn sun_footprint(&self, sun: Vec3) -> [Vec4; 3] {
+        let mut result = [Vec4::ZERO; 3];
+        if sun.z <= 0.05 {
+            return result;
+        }
+        let slope = sun.truncate() / sun.z;
+        let floor = self
+            .openings
+            .iter()
+            .map(|o| o[2] - o[5])
+            .fold(f32::INFINITY, f32::min);
+        let center = Vec3::from(self.center).truncate();
+        for &[x, y, z, dx, dy, h] in &self.openings {
+            let wall = Vec2::new(x, y);
+            let u = Vec2::new(dx, dy);
+            let v = -slope * h;
+            let det = u.perp_dot(v);
+            let area = 4. * det.abs();
+            if area <= 0.01_f32.max(result[0].w) || u.perp_dot(wall - center) * det >= 0. {
+                continue;
+            }
+            let p = (wall - slope * (z - floor)).extend(floor);
+            if self.margin(p) < -0.5 {
+                continue;
+            }
+            result = [
+                p.extend(area),
+                Vec4::new(u.x, u.y, v.y / det, -v.x / det),
+                Vec4::new(v.x, v.y, -u.y / det, u.x / det),
+            ];
+        }
+        result
+    }
+
+    /// Keep lens adaptation independent of the sampling guide. The camera
+    /// picks the primary volume, including just outside a doorway.
+    pub fn at_eye(rooms: &[Self], eye: Vec3) -> (f32, Option<&Self>) {
+        let mut stops = 0.0_f32;
+        let mut nearest = None;
+        let mut best = -1.2;
+        for room in rooms {
+            let local = room.local_eye(eye);
+            let margin = room.local_margin(local);
+            if margin > best {
+                best = margin;
+                nearest = Some(room);
+            }
+            stops = stops.max(room.local_adjustment(local, margin));
+        }
+        (stops, nearest)
+    }
+
+    fn local_margin(&self, local: Vec3) -> f32 {
+        (Vec3::from(self.half) - local.abs()).min_element()
+    }
+
     pub fn margin(&self, eye: Vec3) -> f32 {
-        let q = Quat::from_rotation_z(-self.angle) * (eye - Vec3::from(self.center));
-        (Vec3::from(self.half) - q.abs()).min_element()
+        self.local_margin(self.local_eye(eye))
+    }
+
+    /// Local ray origin, half extents and the horizontal axis of the room.
+    /// Keep this independent of eye adaptation, including at open doorways.
+    fn air_bounds(&self, eye: Vec3) -> [Vec4; 2] {
+        let (sin, cos) = self.angle.sin_cos();
+        [
+            self.local_eye(eye).extend(cos),
+            Vec3::from(self.half).extend(sin),
+        ]
+    }
+
+    /// Several bounds can describe a single interior with one shared
+    /// list of world-space openings. Keep the primary volume first so
+    /// crossing between bays won't expose the far wall to outdoor haze.
+    pub fn air_space(
+        &self,
+        rooms: &[Self],
+        eye: Vec3,
+        out: &mut [[Vec4; 2]; MAX_INTERIORS],
+    ) -> usize {
+        out[0] = self.air_bounds(eye);
+        let mut count = 1;
+        if !self.openings.is_empty() {
+            for other in rooms {
+                if !std::ptr::eq(self, other) && self.openings == other.openings {
+                    out[count] = other.air_bounds(eye);
+                    count += 1;
+                }
+            }
+        }
+        count
     }
 
     pub fn adjustment(&self, eye: Vec3) -> f32 {
-        let t = (0.5 + self.margin(eye) / 1.64).clamp(0., 1.);
-        let x = (eye - Vec3::from(self.center)).dot(Quat::from_rotation_z(self.angle) * Vec3::X)
-            / self.half[0];
+        let local = self.local_eye(eye);
+        self.local_adjustment(local, self.local_margin(local))
+    }
+
+    fn local_adjustment(&self, local: Vec3, margin: f32) -> f32 {
+        let t = (0.5 + margin / 1.64).clamp(0., 1.);
+        let x = local.x / self.half[0];
         let falloff = (x.abs() * 1.37).min(1.);
         let extra = self.ends[(x > 0.) as usize] * falloff * falloff * (3. - 2. * falloff);
         (self.stops + extra) * t * t * (3. - 2. * t)
@@ -187,7 +286,7 @@ impl Site {
         let [w, h] = self.shape;
         validate_hearths(&self.fires)?;
         ensure!(
-            self.interiors.len() <= 128
+            self.interiors.len() <= MAX_INTERIORS
                 && self.interiors.iter().all(|r| {
                     Vec3::from(r.center).is_finite()
                         && r.angle.is_finite()
@@ -473,6 +572,54 @@ mod tests {
     }
 
     #[test]
+    fn sun_footprint_has_the_area_and_inverse_basis_of_the_projected_door() {
+        let mut room = Interior {
+            center: [10., -2., 2.],
+            half: [4., 3., 2.],
+            angle: 0.,
+            stops: 4.,
+            ends: [0.; 2],
+            openings: vec![[10., -5., 1., 0.6, 0., 1.], [12., -5., 1.6, 0.2, 0., 0.3]],
+        };
+        let light = Vec3::new(0.75, -1., 1.).normalize();
+        let [target, u, v] = room.sun_footprint(light);
+        assert!(target.abs_diff_eq(Vec4::new(9.25, -4., 0., 2.4), 1.0e-5));
+        for [x, y] in [[0.3, -0.2], [-1., 1.], [1., 1.]] {
+            let p = x * Vec2::new(u.x, u.y) + y * Vec2::new(v.x, v.y);
+            assert!((p.dot(Vec2::new(u.z, u.w)) - x).abs() < 1.0e-5);
+            assert!((p.dot(Vec2::new(v.z, v.w)) - y).abs() < 1.0e-5);
+        }
+        for direction in [Vec3::X, Vec3::Z, -light, Vec3::new(0., 1., 1.).normalize()] {
+            assert_eq!(room.sun_footprint(direction), [Vec4::ZERO; 3]);
+        }
+        room.openings.clear();
+        assert_eq!(room.sun_footprint(light), [Vec4::ZERO; 3]);
+    }
+
+    #[test]
+    fn connected_bays_share_air_bounds_in_camera_order() {
+        let base = Interior {
+            center: [0., 0., 1.],
+            half: [4., 2., 2.],
+            angle: 0.,
+            stops: 3.,
+            ends: [0.; 2],
+            openings: vec![[0., 2., 1., 0.5, 0., 0.75]],
+        };
+        let mut rooms = vec![base; 4];
+        rooms[1].center[0] = 7.;
+        rooms[2].openings.clear();
+        rooms[3].openings.clear();
+        let mut bounds = [[Vec4::ZERO; 2]; MAX_INTERIORS];
+        let eye = Vec3::new(6., 0., 1.);
+        let primary = Interior::at_eye(&rooms, eye).1.unwrap();
+        assert_eq!(primary.air_space(&rooms, eye, &mut bounds), 2);
+        assert_eq!(bounds[0][0].x, -1.);
+        assert_eq!(bounds[1][0].x, 6.);
+        assert_eq!(rooms[2].air_space(&rooms, eye, &mut bounds), 1);
+    }
+
+    #[test]
     fn exposure_tracks_an_oblique_door_and_fades_outside() {
         let zone = Interior {
             center: [1., 0., 1.],
@@ -482,6 +629,14 @@ mod tests {
             ends: [2., 1.],
             openings: vec![],
         };
+        let view = |eye| Interior::at_eye(std::slice::from_ref(&zone), eye);
+        let inside = Vec3::new(1., 3., 1.);
+        let (stops, selected) = view(inside);
+        assert_eq!(stops, zone.adjustment(inside));
+        let [eye, half] = selected.unwrap().air_bounds(inside);
+        assert!(eye.truncate().abs_diff_eq(Vec3::new(3., 0., 0.), 1.0e-5));
+        assert!(eye.w.abs() < 1.0e-6 && (half.w - 1.).abs() < 1.0e-6);
+        assert!(view(Vec3::new(6., 0., 1.)).1.is_none());
         let at = |x| zone.adjustment(Vec3::new(x, 0., 1.));
         assert_eq!(at(1.), 3.);
         assert!((at(3.) - 1.5).abs() < 1e-5);

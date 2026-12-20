@@ -315,6 +315,10 @@ pub struct World {
 }
 
 impl World {
+    pub fn stem_slots(&self) -> impl ExactSizeIterator<Item = usize> + '_ {
+        self.stems.iter().map(meadow::Stem::slot)
+    }
+
     pub fn stem_count(&self) -> u32 {
         self.stems.len() as u32
     }

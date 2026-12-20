@@ -26,6 +26,8 @@ mod ground_test;
 #[cfg(test)]
 mod hearth_test;
 mod history;
+#[cfg(test)]
+mod leak_test;
 mod residency;
 mod vertex_cache;
 use vertex_cache::Cache;
@@ -53,7 +55,6 @@ mod presentation_check;
 mod sky;
 mod terrain;
 
-#[cfg(test)]
 fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
     let dest = Buffer::new(g, field.size, Usage::TRANSFER_DST, true)?;
     let cmd = q.begin()?;
@@ -101,6 +102,9 @@ struct Frame {
     fill: [Vec4; 4],
     streaming: UVec4,
     page_addresses: UVec4,
+    room_count: UVec4,
+    rooms: [[Vec4; 2]; crate::site::MAX_INTERIORS],
+    sun_footprint: [Vec4; 3],
 }
 
 #[repr(C)]
@@ -677,6 +681,11 @@ impl Renderer {
                 });
             }
         }
+        // Only the wind solver's rooted patches share blade irradiance.
+        // The placement bit and the low prototype bits stay unchanged.
+        for slot in world.stem_slots() {
+            objects[slot].flags.y |= 0x4000_0000;
+        }
         let transforms = Buffer::new(
             g,
             (objects.len() * size_of::<Transform>()) as u64,
@@ -885,21 +894,19 @@ impl Renderer {
             proposal.z = 0.96;
         }
         let wind_step = (self.pose.wind - self.loaded.wind).abs();
-        let indoor = self
-            .interiors
-            .iter()
-            .map(|zone| zone.adjustment(self.camera.eye))
-            .fold(0., f32::max);
+        let (indoor, zone) = crate::site::Interior::at_eye(&self.interiors, self.camera.eye);
+        let mut rooms = [[Vec4::ZERO; 2]; crate::site::MAX_INTERIORS];
+        let room_count = zone.map_or(0, |r| {
+            r.air_space(&self.interiors, self.camera.eye, &mut rooms)
+        });
         let mut windows = [Vec4::ZERO; crate::site::WINDOW_WORDS];
-        let openings = self
-            .interiors
-            .iter()
-            .filter(|r| !s.uniform && !r.openings.is_empty() && r.margin(self.camera.eye) > -1.2)
-            .max_by(|a, b| {
-                a.margin(self.camera.eye)
-                    .total_cmp(&b.margin(self.camera.eye))
-            })
-            .map_or(0, |r| r.apertures(&mut windows));
+        let aperture_zone = zone.filter(|r| !s.uniform && !r.openings.is_empty());
+        let openings = aperture_zone.map_or(0, |r| r.apertures(&mut windows));
+        let sun_footprint = aperture_zone
+            .filter(|_| self.outdoor)
+            .map_or([Vec4::ZERO; 3], |r| {
+                r.sun_footprint(light[0].truncate().normalize_or_zero())
+            });
         let mut fires = [Vec4::ZERO; 8];
         for (f, &hearth) in fires.iter_mut().zip(&self.fires) {
             *f = hearth;
@@ -962,6 +969,9 @@ impl Renderer {
                 u32::from(self.count_probes),
             ),
             page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
+            room_count: UVec4::new(room_count as u32, 0, 0, 0),
+            rooms,
+            sun_footprint,
             daylight: Vec4::new(
                 self.world.ground_source,
                 f.output[0] as f32,
@@ -1122,6 +1132,11 @@ impl Renderer {
                         milliseconds: self.frame_ms,
                     },
                 )?;
+                if profiling {
+                    // SR and the separate glass coverage resolve are mutually exclusive.
+                    self.q.stamp();
+                    timed[7] = true;
+                }
             }
             if !profiling {
                 self.q.stamp();
@@ -1256,24 +1271,40 @@ impl Renderer {
     }
 
     pub fn preview_bytes(&mut self) -> Result<Vec<u8>> {
+        read_field(&self.g, &mut self.q, &self.film.encoded)
+    }
+
+    /// Inspect an actual presentation frame after its fence. Copy one plane
+    /// at a time to bound staging space, with no changes to the live shaders.
+    pub fn write_layers(&mut self, writer: &mut impl Write) -> Result<serde_json::Value> {
+        ensure!(self.valid, "no display frame");
+        let [hdr, depth, motion, _] = self
+            .dlss
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("missing SR inputs"))?
+            .diagnostic_images()?;
         let f = &self.film;
-        let b = Buffer::new(&self.g, f.encoded.size, Usage::TRANSFER_DST, true)?;
-        let cmd = self.q.begin()?;
-        self.q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        f.encoded.copy_to(cmd, &b);
-        self.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
-        self.q.finish(None)?;
-        b.read()
+        let uniform = f.uniform.read::<Frame>()?[0];
+        for plane in [
+            &f.guide, &f.hits, &f.albedo, &f.signal, &f.glossy, &f.image, &f.encoded,
+        ] {
+            writer.write_all(&read_field::<u8>(&self.g, &mut self.q, plane)?)?;
+        }
+        let size = self.render_size();
+        writer.write_all(bytemuck::cast_slice(
+            &self.read_image::<[u16; 4]>(hdr, size)?,
+        ))?;
+        writer.write_all(bytemuck::cast_slice(&self.read_image::<f32>(depth, size)?))?;
+        writer.write_all(bytemuck::cast_slice(
+            &self.read_image::<[u16; 2]>(motion, size)?,
+        ))?;
+        Ok(serde_json::json!({
+            "version": 2,
+            "jitter": uniform.jitter.to_array(),
+            "exposure_scale": uniform.view.x,
+            "history_valid": uniform.mode.y != 0,
+            "camera": uniform.camera.map(|v| v.to_array())
+        }))
     }
 
     pub fn write_analysis(&mut self, writer: &mut impl Write) -> Result<()> {

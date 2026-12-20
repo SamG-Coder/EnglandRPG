@@ -107,9 +107,10 @@ impl Dlss {
             bail!("no NGX in this build")
         }
     }
-    pub(crate) fn output_image(&self) -> Result<vk::Image> {
+    /// Input HDR, depth, motion and output HDR, in shader binding order.
+    pub(crate) fn diagnostic_images(&self) -> Result<[vk::Image; 4]> {
         #[cfg(ngx)]
-        return Ok(self.driver.output_image());
+        return Ok(self.driver.diagnostic_images());
         #[cfg(not(ngx))]
         bail!("no NGX in this build")
     }

@@ -1,4 +1,7 @@
 layout(local_size_x=8, local_size_y=8) in;
+struct RoomBounds {
+    vec4 eye, halfSize; // local origin and half extents, w pair holds horizontal axis
+};
 layout(std140,set=0,binding=0) uniform Frame {
     vec4 eye, forward, right, up;
     vec4 lightCenter, lightU, lightV, emission;
@@ -21,6 +24,9 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fillCenter, fillU, fillV, fillEmission;
     uvec4 streaming;    // streamed vertex prefix, sky probes, first old position, count probes
     uvec4 pageAddresses; // two device pointers (low, high) for page table and feedback
+    uvec4 roomCount;
+    RoomBounds rooms[128]; // site::MAX_INTERIORS
+    vec4 sunPatch, patchU, patchV; // estimated target only, no emitted energy
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -82,4 +88,21 @@ bool panelBehind(vec3 p,vec3 ng) {
     if(frame.daylight.w>0.)return dot(normalize(frame.lightCenter.xyz),ng)<-.0047;
     float extent=abs(dot(frame.lightU.xyz,ng))+abs(dot(frame.lightV.xyz,ng));
     return dot(frame.lightCenter.xyz-p,ng)+extent<-.0001;
+}
+
+// Project a camera-relative vector onto the axes of the occupied volume.
+// These are proposal and reconstruction hints. Visibility still uses the BVH.
+vec3 roomLocal(RoomBounds room,vec3 delta) {
+    vec2 axis=vec2(room.eye.w,room.halfSize.w);
+    return vec3(dot(axis,delta.xy),dot(vec2(-axis.y,axis.x),delta.xy),delta.z);
+}
+float roomMargin(vec3 delta) {
+    float margin=-1.e6;
+    for(uint i=0u;i<frame.roomCount.x;i++) {
+        RoomBounds room=frame.rooms[i];
+        vec3 q=room.halfSize.xyz-abs(room.eye.xyz+roomLocal(room,delta));
+        margin=max(margin,min(q.x,min(q.y,q.z)));
+        if(margin>=0.)break;
+    }
+    return margin;
 }

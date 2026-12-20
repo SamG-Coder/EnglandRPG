@@ -440,8 +440,8 @@ impl Driver {
         Ok(())
     }
 
-    pub(super) fn output_image(&self) -> vk::Image {
-        self.images[3].0.raw
+    pub(super) fn diagnostic_images(&self) -> [vk::Image; GUIDE_FORMATS.len()] {
+        std::array::from_fn(|i| self.images[i].0.raw)
     }
 
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {

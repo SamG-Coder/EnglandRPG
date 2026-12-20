@@ -51,8 +51,45 @@ float skyTransmission(vec3 p) {
     vec2 uv=(p.xy-p.z*sun.xy/max(sun.z,.01))/SHADE_EXTENT+.5;
     return weatherLookup(SHADE_BEGIN,uvec2(SHADE_SIZE),uv,false).x;
 }
+vec2 roomInterval(RoomBounds room,vec3 d,float distanceM) {
+    vec3 halfSize=room.halfSize.xyz;
+    vec3 eye=room.eye.xyz;
+    vec3 direction=roomLocal(room,d);
+    // Parallel rays have an unbounded slab interval when inside and
+    // no interval when outside. Avoid multiplying zero by infinity.
+    vec3 rcp=mix(vec3(-1.),vec3(1.),greaterThanEqual(direction,vec3(0.)))/
+             max(abs(direction),vec3(1.e-8));
+    vec3 a=(-halfSize-eye)*rcp, b=(halfSize-eye)*rcp;
+    vec3 lo=min(a,b), hi=max(a,b);
+    float entry=max(0.,max(lo.x,max(lo.y,lo.z)));
+    float exitT=min(distanceM,min(hi.x,min(hi.y,hi.z)));
+    return vec2(entry,exitT);
+}
+// Remove only the contiguous indoor segment. Overlap between adjacent
+// bays counts once. A distant view through an opening still sees air.
+float outdoorRange(vec3 d,float distanceM) {
+    uint count=frame.roomCount.x;
+    if(count==0u)return distanceM;
+    RoomBounds primary=frame.rooms[0];
+    vec2 span=roomInterval(primary,d,distanceM);
+    if(span.y<=span.x)return distanceM;
+    for(uint pass=1u;pass<count;pass++) {
+        vec2 before=span;
+        for(uint i=1u;i<count;i++) {
+            vec2 r=roomInterval(frame.rooms[i],d,distanceM);
+            if(r.x<=span.y && r.y>=span.x)
+                span=vec2(min(span.x,r.x),max(span.y,r.y));
+        }
+        if(span==before)break;
+    }
+    vec3 margin=primary.halfSize.xyz-abs(primary.eye.xyz);
+    float fade=smoothstep(-1.2,0.,min(margin.x,min(margin.y,margin.z)));
+    return distanceM-fade*(span.y-span.x);
+}
 vec3 airlight(vec3 surface,vec3 d,float distanceM) {
-    if(frame.daylight.w<=0. || distanceM<18.)return surface;
+    if(frame.daylight.w<=0. || distanceM<=18.)return surface;
+    distanceM=outdoorRange(d,distanceM);
+    if(distanceM<=18.)return surface;
     vec3 sun=normalize(frame.lightCenter.xyz);
     vec3 horizon=skyClear(.0,dot(sun,d))*frame.daylight.w;
     vec3 transmittance=exp(-.001*(distanceM-18.)*vec3(.086,.105,.143));

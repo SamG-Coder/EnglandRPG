@@ -276,11 +276,16 @@ void main() {
         spec*=vec4(vec3(t),t*t);
     }
     bool interior=frame.climate.z>.5 && !leaf && !glass && material.x>.32;
-    if(!glass && support>=(interior?3.:5.) && reflection[i].y==0u) {
+    if(interior) {
+        vec2 uv=(vec2(pixel)+frame.jitter.xy)*2./vec2(frame.film.xy)-1.;
+        vec3 offset=g.w*normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        interior=roomMargin(offset)>-.24;
+    }
+    if(!glass && (interior || support>=5.) && reflection[i].y==0u) {
         // Bound isolated hot paths *only* during preview. Do not attenuate
         // a directly visible source or a tracked narrow reflected lobe.
         vec2 here=vec2(luma(diff.rgb),luma(spec.rgb));
-        vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/(support-1.));
+        vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/max(1.,support-1.));
         vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
         float key=luma(frame.emission.rgb),fill=luma(frame.fillEmission.rgb);
         vec2 local=26.*max(other,recent);
@@ -292,7 +297,9 @@ void main() {
             // samples stay in their own untrimmed channel. Preview only.
             float power=frame.daylight.w;
             float adapt=exp2(-min(frame.climate.z,6.));
-            vec2 floorY=vec2(.23,.031)*sqrt(adapt)+vec2(.014,.0015);
+            float footprint=smoothstep(2.,8.,support);
+            vec2 sparse=vec2(.003,.00035)+vec2(.02,.001)*sqrt(adapt);
+            vec2 floorY=mix(sparse,vec2(.4,.018)+vec2(.28,.025)*sqrt(adapt),footprint);
             ceiling=min(ceiling,power*floorY+max(other,recent)*vec2(13.,11.));
         } else if(frame.daylight.w==0. && !leaf && material.x>.42 && material.y<.1 &&
                   here.x>local.x) {
@@ -317,10 +324,15 @@ void main() {
     float change=clamp(dot(frame.change.yzw,fast?vec3(32.,5.,1.):vec3(32.,1.5,0.25)),0.,1.);
     // In a light sweep the relevant response is the fraction of NEW light
     // per frame. Interpolating frame counts leaves long, dim tails.
-    float diffuseMax=1./mix(leaf?1./14.:1./32.,1.,change);
+    // Many indoor bounces arrive through tiny apertures. At rest, give
+    // the matched rough receiver more observations, retaining the usual
+    // limits for moving objects, camera motion and direct light.
+    float still=interior && !fast?1.-smoothstep(.25,2.,speed):0.;
+    float diffuseMax=1./mix(leaf?1./14.:mix(1./32.,1./96.,still),1.,change);
     float motion=clamp(.14*speed+change,0.,1.);
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
     if(reflection[i].y==0u && !glass)specMax=min(specMax,1./mix(1./24.,1.,min(1.,change*2.)));
+    if(still>0.)specMax=mix(specMax,1./mix(1./56.,1.,min(1.,2.*change)),still);
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
     vec3 shadowTravel=vec3(frame.weather.z,frame.change.zw);
     float directChange=clamp(dot(shadowTravel,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);
@@ -340,6 +352,10 @@ void main() {
         float reactive=smoothstep(1.,2.4,abs(nx.x-a.direct.x)/directTolerance);
         directAge=mix(directAge,min(1.5,directAge),reactive);
     }
+    // A fully occluded neighbourhood has no current support for a
+    // reprojected sun patch. Keep the independently measured bounce.
+    if(frame.daylight.w>0. && !leaf && !glass && support>=4. && nx.x==0. && a.direct.x>0.)
+        directAge=mix(directAge,1.,smoothstep(.1,1.,frame.climate.z));
     // Sparse support at a rigid silhouette often mixes two distinct
     // normal fields. Limit old direct light while keeping broad surfaces.
     if((hit.z&RIGID)!=0u && support<9.)directAge=min(directAge,3.);

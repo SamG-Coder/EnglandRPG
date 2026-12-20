@@ -4,6 +4,7 @@
 struct Openings {
     float total;
     float rate;
+    float patchRate;
 };
 
 float windowWeight(int j, vec3 p, vec3 n) {
@@ -19,11 +20,19 @@ float windowWeight(int j, vec3 p, vec3 n) {
 Openings windowGuide(vec3 p, vec3 n, float rate) {
     float total=0.;
     for(int j=0;j<int(frame.climate.w);j++)total+=windowWeight(j,p,n);
-    return Openings(total,total>1.e-6?rate:0.);
+    vec3 d=frame.sunPatch.xyz-p;
+    float r2=max(.0001,dot(d,d));
+    float weight=frame.sunPatch.w*max(0.,dot(n,d))*max(0.,-d.z)/(r2*r2);
+    float towardFloor=.45*smoothstep(.0005,.005,weight)*smoothstep(.05,.2,-d.z);
+    return Openings(total,total>1.e-6?rate:0.,towardFloor);
 }
 
 vec3 windowDirection(vec3 p, vec3 n, Openings g, vec2 u, float xi) {
-    float choice=xi*g.total;
+    if(xi<g.patchRate) {
+        vec2 offset=frame.patchU.xy*(2.*u.x-1.)+frame.patchV.xy*(2.*u.y-1.);
+        return normalize(frame.sunPatch.xyz+vec3(offset,0.)-p);
+    }
+    float choice=(xi-g.patchRate)/(1.-g.patchRate)*g.total;
     int pick=0;
     for(int j=0;j<int(frame.climate.w);j++) {
         float w=windowWeight(j,p,n);
@@ -56,5 +65,13 @@ float windowDensity(vec3 p, vec3 n, Openings g, vec3 d, float fallback) {
         float t=travel/side;
         sum+=windowWeight(j,p,n)*(t*t)/(span*edge.w);
     }
-    return mix(fallback,sum/g.total,g.rate);
+    // Sum the densities even if the projected targets overlap a window.
+    float target=0.;
+    if(g.patchRate>0. && d.z<0.) {
+        float t=(frame.sunPatch.z-p.z)/d.z;
+        vec2 offset=p.xy+t*d.xy-frame.sunPatch.xy;
+        vec2 uv=vec2(dot(offset,frame.patchU.zw),dot(offset,frame.patchV.zw));
+        if(all(lessThanEqual(abs(uv),vec2(1.))))target=t*t/(-d.z*frame.sunPatch.w);
+    }
+    return mix(fallback,mix(sum/g.total,target,g.patchRate),g.rate);
 }

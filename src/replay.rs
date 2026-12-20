@@ -28,6 +28,8 @@ pub enum Record {
     Counters,
     /// Top-down RGBA8 for ffmpeg, or selected final PNGs with --keyframes.
     Movie,
+    /// Live shading buffers at the render extent and the matching RGBA8 output.
+    Layers,
     /// Unfiltered linear mean, filtered linear frame, hit data, guide and display.
     Analysis,
     /// Unfiltered scene-linear RGB and second moment only.
@@ -209,7 +211,9 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     } else {
         None
     };
-    if counters.is_some() && play && r.mode() == crate::dlss::Mode::Reference {
+    if record == Record::Layers
+        || (counters.is_some() && play && r.mode() == crate::dlss::Mode::Reference)
+    {
         r.filter_ms = Some([0.; 8]);
     }
     let first = steps[0].extract(&rig, o.camera)?;
@@ -267,6 +271,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             s.push(v);
         }
         let mut rays = None;
+        let mut layers = None;
         // Retention affects the readback only. The full sequence drives
         // the pose, BVH updates, accumulation and reconstruction history.
         let retain = o
@@ -276,6 +281,10 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             .is_none_or(|keep| keep.binary_search(&index).is_ok());
         if let Some(buf) = &counters {
             rays = Some(r.counter_totals(buf)?);
+        } else if record == Record::Layers && retain {
+            let mut stream = new_file(dir, &format!("{index:05}.layers"))?;
+            layers = Some(r.write_layers(&mut stream)?);
+            stream.flush()?;
         } else if record == Record::Movie && retain {
             let rgba = r.preview_bytes()?;
             if let Some(stream) = &mut video {
@@ -315,6 +324,9 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates});
         if let Some(fill) = fill {
             frame["fill"] = json!(fill);
+        }
+        if let Some(metadata) = layers {
+            frame["layers"] = metadata;
         }
         if let Some(profile) = r.filter_ms {
             frame["filter_ms"] = json!(profile);
@@ -383,7 +395,11 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             "atrous_4",
             "coverage",
             "support",
-            "glass_aa"
+            if record == Record::Layers {
+                "sr_input_and_evaluate"
+            } else {
+                "glass_aa"
+            }
         ]);
     }
     drop(r);

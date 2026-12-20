@@ -49,6 +49,22 @@ vec2 stratified(uint sampleIndex,uint n,uint domain) {
     uvec2 shift=uvec2(key,scramble(key^0xf9216aecu));
     return vec2((uvec2(bitfieldReverse(index),value)^shift)>>8u)*(1./16777216.);
 }
+// The first aperture decision uses a third Sobol dimension over the
+// same 8 x 8 footprint as the continuation direction. Give this dimension
+// its own digital shift, preserving the per-pixel mixture probabilities.
+float apertureEvent() {
+    uvec2 p=gl_GlobalInvocationID.xy;
+    uint tile=(p.x>>3)+((p.y>>3)<<16);
+    uint r=scramble(tile^scramble((frame.mode.z+frame.config.y)^0x93541aa3u));
+    // Direction recurrence with x^2 + x + 1, initial numerators 1,3.
+    r^=(p.y&1u)!=0u?0x80000000u:0u;
+    r^=(p.x&1u)!=0u?0xc0000000u:0u;
+    r^=(p.y&2u)!=0u?0x60000000u:0u;
+    r^=(p.x&2u)!=0u?0x90000000u:0u;
+    r^=(p.y&4u)!=0u?0xe8000000u:0u;
+    r^=(p.x&4u)!=0u?0x5c000000u:0u;
+    return float(r>>8u)*(1./16777216.);
+}
 float rand() {
     state=state*747796405u+2891336453u;
     uint x=((state>>((state>>28u)+4u))^state)*277803737u;
@@ -208,6 +224,22 @@ float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
 }
 // Every continuation starts at one unchanged jittered camera hit.
 Hit firstHit;
+// A ray reaching an opaque face from the visible side gives us an interior
+// segment to back up along. Near a shared edge, also move a few ulps into
+// the triangle. The incoming segment can be parallel to the adjacent wall.
+vec3 launchPoint(Hit h, Vertex a, vec3 p, vec3 wo, vec3 ng) {
+    float scale=max(h.t,max(abs(p.x),max(abs(p.y),abs(p.z))));
+    float error=max(EPS,2.4e-7*scale);
+    vec3 delta=min(.5*h.t,2.*error)*wo+error*ng;
+    if(min(h.b.x,min(h.b.y,h.b.z))<.002) {
+        vec3 u=loadVertex(corner(h.tri,1)).p.xyz-a.p.xyz;
+        vec3 v=loadVertex(corner(h.tri,2)).p.xyz-a.p.xyz;
+        vec3 inward=mat3(objects[h.objectID].current)*((1./3.-h.b.y)*u+(1./3.-h.b.z)*v);
+        delta+=inward*min(.015,4.*error*inversesqrt(max(1.e-20,dot(inward,inward))));
+    }
+    return p+delta;
+}
+
 vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec4 flame){
     bool initial=liveCamera || frame.film.z+sampleIndex==0u;
     flame=vec4(0.,0.,0.,1.);
@@ -242,7 +274,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
     for(uint level=0;level<frame.config.x;level++){
         Hit h;
         if(branch>0u && level==0u)h=firstHit;
-        else if(!traceFrom(o,d,hasGlass && deltaEvent?0.:EPS,10000.,false,h)){
+        else if(!traceFrom(o,d,level==0u?EPS:0.,10000.,false,h)){
             if(frame.daylight.w>0.) {
                 float balance=level==0 || deltaEvent ? 1. : mis(previous,1./SUN_OMEGA);
                 vec3 beam=weight*balance*solarDisc(o,d);
@@ -376,6 +408,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         deltaEvent=false;
         pure=false;
         vec3 wo=-d;
+        if(s.transmit==0.)pos=launchPoint(h,a,pos,wo,ng);
         bool last=level+1==frame.config.x;
         // The fixed rectangular light portal is distinct from site windows.
         // Dropping its proposals when absent does not remove any geometry.
@@ -403,15 +436,18 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         float scatterRate=returns && sheet?0.375:s.spec;
         float guideRate=returns?(sheet?0.5:.75):0.;
         ReturnGuide g=returnGuide(pos,ng,s.transmit==0.,ln,axisU,axisV,guideRate);
-        Openings openings=Openings(0.,0.);
+        Openings openings=Openings(0.,0.,0.);
         vec3 bentSun=vec3(0.);
         bool inPool=hasGlass && nesting>0 && isPond(loadVertex(media[max(0,nesting-1)]));
         if(inPool && level+2u<frame.config.x) {
             bentSun=-refract(normalize((outdoors?vec3(0.):pos)-frame.lightCenter.xyz),vec3(0.,0.,1.),
                              1./loadVertex(media[nesting-1]).tex.w);
             if(dot(ng,bentSun)>0.)openings.rate=.39;
-        } else if(!inPool && !last && frame.climate.w>0. && level<3 && s.transmit==0.)
-            openings=windowGuide(pos,ng,level==0?.55:.38);
+        } else if(!inPool && !last && frame.climate.w>0. && level<3 && s.transmit==0.) {
+            // A bounce beyond a door benefits from sampling its own hemisphere.
+            float insideRoom=smoothstep(-.36,-.08,roomMargin(pos-frame.eye.xyz));
+            if(insideRoom>0.)openings=windowGuide(pos,ng,(level==0?.55:.38)*insideRoom);
+        }
         SheetLamp lamp=sheetLamp(pos,ln,axisU,axisV,sheet?.5:0.);
         float pdf;
         vec3 glossyTerm;
@@ -495,6 +531,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         vec2 u=random2();
         if(liveCamera && level==0)u=stratified(branch,branches,0x1e35a7bdu);
         float event=rand();
+        if(liveCamera && level==0u && branches==1u && !inPool && openings.rate>0.)
+            event=apertureEvent();
         if(level==0 && branches>1u) {
             if(branch==0u)branchOffset=event;
             event=fract(branchOffset+float(branch)/float(branches));
@@ -543,7 +581,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             vec2 xy=lightAxes(origin-wi*(dot(origin,ln)/dot(wi,ln)));
             previous/=densityScale(panel,xy);
         }
-        o=pos+ng*(dot(wi,ng)<0.?-EPS:EPS);
+        o=s.transmit==0.?pos:pos+ng*(dot(wi,ng)<0.?-EPS:EPS);
         d=wi;
     }
     return !liveCamera && firstRange>18.?airlight(L,directionAtEye,firstRange):L;

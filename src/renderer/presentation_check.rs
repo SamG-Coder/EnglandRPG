@@ -1,5 +1,4 @@
-//! Read the same reconstructed HDR image as sr_display.comp. Only the
-//! hidden pause test uses this synchronous readback.
+//! Synchronous image readback for replay diagnostics and the pause test.
 use super::*;
 
 fn from_half(bits: u16) -> f32 {
@@ -15,14 +14,13 @@ fn from_half(bits: u16) -> f32 {
 }
 
 impl Renderer {
-    pub fn presented_hdr(&mut self) -> Result<Vec<[f32; 4]>> {
-        let image = self
-            .dlss
-            .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("missing SR output"))?
-            .output_image()?;
-        let [width, height] = self.film.output;
-        let bytes = 8 * u64::from(width) * u64::from(height);
+    /// The element type must match the storage image's texel format.
+    pub(super) fn read_image<T: Pod>(
+        &mut self,
+        image: vk::Image,
+        [width, height]: [u32; 2],
+    ) -> Result<Vec<T>> {
+        let bytes = std::mem::size_of::<T>() as u64 * u64::from(width) * u64::from(height);
         let dest = Buffer::new(&self.g, bytes, Usage::TRANSFER_DST, true)?;
         let cmd = self.q.begin()?;
         self.q.barrier(
@@ -62,8 +60,17 @@ impl Renderer {
         self.q.stamp();
         self.q.finish(None)?;
 
+        dest.read()
+    }
+
+    pub fn presented_hdr(&mut self) -> Result<Vec<[f32; 4]>> {
+        let [_, _, _, output] = self
+            .dlss
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("missing SR output"))?
+            .diagnostic_images()?;
         let gain = self.loaded.gain;
-        let data = dest.read::<[u16; 4]>()?;
+        let data = self.read_image::<[u16; 4]>(output, self.film.output)?;
         let mut output = Vec::with_capacity(data.len());
         for pixel in data {
             let [r, g, b, _] = pixel.map(from_half);
