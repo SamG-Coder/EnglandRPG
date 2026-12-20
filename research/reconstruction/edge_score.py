@@ -18,7 +18,7 @@ def masks():
     return masks_for_room(report(OUT/"ortho-focus"),Path("D:/BlenderCLR/install/blender.shared"))
 
 
-def score(case, variants, quiet=False):
+def score(case, variants, quiet=False, matched=False):
     control = OUT/{"focus":"ortho-focus","response":"third-response"}.get(case,f"second-{case}")
     base = report(control)
     rows = {}
@@ -37,6 +37,16 @@ def score(case, variants, quiet=False):
             costs[name] = dict(median=float(np.median(elapsed[:,4])), trace=float(np.median(elapsed[:,1])),
                                reconstruct=float(np.median(elapsed[:,2])),p95=float(np.percentile(elapsed[:,4],95)))
         rows[v]=dict(case=case,method=method,provenance=meta,timing=costs,frames={})
+    if matched:
+        # Both keys share the same upstream trace and filters. A second
+        # frozen control is still scored independently for regressions.
+        require(len(variants)>=2 and rows[variants[0]]["method"]==LABELS[0],"expected Quality key")
+        meta=rows[variants[0]]["provenance"]
+        for name in variants[1:]:
+            p=rows[name]["provenance"]
+            require(rows[name]["method"]==LABEL,"expected orthographic key")
+            for field in ("binary","traceHash","waveletHash","reprojectHash","args","runtime"):
+                require(p.get(field)==meta.get(field),"changed input "+field)
     last={}
     for k in base["keyframes"]:
         target, links = ground_truth(base,case,k,"first")
@@ -46,7 +56,7 @@ def score(case, variants, quiet=False):
         for v in variants:
             d = OUT/f"{v}-{case}"
             image=png(d/f"{k:05}.png")
-            if rows[v]["method"]==LABELS[0]:
+            if rows[v]["method"]==LABELS[0] and not matched:
                 require(np.array_equal(image,png(control/f"{k:05}.png")), "NGX drift")
             delta=image-goal
             y=delta@Y

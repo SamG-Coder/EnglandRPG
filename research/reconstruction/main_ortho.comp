@@ -1,0 +1,648 @@
+#version 460
+#define STATIC_MIX .92
+#define HOLD .87
+#define CAMASS 3.4
+#define TENSION .7
+#define LIGHTS 4
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_control_flow_attributes : require
+#ifndef PROBES
+#define PROBES 16
+#endif
+#ifndef LIGHTS
+#define LIGHTS 8
+#endif
+#ifndef LEAF_COUNT
+#define LEAF_COUNT 4
+#endif
+#ifndef LEAF_MIX
+#define LEAF_MIX .38
+#endif
+#ifndef BOUNCE
+#define BOUNCE 1.
+#endif
+#ifndef RELIGHT
+#define RELIGHT .84
+#endif
+#ifndef CAMASS
+#define CAMASS 2.8
+#endif
+#ifndef STILLMASS
+#define STILLMASS 9.
+#endif
+#ifndef WIDTH
+#define WIDTH 14.
+#endif
+#ifndef RESPOND
+#define RESPOND .4
+#endif
+#ifndef BOOST
+#define BOOST 0.
+#endif
+#ifndef TENSION
+#define TENSION .72
+#endif
+#ifndef SMOOTH
+#define SMOOTH 1
+#endif
+#ifndef LEAF_THRESHOLD
+#define LEAF_THRESHOLD .09
+#endif
+#ifndef RIGID_TEMP
+#define RIGID_TEMP .28
+#endif
+#ifndef ADAPT
+#define ADAPT 2
+#endif
+#ifndef LAYER
+#define LAYER 1
+#endif
+#ifndef NEW_WIDTH
+#define NEW_WIDTH 3.7
+#endif
+#ifndef COLOR_GATE
+#define COLOR_GATE 1
+#endif
+#ifndef FLAME
+#define FLAME 1
+#endif
+#ifndef PIGMENT
+#define PIGMENT 0
+#endif
+#ifndef CONTRAST
+#define CONTRAST .20
+#endif
+#ifndef INK
+#define INK .75
+#endif
+#ifndef LEAF_PRIOR
+#define LEAF_PRIOR 0.
+#endif
+#ifndef STATIC_MIX
+#define STATIC_MIX .42
+#endif
+#include "frame.glsl"
+#include "legend.glsl"
+#include "display.glsl"
+#include "radiance.glsl"
+#if PROBES > 0
+const float EPS=.000025;
+uvec4 rays;
+#include "visibility.glsl"
+// Symmetric low-discrepancy pairs in a single output pixel. Sampling
+// stays in screen coordinates when jitter or the source grid changes.
+vec2 pointInPixel(int i,int n) {
+    if(n==1)return vec2(0.);
+    if(n==2)return vec2(i==0?-.25:.25);
+    if(n==4)return (vec2(i,(i*3+2)%5)+.5)/4.-.5;
+    int row=n==8?(i*3+2)%8:(i*7+3)%n;
+    return (vec2(i,row)+.5)/float(n)-.5;
+}
+vec2 footprintLocation(int i,int n) {
+    if(n==8){const vec2 p[8]=vec2[8](vec2(2,0),vec2(5,7),vec2(7,1),vec2(0,6),vec2(3,5),vec2(4,2),vec2(1,3),vec2(6,4)); return (p[i]+.5)/float(n)-.5;}
+    if(n==12){const vec2 p[12]=vec2[12](vec2(1,2),vec2(10,9),vec2(9,1),vec2(2,10),vec2(3,5),vec2(5,8),vec2(6,3),vec2(8,6),vec2(0,7),vec2(4,0),vec2(7,11),vec2(11,4)); return (p[i]+.5)/float(n)-.5;}
+    if(n==16){const vec2 p[16]=vec2[16](vec2(3,0),vec2(12,15),vec2(15,2),vec2(0,12),vec2(6,9),vec2(9,6),vec2(5,5),vec2(10,10),vec2(2,8),vec2(7,13),vec2(13,7),vec2(11,3),vec2(8,1),vec2(1,4),vec2(4,14),vec2(14,11)); return (p[i]+.5)/float(n)-.5;}
+    return pointInPixel(i,n);
+}
+#if LIGHTS > 0
+#include "material.glsl"
+#include "reconstruction.glsl"
+// Re-evaluate the visible surface at display resolution. The renderer
+// separates primary key irradiance from bounced and fill diffuse.
+// Integrate the key and both specular lobes here, keeping that diffuse.
+vec3 shadeMotion(Hit h,vec3 d,uint donor,vec3 backup,vec2 at) {
+    Vertex v=loadVertex(corner(h.tri,0));
+    if(isInterface(v) || v.tint.w>.5)return backup;
+    bool entering;
+    float roughness;
+    Surface s=materialAt(h,v,d,false,entering,roughness);
+    if(s.transmit>0. || s.groove || s.spec>.8)return backup;
+    vec3 pos=frame.eye.xyz+h.t*d;
+    vec3 bounce=ping[donor].diffuse.rgb;
+    vec3 coat=ping[donor].specular.rgb;
+#if SMOOTH
+    // Reuse incident energy on the same surface, never interpolate a
+    // primary specular highlight across the silhouette.
+    float mass=.15;
+    vec3 indirect=bounce*mass,gloss=coat*mass;
+    ivec2 xy=ivec2(floor(at));
+    for(int j=0;j<4;j++) {
+        ivec2 p=xy+ivec2(j&1,j>>1);
+        if(!inBounds(p))continue;
+        uint i=indexOf(uvec2(p));
+        if(objectNumber(hitInfo[i].z)!=uint(h.objectID+1))continue;
+        vec4 g=guide[i];
+        vec2 f=1.-abs(vec2(p)-at);
+        float dz=(g.w-h.t)/h.t;
+        float w=f.x*f.y*exp2(-2400.*dz*dz-3.*max(0.,1.-dot(g.xyz,s.n)));
+        indirect+=w*ping[i].diffuse.rgb;
+        gloss+=w*ping[i].specular.rgb;
+        mass+=w;
+    }
+    bounce=indirect/mass;
+    coat=gloss/mass;
+#endif
+    vec3 result=bounce*max(s.rho,vec3(.025));
+    // The indirect, demodulated matte estimates incident irradiance.
+    // Use its hemispherical average as a bound on untracked coat return,
+    // since the directly lit lobe is evaluated again below.
+    vec3 diffuseCoat=bounce*(s.spec/max(.2,1.-s.spec));
+    result+=BOUNCE*min(coat,diffuseCoat);
+    [[dont_unroll]] for(int lamp=0;lamp<2;lamp++){
+        bool fill=lamp==1;
+        vec3 source=fill?frame.fillEmission.rgb:frame.emission.rgb;
+        if(all(lessThanEqual(source,vec3(0.))) || (fill && s.spec<=.001))continue;
+        vec3 center=(fill?frame.fillCenter.xyz:frame.lightCenter.xyz)-pos;
+        vec3 U=fill?frame.fillU.xyz:frame.lightU.xyz;
+        vec3 V=fill?frame.fillV.xyz:frame.lightV.xyz;
+        vec3 oriented=cross(U,V);
+        float power=-4.*dot(oriented,center);
+        if(power<=0. || dot(s.ng,center)+abs(dot(s.ng,U))+abs(dot(s.ng,V))<=0.)continue;
+        vec3 integral=vec3(0.);
+        [[dont_unroll]] for(int i=0;i<LIGHTS;i++){
+            vec2 uv=pointInPixel(i,LIGHTS)*2.;
+            vec3 delta=center+U*uv.x+V*uv.y;
+            float range=length(delta);
+            vec3 wi=delta/range;
+            float pdf;
+            vec3 spec;
+            vec3 f=evaluate(s,-d,wi,pdf,spec);
+            if(fill)f=spec;
+            if(pdf>0. && any(greaterThan(f,vec3(0.))) && !occluded(pos,wi,range,h))
+                integral+=f/(range*range*range);
+        }
+        result+=source*integral*(power/float(LIGHTS));
+    }
+    return mix(backup,result,smoothstep(.12,.28,roughness));
+}
+#endif
+#endif
+shared vec4 tile[64];
+shared vec2 velocities[64];
+shared uint surfaceID[64];
+#if PIGMENT
+shared vec3 pigment[64];
+#endif
+// Reconstruct the surface behind a volume. Camera emission and
+// transmittance are integrated once, at the final display sample.
+vec3 surfaceRadiance(uint i,uvec2 xy,vec3 d) {
+#if FLAME
+    if(frame.climate.y>0. && frame.mode.w==0u) {
+        vec3 c=displaySample(i,xy);
+        uint tag=hitInfo[i].z;
+        if(guide[i].w>18. && (tag&LAMP)==0u)c=airlight(c,d,guide[i].w);
+        if(objectNumber(tag)!=0u) {
+            uint kind=objects[objectNumber(tag)-1u].flags.w>>1u;
+            if(kind!=0u)c+=emberHeat(frame.eye.xyz+guide[i].w*d,kind);
+        }
+        return c;
+    }
+#endif
+    return displayRadiance(i,xy);
+}
+ivec2 origin;
+int locationOf(ivec2 p) {
+    ivec2 local=p-origin;
+    return local.y*8+local.x;
+}
+void stageInput(ivec2 p,uint slot) {
+
+    uint i=indexOf(uvec2(p));
+    vec2 pixel=vec2(p)+frame.jitter.xy;
+    vec2 size=vec2(frame.film.xy);
+    vec2 uv=pixel*2./size-1.;
+    vec3 ray=normalize(frame.forward.xyz+frame.right.xyz*uv.x-frame.up.xyz*uv.y);
+    uvec4 hit=hitInfo[i];
+    vec4 g=guide[i];
+    bool sky=hit.z==0u;
+    vec3 hdr=surfaceRadiance(i,uvec2(p),ray);
+    vec2 motion;
+    if(sky) {
+        // At infinity the camera can rotate but has no parallax.
+        float z=max(1.e-6,dot(frame.oldForward.xyz,ray));
+        vec2 prior=vec2(dot(ray,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
+                       -dot(ray,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/z;
+        motion=(prior-uv)*size*.5;
+    } else {
+        // The native reprojector addresses the previous jittered grid.
+        // NGX expects previous minus current in unjittered render pixels.
+        uint previous=hit.x;
+        vec2 material=unpackHalf2x16(hit.w);
+        // A pure polished mirror carries the motion of its virtual hit.
+        // Keep the physical receiver for layered or transmitted signals.
+        if((hit.z&(GLASS|LEAF|LAMP|RIGID))==0u && material.x<=.22 &&
+           material.y>=.999 && unpackHalf2x16(reflection[i].y).x>0.)
+            previous=reflection[i].x;
+        motion=unpackHalf2x16(previous)+frame.jitter.zw-frame.jitter.xy;
+    }
+    // Infinite far projection. The first hit's recorded range is along
+    // the ray. Use camera Z for hardware depth and reserve zero for sky.
+    float z=max(.015,g.w*dot(frame.forward.xyz,ray));
+    float depth=sky?0.:.015/z;
+
+    tile[slot]=vec4(clamp(hdr,0.,64000.),depth);
+    velocities[slot]=clamp(motion,-16000.,16000.);
+    surfaceID[slot]=hit.z;
+#if PIGMENT
+    pigment[slot]=albedo[i].rgb;
+#endif
+}
+layout(set=1,binding=3,rgba16f) writeonly uniform image2D outputFilm;
+layout(set=1,binding=4,rgba16f) uniform image2D colorA;
+layout(set=1,binding=5,rgba16f) uniform image2D colorB;
+layout(set=1,binding=6,rgba32ui) uniform uimage2D dataA;
+layout(set=1,binding=7,rgba32ui) uniform uimage2D dataB;
+
+bool odd() { return (frame.mode.z&1u)!=0u; }
+vec4 prior(ivec2 q) { return odd()?imageLoad(colorA,q):imageLoad(colorB,q); }
+uvec4 previous(ivec2 q) { return odd()?imageLoad(dataA,q):imageLoad(dataB,q); }
+#if ADAPT == 2
+shared vec3 priorFilm[64];
+#endif
+// At an occlusion the spatially resolved history contains a mixture of
+// unrelated surfaces. Carry each incident layer with its own motion vector.
+// Positive half values share the exponent layout with R11G11B10.
+uint packLight(vec3 v) {
+    v=clamp(v,vec3(0.),vec3(64000.));
+    uint rg=packHalf2x16(v.rg)+0x00080008u;
+    uint b=packHalf2x16(v.bb)+16u;
+    return ((rg>>4u)&2047u)|(((rg>>20u)&2047u)<<11u)|(((b>>5u)&1023u)<<22u);
+}
+vec3 unpackLight(uint v) {
+    uint rg=((v&2047u)<<4u)|(((v>>11u)&2047u)<<20u);
+    return vec3(unpackHalf2x16(rg),unpackHalf2x16((v>>22u)<<5u).x);
+}
+uint labelOf(uint key) {
+    uint id=objectNumber(key);
+    return (id^(id>>16u))&65535u;
+}
+uvec4 layerRecord(float depth,uint key,vec3 c0,float depth1,uint other,vec3 c1) {
+    return uvec4(packHalf2x16(vec2(depth,depth1)),packLight(c0),packLight(c1),
+                 labelOf(key)|(labelOf(other)<<16u));
+}
+
+vec3 layerSample(vec3 current,vec2 position,ivec2 extent,float depth,uint id,
+                 float amount) {
+    if(frame.mode.y==0u || amount<=.001 || any(lessThan(position,vec2(0.))) ||
+       any(greaterThan(position,vec2(extent-1))))return current;
+    ivec2 q=ivec2(floor(position));
+    vec2 f=fract(position);
+    uint label=labelOf(id);
+    vec4 acc=vec4(0.);
+    for(int j=0;j<4;j++) {
+        ivec2 o=ivec2(j&1,j>>1);
+        uvec4 rec=previous(min(q+o,extent-1));
+        vec2 z=unpackHalf2x16(rec.x);
+        vec2 gap=abs(z-depth);
+        bool first=(rec.w&65535u)==label && gap.x<=.026*max(depth,z.x);
+        bool second=(rec.w>>16u)==label && gap.y<=.026*max(depth,z.y);
+        if(!first && !second)continue;
+        vec3 value=unpackLight(first && (!second || gap.x<gap.y)?rec.y:rec.z);
+        vec2 w=mix(1.-f,f,vec2(o));
+        acc+=vec4(value,1.)*(w.x*w.y);
+    }
+    vec3 priorValue=acc.rgb/max(1.e-6,acc.w);
+    float excursion=luma(abs(current-priorValue))/(.0001+luma(current+priorValue));
+    float retention=amount*smoothstep(.04,.60,acc.w)*(1.-smoothstep(.28,.79,excursion));
+    return mix(current,priorValue,retention);
+}
+vec4 cubic(float t) {
+    float u=1.-t;
+    float a=-TENSION*t*u*u, b=-TENSION*u*t*t;
+    return vec4(a, u*u*(1.+2.*t)-b,t*t*(1.+2.*u)-a,b);
+}
+
+vec4 history(vec2 xy,ivec2 size,float depthHere,float parallax) {
+#ifdef BENCH_NO_HISTORY
+    return vec4(0.);
+#endif
+    if(frame.mode.y==0u || any(lessThan(xy,vec2(0.))) || any(greaterThan(xy,vec2(size-1))))
+        return vec4(0.);
+    ivec2 q=ivec2(floor(xy));
+    vec2 f=fract(xy);
+    if(parallax>.42) {
+        vec4 sum=vec4(0.);
+        for(int j=0;j<4;j++) {
+            ivec2 o=ivec2(j&1,j>>1);
+            ivec2 p=min(q+o,size-1);
+            float d=unpackHalf2x16(previous(p).x).x;
+            if(abs(d-depthHere)>.024*max(d,depthHere))continue;
+            vec2 w=mix(1.-f,f,vec2(o));
+            vec4 c=prior(p);
+            sum+=vec4(c.rgb,1.)*(c.a*w.x*w.y);
+        }
+        return vec4(sum.rgb/max(.00001,sum.a),sum.a);
+    }
+    if(all(lessThan(abs(xy-round(xy)),vec2(.001))))return prior(ivec2(round(xy)));
+    vec4 wx=cubic(f.x),wy=cubic(f.y);
+    vec3 lo=vec3(65504.),hi=vec3(0.),sum=vec3(0.);
+    float mass=0.;
+    for(int j=0;j<4;j++)for(int i=0;i<4;i++) {
+        vec4 c=prior(clamp(q+ivec2(i-1,j-1),ivec2(0),size-1));
+        sum+=c.rgb*(wx[i]*wy[j]);
+        if(i>=1 && i<=2 && j>=1 && j<=2) {
+            lo=min(lo,c.rgb); hi=max(hi,c.rgb);
+            vec2 t=mix(1.-f,f,vec2(i-1,j-1));
+            mass+=c.a*t.x*t.y;
+        }
+    }
+    return vec4(clamp(sum,lo,hi),mass);
+}
+
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent=imageSize(outputFilm);
+    vec2 ratio=vec2(frame.film.xy)/vec2(extent);
+    // Quality maps eight output pixels to at most six film centres.
+    // One film read per lane includes the entire 3x3 filter halo.
+    vec2 first=(vec2(gl_WorkGroupID.xy*8u)+.5)*ratio-frame.jitter.xy;
+    // A final one-pixel group can round beyond the last film sample.
+    // Centre the halo on the same clamped coordinate used by the gather.
+    ivec2 last=ivec2(frame.film.xy)-1;
+    origin=clamp(ivec2(floor(first+.5))-1,ivec2(0),max(last-7,ivec2(0)));
+    ivec2 staged=min(origin+ivec2(gl_LocalInvocationID.xy),last);
+    stageInput(staged,gl_LocalInvocationIndex);
+    float travel=clamp(max(frame.change.y*32.,frame.change.z*1.5),0.,1.);
+#if ADAPT == 2
+    if(frame.mode.y!=0u && travel>.015) {
+        vec2 oldXY=(vec2(staged)+frame.jitter.xy+velocities[gl_LocalInvocationIndex])/ratio-.5;
+        priorFilm[gl_LocalInvocationIndex]=prior(clamp(ivec2(round(oldXY)),ivec2(0),extent-1)).rgb;
+    }
+#endif
+    barrier();
+    if(any(greaterThanEqual(p,extent)))return;
+    vec2 pixel=(vec2(p)+.5)*ratio;
+    vec2 at=pixel-frame.jitter.xy;
+    ivec2 q=clamp(ivec2(floor(at+.5)),ivec2(0),last);
+    float center=tile[locationOf(q)].w;
+    vec2 mv=velocities[locationOf(q)];
+    float front=center;
+    vec2 foreground=mv;
+    uint key=surfaceID[locationOf(q)];
+    uint flags=key;
+    uint otherKey=key;
+    ivec2 otherCoord=q;
+    float otherR2=10.;
+    vec4 nearColor=vec4(0.),farColor=vec4(0.);
+
+    // The local plane is normal to the desired pixel's camera direction.
+    // P_i = Z_i * (F + u_i R - v_i U). Project P_i minus the centre
+    // parallel to that direction. The axial term cancels, leaving only
+    // the two lateral derivatives times Z_i / Z_center. Reversed depth
+    // gives this ratio without forming noisy world-space positions.
+    vec2 uv=2.*pixel/vec2(frame.film.xy)-1.;
+    vec3 axis=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+    vec3 dx=frame.right.xyz*2./float(frame.film.x);
+    vec3 dy=-frame.up.xyz*2./float(frame.film.y);
+    dx-=axis*dot(axis,dx); dy-=axis*dot(axis,dy);
+    float invArea=1./max(1.e-15,length(cross(dx,dy)));
+    vec3 metric=vec3(dot(dx,dx),2.*dot(dx,dy),dot(dy,dy))*invArea;
+    vec3 sum=vec3(0.),preview=vec3(0.),lo=vec3(65504.),hi=vec3(0.);
+#if PIGMENT
+    vec3 dye=vec3(0.),rich=vec3(0.),pale=vec3(1.);
+#endif
+    float mass=0.,total=0.,spread=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 s=clamp(q+ivec2(x,y),ivec2(0),last);
+        vec2 offset=vec2(s)-at;
+        int slot=locationOf(s);
+        vec3 color=tile[slot].rgb;
+        uint sampleKey=surfaceID[slot];
+        flags|=sampleKey;
+        float z=tile[slot].w;
+        vec2 variation=velocities[slot]-mv;
+        if(dot(offset,offset)<1.25 && z>front) {
+            foreground=velocities[slot];
+            front=z;
+        }
+        spread=max(spread,dot(variation,variation));
+        // Keep separate depth layers at their projected coverage rather
+        // than collapsing the foreground onto an unrelated rear plane.
+        float relative=center/max(z,1.e-12);
+        bool surface=center>0. && abs(relative-1.)<.12;
+        float plane=dot(metric,offset.xxy*offset.xyy);
+        float r2=surface?plane*relative*relative:dot(offset,offset);
+        float w=exp2(-WIDTH*r2);
+        float broad=exp2(-NEW_WIDTH*r2);
+#if PIGMENT
+        dye+=pigment[slot]*broad;
+        rich=max(rich,pigment[slot]); pale=min(pale,pigment[slot]);
+#endif
+        if(key==sampleKey)nearColor+=vec4(color,1.)*broad;
+        else {
+            farColor+=vec4(color,1.)*broad;
+            if(r2<otherR2){ otherR2=r2; otherKey=sampleKey; otherCoord=s; }
+        }
+        sum+=color*w; mass+=w;
+        preview+=color*broad; total+=broad;
+        lo=min(lo,color); hi=max(hi,color);
+    }
+    spread=sqrt(spread);
+    // Follow the near contour through subpixel coverage changes. Do
+    // not reproject the distant background across a sweeping silhouette.
+    bool edge=spread>.42 && front>1.025*center;
+    vec2 motion=edge?foreground:mv;
+    vec2 prevPos=vec2(p)+motion/ratio;
+    if(frame.weather.w==0. && (flags&(LEAF|RIGID|GLASS))==0u) {
+        vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
+        float z=edge?front:center;
+        vec3 world=ray+(frame.eye.xyz-frame.oldEye.xyz)*(z/.015);
+        vec2 prevUV=vec2(dot(world,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
+                         -dot(world,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/
+                         max(1.e-6,dot(world,frame.oldForward.xyz));
+        vec2 corrected=(prevUV+1.)*(.5*vec2(extent))-.5;
+        // Keep virtual, wind and articulated paths on their own vectors.
+        if(length(corrected-prevPos)<.25)prevPos=corrected;
+    }
+    vec4 old=history(prevPos,extent,edge?front:center,edge?0.:spread);
+    vec3 now=sum/max(mass,.00001);
+    vec3 wide=preview/max(total,.00001);
+#if ADAPT > 0
+    // Moving lights can change the illumination on a geometrically
+    // matched receiver. Transfer detail relative to the current field.
+    if(old.a>0. && travel>.015) {
+        vec3 currentField=vec3(0.),oldField=vec3(0.);
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+            ivec2 o=ivec2(x,y);
+            ivec2 j=clamp(q+o,ivec2(0),last);
+            vec2 shift=vec2(j)-at;
+            float w=exp2(-1.3*dot(shift,shift));
+            currentField+=w*tile[locationOf(j)].rgb;
+#if ADAPT == 2
+            oldField+=w*priorFilm[locationOf(j)];
+#else
+            ivec2 prev=clamp(ivec2(round(prevPos+shift/ratio)),ivec2(0),extent-1);
+            oldField+=w*prior(prev).rgb;
+#endif
+        }
+        vec3 gain=clamp((currentField+.0001)/(oldField+.0001),vec3(.33),vec3(3.));
+        float changed=luma(abs(currentField-oldField))/(.0001+luma(currentField+oldField));
+        float adapt=smoothstep(.015,.12,travel)*smoothstep(.006,.085,changed);
+        old.rgb*=mix(vec3(1.),gain,adapt);
+    }
+#endif
+    vec3 bounded=clamp(old.rgb,lo,hi);
+    float error=luma(abs(old.rgb-bounded))/(.00003+luma(wide)+luma(old.rgb));
+    float cap=mix(STILLMASS,CAMASS,smoothstep(.01,.35,length(mv)));
+    if(spread>.42)cap=min(cap,edge?1.35:.85);
+    // Limited history near an illumination change. This only compares
+    // the source and the warped colour, without a separate light buffer.
+    float excursion=luma(abs(wide-old.rgb))/(.00003+luma(wide+old.rgb)+1.5*luma(hi-lo));
+    cap=mix(cap,.3,smoothstep(.06,.29,excursion));
+    float reactive=travel*RESPOND;
+    cap=mix(cap,.24,smoothstep(.02,.20,reactive));
+#if LAYER > 0
+    if((flags&GLASS)!=0u && dot(mv,mv)>.0004) {
+        old.rgb=bounded;
+        cap=min(cap,.02);
+    }
+#endif
+#if COLOR_GATE > 0
+    vec3 energy=abs(old.rgb-bounded)/(.0001+wide+old.rgb);
+    error=max(error,max(energy.r,max(energy.g,energy.b)));
+#endif
+    float confidence=min(cap,old.a)*(1.-smoothstep(.045,.4,error));
+    old.rgb=mix(old.rgb,bounded,smoothstep(.015,.24,error));
+    now=mix(wide,now,smoothstep(.01,.5,confidence));
+    vec3 rgb=mix(now,old.rgb,confidence/max(.00001,mass+confidence));
+    int fired=0;
+    vec3 layer0=rgb;
+    vec3 layer1=vec3(0.);
+    float depth1=-1.;
+    uint tag1=0u;
+#if PROBES > 0
+    bool mobile=(flags&RIGID)!=0u;
+    bool leaf=(flags&LEAF)!=0u;
+    bool moving=spread>.04 || dot(mv,mv)>.0009;
+    bool detail=LIGHTS>0 && mobile && (key&RIGID)!=0u && frame.daylight.w==0.;
+    bool outline=otherR2<1.6 && (!leaf || luma(hi-lo)>LEAF_THRESHOLD*(.001+luma(hi)));
+    if((moving || leaf) && (outline || detail) && frame.mode.w==0u) {
+        int n=!outline?1:(mobile?PROBES:(leaf?LEAF_COUNT:12));
+        vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
+        vec3 stepX=frame.right.xyz*2./float(extent.x);
+        vec3 stepY=-frame.up.xyz*2./float(extent.y);
+        rays=uvec4(0);
+        int a=0,b=0;
+        Hit sampleHit,hit0,hit1;
+        vec3 dir0=axis,dir1=axis;
+        vec2 nearest=vec2(10.);
+        bool own=false;
+        vec3 sampleDir=axis;
+        float best=10.;
+        [[dont_unroll]] for(int i=0;i<n;i++) {
+            vec2 offset=footprintLocation(i,n);
+            Hit hit;
+            uint tag=0u;
+            vec3 dir=normalize(ray+stepX*offset.x+stepY*offset.y);
+            if(trace(frame.eye.xyz,dir,10000.,false,hit))
+                tag=objectTag(uint(hit.objectID+1));
+            uint mask=~(GLASS|LEAF|RIGID|LAMP);
+            uint selected=0u;
+            if(tag==(key&mask)){a++;selected=key;}
+            else if(tag==(otherKey&mask)){b++;selected=otherKey;}
+            float r2=dot(offset,offset);
+            if(!mobile && !leaf && selected!=0u && (selected&(LAMP|GLASS))==0u) {
+                if(selected==key && r2<nearest.x){nearest.x=r2;hit0=hit;dir0=dir;}
+                if(selected==otherKey && r2<nearest.y){nearest.y=r2;hit1=hit;dir1=dir;}
+            }
+            if((selected&RIGID)!=0u && r2<best) {
+                best=dot(offset,offset);
+                own=selected==key;
+                sampleHit=hit;sampleDir=dir;
+            }
+        }
+        vec3 c0=nearColor.rgb/max(nearColor.a,.000001);
+        vec3 c1=farColor.rgb/max(farColor.a,.000001);
+        if(outline && !mobile && !leaf && (flags&GLASS)==0u) {
+            // Mixed footprints may contain more than two surfaces. Keep
+            // the alternate donor on the nearest identified part.
+            vec4 matched=vec4(0.);
+            for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++) {
+                ivec2 v=clamp(q+ivec2(dx,dy),ivec2(0),last);
+                int ii=locationOf(v);
+                if(surfaceID[ii]!=otherKey)continue;
+                vec2 o=vec2(v)-at;
+                matched+=vec4(tile[ii].rgb,1.)*exp2(-3.7*dot(o,o));
+            }
+            c1=matched.rgb/max(matched.a,.000001);
+            float reuse=HOLD*(1.-smoothstep(.0,.15,travel));
+            [[dont_unroll]] for(int layer=0;layer<2;layer++) {
+                if(nearest[layer]>=1. || frame.daylight.w!=0.)continue;
+                bool first=layer==0;
+                uint donor=indexOf(uvec2(first?q:otherCoord));
+                vec3 backup=first?c0:c1;
+                vec3 estimate=shadeMotion(first?hit0:hit1,first?dir0:dir1,donor,backup,at);
+                if(first)c0=estimate;else c1=estimate;
+            }
+            int alt=locationOf(otherCoord);
+            depth1=tile[alt].w;
+            tag1=otherKey;
+            layer0=c0=layerSample(c0,vec2(p)+mv/ratio,extent,center,key,reuse);
+            layer1=c1=layerSample(c1,vec2(p)+velocities[alt]/ratio,extent,depth1,tag1,reuse);
+        }
+        vec3 resolved=(c0*float(a)+c1*float(b)+rgb*float(n-a-b))/float(n);
+        if(outline)rgb=mix(rgb,resolved,leaf?LEAF_MIX:(mobile?1.:STATIC_MIX));
+#if LIGHTS > 0
+        if(mobile && best<1. && frame.daylight.w==0.) {
+            uint donor=indexOf(uvec2(own?q:otherCoord));
+            vec3 backup=own?c0:c1;
+            vec3 estimate=shadeMotion(sampleHit,sampleDir,donor,backup,at);
+            vec3 corrected=resolved+(estimate-backup)*(float(own?a:b)/float(n));
+            rgb=mix(rgb,corrected,outline?.93:RELIGHT);
+            if(!outline && confidence>.1) {
+                vec3 range=abs(corrected)*.4+.0001;
+                rgb=mix(rgb,clamp(old.rgb,rgb-range,rgb+range),RIGID_TEMP);
+            }
+        }
+#endif
+        fired=int(rays.x+rays.y);
+    }
+    if(leaf && frame.mode.y!=0u && LEAF_PRIOR>0. && frame.weather.w>0.) {
+        // Small leaf displacements often change which side of the
+        // silhouette owns q. Dampen fluctuations in coverage at p.
+        vec3 held=clamp(prior(p).rgb,lo,hi);
+        rgb=mix(rgb,held,LEAF_PRIOR*(1.-smoothstep(.25,1.75,length(mv))));
+    }
+#if PIGMENT
+    // Keep the indirect lighting estimate but recover lost texture
+    // contrast at the actual display footprint, away from silhouettes.
+    if(moving && frame.mode.w==0u && key!=0u && (flags&(GLASS|RIGID|LEAF|LAMP))==0u &&
+       otherR2>=1.6 && frame.daylight.w==0. && luma(rich-pale)>CONTRAST*(.015+luma(rich))) {
+        rays=uvec4(0);
+        Hit h;
+        if(trace(frame.eye.xyz,axis,10000.,false,h) && uint(h.objectID+1)==objectNumber(key)) {
+            Vertex a=loadVertex(corner(h.tri,0));
+            bool entering;
+            float roughness;
+            Surface s=materialAt(h,a,axis,false,entering,roughness);
+            if(s.spec<.4 && abs(h.t-guide[indexOf(uvec2(q))].w)<.04*h.t) {
+                vec3 chroma=clamp((s.rho+.014)/(dye/total+.014),vec3(.25),vec3(4.));
+                vec3 recovered=clamp(wide*chroma,lo*.85,hi*1.15);
+                rgb=mix(rgb,recovered,INK*smoothstep(.25,.45,roughness));
+            }
+        }
+        fired+=int(rays.x);
+    }
+#endif
+#endif
+    vec4 current=vec4(clamp(rgb,vec3(0.),vec3(64000.)),mass+confidence);
+#ifndef BENCH_NO_HISTORY
+    uvec4 tag=layerRecord(center,key,layer0,depth1,tag1,layer1);
+    if(odd()) { imageStore(colorB,p,current); imageStore(dataB,p,tag); }
+    else { imageStore(colorA,p,current); imageStore(dataA,p,tag); }
+#endif
+    vec3 outColor=mix(current.rgb,clamp(current.rgb+(current.rgb-wide)*BOOST,lo,hi),
+                      step(.02,confidence)*float(fired==0 && frame.mode.w==0u && BOOST>0.));
+#if FLAME
+    if(frame.climate.y>0. && frame.mode.w==0u) {
+        float limit=center>0.?.015/(center*dot(axis,frame.forward.xyz)):10000.;
+        vec4 flame=fireSight(frame.eye.xyz,axis,limit);
+        outColor=clamp(outColor*flame.a+flame.rgb,vec3(0.),vec3(64000.));
+    }
+#endif
+    imageStore(outputFilm,p,vec4(outColor,float(fired)));
+#ifndef BENCH_NO_DISPLAY
+    vec3 srgb=legendAt(uvec2(p),uint(extent.x),toDisplay(outColor));
+    encoded[p.y*extent.x+p.x]=packUnorm4x8(vec4(frame.config.w!=0u?srgb.bgr:srgb,1.));
+#endif
+}

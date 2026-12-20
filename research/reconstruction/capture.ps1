@@ -112,5 +112,5 @@ if ($stderr.Result) { $stderr.Result.Substring(0,[Math]::Min(1200,$stderr.Result
 if ($proc.ExitCode -ne 0) { throw "Capture failed ($($proc.ExitCode))" }
 @{binary=(Get-FileHash $exe).Hash; runtime=(Get-FileHash (Join-Path $root 'out/dlss/nvngx_dlss.dll')).Hash;
   args=$plan.args; validation=[bool]$Validate; shader=$shader; variant=$Variant; metrics=[bool]$Metrics;
-  wavelet=$Wavelet; waveletHash=$waveletHash; reproject=$Reproject; reprojectHash=$reprojectHash;
+  camera=[bool]$Camera; wavelet=$Wavelet; waveletHash=$waveletHash; reproject=$Reproject; reprojectHash=$reprojectHash;
   raw=[bool]$Raw; trace=$TraceModule; traceHash=$traceHash} | ConvertTo-Json | Set-Content -LiteralPath "$folder/provenance.json"
