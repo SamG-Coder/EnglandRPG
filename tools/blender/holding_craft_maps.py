@@ -27,7 +27,7 @@ SPEC = {
     'bark':     (512,768, .348,.685, 431, .91),
     'endgrain': (512,512, .406,.406, 183, .98),
     'carved':   CARVED_SPEC,
-    'osier':    (256,512, .072,.295, 719, .97),
+    'osier':    (320,768, .118,.546, 719, .97),
     'cord':     (256,512, .046,.092, 573, .96),
     'earth':    (512,512, .572,.572,  76, .93),
     'veins':    (768,768, .54,.54, 147, .96),
@@ -81,13 +81,25 @@ def endgrain(f):
 
 
 def osier(f):
-    du = .021*f(7,4)+.003*f(29,13)
-    grain = f(54,7,du)
-    peel = f(121,21,du)
-    fibre = f(218,361)
-    scar = smooth((-f(6,132)-.59+.48*grain)*3.2)
-    z = .00012*grain+.000085*peel+.00021*scar+.000053*fibre
-    return z,1.+.189*grain+.14*peel-.29*scar+.089*fibre,.13*grain+.061*scar,.79+.088*peel-.11*scar
+    """Fine bark on the younger shoots, in the fibre frame of each rod."""
+    drift = .018*f(7, 5)+.005*f(29, 19)
+    cambium = f(21, 8, drift)
+    grain = f(83, 17, drift)
+    crease = f(125, 39, drift)
+    skin = f(237, 427)
+    # Light, short pores run across the fibre. The lip is slightly
+    # proud of the darker core. Leave uninterrupted skin between groups.
+    lenticel = f(17, 244, drift, .002*f(9, 49))
+    pore = smooth((lenticel+.19*skin-.653)*5.)
+    lip = smooth((lenticel+.13*skin-.418)*5.)-pore
+    rub = smooth((.77*cambium+.42*grain+.33*crease+.23*skin-.487)*3.7)
+    split = smooth((.136-abs(grain+.22*crease))*9.)*smooth((-cambium-.33)*3.)
+    z = (.00023*cambium+.000128*grain+.000085*crease+.000066*skin
+         +.00029*lip-.000148*pore-.00033*rub-.00038*split)
+    gain = (1.+.197*cambium+.161*grain+.132*crease+.109*skin
+            +.57*lip-.47*pore+.491*rub-.365*split)
+    warmth = .139*grain+.091*rub-.221*lip-.099*skin
+    return z, gain, warmth, .763+.073*crease+.13*pore-.148*rub
 
 
 def stubble(f):

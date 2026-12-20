@@ -3,21 +3,23 @@ import numpy as np
 
 import holding_yard_surface as surface
 from holding_yard_surface import YardGroup as Group
-from holding_yard_hurdle import stake, weaver
+from holding_yard_hurdle import stake, weave
+from holding_split_rails import rail
 from holding_yard_hinge import hinge
 from holding_yard_ties import STANDOFF, KEEPER, bight, binding, lashing
 from holding_yard_joinery import dressed, through, pin, rind
 from aperture_craft import basis, colour, noise, ramp, section, sin, cos
 from holding_yard_forms import (UP, X, Y, OAK, PALE, RIND,
-                                foot, lump, rectangle, rod, stem)
+                                foot, lump, rectangle, rod)
 
 
 def gatepost(g, base, tip, key):
     """A tapered butt, chipped arrises, patches of rind, sloping head and end shakes."""
-    outline = section(.224, .238, .014, 31, 33, segments=3)
+    outline = section(.224, .238, .014, 25, 27, segments=3)
     rings = 23
-    t = np.r_[np.linspace(0., .989, 107), .998, np.ones(rings+1)][:, None]
-    scale = np.r_[np.ones(109), np.linspace(.976, .045, rings)][:, None]
+    body = np.r_[np.linspace(0., .989, 93), .998, 1.]
+    t = np.r_[body, np.ones(rings)][:, None]
+    scale = np.r_[np.ones(len(body)), np.linspace(.976, .045, rings)][:, None]
     u, v = outline[:, 0], outline[:, 1]
     angle = np.arctan2(v*scale+.017*(1.-scale), u*scale-.013*(1.-scale))
     length = tip[2]-base[2]
@@ -56,11 +58,16 @@ def gatepost(g, base, tip, key):
     x = u*radius*scale+.0057*sin(5.*t+key)+.009*t*sin(key)
     y = v*radius*scale+.0042*sin(7.*t+key)
     peak = (.118+x)*(.28+.136*cos(key))
-    height = z-head*(peak+scale*(.0031*cut+.008*split+.015*chip))
+    head_cut = .0056*cut+.011*split+.018*chip+.0034*vertical
+    height = z-head*(peak+scale*head_cut)
     xyz = base+np.stack((x, y, height), axis=-1)
     pigment = .907+.216*broad+.221*vertical+.14*cut-.264*adze+.221*lip
     pigment *= (1.-.829*split)*(1.-.62*bark)*(1.-.661*heel)*(1.-.631*scar)
-    wood = colour([.161, .106, .064], pigment)
+    wood = colour([.173, .124, .082], pigment)
+    # Exposed, cross-cut fibres silver first. Keep the sides of the
+    # shakes and the wood below the old soil line considerably darker.
+    wear = head*(1.-.67*bark)+.21*ramp(cut+.45*broad, .31, .87)
+    wood += (np.array([.279, .218, .161])*pigment[..., None]-wood)*wear[..., None]
     wood = wood+(PALE*.502-wood)*(.69*peel+.253*bruise)[..., None]
     # Expose eccentric annual rings, with dark open checks across the end.
     a = np.hypot(x-.017, y+.028)+.0015*vertical
@@ -184,9 +191,9 @@ def hurdle(g, ground, start, end, height, rng, key, near):
     s = np.linspace(0., 1., count+1)
     s[1:-1] += rng.uniform(-.076, .076, count-1)/count
     offsets = rng.uniform(-.022, .022, count+1)
-    lean = rng.uniform(-.036, .036, count+1)
-    radius = rng.uniform(.029, .041, count+1)
-    radius[[0, -1]] = .044
+    lean = rng.uniform(-.057, .057, count+1)
+    radius = rng.uniform(.018, .027, count+1)
+    radius[[0, -1]] = .034
     # Each panel owns its end staves, set in from the binding seam.
     s = .026+.948*s
     # Set the last upright clear of the splayed post foot. Both bindings
@@ -199,20 +206,18 @@ def hurdle(g, ground, start, end, height, rng, key, near):
         s[terminal] = (base_y-start[1])/(end[1]-start[1])
         offsets[terminal] = -(start[0]+(end[0]-start[0])*s[terminal])/side[0]
         lean[terminal] = .0
+        radius[terminal] = .044
     post = start+(end-start)*s[:, None]+offsets[:, None]*side
     post[:, 2] = ground.height(post[:, 0], post[:, 1])-.064
+    heads = []
     for j, base in enumerate(post):
         head = height+rng.uniform(.035, .157)
         tip = base+UP*(head+.064)+lean[j]*side
-        if near and j != terminal:
-            tip += .035*sin(j+key)*axis+.036*cos(j*2.+key)*UP
+        if j != terminal:
+            tip += .017*sin(j+key)*axis+.035*cos(j*2.+key)*UP
+        heads.append(tip)
         dye = RIND*rng.uniform(.84, 1.34)
-        if near:
-            stake(g, base, tip, radius[j], .78*radius[j], dye, key+j)
-        else:
-            rod(g, base, tip, radius[j], dye, sides=6, end=radius[j]*.78, key=key+j, steps=5)
-            g.colours[-1][:, :3] = PALE*.61
-            g.colours[-3][-len(g.points[-3])//5:, :3] *= 1.28
+        stake(g, base, tip, radius[j], .78*radius[j], dye, key+j, short=not near)
         if near and (j+key)%3 == 1:
             spur = .93*tip+.07*base
             stake(g, spur, spur+.043*side+.064*UP, .015, .0081, dye, key+j, short=True)
@@ -224,7 +229,7 @@ def hurdle(g, ground, start, end, height, rng, key, near):
                 pebble = foot(ground, *pebble[:2], .009)
                 r0 = .041+.021*sin(j+2*k)
                 lump(g, pebble, r0, r0*.86, r0*.648, [.277, .218, .145], key+7*k, material=surface.STONE)
-    subdivisions = 7 if near else 5
+    subdivisions = 6 if near else 4
     v = np.arange(count*subdivisions+1)/subdivisions
     v = np.r_[-.22, v, count+.21]
     a = np.arange(count+1)
@@ -235,39 +240,9 @@ def hurdle(g, ground, start, end, height, rng, key, near):
         along[0 if not terminal else -1] = s[terminal]-.036*sign/length
     root = start+along[:, None]*(end-start)
     root[:, 2] = ground.height(root[:, 0], root[:, 1])
-    n = round(height/(.046 if near else .063))
-    for k in range(n):
-        w = (k+.79)/n
-        r = rng.uniform(.014, .021) if near else rng.uniform(.017, .024)
-        twist = .033*sin(w*3.+key)
-        rise = height*w+.011*sin(v*1.3+key)+.006*cos(v*.85+k)+twist*(along-.5)
-        if k == n-1:
-            rise[[0, -1]] += rng.uniform(.019, .068, 2)
-        bulge = np.interp(v, a, radius*(1.-.19*w))+r-.003
-        bend = (.017*sin(w*3.+key)+.024*cos(w*4.+key))*sin(v*np.pi)**2
-        lateral = np.interp(v, a, offsets+w*lean)+bulge*cos(v*np.pi)*(-1)**k+bend
-        path = root+lateral[:, None]*side+rise[:, None]*UP
-        taper = np.linspace(.88, 1.09, len(v))[::(-1)**k]
-        tint = (OAK*.67 if k%5 else RIND*1.11)*rng.uniform(.76, 1.30)
-        if near:
-            # Keep a few unsnipped tips beyond the meeting of the two panels.
-            end_id = 0 if k%3 == 0 else -1
-            if (k+key)%4 == 1 and terminal != (count if end_id else 0):
-                path[end_id] += ((-.087 if end_id == 0 else .105)*axis+
-                                 .046*sin(k*3.2+key)*side+.036*cos(k+key)*UP)
-            path += (.011*sin(1.83*v+key+.4*k))[:, None]*UP
-        if repaired and 4 <= k <= 7:
-            tint = PALE*(.67+.088*sin(k))
-        if terminal is not None:
-            # Leave a little room for the binding behind its keeper peg.
-            fall = ramp(abs(v-terminal), .833, .097)
-            centre = ground.height(.117, 9.7+sign*1.925)+KEEPER+.042
-            dz = path[:, 2]-centre
-            path[:, 2] += fall*np.sign(dz)*np.maximum(.0, .051-abs(dz))
-        if near:
-            weaver(g, path, r*taper, tint, key*43+k, repaired and 4 <= k <= 7)
-        else:
-            stem(g, path, r*taper, tint, sides=5, key=k+key, oval=.94, hint=UP)
+    keeper = None if terminal is None else ground.height(.117, 9.7+sign*1.925)+KEEPER+.042
+    weave(g, root, v, radius, offsets, lean, side, height, rng, key,
+          near, repaired, terminal, keeper)
     if repaired:
         # A short fresh sister stake supports the replacement weavers.
         base = post[2]+.054*axis-.025*side
@@ -282,7 +257,8 @@ def hurdle(g, ground, start, end, height, rng, key, near):
             # Keep opposing panel ties at separate levels. Follow the
             # local lean so the turns stay around the end stave.
             level = .85 if j else .56
-            knot = post[j]+lean[j]*side*level+UP*(height*level+.064)
+            delta = heads[j]-post[j]
+            knot = post[j]+delta*((height*level+.064)/delta[2])
             binding(g, knot, 2, key+j)
 
 
@@ -317,9 +293,8 @@ def fence(ground, boxes):
         for k, base in enumerate(points):
             tip = base+UP*rng.uniform(.859, 1.013)+Y*rng.uniform(-.059, .06)
             heads.append(tip)
-            rod(bounds, base-.081*UP, tip, .056, RIND*rng.uniform(.65, 1.3),
-                sides=8, end=.041, key=k+14, steps=5)
-            bounds.colours[-1][:, :3] = PALE*.52
+            stake(bounds, base-.081*UP, tip, .056, .041, RIND*rng.uniform(.65, 1.3),
+                  k+14, short=True)
             if k%3 == 0:
                 rod(bounds, tip-.306*UP, tip+.072*X-.064*UP, .0245,
                     RIND, sides=6, end=.018, key=3*k)
@@ -330,8 +305,10 @@ def fence(ground, boxes):
                 offset = (-1)**(k+row)*.052*Y
                 a = p+z*(heads[k-1]-p)/(heads[k-1][2]-p[2])
                 b = q+z*(heads[k]-q)/(heads[k][2]-q[2])
-                rod(bounds, a+offset+.105*X, b+offset-.083*X, .033, OAK*.66,
-                    end=.026, key=k*7+row, steps=6, bow=-rng.uniform(.012, .048)*UP)
+                path = np.linspace(a+offset+.105*X, b+offset-.083*X, 8)
+                arch = np.sin(np.linspace(0., np.pi, len(path)))[:, None]
+                path += arch*(.029*cos(k+.1*row)*Y-rng.uniform(.012, .048)*UP)
+                rail(bounds, path, .034, k*7+row+101*j)
                 rod(bounds, a-.097*Y, a+.097*Y, .0084, PALE*.57, sides=6, key=41+k)
             boxes.append(rectangle([p, q], .099))
     return [g.object(), garden.object(), bounds.object()]

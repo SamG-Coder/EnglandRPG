@@ -48,7 +48,7 @@ def binding(g, centre, turns, key):
     """Short binding around an end stave, or the paired repair stakes."""
     repair = turns == 3
     radius = .005 if repair else .0047
-    broad, narrow = (.081, .079) if repair else (.061, .06)
+    broad, narrow = (.065, .061) if repair else (.0345, .0334)
     pitch = .01167 if repair else .0145
     end = .5*turns
     t = np.linspace(-end, end, 1+turns*24)

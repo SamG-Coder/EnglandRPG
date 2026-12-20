@@ -486,6 +486,7 @@ class Routed:
         """Build the churchyard enclosure and return native XY collision boxes."""
         from holding_yard_surface import YardGroup, BARK, STONE
         from holding_rubble import revetment
+        from holding_split_rails import boundary
 
         wooden = YardGroup("Churchyard | bowed stakes and split branches", BARK)
         chalk = YardGroup("Churchyard | southern chalk revetment", STONE)
@@ -497,7 +498,7 @@ class Routed:
             if stone:
                 revetment(chalk, self, a, b, i)
             else:
-                _hurdle(wooden, self, rng, a, b, start, end, i)
+                boundary(wooden, self, rng, a, b, start, end, i+1 in _STONE_RUNS, i)
             _barrier(boxes, a, b, .34 if stone else .13)
             if start:
                 _gate(gates, self, a, b, i, boxes)
@@ -677,62 +678,6 @@ def _barrier(boxes, a, b, width):
     lo = np.minimum(p[:-1], p[1:])-width
     hi = np.maximum(p[:-1], p[1:])+width
     boxes.extend(np.column_stack((lo, hi)).tolist())
-
-
-def _hurdle(group, ground, rng, a, b, start, end, index):
-    """Rough boundary pales on the bank and short runs of woven coppice."""
-    from holding_yard_surface import WICKER
-    length = np.linalg.norm(b-a)
-    along = (b-a)/length
-    inward = np.array((along[1], -along[0]))
-    n = int(np.ceil(length/1.55))
-    span = np.r_[0., np.cumsum(rng.uniform(.82, 1.16, n))]
-    span *= length/span[-1]
-    shake = rng.uniform(-.035, .035, n+1)
-    shake[[0, -1]] = 0.
-    root = a+span[:, None]*along+shake[:, None]*inward
-    grade = ground.height(*root.T)
-    # Share the corner post with the next panel except at a masonry return.
-    stop = n+int(not end and index+1 in _STONE_RUNS)
-    for k in range(int(start), stop):
-        angle = np.arange(8)*np.pi/4.+rng.random()
-        section = np.column_stack((np.cos(angle), np.sin(angle)))
-        rind = rng.uniform(.86, 1.12, 8)
-        radius = rng.uniform(.038, .054)*rind
-        f = np.array([0., .58, 1.])
-        lean = rng.uniform(-.033, .033, 2)
-        xy = (root[k]+f[:, None, None]*lean+
-              (1.08-.17*f)[:, None, None]*radius[:, None]*section)
-        cut = (.017*np.sin(angle)-.013*np.cos(angle))*f[:, None]**4
-        tip = grade[k]+rng.uniform(.55, .72)
-        xyz = np.concatenate((xy, (np.interp(f, (0., 1.), (grade[k]-.18, tip))[:, None]
-                                   +cut)[:, :, None]), axis=2)
-        tone = (.71+.24*f[:, None])*rind*rng.uniform(.83, 1.16)
-        group.grid(xyz, tone[:, :, None]*[.121, .078, .041], .015, .79,
-                   around=True, caps=True)
-    # Bend through alternating sides of the stakes. The individual rods
-    # change thickness, bow and colour as they pass around each support.
-    station = np.ravel(np.column_stack((span[:-1], span[:-1]+.24*np.diff(span),
-                                        span[1:]-.24*np.diff(span))))
-    station = np.r_[station, span[-1]]
-    t = np.interp(station, span, np.arange(n+1))
-    warp = np.interp(station, span, shake)
-    level = np.interp(station, span, grade)
-    a6 = np.arange(6)*np.pi/3.
-    for row in range(4):
-        side = (-1.)**row
-        r = rng.uniform(.026, .036)*(.92+.12*np.sin(t*1.63+row))
-        sway = side*.054*np.cos(t*np.pi)
-        bow = .024*np.sin(.8*t+row)-.018*np.sin(np.pi*t)**2
-        line = a+station[:, None]*along+(sway+warp)[:, None]*inward
-        xy = line[:, None]+inward*(r[:, None]*np.cos(a6))[:, :, None]
-        # inward cross downward equals the direction of the fibres.
-        z = level[:, None]+.087+.115*row+bow[:, None]-1.17*r[:, None]*np.sin(a6)
-        xyz = np.concatenate((xy, z[:, :, None]), axis=2)
-        tint = np.array([.143, .089, .045])*rng.uniform(.66, 1.26)
-        grain = .98+.134*np.cos(a6*2.+t[:, None])+rng.uniform(-.092, .083, z.shape)
-        group.grid(xyz, grain[:, :, None]*tint, .014, .784,
-                   around=True, caps=True, material=WICKER)
 
 
 def _gate(group, ground, pivot, end, index, boxes):
