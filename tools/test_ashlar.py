@@ -88,9 +88,30 @@ class Dressing(unittest.TestCase):
             across = np.count_nonzero(horizontal[:, 64] > .1)*pitch
             self.assertTrue(.018 < along < .023 and .004 < across < .008)
 
+    def test_interior_finishes(self):
+        for key, make, roughness in (
+            ('flagstone', stone.flagstone, (.29, .42)),
+            ('limewash', stone.limewash, (.76, .87)),
+            ('lime_mortar', stone.mortar, (.76, .87)),
+        ):
+            with self.subTest(material=key):
+                w, h, dx, dy, *_ = stone.SPEC[key]
+                self.assertAlmostEqual(dx/w, dy/h)
+                pixels, colour, rough = make()
+                self.assertEqual(pixels.shape, (3, h, w, 4))
+                self.assertTrue(roughness[0] < rough < roughness[1], rough)
+                self.assertTrue(np.all((colour > .42) & (colour < .61)))
+                normal = pixels[1, :, :, :3].astype('f')/127.5-1.
+                self.assertLess(np.max(np.abs(np.linalg.norm(normal, axis=2)-1.)), .008)
+                for plane in pixels:
+                    for axis in (0, 1):
+                        p = plane.astype('f')
+                        delta = np.abs(np.roll(p, 1, axis)-p)
+                        self.assertLess(delta.take(0, axis).mean(), 1.85*delta.mean())
+
     def test_periodic_tile(self):
         tile, colour, rough = stone.ashlar()
-        self.assertEqual(tile.shape, (3, 1024, 1536, 4))
+        self.assertEqual(tile.shape, (3, 1536, 2048, 4))
         self.assertEqual(tile.dtype, np.uint8)
         np.testing.assert_array_equal(tile, stone.ashlar()[0])
         # The existing native vertex gains assume these linear averages.

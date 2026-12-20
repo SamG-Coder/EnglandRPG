@@ -3,7 +3,7 @@ from math import pi
 import numpy as np
 
 from aperture_craft import TAU, colour, noise, ring, ramp
-from holding_church_parts import (Z,DRESS,CARVE,RUST,DARK,OAK,
+from holding_church_parts import (Z,DRESS,LIME,CARVE,RUST,DARK,OAK,
                                   column,cord,courses,stick,rod,oak,octants)
 from holding_church_wall import Eye
 
@@ -42,6 +42,15 @@ def band(w,e,inner,outer,front,back,dye=DRESS,*,chamfer=.024,roll=False):
             shade=rng.uniform(.828,1.122)*(.994+.077*noise(face[...,0]*9.,
                                                         face[...,2]*11.,k))
             g.grid(face,colour(dye,shade),.021,.704,around=True,caps=True)
+        # A continuous lime joint follows the arrises behind each ring.
+        # Keep the chamfer visible, with a shallow recess on both faces.
+        inset=np.minimum(.0055,.08*np.array([b-a,d-c]))
+        centre=np.array([a+b,c+d])*.5
+        bed=section+(centre-section)*(2.*inset/[b-a,d-c])
+        stations=np.linspace(0.,1.,3*count+1)[:,None]
+        points=vault_point(w,e,sign,stations,bed[None,:,0],bed[None,:,1])
+        joints=w.house.group("Arch bedding","lime_mortar")
+        joints.grid(points,LIME,.012,.835,around=True,caps=True)
         if roll:
             t=np.linspace(0.,1.,8*count+1)
             up=w.p(e.s,1.,0.)-w.p(e.s,0.,0.)

@@ -5,7 +5,7 @@ import numpy as np
 
 from aperture_craft import colour, noise, mix, ramp, ring
 from holding_build_parts import rod, stick
-from holding_church_parts import (X,Y,Z,OAK,DARK,RUST,DRESS,BED,ASH,CARVE,TILES,
+from holding_church_parts import (X,Y,Z,OAK,DARK,RUST,DRESS,LIME,ASH,CARVE,TILES,
                                   OCHRE,courses,column,cord,oak,octants,triple)
 from holding_church_envelope import (SOUTH,NORTH,CHORD,APSE_R,LATE_END,TOWER_W,TOWER_E)
 from holding_church_roof import divisions, grid
@@ -15,11 +15,11 @@ WAX=np.array([.742,.561,.268])
 
 
 def flags(f,x0,x1,y0,y1,z,sanctuary=False):
-    """Unpolished paving, with separate chips and a continuous bedding layer."""
-    group=f.group("Floor beds")
-    stone=f.group("Flags")
-    mid=.5*(y0+y1)*Y+(z-.066)*Z
-    rod(group,x0*X+mid,x1*X+mid,y1-y0,.108,BED,Y,.024)
+    """Worn paving, with lightly recessed joints over a continuous lime bed."""
+    group=f.group("Floor beds","lime_mortar")
+    stone=f.group("Flags","flagstone")
+    mid=.5*(y0+y1)*Y+(z-.054)*Z
+    rod(group,x0*X+mid,x1*X+mid,y1-y0,.108,LIME*.83,Y,.024)
     size=.293 if sanctuary else .402
     rows=grid(y0,y1,size)
     pieces=[]
@@ -34,7 +34,7 @@ def flags(f,x0,x1,y0,y1,z,sanctuary=False):
     if sanctuary:
         colourway=mix(TILES,[.271,.118,.066],shift)
     else:
-        colourway=mix([.313,.275,.206],[.183,.171,.148],shift)
+        colourway=mix([.328,.295,.241],[.214,.203,.185],shift)
     dye=colour(colourway,.937+.131*dirt)
     courses(stone,p,a,b,c,dye,f.rng,thin=True)
 
@@ -46,10 +46,10 @@ def floor(f):
     flags(f,3.241,CHORD if f.early else LATE_END-.741,-3.393,3.393,.055,True)
     if f.early:
         # Fan-shaped beds give the curved east limit a worked margin.
-        g=f.group("Floor beds")
+        g=f.group("Floor beds","lime_mortar")
         o=X*CHORD
         radius=APSE_R-.747
-        column(g,o,[(-.102,radius),(.031,radius)],BED,144)
+        column(g,o,[(-.102,radius),(.055,radius)],LIME*.83,144)
         p=[]
         for y0,y1 in zip(np.linspace(-radius,radius,25),np.linspace(-radius,radius,25)[1:]):
             y=(y0+y1)*.5
@@ -57,7 +57,7 @@ def floor(f):
             for x,w in divisions(f.rng,0.,xmax,.353):
                 p.append((o+x*X+y*Y+Z*.041,X*w*.496,Y*(y1-y0)*.492,Z*.019))
         pts,a,b,c=np.stack(p).transpose((1,0,2))
-        courses(f.group("Flags"),pts,a,b,c,TILES,f.rng,thin=True)
+        courses(f.group("Flags","flagstone"),pts,a,b,c,TILES,f.rng,thin=True)
     else:
         flags(f,3.241,9.527,3.777,7.528,.038)
     # Worn thresholds lie within the tested ground pad.
@@ -232,7 +232,7 @@ def division(f):
     """Open timber division and painted rood beam. No traversable leaf."""
     g=f.group("Chancel screen","timber")
     o=3.161*X
-    deep=OAK*.719
+    deep=OAK*.978
     for sign in (-1,1):
         def mark(y,z):
             return o+sign*Y*y+Z*z
@@ -251,7 +251,7 @@ def division(f):
                                   (1.147,.022),(2.332,.023),(2.357,.032),(2.396,.041),
                                   (2.419,.038),(2.533,.036)],OAK,28,8)
         f.bounds(mark(.741,0.)-.106*X,mark(1.581,0.)+.106*X)
-    oak(f,g,o-1.77*Y+2.752*Z,o+1.77*Y+2.752*Z,.225,.238,X,DARK,27)
+    oak(f,g,o-1.77*Y+2.752*Z,o+1.77*Y+2.752*Z,.225,.238,X,OAK*.77,27)
     for z in (2.676,2.828):
         rod(g,o-1.627*Y+z*Z-X*.106,o+1.627*Y+z*Z-X*.106,.034,.029,OCHRE,X)
     # Pegged rail and two arched braces over the passage.

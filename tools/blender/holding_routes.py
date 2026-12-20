@@ -485,6 +485,7 @@ class Routed:
     def boundary(self):
         """Build the churchyard enclosure and return native XY collision boxes."""
         from holding_yard_surface import YardGroup, BARK, STONE
+        from holding_rubble import revetment
 
         wooden = YardGroup("Churchyard | bowed stakes and split branches", BARK)
         chalk = YardGroup("Churchyard | southern chalk revetment", STONE)
@@ -494,7 +495,7 @@ class Routed:
         for i, a, b, start, end in _runs():
             stone = i in _STONE_RUNS
             if stone:
-                _revetment(chalk, self, rng, a, b)
+                revetment(chalk, self, a, b, i)
             else:
                 _hurdle(wooden, self, rng, a, b, start, end, i)
             _barrier(boxes, a, b, .34 if stone else .13)
@@ -732,39 +733,6 @@ def _hurdle(group, ground, rng, a, b, start, end, index):
         grain = .98+.134*np.cos(a6*2.+t[:, None])+rng.uniform(-.092, .083, z.shape)
         group.grid(xyz, grain[:, :, None]*tint, .014, .784,
                    around=True, caps=True, material=WICKER)
-
-
-def _revetment(group, ground, rng, a, b):
-    """Two courses of fractured chalk over the earth bank facing the pond."""
-    length = np.linalg.norm(b-a)
-    along = (b-a)/length
-    inward = np.array((along[1], -along[0]))
-    # Local plan is counter-clockwise around the base.
-    u = np.array([-.94, -.62, .73, 1., .94, .65, -.72, -1.])
-    v = np.array([-.72, -1., -.93, -.6, .69, 1., .92, .61])
-    f = np.array([0., .25, .77, 1.])[:, None]
-    for row, spacing in enumerate((.43, .39)):
-        steps = rng.uniform(.76, 1.34, int(np.ceil(length/spacing)))
-        s = np.r_[0., np.cumsum(steps)]
-        s *= length/s[-1]
-        bed = ground.height(*(a+s[:, None]*along).T)
-        for i, (lo, hi) in enumerate(zip(s, s[1:])):
-            phase = rng.uniform(0., 2.*np.pi)
-            fracture = np.sin(4.7*u+2.56*v+phase-f)**3
-            size = (.894+.096*np.sin(f*np.pi)+.065*fracture)
-            p = .5*(lo+hi)+u*(hi-lo+.017)*.5*size
-            q = v*size*rng.uniform(.278, .322)+.012*np.cos(phase)
-            xy = a+p[:, :, None]*along-q[:, :, None]*inward
-            mid = _blend(bed[i], bed[i+1], (p-lo)/(hi-lo))
-            z = (mid-.108+row*.193+f*rng.uniform(.214, .249)
-                 +.021*fracture+.007*np.cos(v+u*2.+phase))
-            xyz = np.concatenate((xy, z[:, :, None]), axis=2)
-            tint = np.array([.391, .342, .255])*rng.uniform(.69, 1.14)
-            if rng.random() < .11:
-                tint *= (.64, .54, .51)
-            tone = .83+.13*f+.106*fracture+.11*np.sin(phase+v+f)
-            group.grid(xyz, tint*tone[:, :, None], .011, .837,
-                       around=True, caps=True)
 
 
 def _gate(group, ground, pivot, end, index, boxes):

@@ -230,10 +230,10 @@ impl Layers {
         mix[Soil as usize] = Mix::new(95, 35, 100, 0).balance(-15, 10, 10, 15);
         mix[Grass as usize] = Mix::new(95, 15, 100, 0).balance(0, 10, 20, 15);
         mix[Leaves as usize] = Mix::new(70, 28, 75, 0).balance(5, 25, 10, 5);
-        mix[Wood as usize] = Mix::new(100, 52, 100, 0);
+        mix[Wood as usize] = Mix::new(100, 52, 100, 0).balance(6, 5, 5, 0);
         mix[Straw as usize] = Mix::new(100, 40, 100, 0);
-        mix[Plaster as usize] = Mix::new(80, 24, 86, 0);
-        mix[Stone as usize] = Mix::new(90, 26, 92, 0);
+        mix[Plaster as usize] = Mix::new(86, 24, 91, 0).balance(10, 10, 0, -5);
+        mix[Stone as usize] = Mix::new(96, 30, 99, 0).balance(14, 10, 10, -5);
         mix[Metal as usize] = Mix::new(90, 35, 90, 0);
         mix[Cloth as usize] = Mix::new(100, 28, 100, 0);
         mix[Ceramic as usize] = Mix::new(82, 25, 82, 0);

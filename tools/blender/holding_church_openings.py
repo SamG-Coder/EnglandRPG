@@ -92,6 +92,27 @@ def catalogue(variant='apse'):
         yield Light('chapel E','E',10.313,6.173,.442,2.321,.814,.935)
 
 
+def interior_bounds(nave_top, chancel_top):
+    """Receiver volumes of the rounded east-end reconstruction.
+
+    Extend into the masonry so the reveals are inside the sampling volume.
+    The north aisle stops at its own west wall. A single box around both
+    aisles would put the outside of the north doorway in the dark.
+    """
+    jamb = .34
+    bottom = -.37
+    boxes = (
+        (WEST+jamb, EAST, SOUTH_AISLE+jamb, NAVE-jamb, nave_top),
+        (START_NORTH+jamb, EAST-jamb, NAVE-1.5, NORTH_AISLE-jamb, nave_top),
+        (EAST-1.5, CHORD+APSE_R-jamb, -APSE_R+jamb, APSE_R-jamb, chancel_top),
+        (TOWER_W+jamb, TOWER_E, -TOWER_HALF+jamb, TOWER_HALF-jamb, TOWER_HEIGHT),
+    )
+    for left, right, lower, upper, top in boxes:
+        x, y = church_xy(.5*(left+right), .5*(lower+upper))
+        yield ([float(x), float(y), CHURCH[2]+.5*(bottom+top)],
+               [.5*(right-left), .5*(upper-lower), .5*(top-bottom)])
+
+
 def all_apertures(variant='apse'):
     """Keep a single ordered set for hits on either side of the screen."""
     return [item.rectangle() for item in catalogue(variant)]

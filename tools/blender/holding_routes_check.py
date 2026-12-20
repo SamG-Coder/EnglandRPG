@@ -20,7 +20,7 @@ def main():
     check(len(parts) == 3, "expected gates, revetment and woven boundary")
     sections = seated(ground, parts)
     count = sum(len(faces) for _, faces in parts)
-    check(count < 45_000 and len(ground.triangles)-len(ground.base.triangles) <= 300_000,
+    check(count < 105_000 and len(ground.triangles)-len(ground.base.triangles) <= 300_000,
           "recheck route detail budget")
     check(np.isfinite(boxes).all() and (boxes[:, :2] < boxes[:, 2:]).all(),
           "invalid boundary collider")

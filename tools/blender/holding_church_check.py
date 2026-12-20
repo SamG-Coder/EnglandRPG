@@ -15,6 +15,7 @@ import holding_routes
 import holding_church as church
 from holding_build_check import require, topology
 from holding_ground import Ground
+from holding_church_envelope import east, nave, NAVE, TOWER_HALF, TOWER_HEIGHT
 from holding_routes import CHURCH, NORTH, SOUTH, church_xy
 
 
@@ -23,11 +24,41 @@ def point(p,z):
     return Vector((x,y,z+CHURCH[2]))
 
 
+def check_sills(context,variant):
+    """Catch wedges in the inner skin, including the curved apse wall."""
+    from mathutils.bvhtree import BVHTree
+    from holding_church_openings import catalogue
+    skin=BVHTree.FromObject(bpy.data.objects["St Martin's | Renders and reveals"],context)
+    rays=0
+    for light in catalogue(variant):
+        if light.sill<=0.:
+            continue
+        cx,cy,_,dx,dy,_=light.rectangle()
+        half=np.hypot(dx,dy)
+        tangent=Vector((dx/half,dy/half,0.))
+        outward=Vector((dy/half,-dx/half,0.))
+        for below in (.135,.17,.211,.258,.304,.35):
+            origin=Vector((cx,cy,CHURCH[2]+light.sill-below))-1.09*outward
+            for sign in (-1,1):
+                last=None
+                for offset in np.linspace(-.111,.415,35):
+                    p=origin+tangent*float(sign*(half+offset))
+                    _,_,_,distance=skin.ray_cast(p,outward,1.)
+                    where=f"{light.zone} {light.s}, {sign}, {offset:.3f}, {below}"
+                    require(distance is not None,"missing inner wall under sill "+where)
+                    require(last is None or abs(distance-last)<.038,
+                            "split wall under sill "+where)
+                    last=distance
+                    rays+=1
+    return rays
+
+
 def check_route(scene,ground,barriers,variant):
     walls=np.asarray(barriers)
     require(np.isfinite(walls).all() and np.all(walls[:,:2]<walls[:,2:]),"bad wall boxes")
     context=bpy.context.evaluated_depsgraph_get()
     counts=Counter()
+    counts['under-sill rays']=check_sills(context,variant)
 
     def cast(a,b):
         d=b-a
@@ -57,8 +88,23 @@ def check_route(scene,ground,barriers,variant):
         site={}
         holding.exposure(site,('church',),ground)
         rooms=site['interiors']
-        require(len(rooms)==2 and all(r['openings']==choices for r in rooms),
-                "both church zones need the complete, ordered physical openings")
+        require(len(rooms)==4 and all(r['openings']==choices for r in rooms),
+                "all church zones need the complete, ordered physical openings")
+        def covered(u, v, z):
+            for box in rooms:
+                x, y, h = box['center']
+                a, b = holding_routes.church_uv(x, y)
+                if np.all(np.abs([a-u, b-v, h-CHURCH[2]-z]) <= box['half']):
+                    return True
+            return False
+
+        require(covered(1.25, 7.70, 2.06) and covered(-4.6, -7.18, 3.),
+                "window reveals outside indoor lighting")
+        require(not covered(-8.3, NAVE+.4, 1.6), "north entrance extends outside")
+        for room, top in zip(rooms, (nave(0.), nave(0.), east(0.), TOWER_HEIGHT), strict=True):
+            z = room["center"][2]-CHURCH[2]
+            require(abs(z+room["half"][2]-top) < 1.e-5, "ridge outside receiver volume")
+            require(abs(z-room["half"][2]+.37) < 1.e-5, "indoor floor datum moved")
     for record in choices:
         cx,cy,cz,hx,hy,hz=record
         centre=np.array([cx,cy,cz])
@@ -111,6 +157,19 @@ def check_route(scene,ground,barriers,variant):
             require(cast(point((u,v),1.942),point((u,v),14.31)),
                     f"open roof at {u:.3f}, {v:.3f}")
             counts["roof rays"]+=1
+    # The vertical fan also hits walls and trusses. Probe just the roof
+    # near its joins, from below at three angles, independent of windows.
+    for profile, lo, hi, seams in (
+            (nave, -10.43, 3.50, (0., TOWER_HALF-.047, NAVE+.216)),
+            (east, 4.08, 9.96, (0.,))):
+        for seam in seams:
+            for v in ((seam, -seam) if seam else (0.,)):
+                for u in np.linspace(lo, hi, 401):
+                    for du, dv in ((.11, .23), (-.13, -.28), (0., .001)):
+                        a = point((u-du, v-dv), profile(v)-.68)
+                        b = point((u+du, v+dv), profile(v)+.68)
+                        require(cast(a,b), f"open roof seam at {u:.3f}, {v:.3f}")
+                        counts["roof joint rays"] += 1
     return dict(counts)
 
 
@@ -121,7 +180,10 @@ def check_pack(output):
     church.pack(output,data)
     records=holding_buildings.MATERIALS | church.MATERIALS
     addresses={rec['address'] for rec in records.values()}
-    require(records['ashlar']['address']%16==0,"unaligned ashlar map")
+    require(set(church.MATERIALS)=={'limewash','ashlar','flagstone','lime_mortar'},
+            "missing church material")
+    require(all(rec['address']%16==0 for rec in church.MATERIALS.values()),
+            "unaligned church map")
     verts=np.memmap(output.with_suffix('.bin'),'<f4','r',shape=(data['vertices'],16))
     require(np.isfinite(verts).all() and set(np.unique(verts[:,14]))==addresses,
             "invalid church material bindings")

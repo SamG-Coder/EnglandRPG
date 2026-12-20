@@ -50,7 +50,7 @@ def materials():
             seam = np.take(delta, 0, axis=axis).mean()
             require(seam < 1.78*delta.mean() and delta.mean() > .25, name+' seam')
         print(name, w, h, 'normal RMS', normal[..., :2].std(), 'roughness', rough)
-    require(extra <= 35_000_000, 'Wall texture budget')
+    require(extra <= 43_000_000, 'Wall texture budget')
     print('Additional map bytes', extra, flush=True)
 
 

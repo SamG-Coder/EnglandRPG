@@ -1,14 +1,16 @@
-"""Native surface for St Martin's tooled stone. Other maps are shared."""
-from hashlib import sha256
-from pathlib import Path
-import struct
+"""Native metric maps for dressed stone, render, paving and lime bedding."""
 import numpy as np
 
 from holding_detail import sample, relief
-from holding_build_maps import Field, encode, spans, smooth
+from holding_build_maps import Field, encode, pack as pack_maps, smooth
 
 ASHLAR_METRES = (1.61, 1.14)
-SPEC={'ashlar':(1536,1024,*ASHLAR_METRES,15827,.891)}
+SPEC = {
+    'ashlar': (2048, 1536, *ASHLAR_METRES, 15827, .938),
+    'limewash': (2048, 1536, 2.29, 1.7175, 13581, .976),
+    'flagstone': (2048, 1280, 1.97, 1.23125, 17381, .963),
+    'lime_mortar': (512, 512, .37, .37, 57287, .935),
+}
 
 
 def _impressions(f, x, y, angle, long, short, strength):
@@ -108,9 +110,9 @@ def _fields(f):
     # footprint was too prominent even after the masonry receded.
     matrix, ledge, grain_gloss = sample('stone', cloud.shape, warp=(du, dv))
     pores, speck, pit_gloss = sample('crust', cloud.shape, (2, 1))
-    pigment = .34*pigment+.137*matrix+.077*pores-.16*pits+.123*cuts
+    pigment = .27*pigment+.052*matrix+.02*pores-.104*pits+.098*cuts+.074*patch
     warmth = .36*warmth+.046*matrix-.048*pores
-    z = .62*z + relief(ledge+.47*speck, f.pitch, .183)
+    z = .62*z + relief(ledge+.36*speck, f.pitch, .094)
     rough += .048*grain_gloss+.022*pit_gloss
     # Preserve the bulk stone colour as the distribution of inclusions varies.
     pigment += .952 - pigment.mean(dtype=float)
@@ -124,51 +126,58 @@ def ashlar():
     return encode(f, *_fields(f))
 
 
+def limewash():
+    """Thin lime coats over hand-floated render, at metre scale."""
+    f = Field('limewash', table=SPEC)
+    du, dv = .012*f(9, 11), .016*f(13, 7)
+    float_marks = f(17, 35, du, dv)
+    lifts = f(33, 23, du, dv)
+    # Rounded ridges where the next trowel stroke picked up a damp lip.
+    lip = np.exp(-73.*(float_marks + .16*lifts - .29)**2)
+    show = smooth(.39 + .57*f(9) + .41*lifts + .25*f(84, 87, du, dv))
+    dust, relief_map, gloss = sample('wash', show.shape, (2, 2), (du, dv))
+    grain = f(397, 303)
+    holes = smooth(-1.19 + 1.71*grain + .46*show + .31*dust)
+    height = (.0012*float_marks + .001*show + .00048*lip - .0011*holes
+              + relief(relief_map, f.pitch, .073)*(.7+.6*show))
+    # Keep the pull of each float visible at normal walking distance.
+    height += .00085*lip + .00091*f(91, 110, du, dv)
+    value = 1. + .053*lifts - .171*show + .073*lip + .052*dust - .18*holes
+    warm = .036*show + .022*float_marks
+    rough = .804 + .043*gloss + .056*show - .048*lip + .06*holes
+    return encode(f, height, value, warm, np.clip(rough, .58, .96))
+
+
+def flagstone():
+    """Fine laminae pass beneath the traffic polish. Keep chips rough."""
+    f = Field('flagstone', table=SPEC)
+    du, dv = .008*f(9, 8), .009*f(14, 11)
+    matrix, z, sheen = sample('stone', (f.h, f.w), warp=(du, dv))
+    bed = f(13, 23, du, dv)
+    wear = smooth(.52+.37*f(12, 11)+.32*bed+.16*z)
+    pores = smooth(.66*f(292, 197)+.21*sheen-.21*matrix-.13)*(1.-.61*wear)
+    # A worn slab retains low undulation, while polish rounds micro-facets.
+    z = (.00087*bed + .00052*f(33, 16, du, dv) - .0007*pores
+         + relief(z, f.pitch, .075)*(1.-.72*wear))
+    value = 1. + .09*matrix + .10*bed - .18*pores - .045*wear
+    warmth = .029*bed + .032*matrix
+    rough = .469-.162*wear+.034*sheen+.18*pores
+    return encode(f, z, value, warmth, np.clip(rough, .274, .67))
+
+
+def mortar():
+    """Fine aggregate and a few open voids in a sandy lime bed."""
+    f = Field('lime_mortar', table=SPEC)
+    sand = f(191)
+    pores = smooth(1.64*f(90)+.66*sand-.81)
+    wave = f(29, 39)
+    z = .00093*wave+.00034*sand-.0018*pores
+    return encode(f, z, 1.+.081*wave+.103*sand-.27*pores, .034*wave,
+                  .812+.053*sand+.112*pores)
+
+
 def pack(path,data,charts,registered):
-    """Map only the stone charts. The caller handles all published files."""
-    mesh=Path(path).with_suffix('.bin')
-    target=Path(path).with_suffix('.maps')
-    n,m=data['vertices'],data['triangles']
-    if mesh.stat().st_size!=n*64+m*12 or not charts:
-        raise ValueError("incomplete church export")
-    faces=np.memmap(mesh,'<u4','r',shape=(m,3),offset=n*64)
-    ranges=spans(data,faces)
-    del faces
-    verts=np.memmap(mesh,'<f4','r+',shape=(n,16))
-    offset=target.stat().st_size if data.get('maps') else 0
-    if offset%4:
-        raise ValueError("unaligned material record")
-    pad=(-offset//4)%16
-    address=offset//4+pad
-    if int(np.float32(address))!=address:
-        raise ValueError("inexact shader address for ashlar")
-    w,h,dx,dy,_,gain=SPEC['ashlar']
-    header=struct.pack('<II',w,h)
-    planes,mean,rough=ashlar()
-    tint=gain/mean
-    for name,(kind,uv,pos) in charts.items():
-        v=verts[ranges[name]]
-        if (kind!='ashlar' or not np.array_equal(v[:,:3],pos) or
-                not np.isfinite(uv).all() or uv.shape!=(len(v),2) or
-                np.any(v[:,14]!=-1.) or np.any(v[:,11]!=0.) or
-                np.any(v[:,15]!=0.) or np.max(v[:,8:11]*tint)>2.):
-            raise ValueError("unexpected church vertex layout "+name)
-    with target.open('ab' if offset else 'wb') as stream:
-        stream.write(bytes(pad*4))
-        stream.write(header)
-        stream.write(planes)
-    for name,(_,uv,_) in charts.items():
-        v=verts[ranges[name]]
-        v[:,12:14]=uv
-        v[:,14]=address
-        v[:,8:11]*=tint
-        v[:,3]=np.minimum(.96,v[:,3]/rough)
-    verts.flush()
-    registered['ashlar']=dict(address=address,metres=(dx,dy),
-                              tint=tuple(map(float,tint)),roughness=1./rough)
-    data['maps']=True
-    digest=sha256(header)
-    digest.update(planes)
-    print("Church map",target.stat().st_size-offset,"bytes,",len(charts),
-          "charts, SHA-256",digest.hexdigest(),flush=True)
-    return digest.hexdigest()
+    generators = {'ashlar': ashlar, 'limewash': limewash,
+                  'flagstone': flagstone, 'lime_mortar': mortar}
+    return pack_maps(path, data, charts, registered, spec=SPEC,
+                     make_tile=lambda kind: generators[kind](), budget=106*1024**2)

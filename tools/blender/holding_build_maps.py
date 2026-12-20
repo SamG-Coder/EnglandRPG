@@ -16,7 +16,7 @@ SPEC={
     'plaster':(1664,1664,2.64,2.64,781,.903),
     'straw':(768,1024,1.226,1.785,982,.816),
     'timber':(1280,2048,.497,1.54,728,.853),
-    'chalk':(1024,1024,.93,.93,319,.819),
+    'chalk':(2048,1024,1.86,.93,319,.856),
     'iron':(384,384,.192,.192,678,.92),
     'slate':(384,384,.575,.575,479,.903),
 }
@@ -229,9 +229,9 @@ def spans(data,faces):
     return result
 
 
-def pack(path,data,charts,registered=None):
-    from holding_endgrain import CHARTS
+def pack(path,data,charts,registered=None,*,spec=SPEC,make_tile=tile,budget=None):
     """Append records at actual sidecar word addresses, retaining the terrain."""
+    from holding_endgrain import CHARTS
     target=Path(path).with_suffix('.maps')
     mesh=Path(path).with_suffix('.bin')
     n,m=data['vertices'],data['triangles']
@@ -264,13 +264,15 @@ def pack(path,data,charts,registered=None):
             family.setdefault(kind,[]).append((span,uv))
     # Share the cut-straw record with the yard. Every family stays bound
     # in a buildings-only export as well as in the integrated village.
-    table=dict(SPEC)
+    table=dict(spec)
     shared=0
     for kind in ('stubble','endgrain'):
         if kind in family:
             import holding_craft_maps as craft
             table[kind]=craft.SPEC[kind]
             shared+=12*table[kind][0]*table[kind][1]+64
+    if missing:=family.keys()-table.keys():
+        raise ValueError(f"unknown structure maps {sorted(missing)}")
     cursor=offset//4
     for kind in table:
         if kind not in family:
@@ -280,17 +282,17 @@ def pack(path,data,charts,registered=None):
         if int(np.float32(cursor))!=cursor:
             raise ValueError("inexact shader address")
         width,height,_,_,_,gain=table[kind]
-        planes,mean,rough=tile(kind) if kind in SPEC else craft.tile(kind)
+        planes,mean,rough=make_tile(kind) if kind in spec else craft.tile(kind)
         head=struct.pack("<II",width,height)
         materials[kind]=(cursor,head,planes,gain/mean,rough)
         digest.update(head)
         digest.update(planes)
         cursor+=2+3*width*height
-    # The 1280 × 2048 hewn stock replaces a 512 × 1024 three-plane record.
-    hewn_delta=24*1024**2 if 'timber' in family else 0
-    # Same wall chart scales with additional detail in three RGBA8 planes.
-    wall_delta=(20_643_840 if 'plaster' in family else 0)+(9_437_184 if 'chalk' in family else 0)
-    if cursor*4-offset>36_000_000+hewn_delta+wall_delta+shared:
+    if budget is None:
+        hewn_delta=24*1024**2 if 'timber' in family else 0
+        wall_delta=(20_643_840 if 'plaster' in family else 0)+(22_020_096 if 'chalk' in family else 0)
+        budget=36_000_000+hewn_delta+wall_delta+shared
+    if cursor*4-offset>budget:
         raise ValueError("building texture budget exceeded")
     for name,entries in family.items():
         tint=materials[name][3]

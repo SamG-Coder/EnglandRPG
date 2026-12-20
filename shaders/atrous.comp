@@ -198,15 +198,19 @@ void main() {
                     material.y<.01 && records[i].direct.w>=5.;
     bool roughShade=frame.view.z<0. && frame.daylight.w>0. && frame.climate.z<.01 &&
                     (key.z&RIGID)==0u && center.direct.x<.01;
+    // A honed dielectric can have a narrow reflected lobe but its
+    // diffuse base still receives the same noisy room illumination.
+    bool dielectric=material.x>.22 && material.y<.1;
     bool room=(frame.climate.z>1. || mattePanel || roughShade) && !leaf && !glass && !bark &&
-              material.x>.42 && material.y<.1 && reflection[i].w==0u;
+              dielectric && reflection[i].w==0u;
     if(room && waveletLevel>0u)stepSize=waveletLevel==1u?3.:9.;
     float fresh=freshSurface(ivec2(pixel),i,key.z,g,age,material);
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
     vec2 uv=2.*(vec2(pixel)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
     vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
-    float foreshorten=max(.14,abs(dot(normalize(ray),g.xyz)));
+    float incidence=dot(normalize(ray),g.xyz);
+    float foreshorten=max(.14,abs(incidence));
     float rim=glass?1.-smoothstep(.22,.44,foreshorten):0.;
     normalPower=mix(normalPower,32.,rim);
     vec2 centerY=vec2(luma(center.diffuse.xyz),luma(center.specular.xyz));
@@ -287,11 +291,19 @@ void main() {
             if(frame.climate.z>.5) {
                 float low=exposure*min(centerY.x,sampleY.x);
                 float contrast=exposure*delta.x/(low+.075);
-                float confidence=stable*smoothstep(.18,.6,low+exposure*delta.x);
+                // A single hot sample in a newly exposed patch is not a
+                // light boundary. Require a significant difference above
+                // the estimated noise before stopping the diffuse filter.
+                float evidence=smoothstep(1.5*sigma.x,4.*sigma.x+.00001,delta.x);
+                float confidence=stable*evidence*smoothstep(.18,.6,low+exposure*delta.x);
                 exponent.x=max(exponent.x,confidence*min(16.,1.5*max(0.,contrast-.75)));
-                // A floor at grazing incidence spans many times the range
-                // of a front-facing surface. Bound the actual depth span.
-                float range=(g.w-q.w)*rangeScale;
+                // At grazing angles a flat wall recedes by many pixels
+                // per tap. Test displacement from its plane, keeping a
+                // loose bound on the distance along the receiver as well.
+                vec2 duv=2.*vec2(x,y)*stepSize/vec2(frame.film.xy);
+                vec3 tap=ray+duv.x*frame.right.xyz-duv.y*frame.up.xyz;
+                float plane=abs(dot(normalize(tap),g.xyz)*q.w-incidence*g.w);
+                float range=max(plane,.12*abs(g.w-q.w))*rangeScale;
                 dw.x+=stable*range*range;
             }
         }

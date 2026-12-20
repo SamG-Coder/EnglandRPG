@@ -70,7 +70,7 @@ def cradle(f,north):
         if north and i==1:
             # Scattered surviving pigment supports a painted pier. The
             # current narrow ochre borders are a design trial.
-            g=f.group("Painted shaft","plaster")
+            g=f.group("Painted shaft","limewash")
             for z,width in ((.57,.052),(.662,.018),(2.612,.027)):
                 j=r*.892+.0031
                 column(g,p,[(z,j),(z+width,j)],OCHRE,64)
@@ -136,7 +136,7 @@ def nave_walls(f):
 
 def crossing(f):
     arch=Eye(0.,1.623,3.115,1.623 if f.early else 2.349)
-    w=Wall(f,"E",EAST,-NAVE,NAVE,.984,nave).wall([arch])
+    w=Wall(f,"E",EAST,-NAVE,NAVE,.984,nave,sheltered=True).wall([arch])
     band(w,arch,-.036,.201,.029,.958,chamfer=.034)
     for near,far in ((-.066,.502),(.47,1.037)):
         band(w,arch,.182,.516,near,far,CARVE,chamfer=.072,roll=f.early)

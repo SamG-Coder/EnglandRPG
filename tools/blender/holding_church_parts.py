@@ -8,15 +8,17 @@ import numpy as np
 
 from aperture_craft import TAU, colour, mix, noise, ramp, timber, quads
 from holding_build_parts import Piece, SKINS, X, Y, Z, stick, rod
-from holding_church_maps import ASHLAR_METRES
+from holding_church_maps import SPEC as CHURCH_MAPS
+from holding_build_maps import SPEC as BUILDING_MAPS
 from holding_routes import CHURCH, church_xy
 from holding_stone_chart import course_chart, place_courses
 
 ASH=np.array([.382,.313,.224])
-DRESS=np.array([.498,.425,.319])
-CARVE=np.array([.552,.469,.35])
+DRESS=np.array([.569,.495,.378])
+CARVE=np.array([.586,.506,.393])
 BED=np.array([.214,.178,.135])
-WASH=np.array([.548,.467,.348])
+WASH=np.array([.743,.682,.564])
+LIME=np.array([.512,.458,.369])
 SLATE=np.array([.195,.176,.137])
 EAVE=np.array([.122,.098,.072])
 OAK=np.array([.205,.124,.065])
@@ -27,8 +29,7 @@ TILES=np.array([.232,.178,.116])
 LAYOUTS={}
 
 # Name UV periods consistently with the building material tables.
-PERIODS={'ashlar':ASHLAR_METRES,'iron':(.192,.192),'chalk':(.93,.93),
-         'slate':(.575,.575),'plaster':(2.64,2.64),'timber':(.497,1.54)}
+PERIODS={kind:spec[2:4] for kind,spec in (BUILDING_MAPS | CHURCH_MAPS).items()}
 
 
 def unit(v):
@@ -104,8 +105,8 @@ class Fabric:
                 else:
                     s,t=.913*x+.842*y+.036*z,z+.269*y-.223*x
                 uv=np.stack((s,t),axis=1)/PERIODS[kind]
-                if kind=='ashlar':
-                    place_courses(uv,group.layout,ASHLAR_METRES)
+                if kind in ('ashlar','flagstone'):
+                    place_courses(uv,group.layout,PERIODS[kind])
             local[:,0],local[:,1]=church_xy(local[:,0],local[:,1])
             local[:,2]+=CHURCH[2]
             group.points=[local]
@@ -113,7 +114,7 @@ class Fabric:
             obj['holding_material']=kind
             obj['holding_structure']="St Martin's"
             obj['east_end']="apse" if self.early else "rebuilt"
-            entries=LAYOUTS if kind=='ashlar' else SKINS
+            entries=LAYOUTS if kind in CHURCH_MAPS else SKINS
             entries[obj.name]=(kind,uv.astype('f'),local.astype('f'))
         return self.barriers
 
@@ -162,11 +163,17 @@ def courses(g,centres,half_a,half_b,half_c,tint,rng,age=0.,thin=False):
     a,b,c=[np.broadcast_to(np.asarray(v),(count,3)) for v in (half_a,half_b,half_c)]
     if np.any(np.einsum('ij,ij->i',np.cross(a,b),c)<=0.):
         raise ValueError("left-handed masonry batch "+g.name)
+    paving=getattr(g,'kind',None)=='flagstone'
     if thin:
         # The stone slate is split rather than rounded like a worked block.
         section=octants(.063)[None,:,:]*rng.uniform(.982,1.015,(count,8,1))
         axial=np.array([-1.,-.52,.76,1.])
         size=np.array([.969,1.,.994,.955])
+        if paving:
+            # The broad treads are gently rounded, not split roof edges.
+            section=octants(.035)[None,:,:]+.38*(section-octants(.063))
+            axial=np.array([-1.,-.48,.851,.988,1.])
+            size=np.array([.981,1.,.998,.981,.944])
     else:
         # Four separate arcs, with an extra degree of rounding low down.
         # Limit each radius in metres so long stones keep flat arrises.
@@ -183,7 +190,7 @@ def courses(g,centres,half_a,half_b,half_c,tint,rng,age=0.,thin=False):
     aa,bb=[u[:,None,None,:] for u in (a,b)]
     edge=aa*section[:,None,:,:1]+bb*section[:,None,:,1:]
     m,n=len(axial),section.shape[1]
-    delta=.016 if thin else .006
+    delta=.004 if paving else .016 if thin else .006
     spread=size[None,:,None,None]*rng.uniform(1.-delta,1.+delta,(count,m,n,1))
     dt=axial[None,:,None,None]+rng.uniform(-delta,delta,(count,m,n,1))
     if not thin:
@@ -202,9 +209,15 @@ def courses(g,centres,half_a,half_b,half_c,tint,rng,age=0.,thin=False):
         hairline=noise(xyz[...,0]*11.+xyz[...,1]*13.,xyz[...,2]*14.,43)
         base=mix(base,[.147,.161,.071],age*stain*ramp(hairline+tide,.231,.631))
         tone*=1.+.083*hairline
-    if getattr(g,'kind',None)=='ashlar':
+    if getattr(g,'kind',None)=='ashlar' or paving:
         g.layout.append((g.first,course_chart(xyz,centres,a,c,thin)))
-    row(g,xyz,colour(base,tone),.021 if thin else .015,.713 if thin else .781)
+    if paving:
+        # Foot traffic softens the top, leaving a rough heel in the joint.
+        polish=noise(centres[:,0]*1.17,centres[:,1]*1.61,519)[:,None,None]
+        rough=np.array([.65,.63,.53,.43,.35])[None,:,None]+.036*polish
+        row(g,xyz,colour(base,tone),.036,rough)
+    else:
+        row(g,xyz,colour(base,tone),.021 if thin else .015,.713 if thin else .781)
 
 
 def column(g,p,profile,tint,n=48,flats=0,gloss=.018,rough=.732):

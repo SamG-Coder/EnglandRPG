@@ -97,20 +97,20 @@ def plaster(f):
 
 def chalk(f):
     """Chalk in a broken bed with small angular chips, veins and powdery edges."""
-    field = f(7, 6)
-    matrix = f(16, 21)
-    edge = f(43, 57)
-    plane = f(6, 36, .0, .014*matrix+.008*edge)
-    crush = f(143, 159)
-    grit = f(437, 403)
-    dust = f(918, 926)
+    field = f(14, 6)
+    matrix = f(32, 21)
+    edge = f(86, 57)
+    plane = f(12, 36, .0, .014*matrix+.008*edge)
+    crush = f(286, 159)
+    grit = f(874, 403)
+    dust = f(1836, 926)
     ledge = smooth((plane-.081+.17*edge)*8.2)
     bank = smooth((.128-abs(plane-.131+.17*edge))*8.1)
     flake = smooth((.57*edge-.29*plane+.48*crush+.21*grit-.483)*4.94)
     nodule = smooth((-matrix+.38*plane+.245*edge+.109*grit-.803)*6.6)
     pore = smooth((-.63*crush-.73*grit+.46*dust-.617)*4.26)
-    grain = f.cuts(602, .944, 3.9)
-    fissure = checks(f, 17, .179, .00102)
+    grain = f.cuts(1204, .944, 3.9)
+    fissure = checks(f, 34, .179, .00102)
     broken = smooth((.5+field+.47*matrix)*1.14)
     fissure *= .36+.64*broken
     relief = (.00092*field+.000739*matrix+.000431*edge+.000523*plane+
@@ -126,9 +126,11 @@ def chalk(f):
     rind, bed, dust = sample('wash', field.shape, warp=(.007*field, .009*matrix))
     # A fractured face exposes the white bed through the weathered skin.
     fresh = smooth((.77*stone+.31*rind+.48*matrix-.47*plane-.47)*2.65)
-    intensity = (.64+.36*intensity+.183*stone+.11*rind+
-                 .312*fresh-.12*broken-.33*fissure-.081*pore)
-    relief = .7*relief+relief_map(cut+.65*bed+.29*fresh, f.pitch, .266)
+    # A broad mineral skin and chalky fracture planes, with a restrained
+    # grain. Keep chips and seams in relief even on the pale weathered side.
+    intensity = (.58+.42*intensity+.085*stone+.036*rind+.071*matrix+
+                 .224*fresh-.116*broken-.32*fissure-.09*pore+.064*ledge)
+    relief = .81*relief+relief_map(cut+.51*bed+.29*fresh, f.pitch, .146)
     return relief, np.maximum(.103, intensity), hue+.05*rind-.11*fresh, rough+.046*gloss+.023*dust
 
 

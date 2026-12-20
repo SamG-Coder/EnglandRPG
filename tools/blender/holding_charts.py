@@ -85,11 +85,11 @@ def seam(name,vertices,triangles):
         surfaces = holding_church_parts.LAYOUTS
     if name in surfaces:
         kind,uv,xyz = surfaces[name]
-        if kind not in ('ashlar','chalk','slate','iron','plaster','straw','stubble'):
+        if kind not in ('ashlar','limewash','flagstone','lime_mortar','chalk','slate','iron','plaster','straw','stubble'):
             return vertices,triangles
         if not np.array_equal(vertices[:,:3],xyz):
             raise ValueError('unregistered structural surface '+name)
-        if kind=='ashlar':
+        if surfaces is not SKINS:
             from holding_church_parts import PERIODS
             period=PERIODS[kind]
         elif kind=='stubble':

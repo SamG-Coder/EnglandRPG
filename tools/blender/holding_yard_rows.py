@@ -2,6 +2,7 @@
 import numpy as np
 
 import holding_yard_surface as surface
+from holding_rubble import chalk, splits
 from holding_yard_surface import YardGroup as Group
 from aperture_craft import TAU, basis, colour, cos, mix, noise, ramp, sin, timber
 from holding_yard_forms import (OAK, PALE, RIND, STRAW, UP, X, Y, cut_pole,
@@ -9,29 +10,6 @@ from holding_yard_forms import (OAK, PALE, RIND, STRAW, UP, X, Y, cut_pole,
 from holding_yard_gate import hurdle
 
 CHALK = np.array([.47, .402, .314])
-
-
-def chalk(g, p, u, w, h, d, key, tint, slope, cope=False):
-    # Broken corners, a narrow bearing, a broader shoulder and a chipped head.
-    v = np.cross(UP, u)
-    s = np.array([-.8, -.22, .76, .98, 1., .85, .21, -.63, -1., -.98])
-    t = np.array([-.95, -1., -.98, -.62, .6, .96, 1., .94, .65, -.71])
-    z = np.array([0., .103, .267, .743, .911, 1.])[:, None]
-    dent = sin(4.31*key+s*7.+2.*t+z*3.)
-    crag = cos(.89*key-t*5.+s*3.+z*4.)
-    cross = .988+.039*crag+.069*dent-.095*(2.*z-1.)**6
-    x = w*.5*s*cross
-    y = d*.5*t*(cross+.062*crag)
-    rise = z*h+.012*crag+.006*dent+slope*x
-    if cope:
-        rise += z*(.038*(1.-t*t)+.014*cos(key*.455)*t)
-    xyz = p+u*x[:, :, None]+v*y[:, :, None]+UP*rise[:, :, None]
-    rain = .18*cos(1.37*key+t*2.+s+z*2.)
-    # Uneven chalk, chips at joints, and weathering of the exposed edge.
-    pore = cos(83.*x+5.*crag+key)*sin(62.*y+3.*dent+key)
-    wet = .10*ramp(z, .67, 1.) if cope else .12*ramp(z, .47, .0)
-    rgb = colour(tint, .78+.18*z+.101*dent+.086*crag+rain+.137*pore-wet)
-    g.grid(xyz, rgb, .012+.002*crag, .817+.049*dent, around=True, caps=True, material=surface.STONE)
 
 
 def wall(g, ground, start, end, rng, boxes):
@@ -56,8 +34,7 @@ def wall(g, ground, start, end, rng, boxes):
         coping = row == 4
         for side in ((0,) if coping else (-1, 1)):
             n = round(count*(1.17 if coping else rng.uniform(.91, 1.14)))
-            run = np.r_[0., np.cumsum(rng.uniform(.729, 1.39, n))]
-            run *= length/run[-1]
+            run = splits(rng, length, length/n)
             for j, (a, b) in enumerate(zip(run, run[1:])):
                 k = int(rng.integers(1, 8000))
                 u = (a+b)*.5
@@ -68,13 +45,13 @@ def wall(g, ground, start, end, rng, boxes):
                 p = start+u*along+(off+rng.uniform(-.016, .016))*transverse+(lo-.013)*UP
                 colour_shift = rng.uniform(.714, 1.148)
                 tint = CHALK*colour_shift
-                if k%11 == 0:
-                    tint = np.array([.261, .171, .095])
+                if rng.random() < .061:
+                    tint = np.array([.347, .264, .183])
                 if row == 0:
                     tint *= .75
                 chalk(g, p, along, b-a+.022, hi-lo+.027,
                       rng.uniform(.492, .59) if coping else rng.uniform(.209, .255),
-                      k, tint, gradient, coping)
+                      rng.integers(1<<30), tint, gradient, coping)
     for j in (0, -1):
         # A bonded terminal face covers the ends of both wythes.
         p = centre[j]+along*(.031 if j else -.031)

@@ -159,7 +159,8 @@ class Piece(Group):
             return
         if self.kind in ('chalk','iron','slate') or self.label=='Loose straw':
             xyz=np.concatenate(self.points)
-            scale={'chalk':.93,'iron':.192,'slate':.575,'straw':1.61}[self.kind]
+            from holding_build_maps import SPEC
+            scale=1.61 if self.kind=='straw' else SPEC[self.kind][2:4]
             u=xyz@np.array([.917,.824,.194])
             v=xyz@np.array([-.138,.254,.962])
             self.layout=[(0,np.stack((u,v),axis=1)/scale)]

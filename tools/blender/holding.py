@@ -117,14 +117,14 @@ def exposure(site, layers, ground):
         room([x,y,z+1.72],[5.21,1.98,2.1],4.1,holding_east.apertures(plot),plot.yaw,(1.2,.72))
     if 'church' in layers:
         import holding_church
-        from holding_routes import CHURCH, CHURCH_YAW, church_xy
-        # A ray from the nave can hit the choir or a surface illuminated
-        # through the high west lights. Let the receiver weight every cut.
+        from holding_routes import CHURCH_YAW
+        from holding_church_envelope import east, nave
+        from holding_church_openings import interior_bounds
+        # A ray can cross several bays. Share the aperture set, and keep
+        # all the way up to the boarded roof in the interior estimator.
         lights = holding_church.all_apertures()
-        for u,v,w,d in ((-4.,-.18,7.94,6.84),(7.73,0.,5.69,3.22)):
-            x,y=church_xy(u,v)
-            center = [float(x), float(y), CHURCH[2]+2.78]
-            room(center,[w,d,3.15],4.8,lights,CHURCH_YAW)
+        for center, half in interior_bounds(nave(0.), east(0.)):
+            room(center, half, 4.8, lights, CHURCH_YAW)
     if 'oven' in layers:
         from holding_oven_ground import SITES
         x,y,z = SITES[ground.oven_trial]

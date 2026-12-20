@@ -24,8 +24,8 @@ fn family(key: &str) -> Layer {
         "timber" | "endgrain" | "carved" | "osier" => Wood,
         "bark" => Bark,
         "straw" | "stubble" | "rick_culm" | "rick_cut" => Straw,
-        "plaster" => Plaster,
-        "chalk" | "ashlar" | "slate" | "lava" => Stone,
+        "plaster" | "limewash" => Plaster,
+        "chalk" | "ashlar" | "slate" | "lava" | "flagstone" | "lime_mortar" => Stone,
         "iron" | "latten" | "edge" => Metal,
         "glaze" | "clay" => Ceramic,
         "flax" | "wool" | "faded_wool" | "striped" | "extended" | "tabby" | "linen" | "fleece"
@@ -83,6 +83,14 @@ impl Index {
         }
         Ok(table)
     }
+}
+
+#[test]
+fn building_finishes_use_the_existing_surface_controls() {
+    for key in ["flagstone", "ashlar", "lime_mortar", "chalk"] {
+        assert_eq!(family(key), Layer::Stone);
+    }
+    assert_eq!(family("limewash"), Layer::Plaster);
 }
 
 #[test]

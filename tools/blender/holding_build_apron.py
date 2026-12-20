@@ -85,7 +85,7 @@ def house(h):
 def church(w):
     from holding_routes import church_xy, CHURCH
     f=w.house
-    clay=f.group("Renders and reveals","plaster")
+    clay=f.group("Renders and reveals","limewash")
     chips=f.group("Fallen spalls","chalk")
     first=w.a
     gaps=[hole.span for hole in w.holes if hole.sill<.012]

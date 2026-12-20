@@ -173,7 +173,7 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,fl
 // native PDF after evaluate(), before mixing any room-return density.
 float scatterDensity(Surface s,vec3 wi,float nativePdf,float rate) {
     if(rate==s.spec)return nativePdf;
-    float c=dot(s.groove?s.ng:s.n,wi);
+    float c=dot((s.groove || s.sloped)?s.ng:s.n,wi);
     float side=c<0.?s.transmit:1.-s.transmit;
     float cosine=side*abs(c)/PI;
     // Match the arithmetic in evaluate(). A direction can be proposed
@@ -453,6 +453,13 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             // A bounce beyond a door benefits from sampling its own hemisphere.
             float insideRoom=smoothstep(-.36,-.08,roomMargin(pos-frame.eye.xyz));
             if(insideRoom>0.)openings=windowGuide(pos,ng,(level==0?.55:.38)*insideRoom);
+            // A small reflective share can still receive most of the
+            // visible light in a dim room. Sample the visible lobe often
+            // enough to resolve it. Both MIS paths use scatterDensity().
+            if(liveCamera && level==0u && insideRoom>0. && s.spec>.012 && s.spec<.24) {
+                float polished=1.-smoothstep(.31,.56,roughness);
+                scatterRate=mix(s.spec,.32,polished*insideRoom);
+            }
         }
         SheetLamp lamp=sheetLamp(pos,ln,axisU,axisV,sheet?.5:0.);
         float pdf;
