@@ -1,0 +1,895 @@
+{
+  "archive": {
+    "room": {
+      "common": 50,
+      "identical": 50,
+      "other": []
+    },
+    "panels": {
+      "common": 32,
+      "identical": 11,
+      "other": [
+        29,
+        59,
+        60,
+        89,
+        91,
+        92,
+        93,
+        95,
+        96,
+        97,
+        99,
+        100,
+        101,
+        102,
+        104,
+        106,
+        109,
+        113,
+        114,
+        115,
+        143
+      ]
+    },
+    "embers": {
+      "common": 10,
+      "identical": 3,
+      "other": [
+        149,
+        153,
+        154,
+        167,
+        169,
+        170,
+        198
+      ]
+    }
+  },
+  "builds": {
+    "first": "E26B4A18ADECECDFCBA265953EE12786E2C753509270953AF2DD5784381F7D39",
+    "second": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+    "third": "3AD6C73513A3C7D7793A0B7A03D2D7F68B1F8911CD9545BA2BB2B7445EDEA3C2"
+  },
+  "engine_manifest_sha256": "1286243faf53a21b034ee4b2b425b3d6bde9df90547367e621883c9ee5dd1fcd",
+  "smoke": [
+    "DLSS 4.5 Quality    1067 x 600 -> 1600 x 900    NGX Super Resolution, preset M requested",
+    "PRESENT [1] DLSS 4.5 Quality max error 0",
+    "SWITCH [2] Perspective tracing    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [2] Perspective tracing max error 1",
+    "SWITCH [3] Orthographic tracing    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [3] Orthographic tracing max error 1",
+    "SWITCH [1] DLSS 4.5 Quality    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [1] DLSS 4.5 Quality max error 0",
+    "SWITCH [2] Perspective tracing    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [2] Perspective tracing max error 1",
+    "SWITCH [3] Orthographic tracing    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [3] Orthographic tracing max error 1",
+    "SWITCH [1] DLSS 4.5 Quality    |    EnglandRPG Studio    |    1 DLSS    2 Perspective    3 Orthographic",
+    "PRESENT [1] DLSS 4.5 Quality max error 0"
+  ],
+  "studio": {
+    "timing": {
+      "dlss": {
+        "median": 4.058223999999999,
+        "p95": 4.669928,
+        "binary": "08695ACA5FB51CF9C23853C3ED92E2017CAF7A3EE03110738655D02FA9B5CC77"
+      },
+      "perspective": {
+        "median": 26.908896,
+        "p95": 28.683216,
+        "binary": "08695ACA5FB51CF9C23853C3ED92E2017CAF7A3EE03110738655D02FA9B5CC77"
+      },
+      "parallel": {
+        "median": 29.48232,
+        "p95": 31.232504,
+        "binary": "08695ACA5FB51CF9C23853C3ED92E2017CAF7A3EE03110738655D02FA9B5CC77"
+      }
+    },
+    "frames": {
+      "197": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            0,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.802467107772827,
+          "selected": 5.771903038024902,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.6164298057556152,
+          "selected": 1.6552594900131226,
+          "control_mae": 0.012120138853788376,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013307302258908749,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.6166083812713623,
+          "selected": 1.6725671291351318,
+          "control_mae": 0.01213032379746437,
+          "control_max": 1.0,
+          "selected_control_mae": 0.014294690452516079,
+          "gt1": 0
+        }
+      },
+      "198": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            12,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.8014848232269287,
+          "selected": 5.857853412628174,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.6207525730133057,
+          "selected": 1.6596654653549194,
+          "control_mae": 0.012083564884960651,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013513513840734959,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.6208314895629883,
+          "selected": 1.6673465967178345,
+          "control_mae": 0.012078472413122654,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013018017634749413,
+          "gt1": 0
+        }
+      },
+      "209": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            1,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.760970115661621,
+          "selected": 6.289487838745117,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.602182626724243,
+          "selected": 1.7027183771133423,
+          "control_mae": 0.012064814567565918,
+          "control_max": 1.0,
+          "selected_control_mae": 0.012942232191562653,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.602320432662964,
+          "selected": 1.71676504611969,
+          "control_mae": 0.012072453275322914,
+          "control_max": 1.0,
+          "selected_control_mae": 0.01372160017490387,
+          "gt1": 0
+        }
+      },
+      "210": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            13,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.7619872093200684,
+          "selected": 6.235240936279297,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.6007471084594727,
+          "selected": 1.6878008842468262,
+          "control_mae": 0.012022916227579117,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013021757826209068,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.600933074951172,
+          "selected": 1.7068454027175903,
+          "control_mae": 0.012006018310785294,
+          "control_max": 1.0,
+          "selected_control_mae": 0.011293415911495686,
+          "gt1": 0
+        }
+      },
+      "233": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            2,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.761056900024414,
+          "selected": 5.362382888793945,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.5783939361572266,
+          "selected": 1.659314751625061,
+          "control_mae": 0.011971527710556984,
+          "control_max": 1.0,
+          "selected_control_mae": 0.012820512987673283,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.5785775184631348,
+          "selected": 1.6784924268722534,
+          "control_mae": 0.011964119970798492,
+          "control_max": 1.0,
+          "selected_control_mae": 0.012046444229781628,
+          "gt1": 0
+        }
+      },
+      "234": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            14,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.764418125152588,
+          "selected": 5.3415703773498535,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.5779178142547607,
+          "selected": 1.6710256338119507,
+          "control_mae": 0.012075231410562992,
+          "control_max": 1.0,
+          "selected_control_mae": 0.012619134038686752,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.578300714492798,
+          "selected": 1.7109335660934448,
+          "control_mae": 0.0120703699067235,
+          "control_max": 1.0,
+          "selected_control_mae": 0.01211243774741888,
+          "gt1": 0
+        }
+      },
+      "248": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            3,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.7445597648620605,
+          "selected": 6.310671806335449,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.5445556640625,
+          "selected": 1.6539348363876343,
+          "control_mae": 0.011898379772901535,
+          "control_max": 1.0,
+          "selected_control_mae": 0.01229057926684618,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.5447940826416016,
+          "selected": 1.6775178909301758,
+          "control_mae": 0.011908101849257946,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013251854106783867,
+          "gt1": 0
+        }
+      },
+      "249": {
+        "reference": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            15,
+            48001,
+            1024
+          ]
+        ],
+        "dlss": {
+          "mae": 2.7410240173339844,
+          "selected": 6.334764003753662,
+          "control_mae": 0.0,
+          "control_max": 0.0,
+          "selected_control_mae": 0.0,
+          "gt1": 0
+        },
+        "perspective": {
+          "mae": 2.5437870025634766,
+          "selected": 1.6540751457214355,
+          "control_mae": 0.012062037363648415,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013073681853711605,
+          "gt1": 0
+        },
+        "parallel": {
+          "mae": 2.5440673828125,
+          "selected": 1.6816685199737549,
+          "control_mae": 0.012069907039403915,
+          "control_max": 1.0,
+          "selected_control_mae": 0.013848081231117249,
+          "gt1": 0
+        }
+      }
+    },
+    "summary": {
+      "dlss": {
+        "control_mae": 0.0,
+        "control_max": 0.0,
+        "gt1": 0.0,
+        "mae": 2.7672460079193115,
+        "selected": 5.9379842877388,
+        "selected_control_mae": 0.0
+      },
+      "perspective": {
+        "control_mae": 0.012037326348945498,
+        "control_max": 1.0,
+        "gt1": 0.0,
+        "mae": 2.585595816373825,
+        "selected": 1.6679743230342865,
+        "selected_control_mae": 0.012948589283041656
+      },
+      "parallel": {
+        "control_mae": 0.012037470820359886,
+        "control_max": 1.0,
+        "gt1": 0.0,
+        "mae": 2.585804134607315,
+        "selected": 1.6890170723199844,
+        "selected_control_mae": 0.012948317686095834
+      }
+    }
+  },
+  "extra_ray_test": {
+    "summary": {
+      "dlss": {
+        "cover": 7.734071731567383,
+        "cover_prior": 0.02180654276162386,
+        "mae": 2.75041264295578,
+        "reveal": 4.996066451072693,
+        "reveal_prior": 0.042996597941964865,
+        "selected": 5.929972589015961,
+        "selected_linear": 0.00566469959449023,
+        "temporal": 5.761210322380066
+      },
+      "resolve": {
+        "cover": 9.890531182289124,
+        "cover_prior": 0.06984865386039019,
+        "mae": 2.619950592517853,
+        "reveal": 7.4227365255355835,
+        "reveal_prior": 0.11733187735080719,
+        "selected": 6.9569326639175415,
+        "selected_linear": 0.006490130559541285,
+        "temporal": 7.060021996498108
+      },
+      "perspective": {
+        "cover": 2.76813668012619,
+        "cover_prior": 0.006838676054030657,
+        "mae": 2.5669846534729004,
+        "reveal": 1.030417948961258,
+        "reveal_prior": 0.005616582580842078,
+        "selected": 1.6413171589374542,
+        "selected_linear": 0.0010240956908091903,
+        "temporal": 2.402001202106476
+      },
+      "parallel": {
+        "cover": 2.974465548992157,
+        "cover_prior": 0.0026012414855358656,
+        "mae": 2.567194402217865,
+        "reveal": 1.0344158709049225,
+        "reveal_prior": 0.006884247937705368,
+        "selected": 1.662542313337326,
+        "selected_linear": 0.0010434947616886348,
+        "temporal": 2.4329325556755066
+      }
+    },
+    "gpu_median": {
+      "sr_input": 0.151856,
+      "spatial": 0.022448000000000003,
+      "gather": 0.081984,
+      "resolve": 0.12276799999999999,
+      "perspective": 21.2272,
+      "parallel": 25.113472,
+      "dlss": 0.519072
+    },
+    "mean_pixels": 14330.125,
+    "acceptance": 0.9720181822776794,
+    "frames": {
+      "197": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            0,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14854,
+        "samples": 3802624,
+        "parallel_accepted": 0.9682537913322449,
+        "gpu_ms": {
+          "sr_input": 0.15376,
+          "spatial": 0.176096,
+          "gather": 0.085952,
+          "resolve": 0.122848,
+          "perspective": 21.48576,
+          "parallel": 24.447936,
+          "dlss": 0.517632
+        },
+        "dlss": {
+          "mae": 2.7850341796875,
+          "selected": 5.762965202331543,
+          "selected_linear": 0.005780317820608616
+        },
+        "resolve": {
+          "mae": 2.6523568630218506,
+          "selected": 6.916446685791016,
+          "selected_linear": 0.006846259813755751
+        },
+        "perspective": {
+          "mae": 2.5978400707244873,
+          "selected": 1.631361961364746,
+          "selected_linear": 0.0010561494855210185
+        },
+        "parallel": {
+          "mae": 2.5980114936828613,
+          "selected": 1.6479792594909668,
+          "selected_linear": 0.001071648090146482
+        }
+      },
+      "198": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            12,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14800,
+        "samples": 3788800,
+        "parallel_accepted": 0.9653589725494385,
+        "gpu_ms": {
+          "sr_input": 0.163008,
+          "spatial": 0.022336,
+          "gather": 0.08208,
+          "resolve": 0.12272,
+          "perspective": 21.260448,
+          "parallel": 25.255296,
+          "dlss": 0.516224
+        },
+        "dlss": {
+          "mae": 2.7850356101989746,
+          "selected": 5.850831031799316,
+          "selected_linear": 0.005822690203785896,
+          "reveal": 5.13649845123291,
+          "reveal_prior": 0.004520077258348465,
+          "cover": 6.268796920776367,
+          "cover_prior": 0.00828351266682148,
+          "temporal": 6.063780784606934
+        },
+        "resolve": {
+          "mae": 2.656080484390259,
+          "selected": 6.86836576461792,
+          "selected_linear": 0.006738028954714537,
+          "reveal": 7.244340419769287,
+          "reveal_prior": 0.042757581919431686,
+          "cover": 7.6110687255859375,
+          "cover_prior": 0.047358039766550064,
+          "temporal": 7.639347076416016
+        },
+        "perspective": {
+          "mae": 2.6022870540618896,
+          "selected": 1.6344045400619507,
+          "selected_linear": 0.0010412917472422123,
+          "reveal": 0.8151592016220093,
+          "reveal_prior": 0.0005843217950314283,
+          "cover": 2.1155083179473877,
+          "cover_prior": -0.000807303236797452,
+          "temporal": 2.4447643756866455
+        },
+        "parallel": {
+          "mae": 2.6023545265197754,
+          "selected": 1.6409912109375,
+          "selected_linear": 0.001050126738846302,
+          "reveal": 0.8248488903045654,
+          "reveal_prior": 0.0006451465887948871,
+          "cover": 2.095865249633789,
+          "cover_prior": -0.0014031719183549285,
+          "temporal": 2.4634668827056885
+        }
+      },
+      "209": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            1,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14114,
+        "samples": 3613184,
+        "parallel_accepted": 0.9665796160697937,
+        "gpu_ms": {
+          "sr_input": 0.150336,
+          "spatial": 0.022336,
+          "gather": 0.081984,
+          "resolve": 0.120768,
+          "perspective": 21.193952,
+          "parallel": 25.118112,
+          "dlss": 0.520224
+        },
+        "dlss": {
+          "mae": 2.743910312652588,
+          "selected": 6.283315181732178,
+          "selected_linear": 0.005607533268630505
+        },
+        "resolve": {
+          "mae": 2.6412768363952637,
+          "selected": 7.5479044914245605,
+          "selected_linear": 0.006606345530599356
+        },
+        "perspective": {
+          "mae": 2.5837042331695557,
+          "selected": 1.6739704608917236,
+          "selected_linear": 0.0010588086443021894
+        },
+        "parallel": {
+          "mae": 2.5838611125946045,
+          "selected": 1.6899861097335815,
+          "selected_linear": 0.0010711777722463012
+        }
+      },
+      "210": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            13,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14079,
+        "samples": 3604224,
+        "parallel_accepted": 0.9640227556228638,
+        "gpu_ms": {
+          "sr_input": 0.149536,
+          "spatial": 0.022432,
+          "gather": 0.082112,
+          "resolve": 0.122816,
+          "perspective": 21.177824,
+          "parallel": 26.23264,
+          "dlss": 0.520448
+        },
+        "dlss": {
+          "mae": 2.7443602085113525,
+          "selected": 6.229937553405762,
+          "selected_linear": 0.005668402183800936,
+          "reveal": 4.718044281005859,
+          "reveal_prior": 0.008086489513516426,
+          "cover": 6.859025955200195,
+          "cover_prior": 0.03711147978901863,
+          "temporal": 5.9920735359191895
+        },
+        "resolve": {
+          "mae": 2.6394166946411133,
+          "selected": 7.505723476409912,
+          "selected_linear": 0.006674834527075291,
+          "reveal": 7.718459606170654,
+          "reveal_prior": 0.053723324090242386,
+          "cover": 7.733033657073975,
+          "cover_prior": 0.07259176671504974,
+          "temporal": 7.280698776245117
+        },
+        "perspective": {
+          "mae": 2.5822558403015137,
+          "selected": 1.6592782735824585,
+          "selected_linear": 0.001015462796203792,
+          "reveal": 0.7708550095558167,
+          "reveal_prior": 0.0011424311669543386,
+          "cover": 2.0932202339172363,
+          "cover_prior": 0.0033473067451268435,
+          "temporal": 2.425248622894287
+        },
+        "parallel": {
+          "mae": 2.582451581954956,
+          "selected": 1.6793321371078491,
+          "selected_linear": 0.0010294995736330748,
+          "reveal": 0.7511892318725586,
+          "reveal_prior": 0.001415314502082765,
+          "cover": 2.186277151107788,
+          "cover_prior": 0.00019974795577581972,
+          "temporal": 2.4502100944519043
+        }
+      },
+      "233": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            2,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 13780,
+        "samples": 3527680,
+        "parallel_accepted": 0.9864151477813721,
+        "gpu_ms": {
+          "sr_input": 0.150272,
+          "spatial": 0.0224,
+          "gather": 0.079936,
+          "resolve": 0.120768,
+          "perspective": 21.774976,
+          "parallel": 26.066144,
+          "dlss": 0.51792
+        },
+        "dlss": {
+          "mae": 2.7447736263275146,
+          "selected": 5.353118896484375,
+          "selected_linear": 0.005123022012412548
+        },
+        "resolve": {
+          "mae": 2.602916717529297,
+          "selected": 6.14775276184082,
+          "selected_linear": 0.005632332060486078
+        },
+        "perspective": {
+          "mae": 2.559711456298828,
+          "selected": 1.6328206062316895,
+          "selected_linear": 0.0009805465815588832
+        },
+        "parallel": {
+          "mae": 2.55991530418396,
+          "selected": 1.654137372970581,
+          "selected_linear": 0.0010050018317997456
+        }
+      },
+      "234": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            14,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 13815,
+        "samples": 3536640,
+        "parallel_accepted": 0.9828286170959473,
+        "gpu_ms": {
+          "sr_input": 0.1536,
+          "spatial": 0.022464,
+          "gather": 0.081984,
+          "resolve": 0.122816,
+          "perspective": 20.528288,
+          "parallel": 24.865728,
+          "dlss": 0.521792
+        },
+        "dlss": {
+          "mae": 2.7482218742370605,
+          "selected": 5.3310933113098145,
+          "selected_linear": 0.005137195810675621,
+          "reveal": 4.724599838256836,
+          "reveal_prior": 0.07496222108602524,
+          "cover": 7.86741828918457,
+          "cover_prior": -0.013550350442528725,
+          "temporal": 4.8009352684021
+        },
+        "resolve": {
+          "mae": 2.601759672164917,
+          "selected": 6.072537899017334,
+          "selected_linear": 0.005620401818305254,
+          "reveal": 7.719361782073975,
+          "reveal_prior": 0.22904329001903534,
+          "cover": 10.965808868408203,
+          "cover_prior": 0.06580763310194016,
+          "temporal": 6.0094451904296875
+        },
+        "perspective": {
+          "mae": 2.559282064437866,
+          "selected": 1.6449257135391235,
+          "selected_linear": 0.0009934359695762396,
+          "reveal": 1.5375874042510986,
+          "reveal_prior": 0.021600613370537758,
+          "cover": 3.1485586166381836,
+          "cover_prior": 0.011154191568493843,
+          "temporal": 2.2724826335906982
+        },
+        "parallel": {
+          "mae": 2.5596671104431152,
+          "selected": 1.6850661039352417,
+          "selected_linear": 0.001025147270411253,
+          "reveal": 1.5587488412857056,
+          "reveal_prior": 0.023912373930215836,
+          "cover": 3.769521713256836,
+          "cover_prior": 0.00014763022772967815,
+          "temporal": 2.317471742630005
+        }
+      },
+      "248": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/previous",
+            3,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14564,
+        "samples": 3728384,
+        "parallel_accepted": 0.9731406569480896,
+        "gpu_ms": {
+          "sr_input": 0.150752,
+          "spatial": 0.022496,
+          "gather": 0.079936,
+          "resolve": 0.120736,
+          "perspective": 21.053504,
+          "parallel": 25.108832,
+          "dlss": 0.512256
+        },
+        "dlss": {
+          "mae": 2.727032423019409,
+          "selected": 6.302927494049072,
+          "selected_linear": 0.006079008337110281
+        },
+        "resolve": {
+          "mae": 2.5831332206726074,
+          "selected": 7.299106597900391,
+          "selected_linear": 0.006927501410245895
+        },
+        "perspective": {
+          "mae": 2.5257723331451416,
+          "selected": 1.6276119947433472,
+          "selected_linear": 0.0010241756681352854
+        },
+        "parallel": {
+          "mae": 2.5260024070739746,
+          "selected": 1.650370478630066,
+          "selected_linear": 0.001048613921739161
+        }
+      },
+      "249": {
+        "links": [
+          [
+            "out/holding/look/dynamicsA/reference",
+            15,
+            48001,
+            1024
+          ]
+        ],
+        "pixels": 14635,
+        "samples": 3746560,
+        "parallel_accepted": 0.9695459008216858,
+        "gpu_ms": {
+          "sr_input": 0.15296,
+          "spatial": 0.022496,
+          "gather": 0.081984,
+          "resolve": 0.122816,
+          "perspective": 21.503136,
+          "parallel": 25.076064,
+          "dlss": 0.5224
+        },
+        "dlss": {
+          "mae": 2.724932909011841,
+          "selected": 6.325592041015625,
+          "selected_linear": 0.006099427118897438,
+          "reveal": 5.405123233795166,
+          "reveal_prior": 0.08441760390996933,
+          "cover": 9.941045761108398,
+          "cover_prior": 0.05538152903318405,
+          "temporal": 6.188051700592041
+        },
+        "resolve": {
+          "mae": 2.5826642513275146,
+          "selected": 7.297623634338379,
+          "selected_linear": 0.006875340361148119,
+          "reveal": 7.008784294128418,
+          "reveal_prior": 0.14380331337451935,
+          "cover": 13.252213478088379,
+          "cover_prior": 0.09363717585802078,
+          "temporal": 7.310596942901611
+        },
+        "perspective": {
+          "mae": 2.525024175643921,
+          "selected": 1.6261637210845947,
+          "selected_linear": 0.0010228946339339018,
+          "reveal": 0.9980701804161072,
+          "reveal_prior": -0.0008610360091552138,
+          "cover": 3.715259552001953,
+          "cover_prior": 0.013660509139299393,
+          "temporal": 2.4655091762542725
+        },
+        "parallel": {
+          "mae": 2.525291681289673,
+          "selected": 1.6524758338928223,
+          "selected_linear": 0.0010467428946867585,
+          "reveal": 1.0028765201568604,
+          "reveal_prior": 0.0015641567297279835,
+          "cover": 3.846198081970215,
+          "cover_prior": 0.011460759676992893,
+          "temporal": 2.5005815029144287
+        }
+      }
+    },
+    "provenance": {
+      "args": [
+        "out\\room_lab\\v5\\room.json",
+        "--route",
+        "out\\reconstruction\\focus.json",
+        "--width",
+        "1600",
+        "--height",
+        "900",
+        "--depth",
+        "10",
+        "--nee",
+        "2",
+        "--bounce-nee",
+        "1",
+        "--filmic",
+        "--exposure",
+        "2.3",
+        "--temporal",
+        "--dlss",
+        "quality",
+        "--seed",
+        "1",
+        "--record",
+        "movie",
+        "--keyframes",
+        "197,198,209,210,233,234,248,249"
+      ],
+      "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983",
+      "validation": true,
+      "binary": "39EBD1DE977EAA05A83734A5A5115356B6F8B6532F0E39D325EB74E75B6C1CFD"
+    }
+  }
+}

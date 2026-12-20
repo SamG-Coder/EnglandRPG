@@ -1,0 +1,153 @@
+#version 460
+// Base film only. No acceleration structure, extra camera samples or transport.
+// Stage the same base colour, reversed Z and flow in workgroup memory.
+#include "frame.glsl"
+#include "legend.glsl"
+#include "display.glsl"
+#include "radiance.glsl"
+shared vec4 tile[100];
+shared vec2 velocities[100];
+ivec2 origin;
+int locationOf(ivec2 p) {
+    ivec2 local=p-origin;
+    return local.y*10+local.x;
+}
+#include "tile_input.glsl"
+layout(set=1,binding=3,rgba16f) writeonly uniform image2D outputFilm;
+layout(set=1,binding=4,rgba16f) uniform image2D colorA;
+layout(set=1,binding=5,rgba16f) uniform image2D colorB;
+layout(set=1,binding=6,rgba32ui) uniform uimage2D dataA;
+layout(set=1,binding=7,rgba32ui) uniform uimage2D dataB;
+
+bool odd() { return (frame.mode.z&1u)!=0u; }
+vec4 prior(ivec2 q) { return odd()?imageLoad(colorA,q):imageLoad(colorB,q); }
+uvec4 previous(ivec2 q) { return odd()?imageLoad(dataA,q):imageLoad(dataB,q); }
+vec4 cubic(float t) {
+    float u=1.-t;
+    return .5*vec4(-t*u*u,2.-5.*t*t+3.*t*t*t,2.-5.*u*u+3.*u*u*u,-u*t*t);
+}
+
+vec4 history(vec2 xy,ivec2 size,float depthHere,float parallax) {
+    if(frame.mode.y==0u || any(lessThan(xy,vec2(0.))) || any(greaterThan(xy,vec2(size-1))))
+        return vec4(0.);
+    ivec2 q=ivec2(floor(xy));
+    vec2 f=fract(xy);
+    if(parallax>.42) {
+        vec4 sum=vec4(0.);
+        for(int j=0;j<4;j++) {
+            ivec2 o=ivec2(j&1,j>>1);
+            ivec2 p=min(q+o,size-1);
+            float d=uintBitsToFloat(previous(p).x);
+            if(abs(d-depthHere)>.024*max(d,depthHere))continue;
+            vec2 w=mix(1.-f,f,vec2(o));
+            vec4 c=prior(p);
+            sum+=vec4(c.rgb,1.)*(c.a*w.x*w.y);
+        }
+        return vec4(sum.rgb/max(.00001,sum.a),sum.a);
+    }
+    if(all(lessThan(abs(xy-round(xy)),vec2(.001))))return prior(ivec2(round(xy)));
+    vec4 wx=cubic(f.x),wy=cubic(f.y);
+    vec3 lo=vec3(65504.),hi=vec3(0.),sum=vec3(0.);
+    float mass=0.;
+    for(int j=0;j<4;j++)for(int i=0;i<4;i++) {
+        vec4 c=prior(clamp(q+ivec2(i-1,j-1),ivec2(0),size-1));
+        sum+=c.rgb*(wx[i]*wy[j]);
+        if(i>=1 && i<=2 && j>=1 && j<=2) {
+            lo=min(lo,c.rgb); hi=max(hi,c.rgb);
+            vec2 t=mix(1.-f,f,vec2(i-1,j-1));
+            mass+=c.a*t.x*t.y;
+        }
+    }
+    return vec4(clamp(sum,lo,hi),mass);
+}
+
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 extent=imageSize(outputFilm);
+    vec2 ratio=vec2(frame.film.xy)/vec2(extent);
+    // Eight output pixels span at most eight input centres. Add one
+    // neighbour on both sides. Even partial workgroups fill the halo.
+    vec2 first=(vec2(gl_WorkGroupID.xy*8u)+.5)*ratio-frame.jitter.xy;
+    // A final one-pixel group can round beyond the last film sample.
+    // Centre the halo on the same clamped coordinate used by the gather.
+    ivec2 last=ivec2(frame.film.xy)-1;
+    origin=clamp(ivec2(floor(first+.5)),ivec2(0),last)-1;
+    for(uint slot=gl_LocalInvocationIndex;slot<100u;slot+=64u) {
+        ivec2 sampleCoord=origin+ivec2(slot%10u,slot/10u);
+        if(inBounds(sampleCoord))stageInput(sampleCoord,slot);
+    }
+    barrier();
+    if(any(greaterThanEqual(p,extent)))return;
+    vec2 pixel=(vec2(p)+.5)*ratio;
+    vec2 at=pixel-frame.jitter.xy;
+    ivec2 q=clamp(ivec2(floor(at+.5)),ivec2(0),last);
+    float center=tile[locationOf(q)].w;
+    vec2 mv=velocities[locationOf(q)];
+    float front=center;
+    vec2 foreground=mv;
+
+    // The local plane is normal to the desired pixel's camera direction.
+    // P_i = Z_i * (F + u_i R - v_i U). Project P_i minus the centre
+    // parallel to that direction. The axial term cancels, leaving only
+    // the two lateral derivatives times Z_i / Z_center. Reversed depth
+    // gives this ratio without forming noisy world-space positions.
+    vec2 uv=2.*pixel/vec2(frame.film.xy)-1.;
+    vec3 axis=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+    vec3 dx=frame.right.xyz*2./float(frame.film.x);
+    vec3 dy=-frame.up.xyz*2./float(frame.film.y);
+    dx-=axis*dot(axis,dx); dy-=axis*dot(axis,dy);
+    float area=max(1.e-15,length(cross(dx,dy)));
+    vec3 sum=vec3(0.),preview=vec3(0.),lo=vec3(65504.),hi=vec3(0.);
+    float mass=0.,total=0.,spread=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
+        ivec2 s=clamp(q+ivec2(x,y),ivec2(0),last);
+        vec2 offset=vec2(s)-at;
+        int slot=locationOf(s);
+        vec3 color=tile[slot].rgb;
+        float z=tile[slot].w;
+        vec2 variation=velocities[slot]-mv;
+        if(dot(offset,offset)<1.25 && z>front) {
+            foreground=velocities[slot];
+            front=z;
+        }
+        spread=max(spread,dot(variation,variation));
+        // Keep separate depth layers at their projected coverage rather
+        // than collapsing the foreground onto an unrelated rear plane.
+        float relative=center/max(z,1.e-12);
+        bool surface=center>0. && abs(relative-1.)<.12;
+        vec3 plane=(dx*offset.x+dy*offset.y)*relative;
+        float r2=surface?dot(plane,plane)/area:dot(offset,offset);
+        float w=exp2(-10.*r2);
+        float broad=exp2(-3.7*r2);
+        sum+=color*w; mass+=w;
+        preview+=color*broad; total+=broad;
+        lo=min(lo,color); hi=max(hi,color);
+    }
+    spread=sqrt(spread);
+    // Follow the near contour through subpixel coverage changes. Do
+    // not reproject the distant background across a sweeping silhouette.
+    bool edge=spread>.42 && front>1.025*center;
+    vec2 motion=edge?foreground:mv;
+    vec4 old=history(vec2(p)+motion/ratio,extent,edge?front:center,edge?0.:spread);
+    vec3 now=sum/max(mass,.00001);
+    vec3 wide=preview/max(total,.00001);
+    vec3 bounded=clamp(old.rgb,lo,hi);
+    float error=luma(abs(old.rgb-bounded))/(.00003+luma(wide)+luma(old.rgb));
+    float cap=mix(9.,2.8,smoothstep(.01,.35,length(mv)));
+    if(spread>.42)cap=min(cap,edge?1.35:.85);
+    // Limited history near an illumination change. This only compares
+    // the source and the warped colour, without a separate light buffer.
+    float excursion=luma(abs(wide-old.rgb))/(.00003+luma(wide+old.rgb)+1.5*luma(hi-lo));
+    cap=mix(cap,.3,smoothstep(.06,.29,excursion));
+    float confidence=min(cap,old.a)*(1.-smoothstep(.045,.4,error));
+    old.rgb=mix(old.rgb,bounded,smoothstep(.015,.24,error));
+    if(confidence<.02)now=wide;
+    vec3 rgb=mix(now,old.rgb,confidence/max(.00001,mass+confidence));
+    vec4 current=vec4(clamp(rgb,vec3(0.),vec3(64000.)),mass+confidence);
+    uvec4 tag=uvec4(floatBitsToUint(center),0u,0u,0u);
+    if(odd()) { imageStore(colorB,p,current); imageStore(dataB,p,tag); }
+    else { imageStore(colorA,p,current); imageStore(dataA,p,tag); }
+    imageStore(outputFilm,p,vec4(current.rgb,1.));
+    vec3 srgb=legendAt(uvec2(p),uint(extent.x),toDisplay(current.rgb));
+    encoded[p.y*extent.x+p.x]=packUnorm4x8(vec4(frame.config.w!=0u?srgb.bgr:srgb,1.));
+}

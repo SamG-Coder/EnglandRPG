@@ -1,0 +1,917 @@
+{
+  "builds": {
+    "dlss": {
+      "series": "fused1-focus",
+      "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+      "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+    },
+    "perspective": {
+      "series": "fused2-focus",
+      "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+      "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+    },
+    "orthographic": {
+      "series": "fused3-focus",
+      "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+      "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+    }
+  },
+  "timing": {
+    "dlss": {
+      "median": 3.902016,
+      "p95": 4.375504
+    },
+    "perspective": {
+      "median": 27.073424,
+      "p95": 28.629912
+    },
+    "orthographic": {
+      "median": 3.574144,
+      "p95": 4.10472
+    }
+  },
+  "summary": {
+    "all": {
+      "dlss": {
+        "cover": 7.7414528131484985,
+        "mae": 2.7672460079193115,
+        "reveal": 4.996698498725891,
+        "selected": 5.9379842877388,
+        "selected_temporal": 5.777904987335205,
+        "temporal": 0.26499272137880325
+      },
+      "perspective": {
+        "cover": 2.769854426383972,
+        "mae": 2.585595816373825,
+        "reveal": 1.0364356189966202,
+        "selected": 1.6679743230342865,
+        "selected_temporal": 2.436851918697357,
+        "temporal": 0.17590369284152985
+      },
+      "orthographic": {
+        "cover": 9.536451697349548,
+        "mae": 2.6649873852729797,
+        "reveal": 7.576958417892456,
+        "selected": 6.9716116189956665,
+        "selected_temporal": 7.034889817237854,
+        "temporal": 0.24453125521540642
+      }
+    }
+  },
+  "frames": {
+    "197": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/previous",
+          0,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.802467107772827,
+        "selected": 5.771903038024902
+      },
+      "perspective": {
+        "mae": 2.6164298057556152,
+        "selected": 1.6552594900131226
+      },
+      "orthographic": {
+        "mae": 2.696518659591675,
+        "selected": 6.86468505859375
+      }
+    },
+    "198": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/reference",
+          12,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.8014848232269287,
+        "selected": 5.857853412628174,
+        "temporal": 0.2570669651031494,
+        "selected_temporal": 6.081282615661621,
+        "reveal": 5.144468784332275,
+        "cover": 6.302964687347412
+      },
+      "perspective": {
+        "mae": 2.6207525730133057,
+        "selected": 1.6596654653549194,
+        "temporal": 0.1763974130153656,
+        "selected_temporal": 2.4775850772857666,
+        "reveal": 0.8214707374572754,
+        "cover": 2.1383872032165527
+      },
+      "orthographic": {
+        "mae": 2.7014806270599365,
+        "selected": 6.840908527374268,
+        "temporal": 0.2491551786661148,
+        "selected_temporal": 7.510353088378906,
+        "reveal": 6.95109748840332,
+        "cover": 7.409723281860352
+      }
+    },
+    "209": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/previous",
+          1,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.760970115661621,
+        "selected": 6.289487838745117
+      },
+      "perspective": {
+        "mae": 2.602182626724243,
+        "selected": 1.7027183771133423
+      },
+      "orthographic": {
+        "mae": 2.6835708618164062,
+        "selected": 7.5046539306640625
+      }
+    },
+    "210": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/reference",
+          13,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.7619872093200684,
+        "selected": 6.235240936279297,
+        "temporal": 0.2891051769256592,
+        "selected_temporal": 6.004481315612793,
+        "reveal": 4.709251880645752,
+        "cover": 6.8661603927612305
+      },
+      "perspective": {
+        "mae": 2.6007471084594727,
+        "selected": 1.6878008842468262,
+        "temporal": 0.17840740084648132,
+        "selected_temporal": 2.461089849472046,
+        "reveal": 0.7930591702461243,
+        "cover": 2.084386110305786
+      },
+      "orthographic": {
+        "mae": 2.682941198348999,
+        "selected": 7.517822265625,
+        "temporal": 0.24956278502941132,
+        "selected_temporal": 7.290761947631836,
+        "reveal": 6.941370010375977,
+        "cover": 7.573291301727295
+      }
+    },
+    "233": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/previous",
+          2,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.761056900024414,
+        "selected": 5.362382888793945
+      },
+      "perspective": {
+        "mae": 2.5783939361572266,
+        "selected": 1.659314751625061
+      },
+      "orthographic": {
+        "mae": 2.6505300998687744,
+        "selected": 6.250094413757324
+      }
+    },
+    "234": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/reference",
+          14,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.764418125152588,
+        "selected": 5.3415703773498535,
+        "temporal": 0.2417667806148529,
+        "selected_temporal": 4.8192620277404785,
+        "reveal": 4.73013973236084,
+        "cover": 7.858410835266113
+      },
+      "perspective": {
+        "mae": 2.5779178142547607,
+        "selected": 1.6710256338119507,
+        "temporal": 0.16785159707069397,
+        "selected_temporal": 2.305769681930542,
+        "reveal": 1.4961199760437012,
+        "cover": 3.123046636581421
+      },
+      "orthographic": {
+        "mae": 2.649646282196045,
+        "selected": 6.164408206939697,
+        "temporal": 0.2247469276189804,
+        "selected_temporal": 6.039434432983398,
+        "reveal": 9.113027572631836,
+        "cover": 9.912086486816406
+      }
+    },
+    "248": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/previous",
+          3,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.7445597648620605,
+        "selected": 6.310671806335449
+      },
+      "perspective": {
+        "mae": 2.5445556640625,
+        "selected": 1.6539348363876343
+      },
+      "orthographic": {
+        "mae": 2.6271820068359375,
+        "selected": 7.28438138961792
+      }
+    },
+    "249": {
+      "reference": [
+        [
+          "out/holding/look/dynamicsA/reference",
+          15,
+          48001,
+          1024
+        ]
+      ],
+      "dlss": {
+        "mae": 2.7410240173339844,
+        "selected": 6.334764003753662,
+        "temporal": 0.2720319628715515,
+        "selected_temporal": 6.206593990325928,
+        "reveal": 5.402933597564697,
+        "cover": 9.938275337219238
+      },
+      "perspective": {
+        "mae": 2.5437870025634766,
+        "selected": 1.6540751457214355,
+        "temporal": 0.1809583604335785,
+        "selected_temporal": 2.502963066101074,
+        "reveal": 1.0350925922393799,
+        "cover": 3.733597755432129
+      },
+      "orthographic": {
+        "mae": 2.6280293464660645,
+        "selected": 7.3459391593933105,
+        "temporal": 0.25466012954711914,
+        "selected_temporal": 7.299009799957275,
+        "reveal": 7.302338600158691,
+        "cover": 13.25070571899414
+      }
+    }
+  },
+  "smoke": [
+    "DLSS 4.5 Quality    1067 x 600 -> 1600 x 900    NGX Super Resolution, preset M requested",
+    "PRESENT [1] DLSS 4.5 Quality max error 0",
+    "SWITCH [2] Perspective tracing + extra paths    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [2] Perspective tracing + extra paths max error 1",
+    "SWITCH [3] Orthographic - base only - one pass    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [3] Orthographic - base only - one pass max error 1",
+    "SWITCH [1] DLSS 4.5 Quality    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [1] DLSS 4.5 Quality max error 0",
+    "SWITCH [2] Perspective tracing + extra paths    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [2] Perspective tracing + extra paths max error 1",
+    "SWITCH [3] Orthographic - base only - one pass    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [3] Orthographic - base only - one pass max error 1",
+    "SWITCH [1] DLSS 4.5 Quality    |    EnglandRPG Studio    |    1 DLSS    2 Perspective + rays    3 Orthographic base",
+    "PRESENT [1] DLSS 4.5 Quality max error 0"
+  ],
+  "validation": true,
+  "kernel": {
+    "sha256": "daff1714ef41433d3594349107a3010eac8d88890dfb16a072b722672f82d80c",
+    "compute_entries": 1,
+    "ray_instructions": 0,
+    "tested_extents": 77,
+    "jitter_positions": 65,
+    "equivalent_replay_coordinates": 250,
+    "binary": "fa963be582e87497d246d56c32f7c510d4abe97d1f04ec99af971b8a33c80876"
+  },
+  "device": "NVIDIA GeForce RTX 5080",
+  "render_size": [
+    1067,
+    600
+  ],
+  "discard": 24,
+  "frames_rendered": 250,
+  "stress": {
+    "check": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "mae": 3.1868948936462402,
+            "temporal": 3.8558690547943115
+          },
+          "orthographic": {
+            "mae": 3.338946521282196,
+            "temporal": 4.2520177364349365
+          }
+        }
+      },
+      "frames": 4,
+      "studio": {
+        "series": "fused3-check",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-check",
+      "control_provenance": {
+        "args": [
+          "out\\room_lab\\v5\\room.json",
+          "--route",
+          "out\\reconstruction\\check.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "10",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "2.3",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "86,87,88,89"
+        ],
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      }
+    },
+    "room": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "cover": 7.7414528131484985,
+            "hearth": 0.7514187097549438,
+            "mae": 2.490105298703367,
+            "reveal": 4.996698498725891,
+            "spheres": 6.974904450503263,
+            "temporal": 1.2167860239744186
+          },
+          "orthographic": {
+            "cover": 9.536451697349548,
+            "hearth": 0.9858510153634208,
+            "mae": 2.629305649074641,
+            "reveal": 7.576958417892456,
+            "spheres": 7.011258385398171,
+            "temporal": 1.2601665996015072
+          }
+        },
+        "held": {
+          "dlss": {
+            "mae": 2.942421817779541,
+            "spheres": 7.118790340423584,
+            "temporal": 0.18380902707576752
+          },
+          "orthographic": {
+            "mae": 2.887727212905884,
+            "spheres": 7.122887134552002,
+            "temporal": 0.1493053287267685
+          }
+        },
+        "shake": {
+          "dlss": {
+            "mae": 2.8459423542022706
+          },
+          "orthographic": {
+            "mae": 2.991460943222046
+          }
+        },
+        "jolt": {
+          "dlss": {
+            "mae": 2.9303192138671874,
+            "temporal": 4.444921493530273
+          },
+          "orthographic": {
+            "mae": 3.124016809463501,
+            "temporal": 4.857306003570557
+          }
+        },
+        "stop": {
+          "dlss": {
+            "mae": 2.7614763259887694,
+            "spheres": 6.738411808013916,
+            "temporal": 0.2757636606693268
+          },
+          "orthographic": {
+            "mae": 2.798437166213989,
+            "spheres": 6.832998943328858,
+            "temporal": 0.36588379740715027
+          }
+        },
+        "object": {
+          "dlss": {
+            "cover": 7.7414528131484985,
+            "mae": 2.7729265689849854,
+            "reveal": 4.996698498725891,
+            "temporal": 0.26499272137880325
+          },
+          "orthographic": {
+            "cover": 9.536451697349548,
+            "mae": 2.660683035850525,
+            "reveal": 7.576958417892456,
+            "temporal": 0.24453125521540642
+          }
+        },
+        "combined": {
+          "dlss": {
+            "mae": 3.0050144592920938
+          },
+          "orthographic": {
+            "mae": 3.7390554348627725
+          }
+        },
+        "shutter": {
+          "dlss": {
+            "mae": 2.36297345161438
+          },
+          "orthographic": {
+            "mae": 2.9270699977874757
+          }
+        },
+        "fire": {
+          "dlss": {
+            "hearth": 0.7514187097549438,
+            "mae": 0.17112911811896733,
+            "temporal": 0.07058863341808319
+          },
+          "orthographic": {
+            "hearth": 0.9858510153634208,
+            "mae": 0.19322058345590318,
+            "temporal": 0.07663407176733017
+          }
+        },
+        "restore": {
+          "dlss": {
+            "mae": 3.001466989517212,
+            "temporal": 3.0664032697677612
+          },
+          "orthographic": {
+            "mae": 2.9857834577560425,
+            "temporal": 3.0872058868408203
+          }
+        },
+        "moving_edges": {
+          "dlss": {
+            "cover": 7.7414528131484985,
+            "mae": 2.7672285437583923,
+            "reveal": 4.996698498725891,
+            "temporal": 0.26499272137880325
+          },
+          "orthographic": {
+            "cover": 9.536451697349548,
+            "mae": 2.6655243635177612,
+            "reveal": 7.576958417892456,
+            "temporal": 0.24453125521540642
+          }
+        }
+      },
+      "frames": 55,
+      "studio": {
+        "series": "fused3-room",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-room",
+      "control_provenance": {
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983",
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "args": [
+          "out\\room_lab\\v5\\room.json",
+          "--route",
+          "out\\reconstruction\\room.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "10",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "2.3",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "0,4,16,40,58,59,63,74,88,101,119,120,123,127,135,146,150,151,154,158,179,181,197,198,209,210,233,234,248,249,266,273,286,300,318,344,359,364,380,390,412,443,450,451,454,466,480,503,539,540,541,544,548,570,599"
+        ]
+      }
+    },
+    "glass": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "mae": 1.1659680264336723,
+            "slab": 1.1558896728924342,
+            "temporal": 0.474654883146286
+          },
+          "orthographic": {
+            "mae": 1.4109388760157995,
+            "slab": 1.9651619025639124,
+            "temporal": 0.855144590139389
+          }
+        },
+        "motion": {
+          "dlss": {
+            "mae": 1.1695180137952168,
+            "slab": 1.0617192089557648,
+            "temporal": 0.474654883146286
+          },
+          "orthographic": {
+            "mae": 1.4524268706639607,
+            "slab": 2.00376025835673,
+            "temporal": 0.855144590139389
+          }
+        }
+      },
+      "frames": 7,
+      "studio": {
+        "series": "fused3-glass",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-glass",
+      "control_provenance": {
+        "args": [
+          "out\\holding\\look\\glassEdge486\\slab.json",
+          "--route",
+          "out\\reconstruction\\glass.json",
+          "--width",
+          "768",
+          "--height",
+          "432",
+          "--depth",
+          "10",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "0",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "19,20,21,22,23,24,25"
+        ],
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      }
+    },
+    "panels": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "dark_max": 0.0,
+            "mae": 2.908450424671173,
+            "temporal": 3.889248183795384
+          },
+          "orthographic": {
+            "dark_max": 0.0,
+            "mae": 2.8959464244544506,
+            "temporal": 3.782833103622709
+          }
+        },
+        "rapid": {
+          "dlss": {
+            "mae": 3.358390556441413,
+            "temporal": 4.395278771718343
+          },
+          "orthographic": {
+            "mae": 3.3543454011281333,
+            "temporal": 4.250932004716661
+          }
+        },
+        "off": {
+          "dlss": {
+            "dark_max": 0.0,
+            "mae": 0.0,
+            "temporal": 2.944681723912557
+          },
+          "orthographic": {
+            "dark_max": 0.0,
+            "mae": 0.0,
+            "temporal": 2.9334025382995605
+          }
+        },
+        "relit": {
+          "dlss": {
+            "mae": 3.381097396214803,
+            "temporal": 3.381097396214803
+          },
+          "orthographic": {
+            "mae": 3.3665924866994223,
+            "temporal": 3.3665924866994223
+          }
+        }
+      },
+      "frames": 32,
+      "studio": {
+        "series": "fused3-panels",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-panels",
+      "control_provenance": {
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983",
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "args": [
+          "out\\room_lab\\v5\\room.json",
+          "--route",
+          "out\\reconstruction\\panels.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "10",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "2.3",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "29,30,59,60,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,143"
+        ]
+      }
+    },
+    "embers": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "dark_max": 0.0,
+            "hearth": 2.262840151786804,
+            "mae": 0.8424298107624054,
+            "temporal": 1.044421782096227
+          },
+          "orthographic": {
+            "dark_max": 0.0,
+            "hearth": 2.2036648988723755,
+            "mae": 0.826058429479599,
+            "temporal": 1.008042812347412
+          }
+        },
+        "off": {
+          "dlss": {
+            "dark_max": 0.0,
+            "hearth": 0.0,
+            "mae": 0.0,
+            "temporal": 0.9194761216640472
+          },
+          "orthographic": {
+            "dark_max": 0.0,
+            "hearth": 0.0,
+            "mae": 0.0,
+            "temporal": 0.8999210000038147
+          }
+        },
+        "relit": {
+          "dlss": {
+            "hearth": 3.992798924446106,
+            "mae": 1.5446112155914307,
+            "temporal": 1.5446112155914307
+          },
+          "orthographic": {
+            "hearth": 3.8381597995758057,
+            "mae": 1.4933662414550781,
+            "temporal": 1.4933662414550781
+          }
+        },
+        "second": {
+          "dlss": {
+            "hearth": 3.3548771142959595,
+            "mae": 1.3007140755653381,
+            "temporal": 0.6691780090332031
+          },
+          "orthographic": {
+            "hearth": 3.347891688346863,
+            "mae": 1.2987304329872131,
+            "temporal": 0.6308411955833435
+          }
+        },
+        "held": {
+          "dlss": {
+            "hearth": 2.6443498134613037,
+            "mae": 0.9112158417701721
+          },
+          "orthographic": {
+            "hearth": 2.5548486709594727,
+            "mae": 0.8921303153038025
+          }
+        }
+      },
+      "frames": 10,
+      "studio": {
+        "series": "fused3-embers",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-embers",
+      "control_provenance": {
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983",
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "args": [
+          "out\\room_lab\\v5\\room.json",
+          "--route",
+          "out\\reconstruction\\embers.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "10",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "8.7",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "149,150,152,153,154,167,168,169,170,198"
+        ]
+      }
+    },
+    "thorn": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "mae": 5.374237418174744,
+            "temporal": 0.8712273240089417,
+            "wind_crop": 5.542766094207764
+          },
+          "orthographic": {
+            "mae": 5.792241096496582,
+            "temporal": 1.0777739882469177,
+            "wind_crop": 7.493841886520386
+          }
+        }
+      },
+      "frames": 4,
+      "studio": {
+        "series": "fused3-thorn",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-thorn",
+      "control_provenance": {
+        "args": [
+          "out/holding_world/village30.json",
+          "--route",
+          "out\\reconstruction\\thorn.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "8",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "0.95",
+          "--leaf-normals",
+          "surface",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "55,56,201,202"
+        ],
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      }
+    },
+    "oak": {
+      "summary": {
+        "all": {
+          "dlss": {
+            "mae": 4.468684196472168,
+            "temporal": 2.3896069526672363,
+            "wind_crop": 7.556920289993286
+          },
+          "orthographic": {
+            "mae": 5.372722506523132,
+            "temporal": 2.8426657915115356,
+            "wind_crop": 10.55807113647461
+          }
+        }
+      },
+      "frames": 4,
+      "studio": {
+        "series": "fused3-oak",
+        "binary": "FA963BE582E87497D246D56C32F7C510D4ABE97D1F04EC99AF971B8A33C80876",
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983"
+      },
+      "control": "second-oak",
+      "control_provenance": {
+        "runtime": "3975567B8943C53ACCE397F2B72380092F84F162D00B0D2C7D08A1025C563983",
+        "binary": "0F909FFA5711324DEC4EE46E242992D4254D52DBCFF430E0B6F393956BD3C6DA",
+        "validation": false,
+        "args": [
+          "out/holding_world/grove15000.json",
+          "--route",
+          "out\\reconstruction\\oak.json",
+          "--width",
+          "1600",
+          "--height",
+          "900",
+          "--depth",
+          "8",
+          "--nee",
+          "2",
+          "--bounce-nee",
+          "1",
+          "--filmic",
+          "--exposure",
+          "0.95",
+          "--leaf-normals",
+          "surface",
+          "--temporal",
+          "--dlss",
+          "quality",
+          "--seed",
+          "1",
+          "--record",
+          "movie",
+          "--keyframes",
+          "161,162,175,176"
+        ]
+      }
+    }
+  }
+}
