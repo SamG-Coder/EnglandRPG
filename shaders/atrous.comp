@@ -84,7 +84,7 @@ void storeSignal(uint i, Signal s, float age){
             }
         }
         uint tag=hitInfo[i].z;
-        if(!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u)
+        if(!passthrough(tag) && (tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u)
             result=barkFilter(i,s);
         // A long stationary inspection converges back to the raw running
         // mean. Independent moving-frame captures never enter that branch.
@@ -127,7 +127,7 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
         vec4 q=guide[j];
         if(abs(q.w-surface.w)>radius) continue;
         // Keep the normalized tree return in its own material group.
-        if(objects[(id&65535u)-1u].flags.x!=objects[(tag&65535u)-1u].flags.x)continue;
+        if(objects[objectNumber(id)-1u].flags.x!=objects[objectNumber(tag)-1u].flags.x)continue;
         vec3 delta=point-q.w*worldRay(vec2(at));
         float h=dot(delta,q.xyz);
         float d=dot(delta,delta);
@@ -149,7 +149,7 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
 // every tap still has to match the receiver and its surface guide.
 float freshSurface(ivec2 p,uint i,uint tag,vec4 g,float age,vec2 material) {
     if(waveletLevel==0u || age>=5. || (tag&(GLASS|LEAF|RIGID))!=0u ||
-       reflection[i].w!=0u || objects[(tag&65535u)-1u].flags.x!=0u)return 0.;
+       reflection[i].w!=0u || objects[objectNumber(tag)-1u].flags.x!=0u)return 0.;
     float fresh=(1.-smoothstep(1.,5.,age))*smoothstep(.24,.37,material.x)*
                 (1.-smoothstep(.05,.10,material.y));
     if(fresh<=0. || records[i].direct.w>=9.)return fresh;
@@ -182,12 +182,21 @@ void main() {
     vec2 material=unpackHalf2x16(key.w);
     float stepSize=float(1u<<waveletLevel);
     float dense=smoothstep(1.,10.,frame.proposal.w);
+    // At the first scale a noisy sample is not yet a reliable edge.
+    // On a reprojected rigid surface, gradually trust the converged
+    // direct estimate so a bright facing patch cannot bleed into its rim.
+    float edgeTrust=waveletLevel>0u?1.:
+                    ((key.z&RIGID)!=0u?smoothstep(2.,5.,records[i].direct.z):0.);
     bool leaf=(key.z&LEAF)!=0u;
-    bool bark=!leaf && objects[(key.z&65535u)-1u].flags.x!=0u;
-    // A newly visible indoor wall may have only one or two returns through
-    // a narrow opening. Spread the same tap budget over a wider patch of
-    // that receiver until the history has enough independent measurements.
-    bool room=frame.climate.z>1. && !leaf && !glass && !bark &&
+    bool bark=!leaf && objects[objectNumber(key.z)-1u].flags.x!=0u;
+    // An indoor wall can have very few returns through a narrow opening.
+    // Also gather broadly on matte surfaces in a panel-lit room. An
+    // isolated fragment must first have support on its own receiver.
+    bool mattePanel=frame.view.z<0. && frame.daylight.w==0. &&
+                    material.y<.01 && records[i].direct.w>=5.;
+    bool roughShade=frame.view.z<0. && frame.daylight.w>0. && frame.climate.z<.01 &&
+                    (key.z&RIGID)==0u && center.direct.x<.01;
+    bool room=(frame.climate.z>1. || mattePanel || roughShade) && !leaf && !glass && !bark &&
               material.x>.42 && material.y<.1 && reflection[i].w==0u;
     if(room && waveletLevel>0u)stepSize=waveletLevel==1u?3.:9.;
     float fresh=freshSurface(ivec2(pixel),i,key.z,g,age,material);
@@ -258,7 +267,11 @@ void main() {
             // Interleave low-energy sky and fire returns on the same
             // receiver. Keep material, depth and direct-shadow tests.
             exponent*=mix(vec2(1.),vec2(.28,.47),smoothstep(.5,2.,frame.climate.z));
-            if(room)dw.x-=10.*(1.-nd);
+        }
+        if(room) {
+            dw.x-=10.*(1.-nd);
+            if(mattePanel)exponent.x*=.16;
+            if(roughShade)exponent.x*=.25;
         }
         if(glass && waveletLevel==0u) {
             // The refracted image changes very rapidly at a curved grazing
@@ -276,7 +289,7 @@ void main() {
         float sigmaX=sqrt(max(0.,center.direct.y+sampleJ.direct.y));
         float dx=abs(sampleJ.direct.x-center.direct.x);
         float ax=weight[abs(x)]*weight[abs(y)]*
-            exp(-(waveletLevel==0u?0.:dx/(.025*center.direct.x+.001+3.*sigmaX)) - dw.x - 36.*(1.-nd));
+            exp(-edgeTrust*dx/(.025*center.direct.x+.001+3.*sigmaX) - dw.x - 36.*(1.-nd));
         if(waveletLevel==1u)ax*=mix(1.-.86*dense,1.,fresh);
         if(waveletLevel==2u)ax*=mix((frame.proposal.w>1.?.15:.6)*(1.-.99*dense),.6,fresh);
         // Direct sun and its contact shadows already have support at

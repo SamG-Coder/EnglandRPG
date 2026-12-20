@@ -34,7 +34,7 @@ pub(super) fn compare(r: &mut Renderer, scene: &Scene, mut pose: Pose) -> Result
     let mut visible = 0usize;
     let mut moving = 0usize;
     for hit in tags {
-        let id = (hit.z & 65535) as usize;
+        let id = super::object_number(hit.z) as usize;
         if id > first && gust[id - 1].current != bind[id - 1].current {
             visible += 1;
             // Jitter can account for at most one pixel per component.

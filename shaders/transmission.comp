@@ -14,7 +14,7 @@ void main() {
     vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
     vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
     uvec4 first=reflection[i];
-    Hit h=Hit(guide[i].w,int(first.x),int(hitInfo[i].z&65535u)-1,bary(uintBitsToFloat(first.yz)));
+    Hit h=Hit(guide[i].w,int(first.x),int(objectNumber(hitInfo[i].z))-1,bary(uintBitsToFloat(first.yz)));
     if(isPond(verts[corner(h.tri,0)])) {
         // The open water already traced both weighted directions. Preserve
         // their combined energy in one history and filter the moving image.

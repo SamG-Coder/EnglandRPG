@@ -45,7 +45,7 @@ vec3 displayRadiance(uint i, uvec2 xy) {
         if(guide[i].w>18. && (hitInfo[i].z&LAMP)==0u)
             display=airlight(display,d,guide[i].w);
         if(frame.climate.y<=0.)return display;
-        uint tag=hitInfo[i].z&65535u;
+        uint tag=objectNumber(hitInfo[i].z);
         if(tag!=0u) {
             uint kind=objects[tag-1u].flags.w>>1u;
             if(kind!=0u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind);

@@ -150,7 +150,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
             blank=dot(mix(n,ng,smoothstep(.48,.67,roughness)),ray)>=0.;
         }
     }
-    if((hitInfo[i].z&65535u)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
+    if(objectNumber(hitInfo[i].z)==id && abs(guide[i].w-h.t)<(plant?.002:.012)*h.t
         && (!smoothSurface || (dot(guide[i].xyz,n)>(plant?.85:.94) && distance(primaryChart(i),uv)<.06)))
         return wood?woodProbe(h,ray,a,i):donor(h,a,i,ray,sampleID,checkCoat,blank);
     // Select by part, depth and subpixel position. Expand the search
@@ -164,7 +164,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
             if(r==3 && max(abs(x),abs(y))<2)continue;
             ivec2 p=ivec2(xy)+ivec2(x,y);
             int at=localCenter()+14*y+x;
-            if((localHit[at].x&65535u)!=id)continue;
+            if(objectNumber(localHit[at].x)!=id)continue;
             uint j=indexOf(uvec2(p));
             vec2 d=vec2(x,y)+frame.jitter.xy-sub;
             float dz=(localGuide[at].w-h.t)/h.t;
@@ -214,7 +214,7 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
         unsupported=h;
         view=ray;
     }
-    if((crease || contact==id) && !wood && !plant && a.tex.z!=-2. && (hitInfo[i].z&65535u)==id &&
+    if((crease || contact==id) && !wood && !plant && a.tex.z!=-2. && objectNumber(hitInfo[i].z)==id &&
         abs(guide[i].w-h.t)<.012*h.t && dot(guide[i].xyz,n)>.25)
         return pong[i].specular.rgb;
     if(reuse>0.)return shadeBlade(h,a,other,reuse);
@@ -245,7 +245,7 @@ uint prefixAt(uint start,int stride,ivec2 p) {
     return texels[start+uint(p.y*stride+p.x)];
 }
 bool closedSheet(uvec2 xy,uint i,uint tag,float depth) {
-    uint id=(tag&65535u)-1u;
+    uint id=objectNumber(tag)-1u;
     uint table=objects[id].flags.y;
     if(table==0u)return false;
     int tri=int(reflection[i].x);
@@ -310,7 +310,7 @@ void main() {
     contact=0u;
     vec2 surface=unpackHalf2x16(hitInfo[i].w);
     bool matte=tag!=0u && (tag&(LEAF|LAMP|RIGID|GLASS))==0u && surface.x>.35 &&
-        surface.y<.05 && objects[(tag&65535u)-1u].flags.x==0u;
+        surface.y<.05 && objects[objectNumber(tag)-1u].flags.x==0u;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         if(x==0 && y==0)continue;
         ivec2 p=ivec2(xy)+ivec2(x,y);
@@ -325,7 +325,7 @@ void main() {
             vec4 q=localGuide[at];
             if(depth>q.w && depth-q.w<.012*depth && dot(guide[i].xyz,q.xyz)<.85) {
                 vec3 delta=q.w*probeRay(uvec2(p),frame.jitter.xy)-depth*probeRay(xy,frame.jitter.xy);
-                if(dot(guide[i].xyz,delta)>.0002)contact=tag&65535u;
+                if(dot(guide[i].xyz,delta)>.0002)contact=objectNumber(tag);
             }
         }
         if(tag==neighbor && tag!=0u && (tag&(GLASS|LEAF|LAMP))==0u) {
@@ -358,7 +358,7 @@ void main() {
             ivec2 p=ivec2(xy)+ivec2(x,y);
             vec3 delta=q.w*probeRay(uvec2(p),frame.jitter.xy)-depth*probeRay(xy,frame.jitter.xy);
             if(dot(guide[i].xyz,delta)>.0002) {
-                contact=tag&65535u;
+                contact=objectNumber(tag);
                 edge=true;
             }
         }
@@ -371,13 +371,13 @@ void main() {
     vec3 result=center.rgb;
     bool leaf=(nearby&LEAF)!=0u;
     bool lamp=(nearby&LAMP)!=0u;
-    bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    bool bark=!passthrough(tag) && (tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
     if(leaf || lamp)contact=0u;
     crease=crease && !bark && !leaf;
     // The panel clips the rounded edge over several shallow turns.
     // The primary normal alone cannot decide which side of this
     // pixel is in shadow. Trace light at the actual subpixel hits.
-    if(horizon)contact=tag&65535u;
+    if(horizon)contact=objectNumber(tag);
     float woodPitch=depth*2.*length(frame.right.xyz)/float(frame.film.x);
     bool coarse=bark && woodPitch>.0012;
     float lampDistance=1.e20;

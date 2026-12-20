@@ -25,6 +25,25 @@ mod ground_test;
 #[cfg(test)]
 mod hearth_test;
 mod history;
+
+/// Match the film tag in frame.glsl, including placements beyond 65,535.
+#[cfg(test)]
+fn object_number(tag: u32) -> u32 {
+    (tag & 0xffff) | ((tag >> 4) & 0x0fff_0000)
+}
+
+#[test]
+fn placement_tags_keep_flags_clear_across_the_sixteen_bit_boundary() {
+    for index in [1_u32, 65535, 65536, 65537, 88900, 524288] {
+        let tag = (index & 0xffff) | ((index & 0x0fff_0000) << 4);
+        assert_eq!(tag & 0xf_0000, 0);
+        assert_ne!(tag, 0);
+        for flags in 0..16 {
+            assert_eq!(object_number(tag | (flags << 16)), index);
+        }
+    }
+}
+
 mod power;
 mod presentation_check;
 mod sky;
@@ -74,6 +93,7 @@ struct Frame {
     windows: [Vec4; crate::site::WINDOW_WORDS],
     legend: UVec4,
     weather: Vec4,
+    fill: [Vec4; 4],
 }
 
 #[repr(C)]
@@ -179,25 +199,30 @@ impl Programs {
     // The reconstruction backend and the geometry class are fixed for
     // this renderer, including across resize. Do not compile a traversal
     // program whose dispatch is unreachable in this configuration.
-    fn needed(i: usize, mode: crate::dlss::Mode, has_glass: bool, outdoor: bool) -> bool {
+    fn needed(
+        i: usize,
+        mode: crate::dlss::Mode,
+        has_glass: bool,
+        outdoor: bool,
+        has_fire: bool,
+    ) -> bool {
         let reference = mode == crate::dlss::Mode::Reference;
         match i {
             1 | 4 => reference,         // native resolve and edge samples
             5 => has_glass,             // transmission
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && has_glass,
-            11..=18 => outdoor, // hearth, weather and meadow
-            _ => true,          // includes replay counters
+            11..=13 => has_fire, // a hearth can be lit in a studio too
+            14..=18 => outdoor,  // weather and meadow
+            _ => true,           // includes replay counters
         }
     }
 
-    fn new(
-        g: &Rc<Gpu>,
-        settings: Settings,
-        has_glass: bool,
-        free_canopy: bool,
-        field_edges: bool,
-    ) -> Result<Self> {
+    fn new(g: &Rc<Gpu>, settings: Settings, has_glass: bool, scene: &Scene) -> Result<Self> {
+        let has_fill = scene.fill.is_some();
+        let field_edges = scene.site.is_some();
+        let has_fire = !scene.hearths().is_empty();
+        let free_canopy = !scene.wind.is_empty() && scene.portal.is_none();
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -283,7 +308,7 @@ impl Programs {
             .iter()
             .enumerate()
             {
-                if !Self::needed(i, settings.dlss, has_glass, field_edges) {
+                if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire) {
                     continue;
                 }
                 let spv = read_spv(&mut Cursor::new(code))?;
@@ -292,7 +317,11 @@ impl Programs {
                     None,
                 )?;
                 let profile = match i {
-                    0 => u32::from(settings.temporal) | (u32::from(has_glass) << 1),
+                    0 => {
+                        u32::from(settings.temporal)
+                            | (u32::from(has_glass) << 1)
+                            | (u32::from(has_fill) << 2)
+                    }
                     3 => 0u32,
                     4 if field_edges => u32::MAX,
                     4 | 6 => u32::from(free_canopy),
@@ -586,9 +615,8 @@ impl Renderer {
                 filtered_maps: settings.temporal,
             },
         )?;
-        let free_canopy = !s.wind.is_empty() && s.portal.is_none();
         crate::load_mark("world uploaded");
-        let programs = Programs::new(g, settings, has_glass, free_canopy, field_edges)?;
+        let programs = Programs::new(g, settings, has_glass, s)?;
         let dlss = crate::dlss::Dlss::create(g, &mut q, programs.dsl, settings.dlss, [w, h])?;
         let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
         let pose = s.pose(Time::default())?;
@@ -602,7 +630,7 @@ impl Renderer {
                 flags: UVec4::new(
                     (p.kind == Kind::Foliage) as u32,
                     prefix,
-                    (p.first << 1) | (p.kind == Kind::Emitter) as u32,
+                    (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
                     (thermal_group(&p.name) << 1)
                         | matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32,
                 ),
@@ -632,7 +660,7 @@ impl Renderer {
         transforms.write(&objects)?;
         // Same dimensions as fire_grid.glsl. The field is in world space
         // and never resized with the window.
-        let count = s.site.as_ref().map_or(0, |v| v.fires.len()) as u64;
+        let count = s.hearths().len() as u64;
         let fire_field = Buffer::new(
             g,
             (count * FIRE_WORDS * 16).max(16),
@@ -670,11 +698,7 @@ impl Renderer {
             last_power: 0.,
             portal: s.portal,
             outdoor: s.site.is_some(),
-            fires: s
-                .site
-                .iter()
-                .flat_map(|site| site.fires.iter().copied().map(Vec4::from))
-                .collect(),
+            fires: s.hearths().iter().copied().map(Vec4::from).collect(),
             interiors: s
                 .site
                 .as_ref()
@@ -730,9 +754,11 @@ impl Renderer {
         if pose.camera != self.camera
             || self.pose.transforms != pose.transforms
             || self.pose.light != pose.light
+            || self.pose.fill != pose.fill
             || (self.dlss.is_none() && self.pose.gain != pose.gain)
             || self.pose.wind != pose.wind
             || self.pose.fire != pose.fire
+            || self.pose.fire_power != pose.fire_power
         {
             self.samples = 0;
         }
@@ -756,20 +782,28 @@ impl Renderer {
         let source = power::Scale::new(s.power, self.pose.gain, self.dlss.is_some());
         let mut light = self.pose.light;
         light[3] *= source.trace;
+        let mut fill = self.pose.fill.unwrap_or_default();
+        fill[3] *= source.trace;
         ensure!(
             !s.temporal || spp == 1,
             "temporal reconstruction requires 1 spp"
         );
         // The common switch is factored out of live transport. Changes to
         // the emitter itself must still update the history in source units.
-        let power = light[3].max_element();
+        let fire_scale = self.pose.fire_power * source.trace;
+        let power = self
+            .fires
+            .iter()
+            .fold(light[3].max(fill[3]).max_element(), |maximum, f| {
+                maximum.max(f.w * fire_scale)
+            });
         let ratio = if self.last_power > 0. {
             power / self.last_power
         } else {
             0.
         };
-        let delta = (light[0] - self.loaded.light[0]).length()
-            / (light[1].length() + light[2].length()).max(1e-4);
+        let travel = history::light_travel(self.camera.eye, &light, self.loaded.light[0]);
+        let delta = travel.diffuse;
         let object_change = history::travel(
             &self.moving_parts,
             &self.pose.transforms,
@@ -778,7 +812,11 @@ impl Renderer {
         // Mirror the slowest diffuse history in reproject.comp. After a
         // change this large there is no shared lighting history for SR to
         // extend, even if the shutter or emitter stayed outside the view.
-        let light_cut = 32. * delta + 1.5 * object_change >= 1.;
+        let switched = self.pose.fill.is_some()
+            && (self.pose.fill != self.loaded.fill || self.pose.light[3] != self.loaded.light[3]);
+        let light_cut = switched
+            || self.pose.fire_power != self.loaded.fire_power
+            || 32. * delta + 1.5 * object_change >= 1.;
         // A spatial ablation uses the same input, passes and thresholds as
         // the full filter but never gathers a previous observation.
         let spatial = s.debug_view == 2;
@@ -815,7 +853,7 @@ impl Renderer {
         let mut fires = [Vec4::ZERO; 8];
         for (f, &hearth) in fires.iter_mut().zip(&self.fires) {
             *f = hearth;
-            f.w *= source.trace;
+            f.w *= fire_scale;
         }
         let mut frame = Frame {
             camera: self.camera.vectors(w, h),
@@ -860,7 +898,8 @@ impl Renderer {
             fires,
             windows,
             legend: f.legend.rect,
-            weather: Vec4::new(self.pose.fire, 0., 0., 0.),
+            weather: Vec4::new(self.pose.fire, 0., travel.direct, 0.),
+            fill,
             daylight: Vec4::new(
                 self.world.ground_tail,
                 f.output[0] as f32,
@@ -1239,6 +1278,9 @@ impl Renderer {
         let source = power::Scale::new(self.settings.power, current.gain, self.dlss.is_some());
         light[3] *= source.trace;
         ensure!(frame.light == light, "{stage} wrong emitter");
+        let mut fill = current.fill.unwrap_or_default();
+        fill[3] *= source.trace;
+        ensure!(frame.fill == fill, "{stage} wrong fill emitter");
         ensure!(
             frame.view.x
                 == (self.settings.exposure + frame.climate.z).exp2()

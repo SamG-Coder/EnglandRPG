@@ -60,7 +60,7 @@ vec3 coatConnection(Hit h,vec3 p,Surface s,vec3 wo,vec2 xi,bool matteOnly) {
         f=evaluate(s,wo,wi,pdf,gloss);
         if(pdf<=0.)return vec3(0.);
     }
-    if(occluded(p,wi,r,h.tri))return vec3(0.);
+    if(occluded(p,wi,r,h))return vec3(0.);
     float scale=sine*derivative.x*derivative.y*hgt/(r*r*r);
     return f*frame.emission.rgb*scale;
 }
@@ -135,7 +135,7 @@ float probeGloss(Hit h,vec3 p,Surface s,vec3 wo,float co,Panel panel,vec3 normal
         if(cl<=0. || ci<=0. || dot(s.ng,wi)<=0.)continue;
         float r=height/cl;
         vec2 v=lightAxes(origin+r*wi);
-        if(r<=4.*EPS || any(greaterThan(abs(v),vec2(1.))) || occluded(p,wi,r,h.tri))continue;
+        if(r<=4.*EPS || any(greaterThan(abs(v),vec2(1.))) || occluded(p,wi,r,h))continue;
         float gi=smithG1(ci,s.alpha);
         float factor=s.spec*gi/max(gi+go-gi*go,1.e-15);
         if(s.sloped)factor*=coatMask(s,wo,wi);
@@ -203,7 +203,7 @@ vec3 directAt(Hit h,vec3 dir,vec2 shift) {
             float pl=float(N)*r*r*relative/(area*cosLight);
             f=matte+vec3(coat/(1.+sq(pv/max(pl,1.e-18))));
         }
-        if(!occluded(p,wi,r,h.tri))
+        if(!occluded(p,wi,r,h))
             sum+=f*(area*cosLight/(r*r*relative));
     }
     return sum*frame.emission.rgb/float(N);

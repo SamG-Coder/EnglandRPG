@@ -27,7 +27,7 @@ fn readback(r: &mut Renderer) -> Result<Vec<[u32; 4]>> {
 }
 
 fn positive_half(x: u32) -> f64 {
-    let raw = x & 0xffff;
+    let raw = super::object_number(x);
     assert!(raw < 0x7c00, "negative or non-finite channel");
     let e = raw >> 10;
     let f = (raw & 1023) as f64;

@@ -26,7 +26,7 @@ vec3 fragment(ivec2 xy,vec2 sub,Hit h,vec3 ray) {
     vec3 known=vec3(0.);
     if(glass)known=through(h,ray,key);
     uint i=indexOf(uvec2(xy));
-    if((hitInfo[i].z&65535u)==id && (!glass || uint(glossy[i].w)==key))
+    if(objectNumber(hitInfo[i].z)==id && (!glass || uint(glossy[i].w)==key))
         return known+residual(i,glass);
     float best=1.e9;
     uint pick=i;
@@ -34,7 +34,7 @@ vec3 fragment(ivec2 xy,vec2 sub,Hit h,vec3 ray) {
         ivec2 p=xy+ivec2(x,y);
         if(!inBounds(p))continue;
         uint j=indexOf(uvec2(p));
-        if((hitInfo[j].z&65535u)!=id)continue;
+        if(objectNumber(hitInfo[j].z)!=id)continue;
         vec2 d=vec2(x,y)+frame.jitter.xy-sub;
         float score=dot(d,d)+(glass && uint(glossy[j].w)!=key?20.:0.);
         if(score<best){best=score;pick=j;}

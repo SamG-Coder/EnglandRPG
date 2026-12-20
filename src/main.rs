@@ -43,9 +43,13 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|analysis|reference --temporal
+  --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
+  --mesh-stream DIR  load those pages in place of the source vertex/index file
+  --plantings FILE   append transforms for a site's existing TreeGen species
   --dlss quality    DLSS 4.5 Super Resolution, preset M (required for play)
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
+  --experiment  enable independent test controls in the viewer
   --filter --linear|--reinhard|--filmic --validate --smoke-frames N
   --smoke-pause  hidden pause, takeover and power checks with --play or --tour
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
@@ -56,18 +60,23 @@ Village views 1 lane, 2 cart, 3 dough, 4 oven, 5 churchyard, 6 nave, 7 pond,
 8 garden, 9 north house, 0 east house, F7 North Manor barn, F8 gate when present.
 X at the board to lift the trough or set it down at the oven. X at a gate leaf to swing or stop it.
 Space pause/resume, P follow camera, L emitter motion, G rigid motion, B wind, O power.
-Studio tour only. J jumps the light panel, K jumps the shutter. L and G resume their travel.
+Experiments use F6 for a shake and jolt, M for prop motion and N for fire.
+U and I toggle the two panels independently when present.
+J jumps the light panel, K jumps the shutter. L and G resume their travel.
 F final/raw/spatial, T history age/motion, V light components, [ ] exposure, Esc quit with cursor free.
 Camera input takes over the walk.";
 
 struct Options {
     path: PathBuf,
+    mesh_stream: Option<PathBuf>,
+    plantings: Option<PathBuf>,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
     time: motion::Time,
     sequence: replay::Sequence,
     animate: bool,
+    experiment: bool,
     walk: bool,
     tour: bool,
     output: Option<PathBuf>,
@@ -90,12 +99,15 @@ impl Options {
         let path = args.next().context(HELP)?.into();
         let mut s = Self {
             path,
+            mesh_stream: None,
+            plantings: None,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
             time: motion::Time::default(),
             sequence: replay::Sequence::default(),
             animate: false,
+            experiment: false,
             walk: false,
             tour: false,
             output: None,
@@ -140,6 +152,14 @@ impl Options {
             };
             match name.as_str() {
                 "--view" => view = true,
+                "--mesh-stream" => {
+                    ensure!(s.mesh_stream.is_none(), "repeated --mesh-stream");
+                    s.mesh_stream = Some(next()?.into());
+                }
+                "--plantings" => {
+                    ensure!(s.plantings.is_none(), "repeated --plantings");
+                    s.plantings = Some(next()?.into());
+                }
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -173,6 +193,7 @@ impl Options {
                 "--temporal" => s.settings.temporal = true,
                 "--dlss" => s.settings.dlss = dlss::Mode::parse(&next()?)?,
                 "--animate" => s.animate = true,
+                "--experiment" => s.experiment = true,
                 "--walk" | "--tour" => {
                     s.tour |= name == "--tour";
                     s.animate = true;
@@ -243,6 +264,10 @@ impl Options {
         }
         let sequence = s.sequence.output.is_some();
         let live = !sequence && s.output.is_none();
+        ensure!(
+            !s.experiment || (live && !s.tour),
+            "--experiment needs a live view without the fixed tour"
+        );
         if let Some(count) = s.review_live {
             ensure!(
                 live && (32..=10000).contains(&count)
@@ -492,6 +517,10 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
         return Vec::new();
     }
     let mut args = vec![site.to_string_lossy().into_owned()];
+    let plants = site.with_extension("plants.json");
+    if plants.is_file() {
+        args.extend(["--plantings".into(), plants.to_string_lossy().into_owned()]);
+    }
     args.extend(
         [
             "--view",
@@ -618,9 +647,18 @@ fn main() -> Result<()> {
         println!("{HELP}");
         return Ok(());
     }
+    if let [scene, action, directory] = args.as_slice()
+        && action == "--mesh-merge"
+    {
+        return Scene::pack_mesh(scene.as_ref(), directory.as_ref());
+    }
     let o = Options::parse(args.into_iter())?;
     load_mark("options");
-    let mut scene = Scene::load(&o.path)?;
+    let mut scene = match (o.mesh_stream.as_deref(), o.plantings.as_deref()) {
+        (None, None) => Scene::load(&o.path)?,
+        (Some(dir), None) => Scene::load_streamed(&o.path, dir)?,
+        (pages, Some(plants)) => Scene::load_planted(&o.path, pages, plants)?,
+    };
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }
@@ -649,6 +687,8 @@ mod tests {
             "v --dlss quality",
             "v --walk",
             "v --animate",
+            "v --view --experiment --animate",
+            "v --plantings vegetation.json --mesh-stream pages",
             "v --tour",
             "v --smoke-village d",
             "v --tour --smoke-pause",

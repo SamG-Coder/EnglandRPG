@@ -93,7 +93,7 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
 }
 
 #ifdef FIRE_CONNECTION
-void connectFire(vec3 p,int source,Surface s,vec3 wo,vec3 weight,vec3 share,
+void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
                  bool primaryHit,inout vec3 sum,inout vec3 highlights) {
     for(int i=0;i<int(frame.climate.y);i++) {
         vec4 fire=frame.fires[i];

@@ -5,7 +5,7 @@ param(
     [string] $TreeGen = 'D:\TreeGen',
     [string] $DlssSdk = $env:DLSS_SDK,
     [string] $DlssRuntime,
-    [ValidateSet('All','Village','Studies','Engine')]
+    [ValidateSet('All','Village','Studio','Studies','Engine')]
     [string] $BuildSet = 'All',
     [switch] $Offline,
     [switch] $Review
@@ -36,10 +36,11 @@ function Confirm-GameClosed([string] $destination) {
     }
 }
 
-function Install-VillageOutput([string] $folder, [string] $name, [string] $destination) {
+function Install-SceneOutput([string] $folder, [string] $name, [string] $destination, [string] $asName = $name) {
     $source = Get-Item -LiteralPath (Join-Path $folder $name)
-    $target = Join-Path $destination $name
-    if ($source.PSIsContainer -or $source.LinkType -or $source.DirectoryName -ne $folder -or
+    $target = Join-Path $destination $asName
+    if ($asName -ne [IO.Path]::GetFileName($asName) -or $source.PSIsContainer -or
+        $source.LinkType -or $source.DirectoryName -ne $folder -or
         $source.Length -eq 0 -or $source.Name -ne $name -or
         ((Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).LinkType)) {
         throw "Unexpected game output $name"
@@ -100,6 +101,18 @@ try {
         & $Blender tools/blender/grain_check.py $seated --seat-fruit
         if ($LASTEXITCODE) { throw 'Seated fruit verification failed' }
     }
+    if ($BuildSet -in 'All','Studio') {
+        $stage = Get-OutputFolder $out 'preparing-studio'
+        & $Blender tools/studio/room.py $stage
+        if ($LASTEXITCODE) { throw 'Lighting studio export failed' }
+        & $Blender tools/studio/verify_room.py (Join-Path $stage 'room.json') --full
+        if ($LASTEXITCODE) { throw 'Studio camera, light or shutter check failed' }
+        Confirm-GameClosed $exe
+        $studio = Get-OutputFolder $out 'studio'
+        foreach ($ext in 'blend','bin','maps','json') {
+            Install-SceneOutput $stage ("room.$ext") $studio
+        }
+    }
     if ($BuildSet -in 'All','Village') {
         $staging = Get-OutputFolder $out 'preparing'
         $treeStage = Get-OutputFolder $staging 'trees'
@@ -113,19 +126,25 @@ try {
         if ($audit.failures.Count -ne 0 -or $audit.groups -lt 1 -or $audit.trees -lt 1) {
             throw 'Missing or invalid assets in the village audit'
         }
+        $forest = Get-OutputFolder $staging 'plantings'
+        & $Blender tools/holding_forest.py $staging --output $forest
+        if ($LASTEXITCODE) { throw 'Woodland export failed' }
+        & $Blender tools/check_holding_forest.py $staging --scene (Join-Path $staging 'village.json') --draws $forest
+        if ($LASTEXITCODE) { throw 'Tree placement or terrain verification failed' }
         Confirm-GameClosed $exe
         $holding = Get-OutputFolder $out 'holding'
         $trees = Get-OutputFolder $holding 'trees'
         $species = Get-Content -LiteralPath (Join-Path $treeStage 'species.json') -Raw | ConvertFrom-Json
         foreach ($tree in $species.plants) {
             if ($tree.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid tree name' }
-            Install-VillageOutput $treeStage ($tree.id+'.treegen') $trees
+            Install-SceneOutput $treeStage ($tree.id+'.treegen') $trees
         }
         foreach ($name in 'TreeGen-LICENSE.txt','species.json') {
-            Install-VillageOutput $treeStage $name $trees
+            Install-SceneOutput $treeStage $name $trees
         }
+        Install-SceneOutput $forest 'forest15000.json' $holding 'village.plants.json'
         foreach ($ext in 'bin','maps','surfaces.json','audit.json','json') {
-            Install-VillageOutput $staging ("village.$ext") $holding
+            Install-SceneOutput $staging ("village.$ext") $holding
         }
     }
     if ($DlssRuntime) {
@@ -144,6 +163,9 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $build 'release\englandrpg.exe') -Destination $exe
     Write-Output "Prepared $exe"
+    if (Test-Path -LiteralPath (Join-Path $out 'studio\room.json')) {
+        Write-Output 'Run Studio.cmd from the project folder to experiment with motion and lighting.'
+    }
     if (Test-Path -LiteralPath (Join-Path $out 'holding\village.json')) {
         Write-Output 'Run the executable to walk the village. F1 shows the controls.'
     }

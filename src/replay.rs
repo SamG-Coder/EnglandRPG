@@ -69,6 +69,12 @@ pub struct Step {
     pub fov: Option<f32>,
     #[serde(default)]
     pub gain: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lamps: Option<[f32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prop: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fire_power: Option<f32>,
     #[serde(default)]
     pub cut: bool,
 }
@@ -81,6 +87,9 @@ impl Step {
             aim: None,
             fov: None,
             gain: None,
+            lamps: None,
+            prop: None,
+            fire_power: None,
             cut: false,
         }
     }
@@ -89,7 +98,14 @@ impl Step {
         scene: &crate::motion::Rig<P>,
         override_camera: Option<Camera>,
     ) -> Result<crate::motion::Pose> {
-        let mut pose = scene.pose(self.time)?;
+        let mut pose = scene.pose_with_prop(self.time, self.prop.unwrap_or_default())?;
+        if let Some(factor) = self.fire_power {
+            ensure!(
+                scene.has_fires && (0.0..=16.).contains(&factor),
+                "invalid hearth control"
+            );
+            pose.fire_power = factor;
+        }
         if let Some(c) = override_camera {
             pose.camera = c;
         }
@@ -102,6 +118,9 @@ impl Step {
         if let Some(factor) = self.gain {
             ensure!((0.0..=10000.).contains(&factor), "invalid gain");
             pose.gain = factor;
+        }
+        if let Some([key, fill]) = self.lamps {
+            pose.scale_lamps(key, fill)?;
         }
         Ok(pose)
     }
@@ -213,6 +232,10 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         let mut light = pose.light;
         light[3] *= pose.gain;
         let light = light.map(|v| v.to_array());
+        let fill = pose.fill.map(|mut panel| {
+            panel[3] *= pose.gain;
+            panel.map(|v| v.to_array())
+        });
         r.set_pose(pose);
         // Do not let the raw mean absorb a second frame, even on a hold.
         r.samples = 0;
@@ -290,6 +313,9 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         }
         let mut frame =
             json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates});
+        if let Some(fill) = fill {
+            frame["fill"] = json!(fill);
+        }
         if let Some(profile) = r.filter_ms {
             frame["filter_ms"] = json!(profile);
         }
@@ -322,6 +348,8 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         "parts":rig.parts.iter().map(|p|&p.name).collect::<Vec<_>>(),
         "frames":frames
     });
+    report["plantings"] = json!(o.plantings);
+    report["mesh_stream"] = json!(o.mesh_stream);
     report["curve"] = json!(o.settings.curve);
     report["reinhard"] = json!(o.settings.curve == crate::renderer::Curve::Reinhard);
     // The camera sampler and the tree continuation budget are distinct.

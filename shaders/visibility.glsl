@@ -72,35 +72,36 @@ int triangleBase(int custom,int instance) {
     if(custom!=0xffffff)return custom;
     return int(objects[instance].flags.z>>1u);
 }
-bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,int skip,out Hit hit){
+// Different placements share a BLAS and therefore the same triangle IDs.
+ivec2 hitKey(Hit hit) { return ivec2(hit.objectID,hit.tri); }
+bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit hit){
     if(shadow)rays.y++;else rays.x++;
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
-    if(skip>=0)flags|=gl_RayFlagsNoOpaqueEXT;
+    if(skip.x>=0)flags|=gl_RayFlagsNoOpaqueEXT;
     rayQueryInitializeEXT(q,world,flags,0xff,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
-            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),
-                                 rayQueryGetIntersectionInstanceIdEXT(q,false))+
+            int instance=rayQueryGetIntersectionInstanceIdEXT(q,false);
+            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),instance)+
                     rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
             vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(tri!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
+            if(ivec2(instance,tri)!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
-    hit.tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),
-                         rayQueryGetIntersectionInstanceIdEXT(q,true))+
+    hit.objectID=rayQueryGetIntersectionInstanceIdEXT(q,true);
+    hit.tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),hit.objectID)+
             rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
     if(!shadow){
         hit.t=rayQueryGetIntersectionTEXT(q,true);
-        hit.objectID=rayQueryGetIntersectionInstanceIdEXT(q,true);
         hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
     }
     return true;
 }
 
 bool traceFrom(vec3 o,vec3 d,float nearT,float farT,bool shadow,out Hit hit) {
-    return query(o,d,nearT,farT,shadow,-1,hit);
+    return query(o,d,nearT,farT,shadow,ivec2(-1),hit);
 }
 
 bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
@@ -110,15 +111,15 @@ bool trace(vec3 o,vec3 d,float farT,bool shadow,out Hit hit){
 // After rounding, long triangles can block light leaving their own
 // surface. If and only if the source primitive won, re-test the entire
 // segment with all candidates visible to the shader. Omit only that exact
-// triangle. Every other occluder, including a close neighbour, still counts.
-bool occluded(vec3 p,vec3 wi,float r,int source) {
+// instance and triangle pair. Every other occluder still counts.
+bool occluded(vec3 p,vec3 wi,float r,Hit source) {
     Hit blocker;
     // At the outdoor emitter, one float step can be larger than the
     // entire room-scale endpoint offset. Leave the final few steps clear.
     float end=r-max(2.*EPS,frame.daylight.w>0.?r*1.e-6:0.);
     if(!trace(p,wi,end,true,blocker))return false;
-    if(blocker.tri!=source)return true;
-    return query(p,wi,EPS,end,true,source,blocker);
+    if(hitKey(blocker)!=hitKey(source))return true;
+    return query(p,wi,EPS,end,true,hitKey(source),blocker);
 }
 
 // Only the preview uses the spare albedo channel as a chart guide.

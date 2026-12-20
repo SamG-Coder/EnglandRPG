@@ -11,10 +11,13 @@ fn allocate_all_reachable_passes() {
     for outdoor in [true, false] {
         for glass in [true, false] {
             for mode in [Mode::Quality, Mode::Reference] {
-                let has = |index| Programs::needed(index, mode, glass, outdoor);
+                let has = |index| Programs::needed(index, mode, glass, outdoor, false);
                 assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
                 assert_eq!(has(5), glass);
-                assert!((11..=18).all(|i| has(i) == outdoor));
+                assert!(
+                    (11..=13).all(|i| !has(i) && Programs::needed(i, mode, glass, outdoor, true))
+                );
+                assert!((14..=18).all(|i| has(i) == outdoor));
                 if mode == Mode::Quality {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
                 } else {

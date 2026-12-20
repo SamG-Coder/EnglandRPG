@@ -5,11 +5,39 @@ use crate::{
     motion::Kind,
     scene::{Camera, Scene},
 };
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 
 pub(super) struct Receiver {
     index: usize,
     corners: [Vec3; 8],
+    opening: Option<Opening>,
+}
+
+/// A narrow source can be eclipsed by a few centimetres of movement
+/// across an opening. Only an object near the opening accelerates the
+/// room-wide response. Tabletop props keep their local motion history.
+#[derive(Clone, Copy)]
+struct Opening {
+    center: Vec3,
+    normal: Vec3,
+    thickness: f32,
+    radius: f32,
+    sensitivity: f32,
+}
+
+impl Opening {
+    fn from_scene(scene: &Scene) -> Option<Self> {
+        let p = scene.portal?;
+        let u = scene.light[1].truncate();
+        let v = scene.light[2].truncate();
+        Some(Self {
+            center: p.center.into(),
+            normal: u.cross(v).normalize(),
+            thickness: 0.5 * p.thickness + 0.08,
+            radius: p.half_size[0].hypot(p.half_size[1]),
+            sensitivity: (0.12 / u.length().min(v.length())).clamp(1., 12.),
+        })
+    }
 }
 
 impl Receiver {
@@ -21,7 +49,11 @@ impl Receiver {
                 if i & 4 == 0 { lo.z } else { hi.z },
             )
         });
-        Self { index, corners }
+        Self {
+            index,
+            corners,
+            opening: None,
+        }
     }
 
     pub(super) fn moving_parts(scene: &Scene) -> Vec<Self> {
@@ -39,31 +71,75 @@ impl Receiver {
                     lo = lo.min(p);
                     hi = hi.max(p);
                 }
-                Self::new(i, lo, hi)
+                Self {
+                    opening: Opening::from_scene(scene),
+                    ..Self::new(i, lo, hi)
+                }
             })
             .collect()
     }
 
-    fn distance_squared(&self, a: Mat4, b: Mat4) -> f32 {
+    fn weighted_travel_squared(&self, a: Mat4, b: Mat4) -> f32 {
         if a == b {
             return 0.;
         }
         // The norm of an affine difference is convex. Its maximum over
         // the box occurs at a corner, including on a rotating door.
         let delta = a - b;
-        self.corners
+        let travel = self
+            .corners
             .iter()
             .map(|p| (delta * p.extend(1.)).truncate().length_squared())
-            .fold(0., f32::max)
+            .fold(0., f32::max);
+        if let Some(p) = self.opening
+            && p.sensitivity > 1.
+        {
+            let mut lo = f32::INFINITY;
+            let mut hi = -lo;
+            let mid = (self.corners[0] + self.corners[7]) * 0.5;
+            let radius = mid.distance(self.corners[0]);
+            for transform in [a, b] {
+                if transform.transform_point3(mid).distance(p.center) > p.radius + radius {
+                    continue;
+                }
+                for point in self.corners {
+                    let h = p.normal.dot(transform.transform_point3(point) - p.center);
+                    lo = lo.min(h);
+                    hi = hi.max(h);
+                }
+            }
+            if lo <= p.thickness && hi >= -p.thickness {
+                return travel * p.sensitivity.powi(2);
+            }
+        }
+        travel
     }
 }
 
 pub(super) fn travel(parts: &[Receiver], current: &[Mat4], previous: &[Mat4]) -> f32 {
     parts
         .iter()
-        .map(|p| p.distance_squared(current[p.index], previous[p.index]))
+        .map(|p| p.weighted_travel_squared(current[p.index], previous[p.index]))
         .fold(0., f32::max)
         .sqrt()
+}
+
+pub(super) struct LightTravel {
+    pub diffuse: f32,
+    pub direct: f32,
+}
+
+/// Contact shadows move across the projected source width. The incident
+/// field after another bounce varies on the scale of the lit room. A
+/// narrow moving strip should not cause a full SR cut on every frame.
+pub(super) fn light_travel(eye: Vec3, panel: &[Vec4; 4], previous: Vec4) -> LightTravel {
+    let displacement = panel[0].distance(previous);
+    let size = (panel[1].length() + panel[2].length()).max(1e-4);
+    let room = (0.5 * eye.distance(panel[0].truncate())).min(3.);
+    LightTravel {
+        diffuse: displacement / size.max(room),
+        direct: displacement / size,
+    }
 }
 
 pub(super) fn continuous(a: Camera, b: Camera) -> bool {
@@ -79,6 +155,42 @@ pub(super) fn continuous(a: Camera, b: Camera) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aperture_response_follows_the_occluder_not_the_room_origin() {
+        let center = Vec3::new(132., -149., 7.);
+        let offset = Vec3::new(0.3, 0.025, 0.4);
+        let mut part = Receiver::new(0, center - offset, center + offset);
+        part.opening = Some(Opening {
+            center,
+            normal: Vec3::Y,
+            thickness: 0.09,
+            radius: 0.63,
+            sensitivity: 5.,
+        });
+        for (location, weight) in [(Vec3::ZERO, 5.), (Vec3::Y * 0.3, 1.), (Vec3::X * 2., 1.)] {
+            let a = Mat4::from_translation(location);
+            let b = Mat4::from_translation(location + Vec3::X * 0.03);
+            let cost = part.weighted_travel_squared(a, b).sqrt();
+            assert!((cost - 0.03 * weight).abs() < 1e-5);
+            assert_eq!(part.weighted_travel_squared(a, a), 0.);
+            assert_eq!(
+                part.weighted_travel_squared(a, b),
+                part.weighted_travel_squared(b, a)
+            );
+        }
+    }
+
+    #[test]
+    fn small_light_sweep_refreshes_shadows_but_a_jump_cuts_both_histories() {
+        let lamp = [Vec4::Y * 4., Vec4::X * 0.018, Vec4::Z * 0.155, Vec4::ONE];
+        let step = light_travel(Vec3::ZERO, &lamp, lamp[0] - Vec4::X * 0.013);
+        assert!(step.direct * 110. >= 1. && step.diffuse * 32. < 0.25);
+        let jump = light_travel(Vec3::ZERO, &lamp, lamp[0] - Vec4::X * 0.72);
+        assert!(jump.diffuse * 32. >= 1. && jump.direct * 110. >= 1.);
+        let hold = light_travel(Vec3::ZERO, &lamp, lamp[0]);
+        assert_eq!((hold.diffuse, hold.direct), (0., 0.));
+    }
 
     #[test]
     fn jump_and_rapid_turn_cut_but_an_uphill_run_survives() {

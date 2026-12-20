@@ -1,7 +1,7 @@
 //! Extract a pose in metres from immutable bind geometry. The same function
 //! drives interactive motion, deterministic walkthroughs and frozen references.
 use crate::scene::{Camera, Scene};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub enum Kind {
     Static,
     Emitter,
+    Fill,
     Rigid,
     /// A rigid instance posed by player interaction in the live world.
     Interactive,
@@ -40,8 +41,18 @@ impl Part {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Channel {
+    #[default]
+    Rigid,
+    Prop,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Motion {
+    #[serde(default)]
+    channel: Channel,
     pivot: [f32; 3],
     axis: [f32; 3],
     degrees: f32,
@@ -141,12 +152,29 @@ impl Time {
 pub struct Pose {
     pub camera: Camera,
     pub light: [Vec4; 4],
+    pub fill: Option<[Vec4; 4]>,
     /// Common power multiplier. The authored emitter position, colour,
     /// shutter and wind keep advancing even while the switch is off.
     pub gain: f32,
     pub transforms: Vec<Mat4>,
     pub wind: f32,
     pub fire: f32,
+    pub fire_power: f32,
+}
+
+impl Pose {
+    /// Independent sources alter shadow direction and colour. Only the
+    /// common master gain can be factored out of the path integral.
+    pub fn scale_lamps(&mut self, key: f32, fill: f32) -> Result<()> {
+        let lamp = self.fill.as_mut().context("scene has no second lamp")?;
+        ensure!(
+            [key, fill].into_iter().all(|v| (0.0..=10000.).contains(&v)),
+            "invalid independent lamp power"
+        );
+        self.light[3] *= key;
+        lamp[3] *= fill;
+        Ok(())
+    }
 }
 
 /// After upload the viewer needs the authored motion and part ordering,
@@ -157,6 +185,7 @@ pub struct Rig<P = Vec<Part>> {
     camera: Camera,
     aim: Vec3,
     light: [Vec4; 4],
+    fill: Option<[Vec4; 4]>,
     track: Track,
     pub animated: bool,
     pub has_fires: bool,
@@ -170,10 +199,11 @@ impl Scene {
             camera: self.camera,
             aim: self.aim,
             light: self.light,
+            fill: self.fill,
             track: self.track,
             animated: !self.wind.is_empty()
                 || self.site.as_ref().is_some_and(|s| !s.patches.is_empty()),
-            has_fires: self.site.as_ref().is_some_and(|s| !s.fires.is_empty()),
+            has_fires: !self.hearths().is_empty(),
             has_portal: self.portal.is_some(),
         }
     }
@@ -203,7 +233,11 @@ impl Scene {
 
 impl<P: AsRef<[Part]>> Rig<P> {
     pub fn pose(&self, time: Time) -> Result<Pose> {
+        self.pose_with_prop(time, 0.)
+    }
+    pub fn pose_with_prop(&self, time: Time, prop: f32) -> Result<Pose> {
         time.validate()?;
+        ensure!((0.0..=1.).contains(&prop), "prop motion outside track");
         let track = self.track;
         let camera = if time.camera == 0. {
             self.camera
@@ -224,22 +258,27 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .iter()
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
-                Kind::Rigid => part
-                    .motion
-                    .expect("validated rigid part")
-                    .matrix(time.rigid),
-                Kind::Static | Kind::Foliage | Kind::Interactive => part.placement,
+                Kind::Rigid => {
+                    let movement = part.motion.expect("validated rigid part");
+                    movement.matrix(match movement.channel {
+                        Channel::Rigid => time.rigid,
+                        Channel::Prop => prop,
+                    })
+                }
+                Kind::Static | Kind::Foliage | Kind::Interactive | Kind::Fill => part.placement,
             })
             .collect();
         Ok(Pose {
             camera,
             light,
+            fill: self.fill,
             gain: 1.,
             transforms,
             wind: if self.animated { time.wind } else { 0. },
             // Existing recorded routes use the environment time in seconds.
             // Live playback also permits stopping the breeze independently.
             fire: if self.has_fires { time.wind } else { 0. },
+            fire_power: 1.,
         })
     }
 }
@@ -270,6 +309,7 @@ mod tests {
     #[test]
     fn hinge_preserves_pivot_and_arc_length() {
         let m = Motion {
+            channel: Channel::Rigid,
             pivot: [1., 2., 0.],
             axis: [0., 0., 2.],
             degrees: 90.,

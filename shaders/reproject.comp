@@ -29,7 +29,7 @@ Gather prior(vec2 xy, uvec4 h, vec4 g, vec3 base, vec2 material, float secondary
     // Bump normals on bark can differ even between samples of the same
     // branch. Accumulate a second diffuse estimate, retaining the material,
     // depth and plane tests and the original direct and glossy thresholds.
-    bool wood=!leaf && objects[(h.z&65535u)-1u].flags.x!=0u;
+    bool wood=!leaf && objects[objectNumber(h.z)-1u].flags.x!=0u;
     float broadWeight=0.,broadAge=0.,specWeight=0.;
     vec4 broad=vec4(0.);
     for(int k=0;k<4;k++) {
@@ -155,7 +155,7 @@ void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
     direct=vec2(x,x*x);
     spec=measured(glossy[i].rgb);
     uint tag=hitInfo[i].z;
-    bool wood=(tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    bool wood=(tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
     float facing=wood?barkFacing(guide[i].xyz):1.;
     indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/(demod(i)*facing));
 }
@@ -249,7 +249,7 @@ void main() {
         vec2 here=vec2(luma(diff.rgb),luma(spec.rgb));
         vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/(support-1.));
         vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
-        vec2 ceiling=luma(frame.emission.rgb)*vec2(.013,.003)
+        vec2 ceiling=max(luma(frame.emission.rgb),luma(frame.fillEmission.rgb))*vec2(.013,.003)
                     +max(other,recent)*vec2(26.,26.);
         if(interior) {
             // The sun's radiance exceeds the scattered light inside a
@@ -277,7 +277,8 @@ void main() {
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
     if(reflection[i].y==0u && !glass)specMax=min(specMax,1./mix(1./24.,1.,min(1.,change*2.)));
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
-    float directChange=clamp(dot(frame.change.yzw,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);
+    vec3 shadowTravel=vec3(frame.weather.z,frame.change.zw);
+    float directChange=clamp(dot(shadowTravel,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);
     float directAge=min(a.direct.z+1.,1./mix(1./20.,1.,directChange));
     // Respond to changes outside the expected statistical variation. Never
     // overwrite the unfiltered input or treat an offscreen sample as black.

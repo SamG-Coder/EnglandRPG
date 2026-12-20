@@ -17,7 +17,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[48]; // 24 pairs, see site::WINDOW_WORDS. Center xyz, half-height then half-edge xy, 1/length, full area
     uvec4 legend;     // displayed pixel width, height, top row, opacity
-    vec4 weather;     // fire time, angular cloud update phase (-1 for full)
+    vec4 weather;     // fire time, angular cloud phase (-1 for full), direct shadow travel
+    vec4 fillCenter, fillU, fillV, fillEmission;
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
@@ -37,6 +38,15 @@ const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;
 const uint LEAF=0x40000u;
 const uint RIGID=0x80000u;
+// Keep the original low 16 bits and flag locations for recorded films.
+// Woodland placements use the upper bits as a continuation of the ID.
+// Zero is the sky. Object and part numbers on film start at one.
+uint objectTag(uint number) {
+    return (number&0xffffu)|((number&0x0fff0000u)<<4u);
+}
+uint objectNumber(uint tag) {
+    return (tag&0xffffu)|((tag>>4u)&0x0fff0000u);
+}
 // The packed motion of a virtual reflection is finite. Its x word
 // cannot be a pair of NaNs. Glass and leaf triangle IDs cannot be -1.
 const uint NO_COAT=0xffffffffu;

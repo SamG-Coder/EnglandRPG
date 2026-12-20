@@ -12,11 +12,13 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{CursorGrabMode, Fullscreen, Window, WindowId},
 };
+mod experiment;
 #[cfg(test)]
 mod input_review;
 mod pacing;
 mod pacing_review;
 mod village_review;
+use experiment::Experiment;
 use pacing::Pacing;
 pub(super) use village_review::VILLAGE_FRAMES;
 
@@ -36,6 +38,7 @@ struct Playback {
     shutter_stop: Option<f32>,
     breeze: bool,
     blackout: bool,
+    experiment: Option<Experiment>,
 }
 impl Playback {
     fn new(o: &Options) -> Self {
@@ -54,12 +57,13 @@ impl Playback {
             running: o.animate,
             follow: o.walk,
             last_guide: None,
-            light: true,
-            hinge: true,
+            light: !o.experiment,
+            hinge: !o.experiment,
             panel_stop: None,
             shutter_stop: None,
             breeze: true,
             blackout: false,
+            experiment: o.experiment.then(Experiment::default),
         }
     }
     fn guide(&mut self, camera: &mut scene::Camera, floor: Option<&Footing>) {
@@ -72,30 +76,18 @@ impl Playback {
         }
         self.last_guide = Some(*camera);
     }
-    // The authored tour never quite reaches the ends of the physical
-    // travel. Hold an exact endpoint without seeking the saved phase.
+    // Hold an exact endpoint without seeking the saved phase.
     fn snap_studio(&mut self, key: K) {
-        if !self.tour {
+        if !self.tour && self.experiment.is_none() {
             return;
         }
+        let now = self.advance(0.);
         let (active, stop, position) = match key {
-            K::KeyJ => (
-                &mut self.light,
-                &mut self.panel_stop,
-                tour::panel(self.phase[1]),
-            ),
-            K::KeyK => (
-                &mut self.hinge,
-                &mut self.shutter_stop,
-                tour::hinge(self.phase[2]),
-            ),
+            K::KeyJ => (&mut self.light, &mut self.panel_stop, now.light),
+            K::KeyK => (&mut self.hinge, &mut self.shutter_stop, now.rigid),
             _ => return,
         };
-        *stop = Some(if stop.unwrap_or(position) < 0.5 {
-            1.
-        } else {
-            0.
-        });
+        *stop = Some(if position < 0.5 { 1. } else { 0. });
         *active = false;
     }
     fn advance(&mut self, dt: f32) -> Time {
@@ -117,33 +109,28 @@ impl Playback {
                 self.wind = (self.wind + f64::from(dt)) % 86400.;
             }
             self.fire = (self.fire + f64::from(dt)) % 86400.;
-        }
-        if self.tour {
-            // Resuming a channel while paused must not change this pose.
-            if self.running && dt > 0. {
-                if self.light {
-                    self.panel_stop = None;
-                }
-                if self.hinge {
-                    self.shutter_stop = None;
-                }
+            if let Some(experiment) = &mut self.experiment {
+                experiment.advance(dt);
             }
-            return Time {
-                camera: 0.,
-                light: self
-                    .panel_stop
-                    .unwrap_or_else(|| tour::panel(self.phase[1])),
-                rigid: self
-                    .shutter_stop
-                    .unwrap_or_else(|| tour::hinge(self.phase[2])),
-                wind: self.wind as f32,
-            };
         }
-        let [camera, light, rigid] = self.phase.map(|p| ((1. - p.cos()) * 0.5) as f32);
+        // Resuming a channel while paused must not change this pose.
+        if self.running && dt > 0. {
+            if self.light {
+                self.panel_stop = None;
+            }
+            if self.hinge {
+                self.shutter_stop = None;
+            }
+        }
+        let [camera, light, rigid] = if self.tour {
+            [0., tour::panel(self.phase[1]), tour::hinge(self.phase[2])]
+        } else {
+            self.phase.map(|p| ((1. - p.cos()) * 0.5) as f32)
+        };
         Time {
             camera,
-            light,
-            rigid,
+            light: self.panel_stop.unwrap_or(light),
+            rigid: self.shutter_stop.unwrap_or(rigid),
             wind: self.wind as f32,
         }
     }
@@ -674,6 +661,11 @@ impl Live {
                 }
             }
             K::KeyJ | K::KeyK if !r.outdoor => p.snap_studio(k),
+            K::KeyU | K::KeyI | K::KeyN | K::KeyM | K::F6 => {
+                if let Some(experiment) = &mut p.experiment {
+                    experiment.press(k);
+                }
+            }
             K::KeyL => p.light = !p.light,
             K::KeyG => p.hinge = !p.hinge,
             K::KeyB => p.breeze = !p.breeze,
@@ -766,7 +758,12 @@ impl Live {
         }
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
-        let mut pose = self.rig.pose(time)?;
+        let prop = self
+            .playback
+            .experiment
+            .as_ref()
+            .map_or(0., Experiment::prop);
+        let mut pose = self.rig.pose_with_prop(time, prop)?;
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
         }
@@ -817,6 +814,10 @@ impl Live {
         if let Some(gate) = &self.gate {
             gate.apply(&mut pose);
         }
+        let input_camera = pose.camera;
+        if let Some(experiment) = &self.playback.experiment {
+            experiment.apply(&mut pose)?;
+        }
         r.set_pose(pose);
         if r.outdoor {
             use crate::legend::Text;
@@ -851,6 +852,8 @@ impl Live {
         let record = Instant::now();
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
+        // Keep the rendered camera in history and the unmodified one for input.
+        r.camera = input_camera;
         let present = Instant::now();
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
@@ -1442,6 +1445,11 @@ mod tests {
             K::KeyO,
             K::KeyJ,
             K::KeyK,
+            K::KeyU,
+            K::KeyI,
+            K::KeyM,
+            K::KeyN,
+            K::F6,
             K::F11,
             K::Escape,
         ] {
@@ -1794,6 +1802,29 @@ mod tests {
         p.running = true;
         p.advance(0.25);
         assert_eq!((p.wind, p.fire), (0., 1.75));
+    }
+
+    #[test]
+    fn experiment_pauses_motion_without_changing_explicit_endpoints() {
+        let o = Options::parse(
+            ["room", "--view", "--experiment", "--animate"]
+                .into_iter()
+                .map(str::to_owned),
+        )
+        .unwrap();
+        let mut p = Playback::new(&o);
+        assert!(!p.hinge && !p.light);
+        p.snap_studio(K::KeyK);
+        p.experiment.as_mut().unwrap().press(K::KeyM);
+        p.snap_studio(K::KeyJ);
+        let now = p.advance(0.25);
+        assert_eq!((now.light, now.rigid), (1., 1.));
+        let prop = p.experiment.as_ref().unwrap().prop();
+        assert!(prop > 0.);
+        p.running = false;
+        p.snap_studio(K::KeyK);
+        assert_eq!(p.advance(0.25).rigid, 0.);
+        assert_eq!(p.experiment.as_ref().unwrap().prop(), prop);
     }
 
     #[test]

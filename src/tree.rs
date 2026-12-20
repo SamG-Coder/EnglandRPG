@@ -326,6 +326,8 @@ pub fn studio(tree: Tree) -> Result<Scene> {
         camera,
         aim,
         light,
+        fill: None,
+        fires: Vec::new(),
         portal: None,
         site: None,
         parts,

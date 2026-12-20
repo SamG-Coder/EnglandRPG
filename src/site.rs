@@ -9,7 +9,11 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use serde::Deserialize;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Read,
+    path::Path,
+};
 
 // Two consecutive vec4s per rectangular aperture in shaders/frame.glsl.
 const MAX_OPENINGS: usize = 24;
@@ -21,9 +25,10 @@ pub const VERTEX_BUDGET: usize = 25_000_000;
 pub const TRIANGLE_BUDGET: usize = 40_000_000;
 const _: () = assert!(VERTEX_BUDGET * size_of::<crate::scene::Vertex>() <= i32::MAX as usize);
 const _: () = assert!(TRIANGLE_BUDGET * 3 * size_of::<u32>() <= i32::MAX as usize);
-// A placement reuses two local meshes. Distinct recipes are still
-// bounded by the geometry budgets and the total 16-bit object count.
-const PLANT_LIMIT: usize = 224;
+// Each tree reuses two local BLASes. Limit the transform array separately
+// from the full-detail geometry and texture budgets.
+const PLANT_LIMIT: usize = 131_072;
+const INSTANCE_LIMIT: usize = 524_288;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -130,7 +135,49 @@ pub struct Plant {
     pub scale: f32,
 }
 
+pub(crate) fn validate_hearths(fires: &[[f32; 4]]) -> Result<()> {
+    ensure!(
+        fires.len() <= 8
+            && fires
+                .iter()
+                .all(|f| f.iter().all(|v| v.is_finite() && v.abs() < 10000.)
+                    && (0.0..=50.).contains(&f[3])),
+        "invalid hearth source"
+    );
+    Ok(())
+}
+
 impl Site {
+    /// Instance-only layers may reuse any species already in the base scene.
+    /// Preserve the original record order, including the first occurrence
+    /// that defines a prototype's local scale and wind solver.
+    pub(crate) fn append_plantings(&mut self, source: impl Read) -> Result<()> {
+        const MAX_BYTES: u64 = 32 << 20;
+        let mut bytes = Vec::new();
+        source.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+        ensure!(
+            bytes.len() as u64 <= MAX_BYTES,
+            "planting file exceeds 32 MiB"
+        );
+        let rows: Vec<Plant> =
+            serde_json::from_slice(&bytes).context("reading TreeGen placements")?;
+        ensure!(
+            self.plants.len() + rows.len() <= PLANT_LIMIT,
+            "excessive TreeGen plant count"
+        );
+        let species: BTreeSet<_> = self.plants.iter().map(|p| p.species.as_str()).collect();
+        for row in &rows {
+            ensure!(
+                species.contains(row.species.as_str()),
+                "unknown planting prototype {}",
+                row.species
+            );
+            row.validate()?;
+        }
+        self.plants.extend(rows);
+        Ok(())
+    }
+
     pub fn upper(&self) -> Vec2 {
         Vec2::from(self.lower)
             + self.pitch * Vec2::new((self.shape[0] - 1) as f32, (self.shape[1] - 1) as f32)
@@ -138,14 +185,7 @@ impl Site {
 
     pub(crate) fn validate(&self) -> Result<()> {
         let [w, h] = self.shape;
-        ensure!(
-            self.fires.len() <= 8
-                && self.fires.iter().all(|f| {
-                    f.iter().all(|v| v.is_finite() && v.abs() < 10000.)
-                        && (0.0..=50.).contains(&f[3])
-                }),
-            "invalid hearth source"
-        );
+        validate_hearths(&self.fires)?;
         ensure!(
             self.interiors.len() <= 128
                 && self.interiors.iter().all(|r| {
@@ -186,17 +226,7 @@ impl Site {
             "invalid outdoor collision geometry"
         );
         for p in &self.plants {
-            ensure!(
-                !p.species.is_empty()
-                    && p.species.len() <= 64
-                    && p.species
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-                    && Vec3::from(p.root).is_finite()
-                    && p.angle.is_finite()
-                    && (0.25..=3.).contains(&p.scale),
-                "invalid TreeGen planting record"
-            );
+            p.validate()?;
         }
         Ok(())
     }
@@ -222,7 +252,7 @@ impl Site {
                     && candidates.next().is_none()
                     && !placements.is_empty()
                     && scene.parts.len() + self.instances.len() + placements.len()
-                        <= u16::MAX as usize,
+                        <= INSTANCE_LIMIT,
                 "invalid static field patch {name}"
             );
             for &row in placements {
@@ -257,7 +287,6 @@ impl Site {
                 "site exceeds native geometry budget"
             );
             // Keep foliage in the local rest frame for the wind solver.
-            // Keep the first placement rigid for the wind solver.
             ensure!(source.parts.len() == 2, "expected bark and leaf geometry");
             recipes.insert(&p.species, (scene.parts.len(), p.scale));
             let placement =
@@ -298,8 +327,26 @@ impl Site {
             scene.parts.append(&mut source.parts);
         }
         ensure!(
-            scene.parts.len() + self.instances.len() <= u16::MAX as usize,
+            scene.parts.len() + self.instances.len() <= INSTANCE_LIMIT,
             "site exceeds the motion buffer's instance id range"
+        );
+        Ok(())
+    }
+}
+
+impl Plant {
+    fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.species.is_empty()
+                && self.species.len() <= 64
+                && self
+                    .species
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && Vec3::from(self.root).is_finite()
+                && self.angle.is_finite()
+                && (0.25..=3.).contains(&self.scale),
+            "invalid TreeGen planting record"
         );
         Ok(())
     }
@@ -308,6 +355,31 @@ impl Site {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn placement_layers_preserve_the_prototype_and_reject_partial_updates() {
+        let mut s: Site = serde_json::from_str(
+            r#"{
+            "lower":[0,0],"pitch":1,"shape":[2,2],"height_mm":[0,0,0,0],"barriers":[],
+            "plants":[{"species":"oak","root":[0,0,0],"angle":0,"scale":0.8}]}"#,
+        )
+        .unwrap();
+        let row = r#"{"species":"oak","root":[2,3,1],"angle":0.5,"scale":1.2}"#;
+        for invalid in [
+            row.replace("oak", "unknown"),
+            row.replace("1.2", "-1"),
+            "null".to_owned(),
+        ] {
+            assert!(
+                s.append_plantings(format!("[{row},{invalid}]").as_bytes())
+                    .is_err()
+            );
+            assert_eq!(s.plants.len(), 1);
+        }
+        s.append_plantings(format!("[{row}]").as_bytes()).unwrap();
+        assert_eq!(s.plants[0].scale, 0.8);
+        assert_eq!(s.plants[1].root, [2., 3., 1.]);
+    }
 
     #[test]
     fn world_slope_is_applied_after_plant_heading() {

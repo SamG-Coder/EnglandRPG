@@ -3,10 +3,11 @@
 #include "frame.glsl"
 #include "daylight.glsl"
 
-// These two properties stay fixed for the lifetime of the renderer.
+// These properties stay fixed for the lifetime of the renderer.
 layout(constant_id=0) const uint profile=0u;
 const bool liveCamera=(profile&1u)!=0u;
 const bool hasGlass=(profile&2u)!=0u;
+const bool dualLights=(profile&4u)!=0u;
 #include "dielectric.glsl"
 
 layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
@@ -132,7 +133,7 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,fl
     if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
         reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
     if((objects[h.objectID].flags.w&1u)!=0u)flags|=RIGID;
-    uint tag=uint(h.objectID+1)|flags;
+    uint tag=objectTag(uint(h.objectID+1))|flags;
     hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(length(ray)),tag,
         packHalf2x16(vec2(roughness,spec)));
 }
@@ -186,6 +187,13 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
     vec3 ln=normalize(span);
     vec3 axisU=normalize(frame.lightU.xyz),axisV=normalize(frame.lightV.xyz);
     float previous=0.;
+    vec3 fillN=vec3(0.);
+    float fillArea=0.,previousFill=0.,previousKeyChance=1.;
+    if(dualLights) {
+        vec3 crossUV=cross(frame.fillU.xyz,frame.fillV.xyz);
+        fillArea=4.*length(crossUV);
+        fillN=normalize(crossUV);
+    }
     // Four strictly nested closed volumes, outermost in x. Save only the
     // material vertex index at entry. A reflected path keeps its medium.
     uvec4 media=uvec4(0u);
@@ -254,15 +262,21 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
                     roughness,glass?1.:s.spec,flags);
         }
         if(a.tint.w>.5){
-            float cl=dot(ln,-d);
+            bool fill=dualLights && a.tint.w>1.5;
+            float cl=dot(fill?fillN:ln,-d);
             if(cl>0.) {
-                vec3 e=weight*frame.emission.xyz*(level==0 || (hasGlass && deltaEvent)?1.:mis(previous,h.t*h.t/(cl*area)));
+                // Compete only with the lamp that the BSDF actually hit.
+                float chance=fill?1.-previousKeyChance:previousKeyChance;
+                float competing=chance*h.t*h.t/(cl*(fill?fillArea:area));
+                float balance=level==0 || (hasGlass && deltaEvent)?1.:
+                    mis(fill?previousFill:previous,competing);
+                vec3 e=weight*(fill?frame.fillEmission.xyz:frame.emission.xyz)*balance;
                 // The glass preview integrates these delta connections
                 // separately. Leave the raw Monte Carlo estimate untouched.
                 if(liveCamera && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=e;
                 highlight.rgb+=share*e;
-                if(level==1)visible+=luma((1.-share)*e);
+                if(level==1 && !fill)visible+=luma((1.-share)*e);
             }
             break;
         }
@@ -363,6 +377,18 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         // The random shift and sample count above still feed the path
         // and MIS. Only the zero-valued direct connections can be omitted.
         bool unlit=s.transmit==0. && panelBehind(pos,ng);
+        float keyChance=1.;
+        bool noLamp=unlit;
+        if(dualLights) {
+            // Keep the total connection budget fixed. Do not divide it
+            // between lights when one is off or below the horizon.
+            float extent=abs(dot(ng,frame.fillU.xyz))+abs(dot(ng,frame.fillV.xyz));
+            bool keyOn=!unlit && luma(frame.emission.rgb)>0.;
+            bool fillOn=luma(frame.fillEmission.rgb)>0. &&
+                (s.transmit>0. || dot(frame.fillCenter.xyz-pos,ng)+extent>=-.0001);
+            keyChance=!fillOn?1.:(!keyOn?0.:.5);
+            noLamp=!keyOn && !fillOn;
+        }
         // On other materials the optical guide's z word holds a
         // positive finite distance on mirrors, a packed barycentric pair
         // summing to one or less on leaves, and a float in [0,1] on glass.
@@ -370,46 +396,59 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
         if(liveCamera && level==0u && unlit && roughness>.35 && s.spec<.03 &&
            objects[h.objectID].flags.x==0u && (objects[h.objectID].flags.w&1u)==0u)
             reflection[i].z=BELOW_PANEL;
-        uint trials=unlit?0u:uint(samples);
+        uint trials=noLamp?0u:uint(samples);
         for(uint k=0;k<trials;k++){
             vec2 lightXi=(liveCamera && level==0)?stratified(branch*uint(samples)+k,branches*uint(samples),0u):shifted(xi,k,samples);
             float r;
             vec2 xy=vec2(0.);
+            bool fill=dualLights && keyChance<1. && lightXi.x>=keyChance;
             if(outdoors) {
                 wi=sunDirection(lightXi);
                 r=10000.;
+            } else if(fill) {
+                xy=2.*vec2((lightXi.x-keyChance)/(1.-keyChance),lightXi.y)-1.;
+                vec3 delta=frame.fillCenter.xyz+xy.x*frame.fillU.xyz+xy.y*frame.fillV.xyz-pos;
+                r=length(delta);
+                wi=delta/r;
             } else if(lamp.rate>0.) {
+                lightXi.x/=keyChance;
                 if(!sheetDirection(lamp,s,wo,ln,axisU,axisV,lightXi,wi,r))continue;
             } else {
+                lightXi.x/=keyChance;
                 xy=lightSample(panel,lightXi);
                 vec3 delta=frame.lightCenter.xyz+xy.x*frame.lightU.xyz+xy.y*frame.lightV.xyz-pos;
                 r=length(delta);
                 wi=delta/r;
             }
-            float cl=outdoors?1.:dot(ln,-wi);
+            float cl=outdoors?1.:dot(fill?fillN:ln,-wi);
             f=evaluate(s,wo,wi,pdf,glossyTerm);
             if(cl<=0. || pdf<=0. || r<=4.*EPS)continue;
-            float relative=lamp.rate>0.?sheetScale(lamp,s,axisU,axisV,wi,cl,area,pdf):densityScale(panel,xy);
-            float p=outdoors?samples/SUN_OMEGA:r*r/(area*cl)*relative*samples;
-            if(!occluded(pos,wi,r,h.tri)){
+            float relative=fill?1.-keyChance:keyChance*(lamp.rate>0.?
+                sheetScale(lamp,s,axisU,axisV,wi,cl,area,pdf):densityScale(panel,xy));
+            float p=outdoors?samples/SUN_OMEGA:r*r/((fill?fillArea:area)*cl)*relative*samples;
+            if(!occluded(pos,wi,r,h)){
                 // Front-side emitter directions have dot(ln,wi)<0.
                 // The return proposal is restricted to the other hemisphere.
                 pdf=scatterDensity(s,wi,pdf,scatterRate);
                 pdf=inPool?waterPdf(bentSun,wi,(1.-g.rate)*pdf,openings.rate):
                            windowDensity(pos,ng,openings,wi,(1.-g.rate)*pdf);
-                vec3 source=outdoors?solarRadiance(pos):frame.emission.xyz;
+                vec3 source=outdoors?solarRadiance(pos):(fill?frame.fillEmission.xyz:frame.emission.xyz);
                 vec3 direct=weight*f*source*((last?1.:mis(p,pdf))/p);
                 if(hasGlass && nesting>0)direct*=exp(-verts[media[nesting-1]].tint.xyz*r);
                 L+=direct;
-                highlight.rgb+=direct*(level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share);
+                vec3 coating=level==0?vec3(glossyTerm)/max(f,vec3(1.e-18)):share;
+                highlight.rgb+=direct*coating;
+                // The direct guide has the chromaticity of the key.
+                // Keep the broad fill as RGB in the diffuse residual.
+                if(dualLights && level==0u && !fill)visible+=luma(direct*(1.-coating));
             }
         }
         // The diffuse part of a single-segment connection to the source
         // has a known chromaticity. Preserve its scalar power separately
         // from indirect light. The matching BSDF hit is added above.
-        if(level==0)visible=luma(max(L-highlight.rgb,vec3(0.)));
+        if(!dualLights && level==0)visible=luma(max(L-highlight.rgb,vec3(0.)));
         // Preserve the sun's own chromaticity in the direct guide.
-        if(frame.climate.y>0.)connectFire(pos,h.tri,s,wo,weight,share,level==0u,L,highlight.rgb);
+        if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;
         vec2 u=random2();
         if(liveCamera && level==0)u=stratified(branch,branches,0x1e35a7bdu);
@@ -455,6 +494,8 @@ vec3 radiance(uint i,bool initial,vec3 o,vec3 d,out vec4 highlight,out float vis
             weight/=survival;
         }
         previous=pdf/samples/sheetWeight;
+        previousKeyChance=keyChance;
+        previousFill=pdf/samples;
         if(!outdoors && panel.mixIn>0. && dot(wi,ln)<0.){
             vec3 origin=pos-frame.lightCenter.xyz;
             vec2 xy=lightAxes(origin-wi*(dot(origin,ln)/dot(wi,ln)));

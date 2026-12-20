@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 pub(crate) mod ground_mips;
+pub(crate) mod mesh_merge;
 mod surface_mips;
 pub(crate) mod surface_table;
 
@@ -32,6 +33,9 @@ struct Header {
     aim: [f32; 3],
     fov: f32,
     light: [[f32; 3]; 4],
+    fill: Option<[[f32; 3]; 4]>,
+    #[serde(default)]
+    fires: Vec<[f32; 4]>,
     vertices: usize,
     triangles: usize,
     parts: Vec<Section>,
@@ -59,6 +63,8 @@ pub struct Scene {
     pub parts: Vec<Part>,
     pub wind: Vec<u32>,
     pub light: [Vec4; 4],
+    pub fill: Option<[Vec4; 4]>,
+    pub fires: Vec<[f32; 4]>,
     pub portal: Option<Portal>,
     pub site: Option<crate::site::Site>,
     pub vertices: Vec<Vertex>,
@@ -248,14 +254,50 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
+        Self::load_geometry(path, mesh_merge::Input::Original, None)
+    }
+
+    pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None)
+    }
+
+    pub fn load_planted(path: &Path, pages: Option<&Path>, plants: &Path) -> Result<Self> {
+        let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
+        Self::load_geometry(path, input, Some(plants))
+    }
+
+    pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None).map(drop)
+    }
+
+    fn load_geometry(
+        path: &Path,
+        input: mesh_merge::Input<'_>,
+        plants: Option<&Path>,
+    ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
+            ensure!(plants.is_none(), "additional plantings require a site");
+            ensure!(
+                matches!(input, mesh_merge::Input::Original),
+                "MeshMerge requires a scene header"
+            );
             return crate::tree::studio(crate::tree::load(path)?);
         }
-        let desc: Header = serde_json::from_slice(&fs::read(path).context("read scene header")?)?;
+        let header = fs::read(path).context("read scene header")?;
+        let mut desc: Header = serde_json::from_slice(&header)?;
+        let header_id = input.header_id(&header);
+        drop(header);
+        if let Some(source) = plants {
+            let site = desc
+                .site
+                .as_mut()
+                .context("additional plantings require a site")?;
+            site.append_plantings(fs::File::open(source).context("opening planting file")?)?;
+        }
         let (max_v, max_t) = if desc.site.is_some() {
             (crate::site::VERTEX_BUDGET, crate::site::TRIANGLE_BUDGET)
         } else {
@@ -268,19 +310,23 @@ impl Scene {
             "bad scene version or counts"
         );
         let path = path.with_extension("bin");
-        let expected = desc.vertices * size_of::<Vertex>() + desc.triangles * 12;
-        let file = fs::File::open(&path)?;
-        ensure!(
-            file.metadata()?.len() == expected as u64,
-            "invalid scene payload size"
-        );
         let materials = desc
             .maps
             .then(|| map_source(&path.with_extension("maps")))
             .transpose()?;
         let words = materials.as_ref().map_or(0, |(_, n)| *n);
         let capacity = Capacity::planned(&desc, &path, words)?;
-        let (vertices, indices) = read_geometry(file, desc.vertices, desc.triangles, capacity)?;
+        let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
+            (Vec::new(), Vec::new())
+        } else {
+            let file = fs::File::open(&path)?;
+            let expected = desc.vertices * size_of::<Vertex>() + desc.triangles * 12;
+            ensure!(
+                file.metadata()?.len() == expected as u64,
+                "invalid scene payload size"
+            );
+            read_geometry(file, desc.vertices, desc.triangles, capacity)?
+        };
         let mut wind = Vec::new();
         if capacity.vertices > desc.vertices {
             wind.try_reserve_exact(capacity.vertices)?;
@@ -306,6 +352,8 @@ impl Scene {
             );
             let kind = if section.name == "Emitter" {
                 Kind::Emitter
+            } else if section.name == "Fill" && desc.fill.is_some() {
+                Kind::Fill
             } else if section.motion.is_some() {
                 Kind::Rigid
             } else {
@@ -325,12 +373,34 @@ impl Scene {
                 .track
                 .unwrap_or_else(|| Track::inspection(camera, aim, light)),
             light,
+            fill: desc
+                .fill
+                .map(|panel| panel.map(|v| Vec3::from(v).extend(0.))),
             portal: desc.portal,
+            fires: desc.fires,
             site: desc.site,
             vertices,
             indices,
             maps,
         };
+        // Pack the original Blender slabs. Interactive bindings, TreeGen
+        // wind recipes and repeated placements stay on the shared path.
+        match input {
+            mesh_merge::Input::Original => {}
+            mesh_merge::Input::Pack(dir) => {
+                scene.validate()?;
+                mesh_merge::pack_source(&scene, dir, &path, header_id)?;
+                return Ok(scene);
+            }
+            mesh_merge::Input::Stream(dir) => mesh_merge::load_source(
+                &mut scene,
+                dir,
+                &path,
+                header_id,
+                [desc.vertices, 3 * desc.triangles],
+                capacity,
+            )?,
+        }
         if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
@@ -354,14 +424,30 @@ impl Scene {
             })
     }
 
+    pub fn hearths(&self) -> &[[f32; 4]] {
+        self.site.as_ref().map_or(&self.fires, |site| &site.fires)
+    }
+
     pub fn validate(&self) -> Result<()> {
-        self.track.validate()?;
-        let [_, u, v, power] = self.light;
         ensure!(
-            self.light.iter().all(|v| v.is_finite())
-                && u.truncate().cross(v.truncate()).length() > 1e-8
-                && power.min_element() >= 0.,
-            "invalid light"
+            self.site.is_none() || self.fires.is_empty(),
+            "place outdoor hearths in the site"
+        );
+        crate::site::validate_hearths(&self.fires)?;
+        self.track.validate()?;
+        let [_, u, v, _] = self.light;
+        for panel in std::iter::once(self.light).chain(self.fill) {
+            let [_, u, v, power] = panel;
+            ensure!(
+                panel.iter().all(|v| v.is_finite())
+                    && u.truncate().cross(v.truncate()).length() > 1e-8
+                    && power.min_element() >= 0.,
+                "invalid light"
+            );
+        }
+        ensure!(
+            self.fill.is_none() || self.site.is_none(),
+            "a sky replaces the studio panels"
         );
         if let Some(p) = self.portal {
             ensure!(
@@ -405,7 +491,11 @@ impl Scene {
             if let Some(m) = p.motion {
                 m.validate()?;
             }
-            let expected = if p.kind == Kind::Emitter { 1. } else { 0. };
+            let expected = match p.kind {
+                Kind::Emitter => 1.,
+                Kind::Fill => 2.,
+                _ => 0.,
+            };
             ensure!(
                 self.indices[first * 3..(first + count) * 3]
                     .iter()
@@ -440,7 +530,9 @@ impl Scene {
                     && v.uv.is_finite()
                     && v.normal.truncate().length_squared() > 0.5
                     && v.color.min_element() >= 0.
-                    && (v.color.w == 1. || (v.color.w == 0. && v.color.max_element() <= max_tint))
+                    && (v.color.w == 1.
+                        || (self.fill.is_some() && v.color.w == 2.)
+                        || (v.color.w == 0. && v.color.max_element() <= max_tint))
                     && (0.0..=1.0).contains(&v.normal.w)
                     && (0.0..=1.0).contains(&v.position.w)
                     && if glass {
@@ -471,14 +563,16 @@ impl Scene {
             }
         }
         // A light hit and a sampled point must describe the same rectangle.
-        let [center, u, v, _] = self.light.map(|v| v.truncate());
-        let corners = [
-            center - u - v,
-            center + u - v,
-            center + u + v,
-            center - u + v,
-        ];
-        let mut panel = Vec::new();
+        let corners = [self.light, self.fill.unwrap_or_default()].map(|p| {
+            let [center, u, v, _] = p.map(|v| v.truncate());
+            [
+                center - u - v,
+                center + u - v,
+                center + u + v,
+                center - u + v,
+            ]
+        });
+        let mut panels = [Vec::new(), Vec::new()];
         for tri in self.indices.chunks_exact(3) {
             let a = self.vertices[tri[0] as usize];
             let mut mask = 0u8;
@@ -490,24 +584,26 @@ impl Scene {
                         && (a.uv.w == b.uv.w || (a.uv.w < 0. && b.uv.w < 0.)),
                     "mixed triangle material"
                 );
-                if a.color.w == 1. {
+                if a.color.w > 0. {
                     ensure!(a.uv.z < 0., "textured emitter");
-                    let k = corners
+                    let k = corners[a.color.w as usize - 1]
                         .iter()
                         .position(|c| c.abs_diff_eq(b.position.truncate(), 1e-5))
                         .context("emitter geometry differs from sampled panel")?;
                     mask |= 1 << k;
                 }
             }
-            if a.color.w == 1. {
-                panel.push(mask);
+            if a.color.w > 0. {
+                panels[a.color.w as usize - 1].push(mask);
             }
         }
-        panel.sort_unstable();
-        ensure!(
-            panel == [7, 13] || panel == [11, 14],
-            "expected one rectangular emitter"
-        );
+        for panel in &mut panels[..1 + usize::from(self.fill.is_some())] {
+            panel.sort_unstable();
+            ensure!(
+                *panel == [7, 13] || *panel == [11, 14],
+                "expected a separate rectangle per emitter"
+            );
+        }
         Ok(())
     }
 }

@@ -36,7 +36,7 @@ float barkFacing(vec3 n) {
 }
 vec3 demod(uint i) {
     uint tag=hitInfo[i].z;
-    bool bark=tag!=0u && (tag&LEAF)==0u && objects[(tag&65535u)-1u].flags.x!=0u;
+    bool bark=tag!=0u && (tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
     return max(albedo[i].rgb,vec3(bark?BARK_FLOOR:.025));
 }
 vec3 directBase(uint i){

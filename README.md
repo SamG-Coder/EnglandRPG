@@ -44,6 +44,23 @@ Preparation builds the native renderer, exports the trees and Blender geometry, 
 ./Village.cmd --width 1920 --height 1080
 ~~~
 
+## Test motion and light
+
+Run `./tools/prepare.ps1 -BuildSet Studio` and open [Studio.cmd](Studio.cmd). The BlenderCLI room contains two independently switched area lights, a sliding shutter, a movable glazed vessel, matte and polished surfaces and a volumetric wood fire. The fire uses the same transport as the village hearths. Its stone cheek sees the flames directly. The plaster behind the hood receives light by reflection.
+
+| Input | Experiment |
+|---|---|
+| F6 | Shake the current camera, apply a sharp jolt and recover. Repeat from any angle. |
+| M | Move the vessel back and forth or return it to its mark. |
+| U, I, N | Switch the key, fill or fire independently. |
+| O | Cut or restore all power in one frame. |
+| J, K | Jump the key or shutter between endpoints, even when paused. |
+| L, G | Start or stop continuous motion of the key or shutter. |
+| Space, R | Pause motion including the flame and camera shake, or reset the experiment. |
+| [ and ] | Change the exposure in half stops. Use higher exposure to inspect firelight alone. |
+
+The optional `--experiment` viewer controls work on other cameras and scenes with the corresponding light and motion channels. For example, run `./Village.cmd --experiment` and press F6 under the eaves. The normal village launcher leaves the controls disabled. See [renderer tests](docs/engineering/studio.md) for recorded paths, independent references and limits.
+
 ## Walk through the lighting study
 
 Open [Walk.cmd](Walk.cmd) in a build with the room studies. The guided [twelve-second walk](docs/engineering/motion/walk.md) approaches the shutter, looks down at the working board and steps back. The full [TreeGen elder](docs/engineering/elder/README.md) moves in the wind. Its shadows and indirect light change even when the tree leaves the picture. The [BlenderCLI opening](docs/engineering/grain/README.md) and the elder share the same scene and acceleration structures. The white area behind the branches is a finite test light.

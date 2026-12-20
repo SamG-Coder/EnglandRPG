@@ -284,7 +284,7 @@ impl Footing {
         for (i, part) in scene.parts.iter().enumerate() {
             if i == floor_id
                 || i == shutter
-                || matches!(part.kind, Kind::Emitter | Kind::Foliage)
+                || matches!(part.kind, Kind::Emitter | Kind::Fill | Kind::Foliage)
                 || part.name.starts_with("Margins |")
             {
                 continue;

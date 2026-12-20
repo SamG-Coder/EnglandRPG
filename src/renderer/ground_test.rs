@@ -22,7 +22,7 @@ fn capture(r: &mut Renderer, pose: Pose, table: f32) -> Result<Samples> {
 }
 
 fn on_ground(scene: &Scene, sample: &Samples, i: usize) -> bool {
-    let tag = (sample.id[i].z & 65535) as usize;
+    let tag = object_number(sample.id[i].z) as usize;
     tag != 0
         && scene
             .parts
@@ -61,8 +61,8 @@ fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()>
     let mut energy = [0.; 2];
     let mut tilt = [0.; 2];
     for (i, hit) in raw.id.iter().enumerate() {
-        let tag = hit.z & 65535;
-        if tag == 0 || (raw_step.id[i].z & 65535) != tag {
+        let tag = object_number(hit.z);
+        if tag == 0 || object_number(raw_step.id[i].z) != tag {
             continue;
         }
         // Additional tree and meadow instances follow the authored parts.
@@ -77,8 +77,8 @@ fn compare_thatch(r: &mut Renderer, scene: &Scene, mut base: Pose) -> Result<()>
             .into_iter()
             .enumerate()
         {
-            assert_eq!(a.id[i].z & 65535, tag);
-            assert_eq!(b.id[i].z & 65535, tag);
+            assert_eq!(object_number(a.id[i].z), tag);
+            assert_eq!(object_number(b.id[i].z), tag);
             assert_eq!(raw.depth[i].w, a.depth[i].w);
             assert_eq!(raw_step.depth[i].w, b.depth[i].w);
             let y = luminance(a, i);

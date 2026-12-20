@@ -50,7 +50,7 @@ vec3 isolated(Hit h,vec3 ray,vec2 xi) {
     float pdf,coat;
     vec3 f=evaluate(s,-ray,wi,pdf,coat);
     vec3 result=vec3(0.);
-    if(frame.mode.w!=6u && pdf>0. && !occluded(p,wi,10000.,h.tri)) {
+    if(frame.mode.w!=6u && pdf>0. && !occluded(p,wi,10000.,h)) {
         if(frame.mode.w==5u)f-=vec3(coat);
         if(frame.mode.w==7u)f=vec3(coat);
         result=solarRadiance(p)*f*SUN_OMEGA;
@@ -80,7 +80,7 @@ vec3 sampleAt(uvec2 xy,int center,vec2 sub) {
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) {
         int at=center+y*10+x;
         float dz=abs(depth[at]-h.t);
-        if((tags[at]&65535u)!=id || dz>zmax)continue;
+        if(objectNumber(tags[at])!=id || dz>zmax)continue;
         vec2 q=vec2(x,y)+frame.jitter.xy-sub;
         float d=dot(q,q)+4.*dz/zmax;
         if(d<score) {score=d;best=at;}
