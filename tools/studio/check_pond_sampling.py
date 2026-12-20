@@ -72,10 +72,18 @@ def validate():
     # transport separately so a shared sampler/PDF mistake cannot cancel.
     roots, weights = np.polynomial.legendre.leggauss(24)
     require(width(0.) > width(1.) > 0., 'grazing or vertical axis is singular')
+    # A one-ULP change used to switch a near-boundary guided solar path
+    # to an unguided PDF. Compare weights across the same angular boundary.
+    old_edge = np.float32(1.-.00035)
+    neighbours = old_edge+np.arange(-1, 2)*np.spacing(old_edge)
     max_mass_error, max_cap_error, max_float_error = 0., 0., 0.
     for mu in (.0, .025, .10, .25, .4, .625, .8, .995, 1.):
         z = sqrt(1.-ETA**2*(1.-mu*mu))
         c = width(z)
+        base = z/pi
+        throughput = base/((1.-RATE)*base+RATE*density(1.-neighbours, c))
+        require(throughput.max()/throughput.min() < 1.001, 'discontinuous near the old cone edge')
+        require(float(density(.0012, c)) > 6., 'insufficient support for strong slopes')
         bounds = np.r_[0., np.geomspace(c*.25, 2., 36)]
         mass = 0.
         for lo, hi in zip(bounds, bounds[1:]):
