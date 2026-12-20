@@ -570,19 +570,31 @@ fn village_args(dir: &std::path::Path) -> Vec<String> {
 }
 
 fn launch_args(dir: &std::path::Path) -> Vec<String> {
-    for (name, mapped) in [
-        ("seated/grain.json", true),
-        ("grain/grain.json", true),
-        ("../fixtures/aperture/aperture.json", false),
-    ] {
-        let scene = dir.join(name);
+    // prepare.ps1 -Review adds one directory below out. Only shared
+    // fixtures may use that extra level. Prepared exports stay local.
+    let mut fixtures = vec![dir.join("../fixtures")];
+    if dir.ends_with("out/review") {
+        fixtures.push(dir.join("../../fixtures"));
+    }
+    let scenes = ["seated/grain.json", "grain/grain.json"]
+        .into_iter()
+        .map(|name| (dir.join(name), true))
+        .chain(
+            fixtures
+                .iter()
+                .map(|root| (root.join("aperture/aperture.json"), false)),
+        );
+    for (scene, mapped) in scenes {
         if scene.is_file()
             && scene.with_extension("bin").is_file()
             && (!mapped || scene.with_extension("maps").is_file())
         {
             let mut args = vec![scene.to_string_lossy().into_owned()];
-            let tree = dir.join("../fixtures/elder/V01.treegen");
-            if tree.is_file() {
+            if let Some(tree) = fixtures
+                .iter()
+                .map(|root| root.join("elder/V01.treegen"))
+                .find(|path| path.is_file())
+            {
                 args.extend([
                     "--elder".into(),
                     tree.to_string_lossy().into_owned(),
@@ -886,7 +898,37 @@ mod tests {
         assert!(launch().elder.is_none());
         let tree = root.join("fixtures/elder/V01.treegen");
         fs::create_dir(tree.parent().unwrap())?;
-        fs::write(tree, [1])?;
+        fs::write(&tree, [1])?;
+        let check_play = |dir: &std::path::Path, scene: &std::path::Path| -> std::io::Result<()> {
+            let args = super::launch_args(dir);
+            let o = super::Options::parse(args.into_iter()).unwrap();
+            assert_eq!(o.path.canonicalize()?, scene.canonicalize()?);
+            assert_eq!(o.elder.unwrap().canonicalize()?, tree.canonicalize()?);
+            assert_eq!(o.leaf_normals, crate::tree::LeafNormals::Surface);
+            assert_eq!(o.settings.micromap, None);
+            assert!(o.walk && o.tour && o.animate && o.settings.temporal);
+            assert_eq!((o.width, o.height), (1600, 900));
+            assert_eq!((o.settings.nee, o.settings.bounce_nee), (16, 8));
+            assert_eq!(o.settings.exposure, 1.65);
+            assert_eq!(o.settings.curve, super::Curve::Reinhard);
+            Ok(())
+        };
+        check_play(&out, &seated)?;
+        let review = out.join("review");
+        let unrelated = root.join("other/review");
+        fs::create_dir(&review)?;
+        fs::create_dir_all(&unrelated)?;
+        assert!(super::launch_args(&unrelated).is_empty());
+        // Complete out/seated and out/grain must not shadow a review
+        // fallback, even when a review export is partially installed.
+        check_play(&review, &aperture)?;
+        let reviewed = review.join("grain/grain.json");
+        fs::create_dir(reviewed.parent().unwrap())?;
+        fs::write(&reviewed, "{}")?;
+        fs::write(reviewed.with_extension("bin"), [1])?;
+        check_play(&review, &aperture)?;
+        fs::write(reviewed.with_extension("maps"), [1])?;
+        check_play(&review, &reviewed)?;
         let mut args = super::launch_args(&out);
         args.extend(["--width", "1025", "--nee", "4", "--micromap", "0"].map(String::from));
         let o = super::Options::parse(args.into_iter()).unwrap();
