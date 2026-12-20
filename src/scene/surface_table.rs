@@ -11,16 +11,30 @@ use std::{collections::BTreeSet, mem::size_of_val};
 const SLOTS: usize = 1024;
 const STRIDE: usize = 16;
 const LIMIT: usize = 128 * 1024 * 1024;
+// Level offsets are always below 2^31. The high bit describes the stored
+// planes to surfaceLevel() in ground.glsl. Original V01 words stay intact.
+const PAIR: u32 = 1 << 31;
 
 fn slot(base: usize) -> usize {
     ((base as u32 >> 4).wrapping_mul(0x9e37_79b9) >> 22) as usize
 }
 
-pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, usize)> {
+pub(crate) fn append(
+    s: &Scene,
+    tables: &mut Vec<u32>,
+    omitted: usize,
+) -> Result<(f32, usize, usize)> {
     if s.maps == [0] {
         return Ok((0., 0, 0));
     }
     let data = &s.maps;
+    ensure!(
+        omitted.is_multiple_of(16) && omitted < data.len(),
+        "invalid resident map offset"
+    );
+    // The shader keeps the original logical addresses. Count only words
+    // that actually remain in the storage buffer against its byte limit.
+    let resident = &data[omitted..];
     // A room can start with a material at word zero, and combined scenes
     // may place TreeGen records before or after the other opaque surfaces.
     // Each foliage part refers to one atlas. Bark is filtered separately.
@@ -51,12 +65,21 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
                 .iter()
                 .all(|p| p >> 24 == 255)
         {
-            Chain::Opaque(1)
+            let orm = base + 2 + 2 * w * h;
+            if data[orm..orm + w * h]
+                .iter()
+                .all(|pixel| pixel >> 16 == 0xff00)
+            {
+                Chain::OpaquePair
+            } else {
+                Chain::Opaque(1)
+            }
         } else {
             continue;
         };
+        ensure!(base >= omitted, "filtered source omitted from map buffer");
         let next = total.next_multiple_of(16) + surface_mips::words(w, h, chain)?;
-        if next > LIMIT {
+        if next - omitted > LIMIT {
             // Omit optional levels if a valid source pack leaves no space
             // in the addressable tail. Its original maps remain available.
             continue;
@@ -86,10 +109,11 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>) -> Result<(f32, usize, us
         tables[head] = base as u32 + 1;
         let last = chain.last(w, h);
         tables[head + 1] = last;
-        let mut at = surface_mips::append(data, base, chain, tables)?;
+        let mut at = omitted + surface_mips::append(resident, base - omitted, chain, tables)?;
+        let flags = if chain == Chain::OpaquePair { PAIR } else { 0 };
         for level in chain.first()..=last {
-            tables[head + 1 + level as usize] = at as u32;
-            at += 2 + 3 * (w >> level).max(1) * (h >> level).max(1);
+            tables[head + 1 + level as usize] = at as u32 | flags;
+            at += 2 + chain.planes() * (w >> level).max(1) * (h >> level).max(1);
         }
         ensure!(
             at == data.len() + tables.len(),
@@ -109,9 +133,9 @@ fn the_first_room_material_can_start_at_zero() {
     s.maps = vec![2, 2];
     s.maps.extend([0xff80_8080; 4]);
     s.maps.extend([0xffff_8080; 4]);
-    s.maps.extend([0xff00_a0ff; 4]);
+    s.maps.extend([0xff40_a0ff; 4]);
     let mut tables = vec![42; 3];
-    let (address, count, bytes) = append(&s, &mut tables).unwrap();
+    let (address, count, bytes) = append(&s, &mut tables, 0).unwrap();
     assert_eq!(count, 1);
     assert_eq!(bytes, 4 * (tables.len() - 3));
     assert_eq!(&tables[..3], &[42; 3]);
@@ -121,6 +145,19 @@ fn the_first_room_material_can_start_at_zero() {
     assert_eq!(&tables[last..last + 2], &[1, 1]);
     assert_eq!(tables[last + 2], s.maps[2]);
     assert_eq!(tables[last + 4], s.maps[10]);
+    // Without the metallic fraction the two-plane version is exact.
+    s.maps[10..].fill(0xff00_a0ff);
+    let mut two = vec![42; 3];
+    let (_, count, bytes) = append(&s, &mut two, 0).unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(bytes + 4, 4 * (tables.len() - 3));
+    assert_eq!(two[head + 2], tables[head + 2] | PAIR);
+    assert_eq!(two[last + 2], 0xa080_8080);
+    assert_eq!(two[last + 3], tables[last + 3]);
+    s.maps[11] ^= 1 << 24;
+    let mut transmitted = vec![42; 3];
+    append(&s, &mut transmitted, 0).unwrap();
+    assert_eq!(transmitted[head + 2] & PAIR, 0);
 }
 
 #[test]

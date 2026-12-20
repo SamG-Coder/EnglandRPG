@@ -414,7 +414,10 @@ impl World {
                 "invalid ground image prefix"
             );
             -1.
-        } else if options.filtered_maps && s.paired_ground() {
+        } else if options.filtered_maps
+            && s.paired_ground()
+            && crate::scene::ground_mips::fits(s.maps.len(), tables.len())
+        {
             let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
             crate::scene::map_address(at)?
         } else {
@@ -422,7 +425,7 @@ impl World {
         };
         let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
         let (surface_tail, filtered_surfaces, surface_bytes) = if options.filtered_maps {
-            let surface = crate::scene::surface_table::append(s, &mut tables)?;
+            let surface = crate::scene::surface_table::append(s, &mut tables, map_bias as usize)?;
             crate::load_mark("filtered surface maps");
             surface
         } else {

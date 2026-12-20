@@ -2,9 +2,15 @@
 
 At the lane, a single 1600 × 900 output pixel on the H01 house pitch typically spans 7.6 × 17.5 source texels. The 768 × 1024 laid-straw tile covers 1.226 × 1.785 m. A cut end is denser still, with 768² texels over 292 mm. Both records have fully opaque albedo. A small camera displacement can select another stem, colour and surface direction even on the same triangle.
 
+## Storage and validation
+
+On the hardware terrain path the first 96 MiB of soil and turf have already moved to image arrays. The material table keeps logical word addresses and counts only *resident* words against the 512 MiB storage buffer budget. Without this adjustment a full Village export retained just two filtered materials. The same pack now holds 59 chains in 82,088,800 bytes of additional tables. On devices with no terrain images and too little space for the optional software mip table the unmodified ground remains available.
+
+The validation run used DLSS Quality at 960 × 540, with 640 × 360 primary rays. Across 18,604 common thatch samples a quarter-pixel rotation changed unlit luminance by 46.505% RMS before filtering and 12.569% after. The filtered mean was 0.9998 times the original. The measurements concern the primary material before lighting and reconstruction.
+
 ## Source and lookup
 
-[The loader](../../../src/scene/surface_table.rs) selects opaque Blender records after the [soil and turf pair](ground-filter.md) and before the TreeGen records. [The reduction](../../../src/scene/surface_mips.rs) preserves the original buffer and appends each chain at a 16-word boundary in the combined GPU buffer. Each level begins with its own width and height, followed by three RGBA8 planes. Width and height halve independently, rounding down to at least one texel. The table stores all level addresses as integers.
+[The loader](../../../src/scene/surface_table.rs) selects opaque Blender records after the [soil and turf pair](ground-filter.md) and before the TreeGen records. [The reduction](../../../src/scene/surface_mips.rs) preserves the original buffer and appends each chain at a 16-word boundary in the combined GPU buffer. Each level begins with its width and height. Opaque materials with no metal or transmission use two RGBA8 planes. The first stores colour and linear roughness, the second the complete normal record. Bit 31 of a level offset marks this layout. Leaf atlases and materials with metal or transmission retain all three planes. Width and height halve independently, rounding down to at least one texel. The table stores all level addresses as integers.
 
 The filter averages RGB in linear light, re-encodes sRGB, normalizes summed signed tangent normals and uses +Z for exact cancellation. Roughness uses the root mean square. The remaining auxiliary channels use arithmetic means. Every level derives from unquantized sums. Fractional edge overlaps retain the whole chart through odd reductions such as plaster's 13 to 6. This keeps the final mean independent of the chosen starting level.
 

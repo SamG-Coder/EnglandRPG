@@ -10,6 +10,9 @@ const MAX_SIDE: usize = 8192;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Chain {
     Opaque(u32),
+    // No metal or transmission. Use the constant albedo alpha byte for
+    // linear roughness and keep every component of the encoded normal.
+    OpaquePair,
     // TreeGen places four independent materials in a square atlas. Start
     // at quarter size and stop with one sample per cell, never a shared 1×1.
     Leaf,
@@ -23,8 +26,13 @@ impl Chain {
     pub(super) fn first(self) -> u32 {
         match self {
             Self::Opaque(level) => level,
+            Self::OpaquePair => 1,
             Self::Leaf => 2,
         }
+    }
+
+    pub(super) fn planes(self) -> usize {
+        if self == Self::OpaquePair { 2 } else { 3 }
     }
 
     pub(super) fn last(self, w: usize, h: usize) -> u32 {
@@ -37,11 +45,17 @@ struct Level {
     w: usize,
     h: usize,
     at: usize,
+    planes: usize,
 }
 
 impl Level {
     fn write(self, dest: &mut [u32], x: usize, y: usize, texel: [u32; 3]) {
         let start = self.at + 2 + y * self.w + x;
+        if self.planes == 2 {
+            dest[start] = (texel[0] & 0x00ff_ffff) | ((texel[2] & 0xff00) << 16);
+            dest[start + self.w * self.h] = texel[1];
+            return;
+        }
         for (i, word) in texel.into_iter().enumerate() {
             dest[start + i * self.w * self.h] = word;
         }
@@ -66,8 +80,13 @@ fn plan(w: usize, h: usize, chain: Chain) -> Result<(Vec<Level>, usize)> {
     let mut at = 0;
     for level in first_level..=chain.last(w, h) {
         let (w, h) = ((w >> level).max(1), (h >> level).max(1));
-        levels.push(Level { w, h, at });
-        at += 2 + 3 * w * h;
+        levels.push(Level {
+            w,
+            h,
+            at,
+            planes: chain.planes(),
+        });
+        at += 2 + chain.planes() * w * h;
     }
     Ok((levels, at))
 }
@@ -309,6 +328,10 @@ pub(super) fn append(
         chain == Chain::Leaf || colour.iter().all(|c| c >> 24 == 255),
         "nonopaque surface mip source"
     );
+    ensure!(
+        chain != Chain::OpaquePair || orm.iter().all(|v| v >> 16 == 0xff00),
+        "metal or transmission in two-plane mip source"
+    );
     let source = Source {
         w,
         h,
@@ -334,6 +357,36 @@ mod tests {
         data[..2].copy_from_slice(&[w as u32, h as u32]);
         data[2 + w * h..2 + 2 * w * h].fill(u32::from_le_bytes([128, 128, 255, 255]));
         data
+    }
+
+    #[test]
+    fn compact_levels_preserve_every_filtered_normal_colour_and_roughness_byte() {
+        for (w, h) in [(24, 20), (15, 7), (16, 16), (1, 8)] {
+            let n = w * h;
+            let mut src = image(w, h);
+            for i in 0..n {
+                let hash = (i as u32).wrapping_mul(0x4875_7aad);
+                src[2 + i] = hash | 0xff00_0000;
+                src[2 + i + n] = hash;
+                src[2 + i + 2 * n] = 0xff00_0000 | (hash & 0xffff);
+            }
+            let mut full = Vec::new();
+            let mut pair = Vec::new();
+            let mut a = append(&src, 0, Opaque(1), &mut full).unwrap() - src.len();
+            let mut b = append(&src, 0, Chain::OpaquePair, &mut pair).unwrap() - src.len();
+            while a < full.len() {
+                assert_eq!(full[a..a + 2], pair[b..b + 2]);
+                let pixels = (full[a] * full[a + 1]) as usize;
+                for j in 2..2 + pixels {
+                    assert_eq!(full[a + j] & 0x00ff_ffff, pair[b + j] & 0x00ff_ffff);
+                    assert_eq!(full[a + j + pixels], pair[b + j + pixels]);
+                    assert_eq!((full[a + j + 2 * pixels] >> 8) & 255, pair[b + j] >> 24);
+                }
+                a += 2 + 3 * pixels;
+                b += 2 + 2 * pixels;
+            }
+            assert_eq!(pair.len(), b);
+        }
     }
 
     #[test]

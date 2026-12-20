@@ -23,6 +23,12 @@ const WORDS: usize = {
     total
 };
 
+/// On devices without filtered terrain images, prefer the original records
+/// when a full-size site leaves no room for the optional software levels.
+pub(crate) fn fits(source: usize, tables: usize) -> bool {
+    source.checked_add(tables).is_some_and(|n| start(n).is_ok())
+}
+
 fn start(words: usize) -> Result<usize> {
     ensure!(
         words <= LIMIT,
@@ -163,6 +169,9 @@ mod tests {
         assert_eq!(start(17).unwrap(), 32);
         let last = (LIMIT - WORDS) & !15;
         assert_eq!(start(last).unwrap(), last);
+        assert!(fits(last - 16, 16));
+        assert!(!fits(last - 16, 17));
+        assert!(!fits(usize::MAX, 16));
         assert!(start(last + 1).is_err());
         assert!(start(usize::MAX).is_err());
         let mut tables = vec![42];

@@ -158,11 +158,21 @@ Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) 
     return tile;
 }
 
+// The optional two-plane tail puts roughness in otherwise constant alpha.
+// Only opaque levels with zero metal and zero transmission use this form.
+Coating surfaceLevel(vec2 uv,uint address,ivec2 size) {
+    Footprint fp=opaqueFootprint(uv,address&0x7fffffffu,size);
+    if((address&0x80000000u)==0u)return layerAt(fp,0.);
+    vec4 paint=samplePlane(fp,0u,true);
+    vec3 n=samplePlane(fp,1u,false).rgb;
+    return Coating(paint.rgb,2.*n-1.,paint.a,0.,0.,0.);
+}
+
 Coating surfaceTap(vec2 uv,uint lo,uint hi,float w,ivec2 size) {
-    Coating a=layerAt(opaqueFootprint(uv,lo,size),0.);
+    Coating a=surfaceLevel(uv,lo,size);
     if(w>0.) {
         ivec2 next=max(ivec2(1),size>>1u);
-        a=blendLayers(a,layerAt(opaqueFootprint(uv,hi,next),0.),w);
+        a=blendLayers(a,surfaceLevel(uv,hi,next),w);
     }
     return a;
 }
@@ -213,7 +223,7 @@ Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     // Match the V01 writer and share both sizes across taps. Even
     // a single remaining texel along either axis keeps its width.
     ivec2 dims=max(ivec2(1),full>>level);
-    if(level==last)return layerAt(opaqueFootprint(uv.xy,lo,dims),0.);
+    if(level==last)return surfaceLevel(uv.xy,lo,dims);
     uint hi=mapWord(head+level+2u);
     Coating value=surfaceTap(uv.xy-delta,lo,hi,fract(lod),dims);
     if(pair)value=blendLayers(value,surfaceTap(uv.xy+delta,lo,hi,fract(lod),dims),.5);
