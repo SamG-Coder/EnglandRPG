@@ -66,6 +66,10 @@ For a smaller first build, the studio only needs the renderer toolchain and Blen
 
 The [preparation script](../tools/prepare.ps1) builds a locked release. Add `-Offline` for cached Cargo dependencies. Add `-Review` to create a separate copy in `out\review`. Launch a review village with `.\out\review\EnglandRPG.exe --village`. Close the copy you are rebuilding first.
 
+Preparation stages the selected scenes before it replaces the installed files. If a file is missing, empty or linked at the destination, preparation stops before installation. If an install operation fails, the script attempts to restore the previous files and reports any backup it could not restore. Keep the game closed until the script finishes. This recovery covers caught file errors. It cannot protect against a power loss during installation.
+
+Run `.\tools\test_prepare.ps1` to check installation and rollback in a temporary directory without launching the game or using the SDKs.
+
 **DLSS runtime.** Set `DLSS_SDK` to the root containing `include\nvsdk_ngx_helpers_vk.h` and `lib\Windows_x86_64\x64\nvsdk_ngx_d.lib`. The script checks for `dlss\nvngx_dlss.dll` under the output folder, then `lib\Windows_x86_64\rel\nvngx_dlss.dll` in the SDK. You can specify the file explicitly with `-DlssRuntime`. The script verifies the NVIDIA signature and version before installing it. The script requires version 310.5.0.0 or newer. The tested runtime is 310.9.1. The NVIDIA DLL is obtained separately. A failed DLSS initialization stops the game with a diagnostic.
 
 ## Village

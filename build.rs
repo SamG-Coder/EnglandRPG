@@ -2,6 +2,10 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     build_ngx();
+    // Track includes as a directory so a new shared GLSL file cannot
+    // silently go stale. Only the production entry points are compiled.
+    println!("cargo:rerun-if-changed=shaders");
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     for name in [
         "trace",
         "burn",
@@ -32,8 +36,7 @@ fn main() {
         "counters",
     ] {
         let src = format!("shaders/{name}.comp");
-        println!("cargo:rerun-if-changed={src}");
-        let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
+        let out = out_dir.join(format!("{name}.spv"));
         let status = Command::new("glslc")
             .args(["--target-env=vulkan1.2", "-O", &src, "-o"])
             .arg(&out)
@@ -47,32 +50,6 @@ fn main() {
             .expect("Install spirv-val from the Vulkan SDK");
         assert!(status.success(), "invalid module from {src}");
     }
-    println!("cargo:rerun-if-changed=shaders/frame.glsl");
-    println!("cargo:rerun-if-changed=shaders/layers.glsl");
-    println!("cargo:rerun-if-changed=shaders/water.glsl");
-    println!("cargo:rerun-if-changed=shaders/legend.glsl");
-    println!("cargo:rerun-if-changed=shaders/display.glsl");
-    println!("cargo:rerun-if-changed=shaders/radiance.glsl");
-    println!("cargo:rerun-if-changed=shaders/daylight.glsl");
-    println!("cargo:rerun-if-changed=shaders/cloud_layer.glsl");
-    println!("cargo:rerun-if-changed=shaders/rain.glsl");
-    println!("cargo:rerun-if-changed=shaders/hearth.glsl");
-    println!("cargo:rerun-if-changed=shaders/fire_grid.glsl");
-    println!("cargo:rerun-if-changed=shaders/apertures.glsl");
-    println!("cargo:rerun-if-changed=shaders/probes.glsl");
-    println!("cargo:rerun-if-changed=shaders/material.glsl");
-    println!("cargo:rerun-if-changed=shaders/ground.glsl");
-    println!("cargo:rerun-if-changed=shaders/sheet.glsl");
-    println!("cargo:rerun-if-changed=shaders/glass.glsl");
-    println!("cargo:rerun-if-changed=shaders/dielectric.glsl");
-    println!("cargo:rerun-if-changed=shaders/lighting.glsl");
-    println!("cargo:rerun-if-changed=shaders/visibility.glsl");
-    println!("cargo:rerun-if-changed=shaders/vertex_pages.glsl");
-    println!("cargo:rerun-if-changed=shaders/sky_coverage.glsl");
-    println!("cargo:rerun-if-changed=shaders/upscale.glsl");
-    println!("cargo:rerun-if-changed=shaders/film.glsl");
-    println!("cargo:rerun-if-changed=shaders/finish.glsl");
-    println!("cargo:rerun-if-changed=shaders/reconstruction.glsl");
 }
 
 fn build_ngx() {

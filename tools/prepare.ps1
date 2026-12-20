@@ -36,24 +36,17 @@ function Confirm-GameClosed([string] $destination) {
     }
 }
 
-function Install-SceneOutput([string] $folder, [string] $name, [string] $destination, [string] $asName = $name) {
-    $source = Get-Item -LiteralPath (Join-Path $folder $name)
-    $target = Join-Path $destination $asName
-    if ($asName -ne [IO.Path]::GetFileName($asName) -or $source.PSIsContainer -or
-        $source.LinkType -or $source.DirectoryName -ne $folder -or
-        $source.Length -eq 0 -or $source.Name -ne $name -or
-        ((Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target).LinkType)) {
-        throw "Unexpected game output $name"
-    }
-    # The validated staging set and game live on the same volume. Avoid a
-    # second, permanent copy of the large geometry and surface buffers.
-    Move-Item -LiteralPath $source.FullName -Destination $target -Force
-}
+. (Join-Path $PSScriptRoot 'prepare_files.ps1')
+$files = [Collections.Generic.List[object]]::new()
+$lock = $null
 
 Push-Location -LiteralPath $root
 try {
     $out = Get-OutputFolder $root 'out'
     if ($Review) { $out = Get-OutputFolder $out 'review' }
+    # Two parallel builds must not write to the same staging directories.
+    $lock = [IO.FileStream]::new((Join-Path $out '.prepare.lock'), [IO.FileMode]::CreateNew,
+        [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
     $exe = Join-Path $out 'EnglandRPG.exe'
     Confirm-GameClosed $exe
     if (-not $DlssSdk) {
@@ -66,20 +59,18 @@ try {
             $DlssRuntime = Join-Path $env:DLSS_SDK 'lib/Windows_x86_64/rel/nvngx_dlss.dll'
         }
     }
-    if ($DlssRuntime) {
-        $runtime = Get-Item -LiteralPath $DlssRuntime
-        if ($runtime.PSIsContainer -or $runtime.Name -ne 'nvngx_dlss.dll') {
-            throw 'Pass the path to the NVIDIA Super Resolution runtime nvngx_dlss.dll.'
-        }
-        $sig = Get-AuthenticodeSignature -LiteralPath $runtime.FullName
-        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=NVIDIA Corporation(,|$)') {
-            throw 'Expected a valid NVIDIA Corporation Authenticode signature on nvngx_dlss.dll.'
-        }
-        if ([version]$runtime.VersionInfo.FileVersionRaw -lt [version]'310.5.0.0') {
-            throw 'DLSS 4.5 needs an NGX runtime with Model M. The tested release is 310.9.1.'
-        }
-        $runtimeHash = (Get-FileHash -LiteralPath $runtime.FullName).Hash
+    $runtime = Get-Item -LiteralPath $DlssRuntime
+    if ($runtime.PSIsContainer -or $runtime.Name -ne 'nvngx_dlss.dll') {
+        throw 'Pass the path to the NVIDIA Super Resolution runtime nvngx_dlss.dll.'
     }
+    $sig = Get-AuthenticodeSignature -LiteralPath $runtime.FullName
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=NVIDIA Corporation(,|$)') {
+        throw 'Expected a valid NVIDIA Corporation Authenticode signature on nvngx_dlss.dll.'
+    }
+    if ([version]$runtime.VersionInfo.FileVersionRaw -lt [version]'310.5.0.0') {
+        throw 'DLSS 4.5 needs an NGX runtime with Model M. The tested release is 310.9.1.'
+    }
+    $runtimeHash = (Get-FileHash -LiteralPath $runtime.FullName).Hash
     $options = @('build','--release','--locked')
     if ($Offline) { $options += '--offline' }
     cargo @options
@@ -87,19 +78,31 @@ try {
     $build = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
     $env:OPENBLAS_NUM_THREADS = '1'
     if ($BuildSet -in 'All','Studies') {
-        $studies = Get-OutputFolder $out 'studies'
+        $stage = Get-OutputFolder $out 'preparing-studies'
+        $studies = Get-OutputFolder $stage 'studies'
         & $Blender tools/blender/jug.py $studies --tag J01 --turn -27
         if ($LASTEXITCODE) { throw 'Jug export failed' }
-        $grain = Get-OutputFolder $out 'grain'
+        $grain = Get-OutputFolder $stage 'grain'
         & $Blender tools/blender/grain.py $grain
         if ($LASTEXITCODE) { throw 'Opening material export failed' }
         & $Blender tools/blender/grain_check.py $grain
         if ($LASTEXITCODE) { throw 'Packed opening material verification failed' }
-        $seated = Get-OutputFolder $out 'seated'
+        $seated = Get-OutputFolder $stage 'seated'
         & $Blender tools/blender/grain.py $seated --seat-fruit --cpu
         if ($LASTEXITCODE) { throw 'Seated fruit export failed' }
         & $Blender tools/blender/grain_check.py $seated --seat-fruit
         if ($LASTEXITCODE) { throw 'Seated fruit verification failed' }
+        $jug = Get-OutputFolder $out 'studies'
+        foreach ($ext in 'blend','bin','json') {
+            $files.Add((New-BuildOutput $studies "J01.$ext" $jug))
+        }
+        foreach ($name in 'grain','seated') {
+            $source = Join-Path $stage $name
+            $destination = Get-OutputFolder $out $name
+            foreach ($asset in 'grain.blend','grain.bin','grain.maps','materials.json','grain.json') {
+                $files.Add((New-BuildOutput $source $asset $destination))
+            }
+        }
     }
     if ($BuildSet -in 'All','Studio') {
         $stage = Get-OutputFolder $out 'preparing-studio'
@@ -107,10 +110,9 @@ try {
         if ($LASTEXITCODE) { throw 'Lighting studio export failed' }
         & $Blender tools/studio/verify_room.py (Join-Path $stage 'room.json') --full
         if ($LASTEXITCODE) { throw 'Studio camera, light or shutter check failed' }
-        Confirm-GameClosed $exe
         $studio = Get-OutputFolder $out 'studio'
         foreach ($ext in 'blend','bin','maps','json') {
-            Install-SceneOutput $stage ("room.$ext") $studio
+            $files.Add((New-BuildOutput $stage ("room.$ext") $studio))
         }
     }
     if ($BuildSet -in 'All','Village') {
@@ -135,38 +137,33 @@ try {
         if ($LASTEXITCODE) { throw 'Woodland export failed' }
         & $Blender tools/check_holding_forest.py $staging --scene (Join-Path $staging 'village.json') --draws $forest
         if ($LASTEXITCODE) { throw 'Tree placement or terrain verification failed' }
-        Confirm-GameClosed $exe
         $holding = Get-OutputFolder $out 'holding'
         $trees = Get-OutputFolder $holding 'trees'
         $species = Get-Content -LiteralPath (Join-Path $treeStage 'species.json') -Raw | ConvertFrom-Json
         $flora = Get-Content -LiteralPath (Join-Path $treeStage 'flora.json') -Raw | ConvertFrom-Json
         foreach ($plant in ($species.plants + $flora.plants)) {
             if ($plant.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid plant name' }
-            Install-SceneOutput $treeStage ($plant.id+'.treegen') $trees
+            $files.Add((New-BuildOutput $treeStage ($plant.id+'.treegen') $trees))
         }
         foreach ($name in 'TreeGen-LICENSE.txt','species.json','flora.json') {
-            Install-SceneOutput $treeStage $name $trees
+            $files.Add((New-BuildOutput $treeStage $name $trees))
         }
-        Install-SceneOutput $forest 'forest15000.json' $holding 'village.plants.json'
+        $files.Add((New-BuildOutput $forest 'forest15000.json' $holding 'village.plants.json'))
         foreach ($ext in 'bin','maps','land','surfaces.json','audit.json','json') {
-            Install-SceneOutput $staging ("village.$ext") $holding
+            $files.Add((New-BuildOutput $staging ("village.$ext") $holding))
         }
     }
-    if ($DlssRuntime) {
-        $dll = Join-Path (Get-OutputFolder $out 'dlss') 'nvngx_dlss.dll'
-        if ($dll -ne $runtime.FullName) {
-            if ((Test-Path -LiteralPath $dll) -and (Get-Item -LiteralPath $dll).LinkType) {
-                throw "Unexpected link at $dll"
-            }
-            Copy-Item -LiteralPath $runtime.FullName -Destination $dll
-        }
-        if ((Get-FileHash -LiteralPath $dll).Hash -ne $runtimeHash) { throw 'NGX copy mismatch' }
-        Write-Output "Super Resolution runtime SHA-256 $runtimeHash"
+    $dllDir = Get-OutputFolder $out 'dlss'
+    if ((Join-Path $dllDir 'nvngx_dlss.dll') -ne $runtime.FullName) {
+        $files.Add((New-BuildOutput $runtime.DirectoryName $runtime.Name $dllDir -Copy -ExpectedHash $runtimeHash))
+    } elseif ((Get-FileHash -LiteralPath $runtime.FullName).Hash -ne $runtimeHash) {
+        throw 'NGX runtime changed during preparation'
     }
-    if ((Test-Path -LiteralPath $exe) -and (Get-Item -LiteralPath $exe).LinkType) {
-        throw "Unexpected link at $exe"
-    }
-    Copy-Item -LiteralPath (Join-Path $build 'release\englandrpg.exe') -Destination $exe
+    $release = Join-Path $build 'release'
+    $files.Add((New-BuildOutput $release 'englandrpg.exe' $out 'EnglandRPG.exe' -Copy))
+    Confirm-GameClosed $exe
+    Install-BuildOutputs $files.ToArray()
+    Write-Output "Super Resolution runtime SHA-256 $runtimeHash"
     Write-Output "Prepared $exe"
     if (Test-Path -LiteralPath (Join-Path $out 'studio\room.json')) {
         Write-Output 'Run Studio.cmd from the project folder to experiment with motion and lighting.'
@@ -175,6 +172,7 @@ try {
         Write-Output 'Run the executable to walk the village. Esc opens the menu and display settings.'
     }
 } finally {
+    if ($lock) { $lock.Dispose() }
     $env:DLSS_SDK = $originalSdk
     $env:OPENBLAS_NUM_THREADS = $originalThreads
     Pop-Location
