@@ -1,0 +1,48 @@
+{
+  "centre": [
+    485876.5,
+    464434.5
+  ],
+  "projection": "EPSG:27700",
+  "datum": "ODN",
+  "rows": "south to north",
+  "sources": {
+    "https://environment.data.gov.uk/tiles/collections/survey/lidar_composite_dtm/2022/1/SE8060": "6ff06ad1de3bef749cc374bc834684b0fb0bbc7604b7e53c7b8d3bb111d969fe",
+    "https://environment.data.gov.uk/tiles/collections/survey/lidar_composite_dtm/2022/1/SE8560": "7e3f6898ac40d2820ca669f5380a781bf55988e449916ce69936ff022fa5acd9",
+    "https://environment.data.gov.uk/tiles/collections/survey/lidar_composite_dtm/2022/1/SE8065": "f224c18e94020a4799c0d492377862eb86469ada3cda9cee1487e1b1c5438dbd",
+    "https://environment.data.gov.uk/tiles/collections/survey/lidar_composite_dtm/2022/1/SE8565": "d9a0208e940c51e5e489021d450944e9e8ca4d96307abe4259ba35199e47f758"
+  },
+  "version": 1,
+  "origin_height_cm": 15310,
+  "credit": "© Environment Agency copyright and/or database right 2022. All rights reserved. Contains public sector information licensed under the Open Government Licence v3.0.",
+  "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "filter": "Separable tent with radius equal to sample pitch, rounded to centimetres",
+  "encoding": "zlib stream of mixed first differences modulo 65536, little endian uint16",
+  "levels": [
+    {
+      "pitch": 1,
+      "full": 544,
+      "half": 576,
+      "samples": 1153
+    },
+    {
+      "pitch": 2,
+      "full": 1000,
+      "half": 1064,
+      "samples": 1065
+    },
+    {
+      "pitch": 4,
+      "full": 2000,
+      "half": 2128,
+      "samples": 1065
+    },
+    {
+      "pitch": 8,
+      "full": 4000,
+      "half": 4000,
+      "samples": 1001
+    }
+  ],
+  "grid_sha256": "dd70aa17617472526097c51ba78bc464b4cfb1676ebc3adbbeb5f021196c4a4a"
+}
