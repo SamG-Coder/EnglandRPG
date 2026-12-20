@@ -42,11 +42,11 @@ At the curved end of the shutter a second bug could discard the rest of a stride
 
 ### CPU checks
 
-Run `cargo test viewer::input_review -- --nocapture` to check [capture and movement](../../../src/viewer/input_review.rs). On Windows a separate probe calls the real cursor APIs on a hidden, inactive window. The report distinguishes requests accepted by the window system from fallback checks on local input state. The probe never sends desktop input. To verify cursor visibility and physical mouse delivery, use the visible viewer.
+Run `cargo test viewer::input::tests -- --nocapture` to check [capture and movement](../../../src/viewer/input/tests.rs). On Windows a separate probe calls the real cursor APIs on a hidden, inactive window. The report distinguishes requests accepted by the window system from fallback checks on local input state. The probe never sends desktop input. To verify cursor visibility and physical mouse delivery, use the visible viewer.
 
 One test holds **Shift + W + D + Right arrow** for a quarter second and feeds local mouse events at half the keyboard turn rate. It checks both directions of mouse motion while looking slightly upward. At 8, 16, 20, 32, 44, 60, 144 and 240 Hz each horizontal position must stay within 0.1 mm of the calculated 4 m/s arc. A separate run toward a wall checks the 125 ms frame limit, clearance and floor support. The tap tests check that a released Shift cannot accelerate a held walk.
 
-The [controller test](../../../src/viewer.rs) checks the analytic path of a one-second right turn and a two-second move around the shutter at 8, 15, 20, 30, 44, 60, 144 and 240 Hz. A separate [contact regression](../../../src/footing.rs) checks the lost slide and a return toward the same corner.
+The [controller test](../../../src/viewer/input/tests.rs) checks the analytic path of a one-second right turn and a two-second move around the shutter at 8, 15, 20, 30, 44, 60, 144 and 240 Hz. A separate [contact regression](../../../src/footing.rs) checks the lost slide and a return toward the same corner.
 
 An earlier local CPU harness started at 60 equally spaced poses on the guided walk through the revised mapped room, before the walk and run speeds changed. At each pose the camera spent two seconds going forward on a left turn, forward on a right turn, left on a right turn and right on a left turn in separate runs. Each combination ran through four sequences of variable frame times, with the final interval shortened to land at exactly two seconds. Each row covers 960 endpoints. The reference used the revised controller at 480 Hz. Reproduce the two regressions with `cargo test --release held_turn` and `cargo test --release rounded_shutter`.
 

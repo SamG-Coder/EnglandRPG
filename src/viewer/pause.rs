@@ -247,8 +247,7 @@ impl Live {
         }
         self.pause.recapture = self.input.captured;
         self.mouse_look(false);
-        self.input.held.clear();
-        self.input.clear_pending();
+        self.input.cancel_motion();
         self.cue.1 = 0.;
         self.help = false;
         self.pause.edit = self.pause.active;
@@ -259,8 +258,7 @@ impl Live {
         self.pause.page = None;
         self.pause.invalidate();
         self.pause.clear_pointer();
-        self.input.held.clear();
-        self.input.clear_pending();
+        self.input.cancel_motion();
         self.clock = Instant::now();
         self.window.set_cursor(CursorIcon::Default);
         if capture && self.input.focused && !self.playback.follow {

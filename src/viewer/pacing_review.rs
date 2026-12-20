@@ -180,7 +180,7 @@ impl Live {
                 ensure!(self.input.captured);
                 self.input.key(K::KeyW, ElementState::Pressed, false, false);
                 self.input.window_focus(&self.window, false);
-                ensure!(!self.input.captured && self.input.held.is_empty());
+                ensure!(self.input.released());
                 self.input.window_focus(&self.window, true);
                 self.dirty = true;
             }
@@ -215,7 +215,7 @@ impl Live {
             20 => {
                 self.review_key(K::KeyR, o)?;
                 ensure!(self.renderer.camera == self.home);
-                ensure!(!self.input.captured && self.input.held.is_empty());
+                ensure!(self.input.released());
             }
             _ => {}
         }
