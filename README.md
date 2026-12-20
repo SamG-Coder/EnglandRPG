@@ -2,33 +2,48 @@
 
 **Wharram Percy, Yorkshire Wolds · September 1368**
 
-EnglandRPG is a first-person historical RPG in development. Walk from the thatched houses on West Row to the church and pond in the valley. The native Rust and Vulkan engine traces sunlight, reflections and firelight in real time.
+EnglandRPG is a first-person historical RPG in development. Walk from the thatched houses on West Row to the church and pond in the valley. A native Rust and Vulkan engine uses real-time path tracing for sunlight, reflections and firelight.
 
-[Build and run](docs/running.md) · [Controls](docs/running.md#village) · [Gallery](docs/images/README.md) · [Roadmap](docs/production/plan.md) · [Historical sources](docs/history/sources.md)
+> [!IMPORTANT]
+> **Screenshot settings · Tested only on an NVIDIA GeForce RTX 5080**
+>
+> - **System** — Windows x64 and an NVIDIA RTX GPU with Vulkan 1.2 hardware ray queries. The captures used driver 616.64.
+> - **NVIDIA DLSS 4.5 Super Resolution is required.** [NVIDIA’s SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) includes the signed `nvngx_dlss.dll` used here. [Set up DLSS](docs/running.md#nvidia-dlss).
+> - **Graphics** — In [Esc → Options → Graphics](docs/running.md#graphics), set **Image quality** to **Quality** and **DLSS model** to **Preset M**. Leave Ray Reconstruction and Neural Rendering off.
+> - **Display** — Use **2560 × 1440** on a 16∶9 screen or **2560 × 1600** on a 16∶10 screen. The cover is **3200 × 1504**.
+> - **Capture** — The camera stayed still for 120–150 frames with filmic tone mapping. The [gallery](docs/images/README.md#camera-settings) lists the exposure and field of view for each shot.
+
+[Build and run](docs/running.md#first-build) · [Controls](docs/running.md#controls) · [Gallery](docs/images/README.md) · [Roadmap](docs/production/plan.md) · [Historical sources](docs/history/sources.md)
 
 [![Looking through a woven fence and open gates at the thatched houses on West Row](docs/images/west-row.webp)](docs/images/west-row.webp)
 
 ## Explore the village
 
-The current build connects four houses, two barns, the oven shelter and St Martin’s church on one continuous landscape. Follow the cart tracks downhill, or head up the lane to see the roof timbers of the North Manor barn.
+The current build connects four houses, two barns, the oven shelter and St Martin’s church on one continuous landscape. Follow the cart tracks downhill, step inside the open hall or head up the lane to see the roof timbers of the North Manor barn.
 
 | The church road | The open hearth |
 |:---:|:---:|
 | [![Church and winding lane across the valley](docs/images/church-road.webp)](docs/images/church-road.webp) | [![Daylight and firelight in the open hall](docs/images/hearth.webp)](docs/images/hearth.webp) |
 
-**Phase 2B is in progress.** The village is a playable environment for testing light, materials and movement. The first story sequence and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
+From the lane above the oven, look across the [eastern bank](docs/engineering/holding/landscape.md) to the harvested strips. Back on West Row, start a **Passing shower** under **Esc → Scene controls → Weather**. Watch water collect in the wheel ruts and listen as you step from the lane under the thatch.
 
-## Run at 1440p
+| The eastern fields | A downpour on West Row |
+|:---:|:---:|
+| [![The track above the oven, with grassland and harvested strips across the valley](docs/images/east-bank.webp)](docs/images/east-bank.webp) | [![Rain falling across the open gate and wet cart tracks on West Row](docs/images/west-row-rain.webp)](docs/images/west-row-rain.webp) |
 
-The repository contains the engine, scene generators and test fixtures. Build the scenes locally on **Windows x64** with a compatible **GeForce RTX** GPU. Interactive views default to **DLSS 4.5 Quality**.
+**Phase 2B is in progress.** The village is a playable environment for testing light, materials, sound and movement. The first story sequence and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
 
-Follow the [first build guide](docs/running.md#first-build) to set up Rust, the Vulkan and DLSS SDKs, [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) and [TreeGen](https://github.com/SamG-Coder/ProcThreeTree). Once the village is prepared, run this from the project root.
+## Build and play
+
+Build the engine and generate the scenes locally. The [first build guide](docs/running.md#first-build) covers Rust, MSVC, the Vulkan and DLSS SDKs, [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) and [TreeGen](https://github.com/SamG-Coder/ProcThreeTree). Prepare the **Village** build set, then run this from the project root for 1440p borderless fullscreen.
 
 ~~~powershell
-.\Village.cmd --width 2560 --height 1440
+.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m
 ~~~
 
-Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. Run [Rain.cmd](Rain.cmd) to hear rain on the lane, under thatch and beside the pond. [Audio options](docs/running.md#audio) let you test a footstep on the current ground. The [settings page](docs/running.md#village) shows the render and output resolutions. For a 16∶9 display, use `.\Village.cmd --fullscreen --width 2560 --height 1440`. For the 16∶10 gallery size, run `.\Village.cmd --fullscreen --width 2560 --height 1600`.
+At 1440p, DLSS Quality reconstructs a **1707 × 960** render to **2560 × 1440**. The [Graphics page](docs/running.md#graphics) shows both sizes. Run [Village.cmd](Village.cmd) without arguments to use your saved settings, or [Rain.cmd](Rain.cmd) to start in steady rain.
+
+Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. In [Audio](docs/running.md#audio), choose **Test footstep** to hear the surface underfoot.
 
 ## Lighting studio
 
@@ -44,6 +59,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 |---|---|
 | Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Terrain atlas](docs/history/atlas/README.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
+| Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |
 | Production | [Original brief](docs/brief.md) · [Asset standard](docs/production/assets.md) · [Asset register](assets/registry.json) · [Release checks](tools/assets.py) |
 
 ## License

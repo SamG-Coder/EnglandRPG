@@ -3,6 +3,14 @@
     "studio": false, "width": 3200, "height": 1504, "exposure": 0.95, "frames": 120,
     "camera": {"cut":true,"eye":[8.85,5.39,0.37],"aim":[-5.24,10.56,1.6],"fov":75,"time":{"wind":15}}
   },
+  "west-row-rain": {
+    "studio": false, "width": 2560, "height": 1440, "exposure": 0.95, "frames": 144,
+    "camera": {"cut":true,"eye":[7.75,5.52,-0.04],"aim":[-5.24,10.56,1.12],"fov":70,"time":{"wind":15},"weather":"downpour"}
+  },
+  "east-bank": {
+    "studio": false, "width": 2560, "height": 1440, "exposure": 0.95, "frames": 144,
+    "camera": {"cut":true,"eye":[1.219,-15.114,-0.16036],"aim":[41.62,-52,-5.5],"fov":91,"time":{"wind":15},"weather":"fair"}
+  },
   "church-road": {
     "studio": false, "width": 2560, "height": 1600, "exposure": 0.95, "frames": 144,
     "camera": {"cut":true,"eye":[-16.6,-88.7,-4.56],"aim":[-46.4,-221.7,-13.3],"fov":49,"time":{"wind":15}}

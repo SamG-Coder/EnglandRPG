@@ -1,29 +1,29 @@
 # Build and run EnglandRPG
 
-[Overview](../README.md) · [Prepare a build](#prepare-a-build) · [Village](#village) · [Lighting studio](#lighting-studio) · [Guided walk and studies](#guided-walk-and-studies)
+[Overview](../README.md) · [First build](#first-build) · [NVIDIA DLSS](#nvidia-dlss) · [Village](#village) · [Graphics](#graphics) · [Lighting studio](#lighting-studio) · [Guided walk and studies](#guided-walk-and-studies)
 
 ## Prepare a build
 
-The Windows build generates the village, trees and material maps locally. The repository includes the scene generators, source data and small test scenes. The launchers look for the resulting files under `out`. A complete local build occupies about 3.2 GiB there. Allow extra space for Cargo, the tools and the temporary copy of a scene during rebuilding.
+The Windows build generates the village, trees and material maps locally. The repository includes the scene generators, source data and small test scenes. The launchers look for the resulting files under `out`. A complete local build occupies about 3.3 GiB there. Allow extra space for Cargo, the tools and the temporary copy of a scene during rebuilding.
 
 ### Requirements
 
 | Component | What the build uses |
 |---|---|
-| Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. The development GPU is a GeForce RTX 5080. Memory use depends on resolution and scene. |
+| Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan 1.2 with hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. **Tested only on a GeForce RTX 5080** with driver 616.64. Memory use depends on resolution and scene. |
 | Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
 | [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
-| [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) | The NGX headers, x64 development library and signed Windows release runtime. Game views default to DLSS 4.5 Quality. |
+| [NVIDIA DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) | The NGX headers, x64 development library and [signed Windows Super Resolution runtime](#nvidia-dlss). Game views default to DLSS 4.5 Quality. |
 | [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
 | Village only | Git, Node.js (tested on 24), npm and a [TreeGen Git checkout](https://github.com/SamG-Coder/ProcThreeTree). The exporter uses both the source and editor modules. |
 
 ### First build
 
-Run PowerShell from the EnglandRPG root. Adjust the example paths to point at your local SDK, NVIDIA release runtime and BlenderCLI installation. Set them again if you open a new shell.
+Run PowerShell 7 from the EnglandRPG root. Adjust the example paths to point at your local SDK, NVIDIA release runtime and BlenderCLI installation. Set them again if you open a new shell.
 
 ~~~powershell
 $env:DLSS_SDK = 'D:\SDKs\DLSS'
-$runtime = 'D:\SDKs\DLSS\lib\Windows_x86_64\rel\nvngx_dlss.dll'
+$runtime = Join-Path $env:DLSS_SDK 'lib\Windows_x86_64\rel\nvngx_dlss.dll'
 $blender = 'D:\BlenderCLR\install\blender.exe'
 ~~~
 
@@ -45,7 +45,7 @@ Build the village, check its geometry and placements, then start a walk.
 .\Village.cmd
 ~~~
 
-The village opens at 1600 × 900 on the first run and remembers settings you apply. For 1440p, use `.\Village.cmd --width 2560 --height 1440`.
+The village opens at 1600 × 900 on the first run and remembers settings you apply. For [1440p and the gallery settings](#graphics), use `.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m`.
 
 For a smaller first build, the studio only needs the renderer toolchain and BlenderCLI. It works without Node or TreeGen.
 
@@ -58,11 +58,11 @@ For a smaller first build, the studio only needs the renderer toolchain and Blen
 
 | `-BuildSet` | Assets prepared | Launch |
 |---|---|---|
-| `Village` | Walkable site, surfaces, trees, woodland placements and audits | [Village.cmd](../Village.cmd) |
+| `Village` | Walkable site, surfaces, trees, woodland placements and audits | [Village.cmd](../Village.cmd), [Rain.cmd](../Rain.cmd) or the [optional bank test](#neural-rendering) |
 | `Studio` | Two light panels, shutter, movable vessel, material samples and a wood fire | [Studio.cmd](../Studio.cmd) |
 | `Studies` | Jug, opening and alternate placement studies | [Walk.cmd](../Walk.cmd) or [Inspect.cmd](../Inspect.cmd) |
 | `Engine` | Rebuilds the executable and checks the DLSS runtime. Keeps existing scenes. | Any previously prepared scene |
-| `All` | Default when the flag is omitted. Prepares every set. | All four launchers |
+| `All` | Default when the flag is omitted. Prepares every set. | All prepared scenes |
 
 The [preparation script](../tools/prepare.ps1) builds a locked release. Add `-Offline` for cached Cargo dependencies. Add `-Review` to create a separate copy in `out\review`. Launch a review village with `.\out\review\EnglandRPG.exe --village`. Close the copy you are rebuilding first.
 
@@ -70,23 +70,49 @@ Preparation stages the selected scenes before it replaces the installed files. I
 
 Run `.\tools\test_prepare.ps1` to check installation and rollback in a temporary directory without launching the game or using the SDKs.
 
-**DLSS runtime.** Set `DLSS_SDK` to the root containing `include\nvsdk_ngx_helpers_vk.h` and `lib\Windows_x86_64\x64\nvsdk_ngx_d.lib`. The script checks for `dlss\nvngx_dlss.dll` under the output folder, then `lib\Windows_x86_64\rel\nvngx_dlss.dll` in the SDK. You can specify the file explicitly with `-DlssRuntime`. The script verifies the NVIDIA signature and version before installing it. The script requires version 310.5.0.0 or newer. The tested runtime is 310.9.1. The NVIDIA DLL is obtained separately. A failed DLSS initialization stops the game with a diagnostic.
+### NVIDIA DLSS
+
+The interactive renderer requires **NVIDIA DLSS Super Resolution**. Download the [tested DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) from NVIDIA. Its [Windows x64 release folder](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5/lib/Windows_x86_64/rel) contains the signed `nvngx_dlss.dll` **310.9.1.0** used for the [gallery](images/README.md#camera-settings). The [preparation script](../tools/prepare.ps1) checks the signature and requires version **310.5.0.0 or newer**. If DLSS fails to initialize, the game stops and reports the error.
+
+| File | Where it belongs | When you need it |
+|---|---|---|
+| `include\nvsdk_ngx_helpers_vk.h` and `lib\Windows_x86_64\x64\nvsdk_ngx_d.lib` | Under the SDK root set in `DLSS_SDK` | Building the engine |
+| `nvngx_dlss.dll` | Pass the signed file to `-DlssRuntime`. The script installs it in `out\dlss`. | All interactive views and gallery captures |
+| `nvngx_dlssd.dll` | Beside `nvngx_dlss.dll` | Optional Ray Reconstruction |
+| `nvngx_dlssnr.dll` | See [Neural Rendering](#neural-rendering) for the search path. | Optional experiments including [Bank.cmd](../Bank.cmd) |
+
+Without `-DlssRuntime`, the script looks in the build’s `dlss` directory first, then in `lib\Windows_x86_64\rel` under the SDK root. You can reproduce the gallery with both optional features off.
 
 ## Village
 
 Start at the open gate on West Row. The house is on the right. From the lane follow the wheel tracks downhill towards the oven, church and pond, or walk uphill towards the North Manor barn. [Site notes](engineering/holding/README.md) describe the reconstruction, its measured extent and known omissions.
 
-Press **Esc** to pause and release the mouse. Click **Options** to set the display mode, resolution, upscaler, mouse sensitivity and vertical look direction. Choose **Apply**. When the display size or mode changes, select **Keep settings** within 15 seconds or the previous settings return. Esc backs out of a page. **Quit to desktop** asks for confirmation.
+Press **Esc** to pause and release the mouse. **Options** opens the display, graphics, audio and mouse settings. Esc backs out of a page. **Quit to desktop** asks for confirmation.
 
-[![The Village pause menu, display options and upscaler settings](images/options.webp)](images/options.webp)
+### Graphics
 
-**Upscaler** shows the input and output sizes. Choose Quality, Balanced, Performance, Ultra Performance or DLAA. The default is DLSS 4.5 Quality with preset M. At 2560 × 1600 it traces 1707 × 1067 pixels. Borderless fullscreen retains the desktop mode and fits the selected output to the screen without stretching. Run `.\Village.cmd --fullscreen --width 2560 --height 1600` to match the size of most [gallery views](images/README.md). Explicit dimensions override saved display settings for that run. Applying settings in the Village saves them in `%LOCALAPPDATA%\EnglandRPG\settings.json`.
+To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.
 
-On a 16:9 monitor, use `.\Village.cmd --fullscreen --width 2560 --height 1440` for a full 1440p output without pillarboxing.
+1. Choose **Borderless fullscreen** and a **Resolution** that matches your monitor’s aspect ratio. The game fits the image to the desktop without stretching. A 16∶10 image on a 16∶9 screen leaves bars at the sides.
+2. Open **Graphics**. On the **NVIDIA DLSS** page, set **Image quality** to **Quality** and **DLSS model** to **Preset M**. Leave **Ray Reconstruction** and **Neural Rendering** off. The model setting requests a preset from the driver.
+3. Choose **Apply**. If the display size or mode changes, select **Keep settings** within 15 seconds or the previous settings return.
 
-The **Upscaler** page exposes Super Resolution model hints and Ray Reconstruction when a compatible `nvngx_dlssd.dll` is present alongside `nvngx_dlss.dll`. Model hints are requests to the driver. The Frame Generation, Reflex and sync controls are unavailable in this checkpoint.
+| Options | Graphics |
+|:---:|:---:|
+| [![Village display, resolution, graphics, audio and mouse options at 1440p](images/options.webp)](images/options.webp) | [![NVIDIA DLSS page showing Quality, Preset M and the 1440p render and output sizes](images/graphics.webp)](images/graphics.webp) |
 
-**Optional Neural Rendering** runs on the tone-mapped frame before the overlay. The menu reports detection separately from activation. The renderer checks the NVIDIA signature and requires the requested library to load. The default search location is `C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll`. Set `ENGLANDRPG_DLSSNR` to the full DLL path to override it. This is an experimental use of NGX feature 18 and requires a compatible runtime and driver. No NVIDIA binaries are included.
+The **Render** size is the path tracer’s input to DLSS. **Output** is the reconstructed image. These commands select DLSS 4.5 Quality for one run from the repository root.
+
+| Screen | Render | Output | PowerShell command |
+|---|---:|---:|---|
+| 16∶9 | 1707 × 960 | 2560 × 1440 | `.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m` |
+| 16∶10 | 1707 × 1067 | 2560 × 1600 | `.\Village.cmd --fullscreen --width 2560 --height 1600 --dlss quality --dlss-model m` |
+
+Run `.\Village.cmd` without dimensions to restore saved display settings. **Apply** saves preferences in `%LOCALAPPDATA%\EnglandRPG\settings.json`. Other image quality choices include Balanced, Performance, Ultra Performance and DLAA. Frame Generation, Reflex and vertical sync controls are unavailable in this build.
+
+### Neural Rendering
+
+This optional experiment runs on the tone-mapped frame before the overlay. The menu reports detection separately from activation. The renderer checks the NVIDIA signature and requires the requested library to load. The default search location is `C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll`. Set `ENGLANDRPG_DLSSNR` to the full DLL path to override it. This is an experimental use of NGX feature 18 and requires a compatible runtime and driver. No NVIDIA binaries are included.
 
 ```powershell
 .\Village.cmd --fullscreen --width 2560 --height 1440 --dlss-nr on --nr-style 0 --nr-intensity 50
@@ -104,6 +130,8 @@ Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. 
 ```
 
 `--nr-layer` takes intensity, tone and structure percentages followed by paths per camera hit. Use 0 for automatic, 1, 2 or 4. Water always follows at least two directions. `--nr-colour` takes signed lightness, warmth, saturation and optional contrast. `--nr-view` accepts `beauty`, `layers`, `samples`, `intensity`, `tone` or `structure`. For bounded replay reports, `--record surfaces` summarizes visible parts and materials without writing a sequence of images.
+
+### Controls
 
 | Control | Action |
 |---|---|

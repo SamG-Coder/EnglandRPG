@@ -1,8 +1,8 @@
 # EnglandRPG in pictures
 
-[Overview](../../README.md) · [Build and controls](../running.md) · [Camera settings](#camera-settings)
+[Overview](../../README.md) · [Build and controls](../running.md) · [Graphics settings](../running.md#graphics) · [Camera settings](#camera-settings)
 
-These nine frames come from the same native renderer used for the [village](../engineering/holding/README.md) and the [lighting studio](../engineering/studio.md). Select any image to see it at its original output resolution. The scenes are work in progress.
+These eleven screenshots come directly from the [village](../engineering/holding/README.md) and the [lighting studio](../engineering/studio.md). Select an image to see it at its original output resolution. **Tested only on an NVIDIA GeForce RTX 5080** with **DLSS 4.5 Super Resolution in Quality mode**. The [graphics guide](../running.md#graphics) shows the settings in the game.
 
 ## West Row
 
@@ -13,6 +13,14 @@ The open yard gate marks the start of the walk. Inside, daylight reaches past th
 | The hearth | At the board |
 |:---:|:---:|
 | [![Sunlight crossing the floor beside the open hearth](hearth.webp)](hearth.webp) | [![A glazed jug, a bowl of apples and a knife on the board below a window](board.webp)](board.webp) |
+
+## Weather and the eastern fields
+
+| A downpour at the gate | Looking east from the lane |
+|:---:|:---:|
+| [![Rain falling on the thatch and wet wheel ruts at the gate](west-row-rain.webp)](west-row-rain.webp) | [![A thatched house and tiled oven shelter below the harvested fields](east-bank.webp)](east-bank.webp) |
+
+Compare the wet tracks with the dry lane in the opening view. In **Esc → Scene controls → Weather**, choose **Downpour** for the rain shown here. The [eastern bank study](../engineering/holding/landscape.md) explains how the terrain survey and the evidence for cultivation informed the view across the valley.
 
 ## Down to St Martin’s
 
@@ -40,23 +48,27 @@ The four spheres have the same base colour and different roughness. Watch the hi
 
 ## Camera settings
 
-All views used the temporal movie recorder with DLSS 4.5 Quality and the filmic curve on a GeForce RTX 5080. Each camera starts with a cut, then holds still for the number of frames shown. These stills show the image after the camera settles. For moving views and rapid lighting changes see [recorded walks](../engineering/holding/walk-review.md) and [studio tests](../engineering/studio.md).
+The [capture build](https://github.com/SamG-Coder/EnglandRPG/tree/e05e0da80a478d9ac4eb2fa57a7dc12ee2ee9c6c) ran on Windows x64 with NVIDIA driver 616.64 and the signed [Super Resolution runtime](../running.md#nvidia-dlss) 310.9.1.0. The renderer requested **Quality** and **Preset M**, used the filmic curve and kept Ray Reconstruction and Neural Rendering off.
 
-The cover is 3200 × 1504, the studio is 2560 × 1152 and the other frames are 2560 × 1600. The renderer wrote PNGs. The WebP files retain the dimensions and framing. No image synthesis or retouching was used.
+Each shot starts with a camera cut. The temporal recorder then holds the camera and scene time fixed, saving only the last frame. The only processing after capture was converting the PNGs to WebP at the original dimensions. For movement and rapid light changes, see the [recorded walks](../engineering/holding/walk-review.md) and [studio tests](../engineering/studio.md).
 
-| View | Field of view | Exposure | Frames |
-|---|---:|---:|---:|
-| [west-row](west-row.webp) | 75° | 0.95 | 120 |
-| [church-road](church-road.webp) | 49° | 0.95 | 144 |
-| [hearth](hearth.webp) | 78° | 2.24 | 150 |
-| [board](board.webp) | 65° | 2.24 | 150 |
-| [st-martins](st-martins.webp) | 67° | 0.95 | 144 |
-| [nave](nave.webp) | 79° | 2.24 | 150 |
-| [pond](pond.webp) | 81° | 0.95 | 144 |
-| [barn](barn.webp) | 77° | 2.24 | 150 |
-| [lighting-studio](lighting-studio.webp) | 78° | 2.52 | 136 |
+| View | Output | Horizontal field of view | Exposure | Frames |
+|---|---:|---:|---:|---:|
+| [west-row](west-row.webp) | 3200 × 1504 | 75° | 0.95 | 120 |
+| [west-row-rain](west-row-rain.webp) | 2560 × 1440 | 70° | 0.95 | 144 |
+| [east-bank](east-bank.webp) | 2560 × 1440 | 91° | 0.95 | 144 |
+| [church-road](church-road.webp) | 2560 × 1600 | 49° | 0.95 | 144 |
+| [hearth](hearth.webp) | 2560 × 1600 | 78° | 2.24 | 150 |
+| [board](board.webp) | 2560 × 1600 | 65° | 2.24 | 150 |
+| [st-martins](st-martins.webp) | 2560 × 1600 | 67° | 0.95 | 144 |
+| [nave](nave.webp) | 2560 × 1600 | 79° | 2.24 | 150 |
+| [pond](pond.webp) | 2560 × 1600 | 81° | 0.95 | 144 |
+| [barn](barn.webp) | 2560 × 1600 | 77° | 2.24 | 150 |
+| [lighting-studio](lighting-studio.webp) | 2560 × 1152 | 78° | 2.52 | 136 |
 
-The [camera file](cameras.json) includes eye and target coordinates in metres, horizontal field of view and animation times. To revisit one composition, [prepare](../running.md#first-build) the corresponding scene, then run this PowerShell example from the repository root. It creates a new output directory for each run. Set `$view` to any name in the table. Changes to the build, frame sequence and driver can change individual pixels.
+### Reproduce a shot
+
+The [camera file](cameras.json) includes eye and target coordinates in metres, field of view, exposure, scene time and weather overrides. [Prepare](../running.md#first-build) the Village or Studio, then run this in PowerShell 7 from the repository root. Set `$view` to any name in the table. Use the camera file in this gallery with the capture build linked above. Engine changes and driver overrides can affect individual pixels.
 
 ~~~powershell
 $view = 'west-row'
@@ -81,7 +93,11 @@ $options = @(
     '--route', $route, '--sequence', (Join-Path $dir.FullName 'frames'),
     '--record', 'movie', '--temporal', '--warmup', 12, '--keyframes', ($shot.frames - 1),
     '--width', $shot.width, '--height', $shot.height, '--exposure', $shot.exposure,
-    '--nee', 2, '--bounce-nee', 1, '--coverage', 4, '--filmic', '--dlss', 'quality'
+    '--nee', 2, '--bounce-nee', 1, '--coverage', 4, '--filmic',
+    '--dlss', 'quality', '--dlss-model', 'm', '--ray-reconstruction', 'off', '--dlss-nr', 'off'
 )
 & .\out\EnglandRPG.exe @scene @options
+if ($LASTEXITCODE) { throw "Capture failed for $view" }
+Get-ChildItem -LiteralPath (Join-Path $dir.FullName 'frames') -Filter '*.png' |
+    Select-Object -ExpandProperty FullName
 ~~~
