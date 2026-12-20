@@ -28,13 +28,23 @@ enum Change {
 
 struct Trial {
     previous: Preferences,
-    deadline: Instant,
+    deadline: Option<Instant>,
+}
+
+// Only one frame can be in flight. Changing the page or its viewport
+// invalidates even a queued frame which has yet to reach presentation.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Delivery {
+    Waiting,
+    Queued,
+    Visible,
 }
 
 pub(super) struct Pause {
     pub(super) active: Preferences,
     edit: Preferences,
     page: Option<Page>,
+    delivery: Delivery,
     pending: Option<Change>,
     trial: Option<Trial>,
     feedback: Feedback,
@@ -53,14 +63,19 @@ impl Pause {
             o.fullscreen,
             o.reconstruction.unwrap_or_default(),
         );
-        if can_save && o.restore_display {
+        if can_save {
             match Preferences::load() {
-                Ok(Some(saved)) => {
+                Ok(Some(saved)) if o.restore_display => {
                     active = saved;
                     active.fullscreen |= o.fullscreen;
                     if let Some(method) = o.reconstruction {
                         active.reconstruction = method;
                     }
+                }
+                Ok(Some(saved)) => {
+                    // A command-line display override leaves mouse preferences intact.
+                    active.sensitivity = saved.sensitivity;
+                    active.invert_y = saved.invert_y;
                 }
                 Err(e) => eprintln!("Ignoring unreadable settings. {e:#}"),
                 Ok(None) => {}
@@ -70,6 +85,7 @@ impl Pause {
             active,
             edit: active,
             page: None,
+            delivery: Delivery::Waiting,
             pending: None,
             trial: None,
             feedback: Feedback::None,
@@ -82,8 +98,34 @@ impl Pause {
     pub(super) fn open(&self) -> bool {
         self.page.is_some()
     }
-    fn set_page(&mut self, page: Page) {
+    pub(super) fn invalidate(&mut self) {
         self.held = None;
+        self.delivery = Delivery::Waiting;
+    }
+    pub(super) fn queued(&mut self) {
+        if self.open() && self.delivery == Delivery::Waiting {
+            self.delivery = Delivery::Queued;
+        }
+    }
+    pub(super) fn presented(&mut self, now: Instant) {
+        if self.delivery == Delivery::Queued {
+            self.delivery = Delivery::Visible;
+            if let Some(trial) = &mut self.trial {
+                trial
+                    .deadline
+                    .get_or_insert(now + Duration::from_secs(u64::from(TRIAL_SECS)));
+            }
+        }
+    }
+    pub(super) fn ready(&self) -> bool {
+        self.delivery == Delivery::Visible && self.pending.is_none()
+    }
+    pub(super) fn sync_fullscreen(&mut self, fullscreen: bool) {
+        self.active.fullscreen = fullscreen;
+        self.edit.fullscreen = fullscreen;
+    }
+    fn set_page(&mut self, page: Page) {
+        self.invalidate();
         self.page = Some(page);
         self.feedback = Feedback::None;
     }
@@ -104,15 +146,12 @@ impl Pause {
         }
     }
     fn seconds(&self, now: Instant) -> u8 {
-        self.trial.as_ref().map_or(0, |trial| {
-            trial
-                .deadline
-                .saturating_duration_since(now)
-                .as_secs_f32()
-                .ceil() as u8
+        let Some(trial) = &self.trial else { return 0 };
+        trial.deadline.map_or(TRIAL_SECS, |deadline| {
+            deadline.saturating_duration_since(now).as_secs_f32().ceil() as u8
         })
     }
-    fn schedule_timeout(&mut self, now: Instant) {
+    pub(super) fn schedule_timeout(&mut self, now: Instant) {
         if self.trial.is_some() && self.seconds(now) == 0 {
             self.pending = Some(Change::Revert);
         }
@@ -184,12 +223,13 @@ impl Live {
 
     fn resume(&mut self, capture: bool) {
         self.pause.page = None;
+        self.pause.invalidate();
         self.pause.clear_pointer();
         self.input.held.clear();
         self.input.clear_pending();
         self.clock = Instant::now();
         self.window.set_cursor(CursorIcon::Default);
-        if capture && self.input.focused {
+        if capture && self.input.focused && !self.playback.follow {
             self.mouse_look(true);
         }
     }
@@ -225,7 +265,8 @@ impl Live {
     }
 
     pub(super) fn menu_click(&mut self, pressed: bool, o: &Options) -> bool {
-        if self.pause.pending.is_some() || !self.input.focused {
+        if !self.pause.ready() || !self.input.focused || self.dirty {
+            self.pause.held = None;
             return false;
         }
         let action = self.pause_panel().and_then(|panel| panel.hover);
@@ -308,8 +349,8 @@ impl Live {
     // retains its desktop mode. A smaller window gets the same centred fit.
     fn try_video(&mut self, next: Preferences) -> Result<()> {
         let size = [next.width, next.height];
-        self.renderer.resize(next.width, next.height)?;
-        self.renderer.set_reconstruction(next.reconstruction)?;
+        self.renderer
+            .resize_with(next.width, next.height, next.reconstruction)?;
         self.chain.set_output(size)?;
         Ok(())
     }
@@ -373,7 +414,7 @@ impl Live {
             Change::Apply if switched || resize => {
                 self.pause.trial = Some(Trial {
                     previous: old,
-                    deadline: Instant::now() + Duration::from_secs(u64::from(TRIAL_SECS)),
+                    deadline: None,
                 });
                 self.pause.set_page(Page::Confirm);
             }
@@ -409,4 +450,58 @@ pub(super) fn window_size(
         (width as f64 * scale).round().max(1.) as u32,
         (height as f64 * scale).round().max(1.) as u32,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn menu() -> Pause {
+        let options = Options::parse(["room".to_owned()].into_iter()).unwrap();
+        Pause::new(&options, false)
+    }
+
+    #[test]
+    fn trial_only_arms_on_its_own_first_successful_presentation() {
+        let mut pause = menu();
+        let now = Instant::now();
+        let duration = Duration::from_secs(u64::from(TRIAL_SECS));
+        pause.set_page(Page::Options);
+        pause.queued();
+        pause.trial = Some(Trial {
+            previous: pause.active,
+            deadline: None,
+        });
+        pause.set_page(Page::Confirm);
+        pause.presented(now);
+        assert!(!pause.ready());
+
+        pause.queued();
+        let shown = now + duration;
+        pause.schedule_timeout(shown);
+        assert!(pause.pending.is_none() && !pause.ready());
+        pause.presented(shown);
+        assert!(pause.ready());
+        assert_eq!(pause.seconds(shown), TRIAL_SECS);
+
+        // Recreating the viewport cancels the held click, without restarting the trial.
+        pause.held = Some(Action::Keep);
+        pause.invalidate();
+        assert!(pause.held.is_none() && !pause.ready());
+        pause.queued();
+        pause.presented(shown + Duration::from_secs(1));
+        assert!(pause.ready());
+        pause.schedule_timeout(shown + duration);
+        assert!(!pause.ready() && matches!(pause.pending, Some(Change::Revert)));
+    }
+
+    #[test]
+    fn fullscreen_shortcut_updates_both_sides_of_the_next_trial() {
+        let mut pause = menu();
+        for fullscreen in [true, false] {
+            pause.sync_fullscreen(fullscreen);
+            assert_eq!(pause.active.fullscreen, fullscreen);
+            assert_eq!(pause.edit, pause.active);
+        }
+    }
 }

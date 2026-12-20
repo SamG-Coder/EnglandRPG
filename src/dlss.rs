@@ -47,6 +47,7 @@ pub enum Reconstruction {
     #[default]
     Dlss,
     Perspective,
+    Adaptive,
     Orthographic,
     Camera,
 }
@@ -56,7 +57,8 @@ impl Reconstruction {
         match self {
             Self::Dlss => Mode::Quality.label(),
             Self::Perspective => "Perspective",
-            Self::Orthographic => "Orthographic",
+            Self::Adaptive => "Orthographic · adaptive edges",
+            Self::Orthographic => "Orthographic · two layers",
             Self::Camera => "Orthographic + camera detail",
         }
     }
@@ -133,12 +135,8 @@ impl Dlss {
         };
         let dlss = initialize?;
         println!(
-            "{}    {} x {} -> {} x {}    NGX Super Resolution, preset M requested",
-            mode.label(),
-            input[0],
-            input[1],
-            output[0],
-            output[1]
+            "Initialized NGX Quality (preset M requested)    {} x {} -> {} x {}",
+            input[0], input[1], output[0], output[1]
         );
         Ok(Some(dlss))
     }
@@ -202,6 +200,7 @@ mod tests {
         for (method, name, sr_input) in [
             (Dlss, "dlss", true),
             (Perspective, "perspective", true),
+            (Adaptive, "adaptive", false),
             (Orthographic, "orthographic", false),
             (Camera, "camera", false),
         ] {

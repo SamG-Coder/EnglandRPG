@@ -25,23 +25,32 @@ fn main() {
         "glass_aa",
         "counters",
     ] {
-        compile(name, name, false);
+        compile(name, name, None);
     }
-    compile("reconstruction/perspective", "perspective", false);
-    compile("reconstruction/orthographic", "orthographic", false);
-    compile("reconstruction/orthographic", "camera_reconstruction", true);
-    compile("trace", "camera_trace", true);
-    compile("atrous", "camera_atrous", true);
+    compile("reconstruction/perspective", "perspective", None);
+    compile("reconstruction/orthographic", "orthographic", None);
+    compile(
+        "reconstruction/orthographic",
+        "adaptive",
+        Some("ADAPTIVE_EDGES"),
+    );
+    compile(
+        "reconstruction/orthographic",
+        "camera_reconstruction",
+        Some("CAMERA_RECONSTRUCTION"),
+    );
+    compile("trace", "camera_trace", Some("CAMERA_RECONSTRUCTION"));
+    compile("atrous", "camera_atrous", Some("CAMERA_RECONSTRUCTION"));
     // Includes are shared by several entries. Track additions as well as edits.
     println!("cargo:rerun-if-changed=shaders");
 }
 
-fn compile(source: &str, name: &str, camera: bool) {
+fn compile(source: &str, name: &str, variant: Option<&str>) {
     let src = format!("shaders/{source}.comp");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.spv"));
     let mut compiler = Command::new("glslc");
-    if camera {
-        compiler.arg("-DCAMERA_RECONSTRUCTION=1");
+    if let Some(flag) = variant {
+        compiler.arg(format!("-D{flag}=1"));
     }
     let status = compiler
         .args(["--target-env=vulkan1.2", "-O", "-Ishaders", &src, "-o"])

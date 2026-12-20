@@ -1,5 +1,7 @@
 # EnglandRPG
 
+**Research branch** · [Village reconstruction methods and archived Studio results](research/reconstruction/README.md)
+
 **Wharram Percy, Yorkshire Wolds · September 1368**
 
 EnglandRPG is a first-person historical RPG in development. Walk from the thatched houses on West Row to the church and pond in the valley. The native Rust and Vulkan engine traces sunlight, reflections and firelight in real time.
@@ -20,7 +22,7 @@ The current build connects four houses, two barns, the oven shelter and St Marti
 
 ## Run at 1440p
 
-The repository contains the engine, scene generators and test fixtures. Build the scenes locally on **Windows x64** with a compatible **GeForce RTX** GPU. Interactive views use **DLSS 4.5 Quality**.
+The repository contains the engine, scene generators and test fixtures. Build the scenes locally on **Windows x64** with a compatible **GeForce RTX** GPU. Interactive views default to **DLSS 4.5 Quality**.
 
 Follow the [first build guide](docs/running.md#first-build) to set up Rust, the Vulkan and DLSS SDKs, [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) and [TreeGen](https://github.com/SamG-Coder/ProcThreeTree). Once the village is prepared, run this from the project root.
 
@@ -28,7 +30,7 @@ Follow the [first build guide](docs/running.md#first-build) to set up Rust, the 
 .\Village.cmd --width 2560 --height 1440
 ~~~
 
-Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **1** for the lane, **6** for the nave, **7** for the pond or **F1** for all controls.
+Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Viewpoints, Scene controls and Options. Use **Options → Upscaler** to compare reconstruction methods.
 
 ## Lighting studio
 

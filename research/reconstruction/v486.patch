@@ -1,0 +1,109 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -48,5 +48,5 @@
+   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
+   --plantings FILE   append transforms for a site's existing TreeGen species
+-  --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
++  --sky-coverage 0|4|8  sample visibility at subpixel foliage edges
+   --dlss quality    DLSS 4.5 Super Resolution, preset M (required for play)
+   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
+@@ -149,5 +149,4 @@
+         let mut smoke_frames = None;
+         let mut wind = None;
+-        let mut sky_coverage = None;
+         let mut specified = false;
+         while let Some(name) = args.next() {
+@@ -250,5 +249,5 @@
+                 "--nee" => s.settings.nee = next()?.parse()?,
+                 "--coverage" => s.settings.coverage = next()?.parse()?,
+-                "--sky-coverage" => sky_coverage = Some(next()?.parse()?),
++                "--sky-coverage" => s.settings.sky_coverage = next()?.parse()?,
+                 "--mesh-cache-mib" => {
+                     s.settings.mesh_cache_mib = next()?.parse()?;
+@@ -350,5 +349,4 @@
+                     replay::Record::Movie | replay::Record::Timing | replay::Record::Counters
+                 ));
+-        s.settings.sky_coverage = sky_coverage.unwrap_or(if presented { 8 } else { 0 });
+         if presented {
+             s.settings.temporal = true;
+@@ -716,25 +714,6 @@
+             let o = parse(arg).unwrap();
+             assert_eq!(o.settings.dlss, Mode::Quality, "{arg}");
+-            assert_eq!(o.settings.sky_coverage, 8);
+             assert!(o.settings.temporal);
+         }
+-        assert_eq!(
+-            parse("v --sky-coverage 0").unwrap().settings.sky_coverage,
+-            0
+-        );
+-        assert_eq!(
+-            parse("v --sky-coverage 4").unwrap().settings.sky_coverage,
+-            4
+-        );
+-        assert!(parse("v --sky-coverage 7").is_err());
+-        assert!(parse("v --sky-coverage 4 --sequence d --record reference").is_err());
+-        assert!(parse("v --mesh-cache-mib 2049").is_err());
+-        assert_eq!(
+-            parse("v --mesh-cache-mib 512")
+-                .unwrap()
+-                .settings
+-                .mesh_cache_mib,
+-            512
+-        );
+         for mode in ["off", "auto", "dlaa", "balanced", "performance"] {
+             assert!(parse(&format!("v --dlss quality --dlss {mode}")).is_err());
+@@ -749,5 +728,4 @@
+         ] {
+             assert_eq!(parse(arg).unwrap().settings.dlss, Mode::Reference);
+-            assert_eq!(parse(arg).unwrap().settings.sky_coverage, 0);
+         }
+         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
+--- a/shaders/trace.comp
++++ b/shaders/trace.comp
+@@ -170,37 +170,16 @@
+ #include "hearth.glsl"
+ #include "apertures.glsl"
+-// Concentrate samples near the sun refracted through a level interface.
+-// The tail covers connections through steeper wave slopes. Actual hits
+-// still determine visibility and transmission through the moving surface.
+-// For a=1-cos(theta), integrate
+-// p(a) over dOmega=2*pi*da to obtain F(a)=a*(1+c/2)/(a+c), F(2)=1.
+-const float WATER_SPREAD=.00115;
+-vec3 waterAxis(vec3 v) {
+-    float m=dot(v,v);
+-    return m>1.e-12?v*inversesqrt(m):vec3(0.,0.,1.);
+-}
+-float waterWidth(vec3 axis) {
+-    // Snell's normal coefficient cos(t)-eta*cos(i) grows at grazing sun.
+-    // Nominal water IOR shapes the guide only. Actual transport uses the
+-    // hit material and the resolved moving interface.
+-    const float eta=1./1.333;
+-    float ct=clamp(abs(axis.z),sqrt(1.-eta*eta),1.);
+-    float tilt=ct-sqrt(max(0.,ct*ct-(1.-eta*eta)));
+-    return WATER_SPREAD*tilt*tilt;
+-}
++// A narrow proposal about the solar direction after refraction at a flat
++// interface. The actual path must still intersect the moving wave normal,
++// transmit, clear the bank, and meet the finite source. This proposal adds
++// no irradiance and retains support for skylight through the BSDF.
++const float WATER_SPREAD=.00035; // 1-cos(half angle)
+ vec3 waterProposal(vec3 axis,vec2 u) {
+-    axis=waterAxis(axis);
+-    float c=waterWidth(axis);
+-    float a=min(2.,c*u.x/((1.-u.x)+.5*c));
+-    vec2 radial=sqrt(max(0.,a*(2.-a)))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
+-    return normalize(basis(axis)*vec3(radial,1.-a));
++    float z=1.-u.x*WATER_SPREAD;
++    vec2 radial=sqrt(max(0.,1.-z*z))*vec2(cos(2.*PI*u.y),sin(2.*PI*u.y));
++    return normalize(basis(axis)*vec3(radial,z));
+ }
+ float waterPdf(vec3 axis,vec3 d,float bsdf,float rate) {
+-    if(rate<=0.)return bsdf;
+-    axis=waterAxis(axis);
+-    float c=waterWidth(axis);
+-    vec3 delta=d-axis;
+-    float a=.5*dot(delta,delta);
+-    float p=c*(1.+.5*c)/(2.*PI*(a+c)*(a+c));
++    float p=dot(axis,d)>=1.-WATER_SPREAD?1./(2.*PI*WATER_SPREAD):0.;
+     return mix(bsdf,p,rate);
+ }

@@ -1,5 +1,21 @@
 # EnglandRPG reconstruction research
 
+## Village
+
+This branch preserves the full renderer comparison in the [Village build](../../docs/running.md). Use **Esc → Options → Upscaler**, choose a method and press **Apply**. Each change clears history while preserving the camera. The Quality input ratio stays the same.
+
+| Option | Argument | Purpose |
+|---|---|---|
+| DLSS 4.5 Quality | `--upscaler dlss` | NVIDIA Super Resolution with preset M requested |
+| Orthographic · adaptive edges | `--upscaler adaptive` | The Studio4K edge pass from [edges.comp](edges.comp) adapted for the current RGB material interface |
+| Orthographic · two layers | `--upscaler orthographic` | The [Village shader](main_ortho.comp) with independent histories on either side of an edge |
+| Orthographic + camera detail | `--upscaler camera` | Two layers with the camera trial’s material footprint, primary triangle guide and filter |
+| Perspective | `--upscaler perspective` | Additional full paths on selected pixels. High GPU cost. |
+
+The timing replay separates the five denoising stages from `super_resolution` in `filter_ms`. Add the separate display time when comparing methods. The archive measurements below belong to the specific Studio builds and scenes described in each section.
+
+## Archived Studio viewer
+
 Open [Studio4K.cmd](Studio4K.cmd) for **3840 × 2160 fullscreen on key 3**, or [Studio.cmd](Studio.cmd) for the windowed comparison starting on key 1. Both launch the separate research viewer. Leave the helper running until Studio exits. Close EnglandRPG before using this window. The helper checks for an active game, waits for the shared GPU lease and holds it until the child exits. No game defaults, installed launchers, exports or production renderer files are changed. **DLSS 4.5 Quality remains the shipping choice.**
 
 | Key | Window title and behavior |
@@ -12,7 +28,7 @@ Use **M** to toggle moving the jug. Watch the inside of the handle, the highligh
 
 ## Camera research checkpoint
 
-[Native 4K crops](../../out/reconstruction/surface-test.png) · [Measured controls and per-move results](camera-checkpoint.json) · [Shader recipe](camera_checkpoint.py)
+Native 4K crops (`out/reconstruction/surface-test.png`) · [Measured controls and per-move results](camera-checkpoint.json) · [Shader recipe](camera_checkpoint.py)
 
 The camera candidate is separate from the current interactive defaults. It tracks two layers at moving boundaries, reevaluates lighting at a visible hit, and uses the primary triangle to integrate a material footprint without a second full path. In the Quality input path the triangle index occupies the auxiliary chart word. The ordinary native coverage path retains its UV chart. The primary input, texture conversion and three 9-tap lighting filters are identical across both methods in this test.
 
@@ -51,7 +67,7 @@ The table uses the runtime-loadable test executable from `--studio --tune --prof
 
 ## Current 4K result
 
-[Full orthographic frame](../../out/reconstruction/final3-size2160/00198.png) · [Same frame in DLSS](../../out/reconstruction/final1-size2160/00198.png) · [Native crops with residual strips](../../out/reconstruction/final3-4k-compare.png) · [Checked run data](edge-results.json) · [Switch log](../../out/reconstruction/edge4k-smoke.log)
+Full orthographic frame (`out/reconstruction/final3-size2160/00198.png`) · Same frame in DLSS (`out/reconstruction/final1-size2160/00198.png`) · Native crops with residual strips (`out/reconstruction/final3-4k-compare.png`) · [Checked run data](edge-results.json) · Switch log (`out/reconstruction/edge4k-smoke.log`)
 
 The RTX 5080 ran the same 283-frame replay separately on keys 1 and 3 with the same embedded executable, runtime and base trace shader. Both runs used 2560 × 1440 input, one base sample per pixel, seed 1, depth 10, two direct samples, one bounce light sample and exposure 2.3. Key 1 invoked NGX with preset M requested. The camera remained perspective in both. Only key 3 adds the visibility and shadow queries described below. This matches the source resolution and base budget. Total ray counts differ.
 
@@ -122,7 +138,7 @@ The original zero-extra-ray orthographic control and DLSS drove the same 283-fra
 | 3840 × 2160 | 2560 × 1440 | 20.666 | 18.865 |
 | 7680 × 4320 | 5120 × 2880 | 82.307 | 75.682 |
 
-[Earlier resolution sweep](../../out/reconstruction/controls-scores.json) · [8K controls](../../out/reconstruction/controls8k-scores.json) · [8K test image](../../out/reconstruction/first8k-size4320quick/00017.png)
+Earlier resolution sweep (`out/reconstruction/controls-scores.json`) · 8K controls (`out/reconstruction/controls8k-scores.json`) · 8K test image (`out/reconstruction/first8k-size4320quick/00017.png`)
 
 ## Rebuild the current viewer
 
@@ -162,7 +178,7 @@ The base film carries the engine's per-hit camera, object and foliage motion. It
 
 ### Base-only motion evidence
 
-[Native data and per-frame errors](motion-results.json) · [Matched crops](../../out/reconstruction/fused-compare.png) · [Full key 3 frame](../../out/reconstruction/fused3-focus/00198.png) · [Vulkan switch test](../../out/reconstruction/motion-smoke.log)
+[Native data and per-frame errors](motion-results.json) · Matched crops (`out/reconstruction/fused-compare.png`) · Full key 3 frame (`out/reconstruction/fused3-focus/00198.png`) · Vulkan switch test (`out/reconstruction/motion-smoke.log`)
 
 The native RTX 5080 replay drove all 250 frames. GPU timings discard the first 24. The table uses the **whole GPU frame** in milliseconds and compares actual 8-bit Studio output to an independently traced 1024 spp linear reference with the same filmic transform and exposure. Lower is better. The retained adjacent pairs were 197–198, 209–210, 233–234 and 248–249. Frame numbers are zero-based.
 
@@ -199,7 +215,7 @@ Both methods reached code zero on all sampled dark panel and fire frames. Both r
 
 ## Why the original orthographic version took 29.48 ms
 
-[Earlier tracing experiment](studio-results.json) · [Original comparison and residuals](../../out/reconstruction/ortho-focus.png)
+[Earlier tracing experiment](studio-results.json) · Original comparison and residuals (`out/reconstruction/ortho-focus.png`)
 
 That experiment kept the full base trace and added a local 32 × 32 parallel camera for selected regions. A projected sample could be refocused, checked by a perspective visibility ray and continued with the engine integrator. The instrumented ablation selected a mean of 14,330 pixels and attempted 256 strata per selected pixel, about 3.67 million extra path samples. Parallel acceptance was 97.2%. The earlier interactive runs cost 4.06 ms for DLSS, 26.91 ms for perspective and 29.48 ms for parallel tracing. Extra paths improved the selected area substantially. Ordinary extra perspective paths were a little more accurate and faster than the parallel variant. The expensive parallel method remains in [focus.glsl](focus.glsl) for offline study only.
 
@@ -221,7 +237,7 @@ That experiment kept the full base trace and added a local 32 × 32 parallel cam
 | Thorn wind crop | 5.482 | 8.720 | 8.579 | 7.551 |
 | Oak wind crop | 7.508 | 10.344 | 11.524 | 11.306 |
 
-[Room](../../out/reconstruction/second-room.png) · [Shake](../../out/reconstruction/second-check.png) · [Panels](../../out/reconstruction/second-panels.png) · [Fire](../../out/reconstruction/second-embers.png) · [Glass](../../out/reconstruction/second-glass.png) · [Thorn](../../out/reconstruction/second-thorn.png) · [Oak](../../out/reconstruction/second-oak.png). Each sheet shows native crops with a 6× absolute residual strip. The table describes the independent reconstruction studies. The [older base-only orthographic results](base-results.json) include the same stress cases.
+Room (`out/reconstruction/second-room.png`) · Shake (`out/reconstruction/second-check.png`) · Panels (`out/reconstruction/second-panels.png`) · Fire (`out/reconstruction/second-embers.png`) · Glass (`out/reconstruction/second-glass.png`) · Thorn (`out/reconstruction/second-thorn.png`) · Oak (`out/reconstruction/second-oak.png`). Each sheet shows native crops with a 6× absolute residual strip. The table describes the independent reconstruction studies. The [older base-only orthographic results](base-results.json) include the same stress cases.
 
 The earlier base-only Studio output and NGX both reached black on all sampled off frames and recovered on the first sampled relit frame. Combined light and shutter motion still showed lag. Resolve revision 3 reduced combined MAE from 3.985 to 3.334 and shutter MAE from 3.220 to 2.655. NGX measured 2.991 and 2.345. Independent references use 1024 spp for the room and panels, 4096 for held fire, 256 for shake and glass, and two independent 64 spp films for each wind pose. Glass uses 512 × 288 to 768 × 432. Foliage references remain noisy. A sparse selection of frames cannot rule out flicker or a fade between samples.
 
@@ -237,7 +253,7 @@ python -B research/reconstruction/motion_check.py --kernel-only
 ./research/reconstruction/studio.ps1 -Original -Ortho
 ```
 
-The build preserves a checked source snapshot in out/reconstruction/frozen, uses git show 37de33d1f781e1cd5c7398884376a0329ea85090 for earlier texture filtering controls in the disposable copy and checks the 21 original SPIR-V modules against out/motion/v486.exe. The [archive report](studio-results.json) records snapshot and executable hashes. Four control frames matched v486 exactly. All 50 common support frames matched. Earlier panel and ember archives only matched 11/32 and 3/10. Use the same-run NGX output for those tests.
+With a full clone, `python -B research/reconstruction/build.py --check-archive` restores the 101 source files from recorded Git revisions and [the control patch](v486.patch), then checks 21 original SPIR-V hashes. It requires Python, glslc and spirv-val. For a different shader compiler use `--local-reference` with the desired build to verify against a separately compiled local control. Use `--prime` for an uninstrumented archive-control.exe. The historical `-Control` capture below requires the exact archived v486.exe and verifies its whole-file hash. The [archive report](studio-results.json) records snapshot and executable hashes. Four control frames matched v486 exactly. All 50 common support frames matched. Earlier panel and ember archives only matched 11/32 and 3/10. Use the same-run NGX output for those tests.
 
 For a fresh replay choose unused series names. This checkout already has the orthographic ablation masks in out/reconstruction/ortho-focus. The score script also needs those masks and the independent reference archive.
 

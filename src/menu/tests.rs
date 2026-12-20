@@ -78,6 +78,25 @@ fn reachable(p: Panel, actions: &[Action]) {
 }
 
 #[test]
+fn village_camera_experiment_keeps_site_controls_without_studio_props() {
+    let mut p = panel(false, Page::Scene);
+    p.scene.studio = true;
+    reachable(
+        p,
+        &[
+            Scene(Motion),
+            Scene(Wind),
+            Scene(Power),
+            Scene(Camera),
+            Scene(Follow),
+            Scene(Shake),
+            Scene(Home),
+            Back,
+        ],
+    );
+}
+
+#[test]
 fn village_and_studio_expose_their_own_controls() {
     for studio in [false, true] {
         let mut links = vec![
@@ -205,6 +224,7 @@ fn each_reconstructor_can_be_selected() {
     let choices = [
         Reconstruction::Dlss,
         Reconstruction::Perspective,
+        Reconstruction::Adaptive,
         Reconstruction::Orthographic,
         Reconstruction::Camera,
     ];

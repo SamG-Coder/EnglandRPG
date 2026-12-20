@@ -351,9 +351,14 @@ impl Panel {
                         "NVIDIA Super Resolution   ·   Default",
                     ),
                     (
+                        Adaptive,
+                        Adaptive.label(),
+                        "Studio method   ·   Single-pass reconstruction",
+                    ),
+                    (
                         Orthographic,
-                        "Orthographic",
-                        "Adaptive edges and two surface histories",
+                        Orthographic.label(),
+                        "Tracks both sides of a moving edge",
                     ),
                     (
                         Camera,
@@ -372,7 +377,7 @@ impl Panel {
                     out.push(
                         Button::new(
                             Upscaler(method),
-                            Rect(10, 138 + index as i32 * 94, 500, 91),
+                            Rect(10, 132 + index as i32 * 81, 500, 78),
                             name,
                             Choice,
                         )
@@ -402,7 +407,7 @@ impl Panel {
                             .enabled(enabled),
                     );
                 };
-                if state.studio {
+                if state.studio && !state.village {
                     add(KeyLight, "Warm panel", on(state.studio_lights[0]), true);
                     add(FillLight, "Cool panel", on(state.studio_lights[1]), true);
                     add(Fire, "Hearth", on(state.studio_lights[2]), true);
@@ -428,6 +433,9 @@ impl Panel {
                         );
                     }
                     add(Follow, "Guided walk", on(state.follow), state.free);
+                    if state.studio {
+                        add(Shake, "Shake camera", "Start", true);
+                    }
                 }
                 add(Home, "Return to start", "Reset", true);
                 out.push(footer(Back, "Back", false));

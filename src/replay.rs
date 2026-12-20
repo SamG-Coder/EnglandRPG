@@ -210,7 +210,10 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     } else {
         None
     };
-    if counters.is_some() && play && r.mode() == crate::dlss::Mode::Reference {
+    if play
+        && (counters.is_some()
+            || (record == Record::Timing && r.mode() == crate::dlss::Mode::Quality))
+    {
         r.filter_ms = Some([0.; 8]);
     }
     let first = steps[0].extract(&rig, o.camera)?;
@@ -376,15 +379,20 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         report["keyframes"] = json!(retained);
     }
     if r.filter_ms.is_some() {
+        let last = if r.mode() == crate::dlss::Mode::Quality {
+            ["super_resolution", "unused_6", "unused_7"]
+        } else {
+            ["coverage", "support", "glass_aa"]
+        };
         report["filter_order"] = json!([
             "transmission",
             "reproject",
             "atrous_1",
             "atrous_2",
             "atrous_4",
-            "coverage",
-            "support",
-            "glass_aa"
+            last[0],
+            last[1],
+            last[2]
         ]);
     }
     drop(r);

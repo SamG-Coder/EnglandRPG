@@ -112,6 +112,10 @@ impl Reconstruction {
                 2,
                 include_bytes!(concat!(env!("OUT_DIR"), "/camera_reconstruction.spv")),
             )),
+            Self::Adaptive => Some(Kernel::new(
+                3,
+                include_bytes!(concat!(env!("OUT_DIR"), "/adaptive.spv")),
+            )),
         }
     }
 }
@@ -121,7 +125,7 @@ pub struct Driver {
     base: vk::DescriptorSetLayout,
     map_bias: u32,
     // Drop the extended descriptors before releasing the shared SR views.
-    native: Option<Passes<3>>,
+    native: Option<Passes<4>>,
     sr: Passes<2>,
 }
 

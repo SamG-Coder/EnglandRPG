@@ -825,14 +825,20 @@ impl Renderer {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
     }
-    pub fn resize(&mut self, w: u32, h: u32) -> Result<()> {
-        // A new swapchain at the old dimensions can reuse all the film
-        // buffers and live history. The presentation format is separate.
-        if [w, h] == self.film.output && self.mode() == self.settings.dlss {
-            return Ok(());
-        }
+    pub fn resize_with(&mut self, w: u32, h: u32, method: Reconstruction) -> Result<()> {
+        // The presentation extent is independent of the selected output.
+        // A method-only switch can keep the film and the current NGX session.
         let output = [w, h];
         let mode = self.settings.dlss;
+        if output == self.film.output && self.mode() == mode {
+            return self.set_reconstruction(method);
+        }
+        ensure!(!self.q.pending(), "cannot resize while a frame is pending");
+        if method == Reconstruction::Camera {
+            self.programs.prepare_camera()?;
+        }
+        // NGX permits only one active feature in this bridge. Leave the old
+        // film bound so a failed resize can restore its session in place.
         self.dlss = None;
         let mut resized = crate::dlss::Dlss::create(
             &self.g,
@@ -843,19 +849,23 @@ impl Renderer {
             self.world.map_bias,
         )?;
         if let Some(sr) = &mut resized {
-            sr.prepare_reconstruction(&mut self.q, self.reconstruction)?;
+            sr.prepare_reconstruction(&mut self.q, method)?;
         }
-        let film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+        let input = resized.as_ref().map_or(output, |sr| sr.input);
+        if output != self.film.output || input != self.render_size() {
+            let film = Film::new(&self.g, output, self.settings.temporal, resized.as_ref())?;
+            self.programs.bind(
+                &self.world,
+                &film,
+                &self.transforms,
+                &self.fire_field,
+                &self.sky,
+                &self.terrain,
+            );
+            self.film = film;
+        }
         self.dlss = resized;
-        self.programs.bind(
-            &self.world,
-            &film,
-            &self.transforms,
-            &self.fire_field,
-            &self.sky,
-            &self.terrain,
-        );
-        self.film = film;
+        self.reconstruction = method;
         self.cut();
         Ok(())
     }
@@ -1196,7 +1206,12 @@ impl Renderer {
                     },
                 )?;
             }
-            if !profiling {
+            // In Quality replays the native coverage passes are absent.
+            // Time reconstruction separately from the common filters.
+            if profiling && self.dlss.is_some() {
+                self.q.stamp();
+                timed[5] = true;
+            } else if !profiling {
                 self.q.stamp();
             }
         }

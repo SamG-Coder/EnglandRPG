@@ -1,15 +1,24 @@
 #version 460
-// Both methods use the same projected film, two visible surface histories
-// and adaptive visibility queries. The camera experiment also accumulates
-// material detail from the primary triangle at the output footprint.
+// The Studio adaptive pass carries depth and radiance. The Village and
+// camera variants keep two independently reprojected lighting layers.
 #extension GL_EXT_ray_query : require
 #extension GL_EXT_control_flow_attributes : require
 
+#ifdef ADAPTIVE_EDGES
+// The measured Studio4K / key 3 kernel in research/reconstruction/edges.comp.
+#define STATIC_MIX .42
+#define CAMASS 2.8
+#define TENSION .72
+#define LIGHTS 8
+#define EDGE_PROBES 4
+#else
+#define EDGE_PROBES 12
 #define STATIC_MIX .92
 #define HOLD .87
 #define CAMASS 3.4
 #define TENSION .7
 #define LIGHTS 4
+#endif
 #define PROBES 16
 #define LEAF_COUNT 4
 #define LEAF_MIX .38
@@ -56,7 +65,7 @@ vec2 pointInPixel(int i,int n) {
     int row=n==8?(i*3+2)%8:(i*7+3)%n;
     return (vec2(i,row)+.5)/float(n)-.5;
 }
-#ifndef CAMERA_RECONSTRUCTION
+#if !defined(CAMERA_RECONSTRUCTION) && !defined(ADAPTIVE_EDGES)
 vec2 footprintLocation(int i,int n) {
     if(n==8){const vec2 p[8]=vec2[8](vec2(2,0),vec2(5,7),vec2(7,1),vec2(0,6),vec2(3,5),vec2(4,2),vec2(1,3),vec2(6,4)); return (p[i]+.5)/float(n)-.5;}
     if(n==12){const vec2 p[12]=vec2[12](vec2(1,2),vec2(10,9),vec2(9,1),vec2(2,10),vec2(3,5),vec2(5,8),vec2(6,3),vec2(8,6),vec2(0,7),vec2(4,0),vec2(7,11),vec2(11,4)); return (p[i]+.5)/float(n)-.5;}
@@ -222,6 +231,7 @@ uvec4 previous(ivec2 q) { return odd()?imageLoad(dataA,q):imageLoad(dataB,q); }
 #if ADAPT == 2
 shared vec3 priorFilm[64];
 #endif
+#ifndef ADAPTIVE_EDGES
 // At an occlusion the spatially resolved history contains a mixture of
 // unrelated surfaces. Carry each incident layer with its own motion vector.
 // Positive half values share the exponent layout with R11G11B10.
@@ -269,6 +279,7 @@ vec3 layerSample(vec3 current,vec2 position,ivec2 extent,float depth,uint id,
     float retention=amount*smoothstep(.04,.60,acc.w)*(1.-smoothstep(.28,.79,excursion));
     return mix(current,priorValue,retention);
 }
+#endif
 vec4 cubic(float t) {
     float u=1.-t;
     float a=-TENSION*t*u*u, b=-TENSION*u*t*t;
@@ -288,7 +299,11 @@ vec4 history(vec2 xy,ivec2 size,float depthHere,float parallax) {
         for(int j=0;j<4;j++) {
             ivec2 o=ivec2(j&1,j>>1);
             ivec2 p=min(q+o,size-1);
+#ifdef ADAPTIVE_EDGES
+            float d=uintBitsToFloat(previous(p).x);
+#else
             float d=unpackHalf2x16(previous(p).x).x;
+#endif
             if(abs(d-depthHere)>.024*max(d,depthHere))continue;
             vec2 w=mix(1.-f,f,vec2(o));
             vec4 c=prior(p);
@@ -410,6 +425,7 @@ void main() {
     bool edge=spread>.42 && front>1.025*center;
     vec2 motion=edge?foreground:mv;
     vec2 prevPos=vec2(p)+motion/ratio;
+#ifndef ADAPTIVE_EDGES
     if(frame.weather.w==0. && (flags&(LEAF|RIGID|GLASS))==0u) {
         vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
         float z=edge?front:center;
@@ -421,6 +437,7 @@ void main() {
         // Keep virtual, wind and articulated paths on their own vectors.
         if(length(corrected-prevPos)<.25)prevPos=corrected;
     }
+#endif
     vec4 old=history(prevPos,extent,edge?front:center,edge?0.:spread);
     vec3 now=sum/max(mass,.00001);
     vec3 wide=preview/max(total,.00001);
@@ -470,13 +487,19 @@ void main() {
 #endif
     float confidence=min(cap,old.a)*(1.-smoothstep(.045,.4,error));
     old.rgb=mix(old.rgb,bounded,smoothstep(.015,.24,error));
+#ifdef ADAPTIVE_EDGES
+    if(confidence<.02)now=wide;
+#else
     now=mix(wide,now,smoothstep(.01,.5,confidence));
+#endif
     vec3 rgb=mix(now,old.rgb,confidence/max(.00001,mass+confidence));
     int fired=0;
+#ifndef ADAPTIVE_EDGES
     vec3 layer0=rgb;
     vec3 layer1=vec3(0.);
     float depth1=-1.;
     uint tag1=0u;
+#endif
 #if PROBES > 0
     bool mobile=(flags&RIGID)!=0u;
     bool leaf=(flags&LEAF)!=0u;
@@ -484,13 +507,13 @@ void main() {
     bool detail=LIGHTS>0 && mobile && (key&RIGID)!=0u && frame.daylight.w==0.;
     bool outline=otherR2<1.6 && (!leaf || luma(hi-lo)>LEAF_THRESHOLD*(.001+luma(hi)));
     if((moving || leaf) && (outline || detail) && frame.mode.w==0u) {
-        int n=!outline?1:(mobile?PROBES:(leaf?LEAF_COUNT:12));
+        int n=!outline?1:(mobile?PROBES:(leaf?LEAF_COUNT:EDGE_PROBES));
         vec3 ray=frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz;
         vec3 stepX=frame.right.xyz*2./float(extent.x);
         vec3 stepY=-frame.up.xyz*2./float(extent.y);
         rays=uvec4(0);
         int a=0,b=0;
-#ifdef CAMERA_RECONSTRUCTION
+#if defined(CAMERA_RECONSTRUCTION) || defined(ADAPTIVE_EDGES)
         Hit sampleHit;
 #else
         Hit sampleHit,hit0,hit1;
@@ -501,7 +524,7 @@ void main() {
         vec3 sampleDir=axis;
         float best=10.;
         [[dont_unroll]] for(int i=0;i<n;i++) {
-#ifdef CAMERA_RECONSTRUCTION
+#if defined(CAMERA_RECONSTRUCTION) || defined(ADAPTIVE_EDGES)
             vec2 offset=pointInPixel(i,n);
 #else
             vec2 offset=footprintLocation(i,n);
@@ -515,7 +538,9 @@ void main() {
             uint selected=0u;
             if(tag==(key&mask)){a++;selected=key;}
             else if(tag==(otherKey&mask)){b++;selected=otherKey;}
-#ifdef CAMERA_RECONSTRUCTION
+#ifdef ADAPTIVE_EDGES
+            if((selected&RIGID)!=0u && dot(offset,offset)<best) {
+#elif defined(CAMERA_RECONSTRUCTION)
             if(((selected&RIGID)!=0u || (!mobile && !leaf && selected!=0u &&
                (selected&(LAMP|GLASS))==0u)) && dot(offset,offset)<best) {
 #else
@@ -533,6 +558,7 @@ void main() {
         }
         vec3 c0=nearColor.rgb/max(nearColor.a,.000001);
         vec3 c1=farColor.rgb/max(farColor.a,.000001);
+#ifndef ADAPTIVE_EDGES
         if(outline && !mobile && !leaf && (flags&GLASS)==0u) {
             // Mixed footprints may contain more than two surfaces. Keep
             // the alternate donor on the nearest identified part.
@@ -569,10 +595,15 @@ void main() {
             layer0=c0=layerSample(c0,vec2(p)+mv/ratio,extent,center,key,reuse);
             layer1=c1=layerSample(c1,vec2(p)+velocities[alt]/ratio,extent,depth1,tag1,reuse);
         }
+#endif
         vec3 resolved=(c0*float(a)+c1*float(b)+rgb*float(n-a-b))/float(n);
         if(outline)rgb=mix(rgb,resolved,leaf?LEAF_MIX:(mobile?1.:STATIC_MIX));
 #if LIGHTS > 0
+#ifdef ADAPTIVE_EDGES
+        if(best<1. && frame.daylight.w==0.) {
+#else
         if(mobile && best<1. && frame.daylight.w==0.) {
+#endif
             uint donor=indexOf(uvec2(own?q:otherCoord));
             vec3 backup=own?c0:c1;
             vec3 estimate=shadeMotion(sampleHit,sampleDir,donor,backup,at);
@@ -615,7 +646,11 @@ void main() {
 #endif
     vec4 current=vec4(clamp(rgb,vec3(0.),vec3(64000.)),mass+confidence);
 #ifndef BENCH_NO_HISTORY
+#ifdef ADAPTIVE_EDGES
+    uvec4 tag=uvec4(floatBitsToUint(center),0u,0u,0u);
+#else
     uvec4 tag=layerRecord(center,key,layer0,depth1,tag1,layer1);
+#endif
     if(odd()) { imageStore(colorB,p,current); imageStore(dataB,p,tag); }
     else { imageStore(colorA,p,current); imageStore(dataA,p,tag); }
 #endif

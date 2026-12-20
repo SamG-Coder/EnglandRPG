@@ -341,10 +341,10 @@ mod tests {
     fn native_kernels_have_independent_slots_and_only_perspective_is_tiled() {
         assert!(Dlss.kernel().is_none());
         const { assert!(!SR_INPUT.tiled && !SR_DISPLAY.tiled) };
-        let kernels = [Perspective, Orthographic, Camera].map(|m| m.kernel().unwrap());
-        assert_eq!(kernels.map(|k| k.tiled), [true, false, false]);
+        let kernels = [Perspective, Orthographic, Camera, Adaptive].map(|m| m.kernel().unwrap());
+        assert_eq!(kernels.map(|k| k.tiled), [true, false, false, false]);
         let mut slots = kernels.map(|k| k.slot);
         slots.sort_unstable();
-        assert_eq!(slots, [0, 1, 2]);
+        assert_eq!(slots, [0, 1, 2, 3]);
     }
 }

@@ -50,7 +50,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --plantings FILE   append transforms for a site's existing TreeGen species
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --dlss quality    Quality input resolution and DLSS preset M
-  --upscaler dlss|perspective|orthographic|camera   select reconstruction for display
+  --upscaler dlss|adaptive|orthographic|camera|perspective   select display reconstruction
   --fullscreen  fit the selected output resolution to the desktop without cropping
   --keyframes 0,4,58   retain analysis buffers or final movie PNGs at these zero-based indices
   --display final|raw|spatial|age|motion|direct|indirect|glossy --animate --walk --tour
@@ -748,6 +748,7 @@ mod tests {
         let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
         for (name, method) in [
             ("dlss", Reconstruction::Dlss),
+            ("adaptive", Reconstruction::Adaptive),
             ("perspective", Reconstruction::Perspective),
             ("orthographic", Reconstruction::Orthographic),
             ("camera", Reconstruction::Camera),

@@ -147,7 +147,7 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Reconstruction::{Camera, Dlss, Orthographic, Perspective};
+    use Reconstruction::{Adaptive, Camera, Dlss, Orthographic, Perspective};
 
     const WINDOW: Preferences = Preferences::new(1920, 1080, false, Dlss);
 
@@ -195,6 +195,7 @@ mod tests {
             for (reconstruction, name) in [
                 (Dlss, "dlss"),
                 (Perspective, "perspective"),
+                (Adaptive, "adaptive"),
                 (Orthographic, "orthographic"),
                 (Camera, "camera"),
             ] {
