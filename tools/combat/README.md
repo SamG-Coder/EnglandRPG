@@ -10,6 +10,8 @@ This optional experiment uses the native renderer, character deformation and pat
 
 The tested bake used uncompressed Full pages. For compressed pages the optional `--decoder FILE` is a local executable supplied by the developer. It accepts the expected uncompressed byte count as its sole argument, reads one compressed page on standard input and writes the raw page on standard output. The baker checks the decoded length and digest. No decoder executable ships here. The compressed path still needs an end-to-end check.
 
+4. Run `python tools/combat/flesh.py BAKED_FOLDER RESIDENT_JSON...` on the same pages for opened wounds. It writes `flesh.hgf` beside each manifest, about 170 MB and four minutes per man. The game reads the few bricks around a wound, only after somebody is cut. Without the file a hit still marks the surface.
+
 ## Play
 
 ~~~powershell
