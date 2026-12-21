@@ -145,6 +145,59 @@ impl Solids {
         self.cover(mid, q, r);
     }
 
+    /// Solid cells over a rectangle, joined into larger boxes. Gaps of up to
+    /// three cells between the stones of a wall are closed. A gap between
+    /// two fence rails stays open.
+    pub(super) fn boxes(&self, lo: Vec3, hi: Vec3) -> Vec<[Vec3; 2]> {
+        let a = (lo * SCALE).floor().as_ivec3();
+        let b = (hi * SCALE).floor().as_ivec3();
+        let mut all: Vec<[IVec3; 2]> = Vec::new();
+        for tall in a.z >> 6..=b.z >> 6 {
+            let base = tall << 6;
+            let mask =
+                (u64::MAX << (a.z - base).max(0)) & (u64::MAX >> (63 - (b.z - base).min(63)));
+            for y in a.y..=b.y {
+                let mut row: Vec<[IVec3; 2]> = Vec::new();
+                let mut brick = None;
+                for x in a.x..=b.x {
+                    if x == a.x || x & 7 == 0 {
+                        brick = self.index.get(&IVec3::new(x >> 3, y >> 3, tall));
+                    }
+                    let Some(&id) = brick else { continue };
+                    let cells = self.bricks[id][((y & 7) * 8 + (x & 7)) as usize] & mask;
+                    let wide = cells | cells << 1 | cells << 2 | cells << 3;
+                    let mut bits = cells | (wide & wide >> 1 & wide >> 2 & wide >> 3);
+                    while bits != 0 {
+                        let low = bits.trailing_zeros();
+                        let high = low + (bits >> low).trailing_ones();
+                        bits &= u64::MAX.checked_shl(high).unwrap_or(0);
+                        let (low, high) = (base + low as i32, base + high as i32);
+                        let same = |b: &&mut [IVec3; 2]| {
+                            b[1].x == x && (b[0].z - low).abs() <= 1 && (b[1].z - high).abs() <= 1
+                        };
+                        if let Some(b) = row.iter_mut().find(same) {
+                            b[0].z = b[0].z.min(low);
+                            b[1] = IVec3::new(x + 1, y + 1, b[1].z.max(high));
+                        } else {
+                            row.push([IVec3::new(x, y, low), IVec3::new(x + 1, y + 1, high)]);
+                        }
+                    }
+                }
+                for [low, high] in row {
+                    let same = |b: &&mut [IVec3; 2]| {
+                        b[1].y == y
+                            && (b[0].x, b[1].x, b[0].z, b[1].z) == (low.x, high.x, low.z, high.z)
+                    };
+                    match all.iter_mut().find(same) {
+                        Some(b) => b[1].y = y + 1,
+                        None => all.push([low, high]),
+                    }
+                }
+            }
+        }
+        all.iter().map(|b| b.map(|p| p.as_vec3() / SCALE)).collect()
+    }
+
     pub(super) fn cast(&self, arm: &mut Arm) {
         let (lo, hi) = arm.bounds();
         let begin = key((lo * SCALE).floor().as_ivec3());

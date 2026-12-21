@@ -72,6 +72,57 @@ fn gate_collision_rotates_with_the_moving_leaf() {
 }
 
 #[test]
+fn a_falling_body_finds_walls_rails_and_gates_but_no_gravel() {
+    let mut floor = flat();
+    let solids = &mut floor.camera.as_mut().unwrap().solids;
+    let mut sheet = |a: Vec3, b: Vec3, up: f32| {
+        let h = Vec3::Z * up;
+        solids.triangle(a, b, b + h);
+        solids.triangle(a, b + h, a + h);
+    };
+    // A wall, two rails of a fence and a flat stone in the grass.
+    sheet(Vec3::new(0.5, 3., 0.), Vec3::new(3.5, 3., 0.), 1.2);
+    for z in [0.45, 1.0] {
+        sheet(Vec3::new(1., 0.6, z), Vec3::new(1., 2.4, z), 0.08);
+    }
+    sheet(Vec3::new(2., 2., 0.), Vec3::new(2.3, 2., 0.), 0.05);
+    let mut found = Vec::new();
+    floor.walls(Vec2::ZERO, Vec2::splat(4.), &mut found);
+    let solid = |found: &[Wall], p: Vec3| {
+        found
+            .iter()
+            .any(|w| p.cmpge(w.low - 1e-4).all() && p.cmple(w.high + 1e-4).all())
+    };
+    for i in 0..=20 {
+        let t = i as f32 / 20.;
+        assert!(solid(&found, Vec3::new(0.5 + 3. * t, 3., 0.02 + 1.1 * t)));
+        assert!(solid(&found, Vec3::new(1., 0.6 + 1.8 * t, 0.49)));
+        assert!(!solid(&found, Vec3::new(1., 0.6 + 1.8 * t, 0.75)));
+        assert!(!solid(&found, Vec3::new(2. + 0.3 * t, 2., 0.03)));
+    }
+    assert!(found.iter().all(|w| w.high.cmpgt(w.low).all()));
+    assert!(found.len() < 12, "{} boxes", found.len());
+    // Only what is near is asked for.
+    found.clear();
+    floor.walls(Vec2::new(1.6, 0.), Vec2::new(4., 2.6), &mut found);
+    assert!(found.is_empty(), "{found:?}");
+    // A gate half open keeps its angle.
+    let along = Vec2::from_angle(0.7);
+    floor.moving.push(Obstacle {
+        centre: Vec2::new(3., 1.),
+        along,
+        half: Vec2::new(0.8, 0.06),
+    });
+    floor.camera.as_mut().unwrap().gate_heights.push([0., 1.]);
+    floor.walls(Vec2::new(1.6, 0.), Vec2::new(4., 2.6), &mut found);
+    for i in 0..=20 {
+        let p = Vec2::new(3., 1.) + along * (0.08 * i as f32 - 0.8);
+        assert!(solid(&found, p.extend(0.5)));
+        assert!(!solid(&found, (p + along.perp() * 0.2).extend(0.5)));
+    }
+}
+
+#[test]
 fn subcell_footing_keeps_ruts_steps_shared_edges_and_outer_limits() {
     let mut floor = flat();
     floor.floor.heights[24] = 0.125;

@@ -8,7 +8,10 @@ mod support;
 mod tests;
 
 use super::{CLEARANCE, Floor, Footing, Kind, Rect, Scene};
-use crate::nvidia::layers::Layer;
+use crate::{
+    nvidia::layers::Layer,
+    people::{Ground, Wall},
+};
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use solid::{Arm, Solids};
 use std::collections::HashMap;
@@ -222,6 +225,53 @@ impl Footing {
         self.floor
             .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
         arm.length
+    }
+}
+
+/// A falling body meets the ground as a boot does, and every solid that
+/// stops the camera arm.
+impl Ground for Footing {
+    fn height(&self, p: Vec2) -> f32 {
+        self.ground_height(p)
+    }
+
+    fn walls(&self, low: Vec2, high: Vec2, found: &mut Vec<Wall>) {
+        let Some(g) = &self.camera else {
+            return;
+        };
+        let level = self.ground_height(0.5 * (low + high));
+        let (from, to) = (low.extend(level - 0.6), high.extend(level + 2.));
+        // Pebbles, straw and the edge of a flagstone count as ground.
+        let clutter = |low: Vec3, high: Vec3| {
+            high.z < self.ground_height(0.5 * (low + high).truncate()) + 0.10
+        };
+        let solids = g.solids.boxes(from, to).into_iter();
+        found.extend(
+            solids
+                .filter(|&[low, high]| !clutter(low, high))
+                .map(|[low, high]| Wall { low, high }),
+        );
+        // A gate leaf or shutter at an angle, as a row of short boxes.
+        for (gate, &[lo, hi]) in self.moving.iter().zip(&g.gate_heights) {
+            let reach = gate.half.length();
+            if hi <= lo || gate.centre.clamp(low - reach, high + reach) != gate.centre {
+                continue;
+            }
+            let half = gate.half.min_element().max(0.02);
+            let steps = (gate.half.max_element() / half).ceil().min(24.);
+            let along = if gate.half.x >= gate.half.y {
+                gate.along * gate.half.x
+            } else {
+                gate.along.perp() * gate.half.y
+            };
+            for k in 0..=steps as usize {
+                let p = gate.centre + along * (2. * k as f32 / steps - 1.);
+                found.push(Wall {
+                    low: (p - half).extend(lo),
+                    high: (p + half).extend(hi),
+                });
+            }
+        }
     }
 }
 
