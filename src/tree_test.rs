@@ -65,7 +65,7 @@ fn plane(texel: [u8; 4], leaf: bool, backlit: bool) -> Result<Scene> {
         });
     }
     let scene = Scene {
-        actor: None,
+        actors: Vec::new(),
         layers: Default::default(),
         landscape: None,
         camera,

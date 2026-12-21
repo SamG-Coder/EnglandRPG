@@ -185,7 +185,7 @@ fn prepared_village_lens() {
 
     let path = Path::new("out/holding/village.json");
     let plants = path.with_extension("plants.json");
-    let scene = Scene::load_for_view(path, None, plants.exists().then_some(&plants), None).unwrap();
+    let scene = Scene::load_for_view(path, None, plants.exists().then_some(&plants), &[]).unwrap();
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     drop(scene);

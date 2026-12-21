@@ -99,3 +99,125 @@ def form(pattern, sleeve, h):
     clear = 1.0 - 0.94 * tight * waist
     fold = (field + drape) * clear * ramp(z, 1503.0, 1428.0)
     return points + (1.25 + fold)[:, None] * pattern.normal
+
+
+def back(x, z, front):
+    """Tuck excess across each shoulder blade towards the gusset."""
+    side = np.sign(x)
+    width = abs(x)
+    back = ramp(-front, 43.0, 101.0)
+    # A convex section bridges the hollow where the arm meets the ribs.
+    # Take the slack out of that bridge and roll the fabric to either side.
+    across = width - 163.0 - 0.056 * (z - 1200.0) + 4.0 * side
+    trough = np.exp(-((across / 30.0) ** 2))
+    tuck = (1.9 + 5.7 * ramp(z, 1330.0, 1170.0)) * trough
+    tuck *= ramp(z, 1097.0, 1176.0) * ramp(z, 1405.0, 1286.0)
+    fall = ramp(z, 1070.0, 1164.0) * ramp(z, 1458.0, 1340.0)
+    gather = 3.2 * np.exp(-(((across + 32.0) / 12.0) ** 2))
+    gather += 3.9 * np.exp(-(((across - 26.0) / 13.0) ** 2))
+    centre = 5.0 * np.exp(-((x / 28.0) ** 2))
+    # Long pulls fan out on the bias. Let the two sleeves settle differently.
+    along = z - 1120.0 - 0.67 * width + 13.0 * side
+    along += 3.8 * np.sin(width * 0.045 + side)
+    fold = 7.2 * np.exp(-((along / 14.0) ** 2)) - 2.4 * np.exp(-(((along - 19.0) / 12.0) ** 2))
+    fold += 5.5 * np.exp(-(((along - 61.0 + 0.11 * x) / 17.0) ** 2))
+    pull = ramp(width, 11.0, 83.0) * ramp(width, 179.0, 129.0)
+    return back * (pull * fold + fall * (gather - centre) - tuck)
+
+
+def _pleats(x, height):
+    # Crests fall from the neck, breaking at different heights around the
+    # shoulder blades. The two halves have different bias and ease.
+    drape = np.zeros_like(height)
+    for centre, start, end, bias, breadth, rise in [
+        (-126, 1110, 1360, 0.17, 10, 6.2),
+        (-88, 1170, 1456, 0.11, 9, 6.8),
+        (-46, 1090, 1460, 0.16, 8, 5.4),
+        (-20, 1220, 1505, 0.05, 11, 4.6),
+        (30, 1140, 1478, -0.07, 10, 5.1),
+        (66, 1075, 1422, -0.19, 9, 7.0),
+        (116, 1170, 1402, -0.12, 8, 6.3),
+        (-113, 592, 910, -0.14, 16, 10.0),
+        (-38, 595, 820, 0.21, 14, 8.7),
+        (34, 584, 939, -0.12, 12, 7.6),
+        (92, 591, 798, 0.11, 16, 9.0),
+    ]:
+        span = ramp(height, start - 50.0, start + 48.0) * ramp(height, end + 37.0, end - 51.0)
+        path = centre + bias * (height - 0.5 * (start + end))
+        path += 4.2 * np.sin(0.028 * height + 0.05 * centre)
+        d = (x - path) / (1.02 * breadth)
+        crest = np.exp(-(d * d))
+        turned = 0.48 * np.exp(-(((d - 1.08) / 0.70) ** 2))
+        drape += 1.42 * rise * span * (crest - turned)
+    return drape
+
+
+def _elbow(width, height, front, side):
+    # Work gathers on the free side of the elbow and over the outside seam.
+    # Keep the narrow sleeve-to-torso gap and the rolled cuff clear.
+    clear = ramp(width, 193.0, 244.0) * ramp(height, 886.0, 1004.0)
+    elbow = np.arctan2(-front - 18.0, width - 234.0)
+    folds = bank(
+        elbow,
+        height + side * 7.2 * np.sin(0.023 * height + elbow),
+        [
+            (999.0, 1.12, 0.94, -31.0, 12.0, 6.1),
+            (1053.0, 0.86, 1.13, 19.0, 9.0, 8.1),
+            (1078.0, 0.51, 1.20, 13.0, 11.0, 5.3),
+            (1122.0, 1.15, 0.96, -14.0, 9.0, 7.0),
+            (1161.0, 0.51, 1.21, 19.0, 10.0, 7.2),
+            (1192.0, 0.74, 0.74, 23.0, 13.0, 5.1),
+            (1257.0, 0.73, 1.09, 23.0, 14.0, 6.8),
+            (1311.0, 0.46, 1.21, -20.0, 12.0, 4.8),
+        ],
+    )
+    return clear * folds
+
+
+def relief(points, sleeve):
+    """Small folds carried by the moving weave, below its contact spacing."""
+    x, height, front = points.T
+    side = np.sign(x)
+    width = abs(x)
+    rear = ramp(-front, 42.0, 109.0)
+    torso = (1.0 - sleeve) * ramp(width, 171.0, 128.0)
+    drape = _pleats(x, height)
+    angle = np.arctan2(-front, x)
+    pinch = bank(
+        angle,
+        height,
+        [
+            (928.0, 0.71, 0.64, -59.0, 13.0, 5.3),
+            (967.0, 1.12, 0.77, -37.0, 9.0, 6.6),
+            (1007.0, 2.32, 0.48, 83.0, 10.0, 6.9),
+            (1079.0, 2.11, 0.57, 18.0, 12.0, 6.0),
+            (1122.0, 0.98, 0.44, -72.0, 9.0, 6.8),
+            (1186.0, 2.27, 0.51, 85.0, 9.0, 6.2),
+        ],
+    )
+    folds = _elbow(width, height, front, side)
+    # The thin linen curls up against its side seam as the armhole lifts.
+    hem = ramp(height, 802.0, 704.0)
+    flutes = np.cos(15.0 * angle + 0.003 * height + 0.59 * np.sin(angle * 4.0))
+    edge = 8.5 * hem * (1.0 + flutes) * ramp(width, 208.0, 142.0)
+    breast = bank(
+        angle,
+        height,
+        [
+            (983.0, -0.92, 0.96, -43.0, 16.0, 6.2),
+            (1077.0, -1.84, 0.83, 29.0, 14.0, 4.9),
+            (1131.0, -1.14, 0.52, -71.0, 12.0, 4.3),
+            (1145.0, -2.23, 0.62, 65.0, 8.0, 7.8),
+            (1196.0, -2.09, 0.67, 98.0, 12.0, 4.5),
+        ],
+    )
+    face = ramp(front, 55.0, 111.0) * (1.0 - sleeve)
+    hips = ramp(width, 129.0, 191.0) * ramp(height, 928.0, 692.0)
+    tuck = (5.8 + 2.7 * np.cos(29.0 * angle)) * (1.0 + np.cos(13.0 * angle - 0.003 * height))
+    swing = (0.43 + 0.09 * side) * drape * ramp(height, 1197.0, 1354.0)
+    front_folds = breast * 0.69 + swing * ramp(height, 1440.0, 1310.0)
+    # Fan vertical folds into the diagonal tension at the waist. The
+    # valleys stay inside the clearance reserved for the simulation grid.
+    waist = 1.0 - 0.74 * ramp(height, 1040.0, 1163.0) * ramp(height, 1330.0, 1204.0)
+    back_folds = torso * rear * (drape * waist + 0.80 * pinch)
+    return np.maximum(-0.65, back_folds + folds + edge + face * front_folds + hips * tuck)

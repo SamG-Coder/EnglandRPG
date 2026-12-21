@@ -32,8 +32,8 @@ fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
     let mut floor = Footing::new(scene).context("player route needs Village terrain")?;
     floor.prepare_camera(scene);
     let walk = &scene
-        .actor
-        .as_ref()
+        .actors
+        .first()
         .context("expected animated resident")?
         .walk;
     let start = floor.step(scene.camera.eye, Vec3::ZERO);
@@ -53,13 +53,8 @@ fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
 #[ignore = "requires a fitted resident walk and Vulkan synchronization validation"]
 fn posed_surface_history() -> Result<()> {
     let path = PathBuf::from(std::env::var("PEOPLE_WALK")?);
-    let scene = Scene::load_for_view(
-        Path::new("out/holding/village.json"),
-        None,
-        None,
-        Some(&path),
-    )?;
-    let actor = scene.actor.as_ref().context("expected animated resident")?;
+    let scene = Scene::load_for_view(Path::new("out/holding/village.json"), None, None, &[&path])?;
+    let actor = scene.actors.first().context("expected animated resident")?;
     let g = Gpu::new(None, true, "")?;
     let mut queue = Queue::new(&g)?;
     let prefix =
@@ -140,20 +135,17 @@ fn posed_surface_history() -> Result<()> {
     // Fixed 60 Hz playback, including a held frame and a seek.
     for i in (0..=end).chain([end, end, 0]) {
         let pose = match &route {
-            Some(frames) => {
-                rig.compose(Time::default(), 0., 0., camera, Some(frames[i].clone()))?
-            }
+            Some(frames) => rig.compose(
+                Time::default(),
+                0.,
+                0.,
+                camera,
+                Some(vec![frames[i].clone()]),
+            )?,
             None => rig.pose_at(Time::default(), 0., i as f32 / 60.)?,
         };
         let cmd = queue.begin()?;
-        world.update(
-            &queue,
-            cmd,
-            &pose.transforms,
-            [0.; 2],
-            pose.actor.as_ref().map(|f| (f, pose.weather)),
-            false,
-        )?;
+        world.update(&queue, cmd, &pose, 0., false)?;
         queue.barrier(
             COMPUTE | Stage::TRANSFER,
             Stage::TRANSFER,

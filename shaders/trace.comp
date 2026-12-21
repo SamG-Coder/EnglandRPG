@@ -11,7 +11,6 @@ const bool dualLights=(profile&4u)!=0u;
 const bool hasPortal=(profile&8u)!=0u;
 #include "dielectric.glsl"
 
-layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
 const float EPS=0.000025; // metre-scale trials only
 #include "lighting.glsl"
 uint state;

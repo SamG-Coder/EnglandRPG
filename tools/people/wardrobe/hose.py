@@ -18,6 +18,7 @@ RINGS = 100
 COLUMNS = 96
 POINT = 51
 DYE = [0.163, 0.101, 0.064]
+GREY = [0.089, 0.081, 0.070]
 
 
 def leg_section(skin, linen, levels, theta, h):
@@ -47,9 +48,11 @@ def leg_section(skin, linen, levels, theta, h):
     return centre[:, None] + radius[..., None] * direction
 
 
-def cut(skin, linen, sign, h):
+def cut(skin, linen, sign, h, *, full=False):
     skin = skin[
-        (skin[:, 0] * sign > 0) & (skin[:, 0] * sign < 191) & (skin[:, 2] < 770.0 + 0.7 * h)
+        (skin[:, 0] * sign > 0)
+        & (skin[:, 0] * sign < 191)
+        & (skin[:, 2] < 770.0 + 0.7 * h)
     ]
     linen = linen[(linen[:, 0] * sign > 0) & (linen[:, 2] < 925.0 + 0.69 * h)]
     skin = skin * [sign, 1, 1]
@@ -58,7 +61,9 @@ def cut(skin, linen, sign, h):
     t = np.linspace(0.0, 1.0, RINGS + 1)[:, None]
     d = 1.0 - np.cos(a - a[POINT])
     base = 101.0 + 0.065 * h + 4.5 * np.cos(a + 1.0)
-    top = 736.0 + 0.55 * h - 85.0 * ramp(np.sin(a), 0.32, 1.0) + 163.0 * np.exp(-5.7 * d)
+    top = (
+        736.0 + 0.55 * h - 85.0 * ramp(np.sin(a), 0.32, 1.0) + 163.0 * np.exp(-5.7 * d)
+    )
     z = base + t * (615.0 + 0.5 * h - base) + (top - 615.0 - 0.5 * h) * t**3
     levels = np.arange(z.min() - 4.0, z.max() + 8.0, 4.0)
     rings = leg_section(skin, linen, levels, a, h)
@@ -67,11 +72,32 @@ def cut(skin, linen, sign, h):
     # is a low physical welt along the back, not an albedo stripe.
     ankle = np.exp(-(((z - 154.0 - 0.09 * h) / 57.0) ** 2))
     knee = np.exp(-(((z - 471.0 - 0.414 * h) / 44.0) ** 2)) * ramp(np.cos(a), -0.5, 0.8)
-    bias = 0.343 * z + 1.75 * np.sin(a + 0.027 * z) + 0.53 * np.sin(4 * a - 0.04 * z) + 0.75 * sign
+    bias = (
+        0.343 * z
+        + 1.75 * np.sin(a + 0.027 * z)
+        + 0.53 * np.sin(4 * a - 0.04 * z)
+        + 0.75 * sign
+    )
     fold = (ankle + 1.24 * knee) * (
         0.83 * np.sin(bias) + 0.55 * np.sin(0.62 * bias + np.sin(2 * a))
     )
     fold += creases.hose(a, z, sign, h)
+    if full:
+        # Spare lengths of bias-cut wool gather above the lacing and
+        # below the kneecap. Keep the inner thigh clear of the other leg.
+        fold += creases.bank(
+            a,
+            z - 0.414 * h + 5.0 * sign,
+            [
+                (205.0, 3.83, 1.20, 12.0, 6.6, 4.2),
+                (217.0, 2.65, 0.84, -21.0, 6.3, 3.9),
+                (239.0, 4.96, 1.35, -12.0, 7.0, 3.1),
+                (371.0, 2.71, 0.92, 28.0, 9.3, 3.8),
+                (410.0, 4.02, 1.19, -15.0, 8.0, 5.3),
+                (453.0, 3.09, 1.07, -27.0, 10.5, 4.4),
+                (472.0, 5.42, 0.83, 29.0, 8.0, 5.7),
+            ],
+        )
     fold += 0.37 * np.sin(13 * a + 0.023 * z) + 0.33 * np.sin(7 * a - 0.04 * z)
     fold += 1.5 * np.exp(-350.0 * (1.0 - np.cos(a)))
     fold += 1.3 * np.exp(-(((z - base - 3.0) / 3.4) ** 2)) + 1.2 * np.exp(
@@ -108,13 +134,17 @@ def points_to_girdle(p, linen, sign, weave):
     phi = np.linspace(0, 2 * np.pi, 18)
     for z, y in [(p[1] - 6.0, p[2] + 1.0), (height, front(p[0], height) + 5.8)]:
         loop = np.column_stack(
-            (5.7 * np.cos(phi) + p[0], 3.4 * np.sin(phi) + z, y + 0.78 * np.sin(2 * phi))
+            (
+                5.7 * np.cos(phi) + p[0],
+                3.4 * np.sin(phi) + z,
+                y + 0.78 * np.sin(2 * phi),
+            )
         )
         yield from weave.fixed([line(loop, 1.0, tint * 1.23, False)])
 
 
-def make(folder, skin, linen, sign, h, dye=DYE):
-    pattern = cut(skin, linen, sign, h)
+def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False):
+    pattern = cut(skin, linen, sign, h, full=grey)
     piece = pattern.cloth[0]
     points = pattern.base
     height = points[:, 1]
@@ -131,14 +161,17 @@ def make(folder, skin, linen, sign, h, dye=DYE):
     weave = Weave(pattern, points, travel, clearance, row_step=4, col_step=4)
 
     def layers():
-        yield from weave.panel(0, closed_panel(piece, points, 3, dye), 3)
+        yield from weave.panel(
+            0, closed_panel(piece, points, 3, GREY if grey else dye), 3
+        )
         yield from points_to_girdle(points[piece.nodes[-1, POINT]], linen, sign, weave)
 
     slot = "hose-left" if sign > 0 else "hose-right"
-    name = "wool-" + slot
+    name = ("grey-wool-" if grey else "wool-") + slot
     item = write_item(folder, slot, name, layers())
     weave.write(folder / (name + ".cloth"), item["vertices"])
-    target = folder / "brown-twill.maps"
+    swatch = "grey-twill" if grey else "brown-twill"
+    target = folder / (swatch + ".maps")
     if not target.exists():
-        wool(target)
-    return dict(item, fabric="wool", swatch="brown-twill")
+        wool(target, seed=739 if grey else 853)
+    return dict(item, fabric="wool", swatch=swatch)

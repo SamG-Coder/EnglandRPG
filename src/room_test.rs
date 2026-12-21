@@ -66,7 +66,7 @@ fn plane(
         });
     }
     let scene = Scene {
-        actor: None,
+        actors: Vec::new(),
         layers: Default::default(),
         landscape: None,
         camera,

@@ -12,6 +12,14 @@ pub(super) struct Section {
     role: Option<Role>,
 }
 
+pub(crate) const LEVEL_DECK: &str = "Ground | level deck";
+
+impl Section {
+    pub(super) fn is_level_deck(&self) -> bool {
+        self.name == LEVEL_DECK && self.triangles == 2 && self.motion.is_none()
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Role {

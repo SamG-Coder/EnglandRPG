@@ -12,6 +12,19 @@ pub(crate) struct Weights {
 }
 
 impl Weights {
+    /// A rigid contact cell belongs to the strongest of its surface drivers.
+    pub(crate) fn dominant(self) -> usize {
+        let [a, b] = self.weight;
+        let c = u16::MAX.saturating_sub(a.saturating_add(b));
+        self.joint[if a >= b && a >= c {
+            0
+        } else if b >= c {
+            1
+        } else {
+            2
+        }] as usize
+    }
+
     // Same signed dual-quaternion blend as articulate.comp. The solver
     // uses the same joints and quantisation as the visible surface.
     pub(super) fn resolve(self, palette: &[[[f32; 4]; 2]; JOINTS]) -> Rigid {
@@ -73,31 +86,31 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     let limit = 0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow);
     // A sleeve can pass within millimetres of the shirt body. Carry its
     // support from the pattern until it merges into the shoulder cap.
-    let cap = || {
+    let cap = |height| {
         let border =
             0.024 * ramp(0.044, 0.147, (p.y - 0.015).abs()) * (1. - ramp(1.204, 1.360, shoulder));
-        ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder))
+        ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, height))
     };
     let arm = if let Some(sewn) = sleeve {
-        // Share the load across the gusset. Abruptly switching from chest
-        // to sleeve at the seam stretches a single row during a run.
-        let gusset = ramp(1.020, 1.140, elbow)
-            * ramp(0.145, 0.180, x)
-            * ramp(0.255, 0.195, x)
-            * ramp(0.120, 0.082, (p.y - 0.006).abs());
-        let sewn = sewn + (0.5 - sewn) * gusset;
-        // The back of the armhole follows more of the elbow swing.
-        let join = ramp(1.050, 1.180, elbow);
-        let rear = ramp(0.028, 0.088, p.y);
-        let back = ramp(0.108, 0.205, x) * (1. - ramp(1.38, 1.479, shoulder));
-        let yoke = cap() * (1. - rear) + back * rear;
+        // Retain the two sides of the underarm until the same height as
+        // the wearer's axilla. Blending earlier drags the back panel off
+        // the ribs when the arm reaches forward.
+        let join = ramp(1.091, 1.147, elbow);
+        let front = ramp(0.156, 0.205, x);
+        let rear = ramp(0.033, 0.101, p.y);
+        let top = ramp(1.207, 1.319, elbow);
+        // The eased cloth sits above the deltoid on the front shoulder.
+        let rise = 0.019 * ramp(0.130, 0.211, x) * ramp(0.090, 0.042, p.y);
+        let armhole = cap(shoulder - rise);
+        let lower = front * (1. - rear) + armhole * rear;
+        let yoke = lower * (1. - top) + armhole * top;
         sewn * (1. - join) + yoke * join
     } else if region == Region::Lower || hand < 0.610 || shoulder > 1.479 {
         0.
     } else {
         let gap = ramp(limit - 0.002, limit + 0.002, x);
         let attach = ramp(1.091, 1.147, elbow);
-        gap * (1. - attach) + attach * cap()
+        gap * (1. - attach) + attach * cap(shoulder)
     };
     if shoulder > 1.279 {
         // Along the clavicle, retain a continuously varying shoulder

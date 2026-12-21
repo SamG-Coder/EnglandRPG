@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "eye": [
+    0,
+    -0.88,
+    1.6
+  ],
+  "aim": [
+    0,
+    1.1,
+    1.53
+  ],
+  "fov": 64,
+  "light": [
+    [
+      -3.6,
+      -2.1,
+      4.7
+    ],
+    [
+      1.67,
+      0,
+      0
+    ],
+    [
+      0,
+      -1.5,
+      0
+    ],
+    [
+      12.1,
+      11.44,
+      10.3
+    ]
+  ],
+  "fill": [
+    [
+      4.7,
+      2.6,
+      2.85
+    ],
+    [
+      0,
+      -1.8,
+      0
+    ],
+    [
+      0,
+      0,
+      1.45
+    ],
+    [
+      5.2,
+      5.6,
+      6.2
+    ]
+  ],
+  "vertices": 8856,
+  "triangles": 2988,
+  "parts": [
+    {
+      "name": "Ground | level deck",
+      "triangles": 2,
+      "role": "surface"
+    },
+    {
+      "name": "Registration | scale",
+      "triangles": 92,
+      "role": "surface"
+    },
+    {
+      "name": "Shell | lime",
+      "triangles": 10,
+      "role": "surface"
+    },
+    {
+      "name": "Frame | oak",
+      "triangles": 2880,
+      "role": "surface"
+    },
+    {
+      "name": "Light | silk",
+      "triangles": 2,
+      "role": "emitter"
+    },
+    {
+      "name": "Light | bounce",
+      "triangles": 2,
+      "role": "fill"
+    }
+  ],
+  "maps": true
+}

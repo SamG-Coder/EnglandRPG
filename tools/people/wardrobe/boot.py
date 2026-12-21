@@ -6,7 +6,7 @@ from mesh import unit, write_item
 from . import finish, last, leather, textile
 from .chart import check_chart, unroll
 from .cord import line
-from .panels import ramp, refine_grid, triangles
+from .panels import ramp, refine_grid
 from .seams import running
 from .weave import Weave
 
@@ -18,7 +18,7 @@ N = 3
 
 def sole(border, reverse):
     """Roll the edge into the bottom. The last sets the footprint and spring."""
-    x, y, z = border.T
+    x, y, _ = border.T
     centre = np.array([89.0 * np.sign(x.mean()), -64.0])
     xy = border[:, [0, 2]]
     normal = unit(xy - centre)
@@ -33,7 +33,8 @@ def sole(border, reverse):
     ]
     p = np.array(
         [
-            border + np.column_stack([normal[:, 0] * r, np.full(len(y), -d), normal[:, 1] * r])
+            border
+            + np.column_stack([normal[:, 0] * r, np.full(len(y), -d), normal[:, 1] * r])
             for r, d in stages
         ]
     )
@@ -49,7 +50,9 @@ def sole(border, reverse):
     shades = np.r_[[0.74, 0.86, 1.14, 0.85, 1.09, 0.96, 0.79], np.full(len(fill), 0.81)]
     paint = EDGE * shades[:, None, None]
     yield finish.surface(p, norms, paint, not reverse, p[:, :, [0, 2]])
-    tip = np.vstack([p[-1, :-1], [centre[0], last.SOLES + last.spring(-centre[1]), centre[1]]])
+    tip = np.vstack(
+        [p[-1, :-1], [centre[0], last.SOLES + last.spring(-centre[1]), centre[1]]]
+    )
     norm = np.tile([0.0, -1.0, 0.0], (len(tip), 1))
     idx = np.arange(len(tip) - 1)
     faces = np.column_stack((idx, np.roll(idx, -1), np.full(len(idx), len(idx))))
@@ -59,37 +62,12 @@ def sole(border, reverse):
 
 
 def perforate(panel, unit_size, reverse):
-    """Cut actual holes through the facing and bridge each rim to the inside."""
-    columns = panel.shape[1]
-    ids = np.arange(np.prod(panel.shape[:2])).reshape(panel.shape[:2])
-    keep = np.ones((len(panel) - 1, columns - 1), dtype=bool)
-    loops = []
-    for u in last.HOLES * unit_size:
-        for v in (3 * unit_size, columns - 1 - 3 * unit_size):
-            # The sixteen points of the square cut become a round edge.
-            r = 2
-            dv = np.r_[
-                np.arange(-r, r), np.full(2 * r, r), np.arange(r, -r, -1), np.full(2 * r, -r)
-            ]
-            du = np.roll(dv, -2 * r) * -1
-            row, col = u + du, v + dv
-            point = panel[u, v]
-            along = unit(panel[u, v + 1] - panel[u, v - 1])
-            up = unit(panel[u + 1, v] - panel[u - 1, v])
-            up = unit(up - along * np.dot(along, up))
-            ring = unit(dv[:, None] * along + du[:, None] * up)
-            panel[row, col] = point + 1.99 * ring
-            keep[u - r : u + r, v - r : v + r] = False
-            loops.append((np.r_[row, row[0]], np.r_[col, col[0]], point.copy()))
-    faces = triangles(ids, reverse).reshape(*keep.shape, 2, 3)[keep].reshape(-1, 3)
-    return faces, loops
-
-
-def edge_wall(p, n, q, sign):
-    depth = np.array([0.0, 0.32, 1.65, 2.18])[:, None, None]
-    rim = p[None] - depth * n[None]
-    norm = finish.normal_at(rim, sign, False)
-    yield finish.surface(rim, norm, EDGE, sign), np.broadcast_to(q, (*rim.shape[:2], 2))
+    centres = [
+        (u, v)
+        for u in last.HOLES * unit_size
+        for v in (3 * unit_size, panel.shape[1] - 1 - 3 * unit_size)
+    ]
+    return leather.punch(panel, centres, reverse)
 
 
 def burnish(g, normal):
@@ -102,20 +80,26 @@ def burnish(g, normal):
     lower = np.gradient(normal, axis=0)
     curve = np.sum(lower * unit(np.gradient(g, axis=0)), axis=2)
     polish = np.clip(curve, -0.38, 0.35)
-    tint = (1.0 + 0.165 * toe + 0.61 * polish + 0.041 * np.sin(0.079 * x + 0.051 * z)) * np.where(
-        y > 115.0, 0.91, 1.0
-    )
+    tint = (
+        1.0 + 0.165 * toe + 0.61 * polish + 0.041 * np.sin(0.079 * x + 0.051 * z)
+    ) * np.where(y > 115.0, 0.91, 1.0)
     # A matte band of road dust collects in the crease above the sole.
     # Broken edges and narrow ridges on the vamp lose dye first.
     speck = leather.wear_field(g, 1.48)
     patch = leather.wear_field(g, 6.2)
     dirt = np.clip(dust * (0.38 + 0.35 * speck + 0.22 * patch), 0.0, 1.2)
-    dirt += np.maximum(speck + 0.55 * patch - 1.27, 0.0) * np.clip(1.0 - y / 28.0, 0.0, 1.0)
-    fold = z + 0.19 * (np.abs(x) - 85.0) + 1.95 * np.sin(0.104 * x + 0.34) + 0.93 * patch
+    dirt += np.maximum(speck + 0.55 * patch - 1.27, 0.0) * np.clip(
+        1.0 - y / 28.0, 0.0, 1.0
+    )
+    fold = (
+        z + 0.19 * (np.abs(x) - 85.0) + 1.95 * np.sin(0.104 * x + 0.34) + 0.93 * patch
+    )
     pressure = np.exp(-(((x - np.sign(x) * 86.0) / 46.0) ** 4)) * np.clip(
         (y - 11.0) / 29.0, 0.0, 1.0
     )
-    stain = np.exp(-(((fold - 118.0) / 3.1) ** 2)) + 0.63 * np.exp(-(((fold - 135.0) / 2.1) ** 2))
+    stain = np.exp(-(((fold - 118.0) / 3.1) ** 2)) + 0.63 * np.exp(
+        -(((fold - 135.0) / 2.1) ** 2)
+    )
     tint *= 1.0 - 0.34 * pressure * stain + 0.043 * patch + 0.012 * speck
     colour = DYE * tint[..., None] + np.array([0.091, 0.073, 0.055]) * dirt[..., None]
     roughness = np.clip(0.93 + 0.06 * dust - 0.022 * toe - 0.23 * polish, 0.73, 1.0)
@@ -149,12 +133,18 @@ def wrap(piece, points, reverse):
             chart[section],
         )
     for row, col, _ in holes:
-        yield from edge_wall(g[row, col], normal[row, col], chart[row, col], reverse)
+        yield from leather.edge_wall(
+            g[row, col], normal[row, col], chart[row, col], reverse, EDGE
+        )
     start = last.THROAT * N
     for j in [0, -1]:
-        yield from edge_wall(g[start:, j], normal[start:, j], chart[start:, j], reverse != (j == 0))
+        yield from leather.edge_wall(
+            g[start:, j], normal[start:, j], chart[start:, j], reverse != (j == 0), EDGE
+        )
         k = 4 if j == 0 else -5
-        yield running(g[start:, k], normal[start:, k], TWINE, 4.3, 0.29, 3, chart=chart[start:, k])
+        yield running(
+            g[start:, k], normal[start:, k], TWINE, 4.3, 0.29, 3, chart=chart[start:, k]
+        )
     for h in [2 * N, last.JOIN * N - 3, last.JOIN * N + 3, -5]:
         yield running(g[h], normal[h], TWINE, 4.1, 0.27, 420 + h, chart=chart[h])
     # A separate, turned top edge. Keep the throat open between the facings.
@@ -215,8 +205,8 @@ def lacing(p, sign, weave):
         yield weave.lace(line(tail, 1.35, DYE, False), tail, out, 1.35, 2.65)
 
 
-def make(folder, skin, under, sign):
-    pattern = last.cut(skin, under, sign)
+def make(folder, skin, under, sign, *, waxed=False):
+    pattern = last.cut(skin, under, sign, short=waxed)
     points = pattern.base
     piece = pattern.cloth[0]
     p = points[piece.nodes]
@@ -247,10 +237,18 @@ def make(folder, skin, under, sign):
         for layer, v, t in panels():
             v[:, 12:14] *= textile.REPEAT / leather.REPEAT
             v[:, 7] = 0.039
+            if waxed:
+                # Repeated dressing darkens the uppers most where the hide is
+                # still smooth. The dusty toes and sole retain their scuffs.
+                lift = ramp(v[:, 2], -0.012, 0.05) * (
+                    1.0 - 0.6 * ramp(-v[:, 1], 0.1, 0.2)
+                )
+                v[:, 8:11] *= 1.0 - lift[:, None] * [0.61, 0.49, 0.32]
+                v[:, 3] *= 1.0 - 0.08 * lift
             yield layer, v, t
 
     slot = "boot-left" if sign > 0 else "boot-right"
-    name = "laced-" + slot
+    name = ("waxed-" if waxed else "laced-") + slot
     item = write_item(folder, slot, name, layers())
     closure.write(folder / (name + ".cloth"), item["vertices"])
     leather.swatch(folder / "calfskin.maps")

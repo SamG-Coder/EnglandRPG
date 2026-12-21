@@ -3,10 +3,17 @@
 mod binding;
 pub(crate) mod cloth;
 mod digits;
+pub(crate) use digits::grip_bends;
+mod fall;
+pub(crate) use fall::Fall;
 mod gaze;
 mod locomotion;
 mod skeleton;
+mod stance;
 mod stride;
+pub(crate) use stance::{Sole, Stance};
+pub(crate) mod sword;
+pub(crate) use sword::{Guard, WeaponArm};
 
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::Locomotion;

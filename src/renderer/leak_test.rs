@@ -49,7 +49,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
     let aim = center + turn * x;
     let camera = Camera::new(center, aim, 81.)?;
     let scene = Scene {
-        actor: None,
+        actors: Vec::new(),
         layers: Default::default(),
         landscape: None,
         camera,

@@ -40,6 +40,91 @@ To record a six-second walk, run, stop and turn through the live viewer, use a n
 
 The review writes a 60 Hz path to `travel.json`, selected frames as PNGs, uncompressed RGBA frames to `preview.rgba` and the matching mix to `sound.wav`. Omit `--record movie` to skip the raw video. The subsequent viewpoint checks stay out of the recording. For a geometry check, set `PEOPLE_TRAVEL` to that JSON file and `PEOPLE_WALK` to the same player manifest before the [GPU fitting check](#walking-fit). Unset `PEOPLE_TRAVEL` to return to the authored inspection walk.
 
+## Fit both duel participants
+
+The second man is a fictional adult resident of Wharram Percy in September 1368.
+The player wears a linen shirt and the second resident wears a wool cote over
+linen. Both use the complete fitted exterior and opaque base cover. The two
+review directories below are separate from `out/people/player`.
+
+Use the [HumanGenProc exporter](https://github.com/SamG-Coder/HumanGenProc/pull/2)
+and verified public Full bake described above. In the HumanGenProc checkout
+export both men, or skip the first command if you already exported English 1.
+
+~~~powershell
+cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 1 .local/english-01.hge --short-cover
+cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 6 .local/english-06.hge --short-cover
+~~~
+
+Return to the EnglandRPG root. These commands assume adjacent checkouts, the
+prepared Village and Python with NumPy and SciPy. Adjust `$human` for another
+location. Each call to `prepare.py` needs a new directory. Keep the notices
+and model credit in both.
+
+~~~powershell
+$human = '../HumanGenProc/.local'
+$player = 'out/people/duel-player'
+$second = 'out/people/second'
+python tools/people/prepare.py "$human/english-01.hge" $player --walk --wear hose boots shirt
+python tools/people/prepare.py "$human/english-06.hge" $second --walk --wear grey-hose waxed-boots cote girdle
+foreach ($fit in $player, $second) {
+    Copy-Item -LiteralPath "$human/site/HumanGenProc/NOTICES.txt" -Destination "$fit/HUMANGENPROC-NOTICES.txt"
+}
+~~~
+
+For the duel, add the local contact data to each fit. With the verified
+**uncompressed** Full pages in `fitted-e-raw/bake`, use the same PowerShell
+session and run
+
+~~~powershell
+$raw = "$human/fitted-e-raw/bake"
+python tools/combat/anatomy.py $raw "$player/resident.json" "$second/resident.json"
+~~~
+
+This writes one `anatomy.hga` beside each manifest. Each file is bound to
+the fitted character and its equipment. Refit and rebuild the contact data
+after changing the clothes. For the compressed public site pages, follow the
+[combat preparation instructions](../combat/README.md).
+
+These are the SHA-256 digests of the inputs used for the local fits. The page
+reader also verifies each chunk against the Full manifest.
+
+| Input | SHA-256 |
+| --- | --- |
+| English 1 HGE2 | `76250894fc9bcebb3121fe6a562532d061abd49f0174c5c3f918a86c6aa8c8c3` |
+| English 6 HGE2 | `48d257292cf4f06c0bda58d0a2897a0739c4d6f5f0e74cce5a3e21d29dd1ef64` |
+| Full `full.json` | `41db0384122479a99a953c2189e9d5a519401cc2e3ae09c83da128e4cac20daf` |
+
+### Clothing choices
+
+The `cote` selection fits the linen shirt first, then a separate long-sleeved
+wool tunic with a deeper front slit and a flared hem. Both have their own
+cloth mesh, movement limits and fitted sleeve joins. The optional `girdle`
+gathers the wool, fits a leather strap over it and adds a rigid iron buckle.
+Its keeper, turned edges and punched strap end follow the leather. Leave off
+`girdle` to fit a loose cote, or replace `cote girdle` with `shirt` for the linen
+outer layer. Each hose and each shoe has a separate slot. The grey hose has
+extra fabric at the knee and ankle, and the waxed boots have shorter quarters
+and a closer fit. Use `hose` and `boots` for the first resident's cuts.
+Refit after changing the wearer or layers so the sleeves and enclosed pieces
+still clear each other. Keep each fitting and its model notices together.
+
+### Evidence and interpretation
+
+- The [Luttrell Psalter, Add MS 42130, fol. 74v](https://commons.wikimedia.org/wiki/File%3ATwo_men_threshing_sheaf_-_Luttrell_Psalter_%28c.1325-1335%29%2C_f.74v_-_BL_Add_MS_42130.jpg)
+  shows two threshers a few decades earlier. It informs the belted silhouette
+  and blue cloth. The figures are barefoot. The footwear here uses the separate
+  turnshoe reconstruction described below.
+- [The Material Culture of English Rural Households, chapter 6](https://orca.cardiff.ac.uk/id/eprint/164492/1/the-material-culture-of-english-rural-households.pdf#page=220)
+  connects plain wool tunics with workers and records linen shirts over a
+  wider period. [Cadw's clothing guide, pp. 2–3](https://cadw.gov.wales/sites/default/files/2019-05/Clothes.pdf#page=3)
+  illustrates the linen braies and individual hose beneath them.
+- [Ottaway and Rogers, *Medieval Finds from York*, fig. 1468](https://www.collections.yorkarchaeologicaltrust.co.uk/files/original/74504/GB2837-PUB-AY-17-15-Medieval-Finds-from-York_P-Ottaway-N-Rogers.pdf#page=238)
+  describes D-shaped iron frames from Bedern, including 14093 and 14096.
+  The latter has a looped pin and a 32 × 33 mm frame. The 24 mm strap, keeper,
+  colour, twill, folds and exact cut are reconstruction choices. No excavated
+  outfit or documented owner is assigned to this resident.
+
 ## What gets built
 
 - `exterior.py` reads HGE2 skin, eye, groom and opaque fitted cover draws. The converted exterior retains full evaluated guides as ray-visible tubes. The atlas carries base colour, tangent normals and roughness. The separate material ranges are retained in the manifest.

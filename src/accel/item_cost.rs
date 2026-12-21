@@ -151,7 +151,7 @@ fn profile_scene_items() -> Result<()> {
         &o.path,
         o.mesh_stream.as_deref(),
         o.plantings.as_deref(),
-        o.resident.as_deref(),
+        o.resident.as_deref().as_slice(),
     )?;
     o.leaf_normals.apply(&mut scene)?;
     let gpu = Gpu::new(None, o.validate, &o.adapter)?;
@@ -282,12 +282,11 @@ pub(super) fn compute_cost(
 }
 
 fn deformation(r: &mut Renderer, s: &Scene, output: File) -> Result<()> {
-    let mut skin = if let Some(actor) = &mut r.world.skin {
-        actor.item_times(&mut r.q)?
-    } else {
-        vec![]
+    let mut items = Vec::new();
+    for actor in &mut r.world.skin {
+        items.extend(actor.item_times(&mut r.q)?);
     }
-    .into_iter();
+    let mut skin = items.into_iter();
     let mut trees = if let Some(d) = &r.world.deform {
         d.item_times(&r.world, s, &mut r.q, &r.g)?
     } else {

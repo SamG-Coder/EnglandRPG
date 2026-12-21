@@ -93,11 +93,71 @@ pub(super) fn bind(i: usize, x: f32, y: f32, z: f32) -> Weights {
 }
 
 pub(super) fn pose(j: &mut [Rigid; JOINTS], i: usize, h: f32, lag: f32, time: f32) {
+    let strength = 0.76 + 0.18 * lag + 0.05 * (time * 2.2 + side(i)).sin();
+    close(j, i, h, strength);
+}
+
+// The tendon solver and the visible knuckles use the same flexion angles.
+pub(crate) fn grip_bends(brace: f32, closure: [f32; 5]) -> [[f32; 3]; 5] {
+    const ANGLES: [[f32; 3]; 5] = [
+        [0.603, 0.625, 0.790],
+        [0.441, 1.210, 0.653],
+        [0.367, 1.280, 0.887],
+        [0.145, 1.170, 0.954],
+        [0.850, 0.515, 0.480],
+    ];
+    std::array::from_fn(|d| ANGLES[d].map(|a| a * (0.963 + 0.042 * brace) * closure[d]))
+}
+
+/// Flex each joint around the sword's oval grip. The little finger has
+/// a short proximal link, and the index knuckle stays relatively open.
+/// Angles are additional bends from the already relaxed full mesh.
+pub(super) fn grip(
+    j: &mut [Rigid; JOINTS],
+    h: f32,
+    brace: f32,
+    closure: [f32; 5],
+    hilt: glam::Mat4,
+) -> [f32; 4] {
+    let bends = grip_bends(brace, closure);
+    let mut contact = [0.; 5];
+    let inverse = hilt.inverse();
+    for (d, points) in PIVOTS.iter().enumerate() {
+        let axis = if d == 4 {
+            Vec3::new(0.89, -0.45, 0.)
+        } else {
+            Vec3::new(-0.309, -0.951, 0.)
+        }
+        .normalize();
+        let mut parent = j[limb(0) + HAND];
+        for (k, p) in points.iter().enumerate() {
+            let at = Vec3::from_array(*p) * Vec3::new(-0.001, 0.001, 0.001) + Vec3::Z * (0.478 * h);
+            let bend = bends[d][k];
+            parent = parent.child(at, Quat::from_axis_angle(axis, bend));
+            j[finger(0, d) + k] = parent;
+        }
+        // Distal pad including its length beyond the final knuckle.
+        // A fingertip on the near side of the handle cannot oppose its
+        // palm, even when the controller requests maximum effort.
+        let b = Vec3::from_array(points[1]);
+        let c = Vec3::from_array(points[2]);
+        let tip = (c + (c - b) * [0.83, 0.76, 0.68, 0.76, 0.77][d])
+            * Vec3::new(-0.001, 0.001, 0.001)
+            + Vec3::Z * (0.478 * h);
+        let p = inverse.transform_point3(parent.point(tip));
+        let across = ramp(0.003, 0.014, p.y);
+        let length = 1. - ramp(0.048, 0.064, (p.z + 0.005).abs());
+        let side = 1. - ramp(0.014, 0.031, p.x.abs());
+        contact[d] = across * length * side;
+    }
+    std::array::from_fn(|i| contact[i] * contact[4])
+}
+
+fn close(j: &mut [Rigid; JOINTS], i: usize, h: f32, strength: f32) {
     let s = side(i);
     let axis = Vec3::new(-0.309, 0.951 * s, 0.).normalize();
     let scale = Vec3::new(s, 1., 1.) * 0.001;
     let lift = Vec3::Z * (0.478 * h);
-    let strength = 0.76 + 0.18 * lag + 0.05 * (time * 2.2 + s).sin();
     for (d, points) in PIVOTS.iter().enumerate() {
         let mut parent = j[limb(i) + HAND];
         let curl = [1.06, 1., 0.95, 0.77, 0.58][d] * strength;

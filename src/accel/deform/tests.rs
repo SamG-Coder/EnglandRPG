@@ -7,7 +7,7 @@ use crate::{
 };
 use anyhow::Result;
 use ash::vk::{AccessFlags as Access, PipelineStageFlags as Stage};
-use glam::{DMat3, DVec3, Mat4, Vec4};
+use glam::{DMat3, DVec3, Vec4};
 use std::{collections::BTreeMap, path::Path};
 
 fn elder() -> Result<Scene> {
@@ -101,12 +101,13 @@ fn sample(
     q: &mut Queue,
     vertices: &Buffer,
     previous: &Buffer,
-    transforms: &[Mat4],
+    pose: &mut crate::motion::Pose,
     times: [f32; 2],
     rebuild: bool,
 ) -> Result<(Vec<Vertex>, Vec<Vec4>)> {
     let cmd = q.begin()?;
-    world.update(q, cmd, transforms, times, None, rebuild)?;
+    pose.wind = times[0];
+    world.update(q, cmd, pose, times[1], rebuild)?;
     q.barrier(
         COMPUTE | Stage::TRANSFER,
         Stage::TRANSFER,
@@ -182,7 +183,7 @@ fn split_wind_gpu() -> Result<()> {
     let s = shifted_elder()?;
     let rig = drivers(&s)?;
     let prefix = crate::accel::STREAM_BLOCK_VERTICES;
-    let transforms = vec![Mat4::IDENTITY; s.parts.len()];
+    let mut pose = s.pose(Default::default())?;
     let g = Gpu::new(None, true, "")?;
     let mut q = Queue::new(&g)?;
     let mut full = World::upload(&g, &mut q, &s, UploadOptions::default())?;
@@ -211,23 +212,9 @@ fn split_wind_gpu() -> Result<()> {
         ([1.46, 0.72], false),
         ([0.31, 1.13], true),
     ] {
-        let (a, old_a) = sample(
-            &mut full,
-            &mut q,
-            &global,
-            &past,
-            &transforms,
-            times,
-            rebuild,
-        )?;
+        let (a, old_a) = sample(&mut full, &mut q, &global, &past, &mut pose, times, rebuild)?;
         let (b, old_b) = sample(
-            &mut split,
-            &mut q,
-            &suffix,
-            &past,
-            &transforms,
-            times,
-            rebuild,
+            &mut split, &mut q, &suffix, &past, &mut pose, times, rebuild,
         )?;
         assert!(
             bytemuck::cast_slice::<_, u8>(&a[prefix as usize..])
@@ -441,7 +428,7 @@ fn wind_gpu() -> Result<()> {
     let g = Gpu::new(None, true, "")?;
     let mut q = Queue::new(&g)?;
     let mut world = World::upload(&g, &mut q, &s, UploadOptions::default())?;
-    let transforms = vec![Mat4::IDENTITY; s.parts.len()];
+    let mut pose = s.pose(Default::default())?;
     assert_eq!(world.previous_base(), rig.first().unwrap().vertex);
     let readback = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
     let vertices = readback(&world.vertices)?;
@@ -452,7 +439,7 @@ fn wind_gpu() -> Result<()> {
             &mut q,
             &vertices,
             &previous,
-            &transforms,
+            &mut pose,
             [now, old],
             rebuild,
         )

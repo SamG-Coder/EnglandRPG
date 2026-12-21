@@ -1,6 +1,8 @@
 // Shared material evaluation for transport and unresolved coverage.
 const float PI=3.14159265359;
 float sq(float x){return x*x;}
+layout(std430,set=0,binding=11) readonly buffer OldPositions { vec4 oldPositions[]; };
+#include "contact.glsl"
 struct Surface {
     vec3 n, m, ng, rho;
     float spec, alpha, transmit, metalShare;
@@ -257,6 +259,8 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         n=normalize(n+ng*lift);
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
+    if(contactMarks!=0u && !isInterface(a) && tint.w<.5)
+        applyMarks(h,a,b,c,rho,roughness,spec,metal);
 #ifdef OUTDOOR_RAIN
     if(frame.storm.z>0. && tint.w<.5 && !isInterface(a)) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;

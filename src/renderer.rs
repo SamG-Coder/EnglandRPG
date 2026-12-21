@@ -20,6 +20,7 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
 mod breeze_test;
+pub(crate) mod diagnostics;
 mod fire;
 #[cfg(test)]
 mod ground_test;
@@ -116,6 +117,7 @@ struct Frame {
     listener: UVec4,
     landscape: Vec4,
     soles: [Vec4; 2],
+    marks: crate::combat::Marks,
 }
 
 #[repr(C)]
@@ -129,12 +131,24 @@ struct Transform {
 impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
         // flags.w holds motion in bit 0, thermal class in bits 1..2 and
-        // a material override from bit 3, and skinned history in bit 31. See frame.glsl.
+        // material override in bits 3..10, contact group in bits 11..13,
+        // and skinned history in bit 31. See frame.glsl.
         let moving = matches!(
             p.kind,
-            Kind::Rigid | Kind::Interactive | Kind::Skinned | Kind::Head
+            Kind::Rigid
+                | Kind::Interactive
+                | Kind::Equipment
+                | Kind::Droplet
+                | Kind::Skinned
+                | Kind::Head
         ) as u32;
         let skin = (p.kind == Kind::Skinned) as u32;
+        let group = match p.kind {
+            Kind::Skinned | Kind::Head => 1 + p.actor as u32,
+            Kind::Equipment => 3 + p.actor as u32,
+            Kind::Droplet => 7,
+            _ => 0,
+        };
         Self {
             current: p.placement,
             previous: p.placement,
@@ -145,6 +159,7 @@ impl Transform {
                 (p.layer.map_or(0, |layer| layer as u32) << 3)
                     | ((p.thermal as u32) << 1)
                     | moving
+                    | (group << 11)
                     | (skin << 31),
             ),
         }
@@ -371,7 +386,7 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let constants = [profile, map_bias];
+                let constants = [profile, map_bias, u32::from(scene.actors.len() == 2)];
                 let info = crate::gpu::shader_constants(&constants);
                 let stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
@@ -994,7 +1009,13 @@ impl Renderer {
         let mut frame = Frame {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
-            soles: listen::soles(self.pose.actor.as_ref()),
+            soles: listen::soles(self.pose.actors.first()),
+            marks: self
+                .pose
+                .marks
+                .as_deref()
+                .copied()
+                .unwrap_or_else(crate::combat::Marks::zeroed),
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(
                 weather.drift,
@@ -1105,7 +1126,7 @@ impl Renderer {
         }
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty || self.world.actor_dirty(self.pose.actor.as_ref());
+        let update = moving || wind_dirty || self.world.actor_dirty(&self.pose.actors);
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
@@ -1150,14 +1171,8 @@ impl Renderer {
         }
         self.world.updates = [0; 2];
         if update {
-            self.world.update(
-                &self.q,
-                cmd,
-                &self.pose.transforms,
-                [self.pose.wind, self.loaded.wind],
-                self.pose.actor.as_ref().map(|f| (f, self.pose.weather)),
-                s.rebuild,
-            )?;
+            self.world
+                .update(&self.q, cmd, &self.pose, self.loaded.wind, s.rebuild)?;
             self.q.stamp();
         }
         self.q.barrier(

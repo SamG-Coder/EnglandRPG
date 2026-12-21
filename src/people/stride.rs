@@ -71,6 +71,10 @@ fn bare_foot() -> f32 {
 }
 
 impl Walk {
+    pub(crate) fn spread(&self) -> f32 {
+        self.spread
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.stature.is_finite()

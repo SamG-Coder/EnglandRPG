@@ -38,11 +38,30 @@ impl Cache {
         scene: &Scene,
         limit_mib: u32,
     ) -> Result<Option<Self>> {
-        if limit_mib == 0 {
+        // With several Full characters the combined vertex slab can cross
+        // the signed byte range. The immutable split retains exact geometry.
+        let max = g.max_storage.min(i32::MAX as u64);
+        let split = size_of_val(scene.vertices.as_slice()) as u64 > max;
+        if limit_mib == 0 && !split {
             return Ok(None);
         }
+        let limit_mib = if split && limit_mib == 0 {
+            768
+        } else {
+            limit_mib
+        };
         let limit = World::stream_limit(scene);
-        let capacity = u32::try_from(u64::from(limit_mib) * MIB / BLOCK_BYTES)?;
+        let mut capacity = u32::try_from(u64::from(limit_mib) * MIB / BLOCK_BYTES)?;
+        if split {
+            capacity = capacity.min((limit / BLOCK_VERTICES as usize).saturating_sub(1) as u32);
+            ensure!(
+                capacity > 0
+                    && size_of_val(&scene.vertices[limit - limit % BLOCK_VERTICES as usize..])
+                        as u64
+                        <= max,
+                "dynamic surfaces cannot fit a single storage buffer"
+            );
+        }
         // When the entire prefix fits, the normal direct buffer is cheaper.
         if limit / BLOCK_VERTICES as usize <= capacity as usize {
             return Ok(None);

@@ -74,6 +74,11 @@ fn stance(i: usize, centre: Vec2, yaw: f32) -> Vec2 {
     centre + Vec2::from_angle(yaw) * (side(i) * 0.087)
 }
 
+// Stagger, then narrow towards the regular lanes at a run. Settle onto
+// these targets through the normal release and plant, never slide a boot.
+const GUARD: Vec2 = Vec2::new(0.081, 0.209);
+const GUARD_YAW: [f32; 2] = [-0.105, 0.442];
+
 /// Keep room between the insides of the boots when a trailing foot is
 /// still facing across a turn. The toe reaches further than the heel.
 fn lane(side: f32, bearing: f32) -> f32 {
@@ -82,10 +87,22 @@ fn lane(side: f32, bearing: f32) -> f32 {
 }
 
 impl Foot {
-    pub(super) fn planted(i: usize, centre: Vec2, yaw: f32, ground: &impl Fn(Vec2) -> f32) -> Self {
+    pub(super) fn planted(
+        i: usize,
+        centre: Vec2,
+        yaw: f32,
+        guard: bool,
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> Self {
+        let mut at = stance(i, centre, yaw);
+        let mut bearing = yaw;
+        if guard {
+            at += Vec2::from_angle(yaw).rotate(GUARD * side(i));
+            bearing += GUARD_YAW[i];
+        }
         Self {
             i,
-            pad: Patch::at(stance(i, centre, yaw), yaw, ground),
+            pad: Patch::at(at, bearing, ground),
             swing: None,
             age: 1.,
             roll: 0.,
@@ -194,13 +211,23 @@ impl Foot {
             + 0.012 * pace.run
             + velocity.x.abs().min(1.5) * 0.038
             + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
-        let goal = Vec2::new(s * width, lead);
+        let bias = if pace.guard {
+            GUARD * (s * (1. - pace.amount * 0.81))
+        } else {
+            Vec2::ZERO
+        };
+        let goal = Vec2::new(s * width, lead) + bias;
         let drift = (transfer - t) * (1. - 3.25 * t * (1. - t));
         let drift = drift * (1. - 0.65 * pace.run * (1. - ramp(0.79, 1., t)));
         let carry = velocity * (swing.beats / pace.rate);
         let mut xy = swing.origin.lerp(goal, transfer) + drift * carry;
         let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
-            + (0.74 * velocity.x).clamp(-0.72, 0.72) * transfer;
+            + (0.74 * velocity.x).clamp(-0.72, 0.72) * transfer
+            + if pace.guard {
+                GUARD_YAW[self.i] * (1. - pace.amount) * transfer
+            } else {
+                0.
+            };
         // Widen around the planted toe before crossing the other leg.
         let base = lane(s, bearing);
         let start = (s * swing.origin.x).min(base);
@@ -260,6 +287,7 @@ impl Travel {
 
 #[derive(Default)]
 pub(super) struct Pace {
+    pub guard: bool,
     /// Two beats per stride, one per footfall.
     pub phase: f32,
     pub amount: f32,
@@ -351,8 +379,17 @@ impl Pace {
         // On stopping, bring only the more displaced foot home first.
         let settling = if !self.moving && feet.iter().all(|f| f.swing.is_none()) {
             let errors = feet.each_ref().map(|f| {
-                f.pad.centre.truncate().distance(stance(f.i, centre, yaw))
-                    + 0.1 * wrap(f.pad.yaw - yaw).abs()
+                let offset = if self.guard {
+                    Vec2::from_angle(yaw).rotate(GUARD * side(f.i))
+                } else {
+                    Vec2::ZERO
+                };
+                f.pad
+                    .centre
+                    .truncate()
+                    .distance(stance(f.i, centre, yaw) + offset)
+                    + 0.1
+                        * wrap(f.pad.yaw - yaw - if self.guard { GUARD_YAW[f.i] } else { 0. }).abs()
             });
             let i = usize::from(errors[1] > errors[0]);
             (errors[i] > 0.027).then_some(i)

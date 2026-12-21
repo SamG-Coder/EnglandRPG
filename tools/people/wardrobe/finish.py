@@ -27,7 +27,7 @@ def surface(points, normal, colour, reverse, st=None):
     )
 
 
-def turn(p, n, chart, dye, reverse, thickness=1.6, ends=(0, -1)):
+def turn(p, n, chart, dye, reverse, thickness=1.6, ends=(0, -1), *, grain=None):
     for row in ends:
         sign = 1 if row == 0 else -1
         along = unit(p[row + sign] - p[row])
@@ -37,7 +37,15 @@ def turn(p, n, chart, dye, reverse, thickness=1.6, ends=(0, -1)):
         flip = reverse != (row == 0)
         normals = normal_at(g, flip)
         tint = np.asarray(dye) * np.array([0.82, 0.78, 0.65, 0.51, 0.48, 0.38])[:, None, None]
-        yield surface(g, normals, tint, flip), np.broadcast_to(chart[row], (*g.shape[:2], 2))
+        st = None
+        if grain is not None:
+            # Carry the grain around the return by its actual arc length.
+            step = grain[row + sign] - grain[row]
+            scale = np.linalg.norm(p[row + sign] - edge, axis=-1, keepdims=True)
+            ds = np.linalg.norm(np.diff(g, axis=0), axis=-1, keepdims=True)
+            travel = np.cumsum(np.insert(ds, 0, 0.0, axis=0), axis=0)
+            st = grain[row] - step * travel / np.maximum(scale, 1.0e-5)
+        yield surface(g, normals, tint, flip, st), np.broadcast_to(chart[row], (*g.shape[:2], 2))
 
 
 def closed_panel(piece, points, n, dye, *, seam=1, ends=(0, -1), thickness=1.6, seed=5):
@@ -50,7 +58,7 @@ def closed_panel(piece, points, n, dye, *, seam=1, ends=(0, -1), thickness=1.6, 
     variation = 1.0 + 0.027 * np.sin(0.049 * x + 0.062 * y) + 0.033 * np.sin(0.029 * y + 0.014 * x)
     dye = np.asarray(dye)
     yield surface(p, normal, variation[..., None] * dye, piece.reverse, uv), chart
-    yield from turn(p, normal, chart, dye, piece.reverse, thickness, ends)
+    yield from turn(p, normal, chart, dye, piece.reverse, thickness, ends, grain=uv)
     stitch = dye * 0.80
     for row in ends:
         k = n if row == 0 else -n - 1

@@ -75,6 +75,112 @@ fn raised_knee_and_elbow_support_only_the_panel_in_contact() {
 }
 
 #[test]
+fn wide_stance_takes_the_point_out_of_a_lifted_front_hem() {
+    use crate::people::skeleton::{THIGH, limb};
+
+    let walk = crate::people::tests::level(0.);
+    let mut shirt = swatch();
+    shirt.sleeves = vec![0; shirt.nodes.len()];
+    shirt.nodes[0].point.z = 0.65;
+    shirt.nodes[1].point.y = 0.13;
+    let cut = support::Tailoring::new(&shirt, &walk).unwrap();
+    let hem = |frame: &Frame, i: usize| {
+        let n = shirt.nodes[i];
+        let lifted = n.point + Vec3::new(0., -0.08, 0.10);
+        cut.pose(frame).point(i, Rigid::ID, n, lifted, n.outward)
+    };
+    let mut frame = player_frame(0., Vec3::ZERO, 0.);
+    let front = hem(&frame, 0);
+    let back = hem(&frame, 1);
+    frame.joints[limb(0) + THIGH].offset.x -= 0.05;
+    frame.joints[limb(1) + THIGH].offset.x += 0.05;
+    let wide = hem(&frame, 0);
+    assert!(wide.z < front.z && wide.z > shirt.nodes[0].point.z);
+    assert!(wide.y > front.y && wide.y < shirt.nodes[0].point.y);
+    assert_eq!(wide.x, front.x);
+    assert_eq!(hem(&frame, 1), back);
+}
+
+#[test]
+fn a_folded_seam_keeps_its_turn_across_the_normal_limit() {
+    let normal = |c: f32| Vec3::new((1. - c * c).sqrt(), 0., c);
+    let turn = |c| panel_turn(Vec3::Z, normal(c), true);
+    for c in [0.08, 0.25] {
+        let a = turn(c - 1e-5) * Vec3::Z;
+        let b = turn(c + 1e-5) * Vec3::Z;
+        assert!(a.distance(b) < 1e-4);
+        assert!(a.x > 0.90);
+    }
+    assert_eq!(turn(-1.), Quat::IDENTITY);
+    assert_eq!(panel_turn(Vec3::Z, Vec3::ZERO, true), Quat::IDENTITY);
+    assert_eq!(panel_turn(Vec3::Z, normal(0.07), false), Quat::IDENTITY);
+    assert!((turn(0.5) * Vec3::Z).distance(normal(0.5)) < 1e-5);
+}
+
+#[test]
+fn a_recumbent_or_tucked_wearer_carries_the_hem_on_the_thighs() {
+    use crate::people::skeleton::{THIGH, limb};
+    let walk = crate::people::tests::level(0.);
+    let mut shirt = swatch();
+    shirt.sleeves = vec![0; shirt.nodes.len()];
+    let cut = support::Tailoring::new(&shirt, &walk).unwrap();
+    let n = shirt.nodes[0];
+    let check = |frame: &Frame| {
+        let skin = frame.joints[limb(0) + THIGH];
+        let point = skin.point(n.point) + Vec3::new(0., -0.08, 0.1);
+        cut.pose(frame).point(0, skin, n, point, n.outward) == point
+    };
+    let mut frame = player_frame(0., Vec3::ZERO, 0.);
+    assert!(!check(&frame));
+    for i in 0..2 {
+        frame.joints[limb(i) + THIGH].offset.z = 0.25;
+    }
+    assert!(check(&frame));
+    for joint in &mut frame.joints {
+        joint.offset = Vec3::ZERO;
+        joint.rotation = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    }
+    assert!(check(&frame));
+}
+
+#[test]
+fn reaching_arm_lifts_its_own_seam_in_chest_space() {
+    use crate::people::skeleton::{ARM, FOREARM, HAND, limb};
+
+    let walk = crate::people::tests::level(0.);
+    let mut shirt = swatch();
+    shirt.sleeves = vec![255; shirt.nodes.len()];
+    shirt.nodes[0].point = Vec3::new(-0.200, -0.06, 1.410); // raised shoulder
+    shirt.nodes[1].point = Vec3::new(-0.265, -0.02, 0.850); // cuff
+    shirt.nodes[2].point = Vec3::new(0.200, -0.06, 1.410);
+    let cut = support::Tailoring::new(&shirt, &walk).unwrap();
+    let offset = |frame: &Frame, i: usize| {
+        let n = shirt.nodes[i];
+        let axis = frame.joints[limb(0) + ARM].rotation * n.outward;
+        cut.pose(frame).point(i, Rigid::ID, n, n.point, axis) - n.point
+    };
+    let mut frame = player_frame(0., Vec3::ZERO, 0.);
+    let raised = Quat::from_rotation_x(-1.20);
+    for joint in [ARM, FOREARM, HAND] {
+        frame.joints[limb(0) + joint].rotation = raised;
+    }
+    let lift = offset(&frame, 0);
+    assert!(lift.z > 0.01);
+    assert_eq!(offset(&frame, 1), Vec3::ZERO);
+    assert_eq!(offset(&frame, 2), Vec3::ZERO);
+
+    frame.joints[limb(0) + HAND].rotation *= Quat::from_rotation_y(1.05);
+    let cuff = offset(&frame, 1);
+    assert!(cuff.length() > 0.01);
+    let lean = Quat::from_rotation_z(-0.81) * Quat::from_rotation_x(0.44);
+    for joint in &mut frame.joints {
+        joint.rotation = lean * joint.rotation;
+    }
+    assert!(offset(&frame, 0).abs_diff_eq(lean * lift, 1.0e-6));
+    assert!(offset(&frame, 1).abs_diff_eq(lean * cuff, 1.0e-6));
+}
+
+#[test]
 fn close_linen_limits_slip_without_pinning_the_loose_panel() {
     let walk = crate::people::tests::level(0.);
     let mut linen = swatch();

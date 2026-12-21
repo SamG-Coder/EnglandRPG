@@ -24,7 +24,7 @@ SLIT = 16
 @dataclass(frozen=True)
 class Cut:
     stature: float
-    outer: bool = False
+    layered: bool = False
 
     @property
     def pit(self):
@@ -104,6 +104,10 @@ def sleeve(cut, cloud, edge, sign):
             for a in ([287, 281, 264, 251, 243], [-30, -14, 5, 16, 25])
         ]
     ).T
+    if cut.layered:
+        # The second layer needs two sleeves to pass the waist. Follow
+        # the extra abduction in the fitting stance down to each wrist.
+        pivot[:, 0] += (1409.0 + 0.956 * cut.stature - levels) * np.sin(np.radians(2.45))
     # Keep the inner strip of the gusset the same width as on the body.
     vec = edge[[0, -1], :2] - pivot[-1]
     a0, a1 = np.arctan2(vec[:, 1], vec[:, 0])
@@ -117,6 +121,12 @@ def sleeve(cut, cloud, edge, sign):
     near = np.interp(
         levels, [835, 890, 950, 1005, 1040, 1080, cut.pit], [241, 239, 223, 210, 197, 195, 191]
     )
+    if cut.layered:
+        near = np.interp(
+            levels - 0.674 * cut.stature,
+            [835, 890, 950, 1005, 1040, 1080, 1101],
+            [250, 245, 226, 210, 202, 195, 191],
+        )
     x[:] = np.maximum(x, near[:, None] - 0.005 * (y - pivot[:, None, 1]) ** 2)
     g = np.dstack((xy, np.broadcast_to(levels[:, None], x.shape)))
     g = np.concatenate((g, g[:, :1]), axis=1)
@@ -154,21 +164,30 @@ def circumference(body, left, right):
 def shoulders(cut, skin, rim):
     # Follow the shoulders over their highest points. Stop the shirt at
     # the base of the neck, below the chin. Exclude the jaw from the cut.
-    levels = np.linspace(cut.pit, 1510.0 + cut.stature, 95)
+    levels = np.linspace(cut.pit, (1536.0 if cut.layered else 1510.0) + cut.stature, 95)
     angle = np.linspace(-np.pi / 2, 1.5 * np.pi, CHEST, endpoint=False)
     dirs = rays(angle)
     face = (skin[:, 2] > 1470.0 + cut.stature) & (skin[:, 1] < -79.0)
     pivot = np.column_stack((np.zeros_like(levels), np.full_like(levels, 11.0)))
-    margin = 10.8 - 5.8 * ramp(levels, 1360.0, 1490.0)
+    margin = 10.8 - (9.0 if cut.layered else 5.8) * ramp(levels, 1360.0, 1490.0)
     xy = fit.ring_field(skin[~face], levels, pivot, dirs, margin)
     # A deeper front than back. Walk each meridian at equal distances
     # to keep small triangles from stretching over the shoulder.
     collar = 1498.0 + cut.stature - (1.0 - ramp(dirs[:, 1], -1.0, -0.05)) * 81.0
     collar += 6.0 * np.cos(angle) ** 4 + 5.0 * ramp(dirs[:, 1], 0.0, 0.95)
+    if cut.layered:
+        collar += 6.5 + 15.5 * ramp(dirs[:, 1], -0.1, -0.93)
     zs = levels[0] + np.linspace(0.0, 1.0, 121)[:, None] * (collar - levels[0])
     upper = np.dstack((fit.interpolate(xy, levels, zs), zs))
     p = resample(upper.transpose(1, 0, 2), 88).transpose(1, 0, 2)
     p = np.concatenate((p, p[:, :1]), axis=1)
+    if cut.layered:
+        # The wool settles the linen onto the deltoid. Leave room on
+        # the front and back of the joint as the arm swings through.
+        x, y, z = np.moveaxis(p, -1, 0)
+        cap = ramp(z - cut.stature, 1353.0, 1440.0) * ramp(abs(y - 11.0), 98.0, 52.0)
+        z -= 4.8 * cap * ramp(abs(x), 123.0, 206.0)
+        x -= np.sign(x) * 3.1 * cap * ramp(abs(x), 185.0, 261.0)
     # The armpit has a re-entrant angle. Fair towards the chest, leaving
     # the first course welded to each sleeve and the skirt.
     join = ramp(p[:, :, 2], cut.pit + 86.0, cut.pit)
@@ -180,8 +199,12 @@ def shoulders(cut, skin, rim):
     # Keep the front of the gusset clear of the ribs where the
     # side seam turns up into the sleeve, including during arm swing.
     front = ramp(-p[:, :, 1], 25.0, 95.0) * ramp(abs(p[:, :, 0]), 52.0, 132.0)
+    # A doubled gusset needs its extra width at the ribs. Taper it out
+    # over the front of the sleeve to keep the armhole from ballooning.
+    taper = ramp(abs(p[:, :, 0]), 154.0, 211.0)
+    allowance = 39.0 - 31.0 * taper if cut.layered else 31.0 - 24.0 * taper
     p[:, :, 1] -= (
-        32.0
+        allowance
         * front
         * ramp(p[:, :, 2], cut.pit, cut.pit + 38.0)
         * ramp(p[:, :, 2], cut.pit + 110.0, cut.pit + 54.0)
@@ -199,7 +222,8 @@ def shoulders(cut, skin, rim):
     d = np.minimum(col, CHEST - col)
     spread = ramp(d, 21.0, 0.0) * np.sign(CHEST / 2 - col)
     t = np.linspace(0.0, 1.0, SLIT + 1)[:, None]
-    p[-SLIT - 1 :, :, 0] += (10.4 * t + 1.45 * np.sin(2.2 * t)) * spread
+    width = 2.1 if cut.layered else 10.4
+    p[-SLIT - 1 :, :, 0] += (width * t + 1.45 * np.sin(2.2 * t)) * spread
     p[0] = rim
     return p
 
@@ -238,7 +262,39 @@ def shell(cut, skin, under):
     return parts
 
 
-def sew(grids):
+def armhole(pattern, delta):
+    """Round the turns shared by two garments before adding either weave."""
+    # On a tightly rolled corner an offset surface folds back through its
+    # lining. Fair across the seam using both neighbours of every warp.
+    p = pattern.base
+    x, height, front = p.T
+    z = height - delta * 0.674
+    rib = ramp(abs(x), 127.0, 158.0) * ramp(abs(x), 192.0, 166.0)
+    free = ramp(z, 1018.0, 1085.0) * ramp(z, 1190.0, 1132.0)
+    x += np.sign(x) * rib * free * ramp(abs(front), 125.0, 67.0) * 12.5
+    free_arm = ramp(abs(x), 173.0, 223.0) * ramp(abs(x), 292.0, 251.0)
+    front -= 8.0 * ramp(front, 4.0, 39.0) * free * free_arm
+    # Give the opposing sides of the folded gusset room to flex.
+    spread = ramp(z, 995.0, 1076.0) * ramp(z, 1101.0, 1081.0)
+    spread *= ramp(abs(x), 143.0, 175.0) * ramp(abs(x), 239.0, 196.0)
+    spread *= ramp(abs(front + 14.0), 83.0, 33.0)
+    for i, piece in enumerate(pattern.cloth[:3]):
+        node = piece.nodes[:-1]
+        x[node] += np.sign(x[node]) * spread[node] * (16.1 if i else -9.0)
+    weight = ramp(z, 974.0, 1070.0) * ramp(z, 1274.0, 1161.0)
+    active = np.flatnonzero(weight > 0.0)
+    # A closed quad patch contributes one outgoing edge per neighbour.
+    source = pattern.cells.ravel()
+    dest = np.roll(pattern.cells, -1, axis=1).ravel()
+    ids = weight[source] > 0.0
+    source, dest = np.searchsorted(active, source[ids]), dest[ids]
+    degree = np.bincount(source)[:, None]
+    for _ in range(38):
+        target = np.stack([np.bincount(source, column) for column in p[dest].T], axis=1)
+        p[active] += 0.68 * weight[active, None] * (target / degree - p[active])
+
+
+def sew(grids, *, layered=False):
     pattern = Pattern()
     for i, g in enumerate(grids):
         pattern.add(fit.studio(g), 1.0, 1.0, reverse=i == 2)
@@ -248,7 +304,9 @@ def sew(grids):
     influence = np.zeros(len(pattern.base))
     for part in pattern.cloth[1:3]:
         influence[part.nodes] = 1.0
-        influence[part.nodes[-1, AROUND:]] = 0.5
+        # In the doubled underarm a little more of the joined crease
+        # must follow the elbow, keeping the two sleeve tubes in register.
+        influence[part.nodes[-1, AROUND:]] = 0.625 if layered else 0.5
     neck = pattern.cloth[-1]
     root = pattern.base[neck.nodes]
     weight = ramp(abs(root[:, :, 0]), 144.0, 222.0)

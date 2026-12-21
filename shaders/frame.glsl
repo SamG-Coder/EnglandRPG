@@ -35,6 +35,9 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 listener; // host-visible acoustic samples address, eye height bits, reserved
     vec4 landscape; // ground modifier origin XY and inverse extent, zero when absent
     vec4 soles[2]; // left and right contact probes, w=1 for a controlled actor
+    // Contact groups are scenery, two bodies, two held weapons.
+    vec4 markBounds[10]; // lo.w and hi.w index the range in markRows
+    vec4 markRows[192];  // centre / length, direction / width, normal / wetness
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

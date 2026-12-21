@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import unit, write_item
 
-from . import finish, linen_folds, tailor
+from . import finish, linen_folds, shoulders, tailor, textile
 from .panels import normals, ramp, refine_grid
 from .seams import running
 from .weave import Weave
@@ -12,7 +12,7 @@ DYE = np.array([0.541, 0.403, 0.264])
 DETAIL = 2
 
 
-def face(part, points, ends, dye, seams=()):
+def face(part, points, ends, dye, seams=(), *, slit=tailor.SLIT, thickness=1.64, finish_dye=None):
     p = refine_grid(points[part.nodes], DETAIL)
     normal = unit(refine_grid(part.reference, DETAIL))
     # Use the same interpolant on both sides of a branch in the seam.
@@ -32,31 +32,34 @@ def face(part, points, ends, dye, seams=()):
         # without pulling the two edges of the neckline apart.
         width = np.median(uv[:, -1, 0] - uv[:, 0, 0])
         uv[:, :, 0] = np.linspace(-0.5 * width, 0.5 * width, uv.shape[1])
-    u, v = np.moveaxis(uv, -1, 0)
-    pale = 0.034 * np.sin(0.079 * u + 0.43 * np.sin(0.012 * v)) + 0.016 * np.sin(
-        0.178 * u + 0.018 * v
-    )
-    pale += 0.02 * np.sin(0.067 * v - 0.015 * u) + 0.024 * np.cos(0.018 * u - 0.019 * v)
-    dust = ramp(p[:, :, 1], 778.0, 610.0) if ends == (0,) else 0.0
-    crease = 1.0 + pale - 0.15 * dust
-    yield finish.surface(p, normal, dye * crease[..., None], part.reverse, uv * 1.17), chart
+    # A different width of yarn is resolved in the linen and the wool.
+    # Use the same warped coordinates on the face, its band and its edge.
+    wool = finish_dye is not None
+    grain = textile.grain(uv, 1.0 if wool else 1.17)
+    tint = textile.handled(p, uv, ends, seams, DETAIL)
+    colour = dye * tint[..., None]
+    if wool:
+        colour = finish_dye(p, normal, uv, colour)
+    yield finish.surface(p, normal, colour, part.reverse, grain), chart
     if ends == (-1,):
-        yield from shirtband(p, normal, chart, dye)
+        yield from shirtband(p, normal, chart, dye, slit, grain)
         return
-    yield from finish.turn(p, normal, chart, dye, part.reverse, thickness=1.64, ends=ends)
+    yield from finish.turn(
+        p, normal, chart, dye, part.reverse, thickness=thickness, ends=ends, grain=grain
+    )
     for row in ends:
         k = 2 * DETAIL if row == 0 else -2 * DETAIL - 1
-        yield running(p[k], normal[k], dye * 0.78, 4.2, 0.29, 34 + k, chart=chart[k])
+        yield running(p[k], normal[k], dye * 1.11, 4.2, 0.33, 34 + k, chart=chart[k])
     for col in seams:
         j = col * DETAIL
         # End the long seam before its return into the gusset.
         s = slice(None, -3 * DETAIL)
-        yield running(p[s, j], normal[s, j], dye * 0.8, 4.3, 0.28, 298 + j, chart=chart[s, j])
+        yield running(p[s, j], normal[s, j], dye * 1.05, 4.3, 0.30, 298 + j, chart=chart[s, j])
 
 
-def shirtband(p, normal, chart, dye):
+def shirtband(p, normal, chart, dye, slit, grain):
     """Narrow doubled band around the neck and down both sides of the opening."""
-    n = DETAIL * tailor.SLIT
+    n = DETAIL * slit
     edge = 3 * DETAIL
     # The facing is laid back on the garment, rounded on the cut side.
     for col, step, rev in [(0, 1, False), (-1, -1, True)]:
@@ -67,8 +70,9 @@ def shirtband(p, normal, chart, dye):
         tape = chart[s][:, col + step * q]
         trim = np.interp(q, [0, 1, 2, edge - 1, edge], [0.18, 1.0, 1.35, 1.45, 0.29])
         g = band + norm * trim[None, :, None]
-        yield finish.surface(g, finish.normal_at(g, rev, False), dye * 0.81, rev), tape
-        yield running(g[:, -2], norm[:, -2], dye * 0.57, 3.2, 0.27, 19 + col, chart=tape[:, -2])
+        st = grain[s][:, col + step * q]
+        yield finish.surface(g, finish.normal_at(g, rev, False), dye * 0.93, rev, st), tape
+        yield running(g[:, -2], norm[:, -2], dye * 1.19, 3.2, 0.31, 19 + col, chart=tape[:, -2])
         yield from finish.turn(
             g.transpose(1, 0, 2),
             norm.transpose(1, 0, 2),
@@ -77,6 +81,7 @@ def shirtband(p, normal, chart, dye):
             not rev,
             thickness=1.72,
             ends=(0,),
+            grain=st.transpose(1, 0, 2),
         )
     # The collar crosses the ends of the two facings.
     t = slice(-edge - 1, None)
@@ -87,12 +92,15 @@ def shirtband(p, normal, chart, dye):
             :, None, None
         ]
     )
-    yield finish.surface(lip, finish.normal_at(lip, False, False), dye * 0.80, False), chart[t]
-    yield from finish.turn(lip, normal[t], chart[t], dye * 0.81, False, thickness=2.24, ends=(-1,))
-    yield running(lip[1], normal[t][1], dye * 0.58, 3.3, 0.27, 283, chart=chart[t][1])
+    st = grain[t]
+    yield finish.surface(lip, finish.normal_at(lip, False, False), dye * 0.95, False, st), chart[t]
+    yield from finish.turn(
+        lip, normal[t], chart[t], dye * 0.81, False, thickness=2.24, ends=(-1,), grain=st
+    )
+    yield running(lip[1], normal[t][1], dye * 1.25, 3.3, 0.31, 283, chart=chart[t][1])
 
 
-def simulation(pattern, support):
+def movement(pattern, support):
     p = pattern.base
     z = p[:, 1]
     anchor = np.zeros(len(p), bool)
@@ -111,29 +119,60 @@ def simulation(pattern, support):
     limit += 14.0 * room
     limit *= 1.0 - 0.94 * close
     limit[anchor] = 0.0
-    return Weave(pattern, p, limit, np.minimum(limit * 0.19, 1.8))
+    return limit
 
 
-def make(folder, skin, under, delta):
-    grids = tailor.shell(tailor.Cut(delta), skin, under)
-    pattern, support = tailor.sew(grids)
-    pattern.base = linen_folds.form(pattern, support, delta)
+def fit(skin, under, delta, *, layered=False):
+    grids = tailor.shell(tailor.Cut(delta, layered), skin, under)
+    pattern, support = tailor.sew(grids, layered=layered)
+    if layered:
+        tailor.armhole(pattern, delta)
+        pattern.normal = normals(pattern.base, pattern.faces)
+    folded = linen_folds.form(pattern, support, delta)
+    if layered:
+        # The heavier wool flattens the sharpest ridges in the linen.
+        folded = pattern.base + 0.54 * (folded - pattern.base)
+    else:
+        x, height, front = pattern.base.T
+        take_in = linen_folds.back(x, height - 0.80 * delta, front)
+        upper = pattern.cloth[3]
+        take_in[upper.nodes] += shoulders.roll(upper)
+        folded += take_in[:, None] * pattern.normal
+    pattern.base = folded
     pattern.normal = normals(pattern.base, pattern.faces)
     for piece in pattern.cloth:
         piece.reference = pattern.normal[piece.nodes]
-    solver = simulation(pattern, support)
+    return pattern, support
 
-    def panels():
-        for i, piece in enumerate(pattern.cloth):
-            ends = (-1,) if i == 3 else (0,)
-            seams = (
-                [tailor.BODY // 4, 3 * tailor.BODY // 4]
-                if i == 0
-                else ([tailor.AROUND + tailor.HALF] if i != 3 else [])
-            )
-            yield from solver.panel(i, face(piece, pattern.base, ends, DYE, seams), DETAIL)
 
+def panels(pattern, solver, dye, **cut):
+    for i, piece in enumerate(pattern.cloth):
+        ends = (-1,) if i == 3 else (0,)
+        seams = (
+            [tailor.BODY // 4, 3 * tailor.BODY // 4]
+            if i == 0
+            else ([tailor.AROUND + tailor.HALF] if i != 3 else [])
+        )
+        layers = face(piece, pattern.base, ends, dye, seams, **cut)
+        yield from solver.panel(i, layers, DETAIL)
+
+
+def make(folder, pattern, support, *, layered=False):
+    limit = movement(pattern, support)
+    solver = Weave(pattern, pattern.base, limit, np.minimum(limit * 0.19, 1.8))
     name = "linen-shirt"
-    item = write_item(folder, "shirt", name, panels())
+    if not layered:
+        detail = linen_folds.relief(pattern.base, support)
+        pattern.base += detail[:, None] * pattern.normal
+        pattern.normal = normals(pattern.base, pattern.faces)
+        for piece in pattern.cloth:
+            piece.reference = pattern.normal[piece.nodes]
+
+    def layers():
+        yield from panels(pattern, solver, DYE)
+        if not layered:
+            yield from solver.panel(3, shoulders.seams(pattern, DYE), 1)
+
+    item = write_item(folder, "shirt", name, layers())
     solver.write(folder / (name + ".cloth"), item["vertices"], support)
     return dict(item, fabric="linen", swatch="short-linen")

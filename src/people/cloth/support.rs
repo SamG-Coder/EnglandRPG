@@ -1,10 +1,13 @@
 //! Support for fitted trousers, a sewn armhole and a free hanging hem.
 //! Distances are metres in the common fitting pose. The inner garment and
 //! the loose panel move together without a per-vertex collision query.
-use super::{Fabric, Frame, Node, Pattern, Rigid, Vec3, Walk};
+use super::{
+    Fabric, Frame, Node, Pattern, Rigid, Vec3, Walk,
+    sleeve::{Arm, Sleeve},
+};
 use crate::people::{
     ramp,
-    skeleton::{ARM, FOREARM, Leg, PELVIS, THIGH, limb},
+    skeleton::{Leg, PELVIS, THIGH, limb},
     stride::side,
 };
 
@@ -47,7 +50,7 @@ pub(super) struct Tailoring {
 }
 
 enum Panel {
-    Sleeve { side: usize, ease: f32 },
+    Sleeve { side: usize, fit: Sleeve },
     Skirt { drop: f32, front: f32 },
     Fixed,
 }
@@ -57,6 +60,10 @@ impl Tailoring {
         if pattern.sleeves.is_empty() {
             return None;
         }
+        // Horizontal clearance at a nominal 31 cm upper arm. The fitter
+        // opens the arms to make room for a second sleeve. Spend that
+        // clearance once, keeping the two layers together on a bent arm.
+        let room = ramp(0.018, 0.030, 0.31 * walk.spread.sin());
         let panels = pattern
             .nodes
             .iter()
@@ -69,13 +76,10 @@ impl Tailoring {
                         drop: 0.56 * ramp(0.886, 0.595, z),
                         front: ramp(0., -0.096, p.y) * ramp(0.896, 0.810, z),
                     }
-                } else if z > 0.93 && z < 1.29 && p.x.abs() > 0.183 {
+                } else if let Some(fit) = Sleeve::fit(p, walk.stature, sleeve != 0, room) {
                     Panel::Sleeve {
                         side: usize::from(p.x > 0.),
-                        ease: 0.020
-                            * ramp(0.183, 0.233, p.x.abs())
-                            * ramp(0.93, 1.09, z)
-                            * ramp(1.29, 1.112, z),
+                        fit,
                     }
                 } else {
                     Panel::Fixed
@@ -96,27 +100,37 @@ impl Tailoring {
             let hip = pelvis.point(leg.hip);
             let knee = frame.joints[k + THIGH].point(leg.knee);
             let advance = (hip.y - knee.y - (leg.hip.y - leg.knee.y)).max(0.);
-            let dot = frame.joints[k + ARM]
-                .rotation
-                .dot(frame.joints[k + FOREARM].rotation);
             Limb {
-                flex: (1. - dot * dot).max(0.),
+                arm: Arm::pose(frame, i),
                 knee,
                 span: hip - knee,
                 inverse_height: (hip.z - knee.z).max(0.12).recip(),
                 swing: 0.425 * advance * ramp(0.07, 0.195, advance),
             }
         });
+        // A hanging panel needs vertical space under the pelvis. Fade just
+        // the standing drape as the wearer tips over or both knees tuck up.
+        // The sewn panel still follows the skinned thighs and the cloth sim.
+        let upright = ramp(0.94, 0.997, (pelvis.rotation * Vec3::Z).z);
+        let [a, b] = sides.each_ref().map(|side| side.span.z);
+        let thigh = self.legs[0].hip.z - self.legs[0].knee.z;
+        let tucked =
+            ramp(0.89 * thigh, 0.69 * thigh, a.max(b)) * ramp(0.85 * thigh, 0.62 * thigh, a.min(b));
+        let standing = upright.min(1. - tucked);
+        // A wide stance stretches the hem between the two thighs.
+        let tension = ramp(0.209, 0.254, sides[1].knee.x - sides[0].knee.x);
         Support {
             pelvis,
+            standing,
             sides,
             panels: &self.panels,
+            tension,
         }
     }
 }
 
 struct Limb {
-    flex: f32,
+    arm: Arm,
     knee: Vec3,
     span: Vec3,
     inverse_height: f32,
@@ -138,6 +152,8 @@ impl Limb {
 
 pub(super) struct Support<'a> {
     pelvis: Rigid,
+    tension: f32,
+    standing: f32,
     sides: [Limb; 2],
     panels: &'a [Panel],
 }
@@ -146,13 +162,24 @@ impl Support<'_> {
     pub fn point(&self, i: usize, skin: Rigid, node: Node, mut p: Vec3, outward: Vec3) -> Vec3 {
         match self.panels[i] {
             Panel::Skirt { drop, front } => {
+                if self.standing <= 0. {
+                    return p;
+                }
+                let attached = p;
                 let hanging = self.pelvis.point(node.point);
-                p -= (skin.rotation * Vec3::Z) * ((p.z - hanging.z) * drop);
+                let on_leg = p - (skin.rotation * Vec3::Z) * ((p.z - hanging.z) * drop);
+                let suspended = p + (hanging - p) * Vec3::new(0., 1.19, 1.58) * drop;
+                p = on_leg.lerp(suspended, self.tension * front * 0.85);
                 if front > 0. {
-                    p.y -= front * self.sides[0].reach(p).max(self.sides[1].reach(p));
+                    p.y -= front
+                        * (1. + 0.46 * self.tension)
+                        * self.sides[0].reach(p).max(self.sides[1].reach(p));
+                }
+                if self.standing < 1. {
+                    p = attached.lerp(p, self.standing);
                 }
             }
-            Panel::Sleeve { side, ease } => p += outward * (ease * self.sides[side].flex),
+            Panel::Sleeve { side, fit } => p += fit.offset(&self.sides[side].arm, outward),
             Panel::Fixed => {}
         }
         p

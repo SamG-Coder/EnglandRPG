@@ -1,0 +1,237 @@
+//! Reduced balance model. The gait proposes a leg pose. Actual soles
+//! provide the normal impulse and bound the tangential force that can
+//! accelerate the combined actor and sword.
+#[cfg(test)]
+mod tests;
+use super::{Footing, Frame, Sword, Walk};
+use crate::people::{Sole, Stance};
+use glam::{Vec2, Vec3};
+
+const G: f32 = 9.80665;
+const MASS: f32 = 74.0;
+
+#[derive(Default, Clone, Copy, serde::Serialize)]
+pub(super) struct Gauge {
+    pub feet: [u8; 2],
+    pub normal_n: [f32; 2],
+    pub traction_n: f32,
+    pub requested_n: f32,
+    pub velocity: [f32; 2],
+    pub com: [f32; 3],
+    pub centre_pressure: [f32; 2],
+    pub margin_m: f32,
+    pub sinking_m: f32,
+    pub airborne_s: f32,
+    pub slip_m: f32,
+    pub overbalance_s: f32,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Patch {
+    capacity: f32,
+    height: f32,
+    centre: Vec2,
+    normal: Vec3,
+    pads: u8,
+    radius: f32,
+}
+
+impl Patch {
+    fn sense(sole: Sole, floor: &Footing, strength: f32) -> Self {
+        let points = [
+            sole.heel[0],
+            sole.heel[1],
+            sole.ball,
+            sole.toe[0],
+            sole.toe[1],
+        ];
+        let mut weight = 0.;
+        let mut centre = Vec2::ZERO;
+        let mut pads = 0;
+        for p in points {
+            let q = p.truncate();
+            let gap = p.z - floor.ground_height(q);
+            let load = ((0.014 - gap) / 0.011).clamp(0., 1.);
+            if load > 0. {
+                pads += 1;
+            }
+            centre += q * load;
+            weight += load;
+        }
+        if weight < 0.04 || strength <= 0. {
+            return Self::default();
+        }
+        centre /= weight;
+        let grade = |d| floor.ground_height(centre - d) - floor.ground_height(centre + d);
+        let normal = Vec3::new(grade(Vec2::X * 0.047), grade(Vec2::Y * 0.047), 0.094).normalize();
+        // A fully folded leg loses the leverage needed to carry the
+        // pelvis. A heel or single toe still supports a limited impulse.
+        let length = ((sole.reach - 0.42) / 0.33).clamp(0., 1.);
+        let flex = (0.47 * sole.knee).cos().max(0.);
+        let contact = weight.min(1.);
+        let capacity = strength * length * flex * contact * normal.z * (1.72 + 0.17 * weight);
+        let radius = points
+            .iter()
+            .map(|p| p.truncate().distance(centre))
+            .fold(0.03, f32::max);
+        Self {
+            capacity,
+            centre,
+            normal,
+            pads,
+            radius,
+            height: floor.ground_height(centre),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Balance {
+    pub gauge: Gauge,
+    velocity: Vec2,
+    vertical: f32,
+    recoil: Vec2,
+    speed: f32,
+}
+
+impl Balance {
+    pub fn knock(&mut self, impulse: Vec3) {
+        self.recoil += impulse.truncate().clamp_length_max(26.) / MASS;
+    }
+
+    pub fn velocity(&self) -> Vec2 {
+        self.velocity
+    }
+
+    pub fn apply(&self, walk: &Walk, frame: &mut Frame) {
+        walk.compress(frame, -self.gauge.sinking_m);
+    }
+
+    /// Net ground impulse in the tangent plane. Holding a movement key
+    /// cannot supply acceleration in the air or on a frictionless deck.
+    pub fn travel(
+        &mut self,
+        stance: Stance,
+        surface: Surface<'_>,
+        from: Vec3,
+        goal: Vec2,
+        dt: f32,
+    ) -> Vec3 {
+        if dt <= 0. {
+            return from;
+        }
+        let Surface {
+            floor,
+            sword,
+            grip,
+            legs,
+        } = surface;
+        let feet = std::array::from_fn::<_, 2, _>(|i| Patch::sense(stance.feet[i], floor, legs[i]));
+        let mut com = stance.mass_centre;
+        if sword.held() && sword.moving() {
+            let centre = sword
+                .transform()
+                .transform_point3(Vec3::Z * super::sword::CENTRE);
+            com = com.lerp(centre, super::sword::MASS / (MASS + super::sword::MASS));
+        }
+        self.gauge.com = com.to_array();
+        self.gauge.feet = feet.map(|f| f.pads);
+        let mut p = from;
+        self.velocity += self.recoil;
+        self.recoil = Vec2::ZERO;
+        let n = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
+        let h = dt / n as f32;
+        for _ in 0..n {
+            self.step(com + (p - from), feet, goal, grip, h);
+            let proposed = self.velocity * h;
+            let next = floor.step(p, proposed.extend(0.));
+            let actual = (next - p).truncate();
+            if actual.distance_squared(proposed) > 1e-10 {
+                self.velocity = actual / h;
+            }
+            p = next;
+        }
+        self.gauge.velocity = self.velocity.to_array();
+        p
+    }
+
+    fn step(&mut self, com: Vec3, feet: [Patch; 2], goal: Vec2, friction: f32, dt: f32) {
+        let g = &mut self.gauge;
+        let target = (goal - self.velocity) * 17.;
+        let capacity = feet.map(|f| f.capacity * G);
+        let max_load = capacity[0] + capacity[1];
+        let load = (G + g.sinking_m * 380. - self.vertical * 34.).clamp(0., max_load);
+        self.vertical += (load - G) * dt;
+        g.sinking_m = (g.sinking_m - self.vertical * dt).max(0.);
+        g.airborne_s = if load < 0.2 * G {
+            g.airborne_s + dt
+        } else {
+            0.
+        };
+        let [a, b] = feet;
+        let axis = b.centre - a.centre;
+        let line =
+            |p: Vec2| ((p - a.centre).dot(axis) / axis.length_squared().max(1e-7)).clamp(0., 1.);
+        let floor_z = if max_load > 0. {
+            (a.height * capacity[0] + b.height * capacity[1]) / max_load
+        } else {
+            0.
+        };
+        let height = (com.z - floor_z).clamp(0.45, 1.5);
+        let x = com.truncate();
+        let wish = x - target.clamp_length_max(3.4) * (height / G);
+        let weight = if load > 0. {
+            let minimum = (1. - capacity[0] / load).max(0.);
+            line(wish).clamp(minimum, (capacity[1] / load).min(1.).max(minimum))
+        } else {
+            0.
+        };
+        g.normal_n = [(1. - weight) * load * MASS, weight * load * MASS];
+        let support = a.centre.lerp(b.centre, weight);
+        g.centre_pressure = support.to_array();
+        let normal = a.normal.lerp(b.normal, weight).normalize_or(Vec3::Z);
+        // Velocity carries the centre of mass beyond its current position.
+        // Reserve another step while walking. Repeated failures, rather
+        // than a single planted-foot transition, lose balance.
+        let extrapolated = x + self.velocity * (height / G).sqrt();
+        let closest = if a.pads == 0 {
+            1.
+        } else if b.pads == 0 {
+            0.
+        } else {
+            line(extrapolated)
+        };
+        let margin = a.radius + (b.radius - a.radius) * closest
+            - extrapolated.distance(a.centre.lerp(b.centre, closest));
+        g.margin_m = if max_load > 0. { margin } else { -height };
+        let slope = normal.truncate() * (load / normal.z.max(0.2));
+        let demand = target - slope;
+        let available = friction * load;
+        let drive = demand.clamp_length_max(available);
+        g.traction_n = drive.length() * MASS;
+        g.requested_n = demand.length() * MASS;
+        self.velocity += (slope + drive) * dt;
+        let slipping = demand.length() > available + 0.02;
+        let slip = if slipping && load > 0. {
+            (goal - self.velocity).length() * dt
+        } else {
+            0.
+        };
+        g.slip_m = (g.slip_m + slip - dt * if slipping { 0. } else { 0.93 }).max(0.);
+        self.speed += (self.velocity.length() - self.speed) * (dt * 16.).min(1.);
+        let reach = 0.22 + 0.30 * self.speed;
+        let unstable = (max_load > 0. && margin < -reach) || g.slip_m > 0.82;
+        g.overbalance_s = (g.overbalance_s + dt * if unstable { 1. } else { -1.3 }).max(0.);
+    }
+
+    pub fn failed(&self) -> bool {
+        self.gauge.sinking_m > 0.175 || self.gauge.overbalance_s > 0.26
+    }
+}
+
+pub(super) struct Surface<'a> {
+    pub floor: &'a Footing,
+    pub sword: &'a Sword,
+    pub grip: f32,
+    pub legs: [f32; 2],
+}

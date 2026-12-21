@@ -19,6 +19,7 @@ use std::{
 // both combined slabs within the same signed 2 GiB storage-buffer range.
 mod coverage;
 
+pub(super) const LIMIT: usize = 2;
 const VERTICES: usize = 7_500_000;
 const TRIANGLES: usize = 13_000_000;
 // One 8 MP exterior plus 2 MP shared by separate garments.
@@ -342,6 +343,7 @@ impl Outfit {
                         Kind::Skinned
                     };
                     part.placement = placement;
+                    part.actor = scene.actors.len();
                 }
                 scene.parts.push(part);
                 at += section.triangles;
@@ -349,7 +351,7 @@ impl Outfit {
         }
         if let Some(a) = actor {
             ensure!(!a.pieces.is_empty(), "missing animated skin");
-            scene.actor = Some(a);
+            scene.actors.push(a);
         }
         if !scene.wind.is_empty() {
             scene.wind.resize(scene.vertices.len(), 0);

@@ -238,7 +238,31 @@ pub struct Footing {
 }
 
 impl Footing {
+    pub(crate) fn level([lo, hi]: [Vec2; 2], home: Vec2) -> Option<Self> {
+        if !(hi - lo).cmpgt(Vec2::splat(1.)).all() {
+            return None;
+        }
+        let floor = Self {
+            floor: Floor {
+                bounds: Rect { lo, hi },
+                scale: (hi - lo).recip(),
+                cols: 2,
+                heights: vec![0.; 4],
+            },
+            blocks: vec![],
+            moving: vec![],
+            home,
+            camera: None,
+        };
+        floor.clear(home).then_some(floor)
+    }
+
     pub fn new(scene: &Scene) -> Option<Self> {
+        if scene.site.is_none()
+            && let Some(bounds) = scene.level_deck()
+        {
+            return Self::level(bounds, scene.camera.eye.truncate());
+        }
         if let Some(site) = &scene.site {
             let ground = Self {
                 camera: None,

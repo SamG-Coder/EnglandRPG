@@ -13,6 +13,9 @@ pub enum Kind {
     Rigid,
     /// A rigid instance posed by player interaction in the live world.
     Interactive,
+    /// Independent rigid pieces driven by a combat pose.
+    Equipment,
+    Droplet,
     Foliage,
     /// Per-vertex pose with a separate root motion transform.
     Skinned,
@@ -43,6 +46,8 @@ pub struct Part {
     pub first: u32,
     pub count: u32,
     pub kind: Kind,
+    /// Index of the driving palette for skinned and head sections.
+    pub actor: usize,
     pub thermal: Thermal,
     /// An explicit first-hit material for untextured fibres and layered optics.
     pub layer: Option<crate::nvidia::layers::Layer>,
@@ -59,6 +64,7 @@ impl Part {
             first: first as u32,
             count: count as u32,
             kind,
+            actor: 0,
             thermal: Thermal::Cold,
             layer: None,
             motion: None,
@@ -176,7 +182,8 @@ impl Time {
 
 #[derive(Clone, Debug)]
 pub struct Pose {
-    pub actor: Option<crate::people::Frame>,
+    pub marks: Option<Box<crate::combat::Marks>>,
+    pub actors: Vec<crate::people::Frame>,
     pub camera: Camera,
     pub light: [Vec4; 4],
     pub fill: Option<[Vec4; 4]>,
@@ -210,7 +217,7 @@ impl Pose {
 /// The borrowed form is used during extraction before the GPU is ready.
 pub struct Rig<P = Vec<Part>> {
     pub parts: P,
-    walk: Option<std::sync::Arc<crate::people::Walk>>,
+    walks: Vec<std::sync::Arc<crate::people::Walk>>,
     camera: Camera,
     aim: Vec3,
     light: [Vec4; 4],
@@ -225,7 +232,7 @@ impl Scene {
     fn rig_with<P>(&self, parts: P) -> Rig<P> {
         Rig {
             parts,
-            walk: self.actor.as_ref().map(|a| a.walk.clone()),
+            walks: self.actors.iter().map(|a| a.walk.clone()).collect(),
             camera: self.camera,
             aim: self.aim,
             light: self.light,
@@ -290,13 +297,15 @@ impl<P: AsRef<[Part]>> Rig<P> {
         prop: f32,
         seconds: f32,
         camera: Camera,
-        driven: Option<crate::people::Frame>,
+        driven: Option<Vec<crate::people::Frame>>,
     ) -> Result<Pose> {
         ensure!(
             seconds.is_finite() && seconds >= 0.,
             "invalid time for actor"
         );
-        let actor = driven.or_else(|| self.walk.as_ref().map(|w| w.sample(seconds)));
+        let actors =
+            driven.unwrap_or_else(|| self.walks.iter().map(|w| w.sample(seconds)).collect());
+        ensure!(actors.len() == self.walks.len(), "incomplete actor pose");
         time.validate()?;
         ensure!((0.0..=1.).contains(&prop), "prop motion outside track");
         let track = self.track;
@@ -311,7 +320,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
                 Kind::Head | Kind::Skinned => {
-                    let frame = actor.as_ref().expect("validated actor");
+                    let frame = &actors[part.actor];
                     let root = frame.placement(part.kind == Kind::Head);
                     if frame.facing.is_some() {
                         root
@@ -326,11 +335,17 @@ impl<P: AsRef<[Part]>> Rig<P> {
                         Channel::Prop => prop,
                     })
                 }
-                Kind::Static | Kind::Foliage | Kind::Interactive | Kind::Fill => part.placement,
+                Kind::Static
+                | Kind::Foliage
+                | Kind::Interactive
+                | Kind::Fill
+                | Kind::Equipment
+                | Kind::Droplet => part.placement,
             })
             .collect();
         Ok(Pose {
-            actor,
+            marks: None,
+            actors,
             camera,
             light,
             fill: self.fill,

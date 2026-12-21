@@ -31,6 +31,7 @@ struct Dispatch {
     previous: u32,
     count: u32,
     cloth: u32,
+    contact: u32,
 }
 
 pub(super) struct Skinner {
@@ -43,6 +44,17 @@ pub(super) struct Skinner {
     parts: Vec<Dispatch>,
     time: Option<f32>,
     stale: bool,
+}
+
+/// 10 bits per axis, in the same volume as articulate.comp. Fits
+/// the entire standing body with at most 1 mm error in height.
+fn rest_word(p: Vec3) -> [u16; 2] {
+    let q = ((p + Vec3::new(1., 1., 0.05)) * 500.)
+        .round()
+        .clamp(Vec3::ZERO, Vec3::splat(1023.))
+        .as_uvec3();
+    let word = q.x | (q.y << 10) | (q.z << 20);
+    [word as u16, (word >> 16) as u16]
 }
 
 impl Skinner {
@@ -71,6 +83,7 @@ impl Skinner {
             let first = piece.range.start;
             parts.push(Dispatch {
                 cloth: attachment,
+                contact: u32::from(s.actors.len() == 2),
                 bind: data.len() as u32,
                 vertex: first - prefix,
                 previous: first - history.previous_base,
@@ -89,7 +102,14 @@ impl Skinner {
                             rest - anchor,
                             Weights {
                                 joint: [0, 0, 0, 1],
-                                weight: [0, 0],
+                                // With a cloth-cell anchor the weight word
+                                // is free. Preserve the original point for
+                                // marks, before subtracting the anchor.
+                                weight: if s.actors.len() == 2 {
+                                    rest_word(rest)
+                                } else {
+                                    [0, 0]
+                                },
                             },
                         )
                     } else {

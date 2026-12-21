@@ -5,6 +5,7 @@ mod constraints;
 mod live;
 #[cfg(test)]
 mod probe;
+mod sleeve;
 mod support;
 #[cfg(test)]
 mod tests;
@@ -70,6 +71,22 @@ fn normals(points: &[Vec3], cells: &[[u16; 4]], dest: &mut [Vec3]) {
     }
     for n in dest {
         *n = n.normalize_or_zero();
+    }
+}
+
+// A sewn panel can fold across its support normal. Use the shortest-arc
+// quaternion (cross, 1 + dot) down to a 75° fold, then taper its turn
+// continuously. A collapsed or fully reversed cell has no reliable axis.
+fn panel_turn(from: Vec3, to: Vec3, sewn: bool) -> Quat {
+    let cosine = from.dot(to);
+    const LIMIT: f32 = 0.25;
+    if sewn && cosine < LIMIT {
+        let scalar = 1. + 2. * LIMIT - cosine;
+        Quat::from_vec4(from.cross(to).extend(scalar).normalize())
+    } else if cosine > 0.08 {
+        Quat::from_rotation_arc(from, to)
+    } else {
+        Quat::IDENTITY
     }
 }
 
@@ -215,11 +232,7 @@ impl Garment {
             let point = self.positions[i];
             let from = self.posed_normal[i];
             let to = self.normal[i];
-            let rot = if from.dot(to) > 0.08 {
-                Quat::from_rotation_arc(from, to)
-            } else {
-                Quat::IDENTITY
-            };
+            let rot = panel_turn(from, to, !self.orientation.is_empty());
             let (offset, turn) = if let Some(&orientation) = self.orientation.get(i) {
                 (point - frame.root, rot * orientation)
             } else {

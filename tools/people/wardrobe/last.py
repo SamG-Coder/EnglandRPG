@@ -32,14 +32,16 @@ def spring(y):
 def toe(z):
     """Allow room beyond the longest toe. Round the tip very slightly."""
     level = [-15.0, -8.0, 2.0, 14.0, 26.0, 36.0, 52.0, 75.0, 89.0]
-    tip = np.interp(z, level, [214.0, 217.4, 217.2, 213.0, 193.0, 159.0, 102.0, 50.0, 22.0])
+    tip = np.interp(
+        z, level, [214.0, 217.4, 217.2, 213.0, 193.0, 159.0, 102.0, 50.0, 22.0]
+    )
     radius = np.interp(z, level, [17.0, 17.5, 18.0, 19.5, 23.0, 30.0, 30.0, 19.0, 10.0])
     x = np.interp(z, level, [77.0, 78.0, 77.0, 77.0, 80.0, 86.0, 91.0, 89.0, 87.0])
     a = np.linspace(-1.15, 1.15, 18)
     return np.column_stack((x + radius * np.sin(a), -tip + radius * (1.0 - np.cos(a))))
 
 
-def last(foot, levels):
+def last(foot, levels, *, close=False):
     # Tangent half planes intersect the measured cross-sections of the
     # last. Extra space at the open top accommodates the wool underlayer.
     a = np.arange(128) * np.pi / 64
@@ -59,6 +61,10 @@ def last(foot, levels):
         if z < 80.0:
             cloud = np.vstack([cloud, toe(z)])
         space = 5.5 + 2.7 * ramp(z, 45.0, 129.0) + 2.4 * ramp(z, 142.0, 189.0)
+        if close:
+            # Keep clearance where the lacing passes behind the facing.
+            outside = ramp(direction[:, 0], -0.94, -0.62)
+            space -= (1.1 + 2.0 * outside) * ramp(z, 114.0, 165.0)
         # The unlined quarters narrow a little as the vamp returns under
         # the foot. Leave room for a facing at the inner ankle.
         space = space + 2.4 * ramp(direction[:, 0], -0.5, -0.98) * ramp(z, 10.0, 35.0)
@@ -88,25 +94,45 @@ def around(outline, width, opening):
     return np.column_stack([np.interp(sample, u, x) for x in edge.T])
 
 
-def cut(skin, under, sign):
+def cut(skin, under, sign, *, short=False):
     p = np.vstack([skin, under])
     p = p[(p[:, 0] * sign > 0) & (p[:, 2] < TOP + 20.0)] * [sign, 1, 1]
     levels = np.linspace(BOTTOM, TOP, ROWS + 1)
-    rings = last(p, levels)
+    if short:
+        # A shorter ankle extension, with the same seam at the instep.
+        # Keep the last, foot roll and articulation of the sole unchanged.
+        levels[JOIN:] -= np.linspace(0.0, 21.0, ROWS + 1 - JOIN)
+    rings = last(p, levels, close=short)
     gap = 0.036 + 1.65 * ramp(np.arange(len(levels)), THROAT, THROAT + 12)
     xy = np.array([around(r, WIDTH, g) for r, g in zip(rings, gap, strict=True)])
     # Join the seam below the lacing. Avoid welding the separated quarters.
-    xy[: THROAT + 1, 0] = xy[: THROAT + 1, -1] = (xy[: THROAT + 1, 0] + xy[: THROAT + 1, -1]) * 0.5
+    xy[: THROAT + 1, 0] = xy[: THROAT + 1, -1] = (
+        xy[: THROAT + 1, 0] + xy[: THROAT + 1, -1]
+    ) * 0.5
     level = levels[:, None]
     x, y = np.moveaxis(xy, -1, 0)
     z = level + spring(y) * (1.0 - ramp(level, -15.0, 14.0))
     a = np.arctan2(y - 9.0, x - 89.0)
     far = ramp(x, 42.0, 75.0)
-    z += ramp(level, 147.0, TOP) * (2.9 * np.sin(a - 0.3) + 3.7 * np.cos(2.0 * a + 1.4))
+    z += ramp(level, 147.0, levels[-1]) * (
+        2.9 * np.sin(a - 0.3) + 3.7 * np.cos(2.0 * a + 1.4)
+    )
     cuff = np.exp(-(((level - levels[JOIN]) / 2.65) ** 2))
     grain = 0.35 * np.sin(0.082 * y + 0.31 * x + z * 0.09) * ramp(level, -7.0, 17.0)
-    crease = 1.95 * np.sin(0.275 * z + 0.094 * x + 0.019 * y) * np.exp(-(((z - 99.0) / 34.0) ** 2))
-    crease += 1.2 * np.sin(0.193 * z - 0.05 * y + 0.3 * sign) * np.exp(-(((z - 133.0) / 35.0) ** 2))
+    crease = (
+        1.95
+        * np.sin(0.275 * z + 0.094 * x + 0.019 * y)
+        * np.exp(-(((z - 99.0) / 34.0) ** 2))
+    )
+    crease += (
+        1.2
+        * np.sin(0.193 * z - 0.05 * y + 0.3 * sign)
+        * np.exp(-(((z - 133.0) / 35.0) ** 2))
+    )
+    if short:
+        hinge = z + 12.0 * np.cos(a + 0.12 * sign) - 3.4 * np.sin(a * 3.0)
+        crease += 1.65 * np.exp(-(((hinge - 88.0) / 6.5) ** 2))
+        crease += 1.08 * np.exp(-(((hinge - 145.0) / 5.4) ** 2))
     # Carry the ridges around the quarters, not across the change
     # of direction at the hinge of the ankle.
     instep = ramp(-y, 30.0, 63.0) * (1.0 - ramp(z, 76.0, 112.0))

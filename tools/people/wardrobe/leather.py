@@ -5,7 +5,46 @@ import struct
 import numpy as np
 from mesh import unit
 
+from . import finish
+from .panels import triangles
+
 REPEAT = 162.0
+
+
+def punch(panel, centres, reverse=False, radius=1.99):
+    """Cut actual holes through the facing and bridge each rim to the inside."""
+    columns = panel.shape[1]
+    ids = np.arange(np.prod(panel.shape[:2])).reshape(panel.shape[:2])
+    keep = np.ones((len(panel) - 1, columns - 1), dtype=bool)
+    loops = []
+    for u, v in centres:
+        # The sixteen points of the square cut become a round edge.
+        r = 2
+        dv = np.r_[
+            np.arange(-r, r),
+            np.full(2 * r, r),
+            np.arange(r, -r, -1),
+            np.full(2 * r, -r),
+        ]
+        du = np.roll(dv, -2 * r) * -1
+        row, col = u + du, v + dv
+        point = panel[u, v]
+        along = unit(panel[u, v + 1] - panel[u, v - 1])
+        up = unit(panel[u + 1, v] - panel[u - 1, v])
+        up = unit(up - along * np.dot(along, up))
+        ring = unit(dv[:, None] * along + du[:, None] * up)
+        panel[row, col] = point + radius * ring
+        keep[u - r : u + r, v - r : v + r] = False
+        loops.append((np.r_[row, row[0]], np.r_[col, col[0]], point.copy()))
+    faces = triangles(ids, reverse).reshape(*keep.shape, 2, 3)[keep].reshape(-1, 3)
+    return faces, loops
+
+
+def edge_wall(p, n, q, sign, tint):
+    depth = np.array([0.0, 0.32, 1.65, 2.18])[:, None, None]
+    rim = p[None] - depth * n[None]
+    norm = finish.normal_at(rim, sign, False)
+    yield finish.surface(rim, norm, tint, sign), np.broadcast_to(q, (*rim.shape[:2], 2))
 
 
 def grain(rng, x, y, n):
@@ -40,10 +79,12 @@ def wear_field(points, scale):
     try:
         from scipy.ndimage import map_coordinates
     except ImportError as exc:
-        raise ValueError("Boot pattern fitting needs SciPy") from exc
+        raise ValueError("Leather fitting needs SciPy") from exc
 
     values = np.random.default_rng(3419).standard_normal((51, 53, 57))
-    return map_coordinates(values, np.moveaxis(points, -1, 0) / scale, order=1, mode="grid-wrap")
+    return map_coordinates(
+        values, np.moveaxis(points, -1, 0) / scale, order=1, mode="grid-wrap"
+    )
 
 
 def swatch(path):
@@ -60,7 +101,9 @@ def swatch(path):
     wear = freckles(rng, x, y, 4)
     pigment = freckles(rng, x, y, 26)
     h = -0.046 * furrow - 0.015 * pores + 0.025 * pigment + 0.041 * wear
-    slope = [(np.roll(h, 1, k) - np.roll(h, -1, k)) * size / (2.0 * REPEAT) for k in (1, 0)]
+    slope = [
+        (np.roll(h, 1, k) - np.roll(h, -1, k)) * size / (2.0 * REPEAT) for k in (1, 0)
+    ]
     normal = unit(np.stack([*slope, np.ones_like(h)], axis=-1))
     dye = 0.755 - 0.167 * furrow - 0.055 * pores + 0.019 * pigment + 0.031 * wear
     rough = 0.526 + 0.188 * furrow + 0.049 * pores - 0.026 * wear + 0.024 * pigment

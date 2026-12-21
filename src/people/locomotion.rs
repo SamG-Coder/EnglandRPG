@@ -20,6 +20,7 @@ pub(crate) struct Motion {
 pub(crate) struct Locomotion {
     centre: Vec3,
     yaw: f32,
+    bearing: Option<f32>,
     turn: f32,
     elapsed: f64,
     feet: Option<[Foot; 2]>,
@@ -42,6 +43,7 @@ impl Locomotion {
         Self {
             centre: feet,
             yaw,
+            bearing: None,
             turn: 0.,
             elapsed: 0.,
             feet: None,
@@ -78,7 +80,13 @@ impl Locomotion {
                 self.centre = feet;
             }
             self.feet = Some(std::array::from_fn(|i| {
-                Foot::planted(i, self.centre.truncate(), self.yaw, &ground)
+                Foot::planted(
+                    i,
+                    self.centre.truncate(),
+                    self.yaw,
+                    self.gait.guard,
+                    &ground,
+                )
             }));
             self.height = self.centre.z - rig.sole_z;
             self.balance(rig, 0.);
@@ -115,12 +123,23 @@ impl Locomotion {
         }
     }
 
+    /// A combat stance turns into the camera bearing and can step sideways
+    /// or retreat. Ground contacts still determine when either foot lifts.
+    pub(crate) fn face(&mut self, direction: Vec2) {
+        if direction.length_squared() > 1e-6 {
+            self.bearing = Some(direction.x.atan2(-direction.y));
+            self.gait.guard = true;
+        }
+    }
+
     fn steer(&mut self, velocity: Vec2, dt: f32) {
-        if velocity.length_squared() < 0.0001 {
+        if self.bearing.is_none() && velocity.length_squared() < 0.0001 {
             self.turn *= 1. - gain(dt, 16.);
             return;
         }
-        let target = velocity.x.atan2(-velocity.y);
+        let target = self
+            .bearing
+            .unwrap_or_else(|| velocity.x.atan2(-velocity.y));
         let delta = wrap(target - self.yaw);
         let speed = (delta * 14.).clamp(-8.4, 8.4);
         self.turn += (speed - self.turn) * gain(dt, 38.);
@@ -149,7 +168,8 @@ impl Locomotion {
         let walk = -0.010 - 0.046 * (angle + 0.04).cos().powi(2);
         let run = -0.022 - 0.062 * (angle + 1.09).sin().powi(2);
         let standing = centre.z - rig.sole_z;
-        let target = standing + g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
+        let flex = if g.guard { (1. - g.amount) * 0.061 } else { 0. };
+        let target = standing - flex + g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
         let inverse = Quat::from_rotation_z(-self.yaw);
         let mut limit = standing + 0.10;
         for (i, foot) in self.feet.as_ref().unwrap().iter().enumerate() {

@@ -68,7 +68,7 @@ pub(super) struct Leg {
     b: f32,
 }
 
-fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
+pub(super) fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
     // Retain tiny rotations when a shin crosses its bind direction. Snapping
     // that rotation to identity pulls the ankle off its planted pivot.
     let bind = (end - start).normalize();

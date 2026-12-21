@@ -13,6 +13,7 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 mod chase;
+mod combat_review;
 mod experiment;
 mod input;
 mod menu_review;
@@ -170,6 +171,7 @@ struct Live {
     input: Input,
     footing: Option<Footing>,
     player: Option<player::Player>,
+    duel: Option<Box<crate::combat::Duel>>,
     visits: visits::Visits,
     errand: Option<bread::Errand>,
     gate: Option<gate::Gate>,
@@ -263,8 +265,8 @@ impl Live {
         }
         let player = if o.third_person {
             ensure!(
-                scene.site.is_some(),
-                "third person requires a prepared Village"
+                scene.site.is_some() || scene.level_deck().is_some(),
+                "third person requires a prepared Village or movement room"
             );
             let floor = footing
                 .as_mut()
@@ -272,6 +274,18 @@ impl Live {
             let (player, control) = player::Player::prepare(scene, floor)?;
             pose.camera = control;
             Some(player)
+        } else {
+            None
+        };
+        let duel = if let Some(opponent) = &o.opponent {
+            Some(Box::new(crate::combat::Duel::new(
+                scene,
+                [o.resident.as_deref().unwrap(), opponent],
+                footing.as_ref().unwrap(),
+                pose.camera.eye,
+                pose.camera.forward,
+                o.combat,
+            )?))
         } else {
             None
         };
@@ -306,10 +320,14 @@ impl Live {
             pause,
             input: Input::new(window.has_focus()),
             window,
-            grounded: (o.grounded || o.walk || (scene.site.is_some() && o.camera.is_none()))
+            grounded: (o.grounded
+                || o.walk
+                || o.third_person
+                || (scene.site.is_some() && o.camera.is_none()))
                 && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
             player,
+            duel,
             errand: bread::Errand::new(scene),
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
@@ -342,6 +360,9 @@ impl Live {
         }
     }
     fn mouse_look(&mut self, enable: bool) {
+        if !enable && let Some(duel) = &mut self.duel {
+            duel.cancel();
+        }
         self.input.grab_window(&self.window, enable);
         if self.input.captured {
             self.playback.follow = false;
@@ -627,7 +648,19 @@ impl Live {
             let old_eye = control.eye;
             let (eye, landed) = match (&self.footing, &mut self.player) {
                 (Some(floor), Some(player)) if self.grounded => {
-                    player.walk(&keys, floor, control, dt)
+                    let (mut eye, landed) = player.walk(&keys, floor, control, dt);
+                    if let Some(duel) = &mut self.duel {
+                        player.face(
+                            control.forward,
+                            duel.framing(control.eye, control.forward),
+                            dt,
+                        );
+                        eye = duel.constrain(floor, control.eye, eye, dt);
+                        if duel.down() {
+                            player.stop();
+                        }
+                    }
+                    (eye, landed)
                 }
                 (Some(floor), _) if self.grounded => keys.walk(floor, control, dt),
                 _ => (old_eye + keys.flight(before_arrows, dt), false),
@@ -660,19 +693,25 @@ impl Live {
         let timing = view.as_ref().map_or(crate::sound::Timing::Distance, |v| {
             crate::sound::Timing::Contact(v.landing)
         });
-        let mut pose = self.rig.compose(
-            time,
-            prop,
-            self.playback.fire as f32,
-            camera,
-            view.map(|v| v.frame),
-        )?;
+        let frames = view.map(|v| {
+            if let Some(duel) = &mut self.duel {
+                duel.advance(self.footing.as_ref().unwrap(), v.frame, control.eye, dt)
+            } else {
+                vec![v.frame]
+            }
+        });
+        let mut pose = self
+            .rig
+            .compose(time, prop, self.playback.fire as f32, camera, frames)?;
         pose.weather = self.playback.conditions();
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
         }
         if self.playback.blackout {
             pose.gain = 0.;
+        }
+        if let Some(duel) = &self.duel {
+            duel.apply(&mut pose);
         }
         if let Some(job) = &self.errand {
             job.apply(&mut pose);
@@ -695,7 +734,7 @@ impl Live {
         r.set_pose(pose);
         if let Some(panel) = panel {
             r.menu(panel)?;
-        } else if r.outdoor {
+        } else if r.outdoor || self.duel.is_some() {
             use crate::legend::Text;
             let mut hint = self
                 .errand
@@ -710,6 +749,9 @@ impl Live {
                 if !prompt.is_empty() {
                     hint = prompt;
                 }
+            }
+            if let Some(duel) = &self.duel {
+                hint = duel.hint();
             }
             let (text, alpha) = if r.settings.debug_view != 0 {
                 (Text::Hidden, 0.)
@@ -861,6 +903,11 @@ impl ApplicationHandler for App {
             && let DeviceEvent::MouseMotion { delta } = event
             && let Some((dx, dy)) = l.input.raw_motion(delta)
         {
+            if let Some(duel) = &mut l.duel
+                && duel.drag(glam::Vec2::new(dx, dy) * 500.)
+            {
+                return;
+            }
             let prefs = l.pause.active;
             let scale = f32::from(prefs.sensitivity) * 0.01;
             l.pointer_look(dx * scale, dy * if prefs.invert_y { -scale } else { scale });
@@ -880,6 +927,9 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(focused) => {
                 l.pause.clear_pointer();
                 l.input.window_focus(&l.window, focused);
+                if !focused && let Some(duel) = &mut l.duel {
+                    duel.cancel();
+                }
                 if !focused && let Some(audio) = &mut l.audio {
                     audio.suspend();
                 }
@@ -909,6 +959,20 @@ impl ApplicationHandler for App {
                 }
                 // Keep navigation and renderer controls out of the movement
                 // key map. Inspection shortcuts remain in the standalone lab.
+                if !l.pause.open()
+                    && l.input.focused
+                    && !is_synthetic
+                    && !event.repeat
+                    && event.state.is_pressed()
+                    && k == K::KeyR
+                    && l.duel.is_some()
+                {
+                    if let Err(e) = l.restart_duel() {
+                        self.err = Some(e);
+                        el.exit();
+                    }
+                    return;
+                }
                 if l.pause.open() || (l.renderer.outdoor && !Input::movement_key(k)) {
                     return;
                 }
@@ -944,8 +1008,19 @@ impl ApplicationHandler for App {
                     if button == MouseButton::Left && l.menu_click(state.is_pressed(), &self.o) {
                         el.exit();
                     }
-                } else if l.input.wants_capture(button, state) {
-                    l.mouse_look(true);
+                } else {
+                    if l.input.wants_capture(button, state) {
+                        l.mouse_look(true);
+                    }
+                    if l.input.captured
+                        && let Some(duel) = &mut l.duel
+                    {
+                        match button {
+                            MouseButton::Left => duel.press(state.is_pressed()),
+                            MouseButton::Right => duel.cover(state.is_pressed()),
+                            _ => {}
+                        }
+                    }
                 }
             }
             WindowEvent::RedrawRequested if l.can_draw() => match l.draw(&self.o) {

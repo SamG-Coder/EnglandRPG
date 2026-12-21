@@ -5,6 +5,7 @@ use glam::{Vec3, Vec4};
 use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
+mod arms;
 pub(crate) mod ground_mips;
 mod landscape;
 pub(crate) mod layer_index;
@@ -55,7 +56,7 @@ pub struct Portal {
 }
 
 pub struct Scene {
-    pub actor: Option<crate::people::Actor>,
+    pub actors: Vec<crate::people::Actor>,
     pub camera: Camera,
     pub aim: Vec3,
     pub track: Track,
@@ -255,45 +256,45 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, None)
+        Self::load_geometry(path, mesh_merge::Input::Original, None, &[])
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, None)
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[])
     }
 
     pub fn load_for_view(
         path: &Path,
         pages: Option<&Path>,
         plants: Option<&Path>,
-        resident: Option<&Path>,
+        residents: &[&Path],
     ) -> Result<Self> {
-        if plants.is_none() && resident.is_none() {
+        if plants.is_none() && residents.is_empty() {
             return match pages {
                 None => Self::load(path),
                 Some(dir) => Self::load_streamed(path, dir),
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, resident)
+        Self::load_geometry(path, input, plants, residents)
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, None).map(drop)
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[]).map(drop)
     }
 
     fn load_geometry(
         path: &Path,
         input: mesh_merge::Input<'_>,
         plants: Option<&Path>,
-        resident: Option<&Path>,
+        residents: &[&Path],
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
-            ensure!(resident.is_none(), "resident requires a site");
+            ensure!(residents.is_empty(), "resident requires a site");
             ensure!(plants.is_none(), "additional plantings require a site");
             ensure!(
                 matches!(input, mesh_merge::Input::Original),
@@ -330,12 +331,21 @@ impl Scene {
             .transpose()?;
         let words = materials.as_ref().map_or(0, |(_, n)| *n);
         let mut capacity = Capacity::planned(&desc, &path, words)?;
-        let actor = resident
+        ensure!(residents.len() <= resident::LIMIT, "too many residents");
+        let outfits = residents
+            .iter()
             .map(|file| {
-                ensure!(desc.site.is_some(), "resident requires a site");
+                ensure!(
+                    desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
+                    "resident requires a site or a level studio deck"
+                );
                 resident::Outfit::open(file, &mut capacity)
             })
-            .transpose()?;
+            .collect::<Result<Vec<_>>>()?;
+        let armed = residents.len() == 2;
+        if armed {
+            arms::reserve(&mut capacity);
+        }
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
         } else {
@@ -348,7 +358,7 @@ impl Scene {
             read_geometry(file, desc.vertices, desc.triangles, capacity)?
         };
         let mut wind = Vec::new();
-        if capacity.vertices > desc.vertices {
+        if desc.site.is_some() && capacity.vertices > desc.vertices {
             wind.try_reserve_exact(capacity.vertices)?;
         }
         let maps = if let Some((mut file, len)) = materials {
@@ -395,7 +405,7 @@ impl Scene {
                 .landscape
                 .map(|region| region.load(&path))
                 .transpose()?,
-            actor: None,
+            actors: Vec::new(),
             layers: layer_index::Index::read(&path, &maps).unwrap_or_else(|err| {
                 eprintln!("Surface layers unavailable for {}: {err}", path.display());
                 Default::default()
@@ -424,8 +434,11 @@ impl Scene {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
         }
-        if let Some(actor) = actor {
-            actor.append(&mut scene)?;
+        for outfit in outfits {
+            outfit.append(&mut scene)?;
+        }
+        if armed {
+            arms::append(&mut scene)?;
         }
         scene.validate()?;
         Ok(scene)
@@ -440,6 +453,28 @@ impl Scene {
                 let v = self.vertices[self.indices[p.first as usize * 3] as usize];
                 v.uv.z == 0. && v.uv.w < 0.
             })
+    }
+
+    /// A surveyed, axis-aligned support plane for movement studies.
+    /// Both triangles must cover the declared deck at z=0.
+    pub fn level_deck(&self) -> Option<[glam::Vec2; 2]> {
+        let part = self.parts.iter().find(|part| {
+            part.name == section::LEVEL_DECK && part.kind == Kind::Static && part.count == 2
+        })?;
+        let start = 3 * part.first as usize;
+        let v = self.indices.get(start..start + 6)?;
+        let point = |i: usize| self.vertices[v[i] as usize].position.truncate();
+        let a = point(0);
+        let c = point(2);
+        (a.z == 0.
+            && c.z == 0.
+            && c.x - a.x > 2.
+            && c.y - a.y > 2.
+            && point(1) == Vec3::new(c.x, a.y, 0.)
+            && point(3) == a
+            && point(4) == c
+            && point(5) == Vec3::new(a.x, c.y, 0.))
+        .then_some([a.truncate(), c.truncate()])
     }
 
     pub fn hearths(&self) -> &[[f32; 4]] {
@@ -503,7 +538,8 @@ impl Scene {
             ensure!(
                 p.motion.is_some() == (p.kind == Kind::Rigid)
                     && (p.kind != Kind::Foliage || !self.wind.is_empty())
-                    && (!matches!(p.kind, Kind::Head | Kind::Skinned) || self.actor.is_some()),
+                    && (!matches!(p.kind, Kind::Head | Kind::Skinned | Kind::Equipment)
+                        || p.actor < self.actors.len()),
                 "invalid animation for {}",
                 p.name
             );

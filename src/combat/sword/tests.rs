@@ -1,0 +1,106 @@
+use super::*;
+use glam::Vec2;
+
+fn floor() -> Footing {
+    Footing::level([Vec2::splat(-20.), Vec2::splat(20.)], Vec2::ZERO).unwrap()
+}
+
+#[test]
+fn the_vertical_sword_pulls_without_bending_the_grip() {
+    let ground = floor();
+    for degrees in [0_f32, 30., 45., 60., 90., 120., 135., 150., 180.] {
+        let mut s = Sword::default();
+        let theta = degrees.to_radians();
+        let dir = Quat::from_rotation_x(theta);
+        let hand = Mat4::from_rotation_translation(dir, Vec3::Z * 1.15);
+        for _ in 0..180 {
+            s.fixed(Some(hand), [83., 122., 141., 116.], 1. / 120., &ground);
+        }
+        let expected = (dir * Vec3::Z * CENTRE).cross(Vec3::NEG_Z * (G * MASS));
+        println!(
+            "tilt {degrees:3}   {:.3} N   {:.4} Nm   expected {:.4}",
+            s.gauge.support_n,
+            s.gauge.moment_nm,
+            expected.length()
+        );
+        assert!(s.held() && s.gauge.slip_mm < 1.);
+        assert!((s.gauge.support_n - MASS * G).abs() < 0.10);
+        assert!((s.gauge.moment_nm - expected.length()).abs() < 0.025);
+    }
+}
+
+#[test]
+fn gravity_support_and_release_are_contact_driven() {
+    let ground = floor();
+    let mut sword = Sword::default();
+    let hand = Mat4::from_rotation_translation(Quat::from_rotation_x(-1.39), Vec3::Z * 1.10);
+    for _ in 0..480 {
+        sword.fixed(Some(hand), [83., 122., 141., 116.], 1. / 120., &ground);
+    }
+    println!("grip {:?}", sword.gauge);
+    assert!(sword.held() && sword.gauge.slip_mm < 4.);
+    assert!((sword.gauge.support_n - MASS * G).abs() < 0.8);
+    assert!((sword.gauge.moment_nm - MASS * G * CENTRE * 1.39f32.sin()).abs() < 0.22);
+    for _ in 0..500 {
+        sword.fixed(Some(hand), [0.; 4], 1. / 120., &ground);
+    }
+    println!("drop {:?}", sword.gauge);
+    assert!(!sword.held() && !sword.moving());
+    assert!(sword.blade().tip.z.abs() < 0.04);
+    assert!(sword.transform().w_axis.z.abs() < 0.05);
+}
+
+#[test]
+#[ignore = "recorded development poses for grip tuning"]
+fn replay_contact() {
+    let path = std::env::var("ENGLANDRPG_GRIP_POSES").unwrap();
+    let data: Vec<Mat4> = std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            let mut hand =
+                Mat4::from_cols_array(&serde_json::from_value(v[0]["hilt"].clone()).unwrap());
+            hand.w_axis.z -= v[0]["root"][2].as_f64().unwrap() as f32;
+            hand
+        })
+        .collect();
+    let f = floor();
+    for effort in [0.025, 0.08, 0.15, 0.35, 0.60, 0.85, 1., 1.5] {
+        let mut s = Sword::default();
+        let mut peak = [0f32; 6];
+        let mut lost = None;
+        let mut last = data[0];
+        for (i, &hand) in data.iter().enumerate() {
+            for j in 1..=2 {
+                let p = Palm::from(last).at(Palm::from(hand), j as f32 * 0.5);
+                s.fixed(
+                    Some(Mat4::from_rotation_translation(p.orientation, p.centre)),
+                    [83., 122., 141., 116.].map(|v| v * effort),
+                    1. / 120.,
+                    &f,
+                );
+                let g = s.gauge;
+                if g.released {
+                    lost.get_or_insert(i);
+                } else {
+                    for (p, v) in peak.iter_mut().zip([
+                        g.slip_mm,
+                        g.angle_deg,
+                        g.load,
+                        g.support_n,
+                        g.moment_nm,
+                        g.speed,
+                    ]) {
+                        *p = p.max(v);
+                    }
+                }
+            }
+            last = hand;
+        }
+        println!(
+            "strength {effort} lost {lost:?} peak {peak:.2?} settled {}",
+            s.gauge.resting
+        );
+    }
+}

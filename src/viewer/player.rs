@@ -43,8 +43,8 @@ pub(super) fn cut(renderer: &mut Renderer, player: &mut Option<Player>, mut view
 impl Player {
     pub fn prepare(scene: &Scene, floor: &mut Footing) -> Result<(Self, Camera)> {
         let actor = scene
-            .actor
-            .as_ref()
+            .actors
+            .first()
             .context("fit an animated resident with --walk first")?;
         // Use the authored player start. The resident placement belongs to
         // the stand-alone animation preview, which can be on another path.
@@ -71,6 +71,11 @@ impl Player {
 
     pub fn zoom(&mut self, steps: f32) {
         self.camera.zoom(steps);
+    }
+
+    pub fn face(&mut self, forward: Vec3, proximity: f32, dt: f32) {
+        self.camera.frame_pair(proximity, dt);
+        self.gait.face(forward.truncate());
     }
 
     pub fn stop(&mut self) {

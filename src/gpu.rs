@@ -25,9 +25,10 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 
 /// Constant 0 selects a pass profile when present. Constant 1 subtracts the
 /// omitted prefix of the material buffer in every shader using visibility.
+/// Constant 2 enables material-space contact marks for armed encounters.
 /// Vulkan ignores specialization entries absent from a particular module.
-pub(crate) fn shader_constants(values: &[u32; 2]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 2] = [
+pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
+    const ENTRIES: [vk::SpecializationMapEntry; 3] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -38,11 +39,16 @@ pub(crate) fn shader_constants(values: &[u32; 2]) -> vk::SpecializationInfo<'_> 
             offset: 4,
             size: 4,
         },
+        vk::SpecializationMapEntry {
+            constant_id: 2,
+            offset: 8,
+            size: 4,
+        },
     ];
     let start = usize::from(values[0] == u32::MAX);
     vk::SpecializationInfo::default()
-        .map_entries(&ENTRIES[start..])
-        .data(bytemuck::bytes_of(values))
+        .map_entries(&ENTRIES[start..N])
+        .data(bytemuck::cast_slice(&values[..]))
 }
 
 pub fn validation_errors() -> usize {

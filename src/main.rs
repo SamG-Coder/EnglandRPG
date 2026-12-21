@@ -1,5 +1,6 @@
 mod accel;
 mod bread;
+mod combat;
 mod combined;
 mod dlss;
 mod footing;
@@ -42,6 +43,7 @@ use std::{
 
 const HELP: &str = "EnglandRPG | Wharram Percy
 englandrpg --village [viewer options]  (walk West Row)
+englandrpg --showroom --resident FILE --opponent FILE [viewer options]
 englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandrpg <scene.json | V01.treegen> [--view | --output STEM | --sequence DIR]
   --camera EYE_X,Y,Z AIM_X,Y,Z HFOV [--grounded]  --elder V01.treegen --leaf-normals authored|surface
   --width 384 --height 384 --samples 64 --batch 1 --depth 12 --seed 1
@@ -56,6 +58,11 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
+  --opponent FILE    add a second fitted resident and enable sword combat
+  --grip N           available grip pressure in percent (0–100, default 100)
+  --thumb N          thumb opposition, same scale as --grip
+  --shoulder N | --elbow N | --wrist N   joint strength in percent
+  --lead-leg N | --rear-leg N | --traction N   leg support and surface grip in percent
   --third-person     control the fitted resident in the live Village
                      --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
@@ -94,6 +101,8 @@ struct Options {
     mesh_stream: Option<PathBuf>,
     plantings: Option<PathBuf>,
     resident: Option<PathBuf>,
+    opponent: Option<PathBuf>,
+    combat: combat::Settings,
     third_person: bool,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
@@ -137,6 +146,8 @@ impl Options {
             mesh_stream: None,
             plantings: None,
             resident: None,
+            opponent: None,
+            combat: Default::default(),
             third_person: false,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
@@ -210,6 +221,18 @@ impl Options {
                 "--plantings" => {
                     ensure!(s.plantings.is_none(), "repeated --plantings");
                     s.plantings = Some(next()?.into());
+                }
+                "--grip" => s.combat.grip = next()?.parse()?,
+                "--wrist" => s.combat.wrist = next()?.parse()?,
+                "--shoulder" => s.combat.shoulder = next()?.parse()?,
+                "--elbow" => s.combat.elbow = next()?.parse()?,
+                "--traction" => s.combat.traction = next()?.parse()?,
+                "--lead-leg" => s.combat.legs[0] = next()?.parse()?,
+                "--rear-leg" => s.combat.legs[1] = next()?.parse()?,
+                "--thumb" => s.combat.fingers[4] = next()?.parse()?,
+                "--opponent" => {
+                    ensure!(s.opponent.is_none(), "repeated --opponent");
+                    s.opponent = Some(next()?.into());
                 }
                 "--resident" => {
                     ensure!(s.resident.is_none(), "repeated --resident");
@@ -502,6 +525,11 @@ impl Options {
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
         );
+        ensure!(
+            s.opponent.is_none() || s.third_person,
+            "--opponent requires --third-person"
+        );
+        s.combat.validate(s.opponent.is_some())?;
         if s.third_person {
             ensure!(
                 live && s.resident.is_some()
@@ -804,11 +832,34 @@ fn main() -> Result<()> {
     load_mark("entry");
     let mut args: Vec<_> = env::args().skip(1).collect();
     let restore_display = args.is_empty()
-        || (args[0] == "--village"
+        || (matches!(args[0].as_str(), "--village" | "--showroom")
             && !args
                 .iter()
                 .any(|a| matches!(a.as_str(), "--width" | "--height")));
-    if args.is_empty()
+    if args.first().is_some_and(|arg| arg == "--showroom") {
+        let mut room = [
+            "fixtures/arms/showroom.json",
+            "--view",
+            "--third-person",
+            "--width",
+            "1600",
+            "--height",
+            "900",
+            "--depth",
+            "8",
+            "--nee",
+            "2",
+            "--bounce-nee",
+            "1",
+            "--exposure",
+            "0.64",
+            "--filmic",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        room.extend(args.into_iter().skip(1));
+        args = room;
+    } else if args.is_empty()
         || args
             .first()
             .is_some_and(|a| a == "--play" || a == "--village")
@@ -842,7 +893,11 @@ fn main() -> Result<()> {
         &o.path,
         o.mesh_stream.as_deref(),
         o.plantings.as_deref(),
-        o.resident.as_deref(),
+        &o.resident
+            .as_deref()
+            .into_iter()
+            .chain(o.opponent.as_deref())
+            .collect::<Vec<_>>(),
     )?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;

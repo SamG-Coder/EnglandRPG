@@ -326,7 +326,7 @@ impl History {
         prefix: u32,
     ) -> Result<Option<Self>> {
         let mut span = wind;
-        if let Some(actor) = &s.actor {
+        for actor in &s.actors {
             for p in &actor.pieces {
                 if let Some(use_range) = &mut span {
                     use_range.start = use_range.start.min(p.range.start);

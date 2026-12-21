@@ -41,6 +41,7 @@ pub(super) struct Chase {
     zoom: f32,
     range: f32,
     compression: f32,
+    framing: f32,
     rate: f32,
 }
 
@@ -52,6 +53,7 @@ impl Default for Chase {
             zoom: DISTANCE,
             range: DISTANCE,
             compression: 0.,
+            framing: 0.,
             rate: 0.,
         }
     }
@@ -63,6 +65,17 @@ fn ramp(low: f32, high: f32, x: f32) -> f32 {
 }
 
 impl Chase {
+    /// Ease round the sword shoulder as the two actors come together.
+    /// The control bearing remains independent of the camera correction.
+    pub(super) fn frame_pair(&mut self, proximity: f32, dt: f32) {
+        let weight = if self.previous.is_none() {
+            1.
+        } else {
+            -(-dt * 5.3).exp_m1()
+        };
+        self.framing += (proximity - self.framing) * weight;
+    }
+
     pub(super) fn cut(&mut self) {
         self.previous = None;
     }
@@ -137,6 +150,8 @@ impl Chase {
         let arm = right * (0.31 - self.lag.dot(right))
             - player.forward * self.range
             - Vec3::Z * self.lag.z;
+        let pair_arm = (0.723 * right - 0.437 * player.forward + Vec3::Z * 0.121) * self.range;
+        let arm = arm.lerp(pair_arm, self.framing);
         let reach = clear(pivot, pivot + arm, RADIUS);
         // Pull in on the same frame. Release more slowly through doorways.
         self.retract((1. - reach / arm.length()).clamp(0., 1.), dt);
@@ -149,10 +164,20 @@ impl Chase {
         // The renderer expects horizontal FOV. Preserve vertical framing on
         // wider windows so the boots remain visible without a longer orbit.
         let tan_half = (0.5 * player.fov.to_radians()).tan() * aspect * (9. / 16.);
+        let mid = heading(player.forward) * 0.59 - Vec3::Z * 0.059;
+        let desired = (mid - lens).normalize_or(player.forward);
+        let frame = self.framing * ramp(0.53, 1.42, lens.length());
         Camera {
             eye: pivot + lens,
             fov: (2. * tan_half.atan()).to_degrees().clamp(25., 115.),
-            ..player
+            forward: if frame > 0. {
+                player
+                    .forward
+                    .lerp(desired, frame)
+                    .normalize_or(player.forward)
+            } else {
+                player.forward
+            },
         }
     }
 }

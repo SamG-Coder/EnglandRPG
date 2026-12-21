@@ -301,7 +301,8 @@ pub struct World {
     poses: Vec<Instance>,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
-    skin: Option<articulate::Skinner>,
+    skin: Vec<articulate::Skinner>,
+    owners: Vec<usize>,
     history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
     _wind_indices: Option<Buffer>,
@@ -452,8 +453,8 @@ impl World {
         let (deform, history) =
             Deformer::upload(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
         let skin = s
-            .actor
-            .as_ref()
+            .actors
+            .iter()
             .map(|a| {
                 articulate::Skinner::upload(
                     g,
@@ -465,7 +466,8 @@ impl World {
                     options.stream_prefix,
                 )
             })
-            .transpose()?;
+            .collect::<Result<Vec<_>>>()?;
+        let owners = s.parts.iter().map(|p| p.actor).collect();
         crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
@@ -518,7 +520,10 @@ impl World {
             // Its two triangles must not occlude the directional sky.
             let visible = if s.site.is_some() && part.kind == Kind::Emitter {
                 0
-            } else if matches!(part.kind, Kind::Head | Kind::Skinned) {
+            } else if matches!(
+                part.kind,
+                Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
+            ) {
                 // A footstep probe must reach the ground through the boot.
                 // All camera and light rays include this bit.
                 0x8000_0000
@@ -641,6 +646,7 @@ impl World {
             kinds,
             deform,
             skin,
+            owners,
             history,
             _wind_indices: mesh.wind_indices,
             vertices: mesh.vertices,
@@ -669,11 +675,8 @@ impl World {
         q.barrier(BUILD, COMPUTE, AS_WRITE, AS_READ);
     }
 
-    pub fn actor_dirty(&self, actor: Option<&crate::people::Frame>) -> bool {
-        self.skin
-            .as_ref()
-            .zip(actor)
-            .is_some_and(|(s, f)| s.dirty(f))
+    pub fn actor_dirty(&self, actors: &[crate::people::Frame]) -> bool {
+        self.skin.iter().zip(actors).any(|(s, f)| s.dirty(f))
     }
 
     /// Record in the current command buffer. The owner waits a fence before
@@ -682,16 +685,17 @@ impl World {
         &mut self,
         q: &Queue,
         cmd: vk::CommandBuffer,
-        transforms: &[Mat4],
-        times: [f32; 2],
-        actor: Option<(&crate::people::Frame, crate::weather::Sample)>,
+        frame: &crate::motion::Pose,
+        previous_wind: f32,
         rebuild: bool,
     ) -> Result<()> {
+        let times = [frame.wind, previous_wind];
+        let transforms = &frame.transforms;
         ensure!(
             transforms.len() == self.kinds.len(),
             "incomplete instance pose"
         );
-        ensure!(self.skin.is_some() == actor.is_some(), "missing actor pose");
+        ensure!(self.skin.len() == frame.actors.len(), "missing actor pose");
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         let mut moved = false;
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
@@ -700,6 +704,8 @@ impl World {
                 Kind::Emitter
                     | Kind::Rigid
                     | Kind::Interactive
+                    | Kind::Equipment
+                    | Kind::Droplet
                     | Kind::Foliage
                     | Kind::Head
                     | Kind::Skinned
@@ -710,14 +716,10 @@ impl World {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
             }
         }
+        let skin = self.actor_dirty(&frame.actors);
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        let skin = self
-            .skin
-            .as_mut()
-            .zip(actor)
-            .filter(|(s, (f, _))| s.dirty(f));
-        if !moved && !sway && animate.is_none() && skin.is_none() {
+        if !moved && !sway && animate.is_none() && !skin {
             return Ok(());
         }
         if moved {
@@ -734,21 +736,27 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        if animate.is_some() || skin.is_some() {
+        if animate.is_some() || skin {
             let wind = animate.is_some_and(|d| d.advance(cmd, times));
-            let body = skin
-                .map(|(s, (f, weather))| s.advance(cmd, f, weather))
-                .transpose()?
-                .unwrap_or(false);
+            // Disjoint ranges share the position history and the barrier. Only
+            // refit the actor whose palette advanced, including the last fall.
+            let mut changed = 0u64;
+            for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
+                if s.dirty(f) && s.advance(cmd, f, frame.weather)? {
+                    changed |= 1 << i;
+                }
+            }
             q.barrier(
                 COMPUTE,
                 BUILD | COMPUTE,
                 Access::SHADER_WRITE,
                 Access::SHADER_READ,
             );
-            if wind || body {
-                for (b, kind) in self.bottom.iter().zip(&self.kinds) {
-                    if (wind && *kind == Kind::Foliage) || (body && *kind == Kind::Skinned) {
+            if wind || changed != 0 {
+                for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
+                    if (wind && *kind == Kind::Foliage)
+                        || (*kind == Kind::Skinned && changed & (1 << owner) != 0)
+                    {
                         b.record(cmd, self.scratch.address, mode);
                         self.updates[0] += 1;
                     }

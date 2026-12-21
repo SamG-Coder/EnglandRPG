@@ -323,7 +323,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
     let camera = Camera::new(Vec3::new(0., -2.3, 0.55) * h, aim, 29.5)?;
     let light = [centre, u, v, power].map(|v| v.extend(0.));
     let mut scene = Scene {
-        actor: None,
+        actors: Vec::new(),
         layers: Default::default(),
         landscape: None,
         camera,
