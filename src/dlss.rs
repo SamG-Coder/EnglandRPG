@@ -193,6 +193,10 @@ impl Dlss {
         #[cfg(not(ngx))]
         bail!("no NGX in this build")
     }
+    #[cfg(streamline)]
+    pub(crate) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 2] {
+        self.driver.presentation_images()
+    }
 
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
         #[cfg(ngx)]

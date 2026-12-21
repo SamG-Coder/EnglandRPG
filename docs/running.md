@@ -108,7 +108,17 @@ The **Render** size is the path tracer’s input to DLSS. **Output** is the reco
 | 16∶9 | 1707 × 960 | 2560 × 1440 | `.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m` |
 | 16∶10 | 1707 × 1067 | 2560 × 1600 | `.\Village.cmd --fullscreen --width 2560 --height 1600 --dlss quality --dlss-model m` |
 
-Run `.\Village.cmd` without dimensions to restore saved display settings. **Apply** saves preferences in `%LOCALAPPDATA%\EnglandRPG\settings.json`. Other image quality choices include Balanced, Performance, Ultra Performance and DLAA. Frame Generation, Reflex and vertical sync controls are unavailable in this build.
+Run `.\Village.cmd` without dimensions to restore saved display settings. **Apply** saves preferences in `%LOCALAPPDATA%\EnglandRPG\settings.json`. Other image quality choices include Balanced, Performance, Ultra Performance and DLAA.
+
+### Reflex and Frame Generation
+
+On supported hardware, a new interactive session starts with **NVIDIA Reflex** on, **Frame Generation** at the highest supported fixed multiplier up to **6×**, and **Vertical sync** off. Change these in **Esc → Options → Graphics** and choose **Apply**. Saved choices, including Off, take precedence on later launches. The engine ignores the disabled placeholders in profiles from builds that lacked these controls.
+
+Frame Generation requires Reflex, a compatible NVIDIA GPU and driver, and [Windows hardware-accelerated GPU scheduling](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_G.md#10-requirements). The viewer never changes this Windows setting. You can select **On + Boost** or turn generation off and use vertical sync. [NVIDIA's Vulkan support](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_G.md) limits these controls to fixed multipliers with vertical sync off during generation. The viewer pauses interpolation on menus and debug views. An unfocused window can present only rendered frames even when generation is selected.
+
+Use `--reflex off|on|boost`, `--frame-generation off|2x|3x|4x|5x|6x` and `--vsync off|on` for one run. For a short focused check, run `.\Village.cmd --fullscreen --dlss quality --dlss-nr off --check-generation 144`. The window closes automatically and reports rendered FPS and Streamline presents per second separately. The latter includes generated frames and does not measure monitor scanout or simulation speed. Keep the game in focus during this check.
+
+To build this path, pass `-StreamlineSdk` with the extracted [Streamline SDK](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) path to `tools/prepare.ps1`. Keep the prepared `streamline` and `fg-sync` folders alongside the executable. With Streamline 2.14.16 and DLSS-G 310.9.16, the viewer uses an application-local Vulkan layer to synchronize the SDK's transfers, latency markers and presentation semaphores. It requires Vulkan present fences and installs nothing system-wide. Without the optional runtime, normal rendering still works. Offline renders and hidden timing tests keep generation off by default.
 
 ### Neural Rendering
 

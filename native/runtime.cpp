@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <winver.h>
 
-extern "C" bool er_nvidia_version(const wchar_t* path, uint16_t* result) {
+extern "C" bool er_nvidia_signed(const wchar_t* path) {
     WINTRUST_FILE_INFO file{};
     file.cbStruct = sizeof(file);
     file.pcwszFilePath = path;
@@ -35,7 +35,11 @@ extern "C" bool er_nvidia_version(const wchar_t* path, uint16_t* result) {
     }
     trust.dwStateAction = WTD_STATEACTION_CLOSE;
     WinVerifyTrust(nullptr, &action, &trust);
-    if (!valid) return false;
+    return valid;
+}
+
+extern "C" bool er_nvidia_version(const wchar_t* path, uint16_t* result) {
+    if (!er_nvidia_signed(path)) return false;
     DWORD size = GetFileVersionInfoSizeW(path, nullptr);
     if (!size || size > (16u << 20)) return false;
     std::vector<unsigned char> bytes(size);

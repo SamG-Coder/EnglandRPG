@@ -21,12 +21,63 @@ pub(super) struct Pacing {
     frozen: bool,
     pub(super) gpu_ms: Option<f64>,
     pub(super) review: Option<Review>,
+    generation: Option<GenerationCheck>,
+}
+
+struct GenerationCheck {
+    deadline: Instant,
+    focused: u32,
+    start: Option<(Instant, u64, u64)>,
+}
+
+impl GenerationCheck {
+    // The 24th present closes warmup. Use wall time between subsequent
+    // presents, and the driver's counts instead of multiplying base FPS.
+    fn presented(&mut self, frame: u32, focused: bool, chain: &Chain) {
+        let now = Instant::now();
+        let (tagged, delivered) = chain.generation_counts();
+        if frame == 24 {
+            self.start = Some((now, tagged, delivered));
+        } else if self.start.is_some() && focused {
+            self.focused += 1;
+        }
+    }
+
+    fn report(&self, live: &Live) -> Result<()> {
+        let (start, base, presents) = self
+            .start
+            .context("generation check did not complete warmup")?;
+        let seconds = start.elapsed().as_secs_f64();
+        let (tagged, delivered) = live.chain.generation_counts();
+        let frames = live.frames - 24;
+        let report = json!({
+            "seconds": seconds, "rendered": frames, "focused": self.focused,
+            "tagged": tagged - base, "sdk_presents": delivered - presents,
+            "rendered_fps": f64::from(frames) / seconds,
+            "sdk_presents_per_second": (delivered - presents) as f64 / seconds,
+            "presentation": live.pause.active.nvidia.presentation,
+            "reconstruction": live.renderer.mode().label(),
+            "neural": live.renderer.mode().neural().is_some(),
+            "output": live.chain.output(), "surface": [live.chain.extent.width, live.chain.extent.height]
+        });
+        println!("GENERATION_CHECK {report}");
+        ensure!(
+            delivered - presents > u64::from(frames),
+            "no additional frames reported by Streamline"
+        );
+        Ok(())
+    }
 }
 
 impl Pacing {
     pub(super) fn new(o: &Options) -> Self {
         Self {
             review: Review::new(o),
+            generation: o.check_generation.map(|_| GenerationCheck {
+                deadline: Instant::now() + Duration::from_secs(45),
+                focused: 0,
+                start: None,
+            }),
             frozen: true,
             ..Self::default()
         }
@@ -100,6 +151,9 @@ impl Live {
             // submission fence, preserving a resize received in the meantime.
             let present = Instant::now();
             self.present_frame()?;
+            if let Some(check) = &mut self.pacing.generation {
+                check.presented(self.frames, self.window.has_focus(), &self.chain);
+            }
             if let Some(review) = &mut self.pacing.review {
                 review.completed(ms, present);
             }
@@ -124,7 +178,18 @@ impl Live {
             self.pacing.wake = None;
             self.retire(false)?;
             if !self.renderer.q.pending() {
+                if let Some(check) = &self.pacing.generation {
+                    if Some(self.frames) == o.check_generation {
+                        el.exit();
+                        return check.report(self);
+                    }
+                    ensure!(
+                        Instant::now() < check.deadline,
+                        "generation check timed out"
+                    );
+                }
                 if self.drawable_size().is_none() {
+                    self.chain.suspend();
                     self.pacing.freeze();
                     self.dirty = true;
                     ensure!(
@@ -139,11 +204,18 @@ impl Live {
                         return Ok(());
                     }
                 } else {
+                    // Sleep before requesting input's next redraw. The same
+                    // token is reused across any pending acquire retries.
+                    self.chain.sleep();
                     self.window.request_redraw();
                 }
             }
         }
-        el.set_control_flow(self.pacing.wait());
+        let flow = match (&self.pacing.generation, self.pacing.wait()) {
+            (Some(check), ControlFlow::Wait) => ControlFlow::WaitUntil(check.deadline),
+            (_, flow) => flow,
+        };
+        el.set_control_flow(flow);
         Ok(())
     }
     pub(super) fn finish_live(&mut self) -> Result<()> {

@@ -8,11 +8,13 @@ param(
     [ValidateSet('All','Village','Studio','Studies','Engine')]
     [string] $BuildSet = 'All',
     [switch] $Offline,
-    [switch] $Review
+    [switch] $Review,
+    [string] $StreamlineSdk = $env:STREAMLINE_SDK
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $originalSdk = $env:DLSS_SDK
+$originalStreamline = $env:STREAMLINE_SDK
 $originalThreads = $env:OPENBLAS_NUM_THREADS
 
 function Get-OutputFolder([string] $parent, [string] $name) {
@@ -49,6 +51,26 @@ try {
         [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
     $exe = Join-Path $out 'EnglandRPG.exe'
     Confirm-GameClosed $exe
+    if ($StreamlineSdk) {
+        $env:STREAMLINE_SDK = (Resolve-Path -LiteralPath $StreamlineSdk).ProviderPath
+        if (-not $DlssSdk) { $DlssSdk = Join-Path $env:STREAMLINE_SDK 'external/ngx-sdk' }
+        $sdkBin = Join-Path $env:STREAMLINE_SDK 'bin/x64'
+        $plugins = Get-OutputFolder $out 'streamline'
+        foreach ($name in 'sl.interposer.dll','sl.common.dll','sl.pcl.dll','sl.reflex.dll',
+                         'sl.dlss_g.dll','nvngx_dlssg.dll','NvLowLatencyVk.dll') {
+            $source = Get-Item -LiteralPath (Join-Path $sdkBin $name)
+            $hash = (Get-FileHash -LiteralPath $source.FullName).Hash
+            $sig = Get-AuthenticodeSignature -LiteralPath $source.FullName
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=NVIDIA Corporation(,|$)') {
+                throw "Expected a valid NVIDIA Corporation Authenticode signature on $name."
+            }
+            if ($name -like 'sl.*' -and [version]$source.VersionInfo.FileVersionRaw -lt [version]'2.14.16.0') {
+                throw 'Use Streamline 2.14.16 or newer for the Vulkan presentation backend.'
+            }
+            $files.Add((New-BuildOutput $sdkBin $name $plugins -Copy -ExpectedHash $hash))
+        }
+        if (-not $DlssRuntime) { $DlssRuntime = Join-Path $sdkBin 'nvngx_dlss.dll' }
+    }
     if (-not $DlssSdk) {
         throw 'DLSS 4.5 Quality is required for play. Supply -DlssSdk or set DLSS_SDK to the NVIDIA NGX SDK root.'
     }
@@ -160,6 +182,12 @@ try {
         throw 'NGX runtime changed during preparation'
     }
     $release = Join-Path $build 'release'
+    if ($StreamlineSdk) {
+        $guard = Get-OutputFolder $out 'fg-sync'
+        foreach ($name in 'er_generation_sync.dll','er_generation_sync.json') {
+            $files.Add((New-BuildOutput (Join-Path $release 'fg-sync') $name $guard -Copy))
+        }
+    }
     $files.Add((New-BuildOutput $release 'englandrpg.exe' $out 'EnglandRPG.exe' -Copy))
     Confirm-GameClosed $exe
     Install-BuildOutputs $files.ToArray()
@@ -174,6 +202,7 @@ try {
 } finally {
     if ($lock) { $lock.Dispose() }
     $env:DLSS_SDK = $originalSdk
+    $env:STREAMLINE_SDK = $originalStreamline
     $env:OPENBLAS_NUM_THREADS = $originalThreads
     Pop-Location
 }

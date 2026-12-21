@@ -1276,6 +1276,17 @@ impl Renderer {
             self.q.stamp();
         }
         let sem = if let Some(chain) = &mut surface {
+            #[cfg(streamline)]
+            chain.tag(
+                cmd,
+                (frame.camera, frame.previous, frame.jitter, !valid),
+                self.dlss.as_ref().filter(|_| {
+                    reconstruct
+                        && frame.legend.w == 0
+                        && s.debug_view == 0
+                        && layers.view == crate::nvidia::layers::View::Beauty
+                }),
+            );
             self.q.barrier(
                 compute,
                 Stage::TRANSFER,

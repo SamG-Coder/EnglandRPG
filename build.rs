@@ -1,5 +1,8 @@
 use std::{env, path::PathBuf, process::Command};
 
+#[path = "native/generation_sync/build.rs"]
+mod generation_sync;
+
 fn main() {
     build_ngx();
     // Track includes as a directory so a new shared GLSL file cannot
@@ -58,6 +61,7 @@ fn main() {
 
 fn build_ngx() {
     println!("cargo:rustc-check-cfg=cfg(ngx)");
+    println!("cargo:rustc-check-cfg=cfg(streamline)");
     println!("cargo:rerun-if-env-changed=DLSS_SDK");
     println!("cargo:rerun-if-env-changed=VULKAN_SDK");
     println!("cargo:rerun-if-changed=native/dlss_bridge.cpp");
@@ -91,6 +95,23 @@ fn build_ngx() {
         lib.join("nvsdk_ngx_d.lib").display()
     );
     let vulkan = PathBuf::from(env::var_os("VULKAN_SDK").expect("Vulkan SDK required for NGX"));
+    if let Some(root) = env::var_os("STREAMLINE_SDK") {
+        generation_sync::build(&vulkan.join("Include"));
+        // Optional at build time and runtime. No import library is linked,
+        // so removing the presentation DLLs leaves reconstruction usable.
+        let headers = PathBuf::from(root).join("include");
+        println!("cargo:rerun-if-changed={}", headers.display());
+        println!("cargo:rerun-if-changed=native/presentation.cpp");
+        cc::Build::new()
+            .cpp(true)
+            .file("native/presentation.cpp")
+            .include(headers)
+            .include(vulkan.join("Include"))
+            .flag("/std:c++17")
+            .warnings(false)
+            .compile("england_presentation");
+        println!("cargo:rustc-cfg=streamline");
+    }
     cc::Build::new()
         .cpp(true)
         .file("native/dlss_bridge.cpp")

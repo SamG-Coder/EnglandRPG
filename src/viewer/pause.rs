@@ -42,6 +42,7 @@ enum Delivery {
 
 pub(super) struct Pause {
     pub(super) active: Preferences,
+    automatic_presentation: bool,
     edit: Preferences,
     page: Option<Page>,
     delivery: Delivery,
@@ -55,6 +56,34 @@ pub(super) struct Pause {
 }
 
 impl Pause {
+    pub(super) fn start_presentation(
+        &mut self,
+        caps: crate::nvidia::Capabilities,
+        o: &Options,
+    ) -> Result<()> {
+        o.nvidia.check_window(caps)?;
+        if self.automatic_presentation {
+            self.active.nvidia.presentation = o
+                .nvidia
+                .presentation(crate::nvidia::Presentation::recommended(caps))?;
+        }
+        self.resolve_presentation(caps, false)?;
+        ensure!(
+            o.check_generation.is_none() || self.active.nvidia.presentation.generated(),
+            "generation check needs a supported Frame Generation mode"
+        );
+        Ok(())
+    }
+    pub(super) fn resolve_presentation(
+        &mut self,
+        caps: crate::nvidia::Capabilities,
+        explicit: bool,
+    ) -> Result<()> {
+        let active = self.active.nvidia.presentation.resolve(caps, explicit)?;
+        self.active.nvidia.presentation = active;
+        self.edit.nvidia.presentation = active;
+        Ok(())
+    }
     pub(super) fn audio_levels(&self) -> Option<crate::sound::Levels> {
         match self.page {
             None => Some(self.active.audio),
@@ -64,7 +93,9 @@ impl Pause {
     }
 
     pub(super) fn new(o: &Options, village: bool) -> Self {
-        let can_save = village && o.review_live.is_none() && o.smoke == 0;
+        let can_save =
+            village && o.review_live.is_none() && o.check_generation.is_none() && o.smoke == 0;
+        let mut automatic_presentation = o.smoke == 0 && o.review_live.is_none();
         let mut active = Preferences::new(
             o.width,
             o.height,
@@ -73,14 +104,17 @@ impl Pause {
         );
         if can_save {
             match Preferences::load() {
-                Ok(Some(saved)) if o.restore_display => {
+                Ok(Some((saved, selected))) if o.restore_display => {
+                    automatic_presentation = !selected;
                     active = saved;
                     active.fullscreen |= o.fullscreen;
                     if let Some(method) = o.upscaler {
                         active.upscaler = method;
                     }
                 }
-                Ok(Some(saved)) => {
+                Ok(Some((saved, selected))) => {
+                    automatic_presentation = !selected;
+                    active.nvidia.presentation = saved.nvidia.presentation;
                     // A command-line display override leaves mouse preferences intact.
                     active.sensitivity = saved.sensitivity;
                     active.invert_y = saved.invert_y;
@@ -107,6 +141,7 @@ impl Pause {
             .expect("validated NVIDIA preferences");
         Self {
             active,
+            automatic_presentation,
             edit: active,
             page: None,
             delivery: Delivery::Waiting,
@@ -201,7 +236,7 @@ impl Live {
             capabilities: crate::nvidia::Capabilities {
                 ray: self.renderer.ray_available(),
                 neural: crate::nvidia::runtime::neural_rendering(),
-                ..Default::default()
+                ..self.chain.available()
             },
             village: self.renderer.outdoor,
             audio: self.audio.is_some(),
@@ -407,6 +442,8 @@ impl Live {
     // retains its desktop mode. A smaller window gets the same centred fit.
     fn try_video(&mut self, next: Preferences) -> Result<()> {
         let size = [next.width, next.height];
+        self.chain.suspend();
+        self.chain.configure(next.nvidia.presentation)?;
         self.renderer
             .resize(size, next.upscaler.mode(next.nvidia.reconstruction))?;
         self.chain.set_output(size)?;

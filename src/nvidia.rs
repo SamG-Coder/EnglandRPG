@@ -2,6 +2,7 @@
 //! default. A raw reference film never passes through either component.
 pub mod layers;
 mod neural;
+pub mod presentation;
 pub mod runtime;
 pub use neural::{Mask, Neural, NeuralStage};
 
@@ -238,18 +239,42 @@ impl Overrides {
             || self.vsync.is_some()
     }
 
+    pub(crate) fn permits_generation(self) -> bool {
+        self.generation != Some(Generation::Off)
+            && self.reflex != Some(Reflex::Off)
+            && self.vsync != Some(true)
+    }
+
+    pub(crate) fn check_window(self, caps: Capabilities) -> Result<()> {
+        ensure!(
+            self.target_fps.is_none() || caps.dynamic,
+            "--dynamic-fps requires Dynamic Frame Generation support"
+        );
+        // Validate only requested changes strictly. A saved multiplier can
+        // outlive a GPU upgrade or a driver change during another override.
+        self.presentation(Presentation::default())?
+            .resolve(caps, true)?;
+        Ok(())
+    }
+
     pub fn apply(self, mut n: Nvidia) -> Result<Nvidia> {
         let r = &mut n.reconstruction;
         r.quality = self.quality.unwrap_or(r.quality);
         r.model = self.model.unwrap_or(r.model);
         r.ray = self.ray.unwrap_or(r.ray);
         self.neural.apply(&mut r.neural)?;
-        let p = &mut n.presentation;
+        n.presentation = self.presentation(n.presentation)?;
+        Ok(n)
+    }
+
+    pub(crate) fn presentation(self, mut p: Presentation) -> Result<Presentation> {
         p.reflex = self.reflex.unwrap_or(p.reflex);
         p.generation = self.generation.unwrap_or(p.generation);
         p.vsync = self.vsync.unwrap_or(p.vsync);
         p.target_fps = self.target_fps.unwrap_or(p.target_fps);
-        if self.reflex == Some(Reflex::Off) && self.generation.is_none() {
+        if self.generation.is_none()
+            && (self.reflex == Some(Reflex::Off) || self.vsync == Some(true))
+        {
             p.generation = Generation::Off;
         } else if self.reflex.is_none()
             && p.generation != Generation::Off
@@ -257,7 +282,10 @@ impl Overrides {
         {
             p.reflex = Reflex::On;
         }
+        if p.generated() && self.vsync.is_none() {
+            p.vsync = false;
+        }
         p.validate()?;
-        Ok(n)
+        Ok(p)
     }
 }

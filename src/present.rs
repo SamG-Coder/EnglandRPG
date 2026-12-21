@@ -1,5 +1,6 @@
 //! Direct presentation at the surface size, or one filtered blit for a distinct film size.
 use crate::gpu::Gpu;
+use crate::nvidia::{Capabilities, Presentation, presentation::Marker};
 use anyhow::{Context, Result, ensure};
 use ash::{khr::swapchain, vk};
 use std::rc::Rc;
@@ -16,6 +17,7 @@ pub enum Acquired {
 
 fn presentation(
     interactive: bool,
+    settings: Presentation,
     modes: &[vk::PresentModeKHR],
     min: u32,
     max: u32,
@@ -24,7 +26,9 @@ fn presentation(
     // Mailbox replaces stale pending presents at a display boundary. In
     // FIFO, favour the shortest supported queue for live controls. The
     // synchronous, fixed-step diagnostics keep their original extra image.
-    let (mode, images) = if interactive && modes.contains(&Mode::MAILBOX) {
+    let (mode, images) = if settings.generated() {
+        (Mode::IMMEDIATE, (min + 1).max(3))
+    } else if interactive && !settings.vsync && modes.contains(&Mode::MAILBOX) {
         (Mode::MAILBOX, (min + 1).max(3))
     } else if interactive {
         (Mode::FIFO, min.max(2))
@@ -113,6 +117,7 @@ pub struct Chain {
     ready: Vec<vk::Semaphore>,
     index: usize,
     interactive: bool,
+    settings: Presentation,
     format: vk::Format,
     viewport: Viewport,
     transfer: Option<TransferImage>,
@@ -122,25 +127,143 @@ pub struct Chain {
 }
 impl Drop for Chain {
     fn drop(&mut self) {
+        self.release();
+    }
+}
+impl Chain {
+    fn release(&mut self) {
+        if self.handle == vk::SwapchainKHR::null() {
+            return;
+        }
+        self.suspend();
         unsafe {
             let _ = self.g.dev.device_wait_idle();
+            #[cfg(streamline)]
+            if let Some(sl) = self.g.streamline() {
+                sl.release();
+            }
             for s in &self.ready {
                 self.g.dev.destroy_semaphore(*s, None);
             }
             self.g.dev.destroy_semaphore(self.available, None);
             self.loader.destroy_swapchain(self.handle, None);
+            self.handle = vk::SwapchainKHR::null();
         }
     }
-}
-impl Chain {
-    pub fn new(g: &Rc<Gpu>, width: u32, height: u32, interactive: bool) -> Result<Self> {
-        Self::create(g, width, height, vk::SwapchainKHR::null(), interactive)
+    pub fn capabilities(g: &Gpu) -> Capabilities {
+        #[cfg(streamline)]
+        let caps = g.streamline().map(|s| s.capabilities()).unwrap_or_default();
+        #[cfg(not(streamline))]
+        let caps = {
+            let _ = g;
+            Capabilities::default()
+        };
+        Capabilities {
+            vsync: true,
+            ..caps
+        }
+    }
+    pub fn available(&self) -> Capabilities {
+        Self::capabilities(&self.g)
+    }
+    pub fn generation_counts(&self) -> (u64, u64) {
+        #[cfg(streamline)]
+        if let Some(sl) = self.g.streamline() {
+            return sl.counts();
+        }
+        (0, 0)
+    }
+    pub fn new(
+        g: &Rc<Gpu>,
+        width: u32,
+        height: u32,
+        interactive: bool,
+        settings: Presentation,
+    ) -> Result<Self> {
+        Self::create(
+            g,
+            width,
+            height,
+            vk::SwapchainKHR::null(),
+            interactive,
+            settings,
+        )
     }
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
-        // The old chain still owns this window. Retire it through the create
-        // call, then wait for its outstanding presents in Drop before release.
-        *self = Self::create(&self.g, width, height, self.handle, self.interactive)?;
+        self.recreate(width, height, self.settings)
+    }
+    fn recreate(&mut self, width: u32, height: u32, settings: Presentation) -> Result<()> {
+        // Vulkan must never retire a Streamline proxy through a native chain,
+        // or the reverse. Toggle the hooks only after releasing the old chain.
+        if self.settings.generated() || settings.generated() {
+            self.release();
+        }
+        *self = Self::create(
+            &self.g,
+            width,
+            height,
+            self.handle,
+            self.interactive,
+            settings,
+        )?;
         Ok(())
+    }
+    pub fn configure(&mut self, settings: Presentation) -> Result<()> {
+        settings.resolve(self.available(), true)?;
+        if self.handle == vk::SwapchainKHR::null()
+            || settings.generated() != self.settings.generated()
+            || settings.vsync != self.settings.vsync
+        {
+            self.recreate(self.extent.width, self.extent.height, settings)?;
+        } else if settings != self.settings {
+            self.suspend();
+            #[cfg(streamline)]
+            if let Some(sl) = self.g.streamline() {
+                sl.reflex(settings.reflex)?;
+            }
+            self.settings = settings;
+        }
+        Ok(())
+    }
+    pub fn suspend(&self) {
+        #[cfg(streamline)]
+        if let Some(sl) = self.g.streamline() {
+            sl.suspend();
+        }
+    }
+    pub fn mark(&self, marker: Marker) {
+        self.g.mark(marker);
+    }
+    pub fn sleep(&self) {
+        #[cfg(streamline)]
+        if let Some(sl) = self.g.streamline() {
+            sl.sleep();
+        }
+    }
+    #[cfg(streamline)]
+    pub(crate) fn tag(
+        &self,
+        cmd: vk::CommandBuffer,
+        camera: ([glam::Vec4; 4], [glam::Vec4; 4], glam::Vec4, bool),
+        dlss: Option<&crate::dlss::Dlss>,
+    ) {
+        if self.settings.generated()
+            && let Some(sl) = self.g.streamline()
+        {
+            let Some(dlss) = dlss else {
+                sl.suspend();
+                return;
+            };
+            let [x, y] = self.viewport.origin;
+            let [width, height] = self.viewport.size;
+            sl.tag(
+                cmd,
+                self.settings.generation as u32,
+                [x, y, width, height],
+                camera,
+                dlss.presentation_images(),
+            );
+        }
     }
     /// Set the size of the encoded frame after creation or resize, with the
     /// previous frame retired and before acquiring a new swapchain image.
@@ -171,6 +294,7 @@ impl Chain {
         height: u32,
         old: vk::SwapchainKHR,
         interactive: bool,
+        settings: Presentation,
     ) -> Result<Self> {
         unsafe {
             let (surface, s, physical, loader) = g.presentation()?;
@@ -202,17 +326,30 @@ impl Chain {
             } else {
                 caps.current_extent
             };
-            let modes = if interactive {
+            let modes = if interactive || settings.generated() {
                 surface.get_physical_device_surface_present_modes(physical, s)?
             } else {
                 Vec::new()
             };
+            ensure!(
+                !settings.generated() || modes.contains(&vk::PresentModeKHR::IMMEDIATE),
+                "Vulkan Frame Generation requires immediate presentation"
+            );
             let (mode, count) = presentation(
                 interactive,
+                settings,
                 &modes,
                 caps.min_image_count,
                 caps.max_image_count,
             );
+            let mut usage = vk::ImageUsageFlags::TRANSFER_DST;
+            if settings.generated() {
+                usage |= vk::ImageUsageFlags::TRANSFER_SRC | vk::ImageUsageFlags::COLOR_ATTACHMENT;
+                ensure!(
+                    caps.supported_usage_flags.contains(usage),
+                    "surface lacks DLSS-G usage flags"
+                );
+            }
             let ci = vk::SwapchainCreateInfoKHR::default()
                 .surface(s)
                 .old_swapchain(old)
@@ -221,7 +358,7 @@ impl Chain {
                 .image_color_space(f.color_space)
                 .image_extent(extent)
                 .image_array_layers(1)
-                .image_usage(vk::ImageUsageFlags::TRANSFER_DST)
+                .image_usage(usage)
                 .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
                 .pre_transform(caps.current_transform)
                 .composite_alpha(vk::CompositeAlphaFlagsKHR::OPAQUE)
@@ -229,6 +366,10 @@ impl Chain {
                 .clipped(true);
             let size = [extent.width, extent.height];
             let viewport = Viewport::fit(size, size)?;
+            #[cfg(streamline)]
+            if let Some(sl) = g.streamline() {
+                sl.load_proxy(settings.generated())?;
+            }
             let handle = loader.create_swapchain(&ci, None)?;
             let mut out = Self {
                 g: g.clone(),
@@ -239,6 +380,7 @@ impl Chain {
                 available: vk::Semaphore::null(),
                 index: 0,
                 interactive,
+                settings,
                 format: f.format,
                 viewport,
                 transfer: None,
@@ -250,6 +392,10 @@ impl Chain {
                 ),
             };
             out.images = out.loader.get_swapchain_images(handle)?;
+            #[cfg(streamline)]
+            if let Some(sl) = g.streamline() {
+                sl.reflex(settings.reflex)?;
+            }
             let sem = || {
                 g.dev
                     .create_semaphore(&vk::SemaphoreCreateInfo::default(), None)
@@ -381,7 +527,11 @@ impl Chain {
                 &[barrier(
                     image,
                     dst,
-                    Layout::PRESENT_SRC_KHR,
+                    if self.settings.generated() {
+                        Layout::TRANSFER_SRC_OPTIMAL
+                    } else {
+                        Layout::PRESENT_SRC_KHR
+                    },
                     write,
                     Access::empty(),
                 )],
@@ -398,7 +548,14 @@ impl Chain {
                 .wait_semaphores(&waits)
                 .swapchains(&handles)
                 .image_indices(&indices);
-            match self.loader.queue_present(self.g.queue, &desc) {
+            self.mark(Marker::PresentStart);
+            let result = self.loader.queue_present(self.g.queue, &desc);
+            self.mark(Marker::PresentEnd);
+            #[cfg(streamline)]
+            if let Some(sl) = self.g.streamline() {
+                sl.presented();
+            }
+            match result {
                 Ok(suboptimal) => Ok(!suboptimal),
                 Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => Ok(false),
                 Err(e) => Err(e.into()),
@@ -413,8 +570,26 @@ mod tests {
     use vk::PresentModeKHR as Mode;
 
     #[test]
+    fn generated_frames_use_immediate_and_vsync_selects_fifo() {
+        let modes = [Mode::FIFO, Mode::MAILBOX, Mode::IMMEDIATE];
+        let mut p = Presentation {
+            vsync: true,
+            ..Default::default()
+        };
+        assert_eq!(presentation(true, p, &modes, 2, 0), (Mode::FIFO, 2));
+        p.vsync = false;
+        p.reflex = crate::nvidia::Reflex::On;
+        p.generation = crate::nvidia::Generation::X6;
+        assert_eq!(presentation(true, p, &modes, 2, 0), (Mode::IMMEDIATE, 3));
+        assert_eq!(presentation(false, p, &modes, 2, 2), (Mode::IMMEDIATE, 2));
+    }
+
+    #[test]
     fn presentation_stays_within_the_surface_limits() {
         let both = [Mode::FIFO, Mode::MAILBOX];
+        let presentation = |interactive, modes, min, max| {
+            super::presentation(interactive, Presentation::default(), modes, min, max)
+        };
         assert_eq!(presentation(true, &both, 2, 0), (Mode::MAILBOX, 3));
         assert_eq!(presentation(true, &both, 3, 3), (Mode::MAILBOX, 3));
         assert_eq!(presentation(true, &[Mode::FIFO], 2, 0), (Mode::FIFO, 2));

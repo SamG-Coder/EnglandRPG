@@ -73,6 +73,21 @@ impl Live {
             self.test_click(o, Open(page(editor)))?;
             self.page_shot(o, page(editor), dir, name)?;
         }
+        for changed in [true, false] {
+            self.test_click(o, Neural(NeuralEdit::Order))?;
+            self.test_click(o, Apply)?;
+            self.menu_frames(o, 2)?;
+            let current = self
+                .renderer
+                .mode()
+                .neural()
+                .context("Neural Rendering was lost")?;
+            ensure!(
+                (current.stage != initial.stage) == changed
+                    && current == self.pause.active.nvidia.reconstruction.neural,
+                "Neural processing order did not apply"
+            );
+        }
         self.test_click(o, Back)?;
         for (editor, name) in [
             (Editor::Layers, "layers"),
@@ -277,6 +292,7 @@ impl Live {
                 "simulation advanced while paused"
             );
         }
+        self.review_presentation(o)?;
         self.test_click(o, Back)?;
         self.menu_back();
         ensure!(!self.pause.open(), "resume failed");
@@ -324,6 +340,98 @@ impl Live {
         self.test_click(o, Open(Page::Quit))?;
         self.test_click(o, Quit)?;
         println!("Menu review passed in {} frames", self.frames);
+        Ok(())
+    }
+
+    fn apply_graphics(
+        &mut self,
+        o: &Options,
+        key: Graphics,
+        settings: crate::nvidia::Nvidia,
+    ) -> Result<()> {
+        use Action::*;
+        self.test_click(o, Open(Page::Upscaler))?;
+        self.test_click(o, Open(Page::Graphics(key)))?;
+        self.test_click(o, Configure(settings.into()))?;
+        self.test_click(o, Apply)?;
+        self.menu_frames(o, 2)?;
+        ensure!(
+            self.pause.active.nvidia == settings,
+            "{key:?} did not apply"
+        );
+        Ok(())
+    }
+
+    fn review_presentation(&mut self, o: &Options) -> Result<()> {
+        use crate::nvidia::{Generation, Reflex};
+        use Action::*;
+        let caps = self.chain.available();
+        if !caps.reflex {
+            return Ok(());
+        }
+        let base = self.pause.active.nvidia;
+        let mut next = base;
+        next.presentation.reflex = Reflex::Off;
+        next.presentation.generation = Generation::Off;
+        if next != base {
+            self.apply_graphics(o, Graphics::Reflex, next)?;
+        }
+        if !next.presentation.vsync {
+            next.presentation.vsync = true;
+            self.apply_graphics(o, Graphics::Vsync, next)?;
+        }
+        if caps.max_multiplier >= 2 {
+            next.presentation.vsync = false;
+            next.presentation.reflex = Reflex::On;
+            next.presentation.generation = Generation::X2;
+            self.apply_graphics(o, Graphics::Generation, next)?;
+            if caps.max_multiplier >= 6 {
+                next.presentation.generation = Generation::X6;
+                self.apply_graphics(o, Graphics::Generation, next)?;
+            }
+        }
+        next.presentation.reflex = Reflex::Boost;
+        self.apply_graphics(o, Graphics::Reflex, next)?;
+        self.test_click(o, Back)?;
+        self.menu_back();
+        let tagged = self.chain.generation_counts().0;
+        self.menu_frames(o, 4)?;
+        if next.presentation.generated() {
+            ensure!(
+                self.chain.generation_counts().0 > tagged,
+                "generation did not resume"
+            );
+        }
+        self.menu_back();
+        self.test_click(o, Open(Page::Options))?;
+        for key in [
+            Graphics::Reflex,
+            Graphics::Vsync,
+            Graphics::Generation,
+            Graphics::Reflex,
+        ] {
+            let before = next;
+            match key {
+                Graphics::Reflex if next.presentation.reflex == Reflex::Boost => {
+                    next.presentation.reflex = Reflex::Off;
+                    next.presentation.generation = Generation::Off;
+                }
+                Graphics::Vsync => next.presentation.vsync = base.presentation.vsync,
+                Graphics::Generation if base.presentation.generated() => {
+                    next.presentation.reflex = Reflex::On;
+                    next.presentation.generation = base.presentation.generation;
+                }
+                Graphics::Reflex => next.presentation.reflex = base.presentation.reflex,
+                _ => {}
+            }
+            if next != before {
+                self.apply_graphics(o, key, next)?;
+            }
+        }
+        ensure!(
+            self.pause.active.nvidia == base,
+            "presentation settings did not restore"
+        );
         Ok(())
     }
 }

@@ -17,6 +17,10 @@ const MAX_BYTES: u64 = 16 * 1024;
 #[serde(deny_unknown_fields)]
 struct Settings {
     version: u32,
+    // Earlier builds serialized a disabled placeholder on every save. That
+    // was not a user's choice. Honor all explicit saves from this build.
+    #[serde(default)]
+    presentation_selected: bool,
     video: Preferences,
 }
 
@@ -80,9 +84,9 @@ impl Preferences {
         }
     }
 
-    pub(crate) fn load() -> Result<Option<Self>> {
+    pub(crate) fn load() -> Result<Option<(Self, bool)>> {
         let path = settings_path()?;
-        Self::read(&path).with_context(|| format!("load {}", path.display()))
+        Self::read_profile(&path).with_context(|| format!("load {}", path.display()))
     }
 
     pub(crate) fn save(self) -> Result<()> {
@@ -117,7 +121,12 @@ impl Preferences {
         self.nvidia.presentation.validate()
     }
 
+    #[cfg(test)]
     fn read(path: &Path) -> Result<Option<Self>> {
+        Ok(Self::read_profile(path)?.map(|(video, _)| video))
+    }
+
+    fn read_profile(path: &Path) -> Result<Option<(Self, bool)>> {
         let file = match File::open(path) {
             Ok(file) => file,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
@@ -126,10 +135,15 @@ impl Preferences {
         let mut data = Vec::new();
         file.take(MAX_BYTES + 1).read_to_end(&mut data)?;
         ensure!(data.len() as u64 <= MAX_BYTES, "settings file too large");
-        let Settings { version, video } = serde_json::from_slice(&data)?;
+        let Settings {
+            version,
+            video,
+            presentation_selected,
+        } = serde_json::from_slice(&data)?;
         ensure!(version == VERSION, "unsupported settings version {version}");
         video.validate()?;
-        Ok(Some(video))
+        let selected = presentation_selected || video.nvidia.presentation != Default::default();
+        Ok(Some((video, selected)))
     }
 
     fn write(mut self, path: &Path) -> Result<()> {
@@ -138,6 +152,7 @@ impl Preferences {
         self.nvidia.reconstruction.neural.layers.view = crate::nvidia::layers::View::Beauty;
         let mut data = serde_json::to_vec_pretty(&Settings {
             version: VERSION,
+            presentation_selected: true,
             video: self,
         })?;
         data.push(b'\n');
@@ -251,6 +266,22 @@ mod tests {
     }
 
     #[test]
+    fn old_placeholder_and_saved_off_have_distinct_meanings() -> Result<()> {
+        with_settings(|path| {
+            let mut profile = serde_json::json!({ "version": VERSION, "video": WINDOW });
+            fs::write(path, serde_json::to_vec(&profile)?)?;
+            assert_eq!(Preferences::read_profile(path)?, Some((WINDOW, false)));
+            let mut manual = WINDOW;
+            manual.nvidia.presentation.reflex = crate::nvidia::Reflex::On;
+            profile["video"] = serde_json::to_value(manual)?;
+            fs::write(path, serde_json::to_vec(&profile)?)?;
+            assert_eq!(Preferences::read_profile(path)?, Some((manual, true)));
+            WINDOW.write(path)?;
+            assert_eq!(Preferences::read_profile(path)?, Some((WINDOW, true)));
+            Ok(())
+        })
+    }
+    #[test]
     fn old_profiles_keep_the_original_camera_until_an_explicit_save() -> Result<()> {
         with_settings(|path| {
             let old = br#"{"version":1,"video":{"width":1920,"height":1080,"fullscreen":false,"reconstruction":"dlss"}}"#;
@@ -329,6 +360,7 @@ mod tests {
                     path,
                     serde_json::to_vec(&Settings {
                         version: VERSION,
+                        presentation_selected: true,
                         video,
                     })?,
                 )?;
@@ -344,6 +376,7 @@ mod tests {
         with_settings(|path| {
             let valid = serde_json::to_string(&Settings {
                 version: 1,
+                presentation_selected: true,
                 video: WINDOW,
             })?;
             for bad in [

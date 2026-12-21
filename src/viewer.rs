@@ -1,4 +1,5 @@
 use super::*;
+use crate::nvidia::presentation::Marker;
 use footing::Footing;
 use glam::Vec3;
 use motion::Time;
@@ -157,9 +158,10 @@ fn live_step(seconds: f32) -> f32 {
 
 struct Live {
     audio: Option<crate::sound::Output>,
+    // Retire the swapchain and any generated presents before releasing guides.
+    chain: Chain,
     renderer: Renderer,
     rig: motion::Rig,
-    chain: Chain,
     pause: pause::Pause,
     window: Window,
     input: Input,
@@ -190,7 +192,7 @@ impl Live {
         let scene = &source;
         let interactive = o.smoke == 0;
         let pacing = Pacing::new(o);
-        let pause = pause::Pause::new(o, scene.site.is_some());
+        let mut pause = pause::Pause::new(o, scene.site.is_some());
         let video = pause.active;
         let initial = if interactive && !pacing.reviewing() && !video.fullscreen {
             pause::window_size(video, el.primary_monitor().as_ref())
@@ -208,9 +210,17 @@ impl Live {
                 .with_inner_size(initial),
         )?;
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
+        pause.start_presentation(Chain::capabilities(&g), o)?;
+        let video = pause.active;
         crate::load_mark("Vulkan device and window");
         let size = window.inner_size();
-        let mut chain = Chain::new(&g, size.width, size.height, interactive)?;
+        let mut chain = Chain::new(
+            &g,
+            size.width,
+            size.height,
+            interactive,
+            video.nvidia.presentation,
+        )?;
         chain.set_output([video.width, video.height])?;
         let [width, height] = chain.output();
         let mut settings = o.settings;
@@ -290,7 +300,7 @@ impl Live {
             timing: Vec::new(),
             dirty: false,
             help: false,
-            cue: if scene.site.is_some() && o.smoke == 0 {
+            cue: if scene.site.is_some() && o.smoke == 0 && o.check_generation.is_none() {
                 (
                     "Click to look       WASD   Walk       Shift   Run       Esc   Menu",
                     5.,
@@ -408,6 +418,7 @@ impl Live {
             }
             K::KeyH => s.curve = s.curve.next(r.outdoor),
             K::F11 => {
+                self.chain.suspend();
                 let fullscreen = self.window.fullscreen().is_none();
                 self.window
                     .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
@@ -480,6 +491,20 @@ impl Live {
             }
         }
         self.dirty |= !self.chain.present()?;
+        let caps = self.chain.available();
+        if self
+            .pause
+            .active
+            .nvidia
+            .presentation
+            .resolve(caps, true)
+            .is_err()
+        {
+            self.pause.resolve_presentation(caps, false)?;
+            self.chain
+                .configure(self.pause.active.nvidia.presentation)?;
+            self.dirty = true;
+        }
         if self.dirty {
             self.pause.invalidate();
         } else {
@@ -508,6 +533,7 @@ impl Live {
         let r = &mut self.renderer;
         let [width, height] = self.chain.output();
         let acquire = Instant::now();
+        self.chain.sleep();
         match self.chain.acquire()? {
             present::Acquired::Ready => {}
             result => {
@@ -518,6 +544,7 @@ impl Live {
         }
         // An unavailable surface image consumes neither the clock nor
         // movement taps. Sample the elapsed time at the actual takeover.
+        self.chain.mark(Marker::SimulationStart);
         let simulation = Instant::now();
         let interval = simulation - self.clock;
         self.clock = simulation;
@@ -644,6 +671,8 @@ impl Live {
             r.notice(crate::legend::Text::Hidden, 0.)?;
         }
         let record = Instant::now();
+        self.chain.mark(Marker::SimulationEnd);
+        self.chain.mark(Marker::RenderStart);
         r.frame_ms = (dt * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
         self.pause.queued();
@@ -897,7 +926,10 @@ pub fn run(o: Options, scene: Scene) -> Result<()> {
         scene: Some(scene),
         err: None,
     };
-    EventLoop::new()?.run_app(&mut app)?;
+    let mut builder = EventLoop::builder();
+    #[cfg(streamline)]
+    crate::nvidia::presentation::listen(&mut builder);
+    builder.build()?.run_app(&mut app)?;
     if let Some(e) = app.err {
         return Err(e);
     }

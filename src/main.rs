@@ -59,6 +59,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
+  --reflex off|on|boost  --frame-generation off|2x|3x|4x|5x|6x  --vsync off|on
+      Live windows only. Frame Generation requires Reflex and VSync off.
   --dlss-nr off|on  --nr-stage before|after  --nr-style 0|1|2  --nr-preset auto|a..g
   --nr-intensity 0..100  --nr-tone 0..100  --nr-structure 0..100
   --nr-mask full|surfaces|opaque  --nr-auto-mask off|on  --nr-skin 0..100
@@ -75,6 +77,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
   --smoke-menu DIR  hidden menu, resolution rollback and upscaler test
   --review-live N  hidden live pacing and control checks for 32 to 10000 frames
+  --check-generation N  visible Frame Generation check, auto-closes after 32 to 600 frames
 Click to look, Tab toggles mouse look, wheel zooms. WASD walks, Shift runs.
 Esc opens the menu. Options includes resolution, display mode, upscaler and mouse controls.
 Use Viewpoints to visit the village and Scene controls to reset, follow a walk or change lighting.
@@ -115,6 +118,7 @@ struct Options {
     smoke_village: Option<PathBuf>,
     smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
+    check_generation: Option<u32>,
     settings: Settings,
     upscaler: Option<upscaler::Upscaler>,
     nvidia: nvidia::Overrides,
@@ -156,6 +160,7 @@ impl Options {
             smoke_village: None,
             smoke_menu: None,
             review_live: None,
+            check_generation: None,
             upscaler: None,
             nvidia: nvidia::Overrides::default(),
             restore_display: false,
@@ -341,6 +346,10 @@ impl Options {
                     ensure!(s.review_live.is_none(), "repeated --review-live");
                     s.review_live = Some(next()?.parse()?);
                 }
+                "--check-generation" => {
+                    ensure!(s.check_generation.is_none(), "repeated --check-generation");
+                    s.check_generation = Some(next()?.parse()?);
+                }
                 _ => bail!("unknown option {name}\n{HELP}"),
             }
         }
@@ -440,6 +449,16 @@ impl Options {
         // Gameplay, window diagnostics, movies and presentation timings
         // follow the same pipeline. Raw numerical files have no upscaler.
         ensure!(!s.fullscreen || live, "--fullscreen requires a live view");
+        if let Some(count) = s.check_generation {
+            ensure!(
+                live && s.smoke == 0
+                    && s.review_live.is_none()
+                    && (32..=600).contains(&count)
+                    && s.nvidia.permits_generation(),
+                "--check-generation requires a live window, active Frame Generation and 32 to 600 frames"
+            );
+            s.mute = true;
+        }
         let presented = live
             || (sequence
                 && matches!(
@@ -458,10 +477,8 @@ impl Options {
                 "frame generation, Reflex and VSync require a live window"
             );
             let graphics = s.nvidia.apply(nvidia::Nvidia::default())?;
-            ensure!(
-                graphics.presentation == nvidia::Presentation::default(),
-                "this build has no Streamline presentation backend"
-            );
+            // Presentation capabilities belong to the live physical device.
+            // Resolve them once the window and adapter have been selected.
             s.settings.dlss = s.upscaler.unwrap_or_default().mode(graphics.reconstruction);
         } else {
             ensure!(
@@ -906,6 +923,30 @@ mod tests {
             assert_eq!(parse(arg).unwrap().settings.sky_coverage, 0);
         }
         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());
+    }
+
+    #[test]
+    fn generation_check_is_visible_bounded_and_accepts_automatic_or_fixed_modes() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let check = parse("v --frame-generation 6x --check-generation 144").unwrap();
+        assert_eq!(check.check_generation, Some(144));
+        assert!(check.mute);
+        assert_eq!(
+            parse("v --check-generation 100").unwrap().check_generation,
+            Some(100)
+        );
+        for invalid in [
+            "v --check-generation 100 --frame-generation off",
+            "v --check-generation 100 --reflex off",
+            "v --check-generation 100 --vsync on",
+            "v --frame-generation 2x --check-generation 601",
+            "v --frame-generation 6x --reflex off",
+            "v --frame-generation 6x --check-generation 100 --smoke-frames 12",
+            "v --frame-generation 6x --check-generation 100 --review-live 100",
+            "v --sequence films --record movie --reflex on",
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid}");
+        }
     }
 
     #[test]

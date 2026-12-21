@@ -90,7 +90,8 @@ impl Live {
         let report = json!({"width":width,"height":height,
             "reconstruction":r.mode().label(),"render_size":r.render_size(),
             "device":r.g.name,"driver_raw":r.g.driver,"validation":o.validate,
-            "hidden":true,"present_mode":"FIFO","warmup":o.warmup,
+            "hidden":true,"present_mode":format!("{:?}", self.chain.mode),"warmup":o.warmup,
+            "presentation":self.pause.active.nvidia.presentation,
             "memory":r.g.memory_stats(),"ms":stages});
         println!("WSI {report}");
         let c = r.capture()?;

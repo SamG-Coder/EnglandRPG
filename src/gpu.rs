@@ -1,5 +1,8 @@
 //! The device outlives all child handles. Offline work and tests wait on
 //! each batch. The live window can process events while one batch runs.
+use crate::nvidia::presentation::Marker;
+#[cfg(streamline)]
+use crate::nvidia::presentation::Session;
 use anyhow::{Context, Result, anyhow, ensure};
 use ash::{
     ext::debug_utils,
@@ -66,6 +69,8 @@ unsafe extern "system" fn debug(
     vk::FALSE
 }
 struct Instance {
+    #[cfg(streamline)]
+    streamline: Option<Session>,
     _entry: ash::Entry,
     raw: ash::Instance,
     debug: Option<(debug_utils::Instance, vk::DebugUtilsMessengerEXT)>,
@@ -73,6 +78,10 @@ struct Instance {
 }
 impl Drop for Instance {
     fn drop(&mut self) {
+        #[cfg(streamline)]
+        if let Some(sl) = &self.streamline {
+            sl.shutdown();
+        }
         unsafe {
             if let Some((loader, v)) = &self.surface {
                 loader.destroy_surface(*v, None)
@@ -85,8 +94,18 @@ impl Drop for Instance {
     }
 }
 impl Instance {
-    fn create(window: Option<&Window>, validate: bool) -> Result<Self> {
+    fn create(
+        window: Option<&Window>,
+        validate: bool,
+        #[cfg(streamline)] streamline: Option<Session>,
+    ) -> Result<Self> {
         unsafe {
+            #[cfg(streamline)]
+            let entry = match &streamline {
+                Some(sl) => sl.entry(),
+                None => ash::Entry::load()?,
+            };
+            #[cfg(not(streamline))]
             let entry = ash::Entry::load()?;
             let mut ext = Vec::new();
             if let Some(w) = window {
@@ -95,6 +114,12 @@ impl Instance {
                 )?);
             }
             let mut layers = vec![];
+            #[cfg(streamline)]
+            let layer_path = streamline
+                .as_ref()
+                .and_then(|sl| sl.sync.as_ref())
+                .map(|sync| sync.register(&mut layers, &mut ext))
+                .transpose()?;
             if validate {
                 let layer = c"VK_LAYER_KHRONOS_validation";
                 ensure!(
@@ -105,7 +130,9 @@ impl Instance {
                     "Install the Vulkan validation layer"
                 );
                 layers.push(layer.as_ptr());
-                ext.push(debug_utils::NAME.as_ptr());
+                if !ext.iter().any(|&p| CStr::from_ptr(p) == debug_utils::NAME) {
+                    ext.push(debug_utils::NAME.as_ptr());
+                }
             }
             let app = vk::ApplicationInfo::default()
                 .application_name(c"EnglandRPG")
@@ -136,7 +163,11 @@ impl Instance {
                 ci = ci.push_next(&mut validation);
             }
             let raw = entry.create_instance(&ci, None)?;
+            #[cfg(streamline)]
+            drop(layer_path);
             let mut inst = Self {
+                #[cfg(streamline)]
+                streamline,
                 _entry: entry,
                 raw,
                 debug: None,
@@ -205,14 +236,64 @@ impl Drop for Gpu {
     fn drop(&mut self) {
         unsafe {
             let _ = self.dev.device_wait_idle();
+            #[cfg(streamline)]
+            if let Some(sl) = self.streamline() {
+                sl.shutdown();
+            }
             self.dev.destroy_device(None);
         }
     }
 }
 impl Gpu {
     pub fn new(window: Option<&Window>, validate: bool, filter: &str) -> Result<Rc<Self>> {
+        #[cfg(streamline)]
+        if window.is_some() {
+            let attempt = Session::open().and_then(|session| {
+                session
+                    .map(|sl| Self::create(window, validate, filter, Some(sl)))
+                    .transpose()
+            });
+            match attempt {
+                Ok(Some(gpu)) => return Ok(gpu),
+                Ok(None) => {}
+                Err(e) => eprintln!("Continuing without NVIDIA presentation. {e:#}"),
+            }
+        }
+        Self::create(
+            window,
+            validate,
+            filter,
+            #[cfg(streamline)]
+            None,
+        )
+    }
+    #[cfg(streamline)]
+    pub(crate) fn streamline(&self) -> Option<&Session> {
+        self.instance.streamline.as_ref()
+    }
+    pub(crate) fn mark(&self, marker: Marker) {
+        #[cfg(streamline)]
+        if let Some(sl) = self.streamline() {
+            sl.mark(marker);
+        }
+        #[cfg(not(streamline))]
+        let _ = marker;
+    }
+    fn create(
+        window: Option<&Window>,
+        validate: bool,
+        filter: &str,
+        #[cfg(streamline)] streamline: Option<Session>,
+    ) -> Result<Rc<Self>> {
         unsafe {
-            let instance = Instance::create(window, validate)?;
+            let instance = Instance::create(
+                window,
+                validate,
+                #[cfg(streamline)]
+                streamline,
+            )?;
+            #[cfg(streamline)]
+            let mut instance = instance;
             let inst = &instance.raw;
             let mut required = vec![accel::NAME, ray_query::NAME, deferred_host_operations::NAME];
             if window.is_some() {
@@ -326,9 +407,47 @@ impl Gpu {
             }
             #[cfg(ngx)]
             let ngx_names = crate::dlss::extensions(false);
+            #[cfg(streamline)]
+            let mut maintenance = vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT::default();
             #[cfg(ngx)]
             {
                 let available = inst.enumerate_device_extension_properties(physical)?;
+                #[cfg(streamline)]
+                if instance.streamline.is_some() {
+                    // Streamline adds VK_NV_low_latency2 itself. Enable the
+                    // present ID dependency and frame pacer metadata it needs.
+                    ensure!(
+                        props.api_version >= vk::API_VERSION_1_3
+                            && available
+                                .iter()
+                                .any(|x| x.extension_name_as_c_str()
+                                    == Ok(ash::khr::present_id::NAME)),
+                        "Streamline needs Vulkan 1.3 and VK_KHR_present_id"
+                    );
+                    required.push(ash::khr::present_id::NAME);
+                    if instance
+                        .streamline
+                        .as_ref()
+                        .is_some_and(|sl| sl.sync.is_some())
+                    {
+                        let ext = ash::ext::swapchain_maintenance1::NAME;
+                        ensure!(
+                            available
+                                .iter()
+                                .any(|x| x.extension_name_as_c_str() == Ok(ext)),
+                            "DLSS-G synchronization needs VK_EXT_swapchain_maintenance1"
+                        );
+                        inst.get_physical_device_features2(
+                            physical,
+                            &mut vk::PhysicalDeviceFeatures2::default().push_next(&mut maintenance),
+                        );
+                        ensure!(
+                            maintenance.swapchain_maintenance1 != 0,
+                            "present fences unavailable"
+                        );
+                        required.push(ext);
+                    }
+                }
                 for ext in &ngx_names {
                     if !required.contains(&ext.as_c_str())
                         && available
@@ -370,6 +489,20 @@ impl Gpu {
                     supported.shader_storage_image_extended_formats == vk::TRUE,
                 );
             create = create.enabled_features(&features);
+            #[cfg(streamline)]
+            let (mut private_data, mut present_id) = (
+                vk::PhysicalDevicePrivateDataFeatures::default().private_data(true),
+                vk::PhysicalDevicePresentIdFeaturesKHR::default().present_id(true),
+            );
+            #[cfg(streamline)]
+            if instance.streamline.is_some() {
+                create = create
+                    .push_next(&mut private_data)
+                    .push_next(&mut present_id);
+                if maintenance.swapchain_maintenance1 != 0 {
+                    create = create.push_next(&mut maintenance);
+                }
+            }
             let mut enable_sync =
                 vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
             let mut enable_mic =
@@ -380,6 +513,21 @@ impl Gpu {
                     .push_next(&mut enable_mic);
             }
             let dev = inst.create_device(physical, &create, None)?;
+            #[cfg(streamline)]
+            if let Some(sl) = &mut instance.streamline {
+                let immediate = instance.surface.as_ref().is_some_and(|(surface, s)| {
+                    let usage = vk::ImageUsageFlags::TRANSFER_SRC
+                        | vk::ImageUsageFlags::TRANSFER_DST
+                        | vk::ImageUsageFlags::COLOR_ATTACHMENT;
+                    surface
+                        .get_physical_device_surface_capabilities(physical, *s)
+                        .is_ok_and(|caps| caps.supported_usage_flags.contains(usage))
+                        && surface
+                            .get_physical_device_surface_present_modes(physical, *s)
+                            .is_ok_and(|modes| modes.contains(&vk::PresentModeKHR::IMMEDIATE))
+                });
+                sl.connect(physical, immediate);
+            }
             let opacity = (limit > 0).then(|| OpacitySupport {
                 loader: ash::ext::opacity_micromap::Device::new(inst, &dev),
                 sync: ash::khr::synchronization2::Device::new(inst, &dev),
@@ -843,17 +991,30 @@ impl Queue {
             let commands = [self.cmd];
             let mut info = vk::SubmitInfo::default().command_buffers(&commands);
             let (wait, signal);
+            let stage = vk::PipelineStageFlags::TRANSFER;
+            #[cfg(streamline)]
+            let stage = if self.g.streamline().is_some_and(Session::acquired_wait) {
+                // The DLSS-G acquire semaphore also protects the previous
+                // frame's depth and motion before any new compute writes.
+                vk::PipelineStageFlags::ALL_COMMANDS
+            } else {
+                stage
+            };
+            let stages = [stage];
             if let Some((a, b)) = present {
                 wait = [a];
                 signal = [b];
                 info = info
                     .wait_semaphores(&wait)
                     .signal_semaphores(&signal)
-                    .wait_dst_stage_mask(&[vk::PipelineStageFlags::TRANSFER]);
+                    .wait_dst_stage_mask(&stages);
             }
             d.reset_fences(&[self.fence])?;
             let submit = std::time::Instant::now();
             d.queue_submit(self.g.queue, &[info], self.fence)?;
+            if present.is_some() {
+                self.g.mark(Marker::RenderEnd);
+            }
             let wait = std::time::Instant::now();
             self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
             if self.defer_presentation && present.is_some() {

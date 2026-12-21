@@ -1,0 +1,14 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_ENGLANDRPG_generation_sync",
+    "type": "GLOBAL",
+    "library_path": ".\\er_generation_sync.dll",
+    "api_version": "1.3.0",
+    "implementation_version": "1",
+    "description": "EnglandRPG Vulkan synchronization for Streamline 2.14.16 and DLSS-G 310.9.16",
+    "functions": {
+      "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion"
+    }
+  }
+}

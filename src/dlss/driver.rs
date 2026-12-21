@@ -588,6 +588,25 @@ impl Driver {
         std::array::from_fn(|i| self.images[i].0.raw)
     }
 
+    #[cfg(streamline)]
+    pub(super) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 2] {
+        [1, 2].map(|i| {
+            let (image, memory) = self.images[i];
+            crate::nvidia::presentation::Guide {
+                image: image.raw,
+                memory,
+                view: image.view,
+                format: image.format,
+                width: image.w,
+                height: image.h,
+                usage: vk::ImageUsageFlags::STORAGE
+                    | vk::ImageUsageFlags::SAMPLED
+                    | vk::ImageUsageFlags::TRANSFER_SRC
+                    | vk::ImageUsageFlags::TRANSFER_DST,
+            }
+        })
+    }
+
     pub fn display(&self, q: &Queue, set: vk::DescriptorSet) {
         q.barrier(
             Stage::ALL_COMMANDS,
