@@ -59,7 +59,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
-  --dlss-nr off|on  --nr-style 0|1|2  --nr-preset auto|a..g
+  --dlss-nr off|on  --nr-stage before|after  --nr-style 0|1|2  --nr-preset auto|a..g
   --nr-intensity 0..100  --nr-tone 0..100  --nr-structure 0..100
   --nr-mask full|surfaces|opaque  --nr-auto-mask off|on  --nr-skin 0..100
   --nr-profile uniform|natural  --nr-layer NAME=INTENSITY,TONE,STRUCTURE,PATHS
@@ -242,6 +242,7 @@ impl Options {
                 | "--dlss-model"
                 | "--ray-reconstruction"
                 | "--dlss-nr"
+                | "--nr-stage"
                 | "--nr-style"
                 | "--nr-preset"
                 | "--nr-intensity"

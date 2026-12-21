@@ -3,7 +3,7 @@
 pub mod layers;
 mod neural;
 pub mod runtime;
-pub use neural::{Mask, Neural};
+pub use neural::{Mask, Neural, NeuralStage};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
@@ -114,6 +114,10 @@ impl Reconstruction {
         ray: Ray::Off,
         neural: Neural::DEFAULT,
     };
+    pub fn neural_first(self) -> bool {
+        // Ray Reconstruction needs the unfiltered Monte Carlo signal.
+        self.neural.enabled && self.neural.stage == NeuralStage::Before && !self.denoises()
+    }
     pub fn denoises(self) -> bool {
         self.ray != Ray::Off
     }

@@ -1,0 +1,40 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "layers.glsl"
+
+layout(set=1,binding=0,rgba16f) uniform image2D radianceImage;
+layout(set=1,binding=9,rgba16f) readonly uniform image2D nrResult;
+layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
+
+// DLSS consumes scene-linear HDR. Undo the display encoding only for
+// processed samples. This approximates x*(1-y)/y for y=filmic(x) to
+// avoid root searches on the GPU. The display error is below 0.00003.
+vec3 sceneLinear(vec3 srgb) {
+    vec3 c=clamp(srgb,0.,1.);
+    vec3 y=mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
+    vec3 x=y/max(1.-y,vec3(1.e-5));
+    if(frame.view.y==2.) {
+        vec3 a=(((10.80086678*y-9.60167721)*y-15.05100549)*y+13.75403879)*y+1.64945594;
+        vec3 b=(((21.13192381*y-35.13536509)*y+1.46843884)*y+12.82973302)*y+1.;
+        x*=a/b;
+    } else if(frame.view.y!=1.)x=y;
+    return x/max(frame.view.x,1.e-6);
+}
+
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(!inBounds(p) || frame.mode.w!=0u)return;
+    if((layered() || frame.reconstruction.z!=0u) && imageLoad(nrControl,p).r==0.)return;
+    vec3 prior=imageLoad(radianceImage,p).rgb;
+    vec3 rgb=imageLoad(nrResult,p).rgb;
+    if(any(isnan(rgb))||any(isinf(rgb)))return;
+    // Guard the inverse near white, where a single half-float step can
+    // introduce an intense firefly. Keep existing high-energy light.
+    vec3 hdr=sceneLinear(rgb);
+    vec3 peak=prior*frame.view.x;
+    float highlight=max(peak.r,max(peak.g,peak.b));
+    float retain=smoothstep(5.,20.,highlight);
+    hdr=min(hdr,prior*2.+vec3(1.5/max(frame.view.x,1.e-6)));
+    imageStore(radianceImage,p,vec4(clamp(mix(hdr,prior,retain),0.,64000.),1.));
+}

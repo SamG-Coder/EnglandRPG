@@ -387,6 +387,17 @@ fn material_controls_require_a_runtime_and_are_reachable_by_mouse() {
 }
 
 #[test]
+fn processing_order_can_be_switched_without_resetting_the_material_profile() {
+    use crate::nvidia::{Neural as Model, NeuralStage};
+    let mut settings = Model::DEFAULT;
+    Editor::Advanced.edit(&mut settings, NeuralEdit::Order);
+    assert_eq!(settings.stage, NeuralStage::Before);
+    assert_eq!(settings.layers, Model::DEFAULT.layers);
+    Editor::Advanced.edit(&mut settings, NeuralEdit::Order);
+    assert_eq!(settings, Model::DEFAULT);
+}
+
+#[test]
 fn changing_and_resetting_a_material_preserves_other_layers() {
     use crate::nvidia::{Neural as Model, layers::Layer};
     let mut n = Model::DEFAULT;

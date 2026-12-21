@@ -5,6 +5,7 @@ param(
     [ValidateSet('Front','Left','Back','Right')][string]$Side='Front',
     [ValidateRange(0,10000)][int]$SmokeFrames=0,
     [switch]$Neural,
+    [ValidateSet('before','after')][string]$NeuralStage,
     [switch]$Windowed
 )
 $ErrorActionPreference='Stop'
@@ -40,6 +41,7 @@ try {
     }
     if($Neural){
         $viewer+=@('--dlss-nr','on','--nr-profile','natural','--nr-style','0','--nr-skin','52','--nr-mask','full')
+        if($NeuralStage){$viewer+=@('--nr-stage',$NeuralStage)}
     } else { $viewer+=@('--dlss-nr','off') }
     if(!$Windowed){$viewer+='--fullscreen'}
     if($SmokeFrames){$viewer+=@('--smoke-frames',[string]$SmokeFrames,'--validate','--mute')}

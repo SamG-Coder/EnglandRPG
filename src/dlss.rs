@@ -58,7 +58,7 @@ impl Mode {
         let (Some(a), Some(b)) = (self.0, next.0) else {
             return false;
         };
-        let binding = |m: Self| m.neural().map(|n| (n.preset, n.uses_mask()));
+        let binding = |m: Self| m.neural().map(|n| (n.preset, n.uses_mask(), n.stage));
         Reconstruction {
             neural: b.neural,
             ..a
@@ -137,6 +137,15 @@ impl Dlss {
         );
         if profile.neural.enabled {
             let n = profile.neural;
+            let (order, extent) = if profile.neural_first() {
+                ("before", input)
+            } else {
+                ("after", output)
+            };
+            println!(
+                "Neural Rendering   {order} reconstruction   {} x {}",
+                extent[0], extent[1]
+            );
             println!(
                 "Neural Rendering   style {}   {}%   mask {:?}   layers {}",
                 n.style, n.intensity, n.mask, n.layers.enabled
@@ -210,6 +219,9 @@ mod tests {
             quality: ScaleMode::Dlaa,
             ..a
         }));
+        a.neural.stage = crate::nvidia::NeuralStage::Before;
+        assert!(!check(a));
+        a.neural.stage = crate::nvidia::NeuralStage::After;
         a.neural.preset = 1;
         assert!(!check(a));
         a.neural.preset = 0;

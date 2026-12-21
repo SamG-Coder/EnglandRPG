@@ -487,13 +487,12 @@ impl Canvas {
                 for (i, line) in [
                     "Surfaces protects the sky and light sources.",
                     "Opaque also excludes leaves and glass.",
-                    "A preset hint can be ignored by the driver.",
-                    "The interface is drawn after Neural Rendering.",
+                    "Ray Reconstruction always runs first.",
                 ]
                 .into_iter()
                 .enumerate()
                 {
-                    self.text(line, [22, 417 + 31 * i as i32], 17., SOFT, Align::Left);
+                    self.text(line, [22, 458 + 25 * i as i32], 17., SOFT, Align::Left);
                 }
             }
             Page::Neural(Editor::Layer(layer)) => {

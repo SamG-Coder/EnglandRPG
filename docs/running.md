@@ -118,6 +118,8 @@ This optional experiment runs on the tone-mapped frame before the overlay. The m
 .\Village.cmd --fullscreen --width 2560 --height 1440 --dlss-nr on --nr-style 0 --nr-intensity 50
 ```
 
+Go to **Graphics → Neural Rendering → Advanced → Processing order** to change when the model runs. Select **Before upscale** (`--nr-stage before`) to process the smaller input to DLSS Super Resolution. At 2560 × 1440 with Quality selected, this processes 1707 × 960 pixels. The engine uses the jittered material sample for each input pixel, restores scene-linear colour for DLSS and applies rain and the interface at display resolution. Fine features such as hair can look softer. **After upscale** (`--nr-stage after`) processes the full display image and remains the default. Ray Reconstruction always runs first so it can use the original radiance and guides. The startup log prints the effective order and dimensions.
+
 Use `--nr-style 0|1|2`, `--nr-intensity`, `--nr-tone`, `--nr-structure` and `--nr-skin` (integer percentages), `--nr-auto-mask on|off` and `--nr-mask full|surfaces|opaque`. The optional `--nr-preset auto|a|b|c|d|e|f|g` requests a preset at creation. The presence of a key or successful creation does not establish that the DLL contains different weights for each hint. Offline transport references bypass all NVIDIA image transforms.
 
 [Bank.cmd](../Bank.cmd) opens the prepared Village on foot at the pond in 2560 × 1440 borderless fullscreen. It requests DLSS Quality and the Natural Neural Rendering profile. Prepare the Village again after changing the Blender assets. The bank test needs the optional runtime above. [Village.cmd](../Village.cmd) remains the normal entry point.

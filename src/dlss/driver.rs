@@ -115,7 +115,8 @@ pub struct Driver {
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 3],
+    pipes: [vk::Pipeline; 4],
+    neural_first: bool,
     ray: bool,
     neural: Option<neural::Pass>,
 }
@@ -216,7 +217,8 @@ impl Driver {
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
             layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 3],
+            pipes: [vk::Pipeline::null(); 4],
+            neural_first: profile.neural_first(),
             ray: profile.denoises(),
             neural,
         };
@@ -251,9 +253,10 @@ impl Driver {
                 this.allocate(format, [w, h])?;
             }
         }
+        let neural_extent = if this.neural_first { [w, h] } else { out };
         if this.neural.is_some() {
             for format in neural::FORMATS {
-                this.allocate(format, out)?;
+                this.allocate(format, neural_extent)?;
             }
         }
         this.pipelines(base, map_bias)?;
@@ -297,7 +300,7 @@ impl Driver {
         let nr = if r == 0
             && let Some(pass) = &mut this.neural
         {
-            pass.create(g.dev.handle(), cmd, out)
+            pass.create(g.dev.handle(), cmd, neural_extent)
         } else {
             0
         };
@@ -447,15 +450,28 @@ impl Driver {
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice()
                 },
-                if self.neural.is_some() {
+                if self.neural_first {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_display.spv")).as_slice()
+                } else if self.neural.is_some() {
                     include_bytes!(concat!(env!("OUT_DIR"), "/nr_output.spv")).as_slice()
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice()
                 },
-                include_bytes!(concat!(env!("OUT_DIR"), "/nr_input.spv")).as_slice(),
+                if self.neural_first {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_early.spv")).as_slice()
+                } else {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_input.spv")).as_slice()
+                },
+                include_bytes!(concat!(env!("OUT_DIR"), "/nr_merge.spv")).as_slice(),
             ]
             .into_iter()
-            .take(if self.neural.is_some() { 3 } else { 2 })
+            .take(if self.neural_first {
+                4
+            } else if self.neural.is_some() {
+                3
+            } else {
+                2
+            })
             .enumerate()
             {
                 let words = read_spv(&mut Cursor::new(code))?;
@@ -511,19 +527,43 @@ impl Driver {
         let image = |i: usize| self.images[i].0;
         let input = image(0);
         let (w, h) = (input.w, input.h);
-        q.barrier(
-            Stage::ALL_COMMANDS,
-            Stage::COMPUTE_SHADER,
-            Access::MEMORY_WRITE,
-            Access::SHADER_WRITE | Access::SHADER_READ,
-        );
+        let compute = || {
+            q.barrier(
+                Stage::ALL_COMMANDS,
+                Stage::COMPUTE_SHADER,
+                Access::MEMORY_WRITE,
+                Access::SHADER_READ | Access::SHADER_WRITE,
+            )
+        };
+        let ngx = || {
+            q.barrier(
+                Stage::COMPUTE_SHADER,
+                Stage::ALL_COMMANDS,
+                Access::SHADER_WRITE,
+                Access::MEMORY_READ | Access::MEMORY_WRITE,
+            )
+        };
+        let run_neural = |pass: &neural::Pass| -> Result<()> {
+            compute();
+            self.dispatch(q, f.set, 2, image(pass.offset));
+            ngx();
+            pass.evaluate(
+                self,
+                q.cmd,
+                f.reset,
+                neural.context("missing Neural Rendering controls")?,
+            )
+        };
+        compute();
         self.dispatch(q, f.set, 0, input);
-        q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::ALL_COMMANDS,
-            Access::SHADER_WRITE,
-            Access::MEMORY_READ | Access::MEMORY_WRITE,
-        );
+        if let Some(pass) = self.neural.as_ref().filter(|_| self.neural_first) {
+            run_neural(pass)?;
+            compute();
+            // Merge into the DLSS input. The path tracer's colour history,
+            // depth and motion stay intact for the next frame.
+            self.dispatch(q, f.set, 3, input);
+        }
+        ngx();
         let ray = (self.ray).then(|| [image(4), image(5), image(6), image(7)]);
         let args = Inputs {
             color: input,
@@ -543,27 +583,8 @@ impl Driver {
             result == 0,
             "DLSS reconstruction failed to evaluate ({result:#010x})"
         );
-        if let Some(pass) = &self.neural {
-            // Keep the neural history up to date on frames without capture, too.
-            q.barrier(
-                Stage::ALL_COMMANDS,
-                Stage::COMPUTE_SHADER,
-                Access::MEMORY_WRITE,
-                Access::SHADER_READ | Access::SHADER_WRITE,
-            );
-            self.dispatch(q, f.set, 2, image(3));
-            q.barrier(
-                Stage::COMPUTE_SHADER,
-                Stage::ALL_COMMANDS,
-                Access::SHADER_WRITE,
-                Access::MEMORY_READ | Access::MEMORY_WRITE,
-            );
-            pass.evaluate(
-                self,
-                q.cmd,
-                f.reset,
-                neural.context("missing Neural Rendering controls")?,
-            )?;
+        if let Some(pass) = self.neural.as_ref().filter(|_| !self.neural_first) {
+            run_neural(pass)?;
         }
         Ok(())
     }

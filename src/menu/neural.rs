@@ -35,6 +35,7 @@ pub enum Field {
 pub enum Edit {
     Enable,
     Automatic,
+    Order,
     UseLayers,
     Natural,
     Reset,
@@ -63,6 +64,13 @@ impl Editor {
         match edit {
             Enable => n.enabled = !n.enabled,
             Automatic => n.auto_mask = !n.auto_mask,
+            Order => {
+                use crate::nvidia::NeuralStage::{After, Before};
+                n.stage = match n.stage {
+                    Before => After,
+                    After => Before,
+                };
+            }
             UseLayers => n.layers.enabled = !n.layers.enabled,
             Natural => n.layers = Layers::NATURAL,
             Reset => {
@@ -276,6 +284,12 @@ impl Editor {
                     View::Beauty
                 };
                 step(buttons, 4, Field::View, v.label().into(), both);
+                use crate::nvidia::NeuralStage::{After, Before};
+                let stage = match n.stage {
+                    Before => "Before upscale",
+                    After => "After upscale",
+                };
+                row(buttons, 5, toggle(Edit::Order), "Processing order", stage);
             }
             Self::Layers => {
                 buttons.push(

@@ -1,0 +1,24 @@
+#version 460
+#extension GL_EXT_ray_query : require
+#include "frame.glsl"
+#include "legend.glsl"
+#include "display.glsl"
+#include "film.glsl"
+#include "finish.glsl"
+#include "layers.glsl"
+#include "nr_view.glsl"
+
+layout(set=1,binding=10,rgba8) readonly uniform image2D nrControl;
+
+void main() {
+    ivec2 p,size;
+    vec3 srgb;
+    if(!readFilm(p,size,srgb))return;
+    if(frame.mode.w==0u && layerView()!=0u){
+        vec2 pixel=(vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy;
+        ivec2 at=clamp(ivec2(floor(pixel+.5)),ivec2(0),ivec2(frame.film.xy)-1);
+        vec3 weights=imageLoad(nrControl,at).rgb;
+        srgb=diagnostic(p,size,layerView(),weights);
+    }
+    putDisplay(p,size,srgb);
+}
