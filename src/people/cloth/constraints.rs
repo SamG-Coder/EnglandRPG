@@ -22,6 +22,7 @@ impl Links {
         let [warp, weft, shear, bend] = match fabric {
             Fabric::Linen => [0.025, 0.04, 0.31, 3.5],
             Fabric::Wool => [0.053, 0.064, 0.44, 1.86],
+            Fabric::Leather => [0.012, 0.015, 0.19, 0.55],
         };
         let mut shared = BTreeMap::new();
         let mut add = |a: u16, b: u16, alpha| {

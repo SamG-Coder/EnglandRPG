@@ -11,6 +11,7 @@ use std::{fs::File, io::Read, path::Path};
 pub(crate) enum Fabric {
     Linen,
     Wool,
+    Leather,
 }
 
 #[repr(C)]

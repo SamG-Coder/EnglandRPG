@@ -42,3 +42,37 @@ class Fit(unittest.TestCase):
         np.testing.assert_array_equal(weave.data[4:, 3].reshape(7, 2)[[0, 1, -2, -1]], 0.0)
         self.assertGreater(weave.data[:, 3].max(), 0.0)
         np.testing.assert_allclose(weave.data[4:, 4:7], np.tile([0.0, -1.0, 0.0], (14, 1)))
+
+
+class Leather(unittest.TestCase):
+    def test_open_quarter_unrolls_without_mirroring_the_grain(self):
+        from wardrobe.chart import check_chart, unroll
+        from wardrobe.panels import refine_grid
+
+        a, h = np.meshgrid(np.linspace(0.0, 6.15, 49), np.linspace(0.0, 110.0, 17))
+        g = np.stack((45.0 * np.sin(a), 45.0 * np.cos(a), h), axis=-1)
+        uv = unroll(g)
+        check_chart(refine_grid(uv, 3))
+        for axis in (0, 1):
+            edges = np.linalg.norm(np.diff(g, axis=axis), axis=-1)
+            chart = np.linalg.norm(np.diff(uv, axis=axis), axis=-1)
+            np.testing.assert_allclose(chart, edges, atol=1.0e-6)
+        with self.assertRaises(ValueError):
+            check_chart(uv[::-1])
+        with self.assertRaises(ValueError):
+            unroll(g * 0.0)
+
+    def test_perforations_are_open_not_painted_dots(self):
+        from wardrobe import boot, last
+
+        # Full set of holes in the two edges of a synthetic flat facing.
+        size = boot.N
+        x, y = np.meshgrid(np.arange(48), np.arange(1 + last.ROWS * size))
+        g = np.stack((x, y, 0.0 * x), axis=-1)
+        t, rims = boot.perforate(g, size, False)
+        self.assertEqual(len(rims), 2 * len(last.HOLES))
+        for row, col, centre in rims:
+            ring = g[row, col]
+            np.testing.assert_allclose(ring[0], ring[-1])
+            np.testing.assert_allclose(np.linalg.norm(ring - centre, axis=1), 1.99)
+            self.assertFalse(np.any(t == int(centre[1] * g.shape[1] + centre[0])))

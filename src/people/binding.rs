@@ -101,11 +101,12 @@ pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
         return Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below);
     }
 
-    if z < 0.054 {
-        return Weights::pair(k + FOOT, k + TOE, ramp(0.116, 0.154, -p.y));
-    }
     if z < 0.189 {
-        return Weights::pair(k + FOOT, k + SHIN, ramp(0.060, 0.126, z));
+        // The angled instep and laced quarters share a continuous field
+        // from the toe break up to the shin, including the ankle folds.
+        let toe = ramp(0.116, 0.154, -p.y);
+        let ankle = ramp(0.031, 0.163, z) * (1. - ramp(0.074, 0.138, -p.y));
+        return Weights::blend(k + FOOT, k + TOE, k + SHIN, toe, ankle * (1. - toe));
     }
     let knee = z - 0.414 * h;
     let hip = z - 0.696 * h;

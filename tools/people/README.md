@@ -97,3 +97,19 @@ With the local neural feature enabled, open **Options → Upscaler → Neural re
 For a diagnostic run use `--nr-view layers` to see the assignments. With `--nr-view samples --nr-layer wool=97,33,94,4 --nr-layer linen=100,28,100,2`, orange means four paths and green means two paths. These are diagnostic overrides. Normal clothing uses the automatic path budget.
 
 The optional `swatch` field names a local material file without its extension. Several pieces can share the same swatch. The loader keeps one copy in the resident map budget, regardless of how many pieces use it. A piece with its own `surface` still loads the map named after its mesh.
+
+
+## Side-laced boots
+
+```powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/boots --walk --wear hose boots
+./tools/people/review.ps1 out/people/boots/resident.json -Neural
+```
+
+Use SciPy for the boot pattern solver and the chart tests (tested with 1.18.1). Each boot occupies its own slot. Fit the pair together to recompute the height and foot roll of the walk. Omitting `hose` measures the last against the feet alone.
+
+The [London Museum boot dated 1330–50](https://www.londonmuseum.org.uk/collections/v/object-142701/boot/) informs the inner opening and the separate ankle extension. Compare the [York finds](https://www.collections.yorkarchaeologicaltrust.co.uk/files/original/74505/GB2837-PUB-AY-17-16_Leather-and-leatherworking-in-Anglo-Scandinavian-and-Medieval-York_Q-Mould-Ian-Carlisle-and-E-Cameron.pdf#page=159). The dye, number of holes, lace path, knot, measurements and wear are reconstructions. The laces of the London example have not survived.
+
+* `wardrobe/last.py` builds sections over the toes, sole, instep and hose. `boot.py` turns the edge into the sole and cuts actual holes through the leather. Laces share the simulation with the upper. The sole follows the articulated foot and toe. The upper has a tighter limit over the instep.
+* `wardrobe/chart.py` unrolls the two sections independently at their stitched join. A conformal solve followed by local rotations preserves grain scale on the curved surface. Check the refined chart for foldovers before writing it. Both feet use the same calfskin swatch with separate wear in rest space.
+* The manifest stores the fitted sole height and two initial roll corrections. Older barefoot walks retain their previous defaults. Regenerate the step plan with the fitted soles whenever footwear changes.

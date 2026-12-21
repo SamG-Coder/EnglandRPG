@@ -58,8 +58,13 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
         if pose is None:
             raise ValueError("A walk requires a fitted stance")
         planted = village(pose.apply(fitted_skin)[:, :3]).astype(float)
-        dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear)
-        resident["motion"] = schedule(scene, origin, yaw, planted, delta)
+        footwear = dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear)
+        sole_z = -0.011
+        if footwear is not None:
+            planted, sole_z = footwear
+            origin, gaps = contact(scene, planted, centre, yaw)
+            resident["origin"] = origin
+        resident["motion"] = schedule(scene, origin, yaw, planted, delta, sole_z=sole_z)
         review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
     (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")

@@ -296,6 +296,7 @@ impl Outfit {
                 part.layer = Some(match item.fabric {
                     Some(cloth::Fabric::Linen) => Layer::Linen,
                     Some(cloth::Fabric::Wool) => Layer::Wool,
+                    Some(cloth::Fabric::Leather) => Layer::Leather,
                     None => section.layer,
                 });
                 if let Some(a) = &mut actor {

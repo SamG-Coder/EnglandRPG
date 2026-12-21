@@ -48,7 +48,7 @@ def support(ground, origin, rot, sole, pivot, forward):
     return step, matrix, float(np.ptp(gap[ids]))
 
 
-def roll_support(ground, origin, rot, sole, shift, matrix, sign, land):
+def roll_support(ground, origin, rot, sole, shift, matrix, sign, land, sole_z=-0.011, push=0.37):
     """A real heel curves around its contact. Precompute vertical clearance
     while rocking through that arc. The toe pad stays down during push off.
     """
@@ -57,8 +57,8 @@ def roll_support(ground, origin, rot, sole, shift, matrix, sign, land):
     weight = weight**2 * (3 - 2 * weight)
 
     def roll(heel):
-        local = np.array([0.087 * sign, 0.055 if heel else -0.135, -0.011])
-        limit = -land if heel else 0.37
+        local = np.array([0.087 * sign, 0.055 if heel else -0.135, sole_z])
+        limit = -land if heel else push
         corrections = []
         for t in (0.25, 0.50, 0.75, 1.0):
             p = (sole - local) @ rotation(t * limit, 0.0).T + local
@@ -72,17 +72,34 @@ def roll_support(ground, origin, rot, sole, shift, matrix, sign, land):
     return dict(heel=roll(True), push=roll(False))
 
 
-def schedule(scene, origin, yaw, skin, delta, steps=6, stride=0.52, interval=0.54):
+def schedule(
+    scene, origin, yaw, skin, delta, steps=6, stride=0.52, interval=0.54, *, sole_z=-0.011
+):
     origin = np.array(origin)
     rot = np.array([[math.cos(yaw), math.sin(yaw)], [-math.sin(yaw), math.cos(yaw)]])
     ground = terrain(scene, origin[:2], steps * stride + 0.48)
     order = []
+    start_roll = []
     for j in range(1, steps + 2):
         leg = (j - 1) % 2
         sign = 2 * leg - 1
         foot = skin[(skin[:, 0] * sign > 0.015) & (skin[:, 2] < 0.024)]
         if len(foot) < 30:
             raise ValueError("Missing planted foot")
+        if j <= 2:
+            initial = roll_support(
+                ground,
+                origin,
+                rot,
+                foot,
+                np.zeros(3),
+                np.eye(3),
+                sign,
+                0.0,
+                sole_z,
+                0.15 if j == 1 else 0.37,
+            )
+            start_roll.append(initial["push"])
         target = min(j, steps) * stride
         # A narrower base during locomotion. Settle back into the original
         # width when the trailing foot catches up at the end of the walk.
@@ -112,7 +129,8 @@ def schedule(scene, origin, yaw, skin, delta, steps=6, stride=0.52, interval=0.5
                     orient,
                     sign,
                     0.093 if j == steps + 1 else 0.18,
+                    sole_z,
                 ),
             )
         )
-    return dict(stature=delta, steps=order)
+    return dict(stature=delta, steps=order, sole_z=sole_z, initial_push=start_roll)

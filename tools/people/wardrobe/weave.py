@@ -96,8 +96,18 @@ class Weave:
         from mesh import unit
 
         path = np.asarray(path)
-        across = unit(np.cross(np.gradient(path, axis=0), outward))
-        normal = unit(np.cross(across, np.gradient(path, axis=0)))
+        tangent = unit(np.gradient(path, axis=0))
+        width = np.cross(tangent, outward)
+        # A lace entering a hole points directly through the hide. Carry
+        # the strip orientation into the hole from the exposed span.
+        length = np.linalg.norm(width, axis=1)
+        valid = np.flatnonzero(length > 1.0e-5)
+        if not len(valid):
+            raise ValueError("No exposed span on lace")
+        for k in np.flatnonzero(length <= 1.0e-5):
+            width[k] = width[valid[np.abs(valid - k).argmin()]]
+        across = unit(width)
+        normal = unit(np.cross(across, tangent))
         strip = path[:, None, :] + np.array([-radius, radius])[None, :, None] * across[:, None, :]
         nodes = len(self.data) + np.arange(len(path) * 2).reshape(-1, 2)
         stroke = np.full(len(path), travel)

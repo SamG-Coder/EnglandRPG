@@ -33,6 +33,10 @@ impl Contact {
 pub(crate) struct Walk {
     pub stature: f32,
     steps: Vec<Contact>,
+    #[serde(default = "bare_foot")]
+    sole_z: f32,
+    #[serde(default)]
+    initial_push: [[f32; 4]; 2],
     #[serde(skip)]
     pub(super) support: std::sync::OnceLock<super::skeleton::Height>,
 }
@@ -59,11 +63,8 @@ fn rock(base: Rigid, pivot: Vec3, angle: f32, curve: &[f32; 4], t: f32) -> Rigid
     foot
 }
 
-fn heel(leg: usize) -> Vec3 {
-    Vec3::new(0.087 * side(leg), 0.055, -0.011)
-}
-fn ball(leg: usize) -> Vec3 {
-    Vec3::new(0.087 * side(leg), -0.135, -0.011)
+fn bare_foot() -> f32 {
+    -0.011
 }
 
 impl Walk {
@@ -71,6 +72,8 @@ impl Walk {
         ensure!(
             self.stature.is_finite()
                 && self.stature.abs() <= 0.18
+                && (-0.05..=0.).contains(&self.sole_z)
+                && self.initial_push.iter().flatten().all(|v| v.abs() <= 0.04)
                 && (2..=80).contains(&self.steps.len()),
             "invalid walking plan"
         );
@@ -114,6 +117,8 @@ impl Walk {
     }
 
     pub(super) fn contact(&self, leg: usize, now: f32) -> Sole {
+        let heel = Vec3::new(0.087 * side(leg), 0.055, self.sole_z);
+        let ball = Vec3::new(0.087 * side(leg), -0.135, self.sole_z);
         let mut floor = Rigid::ID;
         let mut last = f32::NEG_INFINITY;
         let mut support = None;
@@ -134,19 +139,19 @@ impl Walk {
             0.37
         };
         let touchdown = if last == self.end() { 0.093 } else { 0.18 };
-        let push = support.map_or(&[0.; 4], |s| &s.push);
+        let push = support.map_or(&self.initial_push[leg], |s| &s.push);
         if let Some(target) = next
             && now > lift
         {
             let u = ((now - lift) / SWING).clamp(0., 1.);
             let transfer = ramp(0., 1., u);
-            let from = rock(floor, ball(leg), lead, push, 1.);
+            let from = rock(floor, ball, lead, push, 1.);
             let end = if target.time == self.end() {
                 0.093
             } else {
                 0.18
             };
-            let to = rock(target.pose(), heel(leg), -end, &target.heel, 1.);
+            let to = rock(target.pose(), heel, -end, &target.heel, 1.);
             let arch = (PI * u).sin().powi(2);
             let mut p = from.offset.lerp(to.offset, transfer);
             p.z += 0.065 * arch;
@@ -158,11 +163,11 @@ impl Walk {
                 offset: p,
             }
             .child(
-                ball(leg),
+                ball,
                 Quat::from_rotation_x(0.085 * (2. * PI * u).sin() * arch),
             );
             let toe = foot.child(
-                ball(leg),
+                ball,
                 Quat::from_rotation_x(-lead * (1. - ramp(0., 0.48, u))),
             );
             return Sole { foot, toe };
@@ -170,7 +175,7 @@ impl Walk {
         if now < last + LAND {
             let foot = rock(
                 floor,
-                heel(leg),
+                heel,
                 -touchdown,
                 &support.unwrap().heel,
                 1. - ramp(last, last + LAND, now),
@@ -182,15 +187,11 @@ impl Walk {
         } else {
             0.
         };
-        let foot = rock(floor, ball(leg), lead, push, t);
+        let foot = rock(floor, ball, lead, push, t);
         let toe = Rigid {
             offset: floor.offset
                 + Vec3::Z
-                    * (foot.offset.z
-                        - floor
-                            .child(ball(leg), Quat::from_rotation_x(lead * t))
-                            .offset
-                            .z),
+                    * (foot.offset.z - floor.child(ball, Quat::from_rotation_x(lead * t)).offset.z),
             ..floor
         };
         Sole { foot, toe }
