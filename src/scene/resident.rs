@@ -24,7 +24,7 @@ const VERTICES: usize = 7_500_000;
 const TRIANGLES: usize = 13_000_000;
 // One 8 MP exterior plus 2 MP shared by separate garments.
 // Budget for V01's three planes, aligned headers and the filtered chains.
-const TEXELS: usize = 1024 * 10240;
+const TEXELS: usize = 1024 * 12288;
 pub(super) const MATERIAL_WORDS: usize = TEXELS * 4 + 4096;
 const LOCAL_MAP: f32 = -3.;
 const _: () = assert!((crate::site::VERTEX_BUDGET + VERTICES) * size_of::<Vertex>() < 1 << 31);

@@ -3,6 +3,7 @@
 import numpy as np
 from mesh import unit
 
+from .chart import Sheet, relax
 from .panels import refine_grid, triangles
 from .seams import running
 from .textile import cloth
@@ -27,6 +28,18 @@ def surface(points, normal, colour, reverse, st=None):
     )
 
 
+def sheets(points, normal, colour, reverse, cut, chart):
+    """One grid, panel by panel. A vertex repeats only where the grain breaks."""
+    grid = np.arange(np.prod(points.shape[:2])).reshape(points.shape[:2])
+    colour = np.broadcast_to(colour, points.shape)
+    for cells, st in cut:
+        faces = triangles(grid, reverse).reshape(*cells.shape, 2, 3)[cells]
+        used, faces = np.unique(faces.reshape(-1, 3), return_inverse=True)
+        parts = (points, normal, colour, st, chart)
+        p, n, tint, grain, sewn = (v.reshape(-1, v.shape[-1])[used] for v in parts)
+        yield cloth(p, n, tint, faces.reshape(-1, 3), grain), sewn
+
+
 def turn(p, n, chart, dye, reverse, thickness=1.6, ends=(0, -1), *, grain=None):
     for row in ends:
         sign = 1 if row == 0 else -1
@@ -37,21 +50,30 @@ def turn(p, n, chart, dye, reverse, thickness=1.6, ends=(0, -1), *, grain=None):
         flip = reverse != (row == 0)
         normals = normal_at(g, flip)
         tint = np.asarray(dye) * np.array([0.82, 0.78, 0.65, 0.51, 0.48, 0.38])[:, None, None]
-        st = None
-        if grain is not None:
-            # Carry the grain around the return by its actual arc length.
-            step = grain[row + sign] - grain[row]
-            scale = np.linalg.norm(p[row + sign] - edge, axis=-1, keepdims=True)
-            ds = np.linalg.norm(np.diff(g, axis=0), axis=-1, keepdims=True)
-            travel = np.cumsum(np.insert(ds, 0, 0.0, axis=0), axis=0)
-            st = grain[row] - step * travel / np.maximum(scale, 1.0e-5)
-        yield surface(g, normals, tint, flip, st), np.broadcast_to(chart[row], (*g.shape[:2], 2))
+        sewn = np.broadcast_to(chart[row], (*g.shape[:2], 2))
+        if grain is None:
+            yield surface(g, normals, tint, flip), sewn
+            continue
+        # Carry the grain around the return by its actual arc length.
+        scale = np.linalg.norm(p[row + sign] - edge, axis=-1, keepdims=True)
+        ds = np.linalg.norm(np.diff(g, axis=0), axis=-1, keepdims=True)
+        travel = np.cumsum(np.insert(ds, 0, 0.0, axis=0), axis=0) / np.maximum(scale, 1.0e-5)
+
+        def around(st, row=row, sign=sign, travel=travel):
+            return st[row] - (st[row + sign] - st[row]) * travel
+
+        if isinstance(grain, np.ndarray):
+            yield surface(g, normals, tint, flip, around(grain)), sewn
+            continue
+        shape = (len(g) - 1, g.shape[1] - 1)
+        strips = [Sheet(np.broadcast_to(s.cells[row], shape), around(s.uv)) for s in grain]
+        yield from sheets(g, normals, tint, flip, [s for s in strips if s.cells.any()], sewn)
 
 
 def closed_panel(piece, points, n, dye, *, seam=1, ends=(0, -1), thickness=1.6, seed=5):
     """One cylinder with stitch lines. The cut itself need not be cylindrical."""
     p = refine_grid(points[piece.nodes], n)
-    uv = refine_grid(piece.st, n)
+    uv = refine_grid(relax(points[piece.nodes], piece.st, piece.reverse), n)
     normal = normal_at(p, piece.reverse)
     chart = np.moveaxis(np.indices(p.shape[:2]), 0, -1)
     x, y = np.moveaxis(uv, -1, 0)
