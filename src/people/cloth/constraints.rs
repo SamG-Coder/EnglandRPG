@@ -21,6 +21,7 @@ impl Links {
         // solver timestep. Bend memory is softer than the bias diagonals.
         let [warp, weft, shear, bend] = match fabric {
             Fabric::Linen => [0.025, 0.04, 0.31, 3.5],
+            Fabric::Wool => [0.053, 0.064, 0.44, 1.86],
         };
         let mut shared = BTreeMap::new();
         let mut add = |a: u16, b: u16, alpha| {

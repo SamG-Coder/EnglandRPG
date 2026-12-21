@@ -112,9 +112,15 @@ pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
     if hip < 0.951 {
         // Share the bend over the full adductor, tapering to the centre
         // seam of the gusset. Short ramps here tear fine linen stitches.
-        let inner = 1. - (1. - ramp(0., 0.141, x)) * ramp(0.490, 0.690, hip);
-        let bend = inner * (1. - ramp(0.632, 0.941, hip));
-        let calf = 1. - ramp(0.421, 0.550, knee);
+        let u = (x / 0.191).min(1.);
+        let across = u * (1.5 - 0.5 * u * u);
+        let inner = 1. - (1. - across) * ramp(0.484, 0.677, hip);
+        let bend = inner * (1. - ramp(0.549, 0.934, hip));
+        // Behind the joint a short blend arc folds over itself in deep
+        // flexion. Spread the compression into both muscle bellies while
+        // keeping the leading patella and the tibial edge defined.
+        let hollow = 0.044 * ramp(0.002, 0.071, p.y);
+        let calf = 1. - ramp(0.421 - hollow, 0.550 + hollow, knee);
         return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
     }
     if hip < 1.064 {

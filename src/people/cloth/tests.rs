@@ -43,6 +43,23 @@ fn independent_items_keep_their_attachments() {
 }
 
 #[test]
+fn close_matching_panels_share_the_available_gap() {
+    let mut sim = rig();
+    let mut coat = swatch();
+    coat.fabric = Fabric::Wool;
+    for node in &mut coat.nodes {
+        node.point.y -= 0.012;
+    }
+    coat.nodes[0].outward = Vec3::Y;
+    sim.add(&coat, Region::Lower, &mut vec![]);
+    let first = &sim.garments[0].nodes;
+    assert_eq!(first[0].travel, 0.024);
+    assert!(first[1].travel > 0. && first[1].travel + coat.nodes[1].clearance < 0.012);
+    assert_eq!(first[6].travel, 0.);
+    assert_eq!(sim.garments[1].nodes[1].travel, 0.024);
+}
+
+#[test]
 fn cloth_is_repeatable_through_stops_and_frame_rates() {
     let mut slow = rig();
     let mut fast = rig();

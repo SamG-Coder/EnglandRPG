@@ -15,12 +15,12 @@ from mesh import write_item
 from rig.plant import Plant
 from rig.stance import Stance
 from rig.steps import schedule
-from wardrobe import braies
+from wardrobe import braies, dress
 
 from footing import contact
 
 
-def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
+def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
     with path.open("rb") as f:
         raw = f.read(16)
         if len(raw) != 16:
@@ -37,6 +37,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
         raise ValueError("Missing skin or fitted lining")
     if not math.isfinite(yaw) or not np.isfinite(centre).all():
         raise ValueError("Invalid position or yaw")
+    if wear and (not walk or len(liner) != braies.TOP + 5):
+        raise ValueError("A simulated wardrobe requires --walk and the short fitting")
     sole = village(skin)
     sole = sole[sole[:, 2] < sole[:, 2].min() + 0.025]
     origin, gaps = contact(scene, sole, centre, yaw)
@@ -56,6 +58,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
         if pose is None:
             raise ValueError("A walk requires a fitted stance")
         planted = village(pose.apply(fitted_skin)[:, :3]).astype(float)
+        dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear)
         resident["motion"] = schedule(scene, origin, yaw, planted, delta)
         review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
@@ -64,7 +67,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
     return resident, gaps
 
 
-def prepare(source, scene, dest, centre, yaw, bind=False, walk=False):
+def prepare(source, scene, dest, centre, yaw, bind=False, walk=False, wear=()):
     if dest.exists():
         raise FileExistsError(f"Choose a new directory. {dest} already exists")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +75,7 @@ def prepare(source, scene, dest, centre, yaw, bind=False, walk=False):
     with tempfile.TemporaryDirectory(prefix=".fitting-", dir=dest.parent) as tmp:
         folder = Path(tmp) / "prepared"
         folder.mkdir()
-        result = fit(source, scene, folder, centre, yaw, bind, walk)
+        result = fit(source, scene, folder, centre, yaw, bind, walk, wear)
         folder.rename(dest)
     return result
 
@@ -91,10 +94,24 @@ def main():
     pose.add_argument(
         "--bind", action="store_true", help="inspect the rest pose before hand and toe fitting"
     )
+    p.add_argument(
+        "--wear",
+        nargs="+",
+        choices=dress.CHOICES,
+        default=(),
+        help="additional fitted pieces, ordered from the body out",
+    )
     args = p.parse_args()
     try:
         resident, gaps = prepare(
-            args.source, args.scene, args.output, args.centre, args.yaw, args.bind, args.walk
+            args.source,
+            args.scene,
+            args.output,
+            args.centre,
+            args.yaw,
+            args.bind,
+            args.walk,
+            args.wear,
         )
     except (OSError, ValueError) as exc:
         p.error(str(exc))

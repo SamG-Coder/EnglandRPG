@@ -87,9 +87,46 @@ class Weave:
             self.attachments.append(np.tile(np.array([k, k, k, k, 0, 0], "<u2"), (len(v), 1)))
             yield layer, v, t
 
+    def lace(self, draw, path, outward, radius, travel=1.8):
+        """Simulate the length between two knots as a narrow strip.
+
+        Both endpoints stay on their mount. The wound plies share the
+        centre displacement so that turns cannot unzip under tension.
+        """
+        from mesh import unit
+
+        path = np.asarray(path)
+        across = unit(np.cross(np.gradient(path, axis=0), outward))
+        normal = unit(np.cross(across, np.gradient(path, axis=0)))
+        strip = path[:, None, :] + np.array([-radius, radius])[None, :, None] * across[:, None, :]
+        nodes = len(self.data) + np.arange(len(path) * 2).reshape(-1, 2)
+        stroke = np.full(len(path), travel)
+        # Lock the two stitches at each point. A sharp turn leaving an
+        # eyelet may be shorter than the free travel of a hanging ply.
+        stroke[[0, 1, -2, -1]] = 0.0
+        header = np.column_stack(
+            (
+                village(strip.reshape(-1, 3)) * 0.001,
+                np.repeat(stroke, 2) * 0.001,
+                np.repeat(village(normal), 2, axis=0),
+                np.repeat(stroke, 2) * 0.00022,
+            )
+        )
+        self.data = np.vstack([self.data, header])
+        self.cells = np.vstack([self.cells, quads(nodes)])
+        # Use closest segment rather than assuming equal stitch spacing.
+        edges = np.diff(village(path), axis=0)
+        delta = draw[1][:, None, :3] * 1000.0 - village(path)[:-1]
+        t = np.clip((delta * edges).sum(2) / np.sum(edges * edges, axis=1), 0.0, 1.0)
+        nearest = np.argmin(np.sum((delta - t[..., None] * edges) ** 2, axis=2), axis=1)
+        f = t[np.arange(len(nearest)), nearest]
+        grid = Grid(nodes, np.arange(len(nodes)), np.arange(2), False)
+        self.attachments.append(grid.coordinates(nearest + f, np.full_like(f, 0.5)))
+        return draw
+
     def write(self, path, count):
         mapping = np.concatenate(self.attachments)
-        if len(mapping) != count or not np.isfinite(self.data).all():
+        if len(mapping) != count or not np.isfinite(self.data).all() or len(self.data) > 65535:
             raise ValueError("Incomplete cloth attachment")
         with path.open("xb") as f:
             f.write(struct.pack("<4sIII", b"WVE1", len(self.data), len(self.cells), len(mapping)))

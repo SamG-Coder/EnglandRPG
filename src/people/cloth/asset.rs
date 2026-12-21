@@ -10,6 +10,7 @@ use std::{fs::File, io::Read, path::Path};
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Fabric {
     Linen,
+    Wool,
 }
 
 #[repr(C)]

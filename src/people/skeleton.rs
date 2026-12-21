@@ -246,7 +246,7 @@ impl Walk {
             j[k + CLAVICLE] = j[CHEST].child(axial(1.362 + 0.92 * h), yaw(-0.018 * swing));
             j[k + ARM] = j[k + CLAVICLE].child(
                 shoulder,
-                pitch(0.263 * cycle + 0.061 * amount) * roll(-s * (0.012 + 0.033 * amount)),
+                pitch(0.263 * cycle + 0.061 * amount) * roll(-s * (0.024 + 0.025 * amount)),
             );
             j[k + FOREARM] = j[k + ARM].child(elbow, pitch(0.114 * cycle - 0.175 * amount));
             j[k + HAND] = j[k + FOREARM].child(

@@ -69,6 +69,39 @@ fn normals(points: &[Vec3], cells: &[[u16; 4]], dest: &mut [Vec3]) {
 }
 
 impl Garment {
+    /// Reserve some of the free travel of this underlayer for the next
+    /// garment. Adjacent outward-facing patches can slide. A patch on the
+    /// far side of a limb or across a narrow inner seam cannot capture it.
+    fn cover(&mut self, by_height: &[Node]) {
+        const SEARCH: f32 = 0.035;
+        for (i, inner) in self.nodes.iter_mut().enumerate() {
+            if inner.travel <= 0.0015 {
+                continue;
+            }
+            let mut limit = inner.travel;
+            let start = by_height.partition_point(|v| v.point.z < inner.point.z - SEARCH);
+            let end = by_height.partition_point(|v| v.point.z <= inner.point.z + SEARCH);
+            for node in &by_height[start..end] {
+                let delta = node.point - inner.point;
+                let distance = delta.length_squared();
+                if distance > SEARCH * SEARCH || inner.outward.dot(node.outward) < 0.24 {
+                    continue;
+                }
+                let gap = delta.dot(node.outward);
+                if gap < -0.003 {
+                    continue;
+                }
+                let lateral = (distance - gap * gap).max(0.).sqrt();
+                let fade = super::ramp(0.018, 0.029, lateral);
+                let space = (0.39 * (gap - node.clearance - 0.003)).max(0.0013);
+                limit = limit.min(space + (inner.travel - space) * fade);
+            }
+            inner.travel = limit;
+            inner.clearance = inner.clearance.min(limit);
+            self.mass[i] = (limit / 0.009).min(1.);
+        }
+    }
+
     fn new(p: &Pattern, h: f32, region: Region) -> Self {
         let rest: Vec<_> = p.nodes.iter().map(|v| v.point).collect();
         let blank = vec![Vec3::ZERO; rest.len()];
@@ -194,6 +227,13 @@ impl Simulation {
 
     pub fn add(&mut self, p: &Pattern, region: Region, out: &mut Vec<Attachment>) {
         let base = self.next.len() as u16;
+        if !self.garments.is_empty() {
+            let mut by_height = p.nodes.clone();
+            by_height.sort_unstable_by(|a, b| a.point.z.total_cmp(&b.point.z));
+            for inner in &mut self.garments {
+                inner.cover(&by_height);
+            }
+        }
         self.garments
             .push(Garment::new(p, self.walk.stature, region));
         out.extend(p.attachments.iter().map(|a| Attachment {

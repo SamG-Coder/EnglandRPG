@@ -73,3 +73,19 @@ The short braies on a newly prepared walk include a `.cloth` file beside the mes
 `wardrobe/weave.py` registers a coarser shared grid to the sewn panel coordinates. The separate cuff returns and running stitches retain the same coordinates as the edge they follow. A tied accessory has a fixed fastening. The complete high-resolution textile is still present in ray queries.
 
 `src/people/cloth/` validates the node budget and attachment ranges. It solves stretch, shear and bending with a fixed 120 Hz extended position-based dynamics step, applies gravity, drag, rain drift and friction against the moving lining, then sends two adjacent steps to the render interpolation path. The solver constrains each node against its registered side of the fitted surface. This supports close-fitting garments with bounded travel. Loose layers need their own collision and clearance checks. A backwards seek or long discontinuity starts a bounded pre-roll. The response coefficients are tuned for this reconstruction without measured historical cloth samples.
+
+
+### Separate wool hose
+
+```powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/hose --walk --wear hose
+./tools/people/review.ps1 out/people/hose/resident.json -Side Left -Neural
+```
+
+Choose `hose-left` or `hose-right` for a single-leg fitting. Left is the wearer's left. Each entry has its own mesh, map and live cloth file. The current cut uses the short linen as its support. Fit against the same undergarment when changing the wearer. Changing a fabric name alone would leave the wrong cut.
+
+[Cadw's account of single-leg hose](https://cadw.gov.wales/sites/default/files/2019-05/Clothes.pdf#page=3) informs the individual pieces and their attachment to the breech girdle. The [medieval tailoring reconstruction](https://codex.siah.ac/uploads/short-url/6eY5Q0ZnzZcMlAD0ipJQyWellm.pdf#page=104) informs the bias cut. The ankle finish, precise point, brown shade and twill are fitting choices for this worker. No specific pair is attributed to a recorded resident.
+
+* `wardrobe/fit.py` slices the visible skin and underlying pieces in millimetres. `hose.py` shapes the rising top line, rear seam and cord fastenings. Turned edges and individual stitches share the main cloth coordinates. The swatch has its own normal and roughness response.
+* Fit from the inside out. On load, each new garment reserves clearance near corresponding outward-facing patches of an underlayer. This limits the free travel available to the underlayer only where it is covered. It does not perform general triangle self-collision. The two tie ends stay anchored and the free span can bend.
+* Check the deepest knee bends, the back and inside of each thigh, the two fastening points and the fingertips at the end of the step. `inspect_motion.py` checks the sampled intersections and reports the largest local edge stretch separately. Passing an overlap check does not imply zero local stretch.
