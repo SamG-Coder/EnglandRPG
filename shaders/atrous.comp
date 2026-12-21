@@ -6,6 +6,7 @@ layout(constant_id=0) const uint waveletLevel=0u;
 // Estimate the incident light of a rough trunk on a small depth-checked
 // neighbourhood. Resolve the colour of each footprint separately.
 vec3 worldRay(vec2 offset);
+#include "skin.glsl"
 vec3 barkFilter(uint i,Signal own) {
     float depth=guide[i].w;
     float spread=smoothstep(.0008,.0026,depth*2.*length(frame.right.xyz)/float(frame.film.x));
@@ -78,11 +79,16 @@ void storeSignal(uint i, Signal s, float age){
             if(frame.mode.w<=5u && reflection[i].z!=BELOW_PANEL)
                 result+=directBase(i)*s.direct.x;
             vec3 bounced=(frame.mode.w<5u||frame.mode.w==6u)?demod(i)*s.diffuse.rgb:vec3(0.);
+            if(materialLayer(objects[objectNumber(hitInfo[i].z)-1u].flags)==SKIN_LAYER)
+                diffuseSkin(i,result,bounced);
             result+=bounced;
             if(frame.view.z>0.)pong[i].specular=vec4(bounced,reflection[i].z==BELOW_PANEL?-1.:0.);
             if(frame.mode.w<5u||frame.mode.w==7u) {
-                result+=s.specular.rgb;
-                if((hitInfo[i].z&GLASS)!=0u)result+=uintBitsToFloat(reflection[i].xyz);
+                if((hitInfo[i].z&GLASS)!=0u) {
+                    uvec4 optical=reflection[i];
+                    vec3 base=optical.w==0u?vec3(1.):unpackUnorm4x8(optical.w).rgb;
+                    result+=s.specular.rgb*base+uintBitsToFloat(optical.xyz);
+                } else result+=s.specular.rgb;
             }
         }
         uint tag=hitInfo[i].z;
@@ -227,7 +233,7 @@ void main() {
     float exposure=room && frame.climate.z>.5?frame.view.x*max(.025,luma(albedo[i].rgb)):0.;
     float stable=smoothstep(1.,6.,age);
     float rangeScale=1./max(.0015,pitch*(1.6+.5*stepSize));
-    uint footprint=reflection[i].w;
+    uint footprint=glass?0u:reflection[i].w;
     bool meadow=(objects[objectNumber(key.z)-1u].flags.y&0xc0000000u)==0xc0000000u;
     float spreadLeaf=leaf && waveletLevel>0u?smoothstep(.003,.009,pitch):
                      (meadow?.96*(1.-smoothstep(4.,20.,age)):0.);
@@ -241,7 +247,7 @@ void main() {
         uint j=indexOf(uvec2(p));
         if(hitInfo[j].z!=key.z)continue;
         bool crossBand=glass && glossy[j].w!=glossy[i].w;
-        if(crossBand && (rim==0. || waveletLevel>0u))continue;
+        if(crossBand && (rim==0. || waveletLevel>0u || reflection[i].w!=0u || reflection[j].w!=0u))continue;
         vec4 q=guide[j];
         // Thin blades may have very little local support. On distant
         // leaves widen only the demodulated indirect diffuse estimate.

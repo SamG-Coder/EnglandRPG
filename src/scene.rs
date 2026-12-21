@@ -9,6 +9,7 @@ pub(crate) mod ground_mips;
 mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
+mod resident;
 mod section;
 mod surface_mips;
 pub(crate) mod surface_table;
@@ -253,32 +254,45 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None)
+        Self::load_geometry(path, mesh_merge::Input::Original, None, None)
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None)
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, None)
     }
 
-    pub fn load_planted(path: &Path, pages: Option<&Path>, plants: &Path) -> Result<Self> {
+    pub fn load_for_view(
+        path: &Path,
+        pages: Option<&Path>,
+        plants: Option<&Path>,
+        resident: Option<&Path>,
+    ) -> Result<Self> {
+        if plants.is_none() && resident.is_none() {
+            return match pages {
+                None => Self::load(path),
+                Some(dir) => Self::load_streamed(path, dir),
+            };
+        }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, Some(plants))
+        Self::load_geometry(path, input, plants, resident)
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None).map(drop)
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, None).map(drop)
     }
 
     fn load_geometry(
         path: &Path,
         input: mesh_merge::Input<'_>,
         plants: Option<&Path>,
+        resident: Option<&Path>,
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
+            ensure!(resident.is_none(), "resident requires a site");
             ensure!(plants.is_none(), "additional plantings require a site");
             ensure!(
                 matches!(input, mesh_merge::Input::Original),
@@ -314,7 +328,13 @@ impl Scene {
             .then(|| map_source(&path.with_extension("maps")))
             .transpose()?;
         let words = materials.as_ref().map_or(0, |(_, n)| *n);
-        let capacity = Capacity::planned(&desc, &path, words)?;
+        let mut capacity = Capacity::planned(&desc, &path, words)?;
+        let actor = resident
+            .map(|file| {
+                ensure!(desc.site.is_some(), "resident requires a site");
+                resident::Outfit::open(file, &mut capacity)
+            })
+            .transpose()?;
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
         } else {
@@ -401,6 +421,9 @@ impl Scene {
         if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
+        }
+        if let Some(actor) = actor {
+            actor.append(&mut scene)?;
         }
         scene.validate()?;
         Ok(scene)

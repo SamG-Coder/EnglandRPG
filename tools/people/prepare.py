@@ -1,0 +1,96 @@
+"""Fit a verified HumanGenProc exterior for a Village character review."""
+
+import argparse
+import json
+import math
+import shutil
+import struct
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import review
+from exterior import SKIN, detail_map, exterior, read, village
+from mesh import write_item
+from rig.plant import Plant
+from rig.stance import Stance
+from wardrobe import braies
+
+from footing import contact
+
+
+def fit(path, scene, folder, centre, yaw, bind=False):
+    with path.open("rb") as f:
+        raw = f.read(16)
+        if len(raw) != 16:
+            raise ValueError("Missing HGE2 header")
+        _, seed, _, delta = struct.unpack("<4sIIf", raw)
+    skin = liner = None
+    for layer, v, t in read(path):
+        if layer == SKIN:
+            skin = v[np.unique(t), :3]
+        if layer == 0:
+            liner = v
+    if skin is None or liner is None:
+        raise ValueError("Missing skin or fitted lining")
+    if not math.isfinite(yaw) or not np.isfinite(centre).all():
+        raise ValueError("Invalid position or yaw")
+    sole = village(skin)
+    sole = sole[sole[:, 2] < sole[:, 2].min() + 0.025]
+    origin, gaps = contact(scene, sole, centre, yaw)
+    ground = Plant.solve(scene, origin, yaw, skin)
+    pose = None if bind else Stance(delta * 1000.0, support=ground)
+    # Prepare the short garment directly on the opaque lining. The longer
+    # Studio cover remains available as a separate, protected fitting mode.
+    name = f"english-{seed}"
+    body = write_item(folder, "body", name, exterior(path, stance=pose))
+    detail_map(path, folder / (name + ".maps"))
+    body["surface"] = True
+    items = [body]
+    if len(liner) == braies.TOP + 5:
+        items.append(braies.make(folder, liner))
+    resident = dict(version=1, origin=origin, yaw=yaw, items=items)
+    review.write(folder, resident, delta)
+    (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")
+    shutil.copyfile(Path(__file__).with_name("MODEL-CREDIT.txt"), folder / "MODEL-CREDIT.txt")
+    return resident, gaps
+
+
+def prepare(source, scene, dest, centre, yaw, bind=False):
+    if dest.exists():
+        raise FileExistsError(f"Choose a new directory. {dest} already exists")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Do not replace the working character on export or fit failure.
+    with tempfile.TemporaryDirectory(prefix=".fitting-", dir=dest.parent) as tmp:
+        folder = Path(tmp) / "prepared"
+        folder.mkdir()
+        result = fit(source, scene, folder, centre, yaw, bind)
+        folder.rename(dest)
+    return result
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source", type=Path, help="covered Full HGE2 rest export")
+    p.add_argument("output", type=Path, help="new fitting directory")
+    p.add_argument("--scene", type=Path, default=Path("out/holding/village.json"))
+    p.add_argument("--centre", nargs=2, metavar=("X", "Y"), type=float, default=(2.55, 10.9))
+    p.add_argument("--yaw", type=float, default=1.16, help="world heading in radians")
+    p.add_argument(
+        "--bind", action="store_true", help="inspect the rest pose before hand and toe fitting"
+    )
+    args = p.parse_args()
+    try:
+        resident, gaps = prepare(
+            args.source, args.scene, args.output, args.centre, args.yaw, args.bind
+        )
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
+    print(args.output / "resident.json")
+    for item in resident["items"]:
+        print(f"{item['slot']}  {item['vertices']:,} vertices  {item['triangles']:,} triangles")
+    print("Heel and forefoot gaps before toe fitting in mm", (gaps * 1e3).round(2).tolist())
+
+
+if __name__ == "__main__":
+    main()

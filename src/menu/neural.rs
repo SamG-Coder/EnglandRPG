@@ -1,5 +1,5 @@
 //! Neural controls share the display settings transaction. The draft contains
-//! both the global model configuration and the sixteen layer mixes.
+//! both the global model configuration and the individual layer mixes.
 use super::{Action, Button, Kind, Page, Rect, on};
 use crate::nvidia::{
     Mask, Neural,
@@ -301,7 +301,7 @@ impl Editor {
                     } else {
                         format!("{}%", mix.intensity)
                     };
-                    let r = Rect(10 + 255 * (i % 2), 184 + 46 * (i / 2), 245, 44);
+                    let r = Rect(10 + 255 * (i % 2), 184 + 37 * (i / 2), 245, 35);
                     buttons.push(
                         Button::new(
                             open(Self::Layer(layer)),

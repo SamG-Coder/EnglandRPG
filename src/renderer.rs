@@ -109,8 +109,8 @@ struct Frame {
     rooms: [[Vec4; 2]; crate::site::MAX_INTERIORS],
     sun_footprint: [Vec4; 3],
     material_layers: [UVec4; 32],
-    layer_controls: [UVec4; 4],
-    layer_colours: [UVec4; 4],
+    layer_controls: [UVec4; crate::nvidia::layers::GROUPS],
+    layer_colours: [UVec4; crate::nvidia::layers::GROUPS],
     storm: Vec4,
     fall: Vec4,
     listener: UVec4,
@@ -127,7 +127,8 @@ struct Transform {
 
 impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
-        // Bit zero of flags.w belongs to the motion guides.
+        // flags.w holds motion in bit 0, thermal class in bits 1..2 and
+        // the optional material override from bit 3. See frame.glsl.
         let moving = matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32;
         Self {
             current: p.placement,
@@ -136,7 +137,7 @@ impl Transform {
                 (p.kind == Kind::Foliage) as u32,
                 prefix,
                 (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
-                ((p.thermal as u32) << 1) | moving,
+                (p.layer.map_or(0, |layer| layer as u32) << 3) | ((p.thermal as u32) << 1) | moving,
             ),
         }
     }
@@ -1060,13 +1061,15 @@ impl Renderer {
             ),
             material_layers: self.material_layers.0,
             layer_controls: std::array::from_fn(|i| {
-                UVec4::from_array(std::array::from_fn(|j| layers.mix[4 * i + j].word()))
+                UVec4::from_array(std::array::from_fn(|j| {
+                    layers.mix.get(4 * i + j).map_or(0, |m| m.word())
+                }))
             }),
             layer_colours: std::array::from_fn(|i| {
                 UVec4::from_array(std::array::from_fn(|j| {
-                    layers.mix[4 * i + j]
-                        .colour
-                        .word(s.dlss.neural().map_or(0, |n| n.intensity))
+                    layers.mix.get(4 * i + j).map_or(0, |m| {
+                        m.colour.word(s.dlss.neural().map_or(0, |n| n.intensity))
+                    })
                 }))
             }),
             rooms,

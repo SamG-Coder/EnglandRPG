@@ -3,7 +3,9 @@
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
-pub const COUNT: usize = 16;
+const ORIGINAL: usize = 16;
+pub const COUNT: usize = 19;
+pub const GROUPS: usize = COUNT.div_ceil(4);
 
 // These indices are shared with shaders/layers.glsl.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +28,9 @@ pub enum Layer {
     Light,
     Bark,
     Water,
+    Skin,
+    Hair,
+    Eyes,
 }
 
 impl Layer {
@@ -46,6 +51,9 @@ impl Layer {
         Self::Light,
         Self::Bark,
         Self::Water,
+        Self::Skin,
+        Self::Hair,
+        Self::Eyes,
     ];
 
     pub fn name(self) -> &'static str {
@@ -66,6 +74,9 @@ impl Layer {
             Self::Light => "Light sources",
             Self::Bark => "Bark",
             Self::Water => "Water",
+            Self::Skin => "Skin",
+            Self::Hair => "Hair & beard",
+            Self::Eyes => "Eyes",
         }
     }
     pub fn scatters(self) -> bool {
@@ -210,7 +221,20 @@ impl Mix {
 pub struct Layers {
     pub enabled: bool,
     pub view: View,
+    #[serde(deserialize_with = "read_mix")]
     pub mix: [Mix; COUNT],
+}
+
+// Preserve every saved pre-resident mix. New surfaces inherit the
+// current Natural profile, just like newly introduced graphics fields.
+fn read_mix<'de, D: serde::Deserializer<'de>>(input: D) -> Result<[Mix; COUNT], D::Error> {
+    let saved = Vec::<Mix>::deserialize(input)?;
+    if !matches!(saved.len(), ORIGINAL | COUNT) {
+        return Err(serde::de::Error::custom("incomplete surface layer list"));
+    }
+    let mut mix = Layers::NATURAL.mix;
+    mix[..saved.len()].copy_from_slice(&saved);
+    Ok(mix)
 }
 
 impl Layers {
@@ -238,6 +262,9 @@ impl Layers {
         mix[Cloth as usize] = Mix::new(100, 28, 100, 0);
         mix[Ceramic as usize] = Mix::new(82, 25, 82, 0);
         mix[Glass as usize] = Mix::new(25, 10, 35, 0);
+        mix[Skin as usize] = Mix::new(91, 46, 84, 0);
+        mix[Hair as usize] = Mix::new(94, 53, 92, 0);
+        mix[Eyes as usize] = Mix::new(67, 31, 84, 2);
         mix[Light as usize] = Mix::new(0, 0, 0, 0);
         mix[Bark as usize] = Mix::new(85, 35, 90, 0).balance(2, 6, 0, 0);
         mix[Water as usize] = Mix::new(40, 8, 65, 0).balance(5, 10, -5, 5);
@@ -346,6 +373,20 @@ impl Adjust {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn old_surface_preferences_keep_their_edits() {
+        let mut saved = Layers::NATURAL;
+        saved.mix[Layer::Wood as usize].paths = 4;
+        let mut data = serde_json::to_value(saved).unwrap();
+        data["mix"].as_array_mut().unwrap().truncate(ORIGINAL);
+        assert_eq!(
+            serde_json::from_value::<Layers>(data.clone()).unwrap(),
+            saved
+        );
+        data["mix"].as_array_mut().unwrap().pop();
+        assert!(serde_json::from_value::<Layers>(data).is_err());
+    }
+
     #[test]
     fn layer_names_and_shader_words_are_stable() {
         for (i, l) in Layer::ALL.into_iter().enumerate() {

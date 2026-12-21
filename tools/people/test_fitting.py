@@ -1,0 +1,116 @@
+"""Small scalar and mesh contracts, without a model pack or NVIDIA runtime."""
+
+import json
+import math
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from exterior import HAIR, LOCAL_MAP, SKIN, mapped_skin, read, tubes
+from prepare import prepare
+from review import write
+from wardrobe.panels import Pattern, refine_grid
+from wardrobe.seams import running
+
+from footing import heights, patches
+
+
+class Import(unittest.TestCase):
+    def test_invalid_input_never_publishes_a_fitting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "bad.hge"
+            source.write_bytes(b"HGE2")
+            dest = root / "fitting"
+            with self.assertRaises(ValueError):
+                prepare(source, root / "scene.json", dest, (0.0, 0.0), 0.0)
+            self.assertFalse(dest.exists())
+            dest.mkdir()
+            with self.assertRaises(FileExistsError):
+                prepare(source, root / "scene.json", dest, (0.0, 0.0), 0.0)
+
+    def test_missing_layer_and_redacted_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "bad.hge"
+            for tag, layer, expected in [
+                (0, SKIN, "protected"),
+                (10, 0, "shell"),
+                (7, HAIR, "Truncated"),
+            ]:
+                v = np.zeros((3, 12), dtype="<f4")
+                v[:, 3] = tag
+                p.write_bytes(
+                    struct.pack("<4sIIf4I", b"HGE2", 42, 1, 0.0, layer, 3, 3, 0)
+                    + v.tobytes()
+                    + struct.pack("<3I", 0, 1, 2)
+                )
+                with self.assertRaisesRegex(ValueError, expected):
+                    list(read(p))
+
+    def test_map_seam_does_not_leak_into_plain_triangles(self):
+        uv = np.array([[0.1, 0.1], [0.2, 0.1], [0.1, 0.2], [-1.0, -1.0]])
+        points = np.zeros((4, 16))
+        points[:, 0] = np.arange(4)
+        points[:, 14] = -1
+        faces = np.array([[0, 1, 2], [1, 3, 2]])
+        v, t = mapped_skin(points, faces, uv)
+        np.testing.assert_equal(v[t, 0], faces)
+        np.testing.assert_equal(v[t, 14], [[LOCAL_MAP] * 3, [-1] * 3])
+
+    def test_separate_strand_does_not_reuse_previous_frame(self):
+        v = np.zeros((8, 12))
+        v[:, 1] = [0, 0, 0.02, 0.02, 0, 0, 0.02, 0.02]
+        v[4:, 0] = 0.1
+        v[:, 5] = 1
+        v[:, 7] = np.tile([0.00005, -0.00005], 4)
+        faces = np.array([[0, 1, 2], [2, 1, 3], [4, 5, 6], [6, 5, 7]])
+        a, t = tubes(v, faces)
+        self.assertEqual(t.shape, (12, 3))
+        np.testing.assert_allclose(a[:6, 4:7], a[6:, 4:7], atol=1.0e-6)
+        self.assertLess(t[:6].max(), 6)
+        self.assertGreaterEqual(t[6:].min(), 6)
+
+
+class Fitting(unittest.TestCase):
+    def test_terrain_must_support_all_points(self):
+        ground = np.array([[[0.0, 0.0, 1.0], [1.0, 0.0, 3.0], [0.0, 1.0, 4.0]]])
+        np.testing.assert_allclose(heights(ground, np.array([[0.5, 0.4], [0.0, 0.0]])), [3.2, 1.0])
+        with self.assertRaises(ValueError):
+            heights(ground, np.array([[0.7, 0.7]]))
+        sole = np.array([[x, y, 0.0] for x in (-0.1, 0.1) for y in (-0.11, 0.05)])
+        self.assertEqual([len(p) for p in patches(sole, math.pi / 2)], [1] * 4)
+
+    def test_paired_panel_boundaries_survive_subdivision(self):
+        a = np.array([[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]])
+        pattern = Pattern()
+        pattern.add(a, 1, 1)
+        pattern.add(a + np.array([1.0, 0.0, 0.0]), 1, 1)
+        pattern.sew()
+        self.assertEqual(len(pattern.base), 6)
+        left, right = [refine_grid(pattern.base[p.nodes], 3) for p in pattern.cloth]
+        np.testing.assert_equal(left[:, -1], right[:, 0])
+
+    def test_stitches_have_outward_normals(self):
+        p = np.array([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [21.0, 0.0, 0.0]])
+        _, v, t = running(p, np.tile([0.0, 1.0, 0.0], (len(p), 1)), [0.6, 0.5, 0.4])
+        a, b, c = v[t, :3].transpose(1, 0, 2)
+        n = v[t, 4:7].mean(1)
+        self.assertTrue(((np.cross(b - a, c - a) * n).sum(1) > 0).all())
+
+    def test_review_has_two_distinct_true_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, dict(origin=[1.0, 2.0, 3.0], yaw=0.0), 0.0, duration=3)
+            route = json.loads((root / "standing-route.json").read_text())
+            self.assertEqual([i for i, p in enumerate(route) if p["cut"]], [0, 3, 6, 9])
+            left, right = (np.subtract(route[i]["eye"], route[i]["aim"]) for i in (3, 9))
+            self.assertGreater(left[0], 0)
+            np.testing.assert_allclose(left, -right, atol=1.0e-6)
+            self.assertAlmostEqual(left[1], 0.0)
+            self.assertEqual((root / "standing-keys.txt").read_text(), "2,5,8,11")
+
+
+if __name__ == "__main__":
+    unittest.main()

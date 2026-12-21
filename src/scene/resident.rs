@@ -1,0 +1,245 @@
+//! An optional fitted exterior for Village lighting and wardrobe reviews.
+//! Append after planting so existing primitive and map addresses are stable.
+use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
+use crate::motion::{Kind, Part};
+use crate::nvidia::layers::Layer;
+use anyhow::{Context, Result, ensure};
+use bytemuck::Zeroable;
+use glam::{Quat, Vec3};
+use serde::Deserialize;
+use std::{collections::BTreeSet, fs::File, io::Read, path::Path};
+
+// A dense strand groom is outside the terrain and planting allocation. Keep
+// both combined slabs within the same signed 2 GiB storage-buffer range.
+const VERTICES: usize = 7_500_000;
+const TRIANGLES: usize = 13_000_000;
+// One 8 MP exterior plus 2 MP shared by separate garments.
+// Budget for V01's three planes, aligned headers and the filtered chains.
+const TEXELS: usize = 1024 * 10240;
+pub(super) const MATERIAL_WORDS: usize = TEXELS * 4 + 4096;
+const LOCAL_MAP: f32 = -3.;
+const _: () = assert!((crate::site::VERTEX_BUDGET + VERTICES) * size_of::<Vertex>() < 1 << 31);
+const _: () = assert!((crate::site::TRIANGLE_BUDGET + TRIANGLES) * 12 < 1 << 31);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    version: u32,
+    origin: [f32; 3],
+    yaw: f32,
+    items: Vec<Item>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Item {
+    slot: String,
+    asset: String,
+    vertices: usize,
+    triangles: usize,
+    #[serde(default)]
+    surface: bool,
+    sections: Vec<Section>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Section {
+    layer: Layer,
+    triangles: usize,
+}
+
+impl Item {
+    fn validate_sections(&self) -> Result<()> {
+        let mut left = self.triangles;
+        for s in &self.sections {
+            ensure!(
+                matches!(
+                    s.layer,
+                    Layer::Skin
+                        | Layer::Eyes
+                        | Layer::Hair
+                        | Layer::Cloth
+                        | Layer::Metal
+                        | Layer::Other
+                ) && (1..=left).contains(&s.triangles),
+                "invalid resident material section"
+            );
+            left -= s.triangles;
+        }
+        ensure!(left == 0, "incomplete resident material sections");
+        Ok(())
+    }
+}
+
+struct Asset {
+    item: Item,
+    mesh: File,
+    surface: Option<(File, usize)>,
+}
+
+pub(super) struct Outfit {
+    origin: Vec3,
+    rotation: Quat,
+    items: Vec<Asset>,
+}
+
+fn identifier(value: &str) -> bool {
+    (1..=64).contains(&value.len())
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+impl Outfit {
+    pub(super) fn open(path: &Path, capacity: &mut Capacity) -> Result<Self> {
+        let file = File::open(path).context("opening resident manifest")?;
+        ensure!(
+            file.metadata()?.len() <= 16384,
+            "resident manifest too large"
+        );
+        let m: Manifest = serde_json::from_reader(file)?;
+        let root = path.parent().context("resident directory")?;
+        let origin = Vec3::from(m.origin);
+        ensure!(
+            m.version == 1
+                && origin.is_finite()
+                && m.yaw.is_finite()
+                && (1..=32).contains(&m.items.len()),
+            "invalid resident manifest"
+        );
+        let mut items = Vec::with_capacity(m.items.len());
+        let mut slots = BTreeSet::new();
+        let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
+        for item in m.items {
+            ensure!(
+                identifier(&item.slot)
+                    && identifier(&item.asset)
+                    && slots.insert(item.slot.clone()),
+                "invalid or duplicate resident item"
+            );
+            ensure!(
+                (3..=VERTICES - vertices).contains(&item.vertices)
+                    && (1..=TRIANGLES - triangles).contains(&item.triangles),
+                "resident geometry exceeds budget"
+            );
+            item.validate_sections()?;
+            let asset = root.join(format!("{}.bin", item.asset));
+            let f = File::open(&asset).with_context(|| format!("opening {}", asset.display()))?;
+            let bytes = item.vertices * size_of::<Vertex>() + 12 * item.triangles;
+            ensure!(
+                f.metadata()?.len() == bytes as u64,
+                "wrong size for {}",
+                item.asset
+            );
+            vertices += item.vertices;
+            triangles += item.triangles;
+            let surface = if item.surface {
+                let (map, words) = map_source(&asset.with_extension("maps"))?;
+                ensure!((words - 2).is_multiple_of(3), "bad item surface size");
+                texels += (words - 2) / 3;
+                ensure!(texels <= TEXELS, "resident material budget exceeded");
+                capacity.map_words = capacity.map_words.next_multiple_of(16) + words;
+                Some((map, words))
+            } else {
+                None
+            };
+            items.push(Asset {
+                item,
+                mesh: f,
+                surface,
+            });
+        }
+        ensure!(slots.contains("body"), "missing protected body");
+        capacity.vertices += vertices;
+        capacity.indices += 3 * triangles;
+        Ok(Self {
+            origin,
+            rotation: Quat::from_rotation_z(m.yaw),
+            items,
+        })
+    }
+
+    pub(super) fn append(self, scene: &mut Scene) -> Result<()> {
+        for Asset {
+            item,
+            mut mesh,
+            surface,
+        } in self.items
+        {
+            let base = surface
+                .map(|(mut file, words)| -> Result<f32> {
+                    if scene.maps == [0] {
+                        scene.maps.clear();
+                    }
+                    let at = scene.maps.len().next_multiple_of(16);
+                    scene.maps.resize(at + words, 0);
+                    let record = &mut scene.maps[at..];
+                    file.read_exact(bytemuck::cast_slice_mut(record))?;
+                    ensure!(map_entries(record)?.len() == 1, "expected one item surface");
+                    map_address(at)
+                })
+                .transpose()?;
+            let start = scene.vertices.len();
+            let first = scene.indices.len();
+            scene
+                .vertices
+                .resize(start + item.vertices, Vertex::zeroed());
+            scene.indices.resize(first + 3 * item.triangles, 0);
+            let vertices = &mut scene.vertices[start..];
+            let indices = &mut scene.indices[first..];
+            mesh.read_exact(bytemuck::cast_slice_mut(vertices))?;
+            mesh.read_exact(bytemuck::cast_slice_mut(indices))?;
+            for v in vertices {
+                ensure!(
+                    v.position.is_finite()
+                        && v.normal.is_finite()
+                        && v.color.is_finite()
+                        && v.uv.is_finite()
+                        && v.color.w == 0.
+                        && matches!(v.uv.z, -1. | -2. | LOCAL_MAP),
+                    "invalid local resident vertex"
+                );
+                if v.uv.z == LOCAL_MAP {
+                    v.uv.z = base.context("item surface is missing")?;
+                }
+                let local = v.position.truncate();
+                ensure!(
+                    local.length_squared() < 16.,
+                    "invalid local resident position"
+                );
+                v.position = (self.origin + self.rotation * local).extend(v.position.w);
+                v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
+            }
+            for i in indices {
+                ensure!((*i as usize) < item.vertices, "resident index outside item");
+                *i += start as u32;
+            }
+            let mut at = first / 3;
+            for (index, section) in item.sections.into_iter().enumerate() {
+                let name = format!(
+                    "Resident | {} | {} | {index} {}",
+                    item.slot,
+                    item.asset,
+                    section.layer.name()
+                );
+                let mut part = Part::new(&name, at, section.triangles, Kind::Static);
+                part.layer = Some(section.layer);
+                scene.parts.push(part);
+                at += section.triangles;
+            }
+        }
+        if !scene.wind.is_empty() {
+            scene.wind.resize(scene.vertices.len(), 0);
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn only_simple_item_names_resolve_under_the_manifest() {
+    assert!(identifier("worker-01"));
+    for name in ["", "../wood", "a/b", "a\\b", "a:b", "con.", "A"] {
+        assert!(!identifier(name));
+    }
+}

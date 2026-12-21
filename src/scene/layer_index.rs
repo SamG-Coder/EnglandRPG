@@ -63,18 +63,18 @@ impl Index {
             let base = entry.address;
             let at = base as usize;
             ensure!(
-                base < (1 << 27) && records.contains(&at) && maps[at..at + 2] == entry.texels,
+                base < (1 << 27) - 1 && records.contains(&at) && maps[at..at + 2] == entry.texels,
                 "invalid surface layer record for {name}"
             );
             // Key zero terminates the probe. Packed index is a value, never
             // an address for a shader memory access. See layers.glsl.
-            let key = (base + 1) << 4;
+            let key = (base + 1) << 5;
             let start = ((base >> 4).wrapping_mul(0x9e37_79b9) >> 25) as usize;
             let slot = (0..8)
                 .map(|i| (start + i) & 127)
                 .find(|&i| {
                     let old = table.0[i / 4][i % 4];
-                    old == 0 || old & !15 == key
+                    old == 0 || old & !31 == key
                 })
                 .ok_or_else(|| anyhow::anyhow!("surface layer directory full"))?;
             let word = &mut table.0[slot / 4][slot % 4];
@@ -122,8 +122,8 @@ fn map_zero_and_collisions_have_distinct_entries() {
         )
     };
     let table = parse(5).unwrap();
-    assert_eq!(table.0[0].x, 16 | Layer::Plaster as u32);
-    assert_eq!(table.0[0].y, 96 | Layer::Cloth as u32);
+    assert_eq!(table.0[0].x, 32 | Layer::Plaster as u32);
+    assert_eq!(table.0[0].y, 192 | Layer::Cloth as u32);
     assert!(parse(0).is_err());
     assert!(parse(1).is_err());
 }

@@ -19,6 +19,7 @@ uvec4 rays;
 #define SHARED_SRGB
 #include "visibility.glsl"
 #include "material.glsl"
+#include "skin_light.glsl"
 #include "sheet.glsl"
 #define TRACE_LAYERS
 #include "layers.glsl"
@@ -251,12 +252,14 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 vec3 beam=(sampledUnderwaterSun && level==3u)?vec3(0.):weight*balance*solarDisc(o,d);
                 vec3 sky=weight*daylight(d)+beam;
                 if(level==1)visible+=luma((1.-share)*beam);
-                if(liveCamera && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=sky;
                 // The reflection branch of a split dielectric always
                 // samples this direction. Do not smear the current sky
                 // into a history of differently oriented wave facets.
-                if(!splitWater || level!=1u)highlight.rgb+=share*sky;
+                // Exclude exact glass connections per branch. A single
+                // reflected path must not erase its transmitted siblings.
+                bool resolved=splitWater?level==1u:liveCamera && pure && level>0 && level<=8;
+                if(!resolved)highlight.rgb+=share*sky;
             }
             if(level==0){
                 if(!liveCamera && frame.climate.y>0.)flame=fireSight(o,d,10000.);
@@ -322,9 +325,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 vec3 e=weight*(fill?frame.fillEmission.xyz:frame.emission.xyz)*balance;
                 // The glass preview integrates these delta connections
                 // separately. Leave the raw Monte Carlo estimate untouched.
-                if(liveCamera && pure && level>0 && level<=8)reflection[i].w=1u;
                 L+=e;
-                highlight.rgb+=share*e;
+                if(splitWater || !liveCamera || !pure || level==0 || level>8)
+                    highlight.rgb+=share*e;
                 if(level==1 && !fill)visible+=luma((1.-share)*e);
             }
             break;
@@ -334,7 +337,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // separate from the volume proposal. Composite the primary
         // surface after denoising, preserving the very thin fissures.
         if((level>0u || !liveCamera) && frame.climate.y>0.) {
-            uint kind=objects[h.objectID].flags.w>>1u;
+            uint kind=thermalKind(objects[h.objectID].flags);
             if(kind!=0u) {
                 vec3 hot=weight*emberHeat(pos,kind);
                 L+=hot;
@@ -345,8 +348,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             if(liveCamera && level==0u && layered())
                 branches=max(1u,control(dominantLayer(layerRecordNow))>>24u);
             if(level==0)share=vec3(1.);
-            float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:1.);
-            float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:1.);
+            float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:exteriorIOR(a));
+            float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:exteriorIOR(a));
             float eta=fromIOR/toIOR;
             bool transmitted;
             // The open reach has a single, visible interface. Following
@@ -539,6 +542,10 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // from indirect light. The matching BSDF hit is added above.
         if(!dualLights && level==0)visible=luma(max(L-highlight.rgb,vec3(0.)));
         // Preserve the sun's own chromaticity in the direct guide.
+        // Tissue changes the incident spectrum, so gather this in the
+        // RGB diffuse history after the scalar direct guide is recorded.
+        if(outdoors && level==0u && entering && materialLayer(objects[h.objectID].flags)==SKIN_LAYER)
+            L+=skinSun(h,s,o+h.t*d,sunDirection(xi));
         if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;
         vec2 u=random2();
@@ -633,9 +640,9 @@ void main(){
     }
     if(liveCamera) {
         if(layered()) {
-            uint layer=layerRecordNow&15u;
+            uint layer=layerRecordNow&31u;
             bool scatters=layer!=SKY_LAYER && layer!=LIGHT_LAYER;
-            layerHits[i]=layerRecordNow | ((scatters?branches:0u)<<28u);
+            layerHits[i]=layerRecordNow | ((scatters?branches:0u)<<29u);
         }
         sum/=float(branches);
         // The moving flame is composited at this instant after the

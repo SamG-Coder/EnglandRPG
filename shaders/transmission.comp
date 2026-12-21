@@ -26,12 +26,13 @@ void main() {
         return;
     }
     rays=uvec4(0);
-    uint key;
-    vec3 known=through(h,d,key);
+    float key;
+    uint pigment;
+    vec3 known=through(h,d,key,pigment);
     counts[i].z+=rays.x;
-    // Remove the MC observation of exactly this family before adding its
-    // deterministic value. A missed path contributes zero either way.
-    vec3 residual=first.w!=0u?vec3(0.):glossy[i].rgb;
-    glossy[i]=vec4(residual,float(key));
-    reflection[i]=uvec4(floatBitsToUint(known),0u);
+    // trace.comp has already excluded deterministic connections from
+    // each noisy observation. Restore this same pigment after filtering.
+    vec3 base=pigment==0u?vec3(1.):unpackUnorm4x8(pigment).rgb;
+    glossy[i]=vec4(glossy[i].rgb/base,key);
+    reflection[i]=uvec4(floatBitsToUint(known),pigment);
 }

@@ -9,9 +9,14 @@
 // At a dielectric boundary the transmitted image can move by many pixels
 // within one primary footprint. Integrate the same analytic connections
 // over the pixel and use matching rough-surface residuals from this frame.
-vec3 residual(uint i,bool glass) {
+vec3 residual(uint i,bool glass,uint pigment) {
     vec3 value=pong[i].diffuse.rgb;
-    return glass?max(vec3(0.),value-uintBitsToFloat(reflection[i].xyz)):value;
+    if(!glass)return value;
+    uvec4 centre=reflection[i];
+    value=max(vec3(0.),value-uintBitsToFloat(centre.xyz));
+    if(pigment!=0u && centre.w!=0u)
+        value*=unpackUnorm4x8(pigment).rgb/unpackUnorm4x8(centre.w).rgb;
+    return value;
 }
 
 vec3 fragment(ivec2 xy,vec2 sub,Hit h,vec3 ray) {
@@ -23,25 +28,27 @@ vec3 fragment(ivec2 xy,vec2 sub,Hit h,vec3 ray) {
         return vec3(0.);
     }
     bool glass=a.tex.z==-2.;
-    uint key=0u;
+    float key=0.;
     vec3 known=vec3(0.);
-    if(glass)known=through(h,ray,key);
+    uint pigment=0u;
+    if(glass)known=through(h,ray,key,pigment);
     uint i=indexOf(uvec2(xy));
-    if(objectNumber(hitInfo[i].z)==id && (!glass || uint(glossy[i].w)==key))
-        return known+residual(i,glass);
+    if(objectNumber(hitInfo[i].z)==id && glass==((hitInfo[i].z&GLASS)!=0u) &&
+       (!glass || glossy[i].w==key))
+        return known+residual(i,glass,pigment);
     float best=1.e9;
     uint pick=i;
     for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) {
         ivec2 p=xy+ivec2(x,y);
         if(!inBounds(p))continue;
         uint j=indexOf(uvec2(p));
-        if(objectNumber(hitInfo[j].z)!=id)continue;
+        if(objectNumber(hitInfo[j].z)!=id || glass!=((hitInfo[j].z&GLASS)!=0u))continue;
         vec2 d=vec2(x,y)+frame.jitter.xy-sub;
-        float score=dot(d,d)+(glass && uint(glossy[j].w)!=key?20.:0.);
+        float score=dot(d,d)+(glass && glossy[j].w!=key?20.:0.);
         if(score<best){best=score;pick=j;}
     }
     if(best==1.e9)return known;
-    return known+residual(pick,glass);
+    return known+residual(pick,glass,pigment);
 }
 
 void main() {

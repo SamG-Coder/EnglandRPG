@@ -3,6 +3,7 @@
 /tmp/
 /out/
 /scratch/
+*.hge
 **/__pycache__/
 *.pyc
 *.blend[0-9]*

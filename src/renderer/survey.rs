@@ -87,15 +87,15 @@ impl Survey {
             .into_iter()
             .enumerate()
         {
-            let id = if word & (1 << 11) != 0 {
+            let id = if word & (1 << 12) != 0 {
                 Layer::Grass as usize
             } else {
-                (word & 15) as usize
+                (word & 31) as usize
             };
-            let paths = (word >> 28) as usize;
-            let key = ((word >> 12) & 255) as usize;
+            let paths = (word >> 29) as usize;
+            let key = ((word >> 13) & 255) as usize;
             ensure!(
-                matches!(paths, 0 | 1 | 2 | 4) && key <= 128,
+                id < COUNT && matches!(paths, 0 | 1 | 2 | 4) && key <= 128,
                 "invalid layer record"
             );
             layers[id][paths] += 1;
@@ -103,8 +103,8 @@ impl Survey {
                 let slot = key - 1;
                 let pixel = [i as u32 % f.w, i as u32 / f.w];
                 // Both ground maps can contribute to a single primary hit.
-                let address = (r.material_layers.0[slot / 4][slot % 4] >> 4) - 1;
-                let fraction = (word >> 4) & 255;
+                let address = (r.material_layers.0[slot / 4][slot % 4] >> 5) - 1;
+                let fraction = (word >> 5) & 255;
                 if self.turf_address.is_some() && address == 0 && fraction > 0 {
                     turf.add(pixel);
                 }
@@ -117,7 +117,7 @@ impl Survey {
             .iter()
             .enumerate()
             .filter(|(_, span)| span.hits > 0)
-            .map(|(i, span)| span.row((r.material_layers.0[i / 4][i % 4] >> 4) - 1))
+            .map(|(i, span)| span.row((r.material_layers.0[i / 4][i % 4] >> 5) - 1))
             .collect();
         if let Some(address) = self.turf_address.filter(|_| turf.hits > 0) {
             maps.push(turf.row(address));

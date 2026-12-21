@@ -15,7 +15,7 @@ layout(buffer_reference,std430,buffer_reference_align=16) writeonly buffer Field
 };
 
 uint surface(Hit h,Vertex a) {
-    return layerRecord(h,a,isInterface(a),0.,a.n.w)&15u;
+    return layerRecord(h,a,isInterface(a),0.,a.n.w)&31u;
 }
 
 // Material and sub-foot turf blend, wetting and retained surface water.

@@ -54,6 +54,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
+  --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
@@ -86,6 +87,7 @@ struct Options {
     path: PathBuf,
     mesh_stream: Option<PathBuf>,
     plantings: Option<PathBuf>,
+    resident: Option<PathBuf>,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
@@ -126,6 +128,7 @@ impl Options {
             path,
             mesh_stream: None,
             plantings: None,
+            resident: None,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
@@ -197,6 +200,10 @@ impl Options {
                 "--plantings" => {
                     ensure!(s.plantings.is_none(), "repeated --plantings");
                     s.plantings = Some(next()?.into());
+                }
+                "--resident" => {
+                    ensure!(s.resident.is_none(), "repeated --resident");
+                    s.resident = Some(next()?.into());
                 }
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
@@ -792,11 +799,12 @@ fn main() -> Result<()> {
     let mut o = Options::parse(args.into_iter())?;
     o.restore_display = restore_display && o.smoke == 0 && o.review_live.is_none();
     load_mark("options");
-    let mut scene = match (o.mesh_stream.as_deref(), o.plantings.as_deref()) {
-        (None, None) => Scene::load(&o.path)?,
-        (Some(dir), None) => Scene::load_streamed(&o.path, dir)?,
-        (pages, Some(plants)) => Scene::load_planted(&o.path, pages, plants)?,
-    };
+    let mut scene = Scene::load_for_view(
+        &o.path,
+        o.mesh_stream.as_deref(),
+        o.plantings.as_deref(),
+        o.resident.as_deref(),
+    )?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
     }

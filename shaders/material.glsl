@@ -5,7 +5,9 @@ struct Surface {
     vec3 n, m, ng, rho;
     float spec, alpha, transmit, metalShare;
     bool groove, sloped;
+    vec3 axis;
 };
+#include "fibre.glsl"
 // Lift a smooth reflection that would start under the triangle. In the
 // section spanned by n and ng, wo has coordinates (tangent, height).
 // The outgoing ray keeps its length in that section. Set its height to
@@ -103,6 +105,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
         if(side>0.) {
             float weight=p*gi/max(gi+go-gi*go,1.e-15);
+            if(dot(s.axis,s.axis)>0.)weight=fibreReflection(s,wo,wi,wh,nh,co,ci);
             if(s.sloped)weight*=coatMask(s,wo,wi);
             glossyTerm=weight*coatTint(s,wo,wh);
             f+=glossyTerm;
@@ -290,7 +293,10 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=groove?ng:(spec>0. && !isInterface(a)?reflectionNormal(n,ng,-d):n);
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
-    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped);
+    vec3 axis=vec3(0.);
+    if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
+        axis=strandDirection(normals*a.n.xyz,normals*b.n.xyz,m);
+    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped,axis);
 }
 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {

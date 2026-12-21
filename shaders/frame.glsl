@@ -28,8 +28,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     RoomBounds rooms[128]; // site::MAX_INTERIORS
     vec4 sunPatch, patchU, patchV; // estimated target only, no emitted energy
     uvec4 materialLayers[32]; // open-addressed map word -> surface group
-    uvec4 layerControls[4]; // three mask gains and a path count
-    uvec4 layerColours[4]; // signed lightness, warmth, saturation
+    uvec4 layerControls[5]; // three mask gains and a path count
+    uvec4 layerColours[5]; // signed lightness, warmth, saturation
     vec4 storm; // cloud deck, rain rate, surface water, precipitation time
     vec4 fall;  // rain drift per metre of descent, full output width and height
     uvec4 listener; // host-visible acoustic samples address, eye height bits, reserved
@@ -48,6 +48,9 @@ layout(std430,set=0,binding=20) buffer ReflectionBuffer { uvec4 reflection[]; };
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
 uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
 bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
+const uint SKIN_LAYER=16u, HAIR_LAYER=17u;
+uint materialLayer(uvec4 flags) { return flags.w>>3u; }
+uint thermalKind(uvec4 flags) { return (flags.w>>1u)&3u; }
 bool live(){return frame.mode.x!=0u;}
 const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;

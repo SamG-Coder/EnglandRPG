@@ -32,10 +32,10 @@ Response controlsAt(ivec2 p) {
     }
     if(!layered())return Response(vec3(1.),vec4(0.));
     uint word=layerHits[i];
-    Response result=response(word&15u);
+    Response result=response(word&31u);
     float bed=bedFraction(word);
     if(bed>0.)return blend(result,response(EARTH_LAYER),bed);
-    float grass=float((word>>4u)&255u)/255.;
+    float grass=float((word>>5u)&255u)/255.;
     if(grass>0.)return blend(result,response(GRASS_LAYER),grass);
     return result;
 }

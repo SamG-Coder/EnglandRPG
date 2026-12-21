@@ -34,6 +34,8 @@ pub struct Part {
     pub count: u32,
     pub kind: Kind,
     pub thermal: Thermal,
+    /// An explicit first-hit material for untextured fibres and layered optics.
+    pub layer: Option<crate::nvidia::layers::Layer>,
     pub motion: Option<Motion>,
     /// World placement of the local wind frame. The immutable room and
     /// original stand-alone material studies use identity throughout.
@@ -48,6 +50,7 @@ impl Part {
             count: count as u32,
             kind,
             thermal: Thermal::Cold,
+            layer: None,
             motion: None,
             placement: Mat4::IDENTITY,
         }

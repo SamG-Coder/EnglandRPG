@@ -3,6 +3,13 @@ layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };
 bool isPond(Vertex a) { return a.tex.z>=0. && a.tex.w>1.; }
 bool isInterface(Vertex a) { return a.tex.z==-2. || a.tex.w>1.; }
+
+// Unmapped shells may specify the medium on the positive side of each
+// boundary. A closed window defaults to air on both sides. A curved lens
+// in contact with a fluid has a different exit and return interface.
+float exteriorIOR(Vertex a) {
+    return a.tex.z==-2. && a.tex.y==0. && a.tex.x>1. ? a.tex.x : 1.;
+}
 layout(std430,set=0,binding=2) readonly buffer Vertices { Vertex verts[]; };
 layout(std430,set=0,binding=3) readonly buffer Indices { uint indices[]; };
 layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };

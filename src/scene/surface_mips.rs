@@ -4,7 +4,7 @@
 use super::{SRGB_TO_LINEAR, linear_to_srgb};
 use anyhow::{Context, Result, ensure};
 
-const LIMIT: usize = 128 * 1024 * 1024;
+use super::surface_table::MAX_WORDS as LIMIT;
 const MAX_SIDE: usize = 8192;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

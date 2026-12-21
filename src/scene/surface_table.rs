@@ -11,6 +11,7 @@ use std::{collections::BTreeSet, mem::size_of_val};
 const SLOTS: usize = 1024;
 const STRIDE: usize = 16;
 const LIMIT: usize = 128 * 1024 * 1024;
+pub(super) const MAX_WORDS: usize = LIMIT + super::resident::MATERIAL_WORDS;
 // Level offsets are always below 2^31. The high bit describes the stored
 // planes to surfaceLevel() in ground.glsl. Original V01 words stay intact.
 const PAIR: u32 = 1 << 31;
@@ -35,6 +36,13 @@ pub(crate) fn append(
     // The shader keeps the original logical addresses. Count only words
     // that actually remain in the storage buffer against its byte limit.
     let resident = &data[omitted..];
+    // Keep the Village and its filtered mip levels on the same budget.
+    // Only an appended outfit can draw on the separately capped allowance.
+    let limit = if s.parts.iter().any(|p| p.layer.is_some()) {
+        MAX_WORDS
+    } else {
+        LIMIT
+    };
     // A room can start with a material at word zero, and combined scenes
     // may place TreeGen records before or after the other opaque surfaces.
     // Each foliage part refers to one atlas. Bark is filtered separately.
@@ -79,7 +87,7 @@ pub(crate) fn append(
         };
         ensure!(base >= omitted, "filtered source omitted from map buffer");
         let next = total.next_multiple_of(16) + surface_mips::words(w, h, chain)?;
-        if next - omitted > LIMIT {
+        if next - omitted > limit {
             // Omit optional levels if a valid source pack leaves no space
             // in the addressable tail. Its original maps remain available.
             continue;
