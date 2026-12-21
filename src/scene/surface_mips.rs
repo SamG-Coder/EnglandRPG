@@ -13,6 +13,9 @@ pub(super) enum Chain {
     // No metal or transmission. Use the constant albedo alpha byte for
     // linear roughness and keep every component of the encoded normal.
     OpaquePair,
+    // A pair for clothing. Smaller levels average the threads or grain to a
+    // nearly flat normal. Keep the lost slopes as extra roughness.
+    Woven,
     // TreeGen places four independent materials in a square atlas. Start
     // at quarter size and stop with one sample per cell, never a shared 1×1.
     Leaf,
@@ -26,13 +29,16 @@ impl Chain {
     pub(super) fn first(self) -> u32 {
         match self {
             Self::Opaque(level) => level,
-            Self::OpaquePair => 1,
+            Self::OpaquePair | Self::Woven => 1,
             Self::Leaf => 2,
         }
     }
 
     pub(super) fn planes(self) -> usize {
-        if self == Self::OpaquePair { 2 } else { 3 }
+        match self {
+            Self::OpaquePair | Self::Woven => 2,
+            _ => 3,
+        }
     }
 
     pub(super) fn last(self, w: usize, h: usize) -> u32 {
@@ -46,6 +52,7 @@ struct Level {
     h: usize,
     at: usize,
     planes: usize,
+    relief: bool,
 }
 
 impl Level {
@@ -85,6 +92,7 @@ fn plan(w: usize, h: usize, chain: Chain) -> Result<(Vec<Level>, usize)> {
             h,
             at,
             planes: chain.planes(),
+            relief: chain == Chain::Woven,
         });
         at += 2 + chain.planes() * w * h;
     }
@@ -122,7 +130,7 @@ impl Sum {
         }
     }
 
-    fn encode(self, count: f64) -> [u32; 3] {
+    fn encode(self, count: f64, relief: bool) -> [u32; 3] {
         let s = self.0;
         let mean = |i: usize| (s[i] / count).round() as u8;
         let xyz = [3, 4, 5].map(|i| 2. * s[i] - 255. * count);
@@ -133,7 +141,17 @@ impl Sum {
             xyz.map(|v| (127.5 * (1. + v / len)).round() as u8)
         };
         let [r, g, b] = [0, 1, 2].map(|i| linear_to_srgb(s[i] / count));
-        let rough = (s[8] / count).sqrt().round() as u8;
+        // Slopes with variance v per axis widen a GGX lobe to a² + 2v. The
+        // mean of unit normals is shorter than one by about that variance.
+        let width = s[8] / count / (255. * 255.);
+        let mean_length = (len / (255. * count)).min(1.);
+        let rough = if relief && mean_length > 0. {
+            let lost = (1. - mean_length) / mean_length;
+            255. * (width * width + 2. * lost).sqrt().sqrt()
+        } else {
+            (s[8] / count).sqrt()
+        };
+        let rough = rough.round() as u8;
         [
             u32::from_le_bytes([r, g, b, 255]),
             u32::from_le_bytes([x, y, z, mean(6)]),
@@ -212,7 +230,7 @@ impl Source<'_> {
             }
         }
         let mut texel = if weight > 0. {
-            sum.encode(weight)
+            sum.encode(weight, current.relief)
         } else {
             [0; 3]
         };
@@ -293,7 +311,7 @@ fn area(
                         sum.add(get(j * w + i), (dx * dy) as f64);
                     }
                 }
-                s.write(dest, x, y, sum.encode(count as f64));
+                s.write(dest, x, y, sum.encode(count as f64, s.relief));
             }
         }
     }
@@ -329,7 +347,7 @@ pub(super) fn append(
         "nonopaque surface mip source"
     );
     ensure!(
-        chain != Chain::OpaquePair || orm.iter().all(|v| v >> 16 == 0xff00),
+        chain.planes() != 2 || orm.iter().all(|v| v >> 16 == 0xff00),
         "metal or transmission in two-plane mip source"
     );
     let source = Source {
@@ -387,6 +405,39 @@ mod tests {
             }
             assert_eq!(pair.len(), b);
         }
+    }
+
+    #[test]
+    fn woven_levels_turn_lost_relief_into_roughness() {
+        // Threads lean 30 degrees each way along x, then the cloth is flat.
+        let mut data = image(8, 4);
+        let n = 8 * 4;
+        for i in 0..n {
+            let lean = [64, 191][i % 2];
+            let normal = if i % 8 < 4 {
+                [lean, 128, 238, 255]
+            } else {
+                [128, 128, 255, 255]
+            };
+            data[2 + n + i] = u32::from_le_bytes(normal);
+            data[2 + 2 * n + i] = u32::from_le_bytes([255, 153, 0, 255]);
+        }
+        let mut plain = vec![];
+        let mut woven = vec![];
+        append(&data, 0, Chain::OpaquePair, &mut plain).unwrap();
+        let at = append(&data, 0, Chain::Woven, &mut woven).unwrap() - data.len();
+        assert_eq!(plain.len(), woven.len());
+        let rough = |table: &[u32], x: usize| (table[at + 2 + x] >> 24) as f64 / 255.;
+        // Both keep the same colour and mean normal.
+        for x in 0..4 {
+            assert_eq!(plain[at + 2 + x] & 0xff_ffff, woven[at + 2 + x] & 0xff_ffff);
+            assert_eq!(plain[at + 2 + 8 + x], woven[at + 2 + 8 + x]);
+            assert_eq!(rough(&plain, x), 0.6);
+        }
+        let length = 30_f64.to_radians().cos();
+        let wide = (0.6_f64.powi(4) + 2. * (1. - length) / length).powf(0.25);
+        assert!((rough(&woven, 0) - wide).abs() < 0.004);
+        assert_eq!(rough(&woven, 3), 0.6);
     }
 
     #[test]

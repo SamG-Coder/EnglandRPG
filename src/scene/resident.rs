@@ -22,7 +22,7 @@ mod coverage;
 pub(super) const LIMIT: usize = 2;
 const VERTICES: usize = 7_500_000;
 const TRIANGLES: usize = 13_000_000;
-// One 8 MP exterior plus 2 MP shared by separate garments.
+// One 8 MP exterior plus 4 MP for the linen, wool and leather swatches.
 // Budget for V01's three planes, aligned headers and the filtered chains.
 const TEXELS: usize = 1024 * 12288;
 pub(super) const MATERIAL_WORDS: usize = TEXELS * 4 + 4096;
@@ -61,6 +61,31 @@ struct Section {
     layer: Layer,
     triangles: usize,
     binding: Option<Region>,
+}
+
+/// Read one swatch after the maps in use and return where it starts. Two
+/// wearers can share a bolt of linen or a hide, so an equal one is kept once.
+fn place(maps: &mut Vec<u32>, words: usize, mut source: impl Read) -> Result<usize> {
+    if *maps == [0] {
+        maps.clear();
+    }
+    let used = maps.len();
+    let at = used.next_multiple_of(16);
+    maps.resize(at + words, 0);
+    let record = &mut maps[at..];
+    source.read_exact(bytemuck::cast_slice_mut(record))?;
+    ensure!(map_entries(record)?.len() == 1, "expected one item surface");
+    if used > 0 {
+        let (earlier, record) = maps.split_at(at);
+        let twin = map_entries(&earlier[..used])?
+            .into_iter()
+            .find(|&e| earlier.get(e..e + words) == Some(record));
+        if let Some(twin) = twin {
+            maps.truncate(used);
+            return Ok(twin);
+        }
+    }
+    Ok(at)
 }
 
 impl Item {
@@ -233,16 +258,8 @@ impl Outfit {
             rotation: self.rotation,
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
-        for (mut file, words) in self.maps {
-            if scene.maps == [0] {
-                scene.maps.clear();
-            }
-            let at = scene.maps.len().next_multiple_of(16);
-            scene.maps.resize(at + words, 0);
-            let record = &mut scene.maps[at..];
-            file.read_exact(bytemuck::cast_slice_mut(record))?;
-            ensure!(map_entries(record)?.len() == 1, "expected one item surface");
-            addresses.push(map_address(at)?);
+        for (file, words) in self.maps {
+            addresses.push(map_address(place(&mut scene.maps, words, file)?)?);
         }
         for Asset {
             mut item,
@@ -366,4 +383,15 @@ fn only_simple_item_names_resolve_under_the_manifest() {
     for name in ["", "../wood", "a/b", "a\\b", "a:b", "con.", "A"] {
         assert!(!identifier(name));
     }
+}
+
+#[test]
+fn equal_swatches_are_kept_once() {
+    let mut maps = vec![0];
+    let mut add = |record: [u32; 5]| place(&mut maps, 5, bytemuck::bytes_of(&record)).unwrap();
+    assert_eq!(add([1, 1, 7, 8, 9]), 0);
+    assert_eq!(add([1, 1, 7, 8, 1]), 16);
+    assert_eq!(add([1, 1, 7, 8, 9]), 0);
+    assert_eq!(add([1, 1, 2, 2, 2]), 32);
+    assert_eq!(maps.len(), 37);
 }

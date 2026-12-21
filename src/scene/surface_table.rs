@@ -5,6 +5,7 @@ use super::{
     Kind, Scene, map_address, map_entries,
     surface_mips::{self, Chain},
 };
+use crate::nvidia::layers::Layer;
 use anyhow::{Result, ensure};
 use std::{collections::BTreeSet, mem::size_of_val};
 
@@ -56,6 +57,15 @@ pub(crate) fn append(
             leaves.insert(uv.z as usize);
         }
     }
+    // Each garment refers to one swatch. Its stitches may have none.
+    let mut woven = BTreeSet::new();
+    for p in &s.parts {
+        if matches!(p.layer, Some(Layer::Linen | Layer::Wool | Layer::Leather)) {
+            let corners = &s.indices[3 * p.first as usize..][..3 * p.count as usize];
+            let mut addresses = corners.iter().map(|&i| s.vertices[i as usize].uv.z);
+            woven.extend(addresses.find(|&z| z >= 0.).map(|z| z as usize));
+        }
+    }
     let source = map_entries(data)?;
     let start = data.len() + tables.len();
     let addr = start.next_multiple_of(16);
@@ -79,7 +89,11 @@ pub(crate) fn append(
                 .iter()
                 .all(|pixel| pixel >> 16 == 0xff00)
             {
-                Chain::OpaquePair
+                if woven.contains(&base) {
+                    Chain::Woven
+                } else {
+                    Chain::OpaquePair
+                }
             } else {
                 Chain::Opaque(1)
             }
@@ -119,7 +133,7 @@ pub(crate) fn append(
         let last = chain.last(w, h);
         tables[head + 1] = last;
         let mut at = omitted + surface_mips::append(resident, base - omitted, chain, tables)?;
-        let flags = if chain == Chain::OpaquePair { PAIR } else { 0 };
+        let flags = if chain.planes() == 2 { PAIR } else { 0 };
         for level in chain.first()..=last {
             tables[head + 1 + level as usize] = at as u32 | flags;
             at += 2 + chain.planes() * (w >> level).max(1) * (h >> level).max(1);
