@@ -62,7 +62,10 @@ fn laps_cover_the_frame_and_repeat_by_name() {
     }
     let whole = begin.elapsed().as_secs_f64() * 1e3;
     let row = take();
-    assert_eq!(row.iter().map(|r| r.0).collect::<Vec<_>>(), ["cloth", "encode"]);
+    assert_eq!(
+        row.iter().map(|r| r.0).collect::<Vec<_>>(),
+        ["cloth", "encode"]
+    );
     let sum = row.iter().map(|r| r.1).sum::<f64>();
     assert!(row[0].1 >= 4. && row[1].1 >= 2. && sum <= whole);
     assert!(take().is_empty());

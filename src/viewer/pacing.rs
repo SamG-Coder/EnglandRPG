@@ -161,7 +161,7 @@ impl Live {
                 check.presented(self.frames, self.window.has_focus(), &self.chain);
             }
             if let Some(review) = &mut self.pacing.review {
-                review.completed(ms, present);
+                review.completed(ms, present, &mut self.renderer, &self.chain)?;
             }
             if self.frames == 1 {
                 crate::load_mark("first present");

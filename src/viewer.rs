@@ -12,6 +12,7 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{Fullscreen, Window, WindowId},
 };
+mod bench;
 mod chase;
 mod combat_review;
 mod experiment;
@@ -291,9 +292,12 @@ impl Live {
         };
         let home = pose.camera;
         renderer.set_pose(pose);
-        let audio = if scene.site.is_none() || o.mute || pacing.reviewing() {
+        let audio = if scene.site.is_none() || o.mute || (pacing.reviewing() && o.bench.is_none()) {
             None
-        } else if o.smoke_menu.is_some() || (o.smoke_village.is_some() && player.is_some()) {
+        } else if o.smoke_menu.is_some()
+            || o.bench.is_some()
+            || (o.smoke_village.is_some() && player.is_some())
+        {
             renderer.listen()?;
             Some(crate::sound::Output::monitor())
         } else if interactive {
@@ -312,6 +316,9 @@ impl Live {
         };
         if interactive {
             renderer.q.defer_presentation();
+        }
+        if o.passes {
+            renderer.q.enable_probes()?;
         }
         Ok(Self {
             audio,
@@ -590,7 +597,7 @@ impl Live {
         self.clock = simulation;
         let dt = if panel.is_some() {
             0.
-        } else if o.smoke > 0 {
+        } else if o.smoke > 0 || o.bench.is_some() {
             1. / 60.
         } else {
             self.pacing.elapsed(interval)
@@ -609,6 +616,7 @@ impl Live {
         }
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
+        crate::clock::lap("take a frame");
         let prop = self
             .playback
             .experiment
@@ -693,6 +701,7 @@ impl Live {
         let timing = view.as_ref().map_or(crate::sound::Timing::Distance, |v| {
             crate::sound::Timing::Contact(v.landing)
         });
+        crate::clock::lap("gait and footing");
         let frames = view.map(|v| {
             if let Some(duel) = &mut self.duel {
                 duel.advance(self.footing.as_ref().unwrap(), v.frame, control.eye, dt)
@@ -700,6 +709,7 @@ impl Live {
                 vec![v.frame]
             }
         });
+        crate::clock::lap("fight");
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;

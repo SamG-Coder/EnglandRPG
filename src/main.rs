@@ -88,6 +88,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
   --smoke-menu DIR  hidden menu, resolution rollback and upscaler test
   --review-live N  hidden live pacing and control checks for 32 to 10000 frames
+  --bench FILE     speed figures instead, on a scripted walk or fight (tools/bench.py)
+  --pictures N     with --bench, digest every picture and save each Nth, no speed figures
   --check-generation N  visible Frame Generation check, auto-closes after 32 to 600 frames
 Click to look, Tab toggles mouse look, wheel zooms. WASD walks, Shift runs.
 Esc opens the menu. Options includes resolution, display mode, upscaler and mouse controls.
@@ -132,6 +134,8 @@ struct Options {
     smoke_village: Option<PathBuf>,
     smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
+    bench: Option<PathBuf>,
+    pictures: Option<u32>,
     passes: bool,
     check_generation: Option<u32>,
     settings: Settings,
@@ -178,6 +182,8 @@ impl Options {
             smoke_village: None,
             smoke_menu: None,
             review_live: None,
+            bench: None,
+            pictures: None,
             passes: false,
             check_generation: None,
             upscaler: None,
@@ -378,6 +384,8 @@ impl Options {
                     ensure!(s.review_live.is_none(), "repeated --review-live");
                     s.review_live = Some(next()?.parse()?);
                 }
+                "--bench" => s.bench = Some(next()?.into()),
+                "--pictures" => s.pictures = Some(next()?.parse()?),
                 "--passes" => s.passes = true,
                 "--check-generation" => {
                     ensure!(s.check_generation.is_none(), "repeated --check-generation");
@@ -479,8 +487,18 @@ impl Options {
             "use --sequence with route settings"
         );
         ensure!(
-            !s.passes || (sequence && s.sequence.record == replay::Record::Timing),
-            "--passes splits a timing replay"
+            !s.passes
+                || s.bench.is_some()
+                || (sequence && s.sequence.record == replay::Record::Timing),
+            "--passes splits a timing replay or --bench"
+        );
+        ensure!(
+            s.bench.is_none() || s.review_live.is_some_and(|n| n >= 120),
+            "--bench needs --review-live with at least 120 frames"
+        );
+        ensure!(
+            s.pictures.is_none() || s.bench.is_some(),
+            "--pictures belongs to --bench"
         );
         ensure!(
             s.output.is_none() || !s.settings.temporal,

@@ -35,3 +35,22 @@ In a temporal counter replay, `filter_order` names the entries of each frame's `
 `rays_per_pixel` counts queries in the instrumented replay. Each category includes a mean over all pixels and frames, plus percentiles of the per-frame average. `operations_per_route` counts post-upload BLAS and TLAS operations for one traversal. Initial setup, upload and builds are separate. Renderer setup starts after device creation. It excludes loading the scene from disk.
 
 The minimum driver headroom is the lowest available fraction across reported device-local heaps at the end of the timing runs. A missing or zero budget gives an unknown fraction. The engine buffer peak may include build scratch and the final verification readback. These observations cannot establish continuous compliance with the 20% reserve. This test measures headless rendering. Use the [Windows presentation check](measurement.md#timing-and-ray-workload) separately for swapchain, input and present costs.
+
+## Live walk and fight
+
+The replays above render without a window. [The live benchmark](../../../tools/bench.py) times the loop that a player runs, in a hidden window at 2560 × 1440 with DLSS Quality and Preset M. It covers the Village on foot, the Village with one man, the fight in the Village and the fight in the showroom. Run it from a checkout with the prepared scenes and residents, or name one with `--project`.
+
+~~~powershell
+python tools/bench.py out/bench/plain out/EnglandRPG.exe
+python tools/bench.py out/bench/neural out/EnglandRPG.exe --neural
+python tools/bench.py out/bench/change out/before.exe out/after.exe --cases fight --quick
+python tools/bench.py out/bench/same out/before.exe out/after.exe --pictures 30
+python tools/bench.py --table out/bench/plain
+~~~
+
+- The scene clock advances exactly one sixtieth of a second per drawn frame and a script holds the controls, so each build draws the same moments. After 60 warm frames, each round of 360 frames starts at home with fresh history. Three plain runs of two rounds give the figures. A fourth run with `--passes` splits the graphics time and is kept out of the frame figures. Several builds take turns, run by run.
+- `Frame` is the whole time from one picture to the next. The CPU sections add up to it, including the wait for the card. `CPU` is that total without the wait. `Late wake` is the part of the wait after the card had finished, because the loop checks at intervals. `60 at p95` compares the frame figure with 16.7 ms.
+- Reflex, VSync and Frame Generation stay off, so every figure counts a rendered picture. The hidden window reaches no screen. Time in the desktop compositor and input latency need a visible run.
+- `Card GiB` is the memory the driver has committed for the process at the end of the run.
+- `--quick` takes one run of one round. Use it while working and never as a result. Close other programs that use the card.
+- `--pictures N` records a digest of every picture instead of speed and saves each Nth one. The comparison names the first unlike picture after the warm frames and measures the saved ones. Run one build with `--runs 2` to learn how far it repeats itself before reading a difference between two builds.

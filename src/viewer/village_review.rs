@@ -6,9 +6,29 @@ use std::path::Path;
 
 pub(crate) const VILLAGE_FRAMES: u32 = 794;
 
+/// Presented bytes in red, green, blue order.
+pub(super) fn rgba(mut pixels: Vec<u8>, chain: &Chain) -> Vec<u8> {
+    if chain.bgra {
+        for p in pixels.chunks_exact_mut(4) {
+            p.swap(0, 2);
+        }
+    }
+    pixels
+}
+
+pub(super) fn write_png(path: &Path, pixels: &[u8], [width, height]: [u32; 2]) -> Result<()> {
+    let mut encoder = png::Encoder::new(BufWriter::new(File::create_new(path)?), width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header()?;
+    writer.write_image_data(pixels)?;
+    writer.finish()?;
+    Ok(())
+}
+
 impl Live {
     pub(super) fn presented_pixels(&mut self, stem: &str) -> Result<Vec<u8>> {
-        let mut pixels = self.renderer.preview_bytes()?;
+        let pixels = self.renderer.preview_bytes()?;
         let [width, height] = self.chain.output();
         ensure!(
             pixels.len() == 4 * width as usize * height as usize
@@ -16,24 +36,16 @@ impl Live {
                 && pixels.chunks_exact(4).any(|p| p[..3] != pixels[..3]),
             "no scene at {stem}"
         );
-        if self.chain.bgra {
-            for p in pixels.chunks_exact_mut(4) {
-                p.swap(0, 2);
-            }
-        }
-        Ok(pixels)
+        Ok(rgba(pixels, &self.chain))
     }
 
     pub(super) fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
         let pixels = self.presented_pixels(stem)?;
-        let [width, height] = self.chain.output();
-        let file = File::create_new(path.join(format!("{stem}.png")))?;
-        let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header()?;
-        writer.write_image_data(&pixels)?;
-        writer.finish()?;
+        write_png(
+            &path.join(format!("{stem}.png")),
+            &pixels,
+            self.chain.output(),
+        )?;
         println!(
             "{stem}  {}  {:?}  {}",
             self.renderer.mode().label(),
