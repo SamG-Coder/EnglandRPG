@@ -106,6 +106,7 @@ impl Review {
             "hidden":true, "validation":self.validation, "frames":live.frames, "warmup":WARMUP,
             "width":size.width, "height":size.height, "render_size":live.renderer.render_size(),
             "reconstruction":live.renderer.mode().label(),
+            "neural":live.renderer.mode().neural().is_some(),
             "present_mode":format!("{:?}", live.chain.mode), "images":live.chain.image_count(),
             "acquire_retries":self.retries, "incomplete_fence_polls":self.poll_misses,
             "ms":ms
@@ -137,8 +138,8 @@ impl Live {
             self.window.is_visible() == Some(false)
                 && !self.window.has_focus()
                 && self.renderer.q.pending()
-                && self.renderer.mode() == dlss::Mode::QUALITY,
-            "review must remain hidden, single-flight and in DLSS Quality"
+                && self.renderer.mode() == o.settings.dlss,
+            "review must remain hidden, single-flight and in the requested display mode"
         );
         let target = review.target;
         let size = PhysicalSize::new(self.chain.extent.width, self.chain.extent.height);

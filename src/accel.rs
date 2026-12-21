@@ -3,6 +3,8 @@
 //! owns submission and retires the previous frame before recording again.
 mod articulate;
 mod deform;
+#[cfg(test)]
+mod item_cost;
 mod kernel;
 mod mask;
 mod meadow;

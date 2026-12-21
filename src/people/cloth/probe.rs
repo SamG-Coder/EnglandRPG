@@ -78,3 +78,39 @@ fn sample_sewn_panels() -> Result<()> {
     );
     Ok(())
 }
+
+impl Simulation {
+    /// Individual CPU service time. These pieces normally run in parallel.
+    pub(crate) fn item_times(&mut self) -> Vec<serde_json::Value> {
+        let air = Air {
+            velocity: Vec3::ZERO,
+            moisture: 0.,
+        };
+        let mut times = vec![Vec::with_capacity(400); self.garments.len()];
+        for i in 0..420 {
+            let frame = self.walk.sample(i as f32 * STEP);
+            let mut rest = &mut self.draw[..];
+            for (g, t) in self.garments.iter_mut().zip(&mut times) {
+                let (out, tail) = rest.split_at_mut(g.nodes.len());
+                let start = std::time::Instant::now();
+                g.integrate(&frame, i == 0, air, out);
+                let us = start.elapsed().as_secs_f64() * 1e6;
+                std::hint::black_box(&out);
+                if i >= 20 {
+                    t.push(us);
+                }
+                rest = tail;
+            }
+        }
+        self.garments
+            .iter()
+            .zip(times)
+            .map(|(g, t)| {
+                serde_json::json!({
+                    "points":g.nodes.len(),"free":g.nodes.iter().filter(|n|n.travel>0.).count(),
+                    "step_us":crate::stats(&t)
+                })
+            })
+            .collect()
+    }
+}

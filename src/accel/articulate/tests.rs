@@ -170,3 +170,23 @@ fn posed_surface_history() -> Result<()> {
     assert_eq!(gpu::validation_errors(), 0);
     Ok(())
 }
+
+impl super::Skinner {
+    pub(in crate::accel) fn item_times(&mut self, q: &mut Queue) -> Result<Vec<serde_json::Value>> {
+        let mut cloth = self.cloth.item_times().into_iter();
+        let mut items = vec![];
+        for part in &self.parts {
+            let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
+                self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+            })?;
+            let cpu = if part.cloth == u32::MAX {
+                None
+            } else {
+                Some(cloth.next().context("missing panel")?)
+            };
+            items.push(serde_json::json!({"vertices":part.count,"dispatch_ms":gpu,"cloth":cpu}));
+        }
+        assert!(cloth.next().is_none());
+        Ok(items)
+    }
+}

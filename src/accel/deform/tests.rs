@@ -243,6 +243,63 @@ fn split_wind_gpu() -> Result<()> {
     Ok(())
 }
 
+impl super::Deformer {
+    /// Replay each mesh's slice of the production wind job on its own.
+    /// The normal single dispatch may be faster than their sum.
+    pub(in crate::accel) fn item_times(
+        &self,
+        r: &World,
+        s: &Scene,
+        q: &mut Queue,
+        g: &std::rc::Rc<Gpu>,
+    ) -> Result<Vec<serde_json::Value>> {
+        let data = drivers(s)?;
+        let mut results = vec![];
+        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
+        for p in s.parts.iter().filter(|p| p.kind == Kind::Foliage) {
+            let mut indices = crate::accel::triangles(s, p).to_vec();
+            indices.sort_unstable();
+            indices.dedup();
+            let subset: Vec<_> = indices
+                .iter()
+                .map(|&v| data[data.binary_search_by_key(&v, |d| d.vertex).unwrap()])
+                .collect();
+            let cmd = q.begin()?;
+            let mut staging = crate::accel::Staging {
+                g,
+                cmd,
+                uploads: vec![],
+            };
+            let rig = staging.upload(&subset, Usage::empty())?;
+            q.barrier(
+                Stage::TRANSFER,
+                COMPUTE,
+                Access::TRANSFER_WRITE,
+                Access::SHADER_READ,
+            );
+            q.finish(None)?;
+            let single = Self {
+                kernel: super::Kernel::new(
+                    g,
+                    shader,
+                    &[&rig, &r.vertices, r.previous_positions()],
+                )?,
+                _rig: rig,
+                previous_base: self.previous_base,
+                stream_prefix: self.stream_prefix,
+                count: subset.len() as u32,
+                height: self.height,
+                trunk_share: self.trunk_share,
+                times: [0.; 2],
+            };
+            let gpu =
+                crate::accel::item_cost::compute_cost(q, |cmd| single.dispatch(cmd, [1.62, 1.59]))?;
+            results.push(serde_json::json!({"vertices":single.count,"dispatch_ms":gpu}));
+        }
+        Ok(results)
+    }
+}
+
 const DIRECTION: DVec3 = DVec3::new(0.96, -0.28, 0.);
 
 fn gust(p: DVec3, height: f64, t: f64) -> f64 {

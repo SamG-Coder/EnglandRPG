@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EnglandRPG · Village item costs</title>
+<style>
+:root{color-scheme:dark;--line:#344648;--muted:#a9bdbe;--accent:#edc687}
+*{box-sizing:border-box}body{margin:0;padding:2rem 3vw;background:#10191b;color:#f4f4e8;font:14px/1.55 "Segoe UI",sans-serif}
+main{max-width:1700px;margin:auto}header,nav{display:flex;align-items:center;gap:1em;flex-wrap:wrap}header{justify-content:space-between}
+h1{font:normal 36px/1.1 Georgia,serif;margin:8px 0}small{color:var(--accent);font-weight:600;letter-spacing:2px}
+a{color:var(--accent);text-underline-offset:4px;margin-right:16px}
+p,summary,#info{color:var(--muted)}summary,button{cursor:pointer}details{padding:8px 0}nav{margin:1.3em 0}
+button,input,select{background:#19292b;border:1px solid var(--line);border-radius:4px;color:inherit;font:inherit;padding:8px 12px}
+#q{width:300px;max-width:95vw}#num{margin-left:auto;color:var(--accent)}
+section{overflow:auto;max-height:66vh;min-height:32vh;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:10px;text-align:right;border-bottom:1px solid #263537;white-space:nowrap}
+th{position:sticky;top:0;background:#213436;z-index:2;color:#c9d7d7}
+th button{background:transparent;padding:2px;border:none;font-weight:600}
+td:first-child,th:first-child{text-align:left;white-space:normal;min-width:260px;max-width:430px}
+td:first-child span{color:var(--muted);font-size:11px;display:block}
+tbody tr:hover{background:#1d3031}.nz{color:var(--accent)}.low{color:#8ea3a5}
+td.hit{background:linear-gradient(to right,#28585470 var(--w),transparent var(--w))}
+</style>
+<main><header><div><small>ENGLANDRPG &nbsp; / &nbsp; VILLAGE</small><h1>What this view costs</h1><div id="info"></div></div>
+<div><a href="items.csv">All groups CSV</a><a href="placements.csv">Placements CSV</a></div></header>
+<nav><input id="q" type="search" placeholder="Search by item, mesh number or material" aria-label="Search groups">
+<select id="kind" aria-label="Filter items"><option value="">All groups</option><option>Resident</option><option>Foliage</option><option>Static</option><option>Interactive</option></select>
+<label><input type="checkbox" id="seen"> Visible in camera</label>
+<button id="reset">Reset</button><span id="num"></span></nav>
+<section><table><thead><tr id="header"></tr></thead><tbody id="results"></tbody></table></section>
+<p>Gold trace values passed the repeat check. Grey values are uncertain. A negative difference can mean an item hides more expensive scenery. The timings overlap and cannot be added to predict FPS.</p>
+<details><summary>How to read the measurements</summary>
+<p>Trace Δ is the median GPU time for all geometry minus the time with one group and its placements hidden. Each pair uses the same pose, seed and camera. Larger effects were checked again. The highlight requires at least 32 pairs and a two-sided sign test below 0.01 per group. Small effects can fall below the measurement noise.</p>
+<p>Deform measures a standalone vertex update. Refit measures the separate acceleration structure update. Normal play batches these operations. Cloth is CPU time per 120 Hz step, with independent pieces normally run in parallel. BLAS is storage for a single mesh. Instanced copies share it. Pixels count primary hits before upscaling. Rays Δ includes secondary and shadow work.</p>
+<p>Shared costs such as the sky, top-level scene update, denoising, upscaling and presentation belong to the frame. They are excluded from individual item costs. The emitter is scene metadata outside ray visibility.</p></details></main>
+<script>
+"use strict";
+const data=/*DATA*/;
+const {rows,scene}=data,$=id=>document.getElementById(id),fmt=x=>x.toLocaleString("en-US");
+const cols=[["item","Mesh"],["copies","Copies"],["triangles","Triangles"],["primary","Pixels"],["refit_ms","Refit ms"],["deform_ms","Deform ms"],["cloth_us","Cloth µs"],["trace_ms","Trace Δ ms"],["pairs","Pairs"],["ray_delta","Rays Δ"],["blas_mib","BLAS MiB"]];
+let key="refit_ms",desc=true;
+const peaks={};for(const [k] of cols.slice(1))peaks[k]=Math.max(1e-6,...rows.map(r=>Math.abs(r[k])));
+$("info").textContent=scene.output.join(" × ")+" output  ·  "+scene.render_size.join(" × ")+" traced  ·  "+fmt(scene.world.triangles)+" unique triangles  ·  "+fmt(rows.reduce((n,x)=>n+x.copies,0))+" placements";
+function draw(){
+ const q=$("q").value.toLowerCase().trim(),kind=$("kind").value;
+ const filtered=rows.filter(r=>(!kind||kind===r.kind||kind==="Resident"&&r.item.startsWith("Resident |"))&&(!$("seen").checked||r.primary)&&String(r.id+" "+r.item).toLowerCase().includes(q));
+ filtered.sort((a,b)=>(desc?-1:1)*(key==="item"?a.item.localeCompare(b.item):a[key]-b[key])||a.id-b.id);
+ $("num").textContent=filtered.length+" of "+rows.length+" mesh groups";
+ const list=document.createDocumentFragment();
+ for(const row of filtered){
+  const tr=document.createElement("tr");
+  for(const [k] of cols){
+   const td=tr.insertCell(),x=row[k];
+   if(k==="item"){
+    td.textContent=x;const tag=document.createElement("span");
+    tag.textContent="#"+row.id+"   ·   "+row.kind+(row.cloth_points?"   ·   "+fmt(row.cloth_points)+" cloth points":"");
+    td.append(tag);
+   }else if(x===null||x===0){td.textContent="–";td.className="low"}
+   else{
+    td.textContent=k.endsWith("_ms")?x.toFixed(3):k==="blas_mib"?x.toFixed(2):fmt(x);
+    if(k==="trace_ms")td.className=row.consistent?"nz":"low";
+    else if(k===key){td.className="hit";td.style.setProperty("--w",Math.abs(x)*100/peaks[k]+"%")}
+   }
+  }
+  list.append(tr);
+ }
+ $("results").replaceChildren(list);
+ for(const [i,[k,t]] of cols.entries())$("header").cells[i].firstChild.textContent=t+(k===key?(desc?" ↓":" ↑"):"");
+}
+for(const [k] of cols){
+ const th=document.createElement("th"),b=document.createElement("button");
+ b.onclick=()=>{desc=k===key?!desc:k!=="item";key=k;draw()};th.append(b);$("header").append(th)
+}
+for(const id of ["seen","kind","q"])$(id).oninput=draw;
+$("reset").onclick=()=>{$("kind").value=$("q").value="";$("seen").checked=false;key="refit_ms";desc=true;draw()};draw()
+</script></html>
