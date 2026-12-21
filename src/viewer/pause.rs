@@ -2,7 +2,7 @@
 //! are replaced on the next draw, after retirement of the previous frame.
 use super::{preferences::Preferences, *};
 use crate::menu::{
-    Action, Bout, Control, Feedback, FightEdit, Page, Panel, SceneState, Sheet, TRIAL_SECS,
+    Action, Control, Feedback, FightEdit, Page, Pair, Panel, SceneState, Sheet, TRIAL_SECS,
 };
 use std::time::Duration;
 use winit::window::CursorIcon;
@@ -258,10 +258,10 @@ impl Live {
             has_floor: self.footing.is_some(),
             free: !self.gate.as_ref().is_some_and(gate::Gate::busy)
                 && !self.errand.as_ref().is_some_and(bread::Errand::busy),
-            fight: self.duel.as_ref().map(|duel| Bout {
-                settings: duel.settings(),
-                dropped: duel.dropped(),
-                fallen: duel.fallen(),
+            fight: self.bout.as_ref().map(|bout| Pair {
+                settings: bout.duel.settings(),
+                dropped: bout.duel.dropped(),
+                fallen: bout.duel.fallen(),
             }),
         };
         let desktop = self
@@ -394,7 +394,7 @@ impl Live {
     /// Arrows choose a control and move a slider, Enter or Space activates.
     /// Only a loaded fight has this. Returns true to quit.
     pub(super) fn menu_key(&mut self, key: K, repeat: bool, o: &Options) -> bool {
-        if self.duel.is_none() || !self.pause.ready() || !self.input.focused || self.dirty {
+        if self.bout.is_none() || !self.pause.ready() || !self.input.focused || self.dirty {
             return false;
         }
         let Some(panel) = self.pause_panel() else {
@@ -449,10 +449,10 @@ impl Live {
 
     /// Both men change together, between two steps of a fight at rest.
     fn edit_fight(&mut self, edit: FightEdit) {
-        if let Some(duel) = &mut self.duel {
-            let mut settings = duel.settings();
+        if let Some(bout) = &mut self.bout {
+            let mut settings = bout.duel.settings();
             edit.apply(&mut settings);
-            duel.configure(settings);
+            bout.duel.configure(settings);
         }
     }
 

@@ -9,9 +9,14 @@ pub(super) struct Drop {
 }
 
 impl Drop {
-    pub fn transform(self) -> Mat4 {
+    /// Where it was `behind` seconds ago. Gravity bends less than half a
+    /// millimetre out of this line between two steps.
+    pub fn transform(self, behind: f32) -> Mat4 {
         let heading = self.velocity.normalize_or(Vec3::NEG_Z);
-        Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, heading), self.position)
+        Mat4::from_rotation_translation(
+            Quat::from_rotation_arc(Vec3::Z, heading),
+            self.position - self.velocity * behind,
+        )
     }
 
     fn land(&self, point: Vec3, normal: Vec3) -> Patch {

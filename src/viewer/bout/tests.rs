@@ -1,0 +1,261 @@
+//! The same gestures must end the same way on every display. These drive
+//! the live path: timed acts, the clock, both gaits and the blades.
+use super::*;
+use crate::combat::tests::{fitted, mannequins};
+use glam::Vec2;
+use std::{env, fs::File, io::BufWriter, path::PathBuf};
+use winit::keyboard::KeyCode as K;
+
+struct Rig {
+    bout: Bout,
+    player: Player,
+    floor: Footing,
+    view: Camera,
+    time: f64,
+}
+
+/// Look along -Y at the opponent, as at the start of the movement room.
+fn home() -> Camera {
+    chase::control(Vec3::Z * crate::footing::EYE, Vec3::NEG_Y)
+}
+
+impl Rig {
+    fn new((duel, floor): (Duel, Footing)) -> Self {
+        Self {
+            player: Player::standing(duel.walk(0), home()),
+            bout: Bout::new(Box::new(duel), home()),
+            floor,
+            view: home(),
+            time: 0.,
+        }
+    }
+
+    /// A new man as well. A relocated one breathes on from where he was.
+    fn restart(&mut self) {
+        self.bout.restart(home(), &self.floor).unwrap();
+        self.player = Player::standing(self.bout.duel.walk(0), home());
+        self.view = home();
+        self.time = 0.;
+    }
+
+    /// Present one image at `time`, after hearing what happened before it.
+    fn draw(&mut self, time: f64, acts: &mut std::slice::Iter<(f64, Act)>) -> Shown {
+        let dt = (time - self.time) as f32;
+        while let Some(&(at, act)) = acts.as_slice().first()
+            && at <= time
+        {
+            acts.next();
+            self.bout.hear(act, Duration::from_secs_f64(time - at), dt);
+        }
+        let world = World {
+            player: &mut self.player,
+            floor: &mut self.floor,
+            gate: None,
+            errand: None,
+        };
+        let shown = self.bout.advance(dt, self.view, Lead::Player, world);
+        self.view = shown.control;
+        self.time = time;
+        shown
+    }
+
+    /// Everything that happened and the exact final pose of both men.
+    fn outcome(&mut self, acts: &[(f64, Act)], displays: &[f64]) -> (serde_json::Value, String) {
+        self.restart();
+        let mut acts = acts.iter();
+        for &time in displays {
+            self.draw(time, &mut acts);
+        }
+        let mut pose = vec![];
+        self.bout.duel.export_poses(&mut pose).unwrap();
+        (self.bout.duel.report(), String::from_utf8(pose).unwrap())
+    }
+}
+
+/// Five swings, a walk into reach and a raised guard, over six seconds.
+/// The same script drives the native replay in `combat_review`.
+fn encounter() -> Vec<(f64, Act)> {
+    let mut acts = vec![
+        (72, Act::Key(K::KeyW, true)),
+        (97, Act::Key(K::KeyW, false)),
+        (192, Act::Guard(true)),
+        (218, Act::Guard(false)),
+    ];
+    for (start, x, y) in [
+        (16, -7., -1.),
+        (94, -8., -3.),
+        (155, 5., -7.),
+        (224, 2., 8.),
+        (287, -7., -5.),
+    ] {
+        acts.push((start, Act::Strike(true)));
+        let motion = Vec2::new(x, y);
+        let turn = Vec2::ZERO;
+        acts.extend((start..start + 20).map(|i| (i, Act::Point { motion, turn })));
+        acts.push((start + 20, Act::Strike(false)));
+    }
+    acts.sort_by_key(|(i, _)| *i);
+    acts.into_iter()
+        .map(|(i, act)| (f64::from(i) / 60., act))
+        .collect()
+}
+
+fn steady(hz: u32, seconds: u32) -> Vec<f64> {
+    (1..=hz * seconds)
+        .map(|i| f64::from(i) / f64::from(hz))
+        .collect()
+}
+
+/// Intervals between 4 and 45 ms, as under a changing load.
+fn uneven(mut seed: u32, seconds: f64) -> Vec<f64> {
+    let mut times = vec![];
+    let mut t = 0f64;
+    while t < seconds {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        t = (t + 0.004 + 0.041 * f64::from(seed >> 8) / 16777216.).min(seconds);
+        times.push(t);
+    }
+    times
+}
+
+fn same_on_every_display(stage: (Duel, Footing)) {
+    let mut rig = Rig::new(stage);
+    let acts = encounter();
+    let expected = rig.outcome(&acts, &steady(120, 6));
+    let [(swings, contacts, _), _] = rig.bout.duel.tally();
+    println!("swings {swings} contacts {contacts}  {}", expected.0);
+    assert!(swings >= 4 && contacts >= 2, "the men never met");
+    for hz in [30, 60, 75, 90, 144, 240] {
+        assert!(rig.outcome(&acts, &steady(hz, 6)) == expected, "{hz} Hz");
+    }
+    for seed in 1..=3 {
+        assert!(
+            rig.outcome(&acts, &uneven(seed, 6.)) == expected,
+            "uneven {seed}"
+        );
+    }
+}
+
+#[test]
+fn combat_ends_the_same_on_every_display() {
+    same_on_every_display(mannequins());
+}
+
+#[test]
+#[ignore = "two fitted adult residents and their local anatomy fields"]
+fn combat_ends_the_same_for_fitted_residents() {
+    same_on_every_display(fitted());
+}
+
+#[test]
+fn combat_hears_short_acts_between_two_draws() {
+    let mut rig = Rig::new(mannequins());
+    // One slow draw covers a whole press, drag and release.
+    let acts = [
+        (0.021, Act::Strike(true)),
+        (
+            0.034,
+            Act::Point {
+                motion: Vec2::new(-90., -20.),
+                turn: Vec2::ZERO,
+            },
+        ),
+        (0.058, Act::Strike(false)),
+        // Released again before the next step begins.
+        (0.0601, Act::Key(K::KeyW, true)),
+        (0.0612, Act::Key(K::KeyW, false)),
+    ];
+    let slow = rig.outcome(&acts, &[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
+    assert_eq!(rig.bout.duel.tally()[0].0, 1);
+    assert!(rig.view.eye.y < -0.0005, "a tap was lost {}", rig.view.eye);
+    let mut times = steady(240, 1);
+    times.truncate(192);
+    assert!(rig.outcome(&acts, &times) == slow);
+}
+
+#[test]
+fn combat_shows_motion_evenly_and_the_view_at_once() {
+    let mut rig = Rig::new(mannequins());
+    let acts = [(0.1, Act::Key(K::KeyW, true))];
+    let mut acts = acts.iter();
+    let mut last = 0.;
+    // Three draws fall between two steps. None may repeat or jump.
+    for i in 1..=360 {
+        let shown = rig.draw(f64::from(i) / 360., &mut acts);
+        let y = shown.control.eye.y;
+        let root = shown.frames[0].root.y;
+        assert!((root - y).abs() < 0.04, "body left its footing");
+        if i > 180 {
+            let speed = (last - y) * 360.;
+            assert!((1.6..2.1).contains(&speed), "{speed} at {i}");
+        }
+        last = y;
+    }
+    // A turn is visible before any step has used it, and counts once.
+    let look = |x| Act::Point {
+        motion: Vec2::X,
+        turn: Vec2::new(x, 0.),
+    };
+    let before = rig.view.forward;
+    let acts = [(1.0001, look(0.1))];
+    let mut acts = acts.iter();
+    let turned = rig.draw(1.0004, &mut acts).control.forward;
+    let angle = before.truncate().angle_to(turned.truncate()).abs();
+    assert!((0.12..0.14).contains(&angle), "{angle}");
+    let later = rig.draw(1.03, &mut acts).control.forward;
+    assert!(later.distance(turned) < 1e-5);
+    // Paused draws show the very same moment.
+    let held = rig.draw(1.03, &mut acts);
+    let again = rig.draw(1.03, &mut acts);
+    assert_eq!(held.control, again.control);
+    assert_eq!(held.frames[1].joints, again.frames[1].joints);
+}
+
+/// Export the encounter at 60 Hz for `tools/combat/loads.py`.
+#[test]
+#[ignore = "two fitted adult residents and their local anatomy fields"]
+fn combat_showroom_replay() {
+    let mut rig = Rig::new(fitted());
+    let dir = env::var_os("ENGLANDRPG_ARM_DUMP").map(PathBuf::from);
+    if let Some(dir) = &dir {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    let script = encounter();
+    for grip in [100, 25] {
+        rig.bout.duel.grip(grip);
+        rig.restart();
+        let name = format!("pair-60-{grip}");
+        let mut output = dir
+            .as_ref()
+            .map(|dir| BufWriter::new(File::create(dir.join(format!("{name}.ndjson"))).unwrap()));
+        let mut acts = script.iter();
+        let mut peak = [0f32; 2];
+        let mut spent = Duration::ZERO;
+        for i in 1..=360 {
+            let before = Instant::now();
+            rig.draw(f64::from(i) / 60., &mut acts);
+            spent += before.elapsed();
+            let duel = &rig.bout.duel;
+            for (p, v) in peak.iter_mut().zip(duel.sound()) {
+                *p = p.max(v);
+            }
+            if let Some(out) = &mut output {
+                duel.export_poses(out).unwrap();
+            }
+        }
+        println!(
+            "{name} blade {:.2} m/s slip {:.1} mm  {:?}  {:.0} us a draw",
+            peak[0],
+            peak[1],
+            rig.bout.duel.tally(),
+            spent.as_secs_f32() * 1e6 / 360.
+        );
+        if let Some(dir) = &dir {
+            std::fs::write(
+                dir.join(format!("{name}.json")),
+                rig.bout.duel.report().to_string(),
+            )
+            .unwrap();
+        }
+    }
+}

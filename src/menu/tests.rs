@@ -425,7 +425,7 @@ fn fight(village: bool, page: Page) -> Panel {
     p.scene.has_floor = true;
     p.scene.walking = true;
     p.scene.audio = village;
-    p.scene.fight = Some(Bout::default());
+    p.scene.fight = Some(Pair::default());
     p
 }
 

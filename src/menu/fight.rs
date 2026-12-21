@@ -40,7 +40,7 @@ pub enum Part {
     Traction,
 }
 
-impl Bout {
+impl Pair {
     pub(super) fn summary(self) -> &'static str {
         match self.settings.map(|s| s != Settings::default()) {
             [false, false] => "Full strength",
@@ -56,7 +56,7 @@ impl Bout {
 
 /// What the menu needs to know about the encounter behind it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Bout {
+pub struct Pair {
     pub settings: [Settings; 2],
     pub dropped: [bool; 2],
     pub fallen: [bool; 2],
@@ -212,7 +212,7 @@ impl Sheet {
         }
     }
 
-    pub(super) fn controls(self, bout: Bout, out: &mut Vec<Button>) {
+    pub(super) fn controls(self, bout: Pair, out: &mut Vec<Button>) {
         let own = bout.settings[self.man as usize];
         let edit = |e| Action::Fight(e);
         for man in Man::ALL {
@@ -292,7 +292,7 @@ impl Sheet {
     /// Two plain lines. What the control does, then when it takes effect.
     pub(super) fn notes(
         self,
-        bout: Bout,
+        bout: Pair,
         hover: Option<Action>,
         feedback: Feedback,
     ) -> [&'static str; 2] {

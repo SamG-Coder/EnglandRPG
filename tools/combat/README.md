@@ -63,4 +63,8 @@ $dump = $env:ENGLANDRPG_ARM_DUMP
 python tools/combat/loads.py "$dump/pair-60-100.ndjson" "$dump/pair-60-25.ndjson" --labels 'Full grip' '25% grip' -o "$dump/loads.png"
 ~~~
 
-**Known failure at this checkpoint.** The fitted replay records four contacts from five full-grip swings at 30, 60, 90 and 120 Hz. The final states diverge. Read the [project handover](../../docs/production/handover.md) before changing solver tuning. A green test result currently verifies the mechanical checks and output generation, with no assertion of equal outcomes across cadences.
+## One clock for the whole fight
+
+[bout.rs](../../src/viewer/bout.rs) advances both men, their feet, muscles, blades and wounds together, 120 steps a second. The blade divides each step into three. Every key, press and drag keeps the time at which it reached the window and takes effect on the first step after that. A draw blends the two steps around its own time, so any display rate shows smooth motion without changing the fight. The view turns with the pointer at once. A pause shows the same moment until the clock resumes, and a stall never replays more than an eighth of a second.
+
+`combat_ends_the_same_on_every_display` plays the same five swings at 30, 60, 75, 90, 120, 144 and 240 Hz and with three uneven sequences. The complete report and the final pose of both men must match exactly. It runs in the standard suite with two rounded stand-ins. The ignored version repeats it with the local fitted men. Equal results do not make the injury rules realistic. A few milliseconds in a swing can still separate a standing man from a fallen one.

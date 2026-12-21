@@ -7,7 +7,7 @@ mod support;
 mod tests;
 
 use super::{Blade, STOWED, arm::Drive};
-use crate::footing::Footing;
+use crate::{footing::Footing, people::Rigid};
 use glam::{Mat4, Quat, Vec3};
 
 /// IX.13. Measured overall mass. The centre and principal moments come
@@ -118,10 +118,15 @@ pub(super) struct Sword {
 }
 
 impl Sword {
-    pub fn transform(&self) -> Mat4 {
-        self.body.as_ref().map_or(STOWED, |b| {
-            Mat4::from_rotation_translation(b.orientation, b.grip())
+    pub fn placement(&self) -> Rigid {
+        self.body.as_ref().map_or(STOWED, |b| Rigid {
+            rotation: b.orientation,
+            offset: b.grip(),
         })
+    }
+
+    pub fn transform(&self) -> Mat4 {
+        self.placement().matrix()
     }
 
     pub fn held(&self) -> bool {

@@ -135,14 +135,15 @@ impl Live {
     }
 
     fn strengths(&self) -> Result<[crate::combat::Settings; 2]> {
-        Ok(self.duel.as_ref().context("no active duel")?.settings())
+        let bout = self.bout.as_ref().context("no active encounter")?;
+        Ok(bout.duel.settings())
     }
 
     /// Where both bodies and swords are, without the strengths themselves.
     fn fight_pose(&self) -> Result<Vec<serde_json::Value>> {
         let mut text = Vec::new();
-        let duel = self.duel.as_ref().context("no active duel")?;
-        duel.export_poses(&mut text)?;
+        let bout = self.bout.as_ref().context("no active encounter")?;
+        bout.duel.export_poses(&mut text)?;
         let men: Vec<serde_json::Value> = serde_json::from_slice(&text)?;
         Ok(men
             .iter()
@@ -237,7 +238,7 @@ impl Live {
         self.menu_back();
         ensure!(!self.pause.open(), "resume failed");
         self.menu_frames(o, 45)?;
-        let dropped = |live: &Self| live.duel.as_ref().map(|d| d.dropped());
+        let dropped = |live: &Self| live.bout.as_ref().map(|b| b.duel.dropped());
         ensure!(
             self.strengths()? == expected && dropped(self) == Some([true, true]),
             "a hand without grip or thumb kept its sword"
@@ -353,7 +354,7 @@ impl Live {
             self.review_neural(o, dir)?;
         }
         self.menu_back();
-        let fight = if self.duel.is_some() {
+        let fight = if self.bout.is_some() {
             self.review_fight(o, dir)?;
             camera = self.renderer.camera;
             wind = self.playback.wind;
@@ -572,7 +573,7 @@ impl Live {
         if next.presentation.generated() {
             // Frames under a hint are never generated. The first swing
             // hint of a fight stays for six seconds.
-            for _ in 0..if self.duel.is_some() { 25 } else { 0 } {
+            for _ in 0..if self.bout.is_some() { 25 } else { 0 } {
                 if self.chain.generation_counts().0 == tagged {
                     self.menu_frames(o, 16)?;
                 }

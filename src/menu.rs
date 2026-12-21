@@ -4,7 +4,7 @@ use crate::{nvidia::Capabilities, viewer::preferences::Preferences};
 mod fight;
 mod graphics;
 mod neural;
-pub use fight::{Bout, Edit as FightEdit, Man, Part, Sheet};
+pub use fight::{Edit as FightEdit, Man, Pair, Part, Sheet};
 pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
 mod art;
@@ -128,7 +128,7 @@ pub struct SceneState {
     pub has_floor: bool,
     pub free: bool,
     /// Present only while two men are loaded.
-    pub fight: Option<Bout>,
+    pub fight: Option<Pair>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -96,52 +96,69 @@ impl Duel {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::tests::fitted, *};
+    use super::{
+        super::tests::{fitted, mannequins},
+        *,
+    };
     use crate::{
+        combat::STEP,
         footing::{EYE, Footing},
         people::Locomotion,
     };
     use glam::{Vec2, Vec3};
 
-    /// Three seconds. The player swings while the opponent closes in.
-    struct Bout {
+    /// The player swings and walks in while the opponent closes.
+    struct Trial {
         duel: Duel,
         floor: Footing,
         gait: Locomotion,
         eye: Vec3,
-        frame: u32,
+        steps: u32,
     }
 
-    impl Bout {
-        const DT: f32 = 1. / 60.;
+    impl Trial {
+        fn new((duel, floor): (Duel, Footing)) -> Self {
+            let mut trial = Self {
+                duel,
+                floor,
+                gait: Locomotion::new(Vec3::ZERO, 0.),
+                eye: Vec3::ZERO,
+                steps: 0,
+            };
+            trial.restart();
+            trial
+        }
         fn restart(&mut self) {
             self.eye = Vec3::Z * EYE;
             self.duel.reset(self.eye, Vec3::NEG_Y, &self.floor).unwrap();
             self.gait = Locomotion::new(Vec3::ZERO, 0.);
-            self.frame = 0;
+            self.steps = 0;
+            self.step(0.);
         }
-        fn run(&mut self, frames: u32) {
-            for i in self.frame..self.frame + frames {
-                let t = i % 75;
+        fn step(&mut self, dt: f32) {
+            self.gait.face(Vec2::NEG_Y);
+            let walk = self.duel.walk(0);
+            let at = self.eye - Vec3::Z * EYE;
+            let live = self.gait.step(&walk, at, dt, |_| 0.).frame;
+            self.duel.step(&self.floor, live, self.eye, dt);
+        }
+        fn run(&mut self, steps: u32) {
+            for i in self.steps..self.steps + steps {
+                let t = i % 150;
                 match t {
-                    16 => self.duel.press(true),
-                    36 => self.duel.press(false),
+                    32 => self.duel.press(true),
+                    72 => self.duel.press(false),
                     _ => {}
                 }
-                if (16..36).contains(&t) {
-                    self.duel.drag(Vec2::new(-7., -1.));
+                if (32..72).contains(&t) {
+                    self.duel.drag(Vec2::new(-3.5, -0.5));
                 }
-                let (dt, duel) = (Self::DT, &mut self.duel);
-                self.gait.face(Vec2::NEG_Y);
-                let speed = if (40..70).contains(&i) { 1.6 } else { 0. };
-                let next = self.eye - Vec3::Y * speed * dt;
-                self.eye = duel.constrain(&self.floor, self.eye, next, dt);
-                let walk = duel.fighters[0].walk.clone();
-                let at = self.eye - Vec3::Z * EYE;
-                let live = self.gait.step(&walk, at, dt, |_| 0.).frame;
-                duel.advance(&self.floor, live, self.eye, dt);
+                let speed = if (80..140).contains(&i) { 1.6 } else { 0. };
+                let next = self.eye - Vec3::Y * speed * STEP;
+                self.eye = self.duel.constrain(&self.floor, self.eye, next, STEP);
+                self.step(STEP);
             }
-            self.frame += frames;
+            self.steps += steps;
         }
         /// Bodies and swords only. The full record repeats the strengths.
         fn poses(&self) -> Vec<serde_json::Value> {
@@ -152,19 +169,6 @@ mod tests {
                 .map(|m| serde_json::json!([m["root"], m["facing"], m["joints"], m["hilt"]]))
                 .collect()
         }
-    }
-
-    fn bout() -> Bout {
-        let (duel, floor) = fitted();
-        let mut b = Bout {
-            duel,
-            floor,
-            gait: Locomotion::new(Vec3::ZERO, 0.),
-            eye: Vec3::ZERO,
-            frame: 0,
-        };
-        b.restart();
-        b
     }
 
     fn weaken(i: usize) -> (&'static str, Settings) {
@@ -185,14 +189,12 @@ mod tests {
         (name, s)
     }
 
-    #[test]
-    #[ignore = "two fitted adult residents and their local anatomy fields"]
-    fn each_strength_changes_the_live_fight_of_its_own_man() {
-        let mut b = bout();
-        b.run(180);
+    fn each_strength_moves_its_own_man(stage: (Duel, Footing)) {
+        let mut b = Trial::new(stage);
+        b.run(360);
         let usual = b.poses();
         b.restart();
-        b.run(180);
+        b.run(360);
         assert_eq!(b.poses(), usual, "the reference must repeat");
         for man in 0..2 {
             for i in 0..12 {
@@ -201,7 +203,7 @@ mod tests {
                 pair[man] = weak;
                 b.duel.configure(Default::default());
                 b.restart();
-                b.run(60);
+                b.run(120);
                 b.duel.configure(pair);
                 for (j, f) in b.duel.fighters.iter().enumerate() {
                     let full = f.grip == 1.
@@ -211,7 +213,7 @@ mod tests {
                         && f.traction == 1.;
                     assert_eq!(full, j != man, "{name} reached the wrong man");
                 }
-                b.run(120);
+                b.run(240);
                 assert_ne!(b.poses()[man], usual[man], "{name} did nothing");
                 println!(
                     "{} {name:9} dropped {:?} fallen {:?}",
@@ -226,27 +228,24 @@ mod tests {
         }
     }
 
-    #[test]
-    #[ignore = "two fitted adult residents and their local anatomy fields"]
-    fn lost_sword_returns_only_on_restart_and_settings_survive_it() {
-        let mut b = bout();
-        b.run(10);
+    fn lost_sword_returns_only_on_restart(stage: (Duel, Footing)) {
+        let mut b = Trial::new(stage);
+        b.run(20);
         for man in 0..2 {
             let mut pair = <[Settings; 2]>::default();
             pair[man] = weaken(0).1;
             b.duel.configure(pair);
-            b.run(30);
+            b.run(60);
             assert!(b.duel.dropped()[man] && !b.duel.dropped()[1 - man]);
             // Strength alone cannot put the sword back in his hand.
             b.duel.configure(Default::default());
-            b.run(30);
+            b.run(60);
             assert!(b.duel.dropped()[man]);
             b.restart();
-            b.run(10);
+            b.run(20);
             assert_eq!(b.duel.dropped(), [false; 2]);
         }
-        let weak = weaken(1).1;
-        let pair = [Settings::default(), weak];
+        let pair = [Settings::default(), weaken(1).1];
         b.duel.configure(pair);
         b.restart();
         assert_eq!(b.duel.settings(), pair);
@@ -254,19 +253,40 @@ mod tests {
         assert_eq!(b.duel.fighters[0].muscles.strength, [1.; 7]);
     }
 
-    #[test]
-    #[ignore = "two fitted adult residents and their local anatomy fields"]
-    fn values_restored_before_resuming_leave_no_trace() {
-        let mut b = bout();
-        b.run(120);
+    fn restored_values_leave_no_trace(stage: (Duel, Footing)) {
+        let mut b = Trial::new(stage);
+        b.run(240);
         let usual = b.poses();
         b.restart();
-        b.run(47);
+        b.run(95);
         for i in 0..12 {
             b.duel.configure([weaken(i).1; 2]);
         }
         b.duel.configure(Default::default());
-        b.run(73);
+        b.run(145);
         assert_eq!(b.poses(), usual);
+    }
+
+    #[test]
+    fn each_strength_changes_the_live_fight_of_its_own_man() {
+        each_strength_moves_its_own_man(mannequins());
+    }
+
+    #[test]
+    fn a_restart_returns_the_sword_and_keeps_the_settings() {
+        lost_sword_returns_only_on_restart(mannequins());
+    }
+
+    #[test]
+    fn values_restored_before_resuming_leave_no_trace() {
+        restored_values_leave_no_trace(mannequins());
+    }
+
+    #[test]
+    #[ignore = "two fitted adult residents and their local anatomy fields"]
+    fn strengths_hold_for_fitted_residents() {
+        each_strength_moves_its_own_man(fitted());
+        lost_sword_returns_only_on_restart(fitted());
+        restored_values_leave_no_trace(fitted());
     }
 }

@@ -4,12 +4,11 @@ use glam::Vec2;
 
 impl Live {
     pub(super) fn restart_duel(&mut self) -> Result<()> {
-        let duel = self.duel.as_mut().context("no active duel")?;
-        duel.reset(
-            self.home.eye,
-            self.home.forward,
-            self.footing.as_ref().unwrap(),
-        )?;
+        let floor = self.footing.as_ref().unwrap();
+        self.bout
+            .as_mut()
+            .context("no active encounter")?
+            .restart(self.home, floor)?;
         self.grounded = true;
         self.input.clear_pending();
         self.playback.follow = false;
@@ -48,7 +47,6 @@ impl Live {
             ensure!(attempts < count + 24, "combat review stalled");
             if submitted != Some(i) {
                 submitted = Some(i);
-                let duel = self.duel.as_mut().unwrap();
                 // First swing at a distance, then walk into range. Distinct
                 // paths exercise lateral, overhead and rising trajectories.
                 self.input.hold_for_review(if (72..=96).contains(&i) {
@@ -64,20 +62,23 @@ impl Live {
                     (287, Vec2::new(-7., -5.)),
                 ] {
                     if i == start {
-                        duel.press(true);
+                        self.input.note(Act::Strike(true));
                     }
                     if (start..start + 20).contains(&i) {
-                        duel.drag(dir);
+                        self.input.note(Act::Point {
+                            motion: dir,
+                            turn: Vec2::ZERO,
+                        });
                     }
                     if i == start + 20 {
-                        duel.press(false);
+                        self.input.note(Act::Strike(false));
                     }
                 }
                 if i == 192 {
-                    duel.cover(true);
+                    self.input.note(Act::Guard(true));
                 }
                 if i == 218 {
-                    duel.cover(false);
+                    self.input.note(Act::Guard(false));
                 }
             }
             let before = Instant::now();
@@ -90,7 +91,7 @@ impl Live {
                 out.append(&mut self.renderer, i)?;
             }
             if let Some(out) = &mut poses {
-                self.duel.as_ref().unwrap().export_poses(out)?;
+                self.bout.as_ref().unwrap().duel.export_poses(out)?;
             }
             if let Some(file) = &mut movie {
                 file.write_all(&self.presented_pixels("combat")?)?;
@@ -131,7 +132,7 @@ impl Live {
         if let Some(out) = &mut poses {
             out.flush()?;
         }
-        let mut report = self.duel.as_ref().unwrap().report();
+        let mut report = self.bout.as_ref().unwrap().duel.report();
         println!("Combat    {report}");
         report["step_hz"] = json!(60);
         report["output"] = json!(self.chain.output());

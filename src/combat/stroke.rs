@@ -85,8 +85,12 @@ const COVER: Guard = Guard {
 };
 
 impl Stroke {
+    pub fn ready(&self) -> bool {
+        !self.busy() && !self.guard && self.fatigue <= 0.92
+    }
+
     pub fn begin(&mut self) -> bool {
-        if self.busy() || self.guard || self.fatigue > 0.92 {
+        if !self.ready() {
             return false;
         }
         self.drag = Some(Vec2::ZERO);
