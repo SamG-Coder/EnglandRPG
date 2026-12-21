@@ -32,6 +32,9 @@ impl Contact {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Walk {
     pub stature: f32,
+    /// Additional abduction of the fitted arm in radians.
+    #[serde(default)]
+    pub(super) spread: f32,
     steps: Vec<Contact>,
     #[serde(default = "bare_foot")]
     sole_z: f32,
@@ -72,6 +75,7 @@ impl Walk {
         ensure!(
             self.stature.is_finite()
                 && self.stature.abs() <= 0.18
+                && (0.0..=0.21).contains(&self.spread)
                 && (-0.05..=0.).contains(&self.sole_z)
                 && self.initial_push.iter().flatten().all(|v| v.abs() <= 0.04)
                 && (2..=80).contains(&self.steps.len()),

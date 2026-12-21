@@ -76,9 +76,25 @@ impl Skinner {
                 previous: first - history.previous_base,
                 count: piece.range.len() as u32,
             });
-            for v in &s.vertices[first as usize..piece.range.end as usize] {
+            for (i, v) in s.vertices[first as usize..piece.range.end as usize]
+                .iter()
+                .enumerate()
+            {
                 let rest = v.position.truncate();
-                let Weights { joint, weight } = weights(rest, actor.walk.stature, piece.region);
+                // The spare high byte selects a cloth-cell frame. Attached
+                // vertices need only their residual and original normal.
+                let (rest, Weights { joint, weight }) =
+                    if let Some(anchor) = piece.cloth.as_ref().and_then(|p| p.anchor(i)) {
+                        (
+                            rest - anchor,
+                            Weights {
+                                joint: [0, 0, 0, 1],
+                                weight: [0, 0],
+                            },
+                        )
+                    } else {
+                        (rest, weights(rest, &actor.walk, piece.region, None))
+                    };
                 data.push(Binding {
                     rest,
                     normal: v.normal.truncate(),

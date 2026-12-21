@@ -163,6 +163,20 @@ struct Support {
 }
 
 impl Walk {
+    pub(super) fn shoulder(&self, i: usize) -> Vec3 {
+        Vec3::new(0.204 * side(i), 0.019, 1.409 + 0.956 * self.stature)
+    }
+
+    /// Undo the fitter's extra arm abduction in the plane of the palm.
+    /// The 1.8 degree resting pitch is applied after splay in Stance.
+    pub(super) fn arm_bind(&self, i: usize) -> Rigid {
+        let pitch = Quat::from_rotation_x(1.8_f32.to_radians());
+        Rigid::about(
+            self.shoulder(i),
+            pitch * Quat::from_rotation_y(side(i) * self.spread) * pitch.conjugate(),
+        )
+    }
+
     fn support_frame(&self, time: f32) -> Support {
         let h = self.stature;
         let (mut root, phase, amount) = self.travel(time);
@@ -239,14 +253,15 @@ impl Walk {
         for i in 0..2 {
             let s = side(i);
             let cycle = s * (phase - 0.16).cos() * amount;
-            let shoulder = Vec3::new(0.204 * s, 0.019, 1.409 + 0.956 * h);
+            let shoulder = self.shoulder(i);
             let elbow = Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h);
             let wrist = Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h);
             let k = limb(i);
             j[k + CLAVICLE] = j[CHEST].child(axial(1.362 + 0.92 * h), yaw(-0.018 * swing));
             j[k + ARM] = j[k + CLAVICLE].child(
                 shoulder,
-                pitch(0.263 * cycle + 0.061 * amount) * roll(-s * (0.024 + 0.025 * amount)),
+                pitch(0.263 * cycle + 0.061 * amount)
+                    * roll(-s * (0.024 + self.spread + 0.025 * amount)),
             );
             j[k + FOREARM] = j[k + ARM].child(elbow, pitch(0.114 * cycle - 0.175 * amount));
             j[k + HAND] = j[k + FOREARM].child(
@@ -255,6 +270,15 @@ impl Walk {
             );
             let lag = s * (phase - 0.51).cos() * amount;
             super::digits::pose(&mut j, i, h, lag, time);
+            if self.spread > 0. {
+                let bind = self.arm_bind(i);
+                for joint in &mut j[k + ARM..=k + HAND] {
+                    *joint = joint.then(bind);
+                }
+                for joint in &mut j[finger(i, 0)..finger(i, 0) + 15] {
+                    *joint = joint.then(bind);
+                }
+            }
         }
         Frame {
             time,

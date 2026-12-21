@@ -23,6 +23,7 @@ fn swatch() -> Pattern {
         nodes,
         cells,
         attachments,
+        sleeves: Vec::new(),
         fabric: Fabric::Linen,
     }
 }
@@ -115,4 +116,16 @@ fn wet_weather_changes_the_response_without_detaching_the_waist() {
         }
     }
     assert!(diff > 1e-4);
+}
+
+#[test]
+fn sewn_sleeve_and_waist_stay_independent_across_the_same_point() {
+    let mut shirt = swatch();
+    assert_eq!(shirt.anchor(0), None);
+    shirt.sleeves = vec![0, 255, 0, 0, 255, 0, 0, 255, 0];
+    let centre = shirt.nodes[0].point.lerp(shirt.nodes[4].point, 0.5);
+    assert!(shirt.anchor(0).unwrap().abs_diff_eq(centre, 1.0e-6));
+    shirt.nodes[1].point = shirt.nodes[0].point;
+    let garment = Garment::new(&shirt, &crate::people::tests::level(0.), Region::Lower);
+    assert_ne!(garment.weights[0].joint, garment.weights[1].joint);
 }

@@ -2,6 +2,7 @@
 
 WVE1 stores node positions in metres, one-sided clearance, free travel,
 ordered quad cells and one bilinear attachment for each render vertex.
+WVE2 appends one byte of sleeve support per node on tailored patterns.
 """
 
 import struct
@@ -53,6 +54,7 @@ class Weave:
             columns = stations(w - 1, col_step)
             self.panels.append(Grid(p.nodes[np.ix_(rows, columns)], rows, columns, p.reverse))
         nodes = np.unique(np.concatenate([g.nodes.ravel() for g in self.panels]))
+        self.sewn = nodes
         if len(nodes) > 65535:
             raise ValueError("Too many simulated nodes")
         for g in self.panels:
@@ -134,12 +136,20 @@ class Weave:
         self.attachments.append(grid.coordinates(nearest + f, np.full_like(f, 0.5)))
         return draw
 
-    def write(self, path, count):
+    def write(self, path, count, sleeves=None):
         mapping = np.concatenate(self.attachments)
         if len(mapping) != count or not np.isfinite(self.data).all() or len(self.data) > 65535:
             raise ValueError("Incomplete cloth attachment")
+        header = b"WVE1" if sleeves is None else b"WVE2"
         with path.open("xb") as f:
-            f.write(struct.pack("<4sIII", b"WVE1", len(self.data), len(self.cells), len(mapping)))
+            f.write(struct.pack("<4sIII", header, len(self.data), len(self.cells), len(mapping)))
             self.data.astype("<f4").tofile(f)
             self.cells.astype("<u2").tofile(f)
             mapping.astype("<u2").tofile(f)
+            if sleeves is not None:
+                weights = np.asarray(sleeves)[self.sewn]
+                if weights.shape != (len(self.data),) or not np.all(
+                    (weights >= 0.0) & (weights <= 1.0)
+                ):
+                    raise ValueError("Invalid sewn sleeve support")
+                np.rint(255.0 * weights).astype("u1").tofile(f)

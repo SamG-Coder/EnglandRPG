@@ -3,6 +3,8 @@
 mod asset;
 mod constraints;
 #[cfg(test)]
+mod probe;
+#[cfg(test)]
 mod tests;
 
 use super::{Frame, Region, Rigid, Walk, Weights, weights};
@@ -52,6 +54,7 @@ struct Garment {
     normal: Vec<Vec3>,
     bind_normal: Vec<Vec3>,
     posed_normal: Vec<Vec3>,
+    orientation: Vec<Quat>,
 }
 
 fn normals(points: &[Vec3], cells: &[[u16; 4]], dest: &mut [Vec3]) {
@@ -102,7 +105,7 @@ impl Garment {
         }
     }
 
-    fn new(p: &Pattern, h: f32, region: Region) -> Self {
+    fn new(p: &Pattern, walk: &Walk, region: Region) -> Self {
         let rest: Vec<_> = p.nodes.iter().map(|v| v.point).collect();
         let blank = vec![Vec3::ZERO; rest.len()];
         let mut bind_normal = blank.clone();
@@ -113,7 +116,15 @@ impl Garment {
             weights: p
                 .nodes
                 .iter()
-                .map(|v| weights(v.point, h, region))
+                .enumerate()
+                .map(|(i, v)| {
+                    weights(
+                        v.point,
+                        walk,
+                        region,
+                        p.sleeves.get(i).map(|&s| f32::from(s) / 255.),
+                    )
+                })
                 .collect(),
             mass: p.nodes.iter().map(|v| (v.travel / 0.009).min(1.)).collect(),
             links: Links::new(&p.nodes, &p.cells, p.fabric),
@@ -123,6 +134,11 @@ impl Garment {
             outward: blank.clone(),
             normal: blank.clone(),
             posed_normal: blank,
+            orientation: if p.sleeves.is_empty() {
+                vec![]
+            } else {
+                vec![Quat::IDENTITY; rest.len()]
+            },
             positions: rest,
             bind_normal,
         }
@@ -133,11 +149,22 @@ impl Garment {
         for i in 0..self.nodes.len() {
             let node = self.nodes[i];
             let skin = self.weights[i].resolve(&bones);
-            let target = skin.point(node.point) + frame.root;
+            let mut target = skin.point(node.point) + frame.root;
+            if !self.orientation.is_empty() && node.point.z < 0.913 {
+                // A loose skirt slides along a moving thigh. Use the
+                // height of the pelvis as the hanging reference and
+                // preserve clearance along the local garment normal.
+                let hanging = frame.joints[super::skeleton::PELVIS].point(node.point) + frame.root;
+                let drop = (target.z - hanging.z) * super::ramp(0.896, 0.605, node.point.z);
+                target -= (skin.rotation * Vec3::Z) * (drop * 0.56);
+            }
             let outward = skin.rotation * node.outward;
             let flow = (target - self.goal[i]) * RATE;
             self.outward[i] = outward;
             self.posed_normal[i] = skin.rotation * self.bind_normal[i];
+            if let Some(orientation) = self.orientation.get_mut(i) {
+                *orientation = skin.rotation;
+            }
             self.goal[i] = target;
             if reset || node.travel == 0. {
                 self.velocity[i] = Vec3::ZERO;
@@ -164,8 +191,10 @@ impl Garment {
         self.links.reset();
         for _ in 0..ITERATIONS {
             self.links.project(&mut self.positions, &self.mass);
-            self.links
-                .relax(&mut self.positions, &self.goal, &self.mass);
+            if self.orientation.is_empty() {
+                self.links
+                    .relax(&mut self.positions, &self.goal, &self.mass);
+            }
             for (i, point) in self.positions.iter_mut().enumerate() {
                 let node = self.nodes[i];
                 let n = self.outward[i];
@@ -190,12 +219,43 @@ impl Garment {
             } else {
                 Quat::IDENTITY
             };
+            let (offset, turn) = if let Some(&orientation) = self.orientation.get(i) {
+                (point - frame.root, rot * orientation)
+            } else {
+                (point - self.goal[i], rot)
+            };
             *c = Correction {
-                displacement: (point - self.goal[i]).extend(0.),
-                rotation: Vec4::from_array(rot.to_array()),
+                displacement: offset.extend(0.),
+                rotation: Vec4::from_array(turn.to_array()),
             };
         }
     }
+}
+
+/// Different pieces share the pose and reserved clearances, never
+/// particles. Preserve projection order within each sewn piece.
+fn solve_panels(
+    garments: &mut [Garment],
+    out: &mut [Correction],
+    frame: &Frame,
+    reset: bool,
+    air: Air,
+) {
+    if garments.len() <= 1 || out.len() < 1500 {
+        let mut dest = out;
+        for garment in garments {
+            let (piece, tail) = dest.split_at_mut(garment.nodes.len());
+            garment.integrate(frame, reset, air, piece);
+            dest = tail;
+        }
+        return;
+    }
+    let (a, b) = garments.split_at_mut(garments.len() / 2);
+    let (left, right) = out.split_at_mut(a.iter().map(|g| g.nodes.len()).sum());
+    rayon_core::join(
+        || solve_panels(a, left, frame, reset, air),
+        || solve_panels(b, right, frame, reset, air),
+    );
 }
 
 /// Two adjacent fixed steps, blended at the render clock. Seek from a
@@ -234,8 +294,7 @@ impl Simulation {
                 inner.cover(&by_height);
             }
         }
-        self.garments
-            .push(Garment::new(p, self.walk.stature, region));
+        self.garments.push(Garment::new(p, &self.walk, region));
         out.extend(p.attachments.iter().map(|a| Attachment {
             corner: a.corner.map(|k| k + base),
             uv: a.uv,
@@ -253,12 +312,7 @@ impl Simulation {
     fn solve(&mut self, tick: u32, reset: bool, air: Air) {
         let f = self.walk.sample(tick as f32 * STEP);
         std::mem::swap(&mut self.next, &mut self.last);
-        let mut start = 0;
-        for g in &mut self.garments {
-            let end = start + g.nodes.len();
-            g.integrate(&f, reset, air, &mut self.next[start..end]);
-            start = end;
-        }
+        solve_panels(&mut self.garments, &mut self.next, &f, reset, air);
         self.tick = Some(tick);
     }
 
@@ -278,7 +332,12 @@ impl Simulation {
         }
         for ((out, a), b) in self.draw.iter_mut().zip(&self.last).zip(&self.next) {
             out.displacement = a.displacement.lerp(b.displacement, t.fract());
-            out.rotation = a.rotation.lerp(b.rotation, t.fract());
+            let sign = if a.rotation.dot(b.rotation) < 0. {
+                -1.
+            } else {
+                1.
+            };
+            out.rotation = a.rotation.lerp(b.rotation * sign, t.fract());
         }
         &self.draw
     }

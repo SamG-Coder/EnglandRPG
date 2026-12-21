@@ -43,7 +43,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
     sole = sole[sole[:, 2] < sole[:, 2].min() + 0.025]
     origin, gaps = contact(scene, sole, centre, yaw)
     ground = Plant.solve(scene, origin, yaw, skin)
-    pose = None if bind else Stance(delta * 1000.0, support=ground)
+    spread = dress.spread(wear)
+    pose = None if bind else Stance(delta * 1000.0, splay=Stance.splay + spread, support=ground)
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
@@ -65,6 +66,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
             origin, gaps = contact(scene, planted, centre, yaw)
             resident["origin"] = origin
         resident["motion"] = schedule(scene, origin, yaw, planted, delta, sole_z=sole_z)
+        if spread:
+            resident["motion"]["spread"] = math.radians(spread)
         review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
     (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")

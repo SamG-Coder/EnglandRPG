@@ -113,3 +113,25 @@ The [London Museum boot dated 1330–50](https://www.londonmuseum.org.uk/collect
 * `wardrobe/last.py` builds sections over the toes, sole, instep and hose. `boot.py` turns the edge into the sole and cuts actual holes through the leather. Laces share the simulation with the upper. The sole follows the articulated foot and toe. The upper has a tighter limit over the instep.
 * `wardrobe/chart.py` unrolls the two sections independently at their stitched join. A conformal solve followed by local rotations preserves grain scale on the curved surface. Check the refined chart for foldovers before writing it. Both feet use the same calfskin swatch with separate wear in rest space.
 * The manifest stores the fitted sole height and two initial roll corrections. Older barefoot walks retain their previous defaults. Regenerate the step plan with the fitted soles whenever footwear changes.
+
+
+## Linen shirt and articulated sleeves
+
+```powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/shirt --walk --wear hose boots shirt
+./tools/people/review.ps1 out/people/shirt/resident.json -Side Front -Neural
+```
+
+The reconstruction uses a loose, collarless shirt with sleeves, an underarm insert, a deeper front neckline and a turned opening. See the [shirt construction in Sarah Thursfield's tailoring guide](https://codex.siah.ac/uploads/short-url/6eY5Q0ZnzZcMlAD0ipJQyWellm.pdf#page=72). This guide describes a range of reconstructions across several centuries. The slit length, tone, fit and individual folds are choices for this worker. A shirt-only fitting makes the layers underneath a coat easier to inspect.
+
+* `tailor.py` measures the body and earlier garments. Four simulation grids meet at two underarms. The shoulder continues into the breast without a horizontal seam. `linen_folds.py` models the initial creases. The cloth solver moves them with the wearer.
+* The stance reserves space for the sleeves. The arm bind transform accounts for that spread at the wrist and all finger pivots. A bare fitting retains its original stance. Use pieces made for the same stance.
+* WVE2 extends the WVE1 file with one byte of sleeve influence per node. This lets two close surfaces follow different limbs. For WVE2 the GPU stores each fine vertex relative to its interpolated cell at rest. It transports the offset and the surface normal with the simulated frame. Earlier, closely fitted pieces keep their original skinning plus displacement.
+* The renderer advances the constraints at 120 Hz. The loader reserves clearance between layers at fitting time. Independent pieces can then solve concurrently with the same order of constraints within each piece. This controls local motion within a fitted envelope. New actions and layered outfits still need contact checks.
+
+To measure cloth separately from drawing, run the following once per fresh fitting. The diagnostic writes `resident.panels.bin` next to the manifest. It samples the coarse positions or corrections, and rotations, every ten simulation ticks. The GPU check above remains the check of the final surface.
+
+```powershell
+$env:PEOPLE_WALK='out/people/shirt/resident.json'
+cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
+```

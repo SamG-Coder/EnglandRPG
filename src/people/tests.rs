@@ -64,6 +64,48 @@ fn sole_contact_is_stationary_through_roll_and_weight_transfer() {
 }
 
 #[test]
+fn dressed_arm_preserves_the_elbow_wrist_and_finger_pivots() {
+    use skeleton::*;
+    for h in [-0.092, 0.0146, 0.105] {
+        let mut walk = level(h);
+        walk.spread = 3.15_f32.to_radians();
+        walk.validate().unwrap();
+        for tick in 0..600 {
+            let pose = walk.sample(tick as f32 / 120.);
+            for i in 0..2 {
+                let from = walk.arm_bind(i);
+                let original = |v: Vec3| from.rotation.conjugate() * (v - from.offset);
+                let chain = &pose.joints[limb(i)..];
+                let s = stride::side(i);
+                for (a, b, point) in [
+                    (CLAVICLE, ARM, walk.shoulder(i)),
+                    (ARM, FOREARM, Vec3::new(s * 0.220, 0.016, 1.111 + 0.674 * h)),
+                    (
+                        FOREARM,
+                        HAND,
+                        Vec3::new(s * 0.246, -0.041, 0.854 + 0.478 * h),
+                    ),
+                ] {
+                    let pivot = original(point);
+                    assert!(chain[a].point(pivot).distance(chain[b].point(pivot)) < 1.0e-5);
+                }
+                for (d, finger_points) in digits::PIVOTS.iter().enumerate() {
+                    let mut parent = chain[HAND];
+                    for (k, xyz) in finger_points.iter().enumerate() {
+                        let point = Vec3::from_array(*xyz) * Vec3::new(s, 1., 1.) * 0.001
+                            + Vec3::Z * (0.478 * h);
+                        let pivot = original(point);
+                        let child = pose.joints[finger(i, d) + k];
+                        assert!(parent.point(pivot).distance(child.point(pivot)) < 1.0e-5);
+                        parent = child;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn malformed_support_and_impossible_step_rejected() {
     for (key, value) in [
         ("leg", json!(1)),

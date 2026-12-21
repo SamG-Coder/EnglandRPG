@@ -1,4 +1,4 @@
-//! Fitted render meshes retain their own topology. The WVE1 sidecar links
+//! Fitted render meshes retain their own topology. The WVE1 or WVE2 sidecar links
 //! them to the much smaller simulation surface along grain and seam lines.
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
@@ -42,6 +42,8 @@ pub(crate) struct Pattern {
     pub(super) nodes: Vec<Node>,
     pub(super) cells: Vec<[u16; 4]>,
     pub attachments: Vec<Attachment>,
+    /// Fraction of each node supported by a sleeve. Empty for WVE1.
+    pub(super) sleeves: Vec<u8>,
 }
 
 fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
@@ -51,14 +53,27 @@ fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
 }
 
 impl Pattern {
+    /// The render vertex stores its offset from the sewn cell at rest.
+    /// The solver transports that fine offset with the moving cell frame.
+    pub(crate) fn anchor(&self, i: usize) -> Option<Vec3> {
+        if self.sleeves.is_empty() {
+            return None;
+        }
+        let a = self.attachments[i];
+        let [u, v] = a.uv.map(|t| f32::from(t) / 65535.);
+        let [tl, tr, bl, br] = a.corner.map(|k| self.nodes[k as usize].point);
+        Some(tl.lerp(tr, u).lerp(bl.lerp(br, u), v))
+    }
+
     pub fn load(path: &Path, fabric: Fabric, vertices: usize, budget: &mut Budget) -> Result<Self> {
         let mut f =
             File::open(path).with_context(|| format!("opening garment {}", path.display()))?;
         let mut bytes = [0u8; 16];
         f.read_exact(&mut bytes)?;
         let [magic, n, q, v] = bytemuck::pod_read_unaligned::<[u32; 4]>(&bytes);
+        let tailored = magic == u32::from_le_bytes(*b"WVE2");
         ensure!(
-            magic == u32::from_le_bytes(*b"WVE1") && v as usize == vertices,
+            (tailored || magic == u32::from_le_bytes(*b"WVE1")) && v as usize == vertices,
             "invalid cloth header"
         );
         let (n, q) = (n as usize, q as usize);
@@ -72,12 +87,18 @@ impl Pattern {
         budget.cells += q;
         budget.vertices += vertices;
         ensure!(
-            f.metadata()?.len() == (16 + n * 32 + q * 8 + vertices * 12) as u64,
+            f.metadata()?.len()
+                == (16 + n * (32 + usize::from(tailored)) + q * 8 + vertices * 12) as u64,
             "incomplete garment mapping"
         );
         let nodes = read::<Node>(&mut f, n)?;
         let cells = read::<[u16; 4]>(&mut f, q)?;
         let attachments = read::<Attachment>(&mut f, vertices)?;
+        let sleeves = if tailored {
+            read::<u8>(&mut f, n)?
+        } else {
+            vec![]
+        };
         ensure!(
             nodes.iter().all(|v| v.point.length_squared() < 16.
                 && (v.outward.length_squared() - 1.).abs() < 0.005
@@ -115,6 +136,7 @@ impl Pattern {
             nodes,
             cells,
             attachments,
+            sleeves,
             fabric,
         })
     }

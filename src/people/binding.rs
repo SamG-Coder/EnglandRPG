@@ -1,6 +1,6 @@
 //! Bind the fitted exterior in metres. Use identical weights at shared
 //! positions, including split normals and the roots of individual fibres.
-use super::Rigid;
+use super::{Rigid, Walk};
 use super::{ramp, skeleton::*};
 use glam::{Quat, Vec3, Vec4};
 
@@ -58,7 +58,8 @@ pub(crate) enum Region {
     Gaze,
 }
 
-pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
+pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>) -> Weights {
+    let h = walk.stature;
     let i = usize::from(p.x > 0.);
     if region == Region::Gaze {
         return Weights::pair(EYE + i, EYE + i, 0.);
@@ -70,34 +71,66 @@ pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
     let elbow = z - 0.674 * h;
     let shoulder = z - 0.956 * h;
     let limit = 0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow);
-    let arm = if region == Region::Lower || hand < 0.610 || shoulder > 1.479 {
+    // A sleeve can pass within millimetres of the shirt body. Carry its
+    // support from the pattern until it merges into the shoulder cap.
+    let cap = || {
+        let border =
+            0.024 * ramp(0.044, 0.147, (p.y - 0.015).abs()) * (1. - ramp(1.204, 1.360, shoulder));
+        ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder))
+    };
+    let arm = if let Some(sewn) = sleeve {
+        // Blend both sides of the gusset before they meet. Keep the
+        // shoulder field continuous over the sleeve and the chest.
+        let over = ramp(1.135, 1.275, shoulder);
+        let border = 0.031 * ramp(0.044, 0.148, (p.y - 0.011).abs());
+        let side = ramp(0.102 + border, 0.256 + border, x) * (1. - over) + cap() * over;
+        let join = ramp(0.972, 1.098, elbow);
+        let attach = ramp(1.024, 1.098, elbow);
+        sewn * (1. - join) + side * (sewn * join + (1. - sewn) * attach)
+    } else if region == Region::Lower || hand < 0.610 || shoulder > 1.479 {
         0.
     } else {
         let gap = ramp(limit - 0.002, limit + 0.002, x);
-        let attach = ramp(1.117, 1.174, elbow);
-        let border =
-            0.024 * ramp(0.044, 0.147, (p.y - 0.015).abs()) * (1. - ramp(1.204, 1.360, shoulder));
-        let sleeve = ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder));
-        gap * (1. - attach) + attach * sleeve
+        let attach = ramp(1.091, 1.147, elbow);
+        gap * (1. - attach) + attach * cap()
     };
-    if arm > 0. {
-        if hand < 0.828 {
-            return super::digits::bind(i, x, p.y, hand);
-        }
-        if elbow < 1.055 {
-            return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
-        }
-        let below = 1. - ramp(1.055, 1.171, elbow);
+    if shoulder > 1.279 {
+        // Along the clavicle, retain a continuously varying shoulder
+        // contribution even where the deltoid influence reaches zero.
+        let lateral = ramp(0.046, 0.139, x);
         let collar = ramp(1.279, 1.410, shoulder);
-        if collar > 0. {
+        if arm > 0. {
+            return Weights::blend(CHEST, k + CLAVICLE, k + ARM, (1. - arm) * collar, arm);
+        }
+        if shoulder < 1.480 {
             return Weights::blend(
                 CHEST,
                 k + CLAVICLE,
-                k + ARM,
-                (1. - arm) * collar * ramp(0.046, 0.185, x),
-                arm,
+                NECK,
+                collar * lateral,
+                ramp(1.377, 1.480, shoulder) * (1. - lateral),
             );
         }
+        let head = ramp(1.481, 1.545, z - h);
+        return Weights::blend(NECK, k + CLAVICLE, HEAD, lateral * (1. - head), head);
+    }
+    if arm > 0. {
+        if hand < 0.828 && sleeve.is_none() {
+            if walk.spread > 0. {
+                let original = walk.arm_bind(i).point(p);
+                return super::digits::bind(
+                    i,
+                    original.x.abs(),
+                    original.y,
+                    original.z - 0.478 * h,
+                );
+            }
+            return super::digits::bind(i, x, p.y, hand);
+        }
+        if elbow < 0.924 {
+            return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
+        }
+        let below = 1. - ramp(1.055, 1.171, elbow);
         return Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below);
     }
 
@@ -115,7 +148,13 @@ pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
         // seam of the gusset. Short ramps here tear fine linen stitches.
         let u = (x / 0.191).min(1.);
         let across = u * (1.5 - 0.5 * u * u);
-        let inner = 1. - (1. - across) * ramp(0.484, 0.677, hip);
+        // A single skirt spans both thighs below the crotch. Do not
+        // inherit the independent inside-leg split of the close hose.
+        let inner = if sleeve.is_some() {
+            across
+        } else {
+            1. - (1. - across) * ramp(0.484, 0.677, hip)
+        };
         let bend = inner * (1. - ramp(0.549, 0.934, hip));
         // Behind the joint a short blend arc folds over itself in deep
         // flexion. Spread the compression into both muscle bellies while
@@ -124,18 +163,8 @@ pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
         let calf = 1. - ramp(0.421 - hollow, 0.550 + hollow, knee);
         return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
     }
-    if hip < 1.064 {
-        return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.064, hip));
+    if hip < 1.004 {
+        return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.004, hip));
     }
-    if shoulder < 1.377 {
-        return Weights::pair(WAIST, CHEST, ramp(1.064, 1.117, hip));
-    }
-    if shoulder < 1.480 {
-        return Weights::pair(
-            CHEST,
-            NECK,
-            ramp(1.377, 1.480, shoulder) * (1. - ramp(0.051, 0.142, x)),
-        );
-    }
-    Weights::pair(NECK, HEAD, ramp(1.481, 1.545, z - h))
+    Weights::pair(WAIST, CHEST, ramp(1.004, 1.099, hip))
 }

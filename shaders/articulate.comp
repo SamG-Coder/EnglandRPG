@@ -25,10 +25,7 @@ vec3 rotate(vec4 q,vec3 v){
     return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);
 }
 
-void main(){
-    uint i=gl_GlobalInvocationID.x;
-    if(i>=part.count)return;
-    Bind v=source[part.bindStart+i];
+void skin(Bind v,out vec3 p,out vec3 n){
     vec2 ab=unpackUnorm2x16(v.weight);
     vec3 w=vec3(ab,max(0.,1.-ab.x-ab.y));
     Bone a=joints[v.joint&255u];
@@ -45,10 +42,20 @@ void main(){
     q*=r;
     d*=r;
     vec3 translation=2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
+    p=rotate(q,v.rest)+translation;
+    n=rotate(q,v.normal);
+}
+
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=part.count)return;
+    Bind v=source[part.bindStart+i];
     uint index=part.vertexStart+i;
     previousPosition[part.previousStart+i]=vec4(vertices[index].p.xyz,1.);
-    vec3 p=rotate(q,v.rest)+translation;
-    vec3 n=rotate(q,v.normal);
+    bool fitted=(v.joint>>24u)!=0u;
+    vec3 p=vec3(0.);
+    vec3 n=v.normal;
+    if(!fitted)skin(v,p,n);
     if(part.cloth!=0xffffffffu){
         Link seam=ties[part.cloth+i];
         uvec4 id=uvec4(seam.ab&65535u,seam.ab>>16u,seam.cd&65535u,seam.cd>>16u);
@@ -58,9 +65,11 @@ void main(){
         for(uint k=0u;k<4u;++k){
             Correction c=corrections[id[k]];
             p+=c.offset.xyz*mixIn[k];
-            turn+=c.turn*mixIn[k];
+            turn+=c.turn*(dot(turn,c.turn)<0.?-mixIn[k]:mixIn[k]);
         }
-        n=rotate(normalize(turn),n);
+        turn=normalize(turn);
+        if(fitted)p+=rotate(turn,v.rest);
+        n=rotate(turn,n);
     }
     vertices[index].p.xyz=p;
     vertices[index].n.xyz=n;

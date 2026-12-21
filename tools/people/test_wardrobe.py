@@ -76,3 +76,49 @@ class Leather(unittest.TestCase):
             np.testing.assert_allclose(ring[0], ring[-1])
             np.testing.assert_allclose(np.linalg.norm(ring - centre, axis=1), 1.99)
             self.assertFalse(np.any(t == int(centre[1] * g.shape[1] + centre[0])))
+
+
+class Shirt(unittest.TestCase):
+    def test_sleeve_support_is_coarse_and_follows_the_welded_grid(self):
+        import struct
+        import tempfile
+        from pathlib import Path
+
+        x, z = np.meshgrid(np.arange(9), np.arange(9))
+        p = np.stack([x, z, np.zeros_like(x)], -1).astype(float)
+        cut = Pattern()
+        cut.add(p, 8, 8)
+        cut.sew()
+        s = Weave(cut, cut.base, np.zeros(len(cut.base)), np.zeros(len(cut.base)))
+        # Raw panel ordering can differ from the sorted, welded node order.
+        s.attachments.append(s.panels[0].coordinates(z.ravel(), x.ravel()))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sleeve.cloth"
+            s.write(path, 81, cut.base[:, 0] / 8)
+            raw = path.read_bytes()
+        self.assertEqual(struct.unpack("<4sIII", raw[:16]), (b"WVE2", 9, 4, 81))
+        self.assertEqual(len(raw), 16 + 9 * 33 + 4 * 8 + 81 * 12)
+        np.testing.assert_array_equal(
+            np.frombuffer(raw[-9:], np.uint8), np.rint(s.data[:, 0] * 1000.0 * 255 / 8)
+        )
+
+    def test_underarm_edges_keep_opposite_winding_and_no_extra_corner(self):
+        from wardrobe import tailor
+
+        b = np.zeros((2, tailor.BODY + 1, 3))
+        b[-1, :, 0] = np.arange(tailor.BODY + 1)
+        b[:, -1] = b[:, 0]
+        sleeves = []
+        for sign in tailor.SIDES:
+            edge = tailor.gusset(b, sign)
+            arm = np.full((2, tailor.ARM + 1, 3), -1.0)
+            arm[-1, tailor.AROUND :] = edge[::-1] * [sign, 1, 1]
+            arm[-1, 0] = arm[-1, -1]
+            sleeves.append(arm)
+        rim = tailor.circumference(b, *sleeves)
+        self.assertEqual(len(rim), tailor.CHEST + 1)
+        np.testing.assert_array_equal(rim[0], rim[-1])
+        for side in [tailor.BODY // 4, 3 * tailor.BODY // 4]:
+            self.assertEqual((rim[:, 0] == side).sum(), 0)
+            for end in [side - tailor.HALF, side + tailor.HALF]:
+                self.assertEqual((rim[:, 0] == end).sum(), 1)
