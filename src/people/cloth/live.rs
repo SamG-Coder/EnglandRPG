@@ -33,6 +33,8 @@ impl Simulation {
             let dt = frame.time - last.time;
             (0.0..=0.15).contains(&dt) && last.root.distance_squared(frame.root) < 0.81
         });
+        self.substeps.clear();
+        let mut transport = None;
         if let Some(last) = previous {
             if frame.time == last.time && frame.root == last.root && frame.facing == last.facing {
                 return &self.next;
@@ -43,9 +45,7 @@ impl Simulation {
                 rotation: inverse * last.facing.expect("live frame"),
                 offset: inverse * (last.root - frame.root),
             };
-            for garment in &mut self.garments {
-                garment.change_basis(basis);
-            }
+            transport = Some(basis);
             let elapsed = (frame.time - last.time) * RATE;
             let steps = (elapsed.round() as u32).max(1);
             air.ticks = (elapsed / steps as f32).max(0.02);
@@ -65,13 +65,7 @@ impl Simulation {
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
                 };
-                solve_panels(
-                    &mut self.garments,
-                    &mut self.next,
-                    &intermediate,
-                    false,
-                    air,
-                );
+                self.substeps.push(intermediate);
             }
         }
         // Always finish on the actual rendered pose. Extrapolating even one
@@ -80,13 +74,17 @@ impl Simulation {
             root: Vec3::ZERO,
             ..frame.clone()
         };
-        solve_panels(
-            &mut self.garments,
-            &mut self.next,
-            &local,
-            previous.is_none(),
-            air,
-        );
+        // A panel needs all integration ticks in order, but only its last
+        // surface is drawn. Send each garment to a worker just once per frame.
+        solve_panels(&mut self.garments, &mut self.next, &|garment, out| {
+            if let Some(basis) = transport {
+                garment.change_basis(basis);
+            }
+            for step in &self.substeps {
+                garment.integrate(step, false, air, None);
+            }
+            garment.integrate(&local, transport.is_none(), air, Some(out));
+        });
         self.previous = Some(frame.clone());
         &self.next
     }

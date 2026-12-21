@@ -94,7 +94,7 @@ impl Simulation {
             for (g, t) in self.garments.iter_mut().zip(&mut times) {
                 let (out, tail) = rest.split_at_mut(g.nodes.len());
                 let start = std::time::Instant::now();
-                g.integrate(&frame, i == 0, air, out);
+                g.integrate(&frame, i == 0, air, Some(out));
                 let us = start.elapsed().as_secs_f64() * 1e6;
                 std::hint::black_box(&out);
                 if i >= 20 {

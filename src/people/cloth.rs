@@ -146,7 +146,13 @@ impl Garment {
         }
     }
 
-    fn integrate(&mut self, frame: &Frame, reset: bool, air: Air, corrections: &mut [Correction]) {
+    fn integrate(
+        &mut self,
+        frame: &Frame,
+        reset: bool,
+        air: Air,
+        corrections: Option<&mut [Correction]>,
+    ) {
         let bones = frame.joints.map(Rigid::dual);
         let support = self.tailoring.as_ref().map(|fit| fit.pose(frame));
         let ticks = air.ticks;
@@ -162,9 +168,11 @@ impl Garment {
                 + frame.root;
             let flow = (target - self.goal[i]) * rate;
             let relative = self.positions[i] - self.goal[i];
-            self.posed_normal[i] = skin.rotation * self.bind_normal[i];
-            if let Some(orientation) = self.orientation.get_mut(i) {
-                *orientation = skin.rotation;
+            if corrections.is_some() {
+                self.posed_normal[i] = skin.rotation * self.bind_normal[i];
+                if let Some(orientation) = self.orientation.get_mut(i) {
+                    *orientation = skin.rotation;
+                }
             }
             self.goal[i] = target;
             // Store motion in metres per tick. Damp the difference from
@@ -199,6 +207,9 @@ impl Garment {
             };
             *point = next;
         }
+        let Some(corrections) = corrections else {
+            return;
+        };
         normals(&self.positions, &self.cells, &mut self.normal);
         for (i, c) in corrections.iter_mut().enumerate() {
             let point = self.positions[i];
@@ -227,15 +238,13 @@ impl Garment {
 fn solve_panels(
     garments: &mut [Garment],
     out: &mut [Correction],
-    frame: &Frame,
-    reset: bool,
-    air: Air,
+    solve: &(impl Fn(&mut Garment, &mut [Correction]) + Sync),
 ) {
     if garments.len() <= 1 || out.len() < 1500 {
         let mut dest = out;
         for garment in garments {
             let (piece, tail) = dest.split_at_mut(garment.nodes.len());
-            garment.integrate(frame, reset, air, piece);
+            solve(garment, piece);
             dest = tail;
         }
         return;
@@ -243,8 +252,8 @@ fn solve_panels(
     let (a, b) = garments.split_at_mut(garments.len() / 2);
     let (left, right) = out.split_at_mut(a.iter().map(|g| g.nodes.len()).sum());
     rayon_core::join(
-        || solve_panels(a, left, frame, reset, air),
-        || solve_panels(b, right, frame, reset, air),
+        || solve_panels(a, left, solve),
+        || solve_panels(b, right, solve),
     );
 }
 
@@ -256,6 +265,7 @@ pub(crate) struct Simulation {
     garments: Vec<Garment>,
     tick: Option<u32>,
     previous: Option<Frame>,
+    substeps: Vec<Frame>,
     last: Vec<Correction>,
     next: Vec<Correction>,
     draw: Vec<Correction>,
@@ -271,6 +281,7 @@ impl Simulation {
             garments: vec![],
             tick: None,
             previous: None,
+            substeps: Vec::new(),
             last: vec![],
             next: vec![],
             draw: vec![],
@@ -304,7 +315,9 @@ impl Simulation {
     fn solve(&mut self, tick: u32, reset: bool, air: Air) {
         let f = self.walk.sample(tick as f32 * STEP);
         std::mem::swap(&mut self.next, &mut self.last);
-        solve_panels(&mut self.garments, &mut self.next, &f, reset, air);
+        solve_panels(&mut self.garments, &mut self.next, &|g, out| {
+            g.integrate(&f, reset, air, Some(out));
+        });
         self.tick = Some(tick);
     }
 

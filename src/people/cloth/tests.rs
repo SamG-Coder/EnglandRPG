@@ -87,6 +87,35 @@ fn close_linen_limits_slip_without_pinning_the_loose_panel() {
 }
 
 #[test]
+fn intermediate_physics_ticks_need_no_render_surface() {
+    let walk = crate::people::tests::level(0.);
+    let air = Air {
+        velocity: Vec3::new(0.6, 0.2, 0.),
+        moisture: 0.7,
+        ticks: 1.,
+    };
+    for sleeves in [vec![], vec![0; 9]] {
+        let mut pattern = swatch();
+        pattern.sleeves = sleeves;
+        let mut every = Garment::new(&pattern, &walk, Region::Lower);
+        let mut visible = Garment::new(&pattern, &walk, Region::Lower);
+        let mut full = [Correction::ID; 9];
+        let mut last = full;
+        for i in 0..120 {
+            let frame = walk.sample(1. + i as f32 * STEP);
+            every.integrate(&frame, i == 0, air, Some(&mut full));
+            let draw = i % 4 == 0;
+            visible.integrate(&frame, i == 0, air, draw.then_some(&mut last));
+            assert_eq!(every.positions, visible.positions);
+            assert_eq!(every.velocity, visible.velocity);
+            if draw {
+                assert_eq!(bytemuck::bytes_of(&full), bytemuck::bytes_of(&last));
+            }
+        }
+    }
+}
+
+#[test]
 fn live_panel_follows_turns_and_stays_fixed_during_a_pause() {
     let dry = Sample::default();
     for fps in [12, 30, 61, 144] {
