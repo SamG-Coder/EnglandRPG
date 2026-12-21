@@ -3,10 +3,13 @@
 // specializes the whole path away for scenes with no weapon encounter.
 layout(constant_id=2) const uint contactMarks=0u;
 
+// Bind-space point of a skinned vertex, to 0.3 mm. Matches rest_word.
 vec3 motionRest(uint id){
-    uint bits=floatBitsToUint(oldPositions[id-frame.streaming.z].w)-0x00800000u;
-    uvec3 q=(uvec3(bits)>>uvec3(0u,10u,20u))&1023u;
-    return vec3(q)*.002-vec3(1.,1.,.05);
+    uint bits=floatBitsToUint(oldPositions[id-frame.streaming.z].w);
+    // Two runs of words that are ordinary numbers when read as a float.
+    bits-=(bits>=0x80000000u)?0x01800000u:0x00800000u;
+    uint row=bits/1365u;
+    return vec3(uvec3(bits%1365u,row%1040u,row/1040u))/1625.-vec3(.42,.33,.045);
 }
 
 // Unitless irregularities in the wick front, evaluated in mark space.

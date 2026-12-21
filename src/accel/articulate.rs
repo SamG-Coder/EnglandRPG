@@ -46,15 +46,38 @@ pub(super) struct Skinner {
     stale: bool,
 }
 
-/// 10 bits per axis, in the same volume as articulate.comp. Fits
-/// the entire standing body with at most 1 mm error in height.
+/// Steps of 0.6 mm in the same box as articulate.comp. It holds the entire
+/// standing body, and every word stays an ordinary number as a float.
 fn rest_word(p: Vec3) -> [u16; 2] {
-    let q = ((p + Vec3::new(1., 1., 0.05)) * 500.)
+    let q = ((p + Vec3::new(0.42, 0.33, 0.045)) * 1625.)
         .round()
-        .clamp(Vec3::ZERO, Vec3::splat(1023.))
+        .clamp(Vec3::ZERO, Vec3::new(1364., 1039., 2997.))
         .as_uvec3();
-    let word = q.x | (q.y << 10) | (q.z << 20);
+    let word = (q.z * 1040 + q.y) * 1365 + q.x;
     [word as u16, (word >> 16) as u16]
+}
+
+#[test]
+fn rest_words_are_ordinary_floats_and_lead_back_within_a_third_of_a_millimetre() {
+    let (lo, hi) = (
+        Vec3::new(-0.42, -0.33, -0.045),
+        Vec3::new(0.419, 0.309, 1.799),
+    );
+    for i in 0..200_000u32 {
+        let t = (Vec3::new(0.754_878, 0.569_84, 0.430_16) * i as f32).fract();
+        let p = lo + (hi - lo) * t;
+        let [a, b] = rest_word(p);
+        let code = u32::from(a) | u32::from(b) << 16;
+        // The two steps of articulate.comp and contact.glsl.
+        let shift = |high| if high { 0x0180_0000 } else { 0x0080_0000 };
+        let bits = code + shift(code >= 0x7f00_0000);
+        assert!(f32::from_bits(bits).is_normal(), "{bits:x}");
+        let back = bits - shift(bits >= 0x8000_0000);
+        let row = back / 1365;
+        let q = [back % 1365, row % 1040, row / 1040].map(|v| v as f32);
+        let error = Vec3::from_array(q) / 1625. + lo - p;
+        assert!(error.abs().max_element() < 0.00032, "{p} {error}");
+    }
 }
 
 impl Skinner {
