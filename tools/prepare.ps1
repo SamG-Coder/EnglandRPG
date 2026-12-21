@@ -51,8 +51,17 @@ try {
         [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
     $exe = Join-Path $out 'EnglandRPG.exe'
     Confirm-GameClosed $exe
+    # Keep Reflex and Frame Generation on ordinary rebuilds when the tested
+    # SDK has been extracted locally. An explicit path or opt-out wins.
+    if (-not $StreamlineSdk -and -not $PSBoundParameters.ContainsKey('StreamlineSdk')) {
+        $localSdk = Join-Path $root 'out/sdk/streamline-2.14.16'
+        if (Test-Path -LiteralPath (Join-Path $localSdk 'include/sl.h') -PathType Leaf) {
+            $StreamlineSdk = $localSdk
+        }
+    }
     if ($StreamlineSdk) {
         $env:STREAMLINE_SDK = (Resolve-Path -LiteralPath $StreamlineSdk).ProviderPath
+        Write-Output "Building Reflex and Frame Generation with $env:STREAMLINE_SDK"
         if (-not $DlssSdk) { $DlssSdk = Join-Path $env:STREAMLINE_SDK 'external/ngx-sdk' }
         $sdkBin = Join-Path $env:STREAMLINE_SDK 'bin/x64'
         $plugins = Get-OutputFolder $out 'streamline'
@@ -69,7 +78,8 @@ try {
             }
             $files.Add((New-BuildOutput $sdkBin $name $plugins -Copy -ExpectedHash $hash))
         }
-        if (-not $DlssRuntime) { $DlssRuntime = Join-Path $sdkBin 'nvngx_dlss.dll' }
+    } else {
+        $env:STREAMLINE_SDK = $null
     }
     if (-not $DlssSdk) {
         throw 'DLSS 4.5 Quality is required for play. Supply -DlssSdk or set DLSS_SDK to the NVIDIA NGX SDK root.'
@@ -78,7 +88,11 @@ try {
     if (-not $DlssRuntime) {
         $DlssRuntime = Join-Path $out 'dlss/nvngx_dlss.dll'
         if (-not (Test-Path -LiteralPath $DlssRuntime -PathType Leaf)) {
-            $DlssRuntime = Join-Path $env:DLSS_SDK 'lib/Windows_x86_64/rel/nvngx_dlss.dll'
+            $DlssRuntime = if ($StreamlineSdk) {
+                Join-Path $sdkBin 'nvngx_dlss.dll'
+            } else {
+                Join-Path $env:DLSS_SDK 'lib/Windows_x86_64/rel/nvngx_dlss.dll'
+            }
         }
     }
     $runtime = Get-Item -LiteralPath $DlssRuntime

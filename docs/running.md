@@ -14,6 +14,7 @@ The Windows build generates the village, trees and material maps locally. The re
 | Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
 | [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
 | [NVIDIA DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) | The NGX headers, x64 development library and [signed Windows Super Resolution runtime](#nvidia-dlss). Game views default to DLSS 4.5 Quality. |
+| [NVIDIA Streamline 2.14.16](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) | Optional for [Reflex and Frame Generation](#reflex-and-frame-generation). Unpack the SDK in `out\sdk\streamline-2.14.16` for automatic detection or pass `-StreamlineSdk` to the build script. |
 | [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
 | Village only | Git, Node.js (tested on 24), npm and a [TreeGen Git checkout](https://github.com/SamG-Coder/ProcThreeTree). The exporter uses both the source and editor modules. |
 
@@ -81,7 +82,7 @@ The interactive renderer requires **NVIDIA DLSS Super Resolution**. Download the
 | `nvngx_dlssd.dll` | Beside `nvngx_dlss.dll` | Optional Ray Reconstruction |
 | `nvngx_dlssnr.dll` | See [Neural Rendering](#neural-rendering) for the search path. | Optional experiments including [Bank.cmd](../Bank.cmd) |
 
-Without `-DlssRuntime`, the script looks in the build’s `dlss` directory first, then in `lib\Windows_x86_64\rel` under the SDK root. You can reproduce the gallery with both optional features off.
+Without `-DlssRuntime`, the script checks the build’s `dlss` directory first. For a new installation it looks in `bin\x64` of the selected Streamline SDK or in `lib\Windows_x86_64\rel` of a standalone DLSS SDK.
 
 ## Village
 
@@ -130,7 +131,9 @@ Frame Generation requires Reflex, a compatible NVIDIA GPU and driver, and [Windo
 
 Use `--reflex off|on|boost`, `--frame-generation off|2x|3x|4x|5x|6x` and `--vsync off|on` for one run. For a short focused check, run `.\Village.cmd --fullscreen --dlss quality --dlss-nr off --check-generation 144`. The window closes automatically and reports rendered FPS and Streamline presents per second separately. The latter includes generated frames and does not measure monitor scanout or simulation speed. Keep the game in focus during this check.
 
-To build this path, pass `-StreamlineSdk` with the extracted [Streamline SDK](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) path to `tools/prepare.ps1`. Keep the prepared `streamline` and `fg-sync` folders alongside the executable. With Streamline 2.14.16 and DLSS-G 310.9.16, the viewer uses an application-local Vulkan layer to synchronize the SDK's transfers, latency markers and presentation semaphores. It requires Vulkan present fences and installs nothing system-wide. Without the optional runtime, normal rendering still works. Offline renders and hidden timing tests keep generation off by default.
+For an existing Village build, extract the [tested SDK](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) so `out\sdk\streamline-2.14.16\include\sl.h` exists. Close the game and run `.\tools\prepare.ps1 -BuildSet Engine`. This keeps the installed Super Resolution runtime. The build can use Streamline’s bundled NGX headers and library. An explicit `-StreamlineSdk` path takes precedence over `STREAMLINE_SDK` and the local folder. Pass `-StreamlineSdk ''` with a standalone DLSS SDK to omit presentation support.
+
+Keep the prepared `streamline` and `fg-sync` folders alongside the executable. With Streamline 2.14.16 and DLSS-G 310.9.16, the viewer uses an application-local Vulkan layer to synchronize the SDK's transfers, latency markers and presentation semaphores. It requires Vulkan present fences and installs nothing system-wide. Without the optional runtime, normal rendering still works. Offline renders and hidden timing tests keep generation off by default.
 
 ### Neural Rendering
 
