@@ -36,11 +36,11 @@ impl Weights {
         }
     }
 
-    fn pair(a: usize, b: usize, t: f32) -> Self {
+    pub(super) fn pair(a: usize, b: usize, t: f32) -> Self {
         Self::blend(a, b, b, t, 0.)
     }
 
-    fn blend(a: usize, b: usize, c: usize, v: f32, w: f32) -> Self {
+    pub(super) fn blend(a: usize, b: usize, c: usize, v: f32, w: f32) -> Self {
         let total = (65535. * (v + w)).round() as u16;
         let b_weight = ((65535. * v).round() as u16).min(total);
         Self {
@@ -50,15 +50,27 @@ impl Weights {
     }
 }
 
-pub(crate) fn weights(p: Vec3, h: f32, lower_cloth: bool) -> Weights {
-    let k = limb(usize::from(p.x > 0.));
+#[derive(Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Region {
+    Body,
+    Lower,
+    Gaze,
+}
+
+pub(crate) fn weights(p: Vec3, h: f32, region: Region) -> Weights {
+    let i = usize::from(p.x > 0.);
+    if region == Region::Gaze {
+        return Weights::pair(EYE + i, EYE + i, 0.);
+    }
+    let k = limb(i);
     let x = p.x.abs();
     let z = p.z;
     let hand = z - 0.478 * h;
     let elbow = z - 0.674 * h;
     let shoulder = z - 0.956 * h;
     let limit = 0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow);
-    let arm = if lower_cloth || hand < 0.610 || shoulder > 1.479 {
+    let arm = if region == Region::Lower || hand < 0.610 || shoulder > 1.479 {
         0.
     } else {
         let gap = ramp(limit - 0.002, limit + 0.002, x);
@@ -69,6 +81,9 @@ pub(crate) fn weights(p: Vec3, h: f32, lower_cloth: bool) -> Weights {
         gap * (1. - attach) + attach * sleeve
     };
     if arm > 0. {
+        if hand < 0.828 {
+            return super::digits::bind(i, x, p.y, hand);
+        }
         if elbow < 1.055 {
             return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
         }

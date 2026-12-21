@@ -2,10 +2,12 @@
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
 mod binding;
 pub(crate) mod cloth;
+mod digits;
+mod gaze;
 mod skeleton;
 mod stride;
 
-pub(crate) use binding::{Weights, weights};
+pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use skeleton::{Frame, JOINTS};
 pub(crate) use stride::Walk;
 
@@ -64,7 +66,7 @@ fn ramp(a: f32, b: f32, t: f32) -> f32 {
 /// to the immutable global mesh, before the storage-buffer prefix split.
 pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
-    pub lower_cloth: bool,
+    pub region: Region,
     pub cloth: Option<cloth::Pattern>,
 }
 

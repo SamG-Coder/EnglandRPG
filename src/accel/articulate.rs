@@ -63,7 +63,7 @@ impl Skinner {
         for piece in &actor.pieces {
             let attachment = if let Some(pattern) = &piece.cloth {
                 let start = attachments.len() as u32;
-                cloth.add(pattern, piece.lower_cloth, &mut attachments);
+                cloth.add(pattern, piece.region, &mut attachments);
                 start
             } else {
                 u32::MAX
@@ -78,8 +78,7 @@ impl Skinner {
             });
             for v in &s.vertices[first as usize..piece.range.end as usize] {
                 let rest = v.position.truncate();
-                let Weights { joint, weight } =
-                    weights(rest, actor.walk.stature, piece.lower_cloth);
+                let Weights { joint, weight } = weights(rest, actor.walk.stature, piece.region);
                 data.push(Binding {
                     rest,
                     normal: v.normal.truncate(),

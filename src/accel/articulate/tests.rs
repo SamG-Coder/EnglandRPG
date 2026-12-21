@@ -50,7 +50,7 @@ fn posed_surface_history() -> Result<()> {
     let mut driver = actor.pieces.iter();
     for p in scene.parts.iter().filter(|p| p.kind == Kind::Skinned) {
         let piece = driver.next().unwrap();
-        if p.layer == Some(Layer::Hair) {
+        if matches!(p.layer, Some(Layer::Hair | Layer::Eyes)) {
             continue;
         }
         let first = piece.range.start;

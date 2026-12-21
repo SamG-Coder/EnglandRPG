@@ -29,7 +29,7 @@ fn swatch() -> Pattern {
 
 fn rig() -> Simulation {
     let mut sim = Simulation::new(Arc::new(crate::people::tests::level(0.)), Quat::IDENTITY);
-    sim.add(&swatch(), true, &mut vec![]);
+    sim.add(&swatch(), Region::Lower, &mut vec![]);
     sim
 }
 
@@ -37,7 +37,7 @@ fn rig() -> Simulation {
 fn independent_items_keep_their_attachments() {
     let mut sim = rig();
     let mut links = vec![];
-    sim.add(&swatch(), true, &mut links);
+    sim.add(&swatch(), Region::Lower, &mut links);
     assert_eq!(links[0].corner, [9, 10, 12, 13]);
     assert_eq!(sim.len(), 18);
 }

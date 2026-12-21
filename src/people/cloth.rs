@@ -5,7 +5,7 @@ mod constraints;
 #[cfg(test)]
 mod tests;
 
-use super::{Frame, Rigid, Walk, Weights, weights};
+use super::{Frame, Region, Rigid, Walk, Weights, weights};
 use crate::weather::Sample;
 use asset::Node;
 pub(crate) use asset::{Attachment, Budget, Fabric, Pattern};
@@ -69,7 +69,7 @@ fn normals(points: &[Vec3], cells: &[[u16; 4]], dest: &mut [Vec3]) {
 }
 
 impl Garment {
-    fn new(p: &Pattern, h: f32, lower: bool) -> Self {
+    fn new(p: &Pattern, h: f32, region: Region) -> Self {
         let rest: Vec<_> = p.nodes.iter().map(|v| v.point).collect();
         let blank = vec![Vec3::ZERO; rest.len()];
         let mut bind_normal = blank.clone();
@@ -77,7 +77,11 @@ impl Garment {
         Self {
             nodes: p.nodes.clone(),
             cells: p.cells.clone(),
-            weights: p.nodes.iter().map(|v| weights(v.point, h, lower)).collect(),
+            weights: p
+                .nodes
+                .iter()
+                .map(|v| weights(v.point, h, region))
+                .collect(),
             mass: p.nodes.iter().map(|v| (v.travel / 0.009).min(1.)).collect(),
             links: Links::new(&p.nodes, &p.cells, p.fabric),
             velocity: blank.clone(),
@@ -188,10 +192,10 @@ impl Simulation {
         }
     }
 
-    pub fn add(&mut self, p: &Pattern, lower: bool, out: &mut Vec<Attachment>) {
+    pub fn add(&mut self, p: &Pattern, region: Region, out: &mut Vec<Attachment>) {
         let base = self.next.len() as u16;
         self.garments
-            .push(Garment::new(p, self.walk.stature, lower));
+            .push(Garment::new(p, self.walk.stature, region));
         out.extend(p.attachments.iter().map(|a| Attachment {
             corner: a.corner.map(|k| k + base),
             uv: a.uv,

@@ -20,7 +20,11 @@ pub(super) const TOE: usize = 7;
 pub(super) const fn limb(leg: usize) -> usize {
     5 + 8 * leg
 }
-pub(crate) const JOINTS: usize = limb(2);
+pub(super) const fn finger(hand: usize, digit: usize) -> usize {
+    limb(2) + (hand * 5 + digit) * 3
+}
+pub(super) const EYE: usize = finger(2, 0);
+pub(crate) const JOINTS: usize = EYE + 2;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Frame {
@@ -231,6 +235,7 @@ impl Walk {
             yaw(0.033 * swing) * pitch(-0.024 * amount - breath),
         );
         j[HEAD] = j[NECK].child(axial(1.524 + h), yaw(0.021 * swing) * roll(-0.003 * shift));
+        super::gaze::aim(self, &mut j, root, time, amount);
         for i in 0..2 {
             let s = side(i);
             let cycle = s * (phase - 0.16).cos() * amount;
@@ -241,13 +246,15 @@ impl Walk {
             j[k + CLAVICLE] = j[CHEST].child(axial(1.362 + 0.92 * h), yaw(-0.018 * swing));
             j[k + ARM] = j[k + CLAVICLE].child(
                 shoulder,
-                pitch(0.263 * cycle + 0.061 * amount) * roll(-0.031 * s * amount),
+                pitch(0.263 * cycle + 0.061 * amount) * roll(-s * (0.012 + 0.033 * amount)),
             );
             j[k + FOREARM] = j[k + ARM].child(elbow, pitch(0.114 * cycle - 0.175 * amount));
             j[k + HAND] = j[k + FOREARM].child(
                 wrist,
                 pitch(-0.082 * cycle + 0.047 * s * shift) * yaw(0.034 * s * amount),
             );
+            let lag = s * (phase - 0.51).cos() * amount;
+            super::digits::pose(&mut j, i, h, lag, time);
         }
         Frame {
             time,

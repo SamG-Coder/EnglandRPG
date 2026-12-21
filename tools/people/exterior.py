@@ -195,4 +195,14 @@ def exterior(path, *, stance=None):
         else:
             if layer & EYES:
                 eye_surface(result, v)
-            yield ("eyes" if layer & EYES else "cloth"), result, t
+                # Keep the lid lining with the head, distinguishing it from
+                # the mobile corneal shell without relying on colour or gloss.
+                mobile = v[:, 3] != 255
+                if np.any(mobile[t] != mobile[t[:, :1]]):
+                    raise ValueError("The eye shares geometry with the lid")
+                for keep, binding in [(~mobile, None), (mobile, "gaze")]:
+                    if keep.any():
+                        indices = np.cumsum(keep, dtype=np.uint32) - 1
+                        yield ("eyes", binding), result[keep], indices[t[keep[t[:, 0]]]]
+            else:
+                yield "cloth", result, t

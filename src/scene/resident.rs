@@ -3,7 +3,7 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Walk, cloth};
+use crate::people::{Actor, Piece, Region, Walk, cloth};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -50,12 +50,19 @@ struct Item {
 struct Section {
     layer: Layer,
     triangles: usize,
+    binding: Option<Region>,
 }
 
 impl Item {
     fn validate_sections(&self) -> Result<()> {
         let mut left = self.triangles;
         for s in &self.sections {
+            if let Some(binding) = s.binding {
+                ensure!(
+                    (binding == Region::Gaze) == (s.layer == Layer::Eyes),
+                    "invalid eye binding"
+                );
+            }
             ensure!(
                 matches!(
                     s.layer,
@@ -272,7 +279,7 @@ impl Outfit {
                     ensure!(first >= end, "overlapping animated resident sections");
                     end = ids.iter().max().unwrap() + 1;
                     let range = first..end;
-                    let rigid = section.layer == Layer::Eyes
+                    let rigid = (section.layer == Layer::Eyes && section.binding.is_none())
                         || (section.layer == Layer::Hair
                             && scene.vertices[first as usize..end as usize]
                                 .iter()
@@ -288,7 +295,11 @@ impl Outfit {
                         a.pieces.push(Piece {
                             cloth: cloth.take(),
                             range,
-                            lower_cloth: section.layer == Layer::Cloth,
+                            region: section.binding.unwrap_or(if section.layer == Layer::Cloth {
+                                Region::Lower
+                            } else {
+                                Region::Body
+                            }),
                         });
                         Kind::Skinned
                     };

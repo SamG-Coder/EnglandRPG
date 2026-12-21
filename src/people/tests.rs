@@ -91,9 +91,45 @@ fn sample_fitted_walk() -> anyhow::Result<()> {
     walk.validate()?;
     let frames=(0..=600).map(|i|{
         let f=walk.sample(i as f32/120.);
-        json!({"t":f.time,"root":f.root.to_array(),"pose":f.joints.map(|j|j.matrix().to_cols_array())})
+        json!({"t":f.time,"root":f.root.to_array(),"pose":f.joints.map(|j|j.matrix().to_cols_array()).as_slice()})
     }).collect::<Vec<_>>();
     let file = std::fs::File::create_new(manifest.with_extension("poses.json"))?;
     serde_json::to_writer(std::io::BufWriter::new(file), &frames)?;
     Ok(())
+}
+
+#[test]
+fn knuckles_and_orbits_do_not_separate_when_looking_ahead() {
+    use skeleton::*;
+    for h in [-0.092, 0.0146, 0.105] {
+        let walk = level(h);
+        let mut previous = [Vec3::ZERO; 2];
+        for t in 0..600 {
+            let pose = walk.sample(t as f32 / 120.);
+            let j = pose.joints;
+            for i in 0..2 {
+                let s = stride::side(i);
+                let centre = Vec3::new(0.0317 * s, -0.095, 1.600 + h);
+                let eye = j[EYE + i];
+                assert!(eye.point(centre).distance(j[HEAD].point(centre)) < 0.00001);
+                let ray = eye.rotation * Vec3::NEG_Y;
+                let forward = j[HEAD].rotation * Vec3::NEG_Y;
+                assert!(forward.dot(ray) > 0.992);
+                if t > 0 {
+                    assert!(ray.distance(previous[i]) < 0.025);
+                }
+                previous[i] = ray;
+                for d in 0..5 {
+                    let mut parent = j[limb(i) + HAND];
+                    for (k, p) in super::digits::PIVOTS[d].iter().enumerate() {
+                        let u = Vec3::from_array(*p) * Vec3::new(s, 1., 1.) * 0.001
+                            + Vec3::Z * (0.478 * h);
+                        let child = j[finger(i, d) + k];
+                        assert!(parent.point(u).distance(child.point(u)) < 0.00001);
+                        parent = child;
+                    }
+                }
+            }
+        }
+    }
 }

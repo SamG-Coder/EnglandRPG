@@ -29,6 +29,7 @@ def write_item(folder: Path, slot, name, parts):
     sections = []
     with tempfile.TemporaryFile(dir=folder) as indices, target.open("wb") as output:
         for layer, v, t in parts:
+            layer, binding = layer if isinstance(layer, tuple) else (layer, None)
             if v.shape[1:] != (16,) or t.shape[1:] != (3,) or not len(t):
                 raise ValueError("Empty mesh or invalid layout")
             if not np.isfinite(v).all() or t.max() >= len(v) or t.min() < 0:
@@ -37,8 +38,14 @@ def write_item(folder: Path, slot, name, parts):
             (t.astype("<u4") + count).tofile(indices)
             count += len(v)
             triangles += len(t)
-            if not sections or sections[-1]["layer"] != layer:
+            if (
+                not sections
+                or sections[-1]["layer"] != layer
+                or sections[-1].get("binding") != binding
+            ):
                 sections.append(dict(layer=layer, triangles=0))
+                if binding is not None:
+                    sections[-1]["binding"] = binding
             sections[-1]["triangles"] += len(t)
         indices.seek(0)
         shutil.copyfileobj(indices, output, length=2**20)
