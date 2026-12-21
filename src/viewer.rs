@@ -544,7 +544,7 @@ impl Live {
             .experiment
             .as_ref()
             .map_or(0., Experiment::prop);
-        let mut pose = self.rig.pose_with_prop(time, prop)?;
+        let mut pose = self.rig.pose_at(time, prop, self.playback.fire as f32)?;
         pose.weather = self.playback.conditions();
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;

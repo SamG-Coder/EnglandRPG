@@ -12,6 +12,17 @@ $manifest=(Resolve-Path -LiteralPath $Resident).Path
 $figure=Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
 $theta=[double]$figure.yaw + @{'Front'=0.0;'Left'=1.570796327;'Right'=-1.570796327;'Back'=3.141592654}[$Side]
 $x,$y,$z=$figure.origin
+if($figure.motion) {
+    $distance=-[double]$figure.motion.steps[-1].translation[1]*0.5
+    $x+=$distance*[Math]::Sin([double]$figure.yaw)
+    $y-=$distance*[Math]::Cos([double]$figure.yaw)
+    $z+=[double]$figure.motion.steps[-1].translation[2]*0.5
+    if ($Side -in 'Front','Back') {
+        # Leave room for the actor to approach the lens in this direction.
+        $x+=1.65*[Math]::Sin($theta)
+        $y-=1.65*[Math]::Cos($theta)
+    }
+}
 $culture=[Globalization.CultureInfo]::InvariantCulture
 $eye=[string]::Format($culture,'{0:F6},{1:F6},{2:F6}',($x+3.6*[Math]::Sin($theta)),($y-3.6*[Math]::Cos($theta)),($z+1.30))
 $aim=[string]::Format($culture,'{0:F6},{1:F6},{2:F6}',$x,$y,($z+.87))

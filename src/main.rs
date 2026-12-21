@@ -9,6 +9,7 @@ mod legend;
 mod menu;
 mod motion;
 mod nvidia;
+mod people;
 mod present;
 mod renderer;
 mod replay;

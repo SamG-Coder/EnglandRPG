@@ -37,3 +37,29 @@ cargo test --release --locked
 ```
 
 The model-free tests cover scene height queries, separated guides, chart boundaries, panel seam continuity, stitch normals, protected import failures and camera matching. Inspect the fitted geometry in motion before accepting a garment or adding a wearer to the settlement.
+
+
+## Walking fit
+
+```powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/walk --walk
+./tools/people/review.ps1 out/people/walk/resident.json -Side Left -Neural
+```
+
+The optional walk starts at the fitted position and traverses a short strip of ground. It ends in a held stance, with breathing continuing. Pick an unobstructed lane when changing the origin. This checks the terrain under the feet only. It does not plan a route around obstacles. Omit `--walk` for the original stationary fitting.
+
+* `rig/steps.py` samples terrain triangles under the two sides of the heel and the ball, fits support planes and measures the rolling heel and toe clearances. The resulting plan lives in `resident.json`.
+* `src/people/` evaluates support intervals, solves two-link legs, transfers weight and poses the spine, shoulder girdle and arms. A fixed-rate height envelope anticipates changes in support. The interactive clock is independent of the wind switch. Recorded routes use the environment clock in seconds.
+* `src/accel/articulate.rs` supplies the palette to `shaders/articulate.comp`. The same posed geometry drives primary, shadow and reflection rays. Store the preceding surface position separately from the instance transform so changes within a limb have motion vectors. Eye and scalp groups can follow the head as rigid instances.
+* `walking-route.json` follows a single walk from two sides, front and rear at 60 Hz. Use the portrait review aspect ratio of 2 to 3. The associated keys select inspection frames. The standing routes hold the initial pose for a walking fit.
+
+For an optional GPU fitting check, prepare the Village and the local fitting first. Use a new output directory for each run. The test compares previous positions through motion, a hold and a seek. The Blender check compares sampled garment triangles against earlier sections and reports edge extension for edges longer than 0.25 mm.
+
+```powershell
+$env:PEOPLE_WALK = 'out/people/walk/resident.json'
+$env:PEOPLE_CHECK_DIR = 'out/people/walk-check'
+cargo test --release --locked posed_surface_history -- --ignored
+blender --background --factory-startup --python-exit-code 1 --python tools/people/inspect_motion.py -- out/people/walk-check
+```
+
+The fitting samples are local geometry derivatives subject to the same model credit as the fitting. The checks do not cover every intermediate time or certify natural movement. Inspect the replay as well.

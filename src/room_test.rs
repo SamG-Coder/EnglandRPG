@@ -66,6 +66,7 @@ fn plane(
         });
     }
     let scene = Scene {
+        actor: None,
         layers: Default::default(),
         landscape: None,
         camera,

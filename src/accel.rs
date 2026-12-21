@@ -1,7 +1,9 @@
 //! A persistent BLAS per part. Rigid poses edit only TLAS instances.
 //! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
 //! owns submission and retires the previous frame before recording again.
+mod articulate;
 mod deform;
+mod kernel;
 mod mask;
 mod meadow;
 mod mesh_inputs;
@@ -297,6 +299,8 @@ pub struct World {
     poses: Vec<Instance>,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
+    skin: Option<articulate::Skinner>,
+    history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
     _wind_indices: Option<Buffer>,
     pub vertices: Buffer,
@@ -384,13 +388,15 @@ impl World {
     /// Global vertex corresponding to previous_positions()[0]. The live
     /// vertex buffer can start earlier, even when streaming is disabled.
     pub fn previous_base(&self) -> u32 {
-        self.deform.as_ref().map_or(0, |d| d.previous_base)
+        self.history.as_ref().map_or(0, |d| d.previous_base)
     }
 
-    /// Previous local positions by global ID minus previous_base, for foliage only.
+    /// Previous local positions by global ID minus previous_base, for foliage and skinned surfaces.
     /// A non-deforming scene binds the vertex buffer as an unused valid slot.
     pub fn previous_positions(&self) -> &Buffer {
-        self.deform.as_ref().map_or(&self.vertices, |d| &d.previous)
+        self.history
+            .as_ref()
+            .map_or(&self.vertices, |d| &d.previous)
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
@@ -441,7 +447,23 @@ impl World {
             if stems.is_empty() { &empty } else { &stems[..] },
             Usage::empty(),
         )?;
-        let deform = Deformer::new(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
+        let (deform, history) =
+            Deformer::upload(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
+        let skin = s
+            .actor
+            .as_ref()
+            .map(|a| {
+                articulate::Skinner::upload(
+                    g,
+                    &mut stage,
+                    s,
+                    a,
+                    &mesh.vertices,
+                    history.as_ref().unwrap(),
+                    options.stream_prefix,
+                )
+            })
+            .transpose()?;
         crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
@@ -468,9 +490,10 @@ impl World {
         let mut bottom = Vec::with_capacity(s.parts.len());
         let mut poses = Vec::with_capacity(s.parts.len());
         for (index, part) in s.parts.iter().enumerate() {
-            let moves = part.kind == Kind::Foliage;
+            let moves = part.kind.deforms();
             ensure!(
-                rigid(part.placement) && (moves || part.placement == Mat4::IDENTITY),
+                rigid(part.placement)
+                    && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
                 "invalid bind placement for {}",
                 part.name
             );
@@ -564,7 +587,7 @@ impl World {
         let once = Scratch::new(g, once_bytes)?;
         let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
         for (b, kind) in bottom.iter().zip(&kinds) {
-            let base = if *kind == Kind::Foliage {
+            let base = if kind.deforms() {
                 scratch.address
             } else {
                 once.address
@@ -590,15 +613,15 @@ impl World {
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
             "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
             "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
-            "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k==Kind::Foliage).count(),
+            "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
             "instance_count":poses.len(),"hidden_templates":hidden,
             "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
             "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
-            "previous_base":deform.as_ref().map_or(0, |d| d.previous_base),
-            "previous_position_bytes":deform.as_ref().map_or(0, |d| d.previous.size),
+            "previous_base":history.as_ref().map_or(0, |d| d.previous_base),
+            "previous_position_bytes":history.as_ref().map_or(0, |d| d.previous.size),
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
         Ok(Self {
@@ -611,6 +634,8 @@ impl World {
             stems,
             kinds,
             deform,
+            skin,
+            history,
             _wind_indices: mesh.wind_indices,
             vertices: mesh.vertices,
             indices: mesh.indices,
@@ -638,6 +663,13 @@ impl World {
         q.barrier(BUILD, COMPUTE, AS_WRITE, AS_READ);
     }
 
+    pub fn actor_dirty(&self, actor: Option<&crate::people::Frame>) -> bool {
+        self.skin
+            .as_ref()
+            .zip(actor)
+            .is_some_and(|(s, f)| s.dirty(f))
+    }
+
     /// Record in the current command buffer. The owner waits a fence before
     /// starting another submission, so the mapped instance list can be reused.
     pub fn update(
@@ -645,21 +677,26 @@ impl World {
         q: &Queue,
         cmd: vk::CommandBuffer,
         transforms: &[Mat4],
-        wind_time: f32,
-        previous_wind_time: f32,
+        times: [f32; 2],
+        actor: Option<&crate::people::Frame>,
         rebuild: bool,
     ) -> Result<()> {
         ensure!(
             transforms.len() == self.kinds.len(),
             "incomplete instance pose"
         );
-        let times = [wind_time, previous_wind_time];
+        ensure!(self.skin.is_some() == actor.is_some(), "missing actor pose");
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         let mut moved = false;
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
             if matches!(
                 kind,
-                Kind::Emitter | Kind::Rigid | Kind::Interactive | Kind::Foliage
+                Kind::Emitter
+                    | Kind::Rigid
+                    | Kind::Interactive
+                    | Kind::Foliage
+                    | Kind::Head
+                    | Kind::Skinned
             ) {
                 ensure!(rigid(*m), "expected a proper rigid instance transform");
                 moved |= rows(*m) != pose.rows;
@@ -668,8 +705,9 @@ impl World {
             }
         }
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
-        let sway = !self.stems.is_empty() && wind_time != previous_wind_time;
-        if !moved && !sway && animate.is_none() {
+        let sway = !self.stems.is_empty() && times[0] != times[1];
+        let skin = self.skin.as_mut().zip(actor).filter(|(s, f)| s.dirty(f));
+        if !moved && !sway && animate.is_none() && skin.is_none() {
             return Ok(());
         }
         if moved {
@@ -686,17 +724,21 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        if let Some(d) = animate {
-            let changed = d.advance(cmd, times);
+        if animate.is_some() || skin.is_some() {
+            let wind = animate.is_some_and(|d| d.advance(cmd, times));
+            let body = skin
+                .map(|(s, f)| s.advance(cmd, f))
+                .transpose()?
+                .unwrap_or(false);
             q.barrier(
                 COMPUTE,
                 BUILD | COMPUTE,
                 Access::SHADER_WRITE,
                 Access::SHADER_READ,
             );
-            if changed {
+            if wind || body {
                 for (b, kind) in self.bottom.iter().zip(&self.kinds) {
-                    if *kind == Kind::Foliage {
+                    if (wind && *kind == Kind::Foliage) || (body && *kind == Kind::Skinned) {
                         b.record(cmd, self.scratch.address, mode);
                         self.updates[0] += 1;
                     }

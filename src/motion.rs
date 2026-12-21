@@ -14,6 +14,16 @@ pub enum Kind {
     /// A rigid instance posed by player interaction in the live world.
     Interactive,
     Foliage,
+    /// Per-vertex pose with a separate root motion transform.
+    Skinned,
+    /// Rigidly follows the head (eyes and scalp).
+    Head,
+}
+
+impl Kind {
+    pub(crate) fn deforms(self) -> bool {
+        matches!(self, Self::Foliage | Self::Skinned)
+    }
 }
 
 /// Local heat response, independent of placement and animation. The numeric
@@ -166,6 +176,7 @@ impl Time {
 
 #[derive(Clone, Debug)]
 pub struct Pose {
+    pub actor: Option<crate::people::Frame>,
     pub camera: Camera,
     pub light: [Vec4; 4],
     pub fill: Option<[Vec4; 4]>,
@@ -199,6 +210,7 @@ impl Pose {
 /// The borrowed form is used during extraction before the GPU is ready.
 pub struct Rig<P = Vec<Part>> {
     pub parts: P,
+    walk: Option<std::sync::Arc<crate::people::Walk>>,
     camera: Camera,
     aim: Vec3,
     light: [Vec4; 4],
@@ -213,6 +225,7 @@ impl Scene {
     fn rig_with<P>(&self, parts: P) -> Rig<P> {
         Rig {
             parts,
+            walk: self.actor.as_ref().map(|a| a.walk.clone()),
             camera: self.camera,
             aim: self.aim,
             light: self.light,
@@ -253,6 +266,14 @@ impl<P: AsRef<[Part]>> Rig<P> {
         self.pose_with_prop(time, 0.)
     }
     pub fn pose_with_prop(&self, time: Time, prop: f32) -> Result<Pose> {
+        self.pose_at(time, prop, time.wind)
+    }
+    pub fn pose_at(&self, time: Time, prop: f32, seconds: f32) -> Result<Pose> {
+        ensure!(
+            seconds.is_finite() && seconds >= 0.,
+            "invalid time for actor"
+        );
+        let actor = self.walk.as_ref().map(|w| w.sample(seconds));
         time.validate()?;
         ensure!((0.0..=1.).contains(&prop), "prop motion outside track");
         let track = self.track;
@@ -275,6 +296,13 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .iter()
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
+                Kind::Head | Kind::Skinned => {
+                    part.placement
+                        * actor
+                            .as_ref()
+                            .expect("validated actor")
+                            .placement(part.kind == Kind::Head)
+                }
                 Kind::Rigid => {
                     let movement = part.motion.expect("validated rigid part");
                     movement.matrix(match movement.channel {
@@ -286,6 +314,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             })
             .collect();
         Ok(Pose {
+            actor,
             camera,
             light,
             fill: self.fill,

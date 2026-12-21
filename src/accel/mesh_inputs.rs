@@ -1,7 +1,7 @@
 //! Keep shader triangle and vertex IDs in source order. Wind refits read
 //! a permanent device-local suffix. Immutable BLASes only need their
 //! positions until the initial build fence has retired.
-use super::{Buffer, Kind, Part, Scene, Staging, Usage, Vertex, World, triangles};
+use super::{Buffer, Part, Scene, Staging, Usage, Vertex, World, triangles};
 use anyhow::{Result, ensure};
 use ash::vk;
 use bytemuck::Zeroable;
@@ -9,13 +9,13 @@ use bytemuck::Zeroable;
 pub(crate) const STREAM_BLOCK_VERTICES: u32 = 1024;
 
 impl World {
-    /// Only foliage mutates local vertices. Rigid movement and arbitrary
+    /// Foliage and joint skinning mutate local vertices. Rigid movement and arbitrary
     /// instances change transforms, so their source vertices can stay fixed.
     pub fn stream_limit(scene: &Scene) -> usize {
         scene
             .parts
             .iter()
-            .filter(|p| p.kind == Kind::Foliage)
+            .filter(|p| p.kind.deforms())
             .flat_map(|p| triangles(scene, p))
             .min()
             .map_or(scene.vertices.len(), |&i| i as usize)
@@ -41,13 +41,13 @@ impl BuildIndices {
             let count = scene
                 .parts
                 .iter()
-                .filter(|p| p.kind == Kind::Foliage)
+                .filter(|p| p.kind.deforms())
                 .map(|p| 3 * p.count as usize)
                 .sum();
             rebased.try_reserve_exact(count)?;
         }
         for part in &scene.parts {
-            if prefix != 0 && part.kind == Kind::Foliage {
+            if prefix != 0 && part.kind.deforms() {
                 first.push(rebased.len() as u32);
                 for &id in triangles(scene, part) {
                     ensure!(
@@ -120,7 +120,7 @@ impl MeshInputs {
         index: usize,
         part: &Part,
     ) -> vk::AccelerationStructureGeometryTrianglesDataKHR<'static> {
-        let (vertices, stride, indices) = if part.kind == Kind::Foliage {
+        let (vertices, stride, indices) = if part.kind.deforms() {
             (
                 &self.vertices,
                 size_of::<Vertex>(),
@@ -148,6 +148,7 @@ impl MeshInputs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::motion::Kind;
     use std::path::Path;
 
     #[test]

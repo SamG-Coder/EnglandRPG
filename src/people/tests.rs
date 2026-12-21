@@ -1,0 +1,99 @@
+use super::*;
+use serde_json::json;
+
+fn level(height: f32) -> Walk {
+    let steps = (0..7)
+        .map(|i| {
+            json!({
+                "leg":i%2, "time":1.05+0.54*i as f32,
+                "basis":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],
+                "translation":[0.,-0.52*((i+1).min(6) as f32),0.]
+            })
+        })
+        .collect::<Vec<_>>();
+    serde_json::from_value(json!({"stature":height,"steps":steps})).unwrap()
+}
+
+#[test]
+fn sole_contact_is_stationary_through_roll_and_weight_transfer() {
+    for h in [-0.09, 0., 0.105] {
+        let walk = level(h);
+        walk.validate().unwrap();
+        for frame in 0..591 {
+            let t = frame as f32 / 120.;
+            let p = walk.sample(t);
+            for i in 0..2 {
+                let sign = stride::side(i);
+                let leg = &p.joints[skeleton::limb(i)..];
+                let hip = Vec3::new(0.087 * sign, 0.004, 0.876 + 0.696 * h);
+                let knee = Vec3::new(0.086 * sign, -0.015, 0.482 + 0.414 * h);
+                let ankle = Vec3::new(0.087 * sign, 0.006, 0.069);
+                for (a, b, v) in [
+                    (p.joints[0], leg[skeleton::THIGH], hip),
+                    (leg[skeleton::THIGH], leg[skeleton::SHIN], knee),
+                    (leg[skeleton::SHIN], leg[skeleton::FOOT], ankle),
+                ] {
+                    assert!(
+                        a.point(v).distance(b.point(v)) < 2e-5,
+                        "joint separated {i} at {t}"
+                    );
+                }
+                let tip = Vec3::new(0.087 * sign, -0.193, -0.011);
+                let heel = Vec3::new(0.087 * sign, 0.055, -0.011);
+                let fore = leg[skeleton::TOE].point(tip) + p.root;
+                let back = leg[skeleton::FOOT].point(heel) + p.root;
+                assert!(
+                    fore.z >= tip.z - 0.0002 && back.z >= heel.z - 0.0002,
+                    "strike at {t} {fore} {back}"
+                );
+                let n = (0..7)
+                    .filter(|n| n % 2 == i)
+                    .rfind(|n| 1.05 + 0.54 * (*n as f32) <= t);
+                let next = n.map_or(i, |n| n + 2);
+                if next < 7 && t > 1.05 + 0.54 * next as f32 - 0.436 {
+                    continue;
+                }
+                let translation = Vec3::NEG_Y * n.map_or(0., |n| 0.52 * ((n + 1).min(6) as f32));
+                let contact = (fore - tip - translation)
+                    .length()
+                    .min((back - heel - translation).length());
+                assert!(contact < 0.0001, "slid {contact} at {t}");
+            }
+        }
+    }
+}
+
+#[test]
+fn malformed_support_and_impossible_step_rejected() {
+    for (key, value) in [
+        ("leg", json!(1)),
+        ("translation", json!([0., -1.3, 0.])),
+        ("basis", json!([[1., 0., 0.], [0., 1., 0.], [0., 0., -1.]])),
+    ] {
+        let mut c = json!({"leg":0,"time":1.05,"basis":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],"translation":[0.,-0.52,0.]});
+        let mut b = c.clone();
+        b["time"] = json!(1.59);
+        b["leg"] = json!(1);
+        c[key] = value;
+        let walk: Walk = serde_json::from_value(json!({"stature":0.0,"steps":[c,b]})).unwrap();
+        assert!(walk.validate().is_err());
+    }
+}
+
+// Export exactly the joint poses used by a local replay. No body data,
+// Vulkan device or generated fixture needed by the normal test run.
+#[test]
+#[ignore = "requires a fitted resident manifest"]
+fn sample_fitted_walk() -> anyhow::Result<()> {
+    let manifest = std::path::PathBuf::from(std::env::var("PEOPLE_WALK")?);
+    let data: serde_json::Value = serde_json::from_reader(std::fs::File::open(&manifest)?)?;
+    let walk: Walk = serde_json::from_value(data["motion"].clone())?;
+    walk.validate()?;
+    let frames=(0..=600).map(|i|{
+        let f=walk.sample(i as f32/120.);
+        json!({"t":f.time,"root":f.root.to_array(),"pose":f.joints.map(|j|j.matrix().to_cols_array())})
+    }).collect::<Vec<_>>();
+    let file = std::fs::File::create_new(manifest.with_extension("poses.json"))?;
+    serde_json::to_writer(std::io::BufWriter::new(file), &frames)?;
+    Ok(())
+}

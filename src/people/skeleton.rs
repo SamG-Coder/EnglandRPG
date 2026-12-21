@@ -1,0 +1,258 @@
+//! A small axial chain, paired arms, and analytic two-link leg solves.
+//! All poses transform from the same relaxed bind, including the feet.
+//! Local forward is -Y. Move the root instance outside of skinning.
+use super::{Rigid, Walk, stride::side};
+use glam::{Mat4, Quat, Vec3};
+
+pub(super) const PELVIS: usize = 0;
+pub(super) const WAIST: usize = 1;
+pub(super) const CHEST: usize = 2;
+pub(super) const NECK: usize = 3;
+pub(super) const HEAD: usize = 4;
+pub(super) const CLAVICLE: usize = 0;
+pub(super) const ARM: usize = 1;
+pub(super) const FOREARM: usize = 2;
+pub(super) const HAND: usize = 3;
+pub(super) const THIGH: usize = 4;
+pub(super) const SHIN: usize = 5;
+pub(super) const FOOT: usize = 6;
+pub(super) const TOE: usize = 7;
+pub(super) const fn limb(leg: usize) -> usize {
+    5 + 8 * leg
+}
+pub(crate) const JOINTS: usize = limb(2);
+
+#[derive(Debug, Clone)]
+pub(crate) struct Frame {
+    pub time: f32,
+    pub root: Vec3,
+    pub joints: [Rigid; JOINTS],
+}
+
+impl Frame {
+    pub fn placement(&self, head: bool) -> Mat4 {
+        let base = Mat4::from_translation(self.root);
+        if head {
+            base * self.joints[HEAD].matrix()
+        } else {
+            base
+        }
+    }
+}
+
+struct Leg {
+    hip: Vec3,
+    knee: Vec3,
+    ankle: Vec3,
+    a: f32,
+    b: f32,
+}
+
+fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
+    let rotation = Quat::from_rotation_arc((end - start).normalize(), (to - from).normalize());
+    Rigid {
+        rotation,
+        offset: from - rotation * start,
+    }
+}
+
+impl Leg {
+    fn new(sign: f32, h: f32) -> Self {
+        let hip = Vec3::new(0.087 * sign, 0.004, 0.876 + 0.696 * h);
+        let knee = Vec3::new(0.086 * sign, -0.015, 0.482 + 0.414 * h);
+        let ankle = Vec3::new(0.087 * sign, 0.006, 0.069);
+        Self {
+            hip,
+            knee,
+            ankle,
+            a: hip.distance(knee),
+            b: ankle.distance(knee),
+        }
+    }
+    // Lower the centre of mass on long steps, leaving the target foot locked.
+    fn limit(&self, pelvis: Rigid, foot: Rigid) -> f32 {
+        let d = foot.point(self.ankle) - pelvis.point(self.hip);
+        d.z + ((self.a + self.b - 0.00068).powi(2) - d.truncate().length_squared())
+            .max(0.)
+            .sqrt()
+    }
+
+    fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
+        let hip = pelvis.point(self.hip);
+        let ankle = leg[FOOT].point(self.ankle);
+        let axis = (ankle - hip).normalize();
+        let len = hip.distance(ankle);
+        let along = (len * len + self.a * self.a - self.b * self.b) / (2. * len);
+        let lateral = (self.a * self.a - along * along).max(0.).sqrt();
+        let forward = pelvis.rotation * Vec3::new(0.062 * self.hip.x.signum(), -1., 0.);
+        let knee = hip + along * axis + lateral * forward.reject_from_normalized(axis).normalize();
+        leg[THIGH] = bone(self.hip, self.knee, hip, knee);
+        leg[SHIN] = bone(self.knee, self.ankle, knee, ankle);
+    }
+}
+
+fn lower(a: f32, b: f32) -> f32 {
+    // Smooth the switch between support legs without exceeding either bound.
+    let t = (0.00024 - (a - b).abs()).max(0.);
+    a.min(b) - t * t / 0.00096
+}
+
+// A nearest-foot height clamp alone produces a jolt when support transfers.
+// Filter the whole short support path, then anticipate any low points by
+// lowering a smooth neighbourhood as a unit. Sample independent of frame rate.
+#[derive(Debug)]
+pub(super) struct Height(Vec<f32>);
+
+impl Height {
+    const RATE: f32 = 120.;
+    fn build(walk: &Walk) -> Self {
+        let n = ((walk.end() + 0.5) * Self::RATE).ceil() as usize;
+        let bound: Vec<_> = (0..n)
+            .map(|i| walk.support_frame(i as f32 / Self::RATE).root.z)
+            .collect();
+        let mut values = vec![0.; n];
+        let kernel: [f32; 49] =
+            std::array::from_fn(|i| (-0.5 * ((i as f32 - 24.) / 7.5).powi(2)).exp());
+        let sum = kernel.iter().sum::<f32>();
+        for (i, z) in values.iter_mut().enumerate() {
+            *z = kernel
+                .iter()
+                .enumerate()
+                .map(|(k, w)| bound[(i + k).saturating_sub(24).min(n - 1)] * w)
+                .sum::<f32>()
+                / sum;
+        }
+        let kernel: [f32; 83] =
+            std::array::from_fn(|i| (-0.5 * ((i as f32 - 41.) / 11.5).powi(2)).exp());
+        let mut excess: Vec<_> = (0..n).filter(|&i| values[i] > bound[i] + 0.00001).collect();
+        excess.sort_unstable_by(|&a, &b| (values[b] - bound[b]).total_cmp(&(values[a] - bound[a])));
+        for i in excess {
+            let e = values[i] - bound[i];
+            if e > 0.00001 {
+                for j in i.saturating_sub(41)..(i + 42).min(n) {
+                    values[j] -= e * kernel[j + 41 - i];
+                }
+            }
+        }
+        Self(values)
+    }
+
+    fn at(&self, t: f32) -> f32 {
+        let x = (t * Self::RATE).clamp(0., (self.0.len() - 1) as f32);
+        let i = x as usize;
+        let u = x - i as f32;
+        let b = self.0[i];
+        let c = self.0[(i + 1).min(self.0.len() - 1)];
+        let ma = 0.5 * (c - self.0[i.saturating_sub(1)]);
+        let mb = 0.5 * (self.0[(i + 2).min(self.0.len() - 1)] - b);
+        b + (c - b) * (3. - 2. * u) * u * u + u * (1. - u) * ((1. - u) * ma - u * mb)
+    }
+}
+
+struct Support {
+    root: Vec3,
+    phase: f32,
+    amount: f32,
+    pelvis: Rigid,
+    legs: [Leg; 2],
+    contacts: [super::stride::Sole; 2],
+}
+
+impl Walk {
+    fn support_frame(&self, time: f32) -> Support {
+        let h = self.stature;
+        let (mut root, phase, amount) = self.travel(time);
+        let swing = -phase.cos() * amount;
+        let shift = phase.sin() * amount;
+        let pelvis = Rigid::about(
+            Vec3::Z * (0.876 + 0.696 * h),
+            Quat::from_rotation_z(0.085 * swing) * Quat::from_rotation_y(-0.039 * shift),
+        );
+
+        let legs = [Leg::new(-1., h), Leg::new(1., h)];
+        let contacts = [self.contact(0, time), self.contact(1, time)];
+        let mut drop = -amount * (0.005 + 0.026 * phase.cos().powi(2));
+        for (leg, c) in legs.iter().zip(&contacts) {
+            let mut relative = c.foot;
+            relative.offset -= root;
+            drop = lower(drop, leg.limit(pelvis, relative));
+        }
+        root.z += drop;
+        Support {
+            root,
+            phase,
+            amount,
+            pelvis,
+            legs,
+            contacts,
+        }
+    }
+
+    pub fn sample(&self, time: f32) -> Frame {
+        let Support {
+            mut root,
+            phase,
+            amount,
+            pelvis,
+            legs,
+            contacts,
+        } = self.support_frame(time);
+        let path = self.support.get_or_init(|| Height::build(self));
+        root.z = root.z.min(path.at(time));
+        let h = self.stature;
+        let swing = -phase.cos() * amount;
+        let shift = phase.sin() * amount;
+        let axial = |z: f32| Vec3::new(0., 0., z);
+        let pitch = Quat::from_rotation_x;
+        let roll = Quat::from_rotation_y;
+        let yaw = Quat::from_rotation_z;
+        let mut j = [Rigid::ID; JOINTS];
+        j[PELVIS] = pelvis;
+        for (i, (leg, c)) in legs.iter().zip(contacts).enumerate() {
+            let chain = &mut j[limb(i)..];
+            chain[FOOT] = c.foot;
+            chain[TOE] = c.toe;
+            chain[FOOT].offset -= root;
+            chain[TOE].offset -= root;
+            leg.solve(pelvis, chain);
+        }
+
+        let breath = 0.008 * (1.45 * time).sin();
+        j[WAIST] = j[PELVIS].child(
+            axial(0.965 + 0.69 * h),
+            yaw(-0.059 * swing) * roll(0.052 * shift) * pitch(0.034 * amount),
+        );
+        j[CHEST] = j[WAIST].child(
+            axial(1.175 + 0.79 * h),
+            yaw(-0.082 * swing) * roll(-0.010 * shift) * pitch(breath),
+        );
+        j[NECK] = j[CHEST].child(
+            axial(1.443 + 0.956 * h),
+            yaw(0.033 * swing) * pitch(-0.024 * amount - breath),
+        );
+        j[HEAD] = j[NECK].child(axial(1.524 + h), yaw(0.021 * swing) * roll(-0.003 * shift));
+        for i in 0..2 {
+            let s = side(i);
+            let cycle = s * (phase - 0.16).cos() * amount;
+            let shoulder = Vec3::new(0.204 * s, 0.019, 1.409 + 0.956 * h);
+            let elbow = Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h);
+            let wrist = Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h);
+            let k = limb(i);
+            j[k + CLAVICLE] = j[CHEST].child(axial(1.362 + 0.92 * h), yaw(-0.018 * swing));
+            j[k + ARM] = j[k + CLAVICLE].child(
+                shoulder,
+                pitch(0.263 * cycle + 0.061 * amount) * roll(-0.031 * s * amount),
+            );
+            j[k + FOREARM] = j[k + ARM].child(elbow, pitch(0.114 * cycle - 0.175 * amount));
+            j[k + HAND] = j[k + FOREARM].child(
+                wrist,
+                pitch(-0.082 * cycle + 0.047 * s * shift) * yaw(0.034 * s * amount),
+            );
+        }
+        Frame {
+            time,
+            root,
+            joints: j,
+        }
+    }
+}

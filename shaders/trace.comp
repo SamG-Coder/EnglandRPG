@@ -91,7 +91,7 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
 // Sample the same barycentric point on the preceding pose.
 vec3 previousWorld(Hit h) {
     vec3 local;
-    if(objects[h.objectID].flags.x!=0u) {
+    if(objects[h.objectID].flags.x!=0u || (objects[h.objectID].flags.w&0x80000000u)!=0u) {
         uint base=frame.streaming.z;
         local=h.b.x*oldPositions[corner(h.tri,0)-base].xyz
              +h.b.y*oldPositions[corner(h.tri,1)-base].xyz

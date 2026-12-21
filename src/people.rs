@@ -1,0 +1,70 @@
+//! Local, metre-scale joint poses shared by the interactive and replay paths.
+//! A footfall is a patch on the ground, never a recorded joint trajectory.
+mod binding;
+mod skeleton;
+mod stride;
+
+pub(crate) use binding::{Weights, weights};
+pub(crate) use skeleton::{Frame, JOINTS};
+pub(crate) use stride::Walk;
+
+use glam::{Mat4, Quat, Vec3};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Rigid {
+    pub rotation: Quat,
+    pub offset: Vec3,
+}
+
+impl Rigid {
+    pub const ID: Self = Self {
+        rotation: Quat::IDENTITY,
+        offset: Vec3::ZERO,
+    };
+
+    fn about(pivot: Vec3, rotation: Quat) -> Self {
+        Self {
+            rotation,
+            offset: pivot - rotation * pivot,
+        }
+    }
+
+    fn child(self, pivot: Vec3, rotation: Quat) -> Self {
+        self.then(Self::about(pivot, rotation))
+    }
+
+    fn then(self, local: Self) -> Self {
+        Self {
+            rotation: (self.rotation * local.rotation).normalize(),
+            offset: self.point(local.offset),
+        }
+    }
+
+    pub(crate) fn point(self, p: Vec3) -> Vec3 {
+        self.rotation * p + self.offset
+    }
+
+    pub(crate) fn matrix(self) -> Mat4 {
+        Mat4::from_rotation_translation(self.rotation, self.offset)
+    }
+}
+
+fn ramp(a: f32, b: f32, t: f32) -> f32 {
+    let t = ((t - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+/// A source vertex must have exactly one deformation owner. Ranges refer
+/// to the immutable global mesh, before the storage-buffer prefix split.
+pub(crate) struct Piece {
+    pub range: std::ops::Range<u32>,
+    pub lower_cloth: bool,
+}
+
+pub(crate) struct Actor {
+    pub walk: std::sync::Arc<Walk>,
+    pub pieces: Vec<Piece>,
+}
+
+#[cfg(test)]
+mod tests;

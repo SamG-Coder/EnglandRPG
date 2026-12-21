@@ -11,10 +11,27 @@ import numpy as np
 from exterior import HAIR, LOCAL_MAP, SKIN, mapped_skin, read, tubes
 from prepare import prepare
 from review import write
+from rig.steps import rotation, support
 from wardrobe.panels import Pattern, refine_grid
 from wardrobe.seams import running
 
 from footing import heights, patches
+
+
+class Walking(unittest.TestCase):
+    def test_heel_and_ball_touch_the_slope_after_rotating_around_a_local_pivot(self):
+        xy = np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]])
+        ground = np.column_stack((xy, 0.11 * xy[:, 1] - 0.039 * xy[:, 0]))
+        faces = ground[[[0, 1, 2], [0, 2, 3]]]
+        sole = np.array([[x, y, -0.011] for x in (0.059, 0.115) for y in (-0.135, 0.055)])
+        shift, mat, spread = support(
+            faces, np.zeros(3), np.eye(2), sole, np.array([0.087, 0.010, 0.0]), 0.55
+        )
+        p = sole @ mat.T + shift
+        gap = p[:, 2] - heights(faces, p[:, :2])
+        self.assertAlmostEqual(float(gap.min()), -0.0008, places=6)
+        self.assertLess(spread, 0.0006)
+        np.testing.assert_allclose(mat.T @ mat, rotation(0.0, 0.0), atol=1e-6)
 
 
 class Import(unittest.TestCase):

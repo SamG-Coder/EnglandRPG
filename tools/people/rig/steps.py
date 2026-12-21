@@ -1,0 +1,118 @@
+"""Choose supported footfalls on the traced triangles. The runtime solves the gait."""
+
+import math
+
+import numpy as np
+
+from footing import heights, terrain
+
+
+def rotation(pitch, bank):
+    x, y = math.cos(pitch), math.cos(bank)
+    u, v = math.sin(pitch), math.sin(bank)
+    return np.array([[y, v * u, x * v], [0.0, x, -u], [-v, y * u, y * x]])
+
+
+def floor(triangles, p):
+    lo, hi = p.min(0), p.max(0)
+    near = ((triangles[:, :, :2].min(1) <= hi) & (triangles[:, :, :2].max(1) >= lo)).all(1)
+    z = heights(triangles[near], p)
+    if not np.isfinite(z).all():
+        raise ValueError("Incomplete terrain beneath a planned step")
+    return z
+
+
+def support(ground, origin, rot, sole, pivot, forward):
+    """Fit the two sides of the heel and ball of the foot, then lift to
+    the highest contact. Rotate about this foot instead of the figure origin.
+    """
+    rel = sole - pivot
+    groups = 2 * (sole[:, 1] < -0.064) + (rel[:, 0] > 0.0)
+    if np.unique(groups).size != 4:
+        raise ValueError("Incomplete support polygon")
+    pitch = bank = 0.0
+    move = np.array([0.0, -forward, 0.0])
+    for _ in range(6):
+        matrix = rotation(pitch, bank)
+        step = pivot + move - matrix @ pivot
+        p = sole @ matrix.T + step
+        gap = floor(ground, origin[:2] + p[:, :2] @ rot) - origin[2] - p[:, 2]
+        ids = [np.argmax(np.where(groups == i, gap, -np.inf)) for i in range(4)]
+        if np.ptp(gap[ids]) < 0.0005:
+            break
+        rows = np.column_stack((rel[ids, 1], -rel[ids, 0], np.ones(4)))
+        dp, db, _ = np.linalg.lstsq(rows, gap[ids], rcond=None)[0]
+        pitch = np.clip(pitch + 0.82 * dp, -0.22, 0.22)
+        bank = np.clip(bank + 0.82 * db, -0.18, 0.18)
+    step[2] += gap.max() - 0.0008
+    return step, matrix, float(np.ptp(gap[ids]))
+
+
+def roll_support(ground, origin, rot, sole, shift, matrix, sign, land):
+    """A real heel curves around its contact. Precompute vertical clearance
+    while rocking through that arc. The toe pad stays down during push off.
+    """
+    raw = -sole[:, 1:2]
+    weight = np.clip((raw - 0.116) / 0.038, 0.0, 1.0)
+    weight = weight**2 * (3 - 2 * weight)
+
+    def roll(heel):
+        local = np.array([0.087 * sign, 0.055 if heel else -0.135, -0.011])
+        limit = -land if heel else 0.37
+        corrections = []
+        for t in (0.25, 0.50, 0.75, 1.0):
+            p = (sole - local) @ rotation(t * limit, 0.0).T + local
+            if not heel:
+                p += weight * (sole - p)
+            p = p @ matrix.T + shift
+            gap = floor(ground, origin[:2] + p[:, :2] @ rot) - origin[2] - p[:, 2]
+            corrections.append(round(float(gap.max() - 0.0008), 7))
+        return corrections
+
+    return dict(heel=roll(True), push=roll(False))
+
+
+def schedule(scene, origin, yaw, skin, delta, steps=6, stride=0.52, interval=0.54):
+    origin = np.array(origin)
+    rot = np.array([[math.cos(yaw), math.sin(yaw)], [-math.sin(yaw), math.cos(yaw)]])
+    ground = terrain(scene, origin[:2], steps * stride + 0.48)
+    order = []
+    for j in range(1, steps + 2):
+        leg = (j - 1) % 2
+        sign = 2 * leg - 1
+        foot = skin[(skin[:, 0] * sign > 0.015) & (skin[:, 2] < 0.024)]
+        if len(foot) < 30:
+            raise ValueError("Missing planted foot")
+        target = min(j, steps) * stride
+        # A narrower base during locomotion. Settle back into the original
+        # width when the trailing foot catches up at the end of the walk.
+        narrow = -0.025 * sign if j < steps else 0.0
+        pivot = np.array([0.087 * sign, 0.010, 0.0])
+        start = origin.copy()
+        start[:2] += np.array([narrow, 0.0]) @ rot
+        options = []
+        for adjust in (0.0, -0.03, 0.03):
+            shift, orient, spread = support(ground, start, rot, foot, pivot, target + adjust)
+            shift[0] += narrow
+            score = spread + 0.13 * abs(adjust)
+            options.append((score, shift, orient))
+        _, shift, orient = min(options, key=lambda a: a[0])
+        order.append(
+            dict(
+                leg=leg,
+                time=round(1.05 + (j - 1) * interval, 5),
+                translation=shift.tolist(),
+                basis=orient.T.tolist(),
+                **roll_support(
+                    ground,
+                    origin,
+                    rot,
+                    foot,
+                    shift,
+                    orient,
+                    sign,
+                    0.093 if j == steps + 1 else 0.18,
+                ),
+            )
+        )
+    return dict(stature=delta, steps=order)

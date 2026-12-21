@@ -1,0 +1,47 @@
+#version 460
+// Rigid bone transforms encoded as unit dual quaternions. The eyes and
+// scalp are attached instances, independent of the deforming vertex span.
+layout(local_size_x=128) in;
+struct Bind { vec3 rest; uint joint; vec3 normal; uint weight; };
+struct Bone { vec4 q; vec4 d; };
+struct Vertex { vec4 p; vec4 n; vec4 color; vec4 tex; };
+layout(std430,binding=0) readonly buffer Source { Bind source[]; };
+layout(std430,binding=1) readonly buffer Palette { Bone joints[]; };
+layout(std430,binding=2) buffer Mesh { Vertex vertices[]; };
+layout(std430,binding=3) writeonly buffer History { vec4 previousPosition[]; };
+layout(push_constant) uniform Dispatch {
+    uint bindStart;
+    uint vertexStart;
+    uint previousStart;
+    uint count;
+} part;
+
+vec3 rotate(vec4 q,vec3 v){
+    return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);
+}
+
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=part.count)return;
+    Bind v=source[part.bindStart+i];
+    vec2 ab=unpackUnorm2x16(v.weight);
+    vec3 w=vec3(ab,max(0.,1.-ab.x-ab.y));
+    Bone a=joints[v.joint&255u];
+    vec4 q=a.q*w.x;
+    vec4 d=a.d*w.x;
+    for(uint k=1u;k<3u;++k){
+        if(w[k]==0.)continue;
+        Bone b=joints[(v.joint>>(k*8u))&255u];
+        float t=dot(a.q,b.q)<0.?-w[k]:w[k];
+        q+=b.q*t;
+        d+=b.d*t;
+    }
+    float r=inversesqrt(dot(q,q));
+    q*=r;
+    d*=r;
+    vec3 translation=2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
+    uint index=part.vertexStart+i;
+    previousPosition[part.previousStart+i]=vec4(vertices[index].p.xyz,1.);
+    vertices[index].p.xyz=rotate(q,v.rest)+translation;
+    vertices[index].n.xyz=rotate(q,v.normal);
+}

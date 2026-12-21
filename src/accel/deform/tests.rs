@@ -106,7 +106,7 @@ fn sample(
     rebuild: bool,
 ) -> Result<(Vec<Vertex>, Vec<Vec4>)> {
     let cmd = q.begin()?;
-    world.update(q, cmd, transforms, times[0], times[1], rebuild)?;
+    world.update(q, cmd, transforms, times, None, rebuild)?;
     q.barrier(
         COMPUTE | Stage::TRANSFER,
         Stage::TRANSFER,

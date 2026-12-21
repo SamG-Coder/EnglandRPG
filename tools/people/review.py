@@ -13,7 +13,13 @@ def camera(person, aim, angle, distance, lift, fov):
     at = [ox + x * c + z * s, oy + x * s - z * c, oz + y]
     a = yaw + math.radians(angle)
     eye = [at[0] + distance * math.sin(a), at[1] - distance * math.cos(a), at[2] + lift]
-    return dict(eye=eye, aim=at, fov=fov, weather="fair", time={"wind": 15.0})
+    return dict(
+        eye=eye,
+        aim=at,
+        fov=fov,
+        weather="fair",
+        time={"wind": 0.0 if person.get("motion") else 15.0},
+    )
 
 
 def write(folder: Path, person, delta, duration=80):
@@ -46,3 +52,33 @@ def write(folder: Path, person, delta, duration=80):
         keys = ",".join(str(index - 1) for index in range(duration, len(route) + 1, duration))
         (folder / f"{key}-route.json").write_text(json.dumps(route, separators=(",", ":")))
         (folder / f"{key}-keys.txt").write_text(keys)
+
+
+def walking(folder: Path, person, delta, fps=60):
+    """Track along the terrain, leaving the actual vertical gait visible.
+
+    Each angle restarts the same clock. Camera smoothing uses planned
+    footfalls only and can never feed a correction back into the solve.
+    """
+    steps = person["motion"]["steps"]
+    route, keys = [], []
+    count = math.ceil(fps * (steps[-1]["time"] + 0.46))
+    centre = [0.0, 0.855 + 0.5 * (delta - 0.01460815), 0.0]
+    for angle in (90, 0, -90, 180):
+        for i in range(count):
+            t = i / fps
+            aim = centre.copy()
+            start = [0, 0, 0]
+            for step in steps:
+                dest = step["translation"]
+                u = min(1, max(0, 0.5 + (t - step["time"]) / 1.08))
+                u = u * u * (3 - 2 * u)
+                aim[2] -= u * (dest[1] - start[1])
+                aim[1] += u * (dest[2] - start[2])
+                start = dest
+            shot = camera(person, aim, angle, 2.50, 0.0, 33.7)
+            if i % (fps // 5) == 0 or i == count - 1:
+                keys.append(str(len(route)))
+            route.append(dict(shot, cut=i == 0, time={"wind": t}))
+    (folder / "walking-route.json").write_text(json.dumps(route, separators=(",", ":")))
+    (folder / "walking-keys.txt").write_text(",".join(keys))

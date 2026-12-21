@@ -1,0 +1,94 @@
+//! Bind the fitted exterior in metres. Use identical weights at shared
+//! positions, including split normals and the roots of individual fibres.
+use super::{ramp, skeleton::*};
+use glam::Vec3;
+
+#[repr(C)]
+#[derive(Default, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Weights {
+    pub joint: [u8; 4],
+    pub weight: [u16; 2],
+}
+
+impl Weights {
+    fn pair(a: usize, b: usize, t: f32) -> Self {
+        Self::blend(a, b, b, t, 0.)
+    }
+
+    fn blend(a: usize, b: usize, c: usize, v: f32, w: f32) -> Self {
+        let total = (65535. * (v + w)).round() as u16;
+        let b_weight = ((65535. * v).round() as u16).min(total);
+        Self {
+            joint: [a as u8, b as u8, c as u8, 0],
+            weight: [65535 - total, b_weight],
+        }
+    }
+}
+
+pub(crate) fn weights(p: Vec3, h: f32, lower_cloth: bool) -> Weights {
+    let k = limb(usize::from(p.x > 0.));
+    let x = p.x.abs();
+    let z = p.z;
+    let hand = z - 0.478 * h;
+    let elbow = z - 0.674 * h;
+    let shoulder = z - 0.956 * h;
+    let limit = 0.194 - 0.020 * ramp(0.86, 1.09, hand) + 0.007 * ramp(1.106, 1.165, elbow);
+    let arm = if lower_cloth || hand < 0.610 || shoulder > 1.479 {
+        0.
+    } else {
+        let gap = ramp(limit - 0.002, limit + 0.002, x);
+        let attach = ramp(1.117, 1.174, elbow);
+        let border =
+            0.024 * ramp(0.044, 0.147, (p.y - 0.015).abs()) * (1. - ramp(1.204, 1.360, shoulder));
+        let sleeve = ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder));
+        gap * (1. - attach) + attach * sleeve
+    };
+    if arm > 0. {
+        if elbow < 1.055 {
+            return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
+        }
+        let below = 1. - ramp(1.055, 1.171, elbow);
+        let collar = ramp(1.279, 1.410, shoulder);
+        if collar > 0. {
+            return Weights::blend(
+                CHEST,
+                k + CLAVICLE,
+                k + ARM,
+                (1. - arm) * collar * ramp(0.046, 0.185, x),
+                arm,
+            );
+        }
+        return Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below);
+    }
+
+    if z < 0.054 {
+        return Weights::pair(k + FOOT, k + TOE, ramp(0.116, 0.154, -p.y));
+    }
+    if z < 0.189 {
+        return Weights::pair(k + FOOT, k + SHIN, ramp(0.060, 0.126, z));
+    }
+    let knee = z - 0.414 * h;
+    let hip = z - 0.696 * h;
+    if hip < 0.951 {
+        // Share the bend over the full adductor, tapering to the centre
+        // seam of the gusset. Short ramps here tear fine linen stitches.
+        let inner = 1. - (1. - ramp(0., 0.141, x)) * ramp(0.490, 0.690, hip);
+        let bend = inner * (1. - ramp(0.632, 0.941, hip));
+        let calf = 1. - ramp(0.421, 0.550, knee);
+        return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
+    }
+    if hip < 1.064 {
+        return Weights::pair(PELVIS, WAIST, ramp(0.953, 1.064, hip));
+    }
+    if shoulder < 1.377 {
+        return Weights::pair(WAIST, CHEST, ramp(1.064, 1.117, hip));
+    }
+    if shoulder < 1.480 {
+        return Weights::pair(
+            CHEST,
+            NECK,
+            ramp(1.377, 1.480, shoulder) * (1. - ramp(0.051, 0.142, x)),
+        );
+    }
+    Weights::pair(NECK, HEAD, ramp(1.481, 1.545, z - h))
+}

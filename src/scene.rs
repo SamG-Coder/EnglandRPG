@@ -55,6 +55,7 @@ pub struct Portal {
 }
 
 pub struct Scene {
+    pub actor: Option<crate::people::Actor>,
     pub camera: Camera,
     pub aim: Vec3,
     pub track: Track,
@@ -394,6 +395,7 @@ impl Scene {
                 .landscape
                 .map(|region| region.load(&path))
                 .transpose()?,
+            actor: None,
             layers: layer_index::Index::read(&path, &maps).unwrap_or_else(|err| {
                 eprintln!("Surface layers unavailable for {}: {err}", path.display());
                 Default::default()
@@ -500,7 +502,8 @@ impl Scene {
             );
             ensure!(
                 p.motion.is_some() == (p.kind == Kind::Rigid)
-                    && (p.kind != Kind::Foliage || !self.wind.is_empty()),
+                    && (p.kind != Kind::Foliage || !self.wind.is_empty())
+                    && (!matches!(p.kind, Kind::Head | Kind::Skinned) || self.actor.is_some()),
                 "invalid animation for {}",
                 p.name
             );

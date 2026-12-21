@@ -3,9 +3,10 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
+use crate::people::{Actor, Piece, Walk};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
-use glam::{Quat, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use std::{collections::BTreeSet, fs::File, io::Read, path::Path};
 
@@ -27,6 +28,7 @@ struct Manifest {
     version: u32,
     origin: [f32; 3],
     yaw: f32,
+    motion: Option<Walk>,
     items: Vec<Item>,
 }
 
@@ -81,6 +83,7 @@ struct Asset {
 pub(super) struct Outfit {
     origin: Vec3,
     rotation: Quat,
+    motion: Option<Walk>,
     items: Vec<Asset>,
 }
 
@@ -95,7 +98,7 @@ impl Outfit {
     pub(super) fn open(path: &Path, capacity: &mut Capacity) -> Result<Self> {
         let file = File::open(path).context("opening resident manifest")?;
         ensure!(
-            file.metadata()?.len() <= 16384,
+            file.metadata()?.len() <= 65536,
             "resident manifest too large"
         );
         let m: Manifest = serde_json::from_reader(file)?;
@@ -108,6 +111,9 @@ impl Outfit {
                 && (1..=32).contains(&m.items.len()),
             "invalid resident manifest"
         );
+        if let Some(walk) = &m.motion {
+            walk.validate()?;
+        }
         let mut items = Vec::with_capacity(m.items.len());
         let mut slots = BTreeSet::new();
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
@@ -156,11 +162,17 @@ impl Outfit {
         Ok(Self {
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
+            motion: m.motion,
             items,
         })
     }
 
     pub(super) fn append(self, scene: &mut Scene) -> Result<()> {
+        let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
+        let mut actor = self.motion.map(|walk| Actor {
+            walk: std::sync::Arc::new(walk),
+            pieces: vec![],
+        });
         for Asset {
             item,
             mut mesh,
@@ -190,7 +202,7 @@ impl Outfit {
             let indices = &mut scene.indices[first..];
             mesh.read_exact(bytemuck::cast_slice_mut(vertices))?;
             mesh.read_exact(bytemuck::cast_slice_mut(indices))?;
-            for v in vertices {
+            for v in vertices.iter_mut() {
                 ensure!(
                     v.position.is_finite()
                         && v.normal.is_finite()
@@ -208,14 +220,17 @@ impl Outfit {
                     local.length_squared() < 16.,
                     "invalid local resident position"
                 );
-                v.position = (self.origin + self.rotation * local).extend(v.position.w);
-                v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
+                if actor.is_none() {
+                    v.position = (self.origin + self.rotation * local).extend(v.position.w);
+                    v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
+                }
             }
             for i in indices {
                 ensure!((*i as usize) < item.vertices, "resident index outside item");
                 *i += start as u32;
             }
             let mut at = first / 3;
+            let mut end = start as u32;
             for (index, section) in item.sections.into_iter().enumerate() {
                 let name = format!(
                     "Resident | {} | {} | {index} {}",
@@ -225,9 +240,37 @@ impl Outfit {
                 );
                 let mut part = Part::new(&name, at, section.triangles, Kind::Static);
                 part.layer = Some(section.layer);
+                if let Some(a) = &mut actor {
+                    // The exporter orders independent material islands. A shared
+                    // vertex must never be driven by two different joints.
+                    let ids = &scene.indices[at * 3..(at + section.triangles) * 3];
+                    let first = *ids.iter().min().unwrap();
+                    ensure!(first >= end, "overlapping animated resident sections");
+                    end = ids.iter().max().unwrap() + 1;
+                    let range = first..end;
+                    let rigid = section.layer == Layer::Eyes
+                        || (section.layer == Layer::Hair
+                            && scene.vertices[first as usize..end as usize]
+                                .iter()
+                                .all(|v| v.position.z > 1.511 + a.walk.stature));
+                    part.kind = if rigid {
+                        Kind::Head
+                    } else {
+                        a.pieces.push(Piece {
+                            range,
+                            lower_cloth: section.layer == Layer::Cloth,
+                        });
+                        Kind::Skinned
+                    };
+                    part.placement = placement;
+                }
                 scene.parts.push(part);
                 at += section.triangles;
             }
+        }
+        if let Some(a) = actor {
+            ensure!(!a.pieces.is_empty(), "missing animated skin");
+            scene.actor = Some(a);
         }
         if !scene.wind.is_empty() {
             scene.wind.resize(scene.vertices.len(), 0);

@@ -26,6 +26,7 @@ fn main() {
         "nr_output",
         "resolve",
         "deform",
+        "articulate",
         "reproject",
         "atrous",
         "coverage",

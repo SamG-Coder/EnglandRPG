@@ -1,0 +1,245 @@
+//! Contact intervals include a double-support phase. Roll about the
+//! planted heel or forefoot and only interpolate an ankle while airborne.
+use super::{Rigid, ramp};
+use anyhow::{Result, ensure};
+use glam::{Mat3, Quat, Vec3};
+use serde::Deserialize;
+use std::f32::consts::PI;
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Contact {
+    leg: usize,
+    time: f32,
+    translation: [f32; 3],
+    basis: [[f32; 3]; 3],
+    #[serde(default)]
+    heel: [f32; 4],
+    #[serde(default)]
+    push: [f32; 4],
+}
+
+impl Contact {
+    fn pose(&self) -> Rigid {
+        Rigid {
+            offset: self.translation.into(),
+            rotation: Quat::from_mat3(&Mat3::from_cols_array_2d(&self.basis)).normalize(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Walk {
+    pub stature: f32,
+    steps: Vec<Contact>,
+    #[serde(skip)]
+    pub(super) support: std::sync::OnceLock<super::skeleton::Height>,
+}
+
+pub(super) struct Sole {
+    pub foot: Rigid,
+    pub toe: Rigid,
+}
+
+pub(super) fn side(leg: usize) -> f32 {
+    if leg == 0 { -1. } else { 1. }
+}
+
+const SWING: f32 = 0.436;
+const PUSH: f32 = 0.128;
+const LAND: f32 = 0.108;
+
+fn rock(base: Rigid, pivot: Vec3, angle: f32, curve: &[f32; 4], t: f32) -> Rigid {
+    let mut foot = base.child(pivot, Quat::from_rotation_x(angle * t));
+    let x = t * 4.;
+    let i = (x as usize).min(3);
+    let a = if i == 0 { 0. } else { curve[i - 1] };
+    foot.offset.z += a + (curve[i] - a) * (x - i as f32);
+    foot
+}
+
+fn heel(leg: usize) -> Vec3 {
+    Vec3::new(0.087 * side(leg), 0.055, -0.011)
+}
+fn ball(leg: usize) -> Vec3 {
+    Vec3::new(0.087 * side(leg), -0.135, -0.011)
+}
+
+impl Walk {
+    pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.stature.is_finite()
+                && self.stature.abs() <= 0.18
+                && (2..=80).contains(&self.steps.len()),
+            "invalid walking plan"
+        );
+        let mut previous = [Vec3::ZERO; 2];
+        let mut last = 0.;
+        for (i, c) in self.steps.iter().enumerate() {
+            let mat = Mat3::from_cols_array_2d(&c.basis);
+            let p = Vec3::from(c.translation);
+            let cadence = c.time - last;
+            ensure!(
+                c.heel.iter().chain(&c.push).all(|v| v.abs() <= 0.04),
+                "invalid rocker profile"
+            );
+            ensure!(
+                c.leg == i % 2
+                    && (if i == 0 {
+                        (0.7..=60.).contains(&cadence)
+                    } else {
+                        (0.49..=0.85).contains(&cadence)
+                    }),
+                "expected alternating foot contacts"
+            );
+            let metric = mat.transpose() * mat;
+            ensure!(
+                mat.is_finite()
+                    && mat.determinant() > 0.999
+                    && mat.z_axis.z > 0.90
+                    && metric.abs_diff_eq(Mat3::IDENTITY, 1e-4),
+                "invalid foot support frame"
+            );
+            ensure!(
+                p.is_finite()
+                    && p.distance(previous[c.leg]) < 1.46
+                    && (p - previous[1 - c.leg]).length() < 0.71,
+                "foot contact beyond reach"
+            );
+            previous[c.leg] = p;
+            last = c.time;
+        }
+        Ok(())
+    }
+
+    pub(super) fn contact(&self, leg: usize, now: f32) -> Sole {
+        let mut floor = Rigid::ID;
+        let mut last = f32::NEG_INFINITY;
+        let mut support = None;
+        let mut next = None;
+        for step in self.steps.iter().filter(|s| s.leg == leg) {
+            if step.time > now {
+                next = Some(step);
+                break;
+            }
+            support = Some(step);
+            floor = step.pose();
+            last = step.time;
+        }
+        let lift = next.map_or(f32::INFINITY, |s| s.time - SWING);
+        let lead = if next.is_some_and(|s| s.time == self.steps[0].time) {
+            0.15
+        } else {
+            0.37
+        };
+        let touchdown = if last == self.end() { 0.093 } else { 0.18 };
+        let push = support.map_or(&[0.; 4], |s| &s.push);
+        if let Some(target) = next
+            && now > lift
+        {
+            let u = ((now - lift) / SWING).clamp(0., 1.);
+            let transfer = ramp(0., 1., u);
+            let from = rock(floor, ball(leg), lead, push, 1.);
+            let end = if target.time == self.end() {
+                0.093
+            } else {
+                0.18
+            };
+            let to = rock(target.pose(), heel(leg), -end, &target.heel, 1.);
+            let arch = (PI * u).sin().powi(2);
+            let mut p = from.offset.lerp(to.offset, transfer);
+            p.z += 0.065 * arch;
+            p.x += 0.015 * side(leg) * arch;
+            let rot = from.rotation.slerp(to.rotation, transfer);
+            // Dorsiflex in the second half so the tip clears before the heel lands.
+            let foot = Rigid {
+                rotation: rot,
+                offset: p,
+            }
+            .child(
+                ball(leg),
+                Quat::from_rotation_x(0.085 * (2. * PI * u).sin() * arch),
+            );
+            let toe = foot.child(
+                ball(leg),
+                Quat::from_rotation_x(-lead * (1. - ramp(0., 0.48, u))),
+            );
+            return Sole { foot, toe };
+        }
+        if now < last + LAND {
+            let foot = rock(
+                floor,
+                heel(leg),
+                -touchdown,
+                &support.unwrap().heel,
+                1. - ramp(last, last + LAND, now),
+            );
+            return Sole { foot, toe: foot };
+        }
+        let t = if next.is_some() {
+            ramp(lift - PUSH, lift, now)
+        } else {
+            0.
+        };
+        let foot = rock(floor, ball(leg), lead, push, t);
+        let toe = Rigid {
+            offset: floor.offset
+                + Vec3::Z
+                    * (foot.offset.z
+                        - floor
+                            .child(ball(leg), Quat::from_rotation_x(lead * t))
+                            .offset
+                            .z),
+            ..floor
+        };
+        Sole { foot, toe }
+    }
+
+    pub(super) fn end(&self) -> f32 {
+        self.steps.last().unwrap().time
+    }
+
+    pub(super) fn travel(&self, now: f32) -> (Vec3, f32, f32) {
+        // Interpolate the centre of support through each pair of planted
+        // feet. Zero the first and last tangent for a start and stop.
+        let n = self.steps.len();
+        let time = |i: usize| {
+            if i == 0 {
+                self.steps[0].time - 0.635
+            } else {
+                self.steps[i - 1].time
+            }
+        };
+        let position = |i: usize| {
+            if i < 1 {
+                Vec3::ZERO
+            } else {
+                let p = Vec3::from(self.steps[i - 1].translation);
+                let before = if i == 1 {
+                    Vec3::ZERO
+                } else {
+                    Vec3::from(self.steps[i - 2].translation)
+                };
+                (p + before) * 0.5
+            }
+        };
+        let velocity = |i: usize| {
+            if i == 0 || i == n {
+                Vec3::ZERO
+            } else {
+                (position(i + 1) - position(i - 1)) / (time(i + 1) - time(i - 1))
+            }
+        };
+        let i = self.steps.partition_point(|s| s.time <= now).min(n - 1);
+        let dt = time(i + 1) - time(i);
+        let u = ((now - time(i)) / dt).clamp(0., 1.);
+        let mut root = position(i).lerp(position(i + 1), u * u * (3. - 2. * u))
+            + dt * u * (1. - u) * ((1. - u) * velocity(i) - u * velocity(i + 1));
+        let phase = PI * (i as f32 + u);
+        let amount =
+            ramp(time(0) - 0.10, time(1), now) * (1. - ramp(time(n - 1), time(n) + 0.11, now));
+        root.x += 0.031 * phase.sin() * amount;
+        (root, phase, amount)
+    }
+}

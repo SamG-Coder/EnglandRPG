@@ -1,16 +1,16 @@
 //! Derive leaf bending planes once at load time, then update only the
 //! vertex positions and normals inside the native GPU vertex buffer.
-use super::Staging;
+use super::{Staging, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
     scene::Scene,
 };
 use anyhow::{Context, Result, ensure};
-use ash::{util::read_spv, vk};
+use ash::vk;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use std::{collections::BTreeMap, io::Cursor, rc::Rc};
+use std::{collections::BTreeMap, rc::Rc};
 
 #[cfg(test)]
 mod tests;
@@ -313,44 +313,67 @@ fn motion_history_uses_identical_offsets_with_or_without_streaming() -> Result<(
     Ok(())
 }
 
-pub(super) struct Deformer {
-    rig: Buffer,
+pub(super) struct History {
     pub previous: Buffer,
     pub previous_base: u32,
+}
+
+impl History {
+    fn allocate(
+        g: &Rc<Gpu>,
+        s: &Scene,
+        wind: Option<std::ops::Range<u32>>,
+        prefix: u32,
+    ) -> Result<Option<Self>> {
+        let mut span = wind;
+        if let Some(actor) = &s.actor {
+            for p in &actor.pieces {
+                if let Some(use_range) = &mut span {
+                    use_range.start = use_range.start.min(p.range.start);
+                    use_range.end = use_range.end.max(p.range.end);
+                } else {
+                    span = Some(p.range.clone());
+                }
+            }
+        }
+        let Some(ids) = span else { return Ok(None) };
+        ensure!(
+            ids.start >= prefix && ids.end as usize <= s.vertices.len(),
+            "invalid deformation history range"
+        );
+        Ok(Some(Self {
+            previous: Buffer::new(
+                g,
+                ids.len() as u64 * 16,
+                Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
+                false,
+            )?,
+            previous_base: ids.start,
+        }))
+    }
+}
+
+pub(super) struct Deformer {
+    kernel: Kernel<Pose>,
+    _rig: Buffer,
+    previous_base: u32,
     stream_prefix: u32,
     count: u32,
     height: f32,
     trunk_share: f32,
-    layout: vk::PipelineLayout,
-    pipe: vk::Pipeline,
-    dsl: vk::DescriptorSetLayout,
-    pool: vk::DescriptorPool,
-    set: vk::DescriptorSet,
     times: [f32; 2],
 }
 
-impl Drop for Deformer {
-    fn drop(&mut self) {
-        unsafe {
-            let d = &self.rig.gpu.dev;
-            d.destroy_pipeline(self.pipe, None);
-            d.destroy_pipeline_layout(self.layout, None);
-            d.destroy_descriptor_pool(self.pool, None);
-            d.destroy_descriptor_set_layout(self.dsl, None);
-        }
-    }
-}
-
 impl Deformer {
-    pub fn new(
+    pub fn upload(
         g: &Rc<Gpu>,
         stage: &mut Staging<'_>,
         s: &Scene,
         vertices: &Buffer,
         stream_prefix: u32,
-    ) -> Result<Option<Self>> {
+    ) -> Result<(Option<Self>, Option<History>)> {
         if !s.parts.iter().any(|part| part.kind == Kind::Foliage) {
-            return Ok(None);
+            return Ok((None, History::allocate(g, s, None, stream_prefix)?));
         }
         ensure!(
             s.wind.len() == s.vertices.len(),
@@ -373,98 +396,19 @@ impl Deformer {
             .sqrt();
         let trunk_share = (height / height.max(radius)).min(0.8);
         let rig = stage.upload(&data, Usage::empty())?;
-        let previous = Buffer::new(
-            g,
-            history.len() as u64 * 16,
-            Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
-            false,
-        )?;
-        let mut out = Self {
-            rig,
-            previous,
-            previous_base: history.start,
+        let history = History::allocate(g, s, Some(history), stream_prefix)?.unwrap();
+        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
+        let out = Self {
+            kernel: Kernel::new(g, shader, &[&rig, vertices, &history.previous])?,
+            _rig: rig,
+            previous_base: history.previous_base,
             stream_prefix,
             count,
             height,
             trunk_share,
-            layout: vk::PipelineLayout::null(),
-            pipe: vk::Pipeline::null(),
-            dsl: vk::DescriptorSetLayout::null(),
-            pool: vk::DescriptorPool::null(),
-            set: vk::DescriptorSet::null(),
             times: [0.; 2],
         };
-        out.setup(vertices)?;
-        Ok(Some(out))
-    }
-
-    fn setup(&mut self, vertices: &Buffer) -> Result<()> {
-        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
-        let code = read_spv(&mut Cursor::new(shader))?;
-        let d = &self.rig.gpu.dev;
-        let storage = vk::DescriptorType::STORAGE_BUFFER;
-        let compute = vk::ShaderStageFlags::COMPUTE;
-        let bindings = [0, 1, 2].map(|binding| {
-            vk::DescriptorSetLayoutBinding::default()
-                .binding(binding)
-                .descriptor_type(storage)
-                .descriptor_count(1)
-                .stage_flags(compute)
-        });
-        unsafe {
-            self.dsl = d.create_descriptor_set_layout(
-                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
-                None,
-            )?;
-            let counts = [vk::DescriptorPoolSize::default()
-                .ty(storage)
-                .descriptor_count(3)];
-            self.pool = d.create_descriptor_pool(
-                &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(1)
-                    .pool_sizes(&counts),
-                None,
-            )?;
-            self.set = d.allocate_descriptor_sets(
-                &vk::DescriptorSetAllocateInfo::default()
-                    .descriptor_pool(self.pool)
-                    .set_layouts(&[self.dsl]),
-            )?[0];
-            let buffers = [&self.rig, vertices, &self.previous].map(Buffer::desc);
-            let writes = [0, 1, 2].map(|i| {
-                vk::WriteDescriptorSet::default()
-                    .dst_set(self.set)
-                    .dst_binding(i)
-                    .descriptor_type(storage)
-                    .buffer_info(&buffers[i as usize])
-            });
-            d.update_descriptor_sets(&writes, &[]);
-            let constants = [vk::PushConstantRange::default()
-                .stage_flags(compute)
-                .size(size_of::<Pose>() as u32)];
-            self.layout = d.create_pipeline_layout(
-                &vk::PipelineLayoutCreateInfo::default()
-                    .set_layouts(&[self.dsl])
-                    .push_constant_ranges(&constants),
-                None,
-            )?;
-            let module =
-                d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None)?;
-            let stage = vk::PipelineShaderStageCreateInfo::default()
-                .stage(compute)
-                .module(module)
-                .name(c"main");
-            let result = d.create_compute_pipelines(
-                vk::PipelineCache::null(),
-                &[vk::ComputePipelineCreateInfo::default()
-                    .layout(self.layout)
-                    .stage(stage)],
-                None,
-            );
-            d.destroy_shader_module(module, None);
-            self.pipe = result.map_err(|(_, err)| err)?[0];
-        }
-        Ok(())
+        Ok((Some(out), Some(history)))
     }
 
     pub fn initial(&self, cmd: vk::CommandBuffer) {
@@ -484,8 +428,6 @@ impl Deformer {
     }
 
     fn dispatch(&self, cmd: vk::CommandBuffer, times: [f32; 2]) {
-        let d = &self.rig.gpu.dev;
-        let bind = vk::PipelineBindPoint::COMPUTE;
         let pose = Pose {
             time: times[0],
             previous: times[1],
@@ -502,17 +444,6 @@ impl Deformer {
             stream_prefix: self.stream_prefix,
             previous_base: self.previous_base,
         };
-        unsafe {
-            d.cmd_bind_pipeline(cmd, bind, self.pipe);
-            d.cmd_bind_descriptor_sets(cmd, bind, self.layout, 0, &[self.set], &[]);
-            d.cmd_push_constants(
-                cmd,
-                self.layout,
-                vk::ShaderStageFlags::COMPUTE,
-                0,
-                bytemuck::bytes_of(&pose),
-            );
-            d.cmd_dispatch(cmd, self.count.div_ceil(128), 1, 1);
-        }
+        self.kernel.dispatch(cmd, &pose, self.count.div_ceil(128));
     }
 }

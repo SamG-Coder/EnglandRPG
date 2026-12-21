@@ -128,8 +128,12 @@ struct Transform {
 impl Transform {
     fn from_part(p: &Part, prefix: u32) -> Self {
         // flags.w holds motion in bit 0, thermal class in bits 1..2 and
-        // the optional material override from bit 3. See frame.glsl.
-        let moving = matches!(p.kind, Kind::Rigid | Kind::Interactive) as u32;
+        // a material override from bit 3, and skinned history in bit 31. See frame.glsl.
+        let moving = matches!(
+            p.kind,
+            Kind::Rigid | Kind::Interactive | Kind::Skinned | Kind::Head
+        ) as u32;
+        let skin = (p.kind == Kind::Skinned) as u32;
         Self {
             current: p.placement,
             previous: p.placement,
@@ -137,7 +141,10 @@ impl Transform {
                 (p.kind == Kind::Foliage) as u32,
                 prefix,
                 (p.first << 1) | matches!(p.kind, Kind::Emitter | Kind::Fill) as u32,
-                (p.layer.map_or(0, |layer| layer as u32) << 3) | ((p.thermal as u32) << 1) | moving,
+                (p.layer.map_or(0, |layer| layer as u32) << 3)
+                    | ((p.thermal as u32) << 1)
+                    | moving
+                    | (skin << 31),
             ),
         }
     }
@@ -1096,7 +1103,7 @@ impl Renderer {
         }
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty;
+        let update = moving || wind_dirty || self.world.actor_dirty(self.pose.actor.as_ref());
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
@@ -1145,8 +1152,8 @@ impl Renderer {
                 &self.q,
                 cmd,
                 &self.pose.transforms,
-                self.pose.wind,
-                self.loaded.wind,
+                [self.pose.wind, self.loaded.wind],
+                self.pose.actor.as_ref(),
                 s.rebuild,
             )?;
             self.q.stamp();

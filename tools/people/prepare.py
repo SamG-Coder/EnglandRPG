@@ -14,12 +14,13 @@ from exterior import SKIN, detail_map, exterior, read, village
 from mesh import write_item
 from rig.plant import Plant
 from rig.stance import Stance
+from rig.steps import schedule
 from wardrobe import braies
 
 from footing import contact
 
 
-def fit(path, scene, folder, centre, yaw, bind=False):
+def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
     with path.open("rb") as f:
         raw = f.read(16)
         if len(raw) != 16:
@@ -28,7 +29,8 @@ def fit(path, scene, folder, centre, yaw, bind=False):
     skin = liner = None
     for layer, v, t in read(path):
         if layer == SKIN:
-            skin = v[np.unique(t), :3]
+            fitted_skin = v[np.unique(t)]
+            skin = fitted_skin[:, :3]
         if layer == 0:
             liner = v
     if skin is None or liner is None:
@@ -50,13 +52,19 @@ def fit(path, scene, folder, centre, yaw, bind=False):
     if len(liner) == braies.TOP + 5:
         items.append(braies.make(folder, liner))
     resident = dict(version=1, origin=origin, yaw=yaw, items=items)
+    if walk:
+        if pose is None:
+            raise ValueError("A walk requires a fitted stance")
+        planted = village(pose.apply(fitted_skin)[:, :3]).astype(float)
+        resident["motion"] = schedule(scene, origin, yaw, planted, delta)
+        review.walking(folder, resident, delta)
     review.write(folder, resident, delta)
     (folder / "resident.json").write_text(json.dumps(resident, indent=2) + "\n")
     shutil.copyfile(Path(__file__).with_name("MODEL-CREDIT.txt"), folder / "MODEL-CREDIT.txt")
     return resident, gaps
 
 
-def prepare(source, scene, dest, centre, yaw, bind=False):
+def prepare(source, scene, dest, centre, yaw, bind=False, walk=False):
     if dest.exists():
         raise FileExistsError(f"Choose a new directory. {dest} already exists")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -64,7 +72,7 @@ def prepare(source, scene, dest, centre, yaw, bind=False):
     with tempfile.TemporaryDirectory(prefix=".fitting-", dir=dest.parent) as tmp:
         folder = Path(tmp) / "prepared"
         folder.mkdir()
-        result = fit(source, scene, folder, centre, yaw, bind)
+        result = fit(source, scene, folder, centre, yaw, bind, walk)
         folder.rename(dest)
     return result
 
@@ -76,13 +84,17 @@ def main():
     p.add_argument("--scene", type=Path, default=Path("out/holding/village.json"))
     p.add_argument("--centre", nargs=2, metavar=("X", "Y"), type=float, default=(2.55, 10.9))
     p.add_argument("--yaw", type=float, default=1.16, help="world heading in radians")
-    p.add_argument(
+    pose = p.add_mutually_exclusive_group()
+    pose.add_argument(
+        "--walk", action="store_true", help="plan alternating steps on the actual ground triangles"
+    )
+    pose.add_argument(
         "--bind", action="store_true", help="inspect the rest pose before hand and toe fitting"
     )
     args = p.parse_args()
     try:
         resident, gaps = prepare(
-            args.source, args.scene, args.output, args.centre, args.yaw, args.bind
+            args.source, args.scene, args.output, args.centre, args.yaw, args.bind, args.walk
         )
     except (OSError, ValueError) as exc:
         p.error(str(exc))
