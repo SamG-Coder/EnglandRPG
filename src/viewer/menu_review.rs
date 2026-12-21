@@ -261,7 +261,7 @@ impl Live {
                     if i == 0 { "quality" } else { "ray" },
                 )?;
             }
-            self.test_click(o, Configure(config))?;
+            self.test_click(o, Configure(config.into()))?;
             self.test_click(o, Apply)?;
             self.menu_frames(o, 2)?;
             let mode = self.pause.active.upscaler.mode(config.reconstruction);

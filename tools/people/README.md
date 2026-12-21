@@ -89,3 +89,11 @@ Choose `hose-left` or `hose-right` for a single-leg fitting. Left is the wearer'
 * `wardrobe/fit.py` slices the visible skin and underlying pieces in millimetres. `hose.py` shapes the rising top line, rear seam and cord fastenings. Turned edges and individual stitches share the main cloth coordinates. The swatch has its own normal and roughness response.
 * Fit from the inside out. On load, each new garment reserves clearance near corresponding outward-facing patches of an underlayer. This limits the free travel available to the underlayer only where it is covered. It does not perform general triangle self-collision. The two tie ends stay anchored and the free span can bend.
 * Check the deepest knee bends, the back and inside of each thigh, the two fastening points and the fingertips at the end of the step. `inspect_motion.py` checks the sampled intersections and reports the largest local edge stretch separately. Passing an overlap check does not imply zero local stretch.
+
+### Material controls
+
+With the local neural feature enabled, open **Options → Upscaler → Neural rendering → Surface layers**. Fitted linen and wool have independent controls alongside skin, eyes, hair and leather. Unclassified cloth keeps its original Textiles controls. The first visible material selects the layer. These are masks and optional trace samples for one full-frame neural evaluation. Each layer has a reset. Restore defaults on Surface layers resets the complete mix.
+
+For a diagnostic run use `--nr-view layers` to see the assignments. With `--nr-view samples --nr-layer wool=97,33,94,4 --nr-layer linen=100,28,100,2`, orange means four paths and green means two paths. These are diagnostic overrides. Normal clothing uses the automatic path budget.
+
+The optional `swatch` field names a local material file without its extension. Several pieces can share the same swatch. The loader keeps one copy in the resident map budget, regardless of how many pieces use it. A piece with its own `surface` still loads the map named after its mesh.

@@ -4,7 +4,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 const ORIGINAL: usize = 16;
-pub const COUNT: usize = 19;
+const FIRST_RESIDENT: usize = 19;
+pub const COUNT: usize = 22;
 pub const GROUPS: usize = COUNT.div_ceil(4);
 
 // These indices are shared with shaders/layers.glsl.
@@ -31,6 +32,9 @@ pub enum Layer {
     Skin,
     Hair,
     Eyes,
+    Linen,
+    Wool,
+    Leather,
 }
 
 impl Layer {
@@ -54,6 +58,9 @@ impl Layer {
         Self::Skin,
         Self::Hair,
         Self::Eyes,
+        Self::Linen,
+        Self::Wool,
+        Self::Leather,
     ];
 
     pub fn name(self) -> &'static str {
@@ -77,6 +84,9 @@ impl Layer {
             Self::Skin => "Skin",
             Self::Hair => "Hair & beard",
             Self::Eyes => "Eyes",
+            Self::Linen => "Linen",
+            Self::Wool => "Wool",
+            Self::Leather => "Leather",
         }
     }
     pub fn scatters(self) -> bool {
@@ -229,10 +239,16 @@ pub struct Layers {
 // current Natural profile, just like newly introduced graphics fields.
 fn read_mix<'de, D: serde::Deserializer<'de>>(input: D) -> Result<[Mix; COUNT], D::Error> {
     let saved = Vec::<Mix>::deserialize(input)?;
-    if !matches!(saved.len(), ORIGINAL | COUNT) {
+    if !matches!(saved.len(), ORIGINAL | FIRST_RESIDENT | COUNT) {
         return Err(serde::de::Error::custom("incomplete surface layer list"));
     }
     let mut mix = Layers::NATURAL.mix;
+    // Preserve the player's existing textile adjustments on the pieces
+    // that previously shared a layer. New profiles can tune each material.
+    if saved.len() < COUNT && saved[Layer::Cloth as usize] != mix[Layer::Cloth as usize] {
+        mix[Layer::Linen as usize] = saved[Layer::Cloth as usize];
+        mix[Layer::Wool as usize] = saved[Layer::Cloth as usize];
+    }
     mix[..saved.len()].copy_from_slice(&saved);
     Ok(mix)
 }
@@ -265,6 +281,9 @@ impl Layers {
         mix[Skin as usize] = Mix::new(91, 46, 84, 0);
         mix[Hair as usize] = Mix::new(94, 53, 92, 0);
         mix[Eyes as usize] = Mix::new(67, 31, 84, 2);
+        mix[Linen as usize] = Mix::new(100, 28, 100, 0);
+        mix[Wool as usize] = Mix::new(97, 33, 94, 0);
+        mix[Leather as usize] = Mix::new(93, 42, 91, 0);
         mix[Light as usize] = Mix::new(0, 0, 0, 0);
         mix[Bark as usize] = Mix::new(85, 35, 90, 0).balance(2, 6, 0, 0);
         mix[Water as usize] = Mix::new(40, 8, 65, 0).balance(5, 10, -5, 5);
@@ -385,6 +404,23 @@ mod tests {
         );
         data["mix"].as_array_mut().unwrap().pop();
         assert!(serde_json::from_value::<Layers>(data).is_err());
+    }
+
+    #[test]
+    fn legacy_cloth_controls_carry_into_both_separate_fabrics() {
+        let mut previous = Layers::NATURAL;
+        let cloth = Mix::new(52, 46, 30, 2);
+        previous.mix[Layer::Cloth as usize] = cloth;
+        let mut data = serde_json::to_value(previous).unwrap();
+        data["mix"].as_array_mut().unwrap().truncate(FIRST_RESIDENT);
+        let current: Layers = serde_json::from_value(data).unwrap();
+        for layer in [Layer::Linen, Layer::Wool] {
+            assert_eq!(current.mix[layer as usize], cloth);
+        }
+        assert_eq!(
+            current.mix[Layer::Leather as usize],
+            previous.mix[Layer::Leather as usize]
+        );
     }
 
     #[test]

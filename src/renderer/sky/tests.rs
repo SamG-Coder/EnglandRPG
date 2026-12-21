@@ -10,7 +10,7 @@ fn allocate_all_reachable_passes() {
     use crate::dlss::Mode;
     for outdoor in [true, false] {
         for glass in [true, false] {
-            for mode in [Mode::QUALITY, Mode::Reference] {
+            for mode in [Mode::QUALITY, Mode::REFERENCE] {
                 let has = |index| Programs::needed(index, mode, glass, outdoor, false);
                 assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
                 assert_eq!(has(5), glass);

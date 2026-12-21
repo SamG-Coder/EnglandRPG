@@ -1,6 +1,38 @@
 //! NVIDIA controls share the same hit regions, trial and save path as resolution.
 use super::{Action, Button, Kind, Page, Rect, grid, size_text};
-use crate::nvidia::{Capabilities, Generation, Model, Nvidia, Ray, Reflex, ScaleMode};
+use crate::nvidia::{
+    Capabilities, Generation, Model, Nvidia, Presentation, Ray, Reflex, ScaleMode,
+};
+
+/// Graphics buttons carry only the fields this page can edit. Keep the
+/// user's neural layer mix out of every button and every hit test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice {
+    quality: ScaleMode,
+    model: Model,
+    ray: Ray,
+    pub(super) presentation: Presentation,
+}
+
+impl From<Nvidia> for Choice {
+    fn from(n: Nvidia) -> Self {
+        Self {
+            quality: n.reconstruction.quality,
+            model: n.reconstruction.model,
+            ray: n.reconstruction.ray,
+            presentation: n.presentation,
+        }
+    }
+}
+
+impl Choice {
+    pub fn apply(self, n: &mut Nvidia) {
+        n.reconstruction.quality = self.quality;
+        n.reconstruction.model = self.model;
+        n.reconstruction.ray = self.ray;
+        n.presentation = self.presentation;
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Graphics {
@@ -36,12 +68,11 @@ impl Graphics {
         }
     }
 
-    fn value(self, config: Nvidia) -> String {
-        let r = config.reconstruction;
-        let p = config.presentation;
+    fn value(self, r: Choice) -> String {
+        let p = r.presentation;
         match self {
             Self::Quality => r.quality.label().into(),
-            Self::Model if r.denoises() => "Uses ray model".into(),
+            Self::Model if r.ray != Ray::Off => "Uses ray model".into(),
             Self::Model if r.model == Model::Auto => "Automatic".into(),
             Self::Model => format!("Preset {:?}", r.model),
             Self::Ray => match r.ray {
@@ -87,7 +118,7 @@ impl Graphics {
             let value = if !enabled && !matches!(key, Self::Target | Self::Model) {
                 "Unavailable".into()
             } else {
-                key.value(config)
+                key.value(config.into())
             };
             buttons.push(
                 Button::new(
@@ -109,7 +140,8 @@ impl Graphics {
         display: [u32; 2],
         buttons: &mut Vec<Button>,
     ) {
-        let mut choice = |settings: Nvidia, label: &'static str, detail: String| {
+        let n = Choice::from(n);
+        let mut choice = |settings: Choice, label: &'static str, detail: String| {
             let i = buttons.len();
             let button = if label.is_empty() {
                 Button::new(Action::Configure(settings), grid(i), "", Kind::Place)
@@ -127,7 +159,7 @@ impl Graphics {
             Self::Quality => {
                 for quality in ScaleMode::ALL {
                     let mut v = n;
-                    v.reconstruction.quality = quality;
+                    v.quality = quality;
                     let size = size_text(quality.resolution(display));
                     let hint = if quality == ScaleMode::Dlaa {
                         "Native resolution"
@@ -166,7 +198,7 @@ impl Graphics {
                     ),
                 ] {
                     let mut v = n;
-                    v.reconstruction.model = model;
+                    v.model = model;
                     choice(v, title, description.into());
                 }
             }
@@ -179,7 +211,7 @@ impl Graphics {
                     (Ray::D, "Preset D", "Transformer ray model D"),
                 ] {
                     let mut v = n;
-                    v.reconstruction.ray = ray;
+                    v.ray = ray;
                     choice(v, title, description.into());
                 }
             }

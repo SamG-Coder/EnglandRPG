@@ -333,7 +333,7 @@ impl Live {
                 p.set_page(Page::Options);
             }
             Configure(config) => {
-                p.edit.nvidia = config;
+                config.apply(&mut p.edit.nvidia);
                 p.set_page(Page::Upscaler);
             }
             Neural(edit) => {

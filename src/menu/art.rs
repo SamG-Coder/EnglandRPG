@@ -338,6 +338,9 @@ impl Canvas {
                     [255, 163, 138],
                     [94, 60, 46],
                     [36, 247, 156],
+                    [250, 206, 153],
+                    [135, 49, 110],
+                    [174, 87, 23],
                 ];
                 self.diamond((x + 16) as f32, middle as f32, 6., colours[layer as usize]);
                 self.text(b.label, [x + 31, middle], 17., accent, Align::Left);

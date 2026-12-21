@@ -194,7 +194,7 @@ fn control(scene: &Scene, cam: Camera, light: [Vec4; 4]) -> DVec3 {
 
 fn settings() -> Settings {
     Settings {
-        dlss: crate::dlss::Mode::Reference,
+        dlss: crate::dlss::Mode::REFERENCE,
         depth: 1,
         seed: 9831,
         filter: false,

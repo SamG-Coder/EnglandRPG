@@ -8,7 +8,12 @@ use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
-use std::{collections::BTreeSet, fs::File, io::Read, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::File,
+    io::Read,
+    path::Path,
+};
 
 // A dense strand groom is outside the terrain and planting allocation. Keep
 // both combined slabs within the same signed 2 GiB storage-buffer range.
@@ -41,6 +46,7 @@ struct Item {
     triangles: usize,
     #[serde(default)]
     surface: bool,
+    swatch: Option<String>,
     sections: Vec<Section>,
     fabric: Option<cloth::Fabric>,
 }
@@ -86,7 +92,7 @@ struct Asset {
     item: Item,
     mesh: File,
     cloth: Option<cloth::Pattern>,
-    surface: Option<(File, usize)>,
+    surface: Option<usize>,
 }
 
 pub(super) struct Outfit {
@@ -94,6 +100,7 @@ pub(super) struct Outfit {
     rotation: Quat,
     motion: Option<Walk>,
     items: Vec<Asset>,
+    maps: Vec<(File, usize)>,
 }
 
 fn identifier(value: &str) -> bool {
@@ -124,6 +131,8 @@ impl Outfit {
             walk.validate()?;
         }
         let mut items = Vec::with_capacity(m.items.len());
+        let mut maps = Vec::new();
+        let mut atlas = BTreeMap::new();
         let mut slots = BTreeSet::new();
         let mut fabric_budget = cloth::Budget::default();
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
@@ -150,16 +159,29 @@ impl Outfit {
             );
             vertices += item.vertices;
             triangles += item.triangles;
-            let surface = if item.surface {
-                let (map, words) = map_source(&asset.with_extension("maps"))?;
-                ensure!((words - 2).is_multiple_of(3), "bad item surface size");
-                texels += (words - 2) / 3;
-                ensure!(texels <= TEXELS, "resident material budget exceeded");
-                capacity.map_words = capacity.map_words.next_multiple_of(16) + words;
-                Some((map, words))
-            } else {
-                None
-            };
+            ensure!(
+                !(item.surface && item.swatch.is_some()),
+                "ambiguous garment map"
+            );
+            let surface =
+                if let Some(key) = item.swatch.as_ref().or(item.surface.then_some(&item.asset)) {
+                    ensure!(identifier(key), "invalid item map name");
+                    let index = if let Some(&index) = atlas.get(key) {
+                        index
+                    } else {
+                        let (map, words) = map_source(&root.join(format!("{key}.maps")))?;
+                        ensure!((words - 2).is_multiple_of(3), "bad item surface size");
+                        texels += (words - 2) / 3;
+                        ensure!(texels <= TEXELS, "resident material budget exceeded");
+                        capacity.map_words = capacity.map_words.next_multiple_of(16) + words;
+                        atlas.insert(key.clone(), maps.len());
+                        maps.push((map, words));
+                        maps.len() - 1
+                    };
+                    Some(index)
+                } else {
+                    None
+                };
             let cloth = item
                 .fabric
                 .map(|fabric| {
@@ -193,6 +215,7 @@ impl Outfit {
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
             items,
+            maps,
         })
     }
 
@@ -203,6 +226,18 @@ impl Outfit {
             pieces: vec![],
             rotation: self.rotation,
         });
+        let mut addresses = Vec::with_capacity(self.maps.len());
+        for (mut file, words) in self.maps {
+            if scene.maps == [0] {
+                scene.maps.clear();
+            }
+            let at = scene.maps.len().next_multiple_of(16);
+            scene.maps.resize(at + words, 0);
+            let record = &mut scene.maps[at..];
+            file.read_exact(bytemuck::cast_slice_mut(record))?;
+            ensure!(map_entries(record)?.len() == 1, "expected one item surface");
+            addresses.push(map_address(at)?);
+        }
         for Asset {
             item,
             mut mesh,
@@ -210,19 +245,7 @@ impl Outfit {
             surface,
         } in self.items
         {
-            let base = surface
-                .map(|(mut file, words)| -> Result<f32> {
-                    if scene.maps == [0] {
-                        scene.maps.clear();
-                    }
-                    let at = scene.maps.len().next_multiple_of(16);
-                    scene.maps.resize(at + words, 0);
-                    let record = &mut scene.maps[at..];
-                    file.read_exact(bytemuck::cast_slice_mut(record))?;
-                    ensure!(map_entries(record)?.len() == 1, "expected one item surface");
-                    map_address(at)
-                })
-                .transpose()?;
+            let base = surface.map(|index| addresses[index]);
             let start = scene.vertices.len();
             let first = scene.indices.len();
             scene
@@ -270,7 +293,11 @@ impl Outfit {
                     section.layer.name()
                 );
                 let mut part = Part::new(&name, at, section.triangles, Kind::Static);
-                part.layer = Some(section.layer);
+                part.layer = Some(match item.fabric {
+                    Some(cloth::Fabric::Linen) => Layer::Linen,
+                    Some(cloth::Fabric::Wool) => Layer::Wool,
+                    None => section.layer,
+                });
                 if let Some(a) = &mut actor {
                     // The exporter orders independent material islands. A shared
                     // vertex must never be driven by two different joints.

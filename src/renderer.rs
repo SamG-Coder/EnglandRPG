@@ -237,7 +237,7 @@ impl Programs {
         outdoor: bool,
         has_fire: bool,
     ) -> bool {
-        let reference = mode == crate::dlss::Mode::Reference;
+        let reference = mode == crate::dlss::Mode::REFERENCE;
         match i {
             1 | 4 => reference,         // native resolve and edge samples
             5 => has_glass,             // transmission
@@ -682,7 +682,7 @@ impl Renderer {
                 stream_prefix,
                 micromap: level,
                 coverage: settings.temporal
-                    && settings.dlss == crate::dlss::Mode::Reference
+                    && settings.dlss == crate::dlss::Mode::REFERENCE
                     && settings.coverage > 0
                     && !field_edges,
                 filtered_maps: settings.temporal,
@@ -797,7 +797,7 @@ impl Renderer {
     pub fn mode(&self) -> crate::dlss::Mode {
         self.dlss
             .as_ref()
-            .map_or(crate::dlss::Mode::Reference, |d| d.mode)
+            .map_or(crate::dlss::Mode::REFERENCE, |d| d.mode)
     }
     pub fn ray_available(&self) -> bool {
         self.dlss.as_ref().is_some_and(|d| d.ray_available())

@@ -15,7 +15,7 @@ impl Upscaler {
 
     pub fn mode(self, profile: crate::nvidia::Reconstruction) -> Mode {
         match self {
-            Self::Dlss => Mode::Dlss(profile),
+            Self::Dlss => Mode::dlss(profile),
         }
     }
 

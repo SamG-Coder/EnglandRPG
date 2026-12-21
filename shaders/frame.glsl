@@ -28,8 +28,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     RoomBounds rooms[128]; // site::MAX_INTERIORS
     vec4 sunPatch, patchU, patchV; // estimated target only, no emitted energy
     uvec4 materialLayers[32]; // open-addressed map word -> surface group
-    uvec4 layerControls[5]; // three mask gains and a path count
-    uvec4 layerColours[5]; // signed lightness, warmth, saturation
+    uvec4 layerControls[6]; // three mask gains and a path count
+    uvec4 layerColours[6]; // signed lightness, warmth, saturation
     vec4 storm; // cloud deck, rain rate, surface water, precipitation time
     vec4 fall;  // rain drift per metre of descent, full output width and height
     uvec4 listener; // host-visible acoustic samples address, eye height bits, reserved

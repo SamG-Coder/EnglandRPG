@@ -133,5 +133,7 @@ def make(folder, skin, linen, sign, h, dye=DYE):
     name = "wool-" + slot
     item = write_item(folder, slot, name, layers())
     weave.write(folder / (name + ".cloth"), item["vertices"])
-    wool(folder / (name + ".maps"))
-    return dict(item, fabric="wool", surface=True)
+    target = folder / "brown-twill.maps"
+    if not target.exists():
+        wool(target)
+    return dict(item, fabric="wool", swatch="brown-twill")

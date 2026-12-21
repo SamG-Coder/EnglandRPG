@@ -15,19 +15,20 @@ mod driver;
 pub use driver::extensions;
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub enum Mode {
-    #[default]
-    Reference,
-    Dlss(Reconstruction),
-}
+pub struct Mode(Option<Reconstruction>);
 
 impl Mode {
-    pub const QUALITY: Self = Self::Dlss(Reconstruction::DEFAULT);
+    pub const REFERENCE: Self = Self(None);
+    pub const QUALITY: Self = Self::dlss(Reconstruction::DEFAULT);
+
+    pub const fn dlss(profile: Reconstruction) -> Self {
+        Self(Some(profile))
+    }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Reference => "Offline reference",
-            Self::Dlss(r) => match r.quality {
+        match self.0 {
+            None => "Offline reference",
+            Some(r) => match r.quality {
                 ScaleMode::Dlaa => "NVIDIA DLAA",
                 ScaleMode::Quality => "DLSS 4.5 Quality",
                 ScaleMode::Balanced => "DLSS 4.5 Balanced",
@@ -38,15 +39,15 @@ impl Mode {
     }
 
     pub fn neural(self) -> Option<crate::nvidia::Neural> {
-        match self {
-            Self::Dlss(r) if r.neural.enabled => Some(r.neural),
+        match self.0 {
+            Some(r) if r.neural.enabled => Some(r.neural),
             _ => None,
         }
     }
 
     pub fn mask(self) -> crate::nvidia::Mask {
-        match self {
-            Self::Dlss(r) if r.neural.enabled => r.neural.mask,
+        match self.0 {
+            Some(r) if r.neural.enabled => r.neural.mask,
             _ => crate::nvidia::Mask::Full,
         }
     }
@@ -54,7 +55,7 @@ impl Mode {
     // NGX retains both the preset and the resource bindings. Strength and
     // per-material changes are evaluation parameters on the existing pass.
     fn reusable_for(self, next: Self) -> bool {
-        let (Self::Dlss(a), Self::Dlss(b)) = (self, next) else {
+        let (Some(a), Some(b)) = (self.0, next.0) else {
             return false;
         };
         let binding = |m: Self| m.neural().map(|n| (n.preset, n.uses_mask()));
@@ -66,13 +67,13 @@ impl Mode {
     }
 
     pub fn denoises(self) -> bool {
-        matches!(self, Self::Dlss(r) if r.denoises())
+        matches!(self.0, Some(r) if r.denoises())
     }
 
     pub(crate) fn resolution(self, output: [u32; 2]) -> [u32; 2] {
-        match self {
-            Self::Reference => output,
-            Self::Dlss(r) => r.quality.resolution(output),
+        match self.0 {
+            None => output,
+            Some(r) => r.quality.resolution(output),
         }
     }
 }
@@ -100,7 +101,7 @@ impl Dlss {
         output: [u32; 2],
         map_bias: u32,
     ) -> Result<Option<Self>> {
-        let Mode::Dlss(profile) = mode else {
+        let Some(profile) = mode.0 else {
             return Ok(None);
         };
         let input = mode.resolution(output);
@@ -199,8 +200,8 @@ mod tests {
     fn only_reuse_compatible_neural_bindings() {
         let mut a = Reconstruction::DEFAULT;
         a.neural.enabled = true;
-        let old = Mode::Dlss(a);
-        let check = |n| old.reusable_for(Mode::Dlss(n));
+        let old = Mode::dlss(a);
+        let check = |n| old.reusable_for(Mode::dlss(n));
         a.neural.style = 2;
         a.neural.layers.mix[0].paths = 4;
         assert!(check(a));

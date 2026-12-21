@@ -161,7 +161,7 @@ impl Options {
             restore_display: false,
             fullscreen: false,
             settings: Settings {
-                dlss: dlss::Mode::Reference,
+                dlss: dlss::Mode::REFERENCE,
                 depth: 12,
                 seed: 1,
                 filter: false,
@@ -901,7 +901,7 @@ mod tests {
             "v --temporal --sequence d --record analysis",
             "v --sequence d --record reference",
         ] {
-            assert_eq!(parse(arg).unwrap().settings.dlss, Mode::Reference);
+            assert_eq!(parse(arg).unwrap().settings.dlss, Mode::REFERENCE);
             assert_eq!(parse(arg).unwrap().settings.sky_coverage, 0);
         }
         assert!(parse("v --smoke-village d --smoke-frames 60").is_err());

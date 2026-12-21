@@ -1,9 +1,6 @@
 //! The paint list and hit testing share one set of logical rectangles.
 //! Only a changed page, selection or confirmation timer needs rasterizing.
-use crate::{
-    nvidia::{Capabilities, Nvidia},
-    viewer::preferences::Preferences,
-};
+use crate::{nvidia::Capabilities, viewer::preferences::Preferences};
 mod graphics;
 mod neural;
 pub use graphics::Graphics;
@@ -80,7 +77,7 @@ pub enum Action {
     Open(Page),
     WindowMode,
     Resolution([u32; 2]),
-    Configure(Nvidia),
+    Configure(graphics::Choice),
     Neural(NeuralEdit),
     Readout(Field),
     Sensitivity(i16),

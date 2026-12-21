@@ -300,10 +300,16 @@ fn nvidia_choices_are_reachable_and_capability_gated() {
         );
         p.page = Page::Graphics(key);
         check_hits(p);
-        assert_eq!(checked(p), [Configure(p.proposed.nvidia)]);
+        assert_eq!(checked(p), [Configure(p.proposed.nvidia.into())]);
         for b in p.buttons() {
             if let Configure(n) = b.action {
                 n.presentation.validate().unwrap();
+                let mut settings = p.proposed.nvidia;
+                let neural = &mut settings.reconstruction.neural;
+                neural.layers.enabled = true;
+                let before = *neural;
+                n.apply(&mut settings);
+                assert_eq!(settings.reconstruction.neural, before);
             }
         }
     }
