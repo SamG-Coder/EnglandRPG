@@ -1,5 +1,5 @@
 use super::*;
-use crate::upscaler::Upscaler;
+use crate::{combat::Settings, upscaler::Upscaler};
 use Action::*;
 use Control::*;
 
@@ -417,4 +417,315 @@ fn changing_and_resetting_a_material_preserves_other_layers() {
     assert_eq!(n, before);
     Editor::Layers.edit(&mut n, NeuralEdit::Natural);
     assert_eq!(n, Model::DEFAULT);
+}
+
+fn fight(village: bool, page: Page) -> Panel {
+    let mut p = panel(!village, page);
+    p.scene.studio = false;
+    p.scene.has_floor = true;
+    p.scene.walking = true;
+    p.scene.audio = village;
+    p.scene.fight = Some(Bout::default());
+    p
+}
+
+const WINDOWS: [[u32; 2]; 5] = [
+    [640, 360],
+    [1280, 720],
+    [2560, 1440],
+    [1080, 1920],
+    [3840, 1080],
+];
+
+fn sheets() -> impl Iterator<Item = Sheet> {
+    Man::ALL
+        .into_iter()
+        .flat_map(|man| [false, true].map(|fingers| Sheet { man, fingers }))
+}
+
+fn parts() -> impl Iterator<Item = Part> {
+    Part::BODY.into_iter().chain(Part::HAND)
+}
+
+#[test]
+fn ordinary_menu_never_offers_or_makes_room_for_a_fight() {
+    for studio in [false, true] {
+        for page in [
+            Page::Pause,
+            Page::Options,
+            Page::Audio,
+            Page::Scene,
+            Page::Quit,
+        ] {
+            for b in panel(studio, page).buttons() {
+                assert!(
+                    !matches!(b.action, Fight(_) | RestartFight | Open(Page::Fight(_)))
+                        && !b.marked,
+                    "{:?} on {page:?}",
+                    b.action
+                );
+            }
+        }
+        let mut tops: Vec<_> = panel(studio, Page::Options)
+            .buttons()
+            .into_iter()
+            .map(|b| (b.bounds.1, b.bounds.3))
+            .collect();
+        tops.sort_unstable();
+        let mut usual = vec![
+            (161, 57),
+            (220, 57),
+            (279, 57),
+            (400, 49),
+            (400, 49),
+            (456, 57),
+        ];
+        if !studio {
+            usual.insert(3, (338, 57));
+        }
+        usual.extend([(559, 58); 2]);
+        assert_eq!(tops, usual);
+        // A stale page without its encounter offers only the way out.
+        reachable(panel(studio, Page::Fight(Sheet::START)), &[Back]);
+    }
+}
+
+#[test]
+fn a_loaded_fight_adds_one_entry_to_options() {
+    for village in [false, true] {
+        let p = fight(village, Page::Options);
+        check_hits(p);
+        let mut ordinary = p;
+        ordinary.scene.fight = None;
+        let added: Vec<_> = p
+            .buttons()
+            .into_iter()
+            .map(|b| b.action)
+            .filter(|a| ordinary.buttons().iter().all(|b| b.action != *a))
+            .collect();
+        assert_eq!(added, [Open(Page::Fight(Sheet::START))]);
+        assert_eq!(p.buttons().len(), ordinary.buttons().len() + 1);
+        assert_eq!(Sheet::START.parent(), Page::Options);
+    }
+}
+
+#[test]
+fn every_strength_is_reachable_on_its_own_man_at_every_size() {
+    for sheet in sheets() {
+        for percent in [0, 45, 100] {
+            let mut p = fight(true, Page::Fight(sheet));
+            let bout = p.scene.fight.as_mut().unwrap();
+            for part in parts() {
+                FightEdit::Set(sheet.man, part, percent).apply(&mut bout.settings);
+            }
+            check_hits(p);
+        }
+        let p = fight(true, Page::Fight(sheet));
+        let shown: &[Part] = if sheet.fingers {
+            &Part::HAND
+        } else {
+            &Part::BODY
+        };
+        for &part in shown {
+            for size in WINDOWS {
+                for value in (0..=100).step_by(5) {
+                    let action = Fight(FightEdit::Set(sheet.man, part, value));
+                    assert_eq!(p.target(size, p.center(size, action)), Some(action));
+                }
+                let held = Fight(FightEdit::Set(sheet.man, part, 50));
+                for (x, end) in [(0, 0), (size[0] - 1, 100)] {
+                    assert_eq!(
+                        p.drag(size, [x, 0], held),
+                        Some(FightEdit::Set(sheet.man, part, end))
+                    );
+                }
+                assert_eq!(p.drag(size, [0, 0], Resume), None);
+            }
+        }
+    }
+}
+
+#[test]
+fn strengths_stay_in_range_and_never_cross_to_the_other_man() {
+    let full = <[Settings; 2]>::default();
+    for man in Man::ALL {
+        let other = 1 - man as usize;
+        let mut all = full;
+        for part in parts() {
+            let mut pair = full;
+            let mut down = Vec::new();
+            for _ in 0..25 {
+                FightEdit::Step(man, part, -1).apply(&mut pair);
+                down.push(part.value(pair[man as usize]));
+            }
+            assert_eq!(down[..3], [95, 90, 85]);
+            assert_eq!(down[19..], [0; 6]);
+            assert_eq!(pair[other], Settings::default());
+            // Exactly this one value moved.
+            assert_eq!(
+                parts()
+                    .filter(|p| p.value(pair[man as usize]) != 100)
+                    .count(),
+                1
+            );
+            for (start, step, next) in [(37, 1, 40), (37, -1, 35), (98, 1, 100), (3, -1, 0)] {
+                FightEdit::Set(man, part, start).apply(&mut pair);
+                assert_eq!(part.value(pair[man as usize]), start);
+                FightEdit::Step(man, part, step).apply(&mut pair);
+                assert_eq!(part.value(pair[man as usize]), next);
+            }
+            FightEdit::Set(man, part, 255).apply(&mut pair);
+            assert_eq!(pair, full);
+            FightEdit::Set(man, part, 10).apply(&mut all);
+        }
+        assert!(pair_is_valid(all));
+        assert_eq!(all[other], Settings::default());
+        let mut hand = all;
+        FightEdit::RestoreFingers(man).apply(&mut hand);
+        assert_eq!(hand[man as usize].fingers, [100; 5]);
+        assert_eq!(
+            (hand[man as usize].grip, hand[man as usize].wrist),
+            (10, 10)
+        );
+        let mut both = [all[man as usize]; 2];
+        FightEdit::RestoreMan(man).apply(&mut both);
+        assert_eq!(both[man as usize], Settings::default());
+        assert_eq!(both[other], all[man as usize]);
+        FightEdit::RestoreBoth.apply(&mut both);
+        assert_eq!(both, full);
+    }
+}
+
+fn pair_is_valid(pair: [Settings; 2]) -> bool {
+    pair.iter().all(|s| s.validate(true).is_ok())
+}
+
+#[test]
+fn changed_values_are_marked_and_defaults_are_not() {
+    let marked = |p: Panel| p.buttons().iter().filter(|b| b.marked).count();
+    let mut p = fight(true, Page::Fight(Sheet::START));
+    assert_eq!(marked(p), 0);
+    assert!(
+        !p.buttons()
+            .iter()
+            .any(|b| b.enabled && b.action == Fight(FightEdit::RestoreBoth))
+    );
+    let settings = &mut p.scene.fight.as_mut().unwrap().settings;
+    FightEdit::Set(Man::Player, Part::Digit(4), 0).apply(settings);
+    // The hand row and the man's own tab, then the thumb itself.
+    assert_eq!(marked(p), 2);
+    p.page = Page::Fight(Sheet {
+        fingers: true,
+        ..Sheet::START
+    });
+    assert_eq!(marked(p), 2);
+    p.page = Page::Fight(Sheet {
+        man: Man::Opponent,
+        fingers: false,
+    });
+    assert_eq!(marked(p), 1);
+    assert!(
+        !p.buttons()
+            .iter()
+            .any(|b| { b.enabled && b.action == Fight(FightEdit::RestoreMan(Man::Opponent)) })
+    );
+    p.page = Page::Options;
+    assert_eq!(marked(p), 1);
+}
+
+#[test]
+fn arrows_reach_every_control_while_a_fight_is_loaded() {
+    let mut pages = vec![
+        Page::Pause,
+        Page::Options,
+        Page::Audio,
+        Page::Resolution,
+        Page::Upscaler,
+        Page::Viewpoints,
+        Page::Weather,
+        Page::Scene,
+        Page::Confirm,
+        Page::Quit,
+        Page::Neural(Editor::Main),
+        Page::Neural(Editor::Layers),
+        Page::Neural(Editor::Layer(crate::nvidia::layers::Layer::Wood)),
+    ];
+    pages.extend(sheets().map(Page::Fight));
+    for page in pages {
+        for village in [true, false] {
+            let mut p = fight(village, page);
+            if let Some(bout) = &mut p.scene.fight {
+                FightEdit::Set(Man::Opponent, Part::Digit(1), 35).apply(&mut bout.settings);
+                FightEdit::Set(Man::Player, Part::Elbow, 5).apply(&mut bout.settings);
+            }
+            let mut seen: Vec<_> = p.travel(None, [0, 1]).into_iter().collect();
+            let mut next = 0;
+            while let Some(&from) = seen.get(next) {
+                assert_eq!(p.focus(from), Some(from));
+                for way in [[0, 1], [0, -1], [1, 0], [-1, 0]] {
+                    let to = p.travel(Some(from), way).unwrap();
+                    if !seen.contains(&to) {
+                        seen.push(to);
+                    }
+                }
+                next += 1;
+            }
+            for b in p.buttons() {
+                let stepped = matches!(b.action, Fight(FightEdit::Step(..)));
+                assert_eq!(
+                    seen.contains(&b.action),
+                    b.enabled && !stepped,
+                    "{:?} on {page:?}",
+                    b.action
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fight_text_stays_inside_the_panel() -> anyhow::Result<()> {
+    let mut pages = vec![Page::Options];
+    pages.extend(sheets().map(Page::Fight));
+    for page in pages {
+        for size in [[1280, 720], [1080, 1920]] {
+            for state in 0..4 {
+                let mut p = fight(true, page);
+                let bout = p.scene.fight.as_mut().unwrap();
+                for (man, part) in Man::ALL
+                    .into_iter()
+                    .flat_map(|m| parts().map(move |p| (m, p)))
+                {
+                    if state & 1 != 0 || part == Part::Digit(1) {
+                        FightEdit::Set(man, part, 5).apply(&mut bout.settings);
+                    }
+                }
+                bout.dropped = [state == 2; 2];
+                bout.fallen = [state == 3; 2];
+                p.feedback = [Feedback::None, Feedback::CouldNotRestart][usize::from(state == 1)];
+                let mut hovers: Vec<_> = p.buttons().into_iter().map(|b| Some(b.action)).collect();
+                hovers.push(None);
+                for hover in hovers {
+                    p.hover = hover;
+                    let (pixels, _) = match raster(p, size) {
+                        Ok(data) => data,
+                        Err(e) if e.to_string() == "menu requires a system typeface" => {
+                            return Ok(());
+                        }
+                        Err(e) => return Err(e),
+                    };
+                    let g = Geometry::new(size);
+                    let edge = (512. * g.scale).ceil() as usize;
+                    for row in pixels.chunks(g.size[0] as usize) {
+                        assert!(
+                            row[edge..].iter().all(|p| p[3] == 0),
+                            "ink past the right edge on {page:?} with {hover:?}"
+                        );
+                        assert!(row[..1].iter().all(|p| p[3] == 0));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }

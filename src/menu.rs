@@ -1,8 +1,10 @@
 //! The paint list and hit testing share one set of logical rectangles.
 //! Only a changed page, selection or confirmation timer needs rasterizing.
 use crate::{nvidia::Capabilities, viewer::preferences::Preferences};
+mod fight;
 mod graphics;
 mod neural;
+pub use fight::{Bout, Edit as FightEdit, Man, Part, Sheet};
 pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
 mod art;
@@ -24,6 +26,7 @@ pub enum Page {
     Upscaler,
     Graphics(Graphics),
     Neural(Editor),
+    Fight(Sheet),
     Viewpoints,
     Weather,
     Scene,
@@ -79,6 +82,8 @@ pub enum Action {
     Resolution([u32; 2]),
     Configure(graphics::Choice),
     Neural(NeuralEdit),
+    Fight(FightEdit),
+    RestartFight,
     Readout(Field),
     Sensitivity(i16),
     Volume(Bus, i8),
@@ -99,6 +104,7 @@ pub enum Feedback {
     None,
     SaveFailed,
     CouldNotApply,
+    CouldNotRestart,
     Reverted,
     Saved,
     Applied,
@@ -121,6 +127,8 @@ pub struct SceneState {
     pub prop: bool,
     pub has_floor: bool,
     pub free: bool,
+    /// Present only while two men are loaded.
+    pub fight: Option<Bout>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +184,8 @@ enum Kind {
     Step,
     Readout,
     Swatch(crate::nvidia::layers::Layer),
+    Slider,
+    Tab,
     Place,
     Choice,
     Primary,
@@ -190,6 +200,8 @@ struct Button {
     kind: Kind,
     checked: bool,
     enabled: bool,
+    /// Differs from its default. Drawn as a diamond in the margin.
+    marked: bool,
 }
 
 impl Button {
@@ -202,6 +214,7 @@ impl Button {
             kind,
             checked: false,
             enabled: true,
+            marked: false,
         }
     }
     fn detail(mut self, text: impl Into<String>) -> Self {
@@ -214,6 +227,10 @@ impl Button {
     }
     fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self
+    }
+    fn marked(mut self, marked: bool) -> Self {
+        self.marked = marked;
         self
     }
 }
@@ -249,13 +266,136 @@ fn size_text([w, h]: [u32; 2]) -> String {
     format!("{w} × {h}")
 }
 
+/// Top edges of the Options rows. A loaded fight adds a seventh row and
+/// closes the others up. Without one the page keeps its usual spacing.
+struct Rows {
+    display: i32,
+    resolution: i32,
+    graphics: i32,
+    audio: i32,
+    sensitivity: i32,
+    invert: i32,
+    fight: i32,
+    height: i32,
+}
+
+impl Rows {
+    fn new(state: SceneState) -> Self {
+        if state.fight.is_none() {
+            return Self {
+                display: 161,
+                resolution: 220,
+                graphics: 279,
+                audio: 338,
+                sensitivity: 400,
+                invert: 456,
+                fight: 0,
+                height: 57,
+            };
+        }
+        let row = |i| 156 + 52 * i;
+        let next = 3 + i32::from(state.village);
+        Self {
+            display: row(0),
+            resolution: row(1),
+            graphics: row(2),
+            audio: row(3),
+            sensitivity: row(next),
+            invert: row(next + 1),
+            fight: row(next + 2),
+            height: 50,
+        }
+    }
+}
+
+impl Action {
+    /// A slider stays the same control while its value moves.
+    fn same(self, other: Self) -> bool {
+        use FightEdit::Set;
+        match (self, other) {
+            (Self::Fight(a @ Set(..)), Self::Fight(b @ Set(..))) => a.part() == b.part(),
+            _ => self == other,
+        }
+    }
+}
+
 impl Panel {
-    pub fn target(self, size: [u32; 2], point: [u32; 2]) -> Option<Action> {
+    fn logical(size: [u32; 2], point: [u32; 2]) -> [f32; 2] {
         let g = Geometry::new(size);
-        let p = std::array::from_fn(|i| (point[i] as f32 + 0.5 - g.origin[i] as f32) / g.scale);
+        std::array::from_fn(|i| (point[i] as f32 + 0.5 - g.origin[i] as f32) / g.scale)
+    }
+
+    pub fn target(self, size: [u32; 2], point: [u32; 2]) -> Option<Action> {
+        let p = Self::logical(size, point);
         self.buttons()
             .into_iter()
             .find(|b| b.enabled && b.bounds.contains(p))
+            .map(|b| match b.action {
+                Action::Fight(edit) => Action::Fight(edit.slide(p[0])),
+                action => action,
+            })
+    }
+
+    /// Follow a pointer which may have left the slider it pressed.
+    pub fn drag(self, size: [u32; 2], point: [u32; 2], held: Action) -> Option<FightEdit> {
+        match held {
+            Action::Fight(edit @ FightEdit::Set(..)) => {
+                Some(edit.slide(Self::logical(size, point)[0]))
+            }
+            _ => None,
+        }
+    }
+
+    /// The control under the keyboard, if this page still offers it.
+    pub fn focus(self, action: Action) -> Option<Action> {
+        self.buttons()
+            .into_iter()
+            .find(|b| b.enabled && b.action.same(action))
+            .map(|b| b.action)
+    }
+
+    /// Nearest enabled control one row up or down, or along the same row.
+    /// Leaving the last row returns to the first. The arrows move a slider
+    /// themselves, so its two step buttons are for the pointer alone.
+    pub fn travel(self, from: Option<Action>, [dx, dy]: [i32; 2]) -> Option<Action> {
+        let middle = |b: &Button| {
+            let Rect(x, y, w, h) = b.bounds;
+            [x + w / 2, y + h / 2]
+        };
+        let buttons = self.buttons();
+        let start = from.and_then(|a| buttons.iter().find(|b| b.action.same(a)));
+        let open = || {
+            buttons
+                .iter()
+                .filter(|b| b.enabled && !matches!(b.action, Action::Fight(FightEdit::Step(..))))
+        };
+        let reading = |b: &&Button| {
+            let [x, y] = middle(b);
+            (y, x)
+        };
+        let Some(start) = start else {
+            return open().min_by_key(reading).map(|b| b.action);
+        };
+        let [x, y] = middle(start);
+        if dy == 0 {
+            return open()
+                .filter(|b| (middle(b)[1] - y).abs() < 8 && (middle(b)[0] - x) * dx > 0)
+                .min_by_key(|b| (middle(b)[0] - x).abs())
+                .or_else(|| start.enabled.then_some(start))
+                .map(|b| b.action);
+        }
+        // An open tab is the way into its row from anywhere below it.
+        let across = |b: &Button| {
+            if b.kind == Kind::Tab && b.checked {
+                0
+            } else {
+                (middle(b)[0] - x).abs()
+            }
+        };
+        open()
+            .filter(|b| (middle(b)[1] - y) * dy >= 8)
+            .min_by_key(|b| ((middle(b)[1] - y).abs(), across(b)))
+            .or_else(|| open().min_by_key(|b| (middle(b)[1] * dy, across(b))))
             .map(|b| b.action)
     }
 
@@ -264,10 +404,14 @@ impl Panel {
         let Rect(x, y, w, h) = self
             .buttons()
             .into_iter()
-            .find(|b| b.action == action)
+            .find(|b| b.action.same(action))
             .unwrap()
             .bounds;
-        let [dx, dy] = [x + w / 2, y + h / 2].map(|n| (n as f32 * g.scale).round() as u32);
+        let x = match action {
+            Action::Fight(FightEdit::Set(_, _, value)) => fight::position(value),
+            _ => x + w / 2,
+        };
+        let [dx, dy] = [x, y + h / 2].map(|n| (n as f32 * g.scale).round() as u32);
         [g.origin[0] + dx, g.origin[1] + dy]
     }
 
@@ -312,9 +456,10 @@ impl Panel {
             }
             Page::Options => {
                 let method = opts.upscaler.mode(opts.nvidia.reconstruction).label();
+                let rows = Rows::new(state);
                 for (y, action, label, value) in [
                     (
-                        161,
+                        rows.display,
                         WindowMode,
                         "Display mode",
                         if opts.fullscreen {
@@ -325,21 +470,27 @@ impl Panel {
                         .to_owned(),
                     ),
                     (
-                        220,
+                        rows.resolution,
                         Open(Page::Resolution),
                         "Resolution",
                         size_text(selected),
                     ),
-                    (279, Open(Page::Upscaler), "Graphics", method.to_owned()),
                     (
-                        456,
+                        rows.graphics,
+                        Open(Page::Upscaler),
+                        "Graphics",
+                        method.to_owned(),
+                    ),
+                    (
+                        rows.invert,
                         Invert,
                         "Invert vertical look",
                         on(opts.invert_y).to_owned(),
                     ),
                 ] {
                     out.push(
-                        Button::new(action, Rect(10, y, 500, 57), label, Setting).detail(value),
+                        Button::new(action, Rect(10, y, 500, rows.height), label, Setting)
+                            .detail(value),
                     );
                 }
                 if state.village {
@@ -349,15 +500,32 @@ impl Panel {
                         "Off".to_string()
                     };
                     out.push(
-                        Button::new(Open(Page::Audio), Rect(10, 338, 500, 57), "Audio", Setting)
-                            .detail(detail),
+                        Button::new(
+                            Open(Page::Audio),
+                            Rect(10, rows.audio, 500, rows.height),
+                            "Audio",
+                            Setting,
+                        )
+                        .detail(detail),
+                    );
+                }
+                if let Some(bout) = state.fight {
+                    out.push(
+                        Button::new(
+                            Open(Page::Fight(Sheet::START)),
+                            Rect(10, rows.fight, 500, rows.height),
+                            "Fight physics",
+                            Setting,
+                        )
+                        .detail(bout.summary())
+                        .marked(bout.changed()),
                     );
                 }
                 for (x, delta) in [(303, -5), (454, 5)] {
                     out.push(
                         Button::new(
                             Sensitivity(delta),
-                            Rect(x, 400, 56, 49),
+                            Rect(x, rows.sensitivity, 56, 49),
                             if delta > 0 { "+" } else { "−" },
                             Step,
                         )
@@ -479,6 +647,18 @@ impl Panel {
                     footer(Apply, "Apply", true)
                         .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
                 );
+            }
+            Page::Fight(sheet) => {
+                if let Some(bout) = state.fight {
+                    sheet.controls(bout, &mut out);
+                    for (x, w, action, label, kind) in [
+                        (180, 160, RestartFight, "Restart fight", Secondary),
+                        (350, 160, Resume, "Resume", Primary),
+                    ] {
+                        out.push(Button::new(action, Rect(x, 559, w, 58), label, kind));
+                    }
+                }
+                out.push(Button::new(Back, Rect(10, 559, 160, 58), "Back", Secondary));
             }
             Page::Graphics(key) => {
                 key.choices(opts.nvidia, state.capabilities, selected, &mut out);

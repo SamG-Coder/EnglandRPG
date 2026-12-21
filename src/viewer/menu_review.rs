@@ -1,4 +1,5 @@
 //! Drive the real menu against a hidden swapchain without sending OS input.
+//! With two men loaded it also changes, resumes and restarts their fight.
 //! The review never grabs the mouse or reads or writes a player's settings.
 use super::*;
 use crate::{
@@ -133,6 +134,153 @@ impl Live {
         Ok(())
     }
 
+    fn strengths(&self) -> Result<[crate::combat::Settings; 2]> {
+        Ok(self.duel.as_ref().context("no active duel")?.settings())
+    }
+
+    /// Where both bodies and swords are, without the strengths themselves.
+    fn fight_pose(&self) -> Result<Vec<serde_json::Value>> {
+        let mut text = Vec::new();
+        let duel = self.duel.as_ref().context("no active duel")?;
+        duel.export_poses(&mut text)?;
+        let men: Vec<serde_json::Value> = serde_json::from_slice(&text)?;
+        Ok(men
+            .iter()
+            .map(|m| json!([m["root"], m["facing"], m["joints"], m["hilt"]]))
+            .collect())
+    }
+
+    fn test_key(&mut self, o: &Options, key: K) -> Result<()> {
+        if !self.pause.ready() {
+            self.menu_frames(o, 1)?;
+        }
+        ensure!(self.pause.ready(), "menu unavailable for {key:?}");
+        ensure!(!self.menu_key(key, false, o), "unexpected exit command");
+        Ok(())
+    }
+
+    /// Press, slide past the end of the track and come back before release.
+    fn test_drag(&mut self, o: &Options, from: Action, to: Action) -> Result<()> {
+        if !self.pause.ready() {
+            self.menu_frames(o, 1)?;
+        }
+        let panel = self.pause_panel().context("menu closed before a drag")?;
+        let [w, h] = self.chain.output();
+        let surface = self.chain.extent;
+        let factor = (surface.width as f64 / w as f64).min(surface.height as f64 / h as f64);
+        let at = |[x, y]: [u32; 2]| {
+            Some([
+                (surface.width as f64 - w as f64 * factor) * 0.5 + (x as f64 + 0.5) * factor,
+                (surface.height as f64 - h as f64 * factor) * 0.5 + (y as f64 + 0.5) * factor,
+            ])
+        };
+        let [start, end] = [from, to].map(|a| panel.center([w, h], a));
+        self.menu_pointer(at(start));
+        self.menu_click(true, o);
+        for point in [[w - 1, end[1]], [0, 0], end] {
+            self.menu_pointer(at(point));
+        }
+        self.menu_click(false, o);
+        self.menu_pointer(None);
+        Ok(())
+    }
+
+    /// From Options and back to it, leaving three values changed.
+    fn review_fight(&mut self, o: &Options, dir: &Path) -> Result<()> {
+        use crate::menu::{FightEdit::*, Man::*, Part, Sheet};
+        use Action::*;
+        let sheet = |man, fingers| Page::Fight(Sheet { man, fingers });
+        let front = sheet(Player, false);
+        let still = self.fight_pose()?;
+        let profile = self.pause.active;
+        self.test_click(o, Open(front))?;
+        self.page_shot(o, front, dir, "fight")?;
+
+        // By pointer. Every edit reaches one value of one man at once.
+        let mut expected = self.strengths()?;
+        self.test_click(o, Fight(Set(Player, Part::Grip, 0)))?;
+        expected[0].grip = 0;
+        ensure!(self.strengths()? == expected, "grip slider");
+        let wrist = |v| Fight(Set(Player, Part::Wrist, v));
+        self.test_drag(o, wrist(100), wrist(40))?;
+        expected[0].wrist = 40;
+        ensure!(self.strengths()? == expected, "wrist drag");
+        self.page_shot(o, front, dir, "fight-changed")?;
+        self.test_click(o, Open(sheet(Opponent, false)))?;
+        self.test_click(o, Fight(Step(Opponent, Part::Shoulder, -1)))?;
+        expected[1].shoulder = 95;
+        ensure!(self.strengths()? == expected, "opponent step button");
+        self.page_shot(o, sheet(Opponent, false), dir, "fight-opponent")?;
+
+        // By keyboard from the open tab. Down to the hand, thumb to 0 and
+        // back up to 5, then every page back to the encounter.
+        for key in [K::ArrowDown, K::ArrowDown, K::ArrowDown, K::Enter] {
+            self.test_key(o, key)?;
+        }
+        ensure!(
+            self.pause_panel().map(|p| p.page) == Some(sheet(Opponent, true)),
+            "keyboard did not open the hand"
+        );
+        for key in [K::ArrowDown, K::Home, K::ArrowRight] {
+            self.test_key(o, key)?;
+        }
+        expected[1].fingers[4] = 5;
+        ensure!(self.strengths()? == expected, "keyboard thumb");
+        self.page_shot(o, sheet(Opponent, true), dir, "fight-fingers")?;
+        ensure!(
+            self.fight_pose()? == still && self.pause.active == profile,
+            "the fight moved behind the menu or changed the saved profile"
+        );
+        for _ in 0..3 {
+            self.menu_back();
+        }
+        self.menu_back();
+        ensure!(!self.pause.open(), "resume failed");
+        self.menu_frames(o, 45)?;
+        let dropped = |live: &Self| live.duel.as_ref().map(|d| d.dropped());
+        ensure!(
+            self.strengths()? == expected && dropped(self) == Some([true, true]),
+            "a hand without grip or thumb kept its sword"
+        );
+        self.save_presented(dir, "fight-dropped")?;
+
+        // More grip cannot lift a sword from the ground. A restart does,
+        // and keeps the other changes.
+        self.menu_back();
+        self.test_click(o, Open(Page::Options))?;
+        self.test_click(o, Open(front))?;
+        self.test_click(o, Fight(Set(Player, Part::Grip, 100)))?;
+        self.test_click(o, Open(sheet(Opponent, false)))?;
+        self.test_click(o, Open(sheet(Opponent, true)))?;
+        self.test_click(o, Fight(RestoreFingers(Opponent)))?;
+        self.test_click(o, Back)?;
+        expected[0].grip = 100;
+        expected[1].fingers[4] = 100;
+        self.page_shot(o, sheet(Opponent, false), dir, "fight-ended")?;
+        self.menu_back();
+        self.menu_back();
+        self.menu_back();
+        self.menu_frames(o, 20)?;
+        ensure!(
+            dropped(self) == Some([true, true]),
+            "a sword returned without a restart"
+        );
+        self.menu_back();
+        self.test_click(o, Open(Page::Options))?;
+        self.test_click(o, Open(front))?;
+        self.test_click(o, RestartFight)?;
+        self.mouse_look(false);
+        ensure!(!self.pause.open(), "restart kept the menu open");
+        self.menu_frames(o, 45)?;
+        ensure!(
+            self.strengths()? == expected && dropped(self) == Some([false, false]),
+            "restart lost the settings or a sword"
+        );
+        self.save_presented(dir, "fight-restarted")?;
+        self.menu_back();
+        self.test_click(o, Open(Page::Options))
+    }
+
     pub(super) fn review_menu(&mut self, o: &Options) -> Result<()> {
         use Action::*;
         let dir = o.smoke_menu.as_ref().unwrap();
@@ -140,9 +288,9 @@ impl Live {
         self.input.focus(true);
         self.menu_frames(o, 32)?;
         self.save_presented(dir, "village")?;
-        let camera = self.renderer.camera;
-        let wind = self.playback.wind;
-        let time = self.playback.phase;
+        let mut camera = self.renderer.camera;
+        let mut wind = self.playback.wind;
+        let mut time = self.playback.phase;
         self.menu_back();
         self.page_shot(o, Page::Pause, dir, "pause")?;
         if self.pause_panel().unwrap().scene.visits != 0 {
@@ -205,6 +353,15 @@ impl Live {
             self.review_neural(o, dir)?;
         }
         self.menu_back();
+        let fight = if self.duel.is_some() {
+            self.review_fight(o, dir)?;
+            camera = self.renderer.camera;
+            wind = self.playback.wind;
+            time = self.playback.phase;
+            Some(self.strengths()?)
+        } else {
+            None
+        };
         self.test_click(o, Open(Page::Resolution))?;
         self.page_shot(o, Page::Resolution, dir, "resolution")?;
         let start = self.chain.output();
@@ -253,6 +410,22 @@ impl Live {
                     .is_some_and(|p| p.feedback == Feedback::Reverted),
             "expired trial did not restore the previous resolution"
         );
+        if let Some(fight) = fight {
+            use crate::menu::{FightEdit, Sheet};
+            let full = <[crate::combat::Settings; 2]>::default();
+            ensure!(
+                self.strengths()? == fight && fight != full,
+                "resizing lost the fight settings"
+            );
+            self.test_click(o, Open(Page::Fight(Sheet::START)))?;
+            self.test_click(o, Fight(FightEdit::RestoreBoth))?;
+            ensure!(
+                self.strengths()? == full,
+                "fight defaults were not restored"
+            );
+            self.page_shot(o, Page::Fight(Sheet::START), dir, "fight-restored")?;
+            self.menu_back();
+        }
         // Change the input size and model via real pointer hit testing.
         // Only include RR when NGX reports that it can create the feature.
         let base = self.pause.active.nvidia;
@@ -397,6 +570,13 @@ impl Live {
         let tagged = self.chain.generation_counts().0;
         self.menu_frames(o, 4)?;
         if next.presentation.generated() {
+            // Frames under a hint are never generated. The first swing
+            // hint of a fight stays for six seconds.
+            for _ in 0..if self.duel.is_some() { 25 } else { 0 } {
+                if self.chain.generation_counts().0 == tagged {
+                    self.menu_frames(o, 16)?;
+                }
+            }
             ensure!(
                 self.chain.generation_counts().0 > tagged,
                 "generation did not resume"
