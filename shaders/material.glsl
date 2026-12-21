@@ -161,10 +161,10 @@ Coating leafAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     return blendLayers(a,leafTap(uv,mapWord(head+level+2u)),fract(lod));
 }
 
-Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
-                   out float roughness,out float turf) {
+Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool entering,
+                   out float roughness,out float turf,out vec2 primaryUV) {
+    primaryUV=vec2(0.);
     turf=0.;
-    Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
     mat3 rotation=mat3(objects[h.objectID].current);
     // Cofactors transform normals under the world-space slope of a
     // draped field clump. These transforms have positive determinants.
@@ -197,6 +197,9 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
     else if(a.tex.z>=0.){
         vec4 uv=a.tex;
         uv.xy=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+        // Reuse the chart interpolation for the live motion guide. Never
+        // expose atlas coordinates of cutouts or fluid interfaces.
+        if(eyeRay && uv.w<=0.)primaryUV=1.+clamp(uv.xy,0.,1.);
         float cover=coverageWeight(h.b,a,b,c);
         if(frame.landscape.z>0. && uv.z==0. && uv.w<0.) {
             vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
@@ -291,8 +294,10 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
     float metalShare=metal>0.?metal/spec:0.;
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
-    vec3 m=groove?ng:(spec>0. && !isInterface(a)?reflectionNormal(n,ng,-d):n);
+    vec3 m=n;
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
+    else if(groove)m=ng;
+    else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);
     vec3 axis=vec3(0.);
     if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
         axis=strandDirection(normals*a.n.xyz,normals*b.n.xyz,m);
@@ -301,7 +306,9 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
     float unused;
-    return materialAt(h,a,d,eyeRay,entering,roughness,unused);
+    vec2 unusedUV;
+    return materialAt(h,a,loadVertex(corner(h.tri,1)),loadVertex(corner(h.tri,2)),
+                      d,eyeRay,entering,roughness,unused,unusedUV);
 }
 
 Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {

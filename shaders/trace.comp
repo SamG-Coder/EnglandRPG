@@ -24,6 +24,39 @@ uvec4 rays;
 #define TRACE_LAYERS
 #include "layers.glsl"
 uint layerRecordNow;
+uvec2 samplePixel;
+
+// Issue the three indexed reads together for a resident triangle. Each
+// corner of a streamed triangle can still belong to a different page.
+void loadTriangle(int tri,out Vertex a,out Vertex b,out Vertex c) {
+    uvec3 ids=uvec3(corner(tri,0),corner(tri,1),corner(tri,2));
+    if(min(ids.x,min(ids.y,ids.z))>=frame.streaming.x) {
+        ids-=frame.streaming.x;
+        a=verts[ids.x];
+        b=verts[ids.y];
+        c=verts[ids.z];
+    } else {
+        a=loadVertex(ids.x);
+        b=loadVertex(ids.y);
+        c=loadVertex(ids.z);
+    }
+}
+
+// Traverse full tiles of 16 x 16 workgroups to reuse nearby BVH and
+// material pages. Flatten each 16-row strip, then unpack it one tile
+// at a time. Groups along incomplete edges keep their original positions.
+// All random sequences and image accesses use the destination pixel.
+uvec2 tracePixel() {
+    const uint side=16u, mask=side-1u;
+    uvec2 g=gl_WorkGroupID.xy;
+    uvec2 full=gl_NumWorkGroups.xy&~mask;
+    if(all(lessThan(g,full))) {
+        uint k=(g.y&mask)*full.x+g.x;
+        g.x=(k&mask)+side*(k/(side*side));
+        g.y=(g.y&~mask)+((k/side)&mask);
+    }
+    return g*gl_WorkGroupSize.xy+gl_LocalInvocationID.xy;
+}
 
 uint scramble(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
@@ -33,7 +66,7 @@ uint scramble(uint x) {
 // connections, then the pixels of 2x2, 4x4 and 8x8 neighbourhoods. A uniform
 // 24-bit translation per tile, domain and frame preserves the marginal PDF.
 vec2 stratified(uint sampleIndex,uint n,uint domain) {
-    uvec2 p=gl_GlobalInvocationID.xy;
+    uvec2 p=samplePixel;
     uint tile=(p.x>>3)+((p.y>>3)<<16);
     uint key=scramble(tile^scramble((frame.mode.z+frame.config.y)^domain));
     if(domain!=0u)p=p.yx;
@@ -57,7 +90,7 @@ vec2 stratified(uint sampleIndex,uint n,uint domain) {
 // same 8 x 8 footprint as the continuation direction. Give this dimension
 // its own digital shift, preserving the per-pixel mixture probabilities.
 float apertureEvent() {
-    uvec2 p=gl_GlobalInvocationID.xy;
+    uvec2 p=samplePixel;
     uint tile=(p.x>>3)+((p.y>>3)<<16);
     uint r=scramble(tile^scramble((frame.mode.z+frame.config.y)^0x93541aa3u));
     // Direction recurrence with x^2 + x + 1, initial numerators 1,3.
@@ -278,10 +311,12 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             uint sampleKey=scramble(i^(frame.mode.z*0x9e3779b9u));
             if((sampleKey&(level==0u?15u:127u))==0u)requestBlocks(h.tri);
         }
-        Vertex a=loadVertex(corner(h.tri,0));
+        Vertex a,b,c;
+        loadTriangle(h.tri,a,b,c);
         bool entering;
         float roughness,turf;
-        Surface s=materialAt(h,a,d,liveCamera && level==0u,entering,roughness,turf);
+        vec2 primaryUV;
+        Surface s=materialAt(h,a,b,c,d,liveCamera && level==0u,entering,roughness,turf,primaryUV);
         vec3 n=s.n,ng=s.ng,rho=s.rho,m=s.m;
         bool glass=hasGlass && isInterface(a);
         bool inside=glass && !entering && nesting==0;
@@ -301,7 +336,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             // When NGX reconstructs noisy lighting it needs the conductor
             // share of the specular lobe rather than the native UV chart.
             albedo[i].w=frame.reconstruction.y!=0u && frame.mode.w==0u?
-                s.metalShare:uintBitsToFloat(packHalf2x16(chart(h,a)));
+                s.metalShare:uintBitsToFloat(packHalf2x16(primaryUV));
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
             // Reflection words y and w stay zero for a leaf. They mark
             // optical history and lobe width elsewhere in the filter.
@@ -609,7 +644,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
 
 void main(){
     prepareColour();
-    uvec2 xy=gl_GlobalInvocationID.xy;
+    samplePixel=tracePixel();
+    uvec2 xy=samplePixel;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);
     vec4 sum=vec4(0);
