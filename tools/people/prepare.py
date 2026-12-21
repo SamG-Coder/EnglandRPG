@@ -15,7 +15,7 @@ from mesh import write_item
 from rig.plant import Plant
 from rig.stance import Stance
 from rig.steps import schedule
-from wardrobe import braies, dress
+from wardrobe import braies, coverage, dress
 
 from footing import contact
 
@@ -60,6 +60,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
             raise ValueError("A walk requires a fitted stance")
         planted = village(pose.apply(fitted_skin)[:, :3]).astype(float)
         footwear = dress.fit(folder, items, planted * 1000.0, delta * 1000.0, wear)
+        if wear:
+            coverage.fit(folder, items)
         sole_z = -0.011
         if footwear is not None:
             planted, sole_z = footwear

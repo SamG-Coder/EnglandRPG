@@ -118,7 +118,12 @@ def make(folder, skin, linen, sign, h, dye=DYE):
     piece = pattern.cloth[0]
     points = pattern.base
     height = points[:, 1]
-    travel = 3.6 + 1.7 * np.exp(-(((height - 485.0 - h * 0.414) / 61.0) ** 2))
+    # Allow ease over the kneecap but keep the back seam close. The two
+    # sides of the hollow approach one another as the shin swings back.
+    joint = height - 485.0 - h * 0.414
+    travel = 3.6 + 1.7 * np.exp(-((joint / 61.0) ** 2))
+    rear = ramp(-points[:, 2], 9.0, 43.0) * ramp(abs(joint), 120.0, 48.0)
+    travel *= 1.0 - 0.79 * rear
     travel *= ramp(abs(points[:, 0]), 2.8, 16.0)
     travel[piece.nodes[0]] = 0.0
     travel[piece.nodes[-2:, POINT - 3 : POINT + 4]] = 0.0

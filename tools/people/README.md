@@ -72,7 +72,7 @@ The short braies on a newly prepared walk include a `.cloth` file beside the mes
 
 `wardrobe/weave.py` registers a coarser shared grid to the sewn panel coordinates. The separate cuff returns and running stitches retain the same coordinates as the edge they follow. A tied accessory has a fixed fastening. The complete high-resolution textile is still present in ray queries.
 
-`src/people/cloth/` validates the node budget and attachment ranges. It solves stretch, shear and bending with a fixed 120 Hz extended position-based dynamics step, applies gravity, drag, rain drift and friction against the moving lining, then sends two adjacent steps to the render interpolation path. The solver constrains each node against its registered side of the fitted surface. This supports close-fitting garments with bounded travel. Loose layers need their own collision and clearance checks. A backwards seek or long discontinuity starts a bounded pre-roll. The response coefficients are tuned for this reconstruction without measured historical cloth samples.
+`src/people/cloth/` validates the node budget and attachment ranges. One pass over the precomputed warp and weft springs on each 120 Hz step limits strain relative to the moving support. Wide panels have bias links across each quad as well. Gravity, drag, rain drift and friction act on the offset from the fitted shape. The renderer interpolates adjacent steps. The solver constrains each node against its registered side of the fitted surface. This supports close-fitting garments with bounded travel. Loose layers need their own collision and clearance checks. A backwards seek or long discontinuity starts a bounded pre-roll. The response coefficients are tuned for this reconstruction without measured historical cloth samples.
 
 
 ### Separate wool hose
@@ -135,3 +135,8 @@ To measure cloth separately from drawing, run the following once per fresh fitti
 $env:PEOPLE_WALK='out/people/shirt/resident.json'
 cargo test --release --locked sample_sewn_panels -- --ignored --nocapture
 ```
+
+
+### Covered strands
+
+A walking fit with optional clothing keeps the complete groom in the body file. The fitter tests whole strand bounds against three nearby garment planes, with clearance for motion and an exclusion band at open seams. Each garment can supply a `.cover` file of sorted half-open vertex intervals on the named body. The loader validates these intervals against the hair triangles, then packs visible sections before upload. Swapping out a garment restores its covered strands on the next load. Refit changed patterns or poses and compare the animated result with the intact groom, especially around seams. Coverage is a rest-pose estimate.

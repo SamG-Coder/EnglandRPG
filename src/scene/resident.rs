@@ -17,6 +17,8 @@ use std::{
 
 // A dense strand groom is outside the terrain and planting allocation. Keep
 // both combined slabs within the same signed 2 GiB storage-buffer range.
+mod coverage;
+
 const VERTICES: usize = 7_500_000;
 const TRIANGLES: usize = 13_000_000;
 // One 8 MP exterior plus 2 MP shared by separate garments.
@@ -47,6 +49,7 @@ struct Item {
     #[serde(default)]
     surface: bool,
     swatch: Option<String>,
+    covers: Option<String>,
     sections: Vec<Section>,
     fabric: Option<cloth::Fabric>,
 }
@@ -100,6 +103,7 @@ pub(super) struct Outfit {
     rotation: Quat,
     motion: Option<Walk>,
     items: Vec<Asset>,
+    hidden: Vec<bool>,
     maps: Vec<(File, usize)>,
 }
 
@@ -214,6 +218,7 @@ impl Outfit {
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
+            hidden: coverage::read(root, &items)?,
             items,
             maps,
         })
@@ -239,7 +244,7 @@ impl Outfit {
             addresses.push(map_address(at)?);
         }
         for Asset {
-            item,
+            mut item,
             mut mesh,
             mut cloth,
             surface,
@@ -279,7 +284,12 @@ impl Outfit {
                     v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
                 }
             }
-            for i in indices {
+            if item.slot == "body" && !self.hidden.is_empty() {
+                coverage::compact(&mut item, &self.hidden, vertices, indices)?;
+                scene.vertices.truncate(start + item.vertices);
+                scene.indices.truncate(first + 3 * item.triangles);
+            }
+            for i in &mut scene.indices[first..] {
                 ensure!((*i as usize) < item.vertices, "resident index outside item");
                 *i += start as u32;
             }

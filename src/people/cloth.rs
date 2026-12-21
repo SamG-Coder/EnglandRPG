@@ -12,13 +12,12 @@ use crate::weather::Sample;
 use asset::Node;
 pub(crate) use asset::{Attachment, Budget, Fabric, Pattern};
 use bytemuck::{Pod, Zeroable};
-use constraints::Links;
+use constraints::Weave;
 use glam::{Quat, Vec3, Vec4};
 use std::sync::Arc;
 
 const RATE: f32 = 120.;
 const STEP: f32 = 1. / RATE;
-const ITERATIONS: usize = 6;
 
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
@@ -44,13 +43,11 @@ struct Garment {
     nodes: Vec<Node>,
     cells: Vec<[u16; 4]>,
     weights: Vec<Weights>,
-    mass: Vec<f32>,
-    links: Links,
+    weave: Weave,
     positions: Vec<Vec3>,
     velocity: Vec<Vec3>,
-    previous: Vec<Vec3>,
+    offsets: Vec<Vec3>,
     goal: Vec<Vec3>,
-    outward: Vec<Vec3>,
     normal: Vec<Vec3>,
     bind_normal: Vec<Vec3>,
     posed_normal: Vec<Vec3>,
@@ -77,7 +74,7 @@ impl Garment {
     /// far side of a limb or across a narrow inner seam cannot capture it.
     fn cover(&mut self, by_height: &[Node]) {
         const SEARCH: f32 = 0.035;
-        for (i, inner) in self.nodes.iter_mut().enumerate() {
+        for inner in &mut self.nodes {
             if inner.travel <= 0.0015 {
                 continue;
             }
@@ -101,7 +98,6 @@ impl Garment {
             }
             inner.travel = limit;
             inner.clearance = inner.clearance.min(limit);
-            self.mass[i] = (limit / 0.009).min(1.);
         }
     }
 
@@ -126,12 +122,10 @@ impl Garment {
                     )
                 })
                 .collect(),
-            mass: p.nodes.iter().map(|v| (v.travel / 0.009).min(1.)).collect(),
-            links: Links::new(&p.nodes, &p.cells, p.fabric),
+            weave: Weave::new(&p.nodes, &p.cells, p.fabric, !p.sleeves.is_empty()),
             velocity: blank.clone(),
-            previous: blank.clone(),
+            offsets: blank.clone(),
             goal: blank.clone(),
-            outward: blank.clone(),
             normal: blank.clone(),
             posed_normal: blank,
             orientation: if p.sleeves.is_empty() {
@@ -159,59 +153,46 @@ impl Garment {
                 target -= (skin.rotation * Vec3::Z) * (drop * 0.56);
             }
             let outward = skin.rotation * node.outward;
-            let flow = (target - self.goal[i]) * RATE;
-            self.outward[i] = outward;
+            let flow = target - self.goal[i];
+            let relative = self.positions[i] - self.goal[i];
             self.posed_normal[i] = skin.rotation * self.bind_normal[i];
             if let Some(orientation) = self.orientation.get_mut(i) {
                 *orientation = skin.rotation;
             }
             self.goal[i] = target;
-            if reset || node.travel == 0. {
-                self.velocity[i] = Vec3::ZERO;
-                self.positions[i] = target;
+            // Store motion in metres per tick. Damp the difference from
+            // the moving support so a constant stride doesn't pull cloth back.
+            self.offsets[i] = if reset || node.travel == 0. {
+                Vec3::ZERO
             } else {
-                // Normal drag and friction with the moving underlayer.
                 let v = self.velocity[i];
-                let normal_speed = (v - air.velocity).dot(outward);
-                let drag = outward * normal_speed * (0.018 / (1. + 0.65 * air.moisture));
-                let grip = 0.086 + 0.057 * air.moisture;
-                self.positions[i] += (v.lerp(flow, grip) - drag - Vec3::Z * (9.81 * STEP)) * STEP;
-            }
+                let drag = outward
+                    * (v - air.velocity * STEP).dot(outward)
+                    * (0.023 / (1. + 0.65 * air.moisture));
+                let grip = 0.090 + 0.085 * air.moisture;
+                let lag = (v - flow) * (1. - grip) - drag - Vec3::Z * (9.81 * STEP * STEP);
+                let spring = 0.032 + 0.085 * (1. - (node.travel / 0.024).min(1.));
+                (relative + lag) * (1. - spring)
+            };
+            self.normal[i] = outward;
         }
-        // The contact plane follows the deformed patch. At a bending hip
-        // the local surface tilt can differ from the thigh bone rotation.
-        normals(&self.goal, &self.cells, &mut self.normal);
-        for i in 0..self.nodes.len() {
-            let from = self.posed_normal[i];
-            let to = self.normal[i];
-            if from.dot(to) > 0.12 {
-                self.outward[i] = Quat::from_rotation_arc(from, to) * self.outward[i];
-            }
-        }
-        self.links.reset();
-        for _ in 0..ITERATIONS {
-            self.links.project(&mut self.positions, &self.mass);
-            if self.orientation.is_empty() {
-                self.links
-                    .relax(&mut self.positions, &self.goal, &self.mass);
-            }
-            for (i, point) in self.positions.iter_mut().enumerate() {
-                let node = self.nodes[i];
-                let n = self.outward[i];
-                let mut drift = (*point - self.goal[i]) * 0.989;
-                // Registered contact planes follow each side of the
-                // fitting independently, even inside a narrow gusset.
-                drift += n * (-node.clearance - n.dot(drift)).max(0.);
-                *point = self.goal[i] + drift.clamp_length_max(node.travel);
-            }
+        self.weave.drape(&mut self.offsets, &self.goal);
+        for (i, point) in self.positions.iter_mut().enumerate() {
+            let node = self.nodes[i];
+            let n = self.normal[i];
+            let offset = self.offsets[i];
+            let contact = offset + n * (-node.clearance - n.dot(offset)).max(0.);
+            let next = self.goal[i] + contact.clamp_length_max(node.travel);
+            self.velocity[i] = if reset {
+                Vec3::ZERO
+            } else {
+                (next - *point).clamp_length_max(5. * STEP)
+            };
+            *point = next;
         }
         normals(&self.positions, &self.cells, &mut self.normal);
         for (i, c) in corrections.iter_mut().enumerate() {
             let point = self.positions[i];
-            if !reset {
-                self.velocity[i] = ((point - self.previous[i]) * RATE).clamp_length_max(5.);
-            }
-            self.previous[i] = point;
             let from = self.posed_normal[i];
             let to = self.normal[i];
             let rot = if from.dot(to) > 0.08 {

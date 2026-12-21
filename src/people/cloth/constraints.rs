@@ -1,92 +1,58 @@
-//! The seam is one row of particles. Warp, weft and shear connect each
-//! panel. Opposite neighbours of a shared edge resist sharp bending.
+//! Connect the moving offsets on each side of a thread. The fitted mesh
+//! supplies the large deformation. Only the extra motion has to propagate.
 use super::{Fabric, asset::Node};
 use glam::Vec3;
-use std::collections::BTreeMap;
 
-struct Link {
+struct Thread {
     ends: [u16; 2],
-    rest: f32,
-    alpha: f32,
-    lambda: f32,
+    tension: f32,
+    rest2: f32,
 }
 
-#[derive(Default)]
-pub(super) struct Links(Vec<Link>);
+pub(super) struct Weave(Vec<Thread>);
 
-impl Links {
-    pub fn new(nodes: &[Node], cells: &[[u16; 4]], fabric: Fabric) -> Self {
-        let mut result = Self::default();
-        // Compliance is stored relative to a unit free node at the fixed
-        // solver timestep. Bend memory is softer than the bias diagonals.
-        let [warp, weft, shear, bend] = match fabric {
-            Fabric::Linen => [0.025, 0.04, 0.31, 3.5],
-            Fabric::Wool => [0.053, 0.064, 0.44, 1.86],
-            Fabric::Leather => [0.012, 0.015, 0.19, 0.55],
+impl Weave {
+    pub fn new(nodes: &[Node], cells: &[[u16; 4]], fabric: Fabric, loose: bool) -> Self {
+        let [weft, warp] = match fabric {
+            Fabric::Linen => [0.30, 0.38],
+            Fabric::Wool => [0.24, 0.31],
+            Fabric::Leather => [0.41, 0.45],
         };
-        let mut shared = BTreeMap::new();
-        let mut add = |a: u16, b: u16, alpha| {
-            let rest = nodes[a as usize].point.distance(nodes[b as usize].point);
-            if rest > 1e-6 {
-                result.0.push(Link {
-                    ends: [a, b],
-                    rest,
-                    alpha,
-                    lambda: 0.,
+        let mut threads = Vec::with_capacity(4 * cells.len());
+        for cell in cells {
+            // Wide hanging panels also need bias threads across each quad.
+            for i in 0..if loose { 6 } else { 4 } {
+                let (a, b) = if i < 4 {
+                    (cell[i], cell[(i + 1) % 4])
+                } else {
+                    (cell[i - 4], cell[i - 2])
+                };
+                let l = nodes[a as usize].point.distance(nodes[b as usize].point);
+                // Firmer on the short edges in a seam or tight turn.
+                let tension = if i % 2 == 0 { weft } else { warp };
+                threads.push(Thread {
+                    ends: [a.min(b), a.max(b)],
+                    rest2: (l * l).max(1.0e-10),
+                    tension: (tension * (0.019 / l.max(0.001)).sqrt()).clamp(0.1, 0.49),
                 });
             }
-        };
-        for cell in cells {
-            for i in 0..4 {
-                let [a, b, c, d] = std::array::from_fn(|k| cell[(i + k) % 4]);
-                if let Some((u, v)) = shared.remove(&(b, a)) {
-                    add(d, v, bend);
-                    add(c, u, bend);
-                } else {
-                    shared.insert((a, b), (d, c));
-                    add(a, b, if i % 2 == 0 { weft } else { warp });
-                }
-            }
-            add(cell[0], cell[2], shear);
-            add(cell[1], cell[3], shear);
         }
-        result
+        threads.sort_unstable_by_key(|l| l.ends);
+        threads.dedup_by_key(|l| l.ends);
+        Self(threads)
     }
 
-    pub fn reset(&mut self) {
-        for link in &mut self.0 {
-            link.lambda = 0.;
-        }
-    }
-
-    // Regularise relative motion on the warp and weft. A tight fold
-    // cannot collapse a whole cell of the fine displaced surface.
-    pub fn relax(&self, x: &mut [Vec3], target: &[Vec3], mass: &[f32]) {
-        for l in &self.0 {
-            if l.alpha > 0.1 {
-                continue;
-            }
-            let [i, j] = l.ends.map(usize::from);
-            let d = (x[i] - target[i]) - (x[j] - target[j]);
-            let len = d.length();
-            if len > l.rest * 0.31 {
-                let delta = d * ((len - l.rest * 0.31) / len / (mass[i] + mass[j] + 0.16));
-                x[i] -= delta * mass[i];
-                x[j] += delta * mass[j];
-            }
-        }
-    }
-
-    pub fn project(&mut self, points: &mut [Vec3], mass: &[f32]) {
-        for l in &mut self.0 {
-            let [i, j] = l.ends.map(usize::from);
-            let d = points[i] - points[j];
-            let len = d.length().max(1e-8);
-            let dl = (l.rest - len - l.lambda * l.alpha) / (mass[i] + mass[j] + l.alpha);
-            l.lambda += dl;
-            let correction = d * (dl / len);
-            points[i] += correction * mass[i];
-            points[j] -= correction * mass[j];
+    pub fn drape(&self, offset: &mut [Vec3], goal: &[Vec3]) {
+        for link in &self.0 {
+            let [i, j] = link.ends.map(usize::from);
+            let drift = offset[i] - offset[j];
+            let span = goal[i] - goal[j] + drift;
+            let d = span.length_squared();
+            // Symmetric strain is bounded even on a closing joint.
+            let stretch = (d - link.rest2) / (d + link.rest2);
+            let delta = drift * (link.tension * 0.24) + span * (stretch * 0.295);
+            offset[i] -= delta;
+            offset[j] += delta;
         }
     }
 }
