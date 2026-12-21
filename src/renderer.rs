@@ -1,5 +1,6 @@
 use crate::{
     accel::World,
+    clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
     scene::{Camera, Scene},
@@ -918,6 +919,7 @@ impl Renderer {
             self.pose.transforms.len() == self.loaded.transforms.len(),
             "incomplete instance pose"
         );
+        clock::lap("pose");
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
@@ -1124,6 +1126,8 @@ impl Renderer {
         if let Some(cache) = &self.cache {
             cache.upload(&self.q);
         }
+        self.q.probe("upload");
+        clock::lap("frame data");
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
         let update = moving || wind_dirty || self.world.actor_dirty(&self.pose.actors);
@@ -1168,7 +1172,9 @@ impl Renderer {
                 Access::SHADER_WRITE,
                 Access::SHADER_READ | Access::ACCELERATION_STRUCTURE_READ_KHR | Access::HOST_READ,
             );
+            self.q.probe("grass sway");
         }
+        clock::lap("instances");
         self.world.updates = [0; 2];
         if update {
             self.world
@@ -1200,18 +1206,23 @@ impl Renderer {
         };
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
+            self.q.probe("sky");
             rain::catch(&self.q, p, &frame);
+            self.q.probe("rain");
             if self.listener.is_some() && display {
                 listen::sample(&self.q, p);
+                self.q.probe("sound");
             }
         }
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);
+        self.q.probe("fire");
         dispatch(0);
         if let Some(cache) = &self.cache {
             cache.collect(&self.q);
         }
         self.q.stamp();
+        self.q.probe("trace");
         let reconstruct = s.temporal && display;
         let profiling = self.filter_ms.is_some();
         let mut timed = [false; 8];
@@ -1229,6 +1240,14 @@ impl Renderer {
                     self.q.stamp();
                     timed[slot] = true;
                 }
+                self.q.probe(match shader {
+                    2 => "reproject",
+                    3 => "filter 1",
+                    9 => "filter 2",
+                    10 => "filter 3",
+                    5 => "transmission",
+                    _ => "edges",
+                });
             };
             // Ray Reconstruction consumes noisy transport directly. Retain a
             // parallel native estimate only for diagnostic layer readbacks.
@@ -1257,6 +1276,7 @@ impl Renderer {
                 }
             }
             rain::expose(&self.q, p, &frame, &f.encoded);
+            self.q.probe("rain");
             if let Some(sr) = &self.dlss {
                 sr.evaluate(
                     &self.q,
@@ -1282,6 +1302,7 @@ impl Renderer {
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
             sr.display(&self.q, descriptor);
             self.q.stamp();
+            self.q.probe("display");
         } else if display {
             self.q.barrier(
                 compute,
@@ -1312,10 +1333,12 @@ impl Renderer {
             );
             let s = chain.record(cmd, f.encoded.raw);
             self.q.stamp();
+            self.q.probe("copy");
             Some(s)
         } else {
             None
         };
+        clock::lap("encode");
         let mut times = self.q.finish(sem)?;
         self.fire_state = fire;
         if let Some(cache) = &mut self.cache {

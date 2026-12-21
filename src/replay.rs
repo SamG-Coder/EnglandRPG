@@ -2,7 +2,7 @@
 //! Each film in a reference replay accumulates at a frozen instant. Real-time
 //! replays only submit one new sample, with a new sequence index, per frame.
 use crate::{
-    Options,
+    Options, clock,
     gpu::{self, Gpu},
     motion::Time,
     renderer::Renderer,
@@ -13,6 +13,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
+    collections::BTreeMap,
     fs,
     io::{BufWriter, Write},
     path::{Path, PathBuf},
@@ -241,6 +242,10 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     {
         r.filter_ms = Some([0.; 8]);
     }
+    if o.passes {
+        r.q.enable_probes()?;
+        clock::start();
+    }
     let first = steps[0].extract(&rig, o.camera)?;
     r.set_pose(first);
     for _ in 0..o.warmup {
@@ -248,6 +253,7 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
         r.render(1, true, None)?;
     }
     r.reset_history();
+    clock::take();
     let begin = Instant::now();
     let mut ray_totals = [0u64; 4];
     for (index, step) in steps.iter().enumerate() {
@@ -354,6 +360,11 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
             json!({"step":step,"axes":axes,"light":light,"ms":cost,"rays":rays,"updates":updates});
         if let Some(fill) = fill {
             frame["fill"] = json!(fill);
+        }
+        if o.passes {
+            let by_name = |row: clock::Row| row.into_iter().collect::<BTreeMap<_, _>>();
+            frame["passes"] = json!(by_name(r.q.passes.clone()));
+            frame["cpu"] = json!(by_name(clock::take()));
         }
         if let Some(metadata) = surfaces {
             frame["surfaces"] = metadata;

@@ -545,10 +545,13 @@ impl Driver {
                 q.cmd,
                 f.reset,
                 neural.context("missing Neural Rendering controls")?,
-            )
+            )?;
+            q.probe("neural");
+            Ok(())
         };
         compute();
         self.dispatch(q, f.set, 0, input);
+        q.probe("upscaler input");
         if let Some(pass) = self.neural.as_ref().filter(|_| self.neural_first) {
             run_neural(pass)?;
             compute();
@@ -576,9 +579,11 @@ impl Driver {
             result == 0,
             "DLSS reconstruction failed to evaluate ({result:#010x})"
         );
+        q.probe("upscaler");
         if let Some(pass) = self.neural.as_ref().filter(|_| !self.neural_first) {
             compute();
             self.dispatch(q, f.set, 2, image(pass.offset));
+            q.probe("neural input");
             run_neural(pass)?;
         }
         Ok(())

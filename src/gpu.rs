@@ -12,6 +12,7 @@ use ash::{
     vk,
 };
 use std::{
+    cell::RefCell,
     ffi::{CStr, c_void},
     rc::Rc,
     sync::atomic::{AtomicUsize, Ordering},
@@ -865,6 +866,14 @@ impl Buffer {
 
 // Start, scene update, trace, up to eight reconstruction passes, display, copy.
 const MAX_STAMPS: u32 = 13;
+const MAX_PROBES: u32 = 64;
+
+/// Named points between passes, for the speed figures only. Each one can
+/// hold back the pass after it, so whole-frame totals come from other runs.
+struct Probes {
+    pool: vk::QueryPool,
+    names: RefCell<Vec<&'static str>>,
+}
 
 pub struct Queue {
     g: Rc<Gpu>,
@@ -872,18 +881,24 @@ pub struct Queue {
     pub cmd: vk::CommandBuffer,
     fence: vk::Fence,
     stamps: vk::QueryPool,
+    probes: Option<Probes>,
     n: u32,
     defer_presentation: bool,
     pending: bool,
     /// CPU times for the most recently completed batch, excluding readback.
     pub submit_ms: f64,
     pub wait_ms: f64,
+    /// GPU time by pass for that batch. Empty until probes are turned on.
+    pub passes: crate::clock::Row,
 }
 impl Drop for Queue {
     fn drop(&mut self) {
         unsafe {
             let d = &self.g.dev;
             let _ = d.device_wait_idle();
+            if let Some(probes) = &self.probes {
+                d.destroy_query_pool(probes.pool, None);
+            }
             d.destroy_query_pool(self.stamps, None);
             d.destroy_fence(self.fence, None);
             d.destroy_command_pool(self.pool, None);
@@ -904,11 +919,13 @@ impl Queue {
                 cmd: vk::CommandBuffer::null(),
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
+                probes: None,
                 n: 0,
                 defer_presentation: false,
                 pending: false,
                 submit_ms: 0.,
                 wait_ms: 0.,
+                passes: Vec::new(),
             };
             q.cmd = g.dev.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
@@ -941,7 +958,45 @@ impl Queue {
                 .cmd_reset_query_pool(self.cmd, self.stamps, 0, MAX_STAMPS);
             self.n = 0;
             self.stamp();
+            if let Some(probes) = &self.probes {
+                let d = &self.g.dev;
+                d.cmd_reset_query_pool(self.cmd, probes.pool, 0, MAX_PROBES);
+                probes.names.borrow_mut().clear();
+                self.g.dev.cmd_write_timestamp(
+                    self.cmd,
+                    vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                    probes.pool,
+                    0,
+                );
+            }
             Ok(self.cmd)
+        }
+    }
+    /// Split every later batch by pass.
+    pub fn enable_probes(&mut self) -> Result<()> {
+        ensure!(!self.pending && self.probes.is_none(), "probes already on");
+        let info = vk::QueryPoolCreateInfo::default()
+            .query_type(vk::QueryType::TIMESTAMP)
+            .query_count(MAX_PROBES);
+        self.probes = Some(Probes {
+            pool: unsafe { self.g.dev.create_query_pool(&info, None)? },
+            names: RefCell::default(),
+        });
+        Ok(())
+    }
+    /// Everything recorded since the previous probe belongs to this name.
+    pub fn probe(&self, name: &'static str) {
+        let Some(probes) = &self.probes else { return };
+        let mut names = probes.names.borrow_mut();
+        names.push(name);
+        assert!(names.len() < MAX_PROBES as usize);
+        unsafe {
+            self.g.dev.cmd_write_timestamp(
+                self.cmd,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                probes.pool,
+                names.len() as u32,
+            );
         }
     }
     pub fn stamp(&mut self) {
@@ -988,6 +1043,7 @@ impl Queue {
             return Ok(None);
         }
         self.pending = false;
+        crate::clock::lap("wait");
         Ok(Some(self.timestamps()?.iter().sum()))
     }
     pub fn finish(&mut self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
@@ -1023,6 +1079,7 @@ impl Queue {
             }
             let wait = std::time::Instant::now();
             self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
+            crate::clock::lap("submit");
             if self.defer_presentation && present.is_some() {
                 self.pending = true;
                 self.wait_ms = 0.;
@@ -1030,24 +1087,36 @@ impl Queue {
             }
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
             self.wait_ms = wait.elapsed().as_secs_f64() * 1e3;
+            crate::clock::lap("wait");
         }
         self.timestamps()
     }
-    fn timestamps(&self) -> Result<Vec<f64>> {
+    fn timestamps(&mut self) -> Result<Vec<f64>> {
+        if let Some(probes) = &self.probes {
+            let names = probes.names.borrow();
+            let spans = self.spans(probes.pool, names.len() + 1)?;
+            self.passes.clear();
+            for (name, ms) in names.iter().zip(spans) {
+                crate::clock::add(&mut self.passes, name, ms);
+            }
+        }
+        self.spans(self.stamps, self.n as usize)
+    }
+    fn spans(&self, pool: vk::QueryPool, count: usize) -> Result<Vec<f64>> {
+        let mut stamps = vec![0u64; count];
         unsafe {
-            let mut stamps = vec![0u64; self.n as usize];
             self.g.dev.get_query_pool_results(
-                self.stamps,
+                pool,
                 0,
                 &mut stamps,
                 vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT,
             )?;
-            let mask = u64::MAX >> (64 - self.g.bits);
-            Ok(stamps
-                .windows(2)
-                .map(|t| (t[1].wrapping_sub(t[0]) & mask) as f64 * self.g.timestamp_ns / 1.0e6)
-                .collect())
         }
+        let mask = u64::MAX >> (64 - self.g.bits);
+        Ok(stamps
+            .windows(2)
+            .map(|t| (t[1].wrapping_sub(t[0]) & mask) as f64 * self.g.timestamp_ns / 1.0e6)
+            .collect())
     }
     pub fn barrier(
         &self,

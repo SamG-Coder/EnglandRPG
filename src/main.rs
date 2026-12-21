@@ -1,5 +1,6 @@
 mod accel;
 mod bread;
+mod clock;
 mod combat;
 mod combined;
 mod dlss;
@@ -53,6 +54,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
+  --passes           also time each GPU pass and CPU section of a timing replay or --bench
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
@@ -130,6 +132,7 @@ struct Options {
     smoke_village: Option<PathBuf>,
     smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
+    passes: bool,
     check_generation: Option<u32>,
     settings: Settings,
     upscaler: Option<upscaler::Upscaler>,
@@ -175,6 +178,7 @@ impl Options {
             smoke_village: None,
             smoke_menu: None,
             review_live: None,
+            passes: false,
             check_generation: None,
             upscaler: None,
             nvidia: nvidia::Overrides::default(),
@@ -374,6 +378,7 @@ impl Options {
                     ensure!(s.review_live.is_none(), "repeated --review-live");
                     s.review_live = Some(next()?.parse()?);
                 }
+                "--passes" => s.passes = true,
                 "--check-generation" => {
                     ensure!(s.check_generation.is_none(), "repeated --check-generation");
                     s.check_generation = Some(next()?.parse()?);
@@ -472,6 +477,10 @@ impl Options {
                             && s.third_person
                             && s.sequence.record == replay::Record::Movie))),
             "use --sequence with route settings"
+        );
+        ensure!(
+            !s.passes || (sequence && s.sequence.record == replay::Record::Timing),
+            "--passes splits a timing replay"
         );
         ensure!(
             s.output.is_none() || !s.settings.temporal,

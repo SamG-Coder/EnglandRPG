@@ -12,6 +12,7 @@ mod mesh_inputs;
 mod opacity;
 
 use crate::{
+    clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part},
     scene::{Scene, Vertex},
@@ -741,17 +742,21 @@ impl World {
             // Disjoint ranges share the position history and the barrier. Only
             // refit the actor whose palette advanced, including the last fall.
             let mut changed = 0u64;
+            q.probe("tree sway");
+            clock::lap("instances");
             for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
                 if s.dirty(f) && s.advance(cmd, f, frame.weather)? {
                     changed |= 1 << i;
                 }
             }
+            clock::lap("cloth");
             q.barrier(
                 COMPUTE,
                 BUILD | COMPUTE,
                 Access::SHADER_WRITE,
                 Access::SHADER_READ,
             );
+            q.probe("skinning");
             if wind || changed != 0 {
                 for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
                     if (wind && *kind == Kind::Foliage)
@@ -763,11 +768,14 @@ impl World {
                 }
                 moved = true;
             }
+            q.probe("body structures");
         }
         if moved || sway {
             Self::record_top(q, cmd, &self.top, &self.scratch, mode);
             self.updates[1] += 1;
+            q.probe("scene structure");
         }
+        clock::lap("structures");
         Ok(())
     }
 }
