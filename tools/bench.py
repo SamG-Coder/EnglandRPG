@@ -99,6 +99,16 @@ class Set:
     def pool(self, name):
         return [v for r in self.plain for v in getattr(r, name)]
 
+    def steady(self, name):
+        """The middle run of each frame. Every run draws the same frames."""
+        runs = zip(*(getattr(r, name) for r in self.plain), strict=True)
+        return [rank(same, 50) for same in runs]
+
+    def disturbed(self):
+        """Share of frames a tenth slower than the same frame in its quickest run."""
+        runs = zip(*(r.frame for r in self.plain), strict=True)
+        return mean([v > 1.1 * min(same) for same in runs for v in same])
+
     def section(self, name):
         return mean([v for r in self.plain for v in r.cpu.get(name, [0.0])])
 
@@ -164,14 +174,15 @@ def table(folder):
         each = [rank(r.frame, 95) for r in s.plain]
         p95 = rank(frame, 95)
         rows.append([CASES[case], build, *(f"{rank(frame, p):.2f}" for p in (50, 95, 99)),
-                     f"{min(each):.2f} to {max(each):.2f}", f"{1000 / p95:.0f}",
+                     f"{min(each):.2f} to {max(each):.2f}", f"{rank(s.steady('frame'), 95):.2f}",
+                     f"{s.disturbed():.1%}", f"{1000 / p95:.0f}",
                      f"{rank(gpu, 50):.2f}", f"{rank(gpu, 95):.2f}",
                      f"{rank(host, 50):.2f}", f"{rank(host, 95):.2f}", f"{mean(s.pool('late')):.2f}",
                      f"{max(r.card for r in s.plain) / 2**30:.2f}",
                      "yes" if p95 <= BUDGET else "no"])  # fmt: skip
-    out.append(grid(["Case", "Build", "Frame p50", "p95", "p99", "p95 by run", "Frames/s at p95",
-                     "GPU p50", "GPU p95", "CPU p50", "CPU p95", "Late wake", "Card GiB",
-                     "60 at p95"], rows))  # fmt: skip
+    out.append(grid(["Case", "Build", "Frame p50", "p95", "p99", "p95 by run", "Steady p95",
+                     "Disturbed", "Frames/s at p95", "GPU p50", "GPU p95", "CPU p50", "CPU p95",
+                     "Late wake", "Card GiB", "60 at p95"], rows))  # fmt: skip
     for title, pick in (("GPU pass, mean", lambda s: s.split and s.split.passes),
                         ("CPU section, mean", lambda s: s.plain[0].cpu)):  # fmt: skip
         names = {}
