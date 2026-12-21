@@ -45,6 +45,8 @@ $env:ENGLANDRPG_COMBAT_GUIDES = '1'
 python tools/combat/guides.py $dir $pair[1] $pair[3] --label Showroom
 ~~~
 
+[replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line.
+
 [guides.py](guides.py) uses Python, NumPy, Pillow and OpenCV. Inspect `zones.png` and `analysis.json` with the actual colour frames. The depth, reprojected motion and pose trails help locate suspect regions. Check the native frames before interpreting a visible-skin sample near a collar or cuff. Use `--village --third-person` in place of `--showroom` for the settlement. `ENGLANDRPG_COMBAT_SETTLE=1` extends capture to nine seconds. Timings with validation or readbacks do not measure live frame rate.
 
 In the [configured build shell](../../docs/running.md#first-build), use the same manifests and a recorded full-grip run to enable the local tests.

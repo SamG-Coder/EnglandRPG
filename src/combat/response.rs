@@ -86,11 +86,16 @@ mod tests {
             joint: 2,
             point: Vec3::ZERO,
             rest: Vec3::ZERO,
+            entry: Vec3::ZERO,
             along: 0.5,
             velocity: Vec3::Y,
             fraction: 0.4,
             energy: power,
             layers,
+            spine: Vec3::Z,
+            inward: Vec3::Y,
+            depth: 0.,
+            through: Default::default(),
         }
     }
     #[test]

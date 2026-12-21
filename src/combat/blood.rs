@@ -82,7 +82,7 @@ impl Effects {
             .reject_from_normalized(spine)
             .normalize_or(-forward);
         let down = Vec3::NEG_Z.reject_from_normalized(normal);
-        let length = 0.022 + hit.energy * 0.054;
+        let length = 0.5 * hit.opening();
         let width = 0.009 + hit.loss() * 0.032;
         self.charts.add(
             1 + target,

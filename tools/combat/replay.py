@@ -1,0 +1,68 @@
+"""Run the repeatable six-second fight from any build, in a hidden window.
+
+    python tools/combat/replay.py EXECUTABLE NEW_FOLDER [--village] [--neural]
+
+The five swings are the ones in src/viewer/combat_review.rs. Selected frames,
+combat.json and any requested poses or guides land in the new folder.
+"""
+
+import argparse
+import os
+import subprocess
+from pathlib import Path
+
+PEOPLE = Path("out/people")
+
+
+def command(args):
+    holding = Path("out/holding")
+    if args.village:
+        line = [holding / "village.json", "--plantings", holding / "village.plants.json",
+                "--view", "--animate", "--leaf-normals", "surface", "--micromap", "auto",
+                "--coverage", 4, "--exposure", 0.95]  # fmt: skip
+    else:
+        line = ["fixtures/arms/showroom.json", "--view", "--exposure", 0.64]
+    line = [args.executable.resolve(), *line, "--third-person", "--depth", 8, "--nee", 2,
+            "--bounce-nee", 1, "--filmic", "--resident", args.resident, "--opponent", args.opponent,
+            "--width", args.width, "--height", args.height, "--dlss", "quality",
+            "--dlss-model", "m", "--ray-reconstruction", "off",
+            "--dlss-nr", "on" if args.neural else "off", "--mute",
+            "--smoke-village", args.folder.resolve()]  # fmt: skip
+    if args.neural:
+        line += ["--nr-style", 0, "--nr-intensity", 50]
+    if args.validate:
+        line.append("--validate")
+    return [str(v) for v in line + args.extra]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("executable", type=Path)
+    p.add_argument("folder", type=Path)
+    p.add_argument("--project", type=Path, default=Path("."), help="checkout with the prepared out")
+    p.add_argument("--resident", type=Path, default=PEOPLE / "duel-player/resident.json")
+    p.add_argument("--opponent", type=Path, default=PEOPLE / "second/resident.json")
+    p.add_argument("--village", action="store_true", help="fight outdoors, not in the showroom")
+    p.add_argument("--neural", action="store_true", help="add Neural Rendering at 50%%")
+    p.add_argument("--poses", action="store_true", help="also write poses.ndjson")
+    p.add_argument("--guides", action="store_true", help="also write trace guides, about 1 GB")
+    p.add_argument("--settle", action="store_true", help="three more seconds after the last swing")
+    p.add_argument("--validate", action="store_true", help="Vulkan validation. Never time this")
+    p.add_argument("--width", type=int, default=2560)
+    p.add_argument("--height", type=int, default=1440)
+    p.add_argument("extra", nargs="*", help="further engine options after --")
+    args = p.parse_args()
+    if args.folder.exists():
+        p.error(f"choose a new folder. {args.folder} already exists")
+    env = dict(os.environ)
+    for name in ("POSES", "GUIDES", "SETTLE"):
+        env.pop(f"ENGLANDRPG_COMBAT_{name}", None)
+        if getattr(args, name.lower()):
+            env[f"ENGLANDRPG_COMBAT_{name}"] = "1"
+    args.folder.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(command(args), cwd=args.project, env=env, check=True)
+    print(args.folder.resolve())
+
+
+if __name__ == "__main__":
+    main()

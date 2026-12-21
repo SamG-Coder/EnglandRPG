@@ -1,7 +1,7 @@
 //! A fitted 8 mm contact field. Skin and garments are the only entry
 //! surfaces. Interior layers can influence an existing crossing but can
 //! never cause an injury by themselves or become visible in the renderer.
-use super::Blade;
+use super::{Blade, wound::Depths};
 use crate::people::{Frame, JOINTS, Region, Walk, weights};
 use anyhow::{Context, Result, ensure};
 use glam::Vec3;
@@ -12,12 +12,12 @@ const STEP: f32 = 0.008;
 const SIZE: [usize; 3] = [128, 80, 256];
 const COUNT: usize = SIZE[0] * SIZE[1] * SIZE[2];
 const ORIGIN: Vec3 = Vec3::new(-64., -40., -6.);
-const SKIN: u8 = 1;
-const CLOTH: u8 = 2;
-const BONE: u8 = 4;
-const MUSCLE: u8 = 8;
-const ORGANS: u8 = 16;
-const VESSELS: u8 = 32;
+pub(super) const SKIN: u8 = 1;
+pub(super) const CLOTH: u8 = 2;
+pub(super) const BONE: u8 = 4;
+pub(super) const MUSCLE: u8 = 8;
+pub(super) const ORGANS: u8 = 16;
+pub(super) const VESSELS: u8 = 32;
 const ALL: u8 = SKIN | CLOTH | BONE | MUSCLE | ORGANS | VESSELS;
 
 #[derive(Debug, Clone, Copy)]
@@ -26,11 +26,19 @@ pub(super) struct Hit {
     pub point: Vec3,
     /// Bind-space anchor for deformation-stable transfer to the surface.
     pub rest: Vec3,
+    /// Bind-space point on the skin itself, under any clothing.
+    pub entry: Vec3,
     pub along: f32,
     pub velocity: Vec3,
     pub fraction: f32,
     pub energy: f32,
     pub layers: u8,
+    /// Bind-space blade axis and edge travel, both unit length.
+    pub spine: Vec3,
+    pub inward: Vec3,
+    /// Metres below the skin, in total and by tissue.
+    pub depth: f32,
+    pub through: Depths,
 }
 
 impl Hit {
@@ -42,6 +50,11 @@ impl Hit {
     }
     pub fn hard_stop(self) -> bool {
         self.layers & BONE != 0
+    }
+
+    /// Metres of skin parted along the blade.
+    pub fn opening(self) -> f32 {
+        2. * (0.022 + 0.054 * self.energy)
     }
 
     /// Unitless tuning for the simulation, independent of page density.
@@ -269,6 +282,7 @@ impl Anatomy {
                                 joint,
                                 fraction,
                                 rest: p,
+                                entry: p,
                                 along,
                                 layers,
                                 point: old
@@ -276,6 +290,10 @@ impl Anatomy {
                                     .lerp(new.transform_point3(p), fraction),
                                 velocity: new.transform_vector3(speed),
                                 energy: power.clamp(0., 1.18) * effort,
+                                spine: delta.normalize_or(Vec3::Z),
+                                inward: speed.normalize_or_zero(),
+                                depth: 0.,
+                                through: Depths::default(),
                             };
                             if layers & SKIN == 0 {
                                 if brushed.is_none_or(|h| fraction < h.fraction) {
@@ -334,8 +352,10 @@ impl Anatomy {
             if hit.hard_stop() {
                 break;
             }
-            let q = p + step * i as f32;
-            hit.layers |= self.layer(q, hit.joint);
+            let layers = self.layer(p + step * i as f32, hit.joint);
+            hit.layers |= layers;
+            hit.depth += STEP * 0.5;
+            hit.through.add(layers, STEP * 0.5);
         }
     }
 }

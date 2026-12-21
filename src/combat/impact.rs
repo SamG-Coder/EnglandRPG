@@ -1,6 +1,11 @@
 //! Resolve the earliest crossing in each continuous interval. An owner
 //! loses all immunity to the falling weapon when the grip opens.
-use super::{Blade, Duel, Footing, Frame, Sample, anatomy::Hit, clash};
+use super::{
+    Blade, Duel, Footing, Frame, Sample,
+    anatomy::Hit,
+    clash,
+    wound::{self, Wound},
+};
 use serde_json::json;
 
 #[derive(Clone, Copy)]
@@ -140,8 +145,24 @@ impl Duel {
             &self.fighters[target].anatomy,
             self.fighters[owner].sword.transform(),
         );
+        let time = self.elapsed - (1. - hit.fraction) * dt;
         let f = &mut self.fighters[target];
         f.response.hit(hit);
+        if hit.cuts() {
+            wound::keep(
+                &mut f.wounds,
+                Wound {
+                    joint: hit.joint,
+                    entry: hit.entry,
+                    along: hit.spine,
+                    inward: hit.inward,
+                    length: hit.opening(),
+                    depth: hit.depth,
+                    through: hit.through,
+                    time,
+                },
+            );
+        }
         f.support.knock(hit.velocity * super::sword::MASS);
         f.stroke
             .interrupt(samples[target].pose, f.response.stagger + 0.10);
@@ -159,7 +180,7 @@ impl Duel {
                 if hit.hard_stop() { 0.40 } else { 0.28 },
             );
         }
-        self.record(json!({"time":self.elapsed-(1.-hit.fraction)*dt, "kind":"contact", "by":owner,"target":target,
+        self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
             "loose":loose,"cut":hit.cuts(),"point":hit.point.to_array(),"velocity":hit.velocity.to_array(),"blade_fraction":hit.along,
             "energy":hit.energy,"layers":hit.layers,"joint":hit.joint}));
         self.cue = (

@@ -15,6 +15,7 @@ mod support;
 mod sword;
 #[cfg(test)]
 mod tests;
+mod wound;
 use sword::Sword;
 
 use crate::{
@@ -81,6 +82,8 @@ struct Fighter {
     muscles: arm::Arm,
     last: Option<Frame>,
     fall: Option<Fall>,
+    /// Cuts through skin, oldest first. Appearance and bleeding read these.
+    wounds: Vec<wound::Wound>,
     contacts: u32,
     separated: [f32; 2],
     parries: u32,
@@ -104,6 +107,7 @@ impl Fighter {
             muscles: arm::Arm::new(1.),
             last: None,
             fall: None,
+            wounds: Vec::with_capacity(wound::WOUNDS),
             contacts: 0,
             separated: [1.; 2],
             parries: 0,
@@ -119,6 +123,7 @@ impl Fighter {
         self.support = Default::default();
         self.last = None;
         self.fall = None;
+        self.wounds.clear();
         self.muscles = arm::Arm::new(self.grip);
         self.contacts = 0;
         self.separated = [1.; 2];
@@ -453,7 +458,8 @@ impl Duel {
         "actors":self.fighters.each_ref().map(|f| serde_json::json!({
             "support":f.support.gauge,"grip":f.sword.gauge,"state": format!("{:?}", f.response.state), "loss":f.response.lost,
             "shock":f.response.shock, "wounds": f.response.wounds, "rate": f.response.flow,
-            "parries": f.parries, "swings": f.swings, "contacts": f.contacts
+            "parries": f.parries, "swings": f.swings, "contacts": f.contacts,
+            "cuts": f.wounds.iter().map(wound::Wound::report).collect::<Vec<_>>()
         }))})
     }
 }
