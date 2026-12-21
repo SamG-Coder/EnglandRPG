@@ -8,6 +8,8 @@ mod fall;
 pub(crate) use fall::{Fall, Ground, Wall};
 mod gaze;
 mod locomotion;
+mod record;
+pub use record::Recorded;
 mod skeleton;
 mod stance;
 mod stride;

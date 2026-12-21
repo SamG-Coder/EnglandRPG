@@ -83,6 +83,9 @@ pub struct Step {
     pub fire_power: Option<f32>,
     #[serde(default)]
     pub cut: bool,
+    /// Recorded poses in place of the authored walk, one for each resident.
+    #[serde(default, skip_serializing)]
+    pub actors: Option<Vec<crate::people::Recorded>>,
 }
 
 impl Step {
@@ -98,6 +101,7 @@ impl Step {
             prop: None,
             fire_power: None,
             cut: false,
+            actors: None,
         }
     }
     pub fn extract<P: AsRef<[crate::motion::Part]>>(
@@ -105,7 +109,14 @@ impl Step {
         scene: &crate::motion::Rig<P>,
         override_camera: Option<Camera>,
     ) -> Result<crate::motion::Pose> {
-        let mut pose = scene.pose_with_prop(self.time, self.prop.unwrap_or_default())?;
+        let prop = self.prop.unwrap_or_default();
+        let mut pose = if let Some(actors) = &self.actors {
+            let frames = actors.iter().map(|a| a.frame()).collect::<Result<_>>()?;
+            let camera = scene.camera_at(self.time.camera)?;
+            scene.compose(self.time, prop, self.time.wind, camera, Some(frames))?
+        } else {
+            scene.pose_with_prop(self.time, prop)?
+        };
         if let Some(weather) = self.weather {
             pose.weather = weather.sample(self.time.wind, true);
         }

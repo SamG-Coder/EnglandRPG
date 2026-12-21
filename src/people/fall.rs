@@ -7,6 +7,8 @@ mod contact;
 mod dynamics;
 mod limits;
 mod pose;
+#[cfg(test)]
+mod review;
 mod score;
 #[cfg(test)]
 mod tests;
