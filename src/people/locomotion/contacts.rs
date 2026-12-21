@@ -1,0 +1,372 @@
+//! Each support stores a world-space patch of ground. Only the lifted shoe
+//! is retargeted, so planted feet stay fixed as the body turns.
+use super::{PI, Quat, Rigid, Vec2, Vec3, gain, ramp, side, wrap};
+use crate::people::stride::Sole;
+use std::f32::consts::TAU;
+
+#[derive(Clone, Copy)]
+struct Patch {
+    centre: Vec3,
+    rotation: Quat,
+    yaw: f32,
+}
+
+impl Patch {
+    fn at(xy: Vec2, yaw: f32, ground: &impl Fn(Vec2) -> f32) -> Self {
+        let x = Vec2::from_angle(yaw);
+        let y = x.perp();
+        // Sample both sides at the heel and ball, in metres. The centre
+        // follows the sole plane rather than copying a single noisy height.
+        let sample = |dx, dy| ground(xy + dx * x + dy * y);
+        let a = sample(-0.04, 0.04);
+        let b = sample(0.04, 0.04);
+        let c = sample(-0.04, -0.16);
+        let d = sample(0.04, -0.16);
+        let dx = ((b + d - a - c) / 0.16).clamp(-0.28, 0.28);
+        let dy = ((a + b - c - d) / 0.40).clamp(-0.35, 0.35);
+        let normal = Vec3::new(-dx, -dy, 1.).normalize();
+        let rotation = Quat::from_rotation_z(yaw) * Quat::from_rotation_arc(Vec3::Z, normal);
+        let crown = rotation * Vec3::new(0., -0.145, 0.);
+        let mut height = ground(xy + crown.truncate()) - crown.z;
+        for (width, length, rise) in [
+            (0.041, 0.055, 0.),
+            (0.061, -0.081, 0.001),
+            (0.049, -0.158, 0.),
+            (0.034, -0.19, 0.),
+            (0.022, -0.217, 0.006),
+        ] {
+            for lateral in [-width, width] {
+                let p = rotation * Vec3::new(lateral, length, rise);
+                height = height.max(ground(xy + p.truncate()) - p.z);
+            }
+        }
+        Self {
+            centre: xy.extend(height),
+            rotation,
+            yaw,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Swing {
+    from: Vec3,
+    origin: Vec2,
+    bearing: f32,
+    progress: f32,
+    beats: f32,
+    lift: f32,
+    release: f32,
+    stride: bool,
+}
+
+pub(super) struct Foot {
+    i: usize,
+    pad: Patch,
+    swing: Option<Swing>,
+    age: f32,
+    roll: f32,
+    toe: f32,
+    strike: f32,
+}
+
+fn stance(i: usize, centre: Vec2, yaw: f32) -> Vec2 {
+    centre + Vec2::from_angle(yaw) * (side(i) * 0.087)
+}
+
+/// Keep room between the insides of the boots when a trailing foot is
+/// still facing across a turn. The toe reaches further than the heel.
+fn lane(side: f32, bearing: f32) -> f32 {
+    let s = side * bearing.sin();
+    0.075 + (-0.169 * s).max(0.067 * s)
+}
+
+impl Foot {
+    pub(super) fn planted(i: usize, centre: Vec2, yaw: f32, ground: &impl Fn(Vec2) -> f32) -> Self {
+        Self {
+            i,
+            pad: Patch::at(stance(i, centre, yaw), yaw, ground),
+            swing: None,
+            age: 1.,
+            roll: 0.,
+            toe: 0.,
+            strike: 0.,
+        }
+    }
+
+    /// World to pelvis-relative coordinates. The heel accepts the first
+    /// load, the toe stays planted as the heel rises for push-off.
+    pub(super) fn local(&self, root: Vec3, inverse: Quat, sole: f32) -> Sole {
+        let x = side(self.i) * 0.087;
+        let rotation = inverse * self.pad.rotation;
+        let offset = inverse * (self.pad.centre - root) - rotation * Vec3::new(x, 0., sole);
+        let base = Rigid { rotation, offset };
+        // Hinge inside the ball of the foot. Toe counter-rotation about
+        // the same joint keeps the sole still without crushing the upper.
+        let ball = Vec3::new(x, -0.135, sole + 0.036);
+        let heel = Vec3::new(x, 0.069, sole);
+        let pivot = if self.roll < 0. { heel } else { ball };
+        let foot = base.child(pivot, Quat::from_rotation_x(self.roll));
+        let toe = foot.child(ball, Quat::from_rotation_x(-self.toe));
+        Sole { foot, toe }
+    }
+
+    fn lift(&mut self, travel: &Travel, beats: f32, height: f32, stride: bool) {
+        self.swing = Some(Swing {
+            from: self.pad.centre,
+            origin: travel.local(self.pad.centre.truncate()),
+            bearing: wrap(self.pad.yaw - travel.yaw),
+            progress: 0.,
+            beats,
+            lift: height,
+            release: self.roll,
+            stride,
+        });
+    }
+
+    fn support(&mut self, travel: &Travel, pace: &Pace, dt: f32, settle: bool) {
+        let i = self.i;
+        let phase = (pace.phase + i as f32) % 2.;
+        self.age += dt;
+        let local = travel.local(self.pad.centre.truncate());
+        let bearing = wrap(self.pad.yaw - travel.yaw);
+        let crossed = local.x * side(i) < -0.022 || local.x.abs() > 0.236;
+        let behind = local.y > 0.472 + 0.032 * pace.run || local.y < -0.331;
+        let pivot = bearing.abs() > 0.78;
+        let recover = pace.moving && (crossed || behind || pivot);
+        let lift = pace.moving && phase >= travel.support && phase < 1.985 && self.age >= 0.09;
+        let trailing = pace.moving && local.y > 0.;
+        let push = if trailing {
+            ramp(travel.support - 0.385, travel.support - 0.028, phase)
+                * (0.54 + 0.32 * pace.run)
+                * pace.amount
+        } else if !pace.moving && local.y > 0.25 {
+            self.roll.max(0.)
+        } else {
+            0.
+        };
+
+        let strike = self.strike * (1. - ramp(0., 0.11 - 0.054 * pace.run, self.age));
+        let change = dt * (8. + 6. * pace.run);
+        self.roll += (strike + push - self.roll).clamp(-change, change);
+        self.toe = self.roll.max(0.);
+        if lift || recover {
+            self.lift(travel, (2. - phase).max(0.26), travel.lift, true);
+        } else if settle {
+            // A quiet shift of stance carries little weight. Keep the toe
+            // close to the ground when drawing the boot back under the hip.
+            self.lift(travel, pace.rate * 0.20, 0.024, false);
+        }
+    }
+
+    fn swing(
+        &mut self,
+        dt: f32,
+        pace: &Pace,
+        travel: &Travel,
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> bool {
+        let swing = self.swing.as_mut().unwrap();
+        // Do not stretch the last swing over a complete slow stride as
+        // the root brakes. A boot already in the air still needs to land.
+        let beat = pace.rate * dt / swing.beats;
+        swing.progress += if pace.moving {
+            beat
+        } else {
+            beat.max(dt / 0.22)
+        };
+        swing.stride |= pace.moving;
+        // Snap the final fraction of a millisecond. A rounding remainder
+        // must not drag a heel forward for another whole contact tick.
+        let t = if swing.progress >= 0.9995 {
+            1.
+        } else {
+            swing.progress
+        };
+        let transfer = ramp(0., 1., t);
+        let s = side(self.i);
+        // Place the heel in the moving frame, so braking shortens the
+        // stride. The drift term eases the foot to rest at contact.
+        let velocity = travel.velocity;
+        let lead = (velocity.y * 0.415 / pace.rate).clamp(-0.29 + 0.025 * pace.run, 0.18)
+            / (1. + 0.5 * velocity.x.abs());
+        let width = 0.087 - 0.006 * pace.amount
+            + 0.012 * pace.run
+            + velocity.x.abs().min(1.5) * 0.038
+            + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
+        let goal = Vec2::new(s * width, lead);
+        let drift = (transfer - t) * (1. - 3.25 * t * (1. - t));
+        let drift = drift * (1. - 0.65 * pace.run * (1. - ramp(0.79, 1., t)));
+        let carry = velocity * (swing.beats / pace.rate);
+        let mut xy = swing.origin.lerp(goal, transfer) + drift * carry;
+        let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
+            + (0.74 * velocity.x).clamp(-0.72, 0.72) * transfer;
+        // Widen around the planted toe before crossing the other leg.
+        let base = lane(s, bearing);
+        let start = (s * swing.origin.x).min(base);
+        let minimum =
+            (start + (base - start) * ramp(0., 0.27, t) + travel.encroachment[1 - self.i])
+                .min(0.24);
+        let previous = s * travel.local(self.pad.centre.truncate()).x;
+        let lateral = (s * xy.x).clamp(minimum, 0.25);
+        let change = dt * 4.2;
+        xy.x = s * lateral.clamp(previous - change, previous + change);
+        xy.y = xy.y.clamp(-0.36, 0.54);
+        let arch = (PI * t).sin().powi(2);
+        let heading = travel.yaw + bearing;
+        // A wall can stop the body in one tick. Limit shoe speed as well.
+        let last = self.pad.centre.truncate();
+        let reach = dt * (5.2 + 4.3 * pace.run);
+        let target = last + (travel.world(xy) - last).clamp_length_max(reach);
+        self.pad = Patch::at(target, heading, ground);
+
+        self.strike = -(0.17 - 0.088 * pace.run) * pace.amount;
+        let flex = (0.14 + 0.29 * pace.run) * (TAU * t).sin() * arch;
+        self.roll = swing.release + (self.strike - swing.release) * transfer + flex;
+        self.toe = swing.release.max(0.) * (1. - ramp(0., 0.49, t));
+        // Keep the curved tip above ground while the toe unrolls.
+        let toe_depth = (self.roll - self.toe).sin() * 0.082 - 0.005;
+        self.pad.centre.z += (swing.lift * arch).max(toe_depth);
+        if t < 1. {
+            return false;
+        }
+        let impact = swing.stride && swing.from.distance(self.pad.centre) > 0.10;
+        self.swing = None;
+        self.age = 0.;
+        impact
+    }
+}
+
+struct Travel {
+    centre: Vec2,
+    yaw: f32,
+    axis: Vec2,
+    velocity: Vec2,
+    /// Extra lateral room occupied by each planted boot during a turn.
+    encroachment: [f32; 2],
+    support: f32,
+    lift: f32,
+}
+
+impl Travel {
+    fn local(&self, p: Vec2) -> Vec2 {
+        let d = p - self.centre;
+        Vec2::new(self.axis.dot(d), self.axis.perp_dot(d))
+    }
+    fn world(&self, v: Vec2) -> Vec2 {
+        self.centre + self.axis.rotate(v)
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Pace {
+    /// Two beats per stride, one per footfall.
+    pub phase: f32,
+    pub amount: f32,
+    pub run: f32,
+    pub swing: f32,
+    /// Lower the centre of mass sooner when stepping downhill.
+    pub grade: f32,
+    pub shift: f32,
+    velocity: Vec2,
+    moving: bool,
+    rate: f32,
+}
+
+impl Pace {
+    fn track(
+        &mut self,
+        feet: &[Foot; 2],
+        centre: Vec2,
+        yaw: f32,
+        velocity: Vec2,
+        dt: f32,
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> Travel {
+        let speed = velocity.length();
+        let moving = speed > 0.01;
+        let effort = ramp(0., 1.48, speed).sqrt();
+        let run = ramp(2.0, 3.75, speed);
+        let direction = velocity.normalize_or_zero() * 0.32;
+        let slope = if moving {
+            ((ground(centre + direction) - ground(centre - direction)) / 0.64).clamp(-0.32, 0.32)
+        } else {
+            0.
+        };
+        let grade = slope.abs();
+        self.grade += (grade - 0.40 * slope - self.grade) * gain(dt, 20.);
+        let cadence = (1.55 + 0.53 * speed - 0.185 * (speed - 2.).max(0.)) * (1. + 0.68 * grade);
+        self.rate = if moving { cadence } else { self.rate.max(1.9) };
+        self.amount += (effort - self.amount) * gain(dt, 13.);
+        self.run += (run - self.run) * gain(dt, 12.);
+        self.velocity += (velocity - self.velocity) * gain(dt, 27.);
+        let across = Vec2::from_angle(yaw);
+        if moving && !self.moving {
+            let first = if across.dot(velocity) > 0.02 { 1. } else { 0. };
+            self.phase = (first + 1.47 + 0.055 * run) % 2.;
+            self.velocity = velocity;
+        }
+        self.moving = moving;
+        let step = self.rate * dt;
+        if moving {
+            self.phase = (self.phase + step) % 2.;
+        }
+        let angle = self.phase * PI;
+        self.swing += (self.amount * angle.cos() - self.swing) * gain(dt, 32.);
+        self.shift += (-self.amount * angle.sin() - self.shift) * gain(dt, 32.);
+        // During a walk there is a short double support. At a run, the
+        // supporting toe leaves before the opposite foot reaches the ground.
+        let support = ((0.749 - 0.435 * grade - 0.063 * self.run) * cadence / speed.max(0.2))
+            .clamp(0.578, 1.12);
+        let encroachment = feet.each_ref().map(|foot| {
+            if foot.swing.is_some() {
+                return 0.;
+            }
+            let sign = side(foot.i);
+            let lane = lane(sign, wrap(foot.pad.yaw - yaw));
+            let actual = sign * across.dot(foot.pad.centre.truncate() - centre);
+            (lane - actual).clamp(0., 0.132)
+        });
+        Travel {
+            centre,
+            yaw,
+            axis: across,
+            encroachment,
+            support,
+            lift: 0.032 + 0.037 * effort + 0.074 * self.run,
+            velocity: Vec2::new(across.dot(self.velocity), across.perp_dot(self.velocity)),
+        }
+    }
+
+    pub(super) fn advance(
+        &mut self,
+        feet: &mut [Foot; 2],
+        centre: Vec2,
+        yaw: f32,
+        velocity: Vec2,
+        dt: f32,
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> Option<usize> {
+        let travel = self.track(feet, centre, yaw, velocity, dt, ground);
+        // On stopping, bring only the more displaced foot home first.
+        let settling = if !self.moving && feet.iter().all(|f| f.swing.is_none()) {
+            let errors = feet.each_ref().map(|f| {
+                f.pad.centre.truncate().distance(stance(f.i, centre, yaw))
+                    + 0.1 * wrap(f.pad.yaw - yaw).abs()
+            });
+            let i = usize::from(errors[1] > errors[0]);
+            (errors[i] > 0.027).then_some(i)
+        } else {
+            None
+        };
+        let mut landing = None;
+        for f in feet {
+            if f.swing.is_none() {
+                f.support(&travel, self, dt, settling == Some(f.i));
+            } else if f.swing(dt, self, &travel, ground) {
+                landing = Some(f.i);
+            }
+        }
+        landing
+    }
+}

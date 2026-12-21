@@ -518,6 +518,10 @@ impl World {
             // Its two triangles must not occlude the directional sky.
             let visible = if s.site.is_some() && part.kind == Kind::Emitter {
                 0
+            } else if matches!(part.kind, Kind::Head | Kind::Skinned) {
+                // A footstep probe must reach the ground through the boot.
+                // All camera and light rays include this bit.
+                0x8000_0000
             } else {
                 0xff00_0000
             };

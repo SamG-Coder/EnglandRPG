@@ -32,6 +32,9 @@ impl Live {
         if o.smoke_menu.is_some() {
             return self.review_menu(o);
         }
+        if o.smoke_village.is_some() && self.player.is_some() {
+            return self.check_player(o);
+        }
         if o.smoke_village.is_some() {
             return self.check_village(o);
         }

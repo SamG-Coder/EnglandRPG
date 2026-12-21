@@ -21,6 +21,25 @@ python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/
 
 Choose a fresh output directory per fitting. Pass `-Side Left`, `-Side Right` or `-Side Back` to the viewer to start in profile or behind him. The default is the front. Use `-Neural` only with the optional local neural rendering runtime. Super Resolution uses DLSS Quality. Skin, hair, eyes and cloth have their own material settings in the existing neural layer menu. `-SmokeFrames 68` tests presentation in a hidden window with Vulkan validation enabled. Quit the viewer before removing a local fitting. The normal Village needs none of these files.
 
+## Play in third person
+
+After exporting the full exterior above with `--short-cover`, make a fresh walking fit with the shirt, hose and boots. The linen braies come with the base fit. The player launcher reads this directory on each launch.
+
+~~~powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/player --walk --wear hose boots shirt
+.\ThirdPerson.cmd
+~~~
+
+[Movement and camera controls](../../docs/running.md#third-person-walk) apply in the regular Village. Here `--walk` prepares the skeleton and clothing. At play time the controller places each foot on local terrain and drives the pose from the distance actually travelled. The contact event selects which boot to sample for sound. Orbiting and camera collision never move the wearer.
+
+To record a six-second walk, run, stop and turn through the live viewer, use a new output folder. Leave about 5 GiB free for the raw frames at 1440p.
+
+~~~powershell
+.\ThirdPerson.cmd --smoke-village out/people/player-review --record movie --validate
+~~~
+
+The review writes a 60 Hz path to `travel.json`, selected frames as PNGs, uncompressed RGBA frames to `preview.rgba` and the matching mix to `sound.wav`. Omit `--record movie` to skip the raw video. The subsequent viewpoint checks stay out of the recording. For a geometry check, set `PEOPLE_TRAVEL` to that JSON file and `PEOPLE_WALK` to the same player manifest before the [GPU fitting check](#walking-fit). Unset `PEOPLE_TRAVEL` to return to the authored inspection walk.
+
 ## What gets built
 
 - `exterior.py` reads HGE2 skin, eye, groom and opaque fitted cover draws. The converted exterior retains full evaluated guides as ray-visible tubes. The atlas carries base colour, tangent normals and roughness. The separate material ranges are retained in the manifest.

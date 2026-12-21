@@ -2,8 +2,10 @@
 //! sees the displaced triangles and normals, with the same history as skin.
 mod asset;
 mod constraints;
+mod live;
 #[cfg(test)]
 mod probe;
+mod support;
 #[cfg(test)]
 mod tests;
 
@@ -37,6 +39,8 @@ impl Correction {
 struct Air {
     velocity: Vec3,
     moisture: f32,
+    /// Length of this integration step measured in 120 Hz ticks.
+    ticks: f32,
 }
 
 struct Garment {
@@ -44,6 +48,7 @@ struct Garment {
     cells: Vec<[u16; 4]>,
     weights: Vec<Weights>,
     weave: Weave,
+    tailoring: Option<support::Tailoring>,
     positions: Vec<Vec3>,
     velocity: Vec<Vec3>,
     offsets: Vec<Vec3>,
@@ -93,7 +98,9 @@ impl Garment {
                 }
                 let lateral = (distance - gap * gap).max(0.).sqrt();
                 let fade = super::ramp(0.018, 0.029, lateral);
-                let space = (0.39 * (gap - node.clearance - 0.003)).max(0.0013);
+                // The remaining space also has to accommodate interpolation
+                // between nodes when the two patterns flex independently.
+                let space = (0.22 * (gap - node.clearance - 0.003)).max(0.0005);
                 limit = limit.min(space + (inner.travel - space) * fade);
             }
             inner.travel = limit;
@@ -107,7 +114,8 @@ impl Garment {
         let mut bind_normal = blank.clone();
         normals(&rest, &p.cells, &mut bind_normal);
         Self {
-            nodes: p.nodes.clone(),
+            nodes: support::fitted_nodes(p, walk),
+            tailoring: support::Tailoring::new(p, walk),
             cells: p.cells.clone(),
             weights: p
                 .nodes
@@ -140,20 +148,19 @@ impl Garment {
 
     fn integrate(&mut self, frame: &Frame, reset: bool, air: Air, corrections: &mut [Correction]) {
         let bones = frame.joints.map(Rigid::dual);
+        let support = self.tailoring.as_ref().map(|fit| fit.pose(frame));
+        let ticks = air.ticks;
+        let rate = ticks.recip();
         for i in 0..self.nodes.len() {
             let node = self.nodes[i];
             let skin = self.weights[i].resolve(&bones);
-            let mut target = skin.point(node.point) + frame.root;
-            if !self.orientation.is_empty() && node.point.z < 0.913 {
-                // A loose skirt slides along a moving thigh. Use the
-                // height of the pelvis as the hanging reference and
-                // preserve clearance along the local garment normal.
-                let hanging = frame.joints[super::skeleton::PELVIS].point(node.point) + frame.root;
-                let drop = (target.z - hanging.z) * super::ramp(0.896, 0.605, node.point.z);
-                target -= (skin.rotation * Vec3::Z) * (drop * 0.56);
-            }
             let outward = skin.rotation * node.outward;
-            let flow = target - self.goal[i];
+            let body = skin.point(node.point);
+            let target = support
+                .as_ref()
+                .map_or(body, |s| s.point(i, skin, node, body, outward))
+                + frame.root;
+            let flow = (target - self.goal[i]) * rate;
             let relative = self.positions[i] - self.goal[i];
             self.posed_normal[i] = skin.rotation * self.bind_normal[i];
             if let Some(orientation) = self.orientation.get_mut(i) {
@@ -170,9 +177,11 @@ impl Garment {
                     * (v - air.velocity * STEP).dot(outward)
                     * (0.023 / (1. + 0.65 * air.moisture));
                 let grip = 0.090 + 0.085 * air.moisture;
-                let lag = (v - flow) * (1. - grip) - drag - Vec3::Z * (9.81 * STEP * STEP);
+                let lag = (v - flow) * (1. - grip * ticks)
+                    - drag * ticks
+                    - Vec3::Z * (9.81 * STEP * STEP * ticks);
                 let spring = 0.032 + 0.085 * (1. - (node.travel / 0.024).min(1.));
-                (relative + lag) * (1. - spring)
+                (relative + lag * ticks) * (1. - spring * ticks * ticks)
             };
             self.normal[i] = outward;
         }
@@ -186,7 +195,7 @@ impl Garment {
             self.velocity[i] = if reset {
                 Vec3::ZERO
             } else {
-                (next - *point).clamp_length_max(5. * STEP)
+                ((next - *point) * rate).clamp_length_max(5. * STEP)
             };
             *point = next;
         }
@@ -246,6 +255,7 @@ pub(crate) struct Simulation {
     local_drift: Vec3,
     garments: Vec<Garment>,
     tick: Option<u32>,
+    previous: Option<Frame>,
     last: Vec<Correction>,
     next: Vec<Correction>,
     draw: Vec<Correction>,
@@ -260,6 +270,7 @@ impl Simulation {
             local_drift: rotation.conjugate() * Vec3::new(1., 0.33, 0.),
             garments: vec![],
             tick: None,
+            previous: None,
             last: vec![],
             next: vec![],
             draw: vec![],
@@ -298,9 +309,11 @@ impl Simulation {
     }
 
     pub fn sample(&mut self, now: f32, weather: Sample) -> &[Correction] {
+        self.previous = None;
         let air = Air {
             velocity: self.local_drift * weather.drift * 6.5,
             moisture: weather.wetness,
+            ticks: 1.,
         };
         let t = now * RATE;
         let end = t.floor() as u32 + 1;

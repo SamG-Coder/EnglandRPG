@@ -4,10 +4,12 @@ mod binding;
 pub(crate) mod cloth;
 mod digits;
 mod gaze;
+mod locomotion;
 mod skeleton;
 mod stride;
 
 pub(crate) use binding::{Region, Weights, weights};
+pub(crate) use locomotion::Locomotion;
 pub(crate) use skeleton::{Frame, JOINTS};
 pub(crate) use stride::Walk;
 

@@ -56,6 +56,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
+  --third-person     control the fitted resident in the live Village
+                     --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
@@ -92,6 +94,7 @@ struct Options {
     mesh_stream: Option<PathBuf>,
     plantings: Option<PathBuf>,
     resident: Option<PathBuf>,
+    third_person: bool,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
@@ -134,6 +137,7 @@ impl Options {
             mesh_stream: None,
             plantings: None,
             resident: None,
+            third_person: false,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
@@ -211,6 +215,7 @@ impl Options {
                     ensure!(s.resident.is_none(), "repeated --resident");
                     s.resident = Some(next()?.into());
                 }
+                "--third-person" => s.third_person = true,
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -439,7 +444,10 @@ impl Options {
             sequence
                 || (s.sequence.count.is_none()
                     && s.sequence.path.is_none()
-                    && s.sequence.record == replay::Record::Timing),
+                    && (s.sequence.record == replay::Record::Timing
+                        || (s.smoke_village.is_some()
+                            && s.third_person
+                            && s.sequence.record == replay::Record::Movie))),
             "use --sequence with route settings"
         );
         ensure!(
@@ -494,6 +502,18 @@ impl Options {
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
         );
+        if s.third_person {
+            ensure!(
+                live && s.resident.is_some()
+                    && s.camera.is_none()
+                    && !s.walk
+                    && !s.tour
+                    && !s.experiment
+                    && !s.smoke_pause,
+                "--third-person requires a live view and --resident with no camera route"
+            );
+            s.animate = true;
+        }
         ensure!(
             s.settings.temporal || s.settings.debug_view == 0,
             "display modes require temporal buffers"
@@ -847,6 +867,20 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn third_person_owns_the_live_camera_and_can_record_its_review() {
+        let parse = |s: &str| super::Options::parse(s.split_whitespace().map(str::to_owned));
+        let live = "v --view --resident man.json --third-person";
+        let o = parse(live).unwrap();
+        assert!(o.third_person && o.animate && !o.walk);
+        assert!(parse(&format!("{live} --smoke-village review --record movie")).is_ok());
+        assert!(parse(&format!("{live} --record movie")).is_err());
+        assert!(parse("v --view --third-person").is_err());
+        assert!(parse("v --sequence film --resident man.json --third-person").is_err());
+        assert!(parse(&format!("{live} --camera 0,0,1 0,1,1 60")).is_err());
+        assert!(parse(&format!("{live} --walk")).is_err());
+    }
+
     #[test]
     fn upscalers_only_affect_displayed_frames() {
         use super::upscaler::Upscaler;

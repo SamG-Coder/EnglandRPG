@@ -31,15 +31,20 @@ impl Recorder {
         if cut {
             self.gait = Gait::default();
         }
-        let step = self.gait.advance(
+        self.moving_frame(
+            field,
             Travel {
                 eye,
                 seconds: 1. / 60.,
                 grounded: true,
                 loaded: false,
+                timing: super::Timing::Distance,
             },
-            field,
-        );
+        )
+    }
+
+    pub fn moving_frame(&mut self, field: Field, motion: Travel) -> Result<Option<Footfall>> {
+        let step = self.gait.advance(motion, field);
         self.mixer.update(Update {
             field,
             step,

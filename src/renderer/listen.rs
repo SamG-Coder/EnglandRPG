@@ -2,6 +2,13 @@
 //! fence, so audio never submits extra work or waits for a GPU readback.
 use super::*;
 
+pub(super) fn soles(frame: Option<&crate::people::Frame>) -> [Vec4; 2] {
+    let Some(frame) = frame.filter(|f| f.facing.is_some()) else {
+        return [Vec4::ZERO; 2];
+    };
+    frame.foot_centres().map(|foot| foot.extend(1.))
+}
+
 pub(super) fn address(buffer: &Buffer) -> UVec4 {
     let ptr = buffer.address();
     UVec4::new(

@@ -30,12 +30,28 @@ pub(crate) const JOINTS: usize = EYE + 2;
 pub(crate) struct Frame {
     pub time: f32,
     pub root: Vec3,
+    /// Live poses own their world transform. Recorded walks are local to
+    /// the placement stored with the fitted actor.
+    pub facing: Option<Quat>,
     pub joints: [Rigid; JOINTS],
 }
 
 impl Frame {
+    /// Approximate ground probes at the left and right ankle. Live frames
+    /// include their world placement, as for the rendered body.
+    pub(crate) fn foot_centres(&self) -> [Vec3; 2] {
+        let base = self.placement(false);
+        [1, 0].map(|i| {
+            let ankle = Vec3::new(0.087 * side(i), 0.006, 0.);
+            base.transform_point3(self.joints[limb(i) + FOOT].point(ankle))
+        })
+    }
+
     pub fn placement(&self, head: bool) -> Mat4 {
-        let base = Mat4::from_translation(self.root);
+        let base = match self.facing {
+            Some(rotation) => Mat4::from_rotation_translation(rotation, self.root),
+            None => Mat4::from_translation(self.root),
+        };
         if head {
             base * self.joints[HEAD].matrix()
         } else {
@@ -44,16 +60,25 @@ impl Frame {
     }
 }
 
-struct Leg {
-    hip: Vec3,
-    knee: Vec3,
+pub(super) struct Leg {
+    pub(super) hip: Vec3,
+    pub(super) knee: Vec3,
     ankle: Vec3,
     a: f32,
     b: f32,
 }
 
 fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
-    let rotation = Quat::from_rotation_arc((end - start).normalize(), (to - from).normalize());
+    // Retain tiny rotations when a shin crosses its bind direction. Snapping
+    // that rotation to identity pulls the ankle off its planted pivot.
+    let bind = (end - start).normalize();
+    let posed = (to - from).normalize();
+    let scalar = 1. + bind.dot(posed);
+    let rotation = if scalar < 1e-5 {
+        Quat::from_rotation_arc(bind, posed)
+    } else {
+        Quat::from_vec4(bind.cross(posed).extend(scalar)).normalize()
+    };
     Rigid {
         rotation,
         offset: from - rotation * start,
@@ -61,7 +86,7 @@ fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
 }
 
 impl Leg {
-    fn new(sign: f32, h: f32) -> Self {
+    pub(super) fn new(sign: f32, h: f32) -> Self {
         let hip = Vec3::new(0.087 * sign, 0.004, 0.876 + 0.696 * h);
         let knee = Vec3::new(0.086 * sign, -0.015, 0.482 + 0.414 * h);
         let ankle = Vec3::new(0.087 * sign, 0.006, 0.069);
@@ -74,14 +99,14 @@ impl Leg {
         }
     }
     // Lower the centre of mass on long steps, leaving the target foot locked.
-    fn limit(&self, pelvis: Rigid, foot: Rigid) -> f32 {
+    pub(super) fn limit(&self, pelvis: Rigid, foot: Rigid) -> f32 {
         let d = foot.point(self.ankle) - pelvis.point(self.hip);
         d.z + ((self.a + self.b - 0.00068).powi(2) - d.truncate().length_squared())
             .max(0.)
             .sqrt()
     }
 
-    fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
+    pub(super) fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
         let hip = pelvis.point(self.hip);
         let ankle = leg[FOOT].point(self.ankle);
         let axis = (ankle - hip).normalize();
@@ -162,6 +187,16 @@ struct Support {
     contacts: [super::stride::Sole; 2],
 }
 
+/// Relative rotations. Both replay and live motion must use the same
+/// anatomical pivots and inverse fitting transform, right out to the nails.
+pub(super) struct Arm {
+    pub collar: Quat,
+    pub upper: Quat,
+    pub elbow: Quat,
+    pub wrist: Quat,
+    pub lag: f32,
+}
+
 impl Walk {
     pub(super) fn shoulder(&self, i: usize) -> Vec3 {
         Vec3::new(0.204 * side(i), 0.019, 1.409 + 0.956 * self.stature)
@@ -175,6 +210,29 @@ impl Walk {
             self.shoulder(i),
             pitch * Quat::from_rotation_y(side(i) * self.spread) * pitch.conjugate(),
         )
+    }
+
+    pub(super) fn pose_arm(&self, j: &mut [Rigid; JOINTS], i: usize, arm: Arm, time: f32) {
+        let h = self.stature;
+        let s = side(i);
+        let k = limb(i);
+        let elbow = Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h);
+        let wrist = Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h);
+        let clavicle = Vec3::new(0., 0., 1.362 + 0.92 * h);
+        j[k + CLAVICLE] = j[CHEST].child(clavicle, arm.collar);
+        j[k + ARM] = j[k + CLAVICLE].child(self.shoulder(i), arm.upper);
+        j[k + FOREARM] = j[k + ARM].child(elbow, arm.elbow);
+        j[k + HAND] = j[k + FOREARM].child(wrist, arm.wrist);
+        super::digits::pose(j, i, h, arm.lag, time);
+        if self.spread > 0. {
+            let bind = self.arm_bind(i);
+            for joint in &mut j[k + ARM..=k + HAND] {
+                *joint = joint.then(bind);
+            }
+            for joint in &mut j[finger(i, 0)..finger(i, 0) + 15] {
+                *joint = joint.then(bind);
+            }
+        }
     }
 
     fn support_frame(&self, time: f32) -> Support {
@@ -253,36 +311,20 @@ impl Walk {
         for i in 0..2 {
             let s = side(i);
             let cycle = s * (phase - 0.16).cos() * amount;
-            let shoulder = self.shoulder(i);
-            let elbow = Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h);
-            let wrist = Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h);
-            let k = limb(i);
-            j[k + CLAVICLE] = j[CHEST].child(axial(1.362 + 0.92 * h), yaw(-0.018 * swing));
-            j[k + ARM] = j[k + CLAVICLE].child(
-                shoulder,
-                pitch(0.263 * cycle + 0.061 * amount)
+            let arm = Arm {
+                collar: yaw(-0.018 * swing),
+                upper: pitch(0.263 * cycle + 0.061 * amount)
                     * roll(-s * (0.024 + self.spread + 0.025 * amount)),
-            );
-            j[k + FOREARM] = j[k + ARM].child(elbow, pitch(0.114 * cycle - 0.175 * amount));
-            j[k + HAND] = j[k + FOREARM].child(
-                wrist,
-                pitch(-0.082 * cycle + 0.047 * s * shift) * yaw(0.034 * s * amount),
-            );
-            let lag = s * (phase - 0.51).cos() * amount;
-            super::digits::pose(&mut j, i, h, lag, time);
-            if self.spread > 0. {
-                let bind = self.arm_bind(i);
-                for joint in &mut j[k + ARM..=k + HAND] {
-                    *joint = joint.then(bind);
-                }
-                for joint in &mut j[finger(i, 0)..finger(i, 0) + 15] {
-                    *joint = joint.then(bind);
-                }
-            }
+                elbow: pitch(0.114 * cycle - 0.175 * amount),
+                wrist: pitch(-0.082 * cycle + 0.047 * s * shift) * yaw(0.034 * s * amount),
+                lag: s * (phase - 0.51).cos() * amount,
+            };
+            self.pose_arm(&mut j, i, arm, time);
         }
         Frame {
             time,
             root,
+            facing: None,
             joints: j,
         }
     }

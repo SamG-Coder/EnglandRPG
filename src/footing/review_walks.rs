@@ -279,6 +279,9 @@ fn author_village_replays() {
     )
     .unwrap();
     let floor = Footing::new(&scene).unwrap();
+    let output = env::var_os("ENGLANDRPG_ROUTES")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
     let mut takes = std::collections::BTreeMap::new();
     for w in WALKS {
         let steps = renderable_steps(&w, &floor);
@@ -290,8 +293,8 @@ fn author_village_replays() {
         for s in &steps {
             s.extract(&scene.rig(), None).unwrap();
         }
-        if let Some(dir) = env::var_os("ENGLANDRPG_ROUTES").map(PathBuf::from) {
-            fs::create_dir_all(&dir).unwrap();
+        if let Some(dir) = &output {
+            fs::create_dir_all(dir).unwrap();
             let path = dir.join(format!("{}.json", w.name));
             let file = fs::File::create_new(path).unwrap();
             serde_json::to_writer(std::io::BufWriter::new(file), &steps).unwrap();
@@ -329,7 +332,7 @@ fn author_village_replays() {
     }
     assert_eq!(review.len(), 3600);
     assert_eq!(review.iter().filter(|s| s.cut).count(), 4);
-    if let Some(dir) = env::var_os("ENGLANDRPG_ROUTES").map(PathBuf::from) {
+    if let Some(dir) = &output {
         let file = fs::File::create_new(dir.join("village.json")).unwrap();
         serde_json::to_writer(std::io::BufWriter::new(file), &review).unwrap();
     }

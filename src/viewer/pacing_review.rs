@@ -220,6 +220,11 @@ impl Live {
             }
             _ => {}
         }
+        // Exercise sustained animation and walking collision after the same
+        // resize/restore sequence as the first-person presentation test.
+        if self.player.is_some() && self.frames >= WARMUP as u32 {
+            super::player_review::steer(&mut self.input, self.frames - WARMUP as u32);
+        }
         Ok(self.frames == target)
     }
 }

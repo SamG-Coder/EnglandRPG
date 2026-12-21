@@ -1,0 +1,265 @@
+//! Optional player camera collision. Build while the scene still owns its
+//! CPU meshes. Keep compact solid columns and detailed footing after the
+//! renderer releases its triangle buffers.
+
+mod solid;
+mod support;
+#[cfg(test)]
+mod tests;
+
+use super::{CLEARANCE, Floor, Footing, Kind, Rect, Scene};
+use crate::nvidia::layers::Layer;
+use glam::{IVec2, Mat4, Vec2, Vec3};
+use solid::{Arm, Solids};
+use std::collections::HashMap;
+use support::Support;
+
+// The walk controller resolves up to 240 substeps per second. Include all
+// barriers reachable from a cell in a short sweep in their original order.
+const SHORT_STEP: f32 = 0.25;
+
+fn sector(p: Vec2) -> IVec2 {
+    (p * 0.5).floor().as_ivec2()
+}
+
+#[derive(Default)]
+pub(super) struct Geometry {
+    solids: Solids,
+    support: Support,
+    gate_heights: Vec<[f32; 2]>,
+    sectors: HashMap<IVec2, Vec<Rect>>,
+}
+
+fn material(scene: &Scene, index: u32) -> Layer {
+    // Use the exporter's surface directory even with neural rendering off.
+    // Respect the same special cases as the first hit in layers.glsl.
+    let vertex = &scene.vertices[index as usize];
+    let uv = vertex.uv;
+    if vertex.color.w > 0.5 {
+        return Layer::Light;
+    }
+    if uv.z < 0. {
+        return if uv.w > 0. {
+            Layer::Leaves
+        } else {
+            Layer::Other
+        };
+    }
+    if uv.w > 1. {
+        return Layer::Water;
+    }
+    if uv.w < 0. {
+        return Layer::Soil;
+    }
+    let key = uv.z as u32 + 1;
+    for word in scene.layers.0.iter().flat_map(|v| v.to_array()) {
+        if word >> 5 == key {
+            return Layer::ALL[(word & 31) as usize];
+        }
+    }
+    Layer::Other
+}
+
+impl Geometry {
+    fn build(floor: &Footing, scene: &Scene) -> Self {
+        let mut geometry = Self::default();
+        for &r in &floor.blocks {
+            let pad = CLEARANCE + SHORT_STEP;
+            let lo = sector((r.lo - pad).max(floor.floor.bounds.lo));
+            let hi = sector((r.hi + pad).min(floor.floor.bounds.hi));
+            for y in lo.y..=hi.y {
+                for x in lo.x..=hi.x {
+                    geometry
+                        .sectors
+                        .entry(IVec2::new(x, y))
+                        .or_default()
+                        .push(r);
+                }
+            }
+        }
+        let indices = |part: &crate::motion::Part| {
+            &scene.indices[3 * part.first as usize..3 * (part.first + part.count) as usize]
+        };
+        let point = |id: u32| scene.vertices[id as usize].position.truncate();
+        let terrain = |part: &crate::motion::Part| {
+            part.kind == Kind::Static
+                && (part.name.starts_with("Ground |")
+                    || part.name.starts_with("Floor | trodden earth"))
+        };
+        let mut ground = Vec::new();
+        let mut caps = Vec::new();
+        let mut runs = Vec::new();
+        let mut bark = vec![0.; scene.parts.len()];
+        geometry.gate_heights.resize(floor.moving.len(), [0.; 2]);
+        for (id, part) in scene.parts.iter().enumerate() {
+            let ids = indices(part);
+            if part.kind == Kind::Foliage && part.name == "bark" {
+                let top = ids.iter().map(|&i| point(i).z).fold(0., f32::max);
+                bark[id] = top;
+            }
+            if part.kind == Kind::Interactive {
+                let mut lo = Vec3::INFINITY;
+                let mut hi = Vec3::NEG_INFINITY;
+                for &i in ids {
+                    let v = point(i);
+                    lo = lo.min(v);
+                    hi = hi.max(v);
+                }
+                for (bounds, gate) in geometry.gate_heights.iter_mut().zip(&floor.moving) {
+                    if gate.distance((0.5 * (lo + hi)).truncate()) < 0.01 {
+                        *bounds = [lo.z, hi.z];
+                    }
+                }
+            }
+            if terrain(part) {
+                ground.push(ids);
+                continue;
+            }
+            if part.kind != Kind::Static
+                || part.layer.is_some()
+                || scene
+                    .site
+                    .as_ref()
+                    .is_some_and(|site| site.patches.contains_key(&part.name))
+            {
+                continue;
+            }
+            let layer = material(scene, ids[0]);
+            if matches!(
+                layer,
+                Layer::Grass | Layer::Leaves | Layer::Water | Layer::Light
+            ) {
+                continue;
+            }
+            runs.extend(ids.chunks(3 * 32_768));
+            if matches!(layer, Layer::Soil | Layer::Stone) {
+                caps.push(ids);
+            }
+        }
+        let vertices = &scene.vertices;
+        (geometry.support, geometry.solids) = rayon_core::join(
+            || Support::build(&floor.floor, vertices, &ground, &caps),
+            || Solids::build(vertices, &runs),
+        );
+        for (part, &top) in scene.parts.iter().zip(&bark) {
+            if top > 0. {
+                geometry.trunk(floor, part.placement, top);
+            }
+        }
+        if let Some(site) = &scene.site {
+            for placement in &site.instances {
+                let top = bark[placement.prototype];
+                if top > 0. {
+                    geometry.trunk(floor, placement.matrix, top);
+                }
+            }
+        }
+        geometry
+    }
+
+    // Use the planted trunk radius from the same obstacles as the walker.
+    // Leaf cards, wind motion and draped grass prototypes are not solids.
+    fn trunk(&mut self, floor: &Footing, matrix: Mat4, top: f32) {
+        let base = matrix.w_axis.truncate();
+        let p = base.truncate();
+        let bounds = floor.floor.bounds;
+        if p.cmplt(bounds.lo - 7.).any() || p.cmpgt(bounds.hi + 7.).any() {
+            return;
+        }
+        if let Some(rect) = floor
+            .blocks
+            .iter()
+            .find(|r| (0.5 * (r.lo + r.hi)).abs_diff_eq(p, 0.001))
+        {
+            let radius = 0.5 * (rect.hi - rect.lo).min_element();
+            self.solids.stem(base, radius, top * matrix.z_axis.z);
+        }
+    }
+}
+
+impl Footing {
+    pub(super) fn barriers(&self, p: Vec2, displacement: Vec2) -> &[Rect] {
+        if let Some(g) = &self.camera
+            && displacement.length_squared() <= SHORT_STEP * SHORT_STEP
+        {
+            g.sectors.get(&sector(p)).map_or(&[], Vec::as_slice)
+        } else {
+            &self.blocks
+        }
+    }
+
+    /// Only the third-person viewer needs a volume for arm obstruction.
+    pub fn prepare_camera(&mut self, scene: &Scene) {
+        self.camera = Some(Box::new(Geometry::build(self, scene)));
+    }
+
+    /// Metres at the boot, without the nine-point smoothing used by the eye.
+    pub fn ground_height(&self, p: Vec2) -> f32 {
+        self.camera
+            .as_ref()
+            .map_or_else(|| self.floor.grade(p), |g| g.support.height(&self.floor, p))
+    }
+
+    /// Furthest safe arm length in metres. Cast the entire segment, never
+    /// just the endpoint, including a wide camera turn on a long frame.
+    pub fn camera_distance(&self, origin: Vec3, requested: Vec3, radius: f32) -> f32 {
+        if !origin.is_finite() || !requested.is_finite() || !radius.is_finite() || radius < 0. {
+            return 0.;
+        }
+        let mut arm = Arm::new(origin, requested, radius);
+        if let Some(g) = &self.camera {
+            for (gate, &[lo, hi]) in self.moving.iter().zip(&g.gate_heights) {
+                if hi <= lo {
+                    continue;
+                }
+                let local = |p: Vec3| gate.project(p.truncate() - gate.centre).extend(p.z);
+                let mut cast = Arm::new(local(origin), local(requested), radius);
+                cast.stop((-gate.half).extend(lo), gate.half.extend(hi));
+                arm.length = arm.length.min(cast.length);
+            }
+            g.solids.cast(&mut arm);
+        }
+        self.floor
+            .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
+        arm.length
+    }
+}
+
+impl Floor {
+    fn cast(&self, arm: &mut Arm, detail: Option<&Support>) {
+        let (lo, hi) = arm.bounds();
+        let low = ((lo.truncate() - self.bounds.lo) * self.scale)
+            .floor()
+            .max(Vec2::ZERO)
+            .as_ivec2();
+        let high = ((hi.truncate() - self.bounds.lo) * self.scale)
+            .floor()
+            .as_ivec2();
+        let w = self.cols;
+        let max_x = high.x.min(w as i32 - 2);
+        let max_y = high.y.min((self.heights.len() / w) as i32 - 2);
+        let z = &self.heights;
+        let step = self.scale.recip();
+        let rise = detail.map_or(0., |s| s.rise);
+        for y in low.y..=max_y {
+            for x in low.x..=max_x {
+                let i = y as usize * w + x as usize;
+                let top = z[i].max(z[i + 1]).max(z[i + w]).max(z[i + w + 1]);
+                if top + rise < lo.z {
+                    continue;
+                }
+                // A narrow crown in the lane can stand above all four
+                // corners. Read its finer samples only near the swept arm.
+                let p = self.bounds.lo + Vec2::new(x as f32, y as f32) * step;
+                let start = p.extend(lo.z);
+                if arm.interval(start, (p + step).extend(top + rise)).is_none() {
+                    continue;
+                }
+                let top = detail.map_or(top, |s| s.ceiling(i, top));
+                if top >= lo.z {
+                    arm.stop(start, (p + step).extend(top));
+                }
+            }
+        }
+    }
+}

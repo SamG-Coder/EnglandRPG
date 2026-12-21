@@ -269,23 +269,37 @@ impl<P: AsRef<[Part]>> Rig<P> {
         self.pose_at(time, prop, time.wind)
     }
     pub fn pose_at(&self, time: Time, prop: f32, seconds: f32) -> Result<Pose> {
+        self.compose(time, prop, seconds, self.camera_at(time.camera)?, None)
+    }
+
+    pub(crate) fn camera_at(&self, phase: f32) -> Result<Camera> {
+        if phase == 0. {
+            return Ok(self.camera);
+        }
+        Camera::new(
+            self.camera.eye.lerp(self.track.eye_end.into(), phase),
+            self.aim.lerp(self.track.aim_end.into(), phase),
+            self.camera.fov,
+        )
+    }
+
+    /// Live input and recorded playback share a single transform pass.
+    pub(crate) fn compose(
+        &self,
+        time: Time,
+        prop: f32,
+        seconds: f32,
+        camera: Camera,
+        driven: Option<crate::people::Frame>,
+    ) -> Result<Pose> {
         ensure!(
             seconds.is_finite() && seconds >= 0.,
             "invalid time for actor"
         );
-        let actor = self.walk.as_ref().map(|w| w.sample(seconds));
+        let actor = driven.or_else(|| self.walk.as_ref().map(|w| w.sample(seconds)));
         time.validate()?;
         ensure!((0.0..=1.).contains(&prop), "prop motion outside track");
         let track = self.track;
-        let camera = if time.camera == 0. {
-            self.camera
-        } else {
-            Camera::new(
-                self.camera.eye.lerp(track.eye_end.into(), time.camera),
-                self.aim.lerp(track.aim_end.into(), time.camera),
-                self.camera.fov,
-            )?
-        };
         let delta = Vec3::from(track.light_delta) * time.light;
         let mut light = self.light;
         light[0] += delta.extend(0.);
@@ -297,11 +311,13 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .map(|part| match part.kind {
                 Kind::Emitter => Mat4::from_translation(delta),
                 Kind::Head | Kind::Skinned => {
-                    part.placement
-                        * actor
-                            .as_ref()
-                            .expect("validated actor")
-                            .placement(part.kind == Kind::Head)
+                    let frame = actor.as_ref().expect("validated actor");
+                    let root = frame.placement(part.kind == Kind::Head);
+                    if frame.facing.is_some() {
+                        root
+                    } else {
+                        part.placement * root
+                    }
                 }
                 Kind::Rigid => {
                     let movement = part.motion.expect("validated rigid part");

@@ -34,6 +34,106 @@ fn rig() -> Simulation {
     sim
 }
 
+fn player_frame(time: f32, root: Vec3, yaw: f32) -> Frame {
+    Frame {
+        time,
+        root,
+        facing: Some(Quat::from_rotation_z(yaw)),
+        joints: [Rigid::ID; crate::people::JOINTS],
+    }
+}
+
+#[test]
+fn raised_knee_and_elbow_support_only_the_panel_in_contact() {
+    use crate::people::skeleton::{FOREARM, Leg, THIGH, limb};
+
+    let walk = crate::people::tests::level(0.);
+    let mut shirt = swatch();
+    shirt.sleeves = vec![0; shirt.nodes.len()];
+    shirt.nodes[1].point.y = 0.125; // back hem
+    for (i, sign) in [(2, 1.), (3, -1.)] {
+        shirt.nodes[i].point = Vec3::new(sign * 0.24, 0., 1.1);
+        shirt.nodes[i].outward = sign * Vec3::X;
+        shirt.sleeves[i] = 255;
+    }
+    let cut = support::Tailoring::new(&shirt, &walk).unwrap();
+    let shift = |frame: &Frame, i: usize| {
+        let n = shirt.nodes[i];
+        cut.pose(frame).point(i, Rigid::ID, n, n.point, n.outward) - n.point
+    };
+    let mut frame = player_frame(0., Vec3::ZERO, 0.);
+    for i in 0..shirt.nodes.len() {
+        assert_eq!(shift(&frame, i), Vec3::ZERO);
+    }
+    let leg = Leg::new(1., walk.stature);
+    frame.joints[limb(1) + THIGH] = Rigid::about(leg.hip, Quat::from_rotation_x(-0.7));
+    frame.joints[limb(1) + FOREARM].rotation = Quat::from_rotation_x(1.4);
+    assert!(shift(&frame, 0).y < -0.01);
+    assert_eq!(shift(&frame, 1), Vec3::ZERO);
+    assert!(shift(&frame, 2).x > 0.005);
+    assert_eq!(shift(&frame, 3), Vec3::ZERO);
+}
+
+#[test]
+fn close_linen_limits_slip_without_pinning_the_loose_panel() {
+    let walk = crate::people::tests::level(0.);
+    let mut linen = swatch();
+    linen.nodes[0].clearance = 0.;
+    let nodes = support::fitted_nodes(&linen, &walk);
+    assert!(nodes[0].travel > 0. && nodes[0].travel < 0.001);
+    assert_eq!(nodes[1].travel, linen.nodes[1].travel);
+    assert_eq!(nodes[6].travel, 0.);
+    assert!(nodes.iter().all(|node| node.clearance <= node.travel));
+}
+
+#[test]
+fn live_panel_follows_turns_and_stays_fixed_during_a_pause() {
+    let dry = Sample::default();
+    for fps in [12, 30, 61, 144] {
+        let mut simulation = rig();
+        let mut motion = 0.0f32;
+        for i in 0..=fps {
+            let t = i as f32 / fps as f32;
+            let angle = t * 3.2;
+            let (s, c) = angle.sin_cos();
+            let pose = player_frame(t, Vec3::new(47. + s, 516. - c, 0.1 * t), angle);
+            let live = simulation.pose(&pose, dry).to_vec();
+            let paused = simulation.pose(&pose, dry);
+            for (j, (node, stopped)) in live.iter().zip(paused).enumerate() {
+                assert_eq!(node.displacement, stopped.displacement);
+                assert_eq!(node.rotation, stopped.rotation);
+                assert!(node.rotation.is_finite());
+                let travel = node.displacement.length();
+                assert!(travel <= if j < 6 { 0.02401 } else { 0.00001 });
+                motion = motion.max(travel);
+            }
+        }
+        assert!(motion > 0.001);
+    }
+}
+
+#[test]
+fn teleport_discards_old_cloth_velocity_without_leaking_into_replay() {
+    let mut simulation = rig();
+    let dry = Sample::default();
+    simulation.pose(&player_frame(0., Vec3::ZERO, 0.), dry);
+    simulation.pose(&player_frame(0.03, Vec3::Y * 0.1, 0.15), dry);
+    let jump = player_frame(0.06, Vec3::X * 100., 3.);
+    let snapshot = |v: &[Correction]| {
+        v.iter()
+            .map(|c| (c.displacement, c.rotation))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        snapshot(simulation.pose(&jump, dry)),
+        snapshot(rig().pose(&jump, dry))
+    );
+    assert_eq!(
+        snapshot(simulation.sample(0.6, dry)),
+        snapshot(rig().sample(0.6, dry))
+    );
+}
+
 #[test]
 fn independent_items_keep_their_attachments() {
     let mut sim = rig();

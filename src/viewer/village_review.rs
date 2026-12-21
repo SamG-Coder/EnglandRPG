@@ -7,7 +7,7 @@ use std::path::Path;
 pub(crate) const VILLAGE_FRAMES: u32 = 794;
 
 impl Live {
-    pub(super) fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
+    pub(super) fn presented_pixels(&mut self, stem: &str) -> Result<Vec<u8>> {
         let mut pixels = self.renderer.preview_bytes()?;
         let [width, height] = self.chain.output();
         ensure!(
@@ -21,6 +21,12 @@ impl Live {
                 p.swap(0, 2);
             }
         }
+        Ok(pixels)
+    }
+
+    pub(super) fn save_presented(&mut self, path: &Path, stem: &str) -> Result<()> {
+        let pixels = self.presented_pixels(stem)?;
+        let [width, height] = self.chain.output();
         let file = File::create_new(path.join(format!("{stem}.png")))?;
         let mut encoder = png::Encoder::new(BufWriter::new(file), width, height);
         encoder.set_color(png::ColorType::Rgba);

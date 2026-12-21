@@ -4,6 +4,7 @@
 #include "daylight.glsl"
 const float EPS=.000025;
 uvec4 rays;
+#define LISTENER_PROBE
 #include "visibility.glsl"
 #define TRACE_LAYERS
 #include "layers.glsl"
@@ -22,8 +23,7 @@ uint surface(Hit h,Vertex a) {
 // A trace starting at the ankle would miss the surface in deeper water.
 // Only water can override a hit below the knee. Skip other obstructions
 // such as tables, and keep the search bounded around the walk mesh.
-vec4 foot(vec3 local) {
-    vec3 eye=frame.eye.xyz+local;
+vec4 foot(vec3 eye) {
     vec3 down=vec3(0.,0.,-1.);
     float height=uintBitsToFloat(frame.listener.z);
     Hit h;
@@ -58,8 +58,12 @@ void main() {
     uint i=gl_LocalInvocationIndex;
     Field outputField=Field(frame.listener.xy);
     vec3 right=normalize(frame.right.xyz);
+    bool walking=frame.soles[0].w>0.;
+    vec3 height=vec3(0.,0.,uintBitsToFloat(frame.listener.z));
+    vec3 ear=walking?.5*(frame.soles[0].xyz+frame.soles[1].xyz)+height:frame.eye.xyz;
     if(i<2u) {
-        outputField.samplePoint[i]=foot(right*(i==0u?-.095:.095));
+        vec3 probe=walking?frame.soles[i].xyz+height:ear+right*(i==0u?-.095:.095);
+        outputField.samplePoint[i]=foot(probe);
         return;
     }
     Hit h;
@@ -71,7 +75,7 @@ void main() {
         vec2 dir=vec2(cos(angle),sin(angle));
         float r=.10+9.*t*t/(37.*37.);
         vec3 up=vec3(-frame.fall.xy,1.);
-        vec3 o=frame.eye.xyz+vec3(r*dir,0.)+up*26.;
+        vec3 o=ear+vec3(r*dir,0.)+up*26.;
         vec4 v=vec4(0.,-26.,r,dot(dir,right.xy));
         if(trace(o,-up,50.,false,h)) {
             Vertex a=loadVertex(corner(h.tri,0));
@@ -91,7 +95,7 @@ void main() {
     float angle=(float(i-40u)+.5)*SKY_TAU/24.;
     vec3 d=normalize(vec3(cos(angle),sin(angle),i%2u==0u?.09:-.07));
     vec4 v=vec4(0.,24.,dot(d,right),0.);
-    if(trace(frame.eye.xyz,d,24.,false,h)) {
+    if(trace(ear,d,24.,false,h)) {
         v.x=float(surface(h,loadVertex(corner(h.tri,0))));
         v.y=h.t;
     }

@@ -2,7 +2,7 @@
 
 **Wharram Percy, Yorkshire Wolds · September 1368**
 
-EnglandRPG is a first-person historical RPG in development. Walk from the thatched houses on West Row to the church and pond in the valley. A native Rust and Vulkan engine uses real-time path tracing for sunlight, reflections and firelight.
+EnglandRPG is a historical RPG in development. Walk from the thatched houses on West Row to the church and pond in the valley. A native Rust and Vulkan engine uses real-time path tracing for sunlight, reflections and firelight.
 
 > [!IMPORTANT]
 > **Screenshot settings · Tested only on an NVIDIA GeForce RTX 5080**
@@ -44,6 +44,10 @@ Build the engine and generate the scenes locally. The [first build guide](docs/r
 At 1440p, DLSS Quality reconstructs a **1707 × 960** render to **2560 × 1440**. The [Graphics page](docs/running.md#graphics) shows both sizes. Run [Village.cmd](Village.cmd) without arguments to use your saved settings, or [Rain.cmd](Rain.cmd) to start in steady rain.
 
 Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. In [Audio](docs/running.md#audio), choose **Test footstep** to hear the surface underfoot.
+
+For a **third-person walk**, [fit the resident locally](tools/people/README.md#play-in-third-person) and open [ThirdPerson.cmd](ThirdPerson.cmd). The mouse orbits the character and the wheel moves the camera closer or farther away. The normal Village launcher stays in first person.
+
+With [Streamline installed](docs/running.md#reflex-and-frame-generation), supported systems start with **Reflex On** and the highest supported **Frame Generation** setting up to **6×**. You can change both in **Esc → Options → Graphics**.
 
 ## Lighting studio
 

@@ -82,9 +82,22 @@ impl CameraKeys {
     // The flag separates a change in floor support on landing from
     // ordinary travel along the same surface. Either can move the eye.
     pub(super) fn walk(&self, floor: &Footing, camera: scene::Camera, dt: f32) -> (Vec3, bool) {
+        self.walk_from(floor, camera, dt, None)
+    }
+
+    /// Accelerate toward the input in ground space. The animated gait
+    /// consumes only the distance actually admitted by the floor sweep.
+    pub(super) fn walk_from(
+        &self,
+        floor: &Footing,
+        camera: scene::Camera,
+        dt: f32,
+        mut velocity: Option<&mut Vec3>,
+    ) -> (Vec3, bool) {
         let mut eye = floor.step(camera.eye, Vec3::ZERO);
         let landed = eye != camera.eye;
-        if eye.truncate() != camera.eye.truncate() || self.axes == Vec3::ZERO || dt == 0. {
+        let still = self.axes == Vec3::ZERO && velocity.as_deref().is_none_or(|v| *v == Vec3::ZERO);
+        if eye.truncate() != camera.eye.truncate() || still || dt == 0. {
             return (eye, landed);
         }
         // Follow the turn from both mouse and keys at the midpoint of each
@@ -96,7 +109,30 @@ impl CameraKeys {
         let turn = self.yaw * h * look_gain(camera.fov) + self.pointer_yaw / steps as f32;
         for i in (0..steps).rev() {
             let (sin, cos) = (end - (i as f32 + 0.5) * turn).sin_cos();
-            eye = floor.step(eye, self.travel(Vec3::new(sin, cos, 0.), h));
+            let forward = Vec3::new(sin, cos, 0.);
+            if let Some(v) = velocity.as_deref_mut() {
+                let target = self.travel(forward, 1.);
+                let acceleration = if target.dot(*v) < v.length_squared() {
+                    33.
+                } else {
+                    24.
+                };
+                let next = v.move_towards(target, acceleration * h);
+                let distance = (*v + next) * (0.5 * h);
+                let moved = floor.step(eye, distance);
+                // Reject a blocked component immediately. No stored momentum
+                // into the wall, and no accidental acceleration along it.
+                let blocked = (eye + distance - moved).truncate();
+                *v = if blocked.length_squared() > 1.0e-9 {
+                    let normal = blocked.normalize().extend(0.);
+                    next - normal * next.dot(normal).max(0.)
+                } else {
+                    next
+                };
+                eye = moved;
+            } else {
+                eye = floor.step(eye, self.travel(forward, h));
+            }
         }
         (eye, landed)
     }
@@ -281,11 +317,15 @@ impl Input {
     }
 }
 
-pub(super) fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
-    let steps = match delta {
+pub(super) fn wheel_steps(delta: MouseScrollDelta) -> f32 {
+    match delta {
         MouseScrollDelta::LineDelta(_, lines) => lines,
         MouseScrollDelta::PixelDelta(p) => p.y as f32 / 80.,
-    };
+    }
+}
+
+pub(super) fn wheel_fov(fov: f32, delta: MouseScrollDelta) -> Option<f32> {
+    let steps = wheel_steps(delta);
     // A custom camera can start outside the interactive range. Never
     // reverse the direction of a wheel step to enter that interval.
     let next = (fov * 0.88f32.powf(steps)).clamp(fov.min(6.), fov.max(110.));

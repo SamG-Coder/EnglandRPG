@@ -150,8 +150,7 @@ impl Skinner {
         let changed = self.time != Some(frame.time);
         self.palette.write_prefix(&frame.joints.map(Rigid::dual))?;
         if self.cloth.len() != 0 {
-            self.motion
-                .write_prefix(self.cloth.sample(frame.time, weather))?;
+            self.motion.write_prefix(self.cloth.pose(frame, weather))?;
         }
         for part in &self.parts {
             self.kernel.dispatch(cmd, part, part.count.div_ceil(128));

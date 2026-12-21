@@ -12,12 +12,15 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{Fullscreen, Window, WindowId},
 };
+mod chase;
 mod experiment;
 mod input;
 mod menu_review;
 mod pacing;
 mod pacing_review;
 mod pause;
+mod player;
+mod player_review;
 pub(crate) mod preferences;
 mod review;
 mod village_review;
@@ -166,6 +169,7 @@ struct Live {
     window: Window,
     input: Input,
     footing: Option<Footing>,
+    player: Option<player::Player>,
     visits: visits::Visits,
     errand: Option<bread::Errand>,
     gate: Option<gate::Gate>,
@@ -228,7 +232,7 @@ impl Live {
         let mut renderer = Renderer::new(&g, scene, width, height, settings)?;
         renderer.settings.bgra = chain.bgra;
         println!("Display  {width} × {height}  {}", renderer.mode().label());
-        let footing = Footing::new(scene);
+        let mut footing = Footing::new(scene);
         crate::load_mark("collision");
         ensure!(
             scene.site.is_none() || footing.is_some(),
@@ -257,11 +261,25 @@ impl Live {
         } else if playback.follow {
             playback.guide(&mut pose.camera, footing.as_ref());
         }
+        let player = if o.third_person {
+            ensure!(
+                scene.site.is_some(),
+                "third person requires a prepared Village"
+            );
+            let floor = footing
+                .as_mut()
+                .context("player requires a walkable scene")?;
+            let (player, control) = player::Player::prepare(scene, floor)?;
+            pose.camera = control;
+            Some(player)
+        } else {
+            None
+        };
         let home = pose.camera;
         renderer.set_pose(pose);
         let audio = if scene.site.is_none() || o.mute || pacing.reviewing() {
             None
-        } else if o.smoke_menu.is_some() {
+        } else if o.smoke_menu.is_some() || (o.smoke_village.is_some() && player.is_some()) {
             renderer.listen()?;
             Some(crate::sound::Output::monitor())
         } else if interactive {
@@ -291,6 +309,7 @@ impl Live {
             grounded: (o.grounded || o.walk || (scene.site.is_some() && o.camera.is_none()))
                 && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
+            player,
             errand: bread::Errand::new(scene),
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
@@ -318,6 +337,9 @@ impl Live {
         // Apply each event immediately, retaining the angles for travel.
         self.input.begin_pointer_turn(self.renderer.camera, dx);
         look(&mut self.renderer, dx, dy);
+        if self.player.is_some() && self.grounded {
+            chase::limit_pitch(&mut self.renderer.camera);
+        }
     }
     fn mouse_look(&mut self, enable: bool) {
         self.input.grab_window(&self.window, enable);
@@ -373,8 +395,7 @@ impl Live {
                     self.cue.1 = 0.;
                     self.input.clear_pending();
                     p.follow = false;
-                    r.camera = c;
-                    r.cut();
+                    player::cut(r, &mut self.player, c);
                 }
                 return;
             }
@@ -400,8 +421,7 @@ impl Live {
             p.follow = false;
             self.grounded = true;
             self.input.clear_pending();
-            r.camera = camera;
-            r.cut();
+            player::cut(r, &mut self.player, camera);
             return;
         }
         if matches!(k, K::KeyF | K::KeyV | K::KeyT) {
@@ -466,11 +486,10 @@ impl Live {
                 };
             }
             K::KeyR => {
-                r.camera = self.home;
+                player::cut(r, &mut self.player, self.home);
                 self.grounded = (o.grounded || o.walk || (r.outdoor && o.camera.is_none()))
                     && self.footing.is_some();
                 *p = Playback::new(o);
-                r.cut();
             }
             K::BracketLeft => s.exposure = (s.exposure - 0.5).max(-16.),
             K::BracketRight => s.exposure = (s.exposure + 0.5).min(16.),
@@ -555,6 +574,9 @@ impl Live {
         } else {
             self.pacing.elapsed(interval)
         };
+        if self.player.is_some() && o.check_generation.is_some() {
+            player_review::steer(&mut self.input, self.frames);
+        }
         // Hand over the last drawn camera before the route can take another
         // step. This also covers input held while a route was reset.
         let mut keys = self.input.camera_keys(dt);
@@ -571,29 +593,27 @@ impl Live {
             .experiment
             .as_ref()
             .map_or(0., Experiment::prop);
-        let mut pose = self.rig.pose_at(time, prop, self.playback.fire as f32)?;
-        pose.weather = self.playback.conditions();
-        if self.rig.has_fires {
-            pose.fire = self.playback.fire as f32;
-        }
-        if self.playback.follow {
+        let mut control = if self.playback.follow {
             // Manual control freezes the route clock. Returning from the
             // same viewpoint is a normal step, even if P resumed playback.
             let returning = self.playback.last_guide != Some(r.camera);
-            self.playback.guide(&mut pose.camera, self.footing.as_ref());
-            if returning && pose.camera != r.camera {
+            let mut guide = self.rig.camera_at(time.camera)?;
+            self.playback.guide(&mut guide, self.footing.as_ref());
+            if returning && guide != r.camera {
                 r.cut();
             }
+            guide
         } else {
-            pose.camera = r.camera;
-        }
-        if self.playback.blackout {
-            pose.gain = 0.;
-        }
+            r.camera
+        };
         let input = Instant::now();
-        let before_arrows = pose.camera;
+        let before_arrows = control;
         if keys.yaw != 0. || keys.tilt != 0. {
-            turn(&mut pose.camera, keys.yaw * dt, keys.tilt * dt);
+            turn(&mut control, keys.yaw * dt, keys.tilt * dt);
+        }
+        if self.grounded && self.player.is_some() {
+            keys.axes.z = 0.;
+            chase::limit_pitch(&mut control);
         }
         let swinging = self.gate.as_ref().is_some_and(gate::Gate::busy);
         if !swinging && keys.axes.z != 0. {
@@ -601,21 +621,58 @@ impl Live {
         }
         if swinging {
             if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
-                gate.advance(floor, &mut pose.camera, dt);
+                gate.advance(floor, &mut control, dt);
             }
         } else if !self.playback.follow {
-            let old_eye = pose.camera.eye;
-            let (eye, landed) = match &self.footing {
-                Some(floor) if self.grounded => keys.walk(floor, pose.camera, dt),
+            let old_eye = control.eye;
+            let (eye, landed) = match (&self.footing, &mut self.player) {
+                (Some(floor), Some(player)) if self.grounded => {
+                    player.walk(&keys, floor, control, dt)
+                }
+                (Some(floor), _) if self.grounded => keys.walk(floor, control, dt),
                 _ => (old_eye + keys.flight(before_arrows, dt), false),
             };
-            pose.camera.eye = eye;
+            control.eye = eye;
             if let (Some(job), Some(floor)) = (&mut self.errand, &self.footing) {
-                job.advance(floor, old_eye, &mut pose.camera, dt);
+                job.advance(floor, old_eye, &mut control, dt);
             }
             if landed {
                 r.cut();
             }
+        }
+        let view = self
+            .player
+            .as_mut()
+            .zip(self.footing.as_ref())
+            .map(|(player, floor)| {
+                if swinging || self.playback.follow {
+                    player.stop();
+                }
+                player.view(
+                    control,
+                    self.grounded,
+                    floor,
+                    dt,
+                    width as f32 / height as f32,
+                )
+            });
+        let camera = view.as_ref().map_or(control, |v| v.camera);
+        let timing = view.as_ref().map_or(crate::sound::Timing::Distance, |v| {
+            crate::sound::Timing::Contact(v.landing)
+        });
+        let mut pose = self.rig.compose(
+            time,
+            prop,
+            self.playback.fire as f32,
+            camera,
+            view.map(|v| v.frame),
+        )?;
+        pose.weather = self.playback.conditions();
+        if self.rig.has_fires {
+            pose.fire = self.playback.fire as f32;
+        }
+        if self.playback.blackout {
+            pose.gain = 0.;
         }
         if let Some(job) = &self.errand {
             job.apply(&mut pose);
@@ -623,13 +680,13 @@ impl Live {
         if let Some(gate) = &self.gate {
             gate.apply(&mut pose);
         }
-        let input_camera = pose.camera;
         if let Some(audio) = &mut self.audio {
             audio.motion = crate::sound::Travel {
-                eye: input_camera.eye,
+                eye: control.eye,
                 seconds: dt,
                 grounded: self.grounded && !swinging && panel.is_none(),
                 loaded: keys.loaded,
+                timing,
             };
         }
         if let Some(experiment) = &self.playback.experiment {
@@ -644,12 +701,12 @@ impl Live {
                 .errand
                 .as_ref()
                 .filter(|_| self.grounded)
-                .map_or("", |job| job.hint(r.camera));
+                .map_or("", |job| job.hint(control));
             if self.grounded
                 && let Some(gate) = &self.gate
             {
                 let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
-                let prompt = gate.hint(r.camera, loaded);
+                let prompt = gate.hint(control, loaded);
                 if !prompt.is_empty() {
                     hint = prompt;
                 }
@@ -677,7 +734,7 @@ impl Live {
         let times = r.render(1, true, Some(&mut self.chain))?;
         self.pause.queued();
         // Keep the rendered camera in history and the unmodified one for input.
-        r.camera = input_camera;
+        r.camera = control;
         let present = Instant::now();
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
@@ -863,6 +920,12 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } if l.input.focused && !l.pause.open() => {
+                if l.grounded
+                    && let Some(player) = &mut l.player
+                {
+                    player.zoom(input::wheel_steps(delta));
+                    return;
+                }
                 let Some(fov) = wheel_fov(l.renderer.camera.fov, delta) else {
                     return;
                 };

@@ -2,9 +2,11 @@
 //! garments. Omit eyes, scalp and individual hairs from the fitting data.
 use crate::{
     accel::{COMPUTE, STREAM_BLOCK_VERTICES, UploadOptions, World},
+    footing::{EYE, Footing},
     gpu::{self, Buffer, Gpu, Queue, Usage},
     motion::{Kind, Time},
     nvidia::layers::Layer,
+    people::{Frame, Locomotion},
     scene::{Scene, Vertex},
 };
 use anyhow::{Context, Result};
@@ -15,6 +17,37 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
+
+/// Optional actual player trajectory from the swapchain review. Keep this
+/// separate from the authored walk so both deformation paths can be checked.
+fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
+    #[derive(serde::Deserialize)]
+    struct Travel {
+        step_hz: u32,
+        eye_xyz_speed: Vec<[f32; 4]>,
+    }
+    let travel: Travel = serde_json::from_reader(File::open(path)?)?;
+    assert_eq!(travel.step_hz, 60);
+    assert!((2..=3600).contains(&travel.eye_xyz_speed.len()));
+    let mut floor = Footing::new(scene).context("player route needs Village terrain")?;
+    floor.prepare_camera(scene);
+    let walk = &scene
+        .actor
+        .as_ref()
+        .context("expected animated resident")?
+        .walk;
+    let start = floor.step(scene.camera.eye, Vec3::ZERO);
+    let f = scene.camera.forward;
+    let mut gait = Locomotion::new(start - Vec3::Z * EYE, f.x.atan2(-f.y));
+    let mut frames = Vec::with_capacity(travel.eye_xyz_speed.len());
+    for [x, y, z, speed] in travel.eye_xyz_speed {
+        let feet = Vec3::new(x, y, z - EYE);
+        assert!(feet.is_finite() && (0.0..=4.1).contains(&speed));
+        let step = gait.step(walk, feet, 1. / 60., |p| floor.ground_height(p));
+        frames.push(step.frame);
+    }
+    Ok(frames)
+}
 
 #[test]
 #[ignore = "requires a fitted resident walk and Vulkan synchronization validation"]
@@ -97,11 +130,21 @@ fn posed_surface_history() -> Result<()> {
         true,
     )?;
     let history = Buffer::new(&g, count * 16, Usage::TRANSFER_DST, true)?;
+    let route = std::env::var_os("PEOPLE_TRAVEL")
+        .map(|p| driven_frames(&scene, p.into()))
+        .transpose()?;
+    let end = route.as_ref().map_or(270, |poses| poses.len() - 1);
+    let camera = scene.camera;
     let rig = scene.into_rig();
     let mut held = None;
     // Fixed 60 Hz playback, including a held frame and a seek.
-    for i in (0..=270).chain([270, 270, 0]) {
-        let pose = rig.pose_at(Time::default(), 0., i as f32 / 60.)?;
+    for i in (0..=end).chain([end, end, 0]) {
+        let pose = match &route {
+            Some(frames) => {
+                rig.compose(Time::default(), 0., 0., camera, Some(frames[i].clone()))?
+            }
+            None => rig.pose_at(Time::default(), 0., i as f32 / 60.)?,
+        };
         let cmd = queue.begin()?;
         world.update(
             &queue,
@@ -149,14 +192,14 @@ fn posed_surface_history() -> Result<()> {
             );
         }
         last = xyz(&v);
-        if i == 270 {
+        if i == end {
             if let Some(prior) = &held {
                 assert_eq!(prior, &last);
             } else {
                 held = Some(last.clone());
             }
         }
-        if i % 10 == 0
+        if (i % 10 == 0 || (route.is_some() && matches!(i, 204..=209 | 217 | 228 | 235 | 321)))
             && held.is_none()
             && let Some(file) = &mut files
         {

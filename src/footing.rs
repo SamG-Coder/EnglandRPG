@@ -1,5 +1,7 @@
 //! Swept walking and eye height on the room mesh and exported site surfaces.
 
+mod chase;
+
 use crate::{
     motion::{Kind, Time},
     scene::Scene,
@@ -232,12 +234,14 @@ pub struct Footing {
     blocks: Vec<Rect>,
     pub moving: Vec<Obstacle>,
     home: Vec2,
+    camera: Option<Box<chase::Geometry>>,
 }
 
 impl Footing {
     pub fn new(scene: &Scene) -> Option<Self> {
         if let Some(site) = &scene.site {
             let ground = Self {
+                camera: None,
                 floor: Floor {
                     bounds: Rect {
                         lo: site.lower.into(),
@@ -352,6 +356,7 @@ impl Footing {
         });
 
         let room = Self {
+            camera: None,
             floor,
             blocks,
             moving: Vec::new(),
@@ -366,7 +371,7 @@ impl Footing {
             && p.cmple(area.hi - RADIUS).all()
             && self.moving.iter().all(|b| b.distance(p) >= RADIUS)
             && self
-                .blocks
+                .barriers(p, Vec2::ZERO)
                 .iter()
                 .all(|b| b.separation(p).length_squared() >= RADIUS * RADIUS)
     }
@@ -468,7 +473,7 @@ impl Footing {
                 fraction: 1.,
                 normal: Vec2::ZERO,
             };
-            for b in &self.blocks {
+            for b in self.barriers(p, v) {
                 b.sweep(p, v, &mut hit);
             }
             for b in &self.moving {

@@ -79,14 +79,13 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder))
     };
     let arm = if let Some(sewn) = sleeve {
-        // Blend both sides of the gusset before they meet. Keep the
-        // shoulder field continuous over the sleeve and the chest.
-        let over = ramp(1.135, 1.275, shoulder);
-        let border = 0.031 * ramp(0.044, 0.148, (p.y - 0.011).abs());
-        let side = ramp(0.102 + border, 0.256 + border, x) * (1. - over) + cap() * over;
-        let join = ramp(0.972, 1.098, elbow);
-        let attach = ramp(1.024, 1.098, elbow);
-        sewn * (1. - join) + side * (sewn * join + (1. - sewn) * attach)
+        // Follow each tube to the underarm seam. The rear of the armhole
+        // needs more of the elbow swing where the linen spans the back.
+        let join = ramp(1.090, 1.150, elbow);
+        let rear = ramp(0.028, 0.088, p.y);
+        let back = ramp(0.108, 0.205, x) * (1. - ramp(1.38, 1.479, shoulder));
+        let yoke = cap() * (1. - rear) + back * rear;
+        sewn * (1. - join) + yoke * join
     } else if region == Region::Lower || hand < 0.610 || shoulder > 1.479 {
         0.
     } else {
@@ -130,14 +129,18 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         if elbow < 0.924 {
             return Weights::pair(k + HAND, k + FOREARM, ramp(0.828, 0.893, hand));
         }
-        let below = 1. - ramp(1.055, 1.171, elbow);
+        // A flexed elbow compresses the inside of the arm. A short ramp
+        // here folds both the forearm and its cuff through the upper arm.
+        let below = 1. - ramp(0.993, 1.259, elbow);
         return Weights::blend(CHEST, k + ARM, k + FOREARM, arm * (1. - below), arm * below);
     }
 
     if z < 0.189 {
         // The angled instep and laced quarters share a continuous field
         // from the toe break up to the shin, including the ankle folds.
-        let toe = ramp(0.116, 0.154, -p.y);
+        // Spread the bend over 50 mm around the ball of the foot so that
+        // the upper leather can compress through a full running push-off.
+        let toe = ramp(0.110, 0.160, -p.y);
         let ankle = ramp(0.031, 0.163, z) * (1. - ramp(0.074, 0.138, -p.y));
         return Weights::blend(k + FOOT, k + TOE, k + SHIN, toe, ankle * (1. - toe));
     }
@@ -156,10 +159,11 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
             1. - (1. - across) * ramp(0.484, 0.677, hip)
         };
         let bend = inner * (1. - ramp(0.549, 0.934, hip));
-        // Behind the joint a short blend arc folds over itself in deep
-        // flexion. Spread the compression into both muscle bellies while
-        // keeping the leading patella and the tibial edge defined.
-        let hollow = 0.044 * ramp(0.002, 0.071, p.y);
+        // Keep a short arc on the kneecap. Deep flexion compresses the
+        // sides as well as the back, so let both spread into calf and thigh.
+        let central = 1. - ramp(0.033, 0.068, (x - 0.087).abs());
+        let front = 1. - ramp(-0.081, 0.005, p.y);
+        let hollow = 0.150 * (1. - central * front);
         let calf = 1. - ramp(0.421 - hollow, 0.550 + hollow, knee);
         return Weights::blend(PELVIS, k + THIGH, k + SHIN, bend * (1. - calf), bend * calf);
     }

@@ -89,6 +89,18 @@ Start at the open gate on West Row. The house is on the right. From the lane fol
 
 Press **Esc** to pause and release the mouse. **Options** opens the display, graphics, audio and mouse settings. Esc backs out of a page. **Quit to desktop** asks for confirmation.
 
+### Third-person walk
+
+Prepare the Village and [fit the resident](../tools/people/README.md#play-in-third-person) once. Run [ThirdPerson.cmd](../ThirdPerson.cmd) for 2560 × 1440 borderless fullscreen, DLSS Quality, Preset M, Ray Reconstruction off and Neural Rendering off. [Reflex and Frame Generation](#reflex-and-frame-generation) use the same defaults and saved choices as the first-person viewer.
+
+**WASD** steers relative to the camera. Hold **Shift** while moving to run. Click to capture the mouse, move it to orbit, scroll to zoom and press **Tab** to release it. Looking around while stationary leaves the character in place. The camera pulls in near walls, roofs, gates, trunks and rising ground. Fine foliage can pass between you and the character. Use **Esc → Viewpoints** to move to another part of the village.
+
+To use another prepared walking fit, pass its manifest directly to the engine.
+
+~~~powershell
+.\out\EnglandRPG.exe --village --third-person --resident out/people/player/resident.json
+~~~
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

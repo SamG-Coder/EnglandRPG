@@ -139,7 +139,12 @@ bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit h
     rayQueryEXT q;
     uint flags=shadow?gl_RayFlagsTerminateOnFirstHitEXT:gl_RayFlagsNoneEXT;
     if(skip.x>=0)flags|=gl_RayFlagsNoOpaqueEXT;
-    rayQueryInitializeEXT(q,world,flags,0xff,o,nearT,d,farT);
+#ifdef LISTENER_PROBE
+    uint instanceMask=frame.soles[0].w>0.?0x7fu:0xffu;
+#else
+    const uint instanceMask=0xffu;
+#endif
+    rayQueryInitializeEXT(q,world,flags,instanceMask,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
             int instance=rayQueryGetIntersectionInstanceIdEXT(q,false);

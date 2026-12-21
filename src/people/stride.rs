@@ -37,7 +37,7 @@ pub(crate) struct Walk {
     pub(super) spread: f32,
     steps: Vec<Contact>,
     #[serde(default = "bare_foot")]
-    sole_z: f32,
+    pub(super) sole_z: f32,
     #[serde(default)]
     initial_push: [[f32; 4]; 2],
     #[serde(skip)]

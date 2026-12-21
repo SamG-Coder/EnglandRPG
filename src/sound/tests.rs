@@ -15,7 +15,29 @@ fn travel(x: f32, dt: f32) -> Travel {
         seconds: dt,
         grounded: true,
         loaded: false,
+        timing: Timing::Distance,
     }
+}
+
+#[test]
+fn planted_feet_replace_distance_events_and_select_the_correct_surface() {
+    let mut gait = Gait::default();
+    let mut step = |x, contact| {
+        gait.advance(
+            Travel {
+                timing: Timing::Contact(contact),
+                ..travel(x, 0.1)
+            },
+            field(),
+        )
+    };
+    for x in [0., 0.4, 0.8, 1.2] {
+        assert!(step(x, None).is_none());
+    }
+    assert_eq!(step(1.6, Some(1)).unwrap().surface.material, Layer::Stone);
+    assert!(step(1.8, None).is_none());
+    assert_eq!(step(1.8, Some(0)).unwrap().surface.material, Layer::Wood);
+    assert!(step(20., Some(1)).is_none());
 }
 
 #[test]

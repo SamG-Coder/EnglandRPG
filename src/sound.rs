@@ -154,6 +154,16 @@ pub struct Travel {
     pub seconds: f32,
     pub grounded: bool,
     pub loaded: bool,
+    pub timing: Timing,
+}
+
+/// Animated players use the actual landing. The camera-only walkthrough
+/// still estimates stride length from distance travelled.
+#[derive(Clone, Copy, Default)]
+pub enum Timing {
+    #[default]
+    Distance,
+    Contact(Option<usize>),
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -179,6 +189,7 @@ impl Gait {
             seconds,
             grounded,
             loaded,
+            timing,
         } = motion;
         let last = self.last.replace(eye);
         let distance = eye.truncate().distance(last.unwrap_or(eye).truncate());
@@ -188,6 +199,11 @@ impl Gait {
             self.idle = 0.;
             return None;
         }
+        let speed = distance / seconds;
+        if let Timing::Contact(landing) = timing {
+            let side = landing?;
+            return Self::impact(field, side == 1, speed.clamp(0.6, 4.0), loaded);
+        }
         if distance < 0.0001 {
             self.idle += seconds;
             if self.idle > 0.32 {
@@ -196,7 +212,6 @@ impl Gait {
             return None;
         }
         self.idle = 0.;
-        let speed = distance / seconds;
         let stride = if loaded {
             0.68
         } else {
@@ -209,6 +224,10 @@ impl Gait {
         self.progress -= 1.;
         let right = self.right;
         self.right = !right;
+        Self::impact(field, right, speed, loaded)
+    }
+
+    fn impact(field: Field, right: bool, speed: f32, loaded: bool) -> Option<Footfall> {
         let surface = field.feet[right as usize];
         if matches!(surface.material, Layer::Other | Layer::Sky) {
             return None;

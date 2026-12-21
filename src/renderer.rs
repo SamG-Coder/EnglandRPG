@@ -115,6 +115,7 @@ struct Frame {
     fall: Vec4,
     listener: UVec4,
     landscape: Vec4,
+    soles: [Vec4; 2],
 }
 
 #[repr(C)]
@@ -872,7 +873,7 @@ impl Renderer {
         self.frame_index = 0;
     }
     pub fn set_pose(&mut self, pose: Pose) {
-        if pose.camera != self.camera
+        if pose.camera != self.pose.camera
             || self.pose.transforms != pose.transforms
             || self.pose.light != pose.light
             || self.pose.fill != pose.fill
@@ -993,6 +994,7 @@ impl Renderer {
         let mut frame = Frame {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
+            soles: listen::soles(self.pose.actor.as_ref()),
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(
                 weather.drift,
