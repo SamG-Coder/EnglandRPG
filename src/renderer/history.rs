@@ -142,6 +142,16 @@ pub(super) fn light_travel(eye: Vec3, panel: &[Vec4; 4], previous: Vec4) -> Ligh
     }
 }
 
+/// The larger change in either of two lamps, as a share of the brighter
+/// one. A common gain is already carried by the history scale. A change in
+/// their balance is not, so it shortens the history like a moving lamp.
+/// The slow fade of an inspection light shares nearly all of its past.
+pub(super) fn dimming(now: [Vec4; 2], before: [Vec4; 2]) -> f32 {
+    let peak = |lamps: [Vec4; 2]| lamps[0].max(lamps[1]).truncate().max_element();
+    let step = |i: usize| (now[i] - before[i]).abs().truncate().max_element();
+    step(0).max(step(1)) / peak(now).max(peak(before)).max(1e-6)
+}
+
 pub(super) fn continuous(a: Camera, b: Camera) -> bool {
     // Keep a full 4 m/s, 125 ms running step on a slope. Floor height is
     // independent of travel along the ground. Explicit landings still cut.
@@ -190,6 +200,24 @@ mod tests {
         assert!(jump.diffuse * 32. >= 1. && jump.direct * 110. >= 1.);
         let hold = light_travel(Vec3::ZERO, &lamp, lamp[0]);
         assert_eq!((hold.diffuse, hold.direct), (0., 0.));
+    }
+
+    #[test]
+    fn a_fading_lamp_keeps_its_history_but_a_switch_cuts_it() {
+        let lamps = [Vec4::new(12.1, 11.44, 10.3, 0.), Vec4::new(5.2, 5.6, 6.2, 0.)];
+        assert_eq!(dimming(lamps, lamps), 0.);
+        // The fastest step of the eight second inspection fade at 60 Hz.
+        let fade = dimming([lamps[0] * 0.9991, lamps[1]], lamps);
+        assert!(fade > 0. && 32. * fade < 0.05, "{fade}");
+        for next in [
+            [Vec4::ZERO, lamps[1]],
+            [lamps[0], Vec4::ZERO],
+            [lamps[0], lamps[1] * 1.2],
+        ] {
+            assert!(32. * dimming(next, lamps) >= 1.);
+            assert!(32. * dimming(lamps, next) >= 1.);
+        }
+        assert_eq!(dimming([Vec4::ZERO; 2], [Vec4::ZERO; 2]), 0.);
     }
 
     #[test]

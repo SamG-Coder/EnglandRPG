@@ -944,7 +944,15 @@ impl Renderer {
         } else {
             0.
         };
-        let travel = history::light_travel(self.camera.eye, &light, self.loaded.light[0]);
+        let mut travel = history::light_travel(self.camera.eye, &light, self.loaded.light[0]);
+        // Two lamps cannot share one history scale. Shorten the history of
+        // a slow fade in proportion and leave the cut below to a switch.
+        if let (Some(fill), Some(old)) = (self.pose.fill, self.loaded.fill) {
+            let key = [self.pose.light[3], self.loaded.light[3]];
+            let faded = history::dimming([key[0], fill[3]], [key[1], old[3]]);
+            travel.diffuse += faded;
+            travel.direct += faded;
+        }
         let delta = travel.diffuse;
         let object_change = history::travel(
             &self.moving_parts,
@@ -954,9 +962,8 @@ impl Renderer {
         // Mirror the slowest diffuse history in reproject.comp. After a
         // change this large there is no shared lighting history for SR to
         // extend, even if the shutter or emitter stayed outside the view.
-        let switched = self.pose.fill.is_some()
-            && (self.pose.fill != self.loaded.fill || self.pose.light[3] != self.loaded.light[3]);
-        let light_cut = switched
+        let placed = |fill: Option<[Vec4; 4]>| fill.map(|panel| [panel[0], panel[1], panel[2]]);
+        let light_cut = placed(self.pose.fill) != placed(self.loaded.fill)
             || self.pose.weather.discontinuity(self.loaded.weather)
             || self.pose.fire_power != self.loaded.fire_power
             || 32. * delta + 1.5 * object_change >= 1.;
