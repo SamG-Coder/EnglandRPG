@@ -51,7 +51,9 @@ def cut(torso, delta):
     grid = np.concatenate([grid, grid[:, :1]], axis=1)
     pattern = Pattern()
     pattern.add(fit.studio(grid), 1.0, 1.0)
-    pattern.cloth[0].st = fit.grain(grid)
+    # A strap is cut straight. Bending it does not lengthen either edge.
+    length = fit.arc_distance(grid[ROWS // 2], 0)
+    pattern.cloth[0].st = np.stack(np.broadcast_arrays(length, fit.arc_distance(grid, 0)), -1)
     return pattern.sew()
 
 
