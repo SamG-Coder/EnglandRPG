@@ -26,6 +26,8 @@ fn sector(p: Vec2) -> IVec2 {
 pub(super) struct Geometry {
     solids: Solids,
     support: Support,
+    /// The showroom stands on one deck that lets nothing through.
+    deck: bool,
     gate_heights: Vec<[f32; 2]>,
     sectors: HashMap<IVec2, Vec<Rect>>,
 }
@@ -62,7 +64,10 @@ fn material(scene: &Scene, index: u32) -> Layer {
 
 impl Geometry {
     fn build(floor: &Footing, scene: &Scene) -> Self {
-        let mut geometry = Self::default();
+        let mut geometry = Self {
+            deck: scene.site.is_none() && scene.level_deck().is_some(),
+            ..Self::default()
+        };
         for &r in &floor.blocks {
             let pad = CLEARANCE + SHORT_STEP;
             let lo = sector((r.lo - pad).max(floor.floor.bounds.lo));
@@ -133,7 +138,7 @@ impl Geometry {
             }
             runs.extend(ids.chunks(3 * 32_768));
             if matches!(layer, Layer::Soil | Layer::Stone) {
-                caps.push(ids);
+                caps.push((ids, layer == Layer::Stone));
             }
         }
         let vertices = &scene.vertices;
@@ -198,6 +203,14 @@ impl Footing {
         self.camera
             .as_ref()
             .map_or_else(|| self.floor.grade(p), |g| g.support.height(&self.floor, p))
+    }
+
+    /// One where the ground is earth or grass, zero on masonry and on the
+    /// floor of the showroom.
+    pub(crate) fn earthen(&self, p: Vec2) -> f32 {
+        self.camera.as_ref().map_or(0., |g| {
+            f32::from(!g.deck && g.support.earthen(&self.floor, p))
+        })
     }
 
     /// Furthest safe arm length in metres. Cast the entire segment, never

@@ -83,18 +83,23 @@ fn subcell_footing_keeps_ruts_steps_shared_edges_and_outer_limits() {
         Vec3::new(1.8, 1.8, 0.056),
         Vec3::new(2.5, 1.8, 0.056),
         Vec3::new(1.8, 2.5, 0.056),
+        true,
     );
     support.cap(
         &floor.floor,
         Vec3::new(1.8, 1.8, 0.8),
         Vec3::new(2.5, 1.8, 0.8),
         Vec3::new(1.8, 2.5, 0.8),
+        true,
     );
     for x in [0.99999, 1., 1.00001] {
         assert!((floor.ground_height(Vec2::new(x, 1.5)) + 0.035).abs() < 0.00001);
     }
     assert!((floor.ground_height(Vec2::splat(1.5)) - 0.04).abs() < 0.00001);
     assert!((floor.ground_height(Vec2::splat(2.)) - 0.056).abs() < 0.00001);
+    // The slab lets nothing through. The rut beside it does.
+    assert_eq!(floor.earthen(Vec2::splat(2.)), 0.);
+    assert_eq!(floor.earthen(Vec2::new(1.2, 1.5)), 1.);
     assert_eq!(floor.ground_height(Vec2::splat(-3.)), 0.);
     assert_eq!(floor.ground_height(Vec2::splat(6.)), 0.125);
     let high = Vec3::new(1.5, 1.5, 1.);
