@@ -87,12 +87,16 @@ def _bell(d, width):
     return np.exp(-np.square(d/width))
 
 
-def axle(d, y, hummock):
-    """Signed distance from the moving axle centre and from its nearer wheel."""
-    track = d-.057*np.sin(.91*y)-.023*np.sin(2.34*y+.83)-.012*hummock
-    track -= .118*_streak(.1*y,y*.171,31)
-    gauge = 1.5+.047*np.sin(.33*y-1.3)
-    return track, abs(track)-.5*gauge
+def axle(d, s, hummock, seed=31):
+    """Signed offsets from one changing line of travel and its nearer wheel.
+
+    Steering changes slowly. Both wheels follow the same turn, even where
+    soil has filled one groove. North Manor suggests a gauge near 1.5 m.
+    """
+    drift = .159*_streak(.051*s, .083*s, seed)+.063*_streak(.13*s, .256*s, seed+1)
+    track = d-drift-.013*hummock
+    half = .75+.018*_streak(.026*s, .071*s, seed+2)
+    return track, abs(track)-half
 
 
 def yard_track(x, y, offset, hummock):
@@ -297,8 +301,8 @@ class Ground:
         drift = .219*_streak(y*.067, y*.106, 25)+.058*scuff
         old = _bell(abs(track-drift)-.73,.161+.023*streak)
         cut = _bell(gap-.015*scrape, .118+.016*hummock+.017*scrape)
-        rut = cut*(1.-.73*fill)
-        tread = _bell(gap, .208+.034*streak)*(1.-.43*fill)+.34*old
+        rut = cut*(1.-.88*fill)
+        tread = _bell(gap, .208+.034*streak)*(1.-.61*fill)+.34*old
         rolled = _bell(abs(gap)-.191, .074+.014*scuff)*(1.-.86*fill)
         hooves = _bell(track-.061*hummock, .274)
         bed = _strip(d+.082*scuff, 1.18, 1.86)*longitudinal
@@ -405,12 +409,12 @@ class Ground:
         fine = _smooth(.18, .81, .68*crumb+.52*grit+.33*scuff)
         scar = _streak((y-.1*hummock)*9., x*1.46, 14)
         lime = np.clip((.39+.12*streak+.076*scrape+.063*hummock+.035*grit+
-                        .28*rolled-.14*tread-.16*hooves)*bed+
+                        .23*rolled+(.32*fill-.09)*tread-.12*hooves)*bed+
                        (.13+.103*scar+.039*crumb)*compact*(1.-bed)+
                        .085*verge+.049*foot+.064*yard+.09*apron*fine, 0., 1.)
-        pressed = np.clip((.78*rut+.21*tread+.12*hooves)*bed+
+        pressed = np.clip((.42*rut+.095*tread+.10*hooves)*bed+
                           .35*gutter+.49*wheel+.15*inlet, 0., 1.)
-        damp = np.clip((.33*rut*bed+.23*gutter+.155*wheel+.11*inlet)*
+        damp = np.clip((.21*rut*bed+.23*gutter+.155*wheel+.11*inlet)*
                        (.85-.23*dry+.22*hummock+.10*scrape), 0., 1.)
         turf = _tint((.068, .107, .029), (.163, .151, .049), dry)
         turf = _tint(turf, (.088, .126, .031), .21+.14*scuff)

@@ -60,7 +60,9 @@ def paths(g, site):
         x, y, _ = walk.at(s)
         z = g.height(x, y)
         require(np.max(g.cover(x, y)) < .001, name+" obstructed by vegetation")
-        require(np.max(g._lookup(x, y, g.sward)) < .001, name+" shows grass roots")
+        roots = g._lookup(x, y, g.sward)
+        if walk is not g.road:
+            require(np.max(roots) < .001, name+" shows grass roots")
         clearance = _clearance(x, y, boxes)
         require(clearance > .271, name+" too close to a collider")
         grade = np.max(abs(z[8:]-z[:-8]))/(s[8]-s[0])
@@ -79,14 +81,31 @@ def paths(g, site):
             # direction and recover the depths from the rendered mesh.
             d = np.linspace(-1.18, 1.18, 121)
             tx, ty = np.gradient(x, s), np.gradient(y, s)
-            cross = g.height(x[::4, None]+d*ty[::4, None], y[::4, None]-d*tx[::4, None])
+            xx = x[::4, None]+d*ty[::4, None]
+            yy = y[::4, None]-d*tx[::4, None]
+            cross = g.height(xx, yy)
             chord = cross[:, 0, None]+(cross[:, -1]-cross[:, 0])[:, None]*(d+1.18)/2.36
             grooves = chord-cross
             a, b = grooves[:, :41].argmax(1), 80+grooves[:, 80:].argmax(1)
             gauge = np.median(d[b]-d[a])
-            depth = np.take_along_axis(grooves, np.column_stack((a, b)), 1)
-            require(1.46 < gauge < 1.55 and np.quantile(depth, .05) > .020,
+            beds = np.column_stack((a, b))
+            depth = np.take_along_axis(grooves, beds, 1)
+            require(1.46 < gauge < 1.55 and .023 < np.median(depth) < .052,
                     "wheel bed spacing or relief lost")
+            # Keep the footpaths and the holding bare, with intermittent
+            # root mat on the crown only. Cover above still checks that no
+            # standing vegetation obstructs a walker, even on those roots.
+            require(roots[s < 24.].max() < .001, "roots across West Row")
+            turf = np.take_along_axis(g._lookup(xx, yy, g.sward), beds, 1)
+            require(np.quantile(turf, .99) < .01, "turf in the wheel beds")
+            recovery = np.mean(roots > .2)
+            require(.08 < recovery < .50, "missing or continuous central grass strip")
+            deep = depth > .020
+            paired = np.mean(deep.all(1))
+            separate = np.mean(deep[:, 0] != deep[:, 1])
+            require(.25 < paired < .86 and separate > .16, "wheel hollows no longer fill independently")
+            print(f"Both beds over 20 mm {paired:.1%}, one bed {separate:.1%}, "
+                  f"short turf on crown {recovery:.1%}")
             delta = z-_survey(g.dtm, x, y)
             print(f"Median wheel separation {gauge:.3f} m, depth {np.median(depth)*1000:.1f} mm, "
                   f"road centre minus survey {delta.min():+.3f} to {delta.max():+.3f} m")

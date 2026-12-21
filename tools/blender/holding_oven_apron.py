@@ -63,12 +63,11 @@ def earth(surface, pressed, ash, chalk):
 
 def lane(surface, station, side, x, y, v, chip):
     """Weather the old wheel lips at the turn, retaining their exact grade."""
+    from holding_cartway import CHURCH_ROAD
+    from holding_ground import axle
     from holding_loam import wheels
-    # Use the same centre and gauge as Routed._road.
     clump = _noise((.8*x+.6*y)/1.26, (-.6*x+.8*y)/1.26, 1)
-    wander = .088*np.sin(.63*station)+.039*np.sin(1.53*station)+.021*clump
-    track = side-wander
-    gap = abs(track)-.75-.019*np.sin(.33*station-1.3)
+    track, gap = axle(side, station, clump, CHURCH_ROAD)
     weight = _smooth(1.31, 1.03, abs(track))*_smooth(9.35, 6.77, abs(v))
     active = np.flatnonzero(weight > .0)
     packed, lip, hoof, grain, _, smear, spill = wheels(

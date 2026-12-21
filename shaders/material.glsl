@@ -273,9 +273,14 @@ Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,
             n=normalize(mix(n,film,.92*pool));
         }
         rho*=1.-(1.-metal)*min(.65,.37*porous*amount+.19*pool);
-        roughness=mix(roughness,max(.23,roughness*(sheet?.52:.63)),amount);
+        // Wet blades darken, but their differently tilted faces cannot
+        // carry one continuous glossy film. Preserve the rough turf lobe
+        // even when a whole patch is smaller than a pixel. Bare ground
+        // and standing water retain their own reflections.
+        float filmWeight=earth?amount*(1.-.88*turf):amount;
+        roughness=mix(roughness,max(.23,roughness*(sheet?.52:.63)),filmWeight);
         roughness=mix(roughness,.14,pool);
-        spec=mix(spec,max(spec,earth?.051:.042),amount);
+        spec=mix(spec,max(spec,earth?.051:.042),filmWeight);
         spec=mix(spec,.23,pool);
     }
 #endif

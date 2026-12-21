@@ -68,18 +68,21 @@ float moistureNoise(vec2 p) {
     return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
 
-// Compare opposing bank heights rather than absolute elevation. A
-// uniformly tilted road drains. A compacted wheel rut can hold water.
+// Estimate the lip of a hollow and its easiest downhill exit over the
+// same quarter-metre footprint. A rut may be deep across the wheel bed
+// but nearly open along it. Only opposing soil samples can form a bank.
 float rainHollow(uint i) {
     const uint n=uint(RAIN_SIDE)*4u;
     vec4 left=skyData[i-4u],right=skyData[i+4u];
     vec4 down=skyData[i-n],up=skyData[i+n];
-    vec4 h=vec4(left.x,right.x,down.x,up.x)-skyData[i].x;
-    // A cart, rampart or overhanging roof is not an uphill soil sample.
-    vec2 slope=vec2(h.x+h.y,h.z+h.w);
-    vec2 ground=vec2(left.w*right.w,down.w*up.w)*skyData[i].w;
-    vec2 shape=ground*clamp(slope,vec2(0.),vec2(.05));
-    return max(shape.x,shape.y);
+    vec4 centre=skyData[i];
+    vec2 a=vec2(left.x,down.x)-centre.x;
+    vec2 b=vec2(right.x,up.x)-centre.x;
+    vec2 ground=vec2(left.w*right.w,down.w*up.w)*centre.w;
+    vec2 low=min(a,b)*ground;
+    vec2 depth=ground*clamp(.5*(a+b)+low,vec2(0.),vec2(.05));
+    float closed=smoothstep(-.019,.008,min(low.x,low.y));
+    return max(depth.x,depth.y)*mix(.34,1.,closed);
 }
 float retainedWater(vec3 p) {
     vec2 g=rainPlane(p)/rainPitch(0)-.5;
@@ -100,8 +103,8 @@ float soilPores(vec3 pos) {
 }
 float soilFilm(vec3 pos,float pores,float amount,float normalZ,float turf) {
     float grain=moistureNoise(pos.xy*23.1)+.21*moistureNoise(pos.xy*67.3);
-    float retention=.51*retainedWater(pos)+.93*pores+.34*grain+.57*amount;
-    return smoothstep(1.11,1.58,retention)*smoothstep(.914,.99,normalZ)
+    float retention=.51*retainedWater(pos)+1.04*pores+.31*grain+.55*amount;
+    return smoothstep(1.16,1.61,retention)*smoothstep(.942,.993,normalZ)
         *(1.-smoothstep(.12,.93,turf))*smoothstep(.22,.78,amount);
 }
 

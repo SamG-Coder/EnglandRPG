@@ -14,18 +14,18 @@ A walker arriving from the west can turn along the West Row frontage, take the s
 
 ## Walking the layout
 
-Metres east, north and up are relative to British National Grid E 485876.5, N 464434.5, 153.10 m ODN. The upper junction is at `(16.3, 59.9)` and the lower fork at `(17.9, −39.5)`. The longer outward treads taper over their last 12 m. The central lengths have continuous wear. The existing [church and pond route](routes.md) meets the link at about `(−2.65, −47.8)`.
+Metres east, north and up are relative to British National Grid E 485876.5, N 464434.5, 153.10 m ODN. The upper junction is at `(16.3, 59.9)` and the lower fork at `(17.9, −39.5)`. The longer outward treads taper over their last 12 m. The central lengths have worn wheel beds with patches of short turf between them. The existing [church and pond route](routes.md) meets the link at about `(−2.65, −47.8)`.
 
 | Arm in station order | Length | Start and end Z | Peak centre grade over 40 cm | Maximum support error |
 |---|---:|---|---:|---:|
-| 1B, west to head of green | 224.85 m | +9.469 to −0.542 | 13.34% | 4.28 mm |
-| 1C, head to lower fork | 103.76 m | −0.542 to −7.541 | 17.13% | 3.75 mm |
-| 2B, fork along East Row | 209.79 m | −7.541 to −21.663 | 13.68% | 4.73 mm |
+| 1B, west to head of green | 224.85 m | +9.469 to −0.542 | 14.01% | 6.90 mm |
+| 1C, head to lower fork | 103.76 m | −0.542 to −7.545 | 16.20% | 5.71 mm |
+| 2B, fork along East Row | 209.79 m | −7.545 to −21.794 | 14.77% | 5.17 mm |
 | 3, head along North Row | 137.76 m | −0.542 to −9.498 | 18.65% | 4.82 mm |
-| 4, West Row to head | 30.16 m | −0.230 to −0.542 | 10.33% | 3.01 mm |
-| link, fork to West Row | 22.15 m | −7.541 to −4.359 | 22.84% | 10.05 mm |
+| 4, West Row to head | 30.16 m | −0.232 to −0.542 | 8.98% | 4.18 mm |
+| link, fork to West Row | 22.15 m | −7.545 to −4.358 | 23.86% | 9.98 mm |
 
-Sampling at 5 cm intervals gives changes from the modern survey between −30 and +32 cm along the centrelines. There is more work across the slopes. Steeper banks beside the road are intentional. The wheel hollows outside the junctions are about 1.51 m apart, with median depths of 42–46 mm below a chord across the lane. Track 3 has foot wear. Shared tangent planes at the two junctions disperse the converging ruts. The road to West Row climbs through a modern scarp. A cubic transition carries the last part of this climb to the existing verge.
+Sampling at 5 cm intervals gives changes from the modern survey between −30 and +33 cm along the centrelines. There is more work across the slopes. Steeper banks beside the road are intentional. The wheel hollows outside the junctions are about 1.51 m apart, with median depths of 25–43 mm below a chord across the lane. Track 3 has foot wear. Shallow wheel marks curve between the arms of both junctions and fade over their shared turning areas. The road to West Row climbs through a modern scarp. A cubic transition carries the last part of this climb to the existing verge.
 
 ## E1 and future plots
 

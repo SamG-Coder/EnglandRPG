@@ -19,20 +19,22 @@ The [L2 atlas](../../history/atlas/README.md) gives a modern one-metre survey wi
 
 The source grid stays intact. No inference about a medieval stream follows from the modern low in the railway cut. The worked route stays west of it. Railway earthworks, agricultural cuts, later building terraces, drainage and excavation remain in the wider terrain. The survey also contains the rebuilt dam and a flat return over today's water. No medieval dam crest or submerged depth follows directly from these returns. The modern sheep wash, capped springs and culvert are omitted as structures. This study leaves the flow of water and the removal of later earthworks outside the worked strip unresolved.
 
-The [route layer](../../../tools/blender/holding_routes.py) constructs a second indexed terrain with `holding_routes.apply(Ground())`. Its `.base` retains the H01 scenario. In plan the curves interpolate their control points with shared tangents. For the vertical profile, the lane uses the bilinear survey and a four-metre Gaussian smoothing scale along the curve. A crowned, cross-falling surface blends into the existing slopes beyond the two shoulders. Darker compressed wheel beds, pale lips and occasional loose chalk follow the turn. On the complete route the measured median spacing is 1.514 m with 43.8 mm depth below a cross-lane chord. The centre differs from the modern surface by −0.347 to +0.372 m.
+The [route layer](../../../tools/blender/holding_routes.py) constructs a second indexed terrain with `holding_routes.apply(Ground())`. Its `.base` retains the H01 scenario. In plan the curves interpolate their control points with shared tangents. For the vertical profile, the lane uses the bilinear survey and a four-metre Gaussian smoothing scale along the curve. A crowned, cross-falling surface blends into the existing slopes beyond the two shoulders. The [cartway profile](../../../tools/blender/holding_cartway.py) gives both wheels a common line of travel. Each bed fills independently. A deposit raises the bottom, softens the lip and changes the amount of exposed chalk. The median spacing is 1.514 m and the median depth below a cross-lane chord is 32.0 mm in the route study. The centre differs from the modern surface by −0.342 to +0.371 m.
+
+**C** Across the full lane, both grooves exceed 20 mm depth at 57.2% of sampled sections. Only one exceeds it at another 39.1%. The 20 mm threshold measures how often the ruts break up. Short grass survives in patches on the crown, with clear wheel beds and a bare approach at West Row. The [road detail pass](../../../tools/blender/holding_road_detail.py) fits 24 fractured stone and clay meshes and 24 cropped grass meshes to the terrain. The [tread check](../../../tools/blender/holding_tread_check.py) tests both burial and exposure of each piece after applying the renderer’s placement precision.
 
 | Distance from the frontage, m | Local X, Y in metres | Modern m ODN | Finished local Z |
 |---:|---|---:|---:|
-| 55.3 | −2.8, −45 | 149.33 | −3.971 |
-| 70.5 | −0.7, −60 | 146.74 | −6.237 |
-| 116.5 | −16, −103 | 142.76 | −10.356 |
-| 142.3 | −27.5, −126 | 142.57 | −10.509 |
-| 189.6 | −59, −161 | 146.26 | −6.753 |
-| 216.6 | −73, −184 | 148.13 | −4.989 |
-| 255.4 | −79.3, −222 | 146.55 | −6.642 |
-| 290.0 | −76, −256 | 142.19 | −10.828 |
-| 313.8 | −62, −275 | 138.38 | −14.631 |
-| 333.6 | −45, −285 | 137.45 | −15.650 |
+| 55.3 | −2.8, −45 | 149.33 | −3.963 |
+| 70.5 | −0.7, −60 | 146.74 | −6.228 |
+| 116.5 | −16, −103 | 142.76 | −10.347 |
+| 142.3 | −27.5, −126 | 142.57 | −10.499 |
+| 189.6 | −59, −161 | 146.26 | −6.749 |
+| 216.6 | −73, −184 | 148.13 | −4.981 |
+| 255.4 | −79.3, −222 | 146.55 | −6.636 |
+| 290.0 | −76, −256 | 142.19 | −10.825 |
+| 313.8 | −62, −275 | 138.38 | −14.623 |
+| 333.6 | −45, −285 | 137.45 | −15.644 |
 
 Distances are horizontal along the model, starting at (2.5, 9.7). The route to the south door turns at 289.97 m and totals 327.05 m. The turn at 313.82 m takes the bank walk to 341.98 m. These differ from the atlas's earlier illustrative straight segments. The northern approach runs independently from the parsonage side. The lane keeps access past the houses outside the private yards. Additional rows require their own plot histories.
 
@@ -62,10 +64,10 @@ The CPU geometry check verifies all triangle interiors and edges, every doorway 
 
 | Walk | Horizontal length, m | Highest absolute 40 cm grade | Closest boundary collider, m | Largest nine-point support difference, mm |
 |---|---:|---:|---:|---:|
-| Road | 333.60 | 21.56% | 7.97 | 4.55 |
-| South door | 37.08 | 22.12% | 0.97 | 15.06 |
+| Road | 333.60 | 23.63% | 7.97 | 5.75 |
+| South door | 37.08 | 22.12% | 0.97 | 11.66 |
 | North door | 20.92 | 20.73% | 0.92 | 4.48 |
-| Pond bank | 28.16 | 13.14% | 8.42 | 10.14 |
+| Pond bank | 28.16 | 13.24% | 8.42 | 7.32 |
 
 These are measurements of the model at intervals of at most 5 cm. The support calculation reproduces the 12.5 cm millimetre-quantised walking grid. Live motion, final collision coverage, lighting and carrying effort require separate checks in the game.
 

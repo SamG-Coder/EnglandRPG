@@ -19,6 +19,7 @@ from holding_dale_growth import PREFIX as DALE
 from holding_flora import PREFIX as FLORA
 from holding_ground import Ground
 from holding_margins import BLADE
+from holding_road_detail import PREFIX as CARTWAY
 from holding_yard_check import array, check
 
 
@@ -32,12 +33,12 @@ def village_ground():
 
 
 def replay_patches(patches, prefix):
-    """Remove the pass being rebuilt and both later grassland additions.
+    """Remove the pass being rebuilt and later grassland and road additions.
 
     The grazing, pasture and bank checks replay their original population
     budgets. Flora and dale contact are checked separately on the full pack.
     """
-    return {k: v for k, v in patches.items() if not k.startswith((prefix, FLORA, DALE))}
+    return {k: v for k, v in patches.items() if not k.startswith((prefix, FLORA, DALE, CARTWAY))}
 
 
 def prior_barriers(boxes):

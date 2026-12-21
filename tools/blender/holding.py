@@ -238,12 +238,16 @@ def main():
         holding_pond_edge.stain(terrain)
         holding_pond_edge.make(ground)
     terrain.make()
+    dale = bool(plants) and {'fields', 'hills'}.issubset(args.layers)
+    if dale:
+        import holding_dale
     patches = {}
     if 'fields' in args.layers and args.patches:
         patches = holding_fields.patch_library(ground, args.patches)
     if 'waysides' in args.layers and args.waysides:
         import holding_local_growth
-        nearby = holding_local_growth.library(ground, walls, args.waysides)
+        roots = list(holding_dale.root_bounds(destination)) if dale else []
+        nearby = holding_local_growth.library(ground, walls, args.waysides, reserved=roots)
         if patches.keys() & nearby.keys():
             raise ValueError('field and wayside prototypes require distinct names')
         patches.update(nearby)
@@ -257,10 +261,9 @@ def main():
     if 'margins' in args.layers and args.banks > 0:
         import holding_banks
         holding_banks.add(ground, walls, patches, args.banks)
-    if plants and {'fields', 'hills'}.issubset(args.layers):
+    if dale:
         # The dale groups use both surveyed surfaces. They follow the bank
         # pass so the original placement choices and tree order are stable.
-        import holding_dale
         holding_dale.add(ground, terrain, destination, walls, plants)
     if 'verge' in args.layers:
         holding_relief.add(ground, patches, tread)
@@ -277,6 +280,9 @@ def main():
     if {'landscape', 'fields', 'hills'}.issubset(args.layers) and args.patches:
         import holding_dale_growth
         holding_dale_growth.add(ground, plants, patches)
+    if {'routes', 'verge'}.issubset(args.layers):
+        import holding_road_detail
+        holding_road_detail.add(ground, patches)
 
     x, y = 6.88, 6.42
     eye = [x, y, float(ground.height(x, y)) + 1.60]

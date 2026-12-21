@@ -18,8 +18,8 @@ The centre is `(−47.95, 129.32, 4.10)` with U at **96.3° anticlockwise from e
 
 | Access | Local position at wall | Graded width | Maximum grade over 40 cm within the first 5 m |
 |---|---|---:|---:|
-| Southern pair | U −5.35, V ±4.11 | 3.00 m | 16.29% west, 14.07% east |
-| Northern pair | U +4.00, V ±4.11 | 3.00 m | 18.89% west, 10.30% east |
+| Southern pair | U −5.35, V ±4.11 | 3.00 m | 16.13% west, 14.07% east |
+| Northern pair | U +4.00, V ±4.11 | 3.00 m | 17.70% west, 10.30% east |
 | North service | U +14.36, V 0 | 1.44 m | 12.14% |
 
 The eastern passage uses a 2.78 m architectural opening in the open trial. The 3 m grading width also supports its reveals and any later blocking.
@@ -28,10 +28,10 @@ The ground object exposes four stationed lines in `ground.manor_ways`. Use `line
 
 | Line | Plan start and end XY | Length | Peak 40 cm grade | Maximum support error |
 |---|---|---:|---:|---:|
-| `track` | (−85.50, 88.24) to (−95.30, 160.25) | 72.94 m | 14.59% | 10.65 mm |
-| `entry` | (−89.29, 128.00) to (−65.31, 127.83) | 24.04 m | 9.01% | 3.98 mm |
-| `south` | Turning area to (−51.45, 123.55) | 15.13 m | 9.21% | 3.37 mm |
-| `north` | Turning area to (−52.47, 132.84) | 14.04 m | 16.01% | 4.13 mm |
+| `track` | (−85.50, 88.24) to (−95.30, 160.25) | 72.94 m | 14.15% | 5.32 mm |
+| `entry` | (−89.29, 128.00) to (−65.31, 127.83) | 24.04 m | 9.02% | 5.28 mm |
+| `south` | Turning area to (−51.45, 123.55) | 15.13 m | 9.19% | 3.71 mm |
+| `north` | Turning area to (−52.47, 132.84) | 14.04 m | 16.01% | 3.20 mm |
 
 ## Applying and checking
 

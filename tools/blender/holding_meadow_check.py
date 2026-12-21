@@ -25,7 +25,8 @@ from holding_yard_check import check
 
 LIMIT = .085  # horizontal metres per metre of local height, any direction
 RESERVE = .002
-RIGID = {"Wayside | Chalk", "Eaves | Sill straw"}
+RIGID = {"Wayside | Chalk", "Eaves | Sill straw",
+         "Cartway | Fractured chalk and clay", "Cartway | Cropped blades"}
 
 
 def _eligibility(table):

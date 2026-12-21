@@ -10,11 +10,14 @@ import numpy as np
 
 from holding_fields import Fields, _key, _retile
 from holding_green import LOWER, Street, _patches as _green_patches
+from holding_ground import axle
 from holding_routes import (_bell, _blend, _box, _corridor, _curve, _distance,
                             _noise, _smooth, _smooth_samples, _tint)
 
 
 UPPER = (197., 165.)
+
+_AXLE_SEEDS = {"track": 67, "entry": 72, "south": 77, "north": 82}
 
 
 @dataclass(frozen=True)
@@ -131,21 +134,20 @@ def _traffic(g, ids, x, y, old, clump, grit, chip):
         a, b, c = clump[use], grit[use], chip[use]
         # Two pale tracks in the open, dispersed into a broad foot-worn
         # turning area at the fork. Rain has cut into one shoulder.
-        sway = .085*np.sin(.46*s+len(key))+.054*a+.016*b
-        axle = abs(d-sway)-.756-.016*np.sin(.29*s)
-        mark = _bell(axle, .135+.011*c)
+        path, gap = axle(d, s, a, seed=_AXLE_SEEDS[key])
+        mark = _bell(gap, .135+.011*c)
         uneven = _noise(2.1*d, .46*s, 913)
         rut = mark*(.76+.163*uneven+.072*c)
         drain = _bell(d-1.68-.12*a, .24)*(.62+.23*a+.14*b)
         fade = _smooth(4.23, 1.74, abs(d)+.118*a)
-        profile = (crest-.017*d*d-.013*d-.046*rut+.011*_bell(abs(axle)-.201, .08)
-                   -.058*drain+.007*c+.004*b-.012*_bell(d-sway, .39))
+        profile = (crest-.017*d*d-.013*d-.046*rut+.011*_bell(abs(gap)-.201, .08)
+                   -.058*drain+.007*c+.004*b-.012*_bell(path, .39))
         if key == "track":
             away = _smooth(1.82, 4.54, abs(y[use]-ENTRY[0][1]))
             bank = _bell(abs(d+.107*a)-2.59, .735)*(.188+.021*a+.017*c)
             profile += bank*away*_smooth(4.1, 8.3, s)
             fade *= _smooth(line.length, line.length-8., s)
-        width = 1.29+.102*a+.087*np.sin(.184*s)
+        width = 1.29+.102*a+.105*_noise(.48*d, .135*s, 297)
         wear = _smooth(width+.49, width-.22, abs(d)+.115*c+.066*b)
         weight = fade*(.17+.83*_bell(d, 1.57))
         weighted[use] += profile*weight

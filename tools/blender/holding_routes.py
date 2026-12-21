@@ -8,6 +8,7 @@ from math import cos, radians, sin
 
 import numpy as np
 
+import holding_cartway
 
 # Interpretative placement from W1 fig. 87 and the W7 grid. U points along
 # the church towards the chancel, V is on the left looking down the nave.
@@ -564,13 +565,19 @@ class Routed:
         height = _survey(self.base.dtm, xx, yy)
         height += .041*clump+.018*scuff+.007*grit
         passable = _smooth(3., 0., beyond)
-        ride, worn, track, wet, chalk = self._road(
-            height, station, offset, road, clump, scuff, grit, banks=self._road_banks)
-        height = _blend(height, ride, passable)
-        worn *= passable
-        track *= passable
-        wet *= passable
-        chalk *= passable
+        lane = holding_cartway.section(
+            height, self.road, station, offset, road, clump, scuff, grit,
+            seed=holding_cartway.CHURCH_ROAD, traffic=.82, banks=self._road_banks)
+        height = _blend(height, lane.height, passable)
+        worn = lane.wear*passable
+        track = lane.pressure*passable
+        wet = lane.damp*passable
+        chalk = lane.chalk*passable
+        # Keep the holding, the junction with the green and the turning
+        # ground at the dam open. Short turf can survive on the climb.
+        roots = lane.roots*_smooth(25., 34., station)*_smooth(
+            self.road.length, self.road.length-8., station)*passable
+        del lane
 
         # Let a broad approach level into each threshold. Feet cut a lighter
         # line than wheels, with wider worn patches inside the two openings.
@@ -650,13 +657,14 @@ class Routed:
         soil = _tint(soil, (.081, .052, .031), wet)
         soil = _tint(soil, (.078, .057, .029), _smooth(.28, -1.2, shore)*.86)
         soil *= (1.+.042*meadow+.046*clump+.055*scuff+.079*grit)[:, None]
-        colour = _tint(turf, soil, worn)
-        gloss = .008+.009*worn+.007*track+.028*wet
-        rough = np.clip(.848-.119*worn-.083*track-.185*wet+.045*grit, .38, .96)
+        exposed = worn*(1.-roots*(1.-foot))
+        colour = _tint(turf, soil, exposed)
+        gloss = .008+.009*exposed+.007*track+.028*wet
+        rough = np.clip(.848-.119*exposed-.083*track-.185*wet+.045*grit, .38, .96)
         surface = np.column_stack((colour, gloss, rough))
         self.surface[ids] = _tint(self.surface[ids], surface, renew)
         self._cover[ids] = _blend(self._cover[ids], (1.-worn)*grass, renew)
-        self.sward[ids] = _blend(self.sward[ids], 1.-worn, renew)
+        self.sward[ids] = _blend(self.sward[ids], 1.-exposed, renew)
         z[ids] = _blend(z[ids], height, renew)
 
     def _road_banks(self, z, s, d, grade, verge, rill, clump, scuff, grit):
@@ -718,43 +726,6 @@ class Routed:
             z[ids] = _blend(z[ids], bank, amount)
         return z
 
-    @staticmethod
-    def _road(z, s, d, grade, clump, scuff, grit, *, banks=None):
-        # Moist dark lines and thrown-up lips on both sides of the wheel
-        # beds. Fine mineral wear follows the direction of travel. A foot
-        # line and intermittent turf share the narrow strip between wheels.
-        wander = .088*np.sin(.63*s)+.039*np.sin(1.53*s)+.021*clump
-        track = d-wander
-        gap = abs(track)-.75-.019*np.sin(.33*s-1.3)
-        streak = _noise(track*9., s*.84, 4)
-        scrape = _noise(track*13.+.18*streak, s*3.2, 5)
-        # Dry fill and loose chalk interrupt the darker wheel traces. The
-        # two ruts weather independently without changing their common axle.
-        fill = _smooth(.09, .81, .70*_noise(track+.14*scuff, s/3.7, 8)
-                       +.30*clump+.21*scuff+.12*grit)
-        rut = _bell(gap, .128+.014*clump+.011*scrape)
-        tread = _bell(gap, .224+.030*streak)
-        lip = _bell(abs(gap)-.205, .085)
-        foot = _bell(track-.053*clump, .285)
-        rill = _bell(d-1.85-.074*clump, .26)
-        verge = _bell(abs(d)-2.26-.08*scuff, .58)
-        # Fall towards the valley on average, with the route benched into
-        # its upslope side. Soften the cut at the edge of the terrace.
-        ride = (grade-.045*d-.013*np.minimum(d*d, 5.)+.067*verge-.075*rill
-                -(.044+.008*clump+.004*scrape)*rut-.013*tread+.011*lip
-                -.016*foot+.009*scuff+.004*grit+.003*scrape)
-        shoulder = abs(d)+.093*clump+.055*scuff
-        z = _blend(z, ride, _smooth(5.1, 1.92, abs(d)))
-        if banks is not None:
-            z = banks(z, s, d, grade, verge, rill, clump, scuff, grit)
-        width = 1.38+.086*np.sin(.17*s)+.104*clump
-        worn = _smooth(width+.47, width-.20, shoulder+.094*grit)
-        worn = np.maximum(worn, .67*rill)
-        track = np.clip((.72*rut+.23*tread)*(1.-.74*fill)+.13*foot+.27*rill, 0., 1.)*worn
-        wet = np.clip(.33*rut+.14*rill+.14*tread, 0., 1.)*(.76+.23*clump+.21*scrape)*(1.-fill)
-        chalk = (.40+.12*streak+.065*scrape+.063*clump+.035*grit+.28*lip
-                 +(.24*fill-.14)*tread-.16*foot)*worn
-        return z, worn, track, wet, chalk
 
 def _runs():
     """Leave matching breaks in the fabric, its supports and the colliders."""

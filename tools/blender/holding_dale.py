@@ -426,6 +426,22 @@ SOUTHEAST = (
 NEAR = NORTH + EAST + CHALK + POOL + REFUGES + SOUTHEAST
 
 
+def root_bounds(directory):
+    """Reserve the low bark of the later dale groups during wayside fitting.
+
+    The small trunk collision rectangles miss the spread of multi-stem
+    shrubs. These wider boxes are planting exclusions only.
+    """
+    radii = {}
+    for key in sorted({row[0] for row in NEAR}):
+        bark = holding_litter._bark(directory/"trees"/(key+".treegen"))
+        low = bark[bark[:, 2] < .20]
+        radii[key] = np.hypot(low[:, 0], low[:, 1]).max()
+    for key, x, y, _, scale in NEAR:
+        r = scale*radii[key]+.06
+        yield x-r, y-r, x+r, y+r
+
+
 def _place(surface, rows, radii, directory):
     # The twelve samples give the same initial bearing as the yard trees.
     # Some thorn stools have several basal rings across the slope. Settle

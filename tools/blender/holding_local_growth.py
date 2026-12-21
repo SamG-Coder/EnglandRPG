@@ -372,7 +372,7 @@ def _fit(ground, stock, sites, space, ids, rows, target, compact=False):
     raise ValueError(f"{len(accepted)} supported placements for {stock.group.name}, need {target}")
 
 
-def library(ground, barriers, limit=DEFAULT_COUNT, audit=None):
+def library(ground, barriers, limit=DEFAULT_COUNT, audit=None, *, reserved=()):
     """Create ordinary Blender prototypes and native patch descriptors.
 
     Each row is x, y, z, yaw in radians, uniform scale and slopes dz/dx,
@@ -386,6 +386,11 @@ def library(ground, barriers, limit=DEFAULT_COUNT, audit=None):
     if limit == 0:
         return {}
     sites = _Habitat(ground, barriers, _rebuilt())
+    # Keep the candidate order and light levels outside the root zones
+    # independent of obstacles from a later pass.
+    if reserved:
+        clearance, _ = _obstacles(sites.x, sites.y, reserved)
+        sites.clear = np.minimum(sites.clear, clearance)
     space = _Spacing()
     result = {}
     coverage = turf.Coverage(sites) if limit > BASE_COUNT else None

@@ -94,7 +94,7 @@ def inspect_tree(directory, record):
             check(w == 512, "expected 512 px shoot atlas")
             leaf_maps = np.frombuffer(blob, 'u1', 12*w*h, cursor).reshape(3, h, w, 4)
         cursor += 12*w*h
-    triangles = 0
+    vertices = triangles = 0
     for part in meta['levels'][0]['parts']:
         n, m, label = part['n'], part['i'], part['name']
         p = np.frombuffer(blob,'<f4',3*n,cursor).reshape(-1,3)
@@ -107,9 +107,10 @@ def inspect_tree(directory, record):
         world, tex = dimensions(p[faces],uv[faces])
         details[label].update(triangles=len(faces),collapsed=int((tex<=1.e-12).sum()),
                               degenerate=int((world<=1.e-14).sum()))
+        vertices += n
         triangles += len(faces)
     check(cursor==len(blob), 'unexpected tree size '+name)
-    return dict(triangles=triangles,parts=details)
+    return dict(vertices=vertices, triangles=triangles, parts=details)
 
 
 def inspect_landscape(path, data):
@@ -221,11 +222,16 @@ def inspect(path):
         check(set(plants)==set(trees),'missing planted species')
     tree_geometry=sum(t['triangles'] for t in trees.values())
     tree_triangles=sum(t['placed']*t['triangles'] for t in trees.values())
-    total=len(parts)+1+2*sum(plants.values())+instances
-    check(total<=65535, 'instance index overflow')
+    # Mirror Site::place. A recipe contributes its geometry once, then
+    # one bark and one leaf transform per tree, including the first.
+    total = len(data['parts']) + 2*sum(plants.values()) + instances
+    unique_vertices = n + sum(t['vertices'] for t in trees.values())
+    check(unique_vertices <= 25_500_000, 'site exceeds native vertex budget')
+    check(m + tree_geometry <= 40_000_000, 'site exceeds native triangle budget')
+    check(total <= 524_288, 'site exceeds native instance budget')
     return dict(scene=path.name,groups=len(parts),mapped_tiles=len(names),native_triangles=m,
                 templates=len(patches),field_instances=instances,placed_field_triangles=placed,
-                instance_count=total,unique_triangles=m+tree_geometry,
+                instance_count=total,unique_triangles=m+tree_geometry,unique_vertices=unique_vertices,
                 placed_triangles=m-template+placed+tree_triangles,
                 trees=sum(plants.values()),tree_recipes=len(trees),tree_tiles=2*len(trees),
                 placed_tree_triangles=tree_triangles,

@@ -15,6 +15,7 @@ import holding_loam
 import holding_manor_ground
 import holding_oven_ground
 import holding_relief
+import holding_road_detail
 import holding_routes
 import holding_verge
 from holding_ground import Ground
@@ -162,6 +163,47 @@ def approaches(g, before):
               round(float(np.median(contrast)), 3))
 
 
+def cartway(g):
+    """Check every transformed chip and blade, including float32 rounding."""
+    from holding_field_patches import _clearance
+    from holding_margins import BLADE
+    from holding_meadow_check import RIGID
+
+    patches = {}
+    chips, shoots = holding_road_detail.add(g, patches)
+    unique = triangles = blades = 0
+    materials = set()
+    heights = []
+    for name, poses in patches.items():
+        item = bpy.context.scene.objects[name]
+        xyz, f = geometry(item)
+        unique += native(item, (xyz, f))
+        triangles += len(poses)*len(f)
+        check(name[:-3] in RIGID, 'Unexpected wind on tread '+name)
+        codes = array(item.data.attributes['holding_surface'].data, 'vector', 3)[:, 2]
+        materials.update(codes)
+        p, _, origins, group = sections(xyz, f)
+        gap = _clearance(g, np.asarray(poses, 'f'), p)
+        for i in range(len(origins)):
+            local = gap[:, group == i]
+            top = local.max(1)
+            check(local.min(1).max() < 0. < top.min(), 'Floating or buried detail '+name)
+            if name.startswith(holding_road_detail.TURF):
+                check(set(codes) <= {BLADE, STRAW} and top.max() < .141, 'Invalid tuft')
+                blades += len(poses)
+                heights.append(top)
+            else:
+                check(len(origins) == 1 and set(codes) <= {STONE, EARTH} and top.max() < .020,
+                      'Broken or oversized fragment '+name)
+    check(materials == {STONE, EARTH, BLADE, STRAW}, 'Missing road material')
+    check(chips > 1500 and shoots > 2000 and blades >= 7*shoots, 'Lost cartway detail')
+    check(.025 < np.median(np.concatenate(heights)) < .085, 'Road grass out of scale')
+    check(chips+shoots == sum(map(len, patches.values())) <= 8000, 'Cartway placement budget')
+    check(unique <= 7500 and triangles <= 820_000, 'Cartway geometry budget')
+    print('CARTWAY', blades, 'blades,', unique, 'native vertices,', triangles, 'placed triangles')
+
+
+
 def main():
     bench.reset()
     g = holding_fields.apply(holding_routes.apply(Ground()))
@@ -177,6 +219,7 @@ def main():
     check(np.array_equal(cover, g._cover) and np.array_equal(roots, g.sward),
           'Altered planting or ground cover')
     holding_verge.make(g)
+    cartway(g)
     chips, lane = pieces(g, 'Lane | chips', (STRAW, STONE, EARTH))
     grit, yard = pieces(g, 'Churchyard | Dispersed', (STONE, EARTH))
     loose, stock = relief(g)

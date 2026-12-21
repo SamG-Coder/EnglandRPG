@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+import holding_cartway
 from holding_fields import Fields, _REFINEMENT, _key, _retile
 from holding_routes import (Routed, _bell, _blend, _box, _corridor, _curve, _distance,
                             _noise, _smooth, _smooth_samples, _survey, _tint)
@@ -18,6 +19,11 @@ HEAD = (16.3, 59.9)
 FORK = (17.9, -39.5)
 LOWER = (-201., -327.)
 UPPER = (197., 126.)
+
+# Independent wear histories. Heavier traffic leaves less of the crown
+# intact on the green and through the links than on the open approaches.
+_CARTWAYS = {"1B": (12, .63), "1C": (44, .91), "2B": (91, .64),
+             "4": (112, .96), "link": (128, .96)}
 
 # These are interpreted stations, chosen on cross sections of the survey.
 # On 2B the narrow low bench at the foot of the scar lies several metres
@@ -273,12 +279,15 @@ def _traffic(g, road, x, y, old, clump, chip, grit):
         damp = _bell(side-1.24, .231)*.49
         height = _blend(old, bench-.018*track-.024*damp, _smooth(3.35, 1.16, side))
         lime = wear*(.21+.108*chip+.037*grit)+.042*track
+        roots = np.zeros_like(d)
     else:
-        # Reuse the physical wheel-bed and drainage section of the main
-        # lane. Vary the phase of abandoned tracks on each approach.
-        phase = {"1B": 164., "1C": 39., "2B": 122., "4": 6., "link": 287.}[key]
-        height, wear, track, damp, lime = Routed._road(
-            old, s+phase, d, level+.026*d, clump, chip, grit)
+        seed, traffic = _CARTWAYS[key]
+        height, wear, track, damp, lime, roots = holding_cartway.section(
+            old, road, s, d, level+.026*d, clump, chip, grit, seed=seed, traffic=traffic)
+        roots *= _smooth(2., 6., np.minimum(s, road.length-s))
+        if key == "link":
+            # The short tread connects two turning areas.
+            roots *= .25
         if key in ("1B", "2B"):
             # A low ridge of thrown-up material survives beside the older
             # hollow, interrupted by later use on the downhill side.
@@ -300,7 +309,31 @@ def _traffic(g, road, x, y, old, clump, chip, grit):
         influence *= _smooth(1.16, 2.42, cross)*oven
         worn *= _smooth(1.13, 1.49, cross)*oven
     weight = influence*(.14+.86*_bell(distance, 1.75))
-    return height, worn, track, damp, lime, influence, weight
+    return holding_cartway.Section(height, worn, track, damp, lime, roots), influence, weight
+
+
+def _turns(net, node, x, y, chip, grit):
+    """Overlapping cart sweeps between the actual arms of the junction.
+
+    Each quadratic meets both approach directions. These are suggestions
+    of traffic through a shared apron, not new routes on the plan.
+    """
+    def arm(key, end=False):
+        road = net.roads[key]
+        return np.array(road.at(road.length-5.6 if end else 5.6)[:2])
+
+    if node == HEAD:
+        start, through, branch = arm("1B", True), arm("1C"), arm("4", True)
+    else:
+        start, through, branch = arm("link"), arm("2B"), arm("1C", True)
+    t = np.linspace(0., 1., 33)[:, None]
+    pressure = np.zeros_like(x)
+    for end, usage in ((through, 1.), (branch, .66)):
+        curve = (1.-t)**2*start+2.*(1.-t)*t*node+t*t*end
+        gap = _distance(x, y, curve)-.75+.042*chip+.024*grit
+        trail = _bell(gap, .184+.024*chip)*(.78+.21*chip+.13*grit)
+        pressure = np.maximum(pressure, usage*trail)
+    return np.minimum(pressure, 1.)
 
 
 def _streets(g, xx, yy, z):
@@ -314,20 +347,21 @@ def _streets(g, xx, yy, z):
         selected[ok] |= _distance(x[ok], y[ok], road.controls) < 8.5
     ids, x, y = ids[selected], x[selected], y[selected]
     old = z[ids].astype(float)
-    mass, total, worn, mark, wet, chalk, bench = np.zeros((7, len(ids)))
+    mass, total, worn, exposed, mark, wet, chalk, bench = np.zeros((8, len(ids)))
     u, v = .62*x+.79*y, .79*x-.62*y
     clump = _noise(u/1.73, v/1.35, 63)
     chip = _noise((u+.08*clump)/.42, v/.34, 64)
     grit = _noise((u+.11*chip)/.151, v/.173, 65)
     for road in net.roads.values():
         use = np.flatnonzero(_distance(x, y, road.controls) < 8.5)
-        target, wear, track, damp, lime, strength, weight = _traffic(
+        lane, strength, weight = _traffic(
             g, road, x[use], y[use], old[use], clump[use], chip[use], grit[use])
         mass[use] += weight
-        total[use] += weight*target
-        worn[use] = np.maximum(worn[use], wear)
+        total[use] += weight*lane.height
+        worn[use] = np.maximum(worn[use], lane.wear)
+        exposed[use] = np.maximum(exposed[use], lane.wear*(1.-lane.roots))
         bench[use] = np.maximum(bench[use], strength)
-        for field, value in ((mark, track), (wet, damp), (chalk, lime)):
+        for field, value in ((mark, lane.pressure), (wet, lane.damp), (chalk, lane.chalk)):
             field[use] = np.maximum(field[use], strength*value)
     target = total/np.maximum(mass, 1.e-12)
     height = _blend(old, target, bench)
@@ -337,9 +371,18 @@ def _streets(g, xx, yy, z):
         blend = _smooth(5.2, 1.71, r)
         tangent = level+east*a+north*b+.013*clump+.008*chip+.004*grit
         height = _blend(height, tangent, blend)
-        worn = np.maximum(worn, _smooth(3.05, 1.57, r+.14*chip+.075*grit))
+        apron = _smooth(3.05, 1.57, r+.14*chip+.075*grit)
+        worn = np.maximum(worn, apron)
+        exposed = np.maximum(exposed, apron)
         mark *= 1.-.68*blend
         chalk += .105*blend*(1.+.37*chip)
+        local = np.flatnonzero(blend > 0.)
+        sweep = blend[local]*_turns(net, node, x[local], y[local], chip[local], grit[local])
+        height[local] -= .013*sweep
+        mark[local] += .28*sweep
+        wet[local] = np.maximum(wet[local], .105*sweep)
+        exposed[local] = np.maximum(exposed[local], sweep)
+        worn[local] = np.maximum(worn[local], sweep)
     dry = np.clip(.44+.27*clump+.21*chip+.096*grit, 0., 1.)
     soil = _tint((.151, .101, .054), (.235, .172, .099), dry)
     soil = _tint(soil, (.363, .293, .207), np.clip(chalk, 0., .87))
@@ -348,9 +391,9 @@ def _streets(g, xx, yy, z):
     soil *= (1.+.039*clump+.044*chip+.048*grit)[:, None]
     surface = np.column_stack((soil, .013+.007*mark+.026*wet,
                                .757-.086*mark-.155*wet+.041*chip))
-    g.surface[ids] = _tint(g.surface[ids], surface, worn)
+    g.surface[ids] = _tint(g.surface[ids], surface, exposed)
     g._cover[ids] *= 1.-worn
-    g.sward[ids] *= 1.-worn
+    g.sward[ids] *= 1.-exposed
     if isinstance(g, Fields):
         # Keep room for a laden animal beside the cropped margin too.
         for field in (g._cut, g._arable):
@@ -405,7 +448,8 @@ def _plot(g, plot, xx, yy, z):
     tie = _smooth(1.45, .67, abs(v+6.22)) * _smooth(.93, .1, _box(u, v, side, gap, -8., -4.4))
     worn = np.maximum.reduce((passage, around, (.66+.092*clod)*yard, tie,
                               _smooth(.97, .24, dist+.046*grit)))
-    worn *= _smooth(.76, 1.17, lane)
+    # Foot traffic cuts through the near verge up to the first wheel bed.
+    worn *= _smooth(.40, .83, lane)
     soil = _tint((.124, .079, .043), (.249, .181, .099),
                  np.clip(.54+.23*clod+.24*scuff+.13*grit, 0., 1.))
     soil = _tint(soil, (.153, .101, .052), .56*_smooth(.15, 0., pad))

@@ -110,7 +110,7 @@ def _prototype(index, tint):
     return group, np.concatenate(beds), np.concatenate(crowns), extent
 
 
-def _fit(ground, x, y, angle, scale, feet, crowns):
+def fit(ground, x, y, angle, scale, feet, crowns, *, max_height, free=None):
     """Fit a common support plane to the packer's exact ground triangles."""
     a, b, h = np.vstack((feet, crowns)).T
     c, s = np.cos(angle), np.sin(angle)
@@ -129,8 +129,9 @@ def _fit(ground, x, y, angle, scale, feet, crowns):
     shift = np.clip(.0, low, high)
     height += shift
     clear = (low <= high) & (np.hypot(dx, dy) <= .61)
-    clear &= gap.max(1)+shift < .013
-    clear &= _free(ground, u, v).all(1)
+    clear &= gap.max(1)+shift < max_height
+    if free is not None:
+        clear &= free(ground, u, v).all(1)
     return np.column_stack((x, y, height, angle, scale, dx, dy))[clear]
 
 
@@ -182,7 +183,7 @@ def add(ground, patches, groups):
     count = 0
     for index, tint, x, y, yaw, scale in groups:
         group, feet, crowns, radius = _prototype(index, tint)
-        rows = _fit(ground, x, y, yaw, scale, feet, crowns)
+        rows = fit(ground, x, y, yaw, scale, feet, crowns, max_height=.013, free=_free)
         accepted = []
         for row in rows:
             # Allow for the 26 mm search cells and the space between samples.
