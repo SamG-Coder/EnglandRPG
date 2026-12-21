@@ -1,7 +1,7 @@
 //! Material-space marks shared by the primary ray and secondary bounces.
 mod droplet;
 mod stains;
-use super::{Anatomy, DROPS, Footing, Frame, Pose, STOWED, anatomy::Hit};
+use super::{Anatomy, DROPS, Footing, Frame, Pose, STOWED, wound::Hit};
 use droplet::Drop;
 use glam::{Mat4, Vec3, Vec4};
 use stains::{Charts, Patch};

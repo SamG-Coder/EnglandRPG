@@ -1,4 +1,6 @@
+mod blows;
 mod calibration;
+mod limbs;
 use super::*;
 use crate::{footing::EYE, people::Locomotion};
 use std::{env, fs::File, path::PathBuf};
@@ -13,6 +15,8 @@ fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
         drops: vec![],
         effects: Default::default(),
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
+        bind: Default::default(),
+        near: Default::default(),
         steps: 0,
         cue: ("", 0.),
         history: Default::default(),

@@ -258,6 +258,18 @@ impl ArmCommand {
 }
 
 impl Walk {
+    /// The guard that would put the hand where this sword is.
+    pub(crate) fn guard(&self, frame: &Frame, sword: Rigid, like: Guard) -> Guard {
+        let turn = frame.facing.unwrap_or(Quat::IDENTITY).conjugate();
+        let rise = 0.75 * self.stature + frame.joints[PELVIS].offset.z;
+        Guard {
+            grip: turn * (sword.offset - frame.root) - Vec3::Z * rise,
+            blade: turn * (sword.rotation * Vec3::Z),
+            edge: turn * (sword.rotation * Vec3::X),
+            ..like
+        }
+    }
+
     /// Replace the command with the physically achieved rotations, including
     /// every finger. No independent translation of the hand is allowed.
     pub(crate) fn finish_weapon(&self, frame: &mut Frame, command: &ArmCommand, angle: [f32; 7]) {

@@ -5,6 +5,7 @@ mod anatomy;
 mod arm;
 mod blood;
 mod clash;
+mod cut;
 mod impact;
 pub(crate) use blood::Marks;
 mod opponent;
@@ -22,7 +23,7 @@ use sword::Sword;
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    people::{Fall, Frame, Rigid, Walk, WeaponArm},
+    people::{Fall, Frame, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::Scene,
 };
 use anatomy::Anatomy;
@@ -58,11 +59,13 @@ impl Blade {
         }
     }
 
-    fn local(self, inverse: Mat4) -> Self {
+    /// As seen from a joint placed like this.
+    fn local(self, place: Rigid) -> Self {
+        let turn = place.rotation.conjugate();
         Self {
-            base: inverse.transform_point3(self.base),
-            tip: inverse.transform_point3(self.tip),
-            edge: inverse.transform_vector3(self.edge),
+            base: turn * (self.base - place.offset),
+            tip: turn * (self.tip - place.offset),
+            edge: turn * self.edge,
         }
     }
 
@@ -88,9 +91,18 @@ struct Fighter {
     /// Cuts through skin, oldest first. Appearance and bleeding read these.
     wounds: Vec<wound::Wound>,
     contacts: u32,
-    separated: [f32; 2],
+    /// This sword against either body, its owner's included.
+    touch: [cut::Contact; 2],
     parries: u32,
     swings: u32,
+}
+
+/// What a man would do this step, before anything stands in his way.
+struct Intent {
+    sample: Sample,
+    /// Nothing once he is down.
+    command: Option<ArmCommand>,
+    strength: [f32; 7],
 }
 
 impl Fighter {
@@ -116,7 +128,7 @@ impl Fighter {
             fall: None,
             wounds: Vec::with_capacity(wound::WOUNDS),
             contacts: 0,
-            separated: [1.; 2],
+            touch: Default::default(),
             parries: 0,
             swings: 0,
         }
@@ -132,8 +144,9 @@ impl Fighter {
         self.fall = None;
         self.wounds.clear();
         self.muscles = arm::Arm::new(self.grip);
+        self.anatomy.heal();
         self.contacts = 0;
-        self.separated = [1.; 2];
+        self.touch.iter_mut().for_each(cut::Contact::reset);
         self.parries = 0;
         self.swings = 0;
     }
@@ -149,13 +162,15 @@ impl Fighter {
             floor,
             sword: &self.sword,
             grip: 0.79 * self.traction,
-            legs: self.legs.map(|s| s * self.response.capacity()),
+            legs: std::array::from_fn(|i| self.legs[i] * self.response.leg(i)),
         };
         self.support
             .travel(self.walk.stance(frame), surface, from, goal, dt)
     }
 
-    fn advance(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Sample {
+    /// Stand, move and reach as far as this body allows. The sword arm is
+    /// posed where it is heading. Contact decides where it arrives.
+    fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Intent {
         self.response.advance(dt);
         if !self.response.down() && self.support.failed() {
             self.response.state = State::Fallen;
@@ -165,7 +180,8 @@ impl Fighter {
         if sample.started {
             self.swings += 1;
         }
-        if self.response.down() {
+        let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
+        let command = if self.response.down() {
             let fall = self.fall.get_or_insert_with(|| {
                 Fall::new(
                     &self.walk,
@@ -174,34 +190,33 @@ impl Fighter {
                 )
             });
             *frame = fall.advance(dt, &|p| floor.ground_height(p));
-            self.sword.advance(None, dt, floor);
+            None
         } else {
             self.support.apply(&self.walk, frame);
             let mut pose = sample.pose;
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
             let demand = if self.sword.held() { self.grip } else { 0. };
-            let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
-            self.muscles.hand.advance(demand * strength, dt);
-            let target =
+            self.muscles
+                .hand
+                .advance(demand * strength * self.response.grip(), dt);
+            let command =
                 self.walk
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
-            self.sword.advance(
-                Some(arm::Drive {
-                    target: &target,
-                    arm: &mut self.muscles,
-                    strength,
-                }),
-                dt,
-                floor,
-            );
-            self.walk.finish_weapon(frame, &target, self.muscles.angle);
-        }
+            self.muscles.mount(&command);
+            self.walk
+                .finish_weapon(frame, &command, self.muscles.ahead(dt));
+            Some(command)
+        };
         if !self.sword.held() || self.response.down() {
             sample.effort = 0.;
             sample.covering = false;
         }
-        sample
+        Intent {
+            sample,
+            command,
+            strength: self.response.arm().map(|s| s * strength),
+        }
     }
 }
 
@@ -225,6 +240,9 @@ pub(crate) struct Duel {
     fighters: [Fighter; 2],
     settings: Settings,
     rival: opponent::Opponent,
+    bind: impact::Bind,
+    /// Joints within reach of each blade, kept to reuse their storage.
+    near: [[Vec<cut::Near>; 2]; 2],
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
@@ -267,6 +285,8 @@ impl Duel {
             fighters: [player, load(1)?],
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
+            bind: Default::default(),
+            near: Default::default(),
             slots,
             drops,
             effects: Default::default(),
@@ -285,6 +305,7 @@ impl Duel {
         self.settings.configure(player);
         player.muscles.hand.start(player.grip);
         self.steps = 0;
+        self.bind = Default::default();
         self.cue = ("", 0.);
         self.history.clear();
         self.effects = Default::default();
@@ -417,11 +438,26 @@ impl Duel {
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
         let enemy = self.rival.advance(&mut self.fighters, eye, floor, dt);
+        let gap = if self.fighters.iter().any(|f| f.response.down()) {
+            f32::INFINITY
+        } else {
+            (eye - self.rival.eye).truncate().length()
+        };
+        for f in &mut self.fighters {
+            f.stroke.measure(gap, dt);
+        }
         let mut frames = [player, enemy];
         let before = self.fighters.each_ref().map(|f| f.sword.blade());
         let held = self.fighters.each_ref().map(|f| f.sword.held());
-        let samples: [Sample; 2] =
-            std::array::from_fn(|i| self.fighters[i].advance(&mut frames[i], dt, floor));
+        let stood = self.fighters.each_ref().map(|f| f.fall.is_none());
+        let intents: [Intent; 2] =
+            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, floor));
+        self.contend(&frames, &intents, floor, dt);
+        for ((f, frame), intent) in self.fighters.iter().zip(&mut frames).zip(&intents) {
+            if let Some(command) = &intent.command {
+                f.walk.finish_weapon(frame, command, f.muscles.angle);
+            }
+        }
         if dt > 0. {
             for (i, was_held) in held.into_iter().enumerate() {
                 if was_held && !self.fighters[i].sword.held() {
@@ -432,7 +468,14 @@ impl Duel {
                     self.fighters[i].stroke.cancel_input();
                 }
             }
-            self.resolve(before, &frames, &samples, floor, dt);
+            for (i, stood) in stood.into_iter().enumerate() {
+                if stood && self.fighters[i].fall.is_some() {
+                    let state = format!("{:?}", self.fighters[i].response.state);
+                    let support = self.fighters[i].support.gauge;
+                    self.record(serde_json::json!({"kind":"down","time":self.time(),"who":i,"state":state,"support":support}));
+                }
+            }
+            self.settle(before, &frames, &intents, floor);
             let flow = self.fighters.each_ref().map(|f| {
                 f.response.flow
                     * if f.response.down() {
@@ -474,6 +517,7 @@ impl Duel {
         "actors":self.fighters.each_ref().map(|f| serde_json::json!({
             "support":f.support.gauge,"grip":f.sword.gauge,"state": format!("{:?}", f.response.state), "loss":f.response.lost,
             "shock":f.response.shock, "wounds": f.response.wounds, "rate": f.response.flow,
+            "capacity": f.response.capacity(), "limbs": f.response.limbs,
             "parries": f.parries, "swings": f.swings, "contacts": f.contacts,
             "cuts": f.wounds.iter().map(wound::Wound::report).collect::<Vec<_>>()
         }))})

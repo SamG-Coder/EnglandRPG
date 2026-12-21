@@ -61,6 +61,15 @@ impl Frame {
         })
     }
 
+    /// One joint in the world, from the bind pose.
+    pub(crate) fn joint(&self, i: usize) -> Rigid {
+        let base = Rigid {
+            rotation: self.facing.unwrap_or(Quat::IDENTITY),
+            offset: self.root,
+        };
+        base.then(self.joints[i])
+    }
+
     pub fn placement(&self, head: bool) -> Mat4 {
         let base = match self.facing {
             Some(rotation) => Mat4::from_rotation_translation(rotation, self.root),

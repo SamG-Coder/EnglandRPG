@@ -141,7 +141,8 @@ impl Foot {
         });
     }
 
-    fn support(&mut self, travel: &Travel, pace: &Pace, dt: f32, settle: bool) {
+    /// `alone` while the other boot is in the air and this one carries him.
+    fn support(&mut self, travel: &Travel, pace: &Pace, dt: f32, settle: bool, alone: bool) {
         let i = self.i;
         let phase = (pace.phase + i as f32) % 2.;
         self.age += dt;
@@ -167,7 +168,7 @@ impl Foot {
         let change = dt * (8. + 6. * pace.run);
         self.roll += (strike + push - self.roll).clamp(-change, change);
         self.toe = self.roll.max(0.);
-        if lift || recover {
+        if (lift || recover) && !alone {
             self.lift(travel, (2. - phase).max(0.26), travel.lift, true);
         } else if settle {
             // A quiet shift of stance carries little weight. Keep the toe
@@ -330,8 +331,13 @@ impl Pace {
         self.velocity += (velocity - self.velocity) * gain(dt, 27.);
         let across = Vec2::from_angle(yaw);
         if moving && !self.moving {
-            let first = if across.dot(velocity) > 0.02 { 1. } else { 0. };
-            self.phase = (first + 1.47 + 0.055 * run) % 2.;
+            // A boot already in the air leads, and lands when it would have.
+            let up = |f: &Foot| f.swing.map(|s| (f.i, (1. - s.progress) * s.beats));
+            let (first, left) = feet
+                .iter()
+                .find_map(up)
+                .unwrap_or((usize::from(across.dot(velocity) > 0.02), 0.53 - 0.055 * run));
+            self.phase = (first as f32 + 2. - left) % 2.;
             self.velocity = velocity;
         }
         self.moving = moving;
@@ -346,6 +352,10 @@ impl Pace {
         // supporting toe leaves before the opposite foot reaches the ground.
         let support = ((0.749 - 0.435 * grade - 0.063 * self.run) * cadence / speed.max(0.2))
             .clamp(0.578, 1.12);
+        // On guard he takes short quick steps. The stance is too wide to
+        // balance for long on either boot.
+        let quick = (2. - 0.30 * self.rate - support).max(0.) * (1. - ramp(1.2, 2., speed));
+        let support = support + if self.guard { quick } else { 0. };
         let encroachment = feet.each_ref().map(|foot| {
             if foot.swing.is_some() {
                 return 0.;
@@ -397,11 +407,14 @@ impl Pace {
             None
         };
         let mut landing = None;
-        for f in feet {
+        for i in 0..2 {
+            // A man on guard never has both boots in the air below a run.
+            let alone = self.guard && travel.support >= 1. && feet[1 - i].swing.is_some();
+            let f = &mut feet[i];
             if f.swing.is_none() {
-                f.support(&travel, self, dt, settling == Some(f.i));
+                f.support(&travel, self, dt, settling == Some(i), alone);
             } else if f.swing(dt, self, &travel, ground) {
-                landing = Some(f.i);
+                landing = Some(i);
             }
         }
         landing

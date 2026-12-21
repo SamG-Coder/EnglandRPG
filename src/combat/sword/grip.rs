@@ -35,6 +35,8 @@ pub(super) fn constrain(
     // Opposed pairs start equally loaded. The two preloads cancel exactly.
     let mut pads = [Pad::default(); PAD_COUNT];
     let spine = body.orientation * Vec3::Z;
+    // The same give each second, however finely the step is divided.
+    let give = 1. - 0.78_f32.powf(dt * 360.);
     for (i, (&force, pair)) in forces.iter().zip(pads.chunks_exact_mut(4)).enumerate() {
         if force <= 0. {
             continue;
@@ -52,7 +54,7 @@ pub(super) fn constrain(
             // Velocity matching plus a compliant pad, never a position snap.
             let start = a.point(offset);
             let gap = start - (body.position + pad.arm);
-            pad.drive = (b.point(offset) - start + gap * 0.22) / dt;
+            pad.drive = (b.point(offset) - start + gap * give) / dt;
             for (k, axis) in [pad.normal, pad.side, spine].into_iter().enumerate() {
                 if let Some(limb) = joint.as_deref() {
                     pad.response[k] = limb.coupling(body.position + pad.arm, axis);

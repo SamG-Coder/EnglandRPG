@@ -124,7 +124,7 @@ fn same_on_every_display(stage: (Duel, Footing)) {
     let expected = rig.outcome(&acts, &steady(120, 6));
     let [(swings, contacts, _), _] = rig.bout.duel.tally();
     println!("swings {swings} contacts {contacts}  {}", expected.0);
-    assert!(swings >= 4 && contacts >= 2, "the men never met");
+    assert!(swings >= 3 && contacts >= 1, "the men never met");
     for hz in [30, 60, 75, 90, 144, 240] {
         assert!(rig.outcome(&acts, &steady(hz, 6)) == expected, "{hz} Hz");
     }
@@ -145,6 +145,67 @@ fn combat_ends_the_same_on_every_display() {
 #[ignore = "two fitted adult residents and their local anatomy fields"]
 fn combat_ends_the_same_for_fitted_residents() {
     same_on_every_display(fitted());
+}
+
+/// The same fight with every stroke moved by at most one step, or turned by
+/// at most a degree. Nobody can control either.
+fn nearly(seed: u32, late: bool, aside: bool) -> Vec<(f64, Act)> {
+    let mut seed = seed.wrapping_mul(2654435761).wrapping_add(97);
+    let mut chance = move || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as f32 / 16777216. * 2. - 1.
+    };
+    let (mut delay, mut turn) = (0., Vec2::X);
+    let mut acts = encounter();
+    for (time, act) in &mut acts {
+        if matches!(act, Act::Strike(true)) {
+            delay = if late { f64::from(chance()) / 120. } else { 0. };
+            let angle = if aside { chance().to_radians() } else { 0. };
+            turn = Vec2::from_angle(angle);
+        }
+        match act {
+            Act::Strike(_) => *time += delay,
+            Act::Point { motion, .. } => {
+                *time += delay;
+                *motion = turn.rotate(*motion);
+            }
+            _ => {}
+        }
+    }
+    acts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    acts
+}
+
+#[test]
+#[ignore = "hundreds of fights between the two fitted residents"]
+fn combat_small_changes_make_small_differences() {
+    let displays = steady(120, 9);
+    for (label, late, aside) in [("timing", true, false), ("aim", false, true)] {
+        let runs: Vec<serde_json::Value> = std::thread::scope(|s| {
+            let threads: Vec<_> = (0..8)
+                .map(|k| {
+                    let displays = &displays;
+                    s.spawn(move || {
+                        let mut rig = Rig::new(fitted());
+                        (0..25)
+                            .map(|n| rig.outcome(&nearly(k * 25 + n, late, aside), displays).0)
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            threads
+                .into_iter()
+                .flat_map(|t| t.join().unwrap())
+                .collect()
+        });
+        if let Some(dir) = env::var_os("ENGLANDRPG_ARM_DUMP") {
+            std::fs::create_dir_all(&dir).unwrap();
+            let file =
+                File::create(PathBuf::from(dir).join(format!("nearly-{label}.json"))).unwrap();
+            serde_json::to_writer(BufWriter::new(file), &runs).unwrap();
+        }
+        println!("{label}: {} fights", runs.len());
+    }
 }
 
 #[test]

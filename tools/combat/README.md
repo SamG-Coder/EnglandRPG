@@ -31,7 +31,7 @@ For a new run, append `--grip 25`, `--thumb 0`, `--wrist 0` or `--traction 0` in
 - The gesture requests a pose. The seven coordinates of the weapon arm respond to gravity, contact, inertia, passive stops and 25 aggregate muscle paths. The design draws on [upper limb modelling](https://mobl.wordpress.ncsu.edu/files/2018/06/Holzbaur2005.pdf#page=4) and [force and velocity curves](https://opensimconfluence.atlassian.net/wiki/spaces/OpenSim33/pages/53674396/Characteristic%2BMusculotendon%2BCurves). The fitted angles, capacities, fatigue and controller gains are game parameters.
 - Five digit controls drive the visible finger chains. Deep and superficial flexor paths cross [different hinges](https://pmc.ncbi.nlm.nih.gov/articles/PMC4981463/). Gripping changes the [wrist moment](https://pmc.ncbi.nlm.nih.gov/articles/PMC6755327/) and [wrist posture affects available force](https://pmc.ncbi.nlm.nih.gov/articles/PMC6920170/). Sixteen opposed contacts transfer impulses to the rigid sword. Missing thumb opposition, slip or excess rotation can release it. A loose blade may miss, glance off or hit its former holder.
 - Five samples under each boot bound support and available traction. [Extrapolated centre of mass](https://pubmed.ncbi.nlm.nih.gov/17935808/) informs the balance estimate. Gait targets and trunk motion remain controlled. Collapse uses a constrained articulated fall.
-- The 8 mm rest-space field combines the fitted skin and clothing with internal tissue categories. The moving blade sweeps the posed field. A hit can generate a reaction, local marks, droplets, accumulating loss or immediate collapse. These are fictional game rules with unitless injury tuning. The field is an approximation of the body and the fitted cloth at rest. It has no clinical validation.
+- The 8 mm rest-space field combines the fitted skin and clothing with internal tissue categories. Its closed surfaces are filled at load, so the body is solid. [A cut](#a-blade-in-a-body) does work on that tissue and [an injury](#what-an-injury-takes) follows from the area it parted. The field is an approximation of the body and the fitted cloth at rest. All of this is a game model. It has no clinical validation.
 
 ## Repeatable checks
 
@@ -63,6 +63,35 @@ python tools/combat/loads.py "$dump/pair-60-100.ndjson" "$dump/pair-60-25.ndjson
 
 ## One clock for the whole fight
 
-[bout.rs](../../src/viewer/bout.rs) advances both men, their feet, muscles, blades and wounds together, 120 steps a second. The blade divides each step into three. Every key, press and drag keeps the time at which it reached the window and takes effect on the first step after that. A draw blends the two steps around its own time, so any display rate shows smooth motion without changing the fight. The view turns with the pointer at once. A pause shows the same moment until the clock resumes, and a stall never replays more than an eighth of a second.
+[bout.rs](../../src/viewer/bout.rs) advances both men, their feet, muscles, blades and wounds together, 120 steps a second. A fast blade near anything it can touch divides each step into as many as 48 parts. Every key, press and drag keeps the time at which it reached the window and takes effect on the first step after that. A draw blends the two steps around its own time, so any display rate shows smooth motion without changing the fight. The view turns with the pointer at once. A pause shows the same moment until the clock resumes, and a stall never replays more than an eighth of a second.
 
-`combat_ends_the_same_on_every_display` plays the same five swings at 30, 60, 75, 90, 120, 144 and 240 Hz and with three uneven sequences. The complete report and the final pose of both men must match exactly. It runs in the standard suite with two rounded stand-ins. The ignored version repeats it with the local fitted men. Equal results do not make the injury rules realistic. A few milliseconds in a swing can still separate a standing man from a fallen one.
+`combat_ends_the_same_on_every_display` plays the same five swings at 30, 60, 75, 90, 120, 144 and 240 Hz and with three uneven sequences. The complete report and the final pose of both men must match exactly. It runs in the standard suite with two rounded stand-ins. The ignored version repeats it with the local fitted men. Equal results do not make the injury rules realistic.
+
+## A blade in a body
+
+[cut.rs](../../src/combat/cut.rs) follows 175 places along the edge through the posed bodies in steps of at most 4 mm. Every uncut cell costs energy, which comes out of the moving sword and the arm behind it. Nothing decides beforehand how deep a blow goes.
+
+| Tissue | kJ to part a square metre |
+| --- | --- |
+| Skull | 33 |
+| Other bone | 11 |
+| Muscle, vessels, organs, soft tissue | 1.6, 1.2, 1.0, 0.7 |
+| Skin and cloth, added to what lies in the same cell | 1.6, 0.7 |
+
+The figures are tuned against whole sections of the two fitted bodies. They are not measured properties. Past about 65° from the cutting line the flat lands and only pushes. Skin needs an edge moving at 2.2 m/s and bone 2.8 m/s, so leaning on a blade does not saw through a limb. Cells that an edge has passed stay cut, and a second blow in the same place goes deeper.
+
+The swordsman gives way when the blade stops inside a body or against the other sword, then draws it out along the cut. An edge that comes out the other side follows through. One blow can open an arm and the chest behind it as two wounds.
+
+## What an injury takes
+
+[response.rs](../../src/combat/response.rs) turns the parted area into bleeding, pain and the use of each limb.
+
+- Bleeding follows the vessels, muscle and organs that were opened. Pain follows the blow and fades over half a minute. Both reduce strength gradually.
+- Each limb and the neck compare the cut with the whole section of the fitted body at that height. Lost muscle weakens the joint and the grip. More than 55% of the bone breaks the limb. A limb whose section is parted is off.
+- A man falls when his legs or his balance fail. A blow that reaches the brain or breaks the neck ends the fight at once.
+
+`fitted_limbs` sends a free sword of known energy straight across each limb. A 14 J flight cuts about a third of the way through the muscle of a forearm. At 34 J the forearm breaks and by 67 J it is off. The thigh takes more than 46 J and the neck holds at 104 J. A sword in flight leaves about half its energy in the limb, and a strong swing with the arm behind it leaves up to 30 J.
+
+`combat_small_changes_make_small_differences` repeats one fight 400 times with each stroke at most one step late or one degree aside. The second man's remaining strength stays between 66 and 76% in nine fights out of ten, and nobody falls.
+
+In the fighting stance one boot now stays down through every change of direction below a run. A man who began to step while the other boot was still settling used to lift both, sink and fall unhurt.

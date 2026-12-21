@@ -25,7 +25,8 @@ fn dot(a: Angles, b: Angles) -> f32 {
 pub(super) struct Drive<'a> {
     pub target: &'a ArmCommand,
     pub arm: &'a mut Arm,
-    pub strength: f32,
+    /// What is left at each joint after fatigue and injury.
+    pub strength: Angles,
 }
 
 #[derive(Default, Clone, serde::Serialize)]
@@ -118,12 +119,17 @@ impl Arm {
         self.desired
     }
 
+    /// Where the joints would be after `dt` at their present rates.
+    pub fn ahead(&self, dt: f32) -> Angles {
+        std::array::from_fn(|i| (self.angle[i] + dt * self.velocity[i]).clamp(MIN[i], MAX[i]))
+    }
+
     pub fn begin(
         &mut self,
         command: &ArmCommand,
         end: Base,
         goal: Angles,
-        strength: f32,
+        strength: Angles,
         holding: bool,
         h: f32,
     ) -> JointLoad {
@@ -174,7 +180,7 @@ impl Arm {
             self.angle,
             self.velocity,
             request,
-            self.strength.map(|s| s * strength),
+            std::array::from_fn(|i| self.strength[i] * strength[i]),
             h,
         );
         torque[6] += self.hand.tendon_nm;
