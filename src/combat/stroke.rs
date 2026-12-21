@@ -15,6 +15,10 @@ pub(super) struct Stroke {
     held: f32,
     guard: bool,
     cover: f32,
+    /// Where the other man's cut comes from, as an angle from his left
+    /// through overhead, and how far the guard has turned to meet it.
+    side: f32,
+    sure: f32,
     load: f32,
     last_angle: f32,
     /// One when the other man stands within reach.
@@ -119,6 +123,43 @@ const COVER: Guard = Guard {
     brace: 1.,
 };
 
+/// Guards against a cut from the left, then every 45 degrees over the head
+/// to the right and back underneath, as grip, blade and body turn. A search
+/// over simulated blows between the fitted men found where each one stops
+/// the cut. They are not taken from a fight book.
+const WARDS: [([f32; 3], [f32; 3], f32); 8] = [
+    ([0.155, -0.322, 1.053], [0.766, -0.240, 0.596], 0.42),
+    ([-0.073, -0.372, 1.600], [0.991, -0.052, -0.124], 0.30),
+    ([-0.217, -0.506, 1.596], [0.960, -0.259, 0.103], 0.00),
+    ([0.024, -0.359, 1.577], [0.791, 0.029, 0.612], -0.29),
+    ([-0.454, -0.481, 1.081], [-0.475, 0.041, 0.879], -0.04),
+    ([-0.196, -0.558, 1.273], [0.633, -0.168, -0.756], 0.55),
+    ([-0.252, -0.480, 1.025], [0.974, 0.010, -0.226], 0.00),
+    ([0.160, -0.458, 1.112], [0.720, -0.294, -0.628], -0.04),
+];
+
+fn ward(side: f32) -> Guard {
+    let at = |i: usize| {
+        let (grip, blade, turn) = WARDS[i % 8];
+        let blade = Vec3::from_array(blade).normalize();
+        let (up, left) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+        // The edge faces the cut, eased towards the front for the wrist.
+        let edge = Vec3::new(left * 0.7, -0.6, up * 0.7);
+        Guard {
+            grip: Vec3::from_array(grip),
+            blade,
+            edge: edge.reject_from_normalized(blade).normalize(),
+            turn,
+            lean: -0.05,
+            bank: -0.05,
+            brace: 1.,
+        }
+    };
+    let turns = side.rem_euclid(std::f32::consts::TAU) / std::f32::consts::FRAC_PI_4;
+    let i = turns as usize;
+    at(i).blend(at(i + 1), ease(turns.fract()))
+}
+
 impl Stroke {
     pub fn ready(&self) -> bool {
         !self.busy() && !self.guard && self.fatigue <= 0.92
@@ -153,6 +194,32 @@ impl Stroke {
             self.drag = None;
             self.queued = None;
         }
+    }
+
+    /// The way his blade will travel, on his own screen, once the other man
+    /// can read it from the drawn arm.
+    pub fn line(&self) -> Option<Vec2> {
+        if let Some(cut) = &self.action {
+            return (cut.phase() < 0.85).then_some(cut.direction);
+        }
+        let drawn = self.drag.or(self.queued)?;
+        (drawn.length_squared() > 400. && self.load > 0.25).then(|| drawn.normalize())
+    }
+
+    /// Turn the guard to meet a cut along `line`. A cut starts opposite to
+    /// where it goes, and his right is this man's left.
+    pub fn watch(&mut self, line: Option<Vec2>, dt: f32) {
+        let Some(line) = line else {
+            self.sure = (self.sure - 1.8 * dt).max(0.);
+            return;
+        };
+        let goal = (-line.y).atan2(-line.x);
+        if self.sure <= 0. || self.cover <= 0. {
+            self.side = goal;
+        }
+        let delta = Vec2::from_angle(self.side).angle_to(Vec2::from_angle(goal));
+        self.side += delta.clamp(-11. * dt, 11. * dt);
+        self.sure = (self.sure + 6. * dt).min(1.);
     }
 
     pub fn cancel_input(&mut self) {
@@ -247,7 +314,10 @@ impl Stroke {
         self.cover =
             (self.cover + dt * if self.guard && !preparing { 4.6 } else { -4.6 }).clamp(0., 1.);
         let mut sample = Sample {
-            pose: rest.blend(COVER, ease(self.cover)),
+            pose: rest.blend(
+                COVER.blend(ward(self.side), ease(self.sure)),
+                ease(self.cover),
+            ),
             effort: 0.,
             started,
             covering: self.cover >= 0.75,

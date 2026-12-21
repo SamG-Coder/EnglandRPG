@@ -12,6 +12,8 @@ struct Rig {
     floor: Footing,
     view: Camera,
     time: f64,
+    /// Whether the opponent tries to parry.
+    parries: bool,
 }
 
 /// Look along -Y at the opponent, as at the start of the movement room.
@@ -27,12 +29,16 @@ impl Rig {
             floor,
             view: home(),
             time: 0.,
+            parries: true,
         }
     }
 
     /// A new man as well. A relocated one breathes on from where he was.
     fn restart(&mut self) {
         self.bout.restart(home(), &self.floor).unwrap();
+        if !self.parries {
+            self.bout.duel.skill(0.);
+        }
         self.player = Player::standing(self.bout.duel.walk(0), home());
         self.view = home();
         self.time = 0.;
@@ -187,6 +193,7 @@ fn combat_small_changes_make_small_differences() {
                     let displays = &displays;
                     s.spawn(move || {
                         let mut rig = Rig::new(fitted());
+                        rig.parries = false;
                         (0..25)
                             .map(|n| rig.outcome(&nearly(k * 25 + n, late, aside), displays).0)
                             .collect::<Vec<_>>()

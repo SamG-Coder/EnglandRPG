@@ -443,8 +443,10 @@ impl Duel {
         } else {
             (eye - self.rival.eye).truncate().length()
         };
-        for f in &mut self.fighters {
+        let lines = self.fighters.each_ref().map(|f| f.stroke.line());
+        for (f, line) in self.fighters.iter_mut().zip([lines[1], lines[0]]) {
             f.stroke.measure(gap, dt);
+            f.stroke.watch(line.filter(|_| gap < 2.2), dt);
         }
         let mut frames = [player, enemy];
         let before = self.fighters.each_ref().map(|f| f.sword.blade());

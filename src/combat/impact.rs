@@ -93,8 +93,14 @@ impl Duel {
                     let met = self.bind.apart < 0.05 || f.touch.iter().any(Contact::engaged);
                     if let Some(drive) = drive.as_mut().filter(|_| met) {
                         // Nobody forces a blade that will not move.
+                        // A man who stands in his guard holds on longer.
+                        let give = if intents[i].sample.covering {
+                            0.45
+                        } else {
+                            0.93
+                        };
                         let slack = ((f.sword.strain() - 0.12) / 0.42).clamp(0., 1.);
-                        drive.strength = drive.strength.map(|s| s * (1. - 0.93 * slack));
+                        drive.strength = drive.strength.map(|s| s * (1. - give * slack));
                     }
                     f.sword.part(span, drive.as_mut(), [0.; 4], part, floor);
                 }

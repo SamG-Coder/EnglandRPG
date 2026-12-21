@@ -1,5 +1,6 @@
-//! A readable sparring partner. The same gesture, animation constraints
-//! and blade sweep apply to both actors. No hit is awarded by the AI.
+//! A readable sparring partner. He sees a stroke a moment late, answers with
+//! the same gestures and limits as the player, and keeps out of reach once
+//! he is hurt or has lost his sword. Nothing here awards a hit or a parry.
 use super::Fighter;
 use crate::{
     footing::{EYE, Footing},
@@ -8,13 +9,40 @@ use crate::{
 use anyhow::{Context, Result};
 use glam::{Vec2, Vec3};
 
+/// Seconds before he answers something he has seen.
+const LAG: f32 = 0.20;
+
+/// Gestures he knows, on his own screen.
+const STROKES: [Vec2; 7] = [
+    Vec2::new(-104., -53.),
+    Vec2::new(37., -128.),
+    Vec2::new(109., 15.),
+    Vec2::new(-61., 83.),
+    Vec2::new(88., -84.),
+    Vec2::new(-121., 6.),
+    Vec2::new(-72., -101.),
+];
+
 pub(super) struct Opponent {
     pub eye: Vec3,
+    /// How likely he is to read a stroke when he is fresh.
+    pub skill: f32,
     gait: Locomotion,
     engaged: bool,
+    /// Seconds until he may strike, or until he lets a drawn stroke go.
     wait: f32,
-    action: u32,
     winding: bool,
+    last: usize,
+    /// How long the present stroke against him has been in sight, whether
+    /// he means to meet it, and how long he keeps his guard up.
+    seen: f32,
+    heed: bool,
+    hold: f32,
+    parries: u32,
+    /// Sideways pace, and seconds until he changes his mind about it.
+    aside: f32,
+    turn: f32,
+    dice: u32,
 }
 
 impl Opponent {
@@ -34,12 +62,26 @@ impl Opponent {
         let gait = Locomotion::new(position - Vec3::Z * EYE, delta.x.atan2(-delta.y));
         Ok(Self {
             eye: position,
+            skill: 0.62,
             gait,
             engaged: false,
             wait: 1.65,
-            action: 0,
             winding: false,
+            last: STROKES.len(),
+            seen: 0.,
+            heed: false,
+            hold: 0.,
+            parries: 0,
+            aside: 0.,
+            turn: 0.,
+            dice: 97,
         })
+    }
+
+    /// Even odds between nothing and one, the same in every run.
+    fn chance(&mut self) -> f32 {
+        self.dice = self.dice.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.dice >> 8) as f32 / 16777216.
     }
 
     pub fn advance(
@@ -54,61 +96,107 @@ impl Opponent {
         let distance = relative.length();
         let dir = relative.normalize_or(Vec2::Y);
         self.gait.face(dir);
-        let mut velocity = Vec2::ZERO;
-        self.engaged |= player.stroke.attacking() || rival.response.wounds > 0;
-        if self.engaged && !player.response.down() && !rival.response.down() && dt > 0. {
-            let staggered = rival.response.stagger > 0.;
-            let approach = ((distance - 1.08) * 2.8).clamp(-0.84, 1.21) * rival.response.capacity();
-            let speed = if staggered {
-                -0.38
-            } else if rival.stroke.aiming() {
-                0.
-            } else {
-                approach
-            };
-            if distance < 6. || speed < 0. {
-                velocity = dir * speed;
-            }
-            if staggered {
-                self.winding = false;
-                self.wait = self.wait.max(0.60);
-            }
-            self.wait -= dt;
-            if self.winding && self.wait <= 0. {
-                rival.stroke.release();
-                self.winding = false;
-                self.wait = 1.74;
-                self.action += 1;
-            } else if self.wait <= 0.
-                && distance < 1.30
-                && !rival.stroke.busy()
-                && rival.sword.held()
-            {
-                let choices = [
-                    Vec2::new(-104., -53.),
-                    Vec2::new(37., -128.),
-                    Vec2::new(109., 15.),
-                    Vec2::new(-61., 83.),
-                ];
-                rival.stroke.cover(false);
-                if rival.stroke.begin() {
-                    rival
-                        .stroke
-                        .drag(choices[self.action as usize % choices.len()]);
-                    self.winding = true;
-                    self.wait = 0.49;
-                }
-            } else if !self.winding {
-                rival
-                    .stroke
-                    .cover(player.stroke.aiming() && self.action % 3 == 1);
-            }
-        }
+        let drawn = player.stroke.line().is_some() && distance < 2.6;
+        self.engaged |= drawn || rival.response.wounds > 0;
+        let fighting = self.engaged && !player.response.down() && !rival.response.down();
+        let velocity = if fighting && dt > 0. {
+            self.fence(player, rival, distance, dt);
+            self.pace(rival, distance, dt).rotate(dir)
+        } else {
+            rival.stroke.cover(false);
+            Vec2::ZERO
+        };
         self.eye = rival.travel(floor, self.eye, velocity, dt);
         self.gait
             .step(&rival.walk, self.eye - Vec3::Z * EYE, dt, |p| {
                 floor.ground_height(p)
             })
             .frame
+    }
+
+    /// Guard, wind up and strike.
+    fn fence(&mut self, player: &Fighter, rival: &mut Fighter, distance: f32, dt: f32) {
+        self.wait -= dt;
+        self.hold -= dt;
+        let staggered = rival.response.stagger > 0.;
+        if staggered || !rival.sword.held() {
+            self.winding = false;
+            self.wait = self.wait.max(0.45);
+        }
+        // One decision for each stroke he sees coming. Pain dulls it.
+        let coming = player.sword.held() && distance < 1.75 && player.stroke.line().is_some();
+        if !coming {
+            self.seen = 0.;
+        } else {
+            if self.seen == 0. {
+                self.heed = self.chance() < self.skill * (0.35 + 0.65 * rival.response.capacity());
+            }
+            self.seen += dt;
+            let late = self.winding && self.wait < 0.10;
+            if self.heed && self.seen > LAG && !late && !rival.stroke.attacking() {
+                self.winding = false;
+                self.hold = 0.17;
+            }
+        }
+        // A parry leaves the other man open.
+        if rival.parries != self.parries {
+            self.parries = rival.parries;
+            self.hold = 0.;
+            self.seen = 0.;
+            self.heed = false;
+            self.wait = 0.;
+        }
+        if self.winding {
+            if self.wait <= 0. {
+                rival.stroke.release();
+                self.winding = false;
+                let hurt = 1. - rival.response.capacity();
+                self.wait = 0.85 + 1.15 * self.chance() + 1.3 * hurt;
+            }
+            return;
+        }
+        rival.stroke.cover(self.hold > 0. && rival.sword.held());
+        let free = self.hold <= 0. && !staggered && rival.sword.held();
+        if self.wait <= 0. && free && distance < 1.30 && rival.stroke.begin() {
+            let mut choice = (self.chance() * STROKES.len() as f32) as usize;
+            if choice == self.last {
+                choice = (choice + 1) % STROKES.len();
+            }
+            self.last = choice;
+            rival.stroke.drag(STROKES[choice % STROKES.len()]);
+            self.winding = true;
+            self.wait = 0.26 + 0.22 * self.chance();
+        }
+    }
+
+    /// Where he goes, with the other man along X. In to strike, out of
+    /// reach when he cannot.
+    fn pace(&mut self, rival: &Fighter, distance: f32, dt: f32) -> Vec2 {
+        if rival.response.stagger > 0. {
+            return Vec2::new(-0.38, 0.);
+        }
+        if rival.stroke.aiming() {
+            return Vec2::ZERO;
+        }
+        self.turn -= dt;
+        if self.turn <= 0. {
+            self.turn = 0.9 + 1.7 * self.chance();
+            self.aside = [-0.30, 0., 0.26][(self.chance() * 3.) as usize % 3];
+        }
+        let strength = rival.response.capacity();
+        let apart = if !rival.sword.held() {
+            2.7
+        } else if strength < 0.5 {
+            1.62
+        } else if self.wait < 0.40 {
+            1.07
+        } else {
+            1.27
+        };
+        if distance > 6. {
+            return Vec2::ZERO;
+        }
+        let along = ((distance - apart) * 2.8).clamp(-0.95, 1.21);
+        Vec2::new(along, self.aside) * strength.max(0.35)
     }
 }

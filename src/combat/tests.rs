@@ -49,6 +49,11 @@ impl Duel {
         self.fighters[i].walk.clone()
     }
 
+    /// Nought never sees a stroke coming.
+    pub(crate) fn skill(&mut self, skill: f32) {
+        self.rival.skill = skill;
+    }
+
     pub(crate) fn grip(&mut self, percent: u8) {
         self.settings.grip = percent;
     }

@@ -11,7 +11,8 @@ pub(super) struct Blow {
     pub report: serde_json::Value,
 }
 
-/// Swing once and watch for `seconds` after the start of the gesture.
+/// Swing once and watch for `seconds` from the start. An alert man sees every
+/// stroke coming and the other never does.
 pub(super) fn swing(
     duel: &mut Duel,
     floor: &Footing,
@@ -19,9 +20,11 @@ pub(super) fn swing(
     gap: f32,
     pull: f32,
     seconds: f32,
+    alert: bool,
 ) -> Blow {
     let feet = Vec3::NEG_Y * (2.02 - gap);
     duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, floor).unwrap();
+    duel.rival.skill = if alert { 9. } else { 0. };
     let mut gait = Locomotion::new(feet, 0.);
     gait.face(Vec2::NEG_Y);
     let (mut lodged, mut buried) = (0., 0f32);
@@ -71,7 +74,7 @@ fn fitted_blows() {
                 s.spawn(move || {
                     let (mut duel, floor) = fitted();
                     jobs.iter()
-                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 140., 1.7))
+                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 140., 1.7, false))
                         .collect::<Vec<_>>()
                 })
             })
@@ -134,4 +137,52 @@ fn fitted_blows() {
         rows.len(),
         start.elapsed().as_secs_f32()
     );
+}
+
+/// A guard raised in time has to meet the cut, whichever way it comes.
+#[test]
+#[ignore = "single blows on the two fitted residents"]
+fn fitted_parries() {
+    let jobs: Vec<(f32, f32)> = (0..24)
+        .flat_map(|d| [0.95, 1.05, 1.15].map(|g| (d as f32 * 15., g)))
+        .collect();
+    let rows: Vec<Blow> = std::thread::scope(|s| {
+        let threads: Vec<_> = jobs
+            .chunks(jobs.len().div_ceil(6))
+            .map(|jobs| {
+                s.spawn(move || {
+                    let (mut duel, floor) = fitted();
+                    jobs.iter()
+                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 140., 1.35, true))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    let mut total = [0; 4];
+    for b in &rows {
+        let events = b.report["events"].as_array().unwrap();
+        let find = |kind: &str| events.iter().find(|e| e["kind"] == kind && e["by"] != 1);
+        let (parry, hit) = (find("parry"), find("contact"));
+        let joules = hit.map_or(0., |h| h["joules"].as_f64().unwrap());
+        let word = match (parry, hit) {
+            (Some(_), None) => "parried",
+            (Some(_), Some(_)) => "parried, then struck",
+            (None, Some(_)) => "struck",
+            _ => "missed",
+        };
+        total[["parried", "parried, then struck", "struck", "missed"]
+            .iter()
+            .position(|w| *w == word)
+            .unwrap()] += 1;
+        if b.gap == 1.05 {
+            println!("{:4} {word:22} {joules:4.1} J", b.degrees);
+        }
+    }
+    println!("parried, parried then struck, struck, missed {total:?}");
+    assert!(total[0] >= 50, "the guard let too much through");
 }

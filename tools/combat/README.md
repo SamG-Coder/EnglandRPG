@@ -94,4 +94,10 @@ The swordsman gives way when the blade stops inside a body or against the other 
 
 `combat_small_changes_make_small_differences` repeats one fight 400 times with each stroke at most one step late or one degree aside. The second man's remaining strength stays between 66 and 76% in nine fights out of ten, and nobody falls.
 
+## The other man
+
+[opponent.rs](../../src/combat/opponent.rs) sees a stroke about a fifth of a second after the arm is drawn back. He then decides once whether to meet it, less often when he is hurt. After a parry he answers at once. He steps in to strike, waits just out of reach, circles a little, and stays well away when he is badly hurt or has lost his sword. He uses the same gestures, limits and blade as the player, and nothing awards him a hit or a parry.
+
+A raised guard turns towards the side the cut comes from, for either man. Its eight positions were found by a search over simulated blows. `fitted_parries` sends 72 cuts from every direction at a man who sees them all. The guard meets 67 and stops 55 without a scratch.
+
 In the fighting stance one boot now stays down through every change of direction below a run. A man who began to step while the other boot was still settling used to lift both, sink and fall unhurt.
