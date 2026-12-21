@@ -1,6 +1,12 @@
 #include "frame.glsl"
 #include "radiance.glsl"
 
+#ifdef NEURAL_INPUT
+#include "display.glsl"
+#include "layers.glsl"
+#include "nr_controls.glsl"
+#endif
+
 layout(set=1,binding=0,rgba16f) writeonly uniform image2D radianceImage;
 layout(set=1,binding=1,r32f) writeonly uniform image2D depthImage;
 layout(set=1,binding=2,rg16f) writeonly uniform image2D motionImage;
@@ -77,7 +83,13 @@ void main(){
     // the ray. Use camera Z for hardware depth and reserve zero for sky.
     float z=max(.015,g.w*dot(frame.forward.xyz,ray));
     float depth=sky?0.:.015/z;
-    imageStore(radianceImage,p,vec4(clamp(hdr,vec3(0.),vec3(64000.)),1.));
+    hdr=clamp(hdr,vec3(0.),vec3(64000.));
+    imageStore(radianceImage,p,vec4(hdr,1.));
     imageStore(depthImage,p,vec4(depth));
     imageStore(motionImage,p,vec4(clamp(motion,-16000.,16000.),0.,0.));
+#ifdef NEURAL_INPUT
+    // The guides and neural controls refer to the same jittered sample.
+    // Write them together to avoid a second dispatch and HDR readback.
+    writeNeural(p,toDisplay(hdr),controlsAt(p));
+#endif
 }

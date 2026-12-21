@@ -115,7 +115,7 @@ pub struct Driver {
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 4],
+    pipes: [vk::Pipeline; 3],
     neural_first: bool,
     ray: bool,
     neural: Option<neural::Pass>,
@@ -217,7 +217,7 @@ impl Driver {
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
             layout: vk::PipelineLayout::null(),
-            pipes: [vk::Pipeline::null(); 4],
+            pipes: [vk::Pipeline::null(); 3],
             neural_first: profile.neural_first(),
             ray: profile.denoises(),
             neural,
@@ -447,6 +447,8 @@ impl Driver {
             for (slot, code) in [
                 if self.ray {
                     include_bytes!(concat!(env!("OUT_DIR"), "/rr_input.spv")).as_slice()
+                } else if self.neural_first {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_early.spv")).as_slice()
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/sr_input.spv")).as_slice()
                 },
@@ -458,20 +460,13 @@ impl Driver {
                     include_bytes!(concat!(env!("OUT_DIR"), "/sr_display.spv")).as_slice()
                 },
                 if self.neural_first {
-                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_early.spv")).as_slice()
+                    include_bytes!(concat!(env!("OUT_DIR"), "/nr_merge.spv")).as_slice()
                 } else {
                     include_bytes!(concat!(env!("OUT_DIR"), "/nr_input.spv")).as_slice()
                 },
-                include_bytes!(concat!(env!("OUT_DIR"), "/nr_merge.spv")).as_slice(),
             ]
             .into_iter()
-            .take(if self.neural_first {
-                4
-            } else if self.neural.is_some() {
-                3
-            } else {
-                2
-            })
+            .take(if self.neural.is_some() { 3 } else { 2 })
             .enumerate()
             {
                 let words = read_spv(&mut Cursor::new(code))?;
@@ -544,8 +539,6 @@ impl Driver {
             )
         };
         let run_neural = |pass: &neural::Pass| -> Result<()> {
-            compute();
-            self.dispatch(q, f.set, 2, image(pass.offset));
             ngx();
             pass.evaluate(
                 self,
@@ -561,7 +554,7 @@ impl Driver {
             compute();
             // Merge into the DLSS input. The path tracer's colour history,
             // depth and motion stay intact for the next frame.
-            self.dispatch(q, f.set, 3, input);
+            self.dispatch(q, f.set, 2, input);
         }
         ngx();
         let ray = (self.ray).then(|| [image(4), image(5), image(6), image(7)]);
@@ -584,6 +577,8 @@ impl Driver {
             "DLSS reconstruction failed to evaluate ({result:#010x})"
         );
         if let Some(pass) = self.neural.as_ref().filter(|_| !self.neural_first) {
+            compute();
+            self.dispatch(q, f.set, 2, image(pass.offset));
             run_neural(pass)?;
         }
         Ok(())
