@@ -3,7 +3,7 @@ use super::*;
 use crate::{footing::EYE, people::Locomotion};
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
 
-fn fitted() -> (Duel, Footing) {
+pub(super) fn fitted() -> (Duel, Footing) {
     let floor = Footing::level([Vec2::splat(-8.), Vec2::splat(8.)], Vec2::ZERO).unwrap();
     let fighters = ["ENGLANDRPG_PLAYER", "ENGLANDRPG_OPPONENT"].map(|key| {
         let path = PathBuf::from(
@@ -15,7 +15,7 @@ fn fitted() -> (Duel, Footing) {
     });
     let duel = Duel {
         fighters,
-        settings: Settings::default(),
+        settings: Default::default(),
         slots: Default::default(),
         drops: vec![],
         effects: Default::default(),
@@ -40,7 +40,7 @@ fn free_sword_trials() {
         let dir = Vec2::from_angle((degrees as f32).to_radians()) * 7.;
         for grip in [0, 10, 20, 25, 30, 35, 40, 45, 50, 55, 65, 80, 100] {
             let eye = Vec3::Z * EYE;
-            duel.settings.grip = grip;
+            duel.settings[0].grip = grip;
             duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
             let mut gait = Locomotion::new(Vec3::ZERO, 0.);
             gait.face(Vec2::NEG_Y);
@@ -96,7 +96,7 @@ fn showroom_replay() {
     for (hz, grip) in [(60, 100), (60, 25), (30, 100), (120, 100), (90, 100)] {
         let mut eye = Vec3::Z * EYE;
         let mut gait = Locomotion::new(Vec3::ZERO, 0.);
-        duel.settings.grip = grip;
+        duel.settings[0].grip = grip;
         duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
         let dt = 1. / hz as f32;
         let name = format!("pair-{hz}-{grip}");

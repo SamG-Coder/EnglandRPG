@@ -200,7 +200,7 @@ impl Fighter {
 
 pub(crate) struct Duel {
     fighters: [Fighter; 2],
-    settings: Settings,
+    settings: [Settings; 2],
     rival: opponent::Opponent,
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
@@ -238,11 +238,13 @@ impl Duel {
             "incomplete sword rig"
         );
         let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
-        let mut player = load(0)?;
-        settings.configure(&mut player);
-        player.muscles.hand.start(player.grip);
+        let mut fighters = [load(0)?, load(1)?];
+        let settings = [settings, Settings::default()];
+        for (s, f) in settings.into_iter().zip(&mut fighters) {
+            s.ready(f);
+        }
         Ok(Self {
-            fighters: [player, load(1)?],
+            fighters,
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
             slots,
@@ -257,12 +259,10 @@ impl Duel {
 
     pub(crate) fn reset(&mut self, eye: Vec3, forward: Vec3, floor: &Footing) -> Result<()> {
         self.rival = opponent::Opponent::new(eye, forward, floor)?;
-        for f in &mut self.fighters {
+        for (s, f) in self.settings.into_iter().zip(&mut self.fighters) {
             f.reset();
+            s.ready(f);
         }
-        let player = &mut self.fighters[0];
-        self.settings.configure(player);
-        player.muscles.hand.start(player.grip);
         self.previous = None;
         self.elapsed = 0.;
         self.cue = ("", 0.);
@@ -454,7 +454,7 @@ impl Duel {
     }
 
     pub(crate) fn report(&self) -> serde_json::Value {
-        serde_json::json!({"settings":self.settings,"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.elapsed,
+        serde_json::json!({"settings":self.settings[0],"opponent_settings":self.settings[1],"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.elapsed,
         "actors":self.fighters.each_ref().map(|f| serde_json::json!({
             "support":f.support.gauge,"grip":f.sword.gauge,"state": format!("{:?}", f.response.state), "loss":f.response.lost,
             "shock":f.response.shock, "wounds": f.response.wounds, "rate": f.response.flow,
