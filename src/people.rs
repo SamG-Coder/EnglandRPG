@@ -1,6 +1,7 @@
 //! Local, metre-scale joint poses shared by the interactive and replay paths.
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
 mod binding;
+pub(crate) mod cloth;
 mod skeleton;
 mod stride;
 
@@ -17,6 +18,11 @@ pub(crate) struct Rigid {
 }
 
 impl Rigid {
+    pub(crate) fn dual(self) -> [[f32; 4]; 2] {
+        let d = Quat::from_xyzw(self.offset.x, self.offset.y, self.offset.z, 0.) * self.rotation;
+        [self.rotation.to_array(), (d * 0.5).to_array()]
+    }
+
     pub const ID: Self = Self {
         rotation: Quat::IDENTITY,
         offset: Vec3::ZERO,
@@ -59,11 +65,13 @@ fn ramp(a: f32, b: f32, t: f32) -> f32 {
 pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
     pub lower_cloth: bool,
+    pub cloth: Option<cloth::Pattern>,
 }
 
 pub(crate) struct Actor {
     pub walk: std::sync::Arc<Walk>,
     pub pieces: Vec<Piece>,
+    pub rotation: Quat,
 }
 
 #[cfg(test)]

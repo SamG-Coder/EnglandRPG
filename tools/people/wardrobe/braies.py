@@ -10,7 +10,7 @@ from mesh import unit
 from .cord import tie
 from .drape import settle
 from .folds import bias_creases, gathers
-from .panels import Pattern, accumulate, ramp, refine_grid, resample
+from .panels import Pattern, accumulate, ramp, refine, refine_grid, resample
 from .seams import running
 from .textile import cloth
 
@@ -180,7 +180,14 @@ def _press(grid, offset, smooth, reference, reverse):
 
 def _fine(piece, points, n):
     """Rolled hems, side seams and compressive wrinkles below solver pitch."""
-    g = refine_grid(points[piece.nodes], n)
+    raw = points[piece.nodes]
+    g = refine_grid(raw, n)
+    if len(raw) > RISE + 1:
+        # The trouser legs separate at this row. Interpolating through
+        # that fork borrows the opposite leg's tangent and opens the seam.
+        for column in (0, -1):
+            g[: RISE * n + 1, column] = refine(raw[: RISE + 1, column], n, 0)
+            g[RISE * n :, column] = refine(raw[RISE:, column], n, 0)
     st = refine_grid(piece.st, n)
     v, u = np.mgrid[: g.shape[0], : g.shape[1]] / n
     x, y, z = g.transpose(2, 0, 1)
@@ -273,8 +280,12 @@ def _fabric(piece, points, n):
     g, normal, colour, st = _fine(piece, points, n)
     grid = np.arange(np.prod(g.shape[:2])).reshape(g.shape[:2])
     faces = triangles(grid, piece.reverse)
-    yield cloth(
-        g.reshape(-1, 3), normal.reshape(-1, 3), colour.reshape(-1, 3), faces, st.reshape(-1, 2)
+    chart = np.moveaxis(np.indices(grid.shape), 0, -1)
+    yield (
+        cloth(
+            g.reshape(-1, 3), normal.reshape(-1, 3), colour.reshape(-1, 3), faces, st.reshape(-1, 2)
+        ),
+        chart,
     )
     trim = [0.51, 0.358, 0.237]
     seed = 623 if piece.reverse else 714
@@ -282,9 +293,15 @@ def _fabric(piece, points, n):
     # face of each turned edge, clear of the joined inner seam.
     if len(piece.nodes) > RISE + 1:
         for h in (round(2.45 * n), -1 - round(3.82 * n)):
-            yield running(g[h, 2:-2], normal[h, 2:-2], trim, seed=seed + h)
+            yield running(g[h, 2:-2], normal[h, 2:-2], trim, seed=seed + h, chart=chart[h, 2:-2])
         j = round((WIDTH / 2 + 0.44) * n)
-        yield running(g[3 * n : -4 * n, j], normal[3 * n : -4 * n, j], trim, seed=seed)
+        yield running(
+            g[3 * n : -4 * n, j],
+            normal[3 * n : -4 * n, j],
+            trim,
+            seed=seed,
+            chart=chart[3 * n : -4 * n, j],
+        )
     for k in [0, -1] if len(piece.nodes) > RISE + 1 else [0]:
         # Real edge thickness, including the dark turn visible looking up a cuff.
         sign = 1 if k == 0 else -1
@@ -294,12 +311,15 @@ def _fabric(piece, points, n):
         indices = np.arange(np.prod(rim.shape[:2])).reshape(rim.shape[:2])
         reverse = piece.reverse != (k == 0)
         faces = triangles(indices, reverse)
-        yield cloth(
-            rim.reshape(-1, 3),
-            _strip(rim, reverse).reshape(-1, 3),
-            [0.507, 0.446, 0.345],
-            faces,
-            roughness=0.83,
+        yield (
+            cloth(
+                rim.reshape(-1, 3),
+                _strip(rim, reverse).reshape(-1, 3),
+                [0.507, 0.446, 0.345],
+                faces,
+                roughness=0.83,
+            ),
+            np.tile(chart[k], (len(layers), 1)),
         )
 
 
@@ -307,16 +327,43 @@ def pieces(liner, subdivisions=3):
     pattern = cut(liner)
     points = drape(pattern)
     for piece in pattern.cloth:
-        yield from _fabric(piece, points, subdivisions)
+        for draw, _ in _fabric(piece, points, subdivisions):
+            yield draw
     yield from tie(pattern, points)
 
 
-def make(folder, liner, name="short-linen"):
+def simulated(pattern, points, subdivisions):
+    from .weave import Weave
+
+    _, _, mass, _, _, hem = _ease(pattern)
+    # Keep the hip seam and the inner return registered. Give the outer
+    # panel extra freedom toward the bottom edge of the garment.
+    contact = np.sum((points - pattern.base) * pattern.normal, axis=1)
+    travel = mass * (7 + 18 * (1 - ramp(hem, 0.0, 3.5)))
+    clearance = np.minimum(travel, np.maximum(0.0, contact - 4.4) * 0.28)
+    weave = Weave(pattern, points, travel, clearance, joins=(RISE,))
+
+    def layers():
+        for i, piece in enumerate(pattern.cloth):
+            yield from weave.panel(i, _fabric(piece, points, subdivisions), subdivisions)
+        yield from weave.fixed(tie(pattern, points))
+
+    return weave, layers()
+
+
+def make(folder, liner, name="short-linen", *, dynamic=False):
     from mesh import write_item
 
     from .textile import linen
 
-    item = write_item(folder, "braies", name, pieces(liner))
+    if dynamic:
+        pattern = cut(liner)
+        weave, layers = simulated(pattern, drape(pattern), 3)
+        item = write_item(folder, "braies", name, layers)
+        weave.write(folder / (name + ".cloth"), item["vertices"])
+        item["fabric"] = "linen"
+    else:
+        item = write_item(folder, "braies", name, pieces(liner))
     linen(folder / (name + ".maps"))
     item["surface"] = True
     return item

@@ -63,3 +63,12 @@ blender --background --factory-startup --python-exit-code 1 --python tools/peopl
 ```
 
 The fitting samples are local geometry derivatives subject to the same model credit as the fitting. The checks do not cover every intermediate time or certify natural movement. Inspect the replay as well.
+
+
+## Live cloth
+
+The short braies on a newly prepared walk include a `.cloth` file beside the mesh. Swap the item with its matching mesh, map, fabric name and attachment data. The body always keeps its own opaque fitted lining. Static pre-existing fits and walking packs without a fabric entry still load.
+
+`wardrobe/weave.py` registers a coarser shared grid to the sewn panel coordinates. The separate cuff returns and running stitches retain the same coordinates as the edge they follow. A tied accessory has a fixed fastening. The complete high-resolution textile is still present in ray queries.
+
+`src/people/cloth/` validates the node budget and attachment ranges. It solves stretch, shear and bending with a fixed 120 Hz extended position-based dynamics step, applies gravity, drag, rain drift and friction against the moving lining, then sends two adjacent steps to the render interpolation path. The solver constrains each node against its registered side of the fitted surface. This supports close-fitting garments with bounded travel. Loose layers need their own collision and clearance checks. A backwards seek or long discontinuity starts a bounded pre-roll. The response coefficients are tuned for this reconstruction without measured historical cloth samples.

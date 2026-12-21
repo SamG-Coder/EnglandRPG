@@ -678,7 +678,7 @@ impl World {
         cmd: vk::CommandBuffer,
         transforms: &[Mat4],
         times: [f32; 2],
-        actor: Option<&crate::people::Frame>,
+        actor: Option<(&crate::people::Frame, crate::weather::Sample)>,
         rebuild: bool,
     ) -> Result<()> {
         ensure!(
@@ -706,7 +706,11 @@ impl World {
         }
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        let skin = self.skin.as_mut().zip(actor).filter(|(s, f)| s.dirty(f));
+        let skin = self
+            .skin
+            .as_mut()
+            .zip(actor)
+            .filter(|(s, (f, _))| s.dirty(f));
         if !moved && !sway && animate.is_none() && skin.is_none() {
             return Ok(());
         }
@@ -727,7 +731,7 @@ impl World {
         if animate.is_some() || skin.is_some() {
             let wind = animate.is_some_and(|d| d.advance(cmd, times));
             let body = skin
-                .map(|(s, f)| s.advance(cmd, f))
+                .map(|(s, (f, weather))| s.advance(cmd, f, weather))
                 .transpose()?
                 .unwrap_or(false);
             q.barrier(

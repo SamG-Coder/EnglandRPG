@@ -3,7 +3,7 @@
 use super::{Staging, deform::History, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
-    people::{Actor, Frame, JOINTS, Rigid, Weights, weights},
+    people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
     scene::Scene,
 };
 use anyhow::Result;
@@ -11,7 +11,7 @@ use anyhow::Result;
 mod tests;
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use std::rc::Rc;
 
 #[repr(C)]
@@ -30,17 +30,16 @@ struct Dispatch {
     vertex: u32,
     previous: u32,
     count: u32,
-}
-
-fn dual(t: Rigid) -> [[f32; 4]; 2] {
-    let distance = Quat::from_xyzw(t.offset.x, t.offset.y, t.offset.z, 0.) * t.rotation;
-    [t.rotation.to_array(), (distance * 0.5).to_array()]
+    cloth: u32,
 }
 
 pub(super) struct Skinner {
     kernel: Kernel<Dispatch>,
     _binding: Buffer,
     palette: Buffer,
+    _mapping: Buffer,
+    motion: Buffer,
+    cloth: cloth::Simulation,
     parts: Vec<Dispatch>,
     time: Option<f32>,
     stale: bool,
@@ -59,9 +58,19 @@ impl Skinner {
         let mut parts = Vec::with_capacity(actor.pieces.len());
         let mut data = Vec::new();
         data.try_reserve_exact(actor.pieces.iter().map(|p| p.range.len()).sum())?;
+        let mut cloth = cloth::Simulation::new(actor.walk.clone(), actor.rotation);
+        let mut attachments = Vec::new();
         for piece in &actor.pieces {
+            let attachment = if let Some(pattern) = &piece.cloth {
+                let start = attachments.len() as u32;
+                cloth.add(pattern, piece.lower_cloth, &mut attachments);
+                start
+            } else {
+                u32::MAX
+            };
             let first = piece.range.start;
             parts.push(Dispatch {
+                cloth: attachment,
                 bind: data.len() as u32,
                 vertex: first - prefix,
                 previous: first - history.previous_base,
@@ -79,17 +88,33 @@ impl Skinner {
                 });
             }
         }
+        if attachments.is_empty() {
+            attachments.push(cloth::Attachment::zeroed());
+        }
+        let mapping = stage.upload(&attachments, Usage::empty())?;
+        let bytes = cloth.len().max(1) * size_of::<cloth::Correction>();
+        let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         let binding = stage.upload(&data, Usage::empty())?;
         let palette = Buffer::new(g, (32 * JOINTS) as u64, Usage::STORAGE_BUFFER, true)?;
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
         let kernel = Kernel::new(
             g,
             shader,
-            &[&binding, &palette, vertices, &history.previous],
+            &[
+                &binding,
+                &palette,
+                vertices,
+                &history.previous,
+                &mapping,
+                &motion,
+            ],
         )?;
         Ok(Self {
             kernel,
             _binding: binding,
+            _mapping: mapping,
+            motion,
+            cloth,
             palette,
             parts,
             time: None,
@@ -101,9 +126,18 @@ impl Skinner {
         self.time != Some(frame.time) || self.stale
     }
 
-    pub fn advance(&mut self, cmd: vk::CommandBuffer, frame: &Frame) -> Result<bool> {
+    pub fn advance(
+        &mut self,
+        cmd: vk::CommandBuffer,
+        frame: &Frame,
+        weather: crate::weather::Sample,
+    ) -> Result<bool> {
         let changed = self.time != Some(frame.time);
-        self.palette.write_prefix(&frame.joints.map(dual))?;
+        self.palette.write_prefix(&frame.joints.map(Rigid::dual))?;
+        if self.cloth.len() != 0 {
+            self.motion
+                .write_prefix(self.cloth.sample(frame.time, weather))?;
+        }
         for part in &self.parts {
             self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
         }

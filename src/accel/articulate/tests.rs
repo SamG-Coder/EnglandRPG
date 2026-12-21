@@ -108,7 +108,7 @@ fn posed_surface_history() -> Result<()> {
             cmd,
             &pose.transforms,
             [0.; 2],
-            pose.actor.as_ref(),
+            pose.actor.as_ref().map(|f| (f, pose.weather)),
             false,
         )?;
         queue.barrier(

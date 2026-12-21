@@ -1,7 +1,8 @@
 //! Bind the fitted exterior in metres. Use identical weights at shared
 //! positions, including split normals and the roots of individual fibres.
+use super::Rigid;
 use super::{ramp, skeleton::*};
-use glam::Vec3;
+use glam::{Quat, Vec3, Vec4};
 
 #[repr(C)]
 #[derive(Default, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -11,6 +12,30 @@ pub(crate) struct Weights {
 }
 
 impl Weights {
+    // Same signed dual-quaternion blend as articulate.comp. The solver
+    // uses the same joints and quantisation as the visible surface.
+    pub(super) fn resolve(self, palette: &[[[f32; 4]; 2]; JOINTS]) -> Rigid {
+        let [a, b] = self.weight.map(|x| x as f32 / 65535.);
+        let mut q = Vec4::ZERO;
+        let mut d = Vec4::ZERO;
+        for (k, w) in self.joint.into_iter().zip([a, b, (1. - a - b).max(0.)]) {
+            if w == 0. {
+                continue;
+            }
+            let [r, t] = palette[k as usize].map(Vec4::from_array);
+            let w = if q.dot(r) < 0. { -w } else { w };
+            q += w * r;
+            d += w * t;
+        }
+        let norm = q.length_recip();
+        let rotation = Quat::from_vec4(q * norm);
+        let t = Quat::from_vec4(d * norm) * rotation.conjugate();
+        Rigid {
+            rotation,
+            offset: Vec3::new(t.x, t.y, t.z) * 2.,
+        }
+    }
+
     fn pair(a: usize, b: usize, t: f32) -> Self {
         Self::blend(a, b, b, t, 0.)
     }

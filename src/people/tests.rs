@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::json;
 
-fn level(height: f32) -> Walk {
+pub(super) fn level(height: f32) -> Walk {
     let steps = (0..7)
         .map(|i| {
             json!({

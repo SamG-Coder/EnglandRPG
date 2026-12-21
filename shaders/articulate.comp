@@ -9,11 +9,16 @@ layout(std430,binding=0) readonly buffer Source { Bind source[]; };
 layout(std430,binding=1) readonly buffer Palette { Bone joints[]; };
 layout(std430,binding=2) buffer Mesh { Vertex vertices[]; };
 layout(std430,binding=3) writeonly buffer History { vec4 previousPosition[]; };
+struct Link { uint ab; uint cd; uint uv; };
+struct Correction { vec4 offset; vec4 turn; };
+layout(std430,binding=4) readonly buffer Threads { Link ties[]; };
+layout(std430,binding=5) readonly buffer Cloth { Correction corrections[]; };
 layout(push_constant) uniform Dispatch {
     uint bindStart;
     uint vertexStart;
     uint previousStart;
     uint count;
+    uint cloth;
 } part;
 
 vec3 rotate(vec4 q,vec3 v){
@@ -42,6 +47,21 @@ void main(){
     vec3 translation=2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
     uint index=part.vertexStart+i;
     previousPosition[part.previousStart+i]=vec4(vertices[index].p.xyz,1.);
-    vertices[index].p.xyz=rotate(q,v.rest)+translation;
-    vertices[index].n.xyz=rotate(q,v.normal);
+    vec3 p=rotate(q,v.rest)+translation;
+    vec3 n=rotate(q,v.normal);
+    if(part.cloth!=0xffffffffu){
+        Link seam=ties[part.cloth+i];
+        uvec4 id=uvec4(seam.ab&65535u,seam.ab>>16u,seam.cd&65535u,seam.cd>>16u);
+        vec2 uv=unpackUnorm2x16(seam.uv);
+        vec4 mixIn=vec4(1.-uv.x,uv.x,1.-uv.x,uv.x)*vec4(1.-uv.y,1.-uv.y,uv.y,uv.y);
+        vec4 turn=vec4(0.);
+        for(uint k=0u;k<4u;++k){
+            Correction c=corrections[id[k]];
+            p+=c.offset.xyz*mixIn[k];
+            turn+=c.turn*mixIn[k];
+        }
+        n=rotate(normalize(turn),n);
+    }
+    vertices[index].p.xyz=p;
+    vertices[index].n.xyz=n;
 }

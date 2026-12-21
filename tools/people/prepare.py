@@ -50,7 +50,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False):
     body["surface"] = True
     items = [body]
     if len(liner) == braies.TOP + 5:
-        items.append(braies.make(folder, liner))
+        items.append(braies.make(folder, liner, dynamic=walk))
     resident = dict(version=1, origin=origin, yaw=yaw, items=items)
     if walk:
         if pose is None:

@@ -6,7 +6,7 @@ from mesh import unit
 from .textile import cloth
 
 
-def running(points, normals, tint, pitch=4.8, radius=0.26, seed=1):
+def running(points, normals, tint, pitch=4.8, radius=0.26, seed=1, *, chart=None):
     """Intermittent stitches in millimetres, with both ends buried in the fold."""
     rng = np.random.default_rng(seed)
     dist = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
@@ -39,4 +39,8 @@ def running(points, normals, tint, pitch=4.8, radius=0.26, seed=1):
     a, b = index[:, :-1], index[:, 1:]
     quad = np.stack((a, np.roll(a, -1, axis=2), np.roll(b, -1, axis=2), b), -1)
     faces = quad.reshape(-1, 4)[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3)
-    return cloth(yarn.reshape(-1, 3), norm.reshape(-1, 3), tint, faces, roughness=0.8)
+    draw = cloth(yarn.reshape(-1, 3), norm.reshape(-1, 3), tint, faces, roughness=0.8)
+    if chart is None:
+        return draw
+    # Every vertex around a thread section shares its puncture location.
+    return draw, np.repeat(sample(chart).reshape(-1, 2), 7, axis=0)

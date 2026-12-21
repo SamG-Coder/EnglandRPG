@@ -3,7 +3,7 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Walk};
+use crate::people::{Actor, Piece, Walk, cloth};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -42,6 +42,7 @@ struct Item {
     #[serde(default)]
     surface: bool,
     sections: Vec<Section>,
+    fabric: Option<cloth::Fabric>,
 }
 
 #[derive(Deserialize)]
@@ -77,6 +78,7 @@ impl Item {
 struct Asset {
     item: Item,
     mesh: File,
+    cloth: Option<cloth::Pattern>,
     surface: Option<(File, usize)>,
 }
 
@@ -116,6 +118,7 @@ impl Outfit {
         }
         let mut items = Vec::with_capacity(m.items.len());
         let mut slots = BTreeSet::new();
+        let mut fabric_budget = cloth::Budget::default();
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
         for item in m.items {
             ensure!(
@@ -150,7 +153,26 @@ impl Outfit {
             } else {
                 None
             };
+            let cloth = item
+                .fabric
+                .map(|fabric| {
+                    ensure!(
+                        m.motion.is_some()
+                            && item.slot != "body"
+                            && item.sections.len() == 1
+                            && item.sections[0].layer == Layer::Cloth,
+                        "cloth requires one animated garment"
+                    );
+                    cloth::Pattern::load(
+                        &asset.with_extension("cloth"),
+                        fabric,
+                        item.vertices,
+                        &mut fabric_budget,
+                    )
+                })
+                .transpose()?;
             items.push(Asset {
+                cloth,
                 item,
                 mesh: f,
                 surface,
@@ -172,10 +194,12 @@ impl Outfit {
         let mut actor = self.motion.map(|walk| Actor {
             walk: std::sync::Arc::new(walk),
             pieces: vec![],
+            rotation: self.rotation,
         });
         for Asset {
             item,
             mut mesh,
+            mut cloth,
             surface,
         } in self.items
         {
@@ -256,7 +280,13 @@ impl Outfit {
                     part.kind = if rigid {
                         Kind::Head
                     } else {
+                        ensure!(
+                            cloth.is_none()
+                                || (first == start as u32 && range.len() == item.vertices),
+                            "garment mapping outside section"
+                        );
                         a.pieces.push(Piece {
+                            cloth: cloth.take(),
                             range,
                             lower_cloth: section.layer == Layer::Cloth,
                         });

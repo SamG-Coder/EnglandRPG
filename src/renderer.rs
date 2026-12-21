@@ -1153,7 +1153,7 @@ impl Renderer {
                 cmd,
                 &self.pose.transforms,
                 [self.pose.wind, self.loaded.wind],
-                self.pose.actor.as_ref(),
+                self.pose.actor.as_ref().map(|f| (f, self.pose.weather)),
                 s.rebuild,
             )?;
             self.q.stamp();

@@ -18,6 +18,29 @@ from wardrobe.seams import running
 from footing import heights, patches
 
 
+class Weave(unittest.TestCase):
+    def test_cuffs_share_the_same_interpolation_nodes_at_a_join(self):
+        from wardrobe.weave import Grid, stations
+
+        rows = stations(18, 4, (10,))
+        ids = np.arange(3 * len(rows)).reshape(len(rows), 3)
+        panel = Grid(ids, rows, np.array([0, 4, 8]), False)
+        sample = panel.coordinates(np.array([9.0, 10.0, 11.0]), np.array([0.0, 0.0, 0.0]))
+        self.assertEqual(sample.shape, (3, 6))
+        self.assertEqual(sample[0, 2], sample[1, 0])
+        self.assertEqual(sample[1, 5], 0)
+        self.assertEqual(sample[1, 0], sample[2, 0])
+
+    def test_stitches_carry_grain_coordinates_through_each_section(self):
+        points = np.array([[0.0, 0.0, 0.0], [30.0, 0.0, 0.0], [60.0, 0.0, 0.0]])
+        normals = np.tile([0.0, 1.0, 0.0], (3, 1))
+        chart = np.column_stack((np.ones(3), np.arange(3)))
+        (_, v, _), uv = running(points, normals, [0.4, 0.4, 0.4], chart=chart)
+        self.assertEqual(len(uv), len(v))
+        self.assertTrue((np.ptp(uv.reshape(-1, 7, 2), axis=1) == 0.0).all())
+        np.testing.assert_allclose(uv[:, 0], 1.0)
+
+
 class Walking(unittest.TestCase):
     def test_heel_and_ball_touch_the_slope_after_rotating_around_a_local_pivot(self):
         xy = np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]])
