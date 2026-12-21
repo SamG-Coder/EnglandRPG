@@ -1,5 +1,6 @@
 //! Opt-in two-person encounter in the live Village. Input, collision and
 //! presentation all use the same posed blade and the same fitted actors.
+//! Time only advances in whole steps. Displays blend two of them.
 mod anatomy;
 mod arm;
 mod blood;
@@ -14,14 +15,14 @@ mod stroke;
 mod support;
 mod sword;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod wound;
 use sword::Sword;
 
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    people::{Fall, Frame, Walk, WeaponArm},
+    people::{Fall, Frame, Rigid, Walk, WeaponArm},
     scene::Scene,
 };
 use anatomy::Anatomy;
@@ -32,12 +33,14 @@ use std::{path::Path, sync::Arc};
 use stroke::{Sample, Stroke};
 
 pub(crate) const DROPS: usize = 40;
-const STOWED: Mat4 = Mat4::from_cols(
-    glam::Vec4::X,
-    glam::Vec4::Y,
-    glam::Vec4::Z,
-    glam::Vec4::new(0., 0., -16., 1.),
-);
+/// Steps per second for both men. The blade divides each one further.
+pub(crate) const RATE: u32 = 120;
+pub(crate) const STEP: f32 = 1. / RATE as f32;
+/// Unused weapons and droplets wait far below the ground.
+const STOWED: Rigid = Rigid {
+    rotation: Quat::IDENTITY,
+    offset: Vec3::new(0., 0., -16.),
+};
 
 #[derive(Clone, Copy)]
 struct Blade {
@@ -93,7 +96,11 @@ struct Fighter {
 impl Fighter {
     fn load(walk: Arc<Walk>, path: &Path) -> Result<Self> {
         let anatomy = Anatomy::load(path, &walk)?;
-        Ok(Self {
+        Ok(Self::new(walk, anatomy))
+    }
+
+    fn new(walk: Arc<Walk>, anatomy: Anatomy) -> Self {
+        Self {
             walk,
             anatomy,
             response: Response::default(),
@@ -112,7 +119,7 @@ impl Fighter {
             separated: [1.; 2],
             parries: 0,
             swings: 0,
-        })
+        }
     }
 
     fn reset(&mut self) {
@@ -198,6 +205,22 @@ impl Fighter {
     }
 }
 
+/// The visible state after one step.
+#[derive(Clone)]
+pub(crate) struct Moment {
+    pub frames: [Frame; 2],
+    swords: [Rigid; 2],
+}
+
+impl Moment {
+    pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
+        Self {
+            frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
+            swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
+        }
+    }
+}
+
 pub(crate) struct Duel {
     fighters: [Fighter; 2],
     settings: Settings,
@@ -205,8 +228,7 @@ pub(crate) struct Duel {
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
-    previous: Option<Frame>,
-    elapsed: f32,
+    steps: u32,
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
 }
@@ -248,8 +270,7 @@ impl Duel {
             slots,
             drops,
             effects: Default::default(),
-            previous: None,
-            elapsed: 0.,
+            steps: 0,
             cue: ("", 0.),
             history: Default::default(),
         })
@@ -263,12 +284,26 @@ impl Duel {
         let player = &mut self.fighters[0];
         self.settings.configure(player);
         player.muscles.hand.start(player.grip);
-        self.previous = None;
-        self.elapsed = 0.;
+        self.steps = 0;
         self.cue = ("", 0.);
         self.history.clear();
         self.effects = Default::default();
         Ok(())
+    }
+
+    /// Seconds since both men took their places.
+    fn time(&self) -> f32 {
+        self.steps as f32 * STEP
+    }
+
+    pub(crate) fn aiming(&self) -> bool {
+        self.fighters[0].stroke.aiming()
+    }
+
+    /// A press now would start to draw the sword back.
+    pub(crate) fn ready(&self) -> bool {
+        let player = &self.fighters[0];
+        !player.response.down() && player.sword.held() && player.stroke.ready()
     }
 
     pub(crate) fn press(&mut self, down: bool) {
@@ -347,89 +382,70 @@ impl Duel {
         if self.fighters[0].response.flow > 0.01 {
             return "Bleeding";
         }
-        if self.elapsed < 6. && !self.fighters[0].stroke.aiming() {
+        if self.time() < 6. && !self.aiming() {
             return "Hold left mouse and drag to swing     /     Right mouse to guard";
         }
         ""
     }
 
-    pub(crate) fn apply(&self, pose: &mut Pose) {
-        for (f, slots) in self.fighters.iter().zip(&self.slots) {
+    /// `behind` is how long before the latest step the display looks.
+    pub(crate) fn apply(&self, pose: &mut Pose, moment: &Moment, behind: f32) {
+        for (sword, slots) in moment.swords.iter().zip(&self.slots) {
             for i in slots {
-                pose.transforms[*i] = f.sword.transform();
+                pose.transforms[*i] = sword.matrix();
             }
         }
-        self.effects.apply(pose, &self.drops);
+        self.effects.apply(pose, &self.drops, behind);
     }
 
-    pub(crate) fn advance(
-        &mut self,
-        floor: &Footing,
-        player: Frame,
-        eye: Vec3,
-        dt: f32,
-    ) -> Vec<Frame> {
-        if dt <= 0. && self.previous.is_some() {
-            return self
+    pub(crate) fn moment(&self) -> Moment {
+        Moment {
+            frames: self
                 .fighters
-                .iter()
-                .map(|f| f.last.clone().unwrap())
-                .collect();
+                .each_ref()
+                .map(|f| f.last.clone().expect("take places before drawing")),
+            swords: self.fighters.each_ref().map(|f| f.sword.placement()),
+        }
+    }
+
+    /// Advance both men by one step, or by nothing to take their places.
+    /// `player` and `eye` already belong to the end of this step.
+    pub(crate) fn step(&mut self, floor: &Footing, player: Frame, eye: Vec3, dt: f32) {
+        debug_assert!(dt == 0. || dt == STEP);
+        if dt > 0. {
+            self.steps += 1;
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
-        let steps = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
-        let tick = dt / steps as f32;
-        for step in 1..=steps {
-            self.elapsed += tick;
-            let mut live = player.clone();
-            if step != steps
-                && let Some(start) = &self.previous
-            {
-                let t = step as f32 / steps as f32;
-                live.root = start.root.lerp(player.root, t);
-                live.time = start.time + (player.time - start.time) * t;
-                live.facing = start.facing.zip(player.facing).map(|(a, b)| a.slerp(b, t));
-                for (j, last) in live.joints.iter_mut().zip(&start.joints) {
-                    j.rotation = last.rotation.slerp(j.rotation, t);
-                    j.offset = last.offset.lerp(j.offset, t);
+        let enemy = self.rival.advance(&mut self.fighters, eye, floor, dt);
+        let mut frames = [player, enemy];
+        let before = self.fighters.each_ref().map(|f| f.sword.blade());
+        let held = self.fighters.each_ref().map(|f| f.sword.held());
+        let samples: [Sample; 2] =
+            std::array::from_fn(|i| self.fighters[i].advance(&mut frames[i], dt, floor));
+        if dt > 0. {
+            for (i, was_held) in held.into_iter().enumerate() {
+                if was_held && !self.fighters[i].sword.held() {
+                    self.record(
+                        serde_json::json!({"kind":"release","time":self.time(),"by":i,
+                    "grip":self.fighters[i].sword.gauge}),
+                    );
+                    self.fighters[i].stroke.cancel_input();
                 }
             }
-            let enemy = self.rival.advance(&mut self.fighters, eye, floor, tick);
-            let mut frames = [live, enemy];
-            let before = self.fighters.each_ref().map(|f| f.sword.blade());
-            let held = self.fighters.each_ref().map(|f| f.sword.held());
-            let samples: [Sample; 2] =
-                std::array::from_fn(|i| self.fighters[i].advance(&mut frames[i], tick, floor));
-            if tick > 0. {
-                for (i, was_held) in held.into_iter().enumerate() {
-                    if was_held && !self.fighters[i].sword.held() {
-                        self.record(
-                            serde_json::json!({"kind":"release","time":self.elapsed,"by":i,
-                        "grip":self.fighters[i].sword.gauge}),
-                        );
-                        self.fighters[i].stroke.cancel_input();
+            self.resolve(before, &frames, &samples, floor, dt);
+            let flow = self.fighters.each_ref().map(|f| {
+                f.response.flow
+                    * if f.response.down() {
+                        (1. - f.response.lost) * 0.3
+                    } else {
+                        1.
                     }
-                }
-                self.resolve(before, &frames, &samples, floor, tick);
-                let flow = self.fighters.each_ref().map(|f| {
-                    f.response.flow
-                        * if f.response.down() {
-                            (1. - f.response.lost) * 0.3
-                        } else {
-                            1.
-                        }
-                });
-                self.effects.advance(&frames, flow, tick, floor);
-            }
-            for (f, frame) in self.fighters.iter_mut().zip(frames) {
-                f.last = Some(frame);
-            }
+            });
+            self.effects.advance(&frames, flow, dt, floor);
         }
-        self.previous = Some(player);
-        self.fighters
-            .iter()
-            .map(|f| f.last.clone().unwrap())
-            .collect()
+        for (f, frame) in self.fighters.iter_mut().zip(frames) {
+            f.last = Some(frame);
+        }
     }
 
     /// Lossless pose input for repeatable garment and reach diagnostics.
@@ -454,7 +470,7 @@ impl Duel {
     }
 
     pub(crate) fn report(&self) -> serde_json::Value {
-        serde_json::json!({"settings":self.settings,"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.elapsed,
+        serde_json::json!({"settings":self.settings,"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.time(),
         "actors":self.fighters.each_ref().map(|f| serde_json::json!({
             "support":f.support.gauge,"grip":f.sword.gauge,"state": format!("{:?}", f.response.state), "loss":f.response.lost,
             "shock":f.response.shock, "wounds": f.response.wounds, "rate": f.response.flow,

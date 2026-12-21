@@ -98,7 +98,7 @@ impl Duel {
                 );
                 f.stroke.interrupt(samples[i].pose, 0.35);
                 self.cue = ("Obstructed", 0.45);
-                self.record(json!({"kind":"obstruction","by":i,"time":self.elapsed}));
+                self.record(json!({"kind":"obstruction","by":i,"time":self.time()}));
                 continue;
             }
             active[i] = samples[i].effort > 0.;
@@ -120,7 +120,7 @@ impl Duel {
                         self.fighters[1 - i].parries += 1;
                     }
                 }
-                self.record(json!({"kind":"parry","time":self.elapsed,"impulse":impulse,"point":c.point.to_array()}));
+                self.record(json!({"kind":"parry","time":self.time(),"impulse":impulse,"point":c.point.to_array()}));
                 self.cue = ("Parried", 0.60);
                 return;
             }
@@ -145,7 +145,7 @@ impl Duel {
             &self.fighters[target].anatomy,
             self.fighters[owner].sword.transform(),
         );
-        let time = self.elapsed - (1. - hit.fraction) * dt;
+        let time = self.time() - (1. - hit.fraction) * dt;
         let f = &mut self.fighters[target];
         f.response.hit(hit);
         if hit.cuts() {

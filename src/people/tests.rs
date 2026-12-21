@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::json;
 
-pub(super) fn level(height: f32) -> Walk {
+pub(crate) fn level(height: f32) -> Walk {
     let steps = (0..7)
         .map(|i| {
             json!({
@@ -174,4 +174,51 @@ fn knuckles_and_orbits_do_not_separate_when_looking_ahead() {
             }
         }
     }
+}
+
+/// Half way between two far apart poses of a swing, every bone still meets
+/// its neighbour. Offsets blended on their own would open the wrist.
+#[test]
+fn poses_between_two_steps_stay_joined() {
+    let walk = level(0.);
+    let mut arm = WeaponArm::default();
+    let mut poses = [0., 0.5].map(|phase: f32| {
+        let mut frame = walk.sample(0.);
+        let aim = Vec3::new(phase.cos(), -0.32, phase.sin()).normalize();
+        let target = Guard {
+            grip: Vec3::new(-0.16, -0.4, 1.18) + aim * 0.46,
+            blade: aim,
+            ..Guard::READY
+        };
+        // A long first solve reaches the pose at once.
+        arm = WeaponArm::default();
+        let command = walk.prepare_weapon(&mut frame, target, &mut arm, 1. / 120., [1.; 5]);
+        walk.finish_weapon(&mut frame, &command, command.angle);
+        frame
+    });
+    poses[1].facing = Some(Quat::from_rotation_z(0.1));
+    poses[0].facing = Some(Quat::IDENTITY);
+    let [a, b] = &poses;
+    let undo = walk.arm_bind(0).matrix().inverse();
+    let k = skeleton::limb(0);
+    let wrist = undo.transform_point3(Vec3::new(-0.246, -0.041, 0.854));
+    let gap = |f: &Frame| {
+        let at = |j: usize| f.joints[k + j].point(wrist);
+        at(skeleton::FOREARM).distance(at(skeleton::HAND))
+    };
+    let turned = a.joints[k + skeleton::HAND]
+        .rotation
+        .angle_between(b.joints[k + skeleton::HAND].rotation);
+    assert!(turned > 0.2, "{turned}");
+    for i in 0..=8 {
+        let t = i as f32 / 8.;
+        let shown = a.between(b, t);
+        let share = gap(&shown);
+        assert!(share < 0.0035, "wrist open by {share} at {t}");
+        for j in shown.joints {
+            assert!((j.rotation.length() - 1.).abs() < 1e-5);
+        }
+    }
+    assert_eq!(a.between(b, 0.).joints, a.joints);
+    assert_eq!(a.between(b, 1.).joints, b.joints);
 }

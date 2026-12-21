@@ -170,6 +170,10 @@ impl Anatomy {
         );
         let mut bytes = vec![0; COUNT];
         reader.read_exact(&mut bytes)?;
+        Self::build(&bytes, walk)
+    }
+
+    fn build(bytes: &[u8], walk: &Walk) -> Result<Self> {
         let mut bounds = std::array::from_fn::<_, JOINTS, _>(|joint| Bounds {
             joint,
             lo: Vec3::INFINITY,
@@ -177,7 +181,7 @@ impl Anatomy {
         });
         let mut voxels = vec![0; COUNT].into_boxed_slice();
         let mut seen = 0u8;
-        for (i, mask) in bytes.into_iter().enumerate() {
+        for (i, &mask) in bytes.iter().enumerate() {
             if mask == 0 {
                 continue;
             }
@@ -357,5 +361,72 @@ impl Anatomy {
             hit.depth += STEP * 0.5;
             hit.through.add(layers, STEP * 0.5);
         }
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+
+    /// Shells for a level walker, from the same rounded limbs as the fall:
+    /// one garment, skin, muscle, a vessel beside each bone, and organs.
+    pub(crate) fn mannequin(walk: &Walk) -> Anatomy {
+        let h = walk.stature;
+        let spine = [
+            (0.876 + 0.696 * h, 0.146),
+            (1.015 + 0.74 * h, 0.144),
+            (1.274 + 0.86 * h, 0.147),
+            (1.447 + 0.956 * h, 0.06),
+            (1.605 + h, 0.095),
+        ]
+        .map(|(z, r)| (Vec3::Z * z, r));
+        let mut rods: Vec<_> = spine.windows(2).map(|w| (w[0], w[1])).collect();
+        for side in [-1., 1.] {
+            let at = |x: f32, y: f32, z: f32, r: f32| (Vec3::new(x * side, y, z), r);
+            for limb in [
+                [
+                    at(0.204, 0.019, 1.409 + 0.956 * h, 0.061),
+                    at(0.220, 0.016, 1.111 + 0.674 * h, 0.046),
+                    at(0.246, -0.041, 0.854 + 0.478 * h, 0.031),
+                    at(0.235, -0.040, 0.758 + 0.478 * h, 0.033),
+                ],
+                [
+                    at(0.087, 0.004, 0.876 + 0.696 * h, 0.09),
+                    at(0.086, -0.015, 0.482 + 0.414 * h, 0.055),
+                    at(0.087, 0.006, 0.069, 0.043),
+                    at(0.087, -0.140, 0.044, 0.036),
+                ],
+            ] {
+                rods.extend(limb.windows(2).map(|w| (w[0], w[1])));
+            }
+        }
+        let mut bytes = vec![0; COUNT];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            let p = centre(i);
+            // Distance to the axis and depth below the skin of the nearest rod.
+            let (axis, depth, trunk) = rods
+                .iter()
+                .enumerate()
+                .map(|(k, &((a, ra), (b, rb)))| {
+                    let t = ((p - a).dot(b - a) / a.distance_squared(b)).clamp(0., 1.);
+                    let d = p.distance(a.lerp(b, t));
+                    (d, ra + (rb - ra) * t - d, k < 2)
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            for (inside, layer) in [
+                ((-0.013..-0.004).contains(&depth), CLOTH),
+                ((-0.004..0.006).contains(&depth), SKIN),
+                (depth >= 0.006 && axis > 0.016, MUSCLE),
+                (depth > 0. && (0.016..0.024).contains(&axis), VESSELS),
+                (depth > 0. && axis <= 0.016, BONE),
+                (trunk && depth > 0.045, ORGANS),
+            ] {
+                if inside {
+                    *byte |= layer;
+                }
+            }
+        }
+        Anatomy::build(&bytes, walk).unwrap()
     }
 }

@@ -169,9 +169,10 @@ impl Effects {
         self.sources.retain(|s| s.age < 18. && flow[s.actor] > 0.);
     }
 
-    pub fn apply(&self, pose: &mut Pose, slots: &[usize]) {
+    pub fn apply(&self, pose: &mut Pose, slots: &[usize], behind: f32) {
         for (drop, part) in self.drops.iter().zip(slots) {
-            pose.transforms[*part] = drop.map_or(STOWED, Drop::transform);
+            pose.transforms[*part] =
+                drop.map_or_else(|| STOWED.matrix(), |drop| drop.transform(behind));
         }
         pose.marks = self.charts.pack();
     }
