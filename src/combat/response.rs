@@ -21,6 +21,8 @@ pub(super) struct Response {
     pub lost: f32,
     pub flow: f32,
     pub impact: Vec3,
+    /// Joint of the last blow.
+    joint: usize,
     pub stagger: f32,
     onset: f32,
     pub wounds: u32,
@@ -34,6 +36,7 @@ impl Response {
         self.stagger = (0.12 + hit.energy * 0.33).min(0.46);
         self.onset = 0.;
         self.impact = hit.velocity.normalize_or_zero() * hit.energy;
+        self.joint = hit.joint;
         self.shock += hit.shock();
         if hit.cuts() {
             self.wounds += 1;
@@ -42,6 +45,11 @@ impl Response {
         if self.shock >= 1. {
             self.state = State::Catastrophic;
         }
+    }
+
+    /// The last blow went to the neck or the head.
+    pub fn head(&self) -> bool {
+        matches!(self.joint, 3 | 4)
     }
 
     pub fn down(&self) -> bool {

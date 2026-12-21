@@ -5,7 +5,7 @@ pub(crate) mod cloth;
 mod digits;
 pub(crate) use digits::grip_bends;
 mod fall;
-pub(crate) use fall::{Fall, Ground, Wall};
+pub(crate) use fall::{Cause, Fall, Ground, Wall};
 mod gaze;
 mod locomotion;
 mod record;
