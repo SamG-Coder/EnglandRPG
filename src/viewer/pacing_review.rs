@@ -210,7 +210,12 @@ impl Live {
                 ensure!(size == original, "original surface extent was not restored");
                 if let Some(camera) = self.visits.at(K::Digit3) {
                     self.review_key(K::Digit3, o)?;
-                    ensure!(self.renderer.camera == camera, "village shortcut ignored");
+                    let expected = if self.player.is_some() {
+                        chase::control(camera.eye, camera.forward)
+                    } else {
+                        camera
+                    };
+                    ensure!(self.renderer.camera == expected, "village shortcut ignored");
                 }
             }
             20 => {

@@ -62,6 +62,12 @@ impl GenerationCheck {
         });
         println!("GENERATION_CHECK {report}");
         ensure!(
+            self.focused == frames,
+            "Frame Generation check needs a focused window ({}/{} measured frames in focus)",
+            self.focused,
+            frames
+        );
+        ensure!(
             delivered - presents > u64::from(frames),
             "no additional frames reported by Streamline"
         );

@@ -79,9 +79,15 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         ramp(0.139 + border, 0.224 + border, x) * (1. - ramp(1.38, 1.479, shoulder))
     };
     let arm = if let Some(sewn) = sleeve {
-        // Follow each tube to the underarm seam. The rear of the armhole
-        // needs more of the elbow swing where the linen spans the back.
-        let join = ramp(1.090, 1.150, elbow);
+        // Share the load across the gusset. Abruptly switching from chest
+        // to sleeve at the seam stretches a single row during a run.
+        let gusset = ramp(1.020, 1.140, elbow)
+            * ramp(0.145, 0.180, x)
+            * ramp(0.255, 0.195, x)
+            * ramp(0.120, 0.082, (p.y - 0.006).abs());
+        let sewn = sewn + (0.5 - sewn) * gusset;
+        // The back of the armhole follows more of the elbow swing.
+        let join = ramp(1.050, 1.180, elbow);
         let rear = ramp(0.028, 0.088, p.y);
         let back = ramp(0.108, 0.205, x) * (1. - ramp(1.38, 1.479, shoulder));
         let yoke = cap() * (1. - rear) + back * rear;

@@ -840,6 +840,11 @@ impl ApplicationHandler for App {
                     let live = self.live.insert(live);
                     if !live.pacing.reviewing() {
                         live.window.set_visible(true);
+                        // The presentation check is explicitly interactive.
+                        // Request focus once, never again if the user tabs out.
+                        if self.o.check_generation.is_some() && !live.window.has_focus() {
+                            live.window.focus_window();
+                        }
                         live.input.focus(live.window.has_focus());
                     }
                 }
