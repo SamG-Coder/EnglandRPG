@@ -27,9 +27,9 @@ const PASSES: usize = 6;
 /// Steps that a garment takes to come to rest after a jump.
 pub(super) const SETTLE: u32 = 36;
 /// Steps before the first picture of one that goes on while the game runs. It
-/// settles on him from there, so that no picture has to wait for it. With so
-/// many no more shows through it than at any other moment of a run.
-pub(super) const BEGIN: u32 = 8;
+/// settles on him from there, so that no picture has to wait for it. After
+/// eight steps the thighs of a running man still show through a shirt.
+pub(super) const BEGIN: u32 = 16;
 /// One node in so many looks for a nearer place on the body in each step.
 const SEARCH: usize = 4;
 const GRAVITY: f32 = 9.81;
