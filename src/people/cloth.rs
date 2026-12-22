@@ -1,7 +1,10 @@
 //! Fixed-rate cloth on the actual fitted panel topology. The path tracer
 //! sees the displaced triangles and normals, with the same history as skin.
 mod asset;
+#[cfg(test)]
+mod audit;
 mod constraints;
+mod hung;
 mod live;
 #[cfg(test)]
 mod probe;
@@ -16,7 +19,7 @@ use asset::Node;
 pub(crate) use asset::{Attachment, Budget, Fabric, Pattern};
 use bytemuck::{Pod, Zeroable};
 use constraints::Weave;
-use glam::{Quat, Vec3, Vec4};
+use glam::{Quat, Vec2, Vec3, Vec4};
 use std::sync::Arc;
 
 const RATE: f32 = 120.;
@@ -44,8 +47,42 @@ struct Air {
     ticks: f32,
 }
 
-struct Garment {
+/// One piece of clothing: close to the body, or hanging from it.
+enum Garment {
+    Close(Close),
+    Hung(Box<hung::Hung>),
+}
+
+impl Garment {
+    fn len(&self) -> usize {
+        match self {
+            Self::Close(g) => g.nodes.len(),
+            Self::Hung(g) => g.len(),
+        }
+    }
+
+    /// Nodes that can move against the body.
+    #[cfg(test)]
+    fn free(&self) -> usize {
+        match self {
+            Self::Close(g) => g.nodes.iter().filter(|n| n.travel > 0.).count(),
+            Self::Hung(g) => g.free(),
+        }
+    }
+
+    /// One step at 120 Hz to the given pose.
+    fn tick(&mut self, frame: &Frame, reset: bool, air: Air, out: &mut [Correction]) {
+        match self {
+            Self::Close(g) => g.integrate(frame, reset, air, Some(out)),
+            Self::Hung(g) => g.integrate(frame, 1, reset, air, None, Some(out)),
+        }
+    }
+}
+
+struct Close {
     nodes: Vec<Node>,
+    /// Nothing on this garment can move against the body.
+    still: bool,
     cells: Vec<[u16; 4]>,
     weights: Vec<Weights>,
     weave: Weave,
@@ -90,7 +127,7 @@ fn panel_turn(from: Vec3, to: Vec3, sewn: bool) -> Quat {
     }
 }
 
-impl Garment {
+impl Close {
     /// Reserve some of the free travel of this underlayer for the next
     /// garment. Adjacent outward-facing patches can slide. A patch on the
     /// far side of a limb or across a narrow inner seam cannot capture it.
@@ -130,8 +167,10 @@ impl Garment {
         let blank = vec![Vec3::ZERO; rest.len()];
         let mut bind_normal = blank.clone();
         normals(&rest, &p.cells, &mut bind_normal);
+        let nodes = support::fitted_nodes(p, walk);
         Self {
-            nodes: support::fitted_nodes(p, walk),
+            still: nodes.iter().all(|n| n.travel == 0.),
+            nodes,
             tailoring: support::Tailoring::new(p, walk),
             cells: p.cells.clone(),
             weights: p
@@ -256,19 +295,22 @@ fn solve_panels(
     if garments.len() <= 1 || out.len() < 1500 {
         let mut dest = out;
         for garment in garments {
-            let (piece, tail) = dest.split_at_mut(garment.nodes.len());
+            let (piece, tail) = dest.split_at_mut(garment.len());
             solve(garment, piece);
             dest = tail;
         }
         return;
     }
     let (a, b) = garments.split_at_mut(garments.len() / 2);
-    let (left, right) = out.split_at_mut(a.iter().map(|g| g.nodes.len()).sum());
+    let (left, right) = out.split_at_mut(a.iter().map(Garment::len).sum());
     rayon_core::join(
         || solve_panels(a, left, solve),
         || solve_panels(b, right, solve),
     );
 }
+
+/// Height of the ground in metres at a place in the scene.
+type Terrain = Box<dyn Fn(Vec2) -> f32 + Send>;
 
 /// Two adjacent fixed steps, blended at the render clock. Seek from a
 /// bounded pre-roll on discontinuities instead of carrying velocity across.
@@ -276,6 +318,9 @@ pub(crate) struct Simulation {
     walk: Arc<Walk>,
     local_drift: Vec3,
     garments: Vec<Garment>,
+    /// First node of the last hanging garment.
+    hung: u16,
+    ground: Option<Terrain>,
     tick: Option<u32>,
     previous: Option<Frame>,
     substeps: Vec<Frame>,
@@ -292,6 +337,8 @@ impl Simulation {
             // back into actor space. The dry control has no rain drift.
             local_drift: rotation.conjugate() * Vec3::new(1., 0.33, 0.),
             garments: vec![],
+            hung: 0,
+            ground: None,
             tick: None,
             previous: None,
             substeps: Vec::new(),
@@ -301,20 +348,42 @@ impl Simulation {
         }
     }
 
+    /// Cloth of a man who falls comes to rest on this ground.
+    pub fn stand_on(&mut self, height: impl Fn(Vec2) -> f32 + Send + 'static) {
+        self.ground = Some(Box::new(height));
+    }
+
+    /// Whether any piece hangs freely enough to reach the ground.
+    pub fn hangs(&self) -> bool {
+        self.garments.iter().any(|g| matches!(g, Garment::Hung(_)))
+    }
+
     pub fn add(&mut self, p: &Pattern, region: Region, out: &mut Vec<Attachment>) {
         let base = self.next.len() as u16;
-        if !self.garments.is_empty() {
+        let first = if p.rides { self.hung } else { base };
+        out.extend(p.attachments.iter().map(|a| Attachment {
+            corner: a.corner.map(|k| k + first),
+            uv: a.uv,
+        }));
+        if p.rides {
+            return;
+        }
+        if let Some(hang) = &p.hang {
+            // It keeps clear of the inner layers by itself.
+            let cloth = Box::new(hung::Hung::new(p, hang, &self.walk));
+            self.garments.push(Garment::Hung(cloth));
+            self.hung = base;
+        } else {
             let mut by_height = p.nodes.clone();
             by_height.sort_unstable_by(|a, b| a.point.z.total_cmp(&b.point.z));
             for inner in &mut self.garments {
-                inner.cover(&by_height);
+                if let Garment::Close(inner) = inner {
+                    inner.cover(&by_height);
+                }
             }
+            self.garments
+                .push(Garment::Close(Close::new(p, &self.walk, region)));
         }
-        self.garments.push(Garment::new(p, &self.walk, region));
-        out.extend(p.attachments.iter().map(|a| Attachment {
-            corner: a.corner.map(|k| k + base),
-            uv: a.uv,
-        }));
         let end = base as usize + p.nodes.len();
         self.next.resize(end, Correction::ID);
         self.last.resize(end, Correction::ID);
@@ -325,11 +394,31 @@ impl Simulation {
         self.next.len()
     }
 
+    /// State of the nodes of every hanging garment.
+    #[cfg(test)]
+    fn inspect(&self, root: Vec3) -> Vec<Vec<[f32; 8]>> {
+        let hung = self.garments.iter().filter_map(|g| match g {
+            Garment::Hung(h) => Some(h.inspect(root)),
+            Garment::Close(_) => None,
+        });
+        hung.collect()
+    }
+
+    /// Where the first hanging garment looks for the body.
+    #[cfg(test)]
+    fn places(&self, root: Vec3) -> Vec<[f32; 8]> {
+        let mut hung = self.garments.iter().filter_map(|g| match g {
+            Garment::Hung(h) => Some(h.places(root)),
+            Garment::Close(_) => None,
+        });
+        hung.next().unwrap_or_default()
+    }
+
     fn solve(&mut self, tick: u32, reset: bool, air: Air) {
         let f = self.walk.sample(tick as f32 * STEP);
         std::mem::swap(&mut self.next, &mut self.last);
         solve_panels(&mut self.garments, &mut self.next, &|g, out| {
-            g.integrate(&f, reset, air, Some(out));
+            g.tick(&f, reset, air, out);
         });
         self.tick = Some(tick);
     }

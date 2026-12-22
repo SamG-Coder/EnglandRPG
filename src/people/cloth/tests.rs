@@ -24,8 +24,17 @@ fn swatch() -> Pattern {
         cells,
         attachments,
         sleeves: Vec::new(),
+        hang: None,
+        rides: false,
         fabric: Fabric::Linen,
     }
+}
+
+fn close(sim: &Simulation, i: usize) -> &Close {
+    let Garment::Close(garment) = &sim.garments[i] else {
+        panic!("not a close garment");
+    };
+    garment
 }
 
 fn rig() -> Simulation {
@@ -203,8 +212,8 @@ fn intermediate_physics_ticks_need_no_render_surface() {
     for sleeves in [vec![], vec![0; 9]] {
         let mut pattern = swatch();
         pattern.sleeves = sleeves;
-        let mut every = Garment::new(&pattern, &walk, Region::Lower);
-        let mut visible = Garment::new(&pattern, &walk, Region::Lower);
+        let mut every = Close::new(&pattern, &walk, Region::Lower);
+        let mut visible = Close::new(&pattern, &walk, Region::Lower);
         let mut full = [Correction::ID; 9];
         let mut last = full;
         for i in 0..120 {
@@ -288,11 +297,11 @@ fn close_matching_panels_share_the_available_gap() {
     }
     coat.nodes[0].outward = Vec3::Y;
     sim.add(&coat, Region::Lower, &mut vec![]);
-    let first = &sim.garments[0].nodes;
+    let first = &close(&sim, 0).nodes;
     assert_eq!(first[0].travel, 0.024);
     assert!(first[1].travel > 0. && first[1].travel + coat.nodes[1].clearance < 0.012);
     assert_eq!(first[6].travel, 0.);
-    assert_eq!(sim.garments[1].nodes[1].travel, 0.024);
+    assert_eq!(close(&sim, 1).nodes[1].travel, 0.024);
 }
 
 #[test]
@@ -361,6 +370,6 @@ fn sewn_sleeve_and_waist_stay_independent_across_the_same_point() {
     let centre = shirt.nodes[0].point.lerp(shirt.nodes[4].point, 0.5);
     assert!(shirt.anchor(0).unwrap().abs_diff_eq(centre, 1.0e-6));
     shirt.nodes[1].point = shirt.nodes[0].point;
-    let garment = Garment::new(&shirt, &crate::people::tests::level(0.), Region::Lower);
+    let garment = Close::new(&shirt, &crate::people::tests::level(0.), Region::Lower);
     assert_ne!(garment.weights[0].joint, garment.weights[1].joint);
 }
