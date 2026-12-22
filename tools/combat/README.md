@@ -49,6 +49,12 @@ python tools/combat/guides.py $dir $pair[1] $pair[3] --label Showroom
 
 [replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line.
 
+[wounds.py](wounds.py) opens, severs or breaks either man at chosen frames and holds a close camera on each place. `--case cuts`, `limbs`, `bones` and `parts` show one kind each, `moving` repeats the cuts during the five swings, and a JSON file sets any other places. Both manifests need `flesh.hgf` from step 4. The engine prints one line per wound with its size and the time it took to make. [How a wound opens](../../docs/engineering/motion/wounds.md) explains the parts and their limits.
+
+~~~powershell
+python tools/combat/wounds.py .\out\EnglandRPG.exe out/combat/wounds-01 --case limbs --resident $pair[1] --opponent $pair[3]
+~~~
+
 [guides.py](guides.py) uses Python, NumPy, Pillow and OpenCV. Inspect `zones.png` and `analysis.json` with the actual colour frames. The depth, reprojected motion and pose trails help locate suspect regions. Check the native frames before interpreting a visible-skin sample near a collar or cuff. Use `--village --third-person` in place of `--showroom` for the settlement. `ENGLANDRPG_COMBAT_SETTLE=1` extends capture to nine seconds. Timings with validation or readbacks do not measure live frame rate.
 
 In the [configured build shell](../../docs/running.md#first-build), use the same manifests and a recorded full-grip run to enable the local tests.

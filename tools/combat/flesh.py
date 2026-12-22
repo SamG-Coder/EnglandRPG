@@ -41,14 +41,15 @@ PAD = 8
 COARSE = 4
 MUSCLE, CORD, INSERTION = 17, 18, 19
 TUBES = {20: 1, 21: 2}  # artery, vein. A nerve is 3
-ORGANS = {32: 1, 28: 2, 31: 3, 30: 4, 27: 5, 29: 6, 24: 7, 26: 7}
+ORGANS = {32: 1, 28: 2, 31: 3, 30: 4, 27: 5, 29: 6, 18: 6, 24: 7, 26: 7}
 BONES = (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 23, 24)
+JOINTS, DISCS = 13, range(784, 807)
 GROUPS = {
     "bone": {layer: None for layer in BONES},
     "muscle": {14: None},
     "blood": {15: tuple(TUBES)},
     "nerve": {17: (23,)},
-    "organ": {11: None, 15: (30,), 17: (28,), 18: None},
+    "organ": {11: None, JOINTS: None, 15: (30,), 17: (28,), 18: None},
 }
 FIELDS = ("bone", "flesh", "tube", "organ", "depth", "tendon", "name", "kind")
 PAGE = np.dtype([("p", "<f4", 3), ("n", "i1", 4), ("c", "u1", 4), ("s", "u1", 4)])
@@ -78,6 +79,9 @@ def load(folder, group, work, decoder):
             only = wanted[page["layer"]]
             if only is not None:
                 t = t[np.isin(v["c"][:, 3], only)[t].all(1)]
+            if page["layer"] == JOINTS:
+                mesh = v["c"][:, 0].astype(int) + 256 * v["c"][:, 1].astype(int)
+                t = t[np.isin(mesh, DISCS)[t].all(1)]
             if not len(t):
                 continue
             # Vertices of other tissues on the same page must not attract
@@ -663,10 +667,36 @@ def block(work, coarse, corner, end):
     return out
 
 
-def write(path, height, spread, slabs):
-    """A 40-byte header (HGF1, version, stature, spread, lowest corner in mm,
-    bricks per axis), then an offset and length per brick in z, y, x order. An
-    absent brick has length 0. Each brick inflates to 4096 bytes per entry of
+def strands(path, item, height):
+    """Every hair that bends with the skin: its first vertex in the body file,
+    how many follow, and its root in sixteenths of a millimetre."""
+    nv, nt = item["vertices"], item["triangles"]
+    v = np.memmap(path.parent / (item["asset"] + ".bin"), "<f4", "r", shape=(nv, 16))
+    t = np.memmap(path.parent / (item["asset"] + ".bin"), "<u4", "r", offset=64 * nv, shape=(nt, 3))
+    first, found = 0, []
+    for section in item["sections"]:
+        faces = t[first : first + section["triangles"]]
+        first += section["triangles"]
+        if section["layer"] != "hair":
+            continue
+        low, high = faces.min(1), np.maximum.accumulate(faces.max(1))
+        # Hair of the head that starts above the jaw rides on the skull.
+        if v[low[0] : high[-1] + 1, 2].min() > 1.511 + height:
+            continue
+        starts = low[np.r_[0, np.flatnonzero(low[1:] > high[:-1]) + 1]]
+        counts = np.diff(np.r_[starts, high[-1] + 1])
+        roots = np.round(np.array(v[:, :3][starts]) * 16000).astype(int)
+        table = np.zeros(len(starts), [("first", "<u4"), ("root", "<i2", 3), ("count", "<u2")])
+        table["first"], table["root"], table["count"] = starts, roots, np.minimum(counts, 65535)
+        found.append(table)
+    return np.concatenate(found) if found else np.zeros(0, "V12")
+
+
+def write(path, height, spread, slabs, hair):
+    """A 48-byte header (HGF1, version, stature, spread, lowest corner in mm,
+    bricks per axis, place and number of the hairs), then an offset and length
+    per brick in z, y, x order. An absent brick has length 0. Each brick
+    inflates to 4096 bytes per entry of
     FIELDS, x fastest, then 64 octahedral fibre directions on a 4 mm grid.
     bone, flesh, tube and organ hold 128 + 20 mm of signed distance, positive
     inside. depth holds quarter millimetres below the skin. kind holds a tube
@@ -674,7 +704,7 @@ def write(path, height, spread, slabs):
     muscle, or 50 times the wall thickness in mm where there is bone."""
     index = np.zeros((BRICKS[2], BRICKS[1], BRICKS[0], 2), "<u4")
     # Offsets count 16-byte units from the start of the file.
-    base = struct.calcsize("<4sIff3i3I") + index.nbytes
+    base = struct.calcsize("<4sIff3i3I2I") + index.nbytes
     base = (base + 15) & ~15
     body, at = [], base
     for _, bricks in sorted(slabs):
@@ -683,14 +713,16 @@ def write(path, height, spread, slabs):
             pad = -len(data) % 16
             body.append(data + bytes(pad))
             at += len(data) + pad
-    header = struct.pack("<4sIff3i3I", b"HGF1", 1, height, spread, *map(int, LOW), *map(int, BRICKS))
+    size = *map(int, LOW), *map(int, BRICKS)
+    header = struct.pack("<4sIff3i3I2I", b"HGF1", 2, height, spread, *size, at // 16, len(hair))
     head = header + index.tobytes()
+    body.append(hair.tobytes())
     partial = path.with_suffix(".part")
     with partial.open("wb") as out:
         out.write(head + bytes(base - len(head)))
         out.writelines(body)
     partial.replace(path)
-    return at
+    return at + hair.nbytes
 
 
 def bake(folder, residents, decoder, jobs, keep):
@@ -703,7 +735,8 @@ def bake(folder, residents, decoder, jobs, keep):
             h, spread = doc["motion"]["stature"], doc["motion"].get("spread", 0)
             man = work / f"man-{number}"
             man.mkdir()
-            exterior(path, next(i for i in doc["items"] if i["slot"] == "body"), man)
+            skin = next(i for i in doc["items"] if i["slot"] == "body")
+            exterior(path, skin, man)
             splay = Stance.splay + math.degrees(spread)
             list(pool.map(fit, *zip(*[(g, work, man.name, h, splay) for g in GROUPS])))
             swell(man)
@@ -712,7 +745,7 @@ def bake(folder, residents, decoder, jobs, keep):
             starts = [(man, k) for k in range(0, int(BRICKS[2]), SLAB)]
             slabs = list(pool.map(slab, starts))
             output = path.with_name("flesh.hgf")
-            size = write(output, h, spread, slabs)
+            size = write(output, h, spread, slabs, strands(path, skin, h))
             count = sum(len(b) for _, b in slabs)
             print(f"{output}: {count} bricks, {size / 2**20:.0f} MB", flush=True)
 
