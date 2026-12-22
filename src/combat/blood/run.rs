@@ -69,9 +69,18 @@ impl Bead {
         [r * (1. + back), r * (1. + 1.6 * self.stream), r * wide]
     }
 
-    pub fn swell(&self) -> Swell {
-        let [back, front, wide] = self.shape();
-        let area = std::f32::consts::PI * wide * 0.5 * (back + front) * 1e6;
+    /// Its outline, as the mean over squares `2 * half` wide if a picture has
+    /// only that many places. A small bead would have corners otherwise.
+    pub fn swell(&self, half: f32) -> Swell {
+        let shape = self.shape();
+        let mean = |[back, front, wide]: [f32; 3]| wide * 0.5 * (back + front);
+        // From a cap towards a bump that is flat at its rim. This spread and
+        // this share follow the exact mean to a few per cent.
+        let soft = (13. * half * half / mean(shape)).min(1.);
+        let more = 4. * (3. - soft) / (2. - soft);
+        let shape = shape.map(|r| ((r * r / 6. + half * half / 3.) * more).sqrt());
+        let [back, front, wide] = shape;
+        let area = std::f32::consts::PI * mean(shape) * 1e6;
         Swell {
             coat: self.coat,
             at: self.at,
@@ -80,7 +89,8 @@ impl Bead {
             reach: back,
             front,
             wide,
-            peak: 2. * self.volume / area,
+            peak: 6. * self.volume / ((3. - soft) * area),
+            soft,
         }
     }
 }
@@ -97,6 +107,8 @@ pub(super) struct Swell {
     front: f32,
     wide: f32,
     peak: f32,
+    /// How flat it is at its rim, from nothing to one.
+    soft: f32,
 }
 
 impl Swell {
@@ -124,7 +136,8 @@ impl Swell {
                 return 0.;
             }
         }
-        self.peak * (1. - q)
+        let x = 1. - q;
+        self.peak * x * (1. - self.soft + self.soft * x)
     }
 }
 
@@ -455,7 +468,7 @@ impl Runs {
         }
         if b.volume < 0.25 || b.idle > SET {
             // What is left dries where it lies.
-            let bead = b.swell();
+            let bead = b.swell(0.);
             let rest = field.spread(b.coat, b.at, bead.reach, b.volume, |c| bead.height(c));
             if rest > 0. {
                 left.push(fell(b.at, rest, Vec3::ZERO));

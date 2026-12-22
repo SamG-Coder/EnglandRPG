@@ -1,7 +1,7 @@
 //! Surfaces that can carry blood, as one cell per voxel the fitted mesh
 //! crosses. Each cell keeps its real area, so a film has a true volume and
 //! a stain can only sit on the cloth, skin or steel that holds it.
-use glam::{IVec3, Vec2, Vec3};
+use glam::{IVec3, Mat2, Vec2, Vec3};
 use std::collections::HashMap;
 
 /// Voxels along the edge of a brick, here and in contact.glsl.
@@ -127,6 +127,8 @@ impl Sheet {
             }
             total += u32::from(count);
         }
+        // `shares` keeps a weight above the number of a cell.
+        assert!(total < 1 << 24);
         let mut table = vec![u32::MAX; (2 * bricks.len()).max(16).next_power_of_two()];
         let wrap = table.len() - 1;
         for (i, b) in bricks.iter().enumerate() {
@@ -300,6 +302,59 @@ impl Sheet {
         });
     }
 
+    /// Where the middle of a voxel lies on the plane of its piece of surface.
+    pub fn foot(&self, brick: u32, voxel: usize, c: &Cell) -> Vec3 {
+        let v = voxel as i32;
+        let voxel = self.origin(brick) * SIDE + IVec3::new(v & 7, v >> 3 & 7, v >> 6);
+        let middle = (voxel.as_vec3() + 0.5) * self.step;
+        middle - c.normal * (middle - c.point).dot(c.normal)
+    }
+
+    /// The cells that share in each voxel of a brick, for a picture. It takes
+    /// a value for that of the foot, but a cell only knows the mean of its own
+    /// piece of surface, which may be a corner of the voxel. Outlines would
+    /// get steps from that. One word for each cell with its weight of up to
+    /// 127 in the upper byte, and the highest bit on the last of a voxel.
+    pub fn shares(&self, brick: u32) -> Box<[u32]> {
+        let reach = 1.15 * self.step;
+        let mut out = Vec::new();
+        self.each(brick, |voxel, id, c| {
+            let foot = self.foot(brick, voxel, &c);
+            let (u, v) = c.normal.any_orthonormal_pair();
+            let mut some = [(id, 1e-9f32, Vec2::ZERO); 64];
+            let (mut n, mut all, mut pull, mut wide) = (0, 0., Vec2::ZERO, Mat2::ZERO);
+            self.near(foot, reach, |_, id, o| {
+                let away = o.point - foot;
+                let w = o.area * (1. - away.length() / reach);
+                if w > 0. && o.normal.dot(c.normal) > 0.2 && n < some.len() {
+                    let d = Vec2::new(away.dot(u), away.dot(v)) / self.step;
+                    some[n] = (id, w, d);
+                    n += 1;
+                    all += w;
+                    pull += w * d;
+                    wide += Mat2::from_cols(w * d.x * d, w * d.y * d);
+                }
+            });
+            // Balance them about the foot, so that an even slope stays even.
+            let wide = wide + Mat2::from_diagonal(Vec2::splat(0.005 * all + 1e-9));
+            let tilt = wide.inverse() * -pull;
+            let some = &mut some[..n.max(1)];
+            let mut most = 0f32;
+            for (_, w, d) in some.iter_mut() {
+                *w *= (1. + tilt.dot(*d)).clamp(0., 3.);
+                most = most.max(*w);
+            }
+            for (id, w, _) in some {
+                let w = (*w / most * 127.).round() as u32;
+                if w > 0 {
+                    out.push(*id | w << 24);
+                }
+            }
+            *out.last_mut().unwrap() |= 1 << 31;
+        });
+        out.into()
+    }
+
     /// Every cell with its voxel in the box around `p`, brick by brick.
     pub fn near(&self, p: Vec3, radius: f32, mut f: impl FnMut(u32, u32, Cell)) {
         let scale = self.step.recip();
@@ -447,6 +502,42 @@ pub(in crate::combat::blood) mod tests {
         assert!((area / real - 1.).abs() < 0.002, "{area} {real}");
         // A plane crosses about one and a half voxels per voxel area.
         assert!((1.0..2.2).contains(&(sheet.len() as f32 * 9. / real)));
+    }
+
+    #[test]
+    fn shares_draw_an_even_slope_without_steps() {
+        let (u, v) = (Vec3::new(0.05, 0.012, 0.004), Vec3::new(-0.006, 0.01, 0.06));
+        let sheet = Sheet::build(0.00125, &[flat(Vec3::splat(0.03), u, v)]);
+        let value = |p: Vec3| p.dot(u.normalize()) * 1000.;
+        let (mut raw, mut drawn, mut count) = (0., 0., 0.);
+        for brick in 0..sheet.bricks() as u32 {
+            let shares = sheet.shares(brick);
+            let mut shares = shares.iter();
+            sheet.each(brick, |voxel, _, c| {
+                let foot = sheet.foot(brick, voxel, &c);
+                let (mut sum, mut all) = (0., 0.);
+                for share in shares.by_ref() {
+                    let w = (share >> 24 & 127) as f32;
+                    sum += w * value(sheet.cell(share & 0xff_ffff).point);
+                    all += w;
+                    if share >> 31 == 1 {
+                        break;
+                    }
+                }
+                // At the rim of the sheet some of the cells are missing.
+                let d = foot - 0.03;
+                let [s, t] = [u, v].map(|a| d.dot(a) / a.length_squared());
+                if (0.06..0.94).contains(&s) && (0.06..0.94).contains(&t) {
+                    raw += (value(c.point) - value(foot)).powi(2);
+                    drawn += (sum / all - value(foot)).powi(2);
+                    count += 1.;
+                }
+            });
+            assert!(shares.next().is_none());
+        }
+        let [raw, drawn] = [raw, drawn].map(|sum: f32| (sum / count).sqrt());
+        assert!(count > 1500. && raw > 0.1, "{count} {raw}");
+        assert!(drawn < 0.1 * raw, "{drawn} {raw}");
     }
 
     #[test]

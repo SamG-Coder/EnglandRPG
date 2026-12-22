@@ -2,7 +2,7 @@
 //! one numbering, so blood can pass between them without being lost. The
 //! arrays cover every cell but only the stained ones are ever touched.
 use super::{
-    atlas::{Atlas, Head, Owner, RECEIVERS, WORDS, dryness, pack},
+    atlas::{Atlas, BLADES, BODIES, Head, Owner, RECEIVERS, WORDS, dryness, pack},
     sheet::{Cell, Sheet},
 };
 use glam::Vec3;
@@ -92,6 +92,8 @@ pub(super) struct Field {
     pub prime: Vec<f32>,
     /// What the picture shows, as the sum of `look`.
     shown: RefCell<Vec<f32>>,
+    /// `Sheet::shares` of each smooth brick that was shown, by its page.
+    shares: RefCell<Vec<Box<[u32]>>>,
     pub atlas: Atlas,
     /// Seconds since the encounter began.
     pub now: f32,
@@ -125,6 +127,7 @@ impl Field {
             born: blank(),
             prime: blank(),
             shown: RefCell::new(blank()),
+            shares: RefCell::new(vec![Box::default(); BODIES + BLADES]),
             atlas: Atlas::new(),
             now: 0.,
         }
@@ -171,6 +174,7 @@ impl Field {
             coat.lo = Vec3::INFINITY;
             coat.hi = Vec3::NEG_INFINITY;
         }
+        self.shares.get_mut().fill(Box::default());
         self.now = 0.;
         self.atlas.clear();
     }
@@ -400,25 +404,51 @@ impl Field {
         let c = &self.coats[coat];
         let fibre = c.stuff.fibre();
         let mut shown = self.shown.borrow_mut();
+        let mut shares = self.shares.borrow_mut();
+        let shares = &mut shares[c.pages[brick as usize] as usize];
+        if shares.is_empty() && fibre.is_none() {
+            *shares = c.sheet.shares(brick);
+        }
+        let mut shares = shares.iter();
         let (mut wet, mut cells, mut ages) = ([0; 8], 0, 0.);
         let mut word = |voxel: usize, id: u32, bead: f32| {
             let i = (c.base + id) as usize;
-            let (held, film) = self.look(fibre, i);
+            let (mut held, mut film) = self.look(fibre, i);
             shown[i] = held + film;
+            let mut age = self.now - self.born[i];
+            if fibre.is_none() {
+                let mut sum = [0f32; 4];
+                for share in shares.by_ref() {
+                    let i = (c.base + (share & 0xff_ffff)) as usize;
+                    let w = (share >> 24 & 127) as f32;
+                    let all = w * (self.liquid[i] + self.solid[i]);
+                    sum[0] += w;
+                    sum[1] += all;
+                    sum[2] += w * self.liquid[i];
+                    sum[3] += all * (self.now - self.born[i]);
+                    if share >> 31 == 1 {
+                        break;
+                    }
+                }
+                (held, film) = (sum[1] / sum[0], sum[2] / sum[0]);
+                if sum[1] > 0. {
+                    age = sum[3] / sum[1];
+                }
+            }
             // A bead is fresh even where it lies on an old track.
-            let old = 1. - (bead * 4.).min(1.);
-            let born = self.now - (self.now - self.born[i]) * old;
+            age *= 1. - (bead * 4.).min(1.);
             if held + bead > 0.02 {
                 wet[voxel >> 2 & 1 | (voxel >> 5 & 1) << 1 | voxel >> 8 << 2] += 1;
                 cells += 1;
-                ages += self.now - born;
+                ages += age;
             }
-            words[voxel] = pack(held + bead, film + bead, self.now, born);
+            words[voxel] = pack(held + bead, film + bead, self.now, self.now - age);
         };
         match bulge {
-            Some(bulge) => c
-                .sheet
-                .each(brick, |voxel, id, cell| word(voxel, id, bulge(&cell))),
+            Some(bulge) => c.sheet.each(brick, |voxel, id, mut cell| {
+                cell.point = c.sheet.foot(brick, voxel, &cell);
+                word(voxel, id, bulge(&cell));
+            }),
             None => c.sheet.voxels(brick, |voxel, id| word(voxel, id, 0.)),
         }
         // A quarter of the skin that crosses a whole eighth.

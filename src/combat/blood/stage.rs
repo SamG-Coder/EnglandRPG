@@ -912,7 +912,10 @@ impl Stage {
             *row = w.row(self.pressure[w.cut.actor]);
         }
         let now = self.field.now;
-        let swells: Vec<Swell> = self.runs.beads.iter().map(Bead::swell).collect();
+        let coats = &self.field.coats;
+        let blur = |b: &Bead| 0.7 * coats[b.coat].sheet.step;
+        let swells = self.runs.beads.iter().map(|b| b.swell(blur(b)));
+        let swells: Vec<Swell> = swells.collect();
         let mut near: Vec<Swell> = Vec::with_capacity(swells.len());
         self.field
             .atlas
