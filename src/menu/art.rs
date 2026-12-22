@@ -213,6 +213,7 @@ impl Canvas {
         let (tag, title) = match p.page {
             Page::Pause => ("PAUSED", place),
             Page::Options => ("PAUSED", "Options"),
+            Page::Keys => ("PAUSED", "Keys"),
             Page::Audio => ("OPTIONS", "Audio"),
             Page::Resolution => ("OPTIONS", "Resolution"),
             Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
@@ -551,6 +552,18 @@ impl Canvas {
                     Feedback::CouldNotRestart | Feedback::None => "",
                 };
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
+            }
+            Page::Keys => {
+                let mut y = 147;
+                for group in keys::GROUPS {
+                    self.caption(group.name, 20, y);
+                    for [key, does] in group.keys {
+                        y += 23;
+                        self.text(key, [22, y], 17., GOLD, Align::Left);
+                        self.text(does, [150, y], 17., PAPER, Align::Left);
+                    }
+                    y += 36;
+                }
             }
             Page::Audio => {
                 self.caption("VOLUME", 20, 144);

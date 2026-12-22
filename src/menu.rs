@@ -3,6 +3,7 @@
 use crate::{nvidia::Capabilities, viewer::preferences::Preferences};
 mod fight;
 mod graphics;
+mod keys;
 mod neural;
 mod pack;
 pub use fight::{Edit as FightEdit, Man, Pair, Part, Sheet};
@@ -14,7 +15,7 @@ mod art;
 mod tests;
 pub use art::raster;
 #[cfg(test)]
-pub use art::width;
+pub use {art::width, keys::named};
 
 pub const TRIAL_SECS: u8 = 15;
 const WIDTH: i32 = 520;
@@ -25,6 +26,7 @@ pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
 pub enum Page {
     Pause,
     Options,
+    Keys,
     Audio,
     Resolution,
     Upscaler,
@@ -122,6 +124,8 @@ pub enum Feedback {
 pub struct SceneState {
     pub capabilities: Capabilities,
     pub village: bool,
+    /// The village goes on by the clock and he lives there.
+    pub living: bool,
     pub audio: bool,
     pub studio: bool,
     pub running: bool,
@@ -461,11 +465,17 @@ impl Panel {
                 for (action, name) in [
                     (Resume, "Resume"),
                     (Open(Page::Options), "Options"),
+                    (Open(Page::Keys), "Keys"),
                     (Open(Page::Viewpoints), "Viewpoints"),
                     (Open(Page::Scene), "Scene controls"),
                     (Open(Page::Quit), "Quit to desktop"),
                 ] {
-                    if action == Open(Page::Viewpoints) && state.visits == 0 {
+                    let there = match action {
+                        Open(Page::Keys) => state.living,
+                        Open(Page::Viewpoints) => state.visits != 0,
+                        _ => true,
+                    };
+                    if !there {
                         continue;
                     }
                     if action == Open(Page::Quit) {
@@ -563,6 +573,7 @@ impl Panel {
                         .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
                 );
             }
+            Page::Keys => out.push(footer(Back, "Back", false)),
             Page::Audio => {
                 for (i, (bus, _, value)) in audio_rows(opts.audio).into_iter().enumerate() {
                     let y = 165 + 71 * i as i32;
