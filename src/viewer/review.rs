@@ -33,6 +33,9 @@ impl Live {
             return self.review_menu(o);
         }
         if o.smoke_village.is_some() && self.duel.is_some() {
+            if let Some(script) = std::env::var_os("ENGLANDRPG_BLOOD") {
+                return self.review_blood(o, script.as_ref());
+            }
             return self.check_combat(o);
         }
         if o.smoke_village.is_some() && self.player.is_some() {

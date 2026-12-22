@@ -20,6 +20,7 @@ impl Live {
     pub(super) fn check_combat(&mut self, o: &Options) -> Result<()> {
         let dir = o.smoke_village.as_ref().unwrap();
         fs::create_dir_all(dir)?;
+        self.duel.as_ref().unwrap().await_blood();
         let mut movie = (o.sequence.record == replay::Record::Movie)
             .then(|| File::create_new(dir.join("preview.rgba")))
             .transpose()?;

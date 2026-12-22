@@ -260,7 +260,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
     if(contactMarks!=0u && !isInterface(a) && tint.w<.5)
-        applyMarks(h,a,b,c,rho,roughness,spec,metal);
+        applyMarks(h,a,b,c,d,eyeRay,ng,n,rho,roughness,spec,metal);
 #ifdef OUTDOOR_RAIN
     if(frame.storm.z>0. && tint.w<.5 && !isInterface(a)) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;

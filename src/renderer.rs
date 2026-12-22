@@ -57,6 +57,7 @@ mod power;
 mod presentation_check;
 mod rain;
 mod sky;
+mod stains;
 mod terrain;
 
 fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
@@ -117,7 +118,7 @@ struct Frame {
     listener: UVec4,
     landscape: Vec4,
     soles: [Vec4; 2],
-    marks: crate::combat::Marks,
+    blood: UVec4,
 }
 
 #[repr(C)]
@@ -636,6 +637,7 @@ pub struct Renderer {
     count_probes: bool,
     sky: sky::Sky,
     listener: Option<Buffer>,
+    stains: Option<stains::Stains>,
     terrain: terrain::Terrain,
     interiors: Vec<crate::site::Interior>,
     reflector: Vec4,
@@ -785,6 +787,9 @@ impl Renderer {
             fire_state: fire::State::default(),
             count_probes: false,
             listener: None,
+            stains: (s.actors.len() == 2)
+                .then(|| stains::Stains::new(g))
+                .transpose()?,
             sky,
             terrain,
             old_wind: 0.,
@@ -1010,12 +1015,10 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
-            marks: self
-                .pose
-                .marks
-                .as_deref()
-                .copied()
-                .unwrap_or_else(crate::combat::Marks::zeroed),
+            blood: match &self.stains {
+                Some(stains) => stains.collect(self.pose.marks.as_ref())?,
+                None => UVec4::ZERO,
+            },
             storm: Vec4::new(weather.deck, weather.rate, weather.wetness, weather.time),
             fall: Vec4::new(
                 weather.drift,

@@ -1,183 +1,214 @@
-//! Material-space marks shared by the primary ray and secondary bounces.
+//! Blood of an encounter. Wounds feed it, gravity and cloth move it, and it
+//! dries. The fight reports its cuts here and advances the clock. Skin,
+//! garments, blades and ground then hold what the shaders draw.
+//!
+//! `stage` runs everything in fixed steps and books each transfer, on the
+//! thread that `worker` keeps for it. `sheet` and `field` say where blood can
+//! lie and how much is there, `bleed`, `run`, `seep`, `droplet` and `ground`
+//! move it, and `atlas` shows it. The whole model is a reduced one for a game
+//! and makes no medical claim.
+mod atlas;
+mod bleed;
+mod carry;
 mod droplet;
-mod stains;
-use super::{Anatomy, DROPS, Footing, Frame, Pose, STOWED, anatomy::Hit};
-use droplet::Drop;
-use glam::{Mat4, Vec3, Vec4};
-use stains::{Charts, Patch};
+mod field;
+mod ground;
+mod load;
+mod rehearsal;
+mod run;
+mod seep;
+mod sheet;
+mod stage;
+#[cfg(test)]
+mod tests;
+mod worker;
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub(crate) struct Marks {
-    bounds: [[Vec4; 2]; 5],
-    rows: [[Vec4; 3]; 64],
-}
+pub(crate) use atlas::Marks;
+pub(crate) use rehearsal::Pass;
 
-struct Source {
-    actor: usize,
-    joint: usize,
-    anchor: Vec3,
-    normal: Vec3,
-    flow: f32,
-    delay: f32,
-    age: f32,
-}
+use super::{Footing, Frame, Pose, STOWED, Walk, anatomy::Hit, wound::Depths};
+use crate::people::{Region, Weights, weights};
+use anyhow::Result;
+use bleed::Cut;
+use carry::Bodies;
+use glam::{Mat4, Vec3};
+use stage::{Blow, Man, Stage};
+use std::{cell::RefCell, path::Path, sync::Arc};
+use worker::{Event, Line, Tick};
 
+/// Without the fitted surfaces, as in tests of the fight alone, nobody
+/// bleeds. Before the first cut there is nothing to do.
+#[derive(Default)]
 pub(super) struct Effects {
-    charts: Charts,
-    sources: Vec<Source>,
-    drops: [Option<Drop>; DROPS],
-    next: usize,
-    seed: u32,
-    transferred: u32,
+    line: Option<RefCell<Line>>,
+    bodies: Bodies,
+    /// Strongest flow of each body so far. Its share is the pressure left.
+    peak: [f32; 2],
+    /// Seconds since the men were made, as the thread counts them.
+    clock: f64,
+    /// Somebody has been cut in this encounter, and the thread has the
+    /// ground of it.
+    stained: bool,
+    placed: bool,
 }
 
-impl Default for Effects {
-    fn default() -> Self {
-        Self {
-            charts: Charts::default(),
-            sources: Vec::new(),
-            drops: [None; DROPS],
-            next: 0,
-            seed: 1368,
-            transferred: 0,
-        }
-    }
+fn skin(walks: Vec<Arc<Walk>>) -> impl Fn(usize, Vec3) -> Weights {
+    move |actor, p| weights(p, &walks[actor], Region::Body, None)
+}
+
+fn read(paths: &[std::path::PathBuf; 2], walks: &[Arc<Walk>]) -> Result<Stage> {
+    let man = |i: usize| -> Result<Man> {
+        let sheets = load::resident(&paths[i])?;
+        let joint = |p| weights(p, &walks[i], Region::Body, None).dominant();
+        let reach = load::reach(&sheets[0], joint);
+        Ok(Man {
+            sheets: sheets.map(Arc::new),
+            reach,
+        })
+    };
+    let (a, b) = rayon_core::join(|| man(0), || man(1));
+    let sword = load::sword(&std::fs::read("fixtures/arms/IX13.bin")?)?;
+    Ok(Stage::new([a?, b?], Arc::new(sword)))
 }
 
 impl Effects {
-    fn random(&mut self) -> f32 {
-        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
-        (self.seed >> 8) as f32 / 16777216.
+    /// Start to read the skin and clothes of both fitted men.
+    pub fn prepare(paths: [&Path; 2], walks: [Arc<Walk>; 2]) -> Self {
+        let paths = paths.map(Path::to_path_buf);
+        let (walks, copy) = (walks.to_vec(), walks.to_vec());
+        let line = Line::open(move || read(&paths, &walks), skin(copy))
+            .inspect_err(|e| eprintln!("No blood without a thread to move it: {e}"));
+        Self {
+            line: line.ok().map(RefCell::new),
+            ..Default::default()
+        }
     }
 
-    fn emit(&mut self, position: Vec3, velocity: Vec3) {
-        self.drops[self.next] = Some(Drop {
-            position,
-            velocity,
-            age: 0.,
-        });
-        self.next = (self.next + 1) % DROPS;
+    /// Wait for the surfaces.
+    pub fn ready(&self) {
+        if let Some(line) = &self.line {
+            line.borrow_mut().turn(true, false);
+        }
     }
 
-    pub fn contact(
-        &mut self,
-        owner: usize,
-        target: usize,
-        hit: Hit,
-        frame: &Frame,
-        anatomy: &Anatomy,
-        sword: Mat4,
-    ) {
+    /// Clean both men, their swords and the ground for another encounter.
+    pub fn reset(&mut self) {
+        if let Some(line) = &mut self.line
+            && self.stained
+        {
+            line.get_mut().clear();
+        }
+        self.peak = [0.; 2];
+        (self.stained, self.placed) = (false, false);
+    }
+
+    /// One stroke has met the body of `target`, which stands as in `frame`.
+    pub fn contact(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame, sword: Mat4) {
+        let Some(line) = &mut self.line else {
+            return;
+        };
         if !hit.cuts() {
             return;
         }
-        let bone = frame.placement(false) * frame.joints[hit.joint].matrix();
-        let inverse = bone.inverse();
-        let forward = hit.velocity.normalize_or(Vec3::X);
-        let surface = anatomy.clothing(hit, inverse.transform_vector3(forward));
-        let point = bone.transform_point3(surface);
-        let spine = sword.z_axis.truncate();
-        let normal = (-forward)
-            .reject_from_normalized(spine)
-            .normalize_or(-forward);
-        let down = Vec3::NEG_Z.reject_from_normalized(normal);
-        let length = 0.5 * hit.opening();
-        let width = 0.009 + hit.loss() * 0.032;
-        self.charts.add(
-            1 + target,
-            Patch::new(point, normal, spine * 0.74 + down * 0.26, length, width).local(inverse),
-        );
-        for _ in 0..3 {
-            let fleck = 0.004 + self.random() * 0.009;
-            let p = point
-                + spine * (length * (self.random() * 2.8 - 1.4))
-                + down * (width * self.random() * 2.1);
-            self.charts.add(
-                1 + target,
-                Patch::new(p, normal, down, fleck, fleck * 0.61).local(inverse),
-            );
-        }
-        let z = 0.051 + 0.695 * hit.along;
-        let edge = if forward.dot(sword.x_axis.truncate()) > 0. {
-            1.
-        } else {
-            -1.
-        };
-        let blade_centre = Vec3::new(edge * (1. - hit.along) * 0.014, 0., z);
-        self.charts.add(
-            3 + owner,
-            Patch::new(
-                blade_centre,
-                Vec3::Y,
-                Vec3::Z,
-                1.4 * length,
-                0.007 + 0.007 * hit.energy,
-            ),
-        );
-        if self.sources.len() >= 8 {
-            self.sources.remove(0);
-        }
-        self.sources.push(Source {
+        self.bodies.set(target, frame);
+        // Tissue is only measured along the deepest line. Flesh is parted
+        // over the whole opening and a vessel across its own width.
+        let (length, t) = (hit.opening(), hit.through);
+        let cut = Cut {
             actor: target,
             joint: hit.joint,
-            anchor: surface,
-            normal: inverse.transform_vector3(normal),
-            flow: hit.loss(),
-            delay: 0.19,
-            age: 0.,
-        });
-        let count = (3. + hit.energy * 12.).round() as usize;
-        for _ in 0..count {
-            let aside = spine * (self.random() * 2. - 1.);
-            let tangent = spine.cross(normal) * (self.random() * 2. - 1.);
-            let lift = Vec3::Z * (self.random() - 0.45);
-            let spray = (aside + tangent + lift) * (0.56 + hit.energy * 1.34);
-            let drift = hit.velocity * (0.04 + self.random() * 0.18);
-            let velocity = spray + drift + normal * (0.89 + self.random() * 1.58);
-            self.emit(point + normal * 0.019 + aside * length * 0.58, velocity);
-        }
+            entry: hit.entry,
+            along: hit.spine,
+            inward: hit.inward,
+            length,
+            depth: hit.depth,
+            area: Depths {
+                cloth: length * t.cloth,
+                skin: length * t.skin,
+                muscle: length * t.muscle,
+                vessels: 0.015 * t.vessels,
+                organs: length * t.organs,
+                bone: length * t.bone,
+            },
+        };
+        let blow = Blow {
+            owner,
+            sword,
+            along: hit.along,
+            velocity: hit.velocity,
+            energy: hit.energy,
+        };
+        let blow = Event::Blow(Box::new((cut, blow, self.bodies.clone())));
+        line.get_mut().tell(blow);
+        self.stained = true;
     }
 
-    pub fn advance(&mut self, frames: &[Frame; 2], flow: [f32; 2], dt: f32, floor: &Footing) {
-        self.charts.tick(dt);
-        for slot in &mut self.drops {
-            if let Some(drop) = slot {
-                if let Some(patch) = drop.advance(dt, floor) {
-                    self.charts.add(0, patch);
-                    self.transferred += 1;
-                    *slot = None;
-                } else if drop.age > 3. {
-                    *slot = None;
-                }
-            }
+    /// Let `dt` seconds pass. `flow` is how fast each body loses blood.
+    pub fn advance(
+        &mut self,
+        frames: &[Frame; 2],
+        swords: [Mat4; 2],
+        flow: [f32; 2],
+        dt: f32,
+        floor: &Footing,
+    ) {
+        for (peak, flow) in self.peak.iter_mut().zip(flow) {
+            *peak = peak.max(flow);
         }
-        for i in 0..self.sources.len() {
-            let s = &mut self.sources[i];
-            s.age += dt;
-            s.delay -= dt;
-            if s.delay > 0. || flow[s.actor] <= 0. {
-                continue;
-            }
-            let joint = frames[s.actor].placement(false) * frames[s.actor].joints[s.joint].matrix();
-            let n = joint.transform_vector3(s.normal);
-            let p = joint.transform_point3(s.anchor) + n * 0.028;
-            s.delay = (0.62 / (0.45 + s.flow * 4.)) * (1. + s.age * 0.075);
-            let velocity = n * (0.18 + 0.23 * self.random()) - Vec3::Z * 0.13;
-            self.emit(p, velocity);
+        let Some(line) = self.line.as_mut().filter(|_| self.stained) else {
+            return;
+        };
+        let line = line.get_mut();
+        if !std::mem::replace(&mut self.placed, true) {
+            line.tell(Event::Room(Box::new(floor.clone())));
         }
-        self.sources.retain(|s| s.age < 18. && flow[s.actor] > 0.);
+        for (actor, frame) in frames.iter().enumerate() {
+            self.bodies.set(actor, frame);
+        }
+        let left = |i: usize| match self.peak[i] {
+            0. => 1.,
+            peak => flow[i] / peak,
+        };
+        self.clock += f64::from(dt);
+        line.tell(Event::Tick(Box::new(Tick {
+            bodies: self.bodies.clone(),
+            swords,
+            pressure: [left(0), left(1)],
+            dt,
+        })));
     }
 
-    pub fn apply(&self, pose: &mut Pose, slots: &[usize]) {
-        for (drop, part) in self.drops.iter().zip(slots) {
-            pose.transforms[*part] = drop.map_or(STOWED, Drop::transform);
+    /// Draw the drops where they were `behind` seconds ago, and hand every
+    /// changed stain to the picture. Stains are one picture late.
+    pub fn apply(&self, pose: &mut Pose, slots: &[usize], behind: f32) {
+        let line = self.line.as_ref().filter(|_| self.stained);
+        let mut line = line.map(|line| line.borrow_mut());
+        if let Some(line) = &mut line {
+            line.turn(false, false);
         }
-        pose.marks = self.charts.pack();
+        for (i, part) in slots.iter().enumerate() {
+            pose.transforms[*part] = line
+                .as_ref()
+                .and_then(|line| line.shown.drops[i].map(|drop| (drop, line.shown.clock)))
+                .map_or(STOWED, |(drop, clock)| {
+                    drop.transform(behind - (self.clock - clock) as f32)
+                });
+        }
+        pose.marks = line.map(|line| line.marks.clone());
     }
 
     pub fn report(&self) -> serde_json::Value {
-        serde_json::json!({"sources":self.sources.len(),"patches":self.charts.len(),
-            "in_flight":self.drops.iter().flatten().count(),"transfers":self.transferred})
+        let Some(line) = self.line.as_ref().filter(|_| self.stained) else {
+            return serde_json::json!({});
+        };
+        let mut line = line.borrow_mut();
+        line.settle();
+        let [wounds, beads, wet, pages, tiles, landed] = line.shown.gauge;
+        let [pictures, work, worst, wait, longest] = line.work;
+        let each = 1. / pictures.max(1.);
+        serde_json::json!({"wounds":wounds,"beads":beads,"wet_cells":wet,"pages":pages,
+            "ground_tiles":tiles,"landed":landed,"microlitres":line.shown.balance,
+            "thread_ms":{"mean":work*each,"worst":worst},
+            "waited_ms":{"mean":wait*each,"worst":longest}})
     }
 }

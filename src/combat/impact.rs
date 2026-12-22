@@ -142,7 +142,6 @@ impl Duel {
             target,
             hit,
             frame,
-            &self.fighters[target].anatomy,
             self.fighters[owner].sword.transform(),
         );
         let time = self.elapsed - (1. - hit.fraction) * dt;

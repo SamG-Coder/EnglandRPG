@@ -5,7 +5,7 @@ mod arm;
 mod blood;
 mod clash;
 mod impact;
-pub(crate) use blood::Marks;
+pub(crate) use blood::{Marks, Pass};
 mod opponent;
 mod response;
 mod settings;
@@ -238,6 +238,7 @@ impl Duel {
             "incomplete sword rig"
         );
         let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
+        let effects = blood::Effects::prepare(paths, [0, 1].map(|i| scene.actors[i].walk.clone()));
         let mut player = load(0)?;
         settings.configure(&mut player);
         player.muscles.hand.start(player.grip);
@@ -247,7 +248,7 @@ impl Duel {
             rival: opponent::Opponent::new(eye, forward, floor)?,
             slots,
             drops,
-            effects: Default::default(),
+            effects,
             previous: None,
             elapsed: 0.,
             cue: ("", 0.),
@@ -267,7 +268,7 @@ impl Duel {
         self.elapsed = 0.;
         self.cue = ("", 0.);
         self.history.clear();
-        self.effects = Default::default();
+        self.effects.reset();
         Ok(())
     }
 
@@ -359,7 +360,7 @@ impl Duel {
                 pose.transforms[*i] = f.sword.transform();
             }
         }
-        self.effects.apply(pose, &self.drops);
+        self.effects.apply(pose, &self.drops, 0.);
     }
 
     pub(crate) fn advance(
@@ -419,7 +420,8 @@ impl Duel {
                             1.
                         }
                 });
-                self.effects.advance(&frames, flow, tick, floor);
+                let swords = self.fighters.each_ref().map(|f| f.sword.transform());
+                self.effects.advance(&frames, swords, flow, tick, floor);
             }
             for (f, frame) in self.fighters.iter_mut().zip(frames) {
                 f.last = Some(frame);

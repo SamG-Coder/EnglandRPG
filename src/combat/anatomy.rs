@@ -331,20 +331,6 @@ impl Anatomy {
         }
     }
 
-    /// A sleeve may have been brushed during the preceding tick. Walk
-    /// back only through this joint to anchor transfer on the outer layer.
-    pub fn clothing(&self, hit: Hit, local_velocity: Vec3) -> Vec3 {
-        let mut surface = hit.rest;
-        let backwards = -local_velocity.normalize_or_zero() * (STEP * 0.5);
-        for j in 1..=19 {
-            let p = hit.rest + backwards * j as f32;
-            if self.layer(p, hit.joint) & CLOTH != 0 {
-                surface = p;
-            }
-        }
-        surface
-    }
-
     fn sample_path(&self, hit: &mut Hit, p: Vec3, speed: Vec3) {
         let depth = (hit.energy * hit.energy * 21.).ceil() as usize;
         let step = speed.normalize_or_zero() * (STEP * 0.5);
