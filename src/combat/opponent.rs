@@ -4,7 +4,8 @@
 use super::Fighter;
 use crate::{
     footing::{EYE, Footing},
-    people::{Frame, Locomotion},
+    people::{Frame, Locomotion, Walk},
+    ways::{Body, Course},
 };
 use anyhow::{Context, Result};
 use glam::{Vec2, Vec3};
@@ -37,6 +38,12 @@ pub(super) struct Opponent {
     engaged: bool,
     /// He is on guard. At peace he only keeps an eye on the other man.
     pub ready: bool,
+    /// The way that he goes at peace, and the side that he turns to where he
+    /// stands.
+    pub course: Option<Course>,
+    pub side: Option<Vec2>,
+    /// Whom he has to pass there beside the player.
+    pub others: Vec<Body>,
     /// Seconds since he last had a reason to be.
     quiet: f32,
     wounds: u32,
@@ -80,6 +87,9 @@ impl Opponent {
             gait: Locomotion::new(eye - Vec3::Z * EYE, look.x.atan2(-look.y)),
             engaged: false,
             ready: true,
+            course: None,
+            side: None,
+            others: vec![],
             quiet: 0.,
             wounds: 0,
             wait: 1.65,
@@ -93,6 +103,15 @@ impl Opponent {
             turn: 0.,
             dice: 97,
         }
+    }
+
+    /// He is somewhere else at once and takes up his stance there.
+    pub fn set_down(&mut self, rig: &Walk, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
+        (self.eye, self.course, self.side) = (eye, None, Some(look));
+        let feet = eye - Vec3::Z * EYE;
+        self.gait.reset(feet, look.x.atan2(-look.y));
+        let ground = |p: Vec2| floor.ground_height(p);
+        self.gait.step(rig, feet, 0., ground).frame
     }
 
     /// Have him fight from the start, or wait until he is challenged.
@@ -140,10 +159,15 @@ impl Opponent {
         let distance = relative.length();
         let dir = relative.normalize_or(Vec2::Y);
         self.wary(player, rival.response.wounds, menace, distance, dt);
+        let going = self.go(player, rival, eye, floor, dt);
+        self.gait.calm(!self.ready && self.side.is_some());
         if self.ready {
             self.gait.face(dir);
+        } else if let Some([_, ahead]) = going {
+            self.gait.regard(Some(ahead));
         } else {
-            self.gait.regard((distance < MENACE).then_some(dir));
+            let near = (distance < MENACE).then_some(dir);
+            self.gait.regard(near.or(self.side));
         }
         rival.stroke.lower(!self.ready, dt);
         player.watch(rival, 0.);
@@ -155,7 +179,7 @@ impl Opponent {
         } else {
             self.winding = false;
             rival.stroke.cancel_input();
-            Vec2::ZERO
+            going.map_or(Vec2::ZERO, |[wish, _]| wish)
         };
         // He does not go on walking against a wall.
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
@@ -166,6 +190,36 @@ impl Opponent {
                 floor.ground_height(p)
             })
             .frame
+    }
+
+    /// The speed that he wants on his way, and where he turns to. Nothing
+    /// if he stays where he is or is on guard.
+    fn go(
+        &mut self,
+        player: &Fighter,
+        rival: &Fighter,
+        eye: Vec3,
+        floor: &Footing,
+        dt: f32,
+    ) -> Option<[Vec2; 2]> {
+        let course = self.course.as_mut().filter(|_| !self.ready)?;
+        let ahead = course.place()[1];
+        let front = (rival.last.as_ref().and_then(|f| f.facing))
+            .map_or(ahead, |q| (q * Vec3::NEG_Y).truncate());
+        let him = Body {
+            at: eye.truncate(),
+            velocity: player.support.velocity(),
+        };
+        let others: Vec<Body> = self.others.iter().copied().chain([him]).collect();
+        let free = |p: Vec2| floor.clear(p);
+        let wish = course.go(self.eye.truncate(), front, &others, free, dt);
+        if wish.is_none() {
+            self.course = None;
+        }
+        // His body goes with his feet, and at the start ahead of them.
+        let velocity = rival.support.velocity();
+        let walks = velocity.length() > 0.3;
+        wish.map(|wish| [wish, if walks { velocity } else { ahead }])
     }
 
     /// Guard, wind up and strike.

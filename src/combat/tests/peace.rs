@@ -1,6 +1,7 @@
 //! A man who does not fight carries his sword, and one who runs brings his
 //! own weight along.
 use super::*;
+use crate::ways::Ways;
 
 /// He goes straight on at `speed` and looks where he goes. `see` is asked
 /// after every step. The other man stands before him, or far out of his way.
@@ -361,4 +362,93 @@ fn fitted_swings_on_the_move_keep_the_sword() {
     });
     println!("{} of {MANY} swings on the move lose the sword", rows.len());
     assert!(rows.len() * 100 <= MANY, "{}", rows.join("\n"));
+}
+
+/// The other man sets out on a way of twelve metres along X. The player stands
+/// still and `see` is asked after every step.
+fn led(player: Vec3, seconds: u32, mut see: impl FnMut(&mut Duel, &Footing, f32)) {
+    let (mut duel, floor) = mannequins();
+    let start = Vec3::new(-6., 0., EYE);
+    duel.agree(Some(Truce {
+        eye: start,
+        look: Vec2::X,
+        armed: [false; 2],
+    }));
+    duel.reset(player, Vec3::NEG_Y, &floor).unwrap();
+    let way = Ways::new(&floor, &[]).find(Vec2::X * -6., Vec2::X * 6.);
+    let course = Course::new(Arc::new(way.unwrap()), 0., 1.25);
+    duel.lead(Some(course), Vec2::NEG_Y);
+    let feet = player - Vec3::Z * EYE;
+    let mut gait = Locomotion::new(feet, 0.);
+    for i in 0..seconds * RATE {
+        let dt = if i == 0 { 0. } else { STEP };
+        let frame = gait.step(&duel.walk(0), feet, dt, |_| 0.).frame;
+        duel.step(&floor, frame, player, dt);
+        see(&mut duel, &floor, i as f32 * STEP);
+        assert!(!duel.other_down());
+        // Nobody moves the player, even where he stands in the way.
+        let kept = duel.constrain(&floor, player, player, STEP);
+        assert!(kept.distance(player) < 1e-3, "he was pushed to {kept}");
+    }
+}
+
+/// The step that ends nearest to this moment.
+fn is(t: f32, moment: f32) -> bool {
+    (t - moment).abs() < 0.5 * STEP
+}
+
+#[test]
+fn the_other_man_is_led_past_the_player() {
+    let player = Vec3::Z * EYE;
+    let (mut near, mut fast, mut taken) = (f32::MAX, 0f32, 0f32);
+    let mut last: Option<Vec3> = None;
+    led(player, 15, |duel, floor, t| {
+        let (at, front) = duel.other();
+        near = near.min(at.truncate().length());
+        if t < 14.95 {
+            fast = fast.max(last.map_or(0., |last| at.distance(last) / STEP));
+        }
+        last = Some(at);
+        if duel.led().is_some() {
+            taken = t;
+        }
+        if is(t, 14.95) {
+            assert!(duel.led().is_none());
+            assert!(at.distance(Vec3::new(6., 0., EYE)) < 0.05, "he is at {at}");
+            assert!(front.y < -0.98, "he faces {front}");
+            // He can also be somewhere else at once.
+            let time = duel.fighters[1].last.as_ref().unwrap().time;
+            let there = Vec3::new(-3., 0., EYE);
+            let frame = duel.set_down(there, Vec2::Y, floor);
+            assert!(frame.time > time + 0.2 && duel.other().0 == there);
+            assert!(frame.root.distance(there - Vec3::Z * EYE) < 0.05);
+            assert!(duel.other().1.y > 0.99);
+        }
+    });
+    assert!((9.0..12.).contains(&taken), "he took {taken} s");
+    assert!((0.7..1.).contains(&near), "he passed at {near} m");
+    assert!(fast < 1.4, "he went at {fast} m/s");
+}
+
+/// He is on guard for as long as there is a reason, and then goes on.
+#[test]
+fn a_fight_on_his_way_is_not_the_end_of_it() {
+    let player = Vec3::new(0., 2.5, EYE);
+    led(player, 26, |duel, _, t| {
+        let (at, front) = duel.other();
+        if is(t, 3.) {
+            assert!(duel.at_peace() && at.x > -3.6 && front.x > 0.9);
+            duel.rival.rouse(true);
+        }
+        if is(t, 5.) {
+            let him = (player - at).truncate().normalize();
+            assert!(!duel.at_peace() && duel.led().is_some());
+            assert!(front.dot(him) > 0.95 && at.x < -0.5, "{at}, {front}");
+            duel.rival.rouse(false);
+        }
+        if is(t, 25.95) {
+            assert!(duel.at_peace() && duel.led().is_none());
+            assert!(at.distance(Vec3::new(6., 0., EYE)) < 0.05, "he is at {at}");
+        }
+    });
 }

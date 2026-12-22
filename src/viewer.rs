@@ -701,6 +701,7 @@ impl Live {
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
         self.apply_changes()?;
         self.arrange_week()?;
+        self.show_him(o);
         if self.dirty {
             self.pause.invalidate();
             let Some(size) = self.drawable_size() else {
@@ -1209,6 +1210,9 @@ impl ApplicationHandler for App {
                 }
                 if l.pause.open() {
                     let pressed = event.state.is_pressed() && !is_synthetic;
+                    if !event.repeat {
+                        l.pause.turn_key(k, pressed);
+                    }
                     if pressed && l.menu_key(k, event.repeat, &self.o) {
                         el.exit();
                     }
@@ -1246,6 +1250,9 @@ impl ApplicationHandler for App {
                     }
                     l.press(k, &self.o);
                 }
+            }
+            WindowEvent::MouseWheel { delta, .. } if l.input.focused && l.pause.open() => {
+                l.menu_wheel(input::wheel_steps(delta));
             }
             WindowEvent::MouseWheel { delta, .. } if l.input.focused && !l.pause.open() => {
                 if l.grounded

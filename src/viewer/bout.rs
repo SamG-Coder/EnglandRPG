@@ -143,6 +143,12 @@ impl Bout {
         Ok(())
     }
 
+    /// The other man is somewhere else at once, while nobody sees it.
+    pub fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
+        self.stages = None;
+        self.duel.set_down(eye, look, floor)
+    }
+
     /// Place acts on this clock, `age` before the end of the coming draw.
     /// One that is older than the draw, as after a stall, counts at once.
     pub fn hear(&mut self, act: Act, age: Duration, dt: f32) {
