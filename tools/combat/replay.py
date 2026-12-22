@@ -7,11 +7,18 @@ combat.json and any requested poses or guides land in the new folder.
 """
 
 import argparse
+import json
 import os
 import subprocess
 from pathlib import Path
 
 PEOPLE = Path("out/people")
+# Whose sword hand, and metres to his left, behind him and up.
+CLOSE = {
+    "outside": (0, (-0.42, -0.16, 0.10)),
+    "inside": (0, (0.36, -0.26, 0.12)),
+    "rival": (1, (-0.42, -0.16, 0.10)),
+}
 
 
 def command(args):
@@ -47,6 +54,8 @@ def main():
     p.add_argument("--poses", action="store_true", help="also write poses.ndjson")
     p.add_argument("--guides", action="store_true", help="also write trace guides, about 1 GB")
     p.add_argument("--settle", action="store_true", help="three more seconds after the last swing")
+    p.add_argument("--close", choices=CLOSE, help="keep the lens beside a sword hand")
+    p.add_argument("--hz", type=int, default=60, help="images a second, 60 to 480")
     p.add_argument("--validate", action="store_true", help="Vulkan validation. Never time this")
     p.add_argument("--width", type=int, default=2560)
     p.add_argument("--height", type=int, default=1440)
@@ -59,6 +68,10 @@ def main():
         env.pop(f"ENGLANDRPG_COMBAT_{name}", None)
         if getattr(args, name.lower()):
             env[f"ENGLANDRPG_COMBAT_{name}"] = "1"
+    env["ENGLANDRPG_COMBAT_HZ"] = str(args.hz)
+    env.pop("ENGLANDRPG_COMBAT_CLOSE", None)
+    if args.close:
+        env["ENGLANDRPG_COMBAT_CLOSE"] = json.dumps(CLOSE[args.close])
     args.folder.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(command(args), cwd=args.project, env=env, check=True)
     print(args.folder.resolve())

@@ -3,16 +3,20 @@
 //! Nothing here is drawn.
 mod solid;
 
-use super::wound::{Depths, Hit};
+use super::{
+    response::{HEAD, region},
+    wound::{Depths, Hit},
+};
 use crate::people::{JOINTS, Region, Walk, weights};
 use anyhow::{Context, Result, ensure};
-use glam::Vec3;
+use glam::{IVec3, Vec2, Vec3};
 use sha2::{Digest, Sha256};
 use std::{fs::File, io::Read, path::Path};
 
 const STEP: f32 = 0.008;
 const SIZE: [usize; 3] = [128, 80, 256];
 const COUNT: usize = SIZE[0] * SIZE[1] * SIZE[2];
+const LIMIT: IVec3 = IVec3::new(SIZE[0] as i32, SIZE[1] as i32, SIZE[2] as i32);
 const ORIGIN: Vec3 = Vec3::new(-64., -40., -6.);
 pub(super) const SKIN: u8 = 1;
 pub(super) const CLOTH: u8 = 2;
@@ -32,6 +36,8 @@ pub(super) struct Bounds {
     pub joint: usize,
     lo: Vec3,
     hi: Vec3,
+    /// Lowest and highest bone.
+    bone: [f32; 2],
 }
 
 impl Bounds {
@@ -63,11 +69,27 @@ impl Bounds {
     }
 }
 
+/// The cells that make up one part of the body: those of a few joints, on
+/// one side of the middle or on both when `side` is zero.
+#[derive(Clone, Copy)]
+pub(super) struct Share<'a> {
+    pub joints: &'a [usize],
+    pub side: f32,
+}
+
+impl Share<'_> {
+    fn holds(&self, joint: usize, x: i32) -> bool {
+        (x as f32 + ORIGIN.x + 0.5) * self.side >= 0. && self.joints.contains(&joint)
+    }
+}
+
 pub(super) struct Anatomy {
     // Low byte = layer mask, high byte = dominant joint.
     voxels: Box<[u16]>,
     bounds: Vec<Bounds>,
     opened: Vec<u32>,
+    /// Height of the hip joints.
+    pub hip: f32,
 }
 
 fn centre(i: usize) -> Vec3 {
@@ -125,28 +147,38 @@ impl Anatomy {
             bytes.iter().fold(0, |all, mask| all | mask) == ALL,
             "incomplete anatomy layers"
         );
-        solid::fill(&mut bytes);
+        let brain = solid::fill(&mut bytes);
         let mut bounds = std::array::from_fn::<_, JOINTS, _>(|joint| Bounds {
             joint,
             lo: Vec3::INFINITY,
             hi: Vec3::NEG_INFINITY,
+            bone: [f32::MAX, f32::MIN],
         });
         let mut voxels = vec![0; COUNT].into_boxed_slice();
-        for (i, &mask) in bytes.iter().enumerate() {
+        for (i, &(mut mask)) in bytes.iter().enumerate() {
             if mask == 0 {
                 continue;
             }
             let p = centre(i);
             let j = weights(p, walk, Region::Body, None).dominant();
+            // Glands and the roof of the throat lie outside the skull. A cut
+            // through them bleeds, but only the brain ends a man at once.
+            if mask & ORGANS != 0 && region(j) == HEAD && !brain.contains(&i) {
+                mask = (mask & !ORGANS) | FLESH;
+            }
             let b = &mut bounds[j];
             b.lo = b.lo.min(p - STEP * 0.501);
             b.hi = b.hi.max(p + STEP * 0.501);
+            if mask & BONE != 0 {
+                b.bone = [b.bone[0].min(p.z), b.bone[1].max(p.z)];
+            }
             voxels[i] = mask as u16 | ((j as u16) << 8);
         }
         Ok(Self {
             voxels,
             bounds: bounds.into_iter().filter(|b| b.lo.is_finite()).collect(),
             opened: Vec::new(),
+            hip: 0.876 + 0.696 * walk.stature,
         })
     }
 
@@ -162,17 +194,26 @@ impl Anatomy {
         self.cell(p, joint).map_or(0, |c| c.1)
     }
 
-    /// Which way is out of the body here, from the solid cells around.
-    pub fn outward(&self, p: Vec3) -> Vec3 {
+    /// Which way is out of whatever stops an edge in a cell with these
+    /// layers. Bone turns an edge by its own surface, not by the skin above
+    /// it. Nothing is returned where tissue lies on every side.
+    pub fn outward(&self, p: Vec3, layers: u8) -> Option<Vec3> {
+        let solid = if layers & BONE != 0 {
+            BONE
+        } else {
+            !(CLOTH | CUT)
+        };
         let mut sum = Vec3::ZERO;
         for i in 0..125 {
             let d = Vec3::new((i % 5) as f32, (i / 5 % 5) as f32, (i / 25) as f32) - 2.;
-            let filled = index(p + d * STEP).is_some_and(|i| self.voxels[i] as u8 & !CLOTH != 0);
-            if filled {
+            let there = index(p + d * STEP).map_or(0, |i| self.voxels[i] as u8);
+            if there & CUT == 0 && there & solid != 0 {
                 sum -= d.normalize_or_zero();
             }
         }
-        sum.normalize_or_zero()
+        // A flat surface adds up to about thirty, an even surrounding to a
+        // rounding error.
+        (sum.length_squared() > 9.).then(|| sum.normalize())
     }
 
     pub fn bounds(&self) -> &[Bounds] {
@@ -207,63 +248,113 @@ impl Anatomy {
         surface
     }
 
-    /// Square metres of each tissue across a limb at one height, whole and
-    /// parted. Limbs hang nearly upright in the bind pose. A slanting cut
-    /// counts by its shadow on the section.
-    pub fn section(&self, z: f32, joints: &[usize]) -> [Depths; 2] {
-        const SPREAD: isize = 6;
-        let level =
-            ((z / STEP - ORIGIN.z).floor() as isize).clamp(SPREAD, SIZE[2] as isize - 1 - SPREAD);
-        let (mut whole, mut parted) = (Depths::default(), Depths::default());
-        let slice = SIZE[0] * SIZE[1];
-        let own = |v: u16| v as u8 != 0 && joints.contains(&usize::from(v >> 8));
-        for i in 0..slice {
-            let here = self.voxels[level as usize * slice + i];
-            if !own(here) {
-                continue;
+    /// Height of the lowest and the highest bone of these parts in the bind
+    /// pose.
+    pub fn span(&self, joints: &[usize]) -> [f32; 2] {
+        let own = self.bounds.iter().filter(|b| joints.contains(&b.joint));
+        own.fold([f32::MAX, f32::MIN], |[low, high], b| {
+            [low.min(b.bone[0]), high.max(b.bone[1])]
+        })
+    }
+
+    /// The cells round these joints, first and last.
+    fn around(&self, joints: &[&[usize]]) -> [IVec3; 2] {
+        let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        for b in &self.bounds {
+            if joints.iter().any(|j| j.contains(&b.joint)) {
+                (lo, hi) = (lo.min(b.lo), hi.max(b.hi));
             }
-            let layers = here as u8 & !CLOTH;
-            whole.add(layers, STEP * STEP);
-            if (-SPREAD..=SPREAD).any(|d| {
-                let v = self.voxels[(level + d) as usize * slice + i];
-                own(v) && v as u8 & CUT != 0
-            }) {
-                parted.add(layers, STEP * STEP);
+        }
+        [lo, hi].map(|p| (p / STEP - ORIGIN).floor().as_ivec3())
+    }
+
+    fn at(&self, p: IVec3) -> u16 {
+        if p.cmplt(IVec3::ZERO).any() || p.cmpge(LIMIT).any() {
+            return 0;
+        }
+        self.voxels[((p.z * LIMIT.y + p.y) * LIMIT.x + p.x) as usize]
+    }
+
+    /// Square metres of each tissue across a limb at one height, whole and
+    /// parted. A slanting cut counts by its shadow along the limb, which
+    /// moves by `lean` metres sideways and back for every metre up. Only a
+    /// cut through bone parts bone.
+    pub fn section(&self, z: f32, part: Share, lean: Vec2) -> [Depths; 2] {
+        const SPREAD: i32 = 6;
+        let level = ((z / STEP - ORIGIN.z).floor() as i32).clamp(0, LIMIT.z - 1);
+        let own = |p: IVec3| {
+            let v = self.at(p);
+            if v as u8 != 0 && part.holds(usize::from(v >> 8), p.x) {
+                v as u8
+            } else {
+                0
+            }
+        };
+        let steps: [IVec3; 2 * SPREAD as usize + 1] = std::array::from_fn(|k| {
+            let up = k as i32 - SPREAD;
+            (lean * up as f32).round().as_ivec2().extend(up)
+        });
+        let [first, last] = self.around(&[part.joints]);
+        let (mut whole, mut parted) = (Depths::default(), Depths::default());
+        for y in first.y..=last.y {
+            for x in first.x..=last.x {
+                let p = IVec3::new(x, y, level);
+                let layers = own(p) & !CLOTH;
+                if layers == 0 {
+                    continue;
+                }
+                whole.add(layers, STEP * STEP);
+                let through = steps.iter().fold(0, |all, &d| {
+                    let there = own(p + d);
+                    if there & CUT != 0 { all | there } else { all }
+                });
+                parted.add(layers & through, STEP * STEP);
             }
         }
         [whole, parted]
     }
 
-    /// Whether uncut tissue still joins these two sets of joints, moving
-    /// only through cells carried by the limb between them.
-    pub fn joined(&self, from: &[usize], limb: &[usize], to: &[usize]) -> bool {
-        let solid = |v: u16| v as u8 & CUT == 0 && v as u8 & !CLOTH != 0;
-        let (mut seen, mut stack) = (std::collections::HashSet::new(), Vec::new());
-        for (i, &v) in self.voxels.iter().enumerate() {
-            if solid(v) && from.contains(&usize::from(v >> 8)) {
-                seen.insert(i);
-                stack.push(i);
+    /// Whether uncut tissue still joins the parts past a cut to the body,
+    /// moving only through the limb between them. Cells of `to` count from
+    /// `top` metres up and belong to the limb below that.
+    pub fn joined(&self, from: &[usize], limb: Share, to: &[usize], top: f32) -> bool {
+        let [lo, hi] = self.around(&[from, limb.joints]);
+        // One cell more all round, so that no neighbour lies outside the box.
+        let (first, last) = (lo - 1, hi + 1);
+        let size = (last - first + 1).max(IVec3::ZERO);
+        let rows = [1, size.x, size.x * size.y];
+        let top = (top / STEP - ORIGIN.z).ceil() as i32;
+        let uncut = |p: IVec3| -> Option<usize> {
+            let v = self.at(p);
+            let near = (p.x as f32 + ORIGIN.x + 0.5) * limb.side >= 0.;
+            (near && v as u8 & CUT == 0 && v as u8 & !CLOTH != 0).then_some(usize::from(v >> 8))
+        };
+        let inside = |p: IVec3| p.cmpge(first).all() && p.cmple(last).all();
+        let place = |p: IVec3| (p - first).dot(IVec3::from_array(rows)) as usize;
+        let mut seen = vec![false; size.element_product() as usize];
+        let mut stack = Vec::new();
+        for z in first.z..=last.z {
+            for y in first.y..=last.y {
+                for x in first.x..=last.x {
+                    let p = IVec3::new(x, y, z);
+                    if uncut(p).is_some_and(|j| from.contains(&j)) {
+                        seen[place(p)] = true;
+                        stack.push(p);
+                    }
+                }
             }
         }
-        while let Some(i) = stack.pop() {
-            let (x, y, z) = (i % SIZE[0], i / SIZE[0] % SIZE[1], i / (SIZE[0] * SIZE[1]));
-            for (inside, n) in [
-                (x > 0, i.wrapping_sub(1)),
-                (x + 1 < SIZE[0], i + 1),
-                (y > 0, i.wrapping_sub(SIZE[0])),
-                (y + 1 < SIZE[1], i + SIZE[0]),
-                (z > 0, i.wrapping_sub(SIZE[0] * SIZE[1])),
-                (z + 1 < SIZE[2], i + SIZE[0] * SIZE[1]),
-            ] {
-                if !inside || !solid(self.voxels[n]) {
-                    continue;
-                }
-                let joint = usize::from(self.voxels[n] >> 8);
-                if to.contains(&joint) {
-                    return true;
-                }
-                if (limb.contains(&joint) || from.contains(&joint)) && seen.insert(n) {
-                    stack.push(n);
+        while let Some(p) = stack.pop() {
+            for d in [IVec3::X, IVec3::Y, IVec3::Z] {
+                for n in [p - d, p + d] {
+                    let Some(joint) = uncut(n) else { continue };
+                    if n.z >= top && to.contains(&joint) {
+                        return true;
+                    }
+                    let along = [from, limb.joints, to].iter().any(|j| j.contains(&joint));
+                    if along && inside(n) && !std::mem::replace(&mut seen[place(n)], true) {
+                        stack.push(n);
+                    }
                 }
             }
         }

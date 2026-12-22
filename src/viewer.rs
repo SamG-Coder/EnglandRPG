@@ -186,6 +186,10 @@ struct Live {
     cue: (&'static str, f32),
     playback: Playback,
     home: scene::Camera,
+    /// Images a second in a replay without a clock on the wall.
+    replay_hz: f32,
+    /// Whose sword hand a replay looks at, and from where.
+    close: Option<(usize, Vec3)>,
 }
 fn look(r: &mut Renderer, dx: f32, dy: f32) {
     let before = r.camera;
@@ -351,6 +355,8 @@ impl Live {
             },
             playback,
             home,
+            replay_hz: 60.,
+            close: None,
             rig: source.into_rig(),
         })
     }
@@ -429,12 +435,9 @@ impl Live {
             }
             if k == K::F8 && !loaded {
                 if let Some(c) = gate.visit(floor, 0) {
-                    self.grounded = true;
                     self.help = false;
                     self.cue.1 = 0.;
-                    self.input.clear_pending();
-                    p.follow = false;
-                    player::cut(r, &mut self.player, c);
+                    self.visit(c);
                 }
                 return;
             }
@@ -457,10 +460,15 @@ impl Live {
             }
         }
         if let Some(camera) = self.visits.at(k) {
-            p.follow = false;
-            self.grounded = true;
-            self.input.clear_pending();
-            player::cut(r, &mut self.player, camera);
+            self.visit(camera);
+            return;
+        }
+        if self.bout.is_some() && k == K::KeyP {
+            self.cue = ("No guided walk during an encounter", 2.4);
+            return;
+        }
+        if self.bout.is_some() && k == K::KeyR {
+            self.visit(self.home);
             return;
         }
         if matches!(k, K::KeyF | K::KeyV | K::KeyT) {
@@ -526,8 +534,9 @@ impl Live {
             }
             K::KeyR => {
                 player::cut(r, &mut self.player, self.home);
-                self.grounded = (o.grounded || o.walk || (r.outdoor && o.camera.is_none()))
-                    && self.footing.is_some();
+                self.grounded =
+                    (o.grounded || o.walk || o.third_person || (r.outdoor && o.camera.is_none()))
+                        && self.footing.is_some();
                 *p = Playback::new(o);
             }
             K::BracketLeft => s.exposure = (s.exposure - 0.5).max(-16.),
@@ -609,7 +618,7 @@ impl Live {
         let dt = if panel.is_some() {
             0.
         } else if o.smoke > 0 {
-            1. / 60.
+            1. / self.replay_hz
         } else {
             self.pacing.elapsed(interval)
         };
@@ -731,6 +740,9 @@ impl Live {
             }
             timing = crate::sound::Timing::Contact(landing);
         }
+        if let (Some(close), Some(bout)) = (self.close, &self.bout) {
+            camera = bout.close(close).unwrap_or(camera);
+        }
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
@@ -745,10 +757,12 @@ impl Live {
             bout.apply(&mut pose);
         }
         if let Some(job) = &self.errand {
-            job.apply(&mut pose);
+            let load = self.bout.as_ref().and_then(|b| b.load());
+            job.show(&mut pose, load.unwrap_or(job.load()));
         }
         if let Some(gate) = &self.gate {
-            gate.apply(&mut pose);
+            let shut = self.bout.as_ref().and_then(|b| b.shut());
+            gate.show(&mut pose, shut.unwrap_or(gate.shut()));
         }
         if let Some(audio) = &mut self.audio {
             audio.motion = crate::sound::Travel {
@@ -994,7 +1008,7 @@ impl ApplicationHandler for App {
                     && k == K::KeyR
                     && l.bout.is_some()
                 {
-                    if let Err(e) = l.restart_duel() {
+                    if let Err(e) = l.restart_duel(l.home) {
                         self.err = Some(e);
                         el.exit();
                     }

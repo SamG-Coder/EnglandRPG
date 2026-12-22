@@ -4,7 +4,7 @@
 use super::{
     Blade, Duel, Fighter, Footing, Frame, Intent,
     anatomy::Anatomy,
-    arm::Drive,
+    arm::{Blow, Drive},
     clash,
     cut::{self, Contact},
     sword::Span,
@@ -91,6 +91,9 @@ impl Duel {
                     let f = &mut self.fighters[i];
                     let mut drive = drive(&intents[i], &mut f.muscles);
                     let met = self.bind.apart < 0.05 || f.touch.iter().any(Contact::engaged);
+                    if let Some(drive) = &mut drive {
+                        drive.blow = f.blow.take();
+                    }
                     if let Some(drive) = drive.as_mut().filter(|_| met) {
                         // Nobody forces a blade that will not move.
                         // A man who stands in his guard holds on longer.
@@ -118,6 +121,7 @@ impl Duel {
             for (i, bodies) in near.iter().enumerate() {
                 for (k, near) in bodies.iter().enumerate() {
                     if near.is_empty() && !self.fighters[i].touch[k].engaged() {
+                        self.fighters[i].touch[k].clear(h);
                         continue;
                     }
                     let (own, other) = pair(&mut self.fighters, i);
@@ -131,7 +135,8 @@ impl Duel {
                     let anatomy: &mut Anatomy = if i == k { anatomy } else { &mut other.anatomy };
                     let Some(body) = sword.body() else { continue };
                     let given = touch[k].press(body, anatomy, near, t, dt, h, loose);
-                    if let Some((point, impulse, _)) = given {
+                    if let Some((point, impulse, joint)) = given {
+                        self.fighters[k].feel(point, impulse, joint);
                         shoves[k].impulse += impulse;
                         shoves[k].moment += point * impulse.length();
                     }
@@ -160,13 +165,13 @@ impl Duel {
         for (i, intent) in intents.iter().enumerate() {
             let f = &mut self.fighters[i];
             let blade = f.sword.blade();
-            if f.last.is_some() && intent.sample.effort > 0. && blade.blocked(floor) {
+            if f.last.is_some() && intent.sample.effort > 0. && blade.blocked(old[i], floor) {
                 f.sword.stop_at(
                     blade.tip,
                     (old[i].tip - blade.tip).normalize_or_zero(),
                     0.10,
                 );
-                f.stroke.interrupt(intent.sample.pose, 0.35);
+                f.stop(intent.sample.pose, 0.35);
                 self.cue = ("Obstructed", 0.45);
                 self.record(json!({"kind":"obstruction","by":i,"time":self.time()}));
             }
@@ -181,9 +186,7 @@ impl Duel {
             let attack = intents.each_ref().map(|m| m.sample.effort > 0.);
             for i in 0..2 {
                 if attack[i] {
-                    self.fighters[i]
-                        .stroke
-                        .interrupt(intents[i].sample.pose, 0.39);
+                    self.fighters[i].stop(intents[i].sample.pose, 0.39);
                     self.fighters[1 - i].parries += 1;
                     self.cue = ("Parried", 0.60);
                 }
@@ -227,8 +230,7 @@ impl Duel {
         let f = &mut self.fighters[target];
         f.response.jolt(worst.velocity, joules);
         if !f.response.down() && joules > UNSETTLE {
-            f.stroke
-                .interrupt(intents[target].sample.pose, f.response.stagger + 0.10);
+            f.stop(intents[target].sample.pose, f.response.stagger + 0.10);
         }
         // Bind and world directions differ only by the joint that was cut.
         let out = -(frame.joint(worst.joint).rotation * worst.inward);
@@ -246,6 +248,7 @@ impl Duel {
             let turn = last.facing.unwrap_or(Quat::IDENTITY).conjugate();
             a.stroke
                 .withdraw(held, turn * out * (worst.depth + 0.03), 0.42);
+            a.bid.resume(a.muscles.angle, a.muscles.rate());
         }
         self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
             "loose":loose,"cut":worst.cuts(),"point":worst.point.to_array(),"velocity":worst.velocity.to_array(),
@@ -306,6 +309,24 @@ impl Duel {
     }
 }
 
+impl Fighter {
+    /// Keep what struck his sword arm until the arm next moves.
+    fn feel(&mut self, point: Vec3, impulse: Vec3, joint: usize) {
+        let joints = match joint {
+            6 => 3,
+            7 => 5,
+            8 | 21..=35 => 7,
+            _ => return,
+        };
+        let old = self.blow.map_or(Vec3::ZERO, |b| b.impulse);
+        self.blow = Some(Blow {
+            point,
+            impulse: old + impulse,
+            joints,
+        });
+    }
+}
+
 fn pair(fighters: &mut [Fighter; 2], i: usize) -> (&mut Fighter, &mut Fighter) {
     let [a, b] = fighters;
     if i == 0 { (a, b) } else { (b, a) }
@@ -316,6 +337,7 @@ fn drive<'a>(intent: &'a Intent, arm: &'a mut super::arm::Arm) -> Option<Drive<'
         target,
         arm,
         strength: intent.strength,
+        blow: None,
     })
 }
 

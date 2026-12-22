@@ -257,7 +257,7 @@ fn one_boot_stays_down_through_every_change_of_mind() {
         for _ in 0..1200 {
             if left <= 0. {
                 left = 0.04 + 0.5 * chance();
-                let speed = if chance() < 0.4 { 0. } else { chance() * 1.5 };
+                let speed = if chance() < 0.4 { 0. } else { chance() * 1.85 };
                 velocity = Vec2::from_angle(TAU * chance()) * speed;
                 facing = Vec2::from_angle(0.5 * (chance() - 0.5)).rotate(facing);
             }

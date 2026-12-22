@@ -1,6 +1,8 @@
 mod blows;
 mod calibration;
+mod footwork;
 mod limbs;
+mod strokes;
 use super::*;
 use crate::{footing::EYE, people::Locomotion};
 use std::{env, fs::File, path::PathBuf};

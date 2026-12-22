@@ -31,7 +31,7 @@ use anyhow::{Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use response::{Response, State};
 use std::{path::Path, sync::Arc};
-use stroke::{Sample, Stroke};
+use stroke::{Reached, Sample, Stroke};
 
 pub(crate) const DROPS: usize = 40;
 /// Steps per second for both men. The blade divides each one further.
@@ -69,8 +69,14 @@ impl Blade {
         }
     }
 
-    fn blocked(self, floor: &Footing) -> bool {
-        floor.camera_distance(self.base, self.tip, 0.009) < self.base.distance(self.tip) - 0.001
+    /// Something solid stops the blade on its way from `old`. A point that
+    /// only brushes the ground skids on, as the sword's own contact has it.
+    fn blocked(self, old: Blade, floor: &Footing) -> bool {
+        let sunk = old.tip.z - self.tip.z;
+        let brushes = self.tip.z < floor.ground_height(self.tip.truncate()) + 0.02
+            && sunk < 0.5 * old.tip.distance(self.tip);
+        let end = self.base.lerp(self.tip, if brushes { 0.86 } else { 1. });
+        floor.camera_distance(self.base, end, 0.009) < self.base.distance(end) - 0.001
     }
 }
 
@@ -79,6 +85,9 @@ struct Fighter {
     anatomy: Anatomy,
     stroke: Stroke,
     arm: WeaponArm,
+    bid: arm::Bid,
+    /// Where the arm was bid to be, as the last step left it.
+    reached: Reached,
     response: Response,
     sword: Sword,
     grip: f32,
@@ -93,6 +102,8 @@ struct Fighter {
     contacts: u32,
     /// This sword against either body, its owner's included.
     touch: [cut::Contact; 2],
+    /// What has struck the sword arm since it last moved.
+    blow: Option<arm::Blow>,
     parries: u32,
     swings: u32,
 }
@@ -106,6 +117,13 @@ struct Intent {
 }
 
 impl Fighter {
+    /// Give up a stroke that something has stopped, from where the arm
+    /// was left.
+    fn stop(&mut self, pose: crate::people::Guard, seconds: f32) {
+        self.stroke.interrupt(pose, seconds);
+        self.bid.resume(self.muscles.angle, self.muscles.rate());
+    }
+
     fn load(walk: Arc<Walk>, path: &Path) -> Result<Self> {
         let anatomy = Anatomy::load(path, &walk)?;
         Ok(Self::new(walk, anatomy))
@@ -118,6 +136,8 @@ impl Fighter {
             response: Response::default(),
             stroke: Stroke::default(),
             arm: WeaponArm::default(),
+            bid: Default::default(),
+            reached: Reached::default(),
             sword: Sword::default(),
             grip: 1.,
             legs: [1.; 2],
@@ -129,6 +149,7 @@ impl Fighter {
             wounds: Vec::with_capacity(wound::WOUNDS),
             contacts: 0,
             touch: Default::default(),
+            blow: None,
             parries: 0,
             swings: 0,
         }
@@ -137,6 +158,8 @@ impl Fighter {
     fn reset(&mut self) {
         self.stroke = Stroke::default();
         self.arm = WeaponArm::default();
+        self.bid = Default::default();
+        self.reached = Reached::default();
         self.response = Response::default();
         self.sword = Sword::default();
         self.support = Default::default();
@@ -147,8 +170,23 @@ impl Fighter {
         self.anatomy.heal();
         self.contacts = 0;
         self.touch.iter_mut().for_each(cut::Contact::reset);
+        self.blow = None;
         self.parries = 0;
         self.swings = 0;
+    }
+
+    /// What is left of a wish to move while he keeps his front to the other
+    /// man. Sideways and backwards his boots cannot keep up with a walk.
+    fn pace(&self, wish: Vec2) -> Vec2 {
+        const SIDE: f32 = 1.15;
+        const BACK: f32 = 1.35;
+        let Some(facing) = self.last.as_ref().and_then(|f| f.facing) else {
+            return wish;
+        };
+        let ahead = (facing * Vec3::NEG_Y).truncate().normalize_or(Vec2::NEG_Y);
+        let (along, across) = (ahead.dot(wish), ahead.perp_dot(wish));
+        let over = Vec2::new(across / SIDE, along.min(0.) / BACK).length();
+        wish / over.max(1.)
     }
 
     fn travel(&mut self, floor: &Footing, from: Vec3, goal: Vec2, dt: f32) -> Vec3 {
@@ -168,6 +206,13 @@ impl Fighter {
             .travel(self.walk.stance(frame), surface, from, goal, dt)
     }
 
+    /// What he can put into a stroke. The weakest part of his arm or hand
+    /// sets the pace.
+    fn able(&self) -> f32 {
+        let hand = self.grip * self.response.grip();
+        self.response.capacity() * hand.min(self.muscles.vigour(self.response.arm()))
+    }
+
     /// Stand, move and reach as far as this body allows. The sword arm is
     /// posed where it is heading. Contact decides where it arrives.
     fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Intent {
@@ -176,7 +221,8 @@ impl Fighter {
             self.response.state = State::Fallen;
             self.response.impact = self.support.velocity().extend(-0.07);
         }
-        let mut sample = self.stroke.advance(dt, self.response.capacity());
+        let able = self.able();
+        let mut sample = self.stroke.advance(dt, able, self.reached);
         if sample.started {
             self.swings += 1;
         }
@@ -196,13 +242,24 @@ impl Fighter {
             let mut pose = sample.pose;
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
-            let demand = if self.sword.held() { self.grip } else { 0. };
-            self.muscles
-                .hand
-                .advance(demand * strength * self.response.grip(), dt);
-            let command =
+            let hold = self.grip * strength * self.response.grip();
+            let demand = if self.sword.held() { hold } else { 0. };
+            self.muscles.hand.advance(demand, dt);
+            let mut command =
                 self.walk
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
+            let firm = if self.sword.held() { hold } else { 1. };
+            let left = self.response.arm().map(|s| s * strength);
+            (self.bid).follow(&mut command, &self.muscles, firm, left, dt);
+            let hilt = command.links(command.base, command.angle).hilt;
+            let hilt = Rigid {
+                rotation: Quat::from_mat4(&hilt),
+                offset: hilt.w_axis.truncate(),
+            };
+            self.reached = Reached {
+                pose: self.walk.guard(frame, hilt, pose),
+                left: self.bid.left(),
+            };
             self.muscles.mount(&command);
             self.walk
                 .finish_weapon(frame, &command, self.muscles.ahead(dt));
@@ -233,6 +290,13 @@ impl Moment {
             frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
             swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
         }
+    }
+
+    /// One man's sword hand, and a place beside it as he faces.
+    pub(crate) fn beside(&self, man: usize, offset: Vec3) -> [Vec3; 2] {
+        let turn = self.frames[man].facing.unwrap_or(Quat::IDENTITY);
+        let hand = self.swords[man].offset;
+        [hand, hand + turn * offset]
     }
 }
 
@@ -377,12 +441,8 @@ impl Duel {
         if delta.length_squared() < 0.565 * 0.565 && !self.fighters[1].response.down() {
             step += (delta.normalize_or(Vec2::X) * (0.565 - delta.length())).extend(0.);
         }
-        self.fighters[0].travel(
-            floor,
-            from,
-            (step.truncate() / dt).clamp_length_max(5.8),
-            dt,
-        )
+        let goal = self.fighters[0].pace(step.truncate() / dt);
+        self.fighters[0].travel(floor, from, goal.clamp_length_max(5.8), dt)
     }
 
     pub(crate) fn hint(&self) -> &'static str {

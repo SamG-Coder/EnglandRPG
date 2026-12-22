@@ -28,7 +28,7 @@ For a new run, append `--grip 25`, `--thumb 0`, `--wrist 0` or `--traction 0` in
 
 - The [Royal Armouries IX.13 entry](https://royalarmouries.org/collection/object/object-29) informed the sword dimensions and mass. The blade, hilt and surface finish are original [BlenderCLI geometry](../blender/arming_sword.py). `python tools/combat/inertia.py` integrates the generated shells. The balance and inertias depend on estimated material distribution.
 - [MS I.33](https://wiktenauer.com/wiki/Liber_de_Arte_Dimicatoria) and [Fiore's one-handed material](https://www.wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_One_Hand) provide comparative movement references. Neither documents a fight at Wharram Percy. [Modern practice footage](https://thearma.org/Videos/NTCvids/testingbladesandmaterials.htm) supplied timing observations. [motion.py](motion.py) measures image change and optical flow. It cannot measure contact force or identify impact time on its own.
-- The gesture requests a pose. The seven coordinates of the weapon arm respond to gravity, contact, inertia, passive stops and 25 aggregate muscle paths. The design draws on [upper limb modelling](https://mobl.wordpress.ncsu.edu/files/2018/06/Holzbaur2005.pdf#page=4) and [force and velocity curves](https://opensimconfluence.atlassian.net/wiki/spaces/OpenSim33/pages/53674396/Characteristic%2BMusculotendon%2BCurves). The fitted angles, capacities, fatigue and controller gains are game parameters.
+- The gesture requests a pose. [A bid](#the-hand-and-the-arm) turns it into joint angles that the grip can carry. The seven coordinates of the weapon arm respond to gravity, contact, inertia, passive stops and 25 aggregate muscle paths. The design draws on [upper limb modelling](https://mobl.wordpress.ncsu.edu/files/2018/06/Holzbaur2005.pdf#page=4) and [force and velocity curves](https://opensimconfluence.atlassian.net/wiki/spaces/OpenSim33/pages/53674396/Characteristic%2BMusculotendon%2BCurves). The fitted angles, capacities, fatigue and controller gains are game parameters.
 - Five digit controls drive the visible finger chains. Deep and superficial flexor paths cross [different hinges](https://pmc.ncbi.nlm.nih.gov/articles/PMC4981463/). Gripping changes the [wrist moment](https://pmc.ncbi.nlm.nih.gov/articles/PMC6755327/) and [wrist posture affects available force](https://pmc.ncbi.nlm.nih.gov/articles/PMC6920170/). Sixteen opposed contacts transfer impulses to the rigid sword. Missing thumb opposition, slip or excess rotation can release it. A loose blade may miss, glance off or hit its former holder.
 - Five samples under each boot bound support and available traction. [Extrapolated centre of mass](https://pubmed.ncbi.nlm.nih.gov/17935808/) informs the balance estimate. Gait targets and trunk motion remain controlled. Collapse uses a constrained articulated fall.
 - The 8 mm rest-space field combines the fitted skin and clothing with internal tissue categories. Its closed surfaces are filled at load, so the body is solid. [A cut](#a-blade-in-a-body) does work on that tissue and [an injury](#what-an-injury-takes) follows from the area it parted. The field is an approximation of the body and the fitted cloth at rest. All of this is a game model. It has no clinical validation.
@@ -45,7 +45,7 @@ $env:ENGLANDRPG_COMBAT_GUIDES = '1'
 python tools/combat/guides.py $dir $pair[1] $pair[3] --label Showroom
 ~~~
 
-[replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line.
+[replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line. `--hz 144` draws the same fight at another rate. `--close outside`, `inside` or `rival` keeps the lens beside a sword hand.
 
 [guides.py](guides.py) uses Python, NumPy, Pillow and OpenCV. Inspect `zones.png` and `analysis.json` with the actual colour frames. The depth, reprojected motion and pose trails help locate suspect regions. Check the native frames before interpreting a visible-skin sample near a collar or cuff. Use `--village --third-person` in place of `--showroom` for the settlement. `ENGLANDRPG_COMBAT_SETTLE=1` extends capture to nine seconds. Timings with validation or readbacks do not measure live frame rate.
 
@@ -67,18 +67,34 @@ python tools/combat/loads.py "$dump/pair-60-100.ndjson" "$dump/pair-60-25.ndjson
 
 `combat_ends_the_same_on_every_display` plays the same five swings at 30, 60, 75, 90, 120, 144 and 240 Hz and with three uneven sequences. The complete report and the final pose of both men must match exactly. It runs in the standard suite with two rounded stand-ins. The ignored version repeats it with the local fitted men. Equal results do not make the injury rules realistic.
 
+## The hand and the arm
+
+[sword.rs](../../src/people/sword.rs) keeps the wrist within the range of a living one, 20 degrees towards the thumb, 35 towards the little finger, 55 back and 38 forward. The fitted hands rest about 18 degrees away from a straight wrist. An earlier version counted the range from there and let a guard fold the wrist by 53 degrees.
+
+The handle does not stay square across the palm. As the wrist turns towards the little finger, the lower fingers let the pommel up against the heel of the hand and the handle comes to lie slantwise, by as much as 31 degrees. The point then goes forward on an almost straight wrist. The [practice footage](https://thearma.org/Videos/NTCvids/testingbladesandmaterials.htm) shows the same hold. [digits.rs](../../src/people/digits.rs) has a fitted fist for three slants and blends them. Each bone of each digit touches the leather, and none sinks in by more than 3.3 mm, apart from one man's index finger at 6.4 mm.
+
+[bid.rs](../../src/combat/arm/bid.rs) decides how fast the arm may be asked to move. At each step it adds up what the sword takes from the hand through its weight, its swing and the turn of the shoulders. It then asks the muscle paths what the forearm and wrist have left at that angle and speed. He speeds up no harder than that allows, and never so far that he could not stop at the end. A tired or wounded man therefore swings more slowly. The request also keeps the blade off his own legs, trunk and head. Muscles, gravity and contact still decide where the arm goes.
+
+The trunk turns, leans and shifts within its own limits of speed and effort. An earlier version let a change of guard turn it by 50 degrees in a fiftieth of a second, which tore the sword out of the hand.
+
+Each of the 16 cuts in [stroke.rs](../../src/combat/stroke.rs) starts from a drawn arm given by its joint angles. The hips lead, the shoulder brings the hand through and the wrist turns the blade last. A search over simulated strokes chose these figures for speed, edge, direction, an easy wrist and a blade that spares its owner. `fitted_strokes_arrive_and_spare_their_owner` repeats them from ten guards by both men, let go early and late. All 960 arrive, at 9 to 13 m/s, with the edge within 17 degrees and the path within 22 degrees of the line asked for. No blade touches its owner and no sword leaves the hand.
+
+A blow to the sword arm turns its joints. If the handle twists or slips too far in the fingers after that, the sword is lost.
+
+A weaker man takes longer over the same arc, because a quarter of the force sets the blade off and stops it in twice the time. An earlier version asked him to stop a blade he could not stop, and a man at half strength threw his sword away in one stroke out of four. `fitted_hurt_men_strike_more_slowly` repeats the 960 strokes in growing pain. At half strength they arrive at 6.7 m/s and two of them cost him the sword.
+
 ## A blade in a body
 
-[cut.rs](../../src/combat/cut.rs) follows 175 places along the edge through the posed bodies in steps of at most 4 mm. Every uncut cell costs energy, which comes out of the moving sword and the arm behind it. Nothing decides beforehand how deep a blow goes.
+[cut.rs](../../src/combat/cut.rs) follows 175 places along the edge through the posed bodies, in steps of at most 4 mm for anything slower than 23 m/s. Every uncut cell costs energy, which comes out of the moving sword and the arm behind it. Nothing decides beforehand how deep a blow goes.
 
 | Tissue | kJ to part a square metre |
 | --- | --- |
 | Skull | 33 |
 | Other bone | 11 |
 | Muscle, vessels, organs, soft tissue | 1.6, 1.2, 1.0, 0.7 |
-| Skin and cloth, added to what lies in the same cell | 1.6, 0.7 |
+| Skin and cloth, added to soft tissue in the same cell | 1.6, 0.7 |
 
-The figures are tuned against whole sections of the two fitted bodies. They are not measured properties. Past about 65° from the cutting line the flat lands and only pushes. Skin needs an edge moving at 2.2 m/s and bone 2.8 m/s, so leaning on a blade does not saw through a limb. Cells that an edge has passed stay cut, and a second blow in the same place goes deeper.
+The figures are tuned against whole sections of the two fitted bodies. They are not measured properties. Past about 65° from the cutting line the flat lands and only pushes. An edge opens skin only above 2.2 m/s and bone above 2.8 m/s, so a blade that merely rests on a limb does not cut in. Drawn along inside an open wound it goes on parting soft tissue. Cells that an edge has passed stay cut, and a second blow in the same place goes deeper.
 
 The swordsman gives way when the blade stops inside a body or against the other sword, then draws it out along the cut. An edge that comes out the other side follows through. One blow can open an arm and the chest behind it as two wounds.
 
@@ -87,17 +103,18 @@ The swordsman gives way when the blade stops inside a body or against the other 
 [response.rs](../../src/combat/response.rs) turns the parted area into bleeding, pain and the use of each limb.
 
 - Bleeding follows the vessels, muscle and organs that were opened. Pain follows the blow and fades over half a minute. Both reduce strength gradually.
-- Each limb and the neck compare the cut with the whole section of the fitted body at that height. Lost muscle weakens the joint and the grip. More than 55% of the bone breaks the limb. A limb whose section is parted is off.
-- A man falls when his legs or his balance fail. A blow that reaches the brain or breaks the neck ends the fight at once.
+- Each limb and the neck compare the cut with the whole section of the fitted body at that height. Lost muscle weakens the joint and the grip. More than 55% of the bone breaks the limb. A limb whose section is parted is off. A nick in the top of the shoulder or a fingertip counts against the full section beside it, not against the last sliver of bone.
+- The hand counts by itself. Each finger that is cut to the bone takes its share of the grip, and the arm stays as strong as before. With one finger gone he keeps about two thirds of his grip, with three gone hardly any.
+- A man falls when his legs or his balance fail. A blow that opens the brain or breaks the neck ends the fight at once. The brain is the closed space inside the skull. A cut through scalp, face or jaw is painful and bleeds, but does not kill at once.
 
-`fitted_limbs` sends a free sword of known energy straight across each limb. A 14 J flight cuts about a third of the way through the muscle of a forearm. At 34 J the forearm breaks and by 67 J it is off. The thigh takes more than 46 J and the neck holds at 104 J. A sword in flight leaves about half its energy in the limb, and a strong swing with the arm behind it leaves up to 30 J.
+`fitted_limbs` sends a free sword of known energy straight across each limb. A 14 J flight cuts about a third of the way through the muscle of a forearm. At 34 J the forearm breaks and by 67 J it is off. A shin breaks between 34 and 67 J and is off at 104 J. A thigh and the neck take 46 J. From the front or the side a thigh breaks at about 67 J. At 104 J both are broken but stay on. A sword in flight leaves about half its energy in the limb, and a strong swing with the arm behind it leaves up to 30 J.
 
-`combat_small_changes_make_small_differences` repeats one fight 400 times with each stroke at most one step late or one degree aside. The second man's remaining strength stays between 66 and 76% in nine fights out of ten, and nobody falls.
+`combat_small_changes_make_small_differences` repeats one fight 400 times. With each stroke at most one step late, both men end with the same strength within two percent. One degree of aim can turn a parry into a hit. The first man then keeps 70 to 87% of his strength in nine fights out of ten and the second 85 to 96%. Nobody falls and nobody loses his sword.
 
 ## The other man
 
 [opponent.rs](../../src/combat/opponent.rs) sees a stroke about a fifth of a second after the arm is drawn back. He then decides once whether to meet it, less often when he is hurt. After a parry he answers at once. He steps in to strike, waits just out of reach, circles a little, and stays well away when he is badly hurt or has lost his sword. He uses the same gestures, limits and blade as the player, and nothing awards him a hit or a parry.
 
-A raised guard turns towards the side the cut comes from, for either man. Its eight positions were found by a search over simulated blows. `fitted_parries` sends 72 cuts from every direction at a man who sees them all. The guard meets 67 and stops 55 without a scratch.
+A raised guard turns towards the side the cut comes from, for either man. Its eight arms were found by a search over simulated blows, with the wrist close to straight in all of them. He goes from one to the next by the shortest way through his joints. `fitted_guards_spare_the_wrist` tries every change. `fitted_parries` sends 72 cuts from every direction at a man who sees them all. The guard meets 67 and stops 55 without a scratch.
 
 In the fighting stance one boot now stays down through every change of direction below a run. A man who began to step while the other boot was still settling used to lift both, sink and fall unhurt.

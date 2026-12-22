@@ -82,8 +82,10 @@ pub(super) struct Hit {
 }
 
 impl Hit {
+    /// Whether it opened flesh. An edge may go in by an older opening and
+    /// never meet skin.
     pub fn cuts(self) -> bool {
-        self.layers & SKIN != 0 && self.length > 0.
+        self.length > 0.
     }
     /// Metres of skin parted along the blade.
     pub fn opening(self) -> f32 {

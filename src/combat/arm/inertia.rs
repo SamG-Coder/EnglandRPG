@@ -99,14 +99,16 @@ impl Mass {
 pub(super) fn expected_load(links: &Links, bias: Twist, spin: Vec3, target: Angles) -> Angles {
     use super::super::sword::{AXIAL, CENTRE, MASS, TRANSVERSE};
     let axis = links.hilt.z_axis.truncate();
-    let com = links.hilt.w_axis.truncate() + axis * CENTRE;
+    let arm = axis * CENTRE;
+    let com = links.hilt.w_axis.truncate() + arm;
     let offset = com - links.palm;
     let mut a = bias.linear + bias.angular.cross(offset) + spin.cross(spin.cross(offset));
     let mut alpha = bias.angular;
     let jac: [Vec3; 7] = std::array::from_fn(|i| links.axis[i].cross(com - links.pivot[i]));
-    for i in 0..7 {
-        a += jac[i] * target[i];
-        alpha += links.axis[i] * target[i];
+    for (i, rate) in target.into_iter().enumerate() {
+        let (shift, turn) = links.carry(i, arm);
+        a += shift * rate;
+        alpha += turn * rate;
     }
     let inertia = |w: Vec3| w * TRANSVERSE + axis * (axis.dot(w) * (AXIAL - TRANSVERSE));
     let force = MASS * (a * 0.85 - 0.72 * DOWN);

@@ -12,7 +12,8 @@ pub(super) struct Blow {
 }
 
 /// Swing once and watch for `seconds` from the start. An alert man sees every
-/// stroke coming and the other never does.
+/// stroke coming and the other never does. `gap` is where he stands as the
+/// arm is drawn back. He may still step away.
 pub(super) fn swing(
     duel: &mut Duel,
     floor: &Footing,

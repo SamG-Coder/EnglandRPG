@@ -338,7 +338,10 @@ impl Sword {
                 h,
             );
             let a = Palm::from(arm.links.hilt);
-            let b = Palm::from(d.target.links(next, d.arm.angle).hilt);
+            // The wrist moves the pads through the joints below. The fingers
+            // shift the handle in the palm themselves.
+            let lay = arm.lay(h);
+            let b = Palm::from(d.target.hold(next, d.arm.angle, lay).hilt);
             pads = d.arm.hand.pad_n;
             mounted = Some((arm, next));
             Some((a, b))
@@ -367,7 +370,10 @@ impl Sword {
                 mounted.as_mut().map(|m| &mut m.0),
             );
         }
-        if let (Some(d), Some((arm, next))) = (drive.as_mut(), mounted) {
+        if let (Some(d), Some((mut arm, next))) = (drive.as_mut(), mounted) {
+            if let Some(blow) = d.blow.take() {
+                arm.strike(blow);
+            }
             let weight = if self.gauge.released {
                 Vec3::ZERO
             } else {

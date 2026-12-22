@@ -45,6 +45,7 @@ fn fitted_leverage() {
                             target: &command,
                             arm: &mut a,
                             strength: [1.; 7],
+                            blow: None,
                         }),
                         h,
                         &floor,

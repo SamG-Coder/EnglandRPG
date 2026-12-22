@@ -1,10 +1,12 @@
 //! A torque-driven arm with one moving base and seven coupled coordinates.
 //! IK requests a posture. Only muscle, passive joint and contact torques
 //! can accelerate the bones. The identical links drive the visible mesh.
+mod bid;
 mod hand;
 mod inertia;
 mod muscle;
-use crate::people::sword::{ArmCommand, Base, Links, MAX, MIN, RATE};
+use crate::people::sword::{ArmCommand, Base, Lay, Links, MAX, MIN, RATE};
+pub(super) use bid::Bid;
 use glam::Vec3;
 pub(super) use hand::Hand;
 use inertia::{Mass, Twist};
@@ -27,6 +29,17 @@ pub(super) struct Drive<'a> {
     pub arm: &'a mut Arm,
     /// What is left at each joint after fatigue and injury.
     pub strength: Angles,
+    /// A blow to the arm that it has yet to feel.
+    pub blow: Option<Blow>,
+}
+
+/// Newton seconds handed to the arm at one place.
+#[derive(Clone, Copy)]
+pub(super) struct Blow {
+    pub point: Vec3,
+    pub impulse: Vec3,
+    /// How many of the seven coordinates lie between it and the shoulder.
+    pub joints: usize,
 }
 
 #[derive(Default, Clone, serde::Serialize)]
@@ -45,6 +58,9 @@ pub(super) struct Arm {
     base: Option<Base>,
     #[serde(skip)]
     twist: Twist,
+    /// How the shoulder that carries it was last speeding up.
+    #[serde(skip)]
+    heave: Twist,
     #[serde(skip)]
     last_goal_rate: Angles,
     #[serde(skip)]
@@ -84,6 +100,30 @@ pub(super) struct JointLoad {
 }
 
 impl JointLoad {
+    /// How the handle will lie in the palm after `h` seconds.
+    pub fn lay(&self, h: f32) -> Lay {
+        let Lay { angle, gear } = self.links.lay;
+        Lay {
+            angle: (angle + gear * self.free[5] * h).clamp(0., Lay::MOST),
+            gear,
+        }
+    }
+
+    /// Take a blow. The joints past it only follow.
+    pub fn strike(&mut self, blow: Blow) {
+        let turn: Angles = std::array::from_fn(|i| {
+            if i < blow.joints {
+                let lever = blow.point - self.links.pivot[i];
+                self.links.axis[i].dot(lever.cross(blow.impulse))
+            } else {
+                0.
+            }
+        });
+        for (rate, row) in self.rate.iter_mut().zip(self.inverse) {
+            *rate += dot(row, turn);
+        }
+    }
+
     pub fn coupling(&self, p: Vec3, axis: Vec3) -> Coupling {
         let projection =
             std::array::from_fn(|i| self.links.axis[i].dot((p - self.links.pivot[i]).cross(axis)));
@@ -119,6 +159,27 @@ impl Arm {
         self.desired
     }
 
+    pub fn rate(&self) -> Angles {
+        self.velocity
+    }
+
+    /// The share that the weakest joint has, from injury, tired muscles and
+    /// the settings together.
+    pub fn vigour(&self, strength: Angles) -> f32 {
+        let least = (0..7).fold(f32::MAX, |m, i| m.min(strength[i] * self.strength[i]));
+        least * (1. - self.activation.tired())
+    }
+
+    /// The most that each joint could give in this posture, down and up.
+    /// Fingers that hold the handle also pull the wrist closed.
+    fn reserve(&self, q: Angles, v: Angles, strength: Angles) -> [[f32; 2]; 7] {
+        let strength = std::array::from_fn(|i| self.strength[i] * strength[i]);
+        let mut most = self.activation.reserve(q, v, strength);
+        most[6][0] = (most[6][0] - self.hand.tendon_nm).max(0.);
+        most[6][1] += self.hand.tendon_nm;
+        most
+    }
+
     /// Where the joints would be after `dt` at their present rates.
     pub fn ahead(&self, dt: f32) -> Angles {
         std::array::from_fn(|i| (self.angle[i] + dt * self.velocity[i]).clamp(MIN[i], MAX[i]))
@@ -143,6 +204,7 @@ impl Arm {
             linear: ((raw.linear - self.twist.linear) * 48.).clamp_length_max(75.),
             angular: ((raw.angular - self.twist.angular) * 48.).clamp_length_max(170.),
         };
+        self.heave = acceleration;
         self.twist.linear += acceleration.linear * h;
         self.twist.angular += acceleration.angular * h;
         self.base = Some(end);

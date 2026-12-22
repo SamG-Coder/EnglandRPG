@@ -156,9 +156,10 @@ impl Live {
                 );
                 self.mouse_look(true);
                 let (x, y) = self.input.raw_motion((32., -7.)).context("no mouse look")?;
-                self.pointer_look(x, y);
+                self.point(glam::Vec2::new(x, y) * 500., glam::Vec2::new(x, y));
+                // In an encounter the next step turns him.
                 ensure!(
-                    self.renderer.camera.forward != before.forward,
+                    self.bout.is_some() || self.renderer.camera.forward != before.forward,
                     "mouse turn lost"
                 );
                 for k in keys {

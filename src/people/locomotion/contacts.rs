@@ -169,7 +169,10 @@ impl Foot {
         self.roll += (strike + push - self.roll).clamp(-change, change);
         self.toe = self.roll.max(0.);
         if (lift || recover) && !alone {
-            self.lift(travel, (2. - phase).max(0.26), travel.lift, true);
+            // On guard the boot comes down again within a fifth of a second,
+            // however early in the stride it had to go.
+            let quick = if pace.guard { 0.18 * pace.rate } else { 2. };
+            self.lift(travel, (2. - phase).max(0.26).min(quick), travel.lift, true);
         } else if settle {
             // A quiet shift of stance carries little weight. Keep the toe
             // close to the ground when drawing the boot back under the hip.
@@ -182,12 +185,13 @@ impl Foot {
         dt: f32,
         pace: &Pace,
         travel: &Travel,
+        hurry: f32,
         ground: &impl Fn(Vec2) -> f32,
     ) -> bool {
         let swing = self.swing.as_mut().unwrap();
         // Do not stretch the last swing over a complete slow stride as
         // the root brakes. A boot already in the air still needs to land.
-        let beat = pace.rate * dt / swing.beats;
+        let beat = pace.rate * dt * hurry / swing.beats;
         swing.progress += if pace.moving {
             beat
         } else {
@@ -331,12 +335,23 @@ impl Pace {
         self.velocity += (velocity - self.velocity) * gain(dt, 27.);
         let across = Vec2::from_angle(yaw);
         if moving && !self.moving {
-            // A boot already in the air leads, and lands when it would have.
+            // On guard a boot already in the air leads, and lands when it
+            // would have. The ordinary walk keeps to the side he goes to.
             let up = |f: &Foot| f.swing.map(|s| (f.i, (1. - s.progress) * s.beats));
+            let ahead = |f: &Foot| velocity.dot(f.pad.centre.truncate());
+            // From a wide stance the rear boot of the two starts, except to
+            // the side.
+            let aside = across.dot(velocity).abs() > 0.7 * speed;
+            let near = if self.guard && !aside {
+                usize::from(ahead(&feet[1]) < ahead(&feet[0]))
+            } else {
+                usize::from(across.dot(velocity) > 0.02)
+            };
             let (first, left) = feet
                 .iter()
                 .find_map(up)
-                .unwrap_or((usize::from(across.dot(velocity) > 0.02), 0.53 - 0.055 * run));
+                .filter(|_| self.guard)
+                .unwrap_or((near, 0.53 - 0.055 * run));
             self.phase = (first as f32 + 2. - left) % 2.;
             self.velocity = velocity;
         }
@@ -386,6 +401,20 @@ impl Pace {
         ground: &impl Fn(Vec2) -> f32,
     ) -> Option<usize> {
         let travel = self.track(feet, centre, yaw, velocity, dt, ground);
+        if self.guard && self.moving && feet.iter().all(|f| f.swing.is_none()) {
+            // He may turn back at any time. The boot that he has left
+            // furthest behind goes first.
+            let way = velocity.normalize_or_zero();
+            let left = feet.each_ref().map(|f| {
+                let offset = GUARD * (side(f.i) * (1. - self.amount * 0.81));
+                let home = stance(f.i, centre, yaw) + Vec2::from_angle(yaw).rotate(offset);
+                way.dot(home - f.pad.centre.truncate())
+            });
+            let next = usize::from((self.phase + 1.) % 2. > self.phase);
+            if left[1 - next] > left[next] + 0.06 {
+                self.phase = (self.phase + 1.) % 2.;
+            }
+        }
         // On stopping, bring only the more displaced foot home first.
         let settling = if !self.moving && feet.iter().all(|f| f.swing.is_none()) {
             let errors = feet.each_ref().map(|f| {
@@ -406,6 +435,15 @@ impl Pace {
         } else {
             None
         };
+        // Put a boot down sooner when the leg that carries him runs out.
+        let hurry = feet.each_ref().map(|f| {
+            let far = f.pad.centre.truncate().distance(centre);
+            if self.guard && f.swing.is_none() {
+                1. + 2. * ramp(0.27, 0.42, far)
+            } else {
+                1.
+            }
+        });
         let mut landing = None;
         for i in 0..2 {
             // A man on guard never has both boots in the air below a run.
@@ -413,7 +451,7 @@ impl Pace {
             let f = &mut feet[i];
             if f.swing.is_none() {
                 f.support(&travel, self, dt, settling == Some(i), alone);
-            } else if f.swing(dt, self, &travel, ground) {
+            } else if f.swing(dt, self, &travel, hurry[1 - i], ground) {
                 landing = Some(i);
             }
         }

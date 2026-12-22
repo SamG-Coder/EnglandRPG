@@ -12,7 +12,7 @@ use crate::people::Guard;
 use glam::{Quat, Vec3};
 pub(super) use limb::{LIMBS, Limb, Site};
 
-/// The trunk, nine places where a part can come off, and the head.
+/// The trunk, eleven places where a part can come off, and the head.
 pub(super) const REGIONS: usize = LIMBS + 2;
 pub(super) const HEAD: usize = LIMBS + 1;
 
@@ -87,7 +87,7 @@ impl Response {
         self.shock += hit.shock();
         self.wounds += u32::from(!hit.again && hit.cuts());
         let mut change = None;
-        match Site::at(hit.joint) {
+        match Site::entered(hit.joint, hit.entry, anatomy) {
             Some(site) => {
                 let limb = &mut self.limbs[site.index()];
                 let before = *limb;
@@ -104,7 +104,7 @@ impl Response {
             }
             None if limb::HEAD.contains(&hit.joint) => {
                 self.daze = (self.daze + hit.joules / 30.).min(1.);
-                // The brain is the only organ carried by the head.
+                // The field keeps no other organ in the head.
                 if hit.area.organs > 1.5e-4 && !self.down() {
                     self.state = State::Catastrophic;
                 }
@@ -157,13 +157,17 @@ impl Response {
 
     /// Strength left in the fingers round the handle.
     pub fn grip(&self) -> f32 {
-        let [upper, fore] = [Site::Arm(0), Site::Forearm(0)].map(|s| self.limbs[s.index()]);
-        let nerve = if upper.off || fore.off { 0. } else { 1. };
-        nerve * upper.strength(0.45).max(0.25) * fore.strength(1.15).max(0.12)
+        let [upper, fore, hand] =
+            [Site::Arm(0), Site::Forearm(0), Site::Hand(0)].map(|s| self.limbs[s.index()]);
+        let nerve = if self.disarmed() { 0. } else { 1. };
+        let muscle = upper.strength(0.45).max(0.25) * fore.strength(1.15).max(0.12);
+        // Each finger holds its share, whatever became of the others.
+        let fingers = 1. - 1.05 * hand.muscle.max(hand.bone);
+        nerve * muscle * fingers.max(0.05)
     }
 
     pub fn disarmed(&self) -> bool {
-        [Site::Arm(0), Site::Forearm(0)]
+        [Site::Arm(0), Site::Forearm(0), Site::Hand(0)]
             .iter()
             .any(|s| self.limbs[s.index()].off)
     }
@@ -172,7 +176,11 @@ impl Response {
         let jolt = (self.stagger * 3.3).min(1.) * self.onset * self.onset * (3. - 2. * self.onset);
         let v = facing.conjugate() * self.impact * jolt;
         let weak = ease(0.15, 0.9, self.lost);
-        pose.grip.z -= 0.24 * jolt + 0.16 * weak;
+        let sag = 0.24 * jolt + 0.16 * weak;
+        pose.grip.z -= sag;
+        if let Some(arm) = &mut pose.joints {
+            arm[0] -= 1.8 * sag;
+        }
         pose.turn -= 0.41 * v.x;
         pose.bank += 0.24 * v.x;
         pose.lean += -0.25 * v.y + 0.19 * weak;

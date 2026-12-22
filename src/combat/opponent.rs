@@ -11,6 +11,8 @@ use glam::{Vec2, Vec3};
 
 /// Seconds before he answers something he has seen.
 const LAG: f32 = 0.20;
+/// Seconds that a drawn arm keeps him behind his guard.
+const PATIENCE: f32 = 1.2;
 
 /// Gestures he knows, on his own screen.
 const STROKES: [Vec2; 7] = [
@@ -78,6 +80,12 @@ impl Opponent {
         })
     }
 
+    /// Have him fight from the start, or wait until he is challenged.
+    #[cfg(test)]
+    pub fn rouse(&mut self, engaged: bool) {
+        self.engaged = engaged;
+    }
+
     /// Even odds between nothing and one, the same in every run.
     fn chance(&mut self) -> f32 {
         self.dice = self.dice.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -103,9 +111,13 @@ impl Opponent {
             self.fence(player, rival, distance, dt);
             self.pace(rival, distance, dt).rotate(dir)
         } else {
-            rival.stroke.cover(false);
+            self.winding = false;
+            rival.stroke.cancel_input();
             Vec2::ZERO
         };
+        // He does not go on walking against a wall.
+        let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
+        let velocity = (admitted - self.eye).truncate() * 10.;
         self.eye = rival.travel(floor, self.eye, velocity, dt);
         self.gait
             .step(&rival.walk, self.eye - Vec3::Z * EYE, dt, |p| {
@@ -120,6 +132,9 @@ impl Opponent {
         self.hold -= dt;
         let staggered = rival.response.stagger > 0.;
         if staggered || !rival.sword.held() {
+            if self.winding {
+                rival.stroke.cancel_input();
+            }
             self.winding = false;
             self.wait = self.wait.max(0.45);
         }
@@ -128,12 +143,20 @@ impl Opponent {
         if !coming {
             self.seen = 0.;
         } else {
-            if self.seen == 0. {
+            // An arm that only stays drawn is old news. He looks again when
+            // it moves.
+            let old = self.seen > PATIENCE;
+            if self.seen == 0. || old && player.stroke.attacking() {
+                self.seen = 0.;
                 self.heed = self.chance() < self.skill * (0.35 + 0.65 * rival.response.capacity());
             }
             self.seen += dt;
+            let sees = self.heed && (LAG..PATIENCE).contains(&self.seen);
             let late = self.winding && self.wait < 0.10;
-            if self.heed && self.seen > LAG && !late && !rival.stroke.attacking() {
+            if sees && !late && !rival.stroke.attacking() {
+                if self.winding {
+                    rival.stroke.cancel_input();
+                }
                 self.winding = false;
                 self.hold = 0.17;
             }
@@ -184,19 +207,22 @@ impl Opponent {
             self.aside = [-0.30, 0., 0.26][(self.chance() * 3.) as usize % 3];
         }
         let strength = rival.response.capacity();
-        let apart = if !rival.sword.held() {
-            2.7
+        // Without a sword, or badly hurt, he only keeps away.
+        let (apart, forward) = if !rival.sword.held() {
+            (2.7, 0.)
         } else if strength < 0.5 {
-            1.62
+            (1.62, 0.)
         } else if self.wait < 0.40 {
-            1.07
+            (1.07, 1.21)
         } else {
-            1.27
+            (1.27, 1.21)
         };
         if distance > 6. {
             return Vec2::ZERO;
         }
-        let along = ((distance - apart) * 2.8).clamp(-0.95, 1.21);
+        // The nearer the other man, the quicker he gives ground.
+        let back = if distance < 0.95 { -1.3 } else { -0.95 };
+        let along = ((distance - apart) * 2.8).clamp(back, forward);
         Vec2::new(along, self.aside) * strength.max(0.35)
     }
 }

@@ -8,7 +8,7 @@ use super::{
     player::Player,
 };
 use crate::{
-    bread::Errand,
+    bread::{Errand, Load},
     combat::{Duel, Moment, RATE, STEP},
     gate::Gate,
     motion::Pose,
@@ -59,6 +59,8 @@ pub(super) struct Shown {
 struct Stage {
     moment: Moment,
     eye: Vec3,
+    shut: Option<[f32; 2]>,
+    load: Option<Load>,
 }
 
 impl Stage {
@@ -67,9 +69,13 @@ impl Stage {
         if t >= 1. || end.moment.frames[0].time - self.moment.frames[0].time > 0.2 {
             return end.clone();
         }
+        let shut = self.shut.zip(end.shut);
+        let load = self.load.zip(end.load);
         Self {
             moment: self.moment.between(&end.moment, t),
             eye: self.eye + (end.eye - self.eye) * t,
+            shut: shut.map(|(a, b)| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)),
+            load: load.map(|(a, b)| a.between(b, t)),
         }
     }
 }
@@ -89,6 +95,8 @@ pub(super) struct Bout {
     aim: Vec3,
     /// What the viewer was last given. Any other viewpoint is a cut.
     given: Option<Camera>,
+    /// The lens is away from the man.
+    away: bool,
     stages: Option<[Stage; 2]>,
     shown: Option<Stage>,
 }
@@ -104,6 +112,7 @@ impl Bout {
             control,
             aim: control.forward,
             given: None,
+            away: false,
             stages: None,
             shown: None,
         }
@@ -121,6 +130,7 @@ impl Bout {
         self.now = 0.;
         self.steps = 0;
         self.given = None;
+        self.away = false;
         self.stages = None;
         self.shown = None;
         Ok(())
@@ -147,12 +157,17 @@ impl Bout {
     }
 
     pub fn advance(&mut self, dt: f32, view: Camera, lead: Lead, mut world: World) -> Shown {
-        if lead == Lead::Player && self.given != Some(view) {
+        // The lens comes back to the man, who has not moved.
+        let mut cut = lead == Lead::Player && self.away;
+        self.away = lead == Lead::Nobody;
+        if lead == Lead::Player && self.given != Some(view) && !cut {
+            if self.control.eye != view.eye {
+                self.stages = None;
+            }
             self.control = view;
             self.aim = view.forward;
         }
         let mut landing = None;
-        let mut cut = false;
         if self.stages.is_none() {
             let stage = self.step(&mut world, lead, view, 0.).0;
             self.stages = Some([stage.clone(), stage]);
@@ -192,6 +207,21 @@ impl Bout {
             landing,
             cut,
         }
+    }
+
+    /// A lens that stays beside one man's sword hand.
+    pub fn close(&self, (man, offset): (usize, Vec3)) -> Option<Camera> {
+        let [hand, eye] = self.shown.as_ref()?.moment.beside(man, offset);
+        Camera::new(eye, hand, 40.).ok()
+    }
+
+    /// The gate and the trough at the moment shown.
+    pub fn shut(&self) -> Option<[f32; 2]> {
+        self.shown.as_ref()?.shut
+    }
+
+    pub fn load(&self) -> Option<Load> {
+        self.shown.as_ref()?.load
     }
 
     pub fn apply(&self, pose: &mut Pose) {
@@ -318,6 +348,8 @@ impl Bout {
         let stage = Stage {
             moment: self.duel.moment(),
             eye,
+            shut: gate.as_ref().map(|gate| gate.shut()),
+            load: errand.as_ref().map(|job| job.load()),
         };
         (stage, motion.landing, landed)
     }

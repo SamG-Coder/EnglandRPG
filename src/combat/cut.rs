@@ -199,13 +199,15 @@ pub(super) struct Contact {
     stamp: u32,
     engaged: bool,
     open: bool,
-    /// One bit for every part of the body already reported.
+    /// One bit for every part of the body already reported open, and whether
+    /// a blow with the flat was.
     told: u16,
+    knocked: bool,
     quiet: f32,
     /// Seconds since this blade last lay in the body.
     apart: f32,
-    /// Bind-space direction in which the cut runs.
-    inward: Vec3,
+    /// The first joint opened and the way in, in its bind space.
+    way: (usize, Vec3),
 }
 
 impl Default for Contact {
@@ -219,9 +221,10 @@ impl Default for Contact {
             engaged: false,
             open: false,
             told: 0,
+            knocked: false,
             quiet: 0.,
             apart: 1.,
-            inward: Vec3::ZERO,
+            way: (0, Vec3::ZERO),
         }
     }
 }
@@ -263,6 +266,11 @@ impl Contact {
         self.engaged
     }
 
+    /// Time passes with the body out of reach.
+    pub fn clear(&mut self, h: f32) {
+        self.apart += h;
+    }
+
     /// Metres of blade held deep enough to need drawing out.
     #[cfg(test)]
     pub fn buried(&self) -> f32 {
@@ -297,6 +305,7 @@ impl Contact {
         let mut hold = Spread::default();
         let mut blunt = Spread::default();
         let mut outward = Vec3::ZERO;
+        let mut stopped = 0;
         for n in near {
             let joint = n.bounds.joint;
             let place = n.from.between(n.to, t);
@@ -353,12 +362,18 @@ impl Contact {
                 let mut load = if body_cell { DRAG * PITCH } else { 0. };
                 let moving = carry[0].lerp(carry[1], along);
                 if parts {
+                    // Only what it opens sideways suffers from a poor angle.
                     let angle = edge.max(FLAT).powi(-4);
-                    load += cost(layers, joint) * angle * rate / total;
+                    let opened = PITCH * pace * angle + POINT * thrust;
+                    load += cost(layers, joint) * opened / total;
                 } else if fresh && body_cell {
-                    if blunt.sum == 0. {
-                        outward = place.rotation * anatomy.outward(p);
+                    // Deep inside there is no surface. The edge then stays
+                    // where it is, whichever way it is pushed.
+                    if stopped % 8 == 0 {
+                        let out = anatomy.outward(p, layers).unwrap_or(-v / total);
+                        outward += place.rotation * out;
                     }
+                    stopped += 1;
                     blunt.add(along, PITCH, moving, side);
                 }
                 force.add(along, load, moving, side);
@@ -380,6 +395,7 @@ impl Contact {
                         joules: 0.,
                         age: 0.,
                     });
+                    self.quiet = 0.;
                 }
                 let region = region(joint);
                 let slit = &mut lane.slit;
@@ -405,9 +421,16 @@ impl Contact {
                     slit.inward = across.normalize_or(v / total);
                     if !self.open {
                         self.open = true;
-                        self.inward = slit.inward;
+                        self.way = (joint, slit.inward);
                     }
                 }
+                let inward = if slit.entry.is_some() {
+                    slit.inward
+                } else if self.way.0 == joint {
+                    self.way.1
+                } else {
+                    Vec3::ZERO
+                };
                 self.touches.push(Touch {
                     lane: i,
                     joint,
@@ -415,7 +438,7 @@ impl Contact {
                     layers,
                     rate,
                     pace: pace + thrust,
-                    across: across.dot(self.inward),
+                    across: across.dot(inward),
                     parts,
                 });
             }
@@ -461,6 +484,7 @@ impl Contact {
                 work += j * speed - 0.5 * j * j / mass;
             }
         }
+        let outward = outward.normalize_or_zero();
         if blunt.sum > 0. && outward != Vec3::ZERO {
             let carry = blunt.carry / blunt.sum;
             let side = blunt.side / blunt.sum;
@@ -574,28 +598,31 @@ impl Contact {
     /// one entry for every part of the body it opened, the worst first. A
     /// blade that then goes deeper reports the same openings again.
     pub fn finish(&mut self) -> Vec<Hit> {
+        let fresh = self.told == 0;
+        let least = if fresh { NOTICE } else { 0.2 };
         if let Some(bite) = &self.bite
             && self.engaged
         {
-            let [quiet, age] = if self.told == 0 {
-                [0.022, 0.10]
-            } else {
-                [0.050, 0.16]
-            };
-            if self.quiet < quiet && bite.age < age {
+            let [quiet, age] = if fresh { [0.022, 0.10] } else { [0.050, 0.16] };
+            // Slow sawing adds up until there is something to tell.
+            if self.quiet < quiet && bite.age < age || !fresh && bite.joules < least {
                 return vec![];
             }
         }
         let mut hits = self.bite.take().map_or(vec![], |bite| self.describe(&bite));
         let joules: f32 = hits.iter().map(|h| h.joules).sum();
-        let least = if self.told == 0 { NOTICE } else { 0.2 };
         if joules < least {
             hits.clear();
         }
         for hit in &hits {
-            self.told |= 1 << region(hit.joint);
+            if hit.cuts() {
+                self.told |= 1 << region(hit.joint);
+            } else {
+                self.knocked = true;
+            }
         }
-        if !self.engaged && self.open {
+        // Out again and ready for another blow. A flat that bounces is one.
+        if !self.engaged && (self.open || self.knocked && self.apart > 0.08) {
             *self = Self {
                 apart: self.apart,
                 stamp: self.stamp,
@@ -662,7 +689,7 @@ impl Contact {
                 ..blow
             });
         }
-        if hits.is_empty() && self.told == 0 {
+        if hits.is_empty() && self.told == 0 && !self.knocked {
             // The flat, or an edge that never got through the skin.
             hits.push(blow);
         }

@@ -2,18 +2,44 @@
 use super::*;
 use glam::Vec2;
 
+/// Moments of a replay to keep, in sixtieths of a second.
+const PICTURES: [u32; 25] = [
+    12, 33, 44, 47, 50, 61, 89, 112, 119, 123, 127, 134, 160, 182, 209, 248, 270, 296, 326, 359,
+    374, 401, 442, 482, 539,
+];
+
 impl Live {
-    pub(super) fn restart_duel(&mut self) -> Result<()> {
-        let floor = self.footing.as_ref().unwrap();
-        self.bout
-            .as_mut()
-            .context("no active encounter")?
-            .restart(self.home, floor)?;
+    /// Begin the encounter again with the man at this viewpoint. Without
+    /// room for both, everything stays as it was.
+    pub(super) fn restart_duel(&mut self, place: scene::Camera) -> Result<()> {
+        let floor = self.footing.as_mut().unwrap();
+        let bout = self.bout.as_mut().context("no active encounter")?;
+        // What the player did up to now belongs to the old encounter.
+        bout.listen(&mut self.input, Instant::now(), 0., false);
+        bout.restart(place, floor)?;
+        if let Some(gate) = &mut self.gate {
+            gate.reset(floor);
+        }
+        if let Some(job) = &mut self.errand {
+            job.reset();
+        }
         self.grounded = true;
         self.input.clear_pending();
         self.playback.follow = false;
-        player::cut(&mut self.renderer, &mut self.player, self.home);
+        player::cut(&mut self.renderer, &mut self.player, place);
         Ok(())
+    }
+
+    /// Set the man down at a viewpoint. An encounter begins again there.
+    pub(super) fn visit(&mut self, place: scene::Camera) {
+        if self.bout.is_none() {
+            self.grounded = true;
+            self.input.clear_pending();
+            self.playback.follow = false;
+            player::cut(&mut self.renderer, &mut self.player, place);
+        } else if self.restart_duel(place).is_err() {
+            self.cue = ("There is no room for an encounter there", 2.4);
+        }
     }
 
     pub(super) fn check_combat(&mut self, o: &Options) -> Result<()> {
@@ -33,11 +59,24 @@ impl Live {
                 )
             })
             .transpose()?;
-        let count = if std::env::var_os("ENGLANDRPG_COMBAT_SETTLE").is_some() {
+        // The script counts sixtieths of a second. The display may be faster.
+        let hz: u32 = match std::env::var("ENGLANDRPG_COMBAT_HZ") {
+            Ok(text) => text.parse().context("display rate of a replay")?,
+            Err(_) => 60,
+        };
+        ensure!((60..=480).contains(&hz), "a replay shows 60 to 480 images");
+        self.replay_hz = hz as f32;
+        if let Ok(text) = std::env::var("ENGLANDRPG_COMBAT_CLOSE") {
+            let (man, offset): (usize, [f32; 3]) = serde_json::from_str(&text)?;
+            ensure!(man < 2, "there are two men");
+            self.close = Some((man, offset.into()));
+        }
+        let image = |moment: u32| (moment * hz).div_ceil(60);
+        let count = image(if std::env::var_os("ENGLANDRPG_COMBAT_SETTLE").is_some() {
             540
         } else {
             360
-        };
+        });
         let mut attempts = 0;
         let mut submitted = None;
         let mut samples = Vec::new();
@@ -49,11 +88,12 @@ impl Live {
                 submitted = Some(i);
                 // First swing at a distance, then walk into range. Distinct
                 // paths exercise lateral, overhead and rising trajectories.
-                self.input.hold_for_review(if (72..=96).contains(&i) {
-                    &[K::KeyW]
-                } else {
-                    &[]
-                });
+                self.input
+                    .hold_for_review(if (image(72)..image(97)).contains(&i) {
+                        &[K::KeyW]
+                    } else {
+                        &[]
+                    });
                 for (start, dir) in [
                     (16, Vec2::new(-7., -1.)),
                     (94, Vec2::new(-8., -3.)),
@@ -61,23 +101,23 @@ impl Live {
                     (224, Vec2::new(2., 8.)),
                     (287, Vec2::new(-7., -5.)),
                 ] {
-                    if i == start {
+                    if i == image(start) {
                         self.input.note(Act::Strike(true));
                     }
-                    if (start..start + 20).contains(&i) {
+                    if (image(start)..image(start + 20)).contains(&i) {
                         self.input.note(Act::Point {
-                            motion: dir,
+                            motion: dir * 60. / self.replay_hz,
                             turn: Vec2::ZERO,
                         });
                     }
-                    if i == start + 20 {
+                    if i == image(start + 20) {
                         self.input.note(Act::Strike(false));
                     }
                 }
-                if i == 192 {
+                if i == image(192) {
                     self.input.note(Act::Guard(true));
                 }
-                if i == 218 {
+                if i == image(218) {
                     self.input.note(Act::Guard(false));
                 }
             }
@@ -96,34 +136,8 @@ impl Live {
             if let Some(file) = &mut movie {
                 file.write_all(&self.presented_pixels("combat")?)?;
             }
-            if matches!(
-                i,
-                12 | 33
-                    | 44
-                    | 47
-                    | 50
-                    | 61
-                    | 89
-                    | 112
-                    | 119
-                    | 123
-                    | 127
-                    | 134
-                    | 160
-                    | 182
-                    | 209
-                    | 248
-                    | 270
-                    | 296
-                    | 326
-                    | 359
-                    | 374
-                    | 401
-                    | 442
-                    | 482
-                    | 539
-            ) {
-                self.save_presented(dir, &format!("combat-{i:03}"))?;
+            if let Some(moment) = PICTURES.iter().find(|p| image(**p) == i) {
+                self.save_presented(dir, &format!("combat-{moment:03}"))?;
             }
         }
         if let Some(out) = guides {
@@ -134,7 +148,7 @@ impl Live {
         }
         let mut report = self.bout.as_ref().unwrap().duel.report();
         println!("Combat    {report}");
-        report["step_hz"] = json!(60);
+        report["step_hz"] = json!(hz);
         report["output"] = json!(self.chain.output());
         report["draw_ms"] = json!(samples);
         serde_json::to_writer_pretty(File::create_new(dir.join("combat.json"))?, &report)?;

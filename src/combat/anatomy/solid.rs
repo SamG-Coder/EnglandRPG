@@ -1,6 +1,7 @@
 //! The bake marks only the cells that a surface crosses. Fill every closed
 //! surface at load, so that an edge meets tissue all the way through.
 use super::{BONE, COUNT, FLESH, MUSCLE, ORGANS, SIZE, SKIN, STEP, VESSELS};
+use std::collections::HashSet;
 
 const ROW: usize = SIZE[0];
 const SLICE: usize = SIZE[0] * SIZE[1];
@@ -32,8 +33,10 @@ fn flood(seen: &mut [bool], stack: &mut Vec<usize>, mut found: impl FnMut(usize)
     }
 }
 
-pub(super) fn fill(cells: &mut [u8]) {
+/// Returns the cells of the brain, which only the skull encloses.
+pub(super) fn fill(cells: &mut [u8]) -> HashSet<usize> {
     assert_eq!(cells.len(), COUNT);
+    let mut brain = HashSet::new();
     // The edge of the field is always open air and ends every search.
     let mut outside: Vec<bool> = cells.iter().map(|c| c & SKIN != 0).collect();
     let mut stack = Vec::new();
@@ -70,9 +73,11 @@ pub(super) fn fill(cells: &mut [u8]) {
             seen[i] = true;
             stack.push(i);
             flood(&mut seen, &mut stack, |k| cavity.push(k));
-            let brain = layer == BONE && cavity.len() as f32 * STEP.powi(3) > CRANIUM;
-            for k in cavity {
-                cells[k] |= if brain { ORGANS } else { layer };
+            if layer == BONE && cavity.len() as f32 * STEP.powi(3) > CRANIUM {
+                cavity.iter().for_each(|&k| cells[k] |= ORGANS);
+                brain.extend(cavity);
+            } else {
+                cavity.iter().for_each(|&k| cells[k] |= layer);
             }
         }
     }
@@ -89,5 +94,46 @@ pub(super) fn fill(cells: &mut [u8]) {
             }
         }
         front = next;
+    }
+    brain
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_skull_holds_a_brain() {
+        let mut cells = vec![0; COUNT];
+        let place = |i: usize| [i % ROW, i % SLICE / ROW, i / SLICE].map(|v| v as f32);
+        let far = |i: usize, c: [f32; 3]| {
+            let p = place(i);
+            (0..3).map(|k| (p[k] - c[k]).powi(2)).sum::<f32>().sqrt()
+        };
+        let (head, thigh) = ([64., 40., 200.], [64., 40., 60.]);
+        for (i, cell) in cells.iter_mut().enumerate() {
+            for (centre, skin, bone) in [(head, 20., 12.), (thigh, 20., 4.)] {
+                let d = far(i, centre);
+                if (skin - 1.2..skin).contains(&d) {
+                    *cell |= SKIN;
+                }
+                if (bone - 1.2..bone).contains(&d) {
+                    *cell |= BONE;
+                }
+            }
+            // A gland in the cheek.
+            if far(i, [80., 40., 200.]) < 1.5 {
+                *cell |= ORGANS;
+            }
+        }
+        let brain = fill(&mut cells);
+        assert!(brain.len() > 4000, "{}", brain.len());
+        assert!(brain.iter().all(|&i| far(i, head) < 12.));
+        let at = |c: [usize; 3]| cells[(c[2] * SIZE[1] + c[1]) * ROW + c[0]];
+        assert_eq!(at([64, 40, 200]), ORGANS);
+        assert_eq!(at([80, 40, 200]), ORGANS);
+        // Marrow is bone all the way through.
+        assert_eq!(at([64, 40, 60]), BONE);
+        assert_eq!(at([64, 40, 190]) & ORGANS, ORGANS);
     }
 }

@@ -35,12 +35,16 @@ impl Rig {
 
     /// A new man as well. A relocated one breathes on from where he was.
     fn restart(&mut self) {
-        self.bout.restart(home(), &self.floor).unwrap();
+        self.begin(home());
+    }
+
+    fn begin(&mut self, place: Camera) {
+        self.bout.restart(place, &self.floor).unwrap();
         if !self.parries {
             self.bout.duel.skill(0.);
         }
-        self.player = Player::standing(self.bout.duel.walk(0), home());
-        self.view = home();
+        self.player = Player::standing(self.bout.duel.walk(0), place);
+        self.view = place;
         self.time = 0.;
     }
 
@@ -142,6 +146,11 @@ fn same_on_every_display(stage: (Duel, Footing)) {
     }
 }
 
+fn sorted(values: &mut [f32], share: f32) -> f32 {
+    values.sort_by(f32::total_cmp);
+    values[((values.len() - 1) as f32 * share) as usize]
+}
+
 #[test]
 fn combat_ends_the_same_on_every_display() {
     same_on_every_display(mannequins());
@@ -186,7 +195,8 @@ fn nearly(seed: u32, late: bool, aside: bool) -> Vec<(f64, Act)> {
 #[ignore = "hundreds of fights between the two fitted residents"]
 fn combat_small_changes_make_small_differences() {
     let displays = steady(120, 9);
-    for (label, late, aside) in [("timing", true, false), ("aim", false, true)] {
+    // One degree of aim can decide whether a cut is parried.
+    for (label, late, aside, spread) in [("timing", true, false, 0.05), ("aim", false, true, 0.2)] {
         let runs: Vec<serde_json::Value> = std::thread::scope(|s| {
             let threads: Vec<_> = (0..8)
                 .map(|k| {
@@ -211,8 +221,53 @@ fn combat_small_changes_make_small_differences() {
                 File::create(PathBuf::from(dir).join(format!("nearly-{label}.json"))).unwrap();
             serde_json::to_writer(BufWriter::new(file), &runs).unwrap();
         }
-        println!("{label}: {} fights", runs.len());
+        for man in 0..2 {
+            let actors = runs.iter().map(|r| &r["actors"][man]);
+            let mut left: Vec<f64> = (actors.clone())
+                .map(|a| a["capacity"].as_f64().unwrap())
+                .collect();
+            left.sort_by(f64::total_cmp);
+            let thrown = (runs.iter())
+                .filter(|r| {
+                    let events = r["events"].as_array().unwrap();
+                    (events.iter()).any(|e| e["kind"] == "release" && e["by"] == man)
+                })
+                .count();
+            let standing = actors.filter(|a| a["state"] == "Standing").count();
+            let middle = &left[left.len() / 20..left.len() * 19 / 20];
+            let [low, high] = [middle[0], middle[middle.len() - 1]];
+            println!(
+                "{label}: man {man} keeps {low:.2} to {high:.2} of his strength, \
+                 {standing} of {} stand, {thrown} lost their swords",
+                runs.len()
+            );
+            assert!(high - low < spread, "{label}: man {man}");
+            assert_eq!(standing, runs.len(), "{label}: man {man} falls");
+            assert!(
+                thrown * 50 <= runs.len(),
+                "{label}: man {man} throws his sword"
+            );
+        }
     }
+}
+
+/// Set down somewhere else in the middle of a fight, both men begin again
+/// there, each with his sword in his hand.
+#[test]
+fn combat_begins_again_wherever_he_is_set_down() {
+    let mut rig = Rig::new(mannequins());
+    rig.outcome(&encounter(), &steady(60, 2));
+    let eye = Vec3::new(3., -2., crate::footing::EYE);
+    rig.begin(chase::control(eye, Vec3::NEG_X));
+    for i in 1..=90 {
+        let shown = rig.draw(f64::from(i) / 60., &mut [].iter());
+        let [man, other] = [0, 1].map(|k| shown.frames[k].root.truncate());
+        assert!(man.distance(eye.truncate()) < 0.1, "{man} at {i}");
+        assert!((1. ..3.5).contains(&(man.x - other.x)), "{other} at {i}");
+    }
+    let report = rig.bout.duel.report();
+    let events = report["events"].as_array().unwrap();
+    assert!(events.iter().all(|e| e["kind"] != "release"), "{report}");
 }
 
 #[test]
@@ -289,20 +344,34 @@ fn combat_showroom_replay() {
         std::fs::create_dir_all(dir).unwrap();
     }
     let script = encounter();
-    for grip in [100, 25] {
+    // In the last one the opponent never sees a stroke coming.
+    for (name, grip, parries) in [
+        ("pair-60-100", 100, true),
+        ("pair-60-25", 25, true),
+        ("open-60-100", 100, false),
+    ] {
         rig.bout.duel.grip(grip);
+        rig.parries = parries;
+        // Every run is the same fight, so the quickest time for each draw is
+        // free of whatever else this computer was doing.
+        let mut spent = [f32::MAX; 360];
+        for _ in 0..5 {
+            rig.restart();
+            let mut acts = script.iter();
+            for (i, least) in spent.iter_mut().enumerate() {
+                let before = Instant::now();
+                rig.draw((i + 1) as f64 / 60., &mut acts);
+                *least = least.min(before.elapsed().as_secs_f32() * 1e6);
+            }
+        }
         rig.restart();
-        let name = format!("pair-60-{grip}");
         let mut output = dir
             .as_ref()
             .map(|dir| BufWriter::new(File::create(dir.join(format!("{name}.ndjson"))).unwrap()));
         let mut acts = script.iter();
         let mut peak = [0f32; 2];
-        let mut spent = Duration::ZERO;
         for i in 1..=360 {
-            let before = Instant::now();
             rig.draw(f64::from(i) / 60., &mut acts);
-            spent += before.elapsed();
             let duel = &rig.bout.duel;
             for (p, v) in peak.iter_mut().zip(duel.sound()) {
                 *p = p.max(v);
@@ -312,11 +381,13 @@ fn combat_showroom_replay() {
             }
         }
         println!(
-            "{name} blade {:.2} m/s slip {:.1} mm  {:?}  {:.0} us a draw",
+            "{name} blade {:.2} m/s slip {:.1} mm  {:?}  {:.0} us a draw, 95% under {:.0}, worst {:.0}",
             peak[0],
             peak[1],
             rig.bout.duel.tally(),
-            spent.as_secs_f32() * 1e6 / 360.
+            spent.iter().sum::<f32>() / 360.,
+            sorted(&mut spent, 0.95),
+            sorted(&mut spent, 1.),
         );
         if let Some(dir) = &dir {
             std::fs::write(
