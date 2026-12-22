@@ -97,6 +97,14 @@ fn watch(mut fall: Fall, ground: &impl Ground, limit: f32) -> Watch {
     }
 }
 
+/// Height of the head over the ground at the end.
+fn head_up(seen: &Watch, ground: &impl Ground) -> f32 {
+    heights(&seen.fall, &seen.end, ground)
+        .filter(|(part, _)| *part == HEAD)
+        .map(|(_, gap)| gap)
+        .fold(f32::INFINITY, f32::min)
+}
+
 /// Upward push of the ground and walls, in body weights.
 fn carried(fall: &Fall) -> f32 {
     let body = &fall.motion.body;
@@ -156,10 +164,7 @@ fn settles(cause: Cause, push: f32, up: bool) {
                 if push > load[1].0 {
                     load[1] = (push, name.clone());
                 }
-                let over = heights(&seen.fall, &seen.end, &ground)
-                    .filter(|(part, _)| *part == HEAD)
-                    .map(|(_, gap)| gap)
-                    .fold(f32::INFINITY, f32::min);
+                let over = head_up(&seen, &ground);
                 if over > head[hill].0 {
                     head[hill] = (over, name.clone());
                 }
@@ -250,6 +255,32 @@ fn a_stumble_settles_without_sinking() {
 #[test]
 fn a_man_told_to_rise_ends_on_his_feet() {
     settles(Cause::Stumble, 1.2, true);
+}
+
+/// The yards of the village slope a little. A man lying square on his
+/// shoulder there bends his neck as far as it goes.
+#[test]
+fn a_senseless_head_comes_down_on_a_gentle_slope() {
+    let mut worst = (0f32, String::new());
+    for h in [-0.0354, 0.0146] {
+        let walk = level(h);
+        for (x, y) in [(0.16, 0.), (-0.16, 0.), (0., 0.16), (0., -0.16)] {
+            let ground = slope(x, y);
+            let start = ready(&walk, &ground);
+            for cause in [Cause::Head, Cause::Blow, Cause::Weakness] {
+                for turn in 0..8 {
+                    let push = way(turn, 8) * 0.9;
+                    let fall = Fall::by(&walk, &start, push, cause);
+                    let up = head_up(&watch(fall, &ground, 9.), &ground);
+                    if up > worst.0 {
+                        worst = (up, format!("{cause:?} height {h} hill {x} {y} way {turn}"));
+                    }
+                }
+            }
+        }
+    }
+    println!("head up {:.3} m on a gentle slope, {}", worst.0, worst.1);
+    assert!(worst.0 < 0.065, "{worst:?}");
 }
 
 /// The eight falls shown in the review strips.

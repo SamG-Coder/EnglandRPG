@@ -549,7 +549,7 @@ impl Plan {
         let mut d = self.blend(m, &target, &tone, calm);
         // Whatever still creeps after a while is brought to a stop.
         let set = 1. + 1.5 * (slowed - 1.2).clamp(0., 4.) * calm;
-        for drag in &mut d.drag {
+        for (_, drag) in d.drag.iter_mut().enumerate().filter(|x| !hangs(x.0)) {
             *drag *= set;
         }
         d.lift = lift[0];
@@ -633,11 +633,18 @@ impl Plan {
             }
             d.stiff[i] = k + pull;
             d.strength[i] = most * tone[i] + pull * 1.2;
+            let calm = if hangs(i) { 0. } else { calm };
             d.damp[i] = damp * (1. + 3. * calm) + 0.055 * k;
             d.drag[i] = drag * (1. + 2. * calm);
         }
         d
     }
+}
+
+/// The heavy head sinks on a limp neck until something carries it. These
+/// joints do not get stiff as the body comes to rest.
+fn hangs(part: usize) -> bool {
+    matches!(part, NECK | HEAD)
 }
 
 /// An arm swings round the trunk, never through it. When the short way
