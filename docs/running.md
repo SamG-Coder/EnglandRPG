@@ -102,6 +102,16 @@ To use another prepared walking fit, pass its manifest directly to the engine.
 .\out\EnglandRPG.exe --village --third-person --resident out/people/player/resident.json
 ~~~
 
+### The working week
+
+Four days in September 1368 with two fitted residents. The smith has William's sword, and he earns the price back by carrying dough to the common oven. It lasts about ten minutes. What it stands for and what is left out is in [work and prices](story/work.md#the-first-playable-piece).
+
+~~~powershell
+.\out\EnglandRPG.exe --village --third-person --resident out/people/player/resident.json --opponent out/people/second/resident.json --work
+~~~
+
+**X** lifts and sets down the trough, swings the gate, pays the smith and hurries the lines in the dark. **R** begins the day again. Nobody can start a fight during the week. The viewpoints, the guided walk and flying are switched off.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

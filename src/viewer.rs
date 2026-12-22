@@ -27,11 +27,14 @@ mod player;
 mod player_review;
 pub(crate) mod preferences;
 mod review;
+mod understudy;
 mod village_review;
+mod work;
 
 // Times the live loop. It is not a part of the game.
 mod bench;
 
+use crate::week::Week;
 use experiment::Experiment;
 pub(crate) use input::turn;
 use input::{Act, Input, wheel_fov};
@@ -186,6 +189,8 @@ struct Live {
     visits: visits::Visits,
     errand: Option<bread::Errand>,
     gate: Option<gate::Gate>,
+    /// The week in which he earns his sword.
+    work: Option<work::Work>,
     grounded: bool,
     clock: Instant,
     pacing: Pacing,
@@ -312,6 +317,17 @@ impl Live {
         } else {
             None
         };
+        let work = if o.work {
+            ensure!(
+                scene.site.as_ref().is_some_and(|site| site.gate.is_some())
+                    && bread::Errand::new(scene).is_some(),
+                "--work needs the Village with its trough and its yard gate"
+            );
+            pose.camera = work::Work::home(footing.as_ref().unwrap());
+            Some(work::Work::new())
+        } else {
+            None
+        };
         let home = pose.camera;
         renderer.set_pose(pose);
         let audio = if scene.site.is_none() || o.mute || (pacing.reviewing() && o.bench.is_none()) {
@@ -358,6 +374,7 @@ impl Live {
             player,
             bout,
             errand: bread::Errand::new(scene),
+            work,
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
@@ -418,9 +435,7 @@ impl Live {
         }
     }
     fn press(&mut self, k: K, o: &Options) {
-        let r = &mut self.renderer;
-        let p = &mut self.playback;
-        if k == K::F1 && r.outdoor {
+        if k == K::F1 && self.renderer.outdoor {
             self.help = !self.help;
             self.cue.1 = 0.;
             return;
@@ -431,6 +446,22 @@ impl Live {
             self.help = false;
             self.cue.1 = 0.;
         }
+        if let Some(work) = &mut self.work {
+            // He goes where he has to on his own feet.
+            let elsewhere = self.visits.at(k).is_some() || matches!(k, K::KeyC | K::KeyP | K::F8);
+            if elsewhere || k == K::KeyX && self.grounded && work.week.press(work.seen) {
+                self.input.clear_pending();
+                return;
+            }
+            if k == K::KeyR {
+                work.week.again();
+                return;
+            }
+        }
+        let r = &mut self.renderer;
+        let p = &mut self.playback;
+        let free = self.bout.as_ref().is_none_or(|bout| bout.duel.bare());
+        let works = self.work.as_ref().is_none_or(|work| work.week.works());
         if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
             let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
             if k == K::KeyR {
@@ -466,6 +497,8 @@ impl Live {
         if let Some(job) = &mut self.errand {
             if k == K::KeyX && self.grounded {
                 if let Some(floor) = &self.footing
+                    && free
+                    && works
                     && job.interact(r.camera, floor)
                 {
                     p.follow = false;
@@ -576,7 +609,10 @@ impl Live {
     }
     fn present_frame(&mut self) -> Result<()> {
         if let Some(audio) = &mut self.audio {
-            if let Some(levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
+            if let Some(mut levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
+                // The night is quiet too, though not silent.
+                let dark = self.work.as_ref().map_or(0., |work| work.week.dark());
+                levels.master = (f32::from(levels.master) * (1. - 0.86 * dark)).round() as u8;
                 audio.update(self.renderer.sound_field()?, levels);
             } else {
                 audio.suspend();
@@ -609,6 +645,7 @@ impl Live {
         // pool reset all require the preceding frame's fence first.
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
         self.apply_changes()?;
+        self.arrange_week()?;
         if self.dirty {
             self.pause.invalidate();
             let Some(size) = self.drawable_size() else {
@@ -650,6 +687,16 @@ impl Live {
         // Pacing has seen the real interval, as in play, but the scene steps
         // by a fixed one.
         let dt = if o.bench.is_some() { 1. / 60. } else { dt };
+        // Between two days the picture is dark and the world stands still.
+        let whole = dt;
+        let dt = match (&mut self.work, &self.bout, &self.gate, &self.errand) {
+            (Some(work), Some(bout), Some(gate), Some(job)) => {
+                let eye = self.grounded.then_some(r.camera.eye);
+                work.pass(dt, eye, bout, gate, job)
+            }
+            _ => dt,
+        };
+        let asleep = self.work.as_ref().is_some_and(|work| work.week.still());
         if self.player.is_some() && o.check_generation.is_some() {
             player_review::steer(&mut self.input, self.frames);
         }
@@ -703,7 +750,11 @@ impl Live {
             (&mut self.bout, &mut self.player, &mut self.footing)
         {
             let replay = o.smoke > 0 || o.bench.is_some();
-            bout.listen(&mut self.input, simulation, dt, replay);
+            if asleep {
+                bout.listen_in_the_dark(&mut self.input);
+            } else {
+                bout.listen(&mut self.input, simulation, dt, replay);
+            }
             let lead = if self.playback.follow {
                 bout::Lead::Route
             } else if self.grounded {
@@ -764,7 +815,10 @@ impl Live {
                 camera = player.follow(control, floor, dt, aspect);
             }
             if frames.is_none() {
-                let motion = player.stride(self.grounded.then_some(control.eye), floor, dt);
+                let job = self.errand.as_ref().filter(|_| self.grounded);
+                player.front(job.and_then(bread::Errand::front));
+                let mut motion = player.stride(self.grounded.then_some(control.eye), floor, dt);
+                player.carry(&mut motion.frame, job.and_then(|job| job.hold(control.eye)));
                 landing = motion.landing;
                 frames = Some(vec![motion.frame]);
             }
@@ -811,15 +865,21 @@ impl Live {
         r.mark = (self.bout.as_ref())
             .filter(|_| self.grounded && panel.is_none() && self.close.is_none())
             .and_then(|bout| bout.mark());
+        let week = self.work.as_ref().map(|work| &work.week);
+        r.darken(week.map_or(0., Week::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
         } else if r.outdoor || self.bout.is_some() {
             use crate::legend::Text;
+            let free = self.bout.as_ref().is_none_or(|bout| bout.duel.bare());
             let mut hint = self
                 .errand
                 .as_ref()
-                .filter(|_| self.grounded)
-                .map_or("", |job| job.hint(control));
+                .filter(|_| self.grounded && week.is_none_or(Week::works))
+                .map_or("", |job| match job.hint(control) {
+                    lift if !free && lift.starts_with('X') => "You need both hands for the trough",
+                    hint => hint,
+                });
             if self.grounded
                 && let Some(gate) = &self.gate
             {
@@ -835,8 +895,18 @@ impl Live {
             {
                 hint = bout.duel.hint();
             }
+            let fallen = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            if let Some(work) = &self.work
+                && !fallen
+                && (hint.is_empty() || work.spoken_to())
+            {
+                let word = work.week.hint(work.seen);
+                hint = if word.is_empty() { hint } else { word };
+            }
             let (text, alpha) = if r.settings.debug_view != 0 {
                 (Text::Hidden, 0.)
+            } else if let Some((line, alpha)) = week.and_then(Week::line) {
+                (Text::Line(line), alpha)
             } else if self.help {
                 (Text::Help, 1.)
             } else if self.cue.1 > 0. {
@@ -847,14 +917,14 @@ impl Live {
                 (Text::Hidden, 0.)
             };
             r.notice(text, alpha)?;
-            self.cue.1 = (self.cue.1 - dt).max(0.);
+            self.cue.1 = (self.cue.1 - whole).max(0.);
         } else {
             r.notice(crate::legend::Text::Hidden, 0.)?;
         }
         let record = Instant::now();
         self.chain.mark(Marker::SimulationEnd);
         self.chain.mark(Marker::RenderStart);
-        r.frame_ms = (dt * 1000.).clamp(1., 250.);
+        r.frame_ms = (whole * 1000.).clamp(1., 250.);
         let times = r.render(1, true, Some(&mut self.chain))?;
         self.pause.queued();
         // Keep the rendered camera in history and the unmodified one for input.
@@ -1056,7 +1126,7 @@ impl ApplicationHandler for App {
                     && k == K::KeyR
                     && l.bout.is_some()
                 {
-                    if let Err(e) = l.restart_duel(l.home) {
+                    if let Err(e) = l.begin_again() {
                         self.err = Some(e);
                         el.exit();
                     }

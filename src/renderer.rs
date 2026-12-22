@@ -896,6 +896,11 @@ impl Renderer {
         f.legend.menu(panel, f.output, &f.label)
     }
 
+    /// Take the light out of the displayed picture, up to one for all of it.
+    pub fn darken(&mut self, dark: f32) {
+        self.film.legend.dark = dark;
+    }
+
     pub fn notice(&mut self, text: crate::legend::Text, alpha: f32) -> Result<()> {
         let f = &mut self.film;
         f.legend.update(text, alpha, f.output, &f.label)
@@ -1160,7 +1165,7 @@ impl Renderer {
             ),
             fires,
             windows,
-            legend: f.legend.rect,
+            legend: f.legend.drawn(),
             weather: Vec4::new(
                 self.pose.fire,
                 0.,

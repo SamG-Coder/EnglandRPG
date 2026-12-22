@@ -10,6 +10,7 @@ use std::{env, fs::File, io::BufWriter, path::PathBuf};
 use winit::keyboard::KeyCode as K;
 
 mod peace;
+mod week;
 
 struct Rig {
     bout: Bout,

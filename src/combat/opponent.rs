@@ -69,12 +69,15 @@ impl Opponent {
                 .then_some(dest)
             })
             .context("a duel needs a clear stretch of ground")?;
-        let delta = eye - position;
-        let gait = Locomotion::new(position - Vec3::Z * EYE, delta.x.atan2(-delta.y));
-        Ok(Self {
-            eye: position,
+        Ok(Self::standing(position, (eye - position).truncate()))
+    }
+
+    /// He stands here and looks that way.
+    pub fn standing(eye: Vec3, look: Vec2) -> Self {
+        Self {
+            eye,
             skill: 0.62,
-            gait,
+            gait: Locomotion::new(eye - Vec3::Z * EYE, look.x.atan2(-look.y)),
             engaged: false,
             ready: true,
             quiet: 0.,
@@ -89,7 +92,7 @@ impl Opponent {
             aside: 0.,
             turn: 0.,
             dice: 97,
-        })
+        }
     }
 
     /// Have him fight from the start, or wait until he is challenged.

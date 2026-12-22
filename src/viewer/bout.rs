@@ -147,6 +147,16 @@ impl Bout {
         self.acts.push_back((at, act));
     }
 
+    /// While the picture is dark only the keys go on. What the hand does with
+    /// the mouse then is forgotten.
+    pub fn listen_in_the_dark(&mut self, input: &mut Input) {
+        for (_, act) in input.take_acts() {
+            if matches!(act, Act::Key(..) | Act::Release) {
+                self.hear(act, Duration::ZERO, 0.);
+            }
+        }
+    }
+
     /// A replay has no clock on the wall. Its acts start with the draw.
     pub fn listen(&mut self, input: &mut Input, drawn: Instant, dt: f32, replay: bool) {
         for (at, act) in input.take_acts() {
@@ -212,9 +222,15 @@ impl Bout {
         }
     }
 
-    /// A lens that stays beside one man's sword hand.
+    /// A lens that stays beside one man's sword hand, or beside a hand that
+    /// carries the trough.
     pub fn close(&self, (man, offset): (usize, Vec3)) -> Option<Camera> {
-        let [hand, eye] = self.shown.as_ref()?.moment.beside(man, offset);
+        let shown = self.shown.as_ref()?;
+        let load = shown.load.filter(|_| man == 0 && self.duel.bare());
+        let [hand, eye] = load.map_or_else(
+            || shown.moment.beside(man, offset),
+            |load| load.beside(offset),
+        );
         Camera::new(eye, hand, 40.).ok()
     }
 
@@ -356,6 +372,8 @@ impl Bout {
             landed = support;
             if self.duel.on_guard() {
                 player.face(control.forward);
+            } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
+                player.front(Some(along));
             } else {
                 player.relax();
             }
@@ -364,6 +382,7 @@ impl Bout {
                 player.stop();
             }
             if let Some(job) = errand {
+                job.beware(Some(self.duel.other().0.truncate()));
                 job.advance(floor, from, control, dt);
             }
         }
@@ -371,6 +390,8 @@ impl Bout {
         let motion = player.stride(place, floor, dt);
         let eye = player.eye();
         self.duel.look(control.forward);
+        self.duel
+            .carry(errand.as_ref().and_then(|job| job.hold(eye)));
         self.duel.step(floor, motion.frame, eye, dt);
         let stage = Stage {
             moment: self.duel.moment(),

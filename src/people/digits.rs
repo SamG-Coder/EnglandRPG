@@ -152,6 +152,58 @@ pub(crate) fn grip_bends(brace: f32, closure: [f32; 5]) -> [[f32; 3]; 5] {
     std::array::from_fn(|d| std::array::from_fn(|k| FIST[0][d][k] * firm(brace) * closure[d]))
 }
 
+/// One digit of the right hand, bent beyond the relaxed fitting at each of
+/// its knuckles, and turned at the first in the plane of the palm, out of it
+/// and about its own length.
+fn folded(d: usize, h: f32, bends: [f32; 3], [turn, out, roll]: [f32; 3]) -> [(Vec3, Quat); 3] {
+    let axis = if d == 4 {
+        Vec3::new(0.89, -0.45, 0.)
+    } else {
+        Vec3::new(-0.309, -0.951, 0.)
+    }
+    .normalize();
+    let knuckle = |k: usize| Vec3::from_array(PIVOTS[d][k]) * Vec3::new(-0.001, 0.001, 0.001);
+    std::array::from_fn(|k| {
+        let at = knuckle(k);
+        let bend = Quat::from_axis_angle(axis, bends[k]);
+        let turn = if k == 0 {
+            Quat::from_axis_angle(PALM.normalize(), turn)
+                * Quat::from_axis_angle(ACROSS.normalize(), out)
+                * bend
+                * Quat::from_axis_angle((knuckle(1) - at).normalize(), roll)
+        } else {
+            bend
+        };
+        (at + Vec3::Z * (0.478 * h), turn)
+    })
+}
+
+/// Four fingers side by side under a ledge 27 mm thick, straight and no
+/// further, and the thumb round its edge and down on top of it. In the terms
+/// of `FIST`, and last how far a digit rolls about its own length. Fitted so
+/// that the ends of all five lie on the wood.
+const LEDGE: [[f32; 6]; 5] = [
+    [-0.10, -0.28, -0.05, -0.05, 0., 0.],
+    [0.08, -0.37, -0.05, 0.05, 0., 0.],
+    [0.09, -0.27, -0.05, 0.07, 0., 0.],
+    [-0.01, -0.21, 0.01, 0.15, 0., 0.],
+    [0.37, 0.55, 0.60, -0.27, -0.01, -0.15],
+];
+
+/// The digits of a right hand that holds a ledge from below.
+pub(super) fn under(hand: Rigid, h: f32) -> [Rigid; 15] {
+    let mut all = [hand; 15];
+    for (d, [a, b, c, turn, out, roll]) in LEDGE.into_iter().enumerate() {
+        let mut parent = hand;
+        let bones = folded(d, h, [a, b, c], [turn, out, roll]);
+        for (k, (at, turn)) in bones.into_iter().enumerate() {
+            parent = parent.child(at, turn);
+            all[3 * d + k] = parent;
+        }
+    }
+    all
+}
+
 /// Close every digit round the sword's oval grip as it lies in the palm.
 /// Returns how well each finger opposes the thumb.
 pub(super) fn grip(
@@ -165,20 +217,12 @@ pub(super) fn grip(
     let mut contact = [0.; 5];
     let inverse = hilt.inverse();
     for (d, points) in PIVOTS.iter().enumerate() {
-        let axis = if d == 4 {
-            Vec3::new(0.89, -0.45, 0.)
-        } else {
-            Vec3::new(-0.309, -0.951, 0.)
-        }
-        .normalize();
-        let fist = slanted(FIST.map(|row| row[d]), lay);
-        let turn = Quat::from_axis_angle(PALM.normalize(), fist[3] * closure[d])
-            * Quat::from_axis_angle(ACROSS.normalize(), fist[4] * closure[d]);
+        let [a, b, c, turn, out] = slanted(FIST.map(|row| row[d]), lay).map(|x| x * closure[d]);
+        let bends = [a, b, c].map(|x| x * firm(brace));
         let mut parent = j[limb(0) + HAND];
-        for (k, p) in points.iter().enumerate() {
-            let at = Vec3::from_array(*p) * Vec3::new(-0.001, 0.001, 0.001) + Vec3::Z * (0.478 * h);
-            let bend = Quat::from_axis_angle(axis, fist[k] * firm(brace) * closure[d]);
-            parent = parent.child(at, if k == 0 { turn * bend } else { bend });
+        let bones = folded(d, h, bends, [turn, out, 0.]);
+        for (k, (at, turn)) in bones.into_iter().enumerate() {
+            parent = parent.child(at, turn);
             j[finger(0, d) + k] = parent;
         }
         // Distal pad including its length beyond the final knuckle.

@@ -32,6 +32,7 @@ mod upscaler;
 mod viewer;
 mod visits;
 mod weather;
+mod week;
 
 use anyhow::{Context, Result, bail, ensure};
 use gpu::Gpu;
@@ -65,6 +66,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
   --opponent FILE    add a second fitted resident and enable sword combat
+  --work             four days of work for a sword, with the opponent as the smith
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
@@ -115,6 +117,8 @@ struct Options {
     opponent: Option<PathBuf>,
     combat: combat::Settings,
     third_person: bool,
+    /// The week in which he earns his sword, instead of a fight.
+    work: bool,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
@@ -163,6 +167,7 @@ impl Options {
             opponent: None,
             combat: Default::default(),
             third_person: false,
+            work: false,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
@@ -258,6 +263,7 @@ impl Options {
                     s.resident = Some(next()?.into());
                 }
                 "--third-person" => s.third_person = true,
+                "--work" => s.work = true,
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -578,6 +584,14 @@ impl Options {
         ensure!(
             s.opponent.is_none() || s.third_person,
             "--opponent requires --third-person"
+        );
+        ensure!(
+            !s.work
+                || (s.opponent.is_some()
+                    && s.bench.is_none()
+                    && s.review_live.is_none()
+                    && s.smoke_menu.is_none()),
+            "--work needs --opponent for the smith and has no timing or menu review"
         );
         s.combat.validate(s.opponent.is_some())?;
         if s.third_person {

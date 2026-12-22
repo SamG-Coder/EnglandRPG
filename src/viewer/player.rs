@@ -3,11 +3,11 @@
 use super::{Footing, Renderer, chase, input::CameraKeys};
 use crate::{
     footing::EYE,
-    people::{Locomotion, Motion, Walk},
+    people::{Frame, Hold, Locomotion, Motion, Walk},
     scene::{Camera, Scene},
 };
 use anyhow::{Context, Result, ensure};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use std::sync::Arc;
 
 pub(super) struct Player {
@@ -85,6 +85,18 @@ impl Player {
     /// Go where the keys lead him, without a front to keep.
     pub fn relax(&mut self) {
         self.gait.regard(None);
+    }
+
+    /// Both hands are at a load on this side of him, if there is one.
+    pub fn front(&mut self, along: Option<Vec2>) {
+        self.gait.front(along);
+    }
+
+    /// Put his hands to the load.
+    pub fn carry(&self, frame: &mut Frame, hold: Option<Hold>) {
+        if let Some(hold) = hold {
+            self.walk.carry(frame, hold);
+        }
     }
 
     pub fn stop(&mut self) {

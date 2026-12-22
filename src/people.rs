@@ -1,6 +1,8 @@
 //! Local, metre-scale joint poses shared by the interactive and replay paths.
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
 mod binding;
+mod carry;
+pub(crate) use carry::Hold;
 pub(crate) mod cloth;
 mod digits;
 pub(crate) use digits::grip_bends;

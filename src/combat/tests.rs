@@ -27,6 +27,7 @@ fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
         steps: 0,
         cue: ("", 0.),
         history: Default::default(),
+        truce: None,
     };
     (duel, floor)
 }

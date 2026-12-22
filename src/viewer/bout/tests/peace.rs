@@ -1,6 +1,7 @@
 //! Into a fight and out of it again, by the same keys and pointer as in
 //! play.
 use super::*;
+use crate::combat::Truce;
 
 /// Turn the view by `angle` to the right over a third of a second.
 fn sweep(from: f64, angle: f32) -> impl Iterator<Item = (f64, Act)> {
@@ -172,4 +173,38 @@ fn combat_leaving_and_coming_back_is_the_same_on_every_display() {
     for times in [steady(30, 6), steady(75, 6), steady(144, 6), uneven(5, 6.)] {
         assert!(rig.outcome(&acts, &times) == expected);
     }
+}
+
+/// Under a truce no key and no button starts a fight, whichever of the two
+/// has a sword, and the other man stays where he was put. When it is over he
+/// can go on guard as before.
+#[test]
+fn combat_a_truce_keeps_the_peace() {
+    let mut rig = Rig::at_peace(mannequins());
+    let eye = Vec3::new(0., -1.6, crate::footing::EYE);
+    for armed in [[false, true], [true, false]] {
+        rig.bout.duel.agree(Some(Truce {
+            eye,
+            look: Vec2::Y,
+            armed,
+        }));
+        rig.restart();
+        let mut acts = encounter(&QUICK);
+        acts.retain(|(_, act)| !matches!(act, Act::Key(..)));
+        acts.extend([(0.1, Act::Lock), (1.3, Act::Lock)]);
+        let seen = play(&mut rig, acts, 5);
+        assert!(seen.iter().all(|s| !s.guard), "he goes on guard: {armed:?}");
+        let duel = &rig.bout.duel;
+        for (swings, contacts, stands) in duel.tally() {
+            assert!(swings == 0 && contacts == 0 && stands, "{armed:?}");
+        }
+        assert!(!duel.armed() && duel.hint().is_empty());
+        assert_eq!(duel.bare(), !armed[0]);
+        let (at, look) = duel.other();
+        assert!(at.distance(eye) < 0.01 && look.angle_to(Vec2::Y).abs() < 0.1);
+    }
+    rig.bout.duel.agree(None);
+    rig.restart();
+    let seen = play(&mut rig, vec![(0.1, Act::Lock)], 2);
+    assert!(seen[60..].iter().all(|s| s.guard), "no fight after a truce");
 }

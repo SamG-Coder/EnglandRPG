@@ -160,11 +160,16 @@ impl Locomotion {
     /// Let go of that stance. He turns to where he walks again, or to this
     /// side while he stands.
     pub(crate) fn regard(&mut self, direction: Option<Vec2>) {
+        self.front(direction);
+        self.body.gait.laden = true;
+    }
+
+    /// Keep this side to the front, whichever way he goes, or none.
+    pub(crate) fn front(&mut self, direction: Option<Vec2>) {
         self.body.bearing = direction
             .filter(|d| d.length_squared() > 1e-6)
             .map(|d| d.x.atan2(-d.y));
         self.body.gait.guard = false;
-        self.body.gait.laden = true;
     }
 }
 

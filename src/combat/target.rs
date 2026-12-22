@@ -143,6 +143,9 @@ impl Duel {
     /// Lock on or let go. At peace he also goes on guard, if there is a man
     /// before him.
     pub(crate) fn switch(&mut self) {
+        if self.truce.is_some() {
+            return;
+        }
         if self.alert.on {
             self.target.locked = !self.target.locked;
         } else if let (Some(look), Some(man)) = (self.target.look, &self.fighters[0].last) {

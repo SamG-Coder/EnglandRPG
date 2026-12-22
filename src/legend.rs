@@ -10,12 +10,17 @@ const WIDTH: usize = 1536;
 const HEIGHT: usize = 320;
 pub const BYTES: u64 = crate::menu::BYTES;
 const _: () = assert!(BYTES >= (WIDTH * HEIGHT * 4) as u64);
+/// Where the darkness starts in the last word. The text's own strength lies
+/// below it and the mark of the menu in the highest bit.
+const DARK: u32 = 8;
 
 #[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub enum Text {
     #[default]
     Hidden,
     Message(&'static str),
+    /// Alone in the middle of a dark picture.
+    Line(&'static str),
     Help,
 }
 
@@ -24,6 +29,8 @@ pub struct Legend {
     previous: Text,
     menu: Option<crate::menu::Panel>,
     pub rect: UVec4,
+    /// How far the picture below has gone dark, up to one.
+    pub dark: f32,
 }
 
 pub(crate) fn face() -> Option<&'static Font> {
@@ -107,9 +114,9 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
     }
     let alone;
     let rows = match text {
-        Text::Hidden | Text::Message("") => return None,
+        Text::Hidden | Text::Message("") | Text::Line("") => return None,
         Text::Help => HELP,
-        Text::Message(row) => {
+        Text::Message(row) | Text::Line(row) => {
             alone = [row];
             &alone
         }
@@ -187,6 +194,12 @@ pub fn sight(
 }
 
 impl Legend {
+    /// The text and the darkness as the shader reads them.
+    pub fn drawn(&self) -> UVec4 {
+        let dark = (self.dark.clamp(0., 1.) * 255.).round() as u32;
+        self.rect | (UVec4::W * (dark << DARK))
+    }
+
     pub fn menu(
         &mut self,
         panel: crate::menu::Panel,
@@ -217,7 +230,11 @@ impl Legend {
                 && let Some(strip) = compose(font, text, output)
             {
                 buffer.write_prefix(&strip.pixels[..strip.w * strip.h])?;
-                let top = output[1].saturating_sub(strip.h as u32 + output[1] / 19);
+                let low = output[1].saturating_sub(strip.h as u32 + output[1] / 19);
+                let top = match text {
+                    Text::Line(_) => output[1].saturating_sub(strip.h as u32) / 2,
+                    _ => low,
+                };
                 self.rect = UVec4::new(strip.w as u32, strip.h as u32, top, 0);
             }
         }
@@ -252,5 +269,14 @@ mod tests {
             }
         }
         assert!(compose(font, Text::Hidden, [1600, 900]).is_none());
+        let legend = Legend {
+            rect: UVec4::new(1, 2, 3, 200 | 1 << 31),
+            dark: 0.5,
+            ..Default::default()
+        };
+        assert_eq!(
+            legend.drawn(),
+            UVec4::new(1, 2, 3, 200 | 128 << DARK | 1 << 31)
+        );
     }
 }

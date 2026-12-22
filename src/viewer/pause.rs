@@ -232,7 +232,8 @@ impl Live {
         let page = p.page?;
         let mut visits = 0;
         for (i, &key) in VISITS.iter().enumerate() {
-            if self.visits.at(key).is_some() || (key == K::F8 && self.gate.is_some()) {
+            let there = self.visits.at(key).is_some() || (key == K::F8 && self.gate.is_some());
+            if there && self.work.is_none() {
                 visits |= 1 << i;
             }
         }
@@ -481,7 +482,7 @@ impl Live {
                 }
             }
             Fight(edit) => self.edit_fight(edit),
-            RestartFight => match self.restart_duel(self.home) {
+            RestartFight => match self.begin_again() {
                 Ok(()) => self.resume(true),
                 Err(reason) => {
                     eprintln!("Could not restart the fight. {reason:#}");

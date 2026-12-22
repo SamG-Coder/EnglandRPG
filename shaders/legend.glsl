@@ -37,6 +37,9 @@ vec3 legendAt(uvec2 pixel,uint width,vec3 image) {
     image=sightAt(vec2(pixel)+.5,image);
     uvec4 box=frame.legend;
     if(box.w==0u)return image;
+    // The picture goes dark between two days. The text above it does not.
+    float light=1.-float((box.w>>8u)&255u)/255.;
+    image*=light;
     // Menu artwork is cached in premultiplied display space. The left
     // scrim stays outside every temporal history and scales with the text.
     if((box.w&0x80000000u)!=0u) {
@@ -55,8 +58,8 @@ vec3 legendAt(uvec2 pixel,uint width,vec3 image) {
     uvec2 local=pixel-uvec2((width-box.x)/2u,box.z);
     if(any(greaterThanEqual(local,box.xy)))return image;
     vec4 mask=unpackUnorm4x8(letters[local.x+local.y*box.x]);
-    vec3 outc=mix(image,vec3(.057,.045,.031),mask.z);
+    vec3 outc=mix(image,vec3(.057,.045,.031),mask.z*light);
     outc=mix(outc,vec3(.895,.745,.464),mask.y);
     outc=mix(outc,vec3(1.,.957,.864),mask.x);
-    return mix(image,outc,float(box.w)/255.);
+    return mix(image,outc,float(box.w&255u)/255.);
 }

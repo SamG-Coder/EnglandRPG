@@ -198,12 +198,12 @@ impl WeaponArm {
 }
 
 #[derive(Clone, Copy)]
-struct Chain {
-    shoulder: Vec3,
-    elbow: Vec3,
-    wrist: Vec3,
-    centre: Vec3,
-    parent: Rigid,
+pub(super) struct Chain {
+    pub shoulder: Vec3,
+    pub elbow: Vec3,
+    pub wrist: Vec3,
+    pub centre: Vec3,
+    pub parent: Rigid,
 }
 
 /// One of his own limbs, which his blade has to go round.
@@ -232,17 +232,17 @@ pub(crate) fn nearest(a: [Vec3; 2], b: [Vec3; 2]) -> [Vec3; 2] {
     [a[0] + u * s, b[0] + v * t]
 }
 
-struct Reach {
-    upper: Rigid,
-    fore: Rigid,
-    hand: Rigid,
+pub(super) struct Reach {
+    pub upper: Rigid,
+    pub fore: Rigid,
+    pub hand: Rigid,
     hilt: Mat4,
     axes: [Vec3; 7],
     lay: Lay,
 }
 
 impl Chain {
-    fn pose(&self, a: [f32; 7]) -> Reach {
+    pub fn pose(&self, a: [f32; 7]) -> Reach {
         self.hold(a, Lay::at(a[5]))
     }
 
@@ -308,8 +308,8 @@ impl Chain {
         });
         state.asked = Some(asked);
         let mut best = match state.angle.filter(|_| near) {
-            Some(warm) => self.sweep(warm, target, own, 3),
-            None => self.sweep(REST, target, own, 14),
+            Some(warm) => self.sweep(warm, REST, target, own, 3),
+            None => self.sweep(REST, REST, target, own, 14),
         };
         // Wound up against its stops, the arm turns over instead. Along a
         // cut it cannot.
@@ -320,7 +320,7 @@ impl Chain {
         };
         state.look = (state.look + 1) % 8;
         if near && !target.cut && state.look == 0 && miss(best) > 0.17 {
-            let fresh = self.sweep(REST, target, own, 14);
+            let fresh = self.sweep(REST, REST, target, own, 14);
             if miss(fresh) < 0.6 * miss(best) {
                 best = fresh;
             }
@@ -329,7 +329,16 @@ impl Chain {
         self.pose(best)
     }
 
-    fn sweep(&self, mut a: [f32; 7], target: Guard, own: &[Rod], sweeps: usize) -> [f32; 7] {
+    /// Go from the angles `a` towards the target. What the target leaves open
+    /// stays near `rest`.
+    pub fn sweep(
+        &self,
+        mut a: [f32; 7],
+        rest: [f32; 7],
+        target: Guard,
+        own: &[Rod],
+        sweeps: usize,
+    ) -> [f32; 7] {
         let mut pose = self.pose(a);
         // Each column of the Jacobian is the instantaneous velocity of
         // the palm, blade direction and guard. A few projected sweeps of
@@ -385,7 +394,7 @@ impl Chain {
                 let prior = [0.003, 0.006, 0.005, 0.003, 0.009, 0.023, 0.012][i];
                 let d = a[i] + delta[i];
                 let mut num =
-                    p.dot(pos) + AIM * z.dot(aim) + EDGE * x.dot(roll) + prior * (REST[i] - d)
+                    p.dot(pos) + AIM * z.dot(aim) + EDGE * x.dot(roll) + prior * (rest[i] - d)
                         - 0.003 * delta[i];
                 let mut den = p.length_squared()
                     + AIM * z.length_squared()

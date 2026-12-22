@@ -3,11 +3,42 @@
 use crate::{
     footing::{EYE, Footing},
     motion::{Kind, Pose},
+    people::Hold,
     scene::{Camera, Scene},
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Vec2, Vec3};
 use serde::Deserialize;
+
+/// The ledges that the trough is carried by: how far from its middle, and how
+/// high above its flat underside. As `grip` in tools/blender/holding_baking.py.
+const LEDGE: [f32; 2] = [0.333, 0.131];
+/// Seconds to lift it or to set it down.
+const HANDLING: f32 = 1.57;
+/// Seconds that his hands take to come back from the load.
+const LET_GO: f32 = 0.45;
+
+/// From the table through the yard gate and down the lane to the oven.
+pub const ROUTE: [[f32; 2]; 18] = [
+    [-5.973, 15.806],
+    [-7.35, 15.806],
+    [-7.35, 9.70],
+    [1.35, 9.70],
+    [2.50, 9.70],
+    [2.25, 3.],
+    [2.55, -5.],
+    [2.4, -14.],
+    [2.24, -19.8],
+    [1.78, -24.],
+    [-0.31, -31.],
+    [-1.8, -39.],
+    [-2.8, -45.],
+    [-1.6, -53.],
+    [-1.6, -55.],
+    [9.34, -55.],
+    [9.34, -53.04],
+    [10.603, -53.04],
+];
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -134,27 +165,7 @@ pub fn verify_route(scene: &Scene, floor: &Footing) {
     }
     assert!(matches!(job.stage, Stage::Carrying));
     let mut length = 0.;
-    let route = [
-        [-5.973, 15.806],
-        [-7.35, 15.806],
-        [-7.35, 9.70],
-        [1.35, 9.70],
-        [2.50, 9.70],
-        [2.25, 3.],
-        [2.55, -5.],
-        [2.4, -14.],
-        [2.24, -19.8],
-        [1.78, -24.],
-        [-0.31, -31.],
-        [-1.8, -39.],
-        [-2.8, -45.],
-        [-1.6, -53.],
-        [-1.6, -55.],
-        [9.34, -55.],
-        [9.34, -53.04],
-        [10.603, -53.04],
-    ];
-    for (i, xy) in route.into_iter().enumerate() {
+    for (i, xy) in ROUTE.into_iter().enumerate() {
         let goal = Vec2::from(xy);
         let distance = camera.eye.truncate().distance(goal);
         length += distance;
@@ -210,6 +221,16 @@ pub struct Load {
 }
 
 impl Load {
+    /// One of its two ledges, and a place beside that as he faces. The sign of
+    /// the first number picks the side, his left or his right.
+    pub fn beside(self, offset: Vec3) -> [Vec3; 2] {
+        let left = self.along.perp();
+        let end = left * LEDGE[0] * offset.x.signum();
+        let end = self.base + end.extend(LEDGE[1]);
+        let away = left * offset.x - self.along * offset.y;
+        [end, end + away.extend(offset.z)]
+    }
+
     pub fn between(self, end: Self, t: f32) -> Self {
         Self {
             base: self.base.lerp(end.base, t),
@@ -250,11 +271,22 @@ enum Stage {
     Delivered,
 }
 
+/// How far his hands have gone to the load, and where that is from his eye.
+#[derive(Clone, Copy)]
+struct Grasp {
+    share: f32,
+    from_eye: Vec3,
+    along: Vec2,
+}
+
 pub struct Errand {
     item: Trough,
     stage: Stage,
     load: Load,
     obstructed: bool,
+    grasp: Grasp,
+    /// Somebody stands here, and the load does not go through him.
+    man: Option<Vec2>,
 }
 
 fn ease(t: f32) -> f32 {
@@ -265,6 +297,14 @@ fn rotate(a: Vec2, b: Vec2, t: f32) -> Vec2 {
     Vec2::from_angle(a.perp_dot(b).atan2(a.dot(b)) * t)
         .rotate(a)
         .normalize()
+}
+
+impl Grasp {
+    const NONE: Self = Self {
+        share: 0.,
+        from_eye: Vec3::ZERO,
+        along: Vec2::X,
+    };
 }
 
 impl Errand {
@@ -279,6 +319,8 @@ impl Errand {
             load,
             item,
             obstructed: false,
+            grasp: Grasp::NONE,
+            man: None,
         })
     }
 
@@ -289,9 +331,57 @@ impl Errand {
             along: Vec2::X,
         };
         self.obstructed = false;
+        self.grasp = Grasp::NONE;
+    }
+    /// The way he faces while both his hands are at the load.
+    pub fn front(&self) -> Option<Vec2> {
+        self.busy().then_some(self.load.along)
+    }
+    /// Where a man with his eye here has his hands.
+    pub fn hold(&self, eye: Vec3) -> Option<Hold> {
+        let Grasp {
+            share,
+            from_eye,
+            along,
+        } = self.grasp;
+        (share > 0.).then_some(Hold {
+            middle: eye + from_eye,
+            along,
+            half: LEDGE[0],
+            share,
+        })
+    }
+    pub fn beware(&mut self, man: Option<Vec2>) {
+        self.man = man;
+    }
+    /// There is room for the load, among things and beside a man. One who has
+    /// come too close may still be left behind.
+    fn fits(&self, floor: &Footing, load: Load) -> bool {
+        const MAN: f32 = 0.29;
+        let near = |load: Load| {
+            self.man.map_or(f32::MAX, |man| {
+                let away = man - load.base.truncate();
+                let half = Vec2::new(self.item.half_depth, self.item.half_width);
+                let to = Vec2::new(load.along.dot(away), load.along.perp_dot(away));
+                (to.abs() - half).max(Vec2::ZERO).length()
+            })
+        };
+        let gap = near(load);
+        (gap > MAN || gap >= near(self.load)) && self.item.admits(floor, load)
+    }
+    pub fn delivered(&self) -> bool {
+        matches!(self.stage, Stage::Delivered)
     }
     pub fn busy(&self) -> bool {
         matches!(self.stage, Stage::Handling { .. } | Stage::Carrying)
+    }
+    /// He is lifting it or setting it down.
+    pub fn handling_now(&self) -> bool {
+        matches!(self.stage, Stage::Handling { .. })
+    }
+    /// The two work tops that it goes between.
+    pub fn boards(&self) -> [Vec3; 2] {
+        self.item.boards()
     }
     pub fn load(&self) -> Load {
         self.load
@@ -405,6 +495,29 @@ impl Errand {
     /// Use separate body and load headings. The player can look through
     /// the doorway before there is room for the load to turn.
     pub fn advance(&mut self, floor: &Footing, old_eye: Vec3, c: &mut Camera, dt: f32) {
+        self.move_load(floor, old_eye, c, dt);
+        let share = match self.stage {
+            // He has hold of it before it leaves the board.
+            Stage::Handling {
+                transfer: Transfer::Lift,
+                elapsed,
+                ..
+            } => ease(elapsed / (0.31 * HANDLING)),
+            Stage::Handling { .. } | Stage::Carrying => 1.,
+            // Then the hands go back to his sides from where they were.
+            _ => {
+                self.grasp.share = (self.grasp.share - dt / LET_GO).max(0.);
+                return;
+            }
+        };
+        self.grasp = Grasp {
+            share,
+            from_eye: self.load.base + Vec3::Z * LEDGE[1] - c.eye,
+            along: self.load.along,
+        };
+    }
+
+    fn move_load(&mut self, floor: &Footing, old_eye: Vec3, c: &mut Camera, dt: f32) {
         match self.stage {
             Stage::Handling {
                 transfer,
@@ -413,7 +526,7 @@ impl Errand {
                 load,
             } => {
                 let elapsed = elapsed + dt;
-                let t = (elapsed / 1.57).min(1.);
+                let t = (elapsed / HANDLING).min(1.);
                 (*c, self.load) = self.handling(floor, from, load, transfer, t);
                 self.stage = if t < 1. {
                     Stage::Handling {
@@ -447,14 +560,14 @@ impl Errand {
                 for _ in 0..steps {
                     let heading = turn.rotate(self.load.along).normalize();
                     let turned = self.item.held(c.eye, heading);
-                    if self.item.admits(floor, turned) {
+                    if self.fits(floor, turned) {
                         self.load = turned;
                     } else {
                         self.obstructed = true;
                     }
                     let next = floor.step(c.eye, delta);
                     let moved = self.item.held(next, self.load.along);
-                    if self.item.admits(floor, moved) {
+                    if self.fits(floor, moved) {
                         self.load = moved;
                         c.eye = next;
                     } else {

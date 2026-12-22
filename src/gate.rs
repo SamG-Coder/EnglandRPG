@@ -202,28 +202,45 @@ impl Gate {
     pub fn busy(&self) -> bool {
         self.action.is_some()
     }
+    /// Where one takes hold of a leaf.
+    pub fn hand(&self, index: usize) -> Vec3 {
+        self.leaves[index].handle(self.shut[index])
+    }
+    /// A place beside the free end, on the lane side when shut.
+    pub fn beside(&self, index: usize) -> Vec2 {
+        let leaf = &self.leaves[index];
+        let (u, v) = leaf.basis(self.shut[index]);
+        leaf.origin() + u * 1.37 - v * 0.56
+    }
     pub fn open(&self) -> bool {
         self.shut == [0., 0.] && !self.busy()
     }
     pub fn reset(&mut self, floor: &mut Footing) {
-        self.shut = [0., 0.];
-        self.reopen = [false; 2];
+        self.set(floor, [false; 2]);
+    }
+
+    /// Leave each leaf shut or open.
+    pub fn set(&mut self, floor: &mut Footing, shut: [bool; 2]) {
+        self.shut = shut.map(|shut| f32::from(u8::from(shut)));
+        self.reopen = shut;
         self.action = None;
         floor.moving.copy_from_slice(&self.obstacles());
+    }
+
+    /// Both leaves have come to rest shut.
+    pub fn closed(&self) -> bool {
+        self.shut == [1., 1.] && !self.busy()
     }
 
     /// A grounded inspection start beside the actual horn, on the lane
     /// side when shut. It moves with the leaf rather than cutting into it.
     pub fn visit(&self, floor: &Footing, index: usize) -> Option<Camera> {
-        let leaf = &self.leaves[index];
-        let q = self.shut[index];
-        let (u, v) = leaf.basis(q);
-        let pos = leaf.origin() + u * 1.37 - v * 0.56;
+        let pos = self.beside(index);
         if !floor.clear(pos) {
             return None;
         }
         let eye = floor.step(pos.extend(0.), Vec3::ZERO);
-        Camera::new(eye, leaf.handle(q) + 0.24 * Vec3::Z, 87.).ok()
+        Camera::new(eye, self.hand(index) + 0.24 * Vec3::Z, 87.).ok()
     }
 
     fn target(&self, viewer: Camera) -> Option<usize> {

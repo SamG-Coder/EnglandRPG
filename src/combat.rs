@@ -28,7 +28,7 @@ use sword::Sword;
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    people::{Fall, Frame, Rigid, Walk, WeaponArm, sword::ArmCommand},
+    people::{Fall, Frame, Hold, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::Scene,
 };
 use anatomy::Anatomy;
@@ -87,6 +87,15 @@ impl Blade {
     }
 }
 
+/// Two men who do not mean to fight: where the other one stands, which way he
+/// looks, and which of them has a sword in his hand.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Truce {
+    pub eye: Vec3,
+    pub look: Vec2,
+    pub armed: [bool; 2],
+}
+
 struct Fighter {
     walk: Arc<Walk>,
     anatomy: Anatomy,
@@ -117,6 +126,9 @@ struct Fighter {
     blow: Option<arm::Blow>,
     parries: u32,
     swings: u32,
+    /// He goes without a sword, and may have something else in his hands.
+    bare: bool,
+    hold: Option<Hold>,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -165,6 +177,8 @@ impl Fighter {
             blow: None,
             parries: 0,
             swings: 0,
+            bare: false,
+            hold: None,
         }
     }
 
@@ -188,6 +202,14 @@ impl Fighter {
         self.blow = None;
         self.parries = 0;
         self.swings = 0;
+        self.bare = false;
+        self.hold = None;
+    }
+
+    /// He has no sword, and both arms belong to the walk.
+    fn disarm(&mut self) {
+        self.bare = true;
+        self.sword.leave();
     }
 
     /// What is left of a wish to move while he keeps his front to the other
@@ -298,6 +320,12 @@ impl Fighter {
             });
             *frame = fall.advance(dt, floor);
             None
+        } else if self.bare {
+            self.support.apply(&self.walk, frame);
+            if let Some(hold) = self.hold {
+                self.walk.carry(frame, hold);
+            }
+            None
         } else {
             self.support.apply(&self.walk, frame);
             let mut pose = sample.pose;
@@ -391,6 +419,7 @@ pub(crate) struct Duel {
     steps: u32,
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
+    truce: Option<Truce>,
 }
 
 impl Duel {
@@ -442,14 +471,22 @@ impl Duel {
             steps: 0,
             cue: ("", 0.),
             history: Default::default(),
+            truce: None,
         })
     }
 
     pub(crate) fn reset(&mut self, eye: Vec3, forward: Vec3, floor: &Footing) -> Result<()> {
-        self.rival = opponent::Opponent::new(eye, forward, floor)?;
-        for (s, f) in self.settings.into_iter().zip(&mut self.fighters) {
+        self.rival = match self.truce {
+            Some(Truce { eye, look, .. }) => opponent::Opponent::standing(eye, look),
+            None => opponent::Opponent::new(eye, forward, floor)?,
+        };
+        let armed = self.truce.map_or([true; 2], |truce| truce.armed);
+        for ((s, f), armed) in self.settings.into_iter().zip(&mut self.fighters).zip(armed) {
             f.reset();
             s.ready(f);
+            if !armed {
+                f.disarm();
+            }
         }
         self.steps = 0;
         self.alert.reset();
@@ -473,10 +510,34 @@ impl Duel {
         self.fighters[0].stroke.pressed()
     }
 
-    /// He is on his feet with a sword in his hand.
+    /// He is on his feet with a sword in his hand, and may use it.
     pub(crate) fn armed(&self) -> bool {
         let player = &self.fighters[0];
-        !player.response.down() && player.sword.held()
+        !player.response.down() && player.sword.held() && self.truce.is_none()
+    }
+
+    /// His hands are free for something else.
+    pub(crate) fn bare(&self) -> bool {
+        self.fighters[0].bare
+    }
+
+    /// Nobody fights from the next start on, or the two of them do again.
+    pub(crate) fn agree(&mut self, truce: Option<Truce>) {
+        self.truce = truce;
+        self.begin(false);
+    }
+
+    /// Where the other man stands, and which way he looks.
+    pub(crate) fn other(&self) -> (Vec3, Vec2) {
+        let front = (self.fighters[1].last.as_ref())
+            .and_then(|f| f.facing)
+            .map_or(Vec3::NEG_Y, |q| q * Vec3::NEG_Y);
+        (self.rival.eye, front.truncate())
+    }
+
+    /// What he carries in both hands during the next step.
+    pub(crate) fn carry(&mut self, hold: Option<Hold>) {
+        self.fighters[0].hold = hold;
     }
 
     pub(crate) fn press(&mut self, down: bool) {
@@ -571,6 +632,9 @@ impl Duel {
     pub(crate) fn hint(&self) -> &'static str {
         if self.down() {
             return "You fell     /     R   Restart";
+        }
+        if self.truce.is_some() {
+            return "";
         }
         match self.fighters[1].response.state {
             // Afterwards he may go wherever he likes.
