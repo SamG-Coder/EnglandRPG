@@ -50,6 +50,9 @@ pub(super) struct Changes {
     pub parts: Vec<usize>,
 }
 
+/// From, to and size in bytes.
+pub(super) type Region = (u64, u64, u64);
+
 impl Staging<'_> {
     pub fn place<T: Pod>(&mut self, data: &[T], to: &Buffer, offset: u64) -> Result<()> {
         self.scatter_runs(data, &[(0, offset, size_of_val(data) as u64)], to)
@@ -58,7 +61,7 @@ impl Staging<'_> {
     /// One element to each byte offset.
     pub fn scatter<T: Pod>(&mut self, data: &[T], offsets: &[u64], to: &Buffer) -> Result<()> {
         let each = size_of::<T>() as u64;
-        let mut runs: Vec<(u64, u64, u64)> = Vec::new();
+        let mut runs: Vec<Region> = Vec::new();
         for (i, &at) in offsets.iter().enumerate() {
             match runs.last_mut() {
                 Some(run) if run.1 + run.2 == at => run.2 += each,
@@ -68,36 +71,40 @@ impl Staging<'_> {
         self.scatter_runs(data, &runs, to)
     }
 
-    fn scatter_runs<T: Pod>(
+    fn scatter_runs<T: Pod>(&mut self, data: &[T], runs: &[Region], to: &Buffer) -> Result<()> {
+        self.share(data, [(runs, to)])
+    }
+
+    /// One upload for several buffers.
+    pub fn share<T: Pod, const N: usize>(
         &mut self,
         data: &[T],
-        runs: &[(u64, u64, u64)],
-        to: &Buffer,
+        parts: [(&[Region], &Buffer); N],
     ) -> Result<()> {
         if data.is_empty() {
             return Ok(());
         }
-        ensure!(
-            runs.iter().all(|r| r.1 + r.2 <= to.size),
-            "write outside the spare range"
-        );
         let size = size_of_val(data) as u64;
         let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
         src.write(data)?;
-        let regions: Vec<_> = runs
-            .iter()
-            .map(|&(from, at, size)| {
+        for (runs, to) in parts.into_iter().filter(|p| !p.0.is_empty()) {
+            ensure!(
+                runs.iter().all(|r| r.1 + r.2 <= to.size),
+                "write outside the spare range"
+            );
+            let region = |&(from, at, size): &Region| {
                 vk::BufferCopy::default()
                     .src_offset(from)
                     .dst_offset(at)
                     .size(size)
-            })
-            .collect();
-        unsafe {
-            self.g
-                .dev
-                .cmd_copy_buffer(self.cmd, src.raw, to.raw, &regions)
-        };
+            };
+            let regions: Vec<_> = runs.iter().map(region).collect();
+            unsafe {
+                self.g
+                    .dev
+                    .cmd_copy_buffer(self.cmd, src.raw, to.raw, &regions)
+            };
+        }
         self.uploads.push(src);
         Ok(())
     }

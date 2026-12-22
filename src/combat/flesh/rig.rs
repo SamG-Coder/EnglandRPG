@@ -239,18 +239,6 @@ impl Rig {
         })
     }
 
-    /// Whether a point of the man himself followed a joint that is gone.
-    pub fn touched(&self, p: Vec3, region: Region) -> bool {
-        let w = weights(p, &self.walk, region, None);
-        let [a, b] = w.weight;
-        let share = [a, b, 65535 - a.saturating_add(b)];
-        let rows = &self.pieces[0];
-        let pairs = w.joint.into_iter().zip(share);
-        pairs
-            .into_iter()
-            .any(|(j, w)| w > 0 && rows[usize::from(j)] != j)
-    }
-
     /// Let a bone bend. None when it is broken already.
     pub fn snap(&mut self, bend: Bend) -> Option<u8> {
         if self.breaks.iter().any(|b| b.bend.joint == bend.joint) {
@@ -319,6 +307,30 @@ impl Rig {
         }
         Weights::gather(&parts)
     }
+
+    /// Whether other rows move a point than those that did in a piece of `was`.
+    /// Most of a severed head goes on with the joint that it always had.
+    pub fn moves(
+        &self,
+        was: &Self,
+        p: Vec3,
+        region: Region,
+        [from, to]: [u8; 2],
+        hold: Hold,
+    ) -> bool {
+        shares(was.bind(p, region, from, hold)) != shares(self.bind(p, region, to, hold))
+    }
+}
+
+/// The rows that really move a point, in a fixed order.
+pub(super) fn shares(w: Weights) -> [(u8, u16); 3] {
+    let [a, b] = w.weight;
+    let mut shares = [(0, a), (1, b), (2, 65535 - a - b)].map(|(i, share)| match share {
+        0 => (0, 0),
+        _ => (w.joint[i], share),
+    });
+    shares.sort_unstable();
+    shares
 }
 
 /// The joints that skin just past a cut through `j` may also follow.
@@ -352,9 +364,8 @@ mod tests {
     }
 
     fn rows(w: Weights) -> Vec<u8> {
-        let [a, b] = w.weight;
-        let used = w.joint.into_iter().zip([a, b, 65535 - a - b]);
-        used.filter(|p| p.1 > 0).map(|p| p.0).collect()
+        let used = shares(w).into_iter().filter(|p| p.1 > 0);
+        used.map(|p| p.0).collect()
     }
 
     #[test]

@@ -13,7 +13,7 @@ mod tests;
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Stiff};
+pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff};
 use std::rc::Rc;
 
 fn shader() -> &'static [u8] {

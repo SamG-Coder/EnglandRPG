@@ -4,10 +4,10 @@ use super::{
     field::Hair,
     nets::spread,
     patch::{Face, Map, NEW, Node, Patch},
-    rig::{Hold, Rig},
+    rig::{Hold, Rig, shares},
 };
 use crate::{
-    accel::{Binding, Edit, Follow, Stiff},
+    accel::{Binding, Edit, Follow, Runs, Stiff},
     nvidia::layers::Layer,
     people::{
         Region, Spare, Walk,
@@ -148,7 +148,9 @@ impl Room {
 pub(super) struct Work<'a> {
     pub edit: Edit,
     pub room: &'a mut Room,
+    /// What moves his points now, and what moved them before this change.
     pub rig: &'a Rig,
+    pub was: &'a Rig,
     /// For loose cloth: the joint whose last pose it keeps, and its new row.
     pub stiff: Option<Stiff>,
     /// Places that this change leaves empty. The next one may fill them.
@@ -558,22 +560,30 @@ impl Sheet {
     ) -> Result<()> {
         let sewn = self.sewn();
         let new = work.room.spare.vertices.start + work.edit.first;
+        // Whether each point goes, and whether anything else moves it now.
         let mut fate = vec![(false, false); self.vertices.len()];
         spread(&mut fate, 0, &|i| {
-            let fresh = (i >= self.own[0]) && self.added[i - self.own[0]].id >= new;
-            if fresh || self.piece(i as u32) != 0 || !near(self.rest(i as u32)) {
+            let added = i.checked_sub(self.own[0]).map(|k| &self.added[k]);
+            let (p, i) = (self.rest(i as u32), i as u32);
+            if added.is_some_and(|a| a.id >= new) || self.piece(i) != 0 || !near(p) {
                 return (false, false);
             }
-            let away = lost(self, i as u32);
-            let touched = !sewn && work.rig.touched(self.rest(i as u32), self.region);
-            (away, away || touched)
+            let away = lost(self, i);
+            let hold = added.map_or(Hold::Soft, |a| a.hold);
+            let to = if away { piece } else { 0 };
+            let moves = || work.rig.moves(work.was, p, self.region, [0, to], hold);
+            (away, if sewn { away } else { moves() })
         });
-        for (i, &(away, _)) in fate.iter().enumerate() {
-            if away {
-                match i.checked_sub(self.own[0]) {
-                    Some(k) => self.added[k].piece = piece,
-                    None => self.pieces[i] = piece,
-                }
+        let these = |wanted: &dyn Fn(&(bool, bool)) -> bool| -> Vec<u32> {
+            let all = (0..fate.len() as u32).zip(&fate);
+            all.filter(|f| wanted(f.1)).map(|f| f.0).collect()
+        };
+        let gone = these(&|f| f.0);
+        let moved = these(&|f| f.1);
+        for &i in &gone {
+            match (i as usize).checked_sub(self.own[0]) {
+                Some(k) => self.added[k].piece = piece,
+                None => self.pieces[i as usize] = piece,
             }
         }
         // Where the cut runs out, the seam of a sleeve gives way.
@@ -581,44 +591,44 @@ impl Sheet {
         for i in self.torn(piece) {
             self.hide(i, slot, work);
         }
-        let moved: Vec<u32> = (0..fate.len() as u32)
-            .filter(|&i| fate[i as usize].1)
-            .collect();
-        self.strayed
-            .extend(moved.iter().filter(|&&i| (i as usize) < self.own[0]));
         if sewn {
-            let points = moved.iter().map(|&i| {
+            self.stray(&gone);
+            let points = gone.iter().map(|&i| {
                 let node = self.node(i);
-                (
-                    self.scene_id(i),
-                    self.binding(&node, work.rig),
-                    self.shared(node.tie),
-                )
+                let sewn = (self.binding(&node, work.rig), self.shared(node.tie));
+                (self.scene_id(i), sewn)
             });
-            if let (false, Some(stiff)) = (moved.is_empty(), work.stiff) {
-                work.edit.stiff.push((stiff, points.collect()));
+            if let (false, Some(stiff)) = (gone.is_empty(), work.stiff) {
+                let mut runs = Runs::default();
+                runs.extend(points);
+                work.edit.stiff.push((stiff, runs));
             }
             return Ok(());
         }
         self.follow_joints(&moved, work);
         if self.pattern.is_some() {
-            let freed = moved.iter().filter(|&&i| fate[i as usize].0);
-            work.edit
-                .retied
-                .extend(freed.map(|&i| (self.scene_id(i), None)));
+            self.stray(&gone);
+            let freed = gone.iter().map(|&i| (self.scene_id(i), None));
+            work.edit.retied.extend(freed);
         }
         Ok(())
     }
 
-    fn follow_joints(&self, moved: &[u32], work: &mut Work<'_>) {
-        let first = work.edit.rebound.len();
-        let blank = (0, Binding::default());
-        work.edit.rebound.resize(first + moved.len(), blank);
-        let rig = work.rig;
-        spread(&mut work.edit.rebound[first..], 0, &|k| {
-            let i = moved[k];
-            (self.scene_id(i), self.binding(&self.node(i), rig))
+    /// Note which of his own points something else moves from now on.
+    fn stray(&mut self, points: &[u32]) {
+        let own = self.originals();
+        self.strayed
+            .extend(points.iter().copied().filter(|&i| i < own));
+    }
+
+    fn follow_joints(&mut self, moved: &[u32], work: &mut Work<'_>) {
+        self.stray(moved);
+        let mut bindings = vec![Binding::default(); moved.len()];
+        spread(&mut bindings, 0, &|k| {
+            self.binding(&self.node(moved[k]), work.rig)
         });
+        let ids = moved.iter().map(|&i| self.scene_id(i));
+        work.edit.rebound.extend(ids.zip(bindings));
     }
 
     /// Follow the joints anew near a broken bone.
@@ -628,13 +638,15 @@ impl Sheet {
         }
         let mut wanted = vec![false; self.vertices.len()];
         spread(&mut wanted, 0, &|i| {
-            self.piece(i as u32) == 0 && near(self.rest(i as u32))
+            let added = i.checked_sub(self.own[0]).map(|k| &self.added[k]);
+            let hold = added.map_or(Hold::Soft, |a| a.hold);
+            let (p, i) = (self.rest(i as u32), i as u32);
+            let moves = || work.rig.moves(work.was, p, self.region, [0; 2], hold);
+            self.piece(i) == 0 && near(p) && moves()
         });
         let moved: Vec<u32> = (0..wanted.len() as u32)
             .filter(|&i| wanted[i as usize])
             .collect();
-        self.strayed
-            .extend(moved.iter().filter(|&&i| (i as usize) < self.own[0]));
         self.follow_joints(&moved, work);
     }
 
@@ -645,20 +657,63 @@ impl Sheet {
                 .push((self.part, i, ids.map(|k| k + self.first)));
         }
         let rig = Rig::new(walk.clone());
-        for &i in &self.strayed {
+        let mut strayed = self.strayed.clone();
+        strayed.sort_unstable();
+        strayed.dedup();
+        let back = strayed.iter().map(|&i| {
             let mut node = self.node(i);
             node.piece = 0;
-            let id = self.first + i;
-            edit.rebound.push((id, self.binding(&node, &rig)));
-            if self.pattern.is_some() {
-                edit.retied.push((id, Some(self.shared(node.tie))));
-            }
+            (self.first + i, self.binding(&node, &rig))
+        });
+        edit.rebound.extend(back);
+        if self.pattern.is_some() {
+            let tie = |&i: &u32| (self.first + i, Some(self.shared(self.tie(i))));
+            edit.retied.extend(strayed.iter().map(tie));
         }
     }
 
     /// How much of a point belongs to a sleeve, for cut and sewn garments.
     pub fn sleeve(&self, i: u32) -> Option<f32> {
         self.pattern.as_ref()?.sleeve(self.tie(i))
+    }
+
+    /// Points that the renderer moves in another way than `rig` does.
+    #[cfg(test)]
+    pub fn astray(&self, rig: &Rig, held: &Held) -> Vec<Astray> {
+        let plain = Rig::new(rig.walk.clone());
+        let mut wrong = vec![None; self.vertices.len()];
+        spread(&mut wrong, 0, &|i| {
+            let mut node = self.node(i as u32);
+            let stiff = node.piece != 0 && self.sewn();
+            let now = (!stiff).then(|| self.binding(&node, rig));
+            let held = held.get(&self.scene_id(i as u32)).copied();
+            node.piece = 0;
+            let held = held.unwrap_or_else(|| Some(self.binding(&node, &plain)));
+            (!alike(held, now)).then_some((node.rest, held, now))
+        });
+        wrong.into_iter().flatten().collect()
+    }
+}
+
+/// What moves each point that a wound has changed. None for cloth that lies
+/// still around a loose limb.
+#[cfg(test)]
+pub(super) type Held = std::collections::HashMap<u32, Option<Binding>>;
+
+/// Where a point is, what moves it, and what should.
+#[cfg(test)]
+pub(super) type Astray = (Vec3, Option<Binding>, Option<Binding>);
+
+#[cfg(test)]
+pub(super) fn told(b: &Option<Binding>) -> String {
+    b.map_or("still".into(), |b| b.told(shares))
+}
+
+#[cfg(test)]
+fn alike(a: Option<Binding>, b: Option<Binding>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => a.alike(&b, shares),
+        (a, b) => a.is_none() && b.is_none(),
     }
 }
 
@@ -675,7 +730,7 @@ pub(super) struct Fur {
 }
 
 /// What has become of one hair.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Fate {
     shift: Vec3,
     piece: u8,
@@ -796,16 +851,17 @@ impl Fur {
         });
         let wanted = fates.into_iter().enumerate();
         let wanted = wanted.filter_map(|(i, fate)| fate.map(|fate| (i, fate)));
-        self.bind(hairs, wanted.collect(), blade, work.rig, &mut work.edit)
+        let rigs = [work.was, work.rig];
+        self.bind(hairs, wanted.collect(), blade, rigs, &mut work.edit)
     }
 
-    /// The hairs come in the order of the file.
+    /// Give hairs a new fate. They come in the order of the file.
     fn bind(
         &mut self,
         hairs: &[Hair],
         mut wanted: Vec<(usize, Fate)>,
         blade: impl Fn(Vec3) -> Option<f32> + Sync,
-        rig: &Rig,
+        [was, rig]: [&Rig; 2],
         edit: &mut Edit,
     ) -> Result<()> {
         let first = |w: &(usize, Fate)| hairs[w.0].first;
@@ -832,35 +888,78 @@ impl Fur {
                 let from = (hair.first - start) as usize;
                 &vertices[from..from + usize::from(hair.count)]
             };
+            let mut points = vec![];
             for (i, fate) in &mut wanted[at..to] {
                 fate.left = fate.left.min(crossing(own(*i), &blade));
-                self.moved.insert(*i as u32, *fate);
+                let old = self.moved.get(&(*i as u32)).copied().unwrap_or(WHOLE);
+                if *fate != old {
+                    self.moved.insert(*i as u32, *fate);
+                }
+                points.extend((0..own(*i).len()).map(|k| (*i, k, [old, *fate])));
             }
-            let points: Vec<(usize, usize, Fate)> = wanted[at..to]
-                .iter()
-                .flat_map(|&(i, fate)| (0..own(i).len()).map(move |k| (i, k, fate)))
-                .collect();
-            let base = edit.rebound.len();
-            edit.rebound
-                .resize(base + points.len(), (0, Binding::default()));
-            spread(&mut edit.rebound[base..], 0, &|n| {
-                let (i, k, fate) = points[n];
+            let mut bindings = vec![(false, Binding::default()); points.len()];
+            spread(&mut bindings, 0, &|n| {
+                let (i, k, [old, fate]) = points[n];
                 let hair = own(i);
                 let p = fate.point(hair, k);
                 let w = rig.bind(p, self.region, fate.piece, Hold::Soft);
+                let before = || was.bind(p, self.region, old.piece, Hold::Soft);
+                let stays = Fate { piece: 0, ..old } == Fate { piece: 0, ..fate }
+                    && shares(before()) == shares(w);
                 let normal = hair[k].normal.truncate();
-                let id = self.first + self.place[i] + k as u32;
-                (id, Binding::skin(p + fate.shift, normal, w))
+                (!stays, Binding::skin(p + fate.shift, normal, w))
             });
+            let id = |n: usize| self.first + self.place[points[n].0] + points[n].1 as u32;
+            let mut last = None;
+            for n in (0..points.len()).filter(|&n| bindings[n].0) {
+                self.moved.insert(points[n].0 as u32, points[n].2[1]);
+                // One longer stretch reaches the card sooner than two.
+                let near = |&m: &usize| n - m < 64 && (id(n) - id(m)) as usize == n - m;
+                let from = last.filter(near).map_or(n, |m| m + 1);
+                let these = (from..=n).map(|k| (id(k), bindings[k].1));
+                edit.rebound.extend(these);
+                last = Some(n);
+            }
             at = to;
         }
         Ok(())
     }
 
-    pub fn restore(&mut self, hairs: &[Hair], walk: &Arc<Walk>, edit: &mut Edit) -> Result<()> {
+    pub fn restore(&mut self, hairs: &[Hair], was: &Rig, edit: &mut Edit) -> Result<()> {
         let mut all: Vec<_> = self.moved.keys().map(|&i| (i as usize, WHOLE)).collect();
         all.sort_unstable_by_key(|w| w.0);
-        self.bind(hairs, all, |_| None, &Rig::new(walk.clone()), edit)
+        let rig = Rig::new(was.walk.clone());
+        self.bind(hairs, all, |_| None, [was, &rig], edit)
+    }
+
+    /// Hairs that the renderer moves in another way than `rig` does.
+    #[cfg(test)]
+    pub fn astray(&mut self, hairs: &[Hair], rig: &Rig, held: &Held) -> Result<Vec<Astray>> {
+        let plain = Rig::new(rig.walk.clone());
+        let (start, last) = (hairs[0].first, hairs[hairs.len() - 1]);
+        let count = last.first + u32::from(last.count) - start;
+        let from = start as usize * size_of::<Vertex>();
+        let vertices: Vec<Vertex> = read(&mut self.file, from, count as usize)?;
+        let mut wrong = vec![None; hairs.len()];
+        spread(&mut wrong, 0, &|i| {
+            if self.place[i] == NEW {
+                return None;
+            }
+            let hair = &vertices[(hairs[i].first - start) as usize..][..hairs[i].count.into()];
+            let fate = self.moved.get(&(i as u32)).copied().unwrap_or(WHOLE);
+            let bind = |rig: &Rig, fate: Fate, k: usize| {
+                let p = fate.point(hair, k);
+                let w = rig.bind(p, self.region, fate.piece, Hold::Soft);
+                Some(Binding::skin(p + fate.shift, hair[k].normal.truncate(), w))
+            };
+            (0..hair.len()).find_map(|k| {
+                let held = held.get(&(self.first + self.place[i] + k as u32));
+                let held = held.copied().unwrap_or_else(|| bind(&plain, WHOLE, k));
+                let now = bind(rig, fate, k);
+                (!alike(held, now)).then_some((hairs[i].root(), held, now))
+            })
+        });
+        Ok(wrong.into_iter().flatten().collect())
     }
 }
 

@@ -18,7 +18,9 @@ use crate::{
     scene::{Scene, Vertex},
 };
 use anyhow::{Context, Result, ensure};
-pub(crate) use articulate::{AROUND, Arm, Binding, EXTRA, Edit, Follow, Girth, Opened, Stiff};
+pub(crate) use articulate::{
+    AROUND, Arm, Binding, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff,
+};
 use ash::vk::{
     self, AccelerationStructureTypeKHR as Level, AccessFlags as Access,
     BuildAccelerationStructureFlagsKHR as Flags, BuildAccelerationStructureModeKHR as Mode,

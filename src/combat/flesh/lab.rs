@@ -100,7 +100,7 @@ fn alone(manifest: &Path) -> Result<Source> {
             vertices,
             faces,
             part: origins.len(),
-            first: 0,
+            first: origins.iter().map(|o: &Origin| o.stored as u32).sum(),
             probe: [points[0].position, points[vertices - 1].position],
             bounds: Origin::bounds(&points),
             map: -1.,
@@ -273,12 +273,33 @@ fn torn(body: &Body) -> usize {
     sheets.map(bad).sum()
 }
 
-/// The spare faces as the renderer holds them after every edit so far.
+/// The spare faces, and what moves the points of the man, as the renderer
+/// holds them after every edit so far.
 #[derive(Default)]
-struct Drawn(std::collections::HashMap<(usize, u32), [u32; 3]>);
+struct Drawn(
+    std::collections::HashMap<(usize, u32), [u32; 3]>,
+    shell::Held,
+);
 
 impl Drawn {
     fn take(&mut self, edit: &Edit, spare: &Spare) {
+        let mut id = spare.vertices.start + edit.first;
+        let mut new = edit.bindings.iter();
+        for &(count, follow) in &edit.runs {
+            let stiff = matches!(follow, crate::accel::Follow::Stiff(_));
+            for binding in new.by_ref().take(count as usize) {
+                self.1.insert(id, (!stiff).then_some(*binding));
+                id += 1;
+            }
+        }
+        let mut bindings = edit.rebound.items.iter();
+        for &(first, count) in &edit.rebound.spans {
+            let these = (first..first + count).zip(bindings.by_ref().map(|b| Some(*b)));
+            self.1.extend(these);
+        }
+        for (first, count) in edit.stiff.iter().flat_map(|s| &s.1.spans) {
+            self.1.extend((*first..first + count).map(|id| (id, None)));
+        }
         let mut placed = std::collections::HashSet::new();
         for (part, first, faces) in &edit.faces {
             for (place, ids) in (*first..).zip(faces) {
@@ -291,6 +312,26 @@ impl Drawn {
             assert!(ids[0] == ids[1], "a face moved to another place");
             self.0.remove(&(*part, *place));
         }
+    }
+
+    /// What it moves in another way than it should, by surface.
+    fn astray(&self, body: &mut Body) -> Result<Vec<String>> {
+        let mut found = vec![];
+        let mut note = |name: &str, wrong: Vec<shell::Astray>| {
+            if let Some((p, held, now)) = wrong.first() {
+                let (n, held, now) = (wrong.len(), shell::told(held), shell::told(now));
+                found.push(format!("{n} of {name}, at {p:.4} {held} and not {now}"));
+            }
+        };
+        note(
+            "hair",
+            body.fur.astray(&body.field.hairs, &body.rig, &self.1)?,
+        );
+        let cloth = body.cloth.iter().flatten();
+        for sheet in [&body.skin, &body.flesh].into_iter().chain(cloth) {
+            note(sheet.layer.name(), sheet.astray(&body.rig, &self.1));
+        }
+        Ok(found)
     }
 
     /// Whether it shows exactly the faces that this man should have.
@@ -378,6 +419,7 @@ fn flesh_storm() -> Result<()> {
                 "the renderer shows other faces"
             );
             let torn = torn(&body);
+            let astray = drawn.astray(&mut body)?;
             let mass = done.as_ref().ok().and_then(|d| d.cast.as_ref());
             let whole = |c: &Cast| c.weight.iter().map(|w| w.0.mass).sum::<f32>();
             let mass = mass.map_or(String::new(), |c| format!("{:.2} kg", whole(c)));
@@ -388,9 +430,12 @@ fn flesh_storm() -> Result<()> {
             );
             let refused = ["already", "again", "full", "many"];
             let fine = done.is_ok() || refused.iter().any(|w| state.contains(w));
-            if !fine || torn > 0 {
+            if !fine || torn > 0 || !astray.is_empty() {
                 failed += 1;
                 println!("   FAILED: {torn} torn faces, along {along:.3} inward {inward:.3}");
+                for wrong in &astray {
+                    println!("   astray: {wrong}");
+                }
                 if torn > 0 {
                     break;
                 }
@@ -451,9 +496,7 @@ fn flesh_lab() -> Result<()> {
             edit.iter()
                 .flat_map(|e| e.faces.iter().map(|f| f.2.len()))
                 .collect::<Vec<_>>(),
-            edit.iter()
-                .map(|e| e.rebound.len() + e.stiff.iter().map(|s| s.1.len()).sum::<usize>())
-                .sum::<usize>(),
+            edit.iter().map(Edit::moved).sum::<usize>(),
         );
         bends.extend(done.bend.map(|b| (b.1, b.2)));
         if let Some(cast) = done.cast.take() {

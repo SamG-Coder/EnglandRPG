@@ -117,9 +117,10 @@ impl Sever {
     }
 
     /// Where points may have followed a joint past the plane. Quick to tell.
+    /// A thigh listens to its shin from far above the knee.
     pub fn near(&self, p: Vec3) -> bool {
         let side = self.chain.side();
-        self.height(p) > -0.20 && (side == 0. || p.x * side > -0.03)
+        self.height(p) > -0.34 && (side == 0. || p.x * side > -0.03)
     }
 
     /// How far the skin's edge draws back at a point of the plane.

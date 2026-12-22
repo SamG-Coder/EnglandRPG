@@ -4,7 +4,7 @@
 //! structure's own copy of the indices, so every other reader is unaffected.
 use super::{Binding, Dispatch, Skinner, shader};
 use crate::{
-    accel::{Staging, deform::History, kernel::Kernel},
+    accel::{Staging, deform::History, kernel::Kernel, opened::Region},
     gpu::{Buffer, Queue, Usage},
     people::{
         Rigid, Spare, Weights,
@@ -16,7 +16,10 @@ use anyhow::{Context, Result, ensure};
 use ash::vk;
 use bytemuck::Zeroable;
 use glam::{Quat, Vec2, Vec3, Vec4};
-use std::sync::{Arc, Mutex};
+use std::{
+    borrow::Cow,
+    sync::{Arc, Mutex},
+};
 
 /// Extra joints of one wearer, after the ones he was born with. A loose limb,
 /// the far side of a broken bone and the cloth of a loose sleeve follow their
@@ -57,8 +60,36 @@ pub(crate) struct Stiff {
     pub row: u8,
 }
 
-/// An existing point of sewn cloth, its binding and its place in the weave.
-pub(crate) type Sewn = (u32, Binding, Attachment);
+/// The binding of a point of sewn cloth and its place in the weave.
+pub(crate) type Sewn = (Binding, Attachment);
+
+/// What some existing points get, in stretches of IDs that follow each other.
+pub(crate) struct Runs<T> {
+    /// First ID and length of each stretch.
+    pub spans: Vec<(u32, u32)>,
+    pub items: Vec<T>,
+}
+
+impl<T> Default for Runs<T> {
+    fn default() -> Self {
+        Self {
+            spans: vec![],
+            items: vec![],
+        }
+    }
+}
+
+impl<T> Extend<(u32, T)> for Runs<T> {
+    fn extend<I: IntoIterator<Item = (u32, T)>>(&mut self, points: I) {
+        for (id, item) in points {
+            match self.spans.last_mut() {
+                Some(span) if span.0 + span.1 == id => span.1 += 1,
+                _ => self.spans.push((id, 1)),
+            }
+            self.items.push(item);
+        }
+    }
+}
 
 /// One change to one man, complete in itself and applied in order.
 #[derive(Default)]
@@ -78,15 +109,23 @@ pub(crate) struct Edit {
     /// Faces to hide or restore, by part and by face within the part.
     pub replaced: Vec<(usize, u32, [u32; 3])>,
     /// Existing vertices that now follow other joints.
-    pub rebound: Vec<(u32, Binding)>,
+    pub rebound: Runs<Binding>,
     /// Existing points of cloth that join the weave again, or leave it.
-    pub retied: Vec<(u32, Option<Attachment>)>,
+    pub retied: Runs<Option<Attachment>>,
     /// Bones that broke under his clothes.
     pub bends: Vec<Bend>,
     /// Existing points of sewn cloth that now follow a limb instead.
-    pub stiff: Vec<(Stiff, Vec<Sewn>)>,
+    pub stiff: Vec<(Stiff, Runs<Sewn>)>,
     /// The arm that all this loose cloth sinks onto.
     pub arm: Option<Arm>,
+}
+
+impl Edit {
+    /// How many existing points something else moves from now on.
+    pub fn moved(&self) -> usize {
+        let sewn = self.stiff.iter().map(|s| s.1.items.len());
+        self.rebound.items.len() + sewn.sum::<usize>()
+    }
 }
 
 /// Shared with the renderer. An edit leaves the queue once it is recorded,
@@ -117,6 +156,43 @@ pub(super) struct Extra {
 
 fn bytes<T>(count: u32) -> u64 {
     u64::from(count) * size_of::<T>() as u64
+}
+
+/// Where the new values of some existing points go: with those of the man
+/// himself, then with those of the points that earlier wounds added. `first`
+/// tells where the values of one of his surfaces begin.
+fn copies<T>(
+    spans: &[(u32, u32)],
+    parts: &[Dispatch],
+    prefix: u32,
+    spare: &Spare,
+    first: impl Fn(&Dispatch) -> u32,
+) -> Result<[Vec<Region>; 2]> {
+    let mut to = [vec![], vec![]];
+    let mut from = 0;
+    for &(mut id, mut left) in spans {
+        while left != 0 {
+            let (whose, at, count) = match id.checked_sub(spare.vertices.start) {
+                Some(at) => (1, at, left),
+                None => {
+                    let id = id - prefix;
+                    let part = parts
+                        .iter()
+                        .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
+                        .context("a moved point outside of every surface")?;
+                    let at = id - part.vertex;
+                    // The next surface may keep its values elsewhere.
+                    let count = left.min(part.count - at);
+                    (0, first(part).saturating_add(at), count)
+                }
+            };
+            to[whose].push((bytes::<T>(from), bytes::<T>(at), bytes::<T>(count)));
+            from += count;
+            id += count;
+            left -= count;
+        }
+    }
+    Ok(to)
 }
 
 impl Extra {
@@ -190,13 +266,13 @@ impl Skinner {
         if count != 0 {
             let vertex = spare.vertices.start + edit.first;
             stage.place(&edit.vertices, vertices, bytes::<Vertex>(vertex - prefix))?;
-            let mut bindings = edit.bindings.clone();
+            let mut bindings = Cow::Borrowed(&edit.bindings);
             let mut start = 0;
             for &(count, follow) in &edit.runs {
                 let end = start + count as usize;
                 if let Follow::Stiff(stiff) = follow {
-                    let points = bindings[start..end].iter_mut().zip(&edit.ties[start..end]);
-                    for (binding, tie) in points {
+                    let points = &mut bindings.to_mut()[start..end];
+                    for (binding, tie) in points.iter_mut().zip(&edit.ties[start..end]) {
                         let fixed = self.shape.stiffen(stiff, binding, tie, self.cloth.state());
                         *binding = loosen(fixed);
                     }
@@ -224,55 +300,31 @@ impl Skinner {
                 at += count;
             }
         }
-        // Points of the man himself, then points that earlier wounds added.
-        let mut moved = [(vec![], vec![]), (vec![], vec![])];
-        let mut tied = [(vec![], vec![]), (vec![], vec![])];
         let still = Attachment {
             corner: [self.cloth.len() as u16; 4],
             uv: [0; 2],
         };
-        let seat = |id: u32| -> Result<(usize, u32, u32)> {
-            if let Some(at) = id.checked_sub(spare.vertices.start) {
-                return Ok((1, at, at));
-            }
-            let id = id - prefix;
-            let part = self
-                .parts
-                .iter()
-                .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
-                .context("a moved point outside of every surface")?;
-            let at = id - part.vertex;
-            Ok((0, part.bind + at, part.cloth.saturating_add(at)))
+        let mut rebind = |spans: &[(u32, u32)], values: &[Binding]| {
+            let [own, new] = copies::<Binding>(spans, &self.parts, prefix, spare, |p| p.bind)?;
+            stage.share(values, [(&own, &self.binding), (&new, &extra.binding)])
         };
-        for &(id, binding) in &edit.rebound {
-            let (whose, at, _) = seat(id)?;
-            moved[whose].0.push(binding);
-            moved[whose].1.push(bytes::<Binding>(at));
-        }
-        for &(id, tie) in &edit.retied {
-            let (whose, _, link) = seat(id)?;
-            tied[whose].0.push(tie.unwrap_or(still));
-            tied[whose].1.push(bytes::<Attachment>(link));
-        }
+        rebind(&edit.rebound.spans, &edit.rebound.items)?;
         for (stiff, points) in &edit.stiff {
-            for (id, binding, tie) in points {
-                let (whose, at, link) = seat(*id)?;
-                let fixed = self.shape.stiffen(*stiff, binding, tie, self.cloth.state());
-                moved[whose].0.push(loosen(fixed));
-                moved[whose].1.push(bytes::<Binding>(at));
-                tied[whose].0.push(still);
-                tied[whose].1.push(bytes::<Attachment>(link));
-            }
+            let fix = |(b, tie): &Sewn| {
+                let fixed = self.shape.stiffen(*stiff, b, tie, self.cloth.state());
+                loosen(fixed)
+            };
+            let fixed: Vec<_> = points.items.iter().map(fix).collect();
+            rebind(&points.spans, &fixed)?;
         }
-        for (whose, (binding, ties)) in [
-            (&self.binding, &self.mapping),
-            (&extra.binding, &extra.ties),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            stage.scatter(&moved[whose].0, &moved[whose].1, binding)?;
-            stage.scatter(&tied[whose].0, &tied[whose].1, ties)?;
+        let mut retie = |spans: &[(u32, u32)], values: &[Attachment]| {
+            let [own, new] = copies::<Attachment>(spans, &self.parts, prefix, spare, |p| p.cloth)?;
+            stage.share(values, [(&own, &self.mapping), (&new, &extra.ties)])
+        };
+        let ties = edit.retied.items.iter().map(|t| t.unwrap_or(still));
+        retie(&edit.retied.spans, &ties.collect::<Vec<_>>())?;
+        for (_, points) in &edit.stiff {
+            retie(&points.spans, &vec![still; points.items.len()])?;
         }
         Ok(())
     }
@@ -488,6 +540,33 @@ impl Binding {
         let share = [a, b, u16::MAX - a - b].map(|w| f32::from(w) / 65535.);
         let rows = self.joint.into_iter().zip(share);
         rows.fold(self.rest, |p, (row, w)| p + shift(row) * w)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn told<T: std::fmt::Debug>(&self, rows: impl Fn(Weights) -> T) -> String {
+        let Self { joint, weight, .. } = *self;
+        let rows = rows(Weights { joint, weight });
+        format!("{:.5} with {rows:?} {}", self.rest, joint[3])
+    }
+
+    /// Whether the same things move two points. `rows` names those of weights.
+    #[cfg(test)]
+    pub(crate) fn alike<T: PartialEq>(&self, b: &Self, rows: impl Fn(Weights) -> T) -> bool {
+        let rows = |b: &Self| {
+            rows(Weights {
+                joint: b.joint,
+                weight: b.weight,
+            })
+        };
+        let cell = self.joint[3] != 0;
+        self.rest == b.rest
+            && self.normal == b.normal
+            && self.joint[3] == b.joint[3]
+            && if cell {
+                self.weight == b.weight
+            } else {
+                rows(self) == rows(b)
+            }
     }
 
     /// A point that follows its own cell of sewn cloth. `bind` is where it

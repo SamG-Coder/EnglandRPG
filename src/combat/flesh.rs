@@ -837,7 +837,7 @@ impl Body {
         for sheet in self.cloth.iter().flatten() {
             sheet.restore(walk, &mut edit);
         }
-        self.fur.restore(&self.field.hairs, walk, &mut edit)?;
+        self.fur.restore(&self.field.hairs, &self.rig, &mut edit)?;
         Ok(edit)
     }
 
@@ -856,7 +856,7 @@ impl Body {
             edit.vertices.len(),
             faces(true),
             faces(false),
-            edit.rebound.len() + edit.stiff.iter().map(|s| s.1.len()).sum::<usize>(),
+            edit.moved(),
             clock.elapsed().as_secs_f64() * 1e3
         );
     }
@@ -951,6 +951,7 @@ impl Body {
             },
             room: &mut self.room,
             rig: &self.rig,
+            was: &self.rig,
             stiff: None,
             idle: vec![],
         };
@@ -1009,7 +1010,10 @@ impl Body {
         let mut over = 0.;
         let mut parted = vec![];
         for (i, from) in self.source.cloth.iter().enumerate() {
-            let Some(sheet) = self.cloth[i].as_ref().filter(|_| past(from, sever)) else {
+            let Some(sheet) = self.cloth[i]
+                .as_ref()
+                .filter(|_| past(from, sever.chain, sever.origin))
+            else {
                 continue;
             };
             let thread = thread(from.layer);
@@ -1080,7 +1084,7 @@ impl Body {
             sever.centre(middle);
         }
         sever.coarse = self.room.coarse();
-        self.fetch(|from| past(from, &sever))?;
+        self.fetch(|from| past(from, sever.chain, sever.origin))?;
         Ok(sever)
     }
 
@@ -1167,6 +1171,7 @@ impl Body {
         let like = self.rig.bone(bone, sever.origin);
         let (arm, sleeve) = self.sleeve(&sever, bone, like).unzip();
         let away = |p: Vec3| sever.height(p) > 0.;
+        let was = self.rig.clone();
         let rig::Detached {
             piece,
             rows,
@@ -1205,6 +1210,7 @@ impl Body {
             },
             room: &mut self.room,
             rig: &self.rig,
+            was: &was,
             stiff: Some(Stiff { like, row: main.0 }),
             idle: vec![],
         };
@@ -1231,17 +1237,16 @@ impl Body {
             let sheet = self.cloth[*i].as_mut().unwrap();
             sheet.detach(piece, |_| true, lost, &mut work)?;
         }
-        let rig = &self.rig;
+        let own = |p: Vec3| sever.owns(p, &walk);
         let follow = |root: Vec3, from: u8| {
-            let h = sever.height(root);
-            if from != 0 || h < -0.20 || !sever.owns(root, &walk) {
-                return None;
-            }
-            let to = if h > 0. { piece } else { 0 };
-            let moves = h > -sever::REACH || rig.touched(root, Region::Body);
-            moves.then(|| (sever.hair(root), to))
+            // Hairs beside the armpit listen to the arm a little as well.
+            (from == 0 && near(root)).then(|| match own(root) {
+                true if sever.height(root) > 0. => (sever.hair(root), piece),
+                true => (sever.hair(root), 0),
+                false => (Vec3::ZERO, 0),
+            })
         };
-        let blade = |p: Vec3| Some(sever.height(p));
+        let blade = |p: Vec3| own(p).then(|| sever.height(p));
         self.fur
             .follow(&self.field.hairs, follow, blade, &mut work)?;
         let edit = work.done();
@@ -1339,17 +1344,16 @@ impl Body {
         if tear.is_none() {
             bend.slip = ends::slip(axis, turn, false);
         }
-        self.fetch(|from| from.region == Region::Lower && from.covers(point))?;
+        // The boot below a broken shin goes along with the foot.
+        let bends = |from: &Origin| from.region == Region::Lower && past(from, chain, point);
+        self.fetch(bends)?;
+        let was = self.rig.clone();
         let row = self
             .rig
             .snap(bend.clone())
             .context("this bone cannot break again")?;
         self.midway = true;
-        let near = |p: Vec3| {
-            bend.share(p) > 0.
-                && chain.holds(p, walk.stature)
-                && Chain::of(shell::carrier(p, &walk)).is_none_or(|c| c == chain)
-        };
+        let near = |p: Vec3| bend.share(p) > 0. && chain.holds(p, walk.stature);
         let mut work = Work {
             edit: Edit {
                 actor: self.man,
@@ -1358,19 +1362,24 @@ impl Body {
             },
             room: &mut self.room,
             rig: &self.rig,
+            was: &was,
             stiff: None,
             idle: vec![],
         };
         self.skin.rebind(near, &mut work);
         self.flesh.rebind(near, &mut work);
-        let follow = |root: Vec3, piece: u8| (piece == 0 && near(root)).then_some((Vec3::ZERO, 0));
+        // A hair may hang into the bend from this far above it, or from the
+        // trunk beside it.
+        let beside = Vec3::X * chain.side() * 0.02;
+        let tips = [Vec3::ZERO, beside].map(|p| [p, p + 0.04 * axis]);
+        let follow = |root: Vec3, piece: u8| {
+            let hangs = tips.iter().flatten().any(|&tip| near(root + tip));
+            (piece == 0 && hangs).then_some((Vec3::ZERO, 0))
+        };
         self.fur
             .follow(&self.field.hairs, follow, |_| None, &mut work)?;
         for (from, slot) in self.source.cloth.iter().zip(&mut self.cloth) {
-            if from.region != Region::Lower || !from.covers(point) {
-                continue;
-            }
-            if let Some(sheet) = slot {
+            if let Some(sheet) = slot.as_mut().filter(|_| bends(from)) {
                 sheet.rebind(near, &mut work);
             }
         }
@@ -1417,13 +1426,13 @@ fn belongs(sheet: &Sheet, id: u32, joint: usize) -> bool {
     }
 }
 
-/// Whether a garment covers a limb where it comes off, or further down the
-/// same leg.
-fn past(from: &Origin, sever: &Sever) -> bool {
+/// Whether a garment covers a limb where it comes off or breaks, or further
+/// down the same leg. The hem of the braies above may listen to the shin too.
+fn past(from: &Origin, chain: Chain, at: Vec3) -> bool {
     let [low, high] = from.bounds;
-    let side = sever.chain.side();
-    let below = low.z < sever.origin.z && (low.x * side).max(high.x * side) > 0.;
-    from.covers(sever.origin) || matches!(sever.chain, Chain::Leg(_)) && below
+    let side = chain.side();
+    let below = low.z < at.z + 0.28 && (low.x * side).max(high.x * side) > 0.;
+    from.covers(at) || matches!(chain, Chain::Leg(_)) && below
 }
 
 /// Whether a point of a garment goes with the limb that it covers. A shirt or
