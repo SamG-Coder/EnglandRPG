@@ -61,9 +61,16 @@ void main(){
     // coordinate used for stains, even when cloth moves off the body.
     float rest=1.;
     if(part.contact!=0u){
-        uvec3 q=uvec3(clamp(round((v.rest+vec3(1.,1.,.05))*500.),0.,1023.));
-        uint code=fitted?v.weight:q.x|(q.y<<10u)|(q.z<<20u);
-        rest=uintBitsToFloat(code+0x00800000u);
+        uint code=v.weight;
+        if(!fitted){
+            // 0.6 mm steps over the box of a standing man, as in rest_word.
+            vec3 last=vec3(1364.,1039.,2997.);
+            uvec3 q=uvec3(clamp(round((v.rest+vec3(.42,.33,.045))*1625.),vec3(0.),last));
+            code=(q.z*1040u+q.y)*1365u+q.x;
+        }
+        // Step over the words that a float may not keep, for either sign.
+        code+=code>=0x7f000000u?0x01800000u:0x00800000u;
+        rest=uintBitsToFloat(code);
     }
     vec3 p=vec3(0.);
     vec3 n=v.normal;

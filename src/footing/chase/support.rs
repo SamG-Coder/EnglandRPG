@@ -5,11 +5,13 @@
 use super::super::Floor;
 use crate::scene::Vertex;
 use glam::{IVec2, Vec2, Vec3};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Default)]
 pub(super) struct Support {
     patches: HashMap<usize, [f32; 9]>,
+    /// Cells whose surface is masonry instead of soil.
+    firm: HashSet<usize>,
     pub(super) rise: f32,
 }
 
@@ -40,7 +42,7 @@ impl Support {
         floor: &Floor,
         vertices: &[Vertex],
         ground: &[&[u32]],
-        caps: &[&[u32]],
+        caps: &[(&[u32], bool)],
     ) -> Self {
         // The walking field stores the original terrain. Preserve extra
         // sub-cell samples only where the source mesh is finer.
@@ -57,9 +59,9 @@ impl Support {
                 }
             }
         }
-        for ids in caps {
+        for (ids, firm) in caps {
             for t in ids.chunks_exact(3) {
-                support.cap(floor, point(t[0]), point(t[1]), point(t[2]));
+                support.cap(floor, point(t[0]), point(t[1]), point(t[2]), *firm);
             }
         }
         support
@@ -80,6 +82,11 @@ impl Support {
         } else {
             triangle(&floor.heights[index..], floor.cols, uv)
         }
+    }
+
+    /// Whether blood or water can sink into the surface at this point.
+    pub(super) fn earthen(&self, floor: &Floor, p: Vec2) -> bool {
+        !self.firm.contains(&floor.cell(p).0)
     }
 
     pub(super) fn ceiling(&self, index: usize, base: f32) -> f32 {
@@ -138,7 +145,7 @@ impl Support {
     /// A low masonry or earthen floor is sometimes above the bare ground.
     /// Only accept upward faces close to grade, so the boot cannot climb
     /// furniture, wall caps or the underside of a stair.
-    pub(super) fn cap(&mut self, floor: &Floor, a: Vec3, b: Vec3, c: Vec3) {
+    pub(super) fn cap(&mut self, floor: &Floor, a: Vec3, b: Vec3, c: Vec3, firm: bool) {
         let n = (b - a).cross(c - a);
         if n.z < 0.0006 || n.z * n.z < 0.5 * n.length_squared() {
             return;
@@ -164,6 +171,9 @@ impl Support {
                     let h = a.z + ((b.z - a.z) * s + (c.z - a.z) * t) / n.z;
                     if (0.0..=0.11).contains(&(h - floor.grade(p))) {
                         self.set(floor, node, h, false);
+                        if firm {
+                            self.firm.insert(floor.cell(p).0);
+                        }
                     }
                 }
             }

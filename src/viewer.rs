@@ -12,6 +12,7 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{Fullscreen, Window, WindowId},
 };
+mod blood_review;
 mod bout;
 mod chase;
 mod combat_review;

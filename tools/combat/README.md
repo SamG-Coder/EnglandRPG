@@ -34,6 +34,7 @@ For a new run, append `--grip 25`, `--thumb 0`, `--wrist 0` or `--traction 0` in
 - Five digit controls drive the visible finger chains. Deep and superficial flexor paths cross [different hinges](https://pmc.ncbi.nlm.nih.gov/articles/PMC4981463/). Gripping changes the [wrist moment](https://pmc.ncbi.nlm.nih.gov/articles/PMC6755327/) and [wrist posture affects available force](https://pmc.ncbi.nlm.nih.gov/articles/PMC6920170/). Sixteen opposed contacts transfer impulses to the rigid sword. Missing thumb opposition, slip or excess rotation can release it. A loose blade may miss, glance off or hit its former holder.
 - Five samples under each boot bound support and available traction. [Extrapolated centre of mass](https://pubmed.ncbi.nlm.nih.gov/17935808/) informs the balance estimate. Gait targets and trunk motion remain controlled. A man who goes down becomes a [chain of solid segments](../../docs/engineering/motion/falling.md) that falls by its cause.
 - The 8 mm rest-space field combines the fitted skin and clothing with internal tissue categories. Its closed surfaces are filled at load, so the body is solid. [A cut](#a-blade-in-a-body) does work on that tissue and [an injury](#what-an-injury-takes) follows from the area it parted. The field is an approximation of the body and the fitted cloth at rest. All of this is a game model. It has no clinical validation.
+- Blood is a reduced fluid model on the fitted surfaces. Skin and steel hold it in cells of 1.25 mm, linen of 3 mm and wool of 3.5 mm, each with its real area. A cut bleeds by the skin, flesh and vessels that the edge went through. Beads cling, run and feed each other. Yarns draw blood along warp and weft until they are full, and garments that touch share it. Hems, fingers and the blade drip. Hair and eyes beside wet skin take on its colour. It stands on boards and stone, sinks into earth and dries from red to brown. Every microlitre is booked from the wound to the place where it lies. It moves in fixed steps on a thread of its own, so its look does not depend on the frame rate. The amounts are tuned by eye and make no medical claim.
 
 ## Repeatable checks
 
@@ -48,6 +49,14 @@ python tools/combat/guides.py $dir $pair[1] $pair[3] --label Showroom
 ~~~
 
 [replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line. `--hz 144` draws the same fight at another rate. `--close outside`, `inside` or `rival` keeps the lens beside a sword hand.
+
+[blood.py](blood.py) cuts either man at a chosen place and saves close pictures while he bleeds, drips and dries. The fight runs at its real rate and stands still while each picture settles, so half a minute of bleeding takes a few seconds.
+
+~~~powershell
+python tools/combat/blood.py out/EnglandRPG.exe out/combat/blood-01 --scene wool --village
+~~~
+
+`--scene` selects `linen`, `wool`, `face`, `arm`, `thigh`, `blade`, `moving` or `fall`. The sets `none`, `one` and `eight` give the cost of that many wounds in `blood.json`. There `thread_ms` is the work of the blood thread for each picture and `waited_ms` is how long the fight had to wait for it. The player wears linen alone and the opponent wool over linen. `--script` takes a file with your own cuts and cameras, in the form of the `script.json` that each run leaves in its folder. `--start 2.2 8.5 2.2 14` places the player in the lane of the settlement, facing along it. A fight normally begins on the grass beside it.
 
 [guides.py](guides.py) uses Python, NumPy, Pillow and OpenCV. Inspect `zones.png` and `analysis.json` with the actual colour frames. The depth, reprojected motion and pose trails help locate suspect regions. Check the native frames before interpreting a visible-skin sample near a collar or cuff. Use `--village --third-person` in place of `--showroom` for the settlement. `ENGLANDRPG_COMBAT_SETTLE=1` extends capture to nine seconds. Timings with validation or readbacks do not measure live frame rate.
 

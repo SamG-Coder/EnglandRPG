@@ -7,6 +7,7 @@ use crate::{
     scene::Scene,
 };
 use glam::{Vec2, Vec3};
+use std::sync::Arc;
 
 const RADIUS: f32 = 0.22;
 const CLEARANCE: f32 = RADIUS + 0.0005;
@@ -146,6 +147,7 @@ impl Obstacle {
 
 // The floor in tools/blender/aperture_shell.py is an indexed, row-major
 // 161 by 167 height field. Verify its layout before using direct indexing.
+#[derive(Clone)]
 struct Floor {
     bounds: Rect,
     scale: Vec2,
@@ -229,12 +231,14 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
     i
 }
 
+/// A copy shares the large part, which never changes once it is prepared.
+#[derive(Clone)]
 pub struct Footing {
     floor: Floor,
     blocks: Vec<Rect>,
     pub moving: Vec<Obstacle>,
     home: Vec2,
-    camera: Option<Box<chase::Geometry>>,
+    camera: Option<Arc<chase::Geometry>>,
 }
 
 impl Footing {

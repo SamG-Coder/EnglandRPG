@@ -5,7 +5,7 @@ mod solid;
 
 use super::{
     response::{HEAD, region},
-    wound::{Depths, Hit},
+    wound::Depths,
 };
 use crate::people::{JOINTS, Region, Walk, weights};
 use anyhow::{Context, Result, ensure};
@@ -190,7 +190,7 @@ impl Anatomy {
         (v as u8 != 0 && usize::from(v >> 8) == joint).then_some((i, v as u8))
     }
 
-    fn layer(&self, p: Vec3, joint: usize) -> u8 {
+    pub fn layer(&self, p: Vec3, joint: usize) -> u8 {
         self.cell(p, joint).map_or(0, |c| c.1)
     }
 
@@ -232,20 +232,6 @@ impl Anatomy {
         for i in self.opened.drain(..) {
             self.voxels[i as usize] &= !(CUT as u16);
         }
-    }
-
-    /// A sleeve may have been brushed before the skin was. Walk back only
-    /// through this joint to anchor transfer on the outer layer.
-    pub fn clothing(&self, hit: Hit, local_velocity: Vec3) -> Vec3 {
-        let mut surface = hit.rest;
-        let backwards = -local_velocity.normalize_or_zero() * (STEP * 0.5);
-        for j in 1..=19 {
-            let p = hit.rest + backwards * j as f32;
-            if self.layer(p, hit.joint) & CLOTH != 0 {
-                surface = p;
-            }
-        }
-        surface
     }
 
     /// Height of the lowest and the highest bone of these parts in the bind

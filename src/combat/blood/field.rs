@@ -1,0 +1,477 @@
+//! How much blood every surface cell holds. Skin, garments and blades share
+//! one numbering, so blood can pass between them without being lost. The
+//! arrays cover every cell but only the stained ones are ever touched.
+use super::{
+    atlas::{Atlas, BLADES, BODIES, Head, Owner, RECEIVERS, WORDS, dryness, pack},
+    sheet::{Cell, Sheet},
+};
+use glam::Vec3;
+use std::{cell::RefCell, sync::Arc};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stuff {
+    Skin,
+    Linen,
+    Wool,
+    Leather,
+    Steel,
+}
+
+/// How one kind of cloth takes up blood. Thickness is in millimetres of
+/// blood spread over the surface. Tuned by eye against stains on cloth.
+#[derive(Clone, Copy)]
+pub(super) struct Fibre {
+    /// What the yarns hold when full.
+    pub hold: f32,
+    /// Spreading rate in the full cloth, square millimetres per second.
+    pub wick: f32,
+    /// Share that stays where it is once the front has passed.
+    pub keep: f32,
+    /// Seconds of contact before greasy or tight yarns accept it.
+    pub wetting: f32,
+    /// Difference between one bundle of threads and the next.
+    pub grain: f32,
+    /// Film that clings to the outside before it starts to run.
+    pub cling: f32,
+}
+
+impl Stuff {
+    pub fn fibre(self) -> Option<&'static Fibre> {
+        const LINEN: Fibre = Fibre {
+            hold: 0.32,
+            wick: 7.,
+            keep: 0.24,
+            wetting: 0.15,
+            grain: 0.62,
+            cling: 0.045,
+        };
+        // Fulled and still a little greasy. Blood sits on it for a moment.
+        const WOOL: Fibre = Fibre {
+            hold: 0.88,
+            wick: 2.6,
+            keep: 0.32,
+            wetting: 2.4,
+            grain: 0.38,
+            cling: 0.10,
+        };
+        match self {
+            Self::Linen => Some(&LINEN),
+            Self::Wool => Some(&WOOL),
+            _ => None,
+        }
+    }
+}
+
+impl Fibre {
+    /// Room in the yarns once `prime` of them have accepted the wet.
+    pub fn room(&self, prime: f32) -> f32 {
+        self.hold * (0.07 + 0.93 * prime)
+    }
+}
+
+const UNOPENED: u16 = u16::MAX;
+
+pub(super) struct Coat {
+    pub sheet: Arc<Sheet>,
+    pub stuff: Stuff,
+    /// Number of the first cell of this sheet in the shared arrays.
+    pub base: u32,
+    pages: Vec<u16>,
+    lo: Vec3,
+    hi: Vec3,
+}
+
+pub(super) struct Field {
+    pub coats: Vec<Coat>,
+    /// Millimetres still able to move and millimetres that have set.
+    pub liquid: Vec<f32>,
+    pub solid: Vec<f32>,
+    /// Second in which the blood of a cell left the body, on average.
+    born: Vec<f32>,
+    /// How far slow yarns have accepted the wet.
+    pub prime: Vec<f32>,
+    /// What the picture shows, as the sum of `look`.
+    shown: RefCell<Vec<f32>>,
+    /// `Sheet::shares` of each smooth brick that was shown, by its page.
+    shares: RefCell<Vec<Box<[u32]>>>,
+    pub atlas: Atlas,
+    /// Seconds since the encounter began.
+    pub now: f32,
+}
+
+impl Field {
+    pub fn new(sheets: Vec<(Arc<Sheet>, Stuff)>) -> Self {
+        assert!(sheets.len() < RECEIVERS);
+        let mut base = 0;
+        let coats = sheets
+            .into_iter()
+            .map(|(sheet, stuff)| {
+                let coat = Coat {
+                    base,
+                    pages: vec![UNOPENED; sheet.bricks()],
+                    lo: Vec3::INFINITY,
+                    hi: Vec3::NEG_INFINITY,
+                    stuff,
+                    sheet,
+                };
+                base += coat.sheet.len() as u32;
+                coat
+            })
+            .collect();
+        // Zeroed pages are only backed by memory once they are written.
+        let blank = || vec![0f32; base as usize];
+        Self {
+            coats,
+            liquid: blank(),
+            solid: blank(),
+            born: blank(),
+            prime: blank(),
+            shown: RefCell::new(blank()),
+            shares: RefCell::new(vec![Box::default(); BODIES + BLADES]),
+            atlas: Atlas::new(),
+            now: 0.,
+        }
+    }
+
+    /// Fresh blood over an old stain makes the surface wet again.
+    pub fn add(&mut self, cell: usize, depth: f32) {
+        let held = self.liquid[cell] + self.solid[cell];
+        self.liquid[cell] += depth;
+        let old = held / (held + depth).max(1e-9);
+        self.born[cell] = self.now - (self.now - self.born[cell]) * old;
+    }
+
+    /// Millimetres that are still wet enough to lead a run along.
+    pub fn slick(&self, cell: usize) -> f32 {
+        let liquid = self.liquid[cell];
+        if liquid <= 0. {
+            return 0.;
+        }
+        let held = liquid + self.solid[cell];
+        liquid * (1. - dryness(held, self.now - self.born[cell]))
+    }
+
+    /// Clean everything without giving the memory back.
+    pub fn clear(&mut self) {
+        for coat in &mut self.coats {
+            for (brick, page) in coat.pages.iter_mut().enumerate() {
+                if *page == UNOPENED {
+                    continue;
+                }
+                *page = UNOPENED;
+                let r = coat.sheet.range(brick as u32);
+                let r = r.start + coat.base as usize..r.end + coat.base as usize;
+                for part in [
+                    &mut self.liquid,
+                    &mut self.solid,
+                    &mut self.born,
+                    &mut self.prime,
+                    self.shown.get_mut(),
+                ] {
+                    part[r.clone()].fill(0.);
+                }
+            }
+            coat.lo = Vec3::INFINITY;
+            coat.hi = Vec3::NEG_INFINITY;
+        }
+        self.shares.get_mut().fill(Box::default());
+        self.now = 0.;
+        self.atlas.clear();
+    }
+
+    /// Give a brick its page. False when the pool is full, and then nothing
+    /// may be put there.
+    pub fn open(&mut self, coat: usize, brick: u32) -> bool {
+        let c = &self.coats[coat];
+        if c.pages[brick as usize] != UNOPENED {
+            return true;
+        }
+        let at = c.sheet.origin(brick);
+        let key = (coat as u32) << 28
+            | ((at.z + 64) as u32 & 1023) << 18
+            | ((at.y + 256) as u32 & 511) << 9
+            | ((at.x + 256) as u32 & 511);
+        let owner = Owner::Brick {
+            coat: coat as u8,
+            brick,
+        };
+        let class = usize::from(c.stuff == Stuff::Steel);
+        let (p, n) = c.sheet.middle(brick);
+        let hidden = self.over(coat, p, n).is_some();
+        let Some(new) = self.atlas.open_under(class, key, 0, owner, hidden) else {
+            return false;
+        };
+        let c = &mut self.coats[coat];
+        c.pages[brick as usize] = new;
+        let edge = super::sheet::SIDE as f32 * c.sheet.step;
+        c.lo = c.lo.min(at.as_vec3() * edge);
+        c.hi = c.hi.max((at + 1).as_vec3() * edge);
+        true
+    }
+
+    /// The outermost garment over a place on the skin or the linen. Loose
+    /// cloth hangs a few centimetres away.
+    pub fn over(&self, coat: usize, p: Vec3, out: Vec3) -> Option<usize> {
+        if !matches!(self.coats[coat].stuff, Stuff::Skin | Stuff::Linen) {
+            return None;
+        }
+        let wool = coat / 4 * 4 + 2;
+        (coat + 1..=wool).rev().find(|&k| {
+            let near = |i| self.coats[k].sheet.touch(p + out * (0.005 * i as f32));
+            (1..10).any(|i| near(i).is_some())
+        })
+    }
+
+    pub fn touch(&self, coat: usize, brick: u32) {
+        self.atlas.touch(self.coats[coat].pages[brick as usize]);
+    }
+
+    /// Millimetres in one cell, and the part of them that lies on top.
+    fn look(&self, fibre: Option<&Fibre>, cell: usize) -> (f32, f32) {
+        let liquid = self.liquid[cell];
+        let held = liquid + self.solid[cell];
+        let film = match fibre {
+            Some(f) => (held - f.room(self.prime[cell])).clamp(0., liquid),
+            None => liquid,
+        };
+        (held, film)
+    }
+
+    /// Show a brick again once this cell no longer looks as in the picture,
+    /// at once if anyone would notice and a little later if hardly.
+    pub fn follow(&self, coat: usize, brick: u32, cell: usize) {
+        let (held, film) = self.look(self.coats[coat].stuff.fibre(), cell);
+        let was = self.shown.borrow()[cell];
+        let off = (held + film - was).abs();
+        if off > 0.03 + 0.3 * was {
+            self.touch(coat, brick);
+        } else if off > 0.004 + 0.07 * was {
+            let page = self.coats[coat].pages[brick as usize];
+            self.atlas.touch_late(page);
+        }
+    }
+
+    /// Show everything around a point with the next picture.
+    pub fn show(&self, coat: usize, p: Vec3, radius: f32) {
+        let sheet = &self.coats[coat].sheet;
+        sheet.near(p, radius, |brick, _, _| self.touch(coat, brick));
+    }
+
+    /// Lay `volume` cubic millimetres over the cells that `weight` favours
+    /// within `radius`. Returns what could not be placed. The caller says
+    /// when the picture should follow.
+    pub fn spread(
+        &mut self,
+        coat: usize,
+        p: Vec3,
+        radius: f32,
+        volume: f32,
+        mut weight: impl FnMut(&Cell) -> f32,
+    ) -> f32 {
+        if volume <= 0. {
+            return 0.;
+        }
+        let sheet = self.coats[coat].sheet.clone();
+        let base = self.coats[coat].base;
+        let mut total = 0.;
+        let mut part: [(u32, f32); 256] = [(0, 0.); 256];
+        let mut n = 0;
+        let mut last = (u32::MAX, false);
+        // Open one voxel beyond the edge. A film must fade into cells that
+        // exist, or its rim would follow the borders of the bricks.
+        sheet.near(p, radius + sheet.step, |brick, id, c| {
+            if brick != last.0 {
+                last = (brick, self.open(coat, brick));
+            }
+            if n == part.len() || !last.1 {
+                return;
+            }
+            let w = weight(&c).max(0.) * c.area;
+            if w > 0. {
+                part[n] = (base + id, w / c.area);
+                n += 1;
+                total += w;
+            }
+        });
+        if total <= 0. {
+            return volume;
+        }
+        let share = volume / total;
+        for &(cell, w) in &part[..n] {
+            self.add(cell as usize, w * share);
+        }
+        0.
+    }
+
+    /// Fill cells up to `most` millimetres where `weight` is one, and to a
+    /// part of that elsewhere. The cells that took some are listed in
+    /// `wetted`. Returns what did not fit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fill(
+        &mut self,
+        coat: usize,
+        p: Vec3,
+        radius: f32,
+        volume: f32,
+        most: f32,
+        wetted: &mut Vec<u32>,
+        mut weight: impl FnMut(&Cell) -> f32,
+    ) -> f32 {
+        wetted.clear();
+        if volume <= 0. {
+            return 0.;
+        }
+        let sheet = self.coats[coat].sheet.clone();
+        let base = self.coats[coat].base;
+        let mut part: [(u32, u32, f32); 256] = [(0, 0, 0.); 256];
+        let (mut n, mut total) = (0, 0.);
+        sheet.near(p, radius + sheet.step, |brick, id, c| {
+            if n == part.len() || !self.open(coat, brick) {
+                return;
+            }
+            let i = (base + id) as usize;
+            let level = most * weight(&c).clamp(0., 1.);
+            let w = level - self.liquid[i] - self.solid[i];
+            if w > 1e-6 {
+                part[n] = (brick, base + id, w);
+                n += 1;
+                total += w * c.area;
+            }
+        });
+        if total <= 0. {
+            return volume;
+        }
+        let share = (volume / total).min(1.);
+        for &(brick, cell, w) in &part[..n] {
+            self.add(cell as usize, w * share);
+            self.follow(coat, brick, cell as usize);
+            wetted.push(cell);
+        }
+        (volume - total * share).max(0.)
+    }
+
+    /// Wet every cell in the box around `p` to at least `depth` millimetres.
+    /// Returns the volume that this took.
+    pub fn paint(
+        &mut self,
+        coat: usize,
+        p: Vec3,
+        radius: f32,
+        mut wetted: impl FnMut(u32),
+        depth: impl Fn(&Cell) -> f32,
+    ) -> f32 {
+        let sheet = self.coats[coat].sheet.clone();
+        let base = self.coats[coat].base;
+        let mut volume = 0.;
+        sheet.near(p, radius, |brick, id, c| {
+            let cell = (base + id) as usize;
+            let d = depth(&c) - self.liquid[cell];
+            if d > 1e-4 && self.open(coat, brick) {
+                self.add(cell, d);
+                self.touch(coat, brick);
+                volume += d * c.area;
+                wetted(base + id);
+            }
+        });
+        volume
+    }
+
+    pub fn head(&self, ground: [glam::Vec4; 2]) -> Head {
+        let mut head = Head::default();
+        for (row, c) in head.receivers.iter_mut().zip(&self.coats) {
+            if c.lo.x <= c.hi.x {
+                *row = [
+                    c.lo.extend(c.sheet.step.recip()),
+                    c.hi.extend(c.stuff.fibre().map_or(0., |f| f.hold)),
+                ];
+            }
+        }
+        head.receivers[RECEIVERS - 1] = ground;
+        head
+    }
+
+    /// Words of one brick. `bulge` adds beads that stand on the film. Returns
+    /// a note for hair, which draws up what lies between its roots: one bit
+    /// for each wet eighth of a brick of skin, and above them the second in
+    /// which that blood came.
+    pub fn write(
+        &self,
+        coat: usize,
+        brick: u32,
+        words: &mut [u32; WORDS],
+        bulge: Option<impl Fn(&Cell) -> f32>,
+    ) -> u32 {
+        let c = &self.coats[coat];
+        let fibre = c.stuff.fibre();
+        let mut shown = self.shown.borrow_mut();
+        let mut shares = self.shares.borrow_mut();
+        let shares = &mut shares[c.pages[brick as usize] as usize];
+        if shares.is_empty() && fibre.is_none() {
+            *shares = c.sheet.shares(brick);
+        }
+        let mut shares = shares.iter();
+        let (mut wet, mut cells, mut ages) = ([0; 8], 0, 0.);
+        let mut word = |voxel: usize, id: u32, bead: f32| {
+            let i = (c.base + id) as usize;
+            let (mut held, mut film) = self.look(fibre, i);
+            shown[i] = held + film;
+            let mut age = self.now - self.born[i];
+            if fibre.is_none() {
+                let mut sum = [0f32; 4];
+                for share in shares.by_ref() {
+                    let i = (c.base + (share & 0xff_ffff)) as usize;
+                    let w = (share >> 24 & 127) as f32;
+                    let all = w * (self.liquid[i] + self.solid[i]);
+                    sum[0] += w;
+                    sum[1] += all;
+                    sum[2] += w * self.liquid[i];
+                    sum[3] += all * (self.now - self.born[i]);
+                    if share >> 31 == 1 {
+                        break;
+                    }
+                }
+                (held, film) = (sum[1] / sum[0], sum[2] / sum[0]);
+                if sum[1] > 0. {
+                    age = sum[3] / sum[1];
+                }
+            }
+            // A bead is fresh even where it lies on an old track.
+            age *= 1. - (bead * 4.).min(1.);
+            if held + bead > 0.02 {
+                wet[voxel >> 2 & 1 | (voxel >> 5 & 1) << 1 | voxel >> 8 << 2] += 1;
+                cells += 1;
+                ages += age;
+            }
+            words[voxel] = pack(held + bead, film + bead, self.now, self.now - age);
+        };
+        match bulge {
+            Some(bulge) => c.sheet.each(brick, |voxel, id, mut cell| {
+                cell.point = c.sheet.foot(brick, voxel, &cell);
+                word(voxel, id, bulge(&cell));
+            }),
+            None => c.sheet.voxels(brick, |voxel, id| word(voxel, id, 0.)),
+        }
+        // A quarter of the skin that crosses a whole eighth.
+        let near = (0..8).fold(0, |all, i| all | u32::from(wet[i] >= 4) << i);
+        if c.stuff != Stuff::Skin || near == 0 {
+            return 0;
+        }
+        let second = pack(0., 0., self.now, self.now - ages / cells as f32) >> 21 & 1023;
+        near | second << 8
+    }
+
+    /// Cubic millimetres on one coat, for the books and for tests.
+    pub fn volume(&self, coat: usize) -> f64 {
+        let c = &self.coats[coat];
+        let mut sum = 0.;
+        for (brick, page) in c.pages.iter().enumerate() {
+            if *page != UNOPENED {
+                c.sheet.each(brick as u32, |_, id, cell| {
+                    let i = (c.base + id) as usize;
+                    sum += f64::from((self.liquid[i] + self.solid[i]) * cell.area);
+                });
+            }
+        }
+        sum
+    }
+}

@@ -182,7 +182,8 @@ impl Time {
 
 #[derive(Clone, Debug)]
 pub struct Pose {
-    pub marks: Option<Box<crate::combat::Marks>>,
+    /// Blood that changed. Empty without an encounter.
+    pub marks: Option<crate::combat::Marks>,
     pub actors: Vec<crate::people::Frame>,
     pub camera: Camera,
     pub light: [Vec4; 4],

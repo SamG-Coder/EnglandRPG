@@ -149,8 +149,7 @@ struct Slit {
     region: usize,
     depth: f32,
     through: Depths,
-    /// Where it first met cloth and flesh, in the bind pose.
-    cloth: Option<Vec3>,
+    /// Where it first met flesh, in the bind pose.
     entry: Option<Vec3>,
     joint: usize,
     spine: Vec3,
@@ -411,9 +410,6 @@ impl Contact {
                         self.past.push((i, old));
                     }
                 }
-                if parts && layers & CLOTH != 0 {
-                    slit.cloth.get_or_insert(p);
-                }
                 if parts && body_cell && slit.entry.is_none() {
                     slit.entry = Some(p);
                     slit.joint = joint;
@@ -638,7 +634,6 @@ impl Contact {
             joint: bite.first.0,
             point: bite.point,
             velocity: bite.velocity,
-            rest: bite.first.1,
             entry: bite.first.1,
             along: bite.along,
             layers: 0,
@@ -674,7 +669,6 @@ impl Contact {
             let entry = slit.entry.unwrap_or_default();
             hits.push(Hit {
                 joint: slit.joint,
-                rest: slit.cloth.unwrap_or(entry),
                 entry,
                 along: middle as f32 / (LANES - 1) as f32,
                 layers: part.layers,

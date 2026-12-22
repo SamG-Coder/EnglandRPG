@@ -54,8 +54,6 @@ pub(super) struct Hit {
     /// World point and edge velocity against the body at first touch.
     pub point: Vec3,
     pub velocity: Vec3,
-    /// Bind-space anchor for deformation-stable transfer to the surface.
-    pub rest: Vec3,
     /// Bind-space middle of the opening in the skin, under any clothing.
     pub entry: Vec3,
     /// Place along the blade, from the guard to the point.
@@ -86,10 +84,6 @@ impl Hit {
     /// never meet skin.
     pub fn cuts(self) -> bool {
         self.length > 0.
-    }
-    /// Metres of skin parted along the blade.
-    pub fn opening(self) -> f32 {
-        self.length
     }
 }
 

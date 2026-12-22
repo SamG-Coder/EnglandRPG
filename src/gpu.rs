@@ -925,6 +925,25 @@ impl Buffer {
         }
         Ok(())
     }
+    /// Copy a few parts into place through one mapping. `f` is handed the
+    /// function that writes bytes at an offset. The rest keeps its contents.
+    pub fn patch(&self, f: impl FnOnce(&mut dyn FnMut(usize, &[u8]))) -> Result<()> {
+        ensure!(self.host, "host write");
+        let size = self.size as usize;
+        unsafe {
+            let p =
+                self.gpu
+                    .dev
+                    .map_memory(self.memory, 0, self.size, vk::MemoryMapFlags::empty())?;
+            let target = p.cast::<u8>();
+            f(&mut |at, bytes| {
+                assert!(at.checked_add(bytes.len()).is_some_and(|end| end <= size));
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), target.add(at), bytes.len());
+            });
+            self.gpu.dev.unmap_memory(self.memory);
+        }
+        Ok(())
+    }
     pub fn read<T: bytemuck::Pod>(&self) -> Result<Vec<T>> {
         ensure!(
             self.host && size_of::<T>() > 0 && self.size.is_multiple_of(size_of::<T>() as u64),

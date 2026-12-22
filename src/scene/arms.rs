@@ -82,22 +82,23 @@ pub(super) fn append(scene: &mut Scene) -> Result<()> {
     Ok(())
 }
 
+/// A ball of one millimetre radius. The fight gives every drop its size.
 fn droplet(scene: &mut Scene, slot: usize) {
     use std::f32::consts::{PI, TAU};
-    const M: u32 = 8;
+    const ROWS: u32 = 7;
+    const M: u32 = 12;
     let base = scene.vertices.len() as u32;
     let first = scene.indices.len() / 3;
-    let radius = 0.0011 + 0.0023 * ((slot * 39) % 17) as f32 / 16.;
-    let scale = radius * Vec3::new(1., 1., 1.39 + 0.33 * (slot % 5) as f32);
-    for i in 0..=5 {
-        let (sin, cos) = (PI * i as f32 / 5.).sin_cos();
+    for i in 0..=ROWS {
+        let (sin, cos) = (PI * i as f32 / ROWS as f32).sin_cos();
         for j in 0..M {
             let (y, x) = (TAU * j as f32 / M as f32).sin_cos();
             let n = Vec3::new(x * sin, y * sin, cos);
             scene.vertices.push(Vertex {
-                position: (scale * n).extend(0.26),
-                normal: (n / scale).normalize().extend(0.038),
-                color: Vec4::new(0.154, 0.004, 0.006, 0.),
+                position: (0.001 * n).extend(0.13),
+                normal: n.extend(0.03),
+                // A few millimetres of blood let almost only red through.
+                color: Vec4::new(0.066, 0.0026, 0.003, 0.),
                 uv: Vec4::new(0., 0., -1., 0.),
             });
             if i > 0 {
@@ -106,7 +107,7 @@ fn droplet(scene: &mut Scene, slot: usize) {
                 if i != 1 {
                     scene.indices.extend([a, a + M, b]);
                 }
-                if i != 5 {
+                if i != ROWS {
                     scene.indices.extend([b, a + M, b + M]);
                 }
             }

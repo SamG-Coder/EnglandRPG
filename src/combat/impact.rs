@@ -267,16 +267,8 @@ impl Duel {
 
     /// Blood, injury and the record of one opening, new or deeper.
     fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) {
-        if !hit.again {
-            self.effects.contact(
-                owner,
-                target,
-                hit,
-                frame,
-                &self.fighters[target].anatomy,
-                self.fighters[owner].sword.transform(),
-            );
-        }
+        let sword = self.fighters[owner].sword.transform();
+        self.effects.contact(owner, target, hit, frame, sword);
         let now = self.time();
         let f = &mut self.fighters[target];
         let change = f.response.hit(hit, &f.anatomy);

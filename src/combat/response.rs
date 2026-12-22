@@ -45,10 +45,6 @@ impl Hit {
     pub fn shock(self) -> f32 {
         self.joules * 0.011 + 130. * self.area.bone + 110. * self.area.organs
     }
-    /// How badly this opening bleeds, from nothing to one.
-    pub fn loss(self) -> f32 {
-        (bleeding(self.area) / 0.05).min(1.)
-    }
 }
 
 #[derive(Default)]
@@ -217,7 +213,6 @@ pub(super) mod tests {
             joint,
             point: Vec3::ZERO,
             velocity: Vec3::Y * 9.,
-            rest: Vec3::ZERO,
             entry: Vec3::ZERO,
             along: 0.6,
             layers: super::super::anatomy::SKIN,
