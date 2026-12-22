@@ -48,9 +48,17 @@ const START: (Date, f64) = (
 );
 const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
-const SWORD: &str = "castile";
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
+
+/// The one that he brought home two years ago. By now its hilt has worked
+/// loose and its edge has nicks.
+fn sword() -> Thing {
+    Thing {
+        worn: 0.6,
+        ..Thing::new("castile")
+    }
+}
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -76,13 +84,13 @@ pub struct Parish {
 }
 
 impl Parish {
-    /// The first morning. He wears what his fitted items show, and has the
-    /// sword that he brought home two years ago.
+    /// The first morning. He wears what his fitted items show, and has his
+    /// sword.
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
             pack: PACK.map(Thing::new).into(),
-            sword: Some(Thing::new(SWORD)),
+            sword: Some(sword()),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {
@@ -159,7 +167,7 @@ impl Parish {
         let mut it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
         if it.version == 1 {
             it.version = VERSION;
-            it.man.sword.get_or_insert_with(|| Thing::new(SWORD));
+            it.man.sword.get_or_insert_with(sword);
         }
         it.check(kinds)?;
         it.furnish();
