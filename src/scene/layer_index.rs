@@ -55,6 +55,39 @@ impl Index {
         Self::build(inventory, maps)
     }
 
+    /// The same entries for maps that have moved. One that belongs to no map
+    /// any more goes.
+    pub(super) fn moved(&self, to: impl Fn(usize) -> Option<usize>) -> Result<Self> {
+        let mut table = Self::default();
+        for word in self.0.iter().flat_map(|row| row.to_array()) {
+            if word != 0
+                && let Some(base) = to((word as usize >> 5) - 1)
+            {
+                table.insert(base as u32, word & 31)?;
+            }
+        }
+        Ok(table)
+    }
+
+    /// Whether the map had no layer before.
+    fn insert(&mut self, base: u32, layer: u32) -> Result<bool> {
+        // Key zero terminates the probe. Packed index is a value, never
+        // an address for a shader memory access. See layers.glsl.
+        let key = (base + 1) << 5;
+        let start = ((base >> 4).wrapping_mul(0x9e37_79b9) >> 25) as usize;
+        let slot = (0..8)
+            .map(|i| (start + i) & 127)
+            .find(|&i| {
+                let old = self.0[i / 4][i % 4];
+                old == 0 || old & !31 == key
+            })
+            .ok_or_else(|| anyhow::anyhow!("surface layer directory full"))?;
+        let word = &mut self.0[slot / 4][slot % 4];
+        let new = *word == 0;
+        *word = key | layer;
+        Ok(new)
+    }
+
     fn build(inventory: Inventory, maps: &[u32]) -> Result<Self> {
         let mut table = Self::default();
         let records = super::map_entries(maps)?;
@@ -66,20 +99,10 @@ impl Index {
                 base < (1 << 27) - 1 && records.contains(&at) && maps[at..at + 2] == entry.texels,
                 "invalid surface layer record for {name}"
             );
-            // Key zero terminates the probe. Packed index is a value, never
-            // an address for a shader memory access. See layers.glsl.
-            let key = (base + 1) << 5;
-            let start = ((base >> 4).wrapping_mul(0x9e37_79b9) >> 25) as usize;
-            let slot = (0..8)
-                .map(|i| (start + i) & 127)
-                .find(|&i| {
-                    let old = table.0[i / 4][i % 4];
-                    old == 0 || old & !31 == key
-                })
-                .ok_or_else(|| anyhow::anyhow!("surface layer directory full"))?;
-            let word = &mut table.0[slot / 4][slot % 4];
-            ensure!(*word == 0, "duplicate surface layer record for {name}");
-            *word = key | layer as u32;
+            ensure!(
+                table.insert(base, layer as u32)?,
+                "duplicate surface layer record for {name}"
+            );
         }
         Ok(table)
     }

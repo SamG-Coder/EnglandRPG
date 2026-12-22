@@ -43,6 +43,11 @@ struct Coating {
 // stores local relief in normal.a. Older maps leave both bytes white.
 Coating coatingAt(Footprint fp,out float height) {
     vec4 slope=samplePlane(fp,1u,false);
+    if(fp.folded) {
+        height=slope.a;
+        vec4 paint=samplePlane(fp,0u,true);
+        return Coating(paint.rgb,2.*slope.rgb-1.,paint.a,0.,0.,0.);
+    }
     vec3 orm=samplePlane(fp,2u,false).gba;
     height=slope.a;
     return Coating(samplePlane(fp,0u,true).rgb,2.*slope.rgb-1.,orm.x,orm.y,1.-orm.z,0.);
@@ -183,8 +188,9 @@ Coating terrainAt(vec2 uv,float cover,vec3 d,float t,vec3 du,vec3 dv,float det) 
     return tile;
 }
 
-// The optional two-plane tail puts roughness in otherwise constant alpha.
-// Only opaque levels with zero metal and zero transmission use this form.
+// The two-plane form puts roughness in otherwise constant alpha. Only opaque
+// levels with zero metal and zero transmission use it. The highest bit of the
+// address says so.
 Coating surfaceLevel(vec2 uv,uint address,ivec2 size) {
     Footprint fp=opaqueFootprint(uv,address&0x7fffffffu,size);
     if((address&0x80000000u)==0u)return layerAt(fp,0.);
@@ -220,7 +226,8 @@ uint surfaceRecord(uint base) {
 // word addresses, including the small NPOT levels of cut straw.
 Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     uint base=uint(uv.z);
-    ivec2 full=ivec2(mapWord(base),mapWord(base+1u));
+    ivec2 full=mapSize(base);
+    uint whole=base|(mapWord(base)&FOLDED);
     vec2 size=vec2(full);
     vec4 shape;
     float span=surfaceSpan(d,t,du,dv,det,size,shape);
@@ -228,7 +235,7 @@ Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
     // directions are resolved. Separate the pair gradually beyond 1.5:1.
     float numerator=shape.z*min(1.,span);
     bool pair=numerator>1.5*max(shape.w,1.e-30);
-    if(span<=1. && !pair)return layerAt(opaqueFootprint(uv.xy,base,full),0.);
+    if(span<=1. && !pair)return surfaceLevel(uv.xy,whole,full);
     vec2 delta=vec2(0.);
     if(pair) {
         // Limit separation at grazing incidence. Modestly widen the taps
@@ -240,11 +247,11 @@ Coating surfaceAt(vec4 uv,vec3 d,float t,vec3 du,vec3 dv,float det) {
         span=width*(1.+smoothstep(3.,5.,ratio)/3.);
     }
     uint head=surfaceRecord(base);
-    if(head==0u)return layerAt(opaqueFootprint(uv.xy,base,full),0.);
+    if(head==0u)return surfaceLevel(uv.xy,whole,full);
     uint last=mapWord(head+1u);
     float lod=min(float(last),log2(span));
     uint level=uint(lod);
-    uint lo=level>0u?mapWord(head+level+1u):base;
+    uint lo=level>0u?mapWord(head+level+1u):whole;
     // Match the V01 writer and share both sizes across taps. Even
     // a single remaining texel along either axis keeps its width.
     ivec2 dims=max(ivec2(1),full>>level);

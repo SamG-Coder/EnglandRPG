@@ -1,7 +1,7 @@
 //! V01 materials. Each independent chain starts at an aligned combined
 //! word address. Headers and integer offsets inside the chain have no padding.
 
-use super::{SRGB_TO_LINEAR, linear_to_srgb};
+use super::{SRGB_TO_LINEAR, fold, linear_to_srgb};
 use anyhow::{Context, Result, ensure};
 
 use super::surface_table::MAX_WORDS as LIMIT;
@@ -165,7 +165,8 @@ struct Source<'a> {
     h: usize,
     colour: &'a [u32],
     normal: &'a [u32],
-    orm: &'a [u32],
+    /// A folded record has none. Its colours carry the roughness.
+    orm: Option<&'a [u32]>,
     rgb: &'a [f64; 256],
 }
 
@@ -173,7 +174,11 @@ impl Source<'_> {
     fn get(&self, i: usize) -> Sum {
         let [r, g, b, _] = self.colour[i].to_le_bytes();
         let [x, y, z, v] = self.normal[i].to_le_bytes().map(f64::from);
-        let [o, q, m, a] = self.orm[i].to_le_bytes().map(f64::from);
+        let orm = match self.orm {
+            Some(orm) => orm[i],
+            None => self.colour[i] >> 16 | 0xff00_00ff,
+        };
+        let [o, q, m, a] = orm.to_le_bytes().map(f64::from);
         Sum([
             self.rgb[r as usize],
             self.rgb[g as usize],
@@ -330,20 +335,21 @@ pub(super) fn append(
         .get(base..)
         .filter(|s| s.len() >= 2)
         .context("surface mip header")?;
-    let (w, h) = (src[0] as usize, src[1] as usize);
+    let (w, h, planes) = fold::shape(src);
     let (levels, size) = plan(w, h, chain)?;
     let (colour, rest) = src
-        .get(2..2 + 3 * w * h)
+        .get(2..2 + planes * w * h)
         .context("truncated surface mip source")?
         .split_at(w * h);
     let (normal, orm) = rest.split_at(w * h);
+    let folded = planes == 2;
     let prefix = data
         .len()
         .checked_add(tables.len())
         .context("surface mip address")?;
     let first = start(prefix, size)?;
     ensure!(
-        chain == Chain::Leaf || colour.iter().all(|c| c >> 24 == 255),
+        chain == Chain::Leaf || folded || colour.iter().all(|c| c >> 24 == 255),
         "nonopaque surface mip source"
     );
     ensure!(
@@ -355,7 +361,7 @@ pub(super) fn append(
         h,
         colour,
         normal,
-        orm,
+        orm: (!folded).then_some(orm),
         rgb: &SRGB_TO_LINEAR,
     };
     tables.try_reserve_exact(first - prefix + size)?;
@@ -404,6 +410,30 @@ mod tests {
                 b += 2 + 2 * pixels;
             }
             assert_eq!(pair.len(), b);
+        }
+    }
+
+    #[test]
+    fn a_folded_source_gives_the_same_levels() {
+        for (w, h) in [(24, 20), (15, 7), (16, 16), (1, 8)] {
+            let n = w * h;
+            let mut full = image(w, h);
+            let mut folded = vec![w as u32 | fold::FOLDED, h as u32];
+            folded.resize(2 + 2 * n, 0);
+            for i in 0..n {
+                let hash = (i as u32).wrapping_mul(0x4875_7aad);
+                full[2 + i] = hash | 0xff00_0000;
+                full[2 + i + n] = hash;
+                full[2 + i + 2 * n] = 0xff00_0000 | (hash & 0xff00);
+                folded[2 + i] = hash & 0x00ff_ffff | (hash & 0xff00) << 16;
+                folded[2 + i + n] = hash;
+            }
+            for chain in [Chain::OpaquePair, Chain::Woven] {
+                let (mut a, mut b) = (Vec::new(), Vec::new());
+                let from = append(&full, 0, chain, &mut a).unwrap() - full.len();
+                let to = append(&folded, 0, chain, &mut b).unwrap() - folded.len();
+                assert_eq!(a[from..], b[to..]);
+            }
         }
     }
 

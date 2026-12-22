@@ -7,7 +7,7 @@ use crate::{
     viewer::{input::Act, understudy::Understudy},
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 
 /// How near he comes to a place, in metres.
@@ -363,6 +363,9 @@ impl Live {
             }
         }
         ensure!(due.is_empty(), "the list ends before {due:?}");
+        let r = &self.renderer;
+        let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
+        std::fs::write(dir.join("card.json"), card.to_string())?;
         let living = self.living.as_ref().context("no living village")?;
         living.parish.save(&dir.join("parish.json"))
     }

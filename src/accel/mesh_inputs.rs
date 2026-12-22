@@ -96,15 +96,10 @@ impl MeshInputs {
             // A static part may use both sides of the split. Give the build
             // its original global indices and exact float positions, with no
             // temporary normal, colour or material storage.
-            let mut xyz = Vec::new();
-            xyz.try_reserve_exact(scene.vertices.len())?;
-            xyz.extend(
-                scene
-                    .vertices
-                    .iter()
-                    .map(|v| v.position.truncate().to_array()),
-            );
-            Some(stage.upload(&xyz, usage)?)
+            let still = scene.parts.iter().filter(|p| !p.kind.deforms());
+            let end = still.flat_map(|p| triangles(scene, p)).max();
+            let still = &scene.vertices[..end.map_or(1, |&i| i as usize + 1)];
+            Some(stage.upload_each(still, |v| v.position.truncate().to_array(), usage)?)
         };
         Ok(Self {
             vertices,
