@@ -34,13 +34,14 @@ float barkFacing(vec3 n) {
     vec3 axis=normalize(cross(frame.lightU.xyz,frame.lightV.xyz));
     return 1.+1.*max(0.,dot(n,axis));
 }
+#include "fabric_guide.glsl"
 vec3 demod(uint i) {
     uint tag=hitInfo[i].z;
     bool bark=tag!=0u && (tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
-    return max(albedo[i].rgb,vec3(bark?BARK_FLOOR:.025));
+    return max(albedo[i].rgb,vec3(bark?BARK_FLOOR:.025))*clothFacing(i).y;
 }
 vec3 directBase(uint i){
-    return albedo[i].rgb * (frame.emission.rgb/max(1.e-20,luma(frame.emission.rgb)));
+    return albedo[i].rgb * (frame.emission.rgb/max(1.e-20,luma(frame.emission.rgb)))*clothFacing(i).x;
 }
 float variance(vec2 p){return max(0.,p.y-p.x*p.x);}
 float variance(vec4 v){float y=luma(v.rgb);return max(0.,v.w-y*y);}
