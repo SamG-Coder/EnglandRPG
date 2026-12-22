@@ -94,8 +94,6 @@ impl System for Trade {
         if let (CARRY, Some(job)) = (id, Job::of(REAPERS)) {
             let seconds = self.work(job, now.parish);
             now.let_pass(seconds, false);
-        } else if let Some(feast) = now.parish.now.rest_day() {
-            now.say(format!("Nobody trades today, it is {feast}"));
         } else if let Some(it) = self.sellers.get(id) {
             self.with = Some(With {
                 frame: it.frame,
@@ -191,18 +189,21 @@ fn refusal(no: No, he: &str, price: Option<u32>, buys: bool, owner: Option<&str>
     }
 }
 
-/// Why there is no work, in one line.
-fn shut(why: Shut, he: &str) -> String {
-    match why {
+/// Why there is no work, in two lines.
+fn shut(why: Shut, he: &str) -> [String; 2] {
+    let line = match why {
         Shut::Season => "There is no such work at this time of the year.".into(),
         Shut::RestDay("Sunday") => "Nobody works on a Sunday.".into(),
-        Shut::RestDay(feast) => format!("It is {feast}."),
+        Shut::RestDay(feast) => {
+            return ["Nobody works today.".into(), format!("It is {feast}.")];
+        }
         Shut::Done(1) => format!("{he} needs you again tomorrow."),
         Shut::Done(days) => format!("{he} needs you again in {days} days."),
         Shut::Early => "It is too early for that.".into(),
         Shut::Late => "It is too late in the day for that.".into(),
         Shut::Money => format!("{he} has no money to pay you."),
-    }
+    };
+    [String::new(), line]
 }
 
 fn why(it: Option<Why>, who: &Person, buys: bool) -> String {
@@ -289,13 +290,9 @@ impl Living {
 
     fn job(&self, job: &Job, who: &Person) -> PackRow {
         let ends = Moment::at(self.parish.now.date(), job.hours[1]).hour_name();
-        let does = match self.parish.hires(job) {
-            Ok(()) => "X   Work for the rest of the day".into(),
+        let [first, second] = match self.parish.hires(job) {
+            Ok(()) => [String::new(), "X   Work for the rest of the day".into()],
             Err(no) => shut(no, who.he()),
-        };
-        let rests = match self.parish.hires(job) {
-            Err(Shut::RestDay(feast)) if feast != "Sunday" => "Nobody works today.".into(),
-            _ => String::new(),
         };
         let pay = written(self.parish.pay_for(job));
         PackRow {
@@ -308,8 +305,8 @@ impl Living {
             }),
             notes: [
                 format!("It lasts until {}.", ends.to_lowercase()),
-                rests,
-                does,
+                first,
+                second,
             ]
             .map(kept),
         }
@@ -325,11 +322,13 @@ impl Living {
             }
             None => format!("X   Have it mended for {}", written(price)),
         };
+        let feast = self.parish.now.rest_day().filter(|_| it.no.is_none());
         let time = if price > 0 {
             format!("It takes {} {}.", who.him(), hours(takes))
         } else {
             String::new()
         };
+        let [time, does] = feast.map_or([time, does], |feast| shut(Shut::RestDay(feast), who.he()));
         PackRow {
             name: kept(format!("Mend {}", the(&it.kind.name))),
             place: place(it.at, &self.parish.man),
@@ -514,24 +513,28 @@ mod tests {
 
     #[test]
     fn mending_takes_its_hours_and_is_done_by_daylight() {
-        for (hour, done) in [(9., true), (16., false)] {
-            let mut it = smithy(6, hour);
+        let dark = ["It takes him 4 hours.", "He cannot finish it before dark."];
+        let feast = ["Nobody works today.", "It is Our Lady's birthday."];
+        for (day, hour, refuses) in [(6, 9., None), (6, 16., Some(dark)), (8, 9., Some(feast))] {
+            let mut it = smithy(day, hour);
             it.parish.man.sword = Some(Thing {
                 worn: 0.6,
                 ..Thing::new("castile")
             });
             let (row, line) = find(&it, Shelf::Work, "Mend the sword from Castile");
-            assert_eq!(it.deal(Shelf::Work, row), done, "{line:?}");
+            assert_eq!(it.deal(Shelf::Work, row), refuses.is_none(), "{line:?}");
             let sword = it.parish.man.sword.as_ref().unwrap();
-            if done {
+            if let Some(why) = refuses {
+                assert_eq!(line.notes[1..], why);
+                assert!(sword.worn == 0.6 && it.passage.is_none());
+                // He still sells on that day.
+                assert!(find(&it, Shelf::Buy, "Whetstone × 2").1.notes[2].starts_with('X'));
+            } else {
                 assert_eq!((sword.worn, it.parish.man.purse.sum()), (0., 20));
                 // He eats at noon.
                 assert_eq!(it.passage.unwrap().seconds, 5.25 * 3600.);
                 let line = &it.systems.trade.busy.as_ref().unwrap().line;
                 assert_eq!(line, "Nicholas Smyth gives you the sword from Castile back");
-            } else {
-                assert_eq!(line.notes[2], "He cannot finish it before dark.");
-                assert!(sword.worn == 0.6 && it.passage.is_none());
             }
         }
     }
@@ -573,7 +576,7 @@ mod tests {
             Shut::Late,
             Shut::Money,
         ] {
-            fits(&shut(no, "She"), 482.);
+            shut(no, "She").iter().for_each(|line| fits(line, 482.));
         }
         let mut it = smithy(5, 9.);
         it.parish.man.purse = Purse::of(163);

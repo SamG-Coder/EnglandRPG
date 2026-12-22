@@ -502,6 +502,9 @@ impl Parish {
     pub fn finishes(&self, who: &str, work: f64) -> Option<f64> {
         static ROUNDS: LazyLock<Rounds> =
             LazyLock::new(|| Rounds::read().expect("the daily rounds"));
+        if self.now.rest_day().is_some() {
+            return None;
+        }
         let round = ROUNDS.of_whom(who);
         let [rise, set] = self.now.daylight();
         let works = |then: Moment| {
@@ -774,6 +777,9 @@ mod tests {
         assert_eq!(hours(&it, 9.), None);
         it.now = it.now.next(20.);
         assert_eq!(hours(&it, 1.), None);
+        // On the day after that nobody works.
+        it.now = it.now.next(9.).next(9.);
+        assert_eq!((hours(&it, 1.), it.now.rest_day().is_some()), (None, true));
         // Somebody without a round works as long as it is light.
         let (it, _) = parish(6, 9.);
         assert_eq!(it.finishes("robert", 4. * 3600.), Some(4. * 3600.));

@@ -139,7 +139,7 @@ Bread, cheese and ale go into his free hand and the page closes. Then **X** take
 
 **X** near somebody who sells, while he is at his trade, opens a page with what he has, what he would take, and the work there is with him. The price stands beside each thing, and the lines below say why it is higher or lower than usual or why he refuses. It is one price for everybody: it follows from the kind of the thing, its state and the season, and he asks an eighth less of somebody who has worked for him in the last four weeks. As long as the page is open, a deal can be undone for the same money. So far only the smith trades. He buys arms and tools, mends them by the hour and pays for a day at the bellows once a week.
 
-The trough of dough brings a farthing when it stands at the common oven, once a day, and in September the reapers' bread and ale bring the rest of twopence. Nobody works on Sundays and feasts. What people have at home is in [`assets/life/stock.json`](../assets/life/stock.json). It goes down when they sell and comes back on a day, and whoever has no money left cannot buy anything.
+The trough of dough brings a farthing when it stands at the common oven, once a day, and in September the reapers' bread and ale bring the rest of twopence. Nobody works on Sundays and feasts, though the smith still buys and sells. What people have at home is in [`assets/life/stock.json`](../assets/life/stock.json). It goes down when they sell and comes back on a day, and whoever has no money left cannot buy anything.
 
 ### Graphics
 
