@@ -5,7 +5,7 @@
 use super::{bout::Bout, *};
 use crate::{
     combat::Truce,
-    legend,
+    legend, menu,
     motion::Pose,
     parish::{Kinds, Parish},
     people::Frame,
@@ -476,9 +476,13 @@ impl Live {
             lens: self.renderer.camera,
         };
         let done = living.press(k, around);
+        let pack = living.wants_pack();
         if done {
             self.playback.follow = false;
             self.input.clear_pending();
+        }
+        if pack {
+            self.show_page(menu::Page::Pack(menu::PackView::START));
         }
         done
     }
