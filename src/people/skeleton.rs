@@ -34,6 +34,8 @@ pub(super) const LID: usize = EYE + 2;
 /// Front of the lower ribs and the belly. It rides on the chest.
 pub(super) const BREATH: usize = LID + 4;
 pub(crate) const JOINTS: usize = BREATH + 1;
+/// Joints that ride on the skull.
+pub(super) const FACE: [usize; 7] = [HEAD, EYE, EYE + 1, LID, LID + 1, LID + 2, LID + 3];
 
 #[derive(Debug, Clone)]
 pub(crate) struct Frame {

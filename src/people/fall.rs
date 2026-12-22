@@ -284,8 +284,9 @@ impl Fall {
         j[PELVIS] = hip.then(j[PELVIS]);
         j[WAIST] = body(BASE + 4, 0, 2, 1).then(j[WAIST]);
         j[CHEST] = chest.then(j[CHEST]);
+        j[BREATH] = chest.then(j[BREATH]);
         j[NECK] = body(BASE, 2, 4, 3).then(j[NECK]);
-        for id in [HEAD, EYE, EYE + 1] {
+        for id in FACE {
             j[id] = head.then(j[id]);
         }
         for i in 0..2 {

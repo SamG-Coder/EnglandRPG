@@ -32,3 +32,6 @@ pub(super) fn settle(j: &mut [Rigid; JOINTS], eyes: [Vec3; 2], shut: f32) {
         j[LID + 2 + i] = head.child(eye, Quat::from_rotation_x(lower));
     }
 }
+
+#[cfg(test)]
+mod tests;
