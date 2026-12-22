@@ -35,6 +35,32 @@ const AROUND: [(IVec2, f32); 8] = [
     (IVec2::new(1, -1), 0.10),
     (IVec2::new(-1, -1), 0.10),
 ];
+/// The floor hardly holds deep blood back, so it levels out over longer ways
+/// at once. Every other cell takes the slanting ones, in turns.
+const FAR: [[(IVec2, f32); 8]; 2] = [
+    [
+        (IVec2::new(4, 0), 0.12),
+        (IVec2::new(-4, 0), 0.12),
+        (IVec2::new(0, 4), 0.12),
+        (IVec2::new(0, -4), 0.12),
+        (IVec2::new(8, 0), 0.08),
+        (IVec2::new(-8, 0), 0.08),
+        (IVec2::new(0, 8), 0.08),
+        (IVec2::new(0, -8), 0.08),
+    ],
+    [
+        (IVec2::new(3, 3), 0.12),
+        (IVec2::new(-3, 3), 0.12),
+        (IVec2::new(3, -3), 0.12),
+        (IVec2::new(-3, -3), 0.12),
+        (IVec2::new(6, 6), 0.08),
+        (IVec2::new(-6, 6), 0.08),
+        (IVec2::new(6, -6), 0.08),
+        (IVec2::new(-6, -6), 0.08),
+    ],
+];
+/// Millimetres that count as deep.
+const FREE: f32 = 0.8;
 /// Smallest difference that still moves, in millimetres, while the blood is
 /// fresh and how much it grows until it has set.
 const REST: f32 = 0.009;
@@ -171,22 +197,28 @@ impl Ground {
         let key = 10 << 28 | ((at.x + 8192) as u32) << 14 | (at.y + 8192) as u32;
         let level = ((height + 1024.) * 256.).round().clamp(0., 524_287.) as u32;
         let page = atlas.open(2, key, level, Owner::Tile(slot as u16));
-        // The fall of the floor across the tile, but not a step beside it.
-        let slope = [Vec2::X, Vec2::Y].map(|d| {
-            let d = d * 2. * EDGE;
-            ((below(middle + d).0 - below(middle - d).0) / (4. * EDGE)).clamp(-0.5, 0.5)
+        // The floor at five by five places. Tiles share those along their
+        // edges, so no puddle ends at one. A step is cut to half its width.
+        let nodes: [[f32; 5]; 5] = std::array::from_fn(|y| {
+            std::array::from_fn(|x| {
+                let p = corner + Vec2::new(x as f32, y as f32) * 0.25 * EDGE;
+                (below(p).0 - height).clamp(-0.5 * EDGE, 0.5 * EDGE)
+            })
         });
         let mut lie = Box::new([0f32; CELLS]);
         for (k, z) in lie.iter_mut().enumerate() {
             let c = IVec2::new(k as i32 % SIDE, k as i32 / SIDE);
-            let p = (c.as_vec2() + 0.5 - 0.5 * SIDE as f32) * STEP;
-            let grain = (at * SIDE + c).as_vec2().extend(0.);
-            let rough = drift(grain * 0.13) - 0.5 + 0.4 * (drift(grain * 0.41 + 50.) - 0.5);
-            // Even a laid floor is a little hollow here and there.
-            let broad = drift(grain * 0.029 + 90.) + 0.6 * drift(grain * 0.061 + 20.) - 0.8;
-            *z = 1000. * (p.x * slope[0] + p.y * slope[1])
-                + rough * (0.35 + 1.5 * earth)
-                + 1.3 * broad;
+            let at_node = (c.as_vec2() + 0.5) * 4. / SIDE as f32;
+            let (n, t) = (at_node.floor().as_uvec2(), at_node.fract());
+            let (x, y) = (n.x as usize, n.y as usize);
+            let row = |y: usize| nodes[y][x] + (nodes[y][x + 1] - nodes[y][x]) * t.x;
+            let floor = row(y) + (row(y + 1) - row(y)) * t.y;
+            let grain = |per, k| wander(at * SIDE + c, per, k);
+            let rough = grain(0.13, 0.) - 0.5 + 0.4 * (grain(0.41, 50.) - 0.5);
+            // Even a laid floor is a little hollow here and there. Trodden
+            // earth has clods and prints that lead a puddle into arms.
+            let broad = grain(0.029, 90.) + 0.6 * grain(0.061, 20.) - 0.8;
+            *z = 1000. * floor + rough * (0.35 + 2.3 * earth) + broad * (0.45 + 2.6 * earth);
         }
         let new = Tile {
             at,
@@ -337,17 +369,21 @@ impl Ground {
             let earth = t.earth;
             let corner = t.at * SIDE;
             let mut next = t.spots.clone();
+            // The tiles about this one, and how many millimetres they lie above it.
+            let beside: [Option<(&Tile, f32)>; 9] = std::array::from_fn(|k| {
+                let at = t.at + IVec2::new(k as i32 % 3, k as i32 / 3) - 1;
+                let n = &self.tiles[*self.find.get(&at)? as usize];
+                Some((n, (n.height - t.height) * 1000.))
+            });
             // Depth and height of any cell, taking a dry one for level.
             let look = |next: &[Spot; CELLS], c: IVec2, mine: f32| -> (f32, f32) {
                 let k = index(c);
-                if c >> 4 == t.at {
+                let at: IVec2 = (c >> 4) - t.at + 1;
+                if at == IVec2::ONE {
                     return (next[k].pool, t.lie[k]);
                 }
-                self.find.get(&(c >> 4)).map_or((0., mine), |&j| {
-                    let n = &self.tiles[j as usize];
-                    let rise = (n.height - t.height) * 1000.;
-                    (n.spots[k].pool, n.lie[k] + rise)
-                })
+                let near = beside[(at.y * 3 + at.x) as usize];
+                near.map_or((0., mine), |(n, rise)| (n.spots[k].pool, n.lie[k] + rise))
             };
             let (mut change, mut busy) = (0f32, false);
             // Take the cells in four orders, so that none leads the flow.
@@ -365,9 +401,16 @@ impl Ground {
                 if s.pool > 0.35 {
                     let set = dryness(s.pool, now - s.born);
                     let least = REST + STIFF * set;
-                    for (d, part) in AROUND {
+                    let slant = (c.x ^ c.y ^ self.turn as i32) & 1;
+                    let far = if s.pool > FREE { 8 } else { 0 };
+                    let ways = AROUND.iter().chain(&FAR[slant as usize][..far]);
+                    for (n, &(d, part)) in ways.enumerate() {
                         let o = c + d;
                         let (pool, theirs) = look(&next, o, lie);
+                        // Not across a dry place.
+                        if n > 7 && (pool < FREE || look(&next, c + d / 2, lie).0 < FREE) {
+                            continue;
+                        }
                         let mine = next[k].pool;
                         let mut push = mine.min(lie + mine - theirs - pool);
                         // The rim of a puddle stands until it is deep enough.
@@ -460,8 +503,15 @@ impl Ground {
 /// How well the edge of a puddle holds at this cell. Dust, scratches and
 /// pores of every size let it through here and stop it there.
 fn hold(cell: IVec2) -> f32 {
-    let at = |per: f32, k: f32| drift(cell.as_vec2().extend(k) * per + k);
-    0.50 + 0.36 * at(0.37, 3.) + 0.34 * at(0.13, 9.) + 0.42 * at(0.045, 21.)
+    let at = |per, k| wander(cell, per, k);
+    0.68 + 0.36 * at(0.37, 3.) + 0.28 * at(0.13, 9.) + 0.14 * at(0.045, 21.)
+}
+
+/// Smooth noise with `per` periods for each cell. Every `k` lies at another
+/// angle, so that nothing follows the rows of cells.
+fn wander(cell: IVec2, per: f32, k: f32) -> f32 {
+    let p = Vec2::from_angle(0.5 + 0.7 * k).rotate(cell.as_vec2());
+    drift(p.extend(0.) * per + k)
 }
 
 fn smooth(a: f32, b: f32, x: f32) -> f32 {
@@ -533,7 +583,8 @@ mod tests {
         let (cells, _, far, near) = outline(&g);
         let depth = 12_000. / (cells as f32 * AREA);
         assert!((0.8..2.2).contains(&depth), "{depth} mm deep");
-        assert!(near / far > 0.62, "ragged outline, {near} to {far}");
+        // It has lobes, but it puts out no arms.
+        assert!(near / far > 0.5, "ragged outline, {near} to {far}");
         assert!(!g.awake());
     }
 
