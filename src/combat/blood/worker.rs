@@ -9,7 +9,11 @@ use super::{
     droplet::Drop,
     stage::{Around, Balance, Blow, DROPS, Stage},
 };
-use crate::{combat::flesh::Lost, footing::Footing, people::Weights};
+use crate::{
+    combat::{Make, flesh::Lost},
+    footing::Footing,
+    people::Weights,
+};
 use anyhow::Result;
 use glam::{Mat4, Vec3};
 use std::{
@@ -28,6 +32,7 @@ const MOST: usize = 1200;
 pub(super) struct Tick {
     pub bodies: Bodies,
     pub swords: [Mat4; 2],
+    pub makes: [&'static Make; 2],
     /// Share of the first blood pressure that is left in each body.
     pub pressure: [f32; 2],
     pub dt: f32,
@@ -249,7 +254,7 @@ fn work(
                         below: &|p| (floor.ground_height(p), floor.earthen(p)),
                         pressure: t.pressure,
                     };
-                    stage.advance(t.dt, t.swords, &around);
+                    stage.advance(t.dt, (t.swords, t.makes), &around);
                 }
                 Event::Clear => stage.clear(),
             }

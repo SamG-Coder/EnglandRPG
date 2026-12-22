@@ -288,7 +288,7 @@ impl System for Rest {
             self.leave();
             return Ok(());
         }
-        if duel.is_some_and(|duel| duel.on_guard()) {
+        if duel.is_some_and(|duel| duel.on_guard() || !duel.bare()) {
             if !self.on {
                 self.leave();
                 return Ok(());

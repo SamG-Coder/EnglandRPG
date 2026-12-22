@@ -297,12 +297,13 @@ impl Living {
         self.systems.folk.settle(walks, &self.cast, floor)
     }
 
-    /// Nobody wants to fight, and no sword is out.
+    /// Nobody wants to fight, and no sword is out. The player could begin.
     pub fn truce(floor: &Footing) -> Truce {
         Truce {
             eye: floor.step(work::SMITH.extend(0.), Vec3::ZERO),
             look: work::TO_THE_GATE,
             armed: [false; 2],
+            free: true,
         }
     }
 
@@ -461,6 +462,7 @@ impl Living {
     pub fn carried_home(&mut self) {
         let morning = self.parish.now.next(MORNING);
         self.parish.pass(morning.since(self.parish.now), true);
+        self.parish.man.drawn = false;
         self.passage = None;
     }
 

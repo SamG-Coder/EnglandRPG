@@ -1,92 +1,92 @@
-//! Two V01 surfaces made by tools/blender/arming_sword.py. Both owners
-//! reference the same immutable vertex charts, each with its own transform.
-use super::{Capacity, Kind, Part, Scene, Vertex, map_address, map_entries};
-use crate::nvidia::layers::Layer;
-use anyhow::{Context, Result, ensure};
-use bytemuck::Zeroable;
+//! The swords of the two who fight. Each is one part of steel and one of
+//! leather for either man. Both use the same vertices and charts, each with
+//! its own transform.
+use super::{
+    Capacity, FIGHTERS, Kind, Part, Scene, Vertex, map_address,
+    objects::{self, Surface},
+    resident,
+};
+use crate::{
+    combat::{DROPS, Make},
+    nvidia::layers::Layer,
+};
+use anyhow::{Result, ensure};
 use glam::{Vec3, Vec4};
-use std::io::Read;
 
-pub(super) fn reserve(capacity: &mut Capacity) {
-    capacity.vertices += 24_000;
-    capacity.indices += 3 * 84_000;
-    capacity.map_words += 256 * 1024;
-}
+/// The swords that a scene will need, read and counted before it is loaded.
+pub(super) struct Rack(Vec<(&'static Make, Vec<Surface>)>);
 
-fn words(reader: &mut &[u8]) -> Result<[usize; 2]> {
-    let mut raw = [0; 8];
-    reader.read_exact(&mut raw)?;
-    Ok([
-        u32::from_le_bytes(raw[..4].try_into()?) as usize,
-        u32::from_le_bytes(raw[4..].try_into()?) as usize,
-    ])
-}
-
-pub(super) fn append(scene: &mut Scene) -> Result<()> {
-    ensure!(
-        scene.actors.len() >= super::FIGHTERS,
-        "combat requires two animated fittings"
-    );
-    let asset = std::fs::read("fixtures/arms/IX13.bin")
-        .context("load the English sword from the project folder")?;
-    let mut reader = asset.strip_prefix(b"SW01").context("wrong sword version")?;
-    for (layer, expected) in [(Layer::Metal, [128, 512]), (Layer::Leather, [128, 128])] {
-        let [w, h] = words(&mut reader)?;
-        ensure!([w, h] == expected, "unexpected sword chart");
-        let offset = scene.maps.len().next_multiple_of(16);
-        scene.maps.resize(offset + 2 + w * h * 3, 0);
-        let chart = &mut scene.maps[offset..];
-        chart[..2].copy_from_slice(&[w as u32, h as u32]);
-        reader.read_exact(bytemuck::cast_slice_mut(&mut chart[2..]))?;
-        map_entries(chart)?;
-        let [count, faces] = words(&mut reader)?;
-        ensure!(
-            (3..=9600).contains(&count) && (1..=18000).contains(&faces),
-            "invalid sword dimensions"
-        );
-        let start = scene.vertices.len();
-        scene.vertices.resize(start + count, Vertex::zeroed());
-        reader.read_exact(bytemuck::cast_slice_mut(&mut scene.vertices[start..]))?;
-        let address = map_address(offset)?;
-        for v in &mut scene.vertices[start..] {
+impl Rack {
+    /// Every fight has the first. Where they can be changed it has them all.
+    pub fn open(all: bool, capacity: &mut Capacity) -> Result<Self> {
+        let makes = Make::all();
+        let makes = if all { makes } else { &makes[..1] };
+        let mut rack = Vec::with_capacity(makes.len());
+        for make in makes {
+            let surfaces = objects::open(&make.file())?;
             ensure!(
-                v.position.truncate().length() < 0.75 && v.uv.z == -1.,
-                "invalid blade"
+                (surfaces.iter().map(|it| it.layer)).eq([Layer::Metal, Layer::Leather]),
+                "the sword {} is not of steel and leather",
+                make.id
             );
-            v.uv.z = address;
+            for it in &surfaces {
+                capacity.vertices += it.vertices.len();
+                capacity.indices += it.indices.len() * FIGHTERS;
+                capacity.map_words = capacity.map_words.next_multiple_of(16) + it.chart.len();
+            }
+            rack.push((make, surfaces));
         }
-        let mut indices = vec![0u32; faces * 3];
-        reader.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
-        for id in &mut indices {
-            ensure!((*id as usize) < count, "bad sword index");
-            *id += start as u32;
+        capacity.vertices += DROPS * (ROWS + 1) * AROUND;
+        capacity.indices += DROPS * 6 * (ROWS - 1) * AROUND;
+        Ok(Self(rack))
+    }
+
+    pub fn append(self, scene: &mut Scene) -> Result<()> {
+        ensure!(
+            scene.actors.len() >= FIGHTERS,
+            "combat requires two animated fittings"
+        );
+        for (make, surfaces) in self.0 {
+            for mut it in surfaces {
+                let chart = bytemuck::cast_slice(&it.chart);
+                let address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                let start = scene.vertices.len() as u32;
+                for v in &mut it.vertices {
+                    v.uv.z = map_address(address)?;
+                }
+                it.indices.iter_mut().for_each(|i| *i += start);
+                scene.vertices.append(&mut it.vertices);
+                for actor in 0..FIGHTERS {
+                    let name = format!("Sword | {actor} | {} | {}", make.id, it.layer.name());
+                    let first = scene.indices.len() / 3;
+                    let mut part = Part::new(&name, first, it.indices.len() / 3, Kind::Equipment);
+                    part.actor = actor;
+                    part.layer = Some(it.layer);
+                    scene.parts.push(part);
+                    scene.indices.extend_from_slice(&it.indices);
+                }
+            }
         }
-        for actor in 0..super::FIGHTERS {
-            let name = format!("Sword | {actor} | {}", layer.name());
-            let mut part = Part::new(&name, scene.indices.len() / 3, faces, Kind::Equipment);
-            part.actor = actor;
-            part.layer = Some(layer);
-            scene.parts.push(part);
-            scene.indices.extend_from_slice(&indices);
+        // Independent, ray-visible droplets have tiny static BLASes. Only
+        // their transforms change. No vertex refits or emitter light sources.
+        for slot in 0..DROPS {
+            droplet(scene, slot);
         }
+        if !scene.wind.is_empty() {
+            scene.wind.resize(scene.vertices.len(), 0);
+        }
+        Ok(())
     }
-    ensure!(reader.is_empty(), "trailing sword payload");
-    // Independent, ray-visible droplets have tiny static BLASes. Only
-    // their transforms change. No vertex refits or emitter light sources.
-    for slot in 0..crate::combat::DROPS {
-        droplet(scene, slot);
-    }
-    if !scene.wind.is_empty() {
-        scene.wind.resize(scene.vertices.len(), 0);
-    }
-    Ok(())
 }
+
+/// Rows and corners of a droplet.
+const ROWS: usize = 7;
+const AROUND: usize = 12;
 
 /// A ball of one millimetre radius. The fight gives every drop its size.
 fn droplet(scene: &mut Scene, slot: usize) {
     use std::f32::consts::{PI, TAU};
-    const ROWS: u32 = 7;
-    const M: u32 = 12;
+    const M: u32 = AROUND as u32;
     let base = scene.vertices.len() as u32;
     let first = scene.indices.len() / 3;
     for i in 0..=ROWS {
@@ -102,8 +102,8 @@ fn droplet(scene: &mut Scene, slot: usize) {
                 uv: Vec4::new(0., 0., -1., 0.),
             });
             if i > 0 {
-                let a = base + (i - 1) * M + j;
-                let b = base + (i - 1) * M + (j + 1) % M;
+                let a = base + (i as u32 - 1) * M + j;
+                let b = base + (i as u32 - 1) * M + (j + 1) % M;
                 if i != 1 {
                     scene.indices.extend([a, a + M, b]);
                 }

@@ -8,6 +8,7 @@ mod blood;
 mod clash;
 mod cut;
 mod flesh;
+mod gird;
 mod impact;
 pub(crate) use blood::{Marks, Pass};
 pub(crate) use flesh::review::{Event, View};
@@ -23,12 +24,13 @@ pub(crate) use target::Mark;
 #[cfg(test)]
 pub(crate) mod tests;
 mod wound;
+pub(crate) use sword::Make;
 use sword::Sword;
 
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    people::{Fall, Frame, Hold, Rigid, Walk, WeaponArm, sword::ArmCommand},
+    people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::Scene,
     ways::{Body, Course},
 };
@@ -56,14 +58,16 @@ struct Blade {
     base: Vec3,
     tip: Vec3,
     edge: Vec3,
+    make: &'static Make,
 }
 impl Blade {
-    fn at(matrix: Mat4) -> Self {
-        // Guard and point measured from the grip in the IX.13 fixture.
+    fn at(matrix: Mat4, make: &'static Make) -> Self {
+        let [cross, point] = make.steel;
         Self {
-            base: matrix.transform_point3(Vec3::Z * 0.051),
-            tip: matrix.transform_point3(Vec3::Z * 0.746),
+            base: matrix.transform_point3(Vec3::Z * cross),
+            tip: matrix.transform_point3(Vec3::Z * point),
             edge: matrix.x_axis.truncate(),
+            make,
         }
     }
 
@@ -74,6 +78,7 @@ impl Blade {
             base: turn * (self.base - place.offset),
             tip: turn * (self.tip - place.offset),
             edge: turn * self.edge,
+            ..self
         }
     }
 
@@ -95,6 +100,8 @@ pub(crate) struct Truce {
     pub eye: Vec3,
     pub look: Vec2,
     pub armed: [bool; 2],
+    /// Nothing holds the player to it. He may use his sword all the same.
+    pub free: bool,
 }
 
 struct Fighter {
@@ -130,6 +137,8 @@ struct Fighter {
     /// He goes without a sword, and may have something else in his hands.
     bare: bool,
     hold: Option<Hold>,
+    /// The sword that he wears, where he can put one away.
+    gird: Option<gird::Gird>,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -138,6 +147,8 @@ struct Intent {
     /// Nothing once he is down.
     command: Option<ArmCommand>,
     strength: [f32; 7],
+    /// How the walk alone has him, while his arm goes over to the sword.
+    walking: Option<[Rigid; JOINTS]>,
 }
 
 impl Fighter {
@@ -180,16 +191,17 @@ impl Fighter {
             swings: 0,
             bare: false,
             hold: None,
+            gird: None,
         }
     }
 
     fn reset(&mut self) {
         self.stroke = Stroke::default();
-        self.arm = WeaponArm::default();
+        self.arm = WeaponArm::with(self.sword.make.steel);
         self.bid = Default::default();
         self.reached = Reached::default();
         self.response = Response::default();
-        self.sword = Sword::default();
+        self.sword = Sword::new(self.sword.make);
         self.support = Default::default();
         self.last = None;
         self.earlier = None;
@@ -205,6 +217,7 @@ impl Fighter {
         self.swings = 0;
         self.bare = false;
         self.hold = None;
+        self.gird = None;
     }
 
     /// He has no sword, and both arms belong to the walk.
@@ -255,7 +268,9 @@ impl Fighter {
     /// point of his sword, or will once he has turned the way he goes.
     fn rise(&self, frame: &Frame, floor: &Footing) -> f32 {
         let feet = frame.root.truncate();
-        let point = |way: Vec2| floor.ground_height(feet + 0.72 * way - 0.36 * way.perp());
+        let longer = self.sword.make.steel[1] - <&Make>::default().steel[1];
+        let ahead = 0.72 + 0.86 * longer;
+        let point = |way: Vec2| floor.ground_height(feet + ahead * way - 0.36 * way.perp());
         let front = frame.facing.map_or(Vec3::NEG_Y, |q| q * Vec3::NEG_Y);
         let now = point(front.truncate());
         let going = self.support.velocity();
@@ -300,11 +315,14 @@ impl Fighter {
             self.response.impact = self.support.velocity().extend(-0.07);
         }
         let able = self.able();
-        let mut sample = self.stroke.advance(dt, able, self.reached);
+        let make = self.sword.make;
+        let mut sample = self.stroke.advance(dt, able, make, self.reached);
         if sample.started {
             self.swings += 1;
         }
         let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
+        self.draw(dt);
+        let mut walking = None;
         let command = if self.response.down() {
             let legs = std::array::from_fn(|i| self.legs[i] * self.response.leg(i));
             let cause = self.response.cause(legs);
@@ -329,19 +347,25 @@ impl Fighter {
             None
         } else {
             self.support.apply(&self.walk, frame);
-            let mut pose = sample.pose;
+            let gird = self.gird.as_ref();
+            walking = gird.filter(|g| g.share() < 1.).map(|_| frame.joints);
+            let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose));
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
             let hold = self.grip * strength * self.response.grip();
-            let demand = if self.sword.held() { hold } else { 0. };
+            let grasps = self.sword.held() || gird.is_some_and(gird::Gird::grasps);
+            let demand = if grasps { hold } else { 0. };
             self.muscles.hand.advance(demand, dt);
             let mut command =
                 self.walk
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
-            let firm = if self.sword.held() { hold } else { 1. };
+            let held = arm::Held {
+                make: self.sword.make,
+                firm: if self.sword.held() { hold } else { 1. },
+            };
             let left = self.response.arm().map(|s| s * strength);
             let haste = self.stroke.haste();
-            (self.bid).follow(&mut command, &self.muscles, firm, left, haste, dt);
+            (self.bid).follow(&mut command, &self.muscles, held, left, haste, dt);
             let hilt = command.links(command.base, command.angle).hilt;
             let hilt = Rigid {
                 rotation: Quat::from_mat4(&hilt),
@@ -372,6 +396,7 @@ impl Fighter {
             sample,
             command,
             strength: self.response.arm().map(|s| s * strength),
+            walking,
         }
     }
 }
@@ -413,6 +438,8 @@ pub(crate) struct Duel {
     bind: impact::Bind,
     /// Joints within reach of each blade, kept to reuse their storage.
     near: [[Vec<cut::Near>; 2]; 2],
+    /// The parts of every sword that either man could have in his hand, two
+    /// for each make.
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
@@ -443,11 +470,15 @@ impl Duel {
             }
         }
         ensure!(
-            slots.iter().all(|s| s.len() == 2) && !drops.contains(&0),
+            slots[0].len() == slots[1].len()
+                && slots[0].len().is_multiple_of(2)
+                && !drops.contains(&0),
             "incomplete sword rig"
         );
+        let makes = &Make::all()[..slots[0].len() / 2];
         let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
-        let effects = blood::Effects::prepare(paths, [0, 1].map(|i| scene.actors[i].walk.clone()));
+        let walks = [0, 1].map(|i| scene.actors[i].walk.clone());
+        let effects = blood::Effects::prepare(paths, walks, makes);
         let mut fighters = [load(0)?, load(1)?];
         let settings = [settings, Settings::default()];
         for (s, f) in settings.into_iter().zip(&mut fighters) {
@@ -516,7 +547,8 @@ impl Duel {
     /// He is on his feet with a sword in his hand, and may use it.
     pub(crate) fn armed(&self) -> bool {
         let player = &self.fighters[0];
-        !player.response.down() && player.sword.held() && self.truce.is_none()
+        let may = self.truce.is_none_or(|truce| truce.free);
+        !player.response.down() && player.sword.held() && may
     }
 
     /// His hands are free for something else.
@@ -704,8 +736,11 @@ impl Duel {
             let whole = moment.swords[man].matrix();
             let held = self.fighters[man].sword.held();
             let sword = self.flesh.sword(man, whole, held, pose, behind);
-            for i in slots {
-                pose.transforms[*i] = sword;
+            for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
+                let his = std::ptr::eq(make, self.fighters[man].sword.make);
+                for i in parts {
+                    pose.transforms[*i] = if his { sword } else { STOWED.matrix() };
+                }
             }
         }
         self.effects.apply(pose, &self.drops, behind);
@@ -720,7 +755,7 @@ impl Duel {
                 .fighters
                 .each_ref()
                 .map(|f| f.last.clone().expect("take places before drawing")),
-            swords: self.fighters.each_ref().map(|f| f.sword.placement()),
+            swords: self.fighters.each_ref().map(Fighter::shown),
             mark: self.mark(),
         }
     }
@@ -759,10 +794,11 @@ impl Duel {
         let intents: [Intent; 2] =
             std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, floor));
         self.contend(&frames, &intents, floor, dt);
-        for ((f, frame), intent) in self.fighters.iter().zip(&mut frames).zip(&intents) {
+        for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {
             if let Some(command) = &intent.command {
                 f.walk.finish_weapon(frame, command, f.muscles.angle);
             }
+            f.keep(frame, intent);
         }
         if dt > 0. {
             for (i, was_held) in held.into_iter().enumerate() {
@@ -791,10 +827,12 @@ impl Duel {
                     }
             });
             let swords = std::array::from_fn(|i| {
-                let own = || self.fighters[i].sword.transform();
+                let own = || self.fighters[i].shown().matrix();
                 self.flesh.taken(i).unwrap_or_else(own)
             });
-            self.effects.advance(&frames, swords, flow, dt, floor);
+            let makes = self.fighters.each_ref().map(|f| f.sword.make);
+            self.effects
+                .advance(&frames, (swords, makes), flow, dt, floor);
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
             f.earlier = f.last.replace(frame);

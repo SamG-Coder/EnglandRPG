@@ -411,6 +411,7 @@ impl Bout {
         self.duel.look(control.forward);
         self.duel
             .carry(errand.as_ref().and_then(|job| job.hold(eye)));
+        self.duel.lay_aside(*kept);
         self.duel.step(floor, motion.frame, eye, dt);
         let stage = Stage {
             moment: self.duel.moment(),

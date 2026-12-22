@@ -38,6 +38,7 @@ const START: (Date, f64) = (
 );
 const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
+const SWORD: &str = "castile";
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
 
@@ -57,11 +58,13 @@ pub struct Parish {
 }
 
 impl Parish {
-    /// The first morning. He wears what his fitted items show.
+    /// The first morning. He wears what his fitted items show, and has the
+    /// sword that he brought home two years ago.
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
             pack: PACK.map(Thing::new).into(),
+            sword: Some(Thing::new(SWORD)),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {

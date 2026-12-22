@@ -311,7 +311,8 @@ impl Duel {
     /// Blood, injury and the record of one opening, new or deeper. Says
     /// whether it took a limb off.
     fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) -> bool {
-        let sword = self.fighters[owner].sword.transform();
+        let sword = &self.fighters[owner].sword;
+        let sword = (sword.transform(), sword.make);
         self.effects.contact(owner, target, hit, frame, sword);
         let now = self.time();
         let f = &mut self.fighters[target];
