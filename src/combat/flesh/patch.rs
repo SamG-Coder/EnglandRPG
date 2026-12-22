@@ -45,6 +45,16 @@ pub(super) struct Node {
     pub old: u32,
 }
 
+/// Along the warp and the weft of a face of woven cloth, either way round.
+fn weave(corners: [Node; 3]) -> Option<[Vec3; 2]> {
+    let [a, b, c] = corners.map(|n| (n.place(), n.uv.truncate().truncate()));
+    let (e, f) = (b.0 - a.0, c.0 - a.0);
+    let (s, t) = (b.1 - a.1, c.1 - a.1);
+    let warp = (e * t.y - f * s.y).try_normalize()?;
+    let weft = (f * s.x - e * t.x).try_normalize()?;
+    (warp.dot(weft).abs() < 0.7).then_some([warp, weft])
+}
+
 impl Node {
     /// A point part of the way along an edge. The result is the same from
     /// either end.
@@ -394,7 +404,8 @@ impl Patch {
         });
     }
 
-    /// Thread ends along the edges of cut cloth, once it has moved.
+    /// Thread ends along the edges of cut cloth, once it has moved. They leave
+    /// it along the warp and the weft, and each falls apart into two fibres.
     pub fn fray(&mut self, side: &mut Vec<i8>, edge: &[u32], length: f32) {
         const APART: f32 = 0.00052;
         let cut: Set<u32> = edge.iter().copied().collect();
@@ -406,7 +417,8 @@ impl Patch {
             }) else {
                 continue;
             };
-            let [a, b, c] = std::array::from_fn(|j| self.nodes[ids[(k + j) % 3] as usize]);
+            let corners = std::array::from_fn(|j| self.nodes[ids[(k + j) % 3] as usize]);
+            let [a, b, c] = corners;
             let along = b.place() - a.place();
             let run = along.length();
             let Some(along) = along.try_normalize() else {
@@ -417,39 +429,69 @@ impl Patch {
                 continue;
             };
             let place = ((a.rest + b.rest) * 5e5).as_ivec3();
-            let count = (run / APART + random(place, 201)) as u32;
-            for n in 0..count {
-                let dice = |salt: u32| random(place, 211 + 31 * n + salt);
-                let root = Node::between(&a, &b, dice(0));
-                let long = length * (0.25 + dice(1) * dice(2) * 1.5);
-                let up = root.normal;
-                let lean = along * (1.3 * (dice(3) - 0.5)) + up * (0.9 * (dice(4) - 0.4));
-                let first = (into + lean).normalize();
-                let turn = along * (1.8 * (dice(5) - 0.5)) + up * (1.4 * (dice(6) - 0.6));
-                let second = (first + turn).normalize();
-                let wide = along * (0.00013 + 0.00005 * dice(7));
-                let middle = first * (0.55 * long);
-                let tip = middle + second * (0.45 * long);
-                let start = self.nodes.len() as u32;
-                for (offset, bend) in [
-                    (-wide, first),
-                    (wide, first),
-                    (middle - wide * 0.8, first),
-                    (middle + wide * 0.8, first),
-                    (tip, second),
-                ] {
-                    self.nodes.push(Node {
-                        shift: root.shift + offset,
-                        normal: up.reject_from_normalized(bend).normalize_or(up),
-                        ..root
-                    });
-                    side.push(side[ids[k] as usize]);
-                }
-                for ids in [[0, 1, 2], [1, 3, 2], [2, 3, 4]] {
-                    self.faces.push(Face {
-                        ids: ids.map(|i| start + i),
-                        old: NEW,
-                    });
+            let here = side[ids[k] as usize];
+            let ways = weave(corners).unwrap_or([into, along]);
+            for (system, way) in ways.into_iter().enumerate() {
+                let share = way.dot(into);
+                let way = way * share.signum();
+                let salt = 211 + 5003 * system as u32;
+                let count = (run * share.abs() / APART + random(place, salt - 10)) as u32;
+                for n in 0..count {
+                    let dice = |k: u32| random(place, salt + 31 * n + k);
+                    let root = Node::between(&a, &b, dice(0));
+                    let up = root.normal;
+                    let aside = way.cross(up).normalize_or(along);
+                    let long = length * (0.3 + 0.5 * dice(1) + 1.4 * dice(2).powi(5));
+                    // A thread keeps the crimp of the weave and droops.
+                    let turn = |from: Vec3, k: u32, much: f32| {
+                        let off = aside * (dice(k) - 0.5) + up * (dice(k + 1) - 0.55);
+                        (from + off * much).normalize()
+                    };
+                    let first = turn(way, 3, 0.5);
+                    let second = turn(first, 5, 1.1);
+                    let wide = 0.00012 + 0.00004 * dice(7);
+                    // Its foot fills the gap that a slanting edge leaves.
+                    let foot = along * (wide / share.abs().max(0.3));
+                    let foot = foot * aside.dot(along).signum();
+                    let middle = first * (0.4 * long);
+                    let end = middle + second * (0.35 * long);
+                    let fibre = |k: u32, to: f32| {
+                        let way = turn(second + aside * (0.3 * to), k, 1.2);
+                        end + aside * (0.6 * to * wide) + way * (long * (0.15 + 0.3 * dice(k + 2)))
+                    };
+                    let start = self.nodes.len() as u32;
+                    for (offset, bend) in [
+                        (-foot, way),
+                        (foot, way),
+                        (middle - aside * wide, first),
+                        (middle + aside * wide, first),
+                        (end - aside * wide, second),
+                        (end, second),
+                        (end + aside * wide, second),
+                        (fibre(8, -1.), second),
+                        (fibre(11, 1.), second),
+                    ] {
+                        self.nodes.push(Node {
+                            shift: root.shift + offset,
+                            normal: up.reject_from_normalized(bend).normalize_or(up),
+                            ..root
+                        });
+                        side.push(here);
+                    }
+                    for ids in [
+                        [0, 1, 3],
+                        [0, 3, 2],
+                        [2, 3, 5],
+                        [2, 5, 4],
+                        [3, 6, 5],
+                        [4, 5, 7],
+                        [5, 6, 8],
+                    ] {
+                        self.faces.push(Face {
+                            ids: ids.map(|i| start + i),
+                            old: NEW,
+                        });
+                    }
                 }
             }
         }
@@ -535,6 +577,40 @@ mod tests {
         b.uv = Vec4::new(0., 0., -1.5, -402.);
         let uv = Node::between(&a, &b, 0.5).uv;
         assert!((uv.z + 1.25).abs() < 1e-6 && (uv.w + 401.).abs() < 1e-3);
+    }
+
+    #[test]
+    fn thread_ends_leave_a_cut_along_the_weave() {
+        let mut patch = sheet([-8, -8], [8, 8]);
+        // More threads of the weft than of the warp end at this edge.
+        let [warp, weft] = [Vec3::new(0.6, 0.8, 0.), Vec3::new(-0.8, 0.6, 0.)];
+        for n in &mut patch.nodes {
+            n.uv = Vec4::new(n.rest.dot(weft), n.rest.dot(warp), 0.001, 0.) * 40.;
+        }
+        patch.refine(|p| 0.0004 + 0.13 * p.x.abs());
+        let mut side = patch.split(Vec3::ZERO, Vec3::X, 0.00005, |_| true);
+        let edge = patch.part(&mut side, |_| true);
+        let whole = patch.faces.len();
+        patch.fray(&mut side, &edge, 0.002);
+        assert_eq!(side.len(), patch.nodes.len());
+        let mut ends = [0; 2];
+        for thread in patch.faces[whole..].chunks_exact(7) {
+            let first = thread[0].ids[0];
+            let at = |k: u32| patch.nodes[(first + k) as usize].place();
+            let way = (at(2) + at(3) - at(0) - at(1)).normalize();
+            let [a, b] = [warp, weft].map(|w| way.dot(w).abs());
+            assert!(a.max(b) > 0.9, "a thread ran off to {way}");
+            assert!(
+                way.x * f32::from(side[first as usize]) < 0.,
+                "into the cloth"
+            );
+            ends[usize::from(b > a)] += 1;
+        }
+        // Both sides of 16 mm, with a thread every 0.52 mm.
+        assert!(
+            (25..50).contains(&ends[0]) && (38..60).contains(&ends[1]),
+            "{ends:?}"
+        );
     }
 
     #[test]
