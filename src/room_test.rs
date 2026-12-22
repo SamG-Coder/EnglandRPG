@@ -192,7 +192,7 @@ fn control(scene: &Scene, cam: Camera, light: [Vec4; 4]) -> DVec3 {
     fine
 }
 
-fn settings() -> Settings {
+pub(crate) fn settings() -> Settings {
     Settings {
         dlss: crate::dlss::Mode::REFERENCE,
         depth: 1,
@@ -203,6 +203,7 @@ fn settings() -> Settings {
         curve: crate::renderer::Curve::Linear,
         power: 1.,
         rebuild: false,
+        regroup: true,
         micromap: Some(0),
         uniform: true,
         nee: 1,
@@ -332,6 +333,38 @@ fn room_grass_gpu() -> Result<()> {
             }
         }
         eprintln!("grass retained={retained}, 8 cases, maximum relative split error {peak}");
+    }
+    drop(device);
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
+/// The compute form and the regrouped ray generation form share one source
+/// and the same random numbers.
+#[test]
+#[ignore = "requires Vulkan ray queries and validation"]
+fn regrouped_paths_gpu() -> Result<()> {
+    let device = Gpu::new(None, true, "")?;
+    if device.rays.is_none() {
+        eprintln!("this card does not regroup paths");
+        return Ok(());
+    }
+    let pigment = Vec3::new(0.48, 0.19, 0.);
+    for (mapped, roughness) in [(None, 0.4), (Some([128, 255]), 0.565)] {
+        let scene = plane(mapped, roughness, pigment, 0.35, 1.)?;
+        let mut energy = [DVec3::ZERO; 2];
+        for (regroup, total) in [false, true].into_iter().zip(&mut energy) {
+            let s = Settings {
+                regroup,
+                ..settings()
+            };
+            let mut r = Renderer::new(&device, &scene, SIDE, SIDE, s)?;
+            r.camera = viewpoint(0.48, 1.)?;
+            *total = measure(&mut r, 4)?;
+        }
+        let err = ((energy[1] - energy[0]) / energy[0]).abs();
+        eprintln!("roughness {roughness}, relative difference {err}");
+        assert!(err.is_finite() && err.max_element() < 1.0e-4, "{energy:?}");
     }
     drop(device);
     assert_eq!(gpu::validation_errors(), 0);

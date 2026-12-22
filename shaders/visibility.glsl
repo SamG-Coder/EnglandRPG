@@ -44,7 +44,7 @@ Footprint footprintAt(vec4 uv,uint off) {
     return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
 }
 Footprint footprint(vec4 uv) { return footprintAt(uv,uint(uv.z)); }
-#ifdef SHARED_SRGB
+#if defined(SHARED_SRGB) && !defined(RAYGEN)
 // A path can shade several textured hits. Decode the 256 possible
 // colour codes once for the 8 by 8 group, including partial tiles.
 shared float linear8[256];
@@ -61,7 +61,7 @@ void prepareColour() {
 #endif
 vec4 decodeMap(uint p,bool colour) {
     vec4 t=unpackUnorm4x8(p);
-#ifdef SHARED_SRGB
+#if defined(SHARED_SRGB) && !defined(RAYGEN)
     if(colour)t.rgb=vec3(linear8[p&255u],linear8[(p>>8)&255u],linear8[(p>>16)&255u]);
 #else
     if(colour)t.rgb=mix(pow((t.rgb+.055)/1.055,vec3(2.4)),t.rgb/12.92,lessThanEqual(t.rgb,vec3(.04045)));

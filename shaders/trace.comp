@@ -1,5 +1,9 @@
 #version 460
 #extension GL_EXT_ray_query : require
+#ifdef RAYGEN
+#extension GL_EXT_ray_tracing : require
+#extension GL_NV_shader_invocation_reorder : require
+#endif
 #include "frame.glsl"
 #include "daylight.glsl"
 
@@ -24,6 +28,13 @@ uvec4 rays;
 #include "layers.glsl"
 uint layerRecordNow;
 uvec2 samplePixel;
+// This pixel's words for reflection[], stored once when its paths are
+// done. After a regroup a path can continue on another core. Two writes to
+// the same words, one on each side of it, would have no defined order.
+uvec4 opticalRecord;
+// The same for the first sample of a still picture and for what later
+// samples of the pixel find out about it.
+vec4 firstGuide,firstColor;
 
 // Issue the three indexed reads together for a resident triangle. Each
 // corner of a streamed triangle can still belong to a different page.
@@ -46,6 +57,9 @@ void loadTriangle(int tri,out Vertex a,out Vertex b,out Vertex c) {
 // at a time. Groups along incomplete edges keep their original positions.
 // All random sequences and image accesses use the destination pixel.
 uvec2 tracePixel() {
+#ifdef RAYGEN
+    return gl_LaunchIDEXT.xy;
+#else
     const uint side=16u, mask=side-1u;
     uvec2 g=gl_WorkGroupID.xy;
     uvec2 full=gl_NumWorkGroups.xy&~mask;
@@ -55,7 +69,22 @@ uvec2 tracePixel() {
         g.y=(g.y&~mask)+((k/side)&mask);
     }
     return g*gl_WorkGroupSize.xy+gl_LocalInvocationID.xy;
+#endif
 }
+
+#ifdef RAYGEN
+// Neighbouring paths soon reach different surfaces, and a core then runs
+// their branches one after another. Let the card collect paths that stand
+// on the same kind of surface. Each path keeps its pixel, its random
+// numbers and its result.
+void regroup(int objectID) {
+    uvec4 flags=objects[objectID].flags;
+    uint layer=materialLayer(flags);
+    uint key=layer==HAIR_LAYER?1u:layer==SKIN_LAYER?2u:layer!=0u?3u:
+        (flags.y&0x80000000u)!=0u?4u:flags.x!=0u?5u:6u;
+    reorderThreadNV(key,3u);
+}
+#endif
 
 uint scramble(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu;
@@ -109,16 +138,21 @@ float rand() {
 vec2 random2(){float a=rand(); return vec2(a,rand());}
 float mis(float a,float b) {return 1./(1.+sq(b/max(a,1.e-24)));}
 void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
-    if(initial) {
+    if(liveCamera) {
         guide[i]=g;
         albedo[i]=color;
         return;
     }
+    if(initial) {
+        firstGuide=g;
+        firstColor=color;
+        return;
+    }
     // Pixels crossing a silhouette or emitter boundary already contain
     // subpixel coverage. Never filter that coverage as a flat patch.
-    vec4 first=guide[i];
+    vec4 first=firstGuide;
     if(abs(g.w-first.w)>.012*first.w || dot(g.xyz,first.xyz)<.97
-       || distance(color,albedo[i])>.07)albedo[i].w=2.;
+       || distance(color,firstColor)>.07)firstColor.w=2.;
 }
 // Sample the same barycentric point on the preceding pose.
 vec3 previousWorld(Hit h) {
@@ -194,7 +228,7 @@ void primary(uint i,Hit h,vec3 worldPos,vec3 n,vec3 ng,vec3 d,float roughness,fl
     precise vec3 ray=fixedHit?(frame.eye.xyz-frame.oldEye.xyz)+h.t*d:old-frame.oldEye.xyz;
     vec2 motion=held?frame.jitter.xy-frame.jitter.zw:previousMotion(i,ray);
     if(flags==0u && roughness<=.22 && spec>.015 && dot(n,d)<0. && dot(ng,reflect(d,n))>0.)
-        reflection[i]=reflectedGuide(i,h,worldPos,n,d,old,roughness);
+        opticalRecord=reflectedGuide(i,h,worldPos,n,d,old,roughness);
     if((instance.w&1u)!=0u)flags|=RIGID;
     uint tag=objectTag(uint(h.objectID+1))|flags;
     hitInfo[i]=uvec4(packHalf2x16(motion),floatBitsToUint(held?h.t:length(ray)),tag,
@@ -300,6 +334,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             }
             break;
         }
+#ifdef RAYGEN
+        regroup(h.objectID);
+#endif
         if(liveCamera && branch==0u && level==0u)firstHit=h;
         if(!liveCamera && level==0u)firstRange=h.t;
         if(!liveCamera && level==0 && frame.climate.y>0.)flame=fireSight(o,d,h.t);
@@ -341,9 +378,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             // optical history and lobe width elsewhere in the filter.
             // Only co<=0 kills the entire GGX lobe. When just the
             // ideal reflection crosses the horizon its tail can still hit.
-            if(s.sloped && dot(m,d)>=0.)reflection[i].x=NO_COAT;
-            if(flags==LEAF)reflection[i]=uvec4(uint(h.tri),0u,packUnorm2x16(h.b.yz),0u);
-            if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
+            if(s.sloped && dot(m,d)>=0.)opticalRecord.x=NO_COAT;
+            if(flags==LEAF)opticalRecord=uvec4(uint(h.tri),0u,packUnorm2x16(h.b.yz),0u);
+            if(glass)opticalRecord=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,ng,d,
                     roughness,glass?1.:s.spec,flags);
         }
@@ -523,7 +560,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // The sentinel cannot alias those records.
         if(liveCamera && level==0u && unlit && roughness>.35 && s.spec<.03 &&
            objects[h.objectID].flags.x==0u && (objects[h.objectID].flags.w&1u)==0u)
-            reflection[i].z=BELOW_PANEL;
+            opticalRecord.z=BELOW_PANEL;
         uint trials=noLamp || connectWater?0u:uint(samples);
         for(uint k=0;k<trials;k++){
             vec2 lightXi=(liveCamera && level==0)?stratified(branch*uint(samples)+k,branches*uint(samples),0u):shifted(xi,k,samples);
@@ -642,14 +679,20 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
 }
 
 void main(){
+#ifndef RAYGEN
     prepareColour();
+#endif
     samplePixel=tracePixel();
     uvec2 xy=samplePixel;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);
     vec4 sum=vec4(0);
     rays=uvec4(0);
-    if(liveCamera)reflection[i]=uvec4(0);
+    opticalRecord=uvec4(0);
+    if(!liveCamera) {
+        firstGuide=guide[i];
+        firstColor=albedo[i];
+    }
     branches=1u;
     layerRecordNow=SKY_LAYER;
     vec4 components=vec4(0.);
@@ -673,7 +716,12 @@ void main(){
             components+=vec4(min(highlight.rgb,l),highlight.w);
         }
     }
+    if(!liveCamera) {
+        guide[i]=firstGuide;
+        albedo[i]=firstColor;
+    }
     if(liveCamera) {
+        reflection[i]=opticalRecord;
         if(layered()) {
             uint layer=layerRecordNow&31u;
             bool scatters=layer!=SKY_LAYER && layer!=LIGHT_LAYER;

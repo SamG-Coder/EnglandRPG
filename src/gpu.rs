@@ -7,7 +7,8 @@ use anyhow::{Context, Result, anyhow, ensure};
 use ash::{
     ext::debug_utils,
     khr::{
-        acceleration_structure as accel, deferred_host_operations, ray_query, surface, swapchain,
+        acceleration_structure as accel, deferred_host_operations, ray_query,
+        ray_tracing_pipeline as ray_pipeline, surface, swapchain,
     },
     vk,
 };
@@ -218,12 +219,21 @@ pub struct OpacitySupport {
     pub max_level: u32,
 }
 
+/// Ray generation shaders whose paths the card can regroup as they run.
+/// Every other adapter runs the same path tracer as a compute shader.
+pub struct RaySupport {
+    pub loader: ray_pipeline::Device,
+    pub handle: u32,
+    pub base: u64,
+}
+
 pub struct Gpu {
     instance: Instance,
     physical: vk::PhysicalDevice,
     pub dev: ash::Device,
     pub accel: accel::Device,
     pub opacity: Option<OpacitySupport>,
+    pub rays: Option<RaySupport>,
     pub queue: vk::Queue,
     family: u32,
     pub graphics_queue: bool,
@@ -412,6 +422,47 @@ impl Gpu {
                     ash::khr::synchronization2::NAME,
                 ]);
             }
+            let regroup = [
+                ray_pipeline::NAME,
+                ash::nv::ray_tracing_invocation_reorder::NAME,
+            ];
+            let mut groups = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
+            let mut can_regroup = {
+                let available = inst.enumerate_device_extension_properties(physical)?;
+                regroup.iter().all(|name| {
+                    available
+                        .iter()
+                        .any(|x| x.extension_name_as_c_str() == Ok(name))
+                })
+            };
+            if can_regroup {
+                let mut launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default();
+                let mut reorder =
+                    vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default();
+                inst.get_physical_device_features2(
+                    physical,
+                    &mut vk::PhysicalDeviceFeatures2::default()
+                        .push_next(&mut launch)
+                        .push_next(&mut reorder),
+                );
+                let mut order =
+                    vk::PhysicalDeviceRayTracingInvocationReorderPropertiesNV::default();
+                inst.get_physical_device_properties2(
+                    physical,
+                    &mut vk::PhysicalDeviceProperties2::default()
+                        .push_next(&mut groups)
+                        .push_next(&mut order),
+                );
+                // Older cards accept the call and move nothing. They have not
+                // been measured here and keep the compute shader.
+                can_regroup = launch.ray_tracing_pipeline != 0
+                    && reorder.ray_tracing_invocation_reorder != 0
+                    && order.ray_tracing_invocation_reorder_reordering_hint
+                        == vk::RayTracingInvocationReorderModeNV::REORDER;
+            }
+            if can_regroup {
+                required.extend(regroup);
+            }
             #[cfg(ngx)]
             let ngx_names = crate::dlss::extensions(false);
             #[cfg(streamline)]
@@ -519,6 +570,16 @@ impl Gpu {
                     .push_next(&mut enable_sync)
                     .push_next(&mut enable_mic);
             }
+            let mut enable_launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default()
+                .ray_tracing_pipeline(true);
+            let mut enable_reorder =
+                vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default()
+                    .ray_tracing_invocation_reorder(true);
+            if can_regroup {
+                create = create
+                    .push_next(&mut enable_launch)
+                    .push_next(&mut enable_reorder);
+            }
             let dev = inst.create_device(physical, &create, None)?;
             #[cfg(streamline)]
             if let Some(sl) = &mut instance.streamline {
@@ -540,6 +601,14 @@ impl Gpu {
                 sync: ash::khr::synchronization2::Device::new(inst, &dev),
                 max_level: limit,
             });
+            let rays = can_regroup.then(|| RaySupport {
+                loader: ray_pipeline::Device::new(inst, &dev),
+                handle: groups.shader_group_handle_size,
+                base: groups
+                    .shader_group_base_alignment
+                    .max(groups.shader_group_handle_alignment)
+                    .into(),
+            });
             let queue = dev.get_device_queue(family, 0);
             let accel = accel::Device::new(inst, &dev);
             eprintln!(
@@ -552,6 +621,7 @@ impl Gpu {
                 dev,
                 accel,
                 opacity,
+                rays,
                 queue,
                 family,
                 graphics_queue,
@@ -1128,6 +1198,15 @@ impl Queue {
         let b = [vk::MemoryBarrier::default()
             .src_access_mask(from)
             .dst_access_mask(to)];
+        // The path tracer shares its buffers with the compute passes.
+        let with_rays = |stage: vk::PipelineStageFlags| {
+            if self.g.rays.is_some() && stage.contains(vk::PipelineStageFlags::COMPUTE_SHADER) {
+                stage | vk::PipelineStageFlags::RAY_TRACING_SHADER_KHR
+            } else {
+                stage
+            }
+        };
+        let (src, dst) = (with_rays(src), with_rays(dst));
         unsafe {
             self.g.dev.cmd_pipeline_barrier(
                 self.cmd,

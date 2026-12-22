@@ -28,6 +28,7 @@ mod ground_test;
 #[cfg(test)]
 mod hearth_test;
 mod history;
+mod launch;
 #[cfg(test)]
 mod leak_test;
 mod residency;
@@ -209,6 +210,9 @@ pub struct Settings {
     pub curve: Curve,
     pub power: f32,
     pub rebuild: bool,
+    /// Trace in a ray generation shader that regroups its paths, where the
+    /// card supports it.
+    pub regroup: bool,
     pub micromap: Option<u32>,
     pub uniform: bool,
     pub nee: u32,
@@ -229,6 +233,8 @@ struct Programs {
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
     pipes: [vk::Pipeline; 22],
+    // Takes the place of pipes[0] on cards that can regroup paths.
+    launch: Option<launch::Launch>,
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -293,7 +299,11 @@ impl Programs {
                             25..=28 | 30 => Dt::COMBINED_IMAGE_SAMPLER,
                             _ => storage,
                         })
-                        .stage_flags(vk::ShaderStageFlags::COMPUTE)
+                        .stage_flags(if g.rays.is_some() {
+                            vk::ShaderStageFlags::COMPUTE | vk::ShaderStageFlags::RAYGEN_KHR
+                        } else {
+                            vk::ShaderStageFlags::COMPUTE
+                        })
                 })
                 .collect::<Vec<_>>();
             let d = &g.dev;
@@ -308,6 +318,7 @@ impl Programs {
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
                 pipes: [vk::Pipeline::null(); 22],
+                launch: None,
             };
             let sizes = [
                 (storage, 69),
@@ -368,11 +379,6 @@ impl Programs {
                 if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire) {
                     continue;
                 }
-                let spv = read_spv(&mut Cursor::new(code))?;
-                let m = d.create_shader_module(
-                    &vk::ShaderModuleCreateInfo::default().code(&spv),
-                    None,
-                )?;
                 let profile = match i {
                     0 => {
                         u32::from(settings.temporal)
@@ -389,6 +395,19 @@ impl Programs {
                 };
                 let constants = [profile, map_bias, u32::from(scene.actors.len() == 2)];
                 let info = crate::gpu::shader_constants(&constants);
+                if i == 0
+                    && settings.regroup
+                    && let Some(rays) = &g.rays
+                {
+                    out.launch = Some(launch::Launch::new(g, rays, out.layout, &info)?);
+                    crate::load_mark("ray generation");
+                    continue;
+                }
+                let spv = read_spv(&mut Cursor::new(code))?;
+                let m = d.create_shader_module(
+                    &vk::ShaderModuleCreateInfo::default().code(&spv),
+                    None,
+                )?;
                 let stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
                     .module(m)
@@ -1217,7 +1236,12 @@ impl Renderer {
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);
         self.q.probe("fire");
-        dispatch(0);
+        if let Some(launch) = &p.launch {
+            let set = p.sets[self.frame_index as usize & 1];
+            launch.record(&self.q, p.layout, set, [w, h]);
+        } else {
+            dispatch(0);
+        }
         if let Some(cache) = &self.cache {
             cache.collect(&self.q);
         }

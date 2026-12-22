@@ -68,6 +68,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --third-person     control the fitted resident in the live Village
                      --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
+  --regroup auto|off  regroup paths by surface where the card can (default auto)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
   --reflex off|on|boost  --frame-generation off|2x|3x|4x|5x|6x  --vsync off|on
@@ -200,6 +201,7 @@ impl Options {
                 curve: Curve::Linear,
                 power: 1.,
                 rebuild: false,
+                regroup: true,
                 micromap: Some(0),
                 uniform: false,
                 nee: 1,
@@ -353,6 +355,13 @@ impl Options {
                 "--soundtrack" => s.soundtrack = true,
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
+                "--regroup" => {
+                    s.settings.regroup = match next()?.as_str() {
+                        "auto" => true,
+                        "off" => false,
+                        _ => bail!("expected --regroup auto or off"),
+                    }
+                }
                 "--micromap" => {
                     let v = next()?;
                     s.settings.micromap = if v == "auto" { None } else { Some(v.parse()?) };
