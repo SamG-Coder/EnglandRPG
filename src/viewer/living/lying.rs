@@ -172,7 +172,11 @@ impl System for Things {
         // A sword goes to his side if none is there.
         let man = &mut now.parish.man;
         if man.sword.is_none() {
-            let sword = |it: &Thing| now.kinds.of(it).is_some_and(|kind| kind.sort == Sort::Sword);
+            let sword = |it: &Thing| {
+                now.kinds
+                    .of(it)
+                    .is_some_and(|kind| kind.sort == Sort::Sword)
+            };
             man.sword = man.held.take_if(|it| sword(it));
         }
         if let Some(id) = taken.and_then(|it| it.thing.whose) {
@@ -331,7 +335,10 @@ mod tests {
             let man = &living.parish.man;
             let [side, hand] = [&man.sword, &man.held].map(|it| Some(it.as_ref()?.kind.as_str()));
             let there = Some("forfeit");
-            assert_eq!((side, hand), has.map_or((there, None), |has| (Some(has), there)));
+            assert_eq!(
+                (side, hand),
+                has.map_or((there, None), |has| (Some(has), there))
+            );
         }
     }
 

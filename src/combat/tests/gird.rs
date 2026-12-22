@@ -187,7 +187,7 @@ fn combat_a_sword_changed_behind_a_page_has_changed_at_once() {
         let i = step(t);
         let (make, drawn) = match i {
             ..200 => (first, true),
-            ..300 => (other, false),
+            200..300 => (other, false),
             _ => (None, false),
         };
         assert_eq!(duel.change(make, drawn), matches!(i, 0 | 200 | 300));
@@ -198,8 +198,8 @@ fn combat_a_sword_changed_behind_a_page_has_changed_at_once() {
         let now = (man.sword.make.index(), man.sword.held(), man.bare, far);
         match step(t) {
             0 | 1 => {}
-            ..=200 => assert_eq!(now, (0, true, false, false)),
-            ..=300 => assert_eq!(now, (1, false, true, false)),
+            2..=200 => assert_eq!(now, (0, true, false, false)),
+            201..=300 => assert_eq!(now, (1, false, true, false)),
             _ => assert!(man.bare && far),
         }
     });
