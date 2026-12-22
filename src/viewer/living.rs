@@ -2,7 +2,7 @@
 //! system has a file of its own here and answers the same questions: what
 //! could he do now, he does it, time passes, and how does it look.
 //! docs/production/systems.md says what each of them has to do.
-use super::{bout::Bout, *};
+use super::{bout::Bout, player::Way, *};
 use crate::{
     combat::Truce,
     legend, menu,
@@ -291,6 +291,7 @@ impl Living {
         );
         self.systems.torch.settle(scene);
         self.objects = Objects::new(&scene.objects);
+        self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.folk.settle(walks, &self.cast, floor)
@@ -427,6 +428,16 @@ impl Living {
 
     pub fn keeps_him(&self) -> bool {
         self.systems.all().iter().any(|s| s.keeps_him())
+    }
+
+    /// Where he goes by himself.
+    pub fn way(&self) -> Option<Way> {
+        self.systems.rest.way()
+    }
+
+    /// How far his body is from where he would stand. The lens goes with it.
+    pub fn aside(&self) -> Vec3 {
+        self.systems.rest.aside()
     }
 
     /// What X does now, for the foot of the picture.
