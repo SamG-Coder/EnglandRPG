@@ -166,6 +166,22 @@ impl Transform {
     }
 }
 
+/// Every part starts where the pose puts it. Someone who stands still from the
+/// first frame on gets no later update, and a head left at its unposed place
+/// would look for its history there for as long as it stays still.
+fn placed(parts: &[Part], prefixes: &[u32], pose: &[Mat4]) -> Vec<Transform> {
+    parts
+        .iter()
+        .zip(prefixes)
+        .zip(pose)
+        .map(|((part, &prefix), &m)| Transform {
+            current: m,
+            previous: m,
+            ..Transform::from_part(part, prefix)
+        })
+        .collect()
+}
+
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -717,12 +733,7 @@ impl Renderer {
         )?;
         let film = Film::new(g, [w, h], settings.temporal, dlss.as_ref())?;
         let pose = s.pose(Time::default())?;
-        let mut objects = s
-            .parts
-            .iter()
-            .zip(&world.prefix_offsets)
-            .map(|(p, &prefix)| Transform::from_part(p, prefix))
-            .collect::<Vec<_>>();
+        let mut objects = placed(&s.parts, &world.prefix_offsets, &pose.transforms);
         if let Some(site) = &s.site {
             objects.reserve(site.instances.len());
             for p in &site.instances {

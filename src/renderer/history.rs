@@ -167,6 +167,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_head_that_never_moves_starts_without_motion() {
+        let mut head = crate::motion::Part::new("scalp", 0, 1, Kind::Head);
+        head.placement = Mat4::from_translation(Vec3::X);
+        let posed = head.placement * Mat4::from_rotation_z(0.07);
+        let start = crate::renderer::placed(&[head], &[0], &[posed])[0];
+        assert_eq!([start.current, start.previous], [posed; 2]);
+    }
+
+    #[test]
     fn aperture_response_follows_the_occluder_not_the_room_origin() {
         let center = Vec3::new(132., -149., 7.);
         let offset = Vec3::new(0.3, 0.025, 0.4);
@@ -204,7 +213,10 @@ mod tests {
 
     #[test]
     fn a_fading_lamp_keeps_its_history_but_a_switch_cuts_it() {
-        let lamps = [Vec4::new(12.1, 11.44, 10.3, 0.), Vec4::new(5.2, 5.6, 6.2, 0.)];
+        let lamps = [
+            Vec4::new(12.1, 11.44, 10.3, 0.),
+            Vec4::new(5.2, 5.6, 6.2, 0.),
+        ];
         assert_eq!(dimming(lamps, lamps), 0.);
         // The fastest step of the eight second inspection fade at 60 Hz.
         let fade = dimming([lamps[0] * 0.9991, lamps[1]], lamps);
