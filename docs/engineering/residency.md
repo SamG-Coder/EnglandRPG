@@ -10,7 +10,10 @@ Use `--mesh-cache-mib 512` to cap the immutable attribute cache at 512 MiB. Zero
 
 ## What fills the card
 
-Structures that stand still are built with room for the worst case, because the driver has not seen a triangle when it answers how large they will be. Afterwards the card knows the true size, and each is copied to a place of just that size ([press.rs](../../src/accel/press.rs)). In the Village that leaves 883 MiB of 2,860. At most 512 MiB wait for their copies at a time, so loading needs less room as well.
+Two forms of the same data take less room and give the same picture.
+
+- **Structures that stand still** are built with room for the worst case, because the driver has not seen a triangle when it answers how large they will be. Afterwards the card knows the true size, and each is copied to a place of just that size ([press.rs](../../src/accel/press.rs)). In the Village that leaves 883 MiB of 2,860. At most 512 MiB wait for their copies at a time, so loading needs less room as well.
+- **Maps** that say no more than colour, slope and roughness are folded when a game is loaded ([fold.rs](../../src/scene/fold.rs)). The roughness moves into the alpha byte of the colour, which was constant, and the third plane goes. In the Village with three men that leaves 702 MiB of 926. Leaves, water and the two layers of the ground keep the full form. Studio replays keep it too, because their reports name maps by the old addresses.
 
 `memory.ledger_megabytes` in a timing report, and in the `card.json` of a played list, names the line of the program behind every large buffer on the card.
 

@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 mod arms;
+pub(crate) mod fold;
 pub(crate) mod ground_mips;
 mod landscape;
 pub(crate) mod layer_index;
@@ -160,14 +161,14 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
         }
         ensure!(i + 2 <= data.len(), "map header");
         map_address(i)?;
-        let (w, h) = (data[i] as usize, data[i + 1] as usize);
+        let (w, h, planes) = fold::shape(&data[i..]);
         ensure!(
             (1..=8192).contains(&w) && (1..=8192).contains(&h),
             "map dimensions"
         );
         entries.insert(i);
         ensure!(entries.len() <= 4096, "excessive material count");
-        i += 2 + 3 * w * h;
+        i += 2 + planes * w * h;
         ensure!(i <= data.len(), "truncated material record");
     }
     ensure!(!entries.is_empty(), "empty material package");
