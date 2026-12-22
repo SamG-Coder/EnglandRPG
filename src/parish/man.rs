@@ -98,6 +98,15 @@ impl Man {
         true
     }
 
+    /// Put the scabbard from his side into the pack.
+    pub fn unhang(&mut self) -> bool {
+        let Some(scabbard) = self.scabbard.take() else {
+            return false;
+        };
+        self.carry(scabbard);
+        true
+    }
+
     /// Everything on him, in kilograms.
     pub fn load(&self, kinds: &Kinds) -> f32 {
         (self.worn.values())
@@ -148,6 +157,9 @@ mod tests {
         assert_eq!(man.worn[&Slot::Hose].kind, "grey-wool-hose");
         assert_eq!(man.pack, [Thing::new("wool-hose")]);
         assert!(man.ungird() && man.sword.is_none() && !man.ungird());
+        man.scabbard = Some(Thing::new("castile"));
+        assert!(man.unhang() && !man.unhang());
+        assert_eq!(man.pack.last().unwrap().count, 2);
     }
 
     #[test]

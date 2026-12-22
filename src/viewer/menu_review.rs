@@ -29,16 +29,20 @@ impl Live {
         self.send_click(o, action)
     }
 
-    fn send_click(&mut self, o: &Options, action: Action) -> Result<()> {
-        let panel = self.pause_panel().context("menu closed before click")?;
+    /// Where the pointer has to be in the window to be over this pixel.
+    pub(super) fn in_window(&self, [x, y]: [u32; 2]) -> [f64; 2] {
         let [w, h] = self.chain.output();
-        let [x, y] = panel.center([w, h], action);
         let surface = self.chain.extent;
         let factor = (surface.width as f64 / w as f64).min(surface.height as f64 / h as f64);
-        let physical = [
+        [
             (surface.width as f64 - w as f64 * factor) * 0.5 + x as f64 * factor,
             (surface.height as f64 - h as f64 * factor) * 0.5 + y as f64 * factor,
-        ];
+        ]
+    }
+
+    pub(super) fn send_click(&mut self, o: &Options, action: Action) -> Result<()> {
+        let panel = self.pause_panel().context("menu closed before click")?;
+        let physical = self.in_window(panel.center(self.chain.output(), action));
         self.menu_pointer(Some(physical));
         let hover = self.pause_panel().unwrap().hover;
         ensure!(

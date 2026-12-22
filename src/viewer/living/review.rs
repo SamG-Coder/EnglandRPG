@@ -29,6 +29,11 @@ enum Step {
     Look([f32; 3]),
     /// One key, by its letter.
     Press(char),
+    /// The mouse clicks what is on the open page under this name.
+    Click(String),
+    /// The mouse is pressed at the first place, moves and is let go at the
+    /// second, both as shares of the picture from its left and its top.
+    Drag([f32; 2], [f32; 2]),
     /// Keys that stay down for so many seconds.
     Hold(String, f32),
     /// Seconds in which he does nothing.
@@ -99,6 +104,10 @@ fn key(letter: char) -> Result<K> {
         'X' => K::KeyX,
         'Z' => K::KeyZ,
         '^' => K::ShiftLeft,
+        '↑' => K::ArrowUp,
+        '↓' => K::ArrowDown,
+        '←' => K::ArrowLeft,
+        '→' => K::ArrowRight,
         _ => bail!("no key {letter:?} in a review"),
     })
 }
@@ -178,7 +187,32 @@ impl Live {
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
             }
             Step::Press(letter) => {
-                self.press(key(*letter)?, o);
+                let key = key(*letter)?;
+                if self.pause.open() {
+                    self.menu_key(key, false, o);
+                } else {
+                    self.press(key, o);
+                }
+                true
+            }
+            Step::Click(name) => {
+                let panel = self.pause_panel().context("no page is open")?;
+                let action = panel.named(name);
+                self.send_click(o, action.with_context(|| format!("no {name:?} here"))?)?;
+                true
+            }
+            Step::Drag(from, to) => {
+                let output = self.chain.output();
+                let place = |at: [f32; 2]| {
+                    let at = std::array::from_fn(|i| (at[i] * output[i] as f32) as u32);
+                    Some(self.in_window(at))
+                };
+                let [from, to] = [*from, *to].map(place);
+                self.menu_pointer(from);
+                self.menu_click(true, o);
+                self.menu_pointer(to);
+                self.menu_click(false, o);
+                self.menu_pointer(None);
                 true
             }
             Step::Hold(letters, length) => {
@@ -193,6 +227,12 @@ impl Live {
             }
             Step::Picture(_) => true,
         };
+        if self.pause.open() {
+            for k in held {
+                self.pause.turn_key(k, !done);
+            }
+            held = vec![];
+        }
         self.input.hold_for_review(if done { &[] } else { &held });
         for act in acts {
             self.input.note(act);
@@ -255,10 +295,11 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
-            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] } ] }"#,
+            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "click": "Russet cote" },
+            { "drag": [[0.7, 0.5], [0.8, 0.5]] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 13));
+    assert_eq!((play.hz, play.steps.len()), (30, 15));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -278,7 +319,7 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^".chars() {
+    for letter in "WASDEILQTXZ^↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());
