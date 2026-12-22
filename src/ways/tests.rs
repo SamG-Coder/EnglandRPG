@@ -182,9 +182,15 @@ fn he_waits_before_a_door_in_which_somebody_stands() {
 #[test]
 fn he_stops_beside_whoever_has_taken_his_place() {
     let floor = ground(&[]);
-    let (at, near) = together(&floor, &[[[-6., 0.], [0., 0.]], [[0.1, 0.]; 2]], 60., 12.);
-    assert!((0.55..1.2).contains(&near), "{near} m");
-    assert!(at[0].length() < 1.3, "he is at {}", at[0]);
+    let way = [[-6., 0.], [0., 0.]];
+    for off in [0.1, 0.5, -0.1, -0.5] {
+        let (at, near) = together(&floor, &[way, [[off, 0.]; 2]], 60., 12.);
+        assert!((0.8..1.6).contains(&near), "{near} m from the one at {off}");
+        assert!(at[0].length() < 1.6, "he is at {}", at[0]);
+    }
+    // Somebody who only comes past does not keep him from it.
+    let (at, near) = together(&floor, &[way, [[0.3, -6.], [0.3, 7.]]], 60., 12.);
+    assert!(at[0].length() < 0.1 && near > 0.55, "{near} m, {}", at[0]);
 }
 
 #[test]

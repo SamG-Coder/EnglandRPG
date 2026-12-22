@@ -624,10 +624,12 @@ impl Course {
         let near: Vec<&Body> = (others.iter())
             .filter(|o| o.at.distance(at) < MINDS)
             .collect();
-        // Where somebody else stands already he stops beside him.
-        let there = |o: &&Body| o.at.distance(end) < 0.8 * WIDE;
-        let taken = self.holds.is_none() && near.iter().any(there);
-        if left == 0. || at.distance(end) < if taken { 1.3 * WIDE } else { THERE } {
+        // Where somebody else stands already he stops beside him, whichever
+        // side of the place that one is on.
+        let there = |o: &&Body| o.at.distance(end) < 0.8 * WIDE && o.velocity.length() < 0.3;
+        let beside = |o: &&Body| there(o) && at.distance(end).min(at.distance(o.at)) < 1.3 * WIDE;
+        let taken = self.holds.is_none() && near.iter().any(beside);
+        if left == 0. || taken || at.distance(end) < THERE {
             return None;
         }
         // With people about he looks further, and does not hurry back to the
