@@ -304,6 +304,8 @@ pub struct World {
     deform: Option<Deformer>,
     skin: Vec<articulate::Skinner>,
     owners: Vec<usize>,
+    /// Moving parts of an actor that have to wait for the clothing.
+    worn: Vec<bool>,
     history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
     _wind_indices: Option<Buffer>,
@@ -469,6 +471,16 @@ impl World {
             })
             .collect::<Result<Vec<_>>>()?;
         let owners = s.parts.iter().map(|p| p.actor).collect();
+        let mut bare: Vec<_> = s.actors.iter().map(articulate::bare).collect();
+        let skinned = |p: &Part| p.kind == Kind::Skinned;
+        let worn = s.parts.iter().map(|p| {
+            let worn = skinned(p) && bare[p.actor] == 0;
+            if skinned(p) && !worn {
+                bare[p.actor] -= 1;
+            }
+            worn
+        });
+        let worn = worn.collect();
         crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
@@ -648,6 +660,7 @@ impl World {
             deform,
             skin,
             owners,
+            worn,
             history,
             _wind_indices: mesh.wind_indices,
             vertices: mesh.vertices,
@@ -691,16 +704,25 @@ impl World {
     ) -> Result<()> {
         if let Some(rest) = self.begin_update(q, frame, previous_wind, rebuild)? {
             Self::settle(q);
-            self.refit_trees(q, &rest);
-            self.finish_update(q, frame, rest)?;
+            self.refit_first(q, &rest);
+            self.clothe(q, frame, &rest)?;
+            Self::settle(q);
+            self.finish_update(q, rest);
         }
         Ok(())
     }
 
+    /// Begin to solve the clothing of every actor in a new pose. The thread
+    /// pool works on it while the frame is recorded.
+    pub fn start_clothing(&mut self, frame: &crate::motion::Pose) -> Result<()> {
+        let mut actors = self.skin.iter_mut().zip(&frame.actors);
+        actors.try_for_each(|(s, f)| s.start(f, frame.weather))
+    }
+
     /// Record in the current command buffer. The owner waits a fence before
     /// starting another submission, so the mapped instance list can be reused.
-    /// The steps up to `refit_trees` do not depend on the actors, so the card
-    /// can work on them while the actors' clothing is still being solved.
+    /// The steps up to `refit_first` need no clothing. The card can work on
+    /// trees and bodies while that is still being solved.
     /// Nothing is left to do when the result is empty.
     pub fn begin_update(
         &mut self,
@@ -737,6 +759,10 @@ impl World {
             }
         }
         let skin = self.actor_dirty(&frame.actors);
+        // Disjoint ranges share the position history and the barrier. Only
+        // refit the actor whose palette advanced, including the last fall.
+        let actors = self.skin.iter().zip(&frame.actors).enumerate();
+        let changed = actors.fold(0, |all, (i, (s, f))| all | u64::from(s.moving(f)) << i);
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
         if !moved && !sway && animate.is_none() && !skin {
@@ -758,12 +784,20 @@ impl World {
         );
         let wind = animate.is_some_and(|d| d.advance(q.cmd, times));
         q.probe("tree sway");
+        self.start_clothing(frame)?;
+        for (s, f) in self.skin.iter().zip(&frame.actors) {
+            if s.dirty(f) {
+                s.pose(q.cmd);
+            }
+        }
+        q.probe("skinning");
         clock::lap("instances");
         Ok(Some(Update {
             mode,
             wind,
             skin,
-            top: moved || sway || wind,
+            changed,
+            top: moved || sway || wind || changed != 0,
         }))
     }
 
@@ -777,72 +811,80 @@ impl World {
         );
     }
 
-    /// Close the trees' structures over their swayed and settled vertices.
-    pub fn refit_trees(&mut self, q: &Queue, rest: &Update) {
+    /// Close the trees and the bodies over their settled vertices.
+    pub fn refit_first(&mut self, q: &Queue, rest: &Update) {
         if rest.wind {
-            for (b, _) in
-                (self.bottom.iter().zip(&self.kinds)).filter(|(_, k)| **k == Kind::Foliage)
-            {
-                b.record(q.cmd, self.scratch.address, rest.mode);
-                self.updates[0] += 1;
-            }
+            self.refit(q, rest, |w, i| w.kinds[i] == Kind::Foliage);
             q.probe("tree structures");
+        }
+        if rest.changed != 0 {
+            self.refit(q, rest, |w, i| rest.moves(w, i) && !w.worn[i]);
+            q.probe("body structures");
         }
     }
 
-    /// Pose and clothe the actors, then close the scene over everything.
-    pub fn finish_update(
-        &mut self,
-        q: &Queue,
-        frame: &crate::motion::Pose,
-        rest: Update,
-    ) -> Result<()> {
-        // Disjoint ranges share the position history and the barrier. Only
-        // refit the actor whose palette advanced, including the last fall.
-        let mut changed = 0u64;
+    fn refit(&mut self, q: &Queue, rest: &Update, part: impl Fn(&Self, usize) -> bool) {
+        let mut count = 0;
+        for (_, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
+            b.record(q.cmd, self.scratch.address, rest.mode);
+            count += 1;
+        }
+        self.updates[0] += count;
+    }
+
+    /// Wait for the clothing, then move the garments. The caller separates
+    /// their vertices from what reads them.
+    pub fn clothe(&mut self, q: &Queue, frame: &crate::motion::Pose, rest: &Update) -> Result<()> {
         if rest.skin {
-            if rest.wind {
-                // Bodies and trees are ranges of one vertex buffer, which the
-                // trees' structures read.
-                q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
-            }
-            for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
-                if s.dirty(f) && s.advance(q.cmd, f, frame.weather)? {
-                    changed |= 1 << i;
+            // Trees, bodies and garments are ranges of one vertex buffer,
+            // which the first structures read.
+            q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
+            for (s, f) in self.skin.iter_mut().zip(&frame.actors) {
+                if s.dirty(f) {
+                    s.clothe(q.cmd, f)?;
                 }
             }
             clock::lap("cloth");
-            Self::settle(q);
             q.probe("skinning");
         }
-        if changed != 0 {
-            for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
-                if *kind == Kind::Skinned && changed & (1 << owner) != 0 {
-                    b.record(q.cmd, self.scratch.address, rest.mode);
-                    self.updates[0] += 1;
-                }
-            }
+        Ok(())
+    }
+
+    /// Close the garments over their settled vertices and the scene over
+    /// everything.
+    pub fn finish_update(&mut self, q: &Queue, rest: Update) {
+        if rest.changed != 0 {
+            self.refit(q, &rest, |w, i| rest.moves(w, i) && w.worn[i]);
             q.probe("body structures");
         }
-        if rest.top || changed != 0 {
+        if rest.top {
             Self::record_top(q, q.cmd, &self.top, &self.scratch, rest.mode);
             self.updates[1] += 1;
             q.probe("scene structure");
         }
         clock::lap("structures");
-        Ok(())
     }
 }
 
-/// What an update still has to record after its wind.
+/// What an update still has to record.
 pub struct Update {
     mode: Mode,
-    /// Trees moved with it.
+    /// Trees moved with the wind.
     wind: bool,
-    /// Some actor moved. Solving the clothing keeps the CPU busy.
+    /// Some actor has a new pose or a new entry in the position history.
+    /// Solving the clothing keeps the CPU busy.
     pub skin: bool,
-    /// Some instance or tree moved, so the scene needs closing again.
+    /// Actors with new vertices, one bit for each.
+    changed: u64,
+    /// Something moved, so the scene needs closing again.
     top: bool,
+}
+
+impl Update {
+    /// An actor's part with new vertices.
+    fn moves(&self, world: &World, part: usize) -> bool {
+        world.kinds[part] == Kind::Skinned && self.changed & (1 << world.owners[part]) != 0
+    }
 }
 
 #[cfg(test)]

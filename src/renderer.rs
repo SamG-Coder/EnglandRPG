@@ -939,6 +939,7 @@ impl Renderer {
             "incomplete instance pose"
         );
         clock::lap("pose");
+        self.world.start_clothing(&self.pose)?;
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
@@ -1214,7 +1215,7 @@ impl Renderer {
             )
         };
         // The sky and the hearths need only the clock and the eye. Their
-        // passes share the card with the trees and the trees' structures.
+        // passes share the card with moving trees and bodies.
         bind(cmd);
         if self.outdoor {
             self.sky.shade(&self.q, p, &frame);
@@ -1222,7 +1223,7 @@ impl Renderer {
         }
         World::settle(&self.q);
         if let Some(rest) = &rest {
-            self.world.refit_trees(&self.q, rest);
+            self.world.refit_first(&self.q, rest);
         }
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
@@ -1231,14 +1232,16 @@ impl Renderer {
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);
         self.q.probe("fire");
-        // Clothing the actors takes the CPU longer than the rest of a frame.
-        // The card works on everything above in the meantime.
+        // Solving the clothing takes the CPU longer than anything else. The
+        // card works on all of the above in the meantime.
         if rest.as_ref().is_some_and(|rest| rest.skin) {
             self.q.send_ahead()?;
         }
         let cmd = self.q.cmd;
         if let Some(rest) = rest {
-            self.world.finish_update(&self.q, &self.pose, rest)?;
+            self.world.clothe(&self.q, &self.pose, &rest)?;
+            World::settle(&self.q);
+            self.world.finish_update(&self.q, rest);
         }
         if update {
             self.q.stamp();

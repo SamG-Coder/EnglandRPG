@@ -4,12 +4,12 @@ use super::{Staging, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
-    scene::Scene,
+    scene::{Scene, Vertex},
 };
 use anyhow::{Context, Result, ensure};
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use std::{collections::BTreeMap, rc::Rc};
 
 #[cfg(test)]
@@ -396,10 +396,14 @@ impl Deformer {
             .sqrt();
         let trunk_share = (height / height.max(radius)).min(0.8);
         let rig = stage.upload(&data, Usage::empty())?;
+        let end = history.end;
         let history = History::allocate(g, s, Some(history), stream_prefix)?.unwrap();
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
+        // Bodies follow in the same two buffers and move at the same time.
+        let (live, _) = vertices.run::<Vertex>(0..end - stream_prefix);
+        let (old, _) = history.previous.run::<Vec4>(0..end - history.previous_base);
         let out = Self {
-            kernel: Kernel::new(g, shader, &[&rig, vertices, &history.previous])?,
+            kernel: Kernel::new(g, shader, &[rig.desc()[0], live, old])?,
             _rig: rig,
             previous_base: history.previous_base,
             stream_prefix,

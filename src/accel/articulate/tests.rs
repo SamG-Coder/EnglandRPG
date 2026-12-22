@@ -208,11 +208,13 @@ fn posed_surface_history() -> Result<()> {
 
 impl super::Skinner {
     pub(in crate::accel) fn item_times(&mut self, q: &mut Queue) -> Result<Vec<serde_json::Value>> {
-        let mut cloth = self.cloth.item_times().into_iter();
+        let (cloth, _) = self.cloth.as_mut().context("a solve is running")?;
+        let mut cloth = cloth.item_times().into_iter();
         let mut items = vec![];
-        for part in &self.parts {
+        let groups = [&self.body, &self.garments].into_iter().flatten();
+        for (kernel, part) in groups.flat_map(|g| g.parts.iter().map(|p| (&g.kernel, p))) {
             let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
-                self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+                kernel.dispatch(cmd, part, part.count.div_ceil(128));
             })?;
             let cpu = if part.cloth == u32::MAX {
                 None

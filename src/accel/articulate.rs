@@ -4,15 +4,15 @@ use super::{Staging, deform::History, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
-    scene::Scene,
+    scene::{Scene, Vertex},
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 #[cfg(test)]
 mod tests;
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
-use std::rc::Rc;
+use glam::{Vec3, Vec4};
+use std::{rc::Rc, sync::mpsc};
 
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
@@ -34,16 +34,44 @@ struct Dispatch {
     contact: u32,
 }
 
-pub(super) struct Skinner {
+/// Neighbouring parts, and a kernel that reaches only their vertices.
+struct Group {
     kernel: Kernel<Dispatch>,
+    parts: Vec<Dispatch>,
+}
+
+impl Group {
+    fn record(&self, cmd: vk::CommandBuffer) {
+        for part in &self.parts {
+            self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+        }
+    }
+}
+
+/// Garments with their latest surface.
+type Worn = (cloth::Simulation, Vec<cloth::Correction>);
+
+pub(super) struct Skinner {
+    /// The skin and all it carries follow the joints alone.
+    body: Option<Group>,
+    garments: Option<Group>,
     _binding: Buffer,
     palette: Buffer,
     _mapping: Buffer,
     motion: Buffer,
-    cloth: cloth::Simulation,
-    parts: Vec<Dispatch>,
+    /// Away while the thread pool solves it.
+    cloth: Option<Worn>,
+    solving: Option<mpsc::Receiver<Worn>>,
     time: Option<f32>,
     stale: bool,
+    /// The joints of a new pose have been handed over.
+    begun: bool,
+}
+
+/// How many parts come before the first garment.
+pub(super) fn bare(actor: &Actor) -> usize {
+    let garment = actor.pieces.iter().position(|p| p.cloth.is_some());
+    garment.unwrap_or(actor.pieces.len())
 }
 
 /// 10 bits per axis, in the same volume as articulate.comp. Fits
@@ -132,28 +160,38 @@ impl Skinner {
         let binding = stage.upload(&data, Usage::empty())?;
         let palette = Buffer::new(g, (32 * JOINTS) as u64, Usage::STORAGE_BUFFER, true)?;
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
-        let kernel = Kernel::new(
-            g,
-            shader,
-            &[
-                &binding,
-                &palette,
-                vertices,
-                &history.previous,
-                &mapping,
-                &motion,
-            ],
-        )?;
+        let group = |parts: &[Dispatch]| {
+            let (Some(a), Some(b)) = (parts.first(), parts.last()) else {
+                return Ok(None);
+            };
+            let (live, lead) = vertices.run::<Vertex>(a.vertex..b.vertex + b.count);
+            let past = a.previous..b.previous + b.count;
+            let (old, lag) = history.previous.run::<Vec4>(past);
+            let [binding, palette, mapping, motion] =
+                [&binding, &palette, &mapping, &motion].map(|b| b.desc()[0]);
+            let parts = parts.iter().map(|p| Dispatch {
+                vertex: p.vertex - a.vertex + lead,
+                previous: p.previous - a.previous + lag,
+                ..*p
+            });
+            anyhow::Ok(Some(Group {
+                parts: parts.collect(),
+                kernel: Kernel::new(g, shader, &[binding, palette, live, old, mapping, motion])?,
+            }))
+        };
+        let (body, garments) = parts.split_at(bare(actor));
         Ok(Self {
-            kernel,
+            body: group(body)?,
+            garments: group(garments)?,
             _binding: binding,
             _mapping: mapping,
             motion,
-            cloth,
+            cloth: Some((cloth, Vec::new())),
+            solving: None,
             palette,
-            parts,
             time: None,
             stale: false,
+            begun: false,
         })
     }
 
@@ -161,24 +199,62 @@ impl Skinner {
         self.time != Some(frame.time) || self.stale
     }
 
-    pub fn advance(
-        &mut self,
-        cmd: vk::CommandBuffer,
-        frame: &Frame,
-        weather: crate::weather::Sample,
-    ) -> Result<bool> {
-        let changed = self.time != Some(frame.time);
+    /// The vertices move, beyond a new entry in their history.
+    pub fn moving(&self, frame: &Frame) -> bool {
+        self.time != Some(frame.time)
+    }
+
+    /// Hand over a new pose and let the thread pool solve the clothing on it.
+    /// A solve touches no graphics resource, so recording goes on meanwhile.
+    pub fn start(&mut self, frame: &Frame, weather: crate::weather::Sample) -> Result<()> {
+        if self.begun || !self.dirty(frame) {
+            return Ok(());
+        }
         self.palette.write_prefix(&frame.joints.map(Rigid::dual))?;
-        if self.cloth.len() != 0 {
-            self.motion.write_prefix(self.cloth.pose(frame, weather))?;
+        self.begun = true;
+        if let Some((mut cloth, mut surface)) = self.cloth.take_if(|(cloth, _)| cloth.len() != 0) {
+            let (done, solved) = mpsc::channel();
+            let frame = frame.clone();
+            let solve = std::panic::AssertUnwindSafe(move || {
+                surface.clear();
+                surface.extend_from_slice(cloth.pose(&frame, weather));
+                (cloth, surface)
+            });
+            rayon_core::spawn(move || {
+                // A panic has printed its message. The pool would end the
+                // process on the spot, so let the waiting frame fail instead.
+                if let Ok(worn) = std::panic::catch_unwind(solve) {
+                    // The other end is gone only when the renderer closes.
+                    let _ = done.send(worn);
+                }
+            });
+            self.solving = Some(solved);
         }
-        for part in &self.parts {
-            self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+        Ok(())
+    }
+
+    /// Record the vertices of the body.
+    pub fn pose(&self, cmd: vk::CommandBuffer) {
+        if let Some(body) = &self.body {
+            body.record(cmd);
         }
-        self.time = Some(frame.time);
+    }
+
+    /// Wait for the clothing and record its vertices. The pose is complete.
+    pub fn clothe(&mut self, cmd: vk::CommandBuffer, frame: &Frame) -> Result<()> {
+        if let Some(solved) = self.solving.take() {
+            let worn = solved.recv().context("solving the clothing failed")?;
+            self.motion.write_prefix(&worn.1)?;
+            self.cloth = Some(worn);
+        }
+        if let Some(garments) = &self.garments {
+            garments.record(cmd);
+        }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.
-        self.stale = changed;
-        Ok(changed)
+        self.stale = self.moving(frame);
+        self.time = Some(frame.time);
+        self.begun = false;
+        Ok(())
     }
 }

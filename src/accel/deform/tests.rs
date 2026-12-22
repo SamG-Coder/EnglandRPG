@@ -269,7 +269,7 @@ impl super::Deformer {
                 kernel: super::Kernel::new(
                     g,
                     shader,
-                    &[&rig, &r.vertices, r.previous_positions()],
+                    &[&rig, &r.vertices, r.previous_positions()].map(|b| b.desc()[0]),
                 )?,
                 _rig: rig,
                 previous_base: self.previous_base,

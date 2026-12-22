@@ -1,6 +1,6 @@
 //! A single storage-buffer dispatch for updating vertices before BLAS refits.
 //! The push-constant type fixes the pipeline ABI for all submissions.
-use crate::gpu::{Buffer, Gpu};
+use crate::gpu::Gpu;
 use anyhow::Result;
 use ash::{util::read_spv, vk};
 use bytemuck::Pod;
@@ -29,7 +29,7 @@ impl<T> Drop for Kernel<T> {
 }
 
 impl<T: Pod> Kernel<T> {
-    pub fn new(g: &Rc<Gpu>, shader: &[u8], data: &[&Buffer]) -> Result<Self> {
+    pub fn new(g: &Rc<Gpu>, shader: &[u8], data: &[vk::DescriptorBufferInfo]) -> Result<Self> {
         let mut out = Self {
             gpu: g.clone(),
             constants: PhantomData,
@@ -72,14 +72,13 @@ impl<T: Pod> Kernel<T> {
                     .descriptor_pool(out.pool)
                     .set_layouts(&[out.dsl]),
             )?[0];
-            let buffers: Vec<_> = data.iter().map(|b| b.desc()).collect();
             let writes: Vec<_> = (0..count)
                 .map(|i| {
                     vk::WriteDescriptorSet::default()
                         .dst_set(out.set)
                         .dst_binding(i)
                         .descriptor_type(storage)
-                        .buffer_info(&buffers[i as usize])
+                        .buffer_info(std::slice::from_ref(&data[i as usize]))
                 })
                 .collect();
             d.update_descriptor_sets(&writes, &[]);

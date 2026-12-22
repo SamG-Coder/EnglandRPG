@@ -242,6 +242,7 @@ pub struct Gpu {
     pub driver: u32,
     pub scratch_alignment: u64,
     pub max_storage: u64,
+    pub storage_alignment: u64,
     pub timestamp_ns: f64,
     pub bits: u32,
     memory: vk::PhysicalDeviceMemoryProperties,
@@ -636,6 +637,7 @@ impl Gpu {
                     .min_acceleration_structure_scratch_offset_alignment
                     .into(),
                 max_storage: props.limits.max_storage_buffer_range.into(),
+                storage_alignment: props.limits.min_storage_buffer_offset_alignment,
                 timestamp_ns: props.limits.timestamp_period as f64,
                 bits,
                 memory,
@@ -853,6 +855,19 @@ impl Buffer {
         [vk::DescriptorBufferInfo::default()
             .buffer(self.raw)
             .range(self.size)]
+    }
+    /// A run of elements as a binding of its own, and the place of its first
+    /// element there. Some cards start a binding only on a coarse boundary.
+    pub fn run<T>(&self, items: std::ops::Range<u32>) -> (vk::DescriptorBufferInfo, u32) {
+        let each = size_of::<T>() as u64;
+        let [start, end] = [items.start, items.end].map(|n| u64::from(n) * each);
+        assert!(start < end && end <= self.size, "run outside the buffer");
+        let offset = start - start % self.gpu.storage_alignment.max(each);
+        let info = vk::DescriptorBufferInfo::default()
+            .buffer(self.raw)
+            .offset(offset)
+            .range(end - offset);
+        (info, ((start - offset) / each) as u32)
     }
     pub fn write<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
         self.write_pair(data, &[])
