@@ -2,7 +2,7 @@
 //! further wound replaces it, and a frame without either costs nothing.
 use super::*;
 use crate::people::Spare;
-use articulate::Edit;
+use articulate::{Edit, Places};
 
 #[derive(Default)]
 struct Slot {
@@ -150,14 +150,13 @@ impl World {
                     touched.push(part);
                 }
             }
-            self.skin[edit.actor].open(
-                &mut stage,
-                spare,
-                &self.vertices,
-                self.history.as_ref().context("no moving bodies")?,
+            let places = Places {
+                vertices: &self.vertices,
+                history: self.history.as_ref().context("no moving bodies")?,
                 prefix,
-                edit,
-            )?;
+                hair: self.hair.as_ref(),
+            };
+            self.skin[edit.actor].open(&mut stage, spare, places, edit)?;
             let mut whole = vec![];
             let mut runs = vec![];
             for (part, first, faces) in &edit.faces {
@@ -243,6 +242,7 @@ impl World {
             let shape = vec![Geometry {
                 raw,
                 mask: None,
+                threads: None,
                 count,
             }];
             let built = Structure::new(&g, Level::BOTTOM_LEVEL, shape, true, &mut bytes)?;

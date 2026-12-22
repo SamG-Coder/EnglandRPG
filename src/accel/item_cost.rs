@@ -295,7 +295,17 @@ fn deformation(r: &mut Renderer, s: &Scene, output: File) -> Result<()> {
     for actor in &mut r.world.skin {
         items.extend(actor.item_times(&mut r.q)?);
     }
-    let mut skin = items.into_iter();
+    // Threads come behind the rest of a body, and garments behind both.
+    let mut skinned: Vec<_> = (0..s.parts.len())
+        .filter(|&i| s.parts[i].kind == Kind::Skinned)
+        .collect();
+    skinned.sort_by_key(|&i| {
+        let part = &s.parts[i];
+        let hair = r.world.hair.is_some() && s.hair.as_ref().is_some_and(|t| t.has(part));
+        (part.actor, r.world.worn[i], hair)
+    });
+    ensure!(skinned.len() == items.len(), "missing actor");
+    let mut skin: std::collections::BTreeMap<_, _> = skinned.into_iter().zip(items).collect();
     let mut trees = if let Some(d) = &r.world.deform {
         d.item_times(&r.world, s, &mut r.q, &r.g)?
     } else {
@@ -305,16 +315,13 @@ fn deformation(r: &mut Renderer, s: &Scene, output: File) -> Result<()> {
     let mut data = vec![];
     for (i, p) in s.parts.iter().enumerate() {
         let item = match p.kind {
-            Kind::Skinned => skin.next().context("missing actor")?,
+            Kind::Skinned => skin.remove(&i).context("missing actor")?,
             Kind::Foliage => trees.next().context("missing plant")?,
             _ => continue,
         };
         data.push(json!({"id":i,"name":p.name,"cost":item}));
     }
-    ensure!(
-        skin.next().is_none() && trees.next().is_none(),
-        "extra measurements"
-    );
+    ensure!(trees.next().is_none(), "extra measurements");
     serde_json::to_writer_pretty(output, &data)?;
     Ok(())
 }

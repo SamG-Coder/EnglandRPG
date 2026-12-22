@@ -215,7 +215,7 @@ fn shifted_elder_keeps_the_same_wind_history() -> Result<()> {
     let prefix = crate::accel::STREAM_BLOCK_VERTICES;
     let history = super::previous_span(&rig, 0)?;
     assert_eq!(super::previous_span(&rig, prefix)?, history);
-    assert_eq!(history.start as usize, World::stream_limit(&scene));
+    assert_eq!(history.start as usize, World::stream_limit(&scene, None));
     assert!(history.start > prefix && (history.end as usize) < scene.vertices.len());
     Ok(())
 }

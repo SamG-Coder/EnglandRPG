@@ -3,7 +3,7 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Region, Walk, Wear, cloth, lids::Lids};
+use crate::people::{Actor, Piece, Region, Stretch, Walk, Wear, cloth, lids::Lids};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -341,9 +341,18 @@ impl Outfit {
                     v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
                 }
             }
-            if item.slot == "body" && !self.hidden.is_empty() {
-                let strands =
-                    coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?;
+            if item.slot == "body" {
+                let mut strands = if self.hidden.is_empty() {
+                    let count = item.vertices as u32;
+                    vec![Stretch {
+                        from: 0,
+                        to: 0,
+                        count,
+                    }]
+                } else {
+                    coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?
+                };
+                strands.iter_mut().for_each(|s| s.to += start as u32);
                 if let Some(a) = &mut actor {
                     a.strands = strands;
                 }

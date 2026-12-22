@@ -41,8 +41,12 @@ vec4 firstGuide,firstColor;
 
 // Issue the three indexed reads together for a resident triangle. Each
 // corner of a streamed triangle can still belong to a different page.
-void loadTriangle(int tri,out Vertex a,out Vertex b,out Vertex c) {
-    uvec3 ids=uvec3(corner(tri,0),corner(tri,1),corner(tri,2));
+void loadTriangle(Hit h,out Vertex a,out Vertex b,out Vertex c) {
+    if(isThread(h.tri)) {
+        loadThread(threadPiece(h.tri),threadSide(h.b),a,b,c);
+        return;
+    }
+    uvec3 ids=uvec3(corner(h.tri,0),corner(h.tri,1),corner(h.tri,2));
     if(min(ids.x,min(ids.y,ids.z))>=frame.streaming.x) {
         ids-=frame.streaming.x;
         a=verts[ids.x];
@@ -160,7 +164,8 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
 // Sample the same barycentric point on the preceding pose.
 vec3 previousWorld(Hit h) {
     vec3 local;
-    if(objects[h.objectID].flags.x!=0u || (objects[h.objectID].flags.w&0x80000000u)!=0u) {
+    if(isThread(h.tri))local=threadBefore(h.tri,h.b);
+    else if(objects[h.objectID].flags.x!=0u || (objects[h.objectID].flags.w&0x80000000u)!=0u) {
         uint base=frame.streaming.z;
         local=h.b.x*oldPositions[corner(h.tri,0)-base].xyz
              +h.b.y*oldPositions[corner(h.tri,1)-base].xyz
@@ -354,7 +359,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             if((sampleKey&(level==0u?15u:127u))==0u)requestBlocks(h.tri);
         }
         Vertex a,b,c;
-        loadTriangle(h.tri,a,b,c);
+        loadTriangle(h,a,b,c);
         bool entering;
         float roughness,turf;
         vec2 primaryUV;

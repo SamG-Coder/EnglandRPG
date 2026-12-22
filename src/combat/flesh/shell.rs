@@ -734,9 +734,8 @@ fn alike(a: Option<Binding>, b: Option<Binding>) -> bool {
 /// them have to move.
 pub(super) struct Fur {
     file: File,
-    first: u32,
     region: Region,
-    /// Where each hair starts in the scene, counted from the skin.
+    /// Where each hair starts in the scene.
     place: Vec<u32>,
     /// Hairs that a wound has moved or shortened.
     moved: std::collections::HashMap<u32, Fate>,
@@ -791,8 +790,8 @@ fn crossing(hair: &[Vertex], height: impl Fn(Vec3) -> Option<f32>) -> f32 {
     f32::INFINITY
 }
 
-/// Where the scene keeps each hair, counted from the skin. It may have left
-/// out what always lies under clothes.
+/// Where the scene keeps each hair. It may have left out what always lies
+/// under clothes.
 fn places(strands: &[Stretch], hairs: &[Hair]) -> Vec<u32> {
     let place = |hair: &Hair| {
         if strands.is_empty() {
@@ -818,7 +817,6 @@ impl Fur {
         );
         Ok(Self {
             file: File::open(&source.skin.path)?,
-            first: source.skin.first,
             region: source.skin.region,
             place,
             moved: Default::default(),
@@ -907,15 +905,19 @@ impl Fur {
                 let normal = hair[k].normal.truncate();
                 (!stays, Binding::skin(p + fate.shift, normal, w))
             });
-            let id = |n: usize| self.first + self.place[points[n].0] + points[n].1 as u32;
+            let id = |n: usize| self.place[points[n].0] + points[n].1 as u32;
             let mut last = None;
-            for n in (0..points.len()).filter(|&n| bindings[n].0) {
+            // A ring stays together. The card may know it as a single point.
+            let rings = bindings.chunks_exact(RING).enumerate();
+            for (ring, _) in rings.filter(|r| r.1.iter().any(|b| b.0)) {
+                let [first, n] = [0, RING - 1].map(|k| RING * ring + k);
                 self.moved.insert(points[n].0 as u32, points[n].2[1]);
                 // One longer stretch reaches the card sooner than two.
-                let near = |&m: &usize| n - m < 64 && (id(n) - id(m)) as usize == n - m;
-                let from = last.filter(near).map_or(n, |m| m + 1);
+                let near =
+                    |&m: &usize| n - m < 64 && id(n).checked_sub(id(m)) == Some((n - m) as u32);
+                let from = last.filter(near).map_or(first, |m| m + 1);
                 let these = (from..=n).map(|k| (id(k), bindings[k].1));
-                edit.rebound.extend(these);
+                edit.hair.extend(these);
                 last = Some(n);
             }
             at = to;
@@ -951,7 +953,7 @@ impl Fur {
                 Some(Binding::skin(p + fate.shift, hair[k].normal.truncate(), w))
             };
             (0..hair.len()).find_map(|k| {
-                let held = held.get(&(self.first + self.place[i] + k as u32));
+                let held = held.get(&(self.place[i] + k as u32));
                 let held = held.copied().unwrap_or_else(|| bind(&plain, WHOLE, k));
                 let now = bind(rig, fate, k);
                 (!alike(held, now)).then_some((hairs[i].root(), held, now))

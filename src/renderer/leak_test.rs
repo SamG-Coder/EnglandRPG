@@ -53,6 +53,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         landscape: None,
+        hair: None,
         camera,
         aim,
         track: Track::inspection(camera, aim, light),

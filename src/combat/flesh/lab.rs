@@ -336,10 +336,12 @@ impl Drawn {
                 id += 1;
             }
         }
-        let mut bindings = edit.rebound.items.iter();
-        for &(first, count) in &edit.rebound.spans {
-            let these = (first..first + count).zip(bindings.by_ref().map(|b| Some(*b)));
-            self.1.extend(these);
+        for moved in [&edit.rebound, &edit.hair] {
+            let mut bindings = moved.items.iter();
+            for &(first, count) in &moved.spans {
+                let these = (first..first + count).zip(bindings.by_ref().map(|b| Some(*b)));
+                self.1.extend(these);
+            }
         }
         for (first, count) in edit.stiff.iter().flat_map(|s| &s.1.spans) {
             self.1.extend((*first..first + count).map(|id| (id, None)));

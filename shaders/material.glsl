@@ -345,8 +345,9 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
     float unused;
     vec2 unusedUV;
-    return materialAt(h,a,loadVertex(corner(h.tri,1)),loadVertex(corner(h.tri,2)),
-                      d,eyeRay,entering,roughness,unused,unusedUV);
+    Vertex b,c;
+    loadFace(h,a,b,c);
+    return materialAt(h,a,b,c,d,eyeRay,entering,roughness,unused,unusedUV);
 }
 
 Surface material(Hit h,Vertex a,vec3 d,out bool entering,out float roughness) {

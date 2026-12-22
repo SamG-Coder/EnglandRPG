@@ -137,7 +137,8 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
         // Match material() on the actual side of the triangle. A smooth
         // opaque surface or leaf may face away from the ray at grazing
         // incidence while still sharing a valid primary on this side.
-        Vertex b=loadVertex(corner(h.tri,1)),c=loadVertex(corner(h.tri,2));
+        Vertex b,c;
+        loadFace(h,a,b,c);
         mat3 turn=mat3(objects[h.objectID].current);
         vec3 ng=normalize(turn*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
         if(dot(ng,ray)>=0.)ng=-ng;
