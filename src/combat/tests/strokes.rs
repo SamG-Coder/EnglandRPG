@@ -11,6 +11,10 @@ struct Arrival {
     way: f32,
     /// Energy of the sword.
     joules: f32,
+    /// Seconds after he lets go.
+    time: f32,
+    /// What it would take to stop the blade there, in newton seconds.
+    push: f32,
 }
 
 /// The arm as he lets go.
@@ -131,11 +135,16 @@ fn strike(
                 let d = q - feet;
                 let there = (d.truncate() + Vec2::Y).length() < 0.17 && (0.6..1.8).contains(&d.z);
                 let v = v.reject_from_normalized((blade.tip - blade.base).normalize());
+                let make = blade.make;
+                let lever = make.reach(s) - make.centre;
+                let weight = (make.mass.recip() + lever * lever / make.transverse).recip();
                 (there && v.length() > 2.).then(|| Arrival {
                     speed: v.length(),
                     edge: v.normalize().dot(blade.edge).abs(),
                     way: Vec2::new(-v.x, v.z).normalize_or_zero().dot(to),
                     joules,
+                    time: (i - 50 - wait) as f32 * STEP,
+                    push: weight * v.length(),
                 })
             });
         }
@@ -182,8 +191,8 @@ fn trials(
 }
 
 /// Every stroke arrives, edge first and where he meant it to go. None of
-/// them throws the sword or passes through its owner.
-fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize]) {
+/// them throws the sword, and only so many may brush its owner.
+fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize], brushes: usize) {
     let rows = trials(stage, waits, 0.);
     let mut faults = vec![];
     for d in 0..16 {
@@ -214,20 +223,25 @@ fn all_round(stage: fn() -> (Duel, Footing), waits: &[usize]) {
         (f(&r.3), r.0, r.1, r.2)
     };
     let (tilt, own) = (most(|t| t.tilt), most(|t| t.own));
-    println!("handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction)");
+    let brushed = rows.iter().filter(|r| r.3.own >= 0.015).count();
+    println!(
+        "handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction), \
+         {brushed} of {} brush him",
+        rows.len()
+    );
     assert!(faults.is_empty(), "directions {faults:?} arrive badly");
-    assert!(tilt.0 < 44. && own.0 < 0.015);
+    assert!(tilt.0 < 44. && brushed <= brushes);
 }
 
 #[test]
 fn combat_strokes_arrive_and_spare_their_owner() {
-    all_round(mannequins, &[14]);
+    all_round(mannequins, &[14], 0);
 }
 
 #[test]
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_strokes_arrive_and_spare_their_owner() {
-    all_round(fitted, &[14, 34, 58]);
+    all_round(fitted, &[14, 34, 58], 0);
 }
 
 /// A hurt man strikes more slowly. He does not throw his sword away.
@@ -262,6 +276,58 @@ fn combat_a_hurt_man_strikes_more_slowly() {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_hurt_men_strike_more_slowly() {
     in_pain(fitted, &[14, 34, 58]);
+}
+
+/// Both men have the longest sword.
+fn long() -> (Duel, Footing) {
+    let (mut duel, floor) = mannequins();
+    for man in &mut duel.fighters {
+        man.sword.make = Make::of("forfeit").unwrap();
+    }
+    (duel, floor)
+}
+
+/// However far he pulls. A cut straight down from the guard high on his
+/// right still brushes his head with it.
+#[test]
+fn combat_a_long_sword_stays_in_his_hand() {
+    all_round(long, &[14], 2);
+    let (mut duel, floor) = long();
+    for d in 0..16 {
+        let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+        for (guard, wait) in [(8, 74), (9, 74), (8, 32), (9, 18)] {
+            let trial = strike(&mut duel, &floor, guard, to, (FULL, wait), 0.);
+            let sound = !trial.lost && trial.own < 0.015 && trial.hit.is_some();
+            assert!(sound, "{d} from guard {guard}: {trial:.2?}");
+        }
+    }
+}
+
+/// The same gesture brings the longer and heavier sword to him later, and
+/// with more behind it.
+#[test]
+fn combat_a_heavier_sword_arrives_later_and_harder() {
+    let (mut duel, floor) = mannequins();
+    let [light, heavy] = [0, 1].map(|which| {
+        let make = &Make::all()[which];
+        duel.fighters[0].sword.make = make;
+        let mut mean = [0.; 4];
+        for d in 0..16 {
+            let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
+            let trial = strike(&mut duel, &floor, 9, to, (QUICK, 34), 0.);
+            assert!(!trial.lost && trial.own < 0.015, "{} at {d}", make.id);
+            let hit = trial.hit.expect("every stroke arrives");
+            let each = [hit.time, hit.push, hit.speed, hit.joules];
+            mean = std::array::from_fn(|i| mean[i] + each[i] / 16.);
+        }
+        let [time, push, speed, joules] = mean;
+        println!(
+            "{:8} there after {time:.3} s at {speed:.1} m/s, {push:.2} N s and {joules:.1} J",
+            make.id
+        );
+        mean
+    });
+    assert!(heavy[0] > 1.2 * light[0] && heavy[1] > 1.2 * light[1]);
 }
 
 /// Degrees between his forearm and the back of his hand. Nought is straight.

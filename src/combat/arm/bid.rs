@@ -92,7 +92,8 @@ impl Bid {
             whole,
             links: &links,
         };
-        let hard = HARD * all * arm.vigour(strength).clamp(0.1, 1.2);
+        // The same force sets a heavier blade off and stops it more slowly.
+        let hard = HARD * all * arm.vigour(strength).clamp(0.1, 1.2) / make.swing();
         let strain = |a: Angles| hold.strain(a).max(dot(a, a).sqrt() / hard);
         // A goal that jumps has no pace to match.
         let jump = (0..7).any(|i| (goal[i] - last[i]).abs() > 1.6 * RATE[i] * h);

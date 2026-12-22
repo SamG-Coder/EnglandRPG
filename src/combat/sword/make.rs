@@ -74,6 +74,21 @@ impl Make {
         self.steel[1] - self.steel[0]
     }
 
+    /// How much harder it turns about his hand than the first sword, by the
+    /// moment about the middle of the grip.
+    pub fn swing(&self) -> f32 {
+        let about = |make: &Self| make.transverse + make.mass * make.centre * make.centre;
+        about(self) / about(Default::default())
+    }
+
+    /// How much longer a cut with it takes. In a trial with rods the speed of
+    /// a swing with all one has fell with that moment to the power of 0.27,
+    /// and more weight alone made no difference (Cross and Bower, Journal of
+    /// Sports Sciences 24, 2006).
+    pub fn slow(&self) -> f32 {
+        self.swing().powf(0.27)
+    }
+
     /// How far from the middle of the grip a share of the blade lies.
     pub fn reach(&self, along: f32) -> f32 {
         self.steel[0] + self.length() * along

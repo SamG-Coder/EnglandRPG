@@ -314,7 +314,8 @@ impl Fighter {
             self.response.impact = self.support.velocity().extend(-0.07);
         }
         let able = self.able();
-        let mut sample = self.stroke.advance(dt, able, self.reached);
+        let make = self.sword.make;
+        let mut sample = self.stroke.advance(dt, able, make, self.reached);
         if sample.started {
             self.swings += 1;
         }
