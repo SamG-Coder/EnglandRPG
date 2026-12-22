@@ -1,8 +1,9 @@
 //! Connect the moving offsets on each side of a thread. The fitted mesh
 //! supplies the large deformation. Only the extra motion has to propagate.
 use super::{Fabric, asset::Node};
-use glam::Vec3;
+use glam::Vec4;
 
+#[derive(Clone, Copy)]
 struct Thread {
     ends: [u16; 2],
     tension: f32,
@@ -39,20 +40,36 @@ impl Weave {
         }
         threads.sort_unstable_by_key(|l| l.ends);
         threads.dedup_by_key(|l| l.ends);
-        Self(threads)
+        // Threads that share no node come one after another, so the processor
+        // can work on several of them at once.
+        let mut taken = vec![0u32; nodes.len()];
+        let mut turn = Vec::with_capacity(threads.len());
+        for thread in &threads {
+            let ends = thread.ends.map(usize::from);
+            let free = !ends.iter().fold(0, |used, &k| used | taken[k]);
+            let first = free.trailing_zeros();
+            for k in ends {
+                taken[k] |= 1u32.checked_shl(first).unwrap_or(0);
+            }
+            turn.push(first);
+        }
+        let mut order: Vec<_> = (0..threads.len()).collect();
+        order.sort_by_key(|&i| turn[i]);
+        Self(order.into_iter().map(|i| threads[i]).collect())
     }
 
-    pub fn drape(&self, offset: &mut [Vec3], goal: &[Vec3]) {
+    pub fn drape(&self, offset: &mut [Vec4], goal: &[Vec4]) {
         for link in &self.0 {
             let [i, j] = link.ends.map(usize::from);
-            let drift = offset[i] - offset[j];
+            let (a, b) = (offset[i], offset[j]);
+            let drift = a - b;
             let span = goal[i] - goal[j] + drift;
             let d = span.length_squared();
             // Symmetric strain is bounded even on a closing joint.
             let stretch = (d - link.rest2) / (d + link.rest2);
             let delta = drift * (link.tension * 0.24) + span * (stretch * 0.295);
-            offset[i] -= delta;
-            offset[j] += delta;
+            offset[i] = a - delta;
+            offset[j] = b + delta;
         }
     }
 }

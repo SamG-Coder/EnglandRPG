@@ -3,6 +3,7 @@ use super::super::{
     asset::{Budget, Node, Place, Thread, Tie},
 };
 use super::*;
+use crate::people::JOINTS;
 use std::{f32::consts::PI, sync::Arc};
 
 const ROWS: usize = 9;
@@ -331,12 +332,86 @@ fn fine_folds_turn_with_cloth_that_folds_over() {
 }
 
 #[test]
-fn a_cuff_stops_at_the_wrist() {
-    let wrist = Vec3::new(0.246, -0.041, 0.854);
-    let elbow = Vec3::new(0.220, 0.016, 1.111);
-    let axis = (elbow - wrist).normalize();
-    let sleeve = Tube {
-        centre: wrist + 0.004 * axis,
+fn cloth_pushed_up_over_itself_comes_down_again() {
+    let walk = crate::people::tests::level(0.);
+    let p = skirt().pattern();
+    let mut cloth = Hung::new(&p, p.hang.as_ref().unwrap(), &walk);
+    let still = Air {
+        velocity: Vec3::ZERO,
+        moisture: 0.,
+        ticks: 1.,
+    };
+    let frame = standing(0., Vec3::ZERO);
+    cloth.integrate(&frame, 1, true, still, None, None);
+    // Three rows in the middle change places with those above them.
+    for (node, &i) in cloth.grid.slot.iter().enumerate() {
+        let row = node % (ROWS * COLUMNS) / COLUMNS;
+        let up = if (2..5).contains(&row) { 0.14 } else { 0. };
+        let i = i as usize;
+        cloth.x.set(i, cloth.x.get(i) + Vec3::new(0., 0., up));
+    }
+    for _ in 0..60 {
+        cloth.integrate(&frame, 1, false, still, None, None);
+    }
+    for (node, thread) in p.hang.as_ref().unwrap().threads.iter().enumerate() {
+        if thread.taut[1] > 0. {
+            let at = |k: usize| cloth.x.get(cloth.grid.slot[k] as usize);
+            let rise = at(node + COLUMNS).z - at(node).z;
+            assert!(rise > 0., "{rise} m at node {node}");
+        }
+    }
+}
+
+const WRIST: Vec3 = Vec3::new(0.246, -0.041, 0.854);
+const ELBOW: Vec3 = Vec3::new(0.220, 0.016, 1.111);
+const SHOULDER: Vec3 = Vec3::new(0.204, 0.019, 1.409);
+
+/// The lower part of a sleeve on the left forearm.
+#[test]
+fn skin_that_becomes_hollow_keeps_the_cloth_over_its_rim() {
+    // One place with eight others round it on even skin.
+    let point = |k: usize| match k {
+        0 => Vec3::ZERO,
+        _ => Quat::from_rotation_z((k - 1) as f32 * PI / 4.) * Vec3::X * 0.02,
+    };
+    let places = (0..9).map(|k| Place {
+        point: point(k),
+        kind: 0,
+        normal: Vec3::Z,
+        limb: 0,
+        near: std::array::from_fn(|i| if k == 0 { i as u16 + 1 } else { 0 }),
+    });
+    let hang = Hang {
+        pieces: vec![],
+        seams: vec![],
+        ties: vec![],
+        threads: vec![],
+        places: places.collect(),
+        mass: 0.2,
+        bend: 0.,
+    };
+    let mut body = Body::new(&hang, &crate::people::tests::level(0.));
+    let rise = |body: &Body, x: f32, layer: usize| {
+        body.rise(Vec3::new(x, 0., 0.004), 0, &body.around(0, layer))
+    };
+    assert_eq!(rise(&body, 0.01, 0), 0.);
+    // The pose lifts the skin on one side by 6 mm.
+    body.at[1][2] = 0.006;
+    assert!((rise(&body, 0.01, 0) - 0.003).abs() < 2e-4);
+    assert_eq!(rise(&body, -0.01, 0), 0.);
+    // A sleeve does not rest on the trunk while the arm hangs.
+    assert_eq!(rise(&body, 0.01, 1), 0.);
+    // Skin that faces another way is the other side of a bent limb.
+    body.at[1][4..7].copy_from_slice(&[1., 0., 0.]);
+    assert_eq!(rise(&body, 0.01, 0), 0.);
+    let start = Vec3::new(0.018, 0., 0.004);
+    assert_eq!(body.nearer(start, Vec3::Z, 0, 0, 0).0, 1);
+}
+
+fn sleeve() -> Tube {
+    let axis = (ELBOW - WRIST).normalize();
+    Tube {
+        centre: WRIST + 0.004 * axis,
         axis,
         radius: 0.040,
         body: 0.031,
@@ -344,9 +419,51 @@ fn a_cuff_stops_at_the_wrist() {
         travel: 0.02,
         kind: 0.,
         sleeve: true,
-    };
-    let (mut sim, p) = dress(&sleeve);
-    let shoulder = Vec3::new(0.204, 0.019, 1.409);
+    }
+}
+
+/// He swings the whole arm and bends the elbow.
+fn swung(time: f32, turn: Quat, bend: f32) -> Frame {
+    let mut frame = standing(time, Vec3::ZERO);
+    let arm = Rigid::about(SHOULDER, turn);
+    let fore = arm.child(ELBOW, Quat::from_rotation_x(-bend));
+    for (joint, pose) in [(ARM, arm), (FOREARM, fore), (HAND, fore)] {
+        frame.joints[limb(1) + joint] = pose;
+    }
+    frame
+}
+
+#[test]
+fn an_arm_stays_in_its_sleeve_from_one_slow_picture_to_the_next() {
+    let (mut sim, p) = dress(&sleeve());
+    let mut furthest = 0f32;
+    for i in 0..60 {
+        // Ten pictures a second of a man who strikes as fast as he can.
+        let t = i as f32 / 10.;
+        let turn = Quat::from_rotation_x(1.3 * (11. * t).sin())
+            * Quat::from_rotation_y(-0.6 * (7. * t).cos());
+        let frame = swung(t, turn, 0.9 + 0.9 * (13. * t).sin());
+        let fore = frame.joints[limb(1) + FOREARM];
+        let axis = (fore.rotation * (WRIST - ELBOW)).normalize();
+        let moved = sim.pose(&frame, Sample::default());
+        for (ring, nodes) in moved
+            .chunks_exact(COLUMNS)
+            .zip(p.nodes.chunks_exact(COLUMNS))
+        {
+            let middle = ring.iter().map(point).sum::<Vec3>() / COLUMNS as f32;
+            let fitted = nodes.iter().map(|n| n.point).sum::<Vec3>() / COLUMNS as f32;
+            let off = middle - fore.point(fitted);
+            furthest = furthest.max(off.reject_from_normalized(axis).length());
+        }
+    }
+    assert!(furthest < 0.045, "{furthest} m beside the arm");
+}
+
+#[test]
+fn a_cuff_stops_at_the_wrist() {
+    let (wrist, shoulder) = (WRIST, SHOULDER);
+    let axis = (ELBOW - WRIST).normalize();
+    let (mut sim, p) = dress(&sleeve());
     let mut most = f32::NEG_INFINITY;
     for i in 0..180 {
         let t = i as f32 / 60.;
@@ -354,10 +471,7 @@ fn a_cuff_stops_at_the_wrist() {
         let turn = Quat::from_rotation_y(-0.9 * (7. * t).sin())
             * Quat::from_rotation_x(1.1 * (5. * t).sin());
         let arm = Rigid::about(shoulder, turn);
-        let mut frame = standing(t, Vec3::ZERO);
-        for joint in [ARM, FOREARM, HAND] {
-            frame.joints[limb(1) + joint] = arm;
-        }
+        let frame = swung(t, turn, 0.);
         for (c, n) in sim.pose(&frame, Sample::default()).iter().zip(&p.nodes) {
             let reach = |p: Vec3, wrist: Vec3, axis: Vec3| (wrist - p).dot(axis);
             let now = reach(point(c), arm.point(wrist), arm.rotation * axis);

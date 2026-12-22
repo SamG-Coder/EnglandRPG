@@ -1,6 +1,6 @@
 //! Eight numbers at a time. The compiler turns these short loops into the
 //! vector instructions of the target it compiles the caller for.
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use std::ops::{Add, Div, Mul, Sub};
 
 pub(super) const WIDE: usize = 8;
@@ -90,10 +90,109 @@ impl Lane {
         out
     }
 
+    /// One in so many of the first numbers and zero in the others.
+    #[inline(always)]
+    pub fn first(count: usize) -> Self {
+        let mut out = [0.; WIDE];
+        for (i, v) in out.iter_mut().enumerate() {
+            *v = f32::from(i < count);
+        }
+        Self(out)
+    }
+
     #[inline(always)]
     pub fn largest(self) -> f32 {
         self.0.into_iter().fold(f32::NEG_INFINITY, f32::max)
     }
+
+    /// The last numbers of one lane, followed by the first of the next.
+    #[inline(always)]
+    pub fn follow<const N: usize>(self, next: Self) -> Self {
+        let mut out = next;
+        for i in 0..WIDE {
+            out.0[i] = if i < N {
+                self.0[WIDE - N + i]
+            } else {
+                next.0[i - N]
+            };
+        }
+        out
+    }
+}
+
+macro_rules! mix {
+    ($a:ident $b:ident; $($name:ident: $($from:ident $i:literal)*;)*) => {
+        $(
+            #[inline(always)]
+            fn $name($a: Lane, $b: Lane) -> Lane {
+                Lane([$($from.0[$i]),*])
+            }
+        )*
+    };
+}
+// Each of these is a single instruction.
+mix! {
+    a b;
+    low: a 0 b 0 a 1 b 1 a 4 b 4 a 5 b 5;
+    high: a 2 b 2 a 3 b 3 a 6 b 6 a 7 b 7;
+    front: a 0 a 1 b 0 b 1 a 4 a 5 b 4 b 5;
+    back: a 2 a 3 b 2 b 3 a 6 a 7 b 6 b 7;
+    first: a 0 a 1 a 2 a 3 b 0 b 1 b 2 b 3;
+    last: a 4 a 5 a 6 a 7 b 4 b 5 b 6 b 7;
+}
+
+/// Eight rows of eight numbers as columns.
+#[inline(always)]
+pub(super) fn columns(r: [Lane; WIDE]) -> [Lane; WIDE] {
+    let half = |r: [Lane; 4]| {
+        let (a, b) = (low(r[0], r[1]), high(r[0], r[1]));
+        let (c, d) = (low(r[2], r[3]), high(r[2], r[3]));
+        [front(a, c), back(a, c), front(b, d), back(b, d)]
+    };
+    let (a, b) = (
+        half([r[0], r[1], r[2], r[3]]),
+        half([r[4], r[5], r[6], r[7]]),
+    );
+    [
+        first(a[0], b[0]),
+        first(a[1], b[1]),
+        first(a[2], b[2]),
+        first(a[3], b[3]),
+        last(a[0], b[0]),
+        last(a[1], b[1]),
+        last(a[2], b[2]),
+        last(a[3], b[3]),
+    ]
+}
+
+/// Eight points in a row as one lane for each axis.
+#[inline(always)]
+pub(super) fn gather(from: &[Vec4], i: usize) -> Points {
+    let from: &[f32] = bytemuck::cast_slice(&from[i..i + WIDE]);
+    let [a, b, c, d] = [0, 1, 2, 3].map(|k| Lane::load(from, k * WIDE));
+    let (p, q) = (first(a, c), last(a, c));
+    let (r, s) = (first(b, d), last(b, d));
+    let (xy, more) = (low(p, q), low(r, s));
+    Points {
+        x: front(xy, more),
+        y: back(xy, more),
+        z: front(high(p, q), high(r, s)),
+    }
+}
+
+/// And back.
+#[inline(always)]
+pub(super) fn scatter(to: &mut [Vec4], i: usize, p: Points) {
+    let zero = Lane::all(0.);
+    let to: &mut [f32] = bytemuck::cast_slice_mut(&mut to[i..i + WIDE]);
+    let (xz, more) = (low(p.x, p.z), high(p.x, p.z));
+    let (y, last_y) = (low(p.y, zero), high(p.y, zero));
+    let (a, b) = (low(xz, y), high(xz, y));
+    let (c, d) = (low(more, last_y), high(more, last_y));
+    first(a, b).store(to, 0);
+    first(c, d).store(to, WIDE);
+    last(a, b).store(to, 2 * WIDE);
+    last(c, d).store(to, 3 * WIDE);
 }
 
 /// Eight points or directions.
@@ -168,6 +267,20 @@ impl Points {
     pub fn length(self) -> Lane {
         (self.dot(self) + Lane::all(1e-12)).sqrt()
     }
+
+    #[inline(always)]
+    pub fn sum(self) -> Vec3 {
+        Vec3::from([self.x, self.y, self.z].map(|v| v.0.into_iter().sum::<f32>()))
+    }
+
+    #[inline(always)]
+    pub fn follow<const N: usize>(self, next: Self) -> Self {
+        Self {
+            x: self.x.follow::<N>(next.x),
+            y: self.y.follow::<N>(next.y),
+            z: self.z.follow::<N>(next.z),
+        }
+    }
 }
 
 /// Eight rotations as quaternions.
@@ -205,7 +318,7 @@ impl Turns {
 }
 
 /// One vector for every slot of the cloth, one axis after another.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Field {
     pub x: Vec<f32>,
     pub y: Vec<f32>,
@@ -259,5 +372,37 @@ impl Field {
         self.x.fill(0.);
         self.y.fill(0.);
         self.z.fill(0.);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_keep_their_order_when_rows_turn_into_columns() {
+        let rows: [[f32; 8]; 8] =
+            std::array::from_fn(|r| std::array::from_fn(|c| (10 * r + c) as f32));
+        for (c, column) in columns(rows.map(Lane)).into_iter().enumerate() {
+            assert_eq!(column.0, rows.map(|r| r[c]));
+        }
+        let points: Vec<Vec4> = (0..16)
+            .map(|i| Vec4::new(i as f32, i as f32 + 0.25, i as f32 + 0.5, 0.))
+            .collect();
+        let p = gather(&points, 8);
+        for l in 0..WIDE {
+            assert_eq!(
+                [p.x.0[l], p.y.0[l], p.z.0[l]],
+                points[8 + l].to_array()[..3]
+            );
+        }
+        let mut back = vec![Vec4::ONE; 16];
+        scatter(&mut back, 8, p);
+        assert_eq!(back[..8], [Vec4::ONE; 8]);
+        assert_eq!(back[8..], points[8..]);
+        assert_eq!(Lane::first(3).0, [1., 1., 1., 0., 0., 0., 0., 0.]);
+        let (a, b) = (Lane(rows[1]), Lane(rows[2]));
+        assert_eq!(a.follow::<1>(b).0, [17., 20., 21., 22., 23., 24., 25., 26.]);
+        assert_eq!(a.follow::<4>(b).0, [14., 15., 16., 17., 20., 21., 22., 23.]);
     }
 }

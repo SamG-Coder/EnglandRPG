@@ -5,21 +5,19 @@
 //! when pushed. Gravity acts on the difference between the present and the
 //! fitted posture. The body, the arms and the ground hold the cloth off.
 mod grid;
-mod lanes;
 #[cfg(test)]
 mod tests;
 
-use super::{Air, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset, weights};
-use crate::people::{
-    JOINTS,
-    skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb},
+use super::{
+    Air, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset,
+    lanes::{Field, Lane, Points, Turns, WIDE, columns},
+    skin::{Bones, Bound},
+    weights,
 };
+use crate::people::skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb};
 use asset::Hang;
 use glam::{Vec3, Vec4};
-use grid::{Grid, SPAN};
-use lanes::{Field, Lane, Points, Turns, WIDE};
-
-type Bones = [[[f32; 4]; 2]; JOINTS];
+use grid::Grid;
 
 /// Rounds over all threads in one step of the clock.
 const PASSES: usize = 6;
@@ -48,6 +46,11 @@ const SPARE: [f32; 2] = [0.14, 0.007];
 const BESIDE: f32 = 0.025;
 /// Convex curvature of the skin in 1/m that a node takes into account.
 const CURVE: f32 = 25.;
+/// Most that skin beside the nearest place comes up over the plane there.
+const HOLLOW: f32 = 0.015;
+/// Only skin that faces nearly the same way does, not the other side of a bent
+/// elbow. Least cosine between the two.
+const ALIKE: f32 = 0.5;
 /// A place this far to the side of a node is no support for it.
 const APART: f32 = 0.12;
 /// A node this deep lies beyond the far side of a limb.
@@ -56,10 +59,18 @@ const BEYOND: f32 = 0.2;
 const SLIP: f32 = 0.5;
 /// Share of its error that each thread around the garment gives up at once.
 const SHARE: f32 = 0.42;
+/// Least that a thread runs on in its own direction over the body, as a share
+/// of its length. Cloth round a limb cannot turn over, because it would have
+/// to pass through itself.
+const ONWARD: f32 = 0.4;
+/// Further that a thread can lean back which leans in a fitted fold already.
+const BACK: f32 = 0.2;
 /// Longer and shorter a diagonal can get before the threads lock.
 const LEAN: [f32; 2] = [0.28, 0.40];
 /// Most turn of a sleeve round its arm in radians.
 const TWIST: f32 = 0.5;
+/// Most the middle of a sleeve can move away from the middle of the arm.
+const ASIDE: f32 = 0.05;
 /// Limit of the last bending pass, which leaves no ripple between nodes.
 const SMOOTH: f32 = 1. / 64.;
 /// Most an arm pushes the body of the garment in one round.
@@ -70,65 +81,6 @@ const CROSSED: f32 = 0.015;
 const SCOUT: usize = 7;
 /// Share of the swing of a thigh in the skirt over it. The leg pushes the rest.
 const SWING: f32 = 0.45;
-
-/// Up to three joints for every slot.
-struct Bound {
-    joint: Vec<[u8; 4]>,
-    share: [Vec<f32>; 3],
-}
-
-impl Bound {
-    fn new(size: usize) -> Self {
-        Self {
-            joint: vec![[0; 4]; size],
-            share: [vec![1.; size], vec![0.; size], vec![0.; size]],
-        }
-    }
-
-    fn set(&mut self, i: usize, w: Weights) {
-        let [a, b] = w.weight.map(|v| f32::from(v) / 65535.);
-        self.joint[i] = w.joint;
-        for (to, v) in self.share.iter_mut().zip([a, b, (1. - a - b).max(0.)]) {
-            to[i] = v;
-        }
-    }
-
-    /// The same signed dual-quaternion blend as `Weights::resolve`.
-    #[inline(always)]
-    fn blend(&self, bones: &Bones, i: usize) -> (Turns, Points) {
-        let zero = Lane::all(0.);
-        let mut sum = [zero; 8];
-        for k in 0..3 {
-            let mut part = [[0f32; WIDE]; 8];
-            for l in 0..WIDE {
-                let [a, b] = &bones[self.joint[i + l][k] as usize];
-                for m in 0..4 {
-                    part[m][l] = a[m];
-                    part[m + 4][l] = b[m];
-                }
-            }
-            let w = Lane::load(&self.share[k], i);
-            let mut dot = zero;
-            for m in 0..4 {
-                dot = dot + sum[m] * Lane(part[m]);
-            }
-            let w = dot.below(zero, zero - w, w);
-            for m in 0..8 {
-                sum[m] = sum[m] + Lane(part[m]) * w;
-            }
-        }
-        let [x, y, z, w, a, b, c, d] = sum;
-        let size = (x * x + y * y + z * z + w * w + Lane::all(1e-12)).sqrt();
-        let scale = Lane::all(1.) / size;
-        let turn = Turns {
-            v: Points { x, y, z } * scale,
-            w: w * scale,
-        };
-        let dual = Points { x: a, y: b, z: c } * scale;
-        let offset = dual * turn.w - turn.v * (d * scale) - dual.cross(turn.v);
-        (turn, offset * Lane::all(2.))
-    }
-}
 
 /// Places on the skin and the inner clothing that push the cloth away.
 struct Body {
@@ -141,16 +93,27 @@ struct Body {
     /// Parts that the body of the garment and each sleeve may not rest on.
     /// Skin at the armpit is one surface only while the arm is raised.
     barred: [[bool; 4]; 3],
-    /// Convex curvature of the skin around each place.
+    /// Convex curvature of the skin around each place, and its part again.
     round: Vec<f32>,
+    tag: Vec<f32>,
     /// Some places all over the hips and legs, and where they are now. A leg
     /// can pass under a skirt faster than the skirt can follow over the skin.
     scouts: Vec<u32>,
     scout: Field,
-    /// Point and direction at the last and the next pose and in this step.
+    /// Point, curvature, direction and part at the last and the next pose and
+    /// in this step.
     was: Vec<[f32; 8]>,
     now: Vec<[f32; 8]>,
     at: Vec<[f32; 8]>,
+}
+
+/// The eight places around one.
+struct Around {
+    near: [u16; WIDE],
+    at: Points,
+    out: Points,
+    /// One where the garment may rest there.
+    open: Lane,
 }
 
 impl Body {
@@ -186,7 +149,9 @@ impl Body {
                     });
                     bend.into_iter().fold(0., f32::max).min(CURVE)
                 })
+                .chain(std::iter::repeat_n(0., size - n))
                 .collect(),
+            tag: vec![0.; size],
             scouts: vec![],
             scout: Field::new(0),
             was: vec![[0.; 8]; size],
@@ -207,6 +172,9 @@ impl Body {
             };
             body.rest.set(i, p.point);
             body.out.set(i, p.normal);
+            let ([x, y, z], [a, b, c]) = (p.point.to_array(), p.normal.to_array());
+            body.tag[i] = f32::from(body.part[i]);
+            body.at[i] = [x, y, z, body.round[i], a, b, c, body.tag[i]];
             body.bound.set(i, weights(p.point, walk, region, None));
         }
         body
@@ -219,10 +187,10 @@ impl Body {
             let (turn, offset) = self.bound.blend(bones, i);
             let p = turn.rotate(self.rest.load(i)) + offset + Points::all(root);
             let n = turn.rotate(self.out.load(i));
-            for l in 0..WIDE {
-                self.now[i + l] = [
-                    p.x.0[l], p.y.0[l], p.z.0[l], 0., n.x.0[l], n.y.0[l], n.z.0[l], 0.,
-                ];
+            let [round, tag] = [&self.round, &self.tag].map(|v| Lane::load(v, i));
+            let rows = [p.x, p.y, p.z, round, n.x, n.y, n.z, tag];
+            for (to, row) in self.now[i..i + WIDE].iter_mut().zip(columns(rows)) {
+                *to = row.0;
             }
         }
     }
@@ -240,10 +208,27 @@ impl Body {
         }
     }
 
-    /// The nearer of the present place and any other on the hips and legs.
     #[inline(always)]
-    fn wider(&self, p: [f32; 3], look: Vec3, from: u32) -> u32 {
-        let at = Points::all(Vec3::from(p));
+    fn around(&self, place: u32, layer: usize) -> Around {
+        let near = self.near[place as usize];
+        let [x, y, z, _, a, b, c, part] = columns(near.map(|k| Lane(self.at[usize::from(k)])));
+        let mut open = Lane::all(1.);
+        for (k, _) in self.barred[layer].iter().enumerate().filter(|b| *b.1) {
+            let other = part - Lane::all(k as f32);
+            open = (other * other).below(Lane::all(0.25), Lane::all(0.), open);
+        }
+        Around {
+            near,
+            at: Points { x, y, z },
+            out: Points { x: a, y: b, z: c },
+            open,
+        }
+    }
+
+    /// Another place on the hips and legs, if it is much nearer.
+    #[inline(always)]
+    fn wider(&self, p: Vec3, look: Vec3, from: u32) -> Option<(u32, Around)> {
+        let at = Points::all(p);
         let mut least = Lane::all(FAR);
         let mut first = Lane::all(0.);
         for i in (0..self.scout.x.len()).step_by(WIDE) {
@@ -258,25 +243,19 @@ impl Body {
                 best = (least.0[l], first.0[l] as usize + l);
             }
         }
-        let Some(&other) = self.scouts.get(best.1) else {
-            return from;
-        };
+        let &other = self.scouts.get(best.1)?;
         let distance = |k: u32| {
             let q = &self.at[k as usize];
-            Vec3::from(p).distance_squared(Vec3::new(q[0], q[1], q[2]))
+            p.distance_squared(Vec3::new(q[0], q[1], q[2]))
         };
         let other = self.nearer(p, look, other, other, 0);
-        if distance(other) < 0.8 * distance(from) {
-            other
-        } else {
-            from
-        }
+        (distance(other.0) < 0.8 * distance(from)).then_some(other)
     }
 
     /// Walk over the skin towards the nearest place. The cloth cannot jump
     /// to another limb this way.
     #[inline(always)]
-    fn nearer(&self, p: [f32; 3], look: Vec3, from: u32, fitted: u32, layer: usize) -> u32 {
+    fn nearer(&self, p: Vec3, look: Vec3, from: u32, fitted: u32, layer: usize) -> (u32, Around) {
         // Only a sleeve knows on which side of its limb it lies.
         let least_facing = if layer == 0 { -FAR } else { 0. };
         let facing = |k: u32| {
@@ -284,51 +263,72 @@ impl Body {
             q[4] * look.x + q[5] * look.y + q[6] * look.z
         };
         let closed = |k: u32| self.barred[layer][self.part[k as usize] as usize];
-        let barred = |k: u32| closed(k) || facing(k) < least_facing;
-        let mut from = if closed(from) { fitted } else { from };
+        let mut best = if closed(from) { fitted } else { from };
         // Go round the limb to the side that the cloth lies on.
         for _ in 0..4 {
-            let now = facing(from);
+            let now = facing(best);
             if now >= least_facing {
                 break;
             }
-            let near = self.near[from as usize].iter().map(|&k| u32::from(k));
+            let near = self.near[best as usize].iter().map(|&k| u32::from(k));
             let Some(next) = near
                 .filter(|&k| !closed(k) && facing(k) > now)
                 .max_by(|&a, &b| facing(a).total_cmp(&facing(b)))
             else {
                 break;
             };
-            from = next;
+            best = next;
         }
-        let distance = |k: usize| {
-            let q = &self.at[k];
-            let d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-            d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
-        };
-        let mut best = from;
-        let mut least = distance(from as usize);
+        let [x, y, z, ..] = self.at[best as usize];
+        let mut least = p.distance_squared(Vec3::new(x, y, z));
+        let (at, look, far) = (Points::all(p), Points::all(look), Lane::all(FAR));
+        let mut around = self.around(best, layer);
         for _ in 0..3 {
             let start = best;
-            for &k in &self.near[start as usize] {
-                let d = distance(k as usize);
-                if d < least && !barred(u32::from(k)) {
-                    least = d;
-                    best = u32::from(k);
-                }
+            let d = around.at - at;
+            let d = around
+                .out
+                .dot(look)
+                .below(Lane::all(least_facing), far, d.dot(d));
+            let d = around.open.below(Lane::all(0.5), far, d);
+            for (&k, d) in around.near.iter().zip(d.0) {
+                (least, best) = if d < least {
+                    (d, u32::from(k))
+                } else {
+                    (least, best)
+                };
             }
             if best == start {
                 break;
             }
+            around = self.around(best, layer);
         }
-        best
+        (best, around)
+    }
+
+    /// How far the skin beside a place comes up over the plane there. Skin
+    /// that is even on a standing man can be hollow in another pose.
+    #[inline(always)]
+    fn rise(&self, p: Vec3, place: u32, around: &Around) -> f32 {
+        let [x, y, z, _, a, b, c, _] = self.at[place as usize];
+        let middle = Vec3::new(x, y, z);
+        let normal = Points::all(Vec3::new(a, b, c));
+        let (zero, one) = (Lane::all(0.), Lane::all(1.));
+        let way = around.at - Points::all(middle);
+        let up = way.dot(normal);
+        let alike = around.out.dot(normal);
+        let share = Points::all(p - middle).dot(way) / way.dot(way).max(Lane::all(1e-8));
+        let over = up * share.max(zero).min(one);
+        let over = Lane::all(ALIKE).below(alike, over, zero);
+        let over = around.open.below(Lane::all(0.5), zero, over);
+        over.largest().max(0.).min(HOLLOW)
     }
 
     fn change_basis(&mut self, basis: Rigid) {
         for v in &mut self.now {
             let p = basis.point(Vec3::new(v[0], v[1], v[2]));
             let n = basis.rotation * Vec3::new(v[4], v[5], v[6]);
-            *v = [p.x, p.y, p.z, 0., n.x, n.y, n.z, 0.];
+            *v = [p.x, p.y, p.z, v[3], n.x, n.y, n.z, v[7]];
         }
     }
 }
@@ -449,6 +449,8 @@ struct Ring {
     side: u8,
     /// Upper arm or forearm.
     part: u8,
+    /// Most distance of its middle from the middle of the arm.
+    most: f32,
 }
 
 /// A sleeve node beside the body of the garment.
@@ -497,8 +499,13 @@ pub(super) struct Hung {
     /// Where that pull grows no further, across the threads and along them.
     grasp: Vec<f32>,
     ease: Vec<f32>,
+    /// Direction of the threads along and across the fitted drape, and now.
     run: Field,
     slide_way: Field,
+    breadth: Field,
+    cross_way: Field,
+    /// Least that the thread to the next column and the next row runs on.
+    onward: [Vec<f32>; 2],
     /// Threads across and along the fitted drape, each as one over its length.
     grain: [Field; 2],
     /// Share of the weight that folds and skin carry in the fitted drape.
@@ -531,15 +538,21 @@ pub(super) struct Hung {
     bent: Field,
 
     body: Body,
-    /// Nearest place on the body and the distance to keep, node by node.
+    /// Nearest place on the body, now and in the fitted drape. One where it is
+    /// so far to the side that the node has to search again.
     near: Vec<u32>,
-    lost: Vec<bool>,
-    /// Extra distance from the skin where the cloth has slid over it, and the
-    /// slots where a sleeve lies against the body and there is no room for it.
-    spare: Vec<f32>,
-    close: Vec<bool>,
     home: Vec<u32>,
+    lost: Vec<f32>,
+    /// Extra distance from the skin where the cloth has slid over it, and one
+    /// where a sleeve lies against the body and there is no room for it.
+    spare: Vec<f32>,
+    close: Vec<f32>,
+    /// Distance to keep from the skin, and how far that comes up over the
+    /// plane of the nearest place under each node. The estimate can be too
+    /// high by the last value, because the fitted cloth lies below it.
     clear: Vec<f32>,
+    hollow: Vec<f32>,
+    excess: Vec<f32>,
     plane: Field,
     depth: Vec<f32>,
     ticks: usize,
@@ -597,6 +610,9 @@ impl Hung {
             ease: vec![FAR; size],
             run: field(),
             slide_way: field(),
+            breadth: field(),
+            cross_way: field(),
+            onward: std::array::from_fn(|_| vec![-FAR; size]),
             grain: [field(), field()],
             borne: field(),
             crease: blank(),
@@ -622,12 +638,14 @@ impl Hung {
             pull: field(),
             bent: field(),
             body: Body::new(hang, walk),
-            near: hang.threads.iter().map(|t| t.near).collect(),
-            lost: vec![false; hang.threads.len()],
-            spare: vec![0.; hang.threads.len()],
-            close: vec![false; size],
-            home: hang.threads.iter().map(|t| t.near).collect(),
-            clear: p.nodes.iter().map(|n| n.clearance).collect(),
+            near: vec![0; size],
+            home: vec![0; size],
+            lost: blank(),
+            spare: blank(),
+            close: blank(),
+            clear: vec![-FAR; size],
+            hollow: blank(),
+            excess: blank(),
             plane: field(),
             depth: vec![-FAR; size],
             ticks: 0,
@@ -645,7 +663,7 @@ impl Hung {
             present: Default::default(),
             raised: [false; 2],
             sleeve: vec![false; size],
-            skirt: hang.threads.iter().map(|t| t.kind as u32 == 1).collect(),
+            skirt: vec![false; size],
             spin: vec![1.; size],
             ground: None,
             low: false,
@@ -670,8 +688,9 @@ impl Hung {
                     _ => weights(thread.place, walk, Region::Lower, None),
                 },
             );
-            let skirt = thread.kind as u32 == 1;
-            self.stray[i] = if skirt {
+            [self.near[i], self.home[i]] = [thread.near; 2];
+            self.skirt[i] = thread.kind as u32 == 1;
+            self.stray[i] = if self.skirt[i] {
                 0.15 + 2.5 * n.travel
             } else {
                 STRAY + n.travel
@@ -768,8 +787,42 @@ impl Hung {
             }
             let way = along * (Lane::all(1.) / along.length());
             self.run.store(i, way);
+            let breadth = across * (Lane::all(1.) / across.length());
+            self.breadth.store(i, breadth);
             let up = Points::all(Vec3::Z);
             self.borne.store(i, up - way * way.z.max(Lane::all(0.)));
+        }
+        let mut node = 0;
+        for &[h, w] in &hang.pieces {
+            let [h, w] = [h, w].map(usize::from);
+            for k in 0..h * w {
+                let i = grid.slot[node] as usize;
+                let least = |j: u32, long: f32, way: &Field| {
+                    let own = self.rest.get(j as usize) - self.rest.get(i);
+                    (own.dot(way.get(i)) - BACK * long).min(ONWARD * long)
+                };
+                if k % w + 1 < w {
+                    let next = grid.slot[node + 1];
+                    self.onward[0][i] = least(next, self.across[i], &self.breadth);
+                }
+                if k / w + 1 < h {
+                    let next = grid.slot[node + w];
+                    self.onward[1][i] = least(next, self.along[i], &self.run);
+                }
+                node += 1;
+            }
+        }
+        // The fitted cloth keeps its place, however hollow the skin is there.
+        for (node, (n, thread)) in p.nodes.iter().zip(&hang.threads).enumerate() {
+            let q = &hang.places[thread.near as usize];
+            let left = u32::from(n.point.x > 0.);
+            let layer = (thread.sleeve * (1 + left)) as usize;
+            let height = (n.point - q.point).dot(q.normal);
+            let around = self.body.around(thread.near, layer);
+            let room = height - self.body.rise(n.point, thread.near, &around);
+            let i = self.grid.slot[node] as usize;
+            self.clear[i] = n.clearance.min(room.max(0.));
+            self.excess[i] = (-room).max(0.);
         }
         self.x = field;
         self.facing();
@@ -852,12 +905,16 @@ impl Hung {
                     let row = first..first + u32::from(w);
                     let side = usize::from(rest(first).x > 0.);
                     let arm = &self.arms[side];
-                    let past = |i: u32| (rest(i) - arm.elbow).dot(arm.elbow - arm.shoulder);
+                    let middle = row.map(rest).sum::<Vec3>() / f32::from(w);
+                    let past = (middle - arm.elbow).dot(arm.elbow - arm.shoulder) > 0.;
+                    let r = &fitted[side][usize::from(past)];
+                    let off = (middle - r.from).reject_from(r.span);
                     self.rings.push(Ring {
                         first,
                         count: u32::from(w),
                         side: side as u8,
-                        part: u8::from(row.map(past).sum::<f32>() > 0.),
+                        part: u8::from(past),
+                        most: off.length() + ASIDE,
                     });
                 }
             }
@@ -885,15 +942,15 @@ impl Hung {
     #[cfg(test)]
     pub fn inspect(&self, root: Vec3) -> Vec<[f32; 8]> {
         let grid = &self.grid;
-        let near = self.near.iter().zip(&grid.slot);
-        near.map(|(&k, &i)| {
-            let i = i as usize;
-            let p = self.x.get(i);
-            let over = p.dot(self.plane.get(i)) - self.depth[i];
-            let [q, g] = [p - root, self.goal[1].get(i) - root];
-            [q.x, q.y, q.z, over, k as f32, g.x, g.y, g.z]
-        })
-        .collect()
+        let slots = grid.slot.iter().map(|&i| i as usize);
+        slots
+            .map(|i| {
+                let (p, k) = (self.x.get(i), self.near[i]);
+                let over = p.dot(self.plane.get(i)) - self.depth[i];
+                let [q, g] = [p - root, self.goal[1].get(i) - root];
+                [q.x, q.y, q.z, over, k as f32, g.x, g.y, g.z]
+            })
+            .collect()
     }
 
     /// Where the places on the body are.
@@ -1027,6 +1084,8 @@ impl Hung {
             // carry the rest, but only while they hang from above.
             let way = turn.rotate(self.run.load(i));
             self.slide_way.store(i, way);
+            let breadth = turn.rotate(self.breadth.load(i));
+            self.cross_way.store(i, breadth);
             self.pull.store(i, turn.rotate(self.borne.load(i)));
             self.outer.store(i, turn.rotate(self.outward.load(i)));
             lowest = lowest.min(goal.dot(up));
@@ -1156,24 +1215,43 @@ impl Hung {
         for ring in &self.rings {
             let r = &sides[usize::from(ring.side)].reach[usize::from(ring.part)];
             let axis = r.span * r.inverse.sqrt();
-            let row = ring.first as usize..(ring.first + ring.count) as usize;
-            let mut sum = [0f32; 2];
-            for i in row.clone() {
-                let own = self.outer.get(i);
-                let own = own - axis * own.dot(axis);
-                let off = self.x.get(i) - r.from;
-                let off = off - axis * off.dot(axis);
-                let scale = (off.length_squared() + 1e-8).sqrt().recip();
-                sum[0] += own.dot(off) * scale;
-                sum[1] += own.cross(off).dot(axis) * scale;
+            let (axes, from) = (Points::all(axis), Points::all(r.from));
+            let aside = |p: Points| p - axes * p.dot(axes);
+            let first = ring.first as usize;
+            let row = (0..ring.count as usize).step_by(WIDE);
+            let row = row.map(|c| (first + c, ring.count as usize - c));
+            // An arm that moves far between two pictures stays in its sleeve.
+            let mut sum = Points::all(Vec3::ZERO);
+            for (i, left) in row.clone() {
+                sum = sum + self.x.load(i) * Lane::first(left);
             }
-            let turn = sum[1].atan2(sum[0]);
-            let (sin, cos) = turn.clamp(-TWIST, TWIST).sin_cos();
-            for i in row {
-                let own = self.outer.get(i);
-                let along = axis * own.dot(axis);
+            let middle = sum.sum() / ring.count as f32 - r.from;
+            let off = middle - axis * middle.dot(axis);
+            let far = off.length();
+            if far > ring.most {
+                let back = Points::all(off * (ring.most / far - 1.));
+                for (i, _) in row.clone() {
+                    self.x.store(i, self.x.load(i) + back);
+                }
+            }
+            let mut sum = Points::all(Vec3::ZERO);
+            for (i, left) in row.clone() {
+                let own = aside(self.outer.load(i));
+                let off = aside(self.x.load(i) - from);
+                let scale = (off.dot(off) + Lane::all(1e-8)).sqrt();
+                let scale = Lane::first(left) / scale;
+                sum.x = sum.x + own.dot(off) * scale;
+                sum.y = sum.y + own.cross(off).dot(axes) * scale;
+            }
+            let turn = sum.sum();
+            let turn = turn.y.atan2(turn.x).clamp(-TWIST, TWIST);
+            let (sin, cos) = (Lane::all(turn.sin()), Lane::all(turn.cos()));
+            for (i, _) in row {
+                let own = self.outer.load(i);
+                let along = axes * own.dot(axes);
                 let own = own - along;
-                self.look.set(i, along + own * cos + axis.cross(own) * sin);
+                self.look
+                    .store(i, along + own * cos + axes.cross(own) * sin);
             }
         }
     }
@@ -1186,52 +1264,59 @@ impl Hung {
         self.turn_rings(&sides);
         for (node, &slot) in self.grid.slot.iter().enumerate() {
             let i = slot as usize;
-            if node % SEARCH == turn || self.lost[node] {
-                let p = [self.x.x[i], self.x.y[i], self.x.z[i]];
-                let layer = match self.sleeve[i] {
-                    true => 1 + usize::from(self.rest.x[i] > 0.),
-                    false => 0,
-                };
-                let look = self.look.get(i);
-                let mut near = self
-                    .body
-                    .nearer(p, look, self.near[node], self.home[node], layer);
-                if self.skirt[node] {
-                    near = self.body.wider(p, look, near);
-                }
-                self.near[node] = near;
+            if node % SEARCH != turn && self.lost[i] == 0. {
+                continue;
             }
-            let q = &self.body.at[self.near[node] as usize];
-            self.plane.x[i] = q[4];
-            self.plane.y[i] = q[5];
-            self.plane.z[i] = q[6];
-            // Cloth that has slid over a curve cuts its corners between nodes.
-            let goal = self.goal[0].get(i).lerp(self.goal[1].get(i), t);
-            let slid = self.x.get(i).distance(goal) * SPARE[0];
-            let most = if self.close[i] {
-                0.
-            } else {
-                slid.min(SPARE[1])
+            let (p, look) = (self.x.get(i), self.look.get(i));
+            let layer = match self.sleeve[i] {
+                true => 1 + usize::from(self.rest.x[i] > 0.),
+                false => 0,
             };
-            let spare = &mut self.spare[node];
-            *spare += (most - *spare).clamp(-0.0003, 0.0003);
-            let level = q[0] * q[4] + q[1] * q[5] + q[2] * q[6];
-            self.depth[i] = level + self.clear[node] + *spare;
-            let d = self.x.get(i) - Vec3::new(q[0], q[1], q[2]);
-            let over = d.dot(Vec3::new(q[4], q[5], q[6]));
-            let beside = d.length_squared() - over * over;
-            let free = BESIDE * BESIDE;
-            self.lost[node] = beside > free;
-            if beside > APART * APART {
-                self.depth[i] = -FAR;
-            } else if beside > free {
-                // Away from its place the skin curves out of the way.
-                let round = self.body.round[self.near[node] as usize];
-                self.depth[i] -= 0.5 * round * (beside - free);
+            let mut found = self.body.nearer(p, look, self.near[i], self.home[i], layer);
+            if self.skirt[i] {
+                found = self.body.wider(p, look, found.0).unwrap_or(found);
             }
+            self.near[i] = found.0;
+            let rise = self.body.rise(p, found.0, &found.1);
+            self.hollow[i] = (rise - self.excess[i]).max(0.);
+        }
+        let (zero, one, t) = (Lane::all(0.), Lane::all(1.), Lane::all(t));
+        let [free, apart] = [BESIDE, APART].map(|v| Lane::all(v * v));
+        let quick = Lane::all(0.0003);
+        for &[i, _] in &self.grid.lanes {
+            let i = i as usize;
+            let near: &[u32; WIDE] = self.near[i..i + WIDE].try_into().unwrap();
+            let [px, py, pz, round, x, y, z, _] =
+                columns(near.map(|k| Lane(self.body.at[k as usize])));
+            let place = Points {
+                x: px,
+                y: py,
+                z: pz,
+            };
+            let plane = Points { x, y, z };
+            self.plane.store(i, plane);
+            let x = self.x.load(i);
+            // Cloth that has slid over a curve cuts its corners between nodes.
+            let goal = self.goal[0].load(i) * (one - t) + self.goal[1].load(i) * t;
+            let off = x - goal;
+            let slid = off.dot(off).sqrt() * Lane::all(SPARE[0]);
+            let most = slid.min(Lane::all(SPARE[1])) * (one - Lane::load(&self.close, i));
+            let spare = Lane::load(&self.spare, i);
+            let spare = spare + (most - spare).max(zero - quick).min(quick);
+            spare.store(&mut self.spare, i);
+            let clear = Lane::load(&self.clear, i);
+            let depth = place.dot(plane) + Lane::load(&self.hollow, i) + clear + spare;
+            let d = x - place;
+            let over = d.dot(plane);
+            let beside = d.dot(d) - over * over;
+            free.below(beside, one, zero).store(&mut self.lost, i);
+            // Away from its place the skin curves out of the way.
+            let depth = depth - Lane::all(0.5) * round * (beside - free).max(zero);
+            apart
+                .below(beside, Lane::all(-FAR), depth)
+                .store(&mut self.depth, i);
         }
         self.press.clear();
-        let (zero, one, t) = (Lane::all(0.), Lane::all(1.), Lane::all(t));
         for &slot in &self.trunk {
             let i = slot as usize;
             let x = self.x.load(i);
@@ -1281,7 +1366,7 @@ impl Hung {
             }
         }
         self.touch.clear();
-        self.close.fill(false);
+        self.close.fill(0.);
         for (k, slip) in self.slips.iter_mut().enumerate() {
             let p = self.x.get(slip.slot as usize);
             if k % SEARCH == turn {
@@ -1307,8 +1392,8 @@ impl Hung {
             }
             let normal = self.normal.get(slip.near as usize);
             if offset.dot(normal) < slip.gap + 0.016 {
-                self.close[slip.slot as usize] = true;
-                self.close[slip.near as usize] = true;
+                self.close[slip.slot as usize] = 1.;
+                self.close[slip.near as usize] = 1.;
             }
             if offset.dot(normal) < slip.gap + 0.008 {
                 self.touch.push(Touch {
@@ -1354,37 +1439,17 @@ impl Hung {
                 continue;
             }
             let (first, up) = (row.first as usize, row.up as usize);
-            let mut one = [[0f32; SPAN + WIDE + 1]; 3];
-            let mut two = [[0f32; SPAN + WIDE + 1]; 3];
+            let mut last = [Points::all(Vec3::ZERO); 2];
             for k in 0..row.lanes as usize {
                 let i = first + k * WIDE;
-                let x = &self.x;
+                let (x, y) = (self.x.load(i), self.x.load(i + up));
                 let cell = Lane::load(&self.bias[2], i);
-                let a = lean(
-                    x.load(i + up + 1) - x.load(i),
-                    Lane::load(&self.bias[0], i),
-                    cell,
-                    free,
-                );
-                let b = lean(
-                    x.load(i + up) - x.load(i + 1),
-                    Lane::load(&self.bias[1], i),
-                    cell,
-                    free,
-                );
-                for (to, v) in one.iter_mut().zip([a.x, a.y, a.z]) {
-                    v.store(to, 1 + k * WIDE);
-                }
-                for (to, v) in two.iter_mut().zip([b.x, b.y, b.z]) {
-                    v.store(to, 1 + k * WIDE);
-                }
-            }
-            for k in 0..row.lanes as usize {
-                let (i, c) = (first + k * WIDE, k * WIDE);
-                let x = self.x.load(i) + slice(&one, c + 1) + slice(&two, c);
-                self.x.store(i, x);
-                let x = self.x.load(i + up) - slice(&two, c + 1) - slice(&one, c);
-                self.x.store(i + up, x);
+                let long = [0, 1].map(|k| Lane::load(&self.bias[k], i));
+                let a = lean(self.x.load(i + up + 1) - x, long[0], cell, free);
+                let b = lean(y - self.x.load(i + 1), long[1], cell, free);
+                self.x.store(i, x + a + last[1].follow::<1>(b));
+                self.x.store(i + up, y - b - last[0].follow::<1>(a));
+                last = [a, b];
             }
         }
     }
@@ -1397,7 +1462,10 @@ impl Hung {
             for &[i, s] in pairs {
                 let (i, j) = (i as usize, (i + s) as usize);
                 let (a, b) = (self.x.load(i), self.x.load(j));
-                let e = draw(b - a, Lane::load(&self.along, i)) * half;
+                let (d, way) = (b - a, self.slide_way.load(i));
+                let least = Lane::load(&self.onward[1], i);
+                let e = draw(d, Lane::load(&self.along, i)) - spread(d, way, least);
+                let e = e * half;
                 self.x.store(i, a + e);
                 self.x.store(j, b - e);
             }
@@ -1405,19 +1473,16 @@ impl Hung {
         let share = Lane::all(SHARE);
         for row in &self.grid.rows {
             let first = row.first as usize;
-            let mut part = [[0f32; SPAN + WIDE + 1]; 3];
+            let mut last = Points::all(Vec3::ZERO);
             for k in 0..row.lanes as usize {
                 let i = first + k * WIDE;
-                let d = self.x.load(i + 1) - self.x.load(i);
-                let e = draw(d, Lane::load(&self.across, i)) * share;
-                for (to, v) in part.iter_mut().zip([e.x, e.y, e.z]) {
-                    v.store(to, 1 + k * WIDE);
-                }
-            }
-            for k in 0..row.lanes as usize {
-                let (i, c) = (first + k * WIDE, k * WIDE);
-                self.x
-                    .store(i, self.x.load(i) + slice(&part, c + 1) - slice(&part, c));
+                let x = self.x.load(i);
+                let d = self.x.load(i + 1) - x;
+                let (way, least) = (self.cross_way.load(i), Lane::load(&self.onward[0], i));
+                let e = draw(d, Lane::load(&self.across, i)) - spread(d, way, least);
+                let e = e * share;
+                self.x.store(i, x + e - last.follow::<1>(e));
+                last = e;
             }
         }
     }
@@ -1426,7 +1491,6 @@ impl Hung {
     /// one round this way.
     #[inline(always)]
     fn reach_out(&mut self, level: usize) {
-        const MOST: usize = 4;
         let half = Lane::all(0.5);
         let step = 2 << level;
         for &[i, j] in &self.grid.spans[level] {
@@ -1439,23 +1503,18 @@ impl Hung {
         let share = Lane::all(SHARE);
         for row in &self.grid.rows {
             let first = row.first as usize;
-            let mut part = [[0f32; SPAN + WIDE + MOST]; 3];
+            let mut last = Points::all(Vec3::ZERO);
             for k in 0..row.lanes as usize {
                 let i = first + k * WIDE;
-                let d = self.x.load(i + step) - self.x.load(i);
+                let x = self.x.load(i);
+                let d = self.x.load(i + step) - x;
                 let e = draw(d, Lane::load(&self.far_across[level], i)) * share;
-                for (to, v) in part.iter_mut().zip([e.x, e.y, e.z]) {
-                    v.store(to, step + k * WIDE);
-                }
-            }
-            let slice = |i: usize| Points {
-                x: Lane::load(&part[0], i),
-                y: Lane::load(&part[1], i),
-                z: Lane::load(&part[2], i),
-            };
-            for k in 0..row.lanes as usize {
-                let (i, c) = (first + k * WIDE, k * WIDE);
-                self.x.store(i, self.x.load(i) + slice(c + step) - slice(c));
+                let before = match level {
+                    0 => last.follow::<2>(e),
+                    _ => last.follow::<4>(e),
+                };
+                self.x.store(i, x + e - before);
+                last = e;
             }
         }
     }
@@ -1638,12 +1697,20 @@ impl Hung {
                 self.spin[i as usize] = sum.w;
             }
         }
-        for (c, &i) in out.iter_mut().zip(&self.grid.slot) {
-            let i = i as usize;
-            *c = Correction {
-                displacement: (self.x.get(i) - root).extend(0.),
-                rotation: turn(i, &self.fold, &self.spin),
-            };
+        let root = Points::all(root);
+        let mut out = out.iter_mut();
+        for row in &self.grid.rows {
+            for c in (0..row.count as usize).step_by(WIDE) {
+                let i = row.first as usize + c;
+                let turn = Turns {
+                    v: self.fold.load(i),
+                    w: Lane::load(&self.spin, i),
+                };
+                let eight = Correction::eight(self.x.load(i) - root, turn);
+                for v in eight.into_iter().take(row.count as usize - c) {
+                    *out.next().unwrap() = v;
+                }
+            }
         }
     }
 }
@@ -1655,6 +1722,12 @@ fn draw(d: Points, long: Lane) -> Points {
     d * ((size - long).max(Lane::all(0.)) / size)
 }
 
+/// How far the ends of a thread have to part until it runs on again.
+#[inline(always)]
+fn spread(d: Points, way: Points, least: Lane) -> Points {
+    way * (least - d.dot(way)).max(Lane::all(0.))
+}
+
 #[inline(always)]
 fn lean(d: Points, rest: Lane, cell: Lane, free: [Lane; 2]) -> Points {
     let zero = Lane::all(0.);
@@ -1664,14 +1737,4 @@ fn lean(d: Points, rest: Lane, cell: Lane, free: [Lane; 2]) -> Points {
     let locked = (over - long).max(zero) - (zero - over - short).max(zero);
     let share = over * Lane::all(0.03) + locked * Lane::all(0.2);
     d * (share * cell / size)
-}
-
-#[inline(always)]
-fn slice(from: &[[f32; SPAN + WIDE + 1]; 3], i: usize) -> Points {
-    let [x, y, z] = from;
-    Points {
-        x: Lane::load(x, i),
-        y: Lane::load(y, i),
-        z: Lane::load(z, i),
-    }
 }

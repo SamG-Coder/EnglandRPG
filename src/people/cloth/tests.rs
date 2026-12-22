@@ -112,6 +112,11 @@ fn wide_stance_takes_the_point_out_of_a_lifted_front_hem() {
 
 #[test]
 fn a_folded_seam_keeps_its_turn_across_the_normal_limit() {
+    let panel_turn = |from: Vec3, to: Vec3, sewn: bool| {
+        let turn = close::panel_turn(Points::all(from), Points::all(to), sewn);
+        let [x, y, z, w] = [turn.v.x, turn.v.y, turn.v.z, turn.w].map(|v| v.0[0]);
+        Quat::from_xyzw(x, y, z, w)
+    };
     let normal = |c: f32| Vec3::new((1. - c * c).sqrt(), 0., c);
     let turn = |c| panel_turn(Vec3::Z, normal(c), true);
     for c in [0.08, 0.25] {
@@ -371,5 +376,45 @@ fn sewn_sleeve_and_waist_stay_independent_across_the_same_point() {
     assert!(shirt.anchor(0).unwrap().abs_diff_eq(centre, 1.0e-6));
     shirt.nodes[1].point = shirt.nodes[0].point;
     let garment = Close::new(&shirt, &crate::people::tests::level(0.), Region::Lower);
-    assert_ne!(garment.weights[0].joint, garment.weights[1].joint);
+    assert_ne!(garment.skin.joint[0], garment.skin.joint[1]);
+}
+
+#[test]
+fn limbs_turn_about_their_joints_between_two_pictures() {
+    use crate::people::{
+        JOINTS,
+        skeleton::{ARM, CHEST, CLAVICLE, FOREARM, HAND, limb},
+    };
+    use live::{Way, carrier};
+    let joints = [
+        (0.204, 0.019, 1.409),
+        (0.220, 0.016, 1.111),
+        (0.246, -0.041, 0.854),
+    ];
+    let [shoulder, elbow, wrist] = joints.map(Vec3::from);
+    let bones = [CLAVICLE, ARM, FOREARM, HAND].map(|j| limb(1) + j);
+    let pose = |lean: f32, lift: f32, bend: f32| {
+        let turn = Quat::from_rotation_x;
+        let mut all = [Rigid::ID; JOINTS];
+        all[CHEST] = Rigid::about(Vec3::new(0., 0., 1.2), turn(lean));
+        let arm = all[CHEST].child(shoulder, turn(lift));
+        let fore = arm.child(elbow, turn(bend));
+        for (j, pose) in bones.into_iter().zip([all[CHEST], arm, fore, fore]) {
+            all[j] = pose;
+        }
+        all
+    };
+    let way = Way::new(&pose(0., 0.2, -0.3), &pose(0.4, -1.9, -1.8));
+    for i in 0..=8 {
+        let t = i as f32 / 8.;
+        let (now, want) = (way.at(t), pose(0.4 * t, 0.2 - 2.1 * t, -0.3 - 1.5 * t));
+        for j in bones {
+            for p in [shoulder, elbow, wrist] {
+                assert!(now[j].point(p).distance(want[j].point(p)) < 1e-4);
+            }
+        }
+    }
+    // Every other joint hangs on one that is posed before it.
+    assert!(carrier(0).is_none());
+    assert!((1..JOINTS).all(|j| carrier(j).is_some_and(|k| k < j)));
 }

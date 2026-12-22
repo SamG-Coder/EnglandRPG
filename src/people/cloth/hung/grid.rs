@@ -1,16 +1,16 @@
 //! The pieces of a garment as rectangular grids, each with a margin of one
 //! row and at least one column. Sewn edges continue across the margin.
-use super::super::asset::Hang;
-use super::lanes::{Field, WIDE};
+use super::super::{
+    asset::Hang,
+    lanes::{Field, WIDE},
+};
 use glam::Vec3;
-
-/// Most columns in one piece.
-pub(super) const SPAN: usize = 64;
 
 /// One row of a piece.
 #[derive(Clone, Copy)]
 pub(super) struct Row {
     pub first: u32,
+    pub count: u32,
     pub lanes: u32,
     /// Slots between this row and the next. Zero for the last row.
     pub up: u32,
@@ -63,6 +63,7 @@ impl Grid {
                 let last = r + 1 == h;
                 grid.rows.push(Row {
                     first: row as u32,
+                    count: w as u32,
                     lanes: w.div_ceil(WIDE) as u32,
                     up: if last { 0 } else { stride as u32 },
                 });

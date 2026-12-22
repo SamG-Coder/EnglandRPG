@@ -1,8 +1,10 @@
 //! Optional layer audit for a complete fitting. Pose every item exactly as
 //! articulate.comp does, then measure how much of an inner surface comes out
 //! through the garment over it. No GPU, no pictures and no tolerance by eye.
-//! "Seen" is the part of an overlap that nothing hides from at least one of 13
-//! sides. The rest lies under a further garment or between two limbs.
+//! "Seen" is what a player sees of it on the worst of 13 sides. That includes
+//! a layer inside out, which is covered on the standing man and has the outside
+//! of its cover close behind it. The rest lies under a further garment or
+//! between two limbs.
 //!
 //!     CLOTH_FIT=.../resident.json cargo test --release audit_layers -- --ignored --nocapture
 //!
@@ -12,6 +14,11 @@
 //! CLOTH_WHERE lists so many places with the most overlap for every pair.
 //! CLOTH_UNEVEN drops frames, so 17 to 100 ms pass between the poses.
 //! CLOTH_ONLY=body,shirt counts just these layers, which is much quicker.
+//! CLOTH_EVERY takes one frame in so many.
+//!
+//! trace_outfit follows the solver without any mesh. CLOTH_HOLD keeps the man
+//! still from that frame on. CLOTH_TRACE and CLOTH_BODY write the nodes and
+//! the places on the skin.
 use super::*;
 use crate::people::{
     Frame, JOINTS, Rigid, Walk,
@@ -82,6 +89,8 @@ struct Mesh {
     rim: Vec<bool>,
     /// Close to the armhole, where a sleeve and its body panel must meet.
     joined: Vec<bool>,
+    /// 1 where the corners of a face run anticlockwise seen from outside.
+    winding: f32,
     skin: Vec<Weights>,
     links: Option<(Vec<Attachment>, bool)>,
 }
@@ -140,7 +149,7 @@ fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Res
     }
     let point = |i: usize| Vec3::from_slice(&raw[i * 16..]);
     let rest: Vec<_> = used.iter().map(|&i| point(i)).collect();
-    let normal = used
+    let normal: Vec<_> = used
         .iter()
         .map(|&i| Vec3::from_slice(&raw[i * 16 + 4..]))
         .collect();
@@ -256,6 +265,12 @@ fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Res
             *j = near.nearest(&seam, p, 0.045, |_| true).is_some();
         }
     }
+    let outward = |f: &[u32; 3]| {
+        let [a, b, c] = f.map(|k| rest[k as usize]);
+        let n = (b - a).cross(c - a);
+        n.dot(f.iter().map(|&k| normal[k as usize]).sum::<Vec3>())
+    };
+    let winding = faces.iter().map(outward).sum::<f32>().signum();
     Ok(Some(Mesh {
         slot: item.slot.clone(),
         rest,
@@ -265,6 +280,7 @@ fn load(root: &Path, item: &Item, walk: &Walk, pattern: Option<&Pattern>) -> Res
         area,
         rim,
         joined,
+        winding,
         skin,
         links,
     }))
@@ -404,64 +420,128 @@ impl Mesh {
 /// Seen and whole overlap in cubes of 50 mm of the fitted pose.
 type Places = HashMap<[i32; 3], [f64; 2]>;
 
-/// Depth of the whole figure from one side. It tells an overlap that a player
-/// can see from one that lies hidden between two legs or under a sleeve.
+fn place(p: Vec3) -> [i32; 3] {
+    (p / 0.05).floor().as_ivec3().to_array()
+}
+
+/// A layer that lies over another one, and not only beside it.
+fn covers(inner: Tube, outer: Tube) -> bool {
+    match (inner, outer) {
+        (Tube::Bare, _) => false,
+        (Tube::Arm(x), Tube::Arm(y)) | (Tube::Leg(x), Tube::Leg(y)) => x == y,
+        (Tube::Arm(_), _) | (_, Tube::Arm(_)) | (Tube::Trunk, Tube::Leg(_)) => false,
+        _ => true,
+    }
+}
+
+/// Every layer with those that belong over it. Boots stand under a skirt and
+/// cloth hangs over a belt.
+fn pairs(meshes: &[Mesh]) -> impl Iterator<Item = (usize, usize)> {
+    (0..meshes.len()).flat_map(move |o| {
+        let all = (0..o).filter(move |&i| {
+            let [inner, outer] = [i, o].map(|k| meshes[k].slot.as_str());
+            !inner.starts_with("boot")
+                && inner != "girdle"
+                && outer != "buckle"
+                && (inner, outer) != ("cote", "girdle")
+        });
+        all.map(move |i| (i, o))
+    })
+}
+
+#[derive(Clone, Copy)]
+struct Hit {
+    depth: f32,
+    mesh: u32,
+    point: u32,
+}
+
+/// The whole figure from one side.
 struct Look {
+    toward: Vec3,
     right: Vec3,
     up: Vec3,
-    toward: Vec3,
     low: Vec2,
     size: [usize; 2],
-    depth: Vec<f32>,
+    /// Nearest surface, whatever its side.
+    first: Vec<Hit>,
+    /// Nearest outside of each garment.
+    outside: Vec<Vec<Hit>>,
 }
 
 const PIXEL: f32 = 0.002;
 
 impl Look {
-    /// From level all round to straight above, but not from under the ground.
+    /// So many level sides all round.
+    fn level(n: usize, rise: f32) -> impl Iterator<Item = Vec3> {
+        (0..n).map(move |k| {
+            let a = k as f32 / n as f32 * std::f32::consts::TAU;
+            Vec3::new(a.cos(), a.sin(), rise).normalize()
+        })
+    }
+
+    /// From level to straight above, but not from under the ground.
     fn sides() -> impl Iterator<Item = Vec3> {
-        let ring = |n: usize, rise: f32| {
-            (0..n).map(move |k| {
-                let a = k as f32 / n as f32 * std::f32::consts::TAU;
-                Vec3::new(a.cos(), a.sin(), rise).normalize()
-            })
-        };
-        ring(8, 0.).chain(ring(4, 1.)).chain([Vec3::Z])
+        let above = Self::level(4, 1.).chain([Vec3::Z]);
+        Self::level(8, 0.).chain(above)
     }
 
     fn new(toward: Vec3, meshes: &[Mesh], posed: &[(Vec<Vec3>, Vec<Vec3>)]) -> Self {
         let right = toward.any_orthonormal_vector();
         let up = toward.cross(right);
-        let place = |p: &Vec3| Vec3::new(p.dot(right) / PIXEL, p.dot(up) / PIXEL, p.dot(toward));
-        let flat: Vec<Vec<Vec3>> = posed
-            .iter()
-            .map(|(points, _)| points.iter().map(place).collect())
-            .collect();
-        let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-        for &p in flat.iter().flatten() {
-            low = low.min(p);
-            high = high.max(p);
+        let flat = |p: Vec3| Vec2::new(p.dot(right), p.dot(up)) / PIXEL;
+        let (mut low, mut high) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+        for &p in posed.iter().flat_map(|(points, _)| points) {
+            low = low.min(flat(p));
+            high = high.max(flat(p));
         }
-        let size = (high - low).truncate().as_uvec2().to_array();
-        let size = size.map(|k| k as usize + 2);
-        let mut look = Self {
+        let size = (high - low).as_uvec2().to_array().map(|k| k as usize + 2);
+        let none = Hit {
+            depth: f32::NEG_INFINITY,
+            mesh: 0,
+            point: 0,
+        };
+        let empty = vec![none; size[0] * size[1]];
+        let mut first = empty.clone();
+        let mut outside = vec![];
+        for (n, (m, (points, _))) in meshes.iter().zip(posed).enumerate() {
+            let mut out = if n == 0 { vec![] } else { empty.clone() };
+            for f in &m.faces {
+                let p = f.map(|k| points[k as usize]);
+                let n3 = (p[1] - p[0]).cross(p[2] - p[0]);
+                // A surface seen at a glancing angle proves nothing.
+                let faces = n > 0 && n3.dot(toward) * m.winding > 0.25 * n3.length();
+                let corners = p.map(|p| (flat(p) - low).extend(p.dot(toward)));
+                Self::draw(corners, size, |at, depth, corner| {
+                    let hit = Hit {
+                        depth,
+                        mesh: n as u32,
+                        point: f[corner],
+                    };
+                    if depth > first[at].depth {
+                        first[at] = hit;
+                    }
+                    if faces && depth > out[at].depth {
+                        out[at] = hit;
+                    }
+                });
+            }
+            outside.push(out);
+        }
+        Self {
+            toward,
             right,
             up,
-            toward,
-            low: low.truncate(),
+            low,
             size,
-            depth: vec![f32::NEG_INFINITY; size[0] * size[1]],
-        };
-        for (m, flat) in meshes.iter().zip(&flat) {
-            for f in &m.faces {
-                look.draw(f.map(|k| flat[k as usize]));
-            }
+            first,
+            outside,
         }
-        look
     }
 
-    fn draw(&mut self, corners: [Vec3; 3]) {
-        let [a, b, c] = corners.map(|p| p - self.low.extend(0.));
+    /// Every pixel of a triangle with its depth and nearest corner.
+    fn draw(corners: [Vec3; 3], size: [usize; 2], mut set: impl FnMut(usize, f32, usize)) {
+        let [a, b, c] = corners;
         let first = a.min(b).min(c).ceil().max(Vec3::ZERO);
         let last = a.max(b).max(c).floor();
         let (u, v) = (b - a, c - a);
@@ -474,20 +554,80 @@ impl Look {
                 let p = Vec2::new(x as f32, y as f32) - a.truncate();
                 let s = p.perp_dot(v.truncate()) / area;
                 let t = u.truncate().perp_dot(p) / area;
-                if s >= 0. && t >= 0. && s + t <= 1. {
-                    let at = &mut self.depth[y * self.size[0] + x];
-                    *at = at.max(a.z + s * u.z + t * v.z);
+                let r = 1. - s - t;
+                if s >= 0. && t >= 0. && r >= 0. {
+                    let corner = if r >= s.max(t) {
+                        0
+                    } else {
+                        1 + usize::from(t > s)
+                    };
+                    set(y * size[0] + x, a.z + s * u.z + t * v.z, corner);
                 }
             }
         }
     }
 
-    /// Nothing lies more than two millimetres in front of the point.
-    fn sees(&self, p: Vec3) -> bool {
+    /// The outside of a garment lies in front of the point.
+    fn behind(&self, garment: usize, p: Vec3) -> bool {
         let at = Vec2::new(p.dot(self.right), p.dot(self.up)) / PIXEL - self.low;
         let [x, y] = at.round().as_uvec2().to_array().map(|k| k as usize);
-        p.dot(self.toward) > self.depth[y * self.size[0] + x] - 0.002
+        self.outside[garment][y * self.size[0] + x].depth > p.dot(self.toward)
     }
+
+    /// Area on this side of every layer that has come out through its cover.
+    fn shown(
+        &self,
+        meshes: &[Mesh],
+        hidden: &Hidden,
+        out: &Hidden,
+    ) -> BTreeMap<(usize, usize), Shown> {
+        let mut all = BTreeMap::<_, Shown>::new();
+        for (at, hit) in self.first.iter().enumerate() {
+            let (i, k) = (hit.mesh as usize, hit.point as usize);
+            for o in i + 1..meshes.len() {
+                let Some(hidden) = hidden.get(&(i, o)) else {
+                    continue;
+                };
+                let over = &self.outside[o][at];
+                let close = hit.depth - over.depth < 0.02
+                    && covers(meshes[i].tube[k], meshes[o].tube[over.point as usize]);
+                if hidden[k] && close || out[&(i, o)][k] {
+                    let area = f64::from(PIXEL * PIXEL);
+                    let sum = all.entry((i, o)).or_default();
+                    sum.area += area;
+                    sum.places.entry(place(meshes[i].rest[k])).or_default()[0] += area;
+                }
+            }
+        }
+        all
+    }
+}
+
+#[derive(Default)]
+struct Shown {
+    area: f64,
+    places: Places,
+}
+
+/// Points of each layer against a garment above it.
+type Hidden = BTreeMap<(usize, usize), Vec<bool>>;
+
+/// Those that the garment hides on the standing man.
+fn hidden(meshes: &[Mesh]) -> Hidden {
+    let rest = |m: &Mesh| (m.rest.clone(), m.normal.clone());
+    let posed: Vec<_> = meshes.iter().map(rest).collect();
+    let all = |(i, o): (usize, usize)| ((i, o), vec![true; meshes[i].rest.len()]);
+    let mut hidden: Hidden = pairs(meshes).map(all).collect();
+    for side in Look::sides() {
+        let look = Look::new(side, meshes, &posed);
+        for (&(i, o), list) in &mut hidden {
+            let m = &meshes[i];
+            for (k, h) in list.iter_mut().enumerate() {
+                *h &= m.normal[k].dot(side) < 0.3 || look.behind(o, m.rest[k]);
+            }
+        }
+    }
+    hidden
 }
 
 #[derive(Default, Clone)]
@@ -509,23 +649,28 @@ struct Tally {
 struct Overlap {
     covered: f64,
     area: f64,
-    seen: f64,
     worst: f32,
     places: Places,
+    /// Which points have come out.
+    out: Vec<bool>,
 }
 
 impl Overlap {
-    fn add(&mut self, m: &Mesh, i: usize, p: Vec3, depth: f32, looks: &[Look]) {
+    fn new(m: &Mesh) -> Self {
+        Self {
+            out: vec![false; m.rest.len()],
+            ..Self::default()
+        }
+    }
+
+    fn add(&mut self, m: &Mesh, i: usize, depth: f32) {
         // Half a millimetre is below the thickness of either cloth.
         if depth > 0.0005 {
+            self.out[i] = true;
             let area = f64::from(m.area[i]);
-            let seen = f64::from(u8::from(looks.iter().any(|l| l.sees(p)))) * area;
             self.area += area;
-            self.seen += seen;
             self.worst = self.worst.max(depth);
-            let place = (m.rest[i] / 0.05).floor().as_ivec3().to_array();
-            let sum = self.places.entry(place).or_default();
-            *sum = [sum[0] + seen, sum[1] + area];
+            self.places.entry(place(m.rest[i])).or_default()[1] += area;
         }
     }
 }
@@ -538,20 +683,15 @@ fn through(
     inner: (&Mesh, &[Vec3], &[Vec3]),
     outer: (&Mesh, &[Vec3], &[Vec3]),
     grid: &Grid,
-    looks: &[Look],
 ) -> Overlap {
-    let mut sum = Overlap::default();
     let (a, points, facing) = inner;
+    let mut sum = Overlap::new(a);
     let (b, over, normal) = outer;
     for i in 0..points.len() {
         if a.tube[i] == Tube::Bare || a.area[i] == 0. {
             continue;
         }
-        let like = |k: usize| match (a.tube[i], b.tube[k]) {
-            (Tube::Arm(x), Tube::Arm(y)) | (Tube::Leg(x), Tube::Leg(y)) => x == y,
-            (Tube::Arm(_), _) | (_, Tube::Arm(_)) | (Tube::Trunk, Tube::Leg(_)) => false,
-            _ => true,
-        };
+        let like = |k: usize| covers(a.tube[i], b.tube[k]);
         let near = |reach| grid.nearest(over, points[i], reach, like);
         let Some((k, _)) = near(0.007).or_else(|| near(0.03)) else {
             continue;
@@ -561,16 +701,15 @@ fn through(
         }
         sum.covered += f64::from(a.area[i]);
         if facing[i].dot(normal[k]) > 0. {
-            let p = points[i];
-            sum.add(a, i, p, (p - over[k]).dot(normal[k]), looks);
+            sum.add(a, i, (points[i] - over[k]).dot(normal[k]));
         }
     }
     sum
 }
 
 /// Area of a sleeve that has sunk through the body panel of its own garment.
-fn sunk(m: &Mesh, points: &[Vec3], normal: &[Vec3], grid: &Grid, looks: &[Look]) -> Overlap {
-    let mut sum = Overlap::default();
+fn sunk(m: &Mesh, points: &[Vec3], normal: &[Vec3], grid: &Grid) -> Overlap {
+    let mut sum = Overlap::new(m);
     for i in 0..points.len() {
         if !matches!(m.tube[i], Tube::Arm(_)) || m.joined[i] || m.area[i] == 0. {
             continue;
@@ -582,8 +721,7 @@ fn sunk(m: &Mesh, points: &[Vec3], normal: &[Vec3], grid: &Grid, looks: &[Look])
             continue;
         };
         if !m.rim[k] {
-            let p = points[i];
-            sum.add(m, i, p, (points[k] - p).dot(normal[k]), looks);
+            sum.add(m, i, (points[k] - points[i]).dot(normal[k]));
         }
     }
     sum
@@ -666,6 +804,16 @@ fn slope() -> Result<Option<impl Fn(Vec2) -> f32 + Send + 'static>> {
     Ok(Some(move |p: Vec2| {
         centre.z + grade.dot(p - centre.truncate())
     }))
+}
+
+/// Every frame, or an uneven choice of them.
+fn drawn(count: usize) -> Vec<usize> {
+    if std::env::var_os("CLOTH_UNEVEN").is_none() {
+        return (0..count).collect();
+    }
+    let gaps = [1, 4, 2, 6, 1, 3, 5, 2].into_iter().cycle();
+    let all = gaps.scan(0, |n, gap| Some(std::mem::replace(n, *n + gap)));
+    all.take_while(|&n| n < count).collect()
 }
 
 struct Dressed {
@@ -794,15 +942,10 @@ fn audit_layers() -> Result<()> {
         }
     }
     let mut shots = vec![];
-    let mut gaps = [1, 4, 2, 6, 1, 3, 5, 2].into_iter().cycle();
-    let uneven = std::env::var_os("CLOTH_UNEVEN").is_some();
-    let (mut due, mut counted) = (0, None);
+    let mut counted = None;
     let mut longest = (0., 0., 0.);
-    for (n, frame) in frames.iter().enumerate() {
-        if uneven && n < due {
-            continue;
-        }
-        due = n + gaps.next().unwrap();
+    for n in drawn(frames.len()) {
+        let frame = &frames[n];
         let moved = sim.pose(frame, Sample::default());
         let reach = threads
             .iter()
@@ -829,6 +972,7 @@ fn audit_layers() -> Result<()> {
             }
         }
     }
+    let hidden = hidden(&meshes);
     let tally = Mutex::new(BTreeMap::<(usize, usize), Tally>::new());
     let reach = Mutex::new(BTreeMap::<usize, [Vec<f32>; 2]>::new());
     let next = atomic::AtomicUsize::new(0);
@@ -853,50 +997,56 @@ fn audit_layers() -> Result<()> {
             if !count {
                 continue;
             }
-            let looks: Vec<_> = Look::sides()
-                .map(|side| Look::new(side, &meshes, &posed))
-                .collect();
+            let mut found = BTreeMap::new();
             for (o, outer) in meshes.iter().enumerate().skip(1) {
-                if outer.slot == "buckle" {
-                    continue;
-                }
                 let (points, normal) = &posed[o];
                 let grid = Grid::new(points, 0.008);
-                let note = |i: usize, found: Overlap| {
-                    let mut all = tally.lock().unwrap();
-                    let t = all.entry((i, o)).or_default();
-                    t.frames += 1;
-                    t.covered += found.covered;
-                    t.through += found.area;
-                    t.peak = t.peak.max(found.area);
-                    t.seen += found.seen;
-                    t.seen_peak = t.seen_peak.max(found.seen);
-                    if found.seen > 0. {
-                        t.when.push((found.seen, *n));
-                    }
-                    if found.worst > t.worst {
-                        t.worst = found.worst;
-                        t.worst_at = frame.time;
-                    }
-                    for (place, [seen, area]) in found.places {
-                        let sum = t.places.entry(place).or_default();
-                        *sum = [sum[0] + seen, sum[1] + area];
-                    }
-                };
-                for (i, inner) in meshes[..o].iter().enumerate() {
-                    if !inner.slot.starts_with("boot") && inner.slot != "girdle" {
-                        let inner = (inner, &posed[i].0[..], &posed[i].1[..]);
-                        note(i, through(inner, (outer, points, normal), &grid, &looks));
-                    }
+                for (i, _) in pairs(&meshes).filter(|p| p.1 == o) {
+                    let inner = (&meshes[i], &posed[i].0[..], &posed[i].1[..]);
+                    found.insert((i, o), through(inner, (outer, points, normal), &grid));
                 }
                 if outer.tube.contains(&Tube::Arm(0)) {
-                    note(o, sunk(outer, points, normal, &grid, &looks));
+                    found.insert((o, o), sunk(outer, points, normal, &grid));
                     let cuff = cuffs(outer, points, frame, fit.motion.stature);
                     let mut all = reach.lock().unwrap();
                     let list = all.entry(o).or_default();
                     for (l, c) in list.iter_mut().zip(cuff) {
                         l.push(c);
                     }
+                }
+            }
+            let out = |f: &mut Overlap| std::mem::take(&mut f.out);
+            let out: Hidden = found.iter_mut().map(|(&k, f)| (k, out(f))).collect();
+            let mut worst = BTreeMap::<(usize, usize), Shown>::new();
+            for side in Look::sides() {
+                let look = Look::new(side, &meshes, &posed);
+                for (pair, shown) in look.shown(&meshes, &hidden, &out) {
+                    let most = worst.entry(pair).or_default();
+                    if shown.area > most.area {
+                        *most = shown;
+                    }
+                }
+            }
+            for (pair, found) in found {
+                let shown = worst.remove(&pair).unwrap_or_default();
+                let mut all = tally.lock().unwrap();
+                let t = all.entry(pair).or_default();
+                t.frames += 1;
+                t.covered += found.covered;
+                t.through += found.area;
+                t.peak = t.peak.max(found.area);
+                t.seen += shown.area;
+                t.seen_peak = t.seen_peak.max(shown.area);
+                if shown.area > 0. {
+                    t.when.push((shown.area, *n));
+                }
+                if found.worst > t.worst {
+                    t.worst = found.worst;
+                    t.worst_at = frame.time;
+                }
+                for (place, [seen, area]) in shown.places.into_iter().chain(found.places) {
+                    let sum = t.places.entry(place).or_default();
+                    *sum = [sum[0] + seen, sum[1] + area];
                 }
             }
         }
@@ -933,7 +1083,7 @@ fn audit_layers() -> Result<()> {
         "at s"
     );
     for ((i, o), t) in tally.lock().unwrap().iter() {
-        if t.covered == 0. {
+        if t.covered + t.seen == 0. {
             continue;
         }
         let n = f64::from(t.frames);
@@ -948,7 +1098,7 @@ fn audit_layers() -> Result<()> {
             t.seen_peak * 1e4,
             t.through / n * 1e4,
             t.peak * 1e4,
-            t.through / t.covered * 100.,
+            t.through / t.covered.max(1e-9) * 100.,
             t.worst * 1000.,
             t.worst_at
         );
@@ -1092,11 +1242,24 @@ fn trace_outfit() -> Result<()> {
         sim.stand_on(ground);
     }
     let mut all = vec![];
+    let mut cuffs = [vec![], vec![]];
     for item in &fit.items {
         if let Some(f) = item.fabric {
             let name = root.join(format!("{}.cloth", item.asset));
             let p = Pattern::load(&name, f, item.vertices, &mut budget)?;
-            if p.hang.is_some() {
+            if let Some(hang) = &p.hang {
+                for (left, cuff) in cuffs.iter_mut().enumerate() {
+                    let sleeve = |&k: &usize| {
+                        hang.threads[k].sleeve == 1 && (p.nodes[k].point.x > 0.) == (left == 1)
+                    };
+                    let z = |k: usize| p.nodes[k].point.z;
+                    let end = (0..p.nodes.len()).filter(sleeve).map(z);
+                    let end = end.fold(f32::INFINITY, f32::min) + 0.012;
+                    *cuff = (0..p.nodes.len())
+                        .filter(sleeve)
+                        .filter(|&k| z(k) < end)
+                        .collect();
+                }
                 sim.add(&p, Region::Lower, &mut vec![]);
                 all.extend(threads(&p, 0));
             }
@@ -1114,7 +1277,9 @@ fn trace_outfit() -> Result<()> {
     let mut sum = [0.; 4];
     let mut line = String::new();
     let (mut bare, mut most) = (0, (0, 0));
-    for (n, frame) in frames.iter().enumerate() {
+    let drawn = drawn(frames.len());
+    for (k, &n) in drawn.iter().enumerate() {
+        let frame = &frames[n];
         let moved = sim.pose(frame, Sample::default());
         let long = |&([a, b], taut): &([usize; 2], f32)| {
             moved[a].displacement.distance(moved[b].displacement) / taut
@@ -1146,18 +1311,27 @@ fn trace_outfit() -> Result<()> {
         for (s, v) in sum.iter_mut().zip(now) {
             *s += v;
         }
-        if n % 30 == 0 {
-            line += &format!(" {:.1}/{:.0}/{:.1}/{:.0}", now[0], now[1], now[2], now[3]);
+        // How far each cuff is from its fitted place, in centimetres.
+        let slid = cuffs.each_ref().map(|c| {
+            let off =
+                |&k: &usize| Vec3::from_slice(&nodes[k]).distance(Vec3::from_slice(&nodes[k][5..]));
+            100. * c.iter().map(off).sum::<f32>() / c.len().max(1) as f32
+        });
+        if k % (drawn.len() / 18).max(1) == 0 {
+            line += &format!(
+                " {n}:{:.1}/{:.0}/{:.1}/{:.0}/{:.1}/{:.1}",
+                now[0], now[1], now[2], now[3], slid[0], slid[1]
+            );
         }
     }
-    let n = frames.len() as f32;
+    let n = drawn.len() as f32;
     println!(
         "mean: {:.2} % of threads above 1.1, {:.1} above 1.5, longest {:.2}, {:.1} nodes 10 mm deep, {:.1} in the skin, most {} at {} |{line}",
         sum[0] / n,
         sum[1] / n,
         sum[2] / n,
         sum[3] / n,
-        bare as f32 / (frames.len().div_ceil(4)) as f32,
+        bare as f32 / drawn.iter().filter(|n| *n % 4 == 0).count() as f32,
         most.0,
         most.1,
     );
