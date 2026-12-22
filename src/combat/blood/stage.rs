@@ -13,6 +13,7 @@ use super::{
     sheet::{Cell, Sheet},
 };
 use crate::{
+    combat::flesh::Lost,
     footing::Footing,
     people::{Rigid, Weights},
 };
@@ -71,6 +72,23 @@ struct Hem {
     idle: f32,
 }
 
+impl Hem {
+    /// The cloth takes back what never fell. Returns what found no room.
+    fn dry(&mut self, field: &mut Field) -> f32 {
+        let volume = std::mem::take(&mut self.volume);
+        let mut wetted = Vec::new();
+        field.fill(
+            self.coat,
+            self.point,
+            0.004,
+            volume,
+            9.,
+            &mut wetted,
+            |_| 1.,
+        )
+    }
+}
+
 #[derive(Default)]
 struct Books {
     /// Everything that ever left a wound, and what found no place.
@@ -83,6 +101,8 @@ pub(super) struct Stage {
     pub field: Field,
     sheets: Vec<Arc<Sheet>>,
     reach: [Vec<(Vec3, f32)>; 2],
+    /// Limbs that have come off each man.
+    lost: [Vec<Lost>; 2],
     seep: Seep,
     runs: Runs,
     ground: Ground,
@@ -121,6 +141,7 @@ impl Stage {
             field,
             sheets: list,
             reach,
+            lost: Default::default(),
             runs: Runs::default(),
             ground: Ground::default(),
             wounds: Vec::with_capacity(WOUNDS),
@@ -144,6 +165,7 @@ impl Stage {
             return;
         }
         self.field.clear();
+        self.lost = Default::default();
         self.seep.clear();
         self.runs.clear();
         self.ground = Ground::default();
@@ -232,7 +254,9 @@ impl Stage {
                 self.books.unplaced += f64::from(old.held());
             }
             let seed = self.random() * 40.;
-            self.wounds.push(Wound::open(cut, &self.field, seed));
+            let mut wound = Wound::open(cut, &self.field, seed);
+            wound.trim(|p| self.off(4 * cut.actor, p, skin));
+            self.wounds.push(wound);
             self.wounds.len() - 1
         };
         let cut = self.wounds[i].cut;
@@ -265,6 +289,47 @@ impl Stage {
         }
         let thrown = &mut self.wounds[i].thrown;
         *thrown = count.max(*thrown);
+    }
+
+    /// The last cut has gone right through a limb. What lies on that dries on
+    /// it. From now on his skin and clothes end at the stump, and so does the
+    /// way of everything that runs down over them.
+    pub fn lose(&mut self, man: usize, lost: Lost, skin: &dyn Fn(usize, Vec3) -> Weights) {
+        let off = |p: Vec3| lost.holds(p, || skin(man, p).dominant());
+        let far = |w: &Wound| lost.past(w.cut.entry).abs();
+        let own = self.wounds.iter_mut().filter(|w| w.cut.actor == man);
+        let mut own: Vec<&mut Wound> = own.collect();
+        let near = (0..own.len())
+            .filter(|&i| lost.moves(own[i].cut.joint) && far(&*own[i]) < 0.12)
+            .min_by(|&a, &b| far(&*own[a]).total_cmp(&far(&*own[b])));
+        for (i, w) in own.iter_mut().enumerate() {
+            if near == Some(i) {
+                w.sever(&lost, &self.field);
+            } else {
+                w.trim(off);
+            }
+        }
+        let there = |b: &Bead| b.coat < BLADES && b.coat / 4 == man && off(b.at);
+        let mut rest = self.runs.dry(&mut self.field, there);
+        for h in &mut self.hems {
+            if h.coat / 4 == man && off(h.point) {
+                rest += h.dry(&mut self.field);
+            }
+        }
+        self.hems.retain(|h| h.volume > 0.);
+        self.books.unplaced += f64::from(rest);
+        self.seep.lose(man, off);
+        self.lost[man].push(lost);
+    }
+
+    /// Whether this place on a man has come off with a limb.
+    fn off(&self, coat: usize, p: Vec3, skin: &dyn Fn(usize, Vec3) -> Weights) -> bool {
+        let hang = Hang {
+            sheets: &self.sheets,
+            skin,
+            lost: &self.lost,
+        };
+        hang.off(coat, p)
     }
 
     /// A wet, streaked film where the blade went through, and beads along
@@ -404,6 +469,7 @@ impl Stage {
         let hang = Hang {
             sheets: &self.sheets,
             skin: around.skin,
+            lost: &self.lost,
         };
         let mut wounds = std::mem::take(&mut self.wounds);
         let w = &mut wounds[i];
@@ -481,7 +547,16 @@ impl Stage {
                 carry,
             }
         };
-        runs.step(&mut self.field, local, &mut left);
+        let lost = &self.lost;
+        let end = |b: &Bead, p: Vec3| {
+            let actor = b.coat / 4;
+            let joint = || {
+                let known = b.known.map(|k| k.weights);
+                known.unwrap_or_else(|| (around.skin)(actor, p)).dominant()
+            };
+            b.coat < BLADES && lost[actor].iter().any(|l| l.holds(p, joint))
+        };
+        runs.step(&mut self.field, local, end, &mut left);
         // A hand or a face laid on the ground leaves its blood there.
         for b in &mut runs.beads {
             let Some(place) = b.place else { continue };
@@ -498,7 +573,7 @@ impl Stage {
                 b.volume -= give - rest;
             }
         }
-        self.puddles(&mut runs, around);
+        self.puddles(&mut runs, &mut left, around);
         self.runs = runs;
         for l in left.drain(..) {
             match l {
@@ -554,7 +629,7 @@ impl Stage {
     /// A resting bead that has grown large, as on the chest of a man who lies
     /// on his back. The cloth over it drinks from all of it, and it runs over
     /// where its rim lies lowest.
-    fn puddles(&mut self, runs: &mut Runs, around: &Around) {
+    fn puddles(&mut self, runs: &mut Runs, left: &mut Vec<Left>, around: &Around) {
         use std::f32::consts::{PI, TAU};
         for i in 0..runs.beads.len() {
             let b = runs.beads[i];
@@ -604,9 +679,21 @@ impl Stage {
                 && (drop > BRIM || r > WIDEST)
                 && let Some((p, n)) = around_it(turn, r + 0.006)
             {
+                let over = (0.25 * runs.beads[i].volume).min(150.);
+                let rim = b.at.lerp(p, r / (r + 0.006));
+                if self.off(b.coat, p, around.skin) {
+                    // Past the rim of a stump it falls.
+                    runs.beads[i].volume -= over;
+                    left.push(Left::Fell {
+                        at: place.point(rim),
+                        volume: over,
+                        velocity: Vec3::ZERO,
+                        force: G.length(),
+                    });
+                    continue;
+                }
                 // What runs over keeps the way between the two wet.
                 let half = 0.008;
-                let rim = b.at.lerp(p, r / (r + 0.006));
                 let film = self.field.paint(
                     b.coat,
                     rim,
@@ -614,7 +701,6 @@ impl Stage {
                     |_| (),
                     |c| 0.24 * (1. - c.point.distance_squared(rim) / (half * half)).max(0.),
                 );
-                let over = (0.25 * runs.beads[i].volume).min(150.);
                 runs.beads[i].volume -= over + film;
                 runs.place(b.coat, p, n, over);
             }
@@ -636,6 +722,7 @@ impl Stage {
         let hang = Hang {
             sheets: &self.sheets,
             skin: around.skin,
+            lost: &self.lost,
         };
         self.seep
             .pour(&mut self.field, coat, p, radius, volume, most, hang, |c| {
@@ -647,6 +734,7 @@ impl Stage {
         let hang = Hang {
             sheets: &self.sheets,
             skin: around.skin,
+            lost: &self.lost,
         };
         self.seep.step(
             &mut self.field,
@@ -687,6 +775,7 @@ impl Stage {
                     sheet
                         .touch(point - normal * (0.0015 + 0.002 * k as f32))
                         .filter(|(_, c)| c.normal.dot(normal) > 0.2)
+                        .filter(|(_, c)| !self.off(skin, c.point, around.skin))
                 });
                 if let Some((_, c)) = close {
                     self.runs.place(skin, c.point, c.normal, volume);
@@ -694,17 +783,8 @@ impl Stage {
                     self.emit(at - Vec3::Z * 0.003, Vec3::ZERO, volume, around.below);
                 }
             } else if h.idle > 25. {
-                let h = self.hems.swap_remove(i);
-                let rest = self.field.fill(
-                    h.coat,
-                    h.point,
-                    0.004,
-                    h.volume,
-                    9.,
-                    &mut Vec::new(),
-                    |_| 1.,
-                );
-                self.books.unplaced += f64::from(rest);
+                let mut h = self.hems.swap_remove(i);
+                self.books.unplaced += f64::from(h.dry(&mut self.field));
                 continue;
             }
             i += 1;
@@ -847,6 +927,7 @@ impl Stage {
                         if let Some((_, c)) = sheet.touch(p)
                             && c.point.distance_squared(p) < 2.2 * sheet.step * sheet.step
                             && (around.skin)(actor, c.point).dominant() == joint
+                            && !self.off(coat, c.point, around.skin)
                         {
                             return Some((coat, c.point, c.normal));
                         }
@@ -888,7 +969,9 @@ impl Stage {
             }
             let way = (down - n * down.dot(n)).normalize_or_zero();
             match sheet.settle(p + way * 0.006, n) {
-                Some((q, m)) if (q - p).dot(down) > 0.0015 => (p, n) = (q, m),
+                Some((q, m)) if (q - p).dot(down) > 0.0015 && !self.off(coat, q, around.skin) => {
+                    (p, n) = (q, m)
+                }
                 _ => break,
             }
         }
@@ -969,6 +1052,17 @@ impl Stage {
             - (b.inside + b.skin + b.linen + b.wool + b.leather + b.steel)
             - (b.beads + b.hems + b.air + b.ground + b.unplaced);
         b
+    }
+
+    /// How far down blood runs or gathers on one man, in the bind pose.
+    #[cfg(test)]
+    pub fn lowest(&self, man: usize) -> f32 {
+        let beads = self.runs.beads.iter().map(|b| (b.coat, b.at));
+        let hems = self.hems.iter().map(|h| (h.coat, h.point));
+        let own = beads
+            .chain(hems)
+            .filter(|(coat, _)| *coat < BLADES && coat / 4 == man);
+        own.fold(f32::INFINITY, |low, (_, p)| low.min(p.z))
     }
 
     /// Wounds, beads, wet cells of cloth, pages, ground tiles, landed drops.

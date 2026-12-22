@@ -53,6 +53,15 @@ impl Site {
         Self::at(joint).or(leg.then(|| Self::Thigh(usize::from(entry.x > 0.))))
     }
 
+    /// The joint whose bone a cut here went through, if `entered` is the one
+    /// that the edge met first.
+    pub fn joint(self, entered: usize) -> usize {
+        match self {
+            Self::Thigh(i) => RIGHT + 8 * i + 4,
+            _ => entered,
+        }
+    }
+
     /// The side it is on, for a sum over one half of the body.
     pub fn side(self) -> f32 {
         match self {

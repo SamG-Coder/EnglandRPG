@@ -299,3 +299,129 @@ fn fitted_limbs() {
         }
     }
 }
+
+/// The same two men with everything that their limbs need to come off.
+fn whole() -> (Duel, Footing) {
+    let (mut duel, floor) = fitted();
+    let paths = ["ENGLANDRPG_PLAYER", "ENGLANDRPG_OPPONENT"].map(|k| env::var_os(k).unwrap());
+    duel.flesh = flesh::lab::unseen(paths.each_ref().map(|p| p.as_ref()));
+    (duel, floor)
+}
+
+/// Let him stand there for some steps, with his guard up or down.
+fn stay(duel: &mut Duel, floor: &Footing, steps: usize) {
+    let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+    gait.face(Vec2::NEG_Y);
+    for dt in [0.].into_iter().chain([STEP; 400]).take(steps + 1) {
+        let step = gait.step(&duel.fighters[0].walk, Vec3::ZERO, dt, |_| 0.);
+        duel.step(floor, step.frame, Vec3::Z * EYE, dt);
+    }
+}
+
+/// Right through the sword arm below the elbow, across the bone.
+fn forearm(duel: &mut Duel) -> Vec3 {
+    let z = 0.985 + 0.576 * duel.fighters[0].walk.stature;
+    let (middle, joint) = middle(&duel.fighters[0], Site::Forearm(0), &[7, 8], z);
+    duel.fighters[0].response.limbs[Site::Forearm(0).index()] = Limb {
+        muscle: 1.,
+        bone: 1.,
+        broken: true,
+        off: true,
+    };
+    duel.sever(0, joint, [middle, Vec3::NEG_Z], Vec3::ZERO);
+    middle
+}
+
+fn tissue(man: &Fighter, below: Option<f32>) -> usize {
+    let near = |i: i32| (i as f32 + 0.5) * 0.008;
+    let mut n = 0;
+    for z in 0..250 {
+        let z = near(z);
+        if below.is_some_and(|b| z > b) {
+            break;
+        }
+        for x in -64..0 {
+            for y in -40..40 {
+                let p = Vec3::new(near(x), near(y), z);
+                let held = |j: &usize| man.anatomy.cell(p, *j).is_some();
+                n += usize::from([6, 7, 8].iter().chain(&Vec::from_iter(21..36)).any(held));
+            }
+        }
+    }
+    n
+}
+
+#[test]
+#[ignore = "two fitted adult residents and their local anatomy fields"]
+fn fitted_severed_arm_is_gone_at_once_and_its_stump_moves_on() {
+    let (mut duel, floor) = whole();
+    stay(&mut duel, &floor, 60);
+    let before = tissue(&duel.fighters[0], None);
+    let place = duel.fighters[0].sword.transform();
+    let cut = forearm(&mut duel);
+    // Nothing of this waits for the thread that shapes the wound.
+    let man = &mut duel.fighters[0];
+    assert!(!man.sword.held() && man.sword.body().is_none());
+    let left = tissue(man, Some(cut.z - 0.02));
+    let kept = tissue(man, None);
+    println!("{before} cells of the arm, {kept} left, {left} of them past the cut");
+    assert!(left == 0 && kept > 100 && kept < before);
+    let still = man.muscles.angle;
+    let taken = duel.flesh.taken(0).unwrap().w_axis.truncate();
+    assert!(taken.distance(place.w_axis.truncate()) < 0.03);
+    duel.flesh.steady(true);
+    stay(&mut duel, &floor, 1);
+    assert_eq!(duel.flesh.undone(), 1);
+    duel.cover(true);
+    stay(&mut duel, &floor, 90);
+    let now = duel.fighters[0].muscles.angle;
+    let moved = (0..7).map(|i| (now[i] - still[i]).abs()).fold(0., f32::max);
+    println!("the stump has moved {:.1} degrees", moved.to_degrees());
+    assert!(moved > 0.05 && now.iter().all(|a| a.is_finite()));
+    // His sword lies with the hand on the ground, and he has no other.
+    let taken = duel.flesh.taken(0).unwrap().w_axis;
+    assert!(taken.z < 0.25 && !duel.fighters[0].sword.held(), "{taken}");
+}
+
+#[test]
+#[ignore = "two fitted adult residents and their local anatomy fields"]
+fn fitted_restart_brings_nothing_of_the_last_fight() {
+    let (mut duel, floor) = whole();
+    for wait in [0, 1, 12, 60] {
+        stay(&mut duel, &floor, 30);
+        let before = tissue(&duel.fighters[0], None);
+        forearm(&mut duel);
+        let turn = flesh::Flesh::yielding(18, Vec3::Y, 24.);
+        let shin = Vec3::new(0.087, 0., 0.3);
+        duel.flesh.fracture(1, 18, shin, turn, false);
+        stay(&mut duel, &floor, wait);
+        let start = std::time::Instant::now();
+        duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap();
+        println!(
+            "restart after {wait} steps took {:.0} ms",
+            start.elapsed().as_secs_f32() * 1e3
+        );
+        assert!(!duel.flesh.waits() && duel.flesh.undone() == 0);
+        assert_eq!(tissue(&duel.fighters[0], None), before);
+        duel.flesh.steady(true);
+        stay(&mut duel, &floor, 40);
+        duel.flesh.steady(false);
+        assert!(duel.flesh.undone() == 0 && duel.flesh.taken(0).is_none());
+        assert!(duel.fighters.iter().all(|f| f.sword.held()));
+    }
+}
+
+/// The pelvis moves the inside of both thighs, but it is the thigh that
+/// comes off.
+#[test]
+fn a_cut_from_the_inside_goes_through_the_thigh() {
+    let (duel, _) = mannequins();
+    for (side, thigh) in [(-1., 9), (1., 17)] {
+        let man = &duel.fighters[0];
+        let entry = Vec3::new(0.03 * side, 0., man.anatomy.hip - 0.12);
+        let site = Site::entered(0, entry, &man.anatomy).unwrap();
+        assert_eq!(site.joint(0), thigh);
+        assert_eq!(site.joint(thigh), thigh);
+    }
+    assert_eq!(Site::Hand(1).joint(40), 40);
+}

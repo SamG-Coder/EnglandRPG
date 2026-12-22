@@ -9,7 +9,7 @@ use super::{
     droplet::Drop,
     stage::{Around, Balance, Blow, DROPS, Stage},
 };
-use crate::{footing::Footing, people::Weights};
+use crate::{combat::flesh::Lost, footing::Footing, people::Weights};
 use anyhow::Result;
 use glam::{Mat4, Vec3};
 use std::{
@@ -37,6 +37,8 @@ pub(super) enum Event {
     /// The ground of this encounter.
     Room(Box<Footing>),
     Blow(Box<(Cut, Blow, Bodies)>),
+    /// The last blow has cut through a limb of this man.
+    Lose(usize, Lost),
     Tick(Box<Tick>),
     Clear,
 }
@@ -234,6 +236,7 @@ fn work(
             match event {
                 Event::Room(floor) => room = Some(floor),
                 Event::Blow(b) => stage.strike(b.0, &b.1, &b.2, skin),
+                Event::Lose(man, lost) => stage.lose(man, lost, skin),
                 Event::Tick(t) => {
                     clock += f64::from(t.dt);
                     let Some(floor) = &room else {

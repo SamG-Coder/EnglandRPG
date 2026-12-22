@@ -16,7 +16,7 @@ mod cut;
 mod ends;
 mod field;
 #[cfg(test)]
-mod lab;
+pub(super) mod lab;
 mod look;
 mod loose;
 mod nets;
@@ -47,6 +47,7 @@ use glam::{Mat4, Quat, Vec3};
 use loose::{Loose, Weight};
 use patch::{Kind as Cover, Patch};
 use rig::{Chain, Hold, Rig};
+pub(super) use sever::Lost;
 use sever::{Fill, Sever};
 use shell::{Fur, Origin, Room, Sheet, Source, Stock, Work};
 use std::{
@@ -54,6 +55,7 @@ use std::{
     path::Path,
     sync::{
         Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
 };
@@ -154,7 +156,7 @@ const SETTLED: f32 = 0.02;
 
 /// A plane that has gone right through a limb.
 struct Through {
-    chain: Option<Chain>,
+    lost: Lost,
     point: Vec3,
     normal: Vec3,
 }
@@ -163,7 +165,52 @@ impl Through {
     /// Whether this wound is the start of the same cut.
     fn began(&self, wound: &Wound) -> bool {
         let off = (wound.entry - self.point).dot(self.normal).abs();
-        off < 0.02 && Chain::of(rig::bone(wound.joint)) == self.chain
+        off < 0.02 && self.lost.moves(wound.joint)
+    }
+}
+
+/// The thread that shapes the wounds, one after another.
+struct Worker {
+    jobs: Sender<Job>,
+    finished: Receiver<Done>,
+    /// Encounters that are over. It leaves out what it has not begun of them.
+    over: Arc<AtomicUsize>,
+}
+
+impl Worker {
+    fn start(sources: [Option<Arc<Source>>; 2]) -> Self {
+        let (jobs, inbox) = channel();
+        let (done, finished) = channel();
+        let over = Arc::new(AtomicUsize::new(0));
+        let ended = over.clone();
+        std::thread::spawn(move || {
+            let mut bodies = [None, None];
+            let mut closed = 0;
+            while let Ok(job) = inbox.recv() {
+                let reset = matches!(job, Job::Reset);
+                let result = if reset || closed == ended.load(Ordering::Acquire) {
+                    // One shape that nobody foresaw must not end the others.
+                    let safe = AssertUnwindSafe(|| work(&sources, &mut bodies, job));
+                    catch_unwind(safe)
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("its shape has no answer")))
+                        .unwrap_or_else(|e| {
+                            eprintln!("A wound stays closed: {e:#}");
+                            Done::default()
+                        })
+                } else {
+                    Done::default()
+                };
+                closed += usize::from(reset);
+                if done.send(result).is_err() {
+                    break;
+                }
+            }
+        });
+        Self {
+            jobs,
+            finished,
+            over,
+        }
     }
 }
 
@@ -171,7 +218,7 @@ impl Through {
 pub(super) struct Flesh {
     sources: [Option<Arc<Source>>; 2],
     edits: Arc<Mutex<Vec<Edit>>>,
-    worker: Option<(Sender<Job>, Receiver<Done>)>,
+    worker: Option<Worker>,
     waiting: usize,
     /// Garments of this man have been read ahead of the first wound.
     ready: [bool; 2],
@@ -184,7 +231,8 @@ pub(super) struct Flesh {
     /// Joints of the step before, for the speed of a part that comes off.
     last: [Option<(Mat4, [Rigid; JOINTS])>; 2],
     /// How each sword lay in its hand, and whether that hand is about to come
-    /// off. Until then it keeps its grip, whatever the fight makes of the arm.
+    /// off. Until then it keeps its grip, whatever the fight makes of the arm,
+    /// and for good if no shape is found for the cut.
     grips: [Option<Mat4>; 2],
     parting: [bool; 2],
     view: Option<review::View>,
@@ -302,29 +350,10 @@ impl Flesh {
     }
 
     fn send(&mut self, job: Job) {
-        let (jobs, _) = self.worker.get_or_insert_with(|| {
-            let (jobs, inbox) = channel();
-            let (done, finished) = channel();
-            let sources = self.sources.clone();
-            std::thread::spawn(move || {
-                let mut bodies = [None, None];
-                while let Ok(job) = inbox.recv() {
-                    // One shape that nobody foresaw must not end the others.
-                    let safe = AssertUnwindSafe(|| work(&sources, &mut bodies, job));
-                    let result = catch_unwind(safe)
-                        .unwrap_or_else(|_| Err(anyhow::anyhow!("its shape has no answer")))
-                        .unwrap_or_else(|e| {
-                            eprintln!("A wound stays closed: {e:#}");
-                            Done::default()
-                        });
-                    if done.send(result).is_err() {
-                        break;
-                    }
-                }
-            });
-            (jobs, finished)
-        });
-        if jobs.send(job).is_ok() {
+        let worker = self
+            .worker
+            .get_or_insert_with(|| Worker::start(self.sources.clone()));
+        if worker.jobs.send(job).is_ok() {
             self.waiting += 1;
         }
     }
@@ -341,19 +370,27 @@ impl Flesh {
     /// Cut right through the bone of `joint`: any part of an arm or a leg, or
     /// the neck. The plane is a point and either of its normals. For a wound
     /// that is its entry and `along.cross(inward)`. `push` is what the blow
-    /// adds to the speed of the loose part, in metres a second in the world.
-    pub fn sever(&mut self, man: usize, joint: usize, [point, normal]: [Vec3; 2], push: Vec3) {
+    /// adds to the speed of the loose part, in metres a second in the world,
+    /// and `held` whether his sword is still in his hand. Returns what he has
+    /// lost, at once and whatever the worker makes of it, or nothing if his
+    /// limbs cannot come off.
+    pub fn sever(
+        &mut self,
+        man: usize,
+        joint: usize,
+        [point, normal]: [Vec3; 2],
+        push: Vec3,
+        held: bool,
+    ) -> Option<Lost> {
         let joint = rig::bone(joint);
-        let chain = Chain::of(joint);
-        if self.sources[man].is_none() || chain.is_none() {
-            return;
-        }
+        let source = self.sources[man].as_ref()?;
+        let lost = Sever::new(joint, point, normal, &source.walk)?.lost();
         self.through[man].push(Through {
-            chain,
+            lost,
             point,
             normal: normal.normalize_or_zero(),
         });
-        self.parting[man] |= chain == Some(Chain::Arm(0)) && self.grips[man].is_some();
+        self.parting[man] |= held && lost.armed();
         self.send(Job::Sever {
             man,
             joint,
@@ -361,6 +398,7 @@ impl Flesh {
             normal,
             push,
         });
+        Some(lost)
     }
 
     /// The bone that a blow to this joint goes through. A finger counts as the
@@ -396,7 +434,9 @@ impl Flesh {
         Quat::from_axis_angle(axis, share * degrees.to_radians())
     }
 
-    /// Close everything for a new encounter.
+    /// Close everything for a new encounter. This waits for the wound that is
+    /// just being shaped, so that the first picture shows two sound men and
+    /// nothing of the last fight reaches them later.
     pub fn reset(&mut self) {
         self.ready = [false; 2];
         self.seen = Default::default();
@@ -406,9 +446,28 @@ impl Flesh {
         self.last = [None, None];
         self.grips = [None; 2];
         self.parting = [false; 2];
-        if self.worker.is_some() {
-            self.send(Job::Reset);
+        let Some(worker) = &self.worker else { return };
+        worker.over.fetch_add(1, Ordering::Release);
+        self.send(Job::Reset);
+        let mut edits = vec![];
+        while let Some(worker) = &self.worker
+            && self.waiting != 0
+            && let Ok(done) = worker.finished.recv()
+        {
+            self.waiting -= 1;
+            edits.extend(done.edits);
         }
+        self.shown |= !edits.is_empty();
+        self.hand_over(edits);
+    }
+
+    /// The renderer takes these with the next pose, whose rows already know
+    /// about them.
+    fn hand_over(&self, edits: Vec<Edit>) {
+        self.edits
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(edits);
     }
 
     /// One step of the fight. Hand over wounds, take what the worker has
@@ -436,14 +495,14 @@ impl Flesh {
             }
         }
         while self.waiting != 0 {
-            let Some((_, finished)) = &self.worker else {
+            let Some(worker) = &self.worker else {
                 break;
             };
             // A review waits, so that every opening shows on its own frame.
             let next = if self.steady {
-                finished.recv().ok()
+                worker.finished.recv().ok()
             } else {
-                finished.try_recv().ok()
+                worker.finished.try_recv().ok()
             };
             let Some(mut done) = next else { break };
             self.waiting -= 1;
@@ -455,12 +514,7 @@ impl Flesh {
                 }
             }
             self.shown |= !done.edits.is_empty();
-            // The renderer takes these with the next pose, whose rows already
-            // know about them.
-            self.edits
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .extend(done.edits);
+            self.hand_over(done.edits);
             if let Some((man, bend, row)) = done.bend {
                 let since = now(man);
                 self.bends[man].push((Bend { since, ..bend }, row));
@@ -468,9 +522,6 @@ impl Flesh {
             if let Some(cast) = done.cast {
                 self.release(cast, fighters, dt);
             }
-        }
-        if self.waiting == 0 {
-            self.parting = [false; 2];
         }
         let ground = |p: Vec3| {
             let at = |d: glam::Vec2| floor.ground_height(p.truncate() + d);
@@ -580,10 +631,15 @@ impl Flesh {
         row.map_or(pose.actors[man].joints[joint], |r| r.1)
     }
 
-    /// Whether a loose hand holds this man's sword. The fight's own one is out
-    /// of play from then on.
-    pub fn took_sword(&self, man: usize) -> bool {
-        self.fallen[man].iter().any(|f| f.sword.is_some())
+    /// Where the sword is that went with a severed hand, after the last step.
+    pub fn taken(&self, man: usize) -> Option<Mat4> {
+        let with = |f: &Fallen| f.sword.map(|sword| f.body.motion(0.) * sword);
+        let loose = self.fallen[man].iter().find_map(with);
+        let (Some((base, joints)), true) = (&self.last[man], self.parting[man]) else {
+            return loose;
+        };
+        let palm = *base * joints[HAND].matrix();
+        loose.or(self.grips[man].map(|grip| palm * grip))
     }
 
     /// Where his sword is in a pose: with a severed hand that still grips it,

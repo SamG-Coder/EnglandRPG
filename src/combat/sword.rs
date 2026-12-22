@@ -6,7 +6,10 @@ mod support;
 #[cfg(test)]
 mod tests;
 
-use super::{Blade, STOWED, arm::Drive};
+use super::{
+    Blade, STOWED,
+    arm::{Drive, JointLoad},
+};
 use crate::{
     footing::Footing,
     people::{Rigid, sword::Base},
@@ -206,7 +209,8 @@ impl Sword {
         self.gauge.pads = 0;
     }
 
-    /// Out of play, with the hand that holds it.
+    /// Out of play, with the hand that holds it. What is left of the arm
+    /// moves on without it.
     pub fn leave(&mut self) {
         self.drop();
         self.body = None;
@@ -281,9 +285,6 @@ impl Sword {
         dt: f32,
         parts: usize,
     ) -> Option<Span> {
-        if self.gone {
-            return None;
-        }
         let driven = drive.is_some();
         let (start, target) = match drive {
             Some(d) => {
@@ -294,12 +295,14 @@ impl Sword {
             None => (None, hand.map(Palm::from)),
         };
         if self.body.is_none()
+            && !self.gone
             && let Some(palm) = target
         {
             self.body = Some(Body::new(palm));
             self.last = target;
         }
-        if self.body.is_none() || dt <= 0. || self.gauge.resting && !driven {
+        let still = self.body.is_none() || self.gauge.resting;
+        if dt <= 0. || still && !driven {
             return None;
         }
         if target.is_none() {
@@ -328,6 +331,14 @@ impl Sword {
         let h = span.h;
         let t = (i + 1) as f32 / span.parts as f32;
         let Some(body) = self.body.as_mut() else {
+            // The hand has taken it along. The rest of the arm still moves.
+            if let (Some(d), Some(start)) = (drive, span.start) {
+                let (mut arm, _) = raise(d, start, t, false, h);
+                if let Some(blow) = d.blow.take() {
+                    arm.strike(blow);
+                }
+                d.arm.finish(arm, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, h);
+            }
             return;
         };
         if !self.gauge.resting {
@@ -337,18 +348,8 @@ impl Sword {
         let mut mounted = None;
         let mut reference = None;
         let mut pads = fixed;
-        let pair = if let (Some(d), Some((base, angles))) = (drive.as_mut(), span.start) {
-            let next = base.interpolate(d.target.base, t);
-            let requested =
-                std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
-            let arm = d.arm.begin(
-                d.target,
-                next,
-                requested,
-                d.strength,
-                !self.gauge.released,
-                h,
-            );
+        let pair = if let (Some(d), Some(start)) = (drive.as_mut(), span.start) {
+            let (arm, next) = raise(d, start, t, !self.gauge.released, h);
             let a = Palm::from(arm.links.hilt);
             // The wrist moves the pads through the joints below. The fingers
             // shift the handle in the palm themselves.
@@ -442,4 +443,19 @@ impl Sword {
     pub fn blade(&self) -> Blade {
         Blade::at(self.transform())
     }
+}
+
+/// Begin one part of a step of the arm, which ends at `t` on the way from
+/// where the step began to where the arm is told to be.
+fn raise(
+    d: &mut Drive<'_>,
+    (base, angles): (Base, [f32; 7]),
+    t: f32,
+    holding: bool,
+    h: f32,
+) -> (JointLoad, Base) {
+    let next = base.interpolate(d.target.base, t);
+    let goal = std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
+    let load = d.arm.begin(d.target, next, goal, d.strength, holding, h);
+    (load, next)
 }

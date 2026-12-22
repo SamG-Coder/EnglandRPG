@@ -270,6 +270,16 @@ impl Contact {
         self.apart += h;
     }
 
+    /// The blade does not lie in the body any more.
+    pub fn away(&mut self, anatomy: &mut Anatomy, h: f32) {
+        self.stamp += 1;
+        self.leave(anatomy);
+        if std::mem::take(&mut self.engaged) {
+            self.apart = 0.;
+        }
+        self.apart += h;
+    }
+
     /// Metres of blade held deep enough to need drawing out.
     #[cfg(test)]
     pub fn buried(&self) -> f32 {
@@ -440,12 +450,7 @@ impl Contact {
             }
         }
         if self.touches.is_empty() {
-            self.leave(anatomy);
-            if self.engaged {
-                self.engaged = false;
-                self.apart = 0.;
-            }
-            self.apart += h;
+            self.away(anatomy, h);
             return None;
         }
         self.engaged = true;

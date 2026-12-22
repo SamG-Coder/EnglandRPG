@@ -4,6 +4,7 @@
 mod solid;
 
 use super::{
+    flesh::Lost,
     response::{HEAD, region},
     wound::Depths,
 };
@@ -88,6 +89,8 @@ pub(super) struct Anatomy {
     voxels: Box<[u16]>,
     bounds: Vec<Bounds>,
     opened: Vec<u32>,
+    /// Cells of the parts that have come off, and what they were.
+    gone: Vec<(u32, u16)>,
     /// Height of the hip joints.
     pub hip: f32,
 }
@@ -178,6 +181,7 @@ impl Anatomy {
             voxels,
             bounds: bounds.into_iter().filter(|b| b.lo.is_finite()).collect(),
             opened: Vec::new(),
+            gone: Vec::new(),
             hip: 0.876 + 0.696 * walk.stature,
         })
     }
@@ -222,13 +226,40 @@ impl Anatomy {
 
     /// An edge has gone through this cell and left nothing to resist it.
     pub fn part(&mut self, cell: usize) {
-        if self.voxels[cell] & CUT as u16 == 0 {
+        let layers = self.voxels[cell] as u8;
+        if layers != 0 && layers & CUT == 0 {
             self.voxels[cell] |= CUT as u16;
             self.opened.push(cell as u32);
         }
     }
 
+    /// Everything past a cut that took a limb off is no longer there to be
+    /// met.
+    pub fn lose(&mut self, lost: &Lost) {
+        let all = self.bounds.iter().map(|b| b.joint);
+        let joints: Vec<usize> = all.filter(|&j| lost.moves(j)).collect();
+        let [first, last] = self.around(&[&joints]);
+        for z in first.z..=last.z {
+            for y in first.y..=last.y {
+                for x in first.x..=last.x {
+                    let p = IVec3::new(x, y, z);
+                    let old = self.at(p);
+                    let middle = (p.as_vec3() + ORIGIN + 0.5) * STEP;
+                    if old as u8 != 0 && lost.holds(middle, || usize::from(old >> 8)) {
+                        let i = (p.z * LIMIT.y + p.y) * LIMIT.x + p.x;
+                        self.gone.push((i as u32, old));
+                        self.voxels[i as usize] = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whole again, with every part back in its place.
     pub fn heal(&mut self) {
+        for (i, old) in self.gone.drain(..) {
+            self.voxels[i as usize] = old;
+        }
         for i in self.opened.drain(..) {
             self.voxels[i as usize] &= !(CUT as u16);
         }

@@ -8,6 +8,7 @@ use super::{
     clash,
     cut::{self, Contact},
     flesh::Flesh,
+    response::Site,
     sword::Span,
     wound::{self, Hit, Wound},
 };
@@ -134,7 +135,10 @@ impl Duel {
                         ..
                     } = own;
                     let anatomy: &mut Anatomy = if i == k { anatomy } else { &mut other.anatomy };
-                    let Some(body) = sword.body() else { continue };
+                    let Some(body) = sword.body() else {
+                        touch[k].away(anatomy, h);
+                        continue;
+                    };
                     let given = touch[k].press(body, anatomy, near, t, dt, h, loose);
                     if let Some((point, impulse, joint)) = given {
                         self.fighters[k].feel(point, impulse, joint);
@@ -215,8 +219,9 @@ impl Duel {
         let Some(&worst) = hits.iter().find(|h| !h.again).or(hits.first()) else {
             return;
         };
+        let mut off = false;
         for &hit in hits {
-            self.open_wound(owner, target, hit, frame);
+            off |= self.open_wound(owner, target, hit, frame);
         }
         let joules: f32 = hits.iter().map(|h| h.joules).sum();
         let parts: Vec<_> = hits.iter().map(|h| (h.joint, h.joules)).collect();
@@ -238,8 +243,10 @@ impl Duel {
         let a = &mut self.fighters[owner];
         let loose = !a.sword.held();
         a.contacts += 1;
-        // An edge that came out the other side follows through.
+        // An edge that came out the other side follows through, and so does
+        // one with nothing left before it.
         if !loose
+            && !off
             && a.touch[target].engaged()
             && let Some(last) = &a.last
         {
@@ -266,13 +273,29 @@ impl Duel {
         );
     }
 
+    /// Take a limb off with all that goes with it: what a blade could still
+    /// meet there, the way that blood runs and the sword in its hand.
+    pub(super) fn sever(&mut self, man: usize, joint: usize, plane: [Vec3; 2], push: Vec3) {
+        let f = &mut self.fighters[man];
+        let held = f.sword.held();
+        let Some(lost) = self.flesh.sever(man, joint, plane, push, held) else {
+            return;
+        };
+        f.anatomy.lose(&lost);
+        if held && lost.armed() {
+            f.sword.leave();
+        }
+        self.effects.lose(man, lost);
+    }
+
     /// Take a limb off where the edge went through, or let its bone give way.
-    fn part(&mut self, man: usize, wound: Wound, off: bool, blow: Vec3) {
+    fn part(&mut self, man: usize, site: Site, wound: Wound, off: bool, blow: Vec3) {
+        let joint = site.joint(wound.joint);
         if off {
             let plane = [wound.entry, wound.along.cross(wound.inward)];
             // The blade is lighter than the limb and passes on little speed.
-            self.flesh.sever(man, wound.joint, plane, blow * 0.08);
-            let stump = (Flesh::bone(wound.joint), wound.entry);
+            self.sever(man, joint, plane, blow * 0.08);
+            let stump = (Flesh::bone(joint), wound.entry);
             let f = &mut self.fighters[man];
             if let Some(fall) = &mut f.fall {
                 fall.lose(stump.0, stump.1);
@@ -280,13 +303,14 @@ impl Duel {
             f.stumps.push(stump);
         } else {
             let point = wound.entry + wound.inward * wound.depth;
-            let turn = Flesh::yielding(wound.joint, wound.inward, 24.);
-            self.flesh.fracture(man, wound.joint, point, turn, false);
+            let turn = Flesh::yielding(joint, wound.inward, 24.);
+            self.flesh.fracture(man, joint, point, turn, false);
         }
     }
 
-    /// Blood, injury and the record of one opening, new or deeper.
-    fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) {
+    /// Blood, injury and the record of one opening, new or deeper. Says
+    /// whether it took a limb off.
+    fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) -> bool {
         let sword = self.fighters[owner].sword.transform();
         self.effects.contact(owner, target, hit, frame, sword);
         let now = self.time();
@@ -308,17 +332,20 @@ impl Duel {
         } else if hit.cuts() {
             wound::keep(&mut f.wounds, wound);
         }
-        if f.response.disarmed() {
-            f.sword.drop();
-        }
         if let Some((site, off)) = change {
-            self.part(target, wound, off, hit.velocity);
+            self.part(target, site, wound, off, hit.velocity);
             let kind = if off { "severed" } else { "broken" };
             self.record(
                 json!({"kind":kind,"time":now,"target":target,"limb":site.name(),
                 "index":site.index(),"joint":hit.joint,"entry":hit.entry.to_array()}),
             );
         }
+        let f = &mut self.fighters[target];
+        if f.response.disarmed() {
+            f.sword.drop();
+            f.stroke.cancel_input();
+        }
+        change.is_some_and(|(_, off)| off)
     }
 }
 

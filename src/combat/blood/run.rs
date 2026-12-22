@@ -69,6 +69,14 @@ impl Bead {
         [r * (1. + back), r * (1. + 1.6 * self.stream), r * wide]
     }
 
+    /// What is left dries where it lies. Returns what found no room.
+    fn set(&self, field: &mut Field) -> f32 {
+        let bead = self.swell(0.);
+        field.spread(self.coat, self.at, bead.reach, self.volume, |c| {
+            bead.height(c)
+        })
+    }
+
     /// Its outline, as the mean over squares `2 * half` wide if a picture has
     /// only that many places. A small bead would have corners otherwise.
     pub fn swell(&self, half: f32) -> Swell {
@@ -225,11 +233,31 @@ impl Runs {
         }
     }
 
-    /// One tick for every bead that `local` describes.
+    /// Let the beads at some places dry there, as on a limb that has come off.
+    /// Returns what found no room.
+    pub fn dry(&mut self, field: &mut Field, mut there: impl FnMut(&Bead) -> bool) -> f32 {
+        let mut rest = 0.;
+        let mut i = 0;
+        while i < self.beads.len() {
+            let b = self.beads[i];
+            if there(&b) {
+                rest += b.set(field);
+                self.show(field, &b);
+                self.beads.swap_remove(i);
+            } else {
+                i += 1;
+            }
+        }
+        rest
+    }
+
+    /// One tick for every bead that `local` describes. `end` says whether the
+    /// surface stops short of a place that a bead is about to reach.
     pub fn step(
         &mut self,
         field: &mut Field,
         mut local: impl FnMut(&mut Bead) -> Local,
+        end: impl Fn(&Bead, Vec3) -> bool,
         left: &mut Vec<Left>,
     ) {
         let mut i = 0;
@@ -249,7 +277,7 @@ impl Runs {
                 i += 1;
                 continue;
             }
-            let keep = Self::travel(&mut b, field, &mut local, left);
+            let keep = Self::travel(&mut b, field, &mut local, &end, left);
             if keep {
                 b.wait = 0.;
                 self.beads[i] = b;
@@ -327,6 +355,7 @@ impl Runs {
         b: &mut Bead,
         field: &mut Field,
         local: &mut impl FnMut(&mut Bead) -> Local,
+        end: &impl Fn(&Bead, Vec3) -> bool,
         left: &mut Vec<Left>,
     ) -> bool {
         let here = local(b);
@@ -436,12 +465,13 @@ impl Runs {
         if moved != Vec3::ZERO {
             b.idle = (b.idle - 2. * dt).max(0.);
             match sheet.settle(b.at + moved, normal) {
-                Some((p, n)) if p.distance(b.at) < 0.004 + 2. * moved.length() => {
+                Some((p, n)) if p.distance(b.at) < 0.004 + 2. * moved.length() && !end(b, p) => {
                     b.at = p;
                     b.normal = n;
                 }
                 _ => {
-                    // At an edge or the sword point it hangs and grows.
+                    // At an edge, a stump or the sword point it hangs and
+                    // grows.
                     let v = b.velocity;
                     b.velocity = Vec3::ZERO;
                     if b.volume * strength > 26. * G {
@@ -467,9 +497,7 @@ impl Runs {
             b.volume -= give - rest;
         }
         if b.volume < 0.25 || b.idle > SET {
-            // What is left dries where it lies.
-            let bead = b.swell(0.);
-            let rest = field.spread(b.coat, b.at, bead.reach, b.volume, |c| bead.height(c));
+            let rest = b.set(field);
             if rest > 0. {
                 left.push(fell(b.at, rest, Vec3::ZERO));
             }

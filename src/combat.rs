@@ -587,7 +587,10 @@ impl Duel {
                         1.
                     }
             });
-            let swords = self.fighters.each_ref().map(|f| f.sword.transform());
+            let swords = std::array::from_fn(|i| {
+                let own = || self.fighters[i].sword.transform();
+                self.flesh.taken(i).unwrap_or_else(own)
+            });
             self.effects.advance(&frames, swords, flow, dt, floor);
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
@@ -599,11 +602,6 @@ impl Duel {
             }
         }
         self.flesh.advance(&self.fighters, dt, floor);
-        for (man, f) in self.fighters.iter_mut().enumerate() {
-            if self.flesh.took_sword(man) {
-                f.sword.leave();
-            }
-        }
     }
 
     /// Lossless pose input for repeatable garment and reach diagnostics.

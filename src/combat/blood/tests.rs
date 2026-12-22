@@ -1,16 +1,18 @@
 //! The whole path of the blood on two short clothed columns, which stand in
 //! for bodies so that no fitted resident is needed.
 use super::{
+    Effects,
     atlas::Mail,
     bleed::Cut,
     carry::Bodies,
     droplet::Drop,
+    run::DT,
     sheet::{Mesh, Sheet},
     stage::{Around, Balance, Blow, Man, Stage},
     worker::{Event, Line, Tick},
 };
 use crate::{
-    combat::wound::Depths,
+    combat::{flesh::Lost, wound::Depths},
     footing::Footing,
     people::{Rigid, Weights},
 };
@@ -397,6 +399,114 @@ fn a_second_report_of_one_stroke_only_deepens_it() {
     assert!(s.balance().error.abs() < 0.01);
     room.strike(&mut s, deep(0, 0., 1.2, 0.));
     assert_eq!(s.wounds.len(), 2);
+}
+
+/// The lower half of the column has come off, like a forearm below the elbow.
+#[test]
+fn a_stump_is_where_the_way_of_the_blood_ends() {
+    const PLANE: f32 = 1.1;
+    let room = Room::new(0.);
+    let skin = |_: usize, _: Vec3| Weights {
+        joint: [7; 4],
+        weight: [u16::MAX, 0],
+    };
+    let around = Around {
+        bodies: &room.bodies,
+        skin: &skin,
+        floor: &room.floor,
+        below: &|_| (0., 0.),
+        pressure: [1.; 2],
+    };
+    for (clothed, vessels) in [(false, 0.012), (true, 0.), (true, 0.012)] {
+        let mut s = stage(clothed);
+        let mut old = deep(0, 0.3, 1.02, 0.);
+        old.joint = 7;
+        s.strike(old, &room.blow(&old), &room.bodies, &skin);
+        for _ in 0..240 {
+            s.advance(DT, Room::swords(), &around);
+        }
+        assert!(s.lowest(0) < PLANE || clothed);
+        let mut cut = deep(0, 0.3, PLANE + 0.004, vessels);
+        (cut.joint, cut.depth) = (7, 0.14);
+        s.strike(cut, &room.blow(&cut), &room.bodies, &skin);
+        let below = |s: &Stage| -> f64 {
+            let coats = s.field.coats[..4].iter();
+            let wet = coats.flat_map(|c| {
+                (0..c.sheet.len() as u32).map(|id| {
+                    let (cell, i) = (c.sheet.cell(id), (c.base + id) as usize);
+                    let held = (s.field.liquid[i] + s.field.solid[i]) * cell.area;
+                    f64::from(if cell.point.z < PLANE - 0.004 {
+                        held
+                    } else {
+                        0.
+                    })
+                })
+            });
+            wet.sum()
+        };
+        s.lose(0, Lost::new(7, Vec3::Z * PLANE, Vec3::NEG_Z), &skin);
+        let then = below(&s);
+        let mut lowest = f32::INFINITY;
+        for _ in 0..2400 {
+            s.advance(DT, Room::swords(), &around);
+            lowest = lowest.min(s.lowest(0));
+        }
+        let b = s.balance();
+        println!(
+            "{clothed} {vessels} lowest {lowest:.4} {:?} {b:?}",
+            s.gauge()
+        );
+        assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
+        assert!(lowest > PLANE - 0.005, "{lowest}");
+        assert!(
+            (below(&s) - then).abs() < 0.02 * b.shed,
+            "{then} {}",
+            below(&s)
+        );
+        assert!(
+            b.ground > 0.2 * b.shed && b.unplaced < 0.05 * b.shed,
+            "{b:?}"
+        );
+        assert!(s.wounds[0].dry && s.wounds[0].flow(1.) == 0. && s.wounds[1].flow(1.) > 0.);
+        let (face, out) = s.wounds[1].mouth().unwrap();
+        assert!(out == Vec3::NEG_Z && face.truncate().length() < 0.02);
+        assert!((face.z - PLANE).abs() < 1e-4);
+    }
+}
+
+/// Drops are drawn as far ahead as the fight is of the thread. Both must
+/// count the same seconds after a restart, whatever was still under way.
+#[test]
+fn a_restart_keeps_both_clocks_together() {
+    let room = Room::new(0.);
+    let walk = crate::people::tests::level(0.);
+    let man = crate::people::Locomotion::new(Vec3::ZERO, 0.)
+        .step(&walk, Vec3::ZERO, 0., |_| 0.)
+        .frame;
+    let frames = [man.clone(), man];
+    let line = Line::open(|| Ok(stage(false)), Room::skin).unwrap();
+    let mut blood = Effects {
+        line: Some(line.into()),
+        ..Default::default()
+    };
+    let cut = deep(0, 0.2, 1.2, 0.006);
+    for turns in [0, 1, 3] {
+        blood.stained = true;
+        let blow = (cut, room.blow(&cut), room.bodies.clone());
+        let line = blood.line.as_mut().unwrap().get_mut();
+        line.tell(Event::Blow(Box::new(blow)));
+        for tick in 0..40 {
+            blood.advance(&frames, Room::swords(), [0.1; 2], DT, &room.floor);
+            if tick % 15 == 14 && tick / 15 < turns {
+                blood.line.as_mut().unwrap().get_mut().turn(true, false);
+            }
+        }
+        blood.reset();
+        let line = blood.line.as_mut().unwrap().get_mut();
+        line.turn(true, false);
+        line.turn(true, false);
+        assert_eq!(blood.clock, line.shown.clock, "{turns} pictures");
+    }
 }
 
 #[test]

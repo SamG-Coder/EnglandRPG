@@ -144,6 +144,31 @@ fn alone(manifest: &Path) -> Result<Source> {
     })
 }
 
+/// Both men with all that their wounds need, for a fight without a picture.
+pub(in crate::combat) fn unseen(manifests: [&Path; 2]) -> Flesh {
+    Flesh {
+        sources: manifests.map(|m| Some(Arc::new(alone(m).unwrap()))),
+        ..Flesh::default()
+    }
+}
+
+impl Flesh {
+    /// Parts that lie loose and bones that are bent, of both men.
+    pub(in crate::combat) fn undone(&self) -> usize {
+        let loose: usize = self.fallen.iter().map(Vec::len).sum();
+        loose + self.bends.iter().map(Vec::len).sum::<usize>()
+    }
+
+    pub(in crate::combat) fn waits(&self) -> bool {
+        self.waiting != 0
+    }
+
+    /// Whether every step waits for the wounds of the one before.
+    pub(in crate::combat) fn steady(&mut self, on: bool) {
+        self.steady = on;
+    }
+}
+
 type Palette = Vec<[[f32; 4]; 2]>;
 
 /// The joints of a man at rest, broken where the case says so.

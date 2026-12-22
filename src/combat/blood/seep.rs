@@ -6,7 +6,10 @@ use super::{
     field::Field,
     sheet::{Cell, Sheet},
 };
-use crate::people::{Rigid, Weights};
+use crate::{
+    combat::flesh::Lost,
+    people::{Rigid, Weights},
+};
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -44,6 +47,8 @@ struct Node {
     count: u8,
     coat: u8,
     awake: bool,
+    /// It went with a limb. What it holds stays in it.
+    off: bool,
     place: u32,
     area: f32,
     vary: f32,
@@ -106,9 +111,18 @@ pub(super) struct Hang<'a> {
     pub sheets: &'a [Arc<Sheet>],
     /// Joint weights at a place on the skin of one man.
     pub skin: &'a dyn Fn(usize, Vec3) -> Weights,
+    /// What each of them has lost.
+    pub lost: &'a [Vec<Lost>; 2],
 }
 
 impl Hang<'_> {
+    /// Whether this place on a man has come off with a limb.
+    pub fn off(&self, coat: usize, p: Vec3) -> bool {
+        let man = coat / 4;
+        let joint = || (self.skin)(man, p).dominant();
+        self.lost[man].iter().any(|lost| lost.holds(p, joint))
+    }
+
     fn weights(&self, coat: usize, brick: u32) -> Weights {
         let (point, normal) = self.sheets[coat].middle(brick);
         let body = &self.sheets[coat / 4 * 4];
@@ -185,11 +199,25 @@ impl Seep {
         self.turn = 0;
     }
 
+    /// A limb of this body has come off. The garments now end where `off`
+    /// begins.
+    pub fn lose(&mut self, actor: usize, off: impl Fn(Vec3) -> bool) {
+        let half = &mut self.halves[actor];
+        for node in half.nodes.iter_mut().filter(|n| !n.off) {
+            node.off = off(node.point);
+            for link in &mut half.links[node.first as usize..][..node.count as usize] {
+                if off(node.point + link.way * 0.001) {
+                    link.k = 0.;
+                }
+            }
+        }
+    }
+
     pub fn awake(&self) -> usize {
         self.halves
             .iter()
             .flat_map(|h| &h.nodes)
-            .filter(|n| n.awake)
+            .filter(|n| n.awake && !n.off)
             .count()
     }
 
@@ -221,6 +249,9 @@ impl Seep {
         }
         let fibre = field.coats[coat].stuff.fibre().unwrap();
         let c = sheet.cell(id);
+        if hang.off(coat, c.point) {
+            return false;
+        }
         let first = self.halves[half].links.len() as u32;
         let step = sheet.step * 1000.;
         let mut links = [Link {
@@ -231,7 +262,11 @@ impl Seep {
         }; 28];
         let mut n = 0;
         sheet.near(c.point, sheet.step, |other, to, d| {
-            if to == id || d.normal.dot(c.normal) < 0.15 || !field.open(coat, other) {
+            if to == id
+                || d.normal.dot(c.normal) < 0.15
+                || hang.off(coat, d.point)
+                || !field.open(coat, other)
+            {
                 return;
             }
             let way = (d.point - c.point) * 1000.;
@@ -295,6 +330,7 @@ impl Seep {
             count: n as u8,
             coat: coat as u8,
             awake: true,
+            off: false,
             place,
             area: c.area,
             vary: 0.86 + 0.28 * noise(cell),
@@ -338,10 +374,15 @@ impl Seep {
         volume: f32,
         most: f32,
         hang: Hang,
-        weight: impl FnMut(&Cell) -> f32,
+        mut weight: impl FnMut(&Cell) -> f32,
     ) -> f32 {
         let mut wetted = std::mem::take(&mut self.wetted);
-        let rest = field.fill(coat, p, radius, volume, most, &mut wetted, weight);
+        let rest = field.fill(coat, p, radius, volume, most, &mut wetted, |c| {
+            match hang.off(coat, c.point) {
+                true => 0.,
+                false => weight(c),
+            }
+        });
         for &cell in &wetted {
             self.fill(field, cell as usize, coat);
             self.wake(field, coat, cell, hang);
@@ -377,7 +418,7 @@ impl Seep {
         let count = half.nodes.len();
         let blocks = (slice * BLOCK..count).step_by(SLICES * BLOCK);
         for i in blocks.flat_map(|b| b..(b + BLOCK).min(count)) {
-            if !half.nodes[i].awake {
+            if !half.nodes[i].awake || half.nodes[i].off {
                 continue;
             }
             let node = &mut half.nodes[i];

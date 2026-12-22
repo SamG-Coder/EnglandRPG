@@ -26,7 +26,7 @@ mod worker;
 pub(crate) use atlas::Marks;
 pub(crate) use rehearsal::Pass;
 
-use super::{Footing, Frame, Pose, STOWED, Walk, wound::Hit};
+use super::{Footing, Frame, Pose, STOWED, Walk, flesh::Lost, wound::Hit};
 use crate::people::{Region, Weights, weights};
 use anyhow::Result;
 use bleed::Cut;
@@ -98,7 +98,10 @@ impl Effects {
         if let Some(line) = &mut self.line
             && self.stained
         {
-            line.get_mut().clear();
+            let line = line.get_mut();
+            line.clear();
+            // What was not begun yet never counts on that side.
+            self.clock = line.shown.clock;
         }
         self.peak = [0.; 2];
         (self.stained, self.placed) = (false, false);
@@ -133,6 +136,14 @@ impl Effects {
         let blow = Event::Blow(Box::new((cut, blow, self.bodies.clone())));
         line.get_mut().tell(blow);
         self.stained = true;
+    }
+
+    /// The last cut has taken this from a man. What lay on it stays there,
+    /// and his blood now leaves him at the stump.
+    pub fn lose(&mut self, man: usize, lost: Lost) {
+        if let Some(line) = self.line.as_mut().filter(|_| self.stained) {
+            line.get_mut().tell(Event::Lose(man, lost));
+        }
     }
 
     /// Let `dt` seconds pass. `flow` is how fast each body loses blood.

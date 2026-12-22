@@ -8,7 +8,10 @@ use super::{
     seep::{Hang, Seep, drift},
     sheet::Cell,
 };
-use crate::{combat::wound::Depths, people::Rigid};
+use crate::{
+    combat::{flesh::Lost, wound::Depths},
+    people::Rigid,
+};
 use glam::{Vec3, Vec4};
 
 /// Places along one cut where blood can leave it.
@@ -66,6 +69,10 @@ pub(super) struct Wound {
     first: [f32; 2],
     beat: f32,
     covered: bool,
+    /// Middle of the stump and the way out of it, if it took a limb off.
+    stump: Option<(Vec3, Vec3)>,
+    /// It is on a part that has come off, where nothing presses blood out.
+    pub dry: bool,
     /// Microlitres that have left it so far.
     pub spent: f64,
 }
@@ -153,16 +160,22 @@ impl Wound {
             veins,
             vessel,
             beat: 0.,
+            stump: None,
+            dry: false,
             spent: 0.,
         }
     }
 
     /// The same stroke went on or came again. What bled so far still counts.
+    /// Nothing is left to deepen once it has taken the limb off.
     pub fn deepen(&mut self, cut: Cut, field: &Field) {
-        let mut new = Self::open(cut, field, self.seed);
-        if new.severity() <= self.severity() {
-            return;
+        let new = Self::open(cut, field, self.seed);
+        if self.stump.is_none() && new.severity() > self.severity() {
+            self.become_one(new);
         }
+    }
+
+    fn become_one(&mut self, mut new: Self) {
         let [left, all] = self.first;
         new.first[0] = left + (new.first[1] - all).max(0.);
         new.first[1] = new.first[1].max(all);
@@ -174,8 +187,49 @@ impl Wound {
         *self = new;
     }
 
-    /// Rate if nothing had clotted, to choose which wounds to keep.
-    pub fn severity(&self) -> f32 {
+    /// It has taken a limb off. From now on it bleeds along the rim of the
+    /// stump, and what spurts comes out of its face.
+    pub fn sever(&mut self, lost: &Lost, field: &Field) {
+        let mut cut = self.cut;
+        cut.entry = lost.rim(cut.entry);
+        cut.inward = cut
+            .inward
+            .reject_from_normalized(lost.normal)
+            .normalize_or(cut.inward);
+        let along = lost.normal.cross(cut.inward).normalize_or(cut.along);
+        cut.along = if along.dot(cut.along) < 0. {
+            -along
+        } else {
+            along
+        };
+        let new = Self::open(cut, field, self.seed);
+        if new.outlets[..new.count].iter().any(|o| o.skin.is_some()) {
+            self.become_one(new);
+        }
+        let middle = cut.entry + cut.inward * (0.5 * cut.depth);
+        self.stump = Some((middle - lost.normal * lost.past(middle), lost.normal));
+        self.covered = false;
+    }
+
+    /// It bleeds only where the body still has skin. `off` says where that
+    /// has come off with a limb.
+    pub fn trim(&mut self, off: impl Fn(Vec3) -> bool) {
+        let mut left = false;
+        let mut gone = false;
+        for o in &mut self.outlets[..self.count] {
+            let Some((p, _)) = o.skin else { continue };
+            if off(p) {
+                (o.skin, o.cloth) = (None, [None; 2]);
+                gone = true;
+            } else {
+                left = true;
+            }
+        }
+        self.dry |= gone && !left;
+    }
+
+    /// Rate if nothing had clotted, to tell which of two is worse.
+    fn severity(&self) -> f32 {
         self.veins.iter().map(|v| v.rate).sum::<f32>() + self.vessel.rate
     }
 
@@ -185,6 +239,9 @@ impl Wound {
 
     /// Microlitres per second now. Only a large vessel follows the heart.
     pub fn flow(&self, pressure: f32) -> f32 {
+        if self.dry {
+            return 0.;
+        }
         let fade = |v: &Vein| v.rate * (-self.age / v.clots).exp();
         // A clean cut is white for an instant before it fills.
         let fill = ((self.age - 0.08) / 0.9).clamp(0., 1.);
@@ -208,6 +265,9 @@ impl Wound {
     ) {
         let coat = 4 * self.cut.actor;
         self.age += dt;
+        if self.dry {
+            return;
+        }
         self.beat = (self.beat + dt * 1.75).fract();
         let first = self.first[0] * (dt / 0.35).min(1.);
         self.first[0] -= first;
@@ -332,7 +392,7 @@ impl Wound {
 
     /// Where a spurt leaves, and its direction, in the bind pose.
     pub fn mouth(&self) -> Option<(Vec3, Vec3)> {
-        self.outlets[self.count / 2].skin
+        self.stump.or(self.outlets[self.count / 2].skin)
     }
 
     pub fn beats(&self) -> bool {

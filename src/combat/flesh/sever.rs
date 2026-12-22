@@ -37,6 +37,61 @@ pub(super) struct Sever {
     exit: Vec3,
 }
 
+/// What a man has lost past a cut right through a limb. The blades, the blood
+/// and the fight all ask here what is still on him, in the bind pose.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::combat) struct Lost {
+    chain: Chain,
+    origin: Vec3,
+    /// Towards the part that comes away.
+    pub normal: Vec3,
+}
+
+impl Lost {
+    #[cfg(test)]
+    pub fn new(joint: usize, origin: Vec3, normal: Vec3) -> Self {
+        let chain = Chain::of(joint).unwrap();
+        Self {
+            chain,
+            origin,
+            normal,
+        }
+    }
+
+    /// Whether some of it may follow this joint. The pelvis also moves the
+    /// top of both thighs.
+    pub fn moves(&self, joint: usize) -> bool {
+        let thigh = joint == joint::PELVIS && matches!(self.chain, Chain::Leg(_));
+        thigh || Chain::of(joint) == Some(self.chain)
+    }
+
+    /// Whether this place went with it. `joint` finds what carries the place
+    /// and is only asked past the cut.
+    pub fn holds(&self, p: Vec3, joint: impl FnOnce() -> usize) -> bool {
+        if self.past(p) <= 0. {
+            return false;
+        }
+        let joint = joint();
+        self.moves(joint) && (joint != joint::PELVIS || p.x * self.chain.side() > 0.)
+    }
+
+    /// Metres from the cut towards what came away.
+    pub fn past(&self, p: Vec3) -> f32 {
+        (p - self.origin).dot(self.normal)
+    }
+
+    /// The same place moved along the limb to the rim of the stump.
+    pub fn rim(&self, p: Vec3) -> Vec3 {
+        let way = self.chain.outward();
+        p - way * ((self.past(p) + 0.003) / way.dot(self.normal).max(0.2))
+    }
+
+    /// Whether the hand that held the sword is part of it.
+    pub fn armed(&self) -> bool {
+        self.chain == Chain::Arm(0)
+    }
+}
+
 impl Sever {
     /// `joint` is the bone that the plane goes through. A blade along a limb
     /// cannot take it off, so the plane turns until it does. A neck is cut
@@ -94,6 +149,14 @@ impl Sever {
                 .reject_from_normalized(normal)
                 .normalize_or(u),
         })
+    }
+
+    pub fn lost(&self) -> Lost {
+        Lost {
+            chain: self.chain,
+            origin: self.origin,
+            normal: self.normal,
+        }
     }
 
     pub fn height(&self, p: Vec3) -> f32 {

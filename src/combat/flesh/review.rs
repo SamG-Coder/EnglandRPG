@@ -103,7 +103,7 @@ impl Duel {
                 push,
             } => {
                 let plane = [point.into(), normal.into()];
-                self.flesh.sever(man, joint, plane, push.into());
+                self.sever(man, joint, plane, push.into());
             }
             Event::Fracture {
                 man,
