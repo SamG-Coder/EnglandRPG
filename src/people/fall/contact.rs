@@ -37,6 +37,11 @@ const REACH: usize = 44;
 /// that it has the last word, then passes that take the speed of that push
 /// out again.
 const PASSES: [usize; 3] = [14, 3, 6];
+/// Push on a part that began inside something solid, in newtons. A foot
+/// comes out of loose timber, but the timber does not carry the man.
+const COAX: f32 = 15.;
+/// The gait keeps its middle a little less than this far from everything.
+const WALKER: f32 = 0.24;
 
 struct Touch {
     n: usize,
@@ -87,6 +92,11 @@ pub(super) struct Contacts {
     /// Solids near the body, found for a larger area than it covers.
     walls: Vec<Wall>,
     area: [Vec2; 2],
+    /// Those within reach of the segment in hand.
+    close: Vec<Wall>,
+    /// Segments that began inside something solid, each with the way from
+    /// there to the rest of the man and the number of balls still inside.
+    stuck: [Option<(Vec3, f32)>; PARTS],
     /// Last push on each ball from the ground, on each ball from a wall,
     /// and between each pair of links.
     held: Vec<Vec3>,
@@ -121,6 +131,8 @@ impl Contacts {
             stops: Vec::with_capacity(32),
             walls: Vec::with_capacity(16),
             area: [Vec2::INFINITY, Vec2::NEG_INFINITY],
+            close: Vec::new(),
+            stuck: [None; PARTS],
             held: vec![Vec3::ZERO; 2 * balls + body.pairs.len()],
             stopped: vec![[0.; 4]; PARTS],
             overlap: body
@@ -200,9 +212,13 @@ impl Contacts {
         }
         (low, high) = (low - 0.35, high + 0.35);
         if low.cmplt(self.area[0]).any() || high.cmpgt(self.area[1]).any() {
+            let first = self.area[0].x > self.area[1].x;
             self.area = [low - 0.4, high + 0.4];
             self.walls.clear();
             ground.walls(self.area[0], self.area[1], &mut self.walls);
+            if first {
+                self.begin(m);
+            }
         }
         let mut from = 0;
         for i in 0..PARTS {
@@ -220,6 +236,21 @@ impl Contacts {
             let whip = w.drift[i].length() + 0.1 * w.spin[i].length();
             let light = if b.mass[i] < 3. { 0.018 } else { 0. };
             let near = 0.012 + light + whip * STEP;
+            self.close.clear();
+            if !self.walls.is_empty() {
+                let c = w.centre[i];
+                let far = balls.clone().map(|k| {
+                    let ball = b.balls[k];
+                    place.point(ball.centre).distance(c) + ball.radius
+                });
+                let far = far.fold(0., f32::max);
+                let fast = w.drift[i].length() + far * w.spin[i].length();
+                let reach = far + near.max(0.010 + fast * STEP);
+                let within = |x: &&Wall| c.distance(c.clamp(x.low, x.high)) < reach;
+                self.close.extend(self.walls.iter().filter(within));
+            }
+            let stuck = self.stuck[i];
+            let mut inside = 0.;
             for k in balls {
                 let ball = b.balls[k];
                 let p = place.point(ball.centre);
@@ -229,12 +260,19 @@ impl Contacts {
                 }
                 if p.z - ball.radius < level + 0.40 {
                     if normal == Vec3::Z {
-                        const E: f32 = 0.06;
-                        let x = ground.height(middle + Vec2::new(E, 0.)) - level;
-                        let y = ground.height(middle + Vec2::new(0., E)) - level;
-                        normal = Vec3::new(-x / E, -y / E, 1. + 1e-9).normalize();
+                        normal = square(ground, middle, level, 0.06);
                     }
-                    let gap = (p.z - ground.height(p.truncate())) * normal.z - ball.radius;
+                    let under = ground.height(p.truncate());
+                    // The edge of a flagstone or a rut is steeper than the
+                    // ground below the limb as a whole.
+                    let rise = normal.truncate().dot(middle - p.truncate()) / normal.z;
+                    let uneven = (under - level - rise).abs() > 0.012;
+                    let normal = if uneven && p.z - ball.radius < under + 0.05 {
+                        square(ground, p.truncate(), under, 0.02)
+                    } else {
+                        normal
+                    };
+                    let gap = (p.z - under) * normal.z - ball.radius;
                     self.depth = self.depth.max(-gap);
                     if gap < near.max(0.010 - speed.dot(normal) * STEP) {
                         let point = p - normal * ball.radius;
@@ -245,39 +283,115 @@ impl Contacts {
                         self.touches.push(t);
                     }
                 }
-                if !self.walls.is_empty() {
-                    let mut best = (f32::INFINITY, Vec3::X);
-                    for wall in &self.walls {
-                        let out = p - p.clamp(wall.low, wall.high);
-                        let mut near = (out.length(), out);
-                        if near.0 < 1e-5 {
-                            // Inside: leave by the nearest open face.
-                            near.0 = f32::NEG_INFINITY;
-                            for (depth, n) in [
-                                (p.x - wall.low.x, Vec3::NEG_X),
-                                (wall.high.x - p.x, Vec3::X),
-                                (p.y - wall.low.y, Vec3::NEG_Y),
-                                (wall.high.y - p.y, Vec3::Y),
-                                (wall.high.z - p.z, Vec3::Z),
-                            ] {
-                                if -depth > near.0 {
-                                    near = (-depth, n);
-                                }
-                            }
-                        }
-                        if near.0 < best.0 {
-                            best = (near.0, near.1.normalize());
-                        }
+                if !self.close.is_empty() {
+                    let (far, n) = apart(&self.close, p, stuck.map(|s| s.0));
+                    let gap = far - ball.radius;
+                    if gap < -0.003 {
+                        inside += 1.;
                     }
-                    let gap = best.0 - ball.radius;
-                    if gap < near.max(0.010 - speed.dot(best.1) * STEP) {
-                        let point = p - best.1 * ball.radius;
-                        let t = self.touch(m, i, None, point, best.1, gap, 0.45, self.balls + k);
+                    if gap < near.max(0.010 - speed.dot(n) * STEP) {
+                        let point = p - n * ball.radius;
+                        let grip = if stuck.is_some() { 0. } else { 0.45 };
+                        let mut t = self.touch(m, i, None, point, n, gap, grip, self.balls + k);
+                        if let Some((_, count)) = stuck {
+                            t.most = COAX * STEP / count;
+                        }
                         self.touches.push(t);
                     }
                 }
             }
+            self.stuck[i] = stuck.filter(|_| inside > 0.).map(|s| (s.0, inside));
         }
+    }
+
+    /// The walker lets a man stand with a foot among loose timber or a hand
+    /// in a wall. Note those parts, so that nothing holds him upright, and
+    /// the way from there to the rest of him.
+    fn begin(&mut self, m: &Motion) {
+        let b = &m.body;
+        let mut free = Vec4::ZERO;
+        let mut held = [Vec4::ZERO; PARTS];
+        for ball in b.balls.iter().filter(|x| b.live[x.part]) {
+            let p = m.work.place[ball.part].point(ball.centre);
+            let within = apart(&self.walls, p, None).0 < ball.radius - 0.010;
+            let sum = if within {
+                &mut held[ball.part]
+            } else {
+                &mut free
+            };
+            *sum += p.extend(1.);
+        }
+        let middle = |sum: Vec4| sum.truncate() / sum.w;
+        for (way, sum) in self.stuck.iter_mut().zip(held) {
+            *way = (sum.w > 0.).then(|| {
+                let way = middle(free) - middle(sum);
+                (way.try_normalize().unwrap_or(Vec3::Z), sum.w)
+            });
+        }
+    }
+
+    /// This segment began inside something solid and is not out yet.
+    #[cfg(test)]
+    pub fn stuck(&self, part: usize) -> bool {
+        self.stuck[part].is_some()
+    }
+
+    /// Something solid stands near him.
+    pub fn walled(&self) -> bool {
+        !self.walls.is_empty()
+    }
+
+    /// The way aside that brings a posed body clear of all it cannot step
+    /// over, on the side of `home`. The gait needs free space around its
+    /// `centre` as well. None at all if there is no such place.
+    pub fn aside(
+        &self,
+        body: &Body,
+        place: &[Rigid; PARTS],
+        centre: Option<Vec2>,
+        home: Vec2,
+    ) -> Vec2 {
+        let balls = body.balls.iter();
+        let balls = balls.map(|b| (place[b.part].point(b.centre), b.radius));
+        let floor = balls.clone().map(|(p, r)| p.z - r);
+        let floor = floor.fold(f32::INFINITY, f32::min);
+        let tall = self.walls.iter().filter(|w| w.high.z > floor + 0.30);
+        let tall: Vec<_> = tall.collect();
+        let column = |c: Vec2| (1..5).map(move |k| (c.extend(floor + 0.35 * k as f32), WALKER));
+        let column = centre.into_iter().flat_map(column);
+        let mut shift = Vec2::ZERO;
+        for _ in 0..24 {
+            let mut most = (0.004, Vec2::X);
+            for (p, r) in balls.clone().chain(column.clone()) {
+                let p = p + shift.extend(0.);
+                let way = (home - p.truncate()).normalize_or_zero();
+                for w in &tall {
+                    let (low, high) = (p - w.low + r, w.high + r - p);
+                    if low.cmple(Vec3::ZERO).any() || high.cmple(Vec3::ZERO).any() {
+                        continue;
+                    }
+                    let out = [
+                        (low.x, Vec2::NEG_X),
+                        (high.x, Vec2::X),
+                        (low.y, Vec2::NEG_Y),
+                        (high.y, Vec2::Y),
+                    ];
+                    let cost = |o: &(f32, Vec2)| o.0 - 0.5 * o.1.dot(way);
+                    let out = out.into_iter().min_by(|a, b| cost(a).total_cmp(&cost(b)));
+                    if let Some(out) = out.filter(|o| o.0 > most.0) {
+                        most = out;
+                    }
+                }
+            }
+            if most.0 <= 0.004 {
+                return shift;
+            }
+            shift += most.1 * most.0;
+            if shift.length() > 0.7 {
+                break;
+            }
+        }
+        Vec2::ZERO
     }
 
     fn own(&mut self, m: &Motion, allow: f32) {
@@ -530,7 +644,7 @@ impl Contacts {
             for t in self.touches.iter_mut().filter(|t| ground.contains(&t.slot)) {
                 let v = t.speed(w).x;
                 let push = t.load.x - t.mass * t.hard * (v + t.bias) - t.relax * t.load.x;
-                let push = push.max(0.);
+                let push = push.clamp(0., t.most);
                 if push != t.load.x {
                     t.apply(w, Vec3::X * (push - t.load.x));
                     t.load.x = push;
@@ -628,6 +742,53 @@ impl Stop {
             w[*d as usize & (MAX - 1)] += r * load;
         }
     }
+}
+
+/// Height of the lowest point of a posed body over the ground.
+pub(super) fn clearance(body: &Body, place: &[Rigid; PARTS], ground: &impl Ground) -> f32 {
+    let over = |b: &Contact| {
+        let p = place[b.part].point(b.centre);
+        p.z - b.radius - ground.height(p.truncate())
+    };
+    body.balls.iter().map(over).fold(f32::INFINITY, f32::min)
+}
+
+/// Way up from the ground at this point, whose height is `level`.
+fn square(ground: &impl Ground, p: Vec2, level: f32, reach: f32) -> Vec3 {
+    let x = ground.height(p + Vec2::new(reach, 0.)) - level;
+    let y = ground.height(p + Vec2::new(0., reach)) - level;
+    Vec3::new(-x / reach, -y / reach, 1. + 1e-9).normalize()
+}
+
+/// Gap from a point to the nearest solid, less than nothing inside it, and
+/// the way off it. A point inside leaves by the nearest open face, or by
+/// one that leads `home`.
+fn apart(walls: &[Wall], p: Vec3, home: Option<Vec3>) -> (f32, Vec3) {
+    let mut best = (f32::INFINITY, Vec3::X);
+    for wall in walls {
+        let out = p - p.clamp(wall.low, wall.high);
+        let mut near = (out.length(), out);
+        if near.0 < 1e-5 {
+            let mut least = f32::INFINITY;
+            for (depth, n) in [
+                (p.x - wall.low.x, Vec3::NEG_X),
+                (wall.high.x - p.x, Vec3::X),
+                (p.y - wall.low.y, Vec3::NEG_Y),
+                (wall.high.y - p.y, Vec3::Y),
+                (wall.high.z - p.z, Vec3::Z),
+            ] {
+                let cost = depth - home.map_or(0., |way| 0.25 * way.dot(n));
+                if cost < least {
+                    least = cost;
+                    near = (-depth, n);
+                }
+            }
+        }
+        if near.0 < best.0 {
+            best = (near.0, near.1.normalize());
+        }
+    }
+    best
 }
 
 /// Closest points on the middle lines of two links, and their thickness.

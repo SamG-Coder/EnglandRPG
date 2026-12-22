@@ -1,9 +1,9 @@
 //! What the muscles still do while a man goes down. Each joint has slack
 //! tissue that never stops, and a firm hold that fades by group and by
 //! cause. A man with his senses also reaches for the ground.
-use super::super::{Frame, Locomotion, Walk, ramp, skeleton::*, stride::side};
+use super::super::{Frame, Locomotion, Rigid, Walk, ramp, skeleton::*, stride::side};
 use super::body::{PARTS, Remnant, State, hand_side};
-use super::contact::Ground;
+use super::contact::{Ground, clearance};
 use super::dynamics::{Drive, Motion, STEP};
 use super::limits::{self, Slack};
 use super::pose::Skin;
@@ -140,6 +140,8 @@ struct Rise {
     close: Option<[Vec3; 2]>,
     /// What the solid joints cannot express of the gait's stance.
     rest: Option<Remnant>,
+    /// How deep the soles of that stance are in the ground.
+    sunk: f32,
 }
 
 pub(super) struct Plan {
@@ -155,8 +157,10 @@ pub(super) struct Plan {
     lead: usize,
     /// Time of the first landing of the trunk.
     landed: Option<f32>,
-    /// Time since then without much movement.
+    /// Time since then without much movement or effort.
     slowed: f32,
+    /// The firmest hold any joint still has.
+    effort: f32,
     stage: Stage,
     /// The rise is over, and the last frame of it has been drawn.
     up: bool,
@@ -195,6 +199,7 @@ impl Plan {
             lead,
             landed: None,
             slowed: 0.,
+            effort: 0.,
             stage: Stage::Down,
             up: false,
             held: false,
@@ -219,6 +224,7 @@ impl Plan {
             rise: None,
             landed: None,
             slowed: 0.,
+            effort: 0.,
             stage: Stage::Down,
             up: false,
             held: false,
@@ -235,9 +241,10 @@ impl Plan {
         self.up
     }
 
-    /// A man about to get up does not go to sleep first.
+    /// A man about to get up does not go to sleep first, nor one who still
+    /// holds up his head.
     pub fn may_rest(&self) -> bool {
-        self.rise.is_none()
+        self.rise.is_none() && self.effort < 0.05
     }
 
     /// Share of the pose that the deliberate movement has taken over, and
@@ -246,10 +253,18 @@ impl Plan {
     pub fn finish(&self, t: f32) -> Option<(f32, &State)> {
         match &self.stage {
             Stage::Rise(r) => Some((
-                ramp(r.score.end() - 0.25, r.score.end(), t - r.from),
+                ramp(r.score.end() - 0.60, r.score.end(), t - r.from),
                 &r.goal,
             )),
             Stage::Down => None,
+        }
+    }
+
+    /// How deep his soles are when he stands again.
+    pub fn sunk(&self) -> f32 {
+        match &self.stage {
+            Stage::Rise(r) => r.sunk,
+            Stage::Down => 0.,
         }
     }
 
@@ -309,7 +324,7 @@ impl Plan {
         let tumble = m.work.drift[CHEST].length() + 0.3 * m.work.spin[CHEST].length();
         let lull = ramp(1.6, 0.5, tumble);
         if self.landed.is_some() {
-            self.slowed += lull * STEP;
+            self.slowed += lull * (1. - self.effort).max(0.) * STEP;
         }
         let slowed = self.slowed;
         let mut calm = ramp(0.15, 1.0, slowed) * lull;
@@ -431,7 +446,15 @@ impl Plan {
                     let settled = self.landed.is_some() && since > 0.35 && slow(m, 0.9);
                     if settled || t > 2.2 {
                         self.untangle = true;
-                        let (score, yaw) = rise(m, &self.ease, self.lead);
+                        let (mut score, yaw) = rise(m, &self.ease, self.lead);
+                        if let Some(walk) = self.rise.as_ref().filter(|_| m.contacts.walled()) {
+                            // Would he stand up into a wall? Then he moves
+                            // away from it on his hands and knees.
+                            let to = score.play(&m.body, &m.work.place, ground);
+                            let foot = foot(&to, self.lead);
+                            let stand = stance(walk, skin, m, yaw, foot, ground);
+                            score.aside(stand.aside(m));
+                        }
                         self.stage = Stage::Rise(Box::new(Rise {
                             from: t,
                             score,
@@ -441,6 +464,7 @@ impl Plan {
                             track: [(Vec3::ZERO, 0.); 2],
                             close: None,
                             rest: None,
+                            sunk: 0.,
                         }));
                     }
                 }
@@ -486,6 +510,8 @@ impl Plan {
                         target = r.score.at(now, &m.body, &m.work.place, ground);
                         r.goal = target.clone();
                         tone = [1.; PARTS];
+                        // The back lifts the trunk, the arms and the head.
+                        (tone[WAIST], tone[CHEST]) = (2.4, 2.4);
                         let on = ramp(0., 0.5, now);
                         lift = [[16000. * on, 1500. * on], [2600. * on, 420. * on]];
                         for n in 0..2 {
@@ -500,7 +526,8 @@ impl Plan {
         if matches!(self.cause, Cause::Leg(_) | Cause::Stumble) && self.rise.is_none() {
             let chest = m.work.centre[CHEST];
             let high = chest.z - ground.height(chest.truncate());
-            let on = ramp(0.28, 0.44, high) * ramp(0.5, 1.1, since) * ramp(2.8, 2.2, since);
+            let low = ramp(0.28, 0.44, high) * ramp(0.80, 0.62, high);
+            let on = low * ramp(0.5, 1.1, since) * ramp(2.8, 2.2, since);
             for (i, hold) in [
                 (WAIST, 0.8),
                 (CHEST, 0.8),
@@ -518,6 +545,7 @@ impl Plan {
         if matches!(self.stage, Stage::Rise(_)) {
             (calm, cling) = (0., 0.);
         }
+        self.effort = tone.iter().fold(0., |a, b| a.max(*b));
         let mut d = self.blend(m, &target, &tone, calm);
         // Whatever still creeps after a while is brought to a stop.
         let set = 1. + 1.5 * (slowed - 1.2).clamp(0., 4.) * calm;
@@ -698,6 +726,7 @@ fn kneel(m: &Motion, ease: &State, front: Vec3, lead: usize) -> Score {
         turn: attitude(yaw, lean, roll),
         plant,
         at: None,
+        high: None,
     };
     // He goes over on the side whose knee gave first.
     let tip = side(lead);
@@ -742,8 +771,32 @@ fn kneel(m: &Motion, ease: &State, front: Vec3, lead: usize) -> Score {
     )
 }
 
-/// The gait's ready stance with the sole of one foot over this point: the
-/// ground under him, the origin of the pose and its solid segments.
+/// The gait's ready stance: the ground under him, the origin of the pose
+/// and its solid segments.
+struct Stand {
+    centre: Vec3,
+    root: Vec3,
+    state: State,
+    odd: Remnant,
+}
+
+impl Stand {
+    /// Way from there to a place clear of walls and fences.
+    fn aside(&self, m: &Motion) -> Vec2 {
+        let place = self.state.place(&m.body, Some((&self.odd, 1.)));
+        let home = m.work.pivot[PELVIS].truncate();
+        let centre = Some(self.centre.truncate());
+        m.contacts.aside(&m.body, &place, centre, home)
+    }
+}
+
+/// Place of the sole of one foot of a posed body.
+fn foot(place: &[Rigid; PARTS], lead: usize) -> (usize, Vec2) {
+    let (part, point) = sole(lead);
+    (lead, place[part].point(point).truncate())
+}
+
+/// The ready stance with the sole of one foot over this point.
 fn stance(
     walk: &Walk,
     skin: &Skin,
@@ -751,22 +804,26 @@ fn stance(
     yaw: f32,
     foot: (usize, Vec2),
     ground: &impl Ground,
-) -> (Vec3, Vec3, (State, Remnant)) {
+) -> Stand {
     let pose = |centre: Vec3, ground: &dyn Fn(Vec2) -> f32| {
         let mut gait = Locomotion::new(centre, yaw);
         gait.face(Vec2::from_angle(yaw).rotate(Vec2::NEG_Y));
         let mut frame: Frame = gait.step(walk, centre, 0., ground).frame;
         let root = frame.root;
         frame.root += skin.root();
-        (root, State::read(&m.body, &skin.solids(&frame)))
+        let (state, odd) = State::read(&m.body, &skin.solids(&frame));
+        Stand {
+            centre,
+            root,
+            state,
+            odd,
+        }
     };
     let (part, point) = sole(foot.0);
-    let (_, (level, odd)) = pose(Vec3::ZERO, &|_| 0.);
-    let level = level.place(&m.body, Some((&odd, 1.)));
+    let level = pose(Vec3::ZERO, &|_| 0.);
+    let level = level.state.place(&m.body, Some((&level.odd, 1.)));
     let centre = foot.1 - level[part].point(point).truncate();
-    let centre = centre.extend(ground.height(centre));
-    let (root, state) = pose(centre, &|p| ground.height(p));
-    (centre, root, state)
+    pose(centre.extend(ground.height(centre)), &|p| ground.height(p))
 }
 
 impl Rise {
@@ -784,14 +841,19 @@ impl Rise {
         let (last, end) = (self.score.last(), self.score.end());
         let origin = self.track[1].0;
         if now >= last && self.close.is_none() {
-            let (part, point) = sole(lead);
-            let foot = m.work.place[part].point(point).truncate();
-            let foot = (lead, foot);
-            let (centre, root, (state, odd)) = stance(walk, skin, m, self.yaw, foot, ground);
-            self.score.close(state);
-            self.rest = Some(odd);
-            self.centre = centre;
-            self.close = Some([origin, root]);
+            let mut foot = foot(&m.work.place, lead);
+            let mut stand = stance(walk, skin, m, self.yaw, foot, ground);
+            let aside = stand.aside(m);
+            if aside != Vec2::ZERO {
+                foot.1 += aside;
+                stand = stance(walk, skin, m, self.yaw, foot, ground);
+            }
+            let place = stand.state.place(&m.body, Some((&stand.odd, 1.)));
+            self.sunk = -clearance(&m.body, &place, ground);
+            self.score.close(stand.state);
+            self.rest = Some(stand.odd);
+            self.centre = stand.centre;
+            self.close = Some([origin, stand.root]);
         }
         let origin = if let Some([from, to]) = self.close {
             from.lerp(to, ramp(last, end, now))
@@ -823,6 +885,7 @@ fn rise(m: &Motion, ease: &State, lead: usize) -> (Score, f32) {
         turn: attitude(yaw, lean, 0.),
         plant,
         at: None,
+        high: None,
     };
     let hands = Shape(ease.clone())
         .spine(-0.04, 0.02, -0.36, -0.26)
@@ -865,7 +928,7 @@ fn rise(m: &Motion, ease: &State, lead: usize) -> (Score, f32) {
         key(turn + 0.50, step, 0.95, vec![knee(m, other)]),
         key(turn + 0.80, half, 0.38, vec![sole(lead)]),
         key(turn + 1.25, push, 0.62, vec![sole(lead)]),
-        key(turn + 1.80, ease.clone(), 0., vec![sole(lead)]),
+        key(turn + 2.35, ease.clone(), 0., vec![sole(lead)]),
     ];
     (Score::new(keys, m.state.at[0]), yaw)
 }

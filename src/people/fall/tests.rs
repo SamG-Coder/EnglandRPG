@@ -196,31 +196,24 @@ fn settles(cause: Cause, push: f32, up: bool) {
     );
     assert!(deep.0 < 0.010, "{:.4} m deep, {}", deep.0, deep.1);
     assert!(past.0 < 1e-3, "joint {:.4} past, {}", past.0, past.1);
-    // Weakness alone takes more than two seconds to bring him down.
-    let limit = if cause == Cause::Weakness { 6. } else { 5. };
+    // Weakness alone takes more than two seconds to bring him down, and
+    // getting up takes three.
+    let slow = up || cause == Cause::Weakness;
+    let limit = if slow { 6. } else { 5. };
     assert!(late[0].0 < limit, "{} s, {}", late[0].0, late[0].1);
     assert!(late[1].0 < 8., "{} s, {}", late[1].0, late[1].1);
     if !up {
         // Nothing holds him up but the ground, and his head lies on it or
-        // on his arm. On a hill a man with his senses may sit against the
-        // slope or lean on an elbow.
+        // on his arm. A man with his senses may lie on his elbow, and on a
+        // hill he may sit against the slope.
         assert!(load[0].0 > 0.97 && load[1].0 < 1.03, "{load:?}");
-        assert!(
-            head[0].0 < 0.10,
-            "head {:.3} m up, {}",
-            head[0].0,
-            head[0].1
-        );
         let lean = match cause {
-            Cause::Leg(_) | Cause::Stumble => 0.50,
-            _ => 0.26,
+            Cause::Leg(_) | Cause::Stumble => [0.20, 0.50],
+            _ => [0.06, 0.26],
         };
-        assert!(
-            head[1].0 < lean,
-            "head {:.3} m up, {}",
-            head[1].0,
-            head[1].1
-        );
+        for ((up, name), most) in head.iter().zip(lean) {
+            assert!(*up < most, "head {up:.3} m up, {name}");
+        }
     }
 }
 
@@ -395,11 +388,23 @@ fn the_ready_stance_follows_getting_up_without_a_jump() {
             let mut last = fall.advance(0., &ground);
             assert!(fall.standing().is_none());
             let (mut leap, mut spin, mut end) = (0f32, 0f32, 0);
+            let head = |f: &Frame| {
+                let crown = Vec3::new(0., 0., 1.7);
+                f.root + f.facing.unwrap() * f.joints[HEAD].point(crown)
+            };
+            // Its speed once he pushes himself up from hands and knees.
+            let mut fast = (0f32, 0.);
             for i in 0..700 {
                 let frame = fall.advance(1. / 100., &ground);
                 // The cloth and the camera follow the actor's own origin.
                 leap = leap.max(frame.root.distance(last.root));
                 spin = spin.max(last.facing.unwrap().angle_between(frame.facing.unwrap()));
+                let crown = head(&frame);
+                let pace = crown.distance(head(&last)) * 100.;
+                let high = crown.z - ground(crown.truncate()) > 0.9;
+                if fall.plan.untangle && high && pace > fast.0 {
+                    fast = (pace, i as f32 / 100.);
+                }
                 last = frame;
                 if fall.standing().is_some() {
                     end = i;
@@ -407,11 +412,12 @@ fn the_ready_stance_follows_getting_up_without_a_jump() {
                 }
             }
             let (centre, yaw) = fall.standing().expect("back on his feet");
-            assert!(end < 560, "{name}: up after {} s", end as f32 / 100.);
+            assert!(end < 600, "{name}: up after {} s", end as f32 / 100.);
             assert!(
                 leap < 0.03 && spin < 0.06,
                 "{name}: origin leapt {leap:.3} {spin:.3}"
             );
+            assert!(fast.0 < 2.5, "{name}: the head moves at {fast:.2?} m/s");
             let mut gait = Locomotion::new(centre, yaw);
             gait.face(Vec2::from_angle(yaw).rotate(Vec2::NEG_Y));
             let next = gait.step(&walk, centre, 0., &ground).frame;
@@ -449,6 +455,22 @@ impl Ground for Room {
     }
 }
 
+/// A wall square to one axis, half a metre from him on this side.
+fn beside(away: Vec3) -> (Room, usize, f32) {
+    let axis = usize::from(away.y.abs() > away.x.abs());
+    let near = away[axis].signum() * 0.50;
+    let mut wall = Wall {
+        low: Vec3::new(-4., -4., -1.),
+        high: Vec3::new(4., 4., 2.),
+    };
+    if near > 0. {
+        wall.low[axis] = near;
+    } else {
+        wall.high[axis] = near;
+    }
+    (Room(vec![wall]), axis, near)
+}
+
 #[test]
 fn walls_hold_a_falling_man_on_his_own_side() {
     let walk = level(0.0146);
@@ -456,19 +478,7 @@ fn walls_hold_a_falling_man_on_his_own_side() {
     let mut leant = 0;
     for turn in 0..8 {
         let away = way(turn, 8);
-        // A wall square to one axis, half a metre behind his shoulder.
-        let axis = usize::from(away.y.abs() > away.x.abs());
-        let near = away[axis].signum() * 0.50;
-        let mut wall = Wall {
-            low: Vec3::new(-4., -4., -1.),
-            high: Vec3::new(4., 4., 2.),
-        };
-        if near > 0. {
-            wall.low[axis] = near;
-        } else {
-            wall.high[axis] = near;
-        }
-        let room = Room(vec![wall]);
+        let (room, axis, near) = beside(away);
         for cause in [Cause::Head, Cause::Blow, Cause::Weakness] {
             let mut fall = Fall::by(&walk, &start, away * 0.9, cause);
             let mut touched = false;
@@ -487,6 +497,80 @@ fn walls_hold_a_falling_man_on_his_own_side() {
         }
     }
     assert!(leant > 12, "only {leant} of 24 met the wall");
+}
+
+#[test]
+fn a_man_gets_up_clear_of_the_wall_beside_him() {
+    let walk = level(0.0146);
+    let start = ready(&walk, &|_| 0.);
+    for turn in 0..16 {
+        let (room, axis, near) = beside(way(turn, 16));
+        let mut fall = Fall::by(&walk, &start, way(turn, 16) * 1.1, Cause::Stumble);
+        fall.rise(&walk);
+        let mut worst = (0f32, 0., 0);
+        let mut deep = 0f32;
+        for i in 0..720 {
+            let frame = fall.advance(STEP, &room);
+            let place = fall.skin.solids(&frame);
+            deep = 0.;
+            for b in &fall.motion.body.balls {
+                let p = place[b.part].point(b.centre);
+                let into = (p[axis] - near) * near.signum() + b.radius;
+                deep = deep.max(into);
+                if into > worst.0 {
+                    worst = (into, i as f32 * STEP, b.part);
+                }
+            }
+            if fall.standing().is_some() {
+                break;
+            }
+        }
+        let (centre, _) = fall.standing().expect("back on his feet");
+        assert!((centre[axis] - near).abs() > 0.22, "way {turn}: {centre}");
+        assert!(worst.0 < 0.030, "way {turn}: {worst:?} into the wall");
+        assert!(deep < 0.006, "way {turn}: stands {deep} in the wall");
+    }
+}
+
+#[test]
+fn loose_timber_around_the_feet_lets_a_man_go() {
+    // The walker steps through a low heap, so a fight can end in one.
+    let beam = |x: f32, y: f32, long: f32, wide: f32, high: f32| Wall {
+        low: Vec3::new(x - long, y - wide, -0.05),
+        high: Vec3::new(x + long, y + wide, high),
+    };
+    let mut heap = Room(vec![
+        beam(0.1, -0.16, 0.55, 0.06, 0.25),
+        beam(-0.2, 0.06, 0.60, 0.10, 0.19),
+        beam(0.3, 0.12, 0.06, 0.50, 0.16),
+        beam(-0.5, -0.5, 0.50, 0.03, 0.22),
+    ]);
+    let walk = level(-0.0354);
+    let start = ready(&walk, &|_| 0.);
+    let causes = [
+        Cause::Head,
+        Cause::Blow,
+        Cause::Leg(0),
+        Cause::Leg(1),
+        Cause::Weakness,
+        Cause::Stumble,
+    ];
+    for post in [false, true] {
+        if post {
+            // Through the hem of his cote. He may hang over it.
+            heap.0.push(beam(0.2, 0.05, 0.03, 0.03, 0.80));
+        }
+        for (n, cause) in causes.into_iter().cycle().take(24).enumerate() {
+            let push = way(n * 5, 24) * (0.3 + 0.05 * n as f32);
+            let w = watch(Fall::by(&walk, &start, push, cause), &heap, 9.);
+            let name = format!("{cause:?} {push:.1} post {post}");
+            assert!(w.still < 7., "{name}: still after {} s", w.still);
+            assert!(w.depth.0 < 0.012, "{name}: {:?} in the ground", w.depth);
+            let high = |i: usize| w.fall.motion.work.centre[i].z;
+            let up = high(CHEST).max(high(HEAD));
+            assert!(post || up < 0.55, "{name}: he stays up at {up} m");
+        }
+    }
 }
 
 #[test]

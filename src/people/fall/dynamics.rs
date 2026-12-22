@@ -6,7 +6,7 @@ use super::super::{Rigid, skeleton::*};
 use super::body::{Body, Kind, MAX, NONE, PARTS, Remnant, State};
 use super::contact::{Contacts, Ground};
 use super::limits::{self, Slack};
-use glam::{Mat3, Quat, Vec3};
+use glam::{Mat3, Quat, Vec2, Vec3};
 
 pub(super) const STEP: f32 = 1. / 120.;
 pub(super) const GRAVITY: f32 = 9.80665;
@@ -463,6 +463,16 @@ impl Motion {
         }
         if let Some(i) = root {
             self.state.at[i] += lift;
+        }
+    }
+
+    /// A pose between two others can reach into a wall that neither
+    /// touches. Then he stands a little further off, towards `home`.
+    pub fn keep_off(&mut self, blend: f32, home: Vec2) {
+        if self.contacts.walled() {
+            let place = self.state.place(&self.body, Some((&self.rest, blend)));
+            let aside = self.contacts.aside(&self.body, &place, None, home);
+            self.state.at[0] += aside.extend(0.);
         }
     }
 

@@ -5,7 +5,7 @@
 //! with limited strength and keeps every contact.
 use super::super::{Rigid, ramp, skeleton::*};
 use super::body::{Body, PARTS, State};
-use super::contact::Ground;
+use super::contact::{Ground, clearance};
 use super::tone::{ball, mix};
 use glam::{Quat, Vec2, Vec3};
 
@@ -17,8 +17,9 @@ pub(super) struct Key {
     pub turn: Quat,
     /// Bind points that stay put from here to the next key.
     pub plant: Vec<(usize, Vec3)>,
-    /// Exact place of the pelvis at this key, if it is known.
-    pub at: Option<Vec3>,
+    /// Exact place and height of the pelvis at this key, where known.
+    pub at: Option<Vec2>,
+    pub high: Option<f32>,
 }
 
 #[derive(Clone, Debug)]
@@ -85,10 +86,32 @@ impl Score {
         self.keys[self.keys.len() - 2].time
     }
 
+    /// Lead the pelvis aside on the way to the first key.
+    pub fn aside(&mut self, shift: Vec2) {
+        self.keys[1].at = Some(self.root.truncate() + shift);
+    }
+
+    /// The body at the end of the movement, if all goes to plan.
+    pub fn play(
+        &self,
+        body: &Body,
+        place: &[Rigid; PARTS],
+        ground: &impl Ground,
+    ) -> [Rigid; PARTS] {
+        let mut score = self.clone();
+        let mut place = *place;
+        for key in &self.keys[1..] {
+            let state = score.at(key.time - 1e-3, body, &place, ground);
+            place = state.place(body, None);
+        }
+        place
+    }
+
     /// Name the pose, attitude and place in which the movement ends.
     pub fn close(&mut self, end: State) {
         let key = self.keys.last_mut().expect("a score has keys");
-        key.at = Some(end.at[0]);
+        key.at = Some(end.at[0].truncate());
+        key.high = Some(end.at[0].z);
         key.turn = end.turn[0];
         key.pose = end;
     }
@@ -118,11 +141,15 @@ impl Score {
                 .map(|(i, p)| place[*i].point(*p).truncate())
                 .collect();
         }
-        let f = ((t - a.time) / (b.time - a.time)).clamp(0., 1.);
+        let mut f = ((t - a.time) / (b.time - a.time)).clamp(0., 1.);
+        if b.high.is_some() {
+            // He comes to a stop as he straightens up.
+            f *= 2. - f;
+        }
         let mut s = mix(&a.pose, &b.pose, f);
         s.turn[0] = a.turn.slerp(b.turn, f);
         s.at[0] = self.root;
-        let made = s.place(body, None);
+        let mut made = s.place(body, None);
         if !a.plant.is_empty() {
             let mut gap = Vec2::ZERO;
             for ((i, p), at) in a.plant.iter().zip(&self.plant) {
@@ -132,21 +159,19 @@ impl Score {
             s.at[0] += gap.extend(0.);
         }
         // Over to the exact place at the end, still on top of the ground.
-        let (planted, end) = (s.at[0], b.at);
-        if let Some(end) = end {
-            let way = (end - planted).with_z(0.);
-            s.at[0] += way * ramp(0., 1., f);
+        let planted = s.at[0];
+        if let Some(end) = b.at {
+            let way = end - planted.truncate();
+            s.at[0] += way.extend(0.) * ramp(0., 1., f);
         }
         let shift = s.at[0] - self.root;
-        let mut low = f32::INFINITY;
-        for b in &body.balls {
-            let p = made[b.part].point(b.centre) + shift;
-            low = low.min(p.z - b.radius - ground.height(p.truncate()));
+        for p in &mut made {
+            p.offset += shift;
         }
-        s.at[0].z -= low;
+        s.at[0].z -= clearance(body, &made, ground);
         self.root = planted.with_z(s.at[0].z);
-        if let Some(end) = end {
-            s.at[0].z += (end.z - s.at[0].z) * ramp(0.92, 1., f);
+        if let Some(high) = b.high {
+            s.at[0].z += (high - s.at[0].z) * ramp(0.92, 1., f);
         }
         s
     }

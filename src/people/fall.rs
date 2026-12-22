@@ -117,11 +117,21 @@ impl Fall {
         if let Some((share, goal)) = self.plan.finish(t)
             && share > 0.
         {
-            self.motion.state = tone::mix(&self.motion.state, goal, share);
+            // The share grows with time. Take only what is new in it, for
+            // the body already holds the rest.
+            let had = self.plan.finish(t - STEP).map_or(0., |(share, _)| share);
+            let more = if share < 1. {
+                (share - had) / (1. - had)
+            } else {
+                1.
+            };
+            self.motion.state = tone::mix(&self.motion.state, goal, more);
             // The gait's stance on a steep bank is a little deeper.
             let odd = self.odd(t);
             if share < 1. {
-                self.motion.rescue(&ground, odd, 0.008 + 0.006 * share);
+                let most = (self.plan.sunk() * share).max(0.008);
+                self.motion.rescue(&ground, odd, most);
+                self.motion.keep_off(odd, goal.at[0].truncate());
             }
         }
         let pace = self.motion.pace();
