@@ -342,11 +342,7 @@ impl super::Deformer {
                 .map(|&v| data[data.binary_search_by_key(&v, |d| d.vertex).unwrap()])
                 .collect();
             let cmd = q.begin()?;
-            let mut staging = crate::accel::Staging {
-                g,
-                cmd,
-                uploads: vec![],
-            };
+            let mut staging = crate::accel::Staging::new(g, cmd);
             let (bound, hinges) = super::bind(&subset, &s.vertices)?;
             let rig = [
                 staging.upload(&bound, Usage::empty())?,
