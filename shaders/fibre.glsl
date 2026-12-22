@@ -10,7 +10,7 @@ mat3 basis(vec3 n);
 const float SCALE_TILT=.045;    // radians, towards the root
 const float FIBRE_THROUGH=.28;  // broad light leaving by the far side
 const float FIBRE_BODY=.95;     // keeps the authored colour at front light
-const float FIBRE_SHEEN=.45;    // worn, dusty scales reflect less than clean ones
+const float FIBRE_SHEEN=.35;    // worn, dusty scales reflect less than clean ones
 const float FIBRE_GLOW=.25;     // light of a lamp passing straight through
 
 float fibreRidge(float x,float width) {
