@@ -1,6 +1,6 @@
 use super::super::{
     Attachment, Fabric, Garment, Pattern, Quat, Sample, Simulation, Vec2,
-    asset::{Budget, Node, Place, Thread, Tie},
+    asset::{Budget, Node, Order, Place, Thread, Tie},
 };
 use super::*;
 use crate::people::JOINTS;
@@ -460,6 +460,43 @@ fn an_arm_stays_in_its_sleeve_from_one_slow_picture_to_the_next() {
 }
 
 #[test]
+fn a_sleeve_bends_with_a_broken_arm() {
+    let (mut sim, p) = dress(&sleeve());
+    let stand = |sim: &mut Simulation, from: u32| {
+        let mut moved = vec![];
+        for i in from..from + 180 {
+            let frame = standing(i as f32 / 60., Vec3::ZERO);
+            moved = sim.pose(&frame, Sample::default()).to_vec();
+        }
+        moved
+    };
+    let bend = Bend {
+        joint: limb(1) + FOREARM,
+        beyond: vec![limb(1) + HAND],
+        point: WRIST.lerp(ELBOW, 0.4),
+        axis: (WRIST - ELBOW).normalize(),
+        turn: Quat::from_rotation_x(0.5),
+        slip: Vec3::ZERO,
+        soft: 0.03,
+    };
+    stand(&mut sim, 0);
+    sim.bend(&bend);
+    let moved = stand(&mut sim, 180);
+    let mut cuff = f32::INFINITY;
+    for (c, n) in moved.iter().zip(&p.nodes) {
+        let off = point(c).distance(bend.carry(n.point));
+        assert!(off < 0.025, "{off} m from the broken arm");
+        if n.point.distance(WRIST) < 0.045 {
+            cuff = cuff.min(point(c).distance(n.point));
+        }
+    }
+    assert!((0.02..0.1).contains(&cuff), "the cuff moved {cuff} m");
+    sim.mend();
+    let moved = stand(&mut sim, 360);
+    assert!(furthest(&moved, &p) < 0.006, "{}", furthest(&moved, &p));
+}
+
+#[test]
 fn a_cuff_stops_at_the_wrist() {
     let (wrist, shoulder) = (WRIST, SHOULDER);
     let axis = (ELBOW - WRIST).normalize();
@@ -493,6 +530,9 @@ fn a_second_layer_moves_on_the_nodes_of_the_first() {
     assert_eq!(sim.len(), count);
     assert_eq!(sim.garments.len(), 1);
     assert_eq!(links[3].corner, first.attachments[3].corner);
+    let mut order = Order::default();
+    let begin = [&first, &second, &first, &second].map(|p| order.first(p));
+    assert_eq!(begin, [0, 0, count, count]);
     assert!(matches!(sim.garments[0], Garment::Hung(_)));
 }
 
@@ -544,8 +584,10 @@ fn a_hanging_garment_is_read_whole_or_refused() {
     let end = 16 + 32 * p.nodes.len() + 8 * p.cells.len() + 12 * p.attachments.len();
     let mut layer = good[..end].to_vec();
     layer[..4].copy_from_slice(b"WVE4");
-    assert!(read(&layer, &mut budget).unwrap().rides);
+    let over = read(&layer, &mut budget).unwrap();
+    assert!(over.rides && over.sleeves == back.sleeves);
     assert!(read(&layer, &mut Budget::default()).is_err());
+    assert!(read(&layer, &mut over.alone()).unwrap().rides);
 
     let mut long = good.clone();
     long.push(0);

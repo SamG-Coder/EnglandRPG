@@ -150,13 +150,38 @@ impl Hang {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Budget {
     nodes: usize,
     cells: usize,
     vertices: usize,
     /// Nodes of the last hanging garment.
     hung: usize,
+    /// Which of them belong to a sleeve, for a layer that moves with them.
+    sleeves: Vec<u8>,
+}
+
+/// Where the nodes of each garment begin among all of his, in the order in
+/// which he wears them.
+#[derive(Default)]
+pub(crate) struct Order {
+    end: usize,
+    hung: usize,
+}
+
+impl Order {
+    /// First node of the next garment. A further layer brings none.
+    pub(crate) fn first(&mut self, p: &Pattern) -> usize {
+        if p.rides {
+            return self.hung;
+        }
+        let first = self.end;
+        self.end += p.nodes.len();
+        if p.hang.is_some() {
+            self.hung = first;
+        }
+        first
+    }
 }
 
 pub(crate) struct Pattern {
@@ -178,16 +203,41 @@ fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
 }
 
 impl Pattern {
+    /// What it takes to read this garment again by itself.
+    pub(crate) fn alone(&self) -> Budget {
+        let mut budget = Budget::default();
+        if self.rides {
+            budget.hung = self.nodes.len();
+            budget.sleeves.clone_from(&self.sleeves);
+        }
+        budget
+    }
+
     /// The render vertex stores its offset from the sewn cell at rest.
     /// The solver transports that fine offset with the moving cell frame.
     pub(crate) fn anchor(&self, i: usize) -> Option<Vec3> {
+        self.seat(self.attachments[i])
+    }
+
+    /// The same for a point that was sewn on later.
+    pub(crate) fn seat(&self, a: Attachment) -> Option<Vec3> {
         if self.sleeves.is_empty() {
             return None;
         }
-        let a = self.attachments[i];
         let [u, v] = a.uv.map(|t| f32::from(t) / 65535.);
         let [tl, tr, bl, br] = a.corner.map(|k| self.nodes[k as usize].point);
         Some(tl.lerp(tr, u).lerp(bl.lerp(br, u), v))
+    }
+
+    /// How much of this point belongs to a sleeve, for cut and sewn pieces.
+    pub(crate) fn sleeve(&self, a: Attachment) -> Option<f32> {
+        let total: f32 = a
+            .corner
+            .iter()
+            .filter_map(|&k| self.sleeves.get(k as usize))
+            .map(|&s| f32::from(s))
+            .sum();
+        (!self.sleeves.is_empty()).then_some(total / 1020.)
     }
 
     pub fn load(path: &Path, fabric: Fabric, vertices: usize, budget: &mut Budget) -> Result<Self> {
@@ -239,10 +289,13 @@ impl Pattern {
         } else if let Some(hang) = &hang {
             hang.threads.iter().map(|t| 255 * t.sleeve as u8).collect()
         } else if rides {
-            vec![0; n]
+            budget.sleeves.clone()
         } else {
             vec![]
         };
+        if hung {
+            budget.sleeves.clone_from(&sleeves);
+        }
         ensure!(
             nodes.iter().all(|v| v.point.length_squared() < 16.
                 && (v.outward.length_squared() - 1.).abs() < 0.005

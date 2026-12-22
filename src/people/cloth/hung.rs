@@ -9,12 +9,15 @@ mod grid;
 mod tests;
 
 use super::{
-    Air, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset,
+    Air, Bend, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset, bent,
     lanes::{Field, Lane, Points, Turns, WIDE, columns},
     skin::{Bones, Bound},
     weights,
 };
-use crate::people::skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb};
+use crate::people::{
+    JOINTS,
+    skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb},
+};
 use asset::Hang;
 use glam::{Vec3, Vec4};
 use grid::Grid;
@@ -399,12 +402,14 @@ impl Arm {
         }
     }
 
-    fn reach(&self, [arm, fore, hand]: [Rigid; 3]) -> [Reach; 3] {
+    /// `top` carries the shoulder. The others carry the lower end of each
+    /// bone and the hand.
+    fn reach(&self, top: Rigid, [arm, fore, hand]: [Rigid; 3]) -> [Reach; 3] {
         let elbow = arm.point(self.elbow);
         let wrist = fore.point(self.wrist);
         let palm = hand.point(self.wrist + PALM * self.axis);
         [
-            Reach::new(arm.point(self.shoulder), elbow, [LIMB[0], LIMB[1]], ROOT),
+            Reach::new(top.point(self.shoulder), elbow, [LIMB[0], LIMB[1]], ROOT),
             Reach::new(elbow, wrist, [LIMB[1], LIMB[2]], -FAR),
             Reach::new(wrist, palm, [LIMB[2], LIMB[3]], -FAR),
         ]
@@ -517,6 +522,9 @@ pub(super) struct Hung {
     rest: Field,
     outward: Field,
     skin: Bound,
+    /// Broken bones underneath, and the joints from before the first one.
+    bends: Vec<Bend>,
+    sound: Option<[Bound; 2]>,
     fixed: Vec<u32>,
     ties: Vec<([u32; 2], f32)>,
     bend: f32,
@@ -620,6 +628,8 @@ impl Hung {
             rest: field(),
             outward: field(),
             skin: Bound::new(size),
+            bends: vec![],
+            sound: None,
             fixed: vec![],
             ties: vec![],
             bend: 0.,
@@ -840,7 +850,7 @@ impl Hung {
     fn layers(&mut self, hang: &Hang) {
         let grid = &self.grid;
         let rest = |i: u32| self.rest.get(i as usize);
-        let fitted = [0, 1].map(|i| self.arms[i].reach([Rigid::ID; 3]));
+        let fitted = [0, 1].map(|i| self.arms[i].reach(Rigid::ID, [Rigid::ID; 3]));
         let sleeve = &mut self.sleeve;
         for (node, t) in hang.threads.iter().enumerate() {
             sleeve[grid.slot[node] as usize] = t.sleeve == 1;
@@ -973,6 +983,30 @@ impl Hung {
             .collect()
     }
 
+    /// Cloth and skin past a break follow its far side.
+    pub fn bend(&mut self, bend: &Bend) {
+        let body = &mut self.body;
+        self.sound
+            .get_or_insert_with(|| [self.skin.clone(), body.bound.clone()]);
+        let row = (JOINTS + self.bends.len()) as u8;
+        for &i in &self.grid.slot {
+            let i = i as usize;
+            self.skin.split(i, bend, row, self.rest.get(i));
+        }
+        for i in 0..body.near.len() {
+            body.bound.split(i, bend, row, body.rest.get(i));
+        }
+        self.bends.push(bend.clone());
+    }
+
+    pub fn mend(&mut self) {
+        if let Some([skin, body]) = self.sound.take() {
+            self.skin = skin;
+            self.body.bound = body;
+            self.bends.clear();
+        }
+    }
+
     pub fn change_basis(&mut self, basis: Rigid) {
         for &i in &self.grid.slot {
             let i = i as usize;
@@ -1059,7 +1093,16 @@ impl Hung {
     /// Carry the fitted drape and the body to a pose.
     #[inline(always)]
     fn follow(&mut self, frame: &Frame, ground: Option<Ground>) {
-        let bones = frame.joints.map(Rigid::dual);
+        let mut joints = frame.joints;
+        let far = bent(self.bends.iter(), &mut joints);
+        let whole = joints.map(Rigid::dual);
+        let broken: Vec<_>;
+        let mut bones = &whole[..];
+        if !far.is_empty() {
+            let past = far.iter().map(|r| r.dual());
+            broken = whole.into_iter().chain(past).collect();
+            bones = &broken;
+        }
         self.goal.swap(0, 1);
         self.sides.swap(0, 1);
         let root = Points::all(frame.root);
@@ -1073,7 +1116,7 @@ impl Hung {
         let mut lowest = Lane::all(FAR);
         for &[i, _] in &self.grid.lanes {
             let i = i as usize;
-            let (turn, offset) = self.skin.blend(&bones, i);
+            let (turn, offset) = self.skin.blend(bones, i);
             let goal = turn.rotate(self.rest.load(i)) + offset + root;
             self.goal[1].store(i, goal);
             self.turn.store(i, turn.v);
@@ -1101,7 +1144,7 @@ impl Hung {
         let least = lowest.0.into_iter().fold(FAR, f32::min);
         self.low = ground.is_some() && least < plane.height + 0.3;
         self.ground = ground;
-        self.body.follow(&bones, frame.root);
+        self.body.follow(bones, frame.root);
         for i in 0..2 {
             let arm = &self.arms[i];
             let bind = frame.joints[limb(i) + ARM].rotation * (arm.elbow - arm.shoulder);
@@ -1114,16 +1157,22 @@ impl Hung {
         }
         self.sides[1] = [0, 1].map(|i| {
             let arm = &self.arms[i];
-            let joints = [ARM, FOREARM, HAND].map(|j| {
-                let mut joint = frame.joints[limb(i) + j];
+            let place = |mut joint: Rigid| {
                 joint.offset += frame.root;
                 joint
-            });
+            };
+            // The lower end of a broken bone lies past the break.
+            let end = |j: usize| {
+                let joint = limb(i) + j;
+                let mut breaks = self.bends.iter().zip(&far);
+                let past = breaks.rfind(|b| b.0.joint == joint).map(|b| *b.1);
+                place(past.unwrap_or(joints[joint]))
+            };
+            let [arm_end, fore, hand] = [ARM, FOREARM, HAND].map(end);
             Side {
-                wrist: joints[2].point(arm.wrist),
-                axis: (joints[1].rotation * arm.axis + joints[2].rotation * arm.axis)
-                    .normalize_or_zero(),
-                reach: arm.reach(joints),
+                wrist: hand.point(arm.wrist),
+                axis: (fore.rotation * arm.axis + hand.rotation * arm.axis).normalize_or_zero(),
+                reach: arm.reach(place(joints[limb(i) + ARM]), [arm_end, fore, hand]),
             }
         });
     }

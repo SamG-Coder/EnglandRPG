@@ -10,6 +10,7 @@ mod mask;
 mod meadow;
 mod mesh_inputs;
 mod opacity;
+mod opened;
 
 use crate::{
     clock,
@@ -17,7 +18,10 @@ use crate::{
     motion::{Kind, Part},
     scene::{Scene, Vertex},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
+pub(crate) use articulate::{
+    AROUND, Arm, Binding, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff,
+};
 use ash::vk::{
     self, AccelerationStructureTypeKHR as Level, AccessFlags as Access,
     BuildAccelerationStructureFlagsKHR as Flags, BuildAccelerationStructureModeKHR as Mode,
@@ -128,6 +132,7 @@ struct Structure {
     flags: Flags,
     bytes: u64,
     scratch_offset: u64,
+    scratch_bytes: u64,
 }
 
 impl Drop for Structure {
@@ -190,7 +195,8 @@ impl Structure {
         let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
         let scratch_offset = *scratch_cursor;
         let required = size.build_scratch_size.max(size.update_scratch_size);
-        *scratch_cursor += required.next_multiple_of(g.scratch_alignment);
+        let scratch_bytes = required.next_multiple_of(g.scratch_alignment);
+        *scratch_cursor += scratch_bytes;
         Ok(Self {
             raw,
             backing,
@@ -199,6 +205,7 @@ impl Structure {
             flags,
             bytes,
             scratch_offset,
+            scratch_bytes,
         })
     }
 
@@ -392,7 +399,9 @@ pub struct World {
     worn: Vec<bool>,
     history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
-    _wind_indices: Option<Buffer>,
+    wind_indices: Option<Buffer>,
+    layout: opened::Layout,
+    openings: opened::Openings,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
@@ -630,7 +639,13 @@ impl World {
         let mut top_bytes = 0;
         let mut bottom = Vec::with_capacity(s.parts.len());
         let mut poses: Vec<Instance> = Vec::with_capacity(s.parts.len());
-        for group in joinable(s).chunk_by(|a, b| options.join && *a && *b) {
+        let ordinary = s.parts.iter().position(|p| p.spare);
+        let ordinary = ordinary.unwrap_or(s.parts.len());
+        ensure!(
+            s.parts[ordinary..].iter().all(|p| p.spare),
+            "spare parts belong at the end"
+        );
+        for group in joinable(s)[..ordinary].chunk_by(|a, b| options.join && *a && *b) {
             let first = poses.len();
             let moves = s.parts[first].kind.deforms();
             let mut shape = Vec::with_capacity(group.len());
@@ -686,6 +701,13 @@ impl World {
             bottom.push(Some(b));
             bottom.resize_with(poses.len(), || None);
         }
+        // Room for opened bodies has no structure before a wound needs it.
+        poses.extend(s.parts[ordinary..].iter().map(|part| Instance {
+            rows: rows(part.placement),
+            triangle_and_mask: part.first.min(0x00ff_ffff),
+            sbt_and_flags: 0,
+            blas: 0,
+        }));
         let mut placed_triangles = (s.indices.len() / 3) as u64;
         let mut hidden = 0;
         if let Some(site) = &s.site {
@@ -800,7 +822,14 @@ impl World {
             owners,
             worn,
             history,
-            _wind_indices: mesh.wind_indices,
+            wind_indices: mesh.wind_indices,
+            layout: opened::Layout {
+                starts: mesh.first,
+                spares: s.actors.iter().map(|a| a.spare.clone()).collect(),
+                prefix: options.stream_prefix,
+                first: s.parts.iter().map(|p| p.first).collect(),
+            },
+            openings: Default::default(),
             vertices: mesh.vertices,
             indices: mesh.indices,
             maps,
@@ -854,8 +883,14 @@ impl World {
     /// Begin to solve the clothing of every actor in a new pose. The thread
     /// pool works on it while the frame is recorded.
     pub fn start_clothing(&mut self, frame: &crate::motion::Pose) -> Result<()> {
-        let mut actors = self.skin.iter_mut().zip(&frame.actors);
-        actors.try_for_each(|(s, f)| s.start(f, frame.weather))
+        for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
+            let flesh = frame.flesh.as_ref();
+            // A new wound comes first. It needs the clothes of the last frame.
+            if !flesh.is_some_and(|f| f.waits(i)) {
+                s.start(f, frame.weather, flesh.map(|f| &f.rows[i][..]))?;
+            }
+        }
+        Ok(())
     }
 
     /// Record in the current command buffer. The owner waits a fence before
@@ -902,6 +937,11 @@ impl World {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
             }
         }
+        let edits = frame.flesh.as_ref().map_or_else(Vec::new, |f| {
+            std::mem::take(&mut *f.edits.lock().unwrap_or_else(|e| e.into_inner()))
+        });
+        let opened = self.open(q, edits)?;
+        moved |= opened.actors != 0;
         let skin = self.actor_dirty(&frame.actors);
         // Disjoint ranges share the position history and the barrier. Only
         // refit the actor whose palette advanced, including the last fall.
@@ -938,11 +978,23 @@ impl World {
         }
         q.probe("skinning");
         clock::lap("instances");
+        // A part that falls stretches the boxes it shared with the man. Sort
+        // the new surfaces again on every frame of its fall, and his own ones
+        // when it lies still. A refit may not follow a change of faces either.
+        let falling = frame.flesh.as_ref().map_or([false; 2], |f| f.falling);
+        let falling = u64::from(falling[0]) | u64::from(falling[1]) << 1;
+        let landed = self.openings.landed(falling, changed);
+        let mut sort = opened.parts;
+        let cut = self.openings.cut.iter().copied();
+        sort.extend(cut.filter(|&i| landed & (1 << self.owners[i]) != 0));
         Ok(Some(Update {
             mode,
             wind,
             skin,
             changed,
+            sort,
+            opened: opened.actors,
+            falling,
             top: moved || sway || wind || trees == Sway::Arrived || changed != 0,
         }))
     }
@@ -970,7 +1022,7 @@ impl World {
         trees.set_out(q.cmd, turn, clock);
         q.probe("tree sway");
         Self::settle(q);
-        self.refit(q, mode, |w, i| w.kinds[i] == Kind::Foliage);
+        self.refit(q, mode, &[], |w, i| w.kinds[i] == Kind::Foliage);
         q.probe("tree structures");
         q.send_early()
     }
@@ -993,19 +1045,29 @@ impl World {
     /// Close the trees and the bodies over their settled vertices.
     pub fn refit_first(&mut self, q: &Queue, rest: &Update) {
         if rest.wind {
-            self.refit(q, rest.mode, |w, i| w.kinds[i] == Kind::Foliage);
+            self.refit(q, rest.mode, &[], |w, i| w.kinds[i] == Kind::Foliage);
             q.probe("tree structures");
         }
         if rest.changed != 0 {
-            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && !w.worn[i]);
+            self.refit(q, rest.mode, &rest.sort, |w, i| {
+                rest.moves(w, i) && !w.worn[i]
+            });
             q.probe("body structures");
         }
     }
 
-    fn refit(&mut self, q: &Queue, mode: Mode, part: impl Fn(&Self, usize) -> bool) {
+    /// Close some parts over their new vertices. Those in `sort` start afresh.
+    fn refit(
+        &mut self,
+        q: &Queue,
+        mode: Mode,
+        sort: &[usize],
+        part: impl Fn(&Self, usize) -> bool,
+    ) {
         let mut count = 0;
-        for (_, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
+        for (i, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
             let b = b.as_ref().expect("a moving part has its own structure");
+            let mode = if sort.contains(&i) { Mode::BUILD } else { mode };
             b.record(q.cmd, self.scratch.address, mode);
             count += 1;
         }
@@ -1035,12 +1097,16 @@ impl World {
     /// everything.
     pub fn finish_update(&mut self, q: &Queue, rest: Update) {
         if rest.changed != 0 {
-            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && w.worn[i]);
+            self.refit(q, rest.mode, &rest.sort, |w, i| {
+                rest.moves(w, i) && w.worn[i]
+            });
+            self.refit_openings(q, rest.changed, rest.opened | rest.falling, rest.mode);
             q.probe("body structures");
         }
         if rest.top {
             let parts = &self.poses[..self.kinds.len()];
-            let mode = if self.anchor.left_behind(parts) {
+            // Nor can an instance become active in a refit.
+            let mode = if self.anchor.left_behind(parts) || rest.opened != 0 {
                 Mode::BUILD
             } else {
                 rest.mode
@@ -1063,6 +1129,11 @@ pub struct Update {
     pub skin: bool,
     /// Actors with new vertices, one bit for each.
     changed: u64,
+    /// Parts to sort again rather than refit.
+    sort: Vec<usize>,
+    /// Actors with a new wound, and those with a part that falls away.
+    opened: u64,
+    falling: u64,
     /// Something moved, so the scene needs closing again.
     top: bool,
 }

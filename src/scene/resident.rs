@@ -256,6 +256,7 @@ impl Outfit {
             walk: std::sync::Arc::new(walk),
             pieces: vec![],
             rotation: self.rotation,
+            spare: None,
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
         for (file, words) in self.maps {

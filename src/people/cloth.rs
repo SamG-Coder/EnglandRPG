@@ -3,6 +3,7 @@
 mod asset;
 #[cfg(test)]
 mod audit;
+mod bend;
 mod close;
 mod constraints;
 mod hung;
@@ -19,7 +20,8 @@ mod tests;
 use super::{Frame, Region, Rigid, Walk, Weights, weights};
 use crate::weather::Sample;
 use asset::Node;
-pub(crate) use asset::{Attachment, Budget, Fabric, Pattern};
+pub(crate) use asset::{Attachment, Budget, Fabric, Order, Pattern};
+pub(crate) use bend::{Bend, bent};
 use bytemuck::{Pod, Zeroable};
 use close::Close;
 use glam::{Quat, Vec2, Vec3, Vec4};
@@ -32,12 +34,12 @@ const STEP: f32 = 1. / RATE;
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
 pub(crate) struct Correction {
-    displacement: Vec4,
-    rotation: Vec4,
+    pub(crate) displacement: Vec4,
+    pub(crate) rotation: Vec4,
 }
 
 impl Correction {
-    const ID: Self = Self {
+    pub(crate) const ID: Self = Self {
         displacement: Vec4::ZERO,
         rotation: Vec4::W,
     };
@@ -122,8 +124,7 @@ pub(crate) struct Simulation {
     walk: Arc<Walk>,
     local_drift: Vec3,
     garments: Vec<Garment>,
-    /// First node of the last hanging garment.
-    hung: u16,
+    order: Order,
     ground: Option<Terrain>,
     tick: Option<u32>,
     previous: Option<Frame>,
@@ -141,7 +142,7 @@ impl Simulation {
             // back into actor space. The dry control has no rain drift.
             local_drift: rotation.conjugate() * Vec3::new(1., 0.33, 0.),
             garments: vec![],
-            hung: 0,
+            order: Order::default(),
             ground: None,
             tick: None,
             previous: None,
@@ -164,7 +165,7 @@ impl Simulation {
 
     pub fn add(&mut self, p: &Pattern, region: Region, out: &mut Vec<Attachment>) {
         let base = self.next.len() as u16;
-        let first = if p.rides { self.hung } else { base };
+        let first = self.order.first(p) as u16;
         out.extend(p.attachments.iter().map(|a| Attachment {
             corner: a.corner.map(|k| k + first),
             uv: a.uv,
@@ -176,7 +177,6 @@ impl Simulation {
             // It keeps clear of the inner layers by itself.
             let cloth = Box::new(hung::Hung::new(p, hang, &self.walk));
             self.garments.push(Garment::Hung(cloth));
-            self.hung = base;
         } else {
             let mut by_height = p.nodes.clone();
             by_height.sort_unstable_by(|a, b| a.point.z.total_cmp(&b.point.z));
@@ -196,6 +196,11 @@ impl Simulation {
 
     pub fn len(&self) -> usize {
         self.next.len()
+    }
+
+    /// The weave as it was last drawn in a live pose.
+    pub(crate) fn state(&self) -> &[Correction] {
+        &self.next
     }
 
     /// State of the nodes of every hanging garment.

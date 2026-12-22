@@ -1,13 +1,14 @@
 //! How the joints of the wearer carry the nodes of a garment.
 use super::{
-    Weights,
+    Bend, Vec3, Weights,
     lanes::{Lane, Points, Turns, WIDE, columns},
 };
-use crate::people::JOINTS;
 
-pub(super) type Bones = [[[f32; 4]; 2]; JOINTS];
+/// The joints, and behind them the far side of every broken bone.
+pub(super) type Bones = [[[f32; 4]; 2]];
 
 /// Up to three joints for every slot.
+#[derive(Clone)]
 pub(super) struct Bound {
     pub joint: Vec<[u8; 4]>,
     share: [Vec<f32>; 3],
@@ -34,6 +35,16 @@ impl Bound {
                 *count = (*count).max(k as u8 + 1);
             }
         }
+    }
+
+    /// Give part of what a broken bone carries at `p` to its far side.
+    pub fn split(&mut self, i: usize, bend: &Bend, row: u8, p: Vec3) {
+        let part = |k: usize| (65535. * self.share[k][i]).round() as u16;
+        let whole = Weights {
+            joint: self.joint[i],
+            weight: [part(0), part(1)],
+        };
+        self.set(i, whole.split(bend.joint as u8, row, bend.share(p)));
     }
 
     /// The same signed dual-quaternion blend as `Weights::resolve`, for eight

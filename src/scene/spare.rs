@@ -1,0 +1,64 @@
+//! Room at the end of the shared buffers for opened bodies. Two armed men
+//! only. Every face is empty until somebody is cut, no structure is built for
+//! it, and its instances stay inactive.
+use super::{Capacity, Kind, Part, Scene};
+use crate::nvidia::layers::Layer;
+use crate::people::Spare;
+use glam::Vec4;
+
+const VERTICES: usize = 520_000;
+/// Exposed tissue, then new faces of whatever was cut above it.
+pub(crate) const LAYERS: [(Layer, usize); 5] = [
+    (Layer::Flesh, 460_000),
+    (Layer::Skin, 220_000),
+    (Layer::Linen, 200_000),
+    (Layer::Wool, 220_000),
+    (Layer::Leather, 160_000),
+];
+const FACES: usize = {
+    let (mut i, mut sum) = (0, 0);
+    while i < LAYERS.len() {
+        sum += LAYERS[i].1;
+        i += 1;
+    }
+    sum
+};
+
+pub(super) fn reserve(capacity: &mut Capacity) {
+    capacity.vertices += super::resident::LIMIT * VERTICES;
+    capacity.indices += super::resident::LIMIT * 3 * FACES;
+}
+
+pub(super) fn append(scene: &mut Scene) {
+    for actor in 0..scene.actors.len() {
+        let first = scene.vertices.len() as u32;
+        // A point on the wearer keeps the bounds of this part inside him.
+        let mut blank = scene.vertices[scene.actors[actor].pieces[0].range.start as usize];
+        blank.uv = Vec4::new(0., 0., -1., 0.);
+        scene.vertices.resize(first as usize + VERTICES, blank);
+        let placement = scene
+            .parts
+            .iter()
+            .find(|p| p.kind == Kind::Skinned && p.actor == actor)
+            .map_or(glam::Mat4::IDENTITY, |p| p.placement);
+        let start = scene.parts.len();
+        for (layer, count) in LAYERS {
+            let name = format!("Opened | {actor} | {}", layer.name());
+            let mut part = Part::new(&name, scene.indices.len() / 3, count, Kind::Skinned);
+            part.actor = actor;
+            part.layer = Some(layer);
+            part.placement = placement;
+            part.spare = true;
+            scene.parts.push(part);
+            let end = scene.indices.len() + 3 * count;
+            scene.indices.resize(end, first);
+        }
+        scene.actors[actor].spare = Some(Spare {
+            vertices: first..scene.vertices.len() as u32,
+            parts: start..scene.parts.len(),
+        });
+    }
+    if !scene.wind.is_empty() {
+        scene.wind.resize(scene.vertices.len(), 0);
+    }
+}

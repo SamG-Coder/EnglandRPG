@@ -12,6 +12,7 @@ pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
 mod resident;
 mod section;
+pub(crate) mod spare;
 mod surface_mips;
 pub(crate) mod surface_table;
 
@@ -345,6 +346,7 @@ impl Scene {
         let armed = residents.len() == 2;
         if armed {
             arms::reserve(&mut capacity);
+            spare::reserve(&mut capacity);
         }
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
@@ -439,6 +441,7 @@ impl Scene {
         }
         if armed {
             arms::append(&mut scene)?;
+            spare::append(&mut scene);
         }
         scene.validate()?;
         Ok(scene)

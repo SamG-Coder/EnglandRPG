@@ -9,23 +9,23 @@ use super::{
 };
 use glam::{Mat4, Quat, Vec3};
 
-pub(super) const PELVIS: usize = 0;
-pub(super) const WAIST: usize = 1;
-pub(super) const CHEST: usize = 2;
-pub(super) const NECK: usize = 3;
-pub(super) const HEAD: usize = 4;
-pub(super) const CLAVICLE: usize = 0;
-pub(super) const ARM: usize = 1;
-pub(super) const FOREARM: usize = 2;
-pub(super) const HAND: usize = 3;
-pub(super) const THIGH: usize = 4;
-pub(super) const SHIN: usize = 5;
-pub(super) const FOOT: usize = 6;
-pub(super) const TOE: usize = 7;
-pub(super) const fn limb(leg: usize) -> usize {
+pub(crate) const PELVIS: usize = 0;
+pub(crate) const WAIST: usize = 1;
+pub(crate) const CHEST: usize = 2;
+pub(crate) const NECK: usize = 3;
+pub(crate) const HEAD: usize = 4;
+pub(crate) const CLAVICLE: usize = 0;
+pub(crate) const ARM: usize = 1;
+pub(crate) const FOREARM: usize = 2;
+pub(crate) const HAND: usize = 3;
+pub(crate) const THIGH: usize = 4;
+pub(crate) const SHIN: usize = 5;
+pub(crate) const FOOT: usize = 6;
+pub(crate) const TOE: usize = 7;
+pub(crate) const fn limb(leg: usize) -> usize {
     5 + 8 * leg
 }
-pub(super) const fn finger(hand: usize, digit: usize) -> usize {
+pub(crate) const fn finger(hand: usize, digit: usize) -> usize {
     limb(2) + (hand * 5 + digit) * 3
 }
 pub(super) const EYE: usize = finger(2, 0);

@@ -450,12 +450,13 @@ impl History {
     ) -> Result<Option<Self>> {
         let mut span = wind;
         for actor in &s.actors {
-            for p in &actor.pieces {
+            let pieces = actor.pieces.iter().map(|p| &p.range);
+            for range in pieces.chain(actor.spare.iter().map(|s| &s.vertices)) {
                 if let Some(use_range) = &mut span {
-                    use_range.start = use_range.start.min(p.range.start);
-                    use_range.end = use_range.end.max(p.range.end);
+                    use_range.start = use_range.start.min(range.start);
+                    use_range.end = use_range.end.max(range.end);
                 } else {
-                    span = Some(p.range.clone());
+                    span = Some(range.clone());
                 }
             }
         }

@@ -7,6 +7,7 @@ use super::{
     arm::{Blow, Drive},
     clash,
     cut::{self, Contact},
+    flesh::Flesh,
     sword::Span,
     wound::{self, Hit, Wound},
 };
@@ -265,6 +266,19 @@ impl Duel {
         );
     }
 
+    /// Take a limb off where the edge went through, or let its bone give way.
+    fn part(&mut self, man: usize, wound: Wound, off: bool, blow: Vec3) {
+        if off {
+            let plane = [wound.entry, wound.along.cross(wound.inward)];
+            // The blade is lighter than the limb and passes on little speed.
+            self.flesh.sever(man, wound.joint, plane, blow * 0.08);
+        } else {
+            let point = wound.entry + wound.inward * wound.depth;
+            let turn = Flesh::yielding(wound.joint, wound.inward, 24.);
+            self.flesh.fracture(man, wound.joint, point, turn, false);
+        }
+    }
+
     /// Blood, injury and the record of one opening, new or deeper.
     fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) {
         let sword = self.fighters[owner].sword.transform();
@@ -292,6 +306,7 @@ impl Duel {
             f.sword.drop();
         }
         if let Some((site, off)) = change {
+            self.part(target, wound, off, hit.velocity);
             let kind = if off { "severed" } else { "broken" };
             self.record(
                 json!({"kind":kind,"time":now,"target":target,"limb":site.name(),

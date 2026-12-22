@@ -6,8 +6,10 @@ mod arm;
 mod blood;
 mod clash;
 mod cut;
+mod flesh;
 mod impact;
 pub(crate) use blood::{Marks, Pass};
+pub(crate) use flesh::review::{Event, View};
 mod opponent;
 mod response;
 mod settings;
@@ -330,6 +332,7 @@ pub(crate) struct Duel {
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
+    flesh: flesh::Flesh,
     steps: u32,
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
@@ -377,6 +380,7 @@ impl Duel {
             slots,
             drops,
             effects,
+            flesh: flesh::Flesh::new(scene, paths)?,
             steps: 0,
             cue: ("", 0.),
             history: Default::default(),
@@ -394,6 +398,7 @@ impl Duel {
         self.cue = ("", 0.);
         self.history.clear();
         self.effects.reset();
+        self.flesh.reset();
         Ok(())
     }
 
@@ -492,12 +497,20 @@ impl Duel {
 
     /// `behind` is how long before the latest step the display looks.
     pub(crate) fn apply(&self, pose: &mut Pose, moment: &Moment, behind: f32) {
-        for (sword, slots) in moment.swords.iter().zip(&self.slots) {
+        self.flesh.apply(pose, behind);
+        for (man, slots) in self.slots.iter().enumerate() {
+            // A severed hand takes the sword with it. A broken arm turns it.
+            let whole = moment.swords[man].matrix();
+            let held = self.fighters[man].sword.held();
+            let sword = self.flesh.sword(man, whole, held, pose, behind);
             for i in slots {
-                pose.transforms[*i] = sword.matrix();
+                pose.transforms[*i] = sword;
             }
         }
         self.effects.apply(pose, &self.drops, behind);
+        if let Some(Ok(camera)) = self.close_up(pose) {
+            pose.camera = camera;
+        }
     }
 
     pub(crate) fn moment(&self) -> Moment {
@@ -572,6 +585,17 @@ impl Duel {
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
             f.earlier = f.last.replace(frame);
+        }
+        for (man, f) in self.fighters.iter().enumerate() {
+            for wound in &f.wounds {
+                self.flesh.open(man, wound);
+            }
+        }
+        self.flesh.advance(&self.fighters, dt, floor);
+        for (man, f) in self.fighters.iter_mut().enumerate() {
+            if self.flesh.took_sword(man) {
+                f.sword.leave();
+            }
         }
     }
 

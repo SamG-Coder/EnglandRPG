@@ -17,6 +17,7 @@ mod bout;
 mod chase;
 mod combat_review;
 mod experiment;
+mod flesh_review;
 mod input;
 mod menu_review;
 mod pacing;

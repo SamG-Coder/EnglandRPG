@@ -1,7 +1,8 @@
 //! A garment that fits closely. It follows the skin of the wearer and moves
 //! against him by a few millimetres, as its fitted room allows.
 use super::{
-    Air, Correction, Frame, Node, Pattern, Quat, Region, Rigid, STEP, Vec3, Vec4, Walk,
+    Air, Bend, Correction, Frame, Node, Pattern, Quat, Region, Rigid, STEP, Vec3, Vec4, Walk,
+    bend::palette,
     constraints::Weave,
     lanes::{Field, Lane, Points, Turns, WIDE, gather, scatter},
     skin::Bound,
@@ -15,6 +16,9 @@ pub(super) struct Close {
     pub still: bool,
     cells: Vec<[u16; 4]>,
     pub skin: Bound,
+    /// Broken bones underneath, and the joints from before the first one.
+    pub bends: Vec<Bend>,
+    pub sound: Option<Bound>,
     weave: Weave,
     tailoring: Option<support::Tailoring>,
     /// The fitted garment, and how each node can move.
@@ -111,6 +115,8 @@ impl Close {
             tailoring: support::Tailoring::new(p, walk),
             cells: p.cells.clone(),
             skin,
+            bends: vec![],
+            sound: None,
             weave: Weave::new(&p.nodes, &p.cells, p.fabric, !p.sleeves.is_empty()),
             positions: rest.clone(),
             rest,
@@ -250,7 +256,9 @@ impl Close {
         air: Air,
         corrections: Option<&mut [Correction]>,
     ) {
-        let bones = frame.joints.map(Rigid::dual);
+        let whole = frame.joints.map(Rigid::dual);
+        let broken = palette(&self.bends, frame);
+        let bones = broken.as_deref().unwrap_or(&whole);
         let support = self.tailoring.as_ref().map(|fit| fit.pose(frame));
         let root = Points::all(frame.root);
         let (zero, one) = (Lane::all(0.), Lane::all(1.));
@@ -262,7 +270,7 @@ impl Close {
         let start = if reset { zero } else { one };
         let size = self.travel.len();
         for i in (0..size).step_by(WIDE) {
-            let (turn, offset) = self.skin.blend(&bones, i);
+            let (turn, offset) = self.skin.blend(bones, i);
             let outward = turn.rotate(self.outward.load(i));
             let target = match &support {
                 Some(fit) => self.tailor(fit, i, (turn, offset), outward),

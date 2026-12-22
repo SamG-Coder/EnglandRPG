@@ -10,6 +10,8 @@ This optional experiment uses the native renderer, character deformation and pat
 
 The tested bake used uncompressed Full pages. For compressed pages the optional `--decoder FILE` is a local executable supplied by the developer. It accepts the expected uncompressed byte count as its sole argument, reads one compressed page on standard input and writes the raw page on standard output. The baker checks the decoded length and digest. No decoder executable ships here. The compressed path still needs an end-to-end check.
 
+4. Run `python tools/combat/flesh.py BAKED_FOLDER RESIDENT_JSON...` on the same pages for opened wounds. It writes `flesh.hgf` beside each manifest, about 170 MB and four minutes per man. The game reads the few bricks around a wound, only after somebody is cut. Without the file a hit still marks the surface.
+
 ## Play
 
 ~~~powershell
@@ -57,6 +59,12 @@ python tools/combat/blood.py out/EnglandRPG.exe out/combat/blood-01 --scene wool
 ~~~
 
 `--scene` selects `linen`, `wool`, `face`, `arm`, `thigh`, `blade`, `moving` or `fall`. The sets `none`, `one` and `eight` give the cost of that many wounds in `blood.json`. There `thread_ms` is the work of the blood thread for each picture and `waited_ms` is how long the fight had to wait for it. The player wears linen alone and the opponent wool over linen. `--script` takes a file with your own cuts and cameras, in the form of the `script.json` that each run leaves in its folder. `--start 2.2 8.5 2.2 14` places the player in the lane of the settlement, facing along it. A fight normally begins on the grass beside it.
+
+[wounds.py](wounds.py) opens, severs or breaks either man at chosen frames and holds a close camera on each place. `--case cuts`, `limbs`, `bones` and `parts` show one kind each, `moving` repeats the cuts during the five swings, and a JSON file sets any other places. Both manifests need `flesh.hgf` from step 4. The engine prints one line per wound with its size and the time it took to make. [How a wound opens](../../docs/engineering/motion/wounds.md) explains the parts and their limits.
+
+~~~powershell
+python tools/combat/wounds.py .\out\EnglandRPG.exe out/combat/wounds-01 --case limbs --resident $pair[1] --opponent $pair[3]
+~~~
 
 [guides.py](guides.py) uses Python, NumPy, Pillow and OpenCV. Inspect `zones.png` and `analysis.json` with the actual colour frames. The depth, reprojected motion and pose trails help locate suspect regions. Check the native frames before interpreting a visible-skin sample near a collar or cuff. Use `--village --third-person` in place of `--showroom` for the settlement. `ENGLANDRPG_COMBAT_SETTLE=1` extends capture to nine seconds. Timings with validation or readbacks do not measure live frame rate.
 

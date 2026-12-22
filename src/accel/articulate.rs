@@ -8,15 +8,21 @@ use crate::{
     scene::{Scene, Vertex},
 };
 use anyhow::{Context, Result};
+mod opened;
 #[cfg(test)]
 mod tests;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Runs, Stiff};
 use std::{rc::Rc, sync::mpsc};
 
+fn shader() -> &'static [u8] {
+    include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
+}
+
 #[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod)]
-struct Binding {
+#[derive(Clone, Copy, Debug, Zeroable, Pod)]
+pub(crate) struct Binding {
     rest: Vec3,
     joint: [u8; 4],
     normal: Vec3,
@@ -65,9 +71,12 @@ pub(super) struct Skinner {
     /// The skin and all it carries follow the joints alone.
     body: Option<Group>,
     garments: Option<Group>,
-    _binding: [Buffer; 2],
+    /// The same parts, with their places in the whole buffers.
+    parts: Vec<Dispatch>,
+    binding: Buffer,
+    _finish: Buffer,
     palette: Buffer,
-    _mapping: Buffer,
+    mapping: Buffer,
     motion: Buffer,
     /// Away while the thread pool solves it.
     cloth: Option<Worn>,
@@ -76,6 +85,10 @@ pub(super) struct Skinner {
     stale: bool,
     /// The joints of a new pose have been handed over.
     begun: bool,
+    extra: Option<opened::Extra>,
+    shape: opened::Shape,
+    /// A wound of this man has not been drawn yet.
+    wounded: bool,
 }
 
 /// How many parts come before the first garment.
@@ -197,12 +210,14 @@ impl Skinner {
             attachments.push(cloth::Attachment::zeroed());
         }
         let mapping = stage.upload(&attachments, Usage::empty())?;
-        let bytes = cloth.len().max(1) * size_of::<cloth::Correction>();
+        // One spare record holds still, for cloth that has come away.
+        let bytes = (cloth.len() + 1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
+        motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
         let binding = stage.upload(&data, Usage::empty())?;
         let finish = stage.upload(&finish, Usage::empty())?;
-        let palette = Buffer::new(g, (32 * JOINTS) as u64, Usage::STORAGE_BUFFER, true)?;
-        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
+        let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
+        let palette = Buffer::new(g, (32 * joints) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch]| {
             let (Some(a), Some(b)) = (parts.first(), parts.last()) else {
                 return Ok(None);
@@ -219,15 +234,17 @@ impl Skinner {
             let bound = places.map(|new| [binding, palette, live, new, mapping, motion, finish]);
             anyhow::Ok(Some(Group {
                 parts: parts.collect(),
-                kernel: Kernel::new(g, shader, bound)?,
+                kernel: Kernel::new(g, shader(), bound)?,
             }))
         };
         let (body, garments) = parts.split_at(bare(actor));
         Ok(Self {
             body: group(body)?,
             garments: group(garments)?,
-            _binding: [binding, finish],
-            _mapping: mapping,
+            parts,
+            binding,
+            _finish: finish,
+            mapping,
             motion,
             cloth: Some((cloth, Vec::new())),
             solving: None,
@@ -235,25 +252,44 @@ impl Skinner {
             time: None,
             stale: false,
             begun: false,
+            extra: None,
+            shape: Default::default(),
+            wounded: false,
         })
     }
 
     pub fn dirty(&self, frame: &Frame) -> bool {
-        self.time != Some(frame.time) || self.stale
+        self.moving(frame) || self.stale
     }
 
-    /// The vertices move, beyond a new entry in their history.
+    /// The vertices move, beyond a new entry in their history. A new wound
+    /// moves them too, whatever the clock says.
     pub fn moving(&self, frame: &Frame) -> bool {
-        self.time != Some(frame.time)
+        self.time != Some(frame.time) || self.wounded
     }
 
     /// Hand over a new pose and let the thread pool solve the clothing on it.
     /// A solve touches no graphics resource, so recording goes on meanwhile.
-    pub fn start(&mut self, frame: &Frame, weather: crate::weather::Sample) -> Result<()> {
+    /// `opened` are the joints that wounds added.
+    pub fn start(
+        &mut self,
+        frame: &Frame,
+        weather: crate::weather::Sample,
+        opened: Option<&[(u8, Rigid)]>,
+    ) -> Result<()> {
         if self.begun || !self.dirty(frame) {
             return Ok(());
         }
-        self.palette.write_prefix(&frame.joints.map(Rigid::dual))?;
+        let rows = &mut self.shape.rows;
+        rows.clear();
+        rows.extend(frame.joints.iter().map(|j| j.dual()));
+        if let Some(opened) = opened {
+            rows.resize(JOINTS + EXTRA, Rigid::ID.dual());
+            for (row, joint) in opened {
+                rows[usize::from(*row)] = joint.dual();
+            }
+        }
+        self.palette.write_prefix(rows)?;
         self.begun = true;
         if let Some((mut cloth, mut surface)) = self.cloth.take_if(|(cloth, _)| cloth.len() != 0) {
             let (done, solved) = mpsc::channel();
@@ -283,19 +319,30 @@ impl Skinner {
         }
     }
 
-    /// Wait for the clothing and record its vertices. The pose is complete.
-    pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame) -> Result<()> {
+    /// Wait until the clothing is solved.
+    fn solved(&mut self) -> Result<()> {
         if let Some(solved) = self.solving.take() {
             let worn = solved.recv().context("solving the clothing failed")?;
             self.motion.write_prefix(&worn.1)?;
             self.cloth = Some(worn);
         }
+        Ok(())
+    }
+
+    /// Wait for the clothing and record its vertices, then those of every
+    /// opened surface. The pose is complete.
+    pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame) -> Result<()> {
+        self.solved()?;
         if let Some(garments) = &self.garments {
             garments.record(q, turn, self.time.is_none());
+        }
+        if let Some(extra) = &mut self.extra {
+            extra.record(q, turn);
         }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.
         self.stale = self.moving(frame);
+        self.wounded = false;
         self.time = Some(frame.time);
         self.begun = false;
         Ok(())

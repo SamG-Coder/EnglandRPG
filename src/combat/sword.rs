@@ -161,6 +161,8 @@ pub(super) struct Sword {
     body: Option<Body>,
     last: Option<Palm>,
     quiet: f32,
+    /// It lies in a hand that is no longer on its arm.
+    gone: bool,
     pub gauge: Gauge,
 }
 
@@ -202,6 +204,13 @@ impl Sword {
     pub fn drop(&mut self) {
         self.gauge.released = true;
         self.gauge.pads = 0;
+    }
+
+    /// Out of play, with the hand that holds it.
+    pub fn leave(&mut self) {
+        self.drop();
+        self.body = None;
+        self.gone = true;
     }
 
     pub fn moving(&self) -> bool {
@@ -272,6 +281,9 @@ impl Sword {
         dt: f32,
         parts: usize,
     ) -> Option<Span> {
+        if self.gone {
+            return None;
+        }
         let driven = drive.is_some();
         let (start, target) = match drive {
             Some(d) => {
