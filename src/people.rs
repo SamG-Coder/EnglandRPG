@@ -138,7 +138,7 @@ impl Wear {
 /// Vertices of a body that its file and the scene both keep side by side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Stretch {
-    /// The first one in the file, and in the scene from where the body starts.
+    /// The first one in the file, and in the scene.
     pub from: u32,
     pub to: u32,
     pub count: u32,

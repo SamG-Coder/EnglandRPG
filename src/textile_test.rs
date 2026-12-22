@@ -62,6 +62,7 @@ fn cloth(layer: Layer, rough: f32, lamp: f32) -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         landscape: None,
+        hair: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

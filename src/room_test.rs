@@ -70,6 +70,7 @@ fn plane(
         layers: Default::default(),
         objects: vec![],
         landscape: None,
+        hair: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

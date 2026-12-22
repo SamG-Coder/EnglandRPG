@@ -159,6 +159,7 @@ fn strand(axis: Vec3, pigment: Vec3, roughness: f32, spec: f32, side: f32) -> Re
         layers: Default::default(),
         objects: vec![],
         landscape: None,
+        hair: None,
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),

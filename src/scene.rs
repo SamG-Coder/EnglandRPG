@@ -7,6 +7,7 @@ use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 mod arms;
 pub(crate) mod ground_mips;
+pub(crate) mod hair;
 mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
@@ -79,6 +80,8 @@ pub struct Scene {
     pub layers: layer_index::Index,
     /// Small things that somebody can put anywhere.
     pub objects: Vec<objects::Object>,
+    /// Where the hair begins, which lies behind all other surfaces.
+    pub hair: Option<hair::Tail>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -444,6 +447,7 @@ impl Scene {
             }),
             maps,
             objects: Vec::new(),
+            hair: None,
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen
         // wind recipes and repeated placements stay on the shared path.
@@ -479,6 +483,7 @@ impl Scene {
         if armed {
             spare::append(&mut scene);
         }
+        hair::gather(&mut scene);
         scene.validate()?;
         Ok(scene)
     }
@@ -569,14 +574,18 @@ impl Scene {
             self.wind.is_empty() || self.wind.len() == self.vertices.len(),
             "wind vertex count"
         );
-        let mut first = 0;
+        // The parts follow each other, those of the hair behind all others.
+        let faces = self.indices.len() / 3;
+        let tail = (self.hair.as_ref()).map_or(faces, |h| h.triangle as usize);
+        let mut runs = [(0, tail), (tail, faces)];
         for p in &self.parts {
             let count = p.count as usize;
+            let (first, end) = &mut runs[usize::from(p.first as usize >= tail)];
             ensure!(
                 !p.name.is_empty()
-                    && p.first as usize == first
+                    && p.first as usize == *first
                     && count > 0
-                    && count <= self.indices.len() / 3 - first,
+                    && count <= *end - *first,
                 "bad part range for {}",
                 p.name
             );
@@ -596,7 +605,7 @@ impl Scene {
                 Kind::Fill => 2.,
                 _ => 0.,
             };
-            let indices = &self.indices[first * 3..(first + count) * 3];
+            let indices = &self.indices[*first * 3..(*first + count) * 3];
             ensure!(
                 indices
                     .iter()
@@ -617,10 +626,10 @@ impl Scene {
                     p.name
                 );
             }
-            first += count;
+            *first += count;
         }
         ensure!(
-            first == self.indices.len() / 3 && self.parts.len() <= 1024,
+            runs.iter().all(|(at, end)| at == end) && self.parts.len() <= 1024,
             "incomplete or excessive partition"
         );
         let entries = map_entries(&self.maps)?;
