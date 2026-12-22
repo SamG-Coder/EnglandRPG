@@ -178,6 +178,141 @@ fn turn_across_a_slope_keeps_shoes_apart_then_settles_at_a_wall() {
     }
 }
 
+/// Two seconds of standing, then walking, running, two turns and a stop on
+/// a slope. The speed only changes on sixths of a second, where every
+/// display rate below has a frame.
+#[test]
+fn every_display_rate_draws_the_same_man() {
+    let ground = |xy: Vec2| 0.085 * xy.y - 0.06 * xy.x;
+    let rig = level();
+    let speed = |sixth: usize| match sixth {
+        12..24 => Vec2::NEG_Y * 1.85,
+        24..36 => Vec2::NEG_Y * 4.,
+        36..42 => Vec2::X * 1.85,
+        42..51 => Vec2::NEG_X * 1.85,
+        _ => Vec2::ZERO,
+    };
+    let run = |hz: usize, guard: bool| {
+        let dt = 1. / hz as f32;
+        let mut actor = Locomotion::new(Vec3::ZERO, 0.);
+        let mut poses = vec![];
+        let mut landings = vec![];
+        let mut from = Vec2::ZERO;
+        for sixth in 0..72 {
+            if guard {
+                actor.face(Vec2::from_angle(-1.6 + 0.02 * sixth as f32));
+            }
+            let to = from + speed(sixth) / 6.;
+            let n = hz / 6;
+            let mut last = None;
+            for i in 1..=n {
+                let xy = from.lerp(to, i as f32 / n as f32);
+                let motion = actor.step(&rig, xy.extend(ground(xy)), dt, ground);
+                landings.extend(motion.landing.map(|foot| (sixth, foot)));
+                last = Some(motion.frame);
+            }
+            poses.push(last.unwrap());
+            from = to;
+        }
+        (poses, landings)
+    };
+    for guard in [false, true] {
+        let (base, steps) = run(120, guard);
+        assert!(steps.len() > 8);
+        for hz in [30, 60, 90, 144, 240] {
+            let (poses, landings) = run(hz, guard);
+            assert_eq!(landings, steps, "footfalls differ at {hz} Hz");
+            for (sixth, (a, b)) in base.iter().zip(&poses).enumerate() {
+                assert_eq!(a.time, b.time);
+                // Compare a point 30 cm from every joint, in the world. The
+                // differences left come from the rounding of the route.
+                for (k, (p, q)) in a.joints.iter().zip(&b.joints).enumerate() {
+                    let probe = Vec3::new(0.1, -0.1, 1.1);
+                    let p = a.placement(false).transform_point3(p.point(probe));
+                    let q = b.placement(false).transform_point3(q.point(probe));
+                    let off = p.distance(q);
+                    assert!(
+                        off < 0.001,
+                        "joint {k} is {off} m off at {hz} Hz, sixth {sixth}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_minute_of_standing_lives_over_fixed_soles() {
+    let ground = |xy: Vec2| 0.05 * xy.y - 0.04 * xy.x;
+    let rig = level();
+    let dt = 1. / 60.;
+    let mut actor = Locomotion::new(Vec3::ZERO, 0.4);
+    let mut soles: Option<[Vec3; 4]> = None;
+    let mut track: Vec<[Vec3; 5]> = vec![];
+    for tick in 0..60 * 60 {
+        let motion = actor.step(&rig, Vec3::ZERO, if tick == 0 { 0. } else { dt }, ground);
+        assert!(motion.landing.is_none());
+        let f = &motion.frame;
+        check_legs(f, rig.stature);
+        let world = f.placement(false);
+        let at = |joint: usize, p: Vec3| world.transform_point3(f.joints[joint].point(p));
+        let sole = |i: usize, bone: usize, y: f32| {
+            at(limb(i) + bone, Vec3::new(0.087 * side(i), y, rig.sole_z))
+        };
+        let now = [
+            sole(0, FOOT, 0.069),
+            sole(0, TOE, -0.157),
+            sole(1, FOOT, 0.069),
+            sole(1, TOE, -0.157),
+        ];
+        let first = *soles.get_or_insert(now);
+        for (a, b) in now.iter().zip(first) {
+            assert!(a.distance(b) < 2e-5, "a boot slid while he stood");
+        }
+        assert!(
+            (f.joints[HEAD].rotation * Vec3::Z).z > 0.95,
+            "head not level"
+        );
+        let h = rig.stature;
+        let palm = |i: usize| at(limb(i) + HAND, Vec3::new(0.232 * side(i), -0.037, 0.743));
+        track.push([
+            at(PELVIS, Vec3::Z * (0.876 + 0.696 * h)),
+            at(CHEST, Vec3::new(0., -0.12, 1.3)),
+            at(HEAD, Vec3::new(0., -0.095, 1.6 + h)),
+            palm(0),
+            palm(1),
+        ]);
+    }
+    // His weight goes from one foot to the other.
+    let across = Quat::from_rotation_z(0.4) * Vec3::X;
+    let side: Vec<f32> = track.iter().map(|p| p[0].dot(across)).collect();
+    let [low, high] = side
+        .iter()
+        .fold([f32::MAX, f32::MIN], |[a, b], &x| [a.min(x), b.max(x)]);
+    assert!(low < -0.025 && high > 0.025, "hips from {low} to {high}");
+    // Nothing freezes for a second, and nothing jerks.
+    for (k, w) in track.windows(60).enumerate() {
+        let moved: f32 = w.windows(2).map(|p| p[0][1].distance(p[1][1])).sum();
+        assert!(moved > 0.0012, "a mannequin at {k}");
+    }
+    for (k, w) in track.windows(3).enumerate() {
+        for (n, ((a, b), c)) in w[0].iter().zip(w[1]).zip(w[2]).enumerate() {
+            let jolt = (*a - 2. * b + c).length() / (dt * dt);
+            assert!(jolt < 3., "point {n} jolts by {jolt} m/s2 at {k}");
+        }
+    }
+    // No stretch of ten seconds comes back.
+    for lag in 120..track.len() - 600 {
+        let apart = (0..600)
+            .step_by(30)
+            .map(|k| {
+                track[k][0].distance(track[k + lag][0]) + track[k][3].distance(track[k + lag][3])
+            })
+            .fold(0., f32::max);
+        assert!(apart > 0.006, "loops after {} s", lag as f32 * dt);
+    }
+}
+
 #[test]
 fn reset_and_teleport_forget_ground_anchors_without_rewinding_cloth() {
     let rig = level();

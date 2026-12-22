@@ -60,6 +60,7 @@ struct Swing {
     stride: bool,
 }
 
+#[derive(Clone)]
 pub(super) struct Foot {
     i: usize,
     pad: Patch,
@@ -68,10 +69,10 @@ pub(super) struct Foot {
     roll: f32,
     toe: f32,
     strike: f32,
-}
-
-fn stance(i: usize, centre: Vec2, yaw: f32) -> Vec2 {
-    centre + Vec2::from_angle(yaw) * (side(i) * 0.087)
+    /// Heel raised further than the stride asks, for want of leg length.
+    rise: f32,
+    /// How far a boot in the air is held back within reach of the leg.
+    tether: Vec3,
 }
 
 // Stagger, then narrow towards the regular lanes at a run. Settle onto
@@ -91,23 +92,52 @@ impl Foot {
         i: usize,
         centre: Vec2,
         yaw: f32,
-        guard: bool,
+        pace: &Pace,
         ground: &impl Fn(Vec2) -> f32,
     ) -> Self {
-        let mut at = stance(i, centre, yaw);
-        let mut bearing = yaw;
-        if guard {
-            at += Vec2::from_angle(yaw).rotate(GUARD * side(i));
-            bearing += GUARD_YAW[i];
-        }
+        let (at, bearing) = pace.stance(i);
+        let at = centre + Vec2::from_angle(yaw).rotate(at);
         Self {
             i,
-            pad: Patch::at(at, bearing, ground),
+            pad: Patch::at(at, yaw + bearing, ground),
             swing: None,
             age: 1.,
             roll: 0.,
             toe: 0.,
             strike: 0.,
+            rise: 0.,
+            tether: Vec3::ZERO,
+        }
+    }
+
+    /// A trailing heel comes up rather than pull the hips down. `short` is
+    /// the height they lack, or the height to spare when negative.
+    pub(super) fn relieve(&mut self, short: f32, centre: Vec3, inverse: Quat, run: f32, dt: f32) {
+        self.tether = Vec3::ZERO;
+        let behind = (inverse * (self.pad.centre - centre)).y;
+        let limit = if self.roll < 0. {
+            0.
+        } else {
+            0.6 * ramp(0.01, 0.09, behind)
+        };
+        // Raising the heel by a radian lifts this ankle about 15 cm.
+        let want = (self.rise + short / 0.15).clamp(0., limit);
+        let change = dt * (10. + 14. * run);
+        // Once off the ground the heel sinks again without hurry.
+        let hurry = self.swing.as_ref().map_or(1., |s| 0.4 + s.progress.powi(2));
+        self.rise += (want - self.rise).clamp(-hurry * change, change);
+    }
+
+    /// Leg length he may lack while this boot is in the air. None at all is
+    /// left by the time it lands.
+    pub(super) fn slack(&self) -> f32 {
+        let left = |s: &Swing| 1. - ramp(0.80, 1., s.progress);
+        self.swing.as_ref().map_or(0., |s| 0.07 * left(s))
+    }
+
+    pub(super) fn hold_back(&mut self, by: Vec3) {
+        if self.swing.is_some() {
+            self.tether = by;
         }
     }
 
@@ -116,19 +146,24 @@ impl Foot {
     pub(super) fn local(&self, root: Vec3, inverse: Quat, sole: f32) -> Sole {
         let x = side(self.i) * 0.087;
         let rotation = inverse * self.pad.rotation;
-        let offset = inverse * (self.pad.centre - root) - rotation * Vec3::new(x, 0., sole);
+        let centre = self.pad.centre + self.tether;
+        let offset = inverse * (centre - root) - rotation * Vec3::new(x, 0., sole);
         let base = Rigid { rotation, offset };
         // Hinge inside the ball of the foot. Toe counter-rotation about
         // the same joint keeps the sole still without crushing the upper.
         let ball = Vec3::new(x, -0.135, sole + 0.036);
         let heel = Vec3::new(x, 0.069, sole);
-        let pivot = if self.roll < 0. { heel } else { ball };
-        let foot = base.child(pivot, Quat::from_rotation_x(self.roll));
-        let toe = foot.child(ball, Quat::from_rotation_x(-self.toe));
+        let roll = self.roll + self.rise;
+        let bent = self.toe + self.rise.min(roll.max(0.));
+        let pivot = if roll < 0. { heel } else { ball };
+        let foot = base.child(pivot, Quat::from_rotation_x(roll));
+        let toe = foot.child(ball, Quat::from_rotation_x(-bent));
         Sole { foot, toe }
     }
 
     fn lift(&mut self, travel: &Travel, beats: f32, height: f32, stride: bool) {
+        self.roll += std::mem::take(&mut self.rise);
+        self.toe = self.roll.max(0.);
         self.swing = Some(Swing {
             from: self.pad.centre,
             origin: travel.local(self.pad.centre.truncate()),
@@ -186,12 +221,12 @@ impl Foot {
         let swing = self.swing.as_mut().unwrap();
         // Do not stretch the last swing over a complete slow stride as
         // the root brakes. A boot already in the air still needs to land.
-        let beat = pace.rate * dt / swing.beats;
-        swing.progress += if pace.moving {
-            beat
-        } else {
-            beat.max(dt / 0.22)
-        };
+        let mut beat = pace.rate * dt / swing.beats;
+        if !pace.moving {
+            beat = beat.max(dt / 0.22);
+        }
+        let left = 1. - swing.progress;
+        swing.progress += beat;
         swing.stride |= pace.moving;
         // Snap the final fraction of a millisecond. A rounding remainder
         // must not drag a heel forward for another whole contact tick.
@@ -200,6 +235,9 @@ impl Foot {
         } else {
             swing.progress
         };
+        // The boot lands at its own moment within the tick. Looking ahead
+        // by a part of the tick then finds the same place on the ground.
+        let travel = &travel.at((left / beat).min(1.));
         let transfer = ramp(0., 1., t);
         let s = side(self.i);
         // Place the heel in the moving frame, so braking shortens the
@@ -214,7 +252,7 @@ impl Foot {
         let bias = if pace.guard {
             GUARD * (s * (1. - pace.amount * 0.81))
         } else {
-            Vec2::ZERO
+            Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
         let goal = Vec2::new(s * width, lead) + bias;
         let drift = (transfer - t) * (1. - 3.25 * t * (1. - t));
@@ -226,7 +264,7 @@ impl Foot {
             + if pace.guard {
                 GUARD_YAW[self.i] * (1. - pace.amount) * transfer
             } else {
-                0.
+                s * pace.splay[self.i] * transfer
             };
         // Widen around the planted toe before crossing the other leg.
         let base = lane(s, bearing);
@@ -264,7 +302,11 @@ impl Foot {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Travel {
+    /// Where the body was as this tick began, relative to where it is now.
+    from: Vec2,
+    turned: f32,
     centre: Vec2,
     yaw: f32,
     axis: Vec2,
@@ -276,6 +318,17 @@ struct Travel {
 }
 
 impl Travel {
+    /// The body's own frame after a share of the tick.
+    fn at(self, share: f32) -> Self {
+        let left = 1. - share;
+        let yaw = self.yaw - left * self.turned;
+        Self {
+            centre: self.centre + left * self.from,
+            yaw,
+            axis: Vec2::from_angle(yaw),
+            ..self
+        }
+    }
     fn local(&self, p: Vec2) -> Vec2 {
         let d = p - self.centre;
         Vec2::new(self.axis.dot(d), self.axis.perp_dot(d))
@@ -285,9 +338,13 @@ impl Travel {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Pace {
     pub guard: bool,
+    /// How far each foot turns out, right and left.
+    pub splay: [f32; 2],
+    /// How far the right foot rests ahead of the middle and the left behind.
+    pub stagger: f32,
     /// Two beats per stride, one per footfall.
     pub phase: f32,
     pub amount: f32,
@@ -302,11 +359,31 @@ pub(super) struct Pace {
 }
 
 impl Pace {
+    /// Where a foot rests beside the body, and how far it is turned.
+    fn stance(&self, i: usize) -> (Vec2, f32) {
+        let s = side(i);
+        let mut at = Vec2::X * (s * 0.087);
+        if self.guard {
+            return (at + GUARD * s, GUARD_YAW[i]);
+        }
+        at.y += s * self.stagger;
+        // Turn the foot under the ankle, which lies behind the middle.
+        let bearing = s * self.splay[i];
+        let ankle = Vec2::new(0., 0.006);
+        at += ankle - Vec2::from_angle(bearing).rotate(ankle);
+        (at, bearing)
+    }
+
+    /// Both feet are where he means to keep them.
+    pub(super) fn settled(&self, feet: &[Foot; 2]) -> bool {
+        !self.moving && feet.iter().all(|f| f.swing.is_none())
+    }
+
     fn track(
         &mut self,
         feet: &[Foot; 2],
         centre: Vec2,
-        yaw: f32,
+        [yaw, turned]: [f32; 2],
         velocity: Vec2,
         dt: f32,
         ground: &impl Fn(Vec2) -> f32,
@@ -356,6 +433,8 @@ impl Pace {
             (lane - actual).clamp(0., 0.132)
         });
         Travel {
+            from: -velocity * dt,
+            turned,
             centre,
             yaw,
             axis: across,
@@ -366,30 +445,24 @@ impl Pace {
         }
     }
 
+    /// `heading` is the yaw now and how much of it is new in this tick.
     pub(super) fn advance(
         &mut self,
         feet: &mut [Foot; 2],
         centre: Vec2,
-        yaw: f32,
+        heading: [f32; 2],
         velocity: Vec2,
         dt: f32,
         ground: &impl Fn(Vec2) -> f32,
     ) -> Option<usize> {
-        let travel = self.track(feet, centre, yaw, velocity, dt, ground);
+        let yaw = heading[0];
+        let travel = self.track(feet, centre, heading, velocity, dt, ground);
         // On stopping, bring only the more displaced foot home first.
-        let settling = if !self.moving && feet.iter().all(|f| f.swing.is_none()) {
+        let settling = if self.settled(feet) {
             let errors = feet.each_ref().map(|f| {
-                let offset = if self.guard {
-                    Vec2::from_angle(yaw).rotate(GUARD * side(f.i))
-                } else {
-                    Vec2::ZERO
-                };
-                f.pad
-                    .centre
-                    .truncate()
-                    .distance(stance(f.i, centre, yaw) + offset)
-                    + 0.1
-                        * wrap(f.pad.yaw - yaw - if self.guard { GUARD_YAW[f.i] } else { 0. }).abs()
+                let (at, bearing) = self.stance(f.i);
+                let at = centre + Vec2::from_angle(yaw).rotate(at);
+                f.pad.centre.truncate().distance(at) + 0.1 * wrap(f.pad.yaw - yaw - bearing).abs()
             });
             let i = usize::from(errors[1] > errors[0]);
             (errors[i] > 0.027).then_some(i)

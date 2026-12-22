@@ -209,13 +209,18 @@ impl Walk {
         self.steps.last().unwrap().time
     }
 
+    /// The body starts to move here, ahead of the first landing.
+    pub(super) fn departure(&self) -> f32 {
+        self.steps[0].time - 0.635
+    }
+
     pub(super) fn travel(&self, now: f32) -> (Vec3, f32, f32) {
         // Interpolate the centre of support through each pair of planted
         // feet. Zero the first and last tangent for a start and stop.
         let n = self.steps.len();
         let time = |i: usize| {
             if i == 0 {
-                self.steps[0].time - 0.635
+                self.departure()
             } else {
                 self.steps[i - 1].time
             }

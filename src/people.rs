@@ -7,11 +7,14 @@ pub(crate) use digits::grip_bends;
 mod fall;
 pub(crate) use fall::Fall;
 mod gaze;
+mod lids;
+mod life;
 mod locomotion;
 mod skeleton;
 mod stance;
 mod stride;
 pub(crate) use stance::{Sole, Stance};
+mod poise;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
 

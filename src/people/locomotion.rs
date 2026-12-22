@@ -1,15 +1,26 @@
 //! Third-person locomotion consumes the displacement the world allowed.
 //! The controller never pushes its own predictions back into collision.
+//! Every decision falls on a whole tick of a fixed clock. A draw between two
+//! ticks only looks ahead, so the display rate cannot change the gait.
 mod contacts;
-mod posture;
 
 #[cfg(test)]
 mod tests;
 
-use super::{Frame, Rigid, Walk, ramp, skeleton::*, stride::side};
+use super::{
+    Frame, Rigid, Walk,
+    gaze::{self, Look},
+    life::{Drive, Nature, Vital},
+    ramp,
+    skeleton::*,
+    stride::side,
+};
 use contacts::{Foot, Pace};
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
+
+const RATE: f32 = 120.;
+const TICK: f32 = 1. / RATE;
 
 pub(crate) struct Motion {
     pub frame: Frame,
@@ -18,13 +29,27 @@ pub(crate) struct Motion {
 }
 
 pub(crate) struct Locomotion {
+    /// The man at the latest whole tick.
+    body: Body,
+    /// Where he was last drawn, how fast he was going and how much of the
+    /// next tick had passed by then.
+    drawn: Vec3,
+    velocity: Vec2,
+    ahead: f32,
+}
+
+#[derive(Clone)]
+struct Body {
     centre: Vec3,
     yaw: f32,
     bearing: Option<f32>,
     turn: f32,
-    elapsed: f64,
+    /// Whole ticks, and the share of the next one when looking ahead.
+    ticks: u64,
+    part: f32,
     feet: Option<[Foot; 2]>,
     gait: Pace,
+    vital: Vital,
     height: f32,
     rise: f32,
 }
@@ -41,24 +66,31 @@ impl Locomotion {
     /// Ground position under the pelvis, world yaw about Z. Forward is -Y.
     pub(crate) fn new(feet: Vec3, yaw: f32) -> Self {
         Self {
-            centre: feet,
-            yaw,
-            bearing: None,
-            turn: 0.,
-            elapsed: 0.,
-            feet: None,
-            gait: Pace::default(),
-            height: 0.,
-            rise: 0.,
+            body: Body {
+                centre: feet,
+                yaw,
+                bearing: None,
+                turn: 0.,
+                ticks: 0,
+                part: 0.,
+                feet: None,
+                gait: Pace::default(),
+                vital: Vital::default(),
+                height: 0.,
+                rise: 0.,
+            },
+            drawn: feet,
+            velocity: Vec2::ZERO,
+            ahead: 0.,
         }
     }
 
     /// Discard world-space support on a camera cut. The clock must advance
     /// enough for dependent cloth to discard the old motion as well.
     pub(crate) fn reset(&mut self, feet: Vec3, yaw: f32) {
-        let elapsed = self.elapsed;
+        let ticks = self.body.ticks;
         *self = Self::new(feet, yaw);
-        self.elapsed = elapsed + 0.25;
+        self.body.ticks = ticks + 31;
     }
 
     pub(crate) fn step(
@@ -69,67 +101,108 @@ impl Locomotion {
         ground: impl Fn(Vec2) -> f32,
     ) -> Motion {
         let mut landing = None;
-        let span = feet - self.centre;
+        let span = feet - self.drawn;
         let teleport =
             !dt.is_finite() || !(0.0..=0.25).contains(&dt) || span.length() > dt * 6. + 0.25;
         if teleport {
-            self.reset(feet, self.yaw);
+            self.reset(feet, self.body.yaw);
         }
-        if self.feet.is_none() {
+        if self.body.feet.is_none() {
             if dt == 0. {
-                self.centre = feet;
+                self.drawn = feet;
             }
-            self.feet = Some(std::array::from_fn(|i| {
-                Foot::planted(
-                    i,
-                    self.centre.truncate(),
-                    self.yaw,
-                    self.gait.guard,
-                    &ground,
-                )
-            }));
-            self.height = self.centre.z - rig.sole_z;
-            self.balance(rig, 0.);
+            self.body.centre = self.drawn;
+            self.body.stand(rig, &ground);
         }
         if dt > 0. && !teleport {
-            // Keep impact timing and turn response independent of the display rate.
-            let n = ((dt * 120. - 1e-5).ceil() as u32).max(1);
-            let h = dt / n as f32;
-            let velocity = span.truncate() / dt;
-            let start = self.centre;
-            for tick in 1..=n {
-                self.centre = start.lerp(feet, tick as f32 / n as f32);
-                self.elapsed += f64::from(h);
-                self.steer(velocity, h);
-                let contacts = self.feet.as_mut().unwrap();
-                let impact = self.gait.advance(
-                    contacts,
-                    self.centre.truncate(),
-                    self.yaw,
-                    velocity,
-                    h,
-                    &ground,
-                );
+            let from = self.drawn;
+            let start = self.ahead;
+            let reached = start + dt * RATE;
+            // Absorb the rounding of summed intervals. A display locked to a
+            // simple fraction of the clock then stays locked to it.
+            let whole = (reached + 1e-3).floor();
+            for tick in 1..=whole as u32 {
+                let t = (tick as f32 - start) / (reached - start);
+                let centre = from.lerp(feet, t.min(1.));
+                let velocity = (centre - self.body.centre).truncate() * RATE;
                 // Limb 0 lies on -X, the wearer's right when looking along -Y.
-                if let Some(i) = impact {
+                if let Some(i) = self.body.advance(rig, centre, velocity, 1., &ground) {
                     landing = Some(1 - i);
                 }
-                self.balance(rig, h);
             }
+            self.ahead = (reached - whole).max(0.);
+            if self.ahead < 1e-3 {
+                self.ahead = 0.;
+            }
+            self.drawn = feet;
+            self.velocity = span.truncate() / dt;
         }
-        Motion {
-            frame: self.pose(rig),
-            landing,
-        }
+        let frame = if self.ahead > 0. {
+            let mut soon = self.body.clone();
+            soon.advance(rig, self.drawn, self.velocity, self.ahead, &ground);
+            soon.pose(rig)
+        } else {
+            self.body.pose(rig)
+        };
+        Motion { frame, landing }
     }
 
     /// A combat stance turns into the camera bearing and can step sideways
     /// or retreat. Ground contacts still determine when either foot lifts.
     pub(crate) fn face(&mut self, direction: Vec2) {
         if direction.length_squared() > 1e-6 {
-            self.bearing = Some(direction.x.atan2(-direction.y));
-            self.gait.guard = true;
+            self.body.bearing = Some(direction.x.atan2(-direction.y));
+            self.body.gait.guard = true;
         }
+    }
+}
+
+impl Body {
+    /// Take up a stance on both feet.
+    fn stand(&mut self, rig: &Walk, ground: &impl Fn(Vec2) -> f32) {
+        let n = Nature::of(rig);
+        self.gait.splay = [0, 1].map(|i| n.splay(i));
+        self.vital = if self.gait.guard {
+            Vital::default()
+        } else {
+            Vital::standing()
+        };
+        let centre = self.centre.truncate();
+        self.feet = Some([0, 1].map(|i| Foot::planted(i, centre, self.yaw, &self.gait, ground)));
+        self.height = self.centre.z - rig.sole_z;
+        self.balance(rig, 0.);
+    }
+
+    /// Go on by one tick, or by a part of one to look ahead on a copy.
+    fn advance(
+        &mut self,
+        rig: &Walk,
+        centre: Vec3,
+        velocity: Vec2,
+        part: f32,
+        ground: &impl Fn(Vec2) -> f32,
+    ) -> Option<usize> {
+        let dt = part * TICK;
+        if part == 1. {
+            self.ticks += 1;
+        } else {
+            self.part = part;
+        }
+        self.centre = centre;
+        let before = self.yaw;
+        self.steer(velocity, dt);
+        let heading = [self.yaw, wrap(self.yaw - before)];
+        let feet = self.feet.as_mut().unwrap();
+        let g = &mut self.gait;
+        let impact = g.advance(feet, centre.truncate(), heading, velocity, dt, ground);
+        // He starts out in the fitted stance and comes to rest in his own.
+        g.stagger += (Nature::of(rig).stagger() - g.stagger) * gain(dt, 3. * g.amount);
+        let work = g.amount * (0.10 + 0.86 * g.run);
+        let idle = !g.guard && g.settled(feet);
+        // Breathing takes much longer to calm down than to build up.
+        self.vital.advance(work, idle, [13., 38.], dt);
+        self.balance(rig, dt);
+        impact
     }
 
     fn steer(&mut self, velocity: Vec2, dt: f32) {
@@ -140,43 +213,66 @@ impl Locomotion {
         let target = self
             .bearing
             .unwrap_or_else(|| velocity.x.atan2(-velocity.y));
-        let delta = wrap(target - self.yaw);
+        // An about-turn could go either way. He carries on the way he is
+        // already turning, or else goes to his left. Rounding never decides.
+        let way = if self.turn < -0.3 { -0.4 } else { 0.4 };
+        let delta = wrap(target - self.yaw - way) + way;
         let speed = (delta * 14.).clamp(-8.4, 8.4);
         self.turn += (speed - self.turn) * gain(dt, 38.);
         let advance = (self.turn * dt).clamp(-delta.abs(), delta.abs());
         self.yaw = wrap(self.yaw + advance);
     }
 
-    fn pelvis(&self, rig: &Walk) -> (Vec3, Rigid) {
+    fn drive(&self) -> Drive {
         let g = &self.gait;
-        let hip = Vec3::Z * (0.876 + 0.696 * rig.stature);
-        let yaw = (0.094 + 0.023 * g.run) * g.swing;
-        let roll = -0.040 * g.shift;
-        let pelvis = Rigid::about(
-            hip,
-            Quat::from_rotation_z(yaw) * Quat::from_rotation_y(roll),
-        );
+        Drive {
+            time: (self.ticks as f64 + f64::from(self.part)) / f64::from(RATE),
+            beat: PI * g.phase,
+            amount: g.amount,
+            run: g.run,
+            swing: g.swing,
+            shift: g.shift,
+            steering: (self.turn * 0.12).clamp(-1., 1.),
+            vital: self.vital,
+            guard: g.guard,
+        }
+    }
+
+    /// The point the body stands over, between the feet and in motion a
+    /// little towards the one that carries it.
+    fn over(&self) -> Vec3 {
+        let g = &self.gait;
         let sway = (0.030 - 0.014 * g.run) * g.shift;
-        let centre = self.centre + Vec2::from_angle(self.yaw).extend(0.) * sway;
-        (centre, pelvis)
+        self.centre + Vec2::from_angle(self.yaw).extend(0.) * sway
     }
 
     fn balance(&mut self, rig: &Walk, dt: f32) {
-        let (centre, pelvis) = self.pelvis(rig);
+        let centre = self.over();
+        let pelvis = rig.hips(&self.drive());
         let g = &self.gait;
         let angle = PI * g.phase;
         let walk = -0.010 - 0.046 * (angle + 0.04).cos().powi(2);
-        let run = -0.022 - 0.062 * (angle + 1.09).sin().powi(2);
+        let run = -0.022 - 0.062 * (angle + 1.24).sin().powi(2);
         let standing = centre.z - rig.sole_z;
-        let flex = if g.guard { (1. - g.amount) * 0.061 } else { 0. };
+        // On guard the knees stay bent, less so on the move.
+        let flex = if g.guard {
+            0.061 - 0.034 * g.amount
+        } else {
+            0.
+        };
         let target = standing - flex + g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
         let inverse = Quat::from_rotation_z(-self.yaw);
         let mut limit = standing + 0.10;
-        for (i, foot) in self.feet.as_ref().unwrap().iter().enumerate() {
-            let sole = foot.local(centre, inverse, rig.sole_z);
+        for (i, foot) in self.feet.as_mut().unwrap().iter_mut().enumerate() {
             let leg = Leg::new(side(i), rig.stature);
-            limit = limit.min(centre.z + leg.limit(pelvis, sole.foot));
+            let reach = |foot: &Foot| {
+                centre.z + leg.limit(pelvis, foot.local(centre, inverse, rig.sole_z).foot)
+            };
+            let short = target.max(self.height) + 0.009 * self.gait.amount - reach(foot);
+            foot.relieve(short, centre, inverse, self.gait.run, dt);
+            limit = limit.min(reach(foot) + foot.slack());
         }
+        let g = &self.gait;
         // A damped centre of mass can follow terrain without following every
         // little rut. Never ask either leg to extend past its two-link reach.
         let cap = limit - 0.006 * g.amount;
@@ -196,12 +292,20 @@ impl Locomotion {
                 self.rise = self.rise.min(0.);
             }
         }
+        let root = centre.truncate().extend(self.height);
+        for (i, foot) in self.feet.as_mut().unwrap().iter_mut().enumerate() {
+            let leg = Leg::new(side(i), rig.stature);
+            let short = leg.shortfall(pelvis, foot.local(root, inverse, rig.sole_z).foot);
+            foot.hold_back(inverse.conjugate() * short);
+        }
     }
 
     fn pose(&self, rig: &Walk) -> Frame {
-        let (mut root, pelvis) = self.pelvis(rig);
+        let drive = self.drive();
+        let mut root = self.over();
         root.z = self.height;
         let facing = Quat::from_rotation_z(self.yaw);
+        let pelvis = rig.hips(&drive);
         let mut joints = [Rigid::ID; JOINTS];
         joints[PELVIS] = pelvis;
         for (i, foot) in self.feet.as_ref().unwrap().iter().enumerate() {
@@ -211,13 +315,24 @@ impl Locomotion {
             leg[TOE] = sole.toe;
             Leg::new(side(i), rig.stature).solve(pelvis, leg);
         }
-        let time = self.elapsed as f32;
-        self.upper_body(rig, &mut joints, time);
+        rig.embody(&mut joints, &drive, &self.look(rig, &drive));
         Frame {
-            time,
+            time: drive.time as f32,
             root,
             facing: Some(facing),
             joints,
+        }
+    }
+
+    /// Eyes and head go into a turn ahead of the feet. At rest his attention
+    /// is free to wander.
+    fn look(&self, rig: &Walk, d: &Drive) -> Look {
+        let look = gaze::glance(Nature::of(rig), d.time, d.leisure());
+        let ahead = d.steering;
+        Look {
+            eyes: look.eyes + Vec2::new(0.46 * ahead, 0.032 + 0.036 * d.amount),
+            head: look.head + Vec2::new(0.36 * ahead, 0.018),
+            ..look
         }
     }
 }

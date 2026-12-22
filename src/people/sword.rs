@@ -1,6 +1,6 @@
 //! Single-handed weapon constraint. The gesture supplies an intention in
 //! chest space. The solver returns the hilt actually reached by the palm.
-use super::{Frame, Rigid, Walk, digits, skeleton::*};
+use super::{Frame, Rigid, Walk, digits, poise::Poise, skeleton::*};
 use glam::{Mat4, Quat, Vec3};
 
 #[derive(Clone, Copy, Debug)]
@@ -60,6 +60,7 @@ pub(crate) struct WeaponArm {
     motor: [f32; 7],
     angle: [f32; 7],
     trunk: Option<Guard>,
+    pub poise: Poise,
 }
 
 #[derive(Clone, Copy)]
@@ -284,6 +285,8 @@ impl Walk {
         dt: f32,
         closure: [f32; 5],
     ) -> ArmCommand {
+        let mood = state.poise.feel(self, frame.time, target.brace, dt);
+        let target = mood.unsettle(target);
         let j = &mut frame.joints;
         let h = self.stature;
         let pitch = Quat::from_rotation_x;
@@ -306,38 +309,19 @@ impl Walk {
         let high = low.then(spine(1.17 + 0.79 * h, 0.51));
         j[WAIST] = low.then(j[WAIST]);
         j[CHEST] = high.then(j[CHEST]);
-        let neck = high.then(Rigid::about(
-            j[NECK].point(Vec3::Z * (1.443 + 0.956 * h)),
-            pitch(-0.50 * lean) * roll(-0.55 * bank) * yaw(-0.59 * turn),
-        ));
-        j[NECK] = neck.then(j[NECK]);
-        let head = neck.then(Rigid::about(
-            j[HEAD].point(Vec3::Z * (1.524 + h)),
-            yaw(-0.22 * turn) * pitch(-0.28 * lean),
-        ));
-        for id in [HEAD, EYE, EYE + 1] {
-            j[id] = head.then(j[id]);
-        }
-
-        // Keep the empty hand clear of the path of the weapon.
+        // The head stays on the other man, and the empty hand clear of the
+        // path of the weapon.
+        self.inhale(j, mood.air);
+        self.heed(frame, &mut state.poise, &mood, dt);
+        let j = &mut frame.joints;
+        self.free_arm(j, &mut state.poise, &mood, turn, dt);
         let brace = trunk.brace.clamp(0., 1.);
-        self.pose_arm(
-            j,
-            1,
-            Arm {
-                collar: yaw(0.075),
-                upper: roll(-0.18 - self.spread - 0.14 * brace) * pitch(0.14 + 0.22 * brace),
-                elbow: yaw(-0.41) * pitch(-1.12 - 0.25 * brace),
-                wrist: pitch(-0.10),
-                lag: brace,
-            },
-            frame.time,
-        );
         let k = limb(0);
         let clavicle = Vec3::Z * (1.362 + 0.92 * h);
         j[k + CLAVICLE] = j[CHEST].child(
             clavicle,
-            yaw(0.11 * brace) * roll(0.22 * (trunk.grip.z - 1.21).clamp(-0.35, 0.52)),
+            yaw(0.11 * brace)
+                * roll(0.22 * (trunk.grip.z - 1.21).clamp(-0.35, 0.52) + mood.shoulder()),
         );
         let chain = Chain {
             shoulder: self.shoulder(0),

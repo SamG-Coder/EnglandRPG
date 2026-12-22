@@ -1,7 +1,12 @@
 //! A small axial chain, paired arms, and analytic two-link leg solves.
 //! All poses transform from the same relaxed bind, including the feet.
 //! Local forward is -Y. Move the root instance outside of skinning.
-use super::{Rigid, Walk, stride::side};
+use super::{
+    Rigid, Walk, gaze,
+    life::{Drive, Vital},
+    ramp,
+    stride::side,
+};
 use glam::{Mat4, Quat, Vec3};
 
 pub(super) const PELVIS: usize = 0;
@@ -24,7 +29,11 @@ pub(super) const fn finger(hand: usize, digit: usize) -> usize {
     limb(2) + (hand * 5 + digit) * 3
 }
 pub(super) const EYE: usize = finger(2, 0);
-pub(crate) const JOINTS: usize = EYE + 2;
+/// Upper then lower lid of each eye. They turn about the eye's own centre.
+pub(super) const LID: usize = EYE + 2;
+/// Front of the lower ribs and the belly. It rides on the chest.
+pub(super) const BREATH: usize = LID + 4;
+pub(crate) const JOINTS: usize = BREATH + 1;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Frame {
@@ -106,6 +115,13 @@ impl Leg {
             .sqrt()
     }
 
+    /// The move that would bring an ankle back within reach of the hip.
+    pub(super) fn shortfall(&self, pelvis: Rigid, foot: Rigid) -> Vec3 {
+        let d = pelvis.point(self.hip) - foot.point(self.ankle);
+        let len = d.length();
+        d * ((len - (self.a + self.b - 0.00068)).max(0.) / len)
+    }
+
     pub(super) fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
         let hip = pelvis.point(self.hip);
         let ankle = leg[FOOT].point(self.ankle);
@@ -113,7 +129,10 @@ impl Leg {
         let len = hip.distance(ankle);
         let along = (len * len + self.a * self.a - self.b * self.b) / (2. * len);
         let lateral = (self.a * self.a - along * along).max(0.).sqrt();
-        let forward = pelvis.rotation * Vec3::new(0.062 * self.hip.x.signum(), -1., 0.);
+        // The knee opens half way between the hips and the toes.
+        let bearing = Vec3::new(0.062 * self.hip.x.signum(), -1., 0.);
+        let across = leg[FOOT].rotation * Vec3::X;
+        let forward = (pelvis.rotation + Quat::from_rotation_z(across.y.atan2(across.x))) * bearing;
         let knee = hip + along * axis + lateral * forward.reject_from_normalized(axis).normalize();
         leg[THIGH] = bone(self.hip, self.knee, hip, knee);
         leg[SHIN] = bone(self.knee, self.ankle, knee, ankle);
@@ -180,8 +199,7 @@ impl Height {
 
 struct Support {
     root: Vec3,
-    phase: f32,
-    amount: f32,
+    drive: Drive,
     pelvis: Rigid,
     legs: [Leg; 2],
     contacts: [super::stride::Sole; 2],
@@ -194,7 +212,8 @@ pub(super) struct Arm {
     pub upper: Quat,
     pub elbow: Quat,
     pub wrist: Quat,
-    pub lag: f32,
+    /// Share of the relaxed bend, little finger to thumb.
+    pub curl: [f32; 5],
 }
 
 impl Walk {
@@ -212,7 +231,7 @@ impl Walk {
         )
     }
 
-    pub(super) fn pose_arm(&self, j: &mut [Rigid; JOINTS], i: usize, arm: Arm, time: f32) {
+    pub(super) fn pose_arm(&self, j: &mut [Rigid; JOINTS], i: usize, arm: Arm) {
         let h = self.stature;
         let s = side(i);
         let k = limb(i);
@@ -223,7 +242,7 @@ impl Walk {
         j[k + ARM] = j[k + CLAVICLE].child(self.shoulder(i), arm.upper);
         j[k + FOREARM] = j[k + ARM].child(elbow, arm.elbow);
         j[k + HAND] = j[k + FOREARM].child(wrist, arm.wrist);
-        super::digits::pose(j, i, h, arm.lag, time);
+        super::digits::close(j, i, h, arm.curl);
         if self.spread > 0. {
             let bind = self.arm_bind(i);
             for joint in &mut j[k + ARM..=k + HAND] {
@@ -238,12 +257,18 @@ impl Walk {
     fn support_frame(&self, time: f32) -> Support {
         let h = self.stature;
         let (mut root, phase, amount) = self.travel(time);
-        let swing = -phase.cos() * amount;
-        let shift = phase.sin() * amount;
-        let pelvis = Rigid::about(
-            Vec3::Z * (0.876 + 0.696 * h),
-            Quat::from_rotation_z(0.085 * swing) * Quat::from_rotation_y(-0.039 * shift),
-        );
+        let drive = Drive {
+            time: f64::from(time),
+            beat: phase,
+            amount,
+            run: 0.,
+            swing: -phase.cos() * amount,
+            shift: phase.sin() * amount,
+            steering: 0.,
+            vital: Vital::recorded(f64::from(time), self.at_ease(time)),
+            guard: false,
+        };
+        let pelvis = self.hips(&drive);
 
         let legs = [Leg::new(-1., h), Leg::new(1., h)];
         let contacts = [self.contact(0, time), self.contact(1, time)];
@@ -256,32 +281,33 @@ impl Walk {
         root.z += drop;
         Support {
             root,
-            phase,
-            amount,
+            drive,
             pelvis,
             legs,
             contacts,
         }
     }
 
+    /// He stands easy until the first step is due and again after the last.
+    fn at_ease(&self, now: f32) -> f32 {
+        let (start, end) = (self.departure(), self.end());
+        (1. - ramp(start - 0.36, start + 0.08, now)).max(ramp(end + 0.2, end + 1.9, now))
+    }
+
     pub fn sample(&self, time: f32) -> Frame {
         let Support {
             mut root,
-            phase,
-            amount,
+            drive,
             pelvis,
             legs,
             contacts,
         } = self.support_frame(time);
         let path = self.support.get_or_init(|| Height::build(self));
-        root.z = root.z.min(path.at(time));
-        let h = self.stature;
-        let swing = -phase.cos() * amount;
-        let shift = phase.sin() * amount;
-        let axial = |z: f32| Vec3::new(0., 0., z);
-        let pitch = Quat::from_rotation_x;
-        let roll = Quat::from_rotation_y;
-        let yaw = Quat::from_rotation_z;
+        // Both feet are down for good after the last step. The hips then
+        // decide the height on their own.
+        let done = ramp(self.end() + 0.12, self.end() + 0.45, time);
+        let height = root.z.min(path.at(time));
+        root.z = height + (root.z - height) * done;
         let mut j = [Rigid::ID; JOINTS];
         j[PELVIS] = pelvis;
         for (i, (leg, c)) in legs.iter().zip(contacts).enumerate() {
@@ -293,34 +319,8 @@ impl Walk {
             leg.solve(pelvis, chain);
         }
 
-        let breath = 0.008 * (1.45 * time).sin();
-        j[WAIST] = j[PELVIS].child(
-            axial(0.965 + 0.69 * h),
-            yaw(-0.059 * swing) * roll(0.052 * shift) * pitch(0.034 * amount),
-        );
-        j[CHEST] = j[WAIST].child(
-            axial(1.175 + 0.79 * h),
-            yaw(-0.082 * swing) * roll(-0.010 * shift) * pitch(breath),
-        );
-        j[NECK] = j[CHEST].child(
-            axial(1.443 + 0.956 * h),
-            yaw(0.033 * swing) * pitch(-0.024 * amount - breath),
-        );
-        j[HEAD] = j[NECK].child(axial(1.524 + h), yaw(0.021 * swing) * roll(-0.003 * shift));
-        super::gaze::aim(self, &mut j, root, time, amount);
-        for i in 0..2 {
-            let s = side(i);
-            let cycle = s * (phase - 0.16).cos() * amount;
-            let arm = Arm {
-                collar: yaw(-0.018 * swing),
-                upper: pitch(0.263 * cycle + 0.061 * amount)
-                    * roll(-s * (0.024 + self.spread + 0.025 * amount)),
-                elbow: pitch(0.114 * cycle - 0.175 * amount),
-                wrist: pitch(-0.082 * cycle + 0.047 * s * shift) * yaw(0.034 * s * amount),
-                lag: s * (phase - 0.51).cos() * amount,
-            };
-            self.pose_arm(&mut j, i, arm, time);
-        }
+        let look = gaze::follow(self, time, drive.amount, drive.leisure());
+        self.embody(&mut j, &drive, &look);
         Frame {
             time,
             root,
