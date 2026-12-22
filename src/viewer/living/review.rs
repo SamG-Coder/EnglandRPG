@@ -120,6 +120,7 @@ fn key(letter: char) -> Result<K> {
         'X' => K::KeyX,
         'Z' => K::KeyZ,
         '^' => K::ShiftLeft,
+        '⎋' => K::Escape,
         '↑' => K::ArrowUp,
         '↓' => K::ArrowDown,
         '←' => K::ArrowLeft,
@@ -240,7 +241,9 @@ impl Live {
             }
             Step::Press(letter) => {
                 let key = key(*letter)?;
-                if self.pause.open() {
+                if key == K::Escape {
+                    self.menu_back();
+                } else if self.pause.open() {
                     self.menu_key(key, false, o);
                 } else {
                     self.press(key, o);
@@ -377,7 +380,7 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^↑↓←→".chars() {
+    for letter in "WASDEILQTXZ^⎋↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());
