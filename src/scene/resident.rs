@@ -3,7 +3,7 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Region, Walk, cloth, lids::Lids};
+use crate::people::{Actor, Piece, Region, Walk, Wear, cloth, lids::Lids};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -49,6 +49,10 @@ struct Item {
     asset: String,
     vertices: usize,
     triangles: usize,
+    /// Of several items in one slot he wears one at a time. The others are
+    /// his as well, and he can put them on.
+    #[serde(default = "worn")]
+    worn: bool,
     #[serde(default)]
     surface: bool,
     swatch: Option<String>,
@@ -57,12 +61,19 @@ struct Item {
     fabric: Option<cloth::Fabric>,
 }
 
+fn worn() -> bool {
+    true
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Section {
     layer: Layer,
     triangles: usize,
     binding: Option<Region>,
+    /// The items that hide it (coverage.rs).
+    #[serde(skip)]
+    under: u32,
 }
 
 /// Read one swatch after the maps in use and return where it starts. Two
@@ -131,7 +142,8 @@ pub(super) struct Outfit {
     rotation: Quat,
     motion: Option<Walk>,
     items: Vec<Asset>,
-    hidden: Vec<bool>,
+    hidden: Vec<u32>,
+    change: bool,
     maps: Vec<(File, usize)>,
 }
 
@@ -142,8 +154,27 @@ fn identifier(value: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// He owns each item once and wears no more than one in each slot.
+fn check_names(items: &[Item]) -> Result<()> {
+    let (mut names, mut worn) = (BTreeSet::new(), BTreeSet::new());
+    for item in items {
+        ensure!(
+            identifier(&item.slot)
+                && identifier(&item.asset)
+                && names.insert(&item.asset)
+                && (item.slot != "body" || item.worn)
+                && (!item.worn || worn.insert(item.slot.as_str())),
+            "invalid or duplicate resident item"
+        );
+    }
+    ensure!(worn.contains("body"), "missing protected body");
+    Ok(())
+}
+
 impl Outfit {
-    pub(super) fn open(path: &Path, capacity: &mut Capacity) -> Result<Self> {
+    /// Whoever can `change` brings everything that he owns and all of his
+    /// hair. Nobody else brings more than what shows.
+    pub(super) fn open(path: &Path, change: bool, capacity: &mut Capacity) -> Result<Self> {
         let file = File::open(path).context("opening resident manifest")?;
         ensure!(
             file.metadata()?.len() <= 65536,
@@ -159,22 +190,17 @@ impl Outfit {
                 && (1..=32).contains(&m.items.len()),
             "invalid resident manifest"
         );
+        check_names(&m.items)?;
         if let Some(walk) = &m.motion {
             walk.validate()?;
         }
+        let change = change && m.motion.is_some();
         let mut items = Vec::with_capacity(m.items.len());
         let mut maps = Vec::new();
         let mut atlas = BTreeMap::new();
-        let mut slots = BTreeSet::new();
         let mut fabric_budget = cloth::Budget::default();
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
-        for item in m.items {
-            ensure!(
-                identifier(&item.slot)
-                    && identifier(&item.asset)
-                    && slots.insert(item.slot.clone()),
-                "invalid or duplicate resident item"
-            );
+        for item in m.items.into_iter().filter(|item| item.worn || change) {
             ensure!(
                 (3..=VERTICES - vertices).contains(&item.vertices)
                     && (1..=TRIANGLES - triangles).contains(&item.triangles),
@@ -239,15 +265,15 @@ impl Outfit {
                 surface,
             });
         }
-        ensure!(slots.contains("body"), "missing protected body");
         capacity.vertices += vertices;
         capacity.indices += 3 * triangles;
         Ok(Self {
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
-            hidden: coverage::read(root, &items)?,
+            hidden: coverage::read(root, items.iter().map(|a| &a.item))?,
             items,
+            change,
             maps,
         })
     }
@@ -255,6 +281,7 @@ impl Outfit {
     /// The `manner` sets him apart from others who are just as tall.
     pub(super) fn append(self, scene: &mut Scene, manner: u32) -> Result<()> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
+        let items = self.items.iter().enumerate();
         let mut actor = self.motion.map(|mut walk| {
             walk.manner = manner;
             Actor {
@@ -262,19 +289,24 @@ impl Outfit {
                 pieces: vec![],
                 rotation: self.rotation,
                 spare: None,
+                items: items.clone().map(|(_, a)| a.item.asset.clone()).collect(),
+                dress: (items.filter(|(_, a)| a.item.worn))
+                    .map(|(bit, _)| 1 << bit)
+                    .sum(),
+                strands: vec![],
             }
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
         for (file, words) in self.maps {
             addresses.push(map_address(place(&mut scene.maps, words, file)?)?);
         }
-        for Asset {
-            mut item,
-            mut mesh,
-            mut cloth,
-            surface,
-        } in self.items
-        {
+        for (bit, asset) in self.items.into_iter().enumerate() {
+            let Asset {
+                mut item,
+                mut mesh,
+                mut cloth,
+                surface,
+            } = asset;
             let base = surface.map(|index| addresses[index]);
             let start = scene.vertices.len();
             let first = scene.indices.len();
@@ -310,7 +342,11 @@ impl Outfit {
                 }
             }
             if item.slot == "body" && !self.hidden.is_empty() {
-                coverage::compact(&mut item, &self.hidden, vertices, indices)?;
+                let strands =
+                    coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?;
+                if let Some(a) = &mut actor {
+                    a.strands = strands;
+                }
                 scene.vertices.truncate(start + item.vertices);
                 scene.indices.truncate(first + 3 * item.triangles);
             }
@@ -336,6 +372,10 @@ impl Outfit {
                     None => section.layer,
                 });
                 if let Some(a) = &mut actor {
+                    part.wear = Wear {
+                        item: 1 << bit,
+                        under: section.under,
+                    };
                     // The exporter orders independent material islands. A shared
                     // vertex must never be driven by two different joints.
                     let ids = &scene.indices[at * 3..(at + section.triangles) * 3];
@@ -369,6 +409,7 @@ impl Outfit {
                         );
                         a.pieces.push(Piece {
                             cloth: cloth.take(),
+                            wear: part.wear,
                             range,
                             region: section.binding.unwrap_or(if section.layer == Layer::Cloth {
                                 Region::Lower
@@ -397,12 +438,53 @@ impl Outfit {
     }
 }
 
+/// Where he keeps his hairs if he cannot change, without a scene.
+#[cfg(test)]
+pub(crate) fn strands(manifest: &Path) -> Result<Vec<crate::people::Stretch>> {
+    let m: Manifest = serde_json::from_reader(File::open(manifest)?)?;
+    let folder = manifest.parent().context("resident directory")?;
+    let worn = m.items.iter().filter(|item| item.worn);
+    Ok(coverage::left(&coverage::read(folder, worn)?))
+}
+
 #[test]
 fn only_simple_item_names_resolve_under_the_manifest() {
     assert!(identifier("worker-01"));
     for name in ["", "../wood", "a/b", "a\\b", "a:b", "con.", "A"] {
         assert!(!identifier(name));
     }
+}
+
+#[test]
+fn he_can_own_several_items_for_a_slot_and_wears_one() {
+    let check = |items: &[(&str, &str, &str)]| {
+        let items: Vec<Item> = (items.iter())
+            .map(|(slot, asset, more)| {
+                let text = format!(
+                    r#"{{"slot":"{slot}","asset":"{asset}","vertices":3,"triangles":1,{more}
+                    "sections":[{{"layer":"cloth","triangles":1}}]}}"#
+                );
+                serde_json::from_str(&text).unwrap()
+            })
+            .collect();
+        check_names(&items).is_ok()
+    };
+    let (on, off) = (r#""worn":true,"#, r#""worn":false,"#);
+    let body = ("body", "william", "");
+    // Whoever says nothing wears it, as in older files.
+    assert!(check(&[body, ("shirt", "linen", ""), ("cote", "blue", on)]));
+    assert!(check(&[
+        body,
+        ("cote", "blue", off),
+        ("cote", "grey", ""),
+        ("cote", "red", off)
+    ]));
+    assert!(check(&[body, ("cote", "blue", off), ("cote", "grey", off)]));
+    assert!(!check(&[body, ("cote", "blue", ""), ("cote", "grey", "")]));
+    assert!(!check(&[body, ("cote", "blue", ""), ("cote", "blue", off)]));
+    assert!(!check(&[body, ("body", "nicholas", off)]));
+    assert!(!check(&[("body", "william", off)]));
+    assert!(!check(&[("shirt", "linen", "")]));
 }
 
 #[test]

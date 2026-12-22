@@ -20,13 +20,14 @@ use anyhow::{Context, Result, ensure};
 use money::Purse;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
 };
 
 const VERSION: u32 = 1;
-/// The morning on which it begins, and what is in his purse.
+/// The morning on which it begins, and what is in his purse and his pack.
 const START: (Date, f64) = (
     Date {
         year: 1368,
@@ -35,6 +36,7 @@ const START: (Date, f64) = (
     },
     5.,
 );
+const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
@@ -49,6 +51,9 @@ pub struct Parish {
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
+    /// What the others have taken off for now, by who they are.
+    #[serde(default)]
+    pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
 }
 
 impl Parish {
@@ -56,6 +61,7 @@ impl Parish {
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
+            pack: PACK.map(Thing::new).into(),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {
@@ -68,6 +74,7 @@ impl Parish {
             now: Moment::at(START.0, START.1),
             man,
             folk: Folk::new(),
+            taken_off: BTreeMap::new(),
         }
     }
 
@@ -96,6 +103,7 @@ impl Parish {
                 })
                 && (man.worn.iter())
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
+                && !(self.taken_off.values()).any(|off| off.contains(&Slot::Braies))
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))

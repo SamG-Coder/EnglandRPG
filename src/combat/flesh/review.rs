@@ -9,7 +9,7 @@ use glam::Vec3;
 use serde::Deserialize;
 
 /// All places and directions are in the bind pose, in metres.
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "lowercase")]
 pub(crate) enum Event {
     Open {

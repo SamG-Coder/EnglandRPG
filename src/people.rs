@@ -1,5 +1,7 @@
 //! Local, metre-scale joint poses shared by the interactive and replay paths.
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
+mod aloft;
+pub(crate) use aloft::Aloft;
 mod binding;
 mod carry;
 pub(crate) use carry::Hold;
@@ -118,10 +120,37 @@ fn ramp(a: f32, b: f32, t: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 
+/// When a part of somebody shows. Each of his fitted items has one bit, in
+/// the order of his manifest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Wear {
+    /// The item that it belongs to.
+    pub item: u32,
+    /// The items that lie over it and hide it.
+    pub under: u32,
+}
+
+impl Wear {
+    /// Whether it shows on a man who wears these items.
+    pub(crate) fn shows(self, dress: u32) -> bool {
+        dress & self.item == self.item && dress & self.under == 0
+    }
+}
+
+/// Vertices of a body that its file and the scene both keep side by side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Stretch {
+    /// The first one in the file, and in the scene from where the body starts.
+    pub from: u32,
+    pub to: u32,
+    pub count: u32,
+}
+
 /// A source vertex must have exactly one deformation owner. Ranges refer
 /// to the immutable global mesh, before the storage-buffer prefix split.
 pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
+    pub wear: Wear,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
     /// Points that move with the eyelids.
@@ -133,6 +162,11 @@ pub(crate) struct Actor {
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
     pub spare: Option<Spare>,
+    /// His fitted items by name, and which of them he wears at the start.
+    pub items: Vec<String>,
+    pub dress: u32,
+    /// Where the loader has put the hairs of his body.
+    pub strands: Vec<Stretch>,
 }
 
 /// Room in the shared buffers for the surfaces that a wound adds.

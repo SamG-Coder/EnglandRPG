@@ -53,7 +53,7 @@ vec3 displayRadiance(uint i, uvec2 xy) {
         uint tag=objectNumber(hitInfo[i].z);
         if(tag!=0u) {
             uint kind=thermalKind(objects[tag-1u].flags);
-            if(kind!=0u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind);
+            if(kind!=0u)display+=emberHeat(frame.eye.xyz+guide[i].w*d,kind,int(tag)-1);
         }
         vec4 flame=fireSight(frame.eye.xyz,d,guide[i].w>0.?guide[i].w:10000.);
         display=display*flame.a+flame.rgb;

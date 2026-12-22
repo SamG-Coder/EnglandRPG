@@ -86,32 +86,50 @@ impl Garment {
     fn tick(&mut self, frame: &Frame, reset: bool, air: Air, out: &mut [Correction]) {
         match self {
             Self::Close(g) => g.integrate(frame, reset, air, Some(out)),
-            Self::Hung(g) => g.integrate(frame, 1, reset, air, None, Some(out)),
+            Self::Hung(g) => {
+                let steps = if reset { hung::SETTLE } else { 1 };
+                g.integrate(frame, steps, reset, air, None, Some(out));
+            }
         }
     }
 }
 
+/// Whether a garment is on him. One that has just gone on starts from rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Worn {
+    Off,
+    Fresh,
+    On,
+}
+
 /// Different pieces share the pose and reserved clearances, never
-/// particles. Preserve projection order within each sewn piece.
+/// particles. Preserve projection order within each sewn piece. Nothing is
+/// done for whatever is off. The others learn whether they are fresh.
 fn solve_panels(
     garments: &mut [Garment],
+    worn: &mut [Worn],
     out: &mut [Correction],
-    solve: &(impl Fn(&mut Garment, &mut [Correction]) + Sync),
+    solve: &(impl Fn(&mut Garment, bool, &mut [Correction]) + Sync),
 ) {
     if garments.len() <= 1 || out.len() < 1500 {
         let mut dest = out;
-        for garment in garments {
+        for (garment, worn) in garments.iter_mut().zip(worn) {
             let (piece, tail) = dest.split_at_mut(garment.len());
-            solve(garment, piece);
+            if *worn != Worn::Off {
+                solve(garment, *worn == Worn::Fresh, piece);
+                *worn = Worn::On;
+            }
             dest = tail;
         }
         return;
     }
-    let (a, b) = garments.split_at_mut(garments.len() / 2);
+    let half = garments.len() / 2;
+    let (a, b) = garments.split_at_mut(half);
+    let (inner, outer) = worn.split_at_mut(half);
     let (left, right) = out.split_at_mut(a.iter().map(Garment::len).sum());
     rayon_core::join(
-        || solve_panels(a, left, solve),
-        || solve_panels(b, right, solve),
+        || solve_panels(a, inner, left, solve),
+        || solve_panels(b, outer, right, solve),
     );
 }
 
@@ -124,6 +142,10 @@ pub(crate) struct Simulation {
     walk: Arc<Walk>,
     local_drift: Vec3,
     garments: Vec<Garment>,
+    worn: Vec<Worn>,
+    /// The garment whose nodes move each piece of clothing. A cote moves
+    /// with the shirt, which has to go on even while nobody sees it.
+    carriers: Vec<usize>,
     order: Order,
     ground: Option<Terrain>,
     tick: Option<u32>,
@@ -142,6 +164,8 @@ impl Simulation {
             // back into actor space. The dry control has no rain drift.
             local_drift: rotation.conjugate() * Vec3::new(1., 0.33, 0.),
             garments: vec![],
+            worn: vec![],
+            carriers: vec![],
             order: Order::default(),
             ground: None,
             tick: None,
@@ -171,8 +195,13 @@ impl Simulation {
             uv: a.uv,
         }));
         if p.rides {
+            let hung = |g: &Garment| matches!(g, Garment::Hung(_));
+            let under = self.garments.iter().rposition(hung);
+            self.carriers.push(under.expect("something hangs below it"));
             return;
         }
+        self.carriers.push(self.garments.len());
+        self.worn.push(Worn::Fresh);
         if let Some(hang) = &p.hang {
             // It keeps clear of the inner layers by itself.
             let cloth = Box::new(hung::Hung::new(p, hang, &self.walk));
@@ -196,6 +225,23 @@ impl Simulation {
 
     pub fn len(&self) -> usize {
         self.next.len()
+    }
+
+    /// Which of the pieces he wears from now on, in the order in which they
+    /// were added.
+    pub fn wear(&mut self, pieces: impl Iterator<Item = bool>) {
+        let mut needed = vec![false; self.garments.len()];
+        for (&garment, on) in self.carriers.iter().zip(pieces) {
+            needed[garment] |= on;
+        }
+        for (worn, needed) in self.worn.iter_mut().zip(needed) {
+            if !needed {
+                *worn = Worn::Off;
+            } else if *worn == Worn::Off {
+                *worn = Worn::Fresh;
+            }
+        }
+        self.tick = None;
     }
 
     /// The weave as it was last drawn in a live pose.
@@ -226,9 +272,10 @@ impl Simulation {
     fn solve(&mut self, tick: u32, reset: bool, air: Air) {
         let f = self.walk.sample(tick as f32 * STEP);
         std::mem::swap(&mut self.next, &mut self.last);
-        solve_panels(&mut self.garments, &mut self.next, &|g, out| {
-            g.tick(&f, reset, air, out);
-        });
+        let solve = |g: &mut Garment, fresh: bool, out: &mut [Correction]| {
+            g.tick(&f, reset || fresh, air, out);
+        };
+        solve_panels(&mut self.garments, &mut self.worn, &mut self.next, &solve);
         self.tick = Some(tick);
     }
 
