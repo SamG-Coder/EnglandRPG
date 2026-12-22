@@ -140,8 +140,9 @@ fn time(now: Moment) -> String {
 }
 
 impl Log {
-    fn note(&mut self, stage: &mut Stage, dt: f32, leap: bool) {
+    fn note(&mut self, stage: &mut Stage, dt: f32) {
         let now = stage.living.parish.now;
+        let leap = stage.village().fresh < FRESH;
         let men = stage.frames.len();
         let places: Vec<Vec2> = (0..men).map(|i| stage.at(i)).collect();
         self.was.resize_with(men, Default::default);
@@ -317,7 +318,7 @@ fn week() -> (Stage, Log, serde_json::Value) {
         let quiet = pictures > 0 && !crowded(now) && stage.quiet();
         stage.haste = if quiet { 300. } else { 1. };
         stage.timed(DT, &mut log);
-        log.note(&mut stage, DT, pictures == 0);
+        log.note(&mut stage, DT);
         pictures += 1;
         if day == 5 && pictures.is_multiple_of(45) {
             for (who, it) in &stage.living.parish.folk {
@@ -453,9 +454,8 @@ fn a_day_is_the_same_at_any_rate() {
             if stage.living.parish.now > on(5, 5.1) && stage.quiet() {
                 stage.haste = 300.;
             }
-            let first = log.took.is_empty();
             stage.timed(1. / hz, &mut log);
-            log.note(&mut stage, 1. / hz, first);
+            log.note(&mut stage, 1. / hz);
             if (hour * 2.).floor() < (stage.living.parish.now.hour() * 2.).floor() {
                 seen.push(stage.living.parish.folk.clone());
             }
