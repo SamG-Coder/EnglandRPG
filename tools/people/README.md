@@ -4,12 +4,12 @@ The first adult is an illustrative fitting for [gate 5](../../docs/production/pl
 
 ## Prepare a local fitting
 
-Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `0a90a45`. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
+Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `170111d`, which adds `--natural-groom` to the draft. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
 
 In the HumanGenProc checkout, after staging the verified public site, run
 
 ```powershell
-cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 1 .local/english-01.hge --short-cover
+cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 1 .local/english-01.hge --short-cover --natural-groom
 ```
 
 From the EnglandRPG root, adjusting the sibling path as needed, run
@@ -18,6 +18,8 @@ From the EnglandRPG root, adjusting the sibling path as needed, run
 python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/first
 ./tools/people/review.ps1 out/people/first/resident.json
 ```
+
+`--natural-groom` gives scalp hair, beard, brows and lashes loose borders and single tapered hairs for close views. [Hair](../../docs/engineering/hair.md) explains how the engine lights them. A pack exported without the flag still loads and keeps the earlier groom.
 
 Choose a fresh output directory per fitting. Pass `-Side Left`, `-Side Right` or `-Side Back` to the viewer to start in profile or behind him. The default is the front. Use `-Neural` only with the optional local neural rendering runtime. Super Resolution uses DLSS Quality. Skin, hair, eyes and cloth have their own material settings in the existing neural layer menu. `-SmokeFrames 68` tests presentation in a hidden window with Vulkan validation enabled. Quit the viewer before removing a local fitting. The normal Village needs none of these files.
 
@@ -52,8 +54,8 @@ and verified public Full bake described above. In the HumanGenProc checkout
 export both men, or skip the first command if you already exported English 1.
 
 ~~~powershell
-cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 1 .local/english-01.hge --short-cover
-cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 6 .local/english-06.hge --short-cover
+cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 1 .local/english-01.hge --short-cover --natural-groom
+cargo run --release --locked -p human-host --features native-exterior --bin export-exterior -- .local/site/HumanGenProc/assets/bake 6 .local/english-06.hge --short-cover --natural-groom
 ~~~
 
 Return to the EnglandRPG root. These commands assume adjacent checkouts, the
@@ -91,8 +93,10 @@ reader also verifies each chunk against the Full manifest.
 
 | Input | SHA-256 |
 | --- | --- |
-| English 1 HGE2 | `76250894fc9bcebb3121fe6a562532d061abd49f0174c5c3f918a86c6aa8c8c3` |
-| English 6 HGE2 | `48d257292cf4f06c0bda58d0a2897a0739c4d6f5f0e74cce5a3e21d29dd1ef64` |
+| English 1 HGE2 | `b8eac92edc3e88c1c05a5f0d7d5a0fe5e6070a21dca085d47bfbe7433858ecc0` |
+| English 6 HGE2 | `f6896228a76bf161cf32432f6424ebf53c5a1f7c7b5569392c4f126674df2be4` |
+| English 1 HGE2 without `--natural-groom` | `76250894fc9bcebb3121fe6a562532d061abd49f0174c5c3f918a86c6aa8c8c3` |
+| English 6 HGE2 without `--natural-groom` | `48d257292cf4f06c0bda58d0a2897a0739c4d6f5f0e74cce5a3e21d29dd1ef64` |
 | Full `full.json` | `41db0384122479a99a953c2189e9d5a519401cc2e3ae09c83da128e4cac20daf` |
 
 ### Clothing choices
