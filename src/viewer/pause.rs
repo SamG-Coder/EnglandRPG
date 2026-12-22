@@ -271,6 +271,7 @@ impl Live {
                 ..self.chain.available()
             },
             village: self.renderer.outdoor,
+            living: self.living.is_some(),
             audio: self.audio.is_some(),
             studio: experiment.is_some(),
             running: self.playback.running,
