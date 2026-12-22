@@ -124,6 +124,7 @@ impl Simulation {
                     joints: way.at(t),
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
+                    press: None,
                 });
             }
         }

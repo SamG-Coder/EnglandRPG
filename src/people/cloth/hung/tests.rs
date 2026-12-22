@@ -176,6 +176,7 @@ fn standing(time: f32, root: Vec3) -> Frame {
         root,
         facing: Some(Quat::IDENTITY),
         joints: [Rigid::ID; JOINTS],
+        press: None,
     }
 }
 

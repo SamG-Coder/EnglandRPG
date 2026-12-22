@@ -37,7 +37,18 @@ struct Dispatch {
     position: u32,
     count: u32,
     cloth: u32,
+    /// Whether it keeps marks, and above that bit the row of the seat.
     contact: u32,
+}
+
+impl Dispatch {
+    /// The same part on a seat. Row 0 is none.
+    fn on(self, seat: u32) -> Self {
+        Self {
+            contact: self.contact | seat << 1,
+            ..self
+        }
+    }
 }
 
 /// Neighbouring parts, and a kernel that reaches only their vertices.
@@ -49,11 +60,11 @@ struct Group {
 impl Group {
     /// Write the positions to the run of this turn. The first pose of all
     /// also stands in for the one before it.
-    fn record(&self, q: &Queue, turn: usize, first: bool) {
+    fn record(&self, q: &Queue, turn: usize, first: bool, seat: u32) {
         let pose = |turn| {
             for part in &self.parts {
                 let groups = part.count.div_ceil(128);
-                self.kernel.dispatch(q.cmd, turn, part, groups);
+                self.kernel.dispatch(q.cmd, turn, &part.on(seat), groups);
             }
         };
         if first {
@@ -89,6 +100,8 @@ pub(super) struct Skinner {
     shape: opened::Shape,
     /// A wound of this man has not been drawn yet.
     wounded: bool,
+    /// The first row of the seat below him, or 0.
+    seat: u32,
 }
 
 /// How many parts come before the first garment.
@@ -217,7 +230,8 @@ impl Skinner {
         let binding = stage.upload(&data, Usage::empty())?;
         let finish = stage.upload(&finish, Usage::empty())?;
         let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
-        let palette = Buffer::new(g, (32 * joints) as u64, Usage::STORAGE_BUFFER, true)?;
+        // The last two rows are for a seat.
+        let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch]| {
             let (Some(a), Some(b)) = (parts.first(), parts.last()) else {
                 return Ok(None);
@@ -255,6 +269,7 @@ impl Skinner {
             extra: None,
             shape: Default::default(),
             wounded: false,
+            seat: 0,
         })
     }
 
@@ -289,6 +304,10 @@ impl Skinner {
                 rows[usize::from(*row)] = joint.dual();
             }
         }
+        self.seat = frame.press.map_or(0, |press| {
+            rows.extend(press.rows());
+            rows.len() as u32 - 2
+        });
         self.palette.write_prefix(rows)?;
         self.begun = true;
         if let Some((mut cloth, mut surface)) = self.cloth.take_if(|(cloth, _)| cloth.len() != 0) {
@@ -315,7 +334,7 @@ impl Skinner {
     /// Record the vertices of the body.
     pub fn pose(&self, q: &Queue, turn: usize) {
         if let Some(body) = &self.body {
-            body.record(q, turn, self.time.is_none());
+            body.record(q, turn, self.time.is_none(), self.seat);
         }
     }
 
@@ -334,10 +353,10 @@ impl Skinner {
     pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame) -> Result<()> {
         self.solved()?;
         if let Some(garments) = &self.garments {
-            garments.record(q, turn, self.time.is_none());
+            garments.record(q, turn, self.time.is_none(), self.seat);
         }
         if let Some(extra) = &mut self.extra {
-            extra.record(q, turn);
+            extra.record(q, turn, self.seat);
         }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.
