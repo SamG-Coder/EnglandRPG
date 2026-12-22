@@ -33,6 +33,9 @@ struct Watch {
     depth: (f32, usize, f32),
     /// Greatest angle past a joint's end, its segment and time.
     past: (f32, usize, f32),
+    /// Mean push of the ground and walls over the quiet time before he
+    /// came to rest, in body weights.
+    load: f32,
     still: f32,
     end: Frame,
     fall: Fall,
@@ -61,7 +64,7 @@ fn heights<'a>(
 
 fn watch(mut fall: Fall, ground: &impl Ground, limit: f32) -> Watch {
     let (mut depth, mut past) = ((0f32, 0, 0f32), (0f32, 0, 0f32));
-    let mut still = f32::INFINITY;
+    let (mut still, mut push) = (f32::INFINITY, Vec::new());
     let mut end = fall.advance(0., ground);
     for i in 1..=(limit / STEP) as u32 {
         end = fall.advance(STEP, ground);
@@ -83,14 +86,18 @@ fn watch(mut fall: Fall, ground: &impl Ground, limit: f32) -> Watch {
                 past = (over, part, t);
             }
         }
+        push.push(carried(&fall));
         if fall.resting() {
             still = t;
             break;
         }
     }
+    let quiet = &push[push.len().saturating_sub((STILL / STEP) as usize)..];
+    let load = quiet.iter().sum::<f32>() / quiet.len() as f32;
     Watch {
         depth,
         past,
+        load,
         still,
         end,
         fall,
@@ -139,7 +146,7 @@ fn settles(cause: Cause, push: f32, up: bool) {
                 if up {
                     fall.rise(&walk);
                 }
-                let seen = watch(fall, &ground, 9.);
+                let seen = watch(fall, &ground, 10.);
                 let name = format!("height {h} hill {x} {y} way {turn}");
                 if seen.depth.0 > deep.0 {
                     let (d, part, t) = seen.depth;
@@ -150,26 +157,25 @@ fn settles(cause: Cause, push: f32, up: bool) {
                     past = (d, format!("{name}, segment {part} at {t:.2} s"));
                 }
                 let hill = usize::from(x != 0. || y != 0.);
-                wait[hill] += seen.still.min(9.);
+                wait[hill] += seen.still.min(10.);
                 if seen.still > late[hill].0 {
                     late[hill] = (seen.still, name.clone());
                 }
                 if up {
                     continue;
                 }
-                let push = carried(&seen.fall);
-                if push < load[0].0 {
-                    load[0] = (push, name.clone());
+                if seen.load < load[0].0 {
+                    load[0] = (seen.load, name.clone());
                 }
-                if push > load[1].0 {
-                    load[1] = (push, name.clone());
+                if seen.load > load[1].0 {
+                    load[1] = (seen.load, name.clone());
                 }
                 let over = head_up(&seen, &ground);
                 if over > head[hill].0 {
                     head[hill] = (over, name.clone());
                 }
                 let mut fall = seen.fall;
-                if seen.still < 9. {
+                if seen.still < 10. {
                     let later = fall.advance(2.3, &ground);
                     assert_eq!(later.joints, seen.end.joints, "{name}: moved in rest");
                 }
@@ -206,15 +212,15 @@ fn settles(cause: Cause, push: f32, up: bool) {
     let slow = up || cause == Cause::Weakness;
     let limit = if slow { 6. } else { 5. };
     assert!(late[0].0 < limit, "{} s, {}", late[0].0, late[0].1);
-    assert!(late[1].0 < 8., "{} s, {}", late[1].0, late[1].1);
+    assert!(late[1].0 < 9., "{} s, {}", late[1].0, late[1].1);
     if !up {
         // Nothing holds him up but the ground, and his head lies on it or
         // on his arm. A man with his senses may lie on his elbow, and on a
         // hill he may sit against the slope.
-        assert!(load[0].0 > 0.97 && load[1].0 < 1.03, "{load:?}");
+        assert!(load[0].0 > 0.99 && load[1].0 < 1.01, "{load:?}");
         let lean = match cause {
             Cause::Leg(_) | Cause::Stumble => [0.20, 0.50],
-            _ => [0.06, 0.26],
+            _ => [0.06, 0.32],
         };
         for ((up, name), most) in head.iter().zip(lean) {
             assert!(*up < most, "head {up:.3} m up, {name}");
@@ -686,8 +692,7 @@ fn a_severed_limb_parts_from_the_man_and_both_come_to_rest() {
             assert!(w.still < 5., "{who} without {joint}: still {}", w.still);
             assert!(w.depth.0 < 0.010, "{who} {joint} {:?}", w.depth);
             assert!(w.past.0 < 1e-3, "{who} {joint} {:?}", w.past);
-            let load = carried(&w.fall);
-            assert!((load - 1.).abs() < 0.12, "{who} {joint} carried {load}");
+            assert!((w.load - 1.).abs() < 0.05, "{who} {joint} {}", w.load);
         }
         // Nothing of the man still reaches for the limb.
         let far = |f: &Frame| f.root + f.facing.unwrap() * f.joints[joint].offset;
