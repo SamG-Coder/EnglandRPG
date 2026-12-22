@@ -125,6 +125,7 @@ struct Frame {
     landscape: Vec4,
     soles: [Vec4; 2],
     blood: UVec4,
+    crowns: [Vec4; 2],
 }
 
 #[repr(C)]
@@ -1096,6 +1097,10 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
+            crowns: std::array::from_fn(|k| {
+                let up = self.pose.actors.get(k).map(crate::people::Frame::crown);
+                up.unwrap_or(glam::Vec3::Z).extend(0.)
+            }),
             blood: match &self.stains {
                 Some(stains) => stains.collect(self.pose.marks.as_ref())?,
                 None => UVec4::ZERO,

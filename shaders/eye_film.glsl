@@ -34,7 +34,9 @@ float lidAt(int globe,vec3 o,vec3 d,float reach,out Hit q) {
     return reach;
 }
 Lids lidsAt(int globe,vec3 p,vec3 n) {
-    vec3 up=objects[globe].current[2].xyz;
+    // The lids go along with his head, whether he stands, nods or lies.
+    uint man=(objects[globe].flags.w>>11u)&7u;
+    vec3 up=man==1u || man==2u?frame.crowns[man-1u].xyz:objects[globe].current[2].xyz;
     up=normalize(up-n*dot(up,n));
     vec3 o=p+n*.00004;
     Hit q;

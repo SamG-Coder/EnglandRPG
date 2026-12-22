@@ -72,6 +72,11 @@ impl Frame {
         })
     }
 
+    /// Which way is up for his head. His eyelids go along with it.
+    pub(crate) fn crown(&self) -> Vec3 {
+        self.joint(HEAD).rotation * Vec3::Z
+    }
+
     /// One joint in the world, from the bind pose.
     pub(crate) fn joint(&self, i: usize) -> Rigid {
         let base = Rigid {
