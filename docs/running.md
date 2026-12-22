@@ -131,7 +131,7 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
 Near a stool **X** takes him there and sits him down, and **X** gets him up again. On a bed he lies down. There **X** lets him sleep until morning and **W** gets him up. He can sit with a torch in his hand, but it goes out before he lies down, because the bed is straw. So far this works with the stool by the hearth and the bed in his mother's house.
 

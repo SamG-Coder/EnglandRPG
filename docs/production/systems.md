@@ -51,7 +51,7 @@ The round is finished when one person can play this day from beginning to end wi
 
 **Swords.** Each has its own length, mass, balance and wear, and the fight uses them. He has one at his side in a scabbard and can keep others in a chest. `Z` draws it and puts it away.
 
-**Torch.** It has to be lit at a fire. It lights whatever is near, throws moving shadows, burns down and goes out in heavy rain. A sword can be used beside it.
+**Torch.** It has to be lit at a fire. It lights whatever is near, throws moving shadows, burns down in an hour and goes out in heavy rain. He puts it out on the ground before he puts it away. If he is struck down it falls and burns on where it lies. A sword can be used beside it. The watch and anybody else can carry a torch or a horn lantern. [What is known about both](../history/light.md).
 
 **Armour.** The pieces are those of an English soldier of the 1360s: padded aketon, mail shirt, bascinet with its mail collar, coat of plates and gauntlets. Each has a wearer, the means to own it and a reason to wear it in this place (C). Mail stops an edge and passes on part of the blow. A point can still get through, and what is not covered is open.
 
@@ -63,7 +63,7 @@ The round is finished when one person can play this day from beginning to end wi
 
 **Crime.** A deed is something that was done at a place and an hour. Only people who saw or heard it know about it, and they have to walk to whoever they tell. What follows are the twelve rules in [what the law does](../story/work.md#what-the-law-does). There is no automatic fine and no wanted level.
 
-**Guards.** The constable is a neighbour with a staff. From dusk until dawn four men watch the ends of the lane with a lantern (E Winchester 1285, until Michaelmas). Two of the lord's men in armour guard the barn of the North Manor while the harvest lies in it (C). They ask first. Whoever gives up his sword is not hurt.
+**Guards.** The constable is a neighbour with a staff. From dusk until dawn four men watch the ends of the lane (E Winchester 1285, until Michaelmas) with a lantern (R). Two of the lord's men in armour guard the barn of the North Manor while the harvest lies in it (C). They ask first. Whoever gives up his sword is not hurt.
 
 ## The base that everything shares
 
