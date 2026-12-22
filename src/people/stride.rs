@@ -13,6 +13,9 @@ struct Contact {
     time: f32,
     translation: [f32; 3],
     basis: [[f32; 3]; 3],
+    /// Radians the toes point to his left, about the middle of the sole.
+    #[serde(default)]
+    turn: f32,
     #[serde(default)]
     heel: [f32; 4],
     #[serde(default)]
@@ -21,11 +24,37 @@ struct Contact {
 
 impl Contact {
     fn pose(&self) -> Rigid {
+        let middle = Vec3::new(0.087 * side(self.leg), 0.010, 0.);
         Rigid {
             offset: self.translation.into(),
             rotation: Quat::from_mat3(&Mat3::from_cols_array_2d(&self.basis)).normalize(),
         }
+        .child(middle, Quat::from_rotation_z(self.turn))
     }
+
+    /// A plane that can carry a foot, and a foot that points ahead.
+    fn is_sound(&self) -> bool {
+        let mat = Mat3::from_cols_array_2d(&self.basis);
+        let metric = mat.transpose() * mat;
+        mat.is_finite()
+            && mat.determinant() > 0.999
+            && mat.z_axis.z > 0.90
+            && metric.abs_diff_eq(Mat3::IDENTITY, 1e-4)
+            && self.turn.abs() <= 0.35
+    }
+}
+
+/// Older plans start with both feet where the fitting left them.
+fn fitted() -> [Contact; 2] {
+    [0, 1].map(|leg| Contact {
+        leg,
+        time: 0.,
+        translation: [0.; 3],
+        basis: Mat3::IDENTITY.to_cols_array_2d(),
+        turn: 0.,
+        heel: [0.; 4],
+        push: [0.; 4],
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -35,6 +64,9 @@ pub(crate) struct Walk {
     /// Additional abduction of the fitted arm in radians.
     #[serde(default)]
     pub(super) spread: f32,
+    /// Where each foot rests until its first step.
+    #[serde(default = "fitted")]
+    stance: [Contact; 2],
     steps: Vec<Contact>,
     #[serde(default = "bare_foot")]
     pub(super) sole_z: f32,
@@ -85,10 +117,15 @@ impl Walk {
                 && (2..=80).contains(&self.steps.len()),
             "invalid walking plan"
         );
-        let mut previous = [Vec3::ZERO; 2];
+        let mut previous = self.stance.each_ref().map(|c| Vec3::from(c.translation));
+        for (i, c) in self.stance.iter().enumerate() {
+            ensure!(
+                c.leg == i && c.is_sound() && previous[i].length() < 0.12,
+                "invalid resting stance"
+            );
+        }
         let mut last = 0.;
         for (i, c) in self.steps.iter().enumerate() {
-            let mat = Mat3::from_cols_array_2d(&c.basis);
             let p = Vec3::from(c.translation);
             let cadence = c.time - last;
             ensure!(
@@ -104,14 +141,7 @@ impl Walk {
                     }),
                 "expected alternating foot contacts"
             );
-            let metric = mat.transpose() * mat;
-            ensure!(
-                mat.is_finite()
-                    && mat.determinant() > 0.999
-                    && mat.z_axis.z > 0.90
-                    && metric.abs_diff_eq(Mat3::IDENTITY, 1e-4),
-                "invalid foot support frame"
-            );
+            ensure!(c.is_sound(), "invalid foot support frame");
             ensure!(
                 p.is_finite()
                     && p.distance(previous[c.leg]) < 1.46
@@ -127,7 +157,7 @@ impl Walk {
     pub(super) fn contact(&self, leg: usize, now: f32) -> Sole {
         let heel = Vec3::new(0.087 * side(leg), 0.055, self.sole_z);
         let ball = Vec3::new(0.087 * side(leg), -0.135, self.sole_z);
-        let mut floor = Rigid::ID;
+        let mut floor = self.stance[leg].pose();
         let mut last = f32::NEG_INFINITY;
         let mut support = None;
         let mut next = None;
@@ -225,19 +255,11 @@ impl Walk {
                 self.steps[i - 1].time
             }
         };
-        let position = |i: usize| {
-            if i < 1 {
-                Vec3::ZERO
-            } else {
-                let p = Vec3::from(self.steps[i - 1].translation);
-                let before = if i == 1 {
-                    Vec3::ZERO
-                } else {
-                    Vec3::from(self.steps[i - 2].translation)
-                };
-                (p + before) * 0.5
-            }
+        let placed = |i: usize| {
+            let contact = self.stance.iter().chain(&self.steps).nth(i).unwrap();
+            Vec3::from(contact.translation)
         };
+        let position = |i: usize| (placed(i) + placed(i + 1)) * 0.5;
         let velocity = |i: usize| {
             if i == 0 || i == n {
                 Vec3::ZERO

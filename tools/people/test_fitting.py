@@ -11,7 +11,7 @@ import numpy as np
 from exterior import HAIR, LOCAL_MAP, SKIN, mapped_skin, read, tubes
 from prepare import prepare
 from review import write
-from rig.steps import rotation, support
+from rig.steps import bearing, heading, rotation, schedule, support
 from wardrobe.panels import Pattern, refine_grid
 from wardrobe.seams import running
 
@@ -55,6 +55,34 @@ class Walking(unittest.TestCase):
         self.assertAlmostEqual(float(gap.min()), -0.0008, places=6)
         self.assertLess(spread, 0.0006)
         np.testing.assert_allclose(mat.T @ mat, rotation(0.0, 0.0), atol=1e-6)
+
+    def test_feet_turn_out_and_meet_the_slope_from_the_first_moment(self):
+        corners = np.array([[-4.0, -4.0], [4.0, -4.0], [4.0, 4.0], [-4.0, 4.0]])
+        slope = np.array([0.05, -0.08])
+        ground = np.zeros((4, 16), "<f4")
+        ground[:, :3] = np.column_stack((corners, corners @ slope))
+        faces = np.array([[0, 1, 2], [0, 2, 3]], "<u4")
+        x, y = np.meshgrid(np.linspace(0.047, 0.127, 5), np.linspace(-0.19, 0.055, 12))
+        sole = np.column_stack((x.ravel(), y.ravel(), np.full(x.size, -0.011)))
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = Path(tmp) / "scene.json"
+            part = dict(name="Ground | slope", triangles=2)
+            scene.write_text(json.dumps(dict(vertices=4, triangles=2, parts=[part])))
+            scene.with_suffix(".bin").write_bytes(ground.tobytes() + faces.tobytes())
+            both = np.vstack((sole * [-1, 1, 1], sole))
+            plan = schedule(scene, [0.0, 0.0, 0.0], 0.4, both, 0.0146)
+        self.assertEqual([c["leg"] for c in plan["stance"]], [0, 1])
+        rot = heading(0.4)[:2, :2].T
+        for c in plan["stance"] + plan["steps"]:
+            side = 2 * c["leg"] - 1
+            self.assertTrue(0.07 < c["turn"] * side < 0.16)
+            middle = np.array([0.087 * side, 0.010, 0.0])
+            p = middle + (sole * [side, 1, 1] - middle) @ heading(c["turn"]).T
+            p = p @ np.array(c["basis"]) + c["translation"]
+            gap = p[:, 2] - p[:, :2] @ rot @ slope
+            self.assertAlmostEqual(float(gap.min()), -0.0008, places=5)
+            self.assertLess(float(gap.max()), 0.0005)
+        self.assertNotEqual(bearing(0.0146), bearing(-0.0354))
 
 
 class Import(unittest.TestCase):
