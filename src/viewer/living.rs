@@ -291,7 +291,8 @@ impl Living {
         );
         self.objects = Objects::new(&scene.objects);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
-        self.systems.folk.settle(scene, floor)
+        let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.folk.settle(walks, &self.cast, floor)
     }
 
     /// Nobody wants to fight, and no sword is out.

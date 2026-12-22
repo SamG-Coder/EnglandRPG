@@ -34,6 +34,7 @@ mod tree_test;
 mod upscaler;
 mod viewer;
 mod visits;
+mod ways;
 mod weather;
 mod week;
 

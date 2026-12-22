@@ -261,6 +261,16 @@ impl Footing {
         floor.clear(home).then_some(floor)
     }
 
+    /// The same level floor with solids on it: west, south, east and north.
+    #[cfg(test)]
+    pub(crate) fn with_solids(mut self, solids: &[[f32; 4]]) -> Self {
+        self.blocks.extend(solids.iter().map(|&[x, y, u, v]| Rect {
+            lo: Vec2::new(x, y),
+            hi: Vec2::new(u, v),
+        }));
+        self
+    }
+
     /// The same level floor on a slope that rises by so much each metre.
     #[cfg(test)]
     pub(crate) fn rising(mut self, grade: Vec2) -> Self {
@@ -402,6 +412,23 @@ impl Footing {
             home: scene.camera.eye.truncate(),
         };
         room.clear(room.home).then_some(room)
+    }
+
+    /// The two corners of the ground.
+    pub(crate) fn bounds(&self) -> [Vec2; 2] {
+        [self.floor.bounds.lo, self.floor.bounds.hi]
+    }
+
+    /// The two corners of everything solid that never moves.
+    pub(crate) fn solids(&self) -> impl Iterator<Item = [Vec2; 2]> + '_ {
+        self.blocks.iter().map(|b| [b.lo, b.hi])
+    }
+
+    /// How far the ground rises towards the east and the north on one metre.
+    pub(crate) fn rise(&self, p: Vec2) -> Vec2 {
+        let Rect { lo, hi } = self.floor.bounds;
+        let z = |d: Vec2| self.floor.sample((p + d).clamp(lo, hi - 0.01));
+        Vec2::AXES.map(|d| z(0.5 * d) - z(-0.5 * d)).into()
     }
 
     pub fn clear(&self, p: Vec2) -> bool {
