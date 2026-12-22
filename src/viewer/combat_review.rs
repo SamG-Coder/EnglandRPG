@@ -17,41 +17,6 @@ impl Live {
         Ok(())
     }
 
-    /// The controls for one frame of the repeatable fight.
-    pub(super) fn script_fight(&mut self, i: u32) {
-        let duel = self.duel.as_mut().unwrap();
-        // First swing at a distance, then walk into range. Distinct
-        // paths exercise lateral, overhead and rising trajectories.
-        self.input.hold_for_review(if (72..=96).contains(&i) {
-            &[K::KeyW]
-        } else {
-            &[]
-        });
-        for (start, dir) in [
-            (16, Vec2::new(-7., -1.)),
-            (94, Vec2::new(-8., -3.)),
-            (155, Vec2::new(5., -7.)),
-            (224, Vec2::new(2., 8.)),
-            (287, Vec2::new(-7., -5.)),
-        ] {
-            if i == start {
-                duel.press(true);
-            }
-            if (start..start + 20).contains(&i) {
-                duel.drag(dir);
-            }
-            if i == start + 20 {
-                duel.press(false);
-            }
-        }
-        if i == 192 {
-            duel.cover(true);
-        }
-        if i == 218 {
-            duel.cover(false);
-        }
-    }
-
     pub(super) fn check_combat(&mut self, o: &Options) -> Result<()> {
         let dir = o.smoke_village.as_ref().unwrap();
         fs::create_dir_all(dir)?;
@@ -83,7 +48,37 @@ impl Live {
             ensure!(attempts < count + 24, "combat review stalled");
             if submitted != Some(i) {
                 submitted = Some(i);
-                self.script_fight(i);
+                let duel = self.duel.as_mut().unwrap();
+                // First swing at a distance, then walk into range. Distinct
+                // paths exercise lateral, overhead and rising trajectories.
+                self.input.hold_for_review(if (72..=96).contains(&i) {
+                    &[K::KeyW]
+                } else {
+                    &[]
+                });
+                for (start, dir) in [
+                    (16, Vec2::new(-7., -1.)),
+                    (94, Vec2::new(-8., -3.)),
+                    (155, Vec2::new(5., -7.)),
+                    (224, Vec2::new(2., 8.)),
+                    (287, Vec2::new(-7., -5.)),
+                ] {
+                    if i == start {
+                        duel.press(true);
+                    }
+                    if (start..start + 20).contains(&i) {
+                        duel.drag(dir);
+                    }
+                    if i == start + 20 {
+                        duel.press(false);
+                    }
+                }
+                if i == 192 {
+                    duel.cover(true);
+                }
+                if i == 218 {
+                    duel.cover(false);
+                }
             }
             let before = Instant::now();
             self.draw(o)?;

@@ -4,6 +4,7 @@
 //! they take can vary. Nothing is read back until the last frame is done.
 use super::{player_review::steer, *};
 use crate::clock::Row;
+use glam::Vec2;
 use std::{collections::BTreeMap, hash::Hasher};
 
 /// Drawn before the figures start, standing in the home view.
@@ -143,6 +144,39 @@ impl Live {
             steer(&mut self.input, i);
         }
         Ok(())
+    }
+
+    /// The gestures and the step of the combat review, on the same frames.
+    fn script_fight(&mut self, i: u32) {
+        let duel = self.duel.as_mut().unwrap();
+        self.input.hold_for_review(if (72..=96).contains(&i) {
+            &[K::KeyW]
+        } else {
+            &[]
+        });
+        for (start, dir) in [
+            (16, Vec2::new(-7., -1.)),
+            (94, Vec2::new(-8., -3.)),
+            (155, Vec2::new(5., -7.)),
+            (224, Vec2::new(2., 8.)),
+            (287, Vec2::new(-7., -5.)),
+        ] {
+            if i == start {
+                duel.press(true);
+            }
+            if (start..start + 20).contains(&i) {
+                duel.drag(dir);
+            }
+            if i == start + 20 {
+                duel.press(false);
+            }
+        }
+        if i == 192 {
+            duel.cover(true);
+        }
+        if i == 218 {
+            duel.cover(false);
+        }
     }
 }
 

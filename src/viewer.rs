@@ -12,7 +12,6 @@ use winit::{
     keyboard::{KeyCode as K, PhysicalKey},
     window::{Fullscreen, Window, WindowId},
 };
-mod bench;
 mod chase;
 mod combat_review;
 mod experiment;
@@ -26,6 +25,10 @@ mod player_review;
 pub(crate) mod preferences;
 mod review;
 mod village_review;
+
+// Times the live loop. It is not a part of the game.
+mod bench;
+
 use experiment::Experiment;
 pub(crate) use input::turn;
 use input::{Input, wheel_fov};
@@ -601,14 +604,14 @@ impl Live {
         self.clock = simulation;
         let dt = if panel.is_some() {
             0.
-        } else if o.smoke > 0 || o.bench.is_some() {
-            // The scene has a clock of its own, but the frame still counts
-            // as begun. Otherwise the trees never get a head start.
-            self.pacing.elapsed(interval);
+        } else if o.smoke > 0 {
             1. / 60.
         } else {
             self.pacing.elapsed(interval)
         };
+        // Pacing has seen the real interval, as in play, but the scene steps
+        // by a fixed one.
+        let dt = if o.bench.is_some() { 1. / 60. } else { dt };
         if self.player.is_some() && o.check_generation.is_some() {
             player_review::steer(&mut self.input, self.frames);
         }
@@ -708,7 +711,6 @@ impl Live {
         let timing = view.as_ref().map_or(crate::sound::Timing::Distance, |v| {
             crate::sound::Timing::Contact(v.landing)
         });
-        crate::clock::lap("gait and footing");
         let frames = view.map(|v| {
             if let Some(duel) = &mut self.duel {
                 duel.advance(self.footing.as_ref().unwrap(), v.frame, control.eye, dt)
@@ -716,10 +718,10 @@ impl Live {
                 vec![v.frame]
             }
         });
-        crate::clock::lap("fight");
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
+        crate::clock::lap("gait and fight");
         pose.weather = self.playback.conditions();
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
