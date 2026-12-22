@@ -155,6 +155,8 @@ pub(super) struct Plan {
     lead: usize,
     /// Time of the first landing of the trunk.
     landed: Option<f32>,
+    /// Time since then without much movement.
+    slowed: f32,
     stage: Stage,
     /// The rise is over, and the last frame of it has been drawn.
     up: bool,
@@ -192,6 +194,7 @@ impl Plan {
             front,
             lead,
             landed: None,
+            slowed: 0.,
             stage: Stage::Down,
             up: false,
             held: false,
@@ -215,6 +218,7 @@ impl Plan {
             ease: self.ease.clone(),
             rise: None,
             landed: None,
+            slowed: 0.,
             stage: Stage::Down,
             up: false,
             held: false,
@@ -295,15 +299,21 @@ impl Plan {
         let mut lift = [[0.; 2]; 2];
         let (lead, other) = (limb(self.lead), limb(1 - self.lead));
         // A man on his hands and knees gives in after a moment as well.
-        let kneels = self.cause == Cause::Stumble && t > 1.5;
+        let kneels = self.cause != Cause::Weakness && t > 1.5;
         if self.landed.is_none() && (kneels || trunk_down(m)) {
             self.landed = Some(t);
         }
         let since = self.landed.map_or(0., |l| t - l);
-        // A tumbling body stays loose. One that slows down comes to rest.
+        // A tumbling body stays loose. One that slows down comes to rest,
+        // but his joints have time to give way first.
         let tumble = m.work.drift[CHEST].length() + 0.3 * m.work.spin[CHEST].length();
-        let mut calm = ramp(0.35, 1.5, since) * ramp(1.6, 0.5, tumble);
-        let mut cling = ramp(0.5, 2.2, since) + 0.5 * (since - 3.).max(0.);
+        let lull = ramp(1.6, 0.5, tumble);
+        if self.landed.is_some() {
+            self.slowed += lull * STEP;
+        }
+        let slowed = self.slowed;
+        let mut calm = ramp(0.15, 1.0, slowed) * lull;
+        let mut cling = ramp(0.5, 2.2, since) + 1.2 * (since - 2.2).max(0.);
         self.show.grasp = fade(0.02, 0.30);
         if self.slack {
             self.show.awake = 0.;
@@ -486,12 +496,31 @@ impl Plan {
                 }
             }
         }
+        // A man with his senses does not stay folded over his knees.
+        if matches!(self.cause, Cause::Leg(_) | Cause::Stumble) && self.rise.is_none() {
+            let chest = m.work.centre[CHEST];
+            let high = chest.z - ground.height(chest.truncate());
+            let on = ramp(0.28, 0.44, high) * ramp(0.5, 1.1, since) * ramp(2.8, 2.2, since);
+            for (i, hold) in [
+                (WAIST, 0.8),
+                (CHEST, 0.8),
+                (lead + THIGH, 0.45),
+                (lead + SHIN, 0.4),
+                (other + THIGH, 0.45),
+                (other + SHIN, 0.4),
+            ] {
+                target.turn[i] = target.turn[i].slerp(self.ease.turn[i], on);
+                target.angle[i][0] += (self.ease.angle[i][0] - target.angle[i][0]) * on;
+                tone[i] = tone[i].max(hold * on);
+            }
+            calm *= 1. - on;
+        }
         if matches!(self.stage, Stage::Rise(_)) {
             (calm, cling) = (0., 0.);
         }
         let mut d = self.blend(m, &target, &tone, calm);
         // Whatever still creeps after a while is brought to a stop.
-        let set = 1. + 1.5 * (since - 2.).clamp(0., 4.) * calm;
+        let set = 1. + 1.5 * (slowed - 1.2).clamp(0., 4.) * calm;
         for drag in &mut d.drag {
             *drag *= set;
         }

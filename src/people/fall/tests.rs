@@ -201,13 +201,25 @@ fn settles(cause: Cause, push: f32, up: bool) {
     assert!(late[0].0 < limit, "{} s, {}", late[0].0, late[0].1);
     assert!(late[1].0 < 8., "{} s, {}", late[1].0, late[1].1);
     if !up {
-        // Nothing holds him up but the ground, and his head lies on it.
+        // Nothing holds him up but the ground, and his head lies on it or
+        // on his arm. On a hill a man with his senses may sit against the
+        // slope or lean on an elbow.
         assert!(load[0].0 > 0.97 && load[1].0 < 1.03, "{load:?}");
         assert!(
-            head[0].0 < 0.12,
+            head[0].0 < 0.10,
             "head {:.3} m up, {}",
             head[0].0,
             head[0].1
+        );
+        let lean = match cause {
+            Cause::Leg(_) | Cause::Stumble => 0.50,
+            _ => 0.26,
+        };
+        assert!(
+            head[1].0 < lean,
+            "head {:.3} m up, {}",
+            head[1].0,
+            head[1].1
         );
     }
 }
