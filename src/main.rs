@@ -21,6 +21,8 @@ mod room_test;
 mod scene;
 mod site;
 mod sound;
+#[cfg(test)]
+mod textile_test;
 mod tour;
 mod tree;
 #[cfg(test)]

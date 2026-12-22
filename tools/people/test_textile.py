@@ -6,30 +6,43 @@ from pathlib import Path
 
 import numpy as np
 from exterior import LOCAL_MAP
-from wardrobe import finish, textile
+from wardrobe import finish, leather, textile
 
 
 class Textiles(unittest.TestCase):
     def test_swatch_material_channels(self):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "swatch.maps"
-            for make, options in [
-                (textile.linen, {}),
-                (textile.wool, {}),
-                (textile.wool, {"coarse": True}),
+            for make, mean, options in [
+                (textile.linen, textile.MEAN_LINEN, {}),
+                (textile.wool, textile.MEAN_HOSE, {}),
+                (textile.wool, textile.MEAN_COTE, {"coarse": True}),
+                (leather.swatch, leather.MEAN, {}),
             ]:
                 with self.subTest(fabric=make.__name__, **options):
+                    path = Path(folder) / f"{make.__name__}-{len(options)}.maps"
                     make(path, **options)
                     width, height = np.fromfile(path, "<u4", count=2)
                     planes = np.fromfile(path, np.uint8, offset=8).reshape(3, height, width, 4)
                     dye, normal, material = planes
                     self.assertGreater(np.ptp(dye[..., 0]), 0)
-                    self.assertTrue(np.all(dye[..., :3] == dye[..., :1]))
+                    # Hollows may be warmer than the raised yarn, but the piece
+                    # as a whole keeps the dye it was given.
+                    paint = dye[..., :3] / 255.0
+                    paint = np.where(
+                        paint > 0.04045, ((paint + 0.055) / 1.055) ** 2.4, paint / 12.92
+                    )
+                    np.testing.assert_allclose(paint.mean((0, 1)), mean, atol=0.004)
                     n = normal[..., :3] / 127.5 - 1.0
                     np.testing.assert_allclose(np.linalg.norm(n, axis=-1), 1.0, atol=0.007)
                     self.assertTrue(np.all(n[..., 2] > 0.0))
                     self.assertTrue(np.all(material[..., 2] == 0))
                     self.assertGreater(np.ptp(material[..., 1]), 0)
+                    # The repeat has no seam. Opposite edges differ no more
+                    # than two neighbours inside, where yarns also meet.
+                    for plane in (dye.astype(float), n, material.astype(float)):
+                        for axis in (0, 1):
+                            step = np.abs(np.roll(plane, -1, axis) - plane).mean(1 - axis)
+                            self.assertLess(step[-1].max(), 1.15 * step[:-1].max())
 
     def test_warp_stays_ordered_across_a_panel(self):
         v, u = np.mgrid[:740:4, -610:610:4]

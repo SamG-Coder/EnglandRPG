@@ -7,7 +7,7 @@ reflected so both patterns run from the calf seam towards the inner knee.
 import numpy as np
 from mesh import write_item
 
-from . import creases, fit
+from . import creases, fit, wear
 from .cord import line
 from .finish import closed_panel
 from .panels import Pattern, ramp
@@ -168,7 +168,7 @@ def make(folder, skin, linen, sign, h, dye=DYE, *, grey=False):
 
     slot = "hose-left" if sign > 0 else "hose-right"
     name = ("grey-wool-" if grey else "wool-") + slot
-    item = write_item(folder, slot, name, layers())
+    item = write_item(folder, slot, name, wear.marked(layers(), wear.hose, h))
     weave.write(folder / (name + ".cloth"), item["vertices"])
     swatch = "grey-twill" if grey else "brown-twill"
     target = folder / (swatch + ".maps")

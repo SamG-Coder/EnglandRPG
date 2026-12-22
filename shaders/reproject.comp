@@ -155,7 +155,7 @@ void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
     vec3 b=directBase(i);
     float x=raw.w/max(luma(b),1.e-15);
     direct=vec2(x,x*x);
-    spec=measured(glossy[i].rgb);
+    spec=measured(withoutShine(i,x,raw));
     uint tag=hitInfo[i].z;
     bool wood=(tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
     float facing=wood?barkFacing(guide[i].xyz):1.;

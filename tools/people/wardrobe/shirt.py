@@ -3,7 +3,8 @@
 import numpy as np
 from mesh import unit, write_item
 
-from . import finish, linen_folds, shoulders, tailor, textile
+from . import finish, grainline, linen_folds, shoulders, tailor, textile, wear
+from .chart import joined
 from .panels import normals, ramp, refine_grid
 from .seams import running
 from .weave import Weave
@@ -12,7 +13,9 @@ DYE = np.array([0.541, 0.403, 0.264])
 DETAIL = 2
 
 
-def face(part, points, ends, dye, seams=(), *, slit=tailor.SLIT, thickness=1.64, finish_dye=None):
+def face(
+    part, points, ends, dye, seams=(), *, cut, slit=tailor.SLIT, thickness=1.64, finish_dye=None
+):
     p = refine_grid(points[part.nodes], DETAIL)
     normal = unit(refine_grid(part.reference, DETAIL))
     # Use the same interpolant on both sides of a branch in the seam.
@@ -20,27 +23,17 @@ def face(part, points, ends, dye, seams=(), *, slit=tailor.SLIT, thickness=1.64,
     row = 0 if ends == (-1,) else -1
     p[row, 1::2] = (p[row, 0:-2:2] + p[row, 2::2]) * 0.5
     normal[row, 1::2] = unit(normal[row, 0:-2:2] + normal[row, 2::2])
-    uv = refine_grid(part.st, DETAIL)
     chart = np.moveaxis(np.indices(p.shape[:2]), 0, -1)
-    if ends == (-1,):
-        # Keep the cross-grain level over the chest. Individual
-        # shoulder paths are longer than the course at the breastbone.
-        z = p[:, :, 1]
-        h = z - z[:1]
-        uv[:, :, 1] = h + (uv[:, :, 1] - h) * ramp(z, 1350.0, 1560.0)
-        # Distribute the change of circumference over the columns,
-        # without pulling the two edges of the neckline apart.
-        width = np.median(uv[:, -1, 0] - uv[:, 0, 0])
-        uv[:, :, 0] = np.linspace(-0.5 * width, 0.5 * width, uv.shape[1])
+    uv = joined(cut)
     # A different width of yarn is resolved in the linen and the wool.
     # Use the same warped coordinates on the face, its band and its edge.
     wool = finish_dye is not None
-    grain = textile.grain(uv, 1.0 if wool else 1.17)
+    grain = [s._replace(uv=textile.grain(s.uv, 1.0 if wool else 1.17)) for s in cut]
     tint = textile.handled(p, uv, ends, seams, DETAIL)
     colour = dye * tint[..., None]
     if wool:
         colour = finish_dye(p, normal, uv, colour)
-    yield finish.surface(p, normal, colour, part.reverse, grain), chart
+    yield from finish.sheets(p, normal, colour, part.reverse, grain, chart)
     if ends == (-1,):
         yield from shirtband(p, normal, chart, dye, slit, grain)
         return
@@ -70,7 +63,7 @@ def shirtband(p, normal, chart, dye, slit, grain):
         tape = chart[s][:, col + step * q]
         trim = np.interp(q, [0, 1, 2, edge - 1, edge], [0.18, 1.0, 1.35, 1.45, 0.29])
         g = band + norm * trim[None, :, None]
-        st = grain[s][:, col + step * q]
+        st = next(sheet.uv for sheet in grain if sheet.cells[-1, col])[s][:, col + step * q]
         yield finish.surface(g, finish.normal_at(g, rev, False), dye * 0.93, rev, st), tape
         yield running(g[:, -2], norm[:, -2], dye * 1.19, 3.2, 0.31, 19 + col, chart=tape[:, -2])
         yield from finish.turn(
@@ -92,8 +85,10 @@ def shirtband(p, normal, chart, dye, slit, grain):
             :, None, None
         ]
     )
-    st = grain[t]
-    yield finish.surface(lip, finish.normal_at(lip, False, False), dye * 0.95, False, st), chart[t]
+    st = [sheet.rows(edge) for sheet in grain if sheet.cells[-edge:].any()]
+    yield from finish.sheets(
+        lip, finish.normal_at(lip, False, False), dye * 0.95, False, st, chart[t]
+    )
     yield from finish.turn(
         lip, normal[t], chart[t], dye * 0.81, False, thickness=2.24, ends=(-1,), grain=st
     )
@@ -145,7 +140,8 @@ def fit(skin, under, delta, *, layered=False):
     return pattern, support
 
 
-def panels(pattern, solver, dye, **cut):
+def panels(pattern, solver, dye, **options):
+    grain = grainline.lay(pattern, DETAIL)
     for i, piece in enumerate(pattern.cloth):
         ends = (-1,) if i == 3 else (0,)
         seams = (
@@ -153,11 +149,11 @@ def panels(pattern, solver, dye, **cut):
             if i == 0
             else ([tailor.AROUND + tailor.HALF] if i != 3 else [])
         )
-        layers = face(piece, pattern.base, ends, dye, seams, **cut)
+        layers = face(piece, pattern.base, ends, dye, seams, cut=grain[i], **options)
         yield from solver.panel(i, layers, DETAIL)
 
 
-def make(folder, pattern, support, *, layered=False):
+def make(folder, pattern, support, delta=0.0, *, layered=False):
     limit = movement(pattern, support)
     solver = Weave(pattern, pattern.base, limit, np.minimum(limit * 0.19, 1.8))
     name = "linen-shirt"
@@ -173,6 +169,6 @@ def make(folder, pattern, support, *, layered=False):
         if not layered:
             yield from solver.panel(3, shoulders.seams(pattern, DYE), 1)
 
-    item = write_item(folder, "shirt", name, layers())
+    item = write_item(folder, "shirt", name, wear.marked(layers(), wear.shirt, delta))
     solver.write(folder / (name + ".cloth"), item["vertices"], support)
     return dict(item, fabric="linen", swatch="short-linen")

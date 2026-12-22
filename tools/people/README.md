@@ -216,6 +216,10 @@ For a diagnostic run use `--nr-view layers` to see the assignments. With `--nr-v
 The optional `swatch` field names a local material file without its extension. Several pieces can share the same swatch. The loader keeps one copy in the resident map budget, regardless of how many pieces use it. A piece with its own `surface` still loads the map named after its mesh.
 
 
+### Threads, hide and wear
+
+[Linen, wool and leather](../../docs/engineering/people/fabric.md) gives the thread counts, the shading and the measurements. `grainline.py` decides where each panel is cut and `chart.py` lays it flat, so a thread has its real width everywhere. `textile.py` and `leather.py` draw the swatches, with the shared parts in `swatch.py`. `wear.py` marks each piece by its place on the body with sweat, dust, mud and rubbing. It changes tint, roughness and reflection, never the shape.
+
 ## Side-laced boots
 
 ```powershell

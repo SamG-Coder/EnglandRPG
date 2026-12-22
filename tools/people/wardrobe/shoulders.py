@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import unit
 
-from . import finish, tailor
+from . import finish, fit, tailor
 from .panels import ramp
 from .seams import running
 
@@ -50,8 +50,7 @@ def seams(pattern, dye):
             [[-3.1, -0.81], [-2.4, 0.8], [-1.2, 1.5], [1.1, 1.4], [2.1, 0.7], [2.7, -0.83]]
         )
         g = pos + across * profile[:, 0, None, None] + n * profile[:, 1, None, None]
-        uv = np.broadcast_to(_sample(piece.st, chart), g.shape[:-1] + (2,)).copy()
-        uv[:, :, 0] += profile[:, 0, None]
+        uv = np.stack(np.broadcast_arrays(profile[:, 0, None], fit.arc_distance(pos, 0)), -1)
         reverse = side < 0
         offset = np.broadcast_to(chart, uv.shape)
         yield (

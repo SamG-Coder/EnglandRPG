@@ -85,6 +85,7 @@ void storeSignal(uint i, Signal s, float age){
             result+=bounced;
             if(frame.view.z>0.)pong[i].specular=vec4(bounced,reflection[i].z==BELOW_PANEL?-1.:0.);
             if(frame.mode.w<5u||frame.mode.w==7u) {
+                result+=s.direct.x*hideShine(i);
                 if((hitInfo[i].z&GLASS)!=0u) {
                     uvec4 optical=reflection[i];
                     vec3 base=optical.w==0u?vec3(1.):unpackUnorm4x8(optical.w).rgb;

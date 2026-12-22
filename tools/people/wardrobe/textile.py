@@ -1,15 +1,23 @@
 """Metric linen tabby and wool twill. The material moves in pattern space."""
 
-import struct
-
 import numpy as np
 from exterior import LOCAL_MAP, village
-from mesh import unit, vertex
-from scipy.ndimage import gaussian_filter
+from mesh import vertex
+
+from .swatch import Tile, halve, level, reflect, smooth, write
 
 # A small material repeat at real yarn scale. Broad dye and handling variation
-# belong to the piece, not the repeat. Four samples across a typical thread.
+# belong to the piece, not the repeat. Seven samples across a linen thread.
 REPEAT = 89.6
+SIDE = 1024
+# The shirt draws its cloth this much finer than the shared repeat.
+LINEN = 1.17
+# Linear colours the light bounces between inside each cloth, and the mean
+# response of each approved swatch. New relief must not change either dye.
+FLAX = np.array([0.541, 0.403, 0.264])
+BLUE = np.array([0.031, 0.058, 0.096])
+FLEECE = np.array([0.120, 0.090, 0.067])
+MEAN_LINEN, MEAN_COTE, MEAN_HOSE = 0.6372, 0.6973, 0.6830
 
 
 def grain(uv, scale):
@@ -43,122 +51,94 @@ def handled(p, uv, ends, seams, detail):
     return 1.0 + pale + worn - 0.15 * dust
 
 
-def _thread(rng, x, y, count):
-    # Narrow warp and weft lanes never change yarn identity. A hand-spun
-    # slub has a finite length, so the broad lines don't form graph paper.
-    t = y * (2 * np.pi)
-    cycle = count * x + 0.12 * np.sin(4 * t) + 0.054 * np.sin(11 * t + 18 * np.pi * x)
-    i = np.floor(cycle).astype(int) % count
-    a, b, c, d, e = np.moveaxis(rng.normal(size=(count, 5)).clip(-2.35, 2.35)[i], -1, 0)
-    slub = (
-        np.exp(-38 * (1 - np.cos(t - 3 * a))) + 0.46 * np.maximum(0, np.cos(7 * t + e) - 0.82) * 5.0
-    )
-    radius = 0.48 + 0.052 * b + 0.14 * slub
-    u = (cycle % 1 - 0.5) / radius
-    arc = np.sqrt(np.maximum(0.0, 1 - u**2))
-    fade = 0.5 + 0.5 * np.sin(3 * t + d)
-    spun = 0.032 * np.sin(46 * t + 3 * e + u)
-    pale = np.maximum(a - 1.1, 0.0) * np.exp(-1.7 * (1.0 - np.cos(2 * t + 3 * c)))
-    tint = 1 + 0.103 * c * (0.3 + 0.94 * fade) + 0.21 * slub + 0.43 * pale + spun
-    return i, arc * (1 + 0.36 * slub + 0.08 * d), tint
-
-
-def _crimp(rng, u, v):
-    """Low creases and uneven beating in the fabric plane. Repeat continuously."""
-    w = u * 2 * np.pi
-    h = v * 2 * np.pi
-    field = 0.0
-    for k in range(18):
-        phase = rng.uniform(0.0, 2 * np.pi)
-        x, y = (w, h) if k % 2 else (h, w)
-        grain = rng.integers(3, 14) * x + rng.integers(-2, 3) * y
-        wave = grain + phase + 0.46 * np.sin(y + 2 * phase) + 0.26 * np.sin(2 * x + 3 * y)
-        field += np.sin(wave) * rng.uniform(0.12, 0.31)
-    return field
-
-
-def _crossing(x, y, warp, weft):
-    """Round the transition between visible yarns so diagonals stay soft."""
-    t = np.clip(0.5 + 1.35 * (x - y), 0.0, 1.0)
-    return weft + t * t * (3.0 - 2.0 * t) * (warp - weft)
-
-
-def _nap(rng, shape, width, length, slope):
-    """Small, overlapping fibre bundles along the twill. Tile in both axes."""
-    field = gaussian_filter(rng.normal(size=shape), width, mode="wrap")
-    # Follow a warp rib for part of its length, then break up its direction.
-    fleece = np.zeros_like(field)
-    for i in range(-length, length + 1):
-        fleece += np.roll(field, (i, round(i * slope)), axis=(0, 1))
-    return (fleece - fleece.mean()) / fleece.std()
-
-
 def linen(target, seed=1368):
-    """Write Village V01 linear-response swatch, not prelit fibres."""
-    side = 512
-    rng = np.random.default_rng(seed)
-    v, u = (np.mgrid[:side, :side] + 0.5) / side
-    i, warp, a = _thread(rng, u, v, 124)
-    j, weft, b = _thread(rng, v, u, 112)
-    over = (i + j) % 2 == 0
-    x, y = warp + 0.32 * over, weft + 0.32 * ~over
-    crimp = _crimp(rng, u, v)
-    h = 0.103 * np.maximum(x, y) + 0.053 * crimp + rng.normal(0.0, 0.006, size=u.shape)
-    # Flax catches the light in short slubs, not long bright grid lines.
-    yarn = _crossing(x, y, a, b)
-    slub = _nap(rng, u.shape, 1.3, 8, 0.0)
-    slub += 0.81 * _nap(rng, u.shape, 1.42, 10, 0.0).T
-    h += 0.036 * slub
-    albedo = (0.23 + 0.77 * yarn) * (0.56 + 0.37 * np.minimum(warp + weft, 1.0))
-    albedo *= 1.0 + 0.047 * crimp + 0.087 * slub + rng.normal(0.0, 0.038, size=u.shape)
-    rough = np.clip(0.94 - 0.13 * np.maximum(warp, weft) - 0.04 * crimp, 0.58, 0.96)
-    _swatch(target, h, albedo, rough)
+    """Hand-spun flax tabby, 20 warps by 16 wefts to the centimetre as worn.
+
+    York 1445 (Archaeology of York 17/5) counts 20 x 12 in the same weave.
+    A washed shirt closes most of the gaps, but never all of them.
+    """
+    tile = Tile(seed, 2 * SIDE, REPEAT / LINEN)
+    warp, weft = np.indices((154, 122))
+    over = np.where((warp + weft) % 2, -1.0, 1.0).astype("f")
+    a, _, ta = tile.yarns(over, half=0.46, thick=0.105, crimp=0.08, uneven=1.0, slub=0.5, lots=0.02)
+    b, _, tb = tile.yarns(
+        -over.T, half=0.47, thick=0.115, crimp=0.08, uneven=1.25, slub=0.7, lots=0.025
+    )
+    b, tb = b.T, tb.T
+    face, nearest = a > b, np.maximum(a, b)
+    height = np.maximum(nearest, -0.20)
+    # The fibres lie almost along each yarn, turned a little by spinning.
+    size, twist = (0.9, 0.03), 0.24
+    fibre = np.where(face, tile.noise(size, np.pi / 2 + twist), tile.noise(size, twist))
+    loose, _ = tile.strands(2600, 3.2, 1.3)
+    loose = np.clip(1.6 * loose, 0.0, 1.0)
+    height += 0.0045 * fibre + 0.018 * loose
+    # A hole shows the dark inside of the shirt.
+    hole = nearest < -5.0
+    view = np.where(hole, 0.30, tile.openness(height, (0.10, 0.55), (0.25, 0.55), (0.6, 0.35)))
+    shade = 1.0 + np.where(face, ta, tb) + 0.055 * fibre + 0.06 * loose
+    shade = np.where(hole, 0.75, shade)
+    rough = 0.90 - 0.17 * smooth((height - 0.02) / 0.15) + 0.01 * fibre
+    height, view, shade, rough = map(halve, (height, view, shade, rough))
+    colour = shade[..., None] * reflect(FLAX, view[..., None])
+    # Many washes have pressed the round yarns flat.
+    height = 0.7 * height
+    write(target, height, level(colour, MEAN_LINEN, SIDE, SIDE / 18.0), rough, 2.0 * tile.texel)
 
 
 def wool(target, seed=853, *, coarse=False):
-    """A slightly matted 2/1 face on the cote, finer 2/2 twill on the hose."""
-    rng = np.random.default_rng(seed)
-    side = 512
-    v, u = (np.mgrid[:side, :side] + 0.5) / side
-    # Bedern textile 14588 (Archaeology of York 17/15) has 15 x 10 yarns
-    # per cm. Round each axis to a whole number of weave repeats.
-    warp_count, weft_count, repeat = (135, 90, 3) if coarse else (96, 88, 4)
-    i, warp, a = _thread(rng, u, v, warp_count)
-    j, weft, b = _thread(rng, v, u, weft_count)
-    over = (i - j) % repeat < 2
-    x, y = warp + 0.56 * over, weft + 0.56 * (~over)
-    crimp = _crimp(rng, u, v)
-    direction = weft_count / warp_count
-    nap = _nap(rng, u.shape, 0.94, 4, direction)
-    fleck = _nap(rng, u.shape, 2.55, 9, direction)
-    raised = np.maximum(x, y)
-    yarn = _crossing(x, y, a, b)
-    h = 0.075 * raised + 0.041 * crimp + 0.036 * nap
-    albedo = 0.96 + 0.48 * (yarn - 1.0) + 0.12 * (raised - 1.1)
-    albedo += 0.017 * crimp + 0.065 * nap + 0.031 * fleck
-    if coarse:
-        # A mottled, lightly fulled surface still carries the underlying rib.
-        h += 0.032 * raised + 0.033 * fleck
-        albedo += 0.090 * (raised - 1.1) + 0.023 * nap + 0.031 * fleck
-    rough = np.clip(0.91 - 0.038 * raised - 0.028 * crimp + 0.028 * nap, 0.68, 0.99)
-    _swatch(target, h, albedo, rough)
+    """Carded wool. A fulled 2/1 twill for the cote, a barer 2/2 for the hose.
 
+    Bedern textile 14588 (Archaeology of York 17/15) has 15 x 10 yarns to
+    the centimetre. The face is drawn from separate fibres, laid down in
+    turn. Fulling hides most of the weave and gathers them into tufts.
+    """
+    tile = Tile(seed, SIDE, REPEAT)
+    counts, repeat = ((135, 90), 3) if coarse else ((96, 88), 4)
+    warp, weft = np.indices(counts)
+    over = np.where((warp - weft) % repeat < 2, 1.0, -1.0).astype("f")
+    shape = dict(half=0.60, crimp=0.11, uneven=1.1, lots=0.03)
+    a, _, ta = tile.yarns(over, thick=0.15, **shape)
+    b, _, tb = tile.yarns(-over.T, thick=0.16, **shape)
+    b, tb = b.T, tb.T
+    height = np.maximum(np.maximum(a, b), -0.25)
+    shade = 1.0 + tile.blur(np.where(a > b, ta, tb), 0.12)
+    felt = tile.blur(height, 0.23 if coarse else 0.10)
+    height = felt if coarse else 0.4 * height + 0.6 * felt
+    view = tile.openness(height, (0.12, 0.5), (0.3, 0.6), (0.7, 0.4))
+    pale = np.zeros_like(height)
+    layers = 8 if coarse else 6
+    for k in range(layers):
+        # The lowest fibres still run with the yarn, the last ones anywhere.
+        rise = k / (layers - 1)
+        angle = (k % 2) * np.pi / 2 if rise < 0.55 else None
 
-def _swatch(target, h, albedo, roughness):
-    side = len(h)
-    slope = [(np.roll(h, 1, k) - np.roll(h, -1, k)) * side / (2 * REPEAT) for k in (1, 0)]
-    normal = unit(np.stack([*slope, np.ones_like(h)], axis=-1))
-    # Leave room in the swatch for pale slubs. Item tints are linear RGB.
-    paint = np.clip(albedo * 0.674, 0.045, 1)
-    paint = np.rint(255 * (1.055 * paint ** (1 / 2.4) - 0.055))
-    planes = np.full((3, side, side, 4), 255, np.uint8)
-    planes[0, :, :, :3] = paint[:, :, None]
-    planes[1, :, :, :3] = np.rint(127.5 * (1 + normal))
-    planes[2, :, :, 1] = np.rint(255 * roughness)
-    planes[2, :, :, 2] = 0
-    with target.open("wb") as f:
-        f.write(struct.pack("<2I", side, side))
-        planes.tofile(f)
+        def tone(rng, n):
+            return 0.20 * rng.standard_normal(n) + 2.0 * (rng.random(n) < 0.02)
+
+        cover, value = tile.strands(
+            4200 if coarse else 2600, 2.2, 1.0 + 0.9 * rise, angle, 0.4 + 0.6 * rise, tone
+        )
+        cover = 0.66 * np.clip(1.5 * cover, 0.0, 1.0)
+        # A few undyed or kempy hairs stay visibly paler than the rest.
+        hair = np.clip(value - 0.8, 0.0, 1.0)
+        shade += cover * (0.88 + 0.30 * rise + np.minimum(value, 0.6) - shade)
+        pale += cover * (hair - pale)
+        view += cover * (1.0 - view) * (0.35 + 0.6 * rise)
+        height += 0.030 * cover
+    tuft = tile.noise(0.15) + 0.8 * tile.noise(0.40)
+    # Fulling and wear gather them again into clumps of a few millimetres.
+    clump = tile.noise(0.9) + 0.9 * tile.noise(2.2) + 0.6 * tile.noise(5.0)
+    shade *= 1.0 + (0.075 if coarse else 0.045) * tuft + (0.060 if coarse else 0.045) * clump
+    height += 0.012 * tuft + (0.022 if coarse else 0.012) * clump
+    dye = BLUE if coarse else FLEECE
+    colour = shade[..., None] * reflect(dye, view[..., None] ** 1.3)
+    colour += pale[..., None] * np.array([0.62, 0.50, 0.38])
+    # The loose nap over the cloth follows its roughness, see fabric.glsl.
+    rough = 0.95 if coarse else 0.90
+    rough = rough - 0.06 * smooth(0.5 + 3.0 * (height - height.mean()))
+    mean = MEAN_COTE if coarse else MEAN_HOSE
+    write(target, height, level(colour, mean, SIDE, SIDE / 18.0), rough, tile.texel)
 
 
 def cloth(points, normals, colour, faces, st=None, gloss=0.028, roughness=1.0):

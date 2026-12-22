@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import unit, write_item
 
-from . import finish, fit, leather, textile
+from . import finish, fit, leather, textile, wear
 from .cord import line
 from .panels import Pattern, ramp, refine_grid
 from .seams import running
@@ -51,7 +51,9 @@ def cut(torso, delta):
     grid = np.concatenate([grid, grid[:, :1]], axis=1)
     pattern = Pattern()
     pattern.add(fit.studio(grid), 1.0, 1.0)
-    pattern.cloth[0].st = fit.grain(grid)
+    # A strap is cut straight. Bending it does not lengthen either edge.
+    length = fit.arc_distance(grid[ROWS // 2], 0)
+    pattern.cloth[0].st = np.stack(np.broadcast_arrays(length, fit.arc_distance(grid, 0)), -1)
     return pattern.sew()
 
 
@@ -89,11 +91,11 @@ def strap(pattern):
     chart = np.moveaxis(np.indices(points.shape[:2]), 0, -1) / DETAIL
     uv = refine_grid(piece.st, DETAIL)
     x, y = np.moveaxis(uv, -1, 0)
-    wear = 1.0 + 0.085 * np.sin(0.083 * x) - 0.22 * ramp(abs(y - 12.0), 9.0, 12.0)
-    wear += 0.11 * leather.wear_field(points, 8.0) + 0.073 * leather.wear_field(
+    shade = 1.0 + 0.085 * np.sin(0.083 * x) - 0.22 * ramp(abs(y - 12.0), 9.0, 12.0)
+    shade += 0.11 * leather.wear_field(points, 8.0) + 0.073 * leather.wear_field(
         points, 2.4
     )
-    yield finish.surface(points, n, HIDE * wear[..., None], False, uv), chart
+    yield finish.surface(points, n, HIDE * shade[..., None], False, uv), chart
     yield from finish.turn(points, n, chart, HIDE, False, THICKNESS)
     for k in (2, -3):
         yield running(points[k], n[k], TWINE, 4.5, 0.25, 93 + k, chart=chart[k])
@@ -194,10 +196,10 @@ def buckle(front):
         _, vertices, triangles = line(
             path, radius, np.array([0.031, 0.025, 0.018]), False
         )
-        wear = leather.wear_field(vertices[:, :3] * 1000, 1.43)
-        vertices[:, :3] += vertices[:, 4:7] * (0.000107 * wear[:, None])
-        vertices[:, 8:11] *= 1.0 + 0.26 * wear[:, None]
-        vertices[:, 3] = np.clip(0.39 - 0.08 * wear, 0.27, 0.68)
+        rust = leather.wear_field(vertices[:, :3] * 1000, 1.43)
+        vertices[:, :3] += vertices[:, 4:7] * (0.000107 * rust[:, None])
+        vertices[:, 8:11] *= 1.0 + 0.26 * rust[:, None]
+        vertices[:, 3] = np.clip(0.39 - 0.08 * rust, 0.27, 0.68)
         vertices[:, 7] = 0.084
         yield ("metal", "lower"), vertices, triangles
 
@@ -214,7 +216,7 @@ def make(folder, torso, delta):
         for part in (strap(pattern), end(front)):
             for layer, v, t in solver.panel(0, part, 1):
                 v[:, 12:14] *= textile.REPEAT / leather.REPEAT
-                v[:, 7] = 0.039
+                wear.girdle(v)
                 yield layer, v, t
 
     name = "leather-girdle"
