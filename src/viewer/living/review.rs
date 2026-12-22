@@ -2,7 +2,7 @@
 //! the player, while pictures are kept. `--smoke-village FOLDER` starts it
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
-use crate::viewer::understudy::Understudy;
+use crate::{parish::Slot, viewer::understudy::Understudy};
 use glam::{EulerRot, Mat4, Quat, Vec2};
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -18,6 +18,10 @@ enum Step {
     /// Changes something in the state, named as in parish.json. Null takes it
     /// out.
     State(Value),
+    /// Somebody takes off what he wears in this place, or puts on what he
+    /// has for it.
+    TakeOff(String, Slot),
+    PutOn(String, Slot),
     /// Shows a small thing from here on: its name, the place, and degrees
     /// about X, then Y, then Z.
     Put(String, [f32; 3], [f32; 3]),
@@ -127,6 +131,31 @@ impl Living {
         self.parish = parish;
         Ok(())
     }
+
+    fn dress(&mut self, who: &str, slot: Slot, on: bool) -> Result<()> {
+        let kinds = &self.kinds;
+        let done = match self.cast.iter().position(|name| name == who) {
+            // The player keeps in his pack what he does not wear.
+            Some(0) if on => {
+                let man = &mut self.parish.man;
+                let fits = |t| kinds.of(t).is_some_and(|k| k.slot == Some(slot));
+                (man.pack.iter().rposition(fits)).is_some_and(|at| man.use_from_pack(at, kinds))
+            }
+            Some(0) => self.parish.man.take_off(slot),
+            Some(_) => {
+                let off = self.parish.taken_off.entry(who.into()).or_default();
+                if on {
+                    off.remove(&slot)
+                } else {
+                    slot != Slot::Braies && off.insert(slot)
+                }
+            }
+            None => false,
+        };
+        let what = if on { "put on" } else { "take off" };
+        ensure!(done, "{who} has no {slot:?} to {what}");
+        Ok(())
+    }
 }
 
 impl Live {
@@ -142,6 +171,11 @@ impl Live {
             }
             Step::State(by) => {
                 (self.living.as_mut().context("no living village")?).change(by)?;
+                true
+            }
+            Step::TakeOff(who, slot) | Step::PutOn(who, slot) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.dress(who, *slot, matches!(step, Step::PutOn(..)))?;
                 true
             }
             Step::Put(name, at, turn) => {
@@ -255,10 +289,11 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
-            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] } ] }"#,
+            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] },
+            { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 13));
+    assert_eq!((play.hz, play.steps.len()), (30, 15));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -282,4 +317,26 @@ fn a_review_is_read_from_a_short_list() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());
+}
+
+#[test]
+fn a_review_changes_the_clothes_of_everybody() {
+    let items = ["short-linen", "linen-shirt"].map(str::to_owned);
+    let cast = ["william", "alan"].map(str::to_owned);
+    let mut living = Living::new(cast.into(), &items, None).unwrap();
+    let before = living.parish.clone();
+    for (who, slot) in [("william", Slot::Shirt), ("alan", Slot::Cote)] {
+        assert!(living.dress(who, slot, true).is_err());
+        living.dress(who, slot, false).unwrap();
+        assert!(living.dress(who, slot, false).is_err());
+        assert!(living.dress(who, Slot::Braies, false).is_err());
+    }
+    let man = &living.parish.man;
+    assert!(!man.worn.contains_key(&Slot::Shirt) && man.pack[0].kind == "linen-shirt");
+    assert!(living.parish.taken_off["alan"].contains(&Slot::Cote));
+    living.dress("william", Slot::Shirt, true).unwrap();
+    living.dress("alan", Slot::Cote, true).unwrap();
+    assert_eq!(living.parish.man, before.man);
+    assert!(living.parish.taken_off["alan"].is_empty());
+    assert!(living.dress("nobody", Slot::Shirt, false).is_err());
 }

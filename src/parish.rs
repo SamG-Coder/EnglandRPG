@@ -18,6 +18,7 @@ use anyhow::{Context, Result, ensure};
 use money::Purse;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -42,6 +43,9 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// What the others have taken off for now, by who they are.
+    #[serde(default)]
+    pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
 }
 
 impl Parish {
@@ -60,6 +64,7 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            taken_off: BTreeMap::new(),
         }
     }
 
@@ -84,6 +89,7 @@ impl Parish {
                 })
                 && (man.worn.iter())
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
+                && !(self.taken_off.values()).any(|off| off.contains(&Slot::Braies))
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x)),
