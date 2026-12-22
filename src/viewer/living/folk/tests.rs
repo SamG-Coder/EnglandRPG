@@ -196,6 +196,7 @@ impl Stage {
             village.rounds.spot(man.round.unwrap(), man.place)
         });
         let eye = self.floor.step(first[0].extend(0.), Vec3::ZERO);
+        village.stood = Some([self.view.eye.truncate(), first[0]]);
         self.bout.set_down(eye, first[1], &self.floor);
         (village.others).put(0, second, &mut self.floor).unwrap();
     }
@@ -307,6 +308,30 @@ fn a_saved_village_goes_on_as_it_was_left() {
     assert_eq!(again.state(2), ("bunk", Some(Act::Sleep), true));
 }
 
+/// Somebody who plays from a list is put somewhere else, and the duel begins
+/// anew.
+#[test]
+fn a_duel_that_begins_anew_leaves_him_where_he_was() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(5.98);
+    stage.run(30., 9.);
+    let begins = |stage: &mut Stage| {
+        let before = stage.at(1);
+        let view = chase::control(FAR_AWAY.extend(crate::footing::EYE), Vec3::Y);
+        stage.bout.restart(view, &stage.floor).unwrap();
+        stage.draw(1. / 30.);
+        let far = stage.at(1).distance(before);
+        assert!(far < 0.1, "he is {far} m from where he was");
+    };
+    assert_eq!(stage.state(1).1, None);
+    begins(&mut stage);
+    stage.run(30., 40.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+    begins(&mut stage);
+    stage.run(30., 1.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+}
+
 /// The player stands in the lane, in the door and where somebody works.
 #[test]
 fn nobody_walks_over_the_player_or_stops_for_good() {
@@ -391,6 +416,29 @@ fn who_finds_the_player_in_a_door_steps_aside_and_goes_in_later() {
         stage.moves(FAR_AWAY);
         stage.run(hz, 40.);
         assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
+    }
+}
+
+/// Both have to go out and wait side by side until he is gone.
+#[test]
+fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
+    for hz in [30., 60., 144.] {
+        let door = Vec2::new(-8.45, 4.1);
+        let mut stage = Stage::small(door);
+        stage.living.go_on_to(12.);
+        stage.put(["bed", "bed"]);
+        stage.belongs(1, "stand", 0.);
+        stage.belongs(2, "stack", 1.5);
+        stage.nearest = f32::MAX;
+        stage.run(hz, 100.);
+        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+        assert!([1, 2].iter().all(|i| stage.at(*i).y > 4.));
+        stage.moves(FAR_AWAY);
+        stage.run(hz, 60.);
+        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+        let works = |place| (place, Some(Act::Work), true);
+        assert_eq!(stage.state(1), works("stand"), "{hz} Hz");
+        assert_eq!(stage.state(2), works("stack"), "{hz} Hz");
     }
 }
 

@@ -23,8 +23,10 @@ const APART: f32 = 0.9;
 /// far from the start of a way it is still his.
 const THERE: f32 = 2.;
 const START: f32 = 0.7;
-/// How much longer a way is than the straight line, more or less.
+/// How much longer a way is than the straight line, more or less, and how many
+/// metres it can lead round a house besides.
 const WINDING: f32 = 1.3;
+const ROUND: f32 = 40.;
 /// Seconds after which he looks for a way again if there was none.
 const AGAIN: f32 = 20.;
 /// Nobody runs faster, in metres in a second. More is a change of place.
@@ -355,7 +357,7 @@ impl Village {
                     let ends = [due.before, due.place].map(|place| self.rounds.spot(round, place));
                     let gone = self.rounds.rounds[round].pace * (due.since / self.clock) as f32;
                     (man.place, man.left, man.goes) = (due.place, due.left, Goes::Nowhere);
-                    if gone < WINDING * ends[0][0].distance(ends[1][0]) {
+                    if gone < WINDING * ends[0][0].distance(ends[1][0]) + ROUND {
                         man.goes = Goes::Soon;
                         man.since = Some(time.after(-due.since));
                         ends[0]
@@ -608,6 +610,32 @@ impl Village {
         }
     }
 
+    /// Where the duel has begun anew it has put the second man somewhere else.
+    /// He goes on from where he was.
+    fn come_back(&mut self, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
+        let second = self.stand(0, now).filter(|_| self.bodies > 0);
+        let Some(([_, was], (at, ..))) = self.stood.zip(second) else {
+            return Ok(());
+        };
+        if at.distance(was) < START || self.all[0].round.is_none() || self.fights(0, now) {
+            return Ok(());
+        }
+        let known = now.parish.folk.get(&self.all[0].who);
+        let faces = known.map_or(self.all[0].side, |it| it.faces.into());
+        let others = self.people(now).into_iter();
+        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(0)))
+            .map(|(_, at)| at)
+            .collect();
+        self.set_down(0, [was, faces], &others, now, frames)?;
+        if matches!(self.all[0].goes, Goes::Through(_)) {
+            manners::let_go(now, None);
+        }
+        if !matches!(self.all[0].goes, Goes::Nowhere) {
+            self.all[0].goes = Goes::Soon;
+        }
+        Ok(())
+    }
+
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         let leap = self.stood.is_none() || now.parish.folk.is_empty();
         rain(now, leap);
@@ -616,6 +644,7 @@ impl Village {
         if leap {
             self.put_all(now, frames)?;
         } else {
+            self.come_back(now, frames)?;
             self.fresh += now.dt;
             if now.dt > 0. && now.passed > 0. {
                 self.clock = now.passed / f64::from(now.dt);
@@ -654,7 +683,8 @@ impl Village {
             }
         }
         let player = now.view.eye.truncate();
-        let second = self.stand(0, now).map_or(player, |(at, ..)| at);
+        let second = self.stand(0, now).filter(|_| self.bodies > 0);
+        let second = second.map_or(player, |(at, ..)| at);
         let places = [player, second];
         let stood = self.stood.replace(places).filter(|_| !leap && now.dt > 0.);
         let bodies: [Body; 2] = std::array::from_fn(|i| Body {

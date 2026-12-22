@@ -13,10 +13,12 @@ const NEVER: f32 = 12.;
 /// and until he tries again where there was no way through.
 const PASSES: f32 = 3.;
 const LATER: f32 = 7.;
-/// Metres within which somebody before him is in his way, and that he keeps
-/// from the way of somebody for whom he makes room.
+/// Metres within which somebody before him is in his way, that he keeps from
+/// the way of somebody for whom he makes room, and that he needs to himself
+/// where he takes hold of the gate.
 const CLOSE: f32 = 1.5;
 const OFF: f32 = 1.;
+const ALONE: f32 = 0.85;
 /// How much longer another way can be, in metres.
 const DETOUR: f32 = 60.;
 /// He sees from so many metres away that the gate is shut, opens one leaf
@@ -250,6 +252,15 @@ impl Village {
         let [end, yard] = gate.end(leaf, 1.);
         let side = if (at - end).dot(yard) > 0. { 1. } else { -1. };
         let stance = gate.stance(leaf, gate.shut()[leaf], side);
+        let people = self.people(now).into_iter();
+        let other = (people.filter(|(who, _)| *who != Some(i)))
+            .find(|(_, there)| there.distance(stance) < ALONE);
+        if let Some((who, there)) = other {
+            // Somebody stands in his way there. He looks at him and waits.
+            self.all[i].eyes.turn_to(who.map_or(0, |k| k + 1));
+            self.step_aside(i, &ahead[..9], there, LATER, now);
+            return Ok(true);
+        }
         if let Some(gate) = &mut now.gate {
             gate.held = Some(leaf);
         }
@@ -353,8 +364,11 @@ impl Village {
                 self.all[i].wait = LATER;
             }
             None => {
-                let_go(now, (step == Step::Shuts).then_some(1.));
-                (self.all[i].goes, self.all[i].wait) = (Goes::Soon, 0.);
+                // Either it is done, or somebody has come in his way.
+                let done = step == Step::Shuts;
+                let_go(now, done.then_some(1.));
+                let wait = if done { 0. } else { LATER };
+                (self.all[i].goes, self.all[i].wait) = (Goes::Soon, wait);
             }
         }
     }

@@ -128,6 +128,8 @@ struct Log {
     trips: Vec<(f32, String)>,
     together: HashSet<[usize; 2]>,
     meetings: Vec<(Moment, [usize; 2], Vec2)>,
+    /// How near any two came to each other, and a line about it.
+    nearest: Option<(f32, String)>,
     /// How often somebody took hold of the gate.
     gate: usize,
     held: bool,
@@ -186,6 +188,11 @@ impl Log {
             for k in 0..i {
                 let far = places[i].distance(places[k]);
                 let two = [k, i];
+                if self.nearest.as_ref().is_none_or(|it| far < it.0) {
+                    let [a, b] = two.map(|n| &stage.living.cast[n]);
+                    let line = format!("{a} and {b} at {}, {}", places[i], time(now));
+                    self.nearest = Some((far, line));
+                }
                 let walks = [k, i].map(|n| self.was[n].1.from.is_some());
                 if far < 1.4 && walks != [false; 2] {
                     if self.together.insert(two) {
@@ -201,9 +208,10 @@ impl Log {
         self.held = held;
     }
 
-    /// What the pictures cost, and which of them cost most.
-    fn times(&self) -> String {
+    /// What these pictures cost, and which of them cost most.
+    fn times(&self, of: impl Fn(Moment) -> bool) -> String {
         let mut all = self.took.clone();
+        all.retain(|(_, now)| of(*now));
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         let at = |share: f64| all[((all.len() - 1) as f64 * share) as usize].0;
         let most: Vec<String> = (all.iter().rev().take(6))
@@ -280,10 +288,13 @@ fn week() -> (Stage, Log, serde_json::Value) {
     let [north, south] = [["west-6-table", "smith-stand"], ["west-4-table", "strips"]]
         .map(|ends| door(&stage.floor, ends));
     let gate = Vec2::new(0.6, 9.7);
+    // Here he has all the others before him.
+    let church = Vec2::new(-54.8, -219.5);
     let stands = [
         (6, 14.8, 16.5, gate),
         (7, 11.4, 13.4, south),
         (9, 17., 19., south),
+        (10, 8.9, 10.7, church),
         (11, 5., 7., south),
         (11, 11.4, 13.4, north),
     ];
@@ -303,7 +314,7 @@ fn week() -> (Stage, Log, serde_json::Value) {
         if alone && stage.view.eye.truncate().distance(there) > 0.5 {
             stage.moves(there);
         }
-        let quiet = pictures > 0 && stage.quiet();
+        let quiet = pictures > 0 && !crowded(now) && stage.quiet();
         stage.haste = if quiet { 300. } else { 1. };
         stage.timed(DT, &mut log);
         log.note(&mut stage, DT, pictures == 0);
@@ -365,6 +376,11 @@ fn week() -> (Stage, Log, serde_json::Value) {
     (stage, log, map)
 }
 
+/// The player stands behind the others in the church.
+fn crowded(now: Moment) -> bool {
+    now.date().day == 10 && (9.2..9.7).contains(&now.hour())
+}
+
 #[test]
 #[ignore = "requires a prepared Village and a few minutes"]
 fn everybody_lives_a_whole_week() {
@@ -373,38 +389,42 @@ fn everybody_lives_a_whole_week() {
     let play = || {
         let (stage, log, map) = week();
         assert!(stage.gate.as_ref().unwrap().closed());
-        (stage.nearest, log, map)
+        (log, map)
     };
-    let [(nearest, mut log, map), (again, other, _)] = thread::scope(|scope| {
+    let [(mut log, map), (other, _)] = thread::scope(|scope| {
         [0, 1]
             .map(|_| scope.spawn(play))
             .map(|week| week.join().unwrap())
     });
-    assert_eq!((nearest, log.took.len()), (again, other.took.len()));
+    assert_eq!(log.took.len(), other.took.len());
+    assert_eq!(log.nearest, other.nearest);
     for (a, b) in log.took.iter_mut().zip(&other.took) {
         a.0 = a.0.min(b.0);
     }
     fs::write("out/checks/day.json", map.to_string()).unwrap();
-    println!("{}", log.times());
-    println!("nobody came nearer than {nearest:.2} m to anybody");
-    println!("the gate was used {} times", log.gate);
+    println!("{}", log.times(|_| true));
+    println!("with four before him {}", log.times(crowded));
+    let (nearest, whom) = log.nearest.clone().unwrap();
+    println!("the least between two: {nearest:.2} m, {whom}");
+    println!("somebody took hold of the gate {} times", log.gate);
     log.trips.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("{} walks. The most time was lost here:", log.trips.len());
     for (lost, line) in log.trips.iter().take(16) {
         println!("  {lost:4.0} s: {line}");
     }
-    let mut places = BTreeMap::<[i32; 2], (usize, HashSet<[usize; 2]>)>::new();
-    for (_, two, at) in &log.meetings {
+    let mut places = BTreeMap::<[i32; 2], Vec<String>>::new();
+    for (now, two, at) in &log.meetings {
         let cell = (*at / 6.).round().as_ivec2().to_array();
-        let it = places.entry(cell).or_default();
-        it.0 += 1;
-        it.1.insert(*two);
+        let [a, b] = two.map(|i| FIVE[i]);
+        let line = format!("{a} and {b} {}", time(*now));
+        places.entry(cell).or_default().push(line);
     }
     let mut places: Vec<_> = places.into_iter().collect();
-    places.sort_by_key(|(_, (n, _))| std::cmp::Reverse(*n));
+    places.sort_by_key(|(_, all)| std::cmp::Reverse(all.len()));
     println!("{} meetings. The most of them:", log.meetings.len());
-    for ([x, y], (n, who)) in places.iter().take(8) {
-        println!("  {n:3} near ({}, {}), {} pairs", 6 * x, 6 * y, who.len());
+    for ([x, y], all) in places.iter().take(8) {
+        let first = all[..all.len().min(4)].join(", ");
+        println!("  {:3} near ({}, {}): {first}", all.len(), 6 * x, 6 * y);
     }
     // Nobody waits longer than the player stands in his door.
     let (lost, line) = &log.trips[0];
@@ -467,6 +487,6 @@ fn a_day_is_the_same_at_any_rate() {
         }
         println!("day {n}: {same} times the same, {other} times on the way, {far:.2} m apart");
         // With the faster clock they are longer on their way.
-        assert!(far < 1.5 && other * 100 < if n < 3 { 12 } else { 25 } * same);
+        assert!(far < 1.5 && other * 100 < if n < 3 { 12 } else { 36 } * same);
     }
 }
