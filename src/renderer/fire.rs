@@ -1,13 +1,88 @@
 //! The volume and its cumulative distribution are independent of the camera,
-//! sample sequence and positive intensity. Sources keep their world positions
-//! for the lifetime of the renderer. Transport applies the current intensity.
-use super::{Access, Programs, Queue, Stage, Vec4, vk};
+//! sample sequence and positive intensity. Hearths keep their world positions
+//! for the lifetime of the renderer, and flames that are carried stand behind
+//! them. Transport applies the current intensity.
+use super::{Access, Programs, Queue, Scene, Stage, Vec4, vk};
+use bytemuck::{Pod, Zeroable};
+use glam::{Quat, Vec3};
+
+/// Fires of one picture, and how many of them can be carried. See frame.glsl.
+pub(super) const FIRES: usize = 8;
+pub(super) const CARRIED: usize = 4;
+/// Points on the line through a carried flame, from its root to its tip.
+pub const FLAME_POINTS: usize = 8;
+
+/// The box round a hearth in fire_grid.glsl and the smaller one round a flame
+/// that is carried, in metres, and how far each begins below its place and
+/// below the root of the flame.
+const HEARTH: Vec3 = Vec3::new(0.5, 0.5, 0.8);
+const CELLAR: f32 = 0.04;
+const ROOM: Vec3 = Vec3::new(0.3, 0.3, 0.6);
+const BELOW: f32 = 0.07;
+
+/// A flame that somebody carries, as it stands in the air for one picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Flame {
+    /// The line through its middle, and how many seconds ago the gas at each
+    /// point left the root.
+    pub line: [Vec4; FLAME_POINTS],
+    /// Where the same gas was in the last picture.
+    pub was: [Vec3; FLAME_POINTS],
+    /// Seconds on a clock of its own, which drive its eddies.
+    pub clock: f32,
+    /// One for the full strength of its volume.
+    pub power: f32,
+}
+
+/// The same for the shaders. See torch.glsl.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub(super) struct Torch {
+    turn: Vec4,
+    size: Vec4,
+    before: Vec4,
+    line: [Vec4; FLAME_POINTS],
+    was: [Vec4; FLAME_POINTS],
+}
+
+impl Flame {
+    /// Near the middle of its light.
+    fn middle(&self) -> Vec3 {
+        self.line[3].truncate()
+    }
+
+    /// Its place among the fires, and the box that lies along it. `before` is
+    /// the same flame in the last picture, if it burned.
+    pub(super) fn boxed(&self, before: Option<&Self>, scale: f32) -> (Vec4, Torch) {
+        let root = self.line[0].truncate();
+        let along = (self.line[FLAME_POINTS - 1].truncate() - root).normalize_or(Vec3::Z);
+        let size = ROOM / HEARTH;
+        let place = root - along * (BELOW - CELLAR * size.z);
+        let (was, power) = before.map_or((self.middle(), 0.), |old| (old.middle(), old.power));
+        let torch = Torch {
+            turn: Quat::from_rotation_arc(Vec3::Z, along).into(),
+            size: size.extend(self.clock),
+            before: was.extend(power * scale),
+            line: self.line.map(|p| (p.truncate() - place).extend(p.w)),
+            was: self.was.map(|p| (p - place).extend(0.)),
+        };
+        (place.extend(self.power * scale), torch)
+    }
+}
+
+/// Places for fires in the scene. Flames are carried where small things are.
+pub(super) fn places(scene: &Scene) -> usize {
+    let hearths = scene.hearths().len();
+    let carried = if scene.objects.is_empty() { 0 } else { CARRIED };
+    (hearths + carried).min(FIRES)
+}
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(super) struct State {
     time: f32,
     active: u8,
     count: u32,
+    carried: [Torch; CARRIED],
 }
 
 #[derive(Debug, PartialEq)]
@@ -18,7 +93,7 @@ enum Work {
 }
 
 impl State {
-    pub(super) fn new(time: f32, fires: &[Vec4]) -> Self {
+    pub(super) fn new(time: f32, fires: &[Vec4], carried: [Torch; CARRIED]) -> Self {
         // Match burn.comp's power test after all per-frame scales.
         let mut active = 0;
         for (i, fire) in fires.iter().enumerate() {
@@ -30,6 +105,7 @@ impl State {
             time: if active == 0 { 0. } else { time },
             active,
             count: fires.len() as u32,
+            carried,
         }
     }
 
@@ -95,7 +171,7 @@ mod tests {
     use super::*;
 
     fn field(time: f32, power: f32) -> State {
-        State::new(time, &[Vec4::new(1., 2., 3., power)])
+        State::new(time, &[Vec4::new(1., 2., 3., power)], Default::default())
     }
 
     #[test]
@@ -114,7 +190,10 @@ mod tests {
         let empty = State::default();
         let dark = field(7., 0.);
         let lit = field(7., 1.);
-        assert_eq!(State::new(7., &[]).work(empty), Work::Idle);
+        assert_eq!(
+            State::new(7., &[], Default::default()).work(empty),
+            Work::Idle
+        );
         assert_eq!(dark.work(empty), Work::Rebuild);
         assert_eq!(dark.work(lit), Work::Rebuild);
         assert_eq!(field(8., 0.).work(dark), Work::Idle);
@@ -125,11 +204,57 @@ mod tests {
     fn changing_which_hearth_is_lit_invalidates_the_distribution() {
         let mut sources = [Vec4::ZERO; 8];
         sources[0].w = 1.;
-        let first = State::new(0., &sources);
+        let first = State::new(0., &sources, Default::default());
         sources[0].w = 0.;
         sources[7].w = 1.;
-        let last = State::new(0., &sources);
+        let last = State::new(0., &sources, Default::default());
         assert_eq!(last.work(first), Work::Rebuild);
         assert_eq!(last.work(last), Work::Resample);
+    }
+
+    fn upright(root: Vec3, lean: Vec3) -> Flame {
+        let point = |i: usize| (root + (Vec3::Z + lean) * 0.06 * i as f32).extend(0.04 * i as f32);
+        let line: [Vec4; FLAME_POINTS] = std::array::from_fn(point);
+        Flame {
+            line,
+            was: line.map(Vec4::truncate),
+            clock: 3.,
+            power: 1.,
+        }
+    }
+
+    #[test]
+    fn a_carried_flame_lies_along_its_box() {
+        let root = Vec3::new(4., -2., 1.8);
+        for lean in [Vec3::ZERO, Vec3::new(0., 1.2, 0.), Vec3::new(-9., 0., 0.)] {
+            let flame = upright(root, lean);
+            let (place, torch) = flame.boxed(None, 1.);
+            let turn = Quat::from_vec4(torch.turn);
+            for (own, point) in torch.line.iter().zip(&flame.line) {
+                let at = place.truncate() + own.truncate();
+                assert!(at.distance(point.truncate()) < 1e-6 && own.w == point.w);
+                // On the middle line of the box, between its two ends.
+                let inside = turn.conjugate() * own.truncate() / torch.size.truncate();
+                assert!(inside.truncate().length() < 1e-5, "{inside}");
+            }
+            let low = turn.conjugate() * torch.line[0].truncate() / torch.size.z;
+            assert!((low.z + CELLAR - BELOW / torch.size.z).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn a_flame_that_moves_is_built_again_while_the_clock_stands() {
+        let state = |flame: Flame| {
+            let (place, torch) = flame.boxed(Some(&flame), 1.);
+            let mut carried = [Torch::default(); CARRIED];
+            carried[0] = torch;
+            State::new(5., &[place], carried)
+        };
+        let here = state(upright(Vec3::ZERO, Vec3::ZERO));
+        let there = state(upright(Vec3::X, Vec3::ZERO));
+        let bent = state(upright(Vec3::X, Vec3::Y));
+        assert_eq!(here.work(here), Work::Resample);
+        assert_eq!(there.work(here), Work::Rebuild);
+        assert_eq!(bent.work(there), Work::Rebuild);
     }
 }

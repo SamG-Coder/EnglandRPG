@@ -538,6 +538,7 @@ mod tests {
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {
         let kinds = Kinds::read().unwrap();
         let mut it = Parish::begin(&kinds, &[]);
+        it.man.pack.clear();
         let (year, month) = (1368, 9);
         it.now = Moment::at(Date { year, month, day }, hour);
         (it, kinds)

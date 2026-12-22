@@ -68,6 +68,7 @@ mod tests {
         let kinds = Kinds::read().unwrap();
         let mut it = Parish::begin(&kinds, &["linen-shirt".into()]);
         it.lying.clear();
+        it.man.pack.clear();
         it.man.carry(Thing {
             count: 3,
             ..Thing::new("loaf")
@@ -97,6 +98,7 @@ mod tests {
         let kinds = Kinds::read().unwrap();
         let mut it = Parish::begin(&kinds, &[]);
         it.lying.clear();
+        it.man.pack.clear();
         let theirs = Thing {
             count: 2,
             whose: Some("nicholas".into()),

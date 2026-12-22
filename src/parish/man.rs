@@ -171,6 +171,11 @@ impl Man {
         true
     }
 
+    /// Take off what he wears there. It goes into the pack.
+    pub fn take_off(&mut self, slot: Slot) -> bool {
+        self.pack_up(At::Worn(slot))
+    }
+
     /// Everything on him, in kilograms.
     pub fn load(&self, kinds: &Kinds) -> f32 {
         (self.things())
