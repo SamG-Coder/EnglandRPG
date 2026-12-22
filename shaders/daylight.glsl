@@ -46,8 +46,10 @@ vec3 nightGlow(float h) {
 }
 // The air without clouds this high over the horizon in the direction d.
 vec3 clearSky(vec3 d,float h) {
-    if(!byHour())return skyClear(h,dot(normalize(frame.lightCenter.xyz),d));
-    return skyClear(h,dot(frame.sunSky.xyz,d))+skyMoonlit(h,dot(frame.moonSky.xyz,d))+nightGlow(h);
+    vec3 sun=byHour()?frame.sunSky.xyz:normalize(frame.lightCenter.xyz);
+    vec3 sky=skyClear(h,dot(sun,d));
+    if(byHour())sky+=skyMoonlit(h,dot(frame.moonSky.xyz,d))+nightGlow(h);
+    return sky;
 }
 vec3 skyDirection(uvec2 cell) {
     vec2 angles=(vec2(cell)+.5)/vec2(SKY_SIZE)*vec2(SKY_TAU,.25*SKY_TAU);
@@ -138,14 +140,14 @@ vec3 sunDirection(vec2 u) {
 }
 // Preserve the solid-angle-integrated power at the site origin
 // when replacing the finite rectangle with the distant sun.
-vec3 discRadiance(vec3 emission) {
+float discShare() {
     vec3 center=frame.lightCenter.xyz;
     vec3 area=4.*cross(frame.lightU.xyz,frame.lightV.xyz);
     float projected=max(0.,dot(-normalize(center),area));
-    return emission*(projected/(SUN_OMEGA*dot(center,center)));
+    return projected/(SUN_OMEGA*dot(center,center));
 }
 vec3 solarRadiance(vec3 p) {
-    return discRadiance(frame.emission.rgb)*skyTransmission(p);
+    return discShare()*frame.emission.rgb*skyTransmission(p);
 }
 // The sun lights the moon from its side. All of the moon's light comes from
 // that part of the disc.
@@ -157,10 +159,16 @@ float moonFace(vec3 d) {
     return smoothstep(-.04,.12,dot(n,frame.sunSky.xyz))/max(frame.moonDisc.w,.03);
 }
 vec3 solarDisc(vec3 p,vec3 d) {
-    vec3 lamp=d-normalize(frame.lightCenter.xyz),moon=d-frame.moonSky.xyz;
-    bool moonlit=byHour() && dot(moon,moon)<2.*SUN_WIDTH;
-    if(dot(lamp,lamp)<2.*SUN_WIDTH)return solarRadiance(p)*(moonlit?moonFace(d):1.);
-    if(!moonlit)return vec3(0.);
-    // While the sun is the lamp, the moon is only something to see.
-    return discRadiance(OLD_SUN)*frame.moonDisc.rgb*frame.daylight.w*moonFace(d)*skyOpen(d);
+    vec3 delta=d-normalize(frame.lightCenter.xyz);
+    bool lamp=dot(delta,delta)<2.*SUN_WIDTH;
+    vec3 disc=lamp?solarRadiance(p):vec3(0.);
+    if(byHour()) {
+        vec3 off=d-frame.moonSky.xyz;
+        if(dot(off,off)<2.*SUN_WIDTH) {
+            // While the sun is the lamp, the moon is only something to see.
+            if(!lamp)disc=discShare()*OLD_SUN*frame.moonDisc.rgb*(frame.daylight.w*skyOpen(d));
+            disc*=moonFace(d);
+        }
+    }
+    return disc;
 }

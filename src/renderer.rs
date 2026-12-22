@@ -443,7 +443,10 @@ impl Programs {
                 };
                 let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
-                let constants = [profile, map_bias, duel, across, down];
+                // Only the living village has small things, and only there
+                // the sun moves.
+                let still = u32::from(scene.objects.is_empty());
+                let constants = [profile, map_bias, duel, across, down, still];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup

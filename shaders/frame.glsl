@@ -67,7 +67,10 @@ const uint SKIN_LAYER=16u, HAIR_LAYER=17u, EYES_LAYER=18u, FLESH_LAYER=22u;
 uint materialLayer(uvec4 flags) { return (flags.w>>3u)&0xffu; }
 uint thermalKind(uvec4 flags) { return (flags.w>>1u)&3u; }
 bool live(){return frame.mode.x!=0u;}
-bool byHour(){return frame.night.x>0.;}
+// Set outside the living village. There the card never sees the hours, so all
+// is rounded as before and the picture stays the same to the last bit.
+layout(constant_id=5) const uint fixedSun=0u;
+bool byHour(){return fixedSun==0u && frame.night.x>0.;}
 const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;
 const uint LEAF=0x40000u;
