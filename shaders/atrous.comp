@@ -1,4 +1,5 @@
 #version 460
+#define OPEN_GROUP
 #include "frame.glsl"
 #include "reconstruction.glsl"
 #include "skin_guide.glsl"
@@ -57,7 +58,7 @@ vec3 barkFilter(uint i,Signal own) {
     float directional=luma(light)/total;
     light=(light+barkFacing(guide[i].xyz)*bounce)/total;
     glint/=total;
-    pong[i].specular=vec4(light,directional);
+    if(frame.view.z>0.)pong[i].specular=vec4(light,directional);
     precise vec3 resolved=demod(i)*light+glint;
     return resolved;
 }
@@ -77,13 +78,14 @@ void storeSignal(uint i, Signal s, float age){
             // A primary triangle entirely beyond the light's geometric
             // horizon cannot receive its direct diffuse component. The
             // coverage pass still integrates adjacent faces independently.
-            if(frame.mode.w<=5u && reflection[i].z!=BELOW_PANEL)
+            bool unlit=(s.notes.x&UNLIT)!=0u;
+            if(frame.mode.w<=5u && !unlit)
                 result+=directBase(i)*s.direct.x;
             vec3 bounced=(frame.mode.w<5u||frame.mode.w==6u)?demod(i)*s.diffuse.rgb:vec3(0.);
             if(materialLayer(objects[objectNumber(hitInfo[i].z)-1u].flags)==SKIN_LAYER)
                 diffuseSkin(i,result,bounced);
             result+=bounced;
-            if(frame.view.z>0.)pong[i].specular=vec4(bounced,reflection[i].z==BELOW_PANEL?-1.:0.);
+            if(frame.view.z>0.)pong[i].specular=vec4(bounced,unlit?-1.:0.);
             if(frame.mode.w<5u||frame.mode.w==7u) {
                 result+=s.direct.x*hideShine(i);
                 if((hitInfo[i].z&GLASS)!=0u) {
@@ -103,7 +105,8 @@ void storeSignal(uint i, Signal s, float age){
             pong[i].diffuse=vec4(result,age);
         } else {
             float settled=(frame.mode.w==2u || frame.mode.w>=5u)?0.:smoothstep(64.,768.,float(frame.film.z));
-            finalImage[i]=vec4(mix(result,mean[i].rgb,settled),age);
+            if(settled>0.)result=mix(result,mean[i].rgb,settled);
+            finalImage[i]=vec4(result,age);
         }
     }
 }
@@ -119,8 +122,9 @@ vec3 worldRay(vec2 offset) {
 }
 vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,float selfWeight) {
     uint tag=hitInfo[i].z;
-    if((tag&(GLASS|LAMP|LEAF|RIGID))!=0u || records[i].direct.w>3. || selfWeight>2. ||
-       history>10. || unpackHalf2x16(hitInfo[i].w).y>.25)return own;
+    // Most pixels leave here. Test the wide history record last.
+    if((tag&(GLASS|LAMP|LEAF|RIGID))!=0u || selfWeight>2. || history>10. ||
+       unpackHalf2x16(hitInfo[i].w).y>.25 || records[i].direct.w>3.)return own;
     vec3 point=surface.w*worldRay(vec2(pixel));
     float footprint=surface.w*2.*length(frame.right.xyz)/float(frame.film.x);
     float height=clamp(2.0*footprint,.0004,.008);
@@ -133,7 +137,7 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
         uint j=indexOf(uvec2(at));
         uint id=hitInfo[j].z;
         if(id==0u || (id&(GLASS|LEAF|LAMP|RIGID))!=0u ||
-           records[j].direct.w<5. || unpackHalf2x16(hitInfo[j].w).y>.25)continue;
+           unpackHalf2x16(hitInfo[j].w).y>.25)continue;
         vec4 q=guide[j];
         if(abs(q.w-surface.w)>radius) continue;
         // Keep the normalized tree return in its own material group.
@@ -143,7 +147,8 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
         float d=dot(delta,delta);
         if(abs(h)>height || d>radius*radius)continue;
         float agree=dot(surface.xyz,q.xyz);
-        if(agree<-.12)continue;
+        // Few taps get this far. Only now look into the wide record.
+        if(agree<-.12 || records[j].direct.w<5.)continue;
         float a=(.25+.75*max(0.,agree))*(1.-d/(radius*radius))*exp(-abs(h)/height);
         weight+=a;
         sum+=a*ping[j].diffuse.rgb;
@@ -157,9 +162,9 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
 // Share incident illumination more broadly for its first few frames,
 // except at local contacts. A distant passing object is safe because
 // every tap still has to match the receiver and its surface guide.
-float freshSurface(ivec2 p,uint i,uint tag,vec4 g,float age,vec2 material) {
+float freshSurface(ivec2 p,uint i,uint tag,vec4 g,float age,vec2 material,uint footprint) {
     if(waveletLevel==0u || age>=5. || (tag&(GLASS|LEAF|RIGID))!=0u ||
-       reflection[i].w!=0u || objects[objectNumber(tag)-1u].flags.x!=0u)return 0.;
+       footprint!=0u || objects[objectNumber(tag)-1u].flags.x!=0u)return 0.;
     float fresh=(1.-smoothstep(1.,5.,age))*smoothstep(.24,.37,material.x)*
                 (1.-smoothstep(.05,.10,material.y));
     if(fresh<=0. || records[i].direct.w>=9.)return fresh;
@@ -185,7 +190,8 @@ void main() {
     uvec4 key=hitInfo[i];
     Signal center=loadSignal(i);
     if(passthrough(key.z)){storeSignal(i,center,0.);return;}
-    vec2 lengths=unpackHalf2x16(records[i].meta.z);
+    vec2 lengths=historyLengths(center);
+    uint footprint=center.notes.y;
     bool glass=(key.z&GLASS)!=0u;
     float age=glass||unpackHalf2x16(key.w).y>.5?lengths.y:lengths.x;
     vec4 g=guide[i];
@@ -210,9 +216,9 @@ void main() {
     // diffuse base still receives the same noisy room illumination.
     bool dielectric=material.x>.22 && material.y<.1;
     bool room=(frame.climate.z>1. || mattePanel || roughShade) && !leaf && !glass && !bark &&
-              dielectric && reflection[i].w==0u;
+              dielectric && footprint==0u;
     if(room && waveletLevel>0u)stepSize=waveletLevel==1u?3.:9.;
-    float fresh=freshSurface(ivec2(pixel),i,key.z,g,age,material);
+    float fresh=freshSurface(ivec2(pixel),i,key.z,g,age,material,footprint);
     float normalPower=mix(230.,28.,material.x);
     float phiDepth=g.w*max(.0012,4.*length(frame.right.xyz)*stepSize/float(frame.film.x));
     vec2 uv=2.*(vec2(pixel)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
@@ -239,7 +245,6 @@ void main() {
     float exposure=room && frame.climate.z>.5?frame.view.x*max(.025,luma(albedo[i].rgb)):0.;
     float stable=smoothstep(1.,6.,age);
     float rangeScale=1./max(.0015,pitch*(1.6+.5*stepSize));
-    uint footprint=glass?0u:reflection[i].w;
     bool meadow=(objects[objectNumber(key.z)-1u].flags.y&0xc0000000u)==0xc0000000u;
     float spreadLeaf=leaf && waveletLevel>0u?smoothstep(.003,.009,pitch):
                      (meadow?.96*(1.-smoothstep(4.,20.,age)):0.);
@@ -389,6 +394,6 @@ void main() {
     if(spreadLeaf>0.)d.rgb=mix(d.rgb,nearbyBounce/bounceWeight,spreadLeaf);
     // The coat is mathematically zero at this primary. Mixed pixels
     // can still receive glossy energy from their other camera probes.
-    if(coatAbsent(i))s=vec4(0.);
-    storeSignal(i,Signal(d,s,direct),age);
+    if((center.notes.x&COATLESS)!=0u)s=vec4(0.);
+    storeSignal(i,Signal(d,s,direct,center.notes),age);
 }

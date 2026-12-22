@@ -1,6 +1,8 @@
 //! A single storage-buffer dispatch for updating vertices before BLAS refits.
-//! The push-constant type fixes the pipeline ABI for all submissions.
-use crate::gpu::{Buffer, Gpu};
+//! The push-constant type fixes the pipeline ABI for all submissions. Two
+//! descriptor sets serve frames in turn, as the positions of a frame and of
+//! the one before swap their buffers.
+use crate::gpu::Gpu;
 use anyhow::Result;
 use ash::{util::read_spv, vk};
 use bytemuck::Pod;
@@ -13,7 +15,7 @@ pub(super) struct Kernel<T> {
     pipe: vk::Pipeline,
     dsl: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
-    set: vk::DescriptorSet,
+    sets: [vk::DescriptorSet; 2],
 }
 
 impl<T> Drop for Kernel<T> {
@@ -29,7 +31,12 @@ impl<T> Drop for Kernel<T> {
 }
 
 impl<T: Pod> Kernel<T> {
-    pub fn new(g: &Rc<Gpu>, shader: &[u8], data: &[&Buffer]) -> Result<Self> {
+    /// `data` lists the bindings of either turn.
+    pub fn new<const N: usize>(
+        g: &Rc<Gpu>,
+        shader: &[u8],
+        data: [[vk::DescriptorBufferInfo; N]; 2],
+    ) -> Result<Self> {
         let mut out = Self {
             gpu: g.clone(),
             constants: PhantomData,
@@ -37,9 +44,9 @@ impl<T: Pod> Kernel<T> {
             pipe: vk::Pipeline::null(),
             dsl: vk::DescriptorSetLayout::null(),
             pool: vk::DescriptorPool::null(),
-            set: vk::DescriptorSet::null(),
+            sets: Default::default(),
         };
-        let count = data.len() as u32;
+        let count = N as u32;
         let code = read_spv(&mut Cursor::new(shader))?;
         let d = &g.dev;
         let storage = vk::DescriptorType::STORAGE_BUFFER;
@@ -60,28 +67,29 @@ impl<T: Pod> Kernel<T> {
             )?;
             let counts = [vk::DescriptorPoolSize::default()
                 .ty(storage)
-                .descriptor_count(count)];
+                .descriptor_count(2 * count)];
             out.pool = d.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(1)
+                    .max_sets(2)
                     .pool_sizes(&counts),
                 None,
             )?;
-            out.set = d.allocate_descriptor_sets(
+            let sets = d.allocate_descriptor_sets(
                 &vk::DescriptorSetAllocateInfo::default()
                     .descriptor_pool(out.pool)
-                    .set_layouts(&[out.dsl]),
-            )?[0];
-            let buffers: Vec<_> = data.iter().map(|b| b.desc()).collect();
-            let writes: Vec<_> = (0..count)
-                .map(|i| {
+                    .set_layouts(&[out.dsl; 2]),
+            )?;
+            out.sets.copy_from_slice(&sets);
+            let bound = data.iter().zip(sets).flat_map(|(data, set)| {
+                data.iter().enumerate().map(move |(i, buffer)| {
                     vk::WriteDescriptorSet::default()
-                        .dst_set(out.set)
-                        .dst_binding(i)
+                        .dst_set(set)
+                        .dst_binding(i as u32)
                         .descriptor_type(storage)
-                        .buffer_info(&buffers[i as usize])
+                        .buffer_info(std::slice::from_ref(buffer))
                 })
-                .collect();
+            });
+            let writes: Vec<_> = bound.collect();
             d.update_descriptor_sets(&writes, &[]);
             let constants = [vk::PushConstantRange::default()
                 .stage_flags(compute)
@@ -111,12 +119,12 @@ impl<T: Pod> Kernel<T> {
         Ok(out)
     }
 
-    pub fn dispatch(&self, cmd: vk::CommandBuffer, pose: &T, groups: u32) {
+    pub fn dispatch(&self, cmd: vk::CommandBuffer, turn: usize, pose: &T, groups: u32) {
         let d = &self.gpu.dev;
         let bind = vk::PipelineBindPoint::COMPUTE;
         unsafe {
             d.cmd_bind_pipeline(cmd, bind, self.pipe);
-            d.cmd_bind_descriptor_sets(cmd, bind, self.layout, 0, &[self.set], &[]);
+            d.cmd_bind_descriptor_sets(cmd, bind, self.layout, 0, &[self.sets[turn]], &[]);
             d.cmd_push_constants(
                 cmd,
                 self.layout,

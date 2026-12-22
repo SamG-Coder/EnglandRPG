@@ -1,4 +1,5 @@
 #include "fire_grid.glsl"
+#include "fire_reach.glsl"
 
 // Incandescence belongs to physical chips and torn edges of the billets.
 // A skin of dark ash survives on cooler parts of their surfaces.
@@ -95,15 +96,27 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
 #ifdef FIRE_CONNECTION
 void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
                  bool primaryHit,inout vec3 sum,inout vec3 highlights) {
-    for(int i=0;i<int(frame.climate.y);i++) {
-        vec4 fire=frame.fires[i];
-        vec3 center=fire.xyz-p;
+    int count=int(frame.climate.y),next=0;
+    for(;;) {
+        vec4 fire;
+        vec3 center;
+        float chance;
         // Distant openings have a small solid angle. Thin the attempts
         // with roulette, retaining the reciprocal sampling probability.
-        float chance=min(1.,34./max(.001,dot(center,center)));
-        if(fire.w<=0. || rand()>=chance)continue;
-        uint pick=uint(rand()*float(FIRE_N));
-        uvec4 proposal=furnace[uint(i)*FIRE_WORDS+FIRE_TABLE+pick];
+        // Most points draw few fires, each a different one. Go on to the
+        // next drawn fire at once, so neighbours trace their rays together.
+        bool drawn=false;
+        while(next<count && !drawn) {
+            fire=frame.fires[next];
+            center=fire.xyz-p;
+            chance=min(1.,34./max(.001,dot(center,center)));
+            drawn=fire.w>0. && rand()<chance;
+            next++;
+        }
+        if(!drawn)return;
+        float ticket=rand()*float(FIRE_N);
+        uint pick=uint(ticket);
+        uvec4 proposal=furnace[uint(next-1)*FIRE_WORDS+FIRE_TABLE+pick];
         vec3 intensity=uintBitsToFloat(proposal.yzw)*fire.w;
         if(intensity.r<=0.)continue;
         // Each voxel's hat function is a product of three tent densities,
@@ -116,6 +129,13 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         if(d2<16.*EPS*EPS)continue;
         float r=sqrt(d2);
         vec3 wi=toLight/r;
+        // Walls hide a hearth from most of the village, and a look at how
+        // far its light gets this way saves the ray. The table might have
+        // missed a crack. So a few go out all the same and count for all.
+        if(r>fireReach(uint(next-1),-wi)+.5) {
+            if(fract(ticket)>=1./64.)continue;
+            chance/=64.;
+        }
         float pdf;
         vec3 spec;
         vec3 f=isFibre(s)?fibreResponse(s,wo,wi,true,pdf,spec):evaluate(s,wo,wi,pdf,spec);

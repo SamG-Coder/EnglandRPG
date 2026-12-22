@@ -10,6 +10,8 @@ The [cooking hearth](hob.md) defines the fuel, pot and the difference between a 
 
 Each voxel records emission, extinction and a cumulative weight. The [distribution pass](../../../shaders/fire_distribution.comp) groups the weights into tiles and planes. The [sample pass](../../../shaders/fire_samples.comp) takes 8,192 stratified samples per source, with a separate random shift for each stratum. The path tracer samples a point in the chosen voxel's trilinear basis. Three reversible shears impart fine detail. Their determinant is one. The light path uses the inverse mapping so its density and total power survive the deformation. Direction, range, visibility, the receiving surface and the sampled power then determine the contribution. Real geometry can block this connection.
 
+Walls hide a hearth from most of the village. When the fires are first lit, [one pass](../../../shaders/fire_reach.comp) looks out from all over each volume, with 512 rays around each of 64 × 64 directions, and keeps the longest free way. Only fixed meshes count, because doors, plants and people can move out of the way. A path point beyond that distance sends one in 64 of its rays to the fire and gives it 64 times the weight. The mean light stays right even where the survey missed a crack.
+
 The model approximates weak smoke scattering along the primary ray. It omits smoke self-shadowing, multiple scattering and room-scale smoke transport. The hot fissures and exposed charcoal are separate emissive surfaces reached by ordinary paths. Only the luminous gas has its own importance sampler. The recorded wind time supplies a deterministic replay clock. In the viewer Space pauses combustion with the scene, while B can hold the wind independently.
 
 ## Section roles

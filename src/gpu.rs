@@ -7,14 +7,17 @@ use anyhow::{Context, Result, anyhow, ensure};
 use ash::{
     ext::debug_utils,
     khr::{
-        acceleration_structure as accel, deferred_host_operations, ray_query, surface, swapchain,
+        acceleration_structure as accel, deferred_host_operations, ray_query,
+        ray_tracing_pipeline as ray_pipeline, surface, swapchain,
     },
     vk,
 };
 use std::{
+    cell::RefCell,
     ffi::{CStr, c_void},
     rc::Rc,
     sync::atomic::{AtomicUsize, Ordering},
+    time::{Duration, Instant},
 };
 use winit::{
     raw_window_handle::{HasDisplayHandle, HasWindowHandle},
@@ -26,9 +29,10 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 /// Constant 0 selects a pass profile when present. Constant 1 subtracts the
 /// omitted prefix of the material buffer in every shader using visibility.
 /// Constant 2 enables material-space contact marks for armed encounters.
+/// Constants 3 and 4 shape the groups of a pass that leaves them open.
 /// Vulkan ignores specialization entries absent from a particular module.
 pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 3] = [
+    const ENTRIES: [vk::SpecializationMapEntry; 5] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -42,6 +46,16 @@ pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::Special
         vk::SpecializationMapEntry {
             constant_id: 2,
             offset: 8,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 3,
+            offset: 12,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 4,
+            offset: 16,
             size: 4,
         },
     ];
@@ -217,12 +231,21 @@ pub struct OpacitySupport {
     pub max_level: u32,
 }
 
+/// Ray generation shaders whose paths the card can regroup as they run.
+/// Every other adapter runs the same path tracer as a compute shader.
+pub struct RaySupport {
+    pub loader: ray_pipeline::Device,
+    pub handle: u32,
+    pub base: u64,
+}
+
 pub struct Gpu {
     instance: Instance,
     physical: vk::PhysicalDevice,
     pub dev: ash::Device,
     pub accel: accel::Device,
     pub opacity: Option<OpacitySupport>,
+    pub rays: Option<RaySupport>,
     pub queue: vk::Queue,
     family: u32,
     pub graphics_queue: bool,
@@ -231,6 +254,9 @@ pub struct Gpu {
     pub driver: u32,
     pub scratch_alignment: u64,
     pub max_storage: u64,
+    pub storage_alignment: u64,
+    /// Threads allowed in one group of a compute pass.
+    pub group_threads: u32,
     pub timestamp_ns: f64,
     pub bits: u32,
     memory: vk::PhysicalDeviceMemoryProperties,
@@ -411,6 +437,47 @@ impl Gpu {
                     ash::khr::synchronization2::NAME,
                 ]);
             }
+            let regroup = [
+                ray_pipeline::NAME,
+                ash::nv::ray_tracing_invocation_reorder::NAME,
+            ];
+            let mut groups = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
+            let mut can_regroup = {
+                let available = inst.enumerate_device_extension_properties(physical)?;
+                regroup.iter().all(|name| {
+                    available
+                        .iter()
+                        .any(|x| x.extension_name_as_c_str() == Ok(name))
+                })
+            };
+            if can_regroup {
+                let mut launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default();
+                let mut reorder =
+                    vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default();
+                inst.get_physical_device_features2(
+                    physical,
+                    &mut vk::PhysicalDeviceFeatures2::default()
+                        .push_next(&mut launch)
+                        .push_next(&mut reorder),
+                );
+                let mut order =
+                    vk::PhysicalDeviceRayTracingInvocationReorderPropertiesNV::default();
+                inst.get_physical_device_properties2(
+                    physical,
+                    &mut vk::PhysicalDeviceProperties2::default()
+                        .push_next(&mut groups)
+                        .push_next(&mut order),
+                );
+                // Older cards accept the call and move nothing. They have not
+                // been measured here and keep the compute shader.
+                can_regroup = launch.ray_tracing_pipeline != 0
+                    && reorder.ray_tracing_invocation_reorder != 0
+                    && order.ray_tracing_invocation_reorder_reordering_hint
+                        == vk::RayTracingInvocationReorderModeNV::REORDER;
+            }
+            if can_regroup {
+                required.extend(regroup);
+            }
             #[cfg(ngx)]
             let ngx_names = crate::dlss::extensions(false);
             #[cfg(streamline)]
@@ -518,6 +585,16 @@ impl Gpu {
                     .push_next(&mut enable_sync)
                     .push_next(&mut enable_mic);
             }
+            let mut enable_launch = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default()
+                .ray_tracing_pipeline(true);
+            let mut enable_reorder =
+                vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default()
+                    .ray_tracing_invocation_reorder(true);
+            if can_regroup {
+                create = create
+                    .push_next(&mut enable_launch)
+                    .push_next(&mut enable_reorder);
+            }
             let dev = inst.create_device(physical, &create, None)?;
             #[cfg(streamline)]
             if let Some(sl) = &mut instance.streamline {
@@ -539,6 +616,14 @@ impl Gpu {
                 sync: ash::khr::synchronization2::Device::new(inst, &dev),
                 max_level: limit,
             });
+            let rays = can_regroup.then(|| RaySupport {
+                loader: ray_pipeline::Device::new(inst, &dev),
+                handle: groups.shader_group_handle_size,
+                base: groups
+                    .shader_group_base_alignment
+                    .max(groups.shader_group_handle_alignment)
+                    .into(),
+            });
             let queue = dev.get_device_queue(family, 0);
             let accel = accel::Device::new(inst, &dev);
             eprintln!(
@@ -551,6 +636,7 @@ impl Gpu {
                 dev,
                 accel,
                 opacity,
+                rays,
                 queue,
                 family,
                 graphics_queue,
@@ -565,6 +651,8 @@ impl Gpu {
                     .min_acceleration_structure_scratch_offset_alignment
                     .into(),
                 max_storage: props.limits.max_storage_buffer_range.into(),
+                storage_alignment: props.limits.min_storage_buffer_offset_alignment,
+                group_threads: props.limits.max_compute_work_group_invocations,
                 timestamp_ns: props.limits.timestamp_period as f64,
                 bits,
                 memory,
@@ -783,6 +871,19 @@ impl Buffer {
             .buffer(self.raw)
             .range(self.size)]
     }
+    /// A run of elements as a binding of its own, and the place of its first
+    /// element there. Some cards start a binding only on a coarse boundary.
+    pub fn run<T>(&self, items: std::ops::Range<u32>) -> (vk::DescriptorBufferInfo, u32) {
+        let each = size_of::<T>() as u64;
+        let [start, end] = [items.start, items.end].map(|n| u64::from(n) * each);
+        assert!(start < end && end <= self.size, "run outside the buffer");
+        let offset = start - start % self.gpu.storage_alignment.max(each);
+        let info = vk::DescriptorBufferInfo::default()
+            .buffer(self.raw)
+            .offset(offset)
+            .range(end - offset);
+        (info, ((start - offset) / each) as u32)
+    }
     pub fn write<T: bytemuck::Pod>(&self, data: &[T]) -> Result<()> {
         self.write_pair(data, &[])
     }
@@ -865,25 +966,93 @@ impl Buffer {
 
 // Start, scene update, trace, up to eight reconstruction passes, display, copy.
 const MAX_STAMPS: u32 = 13;
+const MAX_PROBES: u32 = 64;
+
+/// Work for a frame that the CPU has yet to prepare. It follows everything
+/// sent before it, and the fence of its frame covers it as well.
+struct Early {
+    pool: vk::CommandPool,
+    cmd: vk::CommandBuffer,
+    stamps: vk::QueryPool,
+    names: RefCell<Vec<&'static str>>,
+}
+const EARLY_STAMPS: u32 = 4;
+
+/// The time to watch the card instead of sleeping, before and after the
+/// moment the last batch would have finished.
+const WATCH: (Duration, Duration) = (Duration::from_micros(300), Duration::from_micros(700));
+
+/// Named points between passes, for the speed figures only. Each one can
+/// hold back the pass after it, so whole-frame totals come from other runs.
+struct Probes {
+    pool: vk::QueryPool,
+    names: RefCell<Vec<&'static str>>,
+}
 
 pub struct Queue {
     g: Rc<Gpu>,
     pool: vk::CommandPool,
+    /// The part being recorded.
     pub cmd: vk::CommandBuffer,
+    parts: [vk::CommandBuffer; 2],
     fence: vk::Fence,
     stamps: vk::QueryPool,
+    probes: Option<Probes>,
+    /// They take turns, so one can be recorded while the other still runs.
+    early: [Early; 2],
+    /// Which one is being recorded, waits for its frame, or belongs to the
+    /// current batch.
+    leading: Option<usize>,
+    waiting: Option<usize>,
+    led: Option<usize>,
+    turn: usize,
     n: u32,
     defer_presentation: bool,
     pending: bool,
+    /// When the card was first given work of the current batch.
+    sent: Option<Instant>,
     /// CPU times for the most recently completed batch, excluding readback.
     pub submit_ms: f64,
     pub wait_ms: f64,
+    /// From the first submission of that batch until its fence was seen.
+    pub flight_ms: f64,
+    /// GPU time by pass for that batch. Empty until probes are turned on.
+    pub passes: crate::clock::Row,
 }
+
+impl Early {
+    fn new(g: &Gpu) -> Result<Self> {
+        unsafe {
+            let pool = vk::CommandPoolCreateInfo::default().queue_family_index(g.family);
+            let pool = g.dev.create_command_pool(&pool, None)?;
+            let one = vk::CommandBufferAllocateInfo::default()
+                .command_pool(pool)
+                .command_buffer_count(1);
+            let stamps = vk::QueryPoolCreateInfo::default()
+                .query_type(vk::QueryType::TIMESTAMP)
+                .query_count(EARLY_STAMPS);
+            Ok(Self {
+                pool,
+                cmd: g.dev.allocate_command_buffers(&one)?[0],
+                stamps: g.dev.create_query_pool(&stamps, None)?,
+                names: RefCell::default(),
+            })
+        }
+    }
+}
+
 impl Drop for Queue {
     fn drop(&mut self) {
         unsafe {
             let d = &self.g.dev;
             let _ = d.device_wait_idle();
+            if let Some(probes) = &self.probes {
+                d.destroy_query_pool(probes.pool, None);
+            }
+            for early in &self.early {
+                d.destroy_query_pool(early.stamps, None);
+                d.destroy_command_pool(early.pool, None);
+            }
             d.destroy_query_pool(self.stamps, None);
             d.destroy_fence(self.fence, None);
             d.destroy_command_pool(self.pool, None);
@@ -902,19 +1071,31 @@ impl Queue {
                 g: g.clone(),
                 pool,
                 cmd: vk::CommandBuffer::null(),
+                parts: Default::default(),
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
+                probes: None,
+                early: [Early::new(g)?, Early::new(g)?],
+                leading: None,
+                waiting: None,
+                led: None,
+                turn: 0,
                 n: 0,
                 defer_presentation: false,
                 pending: false,
+                sent: None,
                 submit_ms: 0.,
                 wait_ms: 0.,
+                flight_ms: 0.,
+                passes: Vec::new(),
             };
-            q.cmd = g.dev.allocate_command_buffers(
+            let parts = g.dev.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
                     .command_pool(pool)
-                    .command_buffer_count(1),
-            )?[0];
+                    .command_buffer_count(2),
+            )?;
+            q.parts.copy_from_slice(&parts);
+            q.cmd = q.parts[0];
             q.fence = g.dev.create_fence(&vk::FenceCreateInfo::default(), None)?;
             q.stamps = g.dev.create_query_pool(
                 &vk::QueryPoolCreateInfo::default()
@@ -931,6 +1112,9 @@ impl Queue {
             self.g
                 .dev
                 .reset_command_pool(self.pool, vk::CommandPoolResetFlags::empty())?;
+            self.cmd = self.parts[0];
+            self.led = self.waiting.take();
+            self.sent = None;
             self.g.dev.begin_command_buffer(
                 self.cmd,
                 &vk::CommandBufferBeginInfo::default()
@@ -941,8 +1125,99 @@ impl Queue {
                 .cmd_reset_query_pool(self.cmd, self.stamps, 0, MAX_STAMPS);
             self.n = 0;
             self.stamp();
+            if let Some(probes) = &self.probes {
+                let d = &self.g.dev;
+                d.cmd_reset_query_pool(self.cmd, probes.pool, 0, MAX_PROBES);
+                probes.names.borrow_mut().clear();
+                self.g.dev.cmd_write_timestamp(
+                    self.cmd,
+                    vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                    probes.pool,
+                    0,
+                );
+            }
             Ok(self.cmd)
         }
+    }
+    /// Split every later batch by pass.
+    pub fn enable_probes(&mut self) -> Result<()> {
+        ensure!(!self.pending && self.probes.is_none(), "probes already on");
+        let info = vk::QueryPoolCreateInfo::default()
+            .query_type(vk::QueryType::TIMESTAMP)
+            .query_count(MAX_PROBES);
+        self.probes = Some(Probes {
+            pool: unsafe { self.g.dev.create_query_pool(&info, None)? },
+            names: RefCell::default(),
+        });
+        Ok(())
+    }
+    /// Everything recorded since the previous probe belongs to this name.
+    pub fn probe(&self, name: &'static str) {
+        let Some(probes) = &self.probes else { return };
+        if let Some(i) = self.leading {
+            let early = &self.early[i];
+            self.name(early.stamps, &early.names, EARLY_STAMPS, name);
+        } else {
+            self.name(probes.pool, &probes.names, MAX_PROBES, name);
+        }
+    }
+    fn name(
+        &self,
+        pool: vk::QueryPool,
+        names: &RefCell<Vec<&'static str>>,
+        room: u32,
+        name: &'static str,
+    ) {
+        let mut names = names.borrow_mut();
+        names.push(name);
+        let n = names.len() as u32;
+        assert!(n < room);
+        let stage = vk::PipelineStageFlags::BOTTOM_OF_PIPE;
+        unsafe {
+            self.g.dev.cmd_write_timestamp(self.cmd, stage, pool, n);
+        }
+    }
+    /// Record work for the next frame, before the CPU has begun on it. The
+    /// last one can still be on the card. Order the work after it.
+    pub fn begin_early(&mut self) -> Result<()> {
+        ensure!(
+            self.leading.is_none() && self.waiting.is_none(),
+            "one head start for each frame"
+        );
+        let early = &self.early[self.turn];
+        early.names.borrow_mut().clear();
+        unsafe {
+            let d = &self.g.dev;
+            d.reset_command_pool(early.pool, vk::CommandPoolResetFlags::empty())?;
+            let once = vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT;
+            let once = vk::CommandBufferBeginInfo::default().flags(once);
+            d.begin_command_buffer(early.cmd, &once)?;
+            d.cmd_reset_query_pool(early.cmd, early.stamps, 0, EARLY_STAMPS);
+            let stage = vk::PipelineStageFlags::BOTTOM_OF_PIPE;
+            d.cmd_write_timestamp(early.cmd, stage, early.stamps, 0);
+        }
+        self.cmd = early.cmd;
+        self.leading = Some(self.turn);
+        Ok(())
+    }
+    /// Hand it to the card. Its frame orders itself after it by a barrier.
+    pub fn send_early(&mut self) -> Result<()> {
+        let i = self.leading.take().context("nothing was begun early")?;
+        let early = &self.early[i];
+        if early.names.borrow().is_empty() {
+            self.name(early.stamps, &early.names, EARLY_STAMPS, "head start");
+        }
+        unsafe {
+            let d = &self.g.dev;
+            d.end_command_buffer(early.cmd)?;
+            let one = [early.cmd];
+            let info = [vk::SubmitInfo::default().command_buffers(&one)];
+            d.queue_submit(self.g.queue, &info, vk::Fence::null())?;
+        }
+        self.waiting = Some(i);
+        self.turn = 1 - i;
+        crate::clock::lap("submit");
+        Ok(())
     }
     pub fn stamp(&mut self) {
         assert!(self.n < MAX_STAMPS);
@@ -965,20 +1240,13 @@ impl Queue {
         self.pending
     }
     /// Call before *any* of the submitted frame's shared resources can be
-    /// touched again. Blocking is reserved for shutdown. The timestamps are
-    /// read after the fence, before the next command resets the query pool.
-    pub fn retire_present(&mut self, block: bool) -> Result<Option<f64>> {
+    /// touched again. The wait ends as soon as the card has finished, or with
+    /// nothing once the time is up. Only shutdown waits without a limit. The
+    /// timestamps are read after the fence, before the next command resets
+    /// the query pool.
+    pub fn retire_present(&mut self, patience: Option<Duration>) -> Result<Option<f64>> {
         ensure!(self.pending, "no queued presentation to retire");
-        let ready = unsafe {
-            if block {
-                self.g
-                    .dev
-                    .wait_for_fences(&[self.fence], true, u64::MAX)
-                    .map(|()| true)
-            } else {
-                self.g.dev.get_fence_status(self.fence)
-            }
-        };
+        let ready = self.await_fence(patience.map(|t| Instant::now() + t));
         if matches!(ready, Err(vk::Result::ERROR_DEVICE_LOST)) {
             // A lost device cannot yield a usable frame or valid timestamps.
             // Do not retry this fence when the window is torn down.
@@ -988,7 +1256,65 @@ impl Queue {
             return Ok(None);
         }
         self.pending = false;
-        Ok(Some(self.timestamps()?.iter().sum()))
+        self.landed();
+        crate::clock::lap("wait");
+        let early = self.early_ms()?;
+        Ok(Some(self.timestamps()?.iter().sum::<f64>() + early))
+    }
+    /// Windows takes a tenth of a millisecond or more to wake a sleeping
+    /// thread, and the card idles for as long. Sleep until shortly before
+    /// the last batch would have come back, then keep asking the card.
+    fn await_fence(&self, deadline: Option<Instant>) -> ash::prelude::VkResult<bool> {
+        let d = &self.g.dev;
+        let sent = self.sent.expect("a pending batch was submitted");
+        let expected = sent + Duration::from_secs_f64(self.flight_ms * 1e-3);
+        let watch = expected.checked_sub(WATCH.0).unwrap_or(sent)..expected + WATCH.1;
+        loop {
+            let now = Instant::now();
+            if deadline.is_some_and(|t| t <= now) {
+                return unsafe { d.get_fence_status(self.fence) };
+            }
+            if watch.contains(&now) {
+                if unsafe { d.get_fence_status(self.fence)? } {
+                    return Ok(true);
+                }
+                std::hint::spin_loop();
+                continue;
+            }
+            let ends = [deadline, Some(watch.start).filter(|&t| now < t)];
+            let limit = (ends.into_iter().flatten().min())
+                .map_or(u64::MAX, |t| (t - now).as_nanos() as u64);
+            match unsafe { d.wait_for_fences(&[self.fence], true, limit) } {
+                Err(vk::Result::TIMEOUT) => {}
+                other => return other.map(|()| true),
+            }
+        }
+    }
+    fn landed(&mut self) {
+        let sent = self.sent.expect("a retired batch was submitted");
+        self.flight_ms = sent.elapsed().as_secs_f64() * 1e3;
+    }
+    /// Let the card start on everything recorded so far while the CPU still
+    /// prepares the rest. The fence in `finish` covers both parts, and a
+    /// barrier in the second also orders it after the first.
+    pub fn send_ahead(&mut self) -> Result<()> {
+        ensure!(self.cmd == self.parts[0], "a batch has only two parts");
+        unsafe {
+            let d = &self.g.dev;
+            d.end_command_buffer(self.cmd)?;
+            let first = [self.cmd];
+            let info = [vk::SubmitInfo::default().command_buffers(&first)];
+            self.sent = Some(Instant::now());
+            d.queue_submit(self.g.queue, &info, vk::Fence::null())?;
+            self.cmd = self.parts[1];
+            d.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+        }
+        crate::clock::lap("submit");
+        Ok(())
     }
     pub fn finish(&mut self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
         unsafe {
@@ -1016,13 +1342,15 @@ impl Queue {
                     .wait_dst_stage_mask(&stages);
             }
             d.reset_fences(&[self.fence])?;
-            let submit = std::time::Instant::now();
+            let submit = Instant::now();
+            self.sent.get_or_insert(submit);
             d.queue_submit(self.g.queue, &[info], self.fence)?;
             if present.is_some() {
                 self.g.mark(Marker::RenderEnd);
             }
-            let wait = std::time::Instant::now();
+            let wait = Instant::now();
             self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
+            crate::clock::lap("submit");
             if self.defer_presentation && present.is_some() {
                 self.pending = true;
                 self.wait_ms = 0.;
@@ -1030,24 +1358,53 @@ impl Queue {
             }
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
             self.wait_ms = wait.elapsed().as_secs_f64() * 1e3;
+            crate::clock::lap("wait");
         }
+        self.landed();
+        self.early_ms()?;
         self.timestamps()
     }
-    fn timestamps(&self) -> Result<Vec<f64>> {
+    /// What the head start of the current batch took on the card.
+    fn early_ms(&mut self) -> Result<f64> {
+        self.passes.clear();
+        let Some(i) = self.led.take() else {
+            return Ok(0.);
+        };
+        let early = &self.early[i];
+        let names = early.names.borrow();
+        let spans = self.spans(early.stamps, names.len() + 1)?;
+        if self.probes.is_some() {
+            for (name, ms) in names.iter().zip(&spans) {
+                crate::clock::add(&mut self.passes, name, *ms);
+            }
+        }
+        Ok(spans.iter().sum())
+    }
+    fn timestamps(&mut self) -> Result<Vec<f64>> {
+        if let Some(probes) = &self.probes {
+            let names = probes.names.borrow();
+            let spans = self.spans(probes.pool, names.len() + 1)?;
+            for (name, ms) in names.iter().zip(spans) {
+                crate::clock::add(&mut self.passes, name, ms);
+            }
+        }
+        self.spans(self.stamps, self.n as usize)
+    }
+    fn spans(&self, pool: vk::QueryPool, count: usize) -> Result<Vec<f64>> {
+        let mut stamps = vec![0u64; count];
         unsafe {
-            let mut stamps = vec![0u64; self.n as usize];
             self.g.dev.get_query_pool_results(
-                self.stamps,
+                pool,
                 0,
                 &mut stamps,
                 vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT,
             )?;
-            let mask = u64::MAX >> (64 - self.g.bits);
-            Ok(stamps
-                .windows(2)
-                .map(|t| (t[1].wrapping_sub(t[0]) & mask) as f64 * self.g.timestamp_ns / 1.0e6)
-                .collect())
         }
+        let mask = u64::MAX >> (64 - self.g.bits);
+        Ok(stamps
+            .windows(2)
+            .map(|t| (t[1].wrapping_sub(t[0]) & mask) as f64 * self.g.timestamp_ns / 1.0e6)
+            .collect())
     }
     pub fn barrier(
         &self,
@@ -1059,6 +1416,15 @@ impl Queue {
         let b = [vk::MemoryBarrier::default()
             .src_access_mask(from)
             .dst_access_mask(to)];
+        // The path tracer shares its buffers with the compute passes.
+        let with_rays = |stage: vk::PipelineStageFlags| {
+            if self.g.rays.is_some() && stage.contains(vk::PipelineStageFlags::COMPUTE_SHADER) {
+                stage | vk::PipelineStageFlags::RAY_TRACING_SHADER_KHR
+            } else {
+                stage
+            }
+        };
+        let (src, dst) = (with_rays(src), with_rays(dst));
         unsafe {
             self.g.dev.cmd_pipeline_barrier(
                 self.cmd,

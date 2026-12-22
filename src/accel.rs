@@ -12,6 +12,7 @@ mod mesh_inputs;
 mod opacity;
 
 use crate::{
+    clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part},
     scene::{Scene, Vertex},
@@ -23,8 +24,8 @@ use ash::vk::{
     PipelineStageFlags as Stage,
 };
 use bytemuck::{Pod, Zeroable};
-use deform::Deformer;
-use glam::{Mat3, Mat4, Vec4};
+use deform::{Deformer, Sway};
+use glam::{Mat3, Mat4, Vec3, Vec4};
 use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use std::rc::Rc;
@@ -33,6 +34,9 @@ const BUILD: Stage = Stage::ACCELERATION_STRUCTURE_BUILD_KHR;
 const COMPUTE: Stage = Stage::COMPUTE_SHADER;
 const AS_READ: Access = Access::ACCELERATION_STRUCTURE_READ_KHR;
 const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
+
+/// Rays that look only for what never moves carry this bit alone.
+const FIXED: u32 = 0x4000_0000;
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
@@ -69,6 +73,7 @@ impl Staging<'_> {
 struct Geometry {
     raw: vk::AccelerationStructureGeometryKHR<'static>,
     mask: Option<opacity::Map>,
+    count: u32,
 }
 impl Geometry {
     fn with_attachment<'a>(
@@ -87,11 +92,38 @@ impl Geometry {
         geometry
     }
 }
+
+/// Hand over every geometry together with its attachment.
+fn attached<T>(
+    parts: &[Geometry],
+    f: impl FnOnce(&[vk::AccelerationStructureGeometryKHR<'_>]) -> T,
+) -> T {
+    let mut chains = vec![Default::default(); parts.len()];
+    let chained = parts.iter().zip(&mut chains);
+    f(&chained
+        .map(|(part, chain)| part.with_attachment(chain))
+        .collect::<Vec<_>>())
+}
+
+/// Soil, litter, verges and grazing lie in the same places. In structures of
+/// their own a ray has to enter each of them in turn. Fixed outdoor meshes
+/// that follow each other in the scene therefore share one structure, which
+/// sorts all their triangles together. Planted meshes stay on their own.
+fn joinable(s: &Scene) -> Vec<bool> {
+    let Some(site) = &s.site else {
+        return vec![false; s.parts.len()];
+    };
+    let mut fixed: Vec<_> = s.parts.iter().map(|p| p.kind == Kind::Static).collect();
+    for planted in &site.instances {
+        fixed[planted.prototype] = false;
+    }
+    fixed
+}
+
 struct Structure {
     raw: vk::AccelerationStructureKHR,
     backing: Buffer,
-    geometry: Geometry,
-    count: u32,
+    geometry: Vec<Geometry>,
     level: Level,
     flags: Flags,
     bytes: u64,
@@ -113,30 +145,37 @@ impl Structure {
     fn new(
         g: &Rc<Gpu>,
         level: Level,
-        geometry: Geometry,
-        count: u32,
+        geometry: Vec<Geometry>,
         updatable: bool,
         scratch_cursor: &mut u64,
     ) -> Result<Self> {
-        let mut flags = Flags::PREFER_FAST_TRACE;
+        // A body or tree is refitted in every frame it moves. The driver
+        // makes a structure asked to build fast much cheaper to refit, and
+        // rays cross it almost as quickly.
+        let mut flags = if updatable && level == Level::BOTTOM_LEVEL {
+            Flags::PREFER_FAST_BUILD
+        } else {
+            Flags::PREFER_FAST_TRACE
+        };
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
         }
-        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
-        let geo = geometry.with_attachment(&mut attachment);
-        let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-            .ty(level)
-            .flags(flags)
-            .geometries(std::slice::from_ref(&geo));
+        let counts: Vec<_> = geometry.iter().map(|g| g.count).collect();
         let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
-        unsafe {
-            g.accel.get_acceleration_structure_build_sizes(
-                vk::AccelerationStructureBuildTypeKHR::DEVICE,
-                &info,
-                &[count],
-                &mut size,
-            )
-        };
+        attached(&geometry, |geometries| {
+            let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(level)
+                .flags(flags)
+                .geometries(geometries);
+            unsafe {
+                g.accel.get_acceleration_structure_build_sizes(
+                    vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                    &info,
+                    &counts,
+                    &mut size,
+                )
+            }
+        });
         let bytes = size.acceleration_structure_size;
         let backing = Buffer::new(
             g,
@@ -156,7 +195,6 @@ impl Structure {
             raw,
             backing,
             geometry,
-            count,
             level,
             flags,
             bytes,
@@ -177,29 +215,30 @@ impl Structure {
     }
 
     fn record(&self, cmd: vk::CommandBuffer, scratch: u64, mode: Mode) {
-        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
-        let geo = self.geometry.with_attachment(&mut attachment);
-        let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-            .ty(self.level)
-            .mode(mode)
-            .flags(self.flags)
-            .geometries(std::slice::from_ref(&geo))
-            .dst_acceleration_structure(self.raw)
-            .scratch_data(vk::DeviceOrHostAddressKHR {
-                device_address: scratch + self.scratch_offset,
-            });
-        if mode == Mode::UPDATE {
-            debug_assert!(self.flags.contains(Flags::ALLOW_UPDATE));
-            info = info.src_acceleration_structure(self.raw);
-        }
-        let range =
-            [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(self.count)];
-        unsafe {
-            self.backing
-                .gpu
-                .accel
-                .cmd_build_acceleration_structures(cmd, &[info], &[&range])
-        }
+        let ranges: Vec<_> = (self.geometry.iter())
+            .map(|g| vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(g.count))
+            .collect();
+        attached(&self.geometry, |geometries| {
+            let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(self.level)
+                .mode(mode)
+                .flags(self.flags)
+                .geometries(geometries)
+                .dst_acceleration_structure(self.raw)
+                .scratch_data(vk::DeviceOrHostAddressKHR {
+                    device_address: scratch + self.scratch_offset,
+                });
+            if mode == Mode::UPDATE {
+                debug_assert!(self.flags.contains(Flags::ALLOW_UPDATE));
+                info = info.src_acceleration_structure(self.raw);
+            }
+            unsafe {
+                self.backing
+                    .gpu
+                    .accel
+                    .cmd_build_acceleration_structures(cmd, &[info], &[&ranges])
+            }
+        });
     }
 }
 
@@ -226,8 +265,9 @@ impl Scratch {
 }
 
 // VkAccelerationStructureInstanceKHR encoded explicitly, avoiding a cast
-// through an uninitialised union. The custom index is the triangle base,
-// while gl_InstanceID is the part slot and indexes current and old poses.
+// through an uninitialised union. The custom index is the triangle base.
+// The instance and geometry index add up to the part slot, which indexes
+// current and old poses.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Instance {
@@ -237,6 +277,46 @@ struct Instance {
     blas: u64,
 }
 const _: () = assert!(size_of::<Instance>() == size_of::<vk::AccelerationStructureInstanceKHR>());
+
+impl Instance {
+    fn place(&self) -> Vec3 {
+        Vec3::from(self.rows.map(|row| row[3]))
+    }
+}
+
+/// Where the parts stood when the scene structure was built. A refit keeps
+/// its tree. Once an actor has walked away, the boxes reach from the old
+/// place to the new one, and every ray between the two tests them for
+/// nothing. A fresh build takes four times as long as a refit, so it has to
+/// last for a while.
+struct Anchor {
+    places: Vec<Vec3>,
+    age: u32,
+}
+
+impl Anchor {
+    const REACH: f32 = 1.;
+    const REST: u32 = 32;
+
+    fn new(parts: &[Instance]) -> Self {
+        Self {
+            places: parts.iter().map(Instance::place).collect(),
+            age: Self::REST,
+        }
+    }
+
+    /// Whether to build afresh around these parts instead of a refit.
+    fn left_behind(&mut self, parts: &[Instance]) -> bool {
+        self.age = self.age.saturating_add(1);
+        let far = |(old, part): (&Vec3, &Instance)| old.distance(part.place()) > Self::REACH;
+        let build = self.age > Self::REST && self.places.iter().zip(parts).any(far);
+        if build {
+            *self = Self::new(parts);
+            self.age = 0;
+        }
+        build
+    }
+}
 
 fn rows(m: Mat4) -> [[f32; 4]; 3] {
     [
@@ -289,20 +369,27 @@ pub struct UploadOptions {
     pub filtered_maps: bool,
     /// Leading material words replaced by the renderer's ground images.
     pub map_bias: u32,
+    /// Let fixed outdoor meshes share a structure.
+    pub join: bool,
 }
 
 pub struct World {
     top: Structure,
-    bottom: Vec<Structure>,
+    /// One entry for each part. A part that shares the structure of an
+    /// earlier one has none of its own.
+    bottom: Vec<Option<Structure>>,
     scratch: Scratch,
     pub instances: Buffer,
     pub meadow: Buffer,
     stems: Vec<meadow::Stem>,
     poses: Vec<Instance>,
+    anchor: Anchor,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
     skin: Vec<articulate::Skinner>,
     owners: Vec<usize>,
+    /// Moving parts of an actor that have to wait for the clothing.
+    worn: Vec<bool>,
     history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
     _wind_indices: Option<Buffer>,
@@ -378,7 +465,7 @@ impl World {
         ensure!(
             self.deform
                 .as_ref()
-                .is_none_or(|d| !d.changed([current.wind, previous.wind])),
+                .is_none_or(|d| d.plan([current.wind, previous.wind]) == Sway::Still),
             "{stage} wrong wind pair"
         );
         Ok(())
@@ -388,22 +475,52 @@ impl World {
         self.top.raw
     }
 
-    /// Global vertex corresponding to previous_positions()[0]. The live
-    /// vertex buffer can start earlier, even when streaming is disabled.
+    /// Subtract this from a global vertex ID for its place in positions().
+    /// The difference wraps. It changes whenever `turn_over` has work to do,
+    /// so read it after that.
     pub fn previous_base(&self) -> u32 {
-        self.history.as_ref().map_or(0, |d| d.previous_base)
-    }
-
-    /// Previous local positions by global ID minus previous_base, for foliage and skinned surfaces.
-    /// A non-deforming scene binds the vertex buffer as an unused valid slot.
-    pub fn previous_positions(&self) -> &Buffer {
         self.history
             .as_ref()
-            .map_or(&self.vertices, |d| &d.previous)
+            .map_or(0, deform::History::previous_base)
+    }
+
+    /// Local positions of foliage and skinned surfaces in this frame and in
+    /// the last one. A non-deforming scene binds the vertex buffer as an
+    /// unused valid slot.
+    pub fn positions(&self) -> &Buffer {
+        self.history
+            .as_ref()
+            .map_or(&self.vertices, |d| &d.positions)
+    }
+
+    /// Before each frame. What stands in the scene becomes its past, if any
+    /// of it is about to move or to come to rest. Trees that set out early
+    /// have seen to that already.
+    pub fn turn_over(&mut self, frame: &crate::motion::Pose, previous_wind: f32) -> bool {
+        let clock = [frame.wind, previous_wind];
+        let trees = (self.deform.as_ref()).is_some_and(|d| d.plan(clock) != Sway::Still);
+        let work = trees || self.actor_dirty(&frame.actors);
+        if work && !self.trees_early() {
+            self.swap_positions();
+        }
+        work
+    }
+
+    fn swap_positions(&mut self) {
+        if let Some(h) = &mut self.history {
+            h.turn ^= 1;
+        }
+        if let Some(d) = &mut self.deform {
+            d.turn_over();
+        }
+    }
+
+    fn turn(&self) -> usize {
+        self.history.as_ref().map_or(0, |h| h.turn)
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
-        let cmd = q.begin()?;
+        let mut cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging {
@@ -468,6 +585,16 @@ impl World {
             })
             .collect::<Result<Vec<_>>>()?;
         let owners = s.parts.iter().map(|p| p.actor).collect();
+        let mut bare: Vec<_> = s.actors.iter().map(articulate::bare).collect();
+        let skinned = |p: &Part| p.kind == Kind::Skinned;
+        let worn = s.parts.iter().map(|p| {
+            let worn = skinned(p) && bare[p.actor] == 0;
+            if skinned(p) && !worn {
+                bare[p.actor] -= 1;
+            }
+            worn
+        });
+        let worn = worn.collect();
         crate::load_mark("scene staging and wind");
         q.barrier(
             Stage::TRANSFER,
@@ -485,60 +612,79 @@ impl World {
             );
         }
         q.stamp();
+        // Everything is on the card. Free the host's copies before the
+        // structures ask for room.
+        let upload_ms = q.finish(None)?[0];
+        stage.uploads.clear();
+        cmd = q.begin()?;
+        stage.cmd = cmd;
 
-        // Immutable BLAS scratch is needed only during upload. Dynamic BLASes
-        // use disjoint offsets, then the TLAS reuses the same arena after a barrier.
+        // Immutable BLAS scratch is needed only during upload. Those builds
+        // take turns in an arena no larger than this or the largest of them.
+        // Dynamic BLASes use disjoint offsets, then the TLAS reuses the same
+        // arena after a barrier.
+        const ONCE: u64 = 512 << 20;
         let mut once_bytes = 0;
+        let mut turn = 0;
         let mut wind_bytes = 0;
         let mut top_bytes = 0;
         let mut bottom = Vec::with_capacity(s.parts.len());
-        let mut poses = Vec::with_capacity(s.parts.len());
-        for (index, part) in s.parts.iter().enumerate() {
-            let moves = part.kind.deforms();
-            ensure!(
-                rigid(part.placement)
-                    && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
-                "invalid bind placement for {}",
-                part.name
-            );
-            let b = Structure::new(
-                g,
-                Level::BOTTOM_LEVEL,
-                Geometry {
+        let mut poses: Vec<Instance> = Vec::with_capacity(s.parts.len());
+        for group in joinable(s).chunk_by(|a, b| options.join && *a && *b) {
+            let first = poses.len();
+            let moves = s.parts[first].kind.deforms();
+            let mut shape = Vec::with_capacity(group.len());
+            for (index, part) in s.parts.iter().enumerate().skip(first).take(group.len()) {
+                ensure!(
+                    rigid(part.placement)
+                        && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
+                    "invalid bind placement for {}",
+                    part.name
+                );
+                shape.push(Geometry {
                     raw: bottom_geometry(&mesh, s, index),
                     mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
-                },
-                part.count,
-                moves,
-                if moves {
-                    &mut wind_bytes
+                    count: part.count,
+                });
+                // Outdoor metadata retains a reference area and orientation.
+                // Its two triangles must not occlude the directional sky.
+                let visible = if s.site.is_some() && part.kind == Kind::Emitter {
+                    0
+                } else if matches!(
+                    part.kind,
+                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
+                ) {
+                    // A footstep probe must reach the ground through the boot.
+                    // All camera and light rays include this bit.
+                    0x8000_0000
+                } else if part.kind == Kind::Static {
+                    0xff00_0000
                 } else {
-                    &mut once_bytes
-                },
-            )?;
-            // Outdoor metadata retains a reference area and orientation.
-            // Its two triangles must not occlude the directional sky.
-            let visible = if s.site.is_some() && part.kind == Kind::Emitter {
-                0
-            } else if matches!(
-                part.kind,
-                Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
-            ) {
-                // A footstep probe must reach the ground through the boot.
-                // All camera and light rays include this bit.
-                0x8000_0000
-            } else {
-                0xff00_0000
-            };
-            poses.push(Instance {
-                rows: rows(part.placement),
-                // Reserve the last custom index for full-width offsets
-                // stored with the instance transform (visibility.glsl).
-                triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
-                sbt_and_flags: 0,
-                blas: b.address(),
-            });
-            bottom.push(b);
+                    0xff00_0000 & !FIXED
+                };
+                poses.push(Instance {
+                    rows: rows(part.placement),
+                    // Reserve the last custom index for full-width offsets
+                    // stored with the instance transform (visibility.glsl).
+                    triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
+                    sbt_and_flags: 0,
+                    blas: 0,
+                });
+            }
+            let scratch = if moves { &mut wind_bytes } else { &mut turn };
+            let mut b = Structure::new(g, Level::BOTTOM_LEVEL, shape, moves, scratch)?;
+            if !moves && turn > ONCE {
+                turn -= std::mem::take(&mut b.scratch_offset);
+            }
+            once_bytes = once_bytes.max(turn);
+            // The first part places the structure. The others keep their
+            // slot without one, and each finds its own triangles there.
+            poses[first].blas = b.address();
+            if group.len() > 1 {
+                poses[first].triangle_and_mask |= 0x00ff_ffff;
+            }
+            bottom.push(Some(b));
+            bottom.resize_with(poses.len(), || None);
         }
         let mut placed_triangles = (s.indices.len() / 3) as u64;
         let mut hidden = 0;
@@ -558,9 +704,9 @@ impl World {
                 placed_triangles += u64::from(part.count);
                 poses.push(Instance {
                     rows: rows(placement.matrix),
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
+                    triangle_and_mask: part.first.min(0x00ff_ffff) | (0xff00_0000 & !FIXED),
                     sbt_and_flags: 0,
-                    blas: bottom[id].address(),
+                    blas: poses[id].blas,
                 });
             }
         }
@@ -586,11 +732,11 @@ impl World {
         let top = Structure::new(
             g,
             Level::TOP_LEVEL,
-            Geometry {
+            vec![Geometry {
                 raw: geo,
                 mask: None,
-            },
-            poses.len() as u32,
+                count: poses.len() as u32,
+            }],
             true,
             &mut top_bytes,
         )?;
@@ -598,9 +744,14 @@ impl World {
         let once = Scratch::new(g, once_bytes)?;
         let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
         for (b, kind) in bottom.iter().zip(&kinds) {
+            let Some(b) = b else { continue };
             let base = if kind.deforms() {
                 scratch.address
             } else {
+                if b.scratch_offset == 0 {
+                    // The turn before has used this scratch.
+                    q.barrier(BUILD, BUILD, AS_WRITE, AS_READ | AS_WRITE);
+                }
                 once.address
             };
             b.record(cmd, base, Mode::BUILD);
@@ -610,10 +761,9 @@ impl World {
         crate::load_mark("acceleration recorded");
         q.stamp();
         let times = q.finish(None)?;
-        let masks: Vec<_> = bottom
-            .iter()
-            .filter_map(|b| b.geometry.mask.as_ref())
-            .collect();
+        let blas = || bottom.iter().flatten();
+        let shapes = blas().flat_map(|b| &b.geometry);
+        let masks: Vec<_> = shapes.filter_map(|g| g.mask.as_ref()).collect();
         let report = serde_json::json!({
             "opacity_level":if masks.is_empty() {0} else {options.micromap},
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
@@ -622,17 +772,17 @@ impl World {
             "terrain_omitted_bytes":u64::from(map_bias)*4,
             "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
-            "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
-            "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
-            "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
+            "upload_ms":upload_ms,"blas_ms":times[0],"tlas_ms":times[1],
+            "blas_bytes":blas().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
+            "blas_count":blas().count(),"joined_meshes":bottom.iter().filter(|b|b.is_none()).count(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
             "instance_count":poses.len(),"hidden_templates":hidden,
             "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
             "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
-            "previous_base":history.as_ref().map_or(0, |d| d.previous_base),
-            "previous_position_bytes":history.as_ref().map_or(0, |d| d.previous.size),
+            "previous_base":history.as_ref().map_or(0, |d| d.base),
+            "position_bytes":history.as_ref().map_or(0, |d| d.positions.size),
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
         Ok(Self {
@@ -640,6 +790,7 @@ impl World {
             bottom,
             scratch,
             instances,
+            anchor: Anchor::new(&poses[..kinds.len()]),
             poses,
             meadow,
             stems,
@@ -647,6 +798,7 @@ impl World {
             deform,
             skin,
             owners,
+            worn,
             history,
             _wind_indices: mesh.wind_indices,
             vertices: mesh.vertices,
@@ -679,16 +831,45 @@ impl World {
         self.skin.iter().zip(actors).any(|(s, f)| s.dirty(f))
     }
 
-    /// Record in the current command buffer. The owner waits a fence before
-    /// starting another submission, so the mapped instance list can be reused.
+    /// All steps of an update in one go.
+    #[cfg(test)]
     pub fn update(
         &mut self,
         q: &Queue,
-        cmd: vk::CommandBuffer,
         frame: &crate::motion::Pose,
         previous_wind: f32,
         rebuild: bool,
     ) -> Result<()> {
+        self.turn_over(frame, previous_wind);
+        if let Some(rest) = self.begin_update(q, frame, previous_wind, rebuild)? {
+            Self::settle(q);
+            self.refit_first(q, &rest);
+            self.clothe(q, frame, &rest)?;
+            Self::settle(q);
+            self.finish_update(q, rest);
+        }
+        Ok(())
+    }
+
+    /// Begin to solve the clothing of every actor in a new pose. The thread
+    /// pool works on it while the frame is recorded.
+    pub fn start_clothing(&mut self, frame: &crate::motion::Pose) -> Result<()> {
+        let mut actors = self.skin.iter_mut().zip(&frame.actors);
+        actors.try_for_each(|(s, f)| s.start(f, frame.weather))
+    }
+
+    /// Record in the current command buffer. The owner waits a fence before
+    /// starting another submission, so the mapped instance list can be reused.
+    /// The steps up to `refit_first` need no clothing. The card can work on
+    /// trees and bodies while that is still being solved.
+    /// Nothing is left to do when the result is empty.
+    pub fn begin_update(
+        &mut self,
+        q: &Queue,
+        frame: &crate::motion::Pose,
+        previous_wind: f32,
+        rebuild: bool,
+    ) -> Result<Option<Update>> {
         let times = [frame.wind, previous_wind];
         let transforms = &frame.transforms;
         ensure!(
@@ -717,10 +898,14 @@ impl World {
             }
         }
         let skin = self.actor_dirty(&frame.actors);
-        let animate = self.deform.as_mut().filter(|d| d.changed(times));
+        // Disjoint ranges share the position history and the barrier. Only
+        // refit the actor whose palette advanced, including the last fall.
+        let actors = self.skin.iter().zip(&frame.actors).enumerate();
+        let changed = actors.fold(0, |all, (i, (s, f))| all | u64::from(s.moving(f)) << i);
+        let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        if !moved && !sway && animate.is_none() && !skin {
-            return Ok(());
+        if !moved && !sway && trees == Sway::Still && !skin {
+            return Ok(None);
         }
         if moved {
             for (pose, m) in self.poses.iter_mut().zip(transforms) {
@@ -736,46 +921,176 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        if animate.is_some() || skin {
-            let wind = animate.is_some_and(|d| d.advance(cmd, times));
-            // Disjoint ranges share the position history and the barrier. Only
-            // refit the actor whose palette advanced, including the last fall.
-            let mut changed = 0u64;
-            for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
-                if s.dirty(f) && s.advance(cmd, f, frame.weather)? {
-                    changed |= 1 << i;
-                }
-            }
-            q.barrier(
-                COMPUTE,
-                BUILD | COMPUTE,
-                Access::SHADER_WRITE,
-                Access::SHADER_READ,
-            );
-            if wind || changed != 0 {
-                for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
-                    if (wind && *kind == Kind::Foliage)
-                        || (*kind == Kind::Skinned && changed & (1 << owner) != 0)
-                    {
-                        b.record(cmd, self.scratch.address, mode);
-                        self.updates[0] += 1;
-                    }
-                }
-                moved = true;
+        let turn = self.turn();
+        let deform = self.deform.as_mut();
+        let wind = deform.is_some_and(|d| d.advance(q.cmd, turn, trees, times[0]));
+        q.probe("tree sway");
+        self.start_clothing(frame)?;
+        for (s, f) in self.skin.iter().zip(&frame.actors) {
+            if s.dirty(f) {
+                s.pose(q, turn);
             }
         }
-        if moved || sway {
-            Self::record_top(q, cmd, &self.top, &self.scratch, mode);
-            self.updates[1] += 1;
+        q.probe("skinning");
+        clock::lap("instances");
+        Ok(Some(Update {
+            mode,
+            wind,
+            skin,
+            changed,
+            top: moved || sway || wind || trees == Sway::Arrived || changed != 0,
+        }))
+    }
+
+    /// Send the trees to where the next frame will need them. That takes no
+    /// more than its clock, so the card can begin before the CPU has moved
+    /// anything else. A frame that reads another clock poses them again.
+    pub fn head_start(&mut self, q: &mut Queue, clock: f32, rebuild: bool) -> Result<()> {
+        let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
+        let ready = (self.deform.as_ref()).is_some_and(|d| !d.early() && !d.stands_at(clock));
+        if !ready {
+            return Ok(());
+        }
+        q.begin_early()?;
+        self.swap_positions();
+        let turn = self.turn();
+        // The frame before it has read these vertices and structures.
+        q.barrier(
+            BUILD | COMPUTE,
+            BUILD | COMPUTE,
+            AS_WRITE | Access::SHADER_WRITE,
+            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        let trees = self.deform.as_mut().expect("checked above");
+        trees.set_out(q.cmd, turn, clock);
+        q.probe("tree sway");
+        Self::settle(q);
+        self.refit(q, mode, |w, i| w.kinds[i] == Kind::Foliage);
+        q.probe("tree structures");
+        q.send_early()
+    }
+
+    /// Trees are under way for a frame that has not come yet.
+    pub fn trees_early(&self) -> bool {
+        self.deform.as_ref().is_some_and(Deformer::early)
+    }
+
+    /// Separate deformed vertices from everything that reads them.
+    pub fn settle(q: &Queue) {
+        q.barrier(
+            COMPUTE,
+            BUILD | COMPUTE,
+            Access::SHADER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+    }
+
+    /// Close the trees and the bodies over their settled vertices.
+    pub fn refit_first(&mut self, q: &Queue, rest: &Update) {
+        if rest.wind {
+            self.refit(q, rest.mode, |w, i| w.kinds[i] == Kind::Foliage);
+            q.probe("tree structures");
+        }
+        if rest.changed != 0 {
+            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && !w.worn[i]);
+            q.probe("body structures");
+        }
+    }
+
+    fn refit(&mut self, q: &Queue, mode: Mode, part: impl Fn(&Self, usize) -> bool) {
+        let mut count = 0;
+        for (_, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
+            let b = b.as_ref().expect("a moving part has its own structure");
+            b.record(q.cmd, self.scratch.address, mode);
+            count += 1;
+        }
+        self.updates[0] += count;
+    }
+
+    /// Wait for the clothing, then move the garments. The caller separates
+    /// their vertices from what reads them.
+    pub fn clothe(&mut self, q: &Queue, frame: &crate::motion::Pose, rest: &Update) -> Result<()> {
+        if rest.skin {
+            // Trees, bodies and garments are ranges of one vertex buffer,
+            // which the first structures read.
+            q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
+            let turn = self.turn();
+            for (s, f) in self.skin.iter_mut().zip(&frame.actors) {
+                if s.dirty(f) {
+                    s.clothe(q, turn, f)?;
+                }
+            }
+            clock::lap("cloth");
+            q.probe("skinning");
         }
         Ok(())
+    }
+
+    /// Close the garments over their settled vertices and the scene over
+    /// everything.
+    pub fn finish_update(&mut self, q: &Queue, rest: Update) {
+        if rest.changed != 0 {
+            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && w.worn[i]);
+            q.probe("body structures");
+        }
+        if rest.top {
+            let parts = &self.poses[..self.kinds.len()];
+            let mode = if self.anchor.left_behind(parts) {
+                Mode::BUILD
+            } else {
+                rest.mode
+            };
+            Self::record_top(q, q.cmd, &self.top, &self.scratch, mode);
+            self.updates[1] += 1;
+            q.probe("scene structure");
+        }
+        clock::lap("structures");
+    }
+}
+
+/// What an update still has to record.
+pub struct Update {
+    mode: Mode,
+    /// Trees moved with the wind.
+    wind: bool,
+    /// Some actor has a new pose or a new entry in the position history.
+    /// Solving the clothing keeps the CPU busy.
+    pub skin: bool,
+    /// Actors with new vertices, one bit for each.
+    changed: u64,
+    /// Something moved, so the scene needs closing again.
+    top: bool,
+}
+
+impl Update {
+    /// An actor's part with new vertices.
+    fn moves(&self, world: &World, part: usize) -> bool {
+        world.kinds[part] == Kind::Skinned && self.changed & (1 << world.owners[part]) != 0
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec3;
+
+    #[test]
+    fn the_scene_tree_follows_what_walks_away() {
+        let stand = |x: f32| Instance {
+            rows: rows(Mat4::from_translation(Vec3::X * x)),
+            ..Instance::zeroed()
+        };
+        let mut anchor = Anchor::new(&[stand(0.), stand(5.)]);
+        assert!(!anchor.left_behind(&[stand(0.9), stand(5.)]));
+        // The first one placed far from its storage counts at once.
+        assert!(anchor.left_behind(&[stand(0.), stand(9.)]));
+        let mut builds = 0;
+        for step in 0..600 {
+            // A run at 4 m/s, drawn sixty times a second.
+            let x = 9. + 4. * step as f32 / 60.;
+            builds += u32::from(anchor.left_behind(&[stand(0.), stand(x)]));
+        }
+        assert_eq!(builds, 600 / 33);
+    }
 
     #[test]
     fn instance_layout_and_rigidity() {

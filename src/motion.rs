@@ -269,6 +269,9 @@ impl Scene {
 }
 
 impl<P: AsRef<[Part]>> Rig<P> {
+    pub(crate) fn actors(&self) -> usize {
+        self.walks.len()
+    }
     pub fn pose(&self, time: Time) -> Result<Pose> {
         self.pose_with_prop(time, 0.)
     }

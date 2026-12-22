@@ -20,6 +20,7 @@ pub(super) struct Review {
     start: Vec3,
     stamp: Option<Instant>,
     samples: Vec<[f64; COUNTERS.len()]>,
+    bench: Option<bench::Bench>,
     pub(super) retries: u32,
     pub(super) poll_misses: u32,
 }
@@ -34,6 +35,7 @@ impl Review {
             start: Vec3::ZERO,
             stamp: None,
             samples: Vec::with_capacity(target as usize),
+            bench: bench::Bench::new(o),
             retries: 0,
             poll_misses: 0,
         })
@@ -62,11 +64,21 @@ impl Review {
             0.,
         ]);
     }
-    pub(super) fn completed(&mut self, gpu: f64, present: Instant) {
+    pub(super) fn completed(
+        &mut self,
+        gpu: f64,
+        present: Instant,
+        renderer: &mut Renderer,
+        chain: &Chain,
+    ) -> Result<()> {
         let row = self.samples.last_mut().unwrap();
         row[2] = present.elapsed().as_secs_f64() * 1e3;
         row[4] = gpu;
+        if let Some(bench) = &mut self.bench {
+            bench.completed(gpu, renderer, chain)?;
+        }
         row[5] = (present - self.stamp.unwrap()).as_secs_f64() * 1e3;
+        Ok(())
     }
     pub(super) fn report(self, live: &mut Live) -> Result<()> {
         ensure!(
@@ -87,6 +99,9 @@ impl Review {
                 && bytes.chunks_exact(4).any(|pixel| pixel[..3] != bytes[..3]),
             "empty or incomplete final frame"
         );
+        if let Some(bench) = self.bench {
+            return bench.report(live, self.validation, &bytes);
+        }
         let ms = COUNTERS
             .iter()
             .enumerate()
@@ -142,6 +157,10 @@ impl Live {
             "review must remain hidden, single-flight and in the requested display mode"
         );
         let target = review.target;
+        if review.bench.is_some() {
+            self.drive_bench()?;
+            return Ok(self.frames == target);
+        }
         let size = PhysicalSize::new(self.chain.extent.width, self.chain.extent.height);
         let original = *review.original.get_or_insert(size);
         let keys = [K::ShiftLeft, K::KeyW, K::KeyD, K::ArrowRight];

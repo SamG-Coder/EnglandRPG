@@ -164,6 +164,8 @@ fn tree_material_gpu() -> Result<()> {
         curve: crate::renderer::Curve::Linear,
         power: 1.,
         rebuild: false,
+        regroup: true,
+        join: true,
         micromap: Some(0),
         uniform: true,
         nee: 1,

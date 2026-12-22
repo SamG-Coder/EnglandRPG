@@ -1,5 +1,6 @@
 mod accel;
 mod bread;
+mod clock;
 mod combat;
 mod combined;
 mod dlss;
@@ -57,6 +58,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --phase 0..1 --wind SECONDS --rebuild --uniform --micromap auto|0..6
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
+  --passes           also time each GPU pass and CPU section of a timing replay or --bench
   --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
@@ -71,6 +73,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --third-person     control the fitted resident in the live Village
                      --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
+  --regroup auto|off  regroup paths by surface where the card can (default auto)
+  --join on|off       let fixed outdoor meshes share one ray structure (default on)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
   --reflex off|on|boost  --frame-generation off|2x|3x|4x|5x|6x  --vsync off|on
@@ -91,6 +95,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --smoke-village DIR  hidden review of mode changes and handling, write new PNG files
   --smoke-menu DIR  hidden menu, resolution rollback and upscaler test
   --review-live N  hidden live pacing and control checks for 32 to 10000 frames
+  --bench FILE     speed figures instead, on a scripted walk or fight (tools/bench.py)
+  --pictures N     with --bench, digest every picture and save each Nth, no speed figures
   --check-generation N  visible Frame Generation check, auto-closes after 32 to 600 frames
 Click to look, Tab toggles mouse look, wheel zooms. WASD walks, Shift runs.
 Esc opens the menu. Options includes resolution, display mode, upscaler and mouse controls.
@@ -135,6 +141,9 @@ struct Options {
     smoke_village: Option<PathBuf>,
     smoke_menu: Option<PathBuf>,
     review_live: Option<u32>,
+    bench: Option<PathBuf>,
+    pictures: Option<u32>,
+    passes: bool,
     check_generation: Option<u32>,
     settings: Settings,
     upscaler: Option<upscaler::Upscaler>,
@@ -180,6 +189,9 @@ impl Options {
             smoke_village: None,
             smoke_menu: None,
             review_live: None,
+            bench: None,
+            pictures: None,
+            passes: false,
             check_generation: None,
             upscaler: None,
             nvidia: nvidia::Overrides::default(),
@@ -195,6 +207,8 @@ impl Options {
                 curve: Curve::Linear,
                 power: 1.,
                 rebuild: false,
+                regroup: true,
+                join: true,
                 micromap: Some(0),
                 uniform: false,
                 nee: 1,
@@ -348,6 +362,20 @@ impl Options {
                 "--soundtrack" => s.soundtrack = true,
                 "--wind" => wind = Some(next()?.parse()?),
                 "--rebuild" => s.settings.rebuild = true,
+                "--regroup" => {
+                    s.settings.regroup = match next()?.as_str() {
+                        "auto" => true,
+                        "off" => false,
+                        _ => bail!("expected --regroup auto or off"),
+                    }
+                }
+                "--join" => {
+                    s.settings.join = match next()?.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        _ => bail!("expected --join on or off"),
+                    }
+                }
                 "--micromap" => {
                     let v = next()?;
                     s.settings.micromap = if v == "auto" { None } else { Some(v.parse()?) };
@@ -379,6 +407,9 @@ impl Options {
                     ensure!(s.review_live.is_none(), "repeated --review-live");
                     s.review_live = Some(next()?.parse()?);
                 }
+                "--bench" => s.bench = Some(next()?.into()),
+                "--pictures" => s.pictures = Some(next()?.parse()?),
+                "--passes" => s.passes = true,
                 "--check-generation" => {
                     ensure!(s.check_generation.is_none(), "repeated --check-generation");
                     s.check_generation = Some(next()?.parse()?);
@@ -477,6 +508,20 @@ impl Options {
                             && s.third_person
                             && s.sequence.record == replay::Record::Movie))),
             "use --sequence with route settings"
+        );
+        ensure!(
+            !s.passes
+                || s.bench.is_some()
+                || (sequence && s.sequence.record == replay::Record::Timing),
+            "--passes splits a timing replay or --bench"
+        );
+        ensure!(
+            s.bench.is_none() || s.review_live.is_some_and(|n| n >= 120),
+            "--bench needs --review-live with at least 120 frames"
+        );
+        ensure!(
+            s.pictures.is_none() || s.bench.is_some(),
+            "--pictures belongs to --bench"
         );
         ensure!(
             s.output.is_none() || !s.settings.temporal,

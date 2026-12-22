@@ -21,7 +21,7 @@ Open any frame at its native size. The [route and capture settings](walk.md) giv
 | Skin turns to wax or its pores swim | [Pores that stay on the skin](skin.md). |
 | Light freezes when the camera looks away | [Off-camera tree](../combined/README.md), [moving reflection and refraction](../optics/walk/README.md), [light response](response.md) and [power changes](lightchange/README.md). |
 | A leaf disappears or flashes | [Display changes across the gaps](display.md), [backlit silhouettes](../foliage/README.md), [front-lit wind](../foliage/front.md), [raw and reconstructed tree light](tree-return.md), [unsupported fragments](support.md) and [normal conventions](../transport-audit.md). |
-| Motion looks noisy or slow | Compare [fixed references](frozen.md), [noise](reference-noise.md), [dark regions](dark.md), [matched moving frames](measurement.md), [timed profiles](performance-method.md) and [device checks](adapters.md). |
+| Motion looks noisy or slow | Compare [fixed references](frozen.md), [noise](reference-noise.md), [dark regions](dark.md), [matched moving frames](measurement.md), [timed profiles](performance-method.md), [paths that change cores](regrouping.md) and [device checks](adapters.md). |
 
 The raw optical tests use [Blender Cycles controls](../optics/README.md). The motion tests use much longer runs of the native path tracer with independent seeds. The CPU visibility check follows geometry instead of estimating the quality of the lighting. A good result on one of these tests leaves the others open.
 

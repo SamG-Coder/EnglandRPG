@@ -26,6 +26,10 @@ mod player_review;
 pub(crate) mod preferences;
 mod review;
 mod village_review;
+
+// Times the live loop. It is not a part of the game.
+mod bench;
+
 use experiment::Experiment;
 pub(crate) use input::turn;
 use input::{Act, Input, wheel_fov};
@@ -108,6 +112,10 @@ impl Playback {
         *stop = Some(if position < 0.5 { 1. } else { 0. });
         *active = false;
     }
+    /// The wind clock after one more step.
+    fn wind_after(&self, dt: f32) -> f64 {
+        (self.wind + f64::from(dt)) % 86400.
+    }
     fn advance(&mut self, dt: f32) -> Time {
         if self.running {
             for (p, active) in self
@@ -124,7 +132,7 @@ impl Playback {
                 }
             }
             if self.breeze {
-                self.wind = (self.wind + f64::from(dt)) % 86400.;
+                self.wind = self.wind_after(dt);
             }
             self.fire = (self.fire + f64::from(dt)) % 86400.;
             self.weather_time = (self.weather_time + f64::from(dt)) % 86400.;
@@ -299,9 +307,12 @@ impl Live {
         };
         let home = pose.camera;
         renderer.set_pose(pose);
-        let audio = if scene.site.is_none() || o.mute || pacing.reviewing() {
+        let audio = if scene.site.is_none() || o.mute || (pacing.reviewing() && o.bench.is_none()) {
             None
-        } else if o.smoke_menu.is_some() || (o.smoke_village.is_some() && player.is_some()) {
+        } else if o.smoke_menu.is_some()
+            || o.bench.is_some()
+            || (o.smoke_village.is_some() && player.is_some())
+        {
             renderer.listen()?;
             Some(crate::sound::Output::monitor())
         } else if interactive {
@@ -320,6 +331,9 @@ impl Live {
         };
         if interactive {
             renderer.q.defer_presentation();
+        }
+        if o.passes {
+            renderer.q.enable_probes()?;
         }
         Ok(Self {
             audio,
@@ -622,6 +636,9 @@ impl Live {
         } else {
             self.pacing.elapsed(interval)
         };
+        // Pacing has seen the real interval, as in play, but the scene steps
+        // by a fixed one.
+        let dt = if o.bench.is_some() { 1. / 60. } else { dt };
         if self.player.is_some() && o.check_generation.is_some() {
             player_review::steer(&mut self.input, self.frames);
         }
@@ -636,6 +653,7 @@ impl Live {
         }
         let time = self.playback.advance(dt);
         let extraction = Instant::now();
+        crate::clock::lap("take a frame");
         let prop = self
             .playback
             .experiment
@@ -746,6 +764,7 @@ impl Live {
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
+        crate::clock::lap("gait and fight");
         pose.weather = self.playback.conditions();
         if self.rig.has_fires {
             pose.fire = self.playback.fire as f32;
@@ -826,6 +845,10 @@ impl Live {
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
+            // Generated pictures follow a frame at once and come first.
+            if !self.pause.active.nvidia.presentation.generated() {
+                self.head_start(dt)?;
+            }
         } else {
             self.present_frame()?;
             if self.frames == 0 {

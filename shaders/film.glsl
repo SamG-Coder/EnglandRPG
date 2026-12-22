@@ -5,15 +5,16 @@ bool readFilm(out ivec2 p,out ivec2 size,out vec3 srgb) {
     p=ivec2(gl_GlobalInvocationID.xy);
     size=imageSize(reconstructed);
     // Uniform across the workgroup. Partial edge groups must finish the
-    // shared hit-tag fetch before dropping out-of-bounds lanes.
+    // shared hit-tag fetch and the probes before dropping out-of-bounds
+    // lanes.
     bool supplement=(frame.streaming.y==4u || frame.streaming.y==8u)
                  && live() && frame.mode.w==0u && frame.daylight.w>0.;
     ivec2 samplePixel,localPixel;
     if(supplement)skyFootprint(size,samplePixel,localPixel);
-    if(any(greaterThanEqual(p,size)))return false;
-    vec3 hdr=imageLoad(reconstructed,p).rgb;
-    if(supplement && skyCutout(localPixel))
-        hdr=resolveSky(p,size,samplePixel,hdr);
+    bool inside=all(lessThan(p,size));
+    vec3 hdr=inside?imageLoad(reconstructed,p).rgb:vec3(0.);
+    if(supplement)hdr=resolveSky(inside && skyCutout(localPixel),p,size,samplePixel,hdr);
+    if(!inside)return false;
     srgb=toDisplay(rainFilm(hdr,uint(p.y*size.x+p.x)));
     return true;
 }

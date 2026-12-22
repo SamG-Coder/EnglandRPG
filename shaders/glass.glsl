@@ -89,14 +89,15 @@ vec3 connection(Hit h,vec3 o,vec3 d,int reflectAt,out uint terminal,out uint pig
 // Same-part pigment is a distinct, exactly representable history band.
 // Object keys are positive integers and a miss is zero.
 const float SUBSTRATE=.5;
+float bandKey(uvec2 met) { return met.y==0u?float(met.x):SUBSTRATE; }
 vec3 through(Hit h,vec3 d,out float key,out uint pigment) {
     key=0.;
     pigment=0u;
     vec3 known=vec3(0.);
     for(int side=-1;side<2;side++) {
-        uint target,colour;
-        known+=connection(h,frame.eye.xyz,d,side,target,colour);
-        if(side<0){key=colour==0u?float(target):SUBSTRATE;pigment=colour;}
+        uvec2 met;
+        known+=connection(h,frame.eye.xyz,d,side,met.x,met.y);
+        if(side<0){key=bandKey(met);pigment=met.y;}
     }
     return known;
 }

@@ -6,23 +6,36 @@ layout(local_size_x=128) in;
 struct Vertex { vec4 p, n, tint, tex; };
 struct Driver {
     vec3 rest; uint vertex;
-    vec3 normal; uint wind;
-    vec3 pivot; float phase;
-    vec3 hinge; float flex;
+    vec3 normal; uint hinge;
 };
+// All vertices of a shoot turn about one of these. It also keeps the words
+// that share a vector with the place and the normal, roughness and specular
+// weight. The card writes such a pair of vectors whole much faster.
+struct Hinge {
+    vec3 pivot; float phase;
+    vec3 axis; float flex;
+    vec4 finish;
+};
+// Wood does not turn. Nearly all of it moves with its own place, and only
+// tiny caps borrow the place of a neighbour.
+const uint WOOD=0x80000000u;
+const uint FREE=0x40000000u;
 layout(std430,set=0,binding=0) readonly buffer Rig { Driver drivers[]; };
-layout(std430,set=0,binding=1) buffer LiveMesh { Vertex vertices[]; };
-layout(std430,set=0,binding=2) writeonly buffer OldPose { vec4 previousPosition[]; };
+layout(std430,set=0,binding=4) readonly buffer Shoots { Hinge hinges[]; };
+layout(std430,set=0,binding=1) writeonly buffer LiveMesh { Vertex vertices[]; };
+// Two runs take turns. The last pose stays where it was written.
+layout(std430,set=0,binding=2) writeonly buffer NewPose { vec4 positions[]; };
+layout(std430,set=0,binding=3) writeonly buffer OldPose { vec4 previous[]; };
 layout(push_constant) uniform Pose {
     float t;
     float oldT;
     float height;
     uint count;
-    uint flags;
+    uint seek;
     float trunkShare;
     vec2 crownWave;
     uint streamPrefix;
-    uint previousBase;
+    uint positionBase;
 } pose;
 
 const vec3 breeze=vec3(.96,-.28,0.);
@@ -69,14 +82,14 @@ vec3 bendStem(vec3 p,float q,out vec2 sc,out float axial) {
     return moved;
 }
 
-vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
+vec3 positionAt(Driver v,Hinge shoot,float t,float crownWave,out vec3 n) {
     n=v.normal;
     if (t==0. || t==86400.) return v.rest; // exact bind pose, including normals
     // Playback wraps at 24 hours. Finish the gust with the same
     // zero displacement and zero slope that begin the next cycle.
     float ramp=smoothstep(0.,.28,min(t,86400.-t));
-    bool leaf=(v.wind>>24u)!=0u;
-    vec3 p=v.pivot;
+    bool leaf=v.hinge<FREE;
+    vec3 p=(v.hinge&FREE)!=0u?v.rest:shoot.pivot;
 
     // A continuous quadratic flex field keeps the root and its slope fixed.
     // This models a small breeze, not independent branch joint simulation.
@@ -106,13 +119,13 @@ vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
 
     // One petiole hinge for all vertices of a shoot, including the sides
     // of a curved basal row. Keep the TreeGen phase and angular rate.
-    float rate=8.+7.*v.flex;
-    float wave=sin(rate*t+v.phase)+.31*sin(1.71*rate*t+2.71*v.phase);
-    float angle=(.042+.065*v.flex)*ramp*wave;
+    float rate=8.+7.*shoot.flex;
+    float wave=sin(rate*t+shoot.phase)+.31*sin(1.71*rate*t+2.71*shoot.phase);
+    float angle=(.042+.065*shoot.flex)*ramp*wave;
     float s=sin(angle), hsin=sin(.5*angle);
     float c=2.*hsin*hsin;
-    vec3 delta=rotateAbout(v.rest-p,v.hinge,s,c);
-    n=rotateAbout(n,v.hinge,s,c);
+    vec3 delta=rotateAbout(v.rest-p,shoot.axis,s,c);
+    n=rotateAbout(n,shoot.axis,s,c);
 
     // Carry the shoot in the proper rotation of the branch deformation
     // gradient I + breeze * gradient^T. Its polar factor rotates about w
@@ -129,19 +142,18 @@ void main() {
     uint i=gl_GlobalInvocationID.x;
     if (i>=pose.count) return;
     Driver v=drivers[i];
-    // Each global vertex occurs exactly once. Reuse the actual previous
-    // pose during continuous motion, or evaluate it directly after a seek.
+    // Each global vertex occurs exactly once. During continuous motion the
+    // previous pose already lies in its run. Evaluate it only after a seek.
     uint liveID=v.vertex-pose.streamPrefix;
-    vec3 live=vertices[liveID].p.xyz;
-    bool move=(pose.flags&1u)!=0u;
+    Hinge shoot=hinges[v.hinge&(FREE-1u)];
     vec3 n;
-    vec3 p=move?positionAt(v,pose.t,pose.crownWave.x,n):live;
-    vec3 oldN;
-    vec3 last=pose.oldT==pose.t?p:
-        ((pose.flags&2u)!=0u?live:positionAt(v,pose.oldT,pose.crownWave.y,oldN));
-    previousPosition[v.vertex-pose.previousBase]=vec4(last,1.);
-    if (move) {
-        vertices[liveID].p.xyz=p;
-        vertices[liveID].n.xyz=n;
+    vec3 p=positionAt(v,shoot,pose.t,pose.crownWave.x,n);
+    positions[v.vertex-pose.positionBase]=vec4(p,1.);
+    vertices[liveID].p=vec4(p,shoot.finish.x);
+    vertices[liveID].n=vec4(n,shoot.finish.y);
+    if (pose.seek!=0u) {
+        vec3 oldN;
+        vec3 last=pose.oldT==pose.t?p:positionAt(v,shoot,pose.oldT,pose.crownWave.y,oldN);
+        previous[v.vertex-pose.positionBase]=vec4(last,1.);
     }
 }

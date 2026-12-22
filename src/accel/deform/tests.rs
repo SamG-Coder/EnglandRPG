@@ -96,6 +96,45 @@ fn blade_bindings() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn every_vertex_finds_the_hinge_of_its_shoot() -> Result<()> {
+    let tree = elder()?;
+    let rig = drivers(&tree)?;
+    let (bound, hinges) = super::bind(&rig, &tree.vertices)?;
+    let bits = |v: Vec4| v.to_array().map(f32::to_bits);
+    let mut borrowed = 0;
+    for (v, b) in rig.iter().zip(&bound) {
+        assert!((b.rest, b.normal, b.vertex) == (v.rest, v.normal, v.vertex));
+        let leaf = v.wind >> 24 != 0;
+        assert_eq!(b.hinge & super::WOOD == 0, leaf);
+        let hinge = hinges[(b.hinge & (super::FREE - 1)) as usize];
+        let pivot = if b.hinge & super::FREE != 0 {
+            b.rest
+        } else {
+            borrowed += u32::from(!leaf);
+            hinge.pivot
+        };
+        let look = &tree.vertices[v.vertex as usize];
+        assert_eq!(hinge.finish[..2], [look.position.w, look.normal.w]);
+        assert_eq!(bits(pivot.extend(0.)), bits(v.pivot.extend(0.)));
+        if leaf {
+            assert_eq!(
+                bits(hinge.axis.extend(hinge.phase)),
+                bits(v.hinge.extend(v.phase))
+            );
+            assert_eq!(hinge.flex, v.flex);
+        }
+    }
+    // 12,245 regular blades, 175 detailed shoots and some tiny caps.
+    println!(
+        "{} hinges for {} vertices, {borrowed} caps",
+        hinges.len(),
+        rig.len()
+    );
+    assert!((12_420..14_000).contains(&hinges.len()) && borrowed < 1000);
+    Ok(())
+}
+
 fn sample(
     world: &mut World,
     q: &mut Queue,
@@ -107,7 +146,7 @@ fn sample(
 ) -> Result<(Vec<Vertex>, Vec<Vec4>)> {
     let cmd = q.begin()?;
     pose.wind = times[0];
-    world.update(q, cmd, pose, times[1], rebuild)?;
+    world.update(q, pose, times[1], rebuild)?;
     q.barrier(
         COMPUTE | Stage::TRANSFER,
         Stage::TRANSFER,
@@ -115,7 +154,11 @@ fn sample(
         Access::TRANSFER_READ,
     );
     world.vertices.copy_to(cmd, vertices);
-    world.previous_positions().copy_to(cmd, previous);
+    let past = world.history.as_ref().unwrap();
+    unsafe {
+        let from = past.positions.raw;
+        (past.positions.gpu.dev).cmd_copy_buffer(cmd, from, previous.raw, &[past.past()]);
+    }
     q.barrier(
         Stage::TRANSFER,
         Stage::HOST,
@@ -129,7 +172,7 @@ fn sample(
 
 fn check_previous(rig: &[Driver], current: &[Vertex], old: &[Vec4]) {
     let first = rig.first().unwrap().vertex as usize;
-    assert_eq!(old.len(), rig.last().unwrap().vertex as usize + 1 - first);
+    assert!(old.len() > rig.last().unwrap().vertex as usize - first);
     for v in rig {
         let i = v.vertex as usize;
         assert!(
@@ -197,15 +240,12 @@ fn split_wind_gpu() -> Result<()> {
         },
     )?;
     assert_eq!(full.previous_base(), split.previous_base());
-    assert_eq!(
-        full.previous_positions().size,
-        split.previous_positions().size
-    );
-    let base = full.previous_base();
-    let read = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
-    let global = read(&full.vertices)?;
-    let suffix = read(&split.vertices)?;
-    let past = read(full.previous_positions())?;
+    assert_eq!(full.positions().size, split.positions().size);
+    let base = full.history.as_ref().unwrap().base;
+    let read = |bytes| Buffer::new(&g, bytes, Usage::TRANSFER_DST, true);
+    let global = read(full.vertices.size)?;
+    let suffix = read(split.vertices.size)?;
+    let past = read(full.positions().size / 2)?;
     for (times, rebuild) in [
         ([0., 0.], false),
         ([0.72, 0.], false),
@@ -226,6 +266,56 @@ fn split_wind_gpu() -> Result<()> {
         }
     }
     drop((global, suffix, past, full, split, q, g));
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
+/// Trees that set out early, for the right clock or for a wrong one, end up
+/// exactly where a frame that poses them itself has them.
+#[test]
+#[ignore = "requires Vulkan ray queries and synchronization validation"]
+fn head_start_gpu() -> Result<()> {
+    let s = elder()?;
+    let rig = drivers(&s)?;
+    let base = rig[0].vertex;
+    let g = Gpu::new(None, true, "")?;
+    let mut q = Queue::new(&g)?;
+    let mut pose = s.pose(Default::default())?;
+    let clocks = [0f32, 0.72, 0.74, 0.74, 0.76];
+    let mut run = |guesses: [Option<f32>; 4]| -> Result<Vec<_>> {
+        let mut world = World::upload(&g, &mut q, &s, UploadOptions::default())?;
+        let read = |bytes| Buffer::new(&g, bytes, Usage::TRANSFER_DST, true);
+        let vertices = read(world.vertices.size)?;
+        let previous = read(world.positions().size / 2)?;
+        let mut frames = vec![];
+        for (t, guess) in clocks.windows(2).zip(guesses) {
+            if let Some(guess) = guess {
+                world.head_start(&mut q, guess, false)?;
+                assert!(world.trees_early());
+            }
+            let times = [t[1], t[0]];
+            let (live, old) = sample(
+                &mut world, &mut q, &vertices, &previous, &mut pose, times, false,
+            )?;
+            assert!(!world.trees_early());
+            // Nothing is ever written between the blades.
+            let old = rig.iter().map(|v| old[(v.vertex - base) as usize]);
+            let live = bytemuck::cast_slice::<_, u8>(&live).to_vec();
+            frames.push((live, old.collect::<Vec<_>>()));
+        }
+        Ok(frames)
+    };
+    let posed = run([None; 4])?;
+    assert!(posed[0].0 != posed[1].0 && posed[1].0 == posed[2].0);
+    assert!(run([Some(0.72), Some(0.74), None, Some(0.76)])? == posed);
+    // Late, early, during a pause and far away. The past is then evaluated
+    // again instead of copied, which can round differently.
+    let again = run([Some(0.6), Some(0.75), Some(0.76), Some(9.)])?;
+    for (a, b) in again.iter().zip(&posed) {
+        assert!(a.0 == b.0);
+        assert!(a.1.iter().zip(&b.1).all(|(p, q)| p.abs_diff_eq(*q, 1e-5)));
+    }
+    drop((q, g));
     assert_eq!(gpu::validation_errors(), 0);
     Ok(())
 }
@@ -257,7 +347,11 @@ impl super::Deformer {
                 cmd,
                 uploads: vec![],
             };
-            let rig = staging.upload(&subset, Usage::empty())?;
+            let (bound, hinges) = super::bind(&subset, &s.vertices)?;
+            let rig = [
+                staging.upload(&bound, Usage::empty())?,
+                staging.upload(&hinges, Usage::empty())?,
+            ];
             q.barrier(
                 Stage::TRANSFER,
                 COMPUTE,
@@ -265,22 +359,24 @@ impl super::Deformer {
                 Access::SHADER_READ,
             );
             q.finish(None)?;
+            let history = r.history.as_ref().unwrap();
+            let end = data.last().unwrap().vertex + 1;
+            let (places, _) = history.runs(history.base..end);
+            let [bound, hinges, live] = [&rig[0], &rig[1], &r.vertices].map(|b| b.desc()[0]);
+            let bound = places.map(|new| [bound, live, new, new, hinges]);
             let single = Self {
-                kernel: super::Kernel::new(
-                    g,
-                    shader,
-                    &[&rig, &r.vertices, r.previous_positions()],
-                )?,
+                kernel: super::Kernel::new(g, shader, bound)?,
                 _rig: rig,
-                previous_base: self.previous_base,
+                position_base: self.position_base,
                 stream_prefix: self.stream_prefix,
                 count: subset.len() as u32,
                 height: self.height,
                 trunk_share: self.trunk_share,
-                times: [0.; 2],
+                stand: Default::default(),
             };
-            let gpu =
-                crate::accel::item_cost::compute_cost(q, |cmd| single.dispatch(cmd, [1.62, 1.59]))?;
+            let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
+                single.dispatch(cmd, 0, [1.62, 1.59], false)
+            })?;
             results.push(serde_json::json!({"vertices":single.count,"dispatch_ms":gpu}));
         }
         Ok(results)
@@ -429,10 +525,11 @@ fn wind_gpu() -> Result<()> {
     let mut q = Queue::new(&g)?;
     let mut world = World::upload(&g, &mut q, &s, UploadOptions::default())?;
     let mut pose = s.pose(Default::default())?;
-    assert_eq!(world.previous_base(), rig.first().unwrap().vertex);
-    let readback = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
-    let vertices = readback(&world.vertices)?;
-    let previous = readback(world.previous_positions())?;
+    let base = world.history.as_ref().unwrap().base;
+    assert_eq!(base, rig.first().unwrap().vertex);
+    let readback = |bytes| Buffer::new(&g, bytes, Usage::TRANSFER_DST, true);
+    let vertices = readback(world.vertices.size)?;
+    let previous = readback(world.positions().size / 2)?;
     let mut frame = |now, old, rebuild| {
         sample(
             &mut world,
@@ -497,6 +594,12 @@ fn wind_gpu() -> Result<()> {
     let (rebuilt, prev) = frame(1.46, 0.72, true)?;
     check_previous(&rig, &a, &prev);
     assert!(bytemuck::cast_slice::<_, u8>(&rebuilt) == bytemuck::cast_slice::<_, u8>(&b));
+    // Then back and forth between the same two moments.
+    for (now, old, t) in [(&a, &b, [0.72, 1.46]), (&b, &a, [1.46, 0.72])] {
+        let (live, prev) = frame(t[0], t[1], false)?;
+        check_previous(&rig, old, &prev);
+        assert!(bytemuck::cast_slice::<_, u8>(&live) == bytemuck::cast_slice::<_, u8>(now));
+    }
 
     // Sweep the whole authored wind interval, including the gust onset.
     const FRAMES: u32 = 120;

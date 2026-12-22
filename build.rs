@@ -14,6 +14,7 @@ fn main() {
         "burn",
         "fire_distribution",
         "fire_samples",
+        "fire_reach",
         "cloud_noise",
         "air",
         "clouds",
@@ -41,11 +42,21 @@ fn main() {
         "support",
         "glass_aa",
         "counters",
+        "trace_rays",
     ] {
-        let src = format!("shaders/{name}.comp");
+        // The same path tracer as a ray generation shader, for cards that
+        // can regroup its rays.
+        let (file, options): (_, &[&str]) = if name == "trace_rays" {
+            ("trace", &["-fshader-stage=rgen", "-DRAYGEN"])
+        } else {
+            (name, &[])
+        };
+        let src = format!("shaders/{file}.comp");
         let out = out_dir.join(format!("{name}.spv"));
         let status = Command::new("glslc")
-            .args(["--target-env=vulkan1.2", "-O", &src, "-o"])
+            .args(["--target-env=vulkan1.2", "-O"])
+            .args(options)
+            .args([&src, "-o"])
             .arg(&out)
             .status()
             .expect("Install the Vulkan SDK with glslc on PATH");

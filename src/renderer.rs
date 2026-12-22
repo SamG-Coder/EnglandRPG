@@ -1,5 +1,6 @@
 use crate::{
     accel::World,
+    clock,
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part, Pose, Time},
     scene::{Camera, Scene},
@@ -27,6 +28,7 @@ mod ground_test;
 #[cfg(test)]
 mod hearth_test;
 mod history;
+mod launch;
 #[cfg(test)]
 mod leak_test;
 mod residency;
@@ -81,6 +83,8 @@ fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<
 }
 
 const FIRE_WORDS: u64 = 64 * 64 * 128 + 8 * 8 * 128 + 128 + 8192;
+// And of fire_reach.glsl, with four directions to a word.
+const REACH_WORDS: u64 = 64 * 64 / 4;
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -224,6 +228,11 @@ pub struct Settings {
     pub curve: Curve,
     pub power: f32,
     pub rebuild: bool,
+    /// Trace in a ray generation shader that regroups its paths, where the
+    /// card supports it.
+    pub regroup: bool,
+    /// Let fixed outdoor meshes share a ray structure.
+    pub join: bool,
     pub micromap: Option<u32>,
     pub uniform: bool,
     pub nee: u32,
@@ -243,7 +252,9 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 22],
+    pipes: [vk::Pipeline; 23],
+    // Takes the place of pipes[0] on cards that can regroup paths.
+    launch: Option<launch::Launch>,
 }
 impl Drop for Programs {
     fn drop(&mut self) {
@@ -275,9 +286,26 @@ impl Programs {
             5 => has_glass,             // transmission
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && has_glass,
-            11..=13 => has_fire, // a hearth can be lit in a studio too
-            14..=21 => outdoor,  // atmosphere, meadow, precipitation and listening probes
-            _ => true,           // includes replay counters
+            11..=13 | 22 => has_fire, // a hearth can be lit in a studio too
+            14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
+            _ => true,                // includes replay counters
+        }
+    }
+
+    /// Pixels in a group of a pass over the film. No pixel sees the others
+    /// of its group in the passes that leave this open. The shape decides
+    /// how they walk through memory and how many the card has under way.
+    fn group(g: &Gpu, pass: usize) -> [u32; 2] {
+        let shape = match pass {
+            2 | 9 => [16, 8],
+            3 => [32, 4],
+            10 => [64, 16],
+            _ => [8, 8],
+        };
+        if shape[0] * shape[1] <= g.group_threads {
+            shape
+        } else {
+            [8, 8]
         }
     }
 
@@ -308,7 +336,11 @@ impl Programs {
                             25..=28 | 30 => Dt::COMBINED_IMAGE_SAMPLER,
                             _ => storage,
                         })
-                        .stage_flags(vk::ShaderStageFlags::COMPUTE)
+                        .stage_flags(if g.rays.is_some() {
+                            vk::ShaderStageFlags::COMPUTE | vk::ShaderStageFlags::RAYGEN_KHR
+                        } else {
+                            vk::ShaderStageFlags::COMPUTE
+                        })
                 })
                 .collect::<Vec<_>>();
             let d = &g.dev;
@@ -322,7 +354,8 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 22],
+                pipes: [vk::Pipeline::null(); 23],
+                launch: None,
             };
             let sizes = [
                 (storage, 69),
@@ -376,6 +409,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_catch.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/listen.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/fire_reach.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -383,11 +417,6 @@ impl Programs {
                 if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire) {
                     continue;
                 }
-                let spv = read_spv(&mut Cursor::new(code))?;
-                let m = d.create_shader_module(
-                    &vk::ShaderModuleCreateInfo::default().code(&spv),
-                    None,
-                )?;
                 let profile = match i {
                     0 => {
                         u32::from(settings.temporal)
@@ -402,8 +431,23 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let constants = [profile, map_bias, u32::from(scene.actors.len() == 2)];
+                let duel = u32::from(scene.actors.len() == 2);
+                let [across, down] = Self::group(g, i);
+                let constants = [profile, map_bias, duel, across, down];
                 let info = crate::gpu::shader_constants(&constants);
+                if i == 0
+                    && settings.regroup
+                    && let Some(rays) = &g.rays
+                {
+                    out.launch = Some(launch::Launch::new(g, rays, out.layout, &info)?);
+                    crate::load_mark("ray generation");
+                    continue;
+                }
+                let spv = read_spv(&mut Cursor::new(code))?;
+                let m = d.create_shader_module(
+                    &vk::ShaderModuleCreateInfo::default().code(&spv),
+                    None,
+                )?;
                 let stage = vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::COMPUTE)
                     .module(m)
@@ -459,7 +503,7 @@ impl Programs {
                     &film.rays,
                     &film.encoded,
                     transforms,
-                    world.previous_positions(),
+                    world.positions(),
                     &film.hits,
                     &film.glossy,
                     &film.histories[1 - slot],
@@ -649,6 +693,7 @@ pub struct Renderer {
     fires: Vec<Vec4>,
     fire_field: Buffer,
     fire_state: fire::State,
+    surveyed: bool,
     count_probes: bool,
     sky: sky::Sky,
     listener: Option<Buffer>,
@@ -719,6 +764,7 @@ impl Renderer {
                     && !field_edges,
                 filtered_maps: settings.temporal,
                 map_bias: ground.map_bias(),
+                join: settings.join,
             },
         )?;
         crate::load_mark("world uploaded");
@@ -766,7 +812,7 @@ impl Renderer {
         let count = s.hearths().len() as u64;
         let fire_field = Buffer::new(
             g,
-            (count * FIRE_WORDS * 16).max(16),
+            (count * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
@@ -794,6 +840,7 @@ impl Renderer {
             transforms,
             fire_field,
             fire_state: fire::State::default(),
+            surveyed: false,
             count_probes: false,
             listener: None,
             sky,
@@ -915,6 +962,16 @@ impl Renderer {
         self.pose = pose;
     }
 
+    /// Let the card go on with the next frame while the CPU prepares it.
+    /// Moving trees need nothing but the likely time on its wind clock.
+    pub fn head_start(&mut self, wind: f32) -> Result<()> {
+        if self.pose.wind == wind {
+            return Ok(());
+        }
+        let rebuild = self.settings.rebuild;
+        self.world.head_start(&mut self.q, wind, rebuild)
+    }
+
     pub fn render(
         &mut self,
         spp: u32,
@@ -929,6 +986,8 @@ impl Renderer {
             self.pose.transforms.len() == self.loaded.transforms.len(),
             "incomplete instance pose"
         );
+        clock::lap("pose");
+        self.world.start_clothing(&self.pose)?;
         let f = &self.film;
         let (w, h) = (f.w, f.h);
         let s = self.settings;
@@ -1024,6 +1083,8 @@ impl Renderer {
         } else {
             Default::default()
         };
+        // Settle where the last positions are before the frame names it.
+        let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
         let mut frame = Frame {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
@@ -1142,9 +1203,11 @@ impl Renderer {
         if let Some(cache) = &self.cache {
             cache.upload(&self.q);
         }
+        self.q.probe("upload");
+        clock::lap("frame data");
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty || self.world.actor_dirty(&self.pose.actors);
+        let update = moving || wind_dirty || reposed;
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
@@ -1186,22 +1249,19 @@ impl Renderer {
                 Access::SHADER_WRITE,
                 Access::SHADER_READ | Access::ACCELERATION_STRUCTURE_READ_KHR | Access::HOST_READ,
             );
+            self.q.probe("grass sway");
         }
+        clock::lap("instances");
         self.world.updates = [0; 2];
-        if update {
+        let rest = if update {
             self.world
-                .update(&self.q, cmd, &self.pose, self.loaded.wind, s.rebuild)?;
-            self.q.stamp();
-        }
-        self.q.barrier(
-            compute,
-            compute,
-            Access::SHADER_WRITE,
-            Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+                .begin_update(&self.q, &self.pose, self.loaded.wind, s.rebuild)?
+        } else {
+            None
+        };
         let p = &self.programs;
         let d = &self.g.dev;
-        unsafe {
+        let bind = |cmd| unsafe {
             d.cmd_bind_descriptor_sets(
                 cmd,
                 vk::PipelineBindPoint::COMPUTE,
@@ -1211,25 +1271,74 @@ impl Renderer {
                 &[],
             )
         };
-        let dispatch = |index: usize| unsafe {
-            assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
-            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
-            d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
-        };
+        // The sky and the hearths need only the clock and the eye. Their
+        // passes share the card with moving trees and bodies.
+        bind(cmd);
+        if self.outdoor {
+            self.sky.shade(&self.q, p, &frame);
+            self.q.probe("cloud shadow");
+        }
+        World::settle(&self.q);
+        if let Some(rest) = &rest {
+            self.world.refit_first(&self.q, rest);
+        }
         if self.outdoor {
             self.sky.update(&self.q, p, &frame);
-            rain::catch(&self.q, p, &frame);
-            if self.listener.is_some() && display {
-                listen::sample(&self.q, p);
-            }
+            self.q.probe("sky");
         }
         let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
         fire.record(self.fire_state, &self.q, p);
-        dispatch(0);
+        self.q.probe("fire");
+        // Solving the clothing takes the CPU longer than anything else. The
+        // card works on all of the above in the meantime.
+        if rest.as_ref().is_some_and(|rest| rest.skin) {
+            self.q.send_ahead()?;
+        }
+        let cmd = self.q.cmd;
+        if let Some(rest) = rest {
+            self.world.clothe(&self.q, &self.pose, &rest)?;
+            World::settle(&self.q);
+            self.world.finish_update(&self.q, rest);
+        }
+        if update {
+            self.q.stamp();
+        }
+        self.q.barrier(
+            compute,
+            compute,
+            Access::SHADER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        bind(cmd);
+        let dispatch = |index: usize| unsafe {
+            assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
+            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
+            let [across, down] = Programs::group(&p.g, index);
+            d.cmd_dispatch(cmd, w.div_ceil(across), h.div_ceil(down), 1);
+        };
+        if self.outdoor {
+            rain::catch(&self.q, p, &frame);
+            self.q.probe("rain");
+            if self.listener.is_some() && display {
+                listen::sample(&self.q, p);
+                self.q.probe("sound");
+            }
+        }
+        if !self.surveyed && !self.fires.is_empty() {
+            self.surveyed = true;
+            fire::survey(&self.q, p, self.fires.len() as u32);
+        }
+        if let Some(launch) = &p.launch {
+            let set = p.sets[self.frame_index as usize & 1];
+            launch.record(&self.q, p.layout, set, [w, h]);
+        } else {
+            dispatch(0);
+        }
         if let Some(cache) = &self.cache {
             cache.collect(&self.q);
         }
         self.q.stamp();
+        self.q.probe("trace");
         let reconstruct = s.temporal && display;
         let profiling = self.filter_ms.is_some();
         let mut timed = [false; 8];
@@ -1247,6 +1356,14 @@ impl Renderer {
                     self.q.stamp();
                     timed[slot] = true;
                 }
+                self.q.probe(match shader {
+                    2 => "reproject",
+                    3 => "filter 1",
+                    9 => "filter 2",
+                    10 => "filter 3",
+                    5 => "transmission",
+                    _ => "edges",
+                });
             };
             // Ray Reconstruction consumes noisy transport directly. Retain a
             // parallel native estimate only for diagnostic layer readbacks.
@@ -1275,6 +1392,7 @@ impl Renderer {
                 }
             }
             rain::expose(&self.q, p, &frame, &f.encoded);
+            self.q.probe("rain");
             if let Some(sr) = &self.dlss {
                 sr.evaluate(
                     &self.q,
@@ -1300,6 +1418,7 @@ impl Renderer {
         if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
             sr.display(&self.q, descriptor);
             self.q.stamp();
+            self.q.probe("display");
         } else if display {
             self.q.barrier(
                 compute,
@@ -1330,10 +1449,12 @@ impl Renderer {
             );
             let s = chain.record(cmd, f.encoded.raw);
             self.q.stamp();
+            self.q.probe("copy");
             Some(s)
         } else {
             None
         };
+        clock::lap("encode");
         let mut times = self.q.finish(sem)?;
         self.fire_state = fire;
         if let Some(cache) = &mut self.cache {
