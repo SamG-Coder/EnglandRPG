@@ -1,0 +1,129 @@
+# The living village
+
+The owner asked on 23 December 2026 for the systems of a role-playing game: clothes that come off, several swords, a torch, day and night, waiting, people with a daily round, crime, guards, armour, money, sitting, sleeping and eating. This page says what the game had on that day, what each system has to do, who builds it and when it is finished.
+
+All of it lives in one new mode, `--live`. Village, Rain, Studio, Walk, ThirdPerson, the fights and the [working week](../story/work.md#the-first-playable-piece) stay as they are. None of this closes a [gate](plan.md#ordered-gates). **E**, **R**, **C** and **Hold** mean what they mean in the [setting](../history/setting.md).
+
+## What there was on 23 December 2026
+
+| System | In the game | Missing |
+|---|---|---|
+| Clothes | Shirt, cote, braies, hose, boots and girdle are separate fitted items with their own cloth | They are fixed when the scene loads. Body hair below them is removed for good |
+| Swords | One arming sword after IX.13 with measured mass and balance. Prices, faults and weights of six swords are written down | Five more swords, a scabbard, drawing and putting away |
+| Torch | Hearths burn and light their rooms | No fire can be carried |
+| Day and night | A fixed late-morning sun, seven kinds of weather | A sun that moves, dusk, night, moon, stars, eyes that get used to the dark, waiting |
+| Daily rounds | 95 people with houses, work and offices on paper. Two men stand in the lane | Nobody goes anywhere |
+| Crime | Twelve rules of law on paper | Nothing in the game notices what he does |
+| Guards | On paper: a constable, a hayward and a watch of four to six men | No bodies, no behaviour |
+| Armour | None | Pieces, fitting, and what they do to a blow |
+| Money | Farthings in the working week, as text | Coins, a purse, buying, selling, wages in the open game |
+| Sitting and sleeping | Four straw beds, stools and benches stand in the houses | Nobody can use them |
+| Eating | Food and drink have prices | Nobody can eat |
+| Carrying | A trough in both hands | A pack, and a page that shows what he has |
+| Saving | Settings only | The state of the game |
+
+Speech, quests, skills, a map, horses and children are not part of this round. Neither are women, because the owner wants men only until the characters are approved.
+
+## One day to play
+
+The round is finished when one person can play this day from beginning to end without help:
+
+1. He wakes in his mother's house before sunrise, gets up, and the hearth lights the room.
+2. He opens his pack. He takes off his shirt, puts on a cote and sees himself change.
+3. He sits down on a stool, eats bread and drinks ale.
+4. The sun rises. Neighbours come out of their houses and go to work.
+5. He earns twopence, goes to the smith, chooses between swords, pays and carries the new one in a scabbard at his side.
+6. He puts on a mail shirt and a bascinet. In a fight a cut that would have opened his arm leaves a bruise.
+7. He waits until evening. The light goes red and then blue, people go home, the moon and the stars come out.
+8. He lights a torch at the hearth and walks down the lane with it.
+9. The watch stops him. If he has stolen something and was seen, the constable knows of it and comes.
+10. He goes to bed and wakes on the next morning. What he has and what he did are still there after quitting.
+
+## What each system does
+
+**Time.** One hour of the village takes four minutes. The date is Tuesday 5 September 1368 of the old calendar. Sun and moon stand where they stood over 54° north on that date. Fights, falls and cloth stay in real time.
+
+**Light.** Sun, twilight, moon and stars come from the hour. Eyes take a few seconds to get used to a dark room and longer to get used to the night. When the sun stands where it has stood until now, the picture is the one we had.
+
+**Waiting.** `T` asks until when. The sky moves on and the people with it. He cannot wait during a fight or while somebody is after him.
+
+**Clothes.** Every item can be taken off and put on in the pack. The braies stay on. What was hidden is really there: skin, hair and the shirt below the cote.
+
+**Swords.** Each has its own length, mass, balance and wear, and the fight uses them. He has one at his side in a scabbard and can keep others in a chest. `Z` draws it and puts it away.
+
+**Torch.** It has to be lit at a fire. It lights whatever is near, throws moving shadows, burns down and goes out in heavy rain. A sword can be used beside it.
+
+**Armour.** The pieces are those of an English soldier of the 1360s: padded aketon, mail shirt, bascinet with its mail collar, coat of plates and gauntlets. Each has a wearer, the means to own it and a reason to wear it in this place (C). Mail stops an edge and passes on part of the blow. A point can still get through, and what is not covered is open.
+
+**Body.** He gets hungry and tired. Both make him slower and weaker by a noticeable but bearable amount. Nobody starves. Eating takes the food out of the world, and sleeping takes hours.
+
+**People.** Each has a bed, a table, work and a way between them. They get up, go out, work, eat, talk, go home and sleep by the hour, the weather and the day of the week. They walk round obstacles and each other. Whoever is far away goes on with his day without being drawn.
+
+**Money.** A purse holds farthings, halfpennies, pennies, halfgroats, groats and nobles. Sums are whole farthings. Prices are those of the [work and money page](../story/work.md). Whoever sells must be there, awake and willing. Nothing is sold out of thin air: what he sells leaves his house.
+
+**Crime.** A deed is something that was done at a place and an hour. Only people who saw or heard it know about it, and they have to walk to whoever they tell. What follows are the twelve rules in [what the law does](../story/work.md#what-the-law-does). There is no automatic fine and no wanted level.
+
+**Guards.** The constable is a neighbour with a staff. From dusk until dawn four men watch the ends of the lane with a lantern (E Winchester 1285, until Michaelmas). Two of the lord's men in armour guard the barn of the North Manor while the harvest lies in it (C). They ask first. Whoever gives up his sword is not hurt.
+
+## The base that everything shares
+
+It is built first and kept small.
+
+- [`src/parish.rs`](../../src/parish.rs) holds the state: time, purse, things, clothes, body, later people and deeds. It knows no graphics, can be tested without a card, and one file saves all of it.
+- `assets/life/` holds the data: [kinds of things](../../assets/life/things/clothes.json), places and daily rounds. Prices and people stay in `assets/story/`, and a test compares the two.
+- [`src/viewer/living.rs`](../../src/viewer/living.rs) runs the mode. Each system has its own file in `src/viewer/living/` and answers the same questions: what could he do now, he does it, he presses a key, time passes, how does it look.
+- **The state is the interface.** The pack page puts a shirt into the pack. The wardrobe sees that he no longer wears one and takes it off him. No system calls another.
+- `X` uses whatever is before him. All systems offer their actions to the same chooser, so only one line is ever on the screen.
+- Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
+- [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
+- [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
+
+| Key | In the living village |
+|---|---|
+| `X` | Use, take, sit, lie down, buy, answer |
+| `I` | Pack, clothes and purse |
+| `Z` | Draw the sword or put it away |
+| `L` | Take the torch or put it away |
+| `T` | Wait |
+
+Everything else stays as it is in a fight.
+
+## Who builds what
+
+Each piece is one subagent with its own copy of the project. It first delivers something that works from end to end, however plain, and that is joined at once. Then it finishes the piece and stops.
+
+### First round
+
+| Piece | Works on | First delivery | Finished when |
+|---|---|---|---|
+| Light | Sky, sun, moon, stars, exposure, waiting | The sun follows the hour through a whole day and night | Dawn, noon, dusk, moonlight and a moonless night look right outside and in a house. The sun in its old place gives the old picture. A moving sun costs at most 1 ms |
+| Wardrobe | How a man's items are loaded, shown and hidden, and what he costs on the card | Every item can be switched while the game runs | No gaps in skin or hair at any combination. A man needs a third of the memory he needs now without looking different. Eight men can be loaded |
+| Swords | Models, scabbards, drawing, equipment in the fight | A second sword can be chosen and fights with its own mass | Six swords. Drawing and putting away look and feel right, and the wrist stays comfortable |
+| Torch | A fire that is carried | A torch in the left hand lights the lane at night | Flame, smoke, sound, shadows, rain and burning down. No ghosts behind it |
+| Armour | Research, models, fitting, protection | An aketon, a mail shirt and a bascinet on one man | Six pieces, each separate, beside photographs of originals. Blows meet them where they sit |
+| Rest | Sitting, lying, sleeping, eating | He sits on a stool and lies in a bed | Getting up and down without sliding, food in his hand, hunger and tiredness, usable by the villagers too |
+| People | Daily rounds, ways, walking | Two men follow a day by the clock | Everybody with a body lives a week without getting stuck, and nobody walks through a wall |
+| Trade | Pack page, purse, buying, selling, wages | The pack shows what he has and switches clothes | The smith, the ale-wife's house and the grave trade by their stock. No sum is ever lost |
+
+### Second round
+
+| Piece | Works on | Needs | Finished when |
+|---|---|---|---|
+| Men | Bodies for the constable, the watch, the lord's men and more neighbours | Wardrobe, Armour | Eight different men, each looked at from all sides |
+| Fight | Anybody with a body can become the one he fights. Others stand by and take over | Swords, Armour, People | He can fight any of them, and nobody else is hurt by mistake |
+| Law | Deeds, witnesses, hue and cry, constable, watch, giving up | People, Trade, Fight | Every rule of the law table that this place allows can be played |
+| Whole | Everything together, saving, the day above | All | The day above, played three times, once by somebody who has not read this page |
+
+## How the pieces come together
+
+- A piece is joined when its own tests, the whole test suite and the lint run pass on the joined state, and the modes that existed before still start and look the same.
+- After each join the state goes to `main`. Then the subagent's copy, branch and temporary files are removed. Pictures that prove something are kept once, small.
+- Speed is measured on the joined state only, on a quiet card, with the same settings as before: 2560 × 1440, DLSS Quality, no generated frames. A piece that costs more than it is allowed goes back.
+- Nobody polishes beyond "finished when". What is left over is written down here.
+
+## Open questions
+
+- **Hold.** Whether a village of this size kept the full watch of the statute.
+- **Hold.** How a lord's barn was guarded at harvest, and by whom.
+- **Hold.** What a soldier could keep of his equipment after Castile.
+- **C.** The hour of four minutes, the strength of hunger and tiredness, and the two men at the barn are our choices.
