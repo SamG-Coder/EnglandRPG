@@ -226,8 +226,10 @@ impl Wound {
             |o: &Outlet| open(o) * o.ease * (((o.s * slope - end) / 0.011).exp() + 0.012) + 1e-9;
         let total: f32 = outlets.iter().map(share).sum();
         let count: f32 = outlets.iter().map(open).sum();
+        // The stroke itself wets the whole line, but it too wells up more
+        // here than there.
         for o in outlets {
-            o.held += more * share(o) / total + first * open(o) / count;
+            o.held += (more + 0.7 * first) * share(o) / total + 0.3 * first * open(o) / count;
         }
         let side = self.across.dot(down);
         let low = self.across * if side < 0. { -1. } else { 1. };

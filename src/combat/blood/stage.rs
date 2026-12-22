@@ -248,11 +248,12 @@ impl Stage {
         let point = place.point(mouth);
         let normal = place.rotation * -cut.inward;
         let spurts = if self.wounds[i].spurts() { 1.6 } else { 1. };
-        let count = ((2. + 9. * blow.energy) * spurts) as usize;
+        let count = ((3. + 11. * blow.energy) * spurts) as usize;
         for _ in self.wounds[i].thrown..count {
             let s = (self.random() - 0.5) * cut.length;
+            // Many are fine and a few leave a stain as wide as a fingernail.
             let r = self.random();
-            let volume = 0.4 + 7. * r * r * r;
+            let volume = 0.4 + 17. * r * r * r;
             let aside =
                 spine * (self.random() - 0.5) + spine.cross(forward) * (self.random() - 0.5);
             let velocity = forward * (0.5 + 1.7 * self.random())
@@ -273,7 +274,7 @@ impl Stage {
         let local = blow.sword.transpose().transform_vector3(blow.velocity);
         let lead = if local.x < 0. { -1. } else { 1. };
         let z = 0.051 + 0.695 * blow.along;
-        let half = 0.5 * cut.length + 0.006;
+        let half = 0.5 * cut.length + 0.016;
         let deep = cut.depth.max(0.004);
         let depth = |c: &Cell| {
             let p = c.point;
@@ -296,14 +297,14 @@ impl Stage {
             };
             let streak = 0.55 * at(230., 13., 0.) + 0.45 * at(520., 31., 4.);
             let patch = at(95., 42., 9.);
-            let end = end / (0.010 + 0.035 * at(210., 24., 17.));
+            let end = end / (0.016 + 0.055 * at(210., 24., 17.));
             let body = (deep * (0.35 + 1.2 * at(60., 33., 23.)) - behind) / 0.008;
-            let kept = (1.7 * streak + 1.5 * patch - 1.15).clamp(0., 1.);
+            let kept = (1.6 * streak + 1.4 * patch - 1.0).clamp(0., 1.3);
             let soft = |x: f32| {
                 let x = x.clamp(0., 1.);
                 x * x * (3. - 2. * x)
             };
-            0.055 * kept * kept * soft(end) * soft(body)
+            0.17 * kept * kept * kept * soft(end) * soft(body)
         };
         let radius = half + 0.03;
         let volume = self.field.paint(coat, Vec3::Z * z, radius, |_| (), depth);
@@ -873,13 +874,17 @@ impl Stage {
     fn run_on(&mut self, coat: usize, mut p: Vec3, mut n: Vec3, volume: f32, around: &Around) {
         let most = if coat % 4 == 2 { 1.6 } else { 1.1 };
         let sheet = self.sheets[coat].clone();
-        let place = around.bodies.place(coat / 4, (around.skin)(coat / 4, p));
-        let down = place.rotation.conjugate() * Vec3::NEG_Z;
+        let place = |p| around.bodies.place(coat / 4, (around.skin)(coat / 4, p));
+        let mut down = Vec3::NEG_Z;
         let mut rest = volume;
-        for _ in 0..90 {
+        for i in 0..90 {
             rest = self.pour(coat, p, 0.005, 0.008, rest, most, around);
             if rest <= 0. {
                 return;
+            }
+            // The way down turns with every joint that it passes.
+            if i % 8 == 0 {
+                down = place(p).rotation.conjugate() * Vec3::NEG_Z;
             }
             let way = (down - n * down.dot(n)).normalize_or_zero();
             match sheet.settle(p + way * 0.006, n) {
@@ -892,7 +897,7 @@ impl Stage {
             volume: rest,
             point: p,
             normal: n,
-            at: place.point(p),
+            at: place(p).point(p),
         });
     }
 
