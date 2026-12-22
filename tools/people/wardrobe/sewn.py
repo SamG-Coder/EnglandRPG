@@ -358,6 +358,45 @@ def crumple(surface, seed, depth, wave):
     return result
 
 
+def creases(surface, seed, depth, wear, *, every=1500.0, keen=6.0):
+    """Keen creases that wear has pressed into the cloth, in millimetres.
+
+    A crease runs straight for a few centimetres and turns at a point into
+    the next one. The function gives for a piece how often creases lie at
+    each place against the usual one in so many square millimetres, the angle
+    at which they run on the flat cloth and how much that varies."""
+    rng = np.random.default_rng(seed)
+    result = {}
+    for name in pattern.NAMES:
+        g = surface.flat[name]
+        often, angle, spread = (np.broadcast_to(k, g.shape[:2]).ravel() for k in wear(surface, name))
+        area = np.prod([np.median(length(np.diff(g, axis=k))) for k in (0, 1)]) * often.sum()
+        g = g.reshape(-1, 2)
+        total = np.zeros(len(g))
+        for start in rng.choice(len(g), round(area / every), p=often / often.sum()):
+            at = g[start] + rng.uniform(-3.0, 3.0, 2)
+            turn = angle[start] + spread[start] * rng.normal()
+            high = depth * rng.uniform(0.35, 1.0) * rng.choice((-1.0, 1.0))
+            chain = np.zeros(len(g))
+            for _ in range(rng.integers(1, 5)):
+                run = rng.uniform(16.0, 62.0)
+                way = np.array([np.cos(turn), np.sin(turn)])
+                near = np.flatnonzero((np.abs(g - at - 0.5 * run * way) < 0.5 * run + 4.0 * keen).all(1))
+                d = g[near] - at
+                t = np.clip(d @ way, 0.0, run)
+                off = length(d - t[:, None] * way)
+                fall = rng.uniform(0.35, 1.0)
+                ridge = high * (1.0 + (fall - 1.0) * t / run) * np.exp(-off / (keen * rng.uniform(0.7, 1.3)))
+                chain[near] = np.where(np.abs(ridge) > np.abs(chain[near]), ridge, chain[near])
+                at = at + run * way
+                high *= fall
+                turn += rng.choice((-1.0, 1.0)) * rng.uniform(0.3, 1.1)
+            total += chain
+        edge = surface.edge[name]["bottom"] if name not in pattern.YOKES else surface.neck[name]
+        result[name] = total.reshape(edge.shape) * ramp(edge, 6.0, 34.0)
+    return result
+
+
 class Panel:
     """Part of one piece at a chosen distance from the hung surface."""
 

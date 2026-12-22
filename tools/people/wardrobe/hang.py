@@ -422,6 +422,11 @@ class Man:
         self.normals = np.concatenate([n, out])
         self.weight = np.concatenate([w[k], np.zeros(len(rest))])
 
+    def over(self, p):
+        """Height of points over the standing body."""
+        near = cKDTree(self.points).query(p, workers=4)[1]
+        return ((p - self.points[near]) * self.normals[near]).sum(-1)
+
     def arm(self, p):
         """How far a point belongs to the arm. Arm and ribs part below the pit."""
         x, z = np.abs(p[:, 0]), p[:, 2] - 0.7 * self.h

@@ -10,6 +10,7 @@ from .sewn import DETAIL, Panel, Surface
 
 DYE = np.array([0.541, 0.403, 0.264])
 THICKNESS = 1.5
+ON = 2.4  # nearest that a crease comes to the body
 NAME = "linen-shirt"
 
 
@@ -36,6 +37,23 @@ def shape(h):
     )
 
 
+def crushed(surface, name, h):
+    """Where linen creases on a man who works in it, and which way.
+
+    The cloth is pressed together inside the elbow, across the lap, in the
+    small of the back and under the arm."""
+    p = surface.point[name]
+    front = 0.5 - 0.5 * surface.normal[name][..., 1]
+    if name in cut.SLEEVES:
+        pressed = front * np.exp(-(((p[..., 2] - 1111.0 - 0.674 * h) / 80.0) ** 2))
+    else:
+        lap = front * np.exp(-(((p[..., 2] - 925.0 - 0.5 * h) / 75.0) ** 2))
+        back = (1.0 - front) * np.exp(-(((p[..., 2] - 1075.0 - 0.6 * h) / 70.0) ** 2))
+        arm = np.exp(-(((p[..., 2] - pit(h)) / 60.0) ** 2) - ((np.abs(p[..., 0]) - 190.0) / 70.0) ** 2)
+        pressed = np.maximum(np.maximum(lap, back), arm)
+    return 0.55 + 2.2 * pressed, 0.0, 1.5 - 1.1 * pressed
+
+
 def fit(man):
     wear = hang.Wear(
         cloth=hang.LINEN,
@@ -55,6 +73,10 @@ def fit(man):
     height = sewn.tailoring(surface, 34, pucker=0.42, fold=0.62)
     for name, extra in sewn.crumple(surface, 298, 0.9, 60.0).items():
         height[name] += extra
+    for name, extra in sewn.creases(surface, 1367, 2.6, lambda s, n: crushed(s, n, man.h)).items():
+        # Cloth that lies on the body can only rise.
+        room = np.maximum(man.over(surface.point[name]) - ON, 0.0)
+        height[name] += np.maximum(extra, -room)
     surface.raise_by(surface.even(height))
     surface.ease(sewn.alone)
     return surface, wear

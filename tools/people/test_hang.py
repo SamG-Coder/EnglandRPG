@@ -372,6 +372,31 @@ class Finish(unittest.TestCase):
             inner = slice(14, -14), slice(14, -14)
             np.testing.assert_allclose(even[name][inner], height[name][inner], atol=1e-3)
 
+    def test_creases_run_the_way_the_cloth_is_pressed_and_end_before_a_hem(self):
+        surface = sewn.Surface(self.fine, self.grids)
+        height = sewn.creases(surface, 5, 2.0, lambda cloth, name: (1.0, 0.0, 0.0))
+        front = height["front"]
+        self.assertGreater(np.abs(front).max(), 1.0)
+        self.assertLess(np.percentile(np.abs(front), 98.0), 2.0)
+        self.assertLess(np.abs(front).max(), 5.0)
+        # Every crease starts across the piece, so the cloth is steeper upwards.
+        up, across = (np.abs(slope).mean() for slope in np.gradient(front))
+        self.assertGreater(up, 1.3 * across)
+        for name in cut.NAMES:
+            edge = surface.edge[name]["bottom"] if name not in cut.YOKES else surface.neck[name]
+            self.assertEqual(np.abs(height[name][edge < 6.0]).max(initial=0.0), 0.0)
+        # Where the cloth is never pressed there are none.
+        def above(cloth, name):
+            return 1.0 * (cloth.point[name][..., 2] > 1100.0), 0.0, 0.0
+
+        height = sewn.creases(surface, 5, 2.0, above)
+        self.assertEqual(np.abs(height["front"][surface.point["front"][..., 2] < 780.0]).max(), 0.0)
+
+    def test_height_over_the_body_is_measured_from_the_skin(self):
+        skin, out = self.man.points[::97], self.man.normals[::97]
+        for height in (-1.0, 0.0, 2.5):
+            np.testing.assert_allclose(self.man.over(skin + height * out), height, atol=0.6)
+
     def test_skin_beside_the_armhole_carries_the_body_and_the_sleeve(self):
         surface = sewn.Surface(self.fine, self.grids)
         moving = motion.Motion(surface, self.man, motion.looseness(surface, self.man), 4.0)
