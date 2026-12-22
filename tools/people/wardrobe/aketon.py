@@ -33,6 +33,7 @@ SEAM, CREST = 1.0, 6.0  # outer face above that middle, at a seam and between tw
 TRUNK, ARM = 20, 14  # channels across one panel and round one sleeve
 EDGE = 5.0  # thickness of a bound edge
 COLLAR = 30.0  # low, because a helmet and its mail come down over it
+THROAT = 20.0  # lower still in front, where his jaw and his beard come down
 DEEP = 18.0  # how much lower than those of a shirt its armholes are
 STEPS = 4  # of the collar between two nodes of the neck
 BELT = 13.0  # half the width that the girdle grips
@@ -89,7 +90,7 @@ def shape(man):
         bicep=416.0,  # close, so that the mail finds room under the arm
         cuff=214.0,
         neck=82.0,
-        scoop=130.0,  # below his chin by more than the collar
+        scoop=142.0,  # below his chin by more than the collar
         nape=22.0,
         slit=64.0,
         front=392.0 + DEEP,
@@ -274,8 +275,11 @@ def standing(surface, neck, h):
     angle = np.arctan2(out[:, 1], out[:, 0])
     low = 1380.0 + h
     skin = tube(neck, low, 1560.0 + h, sectors=96, centre=tuple(centre))
-    ring = np.column_stack((skin, skin[:, :1]))
     grid = np.arange(97) / 96 * 2 * np.pi
+    # In front it stands against his throat. The jaw above that reaches out.
+    ahead = ramp(-np.sin(grid[:-1]), 0.1, 0.6)
+    skin += ahead * (np.minimum.accumulate(skin, axis=0) - skin)
+    ring = np.column_stack((skin, skin[:, :1]))
     at = np.mod(angle, 2 * np.pi)
 
     def clear(z):
@@ -286,9 +290,7 @@ def standing(surface, neck, h):
         near = np.stack([np.interp(at, grid, row) for row in ring])
         return near[i, rows] * (1 - t) + near[i + 1, rows] * t
 
-    # It is a little lower in front, where the chin comes down.
-    front = 0.5 - 0.5 * np.sin(angle)
-    tall = COLLAR - 6.0 * front
+    tall = COLLAR - THROAT * (0.5 - 0.5 * np.sin(angle)) ** 2
     t = np.linspace(0.0, 1.0, 25)
     radius = length(out)
     way = out / radius[:, None]
@@ -372,33 +374,54 @@ def strand(points, normals, owner, column, place, charts, seed):
 
 
 def front(surface):
-    """Places on the outer face near the middle of the front, by flat distance."""
+    """Finds a place near the middle of the front by its flat distance from
+    there: the piece, row and column, the point and its direction."""
+    panel = {n: Panel(surface, None, n) for n in ("front", "front-left", "front-right")}
 
-    def at(x, y):
+    def spot(x, y):
         name = "front" if y < 0 else ("front-left" if x >= 0 else "front-right")
         g = surface.flat[name]
         middle = g[:, 0 if name == "front-left" else -1 if name == "front-right" else g.shape[1] // 2, 1]
         row = float(np.interp(y, middle, np.arange(len(g))))
         k = int(np.clip(round(row), 0, len(g) - 1))
-        col = float(np.interp(x, g[k, :, 0], np.arange(g.shape[1])))
-        return name, np.array([[row, col]])
-
-    return at
-
-
-def lacing(surface, low):
-    """One cord, laced in a spiral through sewn eyelets down the breast."""
-    at = front(surface)
-    panel = {n: Panel(surface, None, n) for n in ("front", "front-left", "front-right")}
-    step = 25.0
-    top = surface.flat["front-left"][surface.layout.slit()[1], 0, 1] - 9.0
-
-    def spot(x, y):
-        name, chart = at(x, y)
+        chart = np.array([[row, float(np.interp(x, g[k, :, 0], np.arange(g.shape[1])))]])
         p = panel[name].take(surface.point[name], chart)[0]
         n = unit(panel[name].take(surface.normal[name], chart))[0]
         return name, chart[0], p, n
 
+    return spot
+
+
+def facing(surface):
+    """A strip of linen behind the slit. It is sewn to his left side and lies
+    loose behind the right one."""
+    spot = front(surface)
+    low, top = surface.layout.slit()
+    height = surface.flat["front-left"][low - 3 : top + 1, 0, 1]
+    across = np.array([-15.0, -9.0, -3.0, 3.0, 9.0])
+    place = [[spot(x, y) for x in across] for y in height]
+    points, normals = (np.array([[p[k] for p in row] for row in place]) for k in (2, 3))
+    left = np.array([[spot(max(x, 0.0), y)[1] for x in across] for y in height])
+    points = points - (EDGE + 1.0) * normals
+    count = points.size // 3
+    yield (
+        "front-left",
+        left.reshape(-1, 2),
+        textile.cloth(
+            studio(points).reshape(-1, 3),
+            studio(normals).reshape(-1, 3),
+            np.full((count, 3), 0.8) * FLAX,
+            triangles(np.arange(count).reshape(points.shape[:2]), False),
+            textile.grain(np.stack(np.meshgrid(across, height), -1), textile.LINEN).reshape(-1, 2),
+        ),
+    )
+
+
+def lacing(surface, low):
+    """One cord, laced in a spiral through sewn eyelets down the breast."""
+    spot = front(surface)
+    step = 25.0
+    top = surface.flat["front-left"][surface.layout.slit()[1], 0, 1] - 9.0
     for k, y in enumerate(np.arange(top, low, -step)):
         name, chart, p, n = spot(0.0, y)
         ends = [spot(x, y + d) for x, d in ((-12.0, -4.5), (12.0, 4.5))]
@@ -417,14 +440,17 @@ def soiled(v, delta, arm):
     """Sweat inside, oil and iron from the mail outside. Never washed."""
     marks.shirt(v, delta, arm)
     p = v[:, :3].astype(float) * 1000.0
-    z = p[:, 2]
-    cloud, broken = marks.field(p, 38.0, 23), marks.field(p, 11.0, 24)
-    under = 0.55 + 0.45 * ramp(z, 700.0, 760.0)
-    under = np.where(arm > 0.5, ramp(z, 1010.0, 1060.0), under)
-    rub = under * np.clip(0.35 + 0.28 * cloud + 0.20 * broken, 0.0, 1.2)
-    v[:, 8:11] *= np.exp(-0.34 * rub[:, None] * np.array([0.80, 1.0, 1.22]))
-    rust = under * ramp(cloud + 0.8 * broken, 0.9, 2.4)
-    v[:, 8:11] *= np.exp(-0.22 * rust[:, None] * np.array([0.25, 1.0, 1.75]))
+    z = p[:, 2] * 1500.0 / (1500.0 + delta)
+    cloud, broken, fine = marks.field(p, 85.0, 23), marks.field(p, 19.0, 24), marks.field(p, 5.5, 25)
+    under = np.where(arm > 0.5, ramp(z, 1010.0, 1070.0), ramp(z, 690.0, 730.0))
+    # The mail hangs from the shoulders and the girdle grips it. There it rubs.
+    press = 0.45 + 0.55 * ramp(z, 1290.0, 1420.0)
+    press += 0.35 * (1.0 - arm) * np.exp(-(((z - 1001.0) / 34.0) ** 2))
+    grey = under * press * np.clip(1.0 + 0.22 * cloud + 0.12 * broken + 0.14 * fine, 0.2, 1.8)
+    v[:, 8:11] *= np.exp(-0.30 * grey[:, None] * np.array([0.90, 1.0, 1.10]))
+    # Rust comes off at single links.
+    rust = under * press * ramp(fine + 0.5 * broken + 0.4 * cloud, 1.2, 3.2)
+    v[:, 8:11] *= np.exp(-0.34 * rust[:, None] * np.array([0.25, 1.0, 1.75]))
 
 
 def make(folder, man, neck, between=0.0):
@@ -445,7 +471,10 @@ def make(folder, man, neck, between=0.0):
         shade = panel.take(1.0 - 0.13 * np.exp(-off / 1.8))
         grain = textile.grain(panel.flat, textile.LINEN)
         yield from panel.face(FLAX * shade[..., None], grain)
-        if name not in cut.YOKES:
+        if name in cut.YOKES:
+            span = slice(sewn.opened(name, outer.layout), None)
+            yield from panel.hem(FLAX, grain, EDGE, side=sewn.OPENING[name], span=span, depth=14.0)
+        else:
             yield from panel.hem(FLAX, grain, EDGE, depth=70.0)
         yield from stitching(panel, 100 * cut.NAMES.index(name))
 
@@ -460,6 +489,7 @@ def make(folder, man, neck, between=0.0):
             arm = float(name in cut.SLEEVES)
             yield from marks.marked(piece(name), soiled, man.h, arm)
         yield from marks.marked(attached(collar(surface, neck, man.h)), soiled, man.h, 0.0)
+        yield from marks.marked(attached(facing(outer)), soiled, man.h, 0.0)
         low = waist - pit(man.h) + 34.0
         yield from marks.marked(attached(lacing(outer, low)), soiled, man.h, 0.0)
 

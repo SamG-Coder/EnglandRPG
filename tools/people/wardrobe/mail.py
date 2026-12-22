@@ -46,6 +46,10 @@ class Padded(hang.Man):
             points.append(p)
             normals.append(inner.normal[name].reshape(-1, 3))
             sleeve.append(np.full(len(p), float(name in cut.SLEEVES)))
+        # The shirt lies round the collar.
+        points.append(outer.collar[0])
+        normals.append(outer.collar[1])
+        sleeve.append(np.zeros(len(outer.collar[0])))
         # His hands stay below the sleeves.
         hand = (man.weight > 0.97) & (man.points[:, 2] < man.wrist + 40.0)
         points.append(man.points[hand])
@@ -89,7 +93,7 @@ def shape(man):
         cuff=440.0,  # wide enough to hang free of the padding
         neck=98.0,
         scoop=148.0,
-        nape=26.0,
+        nape=46.0,  # below the collar of the coat
         slit=62.0,
         front=400.0 + DEEP,
         back=414.0 + DEEP,

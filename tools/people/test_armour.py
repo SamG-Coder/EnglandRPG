@@ -1,14 +1,15 @@
 """Links, helmet and collar on synthetic bodies, without the local bake."""
 
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 from scipy.spatial import cKDTree
 from test_hang import mannequin
-from wardrobe import aventail, bascinet, cut, dress, hang, links, mail, motion, sewn, shirt
+from wardrobe import aketon, aventail, bascinet, cut, dress, hang, links, mail, motion, sewn, shirt
 
 
-def patch(rows=7, columns=9):
+def cloth(rows=7, columns=9):
     """A flat piece of mail as it lies on a table."""
     j, i = np.mgrid[0:rows, 0:columns]
     x, y = (i + 0.5 * (j % 2)) * links.ALONG, j * links.ROW
@@ -43,7 +44,7 @@ def wrapped(man, shape, pit):
 
 class Links(unittest.TestCase):
     def test_every_link_goes_through_two_above_and_two_below(self):
-        centre, (points, _, _) = patch()
+        centre, (points, _, _) = cloth()
         wire = points[:, : links.STEPS * links.SIDES].reshape(len(points), links.STEPS, links.SIDES, 3).mean(2)
 
         def through(ring, other):
@@ -68,7 +69,7 @@ class Links(unittest.TestCase):
             self.assertGreater(min(tree.query(fine[m])[0].min() for m in near if m != k), 0.85 * links.WIRE[1])
 
     def test_every_link_is_a_closed_ring_with_a_rivet(self):
-        _, (points, normals, faces) = patch(2, 2)
+        _, (points, normals, faces) = cloth(2, 2)
         count = points.shape[1]
         ring = faces[: len(faces) // 4]
         self.assertLess(ring.max(), count)
@@ -189,6 +190,23 @@ class Aventail(unittest.TestCase):
         u, v = uv[:, :1], uv[:, 1:]
         there = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
         self.assertLess(np.percentile(np.linalg.norm(there - x, axis=1), 99), 5.0)
+
+
+class Coat(unittest.TestCase):
+    def test_the_collar_stands_against_the_neck_and_ends_below_the_jaw(self):
+        skin, normals = head()
+        a = np.linspace(-0.5 * np.pi, 1.5 * np.pi, 97)
+        base = np.column_stack((82.0 * np.cos(a), 94.0 * np.sin(a), 1474.0 + 22.0 * np.sin(a)))
+        with patch.object(aketon, "Neck") as neck:
+            neck.return_value.line.return_value = base
+            _, _, _, middle, _, outer, *_ = aketon.standing(Mock(), skin, 0.0)
+        away, k = cKDTree(skin).query(middle.reshape(-1, 3))
+        self.assertGreater(((middle.reshape(-1, 3) - skin[k]) * normals[k]).sum(1).min(), 4.0)
+        # The chin stands out by a finger. The collar does not follow it.
+        chin = skin[np.abs(skin[:, 2] - 1484.0) < 1.0, 1].min()
+        self.assertGreater(middle[-1, :, 1].min(), chin + 4.0)
+        self.assertLess(outer[-1, 0, 2], 1484.0 - 12.0)
+        self.assertGreater(np.ptp(middle[:, 48, 2]), 1.5 * np.ptp(middle[:, 0, 2]))
 
 
 class Shirt(unittest.TestCase):
