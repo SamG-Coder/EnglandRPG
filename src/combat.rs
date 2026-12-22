@@ -529,6 +529,11 @@ impl Duel {
         Ok(())
     }
 
+    /// What everybody wears now, one bit for each fitted item.
+    pub(crate) fn dress(&mut self, dress: &[u32]) {
+        self.flesh.dress(dress);
+    }
+
     /// Seconds since both men took their places.
     fn time(&self) -> f32 {
         self.steps as f32 * STEP
@@ -549,6 +554,11 @@ impl Duel {
     /// His hands are free for something else.
     pub(crate) fn bare(&self) -> bool {
         self.fighters[0].bare
+    }
+
+    /// Both his hands are on a load.
+    pub(crate) fn laden(&self) -> bool {
+        self.fighters[0].hold.is_some()
     }
 
     /// Nobody fights from the next start on, or the two of them do again.

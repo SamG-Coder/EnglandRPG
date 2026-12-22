@@ -333,11 +333,6 @@ impl Duel {
         }
     }
 
-    /// His hands carry something else.
-    pub(crate) fn laden(&self) -> bool {
-        self.fighters[0].hold.is_some()
-    }
-
     /// Where the sword lies that he has let fall, if he can still take it.
     pub(crate) fn lost(&self) -> Option<Vec3> {
         let man = &self.fighters[0];

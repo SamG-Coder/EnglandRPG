@@ -35,11 +35,11 @@ impl System for Hands {
         let lost = duel.is_some_and(|duel| duel.lost().is_some());
         let man = &mut now.parish.man;
         if man.sword.is_none() {
-            now.say("You have no sword.");
+            now.say("You have no sword");
         } else if lost {
-            now.say("Your sword lies on the ground.");
+            now.say("Your sword lies on the ground");
         } else if laden {
-            now.say("Your hands are full.");
+            now.say("You need both hands for the trough");
         } else {
             man.drawn = !man.drawn;
         }
@@ -89,6 +89,6 @@ mod tests {
         assert_eq!(press(&mut living), (true, None));
         assert_eq!(press(&mut living), (false, None));
         living.parish.man.sword = None;
-        assert_eq!(press(&mut living), (false, Some("You have no sword.")));
+        assert_eq!(press(&mut living), (false, Some("You have no sword")));
     }
 }

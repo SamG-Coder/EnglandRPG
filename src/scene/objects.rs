@@ -2,7 +2,7 @@
 //! tools/blender/objects.py writes the models. Every copy is placed on its
 //! own and stays out of sight until somebody puts it somewhere.
 use super::{Capacity, Kind, Part, Scene, Vertex, map_address, map_entries, resident};
-use crate::nvidia::layers::Layer;
+use crate::{motion::Thermal, nvidia::layers::Layer};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use flate2::read::ZlibDecoder;
@@ -27,6 +27,9 @@ const LARGEST: u64 = 256 << 20;
 pub struct Model {
     pub name: String,
     pub file: PathBuf,
+    /// The material on it that glows close to a flame that is carried.
+    #[serde(default)]
+    pub glows: Option<Layer>,
     pub copies: usize,
 }
 
@@ -159,6 +162,9 @@ impl Shelf {
                     let at = scene.indices.len() / 3;
                     let mut part = Part::new(&name, at, it.indices.len() / 3, Kind::Object);
                     part.layer = Some(it.layer);
+                    if model.glows == Some(it.layer) {
+                        part.thermal = Thermal::EmberCore;
+                    }
                     scene.parts.push(part);
                     scene.indices.extend_from_slice(&it.indices);
                 }

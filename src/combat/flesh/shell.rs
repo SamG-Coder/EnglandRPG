@@ -10,7 +10,7 @@ use crate::{
     accel::{Binding, Edit, Follow, Runs, Stiff},
     nvidia::layers::Layer,
     people::{
-        Region, Spare, Walk,
+        Region, Spare, Stretch, Walk, Wear,
         cloth::{Attachment, Budget, Fabric, Pattern},
         weights,
     },
@@ -21,7 +21,7 @@ use glam::{Vec3, Vec4};
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::Arc,
 };
 
@@ -41,6 +41,7 @@ pub(super) struct Origin {
     pub bounds: [Vec3; 2],
     pub map: f32,
     pub base: u16,
+    pub wear: Wear,
     pub region: Region,
     pub fabric: Option<Fabric>,
     /// What a layer over another garment needs to know of that one.
@@ -313,12 +314,22 @@ impl Sheet {
     }
 
     /// Places and scene vertices of the added faces that are still there.
-    #[cfg(test)]
     pub fn laid(&self) -> impl Iterator<Item = (u32, [u32; 3])> + '_ {
         let faces = self.faces[self.own[1]..].iter().zip(&self.slots);
         faces
             .filter(|(f, _)| **f != GONE)
             .map(|(f, slot)| (*slot, f.map(|i| self.scene_id(i))))
+    }
+
+    /// Show the added faces, or leave them out while he wears it not.
+    pub fn show(&self, on: bool, room: &Room, edit: &mut Edit) -> Result<()> {
+        let part = room.spare.parts.start + room.slot(self.layer)?;
+        let blank = [room.spare.vertices.start; 3];
+        let faces = self
+            .laid()
+            .map(|(at, ids)| (part, at, if on { ids } else { blank }));
+        edit.replaced.extend(faces);
+        Ok(())
     }
 
     pub fn originals(&self) -> u32 {
@@ -780,40 +791,25 @@ fn crossing(hair: &[Vertex], height: impl Fn(Vec3) -> Option<f32>) -> f32 {
     f32::INFINITY
 }
 
-/// The scene leaves out every hair that lies in one of these stretches of the
-/// file, and closes the gap.
-fn places(mut hidden: Vec<[u32; 2]>, hairs: &[Hair]) -> Vec<u32> {
-    hidden.sort_unstable();
-    let mut gone = 0;
-    let mut gaps = hidden.into_iter().peekable();
-    let mut end = 0;
-    let mut place = Vec::with_capacity(hairs.len());
-    for hair in hairs {
-        // Garments that lie over each other hide the same hairs.
-        while let Some([from, to]) = gaps.next_if(|g| g[0] <= hair.first) {
-            gone += to.max(end) - from.max(end);
-            end = end.max(to);
+/// Where the scene keeps each hair, counted from the skin. It may have left
+/// out what always lies under clothes.
+fn places(strands: &[Stretch], hairs: &[Hair]) -> Vec<u32> {
+    let place = |hair: &Hair| {
+        if strands.is_empty() {
+            return hair.first;
         }
-        place.push(if hair.first < end {
-            NEW
-        } else {
-            hair.first - gone
-        });
-    }
-    place
+        let next = strands.partition_point(|s| s.from <= hair.first);
+        let kept = next.checked_sub(1).map(|i| strands[i]);
+        let kept = kept.filter(|s| hair.first < s.from + s.count);
+        kept.map_or(NEW, |s| s.to + hair.first - s.from)
+    };
+    hairs.iter().map(place).collect()
 }
 
 impl Fur {
     pub fn new(source: &Source, hairs: &[Hair]) -> Result<Self> {
-        let mut hidden = vec![];
-        for path in &source.covers {
-            let mut file = File::open(path).with_context(|| path.display().to_string())?;
-            let length = file.metadata()?.len() as usize;
-            ensure!(length.is_multiple_of(8), "bad strand file size");
-            hidden.extend(read::<[u32; 2]>(&mut file, 0, length / 8)?);
-        }
         ensure!(hairs.is_sorted_by_key(|h| h.first), "hairs out of order");
-        let place = places(hidden, hairs);
+        let place = places(&source.strands, hairs);
         let shown = hairs.iter().zip(&place).filter(|h| *h.1 != NEW);
         let shown: usize = shown.map(|h| usize::from(h.0.count)).sum();
         ensure!(
@@ -971,25 +967,13 @@ pub(super) struct Source {
     pub field: PathBuf,
     pub skin: Origin,
     pub cloth: Vec<Origin>,
-    /// Lists of the hairs that lie hidden under his clothes.
-    pub covers: Vec<PathBuf>,
+    /// Where the scene keeps the hairs of the file.
+    pub strands: Vec<Stretch>,
     /// How many points of hair the scene has kept.
     pub hair: Option<usize>,
     pub room: Room,
     /// Parts that ride on the skull: hair, brows and the backs of the eyes.
     pub head: Vec<usize>,
-}
-
-/// The scene drops hairs that a garment of the manifest lists as covered.
-pub(super) fn covers(manifest: &Path, items: &[serde_json::Value]) -> Vec<PathBuf> {
-    let body = items.iter().find(|i| i["slot"] == "body");
-    let body = body.and_then(|b| b["asset"].as_str());
-    items
-        .iter()
-        .filter(|i| body.is_some() && i["covers"].as_str() == body)
-        .filter_map(|i| i["asset"].as_str())
-        .map(|name| manifest.with_file_name(format!("{name}.cover")))
-        .collect()
 }
 
 /// The joint that moves a point the most.
@@ -1027,27 +1011,21 @@ mod tests {
     }
 
     #[test]
-    fn hairs_keep_their_place_when_the_covered_ones_are_left_out() {
+    fn hairs_are_found_where_the_loader_has_put_them() {
         let hair = |first| {
             let mut hair: Hair = bytemuck::Zeroable::zeroed();
             (hair.first, hair.count) = (first, 6);
             hair
         };
         let hairs: Vec<Hair> = (0..8).map(|i| hair(10 + 6 * i)).collect();
-        // The second and third under one garment, the third and fourth under
-        // another, and the seventh under both.
-        let hidden = vec![[22, 34], [46, 52], [16, 28], [46, 52]];
-        let place = places(hidden.clone(), &hairs);
-        let shown = |i: u32| !hidden.iter().any(|h| (h[0]..h[1]).contains(&i));
-        let mut next = 0;
-        let kept: Vec<u32> = (0..58)
-            .map(|i| {
-                next += u32::from(shown(i));
-                if shown(i) { next - 1 } else { NEW }
-            })
-            .collect();
-        for (hair, place) in hairs.iter().zip(place) {
-            assert_eq!(place, kept[hair.first as usize]);
-        }
+        assert_eq!(
+            places(&[], &hairs),
+            [10, 16, 22, 28, 34, 40, 46, 52],
+            "nothing covers him"
+        );
+        let stretch = |[from, to, count]: [u32; 3]| Stretch { from, to, count };
+        // The second and third lie behind all others, the seventh is gone.
+        let kept = [[0, 0, 16], [16, 40, 12], [28, 16, 18], [52, 34, 6]].map(stretch);
+        assert_eq!(places(&kept, &hairs), [10, 40, 46, 16, 22, 28, NEW, 34]);
     }
 }

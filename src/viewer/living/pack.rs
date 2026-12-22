@@ -619,6 +619,7 @@ mod tests {
     fn the_page_says_what_a_thing_is_and_what_can_be_done_with_it() {
         let mut it = Living::new(vec!["william".into()], &["short-linen".into()], None).unwrap();
         let man = &mut it.parish.man;
+        man.pack.clear();
         man.sword = Some(Thing::new("castile"));
         man.carry(Thing {
             worn: 0.5,
