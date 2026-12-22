@@ -478,6 +478,7 @@ fn a_sleeve_bends_with_a_broken_arm() {
         turn: Quat::from_rotation_x(0.5),
         slip: Vec3::ZERO,
         soft: 0.03,
+        since: 3.,
     };
     stand(&mut sim, 0);
     sim.bend(&bend);

@@ -1094,7 +1094,7 @@ impl Hung {
     #[inline(always)]
     fn follow(&mut self, frame: &Frame, ground: Option<Ground>) {
         let mut joints = frame.joints;
-        let far = bent(self.bends.iter(), &mut joints);
+        let far = bent(self.bends.iter(), &mut joints, frame.time);
         let whole = joints.map(Rigid::dual);
         let broken: Vec<_>;
         let mut bones = &whole[..];

@@ -149,7 +149,7 @@ type Palette = Vec<[[f32; 4]; 2]>;
 /// The joints of a man at rest, broken where the case says so.
 fn posed(bends: &[(Bend, u8)]) -> Palette {
     let mut joints = [Rigid::ID; JOINTS];
-    let far = bent(bends.iter().map(|b| &b.0), &mut joints);
+    let far = bent(bends.iter().map(|b| &b.0), &mut joints, 0.);
     let mut palette = joints.to_vec();
     palette.resize(JOINTS + crate::accel::EXTRA, Rigid::ID);
     for ((_, row), far) in bends.iter().zip(far) {

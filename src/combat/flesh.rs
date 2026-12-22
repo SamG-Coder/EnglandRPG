@@ -445,8 +445,15 @@ impl Flesh {
             } else {
                 finished.try_recv().ok()
             };
-            let Some(done) = next else { break };
+            let Some(mut done) = next else { break };
             self.waiting -= 1;
+            // Skin and cloth give way together, from this step on.
+            let now = |man: usize| fighters[man].last.as_ref().map_or(0., |f| f.time);
+            for edit in &mut done.edits {
+                for bend in &mut edit.bends {
+                    bend.since = now(edit.actor);
+                }
+            }
             self.shown |= !done.edits.is_empty();
             // The renderer takes these with the next pose, whose rows already
             // know about them.
@@ -455,7 +462,8 @@ impl Flesh {
                 .unwrap_or_else(|e| e.into_inner())
                 .extend(done.edits);
             if let Some((man, bend, row)) = done.bend {
-                self.bends[man].push((bend, row));
+                let since = now(man);
+                self.bends[man].push((Bend { since, ..bend }, row));
             }
             if let Some(cast) = done.cast {
                 self.release(cast, fighters, dt);
@@ -521,7 +529,8 @@ impl Flesh {
     /// His joints with every broken bone bent, and the far side of each.
     fn broken(&self, man: usize, frame: &Frame) -> ([Rigid; JOINTS], Vec<Rigid>) {
         let mut joints = frame.joints;
-        let far = bent(self.bends[man].iter().map(|b| &b.0), &mut joints);
+        let bends = self.bends[man].iter().map(|b| &b.0);
+        let far = bent(bends, &mut joints, frame.time);
         (joints, far)
     }
 
@@ -1342,6 +1351,7 @@ impl Body {
             turn,
             slip,
             soft: (0.95 * short).clamp(0.022, 0.045),
+            since: f32::NEG_INFINITY,
         };
         let end = if through {
             let near = Vec3::splat(0.075);

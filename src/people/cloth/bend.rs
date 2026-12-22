@@ -3,6 +3,10 @@
 use super::{Close, Frame, Garment, Quat, Rigid, Simulation, Vec3, Weights};
 use crate::people::{JOINTS, ramp};
 
+/// Seconds in which a limb gives way once its bone has snapped. All at once,
+/// the sleeve around it would crumple.
+const YIELD: f32 = 0.08;
+
 #[derive(Clone, Debug)]
 pub(crate) struct Bend {
     pub joint: usize,
@@ -16,6 +20,8 @@ pub(crate) struct Bend {
     pub slip: Vec3,
     /// Half the length over which soft parts share the bend.
     pub soft: f32,
+    /// Time of the pose in which the bone snapped.
+    pub since: f32,
 }
 
 impl Bend {
@@ -23,6 +29,15 @@ impl Bend {
     pub(crate) fn share(&self, p: Vec3) -> f32 {
         let t = (p - self.point).dot(self.axis);
         ramp(-self.soft, self.soft, t)
+    }
+
+    /// Turn and slip of the far side in a pose of that time.
+    fn given(&self, time: f32) -> (Quat, Vec3) {
+        let t = ramp(0., YIELD, time - self.since);
+        if t == 1. {
+            return (self.turn, self.slip);
+        }
+        (Quat::IDENTITY.slerp(self.turn, t), self.slip * t)
     }
 
     /// Where the soft parts at `p` go, as seen from the near side.
@@ -33,11 +48,12 @@ impl Bend {
     }
 }
 
-/// Bend a pose at each break, joints further out included. Returns the far
-/// side of every broken bone, in the order of the breaks.
+/// Bend a pose of that time at each break, joints further out included.
+/// Returns the far side of every broken bone, in the order of the breaks.
 pub(crate) fn bent<'a>(
     bends: impl Iterator<Item = &'a Bend>,
     joints: &mut [Rigid; JOINTS],
+    time: f32,
 ) -> Vec<Rigid> {
     let mut order: Vec<(usize, &Bend)> = bends.enumerate().collect();
     let mut far = vec![Rigid::ID; order.len()];
@@ -45,8 +61,9 @@ pub(crate) fn bent<'a>(
     order.sort_by_key(|(_, bend)| std::cmp::Reverse(bend.beyond.len()));
     for (i, bend) in order {
         let bone = joints[bend.joint];
-        far[i] = bone.child(bend.point, bend.turn);
-        far[i].offset += bone.rotation * bend.slip;
+        let (turn, slip) = bend.given(time);
+        far[i] = bone.child(bend.point, turn);
+        far[i].offset += bone.rotation * slip;
         let back = bone.rotation.conjugate();
         let undo = Rigid {
             rotation: back,
@@ -66,7 +83,7 @@ pub(super) fn palette(bends: &[Bend], frame: &Frame) -> Option<Vec<[[f32; 4]; 2]
         return None;
     }
     let mut joints = frame.joints;
-    let far = bent(bends.iter(), &mut joints);
+    let far = bent(bends.iter(), &mut joints, frame.time);
     Some(joints.into_iter().chain(far).map(Rigid::dual).collect())
 }
 
@@ -170,6 +187,7 @@ mod tests {
             turn,
             slip: Vec3::ZERO,
             soft: 0.02,
+            since: f32::NEG_INFINITY,
         };
         let upper = snap(6, &[7, 8], 1.25, Quat::from_rotation_x(0.4));
         let lower = snap(7, &[8], 1.0, Quat::from_rotation_y(-0.3));
@@ -177,8 +195,8 @@ mod tests {
         let lift = Rigid::about(Vec3::new(-0.2, 0., 1.4), Quat::from_rotation_y(0.6));
         pose[6..9].fill(lift);
         let (mut a, mut b) = (pose, pose);
-        let one = bent([&lower, &upper].into_iter(), &mut a);
-        let two = bent([&upper, &lower].into_iter(), &mut b);
+        let one = bent([&lower, &upper].into_iter(), &mut a, 0.);
+        let two = bent([&upper, &lower].into_iter(), &mut b, 0.);
         let hand = Vec3::new(-0.28, 0.01, 0.85);
         assert!(close(one[0].point(hand), two[1].point(hand)));
         // Both ends of each bone still meet, and the hand is on the last one.
@@ -187,6 +205,31 @@ mod tests {
         assert!(close(a[8].point(hand), one[0].point(hand)));
         assert!(!close(a[7].point(hand), a[8].point(hand)));
         assert!(close(a[5].point(hand), hand));
+    }
+
+    #[test]
+    fn a_limb_gives_way_in_a_few_steps() {
+        let bend = Bend {
+            joint: 7,
+            beyond: vec![8],
+            point: Vec3::ZERO,
+            axis: Vec3::NEG_Z,
+            turn: Quat::from_rotation_x(0.5),
+            slip: Vec3::X * 0.01,
+            soft: 0.02,
+            since: 2.,
+        };
+        let at = |step: i32| {
+            let mut pose = [Rigid::ID; JOINTS];
+            let far = bent([&bend].into_iter(), &mut pose, 2. + step as f32 / 120.);
+            assert_eq!(far[0].rotation, pose[8].rotation);
+            far[0].rotation.to_axis_angle().1
+        };
+        assert_eq!((at(-3), at(0)), (0., 0.));
+        let way: Vec<f32> = (0..12).map(at).collect();
+        let most = way.windows(2).map(|w| w[1] - w[0]).fold(0., f32::max);
+        assert!(way.is_sorted() && most < 0.1, "{way:?}");
+        assert!((at(10) - 0.5).abs() < 1e-5);
     }
 
     #[test]

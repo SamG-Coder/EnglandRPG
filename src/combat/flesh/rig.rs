@@ -415,6 +415,7 @@ mod tests {
             turn: Quat::from_rotation_x(0.4),
             slip: Vec3::ZERO,
             soft: 0.02,
+            since: f32::NEG_INFINITY,
         };
         let row = rig.snap(bend.clone()).unwrap();
         let at = |z: f32, hold: Hold| rows(rig.bind(place(z), Region::Body, 0, hold));
