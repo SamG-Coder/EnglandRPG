@@ -41,6 +41,8 @@ const SLOPE: f32 = 2.2;
 const TALL: f32 = 0.93;
 /// So high above his hair burns the torch in his hand.
 const FLAME: f32 = 0.3;
+/// Whoever has his head less than this above his feet lies.
+const LIES: f32 = 0.8;
 
 pub(super) struct Item<'a> {
     pub at: At,
@@ -255,6 +257,7 @@ struct Figure {
     /// A little below his soles and above his hair.
     low: f32,
     high: f32,
+    lies: bool,
 }
 
 impl Figure {
@@ -271,6 +274,7 @@ impl Figure {
             front: front.y.atan2(front.x),
             low: low.min(high - 1.4),
             high,
+            lies: crown.z - a.z.min(b.z) < LIES,
         }
     }
 
@@ -349,7 +353,7 @@ impl Mirror {
 
     fn lens(&self, him: &Figure) -> Option<scene::Camera> {
         let far = self.reach(self.angle);
-        if far < NEAR {
+        if far < NEAR || him.lies {
             return None;
         }
         let out = Vec2::from_angle(him.front + self.angle);
@@ -372,6 +376,13 @@ impl Mirror {
         let ahead = Vec2::from_angle(aside).rotate(-out) * rise.cos();
         let to = eye + ahead.extend(rise.sin());
         scene::Camera::new(eye, to, 2. * wide.atan().to_degrees()).ok()
+    }
+
+    /// The lens as it was, with the middle of its picture beside the page.
+    fn beside(&self, lens: scene::Camera) -> scene::Camera {
+        let right = lens.vectors(1, 1)[2].truncate();
+        let forward = (lens.forward - self.across * right).normalize();
+        scene::Camera { forward, ..lens }
     }
 }
 
@@ -446,7 +457,7 @@ impl System for Pack {
             }
             let torch = mirror.of == 0 && now.parish.man.torch.is_some();
             mirror.over = if torch { FLAME } else { 0. };
-            now.lens = mirror.lens(&him).unwrap_or(now.lens);
+            now.lens = (mirror.lens(&him)).unwrap_or_else(|| mirror.beside(now.lens));
             // He is looked at for as long as the page is open, and it may
             // open in the middle of a blink. Only a new time moves his face.
             if let Some(walk) = self.walks.get(mirror.of) {
@@ -723,7 +734,10 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{menu::width, people::Rigid};
+    use crate::{
+        menu::width,
+        people::{Posture, Rigid, seats},
+    };
 
     fn heap(kind: &str, count: u32, whose: Option<&str>) -> Thing {
         Thing {
@@ -989,6 +1003,34 @@ mod tests {
         }
         mirror.angle = 0.;
         assert!(mirror.lens(&standing()).is_none());
+    }
+
+    #[test]
+    fn whoever_lies_is_seen_as_before_but_beside_the_page() {
+        let mirror = Mirror {
+            room: Some([9.; WAYS]),
+            aspect: 16. / 9.,
+            across: 0.5,
+            ..Mirror::default()
+        };
+        let walk = crate::people::tests::level(0.);
+        let bed = seats().iter().find(|seat| seat.bed.is_some()).unwrap();
+        for (laid, lies) in [(0., false), (1., true)] {
+            let mut frame = walk.sample(0.);
+            let posture = Posture {
+                down: 1.,
+                laid,
+                asleep: 0.,
+            };
+            walk.rest(&mut frame, bed, posture);
+            assert_eq!(mirror.lens(&Figure::of(&frame)).is_none(), lies);
+        }
+        let before = scene::Camera::new(Vec3::new(2., 2., 2.), Vec3::ZERO, 70.).unwrap();
+        let lens = mirror.beside(before);
+        let [_, ahead, right, _] = lens.vectors(1920, 1080);
+        let on = |axis: glam::Vec4| before.forward.dot(axis.truncate());
+        let x = on(right) / (on(ahead) * right.length_squared());
+        assert!((x - 0.5).abs() < 0.03 && lens.eye == before.eye, "{x}");
     }
 
     #[test]
