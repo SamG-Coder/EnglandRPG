@@ -230,6 +230,56 @@ fn split_wind_gpu() -> Result<()> {
     Ok(())
 }
 
+/// Trees that set out early, for the right clock or for a wrong one, end up
+/// exactly where a frame that poses them itself has them.
+#[test]
+#[ignore = "requires Vulkan ray queries and synchronization validation"]
+fn head_start_gpu() -> Result<()> {
+    let s = elder()?;
+    let rig = drivers(&s)?;
+    let base = rig[0].vertex;
+    let g = Gpu::new(None, true, "")?;
+    let mut q = Queue::new(&g)?;
+    let mut pose = s.pose(Default::default())?;
+    let clocks = [0f32, 0.72, 0.74, 0.74, 0.76];
+    let mut run = |guesses: [Option<f32>; 4]| -> Result<Vec<_>> {
+        let mut world = World::upload(&g, &mut q, &s, UploadOptions::default())?;
+        let read = |b: &Buffer| Buffer::new(&g, b.size, Usage::TRANSFER_DST, true);
+        let vertices = read(&world.vertices)?;
+        let previous = read(world.previous_positions())?;
+        let mut frames = vec![];
+        for (t, guess) in clocks.windows(2).zip(guesses) {
+            if let Some(guess) = guess {
+                world.head_start(&mut q, guess, false)?;
+                assert!(world.trees_early());
+            }
+            let times = [t[1], t[0]];
+            let (live, old) = sample(
+                &mut world, &mut q, &vertices, &previous, &mut pose, times, false,
+            )?;
+            assert!(!world.trees_early());
+            // Nothing is ever written between the blades.
+            let old = rig.iter().map(|v| old[(v.vertex - base) as usize]);
+            let live = bytemuck::cast_slice::<_, u8>(&live).to_vec();
+            frames.push((live, old.collect::<Vec<_>>()));
+        }
+        Ok(frames)
+    };
+    let posed = run([None; 4])?;
+    assert!(posed[0].0 != posed[1].0 && posed[1].0 == posed[2].0);
+    assert!(run([Some(0.72), Some(0.74), None, Some(0.76)])? == posed);
+    // Late, early, during a pause and far away. The past is then evaluated
+    // again instead of copied, which can round differently.
+    let again = run([Some(0.6), Some(0.75), Some(0.76), Some(9.)])?;
+    for (a, b) in again.iter().zip(&posed) {
+        assert!(a.0 == b.0);
+        assert!(a.1.iter().zip(&b.1).all(|(p, q)| p.abs_diff_eq(*q, 1e-5)));
+    }
+    drop((q, g));
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
 impl super::Deformer {
     /// Replay each mesh's slice of the production wind job on its own.
     /// The normal single dispatch may be faster than their sum.
@@ -277,7 +327,7 @@ impl super::Deformer {
                 count: subset.len() as u32,
                 height: self.height,
                 trunk_share: self.trunk_share,
-                times: [0.; 2],
+                stand: Default::default(),
             };
             let gpu =
                 crate::accel::item_cost::compute_cost(q, |cmd| single.dispatch(cmd, [1.62, 1.59]))?;

@@ -954,6 +954,16 @@ impl Buffer {
 const MAX_STAMPS: u32 = 13;
 const MAX_PROBES: u32 = 64;
 
+/// Work for a frame that the CPU has yet to prepare. It follows everything
+/// sent before it, and the fence of its frame covers it as well.
+struct Early {
+    pool: vk::CommandPool,
+    cmd: vk::CommandBuffer,
+    stamps: vk::QueryPool,
+    names: RefCell<Vec<&'static str>>,
+}
+const EARLY_STAMPS: u32 = 4;
+
 /// Named points between passes, for the speed figures only. Each one can
 /// hold back the pass after it, so whole-frame totals come from other runs.
 struct Probes {
@@ -970,6 +980,14 @@ pub struct Queue {
     fence: vk::Fence,
     stamps: vk::QueryPool,
     probes: Option<Probes>,
+    /// They take turns. The one before last has always retired.
+    early: [Early; 2],
+    /// Which one is being recorded, waits for its frame, or belongs to the
+    /// current batch.
+    leading: Option<usize>,
+    waiting: Option<usize>,
+    led: Option<usize>,
+    turn: usize,
     n: u32,
     defer_presentation: bool,
     pending: bool,
@@ -983,6 +1001,28 @@ pub struct Queue {
     /// GPU time by pass for that batch. Empty until probes are turned on.
     pub passes: crate::clock::Row,
 }
+
+impl Early {
+    fn new(g: &Gpu) -> Result<Self> {
+        unsafe {
+            let pool = vk::CommandPoolCreateInfo::default().queue_family_index(g.family);
+            let pool = g.dev.create_command_pool(&pool, None)?;
+            let one = vk::CommandBufferAllocateInfo::default()
+                .command_pool(pool)
+                .command_buffer_count(1);
+            let stamps = vk::QueryPoolCreateInfo::default()
+                .query_type(vk::QueryType::TIMESTAMP)
+                .query_count(EARLY_STAMPS);
+            Ok(Self {
+                pool,
+                cmd: g.dev.allocate_command_buffers(&one)?[0],
+                stamps: g.dev.create_query_pool(&stamps, None)?,
+                names: RefCell::default(),
+            })
+        }
+    }
+}
+
 impl Drop for Queue {
     fn drop(&mut self) {
         unsafe {
@@ -990,6 +1030,10 @@ impl Drop for Queue {
             let _ = d.device_wait_idle();
             if let Some(probes) = &self.probes {
                 d.destroy_query_pool(probes.pool, None);
+            }
+            for early in &self.early {
+                d.destroy_query_pool(early.stamps, None);
+                d.destroy_command_pool(early.pool, None);
             }
             d.destroy_query_pool(self.stamps, None);
             d.destroy_fence(self.fence, None);
@@ -1013,6 +1057,11 @@ impl Queue {
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 probes: None,
+                early: [Early::new(g)?, Early::new(g)?],
+                leading: None,
+                waiting: None,
+                led: None,
+                turn: 0,
                 n: 0,
                 defer_presentation: false,
                 pending: false,
@@ -1046,6 +1095,7 @@ impl Queue {
                 .dev
                 .reset_command_pool(self.pool, vk::CommandPoolResetFlags::empty())?;
             self.cmd = self.parts[0];
+            self.led = self.waiting.take();
             self.sent = None;
             self.g.dev.begin_command_buffer(
                 self.cmd,
@@ -1086,17 +1136,68 @@ impl Queue {
     /// Everything recorded since the previous probe belongs to this name.
     pub fn probe(&self, name: &'static str) {
         let Some(probes) = &self.probes else { return };
-        let mut names = probes.names.borrow_mut();
-        names.push(name);
-        assert!(names.len() < MAX_PROBES as usize);
-        unsafe {
-            self.g.dev.cmd_write_timestamp(
-                self.cmd,
-                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-                probes.pool,
-                names.len() as u32,
-            );
+        if let Some(i) = self.leading {
+            let early = &self.early[i];
+            self.name(early.stamps, &early.names, EARLY_STAMPS, name);
+        } else {
+            self.name(probes.pool, &probes.names, MAX_PROBES, name);
         }
+    }
+    fn name(
+        &self,
+        pool: vk::QueryPool,
+        names: &RefCell<Vec<&'static str>>,
+        room: u32,
+        name: &'static str,
+    ) {
+        let mut names = names.borrow_mut();
+        names.push(name);
+        let n = names.len() as u32;
+        assert!(n < room);
+        let stage = vk::PipelineStageFlags::BOTTOM_OF_PIPE;
+        unsafe {
+            self.g.dev.cmd_write_timestamp(self.cmd, stage, pool, n);
+        }
+    }
+    /// Record work for the next frame, before the CPU has begun on it.
+    pub fn begin_early(&mut self) -> Result<()> {
+        ensure!(
+            !self.pending && self.leading.is_none() && self.waiting.is_none(),
+            "one head start for each frame"
+        );
+        let early = &self.early[self.turn];
+        early.names.borrow_mut().clear();
+        unsafe {
+            let d = &self.g.dev;
+            d.reset_command_pool(early.pool, vk::CommandPoolResetFlags::empty())?;
+            let once = vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT;
+            let once = vk::CommandBufferBeginInfo::default().flags(once);
+            d.begin_command_buffer(early.cmd, &once)?;
+            d.cmd_reset_query_pool(early.cmd, early.stamps, 0, EARLY_STAMPS);
+            let stage = vk::PipelineStageFlags::BOTTOM_OF_PIPE;
+            d.cmd_write_timestamp(early.cmd, stage, early.stamps, 0);
+        }
+        self.cmd = early.cmd;
+        self.leading = Some(self.turn);
+        Ok(())
+    }
+    /// Hand it to the card. Its frame orders itself after it by a barrier.
+    pub fn send_early(&mut self) -> Result<()> {
+        let i = self.leading.take().context("nothing was begun early")?;
+        let early = &self.early[i];
+        if early.names.borrow().is_empty() {
+            self.name(early.stamps, &early.names, EARLY_STAMPS, "head start");
+        }
+        unsafe {
+            let d = &self.g.dev;
+            d.end_command_buffer(early.cmd)?;
+            let one = [early.cmd];
+            let info = [vk::SubmitInfo::default().command_buffers(&one)];
+            d.queue_submit(self.g.queue, &info, vk::Fence::null())?;
+        }
+        self.waiting = Some(i);
+        self.turn = 1 - i;
+        Ok(())
     }
     pub fn stamp(&mut self) {
         assert!(self.n < MAX_STAMPS);
@@ -1141,7 +1242,8 @@ impl Queue {
         self.pending = false;
         self.landed();
         crate::clock::lap("wait");
-        Ok(Some(self.timestamps()?.iter().sum()))
+        let early = self.early_ms()?;
+        Ok(Some(self.timestamps()?.iter().sum::<f64>() + early))
     }
     fn landed(&mut self) {
         let sent = self.sent.expect("a retired batch was submitted");
@@ -1214,13 +1316,29 @@ impl Queue {
             crate::clock::lap("wait");
         }
         self.landed();
+        self.early_ms()?;
         self.timestamps()
+    }
+    /// What the head start of the current batch took on the card.
+    fn early_ms(&mut self) -> Result<f64> {
+        self.passes.clear();
+        let Some(i) = self.led.take() else {
+            return Ok(0.);
+        };
+        let early = &self.early[i];
+        let names = early.names.borrow();
+        let spans = self.spans(early.stamps, names.len() + 1)?;
+        if self.probes.is_some() {
+            for (name, ms) in names.iter().zip(&spans) {
+                crate::clock::add(&mut self.passes, name, *ms);
+            }
+        }
+        Ok(spans.iter().sum())
     }
     fn timestamps(&mut self) -> Result<Vec<f64>> {
         if let Some(probes) = &self.probes {
             let names = probes.names.borrow();
             let spans = self.spans(probes.pool, names.len() + 1)?;
-            self.passes.clear();
             for (name, ms) in names.iter().zip(spans) {
                 crate::clock::add(&mut self.passes, name, ms);
             }

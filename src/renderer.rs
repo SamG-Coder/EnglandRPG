@@ -924,6 +924,16 @@ impl Renderer {
         self.pose = pose;
     }
 
+    /// Let the card go on with the next frame while the CPU prepares it.
+    /// Moving trees need nothing but the likely time on its wind clock.
+    pub fn head_start(&mut self, wind: f32) -> Result<()> {
+        if self.pose.wind == wind {
+            return Ok(());
+        }
+        let rebuild = self.settings.rebuild;
+        self.world.head_start(&mut self.q, wind, rebuild)
+    }
+
     pub fn render(
         &mut self,
         spp: u32,
@@ -1150,7 +1160,10 @@ impl Renderer {
         clock::lap("frame data");
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty || self.world.actor_dirty(&self.pose.actors);
+        let update = moving
+            || wind_dirty
+            || self.world.trees_early()
+            || self.world.actor_dirty(&self.pose.actors);
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {

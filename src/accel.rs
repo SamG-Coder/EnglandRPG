@@ -24,7 +24,7 @@ use ash::vk::{
     PipelineStageFlags as Stage,
 };
 use bytemuck::{Pod, Zeroable};
-use deform::Deformer;
+use deform::{Deformer, Sway};
 use glam::{Mat3, Mat4, Vec4};
 use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
@@ -388,7 +388,7 @@ impl World {
         ensure!(
             self.deform
                 .as_ref()
-                .is_none_or(|d| !d.changed([current.wind, previous.wind])),
+                .is_none_or(|d| d.plan([current.wind, previous.wind]) == Sway::Still),
             "{stage} wrong wind pair"
         );
         Ok(())
@@ -770,9 +770,9 @@ impl World {
         // refit the actor whose palette advanced, including the last fall.
         let actors = self.skin.iter().zip(&frame.actors).enumerate();
         let changed = actors.fold(0, |all, (i, (s, f))| all | u64::from(s.moving(f)) << i);
-        let animate = self.deform.as_mut().filter(|d| d.changed(times));
+        let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
-        if !moved && !sway && animate.is_none() && !skin {
+        if !moved && !sway && trees == Sway::Still && !skin {
             return Ok(None);
         }
         if moved {
@@ -789,7 +789,8 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        let wind = animate.is_some_and(|d| d.advance(q.cmd, times));
+        let deform = self.deform.as_mut();
+        let wind = deform.is_some_and(|d| d.advance(q.cmd, trees, times[0]));
         q.probe("tree sway");
         self.start_clothing(frame)?;
         for (s, f) in self.skin.iter().zip(&frame.actors) {
@@ -804,8 +805,36 @@ impl World {
             wind,
             skin,
             changed,
-            top: moved || sway || wind || changed != 0,
+            top: moved || sway || wind || trees == Sway::Arrived || changed != 0,
         }))
+    }
+
+    /// Send the trees to where the next frame will need them. That takes no
+    /// more than its clock, so the card can begin before the CPU has moved
+    /// anything else. A frame that reads another clock poses them again.
+    pub fn head_start(&mut self, q: &mut Queue, clock: f32, rebuild: bool) -> Result<()> {
+        let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
+        let trees = (self.deform.as_mut()).filter(|d| !d.early() && !d.stands_at(clock));
+        let Some(trees) = trees else { return Ok(()) };
+        q.begin_early()?;
+        // The frame before it has read these vertices and structures.
+        q.barrier(
+            BUILD | COMPUTE,
+            BUILD | COMPUTE,
+            AS_WRITE | Access::SHADER_WRITE,
+            AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        trees.set_out(q.cmd, clock);
+        q.probe("tree sway");
+        Self::settle(q);
+        self.refit(q, mode, |w, i| w.kinds[i] == Kind::Foliage);
+        q.probe("tree structures");
+        q.send_early()
+    }
+
+    /// Trees are under way for a frame that has not come yet.
+    pub fn trees_early(&self) -> bool {
+        self.deform.as_ref().is_some_and(Deformer::early)
     }
 
     /// Separate deformed vertices from everything that reads them.
@@ -821,19 +850,19 @@ impl World {
     /// Close the trees and the bodies over their settled vertices.
     pub fn refit_first(&mut self, q: &Queue, rest: &Update) {
         if rest.wind {
-            self.refit(q, rest, |w, i| w.kinds[i] == Kind::Foliage);
+            self.refit(q, rest.mode, |w, i| w.kinds[i] == Kind::Foliage);
             q.probe("tree structures");
         }
         if rest.changed != 0 {
-            self.refit(q, rest, |w, i| rest.moves(w, i) && !w.worn[i]);
+            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && !w.worn[i]);
             q.probe("body structures");
         }
     }
 
-    fn refit(&mut self, q: &Queue, rest: &Update, part: impl Fn(&Self, usize) -> bool) {
+    fn refit(&mut self, q: &Queue, mode: Mode, part: impl Fn(&Self, usize) -> bool) {
         let mut count = 0;
         for (_, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
-            b.record(q.cmd, self.scratch.address, rest.mode);
+            b.record(q.cmd, self.scratch.address, mode);
             count += 1;
         }
         self.updates[0] += count;
@@ -861,7 +890,7 @@ impl World {
     /// everything.
     pub fn finish_update(&mut self, q: &Queue, rest: Update) {
         if rest.changed != 0 {
-            self.refit(q, &rest, |w, i| rest.moves(w, i) && w.worn[i]);
+            self.refit(q, rest.mode, |w, i| rest.moves(w, i) && w.worn[i]);
             q.probe("body structures");
         }
         if rest.top {

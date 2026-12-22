@@ -136,6 +136,22 @@ impl Pacing {
 }
 
 impl Live {
+    /// Keep the card busy while the CPU prepares the next frame. The trees
+    /// need only its clock, which is a moment away. A pause or a late frame
+    /// in between has them posed once more, so a wrong guess never shows.
+    fn head_start(&mut self, o: &Options) -> Result<()> {
+        let still = !self.playback.running || !self.playback.breeze || self.pause.open();
+        if self.frames == 0 || self.pacing.frozen || still {
+            return Ok(());
+        }
+        let dt = if o.bench.is_some() {
+            1. / 60.
+        } else {
+            live_step(self.clock.elapsed().as_secs_f32())
+        };
+        let wind = self.playback.wind_after(dt) as f32;
+        self.renderer.head_start(wind)
+    }
     pub(super) fn can_draw(&self) -> bool {
         !self.renderer.q.pending()
             && self.pacing.due(Instant::now())
@@ -216,6 +232,7 @@ impl Live {
                 } else if self.pacing.reviewing() {
                     // A hidden window can go its entire lifetime without a
                     // paint event. Drive the same draw on each due wake.
+                    self.head_start(o)?;
                     if self.draw(o)? {
                         el.exit();
                         return Ok(());
@@ -224,6 +241,7 @@ impl Live {
                     // Sleep before requesting input's next redraw. The same
                     // token is reused across any pending acquire retries.
                     self.chain.sleep();
+                    self.head_start(o)?;
                     self.window.request_redraw();
                 }
             }

@@ -108,6 +108,10 @@ impl Playback {
         *stop = Some(if position < 0.5 { 1. } else { 0. });
         *active = false;
     }
+    /// The wind clock after one more step.
+    fn wind_after(&self, dt: f32) -> f64 {
+        (self.wind + f64::from(dt)) % 86400.
+    }
     fn advance(&mut self, dt: f32) -> Time {
         if self.running {
             for (p, active) in self
@@ -124,7 +128,7 @@ impl Playback {
                 }
             }
             if self.breeze {
-                self.wind = (self.wind + f64::from(dt)) % 86400.;
+                self.wind = self.wind_after(dt);
             }
             self.fire = (self.fire + f64::from(dt)) % 86400.;
             self.weather_time = (self.weather_time + f64::from(dt)) % 86400.;
@@ -598,6 +602,9 @@ impl Live {
         let dt = if panel.is_some() {
             0.
         } else if o.smoke > 0 || o.bench.is_some() {
+            // The scene has a clock of its own, but the frame still counts
+            // as begun. Otherwise the trees never get a head start.
+            self.pacing.elapsed(interval);
             1. / 60.
         } else {
             self.pacing.elapsed(interval)

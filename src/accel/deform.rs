@@ -313,6 +313,42 @@ fn motion_history_uses_identical_offsets_with_or_without_streaming() -> Result<(
     Ok(())
 }
 
+#[test]
+fn trees_that_set_out_early_stand_where_the_frame_needs_them() {
+    // Drawn without a head start, every frame poses its trees.
+    let mut trees = Stand::default();
+    let draw = |trees: &mut Stand, clock: [f32; 2]| {
+        let plan = trees.plan(clock);
+        trees.show(plan, clock[0]);
+        (plan, trees.at)
+    };
+    assert_eq!(draw(&mut trees, [0., 0.]).0, Sway::Still);
+    assert_eq!(draw(&mut trees, [1., 0.]).0, Sway::Pose([1., 0.]));
+    // A good guess of the next clock is kept, together with its past.
+    trees.set_out(1.016);
+    assert_eq!(draw(&mut trees, [1.017, 1.]), (Sway::Arrived, [1.016, 1.]));
+    trees.set_out(1.033);
+    assert_eq!(
+        draw(&mut trees, [1.033, 1.017]),
+        (Sway::Arrived, [1.033, 1.016])
+    );
+    // After a hitch they are posed again, still with the past as shown.
+    trees.set_out(1.05);
+    let late = [1.1, 1.033];
+    assert_eq!(draw(&mut trees, late), (Sway::Pose(late), late));
+    // A pause sends them back to where they stood, and then holds them.
+    trees.set_out(1.116);
+    assert_eq!(
+        draw(&mut trees, [1.114, 1.1]),
+        (Sway::Arrived, [1.116, 1.1])
+    );
+    trees.set_out(1.13);
+    assert_eq!(draw(&mut trees, [1.114, 1.114]).1, [1.116; 2]);
+    assert_eq!(draw(&mut trees, [1.114, 1.114]).0, Sway::Still);
+    // A seek names a past that was never shown.
+    assert_eq!(draw(&mut trees, [7., 6.9]).0, Sway::Pose([7., 6.9]));
+}
+
 pub(super) struct History {
     pub previous: Buffer,
     pub previous_base: u32,
@@ -353,6 +389,65 @@ impl History {
     }
 }
 
+/// How far the trees of a frame may stand from its clock, in seconds. They
+/// can set out before that clock is read. A leaf moves 0.1 mm meanwhile.
+const SLACK: f32 = 0.004;
+
+/// Where the trees stand in time.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Stand {
+    /// Times of the live positions and of the previous ones.
+    at: [f32; 2],
+    /// Clock of the last frame, and the time its trees stood at.
+    seen: [f32; 2],
+    /// Set out for a frame that has not come yet.
+    early: bool,
+}
+
+/// What a frame has to do about its trees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Sway {
+    Still,
+    /// They set out before the frame and stand where it needs them.
+    Arrived,
+    /// Pose them at the first time, with the second one as their past.
+    Pose([f32; 2]),
+}
+
+impl Stand {
+    fn plan(&self, [now, before]: [f32; 2]) -> Sway {
+        let [clock, stood] = self.seen;
+        let place = |t: f32| if t == clock { stood } else { t };
+        let past = place(before);
+        let near = now != clock && (now - self.at[0]).abs() <= SLACK;
+        let live = if self.early && near && self.at[1] == past {
+            self.at[0]
+        } else {
+            place(now)
+        };
+        if [live, past] != self.at {
+            Sway::Pose([live, past])
+        } else if self.early {
+            Sway::Arrived
+        } else {
+            Sway::Still
+        }
+    }
+
+    fn set_out(&mut self, clock: f32) {
+        self.at = [clock, self.at[0]];
+        self.early = true;
+    }
+
+    fn show(&mut self, plan: Sway, clock: f32) {
+        if let Sway::Pose(times) = plan {
+            self.at = times;
+        }
+        self.seen = [clock, self.at[0]];
+        self.early = false;
+    }
+}
+
 pub(super) struct Deformer {
     kernel: Kernel<Pose>,
     _rig: Buffer,
@@ -361,7 +456,7 @@ pub(super) struct Deformer {
     count: u32,
     height: f32,
     trunk_share: f32,
-    times: [f32; 2],
+    stand: Stand,
 }
 
 impl Deformer {
@@ -410,7 +505,7 @@ impl Deformer {
             count,
             height,
             trunk_share,
-            times: [0.; 2],
+            stand: Stand::default(),
         };
         Ok((Some(out), Some(history)))
     }
@@ -420,15 +515,35 @@ impl Deformer {
         self.dispatch(cmd, [0.; 2]);
     }
 
-    pub fn changed(&self, times: [f32; 2]) -> bool {
-        times != self.times
+    /// What a frame at this clock needs, given the clock of the last one.
+    pub fn plan(&self, clock: [f32; 2]) -> Sway {
+        self.stand.plan(clock)
     }
 
-    pub fn advance(&mut self, cmd: vk::CommandBuffer, times: [f32; 2]) -> bool {
-        let moved = times[0] != self.times[0];
-        self.dispatch(cmd, times);
-        self.times = times;
-        moved
+    /// Follow the plan of a frame. Returns whether the live trees moved.
+    pub fn advance(&mut self, cmd: vk::CommandBuffer, plan: Sway, clock: f32) -> bool {
+        let old = self.stand.at[0];
+        if let Sway::Pose(times) = plan {
+            self.dispatch(cmd, times);
+        }
+        self.stand.show(plan, clock);
+        self.stand.at[0] != old
+    }
+
+    /// The trees are under way for a frame that has not come yet.
+    pub fn early(&self) -> bool {
+        self.stand.early
+    }
+
+    /// Set out for the clock the next frame will most likely read.
+    pub fn set_out(&mut self, cmd: vk::CommandBuffer, clock: f32) {
+        self.dispatch(cmd, [clock, self.stand.at[0]]);
+        self.stand.set_out(clock);
+    }
+
+    /// The live trees already stand there.
+    pub fn stands_at(&self, clock: f32) -> bool {
+        self.stand.at[0] == clock
     }
 
     fn dispatch(&self, cmd: vk::CommandBuffer, times: [f32; 2]) {
@@ -437,8 +552,8 @@ impl Deformer {
             previous: times[1],
             height: self.height,
             count: self.count,
-            flags: u32::from(times[0] != self.times[0])
-                | (u32::from(times[1] == self.times[0]) << 1),
+            flags: u32::from(times[0] != self.stand.at[0])
+                | (u32::from(times[1] == self.stand.at[0]) << 1),
             trunk_share: self.trunk_share,
             // Wind at the crown centre, shared by all trunk cross sections.
             crown_wave: times.map(|t| {
