@@ -3,26 +3,36 @@
 //! in `viewer::living` change it and make the scene follow, and one file
 //! keeps all of it.
 mod body;
+mod calendar;
 mod cast;
+mod lying;
 mod man;
 pub mod money;
 mod things;
 mod time;
+mod trade;
+mod work;
 pub use body::Body;
 pub use cast::Cast;
-pub use man::Man;
+pub use lying::{Lying, Taken};
+pub use man::{At, Man};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
+pub use trade::{Chest, House, Line, No, Visit, Why, traders};
+pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 
 use anyhow::{Context, Result, ensure};
 use money::Purse;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
 };
 
+/// The work, the prices and the feasts of the story.
+const WORK: &str = include_str!("../assets/story/work.json");
 const VERSION: u32 = 1;
 /// The morning on which it begins, and what is in his purse.
 const START: (Date, f64) = (
@@ -42,6 +52,14 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// What everybody has at home, by the short name in the story.
+    #[serde(default)]
+    pub chests: BTreeMap<String, Chest>,
+    #[serde(default)]
+    pub lying: Vec<Lying>,
+    /// When he has last done each work and was paid for it.
+    #[serde(default)]
+    pub worked: BTreeMap<String, Moment>,
 }
 
 impl Parish {
@@ -56,32 +74,47 @@ impl Parish {
                 man.worn.insert(slot, Thing::new(&kind.id));
             }
         }
-        Self {
+        let mut it = Self {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
-        }
+            chests: BTreeMap::new(),
+            lying: vec![],
+            worked: BTreeMap::new(),
+        };
+        it.furnish();
+        it
     }
 
     /// So many seconds of the village go by.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
-        self.now = self.now.after(seconds);
+        let before = self.now;
+        self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
+        self.supply(before);
+    }
+
+    /// Everything there is, wherever it is.
+    fn things(&self) -> impl Iterator<Item = &Thing> {
+        let chests = self.chests.values().flat_map(|chest| &chest.things);
+        let man = self.man.things().map(|(_, thing)| thing);
+        man.chain(chests)
+            .chain(self.lying.iter().map(|it| &it.thing))
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {
         ensure!(self.version == VERSION, "saved by another version");
         let man = &self.man;
-        let mut things = (man.worn.values())
-            .chain(&man.pack)
-            .chain(&man.sword)
-            .chain(&man.scabbard)
-            .chain(&man.torch);
         ensure!(
             self.now.is_sound()
-                && things.all(|t| {
+                && self.things().all(|t| {
                     kinds.of(t).is_some() && t.count > 0 && (0.0..=1.).contains(&t.worn)
                 })
+                && (self.lying.iter()).all(|it| it
+                    .at
+                    .iter()
+                    .chain([&it.turn])
+                    .all(|x| x.is_finite()))
                 && (man.worn.iter())
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
                 && [man.body.hunger, man.body.tired]
@@ -99,8 +132,9 @@ impl Parish {
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e).context("opening the saved village"),
         };
-        let it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
+        let mut it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
         it.check(kinds)?;
+        it.furnish();
         Ok(Some(it))
     }
 
@@ -132,7 +166,7 @@ mod tests {
         let path = folder.join("parish.json");
         assert!(Parish::load(&path, &kinds).unwrap().is_none());
         it.pass(7. * 3600., false);
-        assert!(it.man.take_off(Slot::Shirt) && it.man.purse.pay(1));
+        assert!(it.man.pack_up(At::Worn(Slot::Shirt)) && it.man.purse.pay(1));
         it.save(&path).unwrap();
         it.save(&path).unwrap();
         assert_eq!(Parish::load(&path, &kinds).unwrap(), Some(it.clone()));
@@ -145,6 +179,13 @@ mod tests {
             fs::write(&path, text).unwrap();
             assert!(Parish::load(&path, &kinds).is_err(), "{to}");
         }
+        // Whoever has no chest yet gets his, and nothing lies there twice.
+        let mut older = it.clone();
+        older.chests.remove("nicholas");
+        older.lying.clear();
+        older.save(&path).unwrap();
+        let newer = Parish::load(&path, &kinds).unwrap().unwrap();
+        assert_eq!((newer.chests, newer.lying.len()), (it.chests, 0));
         fs::remove_dir_all(&folder).unwrap();
     }
 }

@@ -1,3 +1,5 @@
 [
-  { "id": "whetstone", "name": "Whetstone", "sort": "tool", "price": [4, 6], "kilograms": 0.4, "basis": "E Rogers I p. 541" }
+  { "id": "whetstone", "name": "Whetstone", "sort": "tool", "price": [4, 6], "kilograms": 0.4, "basis": "E Rogers I p. 541" },
+  { "id": "sickle", "name": "Sickle", "sort": "tool", "price": [20, 24], "kilograms": 0.35, "basis": "E Rogers I p. 541 for the price. R for the weight" },
+  { "id": "hatchet", "name": "Hatchet", "sort": "tool", "price": [24, 24], "kilograms": 0.9, "basis": "E Rogers I p. 551 for the price. R for the weight" }
 ]

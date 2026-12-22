@@ -174,9 +174,9 @@ fn handle(man: &mut Man, kinds: &Kinds, on: Shelf, row: usize) -> bool {
         return false;
     };
     match at {
-        At::Worn(slot) => man.take_off(slot),
-        At::Sword => man.ungird(),
-        At::Scabbard => man.unhang(),
+        At::Worn(slot) => man.pack_up(crate::parish::At::Worn(slot)),
+        At::Sword => man.pack_up(crate::parish::At::Sword),
+        At::Scabbard => man.pack_up(crate::parish::At::Scabbard),
         // L takes a torch in hand.
         At::Torch => false,
         At::Pack(i) => sort != Sort::Fire && man.use_from_pack(i, kinds),

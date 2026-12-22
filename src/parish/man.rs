@@ -2,7 +2,7 @@
 use super::{
     body::Body,
     money::Purse,
-    things::{Kinds, Slot, Sort, Thing},
+    things::{self, Kinds, Slot, Sort, Thing},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -20,32 +20,117 @@ pub struct Man {
     pub drawn: bool,
     /// What burns, or could, in his left hand.
     pub torch: Option<Thing>,
+    /// In his free hand: what he eats or drinks, or has just picked up.
+    pub held: Option<Thing>,
+}
+
+/// Where he has a thing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum At {
+    Worn(Slot),
+    Sword,
+    Scabbard,
+    Torch,
+    Hand,
+    Pack(usize),
 }
 
 impl Man {
+    /// Everything on him, and where he has it.
+    pub fn things(&self) -> impl Iterator<Item = (At, &Thing)> {
+        let side = [
+            (At::Sword, &self.sword),
+            (At::Scabbard, &self.scabbard),
+            (At::Torch, &self.torch),
+            (At::Hand, &self.held),
+        ];
+        (self
+            .worn
+            .iter()
+            .map(|(slot, thing)| (At::Worn(*slot), thing)))
+        .chain(
+            side.into_iter()
+                .filter_map(|(at, it)| Some((at, it.as_ref()?))),
+        )
+        .chain((self.pack.iter().enumerate()).map(|(i, thing)| (At::Pack(i), thing)))
+    }
+
     /// Put something into the pack, on the heap of its like if there is one.
     pub fn carry(&mut self, thing: Thing) {
-        if thing.count == 0 {
-            return;
-        }
-        match self.pack.iter_mut().find(|t| t.alike(&thing)) {
-            Some(heap) => heap.count += thing.count,
-            None => self.pack.push(thing),
-        }
+        things::heap(&mut self.pack, thing);
     }
 
     /// Take one thing out of the pack.
     pub fn unpack(&mut self, at: usize) -> Option<Thing> {
-        let heap = self.pack.get_mut(at)?;
-        if heap.count > 1 {
-            heap.count -= 1;
-            Some(Thing {
-                count: 1,
-                ..heap.clone()
-            })
-        } else {
-            Some(self.pack.remove(at))
+        things::one_of(&mut self.pack, at)
+    }
+
+    /// He gives one thing away. The braies stay where they are.
+    pub fn give(&mut self, at: At) -> Option<Thing> {
+        match at {
+            At::Worn(Slot::Braies) => None,
+            At::Worn(slot) => self.worn.remove(&slot),
+            At::Sword => {
+                self.drawn = false;
+                self.sword.take()
+            }
+            At::Scabbard => self.scabbard.take(),
+            At::Torch => self.torch.take(),
+            At::Hand => self.held.take(),
+            At::Pack(i) => self.unpack(i),
         }
+    }
+
+    pub(super) fn thing_mut(&mut self, at: At) -> Option<&mut Thing> {
+        match at {
+            At::Worn(slot) => self.worn.get_mut(&slot),
+            At::Sword => self.sword.as_mut(),
+            At::Scabbard => self.scabbard.as_mut(),
+            At::Torch => self.torch.as_mut(),
+            At::Hand => self.held.as_mut(),
+            At::Pack(i) => self.pack.get_mut(i),
+        }
+    }
+
+    /// Take something in his free hand. What was there goes into the pack.
+    /// Everything does while he has his sword out.
+    pub fn hold(&mut self, thing: Thing) {
+        self.put_away();
+        if self.drawn {
+            self.carry(thing);
+        } else {
+            self.held = Some(thing);
+        }
+    }
+
+    /// Put what he holds into the pack.
+    pub fn put_away(&mut self) -> bool {
+        let Some(thing) = self.held.take() else {
+            return false;
+        };
+        self.carry(thing);
+        true
+    }
+
+    /// One bite or one draught of what he holds, at the moment when his mouth
+    /// closes. After the last one his hand is empty. False if there is
+    /// nothing in it to eat or to drink.
+    pub fn bite(&mut self, kinds: &Kinds) -> bool {
+        let Some(thing) = &mut self.held else {
+            return false;
+        };
+        let Some(meal) = kinds.of(thing).and_then(|kind| kind.meal) else {
+            return false;
+        };
+        // Whole bites, so that no crumb is left over after the last one.
+        let bites = meal.bites as f32;
+        let gone = (thing.worn * bites).round() + 1.;
+        thing.worn = gone / bites;
+        self.body.eat(meal.fill / bites);
+        if gone >= bites {
+            self.held = None;
+        }
+        true
     }
 
     /// Put on, gird on or take in hand what lies in the pack. What was in its
@@ -76,45 +161,20 @@ impl Man {
         true
     }
 
-    /// Take something off. The braies stay where they are.
-    pub fn take_off(&mut self, slot: Slot) -> bool {
-        if slot == Slot::Braies {
-            return false;
-        }
-        let Some(thing) = self.worn.remove(&slot) else {
+    /// Put a thing into the pack, from wherever he has it.
+    pub fn pack_up(&mut self, at: At) -> bool {
+        let there = !matches!(at, At::Pack(_));
+        let Some(thing) = there.then(|| self.give(at)).flatten() else {
             return false;
         };
         self.carry(thing);
         true
     }
 
-    /// Put the sword from his side into the pack.
-    pub fn ungird(&mut self) -> bool {
-        self.drawn = false;
-        let Some(sword) = self.sword.take() else {
-            return false;
-        };
-        self.carry(sword);
-        true
-    }
-
-    /// Put the scabbard from his side into the pack.
-    pub fn unhang(&mut self) -> bool {
-        let Some(scabbard) = self.scabbard.take() else {
-            return false;
-        };
-        self.carry(scabbard);
-        true
-    }
-
     /// Everything on him, in kilograms.
     pub fn load(&self, kinds: &Kinds) -> f32 {
-        (self.worn.values())
-            .chain(&self.pack)
-            .chain(&self.sword)
-            .chain(&self.scabbard)
-            .chain(&self.torch)
-            .filter_map(|t| Some(kinds.of(t)?.kilograms * t.count as f32))
+        (self.things())
+            .filter_map(|(_, thing)| Some(kinds.of(thing)?.weight(thing)))
             .sum()
     }
 
@@ -145,8 +205,9 @@ mod tests {
     fn clothes_come_off_and_go_on_again_and_nothing_is_lost() {
         let (mut man, kinds) = dressed();
         let load = man.load(&kinds);
-        assert!(!man.take_off(Slot::Braies));
-        assert!(man.take_off(Slot::Shirt) && !man.take_off(Slot::Shirt));
+        let shirt = At::Worn(Slot::Shirt);
+        assert!(!man.pack_up(At::Worn(Slot::Braies)));
+        assert!(man.pack_up(shirt) && !man.pack_up(shirt) && !man.pack_up(At::Pack(0)));
         assert!(!man.shown(&kinds).any(|item| item == "linen-shirt"));
         assert_eq!(man.load(&kinds), load);
         assert!(man.use_from_pack(0, &kinds));
@@ -156,10 +217,65 @@ mod tests {
         assert!(man.use_from_pack(0, &kinds));
         assert_eq!(man.worn[&Slot::Hose].kind, "grey-wool-hose");
         assert_eq!(man.pack, [Thing::new("wool-hose")]);
-        assert!(man.ungird() && man.sword.is_none() && !man.ungird());
+        assert!(man.pack_up(At::Sword) && man.sword.is_none() && !man.pack_up(At::Sword));
         man.scabbard = Some(Thing::new("castile"));
-        assert!(man.unhang() && !man.unhang());
+        assert!(man.pack_up(At::Scabbard) && !man.pack_up(At::Scabbard));
         assert_eq!(man.pack.last().unwrap().count, 2);
+    }
+
+    #[test]
+    fn bread_gets_smaller_with_every_bite_until_it_is_gone() {
+        let (mut man, kinds) = dressed();
+        assert!(!man.bite(&kinds));
+        for id in ["loaf", "loaf", "ale-cup", "whetstone"] {
+            man.carry(Thing::new(id));
+        }
+        for (at, id) in [(0, "loaf"), (1, "ale-cup")] {
+            let kind = kinds.get(id).unwrap();
+            let meal = kind.meal.unwrap();
+            let bread = man.unpack(at).unwrap();
+            man.hold(bread);
+            (man.body.hunger, man.body.tired) = (0.99, 0.);
+            let before = man.load(&kinds);
+            for bite in 1..=meal.bites {
+                assert!(man.held.is_some() && man.bite(&kinds));
+                let eaten = bite as f32 / meal.bites as f32;
+                assert!((man.body.hunger - (0.99 - eaten * meal.fill).max(0.)).abs() < 1e-5);
+                assert!((before - man.load(&kinds) - eaten * kind.kilograms).abs() < 1e-5);
+            }
+            assert!(man.held.is_none() && !man.bite(&kinds));
+        }
+        // One loaf is left, and nobody bites into a stone.
+        assert_eq!(man.pack, [Thing::new("loaf"), Thing::new("whetstone")]);
+        let stone = man.unpack(1).unwrap();
+        man.hold(stone.clone());
+        assert!(!man.bite(&kinds) && man.held == Some(stone));
+    }
+
+    #[test]
+    fn what_he_holds_goes_back_into_the_pack_and_never_gets_lost() {
+        let (mut man, kinds) = dressed();
+        let load = man.load(&kinds);
+        man.hold(Thing::new("cheese"));
+        assert!(man.bite(&kinds));
+        let bitten = man.held.clone().unwrap();
+        // Something else takes its place.
+        man.hold(Thing::new("loaf"));
+        assert_eq!(man.pack, [bitten.clone()]);
+        assert!(man.put_away() && man.held.is_none() && !man.put_away());
+        // With his sword out he has no hand for it.
+        man.drawn = true;
+        let cheese = man.unpack(0).unwrap();
+        man.hold(cheese);
+        assert!(man.held.is_none() && man.pack.len() == 2);
+        // What he has bitten off lies on a heap of its own.
+        man.carry(Thing::new("cheese"));
+        assert!(man.pack.len() == 3 && man.pack.contains(&bitten));
+        let more = [("cheese", 1. + 7. / 8.), ("loaf", 1.)];
+        let more: f32 = (more.iter())
+            .map(|(id, n)| n * kinds.get(id).unwrap().kilograms)
+            .sum();
+        assert!((man.load(&kinds) - load - more).abs() < 1e-4);
     }
 
     #[test]
