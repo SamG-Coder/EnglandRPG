@@ -49,6 +49,7 @@ fn player_frame(time: f32, root: Vec3, yaw: f32) -> Frame {
         root,
         facing: Some(Quat::from_rotation_z(yaw)),
         joints: [Rigid::ID; crate::people::JOINTS],
+        press: None,
     }
 }
 

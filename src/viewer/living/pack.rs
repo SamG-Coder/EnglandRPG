@@ -717,6 +717,7 @@ mod tests {
             root: Vec3::new(3., -2., 0.4),
             facing: Some(glam::Quat::from_rotation_z(0.8)),
             joints: [Rigid::ID; crate::people::JOINTS],
+            press: None,
         };
         Figure::of(&frame)
     }

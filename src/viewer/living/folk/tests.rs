@@ -136,6 +136,7 @@ impl Stage {
             gate: self.gate.as_mut(),
             errand: None,
             kept: false,
+            way: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

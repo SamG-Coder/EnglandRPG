@@ -778,6 +778,7 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
                         offset: Vec3::new(a, b, c),
                     }
                 }),
+                press: None,
             })
         })
         .collect()

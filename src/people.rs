@@ -16,6 +16,8 @@ mod life;
 mod locomotion;
 mod record;
 pub use record::Recorded;
+mod rest;
+pub(crate) use rest::{Posture, Press, Seat, seats};
 mod skeleton;
 mod stance;
 mod stride;
