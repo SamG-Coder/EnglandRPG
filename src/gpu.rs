@@ -964,6 +964,10 @@ struct Early {
 }
 const EARLY_STAMPS: u32 = 4;
 
+/// The time to watch the card instead of sleeping, before and after the
+/// moment the last batch would have finished.
+const WATCH: (Duration, Duration) = (Duration::from_micros(300), Duration::from_micros(700));
+
 /// Named points between passes, for the speed figures only. Each one can
 /// hold back the pass after it, so whole-frame totals come from other runs.
 struct Probes {
@@ -1228,11 +1232,7 @@ impl Queue {
     /// the query pool.
     pub fn retire_present(&mut self, patience: Option<Duration>) -> Result<Option<f64>> {
         ensure!(self.pending, "no queued presentation to retire");
-        let limit = patience.map_or(u64::MAX, |t| t.as_nanos() as u64);
-        let ready = match unsafe { self.g.dev.wait_for_fences(&[self.fence], true, limit) } {
-            Err(vk::Result::TIMEOUT) => Ok(false),
-            other => other.map(|()| true),
-        };
+        let ready = self.await_fence(patience.map(|t| Instant::now() + t));
         if matches!(ready, Err(vk::Result::ERROR_DEVICE_LOST)) {
             // A lost device cannot yield a usable frame or valid timestamps.
             // Do not retry this fence when the window is torn down.
@@ -1246,6 +1246,35 @@ impl Queue {
         crate::clock::lap("wait");
         let early = self.early_ms()?;
         Ok(Some(self.timestamps()?.iter().sum::<f64>() + early))
+    }
+    /// Windows takes a tenth of a millisecond or more to wake a sleeping
+    /// thread, and the card idles for as long. Sleep until shortly before
+    /// the last batch would have come back, then keep asking the card.
+    fn await_fence(&self, deadline: Option<Instant>) -> ash::prelude::VkResult<bool> {
+        let d = &self.g.dev;
+        let sent = self.sent.expect("a pending batch was submitted");
+        let expected = sent + Duration::from_secs_f64(self.flight_ms * 1e-3);
+        let watch = expected.checked_sub(WATCH.0).unwrap_or(sent)..expected + WATCH.1;
+        loop {
+            let now = Instant::now();
+            if deadline.is_some_and(|t| t <= now) {
+                return unsafe { d.get_fence_status(self.fence) };
+            }
+            if watch.contains(&now) {
+                if unsafe { d.get_fence_status(self.fence)? } {
+                    return Ok(true);
+                }
+                std::hint::spin_loop();
+                continue;
+            }
+            let ends = [deadline, Some(watch.start).filter(|&t| now < t)];
+            let limit = (ends.into_iter().flatten().min())
+                .map_or(u64::MAX, |t| (t - now).as_nanos() as u64);
+            match unsafe { d.wait_for_fences(&[self.fence], true, limit) } {
+                Err(vk::Result::TIMEOUT) => {}
+                other => return other.map(|()| true),
+            }
+        }
     }
     fn landed(&mut self) {
         let sent = self.sent.expect("a retired batch was submitted");
