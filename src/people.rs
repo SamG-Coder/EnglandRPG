@@ -15,6 +15,7 @@ mod stance;
 mod stride;
 pub(crate) use stance::{Sole, Stance};
 mod poise;
+pub(crate) use poise::Strain;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
 

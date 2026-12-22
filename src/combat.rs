@@ -131,6 +131,18 @@ impl Fighter {
         self.swings = 0;
     }
 
+    /// Keep an eye on the other man, and let his own state show.
+    fn watch(&mut self, other: &Self) {
+        let poise = &mut self.arm.poise;
+        poise.watch = other.last.as_ref().map(|f| other.walk.marks(f));
+        poise.strain = crate::people::Strain {
+            effort: self.stroke.fatigue,
+            hurt: self.response.lost.max(0.6 * self.response.shock),
+            stagger: self.response.stagger,
+            ..Default::default()
+        };
+    }
+
     fn travel(&mut self, floor: &Footing, from: Vec3, goal: Vec2, dt: f32) -> Vec3 {
         let Some(frame) = &self.last else {
             return from;
