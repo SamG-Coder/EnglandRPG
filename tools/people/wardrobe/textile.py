@@ -81,6 +81,8 @@ def linen(target, seed=1368):
     rough = 0.90 - 0.17 * smooth((height - 0.02) / 0.15) + 0.01 * fibre
     height, view, shade, rough = map(halve, (height, view, shade, rough))
     colour = shade[..., None] * reflect(FLAX, view[..., None])
+    # Many washes have pressed the round yarns flat.
+    height = 0.7 * height
     write(target, height, level(colour, MEAN_LINEN, SIDE, SIDE / 18.0), rough, 2.0 * tile.texel)
 
 
@@ -125,12 +127,16 @@ def wool(target, seed=853, *, coarse=False):
         view += cover * (1.0 - view) * (0.35 + 0.6 * rise)
         height += 0.030 * cover
     tuft = tile.noise(0.15) + 0.8 * tile.noise(0.40)
-    shade *= 1.0 + (0.075 if coarse else 0.045) * tuft
-    height += 0.012 * tuft
+    # Fulling and wear gather them again into clumps of a few millimetres.
+    clump = tile.noise(0.9) + 0.9 * tile.noise(2.2) + 0.6 * tile.noise(5.0)
+    shade *= 1.0 + (0.075 if coarse else 0.045) * tuft + (0.060 if coarse else 0.045) * clump
+    height += 0.012 * tuft + (0.022 if coarse else 0.012) * clump
     dye = BLUE if coarse else FLEECE
     colour = shade[..., None] * reflect(dye, view[..., None] ** 1.3)
     colour += pale[..., None] * np.array([0.62, 0.50, 0.38])
-    rough = 0.95 - 0.06 * smooth(0.5 + 3.0 * (height - height.mean()))
+    # The loose nap over the cloth follows its roughness, see fabric.glsl.
+    rough = 0.95 if coarse else 0.90
+    rough = rough - 0.06 * smooth(0.5 + 3.0 * (height - height.mean()))
     mean = MEAN_COTE if coarse else MEAN_HOSE
     write(target, height, level(colour, mean, SIDE, SIDE / 18.0), rough, tile.texel)
 

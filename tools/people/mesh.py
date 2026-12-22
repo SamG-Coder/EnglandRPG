@@ -34,6 +34,9 @@ def write_item(folder: Path, slot, name, parts):
                 raise ValueError("Empty mesh or invalid layout")
             if not np.isfinite(v).all() or t.max() >= len(v) or t.min() < 0:
                 raise ValueError("Invalid item geometry")
+            gloss = v[:, [3, 7]]
+            if gloss.min() < 0 or gloss.max() > 1 or v[:, 8:11].min() < 0:
+                raise ValueError("Roughness, reflection or tint outside the engine's range")
             v.astype("<f4", copy=False).tofile(output)
             (t.astype("<u4") + count).tofile(indices)
             count += len(v)
