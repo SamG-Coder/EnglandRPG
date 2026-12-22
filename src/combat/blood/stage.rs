@@ -917,7 +917,10 @@ impl Stage {
         self.field
             .atlas
             .send(mail, now, head, |owner, words| match owner {
-                Owner::Tile(tile) => self.ground.write(tile, now, words),
+                Owner::Tile(tile) => {
+                    self.ground.write(tile, now, words);
+                    0
+                }
                 Owner::Brick { coat, brick } => {
                     let coat = coat as usize;
                     let sheet = &self.field.coats[coat].sheet;
@@ -930,7 +933,7 @@ impl Stage {
                     }));
                     let bulge = |c: &Cell| near.iter().map(|b| b.height(c)).fold(0., f32::max);
                     self.field
-                        .write(coat, brick, words, (!near.is_empty()).then_some(bulge));
+                        .write(coat, brick, words, (!near.is_empty()).then_some(bulge))
                 }
             });
     }

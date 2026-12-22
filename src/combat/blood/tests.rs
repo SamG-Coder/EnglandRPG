@@ -15,7 +15,10 @@ use crate::{
     people::{Rigid, Weights},
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
-use std::sync::{Arc, LazyLock};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock},
+};
 
 const TOP: f32 = 1.30;
 
@@ -228,6 +231,43 @@ fn blood_on_a_man_on_his_back_spreads_and_runs_over_his_sides() {
             assert!(b.ground > 0.4 * b.shed, "{b:?}");
         }
     }
+}
+
+#[test]
+fn the_table_tells_hair_which_skin_is_wet() {
+    let room = Room::new(0.);
+    let mut s = stage(false);
+    room.strike(&mut s, deep(0, 0., 1.2, 0.));
+    let (mut pages, mut rows) = (HashMap::new(), HashMap::new());
+    let mut wet = 0;
+    for picture in 1..=240 {
+        room.pass(&mut s, 1. / 60.);
+        let mut mail = Mail::default();
+        s.show(&mut mail);
+        pages.extend(mail.pages);
+        rows.extend(mail.entries);
+        // Skin of the first man is coat zero.
+        for [_, value] in rows.values().filter(|r| r[0] != 0 && r[0] >> 28 == 0) {
+            let words: &[u32; 512] = &pages[&(value & 8191)];
+            let bits = |least: f32| {
+                let mut cells = [0; 8];
+                for (v, word) in words.iter().enumerate() {
+                    let eighth = [v & 7, v >> 3 & 7, v >> 6].map(|x| x / 4);
+                    let held = ((word & 2047) as f32 / 2047.).powi(2) * 4.;
+                    cells[eighth[0] + 2 * eighth[1] + 4 * eighth[2]] += u32::from(held > least);
+                }
+                (0..8).fold(0, |all, i| all | u32::from(cells[i] >= 4) << i)
+            };
+            let note = value >> 13 & 255;
+            assert_eq!(note & bits(0.022), bits(0.022));
+            assert_eq!(note & !bits(0.018), 0);
+            if note != 0 {
+                wet += 1;
+                assert!((value >> 21) as f32 <= picture as f32 / 60.);
+            }
+        }
+    }
+    assert!(wet > 1000, "{wet}");
 }
 
 #[test]

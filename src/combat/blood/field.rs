@@ -386,34 +386,48 @@ impl Field {
         head
     }
 
-    /// Words of one brick. `bulge` adds beads that stand on the film.
+    /// Words of one brick. `bulge` adds beads that stand on the film. Returns
+    /// a note for hair, which draws up what lies between its roots: one bit
+    /// for each wet eighth of a brick of skin, and above them the second in
+    /// which that blood came.
     pub fn write(
         &self,
         coat: usize,
         brick: u32,
         words: &mut [u32; WORDS],
         bulge: Option<impl Fn(&Cell) -> f32>,
-    ) {
+    ) -> u32 {
         let c = &self.coats[coat];
         let fibre = c.stuff.fibre();
         let mut shown = self.shown.borrow_mut();
-        let mut word = |id: u32, bead: f32| {
+        let (mut wet, mut cells, mut ages) = ([0; 8], 0, 0.);
+        let mut word = |voxel: usize, id: u32, bead: f32| {
             let i = (c.base + id) as usize;
             let (held, film) = self.look(fibre, i);
             shown[i] = held + film;
             // A bead is fresh even where it lies on an old track.
             let old = 1. - (bead * 4.).min(1.);
             let born = self.now - (self.now - self.born[i]) * old;
-            pack(held + bead, film + bead, self.now, born)
+            if held + bead > 0.02 {
+                wet[voxel >> 2 & 1 | (voxel >> 5 & 1) << 1 | voxel >> 8 << 2] += 1;
+                cells += 1;
+                ages += self.now - born;
+            }
+            words[voxel] = pack(held + bead, film + bead, self.now, born);
         };
         match bulge {
-            Some(bulge) => c.sheet.each(brick, |voxel, id, cell| {
-                words[voxel] = word(id, bulge(&cell));
-            }),
-            None => c
+            Some(bulge) => c
                 .sheet
-                .voxels(brick, |voxel, id| words[voxel] = word(id, 0.)),
+                .each(brick, |voxel, id, cell| word(voxel, id, bulge(&cell))),
+            None => c.sheet.voxels(brick, |voxel, id| word(voxel, id, 0.)),
         }
+        // A quarter of the skin that crosses a whole eighth.
+        let near = (0..8).fold(0, |all, i| all | u32::from(wet[i] >= 4) << i);
+        if c.stuff != Stuff::Skin || near == 0 {
+            return 0;
+        }
+        let second = pack(0., 0., self.now, self.now - ages / cells as f32) >> 21 & 1023;
+        near | second << 8
     }
 
     /// Cubic millimetres on one coat, for the books and for tests.

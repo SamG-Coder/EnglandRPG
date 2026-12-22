@@ -180,6 +180,8 @@ struct Queue {
     listed: Vec<Listed>,
     /// Pages that nobody can see. Their changes are never urgent.
     hidden: Vec<bool>,
+    /// What the table tells of a brick beside its page. See `Field::write`.
+    notes: Vec<u32>,
     entries: Vec<u32>,
     clear: bool,
 }
@@ -245,6 +247,7 @@ impl Atlas {
         let q = a.queue.get_mut();
         q.listed = vec![Listed::No; PAGES];
         q.hidden = vec![false; PAGES];
+        q.notes = vec![0; PAGES];
         a.clear();
         a
     }
@@ -264,6 +267,7 @@ impl Atlas {
         q.slow.clear();
         q.listed.fill(Listed::No);
         q.hidden.fill(false);
+        q.notes.fill(0);
         q.entries.clear();
         q.clear = true;
     }
@@ -307,15 +311,21 @@ impl Atlas {
         Some(page)
     }
 
+    /// Where the table keeps a key that it holds.
+    fn entry(&self, key: u32) -> usize {
+        let mut i = slot(key);
+        while self.table[i][0] != key {
+            i = (i + 1) % SLOTS;
+        }
+        i
+    }
+
     /// Return a ground page. Later keys on the same walk close the gap.
     pub fn close(&mut self, page: u16) {
         let Some((key, _)) = self.owners[page as usize].take() else {
             return;
         };
-        let mut hole = slot(key);
-        while self.table[hole][0] != key {
-            hole = (hole + 1) % SLOTS;
-        }
+        let mut hole = self.entry(key);
         let mut next = hole;
         loop {
             self.queue.get_mut().entries.push(hole as u32);
@@ -371,13 +381,13 @@ impl Atlas {
     }
 
     /// Put the oldest changes in an empty box. `fill` writes the words of one
-    /// page.
+    /// page and returns the note for the table, zero for the ground.
     pub fn send(
         &self,
         mail: &mut Mail,
         now: f32,
         head: Head,
-        mut fill: impl FnMut(Owner, &mut [u32; WORDS]),
+        mut fill: impl FnMut(Owner, &mut [u32; WORDS]) -> u32,
     ) {
         let q = &mut *self.queue.borrow_mut();
         mail.clear = std::mem::take(&mut q.clear);
@@ -391,19 +401,23 @@ impl Atlas {
             let Some(page) = next else {
                 break;
             };
-            let Some((_, owner)) = self.owners[page as usize] else {
+            let Some((key, owner)) = self.owners[page as usize] else {
                 continue;
             };
             let mut words = [0; WORDS];
-            fill(owner, &mut words);
+            let note = fill(owner, &mut words);
             mail.pages.push((u32::from(page), words));
+            if note != std::mem::replace(&mut q.notes[page as usize], note) {
+                q.entries.push(self.entry(key) as u32);
+            }
         }
         // A page must be in place before the table can lead a ray to it. The
         // entry of a new page waits until its words have been sent.
         let mut later = Vec::new();
         for i in q.entries.drain(..) {
-            let row = self.table[i as usize];
+            let mut row = self.table[i as usize];
             let page = (row[1] & 8191) as usize;
+            row[1] |= q.notes[page] << 13;
             if row[0] != 0 && q.listed[page] != Listed::No {
                 later.push(i);
             } else {
@@ -499,7 +513,10 @@ pub(in crate::combat::blood) mod tests {
         }
         let send = |a: &Atlas| {
             let mut mail = Mail::default();
-            a.send(&mut mail, 0., Head::default(), |_, w| w[0] = 7);
+            a.send(&mut mail, 0., Head::default(), |_, w| {
+                w[0] = 7;
+                0
+            });
             mail
         };
         let mut ready = std::collections::HashSet::new();
