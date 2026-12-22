@@ -18,6 +18,10 @@ pub(crate) use sword::{Guard, WeaponArm};
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::Locomotion;
 pub(crate) use skeleton::{Frame, JOINTS};
+/// Numbers of the bones that carry a body, as wounds name them.
+pub(crate) mod joint {
+    pub(crate) use super::skeleton::{ARM, FACE, FOOT, HAND, HEAD, NECK, THIGH, TOE, finger, limb};
+}
 pub(crate) use stride::Walk;
 
 use glam::{Mat4, Quat, Vec3};
@@ -83,6 +87,14 @@ pub(crate) struct Actor {
     pub walk: std::sync::Arc<Walk>,
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
+    pub spare: Option<Spare>,
+}
+
+/// Room in the shared buffers for the surfaces that a wound adds.
+#[derive(Clone, Debug)]
+pub(crate) struct Spare {
+    pub vertices: std::ops::Range<u32>,
+    pub parts: std::ops::Range<usize>,
 }
 
 #[cfg(test)]

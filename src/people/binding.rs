@@ -27,7 +27,7 @@ impl Weights {
 
     // Same signed dual-quaternion blend as articulate.comp. The solver
     // uses the same joints and quantisation as the visible surface.
-    pub(super) fn resolve(self, palette: &[[[f32; 4]; 2]; JOINTS]) -> Rigid {
+    pub(crate) fn resolve(self, palette: &[[[f32; 4]; 2]]) -> Rigid {
         let [a, b] = self.weight.map(|x| x as f32 / 65535.);
         let mut q = Vec4::ZERO;
         let mut d = Vec4::ZERO;

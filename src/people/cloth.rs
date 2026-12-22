@@ -1,6 +1,7 @@
 //! Fixed-rate cloth on the actual fitted panel topology. The path tracer
 //! sees the displaced triangles and normals, with the same history as skin.
 mod asset;
+mod bend;
 mod constraints;
 mod live;
 #[cfg(test)]
@@ -14,6 +15,7 @@ use super::{Frame, Region, Rigid, Walk, Weights, weights};
 use crate::weather::Sample;
 use asset::Node;
 pub(crate) use asset::{Attachment, Budget, Fabric, Pattern};
+pub(crate) use bend::{Bend, bent};
 use bytemuck::{Pod, Zeroable};
 use constraints::Weave;
 use glam::{Quat, Vec3, Vec4};
@@ -25,12 +27,12 @@ const STEP: f32 = 1. / RATE;
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
 pub(crate) struct Correction {
-    displacement: Vec4,
-    rotation: Vec4,
+    pub(crate) displacement: Vec4,
+    pub(crate) rotation: Vec4,
 }
 
 impl Correction {
-    const ID: Self = Self {
+    pub(crate) const ID: Self = Self {
         displacement: Vec4::ZERO,
         rotation: Vec4::W,
     };
@@ -58,6 +60,9 @@ struct Garment {
     bind_normal: Vec<Vec3>,
     posed_normal: Vec<Vec3>,
     orientation: Vec<Quat>,
+    /// Broken bones underneath, and the weights from before the first one.
+    bends: Vec<Bend>,
+    sound: Vec<Weights>,
 }
 
 fn normals(points: &[Vec3], cells: &[[u16; 4]], dest: &mut [Vec3]) {
@@ -160,6 +165,8 @@ impl Garment {
             },
             positions: rest,
             bind_normal,
+            bends: vec![],
+            sound: vec![],
         }
     }
 
@@ -171,12 +178,14 @@ impl Garment {
         corrections: Option<&mut [Correction]>,
     ) {
         let bones = frame.joints.map(Rigid::dual);
+        let bent = self.bones(frame);
+        let bones = bent.as_deref().unwrap_or(&bones);
         let support = self.tailoring.as_ref().map(|fit| fit.pose(frame));
         let ticks = air.ticks;
         let rate = ticks.recip();
         for i in 0..self.nodes.len() {
             let node = self.nodes[i];
-            let skin = self.weights[i].resolve(&bones);
+            let skin = self.weights[i].resolve(bones);
             let outward = skin.rotation * node.outward;
             let body = skin.point(node.point);
             let target = support
@@ -323,6 +332,11 @@ impl Simulation {
 
     pub fn len(&self) -> usize {
         self.next.len()
+    }
+
+    /// The weave as it was last drawn in a live pose.
+    pub(crate) fn state(&self) -> &[Correction] {
+        &self.next
     }
 
     fn solve(&mut self, tick: u32, reset: bool, air: Air) {

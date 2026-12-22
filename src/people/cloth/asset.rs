@@ -53,16 +53,36 @@ fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
 }
 
 impl Pattern {
+    /// Points of the simulated surface.
+    pub(crate) fn size(&self) -> usize {
+        self.nodes.len()
+    }
+
     /// The render vertex stores its offset from the sewn cell at rest.
     /// The solver transports that fine offset with the moving cell frame.
     pub(crate) fn anchor(&self, i: usize) -> Option<Vec3> {
+        self.seat(self.attachments[i])
+    }
+
+    /// The same for a point that was sewn on later.
+    pub(crate) fn seat(&self, a: Attachment) -> Option<Vec3> {
         if self.sleeves.is_empty() {
             return None;
         }
-        let a = self.attachments[i];
         let [u, v] = a.uv.map(|t| f32::from(t) / 65535.);
         let [tl, tr, bl, br] = a.corner.map(|k| self.nodes[k as usize].point);
         Some(tl.lerp(tr, u).lerp(bl.lerp(br, u), v))
+    }
+
+    /// How much of this point belongs to a sleeve, for cut and sewn pieces.
+    pub(crate) fn sleeve(&self, a: Attachment) -> Option<f32> {
+        let total: f32 = a
+            .corner
+            .iter()
+            .filter_map(|&k| self.sleeves.get(k as usize))
+            .map(|&s| f32::from(s))
+            .sum();
+        (!self.sleeves.is_empty()).then_some(total / 1020.)
     }
 
     pub fn load(path: &Path, fabric: Fabric, vertices: usize, budget: &mut Budget) -> Result<Self> {
