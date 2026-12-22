@@ -62,6 +62,7 @@ fn part(anatomy: &Anatomy, joint: usize, at: [Vec3; 3], half: f32, depth: f32) -
         energy: 0.,
         age: 0.,
         again: false,
+        held: 0,
     };
     let lanes = (half / LANE) as i32;
     for i in -lanes..=lanes {

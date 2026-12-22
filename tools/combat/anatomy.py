@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "people"))
 from rig.stance import Stance  # noqa: E402
@@ -25,6 +26,11 @@ START = np.array([-64, -40, -6], dtype=np.int32)
 SKIN, CLOTH, BONE, MUSCLE, ORGANS, VESSELS = 1, 2, 4, 8, 16, 32
 BITS = {**dict.fromkeys((0, 1, 3, 4, 5, 6, 8, 9, 10, 23, 24), BONE),
         14: MUSCLE, 15: VESSELS, 18: ORGANS}
+# One bit for each piece of armour, in the order of src/combat/armour.rs.
+ARMOUR = {slot: 1 << i for i, slot in enumerate(
+    ("aketon", "mail", "plates", "aventail", "helmet", "gauntlet-right", "gauntlet-left"))}
+# A mail skirt can hang this far from the thigh that it covers.
+REACH = 0.080
 # HumanGenProc's Full, fitted and registered v3 manifests.
 MANIFESTS = {
     "41db0384122479a99a953c2189e9d5a519401cc2e3ae09c83da128e4cac20daf",
@@ -121,7 +127,8 @@ def raster(grid, verts, faces, bit):
             raise ValueError("Overlong triangle in contact surface")
 
 
-def exterior(grid, root, items):
+def exterior(grid, armour, root, items):
+    skin = None
     for item in items:
         key = item["asset"]
         if not re.fullmatch("[a-z0-9-]{1,64}", key):
@@ -142,9 +149,49 @@ def exterior(grid, root, items):
                 # protected skin is absent from the upstream exterior.
                 bit = SKIN if item["slot"] == "body" else CLOTH
                 raster(grid, vertices[:, :3], indices[first:stop], bit)
+                if item["slot"] in ARMOUR:
+                    raster(armour, vertices[:, :3], indices[first:stop], ARMOUR[item["slot"]])
+                if bit == SKIN and layer != "metal":
+                    used = np.unique(indices[first:stop])
+                    more = vertices[used][:, [0, 1, 2, 4, 5, 6]]
+                    skin = more if skin is None else np.concatenate((skin, more))
             first = stop
         if first != nt:
             raise ValueError("Incomplete body sections")
+    return skin
+
+
+def arm(p, spread):
+    """Whether a place hangs beside the trunk, in the pose of the fitting. The
+    border lies between the sleeve and the skirt, farther out for wide arms."""
+    border = np.interp(p[:, 2], [0.80, 1.09, 1.12, 1.21], [0.192, 0.169, 0.17, 0.152])
+    border += spread * (0.19 + 1.1 * np.maximum(1.09 - p[:, 2], 0.0))
+    return (abs(p[:, 0]) > border) & (p[:, 2] < 1.21)
+
+
+def cells(p):
+    k = np.floor(p / STEP).astype(np.int32) - START
+    return tuple(np.clip(k, 0, np.array(SHAPE[::-1]) - 1).T[::-1])
+
+
+def cover(armour, skin, spread):
+    """Give every place in and on the body the pieces that lie over it.
+
+    They are looked for straight out from the skin, on the same limb. A hand
+    beside the thigh is not under the skirt of the shirt."""
+    point, normal = skin[:, :3], skin[:, 3:]
+    limb = arm(point, spread)
+    bits = np.zeros(len(point), dtype=np.uint8)
+    for d in np.arange(0.0, REACH, 0.5 * STEP):
+        p = point + d * normal
+        own = (arm(p, spread) == limb) | (p[:, 2] > 1.19)
+        bits |= np.where(own, armour[cells(p)], 0).astype(np.uint8)
+    here = np.zeros(SHAPE, dtype=bool)
+    here[cells(point)] = True
+    over = np.zeros(SHAPE, dtype=np.uint8)
+    np.bitwise_or.at(over, cells(point), bits)
+    nearest = distance_transform_edt(~here, return_distances=False, return_indices=True)
+    return armour | over[tuple(nearest)]
 
 
 def bake(folder, path, decoder):
@@ -153,22 +200,30 @@ def bake(folder, path, decoder):
     h = doc["motion"]["stature"]
     spread = doc["motion"].get("spread", 0)
     pose = Stance(h * 1000, splay=Stance.splay + math.degrees(spread))
-    grid = np.zeros(SHAPE, dtype=np.uint8)
-    exterior(grid, path.parent, doc["items"])
+    grid, armour = (np.zeros(SHAPE, dtype=np.uint8) for _ in range(2))
+    skin = exterior(grid, armour, path.parent, doc["items"])
     for bit, v, t in pages(folder, decoder):
         raster(grid, fitted(v, pose), t, bit)
     counts = [int(np.count_nonzero(grid & b)) for b in (SKIN, CLOTH, BONE, MUSCLE, ORGANS, VESSELS)]
     if not all(counts):
         raise ValueError("Incomplete contact layers")
-    header = struct.pack("<4s32sff", b"HGA1", hashlib.sha256(raw).digest(), h, spread)
-    output = path.with_name("anatomy.hga")
-    data = header + grid.tobytes()
+    seal = hashlib.sha256(raw).digest(), h, spread
+    write(path.with_name("anatomy.hga"), b"HGA1", seal, grid)
+    print("skin, clothing, bone, muscle, organs, circulation", counts)
+    if armour.any():
+        armour = cover(armour, skin, spread)
+        write(path.with_name("armour.hga"), b"HGW1", seal, armour)
+        print({slot: int(np.count_nonzero(armour & bit)) for slot, bit in ARMOUR.items() if (armour & bit).any()})
+
+
+def write(output, kind, seal, grid):
+    data = struct.pack("<4s32sff", kind, *seal) + grid.tobytes()
     if output.exists() and output.read_bytes() == data:
         print(output, "already up to date")
     else:
         with output.open("xb") as out:
             out.write(data)
-    print(output, "skin, clothing, bone, muscle, organs, circulation", counts)
+        print(output)
 
 
 if __name__ == "__main__":

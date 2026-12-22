@@ -4,6 +4,7 @@
 mod alert;
 mod anatomy;
 mod arm;
+mod armour;
 mod blood;
 mod clash;
 mod cut;
