@@ -1,0 +1,28 @@
+[
+  {
+    "id": "west-5-stool-by-the-hearth",
+    "house": "west-5",
+    "part": "Stool | bored seat and three splayed legs.001",
+    "sort": "stool",
+    "at": [-11.691, 14.165, 0.377],
+    "front": [0, 1],
+    "edge": 0.139,
+    "feet": [-11.691, 14.53]
+  },
+  {
+    "id": "west-5-bed",
+    "house": "west-5",
+    "part": "Rest | bound straw tick and folded worsted cover",
+    "sort": "bed",
+    "at": [-15.31, 16.47, 0.36],
+    "front": [0, -1],
+    "edge": 0.132,
+    "feet": [-15.31, 16.11],
+    "bed": {
+      "hips": [-15.31, 16.84, 0.375],
+      "head": [-1, 0],
+      "pillow": 0.485,
+      "heels": [0.362, 0.334]
+    }
+  }
+]
