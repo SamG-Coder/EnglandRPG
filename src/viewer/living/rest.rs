@@ -295,6 +295,13 @@ impl System for Rest {
             }
             self.goal = Goal::Up;
         }
+        // Not with fire in his hand, wherever he has it from.
+        if self.goal >= Goal::Lie
+            && let Some(torch) = now.parish.man.torch.take()
+        {
+            now.parish.man.carry(torch);
+            now.say("The bed is straw, so the torch goes out");
+        }
         let frame = &mut frames[0];
         if !self.on {
             self.approach(seat, now, frame);

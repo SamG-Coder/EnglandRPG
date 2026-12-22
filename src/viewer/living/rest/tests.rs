@@ -1,5 +1,5 @@
 use super::*;
-use crate::{people::tests::level, viewer::player::Player};
+use crate::{parish::Thing, people::tests::level, viewer::player::Player};
 
 /// The house without its walls, a man in it and nobody else.
 struct Stage {
@@ -126,6 +126,28 @@ fn whoever_wants_to_walk_turns_back_or_gets_up() {
     assert!(!stage.press(K::KeyW));
     let up = stage.until(60., |s| !s.living.keeps_him());
     assert!((2. ..5.).contains(&up), "{up}");
+}
+
+#[test]
+fn he_may_sit_with_a_torch_but_takes_no_fire_to_bed() {
+    let torch = Thing::new("torch");
+    let (mut stage, _) = Stage::new(stool);
+    stage.living.parish.man.torch = Some(torch.clone());
+    stage.press(K::KeyX);
+    stage.until(60., |s| s.rest().body.down.at >= 1.);
+    assert_eq!(stage.living.parish.man.torch, Some(torch.clone()));
+    let (mut stage, _) = Stage::new(bed);
+    stage.living.parish.man.torch = Some(torch.clone());
+    let carried = |s: &Stage| s.living.parish.man.pack.iter().any(|t| t.alike(&torch));
+    stage.living.parish.man.pack.clear();
+    stage.press(K::KeyX);
+    stage.draw(1. / 60.);
+    assert!(stage.living.parish.man.torch.is_none() && carried(&stage));
+    // Nor does he light it there.
+    stage.until(60., |s| s.rest().body.laid.at >= 1.);
+    stage.press(K::KeyL);
+    stage.draw(1. / 60.);
+    assert!(stage.living.parish.man.torch.is_none() && carried(&stage));
 }
 
 #[test]

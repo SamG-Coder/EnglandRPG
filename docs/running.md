@@ -133,7 +133,7 @@ The cast names the fitted men. The first is the player, the second can fight him
 
 **X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
-Near a stool **X** takes him there and sits him down, and **X** gets him up again. On a bed he lies down. There **X** lets him sleep until morning and **W** gets him up. So far this works with the stool by the hearth and the bed in his mother's house.
+Near a stool **X** takes him there and sits him down, and **X** gets him up again. On a bed he lies down. There **X** lets him sleep until morning and **W** gets him up. He can sit with a torch in his hand, but it goes out before he lies down, because the bed is straw. So far this works with the stool by the hearth and the bed in his mother's house.
 
 The page behind **I** has three lists: clothes from the skin outwards, arms, and other things. Each thing has its weight, and the line below the list says what state it is in, whose it is and what **X** does with it. The mouse or **W** and **S** choose a thing, **X** or a click puts it on or takes it off, and the left and right arrow change the list. **A** and **D** turn him round, and so does the mouse held on the picture. The world stands still until **I** or **Esc** closes the page.
 
