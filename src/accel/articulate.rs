@@ -1,6 +1,6 @@
 //! Deform the original covered mesh, including every fibre, in-place.
 //! Keep bind data resident. Only one small joint palette crosses the bus.
-use super::{Staging, deform::History, kernel::Kernel};
+use super::{Queue, Staging, World, deform::History, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
@@ -9,9 +9,8 @@ use crate::{
 use anyhow::{Context, Result};
 #[cfg(test)]
 mod tests;
-use ash::vk;
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 use std::{rc::Rc, sync::mpsc};
 
 #[repr(C)]
@@ -28,7 +27,7 @@ struct Binding {
 struct Dispatch {
     bind: u32,
     vertex: u32,
-    previous: u32,
+    position: u32,
     count: u32,
     cloth: u32,
     contact: u32,
@@ -41,10 +40,20 @@ struct Group {
 }
 
 impl Group {
-    fn record(&self, cmd: vk::CommandBuffer) {
-        for part in &self.parts {
-            self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+    /// Write the positions to the run of this turn. The first pose of all
+    /// also stands in for the one before it.
+    fn record(&self, q: &Queue, turn: usize, first: bool) {
+        let pose = |turn| {
+            for part in &self.parts {
+                let groups = part.count.div_ceil(128);
+                self.kernel.dispatch(q.cmd, turn, part, groups);
+            }
+        };
+        if first {
+            pose(turn ^ 1);
+            World::settle(q);
         }
+        pose(turn);
     }
 }
 
@@ -55,7 +64,7 @@ pub(super) struct Skinner {
     /// The skin and all it carries follow the joints alone.
     body: Option<Group>,
     garments: Option<Group>,
-    _binding: Buffer,
+    _binding: [Buffer; 2],
     palette: Buffer,
     _mapping: Buffer,
     motion: Buffer,
@@ -96,8 +105,10 @@ impl Skinner {
         prefix: u32,
     ) -> Result<Self> {
         let mut parts = Vec::with_capacity(actor.pieces.len());
-        let mut data = Vec::new();
-        data.try_reserve_exact(actor.pieces.iter().map(|p| p.range.len()).sum())?;
+        let count = actor.pieces.iter().map(|p| p.range.len()).sum();
+        let (mut data, mut finish) = (Vec::new(), Vec::new());
+        data.try_reserve_exact(count)?;
+        finish.try_reserve_exact(count)?;
         let mut cloth = cloth::Simulation::new(actor.walk.clone(), actor.rotation);
         let mut attachments = Vec::new();
         for piece in &actor.pieces {
@@ -114,7 +125,7 @@ impl Skinner {
                 contact: u32::from(s.actors.len() == 2),
                 bind: data.len() as u32,
                 vertex: first - prefix,
-                previous: first - history.previous_base,
+                position: first,
                 count: piece.range.len() as u32,
             });
             for (i, v) in s.vertices[first as usize..piece.range.end as usize]
@@ -149,6 +160,7 @@ impl Skinner {
                     joint,
                     weight,
                 });
+                finish.push([v.position.w, v.normal.w]);
             }
         }
         if attachments.is_empty() {
@@ -158,6 +170,7 @@ impl Skinner {
         let bytes = cloth.len().max(1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         let binding = stage.upload(&data, Usage::empty())?;
+        let finish = stage.upload(&finish, Usage::empty())?;
         let palette = Buffer::new(g, (32 * JOINTS) as u64, Usage::STORAGE_BUFFER, true)?;
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
         let group = |parts: &[Dispatch]| {
@@ -165,25 +178,25 @@ impl Skinner {
                 return Ok(None);
             };
             let (live, lead) = vertices.run::<Vertex>(a.vertex..b.vertex + b.count);
-            let past = a.previous..b.previous + b.count;
-            let (old, lag) = history.previous.run::<Vec4>(past);
-            let [binding, palette, mapping, motion] =
-                [&binding, &palette, &mapping, &motion].map(|b| b.desc()[0]);
+            let (places, start) = history.runs(a.position..b.position + b.count);
+            let [binding, palette, mapping, motion, finish] =
+                [&binding, &palette, &mapping, &motion, &finish].map(|b| b.desc()[0]);
             let parts = parts.iter().map(|p| Dispatch {
                 vertex: p.vertex - a.vertex + lead,
-                previous: p.previous - a.previous + lag,
+                position: p.position - a.position + start,
                 ..*p
             });
+            let bound = places.map(|new| [binding, palette, live, new, mapping, motion, finish]);
             anyhow::Ok(Some(Group {
                 parts: parts.collect(),
-                kernel: Kernel::new(g, shader, &[binding, palette, live, old, mapping, motion])?,
+                kernel: Kernel::new(g, shader, bound)?,
             }))
         };
         let (body, garments) = parts.split_at(bare(actor));
         Ok(Self {
             body: group(body)?,
             garments: group(garments)?,
-            _binding: binding,
+            _binding: [binding, finish],
             _mapping: mapping,
             motion,
             cloth: Some((cloth, Vec::new())),
@@ -234,21 +247,21 @@ impl Skinner {
     }
 
     /// Record the vertices of the body.
-    pub fn pose(&self, cmd: vk::CommandBuffer) {
+    pub fn pose(&self, q: &Queue, turn: usize) {
         if let Some(body) = &self.body {
-            body.record(cmd);
+            body.record(q, turn, self.time.is_none());
         }
     }
 
     /// Wait for the clothing and record its vertices. The pose is complete.
-    pub fn clothe(&mut self, cmd: vk::CommandBuffer, frame: &Frame) -> Result<()> {
+    pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame) -> Result<()> {
         if let Some(solved) = self.solving.take() {
             let worn = solved.recv().context("solving the clothing failed")?;
             self.motion.write_prefix(&worn.1)?;
             self.cloth = Some(worn);
         }
         if let Some(garments) = &self.garments {
-            garments.record(cmd);
+            garments.record(q, turn, self.time.is_none());
         }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.

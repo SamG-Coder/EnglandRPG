@@ -87,9 +87,10 @@ def validate_storage(r, expect_fit=False):
     blocks = fixed // 1024
     require(0 <= prefix <= fixed <= vertices and
             geometry["live_vertex_bytes"] == 64 * max(1, vertices - prefix), "invalid vertex split")
-    previous = geometry["previous_position_bytes"]
-    require(0 <= previous <= 16 * (vertices - fixed) and previous % 16 == 0 and
-            bool(previous) == bool(geometry["deforming_blas"]), "invalid previous positions")
+    # Two runs of positions, each rounded up to 256 bytes.
+    positions = geometry["position_bytes"]
+    require(0 <= positions <= 32 * (vertices - fixed + 16) and positions % 512 == 0 and
+            bool(positions) == bool(geometry["deforming_blas"]), "invalid moving positions")
     if cache is None:
         require(prefix == geometry["wind_index_bytes"] == 0, "split geometry without cache")
         if expect_fit:
@@ -156,12 +157,12 @@ def rays(a, b):
 
 def memory(r):
     g, cache = r["as"], r["vertex_cache"]
-    payload = g["live_vertex_bytes"] + g["previous_position_bytes"] + g["wind_index_bytes"]
+    payload = g["live_vertex_bytes"] + g["position_bytes"] + g["wind_index_bytes"]
     return {
         "mesh_stream": r["mesh_stream"], "mesh_cache_mib": r["mesh_cache_mib"],
         "vertex_cache": cache,
         "live_vertex_bytes": g["live_vertex_bytes"],
-        "previous_position_bytes": g["previous_position_bytes"],
+        "position_bytes": g["position_bytes"],
         "wind_index_bytes": g["wind_index_bytes"],
         "resident_vertex_payload_bytes": payload + (cache["device_cache_bytes"] if cache else 0),
         # Buffer totals include host-visible allocations. Heap usage comes

@@ -45,14 +45,20 @@ struct Hinge {
     phase: f32,
     axis: Vec3,
     flex: f32,
+    /// Roughness and specular weight.
+    finish: [f32; 4],
 }
 const WOOD: u32 = 1 << 31;
+const FREE: u32 = 1 << 30;
 
-fn bind(rig: &[Driver]) -> (Vec<Bound>, Vec<Hinge>) {
+fn bind(rig: &[Driver], vertices: &[Vertex]) -> Result<(Vec<Bound>, Vec<Hinge>)> {
     let bits = |v: Vec3| v.to_array().map(f32::to_bits);
-    // Never empty, as a binding needs an entry.
-    let mut hinges = vec![Hinge::zeroed()];
+    let mut hinges = Vec::<Hinge>::new();
+    // Wood that moves with its own place needs only the finish.
+    let mut free = BTreeMap::new();
     let bound = rig.iter().map(|v| {
+        let skin = &vertices[v.vertex as usize];
+        let finish = [skin.position.w, skin.normal.w, 0., 0.];
         let leaf = v.wind >> 24 != 0;
         let hinge = if leaf || bits(v.pivot) != bits(v.rest) {
             let hinge = Hinge {
@@ -60,14 +66,23 @@ fn bind(rig: &[Driver]) -> (Vec<Bound>, Vec<Hinge>) {
                 phase: v.phase,
                 axis: v.hinge,
                 flex: v.flex,
+                finish,
             };
             // The vertices of a shoot follow each other.
-            if bytemuck::bytes_of(&hinge) != bytemuck::bytes_of(&hinges[hinges.len() - 1]) {
+            let last = hinges.last().map(bytemuck::bytes_of);
+            if last != Some(bytemuck::bytes_of(&hinge)) {
                 hinges.push(hinge);
             }
             (hinges.len() - 1) as u32 | if leaf { 0 } else { WOOD }
         } else {
-            u32::MAX
+            let place = free.entry(finish.map(f32::to_bits)).or_insert_with(|| {
+                hinges.push(Hinge {
+                    finish,
+                    ..Hinge::zeroed()
+                });
+                (hinges.len() - 1) as u32
+            });
+            *place | WOOD | FREE
         };
         Bound {
             rest: v.rest,
@@ -76,7 +91,9 @@ fn bind(rig: &[Driver]) -> (Vec<Bound>, Vec<Hinge>) {
             hinge,
         }
     });
-    (bound.collect(), hinges)
+    let bound = bound.collect();
+    ensure!(hinges.len() <= FREE as usize, "too many shoots");
+    Ok((bound, hinges))
 }
 
 #[repr(C)]
@@ -86,11 +103,11 @@ struct Pose {
     previous: f32,
     height: f32,
     count: u32,
-    flags: u32,
+    seek: u32,
     trunk_share: f32,
     crown_wave: [f32; 2],
     stream_prefix: u32,
-    previous_base: u32,
+    position_base: u32,
 }
 const _: () = assert!(size_of::<Pose>() == 40);
 
@@ -367,7 +384,14 @@ fn motion_history_uses_identical_offsets_with_or_without_streaming() -> Result<(
 fn trees_that_set_out_early_stand_where_the_frame_needs_them() {
     // Drawn without a head start, every frame poses its trees.
     let mut trees = Stand::default();
+    let leave = |trees: &mut Stand, clock: f32| {
+        trees.turn_over();
+        trees.set_out(clock);
+    };
     let draw = |trees: &mut Stand, clock: [f32; 2]| {
+        if !trees.early && trees.plan(clock) != Sway::Still {
+            trees.turn_over();
+        }
         let plan = trees.plan(clock);
         trees.show(plan, clock[0]);
         (plan, trees.at)
@@ -375,33 +399,46 @@ fn trees_that_set_out_early_stand_where_the_frame_needs_them() {
     assert_eq!(draw(&mut trees, [0., 0.]).0, Sway::Still);
     assert_eq!(draw(&mut trees, [1., 0.]).0, Sway::Pose([1., 0.]));
     // A good guess of the next clock is kept, together with its past.
-    trees.set_out(1.016);
+    leave(&mut trees, 1.016);
     assert_eq!(draw(&mut trees, [1.017, 1.]), (Sway::Arrived, [1.016, 1.]));
-    trees.set_out(1.033);
+    leave(&mut trees, 1.033);
     assert_eq!(
         draw(&mut trees, [1.033, 1.017]),
         (Sway::Arrived, [1.033, 1.016])
     );
     // After a hitch they are posed again, still with the past as shown.
-    trees.set_out(1.05);
+    leave(&mut trees, 1.05);
     let late = [1.1, 1.033];
     assert_eq!(draw(&mut trees, late), (Sway::Pose(late), late));
     // A pause sends them back to where they stood, and then holds them.
-    trees.set_out(1.116);
+    leave(&mut trees, 1.116);
     assert_eq!(
         draw(&mut trees, [1.114, 1.1]),
         (Sway::Arrived, [1.116, 1.1])
     );
-    trees.set_out(1.13);
+    leave(&mut trees, 1.13);
     assert_eq!(draw(&mut trees, [1.114, 1.114]).1, [1.116; 2]);
     assert_eq!(draw(&mut trees, [1.114, 1.114]).0, Sway::Still);
     // A seek names a past that was never shown.
     assert_eq!(draw(&mut trees, [7., 6.9]).0, Sway::Pose([7., 6.9]));
+    // A clock can also step back and forth between two times.
+    for clock in [[6.9, 7.], [7., 6.9], [6.9, 7.]] {
+        assert_eq!(draw(&mut trees, clock), (Sway::Pose(clock), clock));
+        assert_eq!(trees.live, clock[0]);
+    }
 }
 
+/// Local positions of everything that deforms, for this frame and for the last
+/// one. The two runs take turns, so no pose has to save what it replaces.
+/// Whatever holds still has the same positions in both.
 pub(super) struct History {
-    pub previous: Buffer,
-    pub previous_base: u32,
+    pub positions: Buffer,
+    /// Global ID of the vertex at the start of either run.
+    pub base: u32,
+    /// Entries from the first run to the second.
+    span: u32,
+    /// The run that belongs to the current frame.
+    pub turn: usize,
 }
 
 impl History {
@@ -427,15 +464,43 @@ impl History {
             ids.start >= prefix && ids.end as usize <= s.vertices.len(),
             "invalid deformation history range"
         );
+        // Both runs start where any card can start a binding.
+        let span = ids.len().next_multiple_of(256 / size_of::<Vec4>());
+        let bytes = (2 * span * size_of::<Vec4>()) as u64;
         Ok(Some(Self {
-            previous: Buffer::new(
-                g,
-                ids.len() as u64 * 16,
-                Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
-                false,
-            )?,
-            previous_base: ids.start,
+            positions: Buffer::new(g, bytes, Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC, false)?,
+            base: ids.start,
+            span: span as u32,
+            turn: 0,
         }))
+    }
+
+    /// Where these vertices lie in the run of either turn, and the place of
+    /// the first one within that binding.
+    pub fn runs(&self, ids: std::ops::Range<u32>) -> ([vk::DescriptorBufferInfo; 2], u32) {
+        let place = |turn: u32| {
+            let shift = turn * self.span;
+            let [start, end] = [ids.start, ids.end].map(|id| id - self.base + shift);
+            self.positions.run::<Vec4>(start..end)
+        };
+        let [(first, lead), (second, _)] = [0, 1].map(place);
+        ([first, second], lead)
+    }
+
+    /// Where the positions of the last frame lie.
+    #[cfg(test)]
+    pub fn past(&self) -> vk::BufferCopy {
+        let bytes = u64::from(self.span) * size_of::<Vec4>() as u64;
+        vk::BufferCopy::default()
+            .src_offset((self.turn as u64 ^ 1) * bytes)
+            .size(bytes)
+    }
+
+    /// Subtract this from a global vertex ID for its entry in the last frame.
+    /// The difference may wrap.
+    pub fn previous_base(&self) -> u32 {
+        let past = self.turn as u32 ^ 1;
+        self.base.wrapping_sub(past * self.span)
     }
 }
 
@@ -446,8 +511,10 @@ const SLACK: f32 = 0.004;
 /// Where the trees stand in time.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Stand {
-    /// Times of the live positions and of the previous ones.
+    /// Times of the positions in the run of this frame and in the other run.
     at: [f32; 2],
+    /// Time of the vertices and their structures.
+    live: f32,
     /// Clock of the last frame, and the time its trees stood at.
     seen: [f32; 2],
     /// Set out for a frame that has not come yet.
@@ -475,7 +542,9 @@ impl Stand {
         } else {
             place(now)
         };
-        if [live, past] != self.at {
+        // A clock that returns to the frame before last finds both runs right,
+        // but the vertices still stand where that last frame had them.
+        if [live, past] != self.at || live != self.live {
             Sway::Pose([live, past])
         } else if self.early {
             Sway::Arrived
@@ -484,14 +553,23 @@ impl Stand {
         }
     }
 
+    fn turn_over(&mut self) {
+        self.at.swap(0, 1);
+    }
+
+    fn stand(&mut self, times: [f32; 2]) {
+        self.at = times;
+        self.live = times[0];
+    }
+
     fn set_out(&mut self, clock: f32) {
-        self.at = [clock, self.at[0]];
+        self.stand([clock, self.at[1]]);
         self.early = true;
     }
 
     fn show(&mut self, plan: Sway, clock: f32) {
         if let Sway::Pose(times) = plan {
-            self.at = times;
+            self.stand(times);
         }
         self.seen = [clock, self.at[0]];
         self.early = false;
@@ -501,7 +579,7 @@ impl Stand {
 pub(super) struct Deformer {
     kernel: Kernel<Pose>,
     _rig: [Buffer; 2],
-    previous_base: u32,
+    position_base: u32,
     stream_prefix: u32,
     count: u32,
     height: f32,
@@ -540,7 +618,7 @@ impl Deformer {
             .fold(0f32, f32::max)
             .sqrt();
         let trunk_share = (height / height.max(radius)).min(0.8);
-        let (bound, hinges) = bind(&data);
+        let (bound, hinges) = bind(&data, &s.vertices)?;
         let rig = [
             stage.upload(&bound, Usage::empty())?,
             stage.upload(&hinges, Usage::empty())?,
@@ -550,12 +628,13 @@ impl Deformer {
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
         // Bodies follow in the same two buffers and move at the same time.
         let (live, _) = vertices.run::<Vertex>(0..end - stream_prefix);
-        let (old, _) = history.previous.run::<Vec4>(0..end - history.previous_base);
+        let ([a, b], _) = history.runs(history.base..end);
         let [bound, hinges] = rig.each_ref().map(|b| b.desc()[0]);
+        let rigged = |new, old| [bound, live, new, old, hinges];
         let out = Self {
-            kernel: Kernel::new(g, shader, &[bound, live, old, hinges])?,
+            kernel: Kernel::new(g, shader, [rigged(a, b), rigged(b, a)])?,
             _rig: rig,
-            previous_base: history.previous_base,
+            position_base: history.base,
             stream_prefix,
             count,
             height,
@@ -566,8 +645,13 @@ impl Deformer {
     }
 
     pub fn initial(&self, cmd: vk::CommandBuffer) {
-        // Fill every referenced position from the staged bind pose.
-        self.dispatch(cmd, [0.; 2]);
+        // Fill every referenced position in both runs with the bind pose.
+        self.dispatch(cmd, 0, [0.; 2], true);
+    }
+
+    /// The positions of the current frame become those of the last one.
+    pub fn turn_over(&mut self) {
+        self.stand.turn_over();
     }
 
     /// What a frame at this clock needs, given the clock of the last one.
@@ -575,14 +659,15 @@ impl Deformer {
         self.stand.plan(clock)
     }
 
-    /// Follow the plan of a frame. Returns whether the live trees moved.
-    pub fn advance(&mut self, cmd: vk::CommandBuffer, plan: Sway, clock: f32) -> bool {
-        let old = self.stand.at[0];
+    /// Follow the plan of a frame in the run of its turn. Returns whether the
+    /// live trees moved.
+    pub fn advance(&mut self, cmd: vk::CommandBuffer, turn: usize, plan: Sway, clock: f32) -> bool {
+        let old = self.stand.live;
         if let Sway::Pose(times) = plan {
-            self.dispatch(cmd, times);
+            self.dispatch(cmd, turn, times, times[1] != self.stand.at[1]);
         }
         self.stand.show(plan, clock);
-        self.stand.at[0] != old
+        self.stand.live != old
     }
 
     /// The trees are under way for a frame that has not come yet.
@@ -591,24 +676,24 @@ impl Deformer {
     }
 
     /// Set out for the clock the next frame will most likely read.
-    pub fn set_out(&mut self, cmd: vk::CommandBuffer, clock: f32) {
-        self.dispatch(cmd, [clock, self.stand.at[0]]);
+    pub fn set_out(&mut self, cmd: vk::CommandBuffer, turn: usize, clock: f32) {
+        self.dispatch(cmd, turn, [clock, self.stand.at[1]], false);
         self.stand.set_out(clock);
     }
 
     /// The live trees already stand there.
     pub fn stands_at(&self, clock: f32) -> bool {
-        self.stand.at[0] == clock
+        self.stand.live == clock
     }
 
-    fn dispatch(&self, cmd: vk::CommandBuffer, times: [f32; 2]) {
+    /// The other run already holds the past, except after a seek.
+    fn dispatch(&self, cmd: vk::CommandBuffer, turn: usize, times: [f32; 2], seek: bool) {
         let pose = Pose {
             time: times[0],
             previous: times[1],
             height: self.height,
             count: self.count,
-            flags: u32::from(times[0] != self.stand.at[0])
-                | (u32::from(times[1] == self.stand.at[0]) << 1),
+            seek: u32::from(seek),
             trunk_share: self.trunk_share,
             // Wind at the crown centre, shared by all trunk cross sections.
             crown_wave: times.map(|t| {
@@ -616,8 +701,9 @@ impl Deformer {
                     + 0.31 * (2.45 * t + 0.91 * self.height).sin()
             }),
             stream_prefix: self.stream_prefix,
-            previous_base: self.previous_base,
+            position_base: self.position_base,
         };
-        self.kernel.dispatch(cmd, &pose, self.count.div_ceil(128));
+        self.kernel
+            .dispatch(cmd, turn, &pose, self.count.div_ceil(128));
     }
 }

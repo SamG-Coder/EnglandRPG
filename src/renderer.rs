@@ -487,7 +487,7 @@ impl Programs {
                     &film.rays,
                     &film.encoded,
                     transforms,
-                    world.previous_positions(),
+                    world.positions(),
                     &film.hits,
                     &film.glossy,
                     &film.histories[1 - slot],
@@ -1065,6 +1065,8 @@ impl Renderer {
         } else {
             Default::default()
         };
+        // Settle where the last positions are before the frame names it.
+        let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
         let mut frame = Frame {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
@@ -1187,10 +1189,7 @@ impl Renderer {
         clock::lap("frame data");
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving
-            || wind_dirty
-            || self.world.trees_early()
-            || self.world.actor_dirty(&self.pose.actors);
+        let update = moving || wind_dirty || reposed;
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {

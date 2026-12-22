@@ -90,7 +90,7 @@ fn posed_surface_history() -> Result<()> {
                 .size(n * stride)
         };
         current.push(copy(prefix, size_of::<Vertex>() as u64));
-        previous.push(copy(world.previous_base(), 16));
+        previous.push(copy(world.history.as_ref().unwrap().base, 16));
         rest.extend_from_slice(&scene.vertices[first as usize..piece.range.end as usize]);
         let f = triangles.len() / 3;
         triangles.extend(
@@ -105,13 +105,14 @@ fn posed_surface_history() -> Result<()> {
     }
     assert_eq!(count as usize, rest.len());
     let xyz = |v: &[Vertex]| v.iter().map(|u| u.position.truncate()).collect::<Vec<_>>();
-    let mut last = xyz(&rest);
+    // The first pose has no past. Its own positions stand in for one.
+    let mut last = None;
     let mut files = if let Some(dir) = dump {
         std::fs::create_dir(&dir)?;
         let write = |name: &str, bytes: &[u8]| File::create_new(dir.join(name))?.write_all(bytes);
         write("index.json", &serde_json::to_vec_pretty(&pieces)?)?;
         write("triangles.bin", bytemuck::cast_slice(&triangles))?;
-        write("rest.bin", bytemuck::cast_slice(&last))?;
+        write("rest.bin", bytemuck::cast_slice(&xyz(&rest)))?;
         Some(std::io::BufWriter::new(File::create_new(
             dir.join("posed.bin"),
         )?))
@@ -152,11 +153,15 @@ fn posed_surface_history() -> Result<()> {
             Access::SHADER_WRITE | Access::TRANSFER_WRITE,
             Access::TRANSFER_READ,
         );
+        let past = world.history.as_ref().unwrap().past().src_offset;
+        let previous: Vec<_> = (previous.iter())
+            .map(|run: &vk::BufferCopy| run.src_offset(run.src_offset + past))
+            .collect();
         unsafe {
             g.dev
                 .cmd_copy_buffer(cmd, world.vertices.raw, pose_data.raw, &current);
             g.dev
-                .cmd_copy_buffer(cmd, world.previous_positions().raw, history.raw, &previous);
+                .cmd_copy_buffer(cmd, world.positions().raw, history.raw, &previous);
         }
         queue.barrier(
             Stage::TRANSFER,
@@ -168,7 +173,9 @@ fn posed_surface_history() -> Result<()> {
         queue.finish(None)?;
         let v = pose_data.read::<Vertex>()?;
         let old = history.read::<Vec4>()?;
-        for (index, ((a, b), (p, q))) in rest.iter().zip(&v).zip(last.iter().zip(old)).enumerate() {
+        let now = xyz(&v);
+        let past = last.as_ref().unwrap_or(&now);
+        for (index, ((a, b), (p, q))) in rest.iter().zip(&v).zip(past.iter().zip(old)).enumerate() {
             assert!(
                 b.position.is_finite()
                     && b.normal.is_finite()
@@ -183,20 +190,20 @@ fn posed_surface_history() -> Result<()> {
                 "history mismatch at frame {i}, vertex {index}"
             );
         }
-        last = xyz(&v);
         if i == end {
             if let Some(prior) = &held {
-                assert_eq!(prior, &last);
+                assert_eq!(prior, &now);
             } else {
-                held = Some(last.clone());
+                held = Some(now.clone());
             }
         }
         if (i % 10 == 0 || (route.is_some() && matches!(i, 204..=209 | 217 | 228 | 235 | 321)))
             && held.is_none()
             && let Some(file) = &mut files
         {
-            file.write_all(bytemuck::cast_slice::<Vec3, u8>(&last))?;
+            file.write_all(bytemuck::cast_slice::<Vec3, u8>(&now))?;
         }
+        last = Some(now);
     }
     if let Some(mut f) = files {
         f.flush()?;
@@ -214,7 +221,7 @@ impl super::Skinner {
         let groups = [&self.body, &self.garments].into_iter().flatten();
         for (kernel, part) in groups.flat_map(|g| g.parts.iter().map(|p| (&g.kernel, p))) {
             let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
-                kernel.dispatch(cmd, part, part.count.div_ceil(128));
+                kernel.dispatch(cmd, 0, part, part.count.div_ceil(128));
             })?;
             let cpu = if part.cloth == u32::MAX {
                 None

@@ -475,18 +475,48 @@ impl World {
         self.top.raw
     }
 
-    /// Global vertex corresponding to previous_positions()[0]. The live
-    /// vertex buffer can start earlier, even when streaming is disabled.
+    /// Subtract this from a global vertex ID for its place in positions().
+    /// The difference wraps. It changes whenever `turn_over` has work to do,
+    /// so read it after that.
     pub fn previous_base(&self) -> u32 {
-        self.history.as_ref().map_or(0, |d| d.previous_base)
-    }
-
-    /// Previous local positions by global ID minus previous_base, for foliage and skinned surfaces.
-    /// A non-deforming scene binds the vertex buffer as an unused valid slot.
-    pub fn previous_positions(&self) -> &Buffer {
         self.history
             .as_ref()
-            .map_or(&self.vertices, |d| &d.previous)
+            .map_or(0, deform::History::previous_base)
+    }
+
+    /// Local positions of foliage and skinned surfaces in this frame and in
+    /// the last one. A non-deforming scene binds the vertex buffer as an
+    /// unused valid slot.
+    pub fn positions(&self) -> &Buffer {
+        self.history
+            .as_ref()
+            .map_or(&self.vertices, |d| &d.positions)
+    }
+
+    /// Before each frame. What stands in the scene becomes its past, if any
+    /// of it is about to move or to come to rest. Trees that set out early
+    /// have seen to that already.
+    pub fn turn_over(&mut self, frame: &crate::motion::Pose, previous_wind: f32) -> bool {
+        let clock = [frame.wind, previous_wind];
+        let trees = (self.deform.as_ref()).is_some_and(|d| d.plan(clock) != Sway::Still);
+        let work = trees || self.actor_dirty(&frame.actors);
+        if work && !self.trees_early() {
+            self.swap_positions();
+        }
+        work
+    }
+
+    fn swap_positions(&mut self) {
+        if let Some(h) = &mut self.history {
+            h.turn ^= 1;
+        }
+        if let Some(d) = &mut self.deform {
+            d.turn_over();
+        }
+    }
+
+    fn turn(&self) -> usize {
+        self.history.as_ref().map_or(0, |h| h.turn)
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
@@ -751,8 +781,8 @@ impl World {
             "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
             "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
-            "previous_base":history.as_ref().map_or(0, |d| d.previous_base),
-            "previous_position_bytes":history.as_ref().map_or(0, |d| d.previous.size),
+            "previous_base":history.as_ref().map_or(0, |d| d.base),
+            "position_bytes":history.as_ref().map_or(0, |d| d.positions.size),
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
         Ok(Self {
@@ -810,6 +840,7 @@ impl World {
         previous_wind: f32,
         rebuild: bool,
     ) -> Result<()> {
+        self.turn_over(frame, previous_wind);
         if let Some(rest) = self.begin_update(q, frame, previous_wind, rebuild)? {
             Self::settle(q);
             self.refit_first(q, &rest);
@@ -890,13 +921,14 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
+        let turn = self.turn();
         let deform = self.deform.as_mut();
-        let wind = deform.is_some_and(|d| d.advance(q.cmd, trees, times[0]));
+        let wind = deform.is_some_and(|d| d.advance(q.cmd, turn, trees, times[0]));
         q.probe("tree sway");
         self.start_clothing(frame)?;
         for (s, f) in self.skin.iter().zip(&frame.actors) {
             if s.dirty(f) {
-                s.pose(q.cmd);
+                s.pose(q, turn);
             }
         }
         q.probe("skinning");
@@ -915,9 +947,13 @@ impl World {
     /// anything else. A frame that reads another clock poses them again.
     pub fn head_start(&mut self, q: &mut Queue, clock: f32, rebuild: bool) -> Result<()> {
         let mode = if rebuild { Mode::BUILD } else { Mode::UPDATE };
-        let trees = (self.deform.as_mut()).filter(|d| !d.early() && !d.stands_at(clock));
-        let Some(trees) = trees else { return Ok(()) };
+        let ready = (self.deform.as_ref()).is_some_and(|d| !d.early() && !d.stands_at(clock));
+        if !ready {
+            return Ok(());
+        }
         q.begin_early()?;
+        self.swap_positions();
+        let turn = self.turn();
         // The frame before it has read these vertices and structures.
         q.barrier(
             BUILD | COMPUTE,
@@ -925,7 +961,8 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        trees.set_out(q.cmd, clock);
+        let trees = self.deform.as_mut().expect("checked above");
+        trees.set_out(q.cmd, turn, clock);
         q.probe("tree sway");
         Self::settle(q);
         self.refit(q, mode, |w, i| w.kinds[i] == Kind::Foliage);
@@ -977,9 +1014,10 @@ impl World {
             // Trees, bodies and garments are ranges of one vertex buffer,
             // which the first structures read.
             q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
+            let turn = self.turn();
             for (s, f) in self.skin.iter_mut().zip(&frame.actors) {
                 if s.dirty(f) {
-                    s.clothe(q.cmd, f)?;
+                    s.clothe(q, turn, f)?;
                 }
             }
             clock::lap("cloth");
