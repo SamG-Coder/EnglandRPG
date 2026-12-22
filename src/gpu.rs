@@ -24,6 +24,8 @@ use winit::{
     window::Window,
 };
 
+pub(crate) mod swept;
+
 static ERRORS: AtomicUsize = AtomicUsize::new(0);
 
 /// Constant 0 selects a pass profile when present. Constant 1 subtracts the
@@ -246,6 +248,8 @@ pub struct Gpu {
     pub accel: accel::Device,
     pub opacity: Option<OpacitySupport>,
     pub rays: Option<RaySupport>,
+    /// Whether rays can meet a hair as a chain of swept spheres.
+    pub swept: bool,
     pub queue: vk::Queue,
     family: u32,
     pub graphics_queue: bool,
@@ -478,6 +482,21 @@ impl Gpu {
             if can_regroup {
                 required.extend(regroup);
             }
+            // The extension builds on ray tracing pipelines.
+            let mut hairs = swept::Features::new(false);
+            if can_regroup {
+                let available = inst.enumerate_device_extension_properties(physical)?;
+                if (available.iter()).any(|x| x.extension_name_as_c_str() == Ok(swept::NAME)) {
+                    inst.get_physical_device_features2(
+                        physical,
+                        &mut vk::PhysicalDeviceFeatures2::default().push_next(&mut hairs),
+                    );
+                }
+            }
+            let can_sweep = hairs.linear != 0;
+            if can_sweep {
+                required.push(swept::NAME);
+            }
             #[cfg(ngx)]
             let ngx_names = crate::dlss::extensions(false);
             #[cfg(streamline)]
@@ -595,6 +614,10 @@ impl Gpu {
                     .push_next(&mut enable_launch)
                     .push_next(&mut enable_reorder);
             }
+            let mut enable_hairs = swept::Features::new(true);
+            if can_sweep {
+                create = create.push_next(&mut enable_hairs);
+            }
             let dev = inst.create_device(physical, &create, None)?;
             #[cfg(streamline)]
             if let Some(sl) = &mut instance.streamline {
@@ -637,6 +660,7 @@ impl Gpu {
                 accel,
                 opacity,
                 rays,
+                swept: can_sweep,
                 queue,
                 family,
                 graphics_queue,
