@@ -17,6 +17,11 @@ faster version in after some twenty seconds. It also rounds differently, so
 the noise changes with it. Every build therefore draws each case once before
 anything counts. --prime N sets how often, and 0 skips it.
 
+Other programs may use the card as well, and a steady looking median does not
+prove that they did not. The table says how much of the card they took during
+the plain runs. --quiet SECONDS waits for a quiet card before each run that
+counts and repeats a disturbed one, but gives up once it has lost that long.
+
 --pictures N gives no speed figures. It takes a digest of every picture and
 saves each Nth one, then compares every run with the first run of the first
 build. Name one build with --runs 2 to see how far it repeats itself. The
@@ -29,7 +34,10 @@ import math
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
+
+import card_load
 
 HOLDING = Path("out/holding")
 PEOPLE = Path("out/people")
@@ -45,6 +53,9 @@ CASES = {
 }
 WARM, ROUND = 60, 360
 BUDGET = 1000 / 60
+# Per cent of the card that other programs may use in a run that counts. The
+# desktop itself takes two or three.
+QUIET = 6
 
 
 def command(executable, case, target, args, extra):
@@ -93,13 +104,15 @@ class Run:
 class Set:
     """Every run of one build in one case."""
 
-    def __init__(self, folder, case):
+    def __init__(self, folder, case, others):
         runs = [Run(p) for p in sorted(folder.glob(f"{case}-*.json"))]
         self.plain = [r for r in runs if not r.passes]
         self.split = next((r for r in runs if r.passes), None)
         self.pictures = {r.report["picture"] for r in runs}
         if not self.plain:
             raise ValueError(f"no plain {case} run in {folder}")
+        loads = [v["mean"] for n, v in others.items() if v and re.fullmatch(rf"{case}-\d+", n)]
+        self.others = max(loads, default=None)
 
     def pool(self, name):
         return [v for r in self.plain for v in getattr(r, name)]
@@ -169,7 +182,8 @@ def table(folder):
     if note.get("pictures") is not None:
         return pictures(folder, note)
     builds = note["builds"]
-    sets = {(c, b): Set(folder / b, c) for c in note["cases"] for b in builds}
+    others = note.get("others", {})
+    sets = {(c, b): Set(folder / b, c, others.get(b, {})) for c in note["cases"] for b in builds}
     out = [f"{note['output'][0]} x {note['output'][1]}, DLSS Quality, Preset M, Neural Rendering "
            f"{'on at 50%' if note['neural'] else 'off'}. Milliseconds, {note['runs']} runs of "
            f"{ROUND * note['rounds']} frames per row."]  # fmt: skip
@@ -180,14 +194,17 @@ def table(folder):
         p95 = rank(frame, 95)
         rows.append([CASES[case], build, *(f"{rank(frame, p):.2f}" for p in (50, 95, 99)),
                      f"{min(each):.2f} to {max(each):.2f}", f"{rank(s.steady('frame'), 95):.2f}",
-                     f"{s.disturbed():.1%}", f"{1000 / p95:.0f}",
+                     f"{s.disturbed():.1%}", "-" if s.others is None else f"{s.others:.0f}%",
+                     f"{1000 / p95:.0f}",
                      f"{rank(gpu, 50):.2f}", f"{rank(gpu, 95):.2f}",
                      f"{rank(host, 50):.2f}", f"{rank(host, 95):.2f}", f"{mean(s.pool('late')):.2f}",
                      f"{max(r.card for r in s.plain) / 2**30:.2f}",
                      "yes" if p95 <= BUDGET else "no"])  # fmt: skip
     out.append(grid(["Case", "Build", "Frame p50", "p95", "p99", "p95 by run", "Steady p95",
-                     "Disturbed", "Frames/s at p95", "GPU p50", "GPU p95", "CPU p50", "CPU p95",
-                     "Late wake", "Card GiB", "60 at p95"], rows))  # fmt: skip
+                     "Disturbed", "Others on card", "Frames/s at p95", "GPU p50", "GPU p95",
+                     "CPU p50", "CPU p95", "Late wake", "Card GiB", "60 at p95"], rows))  # fmt: skip
+    if any((s.others or 0) > QUIET for s in sets.values()):
+        out.append("Other programs used the card during these runs. Repeat them when it is quiet.")
     for title, pick in (("GPU pass, mean", lambda s: s.split and s.split.passes),
                         ("CPU section, mean", lambda s: s.plain[0].cpu)):  # fmt: skip
         names = {}
@@ -217,6 +234,28 @@ def table(folder):
     return "\n\n".join(out)
 
 
+def run(line, args, log):
+    """One run of the engine and what other programs did to the card meanwhile."""
+    watch = card_load.watch(line[len(shlex.split(args.front))])
+    try:
+        # Relative scene and fixture paths resolve from the prepared checkout.
+        with log.open("w") as out:
+            subprocess.run(line, cwd=args.project, check=True, stdout=out, stderr=subprocess.STDOUT)
+    finally:
+        load = watch and watch.close()
+    return load
+
+
+def wait_for_quiet(patience):
+    """Returns the time it took, which can be more than there was."""
+    begin = time.monotonic()
+    while time.monotonic() - begin < patience and (watch := card_load.watch()):
+        time.sleep(2.5)
+        if watch.close()["mean"] <= QUIET:
+            break
+    return time.monotonic() - begin
+
+
 def measure(args):
     folder = args.folder.resolve()
     if folder.exists():
@@ -231,8 +270,8 @@ def measure(args):
     note = dict(builds=list(builds), cases=args.cases, runs=args.runs, rounds=args.rounds,
                 neural=args.neural, output=[args.width, args.height],
                 pictures=args.pictures, prime=args.prime)  # fmt: skip
-    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n")
-    front = shlex.split(args.front)
+    note["others"] = {b: {} for b in builds}
+    front, patience = shlex.split(args.front), args.quiet
     for case in args.cases:
         # Set and pictures() read names that begin with the case.
         names = [f"prime-{case}-{i + 1}" for i in range(args.prime)]
@@ -244,12 +283,22 @@ def measure(args):
                 extra = ["--pictures", args.pictures]
             for build, executable in builds.items():
                 target = folder / build / f"{name}.json"
-                line = command(executable, case, target, args, extra)
-                with (folder / build / f"{name}.log").open("w") as log:
-                    # Relative scene and fixture paths resolve from the prepared checkout.
-                    subprocess.run([*front, *line], cwd=args.project, check=True,
-                                   stdout=log, stderr=subprocess.STDOUT)  # fmt: skip
-                print(build, name, flush=True)
+                line = [*front, *command(executable, case, target, args, extra)]
+                counts = args.pictures is None and not name.startswith("prime")
+                while True:
+                    if counts:
+                        patience -= wait_for_quiet(patience)
+                    for old in (target, target.with_suffix(".png")):
+                        old.unlink(missing_ok=True)
+                    begin = time.monotonic()
+                    load = run(line, args, target.with_suffix(".log"))
+                    note["others"][build][name] = load
+                    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n")
+                    busy = load["mean"] if load else 0
+                    print(build, name, f"others {busy:.0f}%" if load else "", flush=True)
+                    if not counts or busy <= QUIET or patience <= 0:
+                        break
+                    patience -= time.monotonic() - begin
 
 
 def main():
@@ -266,6 +315,8 @@ def main():
     p.add_argument("--no-split", dest="split", action="store_false", help="skip the run by pass")
     p.add_argument("--quick", action="store_true", help="one round, one run and the split")
     p.add_argument("--neural", action="store_true", help="add Neural Rendering at 50%%")
+    p.add_argument("--quiet", type=float, default=0, metavar="SECONDS",
+                   help="time that may be lost in all to other programs on the card")  # fmt: skip
     p.add_argument("--front", default="", help="command put before every run, such as a shared lock")
     p.add_argument("--resident", type=Path, default=PEOPLE / "duel-player/resident.json")
     p.add_argument("--opponent", type=Path, default=PEOPLE / "second/resident.json")
