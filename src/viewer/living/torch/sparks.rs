@@ -19,9 +19,9 @@ const APART: f32 = 0.45;
 const SWIRL: f32 = 0.022;
 /// The most that are in the air at once.
 const MOST: usize = 24;
-/// One that comes so near to the middle of his head goes out, in metres. His
-/// hair ends 18 centimetres from there.
-const FACE: f32 = 0.5;
+/// One that comes so near to his throat goes out, in metres. That is a foot
+/// from his hair and from his shoulders.
+const FACE: f32 = 0.62;
 
 #[derive(Clone, Copy, Debug)]
 struct Crumb {
@@ -79,14 +79,14 @@ impl Sparks {
     }
 
     /// Sparks leave a flame that burns this well, whose root went from one
-    /// place to another in this picture. The head of whoever carries it is
+    /// place to another in this picture. The throat of whoever carries it is
     /// there.
-    pub fn go(&mut self, way: [Vec3; 2], head: Option<Vec3>, burns: f32, dt: f32) {
+    pub fn go(&mut self, way: [Vec3; 2], throat: Option<Vec3>, burns: f32, dt: f32) {
         for crumb in &mut self.all {
             crumb.age += dt;
         }
         self.leave(way, burns, dt);
-        let near = |at: Vec3| head.is_some_and(|head| head.distance(at) < FACE);
+        let near = |at: Vec3| throat.is_some_and(|throat| throat.distance(at) < FACE);
         self.all
             .retain(|crumb| crumb.age < crumb.life && !near(crumb.at(crumb.age)));
     }
@@ -126,10 +126,7 @@ impl Sparks {
         self.all.iter().map(move |crumb| {
             let left = 1. - crumb.age / crumb.life;
             Spark {
-                ends: [
-                    crumb.at((crumb.age - look).max(0.)),
-                    crumb.at(crumb.age),
-                ],
+                ends: [crumb.at((crumb.age - look).max(0.)), crumb.at(crumb.age)],
                 heat: left.sqrt(),
             }
         })
@@ -177,11 +174,11 @@ mod tests {
     #[test]
     fn none_comes_near_his_face() {
         let mut it = Sparks::default();
-        let head = Vec3::new(0., 0., 1.7);
+        let throat = Vec3::new(0., 0., 1.5);
         for _ in 0..300 {
             it.burst(Vec3::new(0.1, -0.5, 0.1), 3);
-            it.go([Vec3::ZERO; 2], Some(head), 0., 1. / 60.);
-            assert!(it.seen(0.).all(|s| s.ends[1].distance(head) >= FACE));
+            it.go([Vec3::ZERO; 2], Some(throat), 0., 1. / 60.);
+            assert!(it.seen(0.).all(|s| s.ends[1].distance(throat) >= FACE));
         }
         assert!(it.seen(0.).count() > 3);
     }

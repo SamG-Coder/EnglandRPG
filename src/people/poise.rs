@@ -37,10 +37,7 @@ pub(super) struct Spring<const N: usize> {
 
 impl<const N: usize> Spring<N> {
     pub fn still(at: [f32; N]) -> Self {
-        Self {
-            at,
-            speed: [0.; N],
-        }
+        Self { at, speed: [0.; N] }
     }
 
     pub fn follow(from: Option<Self>, goal: [f32; N], pace: f32, damping: f32, dt: f32) -> Self {

@@ -168,7 +168,10 @@ impl Kinds {
             }
         }
         let mut leaves = all.values().filter_map(|kind| kind.leaves.as_ref());
-        ensure!(leaves.all(|id| all.contains_key(id)), "nobody knows what is left");
+        ensure!(
+            leaves.all(|id| all.contains_key(id)),
+            "nobody knows what is left"
+        );
         Ok(Self(all))
     }
 

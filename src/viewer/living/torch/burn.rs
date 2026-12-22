@@ -33,8 +33,8 @@ pub(super) struct Moment {
     pub feeds: f32,
     /// How hard it rains on it, up to one for a downpour.
     pub rain: f32,
-    /// The middle of the head of whoever carries it.
-    pub head: Option<Vec3>,
+    /// Between head and shoulders of whoever carries it.
+    pub throat: Option<Vec3>,
 }
 
 #[derive(Default)]
@@ -99,7 +99,7 @@ impl Fire {
             let speed = way[0].distance(way[1]) / dt;
             self.air += (speed - self.air) * (1. - (-dt / 0.06).exp());
         }
-        self.sparks.go(way, now.head, self.burns, dt);
+        self.sparks.go(way, now.throat, self.burns, dt);
         let (line, was) = self.plume.follow(now.root, self.burns, dt);
         let flame = Flame {
             line,
@@ -153,7 +153,7 @@ mod tests {
             lit,
             feeds: 1.,
             rain,
-            head: None,
+            throat: None,
         };
         (0..(seconds * hz).round() as usize)
             .find(|_| fire.go(now, 1. / hz))

@@ -3,7 +3,7 @@
 //! and the display shaders only draw a short line.
 use crate::scene::Camera;
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3, Vec4, Vec4Swizzles};
+use glam::{Vec2, Vec3, Vec4};
 
 /// The most in one picture. See frame.glsl.
 const MOST: usize = 24;
@@ -86,6 +86,7 @@ impl Default for Sparks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Vec4Swizzles;
 
     #[test]
     fn a_spark_is_drawn_where_it_is_and_gives_as_much_light_from_afar() {

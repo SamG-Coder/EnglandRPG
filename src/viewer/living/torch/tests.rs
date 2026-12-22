@@ -7,7 +7,7 @@ use crate::{
     viewer::{input::Input, player::Player},
     weather::Sample,
 };
-use glam::{Quat, Vec2};
+use glam::{Mat4, Quat, Vec2};
 use std::sync::Arc;
 
 struct Alone {
@@ -20,8 +20,9 @@ struct Alone {
     lens: Vec3,
     weather: Sample,
     bout: Option<Bout>,
-    /// How many walk before him.
+    /// How many walk before him, and what he keeps before him.
     others: usize,
+    fronts: Option<Vec3>,
     frame: Option<Frame>,
     hz: f32,
 }
@@ -46,6 +47,7 @@ impl Alone {
             weather: Sample::default(),
             bout: None,
             others: 0,
+            fronts: None,
             frame: None,
             hz,
         };
@@ -84,7 +86,15 @@ impl Alone {
         let keys = if self.living.keeps_him() { &[] } else { keys };
         self.input.hold_for_review(keys);
         let keys = self.input.camera_keys(dt);
-        self.view.eye = (self.player.walk(&keys, &self.floor, self.view, dt)).0;
+        self.view.eye = match self.living.way() {
+            Some(way) => self.player.go(way, &self.floor, self.view.eye, dt),
+            None => {
+                if self.fronts.is_none() {
+                    self.player.relax();
+                }
+                (self.player.walk(&keys, &self.floor, self.view, dt)).0
+            }
+        };
         let motion = self.player.stride(Some(self.view.eye), &self.floor, dt);
         // The others walk before him in a row.
         let own = std::iter::once(motion.frame.clone());
@@ -149,8 +159,7 @@ impl Alone {
         let home = frame.placement(false);
         let place = |k: usize, p: Vec3| home.transform_point3(frame.joints[k].point(p));
         let head = [1.57, 1.655].map(|z| place(joint::HEAD, Vec3::new(0., -0.02, z)));
-        let shoulders =
-            [-1., 1.].map(|s| place(joint::CHEST, Vec3::new(0.204 * s, 0.019, 1.409)));
+        let shoulders = [-1., 1.].map(|s| place(joint::CHEST, Vec3::new(0.204 * s, 0.019, 1.409)));
         let near = |p: Vec3, wide: f32| {
             let along = head[1] - head[0];
             let t = ((p - head[0]).dot(along) / along.length_squared()).clamp(0., 1.);
@@ -217,14 +226,16 @@ fn nor_do_they_when_he_turns_on_the_spot() {
         for way in [1., -1.] {
             for i in 0..(3. * hz) as usize {
                 let turn = way * std::f32::consts::TAU * i as f32 / (3. * hz);
-                it.player.face(Quat::from_rotation_z(turn) * Vec3::NEG_Y);
+                let front = Quat::from_rotation_z(turn) * Vec3::NEG_Y;
+                it.player.face(front);
+                it.fronts = Some(front);
                 it.go_on(&[]);
                 nearest = nearest.min(it.away());
             }
         }
         println!("{hz}: turns slowly: {:.0} cm", 100. * nearest);
         // And as quickly as he can, with a single step each time.
-        it.player.relax();
+        it.fronts = None;
         for key in [S, D, A, W, S, A, S, W] {
             let mut near = [f32::MAX; 2];
             for (keys, seconds) in [(&[key][..], 0.2), (&[], 0.7)] {
@@ -238,6 +249,53 @@ fn nor_do_they_when_he_turns_on_the_spot() {
         }
         assert!(nearest > 0.30, "{hz}: {nearest}");
     }
+}
+
+/// Where he begins, the keys of each leg, and seconds for each.
+type Case = (&'static str, [f32; 2], &'static [&'static [K]], f32);
+
+#[test]
+fn no_wall_comes_into_his_fire() {
+    use K::{KeyS as S, KeyW as W, ShiftLeft as RUN};
+    // Out of the door and in again, then along a wall on his left, and at
+    // last he looks at one from close by.
+    let ways: [Case; 5] = [
+        ("walks through a door", [0., 0.], &[&[W], &[S]], 2.4),
+        (
+            "runs through a door",
+            [0., 0.],
+            &[&[W, RUN], &[S, RUN]],
+            1.6,
+        ),
+        ("walks past a door", [-2.2, -2.7], &[&[K::KeyA]], 2.4),
+        ("walks along a wall", [2.76, 1.2], &[&[W]], 0.9),
+        ("stands before a wall", [0.9, 2.56], &[&[]], 1.5),
+    ];
+    let mut fails = vec![];
+    for hz in [30., 60., 144.] {
+        for (what, [x, y], legs, seconds) in ways {
+            let mut it = Alone::alight(hz);
+            it.living.systems.torch.walls = walls::house(-x, -y);
+            it.wait(1.);
+            let (mut nearest, mut touched) = (f32::MAX, 0);
+            for keys in legs {
+                it.go(keys, seconds, |now| {
+                    let torch = now.torch();
+                    let (_, [at, _]) = torch.men[0].shown().unwrap();
+                    let head = at.transform_point3(Vec3::Z * 0.52);
+                    let flame = torch.flames[0].line.iter().take(5).map(|p| p.truncate());
+                    let mut fire = flame.chain([head]);
+                    touched += usize::from(fire.any(|p| torch.walls.touch(p, 0.02)));
+                    nearest = nearest.min(now.away());
+                });
+            }
+            println!("{hz}: {what}: {nearest:.2} m, {touched} pictures in a wall");
+            if touched > 0 || nearest < 0.30 {
+                fails.push((hz, what));
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{fails:?}");
 }
 
 #[test]
@@ -269,6 +327,60 @@ fn a_torch_that_he_lets_go_in_a_fight_lies_there_and_burns_on() {
 }
 
 #[test]
+fn he_goes_to_a_torch_that_lies_there_and_takes_it_up_burning() {
+    for (k, hz) in [30., 60., 144., 60., 60., 60.].into_iter().enumerate() {
+        let mut it = Alone::alight(hz);
+        // It lies beside him in one direction or another.
+        let turn = Quat::from_rotation_z(k as f32 * 1.1);
+        let flat = Quat::from_rotation_arc(Vec3::Z, turn * Vec3::NEG_Y);
+        let at = it.view.eye.truncate() + (turn * Vec3::new(0.3, -0.5, 0.)).truncate();
+        let lies = Mat4::from_rotation_translation(flat, at.extend(0.02));
+        {
+            let torch = &mut it.living.systems.torch;
+            let (_, fire, copy) = torch.men[0].let_go(torch.next).unwrap();
+            torch.next += 1;
+            torch.fallen.push(Fallen {
+                thing: it.living.parish.man.torch.take().unwrap(),
+                rod: Rod::let_go(lies, lies, 1. / 60.),
+                fire,
+                copy,
+            });
+        }
+        it.view = chase::control(it.view.eye, at.extend(0.) - it.view.eye);
+        it.wait(1.5);
+        assert_eq!(it.living.hint(), "X   Take the torch", "{k}");
+        it.press(K::KeyX);
+        let mut last = it.torch().fallen[0].rod.at().w_axis.truncate();
+        let (mut seconds, mut nearest) = (0., f32::MAX);
+        while it.living.systems.torch.deed.is_some() || it.his().torch.is_none() {
+            it.go_on(&[]);
+            seconds += 1. / hz;
+            assert!(seconds < 6., "{k}: he does not get there");
+            assert_eq!(it.torch().flames.len(), 1, "it burns all the time");
+            nearest = nearest.min(it.away());
+        }
+        assert!(it.torch().fallen.is_empty() && it.his().torch.as_ref().unwrap().lit);
+        // It does not jump into his hand.
+        it.go(&[], 1.5, |now| {
+            let (_, [at, _]) = now.torch().men[0].shown().unwrap();
+            let at = at.w_axis.truncate();
+            assert!(
+                at.distance(last) < 4.5 / hz + 0.02,
+                "{k}: from {last} to {at}"
+            );
+            last = at;
+            nearest = nearest.min(now.away());
+        });
+        println!(
+            "{k}: has it after {seconds:.1} s, {:.2} m from his face",
+            nearest
+        );
+        assert!(last.z > 1. && nearest > 0.2);
+        assert!(!it.living.keeps_him() && it.living.way().is_none());
+    }
+}
+
+#[test]
 fn others_carry_their_own_lights_and_only_the_nearest_are_seen() {
     let mut it = Alone::new(0., 60.);
     let walk: Arc<Walk> = Arc::new(level(0.02));
@@ -295,7 +407,13 @@ fn others_carry_their_own_lights_and_only_the_nearest_are_seen() {
     let lanterns = torch.flames.iter().filter(|f| f.lantern.is_some()).count();
     assert!((1..4).contains(&lanterns));
     // They last as long as their bearers need them.
-    assert!(it.living.parish.lights.values().all(|light| light.lit && light.worn == 0.));
+    assert!(
+        it.living
+            .parish
+            .lights
+            .values()
+            .all(|light| light.lit && light.worn == 0.)
+    );
     // A lantern hangs below the hand and throws its light from there.
     let (thing, [at, _]) = torch.men[2].shown().unwrap();
     assert!(thing.kind == "lantern" && at.x_axis.z > 0.99);
@@ -377,6 +495,33 @@ fn l_takes_it_in_hand_unlit_and_puts_it_away_and_nothing_is_lost() {
 }
 
 #[test]
+fn what_he_takes_behind_a_page_is_in_his_hand_at_once() {
+    let mut it = Alone::new(0., 60.);
+    let mut clock = it.frame.as_ref().unwrap().time;
+    for kind in ["torch", "lantern", "torch"] {
+        it.living.parish.man.torch = Some(Thing::new(kind));
+        for _ in 0..2 {
+            it.draw(&[], 0.);
+            let (thing, [at, _]) = it.torch().men[0].shown().unwrap();
+            // A torch stands in his hand, and a lantern hangs from it.
+            let up = if hangs(thing) {
+                at.x_axis.z
+            } else {
+                at.z_axis.z
+            };
+            assert!(thing.kind == kind && up > 0.93, "{kind} {up}");
+        }
+        // His clothes see a new moment.
+        let time = it.frame.as_ref().unwrap().time;
+        assert!(time > clock + 0.5);
+        clock = time;
+    }
+    it.living.parish.man.torch = None;
+    it.draw(&[], 0.);
+    assert!(it.torch().men[0].shown().is_none());
+}
+
+#[test]
 fn he_presses_a_burning_one_out_on_the_ground_before_he_puts_it_away() {
     for hz in [30., 60., 144.] {
         let mut it = Alone::alight(hz);
@@ -405,7 +550,8 @@ fn he_presses_a_burning_one_out_on_the_ground_before_he_puts_it_away() {
 fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
     for hz in [30., 60., 144.] {
         let mut it = Alone::new(0., hz);
-        let hearth = Vec3::new(0.12, -0.80, 0.);
+        // To his right, so that he has to take a step and turn.
+        let hearth = Vec3::new(-0.45, -0.85, 0.);
         it.living.systems.torch.hearths = vec![hearth];
         it.wait(0.2);
         assert_eq!(it.living.hint(), "");
@@ -427,7 +573,7 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
         });
         let lit = lit.unwrap();
         println!("{hz}: alight after {lit:.2} seconds");
-        assert!((1.0..2.4).contains(&lit) && !it.living.keeps_him());
+        assert!((1.5..3.4).contains(&lit) && !it.living.keeps_him());
         assert!(it.living.hint().is_empty());
         assert_eq!(it.torch().flames.len(), 1);
         assert!(it.torch().flames[0].size == 1. && it.away() > 0.3);
@@ -459,17 +605,9 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
 
 #[test]
 fn heavy_rain_puts_it_out_and_a_roof_keeps_it_alight() {
-    let roof = Interior {
-        center: [0., 0., 1.5],
-        half: [3., 3., 1.5],
-        angle: 0.,
-        stops: 2.,
-        ends: [0.; 2],
-        openings: vec![],
-    };
-    let after = |rate: f32, roof: Vec<Interior>| {
+    let after = |rate: f32, roof: Walls| {
         let mut it = Alone::alight(60.);
-        it.living.systems.torch.rooms = roof;
+        it.living.systems.torch.walls = roof;
         it.weather.rate = rate;
         let mut seconds = 0.;
         it.go(&[], 60., |now| {
@@ -479,9 +617,9 @@ fn heavy_rain_puts_it_out_and_a_roof_keeps_it_alight() {
         let cue = it.living.cue().map_or("", |(line, _)| line);
         (seconds, it.torch().flames.len(), cue)
     };
-    assert_eq!(after(0.52, vec![]).2, "");
-    assert_eq!(after(1., vec![roof]).2, "");
-    let (seconds, seen, cue) = after(1., vec![]);
+    assert_eq!(after(0.52, Walls::default()).2, "");
+    assert_eq!(after(1., walls::house(0., 0.)).2, "");
+    let (seconds, seen, cue) = after(1., Walls::default());
     assert!((18.0..28.).contains(&seconds) && cue == "The rain has put out your torch");
     // It has smoked and glowed for half a minute, and then it was cold.
     assert_eq!(seen, 0);

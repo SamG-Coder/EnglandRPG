@@ -1131,12 +1131,7 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
-            carried: UVec4::new(
-                self.fires.len() as u32,
-                self.fire_places as u32,
-                flying,
-                0,
-            ),
+            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, flying, 0),
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {

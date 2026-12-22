@@ -36,7 +36,9 @@ impl Lamp {
         let up = Vec3::Z.reject_from_normalized(along).normalize_or(Vec3::X);
         let aside = along.cross(up);
         let at = grip.w_axis.truncate();
-        let last = self.last.filter(|(was, _)| was.distance(at) < 0.4 + 9. * dt);
+        let last = self
+            .last
+            .filter(|(was, _)| was.distance(at) < 0.4 + 9. * dt);
         if dt > 0. {
             let (was, before) = last.unwrap_or((at, Vec3::ZERO));
             let now = (at - was) / dt;

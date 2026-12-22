@@ -12,6 +12,10 @@ pub(crate) enum Grasp {
     /// He carries fire upright beside him, at so many metres a second. The
     /// faster he goes the farther it is from his clothes and his hair.
     Up(f32),
+    /// He stretches it out before him through a door, below the lintel, as
+    /// fast as that. Before a wall he keeps it close at his side.
+    Through(f32),
+    Beside,
     /// At his belly, and at the small of his back.
     Before,
     Behind,
@@ -29,6 +33,8 @@ pub(crate) enum Grasp {
 const STAND: [f32; 7] = [0.14, 0.16, -0.17, 1.42, -0.13, -0.28, -0.15];
 const WALK: [f32; 7] = [0.39, 0.33, -0.15, 1.23, 0., -0.20, -0.14];
 const RUN: [f32; 7] = [0.71, 0.75, -0.10, 0.80, 0.25, -0.18, -0.14];
+const THROUGH: [f32; 7] = [0.57, 0.10, 0.66, 0.44, 0.11, -0.27, -0.15];
+const DASH: [f32; 7] = [0.84, 0.10, 0.75, 0.05, 0.20, -0.15, -0.14];
 /// Metres a second from which he holds it as a walker or as a runner does,
 /// and at which he does so altogether.
 const WALKS: [f32; 2] = [0.2, 1.1];
@@ -48,6 +54,11 @@ impl Grasp {
                 let walks = between(STAND, WALK, ramp(WALKS[0], WALKS[1], speed));
                 (between(walks, RUN, ramp(RUNS[0], RUNS[1], speed)), 0.16, 0.)
             }
+            Self::Through(speed) => {
+                let runs = ramp(RUNS[0], RUNS[1], speed);
+                (between(THROUGH, DASH, runs), 0.16, 0.)
+            }
+            Self::Beside => ([-0.27, 0.10, -0.89, 1.60, -0.08, -0.42, -0.16], 0.16, 0.),
             Self::Before => ([-0.21, 0.10, 0.73, 1.30, -0.27, -0.31, -0.15], 0., 0.),
             Self::Behind => ([-0.55, 0.60, 1.55, 1.29, -1.18, -0.42, -0.14], 0., 0.),
             Self::Lit => ([0.56, 0.10, 0.47, 0.22, -0.23, -0.12, -0.12], 0., 0.45),
@@ -62,8 +73,10 @@ fn between(a: [f32; 7], b: [f32; 7], t: f32) -> [f32; 7] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
-/// How quickly the arm and the back get there, and how they settle.
-const PACE: [f32; 2] = [7.5, 6.];
+/// How quickly the arm and the back get there, and how they settle. He pulls
+/// it away from a wall faster.
+const PACE: [f32; 2] = [7., 6.];
+const AWAY: f32 = 10.;
 const SETTLE: f32 = 0.93;
 /// Radians, and shares of the arm and of a bow, that count as there.
 const THERE: f32 = 0.06;
@@ -104,7 +117,11 @@ impl LeftArm {
             (all[7], all[8]) = (swing, share);
             all
         };
-        let follow = |from: Option<Spring<9>>, to| Spring::follow(from, to, PACE[0], SETTLE, dt);
+        let pace = match hold {
+            Some(Grasp::Through(_) | Grasp::Beside) => AWAY,
+            _ => PACE[0],
+        };
+        let follow = |from: Option<Spring<9>>, to| Spring::follow(from, to, pace, SETTLE, dt);
         let deep = hold.map_or(0., |hold| hold.pose().2);
         self.arm = match (hold, self.arm) {
             (Some(hold), None) => Some(follow(None, goal(hold.pose(), 0.))),
@@ -127,11 +144,6 @@ impl LeftArm {
             let off = |(a, b): (&f32, f32)| (a - b).abs() < THERE;
             arm.at[..7].iter().zip(joints).all(off) && 1. - arm.at[8] < THERE
         }) && (self.deep() - deep).abs() < THERE
-    }
-
-    /// Whether the arm does anything but walking.
-    pub fn busy(&self) -> bool {
-        self.arm.is_some()
     }
 
     fn deep(&self) -> f32 {
@@ -195,10 +207,10 @@ impl Walk {
         frame.placement(false) * frame.joints[arm + HAND].then(shaft).matrix()
     }
 
-    /// The middle of his head in the world.
-    pub(crate) fn head(&self, frame: &Frame) -> Vec3 {
-        let at = Vec3::new(0., -0.02, 1.61 + self.stature);
-        (frame.placement(false)).transform_point3(frame.joints[HEAD].point(at))
+    /// Between his head and his shoulders in the world.
+    pub(crate) fn throat(&self, frame: &Frame) -> Vec3 {
+        let at = Vec3::new(0., -0.01, 1.52 + self.stature);
+        (frame.placement(false)).transform_point3(frame.joints[NECK].point(at))
     }
 
     /// Where a torch stands at his belt so that his trunk hides it from this
@@ -222,9 +234,8 @@ impl Walk {
         let h = self.stature;
         let mut own: [Rigid; JOINTS] =
             std::array::from_fn(|i| carrier(i).map_or(j[i], |by| j[by].undo().then(j[i])));
-        let bend = |z: f32, i: usize| {
-            Rigid::about(Vec3::Z * z, Quat::from_rotation_x(BENDS[i] * deep))
-        };
+        let bend =
+            |z: f32, i: usize| Rigid::about(Vec3::Z * z, Quat::from_rotation_x(BENDS[i] * deep));
         let mut pelvis = bend(j[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h)).z, 0);
         pelvis.offset += HIPS * deep;
         j[PELVIS] = pelvis.then(j[PELVIS]);
@@ -256,11 +267,14 @@ mod tests {
     use super::*;
     use crate::people::{sword, tests::level};
 
-    const ALL: [Grasp; 10] = [
+    const ALL: [Grasp; 13] = [
         Grasp::Up(0.),
         Grasp::Up(0.7),
         Grasp::Up(1.85),
         Grasp::Up(4.),
+        Grasp::Through(1.85),
+        Grasp::Through(4.),
+        Grasp::Beside,
         Grasp::Before,
         Grasp::Behind,
         Grasp::Lit,
@@ -439,6 +453,8 @@ mod tests {
             // He changes his mind on the way down.
             Some(Grasp::Up(1.85)),
             Some(Grasp::Lit),
+            Some(Grasp::Through(1.85)),
+            Some(Grasp::Beside),
             Some(Grasp::Up(0.)),
             Some(Grasp::Behind),
             None,
@@ -457,9 +473,11 @@ mod tests {
                 let torch = walk.raise(&mut frame, &arm);
                 for (k, (a, b)) in last.joints.iter().zip(&frame.joints).enumerate() {
                     let turn = a.rotation.angle_between(b.rotation);
-                    assert!(turn < 0.10, "joint {k} jumps {turn} towards {hold:?}");
+                    // A hand opens faster than an arm moves.
+                    let most = if k < finger(0, 0) { 0.10 } else { 0.20 };
+                    assert!(turn < most, "joint {k} jumps {turn} towards {hold:?}");
                 }
-                if arm.busy() {
+                if arm.arm.is_some() {
                     let at = torch.w_axis.truncate();
                     let far = hand.replace(at).map_or(0., |was| was.distance(at));
                     assert!(far < 0.04, "the hand jumps {far} towards {hold:?}");
@@ -468,7 +486,7 @@ mod tests {
                 }
                 last = frame;
             }
-            assert_eq!(arm.busy(), hold.is_some() || steps < 100, "{hold:?}");
+            assert_eq!(arm.arm.is_some(), hold.is_some() || steps < 100, "{hold:?}");
         }
         for (a, b) in last.joints.iter().zip(&start.joints) {
             assert!(a.offset.distance(b.offset) < 1e-3);

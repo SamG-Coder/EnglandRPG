@@ -299,8 +299,10 @@ impl System for Rest {
         if self.goal >= Goal::Lie
             && let Some(torch) = now.parish.man.torch.take()
         {
+            if torch.lit {
+                now.say("The bed is straw, so the torch goes out");
+            }
             now.parish.man.carry(torch);
-            now.say("The bed is straw, so the torch goes out");
         }
         let frame = &mut frames[0];
         if !self.on {

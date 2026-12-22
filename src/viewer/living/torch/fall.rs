@@ -51,7 +51,8 @@ impl Rod {
         self.still >= STILL
     }
 
-    pub fn go(&mut self, dt: f32, ground: impl Fn(Vec2) -> f32) {
+    /// `shut` says where a wall stands.
+    pub fn go(&mut self, dt: f32, ground: impl Fn(Vec2) -> f32, shut: impl Fn(Vec3) -> bool) {
         self.knock = 0.;
         if self.lies() {
             return;
@@ -60,11 +61,11 @@ impl Rod {
         let whole = (self.ahead + 1e-3).floor();
         self.ahead = (self.ahead - whole).max(0.);
         for _ in 0..whole as u32 {
-            self.step(&ground);
+            self.step(&ground, &shut);
         }
     }
 
-    fn step(&mut self, ground: &impl Fn(Vec2) -> f32) {
+    fn step(&mut self, ground: &impl Fn(Vec2) -> f32, shut: &impl Fn(Vec3) -> bool) {
         let dt = 1. / RATE;
         let before = self.ends;
         let mut to = before;
@@ -87,6 +88,11 @@ impl Rod {
                     to[i].z = floor;
                     hit[i] = Some(self.speed[i].z);
                 }
+            }
+        }
+        for (at, was) in to.iter_mut().zip(before) {
+            if shut(*at) {
+                *at = was.with_z(at.z);
             }
         }
         for i in [0, 1] {
@@ -137,7 +143,7 @@ mod tests {
         let was = Mat4::from_translation(-speed / hz as f32) * now;
         let mut rod = Rod::let_go(now, was, 1. / hz as f32);
         for i in 1..=6 * hz {
-            rod.go(1. / hz as f32, |p| slope * p.x);
+            rod.go(1. / hz as f32, |p| slope * p.x, |_| false);
             for (i, end) in rod.ends.iter().enumerate() {
                 let over = end.z - slope * end.x - THICK[i];
                 assert!(over > -1e-3, "an end is {over} under the ground");
@@ -151,7 +157,11 @@ mod tests {
 
     #[test]
     fn it_falls_and_comes_to_lie_on_the_ground() {
-        for speed in [Vec3::ZERO, Vec3::new(0.3, -1.8, 0.), Vec3::new(1., -4., 0.5)] {
+        for speed in [
+            Vec3::ZERO,
+            Vec3::new(0.3, -1.8, 0.),
+            Vec3::new(1., -4., 0.5),
+        ] {
             for slope in [0., 0.12] {
                 let (rod, seconds) = fallen(60, speed, slope);
                 let at = rod.at();
@@ -164,6 +174,22 @@ mod tests {
                 let long = rod.ends[0].distance(rod.ends[1]);
                 assert!((long - (ENDS[1] - ENDS[0])).abs() < 2e-3);
             }
+        }
+    }
+
+    #[test]
+    fn it_does_not_go_into_a_wall() {
+        // Its head leans towards the wall or away from it.
+        for lean in [0.3, -0.3] {
+            let tilt = Quat::from_rotation_y(lean);
+            let now = Mat4::from_rotation_translation(tilt, Vec3::new(0.2, -0.4, 1.2));
+            let was = Mat4::from_translation(Vec3::X * -0.05) * now;
+            let mut rod = Rod::let_go(now, was, 1. / 60.);
+            for _ in 0..360 {
+                rod.go(1. / 60., |_| 0., |p| p.x > 0.5);
+                assert!(rod.ends.iter().all(|end| end.x <= 0.5), "{rod:?}");
+            }
+            assert!(rod.lies(), "{lean}: {rod:?}");
         }
     }
 
