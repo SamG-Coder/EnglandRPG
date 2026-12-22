@@ -313,9 +313,11 @@ impl Plan {
         let mut target = self.first.clone();
         let mut lift = [[0.; 2]; 2];
         let (lead, other) = (limb(self.lead), limb(1 - self.lead));
-        // A man on his hands and knees gives in after a moment as well.
+        // A man on his hands and knees gives in after a moment as well. One
+        // with a dead leg lets himself down once his hands carry him.
         let kneels = self.cause != Cause::Weakness && t > 1.5;
-        if self.landed.is_none() && (kneels || trunk_down(m)) {
+        let caught = matches!(self.cause, Cause::Leg(_)) && on_hands(m) > 150.;
+        if self.landed.is_none() && (kneels || caught || trunk_down(m)) {
             self.landed = Some(t);
         }
         let since = self.landed.map_or(0., |l| t - l);
@@ -534,9 +536,8 @@ impl Plan {
         }
         // A man with his senses does not stay folded over his knees.
         if matches!(self.cause, Cause::Leg(_) | Cause::Stumble) && self.rise.is_none() {
-            let chest = m.work.centre[CHEST];
-            let high = chest.z - ground.height(chest.truncate());
-            let low = ramp(0.28, 0.44, high) * ramp(0.80, 0.62, high);
+            let [chest, hips] = [CHEST, PELVIS].map(|i| height(m, i, ground));
+            let low = ramp(0.28, 0.44, chest) * ramp(0.80, 0.62, chest) * ramp(0.68, 0.54, hips);
             let on = low * ramp(0.5, 1.1, since) * ramp(2.8, 2.2, since);
             for (i, hold) in [
                 (WAIST, 0.8),
@@ -673,6 +674,19 @@ fn trunk_down(m: &Motion) -> bool {
     m.contacts
         .grounded()
         .any(|(ball, load)| m.body.balls[ball].part < 5 && load > 60.)
+}
+
+/// Middle of a segment over the ground.
+fn height(m: &Motion, i: usize, ground: &impl Ground) -> f32 {
+    let p = m.work.centre[i];
+    p.z - ground.height(p.truncate())
+}
+
+/// Load on both forearms and hands, in newtons.
+fn on_hands(m: &Motion) -> f32 {
+    let press = &m.contacts.press;
+    let arm = |n: usize| press[limb(n) + FOREARM] + press[limb(n) + HAND];
+    arm(0) + arm(1)
 }
 
 fn slow(m: &Motion, limit: f32) -> bool {
