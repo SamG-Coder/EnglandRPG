@@ -12,6 +12,11 @@ the times. A fourth, slightly slower run splits them by pass. Builds take
 turns, so a warming card or a busy desktop cannot favour one of them. The
 last picture of every run lands beside its figures.
 
+The driver recompiles the tracing shader while it is in use and swaps the
+faster version in after some twenty seconds. It also rounds differently, so
+the noise changes with it. Every build therefore draws each case once before
+anything counts. --prime N sets how often, and 0 skips it.
+
 --pictures N gives no speed figures. It takes a digest of every picture and
 saves each Nth one, then compares every run with the first run of the first
 build. Name one build with --runs 2 to see how far it repeats itself. The
@@ -225,17 +230,19 @@ def measure(args):
         (folder / b).mkdir(parents=True)
     note = dict(builds=list(builds), cases=args.cases, runs=args.runs, rounds=args.rounds,
                 neural=args.neural, output=[args.width, args.height],
-                pictures=args.pictures)  # fmt: skip
+                pictures=args.pictures, prime=args.prime)  # fmt: skip
     (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n")
     front = shlex.split(args.front)
     for case in args.cases:
-        for run in range(args.runs + args.split):
-            split = run == args.runs
+        # Set and pictures() read names that begin with the case.
+        names = [f"prime-{case}-{i + 1}" for i in range(args.prime)]
+        names += [f"{case}-{i + 1}" for i in range(args.runs)]
+        names += [f"{case}-passes"] * args.split
+        for name in names:
+            extra = ["--passes"] if name.endswith("passes") else []
+            if args.pictures is not None and not name.startswith("prime"):
+                extra = ["--pictures", args.pictures]
             for build, executable in builds.items():
-                name = f"{case}-{'passes' if split else run + 1}"
-                extra = ["--passes"] if split else []
-                if args.pictures is not None:
-                    extra = ["--pictures", args.pictures]
                 target = folder / build / f"{name}.json"
                 line = command(executable, case, target, args, extra)
                 with (folder / build / f"{name}.log").open("w") as log:
@@ -254,6 +261,7 @@ def main():
     p.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     p.add_argument("--runs", type=int, help="three, or one with --quick or --pictures")
     p.add_argument("--rounds", type=int, help=f"times {ROUND} timed frames per run, normally two")
+    p.add_argument("--prime", type=int, default=1, help="runs thrown away before the first")
     p.add_argument("--pictures", type=int, help="compare every picture and save each Nth")
     p.add_argument("--no-split", dest="split", action="store_false", help="skip the run by pass")
     p.add_argument("--quick", action="store_true", help="one round, one run and the split")
