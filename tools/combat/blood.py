@@ -47,6 +47,8 @@ def views(actor, *names, times=TIMES):
     every = {
         "chest": ([0.02, -0.12, 1.16], [0.12, -0.95, 0.12], 34, False),
         "close": ([-0.02, -0.12, 1.17], [-0.02, -0.46, 0.03], 26, False),
+        # Over the other man's sword.
+        "over": ([0.02, -0.12, 1.16], [0.55, -1.0, 1.05], 21, False),
         "whole": ([0, 0, 0.88], [1.9, -3.2, 0.35], 54, True),
         "face": ([-0.03, -0.09, 1.60], [-0.16, -0.62, 0.02], 32, False),
         "arm": ([-0.27, 0, 0.95], [-0.20, -0.78, 0.06], 36, False),
@@ -81,8 +83,12 @@ SCENES = {
     "face": lambda: (30, [face(1)], views(1, "face", "chest")),
     "arm": lambda: (30, [forearm(0)], views(0, "arm", "puddle", "drops")),
     "thigh": lambda: (30, [thigh(1)], views(1, "thigh", "ground", "above")),
-    # The opponent takes part again and his cloth moves over the stain.
-    "moving": lambda: (6, [chest(1, 0.1, hurt=True, speed=5)], [film("chest", 1, 2, 5, 6)]),
+    # A second blow makes him stagger, and his cloth moves with the stain.
+    "moving": lambda: (
+        7,
+        [chest(1, 0.1), forearm(1, 4, hurt=True, speed=5)],
+        [film("over", 1, 3.5, 7, 6)],
+    ),
     "fall": lambda: (
         30,
         [chest(1, 0.1), cut(1, 4, [0, 0, 0], [1, 0, 0], [0, 1, 0], speed=0, fall=True)],

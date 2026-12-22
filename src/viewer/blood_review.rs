@@ -103,6 +103,7 @@ impl Live {
         let control = self.home;
         let mut story = Vec::new();
         let mut busy = Vec::new();
+        let mut blind = Vec::new();
         for step in 0..=tick(script.seconds) {
             let floor = self.footing.as_ref().unwrap();
             let player = self.player.as_mut().context("no player")?;
@@ -121,7 +122,8 @@ impl Live {
                         self.rehearsal_frame(camera, &frames, i == 0)?;
                     }
                     let seconds = step as f32 / HZ;
-                    self.save_presented(dir, &format!("{}-{seconds:05.1}", shot.name))?;
+                    let name = format!("{}-{seconds:05.1}", shot.name);
+                    blind.extend(self.save_presented(dir, &name).err());
                     let stains = self.duel.as_ref().unwrap().stains();
                     story.push(json!({"shot":shot.name,"time":seconds,"stains":stains}));
                 }
@@ -132,7 +134,8 @@ impl Live {
                     let n = (step - tick(start)) / 2;
                     let gpu = self.rehearsal_frame(camera, &frames, n == 0)?;
                     if n.is_multiple_of(each as u32) {
-                        self.save_presented(dir, &format!("{}-film-{n:04}", shot.name))?;
+                        let name = format!("{}-film-{n:04}", shot.name);
+                        blind.extend(self.save_presented(dir, &name).err());
                     }
                     story.push(json!({"shot":shot.name,"film":n,"gpu_ms":gpu}));
                 }
@@ -141,6 +144,8 @@ impl Live {
         let report = json!({"fight":self.duel.as_ref().unwrap().report(),"story":story,
             "advance_ms":stats(&busy)});
         serde_json::to_writer_pretty(File::create_new(dir.join("blood.json"))?, &report)?;
+        // One camera inside a sleeve should not cost all the other pictures.
+        ensure!(blind.is_empty(), "missing pictures: {blind:?}");
         Ok(())
     }
 }
