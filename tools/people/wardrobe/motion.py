@@ -210,6 +210,39 @@ class Motion:
         corners = [g[i, j], g[i, j + 1], g[i + 1, j], g[i + 1, j + 1]]
         self.maps.append(np.column_stack([*corners, *uv]).astype("<u2"))
 
+    def seat(self, points, sleeve):
+        """The nearest cell for loose points that lie over this cloth, on the
+        sleeves or on the rest of it."""
+        found = np.zeros((len(points), 6), "<u2")
+        for part in (False, True):
+            own = np.flatnonzero(sleeve == part)
+            names = pattern.SLEEVES if part else pattern.NAMES[:6]
+            grids = [self.layout.grid(name) for name in names]
+            corners = [np.stack((g[:-1, :-1], g[:-1, 1:], g[1:, :-1], g[1:, 1:]), -1) for g in grids]
+            corners = np.concatenate([c.reshape(-1, 4) for c in corners])
+            place = self.points[corners]
+            near = cKDTree(place.mean(1)).query(points[own], k=8)[1]
+            least = np.full(len(own), np.inf)
+            for k in near.T:
+                a, b, c, d = place[k].transpose(1, 0, 2)
+                u = v = np.full((len(own), 1), 0.5)
+                for _ in range(5):
+                    off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points[own]
+                    x = (b - a) * (1 - v) + (d - c) * v
+                    y = (c - a) * (1 - u) + (d - b) * u
+                    xx, xy, yy = ((m * n).sum(1, keepdims=True) for m, n in ((x, x), (x, y), (y, y)))
+                    ox, oy = (off * x).sum(1, keepdims=True), (off * y).sum(1, keepdims=True)
+                    det = np.maximum(xx * yy - xy * xy, 1e-6)
+                    u = np.clip(u - (ox * yy - oy * xy) / det, 0.0, 1.0)
+                    v = np.clip(v - (oy * xx - ox * xy) / det, 0.0, 1.0)
+                off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points[own]
+                away = length(off)
+                better = away < least
+                least[better] = away[better]
+                uv = np.rint(np.column_stack((u, v)) * 65535)
+                found[own[better]] = np.column_stack((corners[k], uv))[better]
+        return found
+
     def bridge(self, left, right, across, along):
         """Bind a patch between two edges of nodes, such as behind the slit."""
         i = np.clip(np.floor(along).astype(int), 0, len(left) - 2)

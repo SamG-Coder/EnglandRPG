@@ -34,6 +34,7 @@ class Cloth:
     shear: float  # newtons per metre
     fold: float  # radius of the sharpest fold
     thick: float  # between two parts of the garment that touch
+    close: float = 1.0  # share of its length to which a thread slides together
 
     def sharpest(self, step):
         """Least distance between the ends of two equal steps in a fold."""
@@ -273,6 +274,7 @@ class Drape:
                 [np.zeros(b[2].shape, FLOAT) for b in sheet.bias],
                 [np.zeros((*b[2].shape, 3), FLOAT) for b in sheet.bends],
             )
+        close = self.cloth.close
         for _ in range(sweeps):
             self._long()
             for name, sheet in self.sheets.items():
@@ -303,6 +305,10 @@ class Drape:
                     d = x[b] - x[a]
                     size = length(d)
                     c = (size - rest) / ((size + 1e-6) * (w[a] + w[b]))
+                    if close < 1.0:
+                        # Links slide together before they push back.
+                        less = np.minimum(size - FLOAT(close) * rest, 0.0)
+                        c = np.where(size < rest, less / ((size + 1e-6) * (w[a] + w[b])), c)
                     # Threads resist a pull at once and buckle under a push.
                     d *= np.where(size < rest, FLOAT(0.6) * c, c)[..., None]
                     x[a] += d * w[a][..., None]
@@ -1108,6 +1114,8 @@ def hang(cut, man, wear, pit, folds):
     drape.contacts.insert(2, folds)
     plan = [(0.08, still, 1.0, 12.0), (0.25, still, 1.0, 8.0)]
     run(drape, man, skin, still, plan, 1.0 / 360.0, 7, (wear.crease[1], 0.2))
-    if not tangle.free(drape.x, settle):
+    # The body can push a small crumple back into itself. Then it is smoothed
+    # without the body, which moves it by a millimetre or two.
+    if not tangle.free(drape.x, settle) and not tangle.free(drape.x):
         raise ValueError("The hung cloth still passes through itself")
     return fine, drape

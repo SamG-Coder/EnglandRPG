@@ -8,11 +8,13 @@ import math
 
 import numpy as np
 
-from . import boot, cote, hose, last, shirt
+from . import aketon, aventail, boot, cote, girdle, hose, last, links, mail, shirt
 from .fit import vertices
 from .hang import Man
 
 SIDES = {"right": -1, "left": 1}
+#: Degrees that the arms stand off for the padding and the mail on both sides.
+ARMOUR = 12.0
 CHOICES = (
     "hose",
     "hose-right",
@@ -26,6 +28,9 @@ CHOICES = (
     "grey-cote",
     "madder-cote",
     "girdle",
+    "aketon",
+    "mail",
+    "bascinet",
 )
 
 
@@ -44,8 +49,14 @@ def spread(wear):
     if "waxed-boots" in wear and "boots" in wear:
         raise ValueError("Choose one pair of boots")
     cloth = woollen(wear)
-    if "girdle" in wear and not cloth:
-        raise ValueError("The waist girdle is fitted over the wool cote")
+    if "girdle" in wear and not cloth and "mail" not in wear:
+        raise ValueError("The waist girdle is fitted over the wool cote or the mail")
+    if {"mail", "bascinet"}.intersection(wear) and "aketon" not in wear:
+        raise ValueError("Mail is worn over the aketon")
+    if "aketon" in wear:
+        if cloth or "shirt" in wear:
+            raise ValueError("The aketon hides the shirt and does not fit over a cote")
+        return ARMOUR
     if cloth:
         return 5.6
     return 3.15 if "shirt" in wear else 0.0
@@ -80,14 +91,37 @@ def fit(folder, items, skin, delta, wear):
     if "boots" in wear or "waxed-boots" in wear:
         footwear = shod(folder, items, leg, skin, waxed="waxed-boots" in wear)
     cloth = woollen(wear)
-    if "shirt" in wear or cloth:
+    if "shirt" in wear or cloth or "aketon" in wear:
         under = [linen, *(vertices(folder, item) for item in leg.values())]
-        man = Man(*naked(folder, items[0]), under, delta, math.radians(spread(wear)))
-        if cloth:
+        bare = naked(folder, items[0])
+        man = Man(*bare, under, delta, math.radians(spread(wear)))
+        if "aketon" in wear:
+            armour(folder, items, man, bare, under, wear)
+        elif cloth:
             items.extend(cote.make(folder, man, belted="girdle" in wear, cloth=cloth))
         else:
             items.append(shirt.make(folder, man))
     return footwear
+
+
+def armour(folder, items, man, bare, legs, wear):
+    """Padding, mail, girdle and helmet, each fitted over the one before."""
+    between = mail.BETWEEN if "mail" in wear else 0.0
+    item, over, middle, motion = aketon.make(folder, man, bare[0], between)
+    collar = over.collar
+    items.append(item)
+    if "mail" in wear:
+        item, over, waist = mail.make(folder, over, middle, motion, legs, man)
+        items.append(item)
+        if "girdle" in wear:
+            # The strap lies on the links, not on the middle of the sheet.
+            ring = cote.gathers(over, waist)
+            ring[:, :2] += links.HALF * ring[:, :2] / np.linalg.norm(ring[:, :2], axis=1, keepdims=True)
+            items.extend(girdle.make(folder, ring, man.h))
+    if "bascinet" in wear:
+        item, helm, parts = aventail.make(folder, bare, over, collar, man.h)
+        aventail.hidden(folder, items[0], helm["asset"], *parts)
+        items.extend((item, dict(helm, covers=items[0]["asset"])))
 
 
 def shod(folder, items, leg, skin, *, waxed=False):
