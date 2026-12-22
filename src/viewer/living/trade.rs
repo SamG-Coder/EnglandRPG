@@ -214,6 +214,10 @@ fn why(it: Option<Why>, who: &Person, buys: bool) -> String {
         }
         Some(Why::Back) => format!("{he} takes it back for what you gave."),
         Some(Why::Friend) => format!("{he} asks less, because you worked for {him}."),
+        Some(Why::Again) => format!(
+            "{he} gives less, because {} has to sell it again.",
+            he.to_lowercase()
+        ),
         Some(Why::Season(text)) => text.into(),
     }
 }
@@ -555,7 +559,7 @@ mod tests {
                     fits(&refusal(no, who.he(), much, buys, owner), 482.);
                 }
             }
-            for it in [Why::Back, Why::Friend] {
+            for it in [Why::Back, Why::Friend, Why::Again] {
                 for buys in [false, true] {
                     fits(&why(Some(it), who, buys), 482.);
                 }

@@ -212,6 +212,8 @@ pub enum Why<'a> {
     Back,
     /// He has worked for him.
     Friend,
+    /// Whoever buys it has to sell it again.
+    Again,
     Season(&'a str),
 }
 
@@ -284,7 +286,8 @@ impl Visit {
             let season = season(kind, parish.now);
             let range = season.map_or(kind.price, |it| it.price);
             let back = self.deal(thing, true).map(|i| self.deals[i].1);
-            let gives = worth(range, thing.worn).min(range[0]);
+            let full = worth(range, thing.worn);
+            let gives = full.min(range[0]);
             let deals = self.house.buys.contains(&kind.sort);
             let price = back.or(Some(gives).filter(|gives| deals && *gives > 0));
             let no = if thing.whose.is_some() {
@@ -298,17 +301,20 @@ impl Visit {
                 }
             };
             let price = price.filter(|_| matches!(no, None | Some(No::Money(_))));
+            let why = if back.is_some() {
+                Some(Why::Back)
+            } else if let Some(season) = season {
+                Some(Why::Season(&season.why))
+            } else {
+                (gives < full).then_some(Why::Again)
+            };
             Some(Line {
                 at,
                 thing,
                 kind,
                 price,
                 no,
-                why: if back.is_some() {
-                    Some(Why::Back)
-                } else {
-                    season.map(|it| Why::Season(&it.why))
-                },
+                why: why.filter(|_| price.is_some()),
             })
         };
         (parish.man.things())
@@ -698,6 +704,20 @@ mod tests {
             [price(&it, "scabbard"), price(&it, "sickle")],
             [(24, false), (20, true)]
         );
+    }
+
+    #[test]
+    fn he_gives_no_more_than_for_a_poor_one_and_says_why() {
+        let (mut it, kinds) = parish(6, 7.);
+        for (worn, gives, why) in [(0., 16, Some(Why::Again)), (0.6, 16, None), (1., 4, None)] {
+            it.man.pack = vec![Thing {
+                worn,
+                ..Thing::new("scabbard")
+            }];
+            let visit = smith();
+            let line = visit.offers(&it, &kinds)[0];
+            assert_eq!((line.price, line.why), (Some(gives), why));
+        }
     }
 
     #[test]

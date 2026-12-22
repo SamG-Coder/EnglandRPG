@@ -261,7 +261,7 @@ mod tests {
         let bitten = man.held.clone().unwrap();
         // Something else takes its place.
         man.hold(Thing::new("loaf"));
-        assert_eq!(man.pack, [bitten.clone()]);
+        assert_eq!(man.pack, std::slice::from_ref(&bitten));
         assert!(man.put_away() && man.held.is_none() && !man.put_away());
         // With his sword out he has no hand for it.
         man.drawn = true;
