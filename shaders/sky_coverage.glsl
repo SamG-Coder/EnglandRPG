@@ -8,6 +8,13 @@ uvec4 rays;
 // At or below native input resolution, eight consecutive display pixels
 // span at most eight nearest input samples. Pad by two on each side.
 shared uint skyTags[12*12];
+// Edges against the sky are thin. The pixels on them share their probes
+// among the whole group. It counts open probes, and CLOSED marks one that
+// met anything but foliage.
+shared uint askerCount;
+shared uint askers[64];
+shared uint openProbes[64];
+const uint CLOSED=1u<<16;
 void skyFootprint(ivec2 size,out ivec2 samplePixel,out ivec2 localPixel) {
     vec2 scale=vec2(frame.film.xy)/vec2(size);
     vec2 origin=vec2(gl_WorkGroupID.xy*8u);
@@ -23,6 +30,8 @@ void skyFootprint(ivec2 size,out ivec2 samplePixel,out ivec2 localPixel) {
         bool leaf=(tag&LEAF)!=0u && objects[objectNumber(tag)-1u].flags.x!=0u;
         skyTags[i]=tag==0u?1u:(leaf?2u:0u);
     }
+    openProbes[gl_LocalInvocationIndex]=0u;
+    if(gl_LocalInvocationIndex==0u)askerCount=0u;
     barrier();
 }
 
@@ -46,14 +55,13 @@ const vec2 stratifiedSky[8]=vec2[8](
     vec2(-7,-3),vec2(-5,7),vec2(-3,1),vec2(-1,-5),
     vec2(1,5),vec2(3,-1),vec2(5,-7),vec2(7,3));
 
-vec3 resolveSky(ivec2 p,ivec2 size,ivec2 samplePixel,vec3 hdr) {
-    vec2 pitch=2./vec2(size);
+vec3 displayRay(ivec2 p,vec2 pitch) {
     vec2 film=(vec2(p)+.5)*pitch-1.;
-    vec3 centre=frame.forward.xyz+film.x*frame.right.xyz-film.y*frame.up.xyz;
-    // Diffuse, weather-dependent sky only. Never synthesise sunlight.
-    vec3 sky=daylight(normalize(centre));
+    return frame.forward.xyz+film.x*frame.right.xyz-film.y*frame.up.xyz;
+}
+float skyWeight(ivec2 p,ivec2 size,vec3 hdr,vec3 sky) {
     float bright=luma(sky), value=luma(hdr);
-    if(bright<=1.e-6 || value>=.95*bright)return hdr;
+    if(bright<=1.e-6 || value>=.95*bright)return 0.;
 
     // Response is relative to the sky radiance along this ray, independent
     // of display exposure, tone curve, tree species and scene coordinates.
@@ -65,26 +73,44 @@ vec3 resolveSky(ivec2 p,ivec2 size,ivec2 samplePixel,vec3 hdr) {
         lo=min(lo,y);
         hi=max(hi,y);
     }
-    float weight=smoothstep(.03,.18,(hi-lo)/bright)*(1.-smoothstep(.55,.95,value/bright));
-    if(weight<=0.)return hdr;
+    return smoothstep(.03,.18,(hi-lo)/bright)*(1.-smoothstep(.55,.95,value/bright));
+}
 
-    rays=uvec4(0);
-    uint openCount=0u;
-    for(uint j=0u;j<frame.streaming.y;j++) {
+// Every pixel of the group has to come here, on an edge or not.
+vec3 resolveSky(bool edge,ivec2 p,ivec2 size,ivec2 samplePixel,vec3 hdr) {
+    vec2 pitch=2./vec2(size);
+    vec3 sky=vec3(0.);
+    float weight=0.;
+    if(edge) {
+        // Diffuse, weather-dependent sky only. Never synthesise sunlight.
+        sky=daylight(normalize(displayRay(p,pitch)));
+        weight=skyWeight(p,size,hdr,sky);
+    }
+    uint slot=0u;
+    if(weight>0.) {
+        slot=atomicAdd(askerCount,1u);
+        askers[slot]=gl_LocalInvocationIndex;
+    }
+    barrier();
+    uint probes=askerCount*frame.streaming.y;
+    for(uint k=gl_LocalInvocationIndex;k<probes;k+=64u) {
+        uint asker=k/frame.streaming.y,j=k%frame.streaming.y;
+        uint lane=askers[asker];
+        vec3 centre=displayRay(ivec2(gl_WorkGroupID.xy*8u+uvec2(lane&7u,lane>>3u)),pitch);
         vec2 dx=(frame.streaming.y==8u?stratifiedSky[j]/16.:skyOffsets[j&3u]-.5)*pitch;
         vec3 d=normalize(centre+dx.x*frame.right.xyz-dx.y*frame.up.xyz);
         Hit h;
-        if(!trace(frame.eye.xyz,d,10000.,false,h))openCount++;
-        else if(objects[h.objectID].flags.x==0u) {
-            // An intervening roof, glass or any non-foliage surface needs
-            // its own shaded solution. Leave that display pixel alone.
-            openCount=0u;
-            break;
-        }
+        if(!trace(frame.eye.xyz,d,10000.,false,h))atomicAdd(openProbes[asker],1u);
+        // An intervening roof, glass or any non-foliage surface needs
+        // its own shaded solution. Leave that display pixel alone.
+        else if(objects[h.objectID].flags.x==0u)atomicAdd(openProbes[asker],CLOSED);
     }
+    barrier();
+    if(weight<=0.)return hdr;
     // Counter captures only. Several output pixels can address one input.
-    if(frame.streaming.w!=0u)atomicAdd(counts[indexOf(uvec2(samplePixel))].w,rays.x);
-    if(openCount==0u)return hdr;
+    if(frame.streaming.w!=0u)atomicAdd(counts[indexOf(uvec2(samplePixel))].w,frame.streaming.y);
+    uint openCount=openProbes[slot];
+    if(openCount==0u || openCount>=CLOSED)return hdr;
     vec3 floorLight=sky*(float(openCount)/float(frame.streaming.y));
     return hdr+.25*weight*max(vec3(0.),floorLight-hdr);
 }
