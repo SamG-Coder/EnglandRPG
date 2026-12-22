@@ -2,8 +2,9 @@
 //! its joints, so that it is as easy for a tall man as for a short one, and
 //! what he holds goes where the hand is. In every hold the wrist is nearly
 //! straight.
-use super::{Frame, Rigid, Walk, carry::mirrored, digits, poise::Spring, ramp, skeleton::*};
-use super::{stride::side, sword::Chain};
+use super::{
+    Frame, Rigid, Walk, carry::mirrored, digits, poise::Spring, ramp, skeleton::*, stride::side,
+};
 use glam::{Mat4, Quat, Vec3};
 
 /// What he does with that hand.
@@ -178,16 +179,9 @@ impl Walk {
         let mut angle: [f32; 7] = std::array::from_fn(|i| joints[i]);
         angle[0] += swing * (-down.y).atan2(-down.z);
 
-        let h = self.stature;
-        let chain = Chain {
-            shoulder: self.shoulder(0),
-            elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
-            wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
-            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
-            parent: mirrored(j[arm + CLAVICLE]),
-        };
+        let chain = self.chain(mirrored(j[arm + CLAVICLE]), [0.; 2]);
         let reach = chain.pose(angle);
-        let digits = digits::round(reach.hand, h);
+        let digits = digits::round(reach.hand, self.stature);
         let whole = [reach.upper, reach.fore, reach.hand].into_iter();
         let mut held = [Rigid::ID; 18];
         for (to, joint) in held.iter_mut().zip(whole.chain(digits)) {
@@ -203,7 +197,7 @@ impl Walk {
             let share = if k < 3 { share } else { shut };
             j[moved[k]] = j[by[k]].then(own[k].between(goal, share));
         }
-        let shaft = mirrored(undo.undo().then(digits::shaft(h)));
+        let shaft = mirrored(undo.undo().then(digits::shaft(self.stature)));
         frame.placement(false) * frame.joints[arm + HAND].then(shaft).matrix()
     }
 

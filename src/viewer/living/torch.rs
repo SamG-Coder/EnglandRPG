@@ -395,13 +395,15 @@ impl System for Torch {
             Some(false) => put_away(&mut now.parish.man),
             None if laden(now) || struck(now) => now.say("Your hands are not free"),
             None => {
-                let burns = |t| now.kinds.of(t).is_some_and(|kind| kind.burns.is_some());
+                let burns = |t: &Thing| now.kinds.of(t).is_some_and(|kind| kind.burns.is_some());
                 let man = &mut now.parish.man;
-                match man.pack.iter().position(burns) {
-                    Some(at) => {
-                        man.use_from_pack(at, now.kinds);
-                    }
-                    None => now.say("You have no torch"),
+                // He may have one in his other hand that he has just taken up.
+                if let Some(torch) = man.held.take_if(|it| burns(it)) {
+                    man.torch = Some(torch);
+                } else if let Some(at) = man.pack.iter().position(burns) {
+                    man.use_from_pack(at, now.kinds);
+                } else {
+                    now.say("You have no torch");
                 }
             }
         }

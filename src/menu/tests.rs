@@ -136,6 +136,30 @@ fn village_and_studio_expose_their_own_controls() {
 }
 
 #[test]
+fn the_keys_are_listed_where_he_lives_and_nowhere_else() {
+    let mut p = panel(false, Page::Pause);
+    p.scene.visits = 0;
+    let usual = [
+        Resume,
+        Open(Page::Options),
+        Open(Page::Scene),
+        Open(Page::Quit),
+    ];
+    reachable(p, &usual);
+    p.scene.living = true;
+    let mut all = usual.to_vec();
+    all.push(Open(Page::Keys));
+    reachable(p, &all);
+    p.page = Page::Keys;
+    reachable(p, &[Back]);
+    for [key, does] in keys::GROUPS.iter().flat_map(|group| group.keys) {
+        let room = |text, most| art::width(text, 17.).is_none_or(|wide| wide < most);
+        assert!(room(key, 120.), "{key} runs into its line");
+        assert!(room(does, 355.), "{does} leaves the panel");
+    }
+}
+
+#[test]
 fn sparse_visits_keep_their_ids_and_busy_players_cannot_teleport() {
     let mut p = panel(false, Page::Viewpoints);
     let mut all: Vec<_> = (0..PLACES.len() as u8).map(Visit).collect();
@@ -640,6 +664,7 @@ fn arrows_reach_every_control_while_a_fight_is_loaded() {
     let mut pages = vec![
         Page::Pause,
         Page::Options,
+        Page::Keys,
         Page::Audio,
         Page::Resolution,
         Page::Upscaler,

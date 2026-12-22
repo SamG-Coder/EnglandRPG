@@ -66,6 +66,7 @@ impl Stage {
             eye: floor.step((eye + Vec2::Y * 2.).extend(0.), Vec3::ZERO),
             look: Vec2::X,
             armed: [false; 2],
+            free: true,
         };
         bout.duel.agree(Some(truce));
         bout.restart(view, &floor).unwrap();
@@ -112,6 +113,8 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
+            errand: None,
+            gate: None,
             view: self.view,
             lens: lens.unwrap_or(self.view),
             weather: Default::default(),

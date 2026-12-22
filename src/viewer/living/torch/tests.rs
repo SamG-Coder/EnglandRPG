@@ -63,6 +63,8 @@ impl Alone {
         let around = Around {
             floor: &mut self.floor,
             bout: self.bout.as_mut(),
+            errand: None,
+            gate: None,
             view: self.view,
             lens,
             weather: self.weather,

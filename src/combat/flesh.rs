@@ -718,7 +718,7 @@ impl Flesh {
         self.parting[man] &= cast.chain != Chain::Arm(0);
         let sword = grip.map(|grip| sway * rigid(palm * grip).matrix());
         if let Some(sword) = sword {
-            let (more, ends) = loose::sword(sword);
+            let (more, ends) = loose::sword(fighter.sword.make, sword);
             weight = weight.with(more);
             outline.extend(ends);
         }

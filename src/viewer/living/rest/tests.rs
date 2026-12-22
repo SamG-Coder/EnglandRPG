@@ -39,6 +39,8 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: None,
+            errand: None,
+            gate: None,
             view: self.control,
             lens: self.control,
             weather: Default::default(),
@@ -149,6 +151,37 @@ fn he_may_sit_with_a_torch_but_takes_no_fire_to_bed() {
     stage.press(K::KeyL);
     stage.draw(1. / 60.);
     assert!(stage.living.parish.man.torch.is_none() && carried(&stage));
+}
+
+#[test]
+fn he_eats_on_the_stool_and_takes_no_bread_to_bed() {
+    let loaf = Thing::new("loaf");
+    let (mut stage, _) = Stage::new(stool);
+    stage.press(K::KeyX);
+    stage.until(60., |s| s.rest().body.down.at >= 1.);
+    let man = &mut stage.living.parish.man;
+    man.pack.clear();
+    man.hold(loaf.clone());
+    let kinds = Kinds::read().unwrap();
+    let bites = kinds.of(&loaf).unwrap().meal.unwrap().bites;
+    for _ in 0..bites {
+        stage.draw(1. / 60.);
+        assert_eq!(
+            stage.living.hint(),
+            "X   Take a bite of the loaf of whole wheat"
+        );
+        stage.press(K::KeyX);
+    }
+    stage.draw(1. / 60.);
+    assert_eq!(stage.living.hint(), "X   Get up");
+    assert!(stage.living.parish.man.held.is_none() && stage.living.keeps_him());
+    let (mut stage, _) = Stage::new(bed);
+    let man = &mut stage.living.parish.man;
+    man.pack.clear();
+    man.hold(loaf.clone());
+    stage.press(K::KeyX);
+    stage.draw(1. / 60.);
+    assert_eq!(stage.living.parish.man.pack, [loaf]);
 }
 
 #[test]

@@ -496,18 +496,17 @@ def rule_things(work):
             v = s["balance_m" if name.startswith("balance") else name]
             if not low <= v <= high:
                 yield f"sword {s['id']}: {v} is outside what survives ({name} {low} to {high})"
-    ours = [s for s in work["swords"] if s.get("in_game")]
-    if len(ours) != 1:
+    if len([s for s in work["swords"] if s.get("in_game")]) != 1:
         yield "swords: exactly one has to be the sword in the game"
-        return
-    code = ROOT / "src" / "combat" / "sword.rs"
-    text = code.read_text(encoding="utf-8") if code.exists() else ""
-    held = {k: re.search(rf"const {k}: f32 = ([\d.]+)", text) for k in ("MASS", "CENTRE")}
-    cross = re.search(r"base: Z \* ([\d.]+)", (ROOT / "src" / "combat.rs").read_text(encoding="utf-8")) if text else None
-    if all(held.values()) and cross:
-        mass, balance = float(held["MASS"][1]), float(held["CENTRE"][1]) - float(cross[1])
-        if abs(mass - ours[0]["mass_kg"]) > 0.0006 or abs(balance - ours[0]["balance_m"]) > 0.0011:
-            yield f"sword {ours[0]['id']}: the game now has {mass:.3f} kg and {balance:.3f} m"
+    listed = ROOT / "fixtures" / "arms" / "swords.json"
+    for made in json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else []:
+        told = next((s for s in work["swords"] if s["id"] == made["id"]), None)
+        if told is None:
+            yield f"sword {made['id']}: the game has it and the story does not"
+            continue
+        mass, balance = made["mass"], made["centre"] - made["steel"][0]
+        if abs(mass - told["mass_kg"]) > 0.0006 or abs(balance - told["balance_m"]) > 0.0011:
+            yield f"sword {made['id']}: the game now has {mass:.3f} kg and {balance:.3f} m"
 
 
 def rule_months(work):

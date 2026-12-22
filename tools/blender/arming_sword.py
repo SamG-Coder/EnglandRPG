@@ -1,16 +1,19 @@
 """Reconstruct a plain English sword for the Village in BlenderCLI.
 
+    blender.exe tools/blender/arming_sword.py fixtures/arms/IX13.bin
+
 Dimensions, taper, fuller, cross and pommel based on Royal Armouries IX.13.
 Grip covering, individual sections and in-use surface finish are conjectural.
 Coordinates are mm about the centre of a closed hand. +Z points to the tip.
 """
 from pathlib import Path
-import struct
 import sys
 
 import bmesh
 import bpy
 import numpy as np
+
+import objects
 
 THROAT, LENGTH = 51, 695
 TAU = np.pi * 2
@@ -124,7 +127,7 @@ def handle():
     return surface("Leather grip", np.array(rows), np.array(chart), 1.)
 
 
-def material(file, metal):
+def material(metal):
     # Seamless physical grain with separate roughness and tangent slopes.
     w, h = 128, 512 if metal else 128
     rng = np.random.default_rng(1368 + int(metal))
@@ -147,33 +150,16 @@ def material(file, metal):
     unit = np.stack([*slope, np.ones_like(height)], axis=2)
     unit /= np.linalg.norm(unit, axis=2, keepdims=True)
     orm = np.stack([np.ones_like(rough), rough, np.full_like(rough, float(metal))], axis=2)
-    file.write(struct.pack("<II", w, h))
+    planes = []
     for plane in (colour, 127.5 * (1 + unit), 255 * orm):
         rgba = np.full((h, w, 4), 255, dtype=np.uint8)
         rgba[:, :, :3] = np.clip(np.round(plane), 0, 255)
-        file.write(rgba.tobytes())
-
-
-def make(dest):
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with dest.open("wb") as file:
-        file.write(b"SW01")
-        for steel, parts in [(True, [blade(), cross(), wheel()]), (False, [handle()])]:
-            material(file, steel)
-            base = 0
-            indices = []
-            for v, t in parts:
-                indices.append(t + base)
-                base += len(v)
-            vertices = np.vstack([v for v, _ in parts])
-            faces = np.vstack(indices)
-            if not np.isfinite(vertices).all() or np.linalg.norm(vertices[:, 4:7], axis=1).min() < 0.9:
-                raise ValueError("Bad surface frame")
-            file.write(struct.pack("<II", len(vertices), len(faces)))
-            file.write(vertices.astype("<f4").tobytes())
-            file.write(faces.astype("<u4").tobytes())
-            print("Steel" if steel else "Leather", len(vertices), "vertices", len(faces), "triangles")
+        planes.append(rgba)
+    return planes
 
 
 if __name__ == "__main__":
-    make(Path(sys.argv[-1]))
+    objects.write(Path(sys.argv[-1]), [
+        ("metal", material(True), [blade(), cross(), wheel()]),
+        ("leather", material(False), [handle()]),
+    ])  # fmt: skip

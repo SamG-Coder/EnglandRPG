@@ -210,6 +210,8 @@ impl System for Rest {
         if self.seat.is_some() {
             let done = |course: Course| course.at >= SEATED;
             let (line, id) = match self.goal {
+                // X takes a bite of what he holds, and W gets him up.
+                Goal::Sit if now.parish.man.held.is_some() => return vec![],
                 Goal::Sit if done(self.body.down) => ("Get up", GET_UP),
                 Goal::Lie if done(self.body.laid) && self.rested => ("Get up", GET_UP),
                 Goal::Lie if done(self.body.laid) => {
@@ -288,12 +290,15 @@ impl System for Rest {
             self.leave();
             return Ok(());
         }
-        if duel.is_some_and(|duel| duel.on_guard()) {
+        if duel.is_some_and(|duel| duel.on_guard() || !duel.bare()) {
             if !self.on {
                 self.leave();
                 return Ok(());
             }
             self.goal = Goal::Up;
+        }
+        if self.goal >= Goal::Lie && now.parish.man.put_away() {
+            now.say("It goes back into the pack while you lie down");
         }
         // Not with fire in his hand, wherever he has it from.
         if self.goal >= Goal::Lie
