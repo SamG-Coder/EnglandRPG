@@ -287,6 +287,14 @@ impl Fighter {
             };
             self.reached = Reached {
                 pose: self.walk.guard(frame, hilt, pose),
+                angle: command.angle,
+                speed: self
+                    .muscles
+                    .rate()
+                    .iter()
+                    .map(|v| v * v)
+                    .sum::<f32>()
+                    .sqrt(),
                 left: self.bid.left(),
             };
             self.muscles.mount(&command);
@@ -497,7 +505,7 @@ impl Duel {
             return "Bleeding";
         }
         if self.time() < 6. && !self.aiming() {
-            return "Hold left mouse and drag to swing     /     Right mouse to guard";
+            return "Hold left mouse, pull back, let go     /     Pull far for a full swing     /     Right mouse to guard";
         }
         ""
     }

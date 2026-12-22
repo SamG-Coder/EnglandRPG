@@ -112,7 +112,7 @@ fn free_sword_trials() {
 /// One swing in this direction. Did the sword leave the hand, touch its
 /// owner, cut him, or fall clear?
 fn let_go((duel, floor): &mut (Duel, Footing), degrees: f32, grip: u8) -> [bool; 4] {
-    let dir = Vec2::from_angle(degrees.to_radians()) * 7.;
+    let dir = Vec2::from_angle(degrees.to_radians()) * -7.;
     let eye = Vec3::Z * EYE;
     duel.settings[0].grip = grip;
     duel.reset(eye, Vec3::NEG_Y, floor).unwrap();

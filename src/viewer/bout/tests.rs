@@ -1,6 +1,9 @@
 //! The same gestures must end the same way on every display. These drive
 //! the live path: timed acts, the clock, both gaits and the blades.
-use super::{super::combat_review::script, *};
+use super::{
+    super::combat_review::{FULL, QUICK, Script},
+    *,
+};
 use crate::combat::tests::{fitted, mannequins};
 use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
@@ -82,10 +85,10 @@ impl Rig {
     }
 }
 
-/// The encounter of the native replay in `combat_review`, as timed acts.
-fn encounter() -> Vec<(f64, Act)> {
-    (0..360)
-        .flat_map(|i| script(i).into_iter().map(move |act| (i, act)))
+/// An encounter of the native replay in `combat_review`, as timed acts.
+fn encounter(script: &Script) -> Vec<(f64, Act)> {
+    (0..script.length)
+        .flat_map(|i| script.acts(i).into_iter().map(move |act| (i, act)))
         .map(|(i, act)| (f64::from(i) / 60., act))
         .collect()
 }
@@ -108,10 +111,11 @@ fn uneven(mut seed: u32, seconds: f64) -> Vec<f64> {
     times
 }
 
-fn same_on_every_display(stage: (Duel, Footing)) {
+fn same_on_every_display(stage: (Duel, Footing), script: &Script) {
     let mut rig = Rig::new(stage);
-    let acts = encounter();
-    let expected = rig.outcome(&acts, &steady(120, 6));
+    let acts = encounter(script);
+    let seconds = script.length / 60;
+    let expected = rig.outcome(&acts, &steady(120, seconds));
     let [(swings, mine, _), (_, his, _)] = rig.bout.duel.tally();
     println!("swings {swings} contacts {mine} and {his}  {}", expected.0);
     // A blow taken early may cost the player one of his swings.
@@ -120,11 +124,14 @@ fn same_on_every_display(stage: (Duel, Footing)) {
         "too little happens to compare"
     );
     for hz in [30, 60, 75, 90, 144, 240] {
-        assert!(rig.outcome(&acts, &steady(hz, 6)) == expected, "{hz} Hz");
+        assert!(
+            rig.outcome(&acts, &steady(hz, seconds)) == expected,
+            "{hz} Hz"
+        );
     }
     for seed in 1..=3 {
         assert!(
-            rig.outcome(&acts, &uneven(seed, 6.)) == expected,
+            rig.outcome(&acts, &uneven(seed, f64::from(seconds))) == expected,
             "uneven {seed}"
         );
     }
@@ -137,13 +144,19 @@ fn sorted(values: &mut [f32], share: f32) -> f32 {
 
 #[test]
 fn combat_ends_the_same_on_every_display() {
-    same_on_every_display(mannequins());
+    same_on_every_display(mannequins(), &QUICK);
 }
 
 #[test]
 #[ignore = "two fitted adult residents and their local anatomy fields"]
 fn combat_ends_the_same_for_fitted_residents() {
-    same_on_every_display(fitted());
+    same_on_every_display(fitted(), &QUICK);
+}
+
+#[test]
+#[ignore = "two fitted adult residents and their local anatomy fields"]
+fn combat_full_swings_end_the_same_for_fitted_residents() {
+    same_on_every_display(fitted(), &FULL);
 }
 
 /// The same fight with every stroke moved by at most one step, or turned by
@@ -155,7 +168,7 @@ fn nearly(seed: u32, late: bool, aside: bool) -> Vec<(f64, Act)> {
         (seed >> 8) as f32 / 16777216. * 2. - 1.
     };
     let (mut delay, mut turn) = (0., Vec2::X);
-    let mut acts = encounter();
+    let mut acts = encounter(&QUICK);
     for (time, act) in &mut acts {
         if matches!(act, Act::Strike(true)) {
             delay = if late { f64::from(chance()) / 120. } else { 0. };
@@ -242,7 +255,7 @@ fn combat_small_changes_make_small_differences() {
 fn combat_begins_again_wherever_he_is_set_down() {
     let mut rig = Rig::new(mannequins());
     // With no key held down, he then stays where he is put.
-    let mut acts = encounter();
+    let mut acts = encounter(&QUICK);
     acts.retain(|(_, act)| !matches!(act, Act::Key(..)));
     rig.outcome(&acts, &steady(60, 2));
     let eye = Vec3::new(3., -2., crate::footing::EYE);
@@ -267,7 +280,7 @@ fn combat_hears_short_acts_between_two_draws() {
         (
             0.034,
             Act::Point {
-                motion: Vec2::new(-90., -20.),
+                motion: Vec2::new(90., 20.),
                 turn: Vec2::ZERO,
             },
         ),
@@ -331,7 +344,7 @@ fn combat_showroom_replay() {
     if let Some(dir) = &dir {
         std::fs::create_dir_all(dir).unwrap();
     }
-    let script = encounter();
+    let script = encounter(&QUICK);
     // In the last one the opponent never sees a stroke coming.
     for (name, grip, parries) in [
         ("pair-60-100", 100, true),

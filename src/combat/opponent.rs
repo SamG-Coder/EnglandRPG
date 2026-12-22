@@ -14,15 +14,15 @@ const LAG: f32 = 0.20;
 /// Seconds that a drawn arm keeps him behind his guard.
 const PATIENCE: f32 = 1.2;
 
-/// Gestures he knows, on his own screen.
+/// Where he knows to draw his sword to, on his own screen.
 const STROKES: [Vec2; 7] = [
-    Vec2::new(-104., -53.),
-    Vec2::new(37., -128.),
-    Vec2::new(109., 15.),
-    Vec2::new(-61., 83.),
-    Vec2::new(88., -84.),
-    Vec2::new(-121., 6.),
-    Vec2::new(-72., -101.),
+    Vec2::new(104., 53.),
+    Vec2::new(-37., 128.),
+    Vec2::new(-109., -15.),
+    Vec2::new(61., -83.),
+    Vec2::new(-88., 84.),
+    Vec2::new(121., -6.),
+    Vec2::new(72., 101.),
 ];
 
 pub(super) struct Opponent {

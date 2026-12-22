@@ -2,7 +2,7 @@
 //! steps exactly one sixtieth of a second per drawn frame and the controls
 //! follow a script, so every build draws the same pictures. Only the time
 //! they take can vary. Nothing is read back until the last frame is done.
-use super::{player_review::steer, *};
+use super::{combat_review::QUICK, player_review::steer, *};
 use crate::clock::Row;
 use std::{collections::BTreeMap, hash::Hasher};
 
@@ -147,7 +147,7 @@ impl Live {
             if i == 0 {
                 self.restart_duel(self.home)?;
             }
-            self.script_fight(i, 60);
+            self.script_fight(&QUICK, i, 60);
         } else {
             if i == 0 {
                 player::cut(&mut self.renderer, &mut self.player, self.home);

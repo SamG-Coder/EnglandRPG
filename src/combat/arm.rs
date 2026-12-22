@@ -213,7 +213,7 @@ impl Arm {
         let mut stiffness = [0.; 7];
         for i in 0..7 {
             let delta = (goal[i] - self.desired[i]) / h;
-            let v = delta.clamp(-RATE[i], RATE[i]);
+            let v = delta.clamp(-1.5 * RATE[i], 1.5 * RATE[i]);
             let feed = ((v - self.last_goal_rate[i]) * 28.).clamp(-105., 105.);
             self.last_goal_rate[i] += h * feed;
             let gain = [16., 16., 16., 16., 15., 15., 15.][i];

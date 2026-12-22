@@ -13,6 +13,8 @@ pub(crate) struct Guard {
     pub lean: f32,
     pub bank: f32,
     pub brace: f32,
+    /// How much of his whole body he puts into a swing, up to one.
+    pub drive: f32,
     /// How far the hips move from the middle of the stance.
     pub hips: Vec3,
     /// The arm itself, where that is known. The hand only follows it.
@@ -30,6 +32,7 @@ impl Guard {
         lean: 0.058,
         bank: 0.,
         brace: 0.,
+        drive: 0.,
         hips: Vec3::ZERO,
         joints: None,
         cut: false,
@@ -55,6 +58,7 @@ impl Guard {
             lean: self.lean + t * (target.lean - self.lean),
             bank: self.bank + t * (target.bank - self.bank),
             brace: self.brace + t * (target.brace - self.brace),
+            drive: self.drive + t * (target.drive - self.drive),
             hips: self.hips.lerp(target.hips, t),
             joints: None,
             cut: false,
@@ -68,6 +72,7 @@ impl Guard {
             lean: body.lean,
             bank: body.bank,
             brace: body.brace,
+            drive: body.drive,
             hips: body.hips,
             ..self
         }
@@ -133,7 +138,8 @@ pub(crate) struct WeaponArm {
 }
 
 /// How fast a trunk turns, leans, banks and shifts at the hips, and how
-/// hard it sets off and stops. Radians, metres and seconds.
+/// hard it sets off and stops. Radians, metres and seconds. In a full swing
+/// he puts half as much again into it.
 const SWAY: [[f32; 2]; 6] = [
     [7., 48.],
     [3.5, 30.],
@@ -154,8 +160,10 @@ impl WeaponArm {
             pose.hips.y,
             pose.hips.z,
         ];
+        let all = 1. + 0.5 * pose.drive;
         let trunk = self.trunk.get_or_insert(goal.map(|at| [at, 0.]));
         for (([at, rate], goal), [fast, hard]) in trunk.iter_mut().zip(goal).zip(SWAY) {
+            let (fast, hard) = (fast * all, hard * all);
             // As fast as it can still stop from.
             let gap = goal - *at;
             let far = gap.abs();
@@ -594,7 +602,7 @@ impl Walk {
         let roll = Quat::from_rotation_y;
         let yaw = Quat::from_rotation_z;
         let trunk = state.sway(target, dt);
-        let whole = trunk.turn.clamp(-0.76, 0.78);
+        let whole = trunk.turn.clamp(-1.05, 1.02);
         let hip = 0.40 * whole;
         // The walk turns the hips as well. Only that swings the empty arm.
         let stride = 2. * j[PELVIS].rotation.z;

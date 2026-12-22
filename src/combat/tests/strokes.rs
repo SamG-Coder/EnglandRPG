@@ -9,6 +9,19 @@ struct Arrival {
     edge: f32,
     /// How well it goes the way he meant, as he sees it.
     way: f32,
+    /// Energy of the sword.
+    joules: f32,
+}
+
+/// The arm as he lets go.
+#[derive(Default, Debug)]
+struct Drawn {
+    /// Height of the hand above the ground.
+    hand: f32,
+    /// How far the blade points back from straight ahead, in degrees.
+    back: f32,
+    /// How far the wrist is bent.
+    bent: f32,
 }
 
 #[derive(Default, Debug)]
@@ -17,9 +30,16 @@ struct Trial {
     tilt: f32,
     /// Most of the blade inside his own body, in metres.
     own: f32,
+    /// How near the point came to the floor, in metres.
+    low: f32,
     lost: bool,
+    drawn: Drawn,
     hit: Option<Arrival>,
 }
+
+/// Counts of the mouse for a quick cut and for all he has.
+const QUICK: f32 = 140.;
+const FULL: f32 = 520.;
 
 /// Blade inside his own legs, trunk, head and free arm.
 fn inside(man: &Fighter) -> f32 {
@@ -39,14 +59,14 @@ fn inside(man: &Fighter) -> f32 {
 }
 
 /// `guard` is a ward against a cut from there, 8 the closed guard and 9 the
-/// open one. He lets go `wait` steps after he begins, and feels the `pain`
-/// of an earlier wound.
+/// open one. He pulls so `far`, lets go `wait` steps after he begins, and
+/// feels the `pain` of an earlier wound.
 fn strike(
     duel: &mut Duel,
     floor: &Footing,
     guard: usize,
     to: Vec2,
-    wait: usize,
+    (far, wait): (f32, usize),
     pain: f32,
 ) -> Trial {
     let feet = Vec3::Y * 4.;
@@ -54,7 +74,10 @@ fn strike(
     let mut gait = Locomotion::new(feet, 0.);
     gait.face(Vec2::NEG_Y);
     let from = Vec2::from_angle(guard as f32 * std::f32::consts::FRAC_PI_4);
-    let mut trial = Trial::default();
+    let mut trial = Trial {
+        low: f32::MAX,
+        ..Trial::default()
+    };
     let mut last: Option<Blade> = None;
     for i in 0..50 + wait + 130 {
         duel.fighters[0].response.shock = pain;
@@ -68,7 +91,7 @@ fn strike(
             50 => {
                 hands.cover(false);
                 assert!(hands.begin());
-                hands.drag(to * 140.);
+                hands.drag(to * -far);
             }
             _ if i == 50 + wait => hands.release(),
             _ => {}
@@ -76,6 +99,8 @@ fn strike(
         let dt = if i == 0 { 0. } else { STEP };
         let frame = gait.step(&duel.fighters[0].walk, feet, dt, |_| 0.).frame;
         duel.step(floor, frame, feet + Vec3::Z * EYE, dt);
+        let sword = duel.fighters[0].sword.body();
+        let joules = sword.map_or(0., |b| b.joules());
         let man = &duel.fighters[0];
         let gauge = &man.sword.gauge;
         if !man.sword.held() {
@@ -85,6 +110,15 @@ fn strike(
         trial.tilt = trial.tilt.max(gauge.angle_deg);
         trial.own = trial.own.max(inside(man));
         let blade = man.sword.blade();
+        trial.low = trial.low.min(blade.tip.z);
+        if i == 50 + wait {
+            let along = (blade.tip - blade.base).normalize();
+            trial.drawn = Drawn {
+                hand: blade.base.z,
+                back: along.angle_between(Vec3::NEG_Y).to_degrees(),
+                bent: bend(man),
+            };
+        }
         if let Some(old) = last.replace(blade)
             && man.stroke.swinging()
             && trial.hit.is_none()
@@ -101,6 +135,7 @@ fn strike(
                     speed: v.length(),
                     edge: v.normalize().dot(blade.edge).abs(),
                     way: Vec2::new(-v.x, v.z).normalize_or_zero().dot(to),
+                    joules,
                 })
             });
         }
@@ -127,7 +162,8 @@ fn trials(
                             for d in 0..16 {
                                 let to = Vec2::from_angle(d as f32 * std::f32::consts::TAU / 16.);
                                 for &wait in waits {
-                                    let trial = strike(&mut duel, &floor, guard, to, wait, pain);
+                                    let trial =
+                                        strike(&mut duel, &floor, guard, to, (QUICK, wait), pain);
                                     rows.push((man, guard, d, trial));
                                 }
                             }
@@ -256,6 +292,107 @@ fn stand(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, guard: usize, 
     }
 }
 
+/// A long pull winds up his whole body: over the head, out to the right and
+/// low beside him. Across his own chest to the left there is less room.
+fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
+    let angle = |d: usize| d as f32 * std::f32::consts::TAU / turns as f32;
+    // Let go too early, in time and too late, and once from an open guard.
+    const WAITS: [(usize, usize); 7] = [
+        (8, 74),
+        (8, 18),
+        (8, 24),
+        (8, 32),
+        (8, 42),
+        (8, 55),
+        (9, 66),
+    ];
+    let shots: Vec<(usize, usize, [Trial; 7], f32)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..8)
+            .map(|k| {
+                s.spawn(move || {
+                    let (mut duel, floor) = stage();
+                    let mut rows = vec![];
+                    for man in 0..2 {
+                        for d in (k..turns).step_by(8) {
+                            let to = Vec2::from_angle(angle(d));
+                            let mut shoot =
+                                |guard, pull| strike(&mut duel, &floor, guard, to, pull, 0.);
+                            let full = WAITS.map(|(guard, wait)| shoot(guard, (FULL, wait)));
+                            let quick = shoot(8, (QUICK, 34)).hit.map_or(0., |h| h.joules);
+                            rows.push((man, d, full, quick));
+                        }
+                        duel.fighters.swap(0, 1);
+                    }
+                    rows
+                })
+            })
+            .collect();
+        (threads.into_iter())
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    let mut faults = vec![];
+    let mut sides = [vec![], vec![]];
+    for d in 0..turns {
+        let degrees = angle(d).to_degrees();
+        for (man, _, trials, quick) in shots.iter().filter(|s| s.1 == d) {
+            for ((guard, wait), trial) in WAITS.into_iter().zip(trials) {
+                // Let go early, the blade may brush him as it turns back. The
+                // random swings below count how often.
+                let brushed = trial.own > 0.015 && wait > 40;
+                if trial.lost || brushed || trial.tilt > 44. || trial.low < 0.02 {
+                    faults.push(format!(
+                        "man {man} {degrees:.1} degrees guard {guard} wait {wait}: {trial:.2?}"
+                    ));
+                }
+            }
+            let (full, drawn) = (&trials[0], &trials[0].drawn);
+            let Some(hit) = &full.hit else {
+                faults.push(format!("man {man} {degrees:.1} degrees: {full:.2?}"));
+                continue;
+            };
+            println!(
+                "man {man} {degrees:5.1} degrees: {quick:4.1} J quick, {:4.1} J full at {:4.1} m/s, \
+                 edge {:.2}, way {:.2}, handle {:2.0}, hand at {:.2} m, blade {:3.0} back, wrist {:2.0}",
+                hit.joules,
+                hit.speed,
+                hit.edge,
+                hit.way,
+                full.tilt,
+                drawn.hand,
+                drawn.back,
+                drawn.bent
+            );
+            // From the left the arm has to cross his own chest.
+            let side = angle(d).cos();
+            let (more, back) = if side < 0.5 { (1.9, 115.) } else { (1.2, 90.) };
+            sides[usize::from(side > 0.8)].push(hit.joules);
+            if hit.joules < more * quick
+                || hit.edge < 0.8
+                || hit.way < 0.8
+                || drawn.back < back
+                || drawn.bent > 26.
+            {
+                faults.push(format!("man {man} {degrees:.1} degrees: {full:.2?}"));
+            }
+        }
+    }
+    let [free, left] = sides.map(|s| s.iter().sum::<f32>() / s.len() as f32);
+    println!("{free:.1} J on average, and {left:.1} J from the left");
+    assert!(
+        faults.is_empty(),
+        "poor full swings:\n{}",
+        faults.join("\n")
+    );
+    assert!(left < 0.75 * free);
+}
+
+#[test]
+#[ignore = "the two fitted residents, each with his own arm and body"]
+fn fitted_full_swings_use_the_whole_body() {
+    wound_up(fitted, 32);
+}
+
 /// Nobody holds a sword for long on a folded wrist. He also finds the same
 /// guard again from every other one, without winding up his arm.
 fn guards(stage: fn() -> (Duel, Footing)) {
@@ -303,4 +440,59 @@ fn combat_every_guard_spares_the_wrist() {
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_guards_spare_the_wrist() {
     guards(fitted);
+}
+
+/// Any direction, any pull and any moment to let go, spread evenly and the
+/// same every time. A player does not keep to the directions of the table.
+#[test]
+#[ignore = "the two fitted residents, each with his own arm and body"]
+fn fitted_swings_at_random_keep_the_sword() {
+    const MANY: usize = 960;
+    let rows: Vec<(String, Trial)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..8)
+            .map(|k| {
+                s.spawn(move || {
+                    let (mut duel, floor) = fitted();
+                    let mut rows = vec![];
+                    for n in (k..MANY).step_by(8) {
+                        let part = |step: f64| ((n + 1) as f64 * step).fract() as f32;
+                        let angle = part(0.618_034) * std::f32::consts::TAU;
+                        let far = 60. + 600. * part(0.754_878);
+                        let wait = 10 + (70. * part(0.569_84)) as usize;
+                        let guard = [8, 8, 8, 0, 2, 4, 6, 9][n / 8 % 8];
+                        let man = n / 16 % 2;
+                        duel.fighters.rotate_left(man);
+                        let to = Vec2::from_angle(angle);
+                        let trial = strike(&mut duel, &floor, guard, to, (far, wait), 0.);
+                        duel.fighters.rotate_left(man);
+                        let degrees = angle.to_degrees();
+                        let name = format!(
+                            "man {man} {degrees:.1} degrees pull {far:.0} wait {wait} guard {guard}"
+                        );
+                        rows.push((name, trial));
+                    }
+                    rows
+                })
+            })
+            .collect();
+        (threads.into_iter())
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    let mut faults = [0; 4];
+    for (name, t) in &rows {
+        let found = [t.lost, t.tilt > 44., t.own > 0.015, t.hit.is_none()];
+        if found.contains(&true) {
+            println!("{name}: {t:.2?}");
+        }
+        for (count, found) in faults.iter_mut().zip(found) {
+            *count += usize::from(found);
+        }
+    }
+    let [lost, strained, own, missed] = faults;
+    println!(
+        "{MANY} swings: {lost} swords lost, {strained} hands strained, \
+         {own} touched his own body, {missed} missed"
+    );
+    assert!(lost == 0 && strained == 0 && own * 100 <= MANY && missed == 0);
 }

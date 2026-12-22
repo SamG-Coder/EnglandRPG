@@ -3,55 +3,99 @@ use super::*;
 use glam::Vec2;
 use std::time::Duration;
 
-/// Moments of a replay to keep, in sixtieths of a second.
-const PICTURES: [u32; 25] = [
-    12, 33, 44, 47, 50, 61, 89, 112, 119, 123, 127, 134, 160, 182, 209, 248, 270, 296, 326, 359,
-    374, 401, 442, 482, 539,
-];
+/// A replayed encounter. All times are sixtieths of a second.
+pub(super) struct Script {
+    pub length: u32,
+    /// When he begins to pull, how the mouse moves then, and for how long
+    /// he holds the button.
+    swings: &'static [(u32, Vec2)],
+    pull: u32,
+    steps: &'static [(K, u32, u32)],
+    /// He raises his guard and lowers it again.
+    guard: &'static [(u32, bool)],
+    pictures: &'static [u32],
+}
 
-/// The replayed encounter, in sixtieths of a second. One swing at a
-/// distance, then four with a step in and out again. Their paths differ to
-/// exercise lateral, overhead and rising cuts.
-const SWINGS: [(u32, Vec2); 5] = [
-    (16, Vec2::new(-7.0, -1.0)),
-    (90, Vec2::new(-8.0, -3.0)),
-    (154, Vec2::new(5.0, -7.0)),
-    (226, Vec2::new(2.0, 8.0)),
-    (299, Vec2::new(-7.0, -5.0)),
-];
-const STEPS: [(K, u32, u32); 8] = [
-    (K::KeyW, 99, 114),
-    (K::KeyS, 130, 158),
-    (K::KeyW, 159, 171),
-    (K::KeyS, 186, 208),
-    (K::KeyW, 219, 239),
-    (K::KeyS, 249, 273),
-    (K::KeyW, 316, 338),
-    (K::KeyS, 362, 386),
-];
-/// He raises his guard and lowers it again.
-const GUARD: [(u32, bool); 2] = [(190, true), (208, false)];
+/// One cut at a distance, then four with a step in and out again. Their
+/// paths differ to exercise lateral, overhead and rising cuts.
+pub(super) const QUICK: Script = Script {
+    length: 360,
+    swings: &[
+        (16, Vec2::new(7.0, 1.0)),
+        (90, Vec2::new(8.0, 3.0)),
+        (154, Vec2::new(-5.0, 7.0)),
+        (226, Vec2::new(-2.0, -8.0)),
+        (299, Vec2::new(7.0, 5.0)),
+    ],
+    pull: 20,
+    steps: &[
+        (K::KeyW, 99, 114),
+        (K::KeyS, 130, 158),
+        (K::KeyW, 159, 171),
+        (K::KeyS, 186, 208),
+        (K::KeyW, 219, 239),
+        (K::KeyS, 249, 273),
+        (K::KeyW, 316, 338),
+        (K::KeyS, 362, 386),
+    ],
+    guard: &[(190, true), (208, false)],
+    pictures: &[
+        12, 33, 44, 47, 50, 61, 89, 112, 119, 123, 127, 134, 160, 182, 209, 248, 270, 296, 326,
+        359, 374, 401, 442, 482, 539,
+    ],
+};
 
-/// What the player does at one of these moments.
-pub(super) fn script(moment: u32) -> Vec<Act> {
-    let mut acts = vec![];
-    for (key, from, to) in STEPS {
-        if moment == from || moment == to {
-            acts.push(Act::Key(key, moment == from));
+/// Four swings with all he has: from overhead at a distance, then from
+/// overhead, from the right and from the left with a step in.
+pub(super) const FULL: Script = Script {
+    length: 480,
+    swings: &[
+        (11, Vec2::new(0.5, 13.0)),
+        (114, Vec2::new(4.0, 12.0)),
+        (233, Vec2::new(13.0, 1.0)),
+        (340, Vec2::new(-13.0, 2.0)),
+    ],
+    pull: 42,
+    steps: &[
+        (K::KeyW, 23, 34),
+        (K::KeyS, 77, 99),
+        (K::KeyW, 126, 146),
+        (K::KeyS, 185, 207),
+        (K::KeyW, 268, 285),
+        (K::KeyS, 316, 338),
+        (K::KeyW, 358, 374),
+        (K::KeyS, 404, 426),
+    ],
+    guard: &[],
+    pictures: &[
+        25, 39, 52, 58, 62, 66, 70, 75, 85, 99, 136, 155, 161, 165, 169, 173, 178, 188, 202, 255,
+        274, 280, 284, 288, 292, 297, 307, 321, 362, 381, 387, 391, 395, 399, 404, 414, 428, 479,
+    ],
+};
+
+impl Script {
+    /// What the player does at one of these moments.
+    pub(super) fn acts(&self, moment: u32) -> Vec<Act> {
+        let mut acts = vec![];
+        for &(key, from, to) in self.steps {
+            if moment == from || moment == to {
+                acts.push(Act::Key(key, moment == from));
+            }
         }
+        for &(start, motion) in self.swings {
+            let end = start + self.pull;
+            if moment == start || moment == end {
+                acts.push(Act::Strike(moment == start));
+            }
+            if (start..end).contains(&moment) {
+                let turn = Vec2::ZERO;
+                acts.push(Act::Point { motion, turn });
+            }
+        }
+        let guard = self.guard.iter().filter(|g| g.0 == moment);
+        acts.extend(guard.map(|g| Act::Guard(g.1)));
+        acts
     }
-    for (start, motion) in SWINGS {
-        if moment == start || moment == start + 20 {
-            acts.push(Act::Strike(moment == start));
-        }
-        if (start..start + 20).contains(&moment) {
-            let turn = Vec2::ZERO;
-            acts.push(Act::Point { motion, turn });
-        }
-    }
-    let guard = GUARD.iter().filter(|g| g.0 == moment);
-    acts.extend(guard.map(|g| Act::Guard(g.1)));
-    acts
 }
 
 impl Live {
@@ -91,12 +135,12 @@ impl Live {
     /// Hand over what the player does during image `i` of the replayed
     /// encounter, at `hz` images a second. Every act keeps its own moment, so
     /// each display replays the same fight.
-    pub(super) fn script_fight(&mut self, i: u32, hz: u32) {
+    pub(super) fn script_fight(&mut self, script: &Script, i: u32, hz: u32) {
         let Some(bout) = &mut self.bout else { return };
         let end = f64::from(i + 1) / f64::from(hz);
         for moment in (60 * i).div_ceil(hz)..(60 * (i + 1)).div_ceil(hz) {
             let age = Duration::from_secs_f64(end - f64::from(moment) / 60.);
-            for act in script(moment) {
+            for act in script.acts(moment) {
                 bout.hear(act, age, 1. / hz as f32);
             }
         }
@@ -133,11 +177,13 @@ impl Live {
             self.close = Some((man, offset.into()));
         }
         let image = |moment: u32| (moment * hz).div_ceil(60);
-        let count = image(if std::env::var_os("ENGLANDRPG_COMBAT_SETTLE").is_some() {
-            540
+        let script = if std::env::var_os("ENGLANDRPG_COMBAT_FULL").is_some() {
+            &FULL
         } else {
-            360
-        });
+            &QUICK
+        };
+        let settle = std::env::var_os("ENGLANDRPG_COMBAT_SETTLE").map_or(0, |_| 180);
+        let count = image(script.length + settle);
         let wounds = flesh_review::Case::read()?;
         let count = wounds.as_ref().map_or(count, |w| w.frames);
         let mut attempts = 0;
@@ -153,7 +199,7 @@ impl Live {
                     case.prepare(self, i);
                 }
                 if wounds.as_ref().is_none_or(|w| w.fight) {
-                    self.script_fight(i, hz);
+                    self.script_fight(script, i, hz);
                 }
             }
             let before = Instant::now();
@@ -176,7 +222,7 @@ impl Live {
             } else if wounds.is_some() {
                 continue;
             }
-            if let Some(moment) = PICTURES.iter().find(|p| image(**p) == i) {
+            if let Some(moment) = script.pictures.iter().find(|p| image(**p) == i) {
                 self.save_presented(dir, &format!("combat-{moment:03}"))?;
             }
         }

@@ -1,12 +1,23 @@
 //! Opposed pads around the oval leather handle. Each contact can push,
 //! never pull. Tangential impulse is bounded by the available compression.
 //! A weak finger therefore removes both support and resistance to slip.
+//! Where the blade leads the hand, the pommel bears on the heel of it, and
+//! where it falls back, the handle bears on the root of the thumb.
 use super::super::arm::{Coupling, JointLoad};
 use super::{Body, CENTRE, Gauge, MASS, Palm};
+use crate::people::sword::Lay;
 use glam::{Vec2, Vec3};
 
 const FRICTION: f32 = 0.71;
 const PAD_COUNT: usize = 16;
+/// The wheel pommel and the handle just below the cross, from its middle.
+/// How far either sinks into a closed hand, and what that hand bears there.
+const POMMEL: f32 = -0.0709;
+const THROAT: f32 = 0.036;
+const SINK: f32 = 0.004;
+const PALM_N: f32 = 260.;
+/// Pressure of all four fingers together in a whole grip.
+const WHOLE_N: f32 = 474.;
 
 #[derive(Clone, Copy, Default)]
 struct Pad {
@@ -33,7 +44,7 @@ pub(super) fn constrain(
     let mut rate = joint.as_deref().map_or([0.; 7], |j| j.rate);
     // Each knuckle has a different reach along the changing handle radius.
     // Opposed pairs start equally loaded. The two preloads cancel exactly.
-    let mut pads = [Pad::default(); PAD_COUNT];
+    let mut pads = [Pad::default(); PAD_COUNT + 2];
     let spine = body.orientation * Vec3::Z;
     // The same give each second, however finely the step is divided.
     let give = 1. - 0.78_f32.powf(dt * 360.);
@@ -64,6 +75,37 @@ pub(super) fn constrain(
             }
             pad.limit = force * dt * if major { 0.72 } else { 1.28 };
             pad.pressure = pad.limit * 0.5;
+        }
+    }
+    if let Some(limb) = joint.as_deref() {
+        let normal = a.orientation * Vec3::X;
+        let lay = limb.links.lay.angle;
+        let limit = PALM_N * (forces.iter().sum::<f32>() / WHOLE_N).min(1.) * dt;
+        // As the handle comes to lie slantwise it lets the pommel up to the
+        // heel and leaves the thumb.
+        let rooms = [(POMMEL, Lay::MOST - lay), (THROAT, lay)];
+        for ((z, turn), pad) in rooms.into_iter().zip(&mut pads[PAD_COUNT..]) {
+            let offset = Vec3::Z * z;
+            let arm = body.orientation * (offset - Vec3::Z * CENTRE);
+            let start = a.point(offset);
+            let deep = (start - body.position - arm).dot(normal) - z.abs() * turn - SINK;
+            if deep <= 0. {
+                continue;
+            }
+            let side = spine.cross(normal).normalize();
+            *pad = Pad {
+                arm,
+                normal,
+                side,
+                drive: (b.point(offset) - start + normal * (deep * give)) / dt,
+                limit,
+                ..Pad::default()
+            };
+            for (k, axis) in [normal, side, spine].into_iter().enumerate() {
+                pad.response[k] = limb.coupling(body.position + arm, axis);
+                let inverse = body.effective_mass(arm, axis).recip() + pad.response[k].inverse;
+                pad.effective[k] = inverse.recip();
+            }
         }
     }
     let velocity = body.velocity;
@@ -102,7 +144,7 @@ pub(super) fn constrain(
     gauge.moment_nm = gauge.moment_nm.max(wrist.length() / dt);
     let mut active = 0.;
     let mut use_sum = 0.;
-    for pad in pads {
+    for pad in &pads[..PAD_COUNT] {
         if pad.limit > 0. {
             use_sum += (pad.pressure * 2. / pad.limit - 1.)
                 .abs()

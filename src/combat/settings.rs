@@ -151,7 +151,7 @@ mod tests {
                     _ => {}
                 }
                 if (32..72).contains(&t) {
-                    self.duel.drag(Vec2::new(-3.5, -0.5));
+                    self.duel.drag(Vec2::new(3.5, 0.5));
                 }
                 let speed = if (80..140).contains(&i) { 1.6 } else { 0. };
                 let next = self.eye - Vec3::Y * speed * STEP;

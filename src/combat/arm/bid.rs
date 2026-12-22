@@ -47,6 +47,7 @@ impl Bid {
 
     /// `firm` is the share of a whole grip that he has, and `strength` what
     /// is left at each joint. `haste` is how much of it he sets off with.
+    /// Above one he puts his whole body into it.
     pub fn follow(
         &mut self,
         command: &mut ArmCommand,
@@ -65,14 +66,17 @@ impl Bid {
             command.angle = self.angle;
             return;
         }
+        let all = haste.max(1.);
+        let haste = haste.min(1.);
         let links = command.links(command.base, self.angle);
         let hold = Hold {
             still: self.still(command, &links, arm, h),
             most: arm.reserve(self.angle, self.rate, strength),
             firm: firm.max(0.15),
+            all,
             links: &links,
         };
-        let hard = HARD * arm.vigour(strength).clamp(0.1, 1.2);
+        let hard = HARD * all * arm.vigour(strength).clamp(0.1, 1.2);
         let strain = |a: Angles| hold.strain(a).max(dot(a, a).sqrt() / hard);
         // A goal that jumps has no pace to match.
         let jump = (0..7).any(|i| (goal[i] - last[i]).abs() > 1.6 * RATE[i] * h);
@@ -92,18 +96,26 @@ impl Bid {
                 still: Load::new(&end, Vec3::Z * 9.81, Vec3::ZERO),
                 most: arm.reserve(goal, [0.; 7], strength),
                 firm: hold.firm,
+                all,
                 links: &end,
             };
             let brake = strain(back).max(there.strain(back)) / haste;
             let close = (2. * 0.55 * far / brake).sqrt().min(30. * far);
             want = map(|i| want[i] + way[i] * close);
         }
-        let over = (0..7).fold(1f32, |m, i| m.max(want[i].abs() / RATE[i]));
+        let over = (0..7).fold(1f32, |m, i| m.max(want[i].abs() / (all * RATE[i])));
         let push = map(|i| (want[i] / over - self.rate[i]) / h);
         // He may set off gently, but he always stops as hard as he can.
         let spend = if dot(push, self.rate) < 0. { 1. } else { haste };
         let ease = (strain(push) / spend).max(1.).recip();
-        self.rate = map(|i| self.rate[i] + push[i] * ease * h);
+        let mut push = push.map(|v| v * ease);
+        if all > 1. {
+            let full = map(|i| (want[i] / over - self.rate[i]) / h);
+            let lag = hold.lag(full, hard * spend, self.angle);
+            let share = ((all - 1.) / 0.25).min(1.);
+            push = map(|i| push[i] + (lag[i] - push[i]) * share);
+        }
+        self.rate = map(|i| self.rate[i] + push[i] * h);
         self.shy(command, &links);
         self.angle = map(|i| (self.angle[i] + self.rate[i] * h).clamp(MIN[i], MAX[i]));
         command.angle = self.angle;
@@ -175,18 +187,24 @@ impl Load {
     }
 }
 
+/// Share of what is left of `most` that he would need.
+fn part(want: f32, held: f32, most: f32) -> f32 {
+    want / (most - held).max(0.25 * most + 0.2)
+}
+
 /// What his hand, forearm and wrist hold at one moment, and could hold.
 struct Hold<'a> {
     links: &'a Links,
     still: Load,
     most: [[f32; 2]; 7],
     firm: f32,
+    /// One, or more when he puts all he has into it.
+    all: f32,
 }
 
 impl Hold<'_> {
-    /// Share of what he has left that the sword would take up if the joints
-    /// sped up like this.
-    fn strain(&self, a: Angles) -> f32 {
+    /// What the sword asks of the hand if the joints speed up like this.
+    fn load(&self, a: Angles) -> Load {
         let arm = self.links.hilt.z_axis.truncate() * CENTRE;
         let mut speed = Vec3::ZERO;
         let mut spin = Vec3::ZERO;
@@ -195,17 +213,55 @@ impl Hold<'_> {
             speed += shift * rate;
             spin += turn * rate;
         }
-        let load = Load::new(self.links, speed, spin);
-        let part = |want: f32, held: f32, most: f32| want / (most - held).max(0.25 * most + 0.2);
+        Load::new(self.links, speed, spin)
+    }
+
+    /// Share of what his fingers have left that this would take.
+    fn fist(&self, load: &Load) -> f32 {
         let along = |want: Vec3, held: Vec3, most: f32| {
             let way = want.normalize_or_zero();
             part(want.length(), held.dot(way), most * self.firm)
         };
         let moment = along(load.moment, self.still.moment, MOMENT_NM);
-        let force = along(load.force, self.still.force, FORCE_N);
-        (4..7).fold(moment.max(force), |worst, i| {
+        moment.max(along(load.force, self.still.force, FORCE_N * self.all))
+    }
+
+    /// The shoulder and the elbow go on as hard as they can. Where the blade
+    /// is too heavy for the wrist it stays behind, and comes round later.
+    fn lag(&self, push: Angles, hard: f32, angle: Angles) -> Angles {
+        let fit = |a: Angles| {
+            let strain = self.fist(&self.load(a)).max(dot(a, a).sqrt() / hard);
+            a.map(|v| v / strain.max(1.))
+        };
+        let mut a = fit(push);
+        for _ in 0..3 {
+            for i in (4..7).rev() {
+                let most = self.most[i].map(|v| (SPARE * self.all).min(1.) * v);
+                let now = self.load(a).at(self.links, i) + self.still.at(self.links, i);
+                let over = now - now.clamp(-most[0], most[1]);
+                let stop = if over > 0. {
+                    angle[i] - MIN[i]
+                } else {
+                    MAX[i] - angle[i]
+                };
+                if over == 0. || stop < 0.03 {
+                    continue;
+                }
+                let mut unit = [0.; 7];
+                unit[i] = 1.;
+                a[i] -= over / self.load(unit).at(self.links, i).max(0.01);
+            }
+        }
+        fit(a)
+    }
+
+    /// Share of what he has left that the sword would take up if the joints
+    /// sped up like this.
+    fn strain(&self, a: Angles) -> f32 {
+        let load = self.load(a);
+        (4..7).fold(self.fist(&load), |worst, i| {
             let want = load.at(self.links, i);
-            let most = SPARE * self.most[i][usize::from(want > 0.)];
+            let most = (SPARE * self.all).min(1.) * self.most[i][usize::from(want > 0.)];
             let held = self.still.at(self.links, i) * want.signum();
             worst.max(part(want.abs(), held, most))
         })

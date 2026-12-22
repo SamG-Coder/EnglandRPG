@@ -11,18 +11,59 @@ pub(super) struct Blow {
     pub report: serde_json::Value,
 }
 
-/// Swing once and watch for `seconds` from the start. An alert man sees every
-/// stroke coming and the other never does. `gap` is where he stands as the
-/// arm is drawn back. He may still step away.
-pub(super) fn swing(
-    duel: &mut Duel,
-    floor: &Footing,
-    degrees: f32,
-    gap: f32,
-    seconds: f32,
-    alert: bool,
-    wait: usize,
-) -> Blow {
+/// One stroke at the other man.
+#[derive(Clone, Copy)]
+pub(super) struct Try {
+    pub degrees: f32,
+    /// Where he stands as the arm is drawn back. He may still step away.
+    pub gap: f32,
+    /// How long to watch from the start.
+    pub seconds: f32,
+    /// An alert man sees every stroke coming and the other never does.
+    pub alert: bool,
+    /// Steps before the pull, and how many that takes.
+    pub wait: usize,
+    pub pull: usize,
+    /// Counts of the mouse in all.
+    pub far: f32,
+}
+
+impl Try {
+    /// A quick cut that nobody sees coming.
+    pub fn quick(degrees: f32, gap: f32) -> Self {
+        Self {
+            degrees,
+            gap,
+            seconds: 1.7,
+            alert: false,
+            wait: 0,
+            pull: 40,
+            far: 140.,
+        }
+    }
+
+    /// The same with all he has.
+    pub fn full(degrees: f32, gap: f32) -> Self {
+        Self {
+            seconds: 2.1,
+            pull: 80,
+            far: 520.,
+            ..Self::quick(degrees, gap)
+        }
+    }
+}
+
+/// Strike once and see what comes of it.
+pub(super) fn swing(duel: &mut Duel, floor: &Footing, stroke: Try) -> Blow {
+    let Try {
+        degrees,
+        gap,
+        seconds,
+        alert,
+        wait,
+        pull,
+        far,
+    } = stroke;
     let feet = Vec3::NEG_Y * (2.02 - gap);
     duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, floor).unwrap();
     duel.rival.skill = if alert { 9. } else { 0. };
@@ -38,10 +79,10 @@ pub(super) fn swing(
         if i == wait + 24 {
             duel.press(true);
         }
-        if (wait + 24..wait + 64).contains(&i) {
-            duel.drag(Vec2::from_angle(degrees.to_radians()) * 3.5);
+        if (wait + 24..wait + 24 + pull).contains(&i) {
+            duel.drag(Vec2::from_angle(degrees.to_radians()) * (-far / pull as f32));
         }
-        if i == wait + 64 {
+        if i == wait + 24 + pull {
             duel.press(false);
         }
         let frame = gait.step(&duel.fighters[0].walk, feet, dt, |_| 0.).frame;
@@ -61,30 +102,98 @@ pub(super) fn swing(
     }
 }
 
-#[test]
-#[ignore = "single blows on the two fitted residents"]
-fn fitted_blows() {
-    let start = std::time::Instant::now();
-    let jobs: Vec<(f32, f32)> = (0..24)
-        .flat_map(|d| [0.85, 1.0, 1.15].map(|g| (d as f32 * 15., g)))
-        .collect();
-    let rows: Vec<Blow> = std::thread::scope(|s| {
-        let threads: Vec<_> = jobs
-            .chunks(jobs.len().div_ceil(6))
-            .map(|jobs| {
+/// From every side and three distances.
+fn all_round(stroke: fn(f32, f32) -> Try) -> Vec<Try> {
+    (0..24)
+        .flat_map(|d| [0.85, 1.0, 1.15].map(|gap| stroke(d as f32 * 15., gap)))
+        .collect()
+}
+
+/// Each on its own, by the same man.
+fn all(strokes: &[Try]) -> Vec<Blow> {
+    std::thread::scope(|s| {
+        let threads: Vec<_> = strokes
+            .chunks(strokes.len().div_ceil(6))
+            .map(|strokes| {
                 s.spawn(move || {
                     let (mut duel, floor) = fitted();
-                    jobs.iter()
-                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 1.7, false, 0))
+                    (strokes.iter())
+                        .map(|&stroke| swing(&mut duel, &floor, stroke))
                         .collect::<Vec<_>>()
                 })
             })
             .collect();
-        threads
-            .into_iter()
+        (threads.into_iter())
             .flat_map(|t| t.join().unwrap())
             .collect()
-    });
+    })
+}
+
+/// What a swing with all he has does to a man who does not see it coming,
+/// and to one who raises his guard against it.
+#[test]
+#[ignore = "single blows on the two fitted residents"]
+fn fitted_full_swings_hit_harder() {
+    let mut most = vec![];
+    for (name, stroke) in [
+        ("quick", Try::quick as fn(f32, f32) -> Try),
+        ("full", Try::full),
+    ] {
+        for alert in [false, true] {
+            let strokes: Vec<Try> = (all_round(stroke).into_iter())
+                .map(|stroke| Try { alert, ..stroke })
+                .collect();
+            let rows = all(&strokes);
+            let count = |kind: &str, who: &str, man: u64| {
+                let there = |b: &&Blow| {
+                    let events = b.report["events"].as_array().unwrap();
+                    let his = |e: &serde_json::Value| who.is_empty() || e[who] == man;
+                    events.iter().any(|e| e["kind"] == kind && his(e))
+                };
+                rows.iter().filter(there).count()
+            };
+            let hurt = [
+                count("contact", "target", 1),
+                count("parry", "", 0),
+                count("broken", "target", 1),
+                count("severed", "target", 1),
+                count("release", "by", 1),
+                count("down", "who", 1),
+                count("release", "by", 0),
+                count("down", "who", 0),
+            ];
+            println!(
+                "{name:5} at {}: {} struck, {} parried, {} broken, {} off, {} disarmed, {} fell | \
+                 he lost his own sword {} times and fell {}",
+                if alert {
+                    "a raised guard"
+                } else {
+                    "an open man"
+                },
+                hurt[0],
+                hurt[1],
+                hurt[2],
+                hurt[3],
+                hurt[4],
+                hurt[5],
+                hurt[6],
+                hurt[7]
+            );
+            most.push(hurt);
+        }
+    }
+    let (quick, full) = (most[0], most[2]);
+    assert!(
+        full[2] + full[3] > quick[2] + quick[3] + 5,
+        "{quick:?} {full:?}"
+    );
+}
+
+#[test]
+#[ignore = "single blows on the two fitted residents"]
+fn fitted_blows() {
+    let start = std::time::Instant::now();
+    let rows = all(&all_round(Try::quick));
     let mut out = String::new();
     for b in &rows {
         let r = &b.report;
@@ -145,27 +254,18 @@ fn fitted_blows() {
 #[ignore = "single blows on the two fitted residents"]
 fn fitted_parries() {
     // They sway while they stand, so every cut comes at three moments.
-    let jobs: Vec<(f32, f32, usize)> = (0..24)
-        .flat_map(|d| [0.95, 1.05, 1.15].map(|g| (d as f32 * 15., g)))
-        .flat_map(|(d, g)| [0, 130, 260].map(|wait| (d, g, wait)))
-        .collect();
-    let rows: Vec<Blow> = std::thread::scope(|s| {
-        let threads: Vec<_> = jobs
-            .chunks(jobs.len().div_ceil(6))
-            .map(|jobs| {
-                s.spawn(move || {
-                    let (mut duel, floor) = fitted();
-                    jobs.iter()
-                        .map(|&(d, gap, wait)| swing(&mut duel, &floor, d, gap, 1.35, true, wait))
-                        .collect::<Vec<_>>()
-                })
+    let jobs: Vec<Try> = (0..24)
+        .flat_map(|d| [0.95, 1.05, 1.15].map(|gap| Try::quick(d as f32 * 15., gap)))
+        .flat_map(|stroke| {
+            [0, 130, 260].map(|wait| Try {
+                seconds: 1.35,
+                alert: true,
+                wait,
+                ..stroke
             })
-            .collect();
-        threads
-            .into_iter()
-            .flat_map(|t| t.join().unwrap())
-            .collect()
-    });
+        })
+        .collect();
+    let rows = all(&jobs);
     let mut total = [0; 4];
     for b in &rows {
         let events = b.report["events"].as_array().unwrap();
