@@ -7,17 +7,21 @@ pub(crate) use digits::grip_bends;
 mod fall;
 pub(crate) use fall::Fall;
 mod gaze;
+pub(crate) mod lids;
+mod life;
 mod locomotion;
 mod skeleton;
 mod stance;
 mod stride;
 pub(crate) use stance::{Sole, Stance};
+mod poise;
+pub(crate) use poise::Strain;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
 
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::{Locomotion, Motion};
-pub(crate) use skeleton::{Frame, JOINTS};
+pub(crate) use skeleton::{FACE, Frame, JOINTS};
 pub(crate) use stride::Walk;
 
 use glam::{Mat4, Quat, Vec3};
@@ -100,6 +104,8 @@ pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
+    /// Points that move with the eyelids.
+    pub lids: lids::Overrides,
 }
 
 pub(crate) struct Actor {

@@ -131,6 +131,12 @@ impl Response {
         }
     }
 
+    /// Use he has lost of his empty arm, from nothing to one.
+    pub fn lame(&self) -> f32 {
+        let [upper, fore] = [Site::Arm(1), Site::Forearm(1)].map(|s| self.limbs[s.index()]);
+        1. - upper.strength(1.) * fore.strength(0.6)
+    }
+
     /// What is left of his strength in a sound limb.
     pub fn capacity(&self) -> f32 {
         let pain = 0.60 * (1. - (-1.4 * self.shock).exp());

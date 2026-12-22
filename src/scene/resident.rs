@@ -3,7 +3,7 @@
 use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Region, Walk, cloth};
+use crate::people::{Actor, Piece, Region, Walk, cloth, lids::Lids};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
@@ -296,6 +296,7 @@ impl Outfit {
             }
             let mut at = first / 3;
             let mut end = start as u32;
+            let mut openings = None;
             for (index, section) in item.sections.into_iter().enumerate() {
                 let name = format!(
                     "Resident | {} | {} | {index} {}",
@@ -318,11 +319,22 @@ impl Outfit {
                     ensure!(first >= end, "overlapping animated resident sections");
                     end = ids.iter().max().unwrap() + 1;
                     let range = first..end;
-                    let rigid = (section.layer == Layer::Eyes && section.binding.is_none())
-                        || (section.layer == Layer::Hair
-                            && scene.vertices[first as usize..end as usize]
-                                .iter()
-                                .all(|v| v.position.z > 1.511 + a.walk.stature));
+                    let point = |k: u32| scene.vertices[k as usize].position.truncate();
+                    if section.layer == Layer::Skin && openings.is_none() {
+                        openings = Lids::read(&a.walk, point, ids);
+                    }
+                    let lids = match (&openings, section.layer) {
+                        (Some(l), Layer::Skin) => l.surface(range.clone(), point),
+                        (Some(l), Layer::Eyes) if section.binding.is_none() => {
+                            l.surface(range.clone(), point)
+                        }
+                        (Some(l), Layer::Hair) => l.strands(range.clone(), ids, point),
+                        _ => vec![],
+                    };
+                    let rigid = lids.is_empty()
+                        && ((section.layer == Layer::Eyes && section.binding.is_none())
+                            || (section.layer == Layer::Hair
+                                && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
                     part.kind = if rigid {
                         Kind::Head
                     } else {
@@ -339,6 +351,7 @@ impl Outfit {
                             } else {
                                 Region::Body
                             }),
+                            lids,
                         });
                         Kind::Skinned
                     };

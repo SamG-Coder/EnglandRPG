@@ -100,6 +100,8 @@ impl Opponent {
         dt: f32,
     ) -> Frame {
         let [player, rival] = fighters;
+        player.watch(rival);
+        rival.watch(player);
         let relative = (eye - self.eye).truncate();
         let distance = relative.length();
         let dir = relative.normalize_or(Vec2::Y);

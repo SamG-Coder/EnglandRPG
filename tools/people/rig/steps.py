@@ -1,6 +1,7 @@
 """Choose supported footfalls on the traced triangles. The runtime solves the gait."""
 
 import math
+import random
 
 import numpy as np
 
@@ -13,6 +14,21 @@ def rotation(pitch, bank):
     return np.array([[y, v * u, x * v], [0.0, x, -u], [-v, y * u, y * x]])
 
 
+def heading(turn):
+    c, s = math.cos(turn), math.sin(turn)
+    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def bearing(delta):
+    """Radians each foot turns out, right then left, and how far the left one
+    rests ahead of the right in metres. Nobody stands with his feet square
+    and parallel, and no two men stand alike.
+    """
+    own = random.Random(round(delta * 1e6))
+    turn = [sign * own.uniform(0.075, 0.155) for sign in (-1, 1)]
+    return turn, own.choice((-1, 1)) * own.uniform(0.024, 0.044)
+
+
 def floor(triangles, p):
     lo, hi = p.min(0), p.max(0)
     near = ((triangles[:, :, :2].min(1) <= hi) & (triangles[:, :, :2].max(1) >= lo)).all(1)
@@ -22,14 +38,17 @@ def floor(triangles, p):
     return z
 
 
-def support(ground, origin, rot, sole, pivot, forward):
+def support(ground, origin, rot, sole, pivot, forward, turn=0.0):
     """Fit the two sides of the heel and ball of the foot, then lift to
     the highest contact. Rotate about this foot instead of the figure origin.
+    The turn of the toes is not part of the result.
     """
     rel = sole - pivot
     groups = 2 * (sole[:, 1] < -0.064) + (rel[:, 0] > 0.0)
     if np.unique(groups).size != 4:
         raise ValueError("Incomplete support polygon")
+    rel = rel @ heading(turn).T
+    sole = pivot + rel
     pitch = bank = 0.0
     move = np.array([0.0, -forward, 0.0])
     for _ in range(6):
@@ -78,59 +97,58 @@ def schedule(
     origin = np.array(origin)
     rot = np.array([[math.cos(yaw), math.sin(yaw)], [-math.sin(yaw), math.cos(yaw)]])
     ground = terrain(scene, origin[:2], steps * stride + 0.48)
-    order = []
-    start_roll = []
-    for j in range(1, steps + 2):
+    turn, stagger = bearing(delta)
+    stance, order, start_roll = [], [], []
+    # He rests on the first two and walks over the others.
+    for j in range(-1, steps + 2):
         leg = (j - 1) % 2
         sign = 2 * leg - 1
         foot = skin[(skin[:, 0] * sign > 0.015) & (skin[:, 2] < 0.024)]
         if len(foot) < 30:
             raise ValueError("Missing planted foot")
-        if j <= 2:
-            initial = roll_support(
-                ground,
-                origin,
-                rot,
-                foot,
-                np.zeros(3),
-                np.eye(3),
-                sign,
-                0.0,
-                sole_z,
-                0.15 if j == 1 else 0.37,
-            )
-            start_roll.append(initial["push"])
-        target = min(j, steps) * stride
+        walking = 0 < j < steps
+        target = j * stride if walking else max(0, min(j, steps)) * stride + 0.5 * stagger * sign
         # A narrower base during locomotion. Settle back into the original
         # width when the trailing foot catches up at the end of the walk.
-        narrow = -0.025 * sign if j < steps else 0.0
+        narrow = -0.025 * sign if walking else 0.0
         pivot = np.array([0.087 * sign, 0.010, 0.0])
         start = origin.copy()
         start[:2] += np.array([narrow, 0.0]) @ rot
         options = []
-        for adjust in (0.0, -0.03, 0.03):
-            shift, orient, spread = support(ground, start, rot, foot, pivot, target + adjust)
+        for adjust in (0.0, -0.03, 0.03) if j > 0 else (0.0,):
+            shift, orient, spread = support(
+                ground, start, rot, foot, pivot, target + adjust, turn[leg]
+            )
             shift[0] += narrow
             score = spread + 0.13 * abs(adjust)
             options.append((score, shift, orient))
         _, shift, orient = min(options, key=lambda a: a[0])
-        order.append(
-            dict(
-                leg=leg,
-                time=round(1.05 + (j - 1) * interval, 5),
-                translation=shift.tolist(),
-                basis=orient.T.tolist(),
-                **roll_support(
-                    ground,
-                    origin,
-                    rot,
-                    foot,
-                    shift,
-                    orient,
-                    sign,
-                    0.093 if j == steps + 1 else 0.18,
-                    sole_z,
-                ),
-            )
+        spin = heading(turn[leg])
+        rolls = roll_support(
+            ground,
+            origin,
+            rot,
+            foot,
+            shift + orient @ (pivot - spin @ pivot),
+            orient @ spin,
+            sign,
+            0.093 if j == steps + 1 else 0.18,
+            sole_z,
+            0.15 if j == -1 else 0.37,
         )
-    return dict(stature=delta, steps=order, sole_z=sole_z, initial_push=start_roll)
+        placed = dict(
+            leg=leg,
+            time=0.0,
+            translation=shift.tolist(),
+            basis=orient.T.tolist(),
+            turn=turn[leg],
+        )
+        if j > 0:
+            placed.update(rolls, time=round(1.05 + (j - 1) * interval, 5))
+            order.append(placed)
+        else:
+            stance.append(placed)
+            start_roll.append(rolls["push"])
+    return dict(
+        stature=delta, stance=stance, steps=order, sole_z=sole_z, initial_push=start_roll
+    )

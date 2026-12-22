@@ -14,6 +14,32 @@ pub(crate) fn level(height: f32) -> Walk {
     serde_json::from_value(json!({"stature":height,"steps":steps})).unwrap()
 }
 
+/// How many millimetres nearer to the skirts a hand comes than when he was
+/// dressed. They hang round the upright line below his hips.
+pub(super) fn crowding(rig: &Walk, f: &Frame, i: usize) -> f32 {
+    use {skeleton::*, stride::side};
+
+    let h = rig.stature;
+    let bind = rig.arm_bind(i);
+    let nearest = |joints: &[Rigid; JOINTS]| {
+        let middle = joints[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
+        let mut least = f32::MAX;
+        for (d, knuckles) in digits::PIVOTS.iter().enumerate().take(4) {
+            let ends = knuckles.map(|p| {
+                Vec3::from_array(p) * Vec3::new(side(i), 1., 1.) * 0.001 + Vec3::Z * (0.478 * h)
+            });
+            let ends = ends.into_iter().chain([digits::tip(i, h, d, 0.)]);
+            for (k, p) in ends.enumerate() {
+                let dressed = bind.rotation.conjugate() * (p - bind.offset);
+                let p = joints[finger(i, d) + k.min(2)].point(dressed) - middle;
+                least = least.min(p.truncate().length());
+            }
+        }
+        least
+    };
+    1000. * (nearest(&[Rigid::ID; JOINTS]) - nearest(&f.joints))
+}
+
 #[test]
 fn sole_contact_is_stationary_through_roll_and_weight_transfer() {
     for h in [-0.09, 0., 0.105] {
@@ -119,6 +145,61 @@ fn malformed_support_and_impossible_step_rejected() {
         c[key] = value;
         let walk: Walk = serde_json::from_value(json!({"stature":0.0,"steps":[c,b]})).unwrap();
         assert!(walk.validate().is_err());
+    }
+}
+
+#[test]
+fn turned_out_boots_hold_the_places_of_their_plan() {
+    use skeleton::*;
+    let turn = [-0.14_f32, 0.10];
+    let foot = |leg: usize, time: f32, ahead: f32| {
+        json!({
+            "leg":leg, "time":time, "turn":turn[leg],
+            "basis":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]], "translation":[0.,-ahead,0.]
+        })
+    };
+    let step = |i: usize| (1.05 + 0.54 * i as f32, 0.52 * (i + 1).min(6) as f32);
+    let steps: Vec<_> = (0..7).map(|i| foot(i % 2, step(i).0, step(i).1)).collect();
+    let rest = [-0.017, 0.017];
+    let stance = [foot(0, 0., rest[0]), foot(1, 0., rest[1])];
+    let plan = json!({"stature":0.0146,"stance":stance,"steps":steps});
+    let walk: Walk = serde_json::from_value(plan.clone()).unwrap();
+    walk.validate().unwrap();
+    // He stands over the middle of both feet.
+    assert!(walk.sample(0.).root.truncate().length() < 1e-5);
+    for tick in 0..600 {
+        let t = tick as f32 / 120.;
+        let pose = walk.sample(t);
+        for i in 0..2 {
+            let own = || (0..7).filter(|n| n % 2 == i);
+            if own().any(|n| (step(n).0 - 0.436..step(n).0).contains(&t)) {
+                continue;
+            }
+            let ahead = own()
+                .rfind(|&n| step(n).0 <= t)
+                .map_or(rest[i], |n| step(n).1);
+            let middle = Vec3::new(0.087 * stride::side(i), 0.010, 0.);
+            let planned = |v: Vec3| {
+                middle + Quat::from_rotation_z(turn[i]) * (v - middle) + Vec3::NEG_Y * ahead
+            };
+            // The heel or the toe carries him, whichever is down.
+            let slip = [(FOOT, 0.055), (TOE, -0.193)].map(|(joint, y)| {
+                let v = Vec3::new(middle.x, y, -0.011);
+                let at = pose.joints[limb(i) + joint].point(v) + pose.root;
+                at.distance(planned(v))
+            });
+            assert!(slip[0].min(slip[1]) < 1e-4, "foot {i} slid at {t} {slip:?}");
+        }
+    }
+    for (key, value) in [
+        ("leg", json!(1)),
+        ("turn", json!(0.5)),
+        ("translation", json!([0., -0.4, 0.])),
+    ] {
+        let mut bad = plan.clone();
+        bad["stance"][0][key] = value;
+        let walk: Walk = serde_json::from_value(bad).unwrap();
+        assert!(walk.validate().is_err(), "{key}");
     }
 }
 

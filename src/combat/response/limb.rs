@@ -8,8 +8,8 @@ const PELVIS: usize = 0;
 const RIGHT: usize = 5;
 const FINGERS: usize = 21;
 const NECK: usize = 3;
-/// Head and eyes.
-pub(super) const HEAD: [usize; 3] = [4, 51, 52];
+/// The skull, the eyes and their lids.
+pub(super) use crate::people::FACE as HEAD;
 pub(in super::super) const LIMBS: usize = 11;
 
 /// Side 0 is the sword arm and the leg below it.

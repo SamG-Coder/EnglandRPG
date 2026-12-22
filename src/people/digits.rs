@@ -96,11 +96,6 @@ pub(super) fn bind(i: usize, x: f32, y: f32, z: f32) -> Weights {
     Weights::blend(hand, k, k + 1, root * (1. - tip), root * tip)
 }
 
-pub(super) fn pose(j: &mut [Rigid; JOINTS], i: usize, h: f32, lag: f32, time: f32) {
-    let strength = 0.76 + 0.18 * lag + 0.05 * (time * 2.2 + side(i)).sin();
-    close(j, i, h, strength);
-}
-
 /// The fist round the handle where that lies square across the palm, half
 /// slanted and fully slanted. For each digit the flexion of its three
 /// knuckles, then a turn in the plane of the palm and one out of it at the
@@ -203,24 +198,40 @@ pub(super) fn grip(
     std::array::from_fn(|i| contact[i] * contact[4])
 }
 
-fn close(j: &mut [Rigid; JOINTS], i: usize, h: f32, strength: f32) {
+/// One finger bent beyond the relaxed fitting, knuckle by knuckle.
+fn bent(i: usize, h: f32, d: usize, strength: f32) -> [(Vec3, Quat); 3] {
     let s = side(i);
-    let axis = Vec3::new(-0.309, 0.951 * s, 0.).normalize();
-    let scale = Vec3::new(s, 1., 1.) * 0.001;
-    let lift = Vec3::Z * (0.478 * h);
-    for (d, points) in PIVOTS.iter().enumerate() {
+    let (axis, bends) = if d == 4 {
+        (Vec3::new(0.89, 0.45 * s, 0.), [0.063, 0.142, 0.115])
+    } else {
+        (Vec3::new(-0.309, 0.951 * s, 0.), [0.135, 0.232, 0.099])
+    };
+    let axis = axis.normalize();
+    let curl = [1.06, 1., 0.95, 0.77, 0.58][d] * strength;
+    std::array::from_fn(|k| {
+        let at = Vec3::from_array(PIVOTS[d][k]) * Vec3::new(s, 1., 1.) * 0.001;
+        let turn = Quat::from_axis_angle(axis, curl * bends[k]);
+        (at + Vec3::Z * (0.478 * h), turn)
+    })
+}
+
+/// Bend each finger beyond the relaxed fitting, little finger first.
+pub(super) fn close(j: &mut [Rigid; JOINTS], i: usize, h: f32, strength: [f32; 5]) {
+    for (d, &strength) in strength.iter().enumerate() {
         let mut parent = j[limb(i) + HAND];
-        let curl = [1.06, 1., 0.95, 0.77, 0.58][d] * strength;
-        for (k, p) in points.iter().enumerate() {
-            let position = Vec3::from_array(*p) * scale + lift;
-            let rotation = if d == 4 {
-                let opposition = Vec3::new(0.89, 0.45 * s, 0.).normalize();
-                Quat::from_axis_angle(opposition, curl * [0.063, 0.142, 0.115][k])
-            } else {
-                Quat::from_axis_angle(axis, curl * [0.135, 0.232, 0.099][k])
-            };
-            parent = parent.child(position, rotation);
+        for (k, (at, turn)) in bent(i, h, d, strength).into_iter().enumerate() {
+            parent = parent.child(at, turn);
             j[finger(i, d) + k] = parent;
         }
     }
+}
+
+/// Where a fingertip lies beside the hand once `close` has bent the finger.
+pub(super) fn tip(i: usize, h: f32, d: usize, strength: f32) -> Vec3 {
+    let [_, b, c] = PIVOTS[d].map(Vec3::from_array);
+    let end = (c + (c - b) * 0.75) * Vec3::new(side(i), 1., 1.) * 0.001;
+    let last = bent(i, h, d, strength)
+        .into_iter()
+        .fold(Rigid::ID, |parent, (at, turn)| parent.child(at, turn));
+    last.point(end + Vec3::Z * (0.478 * h))
 }
