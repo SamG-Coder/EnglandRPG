@@ -87,14 +87,10 @@ impl Nature {
 
     /// The latest occurrence of a habit and the seconds since it began.
     pub fn latest(self, habit: Habit, t: f64) -> (i64, f32) {
-        let mut k = (t / habit.mean).floor() as i64 + 1;
-        loop {
-            let since = t - self.when(habit, k);
-            if since >= 0. {
-                return (k, since as f32);
-            }
-            k -= 1;
-        }
+        // Each one falls within an interval of its own.
+        let k = (t / habit.mean).floor() as i64;
+        let k = if self.when(habit, k) <= t { k } else { k - 1 };
+        (k, (t - self.when(habit, k)) as f32)
     }
 
     /// The leg that carries him, -1 right to 1 left. He changes over now
@@ -158,9 +154,7 @@ impl Nature {
             (own * (1. + 0.17 * self.bias(FINGER, id)) + 0.09 * drift + squeeze).max(0.1)
         })
     }
-}
 
-impl Nature {
     /// Radians a foot turns out while he stands or walks. The two differ.
     pub fn splay(self, i: usize) -> f32 {
         0.115 + 0.045 * self.bias(SPLAY, i as i64)
