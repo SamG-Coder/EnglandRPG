@@ -117,8 +117,11 @@ impl System for Trade {
         }
         self.trough(now);
         if let Some(it) = self.busy.take_if(|it| now.parish.now >= it.until) {
-            let wage = it.job.and_then(|job| now.parish.earn(job));
-            let line = wage.map_or(it.line, |wage| paid(&wage, "for the day"));
+            let line = it.job.map_or(it.line, |job| match now.parish.earn(job) {
+                Some(wage) => paid(&wage, "for the day"),
+                // Something was brought to him meanwhile, and he paid for it.
+                None => format!("{} has no money left to pay you", name(&job.who)),
+            });
             // It is dark. He hears it when he can see again.
             self.busy = Some(Busy {
                 until: now.parish.now,
@@ -415,6 +418,7 @@ mod tests {
         menu::width,
         parish::{Date, Thing, money::Purse},
     };
+    use glam::Vec2;
 
     /// He stands before the smith on this day of September.
     fn smithy(day: i64, hour: f64) -> Living {
@@ -436,6 +440,32 @@ mod tests {
         let row = rows.iter().position(|row| row.name == name);
         let row = row.unwrap_or_else(|| panic!("no {name}"));
         (row, rows[row])
+    }
+
+    /// What he hears when the dark is over.
+    fn hears(it: &mut Living) -> &'static str {
+        for _ in 0..90 {
+            it.pass(1. / 60.);
+        }
+        let mut floor = Footing::level([Vec2::splat(-4.), Vec2::splat(4.)], Vec2::ZERO).unwrap();
+        let view = scene::Camera::new(Vec3::ZERO, Vec3::X, 60.).unwrap();
+        let mut now = Now {
+            parish: &mut it.parish,
+            kinds: &it.kinds,
+            cast: &it.cast,
+            floor: &mut floor,
+            objects: &it.objects,
+            bout: None,
+            errand: None,
+            view,
+            lens: view,
+            dt: 0.01,
+            passed: 0.,
+            cue: &mut it.cue,
+            passage: &mut it.passage,
+        };
+        it.systems.trade.advance(&mut now, &mut vec![]).unwrap();
+        it.cue.map_or("", |(line, _)| line)
     }
 
     #[test]
@@ -494,13 +524,16 @@ mod tests {
         let busy = it.systems.trade.busy.as_ref().unwrap();
         assert_eq!(busy.job.unwrap().id, "smith");
         assert_eq!(it.passage.unwrap().seconds, 9. * 3600.);
-        for _ in 0..90 {
-            it.pass(1. / 60.);
-        }
-        assert!(it.parish.now >= it.systems.trade.busy.as_ref().unwrap().until);
+        assert_eq!(hears(&mut it), "Nicholas Smyth pays you 2d for the day");
         assert!((17. ..17.1).contains(&it.parish.now.hour()));
-        it.parish.earn(Job::of("smith").unwrap()).unwrap();
         assert_eq!(it.parish.man.purse.sum(), 44);
+        assert!(it.systems.trade.busy.is_none());
+        // His purse can be empty by then.
+        let mut poor = smithy(6, 8.);
+        assert!(poor.deal(Shelf::Work, row));
+        poor.parish.chests.get_mut("nicholas").unwrap().purse = Purse::of(7);
+        let line = "Nicholas Smyth has no money left to pay you";
+        assert_eq!((hears(&mut poor), poor.parish.man.purse.sum()), (line, 36));
         let line = |it: &Living| find(it, Shelf::Work, "Work the bellows until evening").1;
         assert_eq!(line(&it).notes[2], "He needs you again in 7 days.");
         let feast = ["Nobody works today.", "It is Our Lady's birthday."];
@@ -533,8 +566,8 @@ mod tests {
                 assert_eq!((sword.worn, it.parish.man.purse.sum()), (0., 20));
                 // He eats at noon.
                 assert_eq!(it.passage.unwrap().seconds, 5.25 * 3600.);
-                let line = &it.systems.trade.busy.as_ref().unwrap().line;
-                assert_eq!(line, "Nicholas Smyth gives you the sword from Castile back");
+                let line = "Nicholas Smyth gives you the sword from Castile back";
+                assert_eq!(hears(&mut it), line);
             }
         }
     }
