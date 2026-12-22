@@ -532,6 +532,24 @@ mod tests {
     }
 
     #[test]
+    fn the_menu_names_every_key_that_means_something_here() {
+        use K::*;
+        let letters = [
+            KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN,
+            KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+        ];
+        for k in letters {
+            let name = format!("{k:?}");
+            let letter = name.trim_start_matches("Key");
+            assert!(
+                !Living::takes(k) || crate::menu::named(letter),
+                "{letter} is missing on the page of keys in src/menu/keys.rs"
+            );
+        }
+        assert!(crate::menu::named("X") && !crate::menu::named("Y"));
+    }
+
+    #[test]
     fn x_means_what_is_near_and_before_him() {
         let eye = Vec3::new(0., 0., 1.6);
         let view = scene::Camera::new(eye, Vec3::new(0., 5., 0.6), 60.).unwrap();
