@@ -120,7 +120,7 @@ impl Understudy {
     }
 
     /// Turn towards this heading and pitch. Returns what is still missing.
-    fn look(view: &scene::Camera, to: Vec3, dt: f32, acts: &mut Vec<Act>) -> f32 {
+    pub fn look(view: &scene::Camera, to: Vec3, dt: f32, acts: &mut Vec<Act>) -> f32 {
         let f = view.forward;
         let yaw = (to.x.atan2(to.y) - f.x.atan2(f.y) + std::f32::consts::PI)
             .rem_euclid(std::f32::consts::TAU)

@@ -19,6 +19,9 @@ mod combat_review;
 mod experiment;
 mod flesh_review;
 mod input;
+// Not every system uses all of it yet.
+#[allow(dead_code)]
+mod living;
 mod menu_review;
 mod neighbours;
 mod pacing;
@@ -193,6 +196,8 @@ struct Live {
     /// The week in which he earns his sword.
     work: Option<work::Work>,
     neighbours: Option<neighbours::Neighbours>,
+    /// The village that lives by the clock, instead of the week.
+    living: Option<Box<living::Living>>,
     grounded: bool,
     clock: Instant,
     pacing: Pacing,
@@ -319,7 +324,8 @@ impl Live {
         } else {
             None
         };
-        let neighbours = match footing.as_mut().filter(|_| !o.neighbours.is_empty()) {
+        let alone = o.neighbours.is_empty() || o.cast.is_some();
+        let neighbours = match footing.as_mut().filter(|_| !alone) {
             Some(floor) => {
                 let residents = 1 + usize::from(o.opponent.is_some());
                 let theirs = scene.actors.iter().skip(residents).map(|a| a.walk.clone());
@@ -343,6 +349,33 @@ impl Live {
             Some(work::Work::new())
         } else {
             None
+        };
+        let mut bout = bout;
+        let living = match (&o.cast, &mut footing, &mut bout) {
+            (Some(cast), Some(floor), Some(bout)) => {
+                ensure!(
+                    scene.site.as_ref().is_some_and(|site| site.gate.is_some()),
+                    "--live needs the Village"
+                );
+                let names = cast.men.iter().map(|m| m.who.clone()).collect();
+                // A review neither reads nor writes what somebody has played.
+                let played = interactive && !pacing.reviewing();
+                let folder = played.then(|| preferences::folder().ok()).flatten();
+                let file = folder.map(|dir| dir.join("parish.json"));
+                let mut living = living::Living::new(names, &scene.worn_by(0), file)?;
+                if let Some(hour) = o.hour {
+                    living.go_on_to(hour);
+                }
+                living.settle(scene, floor)?;
+                // Speed is measured on the walk of the other reviews.
+                if o.bench.is_none() {
+                    pose.camera = work::Work::home(floor);
+                }
+                bout.duel.agree(Some(living::Living::truce(floor)));
+                bout.restart(pose.camera, floor)?;
+                Some(Box::new(living))
+            }
+            _ => None,
         };
         let home = pose.camera;
         renderer.set_pose(pose);
@@ -392,6 +425,7 @@ impl Live {
             errand: bread::Errand::new(scene),
             work,
             neighbours,
+            living,
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
@@ -462,6 +496,9 @@ impl Live {
         {
             self.help = false;
             self.cue.1 = 0.;
+        }
+        if self.press_living(k) {
+            return;
         }
         if let Some(work) = &mut self.work {
             // He goes where he has to on his own feet.
@@ -629,6 +666,7 @@ impl Live {
             if let Some(mut levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
                 // The night is quiet too, though not silent.
                 let dark = self.work.as_ref().map_or(0., |work| work.week.dark());
+                let dark = self.living.as_ref().map_or(dark, |living| living.dark());
                 levels.master = (f32::from(levels.master) * (1. - 0.86 * dark)).round() as u8;
                 audio.update(self.renderer.sound_field()?, levels);
             } else {
@@ -715,7 +753,15 @@ impl Live {
             }
             _ => dt,
         };
-        let asleep = self.work.as_ref().is_some_and(|work| work.week.still());
+        let mut asleep = self.work.as_ref().is_some_and(|work| work.week.still());
+        let dt = self.living.as_mut().map_or(dt, |living| living.pass(dt));
+        if let Some(living) = &mut self.living {
+            asleep = living.still();
+            if living.jumped() {
+                r.cut();
+                living.save()?;
+            }
+        }
         if self.player.is_some() && o.check_generation.is_some() {
             player_review::steer(&mut self.input, self.frames);
         }
@@ -787,6 +833,7 @@ impl Live {
                 floor,
                 gate: self.gate.as_mut(),
                 errand: self.errand.as_mut(),
+                kept: self.living.as_ref().is_some_and(|l| l.keeps_him()),
             };
             let view = if lead == bout::Lead::Player {
                 r.camera
@@ -852,6 +899,18 @@ impl Live {
             let theirs = others.advance(&frames[0], &camera, floor, dt);
             frames.extend(theirs);
         }
+        if let (Some(living), Some(frames), Some(floor)) =
+            (&mut self.living, &mut frames, &mut self.footing)
+        {
+            let around = living::Around {
+                floor,
+                bout: self.bout.as_deref_mut(),
+                view: control,
+                lens: camera,
+            };
+            camera = living.advance(dt, around, frames)?;
+            self.cue = living.cue().unwrap_or(self.cue);
+        }
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
@@ -874,6 +933,9 @@ impl Live {
             let shut = self.bout.as_ref().and_then(|b| b.shut());
             gate.show(&mut pose, shut.unwrap_or(gate.shut()));
         }
+        if let Some(living) = &self.living {
+            living.show(&mut pose);
+        }
         if let Some(audio) = &mut self.audio {
             audio.motion = crate::sound::Travel {
                 eye: control.eye,
@@ -891,7 +953,8 @@ impl Live {
             .filter(|_| self.grounded && panel.is_none() && self.close.is_none())
             .and_then(|bout| bout.mark());
         let week = self.work.as_ref().map(|work| &work.week);
-        r.darken(week.map_or(0., Week::dark));
+        let living = self.living.as_deref();
+        r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
         if let Some(panel) = panel {
             r.menu(panel)?;
         } else if r.outdoor || self.bout.is_some() {
@@ -914,6 +977,11 @@ impl Live {
                     hint = prompt;
                 }
             }
+            // The key does this first (press_living).
+            let offer = living.filter(|_| self.grounded).map_or("", |l| l.hint());
+            if !offer.is_empty() {
+                hint = offer;
+            }
             // At peace his work comes first.
             if let Some(bout) = &self.bout
                 && (hint.is_empty() || bout.duel.on_guard() || bout.duel.down())
@@ -930,7 +998,9 @@ impl Live {
             }
             let (text, alpha) = if r.settings.debug_view != 0 {
                 (Text::Hidden, 0.)
-            } else if let Some((line, alpha)) = week.and_then(Week::line) {
+            } else if let Some((line, alpha)) =
+                (week.and_then(Week::line)).or(living.and_then(living::Living::line))
+            {
                 (Text::Line(line), alpha)
             } else if self.help {
                 (Text::Help, 1.)
@@ -1157,7 +1227,9 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                if l.pause.open() || (l.renderer.outdoor && !Input::movement_key(k)) {
+                let known =
+                    Input::movement_key(k) || (l.living.is_some() && living::Living::takes(k));
+                if l.pause.open() || (l.renderer.outdoor && !known) {
                     return;
                 }
                 if !l.input.key(k, event.state, is_synthetic, event.repeat) {
@@ -1241,7 +1313,8 @@ impl ApplicationHandler for App {
             if self.err.is_some() {
                 l.pacing.review = None;
             }
-            if let Err(error) = l.finish_live() {
+            let saved = l.living.as_ref().map_or(Ok(()), |living| living.save());
+            if let Err(error) = l.finish_live().and(saved) {
                 self.err.get_or_insert(error);
             }
         }

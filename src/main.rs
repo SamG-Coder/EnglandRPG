@@ -13,6 +13,9 @@ mod legend;
 mod menu;
 mod motion;
 mod nvidia;
+// The systems of the living village take it up one after the other.
+#[allow(unused)]
+mod parish;
 mod people;
 mod present;
 mod renderer;
@@ -68,6 +71,8 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --opponent FILE    add a second fitted resident and enable sword combat
   --neighbour FILE   add somebody who only lives there, up to two
   --work             four days of work for a sword, with the opponent as the smith
+  --live FILE        the living village, with the player and all the others in a cast FILE
+  --hour H           with --live, begin at this hour, such as 21.5
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
@@ -121,6 +126,9 @@ struct Options {
     third_person: bool,
     /// The week in which he earns his sword, instead of a fight.
     work: bool,
+    /// Who lives in the living village.
+    cast: Option<parish::Cast>,
+    hour: Option<f64>,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
@@ -171,6 +179,8 @@ impl Options {
             combat: Default::default(),
             third_person: false,
             work: false,
+            cast: None,
+            hour: None,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
@@ -268,6 +278,11 @@ impl Options {
                 }
                 "--third-person" => s.third_person = true,
                 "--work" => s.work = true,
+                "--live" => {
+                    ensure!(s.cast.is_none(), "repeated --live");
+                    s.cast = Some(parish::Cast::read(next()?.as_ref())?);
+                }
+                "--hour" => s.hour = Some(next()?.parse()?),
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -584,6 +599,25 @@ impl Options {
         ensure!(
             !s.walk || s.camera.is_none(),
             "--walk uses the scene camera"
+        );
+        if let Some(cast) = &s.cast {
+            ensure!(
+                s.resident.is_none()
+                    && s.opponent.is_none()
+                    && s.neighbours.is_empty()
+                    && !s.work
+                    && s.smoke_menu.is_none(),
+                "--live brings its own people and has no menu review"
+            );
+            let mut men = cast.men.iter().map(|m| m.body.clone());
+            (s.resident, s.opponent) = (men.next(), men.next());
+            s.neighbours = men.collect();
+            s.third_person = true;
+        }
+        ensure!(
+            s.hour
+                .is_none_or(|h| (0.0..24.).contains(&h) && s.cast.is_some()),
+            "--hour needs --live and lies between 0 and 24"
         );
         ensure!(
             s.opponent.is_none() || s.third_person,
@@ -1004,6 +1038,7 @@ mod tests {
         let o = parse(&format!("{live} --neighbour alan --neighbour richard")).unwrap();
         assert_eq!(o.neighbours, ["alan", "richard"].map(super::PathBuf::from));
         assert!(parse("v --view --neighbour alan.json").is_err());
+        assert!(parse(&format!("{live} --hour 21")).is_err());
         assert!(parse(&format!("{live} --smoke-village review --record movie")).is_ok());
         assert!(parse(&format!("{live} --record movie")).is_err());
         assert!(parse("v --view --third-person").is_err());

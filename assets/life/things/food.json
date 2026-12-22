@@ -1,0 +1,5 @@
+[
+  { "id": "loaf", "name": "Loaf of whole wheat", "sort": "food", "price": [1, 1], "kilograms": 0.7, "meal": { "bites": 12, "fill": 1.0 }, "basis": "E Assize of bread" },
+  { "id": "cheese", "name": "Cheese", "sort": "food", "price": [2, 2], "kilograms": 0.45, "meal": { "bites": 8, "fill": 0.8 }, "basis": "E Putnam D 41, a pound" },
+  { "id": "ale-cup", "name": "Cup of ale", "sort": "drink", "price": [1, 1], "kilograms": 0.6, "meal": { "bites": 4, "fill": 0.15 }, "basis": "R, a gallon costs three to five farthings" }
+]

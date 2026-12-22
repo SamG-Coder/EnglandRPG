@@ -4,7 +4,12 @@ use crate::gpu::Buffer;
 use anyhow::Result;
 use fontdue::Font;
 use glam::{UVec4, Vec2, Vec4};
-use std::{env, fs, path::PathBuf, sync::OnceLock};
+use std::{
+    collections::BTreeSet,
+    env, fs,
+    path::PathBuf,
+    sync::{Mutex, OnceLock, PoisonError},
+};
 
 const WIDTH: usize = 1536;
 const HEIGHT: usize = 320;
@@ -22,6 +27,18 @@ pub enum Text {
     /// Alone in the middle of a dark picture.
     Line(&'static str),
     Help,
+}
+
+/// A line that was put together during the game. Each is made once and stays.
+pub fn kept(line: String) -> &'static str {
+    static LINES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut lines = LINES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(line) = lines.get(line.as_str()) {
+        return line;
+    }
+    let line = &*line.leak();
+    lines.insert(line);
+    line
 }
 
 #[derive(Default)]

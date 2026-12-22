@@ -12,7 +12,7 @@ use glam::Vec2;
 /// The door is that of his mother's house.
 pub(super) const TABLE: Vec2 = Vec2::new(-5.97, 15.806);
 pub(super) const SMITH: Vec2 = Vec2::new(4.5, 6.);
-const TO_THE_GATE: Vec2 = Vec2::new(-4., 3.6);
+pub(super) const TO_THE_GATE: Vec2 = Vec2::new(-4., 3.6);
 /// Where Alan and then Richard stand on each day, and what they face. They
 /// are beside the lane while there is work, and near the gate on Friday.
 /// Without the week they stay where they are on Tuesday.
@@ -161,6 +161,12 @@ impl Live {
         if let Some(work) = &mut self.work {
             work.week.again();
             return Ok(());
+        }
+        if let Some(living) = &mut self.living {
+            if !self.bout.as_ref().is_some_and(|bout| bout.duel.down()) {
+                return Ok(());
+            }
+            living.carried_home();
         }
         self.restart_duel(self.home)
     }

@@ -119,6 +119,7 @@ impl Live {
                 floor: self.footing.as_mut().unwrap(),
                 gate: None,
                 errand: None,
+                kept: false,
             };
             let bout = self.bout.as_mut().unwrap();
             let start = Instant::now();

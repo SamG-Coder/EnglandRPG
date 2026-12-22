@@ -1,0 +1,205 @@
+//! What can be owned. The kinds are data in `assets/life/things`. A thing is
+//! one of a kind, or several alike, with its wear and its owner.
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Each system keeps its kinds in a file of its own.
+const FILES: [(&str, &str); 6] = [
+    (
+        "clothes",
+        include_str!("../../assets/life/things/clothes.json"),
+    ),
+    (
+        "armour",
+        include_str!("../../assets/life/things/armour.json"),
+    ),
+    (
+        "swords",
+        include_str!("../../assets/life/things/swords.json"),
+    ),
+    ("fire", include_str!("../../assets/life/things/fire.json")),
+    ("food", include_str!("../../assets/life/things/food.json")),
+    ("goods", include_str!("../../assets/life/things/goods.json")),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Sort {
+    Clothes,
+    Armour,
+    Sword,
+    Scabbard,
+    Fire,
+    Food,
+    Drink,
+    Tool,
+    Goods,
+}
+
+/// Where something is worn, from the skin outwards. One thing in each place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Slot {
+    Braies,
+    Hose,
+    Shirt,
+    Boots,
+    Aketon,
+    Mail,
+    Plates,
+    Cote,
+    Girdle,
+    Hood,
+    Helmet,
+    Gauntlets,
+}
+
+/// Something to eat or drink: how many bites or draughts one piece has, and
+/// what share of a full meal all of them are.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Meal {
+    pub bites: u32,
+    pub fill: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kind {
+    pub id: String,
+    pub name: String,
+    pub sort: Sort,
+    /// Farthings for a poor one and for a good one.
+    pub price: [u32; 2],
+    /// Where the price and the thing itself come from.
+    pub basis: String,
+    pub kilograms: f32,
+    pub slot: Option<Slot>,
+    /// The fitted items that show it on a man.
+    #[serde(default)]
+    pub shown: Vec<String>,
+    pub meal: Option<Meal>,
+}
+
+/// Every kind by its name in the files.
+pub struct Kinds(BTreeMap<String, Kind>);
+
+/// One thing, or several alike.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thing {
+    pub kind: String,
+    pub count: u32,
+    /// From nothing to one. For food it is what has been eaten of it.
+    #[serde(default)]
+    pub worn: f32,
+    /// Whose it is, unless it is his.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whose: Option<String>,
+}
+
+impl Thing {
+    pub fn new(kind: &str) -> Self {
+        Self {
+            kind: kind.into(),
+            count: 1,
+            worn: 0.,
+            whose: None,
+        }
+    }
+
+    /// Both could lie on one heap.
+    pub fn alike(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.worn == other.worn && self.whose == other.whose
+    }
+}
+
+impl Kinds {
+    pub fn read() -> Result<Self> {
+        let mut all = BTreeMap::new();
+        for (name, text) in FILES {
+            let kinds: Vec<Kind> =
+                serde_json::from_str(text).with_context(|| format!("things/{name}.json"))?;
+            for kind in kinds {
+                ensure!(
+                    kind.price[0] <= kind.price[1]
+                        && kind.kilograms > 0.
+                        && !kind.basis.is_empty()
+                        && kind.slot.is_some() == matches!(kind.sort, Sort::Clothes | Sort::Armour)
+                        && kind.meal.is_some() == matches!(kind.sort, Sort::Food | Sort::Drink)
+                        && kind.meal.is_none_or(|m| m.bites > 0 && m.fill > 0.),
+                    "{} in things/{name}.json does not add up",
+                    kind.id
+                );
+                let id = kind.id.clone();
+                ensure!(all.insert(id.clone(), kind).is_none(), "two kinds of {id}");
+            }
+        }
+        Ok(Self(all))
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Kind> {
+        self.0.get(id)
+    }
+
+    pub fn of(&self, thing: &Thing) -> Option<&Kind> {
+        self.get(&thing.kind)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Kind> {
+        self.0.values()
+    }
+
+    /// What a man has on whose fitted items are these.
+    pub fn worn_as<'a>(&'a self, items: &'a [String]) -> impl Iterator<Item = &'a Kind> {
+        self.iter().filter(|kind| {
+            kind.slot.is_some()
+                && !kind.shown.is_empty()
+                && kind.shown.iter().all(|item| items.contains(item))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kinds_have_a_basis_and_the_prices_of_the_work_page() {
+        let kinds = Kinds::read().unwrap();
+        let work = include_str!("../../assets/story/work.json");
+        let work: serde_json::Value = serde_json::from_str(work).unwrap();
+        let mut checked = 0;
+        for list in ["goods", "swords"] {
+            for goods in work[list].as_array().unwrap() {
+                let Some(kind) = kinds.get(goods["id"].as_str().unwrap()) else {
+                    continue;
+                };
+                let price = [0, 1].map(|i| goods["price_farthings"][i].as_u64().unwrap());
+                assert_eq!(kind.price.map(u64::from), price, "{}", kind.id);
+                checked += 1;
+            }
+        }
+        assert!(checked >= 4);
+        for kind in kinds.iter() {
+            assert!(!kind.name.is_empty() && kind.name.chars().count() < 34);
+        }
+    }
+
+    #[test]
+    fn a_man_wears_what_his_fitted_items_show() {
+        let kinds = Kinds::read().unwrap();
+        let items = [
+            "short-linen",
+            "wool-hose-right",
+            "wool-hose-left",
+            "linen-shirt",
+            "laced-boot-right",
+        ]
+        .map(str::to_owned);
+        let worn: Vec<_> = kinds.worn_as(&items).map(|k| k.id.as_str()).collect();
+        // One boot is no pair.
+        assert_eq!(worn, ["braies", "linen-shirt", "wool-hose"]);
+    }
+}

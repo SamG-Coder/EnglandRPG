@@ -114,6 +114,25 @@ Four days in September 1368 with two or more fitted residents. The smith has Wil
 
 The opponent plays the smith. `--neighbour FILE` adds somebody who only lives there, up to two of them, first Alan and then Richard. He looks at whoever comes near, turns round to somebody who stays and has something to say each day. It works in the Village without `--work` too, where he keeps his place beside the lane and says nothing. Everybody has to be [fitted with `--walk`](../tools/people/README.md).
 
+### The living village
+
+One place that goes on by the clock, with everything the player has kept in a file. It is being built. [What is meant to work and who builds it](production/systems.md) says how far it is.
+
+~~~powershell
+.\out\EnglandRPG.exe --village --live out/people/cast.json
+~~~
+
+The cast names the fitted men. The first is the player, the second can fight him, and the others only live there. The paths are seen from the file.
+
+~~~json
+{ "version": 1, "men": [
+  { "who": "william", "body": "player/resident.json" },
+  { "who": "nicholas", "body": "second/resident.json" }
+] }
+~~~
+
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

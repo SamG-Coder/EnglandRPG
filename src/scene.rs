@@ -285,6 +285,17 @@ impl Scene {
         Self::load_geometry(path, input, plants, residents, neighbours)
     }
 
+    /// The names of the fitted items that somebody wears.
+    pub fn worn_by(&self, actor: usize) -> Vec<String> {
+        let mut items: Vec<_> = (self.parts.iter())
+            .filter(|part| part.actor == actor)
+            .filter_map(|part| part.name.strip_prefix("Resident | ")?.split(" | ").nth(1))
+            .map(str::to_owned)
+            .collect();
+        items.dedup();
+        items
+    }
+
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
         Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[]).map(drop)
     }

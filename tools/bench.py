@@ -50,6 +50,7 @@ CASES = {
     "resident": "Village, one man",
     "fight": "Village fight",
     "showroom": "Showroom fight",
+    "live": "Living village, a walk",
 }
 WARM, ROUND = 60, 360
 BUDGET = 1000 / 60
@@ -60,7 +61,9 @@ QUIET = 6
 
 def command(executable, case, target, args, extra):
     line = [executable, *(SHOWROOM if case == "showroom" else VILLAGE)]
-    if case != "walk":
+    if case == "live":
+        line += ["--live", args.cast, *(["--hour", args.hour] if args.hour is not None else [])]
+    elif case != "walk":
         line += ["--third-person", "--resident", args.resident]
     if case in ("fight", "showroom"):
         line += ["--opponent", args.opponent]
@@ -309,7 +312,8 @@ def main():
     p.add_argument("executables", type=Path, nargs="*", help="the first is the reference")
     p.add_argument("--table", action="store_true", help="print a finished folder again")
     p.add_argument("--project", type=Path, default=Path("."), help="checkout with the prepared out")
-    p.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    p.add_argument("--cases", nargs="+", choices=CASES, default=[c for c in CASES if c != "live"],
+                   help="live needs a cast and is left out unless you name it")
     p.add_argument("--runs", type=int, help="three, or one with --quick or --pictures")
     p.add_argument("--rounds", type=int, help=f"times {ROUND} timed frames per run, normally two")
     p.add_argument("--prime", type=int, default=1, help="runs thrown away before the first")
@@ -322,6 +326,8 @@ def main():
     p.add_argument("--front", default="", help="command put before every run, such as a shared lock")
     p.add_argument("--resident", type=Path, default=PEOPLE / "duel-player/resident.json")
     p.add_argument("--opponent", type=Path, default=PEOPLE / "second/resident.json")
+    p.add_argument("--cast", type=Path, default=PEOPLE / "cast.json", help="who is in the live case")
+    p.add_argument("--hour", type=float, help="of the live case")
     p.add_argument("--width", type=int, default=2560)
     p.add_argument("--height", type=int, default=1440)
     p.add_argument("--extra", type=shlex.split, default=[], help="further engine options, quoted")

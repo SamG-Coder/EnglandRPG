@@ -143,7 +143,12 @@ impl Live {
         };
         // Every round starts at home with fresh history on the same path.
         let i = frame % ROUND;
-        if self.bout.is_some() {
+        if self.living.is_some() {
+            if i == 0 {
+                self.restart_duel(self.home)?;
+            }
+            steer(&mut self.input, i);
+        } else if self.bout.is_some() {
             if i == 0 {
                 self.restart_duel(self.home)?;
             }

@@ -45,6 +45,8 @@ pub(super) struct World<'a> {
     pub floor: &'a mut Footing,
     pub gate: Option<&'a mut Gate>,
     pub errand: Option<&'a mut Errand>,
+    /// He sits or lies and cannot walk now.
+    pub kept: bool,
 }
 
 pub(super) struct Shown {
@@ -345,8 +347,12 @@ impl Bout {
             floor,
             gate,
             errand,
+            kept,
         } = world;
         let mut keys = self.input.camera_keys(dt);
+        if *kept {
+            keys.axes = Vec3::ZERO;
+        }
         if errand.as_ref().is_some_and(|job| job.busy()) {
             keys.carrying();
         }

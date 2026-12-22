@@ -1,0 +1,74 @@
+//! Who has a body. A cast is a file beside the fitted men that names them.
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Role {
+    /// The person's name in `assets/story/residents.json`, or "william".
+    pub who: String,
+    /// His `resident.json`, as seen from the file.
+    pub body: PathBuf,
+}
+
+/// The first is the player. The second can fight him.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cast {
+    version: u32,
+    pub men: Vec<Role>,
+}
+
+impl Cast {
+    pub fn read(path: &Path) -> Result<Self> {
+        let text = fs::read(path).with_context(|| format!("opening {}", path.display()))?;
+        let mut it: Self = serde_json::from_slice(&text)?;
+        ensure!(
+            it.version == 1 && it.men.len() >= 2,
+            "a cast names two men or more"
+        );
+        let folder = path.parent().unwrap_or(Path::new(""));
+        for (i, role) in it.men.iter_mut().enumerate() {
+            ensure!(
+                (i == 0) == (role.who == "william"),
+                "william is the first of a cast, and only once"
+            );
+            role.body = folder.join(&role.body);
+        }
+        let mut names: Vec<_> = it.men.iter().map(|m| &m.who).collect();
+        names.sort_unstable();
+        names.dedup();
+        ensure!(names.len() == it.men.len(), "one man is twice in the cast");
+        Ok(it)
+    }
+}
+
+#[test]
+fn a_cast_begins_with_the_player_and_names_everybody_once() {
+    let folder = std::env::temp_dir().join(format!("englandrpg-cast-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("cast.json");
+    let read = |names: &[&str]| {
+        let men: Vec<_> = (names.iter())
+            .map(|who| serde_json::json!({ "who": who, "body": format!("{who}/resident.json") }))
+            .collect();
+        let text = serde_json::json!({ "version": 1, "men": men }).to_string();
+        fs::write(&file, text).unwrap();
+        Cast::read(&file)
+    };
+    let cast = read(&["william", "nicholas", "alan"]).unwrap();
+    assert_eq!(cast.men[2].body, folder.join("alan/resident.json"));
+    for names in [
+        &["william"][..],
+        &["alan", "william"],
+        &["william", "william"],
+        &["william", "alan", "alan"],
+    ] {
+        assert!(read(names).is_err(), "{names:?}");
+    }
+    fs::remove_dir_all(&folder).unwrap();
+}

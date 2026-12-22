@@ -57,8 +57,9 @@ const fn default_sensitivity() -> u16 {
     100
 }
 
-fn settings_path() -> Result<PathBuf> {
-    let dir = if let Some(dir) = env::var_os("ENGLANDRPG_SETTINGS_DIR") {
+/// The folder of this user's files.
+pub(crate) fn folder() -> Result<PathBuf> {
+    Ok(if let Some(dir) = env::var_os("ENGLANDRPG_SETTINGS_DIR") {
         ensure!(!dir.is_empty(), "empty ENGLANDRPG_SETTINGS_DIR");
         PathBuf::from(dir)
     } else {
@@ -66,8 +67,11 @@ fn settings_path() -> Result<PathBuf> {
             .filter(|dir| !dir.is_empty())
             .context("LOCALAPPDATA is unavailable")?;
         PathBuf::from(local).join("EnglandRPG")
-    };
-    Ok(dir.join("settings.json"))
+    })
+}
+
+fn settings_path() -> Result<PathBuf> {
+    Ok(folder()?.join("settings.json"))
 }
 
 impl Preferences {

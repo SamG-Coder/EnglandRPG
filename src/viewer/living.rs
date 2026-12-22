@@ -1,0 +1,570 @@
+//! The living village. One state, the parish, belongs to all systems. Each
+//! system has a file of its own here and answers the same questions: what
+//! could he do now, he does it, time passes, and how does it look.
+//! docs/production/systems.md says what each of them has to do.
+use super::{bout::Bout, *};
+use crate::{
+    combat::Truce,
+    legend,
+    motion::Pose,
+    parish::{Kinds, Parish},
+    people::Frame,
+};
+use std::path::PathBuf;
+
+mod dress;
+mod folk;
+mod hands;
+mod hours;
+mod law;
+mod pack;
+mod rest;
+pub(super) mod review;
+mod torch;
+
+/// Seconds that a line about something he has done stays.
+const SAID: f32 = 2.6;
+/// The cosine of how far to the side something can be and still be before
+/// him.
+const ASIDE: f32 = 0.5;
+/// Seconds in which the picture goes dark, in which it stays so, and after
+/// which the time in between has gone by.
+const FADE: f32 = 0.8;
+const DARK: f32 = 2.2;
+const JUMP: f32 = FADE + 0.3;
+/// He gets up at this hour.
+const MORNING: f64 = 5.;
+
+/// Something he could do with whatever is before him.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Offer {
+    /// Where it is, and how near his feet have to be, in metres.
+    pub at: Vec3,
+    pub reach: f32,
+    /// What X does, such as "Sit down".
+    pub line: &'static str,
+    /// The system that made the offer knows it by this number.
+    pub id: usize,
+}
+
+/// Time that goes by in the dark: a night, or an hour on the bench.
+#[derive(Clone, Copy, Debug)]
+struct Passage {
+    seconds: f64,
+    asleep: bool,
+    age: f32,
+    line: &'static str,
+}
+
+impl Passage {
+    fn dark(self) -> f32 {
+        let end = 2. * FADE + DARK;
+        (self.age / FADE).min((end - self.age) / FADE).clamp(0., 1.)
+    }
+}
+
+/// The moment, as every system sees it.
+pub(super) struct Now<'a> {
+    pub parish: &'a mut Parish,
+    pub kinds: &'a Kinds,
+    /// Who each actor of the scene is. The first is the player.
+    pub cast: &'a [String],
+    pub floor: &'a mut Footing,
+    pub bout: Option<&'a mut Bout>,
+    /// His eyes and where he looks.
+    pub view: scene::Camera,
+    /// Where the picture is taken from. A system may move it.
+    pub lens: scene::Camera,
+    /// Seconds of this picture, and of the village during it. A night goes
+    /// by in one picture.
+    pub dt: f32,
+    pub passed: f64,
+    cue: &'a mut Option<(&'static str, f32)>,
+    passage: &'a mut Option<Passage>,
+}
+
+impl Now<'_> {
+    /// One line at the foot of the picture.
+    pub fn say(&mut self, text: impl Into<String>) {
+        *self.cue = Some((legend::kept(text.into()), SAID));
+    }
+
+    /// The picture goes dark, and so many seconds of the village go by.
+    pub fn let_pass(&mut self, seconds: f64, asleep: bool) {
+        self.passage.get_or_insert(Passage {
+            seconds,
+            asleep,
+            age: 0.,
+            line: "",
+        });
+    }
+}
+
+trait System {
+    /// Everything he could do from where he stands.
+    fn offers(&self, _now: &Now) -> Vec<Offer> {
+        vec![]
+    }
+    /// He does one of them.
+    fn take(&mut self, _id: usize, _now: &mut Now) -> Result<()> {
+        Ok(())
+    }
+    /// He presses a key. Returns whether it was meant for this system.
+    fn press(&mut self, _key: K, _now: &mut Now) -> Result<bool> {
+        Ok(false)
+    }
+    /// The time of one picture passes. The frames are the poses of all men,
+    /// his own first, as walking and fighting left them.
+    fn advance(&mut self, _now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        Ok(())
+    }
+    /// The scene follows the state.
+    fn show(&self, _parish: &Parish, _pose: &mut Pose) {}
+    /// He cannot walk now, though he can look round.
+    fn keeps_him(&self) -> bool {
+        false
+    }
+}
+
+/// What of the scene the systems may use.
+pub(super) struct Around<'a> {
+    pub floor: &'a mut Footing,
+    pub bout: Option<&'a mut Bout>,
+    pub view: scene::Camera,
+    pub lens: scene::Camera,
+}
+
+/// In the order in which they go on. The people come first, so that all the
+/// others find a pose for everybody.
+#[derive(Default)]
+struct Systems {
+    folk: folk::Folk,
+    hours: hours::Hours,
+    rest: rest::Rest,
+    dress: dress::Dress,
+    hands: hands::Hands,
+    torch: torch::Torch,
+    pack: pack::Pack,
+    law: law::Law,
+}
+
+impl Systems {
+    fn all(&self) -> [&dyn System; 8] {
+        [
+            &self.folk,
+            &self.hours,
+            &self.rest,
+            &self.dress,
+            &self.hands,
+            &self.torch,
+            &self.pack,
+            &self.law,
+        ]
+    }
+
+    fn all_mut(&mut self) -> [&mut dyn System; 8] {
+        [
+            &mut self.folk,
+            &mut self.hours,
+            &mut self.rest,
+            &mut self.dress,
+            &mut self.hands,
+            &mut self.torch,
+            &mut self.pack,
+            &mut self.law,
+        ]
+    }
+}
+
+pub(super) struct Living {
+    pub parish: Parish,
+    kinds: Kinds,
+    cast: Vec<String>,
+    systems: Systems,
+    /// What X would do now, and which system would do it.
+    before: Option<(usize, Offer)>,
+    hint: &'static str,
+    cue: Option<(&'static str, f32)>,
+    passage: Option<Passage>,
+    /// Seconds of the village during the picture that is being made, and
+    /// whether they went by in the dark.
+    passed: f64,
+    jumped: bool,
+    /// Where it is kept. A review keeps nothing.
+    file: Option<PathBuf>,
+    /// What went wrong at a key. The next picture reports it.
+    failed: Option<anyhow::Error>,
+    /// A review's own lens, and where it was in the last picture.
+    pub lens: Option<review::Lens>,
+    stood: Option<scene::Camera>,
+}
+
+/// The one he means: near enough, and nearest to the middle of his view.
+fn choose(
+    view: &scene::Camera,
+    offers: impl Iterator<Item = (usize, Offer)>,
+) -> Option<(usize, Offer)> {
+    let ahead = view.forward.truncate().normalize_or_zero();
+    let worth = |offer: &Offer| {
+        let way = offer.at - view.eye;
+        let far = way.truncate().length();
+        // Something at his feet is before him on every side.
+        let facing = if far < 0.25 {
+            1.
+        } else {
+            way.truncate().dot(ahead) / far
+        };
+        let straight = way.normalize_or_zero().dot(view.forward);
+        (far <= offer.reach && facing > ASIDE).then_some(straight - 0.35 * far / offer.reach)
+    };
+    offers
+        .filter_map(|(who, offer)| Some((worth(&offer)?, who, offer)))
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, who, offer)| (who, offer))
+}
+
+/// What the systems see, out of the fields of the village itself.
+macro_rules! now {
+    ($it:ident, $around:ident, $dt:expr) => {
+        Now {
+            parish: &mut $it.parish,
+            kinds: &$it.kinds,
+            cast: &$it.cast,
+            floor: $around.floor,
+            bout: $around.bout,
+            view: $around.view,
+            lens: $around.lens,
+            dt: $dt,
+            passed: $it.passed,
+            cue: &mut $it.cue,
+            passage: &mut $it.passage,
+        }
+    };
+}
+
+impl Living {
+    /// `items` are the fitted items of the player. Without a file it begins
+    /// on the first morning.
+    pub fn new(cast: Vec<String>, items: &[String], file: Option<PathBuf>) -> Result<Self> {
+        let kinds = Kinds::read()?;
+        let mut parish = None;
+        if let Some(path) = &file {
+            parish = Parish::load(path, &kinds).unwrap_or_else(|reason| {
+                eprintln!("The village begins anew: {reason:#}");
+                None
+            });
+            if parish.is_none() && path.exists() {
+                // Another program may still be able to read it.
+                fs::rename(path, path.with_extension("unread"))?;
+            }
+        }
+        Ok(Self {
+            parish: parish.unwrap_or_else(|| Parish::begin(&kinds, items)),
+            kinds,
+            cast,
+            systems: Systems::default(),
+            before: None,
+            hint: "",
+            cue: None,
+            passage: None,
+            passed: 0.,
+            jumped: false,
+            file,
+            failed: None,
+            lens: None,
+            stood: None,
+        })
+    }
+
+    /// Everybody finds his place in the scene.
+    pub fn settle(&mut self, scene: &Scene, floor: &mut Footing) -> Result<()> {
+        ensure!(
+            scene.actors.len() == self.cast.len(),
+            "everybody in a cast has to be fitted with --walk"
+        );
+        self.systems.folk.settle(scene, floor)
+    }
+
+    /// Nobody wants to fight, and no sword is out.
+    pub fn truce(floor: &Footing) -> Truce {
+        Truce {
+            eye: floor.step(work::SMITH.extend(0.), Vec3::ZERO),
+            look: work::TO_THE_GATE,
+            armed: [false; 2],
+        }
+    }
+
+    /// The clock goes on by one picture. Returns how much of it the scene
+    /// goes on by.
+    pub fn pass(&mut self, dt: f32) -> f32 {
+        let pace = self.systems.hours.pace(&self.parish);
+        let (mut left, mut asleep) = (dt, false);
+        self.passed = pace * f64::from(dt);
+        if let Some(it) = &mut self.passage {
+            let before = it.age;
+            it.age += dt;
+            if it.dark() >= 1. {
+                (self.passed, left) = (0., 0.);
+            }
+            if (before..it.age).contains(&JUMP) {
+                (self.passed, asleep) = (it.seconds, it.asleep);
+                let then = self.parish.now.after(it.seconds);
+                it.line = legend::kept(format!("{}. {}.", then.day_name(), then.hour_name()));
+                self.jumped = true;
+            }
+            if it.age > 2. * FADE + DARK {
+                self.passage = None;
+            }
+        }
+        self.parish.pass(self.passed, asleep);
+        left
+    }
+
+    /// Whether the last pass went over a night or an hour in the dark, once.
+    pub fn jumped(&mut self) -> bool {
+        std::mem::take(&mut self.jumped)
+    }
+
+    /// He does nothing until the picture is light again.
+    pub fn still(&self) -> bool {
+        self.passage.is_some_and(|it| it.age < FADE + DARK)
+    }
+
+    pub fn dark(&self) -> f32 {
+        self.passage.map_or(0., Passage::dark)
+    }
+
+    /// The day and the hour that come after the dark.
+    pub fn line(&self) -> Option<(&'static str, f32)> {
+        let it = self.passage.filter(|it| !it.line.is_empty())?;
+        let alpha = ((it.age - JUMP) / 0.3).min((FADE + DARK - it.age) / 0.3);
+        (alpha > 0.).then_some((it.line, alpha.min(1.)))
+    }
+
+    /// Whether this key does something here that it does not do elsewhere.
+    pub fn takes(k: K) -> bool {
+        matches!(k, K::KeyI | K::KeyL | K::KeyT | K::KeyZ)
+    }
+
+    pub fn press(&mut self, k: K, around: Around) -> bool {
+        if self.passage.is_some() {
+            return k == K::KeyX || Self::takes(k);
+        }
+        self.answer(k, around).unwrap_or_else(|reason| {
+            self.failed = Some(reason);
+            true
+        })
+    }
+
+    fn answer(&mut self, k: K, around: Around) -> Result<bool> {
+        let mut now = now!(self, around, 0.);
+        if k == K::KeyX {
+            let Some((who, offer)) = self.before.take() else {
+                return Ok(false);
+            };
+            self.systems.all_mut()[who].take(offer.id, &mut now)?;
+            return Ok(true);
+        }
+        for system in self.systems.all_mut() {
+            if system.press(k, &mut now)? {
+                return Ok(true);
+            }
+        }
+        Ok(Self::takes(k))
+    }
+
+    /// All systems go on by one picture. Returns the lens for it.
+    pub fn advance(
+        &mut self,
+        dt: f32,
+        around: Around,
+        frames: &mut Vec<Frame>,
+    ) -> Result<scene::Camera> {
+        if let Some(reason) = self.failed.take() {
+            return Err(reason);
+        }
+        let mut now = now!(self, around, dt);
+        if self.lens.is_some() {
+            now.lens = self.stood.unwrap_or(now.lens);
+        }
+        for system in self.systems.all_mut() {
+            system.advance(&mut now, frames)?;
+        }
+        let offers = (self.systems.all().into_iter().enumerate())
+            .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
+            .collect::<Vec<_>>();
+        let (view, mut lens) = (now.view, now.lens);
+        self.before = choose(&view, offers.into_iter());
+        self.hint = (self.before.as_ref())
+            .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
+        if let Some(own) = self.lens {
+            lens = own.camera(frames).context("nobody to look at")?;
+            self.stood = Some(lens);
+        }
+        Ok(lens)
+    }
+
+    pub fn show(&self, pose: &mut Pose) {
+        for system in self.systems.all() {
+            system.show(&self.parish, pose);
+        }
+    }
+
+    pub fn keeps_him(&self) -> bool {
+        self.systems.all().iter().any(|s| s.keeps_him())
+    }
+
+    /// What X does now, for the foot of the picture.
+    pub fn hint(&self) -> &'static str {
+        self.hint
+    }
+
+    /// Something that has just been said, once.
+    pub fn cue(&mut self) -> Option<(&'static str, f32)> {
+        self.cue.take()
+    }
+
+    /// The day goes on to this hour while nobody looks.
+    pub fn go_on_to(&mut self, hour: f64) {
+        let ahead = self.parish.now.next(hour).since(self.parish.now);
+        self.parish.pass(ahead, false);
+    }
+
+    /// He was struck down. Somebody has carried him home, and he wakes in the
+    /// morning.
+    pub fn carried_home(&mut self) {
+        let morning = self.parish.now.next(MORNING);
+        self.parish.pass(morning.since(self.parish.now), true);
+        self.passage = None;
+    }
+
+    pub fn save(&self) -> Result<()> {
+        (self.file.as_deref()).map_or(Ok(()), |path| self.parish.save(path))
+    }
+}
+
+impl Live {
+    /// Keys that belong to the living village. True if it was one of them.
+    pub(super) fn press_living(&mut self, k: K) -> bool {
+        let Some(living) = &mut self.living else {
+            return false;
+        };
+        // He goes where he has to on his own feet.
+        if self.visits.at(k).is_some() || matches!(k, K::KeyC | K::KeyP | K::KeyR | K::F8) {
+            return true;
+        }
+        let Some(floor) = self.footing.as_mut().filter(|_| self.grounded) else {
+            return false;
+        };
+        let around = Around {
+            floor,
+            bout: self.bout.as_deref_mut(),
+            view: self.renderer.camera,
+            lens: self.renderer.camera,
+        };
+        let done = living.press(k, around);
+        if done {
+            self.playback.follow = false;
+            self.input.clear_pending();
+        }
+        done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn offer(at: [f32; 3], reach: f32, id: usize) -> (usize, Offer) {
+        let line = "Do it";
+        let at = Vec3::from(at);
+        (
+            0,
+            Offer {
+                at,
+                reach,
+                line,
+                id,
+            },
+        )
+    }
+
+    fn shirt() -> [String; 2] {
+        ["short-linen", "linen-shirt"].map(str::to_owned)
+    }
+
+    #[test]
+    fn x_means_what_is_near_and_before_him() {
+        let eye = Vec3::new(0., 0., 1.6);
+        let view = scene::Camera::new(eye, Vec3::new(0., 5., 0.6), 60.).unwrap();
+        let pick = |offers: &[(usize, Offer)]| {
+            choose(&view, offers.iter().copied()).map(|(_, offer)| offer.id)
+        };
+        assert_eq!(pick(&[]), None);
+        // One behind him, one too far away, one to the side of another.
+        let behind = offer([0., -0.8, 0.5], 1.5, 1);
+        let far = offer([0., 3., 0.5], 1.5, 2);
+        let side = offer([0.8, 0.9, 0.5], 1.5, 3);
+        let front = offer([0.1, 1.2, 0.5], 1.5, 4);
+        let feet = offer([0.05, -0.1, 0.], 1., 5);
+        assert_eq!(pick(&[behind, far]), None);
+        assert_eq!(pick(&[behind, side]), Some(3));
+        assert_eq!(pick(&[behind, side, far, front]), Some(4));
+        assert_eq!(pick(&[feet]), Some(5));
+    }
+
+    #[test]
+    fn an_hour_in_the_dark_goes_by_once_at_any_rate() {
+        for hz in [20., 60., 165.] {
+            let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
+            let start = it.parish.now;
+            for _ in 0..(60. * hz) as usize {
+                assert_eq!(it.pass(1. / hz), 1. / hz);
+            }
+            // One minute is a quarter of an hour.
+            assert!((it.parish.now.since(start) - 900.).abs() < 1.);
+            it.passage = Some(Passage {
+                seconds: 3600.,
+                asleep: false,
+                age: 0.,
+                line: "",
+            });
+            let (mut dark, mut jumps, mut shown, mut lines) = (0., 0, 0., 0);
+            for _ in 0..(10. * hz) as usize {
+                let left = it.pass(1. / hz);
+                assert_eq!(left == 0., it.dark() >= 1.);
+                jumps += usize::from(it.jumped());
+                dark = it.dark().max(dark);
+                shown += left;
+                lines += usize::from(it.line().is_some_and(|(_, alpha)| alpha >= 1.));
+            }
+            assert_eq!((dark, jumps, it.dark(), it.still()), (1., 1, 0., false));
+            // The line can be read, and the world stands still behind it.
+            assert!(
+                lines as f32 / hz > 0.9 && (shown - 7.8).abs() < 0.2,
+                "{shown}"
+            );
+            let gone = it.parish.now.since(start) - 900. - 3600.;
+            assert!((gone - 15. * f64::from(shown)).abs() < 1.);
+            assert!(it.hint().is_empty() && !it.keeps_him());
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_kept() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-living-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("parish.json");
+        fs::write(&file, "{}").unwrap();
+        let first = Living::new(vec![], &shirt(), Some(file.clone())).unwrap();
+        assert!(!file.exists() && file.with_extension("unread").exists());
+        first.save().unwrap();
+        let mut again = Living::new(vec![], &shirt(), Some(file)).unwrap();
+        assert_eq!(again.parish, first.parish);
+        again.carried_home();
+        assert_eq!(again.parish.now.hour(), MORNING);
+        assert_ne!(again.parish, first.parish);
+        assert!(Living::new(vec![], &shirt(), None).unwrap().save().is_ok());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+}

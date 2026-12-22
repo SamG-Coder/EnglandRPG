@@ -1,0 +1,150 @@
+//! The state of the living village: the hour, what the player has and wears,
+//! and what is going on around him. It knows nothing of pictures. The systems
+//! in `viewer::living` change it and make the scene follow, and one file
+//! keeps all of it.
+mod body;
+mod cast;
+mod man;
+pub mod money;
+mod things;
+mod time;
+pub use body::Body;
+pub use cast::Cast;
+pub use man::Man;
+pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
+pub use time::{DAY, Date, Heavens, Moment};
+
+use anyhow::{Context, Result, ensure};
+use money::Purse;
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+const VERSION: u32 = 1;
+/// The morning on which it begins, and what is in his purse.
+const START: (Date, f64) = (
+    Date {
+        year: 1368,
+        month: 9,
+        day: 5,
+    },
+    5.,
+);
+const PURSE: u32 = 9 * money::PENNY;
+
+/// A field that comes later needs a default, so that older files still open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parish {
+    version: u32,
+    pub now: Moment,
+    pub man: Man,
+}
+
+impl Parish {
+    /// The first morning. He wears what his fitted items show.
+    pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
+        let mut man = Man {
+            purse: Purse::of(PURSE),
+            ..Man::default()
+        };
+        for kind in kinds.worn_as(items) {
+            if let Some(slot) = kind.slot {
+                man.worn.insert(slot, Thing::new(&kind.id));
+            }
+        }
+        Self {
+            version: VERSION,
+            now: Moment::at(START.0, START.1),
+            man,
+        }
+    }
+
+    /// So many seconds of the village go by.
+    pub fn pass(&mut self, seconds: f64, asleep: bool) {
+        self.now = self.now.after(seconds);
+        self.man.body.pass(seconds, asleep);
+    }
+
+    fn check(&self, kinds: &Kinds) -> Result<()> {
+        ensure!(self.version == VERSION, "saved by another version");
+        let man = &self.man;
+        let mut things = (man.worn.values())
+            .chain(&man.pack)
+            .chain(&man.sword)
+            .chain(&man.scabbard)
+            .chain(&man.torch);
+        ensure!(
+            self.now.is_sound()
+                && things.all(|t| {
+                    kinds.of(t).is_some() && t.count > 0 && (0.0..=1.).contains(&t.worn)
+                })
+                && (man.worn.iter())
+                    .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
+                && [man.body.hunger, man.body.tired]
+                    .iter()
+                    .all(|x| (0.0..=1.).contains(x)),
+            "the saved village does not add up"
+        );
+        Ok(())
+    }
+
+    /// The village as it was left, or nothing if there is no file.
+    pub fn load(path: &Path, kinds: &Kinds) -> Result<Option<Self>> {
+        let text = match fs::read(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e).context("opening the saved village"),
+        };
+        let it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
+        it.check(kinds)?;
+        Ok(Some(it))
+    }
+
+    /// Write the whole file beside the old one before it takes its place.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let folder = path.parent().context("a folder for the saved village")?;
+        fs::create_dir_all(folder)?;
+        let fresh: PathBuf = path.with_extension("new");
+        fs::write(&fresh, serde_json::to_vec_pretty(self)?)?;
+        fs::rename(&fresh, path).context("saving the village")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_begins_before_sunrise_and_comes_back_as_it_was_left() {
+        let kinds = Kinds::read().unwrap();
+        let items = ["short-linen", "linen-shirt"].map(str::to_owned);
+        let mut it = Parish::begin(&kinds, &items);
+        assert_eq!(it.now.day_name(), "Tuesday the 5th of September");
+        assert!(it.now.heavens().sun.z < 0.);
+        assert_eq!(it.man.purse.sum(), 36);
+        assert_eq!(it.man.worn.len(), 2);
+
+        let folder = std::env::temp_dir().join(format!("englandrpg-parish-{}", std::process::id()));
+        let path = folder.join("parish.json");
+        assert!(Parish::load(&path, &kinds).unwrap().is_none());
+        it.pass(7. * 3600., false);
+        assert!(it.man.take_off(Slot::Shirt) && it.man.purse.pay(1));
+        it.save(&path).unwrap();
+        it.save(&path).unwrap();
+        assert_eq!(Parish::load(&path, &kinds).unwrap(), Some(it.clone()));
+        // A thing that no longer exists, or a shirt worn as a girdle.
+        for (from, to) in [
+            ("linen-shirt", "wool-shirt"),
+            ("\"braies\":", "\"girdle\":"),
+        ] {
+            let text = serde_json::to_string(&it).unwrap().replace(from, to);
+            fs::write(&path, text).unwrap();
+            assert!(Parish::load(&path, &kinds).is_err(), "{to}");
+        }
+        fs::remove_dir_all(&folder).unwrap();
+    }
+}

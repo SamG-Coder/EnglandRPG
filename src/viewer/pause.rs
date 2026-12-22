@@ -233,7 +233,7 @@ impl Live {
         let mut visits = 0;
         for (i, &key) in VISITS.iter().enumerate() {
             let there = self.visits.at(key).is_some() || (key == K::F8 && self.gate.is_some());
-            if there && self.work.is_none() {
+            if there && self.work.is_none() && self.living.is_none() {
                 visits |= 1 << i;
             }
         }
@@ -302,6 +302,12 @@ impl Live {
         self.pause.edit = self.pause.active;
         self.pause.focus = None;
         self.pause.set_page(Page::Pause);
+        // Nobody sees the disk now.
+        if let Some(living) = &self.living
+            && let Err(reason) = living.save()
+        {
+            eprintln!("The village was not saved: {reason:#}");
+        }
     }
 
     fn resume(&mut self, capture: bool) {
