@@ -194,6 +194,29 @@ float volumeAllowance(vec3 p) {
     return allowance*(volume/3.14159265);
 }
 
+// How many frames of old reflection still fit a rigid part that turns. Its
+// surface matches its own past, but a blade soon mirrors something else.
+// Compare the turn of the mirrored direction since the last frame with the
+// width of the highlight. A slow sway keeps its full history and a cut next
+// to none, since even a tenth of an old lamp outshines a dark wall. Skin and
+// cloth bend, and hair and eyes gather their few bright rays over time.
+float reflectionReach(uvec4 hit,vec3 n,vec2 pixel,float roughness) {
+    const float ANY=1.e6;
+    if((hit.z&RIGID)==0u)return ANY;
+    uint part=objectNumber(hit.z)-1u;
+    uvec4 flags=objects[part].flags;
+    uint layer=materialLayer(flags);
+    if((flags.w&0x80000000u)!=0u || layer==HAIR_LAYER || layer==EYES_LAYER ||
+       objects[part].current==objects[part].previous)return ANY;
+    mat3 toOld=mat3(objects[part].previous)*transpose(mat3(objects[part].current));
+    vec2 uv=(pixel+frame.jitter.xy)*2./vec2(frame.film.xy)-1.;
+    vec3 ray=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+    vec3 before=reflect(oldDirection(pixel+unpackHalf2x16(hit.x)),normalize(toOld*n));
+    float turn=distance(reflect(ray,n),before)/max(.01,roughness*roughness);
+    float past=1.+turn;
+    return 1.+2./max(turn*past*past*past,1.e-6);
+}
+
 void main() {
     uvec2 pixel=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(pixel,frame.film.xy)))return;
@@ -343,6 +366,8 @@ void main() {
     float specMax=glass?mix(18.,2.,motion):mix(24.,3.+10.*material.x,motion);
     if(reflection[i].y==0u && !glass)specMax=min(specMax,1./mix(1./24.,1.,min(1.,change*2.)));
     if(still>0.)specMax=mix(specMax,1./mix(1./56.,1.,min(1.,2.*change)),still);
+    if(reflection[i].y==0u && !leaf && !glass)
+        specMax=min(specMax,reflectionReach(hit,g.xyz,vec2(pixel),material.x));
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
     vec3 shadowTravel=vec3(frame.weather.z,frame.change.zw);
     float directChange=clamp(dot(shadowTravel,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);

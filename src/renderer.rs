@@ -32,6 +32,8 @@ mod launch;
 #[cfg(test)]
 mod leak_test;
 mod residency;
+#[cfg(test)]
+mod steel_test;
 mod survey;
 pub use survey::Survey;
 mod vertex_cache;
