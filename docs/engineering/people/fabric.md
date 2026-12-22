@@ -22,7 +22,7 @@ The earlier shirt stretched its map across the cloth by up to 1.87 times and she
 | Hose | 0.62 to 1.50 | 0.94 to 1.07 | 0.94 to 1.07 | 26° and 3° |
 | Girdle | up to 1.74 | 0.96 to 1.05 | 1.00 to 1.01 | 55° and 8° |
 
-One means exactly the intended thread. The shirt is measured against its own finer repeat. Warp runs down each body panel and along each sleeve. The grain breaks only under a seam. See [grainline.py](../../../tools/people/wardrobe/grainline.py) for the panels and [chart.py](../../../tools/people/wardrobe/chart.py) for the flattening.
+One means exactly the intended thread. The shirt is measured against its own finer repeat. Warp runs down each body panel and along each sleeve. The grain breaks only under a seam. The shirt and the cote are drafted flat in [cut.py](../../../tools/people/wardrobe/cut.py), and [chart.py](../../../tools/people/wardrobe/chart.py) flattens the other pieces.
 
 ## The swatches
 

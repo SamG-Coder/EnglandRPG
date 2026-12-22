@@ -102,23 +102,24 @@ class Shirt(unittest.TestCase):
             np.frombuffer(raw[-9:], np.uint8), np.rint(s.data[:, 0] * 1000.0 * 255 / 8)
         )
 
-    def test_underarm_edges_keep_opposite_winding_and_no_extra_corner(self):
-        from wardrobe import tailor
+    def test_every_seam_joins_edges_that_run_the_same_way(self):
+        from wardrobe.cut import NAMES, Layout
 
-        b = np.zeros((2, tailor.BODY + 1, 3))
-        b[-1, :, 0] = np.arange(tailor.BODY + 1)
-        b[:, -1] = b[:, 0]
-        sleeves = []
-        for sign in tailor.SIDES:
-            edge = tailor.gusset(b, sign)
-            arm = np.full((2, tailor.ARM + 1, 3), -1.0)
-            arm[-1, tailor.AROUND :] = edge[::-1] * [sign, 1, 1]
-            arm[-1, 0] = arm[-1, -1]
-            sleeves.append(arm)
-        rim = tailor.circumference(b, *sleeves)
-        self.assertEqual(len(rim), tailor.CHEST + 1)
-        np.testing.assert_array_equal(rim[0], rim[-1])
-        for side in [tailor.BODY // 4, 3 * tailor.BODY // 4]:
-            self.assertEqual((rim[:, 0] == side).sum(), 0)
-            for end in [side - tailor.HALF, side + tailor.HALF]:
-                self.assertEqual((rim[:, 0] == end).sum(), 1)
+        layout = Layout(8, 4, 4, 6)
+        near = layout.around()
+        for name, (a, b) in layout.edges().items():
+            with self.subTest(name=name):
+                self.assertEqual(len(a), len(b))
+        # Every node inside a seam has four neighbours, so no corner of a
+        # sleeve is left over under the arm.
+        group, node = layout.sewn()
+        self.assertEqual(np.bincount(group).min(), 2)
+        itself = near == np.arange(len(near))[:, None]
+        first = layout.starts()
+        open_edges = {name: 0 for name in NAMES}
+        for name in NAMES:
+            grid = layout.grid(name)
+            open_edges[name] = itself[grid.ravel()].any(1).sum()
+        self.assertEqual(open_edges["front"], 9)
+        self.assertEqual(open_edges["left"], 9)
+        self.assertEqual(first["front"], 0)

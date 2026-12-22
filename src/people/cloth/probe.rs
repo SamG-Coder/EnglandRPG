@@ -92,9 +92,9 @@ impl Simulation {
             let frame = self.walk.sample(i as f32 * STEP);
             let mut rest = &mut self.draw[..];
             for (g, t) in self.garments.iter_mut().zip(&mut times) {
-                let (out, tail) = rest.split_at_mut(g.nodes.len());
+                let (out, tail) = rest.split_at_mut(g.len());
                 let start = std::time::Instant::now();
-                g.integrate(&frame, i == 0, air, Some(out));
+                g.tick(&frame, i == 0, air, out);
                 let us = start.elapsed().as_secs_f64() * 1e6;
                 std::hint::black_box(&out);
                 if i >= 20 {
@@ -108,7 +108,7 @@ impl Simulation {
             .zip(times)
             .map(|(g, t)| {
                 serde_json::json!({
-                    "points":g.nodes.len(),"free":g.nodes.iter().filter(|n|n.travel>0.).count(),
+                    "points":g.len(),"free":g.free(),
                     "step_us":crate::stats(&t)
                 })
             })

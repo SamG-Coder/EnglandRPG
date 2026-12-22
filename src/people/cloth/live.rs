@@ -1,23 +1,119 @@
 //! Fitted garments follow the measured path of the player, including turns,
 //! blocked steps and changes in ground height. Keep positions near zero:
 //! subtracting two village coordinates at every node costs visible precision.
-use super::{Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec3, solve_panels};
+use super::{
+    Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec2, Vec3, hung::Ground,
+    solve_panels,
+};
+use crate::people::{
+    JOINTS,
+    skeleton::{CHEST, CLAVICLE, EYE, HAND, HEAD, PELVIS, THIGH, finger, limb},
+};
 
-impl Garment {
-    fn change_basis(&mut self, previous: Rigid) {
-        for p in &mut self.positions {
-            *p = previous.point(*p);
+/// Hanging cloth meets the skin afresh at least once in so many steps.
+const STRIDE: usize = 3;
+
+/// The joint that carries another one.
+pub(super) fn carrier(joint: usize) -> Option<usize> {
+    let (body, hands, bones) = (limb(0), finger(0, 0), limb(1) - limb(0));
+    if joint < body {
+        return joint.checked_sub(1);
+    }
+    if joint < hands {
+        return Some(match (joint - body) % bones {
+            CLAVICLE => CHEST,
+            THIGH => PELVIS,
+            _ => joint - 1,
+        });
+    }
+    if joint < EYE {
+        let (hand, digit) = (finger(1, 0) - hands, finger(0, 1) - hands);
+        let first = (joint - hands).is_multiple_of(digit);
+        let palm = limb((joint - hands) / hand) + HAND;
+        return Some(if first { palm } else { joint - 1 });
+    }
+    (joint < EYE + 2).then_some(HEAD)
+}
+
+impl Rigid {
+    fn undo(self) -> Self {
+        let rotation = self.rotation.conjugate();
+        Self {
+            rotation,
+            offset: rotation * -self.offset,
         }
-        for p in &mut self.goal {
-            *p = previous.point(*p);
+    }
+
+    /// The first part of the turn about its own axis, with its slide.
+    fn part(self, t: f32) -> Self {
+        let q = self.rotation * self.rotation.w.signum();
+        let size = q.xyz().length();
+        if size < 1e-5 {
+            return Self {
+                rotation: Quat::IDENTITY.lerp(q, t),
+                offset: self.offset * t,
+            };
         }
-        for v in &mut self.velocity {
-            *v = previous.rotation * *v;
+        let axis = q.xyz() / size;
+        let half = size.atan2(q.w);
+        let turn = |angle: f32| Quat::from_axis_angle(axis, angle);
+        let slide = axis * self.offset.dot(axis);
+        let across = turn((t - 1.) * half) * (self.offset - slide);
+        Self {
+            rotation: turn(2. * t * half),
+            offset: slide * t + across * ((t * half).sin() / size),
         }
     }
 }
 
+/// The way from one pose to the next. Every limb turns about its own joint.
+/// A straight line between two poses would pull an arm out of its sleeve.
+pub(super) struct Way {
+    /// Joint against its carrier at first, and the movement of that.
+    links: [[Rigid; 2]; JOINTS],
+}
+
+impl Way {
+    pub fn new(from: &[Rigid; JOINTS], to: &[Rigid; JOINTS]) -> Self {
+        let local = |all: &[Rigid; JOINTS], j: usize| match carrier(j) {
+            Some(k) => all[k].undo().then(all[j]),
+            None => all[j],
+        };
+        Self {
+            links: std::array::from_fn(|j| {
+                let first = local(from, j);
+                [first, first.undo().then(local(to, j))]
+            }),
+        }
+    }
+
+    pub fn at(&self, t: f32) -> [Rigid; JOINTS] {
+        let mut all = [Rigid::ID; JOINTS];
+        for (j, [first, moved]) in self.links.iter().enumerate() {
+            let own = first.then(moved.part(t));
+            all[j] = carrier(j).map_or(own, |k| all[k].then(own));
+        }
+        all
+    }
+}
+
 impl Simulation {
+    /// The ground under the wearer as a plane in his own frame.
+    fn footing(&self, frame: &Frame, facing: Quat) -> Option<Ground> {
+        const REACH: f32 = 0.4;
+        let height = self.ground.as_ref()?;
+        let centre = frame.root + facing * frame.joints[0].point(Vec3::Z);
+        let at = |x: f32, y: f32| height(centre.truncate() + REACH * Vec2::new(x, y));
+        let sides = [at(-1., 0.), at(1., 0.), at(0., -1.), at(0., 1.)];
+        let slope = Vec2::new(sides[1] - sides[0], sides[3] - sides[2]) / (2. * REACH);
+        let normal = Vec3::new(-slope.x, -slope.y, 1.).normalize();
+        let level = 0.25 * sides.iter().sum::<f32>();
+        Some(Ground {
+            normal: facing.conjugate() * normal,
+            height: normal.dot(centre.truncate().extend(level) - frame.root),
+        })
+    }
+
     pub(crate) fn pose(&mut self, frame: &Frame, weather: Sample) -> &[super::Correction] {
         let Some(facing) = frame.facing else {
             return self.sample(frame.time, weather);
@@ -49,23 +145,19 @@ impl Simulation {
             let elapsed = (frame.time - last.time) * RATE;
             let steps = (elapsed.round() as u32).max(1);
             air.ticks = (elapsed / steps as f32).max(0.02);
+            let from = last.joints.map(|a| Rigid {
+                rotation: basis.rotation * a.rotation,
+                offset: basis.rotation * a.offset,
+            });
+            let way = Way::new(&from, &frame.joints);
             for i in 1..steps {
                 let t = i as f32 / steps as f32;
-                let turn = basis.rotation.lerp(Quat::IDENTITY, t);
-                let intermediate = Frame {
+                self.substeps.push(Frame {
                     root: basis.offset * (1. - t),
-                    joints: std::array::from_fn(|j| {
-                        let a = last.joints[j];
-                        let b = frame.joints[j];
-                        Rigid {
-                            rotation: turn * a.rotation.lerp(b.rotation, t),
-                            offset: turn * a.offset.lerp(b.offset, t),
-                        }
-                    }),
+                    joints: way.at(t),
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
-                };
-                self.substeps.push(intermediate);
+                });
             }
         }
         // Always finish on the actual rendered pose. Extrapolating even one
@@ -76,15 +168,39 @@ impl Simulation {
         };
         // A panel needs all integration ticks in order, but only its last
         // surface is drawn. Send each garment to a worker just once per frame.
-        solve_panels(&mut self.garments, &mut self.next, &|garment, out| {
-            if let Some(basis) = transport {
-                garment.change_basis(basis);
-            }
-            for step in &self.substeps {
-                garment.integrate(step, false, air, None);
-            }
-            garment.integrate(&local, transport.is_none(), air, Some(out));
-        });
+        let ground = self.footing(frame, facing);
+        solve_panels(
+            &mut self.garments,
+            &mut self.next,
+            &|garment, out| match garment {
+                Garment::Close(garment) => {
+                    if let Some(basis) = transport {
+                        garment.change_basis(basis);
+                    }
+                    if !garment.still {
+                        for step in &self.substeps {
+                            garment.integrate(step, false, air, None);
+                        }
+                    }
+                    garment.integrate(&local, transport.is_none(), air, Some(out));
+                }
+                Garment::Hung(garment) => {
+                    if let Some(basis) = transport {
+                        garment.change_basis(basis);
+                    }
+                    let mut left = self.substeps.len() + 1;
+                    for steps in self.substeps.chunks_exact(STRIDE) {
+                        if left > STRIDE {
+                            let next = &steps[STRIDE - 1];
+                            garment.integrate(next, STRIDE as u32, false, air, ground, None);
+                            left -= STRIDE;
+                        }
+                    }
+                    let reset = transport.is_none();
+                    garment.integrate(&local, left as u32, reset, air, ground, Some(out));
+                }
+            },
+        );
         self.previous = Some(frame.clone());
         &self.next
     }

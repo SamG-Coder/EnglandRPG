@@ -1,25 +1,31 @@
-"""A workman's wool cote cut over the complete fitted linen shirt.
+"""A workman's wool cote over the linen shirt, belted at the waist.
 
-The two pieces are separate simulation surfaces. Keep the same underarm
-landmarks, but leave linen visible at the wrists and at the neck. The
-lower courses spread below the hips and can lift as either knee rises.
+Wool and linen hang as one heavy cloth. The shirt lies inside the cote by a
+few millimetres and shows at the wrists, at the neck and behind the slit.
 """
 
 import numpy as np
-from exterior import village
 from mesh import unit, write_item
 from scipy.ndimage import map_coordinates
 
-from . import cote_folds, girdle, shirt, shoulders, tailor, textile, wear
-from .panels import normals, ramp
-from .weave import Weave
+from . import cut, finish, girdle, hang, sewn, shirt, textile
+from . import wear as marks
+from .fit import studio
+from .hang import length
+from .motion import Motion, looseness
+from .panels import ramp
+from .sewn import Panel, Surface
 
 DYE = np.array([0.031, 0.058, 0.096])
-# Four steps in the cutting grid to one row of the simulation mesh.
-TRIM = 8
-NECK = 4
-SLIT = 28
-EXTRA = 16
+NAME = "blue-wool-cote"
+THICKNESS = 2.3
+INSIDE = 2.1  # linen below the wool near an opening
+CLOSE = 1.5  # and behind its face elsewhere, so that both fit into a sharp fold
+FLAT = 0.7  # the same where a fold presses them together
+CUFF = 42.0  # linen left showing at the wrist
+COLLAR = 8.5  # and at the neck
+OVER = 5.6  # the wool stands off the linen at its cuff
+SHORT = 86.0  # the shirt ends above the hem of the cote
 
 
 def dye(points, normal, uv, colour):
@@ -28,14 +34,11 @@ def dye(points, normal, uv, colour):
     x, h, front = np.moveaxis(points, -1, 0)
     batch = np.sin(0.042 * u + 0.008 * v) * np.sin(0.027 * v - 0.006 * u)
     # The swatch holds the nap itself. Add only the broader clouds left by
-    # fulling, in millimetres on the cut panels.
-    rng = np.random.default_rng(1368 + u.shape[0])
-    tufts = rng.normal(size=(192, 192))
+    # fulling, in millimetres on the uncut cloth.
+    tufts = np.random.default_rng(1368).normal(size=(192, 192))
     across = u - 0.55 * v + 3.0 * np.cos(0.031 * u + 0.01 * v)
     along = v + 0.55 * u + 2.2 * np.sin(0.033 * v)
-    pile = map_coordinates(
-        tufts, [across / 6.1, along / 9.4], order=1, mode="grid-wrap"
-    )
+    pile = map_coordinates(tufts, [across / 6.1, along / 9.4], order=1, mode="grid-wrap")
     slub = np.clip(0.030 * pile, -0.09, 0.09)
     rub = np.abs(np.gradient(normal, axis=0)).sum(2)
     worn = np.clip(rub, 0.0, 0.28) + 0.11 * ramp(h, 721.0, 513.0)
@@ -45,170 +48,219 @@ def dye(points, normal, uv, colour):
     return base + wear[..., None] * np.array([0.086, 0.069, 0.038])
 
 
-def skirt(torso):
-    """Add enough length to reach above the knee, easing out at each side."""
-    edge = torso[0]
-    t = np.linspace(1.0, 0.0, EXTRA + 1)[:-1, None]
-    x, y, _ = edge.T
-    angle = np.arctan2(y, x)
-    lower = np.broadcast_to(edge, (EXTRA, *edge.shape)).copy()
-    lower[:, :, 2] -= t * (87.0 + 5.0 * np.cos(4.0 * angle + 0.12))
-    lower[:, :, 0] += t * 21.0 * np.cos(angle)
-    lower[:, :, 1] += t * 17.0 * np.sin(angle)
-    return np.concatenate((lower, torso))
+def level(h):
+    """The waist, where the girdle sits."""
+    return 1001.0 + 0.674 * h
 
 
-def ease(pattern, support, height):
-    """Clear the loose linen while preserving space inside the elbow."""
-    x, h, front = pattern.base.T
-    z = h - 0.674 * height
-    pit = ramp(abs(x), 110.0, 170.0) * ramp(abs(x), 264.0, 197.0)
-    pit *= (
-        ramp(abs(front), 119.0, 57.0) * ramp(z, 920.0, 1030.0) * ramp(z, 1250.0, 1160.0)
-    )
-    cuff = ramp(z, 924.0, 867.0)
-    sleeve = 7.1 + 2.1 * ramp(z, 920.0, 1120.0) + 6.1 * cuff
-    # Let the skirt hang free below the waist. Avoid inflating the side
-    # panels into the wearer's hands where the forearms swing past.
-    angle = np.arctan2(front, x)
-    swing = ramp(z, 949.0, 655.0) * (1.0 - 0.21 * np.cos(angle) ** 4)
-    folds = 0.58 * np.cos(14 * angle + 0.0027 * z) + 0.42 * np.cos(
-        9 * angle - 0.004 * z
-    )
-    slack = 8.2 + swing * (25.0 + 22.5 * folds)
-    gap = slack + support * (sleeve - slack)
-    gap *= 1.0 - 0.56 * pit
-    # The inside of a sleeve compresses into a tight bend at full flexion.
-    # Taper the thickness towards the bend, leaving the point of the elbow free.
-    bend = ramp(abs(x), 170.0, 213.0) * ramp(front, -14.0, 26.0)
-    bend *= ramp(z, 978.0, 1065.0) * ramp(z, 1200.0, 1140.0)
-    gap *= 1.0 - 0.77 * bend
-    width = ramp(abs(x), 126.0, 178.0) * ramp(abs(x), 257.0, 202.0)
-    shoulder = ramp(z, 1108.0, 1193.0) * ramp(z, 1340.0, 1268.0)
-    gap += 6.0 * width * shoulder * ramp(abs(front), 59.0, 107.0)
-    gap += 2.4 * pit * support * ramp(z, 1120.0, 1060.0)
-    # Keep a continuous fold allowance where the ribs and elbow close.
-    crease = ramp(abs(x), 149.0, 174.0) * ramp(abs(x), 235.0, 203.0)
-    crease *= ramp(z, 1038.0, 1076.0) * ramp(z, 1128.0, 1101.0)
-    crease *= ramp(abs(front + 15.0), 76.0, 34.0)
-    gap += crease * (9.2 - gap)
-    # Cloth bunches against the neck but lies close on the outside of
-    # the shoulder. Keep the underlying slope through both layers.
-    crown = ramp(h - height, 1347.0, 1458.0) * ramp(abs(front + 11.0), 98.0, 44.0)
-    gap += crown * (6.0 - 10.6 * ramp(abs(x), 102.0, 207.0))
-    gap -= crown * 8.6 * ramp(h - height, 1401.0, 1481.0) * ramp(abs(x), 139.0, 90.0)
-    return gap * (1.0 - 0.33 * ramp(h - height, 1420.0, 1500.0))
-
-
-def neckline(upper):
-    # A deeper slit in the wool shows linen below the neck. Open the two
-    # edges before welding so that the binding can turn around each side.
-    upper = upper[:-NECK].copy()
-    t = np.linspace(0.0, 1.0, SLIT + 1)[:, None]
-    fade = ramp(np.arange(23), 22.0, 0.0)
-    for side, edge in [(1, upper[:, :23]), (-1, upper[:, :-24:-1])]:
-        edge[-SLIT - 1 :, :, 0] += side * (8.5 * t + 1.2 * np.sin(3.1 * t)) * fade
-    return upper
-
-
-def cut(linen):
-    # Register the cloth to the inner contact surface. The solver transports
-    # the ease with the cell rotation, keeping both armholes aligned even
-    # when a sharp bend changes the effective width of a forearm.
-    body = village(linen.base)
-    torso, left, right, upper = [body[p.nodes] for p in linen.cloth]
-    return tailor.sew(
-        [skirt(torso), left[TRIM:], right[TRIM:], neckline(upper)], layered=True
+def shape(h, belted):
+    """A full cote, taken in to the belt, with a skirt that opens from it."""
+    drop = shirt.pit(h) - level(h)
+    blouse = 36.0 if belted else 0.0
+    return cut.Cut(
+        chest=326.0,
+        waist=320.0,
+        hem=446.0,
+        flare=drop + blouse,
+        length=drop + blouse + level(h) - 541.0 - 0.2 * h + 6.0,
+        arm=610.0 + 0.48 * h,
+        bicep=456.0,
+        cuff=206.0,
+        neck=90.0,
+        scoop=165.0,
+        nape=30.0,
+        slit=74.0,
+        front=390.0,
+        back=404.0,
     )
 
 
-def gather(points, delta):
-    """Compress the wool under the strap and let it blouse above it."""
-    x, height, front = points.T
-    angle = np.arctan2(-front, x)
-    y = height - girdle.level(angle, delta)
-    face = ramp(abs(x), 223.0, 133.0)
-    bias = np.sin(12.0 * angle + 0.008 * y + 1.3 * np.cos(angle * 3.0))
-    wave = np.cos(19.0 * angle + 0.011 * y)
-    fan = 0.69 * bias + 0.31 * wave
-    above = ramp(y, 16.0, 42.0) * ramp(y, 174.0, 55.0)
-    below = ramp(y, -18.0, -83.0) * ramp(y, -324.0, -102.0)
-    ridge = 16.0 + 9.5 * fan + 5.3 * np.cos(0.085 * y - 2.7 * angle)
-    # Long flutes with occasional sharper returns where the belt has
-    # pinched two folds together. The sides stay clear of the swinging arms.
-    flutes = np.cos(17.0 * angle - 0.0037 * y + 1.75 * np.sin(5.0 * angle))
-    crests = 0.44 * (1 + fan) + 1.21 * (0.5 + 0.5 * flutes) ** 3
-    return (above * ridge + below * 17.0 * crests) * face, y
-
-
-def arm_support(points, sleeves, delta):
-    """Distribute the ease between the hanging mesh and the sleeve support.
-
-    The front of a bent arm carries the garment forward. The return side
-    and the ribs need slack to let the underlying linen slide past the wool.
-    Use the sewn landmarks to keep those opposing pulls continuous.
-    """
-    x, height, front = points.T
-    z = height - delta * 0.674
-    arm = ramp(abs(x), 110.0, 158.0) * ramp(abs(x), 283.0, 247.0)
-    arm *= ramp(z, 990.0, 1045.0) * ramp(z, 1365.0, 1295.0)
-    face = ramp(front, 37.0, 91.0)
-    back = ramp(-front, 37.0, 91.0)
-    sides = 0.17 * sleeves + 0.30 * (1.0 - sleeves)
-    release = 0.53 - 1.055 * ramp(z, 1149.0, 1182.0)
-    release += 0.26 * ramp(z, 1212.0, 1228.0)
-    return arm * (0.4 * face + release * back + (1.0 - face - back) * sides)
-
-
-def make(folder, linen, delta, *, belted=False):
-    pattern, sleeves = cut(linen)
-    travel = shirt.movement(pattern, sleeves)
-    x, h, front = pattern.base.T
-    z = h - delta * 0.674
-    # Friction from the shirt limits slip inside the bent sleeves. The
-    # lower courses beyond the linen still have full freedom to flutter.
-    elbow = (
-        ramp(abs(x), 121.0, 177.0) * ramp(z, 915.0, 1020.0) * ramp(z, 1400.0, 1300.0)
+def fit(man, belted):
+    wear = hang.Wear(
+        cloth=hang.WOOL,
+        gap=7.5,
+        slit=24.0,
+        creases=(160, 220),
+        sharp=(14.0, 18.0),
+        span=(60.0, 220.0),
+        crease=(32.0, 40.0),
+        seed=9,
+        firm=16.0,
+        cuff=CUFF + 16.0,
+        moves=(
+            (0.22, (0.0, 72.0, 0.0, 0.0), 4.0),
+            (0.24, (5.0, 40.0, 10.0, 5.0), 3.0),
+            (0.28, (1.0, 60.0, -8.0, -4.0), 3.0),
+            (0.22, (3.0, 20.0, 4.0, 2.0), 3.0),
+            (0.18, (0.0, 0.0, 0.0, 0.0), 3.0),
+        ),
+        rest=((0.25, 4.0), (0.45, 8.0)),
     )
-    close = ramp(abs(x), 245.0, 190.0) * ramp(abs(front), 98.0, 48.0)
-    limit = 6.5 - 4.5 * elbow - 1.45 * close * elbow + 16.0 * ramp(z, 638.0, 540.0)
-    travel = np.minimum(travel, limit * (1.0 - 0.60 * elbow * ramp(front, -12.0, 23.0)))
-    travel *= 1.0 - 0.56 * sleeves * ramp(z, 958.0, 904.0)
-    travel *= 1.0 - 0.85 * ramp(h - delta, 1368.0, 1442.0)
-    space = ease(pattern, sleeves, delta) + cote_folds.fall(pattern.base, z)
-    space += sleeves * cote_folds.sleeve(pattern.base, z)
-    top = pattern.cloth[3]
-    space[top.nodes] += shoulders.roll(top)
+    waist = level(man.h)
     if belted:
-        drape, distance = gather(pattern.base, delta)
-        torso = 1.0 - sleeves
-        snug = ramp(abs(distance), 34.0, 16.0) * torso
-        space += drape * torso - 2.1 * snug
-        travel *= 1.0 - 0.88 * snug
-    # The lower hem hangs over any undergarment creases. Displacing each
-    # point by its own surface normal here would fold a sharp crease over.
-    loose = (1.0 - sleeves) * ramp(z, 936.0, 783.0)
-    outward = unit(np.column_stack((x, np.zeros_like(h), front)))
-    direction = pattern.normal + loose[:, None] * (outward - pattern.normal)
-    offset = space[:, None] * unit(direction)
-    support = pattern.base + arm_support(pattern.base, sleeves, delta)[:, None] * offset
-    solver = Weave(pattern, support, travel, np.minimum(0.16 * travel, 1.75))
-    pattern.base += offset
-    pattern.normal = normals(pattern.base, pattern.faces)
-    for piece in pattern.cloth:
-        piece.reference = pattern.normal[piece.nodes]
+        folds = hang.Belt(man, waist, 0.5 * girdle.WIDTH, wear.gap, wear.seed)
+    else:
+        folds = hang.Folds(man, waist, wear.gap, wear.seed)
+    fine, drape = hang.hang(shape(man.h, belted), man, wear, shirt.pit(man.h), folds)
+    return Surface(fine, drape.grids()), wear, waist if belted else None
 
-    def panels():
-        yield from shirt.panels(
-            pattern, solver, DYE, slit=SLIT, thickness=2.16, finish_dye=dye
-        )
-        yield from solver.panel(3, shoulders.seams(pattern, DYE), 1)
 
-    name = "blue-wool-cote"
-    item = write_item(folder, "cote", name, wear.marked(panels(), wear.cote, delta))
-    solver.write(folder / (name + ".cloth"), item["vertices"], sleeves)
+def layers(surface):
+    """Height of the wool above the hung surface, depth of the linen below it
+    and where the linen shows."""
+    height = sewn.tailoring(surface, 51, pucker=0.30, fold=0.85, band=COLLAR)
+    for name, extra in sewn.crumple(surface, 1368, 0.5, 34.0).items():
+        height[name] += extra
+    depth, shown = {}, {}
+    for name in cut.SLEEVES:
+        height[name] += OVER * ramp(surface.edge[name]["bottom"], CUFF + 95.0, CUFF)
+    for name in cut.YOKES:
+        height[name] += 1.6 * ramp(surface.neck[name], COLLAR + 26.0, COLLAR)
+    height = surface.even({n: k * surface.pressed[n] for n, k in height.items()})
+    for name in cut.NAMES:
+        edge = surface.edge[name]
+        depth[name] = np.full(height[name].shape, INSIDE)
+        shown[name] = np.zeros(height[name].shape, bool)
+        inner = 1.0
+        if name in cut.SLEEVES:
+            d = edge["bottom"]
+            depth[name] = INSIDE * ramp(d, CUFF - 4.0, CUFF + 60.0)
+            shown[name] = d < CUFF
+            inner = ramp(d, CUFF + 60.0, CUFF + 130.0)
+        elif name in cut.YOKES:
+            d = surface.neck[name]
+            depth[name] -= 0.6 * ramp(d, COLLAR + 26.0, COLLAR)
+            shown[name] = d < COLLAR
+            inner = ramp(np.minimum(d, edge[sewn.OPENING[name]]), COLLAR + 26.0, COLLAR + 70.0)
+        depth[name] += inner * (CLOSE - height[name] - depth[name])
+        spare = np.maximum(depth[name] + height[name] - FLAT, 0.0)
+        depth[name] -= (1.0 - surface.pressed[name]) * np.minimum(spare, np.maximum(depth[name], 0.0))
+    return height, depth, shown
+
+
+def stack(surface):
+    """Wool and linen, each where it is worn."""
+    height, depth, shown = layers(surface)
+    wool = {n: surface.point[n] + height[n][..., None] * surface.normal[n] for n in cut.NAMES}
+    linen = surface.within(height, depth, shown).point
+    under = {n: np.ones_like(shown[n]) for n in cut.NAMES}
+    for name in cut.NAMES[:2]:
+        under[name] = surface.edge[name]["bottom"] >= SHORT
+    return (wool, linen), ({n: ~shown[n] for n in cut.NAMES}, under)
+
+
+def panels(surface, motion, height):
+    """The pieces of the cote, cut back at the wrists and the neck."""
+    for name in cut.NAMES:
+        rows = (wrist(surface), surface.point[name].shape[0] - 1) if name in cut.SLEEVES else None
+        # The linen shows all round the neck, but not beside the slit.
+        trim = (COLLAR, 0.6 if name.startswith("front") else 0.0)
+        yield Panel(surface, motion, name, rows, height[name], trim)
+
+
+def wrist(surface):
+    return int(np.searchsorted(np.median(surface.edge["left"]["bottom"], axis=1), CUFF))
+
+
+def wool(pieces, h):
+    def piece(panel):
+        grain = textile.grain(panel.flat, 1.0)
+        base = np.broadcast_to(DYE, panel.point.shape)
+        colour = dye(studio(panel.point), studio(panel.normal), panel.flat, base)
+        yield from panel.face(colour, grain)
+        yield from shirt.edges(panel, DYE, grain, THICKNESS)
+        yield from seams(panel, wrist(panel.surface))
+
+    for panel in pieces:
+        yield from shirt.worn(piece(panel), panel.name, h, marks.cote)
+
+
+def seams(panel, cuff):
+    yield from shirt.stitches(panel, DYE, hem=panel.name not in cut.SLEEVES, neck=False, pitch=4.6)
+    surface = panel.surface
+    if panel.name in cut.SLEEVES:
+        run = surface.edge[panel.name]["bottom"]
+        line = panel.line("bottom", run[cuff].mean() + sewn.TURN - 1.6)
+        yield from panel.thread(line, DYE * 1.11, 4.6, 0.31, 47)
+    elif panel.name in cut.YOKES:
+        yield from panel.thread(panel.band(sewn.BAND - 1.4), DYE * 1.2, 3.6, 0.31, 23)
+
+
+def linen(surface, motion, h):
+    """The shirt inside. Its thread shows only at the openings."""
+    hem = int(np.searchsorted(np.median(surface.edge["front"]["bottom"], axis=1), SHORT))
+    last = surface.point["front"].shape[0] - 1
+
+    def piece(name):
+        rows = (hem, last) if name in cut.NAMES[:2] else None
+        panel = Panel(surface, motion, name, rows)
+        colour, grain = shirt.linen(panel, rub=False)
+        yield from panel.face(colour, grain)
+        yield from shirt.edges(panel, shirt.DYE, grain)
+        if rows is None:
+            yield from shirt.stitches(panel, shirt.DYE)
+
+    for name in cut.NAMES:
+        yield from shirt.worn(piece(name), name, h)
+
+
+def breast(surface, motion):
+    """The front of the shirt behind the slit of the cote."""
+    low, top = surface.layout.slit()
+    rows = np.arange(low, top + 1)
+    ends = (("front-left", 0), ("front-right", -1))
+    sides = [surface.point[name][rows, k] for name, k in ends]
+    u = np.linspace(0.0, 1.0, 9)
+    p = sides[1][:, None] * (1 - u[:, None]) + sides[0][:, None] * u[:, None]
+    n = unit(sum(surface.normal[name][rows, k] for name, k in ends))[:, None]
+    p = p - n * (2.4 * np.sin(np.pi * u))[:, None]
+    n = np.broadcast_to(n, p.shape)
+    width = np.median(length(sides[0] - sides[1]))
+    run = surface.flat["front-left"][rows, 0, 1]
+    flat = np.stack(np.broadcast_arrays((u - 0.5) * width, run[:, None]), -1)
+    grain = textile.grain(flat, 1.17)
+    tint = shirt.DYE * 0.96
+    layout = motion.layout
+    first, last = layout.slit()
+    nodes = [layout.grid(name)[first : last + 1, k] for name, k in reversed(ends)]
+    along = np.repeat((rows - low) / (top - low) * (last - first), len(u))
+    across = np.tile(u, len(rows))
+    motion.bridge(*nodes, across, along)
+    yield finish.surface(studio(p), studio(n), np.broadcast_to(tint, p.shape), False, grain)
+
+
+def gathers(surface, waist):
+    """The cloth under the strap, without the folds that rest on it."""
+    rings = []
+    for name in cut.NAMES[:2]:
+        p = surface.point[name]
+        rows = np.abs(np.median(p[..., 2], axis=1) - waist) < 0.4 * girdle.WIDTH
+        rings.append(p[rows].reshape(-1, 3))
+    ring = np.concatenate(rings)
+    ring = ring[np.abs(ring[:, 2] - waist) < 0.5 * girdle.WIDTH]
+    ring[:, 2] = waist
+    return np.concatenate([ring + [0.0, 0.0, z] for z in np.arange(-36.0, 37.0, 6.0)])
+
+
+def make(folder, man, *, belted=False):
+    surface, wear, waist = fit(man, belted)
+    surface.ease(stack)
+    height, depth, shown = layers(surface)
+    motion = Motion(surface, man, looseness(surface, man, waist=waist, share=0.85), wear.gap + 1.0)
+    lining = surface.within(height, depth, shown)
+
+    def under():
+        yield from linen(lining, motion, man.h)
+        yield from shirt.worn(breast(lining, motion), "front", man.h)
+
+    item = write_item(folder, "shirt", shirt.NAME, under())
+    path = folder / (shirt.NAME + ".cloth")
+    motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit)
+    yield dict(item, fabric="linen", swatch="short-linen")
+    item = write_item(folder, "cote", NAME, wool(panels(surface, motion, height), man.h))
+    path = folder / (NAME + ".cloth")
+    motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit, rides=True)
     textile.wool(folder / "blue-twill.maps", seed=1368, coarse=True)
     yield dict(item, fabric="wool", swatch="blue-twill")
     if belted:
-        torso = village(pattern.base)[pattern.cloth[0].nodes]
-        yield from girdle.make(folder, torso, delta)
+        yield from girdle.make(folder, gathers(surface, waist), man.h)

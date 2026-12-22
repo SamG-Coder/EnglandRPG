@@ -4,10 +4,13 @@ A selection changes the fitted wardrobe only. Keep the opaque body pack,
 its identity and the base pose independent of any replaceable clothing.
 """
 
+import math
+
 import numpy as np
 
 from . import boot, cote, hose, last, shirt
 from .fit import vertices
+from .hang import Man
 
 SIDES = {"right": -1, "left": 1}
 CHOICES = (
@@ -36,6 +39,21 @@ def spread(wear):
     return 3.15 if "shirt" in wear else 0.0
 
 
+def naked(folder, body):
+    """Points and directions of the standing skin, without hair or lining."""
+    path = folder / (body["asset"] + ".bin")
+    v = np.memmap(path, "<f4", "r", shape=(body["vertices"], 16))
+    t = np.memmap(path, "<u4", "r", offset=v.nbytes, shape=(body["triangles"], 3))
+    first = 0
+    used = []
+    for section in body["sections"]:
+        if section["layer"] == "skin":
+            used.append(np.unique(t[first : first + section["triangles"]]))
+        first += section["triangles"]
+    used = np.unique(np.concatenate(used))
+    return v[used, :3].astype(float) * 1000.0, v[used, 4:7].astype(float)
+
+
 def fit(folder, items, skin, delta, wear):
     if not wear:
         return None
@@ -51,11 +69,12 @@ def fit(folder, items, skin, delta, wear):
         footwear = shod(folder, items, leg, skin, waxed="waxed-boots" in wear)
     if "shirt" in wear or "cote" in wear:
         layered = "cote" in wear
-        under = np.vstack([linen, *(vertices(folder, item) for item in leg.values())])
-        inner, support = shirt.fit(skin, under, delta, layered=layered)
-        items.append(shirt.make(folder, inner, support, delta, layered=layered))
-        if layered:
-            items.extend(cote.make(folder, inner, delta, belted="girdle" in wear))
+        under = [linen, *(vertices(folder, item) for item in leg.values())]
+        man = Man(*naked(folder, items[0]), under, delta, math.radians(spread(wear)))
+        if "cote" in wear:
+            items.extend(cote.make(folder, man, belted="girdle" in wear))
+        else:
+            items.append(shirt.make(folder, man))
     return footwear
 
 

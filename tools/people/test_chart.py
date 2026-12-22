@@ -1,10 +1,9 @@
 """Flat charts of cut panels, using synthetic sections without a resident."""
 
 import unittest
-from types import SimpleNamespace
 
 import numpy as np
-from wardrobe import chart, grainline, tailor
+from wardrobe import chart
 from wardrobe.panels import Pattern
 
 
@@ -68,20 +67,3 @@ class Charts(unittest.TestCase):
         one = chart.joined([fine, rest])
         np.testing.assert_array_equal(one[:, :10], fine.uv[:, :10])
         np.testing.assert_array_equal(one[:, 10:], rest.uv[:, 10:])
-
-    def test_every_cell_of_a_shirt_is_cut_from_one_panel(self):
-        shapes = [(30, tailor.BODY), (20, tailor.ARM), (20, tailor.ARM), (24, tailor.CHEST)]
-        pattern = SimpleNamespace(
-            cloth=[SimpleNamespace(nodes=np.empty((h + 1, w + 1))) for h, w in shapes]
-        )
-        cuts = grainline.cuts(pattern)
-        for (h, w), parts in zip(shapes, cuts, strict=True):
-            cover = np.sum([cells for _, cells, _ in parts], axis=0)
-            np.testing.assert_array_equal(cover, np.ones((h, w)))
-        panels = [{panel for panel, *_ in parts} for parts in cuts]
-        self.assertEqual(panels[0], {grainline.FRONT, grainline.BACK})
-        self.assertEqual(panels[1:3], [{grainline.LEFT}, {grainline.RIGHT}])
-        self.assertEqual(panels[3], {0, 1, 2, 3})
-        # The front and both sleeves match on the two sides of the body.
-        upper = {panel: cells for panel, cells, _ in cuts[3]}
-        np.testing.assert_array_equal(upper[2], upper[3][:, ::-1])

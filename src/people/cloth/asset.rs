@@ -1,5 +1,7 @@
 //! Fitted render meshes retain their own topology. The WVE1 or WVE2 sidecar links
 //! them to the much smaller simulation surface along grain and seam lines.
+//! WVE3 describes a hanging garment by its cut. WVE4 is a further layer that
+//! moves with the hanging garment before it.
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -30,11 +32,131 @@ pub(crate) struct Attachment {
     pub uv: [u16; 2],
 }
 
+/// Two sides of an opening and how far they may part, in metres.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+pub(super) struct Tie {
+    pub ends: [u16; 2],
+    pub most: f32,
+}
+
+/// How one node of a hanging garment is carried and woven.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+pub(super) struct Thread {
+    /// Place on the wearer whose movement the node follows.
+    pub place: Vec3,
+    /// 0 on the skin, 1 for a skirt and 2 on the clothing beneath.
+    pub kind: f32,
+    /// Length of the cloth to the next column and the next row.
+    pub taut: [f32; 2],
+    pub near: u32,
+    pub sleeve: u32,
+    /// Neighbours to the left, right, below and above, across the seams.
+    pub next: [u16; 4],
+}
+
+/// A place on the dressed body that holds cloth off it.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+pub(super) struct Place {
+    pub point: Vec3,
+    /// 0 on the skin and 1 on the clothing beneath.
+    pub kind: u32,
+    pub normal: Vec3,
+    /// 0 for the trunk and legs, 1 for an arm and 2 for a shoulder.
+    pub limb: u32,
+    pub near: [u16; 8],
+}
+
+/// The cut of a hanging garment. Its pieces are complete grids, row by row.
+pub(super) struct Hang {
+    pub pieces: Vec<[u16; 2]>,
+    /// Node and group, sorted by group.
+    pub seams: Vec<[u16; 2]>,
+    pub ties: Vec<Tie>,
+    pub threads: Vec<Thread>,
+    pub places: Vec<Place>,
+    /// Kilograms per square metre.
+    pub mass: f32,
+    /// Newton metres.
+    pub bend: f32,
+}
+
+impl Hang {
+    fn read(f: &mut File, n: usize) -> Result<Self> {
+        let [pieces, seams, ties, places] = read::<[u32; 4]>(f, 1)?[0].map(|v| v as usize);
+        ensure!(
+            (1..=16).contains(&pieces) && seams <= n && ties <= n && (1..=8192).contains(&places),
+            "invalid garment cut"
+        );
+        let [mass, bend, _, _] = read::<[f32; 4]>(f, 1)?[0];
+        let hang = Self {
+            pieces: read(f, pieces)?,
+            seams: read(f, seams)?,
+            ties: read(f, ties)?,
+            threads: read(f, n)?,
+            places: read(f, places)?,
+            mass,
+            bend: bend * 1e-6,
+        };
+        let known = |k: &u16| usize::from(*k) < n;
+        let near = |p: Vec3| p.length_squared() < 16.;
+        ensure!(
+            (0.05..3.).contains(&mass) && (0.0..0.01).contains(&hang.bend),
+            "invalid cloth weight"
+        );
+        ensure!(
+            hang.pieces
+                .iter()
+                .all(|&[h, w]| (3..=64).contains(&h) && (3..=64).contains(&w))
+                && hang
+                    .pieces
+                    .iter()
+                    .map(|&[h, w]| usize::from(h) * usize::from(w))
+                    .sum::<usize>()
+                    == n,
+            "invalid garment pieces"
+        );
+        ensure!(
+            hang.seams.iter().all(|s| known(&s[0]))
+                && hang.seams.is_sorted_by_key(|s| s[1])
+                && hang
+                    .ties
+                    .iter()
+                    .all(|t| t.ends.iter().all(known) && (0.0..1.).contains(&t.most)),
+            "invalid garment seam"
+        );
+        ensure!(
+            hang.threads.iter().all(|t| near(t.place)
+                && [0., 1., 2.].contains(&t.kind)
+                && t.taut.iter().all(|l| (0.0..1.).contains(l))
+                && (t.near as usize) < places
+                && t.sleeve <= 1
+                && t.next.iter().all(known)),
+            "invalid garment thread"
+        );
+        ensure!(
+            hang.places.iter().all(|p| near(p.point)
+                && (p.normal.length_squared() - 1.).abs() < 0.005
+                && p.kind <= 1
+                && p.limb <= 2
+                && p.near.iter().all(|&k| usize::from(k) < places)),
+            "invalid place on the wearer"
+        );
+        let mut byte = [0];
+        ensure!(f.read(&mut byte)? == 0, "unexpected garment data");
+        Ok(hang)
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Budget {
     nodes: usize,
     cells: usize,
     vertices: usize,
+    /// Nodes of the last hanging garment.
+    hung: usize,
 }
 
 pub(crate) struct Pattern {
@@ -44,6 +166,9 @@ pub(crate) struct Pattern {
     pub attachments: Vec<Attachment>,
     /// Fraction of each node supported by a sleeve. Empty for WVE1.
     pub(super) sleeves: Vec<u8>,
+    pub(super) hang: Option<Box<Hang>>,
+    /// Moves with the nodes of the hanging garment before it.
+    pub(super) rides: bool,
 }
 
 fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
@@ -71,9 +196,10 @@ impl Pattern {
         let mut bytes = [0u8; 16];
         f.read_exact(&mut bytes)?;
         let [magic, n, q, v] = bytemuck::pod_read_unaligned::<[u32; 4]>(&bytes);
-        let tailored = magic == u32::from_le_bytes(*b"WVE2");
+        let [close, tailored, hung, rides] =
+            [b"WVE1", b"WVE2", b"WVE3", b"WVE4"].map(|m| magic == u32::from_le_bytes(*m));
         ensure!(
-            (tailored || magic == u32::from_le_bytes(*b"WVE1")) && v as usize == vertices,
+            (close || tailored || hung || rides) && v as usize == vertices,
             "invalid cloth header"
         );
         let (n, q) = (n as usize, q as usize);
@@ -83,19 +209,37 @@ impl Pattern {
                 && vertices <= 2_000_000 - budget.vertices,
             "excessive simulation surface"
         );
-        budget.nodes += n;
-        budget.cells += q;
+        if rides {
+            ensure!(
+                budget.hung == n,
+                "a second layer needs the garment under it"
+            );
+        } else {
+            budget.nodes += n;
+            budget.cells += q;
+        }
+        if hung {
+            budget.hung = n;
+        }
         budget.vertices += vertices;
         ensure!(
-            f.metadata()?.len()
+            hung || f.metadata()?.len()
                 == (16 + n * (32 + usize::from(tailored)) + q * 8 + vertices * 12) as u64,
             "incomplete garment mapping"
         );
         let nodes = read::<Node>(&mut f, n)?;
         let cells = read::<[u16; 4]>(&mut f, q)?;
         let attachments = read::<Attachment>(&mut f, vertices)?;
+        let hang = hung
+            .then(|| Hang::read(&mut f, n))
+            .transpose()?
+            .map(Box::new);
         let sleeves = if tailored {
             read::<u8>(&mut f, n)?
+        } else if let Some(hang) = &hang {
+            hang.threads.iter().map(|t| 255 * t.sleeve as u8).collect()
+        } else if rides {
+            vec![0; n]
         } else {
             vec![]
         };
@@ -103,11 +247,11 @@ impl Pattern {
             nodes.iter().all(|v| v.point.length_squared() < 16.
                 && (v.outward.length_squared() - 1.).abs() < 0.005
                 && (0.0..=0.22).contains(&v.travel)
-                && (0.0..=v.travel).contains(&v.clearance)),
+                && (0.0..=if hung || rides { 0.03 } else { v.travel }).contains(&v.clearance)),
             "invalid cloth support"
         );
         ensure!(
-            nodes.iter().any(|v| v.travel == 0.),
+            hung || rides || nodes.iter().any(|v| v.travel == 0.),
             "missing garment anchors"
         );
         let mut used = vec![false; n];
@@ -137,6 +281,8 @@ impl Pattern {
             cells,
             attachments,
             sleeves,
+            hang,
+            rides,
             fabric,
         })
     }

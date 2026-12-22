@@ -2,6 +2,7 @@
 //! Keep bind data resident. Only one small joint palette crosses the bus.
 use super::{Queue, Staging, World, deform::History, kernel::Kernel};
 use crate::{
+    footing::Footing,
     gpu::{Buffer, Gpu, Usage},
     people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
     scene::{Scene, Vertex},
@@ -165,6 +166,9 @@ impl Skinner {
                 });
                 finish.push([v.position.w, v.normal.w]);
             }
+        }
+        if let Some(floor) = cloth.hangs().then(|| Footing::new(s)).flatten() {
+            cloth.stand_on(move |p| floor.ground_height(p));
         }
         if attachments.is_empty() {
             attachments.push(cloth::Attachment::zeroed());

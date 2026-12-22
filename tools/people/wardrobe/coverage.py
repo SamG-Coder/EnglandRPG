@@ -38,10 +38,15 @@ def shell(folder, asset):
     """Use the registered contact planes and actual open seams of the cloth."""
     with (folder / (asset + ".cloth")).open("rb") as f:
         magic, n, q, _ = struct.unpack("<4sIII", f.read(16))
-        if magic not in (b"WVE1", b"WVE2"):
+        if magic not in (b"WVE1", b"WVE2", b"WVE3", b"WVE4"):
             raise ValueError("Expected a sewn garment")
         nodes = np.fromfile(f, "<f4", 8 * n).reshape(-1, 8)
         cells = np.fromfile(f, "<u2", 4 * q).reshape(-1, 4)
+    if magic in (b"WVE3", b"WVE4"):
+        # The pieces of a hanging garment only meet in space along a seam.
+        place = np.rint(nodes[:, :3] * 1.0e5)
+        _, first, same = np.unique(place, axis=0, return_index=True, return_inverse=True)
+        cells = first[same.ravel()][cells]
     edges = np.stack([cells, np.roll(cells, 1, axis=1)], axis=-1).reshape(-1, 2)
     edges, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
     rim = np.unique(edges[counts == 1])

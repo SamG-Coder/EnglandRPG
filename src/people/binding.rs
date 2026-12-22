@@ -25,6 +25,8 @@ impl Weights {
         }] as usize
     }
 
+    // The garments blend eight nodes at once with it. The layer audit needs one.
+    #[cfg_attr(not(test), allow(dead_code))]
     // Same signed dual-quaternion blend as articulate.comp. The solver
     // uses the same joints and quantisation as the visible surface.
     pub(super) fn resolve(self, palette: &[[[f32; 4]; 2]; JOINTS]) -> Rigid {
