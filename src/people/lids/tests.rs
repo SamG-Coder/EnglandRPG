@@ -101,6 +101,20 @@ fn a_blink_closes_every_opening_and_leaves_the_face_alone() {
 }
 
 #[test]
+fn his_eyes_open_in_the_middle_of_a_blink() {
+    let walk = level(0.02);
+    let look = |shut| {
+        let mut frame = walk.sample(0.);
+        gaze::fix(&walk, &mut frame.joints, Vec3::new(0.3, -2., 1.2), shut);
+        frame
+    };
+    let mut frame = look(1.);
+    assert_ne!(frame.joints, look(0.).joints);
+    walk.open_eyes(&mut frame);
+    assert_eq!(frame.joints, look(0.).joints);
+}
+
+#[test]
 fn a_lash_stays_whole_and_a_brow_stays_put() {
     let walk = level(0.);
     let f = face(0., 0.55);

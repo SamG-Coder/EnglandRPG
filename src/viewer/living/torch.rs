@@ -38,6 +38,8 @@ pub(super) struct Torch {
     stood: Option<Vec3>,
     /// It lies on the ground, and his arm goes down without it.
     empty: bool,
+    /// Seconds by which his clock is ahead behind a page.
+    ahead: f32,
     /// The torch and its flame in this picture.
     shown: Option<(Mat4, Flame)>,
 }
@@ -50,6 +52,19 @@ impl Torch {
     /// He has put it down.
     pub fn let_go(&mut self) {
         self.empty = true;
+    }
+
+    /// Up over the hip, and down again the same way.
+    fn raise(&mut self, up: bool, seconds: f32) {
+        let (reach, lift) = if up {
+            (1., f32::from(self.arm.reach >= 1.))
+        } else {
+            (f32::from(self.arm.lift > 0.), 0.)
+        };
+        Self::go(&mut self.arm.reach, reach, seconds, REACH);
+        Self::go(&mut self.arm.lift, lift, seconds, LIFT);
+        let lit = f32::from(up && self.arm.lift > 0.85);
+        Self::go(&mut self.burns, lit, seconds, CATCH);
     }
 
     /// Go from one value towards another in so many seconds.
@@ -83,7 +98,7 @@ impl System for Torch {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        let (Some(walk), Some(his)) = (&self.walk, frames.first_mut()) else {
+        let (Some(walk), Some(his)) = (self.walk.clone(), frames.first_mut()) else {
             return Ok(());
         };
         let duel = now.bout.as_ref().map(|b| &b.duel);
@@ -98,19 +113,18 @@ impl System for Torch {
         let up = man.torch.is_some() && !fallen;
         self.empty &= !up;
 
-        // Up over the hip, and down again the same way.
-        let (reach, lift) = if up {
-            (1., f32::from(self.arm.reach >= 1.))
+        let was = self.arm;
+        if dt > 0. {
+            self.raise(up, dt);
+            self.ahead = 0.;
         } else {
-            (f32::from(self.arm.lift > 0.), 0.)
-        };
-        // Behind a page the world stands still, and he is seen on it as he
-        // will be.
-        let seconds = if dt > 0. { dt } else { 1. };
-        Self::go(&mut self.arm.reach, reach, seconds, REACH);
-        Self::go(&mut self.arm.lift, lift, seconds, LIFT);
-        let lit = f32::from(up && self.arm.lift > 0.85);
-        Self::go(&mut self.burns, lit, seconds, CATCH);
+            // Behind a page the world stands still, and he is seen on it as
+            // he will be. His body and his clothes follow a jump of his clock.
+            self.raise(up, 1.);
+            self.raise(up, 1.);
+            self.ahead += f32::from(self.arm != was);
+        }
+        his.time += self.ahead;
 
         let far = self
             .stood
@@ -165,6 +179,8 @@ mod tests {
         living: Living,
         floor: Footing,
         walk: Arc<Walk>,
+        /// His clock in the last picture.
+        time: f32,
     }
 
     impl Alone {
@@ -176,6 +192,7 @@ mod tests {
                 living,
                 floor: Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap(),
                 walk,
+                time: 0.,
             }
         }
 
@@ -202,7 +219,8 @@ mod tests {
             let mut frames = vec![self.walk.sample(0.)];
             let (around, living) = self.around();
             living.advance(dt, around, &mut frames).unwrap();
-            let (torch, flame) = living.systems.torch.shown?;
+            self.time = frames[0].time;
+            let (torch, flame) = self.living.systems.torch.shown?;
             Some((torch.w_axis.truncate(), flame.power))
         }
     }
@@ -235,11 +253,16 @@ mod tests {
         it.living.systems.torch.let_go();
         assert_eq!(it.go_on(0.02), None);
         assert!(it.living.systems.torch.arm.lift > 0.9);
-        // On the page he is seen with it at once.
-        it.living.parish.man.torch = Some(Thing::new("torch"));
-        let seen = (0..5).filter_map(|_| it.go_on(0.)).last();
-        assert_eq!(seen.unwrap().1, 1.);
-        it.living.parish.man.torch = None;
+        // On the page he is seen with it at once, and his arm goes with it.
+        for (torch, time) in [(None, 1.), (Some(Thing::new("torch")), 2.), (None, 3.)] {
+            it.living.parish.man.torch = torch.clone();
+            for _ in 0..3 {
+                let seen = it.go_on(0.).map(|(_, power)| power);
+                assert_eq!((seen, it.time), (torch.as_ref().map(|_| 1.), time));
+            }
+        }
+        it.go_on(0.02);
+        assert_eq!(it.time, 0.);
         // Without one he only hears so.
         it.living.parish.man.pack.clear();
         it.press();

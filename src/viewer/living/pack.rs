@@ -8,14 +8,14 @@ use super::*;
 use crate::{
     menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
     parish::{At, Kind, Man, Slot, Sort, Thing, money},
-    people::joint,
+    people::{Walk, joint},
 };
 use glam::Vec2;
 use legend::kept;
 use std::{
     collections::BTreeMap,
     f32::consts::{FRAC_PI_2, TAU},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
 };
 
 /// Radians a second at which a key turns him.
@@ -375,6 +375,8 @@ pub(super) struct Pack {
     mirror: Option<Mirror>,
     /// His eyes, and the way his front looks, in radians from east.
     stands: Option<(Vec3, f32)>,
+    /// Everybody in the picture.
+    pub walks: Vec<Arc<Walk>>,
 }
 
 impl System for Pack {
@@ -436,6 +438,13 @@ impl System for Pack {
                 mirror.look_round(&him, &others, now.floor);
             }
             now.lens = mirror.lens(&him).unwrap_or(now.lens);
+            // He is looked at for as long as the page is open, and it may
+            // open in the middle of a blink. Only a new time moves his face.
+            if let Some(walk) = self.walks.get(mirror.of) {
+                let his = &mut frames[mirror.of];
+                walk.open_eyes(his);
+                his.time = his.time.next_up();
+            }
         }
         Ok(())
     }

@@ -196,6 +196,11 @@ impl Walk {
     pub(super) fn eye(&self, i: usize) -> Vec3 {
         self.bridge() + Vec3::X * (0.0317 * side(i))
     }
+
+    /// Open his eyes, in the middle of a blink as well.
+    pub(crate) fn open_eyes(&self, frame: &mut Frame) {
+        settle(&mut frame.joints, [0, 1].map(|i| self.eye(i)), 0.);
+    }
 }
 
 /// Put the lids where the head and both eyes already are, 0 open to 1 shut.

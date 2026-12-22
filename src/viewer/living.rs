@@ -329,7 +329,8 @@ impl Living {
         self.systems.torch.settle(scene);
         self.objects = Objects::new(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
-        let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.pack.walks.clone_from(&walks);
         self.systems.folk.settle(walks, &self.cast, floor)
     }
 
