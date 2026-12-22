@@ -29,8 +29,12 @@ class Falls(unittest.TestCase):
         folder = Path(value("--sequence"))
         folder.mkdir()
         self.seen = dict(route=json.loads(Path(value("--route")).read_text()), line=line)
-        self.seen["keys"] = [int(k) for k in value("--keyframes").split(",")]
         size = int(value("--width")), int(value("--height"))
+        if "--keyframes" not in line:
+            pixels = [bytes([k % 256, 80, 60, 255]) for k in range(len(self.seen["route"]))]
+            (folder / "preview.rgba").write_bytes(b"".join(p * size[0] * size[1] for p in pixels))
+            return
+        self.seen["keys"] = [int(k) for k in value("--keyframes").split(",")]
         for k in self.seen["keys"]:
             Image.new("RGB", size, (k % 256, 80, 60)).save(folder / f"{k:05}.png")
 
@@ -55,6 +59,17 @@ class Falls(unittest.TestCase):
             with Image.open(folder / f"{name}.jpg") as strip:
                 self.assertEqual(strip.size, (1500, 150))
         self.assertFalse((self.root / "new.route.json").exists())
+
+    def test_a_film_also_gives_the_strip_of_the_same_moments(self):
+        with mock.patch.object(falls, "film") as film:
+            folder = self.make("film", "--movies", "--width", "64", "--height", "36")
+        self.assertEqual([c.args[1].name for c in film.mock_calls], ["back.mp4", "side.mp4"])
+        self.assertEqual([c.args[2:4] for c in film.mock_calls], [(0, 400), (400, 300)])
+        with Image.open(folder / "side-9.png") as last:
+            self.assertEqual(last.getpixel((5, 5)), (699 % 256, 80, 60))
+        with Image.open(folder / "back.jpg") as strip:
+            self.assertEqual(strip.size, (180, 18))
+        self.assertFalse((folder / "preview.rgba").exists())
 
     def test_chosen_falls_come_in_the_order_asked(self):
         self.make("some", "side", "--width", "640", "--height", "360", "--cut", "300")

@@ -4,7 +4,7 @@
 use super::*;
 use crate::{footing::Footing, people::Locomotion, people::Recorded, scene::Scene};
 use serde_json::json;
-use std::{env, fs, path::Path, path::PathBuf};
+use std::{env, fs, path::Path, path::PathBuf, time::Instant};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Spot {
@@ -181,9 +181,17 @@ fn play(floor: &Footing, walk: &Arc<Walk>, take: &Take, spots: &[Vec2; 3], clock
         fall.rise(walk);
     }
     let (mut after, mut up) = (0., None::<(Locomotion, Vec3)>);
+    let mut cost = Vec::new();
     while after < 0.9 && frames.len() < 720 {
         let mut frame = match &mut up {
-            None => fall.advance(dt, floor),
+            None => {
+                let began = Instant::now();
+                let frame = fall.advance(dt, floor);
+                if !fall.resting() {
+                    cost.push(began.elapsed().as_secs_f32() * 1e6);
+                }
+                frame
+            }
             Some((gait, centre)) => gait.step(walk, *centre, dt, ground).frame,
         };
         frame.time = frames.last().unwrap().time + dt;
@@ -199,25 +207,28 @@ fn play(floor: &Footing, walk: &Arc<Walk>, take: &Take, spots: &[Vec2; 3], clock
             after += dt;
         }
     }
+    let mean = cost.iter().sum::<f32>() / cost.len() as f32;
     println!(
-        "{name:10} at {at:.2} height {:.2} grade {:.2} camera {eye:.2}, {} frames",
+        "{name:10} at {at:.2} height {:.2} grade {:.2} camera {eye:.2}, {} frames, \
+         {mean:.0} us a frame, slowest {:.0} us",
         ground(at),
         fall_line(floor, at).length(),
-        frames.len()
+        frames.len(),
+        cost.iter().fold(0f32, |a, b| a.max(*b)),
     );
     // The camera goes with him once he leaves the place.
     let hip = |f: &Frame| f.root + f.facing.unwrap() * f.joints[PELVIS].point(Vec3::Z * 0.9);
     let mut went = Vec2::ZERO;
     let steps = frames.iter().enumerate().map(|(k, f)| {
         let gone = hip(f).truncate() - at;
-        went += (gone - gone.clamp_length_max(0.45) - went) * (3. * dt);
+        went += (gone - gone.clamp_length_max(0.25) - went) * (8. * dt);
         let aim = (at + went).extend(ground(at + went) + 0.62);
         json!({
             "time": {"wind": clock + k as f32 * dt},
             "cut": k == 0,
             "eye": (aim + eye + Vec3::Z * 0.28).to_array(),
             "aim": aim.to_array(),
-            "fov": 52.,
+            "fov": 58.,
             "actors": [Recorded::from(f)],
         })
     });

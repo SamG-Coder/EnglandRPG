@@ -4,9 +4,9 @@
 
 ROUTES is the folder written by the ignored test record_falls_in_the_village
 in src/people/fall/review.rs. Every fall becomes a strip of ten frames cut
-around the man, and its full frames are kept. With --movies each fall
-becomes an MP4 instead. Give two folders of strips to --against to put the
-same falls of two builds above each other.
+around the man, and its full frames are kept. With --movies each fall also
+becomes an MP4. Give two folders of strips to --against to put the same
+falls of two builds above each other.
 """
 
 import argparse
@@ -22,13 +22,22 @@ COLUMNS = 10
 HOLD = 72
 
 
+def pick(raw, key, size, target):
+    """Save one picture out of the raw frames of a film."""
+    frame = size[0] * size[1] * 4
+    with raw.open("rb") as stream:
+        stream.seek(key * frame)
+        picture = Image.frombytes("RGBA", size, stream.read(frame))
+    picture.convert("RGB").save(target)
+
+
 def strip(folder, name, keys, first, cut):
     """Ten moments of one fall, cut from the middle of the full frame."""
     page = Image.new("RGB", (COLUMNS * cut // 2, cut // 2))
     draw = ImageDraw.Draw(page)
     font = ImageFont.load_default(18)
     for x, key in enumerate(keys):
-        picture = Image.open(folder / f"{key:05}.png").convert("RGB")
+        picture = Image.open(folder / f"{name}-{x}.png").convert("RGB")
         left, top = (picture.width - cut) // 2, (picture.height - cut) // 2
         small = picture.crop((left, top, left + cut, top + cut)).resize((cut // 2, cut // 2))
         page.paste(small, (x * cut // 2, 0))
@@ -104,9 +113,9 @@ def main():
     p.add_argument("folder", type=Path, nargs="?")
     p.add_argument("names", nargs="*")
     p.add_argument("--project", type=Path, default=Path("."), help="checkout with out/holding")
-    p.add_argument("--movies", action="store_true", help="one MP4 a fall, needs ffmpeg")
+    p.add_argument("--movies", action="store_true", help="also one MP4 a fall, needs ffmpeg")
     p.add_argument("--against", action="store_true", help="BEFORE AFTER SHEET.jpg")
-    p.add_argument("--cut", type=int, default=1200, help="pixels cut from the middle for a strip")
+    p.add_argument("--cut", type=int, help="pixels cut from the middle, the full height if left out")
     p.add_argument("--width", type=int, default=2560)
     p.add_argument("--height", type=int, default=1440)
     args = p.parse_args()
@@ -117,16 +126,19 @@ def main():
         p.error(f"choose a new folder. {folder} already exists")
     names = args.names or [r.stem for r in sorted(args.routes.glob("*.json"))]
     spans = render(args, folder, names, args.movies)
+    raw, size = folder / "preview.rgba", (args.width, args.height)
     for name, (first, count, keys) in spans.items():
+        for k, key in enumerate(keys):
+            target = folder / f"{name}-{k}.png"
+            if args.movies:
+                pick(raw, key, size, target)
+            else:
+                (folder / f"{key:05}.png").rename(target)
+        strip(folder, name, keys, first, args.cut or args.height)
         if args.movies:
-            size = (args.width, args.height)
-            film(folder / "preview.rgba", folder / f"{name}.mp4", first, count, size)
-        else:
-            strip(folder, name, keys, first, args.cut)
-            for k, key in enumerate(keys):
-                (folder / f"{key:05}.png").rename(folder / f"{name}-{k}.png")
+            film(raw, folder / f"{name}.mp4", first, count, size)
     # A raw second at full size takes almost a gigabyte.
-    (folder / "preview.rgba").unlink(missing_ok=True)
+    raw.unlink(missing_ok=True)
     print(folder)
 
 
