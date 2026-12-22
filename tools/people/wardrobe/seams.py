@@ -25,7 +25,7 @@ def running(points, normals, tint, pitch=4.8, radius=0.26, seed=1, *, chart=None
     curve = sample(points)
     up = unit(sample(normals))
     side = unit(np.cross(up, np.gradient(curve, axis=1)))
-    jitter = rng.uniform(-0.34, 0.34, (count, 1)) + rng.uniform(-0.61, 0.61, (count, 1)) * phase
+    jitter = rng.uniform(-0.34, 0.34, (count, 1)) + rng.uniform(-1.0, 1.0, (count, 1)) * phase
     curve += (
         side * jitter[..., None] + up * np.array([-0.44, 0.03, 0.19, 0.03, -0.44])[None, :, None]
     )
@@ -34,7 +34,15 @@ def running(points, normals, tint, pitch=4.8, radius=0.26, seed=1, *, chart=None
     top = np.cross(across, tangent)
     ring = np.arange(7) * (2 * np.pi / 7)
     norm = top[:, :, None] * np.cos(ring)[:, None] + across[:, :, None] * np.sin(ring)[:, None]
-    yarn = curve[:, :, None] + norm * radius
+    # Some stitches are pulled in further than others and nearly disappear.
+    pull = rng.uniform(0.0, 0.17, count)[:, None, None]
+    girth = radius * rng.uniform(0.80, 1.06, count)[:, None, None, None]
+    yarn = (curve - up * pull)[:, :, None] + norm * girth
+    # The cloth around a stitch is darkened by its own relief. Plain thread
+    # has none, so give it the same loss, and let both ends sink into shade.
+    shade = 0.64 * rng.normal(1.0, 0.12, count).clip(0.70, 1.25)
+    shade = shade[:, None] * [0.52, 0.93, 1.0, 0.93, 0.52]
+    tint = np.repeat((shade[..., None] * np.asarray(tint)).reshape(-1, 3), 7, axis=0)
     index = np.arange(count * 5 * 7).reshape(count, 5, 7)
     a, b = index[:, :-1], index[:, 1:]
     quad = np.stack((a, np.roll(a, -1, axis=2), np.roll(b, -1, axis=2), b), -1)

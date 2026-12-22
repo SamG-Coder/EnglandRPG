@@ -53,7 +53,7 @@ def fit(folder, items, skin, delta, wear):
         layered = "cote" in wear
         under = np.vstack([linen, *(vertices(folder, item) for item in leg.values())])
         inner, support = shirt.fit(skin, under, delta, layered=layered)
-        items.append(shirt.make(folder, inner, support, layered=layered))
+        items.append(shirt.make(folder, inner, support, delta, layered=layered))
         if layered:
             items.extend(cote.make(folder, inner, delta, belted="girdle" in wear))
     return footwear

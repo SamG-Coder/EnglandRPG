@@ -10,7 +10,7 @@ from exterior import village
 from mesh import unit, write_item
 from scipy.ndimage import map_coordinates
 
-from . import cote_folds, girdle, shirt, shoulders, tailor, textile
+from . import cote_folds, girdle, shirt, shoulders, tailor, textile, wear
 from .panels import normals, ramp
 from .weave import Weave
 
@@ -27,20 +27,19 @@ def dye(points, normal, uv, colour):
     u, v = np.moveaxis(uv, -1, 0)
     x, h, front = np.moveaxis(points, -1, 0)
     batch = np.sin(0.042 * u + 0.008 * v) * np.sin(0.027 * v - 0.006 * u)
-    # Nap flattens in short streaks along the bias. Sample it in millimetres
-    # on the cut panels, at a scale that remains visible beyond the weave.
+    # The swatch holds the nap itself. Add only the broader clouds left by
+    # fulling, in millimetres on the cut panels.
     rng = np.random.default_rng(1368 + u.shape[0])
     tufts = rng.normal(size=(192, 192))
     across = u - 0.55 * v + 3.0 * np.cos(0.031 * u + 0.01 * v)
     along = v + 0.55 * u + 2.2 * np.sin(0.033 * v)
     pile = map_coordinates(
-        tufts, [across / 3.7, along / 8.8], order=1, mode="grid-wrap"
+        tufts, [across / 6.1, along / 9.4], order=1, mode="grid-wrap"
     )
-    nep = map_coordinates(tufts, [v / 3.1, u / 3.2], order=1, mode="grid-wrap")
-    slub = np.clip(0.087 * pile + 0.085 * nep, -0.21, 0.29)
+    slub = np.clip(0.030 * pile, -0.09, 0.09)
     rub = np.abs(np.gradient(normal, axis=0)).sum(2)
-    worn = np.clip(rub, 0.0, 0.28) + 0.21 * ramp(h, 721.0, 513.0)
-    worn += 0.10 * ramp(abs(x), 240.0, 307.0) * ramp(h, 985.0, 838.0)
+    worn = np.clip(rub, 0.0, 0.28) + 0.11 * ramp(h, 721.0, 513.0)
+    worn += 0.05 * ramp(abs(x), 240.0, 307.0) * ramp(h, 985.0, 838.0)
     wear = worn * (0.83 + 0.17 * np.cos(0.23 * x - 0.12 * front))
     base = colour * (1.0 + 0.059 * batch + slub)[..., None]
     return base + wear[..., None] * np.array([0.086, 0.069, 0.038])
@@ -206,7 +205,7 @@ def make(folder, linen, delta, *, belted=False):
         yield from solver.panel(3, shoulders.seams(pattern, DYE), 1)
 
     name = "blue-wool-cote"
-    item = write_item(folder, "cote", name, panels())
+    item = write_item(folder, "cote", name, wear.marked(panels(), wear.cote, delta))
     solver.write(folder / (name + ".cloth"), item["vertices"], sleeves)
     textile.wool(folder / "blue-twill.maps", seed=1368, coarse=True)
     yield dict(item, fabric="wool", swatch="blue-twill")

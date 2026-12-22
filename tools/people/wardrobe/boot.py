@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import unit, write_item
 
-from . import finish, last, leather, textile
+from . import finish, last, leather, textile, wear
 from .chart import check_chart, unroll
 from .cord import line
 from .panels import ramp, refine_grid
@@ -12,7 +12,7 @@ from .weave import Weave
 
 DYE = np.array([0.175, 0.067, 0.027])
 EDGE = np.array([0.087, 0.039, 0.018])
-TWINE = np.array([0.211, 0.127, 0.072])
+TWINE = np.array([0.165, 0.104, 0.062])
 N = 3
 
 
@@ -83,14 +83,8 @@ def burnish(g, normal):
     tint = (
         1.0 + 0.165 * toe + 0.61 * polish + 0.041 * np.sin(0.079 * x + 0.051 * z)
     ) * np.where(y > 115.0, 0.91, 1.0)
-    # A matte band of road dust collects in the crease above the sole.
-    # Broken edges and narrow ridges on the vamp lose dye first.
     speck = leather.wear_field(g, 1.48)
     patch = leather.wear_field(g, 6.2)
-    dirt = np.clip(dust * (0.38 + 0.35 * speck + 0.22 * patch), 0.0, 1.2)
-    dirt += np.maximum(speck + 0.55 * patch - 1.27, 0.0) * np.clip(
-        1.0 - y / 28.0, 0.0, 1.0
-    )
     fold = (
         z + 0.19 * (np.abs(x) - 85.0) + 1.95 * np.sin(0.104 * x + 0.34) + 0.93 * patch
     )
@@ -101,7 +95,7 @@ def burnish(g, normal):
         -(((fold - 135.0) / 2.1) ** 2)
     )
     tint *= 1.0 - 0.34 * pressure * stain + 0.043 * patch + 0.012 * speck
-    colour = DYE * tint[..., None] + np.array([0.091, 0.073, 0.055]) * dirt[..., None]
+    colour = DYE * tint[..., None]
     roughness = np.clip(0.93 + 0.06 * dust - 0.022 * toe - 0.23 * polish, 0.73, 1.0)
     return colour, roughness
 
@@ -111,7 +105,7 @@ def wrap(piece, points, reverse):
     chart = np.moveaxis(np.indices(g.shape[:2]), 0, -1)
     faces, holes = perforate(g, N, reverse)
     normal = finish.normal_at(g, reverse, False)
-    colour, roughness = burnish(g, normal)
+    normal, colour, roughness = leather.flexed(g, normal, *burnish(g, normal))
     # Keep the seam welded for motion. Split only the material chart.
     row = last.JOIN * N
     upper = faces.min(1) >= row * g.shape[1]
@@ -236,7 +230,6 @@ def make(folder, skin, under, sign, *, waxed=False):
     def layers():
         for layer, v, t in panels():
             v[:, 12:14] *= textile.REPEAT / leather.REPEAT
-            v[:, 7] = 0.039
             if waxed:
                 # Repeated dressing darkens the uppers most where the hide is
                 # still smooth. The dusty toes and sole retain their scuffs.
@@ -245,6 +238,7 @@ def make(folder, skin, under, sign, *, waxed=False):
                 )
                 v[:, 8:11] *= 1.0 - lift[:, None] * [0.61, 0.49, 0.32]
                 v[:, 3] *= 1.0 - 0.08 * lift
+            wear.boot(v, waxed)
             yield layer, v, t
 
     slot = "boot-left" if sign > 0 else "boot-right"

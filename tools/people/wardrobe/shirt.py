@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import unit, write_item
 
-from . import finish, grainline, linen_folds, shoulders, tailor, textile
+from . import finish, grainline, linen_folds, shoulders, tailor, textile, wear
 from .chart import joined
 from .panels import normals, ramp, refine_grid
 from .seams import running
@@ -153,7 +153,7 @@ def panels(pattern, solver, dye, **options):
         yield from solver.panel(i, layers, DETAIL)
 
 
-def make(folder, pattern, support, *, layered=False):
+def make(folder, pattern, support, delta=0.0, *, layered=False):
     limit = movement(pattern, support)
     solver = Weave(pattern, pattern.base, limit, np.minimum(limit * 0.19, 1.8))
     name = "linen-shirt"
@@ -169,6 +169,6 @@ def make(folder, pattern, support, *, layered=False):
         if not layered:
             yield from solver.panel(3, shoulders.seams(pattern, DYE), 1)
 
-    item = write_item(folder, "shirt", name, layers())
+    item = write_item(folder, "shirt", name, wear.marked(layers(), wear.shirt, delta))
     solver.write(folder / (name + ".cloth"), item["vertices"], support)
     return dict(item, fabric="linen", swatch="short-linen")
