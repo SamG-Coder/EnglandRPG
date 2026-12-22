@@ -169,6 +169,12 @@ impl System for Things {
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
         // The law asks what was taken, from whom and where.
         let taken = now.parish.take(id);
+        // A sword goes to his side if none is there.
+        let man = &mut now.parish.man;
+        if man.sword.is_none() {
+            let sword = |it: &Thing| now.kinds.of(it).is_some_and(|kind| kind.sort == Sort::Sword);
+            man.sword = man.held.take_if(|it| sword(it));
+        }
         if let Some(id) = taken.and_then(|it| it.thing.whose) {
             now.say(format!("It belongs to {}", owner(&id)));
         }
@@ -295,6 +301,38 @@ mod tests {
             spot(&[], half, &floor, lost, 0.4),
             (lost - EYE * Vec3::Z, 0.4)
         );
+    }
+
+    fn around(floor: &mut Footing, view: scene::Camera) -> Around<'_> {
+        Around {
+            floor,
+            bout: None,
+            errand: None,
+            gate: None,
+            view,
+            lens: view,
+        }
+    }
+
+    #[test]
+    fn a_sword_from_the_ground_goes_to_his_side_if_none_is_there() {
+        for has in [None, Some("castile")] {
+            let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+            living.parish.lying.clear();
+            living.parish.man.sword = has.map(Thing::new);
+            living.parish.lay(Thing::new("forfeit"), [0.6, 0., 0.], 0.);
+            let mut floor = level();
+            let view = scene::Camera::new(EYE * Vec3::Z, 0.6 * Vec3::X, 60.).unwrap();
+            living
+                .advance(0.1, around(&mut floor, view), &mut vec![])
+                .unwrap();
+            assert_eq!(living.hint(), "X   Take the forfeited sword");
+            assert!(living.press(K::KeyX, around(&mut floor, view)));
+            let man = &living.parish.man;
+            let [side, hand] = [&man.sword, &man.held].map(|it| Some(it.as_ref()?.kind.as_str()));
+            let there = Some("forfeit");
+            assert_eq!((side, hand), has.map_or((there, None), |has| (Some(has), there)));
+        }
     }
 
     #[test]
