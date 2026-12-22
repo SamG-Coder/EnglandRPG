@@ -115,6 +115,23 @@ Each piece is one subagent with its own copy of the project. It first delivers s
 | Law | Deeds, witnesses, hue and cry, constable, watch, giving up | People, Trade, Fight | Every rule of the law table that this place allows can be played |
 | Whole | Everything together, saving, the day above | All | The day above, played three times, once by somebody who has not read this page |
 
+### How far they are
+
+As of 23 December 2026. What stands in the second column can be played with `--live`.
+
+| Piece | In the game | Still being made |
+|---|---|---|
+| Light | | Sky by the hour, waiting on a page of its own |
+| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. A quarter less memory | Hair as round threads, smaller corners |
+| Swords | A second sword with its own mass, drawing and putting away | Scabbard on the belt, four more swords |
+| Torch | A torch in the left hand | Lighting it at a hearth, burning down, rain, a lantern |
+| Armour | | Aketon, mail shirt and bascinet, then plates and gauntlets |
+| Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
+| People | Two men follow a day by the clock | Rounds for everybody with a body, gates, witnesses |
+| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home |
+| Men | | Constable, grave, hayward, farmer, two men of the lord |
+| Fight, Law, Whole | | Not begun |
+
 ## How the pieces come together
 
 - A piece is joined when its own tests, the whole test suite and the lint run pass on the joined state, and the modes that existed before still start and look the same.

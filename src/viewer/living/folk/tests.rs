@@ -113,6 +113,8 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
+            errand: None,
+            gate: None,
             view: self.view,
             lens: lens.unwrap_or(self.view),
         };

@@ -39,8 +39,14 @@ enum Step {
     Look([f32; 3]),
     /// One key, by its letter.
     Press(char),
-    /// The mouse clicks what is on the open page under this name.
+    /// The mouse clicks what is on the open page under this name, with the
+    /// left or the right button.
     Click(String),
+    RightClick(String),
+    /// It rests there, or leaves the window.
+    Point(Option<String>),
+    /// The wheel turns by so many steps, up if there are more than none.
+    Wheel(f32),
     /// The mouse is pressed at the first place, moves and is let go at the
     /// second, both as shares of the picture from its left and its top.
     Drag([f32; 2], [f32; 2]),
@@ -189,6 +195,20 @@ impl Living {
 }
 
 impl Live {
+    /// What the open page has under this name.
+    fn named(&self, name: &str) -> Result<menu::Action> {
+        let panel = self.pause_panel().context("no page is open")?;
+        (panel.named(name)).with_context(|| format!("no {name:?} here"))
+    }
+
+    fn point_at(&mut self, name: &str) -> Result<()> {
+        let action = self.named(name)?;
+        let panel = self.pause_panel().context("no page is open")?;
+        let at = self.in_window(panel.center(self.chain.output(), action));
+        self.menu_pointer(Some(at));
+        Ok(())
+    }
+
     /// Seconds a step has lasted, in and whether it is over out.
     fn play(&mut self, step: &Step, seconds: f32, dt: f32, o: &Options) -> Result<bool> {
         let view = self.renderer.camera;
@@ -259,9 +279,25 @@ impl Live {
                 true
             }
             Step::Click(name) => {
-                let panel = self.pause_panel().context("no page is open")?;
-                let action = panel.named(name);
-                self.send_click(o, action.with_context(|| format!("no {name:?} here"))?)?;
+                let action = self.named(name)?;
+                self.send_click(o, action)?;
+                true
+            }
+            Step::RightClick(name) => {
+                self.point_at(name)?;
+                self.drop_pointed();
+                self.menu_pointer(None);
+                true
+            }
+            Step::Point(name) => {
+                match name {
+                    Some(name) => self.point_at(name)?,
+                    None => self.menu_pointer(None),
+                }
+                true
+            }
+            Step::Wheel(steps) => {
+                self.menu_wheel(*steps);
                 true
             }
             Step::Drag(from, to) => {
@@ -385,13 +421,14 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
             { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
             { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
-            { "drag": [[0.7, 0.5], [0.8, 0.5]] },
+            { "drag": [[0.7, 0.5], [0.8, 0.5]] }, { "point": "Loaf" }, { "point": null },
+            { "wheel": -1 }, { "right-click": "Loaf" },
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
                 "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 20));
+    assert_eq!((play.hz, play.steps.len()), (30, 24));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))

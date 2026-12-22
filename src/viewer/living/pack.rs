@@ -2,24 +2,28 @@
 //! stands still behind this page as behind every other. Nothing can happen to
 //! him while he reads, and a slow reader does not get hungrier than a fast
 //! one.
+//!
+//! What he eats or has picked up is in his free hand. X takes a bite of it.
 use super::*;
 use crate::{
     menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
-    parish::{Kind, Man, Slot, Sort, Thing, money},
-    people::joint,
+    parish::{At, Kind, Man, Slot, Sort, Thing, money},
+    people::{Walk, joint},
 };
 use glam::Vec2;
 use legend::kept;
 use std::{
     collections::BTreeMap,
     f32::consts::{FRAC_PI_2, TAU},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
 };
 
 /// Radians a second at which a key turns him.
 const TURN: f32 = 2.2;
 /// Directions in which the lens looks for room, all round him.
 const WAYS: usize = 72;
+/// Above his own page.
+const ME: &str = "WILLIAM WEDOWSON";
 /// The lens stands this far from him, or as far as there is room. All of him
 /// fits into the picture from `WHOLE` on. Nearer than `NEAR` it is no use.
 const FAR: f32 = 4.2;
@@ -27,27 +31,32 @@ const WHOLE: f32 = 2.3;
 const NEAR: f32 = 0.9;
 /// So much nearer to the lens than he is are his toes and his hands.
 const BEFORE: f32 = 0.25;
+/// Half the room that somebody takes up who stands in the way.
+const BODY: f32 = 0.45;
 /// How far its way has to be clear on all sides, in metres.
 const RADIUS: f32 = 0.12;
 /// Metres that it may come closer for each radian it goes round.
 const SLOPE: f32 = 2.2;
 /// Radians from the lower to the upper edge of the picture, at the most.
 const TALL: f32 = 0.93;
+/// So high above his hair burns the torch in his hand.
+const FLAME: f32 = 0.3;
+/// Whoever has his head less than this above his feet lies.
+const LIES: f32 = 0.8;
 
-/// Where he has a thing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum At {
-    Worn(Slot),
-    Sword,
-    Scabbard,
-    Torch,
-    Pack(usize),
+pub(super) struct Item<'a> {
+    pub at: At,
+    pub thing: &'a Thing,
+    pub kind: &'a Kind,
 }
 
-struct Item<'a> {
-    at: At,
-    thing: &'a Thing,
-    kind: &'a Kind,
+/// What a choice on the page has done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Done {
+    Nothing,
+    Changed,
+    /// He has something to eat or to drink in his hand and is ready for it.
+    Eats,
 }
 
 /// The shelf of the page on which a thing lies.
@@ -62,16 +71,7 @@ fn shelf(sort: Sort) -> Shelf {
 /// Everything of his on one shelf. Clothes and armour go from the skin
 /// outwards. Whether he wears a thing does not change its place.
 fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
-    let worn = (man.worn.iter()).map(|(slot, thing)| (At::Worn(*slot), thing));
-    let side = [
-        (At::Sword, &man.sword),
-        (At::Scabbard, &man.scabbard),
-        (At::Torch, &man.torch),
-    ]
-    .into_iter()
-    .filter_map(|(at, thing)| Some((at, thing.as_ref()?)));
-    let pack = (man.pack.iter().enumerate()).map(|(i, thing)| (At::Pack(i), thing));
-    let mut all: Vec<_> = (worn.chain(side).chain(pack))
+    let mut all: Vec<_> = (man.things())
         .filter_map(|(at, thing)| {
             let kind = kinds.of(thing)?;
             (shelf(kind.sort) == on).then_some(Item { at, thing, kind })
@@ -87,21 +87,41 @@ fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
     all
 }
 
-/// "the brown wool hose", inside a sentence.
-fn the(name: &str) -> String {
+/// The name of a kind inside a sentence, such as "brown wool hose".
+fn low(name: &str) -> String {
     let name = name.strip_prefix("The ").unwrap_or(name);
     let mut letters = name.chars();
     let first = letters.next().map(|c| c.to_lowercase().to_string());
-    format!("the {}{}", first.unwrap_or_default(), letters.as_str())
+    format!("{}{}", first.unwrap_or_default(), letters.as_str())
 }
 
-/// What everybody is called, by the short name in the files.
-static NAMES: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
-    #[derive(serde::Deserialize)]
-    struct Person {
-        id: String,
-        name: String,
+/// "the brown wool hose"
+pub(super) fn the(name: &str) -> String {
+    format!("the {}", low(name))
+}
+
+/// Somebody in the files of the story.
+#[derive(serde::Deserialize)]
+pub(super) struct Person {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    sex: String,
+}
+
+impl Person {
+    /// "He" or "She", at the beginning of a sentence.
+    pub fn he(&self) -> &'static str {
+        if self.sex == "f" { "She" } else { "He" }
     }
+
+    pub fn him(&self) -> &'static str {
+        if self.sex == "f" { "her" } else { "him" }
+    }
+}
+
+/// Everybody, by the short name in the files.
+pub(super) static PEOPLE: LazyLock<BTreeMap<String, Person>> = LazyLock::new(|| {
     #[derive(serde::Deserialize)]
     struct Story {
         people: Vec<Person>,
@@ -110,12 +130,39 @@ static NAMES: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
     let story = include_str!("../../../assets/story/residents.json");
     let story: Story = serde_json::from_str(story).expect("the people of the story");
     let all = story.people.into_iter().chain(story.outsiders);
-    all.map(|p| (p.id, p.name)).collect()
+    all.map(|p| (p.id.clone(), p)).collect()
 });
 
-fn state(it: &Item) -> String {
+/// A name that is short enough for a line with something else in it. The
+/// longest ones lose their village.
+pub(super) fn owner(id: &str) -> &'static str {
+    let name = PEOPLE
+        .get(id)
+        .map_or("somebody else", |it| it.name.as_str());
+    match name.split_once(" of ") {
+        Some((short, _)) if name.len() > 30 => short,
+        _ => name,
+    }
+}
+
+/// Whose this is, if it is not his: "the hatchet", "Joan Brewster's hatchet".
+pub(super) fn whose(thing: &Thing, kind: &Kind) -> String {
+    match &thing.whose {
+        Some(id) => format!("{}'s {}", owner(id), low(&kind.name)),
+        None => the(&kind.name),
+    }
+}
+
+pub(super) fn heap(thing: &Thing, kind: &Kind) -> String {
+    match thing.count {
+        1 => kind.name.clone(),
+        n => format!("{} × {n}", kind.name),
+    }
+}
+
+pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
     // "Worn" would be taken for what he has on.
-    let word = match (it.kind.sort, it.thing.worn) {
+    match (kind.sort, thing.worn) {
         (Sort::Food, 0.) => "Whole.",
         (Sort::Food, _) => "Partly eaten.",
         (Sort::Drink, 0.) => "Full.",
@@ -124,23 +171,30 @@ fn state(it: &Item) -> String {
         (_, ..0.4) => "In fair repair.",
         (_, ..0.75) => "In poor repair.",
         _ => "In bad repair.",
-    };
-    let Some(id) = &it.thing.whose else {
-        return word.into();
-    };
-    let owner = NAMES.get(id).map_or("somebody else", String::as_str);
-    // The line has no room for the longest names with their village.
-    let owner = match owner.split_once(" of ") {
-        Some((short, _)) if owner.len() > 30 => short,
-        _ => owner,
-    };
-    format!("{word} It belongs to {owner}.")
+    }
+}
+
+/// Its state and whose it is.
+fn note(it: &Item) -> String {
+    let state = state(it.thing, it.kind);
+    match &it.thing.whose {
+        Some(id) => format!("{state} It belongs to {}.", owner(id)),
+        None => state.into(),
+    }
+}
+
+/// "Them" for a pair, "it" for a single thing.
+fn them(it: &Item) -> &'static str {
+    let pair = matches!(
+        it.kind.slot,
+        Some(Slot::Hose | Slot::Boots | Slot::Gauntlets)
+    );
+    if pair { "them" } else { "it" }
 }
 
 /// What X does with it. Nothing if there is nothing to do here.
 fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
-    let pair = |slot| matches!(slot, Slot::Hose | Slot::Boots | Slot::Gauntlets);
-    let them = |slot| if pair(slot) { "them" } else { "it" };
+    let them = them(it);
     let instead = |of: Option<&Thing>| {
         of.and_then(|thing| kinds.of(thing))
             .map_or(String::new(), |kind| {
@@ -149,38 +203,50 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
     };
     let does = match (it.at, it.kind.slot, it.kind.sort) {
         (At::Worn(Slot::Braies), ..) => return "The braies stay on.".into(),
-        (At::Worn(slot), ..) => format!("Take {} off", them(slot)),
-        (At::Sword | At::Scabbard, ..) => "Put it into the pack".into(),
+        (At::Worn(_), ..) => format!("Take {them} off"),
+        (At::Sword | At::Scabbard | At::Torch | At::Hand, ..) => {
+            format!("Put {them} into the pack")
+        }
+        (At::Pack(_), _, Sort::Food | Sort::Drink) if man.drawn => {
+            return "Put your sword away first.".into();
+        }
+        (At::Pack(_), _, Sort::Food) => "Eat it".into(),
+        (At::Pack(_), _, Sort::Drink) => "Drink it".into(),
         (At::Pack(_), Some(slot), _) => {
             let old = instead(man.worn.get(&slot));
-            format!("Put {} on{old}", them(slot))
+            format!("Put {them} on{old}")
         }
         (At::Pack(_), _, Sort::Sword) => format!("Gird it on{}", instead(man.sword.as_ref())),
         (At::Pack(_), _, Sort::Scabbard) => {
             let old = instead(man.scabbard.as_ref());
             format!("Hang it at your side{old}")
         }
+        (At::Pack(_), _, Sort::Fire) => {
+            format!("Light it{}", instead(man.torch.as_ref()))
+        }
         _ => return String::new(),
     };
     format!("X   {does}")
 }
 
-/// He puts it on, takes it off or girds it, whichever there is to do.
-fn handle(man: &mut Man, kinds: &Kinds, on: Shelf, row: usize) -> bool {
-    let Some((at, sort)) = items(man, kinds, on)
-        .get(row)
-        .map(|it| (it.at, it.kind.sort))
-    else {
-        return false;
+/// He puts it on, takes it off, girds it or eats it, whichever there is to
+/// do.
+fn handle(man: &mut Man, kinds: &Kinds, on: Shelf, row: usize) -> Done {
+    let all = items(man, kinds, on);
+    let Some((at, sort)) = all.get(row).map(|it| (it.at, it.kind.sort)) else {
+        return Done::Nothing;
     };
-    match at {
-        At::Worn(slot) => man.take_off(slot),
-        At::Sword => man.ungird(),
-        At::Scabbard => man.unhang(),
-        // L takes a torch in hand.
-        At::Torch => false,
-        At::Pack(i) => sort != Sort::Fire && man.use_from_pack(i, kinds),
-    }
+    let done = match (at, sort) {
+        (At::Pack(_), Sort::Food | Sort::Drink) if man.drawn => false,
+        (At::Pack(i), Sort::Food | Sort::Drink) => {
+            let food = man.unpack(i);
+            food.into_iter().for_each(|food| man.hold(food));
+            return Done::Eats;
+        }
+        (At::Pack(i), _) => man.use_from_pack(i, kinds),
+        _ => man.pack_up(at),
+    };
+    if done { Done::Changed } else { Done::Nothing }
 }
 
 /// The room that somebody takes up, sitting or standing.
@@ -191,6 +257,7 @@ struct Figure {
     /// A little below his soles and above his hair.
     low: f32,
     high: f32,
+    lies: bool,
 }
 
 impl Figure {
@@ -207,6 +274,7 @@ impl Figure {
             front: front.y.atan2(front.x),
             low: low.min(high - 1.4),
             high,
+            lies: crown.z - a.z.min(b.z) < LIES,
         }
     }
 
@@ -216,10 +284,13 @@ impl Figure {
     }
 }
 
-/// The lens that shows him while the page is open. It goes round him. He
-/// himself does not move, nor do the light, his sword and his clothes.
+/// The lens that shows him, or whoever he trades with, while the page is
+/// open. It goes round him. He himself does not move, nor do the light, his
+/// sword and his clothes.
 #[derive(Default)]
 struct Mirror {
+    /// Which man of the picture.
+    of: usize,
     /// Radians from his front, against the clock as seen from above.
     angle: f32,
     /// Metres of room in each direction.
@@ -228,6 +299,8 @@ struct Mirror {
     /// middle to its right edge.
     aspect: f32,
     across: f32,
+    /// Metres above him that belong into the picture as well.
+    over: f32,
 }
 
 fn way(i: usize) -> f32 {
@@ -242,12 +315,18 @@ fn apart(a: f32, b: f32) -> f32 {
 
 impl Mirror {
     /// He stands still while the page is open, so once is enough. It begins
-    /// before him, or beside him if there is a wall in front.
-    fn look_round(&mut self, him: &Figure, floor: &Footing) {
+    /// before him, or beside him if there is a wall or somebody else in front.
+    fn look_round(&mut self, him: &Figure, others: &[Vec2], floor: &Footing) {
         let from = him.at.extend(him.breast());
         let room = std::array::from_fn(|i| {
-            let to = Vec2::from_angle(him.front + way(i)) * FAR;
-            floor.camera_distance(from, from + to.extend(0.), RADIUS)
+            let ahead = Vec2::from_angle(him.front + way(i));
+            let free = floor.camera_distance(from, from + (ahead * FAR).extend(0.), RADIUS);
+            let before = |man: &Vec2| {
+                let to = *man - him.at;
+                let hides = to.dot(ahead) > 0. && to.perp_dot(ahead).abs() < BODY;
+                hides.then_some(to.dot(ahead) - BODY)
+            };
+            others.iter().filter_map(before).fold(free, f32::min)
         });
         self.begin(room);
     }
@@ -274,7 +353,7 @@ impl Mirror {
 
     fn lens(&self, him: &Figure) -> Option<scene::Camera> {
         let far = self.reach(self.angle);
-        if far < NEAR {
+        if far < NEAR || him.lies {
             return None;
         }
         let out = Vec2::from_angle(him.front + self.angle);
@@ -284,8 +363,11 @@ impl Mirror {
         let (mut aside, mut wide, mut rise) = (0_f32, 0., 0.);
         for _ in 0..3 {
             let depth = far * aside.cos() - BEFORE;
-            let [low, high] = [him.low, him.high].map(|z| ((z - eye.z) / depth).atan());
-            // Without room for all of him his feet are left out.
+            let [low, high, over] =
+                [him.low, him.high, him.high + self.over].map(|z| ((z - eye.z) / depth).atan());
+            // Without room for all of him his feet are left out, and what is
+            // above him before that.
+            let high = over.min(low + TALL).max(high);
             let half = 0.5 * (high - low).min(TALL);
             wide = half.tan() * self.aspect;
             rise = high - half;
@@ -295,6 +377,13 @@ impl Mirror {
         let to = eye + ahead.extend(rise.sin());
         scene::Camera::new(eye, to, 2. * wide.atan().to_degrees()).ok()
     }
+
+    /// The lens as it was, with the middle of its picture beside the page.
+    fn beside(&self, lens: scene::Camera) -> scene::Camera {
+        let right = lens.vectors(1, 1)[2].truncate();
+        let forward = (lens.forward - self.across * right).normalize();
+        scene::Camera { forward, ..lens }
+    }
 }
 
 #[derive(Default)]
@@ -302,9 +391,42 @@ pub(super) struct Pack {
     /// He wants to see the page.
     asked: bool,
     mirror: Option<Mirror>,
+    /// His eyes, and the way his front looks, in radians from east.
+    stands: Option<(Vec3, f32)>,
+    /// Everybody in the picture.
+    pub walks: Vec<Arc<Walk>>,
 }
 
 impl System for Pack {
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        let held = now.parish.man.held.as_ref();
+        let Some((thing, kind)) = held.and_then(|it| Some((it, now.kinds.of(it)?))) else {
+            return vec![];
+        };
+        if now.fights() {
+            return vec![];
+        }
+        let line = match kind.sort {
+            Sort::Food => format!("Take a bite of {}", whose(thing, kind)),
+            Sort::Drink => format!("Drink from {}", whose(thing, kind)),
+            _ => format!("Put {} into the pack", whose(thing, kind)),
+        };
+        vec![Offer {
+            at: now.view.eye,
+            reach: 1.,
+            line: kept(line),
+            id: 0,
+        }]
+    }
+
+    fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
+        let man = &mut now.parish.man;
+        if !man.bite(now.kinds) {
+            man.put_away();
+        }
+        Ok(())
+    }
+
     fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
         if key != K::KeyI {
             return Ok(false);
@@ -319,62 +441,108 @@ impl System for Pack {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        if let (Some(mirror), Some(him)) = (&mut self.mirror, frames.first()) {
-            let him = Figure::of(him);
+        // His hand is wanted for something else.
+        if now.parish.man.drawn || now.loaded() {
+            now.parish.man.put_away();
+        }
+        let him = frames.first().map(Figure::of);
+        self.stands = him.map(|him| (now.view.eye, him.front));
+        if let Some(mirror) = &mut self.mirror
+            && let Some(him) = frames.get(mirror.of).map(Figure::of)
+        {
             if mirror.room.is_none() {
-                mirror.look_round(&him, now.floor);
+                let others = frames.iter().enumerate().filter(|(i, _)| *i != mirror.of);
+                let others: Vec<_> = others.map(|(_, man)| Figure::of(man).at).collect();
+                mirror.look_round(&him, &others, now.floor);
             }
-            now.lens = mirror.lens(&him).unwrap_or(now.lens);
+            let torch = mirror.of == 0 && now.parish.man.torch.is_some();
+            mirror.over = if torch { FLAME } else { 0. };
+            now.lens = (mirror.lens(&him)).unwrap_or_else(|| mirror.beside(now.lens));
+            // He is looked at for as long as the page is open, and it may
+            // open in the middle of a blink. Only a new time moves his face.
+            if let Some(walk) = self.walks.get(mirror.of) {
+                let his = &mut frames[mirror.of];
+                walk.open_eyes(his);
+                his.time = his.time.next_up();
+            }
         }
         Ok(())
     }
 }
 
+/// Where he has it, for the page.
+pub(super) fn place(at: At, man: &Man) -> &'static str {
+    match at {
+        At::Worn(_) => "worn",
+        At::Sword if !man.drawn => "at your side",
+        At::Scabbard => "at your side",
+        At::Sword | At::Torch | At::Hand => "in your hand",
+        At::Pack(_) => "",
+    }
+}
+
 impl Living {
-    /// He has pressed the key for his pack, once.
-    pub(super) fn wants_pack(&mut self) -> bool {
-        std::mem::take(&mut self.systems.pack.asked)
+    /// The page that he has asked for, once.
+    pub(super) fn wants_page(&mut self) -> Option<PackView> {
+        let Systems { pack, trade, .. } = &mut self.systems;
+        if std::mem::take(&mut trade.asked) {
+            Some(PackView::TRADE)
+        } else {
+            std::mem::take(&mut pack.asked).then_some(PackView::START)
+        }
     }
 
-    /// What the page shows of his things, and what he could do with them.
+    /// What the page shows of one shelf.
     pub fn stock(&self, view: PackView, hands: bool) -> Stock {
-        let (man, kinds) = (&self.parish.man, &self.kinds);
-        let all = items(man, kinds, view.shelf);
+        let man = &self.parish.man;
+        let (who, all) = if view.shelf.trades() {
+            self.deals(view.shelf)
+        } else {
+            (ME, self.things(view.shelf, hands))
+        };
         let mut rows = [None; PACK_ROWS];
-        for (row, it) in rows.iter_mut().zip(all.iter().skip(view.first.into())) {
-            let act = act(it, man, kinds);
-            let act = if hands || act.is_empty() {
-                act
-            } else {
-                "Set the trough down first.".into()
-            };
-            let name = match it.thing.count {
-                1 => it.kind.name.clone(),
-                n => format!("{} × {n}", it.kind.name),
-            };
-            *row = Some(PackRow {
-                name: kept(name),
-                place: match it.at {
-                    At::Worn(_) => "worn",
-                    At::Sword if !man.drawn => "at your side",
-                    At::Scabbard => "at your side",
-                    At::Sword | At::Torch => "in your hand",
-                    At::Pack(_) => "",
-                },
-                weight: kept(format!(
-                    "{:.2} kg",
-                    it.kind.kilograms * it.thing.count as f32
-                )),
-                notes: [state(it), act].map(kept),
-            });
+        let count = all.len().min(u8::MAX.into()) as u8;
+        for (row, it) in (rows.iter_mut()).zip(all.into_iter().skip(view.first.into())) {
+            *row = Some(it);
         }
         Stock {
+            who,
             rows,
-            count: all.len().min(u8::MAX.into()) as u8,
-            load: kept(format!("{:.1} kg", man.load(kinds))),
+            count,
+            load: kept(format!("{:.1} kg", man.load(&self.kinds))),
             purse: kept(money::written(man.purse.sum())),
             coins: kept(man.purse.told()),
         }
+    }
+
+    /// His own things, and what he could do with them.
+    fn things(&self, shelf: Shelf, hands: bool) -> Vec<PackRow> {
+        let (man, kinds) = (&self.parish.man, &self.kinds);
+        let row = |it: Item| {
+            let act = act(&it, man, kinds);
+            let drop = !matches!(it.at, At::Worn(Slot::Braies));
+            let (act, drop) = match (hands, drop) {
+                (false, _) => ("Set the trough down first.".into(), String::new()),
+                (true, true) => {
+                    let them = them(&it);
+                    (act, format!("Q or right click   Put {them} on the ground"))
+                }
+                (true, false) => (act, String::new()),
+            };
+            // Without a use the other line moves up.
+            let [first, second] = if act.is_empty() {
+                [drop, act]
+            } else {
+                [act, drop]
+            };
+            PackRow {
+                name: kept(heap(it.thing, it.kind)),
+                place: place(it.at, man),
+                amount: kept(format!("{:.2} kg", it.kind.weight(it.thing))),
+                notes: [note(&it), first, second].map(kept),
+            }
+        };
+        items(man, kinds, shelf).into_iter().map(row).collect()
     }
 }
 
@@ -397,10 +565,51 @@ impl Live {
         if let (Some(Page::Pack(view)), Some(living)) = (self.pause.page(), &mut self.living)
             && hands
         {
-            let Living { parish, kinds, .. } = &mut **living;
-            handle(&mut parish.man, kinds, view.shelf, row.into());
+            let ready = if view.shelf.trades() {
+                living.deal(view.shelf, row.into())
+            } else {
+                let Living { parish, kinds, .. } = &mut **living;
+                handle(&mut parish.man, kinds, view.shelf, row.into()) == Done::Eats
+            };
+            if ready {
+                self.menu_back();
+            }
             // Two like things may have become one heap.
             self.scroll_pack(0);
+        }
+    }
+
+    /// He puts one of his things down before his feet.
+    pub(in crate::viewer) fn drop_thing(&mut self, row: u8) {
+        let hands = self.hands_free();
+        if let (Some(Page::Pack(view)), Some(living), Some(floor)) =
+            (self.pause.page(), &mut self.living, &self.footing)
+            && hands
+            && !view.shelf.trades()
+        {
+            let man = &mut living.parish.man;
+            let at = items(man, &living.kinds, view.shelf)
+                .get(usize::from(row))
+                .map(|it| it.at);
+            if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
+                && let Some(thing) = man.give(at)
+            {
+                if at == At::Torch {
+                    living.systems.torch.let_go();
+                }
+                living.put_down(thing, floor, eye, front);
+            }
+            self.scroll_pack(0);
+        }
+    }
+
+    /// The thing under the pointer goes to the ground with the other button.
+    pub(in crate::viewer) fn drop_pointed(&mut self) {
+        let over = self.pause_panel().and_then(|panel| panel.hover);
+        if self.pause.ready()
+            && let Some(Action::Use(row)) = over
+        {
+            self.drop_thing(row);
         }
     }
 
@@ -439,6 +648,12 @@ impl Live {
             K::KeyI => {
                 if !repeat {
                     self.menu_back();
+                }
+                return true;
+            }
+            K::KeyQ => {
+                if let (Some(Action::Use(row)), false) = (from, repeat) {
+                    self.drop_thing(row);
                 }
                 return true;
             }
@@ -482,11 +697,22 @@ impl Live {
         let Some(living) = &mut self.living else {
             return;
         };
-        let mirror = &mut living.systems.pack.mirror;
-        let open = matches!(self.pause.page(), Some(Page::Pack(_)));
-        if mirror.is_some() != open {
+        let Systems { pack, trade, .. } = &mut living.systems;
+        let mirror = &mut pack.mirror;
+        let page = match self.pause.page() {
+            Some(Page::Pack(view)) => Some(view.shelf.trades()),
+            _ => None,
+        };
+        if mirror.is_some() != page.is_some() {
             self.renderer.cut();
-            *mirror = open.then(Mirror::default);
+            let seller = trade.with.as_ref().filter(|_| page == Some(true));
+            *mirror = page.map(|_| Mirror {
+                of: seller.map_or(0, |it| it.frame),
+                ..Mirror::default()
+            });
+        }
+        if page.is_none() {
+            trade.with = None;
         }
         if let Some(mirror) = mirror {
             let output = self.chain.output();
@@ -508,7 +734,10 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{menu::width, people::Rigid};
+    use crate::{
+        menu::width,
+        people::{Posture, Rigid, seats},
+    };
 
     fn heap(kind: &str, count: u32, whose: Option<&str>) -> Thing {
         Thing {
@@ -529,7 +758,7 @@ mod tests {
         }
         man.carry(heap("linen-shirt", 1, None));
         man.carry(heap("wool-hose", 1, Some("richard")));
-        for on in Shelf::ALL {
+        for on in Shelf::PACK {
             for row in 0..items(&man, kinds, on).len() {
                 handle(&mut man, kinds, on, row);
             }
@@ -540,12 +769,7 @@ mod tests {
     /// Every single thing he has, wherever it is.
     fn all(man: &Man) -> BTreeMap<(String, u32, Option<String>), u32> {
         let mut sums = BTreeMap::new();
-        let things = (man.worn.values())
-            .chain(&man.pack)
-            .chain(&man.sword)
-            .chain(&man.scabbard)
-            .chain(&man.torch);
-        for it in things {
+        for (_, it) in man.things() {
             let like = (it.kind.clone(), it.worn.to_bits(), it.whose.clone());
             *sums.entry(like).or_default() += it.count;
         }
@@ -562,13 +786,15 @@ mod tests {
         let (mut seed, mut changes) = (7_u32, 0);
         for _ in 0..5000 {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            let on = Shelf::ALL[(seed >> 8) as usize % 3];
+            let on = Shelf::PACK[(seed >> 8) as usize % 3];
             let count = items(&parish.man, &kinds, on).len();
             let was = parish.man.clone();
             let done = handle(&mut parish.man, &kinds, on, (seed >> 16) as usize % count);
             // One of two like shirts can take the place of the other.
-            assert!(done || parish.man == was);
-            changes += usize::from(done);
+            assert!(done != Done::Nothing || parish.man == was);
+            changes += usize::from(done != Done::Nothing);
+            let held = parish.man.held.as_ref().and_then(|it| kinds.of(it));
+            assert!(done != Done::Eats || held.is_some_and(|kind| kind.meal.is_some()));
             assert_eq!(all(&parish.man), before);
             assert!((parish.man.load(&kinds) - load).abs() < 0.001);
             assert_eq!(parish.man.purse, was.purse);
@@ -576,7 +802,8 @@ mod tests {
         }
         assert!(changes > 2000);
         // There is no such row.
-        assert!(!handle(&mut parish.man, &kinds, Shelf::Arms, 200));
+        let none = handle(&mut parish.man, &kinds, Shelf::Arms, 200);
+        assert_eq!(none, Done::Nothing);
     }
 
     #[test]
@@ -606,13 +833,13 @@ mod tests {
         ];
         assert_eq!(names(&man), order);
         for row in [0, 1, 2, 4, 2, 3, 3, 1] {
-            assert!(handle(&mut man, &kinds, Shelf::Clothes, row));
+            assert_eq!(handle(&mut man, &kinds, Shelf::Clothes, row), Done::Changed);
             assert_eq!(names(&man), order);
         }
         assert_eq!(man.worn[&Slot::Hose].kind, "wool-hose");
         assert!(!man.worn.contains_key(&Slot::Shirt));
         // The braies stay on.
-        assert!(!handle(&mut man, &kinds, Shelf::Clothes, 0));
+        assert_eq!(handle(&mut man, &kinds, Shelf::Clothes, 0), Done::Nothing);
     }
 
     #[test]
@@ -630,12 +857,14 @@ mod tests {
         let clothes = page(&it, Shelf::Clothes, true);
         let [braies, hose] = [0, 1].map(|i| clothes.rows[i].unwrap());
         assert_eq!(
-            (braies.place, braies.notes[1]),
-            ("worn", "The braies stay on.")
+            (braies.place, braies.notes),
+            ("worn", ["In good repair.", "The braies stay on.", ""])
         );
-        assert_eq!((hose.place, hose.weight), ("", "0.42 kg"));
+        assert_eq!((hose.place, hose.amount), ("", "0.42 kg"));
         let theirs = "In poor repair. It belongs to Joan Brewster.";
-        assert_eq!(hose.notes, [theirs, "X   Put them on"]);
+        let [down, both] =
+            ["it", "them"].map(|it| format!("Q or right click   Put {it} on the ground"));
+        assert_eq!(hose.notes, [theirs, "X   Put them on", both.as_str()]);
         assert_eq!((clothes.count, clothes.purse), (2, "9d"));
         assert_eq!(clothes.coins, "two groats and a penny");
         let arms = page(&it, Shelf::Arms, true).rows[0].unwrap();
@@ -645,17 +874,42 @@ mod tests {
         );
         let bread = page(&it, Shelf::Rest, true).rows[0].unwrap();
         assert_eq!(
-            (bread.name, bread.weight),
-            ("Loaf of whole wheat × 3", "2.10 kg")
+            (bread.name, bread.amount, bread.notes[1]),
+            ("Loaf of whole wheat × 3", "2.10 kg", "X   Eat it")
         );
         // With the trough in his hands he can look, and no more.
         let busy = page(&it, Shelf::Arms, false).rows[0].unwrap();
-        assert_eq!(busy.notes[1], "Set the trough down first.");
+        assert_eq!(busy.notes[1..], ["Set the trough down first.", ""]);
+        // One loaf of the three comes into his hand and gets smaller.
+        let Living { parish, kinds, .. } = &mut it;
+        let done = handle(&mut parish.man, kinds, Shelf::Rest, 0);
+        assert!(done == Done::Eats && parish.man.bite(kinds));
+        let rest = page(&it, Shelf::Rest, true);
+        let held = rest.rows.iter().flatten().find(|row| !row.place.is_empty());
+        let held = held.unwrap();
+        assert_eq!(
+            (rest.count, held.place, held.amount),
+            (2, "in your hand", "0.64 kg")
+        );
+        assert_eq!(
+            held.notes,
+            ["Partly eaten.", "X   Put it into the pack", down.as_str()]
+        );
         it.parish.man.drawn = true;
         assert_eq!(
             page(&it, Shelf::Arms, true).rows[0].unwrap().place,
             "in your hand"
         );
+        let bread = page(&it, Shelf::Rest, true).rows[1].unwrap();
+        assert_eq!(bread.notes[1], "Put your sword away first.");
+        // A torch burns in his other hand.
+        it.parish.man.pack = vec![Thing::new("torch")];
+        for does in ["X   Light it", "X   Put it into the pack"] {
+            assert_eq!(page(&it, Shelf::Rest, true).rows[0].unwrap().notes[1], does);
+            let Living { parish, kinds, .. } = &mut it;
+            handle(&mut parish.man, kinds, Shelf::Rest, 0);
+        }
+        assert_eq!(it.parish.man.pack, [Thing::new("torch")]);
         assert_eq!(the("The sword from Castile"), "the sword from Castile");
     }
 
@@ -697,12 +951,12 @@ mod tests {
             }
         }
         let kind = kinds.get("whetstone").unwrap();
-        for id in NAMES.keys() {
+        for id in PEOPLE.keys() {
             let thing = Thing {
                 worn: 1.,
                 ..heap("whetstone", 1, Some(id))
             };
-            let state = state(&Item {
+            let state = note(&Item {
                 at: At::Pack(0),
                 thing: &thing,
                 kind,
@@ -752,6 +1006,34 @@ mod tests {
     }
 
     #[test]
+    fn whoever_lies_is_seen_as_before_but_beside_the_page() {
+        let mirror = Mirror {
+            room: Some([9.; WAYS]),
+            aspect: 16. / 9.,
+            across: 0.5,
+            ..Mirror::default()
+        };
+        let walk = crate::people::tests::level(0.);
+        let bed = seats().iter().find(|seat| seat.bed.is_some()).unwrap();
+        for (laid, lies) in [(0., false), (1., true)] {
+            let mut frame = walk.sample(0.);
+            let posture = Posture {
+                down: 1.,
+                laid,
+                asleep: 0.,
+            };
+            walk.rest(&mut frame, bed, posture);
+            assert_eq!(mirror.lens(&Figure::of(&frame)).is_none(), lies);
+        }
+        let before = scene::Camera::new(Vec3::new(2., 2., 2.), Vec3::ZERO, 70.).unwrap();
+        let lens = mirror.beside(before);
+        let [_, ahead, right, _] = lens.vectors(1920, 1080);
+        let on = |axis: glam::Vec4| before.forward.dot(axis.truncate());
+        let x = on(right) / (on(ahead) * right.length_squared());
+        assert!((x - 0.5).abs() < 0.03 && lens.eye == before.eye, "{x}");
+    }
+
+    #[test]
     fn he_stands_whole_beside_the_page_in_every_window() {
         let him = standing();
         for [w, h] in [
@@ -764,34 +1046,43 @@ mod tests {
             let page = (g.origin[0] + g.size[0]) as f32 / w as f32;
             for free in [9., 3., 2.3] {
                 for angle in [0., 1., 3., 5.] {
-                    let mirror = Mirror {
+                    let mut mirror = Mirror {
+                        of: 0,
                         angle,
                         room: Some([free; WAYS]),
                         aspect: w as f32 / h as f32,
                         across: page,
+                        over: 0.,
                     };
-                    let lens = mirror.lens(&him).unwrap();
-                    let [eye, ahead, right, up] = lens.vectors(w, h);
-                    // Metres above the ground, to his side, and to the lens.
-                    let seen = |z: f32, aside: f32, near: f32| {
-                        let out = Vec2::from_angle(him.front + angle);
-                        let at = him.at + out * near + out.perp() * aside;
-                        let to = at.extend(0.4 + z).extend(1.) - eye;
-                        let on = |axis: glam::Vec4| {
-                            to.dot(axis) / (to.dot(ahead) * axis.length_squared())
+                    let without = mirror.lens(&him).unwrap();
+                    mirror.over = FLAME;
+                    let with = mirror.lens(&him).unwrap();
+                    for (lens, torch) in [(without, false), (with, true)] {
+                        let [eye, ahead, right, up] = lens.vectors(w, h);
+                        // Metres above the ground, to his side, and to the lens.
+                        let seen = |z: f32, aside: f32, near: f32| {
+                            let out = Vec2::from_angle(him.front + angle);
+                            let at = him.at + out * near + out.perp() * aside;
+                            let to = at.extend(0.4 + z).extend(1.) - eye;
+                            let on = |axis: glam::Vec4| {
+                                to.dot(axis) / (to.dot(ahead) * axis.length_squared())
+                            };
+                            (0.5 + 0.5 * on(right), 0.5 - 0.5 * on(up))
                         };
-                        (0.5 + 0.5 * on(right), 0.5 - 0.5 * on(up))
-                    };
-                    // A helmet, elbows and toes.
-                    for (z, width, near) in [(1.79, 0.1, 0.1), (1.1, 0.35, 0.), (0., 0.2, 0.22)] {
-                        for aside in [-width, width] {
-                            let (x, y) = seen(z, aside, near);
-                            assert!((page..1.).contains(&x), "{x} beside a page to {page}");
-                            assert!((0. ..1.).contains(&y), "{y} for {z} at {free} m");
+                        // A helmet, elbows and toes.
+                        for (z, width, near) in [(1.79, 0.1, 0.1), (1.1, 0.35, 0.), (0., 0.2, 0.22)]
+                        {
+                            for aside in [-width, width] {
+                                let (x, y) = seen(z, aside, near);
+                                assert!((page..1.).contains(&x), "{x} beside a page to {page}");
+                                assert!((0. ..1.).contains(&y), "{y} for {z} at {free} m");
+                            }
                         }
+                        let (x, _) = seen(1., 0., 0.);
+                        assert!((x - 0.5 * (1. + page)).abs() < 0.02, "{x}");
+                        let (_, y) = seen(1.98, 0.3, 0.35);
+                        assert!((0. ..1.).contains(&y) == (torch && free > 2.5), "{y}");
                     }
-                    let (x, _) = seen(1., 0., 0.);
-                    assert!((x - 0.5 * (1. + page)).abs() < 0.02, "{x}");
                 }
             }
         }

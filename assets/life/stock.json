@@ -1,0 +1,48 @@
+{
+  "about": "Who has what at home on 5 September 1368, what he takes for money, and what comes back on which day. Coins are farthings. A price follows from the kind of a thing in assets/life/things and from its wear, 0 for new and 1 for useless. Every entry says after E, R or C where it comes from. What people have in the house is our invention, within what the story says about them.",
+  "houses": [
+    {
+      "who": "nicholas",
+      "coins": 192,
+      "has": [
+        { "kind": "durham", "worn": 0.6 },
+        { "kind": "scabbard" },
+        { "kind": "whetstone", "count": 2 },
+        { "kind": "sickle" },
+        { "kind": "hatchet", "worn": 0.3 }
+      ],
+      "buys": ["sword", "scabbard", "tool"],
+      "repairs": ["sword", "tool"],
+      "mends": ["castile"],
+      "work": "smith",
+      "comes": [
+        { "kind": "whetstone", "on": "monday", "up_to": 2, "costs": 4, "basis": "C, on John Carter's cart" }
+      ],
+      "basis": "C, after his work and his old blades in assets/story. His charcoal is good for nails only, so no new iron comes back this autumn. The four shillings in his chest are a guess."
+    },
+    {
+      "who": "margaret",
+      "coins": 384,
+      "basis": "C, the eight shillings under her hearth-slab. She pays for the dough."
+    },
+    {
+      "who": "walter",
+      "coins": 480,
+      "basis": "C, he has three oxgangs and pays the reapers. The ten shillings are a guess."
+    }
+  ],
+  "lying": [
+    { "kind": "loaf", "at": [-14.72, 13.98, 0.8145], "degrees": 25, "basis": "C, on the table in his mother's house" },
+    { "kind": "ale-cup", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" }
+  ],
+  "seasons": [
+    {
+      "kinds": ["sickle"],
+      "from": [9, 17],
+      "to": [7, 31],
+      "price": [20, 20],
+      "why": "Nobody needs one until the next harvest.",
+      "basis": "C, inside the range of the year"
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 [
-  { "id": "castile", "name": "The sword from Castile", "sort": "sword", "price": [40, 56], "kilograms": 0.745, "basis": "C, after Royal Armouries IX.13" },
-  { "id": "forfeit", "name": "The forfeited sword", "sort": "sword", "price": [48, 72], "kilograms": 1.03, "basis": "C Coroners 113; Coroners 115; Dawson 2005. R for its shape, Oakeshott's type XIIIb after the swords laid down at Alexandria in 1367" }
+  { "id": "castile", "name": "The sword from Castile", "sort": "sword", "lies": "long-bundle", "price": [40, 56], "kilograms": 0.745, "basis": "C, after Royal Armouries IX.13" },
+  { "id": "durham", "name": "The short blade from Durham", "sort": "sword", "lies": "long-bundle", "price": [20, 36], "kilograms": 0.8, "basis": "C Coroners 113; Coroners 115; Dawson 2005" },
+  { "id": "forfeit", "name": "The forfeited sword", "sort": "sword", "lies": "long-bundle", "price": [48, 72], "kilograms": 1.03, "basis": "C Coroners 113; Coroners 115; Dawson 2005. R for its shape, Oakeshott's type XIIIb after the swords laid down at Alexandria in 1367" },
+  { "id": "scabbard", "name": "Scabbard", "sort": "scabbard", "lies": "long-bundle", "price": [16, 24], "kilograms": 0.35, "basis": "C York freemen for the price. R for the weight" }
 ]
