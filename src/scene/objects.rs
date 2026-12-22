@@ -22,10 +22,10 @@ const LARGEST: u64 = 256 << 20;
 pub struct Model {
     pub name: String,
     pub file: PathBuf,
-    pub copies: usize,
     /// The material on it that glows close to a flame that is carried.
     #[serde(default)]
     pub glows: Option<Layer>,
+    pub copies: usize,
 }
 
 /// One copy, which consists of one part of the scene for each material.

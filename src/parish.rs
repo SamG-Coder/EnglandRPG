@@ -33,8 +33,8 @@ const START: (Date, f64) = (
     },
     5.,
 );
-const PURSE: u32 = 9 * money::PENNY;
 const PACK: [&str; 1] = ["torch"];
+const PURSE: u32 = 9 * money::PENNY;
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

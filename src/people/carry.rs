@@ -35,6 +35,15 @@ const WRIST: Vec3 = Vec3::new(-0.056, -0.094, -0.030);
 /// An arm is comfortable up to this share of its full length.
 const EASY: f32 = 0.945;
 
+/// The other half of him in a mirror.
+pub(super) fn mirrored(r: Rigid) -> Rigid {
+    let [x, y, z, w] = r.rotation.to_array();
+    Rigid {
+        rotation: Quat::from_xyzw(x, -y, -z, w),
+        offset: flipped(r.offset),
+    }
+}
+
 fn flipped(v: Vec3) -> Vec3 {
     Vec3::new(-v.x, v.y, v.z)
 }
@@ -158,7 +167,7 @@ impl Walk {
     ) -> [Rigid; 18] {
         // Both arms are solved as a right one.
         let other = i == 1;
-        let turn = |r: Rigid| if other { r.mirrored() } else { r };
+        let turn = |r: Rigid| if other { mirrored(r) } else { r };
         let see = |v: Vec3| if other { flipped(v) } else { v };
         let parent = turn(collar);
         let [_, elbow, wrist] = self.right_arm();

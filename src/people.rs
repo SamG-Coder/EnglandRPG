@@ -81,15 +81,6 @@ impl Rigid {
         }
     }
 
-    /// The same for the other half of him, as in a mirror.
-    fn mirrored(self) -> Self {
-        let [x, y, z, w] = self.rotation.to_array();
-        Self {
-            rotation: Quat::from_xyzw(x, -y, -z, w),
-            offset: self.offset * Vec3::new(-1., 1., 1.),
-        }
-    }
-
     pub(crate) fn point(self, p: Vec3) -> Vec3 {
         self.rotation * p + self.offset
     }

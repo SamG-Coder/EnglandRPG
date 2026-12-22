@@ -2,7 +2,9 @@
 //! of its joints, so that it is as easy for a tall man as for a short one,
 //! and the torch goes where the hand is.
 use super::{
-    Frame, Rigid, Walk, digits, ramp,
+    Frame, Rigid, Walk,
+    carry::mirrored,
+    digits, ramp,
     skeleton::*,
     sword::{Chain, Lay},
 };
@@ -46,7 +48,7 @@ impl Walk {
 
         // How far forward the walk alone swings this arm.
         let hang = self.arm_bind(0).rotation.conjugate() * Vec3::NEG_Z;
-        let down = own[0].mirrored().rotation * hang;
+        let down = mirrored(own[0]).rotation * hang;
         let swing = (-down.y).atan2(-down.z);
         let lift = ramp(0., 1., aloft.lift);
         let mut angle = between(HIP, between(WALK, RUN, ramp(0., 1., aloft.run)), lift);
@@ -58,7 +60,7 @@ impl Walk {
             elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
             wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
             centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
-            parent: j[arm + CLAVICLE].mirrored(),
+            parent: mirrored(j[arm + CLAVICLE]),
         };
         let reach = chain.pose(angle);
         let mut right = [reach.hand; JOINTS];
@@ -72,7 +74,7 @@ impl Walk {
                 2 => reach.hand,
                 _ => right[finger(0, 0) + k - 3],
             };
-            joint.then(undo).mirrored()
+            mirrored(joint.then(undo))
         });
 
         let share = ramp(0., 1., aloft.reach);
@@ -88,7 +90,7 @@ impl Walk {
             rotation: Quat::from_mat4(&reach.hilt),
             offset: reach.hilt.w_axis.truncate(),
         };
-        let torch = held[2].undo().then(grip.mirrored());
+        let torch = held[2].undo().then(mirrored(grip));
         let hand = j[arm + HAND];
         frame.placement(false) * hand.then(torch).matrix()
     }
