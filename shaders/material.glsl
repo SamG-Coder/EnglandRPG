@@ -29,6 +29,7 @@ vec3 reflectionNormal(vec3 n,vec3 ng,vec3 wo) {
     float along=tangent<0.?spare/(reach-tangent):tangent+reach;
     return normalize((height+clearance)*ng+along*axis);
 }
+#include "fabric.glsl"
 float smithG1(float cosV,float a){
     return (2.*cosV)/(cosV+sqrt(a*a+(1.-a*a)*cosV*cosV));
 }
@@ -64,12 +65,14 @@ float roomDiffuse(Surface s,vec3 wo,vec3 wi) {
     vec2 z=vec2(dot(wo,s.ng),dot(wi,s.ng));
     vec2 v=vec2(dot(wo,t),dot(wi,t));
     vec2 f=1.+m*v*inversesqrt(max(v*v+m*m*(z*z+.16*.16),vec2(1.e-30)));
-    return mix(1.,f.x*f.y,0.500);
+    // The tilt of a thread toward its light is what shows it.
+    return napDepth(s)>0.?f.y:mix(1.,f.x*f.y,0.500);
 }
 // Use the smaller projected area ratio at the two ends of a glossy
 // path. The native VNDF includes the incoming shading cosine already.
 // Rejected samples keep their probability mass as null events.
 float coatMask(Surface s,vec3 wo,vec3 wi) {
+    if(napDepth(s)>0.)return 1.; // each grain of a hide reflects for itself
     float zi=dot(s.ng,wi),zo=dot(s.ng,wo),ci=dot(s.m,wi),co=dot(s.m,wo);
     return clamp((zi*co)/max(zo*ci,1.e-30),0.,1.);
 }
@@ -77,7 +80,7 @@ float coatMask(Surface s,vec3 wo,vec3 wi) {
 // samples metal/p see a conductor with RGB F0 and Schlick Fresnel.
 // The rest keep the authored white coat. The ratio is bounded by one.
 vec3 coatTint(Surface s,vec3 wo,vec3 wh) {
-    if(s.metalShare==0.)return vec3(1.);
+    if(s.metalShare<=0.)return vec3(1.);
     float v=1.-clamp(dot(wo,wh),0.,1.);
     return mix(vec3(1.),s.rho,s.metalShare*(1.-v*sq(sq(v))));
 }
@@ -113,6 +116,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
             f+=glossyTerm;
         }
     }
+    if(side>0. && napDepth(s)>0.)napResponse(s,wo,wi,f,glossyTerm);
     if(!diffuse && glossyTerm==vec3(0.))pdf=0.;
     return f;
 }
@@ -194,6 +198,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     vec3 rho=tint.xyz;
     float metal=0.;
     float transmit=max(0.,a.tex.w);
+    uint fabric=sloped?fabricLayer(objects[h.objectID].flags):0u;
     roughness=dot(h.b,vec3(a.p.w,b.p.w,c.p.w));
     if(isPond(a))n=pondNormal(h,a,b,c,n,ng,d);
     else if(a.tex.z>=0.){
@@ -231,6 +236,14 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         turf=tile.turf;
         rho=min(vec3(1.),rho*tile.colour);
         roughness*=tile.roughness;
+        if(fabric!=0u) {
+            // Only the camera is close enough to see threads, creases and crumbs.
+            float pixel=eyeRay?eyePixel(d,h.t):1.;
+            if(eyeRay)rho=min(vec3(1.),rho*spunShade(fabric,uv.xy,d,ng,pixel,du,dv,det));
+            if(eyeRay && fabric==LINEN_LAYER)n=surfaceNormal=creaseNormal(uv.xy,n,d,pixel,du,dv);
+            soilFabric(fabric,uv.xy,pixel,dot(h.b,vec3(a.n.w,b.n.w,c.n.w)),tile.colour.g,rho,
+                       roughness);
+        }
         // A modeled thin surface still occludes a visibility ray. ORM.a
         // divides its diffuse energy between its two sides without a
         // coverage test. Legacy solid surfaces retain the default 255.
@@ -262,7 +275,12 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     if(contactMarks!=0u && !isInterface(a) && tint.w<.5)
         applyMarks(h,a,b,c,rho,roughness,spec,metal);
 #ifdef OUTDOOR_RAIN
-    if(frame.storm.z>0. && tint.w<.5 && !isInterface(a)) {
+    if(fabric!=0u && frame.storm.z>0.) {
+        vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+        vec2 chart=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
+        wetFabric(fabric,(objects[h.objectID].current*vec4(local,1.)).xyz,
+                  objects[h.objectID].current[3].xyz,chart,surfaceNormal,n,rho,roughness,spec);
+    } else if(frame.storm.z>0. && tint.w<.5 && !isInterface(a)) {
         vec3 local=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
         vec3 pos=(objects[h.objectID].current*vec4(local,1.)).xyz;
         vec3 up=normalize(vec3(-frame.fall.xy,1.));
@@ -299,7 +317,8 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=n;
-    if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
+    if(fabric!=0u)fabricCoat(fabric,surfaceNormal,ng,-d,n,roughness,m,spec,metalShare);
+    else if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     else if(groove)m=ng;
     else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);
     vec3 axis=vec3(0.);

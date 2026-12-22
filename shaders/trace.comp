@@ -19,6 +19,7 @@ uvec4 rays;
 #include "visibility.glsl"
 #include "material.glsl"
 #include "skin_light.glsl"
+#include "fabric_light.glsl"
 #include "sheet.glsl"
 #define TRACE_LAYERS
 #include "layers.glsl"
@@ -335,7 +336,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             // When NGX reconstructs noisy lighting it needs the conductor
             // share of the specular lobe rather than the native UV chart.
             albedo[i].w=frame.reconstruction.y!=0u && frame.mode.w==0u?
-                s.metalShare:uintBitsToFloat(packHalf2x16(primaryUV));
+                max(0.,s.metalShare):uintBitsToFloat(packHalf2x16(primaryUV));
             uint flags=glass?GLASS:(a.tint.w>.5?LAMP:(a.tex.w>0.?LEAF:0u));
             // Reflection words y and w stay zero for a leaf. They mark
             // optical history and lobe width elsewhere in the filter.
@@ -580,6 +581,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // RGB diffuse history after the scalar direct guide is recorded.
         if(outdoors && level==0u && entering && materialLayer(objects[h.objectID].flags)==SKIN_LAYER)
             L+=skinSun(h,s,o+h.t*d,sunDirection(xi));
+        if(outdoors && level==0u && fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
+            L+=weight*linenSun(h,s,o+h.t*d,sunDirection(xi));
         if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;
         vec2 u=random2();

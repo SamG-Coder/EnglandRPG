@@ -184,6 +184,29 @@ fn the_first_room_material_can_start_at_zero() {
 }
 
 #[test]
+fn only_a_worn_map_keeps_its_relief_as_roughness() {
+    let mut s = Scene::load(std::path::Path::new("fixtures/room/room.json")).unwrap();
+    // Two threads lean apart. The mean normal of the pair is level.
+    s.maps = vec![2, 1, 0xff80_8080, 0xff80_8080, 0xffee_8040, 0xffee_80c0];
+    s.maps.extend([0xff00_80ff; 2]);
+    let first = 3 * s.parts[0].first as usize;
+    let corner = s.indices[first + 1] as usize;
+    s.vertices[corner].uv.z = 0.;
+    let level = |s: &Scene| {
+        let mut tables = vec![];
+        append(s, &mut tables, 0).unwrap();
+        tables[tables.len() - 2..].to_vec()
+    };
+    let plain = level(&s);
+    assert_eq!(plain[0], 0x8080_8080);
+    s.parts[0].layer = Some(Layer::Wool);
+    let worn = level(&s);
+    assert_eq!(worn[1], plain[1]);
+    assert_eq!(worn[0] & 0x00ff_ffff, plain[0] & 0x00ff_ffff);
+    assert!(worn[0] >> 24 > plain[0] >> 24);
+}
+
+#[test]
 fn gpu_index_has_ten_bits_and_preserves_carries() {
     for addr in [0, 1, 32, 33_472_544, 47_726_704, 76_333_568, 127_123_456] {
         let product = (addr as u64 >> 4) * 0x9e37_79b9;
