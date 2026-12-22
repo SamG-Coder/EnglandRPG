@@ -726,6 +726,8 @@ def write(path, height, spread, slabs, hair):
 
 
 def bake(folder, residents, decoder, jobs, keep):
+    if keep:
+        keep.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=keep) as temp, ProcessPoolExecutor(jobs) as pool:
         work = Path(temp)
         for group, points, faces in pool.map(load, *zip(*[(folder, g, work, decoder) for g in GROUPS])):
