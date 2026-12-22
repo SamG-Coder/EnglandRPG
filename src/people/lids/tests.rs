@@ -1,5 +1,143 @@
 use super::*;
-use crate::people::{Fall, tests::level};
+use crate::people::{Fall, gaze, tests::level};
+
+const RADIUS: f32 = 0.016;
+const ROWS: usize = 40;
+const SPAN: usize = 45;
+
+/// Skin round both eyes with an almond opening, and the hole's two edges.
+struct Face {
+    points: Vec<Vec3>,
+    triangles: Vec<u32>,
+    margins: Vec<[usize; 2]>,
+}
+
+fn place(i: usize, x: f32, a: f32, h: f32) -> Vec3 {
+    level(h).eye(i) + Vec3::new(x, -RADIUS * a.cos(), RADIUS * a.sin())
+}
+
+fn face(h: f32, open: f32) -> Face {
+    let mut f = Face {
+        points: vec![],
+        triangles: vec![],
+        margins: vec![],
+    };
+    for i in 0..2 {
+        for upper in [true, false] {
+            let first = f.points.len() as u32;
+            for k in 0..SPAN {
+                let x = (k as f32 / (SPAN - 1) as f32 - 0.5) * 0.044;
+                let gap = open * (1. - (x / 0.0145).powi(2)).max(0.);
+                let middle = -0.05 + 3. * x * side(i);
+                let edge = middle + if upper { 0.6 } else { -0.4 } * gap;
+                if upper {
+                    f.margins.push([f.points.len(), 0]);
+                } else {
+                    let at = f.margins.len() + k - SPAN;
+                    f.margins[at][1] = f.points.len();
+                }
+                for row in 0..ROWS {
+                    let far = if upper { 1.5 } else { -1.5 };
+                    let a = edge + (far - edge) * row as f32 / (ROWS - 1) as f32;
+                    f.points.push(place(i, x, a, h));
+                }
+            }
+            for k in 0..SPAN as u32 - 1 {
+                for row in 0..ROWS as u32 - 1 {
+                    let a = first + k * ROWS as u32 + row;
+                    let b = a + ROWS as u32;
+                    f.triangles.extend([a, b, a + 1, b, b + 1, a + 1]);
+                }
+            }
+        }
+    }
+    f
+}
+
+fn read(f: &Face, walk: &Walk) -> Option<Lids> {
+    Lids::read(walk, |k| f.points[k as usize], &f.triangles)
+}
+
+#[test]
+fn a_blink_closes_every_opening_and_leaves_the_face_alone() {
+    for (h, open) in [(0.0146, 0.52), (-0.0354, 0.64)] {
+        let walk = level(h);
+        let f = face(h, open);
+        let lids = read(&f, &walk).expect("opening not found");
+        let mut own: Vec<Option<Weights>> = vec![None; f.points.len()];
+        for (k, w) in lids.surface(0..f.points.len() as u32, |k| f.points[k as usize]) {
+            own[k as usize] = Some(w);
+        }
+        let mut joints = [Rigid::ID; JOINTS];
+        let ahead = Vec3::new(0., -7., 1.6 + h);
+        gaze::fix(&walk, &mut joints, ahead, 1.);
+        let shut = joints.map(Rigid::dual);
+        let moved = |k: usize| own[k].map_or(f.points[k], |w| w.resolve(&shut).point(f.points[k]));
+        let mut widest = 0_f32;
+        for (at, &[a, b]) in f.margins.iter().enumerate() {
+            let centre = walk.eye(at / SPAN);
+            let gap = |p: Vec3, q: Vec3| (angle(p - centre) - angle(q - centre)) * RADIUS;
+            let before = gap(f.points[a], f.points[b]);
+            let after = gap(moved(a), moved(b));
+            widest = widest.max(before);
+            // They meet to a third of a millimetre and hardly overlap.
+            assert!(after < 0.0003, "{before} still open by {after}");
+            assert!(after > -0.0006, "{before} overlaps by {after}");
+        }
+        assert!(widest > 0.008);
+        // The brows of the fitted men begin 0.45 radians above the opening.
+        for (column, &[a, b]) in f.margins.iter().enumerate() {
+            let turn = |k: usize| angle(f.points[k] - walk.eye(column / SPAN));
+            for row in 0..ROWS {
+                if turn(a + row) - turn(a) > 0.46 {
+                    assert!(own[a + row].is_none(), "the lid drags the brow");
+                }
+                if turn(b) - turn(b + row) > 0.52 {
+                    assert!(own[b + row].is_none(), "the lid drags the cheek");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lash_stays_whole_and_a_brow_stays_put() {
+    let walk = level(0.);
+    let f = face(0., 0.55);
+    let lids = read(&f, &walk).unwrap();
+    let root = f.margins[SPAN / 2][0];
+    let brow = angle(f.points[root] - walk.eye(0)) + 0.47;
+    // Three points to a ring. One lash on the margin, one hair of the brow.
+    let mut points = vec![];
+    let mut triangles: Vec<u32> = vec![];
+    for from in [f.points[root], place(0, 0., brow, 0.)] {
+        let first = points.len() as u32;
+        for ring in 0..4 {
+            let out = Vec3::new(0., -0.0025, 0.0008) * ring as f32;
+            points.extend([Vec3::ZERO, Vec3::X * 3e-5, Vec3::Z * 3e-5].map(|v| from + out + v));
+        }
+        for ring in 0..3 {
+            let a = first + 3 * ring;
+            for k in 0..3 {
+                let b = (k + 1) % 3;
+                triangles.extend([a + k, a + b, a + 3 + k, a + b, a + 3 + b, a + 3 + k]);
+            }
+        }
+    }
+    let own = lids.strands(0..24, &triangles, |k| points[k as usize]);
+    assert_eq!(own.len(), 12, "only the lash moves");
+    for (n, (k, w)) in own.iter().enumerate() {
+        assert_eq!(*k as usize, n);
+        assert_eq!((w.joint, w.weight), (own[0].1.joint, own[0].1.weight));
+    }
+}
+
+#[test]
+fn skin_without_eyes_keeps_its_usual_weights() {
+    let walk = level(0.);
+    assert!(read(&face(0., 0.), &walk).is_none());
+    assert!(Lids::read(&walk, |_| Vec3::ZERO, &[]).is_none());
+}
 
 /// Every pose that moves the head has to bring these along.
 #[test]

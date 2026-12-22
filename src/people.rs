@@ -7,7 +7,7 @@ pub(crate) use digits::grip_bends;
 mod fall;
 pub(crate) use fall::Fall;
 mod gaze;
-mod lids;
+pub(crate) mod lids;
 mod life;
 mod locomotion;
 mod skeleton;
@@ -80,8 +80,8 @@ pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
-    /// Points with weights of their own, by place in the range.
-    pub lids: Vec<(u32, Weights)>,
+    /// Points that move with the eyelids.
+    pub lids: lids::Overrides,
 }
 
 pub(crate) struct Actor {
