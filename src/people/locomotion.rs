@@ -52,11 +52,14 @@ struct Body {
     vital: Vital,
     height: f32,
     rise: f32,
-    /// How quickly he turns, and the most that he does. Per second.
     haste: [f32; 2],
     /// Only those who stand about have an eye for who comes past.
     heed: Option<Heed>,
 }
+
+/// How quickly he turns, and the most that he does, per second.
+const QUICK: [f32; 2] = [14., 8.4];
+const CALM: [f32; 2] = [4.2, 2.3];
 
 fn wrap(angle: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
@@ -82,7 +85,7 @@ impl Locomotion {
                 vital: Vital::default(),
                 height: 0.,
                 rise: 0.,
-                haste: [14., 8.4],
+                haste: QUICK,
                 heed: None,
             },
             drawn: feet,
@@ -91,10 +94,15 @@ impl Locomotion {
         }
     }
 
+    /// He takes his time to turn round, or is quick again.
+    pub(crate) fn calm(&mut self, calm: bool) {
+        self.body.haste = if calm { CALM } else { QUICK };
+    }
+
     /// Somebody who stands about. He takes his time to turn round.
     pub(crate) fn idle(feet: Vec3, yaw: f32) -> Self {
         let mut it = Self::new(feet, yaw);
-        it.body.haste = [4.2, 2.3];
+        it.calm(true);
         it.body.heed = Some(Heed::default());
         it
     }
