@@ -41,13 +41,13 @@ impl BuildIndices {
             let count = scene
                 .parts
                 .iter()
-                .filter(|p| p.kind.deforms())
+                .filter(|p| p.kind.deforms() && !p.spare)
                 .map(|p| 3 * p.count as usize)
                 .sum();
             rebased.try_reserve_exact(count)?;
         }
         for part in &scene.parts {
-            if prefix != 0 && part.kind.deforms() {
+            if prefix != 0 && part.kind.deforms() && !part.spare {
                 first.push(rebased.len() as u32);
                 for &id in triangles(scene, part) {
                     ensure!(
@@ -69,7 +69,7 @@ pub(super) struct MeshInputs {
     pub(super) indices: Buffer,
     pub(super) wind_indices: Option<Buffer>,
     positions: Option<Buffer>,
-    first: Vec<u32>,
+    pub(super) first: Vec<u32>,
 }
 
 impl MeshInputs {

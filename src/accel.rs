@@ -10,13 +10,15 @@ mod mask;
 mod meadow;
 mod mesh_inputs;
 mod opacity;
+mod opened;
 
 use crate::{
     gpu::{Buffer, Gpu, Queue, Usage},
     motion::{Kind, Part},
     scene::{Scene, Vertex},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
+pub(crate) use articulate::{AROUND, Arm, Binding, EXTRA, Edit, Follow, Girth, Opened, Stiff};
 use ash::vk::{
     self, AccelerationStructureTypeKHR as Level, AccessFlags as Access,
     BuildAccelerationStructureFlagsKHR as Flags, BuildAccelerationStructureModeKHR as Mode,
@@ -96,6 +98,7 @@ struct Structure {
     flags: Flags,
     bytes: u64,
     scratch_offset: u64,
+    scratch_bytes: u64,
 }
 
 impl Drop for Structure {
@@ -151,7 +154,8 @@ impl Structure {
         let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
         let scratch_offset = *scratch_cursor;
         let required = size.build_scratch_size.max(size.update_scratch_size);
-        *scratch_cursor += required.next_multiple_of(g.scratch_alignment);
+        let scratch_bytes = required.next_multiple_of(g.scratch_alignment);
+        *scratch_cursor += scratch_bytes;
         Ok(Self {
             raw,
             backing,
@@ -161,6 +165,7 @@ impl Structure {
             flags,
             bytes,
             scratch_offset,
+            scratch_bytes,
         })
     }
 
@@ -305,7 +310,9 @@ pub struct World {
     owners: Vec<usize>,
     history: Option<deform::History>,
     // Wind BLASes keep device addresses into this rebased index array.
-    _wind_indices: Option<Buffer>,
+    wind_indices: Option<Buffer>,
+    layout: opened::Layout,
+    openings: opened::Openings,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub maps: Buffer,
@@ -494,6 +501,16 @@ impl World {
         let mut bottom = Vec::with_capacity(s.parts.len());
         let mut poses = Vec::with_capacity(s.parts.len());
         for (index, part) in s.parts.iter().enumerate() {
+            if part.spare {
+                poses.push(Instance {
+                    rows: rows(part.placement),
+                    triangle_and_mask: part.first.min(0x00ff_ffff),
+                    sbt_and_flags: 0,
+                    blas: 0,
+                });
+                continue;
+            }
+            ensure!(bottom.len() == index, "spare parts belong at the end");
             let moves = part.kind.deforms();
             ensure!(
                 rigid(part.placement)
@@ -648,7 +665,14 @@ impl World {
             skin,
             owners,
             history,
-            _wind_indices: mesh.wind_indices,
+            wind_indices: mesh.wind_indices,
+            layout: opened::Layout {
+                starts: mesh.first,
+                spares: s.actors.iter().map(|a| a.spare.clone()).collect(),
+                prefix: options.stream_prefix,
+                first: s.parts.iter().map(|p| p.first).collect(),
+            },
+            openings: Default::default(),
             vertices: mesh.vertices,
             indices: mesh.indices,
             maps,
@@ -716,7 +740,12 @@ impl World {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
             }
         }
-        let skin = self.actor_dirty(&frame.actors);
+        let edits = frame.flesh.as_ref().map_or_else(Vec::new, |f| {
+            std::mem::take(&mut *f.edits.lock().unwrap_or_else(|e| e.into_inner()))
+        });
+        let opened = self.open(q, cmd, edits)?;
+        moved |= opened.actors != 0;
+        let skin = opened.actors != 0 || self.actor_dirty(&frame.actors);
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
         if !moved && !sway && animate.is_none() && !skin {
@@ -742,8 +771,11 @@ impl World {
             // refit the actor whose palette advanced, including the last fall.
             let mut changed = 0u64;
             for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
-                if s.dirty(f) && s.advance(cmd, f, frame.weather)? {
-                    changed |= 1 << i;
+                let new = opened.actors & (1 << i);
+                let rows = frame.flesh.as_ref().map(|f| &f.rows[i][..]);
+                if new != 0 || s.dirty(f) {
+                    let moved = s.advance(q, cmd, f, frame.weather, rows)?;
+                    changed |= new | (u64::from(moved) << i);
                 }
             }
             q.barrier(
@@ -753,18 +785,39 @@ impl World {
                 Access::SHADER_READ,
             );
             if wind || changed != 0 {
-                for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
+                // A part that falls stretches the boxes it shared with the
+                // man. Sort the new surfaces again on every frame of its
+                // fall, and his own ones when it lies still.
+                let falling = frame.flesh.as_ref().map_or([false; 2], |f| f.falling);
+                let falling = u64::from(falling[0]) | u64::from(falling[1]) << 1;
+                let landed = self.openings.landed(falling, changed);
+                let parts = self.bottom.iter().zip(&self.kinds).zip(&self.owners);
+                for (i, ((b, kind), owner)) in parts.enumerate() {
                     if (wind && *kind == Kind::Foliage)
                         || (*kind == Kind::Skinned && changed & (1 << owner) != 0)
                     {
+                        // A refit may not follow a change of faces.
+                        let sort = landed & (1 << owner) != 0 && self.openings.cut.contains(&i);
+                        let mode = if sort || opened.parts.contains(&i) {
+                            Mode::BUILD
+                        } else {
+                            mode
+                        };
                         b.record(cmd, self.scratch.address, mode);
                         self.updates[0] += 1;
                     }
                 }
+                self.refit_openings(cmd, changed, opened.actors | falling, mode);
                 moved = true;
             }
         }
         if moved || sway {
+            // An instance cannot become active in a refit.
+            let mode = if opened.actors != 0 {
+                Mode::BUILD
+            } else {
+                mode
+            };
             Self::record_top(q, cmd, &self.top, &self.scratch, mode);
             self.updates[1] += 1;
         }

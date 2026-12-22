@@ -1,0 +1,509 @@
+//! The GPU half of an opened body. The fight sends complete new surfaces.
+//! They join the wearer's spare range and follow the same joints and cloth as
+//! the skin around them. The faces they replace collapse to nothing in the
+//! structure's own copy of the indices, so every other reader is unaffected.
+use super::{Binding, Dispatch, Skinner, shader};
+use crate::{
+    accel::{Staging, deform::History, kernel::Kernel},
+    gpu::{Buffer, Queue, Usage},
+    people::{
+        Rigid, Spare, Weights,
+        cloth::{Attachment, Bend, Correction},
+    },
+    scene::Vertex,
+};
+use anyhow::{Context, Result, ensure};
+use ash::vk;
+use bytemuck::Zeroable;
+use glam::{Quat, Vec2, Vec3, Vec4};
+use std::sync::{Arc, Mutex};
+
+/// Extra joints of one wearer, after the ones he was born with. A loose limb,
+/// the far side of a broken bone and the cloth of a loose sleeve follow their
+/// own.
+pub(crate) const EXTRA: usize = 40;
+
+/// A sleeve that has come away with an arm has nobody to hold it up, and sinks
+/// onto the arm. This many rows move its cloth, evenly around the forearm from
+/// x towards y. All turn with the arm, so two of them blend to a plain shift.
+pub(crate) const AROUND: usize = 8;
+
+/// The arm in such a sleeve, as the last frame showed it.
+pub(crate) struct Arm {
+    /// The row that moved the forearm, and the first one of its sleeve.
+    pub like: u8,
+    pub rows: u8,
+    /// Points of its skin all around.
+    pub skin: Vec<(Vec3, Weights)>,
+    /// Height of the elbow. Above it the sleeve keeps its shape.
+    pub elbow: f32,
+    /// Cloth that stands this far off the skin goes all the way.
+    pub loose: f32,
+}
+
+/// What moves a stretch of new points.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Follow {
+    Joints,
+    Cloth,
+    Stiff(Stiff),
+}
+
+/// Cloth that has come away with a limb. It keeps the shape it had in the
+/// last frame, as seen from one joint, and follows a row of its own.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Stiff {
+    pub like: u8,
+    pub row: u8,
+}
+
+/// An existing point of sewn cloth, its binding and its place in the weave.
+pub(crate) type Sewn = (u32, Binding, Attachment);
+
+/// One change to one man, complete in itself and applied in order.
+#[derive(Default)]
+pub(crate) struct Edit {
+    pub actor: usize,
+    /// Forget every earlier change first.
+    pub reset: bool,
+    /// Start of `vertices` in the spare range.
+    pub first: u32,
+    pub vertices: Vec<Vertex>,
+    pub bindings: Vec<Binding>,
+    pub ties: Vec<Attachment>,
+    /// Lengths of consecutive stretches of these.
+    pub runs: Vec<(u32, Follow)>,
+    /// Spare part, first face within it, and faces of global vertex IDs.
+    pub faces: Vec<(usize, u32, Vec<[u32; 3]>)>,
+    /// Faces to hide or restore, by part and by face within the part.
+    pub replaced: Vec<(usize, u32, [u32; 3])>,
+    /// Existing vertices that now follow other joints.
+    pub rebound: Vec<(u32, Binding)>,
+    /// Existing points of cloth that join the weave again, or leave it.
+    pub retied: Vec<(u32, Option<Attachment>)>,
+    /// Bones that broke under his clothes.
+    pub bends: Vec<Bend>,
+    /// Existing points of sewn cloth that now follow a limb instead.
+    pub stiff: Vec<(Stiff, Vec<Sewn>)>,
+    /// The arm that all this loose cloth sinks onto.
+    pub arm: Option<Arm>,
+}
+
+/// Shared with the renderer. An edit leaves the queue once it is recorded,
+/// so a dropped or repeated frame can neither lose nor repeat one.
+#[derive(Clone, Default)]
+pub(crate) struct Opened {
+    pub edits: Arc<Mutex<Vec<Edit>>>,
+    /// Joints that replace or follow the ones in the actor's own pose.
+    pub rows: [Vec<(u8, Rigid)>; 2],
+    /// Whether some part of him is falling away from the rest.
+    pub falling: [bool; 2],
+}
+
+impl std::fmt::Debug for Opened {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Opened")
+    }
+}
+
+pub(super) struct Extra {
+    kernel: Kernel<Dispatch>,
+    binding: Buffer,
+    ties: Buffer,
+    pub runs: Vec<Dispatch>,
+    /// Runs that have no position of the previous frame yet.
+    pub fresh: usize,
+}
+
+fn bytes<T>(count: u32) -> u64 {
+    u64::from(count) * size_of::<T>() as u64
+}
+
+impl Extra {
+    fn new(s: &Skinner, spare: &Spare, vertices: &Buffer, history: &History) -> Result<Self> {
+        let count = spare.vertices.len() as u32;
+        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
+        let g = &s.palette.gpu;
+        let binding = Buffer::new(g, bytes::<Binding>(count), usage, false)?;
+        let ties = Buffer::new(g, bytes::<Attachment>(count), usage, false)?;
+        let kernel = Kernel::new(
+            g,
+            shader(),
+            &[
+                &binding,
+                &s.palette,
+                vertices,
+                &history.previous,
+                &ties,
+                &s.motion,
+            ],
+        )?;
+        Ok(Self {
+            kernel,
+            binding,
+            ties,
+            runs: vec![],
+            fresh: 0,
+        })
+    }
+
+    pub fn dispatch(&self, cmd: vk::CommandBuffer, runs: &[Dispatch]) {
+        for run in runs {
+            self.kernel.dispatch(cmd, run, run.count.div_ceil(128));
+        }
+    }
+}
+
+impl Skinner {
+    pub fn open(
+        &mut self,
+        stage: &mut Staging<'_>,
+        spare: &Spare,
+        vertices: &Buffer,
+        history: &History,
+        prefix: u32,
+        edit: &Edit,
+    ) -> Result<()> {
+        if self.extra.is_none() {
+            self.extra = Some(Extra::new(self, spare, vertices, history)?);
+        }
+        let extra = self.extra.as_mut().unwrap();
+        if edit.reset {
+            extra.runs.clear();
+            extra.fresh = 0;
+            self.cloth.mend();
+        }
+        for bend in &edit.bends {
+            self.cloth.bend(bend);
+        }
+        let count = edit.vertices.len() as u32;
+        let arm = edit.arm.as_ref();
+        let arm = arm.and_then(|arm| Some((arm, self.shape.girth(arm)?)));
+        let loosen = |b: Binding| arm.as_ref().map_or(b, |(arm, girth)| arm.loosen(girth, b));
+        ensure!(
+            edit.first + count <= spare.vertices.len() as u32
+                && edit.bindings.len() == edit.vertices.len()
+                && edit.ties.len() == edit.vertices.len()
+                && edit.runs.iter().map(|r| r.0).sum::<u32>() == count,
+            "invalid opened surface"
+        );
+        if count != 0 {
+            let vertex = spare.vertices.start + edit.first;
+            stage.place(&edit.vertices, vertices, bytes::<Vertex>(vertex - prefix))?;
+            let mut bindings = edit.bindings.clone();
+            let mut start = 0;
+            for &(count, follow) in &edit.runs {
+                let end = start + count as usize;
+                if let Follow::Stiff(stiff) = follow {
+                    let points = bindings[start..end].iter_mut().zip(&edit.ties[start..end]);
+                    for (binding, tie) in points {
+                        let fixed = self.shape.stiffen(stiff, binding, tie, self.cloth.state());
+                        *binding = loosen(fixed);
+                    }
+                }
+                start = end;
+            }
+            stage.place(&bindings, &extra.binding, bytes::<Binding>(edit.first))?;
+            stage.place(&edit.ties, &extra.ties, bytes::<Attachment>(edit.first))?;
+            let mut at = edit.first;
+            for &(count, follow) in edit.runs.iter().filter(|r| r.0 != 0) {
+                let vertex = spare.vertices.start + at;
+                extra.runs.push(Dispatch {
+                    bind: at,
+                    vertex: vertex - prefix,
+                    previous: vertex - history.previous_base,
+                    count,
+                    cloth: if follow == Follow::Cloth {
+                        at
+                    } else {
+                        u32::MAX
+                    },
+                    contact: 1,
+                });
+                extra.fresh += 1;
+                at += count;
+            }
+        }
+        // Points of the man himself, then points that earlier wounds added.
+        let mut moved = [(vec![], vec![]), (vec![], vec![])];
+        let mut tied = [(vec![], vec![]), (vec![], vec![])];
+        let still = Attachment {
+            corner: [self.cloth.len() as u16; 4],
+            uv: [0; 2],
+        };
+        let seat = |id: u32| -> Result<(usize, u32, u32)> {
+            if let Some(at) = id.checked_sub(spare.vertices.start) {
+                return Ok((1, at, at));
+            }
+            let id = id - prefix;
+            let part = self
+                .parts
+                .iter()
+                .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
+                .context("a moved point outside of every surface")?;
+            let at = id - part.vertex;
+            Ok((0, part.bind + at, part.cloth.saturating_add(at)))
+        };
+        for &(id, binding) in &edit.rebound {
+            let (whose, at, _) = seat(id)?;
+            moved[whose].0.push(binding);
+            moved[whose].1.push(bytes::<Binding>(at));
+        }
+        for &(id, tie) in &edit.retied {
+            let (whose, _, link) = seat(id)?;
+            tied[whose].0.push(tie.unwrap_or(still));
+            tied[whose].1.push(bytes::<Attachment>(link));
+        }
+        for (stiff, points) in &edit.stiff {
+            for (id, binding, tie) in points {
+                let (whose, at, link) = seat(*id)?;
+                let fixed = self.shape.stiffen(*stiff, binding, tie, self.cloth.state());
+                moved[whose].0.push(loosen(fixed));
+                moved[whose].1.push(bytes::<Binding>(at));
+                tied[whose].0.push(still);
+                tied[whose].1.push(bytes::<Attachment>(link));
+            }
+        }
+        for (whose, (binding, ties)) in [
+            (&self.binding, &self.mapping),
+            (&extra.binding, &extra.ties),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            stage.scatter(&moved[whose].0, &moved[whose].1, binding)?;
+            stage.scatter(&tied[whose].0, &tied[whose].1, ties)?;
+        }
+        Ok(())
+    }
+
+    /// Positions of brand-new surfaces first, so that their history exists
+    /// before the frame is drawn.
+    pub(super) fn settle(&mut self, q: &Queue, cmd: vk::CommandBuffer) {
+        if let Some(extra) = &mut self.extra
+            && extra.fresh != 0
+        {
+            extra.dispatch(cmd, &extra.runs[extra.runs.len() - extra.fresh..]);
+            extra.fresh = 0;
+            let access = vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE;
+            let compute = vk::PipelineStageFlags::COMPUTE_SHADER;
+            q.barrier(compute, compute, access, access);
+        }
+    }
+}
+
+/// The joint rows of the last frame, to find where a point was drawn.
+#[derive(Default)]
+pub(super) struct Shape {
+    pub rows: Vec<[[f32; 4]; 2]>,
+}
+
+/// Directions in which the width of an arm is known, and height of a ring.
+const WAYS: usize = 2 * AROUND;
+const RING: f32 = 0.008;
+
+/// The outline of an arm in the bind pose of its forearm, ring by ring.
+pub(crate) struct Girth {
+    low: f32,
+    rings: Vec<(Vec2, [f32; WAYS])>,
+}
+
+/// Place of a direction among `WAYS`.
+fn way(d: Vec2) -> f32 {
+    (d.y.atan2(d.x) / std::f32::consts::TAU).rem_euclid(1.) * WAYS as f32
+}
+
+impl Girth {
+    pub(crate) fn new(points: &[Vec3]) -> Option<Self> {
+        let low = points.iter().map(|p| p.z).reduce(f32::min)?;
+        let high = points.iter().map(|p| p.z).reduce(f32::max)?;
+        let ring = |p: &Vec3| ((p.z - low) / RING) as usize;
+        let mut boxes =
+            vec![[Vec2::INFINITY, Vec2::NEG_INFINITY]; ((high - low) / RING) as usize + 1];
+        for p in points {
+            let [a, b] = &mut boxes[ring(p)];
+            *a = a.min(p.truncate());
+            *b = b.max(p.truncate());
+        }
+        let blank = |[a, b]: &[Vec2; 2]| ((*a + *b) * 0.5, [0f32; WAYS]);
+        let mut rings: Vec<_> = boxes.iter().map(blank).collect();
+        for p in points {
+            let (middle, wide) = &mut rings[ring(p)];
+            let d = p.truncate() - *middle;
+            let k = way(d).round() as usize % WAYS;
+            wide[k] = wide[k].max(d.length());
+        }
+        // Where no point fell, the next one on either side counts.
+        for (_, wide) in &mut rings {
+            let known = *wide;
+            for (k, w) in wide.iter_mut().enumerate().filter(|w| *w.1 == 0.) {
+                let next = |step: usize| {
+                    let mut ways = (1..WAYS).map(|i| known[(k + i * step) % WAYS]);
+                    ways.find(|w| *w > 0.).unwrap_or(0.)
+                };
+                *w = next(1).max(next(WAYS - 1));
+            }
+        }
+        let full = |r: &&(Vec2, [f32; WAYS])| r.1[0] > 0.;
+        let mut last = *rings.iter().find(full)?;
+        for r in &mut rings {
+            if full(&&*r) {
+                last = *r;
+            }
+            *r = last;
+        }
+        Some(Self { low, rings })
+    }
+
+    /// Middle of the arm at a height, and its half width all around.
+    pub(crate) fn ring(&self, z: f32) -> (Vec2, [f32; WAYS]) {
+        let last = self.rings.len() - 1;
+        let at = ((z - self.low) / RING - 0.5).clamp(0., last as f32);
+        let t = at.fract();
+        let [a, b] = [at as usize, at as usize + 1].map(|i| &self.rings[i.min(last)]);
+        let wide = std::array::from_fn(|k| a.1[k] + (b.1[k] - a.1[k]) * t);
+        (a.0.lerp(b.0, t), wide)
+    }
+
+    /// How far a point stands off the skin, and its place among `WAYS`.
+    pub(crate) fn gap(&self, p: Vec3) -> (f32, f32) {
+        let (middle, wide) = self.ring(p.z);
+        let out = p.truncate() - middle;
+        let at = way(out);
+        let (k, t) = (at as usize % WAYS, at.fract());
+        let skin = wide[k] + (wide[(k + 1) % WAYS] - wide[k]) * t;
+        (out.length() - skin, at)
+    }
+}
+
+impl Arm {
+    /// Let a point of the sleeve go its share of the way that the cloth on its
+    /// side of the arm goes.
+    pub(crate) fn loosen(&self, girth: &Girth, b: Binding) -> Binding {
+        let (gap, at) = girth.gap(b.rest);
+        let fade = ((self.elbow - b.rest.z) / 0.06).clamp(0., 1.);
+        let share = ((gap - 0.0015) / self.loose).clamp(0., 1.) * fade;
+        let at = at / 2.;
+        let k = at as u8 % AROUND as u8;
+        let far = (share * at.fract() * 65535.) as u16;
+        let near = (share * 65535.) as u16 - far;
+        Binding {
+            joint: [
+                b.joint[0],
+                self.rows + k,
+                self.rows + (k + 1) % AROUND as u8,
+                0,
+            ],
+            weight: [u16::MAX - near - far, near],
+            ..b
+        }
+    }
+}
+
+impl Shape {
+    fn row(&self, row: u8) -> Option<Rigid> {
+        let alone = Weights {
+            joint: [row; 4],
+            weight: [u16::MAX, 0],
+        };
+        (usize::from(row) < self.rows.len()).then(|| alone.resolve(&self.rows))
+    }
+
+    /// The outline of an arm, as seen from its forearm.
+    fn girth(&self, arm: &Arm) -> Option<Girth> {
+        let place = self.row(arm.like)?;
+        let back = place.rotation.conjugate();
+        let seen =
+            |(p, w): &(Vec3, Weights)| back * (w.resolve(&self.rows).point(*p) - place.offset);
+        Girth::new(&arm.skin.iter().map(seen).collect::<Vec<_>>())
+    }
+
+    /// The same sum as articulate.comp.
+    fn place(&self, b: &Binding, tie: &Attachment, cloth: &[Correction]) -> (Vec3, Vec3) {
+        let fitted = b.joint[3] != 0;
+        let (mut p, mut n) = (Vec3::ZERO, b.normal);
+        if !fitted {
+            let w = Weights {
+                joint: b.joint,
+                weight: b.weight,
+            };
+            let skin = w.resolve(&self.rows);
+            (p, n) = (skin.point(b.rest), skin.rotation * n);
+        }
+        let [u, v] = tie.uv.map(|t| f32::from(t) / 65535.);
+        let mut turn = Vec4::ZERO;
+        for (k, w) in [(1. - u) * (1. - v), u * (1. - v), (1. - u) * v, u * v]
+            .into_iter()
+            .enumerate()
+        {
+            let Some(c) = cloth.get(usize::from(tie.corner[k])) else {
+                continue;
+            };
+            p += c.displacement.truncate() * w;
+            turn += c.rotation * if turn.dot(c.rotation) < 0. { -w } else { w };
+        }
+        let turn = Quat::from_vec4(turn.normalize_or(Vec4::W));
+        if fitted {
+            p += turn * b.rest;
+        }
+        (p, turn * n)
+    }
+
+    fn stiffen(
+        &self,
+        stiff: Stiff,
+        b: &Binding,
+        tie: &Attachment,
+        cloth: &[Correction],
+    ) -> Binding {
+        let Some(place) = self.row(stiff.like) else {
+            return *b;
+        };
+        let (p, n) = self.place(b, tie, cloth);
+        let back = place.rotation.conjugate();
+        Binding {
+            rest: back * (p - place.offset),
+            normal: back * n,
+            joint: [stiff.row, stiff.row, stiff.row, 0],
+            weight: [u16::MAX, 0],
+        }
+    }
+}
+
+impl Binding {
+    /// A point that follows up to three joints.
+    pub(crate) fn skin(rest: Vec3, normal: Vec3, w: Weights) -> Self {
+        Self {
+            rest,
+            normal,
+            joint: w.joint,
+            weight: w.weight,
+        }
+    }
+
+    /// Where it is when every row it follows has only shifted.
+    #[cfg(test)]
+    pub(crate) fn drawn(&self, shift: impl Fn(u8) -> Vec3) -> Vec3 {
+        let [a, b] = self.weight;
+        let share = [a, b, u16::MAX - a - b].map(|w| f32::from(w) / 65535.);
+        let rows = self.joint.into_iter().zip(share);
+        rows.fold(self.rest, |p, (row, w)| p + shift(row) * w)
+    }
+
+    /// A point that follows its own cell of sewn cloth. `bind` is where it
+    /// was before anything moved and only serves the marks on the surface.
+    pub(crate) fn cell(offset: Vec3, normal: Vec3, bind: Vec3) -> Self {
+        Self {
+            rest: offset,
+            normal,
+            joint: [0, 0, 0, 1],
+            weight: super::rest_word(bind),
+        }
+    }
+}
+
+impl Default for Binding {
+    fn default() -> Self {
+        Self::zeroed()
+    }
+}

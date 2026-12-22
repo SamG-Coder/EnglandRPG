@@ -2,21 +2,27 @@
 //! Keep bind data resident. Only one small joint palette crosses the bus.
 use super::{Staging, deform::History, kernel::Kernel};
 use crate::{
-    gpu::{Buffer, Gpu, Usage},
+    gpu::{Buffer, Gpu, Queue, Usage},
     people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
     scene::Scene,
 };
 use anyhow::Result;
+mod opened;
 #[cfg(test)]
 mod tests;
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
+pub(crate) use opened::{AROUND, Arm, EXTRA, Edit, Follow, Girth, Opened, Stiff};
 use std::rc::Rc;
 
+fn shader() -> &'static [u8] {
+    include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
+}
+
 #[repr(C)]
-#[derive(Clone, Copy, Zeroable, Pod)]
-struct Binding {
+#[derive(Clone, Copy, Debug, Zeroable, Pod)]
+pub(crate) struct Binding {
     rest: Vec3,
     joint: [u8; 4],
     normal: Vec3,
@@ -36,14 +42,16 @@ struct Dispatch {
 
 pub(super) struct Skinner {
     kernel: Kernel<Dispatch>,
-    _binding: Buffer,
+    binding: Buffer,
     palette: Buffer,
-    _mapping: Buffer,
+    mapping: Buffer,
     motion: Buffer,
     cloth: cloth::Simulation,
     parts: Vec<Dispatch>,
     time: Option<f32>,
     stale: bool,
+    extra: Option<opened::Extra>,
+    shape: opened::Shape,
 }
 
 /// 10 bits per axis, in the same volume as articulate.comp. Fits
@@ -127,14 +135,16 @@ impl Skinner {
             attachments.push(cloth::Attachment::zeroed());
         }
         let mapping = stage.upload(&attachments, Usage::empty())?;
-        let bytes = cloth.len().max(1) * size_of::<cloth::Correction>();
+        // One spare record holds still, for cloth that has come away.
+        let bytes = (cloth.len() + 1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
+        motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
         let binding = stage.upload(&data, Usage::empty())?;
-        let palette = Buffer::new(g, (32 * JOINTS) as u64, Usage::STORAGE_BUFFER, true)?;
-        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"));
+        let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
+        let palette = Buffer::new(g, (32 * joints) as u64, Usage::STORAGE_BUFFER, true)?;
         let kernel = Kernel::new(
             g,
-            shader,
+            shader(),
             &[
                 &binding,
                 &palette,
@@ -146,14 +156,16 @@ impl Skinner {
         )?;
         Ok(Self {
             kernel,
-            _binding: binding,
-            _mapping: mapping,
+            binding,
+            mapping,
             motion,
             cloth,
             palette,
             parts,
             time: None,
             stale: false,
+            extra: None,
+            shape: Default::default(),
         })
     }
 
@@ -163,17 +175,32 @@ impl Skinner {
 
     pub fn advance(
         &mut self,
+        q: &Queue,
         cmd: vk::CommandBuffer,
         frame: &Frame,
         weather: crate::weather::Sample,
+        opened: Option<&[(u8, Rigid)]>,
     ) -> Result<bool> {
         let changed = self.time != Some(frame.time);
-        self.palette.write_prefix(&frame.joints.map(Rigid::dual))?;
+        let rows = &mut self.shape.rows;
+        rows.clear();
+        rows.extend(frame.joints.iter().map(|j| j.dual()));
+        if let Some(opened) = opened {
+            rows.resize(JOINTS + EXTRA, Rigid::ID.dual());
+            for (row, joint) in opened {
+                rows[usize::from(*row)] = joint.dual();
+            }
+        }
+        self.palette.write_prefix(rows)?;
         if self.cloth.len() != 0 {
             self.motion.write_prefix(self.cloth.pose(frame, weather))?;
         }
+        self.settle(q, cmd);
         for part in &self.parts {
             self.kernel.dispatch(cmd, part, part.count.div_ceil(128));
+        }
+        if let Some(extra) = &self.extra {
+            extra.dispatch(cmd, &extra.runs);
         }
         self.time = Some(frame.time);
         // One more pass when the clock stops. The preceding position is

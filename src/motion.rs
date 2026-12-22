@@ -55,6 +55,8 @@ pub struct Part {
     /// World placement of the local wind frame. The immutable room and
     /// original stand-alone material studies use identity throughout.
     pub placement: Mat4,
+    /// Room for an opened body (scene/spare.rs). Empty until it is needed.
+    pub spare: bool,
 }
 
 impl Part {
@@ -69,6 +71,7 @@ impl Part {
             layer: None,
             motion: None,
             placement: Mat4::IDENTITY,
+            spare: false,
         }
     }
 }
@@ -183,6 +186,8 @@ impl Time {
 #[derive(Clone, Debug)]
 pub struct Pose {
     pub marks: Option<Box<crate::combat::Marks>>,
+    /// Bodies that a blade has opened. None outside the sword fight.
+    pub(crate) flesh: Option<crate::accel::Opened>,
     pub actors: Vec<crate::people::Frame>,
     pub camera: Camera,
     pub light: [Vec4; 4],
@@ -345,6 +350,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             .collect();
         Ok(Pose {
             marks: None,
+            flesh: None,
             actors,
             camera,
             light,
