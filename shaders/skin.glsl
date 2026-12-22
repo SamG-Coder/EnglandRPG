@@ -5,7 +5,12 @@
 void diffuseSkin(uint i,inout vec3 direct,inout vec3 bounce) {
     vec4 g=guide[i];
     float pitch=g.w*2.*length(frame.right.xyz)/float(frame.film.x);
-    if(pitch>=.0024)return;
+    // Pore walls shade sharply in blue light and almost not at all in red.
+    vec3 wall=mix(vec3(1.),vec3(skinDetail(i).relief),vec3(.20,.42,.58));
+    if(pitch>=.0024) {
+        direct*=wall;
+        return;
+    }
     uint tag=hitInfo[i].z;
     ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
     vec3 center=worldRay(vec2(pixel))*g.w;
@@ -38,7 +43,7 @@ void diffuseSkin(uint i,inout vec3 direct,inout vec3 bounce) {
             count+=w;
         }
     }
-    vec3 amount=(1.-smoothstep(.0007,.0024,pitch))*vec3(.89,.77,.69);
-    direct=mix(direct,pigment*sumDirect/count,amount);
+    vec3 amount=(1.-smoothstep(.0007,.0024,pitch))*vec3(.80,.52,.36);
+    direct=mix(direct,pigment*sumDirect/count,amount)*wall;
     bounce=mix(bounce,pigment*sumBounce/count,amount);
 }

@@ -18,11 +18,13 @@ uvec4 rays;
 #define SHARED_SRGB
 #include "visibility.glsl"
 #include "material.glsl"
+#include "skin_guide.glsl"
 #include "skin_light.glsl"
 #include "sheet.glsl"
 #define TRACE_LAYERS
 #include "layers.glsl"
 uint layerRecordNow;
+uint skinWord;
 uvec2 samplePixel;
 
 // Issue the three indexed reads together for a resident triangle. Each
@@ -268,6 +270,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
     float etaCompensation=1.;
     bool deltaEvent=false;
     bool pure=hasGlass,reflected=false;
+    // eye.glsl connects what lies behind a cornea with the sun and the lamps.
+    bool cornea=false,solved=false;
     bool treePath=false;
     bool outdoors=frame.daylight.w>0.;
     bool sampledUnderwaterSun=false;
@@ -291,6 +295,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 // Exclude exact glass connections per branch. A single
                 // reflected path must not erase its transmitted siblings.
                 bool resolved=splitWater?level==1u:liveCamera && pure && level>0 && level<=8;
+                if(solved && deltaEvent)sky-=beam;
                 if(!resolved)highlight.rgb+=share*sky;
             }
             if(level==0){
@@ -346,6 +351,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,ng,d,
                     roughness,glass?1.:s.spec,flags);
+            if(s.film.w>0.)skinWord=skinGuide(s,-d,o+h.t*d);
         }
         if(a.tint.w>.5){
             bool fill=dualLights && a.tint.w>1.5;
@@ -360,7 +366,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 // The glass preview integrates these delta connections
                 // separately. Leave the raw Monte Carlo estimate untouched.
                 L+=e;
-                if(splitWater || !liveCamera || !pure || level==0 || level>8)
+                bool resolved=pure || (solved && deltaEvent);
+                if(splitWater || !liveCamera || !resolved || level==0 || level>8)
                     highlight.rgb+=share*e;
                 if(level==1 && !fill)visible+=luma((1.-share)*e);
             }
@@ -381,7 +388,10 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         if(glass) {
             if(liveCamera && level==0u && layered())
                 branches=max(1u,control(dominantLayer(layerRecordNow))>>24u);
-            if(level==0)share=vec3(1.);
+            if(level==0) {
+                share=vec3(1.);
+                cornea=liveCamera && materialLayer(objects[h.objectID].flags)==EYES_LAYER;
+            }
             float fromIOR=nesting>0?loadVertex(media[nesting-1]).tex.w:(inside?a.tex.w:exteriorIOR(a));
             float toIOR=entering?a.tex.w:(nesting>1?loadVertex(media[nesting-2]).tex.w:exteriorIOR(a));
             float eta=fromIOR/toIOR;
@@ -431,6 +441,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             continue;
         }
         if(level==2u)sampledUnderwaterSun=false;
+        solved=cornea && pure && !reflected;
         deltaEvent=false;
         pure=false;
         vec3 wo=-d;
@@ -654,6 +665,7 @@ void main(){
     if(liveCamera)reflection[i]=uvec4(0);
     branches=1u;
     layerRecordNow=SKY_LAYER;
+    skinWord=0u;
     vec4 components=vec4(0.);
     float totalDirect=0.;
     for(uint s=0;s<(liveCamera?1u:frame.film.w)*branches;s++){
@@ -686,6 +698,7 @@ void main(){
         // spatial denoiser. Its reflected light still follows normal paths.
         signalNow[i]=vec4(max(vec3(0.),sum.rgb),totalDirect/float(branches));
         glossy[i]=components/float(branches);
+        if(skinPrimary(hitInfo[i].z))glossy[i].w=uintBitsToFloat(skinWord);
     }
     if(frame.film.z>0u){
         sum+=mean[i]*frame.film.z;

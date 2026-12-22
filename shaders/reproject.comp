@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "reconstruction.glsl"
+#include "skin_guide.glsl"
 #include "fire_grid.glsl"
 
 vec4 measured(vec3 rgb) {
@@ -159,6 +160,7 @@ void separate(uint i,out vec4 indirect,out vec4 spec,out vec2 direct) {
     bool wood=(tag&LEAF)==0u && objects[objectNumber(tag)-1u].flags.x!=0u;
     float facing=wood?barkFacing(guide[i].xyz):1.;
     indirect=measured(max(vec3(0.),raw.rgb-spec.rgb-x*b)/(demod(i)*facing));
+    if(skinPrimary(tag))spec=measured(skinResidual(i,x,spec.rgb));
 }
 
 // Allow for a return supported by source power alone when neighbours
@@ -269,6 +271,8 @@ void main() {
             // green spot. A directly reflected sun is several orders of
             // magnitude brighter. Leave that family and the raw film alone.
             float cap=frame.daylight.w*.12+3.5*max(other,luma(a.specular.rgb));
+            // An iris sees little but a gap of sky, and few rays find it.
+            if(irisBand(i))cap=max(cap,6.*frame.daylight.w);
             if(y<120.*frame.daylight.w)bound=min(bound,cap);
             taper=1.;
         }

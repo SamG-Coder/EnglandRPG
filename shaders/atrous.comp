@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "reconstruction.glsl"
+#include "skin_guide.glsl"
 layout(constant_id=0) const uint waveletLevel=0u;
 
 // Estimate the incident light of a rough trunk on a small depth-checked
@@ -88,7 +89,7 @@ void storeSignal(uint i, Signal s, float age){
                     uvec4 optical=reflection[i];
                     vec3 base=optical.w==0u?vec3(1.):unpackUnorm4x8(optical.w).rgb;
                     result+=s.specular.rgb*base+uintBitsToFloat(optical.xyz);
-                } else result+=s.specular.rgb;
+                } else result+=skinSheen(i,s.direct.x,s.specular.rgb);
             }
         }
         uint tag=hitInfo[i].z;
@@ -219,6 +220,10 @@ void main() {
     float foreshorten=max(.14,abs(incidence));
     float rim=glass?1.-smoothstep(.22,.44,foreshorten):0.;
     normalPower=mix(normalPower,32.,rim);
+    // The light on an iris is even and comes in few bright rays. A test of
+    // brightness would keep those rays apart and lose what they carry.
+    bool iris=irisBand(i);
+    if(iris)normalPower=8.;
     vec2 centerY=vec2(luma(center.diffuse.xyz),luma(center.specular.xyz));
     vec2 centerV=vec2(center.diffuse.w,center.specular.w);
     vec2 tolerance=.018*centerY+vec2(.002,.0008);
@@ -319,6 +324,7 @@ void main() {
             exponent.y*=.12*(1.-rim);
             dw.y=mix(dw.y,dw.y-.75*depth,rim);
         }
+        if(iris)exponent.y=0.;
         vec2 other=unpackHalf2x16(hitInfo[j].w);
         dw.y+=12.*abs(material.x-other.x)+18.*abs(material.y-other.y);
         if(leaf)dw+=10.*distance(albedo[i].xyz,albedo[j].xyz);
@@ -360,7 +366,7 @@ void main() {
         direct+=sampleJ.direct*vec2(ax,ax*ax);
         // Keep the short waves on the reach. The final 4 px taps are
         // mostly background, even when the water itself is contiguous.
-        if(glass && waveletLevel>0u)
+        if(glass && !iris && waveletLevel>0u)
             a.y*=frame.daylight.w>0.?(waveletLevel==1u?.12:.03):.14;
         if(!glass && waveletLevel>0u && center.direct.x>.01) {
             float scale=1.-dense*(waveletLevel==1u?.64:.99);
