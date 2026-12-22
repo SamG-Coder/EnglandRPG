@@ -39,8 +39,10 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: None,
+            gate: None,
             view: self.control,
             lens: self.control,
+            weather: Default::default(),
         };
         (&mut self.living, around)
     }
