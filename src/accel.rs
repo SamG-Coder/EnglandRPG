@@ -25,7 +25,7 @@ use ash::vk::{
 };
 use bytemuck::{Pod, Zeroable};
 use deform::{Deformer, Sway};
-use glam::{Mat3, Mat4, Vec4};
+use glam::{Mat3, Mat4, Vec3, Vec4};
 use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use std::rc::Rc;
@@ -246,6 +246,46 @@ struct Instance {
 }
 const _: () = assert!(size_of::<Instance>() == size_of::<vk::AccelerationStructureInstanceKHR>());
 
+impl Instance {
+    fn place(&self) -> Vec3 {
+        Vec3::from(self.rows.map(|row| row[3]))
+    }
+}
+
+/// Where the parts stood when the scene structure was built. A refit keeps
+/// its tree. Once an actor has walked away, the boxes reach from the old
+/// place to the new one, and every ray between the two tests them for
+/// nothing. A fresh build takes four times as long as a refit, so it has to
+/// last for a while.
+struct Anchor {
+    places: Vec<Vec3>,
+    age: u32,
+}
+
+impl Anchor {
+    const REACH: f32 = 1.;
+    const REST: u32 = 32;
+
+    fn new(parts: &[Instance]) -> Self {
+        Self {
+            places: parts.iter().map(Instance::place).collect(),
+            age: Self::REST,
+        }
+    }
+
+    /// Whether to build afresh around these parts instead of a refit.
+    fn left_behind(&mut self, parts: &[Instance]) -> bool {
+        self.age = self.age.saturating_add(1);
+        let far = |(old, part): (&Vec3, &Instance)| old.distance(part.place()) > Self::REACH;
+        let build = self.age > Self::REST && self.places.iter().zip(parts).any(far);
+        if build {
+            *self = Self::new(parts);
+            self.age = 0;
+        }
+        build
+    }
+}
+
 fn rows(m: Mat4) -> [[f32; 4]; 3] {
     [
         m.row(0).to_array(),
@@ -307,6 +347,7 @@ pub struct World {
     pub meadow: Buffer,
     stems: Vec<meadow::Stem>,
     poses: Vec<Instance>,
+    anchor: Anchor,
     kinds: Vec<Kind>,
     deform: Option<Deformer>,
     skin: Vec<articulate::Skinner>,
@@ -660,6 +701,7 @@ impl World {
             bottom,
             scratch,
             instances,
+            anchor: Anchor::new(&poses[..kinds.len()]),
             poses,
             meadow,
             stems,
@@ -894,7 +936,13 @@ impl World {
             q.probe("body structures");
         }
         if rest.top {
-            Self::record_top(q, q.cmd, &self.top, &self.scratch, rest.mode);
+            let parts = &self.poses[..self.kinds.len()];
+            let mode = if self.anchor.left_behind(parts) {
+                Mode::BUILD
+            } else {
+                rest.mode
+            };
+            Self::record_top(q, q.cmd, &self.top, &self.scratch, mode);
             self.updates[1] += 1;
             q.probe("scene structure");
         }
@@ -926,7 +974,25 @@ impl Update {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec3;
+
+    #[test]
+    fn the_scene_tree_follows_what_walks_away() {
+        let stand = |x: f32| Instance {
+            rows: rows(Mat4::from_translation(Vec3::X * x)),
+            ..Instance::zeroed()
+        };
+        let mut anchor = Anchor::new(&[stand(0.), stand(5.)]);
+        assert!(!anchor.left_behind(&[stand(0.9), stand(5.)]));
+        // The first one placed far from its storage counts at once.
+        assert!(anchor.left_behind(&[stand(0.), stand(9.)]));
+        let mut builds = 0;
+        for step in 0..600 {
+            // A run at 4 m/s, drawn sixty times a second.
+            let x = 9. + 4. * step as f32 / 60.;
+            builds += u32::from(anchor.left_behind(&[stand(0.), stand(x)]));
+        }
+        assert_eq!(builds, 600 / 33);
+    }
 
     #[test]
     fn instance_layout_and_rigidity() {
