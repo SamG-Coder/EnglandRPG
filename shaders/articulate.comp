@@ -2,11 +2,10 @@
 // Rigid bone transforms encoded as unit dual quaternions. The eyes and
 // scalp are attached instances, independent of the deforming vertex span.
 layout(local_size_x=128) in;
+#include "joints.glsl"
 struct Bind { vec3 rest; uint joint; vec3 normal; uint weight; };
-struct Bone { vec4 q; vec4 d; };
 struct Vertex { vec4 p; vec4 n; vec4 color; vec4 tex; };
 layout(std430,binding=0) readonly buffer Source { Bind source[]; };
-layout(std430,binding=1) readonly buffer Palette { Bone joints[]; };
 layout(std430,binding=2) writeonly buffer Mesh { Vertex vertices[]; };
 // Last frame's positions lie in another run and wait there for its successor.
 layout(std430,binding=3) writeonly buffer Positions { vec4 positions[]; };
@@ -25,31 +24,6 @@ layout(push_constant) uniform Dispatch {
     uint cloth;
     uint contact;
 } part;
-
-vec3 rotate(vec4 q,vec3 v){
-    return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);
-}
-
-void skin(Bind v,out vec3 p,out vec3 n){
-    vec2 ab=unpackUnorm2x16(v.weight);
-    vec3 w=vec3(ab,max(0.,1.-ab.x-ab.y));
-    Bone a=joints[v.joint&255u];
-    vec4 q=a.q*w.x;
-    vec4 d=a.d*w.x;
-    for(uint k=1u;k<3u;++k){
-        if(w[k]==0.)continue;
-        Bone b=joints[(v.joint>>(k*8u))&255u];
-        float t=dot(a.q,b.q)<0.?-w[k]:w[k];
-        q+=b.q*t;
-        d+=b.d*t;
-    }
-    float r=inversesqrt(dot(q,q));
-    q*=r;
-    d*=r;
-    vec3 translation=2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
-    p=rotate(q,v.rest)+translation;
-    n=rotate(q,v.normal);
-}
 
 void main(){
     uint i=gl_GlobalInvocationID.x;
@@ -74,7 +48,12 @@ void main(){
     }
     vec3 p=vec3(0.);
     vec3 n=v.normal;
-    if(!fitted)skin(v,p,n);
+    if(!fitted){
+        vec4 q;
+        blend(v.joint,v.weight,q,p);
+        p+=rotate(q,v.rest);
+        n=rotate(q,v.normal);
+    }
     if(part.cloth!=0xffffffffu){
         Link seam=ties[part.cloth+i];
         uvec4 id=uvec4(seam.ab&65535u,seam.ab>>16u,seam.cd&65535u,seam.cd>>16u);

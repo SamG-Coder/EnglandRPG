@@ -130,6 +130,7 @@ struct Frame {
     sight: [Vec4; 2],
     carried: UVec4,
     torches: [fire::Torch; fire::CARRIED],
+    hair: crate::accel::Threads,
 }
 
 #[repr(C)]
@@ -244,6 +245,8 @@ pub struct Settings {
     pub regroup: bool,
     /// Let fixed outdoor meshes share a ray structure.
     pub join: bool,
+    /// Hair as round threads, where the card knows them.
+    pub threads: bool,
     pub micromap: Option<u32>,
     pub uniform: bool,
     pub nee: u32,
@@ -326,6 +329,7 @@ impl Programs {
         has_glass: bool,
         scene: &Scene,
         map_bias: u32,
+        threads: bool,
     ) -> Result<Self> {
         let has_fill = scene.fill.is_some();
         let field_edges = scene.site.is_some();
@@ -444,7 +448,8 @@ impl Programs {
                 };
                 let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
-                let constants = [profile, map_bias, duel, across, down];
+                let threads = u32::from(threads);
+                let constants = [profile, map_bias, duel, across, down, threads];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup
@@ -764,7 +769,8 @@ impl Renderer {
         let has_glass = s.vertices.iter().any(|v| v.uv.z == -2. || v.uv.w > 1.);
         let field_edges = s.site.is_some();
         crate::load_mark("geometry flags");
-        let cache = Cache::new(g, &mut q, s, settings.mesh_cache_mib)?;
+        let threads = settings.threads && g.swept && s.hair.is_some();
+        let cache = Cache::new(g, &mut q, s, threads, settings.mesh_cache_mib)?;
         let stream_prefix = cache.as_ref().map_or(0, Cache::prefix);
         let ground = terrain::Plan::new(g, s, settings.temporal)?;
         let mut world = World::upload(
@@ -781,10 +787,11 @@ impl Renderer {
                 filtered_maps: settings.temporal,
                 map_bias: ground.map_bias(),
                 join: settings.join,
+                threads,
             },
         )?;
         crate::load_mark("world uploaded");
-        let programs = Programs::new(g, settings, has_glass, s, world.map_bias)?;
+        let programs = Programs::new(g, settings, has_glass, s, world.map_bias, threads)?;
         let dlss = crate::dlss::Dlss::create(
             g,
             &mut q,
@@ -1196,6 +1203,7 @@ impl Renderer {
                 u32::from(self.count_probes),
             ),
             page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
+            hair: self.world.threads(),
             reconstruction: UVec4::new(
                 room_count as u32,
                 u32::from(s.dlss.denoises()),

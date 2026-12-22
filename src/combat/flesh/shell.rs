@@ -917,7 +917,7 @@ impl Fur {
                     |&m: &usize| n - m < 64 && id(n).checked_sub(id(m)) == Some((n - m) as u32);
                 let from = last.filter(near).map_or(first, |m| m + 1);
                 let these = (from..=n).map(|k| (id(k), bindings[k].1));
-                edit.rebound.extend(these);
+                edit.hair.extend(these);
                 last = Some(n);
             }
             at = to;

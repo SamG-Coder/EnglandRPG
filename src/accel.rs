@@ -4,6 +4,7 @@
 mod articulate;
 mod deform;
 mod dress;
+mod hair;
 #[cfg(test)]
 mod item_cost;
 mod kernel;
@@ -17,9 +18,9 @@ mod tray;
 
 use crate::{
     clock,
-    gpu::{Buffer, Gpu, Queue, Usage},
+    gpu::{Buffer, Gpu, Queue, Usage, swept},
     motion::{Kind, Part},
-    scene::{Scene, Vertex},
+    scene::{Scene, Vertex, hair::Tail},
 };
 use anyhow::{Context, Result, ensure};
 pub(crate) use articulate::{
@@ -33,6 +34,8 @@ use ash::vk::{
 use bytemuck::{Pod, Zeroable};
 use deform::{Deformer, Sway};
 use glam::{Mat3, Mat4, Vec3, Vec4};
+use hair::Hair;
+pub(crate) use hair::Threads;
 use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use std::rc::Rc;
@@ -96,6 +99,8 @@ impl<'a> Staging<'a> {
 struct Geometry {
     raw: vk::AccelerationStructureGeometryKHR<'static>,
     mask: Option<opacity::Map>,
+    /// Hair in place of triangles.
+    threads: Option<swept::Chains>,
     count: u32,
 }
 impl Geometry {
@@ -103,6 +108,9 @@ impl Geometry {
         &'a self,
         chain: &'a mut vk::AccelerationStructureTrianglesOpacityMicromapEXT<'a>,
     ) -> vk::AccelerationStructureGeometryKHR<'a> {
+        if let Some(threads) = &self.threads {
+            return threads.geometry();
+        }
         let mut geometry: vk::AccelerationStructureGeometryKHR<'a> = self.raw;
         if let Some(m) = &self.mask {
             debug_assert_eq!(geometry.geometry_type, vk::GeometryTypeKHR::TRIANGLES);
@@ -131,12 +139,14 @@ fn attached<T>(
 /// Soil, litter, verges and grazing lie in the same places. In structures of
 /// their own a ray has to enter each of them in turn. Fixed outdoor meshes
 /// that follow each other in the scene therefore share one structure, which
-/// sorts all their triangles together. Planted meshes stay on their own.
-fn joinable(s: &Scene) -> Vec<bool> {
+/// sorts all their triangles together. Planted meshes and threads stay on
+/// their own.
+fn joinable(s: &Scene, threads: Option<&Tail>) -> Vec<bool> {
     let Some(site) = &s.site else {
         return vec![false; s.parts.len()];
     };
-    let mut fixed: Vec<_> = s.parts.iter().map(|p| p.kind == Kind::Static).collect();
+    let fixed = |p: &Part| p.kind == Kind::Static && !threads.is_some_and(|t| t.has(p));
+    let mut fixed: Vec<_> = s.parts.iter().map(fixed).collect();
     for planted in &site.instances {
         fixed[planted.prototype] = false;
     }
@@ -183,6 +193,10 @@ impl Structure {
         };
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
+        }
+        // Threads take less room for it, and rays meet them all the same.
+        if geometry.iter().any(|g| g.threads.is_some()) {
+            flags |= Flags::LOW_MEMORY;
         }
         Self::with(g, level, geometry, flags, scratch_cursor)
     }
@@ -417,6 +431,8 @@ pub struct UploadOptions {
     pub map_bias: u32,
     /// Let fixed outdoor meshes share a structure.
     pub join: bool,
+    /// Hair as round threads. The card has to know them.
+    pub threads: bool,
 }
 
 pub struct World {
@@ -439,6 +455,8 @@ pub struct World {
     /// Moving parts of an actor that have to wait for the clothing.
     worn: Vec<bool>,
     history: Option<deform::History>,
+    /// All hair, if the card has it as round threads.
+    hair: Option<Hair>,
     // Wind BLASes keep device addresses into this rebased index array.
     wind_indices: Option<Buffer>,
     layout: opened::Layout,
@@ -543,6 +561,13 @@ impl World {
             .map_or(&self.vertices, |d| &d.positions)
     }
 
+    /// What the shaders need to find round threads in this frame. Read it
+    /// after `turn_over` as well.
+    pub fn threads(&self) -> Threads {
+        let hair = self.hair.as_ref();
+        hair.map_or(Threads::zeroed(), |h| h.threads(self.turn()))
+    }
+
     /// Before each frame. What stands in the scene becomes its past, if any
     /// of it is about to move or to come to rest. Trees that set out early
     /// have seen to that already.
@@ -563,6 +588,13 @@ impl World {
         if let Some(d) = &mut self.deform {
             d.turn_over();
         }
+        if let Some(hair) = &self.hair {
+            let points = hair.points(self.turn());
+            let shapes = self.bottom.iter_mut().flatten();
+            for threads in shapes.flat_map(|b| b.geometry.iter_mut().flat_map(|g| &mut g.threads)) {
+                threads.follow(points);
+            }
+        }
     }
 
     fn turn(&self) -> usize {
@@ -573,7 +605,10 @@ impl World {
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging::over_tray(g, q)?;
-        let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix)?;
+        let threads = s.hair.as_ref().filter(|_| options.threads);
+        let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix, threads)?;
+        let hair = threads.map(|tail| Hair::upload(&mut stage, s, tail));
+        let hair = hair.transpose()?;
         let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
         let map_bias = options.map_bias;
@@ -612,25 +647,25 @@ impl World {
             if stems.is_empty() { &empty } else { &stems[..] },
             Usage::empty(),
         )?;
+        let prefix = options.stream_prefix;
         let (deform, history) =
-            Deformer::upload(g, &mut stage, s, &mesh.vertices, options.stream_prefix)?;
+            Deformer::upload(g, &mut stage, s, &mesh.vertices, prefix, threads)?;
         let skin = s
             .actors
             .iter()
             .map(|a| {
-                articulate::Skinner::upload(
-                    g,
-                    &mut stage,
-                    s,
-                    a,
-                    &mesh.vertices,
-                    history.as_ref().unwrap(),
-                    options.stream_prefix,
-                )
+                let places = articulate::Places {
+                    vertices: &mesh.vertices,
+                    history: history.as_ref().unwrap(),
+                    prefix,
+                    hair: hair.as_ref(),
+                };
+                articulate::Skinner::upload(g, &mut stage, s, a, places)
             })
             .collect::<Result<Vec<_>>>()?;
         let owners = s.parts.iter().map(|p| p.actor).collect();
-        let mut bare: Vec<_> = s.actors.iter().map(articulate::bare).collect();
+        let bare = s.actors.iter().map(|a| articulate::bare(a.pieces.iter()));
+        let mut bare: Vec<_> = bare.collect();
         let skinned = |p: &Part| p.kind == Kind::Skinned;
         let worn = s.parts.iter().map(|p| {
             let worn = skinned(p) && bare[p.actor] == 0;
@@ -674,7 +709,7 @@ impl World {
             s.parts[ordinary..].iter().all(|p| p.spare),
             "spare parts belong at the end"
         );
-        for group in joinable(s)[..ordinary].chunk_by(|a, b| options.join && *a && *b) {
+        for group in joinable(s, threads)[..ordinary].chunk_by(|a, b| options.join && *a && *b) {
             let first = poses.len();
             let moves = s.parts[first].kind.deforms();
             let mut shape = Vec::with_capacity(group.len());
@@ -685,10 +720,14 @@ impl World {
                     "invalid bind placement for {}",
                     part.name
                 );
-                shape.push(Geometry {
-                    raw: bottom_geometry(&mesh, s, index),
-                    mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
-                    count: part.count,
+                shape.push(match &hair {
+                    Some(hair) if threads.is_some_and(|t| t.has(part)) => hair.geometry(part),
+                    _ => Geometry {
+                        raw: bottom_geometry(&mesh, s, index),
+                        mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
+                        threads: None,
+                        count: part.count,
+                    },
                 });
                 // Outdoor metadata retains a reference area and orientation.
                 // Its two triangles must not occlude the directional sky.
@@ -795,6 +834,7 @@ impl World {
             vec![Geometry {
                 raw: geo,
                 mask: None,
+                threads: None,
                 count: poses.len() as u32,
             }],
             true,
@@ -838,6 +878,7 @@ impl World {
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
             "previous_base":history.as_ref().map_or(0, |d| d.base),
             "position_bytes":history.as_ref().map_or(0, |d| d.positions.size),
+            "thread_bytes":hair.as_ref().map_or(0, Hair::bytes),
             "triangles":s.indices.len()/3,"vertices":s.vertices.len()
         });
         Ok(Self {
@@ -856,6 +897,7 @@ impl World {
             wear: s.parts.iter().map(|p| p.wear).collect(),
             worn,
             history,
+            hair,
             wind_indices: mesh.wind_indices,
             layout: opened::Layout {
                 starts: mesh.first,

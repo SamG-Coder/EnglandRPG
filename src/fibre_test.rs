@@ -5,19 +5,28 @@
 //!
 //! The film shows one long facet with the layout of a tube, so the direction
 //! of the shaft and its radius come from the same three corners as in a groom.
+//! Then it shows a whole tube as the round thread that a card makes of it.
 use crate::{
     gpu::{self, Gpu},
     motion::{Kind, Part, Track},
     nvidia::layers::Layer,
     renderer::{Curve, Renderer, Settings},
-    scene::{Camera, Scene, Vertex},
+    scene::{
+        Camera, Scene, Vertex,
+        hair::{RING, gather, groom},
+    },
 };
 use anyhow::Result;
 use glam::{DVec3, Vec3, Vec4};
-use std::f64::consts::PI;
+use std::{f64::consts::PI, rc::Rc};
 
 const SIDE: u32 = 32;
 const P: Vec3 = Vec3::Z;
+/// How far the corners of the whole tube lie from its axis, and the thread
+/// that is as wide. A path begins behind the shaft it crosses, so the shaft
+/// has to be thin against its distance from the lamp.
+const TUBE: f32 = 0.024;
+const THREAD: f32 = 0.827 * TUBE;
 
 struct Fibre {
     axis: DVec3,
@@ -123,20 +132,41 @@ fn a_strand_returns_no_more_light_than_it_receives() {
 
 /// One long facet of a tube in the plane at one metre. Its first and last
 /// corners run along the shaft. The narrow edge gives the radius.
-fn strand(axis: Vec3, pigment: Vec3, roughness: f32, spec: f32, side: f32) -> Result<Scene> {
+fn facet(axis: Vec3) -> Vec<Vec3> {
     let across = axis.cross(Vec3::Z);
     let first = P - axis - 0.025 * across;
-    let corners = [first, first + 0.1 * across, first + 2. * axis];
+    vec![first, first + 0.1 * across, first + 2. * axis]
+}
+
+/// Two rings of a tube. The thread through them touches the same plane.
+fn tube(axis: Vec3) -> Vec<Vec3> {
+    let across = axis.cross(Vec3::Z);
+    let corner = |k: usize| {
+        let (up, out) = (std::f32::consts::TAU / 3. * k as f32).sin_cos();
+        let end = if k < RING { -axis } else { axis };
+        P - THREAD * Vec3::Z + end + TUBE * (out * across + up * Vec3::Z)
+    };
+    (0..2 * RING).map(corner).collect()
+}
+
+fn strand(
+    corners: Vec<Vec3>,
+    pigment: Vec3,
+    roughness: f32,
+    spec: f32,
+    side: f32,
+) -> Result<Scene> {
+    let count = corners.len() as u32;
     let mut vertices: Vec<_> = corners
         .into_iter()
         .map(|p| Vertex {
             position: p.extend(roughness),
             color: pigment.extend(0.),
             normal: Vec3::Z.extend(spec),
-            uv: Vec4::new(p.x, p.y, -1., 0.),
+            uv: Vec4::new(0., 0., -1., 0.),
         })
         .collect();
-    let camera = viewpoint(0.5, 1.)?;
+    let camera = viewpoint(0.5, 0.25)?;
     let (centre, u, v) = panel(side);
     let light = [centre, u, v, Vec3::ONE].map(|x| x.extend(0.));
     for p in [
@@ -152,9 +182,16 @@ fn strand(axis: Vec3, pigment: Vec3, roughness: f32, spec: f32, side: f32) -> Re
             uv: Vec4::new(0., 0., -1., 0.),
         });
     }
-    let mut hair = Part::new("strand", 0, 1, Kind::Static);
+    let mut indices = if count == 3 {
+        vec![0, 1, 2]
+    } else {
+        groom(0, &[2])
+    };
+    let faces = indices.len() / 3;
+    indices.extend([0, 1, 2, 0, 2, 3].map(|k| count + k));
+    let mut hair = Part::new("strand", 0, faces, Kind::Static);
     hair.layer = Some(Layer::Hair);
-    let scene = Scene {
+    let mut scene = Scene {
         actors: Vec::new(),
         layers: Default::default(),
         objects: vec![],
@@ -163,24 +200,26 @@ fn strand(axis: Vec3, pigment: Vec3, roughness: f32, spec: f32, side: f32) -> Re
         camera,
         aim: P,
         track: Track::inspection(camera, P, light),
-        parts: vec![hair, Part::new("emitter", 1, 2, Kind::Emitter)],
+        parts: vec![hair, Part::new("emitter", faces, 2, Kind::Emitter)],
         wind: vec![],
         light,
         vertices,
-        indices: vec![0, 1, 2, 3, 4, 5, 3, 5, 6],
+        indices,
         maps: vec![0],
         portal: None,
         fill: None,
         fires: Vec::new(),
         site: None,
     };
+    gather(&mut scene);
     scene.validate()?;
     Ok(scene)
 }
 
-fn viewpoint(z: f32, sign: f32) -> Result<Camera> {
-    let outward = Vec3::new(sign * (1. - z * z).sqrt(), 0., z);
-    Camera::new(P + 0.25 * outward, P, 1.)
+/// A negative distance looks from the other side.
+fn viewpoint(z: f32, away: f32) -> Result<Camera> {
+    let across = away.signum() * (1. - z * z).sqrt();
+    Camera::new(P + away.abs() * Vec3::new(across, 0., z), P, 1.)
 }
 
 /// The panel stands in front of the facet or, for a negative side, behind it.
@@ -194,7 +233,13 @@ fn panel(side: f32) -> (Vec3, Vec3, Vec3) {
 /// no light straight through the shaft, so that share is a little smaller.
 /// An averaged still shades a strand by its mean. Only the live camera draws
 /// it round, with a factor that averages to one over the width.
-fn expected(fibre: &Fibre, cam: Camera, side: f32, paths: bool) -> DVec3 {
+fn expected(
+    fibre: &Fibre,
+    cam: Camera,
+    side: f32,
+    paths: bool,
+    meet: &dyn Fn(DVec3, DVec3) -> DVec3,
+) -> DVec3 {
     let (centre, u, v) = panel(side);
     let [centre, u, v] = [centre, u, v].map(|x| x.as_dvec3());
     let [eye, d, dx, dy] = cam.vectors(SIDE, SIDE).map(|x| x.truncate().as_dvec3());
@@ -204,7 +249,7 @@ fn expected(fibre: &Fibre, cam: Camera, side: f32, paths: bool) -> DVec3 {
     let at = |k: u32, n: u32| 2. * (f64::from(k) + 0.5) / f64::from(n) - 1.;
     for (x, y) in (0..film * film).map(|k| (at(k % film, film), at(k / film, film))) {
         let o = -(d + x * dx + y * dy).normalize();
-        let hit = eye + o * ((1. - eye.z) / o.z);
+        let hit = meet(eye, -o);
         for (a, b) in (0..steps * steps).map(|k| (at(k % steps, steps), at(k / steps, steps))) {
             let to = centre + a * u + b * v - hit;
             let r2 = to.length_squared();
@@ -243,6 +288,18 @@ fn measure(r: &mut Renderer, depth: u32) -> Result<DVec3> {
 #[ignore = "requires Vulkan ray queries and validation"]
 fn strand_light_gpu() -> Result<()> {
     let device = Gpu::new(None, true, "")?;
+    light_on(&device, false)?;
+    if device.swept {
+        light_on(&device, true)?;
+    } else {
+        eprintln!("this card has no round threads");
+    }
+    drop(device);
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}
+
+fn light_on(device: &Rc<Gpu>, threads: bool) -> Result<()> {
     let settings = Settings {
         dlss: crate::dlss::Mode::REFERENCE,
         depth: 1,
@@ -255,6 +312,7 @@ fn strand_light_gpu() -> Result<()> {
         rebuild: false,
         regroup: true,
         join: true,
+        threads,
         micromap: Some(0),
         uniform: true,
         nee: 1,
@@ -268,22 +326,41 @@ fn strand_light_gpu() -> Result<()> {
     // Without blue pigment that channel holds the white reflection alone.
     let pigment = Vec3::new(0.42, 0.19, 0.);
     let (spec, roughness) = (0.036, 0.42);
+    // Seen from low down, the edge of the round one is close to the middle.
+    let away = if threads { 0.05 } else { 0.25 };
     let mut peak = DVec3::ZERO;
     for (angle, side) in [(0f32, 1.), (0.6, 1.), (-1.1, 1.), (0.3, -1.)] {
         let axis = Vec3::new(angle.sin(), angle.cos(), 0.);
-        let scene = strand(axis, pigment, roughness, spec, side)?;
+        let corners = if threads { tube(axis) } else { facet(axis) };
+        let scene = strand(corners, pigment, roughness, spec, side)?;
+        assert_eq!(scene.hair.is_some(), threads);
+        let flat = |v: DVec3| v - axis.as_dvec3() * axis.as_dvec3().dot(v);
+        let meet = |eye: DVec3, d: DVec3| {
+            let (w, v) = (
+                flat(eye - P.as_dvec3() + f64::from(THREAD) * DVec3::Z),
+                flat(d),
+            );
+            let (b, a) = (w.dot(v), v.length_squared());
+            let past = b * b - a * (w.length_squared() - f64::from(THREAD).powi(2));
+            let far = if threads {
+                (-b - past.sqrt()) / a
+            } else {
+                (1. - eye.z) / d.z
+            };
+            eye + far * d
+        };
         let fibre = Fibre::new(
             axis.as_dvec3(),
             pigment.as_dvec3(),
             f64::from(spec),
             f64::from(roughness),
         );
-        let mut r = Renderer::new(&device, &scene, SIDE, SIDE, settings)?;
+        let mut r = Renderer::new(device, &scene, SIDE, SIDE, settings)?;
         for (z, sign) in [(0.25, 1.), (0.5, -1.), (0.8, 1.), (0.96, -1.)] {
-            r.camera = viewpoint(z, sign)?;
+            r.camera = viewpoint(z, sign * away)?;
             for depth in [1, 2] {
                 let actual = measure(&mut r, depth)?;
-                let wanted = expected(&fibre, r.camera, side, depth == 2);
+                let wanted = expected(&fibre, r.camera, side, depth == 2, &meet);
                 let error = ((actual - wanted) / wanted).abs();
                 assert!(
                     error.is_finite() && error.max_element() < 0.02,
@@ -293,8 +370,6 @@ fn strand_light_gpu() -> Result<()> {
             }
         }
     }
-    eprintln!("32 cases, largest relative error {peak}");
-    drop(device);
-    assert_eq!(gpu::validation_errors(), 0);
+    eprintln!("threads {threads}, 32 cases, largest relative error {peak}");
     Ok(())
 }

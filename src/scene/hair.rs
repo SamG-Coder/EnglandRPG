@@ -2,7 +2,7 @@
 //! A card that knows round threads keeps it in a form of its own
 //! (accel/hair.rs), and the buffers of all other surfaces end before it.
 use super::{Scene, Vertex};
-use crate::{nvidia::layers::Layer, people::Stretch};
+use crate::{motion::Part, nvidia::layers::Layer, people::Stretch};
 use glam::Vec4;
 use std::ops::Range;
 
@@ -24,6 +24,21 @@ pub struct Tail {
     pub specular: f32,
 }
 
+impl Tail {
+    /// Whether this part belongs to it.
+    pub(crate) fn has(&self, part: &Part) -> bool {
+        part.first >= self.triangle
+    }
+}
+
+impl Scene {
+    /// The points of all surfaces, except those of hair that the card gets as
+    /// round threads.
+    pub(crate) fn surfaces(&self, threads: Option<&Tail>) -> &[Vertex] {
+        &self.vertices[..threads.map_or(self.vertices.len(), |t| t.vertex as usize)]
+    }
+}
+
 /// The points of a part that consists of nothing but such tubes.
 fn tubes(ids: &[u32]) -> Option<Range<u32>> {
     let first = *ids.iter().min()?;
@@ -33,9 +48,8 @@ fn tubes(ids: &[u32]) -> Option<Range<u32>> {
         (ids[0] - first).is_multiple_of(RING as u32)
             && ids.iter().zip(TUBE).all(|(id, k)| *id == ids[0] + k)
     };
-    let regular = rest.is_empty()
-        && (end - first).is_multiple_of(RING as u32)
-        && pieces.iter().all(whole);
+    let regular =
+        rest.is_empty() && (end - first).is_multiple_of(RING as u32) && pieces.iter().all(whole);
     regular.then_some(first..end)
 }
 
@@ -96,7 +110,7 @@ impl Moves {
 }
 
 /// Bring the hair of everybody to the end. Parts keep their numbers.
-pub(super) fn gather(scene: &mut Scene) {
+pub(crate) fn gather(scene: &mut Scene) {
     let mut hair: Vec<(usize, Range<u32>)> = vec![];
     let mut specular = 0.;
     for (i, part) in scene.parts.iter().enumerate() {
@@ -178,25 +192,26 @@ pub(super) fn gather(scene: &mut Scene) {
     });
 }
 
+/// The corners of strands with these numbers of rings, one after another.
+#[cfg(test)]
+pub(crate) fn groom(first: u32, rings: &[u32]) -> Vec<u32> {
+    let mut root = first;
+    let mut ids = vec![];
+    for &rings in rings {
+        for ring in 0..rings - 1 {
+            ids.extend(TUBE.map(|k| root + RING as u32 * ring + k));
+        }
+        root += RING as u32 * rings;
+    }
+    ids
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::motion::{Kind, Part};
+    use crate::motion::Kind;
     use bytemuck::Zeroable;
     use std::path::Path;
-
-    /// Strands with these numbers of rings, one after another.
-    pub(crate) fn groom(first: u32, rings: &[u32]) -> Vec<u32> {
-        let mut root = first;
-        let mut ids = vec![];
-        for &rings in rings {
-            for ring in 0..rings - 1 {
-                ids.extend(TUBE.map(|k| root + RING as u32 * ring + k));
-            }
-            root += RING as u32 * rings;
-        }
-        ids
-    }
 
     #[test]
     fn only_whole_tubes_count_as_hair() {
@@ -235,7 +250,11 @@ mod tests {
         let two = add("eyes", vec![one, one + 2, one + 1], Some(Layer::Eyes));
         let three = add("scalp", groom(two, &[2, 2, 3]), Some(Layer::Hair));
         // Flat hair stays among the other surfaces.
-        let four = add("cards", vec![three, three + 1, three + 2], Some(Layer::Hair));
+        let four = add(
+            "cards",
+            vec![three, three + 1, three + 2],
+            Some(Layer::Hair),
+        );
         add("boots", vec![four, four + 1, four + 2], Some(Layer::Cloth));
         for (i, v) in scene.vertices.iter_mut().enumerate() {
             v.position.x = i as f32;
@@ -252,7 +271,10 @@ mod tests {
         let (points, faces) = (scene.vertices.len(), scene.indices.len() / 3);
         gather(&mut scene);
         assert_eq!(corners(&scene), before);
-        assert_eq!((scene.vertices.len(), scene.indices.len() / 3), (points, faces));
+        assert_eq!(
+            (scene.vertices.len(), scene.indices.len() / 3),
+            (points, faces)
+        );
         let tail = scene.hair.take().unwrap();
         let locks = [0..18, 18..39].map(|r| tail.vertex + r.start..tail.vertex + r.end);
         assert!(tail.locks.iter().map(|l| &l.1).eq(&locks));

@@ -32,7 +32,7 @@ impl Features {
     }
 }
 
-/// Points with their radius in the fourth word, and the segments between.
+/// Points, their radii and the segments between them.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(crate) struct Chains {
@@ -52,16 +52,18 @@ pub(crate) struct Chains {
 }
 
 impl Chains {
-    pub fn new(points: u64, segments: u64) -> Self {
+    /// Addresses of the points, of a radius in every fourth word, and of the
+    /// first point of each segment.
+    pub fn new(points: u64, radii: u64, segments: u64) -> Self {
         let at = |device_address| vk::DeviceOrHostAddressConstKHR { device_address };
         Self {
             s_type: vk::StructureType::from_raw(1_000_429_009),
             p_next: std::ptr::null(),
             vertex_format: vk::Format::R32G32B32_SFLOAT,
             vertex_data: at(points),
-            vertex_stride: 16,
+            vertex_stride: 12,
             radius_format: vk::Format::R32_SFLOAT,
-            radius_data: at(points + 12),
+            radius_data: at(radii),
             radius_stride: 16,
             index_type: vk::IndexType::UINT32,
             index_data: at(segments),
@@ -69,6 +71,11 @@ impl Chains {
             indexing: SUCCESSIVE,
             end_caps: CHAINED,
         }
+    }
+
+    /// The next refit finds the points here.
+    pub fn follow(&mut self, points: u64) {
+        self.vertex_data.device_address = points;
     }
 
     /// The build reads this record through the pointer, so it must outlive

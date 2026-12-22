@@ -2,7 +2,7 @@
 //! They join the wearer's spare range and follow the same joints and cloth as
 //! the skin around them. The faces they replace collapse to nothing in the
 //! structure's own copy of the indices, so every other reader is unaffected.
-use super::{Binding, Dispatch, Skinner, shader};
+use super::{Binding, Dispatch, Places, Skinner, shader};
 use crate::{
     accel::{Staging, World, deform::History, kernel::Kernel, opened::Region},
     gpu::{Buffer, Queue, Usage},
@@ -109,6 +109,8 @@ pub(crate) struct Edit {
     pub replaced: Vec<(usize, u32, [u32; 3])>,
     /// Existing vertices that now follow other joints.
     pub rebound: Runs<Binding>,
+    /// The same for hair, always all three corners of a ring.
+    pub hair: Runs<Binding>,
     /// Existing points of cloth that join the weave again, or leave it.
     pub retied: Runs<Option<Attachment>>,
     /// Bones that broke under his clothes.
@@ -123,7 +125,7 @@ impl Edit {
     /// How many existing points something else moves from now on.
     pub fn moved(&self) -> usize {
         let sewn = self.stiff.iter().map(|s| s.1.items.len());
-        self.rebound.items.len() + sewn.sum::<usize>()
+        self.rebound.items.len() + self.hair.items.len() + sewn.sum::<usize>()
     }
 }
 
@@ -183,19 +185,18 @@ fn copies<T>(
     let mut from = 0;
     for &(mut id, mut left) in spans {
         while left != 0 {
-            let (whose, at, count) = match id.checked_sub(spare.vertices.start) {
-                Some(at) => (1, at, left),
-                None => {
-                    let id = id - prefix;
-                    let part = parts
-                        .iter()
-                        .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
-                        .context("a moved point outside of every surface")?;
-                    let at = id - part.vertex;
-                    // The next surface may keep its values elsewhere.
-                    let count = left.min(part.count - at);
-                    (0, first(part).saturating_add(at), count)
-                }
+            let (whose, at, count) = if spare.vertices.contains(&id) {
+                (1, id - spare.vertices.start, left)
+            } else {
+                let id = id - prefix;
+                let part = parts
+                    .iter()
+                    .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
+                    .context("a moved point outside of every surface")?;
+                let at = id - part.vertex;
+                // The next surface may keep its values elsewhere.
+                let count = left.min(part.count - at);
+                (0, first(part).saturating_add(at), count)
             };
             to[whose].push((bytes::<T>(from), bytes::<T>(at), bytes::<T>(count)));
             from += count;
@@ -256,11 +257,15 @@ impl Skinner {
         &mut self,
         stage: &mut Staging<'_>,
         spare: &Spare,
-        vertices: &Buffer,
-        history: &History,
-        prefix: u32,
+        places: Places<'_>,
         edit: &Edit,
     ) -> Result<()> {
+        let Places {
+            vertices,
+            history,
+            prefix,
+            hair,
+        } = places;
         self.solved()?;
         self.wounded = true;
         if self.extra.is_none() {
@@ -337,6 +342,9 @@ impl Skinner {
             stage.share(values, [(&own, &self.binding), (&new, &extra.binding)])
         };
         rebind(&edit.rebound.spans, &edit.rebound.items)?;
+        if hair.is_none() {
+            rebind(&edit.hair.spans, &edit.hair.items)?;
+        }
         for (stiff, points) in &edit.stiff {
             let fix = |(b, tie): &Sewn| {
                 let fixed = self.shape.stiffen(*stiff, b, tie, cloth.state());
@@ -344,6 +352,9 @@ impl Skinner {
             };
             let fixed: Vec<_> = points.items.iter().map(fix).collect();
             rebind(&points.spans, &fixed)?;
+        }
+        if let Some(hair) = hair {
+            hair.rebind(stage, &edit.hair)?;
         }
         let mut retie = |spans: &[(u32, u32)], values: &[Attachment]| {
             let [own, new] = copies::<Attachment>(spans, &self.parts, prefix, spare, |p| p.cloth)?;
@@ -489,11 +500,7 @@ impl Shape {
         let fitted = b.joint[3] != 0;
         let (mut p, mut n) = (Vec3::ZERO, b.normal);
         if !fitted {
-            let w = Weights {
-                joint: b.joint,
-                weight: b.weight,
-            };
-            let skin = w.resolve(&self.rows);
+            let skin = b.weights().resolve(&self.rows);
             (p, n) = (skin.point(b.rest), skin.rotation * n);
         }
         let [u, v] = tie.uv.map(|t| f32::from(t) / 65535.);
@@ -547,6 +554,11 @@ impl Binding {
         }
     }
 
+    pub(in crate::accel) fn weights(&self) -> Weights {
+        let Self { joint, weight, .. } = *self;
+        Weights { joint, weight }
+    }
+
     /// Where it is when every row it follows has only shifted.
     #[cfg(test)]
     pub(crate) fn drawn(&self, shift: impl Fn(u8) -> Vec3) -> Vec3 {
@@ -558,20 +570,14 @@ impl Binding {
 
     #[cfg(test)]
     pub(crate) fn told<T: std::fmt::Debug>(&self, rows: impl Fn(Weights) -> T) -> String {
-        let Self { joint, weight, .. } = *self;
-        let rows = rows(Weights { joint, weight });
-        format!("{:.5} with {rows:?} {}", self.rest, joint[3])
+        let rows = rows(self.weights());
+        format!("{:.5} with {rows:?} {}", self.rest, self.joint[3])
     }
 
     /// Whether the same things move two points. `rows` names those of weights.
     #[cfg(test)]
     pub(crate) fn alike<T: PartialEq>(&self, b: &Self, rows: impl Fn(Weights) -> T) -> bool {
-        let rows = |b: &Self| {
-            rows(Weights {
-                joint: b.joint,
-                weight: b.weight,
-            })
-        };
+        let rows = |b: &Self| rows(b.weights());
         let cell = self.joint[3] != 0;
         self.rest == b.rest
             && self.normal == b.normal
@@ -598,5 +604,31 @@ impl Binding {
 impl Default for Binding {
     fn default() -> Self {
         Self::zeroed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_moved_point_is_found_on_either_side_of_the_spare_room() {
+        let part = |vertex, count, bind| Dispatch {
+            vertex,
+            count,
+            bind,
+            ..Dispatch::zeroed()
+        };
+        // His skin, the room for wounds and then his hair.
+        let parts = [part(0, 10, 0), part(50, 6, 10)];
+        let spare = Spare {
+            vertices: 110..150,
+            parts: 0..0,
+        };
+        let spans = [(104, 3), (112, 2), (151, 4)];
+        let [own, new] = copies::<u8>(&spans, &parts, 100, &spare, |p| p.bind).unwrap();
+        assert_eq!(own, [(0, 4, 3), (5, 11, 4)]);
+        assert_eq!(new, [(3, 2, 2)]);
+        assert!(copies::<u8>(&[(150, 7)], &parts, 100, &spare, |p| p.bind).is_err());
     }
 }

@@ -34,6 +34,7 @@ fn main() {
         "resolve",
         "deform",
         "articulate",
+        "strands",
         "reproject",
         "atrous",
         "coverage",

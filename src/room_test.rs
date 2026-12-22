@@ -207,6 +207,7 @@ pub(crate) fn settings() -> Settings {
         rebuild: false,
         regroup: true,
         join: true,
+        threads: true,
         micromap: Some(0),
         uniform: true,
         nee: 1,
