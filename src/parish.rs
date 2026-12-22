@@ -3,16 +3,19 @@
 //! in `viewer::living` change it and make the scene follow, and one file
 //! keeps all of it.
 mod body;
+mod calendar;
 mod cast;
 mod folk;
 mod man;
 pub mod money;
+mod rounds;
 mod things;
 mod time;
 pub use body::Body;
 pub use cast::Cast;
-pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
+pub use folk::{Act, Folk, Person};
 pub use man::Man;
+pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 
@@ -25,6 +28,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// The work, the prices and the feasts of the story.
+const WORK: &str = include_str!("../assets/story/work.json");
 const VERSION: u32 = 1;
 /// The morning on which it begins, and what is in his purse.
 const START: (Date, f64) = (
@@ -99,7 +104,9 @@ impl Parish {
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
-                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
+                && (self.folk.values())
+                    .flat_map(|p| p.at.into_iter().chain(p.faces))
+                    .all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())

@@ -3,13 +3,13 @@
 //! one picture he is already there, or on his way.
 use super::*;
 use crate::{
-    parish::{Due, Moment, Person, Rounds},
+    parish::{Moment, Person, Rounds},
     people::Walk,
     viewer::neighbours::Neighbours,
-    ways::{Body, Course, Way, Ways},
+    ways::{Body, Course, Ways},
 };
 use glam::Vec2;
-use std::{collections::HashMap, iter, sync::Arc};
+use std::{iter, sync::Arc};
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
@@ -24,6 +24,8 @@ const FAST: f32 = 6.;
 /// the duel moves him. The others are neighbours.
 struct Villager {
     who: String,
+    /// The number of his round.
+    round: Option<usize>,
     /// The place where he is, or to which he goes. Nobody knows it of a man
     /// without a round. He stays where he is.
     place: Option<usize>,
@@ -32,10 +34,8 @@ struct Villager {
 }
 
 struct Village {
-    rounds: Rounds,
+    rounds: &'static Rounds,
     ways: Ways,
-    /// The ways that somebody goes on every day.
-    known: HashMap<[usize; 2], Arc<Way>>,
     men: Vec<Villager>,
     others: Neighbours,
     /// Where the player and the second man were in the last picture.
@@ -72,34 +72,27 @@ impl Folk {
         cast: &[String],
         floor: &mut Footing,
     ) -> Result<()> {
-        self.0 = Some(Village::new(Rounds::read()?, walks, cast, floor)?);
+        self.0 = Some(Village::new(Rounds::all(), walks, cast, floor)?);
         Ok(())
     }
 }
 
 impl Village {
     fn new(
-        rounds: Rounds,
+        rounds: &'static Rounds,
         walks: Vec<Arc<Walk>>,
         cast: &[String],
         floor: &mut Footing,
     ) -> Result<Self> {
         let ways = Ways::new(floor, &rounds.lanes);
-        let mut known = HashMap::new();
-        let mut men = vec![];
-        for who in &cast[1..] {
-            for [from, to] in rounds.of_whom(who).iter().flat_map(|round| round.legs()) {
-                let [a, b] = [from, to].map(|i| &rounds.places[i]);
-                let way = ways.find(a.at.into(), b.at.into());
-                let way = way.with_context(|| format!("no way from {} to {}", a.id, b.id))?;
-                known.insert([from, to], Arc::new(way));
-            }
-            men.push(Villager {
+        let men: Vec<_> = (cast[1..].iter())
+            .map(|who| Villager {
                 who: who.clone(),
+                round: rounds.number(who),
                 place: None,
                 wait: 0.,
-            });
-        }
+            })
+            .collect();
         let mut walks = walks.into_iter();
         let player = walks.next().context("nobody lives here")?;
         let others: Vec<_> = (walks.skip(1))
@@ -113,38 +106,35 @@ impl Village {
         Ok(Self {
             rounds,
             ways,
-            known,
             men,
             others: Neighbours::new(player, others, floor)?,
             stood: None,
         })
     }
 
-    /// Where he is by the clock, if he has a round, and what is left of his
-    /// way there.
-    fn by_the_clock(&self, who: &str, now: Moment) -> Option<(usize, Option<Course>)> {
-        let round = self.rounds.of_whom(who)?;
-        let Due {
-            place,
-            before,
-            since,
-        } = round.due(now);
-        let way = &self.known[&[before, place]];
-        let gone = round.pace * (since / hours::PACE) as f32;
-        let course = Course::new(way.clone(), gone, round.pace);
-        Some((place, (gone < way.length()).then_some(course)))
+    /// Where he is by the clock, and what is left of his way there.
+    fn by_the_clock(&self, round: usize, now: Moment) -> (usize, Option<Course>) {
+        let due = self.rounds.due(round, now, false);
+        let [from, to] = [due.before, due.place].map(|place| self.rounds.spot(round, place)[0]);
+        let pace = self.rounds.rounds[round].pace;
+        let gone = pace * (due.since / hours::PACE) as f32;
+        let way = (gone < 2. * from.distance(to)).then(|| self.ways.find(from, to));
+        let course = (way.flatten())
+            .filter(|way| gone < way.length())
+            .map(|way| Course::new(Arc::new(way), gone, pace));
+        (due.place, course)
     }
 
     /// Where he was when the village was saved.
-    fn as_saved(&self, who: &str, saved: &Person) -> Option<(Vec2, usize, Option<Course>)> {
-        let round = self.rounds.of_whom(who)?;
-        let place = self.rounds.number(&saved.place)?;
+    fn as_saved(&self, round: usize, saved: &Person) -> Option<(Vec2, usize, Option<Course>)> {
+        let place = self.rounds.place(&saved.place)?;
         let at = Vec2::from(saved.at);
         if saved.does.is_some() {
             return Some((at, place, None));
         }
-        let way = self.ways.find(at, self.rounds.places[place].at.into())?;
-        Some((at, place, Some(Course::new(Arc::new(way), 0., round.pace))))
+        let way = self.ways.find(at, self.rounds.spot(round, place)[0])?;
+        let course = Course::new(Arc::new(way), 0., self.rounds.rounds[round].pace);
+        Some((at, place, Some(course)))
     }
 
     /// Where he is, and the way that he goes.
@@ -162,7 +152,7 @@ impl Village {
         let mut taken = vec![now.view.eye.truncate()];
         for (i, man) in self.men.iter().enumerate() {
             // Whoever has no round or no time for it stays where he is.
-            if self.rounds.of_whom(&man.who).is_none() || Self::fights(i, now) {
+            if man.round.is_none() || Self::fights(i, now) {
                 taken.extend(self.whereabouts(i, now).map(|(at, _)| at));
             }
         }
@@ -180,23 +170,23 @@ impl Village {
         taken: &mut Vec<Vec2>,
         frames: &mut [Frame],
     ) -> Result<()> {
-        let who = &self.men[i].who;
-        let saved = (now.parish.folk.get(who)).and_then(|person| self.as_saved(who, person));
-        let clock = || {
-            let (place, course) = self.by_the_clock(who, now.parish.now)?;
-            let at = Vec2::from(self.rounds.places[place].at);
-            Some((course.as_ref().map_or(at, |c| c.place()[0]), place, course))
-        };
-        let Some((at, place, course)) = saved.or_else(clock) else {
+        let Some(round) = self.men[i].round else {
             return Ok(());
         };
+        let saved = now.parish.folk.get(&self.men[i].who);
+        let saved = saved.and_then(|person| self.as_saved(round, person));
+        let (at, place, course) = saved.unwrap_or_else(|| {
+            let (place, course) = self.by_the_clock(round, now.parish.now);
+            let at = self.rounds.spot(round, place)[0];
+            (course.as_ref().map_or(at, |c| c.place()[0]), place, course)
+        });
         let at = room(now.floor, at, taken).filter(|_| !Self::fights(i, now));
         let Some(at) = at else {
             // Later he comes on his own feet from where he is.
             self.men[i].place = None;
             return Ok(());
         };
-        let side = Vec2::from(self.rounds.places[place].faces);
+        let side = self.rounds.spot(round, place)[1];
         let front = course.as_ref().map_or(side, |c| c.place()[1]);
         taken.push(at);
         (self.men[i].place, self.men[i].wait) = (Some(place), 0.);
@@ -221,37 +211,26 @@ impl Village {
     /// He sets out when his hour has come, or when something has taken him
     /// away from where he belongs.
     fn set_out(&mut self, i: usize, now: &mut Now) {
-        let who = &self.men[i].who;
-        let (Some(round), Some((at, course))) =
-            (self.rounds.of_whom(who), self.whereabouts(i, now))
+        let (Some(round), Some((at, course))) = (self.men[i].round, self.whereabouts(i, now))
         else {
             return;
         };
-        let place = round.due(now.parish.now).place;
-        let there = |place: usize| at.distance(self.rounds.places[place].at.into());
-        let lost = course.map_or(there(place) > THERE, |course| course.lost(at));
-        let before = self.men[i].place;
-        let stays = before == Some(place) && !lost;
+        let place = self.rounds.due(round, now.parish.now, false).place;
+        let [spot, side] = self.rounds.spot(round, place);
+        let lost = course.map_or(at.distance(spot) > THERE, |course| course.lost(at));
+        let stays = self.men[i].place == Some(place) && !lost;
         if stays || self.men[i].wait > 0. || Self::fights(i, now) {
             self.men[i].wait -= now.dt;
             return;
         }
-        // He may still be on his way from somewhere else.
-        let known = before.filter(|b| course.is_none() && there(*b) < 0.3);
-        let known = known.and_then(|before| self.known.get(&[before, place]).cloned());
-        let found = known.or_else(|| {
-            let to = self.rounds.places[place].at;
-            self.ways.find(at, to.into()).map(Arc::new)
-        });
-        let pace = round.pace;
+        let found = self.ways.find(at, spot);
         let man = &mut self.men[i];
         man.place = Some(place);
         let Some(way) = found else {
             man.wait = AGAIN;
             return;
         };
-        let course = Course::new(way, 0., pace);
-        let side = Vec2::from(self.rounds.places[place].faces);
+        let course = Course::new(Arc::new(way), 0., self.rounds.rounds[round].pace);
         match &mut now.bout {
             Some(bout) if i == 0 => bout.duel.lead(Some(course), side),
             _ => self.others.send(i - 1, course, side),
@@ -298,8 +277,13 @@ impl Village {
             match now.parish.folk.get_mut(&man.who) {
                 Some(it) if it.place == place.id => (it.at, it.does) = (at, does),
                 _ => {
-                    let place = place.id.clone();
-                    let person = Person { at, place, does };
+                    let person = Person {
+                        at,
+                        faces: [0.; 2],
+                        place: place.id.clone(),
+                        does,
+                        called: None,
+                    };
                     now.parish.folk.insert(man.who.clone(), person);
                 }
             }

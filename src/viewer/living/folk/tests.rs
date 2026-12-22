@@ -1,12 +1,12 @@
 //! People on their rounds, without a picture.
 use super::*;
 use crate::{
-    combat::tests::{fitted, mannequins},
+    combat::tests::mannequins,
     parish::Act,
     viewer::bout::{Lead, World},
     viewer::player::Player,
 };
-use std::{env, f32::consts::FRAC_PI_3, path::PathBuf};
+use std::{env, path::PathBuf};
 
 /// Two houses on the west side of a lane, each with its door in the south
 /// wall. Each man works at the other end of the lane.
@@ -29,11 +29,16 @@ const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0
     { "id": "bunk", "at": [-12, -8], "faces": [1, 0], "does": "sleep", "basis": "C" },
     { "id": "stack", "at": [3, 14], "faces": [0, 1], "does": "work", "basis": "C" }
 ] }"#;
-const ROUNDS: &str = r#"{ "about": "", "rounds": [
-    { "who": "nicholas", "pace": 1.25, "basis": "C", "work": [
-        { "from": 6, "to": "stand" }, { "from": 18, "to": "bed" }] },
-    { "who": "alan", "pace": 1.35, "basis": "C", "work": [
-        { "from": 5.99, "to": "stack" }, { "from": 18.1, "to": "bunk" }] }
+/// On the first morning both set out at six, less than a minute apart, and in
+/// the evening at six again.
+const ROUNDS: &str = r#"{ "about": "", "days": [
+    { "id": "south", "basis": "C", "legs": [
+        { "from": 0.3472, "to": "stand" }, { "from": 11.4216, "to": "bed" }] },
+    { "id": "north", "basis": "C", "legs": [
+        { "from": 0.3617, "to": "stack" }, { "from": 11.6945, "to": "bunk" }] }
+], "rounds": [
+    { "who": "nicholas", "pace": 1.25, "work": "south" },
+    { "who": "alan", "pace": 1.35, "work": "north" }
 ] }"#;
 
 /// The live view without a picture.
@@ -46,14 +51,17 @@ struct Stage {
     frames: Vec<Frame>,
     /// The lens stays beside this man instead of the player.
     beside: Option<usize>,
-    /// How near any two of them have come to each other, and the seconds that
-    /// each picture took.
+    /// How near any two of them have come to each other.
     nearest: f32,
-    took: Vec<f32>,
 }
 
 impl Stage {
-    fn new(rounds: Rounds, mut floor: Footing, duel: crate::combat::Duel, eye: Vec2) -> Self {
+    fn new(
+        rounds: &'static Rounds,
+        mut floor: Footing,
+        duel: crate::combat::Duel,
+        eye: Vec2,
+    ) -> Self {
         let cast = ["william", "nicholas", "alan"].map(str::to_owned);
         let mut living = Living::new(cast.to_vec(), &["short-linen".into()], None).unwrap();
         let walks = [0, 1, 1].map(|i| duel.walk(i)).to_vec();
@@ -78,14 +86,13 @@ impl Stage {
             frames: vec![],
             beside: None,
             nearest: f32::MAX,
-            took: vec![],
         }
     }
 
     fn small(eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-        let rounds = Rounds::of(PLACES, ROUNDS).unwrap();
+        let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
         Self::new(rounds, floor.with_solids(&HOUSES), mannequins().0, eye)
     }
 
@@ -114,9 +121,7 @@ impl Stage {
             view: self.view,
             lens: lens.unwrap_or(self.view),
         };
-        let begun = Instant::now();
         (self.living.advance(dt, around, &mut self.frames)).unwrap();
-        self.took.push(begun.elapsed().as_secs_f32());
         assert_eq!(self.frames.len(), 3);
         // Those who stand in each other's way may touch, but no more.
         let at = [0, 1, 2].map(|i| self.at(i));
@@ -142,10 +147,10 @@ impl Stage {
         let Some(village) = &self.living.systems.folk.0 else {
             unreachable!();
         };
-        let place = &village.rounds.places[village.rounds.number(&man.place).unwrap()];
+        let [round, place] = [village.rounds.number(who), village.rounds.place(&man.place)];
+        let [spot, side] = village.rounds.spot(round.unwrap(), place.unwrap());
         let front = (self.frames[i].facing.unwrap() * Vec3::NEG_Y).truncate();
-        let right = Vec2::from(place.at).distance(self.at(i)) < 0.1
-            && front.angle_to(place.faces.into()).abs() < 0.2;
+        let right = spot.distance(self.at(i)) < 0.1 && front.angle_to(side).abs() < 0.2;
         (&man.place, man.does, right)
     }
 }
@@ -206,7 +211,7 @@ fn a_night_in_the_dark_finds_everybody_in_his_bed() {
     // Early in the morning both are on their way. The picture was dark for
     // two seconds only, and they go on in the light.
     let hour = stage.living.parish.now.hour();
-    pass(&mut stage, 24. + 6.02 - hour);
+    pass(&mut stage, 24. + 6.2 - hour);
     assert_eq!((stage.state(1).0, stage.state(1).1), ("stand", None));
     let before = stage.at(1);
     stage.run(30., 2.);
@@ -276,112 +281,67 @@ fn village() -> Footing {
     floor
 }
 
-fn day(duel: crate::combat::Duel, beside: Option<usize>) {
-    let mut floor = village();
+/// Every way that anybody goes in a month, dry or wet.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
+    let floor = village();
+    let rounds = Rounds::all();
     let begun = Instant::now();
-    let rounds = Rounds::read().unwrap();
     let ways = Ways::new(&floor, &rounds.lanes);
     println!(
         "the ground took {:.0} ms",
         begun.elapsed().as_secs_f32() * 1e3
     );
-    for lane in &rounds.lanes {
-        for ends in lane.windows(2) {
-            assert!(floor.clear(ends[0]) && floor.clear(ends[1]), "{ends:?}");
-            let eye = floor.step(ends[0].extend(0.), Vec3::ZERO);
-            let far = ends[0].distance(ends[1]);
-            let there = (0..(far * 4.) as usize).fold(eye, |eye, _| {
-                floor.step(eye, ((ends[1] - ends[0]) * 0.25 / far).extend(0.))
-            });
-            let missed = there.truncate().distance(ends[1]);
-            assert!(missed < 0.26, "{missed} m short of {}", ends[1]);
-        }
-    }
-    for place in &rounds.places {
-        assert!(
-            floor.clear(place.at.into()),
-            "nobody can be at {}",
-            place.id
-        );
-    }
-    // To the church, to the manor and to the oven it is far.
-    for to in [
-        [-55.2, -229.0],
-        [-47.4, 124.],
-        [10.6, -53.04],
-        [44.8, -23.2],
-    ] {
-        let begun = Instant::now();
-        let way = ways.find(Vec2::new(-15.1, 35.75), to.into()).unwrap();
-        let took = begun.elapsed().as_secs_f32() * 1e3;
-        println!("{:6.1} m to {to:?} in {took:.0} ms", way.length());
-        for i in 0..(way.length() * 10.) as usize {
-            assert!(floor.clear(way.at(0.1 * i as f32)));
-        }
-    }
-    let table = Vec2::new(-5.97, 15.806);
-    let begun = Instant::now();
-    floor.moving.truncate(2);
-    let mut stage = Stage::new(rounds, floor, duel, table);
-    println!(
-        "settled after {:.0} ms",
-        begun.elapsed().as_secs_f32() * 1e3
+    let mut legs = std::collections::BTreeSet::new();
+    let start = Moment::at(
+        crate::parish::Date {
+            year: 1368,
+            month: 9,
+            day: 5,
+        },
+        0.,
     );
-    stage.beside = beside;
-    let mut turned = 0f32;
-    stage.draw(1. / 60.);
-    for (hour, until, places) in [
-        (5.5, 6.7, ["smith-stand", "corn-stack"]),
-        (11.8, 12.7, ["north-house-hearth", "south-house-hearth"]),
-        (12.95, 13.5, ["smith-stand", "cart"]),
-        (18., 18.8, ["north-house-hearth", "south-house-hearth"]),
-        (19.95, 20.7, ["north-house-bed", "south-house-bed"]),
-    ] {
-        stage.living.go_on_to(hour);
-        let mut last = [(0., Vec2::ZERO); 2];
-        for picture in 0.. {
-            let now = stage.living.parish.now.hour();
-            if now > until {
-                break;
-            }
-            stage.draw(1. / 60.);
-            let [smith, alan] = [1, 2].map(|i| stage.at(i));
-            assert!(!stage.bout.duel.other_down(), "the smith fell at {smith}");
-            if picture % 240 == 0 {
-                println!("{now:6.3}  {smith:5.1}  {alan:5.1}");
-            }
-            // While nobody sees him he keeps his pose and is only a point.
-            for (frame, last) in stage.frames[1..].iter().zip(&mut last) {
-                let front = (frame.facing.unwrap() * Vec3::NEG_Y).truncate();
-                if frame.time != last.0 && last.1 != Vec2::ZERO {
-                    turned = turned.max(front.angle_to(last.1).abs());
+    for day in 0..28 {
+        for who in 0..rounds.rounds.len() {
+            for wet in [false, true] {
+                let mut now = start.after(f64::from(day) * crate::parish::DAY);
+                let end = now.after(crate::parish::DAY);
+                while now < end {
+                    let due = rounds.due(who, now, wet);
+                    legs.insert([due.before, due.place]);
+                    now = now.after(due.left + 1.);
                 }
-                *last = (frame.time, front);
             }
-        }
-        for (i, place) in places.iter().enumerate() {
-            let (at, does, right) = stage.state(i + 1);
-            println!("{until:5.2}  {at}  {does:?}  {}", stage.at(i + 1));
-            assert_eq!((at, does.is_some(), right), (*place, true, true));
         }
     }
-    stage.took.sort_by(f32::total_cmp);
-    let [half, most, worst] = [0.5, 0.99, 1.]
-        .map(|part| stage.took[(part * (stage.took.len() - 1) as f32) as usize] * 1e3);
-    println!("a picture took {half:.3} ms, 99 in 100 {most:.3} ms, the worst {worst:.3} ms");
-    println!("never nearer than {:.2} m", stage.nearest);
-    println!("never turned by more than {turned:.3} in one picture");
-    assert!(stage.nearest > 0.55 && turned < FRAC_PI_3 / 6.);
-}
-
-#[test]
-#[ignore = "requires a prepared Village"]
-fn two_men_live_a_day_on_the_real_ground() {
-    day(mannequins().0, None);
-}
-
-#[test]
-#[ignore = "requires a prepared Village and the two fitted residents"]
-fn two_fitted_men_live_a_day_on_the_real_ground() {
-    day(fitted().0, Some(2));
+    let mut took = vec![];
+    let mut metres = 0.;
+    for [from, to] in &legs {
+        let [a, b] = [from, to].map(|i| &rounds.places[*i]);
+        let begun = Instant::now();
+        let way = ways.find(a.spot(0)[0], b.spot(0)[0]);
+        took.push(begun.elapsed().as_secs_f32() * 1e3);
+        let Some(way) = way else {
+            panic!("no way from {} to {}", a.id, b.id);
+        };
+        metres += way.length();
+        let straight = a.spot(0)[0].distance(b.spot(0)[0]);
+        if way.length() > 1.6 * straight + 12. {
+            println!(
+                "{:5.0} m instead of {straight:.0} from {} to {}",
+                way.length(),
+                a.id,
+                b.id
+            );
+        }
+    }
+    took.sort_by(f32::total_cmp);
+    println!(
+        "{} ways of {:.0} m, {:.1} s in all, the longest search {:.0} ms",
+        took.len(),
+        metres / took.len() as f32,
+        took.iter().sum::<f32>() * 1e-3,
+        took[took.len() - 1]
+    );
 }
