@@ -65,6 +65,37 @@ impl Live {
         }
     }
 
+    /// What the player does ahead of image `i` of the replayed encounter, at
+    /// `hz` images a second.
+    pub(super) fn script_fight(&mut self, i: u32, hz: u32) {
+        let image = |moment: u32| (moment * hz).div_ceil(60);
+        let held: Vec<K> = (STEPS.iter())
+            .filter(|(_, from, to)| (image(*from)..image(*to)).contains(&i))
+            .map(|(key, ..)| *key)
+            .collect();
+        self.input.hold_for_review(&held);
+        for (start, dir) in SWINGS {
+            if i == image(start) {
+                self.input.note(Act::Strike(true));
+            }
+            if (image(start)..image(start + 20)).contains(&i) {
+                self.input.note(Act::Point {
+                    motion: dir * 60. / hz as f32,
+                    turn: Vec2::ZERO,
+                });
+            }
+            if i == image(start + 20) {
+                self.input.note(Act::Strike(false));
+            }
+        }
+        if i == image(GUARD[0]) {
+            self.input.note(Act::Guard(true));
+        }
+        if i == image(GUARD[1]) {
+            self.input.note(Act::Guard(false));
+        }
+    }
+
     pub(super) fn check_combat(&mut self, o: &Options) -> Result<()> {
         let dir = o.smoke_village.as_ref().unwrap();
         fs::create_dir_all(dir)?;
@@ -110,31 +141,7 @@ impl Live {
             ensure!(attempts < count + 24, "combat review stalled");
             if submitted != Some(i) {
                 submitted = Some(i);
-                let held: Vec<K> = (STEPS.iter())
-                    .filter(|(_, from, to)| (image(*from)..image(*to)).contains(&i))
-                    .map(|(key, ..)| *key)
-                    .collect();
-                self.input.hold_for_review(&held);
-                for (start, dir) in SWINGS {
-                    if i == image(start) {
-                        self.input.note(Act::Strike(true));
-                    }
-                    if (image(start)..image(start + 20)).contains(&i) {
-                        self.input.note(Act::Point {
-                            motion: dir * 60. / self.replay_hz,
-                            turn: Vec2::ZERO,
-                        });
-                    }
-                    if i == image(start + 20) {
-                        self.input.note(Act::Strike(false));
-                    }
-                }
-                if i == image(GUARD[0]) {
-                    self.input.note(Act::Guard(true));
-                }
-                if i == image(GUARD[1]) {
-                    self.input.note(Act::Guard(false));
-                }
+                self.script_fight(i, hz);
             }
             let before = Instant::now();
             self.draw(o)?;

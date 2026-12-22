@@ -692,7 +692,8 @@ impl Live {
         if let (Some(bout), Some(player), Some(floor)) =
             (&mut self.bout, &mut self.player, &mut self.footing)
         {
-            bout.listen(&mut self.input, simulation, dt, o.smoke > 0);
+            let replay = o.smoke > 0 || o.bench.is_some();
+            bout.listen(&mut self.input, simulation, dt, replay);
             let lead = if self.playback.follow {
                 bout::Lead::Route
             } else if self.grounded {

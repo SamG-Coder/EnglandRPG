@@ -7,7 +7,7 @@ use super::{
 };
 use crate::people::{
     JOINTS,
-    skeleton::{CHEST, CLAVICLE, EYE, HAND, HEAD, PELVIS, THIGH, finger, limb},
+    skeleton::{BREATH, CHEST, CLAVICLE, EYE, HAND, HEAD, PELVIS, THIGH, finger, limb},
 };
 
 /// Hanging cloth meets the skin afresh at least once in so many steps.
@@ -32,7 +32,7 @@ pub(super) fn carrier(joint: usize) -> Option<usize> {
         let palm = limb((joint - hands) / hand) + HAND;
         return Some(if first { palm } else { joint - 1 });
     }
-    (joint < EYE + 2).then_some(HEAD)
+    Some(if joint == BREATH { CHEST } else { HEAD })
 }
 
 impl Rigid {

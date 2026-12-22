@@ -444,7 +444,7 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
         vec2 uv=h.b.x*a.tex.xy+h.b.y*b.tex.xy+h.b.z*c.tex.xy;
         float det=st1.x*st2.y-st1.y*st2.x;
         vec3 warp=(st2.y*e1-st1.y*e2)*sign(det),weft=(st1.x*e2-st2.x*e1)*sign(det);
-        vec2 count=layer==19u?vec2(124.,112.):vec2(96.,88.);
+        vec2 count=layer==19u?vec2(154.,122.):vec2(96.,90.);
         uvec2 yarn=uvec2(ivec2(floor(uv*count))+65536);
         uvec2 cord=yarn/5u;
         uvec2 part=uvec2(ivec2(floor(uv*count/21.))+4096);

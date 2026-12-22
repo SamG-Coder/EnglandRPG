@@ -251,6 +251,8 @@ fn strand_light_gpu() -> Result<()> {
         curve: Curve::Linear,
         power: 1.,
         rebuild: false,
+        regroup: true,
+        join: true,
         micromap: Some(0),
         uniform: true,
         nee: 1,

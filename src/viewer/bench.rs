@@ -4,7 +4,6 @@
 //! they take can vary. Nothing is read back until the last frame is done.
 use super::{player_review::steer, *};
 use crate::clock::Row;
-use glam::Vec2;
 use std::{collections::BTreeMap, hash::Hasher};
 
 /// Drawn before the figures start, standing in the home view.
@@ -68,6 +67,11 @@ impl Bench {
         })
     }
 
+    /// Its pictures are compared, not its times.
+    pub(super) fn exact(&self) -> bool {
+        self.pictures.is_some()
+    }
+
     /// The frame's fence has passed and nothing else is on the queue.
     pub(super) fn completed(&mut self, gpu: f64, r: &mut Renderer, chain: &Chain) -> Result<()> {
         crate::clock::lap("present");
@@ -105,7 +109,7 @@ impl Bench {
             "present_mode":format!("{:?}", live.chain.mode), "images":live.chain.image_count(),
             "presentation":live.pause.active.nvidia.presentation,
             "warm":WARM, "round":ROUND, "frames":timed.len(), "step_hz":60,
-            "actors":live.rig.actors(), "fight":live.duel.as_ref().map(|d| d.report()),
+            "actors":live.rig.actors(), "fight":live.bout.as_ref().map(|b| b.duel.report()),
             "memory":r.g.memory_stats(), "structures":r.world.report,
             "picture":digest(picture), "pictures":self.pictures.map(|p| p.digests),
             "gpu":timed.iter().map(|f| f.gpu).collect::<Vec<_>>(),
@@ -124,19 +128,26 @@ impl Bench {
 
 impl Live {
     /// Set the controls for the next frame, right after the last was queued.
-    pub(super) fn drive_bench(&mut self) -> Result<()> {
+    pub(super) fn drive_bench(&mut self, exact: bool) -> Result<()> {
         // Sound levels follow the window focus. Mix them without a device.
         self.input.focus(true);
+        // Blood runs on a thread of its own, which has to load first. For
+        // pictures that repeat exactly it may never fall behind.
+        if (exact || self.frames < WARM)
+            && let Some(bout) = &self.bout
+        {
+            bout.duel.await_blood();
+        }
         let Some(frame) = self.frames.checked_sub(WARM) else {
             return Ok(());
         };
         // Every round starts at home with fresh history on the same path.
         let i = frame % ROUND;
-        if self.duel.is_some() {
+        if self.bout.is_some() {
             if i == 0 {
-                self.restart_duel()?;
+                self.restart_duel(self.home)?;
             }
-            self.script_fight(i);
+            self.script_fight(i, 60);
         } else {
             if i == 0 {
                 player::cut(&mut self.renderer, &mut self.player, self.home);
@@ -144,39 +155,6 @@ impl Live {
             steer(&mut self.input, i);
         }
         Ok(())
-    }
-
-    /// The gestures and the step of the combat review, on the same frames.
-    fn script_fight(&mut self, i: u32) {
-        let duel = self.duel.as_mut().unwrap();
-        self.input.hold_for_review(if (72..=96).contains(&i) {
-            &[K::KeyW]
-        } else {
-            &[]
-        });
-        for (start, dir) in [
-            (16, Vec2::new(-7., -1.)),
-            (94, Vec2::new(-8., -3.)),
-            (155, Vec2::new(5., -7.)),
-            (224, Vec2::new(2., 8.)),
-            (287, Vec2::new(-7., -5.)),
-        ] {
-            if i == start {
-                duel.press(true);
-            }
-            if (start..start + 20).contains(&i) {
-                duel.drag(dir);
-            }
-            if i == start + 20 {
-                duel.press(false);
-            }
-        }
-        if i == 192 {
-            duel.cover(true);
-        }
-        if i == 218 {
-            duel.cover(false);
-        }
     }
 }
 

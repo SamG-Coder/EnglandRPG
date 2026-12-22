@@ -157,8 +157,9 @@ impl Live {
             "review must remain hidden, single-flight and in the requested display mode"
         );
         let target = review.target;
-        if review.bench.is_some() {
-            self.drive_bench()?;
+        if let Some(bench) = &review.bench {
+            let exact = bench.exact();
+            self.drive_bench(exact)?;
             return Ok(self.frames == target);
         }
         let size = PhysicalSize::new(self.chain.extent.width, self.chain.extent.height);

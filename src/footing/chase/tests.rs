@@ -78,7 +78,7 @@ fn gate_collision_rotates_with_the_moving_leaf() {
 #[test]
 fn a_falling_body_finds_walls_rails_and_gates_but_no_gravel() {
     let mut floor = flat();
-    let solids = &mut floor.camera.as_mut().unwrap().solids;
+    let solids = &mut geometry(&mut floor).solids;
     let mut sheet = |a: Vec3, b: Vec3, up: f32| {
         let h = Vec3::Z * up;
         solids.triangle(a, b, b + h);
@@ -117,7 +117,7 @@ fn a_falling_body_finds_walls_rails_and_gates_but_no_gravel() {
         along,
         half: Vec2::new(0.8, 0.06),
     });
-    floor.camera.as_mut().unwrap().gate_heights.push([0., 1.]);
+    geometry(&mut floor).gate_heights.push([0., 1.]);
     floor.walls(Vec2::new(1.6, 0.), Vec2::new(4., 2.6), &mut found);
     for i in 0..=20 {
         let p = Vec2::new(3., 1.) + along * (0.08 * i as f32 - 0.8);
