@@ -1,12 +1,15 @@
 """A torch as a household could make it, for the living village.
 
-    blender.exe tools/blender/torch.py fixtures/life/torch.bin
+    blender.exe tools/blender/torch.py new fixtures/life/torch-new.bin
+    blender.exe tools/blender/torch.py used fixtures/life/torch.bin
+    blender.exe tools/blender/torch.py spent fixtures/life/stump.bin
 
 A whittled ash stick with old linen wound round its end, bound with hemp cord
-and soaked in tallow and rosin (R). It has burned before: the crown is
-charcoal, the shaft below is scorched, fat has run down and set. The grip has
-the section of the sword's grip in arming_sword.py, because the same fist
-closes round it. The origin is the middle of the closed hand.
+and soaked in tallow and rosin (R). A used one has burned before: the crown is
+charcoal, the shaft below is scorched, fat has run down and set. Of a spent
+one the stick is left, with a charred rag at its end. The grip has the section
+of the sword's grip in arming_sword.py, because the same fist closes round it.
+The origin is the middle of the closed hand.
 """
 from pathlib import Path
 import sys
@@ -20,23 +23,18 @@ BUTT, HEM, CROWN = -0.155, 0.407, 0.557
 END = 0.543  # of the wood, inside the burnt cloth
 WOOD, CLOTH = 690, 880  # kg per cubic metre, ash and linen full of tallow
 
+STATE = sys.argv[-2]
+if STATE not in ("new", "used", "spent"):
+    raise SystemExit(__doc__)
+NEW, SPENT = STATE == "new", STATE == "spent"
+if SPENT:
+    CROWN, END = 0.488, 0.474
+TALL = (CROWN - HEM) / 0.150  # of the cloth, against a used one
+
 
 def ease(a, b, x):
     t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
-
-
-def tidy(shells):
-    """Round to what can be seen, which packs the file more tightly."""
-    done = []
-    for vertices, faces in shells:
-        v = vertices.copy()
-        v[:, :3] = np.round(v[:, :3] * 2e5) / 2e5
-        v[:, 4:7] = np.round(v[:, 4:7] * 512) / 512
-        v[:, 3] = np.round(v[:, 3] * 64) / 64
-        v[:, 8:14] = np.round(v[:, 8:14] * 1024) / 1024
-        done.append((v, faces))
-    return done
 
 
 def bow(z):
@@ -119,7 +117,8 @@ def shaft_chart():
     colour = mix(colour, [96, 80, 60], 0.6 * dirt)
     fat = ease(HEM - 0.08, HEM, z)[:, None] * np.clip(0.75 + 0.35 * cloud, 0, 1)
     colour = mix(colour, [84, 58, 34], 0.8 * fat)
-    scorch = ease(HEM - 0.06, HEM, z[:, None] + 0.012 * cloud + 0.006 * streak)
+    reach = 0.13 if SPENT else 0.06
+    scorch = ease(HEM - reach, HEM, z[:, None] + 0.012 * cloud + 0.006 * streak) * (not NEW)
     colour = mix(colour, np.array([30, 24, 20]) * (1 + 0.08 * fibre)[:, :, None], scorch)
     rough = 0.76 + 0.04 * fibre + 0.10 * pore - 0.26 * fat + 0.20 * scorch
     height = 0.000022 * fibre + 0.000018 * streak - 0.00007 * pore
@@ -147,14 +146,21 @@ def wound(z, angle, seed=31):
     fold = objects.noise(seed, rows, around, (7, 2.2))
     lump = objects.noise(seed + 1, rows, around, (22, 26))
     fine = objects.noise(seed + 2, rows, around, (1.3, 1.3))
-    base = np.interp(z - HEM, [0, 0.006, 0.012, 0.019, 0.028, 0.053, 0.088, 0.123, 0.140, CROWN - HEM],
-                     [0.0170, 0.0205, 0.0202, 0.0205, 0.0240, 0.0272, 0.0285, 0.0280, 0.0245,
-                      0.0185])[:, None]  # fmt: skip
+    high = [0, 0.006, 0.012, 0.019, 0.028, 0.053, 0.088, 0.123, 0.140, 0.150]
+    base = np.interp((z - HEM) / TALL, high, [0.0170, 0.0205, 0.0202, 0.0205, 0.0240, 0.0272,
+                                              0.0285, 0.0280, 0.0245, 0.0185])[:, None]  # fmt: skip
+    if NEW:
+        # Round and full, for nothing has burned away yet.
+        base = base * (1 + 0.10 * ease(0.03, 0.08, z - HEM) + 0.10 * ease(0.12, 0.15, z - HEM))[:, None]
+    if SPENT:
+        base = np.interp(z - HEM, [0, 0.010, 0.030, 0.060, CROWN - HEM],
+                         [0.0160, 0.0196, 0.0188, 0.0172, 0.0136])[:, None]  # fmt: skip
     # A strip as wide as three fingers goes up and round. Each turn covers a
     # part of the one before.
     turn = (z[:, None] / 0.0155 - angle[None] / TAU + 0.06 * lump) % 1
     strip = 0.0017 * (turn - ease(0.90, 1.0, turn))
-    burnt = ease(HEM + 0.056, HEM + 0.104, z[:, None] + 0.010 * lump + 0.004 * fold)
+    low, high = (HEM - 0.004, HEM + 0.020) if SPENT else (HEM + 0.056, HEM + 0.104)
+    burnt = ease(low, high, z[:, None] + 0.010 * lump + 0.004 * fold) * (not NEW)
     # Charcoal shrinks and cracks across and along.
     a = objects.noise(seed + 3, rows, around, (6, 5))
     b = objects.noise(seed + 4, rows, around, (5, 7))
@@ -176,6 +182,7 @@ def head():
     lift = np.array([0.0045, 0.0012, 0.0002])
     ragged = 0.0016 * objects.noise(41, 1, around, (6, 1)) + 0.0010 * objects.noise(42, 1, around, (2, 1))
     crown = 0.0022 * objects.noise(43, 1, around, (9, 1)) + 0.0012 * objects.noise(44, 1, around, (2, 1))
+    crown = crown * (0.4 if NEW else 1.8 if SPENT else 1)
     height = np.concatenate([HEM + lift, z, CROWN + dip])
     radius = np.concatenate([foot[:, None] * r[:1], r, top[:, None] * r[-1:]])
     along = height[:, None] + ragged * (1 - ease(HEM, HEM + 0.012, height))[:, None]
@@ -192,11 +199,12 @@ def threads():
     """Loose ends of the cloth, most of them singed and curled."""
     rng = np.random.default_rng(1368)
     all_threads = []
-    for k in range(150):
-        low = k < 60
-        z = HEM + (0.002 + 0.006 * rng.random() if low else rng.uniform(0.006, 0.110))
+    for k in range(110 if NEW else 70 if SPENT else 150):
+        low = k < (20 if SPENT else 60)
+        z = HEM + (0.002 + 0.006 * rng.random() if low else rng.uniform(0.006, 0.110) * TALL)
         angle = rng.random() * TAU
-        r = np.interp(z - HEM, [0, 0.019, 0.053, 0.110], [0.0168, 0.0200, 0.0272, 0.0285])
+        r = np.interp(z - HEM, [0, 0.019, 0.053, 0.110],
+                      [0.0160, 0.0188, 0.0174, 0.0130] if SPENT else [0.0168, 0.0200, 0.0272, 0.0285])  # fmt: skip
         out = np.array([np.cos(angle), np.sin(angle), 0.0])
         across = np.array([-out[1], out[0], 0.0])
         way = 0.55 * out + rng.uniform(-0.9, 0.9) * across + np.array([0, 0, rng.uniform(-1.0, 0.5)])
@@ -244,11 +252,12 @@ def cloth_chart():
     linen = np.array([129, 101, 66]) * (1 + 0.10 * fibre + 0.08 * cross + 0.10 * cloud)[:, :, None]
     soaked = np.clip(0.62 + 0.30 * cloud, 0, 1)
     colour = mix(linen, [78, 54, 31], 0.75 * soaked)
-    singed = ease(HEM + 0.022, HEM + 0.068, z[:, None] + 0.009 * cloud + 0.003 * fibre)
+    low, high = (HEM - 0.02, HEM + 0.01) if SPENT else (HEM + 0.022, HEM + 0.068)
+    singed = ease(low, high, z[:, None] + 0.009 * cloud + 0.003 * fibre) * (not NEW)
     colour = mix(colour, [44, 32, 24], singed)
     coal = np.array([21, 19, 18]) * (1 + 0.14 * fibre + 0.10 * cross)[:, :, None]
     colour = mix(colour, coal, burnt)
-    ash = burnt * np.clip(0.75 * spot + 0.25 * np.clip(cross - 0.7, 0, 1) - 0.9 * crack, 0, 1)
+    ash = (1.5 if SPENT else 1) * burnt * np.clip(0.75 * spot + 0.25 * np.clip(cross - 0.7, 0, 1) - 0.9 * crack, 0, 1)
     colour = mix(colour, [122, 117, 110], ash)
     rough = 0.62 - 0.24 * soaked * (1 - singed) + 0.30 * burnt + 0.05 * fibre
     height = (0.00007 * fibre + 0.00005 * cross) * (1 - 0.5 * burnt) - 0.00020 * crack
@@ -297,7 +306,7 @@ def twisted(name, path, radius):
 def cord_chart():
     w = h = 64
     fibre = objects.noise(61, h, w, (4, 0.8))
-    colour = np.array([94, 74, 47]) * (1 + 0.16 * fibre)[:, :, None]
+    colour = np.array([38, 32, 27] if SPENT else [94, 74, 47]) * (1 + 0.16 * fibre)[:, :, None]
     return objects.chart(colour, 0.70 + 0.05 * fibre, 0.00003 * fibre, (0.00015, 0.00019))
 
 
@@ -307,6 +316,7 @@ def drips():
     shells = []
     for k, angle in enumerate(np.array([0.3, 0.9, 1.9, 2.4, 3.3, 4.0, 4.4, 5.2, 5.9])):
         length = [0.021, 0.052, 0.013, 0.034, 0.018, 0.063, 0.011, 0.027, 0.041][k]
+        length *= 0.45 if NEW else 1
         t = np.linspace(0, 1, 34)
         z = HEM + 0.004 - (length + 0.004) * t
         side = angle + 0.10 * np.sin(3 * t + k)
@@ -331,9 +341,11 @@ if __name__ == "__main__":
     wood = objects.volume(*stick)
     wound_on = objects.volume(*cloth) - wood * (END - HEM) / (END - BUTT)
     print(f"{wood * WOOD:.3f} kg of wood and {wound_on * CLOTH:.3f} kg of cloth and fat")
-    objects.write(Path(sys.argv[-1]), [
-        ("wood", shaft_chart(), tidy([stick])),
-        ("other", cloth_chart(), tidy([cloth, *threads()])),
-        ("straw", cord_chart(), tidy(cord())),
-        ("ceramic", drip_chart(), tidy(drips())),
-    ])  # fmt: skip
+    parts = [
+        ("wood", shaft_chart(), objects.tidy([stick])),
+        ("other", cloth_chart(), objects.tidy([cloth, *threads()])),
+        ("straw", cord_chart(), objects.tidy(cord())),
+    ]
+    if not SPENT:
+        parts.append(("ceramic", drip_chart(), objects.tidy(drips())))
+    objects.write(Path(sys.argv[-1]), parts)

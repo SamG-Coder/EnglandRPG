@@ -1,4 +1,7 @@
 [
   { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
-  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" }
+  { "name": "torch-new", "file": "fixtures/life/torch-new.bin", "copies": 2 },
+  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" },
+  { "name": "stump", "file": "fixtures/life/stump.bin", "copies": 2, "glows": "other" },
+  { "name": "lantern", "file": "fixtures/life/lantern.bin", "copies": 4, "glows": "ceramic" }
 ]
