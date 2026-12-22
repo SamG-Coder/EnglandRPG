@@ -8,6 +8,17 @@ All acceleration structures, indices, wind inputs and animated positions stay on
 
 Use `--mesh-cache-mib 512` to cap the immutable attribute cache at 512 MiB. Zero, the default, keeps all vertices on the device. If all complete blocks already fit the renderer uses the direct path. The budget does not include acceleration structures, the live suffix, the complete host copy, maps or image buffers. The source is still loaded at startup. Disk paging during game play and eviction of acceleration structures are outside this implementation.
 
+## What fills the card
+
+Two forms of the same data take less room and give the same picture.
+
+- **Structures that stand still** are built with room for the worst case, because the driver has not seen a triangle when it answers how large they will be. Afterwards the card knows the true size, and each is copied to a place of just that size ([press.rs](../../src/accel/press.rs)). In the Village that leaves 883 MiB of 2,860. At most 512 MiB wait for their copies at a time, so loading needs less room as well.
+- **Maps** that say no more than colour, slope and roughness are folded when a game is loaded ([fold.rs](../../src/scene/fold.rs)). The roughness moves into the alpha byte of the colour, which was constant, and the third plane goes. In the Village with three men that leaves 702 MiB of 926. Leaves, water and the two layers of the ground keep the full form. Studio replays keep it too, because their reports name maps by the old addresses.
+
+`memory.ledger_megabytes` in a timing report, and in the `card.json` of a played list, names the line of the program behind every large buffer on the card.
+
+## How the cache is filled
+
 The initial fill prioritizes shared prototypes and then distance to block bounds. The trace pass records demand in a bit set. The scheduler ranks repeated requests over the last eight observations, protects the two most recent uses and limits uploads to 64 blocks (4 MiB) per frame. Copy and address updates are ordered against the previous submission. Primary sampling and secondary transport keep their random sequences. See [residency](../../src/renderer/residency.rs), [GPU transfers](../../src/renderer/vertex_cache.rs) and [ray-hit access](../../shaders/vertex_pages.glsl).
 
 ## Reproduce the storage comparison

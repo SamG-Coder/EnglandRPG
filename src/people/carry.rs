@@ -36,7 +36,7 @@ const WRIST: Vec3 = Vec3::new(-0.056, -0.094, -0.030);
 const EASY: f32 = 0.945;
 
 /// The other half of him in a mirror.
-fn mirrored(r: Rigid) -> Rigid {
+pub(super) fn mirrored(r: Rigid) -> Rigid {
     let [x, y, z, w] = r.rotation.to_array();
     Rigid {
         rotation: Quat::from_xyzw(x, -y, -z, w),

@@ -1,3 +1,4 @@
 [
-  { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 }
+  { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
+  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" }
 ]
