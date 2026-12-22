@@ -89,17 +89,25 @@ pub(super) fn palette(bends: &[Bend], frame: &Frame) -> Option<Vec<[[f32; 4]; 2]
 
 impl Close {
     fn bend(&mut self, bend: &Bend) {
-        self.sound.get_or_insert_with(|| self.skin.clone());
+        let under = self.under.as_ref().map(|u| &u.skin);
+        self.sound
+            .get_or_insert_with(|| (self.skin.clone(), under.cloned()));
         let row = (JOINTS + self.bends.len()) as u8;
         for (i, node) in self.nodes.iter().enumerate() {
             self.skin.split(i, bend, row, node.point);
+            if let Some(under) = &mut self.under {
+                under.skin.split(i, bend, row, under.rest.get(i));
+            }
         }
         self.bends.push(bend.clone());
     }
 
     fn mend(&mut self) {
-        if let Some(skin) = self.sound.take() {
+        if let Some((skin, under)) = self.sound.take() {
             self.skin = skin;
+            if let (Some(below), Some(skin)) = (&mut self.under, under) {
+                below.skin = skin;
+            }
             self.bends.clear();
         }
     }

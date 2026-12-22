@@ -5,10 +5,90 @@ use super::{
     bend::palette,
     constraints::Weave,
     lanes::{Field, Lane, Points, Turns, WIDE, gather, scatter},
-    skin::Bound,
+    skin::{Bones, Bound},
     support, weights,
 };
 use glam::Vec4Swizzles;
+
+/// The skin below a garment. At a sharply bent hip or knee the joints alone
+/// would carry the two through each other.
+pub(super) struct Under {
+    pub skin: Bound,
+    /// Its place in the fitted pose, and now the place and the way out.
+    pub rest: Field,
+    now: Field,
+    out: Field,
+    /// The room that every pose leaves, and how far it moves the garment.
+    least: Vec<f32>,
+    push: Field,
+    /// The cells go round it one way or the other.
+    side: Lane,
+}
+
+impl Under {
+    /// How far below the middle of the cloth to look.
+    const DEPTH: f32 = 0.006;
+
+    fn new(p: &Pattern, walk: &Walk, region: Region) -> Self {
+        let size = p.nodes.len().next_multiple_of(WIDE);
+        let field = || Field::new(size);
+        let mut under = Self {
+            skin: Bound::new(size),
+            rest: field(),
+            now: field(),
+            out: field(),
+            least: vec![0.; size],
+            push: field(),
+            side: Lane::all(1.),
+        };
+        let mut points = vec![Vec4::ZERO; size];
+        for (i, node) in p.nodes.iter().enumerate() {
+            let place = node.point - node.outward * Self::DEPTH;
+            under.skin.set(i, weights(place, walk, region, None));
+            under.rest.set(i, place);
+            points[i] = place.extend(0.);
+        }
+        normals(&points, &p.cells, &mut points.clone(), &mut under.out);
+        let room = |(i, node): (usize, &Node)| node.outward.dot(under.out.get(i));
+        let room: Vec<f32> = p.nodes.iter().enumerate().map(room).collect();
+        let side = room.iter().sum::<f32>().signum();
+        under.side = Lane::all(side);
+        for (least, room) in under.least.iter_mut().zip(room) {
+            // A turned hem lies on itself and has no way out of its own.
+            let flat = side * room > 0.8;
+            *least = if flat { 0.5 * Self::DEPTH } else { -1. };
+        }
+        under
+    }
+
+    #[inline(always)]
+    fn pose(
+        &mut self,
+        bones: &Bones,
+        root: Points,
+        cells: &[[u16; 4]],
+        points: &mut [Vec4],
+        face: &mut [Vec4],
+    ) {
+        for i in (0..points.len()).step_by(WIDE) {
+            let (turn, offset) = self.skin.blend(bones, i);
+            let place = turn.rotate(self.rest.load(i)) + offset + root;
+            self.now.store(i, place);
+            scatter(points, i, place);
+        }
+        normals(points, cells, face, &mut self.out);
+    }
+
+    /// Where the garment has to be instead of this place.
+    #[inline(always)]
+    fn clear(&mut self, i: usize, cloth: Points) -> Points {
+        let out = self.out.load(i) * self.side;
+        let room = (cloth - self.now.load(i)).dot(out);
+        let push = out * (Lane::load(&self.least, i) - room).max(Lane::all(0.));
+        self.push.store(i, push);
+        cloth + push
+    }
+}
 
 pub(super) struct Close {
     pub nodes: Vec<Node>,
@@ -16,9 +96,11 @@ pub(super) struct Close {
     pub still: bool,
     cells: Vec<[u16; 4]>,
     pub skin: Bound,
+    /// None where a sewn garment hangs free.
+    pub under: Option<Under>,
     /// Broken bones underneath, and the joints from before the first one.
     pub bends: Vec<Bend>,
-    pub sound: Option<Bound>,
+    pub sound: Option<(Bound, Option<Bound>)>,
     weave: Weave,
     tailoring: Option<support::Tailoring>,
     /// The fitted garment, and how each node can move.
@@ -110,9 +192,13 @@ impl Close {
         normals(&points, &p.cells, &mut face, &mut bind_normal);
         let mut turn_w = blank();
         turn_w.fill(1.);
+        let tailoring = support::Tailoring::new(p, walk);
+        let moves = nodes.iter().any(|n| n.travel > 0.);
+        let under = moves && tailoring.is_none();
         let mut garment = Self {
             still: false,
-            tailoring: support::Tailoring::new(p, walk),
+            tailoring,
+            under: under.then(|| Under::new(p, walk, region)),
             cells: p.cells.clone(),
             skin,
             bends: vec![],
@@ -269,13 +355,19 @@ impl Close {
         let weight = Lane::all(9.81 * STEP * STEP * air.ticks);
         let start = if reset { zero } else { one };
         let size = self.travel.len();
+        if let Some(under) = &mut self.under {
+            under.pose(bones, root, &self.cells, &mut self.around, &mut self.face);
+        }
         for i in (0..size).step_by(WIDE) {
             let (turn, offset) = self.skin.blend(bones, i);
             let outward = turn.rotate(self.outward.load(i));
-            let target = match &support {
+            let mut target = match &support {
                 Some(fit) => self.tailor(fit, i, (turn, offset), outward),
                 None => turn.rotate(self.rest.load(i)) + offset,
             } + root;
+            if let Some(under) = &mut self.under {
+                target = under.clear(i, target);
+            }
             let goal = self.goal.load(i);
             let flow = (target - goal) * rate;
             let relative = self.positions.load(i) - goal;
@@ -344,7 +436,9 @@ impl Close {
                 };
                 (point - root, turn.after(skin))
             } else {
-                (point - self.goal.load(i), turn)
+                let push = self.under.as_ref().map(|u| u.push.load(i));
+                let goal = self.goal.load(i);
+                (point - push.map_or(goal, |push| goal - push), turn)
             };
             chunk.copy_from_slice(&Correction::eight(offset, turn)[..chunk.len()]);
         }

@@ -254,7 +254,7 @@ The reconstruction uses a loose, collarless shirt with sleeves, an underarm inse
 
 ### Cloth that hangs
 
-The shirt and the cote hang from the wearer at run time (`src/people/cloth/hung.rs`). The braies, hose, boots and girdle keep following the skin with a small free movement.
+The shirt and the cote hang from the wearer at run time (`src/people/cloth/hung.rs`). The braies, hose, boots and girdle keep following the skin with a small free movement. At a sharply bent hip or knee their joints alone would carry them through it. [close.rs](../../src/people/cloth/close.rs) poses the skin below as well and keeps them on the outside. Over 26 recorded falls this brought the skin that shows through the hose from 15 to 9 cm² on average.
 
 * `motion.py` writes the coarse grid of the cut to a `.cloth` file. WVE3 begins like WVE1 and adds the taut length of every thread, the sewn nodes, the neck slit and about 2,800 places on the skin and inner clothing. WVE4 has only nodes, cells and attachments. It rides on the nodes of the garment before it, so the wool and its linen are one simulation.
 * Every node knows its fitted place, so a standing man wears the fitted folds. Gravity acts on the difference between the present and the fitted posture. Threads hold their length when pulled and fold when pushed. The skin, the legs, the arms, the other side of a sleeve and the ground hold the cloth off. Skin that lies under the body of the garment beside the armhole carries the body and the sleeve. A cuff stops where the hand is wider than the cuff.
