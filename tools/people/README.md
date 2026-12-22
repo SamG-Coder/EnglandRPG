@@ -4,7 +4,7 @@ The first adult is an illustrative fitting for [gate 5](../../docs/production/pl
 
 ## Prepare a local fitting
 
-Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `170111d`, which adds `--natural-groom` to the draft. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
+Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `19a344d`, which adds `--natural-groom` to the draft. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
 
 In the HumanGenProc checkout, after staging the verified public site, run
 
@@ -94,7 +94,7 @@ reader also verifies each chunk against the Full manifest.
 | Input | SHA-256 |
 | --- | --- |
 | English 1 HGE2 | `b8eac92edc3e88c1c05a5f0d7d5a0fe5e6070a21dca085d47bfbe7433858ecc0` |
-| English 6 HGE2 | `f6896228a76bf161cf32432f6424ebf53c5a1f7c7b5569392c4f126674df2be4` |
+| English 6 HGE2 | `3cd417f3975c689f2d85f6d5de798a77b83f67f52619af2fc879177f0716c15b` |
 | English 1 HGE2 without `--natural-groom` | `76250894fc9bcebb3121fe6a562532d061abd49f0174c5c3f918a86c6aa8c8c3` |
 | English 6 HGE2 without `--natural-groom` | `48d257292cf4f06c0bda58d0a2897a0739c4d6f5f0e74cce5a3e21d29dd1ef64` |
 | Full `full.json` | `41db0384122479a99a953c2189e9d5a519401cc2e3ae09c83da128e4cac20daf` |
@@ -131,7 +131,7 @@ still clear each other. Keep each fitting and its model notices together.
 
 ## What gets built
 
-- `exterior.py` reads HGE2 skin, eye, groom and opaque fitted cover draws. The converted exterior retains full evaluated guides as ray-visible tubes. The atlas carries base colour, tangent normals and roughness. The separate material ranges are retained in the manifest.
+- `exterior.py` reads HGE2 skin, eye, groom and opaque fitted cover draws. The converted exterior keeps every evaluated guide as a ray-visible tube. It leaves out points that a strand does not need to stay within 0.02 mm of its full curve, which are mostly on the short, straight hairs of the body. The atlas carries base colour, tangent normals and roughness. The separate material ranges are retained in the manifest.
 - `footing.py` tests the four foot contact patches against the actual Village triangles. `rig/` fits the shoulders, forearm twist, fingers, and individual toes to the selected stance. `--bind` preserves the unposed fitting for inspection.
 - `wardrobe/` cuts and welds the linen panels, relaxes their strain and bending constraints, and builds the cloth surface, folded return, stitches and drawcord. The short braies are an interpretation of [medieval men's linen clothing](https://cadw.gov.wales/sites/default/files/2019-05/Clothes.pdf#page=2). The precise cut, weave, dye and knot are art choices. The long protected cover can also be inspected by omitting `--short-cover` at export.
 - `resident.json` contains one body plus separate garment slots. A replacement item needs the same fitted wearer and bind convention. Keep the body and its opaque cover together. Prepare a new directory for a new wearer.
