@@ -16,13 +16,15 @@ impl Weights {
     pub(crate) fn dominant(self) -> usize {
         let [a, b] = self.weight;
         let c = u16::MAX.saturating_sub(a.saturating_add(b));
-        self.joint[if a >= b && a >= c {
+        let joint = self.joint[if a >= b && a >= c {
             0
         } else if b >= c {
             1
         } else {
             2
-        }] as usize
+        }] as usize;
+        // To whoever strikes it the jaw is a part of the head.
+        if (JAW..JOINTS).contains(&joint) { HEAD } else { joint }
     }
 
     // The garments blend eight nodes at once with it. The layer audit needs one.
@@ -122,17 +124,25 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
         if arm > 0. {
             return Weights::blend(CHEST, k + CLAVICLE, k + ARM, (1. - arm) * collar, arm);
         }
+        let neck = ramp(1.377, 1.480, shoulder);
+        let mouth = walk.mouth.as_ref();
+        if let Some(own) = mouth.and_then(|it| it.weights(p - Vec3::Z * h, 1. - neck)) {
+            return own;
+        }
         if shoulder < 1.480 {
             return Weights::blend(
                 CHEST,
                 k + CLAVICLE,
                 NECK,
                 collar * lateral,
-                ramp(1.377, 1.480, shoulder) * (1. - lateral),
+                neck * (1. - lateral),
             );
         }
         let head = ramp(1.481, 1.545, z - h);
-        return Weights::blend(NECK, k + CLAVICLE, HEAD, lateral * (1. - head), head);
+        // It ends below a jaw that moves, where the weights are other ones.
+        let above = mouth.map_or(0., |_| ramp(1.481, 1.491, z - h));
+        let collar = lateral * (1. - above) * (1. - head);
+        return Weights::blend(NECK, k + CLAVICLE, HEAD, collar, head);
     }
     if arm > 0. {
         if hand < 0.828 && sleeve.is_none() {

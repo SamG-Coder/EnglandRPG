@@ -14,6 +14,7 @@ mod gaze;
 pub(crate) mod lids;
 mod life;
 mod locomotion;
+pub(crate) mod mouth;
 mod record;
 pub use record::Recorded;
 mod rest;
@@ -153,7 +154,7 @@ pub(crate) struct Piece {
     pub wear: Wear,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
-    /// Points that move with the eyelids.
+    /// Points that move with the eyelids or the mouth.
     pub lids: lids::Overrides,
 }
 

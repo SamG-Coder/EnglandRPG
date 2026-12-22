@@ -1,7 +1,7 @@
 //! Eyelids of a fitted head. The opening of each eye is read from the skin
 //! itself, so one blink closes any pair of eyes. Only weights are made here.
 //! The skin, its lashes and the wet lining keep their fitted shape.
-use super::{Rigid, Walk, Weights, ramp, skeleton::*, stride::side};
+use super::{Rigid, Walk, Weights, mouth, ramp, skeleton::*, stride::side};
 use glam::{Quat, Vec2, Vec3};
 use std::{collections::HashMap, ops::Range};
 
@@ -203,8 +203,9 @@ impl Walk {
     }
 }
 
-/// Put the lids where the head and both eyes already are, 0 open to 1 shut.
-/// Whatever moves the head has to do this last, or the lids stay behind.
+/// Put the lids where the head and both eyes already are, 0 open to 1 shut,
+/// and the closed mouth. Whatever moves the head has to do this last, or they
+/// stay behind.
 pub(super) fn settle(j: &mut [Rigid; JOINTS], eyes: [Vec3; 2], shut: f32) {
     let shut = shut.clamp(0., 1.);
     let head = j[HEAD];
@@ -216,6 +217,7 @@ pub(super) fn settle(j: &mut [Rigid; JOINTS], eyes: [Vec3; 2], shut: f32) {
         j[LID + i] = head.child(eye, Quat::from_rotation_x(upper));
         j[LID + 2 + i] = head.child(eye, Quat::from_rotation_x(lower));
     }
+    mouth::close(j);
 }
 
 impl Lids {
