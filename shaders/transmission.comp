@@ -1,38 +1,71 @@
 #version 460
 #extension GL_EXT_ray_query : require
+// A pixel on glass follows three paths of several rays each. Mostly it is
+// a few pixels of an eye, and the whole card waited for them. They share
+// their paths among the group instead, so that each path has an invocation
+// of its own.
+shared uint askerCount;
+shared uint askers[64];
+shared vec3 found[3*64];
+shared uvec2 behind[64]; // object and pigment that the refracted path meets
+shared uint launched[64];
 #include "frame.glsl"
 #include "dielectric.glsl"
 #define OPEN_SKY
 #include "daylight.glsl"
 
 #include "glass.glsl"
+
 void main() {
-    uvec2 xy=gl_GlobalInvocationID.xy;
-    if(any(greaterThanEqual(xy,frame.film.xy)))return;
-    uint i=indexOf(xy);
-    if((hitInfo[i].z&GLASS)==0u)return;
-    vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
-    vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
-    uvec4 first=reflection[i];
-    Hit h=Hit(guide[i].w,int(first.x),int(objectNumber(hitInfo[i].z))-1,bary(uintBitsToFloat(first.yz)));
-    if(isPond(loadVertex(corner(h.tri,0)))) {
-        // The primary split traces both directions. Keep the present
-        // reflected sky and direct bed response at the current footprint.
-        // Only the remaining stochastic paths need a temporal history.
-        vec3 noisy=glossy[i].rgb;
-        vec3 resolved=max(vec3(0.),signalNow[i].rgb-noisy);
-        glossy[i]=vec4(noisy,0.);
-        reflection[i]=uvec4(floatBitsToUint(resolved),0u);
-        return;
+    uvec2 corner8=8u*gl_WorkGroupID.xy;
+    uint lane=gl_LocalInvocationIndex,i=0u,slot=0u;
+    launched[lane]=0u;
+    if(lane==0u)askerCount=0u;
+    barrier();
+    uvec2 xy=corner8+gl_LocalInvocationID.xy;
+    bool asks=false;
+    if(all(lessThan(xy,frame.film.xy))) {
+        i=indexOf(xy);
+        if((hitInfo[i].z&GLASS)!=0u) {
+            if(isPond(loadVertex(corner(int(reflection[i].x),0)))) {
+                // The primary split traces both directions. Keep the present
+                // reflected sky and direct bed response at the current footprint.
+                // Only the remaining stochastic paths need a temporal history.
+                vec3 noisy=glossy[i].rgb;
+                vec3 resolved=max(vec3(0.),signalNow[i].rgb-noisy);
+                glossy[i]=vec4(noisy,0.);
+                reflection[i]=uvec4(floatBitsToUint(resolved),0u);
+            } else {
+                asks=true;
+                slot=atomicAdd(askerCount,1u);
+                askers[slot]=lane;
+            }
+        }
     }
-    rays=uvec4(0);
-    float key;
-    uint pigment;
-    vec3 known=through(h,d,key,pigment);
-    counts[i].z+=rays.x;
+    barrier();
+    for(uint job=lane;job<3u*askerCount;job+=64u) {
+        uint asker=job/3u,side=job%3u;
+        uvec2 at=corner8+uvec2(askers[asker]&7u,askers[asker]>>3u);
+        uint k=indexOf(at);
+        vec2 uv=2.*(vec2(at)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
+        vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        uvec4 first=reflection[k];
+        Hit h=Hit(guide[k].w,int(first.x),int(objectNumber(hitInfo[k].z))-1,bary(uintBitsToFloat(first.yz)));
+        uvec2 met;
+        rays=uvec4(0);
+        found[job]=connection(h,frame.eye.xyz,d,int(side)-1,met.x,met.y);
+        if(side==0u)behind[asker]=met;
+        atomicAdd(launched[asker],rays.x);
+    }
+    barrier();
+    if(!asks)return;
+    counts[i].z+=launched[slot];
+    vec3 known=vec3(0.);
+    for(uint side=0u;side<3u;side++)known+=found[3u*slot+side];
     // trace.comp has already excluded deterministic connections from
     // each noisy observation. Restore this same pigment after filtering.
+    uint pigment=behind[slot].y;
     vec3 base=pigment==0u?vec3(1.):unpackUnorm4x8(pigment).rgb;
-    glossy[i]=vec4(glossy[i].rgb/base,key);
+    glossy[i]=vec4(glossy[i].rgb/base,bandKey(behind[slot]));
     reflection[i]=uvec4(floatBitsToUint(known),pigment);
 }
