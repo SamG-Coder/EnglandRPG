@@ -96,6 +96,8 @@ struct Fighter {
     support: support::Balance,
     muscles: arm::Arm,
     last: Option<Frame>,
+    /// The frame before the last. A fall starts with the speed between them.
+    earlier: Option<Frame>,
     fall: Option<Fall>,
     /// Cuts through skin, oldest first. Appearance and bleeding read these.
     wounds: Vec<wound::Wound>,
@@ -145,6 +147,7 @@ impl Fighter {
             support: Default::default(),
             muscles: arm::Arm::new(1.),
             last: None,
+            earlier: None,
             fall: None,
             wounds: Vec::with_capacity(wound::WOUNDS),
             contacts: 0,
@@ -164,6 +167,7 @@ impl Fighter {
         self.sword = Sword::default();
         self.support = Default::default();
         self.last = None;
+        self.earlier = None;
         self.fall = None;
         self.wounds.clear();
         self.muscles = arm::Arm::new(self.grip);
@@ -240,14 +244,17 @@ impl Fighter {
         }
         let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
         let command = if self.response.down() {
+            let legs = std::array::from_fn(|i| self.legs[i] * self.response.leg(i));
+            let cause = self.response.cause(legs);
             let fall = self.fall.get_or_insert_with(|| {
-                Fall::new(
-                    &self.walk,
-                    self.last.as_ref().unwrap_or(frame),
-                    self.response.impact,
-                )
+                let start = self.last.as_ref().unwrap_or(frame);
+                let fall = Fall::by(&self.walk, start, self.response.impact, cause);
+                match &self.earlier {
+                    Some(earlier) => fall.carry(earlier),
+                    None => fall,
+                }
             });
-            *frame = fall.advance(dt, &|p| floor.ground_height(p));
+            *frame = fall.advance(dt, floor);
             None
         } else {
             self.support.apply(&self.walk, frame);
@@ -561,7 +568,7 @@ impl Duel {
             self.effects.advance(&frames, flow, dt, floor);
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
-            f.last = Some(frame);
+            f.earlier = f.last.replace(frame);
         }
     }
 

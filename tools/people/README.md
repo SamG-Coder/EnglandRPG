@@ -136,6 +136,7 @@ still clear each other. Keep each fitting and its model notices together.
 - `wardrobe/` cuts and welds the linen panels, relaxes their strain and bending constraints, and builds the cloth surface, folded return, stitches and drawcord. The short braies are an interpretation of [medieval men's linen clothing](https://cadw.gov.wales/sites/default/files/2019-05/Clothes.pdf#page=2). The precise cut, weave, dye and knot are art choices. The long protected cover can also be inspected by omitting `--short-cover` at export.
 - `resident.json` contains one body plus separate garment slots. A replacement item needs the same fitted wearer and bind convention. Keep the body and its opaque cover together. Prepare a new directory for a new wearer.
 - `look.py` takes twelve matched stills of one fitting with any build, offscreen at the gallery settings, then pairs two folders as a before and after sheet. Use `--neural` for a separate Neural Rendering set. The setting is recorded beside the pictures.
+- `falls.py` renders thirteen recorded [falls in the village](../../docs/engineering/motion/falling.md#see-it-in-the-village) as strips of ten moments and, on request, as films.
 - `review.py` writes matching `standing`, `linen` and `detail` route and keyframe files. For the first two use 960 × 1440. Detail views were reviewed at 2560 × 1440. Route cameras are stationary between cuts. They test the fit without claiming a walking result.
 
 ## Verification

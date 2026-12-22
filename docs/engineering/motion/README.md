@@ -23,3 +23,5 @@ Open any frame at its native size. The [route and capture settings](walk.md) giv
 | Motion looks noisy or slow | Compare [fixed references](frozen.md), [noise](reference-noise.md), [dark regions](dark.md), [matched moving frames](measurement.md), [timed profiles](performance-method.md) and [device checks](adapters.md). |
 
 The raw optical tests use [Blender Cycles controls](../optics/README.md). The motion tests use much longer runs of the native path tracer with independent seeds. The CPU visibility check follows geometry instead of estimating the quality of the lighting. A good result on one of these tests leaves the others open.
+
+[How a man falls](falling.md) covers bodies that go down in the optional sword fight. It has its own checks and pictures.

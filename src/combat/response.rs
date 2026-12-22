@@ -8,7 +8,7 @@ use super::{
     anatomy::Anatomy,
     wound::{Depths, Hit},
 };
-use crate::people::Guard;
+use crate::people::{Cause, Guard};
 use glam::{Quat, Vec3};
 pub(super) use limb::{LIMBS, Limb, Site};
 
@@ -116,6 +116,21 @@ impl Response {
 
     pub fn down(&self) -> bool {
         self.state != State::Standing
+    }
+
+    /// Why his body goes down. It decides how he falls. `legs` is what is
+    /// left of each leg, the right one first.
+    pub fn cause(&self, legs: [f32; 2]) -> Cause {
+        let [right, left] = legs;
+        match self.state {
+            State::Catastrophic => Cause::Head,
+            State::BledOut => Cause::Weakness,
+            _ if self.daze > 0.5 => Cause::Head,
+            _ if right.min(left) < 0.5 * right.max(left) => Cause::Leg(usize::from(left < right)),
+            _ if right.max(left) > 0.5 => Cause::Stumble,
+            _ if self.stagger > 0. => Cause::Blow,
+            _ => Cause::Weakness,
+        }
     }
 
     pub fn advance(&mut self, dt: f32) {
