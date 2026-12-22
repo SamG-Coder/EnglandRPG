@@ -5,6 +5,7 @@
 mod body;
 mod calendar;
 mod cast;
+mod folk;
 mod lying;
 mod man;
 pub mod money;
@@ -14,6 +15,7 @@ mod trade;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
+pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
 pub use lying::{Lying, Taken};
 pub use man::{At, Man};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
@@ -44,6 +46,8 @@ const START: (Date, f64) = (
     5.,
 );
 const PURSE: u32 = 9 * money::PENNY;
+/// Seconds at once after which nobody knows where the others are.
+const UNSEEN: f64 = 180.;
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +56,9 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// Everybody else, and where he is.
+    #[serde(default)]
+    pub folk: Folk,
     /// What everybody has at home, by the short name in the story.
     #[serde(default)]
     pub chests: BTreeMap<String, Chest>,
@@ -78,6 +85,7 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            folk: Folk::new(),
             chests: BTreeMap::new(),
             lying: vec![],
             worked: BTreeMap::new(),
@@ -86,12 +94,16 @@ impl Parish {
         it
     }
 
-    /// So many seconds of the village go by.
+    /// So many seconds of the village go by. After more than a few minutes at
+    /// once nobody knows any more where the others are.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         let before = self.now;
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.supply(before);
+        if seconds > UNSEEN {
+            self.folk.clear();
+        }
     }
 
     /// Everything there is, wherever it is.
@@ -119,7 +131,8 @@ impl Parish {
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
                 && [man.body.hunger, man.body.tired]
                     .iter()
-                    .all(|x| (0.0..=1.).contains(x)),
+                    .all(|x| (0.0..=1.).contains(x))
+                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())

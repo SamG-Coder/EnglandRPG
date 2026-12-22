@@ -823,8 +823,9 @@ mod tests {
         );
         assert_eq!((hose.place, hose.amount), ("", "0.42 kg"));
         let theirs = "In poor repair. It belongs to Joan Brewster.";
-        let down = "Q or right click   Put it on the ground";
-        assert_eq!(hose.notes, [theirs, "X   Put them on", down]);
+        let [down, both] =
+            ["it", "them"].map(|it| format!("Q or right click   Put {it} on the ground"));
+        assert_eq!(hose.notes, [theirs, "X   Put them on", both.as_str()]);
         assert_eq!((clothes.count, clothes.purse), (2, "9d"));
         assert_eq!(clothes.coins, "two groats and a penny");
         let arms = page(&it, Shelf::Arms, true).rows[0].unwrap();
@@ -853,7 +854,7 @@ mod tests {
         );
         assert_eq!(
             held.notes,
-            ["Partly eaten.", "X   Put it into the pack", down]
+            ["Partly eaten.", "X   Put it into the pack", down.as_str()]
         );
         it.parish.man.drawn = true;
         assert_eq!(

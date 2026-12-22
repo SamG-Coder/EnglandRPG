@@ -76,7 +76,7 @@ pub(super) struct Now<'a> {
     /// Who each actor of the scene is. The first is the player.
     pub cast: &'a [String],
     pub floor: &'a mut Footing,
-    pub objects: &'a Objects,
+    objects: &'a Objects,
     pub bout: Option<&'a mut Bout>,
     /// The trough with the dough.
     pub errand: Option<&'a mut bread::Errand>,
@@ -327,7 +327,8 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.objects = Objects::new(scene);
-        self.systems.folk.settle(scene, floor)
+        let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.folk.settle(walks, &self.cast, floor)
     }
 
     /// Nobody wants to fight, and no sword is out.

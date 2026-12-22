@@ -3,7 +3,7 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Kind, Kinds, Moment, Parish, Sort, Thing,
+    Act, At, Kind, Kinds, Moment, Parish, Rounds, Sort, Thing,
     money::Purse,
     things::{heap, one_of},
 };
@@ -22,6 +22,10 @@ const FRIEND: f32 = 0.875;
 /// done.
 const BROUGHT: f64 = 9.;
 const MENDED: f64 = 17.;
+/// Steps in which the hours of work are counted, and the time that it takes
+/// somebody to come back to it, in seconds.
+const STEP: f64 = 300.;
+const WALK: f64 = 800.;
 
 /// What somebody has at home and would part with.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -483,9 +487,36 @@ impl Parish {
     }
 
     /// Whether somebody is awake and at his trade.
-    pub fn trades(&self, _who: &str) -> bool {
+    pub fn trades(&self, who: &str) -> bool {
+        (self.folk.get(who)).is_some_and(|it| it.does == Some(Act::Work))
+    }
+
+    /// Seconds until somebody has worked for so many, by daylight and in his
+    /// own hours. Nothing if he cannot finish it today.
+    pub fn finishes(&self, who: &str, work: f64) -> Option<f64> {
+        static ROUNDS: LazyLock<Rounds> =
+            LazyLock::new(|| Rounds::read().expect("the daily rounds"));
+        let round = ROUNDS.of_whom(who);
         let [rise, set] = self.now.daylight();
-        (rise..set).contains(&self.now.hour()) && self.now.rest_day().is_none()
+        let works = |then: Moment| {
+            let at_work = round.is_none_or(|round| {
+                let due = round.due(then);
+                ROUNDS.places[due.place].does == Act::Work && due.since > WALK
+            });
+            at_work && (rise..set).contains(&then.hour())
+        };
+        let (mut gone, mut done) = (0., 0.);
+        while done < work {
+            let then = self.now.after(gone);
+            if then.date() != self.now.date() {
+                return None;
+            }
+            gone += STEP;
+            if works(then) {
+                done += STEP;
+            }
+        }
+        Some(gone)
     }
 }
 
@@ -702,6 +733,34 @@ mod tests {
     }
 
     #[test]
+    fn he_trades_at_his_place_and_works_in_his_own_hours() {
+        let (mut it, _) = parish(6, 9.);
+        assert!(!it.trades("nicholas"));
+        for (does, trades) in [
+            (Some(Act::Work), true),
+            (Some(Act::Eat), false),
+            (None, false),
+        ] {
+            let place = "smith-stand".into();
+            let at = [4.5, 6.];
+            let man = crate::parish::Person { at, place, does };
+            it.folk.insert("nicholas".into(), man);
+            assert_eq!(it.trades("nicholas"), trades);
+        }
+        // He eats at noon and needs a while to come back.
+        let hours = |it: &Parish, work: f64| it.finishes("nicholas", 3600. * work);
+        assert_eq!(hours(&it, 3.), Some(3. * 3600.));
+        assert_eq!(hours(&it, 4.), Some(5.25 * 3600.));
+        assert_eq!(hours(&it, 9.), None);
+        it.now = it.now.next(20.);
+        assert_eq!(hours(&it, 1.), None);
+        // Somebody without a round works as long as it is light.
+        let (it, _) = parish(6, 9.);
+        assert_eq!(it.finishes("robert", 4. * 3600.), Some(4. * 3600.));
+        assert_eq!(it.finishes("robert", 10. * 3600.), None);
+    }
+
+    #[test]
     fn mending_costs_what_the_thing_is_worth_more_afterwards() {
         let (mut it, kinds) = parish(5, 10.);
         let blade = Thing {
@@ -842,6 +901,15 @@ mod tests {
                         "{what}"
                     );
                     it.check(&kinds).unwrap();
+                }
+                // Everything he has wears, and food keeps.
+                let has: Vec<_> = it.man.things().map(|(at, _)| at).collect();
+                for at in has {
+                    if let Some(thing) = it.man.thing_mut(at)
+                        && kinds.of(thing).is_some_and(|kind| kind.meal.is_none())
+                    {
+                        thing.worn = 1_f32.min(thing.worn + 0.1);
+                    }
                 }
                 let before = it.now;
                 let seconds = 600. + dice.below(20 * 3600) as f64;

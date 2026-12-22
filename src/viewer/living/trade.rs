@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     menu::{PackRow, Shelf},
     parish::{
-        At, DAY, DOUGH, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
+        At, DOUGH, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
         money::written, traders,
     },
     people::joint,
@@ -94,6 +94,8 @@ impl System for Trade {
         if let (CARRY, Some(job)) = (id, Job::of(REAPERS)) {
             let seconds = self.work(job, now.parish);
             now.let_pass(seconds, false);
+        } else if let Some(feast) = now.parish.now.rest_day() {
+            now.say(format!("Nobody trades today, it is {feast}"));
         } else if let Some(it) = self.sellers.get(id) {
             self.with = Some(With {
                 frame: it.frame,
@@ -314,7 +316,7 @@ impl Living {
         let takes = mending(price);
         let does = match it.no {
             Some(no) => refusal(no, who.he(), it.price, true, None),
-            None if !self.light_for(takes) => {
+            None if self.parish.finishes(&who.id, takes).is_none() => {
                 format!("{} cannot finish it before dark.", who.he())
             }
             None => format!("X   Have it mended for {}", written(price)),
@@ -330,12 +332,6 @@ impl Living {
             amount: kept(it.price.map(written).unwrap_or_default()),
             notes: [state(it.thing, it.kind).into(), time, does].map(kept),
         }
-    }
-
-    /// Whether it is still day after so many seconds.
-    fn light_for(&self, seconds: f64) -> bool {
-        let now = self.parish.now;
-        now.after(seconds).hour() < now.daylight()[1] && seconds < DAY
     }
 
     /// He chooses a row on somebody's page. True if the page closes, because
@@ -378,10 +374,10 @@ impl Living {
         let Some((price, thing)) = repairs.get(row).map(|it| (it.price, the(&it.kind.name))) else {
             return false;
         };
-        let takes = mending(price.unwrap_or(0));
-        if !self.light_for(takes) {
+        let who = visit.house.who.as_str();
+        let Some(takes) = self.parish.finishes(who, mending(price.unwrap_or(0))) else {
             return false;
-        }
+        };
         let Some(With { visit, .. }) = &mut self.systems.trade.with else {
             return true;
         };
@@ -525,7 +521,8 @@ mod tests {
             let sword = it.parish.man.sword.as_ref().unwrap();
             if done {
                 assert_eq!((sword.worn, it.parish.man.purse.sum()), (0., 20));
-                assert_eq!(it.passage.unwrap().seconds, 4. * 3600.);
+                // He eats at noon.
+                assert_eq!(it.passage.unwrap().seconds, 5.25 * 3600.);
                 let line = &it.systems.trade.busy.as_ref().unwrap().line;
                 assert_eq!(line, "Nicholas Smyth gives you the sword from Castile back");
             } else {

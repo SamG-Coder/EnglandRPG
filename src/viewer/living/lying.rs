@@ -21,6 +21,9 @@ const FEET: f32 = 0.25;
 const APART: f32 = 0.03;
 /// How near he has to be to take something up.
 const REACH: f32 = 1.2;
+/// With food in his hand he takes only what he looks straight at. This is
+/// the cosine of how far beside it he may look.
+const STRAIGHT: f32 = 0.985;
 /// From farther away nobody sees what lies there.
 const SIGHT: f32 = 40.;
 /// Things without a model of their own look like this.
@@ -67,12 +70,8 @@ impl Cover {
         };
         let far = [to(a, c, d), to(b, c, d), to(c, a, b), to(d, a, b)];
         let far = far.into_iter().fold(f32::MAX, f32::min);
-        if cross {
-            0.
-        } else {
-            far
-        }
-        -self.near - other.near
+        let far = if cross { 0. } else { far };
+        far - self.near - other.near
     }
 }
 
@@ -80,7 +79,7 @@ impl Cover {
 fn model(objects: &Objects, kind: &Kind) -> Option<&'static str> {
     let like = kind.lies.as_deref().unwrap_or_default();
     let mut all = [kind.id.as_str(), like, BUNDLE].into_iter();
-    all.find(|name| objects.count(name) > 0).map(kept)
+    (all.find(|name| objects.count(name) > 0)).map(|name| kept(name.into()))
 }
 
 /// A cup stands, and everything else lies.
@@ -155,8 +154,14 @@ impl System for Things {
             })
         };
         let all = now.parish.lying.iter().enumerate();
-        let ground = now.view.eye - EYE * Vec3::Z;
-        all.filter(|(_, it)| ground.distance(it.at.into()) < 2. * REACH)
+        let (eye, ahead) = (now.view.eye, now.view.forward);
+        let held = now.parish.man.held.as_ref();
+        let eats = (held.and_then(|it| now.kinds.of(it))).is_some_and(|kind| kind.meal.is_some());
+        let near = |at: Vec3| {
+            let straight = (at - eye).normalize_or_zero().dot(ahead);
+            at.distance(eye - EYE * Vec3::Z) < 2. * REACH && (!eats || straight > STRAIGHT)
+        };
+        all.filter(|(_, it)| near(it.at.into()))
             .filter_map(line)
             .collect()
     }
@@ -270,13 +275,17 @@ mod tests {
 
     #[test]
     fn nothing_goes_through_a_wall_or_is_out_of_reach() {
-        let floor = level();
+        let floor = level().with_solids(&[[1., -4., 1.2, 4.]]);
         let half = Vec2::new(0.07, 0.45);
         // His face to the wall it lies beside him, along the wall.
-        let close = floor.step(floor.step(Vec3::ZERO, Vec3::ZERO), 9. * Vec3::X);
+        let close = floor.step(floor.step(Vec3::ZERO, Vec3::ZERO), 3. * Vec3::X);
+        assert!((0.7..0.8).contains(&close.x), "{close}");
         let (at, turn) = spot(&[], half, &floor, close, 0.);
         let [a, b] = Cover::new(at.truncate(), turn, half).ends;
-        assert!(a.x.max(b.x) < 4. && at.x < close.x + 0.01, "{at} {turn}");
+        assert!(
+            a.x.max(b.x) < 1. && at.distance(close) > BEFORE,
+            "{at} {turn}"
+        );
         // Where nobody can stand it lies at his feet.
         let lost = 500. * Vec3::X;
         assert_eq!(
