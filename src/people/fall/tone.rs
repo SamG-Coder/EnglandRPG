@@ -374,10 +374,13 @@ impl Plan {
                     tone[k + THIGH] = 0.10 * fade(0.9, 1.5) + 0.90 * fade(0.12 + late, 0.45 + late);
                     tone[k + FOOT] = fade(0.10 + late, 0.42 + late);
                 }
-                // He folds around the wound and holds it.
-                let fold = ramp(0.03, 0.22, t);
-                target.turn[WAIST] = self.first.turn[WAIST].slerp(ball(WAIST, 0.34, 0., 0.), fold);
-                target.turn[CHEST] = self.first.turn[CHEST].slerp(ball(CHEST, 0.34, 0., 0.), fold);
+                // He folds around the wound and holds it, and leans to the
+                // side he goes down on. A limp man bent straight ahead
+                // would stay on his knees and his forehead.
+                let (fold, lean) = (ramp(0.03, 0.22, t), 0.15 * side(self.lead));
+                for i in [WAIST, CHEST] {
+                    target.turn[i] = self.first.turn[i].slerp(ball(i, 0.34, lean, 0.), fold);
+                }
                 target.turn[NECK] = self.first.turn[NECK].slerp(ball(NECK, 0.35, 0., 0.), fold);
                 tone[WAIST] = 0.8 * fade(0.45, 1.1);
                 tone[CHEST] = 0.8 * fade(0.45, 1.1);
@@ -427,7 +430,7 @@ impl Plan {
                 if let Some(score) = &mut self.kneel {
                     target = score.at(t, &m.body, &m.work.place, ground);
                 }
-                let legs = 0.25 * fade(2.6, 3.4) + 0.65 * fade(1.5, 2.3);
+                let legs = 0.25 * fade(2.6, 3.4) + 0.65 * fade(1.8, 2.8);
                 let trunk = 0.18 * fade(2.6, 3.4) + 0.42 * fade(1.35, 2.35);
                 for k in [limb(0), limb(1)] {
                     tone[k + SHIN] = legs;
@@ -443,8 +446,9 @@ impl Plan {
                 tone[CHEST] = trunk;
                 tone[NECK] = 0.6 * trunk;
                 tone[HEAD] = 0.6 * trunk;
-                let hold = fade(1.35, 1.95);
-                let tip = fade(1.9, 2.6);
+                // The last of his strength lets him down on his side.
+                let hold = fade(2.0, 2.8);
+                let tip = fade(2.2, 3.0);
                 lift = [[9000. * hold, 900. * hold], [700. * tip, 170. * tip]];
             }
             Cause::Stumble => {
@@ -777,8 +781,8 @@ fn kneel(m: &Motion, ease: &State, front: Vec3, lead: usize) -> Score {
             },
             key(0.62, sag, 0.14, 0., both),
             key(1.18, down, 0.26, 0.05 * tip, vec![knee(m, 0), knee(m, 1)]),
-            key(1.70, sit, 0.40, 0.22 * tip, vec![knee(m, 0), knee(m, 1)]),
-            key(2.40, end, 0.55, 1.05 * tip, vec![]),
+            key(1.70, sit, 0.40, 0.30 * tip, vec![knee(m, 0), knee(m, 1)]),
+            key(2.50, end, 0.55, 1.40 * tip, vec![]),
         ],
         m.state.at[0],
     )

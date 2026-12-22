@@ -283,6 +283,35 @@ fn a_senseless_head_comes_down_on_a_gentle_slope() {
     assert!(worst.0 < 0.065, "{worst:?}");
 }
 
+/// A limp man cannot balance on his knees and his forehead, with his hips
+/// 48 cm up. Folded back over his own legs they rest at 33 cm.
+#[test]
+fn nobody_is_left_on_his_knees() {
+    let ground = slope(0., 0.);
+    let mut worst = (0f32, String::new());
+    for h in [-0.0354, 0.0146] {
+        let walk = level(h);
+        let start = ready(&walk, &ground);
+        for (cause, push) in [
+            (Cause::Head, 0.9),
+            (Cause::Head, 0.2),
+            (Cause::Blow, 0.9),
+            (Cause::Blow, 0.3),
+            (Cause::Weakness, 0.2),
+        ] {
+            for turn in 0..8 {
+                let fall = Fall::by(&walk, &start, way(turn, 8) * push, cause);
+                let up = watch(fall, &ground, 9.).fall.motion.work.centre[PELVIS].z;
+                if up > worst.0 {
+                    worst = (up, format!("{cause:?} {push} height {h} way {turn}"));
+                }
+            }
+        }
+    }
+    println!("hips up {:.3} m at most, {}", worst.0, worst.1);
+    assert!(worst.0 < 0.38, "{worst:?}");
+}
+
 /// The eight falls shown in the review strips.
 fn eight() -> [(&'static str, Cause, Vec3, Vec2); 8] {
     [
