@@ -180,7 +180,7 @@ impl Opponent {
         }
         rival.stroke.cover(self.hold > 0. && rival.sword.held());
         let free = self.hold <= 0. && !staggered && rival.sword.held();
-        if self.wait <= 0. && free && distance < 1.30 && rival.stroke.begin() {
+        if self.wait <= 0. && free && distance < 1.75 && rival.stroke.begin() {
             let mut choice = (self.chance() * STROKES.len() as f32) as usize;
             if choice == self.last {
                 choice = (choice + 1) % STROKES.len();
@@ -198,31 +198,35 @@ impl Opponent {
         if rival.response.stagger > 0. {
             return Vec2::new(-0.38, 0.);
         }
-        if rival.stroke.aiming() {
-            return Vec2::ZERO;
-        }
         self.turn -= dt;
         if self.turn <= 0. {
             self.turn = 0.9 + 1.7 * self.chance();
             self.aside = [-0.30, 0., 0.26][(self.chance() * 3.) as usize % 3];
         }
         let strength = rival.response.capacity();
-        // Without a sword, or badly hurt, he only keeps away.
+        // He waits a step out of reach, comes in while he draws and cuts,
+        // and goes out again. Without a sword, or badly hurt, he only keeps
+        // away.
+        let striking = self.winding || self.wait < 0.15 || rival.stroke.attacking();
         let (apart, forward) = if !rival.sword.held() {
             (2.7, 0.)
         } else if strength < 0.5 {
-            (1.62, 0.)
-        } else if self.wait < 0.40 {
-            (1.07, 1.21)
+            (1.95, 0.)
+        } else if striking {
+            (1.07, 1.35)
+        } else if self.seen > 0. && self.seen < PATIENCE {
+            // A cut finds him where he stands, or half a step further back.
+            (1.27, 0.)
         } else {
-            (1.27, 1.21)
+            (1.70, 1.21)
         };
         if distance > 6. {
             return Vec2::ZERO;
         }
         // The nearer the other man, the quicker he gives ground.
         let back = if distance < 0.95 { -1.3 } else { -0.95 };
-        let along = ((distance - apart) * 2.8).clamp(back, forward);
+        let gap = distance - apart;
+        let along = (gap * if gap < 0. { 4. } else { 2.8 }).clamp(back, forward);
         Vec2::new(along, self.aside) * strength.max(0.35)
     }
 }

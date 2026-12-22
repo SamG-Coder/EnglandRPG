@@ -1,6 +1,9 @@
 //! The same gestures must end the same way on every display. These drive
 //! the live path: timed acts, the clock, both gaits and the blades.
-use super::*;
+use super::{
+    super::combat_review::{GUARD, STEPS, SWINGS},
+    *,
+};
 use crate::combat::tests::{fitted, mannequins};
 use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
@@ -82,24 +85,15 @@ impl Rig {
     }
 }
 
-/// Five swings, a walk into reach and a raised guard, over six seconds.
-/// The same script drives the native replay in `combat_review`.
+/// The encounter of the native replay in `combat_review`, as timed acts.
 fn encounter() -> Vec<(f64, Act)> {
-    let mut acts = vec![
-        (72, Act::Key(K::KeyW, true)),
-        (97, Act::Key(K::KeyW, false)),
-        (192, Act::Guard(true)),
-        (218, Act::Guard(false)),
-    ];
-    for (start, x, y) in [
-        (16, -7., -1.),
-        (94, -8., -3.),
-        (155, 5., -7.),
-        (224, 2., 8.),
-        (287, -7., -5.),
-    ] {
+    let mut acts = vec![(GUARD[0], Act::Guard(true)), (GUARD[1], Act::Guard(false))];
+    for (key, start, end) in STEPS {
+        acts.push((start, Act::Key(key, true)));
+        acts.push((end, Act::Key(key, false)));
+    }
+    for (start, motion) in SWINGS {
         acts.push((start, Act::Strike(true)));
-        let motion = Vec2::new(x, y);
         let turn = Vec2::ZERO;
         acts.extend((start..start + 20).map(|i| (i, Act::Point { motion, turn })));
         acts.push((start + 20, Act::Strike(false)));
@@ -132,9 +126,9 @@ fn same_on_every_display(stage: (Duel, Footing)) {
     let mut rig = Rig::new(stage);
     let acts = encounter();
     let expected = rig.outcome(&acts, &steady(120, 6));
-    let [(swings, contacts, _), _] = rig.bout.duel.tally();
-    println!("swings {swings} contacts {contacts}  {}", expected.0);
-    assert!(swings >= 3 && contacts >= 1, "the men never met");
+    let [(swings, mine, _), (_, his, _)] = rig.bout.duel.tally();
+    println!("swings {swings} contacts {mine} and {his}  {}", expected.0);
+    assert!(swings >= 3 && mine + his >= 1, "the men never met");
     for hz in [30, 60, 75, 90, 144, 240] {
         assert!(rig.outcome(&acts, &steady(hz, 6)) == expected, "{hz} Hz");
     }
@@ -195,8 +189,9 @@ fn nearly(seed: u32, late: bool, aside: bool) -> Vec<(f64, Act)> {
 #[ignore = "hundreds of fights between the two fitted residents"]
 fn combat_small_changes_make_small_differences() {
     let displays = steady(120, 9);
-    // One degree of aim can decide whether a cut is parried.
-    for (label, late, aside, spread) in [("timing", true, false, 0.05), ("aim", false, true, 0.2)] {
+    // At the end of his reach one step or one degree can decide whether a cut
+    // still touches or is parried.
+    for (label, late, aside) in [("timing", true, false), ("aim", false, true)] {
         let runs: Vec<serde_json::Value> = std::thread::scope(|s| {
             let threads: Vec<_> = (0..8)
                 .map(|k| {
@@ -241,7 +236,7 @@ fn combat_small_changes_make_small_differences() {
                  {standing} of {} stand, {thrown} lost their swords",
                 runs.len()
             );
-            assert!(high - low < spread, "{label}: man {man}");
+            assert!(high - low < 0.2, "{label}: man {man}");
             assert_eq!(standing, runs.len(), "{label}: man {man} falls");
             assert!(
                 thrown * 50 <= runs.len(),
@@ -256,7 +251,10 @@ fn combat_small_changes_make_small_differences() {
 #[test]
 fn combat_begins_again_wherever_he_is_set_down() {
     let mut rig = Rig::new(mannequins());
-    rig.outcome(&encounter(), &steady(60, 2));
+    // With no key held down, he then stays where he is put.
+    let mut acts = encounter();
+    acts.retain(|(_, act)| !matches!(act, Act::Key(..)));
+    rig.outcome(&acts, &steady(60, 2));
     let eye = Vec3::new(3., -2., crate::footing::EYE);
     rig.begin(chase::control(eye, Vec3::NEG_X));
     for i in 1..=90 {

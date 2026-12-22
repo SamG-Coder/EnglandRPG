@@ -8,6 +8,29 @@ const PICTURES: [u32; 25] = [
     374, 401, 442, 482, 539,
 ];
 
+/// The replayed encounter, in sixtieths of a second. One swing at a
+/// distance, then four with a step in and out again. Their paths differ to
+/// exercise lateral, overhead and rising cuts.
+pub(super) const SWINGS: [(u32, Vec2); 5] = [
+    (16, Vec2::new(-7.0, -1.0)),
+    (90, Vec2::new(-8.0, -3.0)),
+    (154, Vec2::new(5.0, -7.0)),
+    (226, Vec2::new(2.0, 8.0)),
+    (299, Vec2::new(-7.0, -5.0)),
+];
+pub(super) const STEPS: [(K, u32, u32); 8] = [
+    (K::KeyW, 99, 114),
+    (K::KeyS, 130, 158),
+    (K::KeyW, 159, 171),
+    (K::KeyS, 186, 208),
+    (K::KeyW, 219, 239),
+    (K::KeyS, 249, 273),
+    (K::KeyW, 316, 338),
+    (K::KeyS, 362, 386),
+];
+/// He raises his guard and lowers it again.
+pub(super) const GUARD: [u32; 2] = [190, 208];
+
 impl Live {
     /// Begin the encounter again with the man at this viewpoint. Without
     /// room for both, everything stays as it was.
@@ -86,21 +109,12 @@ impl Live {
             ensure!(attempts < count + 24, "combat review stalled");
             if submitted != Some(i) {
                 submitted = Some(i);
-                // First swing at a distance, then walk into range. Distinct
-                // paths exercise lateral, overhead and rising trajectories.
-                self.input
-                    .hold_for_review(if (image(72)..image(97)).contains(&i) {
-                        &[K::KeyW]
-                    } else {
-                        &[]
-                    });
-                for (start, dir) in [
-                    (16, Vec2::new(-7., -1.)),
-                    (94, Vec2::new(-8., -3.)),
-                    (155, Vec2::new(5., -7.)),
-                    (224, Vec2::new(2., 8.)),
-                    (287, Vec2::new(-7., -5.)),
-                ] {
+                let held: Vec<K> = (STEPS.iter())
+                    .filter(|(_, from, to)| (image(*from)..image(*to)).contains(&i))
+                    .map(|(key, ..)| *key)
+                    .collect();
+                self.input.hold_for_review(&held);
+                for (start, dir) in SWINGS {
                     if i == image(start) {
                         self.input.note(Act::Strike(true));
                     }
@@ -114,10 +128,10 @@ impl Live {
                         self.input.note(Act::Strike(false));
                     }
                 }
-                if i == image(192) {
+                if i == image(GUARD[0]) {
                     self.input.note(Act::Guard(true));
                 }
-                if i == image(218) {
+                if i == image(GUARD[1]) {
                     self.input.note(Act::Guard(false));
                 }
             }

@@ -109,6 +109,32 @@ fn combat_a_light_touch_does_not_freeze_the_other_man() {
     assert!(touched.is_some() && struck);
 }
 
+/// Between two strokes he waits a step out of reach. He still comes in near
+/// enough for his cuts to land.
+#[test]
+fn combat_he_waits_out_of_reach_and_steps_in_to_cut() {
+    let (mut duel, floor) = mannequins();
+    duel.skill(0.);
+    duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap();
+    duel.rival.rouse(true);
+    let (mut idle, mut near) = (vec![], f32::MAX);
+    let struck = stand(&mut duel, &floor, 20., |duel, _| {
+        let distance = duel.rival.eye.truncate().length();
+        let stroke = &duel.fighters[1].stroke;
+        if stroke.attacking() {
+            near = near.min(distance);
+        } else if !stroke.aiming() {
+            idle.push(distance);
+        }
+        duel.fighters[0].response.wounds > 2
+    });
+    idle.sort_by(f32::total_cmp);
+    let middle = idle[idle.len() / 2];
+    println!("waits at {middle:.2} m, strikes from {near:.2} m, struck {struck}");
+    assert!((1.5..1.9).contains(&middle), "waits at {middle:.2} m");
+    assert!(struck && near < 1.25, "came as near as {near:.2} m");
+}
+
 /// Without a sword he keeps away. He does not trail after the man who has
 /// one, and a wall behind him does not trip him up.
 #[test]

@@ -77,58 +77,70 @@ impl Duel {
     }
 }
 
+/// A sword that slips from a weak hand may fall clear, knock against the man
+/// who held it or cut him. The other man stands out of reach.
 #[test]
 #[ignore = "two fitted adult residents and their local anatomy fields"]
 fn free_sword_trials() {
-    let (mut duel, floor) = fitted();
-    let mut releases = 0;
-    let mut struck = 0;
-    let mut drops_with_cut = 0;
-    let mut misses = 0;
-    for degrees in (0..360).step_by(15) {
-        let dir = Vec2::from_angle((degrees as f32).to_radians()) * 7.;
-        for grip in [0, 10, 20, 25, 30, 35, 40, 45, 50, 55, 65, 80, 100] {
-            let eye = Vec3::Z * EYE;
-            duel.settings[0].grip = grip;
-            duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
-            let mut gait = Locomotion::new(Vec3::ZERO, 0.);
-            gait.face(Vec2::NEG_Y);
-            for (i, dt) in [0.].into_iter().chain([STEP; 250]).enumerate() {
-                if i == 33 {
-                    duel.press(true);
-                }
-                if i % 2 == 1 && (33..73).contains(&i) {
-                    duel.drag(dir);
-                }
-                if i == 73 {
-                    duel.press(false);
-                }
-                let frame = gait
-                    .step(&duel.fighters[0].walk, Vec3::ZERO, dt, |_| 0.)
-                    .frame;
-                duel.step(&floor, frame, eye, dt);
-            }
-            if duel.fighters[0].sword.held() {
-                continue;
-            }
-            releases += 1;
-            let self_contact = duel
-                .history
-                .iter()
-                .find(|e| e["kind"] == "contact" && e["by"] == 0 && e["target"] == 0);
-            if let Some(hit) = self_contact {
-                if struck < 5 {
-                    println!("self contact at {degrees} {grip}% {hit}");
-                }
-                assert_eq!(hit["loose"], true);
-                struck += 1;
-                drops_with_cut += usize::from(hit["cut"] == true);
-            } else if duel.fighters[0].response.wounds == 0 {
-                misses += 1;
-            }
+    const GRIPS: [u8; 13] = [0, 10, 20, 25, 30, 35, 40, 45, 50, 55, 65, 80, 100];
+    let parts: Vec<[usize; 4]> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..8)
+            .map(|k| {
+                s.spawn(move || {
+                    let mut trials = fitted();
+                    let mut sum = [0; 4];
+                    for degrees in (0..360).step_by(10).skip(k).step_by(8) {
+                        for grip in GRIPS {
+                            let one = let_go(&mut trials, degrees as f32, grip);
+                            sum = std::array::from_fn(|i| sum[i] + usize::from(one[i]));
+                        }
+                    }
+                    sum
+                })
+            })
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let [releases, struck, cuts, misses] =
+        std::array::from_fn(|i| parts.iter().map(|p| p[i]).sum::<usize>());
+    println!("releases {releases}, self contacts {struck}, cuts {cuts}, misses {misses}");
+    assert!(misses > 0 && struck > cuts && cuts > 0);
+    assert!(releases < 36 * GRIPS.len());
+}
+
+/// One swing in this direction. Did the sword leave the hand, touch its
+/// owner, cut him, or fall clear?
+fn let_go((duel, floor): &mut (Duel, Footing), degrees: f32, grip: u8) -> [bool; 4] {
+    let dir = Vec2::from_angle(degrees.to_radians()) * 7.;
+    let eye = Vec3::Z * EYE;
+    duel.settings[0].grip = grip;
+    duel.reset(eye, Vec3::NEG_Y, floor).unwrap();
+    let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+    gait.face(Vec2::NEG_Y);
+    for (i, dt) in [0.].into_iter().chain([STEP; 250]).enumerate() {
+        if i == 33 {
+            duel.press(true);
         }
+        if i % 2 == 1 && (33..73).contains(&i) {
+            duel.drag(dir);
+        }
+        if i == 73 {
+            duel.press(false);
+        }
+        let frame = gait
+            .step(&duel.fighters[0].walk, Vec3::ZERO, dt, |_| 0.)
+            .frame;
+        duel.step(floor, frame, eye, dt);
     }
-    println!("releases {releases}, self contacts {struck}, cuts {drops_with_cut}, misses {misses}");
-    assert!(misses > 0 && struck > drops_with_cut && drops_with_cut > 0);
-    assert!(releases < 24 * 13);
+    if duel.fighters[0].sword.held() {
+        return [false; 4];
+    }
+    let hit =
+        (duel.history.iter()).find(|e| e["kind"] == "contact" && e["by"] == 0 && e["target"] == 0);
+    if let Some(hit) = hit {
+        assert_eq!(hit["loose"], true, "{degrees} degrees at {grip}%: {hit}");
+    }
+    let cut = hit.is_some_and(|h| h["cut"] == true);
+    let clear = hit.is_none() && duel.fighters[0].response.wounds == 0;
+    [true, hit.is_some(), cut, clear]
 }
