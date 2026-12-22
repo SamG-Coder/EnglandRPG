@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "reconstruction.glsl"
+#include "skin_guide.glsl"
 layout(constant_id=0) const uint waveletLevel=0u;
 
 // Estimate the incident light of a rough trunk on a small depth-checked
@@ -88,7 +89,7 @@ void storeSignal(uint i, Signal s, float age){
                     uvec4 optical=reflection[i];
                     vec3 base=optical.w==0u?vec3(1.):unpackUnorm4x8(optical.w).rgb;
                     result+=s.specular.rgb*base+uintBitsToFloat(optical.xyz);
-                } else result+=s.specular.rgb;
+                } else result+=skinSheen(i,s.direct.x,s.specular.rgb);
             }
         }
         uint tag=hitInfo[i].z;
