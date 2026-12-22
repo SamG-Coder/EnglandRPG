@@ -67,7 +67,7 @@ struct Section {
 
 /// Read one swatch after the maps in use and return where it starts. Two
 /// wearers can share a bolt of linen or a hide, so an equal one is kept once.
-fn place(maps: &mut Vec<u32>, words: usize, mut source: impl Read) -> Result<usize> {
+pub(super) fn place(maps: &mut Vec<u32>, words: usize, mut source: impl Read) -> Result<usize> {
     if *maps == [0] {
         maps.clear();
     }

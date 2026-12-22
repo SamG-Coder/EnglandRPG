@@ -147,6 +147,7 @@ impl Transform {
             Kind::Rigid
                 | Kind::Interactive
                 | Kind::Equipment
+                | Kind::Object
                 | Kind::Droplet
                 | Kind::Skinned
                 | Kind::Head

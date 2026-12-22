@@ -54,7 +54,7 @@ fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
 fn posed_surface_history() -> Result<()> {
     let path = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let village = Path::new("out/holding/village.json");
-    let scene = Scene::load_for_view(village, None, None, &[&path], &[])?;
+    let scene = Scene::load_for_view(village, None, None, &[&path], &[], &[])?;
     let actor = scene.actors.first().context("expected animated resident")?;
     let g = Gpu::new(None, true, "")?;
     let mut queue = Queue::new(&g)?;

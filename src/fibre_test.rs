@@ -157,6 +157,7 @@ fn strand(axis: Vec3, pigment: Vec3, roughness: f32, spec: f32, side: f32) -> Re
     let scene = Scene {
         actors: Vec::new(),
         layers: Default::default(),
+        objects: vec![],
         landscape: None,
         camera,
         aim: P,

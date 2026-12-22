@@ -60,6 +60,7 @@ fn cloth(layer: Layer, rough: f32, lamp: f32) -> Result<Scene> {
     let scene = Scene {
         actors: Vec::new(),
         layers: Default::default(),
+        objects: vec![],
         landscape: None,
         camera,
         aim: P,

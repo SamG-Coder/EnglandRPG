@@ -69,7 +69,7 @@ impl Parish {
         self.man.body.pass(seconds, asleep);
     }
 
-    fn check(&self, kinds: &Kinds) -> Result<()> {
+    pub fn check(&self, kinds: &Kinds) -> Result<()> {
         ensure!(self.version == VERSION, "saved by another version");
         let man = &self.man;
         let mut things = (man.worn.values())

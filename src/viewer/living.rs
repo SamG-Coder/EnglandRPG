@@ -10,6 +10,7 @@ use crate::{
     parish::{Kinds, Parish},
     people::Frame,
 };
+use objects::Objects;
 use std::path::PathBuf;
 
 mod dress;
@@ -17,6 +18,7 @@ mod folk;
 mod hands;
 mod hours;
 mod law;
+mod objects;
 mod pack;
 mod rest;
 pub(super) mod review;
@@ -118,8 +120,8 @@ trait System {
     fn advance(&mut self, _now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         Ok(())
     }
-    /// The scene follows the state.
-    fn show(&self, _parish: &Parish, _pose: &mut Pose) {}
+    /// The scene follows the state, and small things are put in their places.
+    fn show(&self, _parish: &Parish, _objects: &mut Objects, _pose: &mut Pose) {}
     /// He cannot walk now, though he can look round.
     fn keeps_him(&self) -> bool {
         false
@@ -181,6 +183,7 @@ pub(super) struct Living {
     kinds: Kinds,
     cast: Vec<String>,
     systems: Systems,
+    objects: Objects,
     /// What X would do now, and which system would do it.
     before: Option<(usize, Offer)>,
     hint: &'static str,
@@ -194,6 +197,8 @@ pub(super) struct Living {
     file: Option<PathBuf>,
     /// What went wrong at a key. The next picture reports it.
     failed: Option<anyhow::Error>,
+    /// Small things that a review shows.
+    review: Vec<(String, glam::Mat4)>,
     /// A review's own lens, and where it was in the last picture.
     pub lens: Option<review::Lens>,
     stood: Option<scene::Camera>,
@@ -263,6 +268,7 @@ impl Living {
             kinds,
             cast,
             systems: Systems::default(),
+            objects: Objects::default(),
             before: None,
             hint: "",
             cue: None,
@@ -271,6 +277,7 @@ impl Living {
             jumped: false,
             file,
             failed: None,
+            review: vec![],
             lens: None,
             stood: None,
         })
@@ -282,6 +289,7 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
+        self.objects = Objects::new(&scene.objects);
         self.systems.folk.settle(scene, floor)
     }
 
@@ -404,10 +412,14 @@ impl Living {
         Ok(lens)
     }
 
-    pub fn show(&self, pose: &mut Pose) {
+    pub fn show(&mut self, pose: &mut Pose) {
         for system in self.systems.all() {
-            system.show(&self.parish, pose);
+            system.show(&self.parish, &mut self.objects, pose);
         }
+        for (i, (name, at)) in self.review.iter().enumerate() {
+            self.objects.put(name, ("review", i as u64), *at);
+        }
+        self.objects.show(pose);
     }
 
     pub fn keeps_him(&self) -> bool {

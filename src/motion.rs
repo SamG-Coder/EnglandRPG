@@ -15,6 +15,8 @@ pub enum Kind {
     Interactive,
     /// Independent rigid pieces driven by a combat pose.
     Equipment,
+    /// A small thing that the living village puts somewhere (scene/objects.rs).
+    Object,
     Droplet,
     Foliage,
     /// Per-vertex pose with a separate root motion transform.
@@ -22,6 +24,10 @@ pub enum Kind {
     /// Rigidly follows the head (eyes and scalp).
     Head,
 }
+
+/// Where things wait that nobody has put anywhere: far below the ground.
+pub(crate) const AWAY: Mat4 =
+    Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::Z, Vec4::new(0., 0., -16., 1.));
 
 impl Kind {
     pub(crate) fn deforms(self) -> bool {
@@ -344,6 +350,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
                         Channel::Prop => prop,
                     })
                 }
+                Kind::Object => AWAY,
                 Kind::Static
                 | Kind::Foliage
                 | Kind::Interactive

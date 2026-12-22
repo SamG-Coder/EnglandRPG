@@ -154,6 +154,7 @@ fn profile_scene_items() -> Result<()> {
         o.plantings.as_deref(),
         o.resident.as_deref().as_slice(),
         &[],
+        &[],
     )?;
     o.leaf_normals.apply(&mut scene)?;
     let gpu = Gpu::new(None, o.validate, &o.adapter)?;

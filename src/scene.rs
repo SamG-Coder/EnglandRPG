@@ -10,6 +10,7 @@ pub(crate) mod ground_mips;
 mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
+pub(crate) mod objects;
 mod resident;
 mod section;
 pub(crate) mod spare;
@@ -76,6 +77,8 @@ pub struct Scene {
     pub maps: Vec<u32>,
     pub landscape: Option<landscape::Landscape>,
     pub layers: layer_index::Index,
+    /// Small things that somebody can put anywhere.
+    pub objects: Vec<objects::Object>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -260,11 +263,11 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[])
+        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[])
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[])
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[])
     }
 
     pub fn load_for_view(
@@ -273,8 +276,9 @@ impl Scene {
         plants: Option<&Path>,
         residents: &[&Path],
         neighbours: &[&Path],
+        objects: &[objects::Model],
     ) -> Result<Self> {
-        if plants.is_none() && residents.is_empty() {
+        if plants.is_none() && residents.is_empty() && objects.is_empty() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -282,7 +286,7 @@ impl Scene {
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours)
+        Self::load_geometry(path, input, plants, residents, neighbours, objects)
     }
 
     /// The names of the fitted items that somebody wears.
@@ -297,7 +301,7 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[]).map(drop)
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[], &[]).map(drop)
     }
 
     fn load_geometry(
@@ -306,6 +310,7 @@ impl Scene {
         plants: Option<&Path>,
         residents: &[&Path],
         neighbours: &[&Path],
+        objects: &[objects::Model],
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -364,6 +369,7 @@ impl Scene {
                 resident::Outfit::open(file, &mut capacity)
             })
             .collect::<Result<Vec<_>>>()?;
+        let shelf = objects::Shelf::open(objects, &mut capacity)?;
         let armed = residents.len() == FIGHTERS;
         if armed {
             arms::reserve(&mut capacity);
@@ -434,6 +440,7 @@ impl Scene {
                 Default::default()
             }),
             maps,
+            objects: Vec::new(),
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen
         // wind recipes and repeated placements stay on the shared path.
@@ -463,6 +470,10 @@ impl Scene {
         }
         if armed {
             arms::append(&mut scene)?;
+        }
+        shelf.append(&mut scene)?;
+        // Room for opened bodies belongs at the end.
+        if armed {
             spare::append(&mut scene);
         }
         scene.validate()?;

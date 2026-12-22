@@ -933,7 +933,7 @@ impl Live {
             let shut = self.bout.as_ref().and_then(|b| b.shut());
             gate.show(&mut pose, shut.unwrap_or(gate.shut()));
         }
-        if let Some(living) = &self.living {
+        if let Some(living) = &mut self.living {
             living.show(&mut pose);
         }
         if let Some(audio) = &mut self.audio {

@@ -51,6 +51,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
     let scene = Scene {
         actors: Vec::new(),
         layers: Default::default(),
+        objects: vec![],
         landscape: None,
         camera,
         aim,

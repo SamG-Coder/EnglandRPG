@@ -667,7 +667,7 @@ impl World {
                     0
                 } else if matches!(
                     part.kind,
-                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
+                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet
                 ) {
                     // A footstep probe must reach the ground through the boot.
                     // All camera and light rays include this bit.
@@ -922,6 +922,7 @@ impl World {
                     | Kind::Rigid
                     | Kind::Interactive
                     | Kind::Equipment
+                    | Kind::Object
                     | Kind::Droplet
                     | Kind::Foliage
                     | Kind::Head

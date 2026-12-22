@@ -40,6 +40,7 @@ fn plate() -> Result<Scene> {
     let scene = Scene {
         actors: Vec::new(),
         layers: Default::default(),
+        objects: vec![],
         landscape: None,
         camera,
         aim: Vec3::ZERO,

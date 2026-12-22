@@ -74,6 +74,7 @@ It is built first and kept small.
 - [`src/viewer/living.rs`](../../src/viewer/living.rs) runs the mode. Each system has its own file in `src/viewer/living/` and answers the same questions: what could he do now, he does it, he presses a key, time passes, how does it look.
 - **The state is the interface.** The pack page puts a shirt into the pack. The wardrobe sees that he no longer wears one and takes it off him. No system calls another.
 - `X` uses whatever is before him. All systems offer their actions to the same chooser, so only one line is ever on the screen.
+- Small things (bread, a cup, a torch, a scabbard) are models written by [`tools/blender/objects.py`](../../tools/blender/objects.py) and listed in [`assets/life/objects.json`](../../assets/life/objects.json). A system says in every picture where each of them is. What nobody shows is out of sight. The [whetstone](../../tools/blender/whetstone.py) is the example.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.

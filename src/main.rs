@@ -1005,6 +1005,7 @@ fn main() -> Result<()> {
             .chain(o.opponent.as_deref())
             .collect::<Vec<_>>(),
         &o.neighbours.iter().map(|p| p.as_ref()).collect::<Vec<_>>(),
+        &(o.cast.as_ref()).map_or(Ok(vec![]), |_| scene::objects::list())?,
     )?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;

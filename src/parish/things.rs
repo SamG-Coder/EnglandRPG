@@ -76,7 +76,8 @@ pub struct Kind {
     pub basis: String,
     pub kilograms: f32,
     pub slot: Option<Slot>,
-    /// The fitted items that show it on a man.
+    /// The fitted items that show it on a man. For everything else the object
+    /// of the same name as the kind does (assets/life/objects.json).
     #[serde(default)]
     pub shown: Vec<String>,
     pub meal: Option<Meal>,

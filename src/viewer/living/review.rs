@@ -3,7 +3,8 @@
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
 use crate::viewer::understudy::Understudy;
-use glam::Vec2;
+use glam::{EulerRot, Mat4, Quat, Vec2};
+use serde_json::Value;
 use std::collections::VecDeque;
 
 /// How near he comes to a place, in metres.
@@ -14,6 +15,12 @@ const NEAR: f32 = 0.08;
 enum Step {
     /// The clock goes on to this hour.
     Hour(f64),
+    /// Changes something in the state, named as in parish.json. Null takes it
+    /// out.
+    State(Value),
+    /// Shows a small thing from here on: its name, the place, and degrees
+    /// about X, then Y, then Z.
+    Put(String, [f32; 3], [f32; 3]),
     /// He is there at once, and looks to the second point.
     Stand([f32; 2], [f32; 2]),
     Walk([f32; 2]),
@@ -96,6 +103,32 @@ fn key(letter: char) -> Result<K> {
     })
 }
 
+/// Every field that the change names, and nothing else.
+fn change(state: &mut Value, by: &Value) {
+    let (Value::Object(state), Value::Object(by)) = (&mut *state, by) else {
+        *state = by.clone();
+        return;
+    };
+    for (name, value) in by {
+        if value.is_null() {
+            state.remove(name);
+        } else {
+            change(state.entry(name).or_insert(Value::Null), value);
+        }
+    }
+}
+
+impl Living {
+    fn change(&mut self, by: &Value) -> Result<()> {
+        let mut state = serde_json::to_value(&self.parish)?;
+        change(&mut state, by);
+        let parish: Parish = serde_json::from_value(state)?;
+        parish.check(&self.kinds)?;
+        self.parish = parish;
+        Ok(())
+    }
+}
+
 impl Live {
     /// Seconds a step has lasted, in and whether it is over out.
     fn play(&mut self, step: &Step, seconds: f32, dt: f32, o: &Options) -> Result<bool> {
@@ -105,6 +138,18 @@ impl Live {
         let done = match step {
             Step::Hour(hour) => {
                 (self.living.as_mut().context("no living village")?).go_on_to(*hour);
+                true
+            }
+            Step::State(by) => {
+                (self.living.as_mut().context("no living village")?).change(by)?;
+                true
+            }
+            Step::Put(name, at, turn) => {
+                let [x, y, z] = turn.map(f32::to_radians);
+                let turn = Quat::from_euler(EulerRot::ZYX, z, y, x);
+                let at = Mat4::from_rotation_translation(turn, (*at).into());
+                let living = self.living.as_mut().context("no living village")?;
+                living.review.push((name.clone(), at));
                 true
             }
             Step::Stand(at, to) => {
@@ -209,10 +254,11 @@ fn a_review_is_read_from_a_short_list() {
             { "look": [1, 2, 3] }, { "press": "X" }, { "hold": ["W^", 2.5] }, { "wait": 1 },
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
-            { "lens": null }, { "picture": "noon" } ] }"#,
+            { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
+            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 11));
+    assert_eq!((play.hz, play.steps.len()), (30, 13));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -222,6 +268,16 @@ fn a_review_is_read_from_a_short_list() {
         Step::Lens(Some(Lens::Place { .. }))
     ));
     assert!(matches!(play.steps[9], Step::Lens(None)));
+    let mut living = Living::new(vec!["william".into()], &["short-linen".into()], None).unwrap();
+    let bread = serde_json::json!([{ "kind": "loaf", "count": 2 }]);
+    let by = serde_json::json!({ "man": { "pack": bread, "body": { "hunger": 0.5 } } });
+    let tired = living.parish.man.body.tired;
+    living.change(&by).unwrap();
+    let man = &living.parish.man;
+    assert_eq!((man.pack[0].count, man.body.hunger), (2, 0.5));
+    assert_eq!(man.body.tired, tired);
+    let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
+    assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
     for letter in "WASDEILQTXZ^".chars() {
         key(letter).unwrap();
     }
