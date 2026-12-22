@@ -34,6 +34,7 @@ const START: (Date, f64) = (
     5.,
 );
 const PURSE: u32 = 9 * money::PENNY;
+const SWORD: &str = "castile";
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -45,10 +46,12 @@ pub struct Parish {
 }
 
 impl Parish {
-    /// The first morning. He wears what his fitted items show.
+    /// The first morning. He wears what his fitted items show, and has the
+    /// sword that he brought home two years ago.
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
+            sword: Some(Thing::new(SWORD)),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {

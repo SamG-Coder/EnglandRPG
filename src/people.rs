@@ -64,14 +64,14 @@ impl Rigid {
         self.then(Self::about(pivot, rotation))
     }
 
-    fn then(self, local: Self) -> Self {
+    pub(crate) fn then(self, local: Self) -> Self {
         Self {
             rotation: (self.rotation * local.rotation).normalize(),
             offset: self.point(local.offset),
         }
     }
 
-    fn undo(self) -> Self {
+    pub(crate) fn undo(self) -> Self {
         let rotation = self.rotation.conjugate();
         Self {
             rotation,

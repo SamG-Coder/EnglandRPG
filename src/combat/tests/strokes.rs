@@ -44,7 +44,7 @@ const FULL: f32 = 520.;
 /// Blade inside his own legs, trunk, head and free arm.
 pub(super) fn inside(man: &Fighter) -> f32 {
     let frame = man.last.as_ref().unwrap();
-    let blade = man.sword.blade();
+    let blade = Blade::at(man.shown().matrix(), man.sword.make);
     let covered = |p: Vec3| {
         (0..5).chain(9..21).any(|j| {
             let place = frame.joint(j);

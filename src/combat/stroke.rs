@@ -5,7 +5,7 @@
 use crate::people::Guard;
 use glam::{Quat, Vec2, Vec3};
 
-fn ease(x: f32) -> f32 {
+pub(super) fn ease(x: f32) -> f32 {
     let t = x.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
@@ -579,7 +579,7 @@ const COVER: Guard = Guard {
 /// The sword of a man who does not fight. His arm hangs, and the blade
 /// points ahead of him and down on a straight wrist, clear of his leg and of
 /// the ground.
-const CARRY: Guard = Guard {
+pub(super) const CARRY: Guard = Guard {
     grip: Vec3::new(-0.300, -0.026, 0.758),
     blade: Vec3::new(-0.150, -0.860, -0.487),
     edge: Vec3::new(-0.098, -0.477, 0.873),
@@ -750,6 +750,11 @@ impl Stroke {
         } else {
             self.sunk + (goal - self.sunk).clamp(-step, step)
         };
+    }
+
+    /// The sword hangs as at peace.
+    pub fn sunk(&self) -> bool {
+        self.sunk >= 1.
     }
 
     /// The ground under the point is so much higher than under his feet. He

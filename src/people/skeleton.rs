@@ -84,6 +84,19 @@ impl Frame {
         }
     }
 
+    /// Above the chest he has gone this far from the pose that he had before.
+    /// Trunk and legs keep theirs.
+    pub(crate) fn leave(&mut self, before: &[Rigid; JOINTS], share: f32) {
+        let legs = [0, 1].map(|i| limb(i) + THIGH..=limb(i) + TOE);
+        let after = self.joints;
+        for i in NECK..JOINTS {
+            if let Some(by) = carrier(i).filter(|_| !legs.iter().any(|leg| leg.contains(&i))) {
+                let [start, end] = [before, &after].map(|j| j[by].undo().then(j[i]));
+                self.joints[i] = self.joints[by].then(start.between(end, share));
+            }
+        }
+    }
+
     /// Approximate ground probes at the left and right ankle. Live frames
     /// include their world placement, as for the rendered body.
     pub(crate) fn foot_centres(&self) -> [Vec3; 2] {

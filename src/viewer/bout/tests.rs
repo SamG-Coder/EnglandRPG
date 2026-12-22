@@ -9,6 +9,7 @@ use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
 use winit::keyboard::KeyCode as K;
 
+mod gird;
 mod peace;
 mod week;
 

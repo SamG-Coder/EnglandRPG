@@ -150,6 +150,17 @@ impl Arm {
         }
     }
 
+    /// The hand is open, and the next command finds the arm where it wants
+    /// it.
+    pub fn rest(&mut self) {
+        self.hand.start(0.);
+        *self = Self {
+            hand: self.hand.clone(),
+            strength: self.strength,
+            ..Self::default()
+        };
+    }
+
     pub fn mount(&mut self, target: &ArmCommand) -> Base {
         if let Some(b) = self.base {
             return b;

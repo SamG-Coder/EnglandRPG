@@ -54,6 +54,11 @@ impl Make {
         &MAKES
     }
 
+    /// The sword that a thing in the village shows.
+    pub fn of(id: &str) -> Option<&'static Self> {
+        MAKES.iter().find(|make| make.id == id)
+    }
+
     /// Its place in that list.
     pub fn index(&self) -> usize {
         let own = |make: &Self| std::ptr::eq(make, self);

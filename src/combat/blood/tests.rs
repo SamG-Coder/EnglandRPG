@@ -74,7 +74,11 @@ fn stage(clothed: bool) -> Stage {
         },
         reach: vec![(Vec3::new(0., 0., 1.08), 0.32)],
     };
-    Stage::new([man(), man()], vec![blade()])
+    // One for every sword there is.
+    Stage::new(
+        [man(), man()],
+        Make::all().iter().map(|_| blade()).collect(),
+    )
 }
 
 fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
@@ -150,9 +154,14 @@ impl Room {
     }
 
     fn pass(&self, stage: &mut Stage, dt: f32) {
+        self.wield(stage, Default::default(), dt);
+    }
+
+    /// Both men have these swords in the meantime.
+    fn wield(&self, stage: &mut Stage, makes: [&'static Make; 2], dt: f32) {
         stage.advance(
             dt,
-            Self::swords(),
+            (Self::swords().0, makes),
             &Around {
                 bodies: &self.bodies,
                 skin: &Self::skin,
@@ -323,6 +332,25 @@ fn a_clean_encounter_does_nothing_and_a_new_one_starts_clean() {
         }
     }
     assert_eq!(digest(&s), digest(&fresh));
+}
+
+/// What lay on a sword goes out of sight with it, and he does not find it
+/// again on the next one.
+#[test]
+fn another_sword_is_clean_and_the_books_still_agree() {
+    let room = Room::new(0.);
+    let mut s = stage(false);
+    room.strike(&mut s, deep(0, 0.3, 1.18, 0.012));
+    room.pass(&mut s, 0.1);
+    let [first, other] = [0, 1].map(|i| &Make::all()[i]);
+    let stained = s.balance();
+    assert!(stained.steel > 0.);
+    for make in [other, first] {
+        room.wield(&mut s, [first, make], 1. / 60.);
+        let b = s.balance();
+        assert!(b.steel == 0. && b.unplaced >= stained.steel, "{b:?}");
+        assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
+    }
 }
 
 #[test]

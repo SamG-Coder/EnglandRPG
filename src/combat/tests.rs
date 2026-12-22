@@ -1,6 +1,7 @@
 mod blows;
 mod calibration;
 mod footwork;
+mod gird;
 mod limbs;
 mod peace;
 mod strokes;

@@ -77,9 +77,7 @@ impl Body {
     }
 
     /// A sword in flight, turning with `spin` as its handle moves at `hand`.
-    #[cfg(test)]
-    pub fn thrown(place: Rigid, hand: Vec3, spin: Vec3) -> Self {
-        let make = <&Make>::default();
+    pub fn thrown(make: &'static Make, place: Rigid, hand: Vec3, spin: Vec3) -> Self {
         let arm = place.rotation * Vec3::Z * make.centre;
         let axis = place.rotation * Vec3::Z;
         let along = axis * axis.dot(spin);
@@ -180,6 +178,26 @@ pub(super) struct Sword {
 }
 
 impl Sword {
+    pub fn new(make: &'static Make) -> Self {
+        Self {
+            make,
+            ..Self::default()
+        }
+    }
+
+    /// His hand has it, and it goes on as it went from the second of these
+    /// places to the first.
+    pub fn take(&mut self, [place, before]: [Rigid; 2], dt: f32) {
+        let turn = place.rotation * before.rotation.conjugate();
+        let turn = if turn.w < 0. { -turn } else { turn };
+        let hand = (place.offset - before.offset) / dt;
+        let spin = turn.to_scaled_axis() / dt;
+        *self = Self {
+            body: Some(Body::thrown(self.make, place, hand, spin)),
+            ..Self::new(self.make)
+        };
+    }
+
     pub fn placement(&self) -> Rigid {
         self.body.as_ref().map_or(STOWED, Body::placement)
     }

@@ -62,7 +62,7 @@ fn chop(man: &mut Fighter, site: Site, joints: &[usize], z: f32, tip: f32, way: 
         rotation,
         offset: start,
     };
-    let mut body = Body::thrown(place, edge * hand, spin);
+    let mut body = Body::thrown(<&Make>::default(), place, edge * hand, spin);
     let brought = body.joules();
     let mut contact = Contact::default();
     let mut response = Response::default();
