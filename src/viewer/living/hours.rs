@@ -1,8 +1,8 @@
 //! The light of the hour, eyes that get used to it, and waiting for another
-//! one.
+//! hour.
 use super::*;
 use crate::{parish::Moment, site::Interior};
-use glam::Vec4;
+use glam::{Vec2, Vec4};
 use light::Light;
 
 mod light;
@@ -14,6 +14,65 @@ const INDOORS: f32 = 7.;
 /// How far he can be dazzled, and how blind he can be, in stops. C
 const GLARE: f32 = 2.;
 const BLIND: f32 = 6.;
+/// He may shift his feet so far while he thinks about waiting, in metres.
+const STAYS: f32 = 0.6;
+
+/// What he can wait for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mark {
+    Hour,
+    Sunrise,
+    Noon,
+    Sunset,
+    Midnight,
+}
+
+impl Mark {
+    const ALL: [Self; 5] = [
+        Self::Hour,
+        Self::Sunrise,
+        Self::Noon,
+        Self::Sunset,
+        Self::Midnight,
+    ];
+
+    fn line(self, now: Moment) -> &'static str {
+        let time = match self {
+            Self::Hour => "an hour",
+            Self::Sunrise => "until sunrise",
+            Self::Noon => "until noon",
+            Self::Sunset => "until sunset",
+            Self::Midnight => "until midnight",
+        };
+        let next = self.after(now).map_or("Do not wait", |_| "Longer");
+        legend::kept(format!("Wait {time}       T   {next}"))
+    }
+
+    /// Seconds until then. What is almost here comes again tomorrow.
+    fn ahead(self, now: Moment) -> f64 {
+        let next = |hour: f64| {
+            let soon = now.next(hour);
+            if soon.since(now) > 600. {
+                return soon.since(now);
+            }
+            soon.next(hour).since(now)
+        };
+        match self {
+            Self::Hour => 3600.,
+            Self::Sunrise => next(now.daylight()[0]),
+            Self::Noon => next(12.),
+            Self::Sunset => next(now.daylight()[1]),
+            Self::Midnight => next(0.),
+        }
+    }
+
+    /// The one that comes after this one. None after the last of them.
+    fn after(self, now: Moment) -> Option<Self> {
+        let later = |m: &Self| self == Self::Hour || m.ahead(now) > self.ahead(now);
+        (Self::ALL[1..].iter().copied().filter(later))
+            .min_by(|a, b| a.ahead(now).total_cmp(&b.ahead(now)))
+    }
+}
 
 /// How far the eyes have opened, in stops, the room they are in included.
 #[derive(Clone, Copy, Default)]
@@ -44,6 +103,8 @@ pub(super) struct Hours {
     eyes: Eyes,
     /// The hour and the place of the last picture.
     last: Option<(Moment, Vec3)>,
+    /// What he thinks of waiting for, and where he stood when he began.
+    waits: Option<(Mark, Vec2)>,
 }
 
 impl Hours {
@@ -75,15 +136,49 @@ impl Hours {
     }
 }
 
+/// On guard, or already on the ground.
+fn fights(now: &Now) -> bool {
+    (now.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())
+}
+
 impl System for Hours {
-    fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
-        if key == K::KeyT {
-            now.let_pass(3600., false);
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        // It is right before his eyes, so nothing else is nearer.
+        let offer = |(mark, _): (Mark, Vec2)| Offer {
+            at: now.view.eye + 0.01 * now.view.forward,
+            reach: 1.,
+            line: mark.line(now.parish.now),
+            id: 0,
+        };
+        self.waits.map(offer).into_iter().collect()
+    }
+
+    fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
+        if let Some((mark, _)) = self.waits.take() {
+            now.let_pass(mark.ahead(now.parish.now), false);
         }
-        Ok(key == K::KeyT)
+        Ok(())
+    }
+
+    fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
+        if key != K::KeyT {
+            return Ok(false);
+        }
+        if fights(now) {
+            now.say("You cannot wait during a fight");
+            return Ok(true);
+        }
+        let next = match self.waits {
+            Some((mark, _)) => mark.after(now.parish.now),
+            None => Some(Mark::Hour),
+        };
+        self.waits = next.map(|mark| (mark, now.view.eye.truncate()));
+        Ok(true)
     }
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
+        self.waits = self.waits.filter(|(_, at)| !fights(now) && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
         let (stops, fire) = self.room(eye);
         let open = Light::of(&moment.heavens(), now.weather.deck).open;
@@ -113,6 +208,50 @@ impl System for Hours {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parish::Date;
+
+    fn on(day: i64, hour: f64) -> Moment {
+        let (year, month) = (1368, 9);
+        Moment::at(Date { year, month, day }, hour)
+    }
+
+    #[test]
+    fn he_waits_for_the_marks_in_the_order_in_which_they_come() {
+        let marks = |now: Moment| {
+            let mut all = vec![Mark::Hour];
+            while let Some(next) = all[all.len() - 1].after(now) {
+                assert!(all.len() < 6);
+                all.push(next);
+            }
+            all
+        };
+        use Mark::*;
+        assert_eq!(marks(on(5, 9.)), [Hour, Noon, Sunset, Midnight, Sunrise]);
+        assert_eq!(marks(on(5, 14.)), [Hour, Sunset, Midnight, Sunrise, Noon]);
+        assert_eq!(marks(on(5, 2.)), [Hour, Sunrise, Noon, Sunset, Midnight]);
+        // Five minutes before noon he can wait for the next noon.
+        let late = on(5, 11.92);
+        assert_eq!(marks(late), [Hour, Sunset, Midnight, Sunrise, Noon]);
+        assert!((Noon.ahead(late) - 24.08 * 3600.).abs() < 1.);
+        assert_eq!(Sunset.line(late), "Wait until sunset       T   Longer");
+        assert_eq!(Noon.line(late), "Wait until noon       T   Do not wait");
+        for mark in Mark::ALL {
+            let now = on(5, 9.);
+            let then = now.after(mark.ahead(now));
+            let [rise, set] = then.daylight();
+            let hour = [10., rise, 12., set, 0.][mark as usize];
+            assert!((then.hour() - hour).abs() < 0.05, "{mark:?}");
+        }
+    }
+
+    #[test]
+    fn a_fire_keeps_the_eyes_from_opening_and_less_so_from_afar() {
+        let at = |metres: f32| by_the_fire(0.86 / (metres * metres));
+        assert!((at(1.) - 1.).abs() < 0.1 && (at(4.) - at(2.) - 1.).abs() < 1e-4);
+        // By day a fire changes nothing, however near he is.
+        assert!(at(0.5) >= 0.);
+        assert_eq!(3f32.min(by_the_fire(0.)), 3.);
+    }
 
     #[test]
     fn eyes_open_slowly_and_close_fast_at_any_rate() {

@@ -131,7 +131,7 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword and **L** takes the torch. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
 ### Graphics
 
