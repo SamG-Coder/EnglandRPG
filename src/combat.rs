@@ -497,6 +497,11 @@ impl Duel {
         Ok(())
     }
 
+    /// What everybody wears now, one bit for each fitted item.
+    pub(crate) fn dress(&mut self, dress: &[u32]) {
+        self.flesh.dress(dress);
+    }
+
     /// Seconds since both men took their places.
     fn time(&self) -> f32 {
         self.steps as f32 * STEP

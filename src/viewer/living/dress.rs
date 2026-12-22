@@ -73,6 +73,13 @@ impl Dress {
 }
 
 impl System for Dress {
+    fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        if let Some(bout) = &mut now.bout {
+            bout.duel.dress(&self.now(now.parish));
+        }
+        Ok(())
+    }
+
     fn show(&self, parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
         pose.dress = self.now(parish);
     }
