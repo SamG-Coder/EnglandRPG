@@ -25,7 +25,11 @@ use grid::Grid;
 /// Rounds over all threads in one step of the clock.
 const PASSES: usize = 6;
 /// Steps that a garment takes to come to rest after a jump.
-const SETTLE: u32 = 36;
+pub(super) const SETTLE: u32 = 36;
+/// Steps before the first picture of one that goes on while the game runs. It
+/// settles on him from there, so that no picture has to wait for it. With so
+/// many no more shows through it than at any other moment of a run.
+pub(super) const BEGIN: u32 = 8;
 /// One node in so many looks for a nearer place on the body in each step.
 const SEARCH: usize = 4;
 const GRAVITY: f32 = 9.81;
@@ -458,10 +462,12 @@ struct Ring {
     most: f32,
 }
 
-/// A sleeve node beside the body of the garment.
+/// A sleeve node beside the body of the garment, and the node of the body
+/// next to it, now and in the fitted drape.
 struct Slip {
     slot: u32,
     near: u32,
+    home: u32,
     gap: f32,
 }
 
@@ -903,6 +909,7 @@ impl Hung {
             self.slips.push(Slip {
                 slot: i,
                 near,
+                home: near,
                 gap: gap.clamp(0., 0.004),
             });
         }
@@ -1021,7 +1028,23 @@ impl Hung {
         }
     }
 
-    /// Follow the wearer to a new pose in a number of equal steps.
+    /// Forget what it has touched since it was fitted. Every node looks for
+    /// its place on the skin in the next step.
+    pub fn renew(&mut self) {
+        self.near.copy_from_slice(&self.home);
+        self.lost.fill(1.);
+        for state in [&mut self.hollow, &mut self.spare, &mut self.close] {
+            state.fill(0.);
+        }
+        for slip in &mut self.slips {
+            slip.near = slip.home;
+        }
+        self.raised = [false; 2];
+        self.ticks = 0;
+    }
+
+    /// Follow the wearer to a new pose in a number of equal steps, or start
+    /// again in that pose and settle for as many.
     pub fn integrate(
         &mut self,
         frame: &Frame,
@@ -1068,7 +1091,7 @@ impl Hung {
         let dt = air.ticks * STEP;
         if reset {
             self.start();
-            for _ in 0..SETTLE {
+            for _ in 0..steps {
                 self.step(
                     1.,
                     STEP,
