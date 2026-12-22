@@ -15,8 +15,7 @@ use std::{collections::BTreeMap, rc::Rc};
 #[cfg(test)]
 mod tests;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Zeroable)]
 struct Driver {
     rest: Vec3,
     vertex: u32,
@@ -27,7 +26,58 @@ struct Driver {
     hinge: Vec3,
     flex: f32,
 }
-const _: () = assert!(size_of::<Driver>() == 64);
+
+/// A vertex as the card reads it. Whole shoots share a hinge, so each of
+/// their vertices needs only the number of it. See deform.comp.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Bound {
+    rest: Vec3,
+    vertex: u32,
+    normal: Vec3,
+    hinge: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Hinge {
+    pivot: Vec3,
+    phase: f32,
+    axis: Vec3,
+    flex: f32,
+}
+const WOOD: u32 = 1 << 31;
+
+fn bind(rig: &[Driver]) -> (Vec<Bound>, Vec<Hinge>) {
+    let bits = |v: Vec3| v.to_array().map(f32::to_bits);
+    // Never empty, as a binding needs an entry.
+    let mut hinges = vec![Hinge::zeroed()];
+    let bound = rig.iter().map(|v| {
+        let leaf = v.wind >> 24 != 0;
+        let hinge = if leaf || bits(v.pivot) != bits(v.rest) {
+            let hinge = Hinge {
+                pivot: v.pivot,
+                phase: v.phase,
+                axis: v.hinge,
+                flex: v.flex,
+            };
+            // The vertices of a shoot follow each other.
+            if bytemuck::bytes_of(&hinge) != bytemuck::bytes_of(&hinges[hinges.len() - 1]) {
+                hinges.push(hinge);
+            }
+            (hinges.len() - 1) as u32 | if leaf { 0 } else { WOOD }
+        } else {
+            u32::MAX
+        };
+        Bound {
+            rest: v.rest,
+            vertex: v.vertex,
+            normal: v.normal,
+            hinge,
+        }
+    });
+    (bound.collect(), hinges)
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -450,7 +500,7 @@ impl Stand {
 
 pub(super) struct Deformer {
     kernel: Kernel<Pose>,
-    _rig: Buffer,
+    _rig: [Buffer; 2],
     previous_base: u32,
     stream_prefix: u32,
     count: u32,
@@ -490,15 +540,20 @@ impl Deformer {
             .fold(0f32, f32::max)
             .sqrt();
         let trunk_share = (height / height.max(radius)).min(0.8);
-        let rig = stage.upload(&data, Usage::empty())?;
+        let (bound, hinges) = bind(&data);
+        let rig = [
+            stage.upload(&bound, Usage::empty())?,
+            stage.upload(&hinges, Usage::empty())?,
+        ];
         let end = history.end;
         let history = History::allocate(g, s, Some(history), stream_prefix)?.unwrap();
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
         // Bodies follow in the same two buffers and move at the same time.
         let (live, _) = vertices.run::<Vertex>(0..end - stream_prefix);
         let (old, _) = history.previous.run::<Vec4>(0..end - history.previous_base);
+        let [bound, hinges] = rig.each_ref().map(|b| b.desc()[0]);
         let out = Self {
-            kernel: Kernel::new(g, shader, &[rig.desc()[0], live, old])?,
+            kernel: Kernel::new(g, shader, &[bound, live, old, hinges])?,
             _rig: rig,
             previous_base: history.previous_base,
             stream_prefix,

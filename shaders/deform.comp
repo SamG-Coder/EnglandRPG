@@ -6,13 +6,21 @@ layout(local_size_x=128) in;
 struct Vertex { vec4 p, n, tint, tex; };
 struct Driver {
     vec3 rest; uint vertex;
-    vec3 normal; uint wind;
-    vec3 pivot; float phase;
-    vec3 hinge; float flex;
+    vec3 normal; uint hinge;
 };
+// All vertices of a shoot turn about one of these.
+struct Hinge {
+    vec3 pivot; float phase;
+    vec3 axis; float flex;
+};
+// Wood has no hinge. Nearly all of it moves with its own place, and only
+// tiny caps borrow the place of a neighbour.
+const uint WOOD=0x80000000u;
+const uint FREE=0xffffffffu;
 layout(std430,set=0,binding=0) readonly buffer Rig { Driver drivers[]; };
 layout(std430,set=0,binding=1) buffer LiveMesh { Vertex vertices[]; };
 layout(std430,set=0,binding=2) writeonly buffer OldPose { vec4 previousPosition[]; };
+layout(std430,set=0,binding=3) readonly buffer Shoots { Hinge hinges[]; };
 layout(push_constant) uniform Pose {
     float t;
     float oldT;
@@ -75,8 +83,8 @@ vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
     // Playback wraps at 24 hours. Finish the gust with the same
     // zero displacement and zero slope that begin the next cycle.
     float ramp=smoothstep(0.,.28,min(t,86400.-t));
-    bool leaf=(v.wind>>24u)!=0u;
-    vec3 p=v.pivot;
+    bool leaf=v.hinge<WOOD;
+    vec3 p=v.hinge==FREE?v.rest:hinges[v.hinge&~WOOD].pivot;
 
     // A continuous quadratic flex field keeps the root and its slope fixed.
     // This models a small breeze, not independent branch joint simulation.
@@ -106,13 +114,14 @@ vec3 positionAt(Driver v,float t,float crownWave,out vec3 n) {
 
     // One petiole hinge for all vertices of a shoot, including the sides
     // of a curved basal row. Keep the TreeGen phase and angular rate.
-    float rate=8.+7.*v.flex;
-    float wave=sin(rate*t+v.phase)+.31*sin(1.71*rate*t+2.71*v.phase);
-    float angle=(.042+.065*v.flex)*ramp*wave;
+    Hinge shoot=hinges[v.hinge];
+    float rate=8.+7.*shoot.flex;
+    float wave=sin(rate*t+shoot.phase)+.31*sin(1.71*rate*t+2.71*shoot.phase);
+    float angle=(.042+.065*shoot.flex)*ramp*wave;
     float s=sin(angle), hsin=sin(.5*angle);
     float c=2.*hsin*hsin;
-    vec3 delta=rotateAbout(v.rest-p,v.hinge,s,c);
-    n=rotateAbout(n,v.hinge,s,c);
+    vec3 delta=rotateAbout(v.rest-p,shoot.axis,s,c);
+    n=rotateAbout(n,shoot.axis,s,c);
 
     // Carry the shoot in the proper rotation of the branch deformation
     // gradient I + breeze * gradient^T. Its polar factor rotates about w

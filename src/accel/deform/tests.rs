@@ -96,6 +96,42 @@ fn blade_bindings() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn every_vertex_finds_the_hinge_of_its_shoot() -> Result<()> {
+    let rig = drivers(&elder()?)?;
+    let (bound, hinges) = super::bind(&rig);
+    let bits = |v: Vec4| v.to_array().map(f32::to_bits);
+    let mut borrowed = 0;
+    for (v, b) in rig.iter().zip(&bound) {
+        assert!((b.rest, b.normal, b.vertex) == (v.rest, v.normal, v.vertex));
+        let leaf = v.wind >> 24 != 0;
+        assert_eq!(b.hinge < super::WOOD, leaf);
+        let pivot = if b.hinge == u32::MAX {
+            b.rest
+        } else {
+            borrowed += u32::from(!leaf);
+            hinges[(b.hinge & !super::WOOD) as usize].pivot
+        };
+        assert_eq!(bits(pivot.extend(0.)), bits(v.pivot.extend(0.)));
+        if leaf {
+            let hinge = hinges[b.hinge as usize];
+            assert_eq!(
+                bits(hinge.axis.extend(hinge.phase)),
+                bits(v.hinge.extend(v.phase))
+            );
+            assert_eq!(hinge.flex, v.flex);
+        }
+    }
+    // 12,245 regular blades, 175 detailed shoots and some tiny caps.
+    println!(
+        "{} hinges for {} vertices, {borrowed} caps",
+        hinges.len(),
+        rig.len()
+    );
+    assert!((12_420..14_000).contains(&hinges.len()) && borrowed < 1000);
+    Ok(())
+}
+
 fn sample(
     world: &mut World,
     q: &mut Queue,
@@ -307,7 +343,11 @@ impl super::Deformer {
                 cmd,
                 uploads: vec![],
             };
-            let rig = staging.upload(&subset, Usage::empty())?;
+            let (bound, hinges) = super::bind(&subset);
+            let rig = [
+                staging.upload(&bound, Usage::empty())?,
+                staging.upload(&hinges, Usage::empty())?,
+            ];
             q.barrier(
                 Stage::TRANSFER,
                 COMPUTE,
@@ -319,7 +359,7 @@ impl super::Deformer {
                 kernel: super::Kernel::new(
                     g,
                     shader,
-                    &[&rig, &r.vertices, r.previous_positions()].map(|b| b.desc()[0]),
+                    &[&rig[0], &r.vertices, r.previous_positions(), &rig[1]].map(|b| b.desc()[0]),
                 )?,
                 _rig: rig,
                 previous_base: self.previous_base,
