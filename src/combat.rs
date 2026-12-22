@@ -103,6 +103,8 @@ struct Fighter {
     fall: Option<Fall>,
     /// Cuts through skin, oldest first. Appearance and bleeding read these.
     wounds: Vec<wound::Wound>,
+    /// Bones that were cut through, and where in the bind pose.
+    stumps: Vec<(usize, Vec3)>,
     contacts: u32,
     /// This sword against either body, its owner's included.
     touch: [cut::Contact; 2],
@@ -152,6 +154,7 @@ impl Fighter {
             earlier: None,
             fall: None,
             wounds: Vec::with_capacity(wound::WOUNDS),
+            stumps: Vec::new(),
             contacts: 0,
             touch: Default::default(),
             blow: None,
@@ -172,6 +175,7 @@ impl Fighter {
         self.earlier = None;
         self.fall = None;
         self.wounds.clear();
+        self.stumps.clear();
         self.muscles = arm::Arm::new(self.grip);
         self.anatomy.heal();
         self.contacts = 0;
@@ -250,11 +254,14 @@ impl Fighter {
             let cause = self.response.cause(legs);
             let fall = self.fall.get_or_insert_with(|| {
                 let start = self.last.as_ref().unwrap_or(frame);
-                let fall = Fall::by(&self.walk, start, self.response.impact, cause);
-                match &self.earlier {
-                    Some(earlier) => fall.carry(earlier),
-                    None => fall,
+                let mut fall = Fall::by(&self.walk, start, self.response.impact, cause);
+                if let Some(earlier) = &self.earlier {
+                    fall = fall.carry(earlier);
                 }
+                for &(joint, place) in &self.stumps {
+                    fall.lose(joint, place);
+                }
+                fall
             });
             *frame = fall.advance(dt, floor);
             None

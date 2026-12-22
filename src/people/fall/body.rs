@@ -357,7 +357,7 @@ impl Body {
     }
 
     /// Far end of a segment's bone in the bind pose.
-    fn end(&self, i: usize) -> Vec3 {
+    pub fn end(&self, i: usize) -> Vec3 {
         match base(i) {
             HEAD => self.pivot[i] + Vec3::Z * 0.22,
             k if k < HEAD => self.pivot[i + 1],
@@ -367,6 +367,12 @@ impl Body {
                 _ => self.pivot[i + 1],
             },
         }
+    }
+
+    /// How far a place lies along the bone from this joint to the next.
+    pub fn share(&self, joint: usize, place: Vec3) -> f32 {
+        let (from, bone) = (self.pivot[joint], self.end(joint) - self.pivot[joint]);
+        ((place - from).dot(bone) / bone.length_squared()).clamp(0., 1.)
     }
 
     /// Whether a segment hangs on this joint.

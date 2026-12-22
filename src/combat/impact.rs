@@ -272,6 +272,12 @@ impl Duel {
             let plane = [wound.entry, wound.along.cross(wound.inward)];
             // The blade is lighter than the limb and passes on little speed.
             self.flesh.sever(man, wound.joint, plane, blow * 0.08);
+            let stump = (Flesh::bone(wound.joint), wound.entry);
+            let f = &mut self.fighters[man];
+            if let Some(fall) = &mut f.fall {
+                fall.lose(stump.0, stump.1);
+            }
+            f.stumps.push(stump);
         } else {
             let point = wound.entry + wound.inward * wound.depth;
             let turn = Flesh::yielding(wound.joint, wound.inward, 24.);

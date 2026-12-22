@@ -363,6 +363,12 @@ impl Flesh {
         });
     }
 
+    /// The bone that a blow to this joint goes through. A finger counts as the
+    /// hand.
+    pub fn bone(joint: usize) -> usize {
+        rig::bone(joint)
+    }
+
     /// Break the bone of `joint` at a point. Everything past it follows
     /// `turn`, a rotation in the bind pose about that point. With `through`
     /// the near end comes out of the skin on the outside of the bend.

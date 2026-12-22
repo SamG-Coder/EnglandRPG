@@ -642,6 +642,32 @@ fn loose_timber_around_the_feet_lets_a_man_go() {
 }
 
 #[test]
+fn nobody_leans_on_a_limb_he_has_lost() {
+    let walk = level(-0.0354);
+    let start = ready(&walk, &|_| 0.);
+    for (joint, along) in [
+        (limb(0) + FOREARM, 0.4),
+        (limb(1) + THIGH, 0.7),
+        (limb(1) + SHIN, 0.2),
+    ] {
+        let mut man = Fall::by(&walk, &start, Vec3::new(0.3, 0.6, 0.), Cause::Blow);
+        let whole = &man.motion.body;
+        let place = whole.pivot[joint].lerp(whole.end(joint), along) + Vec3::Y * 0.04;
+        assert!((whole.share(joint, place) - along).abs() < 0.05);
+        man.lose(joint, place);
+        for _ in 0..360 {
+            man.advance(1. / 120., &|_| 0.);
+            let body = &man.motion.body;
+            assert!(
+                man.presses()
+                    .all(|p| p.joint == joint || !body.beyond(joint, p.joint)),
+                "he leans on what hung on {joint}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_severed_limb_parts_from_the_man_and_both_come_to_rest() {
     let walk = level(-0.0354);
     let start = ready(&walk, &|_| 0.);

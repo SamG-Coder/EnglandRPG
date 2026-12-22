@@ -223,6 +223,13 @@ impl Fall {
         }
     }
 
+    /// Take away a limb that something else moves from now on. The cut lies at
+    /// `place` in the bind pose. He no longer leans on what he has lost.
+    pub(crate) fn lose(&mut self, joint: usize, place: Vec3) {
+        let along = self.motion.body.share(joint, place);
+        self.sever(joint, along, Vec3::ZERO);
+    }
+
     /// Let a man who stumbled get up as soon as he can. Until this is
     /// called he stays on the ground with his eyes open.
     pub(crate) fn rise(&mut self, walk: &Arc<Walk>) {
