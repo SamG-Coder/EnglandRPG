@@ -414,6 +414,12 @@ impl Panel {
             .map(|b| b.action)
     }
 
+    /// What a control does that is on the page under this name.
+    pub(crate) fn named(self, label: &str) -> Option<Action> {
+        let mut buttons = self.buttons().into_iter();
+        buttons.find(|b| b.label == label).map(|b| b.action)
+    }
+
     pub(crate) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
         let g = Geometry::new(size);
         let Rect(x, y, w, h) = self
