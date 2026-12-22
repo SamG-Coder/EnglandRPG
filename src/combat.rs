@@ -536,6 +536,17 @@ impl Duel {
         self.rival.course.as_ref()
     }
 
+    pub(crate) fn led_mut(&mut self) -> Option<&mut Course> {
+        self.rival.course.as_mut()
+    }
+
+    /// What the other man has before him where he stands, and whose eyes he
+    /// looks into while nobody fights.
+    pub(crate) fn turn(&mut self, side: Vec2, eyes: Option<Vec3>) {
+        self.rival.side = Some(side);
+        self.rival.look(eyes);
+    }
+
     /// Others whom he has to pass on his way.
     pub(crate) fn mind(&mut self, others: Vec<Body>) {
         self.rival.others = others;

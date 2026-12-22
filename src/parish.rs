@@ -56,6 +56,9 @@ pub struct Parish {
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
+    /// When it began to rain, and when it rained last.
+    #[serde(default)]
+    pub rain: Option<[Moment; 2]>,
 }
 
 impl Parish {
@@ -75,6 +78,7 @@ impl Parish {
             now: Moment::at(START.0, START.1),
             man,
             folk: Folk::new(),
+            rain: None,
         }
     }
 

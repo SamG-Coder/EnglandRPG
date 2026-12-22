@@ -906,8 +906,10 @@ impl Live {
             let around = living::Around {
                 floor,
                 bout: self.bout.as_deref_mut(),
+                gate: self.gate.as_mut(),
                 view: control,
                 lens: camera,
+                weather: self.playback.conditions(),
             };
             camera = living.advance(dt, around, frames)?;
             self.cue = living.cue().unwrap_or(self.cue);

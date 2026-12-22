@@ -73,6 +73,7 @@ pub(super) struct Now<'a> {
     pub cast: &'a [String],
     pub floor: &'a mut Footing,
     pub bout: Option<&'a mut Bout>,
+    pub gate: Option<&'a mut gate::Gate>,
     /// His eyes and where he looks.
     pub view: scene::Camera,
     /// Where the picture is taken from. A system may move it.
@@ -81,6 +82,7 @@ pub(super) struct Now<'a> {
     /// by in one picture.
     pub dt: f32,
     pub passed: f64,
+    pub weather: crate::weather::Sample,
     cue: &'a mut Option<(&'static str, f32)>,
     passage: &'a mut Option<Passage>,
 }
@@ -132,8 +134,10 @@ trait System {
 pub(super) struct Around<'a> {
     pub floor: &'a mut Footing,
     pub bout: Option<&'a mut Bout>,
+    pub gate: Option<&'a mut gate::Gate>,
     pub view: scene::Camera,
     pub lens: scene::Camera,
+    pub weather: crate::weather::Sample,
 }
 
 /// In the order in which they go on. The people come first, so that all the
@@ -237,10 +241,12 @@ macro_rules! now {
             cast: &$it.cast,
             floor: $around.floor,
             bout: $around.bout,
+            gate: $around.gate,
             view: $around.view,
             lens: $around.lens,
             dt: $dt,
             passed: $it.passed,
+            weather: $around.weather,
             cue: &mut $it.cue,
             passage: &mut $it.passage,
         }
@@ -291,7 +297,7 @@ impl Living {
         );
         self.objects = Objects::new(&scene.objects);
         let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
-        self.systems.folk.settle(walks, &self.cast, floor)
+        (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
     /// Nobody wants to fight, and no sword is out.
@@ -472,8 +478,10 @@ impl Live {
         let around = Around {
             floor,
             bout: self.bout.as_deref_mut(),
+            gate: self.gate.as_mut(),
             view: self.renderer.camera,
             lens: self.renderer.camera,
+            weather: self.playback.conditions(),
         };
         let done = living.press(k, around);
         let pack = living.wants_pack();

@@ -1,0 +1,472 @@
+//! The whole village on the real ground, day after day, without a picture.
+use super::*;
+use crate::{
+    parish::{DAY, Date},
+    weather::Weather,
+};
+use std::{
+    collections::{BTreeMap, HashSet},
+    thread,
+};
+
+/// The player, and those who have a body in the test.
+const FIVE: [&str; 5] = [
+    "william",
+    "nicholas",
+    "alan",
+    "john-carter",
+    "henry-rogerson",
+];
+
+/// The ground and the gate of the real village.
+fn village() -> (Footing, gate::Gate) {
+    let name = env::var_os("ENGLANDRPG_SITE")
+        .map_or_else(|| PathBuf::from("out/holding/village.json"), PathBuf::from);
+    let scene = Scene::load(&name).expect("load the actual playable export");
+    let mut floor = Footing::new(&scene).unwrap();
+    floor.prepare_camera(&scene);
+    let gate = scene.site.as_ref().unwrap().gate.clone().unwrap();
+    (floor, gate)
+}
+
+fn on(day: i64, hour: f64) -> Moment {
+    let (year, month) = (1368, 9);
+    Moment::at(Date { year, month, day }, hour)
+}
+
+/// Every way that anybody goes in a month, dry or wet.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
+    let (floor, _) = village();
+    let rounds = Rounds::all();
+    let begun = Instant::now();
+    let ways = Ways::new(&floor, &rounds.lanes);
+    println!(
+        "the ground took {:.0} ms",
+        begun.elapsed().as_secs_f32() * 1e3
+    );
+    let mut legs = BTreeSet::new();
+    for day in 5..33 {
+        for who in 0..rounds.rounds.len() {
+            for wet in [false, true] {
+                let mut now = on(1, 0.).after((day - 1) as f64 * DAY);
+                let end = now.after(DAY);
+                while now < end {
+                    let due = rounds.due(who, now, wet);
+                    legs.insert([due.before, due.place]);
+                    now = now.after(due.left + 1.);
+                }
+            }
+        }
+    }
+    let mut took = vec![];
+    let mut metres = 0.;
+    for [from, to] in &legs {
+        let [a, b] = [from, to].map(|i| &rounds.places[*i]);
+        let begun = Instant::now();
+        let way = ways.find(a.spot(0)[0], b.spot(0)[0]);
+        took.push(begun.elapsed().as_secs_f32() * 1e3);
+        let Some(way) = way else {
+            panic!("no way from {} to {}", a.id, b.id);
+        };
+        metres += way.length();
+        let straight = a.spot(0)[0].distance(b.spot(0)[0]);
+        if way.length() > 1.6 * straight + 12. {
+            println!(
+                "{:5.0} m instead of {straight:.0} from {} to {}",
+                way.length(),
+                a.id,
+                b.id
+            );
+        }
+    }
+    took.sort_by(f32::total_cmp);
+    println!(
+        "{} ways of {:.0} m, {:.1} s in all, the longest search {:.0} ms",
+        took.len(),
+        metres / took.len() as f32,
+        took.iter().sum::<f32>() * 1e-3,
+        took[took.len() - 1]
+    );
+}
+
+/// How far this point is from the nearest wall.
+fn wall(floor: &Footing, at: Vec2) -> f32 {
+    let far = (floor.solids()).map(|[lo, hi]| at.distance(at.clamp(lo, hi)));
+    far.fold(f32::MAX, f32::min)
+}
+
+/// The narrowest point on the way from one place to another: the door.
+fn door(floor: &Footing, ends: [&str; 2]) -> Vec2 {
+    let rounds = Rounds::all();
+    let [from, to] = ends.map(|id| rounds.places[rounds.place(id).unwrap()].spot(0)[0]);
+    let way = Ways::new(floor, &rounds.lanes).find(from, to).unwrap();
+    (4..(way.length() * 4.) as usize - 8)
+        .map(|k| way.at(0.25 * k as f32))
+        .min_by(|a, b| wall(floor, *a).total_cmp(&wall(floor, *b)))
+        .unwrap()
+}
+
+/// Somebody on his way: when he set out, how long the way is, the seconds
+/// since then, and those that he stood still.
+#[derive(Default)]
+struct Trip {
+    from: Option<Moment>,
+    metres: Option<f32>,
+    seconds: f32,
+    stood: f32,
+}
+
+/// What happens while they live.
+#[derive(Default)]
+struct Log {
+    /// Milliseconds that the systems took for each picture, and its hour.
+    took: Vec<(f32, Moment)>,
+    was: Vec<(Vec2, Trip)>,
+    /// Seconds that they lost on a way, and a line about it.
+    trips: Vec<(f32, String)>,
+    together: HashSet<[usize; 2]>,
+    meetings: Vec<(Moment, [usize; 2], Vec2)>,
+    /// How often somebody took hold of the gate.
+    gate: usize,
+    held: bool,
+}
+
+fn time(now: Moment) -> String {
+    format!("{} {:.2}", &now.day_name()[..3], now.hour())
+}
+
+impl Log {
+    fn note(&mut self, stage: &mut Stage, dt: f32, leap: bool) {
+        let now = stage.living.parish.now;
+        let men = stage.frames.len();
+        let places: Vec<Vec2> = (0..men).map(|i| stage.at(i)).collect();
+        self.was.resize_with(men, Default::default);
+        for i in 1..men {
+            let left = stage.left(i);
+            let who = &stage.living.cast[i];
+            let (at, trip) = &mut self.was[i];
+            let metres = places[i].distance(*at);
+            // He is drawn a little beside his way until somebody sees him.
+            assert!(
+                leap || metres < 2. * dt + 0.03,
+                "{who} jumps {metres} m to {}, {}",
+                places[i],
+                time(now)
+            );
+            assert!(
+                metres < 1e-4 || wall(&stage.floor, places[i]) > 0.2,
+                "{who} is in a wall at {}, {}",
+                places[i],
+                time(now)
+            );
+            *at = places[i];
+            let person = &stage.living.parish.folk[who];
+            if person.does.is_none() && !leap {
+                trip.from = trip.from.or(Some(now));
+                trip.metres = trip.metres.or(left);
+                trip.seconds += dt;
+                trip.stood += if metres < 0.1 * dt { dt } else { 0. };
+            } else if let Some(from) = trip.from {
+                let round = Rounds::all().number(who).unwrap();
+                let pace = Rounds::all().rounds[round].pace;
+                let far = trip.metres.unwrap_or(0.);
+                let lost = trip.seconds - far / pace;
+                let line = format!(
+                    "{}, {who} to {}: {far:.0} m, {:.0} s, stood {:.0}",
+                    time(from),
+                    person.place,
+                    trip.seconds,
+                    trip.stood
+                );
+                self.trips.push((lost, line));
+                *trip = Trip::default();
+            }
+            for k in 0..i {
+                let far = places[i].distance(places[k]);
+                let two = [k, i];
+                let walks = [k, i].map(|n| self.was[n].1.from.is_some());
+                if far < 1.4 && walks != [false; 2] {
+                    if self.together.insert(two) {
+                        self.meetings.push((now, two, places[i]));
+                    }
+                } else if far > 2.5 {
+                    self.together.remove(&two);
+                }
+            }
+        }
+        let held = stage.gate.as_ref().is_some_and(|gate| gate.held.is_some());
+        self.gate += usize::from(held && !self.held);
+        self.held = held;
+    }
+
+    /// What the pictures cost, and which of them cost most.
+    fn times(&self) -> String {
+        let mut all = self.took.clone();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let at = |share: f64| all[((all.len() - 1) as f64 * share) as usize].0;
+        let most: Vec<String> = (all.iter().rev().take(6))
+            .map(|(took, now)| format!("{took:.3} at {}", time(*now)))
+            .collect();
+        format!(
+            "{} pictures: median {:.4} ms, 99 of 100 {:.4}, 999 of 1000 {:.4}, the longest {}",
+            all.len(),
+            at(0.5),
+            at(0.99),
+            at(0.999),
+            most.join(", ")
+        )
+    }
+}
+
+/// The hour of rain on each day of the week from Tuesday on.
+fn weather(day: i64, hour: f64) -> Sample {
+    let kind = match (day, hour) {
+        (6, 9.5..13.) => Weather::Rain,
+        (7, _) => Weather::Shower,
+        (9, 4.0..17.) => Weather::Downpour,
+        (10, _) => Weather::Drizzle,
+        _ => Weather::Fair,
+    };
+    kind.sample((hour * 240.) as f32, true)
+}
+
+impl Stage {
+    fn whole(cast: &[&str], eye: Vec2) -> Self {
+        let (mut floor, mut gate) = village();
+        gate.set(&mut floor, [true; 2]);
+        let mut stage = Self::new(cast, Rounds::all(), floor, eye);
+        stage.gate = Some(gate);
+        stage
+    }
+
+    /// Nobody goes anywhere for a while.
+    fn quiet(&mut self) -> bool {
+        let all = &self.village().all;
+        (all.iter()).all(|man| matches!(man.goes, Goes::Nowhere) && man.left > 400.)
+    }
+
+    fn timed(&mut self, dt: f32, log: &mut Log) {
+        self.village().finder.settle();
+        self.draw(dt);
+        let took = self.took.as_secs_f32() * 1e3;
+        log.took.push((took, self.living.parish.now));
+    }
+
+    /// Metres that lie before somebody on his way.
+    fn left(&mut self, i: usize) -> Option<f32> {
+        let course = if i == 1 {
+            self.bout.duel.led()
+        } else {
+            self.village().others.whereabouts(i - 2).2
+        };
+        course.map(Course::left)
+    }
+
+    fn doing(&self, act: Act) -> usize {
+        let folk = self.living.parish.folk.values();
+        folk.filter(|it| it.does == Some(act)).count()
+    }
+}
+
+/// Fair weather, rain, showers, a downpour and a drizzle, two days of rest,
+/// the gate shut, and the player in the way. What comes back are the log and
+/// the map of the first day.
+fn week() -> (Stage, Log, serde_json::Value) {
+    const DT: f32 = 1. / 30.;
+    let lane = Vec2::new(3., 20.);
+    let mut stage = Stage::whole(&FIVE, lane);
+    let [north, south] = [["west-6-table", "smith-stand"], ["west-4-table", "strips"]]
+        .map(|ends| door(&stage.floor, ends));
+    let gate = Vec2::new(0.6, 9.7);
+    let stands = [
+        (6, 14.8, 16.5, gate),
+        (7, 11.4, 13.4, south),
+        (9, 17., 19., south),
+        (11, 5., 7., south),
+        (11, 11.4, 13.4, north),
+    ];
+    let mut log = Log::default();
+    let (mut checked, mut tracks) = (0, BTreeMap::<String, Vec<[f32; 3]>>::new());
+    let end = on(12, 5.);
+    let mut pictures = 0usize;
+    while stage.living.parish.now < end {
+        let now = stage.living.parish.now;
+        let (day, hour) = (now.date().day, now.hour());
+        stage.weather = weather(day, hour);
+        // He goes there while nobody is near.
+        let there = (stands.iter())
+            .find(|(on, from, until, _)| *on == day && (*from..*until).contains(&hour))
+            .map_or(lane, |stand| stand.3);
+        let alone = (1..stage.frames.len()).all(|i| stage.at(i).distance(there) > 1.5);
+        if alone && stage.view.eye.truncate().distance(there) > 0.5 {
+            stage.moves(there);
+        }
+        let quiet = pictures > 0 && stage.quiet();
+        stage.haste = if quiet { 300. } else { 1. };
+        stage.timed(DT, &mut log);
+        log.note(&mut stage, DT, pictures == 0);
+        pictures += 1;
+        if day == 5 && pictures.is_multiple_of(45) {
+            for (who, it) in &stage.living.parish.folk {
+                let track = tracks.entry(who.clone()).or_default();
+                let [x, y] = it.at;
+                if track.last().is_none_or(|last| [last[0], last[1]] != it.at) {
+                    track.push([x, y, hour as f32]);
+                }
+            }
+        }
+        // Once a day and a night everybody is looked at.
+        let passes = |at: f64| hour < at && stage.living.parish.now.hour() >= at;
+        let folk = &stage.living.parish.folk;
+        assert_eq!(folk.len(), 94);
+        if passes(2.) {
+            for (who, it) in folk {
+                let home = stage.living.parish.at_home(who) && it.does == Some(Act::Sleep);
+                assert!(home || it.does == Some(Act::Watch), "{who} is at {it:?}");
+            }
+            assert_eq!(stage.doing(Act::Watch), 4);
+            checked += 1;
+        }
+        if passes(9.) && [8, 10].contains(&day) {
+            let late: Vec<_> = (folk.iter())
+                .filter(|(_, it)| it.does != Some(Act::Pray))
+                .collect();
+            assert!(late.len() < 3, "they are late for Mass: {late:?}");
+            checked += 1;
+        }
+        if day == 9 && passes(11.) {
+            let out = |it: &&Person| {
+                it.does == Some(Act::Work) && ["strips", "stubble"].contains(&it.place.as_str())
+            };
+            assert_eq!(
+                folk.values().filter(out).count(),
+                0,
+                "they reap in the rain"
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 7 + 2 + 1);
+    let rounds = Rounds::all();
+    let map = serde_json::json!({
+        "tracks": tracks,
+        "lanes": rounds.lanes.iter()
+            .map(|lane| lane.iter().map(|p| p.to_array()).collect::<Vec<_>>())
+            .collect::<Vec<_>>(),
+        "places": rounds.places.iter()
+            .map(|place| (place.id.clone(), place.spot(0)[0].to_array(), place.does))
+            .collect::<Vec<_>>(),
+        "homes": rounds.rounds.iter()
+            .map(|round| (round.who.clone(), round.home.clone()))
+            .collect::<BTreeMap<_, _>>(),
+    });
+    (stage, log, map)
+}
+
+#[test]
+#[ignore = "requires a prepared Village and a few minutes"]
+fn everybody_lives_a_whole_week() {
+    // Twice at the same time. What takes long in one of them only is the
+    // computer's doing.
+    let play = || {
+        let (stage, log, map) = week();
+        assert!(stage.gate.as_ref().unwrap().closed());
+        (stage.nearest, log, map)
+    };
+    let [(nearest, mut log, map), (again, other, _)] = thread::scope(|scope| {
+        [0, 1]
+            .map(|_| scope.spawn(play))
+            .map(|week| week.join().unwrap())
+    });
+    assert_eq!((nearest, log.took.len()), (again, other.took.len()));
+    for (a, b) in log.took.iter_mut().zip(&other.took) {
+        a.0 = a.0.min(b.0);
+    }
+    fs::write("out/checks/day.json", map.to_string()).unwrap();
+    println!("{}", log.times());
+    println!("nobody came nearer than {nearest:.2} m to anybody");
+    println!("the gate was used {} times", log.gate);
+    log.trips.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("{} walks. The most time was lost here:", log.trips.len());
+    for (lost, line) in log.trips.iter().take(16) {
+        println!("  {lost:4.0} s: {line}");
+    }
+    let mut places = BTreeMap::<[i32; 2], (usize, HashSet<[usize; 2]>)>::new();
+    for (_, two, at) in &log.meetings {
+        let cell = (*at / 6.).round().as_ivec2().to_array();
+        let it = places.entry(cell).or_default();
+        it.0 += 1;
+        it.1.insert(*two);
+    }
+    let mut places: Vec<_> = places.into_iter().collect();
+    places.sort_by_key(|(_, (n, _))| std::cmp::Reverse(*n));
+    println!("{} meetings. The most of them:", log.meetings.len());
+    for ([x, y], (n, who)) in places.iter().take(8) {
+        println!("  {n:3} near ({}, {}), {} pairs", 6 * x, 6 * y, who.len());
+    }
+    // Nobody waits longer than the player stands in his door.
+    let (lost, line) = &log.trips[0];
+    assert!(*lost < 8. * 60. && nearest > 0.55, "{line}");
+    let longest = log
+        .took
+        .iter()
+        .fold(0f32, |most, (took, _)| most.max(*took));
+    assert!(longest < 1., "{longest} ms");
+}
+
+/// The same day at other rates of pictures, and with a clock that goes three
+/// times as fast.
+#[test]
+#[ignore = "requires a prepared Village and a few minutes"]
+fn a_day_is_the_same_at_any_rate() {
+    let mut days: Vec<Vec<BTreeMap<String, Person>>> = vec![];
+    for (hz, haste) in [(30f32, 1f32), (60., 1.), (144., 1.), (60., 3.)] {
+        let mut stage = Stage::whole(&FIVE[..4], Vec2::new(3., 20.));
+        let mut log = Log::default();
+        let mut seen = vec![];
+        let end = on(5, 19.5);
+        while stage.living.parish.now < end {
+            let hour = stage.living.parish.now.hour();
+            stage.haste = haste;
+            if stage.living.parish.now > on(5, 5.1) && stage.quiet() {
+                stage.haste = 300.;
+            }
+            let first = log.took.is_empty();
+            stage.timed(1. / hz, &mut log);
+            log.note(&mut stage, 1. / hz, first);
+            if (hour * 2.).floor() < (stage.living.parish.now.hour() * 2.).floor() {
+                seen.push(stage.living.parish.folk.clone());
+            }
+        }
+        log.trips.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let (lost, line) = &log.trips[0];
+        println!(
+            "{hz} pictures a second, clock {haste}: {} walks, {} meetings, never nearer than \
+             {:.2} m, the most time lost: {lost:.1} s, {line}",
+            log.trips.len(),
+            log.meetings.len(),
+            stage.nearest
+        );
+        assert!(stage.nearest > 0.55 && *lost < 60.);
+        days.push(seen);
+    }
+    for (n, day) in days.iter().enumerate().skip(1) {
+        let (mut same, mut other, mut far) = (0, 0, 0f32);
+        for (a, b) in days[0].iter().zip(day) {
+            for (who, it) in a {
+                let his = &b[who];
+                if it.does.is_some() && (it.does, &it.place) == (his.does, &his.place) {
+                    same += 1;
+                    far = far.max(Vec2::from(it.at).distance(his.at.into()));
+                } else {
+                    other += 1;
+                }
+            }
+        }
+        println!("day {n}: {same} times the same, {other} times on the way, {far:.2} m apart");
+        // With the faster clock they are longer on their way.
+        assert!(far < 1.5 && other * 100 < if n < 3 { 12 } else { 25 } * same);
+    }
+}

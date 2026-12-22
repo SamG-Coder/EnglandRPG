@@ -4,11 +4,16 @@
 //! people keep to the lanes and go through the middle of a door. Nobody turns
 //! on the spot in the middle of a walk, so a way has no corners.
 use crate::footing::Footing;
+use anyhow::{Context, Result};
 use glam::{IVec2, UVec2, Vec2};
 use std::{
     cmp::Reverse,
     collections::{BinaryHeap, HashMap},
-    sync::Arc,
+    sync::{
+        Arc,
+        mpsc::{Receiver, Sender, channel},
+    },
+    thread,
 };
 
 /// Metres along one side of a cell.
@@ -44,8 +49,15 @@ const MINDS: f32 = 4.5;
 const WIDE: f32 = 0.78;
 const SOON: f32 = 2.;
 /// He turns aside in parts of so many degrees, and by so many of them at most.
+/// Where that leads nowhere he does not run to and fro, but only looks for a
+/// gap before him.
 const TURN: f32 = 10.;
 const TURNS: i32 = 11;
+const GAP: i32 = 5;
+/// He gets on if he makes so many metres of his way, and otherwise he soon
+/// knows that it leads nowhere, in seconds.
+const GAIN: f32 = 0.3;
+const PATIENCE: f32 = 1.5;
 /// Nobody goes round others by more than this.
 const STRAY: f32 = 3.;
 
@@ -56,6 +68,34 @@ pub struct Ways {
     dear: Vec<u8>,
     /// What stands in each square or close to it.
     solids: HashMap<IVec2, Vec<[Vec2; 2]>>,
+}
+
+/// What a search writes down for each cell. It is as large as the village, so
+/// one search goes on with that of the last.
+#[derive(Default)]
+struct Slate {
+    /// The cost of the way there, and the step that led to it.
+    sum: Vec<u32>,
+    back: Vec<u8>,
+    used: Vec<usize>,
+}
+
+/// A way that somebody needs, and what he calls it.
+struct Wanted<K> {
+    key: K,
+    ends: [Vec2; 2],
+    closed: Option<Vec2>,
+}
+
+/// It looks for ways on a thread of its own, because one can take longer than
+/// a picture. Whoever asks goes on with something else in the meantime.
+pub struct Finder<K> {
+    wanted: Sender<Wanted<K>>,
+    found: Receiver<(K, Option<Way>)>,
+    open: usize,
+    /// Answers that a test has waited for.
+    #[cfg(test)]
+    kept: Vec<(K, Option<Way>)>,
 }
 
 /// A way from one place to another.
@@ -81,6 +121,71 @@ pub struct Course {
     gone: f32,
     pace: f32,
     velocity: Vec2,
+    /// Where he last got on, and seconds since then.
+    mark: f32,
+    stuck: f32,
+    /// He stands still in the middle of it and turns to this side.
+    waits: Option<Vec2>,
+    /// He has hold of something. He leaves this way for nobody, and goes it
+    /// backwards if this is true.
+    holds: Option<bool>,
+}
+
+impl<K: Send + 'static> Finder<K> {
+    pub fn new(mut ways: Ways) -> Result<Self> {
+        let (wanted, asked) = channel::<Wanted<K>>();
+        let (answer, found) = channel();
+        let look = move || {
+            let mut slate = Slate::default();
+            // It ends when nobody can ask or listen any more.
+            for Wanted { key, ends, closed } in asked {
+                let way = ways.without(closed, |ways| ways.look(ends, &mut slate));
+                if answer.send((key, way)).is_err() {
+                    break;
+                }
+            }
+        };
+        let name = "ways".to_owned();
+        (thread::Builder::new().name(name).spawn(look)).context("starting to look for ways")?;
+        Ok(Self {
+            wanted,
+            found,
+            open: 0,
+            #[cfg(test)]
+            kept: vec![],
+        })
+    }
+
+    /// Whoever stands at the closed point is gone round.
+    pub fn ask(&mut self, key: K, ends: [Vec2; 2], closed: Option<Vec2>) -> Result<()> {
+        self.open += 1;
+        let wanted = Wanted { key, ends, closed };
+        let sent = self.wanted.send(wanted).ok();
+        sent.context("nobody looks for ways any more")
+    }
+
+    /// How many answers have not come yet.
+    pub fn open(&self) -> usize {
+        self.open
+    }
+
+    /// The answers since the last time. There may be no way at all.
+    pub fn found(&mut self) -> Vec<(K, Option<Way>)> {
+        let all: Vec<_> = self.found.try_iter().collect();
+        #[cfg(test)]
+        let all: Vec<_> = self.kept.drain(..).chain(all).collect();
+        self.open -= all.len();
+        all
+    }
+
+    /// Everything that was asked has its answer the next time. A test that
+    /// runs faster than the clock would otherwise find other ways than one
+    /// that runs slower.
+    #[cfg(test)]
+    pub fn settle(&mut self) {
+        let left = self.open - self.kept.len();
+        self.kept.extend(self.found.iter().take(left));
+    }
 }
 
 fn from_solid(p: Vec2, [lo, hi]: [Vec2; 2]) -> Vec2 {
@@ -189,8 +294,33 @@ impl Ways {
     }
 
     /// The best way from here to there, if there is any.
+    #[cfg(test)]
     pub fn find(&self, from: Vec2, to: Vec2) -> Option<Way> {
-        let mut cells = self.search(self.open(from)?, self.open(to)?)?;
+        self.look([from, to], &mut Slate::default())
+    }
+
+    /// Does something while nobody can go through this point.
+    fn without<T>(&mut self, closed: Option<Vec2>, act: impl FnOnce(&Self) -> T) -> T {
+        let mut were = vec![];
+        if let Some(at) = closed {
+            self.around([at, at], WIDE, |i, p| {
+                if p.distance(at) < WIDE {
+                    were.push((i, self.dear[i]));
+                }
+            });
+        }
+        for &(i, _) in &were {
+            self.dear[i] = 0;
+        }
+        let done = act(self);
+        for (i, dear) in were {
+            self.dear[i] = dear;
+        }
+        done
+    }
+
+    fn look(&self, [from, to]: [Vec2; 2], slate: &mut Slate) -> Option<Way> {
+        let mut cells = self.search(self.open(from)?, self.open(to)?, slate)?;
         // From the point itself instead of the middle of its cell, and to it.
         let last = cells.len() - 1;
         for (i, p) in [(0, from), (last, to)] {
@@ -206,7 +336,7 @@ impl Ways {
     }
 
     /// The cheapest row of cells from one to another.
-    fn search(&self, from: usize, to: usize) -> Option<Vec<Vec2>> {
+    fn search(&self, from: usize, to: usize, slate: &mut Slate) -> Option<Vec<Vec2>> {
         let cols = self.cols;
         let left = |i: usize| {
             let x = (i % cols).abs_diff(to % cols) as u32;
@@ -225,10 +355,15 @@ impl Ways {
             [-1, -1],
         ];
         let go = |i: usize, x: isize, y: isize| i.wrapping_add_signed(y * cols as isize + x);
-        let mut sum = vec![u32::MAX; self.dear.len()];
-        let mut back = vec![0u8; self.dear.len()];
+        let Slate { sum, back, used } = slate;
+        sum.resize(self.dear.len(), u32::MAX);
+        back.resize(self.dear.len(), 0);
+        for i in used.drain(..) {
+            sum[i] = u32::MAX;
+        }
         let mut open = BinaryHeap::from([(Reverse(left(from)), from)]);
         sum[from] = 0;
+        used.push(from);
         while let Some((Reverse(worth), at)) = open.pop() {
             if at == to {
                 let mut way = vec![self.middle(at)];
@@ -257,6 +392,9 @@ impl Ways {
                 let long = if x != 0 && y != 0 { 7 } else { 5 };
                 let cost = sum[at] + long * (u32::from(self.dear[at]) + u32::from(dear));
                 if cost < sum[next] {
+                    if sum[next] == u32::MAX {
+                        used.push(next);
+                    }
                     (sum[next], back[next]) = (cost, k);
                     open.push((Reverse(cost + left(next)), next));
                 }
@@ -346,7 +484,8 @@ impl Ways {
 }
 
 impl Way {
-    fn through(points: Vec<Vec2>) -> Self {
+    /// Straight from point to point.
+    pub fn through(points: Vec<Vec2>) -> Self {
         let mut far = vec![0.];
         for ends in points.windows(2) {
             far.push(far[far.len() - 1] + ends[0].distance(ends[1]));
@@ -378,11 +517,36 @@ impl Course {
             gone,
             pace,
             velocity: Vec2::ZERO,
+            mark: gone,
+            stuck: 0.,
+            waits: None,
+            holds: None,
         };
         if gone > 0. {
             it.velocity = it.place()[1] * pace;
         }
         it
+    }
+
+    /// He has hold of something that he pushes before him, or that he pulls
+    /// and goes backwards.
+    pub fn holding(self, back: bool) -> Self {
+        Self {
+            holds: Some(back),
+            ..self
+        }
+    }
+
+    /// He stands still and turns to this side, until there is none again.
+    pub fn wait(&mut self, side: Option<Vec2>) {
+        self.waits = side;
+    }
+
+    /// Goes on by so many seconds where nothing is in his way. False once he
+    /// is there.
+    pub fn slide(&mut self, dt: f32) -> bool {
+        self.gone += self.pace * dt;
+        self.gone < self.way.length()
     }
 
     /// Where he should be now, and which way he goes there.
@@ -394,6 +558,39 @@ impl Course {
 
     pub fn velocity(&self) -> Vec2 {
         self.velocity
+    }
+
+    /// Where he turns to while his body goes like this. He turns before he
+    /// goes.
+    pub fn front(&self, velocity: Vec2) -> Vec2 {
+        if velocity.length() > 0.3 {
+            if self.holds == Some(true) {
+                -velocity
+            } else {
+                velocity
+            }
+        } else if let Some(side) = self.waits {
+            side
+        } else if self.holds == Some(true) {
+            -self.place()[1]
+        } else {
+            self.place()[1]
+        }
+    }
+
+    /// Where the way is so many metres further on.
+    pub fn ahead(&self, metres: f32) -> Vec2 {
+        self.way.at(self.gone + metres)
+    }
+
+    /// Metres that lie before him.
+    pub fn left(&self) -> f32 {
+        (self.way.length() - self.gone).max(0.)
+    }
+
+    /// Seconds since he last got on.
+    pub fn stuck(&self) -> f32 {
+        self.stuck
     }
 
     /// Something has taken him so far away from it that he needs another way.
@@ -416,25 +613,43 @@ impl Course {
         while self.gone < self.way.length() && off(self.gone + 0.02) <= off(self.gone) {
             self.gone += 0.02;
         }
+        self.stuck += dt;
+        if self.gone > self.mark + GAIN || self.waits.is_some() {
+            (self.mark, self.stuck) = (self.gone, 0.);
+        }
         let end = self.way.at(f32::MAX);
-        let left = (self.way.length() - self.gone).max(0.);
+        let left = self.left();
         let near: Vec<&Body> = (others.iter())
             .filter(|o| o.at.distance(at) < MINDS)
             .collect();
         // Where somebody else stands already he stops beside him.
-        let taken = near.iter().any(|o| o.at.distance(end) < 0.8 * WIDE);
+        let taken = self.holds.is_none() && near.iter().any(|o| o.at.distance(end) < 0.8 * WIDE);
         if left == 0. || at.distance(end) < if taken { 1.3 * WIDE } else { THERE } {
             return None;
         }
         // With people about he looks further, and does not hurry back to the
         // middle of his way.
-        let ahead = if near.is_empty() { AHEAD } else { 3. * AHEAD };
-        let ahead = (self.way.at(self.gone + ahead) - at).normalize_or_zero();
+        let holds = self.holds.is_some();
+        let far = if near.is_empty() || holds {
+            AHEAD
+        } else {
+            3. * AHEAD
+        };
+        let ahead = (self.ahead(far) - at).normalize_or_zero();
         let mut wish = ahead * self.pace.min((2. * BRAKE * left).sqrt());
-        if !taken {
-            wish = past(at, self.velocity, wish, &near, free);
+        let before = |o: &&Body| o.at.distance(at) < WIDE && (o.at - at).dot(ahead) > 0.;
+        if self.waits.is_some() || holds && near.iter().any(before) {
+            wish = Vec2::ZERO;
+        } else if !holds && !taken {
+            let turns = if self.stuck > PATIENCE { GAP } else { TURNS };
+            wish = past(at, self.velocity, wish, &near, free, turns);
         }
         // He turns before he goes.
+        let front = if self.holds == Some(true) {
+            -front
+        } else {
+            front
+        };
         let turned = (front.dot(wish.normalize_or_zero()) + 0.35) / 1.35;
         self.velocity = (self.velocity).move_towards(wish * turned.clamp(0.08, 1.), PUSH * dt);
         Some(self.velocity)
@@ -445,7 +660,14 @@ impl Course {
 /// whichever is less, and two who meet keep to their left. `now` is how he goes
 /// already, for he does not think again at every step. Where there is no room
 /// he comes close and waits.
-fn past(at: Vec2, now: Vec2, wish: Vec2, others: &[&Body], free: impl Fn(Vec2) -> bool) -> Vec2 {
+fn past(
+    at: Vec2,
+    now: Vec2,
+    wish: Vec2,
+    others: &[&Body],
+    free: impl Fn(Vec2) -> bool,
+    turns: i32,
+) -> Vec2 {
     // Seconds until he is too near to somebody, if both go on like this.
     let until = |velocity: Vec2| {
         let one = |other: &&Body| {
@@ -467,7 +689,7 @@ fn past(at: Vec2, now: Vec2, wish: Vec2, others: &[&Body], free: impl Fn(Vec2) -
     }
     let meets = others.iter().any(|other| other.velocity.dot(wish) < -0.3);
     let right = if meets { 2.5 } else { 0.5 };
-    let turned = (-TURNS..=TURNS).flat_map(|turn| {
+    let turned = (-turns..=turns).flat_map(|turn| {
         let way = Vec2::from_angle((turn as f32 * TURN).to_radians()).rotate(wish);
         let aside = turn.abs() as f32 + if turn < 0 { right } else { 0. };
         let other = 0.6 * way.angle_to(now).abs().to_degrees() / TURN;

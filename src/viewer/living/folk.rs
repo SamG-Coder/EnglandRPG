@@ -1,43 +1,119 @@
 //! The people of the village and their daily rounds. The clock says where each
-//! of them belongs, and he walks there on his own feet. Where hours go by in
-//! one picture he is already there, or on his way.
+//! of them belongs. Whoever has a body walks there on his own feet. Of all the
+//! others only a point goes on, which nobody sees. Where hours go by in one
+//! picture everybody is already there, or on his way.
 use super::*;
 use crate::{
-    parish::{Moment, Person, Rounds},
+    parish::{Act, Days, Moment, Person, Rounds},
     people::Walk,
-    viewer::neighbours::Neighbours,
-    ways::{Body, Course, Ways},
+    viewer::neighbours::{self, Neighbours},
+    ways::{Body, Course, Finder, Way, Ways},
 };
+use eyes::Eyes;
 use glam::Vec2;
+use manners::Swing;
 use std::{iter, sync::Arc};
+
+mod eyes;
+mod manners;
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
-/// So far from his place he is still there, for somebody may stand in it.
+/// So far from his place he is still there, for somebody may stand in it. So
+/// far from the start of a way it is still his.
 const THERE: f32 = 2.;
+const START: f32 = 0.7;
+/// How much longer a way is than the straight line, more or less.
+const WINDING: f32 = 1.3;
 /// Seconds after which he looks for a way again if there was none.
 const AGAIN: f32 = 20.;
 /// Nobody runs faster, in metres in a second. More is a change of place.
 const FAST: f32 = 6.;
+/// So many seconds after a night has gone by in one picture nobody has seen
+/// yet where the others are.
+const FRESH: f32 = 0.3;
+/// In one picture so many people ask at the most where they have to be, and
+/// so many ways are looked for at once for those whom nobody sees.
+const LOOKS: usize = 6;
+const ASKS: usize = 2;
+/// Seconds of the village before he sets out in which he makes up his mind
+/// about the way.
+const AHEAD: f64 = 1800.;
+/// It rains when more falls than in a drizzle. So many seconds later the
+/// ground is still wet, and so many seconds one takes longer than another to
+/// go in. C
+const RAIN: f32 = 0.25;
+const WET: f64 = 2. * 3600.;
+const SLOW: f64 = 200.;
 
-/// Somebody with a body. The first is the one who can fight the player, and
-/// the duel moves him. The others are neighbours.
+/// What moves somebody.
+enum Feet {
+    /// He can fight the player, and the duel moves him.
+    Second,
+    Neighbour(usize),
+    /// Nobody sees him. What goes on is a point, and the side before it.
+    Point([Vec2; 2], Option<Course>),
+}
+
+/// What he is about.
+enum Goes {
+    /// He is at his place.
+    Nowhere,
+    /// He has to go there, and has no way yet or waits a little.
+    Soon,
+    /// He is on his way.
+    There,
+    /// He makes room for somebody first.
+    Aside,
+    /// He opens the gate and shuts it behind him.
+    Through(Swing),
+}
+
 struct Villager {
     who: String,
-    /// The number of his round.
+    feet: Feet,
+    /// The number of his round. Whoever has none stays where he is.
     round: Option<usize>,
-    /// The place where he is, or to which he goes. Nobody knows it of a man
-    /// without a round. He stays where he is.
-    place: Option<usize>,
-    /// Seconds until he looks for a way again.
+    goes: Goes,
+    /// The place where he is, or to which he goes, and the one after it.
+    place: usize,
+    next: Option<usize>,
+    /// Seconds of the village until he goes on to that one, and whether he
+    /// lives by the rules for wet ground.
+    left: f64,
+    wet: bool,
+    /// What he has before him where he stands.
+    side: Vec2,
+    /// A question for a way that is still open, by its number, and a way that
+    /// is found, with the places to which they lead.
+    asked: Option<(u64, usize)>,
+    way: Option<(usize, Arc<Way>)>,
+    /// When he set out, while nobody knows yet how far he has come since.
+    since: Option<Moment>,
+    /// Seconds until he goes on, or asks for a way again.
     wait: f32,
+    /// Where somebody is who speaks to him, and the side that he turns to
+    /// where he has to stop on his way.
+    called: Option<Vec2>,
+    halts: Option<Vec2>,
+    eyes: Eyes,
 }
 
 struct Village {
     rounds: &'static Rounds,
-    ways: Ways,
-    men: Vec<Villager>,
+    days: Days,
+    finder: Finder<(usize, u64)>,
+    questions: u64,
+    /// First those with a body, and then all others.
+    all: Vec<Villager>,
+    bodies: usize,
     others: Neighbours,
+    /// Seconds of the village in one second of a walk.
+    clock: f64,
+    /// Seconds since everybody was put where he belongs.
+    fresh: f32,
+    /// How many can still ask in this picture where they have to be.
+    looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
 }
@@ -64,15 +140,31 @@ fn room(floor: &Footing, at: Vec2, taken: &[Vec2]) -> Option<Vec2> {
     iter::once(at).chain(ring).find(fits)
 }
 
+/// The village remembers when it rained.
+fn rain(now: &mut Now, leap: bool) {
+    if now.weather.rate < RAIN {
+        return;
+    }
+    let time = now.parish.now;
+    let began = now
+        .parish
+        .rain
+        .filter(|[_, until]| time.since(*until) < WET);
+    // After a leap nobody has seen it begin.
+    let before = time.after(if leap { -WET } else { 0. });
+    now.parish.rain = Some([began.map_or(before, |[from, _]| from), time]);
+}
+
 impl Folk {
     /// `walks` are the gaits of all actors in the order of the cast.
     pub fn settle(
         &mut self,
         walks: Vec<Arc<Walk>>,
         cast: &[String],
+        now: Moment,
         floor: &mut Footing,
     ) -> Result<()> {
-        self.0 = Some(Village::new(Rounds::all(), walks, cast, floor)?);
+        self.0 = Some(Village::new(Rounds::all(), walks, cast, now, floor)?);
         Ok(())
     }
 }
@@ -82,172 +174,487 @@ impl Village {
         rounds: &'static Rounds,
         walks: Vec<Arc<Walk>>,
         cast: &[String],
+        now: Moment,
         floor: &mut Footing,
     ) -> Result<Self> {
-        let ways = Ways::new(floor, &rounds.lanes);
-        let men: Vec<_> = (cast[1..].iter())
-            .map(|who| Villager {
+        ensure!(walks.len() == cast.len(), "somebody in the cast is missing");
+        let mut all = vec![];
+        let mut add = |who: &String, feet: Feet| {
+            let round = rounds.number(who);
+            all.push(Villager {
                 who: who.clone(),
-                round: rounds.number(who),
-                place: None,
+                feet,
+                round,
+                goes: Goes::Soon,
+                place: 0,
+                next: None,
+                left: 0.,
+                wet: false,
+                side: Vec2::NEG_Y,
+                asked: None,
+                way: None,
+                since: None,
                 wait: 0.,
-            })
-            .collect();
+                called: None,
+                halts: None,
+                eyes: Eyes::new(all.len()),
+            });
+        };
+        for (i, who) in cast.iter().skip(1).enumerate() {
+            add(who, i.checked_sub(1).map_or(Feet::Second, Feet::Neighbour));
+        }
+        for round in &rounds.rounds {
+            if !cast.contains(&round.who) {
+                add(&round.who, Feet::Point([Vec2::ZERO; 2], None));
+            }
+        }
         let mut walks = walks.into_iter();
         let player = walks.next().context("nobody lives here")?;
-        let others: Vec<_> = (walks.skip(1))
-            .zip(work::PLACES.map(|days| days[0]))
-            .collect();
-        ensure!(
-            others.len() + 1 == men.len(),
-            "a cast has {} men at the most",
-            2 + work::PLACES.len()
-        );
+        // They stand anywhere until the clock puts them in their places.
+        let (mut others, mut taken) = (vec![], vec![]);
+        for (n, walk) in walks.skip(1).enumerate() {
+            let man = &all[n + 1];
+            let place = match man.round {
+                Some(round) => rounds.spot(round, rounds.due(round, now, false).place),
+                None => (work::PLACES.get(n))
+                    .with_context(|| format!("nobody knows where {} belongs", man.who))?[0],
+            };
+            let at = room(floor, place[0], &taken)
+                .with_context(|| format!("there is no room for {}", man.who))?;
+            taken.push(at);
+            others.push((walk, [at, place[1]]));
+        }
         Ok(Self {
             rounds,
-            ways,
-            men,
+            days: Days::around(now),
+            finder: Finder::new(Ways::new(floor, &rounds.lanes))?,
+            questions: 0,
+            bodies: cast.len() - 1,
+            all,
             others: Neighbours::new(player, others, floor)?,
+            clock: hours::PACE,
+            fresh: 0.,
+            looks: 0,
             stood: None,
         })
     }
 
-    /// Where he is by the clock, and what is left of his way there.
-    fn by_the_clock(&self, round: usize, now: Moment) -> (usize, Option<Course>) {
-        let due = self.rounds.due(round, now, false);
-        let [from, to] = [due.before, due.place].map(|place| self.rounds.spot(round, place)[0]);
-        let pace = self.rounds.rounds[round].pace;
-        let gone = pace * (due.since / hours::PACE) as f32;
-        let way = (gone < 2. * from.distance(to)).then(|| self.ways.find(from, to));
-        let course = (way.flatten())
-            .filter(|way| gone < way.length())
-            .map(|way| Course::new(Arc::new(way), gone, pace));
-        (due.place, course)
-    }
-
-    /// Where he was when the village was saved.
-    fn as_saved(&self, round: usize, saved: &Person) -> Option<(Vec2, usize, Option<Course>)> {
-        let place = self.rounds.place(&saved.place)?;
-        let at = Vec2::from(saved.at);
-        if saved.does.is_some() {
-            return Some((at, place, None));
+    /// Where he is, what his body faces, and the way that he goes.
+    fn stand<'a>(&'a self, i: usize, now: &'a Now) -> Option<(Vec2, Vec2, Option<&'a Course>)> {
+        match &self.all[i].feet {
+            Feet::Second => {
+                let duel = &now.bout.as_ref()?.duel;
+                let (eye, front) = duel.other();
+                Some((eye.truncate(), front, duel.led()))
+            }
+            Feet::Neighbour(n) => Some(self.others.whereabouts(*n)),
+            Feet::Point([at, front], course) => Some((*at, *front, course.as_ref())),
         }
-        let way = self.ways.find(at, self.rounds.spot(round, place)[0])?;
-        let course = Course::new(Arc::new(way), 0., self.rounds.rounds[round].pace);
-        Some((at, place, Some(course)))
     }
 
-    /// Where he is, and the way that he goes.
-    fn whereabouts<'a>(&'a self, i: usize, now: &'a Now) -> Option<(Vec2, Option<&'a Course>)> {
-        if i > 0 {
-            return Some(self.others.whereabouts(i - 1));
+    fn course<'a>(&'a mut self, i: usize, now: &'a mut Now) -> Option<&'a mut Course> {
+        match &mut self.all[i].feet {
+            Feet::Second => now.bout.as_mut()?.duel.led_mut(),
+            Feet::Neighbour(n) => self.others.course(*n),
+            Feet::Point(_, course) => course.as_mut(),
         }
-        let duel = &now.bout.as_ref()?.duel;
-        Some((duel.other().0.truncate(), duel.led()))
     }
 
-    /// Everybody is at once where he belongs.
+    /// He goes this way from where he is, and has that side before him at its
+    /// end.
+    fn send(&mut self, i: usize, course: Course, side: Vec2, now: &mut Now) {
+        let man = &mut self.all[i];
+        man.side = side;
+        match &mut man.feet {
+            Feet::Second => {
+                if let Some(bout) = &mut now.bout {
+                    bout.duel.lead(Some(course), side);
+                }
+            }
+            Feet::Neighbour(n) => self.others.send(*n, course, side),
+            Feet::Point(_, own) => *own = Some(course),
+        }
+    }
+
+    /// He is here at once and looks that way. Not if there is no room for
+    /// him.
+    fn set_down(
+        &mut self,
+        i: usize,
+        [at, side]: [Vec2; 2],
+        taken: &[Vec2],
+        now: &mut Now,
+        frames: &mut [Frame],
+    ) -> Result<bool> {
+        if let Feet::Point(point, course) = &mut self.all[i].feet {
+            (*point, *course) = ([at, side], None);
+            return Ok(true);
+        }
+        let Some(at) = room(now.floor, at, taken) else {
+            return Ok(false);
+        };
+        match (&self.all[i].feet, &mut now.bout) {
+            (Feet::Neighbour(n), _) => self.others.put(*n, [at, side], now.floor)?,
+            (_, Some(bout)) => {
+                let eye = now.floor.step(at.extend(0.), Vec3::ZERO);
+                frames[1] = bout.set_down(eye, side, now.floor);
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// The duel has him, or he lies on the ground.
+    fn fights(&self, i: usize, now: &Now) -> bool {
+        matches!(self.all[i].feet, Feet::Second)
+            && (now.bout.as_ref()).is_some_and(|bout| !bout.duel.at_peace())
+    }
+
+    /// Whether he goes in, or stays there, because of the rain.
+    fn wet(&self, i: usize, now: &Now) -> bool {
+        let slow = SLOW * (0.618034 * i as f64).fract();
+        now.parish.rain.is_some_and(|[from, until]| {
+            now.parish.now.since(from) > slow && now.parish.now.since(until) < WET + 4. * slow
+        })
+    }
+
+    /// Everybody is at once where he belongs, or where he was when the
+    /// village was saved.
     fn put_all(&mut self, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
+        let time = now.parish.now;
+        (self.days, self.fresh) = (Days::around(time), 0.);
+        manners::let_go(now, Some(1.));
         self.others.take_room(now.floor, false);
         let mut taken = vec![now.view.eye.truncate()];
-        for (i, man) in self.men.iter().enumerate() {
+        for i in 0..self.bodies {
             // Whoever has no round or no time for it stays where he is.
-            if man.round.is_none() || Self::fights(i, now) {
-                taken.extend(self.whereabouts(i, now).map(|(at, _)| at));
+            if self.all[i].round.is_none() || self.fights(i, now) {
+                taken.extend(self.stand(i, now).map(|(at, ..)| at));
             }
         }
-        for i in 0..self.men.len() {
-            self.put(i, now, &mut taken, frames)?;
+        for i in 0..self.all.len() {
+            let Some(round) = self.all[i].round else {
+                continue;
+            };
+            let wet = self.wet(i, now);
+            let man = &mut self.all[i];
+            (man.asked, man.way, man.next, man.since) = (None, None, None, None);
+            (man.left, man.wet, man.wait) = (0., wet, 0.);
+            let known = |it: &Person| Some((self.rounds.place(&it.place)?, it.clone()));
+            let place = match now.parish.folk.get(&man.who).and_then(known) {
+                Some((place, it)) => {
+                    let at = [it.at.into(), Vec2::from(it.faces).normalize_or(man.side)];
+                    (man.place, man.goes) = (place, Goes::Soon);
+                    if it.does.is_some() {
+                        man.goes = Goes::Nowhere;
+                    }
+                    at
+                }
+                None => {
+                    let due = self.rounds.due_in(&self.days, round, time, wet);
+                    let ends = [due.before, due.place].map(|place| self.rounds.spot(round, place));
+                    let gone = self.rounds.rounds[round].pace * (due.since / self.clock) as f32;
+                    (man.place, man.left, man.goes) = (due.place, due.left, Goes::Nowhere);
+                    if gone < WINDING * ends[0][0].distance(ends[1][0]) {
+                        man.goes = Goes::Soon;
+                        man.since = Some(time.after(-due.since));
+                        ends[0]
+                    } else {
+                        ends[1]
+                    }
+                }
+            };
+            man.side = place[1];
+            if self.fights(i, now) || !self.set_down(i, place, &taken, now, frames)? {
+                // Later he comes on his own feet from where he is.
+                self.all[i].goes = Goes::Soon;
+            } else if i < self.bodies {
+                taken.extend(self.stand(i, now).map(|(at, ..)| at));
+            }
         }
         self.others.take_room(now.floor, true);
         Ok(())
     }
 
-    fn put(
+    /// It is time to go on, or it begins to rain.
+    fn look_up(&mut self, i: usize, now: &Now) {
+        let wet = self.wet(i, now);
+        let man = &mut self.all[i];
+        let Some(round) = man.round else {
+            return;
+        };
+        man.left -= now.passed;
+        man.wait -= now.dt;
+        if man.left > 0. && man.wet == wet || self.looks == 0 {
+            return;
+        }
+        self.looks -= 1;
+        let due = (self.rounds).due_in(&self.days, round, now.parish.now, wet);
+        (man.left, man.wet, man.next) = (due.left, wet, None);
+        if due.place != man.place {
+            (man.place, man.wait) = (due.place, 0.);
+            if !matches!(man.goes, Goes::Through(_)) {
+                man.goes = Goes::Soon;
+            }
+        }
+    }
+
+    /// Looks for a way for him from where he is, which does not go through
+    /// the closed point.
+    fn ask(&mut self, i: usize, place: usize, closed: Option<Vec2>, now: &Now) -> Result<()> {
+        let hidden = i >= self.bodies;
+        let ends = self.stand(i, now).map(|(at, ..)| at);
+        let ends = ends.zip(
+            self.all[i]
+                .round
+                .map(|round| self.rounds.spot(round, place)[0]),
+        );
+        let Some((at, spot)) = ends.filter(|_| !hidden || self.finder.open() < ASKS) else {
+            return Ok(());
+        };
+        let man = &mut self.all[i];
+        if at.distance(spot) < 0.3 {
+            man.way = Some((place, Arc::new(Way::through(vec![at, spot]))));
+            return Ok(());
+        }
+        self.questions += 1;
+        man.asked = Some((self.questions, place));
+        self.finder.ask((i, self.questions), [at, spot], closed)
+    }
+
+    fn answer(&mut self, (i, question): (usize, u64), way: Option<Way>) {
+        let man = &mut self.all[i];
+        if let Some((_, place)) = man.asked.take_if(|(open, _)| *open == question) {
+            if way.is_none() {
+                man.wait = AGAIN;
+            }
+            man.way = way.map(|way| (place, Arc::new(way)));
+        }
+    }
+
+    /// He does what he is about.
+    fn go_on(&mut self, i: usize, now: &mut Now, frames: &mut [Frame]) -> Result<()> {
+        let Some(round) = self.all[i].round else {
+            return Ok(());
+        };
+        if self.fights(i, now) {
+            if matches!(self.all[i].goes, Goes::Through(_)) {
+                manners::let_go(now, None);
+                self.all[i].goes = Goes::Soon;
+            }
+            return Ok(());
+        }
+        let Some((at, _, course)) = self.stand(i, now) else {
+            return Ok(());
+        };
+        let (walks, lost) = (course.is_some(), course.is_some_and(|c| c.lost(at)));
+        let [spot, _] = self.rounds.spot(round, self.all[i].place);
+        let man = &mut self.all[i];
+        match man.goes {
+            Goes::Nowhere if at.distance(spot) > THERE => man.goes = Goes::Soon,
+            Goes::Nowhere => self.look_ahead(i, round, now)?,
+            Goes::There if lost => man.goes = Goes::Soon,
+            Goes::There if walks => self.mind_the_way(i, now)?,
+            Goes::There => man.goes = Goes::Nowhere,
+            Goes::Aside if !walks => man.goes = Goes::Soon,
+            Goes::Through(swing) => self.go_through(i, swing, now),
+            Goes::Aside | Goes::Soon => {}
+        }
+        let man = &mut self.all[i];
+        if !matches!(man.goes, Goes::Soon) || man.wait > 0. || man.called.is_some() {
+            return Ok(());
+        }
+        let (place, waits) = (man.place, man.asked.is_some());
+        let way = man.way.take();
+        match way.filter(|(to, way)| *to == place && way.at(0.).distance(at) < START) {
+            Some((_, way)) => self.set_out(i, round, way, now, frames),
+            None if waits => Ok(()),
+            None => self.ask(i, place, None, now),
+        }
+    }
+
+    /// He knows where he goes next, and the way there before his hour comes.
+    fn look_ahead(&mut self, i: usize, round: usize, now: &Now) -> Result<()> {
+        let man = &mut self.all[i];
+        if man.left > AHEAD || man.wait > 0. || man.way.is_some() || man.asked.is_some() {
+            return Ok(());
+        }
+        let next = match man.next {
+            Some(next) => next,
+            None if self.looks == 0 => return Ok(()),
+            None => {
+                self.looks -= 1;
+                let then = now.parish.now.after(man.left + 1.);
+                self.rounds.due(round, then, man.wet).place
+            }
+        };
+        man.next = Some(next);
+        self.ask(i, next, None, now)
+    }
+
+    /// He sets out on this way. If he should have done so while nobody looked
+    /// he has already come as far as he would have by now.
+    fn set_out(
         &mut self,
         i: usize,
+        round: usize,
+        way: Arc<Way>,
         now: &mut Now,
-        taken: &mut Vec<Vec2>,
         frames: &mut [Frame],
     ) -> Result<()> {
-        let Some(round) = self.men[i].round else {
-            return Ok(());
-        };
-        let saved = now.parish.folk.get(&self.men[i].who);
-        let saved = saved.and_then(|person| self.as_saved(round, person));
-        let (at, place, course) = saved.unwrap_or_else(|| {
-            let (place, course) = self.by_the_clock(round, now.parish.now);
-            let at = self.rounds.spot(round, place)[0];
-            (course.as_ref().map_or(at, |c| c.place()[0]), place, course)
-        });
-        let at = room(now.floor, at, taken).filter(|_| !Self::fights(i, now));
-        let Some(at) = at else {
-            // Later he comes on his own feet from where he is.
-            self.men[i].place = None;
-            return Ok(());
-        };
-        let side = self.rounds.spot(round, place)[1];
-        let front = course.as_ref().map_or(side, |c| c.place()[1]);
-        taken.push(at);
-        (self.men[i].place, self.men[i].wait) = (Some(place), 0.);
-        if i > 0 {
-            self.others.put(i - 1, [at, front], now.floor)?;
-            if let Some(course) = course {
-                self.others.send(i - 1, course, side);
+        let pace = self.rounds.rounds[round].pace;
+        let man = &mut self.all[i];
+        let [_, side] = self.rounds.spot(round, man.place);
+        let since = man
+            .since
+            .take()
+            .map_or(0., |then| now.parish.now.since(then));
+        let gone = (pace * (since / self.clock) as f32).min(way.length() - 0.02);
+        man.goes = Goes::There;
+        let mut course = Course::new(way.clone(), 0., pace);
+        if gone > 0. {
+            let late = Course::new(way, gone, pace);
+            let there = late.place();
+            let seen = |p: Vec2| {
+                let feet = p.extend(now.floor.ground_height(p));
+                neighbours::seen(feet, true, &now.lens)
+            };
+            let hidden = i >= self.bodies
+                || self.fresh < FRESH
+                || ![course.ahead(0.), there[0]].into_iter().any(seen);
+            if hidden {
+                self.others.take_room(now.floor, false);
+                let taken = self.people(now).into_iter();
+                let taken: Vec<Vec2> = (taken.filter(|(who, _)| *who != Some(i)))
+                    .map(|(_, at)| at)
+                    .collect();
+                if self.set_down(i, there, &taken, now, frames)? {
+                    course = late;
+                }
+                self.others.take_room(now.floor, true);
             }
-        } else if let Some(bout) = &mut now.bout {
-            let eye = now.floor.step(at.extend(0.), Vec3::ZERO);
-            frames[1] = bout.set_down(eye, front, now.floor);
-            bout.duel.lead(course, side);
         }
+        self.send(i, course, side, now);
         Ok(())
     }
 
-    /// The duel has him, or he lies on the ground.
-    fn fights(i: usize, now: &Now) -> bool {
-        i == 0 && (now.bout.as_ref()).is_some_and(|bout| !bout.duel.at_peace())
+    /// The player, and everybody who has a body.
+    fn people(&self, now: &Now) -> Vec<(Option<usize>, Vec2)> {
+        let bodies = (0..self.bodies).filter_map(|i| Some((Some(i), self.stand(i, now)?.0)));
+        iter::once((None, now.view.eye.truncate()))
+            .chain(bodies)
+            .collect()
     }
 
-    /// He sets out when his hour has come, or when something has taken him
-    /// away from where he belongs.
-    fn set_out(&mut self, i: usize, now: &mut Now) {
-        let (Some(round), Some((at, course))) = (self.men[i].round, self.whereabouts(i, now))
-        else {
-            return;
-        };
-        let place = self.rounds.due(round, now.parish.now, false).place;
-        let [spot, side] = self.rounds.spot(round, place);
-        let lost = course.map_or(at.distance(spot) > THERE, |course| course.lost(at));
-        let stays = self.men[i].place == Some(place) && !lost;
-        if stays || self.men[i].wait > 0. || Self::fights(i, now) {
-            self.men[i].wait -= now.dt;
-            return;
+    /// Whom somebody speaks to, and where that one is.
+    fn hear(&mut self, now: &mut Now) {
+        let time = now.parish.now;
+        for man in &mut self.all {
+            (man.called, man.halts) = (None, None);
         }
-        let found = self.ways.find(at, spot);
-        let man = &mut self.men[i];
-        man.place = Some(place);
-        let Some(way) = found else {
-            man.wait = AGAIN;
-            return;
+        for (who, it) in &mut now.parish.folk {
+            it.called = it.called.filter(|(_, until)| *until > time);
+            if let Some((from, _)) = it.called
+                && let Some(man) = self.all.iter_mut().find(|man| man.who == *who)
+            {
+                man.called = Some(from.into());
+            }
+        }
+    }
+
+    /// Where everybody turns to, and whom he looks at.
+    fn turn(&mut self, now: &mut Now, player: Vec3) {
+        let mut heads = vec![player.truncate()];
+        heads.extend((0..self.bodies).map(|i| {
+            let there = self.stand(i, now).map(|(at, ..)| at);
+            there.unwrap_or(Vec2::splat(f32::MAX))
+        }));
+        let floor = &*now.floor;
+        let head = |k: usize| {
+            let high = |p: Vec2| p.extend(floor.ground_height(p) + crate::footing::EYE);
+            if k == 0 { player } else { high(heads[k]) }
         };
-        let course = Course::new(Arc::new(way), 0., self.rounds.rounds[round].pace);
-        match &mut now.bout {
-            Some(bout) if i == 0 => bout.duel.lead(Some(course), side),
-            _ => self.others.send(i - 1, course, side),
+        for i in 0..self.bodies {
+            // Whoever has no round is left alone.
+            let stands = self.stand(i, now).filter(|_| self.all[i].round.is_some());
+            let Some((at, front, course)) = stands else {
+                continue;
+            };
+            let walks = course.is_some();
+            let busy = self.fights(i, now);
+            let man = &mut self.all[i];
+            let does =
+                matches!(man.goes, Goes::Nowhere).then(|| self.rounds.places[man.place].does);
+            let mut eyes = (man.eyes)
+                .advance(i + 1, front, walks, &heads, now.dt)
+                .filter(|_| !matches!(does, Some(Act::Sleep | Act::Pray)))
+                .map(head);
+            let mut side = man.side;
+            if let Some(from) = man.called {
+                side = (from - at).normalize_or(side);
+                let near = |k: &usize| heads[*k].distance(from) < 1.;
+                let whom = (0..heads.len()).filter(|k| *k != i + 1).find(near);
+                eyes = whom
+                    .map(head)
+                    .or(Some(from.extend(floor.ground_height(from) + 1.5)));
+            }
+            match (&self.all[i].feet, &mut now.bout) {
+                (Feet::Second, Some(bout)) => {
+                    bout.duel.turn(side, eyes.filter(|_| !busy));
+                }
+                (Feet::Neighbour(n), _) => self.others.turn(*n, side, eyes),
+                _ => {}
+            }
         }
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         let leap = self.stood.is_none() || now.parish.folk.is_empty();
+        rain(now, leap);
+        self.hear(now);
+        self.looks = LOOKS;
         if leap {
             self.put_all(now, frames)?;
         } else {
-            for i in 0..self.men.len() {
-                self.set_out(i, now);
+            self.fresh += now.dt;
+            if now.dt > 0. && now.passed > 0. {
+                self.clock = now.passed / f64::from(now.dt);
+            }
+            if !self.days.hold(now.parish.now) {
+                self.days = Days::around(now.parish.now);
+            }
+        }
+        for (whose, way) in self.finder.found() {
+            self.answer(whose, way);
+        }
+        for i in 0..self.all.len() {
+            self.look_up(i, now);
+            self.go_on(i, now, frames)?;
+        }
+        for i in 0..self.bodies {
+            let man = &self.all[i];
+            let from = self.stand(i, now).zip(man.called);
+            let turns = from.map(|((at, ..), from)| from - at);
+            let turns = turns.filter(|_| !matches!(man.goes, Goes::Through(_)));
+            let side = man.halts.or(turns);
+            if let Some(course) = self.course(i, now) {
+                course.wait(side);
+            }
+        }
+        for man in &mut self.all {
+            if let Feet::Point(stands, course) = &mut man.feet
+                && man.called.is_none()
+                && let Some(on) = course
+            {
+                let goes = on.slide(now.dt);
+                *stands = on.place();
+                if !goes {
+                    (stands[1], *course) = (man.side, None);
+                }
             }
         }
         let player = now.view.eye.truncate();
-        let second = self.whereabouts(0, now).map_or(player, |(at, _)| at);
+        let second = self.stand(0, now).map_or(player, |(at, ..)| at);
         let places = [player, second];
         let stood = self.stood.replace(places).filter(|_| !leap && now.dt > 0.);
         let bodies: [Body; 2] = std::array::from_fn(|i| Body {
@@ -260,6 +667,7 @@ impl Village {
         if let Some(bout) = &mut now.bout {
             bout.duel.mind(self.others.bodies().collect());
         }
+        self.turn(now, self.others.eyes(&frames[0]));
         let theirs = (self.others).advance(&frames[0], &now.lens, now.floor, now.dt);
         frames.extend(theirs);
         self.note(now);
@@ -268,25 +676,28 @@ impl Village {
 
     /// What everybody else can know of them.
     fn note(&self, now: &mut Now) {
-        for (i, man) in self.men.iter().enumerate() {
-            let Some((place, (at, course))) = man.place.zip(self.whereabouts(i, now)) else {
+        for (i, man) in self.all.iter().enumerate() {
+            let Some((at, front, _)) = self.stand(i, now).filter(|_| man.round.is_some()) else {
                 continue;
             };
-            let place = &self.rounds.places[place];
-            let (at, does) = (at.to_array(), course.is_none().then_some(place.does));
-            match now.parish.folk.get_mut(&man.who) {
-                Some(it) if it.place == place.id => (it.at, it.does) = (at, does),
-                _ => {
-                    let person = Person {
-                        at,
-                        faces: [0.; 2],
-                        place: place.id.clone(),
-                        does,
-                        called: None,
-                    };
-                    now.parish.folk.insert(man.who.clone(), person);
+            let place = &self.rounds.places[man.place];
+            let does = matches!(man.goes, Goes::Nowhere).then_some(place.does);
+            let (at, faces) = (at.to_array(), front.to_array());
+            if let Some(it) = now.parish.folk.get_mut(&man.who) {
+                (it.at, it.faces, it.does) = (at, faces, does);
+                if it.place != place.id {
+                    it.place.clone_from(&place.id);
                 }
+                continue;
             }
+            let person = Person {
+                at,
+                faces,
+                place: place.id.clone(),
+                does,
+                called: None,
+            };
+            now.parish.folk.insert(man.who.clone(), person);
         }
     }
 }

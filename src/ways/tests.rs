@@ -186,3 +186,89 @@ fn he_stops_beside_whoever_has_taken_his_place() {
     assert!((0.55..1.2).contains(&near), "{near} m");
     assert!(at[0].length() < 1.3, "he is at {}", at[0]);
 }
+
+#[test]
+fn ways_are_found_beside_the_pictures_and_round_a_closed_spot() {
+    let floor = ground(&HOUSE);
+    let mut finder = Finder::new(Ways::new(&floor, &[])).unwrap();
+    let [inside, outside] = [Vec2::new(-3., 2.), Vec2::new(9., 9.)];
+    let across = [Vec2::X * -8., Vec2::X * 8.].map(|p| p + Vec2::Y * 8.);
+    let door = Vec2::new(0.03, -3.15);
+    for (name, ends, closed) in [
+        ("out", [inside, outside], None),
+        ("shut", [inside, outside], Some(door)),
+        ("again", [inside, outside], None),
+        ("straight", across, None),
+        ("round", across, Some(Vec2::Y * 8.)),
+    ] {
+        finder.ask(name, ends, closed).unwrap();
+    }
+    assert_eq!(finder.open(), 5);
+    finder.settle();
+    let mut found: HashMap<_, _> = finder.found().into_iter().collect();
+    assert_eq!((finder.open(), finder.found().len()), (0, 0));
+    // One search leaves nothing behind for the next.
+    let out = Ways::new(&floor, &[]).find(inside, outside);
+    assert!(out.is_some() && found["out"] == out && found["again"] == out);
+    assert!(found["shut"].is_none());
+    let [straight, round] = ["straight", "round"].map(|name| found.remove(name).unwrap().unwrap());
+    assert!((straight.length() - 16.).abs() < 0.1);
+    assert!(
+        (16.03..17.).contains(&round.length()),
+        "{} m",
+        round.length()
+    );
+    let near = (0..160).map(|i| round.at(0.1 * i as f32).distance(Vec2::Y * 8.));
+    assert!(near.fold(f32::MAX, f32::min) > 0.6);
+}
+
+#[test]
+fn he_stops_when_he_has_to_and_goes_backwards_with_something_in_his_hands() {
+    for hz in RATES {
+        let way = Arc::new(Way::through(vec![Vec2::ZERO, Vec2::X * 5.]));
+        let mut course = Course::new(way.clone(), 0., 1.3);
+        let (mut at, mut front) = (Vec2::ZERO, Vec2::X);
+        let mut go = |course: &mut Course, seconds: f32| {
+            for _ in 0..(seconds * hz) as usize {
+                let Some(velocity) = course.go(at, front, &[], |_| true, 1. / hz) else {
+                    break;
+                };
+                at += velocity / hz;
+                front = course.front(velocity).normalize();
+            }
+            (at, front)
+        };
+        go(&mut course, 2.);
+        course.wait(Some(Vec2::Y));
+        let (there, side) = go(&mut course, 3.);
+        assert!(
+            (2.2..2.9).contains(&there.x),
+            "{hz} Hz: he stops at {there}"
+        );
+        assert!(side == Vec2::Y && course.stuck() == 0.);
+        course.wait(None);
+        assert!(go(&mut course, 4.).0.distance(Vec2::X * 5.) < 0.02);
+
+        (at, front) = (Vec2::ZERO, Vec2::NEG_X);
+        let mut course = Course::new(way, 0., 0.7).holding(true);
+        let mut metres = 0f32;
+        while let Some(velocity) = course.go(at, front, &[], |_| true, 1. / hz) {
+            at += velocity / hz;
+            front = course.front(velocity).normalize();
+            assert!(front.x < -0.99, "{hz} Hz: he turns to {front}");
+            metres += velocity.length() / hz;
+        }
+        assert!(at.distance(Vec2::X * 5.) < 0.02 && metres < 5.05);
+        // Somebody behind him holds him up.
+        let mut course = Course::new(Arc::new(Way::through(vec![at, Vec2::X * 9.])), 0., 0.7);
+        let there = [Body {
+            at: Vec2::X * 7.,
+            velocity: Vec2::ZERO,
+        }];
+        course = course.holding(true);
+        for _ in 0..(6. * hz) as usize {
+            at += course.go(at, front, &there, |_| true, 1. / hz).unwrap() / hz;
+        }
+        assert!((6.0..6.4).contains(&at.x) && course.stuck() > 1., "{at}");
+    }
+}
