@@ -30,8 +30,8 @@ A wound reads and unpacks only the bricks around it. A few milliseconds before t
 
 1. The plane of the blade is followed along the skin until its edge came out again.
 2. The faces around it are lifted out of the body, divided down to about half a millimetre at the cut, split and drawn apart. The movement depends on the position alone, so both sides of a texture seam stay together and the untouched skin around it still fits.
-3. The walls of the cavity take colour, relief and wetness from the field. Muscles draw back further than fat, blood stands in the grooves and the blade leaves a notch where it met bone. Where a later cut bares the same bone, the earlier one keeps showing it.
-4. Each garment above opens a little wider than what lies below it. Woven cloth leaves thread ends, leather keeps its shape.
+3. The walls of the cavity take colour, relief and wetness from the field. Muscles draw back further than fat, and the blade leaves a notch where it met bone. It also leaves a thin wash of blood, a few streaks and a little at the bottom. More would hide the tissue, because light only comes in through the lips. What wells up later belongs to the [blood effects](../../../src/combat/blood.rs). Where a later cut bares the same bone, the earlier one keeps showing it.
+4. Each garment above opens a little wider than what lies below it. Woven cloth leaves the ends of its threads, along warp and weft. Leather keeps its shape.
 5. The original faces are hidden and the new ones go into a reserved range of the scene. Nothing visible is replaced by something simpler. A later wound takes over the places of the faces it replaces. Once a man has many heavy wounds the new faces grow larger, and the last fifth of the range is kept for limbs. A wound that still does not fit is made again in larger faces.
 6. Hairs near the cut move with their roots, and those that the blade crossed end there. The scene leaves out the hairs that his clothes hide, so the wound counts the rest the same way.
 
@@ -47,7 +47,7 @@ A foot on a loose leg cannot hold it upright, because nothing keeps the ankle st
 
 ## In the renderer
 
-New points are bound to the same joints as the skin around them, or to the same cells of a sewn garment, so a wound moves with the body in the ordinary GPU deformation. A loose part has rows of its own behind the 53 joints, and its sleeve eight more. Structures are built anew only in the frame where faces change, and a loose part sorts them again while it falls. Exposed tissue has its own material layer, `FLESH_LAYER`, for whoever wets it.
+New points are bound to the same joints as the skin around them, or to the same cells of a sewn garment, so a wound moves with the body in the ordinary GPU deformation. A loose part has rows of its own behind the 53 joints, and its sleeve eight more. Only points that follow other rows from then on are sent again: most of a severed head goes on with the joint that it always had. Structures are built anew only in the frame where faces change, and a loose part sorts them again while it falls. Exposed tissue has its own material layer, `FLESH_LAYER`, for whoever wets it.
 
 All of this sits behind the same specialisation constant as the blood stains. Without a second fitted man the shaders, the vertex buffers and the acceleration structures are what they were before.
 
@@ -66,8 +66,11 @@ python tools/combat/wounds.py target/release/EnglandRPG.exe out/combat/limbs-01 
 
 - A loose part meets the ground, shins and boots, but no walls and no other part of a body.
 - It is stiff, a whole arm or leg too. Of its clothing only a sleeve below the elbow still sinks onto the arm.
+- A bone that lies deep in muscle, like that of the thigh, bends inside the limb and does not come through the skin, also when `through` asks for it.
 - A wound that grows again after it has opened keeps its first size.
 - A cut that starts within 12 mm of an earlier one does not open.
 - The hair of the head does not part above a wound.
+- The bodies have no skin below the braies, from the hips to the groin. A blow there opens nothing and leaves only the blood marks.
+- Hairs that the clothes had covered stay missing where a cut bares the skin.
 - Vessels show in the section as colour and a hollow. They are not tubes that stand out.
 - A trunk cannot come apart, and a sword of 0.745 kg could not do it.
