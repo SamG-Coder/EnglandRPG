@@ -229,10 +229,27 @@ python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/
 
 The reconstruction uses a loose, collarless shirt with sleeves, an underarm insert, a deeper front neckline and a turned opening. See the [shirt construction in Sarah Thursfield's tailoring guide](https://codex.siah.ac/uploads/short-url/6eY5Q0ZnzZcMlAD0ipJQyWellm.pdf#page=72). This guide describes a range of reconstructions across several centuries. The slit length, tone, fit and individual folds are choices for this worker. A shirt-only fitting makes the layers underneath a coat easier to inspect.
 
-* `tailor.py` measures the body and earlier garments. Four simulation grids meet at two underarms. The shoulder continues into the breast without a horizontal seam. `linen_folds.py` models the initial creases. The cloth solver moves them with the wearer.
+* `cut.py` holds the flat pieces of the shirt and the cote in millimetres of cloth: front and back, four half yokes that meet along the shoulders, and two set-in sleeves. Ease, sleeve width and length are numbers in `shirt.shape` and `cote.shape`. Four narrow gores in the front and four in the back widen the skirt from the waist down. Every piece is one grid, so the grain follows the cut, and sewn edges have equal lengths.
+* `hang.py` sews the pieces on the standing man and lets them fall. Threads hardly stretch, the weave shears easily, and linen and fulled wool bend with their own stiffness, weight and sharpest fold. A felled seam resists bending more than plain cloth. The skirt starts with one uneven fold at each gore. A belt pleats the remaining width of the cote. The arms start lifted, come down, bend a few times and return, so folds stay at the armpit, inside the elbow and above the cuff. A firm facing round the slit keeps the neck line in one curve. This takes one to two minutes per garment.
+* `tangle.py` finds cloth that has passed through itself, as deep in the armpit, and smooths the few nodes around it. A garment that still crosses itself is refused.
+* `sewn.py` finishes the hung surface with felled seams, turned hems, a neck band and hand stitches. Wool and linen of the cote hang as one heavy cloth. The linen follows the wool closely behind its face, deeper only near the cuffs and the neck where it shows. In a fold that is too sharp for both, the layers are pressed together and the fold is opened until no thread of the linen crosses the wool.
 * The stance reserves space for the sleeves. The arm bind transform accounts for that spread at the wrist and all finger pivots. A bare fitting retains its original stance. Use pieces made for the same stance.
-* WVE2 extends the WVE1 file with one byte of sleeve influence per node. This lets two close surfaces follow different limbs. For WVE2 the GPU stores each fine vertex relative to its interpolated cell at rest. It transports the offset and the surface normal with the simulated frame. Earlier, closely fitted pieces keep their original skinning plus displacement.
-* The renderer advances the constraints at 120 Hz. The loader reserves clearance between layers at fitting time. Independent pieces can then solve concurrently with the same order of constraints within each piece. This controls local motion within a fitted envelope. New actions and layered outfits still need contact checks.
+
+### Cloth that hangs
+
+The shirt and the cote hang from the wearer at run time (`src/people/cloth/hung.rs`). The braies, hose, boots and girdle keep following the skin with a small free movement.
+
+* `motion.py` writes the coarse grid of the cut to a `.cloth` file. WVE3 begins like WVE1 and adds the taut length of every thread, the sewn nodes, the neck slit and about 2,800 places on the skin and inner clothing. WVE4 has only nodes, cells and attachments. It rides on the nodes of the garment before it, so the wool and its linen are one simulation.
+* Every node knows its fitted place, so a standing man wears the fitted folds. Gravity acts on the difference between the present and the fitted posture. Threads hold their length when pulled and fold when pushed. The skin, the legs, the arms, the other side of a sleeve and the ground hold the cloth off. Skin that lies under the body of the garment beside the armhole carries the body and the sleeve. A cuff stops where the hand is wider than the cuff.
+* The solver runs at 120 Hz with six rounds per step and takes the recorded or live pose as it comes. Uneven frames change the number of steps, not the clock.
+* The earlier WVE1 and WVE2 fittings still load and move as before. WVE2 adds one byte of sleeve influence per node to WVE1.
+
+Two ignored tests judge a whole outfit without a graphics card. `audit_layers` replays the fitted walk or recorded fight poses, counts the area of every layer that lies outside the one above it, separately for the part that can be seen from outside, and reports how far each cuff slides. `time_outfit` times the solver alone. `src/people/cloth/audit.rs` lists their environment variables.
+
+```powershell
+$env:CLOTH_FIT='out/people/shirt/resident.json'
+cargo test --release --locked audit_layers -- --ignored --nocapture
+```
 
 To measure cloth separately from drawing, run the following once per fresh fitting. The diagnostic writes `resident.panels.bin` next to the manifest. It samples the coarse positions or corrections, and rotations, every ten simulation ticks. The GPU check above remains the check of the final surface.
 

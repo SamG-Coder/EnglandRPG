@@ -205,10 +205,9 @@ def buckle(front):
 def make(folder, torso, delta):
     pattern = cut(torso, delta)
     front = Front(pattern)
-    x, _, depth = pattern.base.T
-    travel = 1.8 * (1.0 - ramp(depth, 112.0, 159.0) * ramp(abs(x), 88.0, 59.0))
-    travel[pattern.cloth[0].nodes[:, COLUMNS // 2]] = 0.0
-    solver = Weave(pattern, pattern.base, travel, travel * 0.21)
+    # A buckled strap follows the waist. The cote is held under it.
+    fixed = np.zeros(len(pattern.base))
+    solver = Weave(pattern, pattern.base, fixed, fixed)
 
     def layers():
         for part in (strap(pattern), end(front)):

@@ -3,7 +3,8 @@
 import unittest
 
 import numpy as np
-from wardrobe import cote, dress, girdle, tailor
+from wardrobe import cote, cut, dress, girdle, motion, shirt
+from wardrobe.cut import Layout
 from wardrobe.weave import Weave
 
 
@@ -19,15 +20,19 @@ class Cote(unittest.TestCase):
             with self.subTest(choices=choices), self.assertRaises(ValueError):
                 dress.spread(choices)
 
-    def test_slit_ends_at_a_shared_simulation_row_and_leaves_linen_intact(self):
-        upper = np.zeros((89, tailor.CHEST + 1, 3))
-        cut = cote.neckline(upper)
-        np.testing.assert_array_equal(upper, 0.0)
-        self.assertEqual(len(cut), len(upper) - cote.NECK)
-        seam = len(cut) - 1 - cote.SLIT
-        self.assertEqual(seam % 4, 0)
-        np.testing.assert_array_equal(cut[: seam + 1, 0], cut[: seam + 1, -1])
-        self.assertTrue(np.all(cut[seam + 1 :, 0, 0] > cut[seam + 1 :, -1, 0]))
+    def test_slit_starts_and_ends_on_nodes_of_every_grid(self):
+        drape = Layout()
+        for layout in (motion.LIVE, Layout(24, 12, 12, 32), Layout(48, 24, 24, 48)):
+            step = drape.yoke // layout.yoke
+            self.assertEqual(tuple(step * k for k in layout.slit()), drape.slit())
+            low, top = layout.slit()
+            left = layout.grid("front-left")[:, 0]
+            right = layout.grid("front-right")[:, -1]
+            group = dict(zip(*layout.sewn()[::-1], strict=True))
+            shut = [group.get(a, -1) == group.get(b, -2) for a, b in zip(left, right, strict=True)]
+            self.assertTrue(all(shut[: low + 1]))
+            self.assertFalse(any(shut[low + 1 :]))
+            self.assertLess(low, top)
 
     def test_wool_keeps_a_repeatable_nap_when_the_wearer_moves(self):
         u, v = np.meshgrid(np.arange(60.0), np.arange(100.0))
@@ -44,31 +49,37 @@ class Cote(unittest.TestCase):
         self.assertGreater(ratio.min(), 0.55)
         self.assertLess(ratio.max(), 1.55)
 
-    def test_sleeve_support_is_local_and_mirrored(self):
-        y = np.linspace(-140.0, 140.0, 301)
-        x = np.full_like(y, 184.0)
-        h = np.full_like(y, 1190.0)
-        p = np.column_stack((x, h, y))
-        for side in [np.zeros_like(y), np.ones_like(y)]:
-            support = cote.arm_support(p, side, 0.0)
-            np.testing.assert_equal(
-                support, cote.arm_support(p * [-1, 1, 1], side, 0.0)
-            )
-            np.testing.assert_equal(cote.arm_support(p * [1, 0.5, 1], side, 0.0), 0.0)
-            self.assertLess(abs(np.diff(support)).max(), 0.04)
-            self.assertLess(abs(support).max(), 1.0)
+    def test_both_halves_of_the_cut_mirror_each_other(self):
+        for shape in (shirt.shape(12.0), cote.shape(-35.0, True)):
+            piece = cut.pieces(shape)
+            for one, two in (("front-left", "front-right"), ("back-right", "back-left"), ("left", "right")):
+                other = piece[two][:, ::-1] * [-1.0, 1.0]
+                np.testing.assert_allclose(piece[one], other, atol=0.02)
 
-    def test_lower_courses_flare_without_a_second_ring_at_the_join(self):
-        a, z = np.meshgrid(
-            np.linspace(0.0, 2 * np.pi, 129), np.linspace(610.0, 975.0, 73)
-        )
-        tube = np.stack((195.0 * np.cos(a), 178.0 * np.sin(a), z), axis=-1)
-        flare = cote.skirt(tube)
-        np.testing.assert_array_equal(flare[cote.EXTRA :], tube)
-        np.testing.assert_allclose(flare[:, 0], flare[:, -1], atol=1e-10)
-        self.assertTrue((np.diff(flare[:, :, 2], axis=0) > 0).all())
-        radius = np.linalg.norm(flare[:, :, :2], axis=2)
-        self.assertTrue((np.diff(radius[: cote.EXTRA + 1], axis=0) < 0.0).all())
+    def test_the_skirt_opens_from_its_gores_with_a_level_hem(self):
+        shape = cote.shape(0.0, True)
+        depth, _, grow = cut.courses(shape)
+        for gores in cut.GORES.values():
+            skirt = cut.trunk(shape, gores)
+            run = np.linalg.norm(np.diff(skirt, axis=0), axis=2)
+            below = depth[:-1] < -shape.flare
+            # Threads down the skirt have one length, so its hem hangs level.
+            # The flat piece never folds over itself where the skirt begins.
+            np.testing.assert_allclose(run[below].sum(0), run[below].sum(0)[0], rtol=1e-3)
+            self.assertLess(run.max(), 1.04 * run.min())
+            width = np.linalg.norm(np.diff(skirt, axis=1), axis=2).sum(1) / 2
+            np.testing.assert_allclose(width[0], shape.hem, rtol=0.006)
+            np.testing.assert_allclose(width[-1], shape.chest, rtol=0.001)
+            waist = np.searchsorted(depth, -shape.flare)
+            self.assertTrue((np.diff(width[: waist + 1]) < 0.0).all())
+            self.assertLess(np.abs(np.diff(width, 2)).max(), 0.05 * shape.hem)
+            # Most of the spare width comes in at the gores, and nowhere is
+            # any taken away.
+            u = np.linspace(-1.0, 1.0, 401)
+            opened = np.gradient(cut.spread(u, gores), u)
+            self.assertGreater(opened.min(), 0.0)
+            near = np.abs(u[:, None] - np.array(gores)).min(1) < 0.1
+            self.assertGreater(opened[near].mean(), 3.0 * opened[~near].mean())
 
 
 class Girdle(unittest.TestCase):
