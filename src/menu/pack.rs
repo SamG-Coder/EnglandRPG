@@ -1,6 +1,7 @@
-//! What he wears and has on him. The page shows the state as it is, and each
-//! choice changes it at once, so there is nothing to apply. A thing keeps its
-//! place in the list whether he wears it or not.
+//! What he wears and has on him, and what somebody sells and buys. The page
+//! shows the state as it is, and each choice changes it at once, so there is
+//! nothing to apply. A thing keeps its place in the list whether he wears it
+//! or not.
 use super::{Action, Button, Kind, Page, Rect};
 
 /// As many things as the page shows at a time.
@@ -15,16 +16,39 @@ pub enum Shelf {
     Clothes,
     Arms,
     Rest,
+    /// What somebody sells, what he would take, and what they do for each
+    /// other.
+    Buy,
+    Sell,
+    Work,
 }
 
 impl Shelf {
-    pub const ALL: [Self; 3] = [Self::Clothes, Self::Arms, Self::Rest];
+    pub const PACK: [Self; 3] = [Self::Clothes, Self::Arms, Self::Rest];
+    pub const TRADE: [Self; 3] = [Self::Buy, Self::Sell, Self::Work];
+
+    /// Whether it belongs to the page of somebody who trades.
+    pub fn trades(self) -> bool {
+        Self::TRADE.contains(&self)
+    }
+
+    /// All shelves of the same page.
+    fn beside(self) -> [Self; 3] {
+        if self.trades() {
+            Self::TRADE
+        } else {
+            Self::PACK
+        }
+    }
 
     fn name(self) -> &'static str {
         match self {
             Self::Clothes => "Clothes",
             Self::Arms => "Arms",
             Self::Rest => "Other things",
+            Self::Buy => "Buy",
+            Self::Sell => "Sell",
+            Self::Work => "Work",
         }
     }
 
@@ -33,6 +57,9 @@ impl Shelf {
             Self::Clothes => "No clothes",
             Self::Arms => "No weapons and no armour",
             Self::Rest => "Nothing else",
+            Self::Buy => "Nothing for sale",
+            Self::Sell => "You have nothing to sell",
+            Self::Work => "No work today",
         }
     }
 }
@@ -43,14 +70,18 @@ pub struct Row {
     pub name: &'static str,
     /// Where he has it, such as "worn". Nothing if it lies in the pack.
     pub place: &'static str,
-    pub weight: &'static str,
-    /// Its state and whose it is, then what happens if he chooses it.
-    pub notes: [&'static str; 2],
+    /// Its weight or its price.
+    pub amount: &'static str,
+    /// Its state and whose it is, what else there is to know, and what
+    /// happens if he chooses it. Some of them can be empty.
+    pub notes: [&'static str; 3],
 }
 
 /// One shelf, as the page sees it, with his purse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stock {
+    /// Who stands beside the page, in capitals.
+    pub who: &'static str,
     /// Those that are in view, from the first on.
     pub rows: [Option<Row>; ROWS],
     /// Everything on this shelf, in view or not.
@@ -72,6 +103,10 @@ impl View {
         shelf: Shelf::Clothes,
         first: 0,
     };
+    pub const TRADE: Self = Self {
+        shelf: Shelf::Buy,
+        first: 0,
+    };
 
     /// So many rows further down, as far as there are any.
     pub fn scroll(self, by: i8, count: u8) -> Self {
@@ -85,9 +120,13 @@ impl View {
 
     /// The next shelf, or the one before.
     pub fn beside(self, next: bool) -> Self {
-        let n = Shelf::ALL.len();
-        let shelf = Shelf::ALL[(self.shelf as usize + if next { 1 } else { n - 1 }) % n];
-        Self { shelf, first: 0 }
+        let all = self.shelf.beside();
+        let at = all.iter().position(|shelf| *shelf == self.shelf);
+        let to = at.unwrap_or(0) + if next { 1 } else { all.len() - 1 };
+        Self {
+            shelf: all[to % all.len()],
+            first: 0,
+        }
     }
 
     /// One row up or down from this one. The list follows. Nothing where it
@@ -102,7 +141,7 @@ impl View {
     }
 
     pub(super) fn controls(self, stock: Stock, out: &mut Vec<Button>) {
-        for (i, shelf) in Shelf::ALL.into_iter().enumerate() {
+        for (i, shelf) in self.shelf.beside().into_iter().enumerate() {
             let own = shelf == self.shelf;
             let view = if own { self } else { Self { shelf, first: 0 } };
             out.push(
@@ -123,7 +162,7 @@ impl View {
                     row.name,
                     Kind::Thing(row.place),
                 )
-                .detail(row.weight)
+                .detail(row.amount)
                 .checked(!row.place.is_empty()),
             );
         }
@@ -146,19 +185,25 @@ impl View {
         (count > rows).then(|| [at(first), at(first + rows)])
     }
 
-    /// Two plain lines for the thing that he looks at.
-    pub(super) fn notes(self, stock: Stock, hover: Option<Action>) -> [&'static str; 2] {
+    /// Three plain lines for the thing that he looks at.
+    pub(super) fn notes(self, stock: Stock, hover: Option<Action>) -> [&'static str; 3] {
         let row = match hover {
             Some(Action::Use(at)) => at.checked_sub(self.first),
             _ => None,
         };
-        row.and_then(|row| *stock.rows.get(usize::from(row))?)
-            .map_or(
-                [
+        let row = row.and_then(|row| *stock.rows.get(usize::from(row))?);
+        row.map_or(
+            match self.shelf {
+                Shelf::Clothes | Shelf::Arms | Shelf::Rest => [
                     "Choose something to put it on or to take it off.",
                     "A and D or the mouse on the picture turn you round.",
+                    "",
                 ],
-                |row| row.notes,
-            )
+                Shelf::Buy => ["Choose something to buy it.", "", ""],
+                Shelf::Sell => ["Choose something to sell it.", "", ""],
+                Shelf::Work => ["Choose what is to be done.", "", ""],
+            },
+            |row| row.notes,
+        )
     }
 }

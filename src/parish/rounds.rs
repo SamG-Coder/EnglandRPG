@@ -324,6 +324,15 @@ impl Rounds {
         turns
     }
 
+    /// Whether he should be at his work by this moment, with the way there
+    /// behind him. Rain does not keep anybody from it, it only takes him to
+    /// another place.
+    pub fn works(&self, days: &Days, who: usize, now: Moment) -> bool {
+        let due = self.due_in(days, who, now, false);
+        let walk = self.rounds[who].hours(&self.places, [due.before, due.place]) * HOUR;
+        self.places[due.place].does == Act::Work && due.since >= walk
+    }
+
     pub fn due(&self, who: usize, now: Moment, wet: bool) -> Due {
         self.due_in(&Days::around(now), who, now, wet)
     }

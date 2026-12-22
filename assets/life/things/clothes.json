@@ -1,12 +1,12 @@
 [
-  { "id": "braies", "name": "Linen braies", "sort": "clothes", "slot": "braies", "shown": ["short-linen"], "price": [16, 24], "kilograms": 0.18, "basis": "R, an ell of linen at fourpence and the sewing" },
-  { "id": "linen-shirt", "name": "Linen shirt", "sort": "clothes", "slot": "shirt", "shown": ["linen-shirt"], "price": [48, 60], "kilograms": 0.32, "basis": "R, three ells of linen at fourpence and the sewing" },
-  { "id": "wool-hose", "name": "Brown wool hose", "sort": "clothes", "slot": "hose", "shown": ["wool-hose-right", "wool-hose-left"], "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
-  { "id": "grey-wool-hose", "name": "Grey wool hose", "sort": "clothes", "slot": "hose", "shown": ["grey-wool-hose-right", "grey-wool-hose-left"], "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
+  { "id": "braies", "name": "Linen braies", "sort": "clothes", "slot": "braies", "shown": ["short-linen"], "lies": "folded-linen", "price": [16, 24], "kilograms": 0.18, "basis": "R, an ell of linen at fourpence and the sewing" },
+  { "id": "linen-shirt", "name": "Linen shirt", "sort": "clothes", "slot": "shirt", "shown": ["linen-shirt"], "lies": "folded-linen", "price": [48, 60], "kilograms": 0.32, "basis": "R, three ells of linen at fourpence and the sewing" },
+  { "id": "wool-hose", "name": "Brown wool hose", "sort": "clothes", "slot": "hose", "shown": ["wool-hose-right", "wool-hose-left"], "lies": "folded-brown", "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
+  { "id": "grey-wool-hose", "name": "Grey wool hose", "sort": "clothes", "slot": "hose", "shown": ["grey-wool-hose-right", "grey-wool-hose-left"], "lies": "folded-grey", "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
   { "id": "laced-boots", "name": "Laced boots", "sort": "clothes", "slot": "boots", "shown": ["laced-boot-right", "laced-boot-left"], "price": [168, 192], "kilograms": 1.1, "basis": "E Riley 1350, Rogers I p. 585, London and Oxford" },
   { "id": "waxed-boots", "name": "Waxed boots", "sort": "clothes", "slot": "boots", "shown": ["waxed-boot-right", "waxed-boot-left"], "price": [168, 192], "kilograms": 1.1, "basis": "E Riley 1350, Rogers I p. 585, London and Oxford" },
-  { "id": "blue-cote", "name": "Blue cote", "sort": "clothes", "slot": "cote", "shown": ["blue-wool-cote"], "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
-  { "id": "russet-cote", "name": "Russet cote", "sort": "clothes", "slot": "cote", "shown": ["russet-wool-cote"], "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
-  { "id": "grey-cote", "name": "Grey cote", "sort": "clothes", "slot": "cote", "shown": ["grey-wool-cote"], "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
+  { "id": "blue-cote", "name": "Blue cote", "sort": "clothes", "slot": "cote", "shown": ["blue-wool-cote"], "lies": "folded-blue", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
+  { "id": "russet-cote", "name": "Russet cote", "sort": "clothes", "slot": "cote", "shown": ["russet-wool-cote"], "lies": "folded-russet", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
+  { "id": "grey-cote", "name": "Grey cote", "sort": "clothes", "slot": "cote", "shown": ["grey-wool-cote"], "lies": "folded-grey", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
   { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
 ]

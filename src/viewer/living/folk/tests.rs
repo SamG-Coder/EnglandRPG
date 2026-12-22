@@ -145,6 +145,7 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
+            errand: None,
             gate: self.gate.as_mut(),
             view: self.view,
             lens: lens.unwrap_or(self.view),
@@ -160,6 +161,19 @@ impl Stage {
                 self.nearest = self.nearest.min(self.at(a).distance(self.at(b)));
             }
         }
+    }
+
+    fn press(&mut self, key: K) -> bool {
+        let around = Around {
+            floor: &mut self.floor,
+            bout: Some(&mut self.bout),
+            errand: None,
+            gate: self.gate.as_mut(),
+            view: self.view,
+            lens: self.view,
+            weather: self.weather,
+        };
+        self.living.press(key, around)
     }
 
     fn run(&mut self, hz: f32, seconds: f32) {
@@ -534,6 +548,29 @@ fn who_is_spoken_to_stops_and_turns_round() {
         let far = stage.at(2).distance(stage.at(1));
         assert!((0.8..1.3).contains(&far), "{hz} Hz: {far} m");
     }
+}
+
+#[test]
+fn the_smith_turns_to_whoever_wants_to_trade_with_him() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    let near = Vec2::new(3.6, -13.);
+    stage.moves(near);
+    let to = (near - stage.at(1)).normalize();
+    stage.view.forward = -to.extend(0.);
+    let turned = |stage: &Stage| {
+        let front = stage.frames[1].facing.unwrap() * Vec3::NEG_Y;
+        front.truncate().dot(to) > 0.97
+    };
+    stage.run(30., 3.);
+    assert_eq!(stage.living.hint, "X   Trade with Nicholas Smyth");
+    assert!(!turned(&stage));
+    assert!(stage.press(K::KeyX) && stage.living.wants_page().is_some());
+    stage.run(30., 3.);
+    assert!(turned(&stage));
+    stage.run(30., 6.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
 }
 
 /// Nobody can see these two. They go on all the same.
