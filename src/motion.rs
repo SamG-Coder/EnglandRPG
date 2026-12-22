@@ -212,6 +212,8 @@ pub struct Pose {
     pub fire: f32,
     pub weather: crate::weather::Sample,
     pub fire_power: f32,
+    /// Flames that are carried. None without somebody who carries one.
+    pub flames: Vec<crate::renderer::Flame>,
 }
 
 impl Pose {
@@ -386,6 +388,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             // Live playback also permits stopping the breeze independently.
             fire: if self.has_fires { time.wind } else { 0. },
             fire_power: 1.,
+            flames: vec![],
             weather: Default::default(),
         })
     }

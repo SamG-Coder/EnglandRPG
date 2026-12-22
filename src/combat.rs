@@ -524,6 +524,11 @@ impl Duel {
         self.fighters[0].bare
     }
 
+    /// Both his hands are on a load.
+    pub(crate) fn laden(&self) -> bool {
+        self.fighters[0].hold.is_some()
+    }
+
     /// Nobody fights from the next start on, or the two of them do again.
     pub(crate) fn agree(&mut self, truce: Option<Truce>) {
         self.truce = truce;

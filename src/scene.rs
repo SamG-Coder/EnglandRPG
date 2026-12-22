@@ -606,11 +606,13 @@ impl Scene {
             );
             if p.thermal != Thermal::Cold {
                 ensure!(
-                    matches!(p.kind, Kind::Static | Kind::Rigid | Kind::Interactive)
-                        && indices.iter().all(|&i| {
-                            let uv = self.vertices[i as usize].uv;
-                            uv.z != -2. && uv.w <= 0.
-                        }),
+                    matches!(
+                        p.kind,
+                        Kind::Static | Kind::Rigid | Kind::Interactive | Kind::Object
+                    ) && indices.iter().all(|&i| {
+                        let uv = self.vertices[i as usize].uv;
+                        uv.z != -2. && uv.w <= 0.
+                    }),
                     "thermal response requires an opaque surface for {}",
                     p.name
                 );

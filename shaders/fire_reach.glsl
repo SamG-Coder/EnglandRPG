@@ -17,7 +17,7 @@ vec3 unfoldDirection(vec2 st) {
 }
 uint reachCell(uvec2 cell) { return cell.y*REACH_SIDE+cell.x; }
 uint reachWord(uint fire) {
-    return uint(frame.climate.y)*FIRE_WORDS+fire*(REACH_SIDE*REACH_SIDE/4u);
+    return frame.carried.y*FIRE_WORDS+fire*(REACH_SIDE*REACH_SIDE/4u);
 }
 float fireReach(uint fire,vec3 d) {
     uint i=reachCell(min(uvec2(foldDirection(d)*float(REACH_SIDE)),uvec2(REACH_SIDE-1u)));

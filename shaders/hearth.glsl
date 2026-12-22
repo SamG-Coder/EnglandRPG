@@ -1,14 +1,29 @@
 #include "fire_grid.glsl"
 #include "fire_reach.glsl"
+#include "torch.glsl"
 
 // Incandescence belongs to physical chips and torn edges of the billets.
-// A skin of dark ash survives on cooler parts of their surfaces.
-vec3 emberHeat(vec3 pos,uint kind) {
+// A skin of dark ash survives on cooler parts of their surfaces. object is
+// the one that is looked at, or below zero where a path met it by chance.
+vec3 emberHeat(vec3 pos,uint kind,int object) {
     if(kind==0u)return vec3(0.);
     for(int i=0;i<int(frame.climate.y);i++) {
         vec3 p=pos-frame.fires[i].xyz;
         if(dot(p,p)>.32*.32)continue;
         float t=frame.weather.x;
+        if(uint(i)>=frame.carried.x) {
+            // Only the crown of a torch glows, and its pattern goes with it. It
+            // is so small that chance hits would only leave specks.
+            if(object<0)continue;
+            float far=distance(p,frame.torches[uint(i)-frame.carried.x].line[0].xyz);
+            float near=1.-smoothstep(.035,.075,far);
+            if(near<=0.)continue;
+            p=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
+            vec3 f=p*vec3(171.,183.,205.);
+            float crust=.5*sin(1.3*f.x+f.y)+.3*sin(f.z+1.7*f.y)+.3*sin(2.9*f.x+f.z-f.y);
+            float heat=smoothstep(-.2,1.1,crust+.35*sin(2.6*t+.4*f.x-.3*f.z))*near;
+            return vec3(1.,.02+.07*heat,.002*heat)*(2.6*heat*heat*min(1.,frame.fires[i].w));
+        }
         vec3 f=p*vec3(83.,91.,128.);
         float crust=.43*sin(1.72*f.x+f.y)+.29*sin(f.z+1.98*f.y)+.24*sin(3.7*f.x+f.z-f.y)
                     +.21*cos(6.17*f.y+3.57*f.z+f.x);
@@ -62,6 +77,11 @@ vec4 flameDensity(uint base,vec3 p) {
     return mix(fireSlice(base,c,f.xy),fireSlice(base,c+uvec3(0,0,1),f.xy),f.z);
 }
 
+// What the last look saw of a flame that is carried: its light, the same
+// times its distance, and which one it was.
+vec2 moving=vec2(0.);
+int movingFire=-1;
+
 // Integrate only the part of the volume in front of the first surface.
 // Return emitted radiance and the remaining fraction of the background.
 vec4 fireSight(vec3 o,vec3 d,float extent) {
@@ -70,24 +90,39 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
     for(int i=0;i<int(frame.climate.y);i++) {
         vec4 fire=frame.fires[i];
         if(fire.w<=0.)continue;
-        vec3 rel=o-fire.xyz;
-        vec3 a=(FIRE_MIN-.008-rel)*inv,b=(FIRE_MAX+.008-rel)*inv;
+        vec3 rel=o-fire.xyz,way=d,over=inv;
+        float t=frame.weather.x+fire.y,stride=.0037;
+        bool moves=uint(i)>=frame.carried.x;
+        if(moves) {
+            uint k=uint(i)-frame.carried.x;
+            rel=intoBox(k,rel);
+            way=intoBox(k,d);
+            over=1./mix(way,vec3(1.e-12),lessThan(abs(way),vec3(1.e-12)));
+            t=frame.torches[k].size.w;
+            stride=.0026;
+        }
+        vec3 a=(FIRE_MIN-.008-rel)*over,b=(FIRE_MAX+.008-rel)*over;
         vec3 low=min(a,b),high=max(a,b);
         float lo=max(0.,max(low.x,max(low.y,low.z)));
         float hi=min(extent,min(high.x,min(high.y,high.z)));
         if(lo>=hi)continue;
-        int steps=int(ceil((hi-lo)/.0037));
+        int steps=int(ceil((hi-lo)/stride));
         float ds=(hi-lo)/float(steps);
         uint base=uint(i)*FIRE_WORDS;
-        vec3 first=rel+(lo+.5*ds)*d;
+        vec3 first=rel+(lo+.5*ds)*way;
         for(int j=0;j<steps;j++) {
-            vec3 p=fuelCoordinates(first+(ds*float(j))*d,frame.weather.x+fire.y);
+            vec3 p=fuelCoordinates(first+(ds*float(j))*way,t);
             vec4 field=flameDensity(base,p);
             float optical=field.a*ds;
             float trans=exp(-optical);
             result.rgb+=result.a*((1.-.5*optical)*ds*field.rgb*fire.w+
                                     (1.-trans)*vec3(.061,.051,.043)*frame.daylight.w);
             result.a*=trans;
+            if(moves) {
+                float seen=result.a*ds*field.r*fire.w;
+                moving+=vec2(seen,seen*(lo+ds*(float(j)+.5)));
+                movingFire=i;
+            }
         }
     }
     return result;
@@ -119,12 +154,20 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         uvec4 proposal=furnace[uint(next-1)*FIRE_WORDS+FIRE_TABLE+pick];
         vec3 intensity=uintBitsToFloat(proposal.yzw)*fire.w;
         if(intensity.r<=0.)continue;
+        uint carried=uint(next-1)-frame.carried.x;
+        bool moves=uint(next-1)>=frame.carried.x;
         // Each voxel's hat function is a product of three tent densities,
         // matching trilinear interpolation in the camera integral.
         vec3 jitter=vec3(random2(),rand());
         jitter+=vec3(random2(),rand())-1.;
         vec3 cell=vec3(voxelXYZ(proposal.x))+.5+jitter;
-        vec3 toLight=center+gasPosition(FIRE_MIN+cell*FIRE_DX,frame.weather.x+fire.y);
+        float t=moves?frame.torches[carried].size.w:frame.weather.x+fire.y;
+        vec3 gas=gasPosition(FIRE_MIN+cell*FIRE_DX,t);
+        if(moves) {
+            gas=fromBox(carried,gas);
+            intensity*=boxVolume(carried);
+        }
+        vec3 toLight=center+gas;
         float d2=dot(toLight,toLight);
         if(d2<16.*EPS*EPS)continue;
         float r=sqrt(d2);
@@ -132,7 +175,7 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         // Walls hide a hearth from most of the village, and a look at how
         // far its light gets this way saves the ray. The table might have
         // missed a crack. So a few go out all the same and count for all.
-        if(r>fireReach(uint(next-1),-wi)+.5) {
+        if(!moves && r>fireReach(uint(next-1),-wi)+.5) {
             if(fract(ticket)>=1./64.)continue;
             chance/=64.;
         }
@@ -141,6 +184,9 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         vec3 f=isFibre(s)?fibreResponse(s,wo,wi,true,pdf,spec):evaluate(s,wo,wi,pdf,spec);
         float skip=fibreSkip(s,wi);
         if(pdf<=0. || occluded(p+wi*skip,wi,r-skip,source))continue;
+        // Few paths meet what stands right beside a torch, and each of them
+        // would leave a speck. The light it passes on counts for less there.
+        if(moves && !primaryHit)d2=max(d2,.16);
         vec3 e=weight*intensity/(chance*d2);
         sum+=e*f;
         highlights+=primaryHit?e*spec:share*e*f;

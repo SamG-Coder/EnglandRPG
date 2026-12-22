@@ -27,7 +27,7 @@ use std::{
 };
 
 const VERSION: u32 = 1;
-/// The morning on which it begins, and what is in his purse.
+/// The morning on which it begins, and what is in his purse and his pack.
 const START: (Date, f64) = (
     Date {
         year: 1368,
@@ -36,6 +36,7 @@ const START: (Date, f64) = (
     },
     5.,
 );
+const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
@@ -60,6 +61,7 @@ impl Parish {
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
+            pack: PACK.map(Thing::new).into(),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {

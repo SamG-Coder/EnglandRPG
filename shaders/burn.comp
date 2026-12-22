@@ -1,6 +1,7 @@
 #version 460
 #include "frame.glsl"
 #include "fire_grid.glsl"
+#include "torch.glsl"
 
 // Local model of a wood diffusion flame. Follow packets of fuel upwards
 // through successively finer eddies. Luminous soot lives on the mixing
@@ -78,6 +79,89 @@ vec4 burning(vec3 p,vec4 fire) {
     return vec4(warm*power,sigma);
 }
 
+// A place beside the line through the middle of a carried flame.
+struct Beside {
+    float up;    // metres along the line from the root
+    vec2 aside;  // from the line, in axes that turn with it
+    float age;   // seconds since the gas left the root
+    float pace;  // how fast it passes here
+};
+Beside beside(uint k,vec3 p) {
+    vec4 a=frame.torches[k].line[0],b=frame.torches[k].line[1];
+    vec3 ta=normalize(b.xyz-a.xyz);
+    float fa=dot(p-a.xyz,ta),va=distance(a.xyz,b.xyz)/(b.w-a.w);
+    vec3 off=p-a.xyz-fa*ta,along=ta;
+    float near=fa<0.?dot(off,off):1.e9,far=0.;
+    Beside it=Beside(fa,vec2(0.),fa/va,va);
+    for(int i=1;i<8;i++) {
+        b=frame.torches[k].line[i];
+        vec4 before=frame.torches[k].line[i-1],after=frame.torches[k].line[min(i+1,7)];
+        vec3 tb=normalize(after.xyz-before.xyz);
+        float vb=distance(after.xyz,before.xyz)/(after.w-before.w);
+        float fb=dot(p-b.xyz,tb),span=distance(a.xyz,b.xyz);
+        if(fa>=0. && fb<0.) {
+            float t=fa/(fa-fb);
+            vec3 q=p-mix(a.xyz,b.xyz,t);
+            if(dot(q,q)<near) {
+                near=dot(q,q);
+                off=q;
+                along=mix(ta,tb,t);
+                it=Beside(far+t*span,vec2(0.),mix(a.w,b.w,t),mix(va,vb,t));
+            }
+        }
+        far+=span;
+        a=b; ta=tb; fa=fb; va=vb;
+    }
+    vec3 q=p-a.xyz-fa*ta;
+    if(fa>=0. && dot(q,q)<near) {
+        off=q;
+        along=ta;
+        it=Beside(far+fa,vec2(0.),a.w+fa/va,va);
+    }
+    // The smallest turn that sets the line upright.
+    along=normalize(along);
+    vec3 w=vec3(along.y,-along.x,0.);
+    it.aside=(along.z*off+cross(w,off)+w*(dot(w,off)/(1.+max(along.z,-.9)))).xy;
+    return it;
+}
+
+// Fat and rosin burn on wound cloth. Threads of fire leave the cloth, close
+// to one body above it and break up into tongues. Air that passes faster
+// draws the flame out, thins it and burns it up sooner.
+vec4 torching(vec3 box,uint k) {
+    vec3 side=smoothstep(vec3(0.),vec3(.04,.04,.03),min(box-FIRE_MIN,FIRE_MAX-box));
+    float edge=side.x*side.y*side.z;
+    float strong=frame.fires[frame.carried.x+k].w;
+    if(edge<=0. || strong<=0.)return vec4(0.);
+    Beside at=beside(k,fromBox(k,box));
+    float h=max(at.up,0.);
+    float thin=sqrt(clamp(4.2*sqrt(h+.012)/at.pace,.2,1.));
+    float u=at.up/(.40*pow(thin,.45));
+    float p=at.age-frame.torches[k].size.w;
+    vec2 q=(at.aside-(.002+.14*h)*vec2(curlNoise(vec3(p*5.3,3.1,7.7)),curlNoise(vec3(p*5.3,11.4,1.9))))/thin;
+    float large=curlNoise(vec3(q*11.+vec2(5.2,-3.3),p*8.));
+    vec2 turns=vec2(curlNoise(vec3(q*19.+vec2(1.7,9.1),p*14.)),
+                    curlNoise(vec3(q*19.+vec2(-7.7,2.6),p*14.+4.4)));
+    q+=(.002+.085*h)*turns;
+    float eddies=curlNoise(vec3(q*26.+vec2(3.8,6.1),p*16.));
+    float fine=curlNoise(vec3(q*55.+vec2(-2.2,8.5),p*33.));
+    float threads=curlNoise(vec3(q*48.+vec2(1.3,-4.9),p*7.5));
+    float radius=.052*(.72+.42*smoothstep(-.06,.07,at.up));
+    float grow=smoothstep(.05,.75,u);
+    float root=1.-smoothstep(-.01,.13,at.up);
+    float gas=1.-dot(q,q)/(radius*radius)-1.32*pow(max(u,0.),1.25)
+              +(.18+.55*grow)*large+(.16+.75*grow)*eddies+(.14+.16*grow)*fine+.42*root*threads;
+    // Too little air inside, so the light comes from a skin near the cloth.
+    float body=smoothstep(0.,.34,gas)*(1.-.66*root*smoothstep(.35,.95,gas));
+    float fold=.62+.38*smoothstep(-.25,.35,eddies+.5*fine);
+    float heat=clamp(1.02-.60*u+.22*eddies+.14*fine-.42*(1.-smoothstep(0.,.55,gas)),0.,1.);
+    float feed=smoothstep(-.062,.012,at.up+.020*threads+.012*eddies);
+    float power=44.*body*fold*(.04+heat*heat)*feed*edge;
+    // All of it together has the colour of soot at 1900 K.
+    vec3 warm=vec3(1.,.055+.25*heat*heat,.0005+.016*heat*heat*heat);
+    return vec4(warm*power,2.2*body*feed*edge*min(1.,strong));
+}
+
 shared float masses[64];
 void main(){
     uvec3 cell=gl_GlobalInvocationID;
@@ -85,7 +169,8 @@ void main(){
     vec4 fire=frame.fires[cell.z>>7u];
     cell.z&=127u;
     vec3 center=FIRE_MIN+(vec3(cell)+.5)*FIRE_DX;
-    vec4 e=burning(center,fire);
+    uint slot=gl_GlobalInvocationID.z>>7u;
+    vec4 e=slot<frame.carried.x?burning(center,fire):torching(center,slot-frame.carried.x);
     uvec2 paired=uvec2(packHalf2x16(e.rg),packHalf2x16(e.ba));
     uint lane=gl_LocalInvocationIndex;
     uint id=voxelID(cell);
