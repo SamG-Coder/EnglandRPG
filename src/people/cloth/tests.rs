@@ -383,9 +383,9 @@ fn sewn_sleeve_and_waist_stay_independent_across_the_same_point() {
 fn limbs_turn_about_their_joints_between_two_pictures() {
     use crate::people::{
         JOINTS,
-        skeleton::{ARM, CHEST, CLAVICLE, FOREARM, HAND, limb},
+        skeleton::{ARM, CHEST, CLAVICLE, FOREARM, HAND, carrier, limb},
     };
-    use live::{Way, carrier};
+    use live::Way;
     let joints = [
         (0.204, 0.019, 1.409),
         (0.220, 0.016, 1.111),

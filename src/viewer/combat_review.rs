@@ -13,6 +13,10 @@ pub(super) struct Script {
     steps: &'static [(K, u32, u32)],
     /// He raises his guard and lowers it again.
     guard: &'static [(u32, bool)],
+    /// He looks to the right by so many radians, from here to there.
+    looks: &'static [(u32, u32, f32)],
+    /// They are at peace when it begins.
+    peace: bool,
     pictures: &'static [u32],
 }
 
@@ -39,6 +43,8 @@ pub(super) const QUICK: Script = Script {
         (K::KeyS, 362, 386),
     ],
     guard: &[(190, true), (208, false)],
+    looks: &[],
+    peace: false,
     pictures: &[
         12, 33, 44, 47, 50, 61, 89, 112, 119, 123, 127, 134, 160, 182, 209, 248, 270, 296, 326,
         359, 374, 401, 442, 482, 539,
@@ -67,9 +73,37 @@ pub(super) const FULL: Script = Script {
         (K::KeyS, 404, 426),
     ],
     guard: &[],
+    looks: &[],
+    peace: false,
     pictures: &[
         25, 39, 52, 58, 62, 66, 70, 75, 85, 99, 136, 155, 161, 165, 169, 173, 178, 188, 202, 255,
         274, 280, 284, 288, 292, 297, 307, 321, 362, 381, 387, 391, 395, 399, 404, 414, 428, 479,
+    ],
+};
+
+/// He walks and runs away from the other man, comes back at a run with a
+/// swing from overhead, then looks aside and leaves the fight.
+const ROAM: Script = Script {
+    length: 760,
+    swings: &[(476, Vec2::new(4.0, 12.0))],
+    pull: 42,
+    steps: &[
+        (K::KeyW, 78, 306),
+        (K::ShiftLeft, 180, 306),
+        (K::KeyW, 356, 520),
+        (K::ShiftLeft, 356, 520),
+        (K::KeyW, 660, 740),
+    ],
+    guard: &[],
+    looks: &[
+        (48, 88, std::f32::consts::PI),
+        (306, 346, std::f32::consts::PI),
+        (620, 650, -2.2),
+    ],
+    peace: true,
+    pictures: &[
+        30, 60, 96, 112, 128, 150, 200, 222, 236, 250, 290, 330, 370, 410, 440, 470, 490, 505, 518,
+        524, 530, 536, 545, 560, 600, 640, 670, 700, 720, 758,
     ],
 };
 
@@ -89,6 +123,13 @@ impl Script {
             }
             if (start..end).contains(&moment) {
                 let turn = Vec2::ZERO;
+                acts.push(Act::Point { motion, turn });
+            }
+        }
+        for &(from, to, by) in self.looks {
+            if (from..to).contains(&moment) {
+                let turn = Vec2::new(by / (to - from) as f32, 0.);
+                let motion = turn * 400.;
                 acts.push(Act::Point { motion, turn });
             }
         }
@@ -136,11 +177,16 @@ impl Live {
     /// encounter, at `hz` images a second. Every act keeps its own moment, so
     /// each display replays the same fight.
     pub(super) fn script_fight(&mut self, script: &Script, i: u32, hz: u32) {
+        let gain = input::look_gain(self.renderer.camera.fov);
         let Some(bout) = &mut self.bout else { return };
         let end = f64::from(i + 1) / f64::from(hz);
         for moment in (60 * i).div_ceil(hz)..(60 * (i + 1)).div_ceil(hz) {
             let age = Duration::from_secs_f64(end - f64::from(moment) / 60.);
-            for act in script.acts(moment) {
+            for mut act in script.acts(moment) {
+                // The script gives the angle that he really turns.
+                if let Act::Point { turn, .. } = &mut act {
+                    *turn /= gain;
+                }
                 bout.hear(act, age, 1. / hz as f32);
             }
         }
@@ -179,9 +225,14 @@ impl Live {
         let image = |moment: u32| (moment * hz).div_ceil(60);
         let script = if std::env::var_os("ENGLANDRPG_COMBAT_FULL").is_some() {
             &FULL
+        } else if std::env::var_os("ENGLANDRPG_COMBAT_ROAM").is_some() {
+            &ROAM
         } else {
             &QUICK
         };
+        if script.peace {
+            self.bout.as_mut().unwrap().duel.begin(false);
+        }
         let settle = std::env::var_os("ENGLANDRPG_COMBAT_SETTLE").map_or(0, |_| 180);
         let count = image(script.length + settle);
         let wounds = flesh_review::Case::read()?;

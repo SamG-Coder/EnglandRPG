@@ -2,6 +2,7 @@ mod blows;
 mod calibration;
 mod footwork;
 mod limbs;
+mod peace;
 mod strokes;
 use super::*;
 use crate::{footing::EYE, people::Locomotion};
@@ -18,6 +19,8 @@ fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
         effects: Default::default(),
         flesh: Default::default(),
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
+        alert: Default::default(),
+        lesson: Default::default(),
         target: Default::default(),
         bind: Default::default(),
         near: Default::default(),
@@ -56,6 +59,17 @@ impl Duel {
     /// Nought never sees a stroke coming.
     pub(crate) fn skill(&mut self, skill: f32) {
         self.rival.skill = skill;
+    }
+
+    /// From now on the other man means to fight.
+    pub(crate) fn rouse(&mut self) {
+        self.rival.rouse(true);
+    }
+
+    /// Height of the point of the player's sword, and whether the other man
+    /// is on guard.
+    pub(crate) fn stance(&self) -> (f32, bool) {
+        (self.fighters[0].sword.blade().tip.z, self.rival.ready)
     }
 
     pub(crate) fn grip(&mut self, percent: u8) {

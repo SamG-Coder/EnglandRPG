@@ -13,6 +13,10 @@ use glam::{Vec2, Vec3};
 const LAG: f32 = 0.20;
 /// Seconds that a drawn arm keeps him behind his guard.
 const PATIENCE: f32 = 1.2;
+/// Metres within which a raised sword concerns him, and seconds that he
+/// stays on guard after that. Then he lets a man go who has turned away.
+const MENACE: f32 = 4.;
+const WATCH: f32 = 4.;
 
 /// Where he knows to draw his sword to, on his own screen.
 const STROKES: [Vec2; 7] = [
@@ -31,6 +35,11 @@ pub(super) struct Opponent {
     pub skill: f32,
     gait: Locomotion,
     engaged: bool,
+    /// He is on guard. At peace he only keeps an eye on the other man.
+    pub ready: bool,
+    /// Seconds since he last had a reason to be.
+    quiet: f32,
+    wounds: u32,
     /// Seconds until he may strike, or until he lets a drawn stroke go.
     wait: f32,
     winding: bool,
@@ -67,6 +76,9 @@ impl Opponent {
             skill: 0.62,
             gait,
             engaged: false,
+            ready: true,
+            quiet: 0.,
+            wounds: 0,
             wait: 1.65,
             winding: false,
             last: STROKES.len(),
@@ -86,6 +98,26 @@ impl Opponent {
         self.engaged = engaged;
     }
 
+    /// He means to fight on.
+    pub fn hostile(&self) -> bool {
+        self.engaged
+    }
+
+    /// Does he see a reason to stay on guard, or to take it up?
+    fn wary(&mut self, player: &Fighter, wounds: u32, menace: bool, distance: f32, dt: f32) {
+        let drawn = player.stroke.line().is_some() && distance < 2.6;
+        self.engaged |= drawn || wounds > self.wounds;
+        self.wounds = wounds;
+        let reason = !player.response.down() && distance < MENACE && (menace || self.engaged);
+        self.quiet = if reason { 0. } else { self.quiet + dt };
+        if self.quiet > WATCH {
+            self.engaged = false;
+            self.ready = false;
+        } else if reason {
+            self.ready = true;
+        }
+    }
+
     /// Even odds between nothing and one, the same in every run.
     fn chance(&mut self) -> f32 {
         self.dice = self.dice.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -95,19 +127,24 @@ impl Opponent {
     pub fn advance(
         &mut self,
         fighters: &mut [Fighter; 2],
+        menace: bool,
         eye: Vec3,
         floor: &Footing,
         dt: f32,
     ) -> Frame {
         let [player, rival] = fighters;
-        player.watch(rival);
-        rival.watch(player);
         let relative = (eye - self.eye).truncate();
         let distance = relative.length();
         let dir = relative.normalize_or(Vec2::Y);
-        self.gait.face(dir);
-        let drawn = player.stroke.line().is_some() && distance < 2.6;
-        self.engaged |= drawn || rival.response.wounds > 0;
+        self.wary(player, rival.response.wounds, menace, distance, dt);
+        if self.ready {
+            self.gait.face(dir);
+        } else {
+            self.gait.regard((distance < MENACE).then_some(dir));
+        }
+        rival.stroke.lower(!self.ready, dt);
+        player.watch(rival, 0.);
+        rival.watch(player, 1. - ((distance - 5.) / 2.).clamp(0., 1.));
         let fighting = self.engaged && !player.response.down() && !rival.response.down();
         let velocity = if fighting && dt > 0. {
             self.fence(player, rival, distance, dt);

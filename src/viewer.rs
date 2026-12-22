@@ -303,7 +303,12 @@ impl Live {
                 o.combat,
             )?);
             input.keep_journal();
-            Some(Box::new(bout::Bout::new(duel, pose.camera)))
+            let mut bout = Box::new(bout::Bout::new(duel, pose.camera));
+            if !interactive || o.bench.is_some() || o.review_live.is_some() {
+                // A replay shows the fight from its first image.
+                bout.duel.begin(true);
+            }
+            Some(bout)
         } else {
             None
         };
@@ -824,7 +829,10 @@ impl Live {
                     hint = prompt;
                 }
             }
-            if let Some(bout) = &self.bout {
+            // At peace his work comes first.
+            if let Some(bout) = &self.bout
+                && (hint.is_empty() || bout.duel.on_guard() || bout.duel.down())
+            {
                 hint = bout.duel.hint();
             }
             let (text, alpha) = if r.settings.debug_view != 0 {

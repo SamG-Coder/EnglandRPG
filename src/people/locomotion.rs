@@ -153,7 +153,18 @@ impl Locomotion {
         if direction.length_squared() > 1e-6 {
             self.body.bearing = Some(direction.x.atan2(-direction.y));
             self.body.gait.guard = true;
+            self.body.gait.laden = true;
         }
+    }
+
+    /// Let go of that stance. He turns to where he walks again, or to this
+    /// side while he stands.
+    pub(crate) fn regard(&mut self, direction: Option<Vec2>) {
+        self.body.bearing = direction
+            .filter(|d| d.length_squared() > 1e-6)
+            .map(|d| d.x.atan2(-d.y));
+        self.body.gait.guard = false;
+        self.body.gait.laden = true;
     }
 }
 
@@ -162,6 +173,7 @@ impl Body {
     fn stand(&mut self, rig: &Walk, ground: &impl Fn(Vec2) -> f32) {
         let n = Nature::of(rig);
         self.gait.splay = [0, 1].map(|i| n.splay(i));
+        self.gait.alert = f32::from(u8::from(self.gait.guard));
         self.vital = if self.gait.guard {
             Vital::default()
         } else {
@@ -194,6 +206,8 @@ impl Body {
         let heading = [self.yaw, wrap(self.yaw - before)];
         let feet = self.feet.as_mut().unwrap();
         let g = &mut self.gait;
+        let way = if g.guard { 3.6 } else { -2.4 };
+        g.alert = (g.alert + way * dt).clamp(0., 1.);
         let impact = g.advance(feet, centre.truncate(), heading, velocity, dt, ground);
         // He starts out in the fitted stance and comes to rest in his own.
         g.stagger += (Nature::of(rig).stagger() - g.stagger) * gain(dt, 3. * g.amount);
@@ -235,7 +249,7 @@ impl Body {
             shift: g.shift,
             steering: (self.turn * 0.12).clamp(-1., 1.),
             vital: self.vital,
-            guard: g.guard,
+            guard: ramp(0., 1., g.alert),
         }
     }
 
@@ -256,11 +270,7 @@ impl Body {
         let run = -0.022 - 0.062 * (angle + 1.24).sin().powi(2);
         let standing = centre.z - rig.sole_z;
         // On guard the knees stay bent, less so on the move.
-        let flex = if g.guard {
-            0.061 - 0.034 * g.amount
-        } else {
-            0.
-        };
+        let flex = ramp(0., 1., g.alert) * (0.061 - 0.034 * g.amount);
         let target = standing - flex + g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
         let inverse = Quat::from_rotation_z(-self.yaw);
         let mut limit = standing + 0.10;

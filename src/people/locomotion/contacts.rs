@@ -178,6 +178,8 @@ impl Foot {
 
     /// `alone` while the other boot is in the air and this one carries him.
     fn support(&mut self, travel: &Travel, pace: &Pace, dt: f32, settle: bool, alone: bool) {
+        // Only a run takes both boots off the ground, one after the other.
+        let flight = !alone || travel.support < 1.;
         let i = self.i;
         let phase = (pace.phase + i as f32) % 2.;
         self.age += dt;
@@ -186,7 +188,7 @@ impl Foot {
         let crossed = local.x * side(i) < -0.022 || local.x.abs() > 0.236;
         let behind = local.y > 0.472 + 0.032 * pace.run || local.y < -0.331;
         let pivot = bearing.abs() > 0.78;
-        let recover = pace.moving && (crossed || behind || pivot);
+        let recover = pace.moving && !alone && (crossed || behind || pivot);
         let lift = pace.moving && phase >= travel.support && phase < 1.985 && self.age >= 0.09;
         let trailing = pace.moving && local.y > 0.;
         let push = if trailing {
@@ -203,10 +205,15 @@ impl Foot {
         let change = dt * (8. + 6. * pace.run);
         self.roll += (strike + push - self.roll).clamp(-change, change);
         self.toe = self.roll.max(0.);
-        if (lift || recover) && !alone {
+        if lift && flight || recover {
             // On guard the boot comes down again within a fifth of a second,
-            // however early in the stride it had to go.
-            let quick = if pace.guard { 0.18 * pace.rate } else { 2. };
+            // however early in the stride it had to go. So does one that he
+            // has to move in a sharp turn.
+            let quick = if pace.guard || pace.laden && !lift {
+                0.18 * pace.rate
+            } else {
+                2.
+            };
             self.lift(travel, (2. - phase).max(0.26).min(quick), travel.lift, true);
         } else if settle {
             // A quiet shift of stance carries little weight. Keep the toe
@@ -346,6 +353,11 @@ impl Travel {
 #[derive(Clone, Default)]
 pub(super) struct Pace {
     pub guard: bool,
+    /// His boots have to carry him, on guard or not. Then one of them stays
+    /// on the ground at anything below a run.
+    pub laden: bool,
+    /// How far the rest of his body has taken up that stance.
+    pub alert: f32,
     /// How far each foot turns out, right and left.
     pub splay: [f32; 2],
     /// How far the right foot rests ahead of the middle and the left behind.
@@ -515,7 +527,7 @@ impl Pace {
         // Put a boot down sooner when the leg that carries him runs out.
         let hurry = feet.each_ref().map(|f| {
             let far = f.pad.centre.truncate().distance(centre);
-            if self.guard && f.swing.is_none() {
+            if self.laden && f.swing.is_none() {
                 1. + 2. * ramp(0.27, 0.42, far)
             } else {
                 1.
@@ -523,8 +535,7 @@ impl Pace {
         });
         let mut landing = None;
         for i in 0..2 {
-            // A man on guard never has both boots in the air below a run.
-            let alone = self.guard && travel.support >= 1. && feet[1 - i].swing.is_some();
+            let alone = self.laden && feet[1 - i].swing.is_some();
             let f = &mut feet[i];
             if f.swing.is_none() {
                 f.support(&travel, self, dt, settling == Some(i), alone);

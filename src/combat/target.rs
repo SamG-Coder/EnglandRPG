@@ -2,7 +2,7 @@
 //! man and the mouse picks a part of him. Otherwise he aims along his own
 //! line of sight. This turns his cut and does nothing else. The blade still
 //! meets whatever comes in its way.
-use super::{Duel, Fighter, Moment};
+use super::{Duel, Fighter, Moment, alert::LOSE};
 use crate::people::joint;
 use glam::{Quat, Vec2, Vec3};
 
@@ -69,8 +69,6 @@ impl Zone {
 
 /// How far the choice moves for each radian that the view would have turned.
 const PICK: f32 = 1.15;
-/// He lets go of a man who is further away than this.
-const LOSE: f32 = 6.5;
 /// Arm and blade, with the shoulder that goes along, in metres.
 const REACH: f32 = 1.32;
 
@@ -117,10 +115,13 @@ impl Target {
         };
     }
 
-    fn choose(&mut self, by: Vec2) {
+    /// Move the choice over the other man. Returns what goes on past the
+    /// side of him, as the turn of the view that it would have been.
+    fn choose(&mut self, by: Vec2) -> f32 {
         let low = Vec2::new(-0.36, -0.68);
         let high = Vec2::new(0.36, 0.36);
-        self.pick = (self.pick + PICK * by).clamp(low, high);
+        let pick = self.pick + PICK * by;
+        self.pick = pick.clamp(low, high);
         // A little closer is not enough. Between two parts it would flicker.
         let far = |zone: Zone| zone.chart().distance(self.pick);
         let next = (Zone::ALL.into_iter())
@@ -129,17 +130,28 @@ impl Target {
         if far(next) + 0.03 < far(self.zone) {
             self.zone = next;
         }
+        (pick.x - self.pick.x) / PICK
     }
 }
 
 impl Duel {
-    /// Lock on or let go.
+    /// Whether he locks on to a man he fights.
     pub(crate) fn lock(&mut self, on: bool) {
         self.target.locked = on;
     }
 
-    pub(crate) fn locked(&self) -> bool {
-        self.target.locked
+    /// Lock on or let go. At peace he also goes on guard, if there is a man
+    /// before him.
+    pub(crate) fn switch(&mut self) {
+        if self.alert.on {
+            self.target.locked = !self.target.locked;
+        } else if let (Some(look), Some(man)) = (self.target.look, &self.fighters[0].last) {
+            let [far, off] = self.bearing(man.root, look);
+            if far < LOSE && off < 1.2 && !self.fighters[1].response.down() {
+                self.target.locked = true;
+                self.alert.rise();
+            }
+        }
     }
 
     /// The man he keeps his front to.
@@ -147,13 +159,29 @@ impl Duel {
         let [man, other] = &self.fighters;
         let at = self.rival.eye;
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
-        (self.target.locked && !man.response.down() && !other.response.down() && apart < LOSE)
-            .then_some(at)
+        let up = !man.response.down() && !other.response.down();
+        (self.alert.on && self.target.locked && up && apart < LOSE).then_some(at)
     }
 
-    /// The mouse moves over him, in radians of view, right and up.
-    pub(crate) fn pick(&mut self, by: Vec2) {
-        self.target.choose(by);
+    /// The mouse moves over him, in radians of view, right and up. What it
+    /// moves past the side of him turns the view away, and in the end he
+    /// leaves the fight. Returns that turn.
+    pub(crate) fn pick(&mut self, by: Vec2) -> f32 {
+        let away = self.alert.push;
+        // On the way back the view returns first.
+        let home = if away * by.x < 0. {
+            by.x.clamp(-away.abs(), away.abs())
+        } else {
+            0.
+        };
+        let past = home + self.target.choose(Vec2::new(by.x - home, by.y));
+        self.alert.lean(past);
+        past
+    }
+
+    /// How far the view is held off him, to the right.
+    pub(crate) fn aside(&self) -> f32 {
+        self.alert.push
     }
 
     /// Which way he looks. Without a lock he aims along it.
@@ -164,7 +192,7 @@ impl Duel {
     /// Where he aims at the start of this step, for the player's own cut.
     pub(super) fn take_aim(&mut self, player: &crate::people::Frame, eye: Vec3, dt: f32) {
         let [man, other] = &self.fighters;
-        let goal = if man.response.down() || !man.sword.held() {
+        let goal = if man.response.down() || !man.sword.held() || !self.alert.on {
             None
         } else if self.foe().is_some() {
             self.target.zone.place(other)

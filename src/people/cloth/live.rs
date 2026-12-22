@@ -5,45 +5,12 @@ use super::{
     Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec2, Vec3, hung::Ground,
     solve_panels,
 };
-use crate::people::{
-    JOINTS,
-    skeleton::{BREATH, CHEST, CLAVICLE, EYE, HAND, HEAD, PELVIS, THIGH, finger, limb},
-};
+use crate::people::{JOINTS, skeleton::carrier};
 
 /// Hanging cloth meets the skin afresh at least once in so many steps.
 const STRIDE: usize = 3;
 
-/// The joint that carries another one.
-pub(super) fn carrier(joint: usize) -> Option<usize> {
-    let (body, hands, bones) = (limb(0), finger(0, 0), limb(1) - limb(0));
-    if joint < body {
-        return joint.checked_sub(1);
-    }
-    if joint < hands {
-        return Some(match (joint - body) % bones {
-            CLAVICLE => CHEST,
-            THIGH => PELVIS,
-            _ => joint - 1,
-        });
-    }
-    if joint < EYE {
-        let (hand, digit) = (finger(1, 0) - hands, finger(0, 1) - hands);
-        let first = (joint - hands).is_multiple_of(digit);
-        let palm = limb((joint - hands) / hand) + HAND;
-        return Some(if first { palm } else { joint - 1 });
-    }
-    Some(if joint == BREATH { CHEST } else { HEAD })
-}
-
 impl Rigid {
-    fn undo(self) -> Self {
-        let rotation = self.rotation.conjugate();
-        Self {
-            rotation,
-            offset: rotation * -self.offset,
-        }
-    }
-
     /// The first part of the turn about its own axis, with its slide.
     fn part(self, t: f32) -> Self {
         let q = self.rotation * self.rotation.w.signum();

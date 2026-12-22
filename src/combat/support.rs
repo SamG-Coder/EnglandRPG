@@ -12,7 +12,7 @@ const MASS: f32 = 74.0;
 /// Metres per second squared that a man asks of his boots.
 const PUSH: f32 = 6.5;
 
-#[derive(Default, Clone, Copy, serde::Serialize)]
+#[derive(Default, Clone, Copy, Debug, serde::Serialize)]
 pub(super) struct Gauge {
     pub feet: [u8; 2],
     pub normal_n: [f32; 2],
@@ -99,6 +99,12 @@ pub(super) struct Balance {
 impl Balance {
     pub fn knock(&mut self, impulse: Vec3) {
         self.recoil += impulse.truncate().clamp_length_max(26.) / MASS;
+    }
+
+    /// Take up this change of speed at once, as from another man who runs
+    /// into him.
+    pub fn shove(&mut self, by: Vec2) {
+        self.recoil += by;
     }
 
     pub fn velocity(&self) -> Vec2 {

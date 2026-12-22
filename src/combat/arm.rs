@@ -24,6 +24,10 @@ fn dot(a: Angles, b: Angles) -> f32 {
     v
 }
 
+/// How much harder than for a quick cut he drives each joint with his whole
+/// body behind it.
+const WHOLE: f32 = 1.5;
+
 pub(super) struct Drive<'a> {
     pub target: &'a ArmCommand,
     pub arm: &'a mut Arm,
@@ -211,17 +215,20 @@ impl Arm {
         let (m, acc, spin) = Mass::limb(&links, self.velocity, acceleration, self.twist.angular);
         let mut desired_acc = [0.; 7];
         let mut stiffness = [0.; 7];
+        // With his whole body behind it he is quicker than he is precise.
+        let all = 1. + WHOLE * command.drive;
         for i in 0..7 {
             let delta = (goal[i] - self.desired[i]) / h;
-            let v = delta.clamp(-1.5 * RATE[i], 1.5 * RATE[i]);
-            let feed = ((v - self.last_goal_rate[i]) * 28.).clamp(-105., 105.);
+            let fast = 1.5 * all * RATE[i];
+            let v = delta.clamp(-fast, fast);
+            let feed = ((v - self.last_goal_rate[i]) * 28.).clamp(-105. * all, 105. * all);
             self.last_goal_rate[i] += h * feed;
             let gain = [16., 16., 16., 16., 15., 15., 15.][i];
             let error = goal[i] - self.angle[i];
             stiffness[i] = [27., 28., 21., 26., 14., 13., 11.][i] * error
                 + [1.95, 2., 1.35, 1.75, 0.65, 0.63, 0.54][i] * (v - self.velocity[i]);
             desired_acc[i] = (error * gain * gain + (v - self.velocity[i]) * 1.69 * gain + feed)
-                .clamp(-136., 136.);
+                .clamp(-136. * all, 136. * all);
         }
         self.desired = goal;
         let mut request = m.effort(desired_acc);
@@ -260,7 +267,13 @@ impl Arm {
         }
     }
 
-    pub fn finish(&mut self, load: JointLoad, force: Vec3, moment: Vec3, weight: Vec3, h: f32) {
+    pub fn finish(
+        &mut self,
+        load: JointLoad,
+        [force, moment, weight]: [Vec3; 3],
+        drive: f32,
+        h: f32,
+    ) {
         let impulse = std::array::from_fn(|i| (load.rate[i] - load.free[i]) / h);
         self.contact_nm = load.mass.matrix.map(|row| dot(row, impulse));
         self.wrist_load = (moment
@@ -272,7 +285,7 @@ impl Arm {
         // stop also feeds back into the shoulder and the distal joints.
         for i in (0..7).chain((0..7).rev()) {
             let speed = self.velocity[i];
-            let limit = RATE[i] * 1.75;
+            let limit = RATE[i] * (1.75 + drive);
             let bounded = speed
                 .clamp(-limit, limit)
                 .clamp((MIN[i] - self.angle[i]) / h, (MAX[i] - self.angle[i]) / h);

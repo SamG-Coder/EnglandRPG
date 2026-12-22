@@ -1,6 +1,7 @@
 //! Opt-in two-person encounter in the live Village. Input, collision and
 //! presentation all use the same posed blade and the same fitted actors.
 //! Time only advances in whole steps. Displays blend two of them.
+mod alert;
 mod anatomy;
 mod arm;
 mod blood;
@@ -41,6 +42,8 @@ pub(crate) const DROPS: usize = 40;
 /// Steps per second for both men. The blade divides each one further.
 pub(crate) const RATE: u32 = 120;
 pub(crate) const STEP: f32 = 1. / RATE as f32;
+/// Two men who stand breast to breast are this far apart, in metres.
+const ROOM: f32 = 0.565;
 /// Unused weapons and droplets wait far below the ground.
 const STOWED: Rigid = Rigid {
     rotation: Quat::IDENTITY,
@@ -188,22 +191,34 @@ impl Fighter {
     }
 
     /// What is left of a wish to move while he keeps his front to the other
-    /// man. Sideways and backwards his boots cannot keep up with a walk.
+    /// man. Sideways and backwards his boots cannot keep up with a walk. He
+    /// holds back behind a stroke, unless he comes on at a run.
     fn pace(&self, wish: Vec2) -> Vec2 {
         const SIDE: f32 = 1.15;
         const BACK: f32 = 1.35;
+        const HOLD: f32 = 0.64;
         let Some(facing) = self.last.as_ref().and_then(|f| f.facing) else {
             return wish;
         };
         let ahead = (facing * Vec3::NEG_Y).truncate().normalize_or(Vec2::NEG_Y);
+        let strikes = self.stroke.aiming() || self.stroke.attacking();
+        let run = ((ahead.dot(wish) - 2.) / 1.4).clamp(0., 1.);
+        let wish = wish
+            * if strikes {
+                HOLD + (1. - HOLD) * run
+            } else {
+                1.
+            };
         let (along, across) = (ahead.dot(wish), ahead.perp_dot(wish));
         let over = Vec2::new(across / SIDE, along.min(0.) / BACK).length();
         wish / over.max(1.)
     }
 
-    /// Keep an eye on the other man, and let his own state show.
-    fn watch(&mut self, other: &Self) {
+    /// Keep an eye on the other man, and let his own state show. `notice` is
+    /// how closely he does so at peace.
+    fn watch(&mut self, other: &Self, notice: f32) {
         let poise = &mut self.arm.poise;
+        poise.notice = notice;
         poise.watch = other.last.as_ref().map(|f| other.walk.marks(f));
         poise.strain = crate::people::Strain {
             effort: self.stroke.fatigue,
@@ -347,6 +362,8 @@ pub(crate) struct Duel {
     fighters: [Fighter; 2],
     settings: [Settings; 2],
     rival: opponent::Opponent,
+    alert: alert::Alert,
+    lesson: alert::Lesson,
     target: target::Target,
     bind: impact::Bind,
     /// Joints within reach of each blade, kept to reuse their storage.
@@ -397,6 +414,8 @@ impl Duel {
             fighters,
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
+            alert: Default::default(),
+            lesson: Default::default(),
             target: Default::default(),
             bind: Default::default(),
             near: Default::default(),
@@ -417,6 +436,8 @@ impl Duel {
             s.ready(f);
         }
         self.steps = 0;
+        self.alert.reset();
+        self.rival.ready = self.alert.on;
         self.target.reset();
         self.bind = Default::default();
         self.cue = ("", 0.);
@@ -443,7 +464,11 @@ impl Duel {
     }
 
     pub(crate) fn press(&mut self, down: bool) {
-        if self.armed() || !down {
+        let armed = self.armed();
+        if armed && down {
+            self.alert.rise();
+        }
+        if armed || !down {
             self.fighters[0].stroke.press(down);
         }
     }
@@ -454,6 +479,9 @@ impl Duel {
     }
 
     pub(crate) fn cover(&mut self, active: bool) {
+        if active && self.armed() {
+            self.alert.rise();
+        }
         self.fighters[0].stroke.cover(active);
     }
 
@@ -462,6 +490,9 @@ impl Duel {
     }
 
     pub(crate) fn framing(&self, eye: Vec3, forward: Vec3) -> f32 {
+        if !self.alert.on {
+            return 0.;
+        }
         let d = (self.rival.eye - eye).truncate();
         let side = d
             .normalize_or_zero()
@@ -478,18 +509,47 @@ impl Duel {
         if self.down() || dt <= 0. {
             return from;
         }
-        let mut step = next - from;
-        let f = &self.fighters[0];
-        if f.stroke.aiming() || f.stroke.attacking() {
-            step *= 0.64;
+        let mut step = (next - from).truncate() * self.fighters[0].response.capacity();
+        if self.alert.on {
+            step = self.fighters[0].pace(step / dt) * dt;
         }
-        step *= f.response.capacity();
-        let delta = (from + step - self.rival.eye).truncate();
-        if delta.length_squared() < 0.565 * 0.565 && !self.fighters[1].response.down() {
-            step += (delta.normalize_or(Vec2::X) * (0.565 - delta.length())).extend(0.);
+        if !self.fighters[1].response.down() {
+            let apart = (from - self.rival.eye).truncate();
+            let away = apart.normalize_or(Vec2::X);
+            // He may close the gap, and gives way without a leap where they
+            // already stand too close.
+            let deep = ROOM - apart.length();
+            let least = deep.min(0.6 * dt);
+            let along = step.dot(away);
+            if along < least {
+                step += away * (least - along);
+                self.collide(away);
+            }
         }
-        let goal = self.fighters[0].pace(step.truncate() / dt);
-        self.fighters[0].travel(floor, from, goal.clamp_length_max(5.8), dt)
+        let goal = (step / dt).clamp_length_max(5.8);
+        self.fighters[0].travel(floor, from, goal, dt)
+    }
+
+    /// Two men of much the same weight run into each other. They share what
+    /// speed they had towards one another, and the one who is run into has to
+    /// find his feet again. `away` leads from the other man to the player.
+    fn collide(&mut self, away: Vec2) {
+        let [a, b] = &mut self.fighters;
+        let closing = (b.support.velocity() - a.support.velocity()).dot(away);
+        if closing < 0.6 {
+            return;
+        }
+        let share = 0.5 * closing;
+        a.support.shove(away * share);
+        b.support.shove(-away * share);
+        if closing > 1.6 {
+            let pose = b.reached.pose;
+            b.response.shoved(-away * share);
+            b.stop(pose, b.response.stagger + 0.10);
+            self.record(
+                serde_json::json!({"kind":"shove","time":self.time(),"by":0,"speed":closing}),
+            );
+        }
     }
 
     pub(crate) fn hint(&self) -> &'static str {
@@ -497,6 +557,8 @@ impl Duel {
             return "You fell     /     R   Restart";
         }
         match self.fighters[1].response.state {
+            // Afterwards he may go wherever he likes.
+            _ if !self.alert.on => {}
             State::BledOut => return "Opponent bled out     /     R   Restart",
             State::Fallen | State::Catastrophic => return "Opponent fell     /     R   Restart",
             State::Standing => {}
@@ -510,8 +572,8 @@ impl Duel {
         if self.fighters[0].response.flow > 0.01 {
             return "Bleeding";
         }
-        if self.time() < 6. && !self.aiming() {
-            return "Hold left mouse, pull back, let go     /     Pull far for a full swing     /     Right mouse to guard     /     Q   Lock on or off";
+        if self.time() < 6. && !self.alert.on {
+            return "Q   Fight the other man     /     Left mouse to strike     /     Right mouse to guard";
         }
         ""
     }
@@ -553,7 +615,11 @@ impl Duel {
             self.steps += 1;
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
-        let enemy = self.rival.advance(&mut self.fighters, eye, floor, dt);
+        self.consider(eye, dt);
+        self.teach();
+        self.fighters[0].stroke.lower(!self.alert.on, dt);
+        let menace = self.alert.on;
+        let enemy = (self.rival).advance(&mut self.fighters, menace, eye, floor, dt);
         let gap = if self.fighters.iter().any(|f| f.response.down()) {
             f32::INFINITY
         } else {

@@ -241,18 +241,14 @@ pub(super) struct Drive {
     pub shift: f32,
     pub steering: f32,
     pub vital: Vital,
-    /// Behind a weapon. The breath then comes with the fight.
-    pub guard: bool,
+    /// Up to one behind a weapon. The breath then comes with the fight.
+    pub guard: f32,
 }
 
 impl Drive {
     /// How far his attention may wander from the way ahead.
     pub fn leisure(&self) -> f32 {
-        if self.guard {
-            0.
-        } else {
-            0.55 - 0.25 * self.run + 0.45 * self.vital.ease
-        }
+        (1. - self.guard) * (0.55 - 0.25 * self.run + 0.45 * self.vital.ease)
     }
 }
 
@@ -280,7 +276,7 @@ impl Walk {
             0.010 * n.wander(SWAY + 1, d.time * 0.37) + 0.0032 * n.wander(SWAY + 3, d.time * 1.43),
         ) * still;
         // On guard he keeps moving on bent knees, ready to go either way.
-        let ready = if d.guard { still } else { 0. };
+        let ready = d.guard * still;
         let play = |k: u64, rate: f64| ready * n.wander(STANCE + k, d.time * rate);
         let sway = sway + Vec2::new(0.013 * play(0, 0.62), 0.021 * play(1, 0.56));
         hips.offset += Vec3::new(0.047 * load + sway.x, sway.y - 0.016 * easy, 0.);
@@ -355,7 +351,7 @@ impl Walk {
         let t = d.time;
         let easy = d.vital.ease;
         let load = |late: f64| easy * n.load(t - late);
-        let air = if d.guard { 0. } else { n.air(&d.vital, t) };
+        let air = (1. - d.guard) * n.air(&d.vital, t);
         let heave = heave(air);
         // The chest answers the hips late, and the arms later still.
         let lag = |late: f32| d.swing * late.cos() - d.shift * late.sin();

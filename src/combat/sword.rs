@@ -337,7 +337,7 @@ impl Sword {
                 if let Some(blow) = d.blow.take() {
                     arm.strike(blow);
                 }
-                d.arm.finish(arm, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, h);
+                d.arm.finish(arm, [Vec3::ZERO; 3], 0., h);
             }
             return;
         };
@@ -392,7 +392,8 @@ impl Sword {
             } else {
                 (body.position - arm.links.pivot[5]).cross(Vec3::NEG_Z * (G * MASS))
             };
-            d.arm.finish(arm, reaction.0, reaction.1, weight, h);
+            d.arm
+                .finish(arm, [reaction.0, reaction.1, weight], d.target.drive, h);
             if !self.gauge.released {
                 reference = Some(Palm::from(d.target.links(next, d.arm.angle).hilt));
             }

@@ -9,7 +9,7 @@ use super::{
     wound::{Depths, Hit},
 };
 use crate::people::{Cause, Guard};
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 pub(super) use limb::{LIMBS, Limb, Site};
 
 /// The trunk, eleven places where a part can come off, and the head.
@@ -74,6 +74,13 @@ impl Response {
         self.stagger = (0.10 + energy * 0.33).min(0.46);
         self.onset = 0.;
         self.impact = velocity.normalize_or_zero() * energy;
+    }
+
+    /// Be run into and pushed to this speed.
+    pub fn shoved(&mut self, speed: Vec2) {
+        self.stagger = self.stagger.max((0.10 + 0.14 * speed.length()).min(0.46));
+        self.onset = 0.;
+        self.impact = speed.extend(0.) * 0.3;
     }
 
     /// Take one opening. Returns the limb that it has just broken or taken

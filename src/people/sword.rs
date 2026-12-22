@@ -1,6 +1,11 @@
 //! Single-handed weapon constraint. The gesture supplies an intention in
 //! chest space. The solver returns the hilt actually reached by the palm.
-use super::{Frame, Rigid, Walk, digits, poise::Poise, skeleton::*, stride::side};
+use super::{
+    Frame, Rigid, Walk, digits,
+    poise::{Loose, Poise},
+    skeleton::*,
+    stride::side,
+};
 use glam::{Mat4, Quat, Vec3};
 
 #[derive(Clone, Copy, Debug)]
@@ -17,6 +22,8 @@ pub(crate) struct Guard {
     pub drive: f32,
     /// How far the hips move from the middle of the stance.
     pub hips: Vec3,
+    /// How far he has let go of his guard. At one he only carries the sword.
+    pub ease: f32,
     /// The arm itself, where that is known. The hand only follows it.
     pub joints: Option<[f32; 7]>,
     /// Part of one continuous cut.
@@ -34,6 +41,7 @@ impl Guard {
         brace: 0.,
         drive: 0.,
         hips: Vec3::ZERO,
+        ease: 0.,
         joints: None,
         cut: false,
     };
@@ -60,6 +68,7 @@ impl Guard {
             brace: self.brace + t * (target.brace - self.brace),
             drive: self.drive + t * (target.drive - self.drive),
             hips: self.hips.lerp(target.hips, t),
+            ease: self.ease + t * (target.ease - self.ease),
             joints: None,
             cut: false,
         }
@@ -74,6 +83,7 @@ impl Guard {
             brace: body.brace,
             drive: body.drive,
             hips: body.hips,
+            ease: body.ease,
             ..self
         }
     }
@@ -139,7 +149,7 @@ pub(crate) struct WeaponArm {
 
 /// How fast a trunk turns, leans, banks and shifts at the hips, and how
 /// hard it sets off and stops. Radians, metres and seconds. In a full swing
-/// he puts half as much again into it.
+/// he puts two thirds as much again into it.
 const SWAY: [[f32; 2]; 6] = [
     [7., 48.],
     [3.5, 30.],
@@ -148,6 +158,10 @@ const SWAY: [[f32; 2]; 6] = [
     [1.2, 9.],
     [1.2, 9.],
 ];
+
+/// How much of the lift and of the bend of a walking arm is left in one
+/// that carries a sword.
+const LOOSE: [f32; 2] = [0.3, 0.3];
 
 impl WeaponArm {
     /// Take the trunk of this pose along as fast as it can go.
@@ -160,7 +174,7 @@ impl WeaponArm {
             pose.hips.y,
             pose.hips.z,
         ];
-        let all = 1. + 0.5 * pose.drive;
+        let all = 1. + 0.65 * pose.drive;
         let trunk = self.trunk.get_or_insert(goal.map(|at| [at, 0.]));
         for (([at, rate], goal), [fast, hard]) in trunk.iter_mut().zip(goal).zip(SWAY) {
             let (fast, hard) = (fast * all, hard * all);
@@ -429,6 +443,8 @@ pub(crate) struct ArmCommand {
     pub wrap: [f32; 4],
     chain: Chain,
     pub brace: f32,
+    /// How much of his whole body goes into it, up to one.
+    pub drive: f32,
     closure: [f32; 5],
     /// His own body in the world, which the blade has to go round.
     pub own: [Rod; 9],
@@ -526,8 +542,9 @@ impl Walk {
     }
 
     /// Drive the hips over planted boots. The knees and the ankles give, and
-    /// the hips sink where a leg would not reach.
-    fn drive(&self, j: &mut [Rigid; JOINTS], shift: Vec3, turn: f32) {
+    /// the hips sink where a leg would not reach. The walk has seen to that
+    /// already where he only walks.
+    fn drive(&self, j: &mut [Rigid; JOINTS], shift: Vec3, turn: f32, share: f32) {
         let h = self.stature;
         let middle = j[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
         let mut hips = Rigid::about(middle, Quat::from_rotation_z(turn));
@@ -537,7 +554,7 @@ impl Walk {
         // Round the corner where the other leg takes over.
         let (a, b) = (spare[0].min(spare[1]), spare[0].max(spare[1]));
         let gap = (0.02 - (b - a)).max(0.);
-        hips.offset.z += (a - gap * gap / 0.08).min(0.);
+        hips.offset.z += share * (a - gap * gap / 0.08).min(0.);
         for id in [PELVIS, WAIST, CHEST, NECK, BREATH].into_iter().chain(FACE) {
             j[id] = hips.then(j[id]);
         }
@@ -595,7 +612,16 @@ impl Walk {
         closure: [f32; 5],
     ) -> ArmCommand {
         let mood = state.poise.feel(self, frame.time, target.brace, dt);
-        let target = mood.unsettle(target);
+        let mut target = mood.unsettle(target);
+        let ease = target.ease.clamp(0., 1.);
+        // At peace head and arms belong to the walk. The sword only takes
+        // some of the swing out of the arm that carries it.
+        let loose = (ease > 0.).then(|| Loose::of(&frame.joints));
+        if let Some(arm) = target.joints.as_mut().filter(|_| ease > 0.) {
+            let [lift, bend] = self.swinging(&frame.joints);
+            arm[0] += ease * LOOSE[0] * lift;
+            arm[3] += ease * LOOSE[1] * bend;
+        }
         let j = &mut frame.joints;
         let h = self.stature;
         let pitch = Quat::from_rotation_x;
@@ -606,7 +632,7 @@ impl Walk {
         let hip = 0.40 * whole;
         // The walk turns the hips as well. Only that swings the empty arm.
         let stride = 2. * j[PELVIS].rotation.z;
-        self.drive(j, trunk.hips, hip);
+        self.drive(j, trunk.hips, hip, 1. - ease);
         let turn = whole - hip;
         let lean = trunk.lean.clamp(-0.26, 0.39);
         let bank = trunk.bank.clamp(-0.27, 0.27);
@@ -622,10 +648,13 @@ impl Walk {
         j[CHEST] = high.then(j[CHEST]);
         // The head stays on the other man, and the empty hand clear of the
         // path of the weapon.
-        self.inhale(j, mood.air);
+        self.inhale(j, (1. - ease) * mood.air);
         self.heed(frame, &mut state.poise, &mood, dt);
         let j = &mut frame.joints;
         self.free_arm(j, &mut state.poise, &mood, [whole, stride], dt);
+        if let Some(loose) = loose {
+            loose.keep(j, ease, ease * (1. - state.poise.notice.clamp(0., 1.)));
+        }
         let brace = trunk.brace.clamp(0., 1.);
         let k = limb(0);
         let clavicle = Vec3::Z * (1.362 + 0.92 * h);
@@ -668,6 +697,7 @@ impl Walk {
             angle: state.angle.expect("solved above"),
             wrap,
             brace,
+            drive: trunk.drive.clamp(0., 1.),
             closure,
             own: own.map(|rod| Rod {
                 ends: rod.ends.map(|p| root.transform_point3(p)),

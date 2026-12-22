@@ -138,7 +138,7 @@ impl CameraKeys {
     }
 }
 
-fn look_gain(fov: f32) -> f32 {
+pub(super) fn look_gain(fov: f32) -> f32 {
     (fov / 45.).clamp(0.12, 1.3)
 }
 

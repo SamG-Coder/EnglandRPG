@@ -69,6 +69,14 @@ impl Rigid {
         }
     }
 
+    fn undo(self) -> Self {
+        let rotation = self.rotation.conjugate();
+        Self {
+            rotation,
+            offset: rotation * -self.offset,
+        }
+    }
+
     pub(crate) fn point(self, p: Vec3) -> Vec3 {
         self.rotation * p + self.offset
     }

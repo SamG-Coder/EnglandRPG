@@ -16,7 +16,7 @@ use crate::{
     scene::Camera,
 };
 use anyhow::Result;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -102,9 +102,10 @@ pub(super) struct Bout {
 }
 
 impl Bout {
-    /// He is locked on to the other man until the player lets go.
+    /// He locks on to a man he fights until the player lets go.
     pub fn new(mut duel: Box<Duel>, control: Camera) -> Self {
         duel.lock(true);
+        duel.begin(false);
         Self {
             duel,
             input: Input::new(true),
@@ -291,17 +292,18 @@ impl Bout {
                 if self.duel.drag(motion) || lead != Lead::Player {
                     return;
                 }
-                if self.duel.foe().is_some() {
-                    self.duel.pick(by);
+                let by = if self.duel.foe().is_some() {
+                    Vec2::new(self.duel.pick(by), 0.)
                 } else {
-                    self.input.begin_pointer_turn(self.control, by.x);
-                    turn(&mut self.control, by.x, by.y);
-                    chase::limit_pitch(&mut self.control);
-                }
+                    by
+                };
+                self.input.begin_pointer_turn(self.control, by.x);
+                turn(&mut self.control, by.x, by.y);
+                chase::limit_pitch(&mut self.control);
             }
             Act::Strike(down) => self.duel.press(down),
             Act::Guard(up) => self.duel.cover(up),
-            Act::Lock => self.duel.lock(!self.duel.locked()),
+            Act::Lock => self.duel.switch(),
             Act::Lower => self.duel.cancel(),
             Act::Release => self.input.cancel_motion(),
         }
@@ -345,14 +347,18 @@ impl Bout {
             player.stop();
         } else if lead == Lead::Player {
             if let Some(foe) = self.duel.foe() {
-                chase::keep_to(control, foe, dt);
+                chase::keep_to(control, foe, self.duel.aside(), dt);
             } else {
                 turn(control, keys.yaw * dt, keys.tilt * dt);
                 chase::limit_pitch(control);
             }
             let (eye, support) = player.walk(&keys, floor, *control, dt);
             landed = support;
-            player.face(control.forward);
+            if self.duel.on_guard() {
+                player.face(control.forward);
+            } else {
+                player.relax();
+            }
             control.eye = self.duel.constrain(floor, from, eye, dt);
             if self.duel.down() {
                 player.stop();

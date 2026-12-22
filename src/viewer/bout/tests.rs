@@ -9,6 +9,8 @@ use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
 use winit::keyboard::KeyCode as K;
 
+mod peace;
+
 struct Rig {
     bout: Bout,
     player: Player,
@@ -25,7 +27,14 @@ fn home() -> Camera {
 }
 
 impl Rig {
-    fn new((duel, floor): (Duel, Footing)) -> Self {
+    /// Both men stand on guard from the first step.
+    fn new(stage: (Duel, Footing)) -> Self {
+        let mut rig = Self::at_peace(stage);
+        rig.bout.duel.begin(true);
+        rig
+    }
+
+    fn at_peace((duel, floor): (Duel, Footing)) -> Self {
         Self {
             player: Player::standing(duel.walk(0), home()),
             bout: Bout::new(Box::new(duel), home()),

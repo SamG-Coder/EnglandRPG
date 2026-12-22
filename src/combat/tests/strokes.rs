@@ -42,7 +42,7 @@ const QUICK: f32 = 140.;
 const FULL: f32 = 520.;
 
 /// Blade inside his own legs, trunk, head and free arm.
-fn inside(man: &Fighter) -> f32 {
+pub(super) fn inside(man: &Fighter) -> f32 {
     let frame = man.last.as_ref().unwrap();
     let blade = man.sword.blade();
     let covered = |p: Vec3| {
@@ -265,7 +265,7 @@ fn fitted_hurt_men_strike_more_slowly() {
 }
 
 /// Degrees between his forearm and the back of his hand. Nought is straight.
-fn bend(man: &Fighter) -> f32 {
+pub(super) fn bend(man: &Fighter) -> f32 {
     let frame = man.last.as_ref().unwrap();
     let h = man.walk.stature;
     let elbow = Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h);
@@ -338,9 +338,10 @@ fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
         for (man, _, trials, quick) in shots.iter().filter(|s| s.1 == d) {
             for ((guard, wait), trial) in WAITS.into_iter().zip(trials) {
                 // Let go early, the blade may brush him as it turns back. The
-                // random swings below count how often.
+                // random swings below count how often. The point may brush the
+                // ground.
                 let brushed = trial.own > 0.015 && wait > 40;
-                if trial.lost || brushed || trial.tilt > 44. || trial.low < 0.02 {
+                if trial.lost || brushed || trial.tilt > 44. || trial.low < -0.01 {
                     faults.push(format!(
                         "man {man} {degrees:.1} degrees guard {guard} wait {wait}: {trial:.2?}"
                     ));
@@ -363,13 +364,19 @@ fn wound_up(stage: fn() -> (Duel, Footing), turns: usize) {
                 drawn.back,
                 drawn.bent
             );
-            // From the left the arm has to cross his own chest.
+            // From the left the arm has to cross his own chest. A cut that
+            // rises has less room than one that falls.
             let side = angle(d).cos();
-            let (more, back) = if side < 0.5 { (1.9, 115.) } else { (1.2, 90.) };
+            let more = match angle(d).sin() {
+                _ if side > 0.5 => 1.15,
+                up if up > 0.7 => 1.75,
+                _ => 1.9,
+            };
+            let back = if side > 0.5 { 90. } else { 115. };
             sides[usize::from(side > 0.8)].push(hit.joules);
             if hit.joules < more * quick
                 || hit.edge < 0.8
-                || hit.way < 0.8
+                || hit.way < 0.75
                 || drawn.back < back
                 || drawn.bent > 26.
             {

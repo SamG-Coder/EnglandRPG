@@ -1,0 +1,175 @@
+//! Into a fight and out of it again, by the same keys and pointer as in
+//! play.
+use super::*;
+
+/// Turn the view by `angle` to the right over a third of a second.
+fn sweep(from: f64, angle: f32) -> impl Iterator<Item = (f64, Act)> {
+    (0..20).map(move |i| (from + f64::from(i) / 60., look(angle / 20., 0.)))
+}
+
+fn key(from: f64, key: K, down: bool) -> (f64, Act) {
+    (from, Act::Key(key, down))
+}
+
+/// What one image shows of the player: his pace over the ground, how far
+/// his hips point away from where he goes, how far the other man is from the
+/// middle of the view, whether he is on guard and how high the point of his
+/// sword is. Angles in degrees.
+struct Seen {
+    pace: f32,
+    aside: f32,
+    off: f32,
+    guard: bool,
+    tip: f32,
+}
+
+/// Play these acts at 60 images a second.
+fn play(rig: &mut Rig, mut acts: Vec<(f64, Act)>, seconds: u32) -> Vec<Seen> {
+    acts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut acts = acts.iter();
+    let mut last: Option<Vec2> = None;
+    (steady(60, seconds).into_iter())
+        .map(|t| {
+            let shown = rig.draw(t, &mut acts);
+            let [man, other] = [0, 1].map(|k| shown.frames[k].root.truncate());
+            let moved = last.replace(man).map_or(Vec2::ZERO, |p| man - p) * 60.;
+            let front = shown.frames[0].facing.unwrap() * Vec3::NEG_Y;
+            let view = shown.control.forward.truncate();
+            let turned = |a: Vec2, b: Vec2| {
+                let b = b.normalize_or_zero();
+                a.normalize_or_zero().angle_to(b).abs().to_degrees()
+            };
+            Seen {
+                pace: moved.length(),
+                aside: if moved.length() > 0.3 {
+                    turned(front.truncate(), moved)
+                } else {
+                    0.
+                },
+                off: turned(view, other - man),
+                guard: rig.bout.duel.on_guard(),
+                tip: rig.bout.duel.stance().0,
+            }
+        })
+        .collect()
+}
+
+/// Locked on in a fight, he turns the view away. He leaves the fight at
+/// once, lowers the sword, and walks and runs where he looks.
+#[test]
+fn combat_he_turns_away_and_goes_his_way() {
+    let mut rig = Rig::new(mannequins());
+    let mut acts: Vec<_> = sweep(0.5, 2.6).collect();
+    acts.extend([
+        key(1.6, K::KeyW, true),
+        key(3., K::ShiftLeft, true),
+        key(4.6, K::ShiftLeft, false),
+        key(4.6, K::KeyW, false),
+    ]);
+    let seen = play(&mut rig, acts, 6);
+    assert!(seen[..29].iter().all(|s| s.guard && s.off < 5.));
+    assert!(seen[55..].iter().all(|s| !s.guard), "he stays on guard");
+    assert!(seen[55].off > 90., "the view turned {:.0}", seen[55].off);
+    let (walk, run) = (&seen[130..175], &seen[215..270]);
+    assert!(walk.iter().all(|s| (1.7..2.).contains(&s.pace)));
+    assert!(run.iter().all(|s| (3.7..4.3).contains(&s.pace)));
+    let aside = (walk.iter().chain(run)).fold(0f32, |m, s| m.max(s.aside));
+    assert!(aside < 14., "he goes {aside:.0} degrees aside");
+    let tip = (walk.iter().chain(run)).fold(0f32, |m, s| m.max(s.tip));
+    assert!(tip < 0.75, "the point is still at {tip:.2} m");
+}
+
+/// Without a lock he only has to look somewhere else for a moment.
+#[test]
+fn combat_a_look_aside_ends_a_fight_without_a_lock() {
+    let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(false);
+    let seen = play(&mut rig, sweep(0.5, 0.6).collect(), 3);
+    assert!(seen.iter().all(|s| s.guard), "a glance is no farewell");
+    rig.restart();
+    let seen = play(&mut rig, sweep(0.5, 1.6).collect(), 3);
+    assert!(!seen[90].guard && !seen[179].guard);
+}
+
+/// A short push past the side of the man only leans the view away.
+#[test]
+fn combat_a_short_push_comes_back() {
+    let mut rig = Rig::new(mannequins());
+    let seen = play(&mut rig, sweep(0.5, 0.5).collect(), 4);
+    let most = seen.iter().fold(0f32, |m, s| m.max(s.off));
+    assert!(seen.iter().all(|s| s.guard) && most > 6., "{most:.0}");
+    assert!(seen.last().unwrap().off < 2.);
+}
+
+/// An enemy in front of him has him on guard again. One who is behind him
+/// or whom he turns away from has not.
+#[test]
+fn combat_an_enemy_before_him_puts_him_on_guard() {
+    let mut rig = Rig::at_peace(mannequins());
+    let calm = play(&mut rig, vec![], 2);
+    assert!(calm.iter().all(|s| !s.guard), "nobody threatens him");
+    rig.restart();
+    rig.bout.duel.skill(0.);
+    let mut seen = vec![];
+    let away: Vec<_> = sweep(1.5, 2.6).collect();
+    let mut acts = away.iter();
+    for (i, t) in steady(60, 5).into_iter().enumerate() {
+        rig.bout.duel.rouse();
+        // From the fourth second on he turns to where the enemy is now.
+        let shown = rig.draw(t, &mut acts);
+        if i >= 210 && !rig.bout.duel.on_guard() {
+            let [man, other] = [0, 1].map(|k| shown.frames[k].root.truncate());
+            let to = (other - man).normalize_or_zero();
+            let off = to.angle_to(shown.control.forward.truncate());
+            rig.bout
+                .hear(look(off.clamp(-0.12, 0.12), 0.), Duration::ZERO, 0.);
+        }
+        seen.push(rig.bout.duel.on_guard());
+    }
+    assert!(!seen[5] && seen[80], "he does not see the enemy");
+    assert!(!seen[125] && !seen[205], "the enemy draws him back");
+    assert!(seen[290], "he looks at him again and stays at peace");
+}
+
+/// The button alone brings the sword up, and the cut comes.
+#[test]
+fn combat_a_cut_begins_a_fight() {
+    let mut rig = Rig::at_peace(mannequins());
+    let mut acts = vec![(1., Act::Strike(true)), (1.7, Act::Strike(false))];
+    acts.extend((0..10).map(|i| {
+        let motion = Vec2::new(14., 6.);
+        let turn = Vec2::ZERO;
+        (1.02 + 0.01 * f64::from(i), Act::Point { motion, turn })
+    }));
+    let seen = play(&mut rig, acts, 3);
+    assert!(!seen[55].guard && seen[55].tip < 0.75);
+    assert!(seen[70].guard && seen[95].tip > 1.);
+    assert_eq!(rig.bout.duel.tally()[0].0, 1, "no cut");
+}
+
+/// Away from the fight, back at a run with a cut, on every display.
+fn there_and_back() -> Vec<(f64, Act)> {
+    let mut acts: Vec<_> = sweep(0.4, 2.2).chain(sweep(2.6, -2.2)).collect();
+    acts.extend([
+        key(0.9, K::KeyW, true),
+        key(1.4, K::ShiftLeft, true),
+        (2.9, Act::Strike(true)),
+        (3.7, Act::Strike(false)),
+        key(4.4, K::ShiftLeft, false),
+        key(4.4, K::KeyW, false),
+    ]);
+    acts.extend((0..14).map(|i| (3.05 + 0.015 * f64::from(i), look(0.03, 0.02))));
+    acts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    acts
+}
+
+#[test]
+fn combat_leaving_and_coming_back_is_the_same_on_every_display() {
+    let mut rig = Rig::new(mannequins());
+    let acts = there_and_back();
+    let expected = rig.outcome(&acts, &steady(120, 6));
+    assert_eq!(rig.bout.duel.tally()[0].0, 1, "{}", expected.0);
+    for times in [steady(30, 6), steady(75, 6), steady(144, 6), uneven(5, 6.)] {
+        assert!(rig.outcome(&acts, &times) == expected);
+    }
+}

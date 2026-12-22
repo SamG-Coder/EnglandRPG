@@ -82,6 +82,11 @@ impl Player {
         self.gait.face(forward.truncate());
     }
 
+    /// Go where the keys lead him, without a front to keep.
+    pub fn relax(&mut self) {
+        self.gait.regard(None);
+    }
+
     pub fn stop(&mut self) {
         self.velocity = Vec3::ZERO;
     }

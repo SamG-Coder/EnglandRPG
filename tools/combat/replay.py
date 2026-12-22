@@ -2,9 +2,9 @@
 
     python tools/combat/replay.py EXECUTABLE NEW_FOLDER [--village] [--neural]
 
-The cuts are the ones in src/viewer/combat_review.rs, five quick ones or four
-full swings. Selected frames, combat.json and any requested poses or guides
-land in the new folder.
+The cuts are the ones in src/viewer/combat_review.rs, five quick ones, four
+full swings, or one at a run between walking away and leaving. Selected frames,
+combat.json and any requested poses or guides land in the new folder.
 """
 
 import argparse
@@ -53,6 +53,7 @@ def main():
     p.add_argument("--village", action="store_true", help="fight outdoors, not in the showroom")
     p.add_argument("--neural", action="store_true", help="add Neural Rendering at 50%%")
     p.add_argument("--full", action="store_true", help="four swings with all he has, 8 seconds")
+    p.add_argument("--roam", action="store_true", help="walk off, run back with a swing, leave")
     p.add_argument("--poses", action="store_true", help="also write poses.ndjson")
     p.add_argument("--guides", action="store_true", help="also write trace guides, about 1 GB")
     p.add_argument("--settle", action="store_true", help="three more seconds after the last swing")
@@ -66,7 +67,7 @@ def main():
     if args.folder.exists():
         p.error(f"choose a new folder. {args.folder} already exists")
     env = dict(os.environ)
-    for name in ("FULL", "POSES", "GUIDES", "SETTLE"):
+    for name in ("FULL", "ROAM", "POSES", "GUIDES", "SETTLE"):
         env.pop(f"ENGLANDRPG_COMBAT_{name}", None)
         if getattr(args, name.lower()):
             env[f"ENGLANDRPG_COMBAT_{name}"] = "1"

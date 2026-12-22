@@ -62,6 +62,8 @@ pub(crate) struct Poise {
     pub strain: Strain,
     /// Points on the other man worth watching, in the world.
     pub watch: Option<[Vec3; 3]>,
+    /// How closely he watches him while he is at peace, up to one.
+    pub notice: f32,
     vital: Vital,
     head: Option<Spring<2>>,
     arm: Option<Spring<4>>,
@@ -296,6 +298,52 @@ impl Walk {
         arm.elbow = elbow(aside);
         arm.upper = upper(aside);
         self.pose_arm(j, 1, arm);
+    }
+}
+
+/// Neck, face and empty arm as the walk alone would have them, each joint
+/// as the one that carries it sees it.
+pub(super) struct Loose([Rigid; 27]);
+
+impl Loose {
+    const HEAD: usize = 8;
+
+    fn joints() -> impl Iterator<Item = [usize; 2]> {
+        let arm = limb(1) + CLAVICLE..=limb(1) + HAND;
+        let fingers = finger(1, 0)..finger(1, 0) + 15;
+        let all = [NECK].into_iter().chain(FACE).chain(arm).chain(fingers);
+        all.map(|i| [i, carrier(i).expect("all of them hang from the chest")])
+    }
+
+    pub fn of(j: &[Rigid; JOINTS]) -> Self {
+        let mut own = [Rigid::ID; 27];
+        for (own, [i, by]) in own.iter_mut().zip(Self::joints()) {
+            *own = j[by].undo().then(j[i]);
+        }
+        Self(own)
+    }
+
+    /// Give this share of the arm and of the head back to the walk. The
+    /// trunk below them stays where the fight has put it.
+    pub fn keep(self, j: &mut [Rigid; JOINTS], arm: f32, head: f32) {
+        let now = Self::of(j);
+        for (k, [i, by]) in Self::joints().enumerate() {
+            let share = if k < Self::HEAD { head } else { arm };
+            j[i] = j[by].then(now.0[k].between(self.0[k], share));
+        }
+    }
+}
+
+impl Walk {
+    /// How far the walk alone would lift the sword arm forward and bend it.
+    pub(super) fn swinging(&self, j: &[Rigid; JOINTS]) -> [f32; 2] {
+        let arm = &j[limb(0)..];
+        let hang = self.arm_bind(0).rotation.conjugate() * Vec3::NEG_Z;
+        let down = arm[CLAVICLE].rotation.conjugate() * (arm[ARM].rotation * hang);
+        [
+            (-down.y).atan2(-down.z),
+            arm[ARM].rotation.angle_between(arm[FOREARM].rotation),
+        ]
     }
 }
 

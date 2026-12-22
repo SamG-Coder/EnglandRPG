@@ -37,6 +37,28 @@ pub(crate) const JOINTS: usize = BREATH + 1;
 /// Joints that ride on the skull.
 pub(crate) const FACE: [usize; 7] = [HEAD, EYE, EYE + 1, LID, LID + 1, LID + 2, LID + 3];
 
+/// The joint that carries another one.
+pub(super) fn carrier(joint: usize) -> Option<usize> {
+    let (body, hands, bones) = (limb(0), finger(0, 0), limb(1) - limb(0));
+    if joint < body {
+        return joint.checked_sub(1);
+    }
+    if joint < hands {
+        return Some(match (joint - body) % bones {
+            CLAVICLE => CHEST,
+            THIGH => PELVIS,
+            _ => joint - 1,
+        });
+    }
+    if joint < EYE {
+        let (hand, digit) = (finger(1, 0) - hands, finger(0, 1) - hands);
+        let first = (joint - hands).is_multiple_of(digit);
+        let palm = limb((joint - hands) / hand) + HAND;
+        return Some(if first { palm } else { joint - 1 });
+    }
+    Some(if joint == BREATH { CHEST } else { HEAD })
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Frame {
     pub time: f32,
@@ -297,7 +319,7 @@ impl Walk {
             shift: phase.sin() * amount,
             steering: 0.,
             vital: Vital::recorded(f64::from(time), self.at_ease(time)),
-            guard: false,
+            guard: 0.,
         };
         let pelvis = self.hips(&drive);
 

@@ -3,7 +3,7 @@ use super::*;
 
 /// Walk about on guard by the keys, as a player does, until the time is up
 /// or somebody is hurt. Returns how far each man's hips sank at most.
-fn wander(duel: &mut Duel, floor: &Footing, seed: u32, seconds: f32) -> [f32; 2] {
+fn wander(duel: &mut Duel, floor: &Footing, seed: u32, seconds: f32, engaged: bool) -> [f32; 2] {
     let mut seed = seed.wrapping_mul(2654435761).wrapping_add(97);
     let mut chance = move || {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -11,6 +11,7 @@ fn wander(duel: &mut Duel, floor: &Footing, seed: u32, seconds: f32) -> [f32; 2]
     };
     let mut eye = Vec3::Z * EYE;
     duel.reset(eye, Vec3::NEG_Y, floor).unwrap();
+    duel.rival.rouse(engaged);
     let mut gait = Locomotion::new(Vec3::ZERO, 0.);
     let (mut v, mut keys, mut left) = (Vec2::ZERO, Vec2::ZERO, 0.);
     let mut stand = [0.; 2];
@@ -58,8 +59,7 @@ fn combat_walking_about_fells_nobody() {
     let mut worst = 0f32;
     for seed in 0..12 {
         for engaged in [false, true] {
-            duel.rival.rouse(engaged);
-            let sunk = wander(&mut duel, &floor, seed, 10.);
+            let sunk = wander(&mut duel, &floor, seed, 10., engaged);
             worst = worst.max(sunk[0]).max(sunk[1]);
         }
     }
