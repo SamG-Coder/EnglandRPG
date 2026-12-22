@@ -1,5 +1,7 @@
 //! Local, metre-scale joint poses shared by the interactive and replay paths.
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
+mod aloft;
+pub(crate) use aloft::Aloft;
 mod binding;
 mod carry;
 pub(crate) use carry::Hold;
@@ -76,6 +78,15 @@ impl Rigid {
         Self {
             rotation,
             offset: rotation * -self.offset,
+        }
+    }
+
+    /// The same for the other half of him, as in a mirror.
+    fn mirrored(self) -> Self {
+        let [x, y, z, w] = self.rotation.to_array();
+        Self {
+            rotation: Quat::from_xyzw(x, -y, -z, w),
+            offset: self.offset * Vec3::new(-1., 1., 1.),
         }
     }
 
