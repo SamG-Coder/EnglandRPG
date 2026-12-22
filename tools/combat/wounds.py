@@ -103,7 +103,8 @@ def places(skin):
         "forearm": (forearm, (0, 1, 0.25), (1, 0, -0.1), 0.085, 0.018),
         "chest": ((-0.07, 0, 1.30), (0.8, 0, -0.6), (0, 1, 0), 0.13, 0.022),
         "forehead": ((0.030, 0, 1.660 + skin.points[:, 2].max() - 1.76), (0.6, 0, -0.8), (0, 1, 0), 0.06, 0.010),
-        "thigh": ((0.10, 0, 0.66), (1, 0, 0.3), (0, 1, 0), 0.12, 0.030),
+        # Below the hem of the shirt, or that would hide it.
+        "thigh": ((0.09, 0, 0.56), (1, 0, 0.3), (0, 1, 0), 0.11, 0.028),
         "shoulder": ((0.19, 0, 1.36), (0.7, 0, -0.7), (0, 1, 0), 0.09, 0.020),
         "belly": ((0.05, 0, 1.08), (1, 0, 0.25), (0, 1, 0), 0.12, 0.018),
         "upper-arm": (skin.limb(1.22, 1, True), (0, 1, 0.4), (-1, 0, 0), 0.08, 0.022),
@@ -207,9 +208,10 @@ def parts(skin, man):
 def moving(skin, man):
     case = Case(man, fight=True)
     where = [strike(case, skin, name) for name in ("forearm", "chest", "forehead", "thigh")]
-    for entry, inward in where:
-        toward = -inward + np.array([0.12, -0.25, 0.12])
-        case.look(entry, toward, 0.7, 60, range(40, 50))
+    # Neither man nor any sword gets in the way of these in the five swings.
+    sides = (((-1, 0.3, 0.7), 0.55), ((0.3, -1, -0.6), 0.42), ((0.6, -1, -0.3), 0.45), ((0.3, -1, 0), 0.55))
+    for (entry, _), (toward, distance) in zip(where, sides, strict=True):
+        case.look(entry, toward, distance, 60, range(40, 50))
     return case.data
 
 
