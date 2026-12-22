@@ -1,7 +1,7 @@
 //! The same free blade against bare flesh and against what covers it. It
 //! brings a known energy, so what comes through can be read off.
 use super::super::{
-    armour::Cover,
+    armour::{Cover, Suit},
     cut::{self, Contact},
     response::{Response, Site},
     sword::Body,
@@ -132,6 +132,34 @@ fn a_cut_that_opens_a_bare_arm_leaves_no_wound_under_mail() {
     assert!(mailed.hits[0].held == MAIL);
     let arm = &mailed.response.limbs[Site::Forearm(1).index()];
     assert!(!arm.off && arm.muscle == 0.);
+}
+
+#[test]
+fn each_item_of_an_outfit_is_known_as_its_piece() {
+    let items = serde_json::json!([
+        {"slot": "body"},
+        {"slot": "aketon"},
+        {"slot": "cote", "worn": false},
+        {"slot": "mail", "worn": false},
+        {"slot": "helmet", "worn": true},
+    ]);
+    let mut suit = Suit::of(items.as_array().unwrap());
+    assert_eq!(suit.items, [0, 1, 0, 2, 16]);
+    assert_eq!(suit.worn, AKETON | HELMET);
+    suit.put_on(0b0_1010);
+    assert_eq!(suit.worn, MAIL);
+    assert!(suit.any() && !Suit::of(&[]).any());
+}
+
+#[test]
+fn mail_that_he_has_taken_off_stops_nothing() {
+    let mut other = man(0.028, |_| MAIL);
+    other.anatomy.suit.put_on(1);
+    assert!(cut(&mut other, &FOREARM, 14.).hits[0].held == AKETON);
+    let mut bare = man(0.028, |_| MAIL);
+    bare.anatomy.suit.put_on(0);
+    let blow = cut(&mut bare, &FOREARM, 14.);
+    assert!(blow.cuts() && blow.hits[0].held == NOTHING);
 }
 
 #[test]

@@ -5,6 +5,7 @@
 //! through. Hardly any arm can do that to mail, and none to a helmet. The
 //! figures and where they come from stand in docs/history/armour.md.
 use anyhow::{Context, Result};
+use serde_json::Value;
 use std::path::Path;
 
 /// The pieces between a place and the outside, one bit for each.
@@ -102,13 +103,47 @@ pub(super) fn cue(cover: Cover) -> Option<&'static str> {
     pieces(cover).last().map(|piece| piece.2)
 }
 
-/// The pieces that he has on at the start.
-pub(super) fn worn(manifest: &Path) -> Result<Cover> {
-    let text: serde_json::Value = serde_json::from_slice(&std::fs::read(manifest)?)?;
-    let items = text["items"].as_array().context("resident items")?;
-    let on = items.iter().filter(|item| item["worn"] != false);
-    Ok(on.fold(0, |cover, item| {
-        let bit = PIECES.iter().position(|piece| item["slot"] == piece.0);
-        cover | bit.map_or(0, |i| 1 << i)
-    }))
+/// What somebody owns of all this.
+#[derive(Default)]
+pub(super) struct Suit {
+    /// The piece that each of his items is, in the order of his manifest.
+    /// Clothes are none.
+    pub items: Vec<Cover>,
+    /// Those that he has on.
+    pub worn: Cover,
+}
+
+impl Suit {
+    pub fn read(manifest: &Path) -> Result<Self> {
+        let text: Value = serde_json::from_slice(&std::fs::read(manifest)?)?;
+        Ok(Self::of(
+            text["items"].as_array().context("resident items")?,
+        ))
+    }
+
+    pub fn of(items: &[Value]) -> Self {
+        let mut suit = Self::default();
+        for item in items {
+            let bit = PIECES.iter().position(|piece| item["slot"] == piece.0);
+            let piece = bit.map_or(0, |i| 1 << i);
+            suit.items.push(piece);
+            if item["worn"] != false {
+                suit.worn |= piece;
+            }
+        }
+        suit
+    }
+
+    /// Whether any of it is his.
+    pub fn any(&self) -> bool {
+        self.items.iter().any(|&piece| piece != 0)
+    }
+
+    /// Now he wears these, one bit for each of his items.
+    pub fn put_on(&mut self, dress: u32) {
+        let on = self.items.iter().enumerate();
+        self.worn = on
+            .filter(|(i, _)| dress >> i & 1 != 0)
+            .fold(0, |all, (_, piece)| all | piece);
+    }
 }

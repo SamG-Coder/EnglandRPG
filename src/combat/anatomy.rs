@@ -4,7 +4,7 @@
 mod solid;
 
 use super::{
-    armour::{self, Cover},
+    armour::{Cover, Suit},
     flesh::Lost,
     response::{HEAD, region},
     wound::Depths,
@@ -92,10 +92,9 @@ pub(super) struct Anatomy {
     opened: Vec<u32>,
     /// Cells of the parts that have come off, and what they were.
     gone: Vec<(u32, u16)>,
-    /// The pieces of armour in or over each cell, if he owns any, and those
-    /// that he has on.
+    /// The pieces of armour in or over each cell, if he owns any.
     armour: Vec<Cover>,
-    worn: Cover,
+    pub suit: Suit,
     /// Height of the hip joints.
     pub hip: f32,
 }
@@ -154,8 +153,8 @@ fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec
 impl Anatomy {
     pub fn load(manifest: &Path, walk: &Walk) -> Result<Self> {
         let mut anatomy = Self::build(field(manifest, walk, "anatomy.hga", b"HGA1")?, walk)?;
-        anatomy.worn = armour::worn(manifest)?;
-        if anatomy.worn != 0 {
+        anatomy.suit = Suit::read(manifest)?;
+        if anatomy.suit.any() {
             anatomy.armour = field(manifest, walk, "armour.hga", b"HGW1")?;
         }
         Ok(anatomy)
@@ -199,7 +198,7 @@ impl Anatomy {
             opened: Vec::new(),
             gone: Vec::new(),
             armour: Vec::new(),
-            worn: 0,
+            suit: Suit::default(),
             hip: 0.876 + 0.696 * walk.stature,
         })
     }
@@ -215,7 +214,8 @@ impl Anatomy {
     /// The armour that he wears in this cell or over it.
     #[inline]
     pub fn cover(&self, cell: usize) -> Cover {
-        self.armour.get(cell).map_or(0, |pieces| pieces & self.worn)
+        let over = self.armour.get(cell);
+        over.map_or(0, |pieces| pieces & self.suit.worn)
     }
 
     pub fn layer(&self, p: Vec3, joint: usize) -> u8 {
@@ -477,7 +477,9 @@ pub(super) mod tests {
         }
         let mut anatomy = Anatomy::build(bytes, walk).unwrap();
         anatomy.armour = (0..COUNT).map(|i| over(centre(i))).collect();
-        anatomy.worn = anatomy.armour.iter().fold(0, |all, pieces| all | pieces);
+        // Every piece is an item of its own here.
+        anatomy.suit.items = (0..Cover::BITS).map(|i| 1 << i).collect();
+        anatomy.suit.put_on(u32::MAX);
         anatomy
     }
 }
