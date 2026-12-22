@@ -385,16 +385,17 @@ fn crowded(now: Moment) -> bool {
 #[test]
 #[ignore = "requires a prepared Village and a few minutes"]
 fn everybody_lives_a_whole_week() {
-    // Twice at the same time. What takes long in one of them only is the
-    // computer's doing.
-    let play = || {
+    // Twice, the second time some seconds behind the first. What takes long in
+    // one of them only is the computer's doing.
+    let play = |behind| {
+        thread::sleep(Duration::from_secs(behind));
         let (stage, log, map) = week();
         assert!(stage.gate.as_ref().unwrap().closed());
         (log, map)
     };
     let [(mut log, map), (other, _)] = thread::scope(|scope| {
-        [0, 1]
-            .map(|_| scope.spawn(play))
+        [0, 7]
+            .map(|behind| scope.spawn(move || play(behind)))
             .map(|week| week.join().unwrap())
     });
     assert_eq!(log.took.len(), other.took.len());
@@ -417,7 +418,7 @@ fn everybody_lives_a_whole_week() {
     for (now, two, at) in &log.meetings {
         let cell = (*at / 6.).round().as_ivec2().to_array();
         let [a, b] = two.map(|i| FIVE[i]);
-        let line = format!("{a} and {b} {}", time(*now));
+        let line = format!("{a} and {b} {} at {at:.1}", time(*now));
         places.entry(cell).or_default().push(line);
     }
     let mut places: Vec<_> = places.into_iter().collect();
