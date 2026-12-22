@@ -289,7 +289,7 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
-        self.objects = Objects::new(&scene.objects);
+        self.objects = Objects::new(scene);
         self.systems.folk.settle(scene, floor)
     }
 

@@ -6,6 +6,7 @@ use crate::nvidia::layers::Layer;
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use flate2::read::ZlibDecoder;
+use glam::Vec3;
 use serde::Deserialize;
 use std::{collections::BTreeSet, io::Read, ops::Range, path::PathBuf};
 
@@ -23,6 +24,13 @@ pub struct Model {
     pub name: String,
     pub file: PathBuf,
     pub copies: usize,
+    /// Linear red, green and blue that an undyed cloth takes on.
+    #[serde(default = "undyed")]
+    pub dye: [f32; 3],
+}
+
+fn undyed() -> [f32; 3] {
+    [1.; 3]
 }
 
 /// One copy, which consists of one part of the scene for each material.
@@ -40,6 +48,10 @@ pub fn list() -> Result<Vec<Model>> {
     ensure!(
         models.iter().all(|m| (1..=16).contains(&m.copies)),
         "between one and sixteen copies of an object"
+    );
+    ensure!(
+        (models.iter().flat_map(|m| m.dye)).all(|part| (0.0..=1.).contains(&part)),
+        "a dye takes light away"
     );
     Ok(models)
 }
@@ -138,6 +150,7 @@ impl Shelf {
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {
                     v.uv.z = map_address(address)?;
+                    v.color *= Vec3::from(model.dye).extend(1.);
                 }
                 it.indices.iter_mut().for_each(|i| *i += start);
                 scene.vertices.append(&mut it.vertices);
