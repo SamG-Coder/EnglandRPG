@@ -116,7 +116,7 @@ def tang():
         pits = 1 - 0.12 * rng.random((8, 1)) * (left < 1)
         rings.append(np.column_stack([corner * [wide, 2.3 * left] * pits, np.full(8, z)]))
     rings = np.array(rings)
-    return shell("Tang", rings, closed(place(rings[:, :, 0] + W / 4, rings[:, :, 2])), 2.0)
+    return shell("Tang", rings, closed(place(rings[:, :, 0] + W / 4, rings[:, :, 2])))
 
 
 def steel():

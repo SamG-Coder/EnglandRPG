@@ -105,10 +105,10 @@ fn read(bytes: &[u8]) -> Result<Vec<Surface>> {
         let mut indices = vec![0u32; 3 * faces];
         reader.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
         ensure!(
-            vertices
-                .iter()
-                .all(|v| v.position.truncate().length() < REACH && v.uv.z == -1.)
-                && indices.iter().all(|&i| (i as usize) < points),
+            vertices.iter().all(|v| {
+                let near = v.position.truncate().length() < REACH;
+                near && (0. ..=1.).contains(&v.position.w) && v.uv.z == -1.
+            }) && indices.iter().all(|&i| (i as usize) < points),
             "invalid surface of an object"
         );
         surfaces.push(Surface {
