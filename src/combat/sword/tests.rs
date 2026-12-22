@@ -8,6 +8,7 @@ fn floor() -> Footing {
 #[test]
 fn the_vertical_sword_pulls_without_bending_the_grip() {
     let ground = floor();
+    let Make { mass, centre, .. } = *<&Make>::default();
     for degrees in [0_f32, 30., 45., 60., 90., 120., 135., 150., 180.] {
         let mut s = Sword::default();
         let theta = degrees.to_radians();
@@ -16,7 +17,7 @@ fn the_vertical_sword_pulls_without_bending_the_grip() {
         for _ in 0..180 {
             s.fixed(Some(hand), [83., 122., 141., 116.], 1. / 120., &ground);
         }
-        let expected = (dir * Vec3::Z * CENTRE).cross(Vec3::NEG_Z * (G * MASS));
+        let expected = (dir * Vec3::Z * centre).cross(Vec3::NEG_Z * (G * mass));
         println!(
             "tilt {degrees:3}   {:.3} N   {:.4} Nm   expected {:.4}",
             s.gauge.support_n,
@@ -24,7 +25,7 @@ fn the_vertical_sword_pulls_without_bending_the_grip() {
             expected.length()
         );
         assert!(s.held() && s.gauge.slip_mm < 1.);
-        assert!((s.gauge.support_n - MASS * G).abs() < 0.10);
+        assert!((s.gauge.support_n - mass * G).abs() < 0.10);
         assert!((s.gauge.moment_nm - expected.length()).abs() < 0.025);
     }
 }
@@ -32,6 +33,7 @@ fn the_vertical_sword_pulls_without_bending_the_grip() {
 #[test]
 fn gravity_support_and_release_are_contact_driven() {
     let ground = floor();
+    let Make { mass, centre, .. } = *<&Make>::default();
     let mut sword = Sword::default();
     let hand = Mat4::from_rotation_translation(Quat::from_rotation_x(-1.39), Vec3::Z * 1.10);
     for _ in 0..480 {
@@ -39,8 +41,8 @@ fn gravity_support_and_release_are_contact_driven() {
     }
     println!("grip {:?}", sword.gauge);
     assert!(sword.held() && sword.gauge.slip_mm < 4.);
-    assert!((sword.gauge.support_n - MASS * G).abs() < 0.8);
-    assert!((sword.gauge.moment_nm - MASS * G * CENTRE * 1.39f32.sin()).abs() < 0.22);
+    assert!((sword.gauge.support_n - mass * G).abs() < 0.8);
+    assert!((sword.gauge.moment_nm - mass * G * centre * 1.39f32.sin()).abs() < 0.22);
     for _ in 0..500 {
         sword.fixed(Some(hand), [0.; 4], 1. / 120., &ground);
     }

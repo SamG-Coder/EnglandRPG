@@ -2,7 +2,10 @@
 //! the player, while pictures are kept. `--smoke-village FOLDER` starts it
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
-use crate::{parish::Slot, viewer::understudy::Understudy};
+use crate::{
+    parish::Slot,
+    viewer::{input::Act, understudy::Understudy},
+};
 use glam::{EulerRot, Mat4, Quat, Vec2};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -43,11 +46,16 @@ enum Step {
     Drag([f32; 2], [f32; 2]),
     /// Keys that stay down for so many seconds.
     Hold(String, f32),
+    /// The mouse goes so far, right and up in counts, in so many seconds
+    /// with its left button down. Then he lets go.
+    Strike([f32; 2], f32),
     /// Seconds in which he does nothing.
     Wait(f32),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     Picture(String),
+    /// Pictures of what he does next: their names, and the seconds from now.
+    Pictures(Vec<(String, f32)>),
 }
 
 /// Where the pictures are taken from.
@@ -120,6 +128,7 @@ fn key(letter: char) -> Result<K> {
         'X' => K::KeyX,
         'Z' => K::KeyZ,
         '^' => K::ShiftLeft,
+        '⎋' => K::Escape,
         '↑' => K::ArrowUp,
         '↓' => K::ArrowDown,
         '←' => K::ArrowLeft,
@@ -240,7 +249,9 @@ impl Live {
             }
             Step::Press(letter) => {
                 let key = key(*letter)?;
-                if self.pause.open() {
+                if key == K::Escape {
+                    self.menu_back();
+                } else if self.pause.open() {
                     self.menu_key(key, false, o);
                 } else {
                     self.press(key, o);
@@ -271,13 +282,25 @@ impl Live {
                 held = letters.chars().map(key).collect::<Result<_>>()?;
                 seconds >= *length
             }
+            Step::Strike(way, length) => {
+                if seconds == 0. {
+                    acts.push(Act::Strike(true));
+                }
+                let (motion, turn) = (Vec2::from(*way) * dt / *length, Vec2::ZERO);
+                acts.push(Act::Point { motion, turn });
+                let over = seconds >= *length;
+                if over {
+                    acts.push(Act::Strike(false));
+                }
+                over
+            }
             Step::Wait(length) => seconds >= *length,
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
                 self.renderer.cut();
                 true
             }
-            Step::Picture(_) => true,
+            Step::Picture(_) | Step::Pictures(_) => true,
         };
         if self.pause.open() {
             for k in held {
@@ -302,6 +325,7 @@ impl Live {
         self.input.focus(true);
         let dt = 1. / self.replay_hz;
         let mut begun = 0;
+        let mut due: Vec<(String, u32)> = vec![];
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -318,8 +342,16 @@ impl Live {
                 ensure!(attempts < 24, "the review stalled");
                 self.draw(o)?;
             }
-            if let Step::Picture(name) = &step {
-                self.save_presented(dir, name)?;
+            match &step {
+                Step::Picture(name) => due.push((name.clone(), i)),
+                Step::Pictures(list) => {
+                    let at = |after: f32| i + (after / dt).round() as u32;
+                    due.extend(list.iter().map(|(name, after)| (name.clone(), at(*after))));
+                }
+                _ => {}
+            }
+            for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
+                self.save_presented(dir, &name)?;
                 let at = self
                     .living
                     .as_ref()
@@ -333,6 +365,7 @@ impl Live {
                 begun = self.frames;
             }
         }
+        ensure!(due.is_empty(), "the list ends before {due:?}");
         let r = &self.renderer;
         let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
@@ -350,14 +383,15 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
-            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "click": "Russet cote" },
+            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
+            { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
             { "drag": [[0.7, 0.5], [0.8, 0.5]] },
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
                 "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 18));
+    assert_eq!((play.hz, play.steps.len()), (30, 20));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -377,7 +411,7 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^↑↓←→".chars() {
+    for letter in "WASDEILQTXZ^⎋↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());

@@ -2,7 +2,7 @@
 //! system has a file of its own here and answers the same questions: what
 //! could he do now, he does it, time passes, and how does it look.
 //! docs/production/systems.md says what each of them has to do.
-use super::{bout::Bout, *};
+use super::{bout::Bout, player::Way, *};
 use crate::{
     combat::Truce,
     legend, menu,
@@ -291,17 +291,19 @@ impl Living {
         );
         self.systems.torch.settle(scene);
         self.objects = Objects::new(&scene.objects);
+        self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.folk.settle(walks, &self.cast, floor)
     }
 
-    /// Nobody wants to fight, and no sword is out.
+    /// Nobody wants to fight, and no sword is out. The player could begin.
     pub fn truce(floor: &Footing) -> Truce {
         Truce {
             eye: floor.step(work::SMITH.extend(0.), Vec3::ZERO),
             look: work::TO_THE_GATE,
             armed: [false; 2],
+            free: true,
         }
     }
 
@@ -429,6 +431,16 @@ impl Living {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
 
+    /// Where he goes by himself.
+    pub fn way(&self) -> Option<Way> {
+        self.systems.rest.way()
+    }
+
+    /// How far his body is from where he would stand. The lens goes with it.
+    pub fn aside(&self) -> Vec3 {
+        self.systems.rest.aside()
+    }
+
     /// What X does now, for the foot of the picture.
     pub fn hint(&self) -> &'static str {
         self.hint
@@ -450,6 +462,7 @@ impl Living {
     pub fn carried_home(&mut self) {
         let morning = self.parish.now.next(MORNING);
         self.parish.pass(morning.since(self.parish.now), true);
+        self.parish.man.drawn = false;
         self.passage = None;
     }
 
@@ -510,6 +523,24 @@ mod tests {
 
     fn shirt() -> [String; 2] {
         ["short-linen", "linen-shirt"].map(str::to_owned)
+    }
+
+    #[test]
+    fn the_menu_names_every_key_that_means_something_here() {
+        use K::*;
+        let letters = [
+            KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN,
+            KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+        ];
+        for k in letters {
+            let name = format!("{k:?}");
+            let letter = name.trim_start_matches("Key");
+            assert!(
+                !Living::takes(k) || crate::menu::named(letter),
+                "{letter} is missing on the page of keys in src/menu/keys.rs"
+            );
+        }
+        assert!(crate::menu::named("X") && !crate::menu::named("Y"));
     }
 
     #[test]

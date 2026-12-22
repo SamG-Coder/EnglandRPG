@@ -22,6 +22,7 @@ layout(push_constant) uniform Dispatch {
     uint positionStart;
     uint count;
     uint cloth;
+    // The lowest bit asks for marks, the rest is the row of a seat.
     uint contact;
 } part;
 
@@ -34,7 +35,7 @@ void main(){
     // Motion needs xyz. The spare word carries the immutable bind
     // coordinate used for stains, even when cloth moves off the body.
     float rest=1.;
-    if(part.contact!=0u){
+    if((part.contact&1u)!=0u){
         uint code=v.weight;
         if(!fitted){
             // 0.6 mm steps over the box of a standing man, as in rest_word.
@@ -69,6 +70,8 @@ void main(){
         if(fitted)p+=rotate(turn,v.rest);
         n=rotate(turn,n);
     }
+    uint seat=part.contact>>1u;
+    if(seat!=0u)press(p,n,joints[seat],joints[seat+1u]);
     positions[part.positionStart+i]=vec4(p,rest);
     vec2 skin=finish[part.bindStart+i];
     vertices[index].p=vec4(p,skin.x);

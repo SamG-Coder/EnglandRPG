@@ -1,13 +1,7 @@
 //! A torch that he holds up in his left hand. The arm is given by the angles
 //! of its joints, so that it is as easy for a tall man as for a short one,
 //! and the torch goes where the hand is.
-use super::{
-    Frame, Rigid, Walk,
-    carry::mirrored,
-    digits, ramp,
-    skeleton::*,
-    sword::{Chain, Lay},
-};
+use super::{Frame, Rigid, Walk, carry::mirrored, digits, ramp, skeleton::*, sword::Lay};
 use glam::{Mat4, Quat, Vec3};
 
 /// The left arm in a mirror, in the joints of the sword arm: at his hip,
@@ -54,18 +48,11 @@ impl Walk {
         let mut angle = between(HIP, between(WALK, RUN, ramp(0., 1., aloft.run)), lift);
         angle[0] += SWING * lift * swing;
 
-        let h = self.stature;
-        let chain = Chain {
-            shoulder: self.shoulder(0),
-            elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
-            wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
-            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
-            parent: mirrored(j[arm + CLAVICLE]),
-        };
+        let chain = self.chain(mirrored(j[arm + CLAVICLE]), [0.; 2]);
         let reach = chain.pose(angle);
         let mut right = [reach.hand; JOINTS];
         let lay = reach.lay.angle / Lay::MOST;
-        digits::grip(&mut right, h, 0., [1.; 5], lay, reach.hilt);
+        digits::grip(&mut right, self.stature, 0., [1.; 5], lay, reach.hilt);
         let undo = self.arm_bind(0);
         let held: [Rigid; 18] = std::array::from_fn(|k| {
             let joint = match k {

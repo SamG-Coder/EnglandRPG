@@ -9,6 +9,7 @@ use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
 use winit::keyboard::KeyCode as K;
 
+mod gird;
 mod peace;
 mod week;
 
@@ -76,6 +77,7 @@ impl Rig {
             gate: None,
             errand: None,
             kept: false,
+            way: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

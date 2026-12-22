@@ -16,7 +16,7 @@ Three forms of the same data take less room and give the same picture.
 - **Hair** is stored as round threads where the card knows them, a middle and a radius in place of three corners and six triangles ([Hair](hair.md#round-threads)). With three men in the Village that leaves 6,277 MiB of 9,912 in all buffers together.
 - **Maps** that say no more than colour, slope and roughness are folded when a game is loaded ([fold.rs](../../src/scene/fold.rs)). The roughness moves into the alpha byte of the colour, which was constant, and the third plane goes. In the Village with three men that leaves 702 MiB of 926. Leaves, water and the two layers of the ground keep the full form. Studio replays keep it too, because their reports name maps by the old addresses.
 
-While a scene loads, all of it passes over one tray of 128 MiB on its way to the card ([tray.rs](../../src/accel/tray.rs)). Main memory never holds a second copy. With three men that is 7.4 GB at the highest point instead of 11.1. Once the first picture is up, the program lets go of the source and keeps about 2.5 GB.
+While a scene loads, all of it passes over one tray of 128 MiB on its way to the card ([tray.rs](../../src/accel/tray.rs)). Main memory never holds a second copy. With three men that is 7.2 GiB at the highest point instead of 10.8. Once the first picture is up, the program lets go of the source and keeps less than 3 GiB.
 
 `memory.ledger_megabytes` in a timing report, and in the `card.json` of a played list, names the line of the program behind every large buffer on the card.
 

@@ -26,7 +26,7 @@ mod worker;
 pub(crate) use atlas::Marks;
 pub(crate) use rehearsal::Pass;
 
-use super::{Footing, Frame, Pose, STOWED, Walk, flesh::Lost, wound::Hit};
+use super::{Footing, Frame, Make, Pose, STOWED, Walk, flesh::Lost, wound::Hit};
 use crate::people::{Region, Weights, weights};
 use anyhow::Result;
 use bleed::Cut;
@@ -56,7 +56,11 @@ fn skin(walks: Vec<Arc<Walk>>) -> impl Fn(usize, Vec3) -> Weights {
     move |actor, p| weights(p, &walks[actor], Region::Body, None)
 }
 
-fn read(paths: &[std::path::PathBuf; 2], walks: &[Arc<Walk>]) -> Result<Stage> {
+fn read(
+    paths: &[std::path::PathBuf; 2],
+    walks: &[Arc<Walk>],
+    makes: &'static [Make],
+) -> Result<Stage> {
     let man = |i: usize| -> Result<Man> {
         let sheets = load::resident(&paths[i])?;
         let joint = |p| weights(p, &walks[i], Region::Body, None).dominant();
@@ -67,16 +71,18 @@ fn read(paths: &[std::path::PathBuf; 2], walks: &[Arc<Walk>]) -> Result<Stage> {
         })
     };
     let (a, b) = rayon_core::join(|| man(0), || man(1));
-    let sword = load::sword(&std::fs::read("fixtures/arms/IX13.bin")?)?;
-    Ok(Stage::new([a?, b?], Arc::new(sword)))
+    let blade = |make: &Make| Ok(Arc::new(load::sword(make)?));
+    let rack = makes.iter().map(blade).collect::<Result<_>>()?;
+    Ok(Stage::new([a?, b?], rack))
 }
 
 impl Effects {
-    /// Start to read the skin and clothes of both fitted men.
-    pub fn prepare(paths: [&Path; 2], walks: [Arc<Walk>; 2]) -> Self {
+    /// Start to read the skin and clothes of both fitted men, and every sword
+    /// that they could have.
+    pub fn prepare(paths: [&Path; 2], walks: [Arc<Walk>; 2], makes: &'static [Make]) -> Self {
         let paths = paths.map(Path::to_path_buf);
         let (walks, copy) = (walks.to_vec(), walks.to_vec());
-        let line = Line::open(move || read(&paths, &walks), skin(copy))
+        let line = Line::open(move || read(&paths, &walks, makes), skin(copy))
             .inspect_err(|e| eprintln!("No blood without a thread to move it: {e}"));
         Self {
             line: line.ok().map(RefCell::new),
@@ -108,7 +114,14 @@ impl Effects {
     }
 
     /// One stroke has met the body of `target`, which stands as in `frame`.
-    pub fn contact(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame, sword: Mat4) {
+    pub fn contact(
+        &mut self,
+        owner: usize,
+        target: usize,
+        hit: Hit,
+        frame: &Frame,
+        (sword, make): (Mat4, &'static Make),
+    ) {
         let Some(line) = &mut self.line else {
             return;
         };
@@ -129,6 +142,7 @@ impl Effects {
         let blow = Blow {
             owner,
             sword,
+            make,
             along: hit.along,
             velocity: hit.velocity,
             energy: hit.energy,
@@ -150,7 +164,7 @@ impl Effects {
     pub fn advance(
         &mut self,
         frames: &[Frame; 2],
-        swords: [Mat4; 2],
+        (swords, makes): ([Mat4; 2], [&'static Make; 2]),
         flow: [f32; 2],
         dt: f32,
         floor: &Footing,
@@ -176,6 +190,7 @@ impl Effects {
         line.tell(Event::Tick(Box::new(Tick {
             bodies: self.bodies.clone(),
             swords,
+            makes,
             pressure: [left(0), left(1)],
             dt,
         })));

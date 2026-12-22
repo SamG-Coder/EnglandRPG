@@ -234,11 +234,11 @@ impl Extra {
 
     /// Write the positions to the run of this turn. Points that are new get
     /// a place in the frame before it too.
-    pub fn record(&mut self, q: &Queue, turn: usize) {
+    pub fn record(&mut self, q: &Queue, turn: usize, seat: u32) {
         let pose = |turn, runs: &[Dispatch]| {
             for run in runs {
                 let groups = run.count.div_ceil(128);
-                self.kernel.dispatch(q.cmd, turn, run, groups);
+                self.kernel.dispatch(q.cmd, turn, &run.on(seat), groups);
             }
         };
         if self.fresh != 0 {

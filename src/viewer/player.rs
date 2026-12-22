@@ -10,6 +10,22 @@ use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3};
 use std::sync::Arc;
 
+/// Metres a second of somebody who takes a few steps in a house, and how much
+/// of it he gains and loses in a second.
+const STROLL: f32 = 1.2;
+const GAIN: f32 = 6.;
+const BRAKE: f32 = 2.4;
+/// He turns round over the last bit of the way, in metres.
+const TURNS: f32 = 0.45;
+
+/// Somewhere he goes by himself, and the side he has to the front there.
+/// Without one he only passes by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Way {
+    pub to: Vec2,
+    pub front: Option<Vec2>,
+}
+
 pub(super) struct Player {
     walk: Arc<Walk>,
     gait: Locomotion,
@@ -79,12 +95,34 @@ impl Player {
     }
 
     pub fn face(&mut self, forward: Vec3) {
+        self.gait.calm(false);
         self.gait.face(forward.truncate());
     }
 
     /// Go where the keys lead him, without a front to keep.
     pub fn relax(&mut self) {
+        self.gait.calm(false);
         self.gait.regard(None);
+    }
+
+    /// Go somewhere by himself. Returns where his eyes are then.
+    pub fn go(&mut self, way: Way, floor: &Footing, eye: Vec3, dt: f32) -> Vec3 {
+        let left = way.to - eye.truncate();
+        let far = left.length();
+        self.gait.calm(true);
+        self.gait.regard(way.front.filter(|_| far < TURNS));
+        if dt == 0. || far < 1e-5 {
+            self.stop();
+            return eye;
+        }
+        let stop = way
+            .front
+            .map_or(f32::INFINITY, |_| (2. * BRAKE * far).sqrt());
+        let speed = self.velocity.length() + GAIN * dt;
+        let step = speed.min(STROLL).min(stop) * dt;
+        let next = floor.step(eye, (left * (step / far).min(1.)).extend(0.));
+        self.velocity = (next - eye).with_z(0.) / dt;
+        next
     }
 
     /// Both hands are at a load on this side of him, if there is one.
