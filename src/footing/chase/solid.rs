@@ -3,7 +3,7 @@
 //! fence and under its neighbour's eaves in the same horizontal cell.
 
 use crate::scene::Vertex;
-use glam::{IVec3, Vec3};
+use glam::{IVec3, Vec2, Vec3};
 use std::collections::HashMap;
 
 const SCALE: f32 = 16.;
@@ -147,8 +147,9 @@ impl Solids {
 
     /// Solid cells over a rectangle, joined into larger boxes. Gaps of up to
     /// three cells between the stones of a wall are closed. A gap between
-    /// two fence rails stays open.
-    pub(super) fn boxes(&self, lo: Vec3, hi: Vec3) -> Vec<[Vec3; 2]> {
+    /// two fence rails stays open. Whatever ends below `least` is left out,
+    /// cell by cell, so the answer does not depend on the rectangle.
+    pub(super) fn boxes(&self, lo: Vec3, hi: Vec3, least: impl Fn(Vec2) -> f32) -> Vec<[Vec3; 2]> {
         let a = (lo * SCALE).floor().as_ivec3();
         let b = (hi * SCALE).floor().as_ivec3();
         let mut all: Vec<[IVec3; 2]> = Vec::new();
@@ -167,11 +168,19 @@ impl Solids {
                     let cells = self.bricks[id][((y & 7) * 8 + (x & 7)) as usize] & mask;
                     let wide = cells | cells << 1 | cells << 2 | cells << 3;
                     let mut bits = cells | (wide & wide >> 1 & wide >> 2 & wide >> 3);
+                    if bits == 0 {
+                        continue;
+                    }
+                    let middle = (Vec2::new(x as f32, y as f32) + 0.5) / SCALE;
+                    let least = least(middle) * SCALE;
                     while bits != 0 {
                         let low = bits.trailing_zeros();
                         let high = low + (bits >> low).trailing_ones();
                         bits &= u64::MAX.checked_shl(high).unwrap_or(0);
                         let (low, high) = (base + low as i32, base + high as i32);
+                        if (high as f32) < least {
+                            continue;
+                        }
                         let same = |b: &&mut [IVec3; 2]| {
                             b[1].x == x && (b[0].z - low).abs() <= 1 && (b[1].z - high).abs() <= 1
                         };
