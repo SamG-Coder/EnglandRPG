@@ -18,7 +18,7 @@ pub(super) struct Sky {
     memory: vk::DeviceMemory,
     view: vk::ImageView,
     sampler: vk::Sampler,
-    last: Option<[Vec4; 3]>,
+    last: Option<[Vec4; 4]>,
     quarter: u32,
 }
 
@@ -27,6 +27,11 @@ fn color() -> vk::ImageSubresourceRange {
         .aspect_mask(vk::ImageAspectFlags::COLOR)
         .level_count(1)
         .layer_count(1)
+}
+
+/// Whether sun and moon follow the hour, as in the living village.
+fn by_hour(frame: &Frame) -> bool {
+    frame.hours[5].x > 0.
 }
 
 impl Drop for Sky {
@@ -44,7 +49,8 @@ impl Drop for Sky {
 impl Sky {
     pub fn new(g: &Rc<Gpu>, outdoor: bool) -> Result<Self> {
         let words = if outdoor {
-            AIR[0] * AIR[1] + DOME[0] * DOME[1] + SHADOW * SHADOW + rain::CELLS
+            // The air comes once more at the end, as the moon lights it.
+            2 * AIR[0] * AIR[1] + DOME[0] * DOME[1] + SHADOW * SHADOW + rain::CELLS
         } else {
             1
         };
@@ -157,11 +163,12 @@ impl Sky {
         Ok(())
     }
 
-    fn key(frame: &Frame) -> [Vec4; 3] {
+    fn key(frame: &Frame) -> [Vec4; 4] {
         [
             frame.light[0],
             frame.camera[0],
             Vec4::new(frame.climate.x, frame.storm.x, 0., 0.),
+            frame.hours[0],
         ]
     }
 
@@ -169,14 +176,21 @@ impl Sky {
     // walk it drifts by much less than an angular texel per frame. Trace
     // one of four interleaved sets of directions each update. Refill
     // every direction on a cut, sun change, wind jump or offline capture.
+    // A sun that follows the hour creeps by far less than its own width.
     fn can_step(&self, frame: &Frame) -> bool {
-        let Some([sun, eye, time]) = self.last else {
+        let Some([lamp, eye, time, sun]) = self.last else {
             return false;
+        };
+        let still = if by_hour(frame) {
+            let now = frame.hours[0];
+            sun.truncate().distance(now.truncate()) < 0.002 && (sun.w - now.w).abs() <= 0.03 * sun.w
+        } else {
+            lamp == frame.light[0] && sun == frame.hours[0]
         };
         frame.mode.x != 0
             && frame.mode.y != 0
             && (time.y - frame.storm.x).abs() < 0.005
-            && sun == frame.light[0]
+            && still
             && (0.0..=0.045).contains(&(frame.climate.x - time.x))
             && eye.distance_squared(frame.camera[0]) <= 0.04
     }
@@ -192,7 +206,7 @@ impl Sky {
     /// The shadow of the cloud deck on the ground. It follows from the
     /// weather and the sun alone. Trees can sway beside it on the card.
     pub fn shade(&self, q: &Queue, p: &Programs, frame: &Frame) {
-        let [sun, _, weather] = Self::key(frame);
+        let [sun, _, weather, _] = Self::key(frame);
         if self
             .last
             .is_none_or(|old| old[0] != sun || old[2] != weather)
@@ -220,8 +234,12 @@ impl Sky {
             d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[i]);
             d.cmd_dispatch(q.cmd, shape[0] / 8, shape[1] / 8, 1);
         };
-        if self.last.is_none_or(|old| old[0] != key[0]) {
-            draw(15, AIR);
+        if self
+            .last
+            .is_none_or(|old| old[0] != key[0] || old[3] != key[3])
+        {
+            let lamps = if by_hour(frame) { 2 } else { 1 };
+            draw(15, [AIR[0], lamps * AIR[1]]);
             sync(q);
         }
         if frame.weather.y >= 0. {

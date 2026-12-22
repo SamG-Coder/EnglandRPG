@@ -81,6 +81,7 @@ pub(super) struct Now<'a> {
     /// by in one picture.
     pub dt: f32,
     pub passed: f64,
+    pub weather: crate::weather::Sample,
     cue: &'a mut Option<(&'static str, f32)>,
     passage: &'a mut Option<Passage>,
 }
@@ -134,6 +135,7 @@ pub(super) struct Around<'a> {
     pub bout: Option<&'a mut Bout>,
     pub view: scene::Camera,
     pub lens: scene::Camera,
+    pub weather: crate::weather::Sample,
 }
 
 /// In the order in which they go on. The people come first, so that all the
@@ -241,6 +243,7 @@ macro_rules! now {
             lens: $around.lens,
             dt: $dt,
             passed: $it.passed,
+            weather: $around.weather,
             cue: &mut $it.cue,
             passage: &mut $it.passage,
         }
@@ -290,6 +293,7 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.objects = Objects::new(&scene.objects);
+        self.systems.hours.settle(scene);
         self.systems.folk.settle(scene, floor)
     }
 
@@ -473,6 +477,7 @@ impl Live {
             bout: self.bout.as_deref_mut(),
             view: self.renderer.camera,
             lens: self.renderer.camera,
+            weather: self.playback.conditions(),
         };
         let done = living.press(k, around);
         if done {

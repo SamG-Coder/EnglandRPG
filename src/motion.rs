@@ -189,6 +189,19 @@ impl Time {
     }
 }
 
+/// The light of one hour in the living village. All other scenes keep the sun
+/// that they were built under.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hour {
+    /// How far the eyes have opened: a factor for every source of light.
+    pub eyes: f32,
+    /// What the whole sky gives to level ground, against the old one.
+    pub sky: f32,
+    /// sunSky, moonSky, lowCloud, highCloud, moonDisc and night in
+    /// shaders/frame.glsl.
+    pub words: [Vec4; 6],
+}
+
 #[derive(Clone, Debug)]
 pub struct Pose {
     /// Blood that changed. Empty without an encounter.
@@ -198,6 +211,7 @@ pub struct Pose {
     pub actors: Vec<crate::people::Frame>,
     pub camera: Camera,
     pub light: [Vec4; 4],
+    pub hour: Option<Hour>,
     pub fill: Option<[Vec4; 4]>,
     /// Common power multiplier. The authored emitter position, colour,
     /// shutter and wind keep advancing even while the switch is off.
@@ -365,6 +379,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             actors,
             camera,
             light,
+            hour: None,
             fill: self.fill,
             gain: 1.,
             transforms,

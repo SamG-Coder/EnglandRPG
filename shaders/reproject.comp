@@ -317,6 +317,8 @@ void main() {
         vec2 other=max(vec2(0.),(support*vec2(luma(nd.rgb),luma(ns.rgb))-here)/max(1.,support-1.));
         vec2 recent=vec2(luma(a.diffuse.rgb),luma(a.specular.rgb));
         float key=luma(frame.emission.rgb),fill=luma(frame.fillEmission.rgb);
+        // A night has as much room for bright paths as a day of that strength.
+        if(byHour())key=max(key,16000.*frame.daylight.w);
         vec2 local=26.*max(other,recent);
         vec2 ceiling=max(key,fill)*vec2(PANEL_ALLOWANCE,.003)+local;
         if(interior) {
@@ -324,7 +326,7 @@ void main() {
             // shuttered house by orders of magnitude. Use incident power
             // and local support to reject isolated outliers. Direct solar
             // samples stay in their own untrimmed channel. Preview only.
-            float power=frame.daylight.w;
+            float power=max(frame.daylight.w,frame.night.y);
             float adapt=exp2(-min(frame.climate.z,6.));
             // A thin joint can collect two or three samples at one
             // jitter phase and disappear entirely at the next. Reserve
