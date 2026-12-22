@@ -14,9 +14,8 @@ fn allocate_all_reachable_passes() {
                 let has = |index| Programs::needed(index, mode, glass, outdoor, false);
                 assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
                 assert_eq!(has(5), glass);
-                assert!(
-                    (11..=13).all(|i| !has(i) && Programs::needed(i, mode, glass, outdoor, true))
-                );
+                let lit = |index| Programs::needed(index, mode, glass, outdoor, true);
+                assert!((11..=13).chain([22]).all(|i| !has(i) && lit(i)));
                 assert!((14..=21).all(|i| has(i) == outdoor));
                 if mode == Mode::QUALITY {
                     assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));

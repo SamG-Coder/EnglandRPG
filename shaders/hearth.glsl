@@ -1,4 +1,5 @@
 #include "fire_grid.glsl"
+#include "fire_reach.glsl"
 
 // Incandescence belongs to physical chips and torn edges of the billets.
 // A skin of dark ash survives on cooler parts of their surfaces.
@@ -113,7 +114,8 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
             next++;
         }
         if(!drawn)return;
-        uint pick=uint(rand()*float(FIRE_N));
+        float ticket=rand()*float(FIRE_N);
+        uint pick=uint(ticket);
         uvec4 proposal=furnace[uint(next-1)*FIRE_WORDS+FIRE_TABLE+pick];
         vec3 intensity=uintBitsToFloat(proposal.yzw)*fire.w;
         if(intensity.r<=0.)continue;
@@ -127,6 +129,13 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         if(d2<16.*EPS*EPS)continue;
         float r=sqrt(d2);
         vec3 wi=toLight/r;
+        // Walls hide a hearth from most of the village, and a look at how
+        // far its light gets this way saves the ray. The table might have
+        // missed a crack. So a few go out all the same and count for all.
+        if(r>fireReach(uint(next-1),-wi)+.5) {
+            if(fract(ticket)>=1./64.)continue;
+            chance/=64.;
+        }
         float pdf;
         vec3 spec;
         vec3 f=evaluate(s,wo,wi,pdf,spec);

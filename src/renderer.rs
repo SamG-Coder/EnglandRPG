@@ -83,6 +83,8 @@ fn read_field<T: Pod>(g: &Rc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<
 }
 
 const FIRE_WORDS: u64 = 64 * 64 * 128 + 8 * 8 * 128 + 128 + 8192;
+// And of fire_reach.glsl, with four directions to a word.
+const REACH_WORDS: u64 = 64 * 64 / 4;
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -234,7 +236,7 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 22],
+    pipes: [vk::Pipeline; 23],
     // Takes the place of pipes[0] on cards that can regroup paths.
     launch: Option<launch::Launch>,
 }
@@ -268,9 +270,9 @@ impl Programs {
             5 => has_glass,             // transmission
             6 => reference && !outdoor, // edge support in the test room
             7 => reference && !outdoor && has_glass,
-            11..=13 => has_fire, // a hearth can be lit in a studio too
-            14..=21 => outdoor,  // atmosphere, meadow, precipitation and listening probes
-            _ => true,           // includes replay counters
+            11..=13 | 22 => has_fire, // a hearth can be lit in a studio too
+            14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
+            _ => true,                // includes replay counters
         }
     }
 
@@ -336,7 +338,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 22],
+                pipes: [vk::Pipeline::null(); 23],
                 launch: None,
             };
             let sizes = [
@@ -391,6 +393,7 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_catch.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/listen.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/fire_reach.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
@@ -674,6 +677,7 @@ pub struct Renderer {
     fires: Vec<Vec4>,
     fire_field: Buffer,
     fire_state: fire::State,
+    surveyed: bool,
     count_probes: bool,
     sky: sky::Sky,
     listener: Option<Buffer>,
@@ -797,7 +801,7 @@ impl Renderer {
         let count = s.hearths().len() as u64;
         let fire_field = Buffer::new(
             g,
-            (count * FIRE_WORDS * 16).max(16),
+            (count * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
@@ -825,6 +829,7 @@ impl Renderer {
             transforms,
             fire_field,
             fire_state: fire::State::default(),
+            surveyed: false,
             count_probes: false,
             listener: None,
             sky,
@@ -1301,6 +1306,10 @@ impl Renderer {
                 listen::sample(&self.q, p);
                 self.q.probe("sound");
             }
+        }
+        if !self.surveyed && !self.fires.is_empty() {
+            self.surveyed = true;
+            fire::survey(&self.q, p, self.fires.len() as u32);
         }
         if let Some(launch) = &p.launch {
             let set = p.sets[self.frame_index as usize & 1];

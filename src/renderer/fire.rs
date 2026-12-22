@@ -74,6 +74,22 @@ impl State {
     }
 }
 
+/// Note once how far the light of every fire gets through the fixed scene.
+/// This needs finished ray structures and the values of a frame.
+pub(super) fn survey(q: &Queue, programs: &Programs, count: u32) {
+    let d = &programs.g.dev;
+    unsafe {
+        d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, programs.pipes[22]);
+        d.cmd_dispatch(q.cmd, 8, 8, count);
+    }
+    q.barrier(
+        Stage::COMPUTE_SHADER,
+        Stage::COMPUTE_SHADER,
+        Access::SHADER_WRITE,
+        Access::SHADER_READ,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

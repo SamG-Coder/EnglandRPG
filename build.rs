@@ -14,6 +14,7 @@ fn main() {
         "burn",
         "fire_distribution",
         "fire_samples",
+        "fire_reach",
         "cloud_noise",
         "air",
         "clouds",

@@ -1,0 +1,38 @@
+#version 460
+#extension GL_EXT_ray_query : require
+// Look out of each fire once, from all over its volume, and keep the longest
+// free way around every direction. Doors, plants and people do not count:
+// they can move out of the way.
+#include "frame.glsl"
+#include "daylight.glsl"
+const float EPS=.000025;
+uvec4 rays;
+#define FIXED_ONLY
+#include "visibility.glsl"
+#include "fire_grid.glsl"
+#include "fire_reach.glsl"
+
+uint state;
+float rand() {
+    state=state*747796405u+2891336453u;
+    uint x=((state>>((state>>28u)+4u))^state)*277803737u;
+    return float(((x>>22u)^x)>>8u)*(1./16777216.);
+}
+vec3 rand3() { float a=rand(),b=rand(); return vec3(a,b,rand()); }
+
+void main() {
+    uvec3 id=gl_GlobalInvocationID;
+    uint cell=reachCell(id.xy);
+    state=(cell+REACH_SIDE*REACH_SIDE*id.z)*0x9e3779b9u;
+    float reach=0.;
+    for(uint k=0u;k<512u && reach<REACH_LIMIT;k++) {
+        // Look past the edges of the cell as well.
+        float x=rand();
+        vec3 d=unfoldDirection((vec2(id.xy)+vec2(x,rand()))/float(REACH_SIDE));
+        d=normalize(d+.14*(rand3()-.5));
+        vec3 o=frame.fires[id.z].xyz+mix(FIRE_MIN-.03,FIRE_MAX+.03,rand3());
+        Hit h;
+        reach=max(reach,traceFrom(o,d,0.,REACH_LIMIT,false,h)?h.t:REACH_LIMIT);
+    }
+    furnace[reachWord(id.z)+(cell>>2u)][cell&3u]=floatBitsToUint(reach);
+}

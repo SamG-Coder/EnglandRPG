@@ -28,7 +28,9 @@ fn heat_flags_are_independent_of_motion() {
 }
 
 fn readback(r: &mut Renderer) -> Result<Vec<[u32; 4]>> {
-    read_field(&r.g, &mut r.q, &r.fire_field)
+    let mut data = read_field(&r.g, &mut r.q, &r.fire_field)?;
+    data.truncate(r.fires.len() * FIRE_WORDS as usize);
+    Ok(data)
 }
 
 fn check_paused(previous: &[[u32; 4]], current: &[[u32; 4]]) {

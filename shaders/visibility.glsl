@@ -144,6 +144,8 @@ bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit h
     if(skip.x>=0)flags|=gl_RayFlagsNoOpaqueEXT;
 #ifdef LISTENER_PROBE
     uint instanceMask=frame.soles[0].w>0.?0x7fu:0xffu;
+#elif defined(FIXED_ONLY)
+    const uint instanceMask=0x40u;
 #else
     const uint instanceMask=0xffu;
 #endif

@@ -35,6 +35,9 @@ const COMPUTE: Stage = Stage::COMPUTE_SHADER;
 const AS_READ: Access = Access::ACCELERATION_STRUCTURE_READ_KHR;
 const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
 
+/// Rays that look only for what never moves carry this bit alone.
+const FIXED: u32 = 0x4000_0000;
+
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
 }
@@ -624,8 +627,10 @@ impl World {
                     // A footstep probe must reach the ground through the boot.
                     // All camera and light rays include this bit.
                     0x8000_0000
-                } else {
+                } else if part.kind == Kind::Static {
                     0xff00_0000
+                } else {
+                    0xff00_0000 & !FIXED
                 };
                 poses.push(Instance {
                     rows: rows(part.placement),
@@ -669,7 +674,7 @@ impl World {
                 placed_triangles += u64::from(part.count);
                 poses.push(Instance {
                     rows: rows(placement.matrix),
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
+                    triangle_and_mask: part.first.min(0x00ff_ffff) | (0xff00_0000 & !FIXED),
                     sbt_and_flags: 0,
                     blas: poses[id].blas,
                 });
