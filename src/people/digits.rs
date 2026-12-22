@@ -33,6 +33,10 @@ pub(super) const PIVOTS: [[[f32; 3]; 3]; 5] = [
     ],
 ];
 
+/// Out of the right palm, and across it from the little finger to the thumb.
+pub(super) const PALM: Vec3 = Vec3::new(0.951, -0.309, 0.);
+pub(super) const ACROSS: Vec3 = Vec3::new(-0.3068, -0.9442, -0.1197);
+
 pub(super) fn bind(i: usize, x: f32, y: f32, z: f32) -> Weights {
     // Project along the width of the hand. Do not assign a vertex to
     // a neighbouring digit just because it curls closer in 3D.
@@ -97,29 +101,72 @@ pub(super) fn pose(j: &mut [Rigid; JOINTS], i: usize, h: f32, lag: f32, time: f3
     close(j, i, h, strength);
 }
 
-// The tendon solver and the visible knuckles use the same flexion angles.
-pub(crate) fn grip_bends(brace: f32, closure: [f32; 5]) -> [[f32; 3]; 5] {
-    const ANGLES: [[f32; 3]; 5] = [
-        [0.603, 0.625, 0.790],
-        [0.441, 1.210, 0.653],
-        [0.367, 1.280, 0.887],
-        [0.145, 1.170, 0.954],
-        [0.850, 0.515, 0.480],
-    ];
-    std::array::from_fn(|d| ANGLES[d].map(|a| a * (0.963 + 0.042 * brace) * closure[d]))
+/// The fist round the handle where that lies square across the palm, half
+/// slanted and fully slanted. For each digit the flexion of its three
+/// knuckles, then a turn in the plane of the palm and one out of it at the
+/// first. Fitted to the skin of both residents and the oval grip, so that
+/// every bone touches the leather and none sinks in. Angles are additional
+/// bends from the already relaxed full mesh, little finger first.
+const FIST: [[[f32; 5]; 5]; 3] = [
+    [
+        [0.314, 0.891, 0.619, 0.001, 0.],
+        [0.379, 1.214, 0.546, 0.001, 0.],
+        [0.447, 1.304, 0.861, -0.008, 0.],
+        [0.064, 1.292, 0.596, 0.001, 0.],
+        [0.765, 0.411, 0.534, -0.388, 0.164],
+    ],
+    [
+        [0.98, 0.484, 0.64, -0.001, 0.],
+        [0.592, 1.207, 0.513, -0.014, 0.],
+        [0.422, 1.224, 1.009, -0.002, 0.],
+        [0., 0.865, 0.989, 0.003, 0.],
+        [0.708, 0.487, 0.576, -0.395, 0.049],
+    ],
+    [
+        [1.208, 0.283, 0.583, 0.002, 0.],
+        [0.556, 1.136, 0.631, -0.029, 0.],
+        [0.265, 0.801, 1.404, 0.001, 0.],
+        [0.001, 0.39, 1.042, 0.291, 0.],
+        [0.644, 0.507, 0.37, -0.073, -0.037],
+    ],
+];
+
+/// Where the middle of the handle sits for the same three slants, towards
+/// the fingers, out of the palm and along itself, in metres.
+const SEAT: [[f32; 3]; 3] = [[0., 0., 0.], [0.0013, 0., 0.0013], [0.009, 0.0012, 0.0009]];
+
+/// Blend the three fitted slants. `lay` runs from square to fully slanted.
+fn slanted<const N: usize>(rows: [[f32; N]; 3], lay: f32) -> [f32; N] {
+    let t = lay.clamp(0., 1.) * 2.;
+    let i = usize::from(t >= 1.);
+    let f = t - i as f32;
+    std::array::from_fn(|k| rows[i][k] + (rows[i + 1][k] - rows[i][k]) * f)
 }
 
-/// Flex each joint around the sword's oval grip. The little finger has
-/// a short proximal link, and the index knuckle stays relatively open.
-/// Angles are additional bends from the already relaxed full mesh.
+pub(super) fn seat(lay: f32) -> [f32; 3] {
+    slanted(SEAT, lay)
+}
+
+/// Share of the fitted flexion that a firm or an easy hold takes.
+fn firm(brace: f32) -> f32 {
+    0.963 + 0.042 * brace
+}
+
+/// The tendon solver uses the flexion of the square fist.
+pub(crate) fn grip_bends(brace: f32, closure: [f32; 5]) -> [[f32; 3]; 5] {
+    std::array::from_fn(|d| std::array::from_fn(|k| FIST[0][d][k] * firm(brace) * closure[d]))
+}
+
+/// Close every digit round the sword's oval grip as it lies in the palm.
+/// Returns how well each finger opposes the thumb.
 pub(super) fn grip(
     j: &mut [Rigid; JOINTS],
     h: f32,
     brace: f32,
     closure: [f32; 5],
+    lay: f32,
     hilt: glam::Mat4,
 ) -> [f32; 4] {
-    let bends = grip_bends(brace, closure);
     let mut contact = [0.; 5];
     let inverse = hilt.inverse();
     for (d, points) in PIVOTS.iter().enumerate() {
@@ -129,11 +176,14 @@ pub(super) fn grip(
             Vec3::new(-0.309, -0.951, 0.)
         }
         .normalize();
+        let fist = slanted(FIST.map(|row| row[d]), lay);
+        let turn = Quat::from_axis_angle(PALM.normalize(), fist[3] * closure[d])
+            * Quat::from_axis_angle(ACROSS.normalize(), fist[4] * closure[d]);
         let mut parent = j[limb(0) + HAND];
         for (k, p) in points.iter().enumerate() {
             let at = Vec3::from_array(*p) * Vec3::new(-0.001, 0.001, 0.001) + Vec3::Z * (0.478 * h);
-            let bend = bends[d][k];
-            parent = parent.child(at, Quat::from_axis_angle(axis, bend));
+            let bend = Quat::from_axis_angle(axis, fist[k] * firm(brace) * closure[d]);
+            parent = parent.child(at, if k == 0 { turn * bend } else { bend });
             j[finger(0, d) + k] = parent;
         }
         // Distal pad including its length beyond the final knuckle.

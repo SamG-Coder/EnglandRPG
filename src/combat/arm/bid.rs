@@ -1,0 +1,210 @@
+//! What he asks of his arm from one step to the next. The goal may jump.
+//! The bid moves towards it through angles that the joints can take, no
+//! harder than his hand can turn the sword, and round his own body.
+use super::super::sword::{AXIAL, CENTRE, MASS, TRANSVERSE};
+use super::{Angles, Arm, dot};
+use crate::people::sword::{ArmCommand, Links, MAX, MIN, RATE, STEEL, nearest};
+use glam::Vec3;
+
+/// Moment and force that a whole hand holds the sword with.
+const MOMENT_NM: f32 = 8.5;
+const FORCE_N: f32 = 75.;
+/// How much of the forearm and the wrist he spends on it. The rest corrects
+/// what goes wrong on the way.
+const SPARE: f32 = 0.8;
+/// The most that any mix of joints speeds up by at full strength, in
+/// radians per second squared, whatever the sword would allow. The arm
+/// itself has to be set off and stopped as well.
+const HARD: f32 = 130.;
+/// How fast the blade may close on his own body for each metre between.
+const SHY: f32 = 12.;
+
+#[derive(Default)]
+pub(in super::super) struct Bid {
+    goal: Option<Angles>,
+    angle: Angles,
+    rate: Angles,
+}
+
+fn map(f: impl Fn(usize) -> f32) -> Angles {
+    std::array::from_fn(f)
+}
+
+impl Bid {
+    /// Carry on from where the arm really is.
+    pub fn resume(&mut self, angle: Angles, rate: Angles) {
+        self.angle = angle;
+        self.rate = rate;
+    }
+
+    /// How far each joint still has to go, as one figure in radians.
+    pub fn left(&self) -> f32 {
+        self.goal.map_or(0., |goal| {
+            let gap = map(|i| goal[i] - self.angle[i]);
+            dot(gap, gap).sqrt()
+        })
+    }
+
+    /// `firm` is the share of a whole grip that he has, and `strength` what
+    /// is left at each joint.
+    pub fn follow(
+        &mut self,
+        command: &mut ArmCommand,
+        arm: &Arm,
+        firm: f32,
+        strength: Angles,
+        h: f32,
+    ) {
+        let goal = command.angle;
+        let Some(last) = self.goal.replace(goal) else {
+            self.angle = goal;
+            return;
+        };
+        if h <= 0. {
+            command.angle = self.angle;
+            return;
+        }
+        let links = command.links(command.base, self.angle);
+        let hold = Hold {
+            still: self.still(command, &links, arm, h),
+            most: arm.reserve(self.angle, self.rate, strength),
+            firm: firm.max(0.15),
+            links: &links,
+        };
+        let hard = HARD * arm.vigour(strength).clamp(0.1, 1.2);
+        let strain = |a: Angles| hold.strain(a).max(dot(a, a).sqrt() / hard);
+        // A goal that jumps has no pace to match.
+        let jump = (0..7).any(|i| (goal[i] - last[i]).abs() > 1.6 * RATE[i] * h);
+        let mut want = if jump {
+            [0.; 7]
+        } else {
+            map(|i| (goal[i] - last[i]) / h)
+        };
+        let gap = map(|i| goal[i] - self.angle[i]);
+        let far = dot(gap, gap).sqrt();
+        if far > 1e-5 {
+            // As fast as he can still stop from, here or once he is there.
+            let way = gap.map(|v| v / far);
+            let back = way.map(|v| -v);
+            let end = command.links(command.base, goal);
+            let there = Hold {
+                still: Load::new(&end, Vec3::Z * 9.81, Vec3::ZERO),
+                most: arm.reserve(goal, [0.; 7], strength),
+                firm: hold.firm,
+                links: &end,
+            };
+            let brake = strain(back).max(there.strain(back));
+            let close = (2. * 0.55 * far / brake).sqrt().min(30. * far);
+            want = map(|i| want[i] + way[i] * close);
+        }
+        let over = (0..7).fold(1f32, |m, i| m.max(want[i].abs() / RATE[i]));
+        let push = map(|i| (want[i] / over - self.rate[i]) / h);
+        let ease = strain(push).max(1.).recip();
+        self.rate = map(|i| self.rate[i] + push[i] * ease * h);
+        self.shy(command, &links);
+        self.angle = map(|i| (self.angle[i] + self.rate[i] * h).clamp(MIN[i], MAX[i]));
+        command.angle = self.angle;
+    }
+
+    /// What the sword takes from the hand while no joint speeds up: its
+    /// weight, its swing and the way his shoulder moves.
+    fn still(&self, command: &ArmCommand, links: &Links, arm: &Arm, h: f32) -> Load {
+        let base = command.base;
+        let middle = |links: &Links| (links.hilt.w_axis + links.hilt.z_axis * CENTRE).truncate();
+        let away = |t: f32| {
+            let angle = map(|i| self.angle[i] + self.rate[i] * t);
+            middle(&command.links(base, angle)) - base.position
+        };
+        let here = middle(links) - base.position;
+        let swing = (away(h) - here - (here - away(-h))) / (h * h);
+        let heave = arm.heave.linear + arm.heave.angular.cross(here);
+        Load::new(links, swing + heave + Vec3::Z * 9.81, arm.heave.angular)
+    }
+
+    /// The nearer the blade is to his own legs, trunk, head or free arm,
+    /// the slower it may close on them.
+    fn shy(&mut self, command: &ArmCommand, links: &Links) {
+        let grip = links.hilt.w_axis.truncate();
+        let blade = STEEL.map(|s| grip + links.hilt.z_axis.truncate() * s);
+        for _ in 0..2 {
+            for rod in &command.own {
+                let [p, q] = nearest(blade, rod.ends);
+                let away = p - q;
+                let far = away.length();
+                if !(1e-4..rod.radius + 0.45).contains(&far) {
+                    continue;
+                }
+                let turn = map(|i| (away / far).dot(links.carry(i, p - grip).0));
+                let least = -SHY * (far - rod.radius);
+                let short = least.min(1.) - dot(turn, self.rate);
+                if short > 0. {
+                    let share = short / dot(turn, turn).max(0.01);
+                    self.rate = map(|i| self.rate[i] + turn[i] * share);
+                }
+            }
+        }
+    }
+}
+
+/// Force and moment that the hand gives the sword, about the middle of the
+/// handle.
+struct Load {
+    force: Vec3,
+    moment: Vec3,
+}
+
+impl Load {
+    /// To speed its middle and its turning up like this.
+    fn new(links: &Links, speed: Vec3, spin: Vec3) -> Self {
+        let axis = links.hilt.z_axis.truncate();
+        let force = speed * MASS;
+        let turn = spin * TRANSVERSE + axis * (axis.dot(spin) * (AXIAL - TRANSVERSE));
+        Self {
+            force,
+            moment: turn + (axis * CENTRE).cross(force),
+        }
+    }
+
+    /// What joint `i` has to give for it.
+    fn at(&self, links: &Links, i: usize) -> f32 {
+        let lever = links.hilt.w_axis.truncate() - links.pivot[i];
+        links.axis[i].dot(self.moment + lever.cross(self.force))
+    }
+}
+
+/// What his hand, forearm and wrist hold at one moment, and could hold.
+struct Hold<'a> {
+    links: &'a Links,
+    still: Load,
+    most: [[f32; 2]; 7],
+    firm: f32,
+}
+
+impl Hold<'_> {
+    /// Share of what he has left that the sword would take up if the joints
+    /// sped up like this.
+    fn strain(&self, a: Angles) -> f32 {
+        let arm = self.links.hilt.z_axis.truncate() * CENTRE;
+        let mut speed = Vec3::ZERO;
+        let mut spin = Vec3::ZERO;
+        for (i, rate) in a.into_iter().enumerate() {
+            let (shift, turn) = self.links.carry(i, arm);
+            speed += shift * rate;
+            spin += turn * rate;
+        }
+        let load = Load::new(self.links, speed, spin);
+        let part = |want: f32, held: f32, most: f32| want / (most - held).max(0.25 * most + 0.2);
+        let along = |want: Vec3, held: Vec3, most: f32| {
+            let way = want.normalize_or_zero();
+            part(want.length(), held.dot(way), most * self.firm)
+        };
+        let moment = along(load.moment, self.still.moment, MOMENT_NM);
+        let force = along(load.force, self.still.force, FORCE_N);
+        (4..7).fold(moment.max(force), |worst, i| {
+            let want = load.at(self.links, i);
+            let most = SPARE * self.most[i][usize::from(want > 0.)];
+            let held = self.still.at(self.links, i) * want.signum();
+            worst.max(part(want.abs(), held, most))
+        })
+    }
+}

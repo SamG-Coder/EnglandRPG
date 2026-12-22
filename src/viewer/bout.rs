@@ -1,0 +1,356 @@
+//! The encounter keeps its own time. Both men, their feet, muscles, blades
+//! and wounds advance together, 120 steps a second. Every key, press and
+//! drag takes effect on the first step after it happened. A display can
+//! then look at any moment, at any rate, without changing the fight.
+use super::{
+    Footing, chase,
+    input::{Act, Input, turn},
+    player::Player,
+};
+use crate::{
+    bread::{Errand, Load},
+    combat::{Duel, Moment, RATE, STEP},
+    gate::Gate,
+    motion::Pose,
+    people::Frame,
+    scene::Camera,
+};
+use anyhow::Result;
+use glam::Vec3;
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
+use winit::event::ElementState;
+
+#[cfg(test)]
+mod tests;
+
+/// Rounding left over from summing display intervals, in steps.
+const SLACK: f64 = 1e-3;
+
+/// Who moves the viewpoint during this draw.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Lead {
+    /// Keys and pointer.
+    Player,
+    /// A guided route. It takes the man along.
+    Route,
+    /// The lens flies on its own. The man stays and the fight goes on.
+    Nobody,
+}
+
+pub(super) struct World<'a> {
+    pub player: &'a mut Player,
+    pub floor: &'a mut Footing,
+    pub gate: Option<&'a mut Gate>,
+    pub errand: Option<&'a mut Errand>,
+}
+
+pub(super) struct Shown {
+    pub control: Camera,
+    pub frames: Vec<Frame>,
+    pub landing: Option<usize>,
+    /// The man was set down somewhere else. Drop the image history.
+    pub cut: bool,
+}
+
+#[derive(Clone)]
+struct Stage {
+    moment: Moment,
+    eye: Vec3,
+    shut: Option<[f32; 2]>,
+    load: Option<Load>,
+}
+
+impl Stage {
+    /// A new footing is a cut. Nothing lies between the two places.
+    fn between(&self, end: &Self, t: f32) -> Self {
+        if t >= 1. || end.moment.frames[0].time - self.moment.frames[0].time > 0.2 {
+            return end.clone();
+        }
+        let shut = self.shut.zip(end.shut);
+        let load = self.load.zip(end.load);
+        Self {
+            moment: self.moment.between(&end.moment, t),
+            eye: self.eye + (end.eye - self.eye) * t,
+            shut: shut.map(|(a, b)| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)),
+            load: load.map(|(a, b)| a.between(b, t)),
+        }
+    }
+}
+
+pub(super) struct Bout {
+    pub duel: Box<Duel>,
+    /// Replays the keys that were down during each step.
+    input: Input,
+    acts: VecDeque<(f64, Act)>,
+    /// Simulated seconds reached by the display, and steps taken. The last
+    /// step ends at that time or less than one step after it.
+    now: f64,
+    steps: u64,
+    /// The player's viewpoint after the last step, and how it was aimed at
+    /// the start of that step.
+    control: Camera,
+    aim: Vec3,
+    /// What the viewer was last given. Any other viewpoint is a cut.
+    given: Option<Camera>,
+    /// The lens is away from the man.
+    away: bool,
+    stages: Option<[Stage; 2]>,
+    shown: Option<Stage>,
+}
+
+impl Bout {
+    pub fn new(duel: Box<Duel>, control: Camera) -> Self {
+        Self {
+            duel,
+            input: Input::new(true),
+            acts: VecDeque::new(),
+            now: 0.,
+            steps: 0,
+            control,
+            aim: control.forward,
+            given: None,
+            away: false,
+            stages: None,
+            shown: None,
+        }
+    }
+
+    /// Start again. Keys that are still down stay down.
+    pub fn restart(&mut self, control: Camera, floor: &Footing) -> Result<()> {
+        self.duel.reset(control.eye, control.forward, floor)?;
+        for (_, act) in std::mem::take(&mut self.acts) {
+            if matches!(act, Act::Key(..) | Act::Release) {
+                self.take(act, Lead::Nobody);
+            }
+        }
+        self.input.clear_pending();
+        self.now = 0.;
+        self.steps = 0;
+        self.given = None;
+        self.away = false;
+        self.stages = None;
+        self.shown = None;
+        Ok(())
+    }
+
+    /// Place acts on this clock, `age` before the end of the coming draw.
+    /// One that is older than the draw, as after a stall, counts at once.
+    pub fn hear(&mut self, act: Act, age: Duration, dt: f32) {
+        let end = self.now + f64::from(dt);
+        let at = (end - age.as_secs_f64()).max(self.now);
+        self.acts.push_back((at, act));
+    }
+
+    /// A replay has no clock on the wall. Its acts start with the draw.
+    pub fn listen(&mut self, input: &mut Input, drawn: Instant, dt: f32, replay: bool) {
+        for (at, act) in input.take_acts() {
+            let age = if replay {
+                Duration::from_secs_f32(dt)
+            } else {
+                drawn.saturating_duration_since(at)
+            };
+            self.hear(act, age, dt);
+        }
+    }
+
+    pub fn advance(&mut self, dt: f32, view: Camera, lead: Lead, mut world: World) -> Shown {
+        // The lens comes back to the man, who has not moved.
+        let mut cut = lead == Lead::Player && self.away;
+        self.away = lead == Lead::Nobody;
+        if lead == Lead::Player && self.given != Some(view) && !cut {
+            if self.control.eye != view.eye {
+                self.stages = None;
+            }
+            self.control = view;
+            self.aim = view.forward;
+        }
+        let mut landing = None;
+        if self.stages.is_none() {
+            let stage = self.step(&mut world, lead, view, 0.).0;
+            self.stages = Some([stage.clone(), stage]);
+        }
+        self.now += f64::from(dt);
+        let reached = self.now * f64::from(RATE);
+        let due = (reached - SLACK).ceil().max(0.) as u64;
+        while self.steps < due {
+            // Spread a route's travel over all the steps of this draw.
+            let mut goal = view;
+            let share = 1. / (due - self.steps) as f32;
+            goal.eye = self.control.eye.lerp(view.eye, share);
+            let (stage, impact, landed) = self.step(&mut world, lead, goal, STEP);
+            self.steps += 1;
+            landing = impact.or(landing);
+            cut |= landed;
+            let [_, last] = self.stages.take().unwrap();
+            self.stages = Some([last, stage]);
+        }
+        let ahead = (self.steps as f64 - reached).clamp(0., 1.) as f32;
+        let [from, to] = self.stages.as_ref().unwrap();
+        let ahead = if f64::from(ahead) <= SLACK { 0. } else { ahead };
+        let shown = from.between(to, 1. - ahead);
+        let control = if lead == Lead::Player {
+            let control = self.view(shown.eye, 1. - ahead);
+            self.given = Some(control);
+            control
+        } else {
+            self.given = None;
+            view
+        };
+        let frames = shown.moment.frames.to_vec();
+        self.shown = Some(shown);
+        Shown {
+            control,
+            frames,
+            landing,
+            cut,
+        }
+    }
+
+    /// A lens that stays beside one man's sword hand.
+    pub fn close(&self, (man, offset): (usize, Vec3)) -> Option<Camera> {
+        let [hand, eye] = self.shown.as_ref()?.moment.beside(man, offset);
+        Camera::new(eye, hand, 40.).ok()
+    }
+
+    /// The gate and the trough at the moment shown.
+    pub fn shut(&self) -> Option<[f32; 2]> {
+        self.shown.as_ref()?.shut
+    }
+
+    pub fn load(&self) -> Option<Load> {
+        self.shown.as_ref()?.load
+    }
+
+    pub fn apply(&self, pose: &mut Pose) {
+        if let Some(shown) = &self.shown {
+            let ahead = self.steps as f64 / f64::from(RATE) - self.now;
+            self.duel.apply(pose, &shown.moment, ahead.max(0.) as f32);
+        }
+    }
+
+    /// Is the pointer drawing back a blade, counting acts that no step has
+    /// reached yet?
+    pub fn aiming(&self) -> bool {
+        self.acts
+            .iter()
+            .fold(self.duel.aiming(), |on, (_, act)| self.aims(on, act))
+    }
+
+    fn aims(&self, on: bool, act: &Act) -> bool {
+        match act {
+            Act::Strike(down) => *down && (on || self.duel.ready()),
+            Act::Guard(true) | Act::Lower => false,
+            _ => on,
+        }
+    }
+
+    /// The lens follows the hand at once, ahead of the next step.
+    fn view(&self, eye: Vec3, t: f32) -> Camera {
+        let mut view = self.control;
+        view.eye = eye;
+        if self.aim != self.control.forward && t < 1. {
+            view.forward = self.aim.lerp(self.control.forward, t).normalize();
+        }
+        let mut aiming = self.duel.aiming();
+        for (_, act) in &self.acts {
+            aiming = self.aims(aiming, act);
+            if let Act::Point { turn: by, .. } = act
+                && !aiming
+            {
+                turn(&mut view, by.x, by.y);
+            }
+        }
+        chase::limit_pitch(&mut view);
+        view
+    }
+
+    fn take(&mut self, act: Act, lead: Lead) {
+        match act {
+            Act::Key(k, down) => {
+                let state = if down {
+                    ElementState::Pressed
+                } else {
+                    ElementState::Released
+                };
+                self.input.key(k, state, false, false);
+            }
+            Act::Point { motion, turn: by } => {
+                if !self.duel.drag(motion) && lead == Lead::Player {
+                    self.input.begin_pointer_turn(self.control, by.x);
+                    turn(&mut self.control, by.x, by.y);
+                    chase::limit_pitch(&mut self.control);
+                }
+            }
+            Act::Strike(down) => self.duel.press(down),
+            Act::Guard(up) => self.duel.cover(up),
+            Act::Lower => self.duel.cancel(),
+            Act::Release => self.input.cancel_motion(),
+        }
+    }
+
+    /// One step, or none (`dt` of zero) to take up the first pose.
+    fn step(
+        &mut self,
+        world: &mut World,
+        lead: Lead,
+        goal: Camera,
+        dt: f32,
+    ) -> (Stage, Option<usize>, bool) {
+        let start = self.steps as f64 + SLACK;
+        while let Some(&(at, act)) = self.acts.front()
+            && at * f64::from(RATE) <= start
+        {
+            self.acts.pop_front();
+            self.take(act, lead);
+        }
+        let World {
+            player,
+            floor,
+            gate,
+            errand,
+        } = world;
+        let mut keys = self.input.camera_keys(dt);
+        if errand.as_ref().is_some_and(|job| job.busy()) {
+            keys.carrying();
+        }
+        keys.axes.z = 0.;
+        self.aim = self.control.forward;
+        let control = &mut self.control;
+        let from = control.eye;
+        let mut landed = false;
+        if let Some(gate) = gate.as_mut().filter(|gate| gate.busy()) {
+            gate.advance(floor, control, dt);
+            player.stop();
+        } else if lead == Lead::Route {
+            *control = goal;
+            player.stop();
+        } else if lead == Lead::Player {
+            turn(control, keys.yaw * dt, keys.tilt * dt);
+            chase::limit_pitch(control);
+            let (eye, support) = player.walk(&keys, floor, *control, dt);
+            landed = support;
+            player.face(control.forward);
+            control.eye = self.duel.constrain(floor, from, eye, dt);
+            if self.duel.down() {
+                player.stop();
+            }
+            if let Some(job) = errand {
+                job.advance(floor, from, control, dt);
+            }
+        }
+        let place = (lead != Lead::Nobody).then_some(control.eye);
+        let motion = player.stride(place, floor, dt);
+        let eye = player.eye();
+        self.duel.step(floor, motion.frame, eye, dt);
+        let stage = Stage {
+            moment: self.duel.moment(),
+            eye,
+            shut: gate.as_ref().map(|gate| gate.shut()),
+            load: errand.as_ref().map(|job| job.load()),
+        };
+        (stage, motion.landing, landed)
+    }
+}

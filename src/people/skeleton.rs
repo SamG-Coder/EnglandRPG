@@ -37,6 +37,20 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
+    /// What a display shows between two successive poses.
+    pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
+        Self {
+            time: self.time + (end.time - self.time) * t,
+            root: self.root + (end.root - self.root) * t,
+            facing: self
+                .facing
+                .zip(end.facing)
+                .map(|(a, b)| if a == b { a } else { a.slerp(b, t) })
+                .or(end.facing),
+            joints: std::array::from_fn(|i| self.joints[i].between(end.joints[i], t)),
+        }
+    }
+
     /// Approximate ground probes at the left and right ankle. Live frames
     /// include their world placement, as for the rendered body.
     pub(crate) fn foot_centres(&self) -> [Vec3; 2] {
@@ -45,6 +59,15 @@ impl Frame {
             let ankle = Vec3::new(0.087 * side(i), 0.006, 0.);
             base.transform_point3(self.joints[limb(i) + FOOT].point(ankle))
         })
+    }
+
+    /// One joint in the world, from the bind pose.
+    pub(crate) fn joint(&self, i: usize) -> Rigid {
+        let base = Rigid {
+            rotation: self.facing.unwrap_or(Quat::IDENTITY),
+            offset: self.root,
+        };
+        base.then(self.joints[i])
     }
 
     pub fn placement(&self, head: bool) -> Mat4 {

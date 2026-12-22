@@ -1,8 +1,8 @@
 //! Raw input, tap retention and frame-rate-independent camera travel.
 //! The display loop consumes one CameraKeys snapshot after a successful acquire.
 use crate::{footing::Footing, scene};
-use glam::Vec3;
-use std::collections::HashSet;
+use glam::{Vec2, Vec3};
+use std::{collections::HashSet, time::Instant};
 use winit::{
     event::{ElementState, MouseButton, MouseScrollDelta},
     keyboard::KeyCode as K,
@@ -142,10 +142,29 @@ fn look_gain(fov: f32) -> f32 {
     (fov / 45.).clamp(0.12, 1.3)
 }
 
+/// One thing the player did. An encounter replays these on its own clock.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Act {
+    Key(K, bool),
+    /// Raw counts with y up, and the turn of the view they stand for when
+    /// no blade is being aimed.
+    Point {
+        motion: Vec2,
+        turn: Vec2,
+    },
+    Strike(bool),
+    Guard(bool),
+    /// The pointer was let go. Lower a raised blade.
+    Lower,
+    /// A menu or another window took the keyboard.
+    Release,
+}
+
 #[derive(Default)]
 pub(super) struct Input {
     pub(super) focused: bool,
     pub(super) captured: bool,
+    journal: Option<Vec<(Instant, Act)>>,
     held: HashSet<K>,
     pending: HashSet<K>,
     run_tap: bool,
@@ -158,6 +177,21 @@ impl Input {
             focused,
             ..Self::default()
         }
+    }
+    /// Keep the moment of every later act until `take_acts`.
+    pub(super) fn keep_journal(&mut self) {
+        self.journal.get_or_insert_default();
+    }
+    pub(super) fn note(&mut self, act: Act) {
+        if let Some(journal) = &mut self.journal {
+            journal.push((Instant::now(), act));
+        }
+    }
+    pub(super) fn take_acts(&mut self) -> Vec<(Instant, Act)> {
+        self.journal
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
     }
     pub(super) fn wants_capture(&self, button: MouseButton, state: ElementState) -> bool {
         self.focused && !self.captured && button == MouseButton::Left && state.is_pressed()
@@ -231,6 +265,7 @@ impl Input {
     pub(super) fn cancel_motion(&mut self) {
         self.held.clear();
         self.clear_pending();
+        self.note(Act::Release);
     }
     pub(super) fn clear_pending(&mut self) {
         self.pending.clear();
@@ -285,8 +320,14 @@ impl Input {
     }
     // The hidden presentation check has no OS focus and injects no tap events.
     pub(super) fn hold_for_review(&mut self, keys: &[K]) {
-        self.held.clear();
-        self.held.extend(keys);
+        let next = keys.iter().copied().collect();
+        let last = std::mem::replace(&mut self.held, next);
+        for &k in keys.iter().filter(|k| !last.contains(k)) {
+            self.note(Act::Key(k, true));
+        }
+        for k in last.into_iter().filter(|k| !keys.contains(k)) {
+            self.note(Act::Key(k, false));
+        }
     }
     pub(super) fn focus(&mut self, focused: bool) {
         self.focused = focused;
@@ -297,7 +338,9 @@ impl Input {
     }
     pub(super) fn key(&mut self, k: K, state: ElementState, synthetic: bool, repeat: bool) -> bool {
         if state == ElementState::Released {
-            self.held.remove(&k);
+            if self.held.remove(&k) {
+                self.note(Act::Key(k, false));
+            }
             return false;
         }
         // On focus gain winit synthesizes a press for every key already
@@ -305,6 +348,7 @@ impl Input {
         if !self.focused || synthetic || repeat || !self.held.insert(k) {
             return false;
         }
+        self.note(Act::Key(k, true));
         if matches!(k, K::KeyP | K::KeyR) {
             self.clear_pending();
         } else if Self::translation(k) {

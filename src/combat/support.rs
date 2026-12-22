@@ -9,6 +9,8 @@ use glam::{Vec2, Vec3};
 
 const G: f32 = 9.80665;
 const MASS: f32 = 74.0;
+/// Metres per second squared that a man asks of his boots.
+const PUSH: f32 = 6.5;
 
 #[derive(Default, Clone, Copy, serde::Serialize)]
 pub(super) struct Gauge {
@@ -157,7 +159,9 @@ impl Balance {
 
     fn step(&mut self, com: Vec3, feet: [Patch; 2], goal: Vec2, friction: f32, dt: f32) {
         let g = &mut self.gauge;
-        let target = (goal - self.velocity) * 17.;
+        // He pushes off no harder than dry ground would let him. Boots slide
+        // where the ground gives him less.
+        let target = ((goal - self.velocity) * 17.).clamp_length_max(PUSH);
         let capacity = feet.map(|f| f.capacity * G);
         let max_load = capacity[0] + capacity[1];
         let load = (G + g.sinking_m * 380. - self.vertical * 34.).clamp(0., max_load);

@@ -16,7 +16,7 @@ pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
 
 pub(crate) use binding::{Region, Weights, weights};
-pub(crate) use locomotion::Locomotion;
+pub(crate) use locomotion::{Locomotion, Motion};
 pub(crate) use skeleton::{Frame, JOINTS};
 pub(crate) use stride::Walk;
 
@@ -64,6 +64,29 @@ impl Rigid {
     pub(crate) fn matrix(self) -> Mat4 {
         Mat4::from_rotation_translation(self.rotation, self.offset)
     }
+
+    /// Follow the screw motion from one placement to the next. Offsets are
+    /// measured from the feet, so blending them apart from the rotation
+    /// would pull a fast hand off its forearm.
+    pub(crate) fn between(self, end: Self, t: f32) -> Self {
+        if self == end || t <= 0. {
+            return self;
+        }
+        if t >= 1. {
+            return end;
+        }
+        let [a, moved_a] = self.dual().map(Quat::from_array);
+        let [b, moved_b] = end.dual().map(Quat::from_array);
+        let sign = if a.dot(b) < 0. { -1. } else { 1. };
+        let turn = a + (b * sign - a) * t;
+        let moved = moved_a + (moved_b * sign - moved_a) * t;
+        let scale = turn.length_recip();
+        let rotation = turn * scale;
+        Self {
+            rotation,
+            offset: (moved * (2. * scale) * rotation.conjugate()).xyz(),
+        }
+    }
 }
 
 fn ramp(a: f32, b: f32, t: f32) -> f32 {
@@ -86,4 +109,4 @@ pub(crate) struct Actor {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

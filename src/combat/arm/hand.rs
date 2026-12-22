@@ -2,7 +2,7 @@
 //! opposite face of the handle before the four fingers can clamp it.
 use super::{Angles, muscle::contractile};
 use crate::people::grip_bends;
-use crate::people::sword::{MAX, MIN};
+use crate::people::sword::{MAX, MIN, STRAIGHT};
 
 #[derive(Clone, serde::Serialize)]
 pub(crate) struct Hand {
@@ -70,8 +70,10 @@ impl Hand {
         let reference = grip_bends(1., [1.; 5]);
         let bends = grip_bends(brace, self.closure);
         let speeds = grip_bends(brace, self.rate);
-        let ratio = q[5] / if q[5] < 0. { MIN[5] } else { MAX[5] };
-        let deviation = 1. - ratio * ratio * if q[5] < 0. { 0.31 } else { 0.22 };
+        // Strongest a little towards the little finger.
+        let aside = q[5] - STRAIGHT - 0.12;
+        let stop = if aside < 0. { MIN[5] } else { MAX[5] } - STRAIGHT - 0.12;
+        let deviation = 1. - (aside / stop).powi(2) * if aside < 0. { 0.31 } else { 0.22 };
         let flex = q[6] + 0.21;
         // Keeping the handle stable requires extensor reserve. Wrist
         // flexion costs some of it even with fully recruited fingers.

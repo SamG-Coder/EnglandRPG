@@ -83,7 +83,7 @@ impl Live {
         if self.rig.has_fires {
             pose.fire = fire;
         }
-        self.duel.as_ref().unwrap().apply(&mut pose);
+        self.bout.as_ref().unwrap().apply(&mut pose);
         let r = &mut self.renderer;
         if cut {
             r.cut();
@@ -101,42 +101,46 @@ impl Live {
         let dir = o.smoke_village.as_ref().unwrap();
         fs::create_dir_all(dir)?;
         let script: Script = serde_json::from_reader(File::open(script)?)?;
-        let [w, h] = self.chain.output();
         if let Some(start) = script.start {
             let [at, toward] = start.map(glam::Vec2::from_array);
             let floor = self.footing.as_ref().context("no ground")?;
             let eye = floor.step(at.extend(self.home.eye.z), Vec3::ZERO);
             ensure!(eye.truncate().distance(at) < 0.01, "the start is not free");
             self.home = chase::control(eye, (toward - at).extend(0.));
-            self.restart_duel()?;
+            self.restart_duel(self.home)?;
         }
         let control = self.home;
         let mut story = Vec::new();
         let mut busy = Vec::new();
         let mut blind = Vec::new();
         for step in 0..=tick(script.seconds) {
-            let floor = self.footing.as_ref().unwrap();
-            let player = self.player.as_mut().context("no player")?;
-            let motion = player.view(control, true, floor, 1. / HZ, w as f32 / h as f32);
-            let duel = self.duel.as_mut().unwrap();
+            let world = bout::World {
+                player: self.player.as_mut().context("no player")?,
+                floor: self.footing.as_mut().unwrap(),
+                gate: None,
+                errand: None,
+            };
+            let bout = self.bout.as_mut().unwrap();
             let start = Instant::now();
-            let frames = duel.advance(floor, motion.frame, control.eye, 1. / HZ);
+            let shown = bout.advance(1. / HZ, control, bout::Lead::Nobody, world);
+            let frames = shown.frames;
             busy.push(start.elapsed().as_secs_f64() * 1000.);
             for pass in script.passes.iter().filter(|p| tick(p.time) == step) {
-                duel.rehearse(pass)?;
+                bout.duel.rehearse(pass)?;
             }
             for shot in &script.shots {
-                let camera = shot.camera(self.duel.as_ref().unwrap(), &frames)?;
+                let duel = &self.bout.as_ref().unwrap().duel;
+                let camera = shot.camera(duel, &frames)?;
                 if shot.times.iter().any(|&t| tick(t) == step) {
                     // Seconds may have passed since the last picture.
-                    self.duel.as_ref().unwrap().await_blood();
+                    self.bout.as_ref().unwrap().duel.await_blood();
                     for i in 0..SETTLE {
                         self.rehearsal_frame(camera, &frames, i == 0)?;
                     }
                     let seconds = step as f32 / HZ;
                     let name = format!("{}-{seconds:05.1}", shot.name);
                     blind.extend(self.save_presented(dir, &name).err());
-                    let stains = self.duel.as_ref().unwrap().stains();
+                    let stains = self.bout.as_ref().unwrap().duel.stains();
                     story.push(json!({"shot":shot.name,"time":seconds,"stains":stains}));
                 }
                 if let Some([start, end, each]) = shot.film
@@ -153,8 +157,8 @@ impl Live {
                 }
             }
         }
-        let report = json!({"fight":self.duel.as_ref().unwrap().report(),"story":story,
-            "advance_ms":stats(&busy)});
+        let fight = self.bout.as_ref().unwrap().duel.report();
+        let report = json!({"fight":fight,"story":story,"advance_ms":stats(&busy)});
         serde_json::to_writer_pretty(File::create_new(dir.join("blood.json"))?, &report)?;
         // One camera inside a sleeve should not cost all the other pictures.
         ensure!(blind.is_empty(), "missing pictures: {blind:?}");

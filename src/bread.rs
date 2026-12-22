@@ -202,13 +202,21 @@ pub fn verify_route(scene: &Scene, floor: &Footing) {
     println!("Delivered and reset the trough over {length:.2} m");
 }
 
+/// Where the trough is.
 #[derive(Clone, Copy, Debug)]
-struct Load {
+pub struct Load {
     base: Vec3,
     along: Vec2,
 }
 
 impl Load {
+    pub fn between(self, end: Self, t: f32) -> Self {
+        Self {
+            base: self.base.lerp(end.base, t),
+            along: self.along.lerp(end.along, t).normalize_or(end.along),
+        }
+    }
+
     fn transform(self, origin: Vec3) -> Mat4 {
         // Both boards face west. The stored trough points straight east.
         let x = self.along.extend(0.);
@@ -285,8 +293,15 @@ impl Errand {
     pub fn busy(&self) -> bool {
         matches!(self.stage, Stage::Handling { .. } | Stage::Carrying)
     }
+    pub fn load(&self) -> Load {
+        self.load
+    }
+    #[cfg(test)]
     pub fn apply(&self, pose: &mut Pose) {
-        let transform = self.load.transform(self.item.origin.into());
+        self.show(pose, self.load);
+    }
+    pub fn show(&self, pose: &mut Pose, load: Load) {
+        let transform = load.transform(self.item.origin.into());
         for id in self.item.members {
             pose.transforms[id] = transform;
         }

@@ -44,7 +44,8 @@ fn fitted_leverage() {
                         Some(arm::Drive {
                             target: &command,
                             arm: &mut a,
-                            strength: 1.,
+                            strength: [1.; 7],
+                            blow: None,
                         }),
                         h,
                         &floor,

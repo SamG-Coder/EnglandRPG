@@ -3,7 +3,7 @@
 use super::{Footing, Renderer, chase, input::CameraKeys};
 use crate::{
     footing::EYE,
-    people::{Frame, Locomotion, Walk},
+    people::{Locomotion, Motion, Walk},
     scene::{Camera, Scene},
 };
 use anyhow::{Context, Result, ensure};
@@ -16,12 +16,6 @@ pub(super) struct Player {
     camera: chase::Chase,
     velocity: Vec3,
     eye: Vec3,
-}
-
-pub(super) struct View {
-    pub camera: Camera,
-    pub frame: Frame,
-    pub landing: Option<usize>,
 }
 
 fn feet(eye: Vec3) -> Vec3 {
@@ -57,24 +51,34 @@ impl Player {
         let eye = floor.step(origin, Vec3::ZERO);
         let facing = scene.camera.forward;
         let control = chase::control(eye, facing);
-        Ok((
-            Self {
-                walk: actor.walk.clone(),
-                gait: Locomotion::new(feet(eye), facing.x.atan2(-facing.y)),
-                camera: chase::Chase::default(),
-                velocity: Vec3::ZERO,
-                eye,
-            },
-            control,
-        ))
+        Ok((Self::standing(actor.walk.clone(), control), control))
+    }
+
+    pub fn standing(walk: Arc<Walk>, control: Camera) -> Self {
+        let f = control.forward;
+        Self {
+            walk,
+            gait: Locomotion::new(feet(control.eye), f.x.atan2(-f.y)),
+            camera: chase::Chase::default(),
+            velocity: Vec3::ZERO,
+            eye: control.eye,
+        }
+    }
+
+    pub fn eye(&self) -> Vec3 {
+        self.eye
     }
 
     pub fn zoom(&mut self, steps: f32) {
         self.camera.zoom(steps);
     }
 
-    pub fn face(&mut self, forward: Vec3, proximity: f32, dt: f32) {
+    /// Fit an opponent into the view beside the man himself.
+    pub fn frame_pair(&mut self, proximity: f32, dt: f32) {
         self.camera.frame_pair(proximity, dt);
+    }
+
+    pub fn face(&mut self, forward: Vec3) {
         self.gait.face(forward.truncate());
     }
 
@@ -104,32 +108,22 @@ impl Player {
         keys.walk_from(floor, control, dt, Some(&mut self.velocity))
     }
 
-    pub fn view(
-        &mut self,
-        control: Camera,
-        grounded: bool,
-        floor: &Footing,
-        dt: f32,
-        aspect: f32,
-    ) -> View {
-        let camera = if grounded {
-            self.eye = control.eye;
-            self.camera
-                .follow(control, dt, aspect, |pivot, end, radius| {
-                    floor.camera_distance(pivot, end, radius)
-                })
-        } else {
-            // A free-flight inspection leaves the man on the ground.
-            self.stop();
-            control
-        };
-        let motion = self
-            .gait
-            .step(&self.walk, feet(self.eye), dt, |p| floor.ground_height(p));
-        View {
-            camera,
-            frame: motion.frame,
-            landing: motion.landing,
+    /// Step both feet towards the place the world admitted. A free-flight
+    /// inspection gives none and leaves the man where he is.
+    pub fn stride(&mut self, eye: Option<Vec3>, floor: &Footing, dt: f32) -> Motion {
+        match eye {
+            Some(eye) => self.eye = eye,
+            None => self.stop(),
         }
+        self.gait
+            .step(&self.walk, feet(self.eye), dt, |p| floor.ground_height(p))
+    }
+
+    /// Follow him with the lens. Only the display depends on this.
+    pub fn follow(&mut self, control: Camera, floor: &Footing, dt: f32, aspect: f32) -> Camera {
+        self.camera
+            .follow(control, dt, aspect, |pivot, end, radius| {
+                floor.camera_distance(pivot, end, radius)
+            })
     }
 }

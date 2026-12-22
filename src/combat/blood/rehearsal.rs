@@ -1,10 +1,12 @@
-//! Cuts on request, for repeatable pictures of blood. A blade passes through
-//! the fitted body at a chosen place, and contact, injury and bleeding then
-//! follow from the same code as in the fight.
+//! Cuts on request, for repeatable pictures of blood. An edge parts the
+//! fitted body at a chosen place, and injury and bleeding then follow from
+//! the same code as in the fight.
 use super::super::{
-    Blade, Duel,
+    Duel,
+    anatomy::{Anatomy, BONE, SKIN},
     response::State,
-    wound::{self, Wound},
+    sword,
+    wound::{Depths, Hit},
 };
 use crate::people::{Frame, Region, weights};
 use anyhow::{Context, Result, ensure};
@@ -21,7 +23,7 @@ pub(crate) struct Pass {
     point: [f32; 3],
     along: [f32; 3],
     inward: [f32; 3],
-    /// Metres per second at that place.
+    /// Metres per second at that place. A faster edge goes deeper.
     #[serde(default = "brisk")]
     speed: f32,
     /// Let the man react to it, and not only bleed.
@@ -34,6 +36,65 @@ pub(crate) struct Pass {
 
 fn brisk() -> f32 {
     8.
+}
+
+/// What an edge parts that is drawn straight through `point`.
+fn part(anatomy: &Anatomy, joint: usize, at: [Vec3; 3], half: f32, depth: f32) -> Option<Hit> {
+    const LANE: f32 = 0.004;
+    const STRIDE: f32 = 0.002;
+    /// Clothing lies this far outside at most.
+    const OUTSIDE: f32 = 0.045;
+    let [point, along, inward] = at;
+    let mut hit = Hit {
+        joint,
+        point: Vec3::ZERO,
+        velocity: Vec3::ZERO,
+        entry: point,
+        along: 0.62,
+        layers: 0,
+        spine: along,
+        inward,
+        length: 0.,
+        depth: 0.,
+        through: Depths::default(),
+        area: Depths::default(),
+        joules: 0.,
+        energy: 0.,
+        age: 0.,
+        again: false,
+    };
+    let lanes = (half / LANE) as i32;
+    for i in -lanes..=lanes {
+        let mut entry = None;
+        let mut through = Depths::default();
+        let mut sunk = 0.;
+        let mut far = -OUTSIDE;
+        while far < 0.03 && sunk < depth {
+            let p = point + along * (i as f32 * LANE) + inward * far;
+            let layers = anatomy.layer(p, joint);
+            if layers & BONE != 0 {
+                break;
+            }
+            if layers & SKIN != 0 {
+                entry.get_or_insert(p);
+            }
+            hit.layers |= layers;
+            through.add(layers, STRIDE);
+            hit.area.add(layers, STRIDE * LANE);
+            sunk += if entry.is_some() { STRIDE } else { 0. };
+            far += STRIDE;
+        }
+        if let Some(entry) = entry {
+            hit.length += LANE;
+            if sunk > hit.depth {
+                (hit.depth, hit.through) = (sunk, through);
+            }
+            if i == 0 {
+                hit.entry = entry;
+            }
+        }
+    }
+    hit.cuts().then_some(hit)
 }
 
 impl Duel {
@@ -52,54 +113,32 @@ impl Duel {
         let frame = man.last.clone().context("the rehearsal has not begun")?;
         let [point, along, inward] = [pass.point, pass.along, pass.inward].map(Vec3::from_array);
         let joint = weights(point, &man.walk, Region::Body, None).dominant();
-        let place = frame.placement(false) * frame.joints[joint].matrix();
+        let place = frame.joint(joint);
         let along = along.normalize();
         let inward = inward.reject_from_normalized(along).normalize();
-        // From well outside to a little below the skin, 0.62 up the blade.
-        let blade = |depth: f32| {
-            let at = point + inward * depth;
-            let base = at - along * (0.62 * 0.695);
-            Blade {
-                base: place.transform_point3(base),
-                tip: place.transform_point3(base + along * 0.695),
-                edge: place.transform_vector3(inward),
-            }
-        };
-        let (from, to) = (blade(-0.045), blade(0.035));
-        let hit = man
-            .anatomy
-            .sweep((&frame, from), (&frame, to), 0.08 / pass.speed, 1.)
-            .filter(|h| h.cuts())
-            .with_context(|| format!("nothing to cut at {point}"))?;
-        if pass.hurt {
-            man.response.hit(hit);
-            man.support.knock(hit.velocity * super::super::sword::MASS);
-        }
-        wound::keep(
-            &mut man.wounds,
-            Wound {
-                joint: hit.joint,
-                entry: hit.entry,
-                along: hit.spine,
-                inward: hit.inward,
-                length: hit.opening(),
-                depth: hit.depth,
-                through: hit.through,
-                time: self.elapsed,
-            },
-        );
+        let energy = (pass.speed / 11.).min(1.2);
+        let at = [point, along, inward];
+        let mut hit = part(
+            &man.anatomy,
+            joint,
+            at,
+            0.02 + 0.045 * energy,
+            0.032 * energy,
+        )
+        .with_context(|| format!("nothing to cut at {point}"))?;
+        hit.point = place.point(hit.entry);
+        hit.velocity = place.rotation * inward * pass.speed;
+        hit.energy = energy;
+        hit.joules = 30. * energy;
         println!(
             "cut      joint {}  {:.0} mm long  {:.0} mm deep  {:?}",
             hit.joint,
-            hit.opening() * 1000.,
+            hit.length * 1000.,
             hit.depth * 1000.,
-            hit.through
+            hit.area
         );
-        let edge = hit
-            .velocity
-            .reject_from_normalized(place.transform_vector3(along));
-        let z = place.transform_vector3(along);
-        let x = edge.normalize();
+        let z = place.rotation * along;
+        let x = place.rotation * inward;
         let grip = hit.point - z * (0.051 + 0.695 * hit.along);
         let sword = Mat4::from_cols(
             x.extend(0.),
@@ -108,6 +147,12 @@ impl Duel {
             grip.extend(1.),
         );
         self.effects.contact(owner, pass.actor, hit, &frame, sword);
+        let man = &mut self.fighters[pass.actor];
+        if pass.hurt {
+            man.response.hit(hit, &man.anatomy);
+            man.response.jolt(hit.velocity, hit.joules);
+            man.support.knock(hit.velocity * sword::MASS);
+        }
         Ok(())
     }
 
@@ -116,13 +161,12 @@ impl Duel {
     pub(crate) fn spot(&self, frames: &[Frame], actor: usize, point: Vec3, bound: bool) -> Vec3 {
         let frame = &frames[actor];
         let man = &self.fighters[actor];
-        let local = if bound {
+        if bound {
             let j = weights(point, &man.walk, Region::Body, None).dominant();
-            frame.joints[j].point(point)
+            frame.joint(j).point(point)
         } else {
-            point
-        };
-        frame.placement(false).transform_point3(local)
+            frame.placement(false).transform_point3(point)
+        }
     }
 
     /// The sword in his hand, as the pictures of this moment show it.

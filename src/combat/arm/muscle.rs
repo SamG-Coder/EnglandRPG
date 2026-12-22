@@ -164,28 +164,28 @@ const LINES: [Muscle; N] = [
         "radial wrist extensors",
         415.,
         81.,
-        path(5, -19., 0.08, 0.84),
+        path(5, -19., -0.19, 0.84),
         path(6, -11., -0.22, 0.95),
     ),
     muscle(
         "ulnar wrist extensor",
         285.,
         68.,
-        path(5, 21., 0.16, 0.86),
+        path(5, 21., -0.11, 0.86),
         path(6, -10., 0.04, 0.98),
     ),
     muscle(
         "radial wrist flexor",
         315.,
         72.,
-        path(5, -12., 0.11, 0.90),
+        path(5, -12., -0.16, 0.90),
         path(6, 15., 0.13, 0.87),
     ),
     muscle(
         "ulnar wrist flexor",
         295.,
         67.,
-        path(5, 17., 0.27, 0.88),
+        path(5, 17., 0.00, 0.88),
         path(6, 17., 0.16, 0.92),
     ),
     muscle("palmar flexors", 155., 73., path(6, 17., 0.16, 0.94), NONE),
@@ -244,6 +244,24 @@ fn scaled_dot(a: Angles, b: Angles) -> f32 {
 }
 
 impl Muscles {
+    /// Mean share of their strength that the muscles have lost for now.
+    pub(super) fn tired(&self) -> f32 {
+        self.fatigue.iter().sum::<f32>() / self.fatigue.len() as f32
+    }
+
+    /// The most that each joint could be turned by, down and up, in N m.
+    pub(super) fn reserve(&self, q: Angles, v: Angles, strength: Angles) -> [[f32; 2]; 7] {
+        let mut most = [[0.; 2]; 7];
+        for (line, tired) in LINES.iter().zip(self.fatigue) {
+            let (lever, peak) = line.evaluate(q, v);
+            let pull = peak * (1. - tired) * strength[line.route[0].joint];
+            for (most, lever) in most.iter_mut().zip(lever) {
+                most[usize::from(lever > 0.)] += lever.abs() * pull;
+            }
+        }
+        most
+    }
+
     pub(super) fn excite(
         &mut self,
         q: Angles,

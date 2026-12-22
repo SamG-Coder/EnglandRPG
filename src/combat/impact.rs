@@ -1,17 +1,38 @@
-//! Resolve the earliest crossing in each continuous interval. An owner
-//! loses all immunity to the falling weapon when the grip opens.
+//! Everything a sword can meet during one step. Both blades advance through
+//! the same short parts, so a guard stops a cut only where it stands in the
+//! way, and a body only by what the edge has to go through.
 use super::{
-    Blade, Duel, Footing, Frame, Sample,
-    anatomy::Hit,
+    Blade, Duel, Fighter, Footing, Frame, Intent,
+    anatomy::Anatomy,
+    arm::{Blow, Drive},
     clash,
-    wound::{self, Wound},
+    cut::{self, Contact},
+    sword::Span,
+    wound::{self, Hit, Wound},
 };
+use glam::{Quat, Vec3};
 use serde_json::json;
 
-#[derive(Clone, Copy)]
-struct Crossing {
-    target: usize,
-    hit: Hit,
+/// The two blades against each other, since they last came clear.
+#[derive(Default)]
+pub(super) struct Bind {
+    apart: f32,
+    impulse: f32,
+    point: Vec3,
+    told: bool,
+}
+
+/// A blow stopped by the other blade takes at least this much momentum.
+const PARRY: f32 = 0.9;
+
+/// Joules that put a man off his own stroke.
+const UNSETTLE: f32 = 4.;
+
+/// What one body has been handed during the step.
+#[derive(Clone, Copy, Default)]
+struct Shove {
+    impulse: Vec3,
+    moment: Vec3,
 }
 
 impl Duel {
@@ -23,167 +44,218 @@ impl Duel {
         self.history.push_back(event);
     }
 
-    fn trace_weapon(
+    /// Move both swords through the step against the scenery, each other and
+    /// both bodies. `frames` hold where the bodies will stand at its end.
+    pub(super) fn contend(
         &mut self,
-        owner: usize,
-        previous: Blade,
         frames: &[Frame; 2],
-        sample: Sample,
-        dt: f32,
-    ) -> Option<Crossing> {
-        let f = &self.fighters[owner];
-        let loose = !f.sword.held();
-        if f.last.is_none()
-            || !f.sword.moving()
-            || !loose && (!f.stroke.attacking() || sample.effort <= 0.)
-        {
-            return None;
-        }
-        let blade = f.sword.blade();
-        let mut first = None;
-        for (i, pose) in frames.iter().enumerate() {
-            if !loose && i == owner {
-                continue;
-            }
-            let target = &self.fighters[i];
-            if target.response.down() {
-                continue;
-            }
-            let Some(last) = &target.last else {
-                continue;
-            };
-            let hit = target.anatomy.sweep(
-                (last, previous),
-                (pose, blade),
-                dt,
-                if loose { 1. } else { sample.effort },
-            );
-            let separation = &mut self.fighters[owner].separated[i];
-            let Some(hit) = hit.filter(|h| h.energy > 0.) else {
-                *separation += dt;
-                continue;
-            };
-            if loose && *separation < 0.10 {
-                *separation = 0.;
-                continue;
-            }
-            if first.is_none_or(|c: Crossing| hit.fraction < c.hit.fraction) {
-                first = Some(Crossing { target: i, hit });
-            }
-        }
-        first
-    }
-
-    pub(super) fn resolve(
-        &mut self,
-        old: [Blade; 2],
-        frames: &[Frame; 2],
-        samples: &[Sample; 2],
+        intents: &[Intent; 2],
         floor: &Footing,
         dt: f32,
     ) {
-        let new = self.fighters.each_ref().map(|f| f.sword.blade());
-        let mut hits = [None; 2];
-        let mut active = [false; 2];
-        for i in 0..2 {
-            let f = &mut self.fighters[i];
-            if f.last.is_none() {
-                continue;
+        let now = self.fighters.each_ref().map(|f| f.sword.blade());
+        let ahead = self.fighters.each_ref().map(|f| f.sword.ahead(dt));
+        let mut near = std::mem::take(&mut self.near);
+        let mut travel = 0f32;
+        for (i, bodies) in near.iter_mut().enumerate() {
+            for (k, near) in bodies.iter_mut().enumerate() {
+                near.clear();
+                let target = &self.fighters[k];
+                let sword = &self.fighters[i].sword;
+                // A held blade cannot turn on the hand that holds it.
+                if let Some(last) = &target.last
+                    && dt > 0.
+                    && sword.moving()
+                    && (i != k || !sword.held())
+                {
+                    let blades = [now[i], ahead[i]];
+                    let far = cut::reach(&target.anatomy, blades, [last, &frames[k]], near);
+                    travel = travel.max(far);
+                }
             }
-            if samples[i].effort > 0. && new[i].blocked(floor) {
-                f.sword.stop_at(
-                    new[i].tip,
-                    (old[i].tip - new[i].tip).normalize_or_zero(),
-                    0.10,
-                );
-                f.stroke.interrupt(samples[i].pose, 0.35);
-                self.cue = ("Obstructed", 0.45);
-                self.record(json!({"kind":"obstruction","by":i,"time":self.elapsed}));
-                continue;
-            }
-            active[i] = samples[i].effort > 0.;
-            hits[i] = self.trace_weapon(i, old[i], frames, samples[i], dt);
         }
-        // A guard only protects what its blade physically intercepts.
-        let defending = samples.each_ref().map(|m| m.covering || m.effort > 0.);
-        if defending.iter().all(|&b| b)
-            && active.iter().any(|&a| a)
-            && let Some(c) = clash::sweep(old, new)
-            && hits.iter().flatten().all(|h| c.fraction <= h.hit.fraction)
-        {
+        let crossing = self.fighters.iter().all(|f| f.sword.moving());
+        if crossing {
+            travel = travel.max(clash::reach(now, ahead));
+        }
+        let parts = cut::parts(travel);
+        let [a, b] = &mut self.fighters;
+        let spans: [Option<Span>; 2] = [
+            open(a, &intents[0], dt, parts),
+            open(b, &intents[1], dt, parts),
+        ];
+        let mut shoves = [Shove::default(); 2];
+        for part in 0..parts {
+            for (i, span) in spans.iter().enumerate() {
+                if let Some(span) = span {
+                    let f = &mut self.fighters[i];
+                    let mut drive = drive(&intents[i], &mut f.muscles);
+                    let met = self.bind.apart < 0.05 || f.touch.iter().any(Contact::engaged);
+                    if let Some(drive) = &mut drive {
+                        drive.blow = f.blow.take();
+                    }
+                    if let Some(drive) = drive.as_mut().filter(|_| met) {
+                        // Nobody forces a blade that will not move.
+                        // A man who stands in his guard holds on longer.
+                        let give = if intents[i].sample.covering {
+                            0.45
+                        } else {
+                            0.93
+                        };
+                        let slack = ((f.sword.strain() - 0.12) / 0.42).clamp(0., 1.);
+                        drive.strength = drive.strength.map(|s| s * (1. - give * slack));
+                    }
+                    f.sword.part(span, drive.as_mut(), [0.; 4], part, floor);
+                }
+            }
             let [a, b] = &mut self.fighters;
-            let impulse = a.sword.meet(&mut b.sword, c.point, c.normal);
-            if impulse > 0.01 {
-                for (i, attack) in active.into_iter().enumerate() {
-                    if attack {
-                        self.fighters[i].stroke.interrupt(samples[i].pose, 0.39);
-                        self.fighters[1 - i].parries += 1;
+            let h = dt / parts as f32;
+            if crossing && let Some(c) = clash::touch(a.sword.blade(), b.sword.blade()) {
+                self.bind.impulse += a.sword.meet(&mut b.sword, c.point, c.normal);
+                self.bind.point = c.point;
+                self.bind.apart = 0.;
+            } else {
+                self.bind.apart += h;
+            }
+            let t = (part + 1) as f32 / parts as f32;
+            for (i, bodies) in near.iter().enumerate() {
+                for (k, near) in bodies.iter().enumerate() {
+                    if near.is_empty() && !self.fighters[i].touch[k].engaged() {
+                        self.fighters[i].touch[k].clear(h);
+                        continue;
+                    }
+                    let (own, other) = pair(&mut self.fighters, i);
+                    let loose = !own.sword.held();
+                    let Fighter {
+                        sword,
+                        touch,
+                        anatomy,
+                        ..
+                    } = own;
+                    let anatomy: &mut Anatomy = if i == k { anatomy } else { &mut other.anatomy };
+                    let Some(body) = sword.body() else { continue };
+                    let given = touch[k].press(body, anatomy, near, t, dt, h, loose);
+                    if let Some((point, impulse, joint)) = given {
+                        self.fighters[k].feel(point, impulse, joint);
+                        shoves[k].impulse += impulse;
+                        shoves[k].moment += point * impulse.length();
                     }
                 }
-                self.record(json!({"kind":"parry","time":self.elapsed,"impulse":impulse,"point":c.point.to_array()}));
-                self.cue = ("Parried", 0.60);
-                return;
             }
         }
-        let times = hits.map(|h| h.map_or(f32::INFINITY, |v| v.hit.fraction));
-        let first = usize::from(times[1] < times[0]);
-        for i in [first, 1 - first] {
-            if let Some(c) = hits[i] {
-                self.strike(i, c, samples, &frames[c.target], dt);
+        for (f, span) in self.fighters.iter_mut().zip(spans) {
+            if let Some(span) = span {
+                f.sword.close(span);
+            }
+        }
+        self.near = near;
+        for (f, shove) in self.fighters.iter_mut().zip(shoves) {
+            f.support.knock(shove.impulse);
+        }
+    }
+
+    /// What this step's contacts mean for the men behind the blades.
+    pub(super) fn settle(
+        &mut self,
+        old: [Blade; 2],
+        frames: &[Frame; 2],
+        intents: &[Intent; 2],
+        floor: &Footing,
+    ) {
+        for (i, intent) in intents.iter().enumerate() {
+            let f = &mut self.fighters[i];
+            let blade = f.sword.blade();
+            if f.last.is_some() && intent.sample.effort > 0. && blade.blocked(old[i], floor) {
+                f.sword.stop_at(
+                    blade.tip,
+                    (old[i].tip - blade.tip).normalize_or_zero(),
+                    0.10,
+                );
+                f.stop(intent.sample.pose, 0.35);
+                self.cue = ("Obstructed", 0.45);
+                self.record(json!({"kind":"obstruction","by":i,"time":self.time()}));
+            }
+        }
+        if self.bind.apart > 0.08 {
+            self.bind = super::impact::Bind {
+                apart: self.bind.apart,
+                ..Default::default()
+            };
+        } else if !self.bind.told && self.bind.impulse > PARRY {
+            self.bind.told = true;
+            let attack = intents.each_ref().map(|m| m.sample.effort > 0.);
+            for i in 0..2 {
+                if attack[i] {
+                    self.fighters[i].stop(intents[i].sample.pose, 0.39);
+                    self.fighters[1 - i].parries += 1;
+                    self.cue = ("Parried", 0.60);
+                }
+            }
+            let Bind { impulse, point, .. } = self.bind;
+            self.record(json!({"kind":"parry","time":self.time(),"impulse":impulse,"point":point.to_array()}));
+        }
+        for i in 0..2 {
+            for (k, frame) in frames.iter().enumerate() {
+                let hits = self.fighters[i].touch[k].finish();
+                self.strike(i, k, &hits, intents, frame);
             }
         }
     }
 
-    fn strike(&mut self, owner: usize, c: Crossing, samples: &[Sample; 2], frame: &Frame, dt: f32) {
-        let Crossing { hit, target } = c;
-        let loose = !self.fighters[owner].sword.held();
-        self.effects.contact(
-            owner,
-            target,
-            hit,
-            frame,
-            self.fighters[owner].sword.transform(),
-        );
-        let time = self.elapsed - (1. - hit.fraction) * dt;
-        let f = &mut self.fighters[target];
-        f.response.hit(hit);
-        if hit.cuts() {
-            wound::keep(
-                &mut f.wounds,
-                Wound {
-                    joint: hit.joint,
-                    entry: hit.entry,
-                    along: hit.spine,
-                    inward: hit.inward,
-                    length: hit.opening(),
-                    depth: hit.depth,
-                    through: hit.through,
-                    time,
-                },
-            );
+    /// One blow, with an entry for every part of the body that it opened.
+    fn strike(
+        &mut self,
+        owner: usize,
+        target: usize,
+        hits: &[Hit],
+        intents: &[Intent; 2],
+        frame: &Frame,
+    ) {
+        let Some(&worst) = hits.iter().find(|h| !h.again).or(hits.first()) else {
+            return;
+        };
+        for &hit in hits {
+            self.open_wound(owner, target, hit, frame);
         }
-        f.support.knock(hit.velocity * super::sword::MASS);
-        f.stroke
-            .interrupt(samples[target].pose, f.response.stagger + 0.10);
-        let a = &mut self.fighters[owner];
-        a.contacts += 1;
-        a.separated[target] = 0.;
-        a.sword.stop_at(
-            hit.point,
-            -hit.velocity.normalize_or_zero(),
-            if hit.hard_stop() { 0.18 } else { 0. },
-        );
-        if !loose {
-            a.stroke.interrupt(
-                samples[owner].pose,
-                if hit.hard_stop() { 0.40 } else { 0.28 },
+        let joules: f32 = hits.iter().map(|h| h.joules).sum();
+        let parts: Vec<_> = hits.iter().map(|h| (h.joint, h.joules)).collect();
+        let time = (self.time() - worst.age).max(0.);
+        if worst.again {
+            self.record(
+                json!({"time":time,"kind":"deeper","by":owner,"target":target,
+                "joint":worst.joint,"joules":joules,"parts":parts,"seconds":worst.age}),
             );
+            return;
+        }
+        let f = &mut self.fighters[target];
+        f.response.jolt(worst.velocity, joules);
+        if !f.response.down() && joules > UNSETTLE {
+            f.stop(intents[target].sample.pose, f.response.stagger + 0.10);
+        }
+        // Bind and world directions differ only by the joint that was cut.
+        let out = -(frame.joint(worst.joint).rotation * worst.inward);
+        let a = &mut self.fighters[owner];
+        let loose = !a.sword.held();
+        a.contacts += 1;
+        // An edge that came out the other side follows through.
+        if !loose
+            && a.touch[target].engaged()
+            && let Some(last) = &a.last
+        {
+            let held = a
+                .walk
+                .guard(last, a.sword.placement(), intents[owner].sample.pose);
+            let turn = last.facing.unwrap_or(Quat::IDENTITY).conjugate();
+            a.stroke
+                .withdraw(held, turn * out * (worst.depth + 0.03), 0.42);
+            a.bid.resume(a.muscles.angle, a.muscles.rate());
         }
         self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
-            "loose":loose,"cut":hit.cuts(),"point":hit.point.to_array(),"velocity":hit.velocity.to_array(),"blade_fraction":hit.along,
-            "energy":hit.energy,"layers":hit.layers,"joint":hit.joint}));
+            "loose":loose,"cut":worst.cuts(),"point":worst.point.to_array(),"velocity":worst.velocity.to_array(),
+            "blade_fraction":worst.along,"energy":(joules / 30.).min(1.2),"joules":joules,"parts":parts,
+            "layers":worst.layers,"joint":worst.joint,"seconds":worst.age}));
         self.cue = (
-            match (owner, target, hit.cuts()) {
+            match (owner, target, worst.cuts()) {
                 (0, 0, _) => "Struck by your own blade",
                 (_, 0, _) => "Struck",
                 (_, _, true) => "Cut",
@@ -192,4 +264,76 @@ impl Duel {
             0.7,
         );
     }
+
+    /// Blood, injury and the record of one opening, new or deeper.
+    fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) {
+        let sword = self.fighters[owner].sword.transform();
+        self.effects.contact(owner, target, hit, frame, sword);
+        let now = self.time();
+        let f = &mut self.fighters[target];
+        let change = f.response.hit(hit, &f.anatomy);
+        let wound = Wound {
+            joint: hit.joint,
+            entry: hit.entry,
+            along: hit.spine,
+            inward: hit.inward,
+            length: hit.length,
+            depth: hit.depth,
+            through: hit.through,
+            area: hit.area,
+            time: (now - hit.age).max(0.),
+        };
+        if hit.again {
+            wound::deepen(&mut f.wounds, wound);
+        } else if hit.cuts() {
+            wound::keep(&mut f.wounds, wound);
+        }
+        if f.response.disarmed() {
+            f.sword.drop();
+        }
+        if let Some((site, off)) = change {
+            let kind = if off { "severed" } else { "broken" };
+            self.record(
+                json!({"kind":kind,"time":now,"target":target,"limb":site.name(),
+                "index":site.index(),"joint":hit.joint,"entry":hit.entry.to_array()}),
+            );
+        }
+    }
+}
+
+impl Fighter {
+    /// Keep what struck his sword arm until the arm next moves.
+    fn feel(&mut self, point: Vec3, impulse: Vec3, joint: usize) {
+        let joints = match joint {
+            6 => 3,
+            7 => 5,
+            8 | 21..=35 => 7,
+            _ => return,
+        };
+        let old = self.blow.map_or(Vec3::ZERO, |b| b.impulse);
+        self.blow = Some(Blow {
+            point,
+            impulse: old + impulse,
+            joints,
+        });
+    }
+}
+
+fn pair(fighters: &mut [Fighter; 2], i: usize) -> (&mut Fighter, &mut Fighter) {
+    let [a, b] = fighters;
+    if i == 0 { (a, b) } else { (b, a) }
+}
+
+fn drive<'a>(intent: &'a Intent, arm: &'a mut super::arm::Arm) -> Option<Drive<'a>> {
+    intent.command.as_ref().map(|target| Drive {
+        target,
+        arm,
+        strength: intent.strength,
+        blow: None,
+    })
+}
+
+fn open(f: &mut Fighter, intent: &Intent, dt: f32, parts: usize) -> Option<Span> {
+    let mut drive = drive(intent, &mut f.muscles);
+    f.sword.open(drive.as_mut(), None, dt, parts)
 }

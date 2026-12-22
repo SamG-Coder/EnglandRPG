@@ -186,9 +186,17 @@ impl Gate {
     pub fn obstacles(&self) -> [Obstacle; 2] {
         std::array::from_fn(|i| self.leaves[i].solid(self.shut[i]))
     }
+    /// How far each leaf has turned.
+    pub fn shut(&self) -> [f32; 2] {
+        self.shut
+    }
+    #[cfg(test)]
     pub fn apply(&self, pose: &mut Pose) {
-        for (i, leaf) in self.leaves.iter().enumerate() {
-            pose.transforms[leaf.index] = leaf.matrix(self.shut[i]);
+        self.show(pose, self.shut);
+    }
+    pub fn show(&self, pose: &mut Pose, shut: [f32; 2]) {
+        for (leaf, shut) in self.leaves.iter().zip(shut) {
+            pose.transforms[leaf.index] = leaf.matrix(shut);
         }
     }
     pub fn busy(&self) -> bool {

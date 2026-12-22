@@ -238,3 +238,49 @@ fn running_does_not_turn_the_toe_box_or_knee_inside_out() {
     assert!(bend.to_degrees() > 95.);
     assert!(push.to_degrees() > 45.);
 }
+
+/// Below a run one boot always carries him, whenever he sets off, turns
+/// back or stops. In a fight that is several times a second.
+#[test]
+fn one_boot_stays_down_through_every_change_of_mind() {
+    let rig = level();
+    let mut worst = (0f32, 0);
+    for trial in 0..48u32 {
+        let mut seed = trial.wrapping_mul(2654435761).wrapping_add(97);
+        let mut chance = move || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) as f32 / 16777216.
+        };
+        let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+        let mut at = Vec3::ZERO;
+        let (mut velocity, mut facing, mut left) = (Vec2::ZERO, Vec2::NEG_Y, 0.);
+        for _ in 0..1200 {
+            if left <= 0. {
+                left = 0.04 + 0.5 * chance();
+                let speed = if chance() < 0.4 { 0. } else { chance() * 1.85 };
+                velocity = Vec2::from_angle(TAU * chance()) * speed;
+                facing = Vec2::from_angle(0.5 * (chance() - 0.5)).rotate(facing);
+            }
+            left -= 1. / 120.;
+            at += (velocity / 120.).extend(0.);
+            gait.face(facing);
+            let frame = gait.step(&rig, at, 1. / 120., |_| 0.).frame;
+            let lowest = rig
+                .stance(&frame)
+                .feet
+                .iter()
+                .flat_map(|s| [s.heel[0], s.heel[1], s.ball, s.toe[0], s.toe[1]])
+                .map(|p| p.z)
+                .fold(f32::MAX, f32::min);
+            if lowest > worst.0 {
+                worst = (lowest, trial);
+            }
+        }
+    }
+    assert!(
+        worst.0 < 0.008,
+        "both boots {:.0} mm up in {}",
+        worst.0 * 1e3,
+        worst.1
+    );
+}

@@ -63,6 +63,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
   --lead-leg N | --rear-leg N | --traction N   leg support and surface grip in percent
+                     Starting values for the player. Options > Fight physics changes both men
   --third-person     control the fitted resident in the live Village
                      --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)

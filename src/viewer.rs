@@ -13,6 +13,7 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 mod blood_review;
+mod bout;
 mod chase;
 mod combat_review;
 mod experiment;
@@ -28,7 +29,7 @@ mod review;
 mod village_review;
 use experiment::Experiment;
 pub(crate) use input::turn;
-use input::{Input, wheel_fov};
+use input::{Act, Input, wheel_fov};
 use pacing::Pacing;
 pub(super) use review::PAUSE_FRAMES;
 pub(super) use village_review::VILLAGE_FRAMES;
@@ -172,7 +173,7 @@ struct Live {
     input: Input,
     footing: Option<Footing>,
     player: Option<player::Player>,
-    duel: Option<Box<crate::combat::Duel>>,
+    bout: Option<Box<bout::Bout>>,
     visits: visits::Visits,
     errand: Option<bread::Errand>,
     gate: Option<gate::Gate>,
@@ -186,6 +187,10 @@ struct Live {
     cue: (&'static str, f32),
     playback: Playback,
     home: scene::Camera,
+    /// Images a second in a replay without a clock on the wall.
+    replay_hz: f32,
+    /// Whose sword hand a replay looks at, and from where.
+    close: Option<(usize, Vec3)>,
 }
 fn look(r: &mut Renderer, dx: f32, dy: f32) {
     let before = r.camera;
@@ -278,15 +283,18 @@ impl Live {
         } else {
             None
         };
-        let duel = if let Some(opponent) = &o.opponent {
-            Some(Box::new(crate::combat::Duel::new(
+        let mut input = Input::new(window.has_focus());
+        let bout = if let Some(opponent) = &o.opponent {
+            let duel = Box::new(crate::combat::Duel::new(
                 scene,
                 [o.resident.as_deref().unwrap(), opponent],
                 footing.as_ref().unwrap(),
                 pose.camera.eye,
                 pose.camera.forward,
                 o.combat,
-            )?))
+            )?);
+            input.keep_journal();
+            Some(Box::new(bout::Bout::new(duel, pose.camera)))
         } else {
             None
         };
@@ -319,7 +327,7 @@ impl Live {
             renderer,
             chain,
             pause,
-            input: Input::new(window.has_focus()),
+            input,
             window,
             grounded: (o.grounded
                 || o.walk
@@ -328,7 +336,7 @@ impl Live {
                 && footing.is_some(),
             visits: visits::Visits::new(scene, footing.as_ref()),
             player,
-            duel,
+            bout,
             errand: bread::Errand::new(scene),
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
@@ -348,6 +356,8 @@ impl Live {
             },
             playback,
             home,
+            replay_hz: 60.,
+            close: None,
             rig: source.into_rig(),
         })
     }
@@ -360,9 +370,23 @@ impl Live {
             chase::limit_pitch(&mut self.renderer.camera);
         }
     }
+    /// `motion` in counts with y up, `look` in radians.
+    fn point(&mut self, motion: glam::Vec2, look: glam::Vec2) {
+        self.input.note(Act::Point { motion, turn: look });
+        // On his feet the player aims through the encounter's own clock.
+        let steered = self
+            .bout
+            .as_ref()
+            .is_some_and(|bout| self.grounded || bout.aiming());
+        if steered {
+            self.playback.follow = false;
+        } else {
+            self.pointer_look(look.x, look.y);
+        }
+    }
     fn mouse_look(&mut self, enable: bool) {
-        if !enable && let Some(duel) = &mut self.duel {
-            duel.cancel();
+        if !enable {
+            self.input.note(Act::Lower);
         }
         self.input.grab_window(&self.window, enable);
         if self.input.captured {
@@ -412,12 +436,9 @@ impl Live {
             }
             if k == K::F8 && !loaded {
                 if let Some(c) = gate.visit(floor, 0) {
-                    self.grounded = true;
                     self.help = false;
                     self.cue.1 = 0.;
-                    self.input.clear_pending();
-                    p.follow = false;
-                    player::cut(r, &mut self.player, c);
+                    self.visit(c);
                 }
                 return;
             }
@@ -440,10 +461,15 @@ impl Live {
             }
         }
         if let Some(camera) = self.visits.at(k) {
-            p.follow = false;
-            self.grounded = true;
-            self.input.clear_pending();
-            player::cut(r, &mut self.player, camera);
+            self.visit(camera);
+            return;
+        }
+        if self.bout.is_some() && k == K::KeyP {
+            self.cue = ("No guided walk during an encounter", 2.4);
+            return;
+        }
+        if self.bout.is_some() && k == K::KeyR {
+            self.visit(self.home);
             return;
         }
         if matches!(k, K::KeyF | K::KeyV | K::KeyT) {
@@ -509,8 +535,9 @@ impl Live {
             }
             K::KeyR => {
                 player::cut(r, &mut self.player, self.home);
-                self.grounded = (o.grounded || o.walk || (r.outdoor && o.camera.is_none()))
-                    && self.footing.is_some();
+                self.grounded =
+                    (o.grounded || o.walk || o.third_person || (r.outdoor && o.camera.is_none()))
+                        && self.footing.is_some();
                 *p = Playback::new(o);
             }
             K::BracketLeft => s.exposure = (s.exposure - 0.5).max(-16.),
@@ -592,7 +619,7 @@ impl Live {
         let dt = if panel.is_some() {
             0.
         } else if o.smoke > 0 {
-            1. / 60.
+            1. / self.replay_hz
         } else {
             self.pacing.elapsed(interval)
         };
@@ -641,7 +668,43 @@ impl Live {
         if !swinging && keys.axes.z != 0. {
             self.grounded = false;
         }
-        if swinging {
+        let aspect = width as f32 / height as f32;
+        let mut landing = None;
+        let mut frames = None;
+        if let (Some(bout), Some(player), Some(floor)) =
+            (&mut self.bout, &mut self.player, &mut self.footing)
+        {
+            bout.listen(&mut self.input, simulation, dt, o.smoke > 0);
+            let lead = if self.playback.follow {
+                bout::Lead::Route
+            } else if self.grounded {
+                bout::Lead::Player
+            } else {
+                control.eye += keys.flight(before_arrows, dt);
+                bout::Lead::Nobody
+            };
+            let world = bout::World {
+                player: &mut *player,
+                floor,
+                gate: self.gate.as_mut(),
+                errand: self.errand.as_mut(),
+            };
+            let view = if lead == bout::Lead::Player {
+                r.camera
+            } else {
+                control
+            };
+            let shown = bout.advance(dt, view, lead, world);
+            if shown.cut {
+                r.cut();
+            }
+            control = shown.control;
+            landing = shown.landing;
+            frames = Some(shown.frames);
+            if self.grounded {
+                player.frame_pair(bout.duel.framing(control.eye, control.forward), dt);
+            }
+        } else if swinging {
             if let (Some(gate), Some(floor)) = (&mut self.gate, &mut self.footing) {
                 gate.advance(floor, &mut control, dt);
             }
@@ -649,19 +712,7 @@ impl Live {
             let old_eye = control.eye;
             let (eye, landed) = match (&self.footing, &mut self.player) {
                 (Some(floor), Some(player)) if self.grounded => {
-                    let (mut eye, landed) = player.walk(&keys, floor, control, dt);
-                    if let Some(duel) = &mut self.duel {
-                        player.face(
-                            control.forward,
-                            duel.framing(control.eye, control.forward),
-                            dt,
-                        );
-                        eye = duel.constrain(floor, control.eye, eye, dt);
-                        if duel.down() {
-                            player.stop();
-                        }
-                    }
-                    (eye, landed)
+                    player.walk(&keys, floor, control, dt)
                 }
                 (Some(floor), _) if self.grounded => keys.walk(floor, control, dt),
                 _ => (old_eye + keys.flight(before_arrows, dt), false),
@@ -674,33 +725,25 @@ impl Live {
                 r.cut();
             }
         }
-        let view = self
-            .player
-            .as_mut()
-            .zip(self.footing.as_ref())
-            .map(|(player, floor)| {
-                if swinging || self.playback.follow {
-                    player.stop();
-                }
-                player.view(
-                    control,
-                    self.grounded,
-                    floor,
-                    dt,
-                    width as f32 / height as f32,
-                )
-            });
-        let camera = view.as_ref().map_or(control, |v| v.camera);
-        let timing = view.as_ref().map_or(crate::sound::Timing::Distance, |v| {
-            crate::sound::Timing::Contact(v.landing)
-        });
-        let frames = view.map(|v| {
-            if let Some(duel) = &mut self.duel {
-                duel.advance(self.footing.as_ref().unwrap(), v.frame, control.eye, dt)
-            } else {
-                vec![v.frame]
+        let mut camera = control;
+        let mut timing = crate::sound::Timing::Distance;
+        if let (Some(player), Some(floor)) = (&mut self.player, &self.footing) {
+            if swinging || self.playback.follow {
+                player.stop();
             }
-        });
+            if self.grounded {
+                camera = player.follow(control, floor, dt, aspect);
+            }
+            if frames.is_none() {
+                let motion = player.stride(self.grounded.then_some(control.eye), floor, dt);
+                landing = motion.landing;
+                frames = Some(vec![motion.frame]);
+            }
+            timing = crate::sound::Timing::Contact(landing);
+        }
+        if let (Some(close), Some(bout)) = (self.close, &self.bout) {
+            camera = bout.close(close).unwrap_or(camera);
+        }
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
@@ -711,14 +754,16 @@ impl Live {
         if self.playback.blackout {
             pose.gain = 0.;
         }
-        if let Some(duel) = &self.duel {
-            duel.apply(&mut pose);
+        if let Some(bout) = &self.bout {
+            bout.apply(&mut pose);
         }
         if let Some(job) = &self.errand {
-            job.apply(&mut pose);
+            let load = self.bout.as_ref().and_then(|b| b.load());
+            job.show(&mut pose, load.unwrap_or(job.load()));
         }
         if let Some(gate) = &self.gate {
-            gate.apply(&mut pose);
+            let shut = self.bout.as_ref().and_then(|b| b.shut());
+            gate.show(&mut pose, shut.unwrap_or(gate.shut()));
         }
         if let Some(audio) = &mut self.audio {
             audio.motion = crate::sound::Travel {
@@ -735,7 +780,7 @@ impl Live {
         r.set_pose(pose);
         if let Some(panel) = panel {
             r.menu(panel)?;
-        } else if r.outdoor || self.duel.is_some() {
+        } else if r.outdoor || self.bout.is_some() {
             use crate::legend::Text;
             let mut hint = self
                 .errand
@@ -751,8 +796,8 @@ impl Live {
                     hint = prompt;
                 }
             }
-            if let Some(duel) = &self.duel {
-                hint = duel.hint();
+            if let Some(bout) = &self.bout {
+                hint = bout.duel.hint();
             }
             let (text, alpha) = if r.settings.debug_view != 0 {
                 (Text::Hidden, 0.)
@@ -904,14 +949,10 @@ impl ApplicationHandler for App {
             && let DeviceEvent::MouseMotion { delta } = event
             && let Some((dx, dy)) = l.input.raw_motion(delta)
         {
-            if let Some(duel) = &mut l.duel
-                && duel.drag(glam::Vec2::new(dx, dy) * 500.)
-            {
-                return;
-            }
             let prefs = l.pause.active;
             let scale = f32::from(prefs.sensitivity) * 0.01;
-            l.pointer_look(dx * scale, dy * if prefs.invert_y { -scale } else { scale });
+            let look = glam::Vec2::new(dx, if prefs.invert_y { -dy } else { dy }) * scale;
+            l.point(glam::Vec2::new(dx, dy) * 500., look);
         }
     }
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -928,8 +969,8 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(focused) => {
                 l.pause.clear_pointer();
                 l.input.window_focus(&l.window, focused);
-                if !focused && let Some(duel) = &mut l.duel {
-                    duel.cancel();
+                if !focused {
+                    l.input.note(Act::Lower);
                 }
                 if !focused && let Some(audio) = &mut l.audio {
                     audio.suspend();
@@ -958,6 +999,13 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
+                if l.pause.open() {
+                    let pressed = event.state.is_pressed() && !is_synthetic;
+                    if pressed && l.menu_key(k, event.repeat, &self.o) {
+                        el.exit();
+                    }
+                    return;
+                }
                 // Keep navigation and renderer controls out of the movement
                 // key map. Inspection shortcuts remain in the standalone lab.
                 if !l.pause.open()
@@ -966,9 +1014,9 @@ impl ApplicationHandler for App {
                     && !event.repeat
                     && event.state.is_pressed()
                     && k == K::KeyR
-                    && l.duel.is_some()
+                    && l.bout.is_some()
                 {
-                    if let Err(e) = l.restart_duel() {
+                    if let Err(e) = l.restart_duel(l.home) {
                         self.err = Some(e);
                         el.exit();
                     }
@@ -1013,12 +1061,10 @@ impl ApplicationHandler for App {
                     if l.input.wants_capture(button, state) {
                         l.mouse_look(true);
                     }
-                    if l.input.captured
-                        && let Some(duel) = &mut l.duel
-                    {
+                    if l.input.captured {
                         match button {
-                            MouseButton::Left => duel.press(state.is_pressed()),
-                            MouseButton::Right => duel.cover(state.is_pressed()),
+                            MouseButton::Left => l.input.note(Act::Strike(state.is_pressed())),
+                            MouseButton::Right => l.input.note(Act::Guard(state.is_pressed())),
                             _ => {}
                         }
                     }

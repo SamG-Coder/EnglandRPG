@@ -1,16 +1,22 @@
-//! A fitted 8 mm contact field. Skin and garments are the only entry
-//! surfaces. Interior layers can influence an existing crossing but can
-//! never cause an injury by themselves or become visible in the renderer.
-use super::{Blade, wound::Depths};
-use crate::people::{Frame, JOINTS, Region, Walk, weights};
+//! A fitted 8 mm contact field of solid tissue in the bind pose. An edge
+//! leaves its cells cut, so a second blow in the same place goes deeper.
+//! Nothing here is drawn.
+mod solid;
+
+use super::{
+    response::{HEAD, region},
+    wound::Depths,
+};
+use crate::people::{JOINTS, Region, Walk, weights};
 use anyhow::{Context, Result, ensure};
-use glam::Vec3;
+use glam::{IVec3, Vec2, Vec3};
 use sha2::{Digest, Sha256};
 use std::{fs::File, io::Read, path::Path};
 
 const STEP: f32 = 0.008;
 const SIZE: [usize; 3] = [128, 80, 256];
 const COUNT: usize = SIZE[0] * SIZE[1] * SIZE[2];
+const LIMIT: IVec3 = IVec3::new(SIZE[0] as i32, SIZE[1] as i32, SIZE[2] as i32);
 const ORIGIN: Vec3 = Vec3::new(-64., -40., -6.);
 pub(super) const SKIN: u8 = 1;
 pub(super) const CLOTH: u8 = 2;
@@ -18,93 +24,40 @@ pub(super) const BONE: u8 = 4;
 pub(super) const MUSCLE: u8 = 8;
 pub(super) const ORGANS: u8 = 16;
 pub(super) const VESSELS: u8 = 32;
+/// Soft tissue between the skin and everything named above.
+pub(super) const FLESH: u8 = 64;
+/// An edge has already passed through this cell.
+pub(super) const CUT: u8 = 128;
 const ALL: u8 = SKIN | CLOTH | BONE | MUSCLE | ORGANS | VESSELS;
 
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Hit {
-    pub joint: usize,
-    pub point: Vec3,
-    /// Bind-space anchor for deformation-stable transfer to the surface.
-    pub rest: Vec3,
-    /// Bind-space point on the skin itself, under any clothing.
-    pub entry: Vec3,
-    pub along: f32,
-    pub velocity: Vec3,
-    pub fraction: f32,
-    pub energy: f32,
-    pub layers: u8,
-    /// Bind-space blade axis and edge travel, both unit length.
-    pub spine: Vec3,
-    pub inward: Vec3,
-    /// Metres below the skin, in total and by tissue.
-    pub depth: f32,
-    pub through: Depths,
-}
-
-impl Hit {
-    pub fn cuts(self) -> bool {
-        self.layers & SKIN != 0 && self.energy > 0.11
-    }
-    pub fn cloth(self) -> bool {
-        self.layers & CLOTH != 0
-    }
-    pub fn hard_stop(self) -> bool {
-        self.layers & BONE != 0
-    }
-
-    /// Metres of skin parted along the blade.
-    pub fn opening(self) -> f32 {
-        2. * (0.022 + 0.054 * self.energy)
-    }
-
-    /// Unitless tuning for the simulation, independent of page density.
-    pub fn shock(self) -> f32 {
-        let deep = self.layers & ORGANS != 0;
-        let resistance = if self.hard_stop() { 0.18 } else { 0. };
-        self.energy * (0.34 + resistance + if deep { 0.65 } else { 0. })
-    }
-    pub fn loss(self) -> f32 {
-        if !self.cuts() {
-            return 0.;
-        }
-        let mut factor = 0.19;
-        if self.layers & MUSCLE != 0 {
-            factor += 0.17;
-        }
-        if self.layers & VESSELS != 0 {
-            factor += 0.43;
-        }
-        if self.layers & ORGANS != 0 {
-            factor += 0.21;
-        }
-        factor * self.energy
-    }
-}
-
+/// The box round every cell that one joint carries.
 #[derive(Clone, Copy)]
-struct Bounds {
-    joint: usize,
+pub(super) struct Bounds {
+    pub joint: usize,
     lo: Vec3,
     hi: Vec3,
+    /// Lowest and highest bone.
+    bone: [f32; 2],
 }
 
 impl Bounds {
-    fn overlap(&self, lo: Vec3, hi: Vec3) -> bool {
+    pub fn overlap(&self, lo: Vec3, hi: Vec3) -> bool {
         self.lo.cmple(hi).all() && self.hi.cmpge(lo).all()
     }
 
-    /// Clip the blade in rest space. A parallel axis outside a slab is
-    /// handled explicitly, including a sample on the face of a voxel.
-    fn interval(&self, start: Vec3, delta: Vec3) -> Option<[f32; 2]> {
+    /// Clip a line in rest space, `pad` metres clear of the box. An axis
+    /// parallel to a face is handled explicitly.
+    pub fn interval(&self, start: Vec3, delta: Vec3, pad: f32) -> Option<[f32; 2]> {
+        let (lo, hi) = (self.lo - pad, self.hi + pad);
         let (mut near, mut far) = (0f32, 1f32);
         for i in 0..3 {
             if delta[i].abs() < 1e-7 {
-                if start[i] < self.lo[i] || start[i] > self.hi[i] {
+                if start[i] < lo[i] || start[i] > hi[i] {
                     return None;
                 }
             } else {
-                let a = (self.lo[i] - start[i]) / delta[i];
-                let b = (self.hi[i] - start[i]) / delta[i];
+                let a = (lo[i] - start[i]) / delta[i];
+                let b = (hi[i] - start[i]) / delta[i];
                 near = near.max(a.min(b));
                 far = far.min(a.max(b));
                 if near > far {
@@ -116,11 +69,27 @@ impl Bounds {
     }
 }
 
+/// The cells that make up one part of the body: those of a few joints, on
+/// one side of the middle or on both when `side` is zero.
+#[derive(Clone, Copy)]
+pub(super) struct Share<'a> {
+    pub joints: &'a [usize],
+    pub side: f32,
+}
+
+impl Share<'_> {
+    fn holds(&self, joint: usize, x: i32) -> bool {
+        (x as f32 + ORIGIN.x + 0.5) * self.side >= 0. && self.joints.contains(&joint)
+    }
+}
+
 pub(super) struct Anatomy {
-    // Low byte = layer mask, high byte = dominant joint. Only cells
-    // covered by an actual mesh are assigned an owner.
+    // Low byte = layer mask, high byte = dominant joint.
     voxels: Box<[u16]>,
     bounds: Vec<Bounds>,
+    opened: Vec<u32>,
+    /// Height of the hip joints.
+    pub hip: f32,
 }
 
 fn centre(i: usize) -> Vec3 {
@@ -170,178 +139,278 @@ impl Anatomy {
         );
         let mut bytes = vec![0; COUNT];
         reader.read_exact(&mut bytes)?;
+        Self::build(bytes, walk)
+    }
+
+    fn build(mut bytes: Vec<u8>, walk: &Walk) -> Result<Self> {
+        ensure!(
+            bytes.iter().fold(0, |all, mask| all | mask) == ALL,
+            "incomplete anatomy layers"
+        );
+        let brain = solid::fill(&mut bytes);
         let mut bounds = std::array::from_fn::<_, JOINTS, _>(|joint| Bounds {
             joint,
             lo: Vec3::INFINITY,
             hi: Vec3::NEG_INFINITY,
+            bone: [f32::MAX, f32::MIN],
         });
         let mut voxels = vec![0; COUNT].into_boxed_slice();
-        let mut seen = 0u8;
-        for (i, mask) in bytes.into_iter().enumerate() {
+        for (i, &(mut mask)) in bytes.iter().enumerate() {
             if mask == 0 {
                 continue;
             }
-            seen |= mask;
             let p = centre(i);
             let j = weights(p, walk, Region::Body, None).dominant();
+            // Glands and the roof of the throat lie outside the skull. A cut
+            // through them bleeds, but only the brain ends a man at once.
+            if mask & ORGANS != 0 && region(j) == HEAD && !brain.contains(&i) {
+                mask = (mask & !ORGANS) | FLESH;
+            }
             let b = &mut bounds[j];
             b.lo = b.lo.min(p - STEP * 0.501);
             b.hi = b.hi.max(p + STEP * 0.501);
+            if mask & BONE != 0 {
+                b.bone = [b.bone[0].min(p.z), b.bone[1].max(p.z)];
+            }
             voxels[i] = mask as u16 | ((j as u16) << 8);
         }
-        ensure!(seen == ALL, "incomplete anatomy layers");
         Ok(Self {
             voxels,
             bounds: bounds.into_iter().filter(|b| b.lo.is_finite()).collect(),
+            opened: Vec::new(),
+            hip: 0.876 + 0.696 * walk.stature,
         })
     }
 
-    fn layer(&self, p: Vec3, joint: usize) -> u8 {
-        let Some(i) = index(p) else { return 0 };
+    /// The cell at a bind-space point, if this joint carries it.
+    #[inline]
+    pub fn cell(&self, p: Vec3, joint: usize) -> Option<(usize, u8)> {
+        let i = index(p)?;
         let v = self.voxels[i];
-        if usize::from(v >> 8) == joint {
-            v as u8
+        (v as u8 != 0 && usize::from(v >> 8) == joint).then_some((i, v as u8))
+    }
+
+    pub fn layer(&self, p: Vec3, joint: usize) -> u8 {
+        self.cell(p, joint).map_or(0, |c| c.1)
+    }
+
+    /// Which way is out of whatever stops an edge in a cell with these
+    /// layers. Bone turns an edge by its own surface, not by the skin above
+    /// it. Nothing is returned where tissue lies on every side.
+    pub fn outward(&self, p: Vec3, layers: u8) -> Option<Vec3> {
+        let solid = if layers & BONE != 0 {
+            BONE
         } else {
-            0
+            !(CLOTH | CUT)
+        };
+        let mut sum = Vec3::ZERO;
+        for i in 0..125 {
+            let d = Vec3::new((i % 5) as f32, (i / 5 % 5) as f32, (i / 25) as f32) - 2.;
+            let there = index(p + d * STEP).map_or(0, |i| self.voxels[i] as u8);
+            if there & CUT == 0 && there & solid != 0 {
+                sum -= d.normalize_or_zero();
+            }
+        }
+        // A flat surface adds up to about thirty, an even surrounding to a
+        // rounding error.
+        (sum.length_squared() > 9.).then(|| sum.normalize())
+    }
+
+    pub fn bounds(&self) -> &[Bounds] {
+        &self.bounds
+    }
+
+    /// An edge has gone through this cell and left nothing to resist it.
+    pub fn part(&mut self, cell: usize) {
+        if self.voxels[cell] & CUT as u16 == 0 {
+            self.voxels[cell] |= CUT as u16;
+            self.opened.push(cell as u32);
         }
     }
 
-    /// Relative sweep between two successive simulation poses. Neither
-    /// the target nor the hilt is assumed to be stationary. Only the
-    /// portion of the blade inside a moving joint box needs fine samples.
-    pub fn sweep(
-        &self,
-        previous: (&Frame, Blade),
-        current: (&Frame, Blade),
-        dt: f32,
-        effort: f32,
-    ) -> Option<Hit> {
-        if dt <= 0. {
-            return None;
+    pub fn heal(&mut self) {
+        for i in self.opened.drain(..) {
+            self.voxels[i as usize] &= !(CUT as u16);
         }
-        let (a, from) = previous;
-        let (b, to) = current;
-        let old_root = a.placement(false);
-        let root = b.placement(false);
-        let mut first: Option<Hit> = None;
-        let mut brushed: Option<Hit> = None;
-        for bound in &self.bounds {
-            let joint = bound.joint;
-            let old = old_root * a.joints[joint].matrix();
-            let new = root * b.joints[joint].matrix();
-            let s = from.local(old.inverse());
-            let e = to.local(new.inverse());
-            let pad = (s.edge.abs().max(e.edge.abs())) * 0.022;
-            let lo = s.base.min(s.tip).min(e.base).min(e.tip) - pad;
-            let hi = s.base.max(s.tip).max(e.base).max(e.tip) + pad;
-            if !bound.overlap(lo, hi) {
-                continue;
+    }
+
+    /// Height of the lowest and the highest bone of these parts in the bind
+    /// pose.
+    pub fn span(&self, joints: &[usize]) -> [f32; 2] {
+        let own = self.bounds.iter().filter(|b| joints.contains(&b.joint));
+        own.fold([f32::MAX, f32::MIN], |[low, high], b| {
+            [low.min(b.bone[0]), high.max(b.bone[1])]
+        })
+    }
+
+    /// The cells round these joints, first and last.
+    fn around(&self, joints: &[&[usize]]) -> [IVec3; 2] {
+        let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        for b in &self.bounds {
+            if joints.iter().any(|j| j.contains(&b.joint)) {
+                (lo, hi) = (lo.min(b.lo), hi.max(b.hi));
             }
-            let distance = s.base.distance(e.base).max(s.tip.distance(e.tip))
-                + 0.022 * s.edge.distance(e.edge);
-            let steps = (distance / (STEP * 0.6)).ceil().clamp(1., 256.) as u32;
-            'sweep: for t in 0..=steps {
-                let fraction = t as f32 / steps as f32;
-                if first.is_some_and(|hit| fraction >= hit.fraction) {
-                    break;
+        }
+        [lo, hi].map(|p| (p / STEP - ORIGIN).floor().as_ivec3())
+    }
+
+    fn at(&self, p: IVec3) -> u16 {
+        if p.cmplt(IVec3::ZERO).any() || p.cmpge(LIMIT).any() {
+            return 0;
+        }
+        self.voxels[((p.z * LIMIT.y + p.y) * LIMIT.x + p.x) as usize]
+    }
+
+    /// Square metres of each tissue across a limb at one height, whole and
+    /// parted. A slanting cut counts by its shadow along the limb, which
+    /// moves by `lean` metres sideways and back for every metre up. Only a
+    /// cut through bone parts bone.
+    pub fn section(&self, z: f32, part: Share, lean: Vec2) -> [Depths; 2] {
+        const SPREAD: i32 = 6;
+        let level = ((z / STEP - ORIGIN.z).floor() as i32).clamp(0, LIMIT.z - 1);
+        let own = |p: IVec3| {
+            let v = self.at(p);
+            if v as u8 != 0 && part.holds(usize::from(v >> 8), p.x) {
+                v as u8
+            } else {
+                0
+            }
+        };
+        let steps: [IVec3; 2 * SPREAD as usize + 1] = std::array::from_fn(|k| {
+            let up = k as i32 - SPREAD;
+            (lean * up as f32).round().as_ivec2().extend(up)
+        });
+        let [first, last] = self.around(&[part.joints]);
+        let (mut whole, mut parted) = (Depths::default(), Depths::default());
+        for y in first.y..=last.y {
+            for x in first.x..=last.x {
+                let p = IVec3::new(x, y, level);
+                let layers = own(p) & !CLOTH;
+                if layers == 0 {
+                    continue;
                 }
-                let start = s.base.lerp(e.base, fraction);
-                let delta = s.tip.lerp(e.tip, fraction) - start;
-                let edge = s.edge.lerp(e.edge, fraction).normalize_or_zero();
-                // Two tapered cutting edges and the central flat. The
-                // shoulders of the blade sit inside the rounded guard.
-                for side in [-1., 1., 0.] {
-                    for ((a, wa), (b, wb)) in [
-                        ((0.014, 0.0218), (0.885, 0.00745)),
-                        ((0.885, 0.00745), (1., 0.00017)),
-                    ] {
-                        let line = start + delta * a + edge * (side * wa);
-                        let span = delta * (b - a) + edge * (side * (wb - wa));
-                        let Some([u, v]) = bound.interval(line, span) else {
-                            continue;
-                        };
-                        let n = ((v - u) * span.length() / (STEP * 0.6)).ceil().max(1.) as u32;
-                        for k in 0..=n {
-                            let f = u + (v - u) * (k as f32 / n as f32);
-                            let along = a + (b - a) * f;
-                            let offset = side * (wa + (wb - wa) * f);
-                            let p = line + span * f;
-                            let layers = self.layer(p, joint);
-                            if layers & (SKIN | CLOTH) == 0 {
-                                continue;
-                            }
-                            let speed = (e.base.lerp(e.tip, along) - s.base.lerp(s.tip, along)
-                                + (e.edge - s.edge) * offset)
-                                / dt;
-                            let edge_speed = speed.dot(edge).abs();
-                            let power = (0.8 * edge_speed + 0.2 * speed.length()) / 11.;
-                            if power < 0.09 {
-                                continue;
-                            }
-                            let mut hit = Hit {
-                                joint,
-                                fraction,
-                                rest: p,
-                                entry: p,
-                                along,
-                                layers,
-                                point: old
-                                    .transform_point3(p)
-                                    .lerp(new.transform_point3(p), fraction),
-                                velocity: new.transform_vector3(speed),
-                                energy: power.clamp(0., 1.18) * effort,
-                                spine: delta.normalize_or(Vec3::Z),
-                                inward: speed.normalize_or_zero(),
-                                depth: 0.,
-                                through: Depths::default(),
-                            };
-                            if layers & SKIN == 0 {
-                                if brushed.is_none_or(|h| fraction < h.fraction) {
-                                    brushed = Some(hit);
-                                }
-                                continue;
-                            }
-                            self.sample_path(&mut hit, p, speed);
-                            first = Some(hit);
-                            break 'sweep;
-                        }
+                whole.add(layers, STEP * STEP);
+                let through = steps.iter().fold(0, |all, &d| {
+                    let there = own(p + d);
+                    if there & CUT != 0 { all | there } else { all }
+                });
+                parted.add(layers & through, STEP * STEP);
+            }
+        }
+        [whole, parted]
+    }
+
+    /// Whether uncut tissue still joins the parts past a cut to the body,
+    /// moving only through the limb between them. Cells of `to` count from
+    /// `top` metres up and belong to the limb below that.
+    pub fn joined(&self, from: &[usize], limb: Share, to: &[usize], top: f32) -> bool {
+        let [lo, hi] = self.around(&[from, limb.joints]);
+        // One cell more all round, so that no neighbour lies outside the box.
+        let (first, last) = (lo - 1, hi + 1);
+        let size = (last - first + 1).max(IVec3::ZERO);
+        let rows = [1, size.x, size.x * size.y];
+        let top = (top / STEP - ORIGIN.z).ceil() as i32;
+        let uncut = |p: IVec3| -> Option<usize> {
+            let v = self.at(p);
+            let near = (p.x as f32 + ORIGIN.x + 0.5) * limb.side >= 0.;
+            (near && v as u8 & CUT == 0 && v as u8 & !CLOTH != 0).then_some(usize::from(v >> 8))
+        };
+        let inside = |p: IVec3| p.cmpge(first).all() && p.cmple(last).all();
+        let place = |p: IVec3| (p - first).dot(IVec3::from_array(rows)) as usize;
+        let mut seen = vec![false; size.element_product() as usize];
+        let mut stack = Vec::new();
+        for z in first.z..=last.z {
+            for y in first.y..=last.y {
+                for x in first.x..=last.x {
+                    let p = IVec3::new(x, y, z);
+                    if uncut(p).is_some_and(|j| from.contains(&j)) {
+                        seen[place(p)] = true;
+                        stack.push(p);
                     }
                 }
             }
         }
-        if let Some(mut hit) = first {
-            if let Some(cloth) = brushed
-                && cloth.fraction <= hit.fraction
-                && cloth.point.distance(hit.point) < 0.095
-            {
-                hit.layers |= CLOTH;
-                if cloth.joint == hit.joint {
-                    hit.point = cloth.point;
-                    hit.rest = cloth.rest;
+        while let Some(p) = stack.pop() {
+            for d in [IVec3::X, IVec3::Y, IVec3::Z] {
+                for n in [p - d, p + d] {
+                    let Some(joint) = uncut(n) else { continue };
+                    if n.z >= top && to.contains(&joint) {
+                        return true;
+                    }
+                    let along = [from, limb.joints, to].iter().any(|j| j.contains(&joint));
+                    if along && inside(n) && !std::mem::replace(&mut seen[place(n)], true) {
+                        stack.push(n);
+                    }
                 }
             }
-            if hit.cloth() {
-                hit.energy *= 0.92;
-            }
-            Some(hit)
-        } else {
-            // A loose sleeve can move clear of the arm. It can rustle,
-            // but there is no tissue response without a skin crossing.
-            brushed.map(|h| Hit { energy: 0., ..h })
         }
+        false
     }
+}
 
-    fn sample_path(&self, hit: &mut Hit, p: Vec3, speed: Vec3) {
-        let depth = (hit.energy * hit.energy * 21.).ceil() as usize;
-        let step = speed.normalize_or_zero() * (STEP * 0.5);
-        for i in 1..=depth {
-            if hit.hard_stop() {
-                break;
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+
+    /// Shells for a level walker, from the same rounded limbs as the fall:
+    /// one garment, skin, muscle, a vessel beside each bone, and organs.
+    pub(crate) fn mannequin(walk: &Walk) -> Anatomy {
+        let h = walk.stature;
+        let spine = [
+            (0.876 + 0.696 * h, 0.146),
+            (1.015 + 0.74 * h, 0.144),
+            (1.274 + 0.86 * h, 0.147),
+            (1.447 + 0.956 * h, 0.06),
+            (1.605 + h, 0.095),
+        ]
+        .map(|(z, r)| (Vec3::Z * z, r));
+        let mut rods: Vec<_> = spine.windows(2).map(|w| (w[0], w[1])).collect();
+        for side in [-1., 1.] {
+            let at = |x: f32, y: f32, z: f32, r: f32| (Vec3::new(x * side, y, z), r);
+            for limb in [
+                [
+                    at(0.204, 0.019, 1.409 + 0.956 * h, 0.061),
+                    at(0.220, 0.016, 1.111 + 0.674 * h, 0.046),
+                    at(0.246, -0.041, 0.854 + 0.478 * h, 0.031),
+                    at(0.235, -0.040, 0.758 + 0.478 * h, 0.033),
+                ],
+                [
+                    at(0.087, 0.004, 0.876 + 0.696 * h, 0.09),
+                    at(0.086, -0.015, 0.482 + 0.414 * h, 0.055),
+                    at(0.087, 0.006, 0.069, 0.043),
+                    at(0.087, -0.140, 0.044, 0.036),
+                ],
+            ] {
+                rods.extend(limb.windows(2).map(|w| (w[0], w[1])));
             }
-            let layers = self.layer(p + step * i as f32, hit.joint);
-            hit.layers |= layers;
-            hit.depth += STEP * 0.5;
-            hit.through.add(layers, STEP * 0.5);
         }
+        let mut bytes = vec![0; COUNT];
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            let p = centre(i);
+            // Distance to the axis and depth below the skin of the nearest rod.
+            let (axis, depth, trunk) = rods
+                .iter()
+                .enumerate()
+                .map(|(k, &((a, ra), (b, rb)))| {
+                    let t = ((p - a).dot(b - a) / a.distance_squared(b)).clamp(0., 1.);
+                    let d = p.distance(a.lerp(b, t));
+                    (d, ra + (rb - ra) * t - d, k < 2)
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            for (inside, layer) in [
+                ((-0.013..-0.004).contains(&depth), CLOTH),
+                ((-0.004..0.006).contains(&depth), SKIN),
+                (depth >= 0.006 && axis > 0.016, MUSCLE),
+                (depth > 0. && (0.016..0.024).contains(&axis), VESSELS),
+                (depth > 0. && axis <= 0.016, BONE),
+                (trunk && depth > 0.045, ORGANS),
+            ] {
+                if inside {
+                    *byte |= layer;
+                }
+            }
+        }
+        Anatomy::build(bytes, walk).unwrap()
     }
 }

@@ -26,7 +26,7 @@ mod worker;
 pub(crate) use atlas::Marks;
 pub(crate) use rehearsal::Pass;
 
-use super::{Footing, Frame, Pose, STOWED, Walk, anatomy::Hit, wound::Depths};
+use super::{Footing, Frame, Pose, STOWED, Walk, wound::Hit};
 use crate::people::{Region, Weights, weights};
 use anyhow::Result;
 use bleed::Cut;
@@ -113,25 +113,15 @@ impl Effects {
             return;
         }
         self.bodies.set(target, frame);
-        // Tissue is only measured along the deepest line. Flesh is parted
-        // over the whole opening and a vessel across its own width.
-        let (length, t) = (hit.opening(), hit.through);
         let cut = Cut {
             actor: target,
             joint: hit.joint,
             entry: hit.entry,
             along: hit.spine,
             inward: hit.inward,
-            length,
+            length: hit.length,
             depth: hit.depth,
-            area: Depths {
-                cloth: length * t.cloth,
-                skin: length * t.skin,
-                muscle: length * t.muscle,
-                vessels: 0.015 * t.vessels,
-                organs: length * t.organs,
-                bone: length * t.bone,
-            },
+            area: hit.area,
         };
         let blow = Blow {
             owner,
@@ -192,9 +182,10 @@ impl Effects {
             pose.transforms[*part] = line
                 .as_ref()
                 .and_then(|line| line.shown.drops[i].map(|drop| (drop, line.shown.clock)))
-                .map_or(STOWED, |(drop, clock)| {
-                    drop.transform(behind - (self.clock - clock) as f32)
-                });
+                .map_or_else(
+                    || STOWED.matrix(),
+                    |(drop, clock)| drop.transform(behind - (self.clock - clock) as f32),
+                );
         }
         pose.marks = line.map(|line| line.marks.clone());
     }

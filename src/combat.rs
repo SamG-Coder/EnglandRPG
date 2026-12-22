@@ -1,9 +1,11 @@
 //! Opt-in two-person encounter in the live Village. Input, collision and
 //! presentation all use the same posed blade and the same fitted actors.
+//! Time only advances in whole steps. Displays blend two of them.
 mod anatomy;
 mod arm;
 mod blood;
 mod clash;
+mod cut;
 mod impact;
 pub(crate) use blood::{Marks, Pass};
 mod opponent;
@@ -14,14 +16,14 @@ mod stroke;
 mod support;
 mod sword;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod wound;
 use sword::Sword;
 
 use crate::{
     footing::Footing,
     motion::{Kind, Pose},
-    people::{Fall, Frame, Walk, WeaponArm},
+    people::{Fall, Frame, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::Scene,
 };
 use anatomy::Anatomy;
@@ -29,15 +31,17 @@ use anyhow::{Result, ensure};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use response::{Response, State};
 use std::{path::Path, sync::Arc};
-use stroke::{Sample, Stroke};
+use stroke::{Reached, Sample, Stroke};
 
 pub(crate) const DROPS: usize = 40;
-const STOWED: Mat4 = Mat4::from_cols(
-    glam::Vec4::X,
-    glam::Vec4::Y,
-    glam::Vec4::Z,
-    glam::Vec4::new(0., 0., -16., 1.),
-);
+/// Steps per second for both men. The blade divides each one further.
+pub(crate) const RATE: u32 = 120;
+pub(crate) const STEP: f32 = 1. / RATE as f32;
+/// Unused weapons and droplets wait far below the ground.
+const STOWED: Rigid = Rigid {
+    rotation: Quat::IDENTITY,
+    offset: Vec3::new(0., 0., -16.),
+};
 
 #[derive(Clone, Copy)]
 struct Blade {
@@ -55,16 +59,24 @@ impl Blade {
         }
     }
 
-    fn local(self, inverse: Mat4) -> Self {
+    /// As seen from a joint placed like this.
+    fn local(self, place: Rigid) -> Self {
+        let turn = place.rotation.conjugate();
         Self {
-            base: inverse.transform_point3(self.base),
-            tip: inverse.transform_point3(self.tip),
-            edge: inverse.transform_vector3(self.edge),
+            base: turn * (self.base - place.offset),
+            tip: turn * (self.tip - place.offset),
+            edge: turn * self.edge,
         }
     }
 
-    fn blocked(self, floor: &Footing) -> bool {
-        floor.camera_distance(self.base, self.tip, 0.009) < self.base.distance(self.tip) - 0.001
+    /// Something solid stops the blade on its way from `old`. A point that
+    /// only brushes the ground skids on, as the sword's own contact has it.
+    fn blocked(self, old: Blade, floor: &Footing) -> bool {
+        let sunk = old.tip.z - self.tip.z;
+        let brushes = self.tip.z < floor.ground_height(self.tip.truncate()) + 0.02
+            && sunk < 0.5 * old.tip.distance(self.tip);
+        let end = self.base.lerp(self.tip, if brushes { 0.86 } else { 1. });
+        floor.camera_distance(self.base, end, 0.009) < self.base.distance(end) - 0.001
     }
 }
 
@@ -73,6 +85,9 @@ struct Fighter {
     anatomy: Anatomy,
     stroke: Stroke,
     arm: WeaponArm,
+    bid: arm::Bid,
+    /// Where the arm was bid to be, as the last step left it.
+    reached: Reached,
     response: Response,
     sword: Sword,
     grip: f32,
@@ -85,20 +100,44 @@ struct Fighter {
     /// Cuts through skin, oldest first. Appearance and bleeding read these.
     wounds: Vec<wound::Wound>,
     contacts: u32,
-    separated: [f32; 2],
+    /// This sword against either body, its owner's included.
+    touch: [cut::Contact; 2],
+    /// What has struck the sword arm since it last moved.
+    blow: Option<arm::Blow>,
     parries: u32,
     swings: u32,
 }
 
+/// What a man would do this step, before anything stands in his way.
+struct Intent {
+    sample: Sample,
+    /// Nothing once he is down.
+    command: Option<ArmCommand>,
+    strength: [f32; 7],
+}
+
 impl Fighter {
+    /// Give up a stroke that something has stopped, from where the arm
+    /// was left.
+    fn stop(&mut self, pose: crate::people::Guard, seconds: f32) {
+        self.stroke.interrupt(pose, seconds);
+        self.bid.resume(self.muscles.angle, self.muscles.rate());
+    }
+
     fn load(walk: Arc<Walk>, path: &Path) -> Result<Self> {
         let anatomy = Anatomy::load(path, &walk)?;
-        Ok(Self {
+        Ok(Self::new(walk, anatomy))
+    }
+
+    fn new(walk: Arc<Walk>, anatomy: Anatomy) -> Self {
+        Self {
             walk,
             anatomy,
             response: Response::default(),
             stroke: Stroke::default(),
             arm: WeaponArm::default(),
+            bid: Default::default(),
+            reached: Reached::default(),
             sword: Sword::default(),
             grip: 1.,
             legs: [1.; 2],
@@ -109,15 +148,18 @@ impl Fighter {
             fall: None,
             wounds: Vec::with_capacity(wound::WOUNDS),
             contacts: 0,
-            separated: [1.; 2],
+            touch: Default::default(),
+            blow: None,
             parries: 0,
             swings: 0,
-        })
+        }
     }
 
     fn reset(&mut self) {
         self.stroke = Stroke::default();
         self.arm = WeaponArm::default();
+        self.bid = Default::default();
+        self.reached = Reached::default();
         self.response = Response::default();
         self.sword = Sword::default();
         self.support = Default::default();
@@ -125,10 +167,26 @@ impl Fighter {
         self.fall = None;
         self.wounds.clear();
         self.muscles = arm::Arm::new(self.grip);
+        self.anatomy.heal();
         self.contacts = 0;
-        self.separated = [1.; 2];
+        self.touch.iter_mut().for_each(cut::Contact::reset);
+        self.blow = None;
         self.parries = 0;
         self.swings = 0;
+    }
+
+    /// What is left of a wish to move while he keeps his front to the other
+    /// man. Sideways and backwards his boots cannot keep up with a walk.
+    fn pace(&self, wish: Vec2) -> Vec2 {
+        const SIDE: f32 = 1.15;
+        const BACK: f32 = 1.35;
+        let Some(facing) = self.last.as_ref().and_then(|f| f.facing) else {
+            return wish;
+        };
+        let ahead = (facing * Vec3::NEG_Y).truncate().normalize_or(Vec2::NEG_Y);
+        let (along, across) = (ahead.dot(wish), ahead.perp_dot(wish));
+        let over = Vec2::new(across / SIDE, along.min(0.) / BACK).length();
+        wish / over.max(1.)
     }
 
     fn travel(&mut self, floor: &Footing, from: Vec3, goal: Vec2, dt: f32) -> Vec3 {
@@ -142,23 +200,34 @@ impl Fighter {
             floor,
             sword: &self.sword,
             grip: 0.79 * self.traction,
-            legs: self.legs.map(|s| s * self.response.capacity()),
+            legs: std::array::from_fn(|i| self.legs[i] * self.response.leg(i)),
         };
         self.support
             .travel(self.walk.stance(frame), surface, from, goal, dt)
     }
 
-    fn advance(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Sample {
+    /// What he can put into a stroke. The weakest part of his arm or hand
+    /// sets the pace.
+    fn able(&self) -> f32 {
+        let hand = self.grip * self.response.grip();
+        self.response.capacity() * hand.min(self.muscles.vigour(self.response.arm()))
+    }
+
+    /// Stand, move and reach as far as this body allows. The sword arm is
+    /// posed where it is heading. Contact decides where it arrives.
+    fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &Footing) -> Intent {
         self.response.advance(dt);
         if !self.response.down() && self.support.failed() {
             self.response.state = State::Fallen;
             self.response.impact = self.support.velocity().extend(-0.07);
         }
-        let mut sample = self.stroke.advance(dt, self.response.capacity());
+        let able = self.able();
+        let mut sample = self.stroke.advance(dt, able, self.reached);
         if sample.started {
             self.swings += 1;
         }
-        if self.response.down() {
+        let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
+        let command = if self.response.down() {
             let fall = self.fall.get_or_insert_with(|| {
                 Fall::new(
                     &self.walk,
@@ -167,46 +236,81 @@ impl Fighter {
                 )
             });
             *frame = fall.advance(dt, &|p| floor.ground_height(p));
-            self.sword.advance(None, dt, floor);
+            None
         } else {
             self.support.apply(&self.walk, frame);
             let mut pose = sample.pose;
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
-            let demand = if self.sword.held() { self.grip } else { 0. };
-            let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
-            self.muscles.hand.advance(demand * strength, dt);
-            let target =
+            let hold = self.grip * strength * self.response.grip();
+            let demand = if self.sword.held() { hold } else { 0. };
+            self.muscles.hand.advance(demand, dt);
+            let mut command =
                 self.walk
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
-            self.sword.advance(
-                Some(arm::Drive {
-                    target: &target,
-                    arm: &mut self.muscles,
-                    strength,
-                }),
-                dt,
-                floor,
-            );
-            self.walk.finish_weapon(frame, &target, self.muscles.angle);
-        }
+            let firm = if self.sword.held() { hold } else { 1. };
+            let left = self.response.arm().map(|s| s * strength);
+            (self.bid).follow(&mut command, &self.muscles, firm, left, dt);
+            let hilt = command.links(command.base, command.angle).hilt;
+            let hilt = Rigid {
+                rotation: Quat::from_mat4(&hilt),
+                offset: hilt.w_axis.truncate(),
+            };
+            self.reached = Reached {
+                pose: self.walk.guard(frame, hilt, pose),
+                left: self.bid.left(),
+            };
+            self.muscles.mount(&command);
+            self.walk
+                .finish_weapon(frame, &command, self.muscles.ahead(dt));
+            Some(command)
+        };
         if !self.sword.held() || self.response.down() {
             sample.effort = 0.;
             sample.covering = false;
         }
-        sample
+        Intent {
+            sample,
+            command,
+            strength: self.response.arm().map(|s| s * strength),
+        }
+    }
+}
+
+/// The visible state after one step.
+#[derive(Clone)]
+pub(crate) struct Moment {
+    pub frames: [Frame; 2],
+    swords: [Rigid; 2],
+}
+
+impl Moment {
+    pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
+        Self {
+            frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
+            swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
+        }
+    }
+
+    /// One man's sword hand, and a place beside it as he faces.
+    pub(crate) fn beside(&self, man: usize, offset: Vec3) -> [Vec3; 2] {
+        let turn = self.frames[man].facing.unwrap_or(Quat::IDENTITY);
+        let hand = self.swords[man].offset;
+        [hand, hand + turn * offset]
     }
 }
 
 pub(crate) struct Duel {
     fighters: [Fighter; 2],
-    settings: Settings,
+    settings: [Settings; 2],
     rival: opponent::Opponent,
+    bind: impact::Bind,
+    /// Joints within reach of each blade, kept to reuse their storage.
+    near: [[Vec<cut::Near>; 2]; 2],
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
-    previous: Option<Frame>,
-    elapsed: f32,
+    steps: u32,
     cue: (&'static str, f32),
     history: std::collections::VecDeque<serde_json::Value>,
 }
@@ -239,18 +343,21 @@ impl Duel {
         );
         let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
         let effects = blood::Effects::prepare(paths, [0, 1].map(|i| scene.actors[i].walk.clone()));
-        let mut player = load(0)?;
-        settings.configure(&mut player);
-        player.muscles.hand.start(player.grip);
+        let mut fighters = [load(0)?, load(1)?];
+        let settings = [settings, Settings::default()];
+        for (s, f) in settings.into_iter().zip(&mut fighters) {
+            s.ready(f);
+        }
         Ok(Self {
-            fighters: [player, load(1)?],
+            fighters,
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
+            bind: Default::default(),
+            near: Default::default(),
             slots,
             drops,
             effects,
-            previous: None,
-            elapsed: 0.,
+            steps: 0,
             cue: ("", 0.),
             history: Default::default(),
         })
@@ -258,18 +365,31 @@ impl Duel {
 
     pub(crate) fn reset(&mut self, eye: Vec3, forward: Vec3, floor: &Footing) -> Result<()> {
         self.rival = opponent::Opponent::new(eye, forward, floor)?;
-        for f in &mut self.fighters {
+        for (s, f) in self.settings.into_iter().zip(&mut self.fighters) {
             f.reset();
+            s.ready(f);
         }
-        let player = &mut self.fighters[0];
-        self.settings.configure(player);
-        player.muscles.hand.start(player.grip);
-        self.previous = None;
-        self.elapsed = 0.;
+        self.steps = 0;
+        self.bind = Default::default();
         self.cue = ("", 0.);
         self.history.clear();
         self.effects.reset();
         Ok(())
+    }
+
+    /// Seconds since both men took their places.
+    fn time(&self) -> f32 {
+        self.steps as f32 * STEP
+    }
+
+    pub(crate) fn aiming(&self) -> bool {
+        self.fighters[0].stroke.aiming()
+    }
+
+    /// A press now would start to draw the sword back.
+    pub(crate) fn ready(&self) -> bool {
+        let player = &self.fighters[0];
+        !player.response.down() && player.sword.held() && player.stroke.ready()
     }
 
     pub(crate) fn press(&mut self, down: bool) {
@@ -322,12 +442,8 @@ impl Duel {
         if delta.length_squared() < 0.565 * 0.565 && !self.fighters[1].response.down() {
             step += (delta.normalize_or(Vec2::X) * (0.565 - delta.length())).extend(0.);
         }
-        self.fighters[0].travel(
-            floor,
-            from,
-            (step.truncate() / dt).clamp_length_max(5.8),
-            dt,
-        )
+        let goal = self.fighters[0].pace(step.truncate() / dt);
+        self.fighters[0].travel(floor, from, goal.clamp_length_max(5.8), dt)
     }
 
     pub(crate) fn hint(&self) -> &'static str {
@@ -348,90 +464,95 @@ impl Duel {
         if self.fighters[0].response.flow > 0.01 {
             return "Bleeding";
         }
-        if self.elapsed < 6. && !self.fighters[0].stroke.aiming() {
+        if self.time() < 6. && !self.aiming() {
             return "Hold left mouse and drag to swing     /     Right mouse to guard";
         }
         ""
     }
 
-    pub(crate) fn apply(&self, pose: &mut Pose) {
-        for (f, slots) in self.fighters.iter().zip(&self.slots) {
+    /// `behind` is how long before the latest step the display looks.
+    pub(crate) fn apply(&self, pose: &mut Pose, moment: &Moment, behind: f32) {
+        for (sword, slots) in moment.swords.iter().zip(&self.slots) {
             for i in slots {
-                pose.transforms[*i] = f.sword.transform();
+                pose.transforms[*i] = sword.matrix();
             }
         }
-        self.effects.apply(pose, &self.drops, 0.);
+        self.effects.apply(pose, &self.drops, behind);
     }
 
-    pub(crate) fn advance(
-        &mut self,
-        floor: &Footing,
-        player: Frame,
-        eye: Vec3,
-        dt: f32,
-    ) -> Vec<Frame> {
-        if dt <= 0. && self.previous.is_some() {
-            return self
+    pub(crate) fn moment(&self) -> Moment {
+        Moment {
+            frames: self
                 .fighters
-                .iter()
-                .map(|f| f.last.clone().unwrap())
-                .collect();
+                .each_ref()
+                .map(|f| f.last.clone().expect("take places before drawing")),
+            swords: self.fighters.each_ref().map(|f| f.sword.placement()),
+        }
+    }
+
+    /// Advance both men by one step, or by nothing to take their places.
+    /// `player` and `eye` already belong to the end of this step.
+    pub(crate) fn step(&mut self, floor: &Footing, player: Frame, eye: Vec3, dt: f32) {
+        debug_assert!(dt == 0. || dt == STEP);
+        if dt > 0. {
+            self.steps += 1;
         }
         self.cue.1 = (self.cue.1 - dt).max(0.);
-        let steps = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
-        let tick = dt / steps as f32;
-        for step in 1..=steps {
-            self.elapsed += tick;
-            let mut live = player.clone();
-            if step != steps
-                && let Some(start) = &self.previous
-            {
-                let t = step as f32 / steps as f32;
-                live.root = start.root.lerp(player.root, t);
-                live.time = start.time + (player.time - start.time) * t;
-                live.facing = start.facing.zip(player.facing).map(|(a, b)| a.slerp(b, t));
-                for (j, last) in live.joints.iter_mut().zip(&start.joints) {
-                    j.rotation = last.rotation.slerp(j.rotation, t);
-                    j.offset = last.offset.lerp(j.offset, t);
-                }
-            }
-            let enemy = self.rival.advance(&mut self.fighters, eye, floor, tick);
-            let mut frames = [live, enemy];
-            let before = self.fighters.each_ref().map(|f| f.sword.blade());
-            let held = self.fighters.each_ref().map(|f| f.sword.held());
-            let samples: [Sample; 2] =
-                std::array::from_fn(|i| self.fighters[i].advance(&mut frames[i], tick, floor));
-            if tick > 0. {
-                for (i, was_held) in held.into_iter().enumerate() {
-                    if was_held && !self.fighters[i].sword.held() {
-                        self.record(
-                            serde_json::json!({"kind":"release","time":self.elapsed,"by":i,
-                        "grip":self.fighters[i].sword.gauge}),
-                        );
-                        self.fighters[i].stroke.cancel_input();
-                    }
-                }
-                self.resolve(before, &frames, &samples, floor, tick);
-                let flow = self.fighters.each_ref().map(|f| {
-                    f.response.flow
-                        * if f.response.down() {
-                            (1. - f.response.lost) * 0.3
-                        } else {
-                            1.
-                        }
-                });
-                let swords = self.fighters.each_ref().map(|f| f.sword.transform());
-                self.effects.advance(&frames, swords, flow, tick, floor);
-            }
-            for (f, frame) in self.fighters.iter_mut().zip(frames) {
-                f.last = Some(frame);
+        let enemy = self.rival.advance(&mut self.fighters, eye, floor, dt);
+        let gap = if self.fighters.iter().any(|f| f.response.down()) {
+            f32::INFINITY
+        } else {
+            (eye - self.rival.eye).truncate().length()
+        };
+        let lines = self.fighters.each_ref().map(|f| f.stroke.line());
+        for (f, line) in self.fighters.iter_mut().zip([lines[1], lines[0]]) {
+            f.stroke.measure(gap, dt);
+            f.stroke.watch(line.filter(|_| gap < 2.2), dt);
+        }
+        let mut frames = [player, enemy];
+        let before = self.fighters.each_ref().map(|f| f.sword.blade());
+        let held = self.fighters.each_ref().map(|f| f.sword.held());
+        let stood = self.fighters.each_ref().map(|f| f.fall.is_none());
+        let intents: [Intent; 2] =
+            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, floor));
+        self.contend(&frames, &intents, floor, dt);
+        for ((f, frame), intent) in self.fighters.iter().zip(&mut frames).zip(&intents) {
+            if let Some(command) = &intent.command {
+                f.walk.finish_weapon(frame, command, f.muscles.angle);
             }
         }
-        self.previous = Some(player);
-        self.fighters
-            .iter()
-            .map(|f| f.last.clone().unwrap())
-            .collect()
+        if dt > 0. {
+            for (i, was_held) in held.into_iter().enumerate() {
+                if was_held && !self.fighters[i].sword.held() {
+                    self.record(
+                        serde_json::json!({"kind":"release","time":self.time(),"by":i,
+                    "grip":self.fighters[i].sword.gauge}),
+                    );
+                    self.fighters[i].stroke.cancel_input();
+                }
+            }
+            for (i, stood) in stood.into_iter().enumerate() {
+                if stood && self.fighters[i].fall.is_some() {
+                    let state = format!("{:?}", self.fighters[i].response.state);
+                    let support = self.fighters[i].support.gauge;
+                    self.record(serde_json::json!({"kind":"down","time":self.time(),"who":i,"state":state,"support":support}));
+                }
+            }
+            self.settle(before, &frames, &intents, floor);
+            let flow = self.fighters.each_ref().map(|f| {
+                f.response.flow
+                    * if f.response.down() {
+                        (1. - f.response.lost) * 0.3
+                    } else {
+                        1.
+                    }
+            });
+            let swords = self.fighters.each_ref().map(|f| f.sword.transform());
+            self.effects.advance(&frames, swords, flow, dt, floor);
+        }
+        for (f, frame) in self.fighters.iter_mut().zip(frames) {
+            f.last = Some(frame);
+        }
     }
 
     /// Lossless pose input for repeatable garment and reach diagnostics.
@@ -456,10 +577,11 @@ impl Duel {
     }
 
     pub(crate) fn report(&self) -> serde_json::Value {
-        serde_json::json!({"settings":self.settings,"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.elapsed,
+        serde_json::json!({"settings":self.settings[0],"opponent_settings":self.settings[1],"effects":self.effects.report(),"muscles":arm::muscle_names(),"events":self.history,"time":self.time(),
         "actors":self.fighters.each_ref().map(|f| serde_json::json!({
             "support":f.support.gauge,"grip":f.sword.gauge,"state": format!("{:?}", f.response.state), "loss":f.response.lost,
             "shock":f.response.shock, "wounds": f.response.wounds, "rate": f.response.flow,
+            "capacity": f.response.capacity(), "limbs": f.response.limbs,
             "parries": f.parries, "swings": f.swings, "contacts": f.contacts,
             "cuts": f.wounds.iter().map(wound::Wound::report).collect::<Vec<_>>()
         }))})

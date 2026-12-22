@@ -7,7 +7,10 @@ mod support;
 mod tests;
 
 use super::{Blade, STOWED, arm::Drive};
-use crate::footing::Footing;
+use crate::{
+    footing::Footing,
+    people::{Rigid, sword::Base},
+};
 use glam::{Mat4, Quat, Vec3};
 
 /// IX.13. Measured overall mass. The centre and principal moments come
@@ -18,7 +21,6 @@ pub(super) const CENTRE: f32 = 0.168052;
 pub(super) const TRANSVERSE: f32 = 0.0288445;
 pub(super) const AXIAL: f32 = 0.00026983;
 const G: f32 = 9.80665;
-const HZ: f32 = 360.;
 
 #[derive(Default, Debug, Clone, Copy, serde::Serialize)]
 pub(super) struct Gauge {
@@ -57,8 +59,8 @@ impl Palm {
     }
 }
 
-struct Body {
-    position: Vec3,
+pub(super) struct Body {
+    pub position: Vec3,
     orientation: Quat,
     velocity: Vec3,
     momentum: Vec3,
@@ -74,6 +76,31 @@ impl Body {
         }
     }
 
+    /// A sword in flight, turning with `spin` as its handle moves at `hand`.
+    #[cfg(test)]
+    pub fn thrown(place: Rigid, hand: Vec3, spin: Vec3) -> Self {
+        let arm = place.rotation * Vec3::Z * CENTRE;
+        let axis = place.rotation * Vec3::Z;
+        let along = axis * axis.dot(spin);
+        Self {
+            position: place.offset + arm,
+            orientation: place.rotation,
+            velocity: hand + spin.cross(arm),
+            momentum: along * AXIAL + (spin - along) * TRANSVERSE,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn joules(&self) -> f32 {
+        let spin = self.inverse_inertia(self.momentum);
+        0.5 * (MASS * self.velocity.length_squared() + self.momentum.dot(spin))
+    }
+
+    #[cfg(test)]
+    pub fn fly(&mut self, dt: f32) {
+        self.integrate(dt);
+    }
+
     fn grip(&self) -> Vec3 {
         self.position - self.orientation * Vec3::Z * CENTRE
     }
@@ -83,16 +110,27 @@ impl Body {
         torque / TRANSVERSE + z * (z.dot(torque) * (1. / AXIAL - 1. / TRANSVERSE))
     }
 
-    fn velocity_at(&self, arm: Vec3) -> Vec3 {
+    pub fn matrix(&self) -> Mat4 {
+        self.placement().matrix()
+    }
+
+    fn placement(&self) -> Rigid {
+        Rigid {
+            rotation: self.orientation,
+            offset: self.grip(),
+        }
+    }
+
+    pub fn velocity_at(&self, arm: Vec3) -> Vec3 {
         self.velocity + self.inverse_inertia(self.momentum).cross(arm)
     }
 
-    fn effective_mass(&self, arm: Vec3, axis: Vec3) -> f32 {
+    pub fn effective_mass(&self, arm: Vec3, axis: Vec3) -> f32 {
         let moment = arm.cross(axis);
         (1. / MASS + moment.dot(self.inverse_inertia(moment))).recip()
     }
 
-    fn impulse(&mut self, arm: Vec3, impulse: Vec3) {
+    pub fn impulse(&mut self, arm: Vec3, impulse: Vec3) {
         self.velocity += impulse / MASS;
         self.momentum += arm.cross(impulse);
     }
@@ -109,6 +147,15 @@ impl Body {
     }
 }
 
+/// One step of a sword, divided into equal parts.
+pub(super) struct Span {
+    start: Option<(Base, [f32; 7])>,
+    target: Option<Palm>,
+    parts: usize,
+    /// Seconds in each part.
+    pub h: f32,
+}
+
 #[derive(Default)]
 pub(super) struct Sword {
     body: Option<Body>,
@@ -118,14 +165,43 @@ pub(super) struct Sword {
 }
 
 impl Sword {
+    pub fn placement(&self) -> Rigid {
+        self.body.as_ref().map_or(STOWED, Body::placement)
+    }
+
+    /// The rigid sword, unless it is stowed or has come to rest.
+    pub fn body(&mut self) -> Option<&mut Body> {
+        self.body.as_mut().filter(|_| !self.gauge.resting)
+    }
+
+    /// Where the blade would be after `dt` at its present velocity.
+    pub fn ahead(&self, dt: f32) -> Blade {
+        let blade = self.blade();
+        let Some(body) = &self.body else { return blade };
+        let next = |p: Vec3| p + body.velocity_at(p - body.position) * dt;
+        Blade {
+            base: next(blade.base),
+            tip: next(blade.tip),
+            ..blade
+        }
+    }
+
     pub fn transform(&self) -> Mat4 {
-        self.body.as_ref().map_or(STOWED, |b| {
-            Mat4::from_rotation_translation(b.orientation, b.grip())
-        })
+        self.placement().matrix()
     }
 
     pub fn held(&self) -> bool {
         !self.gauge.released
+    }
+
+    /// How far the handle has shifted in the hand, from nothing to lost.
+    pub fn strain(&self) -> f32 {
+        (self.gauge.slip_mm / 26.).max(self.gauge.angle_deg / 46.4)
+    }
+
+    pub fn drop(&mut self) {
+        self.gauge.released = true;
+        self.gauge.pads = 0;
     }
 
     pub fn moving(&self) -> bool {
@@ -134,6 +210,7 @@ impl Sword {
 
     /// Opposite impulses on the same line of action preserve total
     /// linear and angular momentum across a blade-to-blade collision.
+    /// Edges drag a little on each other while they stay pressed.
     pub fn meet(&mut self, other: &mut Self, point: Vec3, normal: Vec3) -> f32 {
         let (Some(a), Some(b)) = (&mut self.body, &mut other.body) else {
             return 0.;
@@ -145,6 +222,13 @@ impl Sword {
         let impulse = 1.23 * closing.max(0.) / inverse;
         a.impulse(u, normal * impulse);
         b.impulse(v, -normal * impulse);
+        let slide = (b.velocity_at(v) - a.velocity_at(u)).reject_from_normalized(normal);
+        if let Some(along) = slide.try_normalize() {
+            let inverse = a.effective_mass(u, along).recip() + b.effective_mass(v, along).recip();
+            let drag = (slide.length() / inverse).min(0.17 * impulse);
+            a.impulse(u, along * drag);
+            b.impulse(v, -along * drag);
+        }
         impulse
     }
 
@@ -159,41 +243,52 @@ impl Sword {
         }
     }
 
-    pub fn advance(&mut self, drive: Option<Drive<'_>>, dt: f32, floor: &Footing) {
-        self.simulate(drive, None, [0.; 4], dt, floor);
+    #[cfg(test)]
+    pub fn advance(&mut self, mut drive: Option<Drive<'_>>, dt: f32, floor: &Footing) {
+        if let Some(span) = self.open(drive.as_mut(), None, dt, 3) {
+            for i in 0..span.parts {
+                self.part(&span, drive.as_mut(), [0.; 4], i, floor);
+            }
+            self.close(span);
+        }
     }
 
     #[cfg(test)]
     fn fixed(&mut self, hand: Option<Mat4>, forces: [f32; 4], dt: f32, floor: &Footing) {
-        self.simulate(None, hand, forces, dt, floor);
+        if let Some(span) = self.open(None, hand, dt, 3) {
+            for i in 0..span.parts {
+                self.part(&span, None, forces, i, floor);
+            }
+            self.close(span);
+        }
     }
 
-    fn simulate(
+    /// Begin a step of `dt` seconds in this many parts. Nothing is returned
+    /// while the sword has no place to be or nothing to do.
+    pub fn open(
         &mut self,
-        mut drive: Option<Drive<'_>>,
+        drive: Option<&mut Drive<'_>>,
         hand: Option<Mat4>,
-        fixed: [f32; 4],
         dt: f32,
-        floor: &Footing,
-    ) {
-        let start = drive
-            .as_mut()
-            .map(|d| (d.arm.mount(d.target), d.arm.goal()));
-        let target = drive
-            .as_ref()
-            .map(|d| Palm::from(d.target.links(start.unwrap().0, d.arm.angle).hilt))
-            .or_else(|| hand.map(Palm::from));
+        parts: usize,
+    ) -> Option<Span> {
+        let driven = drive.is_some();
+        let (start, target) = match drive {
+            Some(d) => {
+                let base = d.arm.mount(d.target);
+                let palm = Palm::from(d.target.links(base, d.arm.angle).hilt);
+                (Some((base, d.arm.goal())), Some(palm))
+            }
+            None => (None, hand.map(Palm::from)),
+        };
         if self.body.is_none()
             && let Some(palm) = target
         {
             self.body = Some(Body::new(palm));
             self.last = target;
         }
-        let Some(body) = self.body.as_mut() else {
-            return;
-        };
-        if dt <= 0. || (self.gauge.resting && drive.is_none()) {
-            return;
+        if self.body.is_none() || dt <= 0. || self.gauge.resting && !driven {
+            return None;
         }
         if target.is_none() {
             self.gauge.released = true;
@@ -202,108 +297,134 @@ impl Sword {
         self.gauge.support_n = 0.;
         self.gauge.moment_nm = 0.;
         self.gauge.load = 0.;
-        let steps = (dt * HZ - 0.0001).ceil().clamp(1., 64.) as usize;
-        let h = dt / steps as f32;
-        for i in 0..steps {
-            let t = (i + 1) as f32 / steps as f32;
-            if !self.gauge.resting {
-                body.velocity.z -= G * h;
+        Some(Span {
+            start,
+            target,
+            parts,
+            h: dt / parts as f32,
+        })
+    }
+
+    pub fn part(
+        &mut self,
+        span: &Span,
+        mut drive: Option<&mut Drive<'_>>,
+        fixed: [f32; 4],
+        i: usize,
+        floor: &Footing,
+    ) {
+        let h = span.h;
+        let t = (i + 1) as f32 / span.parts as f32;
+        let Some(body) = self.body.as_mut() else {
+            return;
+        };
+        if !self.gauge.resting {
+            body.velocity.z -= G * h;
+        }
+        let old = body.grip();
+        let mut mounted = None;
+        let mut reference = None;
+        let mut pads = fixed;
+        let pair = if let (Some(d), Some((base, angles))) = (drive.as_mut(), span.start) {
+            let next = base.interpolate(d.target.base, t);
+            let requested =
+                std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
+            let arm = d.arm.begin(
+                d.target,
+                next,
+                requested,
+                d.strength,
+                !self.gauge.released,
+                h,
+            );
+            let a = Palm::from(arm.links.hilt);
+            // The wrist moves the pads through the joints below. The fingers
+            // shift the handle in the palm themselves.
+            let lay = arm.lay(h);
+            let b = Palm::from(d.target.hold(next, d.arm.angle, lay).hilt);
+            pads = d.arm.hand.pad_n;
+            mounted = Some((arm, next));
+            Some((a, b))
+        } else {
+            self.last
+                .zip(span.target)
+                .map(|(a, b)| (a.at(b, i as f32 / span.parts as f32), a.at(b, t)))
+        };
+        let count = pads.iter().filter(|p| **p > 0.01).count();
+        let mut reaction = (Vec3::ZERO, Vec3::ZERO);
+        if count == 0 {
+            self.gauge.released = true;
+        }
+        if !self.gauge.released
+            && let Some((a, b)) = pair
+        {
+            self.gauge.pads = count as u8;
+            reference = Some(b);
+            reaction = grip::constrain(
+                body,
+                a,
+                b,
+                pads,
+                h,
+                &mut self.gauge,
+                mounted.as_mut().map(|m| &mut m.0),
+            );
+        }
+        if let (Some(d), Some((mut arm, next))) = (drive.as_mut(), mounted) {
+            if let Some(blow) = d.blow.take() {
+                arm.strike(blow);
             }
-            let old = body.grip();
-            let mut mounted = None;
-            let mut reference = None;
-            let mut pads = fixed;
-            let pair = if let (Some(d), Some((base, angles))) = (drive.as_mut(), start) {
-                let next = base.interpolate(d.target.base, t);
-                let requested =
-                    std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
-                let arm = d.arm.begin(
-                    d.target,
-                    next,
-                    requested,
-                    d.strength,
-                    !self.gauge.released,
-                    h,
-                );
-                let a = Palm::from(arm.links.hilt);
-                let b = Palm::from(d.target.links(next, d.arm.angle).hilt);
-                pads = d.arm.hand.pad_n;
-                mounted = Some((arm, next));
-                Some((a, b))
+            let weight = if self.gauge.released {
+                Vec3::ZERO
             } else {
-                self.last
-                    .zip(target)
-                    .map(|(a, b)| (a.at(b, i as f32 / steps as f32), a.at(b, t)))
+                (body.position - arm.links.pivot[5]).cross(Vec3::NEG_Z * (G * MASS))
             };
-            let count = pads.iter().filter(|p| **p > 0.01).count();
-            let mut reaction = (Vec3::ZERO, Vec3::ZERO);
-            if count == 0 {
-                self.gauge.released = true;
-            }
-            if !self.gauge.released
-                && let Some((a, b)) = pair
-            {
-                self.gauge.pads = count as u8;
-                reference = Some(b);
-                reaction = grip::constrain(
-                    body,
-                    a,
-                    b,
-                    pads,
-                    h,
-                    &mut self.gauge,
-                    mounted.as_mut().map(|m| &mut m.0),
-                );
-            }
-            if let (Some(d), Some((arm, next))) = (drive.as_mut(), mounted) {
-                let weight = if self.gauge.released {
-                    Vec3::ZERO
-                } else {
-                    (body.position - arm.links.pivot[5]).cross(Vec3::NEG_Z * (G * MASS))
-                };
-                d.arm.finish(arm, reaction.0, reaction.1, weight, h);
-                if !self.gauge.released {
-                    reference = Some(Palm::from(d.target.links(next, d.arm.angle).hilt));
-                }
-            }
-            if self.gauge.resting {
-                continue;
-            }
-            body.integrate(h);
-            let support = support::contact(body, floor, old, h);
-            if !self.gauge.released
-                && let Some(ref_pose) = reference
-            {
-                let offset = ref_pose.orientation.conjugate() * (body.grip() - ref_pose.centre);
-                let tilt = ref_pose.orientation.angle_between(body.orientation);
-                self.gauge.slip_mm = offset.length() * 1000.;
-                self.gauge.angle_deg = tilt.to_degrees();
-                // A handle translated beyond the palm, or rolled out of the
-                // finger arc, cannot be caught again without a new grasp.
-                if offset.truncate().length() > 0.026 || offset.z.abs() > 0.063 || tilt > 0.81 {
-                    self.gauge.released = true;
-                    self.gauge.pads = 0;
-                }
-            }
-            if self.gauge.released
-                && support
-                && body.velocity.length() < 0.08
-                && body.inverse_inertia(body.momentum).length() < 0.85
-            {
-                self.quiet += h;
-                if self.quiet >= 0.20 {
-                    body.momentum = Vec3::ZERO;
-                    body.velocity = Vec3::ZERO;
-                    self.gauge.resting = true;
-                    continue;
-                }
-            } else {
-                self.quiet = 0.;
+            d.arm.finish(arm, reaction.0, reaction.1, weight, h);
+            if !self.gauge.released {
+                reference = Some(Palm::from(d.target.links(next, d.arm.angle).hilt));
             }
         }
-        self.last = target;
-        let tip = body.orientation * Vec3::Z * (0.746 - CENTRE);
-        self.gauge.speed = body.velocity_at(tip).length();
+        if self.gauge.resting {
+            return;
+        }
+        body.integrate(h);
+        let support = support::contact(body, floor, old, h);
+        if !self.gauge.released
+            && let Some(ref_pose) = reference
+        {
+            let offset = ref_pose.orientation.conjugate() * (body.grip() - ref_pose.centre);
+            let tilt = ref_pose.orientation.angle_between(body.orientation);
+            self.gauge.slip_mm = offset.length() * 1000.;
+            self.gauge.angle_deg = tilt.to_degrees();
+            // A handle translated beyond the palm, or rolled out of the
+            // finger arc, cannot be caught again without a new grasp.
+            if offset.truncate().length() > 0.026 || offset.z.abs() > 0.063 || tilt > 0.81 {
+                self.gauge.released = true;
+                self.gauge.pads = 0;
+            }
+        }
+        if self.gauge.released
+            && support
+            && body.velocity.length() < 0.08
+            && body.inverse_inertia(body.momentum).length() < 0.85
+        {
+            self.quiet += h;
+            if self.quiet >= 0.20 {
+                body.momentum = Vec3::ZERO;
+                body.velocity = Vec3::ZERO;
+                self.gauge.resting = true;
+            }
+        } else {
+            self.quiet = 0.;
+        }
+    }
+
+    pub fn close(&mut self, span: Span) {
+        self.last = span.target;
+        if let Some(body) = &self.body {
+            let tip = body.orientation * Vec3::Z * (0.746 - CENTRE);
+            self.gauge.speed = body.velocity_at(tip).length();
+        }
     }
 
     pub fn blade(&self) -> Blade {
