@@ -35,9 +35,6 @@ const FINGER: u64 = 31;
 const SPLAY: u64 = 32;
 const STANCE: u64 = 33; // to 35
 
-/// Metres a fingertip may come nearer to the hips than in the fitting.
-const TIPS: f32 = 0.020;
-
 /// A man's quirks, drawn from his height. Two men never move alike and one
 /// man always moves like himself, also in other clothes.
 #[derive(Clone, Copy, Debug)]
@@ -238,6 +235,8 @@ pub(super) struct Drive {
     pub beat: f32,
     pub amount: f32,
     pub run: f32,
+    /// How far the arms are drawn up for a run.
+    pub drawn: f32,
     pub swing: f32,
     pub shift: f32,
     pub steering: f32,
@@ -297,7 +296,8 @@ impl Walk {
         hips
     }
 
-    /// The hand as the arm would place it, seen from the hips.
+    /// How far any point of the hand would lie from the middle of the skirts.
+    /// They hang plumb below the hips however those tilt.
     fn held(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm) -> impl Fn(Vec3) -> f32 {
         let h = self.stature;
         let elbow = Vec3::new(0.220 * side(i), 0.016, 1.111 + 0.674 * h);
@@ -305,16 +305,12 @@ impl Walk {
         let collar = j[CHEST].child(Vec3::Z * (1.362 + 0.92 * h), arm.collar);
         let upper = collar.child(self.shoulder(i), arm.upper);
         let hand = upper.child(elbow, arm.elbow).child(wrist, arm.wrist);
-        let hips = j[PELVIS];
-        // The skirts of both fittings hang nearly round.
-        move |p| {
-            let p = hips.rotation.conjugate() * (hand.point(p) - hips.offset);
-            p.truncate().length()
-        }
+        let middle = j[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
+        move |p| (hand.point(p) - middle).truncate().length()
     }
 
-    /// Room the hand lacks beside the skirts. He was dressed with just
-    /// enough of it and with his fingers hardly bent.
+    /// Room the hand lacks beside the skirts. They are nearly round and he
+    /// was dressed with just enough of it, least at the little finger.
     pub(super) fn crowded(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm) -> f32 {
         let dressed = Arm {
             collar: Quat::IDENTITY,
@@ -323,16 +319,16 @@ impl Walk {
             wrist: Quat::IDENTITY,
             curl: [0.; 5],
         };
-        let then = self.held(&[Rigid::ID; JOINTS], i, &dressed);
-        let now = self.held(j, i, arm);
         let h = self.stature;
-        let palm = Vec3::new(0.232 * side(i), -0.037, 0.743 + 0.478 * h);
-        let tips = [0, 1, 2].map(|d| {
-            let tip = |curl| digits::tip(i, h, d, curl);
-            then(tip(0.)) - now(tip(arm.curl[d])) - TIPS
-        });
-        tips.into_iter()
-            .fold(then(palm) - now(palm) - 0.015, f32::max)
+        let tip = |d, curl| digits::tip(i, h, d, curl);
+        let room = self.held(&[Rigid::ID; JOINTS], i, &dressed)(tip(0, 0.));
+        let now = self.held(j, i, arm);
+        // The palm is thicker than a finger.
+        let palm = now(Vec3::new(0.232 * side(i), -0.037, 0.743 + 0.478 * h)) - 0.009;
+        let nearest = (0..3)
+            .map(|d| now(tip(d, arm.curl[d])))
+            .fold(palm, f32::min);
+        room - nearest
     }
 
     /// Lift and open the ribs, and let the belly out in front. This also
@@ -404,7 +400,7 @@ impl Walk {
             let vigour = (1. + 0.09 * own(SWING)) * (1. + 0.10 * n.wander(STRIDE, t * 0.55));
             let cycle = -s * lag(0.12) * vigour;
             let trail = -s * lag(0.495) * vigour;
-            let active = d.run * d.amount;
+            let active = d.drawn;
             let still = 1. - d.amount.clamp(0., 1.);
             let collar = yaw(-0.036 * twist * lag(0.30))
                 * roll(-s * (0.0075 * air + 0.012 * heave - 0.011 * (1. + own(CARRY + 4)) * easy));
@@ -446,10 +442,9 @@ impl Walk {
                     * yaw(s * (0.034 * d.amount + 0.047 * active)),
                 curl: n.curl(i, t, 0.76 + 0.18 * (trail + 0.82 * active)),
             };
-            // The fitting left just enough room for the hand beside the
-            // skirts. The forearm angles out as the hip comes towards it,
-            // and the shoulder makes up the rest.
-            let crowded = self.crowded(j, i, &arm);
+            // The forearm angles out as the hip comes towards the hand, and
+            // the shoulder makes up the rest. Skirts swing out as he moves.
+            let crowded = self.crowded(j, i, &arm) + 0.013 * (1. - easy);
             let out = 0.5 * (crowded + crowded.hypot(0.014));
             arm.elbow = fore(1.76 * out);
             arm.upper = upper(clearance + 0.53 * out);

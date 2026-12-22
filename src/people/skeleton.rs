@@ -264,6 +264,7 @@ impl Walk {
             beat: phase,
             amount,
             run: 0.,
+            drawn: 0.,
             swing: -phase.cos() * amount,
             shift: phase.sin() * amount,
             steering: 0.,

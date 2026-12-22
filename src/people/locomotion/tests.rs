@@ -1,4 +1,5 @@
 use super::*;
+use crate::people::digits;
 
 fn level() -> Walk {
     let mut walk = super::super::tests::level(0.0146);
@@ -310,6 +311,63 @@ fn a_minute_of_standing_lives_over_fixed_soles() {
             })
             .fold(0., f32::max);
         assert!(apart > 0.006, "loops after {} s", lag as f32 * dt);
+    }
+}
+
+/// The nearest that a knuckle or fingertip lies to the upright line below the
+/// hips. The skirts hang round that line.
+fn beside(rig: &Walk, f: &Frame, i: usize) -> f32 {
+    let h = rig.stature;
+    let middle = f.joints[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
+    let bind = rig.arm_bind(i);
+    let mut least = f32::MAX;
+    for (d, knuckles) in digits::PIVOTS.iter().enumerate().take(4) {
+        let ends = knuckles.map(|p| {
+            Vec3::from_array(p) * Vec3::new(side(i), 1., 1.) * 0.001 + Vec3::Z * (0.478 * h)
+        });
+        let ends = ends.into_iter().chain([digits::tip(i, h, d, 0.)]);
+        for (k, p) in ends.enumerate() {
+            let dressed = bind.rotation.conjugate() * (p - bind.offset);
+            let p = f.joints[finger(i, d) + k.min(2)].point(dressed) - middle;
+            least = least.min(p.truncate().length());
+        }
+    }
+    least
+}
+
+#[test]
+fn both_hands_stay_clear_of_the_skirts() {
+    // Each man with the spread that his own clothes need.
+    for (height, spread) in [(0.0146, 0.055), (-0.0354, 0.098)] {
+        let mut rig = super::super::tests::level(height);
+        rig.spread = spread;
+        let mut dressed = rig.sample(0.);
+        dressed.joints = [Rigid::ID; JOINTS];
+        let room = [0, 1].map(|i| beside(&rig, &dressed, i));
+        let check = |f: &Frame, doing: &str| {
+            for (i, room) in room.iter().enumerate() {
+                let short = 1000. * (room - beside(&rig, f, i));
+                assert!(short < 4., "{doing}, hand {i} is {short} mm too near");
+            }
+        };
+        for tick in 0..360 {
+            check(&rig.sample(tick as f32 / 60.), "on his route");
+        }
+        let mut actor = Locomotion::new(Vec3::ZERO, 0.);
+        let (mut feet, mut velocity) = (Vec3::ZERO, Vec2::ZERO);
+        for tick in 0..45 * 60 {
+            let (doing, wanted) = match tick / 60 {
+                0..25 => ("standing", Vec2::ZERO),
+                25..28 => ("walking", Vec2::NEG_Y * 1.85),
+                28..32 => ("running", Vec2::NEG_Y * 4.),
+                32..35 => ("after the run", Vec2::ZERO),
+                35..38 => ("turning", Vec2::new(1.6, 0.9)),
+                _ => ("at rest again", Vec2::ZERO),
+            };
+            velocity += (wanted - velocity).clamp_length_max(0.4);
+            feet += (velocity / 60.).extend(0.);
+            check(&actor.step(&rig, feet, 1. / 60., |_| 0.).frame, doing);
+        }
     }
 }
 

@@ -230,6 +230,7 @@ impl Body {
             beat: PI * g.phase,
             amount: g.amount,
             run: g.run,
+            drawn: g.drawn,
             swing: g.swing,
             shift: g.shift,
             steering: (self.turn * 0.12).clamp(-1., 1.),

@@ -349,6 +349,8 @@ pub(super) struct Pace {
     pub phase: f32,
     pub amount: f32,
     pub run: f32,
+    /// The arms sink later than the feet stop.
+    pub drawn: f32,
     pub swing: f32,
     /// Lower the centre of mass sooner when stepping downhill.
     pub grade: f32,
@@ -404,6 +406,7 @@ impl Pace {
         self.rate = if moving { cadence } else { self.rate.max(1.9) };
         self.amount += (effort - self.amount) * gain(dt, 13.);
         self.run += (run - self.run) * gain(dt, 12.);
+        self.drawn = (self.run * self.amount).max(self.drawn * (1. - gain(dt, 4.5)));
         self.velocity += (velocity - self.velocity) * gain(dt, 27.);
         let across = Vec2::from_angle(yaw);
         if moving && !self.moving {
