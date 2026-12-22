@@ -17,6 +17,7 @@ use std::{
     ffi::{CStr, c_void},
     rc::Rc,
     sync::atomic::{AtomicUsize, Ordering},
+    time::{Duration, Instant},
 };
 use winit::{
     raw_window_handle::{HasDisplayHandle, HasWindowHandle},
@@ -973,7 +974,7 @@ pub struct Queue {
     defer_presentation: bool,
     pending: bool,
     /// When the card was first given work of the current batch.
-    sent: Option<std::time::Instant>,
+    sent: Option<Instant>,
     /// CPU times for the most recently completed batch, excluding readback.
     pub submit_ms: f64,
     pub wait_ms: f64,
@@ -1118,19 +1119,16 @@ impl Queue {
         self.pending
     }
     /// Call before *any* of the submitted frame's shared resources can be
-    /// touched again. Blocking is reserved for shutdown. The timestamps are
-    /// read after the fence, before the next command resets the query pool.
-    pub fn retire_present(&mut self, block: bool) -> Result<Option<f64>> {
+    /// touched again. The wait ends as soon as the card has finished, or with
+    /// nothing once the time is up. Only shutdown waits without a limit. The
+    /// timestamps are read after the fence, before the next command resets
+    /// the query pool.
+    pub fn retire_present(&mut self, patience: Option<Duration>) -> Result<Option<f64>> {
         ensure!(self.pending, "no queued presentation to retire");
-        let ready = unsafe {
-            if block {
-                self.g
-                    .dev
-                    .wait_for_fences(&[self.fence], true, u64::MAX)
-                    .map(|()| true)
-            } else {
-                self.g.dev.get_fence_status(self.fence)
-            }
+        let limit = patience.map_or(u64::MAX, |t| t.as_nanos() as u64);
+        let ready = match unsafe { self.g.dev.wait_for_fences(&[self.fence], true, limit) } {
+            Err(vk::Result::TIMEOUT) => Ok(false),
+            other => other.map(|()| true),
         };
         if matches!(ready, Err(vk::Result::ERROR_DEVICE_LOST)) {
             // A lost device cannot yield a usable frame or valid timestamps.
@@ -1159,7 +1157,7 @@ impl Queue {
             d.end_command_buffer(self.cmd)?;
             let first = [self.cmd];
             let info = [vk::SubmitInfo::default().command_buffers(&first)];
-            self.sent = Some(std::time::Instant::now());
+            self.sent = Some(Instant::now());
             d.queue_submit(self.g.queue, &info, vk::Fence::null())?;
             self.cmd = self.parts[1];
             d.begin_command_buffer(
@@ -1197,13 +1195,13 @@ impl Queue {
                     .wait_dst_stage_mask(&stages);
             }
             d.reset_fences(&[self.fence])?;
-            let submit = std::time::Instant::now();
+            let submit = Instant::now();
             self.sent.get_or_insert(submit);
             d.queue_submit(self.g.queue, &[info], self.fence)?;
             if present.is_some() {
                 self.g.mark(Marker::RenderEnd);
             }
-            let wait = std::time::Instant::now();
+            let wait = Instant::now();
             self.submit_ms = (wait - submit).as_secs_f64() * 1e3;
             crate::clock::lap("submit");
             if self.defer_presentation && present.is_some() {

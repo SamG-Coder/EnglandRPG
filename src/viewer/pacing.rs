@@ -7,12 +7,16 @@ use winit::event_loop::ControlFlow;
 
 use super::pacing_review::Review;
 
+/// The longest time the window thread stays away from its events.
 const RETRY: Duration = Duration::from_micros(450);
 
-fn first_check(previous_ms: Option<f64>) -> Duration {
-    // Wake slightly ahead of the last completed GPU duration. Cap the
-    // prediction so that a single expensive view cannot stall later frames.
-    Duration::from_secs_f64((0.85 * previous_ms.unwrap_or(2.)).clamp(0.45, 7.) * 0.001)
+fn first_check(flight: Option<Duration>) -> Duration {
+    // Wake slightly ahead of the time the last frame was under way after its
+    // submission. Whatever set out before that is done sooner and does not
+    // count. Cap the prediction so that a single expensive view cannot stall
+    // later frames.
+    let flight = flight.unwrap_or(Duration::from_millis(2));
+    flight.mul_f64(0.85).clamp(RETRY, Duration::from_millis(7))
 }
 
 #[derive(Default)]
@@ -20,6 +24,9 @@ pub(super) struct Pacing {
     wake: Option<Instant>,
     frozen: bool,
     pub(super) gpu_ms: Option<f64>,
+    submitted: Option<Instant>,
+    /// From the submission of the last frame until its fence was seen.
+    flight: Option<Duration>,
     pub(super) review: Option<Review>,
     generation: Option<GenerationCheck>,
 }
@@ -114,7 +121,8 @@ impl Pacing {
         submitted: Instant,
         interval: Duration,
     ) {
-        self.wake = Some(submitted + first_check(self.gpu_ms));
+        self.submitted = Some(submitted);
+        self.wake = Some(submitted + first_check(self.flight));
         if let Some(r) = &mut self.review {
             r.queued(acquire, simulation, submitted, interval);
         }
@@ -137,8 +145,10 @@ impl Live {
         if !self.renderer.q.pending() {
             return Ok(());
         }
-        if let Some(ms) = self.renderer.q.retire_present(block)? {
+        let patience = (!block).then_some(RETRY);
+        if let Some(ms) = self.renderer.q.retire_present(patience)? {
             self.pacing.gpu_ms = Some(ms);
+            self.pacing.flight = self.pacing.submitted.map(|t| t.elapsed());
             // Never present to a closing window. A successful hidden review
             // deliberately drains and checks its final frame on shutdown.
             if block && !self.pacing.reviewing() {
@@ -167,7 +177,8 @@ impl Live {
                 crate::load_mark("first present");
             }
         } else {
-            self.pacing.wake = Some(Instant::now() + RETRY);
+            // The check itself waited. Look at new input, then wait again.
+            self.pacing.wake = Some(Instant::now());
             if let Some(review) = &mut self.pacing.review {
                 review.poll_misses += 1;
             }
@@ -239,7 +250,7 @@ impl Drop for Live {
     fn drop(&mut self) {
         // Also cover errors and unwinding where exiting was not delivered.
         if self.renderer.q.pending() {
-            let _ = self.renderer.q.retire_present(true);
+            let _ = self.renderer.q.retire_present(None);
         }
     }
 }
@@ -251,8 +262,9 @@ mod tests {
     fn early_input_wakes_do_not_move_the_fence_deadline() {
         let mut pace = Pacing::default();
         let now = Instant::now();
-        for previous in [None, Some(0.01), Some(9.), Some(120.)] {
-            pace.gpu_ms = previous;
+        for micros in [None, Some(10), Some(9_000), Some(120_000)] {
+            let previous = micros.map(Duration::from_micros);
+            pace.flight = previous;
             pace.queued(now, now, now, Duration::ZERO);
             let delay = first_check(previous);
             assert!((RETRY..=Duration::from_millis(7)).contains(&delay));
