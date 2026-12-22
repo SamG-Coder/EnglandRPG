@@ -18,11 +18,13 @@ uvec4 rays;
 #define SHARED_SRGB
 #include "visibility.glsl"
 #include "material.glsl"
+#include "skin_guide.glsl"
 #include "skin_light.glsl"
 #include "sheet.glsl"
 #define TRACE_LAYERS
 #include "layers.glsl"
 uint layerRecordNow;
+uint skinWord;
 uvec2 samplePixel;
 
 // Issue the three indexed reads together for a resident triangle. Each
@@ -346,6 +348,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             if(glass)reflection[i]=uvec4(uint(h.tri),floatBitsToUint(h.b.yz),0u);
             primary(i,h,o+h.t*d,m,ng,d,
                     roughness,glass?1.:s.spec,flags);
+            if(s.film.w>0.)skinWord=skinGuide(s,-d,o+h.t*d);
         }
         if(a.tint.w>.5){
             bool fill=dualLights && a.tint.w>1.5;
@@ -652,6 +655,7 @@ void main(){
     if(liveCamera)reflection[i]=uvec4(0);
     branches=1u;
     layerRecordNow=SKY_LAYER;
+    skinWord=0u;
     vec4 components=vec4(0.);
     float totalDirect=0.;
     for(uint s=0;s<(liveCamera?1u:frame.film.w)*branches;s++){
@@ -684,6 +688,7 @@ void main(){
         // spatial denoiser. Its reflected light still follows normal paths.
         signalNow[i]=vec4(max(vec3(0.),sum.rgb),totalDirect/float(branches));
         glossy[i]=components/float(branches);
+        if(skinPrimary(hitInfo[i].z))glossy[i].w=uintBitsToFloat(skinWord);
     }
     if(frame.film.z>0u){
         sum+=mean[i]*frame.film.z;

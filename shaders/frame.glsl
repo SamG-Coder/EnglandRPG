@@ -52,7 +52,7 @@ layout(std430,set=0,binding=20) buffer ReflectionBuffer { uvec4 reflection[]; };
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
 uint indexOf(uvec2 p){return p.y*frame.film.x+p.x;}
 bool inBounds(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,ivec2(frame.film.xy)));}
-const uint SKIN_LAYER=16u, HAIR_LAYER=17u;
+const uint SKIN_LAYER=16u, HAIR_LAYER=17u, EYES_LAYER=18u;
 uint materialLayer(uvec4 flags) { return (flags.w>>3u)&0xffu; }
 uint thermalKind(uvec4 flags) { return (flags.w>>1u)&3u; }
 bool live(){return frame.mode.x!=0u;}
