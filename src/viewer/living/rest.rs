@@ -1,7 +1,345 @@
-//! Sitting, lying down, sleeping, eating and drinking.
+//! Sitting, lying down, sleeping, eating and drinking. He goes to the seat on
+//! his own feet, and whatever he does there he can turn back from at any time.
 use super::*;
+use crate::people::{Posture, Seat, Walk, joint, seats};
+use glam::Vec2;
+use std::sync::Arc;
+
+#[cfg(test)]
+mod tests;
+
+/// Steps a second of all that moves here, whatever the picture does.
+const RATE: f32 = 120.;
+/// How near his feet have to be to a seat to think of it, in metres.
+const REACH: f32 = 1.4;
+/// Seconds to sit down, to get up, to lie back, to rise from there, to fall
+/// asleep and to wake.
+const SITTING: [f32; 2] = [1.9, 2.1];
+const LYING: [f32; 2] = [3.4, 4.0];
+const SLEEPING: [f32; 2] = [1.2, 1.6];
+/// Seconds until a movement is at its speed.
+const EASE: f32 = 0.25;
+/// He lies back once he has got this far on his way to the seat. He gets up
+/// from there once he has got as far on the way back.
+const SEATED: f32 = 0.94;
+/// What still counts as standing still before the seat: metres to the place,
+/// the cosine of the turn, metres a second of a foot and seconds.
+const PLACE: f32 = 0.004;
+const TURN: f32 = 0.9995;
+const STILL: f32 = 0.02;
+const WHILE: f32 = 0.12;
+/// He gives up if he has not got there after so many seconds.
+const PATIENCE: f32 = 9.;
+/// A way round the seat keeps this far to the side of it.
+const ROUND: f32 = 0.56;
+
+/// What he does with the seat he is on. The seats of the list have the
+/// numbers from nothing on.
+const GET_UP: usize = usize::MAX;
+const SLEEP: usize = usize::MAX - 1;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+enum Goal {
+    #[default]
+    Up,
+    Sit,
+    Lie,
+    Sleep,
+}
+
+/// A movement from nothing to one and back.
+#[derive(Clone, Copy, Debug, Default)]
+struct Course {
+    at: f32,
+    rate: f32,
+}
+
+impl Course {
+    fn step(&mut self, on: bool, seconds: [f32; 2], dt: f32) {
+        let most = 1. / seconds[usize::from(on)];
+        let rate = if on { most } else { -most };
+        let gain = most * dt / EASE;
+        self.rate += (rate - self.rate).clamp(-gain, gain);
+        self.at += self.rate * dt;
+        if self.at <= 0. || self.at >= 1. {
+            *self = Self {
+                at: self.at.clamp(0., 1.),
+                rate: 0.,
+            };
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Body {
+    down: Course,
+    laid: Course,
+    asleep: Course,
+}
+
+impl Body {
+    fn step(&mut self, goal: Goal, dt: f32) {
+        let sleeps = goal == Goal::Sleep && self.laid.at >= 1.;
+        self.asleep.step(sleeps, SLEEPING, dt);
+        let lies = goal >= Goal::Lie && self.down.at >= SEATED || self.asleep.at > 0.4;
+        self.laid.step(lies, LYING, dt);
+        let sits = goal >= Goal::Sit || self.laid.at > 1. - SEATED;
+        self.down.step(sits, SITTING, dt);
+    }
+
+    fn posture(self) -> Posture {
+        Posture {
+            down: self.down.at,
+            laid: self.laid.at,
+            asleep: self.asleep.at,
+        }
+    }
+}
 
 #[derive(Default)]
-pub(super) struct Rest;
+pub(super) struct Rest {
+    walk: Option<Arc<Walk>>,
+    /// The seat he goes to or is on.
+    seat: Option<&'static Seat>,
+    /// Corners on the way there.
+    corners: Vec<Vec2>,
+    /// He is at the seat and has begun to use it.
+    on: bool,
+    goal: Goal,
+    body: Body,
+    /// The part of a step that the picture is ahead of the last one.
+    ahead: f32,
+    /// Seconds he has been on his way, and those he has stood still at the
+    /// end of it. Where his feet were in the last picture.
+    age: f32,
+    still: f32,
+    feet: [Vec3; 2],
+    /// Seconds of the night that he sleeps through now.
+    night: Option<f64>,
+    rested: bool,
+    /// From where he would stand to where he is.
+    aside: Vec3,
+}
 
-impl System for Rest {}
+/// The corners on a free way to the place before a seat.
+fn way_to(floor: &Footing, eye: Vec3, seat: &Seat) -> Option<Vec<Vec2>> {
+    let free = |a: Vec2, b: Vec2| {
+        let end = floor.step(a.extend(eye.z), (b - a).extend(0.));
+        end.truncate().distance(b) < 0.01
+    };
+    let from = eye.truncate();
+    let to = Vec2::from(seat.feet);
+    if free(from, to) {
+        return Some(vec![]);
+    }
+    let side = Vec2::from(seat.front).perp() * ROUND;
+    [to + side, to - side]
+        .into_iter()
+        .filter(|&corner| free(from, corner) && free(corner, to))
+        .min_by(|a, b| from.distance(*a).total_cmp(&from.distance(*b)))
+        .map(|corner| vec![corner])
+}
+
+impl Rest {
+    pub fn settle(&mut self, scene: &Scene) {
+        self.walk = scene.actors.first().map(|a| a.walk.clone());
+    }
+
+    pub fn way(&self) -> Option<Way> {
+        let seat = self.seat.filter(|_| !self.on)?;
+        Some(match self.corners.first() {
+            Some(&to) => Way { to, front: None },
+            None => Way {
+                to: seat.feet.into(),
+                front: Some(seat.front.into()),
+            },
+        })
+    }
+
+    pub fn aside(&self) -> Vec3 {
+        self.aside
+    }
+
+    /// His body in this picture, which lies between two steps.
+    fn shown(&self) -> Body {
+        let mut body = self.body;
+        body.step(self.goal, self.ahead / RATE);
+        body
+    }
+
+    /// He stands, or falls, or is somewhere else.
+    fn leave(&mut self) {
+        *self = Self {
+            walk: self.walk.take(),
+            ..Self::default()
+        };
+    }
+
+    /// On his way to the seat, until he stands still before it.
+    fn approach(&mut self, seat: &Seat, now: &Now, frame: &Frame) {
+        self.age += now.dt;
+        let eye = now.view.eye.truncate();
+        if self.corners.first().is_some_and(|c| c.distance(eye) < 0.05) {
+            self.corners.remove(0);
+        }
+        let feet = frame.foot_centres();
+        let far = feet[0]
+            .distance(self.feet[0])
+            .max(feet[1].distance(self.feet[1]));
+        self.feet = feet;
+        let ahead = frame.facing.map(|q| (q * Vec3::NEG_Y).truncate());
+        let there = self.corners.is_empty()
+            && eye.distance(seat.feet.into()) < PLACE
+            && ahead.is_some_and(|a| a.dot(seat.front.into()) > TURN)
+            && far <= STILL * now.dt;
+        self.still = if there { self.still + now.dt } else { 0. };
+        if self.still >= WHILE {
+            self.on = true;
+        } else if self.age > PATIENCE {
+            self.leave();
+        }
+    }
+}
+
+impl System for Rest {
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        let free = |bout: &&mut Bout| bout.duel.bare() && !bout.duel.on_guard();
+        if !now.bout.as_ref().is_none_or(free) {
+            return vec![];
+        }
+        if self.seat.is_some() {
+            let done = |course: Course| course.at >= SEATED;
+            let (line, id) = match self.goal {
+                Goal::Sit if done(self.body.down) => ("Get up", GET_UP),
+                Goal::Lie if done(self.body.laid) && self.rested => ("Get up", GET_UP),
+                Goal::Lie if done(self.body.laid) => {
+                    ("Sleep until morning       W   Get up", SLEEP)
+                }
+                _ => return vec![],
+            };
+            // Wherever he looks.
+            let at = now.view.eye + now.view.forward;
+            let reach = 2. * REACH;
+            return vec![Offer {
+                at,
+                reach,
+                line,
+                id,
+            }];
+        }
+        let near = |seat: &Seat| {
+            let at = Vec3::from(seat.at);
+            let way = at - now.view.eye;
+            way.truncate().length() < REACH
+                && way.z.abs() < 2.
+                && way_to(now.floor, now.view.eye, seat).is_some()
+        };
+        let all = seats().iter().enumerate().filter(|(_, seat)| near(seat));
+        all.map(|(id, seat)| Offer {
+            at: seat.at.into(),
+            reach: REACH,
+            line: if seat.bed.is_some() {
+                "Lie down"
+            } else {
+                "Sit down"
+            },
+            id,
+        })
+        .collect()
+    }
+
+    fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        match id {
+            GET_UP => self.goal = Goal::Up,
+            SLEEP => self.goal = Goal::Sleep,
+            _ => {
+                let seat = &seats()[id];
+                if let Some(corners) = way_to(now.floor, now.view.eye, seat) {
+                    self.leave();
+                    self.corners = corners;
+                    self.seat = Some(seat);
+                    let lies = seat.bed.is_some();
+                    self.goal = if lies { Goal::Lie } else { Goal::Sit };
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whoever wants to walk gets up first. The key still means a step.
+    fn press(&mut self, key: K, _now: &mut Now) -> Result<bool> {
+        if matches!(key, K::KeyW | K::KeyA | K::KeyS | K::KeyD) {
+            if self.on {
+                self.goal = Goal::Up;
+            } else {
+                self.leave();
+            }
+        }
+        Ok(false)
+    }
+
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        let (Some(seat), Some(walk)) = (self.seat, self.walk.clone()) else {
+            return Ok(());
+        };
+        let duel = now.bout.as_ref().map(|bout| &bout.duel);
+        let away = Vec2::from(seat.feet).distance(now.view.eye.truncate());
+        if duel.is_some_and(|duel| duel.down()) || self.on && away > 0.3 {
+            self.leave();
+            return Ok(());
+        }
+        if duel.is_some_and(|duel| duel.on_guard()) {
+            if !self.on {
+                self.leave();
+                return Ok(());
+            }
+            self.goal = Goal::Up;
+        }
+        let frame = &mut frames[0];
+        if !self.on {
+            self.approach(seat, now, frame);
+            return Ok(());
+        }
+        self.ahead += now.dt * RATE;
+        let whole = (self.ahead + 1e-3).floor();
+        for _ in 0..whole as u32 {
+            self.body.step(self.goal, 1. / RATE);
+        }
+        self.ahead = (self.ahead - whole).max(0.);
+        let shown = self.shown();
+
+        if self.goal == Goal::Sleep {
+            match self.night {
+                None if self.body.asleep.at >= 1. => {
+                    let morning = now.parish.now.next(MORNING);
+                    let night = morning.since(now.parish.now);
+                    self.night = Some(night);
+                    now.let_pass(night, true);
+                }
+                // The light finds him lying there.
+                Some(night) if now.passed >= night => {
+                    self.night = None;
+                    self.rested = true;
+                    self.goal = Goal::Lie;
+                }
+                _ => {}
+            }
+        }
+        if self.goal == Goal::Up && self.body.down.at <= 0. {
+            self.leave();
+            return Ok(());
+        }
+        let middle = |frame: &Frame| {
+            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
+            frame.joint(joint::WAIST).point(waist)
+        };
+        let stood = middle(frame);
+        walk.rest(frame, seat, shown.posture());
+        self.aside = middle(frame) - stood;
+        Ok(())
+    }
+
+    fn keeps_him(&self) -> bool {
+        self.on
+    }
+}

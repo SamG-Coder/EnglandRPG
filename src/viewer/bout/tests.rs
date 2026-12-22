@@ -76,6 +76,7 @@ impl Rig {
             gate: None,
             errand: None,
             kept: false,
+            way: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

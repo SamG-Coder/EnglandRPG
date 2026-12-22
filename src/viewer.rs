@@ -834,6 +834,7 @@ impl Live {
                 gate: self.gate.as_mut(),
                 errand: self.errand.as_mut(),
                 kept: self.living.as_ref().is_some_and(|l| l.keeps_him()),
+                way: self.living.as_ref().and_then(|l| l.way()),
             };
             let view = if lead == bout::Lead::Player {
                 r.camera
@@ -878,7 +879,9 @@ impl Live {
                 player.stop();
             }
             if self.grounded {
-                camera = player.follow(control, floor, dt, aspect);
+                let mut seen = control;
+                seen.eye += self.living.as_ref().map_or(Vec3::ZERO, |l| l.aside());
+                camera = player.follow(seen, floor, dt, aspect);
             }
             if frames.is_none() {
                 let job = self.errand.as_ref().filter(|_| self.grounded);

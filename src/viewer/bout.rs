@@ -5,7 +5,7 @@
 use super::{
     Footing, chase,
     input::{Act, Input, turn},
-    player::Player,
+    player::{Player, Way},
 };
 use crate::{
     bread::{Errand, Load},
@@ -47,6 +47,8 @@ pub(super) struct World<'a> {
     pub errand: Option<&'a mut Errand>,
     /// He sits or lies and cannot walk now.
     pub kept: bool,
+    /// Where he goes by himself, while nobody is after him.
+    pub way: Option<Way>,
 }
 
 pub(super) struct Shown {
@@ -348,6 +350,7 @@ impl Bout {
             gate,
             errand,
             kept,
+            way,
         } = world;
         let mut keys = self.input.camera_keys(dt);
         if *kept {
@@ -374,13 +377,17 @@ impl Bout {
                 turn(control, keys.yaw * dt, keys.tilt * dt);
                 chase::limit_pitch(control);
             }
-            let (eye, support) = player.walk(&keys, floor, *control, dt);
+            let way = way.filter(|_| !self.duel.on_guard() && !self.duel.down());
+            let (eye, support) = match way {
+                Some(way) => (player.go(way, floor, control.eye, dt), false),
+                None => player.walk(&keys, floor, *control, dt),
+            };
             landed = support;
             if self.duel.on_guard() {
                 player.face(control.forward);
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
-            } else {
+            } else if way.is_none() {
                 player.relax();
             }
             control.eye = self.duel.constrain(floor, from, eye, dt);
