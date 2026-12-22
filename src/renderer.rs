@@ -272,6 +272,23 @@ impl Programs {
         }
     }
 
+    /// Pixels in a group of a pass over the film. No pixel sees the others
+    /// of its group in the passes that leave this open. The shape decides
+    /// how they walk through memory and how many the card has under way.
+    fn group(g: &Gpu, pass: usize) -> [u32; 2] {
+        let shape = match pass {
+            2 | 9 => [16, 8],
+            3 => [32, 4],
+            10 => [64, 16],
+            _ => [8, 8],
+        };
+        if shape[0] * shape[1] <= g.group_threads {
+            shape
+        } else {
+            [8, 8]
+        }
+    }
+
     fn new(
         g: &Rc<Gpu>,
         settings: Settings,
@@ -393,7 +410,9 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let constants = [profile, map_bias, u32::from(scene.actors.len() == 2)];
+                let duel = u32::from(scene.actors.len() == 2);
+                let [across, down] = Self::group(g, i);
+                let constants = [profile, map_bias, duel, across, down];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup
@@ -1269,7 +1288,8 @@ impl Renderer {
         let dispatch = |index: usize| unsafe {
             assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
-            d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
+            let [across, down] = Programs::group(&p.g, index);
+            d.cmd_dispatch(cmd, w.div_ceil(across), h.div_ceil(down), 1);
         };
         if self.outdoor {
             rain::catch(&self.q, p, &frame);

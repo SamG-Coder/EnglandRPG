@@ -1,4 +1,5 @@
 #version 460
+#define OPEN_GROUP
 #include "frame.glsl"
 #include "reconstruction.glsl"
 #include "fire_grid.glsl"

@@ -1,4 +1,6 @@
-#ifndef RAYGEN
+#ifdef OPEN_GROUP
+layout(local_size_x_id=3, local_size_y_id=4) in;
+#elif !defined(RAYGEN)
 layout(local_size_x=8, local_size_y=8) in;
 #endif
 struct RoomBounds {

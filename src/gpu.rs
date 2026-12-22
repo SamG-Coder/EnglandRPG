@@ -29,9 +29,10 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 /// Constant 0 selects a pass profile when present. Constant 1 subtracts the
 /// omitted prefix of the material buffer in every shader using visibility.
 /// Constant 2 enables material-space contact marks for armed encounters.
+/// Constants 3 and 4 shape the groups of a pass that leaves them open.
 /// Vulkan ignores specialization entries absent from a particular module.
 pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 3] = [
+    const ENTRIES: [vk::SpecializationMapEntry; 5] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -45,6 +46,16 @@ pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::Special
         vk::SpecializationMapEntry {
             constant_id: 2,
             offset: 8,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 3,
+            offset: 12,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 4,
+            offset: 16,
             size: 4,
         },
     ];
@@ -244,6 +255,8 @@ pub struct Gpu {
     pub scratch_alignment: u64,
     pub max_storage: u64,
     pub storage_alignment: u64,
+    /// Threads allowed in one group of a compute pass.
+    pub group_threads: u32,
     pub timestamp_ns: f64,
     pub bits: u32,
     memory: vk::PhysicalDeviceMemoryProperties,
@@ -639,6 +652,7 @@ impl Gpu {
                     .into(),
                 max_storage: props.limits.max_storage_buffer_range.into(),
                 storage_alignment: props.limits.min_storage_buffer_offset_alignment,
+                group_threads: props.limits.max_compute_work_group_invocations,
                 timestamp_ns: props.limits.timestamp_period as f64,
                 bits,
                 memory,
