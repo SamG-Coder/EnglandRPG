@@ -7,7 +7,12 @@ use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use flate2::read::ZlibDecoder;
 use serde::Deserialize;
-use std::{collections::BTreeSet, io::Read, ops::Range, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    io::Read,
+    ops::Range,
+    path::{Path, PathBuf},
+};
 
 const LIST: &str = include_str!("../../assets/life/objects.json");
 /// Nothing longer than a man can be carried about, in metres from where it
@@ -44,17 +49,24 @@ pub fn list() -> Result<Vec<Model>> {
     Ok(models)
 }
 
-struct Surface {
-    layer: Layer,
-    chart: Vec<u32>,
-    vertices: Vec<Vertex>,
-    indices: Vec<u32>,
+/// Everything of one material, with the chart that belongs to it.
+pub(crate) struct Surface {
+    pub layer: Layer,
+    pub(super) chart: Vec<u32>,
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
 }
 
 fn words<const N: usize>(reader: &mut &[u8]) -> Result<[usize; N]> {
     let mut raw = [[0; 4]; N];
     reader.read_exact(raw.as_flattened_mut())?;
     Ok(raw.map(|v| u32::from_le_bytes(v) as usize))
+}
+
+/// Read one model. The swords of a fight come in the same form.
+pub(crate) fn open(file: &Path) -> Result<Vec<Surface>> {
+    let bytes = std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+    read(&bytes).with_context(|| format!("in {}", file.display()))
 }
 
 fn read(bytes: &[u8]) -> Result<Vec<Surface>> {
@@ -117,9 +129,7 @@ impl Shelf {
     pub fn open(models: &[Model], capacity: &mut Capacity) -> Result<Self> {
         let mut shelf = Vec::with_capacity(models.len());
         for model in models {
-            let bytes = std::fs::read(&model.file)
-                .with_context(|| format!("reading {}", model.file.display()))?;
-            let surfaces = read(&bytes).with_context(|| model.name.clone())?;
+            let surfaces = open(&model.file)?;
             for it in &surfaces {
                 capacity.vertices += it.vertices.len();
                 capacity.indices += it.indices.len() * model.copies;

@@ -135,8 +135,10 @@ impl Lay {
 
 // Warm-start a small joint-space solve. Solving on the joint manifold
 // avoids switching the bend plane as hand, elbow and point line up.
-#[derive(Default)]
 pub(crate) struct WeaponArm {
+    /// Where the blade in that hand begins and ends, in metres along the
+    /// handle axis from the middle of the hand.
+    steel: [f32; 2],
     angle: Option<[f32; 7]>,
     /// The hand and blade that these angles were found for.
     asked: Option<[Vec3; 2]>,
@@ -163,7 +165,24 @@ const SWAY: [[f32; 2]; 6] = [
 /// that carries a sword.
 const LOOSE: [f32; 2] = [0.3, 0.3];
 
+impl Default for WeaponArm {
+    fn default() -> Self {
+        Self::with([0.051, 0.746])
+    }
+}
+
 impl WeaponArm {
+    pub fn with(steel: [f32; 2]) -> Self {
+        Self {
+            steel,
+            angle: None,
+            asked: None,
+            trunk: None,
+            look: 0,
+            poise: Poise::default(),
+        }
+    }
+
     /// Take the trunk of this pose along as fast as it can go.
     fn sway(&mut self, pose: Guard, dt: f32) -> Guard {
         let goal = [
@@ -204,6 +223,8 @@ pub(super) struct Chain {
     pub wrist: Vec3,
     pub centre: Vec3,
     pub parent: Rigid,
+    /// Steel from the guard to the point of what the hand holds.
+    pub steel: [f32; 2],
 }
 
 /// One of his own limbs, which his blade has to go round.
@@ -212,9 +233,6 @@ pub(crate) struct Rod {
     pub ends: [Vec3; 2],
     pub radius: f32,
 }
-
-/// Steel from the guard to the point, in metres along the handle axis.
-pub(crate) const STEEL: [f32; 2] = [0.051, 0.746];
 
 /// The nearest points of two lines, on the first and on the second.
 pub(crate) fn nearest(a: [Vec3; 2], b: [Vec3; 2]) -> [Vec3; 2] {
@@ -370,7 +388,7 @@ impl Chain {
             }
             // Rows for the gaps between the blade and his own body. Each
             // one counts only where the step would close it.
-            let blade = STEEL.map(|s| grip + point * s);
+            let blade = self.steel.map(|s| grip + point * s);
             let mut gaps = [(1f32, [0f32; 7]); 9];
             for (row, rod) in gaps.iter_mut().zip(own) {
                 let [p, q] = nearest(blade, rod.ends);
@@ -483,6 +501,11 @@ impl Links {
 }
 
 impl ArmCommand {
+    /// Where the blade begins and ends along the handle axis.
+    pub fn steel(&self) -> [f32; 2] {
+        self.chain.steel
+    }
+
     pub fn links(&self, base: Base, angle: [f32; 7]) -> Links {
         self.hold(base, angle, Lay::at(angle[5]))
     }
@@ -678,6 +701,7 @@ impl Walk {
             wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
             centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
             parent: j[k + CLAVICLE],
+            steel: state.steel,
         };
         let middle = Vec3::Z * (0.876 + 0.696 * h);
         let grip = target.grip + j[PELVIS].point(middle) - middle + Vec3::Z * (0.75 * h);

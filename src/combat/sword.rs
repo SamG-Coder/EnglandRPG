@@ -2,6 +2,7 @@
 //! Momentum is integrated in world space. Only opposed hand contacts,
 //! impacts and gravity can change it. Distances are metres, time seconds.
 mod grip;
+mod make;
 mod support;
 #[cfg(test)]
 mod tests;
@@ -15,14 +16,8 @@ use crate::{
     people::{Rigid, sword::Base},
 };
 use glam::{Mat4, Quat, Vec3};
+pub(crate) use make::Make;
 
-/// IX.13. Measured overall mass. The centre and principal moments come
-/// from integrating the closed Blender shells in tools/combat/inertia.py.
-/// Use the mean transverse moment for a symmetric top (0.45% difference).
-pub(super) const MASS: f32 = 0.745;
-pub(super) const CENTRE: f32 = 0.168052;
-pub(super) const TRANSVERSE: f32 = 0.0288445;
-pub(super) const AXIAL: f32 = 0.00026983;
 const G: f32 = 9.80665;
 
 #[derive(Default, Debug, Clone, Copy, serde::Serialize)]
@@ -63,6 +58,7 @@ impl Palm {
 }
 
 pub(super) struct Body {
+    make: &'static Make,
     pub position: Vec3,
     orientation: Quat,
     velocity: Vec3,
@@ -70,9 +66,10 @@ pub(super) struct Body {
 }
 
 impl Body {
-    fn new(target: Palm) -> Self {
+    fn new(make: &'static Make, target: Palm) -> Self {
         Self {
-            position: target.point(Vec3::Z * CENTRE),
+            make,
+            position: target.point(Vec3::Z * make.centre),
             orientation: target.orientation,
             velocity: Vec3::ZERO,
             momentum: Vec3::ZERO,
@@ -82,21 +79,23 @@ impl Body {
     /// A sword in flight, turning with `spin` as its handle moves at `hand`.
     #[cfg(test)]
     pub fn thrown(place: Rigid, hand: Vec3, spin: Vec3) -> Self {
-        let arm = place.rotation * Vec3::Z * CENTRE;
+        let make = <&Make>::default();
+        let arm = place.rotation * Vec3::Z * make.centre;
         let axis = place.rotation * Vec3::Z;
         let along = axis * axis.dot(spin);
         Self {
+            make,
             position: place.offset + arm,
             orientation: place.rotation,
             velocity: hand + spin.cross(arm),
-            momentum: along * AXIAL + (spin - along) * TRANSVERSE,
+            momentum: along * make.axial + (spin - along) * make.transverse,
         }
     }
 
     #[cfg(test)]
     pub fn joules(&self) -> f32 {
         let spin = self.inverse_inertia(self.momentum);
-        0.5 * (MASS * self.velocity.length_squared() + self.momentum.dot(spin))
+        0.5 * (self.make.mass * self.velocity.length_squared() + self.momentum.dot(spin))
     }
 
     #[cfg(test)]
@@ -105,16 +104,23 @@ impl Body {
     }
 
     fn grip(&self) -> Vec3 {
-        self.position - self.orientation * Vec3::Z * CENTRE
+        self.position - self.orientation * Vec3::Z * self.make.centre
     }
 
     fn inverse_inertia(&self, torque: Vec3) -> Vec3 {
         let z = self.orientation * Vec3::Z;
-        torque / TRANSVERSE + z * (z.dot(torque) * (1. / AXIAL - 1. / TRANSVERSE))
+        let Make {
+            transverse, axial, ..
+        } = *self.make;
+        torque / transverse + z * (z.dot(torque) * (1. / axial - 1. / transverse))
     }
 
     pub fn matrix(&self) -> Mat4 {
         self.placement().matrix()
+    }
+
+    pub fn blade(&self) -> Blade {
+        Blade::at(self.matrix(), self.make)
     }
 
     fn placement(&self) -> Rigid {
@@ -130,20 +136,23 @@ impl Body {
 
     pub fn effective_mass(&self, arm: Vec3, axis: Vec3) -> f32 {
         let moment = arm.cross(axis);
-        (1. / MASS + moment.dot(self.inverse_inertia(moment))).recip()
+        (1. / self.make.mass + moment.dot(self.inverse_inertia(moment))).recip()
     }
 
     pub fn impulse(&mut self, arm: Vec3, impulse: Vec3) {
-        self.velocity += impulse / MASS;
+        self.velocity += impulse / self.make.mass;
         self.momentum += arm.cross(impulse);
     }
 
     fn integrate(&mut self, dt: f32) {
         // Exact free symmetric top around angular momentum with residual
         // spin about the principal axis. No quaternion Euler drift.
+        let Make {
+            transverse, axial, ..
+        } = *self.make;
         let z = self.orientation * Vec3::Z;
-        let spin = z.dot(self.momentum) * (1. / AXIAL - 1. / TRANSVERSE);
-        let precession = Quat::from_scaled_axis(self.momentum * (dt / TRANSVERSE));
+        let spin = z.dot(self.momentum) * (1. / axial - 1. / transverse);
+        let precession = Quat::from_scaled_axis(self.momentum * (dt / transverse));
         self.orientation =
             (precession * self.orientation * Quat::from_rotation_z(dt * spin)).normalize();
         self.position += self.velocity * dt;
@@ -161,6 +170,7 @@ pub(super) struct Span {
 
 #[derive(Default)]
 pub(super) struct Sword {
+    pub make: &'static Make,
     body: Option<Body>,
     last: Option<Palm>,
     quiet: f32,
@@ -298,7 +308,7 @@ impl Sword {
             && !self.gone
             && let Some(palm) = target
         {
-            self.body = Some(Body::new(palm));
+            self.body = Some(Body::new(self.make, palm));
             self.last = target;
         }
         let still = self.body.is_none() || self.gauge.resting;
@@ -333,7 +343,7 @@ impl Sword {
         let Some(body) = self.body.as_mut() else {
             // The hand has taken it along. The rest of the arm still moves.
             if let (Some(d), Some(start)) = (drive, span.start) {
-                let (mut arm, _) = raise(d, start, t, false, h);
+                let (mut arm, _) = raise(d, start, t, None, h);
                 if let Some(blow) = d.blow.take() {
                     arm.strike(blow);
                 }
@@ -349,7 +359,8 @@ impl Sword {
         let mut reference = None;
         let mut pads = fixed;
         let pair = if let (Some(d), Some(start)) = (drive.as_mut(), span.start) {
-            let (arm, next) = raise(d, start, t, !self.gauge.released, h);
+            let held = (!self.gauge.released).then_some(self.make);
+            let (arm, next) = raise(d, start, t, held, h);
             let a = Palm::from(arm.links.hilt);
             // The wrist moves the pads through the joints below. The fingers
             // shift the handle in the palm themselves.
@@ -390,7 +401,7 @@ impl Sword {
             let weight = if self.gauge.released {
                 Vec3::ZERO
             } else {
-                (body.position - arm.links.pivot[5]).cross(Vec3::NEG_Z * (G * MASS))
+                (body.position - arm.links.pivot[5]).cross(Vec3::NEG_Z * (G * self.make.mass))
             };
             d.arm
                 .finish(arm, [reaction.0, reaction.1, weight], d.target.drive, h);
@@ -436,13 +447,13 @@ impl Sword {
     pub fn close(&mut self, span: Span) {
         self.last = span.target;
         if let Some(body) = &self.body {
-            let tip = body.orientation * Vec3::Z * (0.746 - CENTRE);
+            let tip = body.orientation * Vec3::Z * (self.make.steel[1] - self.make.centre);
             self.gauge.speed = body.velocity_at(tip).length();
         }
     }
 
     pub fn blade(&self) -> Blade {
-        Blade::at(self.transform())
+        Blade::at(self.transform(), self.make)
     }
 }
 
@@ -452,11 +463,11 @@ fn raise(
     d: &mut Drive<'_>,
     (base, angles): (Base, [f32; 7]),
     t: f32,
-    holding: bool,
+    held: Option<&Make>,
     h: f32,
 ) -> (JointLoad, Base) {
     let next = base.interpolate(d.target.base, t);
     let goal = std::array::from_fn(|j| angles[j] + (d.target.angle[j] - angles[j]) * t);
-    let load = d.arm.begin(d.target, next, goal, d.strength, holding, h);
+    let load = d.arm.begin(d.target, next, goal, d.strength, held, h);
     (load, next)
 }

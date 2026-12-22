@@ -177,6 +177,7 @@ impl Walk {
             wrist,
             centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * self.stature),
             parent,
+            steel: [0.; 2],
         };
         let [edge, up] = [see(fingers), see(palm)];
         let goal = Guard {

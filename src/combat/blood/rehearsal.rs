@@ -5,7 +5,6 @@ use super::super::{
     Duel,
     anatomy::{Anatomy, BONE, SKIN},
     response::State,
-    sword,
     wound::{Depths, Hit},
 };
 use crate::people::{Frame, Region, weights};
@@ -137,21 +136,23 @@ impl Duel {
             hit.depth * 1000.,
             hit.area
         );
+        let make = self.fighters[owner].sword.make;
         let z = place.rotation * along;
         let x = place.rotation * inward;
-        let grip = hit.point - z * (0.051 + 0.695 * hit.along);
+        let grip = hit.point - z * make.reach(hit.along);
         let sword = Mat4::from_cols(
             x.extend(0.),
             z.cross(x).extend(0.),
             z.extend(0.),
             grip.extend(1.),
         );
-        self.effects.contact(owner, pass.actor, hit, &frame, sword);
+        self.effects
+            .contact(owner, pass.actor, hit, &frame, (sword, make));
         let man = &mut self.fighters[pass.actor];
         if pass.hurt {
             man.response.hit(hit, &man.anatomy);
             man.response.jolt(hit.velocity, hit.joules);
-            man.support.knock(hit.velocity * sword::MASS);
+            man.support.knock(hit.velocity * make.mass);
         }
         Ok(())
     }

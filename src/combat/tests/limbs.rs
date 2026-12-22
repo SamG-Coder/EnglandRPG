@@ -57,7 +57,7 @@ fn chop(man: &mut Fighter, site: Site, joints: &[usize], z: f32, tip: f32, way: 
     // Struck well out on the blade by a hand that moves as well.
     let start = place.point(centre) - spine * 0.60 - edge * 0.16;
     let hand = 0.4 * tip;
-    let spin = spine.cross(edge) * ((tip - hand) / 0.746);
+    let spin = spine.cross(edge) * ((tip - hand) / <&Make>::default().steel[1]);
     let place = Rigid {
         rotation,
         offset: start,
@@ -69,7 +69,7 @@ fn chop(man: &mut Fighter, site: Site, joints: &[usize], z: f32, tip: f32, way: 
     let mut near = vec![];
     let mut slowest = 0f32;
     for _ in 0..24 {
-        let now = Blade::at(body.matrix());
+        let now = body.blade();
         let next = |p: Vec3| p + body.velocity_at(p - body.position) * STEP;
         let ahead = Blade {
             base: next(now.base),

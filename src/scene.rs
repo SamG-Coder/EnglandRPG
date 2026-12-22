@@ -370,9 +370,12 @@ impl Scene {
             })
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
-        let armed = residents.len() == FIGHTERS;
+        // Only the living village lets him change his sword.
+        let rack = (residents.len() == FIGHTERS)
+            .then(|| arms::Rack::open(!objects.is_empty(), &mut capacity))
+            .transpose()?;
+        let armed = rack.is_some();
         if armed {
-            arms::reserve(&mut capacity);
             spare::reserve(&mut capacity);
         }
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
@@ -468,8 +471,8 @@ impl Scene {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32)?;
         }
-        if armed {
-            arms::append(&mut scene)?;
+        if let Some(rack) = rack {
+            rack.append(&mut scene)?;
         }
         shelf.append(&mut scene)?;
         // Room for opened bodies belongs at the end.

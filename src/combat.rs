@@ -23,6 +23,7 @@ pub(crate) use target::Mark;
 #[cfg(test)]
 pub(crate) mod tests;
 mod wound;
+pub(crate) use sword::Make;
 use sword::Sword;
 
 use crate::{
@@ -55,14 +56,16 @@ struct Blade {
     base: Vec3,
     tip: Vec3,
     edge: Vec3,
+    make: &'static Make,
 }
 impl Blade {
-    fn at(matrix: Mat4) -> Self {
-        // Guard and point measured from the grip in the IX.13 fixture.
+    fn at(matrix: Mat4, make: &'static Make) -> Self {
+        let [cross, point] = make.steel;
         Self {
-            base: matrix.transform_point3(Vec3::Z * 0.051),
-            tip: matrix.transform_point3(Vec3::Z * 0.746),
+            base: matrix.transform_point3(Vec3::Z * cross),
+            tip: matrix.transform_point3(Vec3::Z * point),
             edge: matrix.x_axis.truncate(),
+            make,
         }
     }
 
@@ -73,6 +76,7 @@ impl Blade {
             base: turn * (self.base - place.offset),
             tip: turn * (self.tip - place.offset),
             edge: turn * self.edge,
+            ..self
         }
     }
 
@@ -337,10 +341,13 @@ impl Fighter {
             let mut command =
                 self.walk
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
-            let firm = if self.sword.held() { hold } else { 1. };
+            let held = arm::Held {
+                make: self.sword.make,
+                firm: if self.sword.held() { hold } else { 1. },
+            };
             let left = self.response.arm().map(|s| s * strength);
             let haste = self.stroke.haste();
-            (self.bid).follow(&mut command, &self.muscles, firm, left, haste, dt);
+            (self.bid).follow(&mut command, &self.muscles, held, left, haste, dt);
             let hilt = command.links(command.base, command.angle).hilt;
             let hilt = Rigid {
                 rotation: Quat::from_mat4(&hilt),
@@ -412,6 +419,8 @@ pub(crate) struct Duel {
     bind: impact::Bind,
     /// Joints within reach of each blade, kept to reuse their storage.
     near: [[Vec<cut::Near>; 2]; 2],
+    /// The parts of every sword that either man could have in his hand, two
+    /// for each make.
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
@@ -442,11 +451,15 @@ impl Duel {
             }
         }
         ensure!(
-            slots.iter().all(|s| s.len() == 2) && !drops.contains(&0),
+            slots[0].len() == slots[1].len()
+                && slots[0].len().is_multiple_of(2)
+                && !drops.contains(&0),
             "incomplete sword rig"
         );
+        let makes = &Make::all()[..slots[0].len() / 2];
         let load = |i: usize| Fighter::load(scene.actors[i].walk.clone(), paths[i]);
-        let effects = blood::Effects::prepare(paths, [0, 1].map(|i| scene.actors[i].walk.clone()));
+        let walks = [0, 1].map(|i| scene.actors[i].walk.clone());
+        let effects = blood::Effects::prepare(paths, walks, makes);
         let mut fighters = [load(0)?, load(1)?];
         let settings = [settings, Settings::default()];
         for (s, f) in settings.into_iter().zip(&mut fighters) {
@@ -663,8 +676,11 @@ impl Duel {
             let whole = moment.swords[man].matrix();
             let held = self.fighters[man].sword.held();
             let sword = self.flesh.sword(man, whole, held, pose, behind);
-            for i in slots {
-                pose.transforms[*i] = sword;
+            for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
+                let his = std::ptr::eq(make, self.fighters[man].sword.make);
+                for i in parts {
+                    pose.transforms[*i] = if his { sword } else { STOWED.matrix() };
+                }
             }
         }
         self.effects.apply(pose, &self.drops, behind);
@@ -753,7 +769,9 @@ impl Duel {
                 let own = || self.fighters[i].sword.transform();
                 self.flesh.taken(i).unwrap_or_else(own)
             });
-            self.effects.advance(&frames, swords, flow, dt, floor);
+            let makes = self.fighters.each_ref().map(|f| f.sword.make);
+            self.effects
+                .advance(&frames, (swords, makes), flow, dt, floor);
         }
         for (f, frame) in self.fighters.iter_mut().zip(frames) {
             f.earlier = f.last.replace(frame);

@@ -5,8 +5,9 @@ mod bid;
 mod hand;
 mod inertia;
 mod muscle;
+use super::sword::Make;
 use crate::people::sword::{ArmCommand, Base, Lay, Links, MAX, MIN, RATE};
-pub(super) use bid::Bid;
+pub(super) use bid::{Bid, Held};
 use glam::Vec3;
 pub(super) use hand::Hand;
 use inertia::{Mass, Twist};
@@ -195,7 +196,7 @@ impl Arm {
         end: Base,
         goal: Angles,
         strength: Angles,
-        holding: bool,
+        held: Option<&Make>,
         h: f32,
     ) -> JointLoad {
         let base = self.mount(command);
@@ -232,8 +233,8 @@ impl Arm {
         }
         self.desired = goal;
         let mut request = m.effort(desired_acc);
-        if holding {
-            let load = inertia::expected_load(&links, acc, spin, desired_acc);
+        if let Some(make) = held {
+            let load = inertia::expected_load(make, &links, acc, spin, desired_acc);
             for i in 0..7 {
                 request[i] += load[i];
             }
@@ -241,7 +242,11 @@ impl Arm {
         for i in 0..7 {
             request[i] += stiffness[i];
         }
-        let wrap = if holding { command.wrap } else { [0.; 4] };
+        let wrap = if held.is_some() {
+            command.wrap
+        } else {
+            [0.; 4]
+        };
         self.hand
             .clamp_grip(self.angle, self.velocity, command.brace, wrap);
         request[6] -= self.hand.tendon_nm;

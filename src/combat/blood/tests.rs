@@ -12,7 +12,7 @@ use super::{
     worker::{Event, Line, Tick},
 };
 use crate::{
-    combat::{flesh::Lost, wound::Depths},
+    combat::{Make, flesh::Lost, wound::Depths},
     footing::Footing,
     people::{Rigid, Weights},
 };
@@ -74,7 +74,7 @@ fn stage(clothed: bool) -> Stage {
         },
         reach: vec![(Vec3::new(0., 0., 1.08), 0.32)],
     };
-    Stage::new([man(), man()], blade())
+    Stage::new([man(), man()], vec![blade()])
 }
 
 fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
@@ -125,6 +125,7 @@ impl Room {
         Blow {
             owner: 1 - cut.actor,
             sword: Mat4::from_rotation_translation(turn, place.point(cut.entry - cut.along * 0.4)),
+            make: Default::default(),
             along: 0.5,
             velocity: cut.inward * 7.,
             energy: 0.7,
@@ -143,8 +144,9 @@ impl Room {
     }
 
     /// Both swords hang still in the air.
-    fn swords() -> [Mat4; 2] {
-        [Mat4::from_translation(Vec3::new(0., 1., 1.)); 2]
+    fn swords() -> ([Mat4; 2], [&'static Make; 2]) {
+        let at = Mat4::from_translation(Vec3::new(0., 1., 1.));
+        ([at; 2], Default::default())
     }
 
     fn pass(&self, stage: &mut Stage, dt: f32) {
@@ -347,9 +349,11 @@ fn the_thread_gives_the_same_blood_at_any_picture_rate() {
             let blow = (cut, room.blow(&cut), room.bodies.clone());
             line.tell(Event::Blow(Box::new(blow)));
             for tick in 1..=240 {
+                let (swords, makes) = Room::swords();
                 line.tell(Event::Tick(Box::new(Tick {
                     bodies: room.bodies.clone(),
-                    swords: Room::swords(),
+                    swords,
+                    makes,
                     pressure: [1.; 2],
                     dt: 1. / 120.,
                 })));
