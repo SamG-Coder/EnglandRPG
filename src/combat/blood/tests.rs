@@ -9,7 +9,11 @@ use super::{
     stage::{Around, Balance, Blow, Man, Stage},
     worker::{Event, Line, Tick},
 };
-use crate::{combat::wound::Depths, footing::Footing, people::Weights};
+use crate::{
+    combat::wound::Depths,
+    footing::Footing,
+    people::{Rigid, Weights},
+};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use std::sync::{Arc, LazyLock};
 
@@ -197,6 +201,31 @@ fn every_microlitre_is_somewhere_from_the_wound_to_the_ground() {
         } else {
             // It runs down the skin, hangs from the edge and falls.
             assert!(b.linen + b.wool == 0. && b.ground > 0.3 * b.shed, "{b:?}");
+        }
+    }
+}
+
+#[test]
+fn blood_on_a_man_on_his_back_spreads_and_runs_over_his_sides() {
+    let mut room = Room::new(0.);
+    // What was in front of him is now above.
+    room.bodies.roots[0] = Rigid {
+        rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        offset: Vec3::Z * 0.4,
+    };
+    for (clothed, vessels) in [(false, 0.012), (true, 0.)] {
+        let mut s = stage(clothed);
+        room.strike(&mut s, deep(0, 0., 1.1, vessels));
+        for _ in 0..1200 {
+            room.pass(&mut s, 1. / 60.);
+        }
+        let b = s.balance();
+        assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{b:?}");
+        assert!(b.shed > 1500. && b.beads < 0.4 * b.shed, "{b:?}");
+        if clothed {
+            assert!(b.linen + b.wool > 0.5 * b.shed, "{b:?}");
+        } else {
+            assert!(b.ground > 0.4 * b.shed, "{b:?}");
         }
     }
 }

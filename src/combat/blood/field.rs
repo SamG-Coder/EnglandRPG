@@ -314,6 +314,9 @@ impl Field {
         mut weight: impl FnMut(&Cell) -> f32,
     ) -> f32 {
         wetted.clear();
+        if volume <= 0. {
+            return 0.;
+        }
         let sheet = self.coats[coat].sheet.clone();
         let base = self.coats[coat].base;
         let mut part: [(u32, u32, f32); 256] = [(0, 0, 0.); 256];
@@ -340,7 +343,7 @@ impl Field {
             self.follow(coat, brick, cell as usize);
             wetted.push(cell);
         }
-        volume - total * share
+        (volume - total * share).max(0.)
     }
 
     /// Wet every cell in the box around `p` to at least `depth` millimetres.

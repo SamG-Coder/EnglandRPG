@@ -350,9 +350,9 @@ impl Seep {
         rest
     }
 
-    /// How full the yarns are at a cell, from dry to dripping.
-    pub fn full(&self, cell: u32) -> f32 {
-        self.full[cell as usize]
+    /// Millimetres of blood per second that a cell pressed on the skin takes.
+    pub fn thirst(&self, cell: u32) -> f32 {
+        0.42 * (1.08 - self.full[cell as usize]).clamp(0., 1.)
     }
 
     /// One slice of one body. `ground` gives the height below a point.

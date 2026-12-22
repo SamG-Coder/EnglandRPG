@@ -34,13 +34,13 @@ impl Drop {
     }
 
     /// Where it was `behind` seconds ago. The eye sees a falling drop drawn
-    /// out along its path.
+    /// out along its path, as if each picture took a hundredth of a second.
     pub fn transform(&self, behind: f32) -> Mat4 {
         let speed = self.velocity.length();
         let heading = self.velocity.normalize_or(Vec3::NEG_Z);
-        let long = 1. + (speed * 0.30).min(1.5);
+        let long = 1. + (speed * 0.005 / self.radius()).min(3.2);
         let r = self.radius() / MESH;
-        let wide = r / long.powf(0.35);
+        let wide = r / long.sqrt();
         Mat4::from_scale_rotation_translation(
             Vec3::new(wide, wide, r * long),
             Quat::from_rotation_arc(Vec3::Z, heading),

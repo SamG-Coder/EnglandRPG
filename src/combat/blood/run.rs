@@ -110,9 +110,19 @@ impl Swell {
         // A moving bead is drawn out behind and blunt in front.
         let s = d.dot(self.way);
         let long = if s < 0. { self.reach } else { self.front };
-        let q = (far - s * s) / (self.wide * self.wide) + s * s / (long * long);
+        let mut q = (far - s * s) / (self.wide * self.wide) + s * s / (long * long);
         if q >= 1. || c.normal.dot(self.normal) < 0.2 {
             return 0.;
+        }
+        // Surface tension keeps a small one round. The rim of a puddle
+        // follows the skin.
+        let loose = ((self.wide - 0.005) / 0.005).clamp(0., 1.);
+        if loose > 0. {
+            let rim = 0.75 * drift(c.point * 80.) + 0.25 * drift(c.point * 230.);
+            q *= 1. + 1.3 * loose * rim;
+            if q >= 1. {
+                return 0.;
+            }
         }
         self.peak * (1. - q)
     }
@@ -348,7 +358,16 @@ impl Runs {
         if (lift > 0.25 * strength && b.volume > limit) || b.volume * lift.max(strength) > 2400. {
             let gone = b.volume * if steel { 0.86 } else { 0.76 };
             b.volume -= gone;
-            left.push(fell(b.at + normal * r, gone, b.velocity));
+            // Under a garment it falls no further than that.
+            left.push(match b.known.and_then(|k| k.cover) {
+                Some((coat, cell, _)) => Left::Soaked {
+                    coat,
+                    cell,
+                    volume: gone,
+                    from: (b.coat, b.at, b.normal),
+                },
+                None => fell(b.at + normal * r, gone, b.velocity),
+            });
             b.idle = 0.;
         }
         let dir = tangent / strength.max(1e-6);

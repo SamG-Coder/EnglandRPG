@@ -27,6 +27,12 @@ pub(super) const BLADES: usize = 8;
 const HEMS: usize = 48;
 /// Microlitres that hang from a wet hem before a drop falls.
 const DRIP: f32 = 38.;
+/// Half width of a resting bead from which it is a puddle, and the widest
+/// that one can be. Its rim may lie as far below its middle as `BRIM` before
+/// it runs over. In metres.
+const PUDDLE: f32 = 0.006;
+const WIDEST: f32 = 0.028;
+const BRIM: f32 = 0.0018;
 
 /// Skin, linen, wool and leather of one man, and a ball around the skin of
 /// each joint.
@@ -450,22 +456,11 @@ impl Stage {
             let known = match b.known {
                 Some(k) if k.at.distance_squared(b.at) < 1e-5 => k,
                 _ => {
-                    // The first garment outside this surface, if any is near.
-                    let mut cover = None;
-                    'gap: for i in 0..6 {
-                        let p = b.at + b.normal * (0.0015 + 0.002 * i as f32);
-                        for coat in b.coat + 1..4 * actor + 3 {
-                            if let Some((id, _)) = sheets[coat].touch(p) {
-                                let firm = (1. - i as f32 / 6.) * press(b.at, 62.);
-                                cover = Some((coat, base[coat] + id, firm));
-                                break 'gap;
-                            }
-                        }
-                    }
+                    let cover = cover(sheets, b.coat, b.at, b.normal);
                     let k = Known {
                         at: b.at,
                         weights: (around.skin)(actor, b.at),
-                        cover,
+                        cover: cover.map(|(coat, id, firm)| (coat, base[coat] + id, firm)),
                     };
                     b.known = Some(k);
                     k
@@ -475,9 +470,9 @@ impl Stage {
             let carry = b.place.map_or(Vec3::ZERO, |old| {
                 (place.point(b.at) - old.point(b.at)) / b.wait
             });
-            let thirst = known.cover.map_or(0., |(_, cell, firm)| {
-                0.42 * firm * (1.08 - seep.full(cell)).clamp(0., 1.)
-            });
+            // See `puddles` for larger ones.
+            let small = known.cover.filter(|_| b.radius() < PUDDLE);
+            let thirst = small.map_or(0., |(_, cell, firm)| firm * seep.thirst(cell));
             Local {
                 pull: place.rotation.conjugate() * G,
                 thirst,
@@ -502,6 +497,7 @@ impl Stage {
                 b.volume -= give - rest;
             }
         }
+        self.puddles(&mut runs, around);
         self.runs = runs;
         for l in left.drain(..) {
             match l {
@@ -537,11 +533,85 @@ impl Stage {
                     let c = &self.field.coats[coat];
                     let p = c.sheet.cell(cell - c.base).point;
                     let rest = self.pour(coat, p, 0.003, 0.0055, volume, 2., around);
-                    self.runs.place(from.0, from.1, from.2, rest);
+                    if rest > 4. {
+                        self.run_on(coat, p, from.2, rest, around);
+                    } else {
+                        self.runs.place(from.0, from.1, from.2, rest);
+                    }
                 }
             }
         }
         self.left = left;
+    }
+
+    /// A resting bead that has grown large, as on the chest of a man who lies
+    /// on his back. The cloth over it drinks from all of it, and it runs over
+    /// where its rim lies lowest.
+    fn puddles(&mut self, runs: &mut Runs, around: &Around) {
+        use std::f32::consts::{PI, TAU};
+        for i in 0..runs.beads.len() {
+            let b = runs.beads[i];
+            let r = b.radius();
+            if b.coat >= BLADES || r < PUDDLE || b.velocity.length_squared() > 4e-4 {
+                continue;
+            }
+            let Some(place) = b.place else { continue };
+            let sheet = self.field.coats[b.coat].sheet.clone();
+            let (x, y) = b.normal.any_orthonormal_pair();
+            // Along the surface, which may curve away under a wide puddle.
+            let around_it = |turn: f32, far: f32| {
+                let mut way = x * turn.cos() + y * turn.sin();
+                let steps = (far / 0.004).ceil();
+                (0..steps as usize).try_fold((b.at, b.normal), |(p, n), _| {
+                    way = (way - n * way.dot(n)).normalize_or_zero();
+                    sheet.settle(p + way * (far / steps), n)
+                })
+            };
+            let samples = (r / 0.004).ceil().min(6.);
+            let area = PI * r * r * 1e6 / samples;
+            for _ in 0..samples as usize {
+                let (turn, far) = (TAU * self.random(), r * self.random().sqrt());
+                let Some((p, n)) = around_it(turn, far) else {
+                    continue;
+                };
+                let Some((coat, id, firm)) = cover(&self.sheets, b.coat, p, n) else {
+                    continue;
+                };
+                let thirst = self.seep.thirst(self.field.coats[coat].base + id);
+                let give = (firm * thirst * area * DT).min(runs.beads[i].volume);
+                let to = self.sheets[coat].cell(id).point;
+                let rest = self.pour(coat, to, 0.003, 0.0055, give, 2., around);
+                runs.beads[i].volume -= give - rest;
+            }
+            if !(self.tick as usize + i).is_multiple_of(6) {
+                continue;
+            }
+            let down = place.rotation.conjugate() * Vec3::NEG_Z;
+            let low = (0..12)
+                .filter_map(|k| {
+                    let turn = TAU * k as f32 / 12.;
+                    around_it(turn, r).map(|(p, _)| (turn, (p - b.at).dot(down)))
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((turn, drop)) = low
+                && (drop > BRIM || r > WIDEST)
+                && let Some((p, n)) = around_it(turn, r + 0.006)
+            {
+                // What runs over keeps the way between the two wet.
+                let half = 0.008;
+                let rim = b.at.lerp(p, r / (r + 0.006));
+                let film = self.field.paint(
+                    b.coat,
+                    rim,
+                    half,
+                    |_| (),
+                    |c| 0.24 * (1. - c.point.distance_squared(rim) / (half * half)).max(0.),
+                );
+                let over = (0.25 * runs.beads[i].volume).min(150.);
+                runs.beads[i].volume -= over + film;
+                runs.place(b.coat, p, n, over);
+            }
+        }
     }
 
     /// Give blood to the cloth around `p`, most of it to the middle.
@@ -637,6 +707,7 @@ impl Stage {
     /// Collect what has reached the edge of a garment.
     fn gather(&mut self, d: Drain) {
         let full = self.hems.len() == HEMS;
+        // It creeps along the edge to the lowest point nearby.
         let near = self
             .hems
             .iter_mut()
@@ -646,7 +717,7 @@ impl Stage {
                 far(a).total_cmp(&far(b))
             });
         match near {
-            Some(h) if full || h.point.distance(d.point) < 0.013 => {
+            Some(h) if full || h.point.distance(d.point) < 0.028 => {
                 h.volume += d.volume;
                 h.idle = 0.;
                 if h.coat == d.coat && (d.at.z < h.at.z || h.point == d.point) {
@@ -788,11 +859,35 @@ impl Stage {
         let r = 0.0011 * volume.cbrt() + 0.0015;
         let rest = self.pour(coat, p, r, 1.1 * r, volume, 1.4, around);
         self.field.show(coat, p, r);
-        if rest > 0. {
-            // Cloth that is already full lets the rest go.
-            let place = around.bodies.place(coat / 4, (around.skin)(coat / 4, p));
-            self.emit(place.point(p + n * 0.006), Vec3::ZERO, rest, around.below);
+        self.run_on(coat, p, n, rest, around);
+    }
+
+    /// Cloth that is full lets blood run down over it, to the first place
+    /// that still has room or to its lowest edge.
+    fn run_on(&mut self, coat: usize, mut p: Vec3, mut n: Vec3, volume: f32, around: &Around) {
+        let most = if coat % 4 == 2 { 1.6 } else { 1.1 };
+        let sheet = self.sheets[coat].clone();
+        let place = around.bodies.place(coat / 4, (around.skin)(coat / 4, p));
+        let down = place.rotation.conjugate() * Vec3::NEG_Z;
+        let mut rest = volume;
+        for _ in 0..90 {
+            rest = self.pour(coat, p, 0.005, 0.008, rest, most, around);
+            if rest <= 0. {
+                return;
+            }
+            let way = (down - n * down.dot(n)).normalize_or_zero();
+            match sheet.settle(p + way * 0.006, n) {
+                Some((q, m)) if (q - p).dot(down) > 0.0015 => (p, n) = (q, m),
+                _ => break,
+            }
         }
+        self.gather(Drain {
+            coat,
+            volume: rest,
+            point: p,
+            normal: n,
+            at: place.point(p),
+        });
     }
 
     /// Put what changed in an empty box for the picture. Nothing before the
@@ -870,6 +965,16 @@ impl Stage {
             self.books.landed as usize,
         ]
     }
+}
+
+/// The first garment over a place on the skin, if any is near: the cell of it
+/// and how firmly it lies on, from zero to one.
+fn cover(sheets: &[Arc<Sheet>], coat: usize, p: Vec3, out: Vec3) -> Option<(usize, u32, f32)> {
+    (0..6).find_map(|i| {
+        let at = p + out * (0.0015 + 0.002 * i as f32);
+        let firm = (1. - i as f32 / 6.) * press(p, 62.);
+        (coat + 1..coat / 4 * 4 + 3).find_map(|k| sheets[k].touch(at).map(|(id, _)| (k, id, firm)))
+    })
 }
 
 /// Placement of one joint from its dual quaternion.

@@ -125,9 +125,10 @@ impl Wound {
         let mut outlets = [Outlet::default(); OUTLETS];
         let mut covered = 0;
         for (i, o) in outlets[..count].iter_mut().enumerate() {
-            o.s = (i as f32 + 0.5) * gap - 0.5 * cut.length;
-            let m = drift(cut.entry * 91. + Vec3::X * (o.s * 70. + seed));
-            o.ease = 0.04 + m * m;
+            // It wells up at a few places, and never at equal distances.
+            let m = |per: f32| drift(cut.entry * 91. + Vec3::X * (i as f32 * per + seed));
+            o.s = (i as f32 + 0.25 + 0.5 * m(1.7)) * gap - 0.5 * cut.length;
+            o.ease = 0.02 + 2. * m(0.63).powi(4);
             o.skin = find(coat, o.s, cut.entry, 0.022);
             let from = o.skin.map_or(cut.entry, |p| p.0 - cut.along * o.s);
             for k in 0..2 {
