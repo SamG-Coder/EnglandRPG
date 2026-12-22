@@ -465,13 +465,17 @@ void applyMarks(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,float turf,v
     if(cloth){
         // Fibres send light through the blood more than once, and a dark dye
         // leaves little of it to come back until blood coats them all.
-        vec3 deep=bloodDeep(.6*s.amount.x,dry);
+        float nap=layer==20u?1.:0.;
         float body=smoothstep(.02,.35,luma(rho));
         float full=clamp(s.amount.x/max(s.hold,.01),0.,1.);
-        body=mix(mix(.20,.62,smoothstep(.12,.85,full)),.94,body);
+        body=mix(mix(.42,.62,smoothstep(.12,.85,full)),.94,body);
         rho*=1.-.30*smoothstep(.05,.7,full)*(1.-dry);
-        float nap=layer==20u?1.:0.;
-        rho=bloodTint(rho,3.*min(s.amount.x,.5),dry,deep*grain*body*mix(1.,.78,nap));
+        // Linen draws it in evenly. On a nap it lies in patches until they
+        // meet, and wool of its own colour shows between them.
+        float laid=1.-nap*exp(-s.amount.x*(.4+.6*grain*grain)/.07);
+        float held=s.amount.x/max(laid,.02);
+        vec3 deep=bloodDeep(.6*held,dry)*grain*body*mix(1.,.78,nap);
+        rho=mix(rho,bloodTint(rho,3.*min(held,.5),dry,deep),laid);
         // Wet fibres mirror less than dry ones, since blood bends light
         // almost as they do.
         float damp=full*(1.-dry);
