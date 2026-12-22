@@ -9,18 +9,22 @@ mod folk;
 mod lying;
 mod man;
 pub mod money;
+mod rounds;
 mod things;
 mod time;
 mod trade;
+mod witness;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
-pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
+pub use folk::{Act, Folk, Person};
 pub use lying::{Lying, Taken};
 pub use man::{At, Man};
+pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, traders};
+pub use witness::{SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 
 use anyhow::{Context, Result, ensure};
@@ -70,6 +74,9 @@ pub struct Parish {
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
+    /// When it began to rain, and when it rained last.
+    #[serde(default)]
+    pub rain: Option<[Moment; 2]>,
     /// What everybody has at home, by the short name in the story.
     #[serde(default)]
     pub chests: BTreeMap<String, Chest>,
@@ -103,6 +110,7 @@ impl Parish {
             now: Moment::at(START.0, START.1),
             man,
             folk: Folk::new(),
+            rain: None,
             chests: BTreeMap::new(),
             lying: vec![],
             worked: BTreeMap::new(),
@@ -151,7 +159,9 @@ impl Parish {
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
-                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
+                && (self.folk.values())
+                    .flat_map(|p| p.at.into_iter().chain(p.faces))
+                    .all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())

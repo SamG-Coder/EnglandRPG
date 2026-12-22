@@ -111,6 +111,7 @@ mod tests {
                 gate: None,
                 view,
                 lens: view,
+                weather: Default::default(),
             };
             assert!(living.press(K::KeyZ, around));
             (living.parish.man.drawn, living.cue().map(|cue| cue.0))

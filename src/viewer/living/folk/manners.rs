@@ -1,0 +1,375 @@
+//! What somebody does when something is in his way. Two who meet in a door
+//! make room for each other. Whoever finds somebody in it waits, looks for
+//! another way and steps aside if there is none. Whoever comes to the gate
+//! and finds it shut opens it, goes through and shuts it behind him.
+use super::*;
+
+/// Seconds without getting on after which one of two makes room, after which
+/// somebody looks for another way, and after which he gives up.
+const STANDS: f32 = 1.2;
+const LONG: f32 = 4.;
+const NEVER: f32 = 12.;
+/// Seconds that he waits until somebody has passed whom he has made room for,
+/// and until he tries again where there was no way through.
+const PASSES: f32 = 3.;
+const LATER: f32 = 7.;
+/// Metres within which somebody before him is in his way, that he keeps from
+/// the way of somebody for whom he makes room, and that he needs to himself
+/// where he takes hold of the gate.
+const CLOSE: f32 = 1.5;
+const OFF: f32 = 1.;
+const ALONE: f32 = 0.85;
+/// How much longer another way can be, in metres.
+const DETOUR: f32 = 60.;
+/// He sees from so many metres away that the gate is shut, opens one leaf
+/// until so much of its turn is left, and goes at this pace with it.
+const GATE: f32 = 2.4;
+const AJAR: f32 = 0.36;
+const PACE: f32 = 0.75;
+/// The most that a leaf turns in a second, as a share of its whole turn.
+const TURNS: f32 = 0.8;
+
+/// He has a leaf of the gate to himself. The side is 1 if he comes out of the
+/// yard and -1 if he comes from the lane.
+#[derive(Clone, Copy)]
+pub(super) struct Swing {
+    leaf: usize,
+    side: f32,
+    step: Step,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Step {
+    /// He goes to its free end, opens it, goes round that end and shuts it.
+    Comes,
+    Opens,
+    Rounds,
+    Shuts,
+}
+
+/// Whoever has a leaf in his hand lets go of it. It stays as it is, or turns
+/// at once.
+pub(super) fn let_go(now: &mut Now, shut: Option<f32>) {
+    if let Some(gate) = &mut now.gate
+        && let Some(leaf) = gate.held.take()
+        && let Some(shut) = shut
+    {
+        gate.turn(now.floor, leaf, shut);
+    }
+}
+
+impl Village {
+    /// He is on his way, and somebody or the gate may be in it.
+    pub(super) fn mind_the_way(&mut self, i: usize, now: &mut Now) -> Result<()> {
+        let Some((at, _, Some(course))) = self.stand(i, now).filter(|_| i < self.bodies) else {
+            return Ok(());
+        };
+        let (stuck, left) = (course.stuck(), course.left());
+        let ahead: Vec<Vec2> = (0..=12).map(|k| course.ahead(0.25 * k as f32)).collect();
+        // Another way has been found.
+        let place = self.all[i].place;
+        if let Some((_, way)) = self.all[i].way.take_if(|(to, _)| *to == place) {
+            if way.length() < left + DETOUR && way.at(0.).distance(at) < START {
+                let round = self.all[i].round.context("he has a place")?;
+                let pace = self.rounds.rounds[round].pace;
+                let side = self.all[i].side;
+                self.send(i, Course::new(way, 0., pace), side, now);
+            } else {
+                self.step_aside(i, &ahead[..9], at, LATER, now);
+            }
+            return Ok(());
+        }
+        if self.come_to_the_gate(i, at, &ahead, now)? || stuck < STANDS {
+            return Ok(());
+        }
+        if self.all[i].wait > 0. {
+            // There is no other way.
+            self.step_aside(i, &ahead[..9], at, LATER, now);
+            return Ok(());
+        }
+        let on = (ahead[4] - at).normalize_or_zero();
+        let near = |(_, there): &(Option<usize>, Vec2)| {
+            let way = *there - at;
+            way.length() < CLOSE && way.dot(on) > 0.2 * way.length()
+        };
+        let people = self.people(now).into_iter();
+        let before = (people.filter(|(who, _)| *who != Some(i)))
+            .filter(near)
+            .min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)));
+        let other = before.and_then(|(who, _)| who);
+        if let Some(k) = other
+            && self.makes_room(i, k, &ahead, now)
+        {
+            return Ok(());
+        }
+        if stuck > LONG && self.all[i].asked.is_none() {
+            // He looks at whoever it is.
+            if before.is_some() {
+                self.all[i].eyes.turn_to(other.map_or(0, |k| k + 1));
+            }
+            let there = before.map_or(at + on * OFF, |(_, there)| there);
+            self.ask(i, place, Some(there), now)?;
+        }
+        Ok(())
+    }
+
+    /// One of the two steps aside: whoever only stands there, or else the one
+    /// who has less far to go.
+    fn makes_room(&mut self, i: usize, k: usize, his: &[Vec2], now: &mut Now) -> bool {
+        let man = &self.all[k];
+        let sleeps = man.round.is_none()
+            || matches!(man.goes, Goes::Nowhere)
+                && self.rounds.places[man.place].does == Act::Sleep;
+        if sleeps
+            || man.called.is_some()
+            || matches!(man.goes, Goes::Through(_) | Goes::Aside)
+            || self.fights(k, now)
+        {
+            return false;
+        }
+        let Some((there, _, course)) = self.stand(k, now) else {
+            return false;
+        };
+        let at = his[0];
+        let other: Option<Vec<Vec2>> =
+            course.map(|c| (0..=12).map(|n| c.ahead(0.25 * n as f32)).collect());
+        let theirs = self.spot_aside(k, his, now);
+        let own = other.and_then(|other| self.spot_aside(i, &other, now));
+        let far = |spot: &Option<Vec2>, from: Vec2| spot.map_or(f32::MAX, |p| p.distance(from));
+        if far(&own, at) < far(&theirs, there) {
+            self.give_way(i, own, there, PASSES, now)
+        } else {
+            self.give_way(k, theirs, at, PASSES, now)
+        }
+    }
+
+    /// He frees this way and waits there for a while.
+    fn step_aside(&mut self, i: usize, way: &[Vec2], from: Vec2, wait: f32, now: &mut Now) {
+        let spot = self.spot_aside(i, way, now);
+        if !self.give_way(i, spot, from, wait, now) {
+            // There is no room for it either. He stays and tries again.
+            (self.all[i].goes, self.all[i].wait) = (Goes::Soon, wait);
+        }
+    }
+
+    fn give_way(
+        &mut self,
+        i: usize,
+        spot: Option<Vec2>,
+        to: Vec2,
+        wait: f32,
+        now: &mut Now,
+    ) -> bool {
+        let Some((spot, (at, ..))) = spot.zip(self.stand(i, now)) else {
+            return false;
+        };
+        let way = Arc::new(Way::through(vec![at, spot]));
+        let side = (to - spot).normalize_or(self.all[i].side);
+        self.send(i, Course::new(way, 0., 1.), side, now);
+        let man = &mut self.all[i];
+        (man.goes, man.wait) = (Goes::Aside, wait + at.distance(spot));
+        (man.way, man.asked) = (None, None);
+        true
+    }
+
+    /// The nearest point where he is not in anybody's way.
+    fn spot_aside(&self, i: usize, way: &[Vec2], now: &mut Now) -> Option<Vec2> {
+        let (at, ..) = self.stand(i, now)?;
+        let others = self.people(now).into_iter();
+        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
+            .map(|(_, at)| at)
+            .collect();
+        // Nobody is in his own way.
+        self.others.take_room(now.floor, false);
+        let floor = &*now.floor;
+        let round = |n: usize| Vec2::from_angle(n as f32 * std::f32::consts::FRAC_PI_8);
+        let open = |p: Vec2| {
+            floor.clear(p)
+                && way.iter().all(|q| q.distance(p) > OFF)
+                && others.iter().all(|q| q.distance(p) > APART)
+                && (0..16)
+                    .filter(|n| floor.clear(p + round(*n) * 0.45))
+                    .count()
+                    > 11
+        };
+        let reached = |p: Vec2| {
+            let steps = (at.distance(p) / 0.2).ceil().max(1.);
+            (1..steps as usize).all(|n| {
+                let q = at.lerp(p, n as f32 / steps);
+                floor.clear(q)
+                    && others.iter().all(|o| {
+                        let far = o.distance(q);
+                        far > 0.6 || far > o.distance(at)
+                    })
+            })
+        };
+        let spot = [0.7, 1., 1.4, 1.9, 2.5, 3.2]
+            .into_iter()
+            .flat_map(|far| (0..16).map(move |n| at + round(n) * far))
+            .find(|p| open(*p) && reached(*p));
+        self.others.take_room(now.floor, true);
+        spot
+    }
+
+    /// Whether the gate is before him and shut, and what he does then.
+    fn come_to_the_gate(
+        &mut self,
+        i: usize,
+        at: Vec2,
+        ahead: &[Vec2],
+        now: &mut Now,
+    ) -> Result<bool> {
+        let Some(gate) = now.gate.as_deref().filter(|gate| gate.shut() != [0.; 2]) else {
+            return Ok(false);
+        };
+        let leaves = gate.obstacles();
+        let shut = gate.shut().map(|shut| shut > AJAR + 0.01);
+        let meets = |p: &Vec2| (0..2).any(|n| shut[n] && leaves[n].distance(*p) < 0.3);
+        let Some(there) = ahead.iter().position(meets) else {
+            return Ok(false);
+        };
+        if 0.25 * there as f32 > GATE {
+            return Ok(false);
+        }
+        if gate.busy() || gate.held.is_some() {
+            // Somebody has it in his hand.
+            self.all[i].halts = Some(ahead[there] - at);
+            return Ok(true);
+        }
+        let near = |n: &usize| gate.end(*n, 1.)[0].distance(at);
+        let leaf = (0..2)
+            .filter(|n| shut[*n])
+            .min_by(|a, b| near(a).total_cmp(&near(b)))
+            .context("a leaf is shut")?;
+        if shut != [true; 2] && self.all[i].wait <= 0. {
+            // The other half is open.
+            let end = gate.end(leaf, gate.shut()[leaf])[0];
+            if self.all[i].asked.is_none() {
+                self.ask(i, self.all[i].place, Some(end), now)?;
+            }
+            return Ok(true);
+        }
+        let [end, yard] = gate.end(leaf, 1.);
+        let side = if (at - end).dot(yard) > 0. { 1. } else { -1. };
+        let stance = gate.stance(leaf, gate.shut()[leaf], side);
+        let people = self.people(now).into_iter();
+        let other = (people.filter(|(who, _)| *who != Some(i)))
+            .find(|(_, there)| there.distance(stance) < ALONE);
+        if let Some((who, there)) = other {
+            // Somebody stands in his way there. He looks at him and waits.
+            self.all[i].eyes.turn_to(who.map_or(0, |k| k + 1));
+            self.step_aside(i, &ahead[..9], there, LATER, now);
+            return Ok(true);
+        }
+        if let Some(gate) = &mut now.gate {
+            gate.held = Some(leaf);
+        }
+        let way = Arc::new(Way::through(vec![at, stance]));
+        self.send(i, Course::new(way, 0., 1.1), -side * yard, now);
+        self.all[i].goes = Goes::Through(Swing {
+            leaf,
+            side,
+            step: Step::Comes,
+        });
+        Ok(true)
+    }
+
+    /// He has a leaf in his hand, or is about to.
+    pub(super) fn go_through(&mut self, i: usize, swing: Swing, now: &mut Now) {
+        let Swing { leaf, side, step } = swing;
+        let Some((at, front, course)) = self.stand(i, now) else {
+            return;
+        };
+        let (walks, stuck) = (course.is_some(), course.map_or(0., Course::stuck));
+        let others = self.people(now).into_iter();
+        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
+            .map(|(_, at)| at)
+            .collect();
+        let (dt, wait) = (now.dt, self.all[i].wait);
+        let Some(gate) = &mut now.gate else {
+            return;
+        };
+        let shut = gate.shut()[leaf];
+        // The leaf comes along with him, unless somebody stands there.
+        let holds = match step {
+            Step::Opens => Some((side, -1., AJAR)),
+            Step::Shuts => Some((-side, 1., 1.)),
+            Step::Comes | Step::Rounds => None,
+        };
+        if let Some((face, way, goal)) = holds {
+            let there = if walks {
+                gate.turned(leaf, face, at)
+            } else {
+                goal
+            };
+            let next = shut + (there - shut).clamp(-TURNS * dt, TURNS * dt);
+            if gate.admitted(leaf, (next + 0.08 * way).clamp(0., 1.), &others) {
+                gate.turn(now.floor, leaf, next);
+                self.all[i].wait = LATER;
+            } else {
+                self.all[i].halts = Some(front);
+                if wait <= 0. {
+                    // He leaves it as it is.
+                    let_go(now, None);
+                    (self.all[i].goes, self.all[i].halts) = (Goes::Soon, None);
+                    return;
+                }
+            }
+            if walks || (next - there).abs() > 1e-3 {
+                return;
+            }
+        } else if walks && stuck < NEVER {
+            return;
+        }
+        // He is there, and goes on with the next step.
+        let arc = |face: f32, from: f32, to: f32| {
+            let points = (0..=12).map(|n| {
+                let shut = from + (to - from) * n as f32 / 12.;
+                gate.stance(leaf, shut, face)
+            });
+            Course::new(Arc::new(Way::through(points.collect())), 0., PACE).holding(side > 0.)
+        };
+        let (starts, next) = match step {
+            Step::Comes => (
+                gate.stance(leaf, shut, side),
+                (shut > AJAR).then(|| (Step::Opens, arc(side, shut, AJAR))),
+            ),
+            Step::Opens => {
+                let [end, yard] = gate.end(leaf, shut);
+                let out = (end - gate.stance(leaf, shut, side)).reject_from(yard);
+                let out = out.normalize_or_zero();
+                let beside = |face: f32| end + yard * (0.5 * face) + out * 0.25;
+                let points = vec![at, beside(side), end + out * 0.62, beside(-side)];
+                let points = [points, vec![gate.stance(leaf, shut, -side)]].concat();
+                let way = Arc::new(Way::through(points));
+                (at, Some((Step::Rounds, Course::new(way, 0., 1.))))
+            }
+            Step::Rounds => (
+                gate.stance(leaf, shut, -side),
+                Some((Step::Shuts, arc(-side, shut, 1.))),
+            ),
+            Step::Shuts => (at, None),
+        };
+        match next.filter(|_| at.distance(starts) < 0.12) {
+            Some((step, course)) => {
+                // At the end of it he has the leaf before him.
+                let (turned, face) = match step {
+                    Step::Opens => (AJAR, side),
+                    Step::Shuts => (1., -side),
+                    Step::Comes | Step::Rounds => (shut, -side),
+                };
+                let [_, yard] = gate.end(leaf, turned);
+                self.send(i, course, -face * yard, now);
+                self.all[i].goes = Goes::Through(Swing { step, ..swing });
+                self.all[i].wait = LATER;
+            }
+            None => {
+                // Either it is done, or somebody has come in his way.
+                let done = step == Step::Shuts;
+                let_go(now, done.then_some(1.));
+                let wait = if done { 0. } else { LATER };
+                (self.all[i].goes, self.all[i].wait) = (Goes::Soon, wait);
+            }
+        }
+    }
+}

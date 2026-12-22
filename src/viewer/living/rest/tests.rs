@@ -43,6 +43,7 @@ impl Stage {
             gate: None,
             view: self.control,
             lens: self.control,
+            weather: Default::default(),
         };
         (&mut self.living, around)
     }
