@@ -119,7 +119,14 @@ impl Structure {
         updatable: bool,
         scratch_cursor: &mut u64,
     ) -> Result<Self> {
-        let mut flags = Flags::PREFER_FAST_TRACE;
+        // A body or tree is refitted in every frame it moves. The driver
+        // makes a structure asked to build fast much cheaper to refit, and
+        // rays cross it almost as quickly.
+        let mut flags = if updatable && level == Level::BOTTOM_LEVEL {
+            Flags::PREFER_FAST_BUILD
+        } else {
+            Flags::PREFER_FAST_TRACE
+        };
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
         }
