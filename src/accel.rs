@@ -13,6 +13,7 @@ mod mesh_inputs;
 mod opacity;
 mod opened;
 mod press;
+mod tray;
 
 use crate::{
     clock,
@@ -55,9 +56,19 @@ struct Staging<'a> {
     g: &'a Rc<Gpu>,
     cmd: vk::CommandBuffer,
     uploads: Vec<Buffer>,
+    tray: Option<tray::Tray<'a>>,
 }
 
-impl Staging<'_> {
+impl<'a> Staging<'a> {
+    fn new(g: &'a Rc<Gpu>, cmd: vk::CommandBuffer) -> Self {
+        Self {
+            g,
+            cmd,
+            uploads: vec![],
+            tray: None,
+        }
+    }
+
     #[track_caller]
     fn upload<T: Pod>(&mut self, data: &[T], extra: Usage) -> Result<Buffer> {
         self.upload_pair(data, &[], extra)
@@ -66,16 +77,17 @@ impl Staging<'_> {
     #[track_caller]
     fn upload_pair<T: Pod>(&mut self, data: &[T], tail: &[T], extra: Usage) -> Result<Buffer> {
         let size = (size_of_val(data) + size_of_val(tail)) as u64;
-        let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
-        src.write_pair(data, tail)?;
-        let dst = Buffer::new(
-            self.g,
-            size,
-            Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra,
-            false,
-        )?;
-        src.copy_to(self.cmd, &dst);
-        self.uploads.push(src);
+        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra;
+        let dst = Buffer::new(self.g, size, usage, false)?;
+        if let Some(tray) = &mut self.tray {
+            tray.carry(&[data, tail].map(bytemuck::cast_slice), &dst, 0)?;
+            self.cmd = tray.commands();
+        } else {
+            let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
+            src.write_pair(data, tail)?;
+            src.copy_to(self.cmd, &dst);
+            self.uploads.push(src);
+        }
         Ok(dst)
     }
 }
@@ -558,14 +570,9 @@ impl World {
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
-        let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
-        let mut stage = Staging {
-            g,
-            cmd,
-            uploads: Vec::new(),
-        };
+        let mut stage = Staging::over_tray(g, q)?;
         let mesh = MeshInputs::upload(&mut stage, s, options.stream_prefix)?;
         let (prefix_offsets, mut tables) = mask::prefixes(s, options.coverage)?;
         let prefix_bytes = size_of_val(tables.as_slice());
@@ -633,7 +640,10 @@ impl World {
             worn
         });
         let worn = worn.collect();
+        let upload_ms = stage.arrive()?;
         crate::load_mark("scene staging and wind");
+        let cmd = q.begin()?;
+        let mut stage = Staging::new(g, cmd);
         q.barrier(
             Stage::TRANSFER,
             BUILD | COMPUTE,
@@ -649,12 +659,6 @@ impl World {
                 Access::SHADER_READ,
             );
         }
-        q.stamp();
-        // Everything is on the card. Free the host's copies before the
-        // structures ask for room.
-        let upload_ms = q.finish(None)?[0];
-        stage.uploads.clear();
-        stage.cmd = q.begin()?;
 
         // Dynamic BLASes use disjoint offsets, then the TLAS reuses the same
         // arena after a barrier. What stands still needs its scratch only

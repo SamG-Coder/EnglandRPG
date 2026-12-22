@@ -2,7 +2,7 @@
 //! headers. Individual levels can lie beyond exact f32 integer range.
 //! Keep all of their offsets in u32 words on both sides of the interface.
 use super::{
-    Kind, Scene, map_address, map_entries,
+    Kind, Scene, fold, map_address, map_entries,
     surface_mips::{self, Chain},
 };
 use crate::nvidia::layers::Layer;
@@ -73,12 +73,18 @@ pub(crate) fn append(
     let mut maps = Vec::new();
     let paired = if s.paired_ground() { 2 } else { 0 };
     for base in source.into_iter().skip(paired) {
-        let (w, h) = (data[base] as usize, data[base + 1] as usize);
+        let (w, h, planes) = fold::shape(&data[base..]);
         let chain = if foliage.contains(&base) {
             if !leaves.contains(&base) || !Chain::leaf_size(w, h) {
                 continue;
             }
             Chain::Leaf
+        } else if w.max(h) >= 2 && planes == 2 {
+            if woven.contains(&base) {
+                Chain::Woven
+            } else {
+                Chain::OpaquePair
+            }
         } else if w.max(h) >= 2
             && data[base + 2..base + 2 + w * h]
                 .iter()

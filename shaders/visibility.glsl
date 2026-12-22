@@ -22,7 +22,11 @@ uint corner(int tri,int k) {return indices[3*tri+k];}
 #include "vertex_pages.glsl"
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
 // Filter colour in linear space. Preserve alpha and all material data as-is.
-struct Footprint { uvec4 taps; vec2 f; uint stride; };
+// The highest bit in the width of a record marks one without a third plane.
+// The alpha of its colours is the roughness (scene/fold.rs).
+const uint FOLDED=0x80000000u;
+ivec2 mapSize(uint off) { return ivec2(mapWord(off)&~FOLDED,mapWord(off+1u)); }
+struct Footprint { uvec4 taps; vec2 f; uint stride; bool folded; };
 // A repeated opaque footprint can cross either seam by at most one
 // texel. The two neighbours independently wrap 0 and size-1.
 Footprint opaqueFootprint(vec2 uv,uint off,ivec2 size) {
@@ -32,16 +36,21 @@ Footprint opaqueFootprint(vec2 uv,uint off,ivec2 size) {
     lo=mix(lo,size-1,lessThan(lo,ivec2(0)));
     hi=mix(hi,ivec2(0),greaterThanEqual(hi,size));
     ivec4 xy=ivec4(lo,hi);
-    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
+    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y),false);
 }
 
 Footprint footprintAt(vec4 uv,uint off) {
-    ivec2 size=ivec2(mapWord(off),mapWord(off+1));
-    if(uv.w<=0.)return opaqueFootprint(uv.xy,off,size);
+    uint wide=mapWord(off);
+    ivec2 size=ivec2(wide&~FOLDED,mapWord(off+1u));
+    if(uv.w<=0.) {
+        Footprint fp=opaqueFootprint(uv.xy,off,size);
+        fp.folded=(wide&FOLDED)!=0u;
+        return fp;
+    }
     vec2 p=clamp(uv.xy,0.,1.)*vec2(size)-.5;
     ivec4 xy=ivec4(floor(p).xyxy)+ivec4(0,0,1,1);
     xy=clamp(xy,ivec4(0),size.xyxy-1);
-    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y));
+    return Footprint(off+2u+uvec4(xy.xzxz+xy.yyww*size.x),fract(p),uint(size.x*size.y),false);
 }
 Footprint footprint(vec4 uv) { return footprintAt(uv,uint(uv.z)); }
 #if defined(SHARED_SRGB) && !defined(RAYGEN)
