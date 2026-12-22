@@ -48,13 +48,15 @@ Mean square slope on a cheek, times 1000, from a direct sum over the same functi
 python tools/people/steady.py target/release/EnglandRPG.exe RESIDENT/resident.json out/steady
 ~~~
 
-| Engine and fitting | Detail displaced | Same pattern | Strength of the detail | Pixels that flash |
+| Film | Detail displaced | Same pattern | Strength of the detail | Pixels that flash |
 |---|---:|---:|---:|---:|
-| Before, first man, sun | 0.04 px | 0.98 | 0.98 | 0.06 % |
-| Now, first man, sun | 0.04 px | 0.98 | 0.98 | 0.06 % |
-| Now, second man, eyes, sun | 0.03 px | 0.99 | 1.00 | 0.17 % |
+| First man, eyes, between two lamps | 0.03 px | 0.98 | 1.01 | 0.001 % |
+| First man, face, sun, earlier state | 0.04 px | 0.98 | 0.98 | 0.06 % |
+| Second man, eyes, sun, earlier state | 0.03 px | 0.99 | 1.00 | 0.17 % |
 
 **Detail displaced** is the shift between the two frames in display pixels, the median over all patches of bare skin. **Same pattern** is their correlation at the best shift, **strength** the contrast left while moving. A pixel **flashes** when it differs from both neighbouring frames by more than 14 of 255 in the same direction.
+
+Only the first film shows the shaders as they are now. The two in the sun were made before the last changes to the iris and the paint. There is no film in rain yet, and none of the engine before this work.
 
 ## Light on the iris
 
@@ -66,8 +68,24 @@ The iris lies behind a clear shell, and a shadow ray stops there. Its light then
 
 The front of the eye is a mirror of two per cent with a radius of seven to nine millimetres. Its image of the sun is a twentieth of a millimetre wide, far below a pixel. A ray through the pixel met it in about one frame of a hundred, and that frame flashed. [eye.glsl](../../../shaders/eye.glsl) now spreads the same energy over the pixel and sends one ray from the mirror point to see whether a lid or a lash is in the way.
 
+## Drops of rain
+
+Rain stands on skin in small drops. A drop gathers light over its whole dome, so the skin seen through it is paler than the skin beside it. Only the edge that leans to the ground is darker. With a dark upper rim every drop looks like a dent.
+
+The shading follows drops with a contact angle of 45 degrees under a rain sky, traced with refraction, inner reflections and diffuse return from the skin. Brightness of the skin seen through a drop, where 1 is the skin beside it:
+
+| Skin faces | Middle | Loss at the rim | Further loss at the lower edge |
+|---|---:|---:|---:|
+| Ahead | 1.52 | 0.68 | 0.31 |
+| 30 degrees upwards | 1.42 | 0.54 | 0.23 |
+| 60 degrees upwards | 1.37 | 0.47 | 0.12 |
+| The sky | 1.36 | 0.46 | 0.00 |
+
+The first loss grows with the square of the distance from the middle, the second with its cube. The shader stays within about a tenth of the traced drops. Red light spreads below the skin and evens out half of the difference, green and blue light keep most of it. Drops do not run or join.
+
 ## Limits
 
 - The three ratios use the smooth normal as their reference and a rough model of the surroundings. Strong local colour in a reflection is averaged with its neighbours.
 - The chart of the body is drawn out of shape at a few places. Pores are 1.5 to 1.9 times as long as wide on the temples. The most distorted fiftieth of the face reaches 2.7 and that of the nose 3.8.
 - Older fittings carry no rest position on skin outside the charts. They get pores on the charts only.
+- The GPU time is not measured in a quiet run yet. One run beside other work, with nobody in view, took 0.4 to 1.6 ms more for each frame than before.
