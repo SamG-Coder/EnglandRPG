@@ -67,7 +67,7 @@
       "id": "tithe",
       "name": "Carting the tenth sheaf",
       "months": [9, 10],
-      "when": [["1368-09-11", "1368-10-14"]],
+      "when": [["1368-09-11", "1368-10-02"]],
       "hires": ["thomas"],
       "place": "the fields and the tithe barn",
       "hours": ["06:15", "17:45"],

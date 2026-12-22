@@ -1,0 +1,3567 @@
+{
+  "date": "1368-09-04",
+  "houses": [
+    {
+      "id": "west-1",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 2,
+        "sheep": 24,
+        "pigs": 1,
+        "geese": 6,
+        "hens": 9
+      },
+      "note": "The last house before the path drops to the church. Magota's husband and two daughters died in the summer of 1362. His sword is still in the chest. Cheeses of ewes' milk dry on a board under the eaves.",
+      "basis": "R"
+    },
+    {
+      "id": "west-2",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 3,
+      "rent_farthings": 1296,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 4,
+        "horses": 1,
+        "cows": 3,
+        "sheep": 50,
+        "pigs": 3,
+        "geese": 8,
+        "hens": 12
+      },
+      "note": "Thomas Hudson's first wife died in 1361 with two children, so nobody here is between five and seventeen. The brass pot over the fire came from the Wilkynsons of East Row, taken for a debt the same winter.",
+      "basis": "R"
+    },
+    {
+      "id": "west-3",
+      "row": "west",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 2,
+        "geese": 0,
+        "hens": 6
+      },
+      "note": "An ale-stake hangs over the door when there is ale. The pigs live on spent malt. Joan never married. The father of her daughter's boy is Robert Dobson, and the whole row knows it.",
+      "basis": "R"
+    },
+    {
+      "id": "west-4",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 3,
+        "cows": 2,
+        "sheep": 14,
+        "pigs": 1,
+        "geese": 4,
+        "hens": 8
+      },
+      "note": "The cart stands in the yard with part of a load on it. John ploughs with horses. Two children between William and Emma died in 1361.",
+      "basis": "R"
+    },
+    {
+      "id": "west-5",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 1728,
+      "beasts": {
+        "oxen": 1,
+        "horses": 0,
+        "cows": 1,
+        "sheep": 11,
+        "pigs": 1,
+        "geese": 7,
+        "hens": 6
+      },
+      "note": "The house with the open gate, a barn beside it and a garden behind. Margaret's husband John died in October 1361 with their youngest son. She sold the second ox at Kilham fair in August. Walter Colynson ploughed and sowed her strips this year for half the crop. Four terms of rent are owing, 36s.",
+      "basis": "R"
+    },
+    {
+      "id": "west-6",
+      "row": "west",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 48,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 3
+      },
+      "note": "Longer than a cottage needs. Land went with it until 1349. Juliana came here from Malton in 1363, when her husband, a wool-comber, was a year dead. Fleeces lie at the dry end.",
+      "basis": "R"
+    },
+    {
+      "id": "west-7",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 3,
+      "rent_farthings": 1296,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 4,
+        "horses": 2,
+        "cows": 3,
+        "sheep": 80,
+        "pigs": 4,
+        "geese": 10,
+        "hens": 14
+      },
+      "note": "The fullest house in the village and the only one with a whole plough team. A son who would now be nine died in 1361, between Henry and Agnes.",
+      "basis": "R"
+    },
+    {
+      "id": "west-8",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty. Last lived in by John Colynson, Walter's younger brother, who died at Candlemas 1366 without children. His widow went back to her people at Duggleby. The thatch is sound and the door is pegged. On the roll John is alive and the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "west-9",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 108,
+      "beasts": {
+        "oxen": 2,
+        "horses": 1,
+        "cows": 2,
+        "sheep": 30,
+        "pigs": 2,
+        "geese": 5,
+        "hens": 8
+      },
+      "note": "John and Christian Adamson married in November 1361, a month after the last burial of that autumn, and have lost nobody since. She is with child. Rain comes through over the bed.",
+      "basis": "R"
+    },
+    {
+      "id": "west-10",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 432,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 1,
+        "sheep": 18,
+        "pigs": 1,
+        "geese": 0,
+        "hens": 5
+      },
+      "note": "An old couple alone. Two children died in 1349 and the last, a grown son, in 1361. Neighbours plough here last, when they have time.",
+      "basis": "R"
+    },
+    {
+      "id": "west-11",
+      "row": "west",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 2,
+        "sheep": 36,
+        "pigs": 2,
+        "geese": 8,
+        "hens": 7
+      },
+      "note": "William Nikson keeps house with his wife and his unmarried sister. A daughter died of a fever in 1364. The baby was christened at Midsummer and Maud atte Kirk is her godmother.",
+      "basis": "R"
+    },
+    {
+      "id": "west-12",
+      "row": "west",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty. The only half-width plot in the row. Last lived in by Alice Dicwyf, who spun for hire and died alone in December 1364. Half the roof is in. Nettles stand to the sill, and the garden soil is the blackest in the village. On the roll the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "north-1",
+      "row": "north",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 1,
+        "geese": 0,
+        "hens": 5
+      },
+      "note": "The forge stands open to the green where the roads meet. Old blades hang under the roof. Two boys between Isabel and John died in 1361 and 1362.",
+      "basis": "R"
+    },
+    {
+      "id": "north-2",
+      "row": "north",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 2,
+        "horses": 1,
+        "cows": 1,
+        "sheep": 12,
+        "pigs": 1,
+        "geese": 4,
+        "hens": 9
+      },
+      "note": "Sawn boards lean along the south wall and four hives stand behind. The one family in the row that lost no child in 1361. The manor owes Ralph 7s for barn doors he hung two years ago.",
+      "basis": "R"
+    },
+    {
+      "id": "north-3",
+      "row": "north",
+      "kind": "holding",
+      "oxgangs": 3,
+      "rent_farthings": 1296,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 2,
+        "horses": 3,
+        "cows": 2,
+        "sheep": 55,
+        "pigs": 3,
+        "geese": 9,
+        "hens": 11
+      },
+      "note": "The stocks stand against the yard wall. Henry Rogerson lost a brother and two children in 1361. One grown man now works three oxgangs, so he hires by the day.",
+      "basis": "R"
+    },
+    {
+      "id": "north-4",
+      "row": "north",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 216,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 2,
+        "sheep": 28,
+        "pigs": 2,
+        "geese": 3,
+        "hens": 7
+      },
+      "note": "The Nelsons came from Raisthorpe in 1362, when the pestilence had emptied the house and nobody was asked for an entry fine. Bacon hangs in the smoke. Agnes brews, for the house, she says.",
+      "basis": "R"
+    },
+    {
+      "id": "north-5",
+      "row": "north",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty. Last lived in by Adam Perysman and his wife, who died in September 1362. Their son Robert, then eighteen, went to Walter Colynson as a servant. The roof fell under snow in the winter of 1365. On the roll the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "north-6",
+      "row": "north",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty, the last house at the north end. Last lived in by Thomas Dicson and his wife, who left by night before Lady Day 1367 with two oxen they had not paid for. Agnes of Fimber sleeps in the back bay. The hearth is cold and swept. On the roll the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "east-1",
+      "row": "east",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 96,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 2
+      },
+      "note": "The loom fills one bay and can be heard from the lane. The tailor works at the gable shutter, where the light is best. The Sissons had one child, who died in 1349.",
+      "basis": "R"
+    },
+    {
+      "id": "east-2",
+      "row": "east",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 648,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 1,
+        "sheep": 20,
+        "pigs": 1,
+        "geese": 5,
+        "hens": 6
+      },
+      "note": "Richard Lowson's son was crushed under a loaded cart at haytime in 1366. The widow runs the land and the old man keeps the seat on the jury. A term and a half of rent is owing, 13s 6d.",
+      "basis": "R"
+    },
+    {
+      "id": "east-3",
+      "row": "east",
+      "kind": "holding",
+      "oxgangs": 3,
+      "rent_farthings": 1296,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 4,
+        "horses": 1,
+        "cows": 2,
+        "sheep": 46,
+        "pigs": 2,
+        "geese": 6,
+        "hens": 10
+      },
+      "note": "Across the road from Margaret's gate. Richard Dobson's wife Alice died in the pestilence of 1349, when Ellen was seven and Robert five. He did not marry again. Robert's bed is made up, and the chest with the court's things stands at its foot. The corn bins are along the west wall, which lets in the rain.",
+      "basis": "R"
+    },
+    {
+      "id": "east-4",
+      "row": "east",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty. Last lived in by Christian Kyd and two daughters, who went to York for wages at Whitsun 1363. The walls are good and the door still locks. On the roll the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "east-5",
+      "row": "east",
+      "kind": "holding",
+      "oxgangs": 3,
+      "rent_farthings": 1296,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 4,
+        "horses": 1,
+        "cows": 4,
+        "sheep": 62,
+        "pigs": 3,
+        "geese": 7,
+        "hens": 12
+      },
+      "note": "The largest dairy in the village. Four children between William and Agnes died, three of them in 1361.",
+      "basis": "R"
+    },
+    {
+      "id": "east-6",
+      "row": "east",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": false,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 0
+      },
+      "note": "Empty. Last lived in by Robert Wilkynson, who died in October 1361 with his wife and three children inside three weeks. One daughter, Joan, lived. She was four and was taken in next door by her mother's brother. The barn has fallen. Barley was cut on some of the strips this summer. On the roll the rent is paid.",
+      "basis": "R"
+    },
+    {
+      "id": "east-7",
+      "row": "east",
+      "kind": "holding",
+      "oxgangs": 2,
+      "rent_farthings": 864,
+      "lived_in": true,
+      "arrears_farthings": 144,
+      "beasts": {
+        "oxen": 2,
+        "horses": 0,
+        "cows": 1,
+        "sheep": 16,
+        "pigs": 1,
+        "geese": 4,
+        "hens": 6
+      },
+      "note": "William and Alice Theker had two sons, both dead by 1362. His sister's orphan has been with them since. New hurdles are stacked to the eaves.",
+      "basis": "R"
+    },
+    {
+      "id": "east-8",
+      "row": "east",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 1,
+        "cows": 1,
+        "sheep": 0,
+        "pigs": 3,
+        "geese": 5,
+        "hens": 8
+      },
+      "note": "The lowest house, at the head of the track to the mill. The mill is leased apart from the cottage. Two girls between William and Alice died in 1361.",
+      "basis": "R"
+    },
+    {
+      "id": "south-1",
+      "row": "south",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 9,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 2
+      },
+      "note": "Le Cotegarthe. The name and the place at the south end are in the list of April 1368, the household is ours. Hurdles, a lambing pen and a low cote for the worst weather. A boy between John and Ellen died in 1361.",
+      "basis": "E"
+    },
+    {
+      "id": "south-2",
+      "row": "south",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 24,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 3
+      },
+      "note": "Le Stable. The name is in the list of April 1368, the household is ours. The Hobsons took it at Whitsun 1367, the week they married. Thatching rods stand in bundles at the door. The pound that John keeps is on the green, at the other end of the village.",
+      "basis": "E"
+    },
+    {
+      "id": "church-1",
+      "row": "church",
+      "kind": "priest",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 0,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 0,
+        "hens": 4
+      },
+      "note": "Le Prestehous, with a close and a little land. The name is in the list of April 1368, the man is ours. A table under the shutter is kept clear for people who want a letter written. The key of the tithe barn hangs inside the bed-curtain.",
+      "basis": "E"
+    },
+    {
+      "id": "church-2",
+      "row": "church",
+      "kind": "cottage",
+      "oxgangs": 0,
+      "rent_farthings": 96,
+      "lived_in": true,
+      "arrears_farthings": 48,
+      "beasts": {
+        "oxen": 0,
+        "horses": 0,
+        "cows": 0,
+        "sheep": 0,
+        "pigs": 0,
+        "geese": 4,
+        "hens": 5
+      },
+      "note": "Under the churchyard bank, on the way from the oven. Maud's husband died in 1349, when their daughter Emma was nine. Emma's husband died in 1361. She works in York and her boy lives here.",
+      "basis": "R"
+    }
+  ],
+  "people": [
+    {
+      "id": "magota",
+      "name": "Magota",
+      "called": "Magot",
+      "sex": "f",
+      "age": 47,
+      "house": "west-1",
+      "place_in_house": "head of the house, widow",
+      "work": [
+        "works two oxgangs with her son",
+        "milks ewes and makes cheese"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Duggleby",
+      "kin": {},
+      "wants": "Alan's name written beside hers on the roll at Michaelmas, without a fine for entry",
+      "knows": "She was a servant in the house at Duggleby where Stephen was born, and carried him as a baby. She stopped mentioning it when she heard that he leads soldiers.",
+      "speaks": "opens with a question about your family and waits for the answer",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alan",
+      "name": "Alan Magotson",
+      "called": "Alan",
+      "sex": "m",
+      "age": 20,
+      "house": "west-1",
+      "place_in_house": "son",
+      "work": [
+        "ploughs and carts for his mother",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "magota"
+      },
+      "wants": "a yes from Isabel Joandoghter. His mother is talking to Thomas Hudson about Emma.",
+      "knows": "In May he and William Perkynson shot a roe in the Settrington woods and brought it home under a load of thorn",
+      "speaks": "says little to his elders, quick and dry with people of his own age",
+      "fate_1369": {
+        "outcome": "open",
+        "turns_on": "whether he is named for the levy on 6 May 1369. If he goes, he crosses to Calais and no word of him comes back.",
+        "date_if_lost": null
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-hudson",
+      "name": "Thomas Hudson",
+      "called": "Hudson",
+      "sex": "m",
+      "age": 52,
+      "house": "west-2",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms three oxgangs",
+        "keeps fifty sheep"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "alice-hudson"
+      },
+      "wants": "reapers at threepence a day for his last wheat, and Henry Rogerson to stop paying four",
+      "knows": "At midsummer the new lord had a list of his tenants made. He heard John Colynson read out as a living man, looked at Richard Dobson and swore with the others.",
+      "speaks": "slow, and repeats your last words before he answers them",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-hudson",
+      "name": "Alice Hudson",
+      "called": "Hudson's Alice",
+      "sex": "f",
+      "age": 33,
+      "house": "west-2",
+      "place_in_house": "second wife",
+      "work": [
+        "runs the dairy",
+        "keeps eight geese"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Birdsall",
+      "kin": {
+        "spouse": "thomas-hudson"
+      },
+      "wants": "a share in the three oxgangs, sworn in court, so that John cannot put her out when Thomas is dead",
+      "knows": "Her brother is hayward at Birdsall. The three ewes in his pound were taken on the Wharram side of the bank.",
+      "speaks": "even and polite, with the exact day for everything",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-hudson",
+      "name": "John Hudson",
+      "called": "Jack Hudson",
+      "sex": "m",
+      "age": 21,
+      "house": "west-2",
+      "place_in_house": "son of the first marriage",
+      "work": [
+        "ploughs and reaps for his father",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "thomas-hudson"
+      },
+      "wants": "his father's promise of the land, spoken in front of two neighbours",
+      "knows": "He goes to Margery Lowson's door on evenings when her father-in-law is drinking at Joan Brewster's",
+      "speaks": "mumbles to his father and jokes with everybody else",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-hudson",
+      "name": "Emma Huddoghter",
+      "called": "Emmot",
+      "sex": "f",
+      "age": 17,
+      "house": "west-2",
+      "place_in_house": "daughter of the first marriage",
+      "work": [
+        "milks and churns",
+        "reaps in harvest"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "thomas-hudson"
+      },
+      "wants": "the name of a house in York that would hire her at Martinmas",
+      "knows": "Magota and her stepmother have agreed on a cow and a bed for her marriage to Alan. Nobody has asked her.",
+      "speaks": "fast, then in a whisper when her stepmother comes in",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-hudson",
+      "name": "Joan Huddoghter",
+      "called": "Jonet",
+      "sex": "f",
+      "age": 5,
+      "house": "west-2",
+      "place_in_house": "daughter",
+      "work": [
+        "shells beans"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "thomas-hudson",
+        "mother": "alice-hudson"
+      },
+      "wants": "a turn at leading the brown ox",
+      "knows": null,
+      "speaks": "answers with her mouth full",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "robert-hudson",
+      "name": "Robert Hudson",
+      "called": "Hob",
+      "sex": "m",
+      "age": 3,
+      "house": "west-2",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "thomas-hudson",
+        "mother": "alice-hudson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "three words at a time",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan",
+      "name": "Joan Brewster",
+      "called": "Joan Brewster",
+      "sex": "f",
+      "age": 44,
+      "house": "west-3",
+      "place_in_house": "head of the house, never married",
+      "work": [
+        "brews and sells ale",
+        "malts barley at the common kiln"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Kirby Grindalythe",
+      "kin": {},
+      "wants": "the ale-tasters to try Agnes Nelson's ale as strictly as they try hers",
+      "knows": "On quarter days Richard Dobson leaves a peck of barley at her door for the boy. He has asked her to keep it from Ellen.",
+      "speaks": "cheerful, with your score in her head",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "isabel-joandoghter",
+      "name": "Isabel Joandoghter",
+      "called": "Ibbot",
+      "sex": "f",
+      "age": 19,
+      "house": "west-3",
+      "place_in_house": "daughter",
+      "work": [
+        "serves the ale",
+        "carries water and fuel",
+        "reaps by the day"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "joan"
+      },
+      "wants": "certain word of Robert Dobson, alive or dead. She cannot answer Alan without it.",
+      "knows": "Robert gave her his word to marry in the lane above the kiln. Only the two of them heard it.",
+      "speaks": "short answers, with an eye on the door",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "robert-ibbotson",
+      "name": "Robert Ibbotson",
+      "called": "Hobkin",
+      "sex": "m",
+      "age": 2,
+      "house": "west-3",
+      "place_in_house": "grandson",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "robert",
+        "mother": "isabel-joandoghter"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "names animals and points at them",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-carter",
+      "name": "John Carter",
+      "called": "Carter",
+      "sex": "m",
+      "age": 39,
+      "house": "west-4",
+      "place_in_house": "head of the house",
+      "work": [
+        "carries for hire with the only good cart",
+        "farms two oxgangs"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "beatrice-carter"
+      },
+      "wants": "two iron strakes for the near wheel, and until Martinmas to pay Nicholas Smyth for them",
+      "knows": "At Beverley in 1365 he heard that a Robert of Wharram had been killed there. The presents Richard sends to Robert every Michaelmas lie in a box under the cart seat.",
+      "speaks": "tells his horses what he thinks of people, and turns to the harness when Robert Dobson is named",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-04"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "beatrice-carter",
+      "name": "Beatrice Carter",
+      "called": "Beton",
+      "sex": "f",
+      "age": 34,
+      "house": "west-4",
+      "place_in_house": "wife",
+      "work": [
+        "grinds malt on a hand-mill",
+        "milks",
+        "minds the yard when John is on the road"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Pocklington",
+      "kin": {
+        "spouse": "john-carter"
+      },
+      "wants": "the hand-mill carried to the back of the barn. Roger Perkynson has begun to walk past of an evening.",
+      "knows": "Four houses bring her malt to grind, and one of them is the constable's",
+      "speaks": "talks over her shoulder while she works and never lowers her voice",
+      "fate_1369": {
+        "outcome": "open",
+        "turns_on": "whether the sick houses are given reapers at Lammas 1369. If they are not, she goes out to cut her own barley before she has her strength back.",
+        "date_if_lost": "1369-08-12"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-carter",
+      "name": "William Carter",
+      "called": "Wilkin",
+      "sex": "m",
+      "age": 11,
+      "house": "west-4",
+      "place_in_house": "son",
+      "work": [
+        "leads the shaft horse",
+        "scares birds off the seed"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-carter",
+        "mother": "beatrice-carter"
+      },
+      "wants": "to ride with the cart to Pocklington this time",
+      "knows": "There is a box under the cart seat that he may not open. His father used to sleep at Beverley on the way to Hull, and for three years he has driven on in the dark.",
+      "speaks": "asks the next question before you have answered the first",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-carter",
+      "name": "Emma Carter",
+      "called": "Em",
+      "sex": "f",
+      "age": 5,
+      "house": "west-4",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-carter",
+        "mother": "beatrice-carter"
+      },
+      "wants": "the broken wheel-spoke, to wrap up as a doll",
+      "knows": null,
+      "speaks": "sings under her breath and stops if you listen",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "henry-carter",
+      "name": "Henry Carter",
+      "called": "Hal",
+      "sex": "m",
+      "age": 1,
+      "house": "west-4",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-carter",
+        "mother": "beatrice-carter"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "babbles",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "margaret",
+      "name": "Margaret Wedow",
+      "called": "Margaret",
+      "sex": "f",
+      "age": 49,
+      "house": "west-5",
+      "place_in_house": "head of the house, widow",
+      "work": [
+        "holds two oxgangs, worked on halves this year",
+        "keeps geese",
+        "bakes at the common oven"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "her half of the sheaves on her own strips, counted out by somebody other than Walter Colynson",
+      "knows": "Eight shillings from the ox she sold at Kilham are under a hearth-slab. She told Richard Dobson that the money was spent.",
+      "speaks": "plain and quick, and comes back to Adam before you leave",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william",
+      "name": "William Wedowson",
+      "called": "Will",
+      "sex": "m",
+      "age": 23,
+      "house": "west-5",
+      "place_in_house": "younger son",
+      "work": [
+        "reaps by the day",
+        "served two years as an archer in Aquitaine and Castile"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "margaret"
+      },
+      "wants": "the loose grip of his sword made fast for no more than twopence",
+      "knows": "Adam was left behind sick at Valladolid. William took ten shillings of Adam's pay from Stephen and has not mentioned it at home.",
+      "speaks": "answers what he is asked and stops there",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "cecily",
+      "name": "Cecily",
+      "called": "Cis",
+      "sex": "f",
+      "age": 13,
+      "house": "west-5",
+      "place_in_house": "daughter",
+      "work": [
+        "minds the geese",
+        "carries water",
+        "spins"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "margaret"
+      },
+      "wants": "a place at Malton from Martinmas. Her mother is talking to Alice del Garth about the dairy.",
+      "knows": "Which hearth-slab her mother lifts, and what is under it",
+      "speaks": "teases her brother and watches her words with the grave",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "juliana",
+      "name": "Juliana Kemster",
+      "called": "Gill Kemster",
+      "sex": "f",
+      "age": 36,
+      "house": "west-6",
+      "place_in_house": "head of the house, widow",
+      "work": [
+        "combs wool for a dealer at Malton",
+        "spins in winter"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Malton",
+      "kin": {},
+      "wants": "the eighteen pence that Thomas Merser of Malton has owed her since Lammas",
+      "knows": "Two fleeces she combed in July bore Walter Colynson's mark. His ploughman sold them to her.",
+      "speaks": "chooses each word as if it were being weighed",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "hugh",
+      "name": "Hugh, Juliana's son",
+      "called": "Hugh",
+      "sex": "m",
+      "age": 14,
+      "house": "west-6",
+      "place_in_house": "son",
+      "work": [
+        "carries the holy water to the houses",
+        "rings the bell",
+        "teases wool for his mother"
+      ],
+      "offices": [
+        "holy-water clerk"
+      ],
+      "reads": true,
+      "origin": "Malton",
+      "kin": {
+        "mother": "juliana"
+      },
+      "wants": "his harvest sheaf from the five houses that have not given it, Thomas Hudson's and the constable's among them",
+      "knows": "He can sound out Latin and understands little of it. Sir Thomas knows how little.",
+      "speaks": "coughs before he reads and follows the line with a finger",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "walter",
+      "name": "Walter Colynson",
+      "called": "Wat Colynson",
+      "sex": "m",
+      "age": 45,
+      "house": "west-7",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms three oxgangs with his own plough team",
+        "ploughs for others on halves"
+      ],
+      "offices": [
+        "juror",
+        "byrlawman"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "emma-colynson"
+      },
+      "wants": "the three empty holdings at half rent from Michaelmas, his dead brother's next door first of all",
+      "knows": "The merestone between his land and Margaret's stands two feet from where it stood in her husband's time. He did not move it.",
+      "speaks": "loud out of doors, and comes to the price at once",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-colynson",
+      "name": "Emma Watwyf",
+      "called": "Emme",
+      "sex": "f",
+      "age": 37,
+      "house": "west-7",
+      "place_in_house": "wife",
+      "work": [
+        "feeds a household of eight",
+        "runs the dairy"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Towthorpe",
+      "kin": {
+        "spouse": "walter"
+      },
+      "wants": "a third servant in the house if Walter means to take on one more strip",
+      "knows": "Two fleeces are gone from the loft. She suspects her eldest and is waiting for him to own up.",
+      "speaks": "counts on her fingers as she talks",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "henry-watson",
+      "name": "Henry Watson",
+      "called": "Herry",
+      "sex": "m",
+      "age": 12,
+      "house": "west-7",
+      "place_in_house": "son",
+      "work": [
+        "leads the plough team"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "walter",
+        "mother": "emma-colynson"
+      },
+      "wants": "a bow cut to his own height",
+      "knows": "It was he who left the gate off its peg on the night the oxen got into Magota's barley",
+      "speaks": "swears like the ploughman when he thinks he is alone",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes-watdoghter",
+      "name": "Agnes Watdoghter",
+      "called": "Annot",
+      "sex": "f",
+      "age": 6,
+      "house": "west-7",
+      "place_in_house": "daughter",
+      "work": [
+        "feeds the hens"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "walter",
+        "mother": "emma-colynson"
+      },
+      "wants": "the goose with the crooked wing let off at Michaelmas",
+      "knows": null,
+      "speaks": "tells long stories about hens",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-watdoghter",
+      "name": "Alice Watdoghter",
+      "called": "Alison",
+      "sex": "f",
+      "age": 4,
+      "house": "west-7",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "walter",
+        "mother": "emma-colynson"
+      },
+      "wants": "to go up the tower and touch the bell",
+      "knows": null,
+      "speaks": "asks who owns everything she sees",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "richard-watson",
+      "name": "Richard Watson",
+      "called": "Dickon",
+      "sex": "m",
+      "age": 1,
+      "house": "west-7",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "walter",
+        "mother": "emma-colynson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "three sounds, one of which means bread",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "robert-perysman",
+      "name": "Robert Perysman",
+      "called": "Perysman",
+      "sex": "m",
+      "age": 24,
+      "house": "west-7",
+      "place_in_house": "servant hired by the year, ploughman",
+      "work": [
+        "ploughs and carts for Walter",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "his parents' empty cottage in North Row for himself and Alice Gibdoghter. Richard Dobson has refused it twice and given no reason.",
+      "knows": "He took two of Walter's fleeces and sold them to Juliana Kemster in July. He means to pay for them out of his Martinmas wage.",
+      "speaks": "mild, and answers a moment late",
+      "fate_1369": {
+        "outcome": "open",
+        "turns_on": "whether he is the man named for the levy on 6 May 1369. If he stays, he helps to carry the dead in July.",
+        "date_if_lost": "1369-07-27"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-gibdoghter",
+      "name": "Alice Gibdoghter",
+      "called": "Alis Gib",
+      "sex": "f",
+      "age": 18,
+      "house": "west-7",
+      "place_in_house": "servant hired by the year, dairy",
+      "work": [
+        "milks",
+        "makes butter and cheese",
+        "reaps"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Langton",
+      "kin": {},
+      "wants": "leave to marry Robert Perysman by Advent and still be paid for the whole year",
+      "knows": "Walter is three shillings behind with her wage. She has the split tally that proves it.",
+      "speaks": "laughs easily and does not let a subject go",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-adamson",
+      "name": "John Adamson",
+      "called": "Adamson",
+      "sex": "m",
+      "age": 34,
+      "house": "west-9",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms two oxgangs",
+        "walks the standing corn with a horn"
+      ],
+      "offices": [
+        "juror",
+        "hayward"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "christian-adamson"
+      },
+      "wants": "to put fourpence back into Walter's hand. After Michaelmas he will be asked on oath what the oxen ate.",
+      "knows": "In July Walter's oxen lay a night in Magota's barley. He took the fourpence to leave it out of his report.",
+      "speaks": "jokes first, and stops joking when he has the horn on",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "christian-adamson",
+      "name": "Christian Adamwyf",
+      "called": "Cristin",
+      "sex": "f",
+      "age": 31,
+      "house": "west-9",
+      "place_in_house": "wife",
+      "work": [
+        "milks",
+        "spins flax"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram le Street",
+      "kin": {
+        "spouse": "john-adamson"
+      },
+      "wants": "dry thatch over the bed by Advent, when the child is due",
+      "knows": "The fourpence went on salt at Malton. John believes that it is still in the crock.",
+      "speaks": "takes bad news with a laugh and believes it an hour later",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-adamson",
+      "name": "Joan Adamson",
+      "called": "Janet",
+      "sex": "f",
+      "age": 6,
+      "house": "west-9",
+      "place_in_house": "daughter",
+      "work": [
+        "gleans"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-adamson",
+        "mother": "christian-adamson"
+      },
+      "wants": "one blow on her father's horn",
+      "knows": null,
+      "speaks": "gives orders to grown people",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-adamson",
+      "name": "William Adamson",
+      "called": "Wilcok",
+      "sex": "m",
+      "age": 3,
+      "house": "west-9",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-adamson",
+        "mother": "christian-adamson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "one question, asked until somebody answers",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-wrightson",
+      "name": "John Wrightson",
+      "called": "Wrightson",
+      "sex": "m",
+      "age": 64,
+      "house": "west-10",
+      "place_in_house": "head of the house",
+      "work": [
+        "settles where one man's strip ends",
+        "farms two oxgangs with borrowed hands"
+      ],
+      "offices": [
+        "juror",
+        "byrlawman"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "isolda-wrightson"
+      },
+      "wants": "a couple to take the holding and keep him and Isolda in it for life, sworn at the court",
+      "knows": "He cannot make out a merestone at ten paces. Isolda walks ahead and coughs when she reaches one.",
+      "speaks": "has a story for every furlong and will not leave out the end",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "isolda-wrightson",
+      "name": "Isolda Wrightson",
+      "called": "Izott",
+      "sex": "f",
+      "age": 60,
+      "house": "west-10",
+      "place_in_house": "wife",
+      "work": [
+        "keeps the garden",
+        "spins"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Settrington",
+      "kin": {
+        "spouse": "john-wrightson"
+      },
+      "wants": "a cow, a bed by the fire and wheat bread on Sundays named in the agreement, and Walter Colynson kept out of it",
+      "knows": "Six shillings and eightpence are sewn into the bolster for two burials",
+      "speaks": "finishes her husband's sentences, usually correctly",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-nikson",
+      "name": "William Nikson",
+      "called": "Nikson",
+      "sex": "m",
+      "age": 38,
+      "house": "west-11",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms two oxgangs",
+        "shears for others in June"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "joan-nikson"
+      },
+      "wants": "John Hobson up on the barn roof. He has promised it twice, and the wheat is still out of doors.",
+      "knows": "In March he lent Margaret six bushels of barley for bread. It was seed.",
+      "speaks": "agrees at once and objects the next day",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-09-07"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-nikson",
+      "name": "Joan Nikson",
+      "called": "Nikson's Joan",
+      "sex": "f",
+      "age": 32,
+      "house": "west-11",
+      "place_in_house": "wife",
+      "work": [
+        "nurses her daughter",
+        "milks",
+        "keeps eight geese"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Thixendale",
+      "kin": {
+        "spouse": "william-nikson"
+      },
+      "wants": "to know where six bushels of barley went out of the seed bin in March",
+      "knows": "Her sister-in-law means to ask for a wage. She has heard her practise the words in the byre.",
+      "speaks": "puts half her talk to the baby and means you to hear it",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-nikson",
+      "name": "Alice Nikson",
+      "called": "Alison Nikson",
+      "sex": "f",
+      "age": 27,
+      "house": "west-11",
+      "place_in_house": "sister of the head",
+      "work": [
+        "reaps and binds",
+        "milks",
+        "spins"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "seven shillings and a gown from her brother at Martinmas, which is what a hired woman would get",
+      "knows": "She asked Sir Thomas if the nuns at Yedingham would take a woman without money. He told her no.",
+      "speaks": "flat, and does not soften a refusal",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-nikson",
+      "name": "Thomas Nikson",
+      "called": "Tomkin",
+      "sex": "m",
+      "age": 6,
+      "house": "west-11",
+      "place_in_house": "son",
+      "work": [
+        "picks stones"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "william-nikson",
+        "mother": "joan-nikson"
+      },
+      "wants": "to sleep in the barn on the new straw",
+      "knows": null,
+      "speaks": "bargains over everything",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-08-30"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "maud-nikson",
+      "name": "Maud Nikson",
+      "called": "little Maud",
+      "sex": "f",
+      "age": 0,
+      "house": "west-11",
+      "place_in_house": "daughter, ten weeks old",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "william-nikson",
+        "mother": "joan-nikson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "cries, and is quiet for singing",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "nicholas",
+      "name": "Nicholas Smyth",
+      "called": "Nichol Smyth",
+      "sex": "m",
+      "age": 41,
+      "house": "north-1",
+      "place_in_house": "head of the house",
+      "work": [
+        "shoes horses and mends ploughs",
+        "straightens, re-hilts and sells old blades"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "katherine-scot"
+      },
+      "wants": "a cartload of charcoal from Settrington. He has enough left for nails and none for welding.",
+      "knows": "People take the scar on his jaw for a wound from the battle near Durham. A horse gave it to him at Malton.",
+      "speaks": "between hammer blows, with his eyes on any edge you carry",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "katherine-scot",
+      "name": "Katherine Scot",
+      "called": "Kate Scot",
+      "sex": "f",
+      "age": 36,
+      "house": "north-1",
+      "place_in_house": "wife",
+      "work": [
+        "works the bellows",
+        "keeps the forge tallies",
+        "sells leeks"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Roxburgh, on the Border",
+      "kin": {
+        "spouse": "nicholas"
+      },
+      "wants": "Henry Rogerson to vouch for her by name when the justices' men ask who is a stranger here",
+      "knows": "Walter Colynson owes the forge nine shillings and tells people that the debt runs the other way",
+      "speaks": "with the speech of the Border, slower for those who pretend they cannot follow",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-rede",
+      "name": "Thomas Rede",
+      "called": "Tom Rede",
+      "sex": "m",
+      "age": 19,
+      "house": "north-1",
+      "place_in_house": "prentice, lives in",
+      "work": [
+        "strikes for Nicholas",
+        "fetches water and fuel",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Settrington",
+      "kin": {},
+      "wants": "a day off for the Michaelmas fair at Malton, to sell a knife he has made from a broken share",
+      "knows": "He has sold two knives of his own at Malton as Nicholas's work",
+      "speaks": "talks up whatever lies on the bench",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "isabel-smyth",
+      "name": "Isabel Smythdoghter",
+      "called": "Bell",
+      "sex": "f",
+      "age": 10,
+      "house": "north-1",
+      "place_in_house": "daughter",
+      "work": [
+        "pumps the bellows",
+        "sorts nails"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "nicholas",
+        "mother": "katherine-scot"
+      },
+      "wants": "Hugh to show her how her name is written",
+      "knows": "Which of the old blades under the roof has a crack in it",
+      "speaks": "argues with carters about weight",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-smyth",
+      "name": "John Smyth",
+      "called": "Jackin",
+      "sex": "m",
+      "age": 3,
+      "house": "north-1",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "nicholas",
+        "mother": "katherine-scot"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "his mother's words for food and his father's for tools",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "ralph-webster",
+      "name": "Ralph Webster",
+      "called": "Rafe",
+      "sex": "m",
+      "age": 44,
+      "house": "north-2",
+      "place_in_house": "head of the house",
+      "work": [
+        "frames houses, barns and carts",
+        "farms two oxgangs"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "emma-webster"
+      },
+      "wants": "the ash that came down by the south pond. Walter's ploughman wants it for the fire.",
+      "knows": "The beam over the tithe barn door is rotten at its east end. He told Sir Thomas in the spring.",
+      "speaks": "measures things with his hands while he talks",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-webster",
+      "name": "Emma Webster",
+      "called": "Emma Rafe",
+      "sex": "f",
+      "age": 37,
+      "house": "north-2",
+      "place_in_house": "wife",
+      "work": [
+        "keeps bees",
+        "spins"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wintringham",
+      "kin": {
+        "spouse": "ralph-webster"
+      },
+      "wants": "payment from Sir Thomas for four pounds of wax delivered at Easter",
+      "knows": "Ralph cut no tally for the manor barn doors, so nothing shows that he is owed for them",
+      "speaks": "in instructions, to her husband as well as the children",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-webster",
+      "name": "Thomas Webster",
+      "called": "Tom Webster",
+      "sex": "m",
+      "age": 13,
+      "house": "north-2",
+      "place_in_house": "son",
+      "work": [
+        "saws and bores for his father"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "ralph-webster",
+        "mother": "emma-webster"
+      },
+      "wants": "an adze that is his own",
+      "knows": "A board at the back of the manor barn hangs on one nail and swings aside",
+      "speaks": "proud of the long words of the trade",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes-webster",
+      "name": "Agnes Webster",
+      "called": "Annis",
+      "sex": "f",
+      "age": 9,
+      "house": "north-2",
+      "place_in_house": "daughter",
+      "work": [
+        "minds the younger ones",
+        "gathers rushes"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "ralph-webster",
+        "mother": "emma-webster"
+      },
+      "wants": "one whole day without her small sister on her hip",
+      "knows": null,
+      "speaks": "reports who did what, in the right order",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-webster",
+      "name": "William Webster",
+      "called": "Will Rafe",
+      "sex": "m",
+      "age": 6,
+      "house": "north-2",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "ralph-webster",
+        "mother": "emma-webster"
+      },
+      "wants": "to hold William Wedowson's sword, once",
+      "knows": null,
+      "speaks": "shouts from far off and goes shy close to",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "cecily-webster",
+      "name": "Cecily Webster",
+      "called": "Sisot",
+      "sex": "f",
+      "age": 2,
+      "house": "north-2",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "ralph-webster",
+        "mother": "emma-webster"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "says no, and sometimes means yes",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "henry-rogerson",
+      "name": "Henry Rogerson",
+      "called": "the constable",
+      "sex": "m",
+      "age": 48,
+      "house": "north-3",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms three oxgangs",
+        "keeps three horses",
+        "sees to the night watch and the stocks"
+      ],
+      "offices": [
+        "juror",
+        "constable"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "avice",
+        "spouse": "alice-rogerson"
+      },
+      "wants": "eight more days of Agnes of Fimber's reaping, with nobody asking whose servant she is",
+      "knows": "He pays Agnes fourpence a day and her food. The law he is sworn to keep allows threepence and no food.",
+      "speaks": "formal as constable, and forgets it halfway through",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "alice-rogerson",
+      "name": "Alice Rogerson",
+      "called": "Harry's Alice",
+      "sex": "f",
+      "age": 41,
+      "house": "north-3",
+      "place_in_house": "wife",
+      "work": [
+        "runs the dairy",
+        "brews for the house"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Fridaythorpe",
+      "kin": {
+        "spouse": "henry-rogerson"
+      },
+      "wants": "the constable's staff out of her house at Michaelmas, and into Thomas Hudson's",
+      "knows": "Henry cannot read. Whatever the justices send him goes into the meal chest, and he tells people that he is thinking about it.",
+      "speaks": "leaves a thing half said and watches whether you have it",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "avice",
+      "name": "Avice Rogerwyf",
+      "called": "Avice",
+      "sex": "f",
+      "age": 71,
+      "house": "north-3",
+      "place_in_house": "mother of the head, widow",
+      "work": [
+        "spins",
+        "minds the youngest"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Sledmere",
+      "kin": {},
+      "wants": "her blue mantle back from the tailor, who has had it to turn since haytime",
+      "knows": "A spring ran out of the bank below East Row until the first pestilence. She can still find the stones that were laid over it.",
+      "speaks": "deaf on one side, and answers the question she thinks she heard",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-rogerson",
+      "name": "John Rogerson",
+      "called": "Jack Rogerson",
+      "sex": "m",
+      "age": 11,
+      "house": "north-3",
+      "place_in_house": "son",
+      "work": [
+        "takes the horses to water"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "henry-rogerson",
+        "mother": "alice-rogerson"
+      },
+      "wants": "the penny he was promised for finding John Nelson's pig",
+      "knows": "At first light he has seen a woman wash at the pond and go in at the last house in North Row",
+      "speaks": "tells the truth at the wrong moment",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes-rogerson",
+      "name": "Agnes Rogerson",
+      "called": "little Agnes",
+      "sex": "f",
+      "age": 5,
+      "house": "north-3",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "henry-rogerson",
+        "mother": "alice-rogerson"
+      },
+      "wants": "a ride on the grey mare",
+      "knows": null,
+      "speaks": "repeats what her grandmother says about visitors",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "roger-rogerson",
+      "name": "Roger Rogerson",
+      "called": "Hodge",
+      "sex": "m",
+      "age": 3,
+      "house": "north-3",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "henry-rogerson",
+        "mother": "alice-rogerson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "one word for horses, dogs and his father",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-nelson",
+      "name": "John Nelson",
+      "called": "Nelson",
+      "sex": "m",
+      "age": 35,
+      "house": "north-4",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms two oxgangs",
+        "kills and cuts up pigs for the neighbours"
+      ],
+      "offices": [
+        "juror",
+        "ale-taster"
+      ],
+      "reads": false,
+      "origin": "Raisthorpe",
+      "kin": {
+        "spouse": "agnes-nelson"
+      },
+      "wants": "a ruling from the court on whether ale given for barley counts as ale sold",
+      "knows": "His wife sells ale by the jug at the back door on Sundays, and he is sworn to report it",
+      "speaks": "puts both sides of a question and enjoys each",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes-nelson",
+      "name": "Agnes Nelson",
+      "called": "Annot Nelson",
+      "sex": "f",
+      "age": 33,
+      "house": "north-4",
+      "place_in_house": "wife",
+      "work": [
+        "brews",
+        "keeps two cows"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Raisthorpe",
+      "kin": {
+        "spouse": "john-nelson"
+      },
+      "wants": "to sell one more brewing without a word of it reaching Joan Brewster",
+      "knows": "John Gibbeman paid for his ale last Sunday with a silver groat",
+      "speaks": "sweetly, with every price remembered",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "robert-nelson",
+      "name": "Robert Nelson",
+      "called": "Dobkin",
+      "sex": "m",
+      "age": 8,
+      "house": "north-4",
+      "place_in_house": "son",
+      "work": [
+        "herds pigs on the stubble"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Raisthorpe",
+      "kin": {
+        "father": "john-nelson",
+        "mother": "agnes-nelson"
+      },
+      "wants": "withies enough to finish an eel trap for the south pond",
+      "knows": "An eel trap already lies under the far bank of the south pond. It is Sir Thomas's.",
+      "speaks": "whispers everything as if he had stolen it",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "isabel-nelson",
+      "name": "Isabel Nelson",
+      "called": "Ibb",
+      "sex": "f",
+      "age": 1,
+      "house": "north-4",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-nelson",
+        "mother": "agnes-nelson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "squeals at hens",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes",
+      "name": "Agnes of Fimber",
+      "called": "Agnes",
+      "sex": "f",
+      "age": 22,
+      "house": "north-6",
+      "place_in_house": "sleeps there without leave",
+      "work": [
+        "reaps by the day"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Fimber",
+      "kin": {},
+      "wants": "a house where she can light a fire once the frost comes. In this one any smoke gives her away.",
+      "knows": "Laurence the tailor broke his year at Kilham as she broke hers at Fimber. She knows his old master.",
+      "speaks": "goes straight to the wage and the hours",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-sisson",
+      "name": "Thomas Sisson",
+      "called": "Sisson",
+      "sex": "m",
+      "age": 50,
+      "house": "east-1",
+      "place_in_house": "head of the house",
+      "work": [
+        "weaves wool and linen"
+      ],
+      "offices": [
+        "ale-taster"
+      ],
+      "reads": false,
+      "origin": "Fridaythorpe",
+      "kin": {
+        "spouse": "emma-sisson"
+      },
+      "wants": "eight pounds of combed wool from Juliana Kemster on credit. Thomas Merser of Malton is after the same wool.",
+      "knows": "Laurence cut Avice's blue mantle too short and has hidden it behind the loom",
+      "speaks": "in time with the loom, and stops at the end of a row",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-12"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-sisson",
+      "name": "Emma Sisson",
+      "called": "Emma Sisson",
+      "sex": "f",
+      "age": 45,
+      "house": "east-1",
+      "place_in_house": "wife",
+      "work": [
+        "winds yarn",
+        "breaks and combs flax"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Fridaythorpe",
+      "kin": {
+        "spouse": "thomas-sisson"
+      },
+      "wants": "three shillings from Laurence for six weeks' board",
+      "knows": "Her brother was hanged at York in 1363 for stealing a horse. At Fridaythorpe that is common talk, and here nobody has heard it.",
+      "speaks": "warm until money is mentioned",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-10"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "laurence",
+      "name": "Laurence of Kilham",
+      "called": "the tailor",
+      "sex": "m",
+      "age": 29,
+      "house": "east-1",
+      "place_in_house": "lodger",
+      "work": [
+        "cuts, sews and mends in other people's houses"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Kilham",
+      "kin": {},
+      "wants": "the empty cottage beyond Richard Dobson's for a shop, at a shilling a year",
+      "knows": "He left a master at Kilham eleven weeks before his year was out. Under the law he stands where Agnes of Fimber stands.",
+      "speaks": "compliments you while he looks at your seams",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-07"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "richard-lowson",
+      "name": "Richard Lowson",
+      "called": "old Lowson",
+      "sex": "m",
+      "age": 68,
+      "house": "east-2",
+      "place_in_house": "head of the house, widower",
+      "work": [
+        "feeds the beasts",
+        "mends harness"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "a ploughman for October who will take a heifer calf as his pay",
+      "knows": "He has told his son's widow that one term of rent is owing. It is a term and a half.",
+      "speaks": "drifts away in the middle, then gives you the exact year",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "margery-lowson",
+      "name": "Margery Lowson",
+      "called": "Margery",
+      "sex": "f",
+      "age": 30,
+      "house": "east-2",
+      "place_in_house": "son's widow",
+      "work": [
+        "runs two oxgangs",
+        "milks",
+        "reaps"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Burdale",
+      "kin": {},
+      "wants": "John Hudson to name a day for the wedding by Michaelmas or stay away",
+      "knows": "Walter Colynson has offered her forty shillings to give up the land on the day the old man dies",
+      "speaks": "without lifting her eyes from the work",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-lowson",
+      "name": "John Lowson",
+      "called": "Jack Lowson",
+      "sex": "m",
+      "age": 8,
+      "house": "east-2",
+      "place_in_house": "grandson and heir",
+      "work": [
+        "picks stones",
+        "minds his sister"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "margery-lowson"
+      },
+      "wants": "his dead father's knife, which is locked in his grandfather's chest",
+      "knows": null,
+      "speaks": "solemn, and gives everyone both their names",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "emma-lowson",
+      "name": "Emma Lowson",
+      "called": "Emkin",
+      "sex": "f",
+      "age": 4,
+      "house": "east-2",
+      "place_in_house": "granddaughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "margery-lowson"
+      },
+      "wants": "to be taken to see her cousins at Burdale",
+      "knows": null,
+      "speaks": "hums before she speaks",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "richard",
+      "name": "Richard Dobson",
+      "called": "the grave",
+      "sex": "m",
+      "age": 57,
+      "house": "east-3",
+      "place_in_house": "head of the house, widower",
+      "work": [
+        "runs the manor from day to day",
+        "collects the rent",
+        "farms three oxgangs"
+      ],
+      "offices": [
+        "grave"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "forty pence from Margaret, and the office for a tenth year",
+      "knows": "He pays the rent of the six empty houses out of their land and has kept nothing for himself. What was left over stands behind his bins as seed.",
+      "speaks": "low and slow, the sum first and the reason last",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "ellen",
+      "name": "Ellen Dobdoghter",
+      "called": "Ellen",
+      "sex": "f",
+      "age": 26,
+      "house": "east-3",
+      "place_in_house": "daughter",
+      "work": [
+        "keeps her father's house",
+        "cooks for the harvest hands"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "richard"
+      },
+      "wants": "John Carter to ask after her brother Robert by name when he next goes to Hull",
+      "knows": "Henry Bonde, a wright of Settrington, has twice sent by the pedlar to ask for her. She has twice sent back that it is harvest.",
+      "speaks": "practical, and answers a question with a better one",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-gibbeman",
+      "name": "John Gibbeman",
+      "called": "Gibbeman",
+      "sex": "m",
+      "age": 17,
+      "house": "east-3",
+      "place_in_house": "servant hired by the year",
+      "work": [
+        "ploughs and carries for Richard",
+        "feeds the beasts"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Raisthorpe",
+      "kin": {},
+      "wants": "to be gone at Martinmas with his full wage and a good word from Richard",
+      "knows": "He cut barley for Richard at night on strips that belonged to Joan Wilkyndoghter's father. The groat he was given for it is spent.",
+      "speaks": "begins too fast and breaks off",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-del-garth",
+      "name": "John del Garth",
+      "called": "Garth",
+      "sex": "m",
+      "age": 46,
+      "house": "east-5",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms three oxgangs",
+        "sells butter and cheese at Malton"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "alice-del-garth"
+      },
+      "wants": "Agnes of Fimber back from Henry Rogerson for two days, while his last wheat is dry",
+      "knows": "He bought Thomas Dicson's plough for two shillings the evening before the man left by night. He did not warn Richard.",
+      "speaks": "generous at his own table and careful on other people's doorsteps",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-del-garth",
+      "name": "Alice del Garth",
+      "called": "Alice Garth",
+      "sex": "f",
+      "age": 41,
+      "house": "east-5",
+      "place_in_house": "wife",
+      "work": [
+        "runs the largest dairy in the village"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Langton",
+      "kin": {
+        "spouse": "john-del-garth"
+      },
+      "wants": "a second girl for the dairy from Martinmas, Cecily if Margaret agrees",
+      "knows": "Joan of Burdale has had none of her wage since Whitsun. The cheese money bought the fourth cow.",
+      "speaks": "kindly, with the refusal kept for the end",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-del-garth",
+      "name": "William del Garth",
+      "called": "Will Garth",
+      "sex": "m",
+      "age": 18,
+      "house": "east-5",
+      "place_in_house": "son",
+      "work": [
+        "ploughs",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-del-garth",
+        "mother": "alice-del-garth"
+      },
+      "wants": "to beat Alan Magotson at the butts, once, in front of people",
+      "knows": "He shoots better left-handed, and does it only when nobody is by",
+      "speaks": "boasts, and waits for somebody to doubt it",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-of-burdale",
+      "name": "Joan of Burdale",
+      "called": "Garth's Joan",
+      "sex": "f",
+      "age": 16,
+      "house": "east-5",
+      "place_in_house": "servant hired by the year, dairy",
+      "work": [
+        "milks",
+        "churns",
+        "scours the pans"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Burdale",
+      "kin": {
+        "father": "thomas-couper"
+      },
+      "wants": "her five shillings in coin at Martinmas, and no cloak in place of it",
+      "knows": "The cheese that goes to Malton as whole-milk cheese has been skimmed twice",
+      "speaks": "so quietly that people ask her twice",
+      "fate_1369": {
+        "outcome": "open",
+        "turns_on": "whether William lets her break her hire and go home to Burdale when the tailor falls sick in July 1369",
+        "date_if_lost": "1369-07-22"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "agnes-del-garth",
+      "name": "Agnes del Garth",
+      "called": "Annis Garth",
+      "sex": "f",
+      "age": 6,
+      "house": "east-5",
+      "place_in_house": "daughter",
+      "work": [
+        "feeds calves"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-del-garth",
+        "mother": "alice-del-garth"
+      },
+      "wants": "a piece of honeycomb from Emma Webster",
+      "knows": null,
+      "speaks": "sings what she is doing",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-16"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "richard-del-garth",
+      "name": "Richard del Garth",
+      "called": "Dick Garth",
+      "sex": "m",
+      "age": 3,
+      "house": "east-5",
+      "place_in_house": "son",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-del-garth",
+        "mother": "alice-del-garth"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "wants everything named twice",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-14"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-theker",
+      "name": "William Theker",
+      "called": "Theker",
+      "sex": "m",
+      "age": 52,
+      "house": "east-7",
+      "place_in_house": "head of the house",
+      "work": [
+        "farms two oxgangs",
+        "makes hurdles and lays hedges"
+      ],
+      "offices": [
+        "juror"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "alice-theker"
+      },
+      "wants": "the two oxgangs next door entered at Michaelmas for Joan, his dead sister's child. Walter Colynson has asked for the same land.",
+      "knows": "Richard Dobson told him to leave the girl's claim alone until she is fifteen, and lent him seed barley the same week",
+      "speaks": "stubborn, and begins in the middle",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-theker",
+      "name": "Alice Theker",
+      "called": "Alice Theker",
+      "sex": "f",
+      "age": 46,
+      "house": "east-7",
+      "place_in_house": "wife",
+      "work": [
+        "spins",
+        "keeps geese"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "william-theker"
+      },
+      "wants": "her husband silent at the Michaelmas court until Richard's seed barley is paid back",
+      "knows": "In 1364 she sold two sheets that belonged to Joan to make up the rent",
+      "speaks": "starts at no and works round to perhaps",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-wilkyndoghter",
+      "name": "Joan Wilkyndoghter",
+      "called": "Joan Wilkyn",
+      "sex": "f",
+      "age": 11,
+      "house": "east-7",
+      "place_in_house": "orphan niece of the head",
+      "work": [
+        "spins",
+        "gleans",
+        "minds the hens"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "her mother's brass pot, which has hung at Thomas Hudson's since she was four",
+      "knows": "Somebody cut the barley on her father's strips one night in August. She was awake, and knew John Gibbeman by his cough.",
+      "speaks": "looks at Alice Theker first, then answers",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "roger",
+      "name": "Roger Perkynson",
+      "called": "the miller",
+      "sex": "m",
+      "age": 50,
+      "house": "east-8",
+      "place_in_house": "head of the house",
+      "work": [
+        "leases and works the watermill"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Thixendale",
+      "kin": {
+        "spouse": "denise"
+      },
+      "wants": "a day's work on the mill dam from every holding, which he has asked for since Whitsun",
+      "knows": "At night he has heard a hand-mill turning in West Row. He is not sure yet in which house.",
+      "speaks": "good-humoured, with one hand always on the measure",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "denise",
+      "name": "Denise Perkynson",
+      "called": "Diot",
+      "sex": "f",
+      "age": 43,
+      "house": "east-8",
+      "place_in_house": "wife",
+      "work": [
+        "acts as midwife",
+        "sells flour by the bowl",
+        "keeps three pigs"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Norton, by Malton",
+      "kin": {
+        "spouse": "roger"
+      },
+      "wants": "clean linen put by for Christian Adamson's lying-in at Advent",
+      "knows": "Alice Gibdoghter is with child. Walter is to hear of it when he has paid her.",
+      "speaks": "frank about bodies and careful about names",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "william-perkynson",
+      "name": "William Perkynson",
+      "called": "Perkynson's Will",
+      "sex": "m",
+      "age": 20,
+      "house": "east-8",
+      "place_in_house": "son",
+      "work": [
+        "dresses the millstones",
+        "carries sacks",
+        "shoots at the butts on Sundays"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "roger",
+        "mother": "denise"
+      },
+      "wants": "to be let go to York after Christmas, to a mill where he is paid",
+      "knows": "The upper millstone is cracked. His father has bound it with iron and hopes to reach spring.",
+      "speaks": "asks what people earn in other places",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "alice-perkynson",
+      "name": "Alice Perkynson",
+      "called": "Alis Miller",
+      "sex": "f",
+      "age": 9,
+      "house": "east-8",
+      "place_in_house": "daughter",
+      "work": [
+        "holds the sacks open",
+        "feeds the pigs"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "roger",
+        "mother": "denise"
+      },
+      "wants": "the brown pup that John del Grene will not part with",
+      "knows": null,
+      "speaks": "counts aloud",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "robert-del-grene",
+      "name": "Robert del Grene",
+      "called": "Grene",
+      "sex": "m",
+      "age": 40,
+      "house": "south-1",
+      "place_in_house": "head of the house",
+      "work": [
+        "keeps the village flock on the wold",
+        "washes and shears at midsummer"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Thixendale",
+      "kin": {
+        "spouse": "alice-del-grene"
+      },
+      "wants": "three ewes out of the pound at Birdsall, and none of the sixpence that John Warde asks for them",
+      "knows": "One of the three carries Richard Dobson's mark, and Richard counts his sheep at Michaelmas",
+      "speaks": "few words, most of them to the dog",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "alice-del-grene",
+      "name": "Alice del Grene",
+      "called": "Alice Grene",
+      "sex": "f",
+      "age": 35,
+      "house": "south-1",
+      "place_in_house": "wife",
+      "work": [
+        "milks ewes",
+        "makes cheese",
+        "spins"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "robert-del-grene"
+      },
+      "wants": "sixpence for winter shoes for John",
+      "knows": "Her husband's hip is worse than he lets the neighbours see. John walks half the rounds for him.",
+      "speaks": "complains with a good deal of pleasure",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-del-grene",
+      "name": "John del Grene",
+      "called": "Jack Grene",
+      "sex": "m",
+      "age": 10,
+      "house": "south-1",
+      "place_in_house": "son",
+      "work": [
+        "walks with the flock",
+        "sets hurdles"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "robert-del-grene",
+        "mother": "alice-del-grene"
+      },
+      "wants": "to keep the brown pup, which Walter Colynson says is his because the bitch is his",
+      "knows": "The three ewes had not strayed. He was asleep under the bank when the Birdsall man drove them off.",
+      "speaks": "whistles more than he talks",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "ellen-del-grene",
+      "name": "Ellen del Grene",
+      "called": "Elot",
+      "sex": "f",
+      "age": 4,
+      "house": "south-1",
+      "place_in_house": "daughter",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "robert-del-grene",
+        "mother": "alice-del-grene"
+      },
+      "wants": "the bell from the old wether that died",
+      "knows": null,
+      "speaks": "has a name for each ewe and expects you to know it",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-hobson",
+      "name": "John Hobson",
+      "called": "Hobson",
+      "sex": "m",
+      "age": 28,
+      "house": "south-2",
+      "place_in_house": "head of the house",
+      "work": [
+        "thatches",
+        "digs graves and ditches",
+        "keeps the pound"
+      ],
+      "offices": [
+        "pinder"
+      ],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "spouse": "joan-hobson"
+      },
+      "wants": "the two loads of long straw that Walter promised him. William Nikson's barn waits for them.",
+      "knows": "The back wall of the pound is down. Anybody could lead a beast out at night.",
+      "speaks": "promises easily",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "joan-hobson",
+      "name": "Joan Hobson",
+      "called": "Hobson's Joan",
+      "sex": "f",
+      "age": 24,
+      "house": "south-2",
+      "place_in_house": "wife",
+      "work": [
+        "passes straw to her husband on the roof",
+        "reaps by the day",
+        "gleans"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wetwang",
+      "kin": {
+        "spouse": "john-hobson"
+      },
+      "wants": "three mornings to glean on John del Garth's ground. Alice Hudson's geese get there first.",
+      "knows": "Joan Nikson has nursed her boy beside her own since the harvest began",
+      "speaks": "sleepy and blunt",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas-hobson",
+      "name": "Thomas Hobson",
+      "called": "Tomlin",
+      "sex": "m",
+      "age": 0,
+      "house": "south-2",
+      "place_in_house": "son, five months old",
+      "work": [],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "father": "john-hobson",
+        "mother": "joan-hobson"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": "laughs at the dog",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "thomas",
+      "name": "Sir Thomas",
+      "called": "Sir Thomas",
+      "sex": "m",
+      "age": 38,
+      "house": "church-1",
+      "place_in_house": "parish chaplain, lives alone",
+      "work": [
+        "says mass, baptises and buries",
+        "keeps the key of the tithe barn",
+        "writes letters for people who ask"
+      ],
+      "offices": [],
+      "reads": true,
+      "origin": "Driffield",
+      "kin": {},
+      "wants": "a new lock on the tithe barn while the corn of five townships comes in, and somebody to pay for it",
+      "knows": "He learned his letters at Driffield beside a boy named Peter, who now writes for a king's officer",
+      "speaks": "plainly in English, faster in Latin, and begs pardon for interrupting",
+      "fate_1369": {
+        "outcome": "dies",
+        "date": "1369-07-20"
+      },
+      "basis": "R"
+    },
+    {
+      "id": "maud",
+      "name": "Maud atte Kirk",
+      "called": "Maud",
+      "sex": "f",
+      "age": 52,
+      "house": "church-2",
+      "place_in_house": "head of the house, widow",
+      "work": [
+        "fires the common oven",
+        "spins",
+        "keeps four geese"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {},
+      "wants": "the three empty cottage plots opened for digging, and grass for one cow to each cottage",
+      "knows": "At Whitsun she heard Master Gilbert count thirty rents into his bag. She keeps quiet, because the six would fall on the others.",
+      "speaks": "says we before she says I",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    },
+    {
+      "id": "john-atte-kirk",
+      "name": "John atte Kirk",
+      "called": "Maud's John",
+      "sex": "m",
+      "age": 7,
+      "house": "church-2",
+      "place_in_house": "grandson",
+      "work": [
+        "carries faggots to the oven"
+      ],
+      "offices": [],
+      "reads": false,
+      "origin": "Wharram Percy",
+      "kin": {
+        "mother": "emma-atte-kirk"
+      },
+      "wants": "his mother home from York for Christmas, as she said",
+      "knows": null,
+      "speaks": "asks when, and remembers what he was told last time",
+      "fate_1369": {
+        "outcome": "lives"
+      },
+      "basis": "C"
+    }
+  ],
+  "outsiders": [
+    {
+      "id": "gilbert",
+      "name": "Master Gilbert of Seamer",
+      "called": "Master Gilbert",
+      "sex": "m",
+      "age": 48,
+      "from": "Seamer",
+      "work": [
+        "holds the lord's court",
+        "takes the rent, at Whitsun in the village and at Martinmas in an inn at Malton"
+      ],
+      "offices": [
+        "under-steward of the lord"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "the Martinmas rent whole and on the day",
+      "knows": "He has been asked twice why Wharram, alone of his manors, never falls short",
+      "speaks": "courteous, and lets a silence run until somebody fills it",
+      "basis": "C"
+    },
+    {
+      "id": "simon",
+      "name": "Simon of Cottingham",
+      "called": "the prior's bailiff",
+      "sex": "m",
+      "age": 40,
+      "from": "Cottingham",
+      "work": [
+        "collects tithe corn and rents for the priory of Haltemprice"
+      ],
+      "offices": [
+        "bailiff of the prior of Haltemprice"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "two wains hired at Pocklington to fetch the tithe corn by the Tuesday after Michaelmas",
+      "knows": "The priory's debts were looked into last year. He has the list of them in his satchel.",
+      "speaks": "hurried, in round numbers",
+      "basis": "C"
+    },
+    {
+      "id": "peter",
+      "name": "Peter of Driffield",
+      "called": "the king's clerk",
+      "sex": "m",
+      "age": 35,
+      "from": "Driffield",
+      "work": [
+        "writes for the king's officer who claims the church"
+      ],
+      "offices": [
+        "clerk of the king's escheator"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "two honest neighbours who will swear how long the church has been without a parson",
+      "knows": "He and Sir Thomas learned their letters on one bench at Driffield. His master does not know.",
+      "speaks": "asks a thing three ways and writes it down once",
+      "basis": "C"
+    },
+    {
+      "id": "giles",
+      "name": "Master Giles of Weaverthorpe",
+      "called": "the archbishop's man",
+      "sex": "m",
+      "age": 55,
+      "from": "Weaverthorpe",
+      "work": [
+        "looks after what a church owns while others go to law about it"
+      ],
+      "offices": [
+        "the archbishop's sequestrator"
+      ],
+      "reads": true,
+      "kin": {},
+      "wants": "every sheaf of the tithe where he left it, on the day a judge has spoken",
+      "knows": "In 1361 he locked up nine churches in one summer, and four of the barns were empty when he came back",
+      "speaks": "slowly, and has everything said to him twice",
+      "basis": "C"
+    },
+    {
+      "id": "stephen",
+      "name": "Stephen of Duggleby",
+      "called": "Stephen",
+      "sex": "m",
+      "age": 31,
+      "from": "Duggleby",
+      "work": [
+        "leads archers for pay"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "a captain's warrant for next year, with the choosing of the men left to him",
+      "knows": "He killed Robert Dobson at Beverley in 1365. The sheet with the king's seal that he likes to show is the pardon for it.",
+      "speaks": "easily, with your name in every other sentence",
+      "basis": "C"
+    },
+    {
+      "id": "adam",
+      "name": "Adam Wedowson",
+      "called": "Adam",
+      "sex": "m",
+      "age": 25,
+      "from": "Wharram Percy, West Row",
+      "work": [
+        "archer"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {
+        "mother": "margaret"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": null,
+      "basis": "C",
+      "note": "Margaret's elder son. Last seen on 30 July 1367, sick in a village outside Valladolid, at the age given here. Nobody in the story ever learns what became of him."
+    },
+    {
+      "id": "robert",
+      "name": "Robert Dobson",
+      "called": "Hob Dobson",
+      "sex": "m",
+      "age": 24,
+      "from": "Wharram Percy, East Row",
+      "work": [
+        "ploughed for his father"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {
+        "father": "richard"
+      },
+      "wants": null,
+      "knows": null,
+      "speaks": null,
+      "basis": "C",
+      "note": "Richard's son. He left in 1365 and was killed at Beverley in October of that year. The age is what he would be now. At home he is believed to be at Hull."
+    },
+    {
+      "id": "thomas-couper",
+      "name": "Thomas Couper of Burdale",
+      "called": "Couper",
+      "sex": "m",
+      "age": 47,
+      "from": "Burdale",
+      "work": [
+        "farms one oxgang",
+        "hoops tubs in winter"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "his daughter Joan's five shillings at Martinmas. He has promised them for a cow.",
+      "knows": "In August John del Garth asked him to let the wage stand over until spring",
+      "speaks": "patient for a long time, then angry in one breath",
+      "basis": "C"
+    },
+    {
+      "id": "william-palmer",
+      "name": "William Palmer of Fimber",
+      "called": "Palmer",
+      "sex": "m",
+      "age": 46,
+      "from": "Fimber",
+      "work": [
+        "farms two oxgangs"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "Agnes back until Martinmas, or payment for two acres of barley that shed while he looked for hands",
+      "knows": "He means to have her name put on the justices' list at Kilham when they sit after Michaelmas",
+      "speaks": "aggrieved, and careful to be fair about it",
+      "basis": "C"
+    },
+    {
+      "id": "john-warde",
+      "name": "John Warde of Birdsall",
+      "called": "Warde",
+      "sex": "m",
+      "age": 36,
+      "from": "Birdsall",
+      "work": [
+        "guards the Birdsall corn and grazing"
+      ],
+      "offices": [
+        "hayward of Birdsall"
+      ],
+      "reads": false,
+      "kin": {},
+      "wants": "sixpence for three Wharram ewes, and no talk about the spot where he took them",
+      "knows": "He took them on the Wharram side of the bank. His sister Alice Hudson has it from him.",
+      "speaks": "friendly, standing square in the gateway",
+      "basis": "C"
+    },
+    {
+      "id": "thomas-merser",
+      "name": "Thomas Merser of Malton",
+      "called": "Merser",
+      "sex": "m",
+      "age": 44,
+      "from": "Malton",
+      "work": [
+        "deals in wool, yarn and cloth"
+      ],
+      "offices": [],
+      "reads": true,
+      "kin": {},
+      "wants": "all the wool Juliana can comb by Martinmas, at last year's price",
+      "knows": "Weavers at York have asked him for twice as much combed wool as he can find",
+      "speaks": "praises the goods and sighs over the price",
+      "basis": "C"
+    },
+    {
+      "id": "mariota-ostiler",
+      "name": "Mariota Ostiler of Malton",
+      "called": "Mariota",
+      "sex": "f",
+      "age": 39,
+      "from": "Malton",
+      "work": [
+        "lets beds and stabling near the bridge"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "the two shillings John Carter has owed for stabling since June",
+      "knows": "At Lammas two men asked her on which days the villages bring in their rent",
+      "speaks": "remembers what you drank the last time",
+      "basis": "C"
+    },
+    {
+      "id": "alice-dune",
+      "name": "Alice Dune of Raisthorpe",
+      "called": "Alice Dune",
+      "sex": "f",
+      "age": 51,
+      "from": "Raisthorpe",
+      "work": [
+        "spins",
+        "keeps hens"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "to hear from William if her son John could stand when he last saw him",
+      "knows": "At Easter Stephen of Duggleby sent her four shillings by a carter, with no message",
+      "speaks": "asks her question and talks on so that it cannot be answered",
+      "basis": "C"
+    },
+    {
+      "id": "john-dune",
+      "name": "John Dune of Raisthorpe",
+      "called": "John Dune",
+      "sex": "m",
+      "age": 22,
+      "from": "Raisthorpe",
+      "work": [
+        "archer until last winter",
+        "nothing that he would name"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {
+        "mother": "alice-dune"
+      },
+      "wants": "shoes, and that his mother does not hear how he lives",
+      "knows": "He marched beside William from Bordeaux to Spain and back. In August he slept two nights in the wood above Raisthorpe and saw his mother feed the hens.",
+      "speaks": "low, with a joke first in case it goes wrong",
+      "basis": "C"
+    },
+    {
+      "id": "john-atte-milne",
+      "name": "John atte Milne of Wharram le Street",
+      "called": "the lower miller",
+      "sex": "m",
+      "age": 42,
+      "from": "Wharram le Street",
+      "work": [
+        "works the mill on the boundary for the grange of Meaux"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "Roger Perkynson's sluice open on Tuesdays and Fridays, so that the lower wheel has water",
+      "knows": "One end of Roger's dam stands on ground that belongs to the grange",
+      "speaks": "as if you had walked in on yesterday's quarrel",
+      "basis": "C"
+    },
+    {
+      "id": "henry-bonde",
+      "name": "Henry Bonde of Settrington",
+      "called": "Bonde",
+      "sex": "m",
+      "age": 33,
+      "from": "Settrington",
+      "work": [
+        "frames houses and carts",
+        "sells timber from the wood"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "an answer from Ellen. The house he has been offered is kept for him until Michaelmas.",
+      "knows": "In March he saw Richard Dobson sell more barley at Malton than three oxgangs can grow",
+      "speaks": "sends exact messages and counts the days between them",
+      "basis": "C"
+    },
+    {
+      "id": "emma-atte-kirk",
+      "name": "Emma atte Kirk",
+      "called": "Emma",
+      "sex": "f",
+      "age": 28,
+      "from": "York",
+      "work": [
+        "cooks and washes in a merchant's house"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {
+        "mother": "maud"
+      },
+      "wants": "a week's leave at Christmas to see her boy",
+      "knows": "She has promised to marry a shoemaker's man at York in the new year",
+      "speaks": "quick, as they talk in York, until she notices",
+      "basis": "C"
+    },
+    {
+      "id": "william-chapman",
+      "name": "William Chapman of Pocklington",
+      "called": "the pedlar",
+      "sex": "m",
+      "age": 34,
+      "from": "Pocklington",
+      "work": [
+        "sells pins, combs, laces and news from a pack"
+      ],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "twopence from Emma Huddoghter for the comb she took on trust at Whitsun",
+      "knows": "He carries messages between Henry Bonde and Ellen, and each of them pays him for it",
+      "speaks": "begins with news and ends with needles",
+      "basis": "C"
+    }
+  ],
+  "offices": {
+    "grave": {
+      "basis": "R",
+      "note": "Runs the manor from day to day, collects the rent and answers for it with his own goods. The holdings take the office in turn for a year from Michaelmas. In 1368 it is the turn of Margaret Wedow's holding, and a woman has to find a man to serve for her.",
+      "holders": [
+        {
+          "id": "richard",
+          "why": "The turn has come round to nine other holdings since 1359, and each time the holder paid Richard to serve in his place."
+        }
+      ]
+    },
+    "jurors": {
+      "basis": "R",
+      "note": "Twelve men sworn at the lord's court. They report offences and say what the custom is. All of them hold land. Richard sits apart as grave. Margaret and Magota hold land too, and a woman is not sworn, so the twelve are all the men there are.",
+      "holders": [
+        {
+          "id": "thomas-hudson",
+          "why": "He speaks for the twelve, because he never answers quickly."
+        },
+        {
+          "id": "walter",
+          "why": "A verdict that he dislikes is hard to carry out without his oxen."
+        },
+        {
+          "id": "john-carter",
+          "why": "On the road he hears what other courts have decided."
+        },
+        {
+          "id": "john-adamson",
+          "why": "Most complaints about the corn are his own, so he has to be there."
+        },
+        {
+          "id": "john-wrightson",
+          "why": "He was first sworn in 1349, when eight of the twelve had died."
+        },
+        {
+          "id": "william-nikson",
+          "why": "He is related to none of the others."
+        },
+        {
+          "id": "ralph-webster",
+          "why": "He can say what a broken gate or roof will cost."
+        },
+        {
+          "id": "henry-rogerson",
+          "why": "The constable has to hear what the court orders."
+        },
+        {
+          "id": "john-nelson",
+          "why": "He came from another village and had no old quarrel here."
+        },
+        {
+          "id": "richard-lowson",
+          "why": "He knows who held each strip when the old lord's father was alive."
+        },
+        {
+          "id": "john-del-garth",
+          "why": "He sells at Malton and knows the prices by which fines are measured."
+        },
+        {
+          "id": "william-theker",
+          "why": "He took the seat to speak for Joan's land and has not yet been let speak."
+        }
+      ]
+    },
+    "hayward": {
+      "basis": "R",
+      "note": "Guards the standing corn, brings strays to the pound and reports the damage.",
+      "holders": [
+        {
+          "id": "john-adamson",
+          "why": "The far end of his land lies where strange beasts come in from Birdsall, and he was up there most nights before he was paid for it."
+        }
+      ]
+    },
+    "pinder": {
+      "basis": "R",
+      "note": "Keeps the pound and lets a beast out when its owner has paid.",
+      "holders": [
+        {
+          "id": "john-hobson",
+          "why": "He owed two shillings for his entry to the cottage, and the court let him serve them off. Nobody else would take the pound with a wall down."
+        }
+      ]
+    },
+    "constable": {
+      "basis": "R",
+      "note": "Answers to the king's justices for the peace, the night watch, the stocks and runaway servants.",
+      "holders": [
+        {
+          "id": "henry-rogerson",
+          "why": "He has a horse to spare for the ride to Kilham and a yard wall that holds the stocks."
+        }
+      ]
+    },
+    "ale-tasters": {
+      "basis": "R",
+      "note": "Try the ale and the measures of everybody who sells, and report both to the court.",
+      "holders": [
+        {
+          "id": "john-nelson",
+          "why": "He was chosen in the year before his wife began to sell, and nobody has moved to change it."
+        },
+        {
+          "id": "thomas-sisson",
+          "why": "He brews nothing, sells nothing to drink and sits all day where he can see who puts out a stake."
+        }
+      ]
+    },
+    "byrlawmen": {
+      "basis": "R",
+      "note": "Settle what neighbours may do in the fields, where a strip ends and when the stubble is open to beasts.",
+      "holders": [
+        {
+          "id": "walter",
+          "why": "Whoever quarrels with him about a boundary will need to borrow his team."
+        },
+        {
+          "id": "john-wrightson",
+          "why": "He walked the fields with the men who set the stones."
+        }
+      ]
+    },
+    "holy-water clerk": {
+      "basis": "R",
+      "note": "Carries holy water to the houses, serves at mass and rings the bell. The parish pays him with a loaf at Christmas, eggs at Easter and a sheaf in harvest.",
+      "holders": [
+        {
+          "id": "hugh",
+          "why": "Sir Thomas has taught him since he was nine, and the loaves and sheaves help a house without a man's wage."
+        }
+      ]
+    }
+  }
+}

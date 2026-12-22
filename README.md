@@ -31,7 +31,7 @@ From the lane above the oven, look across the [eastern bank](docs/engineering/ho
 |:---:|:---:|
 | [![The track above the oven, with grassland and harvested strips across the valley](docs/images/east-bank.webp)](docs/images/east-bank.webp) | [![Rain falling across the open gate and wet cart tracks on West Row](docs/images/west-row-rain.webp)](docs/images/west-row-rain.webp) |
 
-**Phase 2B is in progress.** The village is a playable environment for testing light, materials, sound and movement. The first story sequence and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
+**Phase 2B is in progress.** The village is a playable environment for testing light, materials, sound and movement. [Four working days](docs/story/work.md#the-first-playable-piece) can be played with locally prepared characters. The first scene of [the story](docs/story/README.md) and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
 
 ## Build and play
 
@@ -62,6 +62,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 | Topic | Read more |
 |---|---|
 | Historical reconstruction | [Why September 1368](docs/history/setting.md) · [Land and buildings](docs/history/place.md) · [People and obligations](docs/history/people.md) · [Terrain atlas](docs/history/atlas/README.md) |
+| Story | [Summary, with the ending](docs/story/README.md) · [Five scenes](docs/story/scenes.md) · [Who lives here](docs/story/residents.md) · [Work, money and swords](docs/story/work.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |
 | Production | [Original brief](docs/brief.md) · [Asset standard](docs/production/assets.md) · [Asset register](assets/registry.json) · [Release checks](tools/assets.py) |

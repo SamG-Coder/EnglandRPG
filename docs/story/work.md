@@ -25,7 +25,7 @@ There are 24 kinds of work in the file. Every month has some for a man without a
 |---|---|---|---|---|
 | 5 to 16 Sept 1368 | Reaping | 4d E | Walter and others | Walter sees what he can do. Agnes works beside him. |
 | September | Binding and pitching sheaves | 3d R | Richard | He learns whose strips lie where. |
-| 11 Sept to 14 Oct | Carting the tenth sheaf | 2d R | Sir Thomas | He knows how much corn lies in the barn. |
+| 11 Sept to 2 Oct | Carting the tenth sheaf | 2d R | Sir Thomas | He knows how much corn lies in the barn. |
 | 18 Sept to May | Threshing, in any weather | 2d E | any farmer | He knows what each house has harvested. |
 | Winter | Ploughing, ditching | 2d E | Walter, Richard, Roger | He sees who ploughs over the edge of a strip. |
 | Until June 1369 | Carter's mate | 2d E | John Carter | John talks on the road, if somebody asks. |
