@@ -9,9 +9,9 @@ This is a reduced game model with chosen strengths and timings. It makes no medi
 | Cause | What gives way | What he does | Where it usually ends |
 |---|---|---|---|
 | Blow to the body | The knees fold after a moment, the trunk last | Bends over the place and holds it with both arms | On his side, curled |
-| Blow to the head | Everything within half a second, one knee before the other | Nothing. Arms and head trail | Turned, limbs wherever they landed |
+| Blow to the head | One knee at once, the other right after it, then everything within half a second | Nothing. Arms and head trail | Turned, limbs wherever they landed |
 | A leg that no longer carries | That knee at once, the sound one after a moment | Turns over the sound leg and puts out his hands | On his side or back. On a slope sometimes on one elbow |
-| Weakness | Hips and knees slowly, then the trunk | Kneels, folds forward and lies down | On his side beside his knees |
+| Weakness | Hips and knees slowly, then the trunk | Kneels, folds forward and lets himself down to one side | On his side beside his knees |
 | Stumble | Nothing | Hands go to the ground he is falling towards | On hands and knees, from where he can get up |
 
 The push of the blow, the hill, walls and the pose he was in all change the outcome. A walking or running man keeps the speed of every limb.
@@ -21,7 +21,7 @@ The push of the blow, the hill, walls and the pose he was in all change the outc
 - **Mass.** Shares, centres and gyration of the segments come from the filled volume of both fitted men in their `anatomy.hga`, scaled to the 74 kg of the balance model. Head and neck are 5.4 kg of that, so the head swings and lands with weight.
 - **Shape.** 88 contact balls follow the outside of the skin and the boots. Rounded links keep the limbs out of the trunk and out of each other.
 - **Joints.** Hips, shoulders, spine, neck and head are ball joints whose reach depends on the direction of the swing, with a separate twist. Elbows, wrists, collarbones and ankles have two axes, knees and toes one. Tissue stiffens before the end of the range. A last step holds every joint inside it, whatever the contacts ask for.
-- **Muscles.** Each joint has slack tissue that never stops working and a firm hold with a largest torque. The hold fades by joint and by cause. That is why the knees go first and the trunk follows. When the tumbling is over the joints stay loose for another moment, so he sinks into the ground, and then grow heavy to move, so he does not twitch. Neck and head stay free, because a limp head sinks until something carries it.
+- **Muscles.** Each joint has slack tissue that never stops working and a firm hold with a largest torque. The hold fades by joint and by cause. That is why the knees go first and the trunk follows. A man struck senseless has sunk 10 cm after a third of a second and 40 cm after 0.55 s. Nobody goes slack evenly. The spine sags to the side whose knee gives first, or he would end balanced on his knees and his forehead. When the tumbling is over the joints stay loose for another moment, so he sinks into the ground, and then grow heavy to move, so he does not twitch. Neck and head stay free, because a limp head sinks until something carries it.
 - **Ground.** The contact finds the height under every ball, and the walls, rails, gates and timber that also keep the camera out. Friction is that of wool and leather on rough grass. Turf and flesh give a little under load and stiffen with depth. Rolling costs energy, so a man does not turn over like a barrel. The gait lets a man stand with his feet among loose timber. Parts that begin inside something solid are coaxed out gently and never hold him up.
 - **Getting up.** From wherever he lies he goes to hands and knees, brings one foot forward, pushes himself up and straightens. The same muscles and contacts do the work. Beside a wall he moves clear of it on his knees first. He ends in the ready stance of the gait, which takes over without a jump. On the level that takes at most five seconds from the stumble.
 - **Rest.** The pose freezes once his muscles have let go and every segment has stayed below 3 cm/s for a quarter of a second. From then on it costs nothing.
@@ -46,16 +46,19 @@ The solver works in joint coordinates at a fixed 120 Hz. It counts steps from th
 
 | Measure | Limit in the test | Found |
 |---|---:|---:|
-| Deepest ball in the ground | 10 mm | 8.2 mm |
+| Deepest ball in the ground | 10 mm | 8.1 mm |
 | Joint past its end | 0.001 rad | 0.0000 rad |
-| Still, on the level | 5 s, weakness 6 s | 2.8 to 4.5 s |
-| Still, on the steep slope | 8 s | 6.6 s |
-| Weight carried by the ground at rest | 0.97 to 1.03 | 0.998 to 1.002 |
-| Head above the level ground at rest | 6 cm, with his senses 20 cm | 2.7 cm and 6.2 cm |
-| Head of a senseless man above a gentle slope | 6.5 cm | 5.6 cm |
-| Head above the steep slope at rest | 26 cm, with his senses 50 cm | 21 cm and 35 cm |
+| Still, on the level | 5 s, weakness 6 s | 2.4 to 4.6 s |
+| Still, on the steep slope | 9 s | 7.2 s |
+| Weight carried by the ground before he rests | 0.99 to 1.01 | 0.998 to 1.001 |
+| Head above the level ground at rest | 6 cm, with his senses 20 cm | 2.9 cm and 6.2 cm |
+| Head of a senseless man above a gentle slope | 6.5 cm | 4.0 cm |
+| Head above the steep slope at rest | 32 cm, with his senses 50 cm | 22 cm and 35 cm |
+| Middle of the hips of a limp man above the level ground | 38 cm | 32 cm |
 | Back on his feet, on the level | 6 s | 5.0 s |
 | Speed of the head as he pushes himself up | 2.5 m/s | 2.2 m/s |
+
+The limits leave room for other starts. In 1,536 more falls from four guards and with other blows the worst were 8.4 mm deep, 7.6 s and a head 28 cm above the steep slope.
 
 Other tests compare the five display rates and an uneven one, follow the centre of mass and the spin in free flight, throw 4,000 random poses at the joint limits, cut limbs off, lean men against walls, let them get up beside one, drop them among loose timber and require that no two of eight falls look alike.
 
@@ -63,10 +66,10 @@ The ignored test `falls_anywhere_in_the_village_come_to_rest` drops 720 men at r
 
 | Measure | Limit in the test | Found |
 |---|---:|---:|
-| Still, or back on his feet | 7 s | 5.8 s, half of them within 3.3 s |
-| Time deeper than 12 mm in the ground | 0.1 s | 0.04 s |
+| Still, or back on his feet | 7 s | 6.0 s, half of them within 3.2 s |
+| Time deeper than 12 mm in the ground | 0.1 s | 0.03 s |
 | Depth in the ground at rest | 8 mm | 1.6 mm |
-| Depth in a wall at rest | 25 mm | 5.6 mm |
+| Depth in a wall at rest | 25 mm | 4.9 mm |
 
 ## Cost
 
