@@ -1,0 +1,29 @@
+{
+  "about": "Where somebody goes and at which hour he sets out. The hours are those of the sun. Work from sunrise to sunset with a break at noon is R (docs/story/work.md). No list of anybody's hours has come down to us, so each hour is C. Pace is in metres a second.",
+  "rounds": [
+    {
+      "who": "nicholas",
+      "pace": 1.25,
+      "basis": "C, he trades by day and eats at home",
+      "work": [
+        { "from": 5.75, "to": "smith-stand" },
+        { "from": 12, "to": "north-house-hearth" },
+        { "from": 13, "to": "smith-stand" },
+        { "from": 18.1, "to": "north-house-hearth" },
+        { "from": 20.4, "to": "north-house-bed" }
+      ]
+    },
+    {
+      "who": "alan",
+      "pace": 1.38,
+      "basis": "C, he stacks in the morning and sees to the cart in the afternoon",
+      "work": [
+        { "from": 5.6, "to": "corn-stack" },
+        { "from": 11.9, "to": "south-house-hearth" },
+        { "from": 13.1, "to": "cart" },
+        { "from": 18.3, "to": "south-house-hearth" },
+        { "from": 20, "to": "south-house-bed" }
+      ]
+    }
+  ]
+}

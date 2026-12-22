@@ -76,6 +76,18 @@ void main(){
 #endif
         motion=unpackHalf2x16(previous)+frame.jitter.zw-frame.jitter.xy;
     }
+    // A flame that is carried is drawn over whatever is behind it. Where it is
+    // the brighter of the two, the picture before is looked up where its gas
+    // was then.
+    if(movingFire>=0 && moving.x>.4*hdr.r) {
+        vec3 fire=frame.fires[movingFire].xyz;
+        vec3 gas=frame.eye.xyz+moving.y/moving.x*ray-fire;
+        vec3 old=fire+gasBefore(uint(movingFire)-frame.carried.x,gas)-frame.oldEye.xyz;
+        float z=max(1.e-6,dot(frame.oldForward.xyz,old));
+        vec2 prior=vec2(dot(old,frame.oldRight.xyz)/dot(frame.oldRight.xyz,frame.oldRight.xyz),
+                       -dot(old,frame.oldUp.xyz)/dot(frame.oldUp.xyz,frame.oldUp.xyz))/z;
+        motion=(prior-uv)*size*.5;
+    }
 #ifdef RAY_RECONSTRUCTION
     rayGuides(p,i,hit,ray,g.xyz,motion);
 #endif

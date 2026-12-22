@@ -3,6 +3,8 @@ use crate::{combat::Settings, upscaler::Upscaler};
 use Action::*;
 use Control::*;
 
+mod pack;
+
 const OUTPUTS: [[u32; 2]; 6] = [
     [640, 360],
     [1365, 767],
@@ -671,7 +673,7 @@ fn arrows_reach_every_control_while_a_fight_is_loaded() {
                 next += 1;
             }
             for b in p.buttons() {
-                let stepped = matches!(b.action, Fight(FightEdit::Step(..)));
+                let stepped = matches!(b.action, Fight(FightEdit::Step(..)) | Scroll(_));
                 assert_eq!(
                     seen.contains(&b.action),
                     b.enabled && !stepped,

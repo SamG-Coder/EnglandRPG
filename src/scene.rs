@@ -11,7 +11,7 @@ mod landscape;
 pub(crate) mod layer_index;
 pub(crate) mod mesh_merge;
 pub(crate) mod objects;
-mod resident;
+pub(crate) mod resident;
 mod section;
 pub(crate) mod spare;
 mod surface_mips;
@@ -291,13 +291,13 @@ impl Scene {
 
     /// The names of the fitted items that somebody wears.
     pub fn worn_by(&self, actor: usize) -> Vec<String> {
-        let mut items: Vec<_> = (self.parts.iter())
-            .filter(|part| part.actor == actor)
-            .filter_map(|part| part.name.strip_prefix("Resident | ")?.split(" | ").nth(1))
-            .map(str::to_owned)
-            .collect();
-        items.dedup();
-        items
+        let Some(actor) = self.actors.get(actor) else {
+            return vec![];
+        };
+        (actor.items.iter().enumerate())
+            .filter(|(bit, _)| actor.dress >> bit & 1 != 0)
+            .map(|(_, name)| name.clone())
+            .collect()
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
@@ -358,6 +358,9 @@ impl Scene {
             residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
             "too many residents"
         );
+        // Clothes come off where people live by the clock. Only that village
+        // has small things of its own.
+        let change = !objects.is_empty();
         let outfits = residents
             .iter()
             .chain(neighbours)
@@ -366,7 +369,7 @@ impl Scene {
                     desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
                     "resident requires a site or a level studio deck"
                 );
-                resident::Outfit::open(file, &mut capacity)
+                resident::Outfit::open(file, change, &mut capacity)
             })
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
@@ -603,11 +606,13 @@ impl Scene {
             );
             if p.thermal != Thermal::Cold {
                 ensure!(
-                    matches!(p.kind, Kind::Static | Kind::Rigid | Kind::Interactive)
-                        && indices.iter().all(|&i| {
-                            let uv = self.vertices[i as usize].uv;
-                            uv.z != -2. && uv.w <= 0.
-                        }),
+                    matches!(
+                        p.kind,
+                        Kind::Static | Kind::Rigid | Kind::Interactive | Kind::Object
+                    ) && indices.iter().all(|&i| {
+                        let uv = self.vertices[i as usize].uv;
+                        uv.z != -2. && uv.w <= 0.
+                    }),
                     "thermal response requires an opaque surface for {}",
                     p.name
                 );

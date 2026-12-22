@@ -7,7 +7,7 @@
 use super::{review::Event, *};
 use crate::{
     accel::Binding,
-    people::{Spare, cloth::Budget},
+    people::{Spare, Wear, cloth::Budget},
 };
 use std::io::Write;
 
@@ -72,6 +72,9 @@ impl Lying {
     }
 }
 
+/// He wears everything that he has.
+const ALL: u32 = u32::MAX;
+
 fn alone(manifest: &Path) -> Result<Source> {
     let text: serde_json::Value = serde_json::from_slice(&std::fs::read(manifest)?)?;
     let walk = Arc::new(serde_json::from_value(text["motion"].clone())?);
@@ -81,7 +84,7 @@ fn alone(manifest: &Path) -> Result<Source> {
         let body = item["slot"] == "body";
         let fabric = item.get("fabric").filter(|f| !f.is_null());
         // Mail is never opened.
-        if !body && fabric.is_none_or(|f| f == "mail") {
+        if !body && fabric.is_none_or(|f| f == "mail") || item["worn"] == false {
             continue;
         }
         let count = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as usize;
@@ -118,6 +121,10 @@ fn alone(manifest: &Path) -> Result<Source> {
             bounds: Origin::bounds(&points),
             map: -1.,
             base: 0,
+            wear: Wear {
+                item: 1 << origins.len(),
+                under: 0,
+            },
             region: if body { Region::Body } else { Region::Lower },
             fabric,
             under,
@@ -131,7 +138,7 @@ fn alone(manifest: &Path) -> Result<Source> {
         field: manifest.with_file_name("flesh.hgf"),
         skin: origins.pop().context("skin")?,
         cloth,
-        covers: shell::covers(manifest, text["items"].as_array().context("items")?),
+        strands: crate::scene::resident::strands(manifest)?,
         hair: None,
         head: vec![],
         room: Room {
@@ -149,6 +156,7 @@ fn alone(manifest: &Path) -> Result<Source> {
 pub(in crate::combat) fn unseen(manifests: [&Path; 2]) -> Flesh {
     Flesh {
         sources: manifests.map(|m| Some(Arc::new(alone(m).unwrap()))),
+        dress: [ALL; 2],
         ..Flesh::default()
     }
 }
@@ -346,8 +354,14 @@ impl Drawn {
         }
         let hidden = edit.replaced.iter().filter(|r| spare.parts.contains(&r.0));
         for (part, place, ids) in hidden {
-            assert!(ids[0] == ids[1], "a face moved to another place");
-            self.0.remove(&(*part, *place));
+            let was = if ids[0] == ids[1] {
+                self.0.remove(&(*part, *place));
+                None
+            } else {
+                // A garment goes on again.
+                self.0.insert((*part, *place), *ids)
+            };
+            assert!(was.is_none(), "a face moved to another place");
         }
     }
 
@@ -374,7 +388,7 @@ impl Drawn {
     /// Whether it shows exactly the faces that this man should have.
     fn matches(&self, body: &Body, spare: &Spare) -> bool {
         let layers = crate::scene::spare::LAYERS.map(|l| l.0);
-        let cloth = body.cloth.iter().flatten();
+        let cloth = (0..body.cloth.len()).filter_map(|i| body.garment(i));
         let sheets = [&body.skin, &body.flesh].into_iter().chain(cloth);
         let mut count = 0;
         for sheet in sheets {
@@ -407,14 +421,25 @@ fn flesh_storm() -> Result<()> {
     let mut failed = 0;
     let spare = source.room.spare.clone();
     for round in start..start + 6 {
-        let mut body = Body::load(source.clone(), 0)?;
+        let mut body = Body::load(source.clone(), 0, ALL)?;
         let mut drawn = Drawn::default();
+        let mut sound = true;
         let mut step = 0;
         let mut dice = || {
             step += 1;
             look::random(glam::IVec3::new(round, step, 7), 5)
         };
         for blow in 0..7 {
+            // While his limbs are sound he may change his clothes.
+            if sound {
+                let any = look::random(glam::IVec3::new(round, blow, 11), 5);
+                for dress in [!((any * 256.) as u32), ALL, (any * 4096.) as u32] {
+                    for edit in &body.change(dress)?.edits {
+                        drawn.take(edit, &spare);
+                    }
+                    ensure!(drawn.matches(&body, &spare), "he is shown in other clothes");
+                }
+            }
             // A point of the skin and a blade from anywhere outside.
             let i = even[(dice() * even.len() as f32) as usize];
             let p = skin.rest(i);
@@ -449,6 +474,7 @@ fn flesh_storm() -> Result<()> {
                 ("cut", body.open(&wound))
             };
             let ms = clock.elapsed().as_secs_f64() * 1e3;
+            sound &= what == "cut";
             for edit in done.iter().flat_map(|d| &d.edits) {
                 drawn.take(edit, &spare);
             }
@@ -491,7 +517,7 @@ fn flesh_lab() -> Result<()> {
     std::fs::create_dir_all(&case.folder)?;
     let source = Arc::new(alone(&case.resident)?);
     let walk = source.walk.clone();
-    let mut body = Body::load(source.clone(), 0)?;
+    let mut body = Body::load(source.clone(), 0, ALL)?;
     let mut near = vec![];
     let mut bends = vec![];
     let mut lying = vec![];

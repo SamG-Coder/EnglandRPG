@@ -4,12 +4,14 @@
 //! keeps all of it.
 mod body;
 mod cast;
+mod folk;
 mod man;
 pub mod money;
 mod things;
 mod time;
 pub use body::Body;
 pub use cast::Cast;
+pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
 pub use man::Man;
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
@@ -18,13 +20,14 @@ use anyhow::{Context, Result, ensure};
 use money::Purse;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
 };
 
 const VERSION: u32 = 1;
-/// The morning on which it begins, and what is in his purse.
+/// The morning on which it begins, and what is in his purse and his pack.
 const START: (Date, f64) = (
     Date {
         year: 1368,
@@ -33,7 +36,10 @@ const START: (Date, f64) = (
     },
     5.,
 );
+const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
+/// Seconds at once after which nobody knows where the others are.
+const UNSEEN: f64 = 180.;
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,6 +48,12 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// Everybody else, and where he is.
+    #[serde(default)]
+    pub folk: Folk,
+    /// What the others have taken off for now, by who they are.
+    #[serde(default)]
+    pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
 }
 
 impl Parish {
@@ -49,6 +61,7 @@ impl Parish {
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
+            pack: PACK.map(Thing::new).into(),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {
@@ -60,13 +73,19 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            folk: Folk::new(),
+            taken_off: BTreeMap::new(),
         }
     }
 
-    /// So many seconds of the village go by.
+    /// So many seconds of the village go by. After more than a few minutes at
+    /// once nobody knows any more where the others are.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         self.now = self.now.after(seconds);
         self.man.body.pass(seconds, asleep);
+        if seconds > UNSEEN {
+            self.folk.clear();
+        }
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {
@@ -84,9 +103,11 @@ impl Parish {
                 })
                 && (man.worn.iter())
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
+                && !(self.taken_off.values()).any(|off| off.contains(&Slot::Braies))
                 && [man.body.hunger, man.body.tired]
                     .iter()
-                    .all(|x| (0.0..=1.).contains(x)),
+                    .all(|x| (0.0..=1.).contains(x))
+                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())

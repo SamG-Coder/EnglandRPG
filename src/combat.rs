@@ -31,6 +31,7 @@ use crate::{
     motion::{Kind, Pose},
     people::{Fall, Frame, Hold, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::Scene,
+    ways::{Body, Course},
 };
 use anatomy::Anatomy;
 use anyhow::{Result, ensure};
@@ -498,6 +499,11 @@ impl Duel {
         Ok(())
     }
 
+    /// What everybody wears now, one bit for each fitted item.
+    pub(crate) fn dress(&mut self, dress: &[u32]) {
+        self.flesh.dress(dress);
+    }
+
     /// Seconds since both men took their places.
     fn time(&self) -> f32 {
         self.steps as f32 * STEP
@@ -519,10 +525,45 @@ impl Duel {
         self.fighters[0].bare
     }
 
+    /// Both his hands are on a load.
+    pub(crate) fn laden(&self) -> bool {
+        self.fighters[0].hold.is_some()
+    }
+
     /// Nobody fights from the next start on, or the two of them do again.
     pub(crate) fn agree(&mut self, truce: Option<Truce>) {
         self.truce = truce;
         self.begin(false);
+    }
+
+    /// While nobody fights the other man goes this way, or stays where he is,
+    /// and has this side before him where he stands.
+    pub(crate) fn lead(&mut self, course: Option<Course>, side: Vec2) {
+        (self.rival.course, self.rival.side) = (course, Some(side));
+    }
+
+    /// The way that he goes.
+    pub(crate) fn led(&self) -> Option<&Course> {
+        self.rival.course.as_ref()
+    }
+
+    /// Others whom he has to pass on his way.
+    pub(crate) fn mind(&mut self, others: Vec<Body>) {
+        self.rival.others = others;
+    }
+
+    /// He has no fight on his hands and stands on his own feet.
+    pub(crate) fn at_peace(&self) -> bool {
+        !self.rival.ready && !self.fighters[1].response.down()
+    }
+
+    /// The other man is here at once and looks that way. Returns his pose.
+    pub(crate) fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
+        let man = &mut self.fighters[1];
+        let frame = self.rival.set_down(&man.walk, eye, look, floor);
+        man.support = Default::default();
+        (man.last, man.earlier) = (Some(frame.clone()), None);
+        frame
     }
 
     /// Where the other man stands, and which way he looks.

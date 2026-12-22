@@ -2,7 +2,7 @@
 use super::*;
 
 /// Seconds of the village in one second: an hour takes four minutes.
-const PACE: f64 = 15.;
+pub(super) const PACE: f64 = 15.;
 
 #[derive(Default)]
 pub(super) struct Hours;

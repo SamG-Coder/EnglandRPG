@@ -5,7 +5,7 @@
 use super::{bout::Bout, *};
 use crate::{
     combat::Truce,
-    legend,
+    legend, menu,
     motion::Pose,
     parish::{Kinds, Parish},
     people::Frame,
@@ -289,8 +289,11 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
+        self.systems.torch.settle(scene);
         self.objects = Objects::new(&scene.objects);
-        self.systems.folk.settle(scene, floor)
+        (self.systems.dress).settle(scene, &self.cast, &self.kinds);
+        let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.folk.settle(walks, &self.cast, floor)
     }
 
     /// Nobody wants to fight, and no sword is out.
@@ -475,9 +478,13 @@ impl Live {
             lens: self.renderer.camera,
         };
         let done = living.press(k, around);
+        let pack = living.wants_pack();
         if done {
             self.playback.follow = false;
             self.input.clear_pending();
+        }
+        if pack {
+            self.show_page(menu::Page::Pack(menu::PackView::START));
         }
         done
     }

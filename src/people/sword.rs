@@ -236,9 +236,9 @@ pub(super) struct Reach {
     pub upper: Rigid,
     pub fore: Rigid,
     pub hand: Rigid,
-    hilt: Mat4,
+    pub hilt: Mat4,
     axes: [Vec3; 7],
-    lay: Lay,
+    pub lay: Lay,
 }
 
 impl Chain {

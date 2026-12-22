@@ -1,0 +1,22 @@
+{
+  "about": "Where people of the living village are, and the lanes between. Metres east and north, as in the export of the Village. The basis says E for evidence, R for reconstruction, C for something we decided.",
+  "lanes": [
+    { "name": "From the pond past the church up to the houses", "points": [[-76, -256], [-79.2, -246], [-80.2, -235], [-79.3, -222], [-78.5, -209], [-76.6, -196], [-73, -184], [-67, -172], [-59, -161], [-51, -152], [-43, -145], [-35, -137], [-27.5, -126], [-22.5, -114], [-16, -103], [-10, -92], [-5, -79], [-1.9, -68], [-0.7, -60], [-1.6, -53], [-2.8, -45], [-1.8, -39], [-0.31, -31], [1.78, -24], [2.24, -19.8], [2.4, -14], [2.55, -5], [2.25, 3], [2.5, 9.7]] },
+    { "name": "Past the houses and west to the manor", "points": [[2.5, 9.7], [2.52, 28.8], [2.95, 33], [5.64, 42], [9.7, 48], [12.5, 54], [16.3, 59.9], [12.6, 66.7], [5.6, 72.4], [-5.5, 76.4], [-29.2, 82.7], [-55.1, 85.6], [-85.5, 88.14], [-85.2, 95.5], [-86.57, 103.25], [-87.89, 114.6], [-89.29, 128]] },
+    { "name": "Into the yard of the south house", "points": [[2.12, -9.8], [0.5, -10.3], [-5.48, -10.3], [-11.1, -10.12], [-11.1, -8.5]] },
+    { "name": "Into the yard with the gate and on to the croft", "points": [[2.5, 9.7], [-7.35, 9.61], [-14, 9.44], [-20.34, 9.45], [-22.76, 10.96], [-22.65, 13.51], [-23.5, 15.38], [-29.6, 16.34], [-41, 16.14]] },
+    { "name": "Into the yard of the north house", "points": [[2.52, 28.8], [0.41, 29.7], [-5.42, 29.7], [-7.75, 30.68]] },
+    { "name": "To the common oven", "points": [[-1.6, -53], [-1.6, -55], [9.34, -55]] },
+    { "name": "To the east house", "points": [[-2.7, -47.8], [3.2, -45.9], [8.1, -43.4], [13.1, -41.6], [17.9, -39.5], [32.8, -26.3], [35.8, -22.88]] },
+    { "name": "Into the churchyard and round the church", "points": [[-71.4, -254.5], [-66, -252], [-61.3, -249.1], [-58.1, -244.5], [-56.8, -239.8], [-56.45, -233.6]] }
+  ],
+  "places": [
+    { "id": "north-house-bed", "at": [-15.1, 35.75], "faces": [1, -0.3], "does": "sleep", "basis": "C, the smith lives here until his own house at the head of the green is built" },
+    { "id": "north-house-hearth", "at": [-9.9, 35.55], "faces": [-1, 0], "does": "eat", "basis": "C, as his bed" },
+    { "id": "smith-stand", "at": [4.5, 6], "faces": [-4, 3.6], "does": "work", "basis": "C, he shows blades to those who pass until he has a forge" },
+    { "id": "south-house-bed", "at": [-15.1, -4.55], "faces": [1, -0.3], "does": "sleep", "basis": "C, Alan lives here until his mother's house is built" },
+    { "id": "south-house-hearth", "at": [-8.45, -4.05], "faces": [1, 0], "does": "eat", "basis": "C, as his bed" },
+    { "id": "corn-stack", "at": [8.9, 58.8], "faces": [-0.35, 1], "does": "work", "basis": "R, sheaves are carted and stacked in the harvest" },
+    { "id": "cart", "at": [-9, -11.7], "faces": [0.1, -1], "does": "work", "basis": "R, he ploughs and carts" }
+  ]
+}
