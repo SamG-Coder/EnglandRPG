@@ -19,6 +19,7 @@ fn fitted() -> (Duel, Footing) {
         slots: Default::default(),
         drops: vec![],
         effects: Default::default(),
+        flesh: Default::default(),
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
         previous: None,
         elapsed: 0.,

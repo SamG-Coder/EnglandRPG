@@ -4,8 +4,10 @@ mod anatomy;
 mod arm;
 mod blood;
 mod clash;
+mod flesh;
 mod impact;
 pub(crate) use blood::Marks;
+pub(crate) use flesh::review::{Event, View};
 mod opponent;
 mod response;
 mod settings;
@@ -205,6 +207,7 @@ pub(crate) struct Duel {
     slots: [Vec<usize>; 2],
     drops: Vec<usize>,
     effects: blood::Effects,
+    flesh: flesh::Flesh,
     previous: Option<Frame>,
     elapsed: f32,
     cue: (&'static str, f32),
@@ -248,6 +251,7 @@ impl Duel {
             slots,
             drops,
             effects: Default::default(),
+            flesh: flesh::Flesh::new(scene, paths)?,
             previous: None,
             elapsed: 0.,
             cue: ("", 0.),
@@ -268,6 +272,7 @@ impl Duel {
         self.cue = ("", 0.);
         self.history.clear();
         self.effects = Default::default();
+        self.flesh.reset();
         Ok(())
     }
 
@@ -354,12 +359,19 @@ impl Duel {
     }
 
     pub(crate) fn apply(&self, pose: &mut Pose) {
-        for (f, slots) in self.fighters.iter().zip(&self.slots) {
+        self.flesh.apply(pose, 0.);
+        for (man, (f, slots)) in self.fighters.iter().zip(&self.slots).enumerate() {
+            // A severed hand takes the sword with it. A broken arm turns it.
+            let whole = f.sword.transform();
+            let sword = self.flesh.sword(man, whole, f.sword.held(), pose, 0.);
             for i in slots {
-                pose.transforms[*i] = f.sword.transform();
+                pose.transforms[*i] = sword;
             }
         }
         self.effects.apply(pose, &self.drops);
+        if let Some(Ok(camera)) = self.close_up(pose) {
+            pose.camera = camera;
+        }
     }
 
     pub(crate) fn advance(
@@ -425,6 +437,12 @@ impl Duel {
                 f.last = Some(frame);
             }
         }
+        for (man, f) in self.fighters.iter().enumerate() {
+            for wound in &f.wounds {
+                self.flesh.open(man, wound);
+            }
+        }
+        self.flesh.advance(&self.fighters, dt, floor);
         self.previous = Some(player);
         self.fighters
             .iter()

@@ -39,6 +39,8 @@ impl Live {
         } else {
             360
         };
+        let wounds = flesh_review::Case::read()?;
+        let count = wounds.as_ref().map_or(count, |w| w.frames);
         let mut attempts = 0;
         let mut submitted = None;
         let mut samples = Vec::new();
@@ -48,6 +50,14 @@ impl Live {
             ensure!(attempts < count + 24, "combat review stalled");
             if submitted != Some(i) {
                 submitted = Some(i);
+                if let Some(case) = &wounds {
+                    case.prepare(self, i);
+                }
+                let i = if wounds.as_ref().is_none_or(|w| w.fight) {
+                    i
+                } else {
+                    u32::MAX
+                };
                 let duel = self.duel.as_mut().unwrap();
                 // First swing at a distance, then walk into range. Distinct
                 // paths exercise lateral, overhead and rising trajectories.
@@ -94,6 +104,11 @@ impl Live {
             }
             if let Some(file) = &mut movie {
                 file.write_all(&self.presented_pixels("combat")?)?;
+            }
+            if wounds.as_ref().is_some_and(|w| w.saves(i)) {
+                self.save_presented(dir, &format!("wound-{i:03}"))?;
+            } else if wounds.is_some() {
+                continue;
             }
             if matches!(
                 i,
