@@ -271,6 +271,8 @@ void main() {
             // green spot. A directly reflected sun is several orders of
             // magnitude brighter. Leave that family and the raw film alone.
             float cap=frame.daylight.w*.12+3.5*max(other,luma(a.specular.rgb));
+            // An iris sees little but a gap of sky, and few rays find it.
+            if(irisBand(i))cap=max(cap,6.*frame.daylight.w);
             if(y<120.*frame.daylight.w)bound=min(bound,cap);
             taper=1.;
         }

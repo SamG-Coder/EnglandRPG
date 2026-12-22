@@ -28,6 +28,14 @@ bool skinPrimary(uint tag) {
     uint layer=materialLayer(objects[objectNumber(tag)-1u].flags);
     return layer==SKIN_LAYER || layer==EYES_LAYER;
 }
+// The iris carries the key that glass.glsl gives to pigment behind a clear
+// shell of its own part. The light on it is even, and the window in front
+// does not matter to it.
+bool irisBand(uint i) {
+    uint tag=hitInfo[i].z;
+    return (tag&GLASS)!=0u && glossy[i].w==.5 &&
+           materialLayer(objects[objectNumber(tag)-1u].flags)==EYES_LAYER;
+}
 vec3 skinLight() { return frame.emission.rgb/max(1.e-20,luma(frame.emission.rgb)); }
 
 // The measured reflection without the sun. Both come from the same light

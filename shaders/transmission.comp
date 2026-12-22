@@ -6,6 +6,8 @@
 #include "daylight.glsl"
 
 #include "glass.glsl"
+#include "material.glsl"
+#include "eye.glsl"
 void main() {
     uvec2 xy=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
@@ -29,6 +31,9 @@ void main() {
     float key;
     uint pigment;
     vec3 known=through(h,d,key,pigment);
+    vec3 soft;
+    known=eyeLight(h,d,known,soft);
+    glossy[i].rgb+=soft;
     counts[i].z+=rays.x;
     // trace.comp has already excluded deterministic connections from
     // each noisy observation. Restore this same pigment after filtering.
