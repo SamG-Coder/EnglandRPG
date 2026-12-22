@@ -220,10 +220,13 @@ SkinRelief skinRelief(vec2 q,vec3 spread,SkinGrain g) {
 
 #ifdef OUTDOOR_RAIN
 // Skin sheds rain into beads. Each is a low cap with a rim of about forty
-// degrees. The sky above it is imaged upside down on the skin below, so the
-// lower half of a bead is the brighter one.
-void skinBeads(vec2 q,vec3 spread,float wet,vec2 down,inout SkinRelief r,inout float cover,
-               inout vec3 rho) {
+// degrees. It gathers light over its whole dome, so the skin seen through it
+// is paler than the skin beside it. Only the lower edge, which leans to the
+// ground, is darker. The numbers follow drops traced with exact refraction
+// on skin of every tilt under a rain sky. Red light spreads below the skin
+// and evens out half of the difference. down is as long as the slope is steep.
+void skinBeads(vec2 q,vec3 spread,float wet,vec2 down,float up,inout SkinRelief r,
+               inout float cover,inout vec3 rho) {
     const float pitch=3.1;
     float blur=.5*(spread.x+spread.y);
     float fade=1.-smoothstep(.10,.42,blur);
@@ -248,7 +251,9 @@ void skinBeads(vec2 q,vec3 spread,float wet,vec2 down,inout SkinRelief r,inout f
         r.hidden=mix(r.hidden,.0004+.10*blur/sq(size),inside);
         r.cavity*=1.-inside;
         cover=max(cover,inside);
-        rho*=1.+inside*(.30*dot(delta,down)/size-.05);
+        vec2 rim=delta/size;
+        float lens=.52-.18*up-dot(rim,rim)*(.68-.24*up+.31*dot(rim,down));
+        rho*=1.+inside*lens*vec3(.5,.8,.9);
     }
 }
 #endif
@@ -353,7 +358,8 @@ void skinSurface(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,vec3 n,float dry,out ve
             if(frame.storm.z>0.) {
                 float wet=frame.storm.z*rainExposure(frame.eye.xyz+h.t*d)*smoothstep(-.55,.35,n.z);
                 vec2 fall=-vec2(s.ta.z,s.tb.z);
-                if(wet>.02)skinBeads(s.q,s.spread,wet,fall/max(1.e-4,length(fall)),r,bead,rho);
+                fall*=sqrt(max(0.,1.-n.z*n.z))/max(1.e-4,length(fall));
+                if(wet>.02)skinBeads(s.q,s.spread,wet,fall,n.z,r,bead,rho);
             }
 #endif
             m=skinTilt(s,n,r.slope*(1.-filled));
