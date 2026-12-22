@@ -70,6 +70,7 @@ impl Staging<'_> {
 struct Geometry {
     raw: vk::AccelerationStructureGeometryKHR<'static>,
     mask: Option<opacity::Map>,
+    count: u32,
 }
 impl Geometry {
     fn with_attachment<'a>(
@@ -88,11 +89,38 @@ impl Geometry {
         geometry
     }
 }
+
+/// Hand over every geometry together with its attachment.
+fn attached<T>(
+    parts: &[Geometry],
+    f: impl FnOnce(&[vk::AccelerationStructureGeometryKHR<'_>]) -> T,
+) -> T {
+    let mut chains = vec![Default::default(); parts.len()];
+    let chained = parts.iter().zip(&mut chains);
+    f(&chained
+        .map(|(part, chain)| part.with_attachment(chain))
+        .collect::<Vec<_>>())
+}
+
+/// Soil, litter, verges and grazing lie in the same places. In structures of
+/// their own a ray has to enter each of them in turn. Fixed outdoor meshes
+/// that follow each other in the scene therefore share one structure, which
+/// sorts all their triangles together. Planted meshes stay on their own.
+fn joinable(s: &Scene) -> Vec<bool> {
+    let Some(site) = &s.site else {
+        return vec![false; s.parts.len()];
+    };
+    let mut fixed: Vec<_> = s.parts.iter().map(|p| p.kind == Kind::Static).collect();
+    for planted in &site.instances {
+        fixed[planted.prototype] = false;
+    }
+    fixed
+}
+
 struct Structure {
     raw: vk::AccelerationStructureKHR,
     backing: Buffer,
-    geometry: Geometry,
-    count: u32,
+    geometry: Vec<Geometry>,
     level: Level,
     flags: Flags,
     bytes: u64,
@@ -114,8 +142,7 @@ impl Structure {
     fn new(
         g: &Rc<Gpu>,
         level: Level,
-        geometry: Geometry,
-        count: u32,
+        geometry: Vec<Geometry>,
         updatable: bool,
         scratch_cursor: &mut u64,
     ) -> Result<Self> {
@@ -130,21 +157,22 @@ impl Structure {
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
         }
-        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
-        let geo = geometry.with_attachment(&mut attachment);
-        let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-            .ty(level)
-            .flags(flags)
-            .geometries(std::slice::from_ref(&geo));
+        let counts: Vec<_> = geometry.iter().map(|g| g.count).collect();
         let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
-        unsafe {
-            g.accel.get_acceleration_structure_build_sizes(
-                vk::AccelerationStructureBuildTypeKHR::DEVICE,
-                &info,
-                &[count],
-                &mut size,
-            )
-        };
+        attached(&geometry, |geometries| {
+            let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(level)
+                .flags(flags)
+                .geometries(geometries);
+            unsafe {
+                g.accel.get_acceleration_structure_build_sizes(
+                    vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                    &info,
+                    &counts,
+                    &mut size,
+                )
+            }
+        });
         let bytes = size.acceleration_structure_size;
         let backing = Buffer::new(
             g,
@@ -164,7 +192,6 @@ impl Structure {
             raw,
             backing,
             geometry,
-            count,
             level,
             flags,
             bytes,
@@ -185,29 +212,30 @@ impl Structure {
     }
 
     fn record(&self, cmd: vk::CommandBuffer, scratch: u64, mode: Mode) {
-        let mut attachment = vk::AccelerationStructureTrianglesOpacityMicromapEXT::default();
-        let geo = self.geometry.with_attachment(&mut attachment);
-        let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
-            .ty(self.level)
-            .mode(mode)
-            .flags(self.flags)
-            .geometries(std::slice::from_ref(&geo))
-            .dst_acceleration_structure(self.raw)
-            .scratch_data(vk::DeviceOrHostAddressKHR {
-                device_address: scratch + self.scratch_offset,
-            });
-        if mode == Mode::UPDATE {
-            debug_assert!(self.flags.contains(Flags::ALLOW_UPDATE));
-            info = info.src_acceleration_structure(self.raw);
-        }
-        let range =
-            [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(self.count)];
-        unsafe {
-            self.backing
-                .gpu
-                .accel
-                .cmd_build_acceleration_structures(cmd, &[info], &[&range])
-        }
+        let ranges: Vec<_> = (self.geometry.iter())
+            .map(|g| vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(g.count))
+            .collect();
+        attached(&self.geometry, |geometries| {
+            let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(self.level)
+                .mode(mode)
+                .flags(self.flags)
+                .geometries(geometries)
+                .dst_acceleration_structure(self.raw)
+                .scratch_data(vk::DeviceOrHostAddressKHR {
+                    device_address: scratch + self.scratch_offset,
+                });
+            if mode == Mode::UPDATE {
+                debug_assert!(self.flags.contains(Flags::ALLOW_UPDATE));
+                info = info.src_acceleration_structure(self.raw);
+            }
+            unsafe {
+                self.backing
+                    .gpu
+                    .accel
+                    .cmd_build_acceleration_structures(cmd, &[info], &[&ranges])
+            }
+        });
     }
 }
 
@@ -234,8 +262,9 @@ impl Scratch {
 }
 
 // VkAccelerationStructureInstanceKHR encoded explicitly, avoiding a cast
-// through an uninitialised union. The custom index is the triangle base,
-// while gl_InstanceID is the part slot and indexes current and old poses.
+// through an uninitialised union. The custom index is the triangle base.
+// The instance and geometry index add up to the part slot, which indexes
+// current and old poses.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Instance {
@@ -337,11 +366,15 @@ pub struct UploadOptions {
     pub filtered_maps: bool,
     /// Leading material words replaced by the renderer's ground images.
     pub map_bias: u32,
+    /// Let fixed outdoor meshes share a structure.
+    pub join: bool,
 }
 
 pub struct World {
     top: Structure,
-    bottom: Vec<Structure>,
+    /// One entry for each part. A part that shares the structure of an
+    /// earlier one has none of its own.
+    bottom: Vec<Option<Structure>>,
     scratch: Scratch,
     pub instances: Buffer,
     pub meadow: Buffer,
@@ -454,7 +487,7 @@ impl World {
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
-        let cmd = q.begin()?;
+        let mut cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging {
@@ -546,60 +579,77 @@ impl World {
             );
         }
         q.stamp();
+        // Everything is on the card. Free the host's copies before the
+        // structures ask for room.
+        let upload_ms = q.finish(None)?[0];
+        stage.uploads.clear();
+        cmd = q.begin()?;
+        stage.cmd = cmd;
 
-        // Immutable BLAS scratch is needed only during upload. Dynamic BLASes
-        // use disjoint offsets, then the TLAS reuses the same arena after a barrier.
+        // Immutable BLAS scratch is needed only during upload. Those builds
+        // take turns in an arena no larger than this or the largest of them.
+        // Dynamic BLASes use disjoint offsets, then the TLAS reuses the same
+        // arena after a barrier.
+        const ONCE: u64 = 512 << 20;
         let mut once_bytes = 0;
+        let mut turn = 0;
         let mut wind_bytes = 0;
         let mut top_bytes = 0;
         let mut bottom = Vec::with_capacity(s.parts.len());
-        let mut poses = Vec::with_capacity(s.parts.len());
-        for (index, part) in s.parts.iter().enumerate() {
-            let moves = part.kind.deforms();
-            ensure!(
-                rigid(part.placement)
-                    && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
-                "invalid bind placement for {}",
-                part.name
-            );
-            let b = Structure::new(
-                g,
-                Level::BOTTOM_LEVEL,
-                Geometry {
+        let mut poses: Vec<Instance> = Vec::with_capacity(s.parts.len());
+        for group in joinable(s).chunk_by(|a, b| options.join && *a && *b) {
+            let first = poses.len();
+            let moves = s.parts[first].kind.deforms();
+            let mut shape = Vec::with_capacity(group.len());
+            for (index, part) in s.parts.iter().enumerate().skip(first).take(group.len()) {
+                ensure!(
+                    rigid(part.placement)
+                        && (moves || part.kind == Kind::Head || part.placement == Mat4::IDENTITY),
+                    "invalid bind placement for {}",
+                    part.name
+                );
+                shape.push(Geometry {
                     raw: bottom_geometry(&mesh, s, index),
                     mask: opacity::Map::build(&mut stage, s, part, options.micromap)?,
-                },
-                part.count,
-                moves,
-                if moves {
-                    &mut wind_bytes
+                    count: part.count,
+                });
+                // Outdoor metadata retains a reference area and orientation.
+                // Its two triangles must not occlude the directional sky.
+                let visible = if s.site.is_some() && part.kind == Kind::Emitter {
+                    0
+                } else if matches!(
+                    part.kind,
+                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
+                ) {
+                    // A footstep probe must reach the ground through the boot.
+                    // All camera and light rays include this bit.
+                    0x8000_0000
                 } else {
-                    &mut once_bytes
-                },
-            )?;
-            // Outdoor metadata retains a reference area and orientation.
-            // Its two triangles must not occlude the directional sky.
-            let visible = if s.site.is_some() && part.kind == Kind::Emitter {
-                0
-            } else if matches!(
-                part.kind,
-                Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Droplet
-            ) {
-                // A footstep probe must reach the ground through the boot.
-                // All camera and light rays include this bit.
-                0x8000_0000
-            } else {
-                0xff00_0000
-            };
-            poses.push(Instance {
-                rows: rows(part.placement),
-                // Reserve the last custom index for full-width offsets
-                // stored with the instance transform (visibility.glsl).
-                triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
-                sbt_and_flags: 0,
-                blas: b.address(),
-            });
-            bottom.push(b);
+                    0xff00_0000
+                };
+                poses.push(Instance {
+                    rows: rows(part.placement),
+                    // Reserve the last custom index for full-width offsets
+                    // stored with the instance transform (visibility.glsl).
+                    triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
+                    sbt_and_flags: 0,
+                    blas: 0,
+                });
+            }
+            let scratch = if moves { &mut wind_bytes } else { &mut turn };
+            let mut b = Structure::new(g, Level::BOTTOM_LEVEL, shape, moves, scratch)?;
+            if !moves && turn > ONCE {
+                turn -= std::mem::take(&mut b.scratch_offset);
+            }
+            once_bytes = once_bytes.max(turn);
+            // The first part places the structure. The others keep their
+            // slot without one, and each finds its own triangles there.
+            poses[first].blas = b.address();
+            if group.len() > 1 {
+                poses[first].triangle_and_mask |= 0x00ff_ffff;
+            }
+            bottom.push(Some(b));
+            bottom.resize_with(poses.len(), || None);
         }
         let mut placed_triangles = (s.indices.len() / 3) as u64;
         let mut hidden = 0;
@@ -621,7 +671,7 @@ impl World {
                     rows: rows(placement.matrix),
                     triangle_and_mask: part.first.min(0x00ff_ffff) | 0xff00_0000,
                     sbt_and_flags: 0,
-                    blas: bottom[id].address(),
+                    blas: poses[id].blas,
                 });
             }
         }
@@ -647,11 +697,11 @@ impl World {
         let top = Structure::new(
             g,
             Level::TOP_LEVEL,
-            Geometry {
+            vec![Geometry {
                 raw: geo,
                 mask: None,
-            },
-            poses.len() as u32,
+                count: poses.len() as u32,
+            }],
             true,
             &mut top_bytes,
         )?;
@@ -659,9 +709,14 @@ impl World {
         let once = Scratch::new(g, once_bytes)?;
         let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
         for (b, kind) in bottom.iter().zip(&kinds) {
+            let Some(b) = b else { continue };
             let base = if kind.deforms() {
                 scratch.address
             } else {
+                if b.scratch_offset == 0 {
+                    // The turn before has used this scratch.
+                    q.barrier(BUILD, BUILD, AS_WRITE, AS_READ | AS_WRITE);
+                }
                 once.address
             };
             b.record(cmd, base, Mode::BUILD);
@@ -671,10 +726,9 @@ impl World {
         crate::load_mark("acceleration recorded");
         q.stamp();
         let times = q.finish(None)?;
-        let masks: Vec<_> = bottom
-            .iter()
-            .filter_map(|b| b.geometry.mask.as_ref())
-            .collect();
+        let blas = || bottom.iter().flatten();
+        let shapes = blas().flat_map(|b| &b.geometry);
+        let masks: Vec<_> = shapes.filter_map(|g| g.mask.as_ref()).collect();
         let report = serde_json::json!({
             "opacity_level":if masks.is_empty() {0} else {options.micromap},
             "opacity_unique":masks.iter().map(|m|m.unique).sum::<u32>(),
@@ -683,9 +737,9 @@ impl World {
             "terrain_omitted_bytes":u64::from(map_bias)*4,
             "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
-            "upload_ms":times[0],"blas_ms":times[1],"tlas_ms":times[2],
-            "blas_bytes":bottom.iter().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
-            "blas_count":bottom.len(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
+            "upload_ms":upload_ms,"blas_ms":times[0],"tlas_ms":times[1],
+            "blas_bytes":blas().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
+            "blas_count":blas().count(),"joined_meshes":bottom.iter().filter(|b|b.is_none()).count(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
             "instance_count":poses.len(),"hidden_templates":hidden,
             "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
@@ -904,6 +958,7 @@ impl World {
     fn refit(&mut self, q: &Queue, mode: Mode, part: impl Fn(&Self, usize) -> bool) {
         let mut count = 0;
         for (_, b) in (self.bottom.iter().enumerate()).filter(|(i, _)| part(self, *i)) {
+            let b = b.as_ref().expect("a moving part has its own structure");
             b.record(q.cmd, self.scratch.address, mode);
             count += 1;
         }

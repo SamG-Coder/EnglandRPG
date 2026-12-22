@@ -204,6 +204,7 @@ pub(crate) fn settings() -> Settings {
         power: 1.,
         rebuild: false,
         regroup: true,
+        join: true,
         micromap: Some(0),
         uniform: true,
         nee: 1,

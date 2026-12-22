@@ -160,7 +160,7 @@ Go to **Esc → Options → Graphics → Neural Rendering → Surface layers**. 
 
 ### Speed figures
 
-[tools/bench.py](../tools/bench.py) measures the walk and the fight at 2560 × 1440 on a repeatable script and splits the time by graphics pass and CPU section. See the [method and its options](engineering/motion/performance-method.md#live-walk-and-fight). Add `--regroup off` to any launch to trace without [regrouping paths by surface](engineering/motion/regrouping.md), for a comparison or if a driver has trouble with it.
+[tools/bench.py](../tools/bench.py) measures the walk and the fight at 2560 × 1440 on a repeatable script and splits the time by graphics pass and CPU section. See the [method and its options](engineering/motion/performance-method.md#live-walk-and-fight). Add `--regroup off` to any launch to trace without [regrouping paths by surface](engineering/motion/regrouping.md), for a comparison or if a driver has trouble with it. `--join off` gives every fixed mesh of the village [a ray structure of its own](engineering/acceleration.md#stable-hit-identity) again. The picture stays the same and tracing takes longer.
 
 ~~~powershell
 python tools/bench.py out/bench/plain out/EnglandRPG.exe

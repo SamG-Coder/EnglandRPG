@@ -128,10 +128,13 @@ vec3 pondNormal(Hit h,Vertex a,Vertex b,Vertex c,vec3 n,vec3 ng,vec3 d) {
     float clear=dot(reflect(d,w),ng);
     return normalize(mix(ng,w,smoothstep(.0,.06,clear)));
 }
-int triangleBase(int custom,int instance) {
+int triangleBase(int custom,int part) {
     if(custom!=0xffffff)return custom;
-    return int(objects[instance].flags.z>>1u);
+    return int(objects[part].flags.z>>1u);
 }
+// Parts that share a structure follow each other in the object table.
+#define hitPart(q,committed) (rayQueryGetIntersectionInstanceIdEXT(q,committed)+ \
+                              rayQueryGetIntersectionGeometryIndexEXT(q,committed))
 // Different placements share a BLAS and therefore the same triangle IDs.
 ivec2 hitKey(Hit hit) { return ivec2(hit.objectID,hit.tri); }
 bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit hit){
@@ -147,15 +150,15 @@ bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit h
     rayQueryInitializeEXT(q,world,flags,instanceMask,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
         if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
-            int instance=rayQueryGetIntersectionInstanceIdEXT(q,false);
-            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),instance)+
+            int part=hitPart(q,false);
+            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),part)+
                     rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
             vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(ivec2(instance,tri)!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
+            if(ivec2(part,tri)!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
-    hit.objectID=rayQueryGetIntersectionInstanceIdEXT(q,true);
+    hit.objectID=hitPart(q,true);
     hit.tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),hit.objectID)+
             rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
     if(!shadow){

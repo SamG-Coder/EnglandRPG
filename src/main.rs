@@ -69,6 +69,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
                      --smoke-village DIR [--record movie] checks the player
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --regroup auto|off  regroup paths by surface where the card can (default auto)
+  --join on|off       let fixed outdoor meshes share one ray structure (default on)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
   --reflex off|on|boost  --frame-generation off|2x|3x|4x|5x|6x  --vsync off|on
@@ -202,6 +203,7 @@ impl Options {
                 power: 1.,
                 rebuild: false,
                 regroup: true,
+                join: true,
                 micromap: Some(0),
                 uniform: false,
                 nee: 1,
@@ -360,6 +362,13 @@ impl Options {
                         "auto" => true,
                         "off" => false,
                         _ => bail!("expected --regroup auto or off"),
+                    }
+                }
+                "--join" => {
+                    s.settings.join = match next()?.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        _ => bail!("expected --join on or off"),
                     }
                 }
                 "--micromap" => {

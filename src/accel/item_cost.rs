@@ -35,7 +35,8 @@ fn refits(r: &mut Renderer, groups: &mut [Group]) -> Result<()> {
                     AS_READ | AS_WRITE | Access::SHADER_WRITE,
                     AS_READ | AS_WRITE,
                 );
-                world.bottom[i].record(cmd, world.scratch.address, Mode::UPDATE);
+                let b = world.bottom[i].as_ref().context("shared structure")?;
+                b.record(cmd, world.scratch.address, Mode::UPDATE);
                 r.q.stamp();
             }
             let times = r.q.finish(None)?;
@@ -155,7 +156,12 @@ fn profile_scene_items() -> Result<()> {
     )?;
     o.leaf_normals.apply(&mut scene)?;
     let gpu = Gpu::new(None, o.validate, &o.adapter)?;
-    let mut r = Renderer::new(&gpu, &scene, o.width, o.height, o.settings)?;
+    // Every part needs a structure of its own to be hidden or refitted.
+    let settings = crate::renderer::Settings {
+        join: false,
+        ..o.settings
+    };
+    let mut r = Renderer::new(&gpu, &scene, o.width, o.height, settings)?;
     let time = Time {
         wind: 1.62,
         ..Default::default()
@@ -208,9 +214,10 @@ fn profile_scene_items() -> Result<()> {
     let mut order: Vec<_> = (0..groups.len()).collect();
     for (i, (g, p)) in groups.iter().zip(&scene.parts).enumerate() {
         let pixels: u32 = g.slots.iter().map(|&k| visible[k + 1]).sum();
+        let blas = r.world.bottom[i].as_ref().context("shared structure")?;
         let info = json!({"id":i,"item":p.name,"kind":format!("{:?}",p.kind),
             "triangles":p.count,"copies":g.slots.len(),"primary_pixels":pixels,
-            "blas_bytes":r.world.bottom[i].bytes,"refits_ms":g.refit});
+            "blas_bytes":blas.bytes,"refits_ms":g.refit});
         writeln!(table, "{info}")?;
     }
     order.sort_by_key(|&id| {

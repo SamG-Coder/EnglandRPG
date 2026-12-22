@@ -213,6 +213,8 @@ pub struct Settings {
     /// Trace in a ray generation shader that regroups its paths, where the
     /// card supports it.
     pub regroup: bool,
+    /// Let fixed outdoor meshes share a ray structure.
+    pub join: bool,
     pub micromap: Option<u32>,
     pub uniform: bool,
     pub nee: u32,
@@ -742,6 +744,7 @@ impl Renderer {
                     && !field_edges,
                 filtered_maps: settings.temporal,
                 map_bias: ground.map_bias(),
+                join: settings.join,
             },
         )?;
         crate::load_mark("world uploaded");
