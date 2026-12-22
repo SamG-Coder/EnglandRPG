@@ -133,6 +133,8 @@ The cast names the fitted men. The first is the player, the second can fight him
 
 **X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away, **L** takes the torch and **T** waits. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
+The page behind **I** has three lists: clothes from the skin outwards, arms, and other things. Each thing has its weight, and the line below the list says what state it is in, whose it is and what **X** does with it. The mouse or **W** and **S** choose a thing, **X** or a click puts it on or takes it off, and the left and right arrow change the list. **A** and **D** turn him round, and so does the mouse held on the picture. The world stands still until **I** or **Esc** closes the page.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

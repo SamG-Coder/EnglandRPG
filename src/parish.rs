@@ -4,12 +4,14 @@
 //! keeps all of it.
 mod body;
 mod cast;
+mod folk;
 mod man;
 pub mod money;
 mod things;
 mod time;
 pub use body::Body;
 pub use cast::Cast;
+pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
 pub use man::Man;
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
@@ -35,6 +37,8 @@ const START: (Date, f64) = (
 );
 const PURSE: u32 = 9 * money::PENNY;
 const SWORD: &str = "castile";
+/// Seconds at once after which nobody knows where the others are.
+const UNSEEN: f64 = 180.;
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -43,6 +47,9 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// Everybody else, and where he is.
+    #[serde(default)]
+    pub folk: Folk,
 }
 
 impl Parish {
@@ -63,13 +70,18 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            folk: Folk::new(),
         }
     }
 
-    /// So many seconds of the village go by.
+    /// So many seconds of the village go by. After more than a few minutes at
+    /// once nobody knows any more where the others are.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         self.now = self.now.after(seconds);
         self.man.body.pass(seconds, asleep);
+        if seconds > UNSEEN {
+            self.folk.clear();
+        }
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {
@@ -89,7 +101,8 @@ impl Parish {
                     .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
                 && [man.body.hunger, man.body.tired]
                     .iter()
-                    .all(|x| (0.0..=1.).contains(x)),
+                    .all(|x| (0.0..=1.).contains(x))
+                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())
