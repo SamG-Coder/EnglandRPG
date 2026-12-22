@@ -4,12 +4,14 @@ use glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 mod bank;
+mod flame;
 mod mix;
 mod output;
 mod record;
 mod room;
 #[cfg(test)]
 mod tests;
+pub use flame::Flame;
 pub use output::Output;
 pub use record::Recorder;
 
@@ -246,4 +248,5 @@ struct Update {
     field: Field,
     step: Option<Footfall>,
     levels: Levels,
+    flame: Flame,
 }
