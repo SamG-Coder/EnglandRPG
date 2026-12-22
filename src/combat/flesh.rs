@@ -290,7 +290,9 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
         if body && layer == Layer::Hair {
             hair += piece.range.len();
         }
-        if body && layer != Layer::Skin || !body && piece.cloth.is_none() {
+        // No blade opens mail, so it is never cut away over a wound.
+        let mail = layer == Layer::Metal;
+        if body && layer != Layer::Skin || !body && (mail || piece.cloth.is_none()) {
             continue;
         }
         let vertices = &scene.vertices[piece.range.start as usize..piece.range.end as usize];

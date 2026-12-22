@@ -15,7 +15,7 @@ pub(super) fn read(folder: &Path, items: &[Asset]) -> Result<Vec<bool>> {
         let item = &piece.item;
         let Some(name) = &item.covers else { continue };
         ensure!(
-            item.fabric.is_some() && super::identifier(name),
+            (item.fabric.is_some() || item.slot == "helmet") && super::identifier(name),
             "invalid strand cover"
         );
         if &body.asset != name {

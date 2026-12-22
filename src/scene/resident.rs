@@ -23,7 +23,8 @@ mod coverage;
 /// People who only live there, beside the two who can fight.
 pub(super) const NEIGHBOURS: usize = 2;
 const VERTICES: usize = 7_500_000;
-const TRIANGLES: usize = 14_000_000;
+// Before the hair under a hat or a helmet is left out.
+const TRIANGLES: usize = 20_000_000;
 // One 8 MP exterior plus 4 MP for the linen, wool and leather swatches.
 // Budget for V01's three planes, aligned headers and the filtered chains.
 const TEXELS: usize = 1024 * 12288;
@@ -176,7 +177,7 @@ impl Outfit {
                 "invalid or duplicate resident item"
             );
             ensure!(
-                (3..=VERTICES - vertices).contains(&item.vertices)
+                (3..=2 * VERTICES - vertices).contains(&item.vertices)
                     && (1..=TRIANGLES - triangles).contains(&item.triangles),
                 "resident geometry exceeds budget"
             );
@@ -240,13 +241,19 @@ impl Outfit {
             });
         }
         ensure!(slots.contains("body"), "missing protected body");
+        let hidden = coverage::read(root, &items)?;
+        let covered = hidden.iter().filter(|&&hair| hair).count();
+        ensure!(
+            vertices - covered <= VERTICES,
+            "resident geometry exceeds budget"
+        );
         capacity.vertices += vertices;
         capacity.indices += 3 * triangles;
         Ok(Self {
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
-            hidden: coverage::read(root, &items)?,
+            hidden,
             items,
             maps,
         })
@@ -333,6 +340,7 @@ impl Outfit {
                     Some(cloth::Fabric::Linen) => Layer::Linen,
                     Some(cloth::Fabric::Wool) => Layer::Wool,
                     Some(cloth::Fabric::Leather) => Layer::Leather,
+                    Some(cloth::Fabric::Mail) => Layer::Metal,
                     None => section.layer,
                 });
                 if let Some(a) = &mut actor {
@@ -355,10 +363,11 @@ impl Outfit {
                         (Some(l), Layer::Hair) => l.strands(range.clone(), ids, point),
                         _ => vec![],
                     };
-                    let rigid = lids.is_empty()
-                        && ((section.layer == Layer::Eyes && section.binding.is_none())
-                            || (section.layer == Layer::Hair
-                                && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
+                    let rigid = section.binding == Some(Region::Head)
+                        || lids.is_empty()
+                            && ((section.layer == Layer::Eyes && section.binding.is_none())
+                                || (section.layer == Layer::Hair
+                                    && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
                     part.kind = if rigid {
                         Kind::Head
                     } else {
