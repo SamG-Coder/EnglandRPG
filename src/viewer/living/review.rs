@@ -43,11 +43,14 @@ enum Step {
 #[serde(untagged, deny_unknown_fields)]
 pub(in crate::viewer) enum Lens {
     /// Beside a man, as he faces: to his left, behind him and up, in metres.
-    /// It looks at him this far above his feet.
+    /// It looks at him this far above his feet, or so far to his left and
+    /// behind him, at what he holds.
     Beside {
         man: usize,
         from: [f32; 3],
         at: f32,
+        #[serde(default)]
+        to: [f32; 2],
         fov: f32,
     },
     /// At a place in the village.
@@ -61,11 +64,17 @@ pub(in crate::viewer) enum Lens {
 impl Lens {
     pub fn camera(self, frames: &[Frame]) -> Option<scene::Camera> {
         match self {
-            Self::Beside { man, from, at, fov } => {
+            Self::Beside {
+                man,
+                from,
+                at,
+                to,
+                fov,
+            } => {
                 let frame = frames.get(man)?;
                 let turn = frame.facing.unwrap_or(glam::Quat::IDENTITY);
-                let eye = frame.root + turn * Vec3::from(from);
-                scene::Camera::new(eye, frame.root + Vec3::Z * at, fov).ok()
+                let place = |v: Vec3| frame.root + turn * v;
+                scene::Camera::new(place(from.into()), place(Vec2::from(to).extend(at)), fov).ok()
             }
             Self::Place { eye, to, fov } => scene::Camera::new(eye.into(), to.into(), fov).ok(),
         }
