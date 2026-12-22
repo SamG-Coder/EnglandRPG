@@ -1,3 +1,5 @@
 [
-  { "id": "torch", "name": "Torch", "sort": "fire", "price": [3, 5], "kilograms": 0.46, "basis": "R, half a pound of tallow and rosin at the price of candles, old linen and an ash stick" }
+  { "id": "torch", "name": "Torch", "sort": "fire", "price": [3, 5], "kilograms": 0.46, "burns": 1, "leaves": "stump", "basis": "R, half a pound of tallow and rosin at the price of candles, old linen and an ash stick. Torches of our time made the same way burn for 21 to 61 minutes (Medina-Alcaide 2021), and this one is a good one" },
+  { "id": "lantern", "name": "Horn lantern", "sort": "fire", "price": [12, 20], "kilograms": 0.6, "burns": 4, "basis": "R, a day's work of a turner and five leaves of horn. Its candle is as thick as the sockets found at Wharram and as heavy as those that burned for four hours in King Alfred's lantern" },
+  { "id": "stump", "name": "Burned torch", "sort": "goods", "price": [0, 0], "kilograms": 0.2, "basis": "R, the ash stick and what is left of the linen" }
 ]

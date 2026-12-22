@@ -54,6 +54,9 @@ pub struct Parish {
     /// What the others have taken off for now, by who they are.
     #[serde(default)]
     pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
+    /// What the others see by, in their left hands, by who they are.
+    #[serde(default)]
+    pub lights: BTreeMap<String, Thing>,
 }
 
 impl Parish {
@@ -75,6 +78,7 @@ impl Parish {
             man,
             folk: Folk::new(),
             taken_off: BTreeMap::new(),
+            lights: BTreeMap::new(),
         }
     }
 
@@ -95,7 +99,8 @@ impl Parish {
             .chain(&man.pack)
             .chain(&man.sword)
             .chain(&man.scabbard)
-            .chain(&man.torch);
+            .chain(&man.torch)
+            .chain(self.lights.values());
         ensure!(
             self.now.is_sound()
                 && things.all(|t| {
