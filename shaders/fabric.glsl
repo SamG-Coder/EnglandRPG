@@ -116,26 +116,21 @@ vec3 crumple(vec2 p,int salt) {
                 +crumpleCorner(i+1.,a-1.+2.*U,salt));
 }
 // Flax has no spring. It keeps every small crease from wear, washing and
-// sleep: thin, long ridges between smooth hollows. Two sizes cross each other
-// at a slant, many in some patches and few in others.
+// sleep: thin, long ridges between smooth hollows, many in some patches and few
+// in others. The garment mesh holds all that are longer than its points are
+// apart. These lie between them.
 vec2 linenCreases(vec2 mm,float pixel) {
-    const vec2 LONG=vec2(.5,1.);
-    vec2 sum=vec2(0.);
+    const vec2 LONG=vec2(.5,1.),along=vec2(.829,-.559),across=vec2(.559,.829);
+    const float SIZE=23.,RIDGE=1.7; // millimetres
     mm.y*=.78;
-    for(int k=0;k<2;k++) {
-        bool large=k==0;
-        vec2 along=large?vec2(.878,.479):vec2(.829,-.559),across=vec2(-along.y,along.x);
-        float size=large?52.:23.,ridge=large?2.6:1.7; // millimetres
-        float hold=(large?.20:.055)*(1.-smoothstep(.3,.8,2.*pixel/size));
-        if(hold<=0.)continue;
-        hold*=.12+.88*smoothstep(-.3,.6,spunCloud(mm/(2.3*size),70+k));
-        // The larger creases bend the smaller ones out of their rows.
-        vec3 n=crumple(LONG*vec2(dot(along,mm),dot(across,mm))/size+1.5*sum,1+k);
-        n.yz*=LONG;
-        float width=2.2*max(ridge,pixel)/size;
-        sum+=hold*n.x*inversesqrt(n.x*n.x+width*width)*(along*n.y+across*n.z);
-    }
-    return vec2(sum.x,.78*sum.y);
+    float hold=.055*(1.-smoothstep(.3,.8,2.*pixel/SIZE));
+    if(hold<=0.)return vec2(0.);
+    hold*=.12+.88*smoothstep(-.3,.6,spunCloud(mm/(2.3*SIZE),71));
+    vec3 n=crumple(LONG*vec2(dot(along,mm),dot(across,mm))/SIZE,2);
+    n.yz*=LONG;
+    float width=2.2*max(RIDGE,pixel)/SIZE;
+    vec2 slope=hold*n.x*inversesqrt(n.x*n.x+width*width)*(along*n.y+across*n.z);
+    return vec2(slope.x,.78*slope.y);
 }
 vec3 creaseNormal(vec2 uv,vec3 n,vec3 d,float pixel,vec3 du,vec3 dv) {
     vec2 span=vec2(length(du),length(dv));
