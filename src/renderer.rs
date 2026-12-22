@@ -966,6 +966,7 @@ impl Renderer {
     pub fn set_pose(&mut self, pose: Pose) {
         if pose.camera != self.pose.camera
             || self.pose.transforms != pose.transforms
+            || self.pose.dress != pose.dress
             || self.pose.light != pose.light
             || self.pose.fill != pose.fill
             || (self.dlss.is_none() && self.pose.gain != pose.gain)

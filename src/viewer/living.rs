@@ -290,6 +290,7 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.objects = Objects::new(&scene.objects);
+        (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.folk.settle(walks, &self.cast, floor)
     }

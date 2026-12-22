@@ -3,6 +3,7 @@
 //! owns submission and retires the previous frame before recording again.
 mod articulate;
 mod deform;
+mod dress;
 #[cfg(test)]
 mod item_cost;
 mod kernel;
@@ -41,6 +42,9 @@ const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
 
 /// Rays that look only for what never moves carry this bit alone.
 const FIXED: u32 = 0x4000_0000;
+/// People, and what is carried or put somewhere. A footstep probe must reach
+/// the ground through the boot. All camera and light rays include this bit.
+const LOOSE: u32 = 0x8000_0000;
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     &scene.indices[part.first as usize * 3..(part.first + part.count) as usize * 3]
@@ -395,6 +399,8 @@ pub struct World {
     deform: Option<Deformer>,
     skin: Vec<articulate::Skinner>,
     owners: Vec<usize>,
+    /// The clothes with which each part shows.
+    wear: Vec<crate::people::Wear>,
     /// Moving parts of an actor that have to wait for the clothing.
     worn: Vec<bool>,
     history: Option<deform::History>,
@@ -508,7 +514,7 @@ impl World {
     pub fn turn_over(&mut self, frame: &crate::motion::Pose, previous_wind: f32) -> bool {
         let clock = [frame.wind, previous_wind];
         let trees = (self.deform.as_ref()).is_some_and(|d| d.plan(clock) != Sway::Still);
-        let work = trees || self.actor_dirty(&frame.actors);
+        let work = trees || self.actor_dirty(frame);
         if work && !self.trees_early() {
             self.swap_positions();
         }
@@ -669,9 +675,7 @@ impl World {
                     part.kind,
                     Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet
                 ) {
-                    // A footstep probe must reach the ground through the boot.
-                    // All camera and light rays include this bit.
-                    0x8000_0000
+                    LOOSE
                 } else if part.kind == Kind::Static {
                     0xff00_0000
                 } else {
@@ -709,6 +713,7 @@ impl World {
             blas: 0,
         }));
         let mut placed_triangles = (s.indices.len() / 3) as u64;
+        placed_triangles -= dress::set_aside(&mut poses, s);
         let mut hidden = 0;
         if let Some(site) = &s.site {
             poses.reserve(site.instances.len());
@@ -820,6 +825,7 @@ impl World {
             deform,
             skin,
             owners,
+            wear: s.parts.iter().map(|p| p.wear).collect(),
             worn,
             history,
             wind_indices: mesh.wind_indices,
@@ -856,8 +862,8 @@ impl World {
         q.barrier(BUILD, COMPUTE, AS_WRITE, AS_READ);
     }
 
-    pub fn actor_dirty(&self, actors: &[crate::people::Frame]) -> bool {
-        self.skin.iter().zip(actors).any(|(s, f)| s.dirty(f))
+    pub fn actor_dirty(&self, frame: &crate::motion::Pose) -> bool {
+        (self.skin.iter().zip(frame.people())).any(|(s, (f, dress))| s.dirty(f, dress))
     }
 
     /// All steps of an update in one go.
@@ -883,12 +889,12 @@ impl World {
     /// Begin to solve the clothing of every actor in a new pose. The thread
     /// pool works on it while the frame is recorded.
     pub fn start_clothing(&mut self, frame: &crate::motion::Pose) -> Result<()> {
-        for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
+        for (i, (s, (f, dress))) in self.skin.iter_mut().zip(frame.people()).enumerate() {
             let flesh = frame.flesh.as_ref();
             // A new wound comes first. It needs the clothes of the last frame.
             if !flesh.is_some_and(|f| f.waits(i)) {
                 let rows = flesh.and_then(|f| f.rows.get(i));
-                s.start(f, frame.weather, rows.map(|r| &r[..]))?;
+                s.start(f, dress, frame.weather, rows.map(|r| &r[..]))?;
             }
         }
         Ok(())
@@ -912,7 +918,10 @@ impl World {
             transforms.len() == self.kinds.len(),
             "incomplete instance pose"
         );
-        ensure!(self.skin.len() == frame.actors.len(), "missing actor pose");
+        ensure!(
+            [frame.actors.len(), frame.dress.len()] == [self.skin.len(); 2],
+            "missing actor pose"
+        );
         ensure!(times.iter().all(|t| t.is_finite()), "invalid wind pose");
         let mut moved = false;
         for ((m, kind), pose) in transforms.iter().zip(&self.kinds).zip(&self.poses) {
@@ -944,11 +953,13 @@ impl World {
         });
         let opened = self.open(q, edits)?;
         moved |= opened.actors != 0;
-        let skin = self.actor_dirty(&frame.actors);
+        let skin = self.actor_dirty(frame);
         // Disjoint ranges share the position history and the barrier. Only
         // refit the actor whose palette advanced, including the last fall.
-        let actors = self.skin.iter().zip(&frame.actors).enumerate();
-        let changed = actors.fold(0, |all, (i, (s, f))| all | u64::from(s.moving(f)) << i);
+        let actors = self.skin.iter().zip(frame.people()).enumerate();
+        let changed = actors.fold(0, |all, (i, (s, (f, dress)))| {
+            all | u64::from(s.moving(f, dress)) << i
+        });
         let trees = self.deform.as_ref().map_or(Sway::Still, |d| d.plan(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
         if !moved && !sway && trees == Sway::Still && !skin {
@@ -973,8 +984,8 @@ impl World {
         let wind = deform.is_some_and(|d| d.advance(q.cmd, turn, trees, times[0]));
         q.probe("tree sway");
         self.start_clothing(frame)?;
-        for (s, f) in self.skin.iter().zip(&frame.actors) {
-            if s.dirty(f) {
+        for (s, (f, dress)) in self.skin.iter().zip(frame.people()) {
+            if s.dirty(f, dress) {
                 s.pose(q, turn);
             }
         }
@@ -989,6 +1000,7 @@ impl World {
         let mut sort = opened.parts;
         let cut = self.openings.cut.iter().copied();
         sort.extend(cut.filter(|&i| landed & (1 << self.owners[i]) != 0));
+        let dressed = self.dress(&mut sort)?;
         Ok(Some(Update {
             mode,
             wind,
@@ -996,6 +1008,7 @@ impl World {
             changed,
             sort,
             opened: opened.actors,
+            dressed,
             falling,
             top: moved || sway || wind || trees == Sway::Arrived || changed != 0,
         }))
@@ -1084,9 +1097,9 @@ impl World {
             // which the first structures read.
             q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
             let turn = self.turn();
-            for (s, f) in self.skin.iter_mut().zip(&frame.actors) {
-                if s.dirty(f) {
-                    s.clothe(q, turn, f)?;
+            for (s, (f, dress)) in self.skin.iter_mut().zip(frame.people()) {
+                if s.dirty(f, dress) {
+                    s.clothe(q, turn, f, dress)?;
                 }
             }
             clock::lap("cloth");
@@ -1108,7 +1121,7 @@ impl World {
         if rest.top {
             let parts = &self.poses[..self.kinds.len()];
             // Nor can an instance become active in a refit.
-            let mode = if self.anchor.left_behind(parts) || rest.opened != 0 {
+            let mode = if self.anchor.left_behind(parts) || rest.opened != 0 || rest.dressed {
                 Mode::BUILD
             } else {
                 rest.mode
@@ -1133,6 +1146,8 @@ pub struct Update {
     changed: u64,
     /// Parts to sort again rather than refit.
     sort: Vec<usize>,
+    /// Something was put on or taken off.
+    dressed: bool,
     /// Actors with a new wound, and those with a part that falls away.
     opened: u64,
     falling: u64,
@@ -1143,7 +1158,9 @@ pub struct Update {
 impl Update {
     /// An actor's part with new vertices.
     fn moves(&self, world: &World, part: usize) -> bool {
-        world.kinds[part] == Kind::Skinned && self.changed & (1 << world.owners[part]) != 0
+        world.kinds[part] == Kind::Skinned
+            && self.changed & (1 << world.owners[part]) != 0
+            && world.poses[part].blas != 0
     }
 }
 

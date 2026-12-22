@@ -63,6 +63,8 @@ pub struct Part {
     pub placement: Mat4,
     /// Room for an opened body (scene/spare.rs). Empty until it is needed.
     pub spare: bool,
+    /// The clothes with which it shows. Everything else always does.
+    pub(crate) wear: crate::people::Wear,
 }
 
 impl Part {
@@ -78,6 +80,7 @@ impl Part {
             motion: None,
             placement: Mat4::IDENTITY,
             spare: false,
+            wear: Default::default(),
         }
     }
 }
@@ -196,6 +199,8 @@ pub struct Pose {
     /// Bodies that a blade has opened. None outside the sword fight.
     pub(crate) flesh: Option<crate::accel::Opened>,
     pub actors: Vec<crate::people::Frame>,
+    /// What each of them wears, one bit for each fitted item.
+    pub dress: Vec<u32>,
     pub camera: Camera,
     pub light: [Vec4; 4],
     pub fill: Option<[Vec4; 4]>,
@@ -210,6 +215,11 @@ pub struct Pose {
 }
 
 impl Pose {
+    /// Everybody with what he wears.
+    pub(crate) fn people(&self) -> impl Iterator<Item = (&crate::people::Frame, u32)> {
+        self.actors.iter().zip(self.dress.iter().copied())
+    }
+
     /// Independent sources alter shadow direction and colour. Only the
     /// common master gain can be factored out of the path integral.
     pub fn scale_lamps(&mut self, key: f32, fill: f32) -> Result<()> {
@@ -230,6 +240,7 @@ impl Pose {
 pub struct Rig<P = Vec<Part>> {
     pub parts: P,
     walks: Vec<std::sync::Arc<crate::people::Walk>>,
+    dress: Vec<u32>,
     camera: Camera,
     aim: Vec3,
     light: [Vec4; 4],
@@ -245,6 +256,7 @@ impl Scene {
         Rig {
             parts,
             walks: self.actors.iter().map(|a| a.walk.clone()).collect(),
+            dress: self.actors.iter().map(|a| a.dress).collect(),
             camera: self.camera,
             aim: self.aim,
             light: self.light,
@@ -363,6 +375,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             marks: None,
             flesh: None,
             actors,
+            dress: self.dress.clone(),
             camera,
             light,
             fill: self.fill,
