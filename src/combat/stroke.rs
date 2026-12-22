@@ -2,10 +2,11 @@
 //! contact, or minimum damage on a click. While the button is held the sword
 //! follows the mouse, and it cuts back the other way once he lets go. A
 //! longer pull winds up his whole body. Angles use screen right and up.
+use super::Make;
 use crate::people::Guard;
 use glam::{Quat, Vec2, Vec3};
 
-fn ease(x: f32) -> f32 {
+pub(super) fn ease(x: f32) -> f32 {
     let t = x.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
@@ -579,7 +580,7 @@ const COVER: Guard = Guard {
 /// The sword of a man who does not fight. His arm hangs, and the blade
 /// points ahead of him and down on a straight wrist, clear of his leg and of
 /// the ground.
-const CARRY: Guard = Guard {
+pub(super) const CARRY: Guard = Guard {
     grip: Vec3::new(-0.300, -0.026, 0.758),
     blade: Vec3::new(-0.150, -0.860, -0.487),
     edge: Vec3::new(-0.098, -0.477, 0.873),
@@ -752,6 +753,11 @@ impl Stroke {
         };
     }
 
+    /// The sword hangs as at peace.
+    pub fn sunk(&self) -> bool {
+        self.sunk >= 1.
+    }
+
     /// The ground under the point is so much higher than under his feet. He
     /// bends his elbow to carry it clear, and at `dt` zero has done so.
     pub fn climb(&mut self, rise: f32, dt: f32) {
@@ -825,8 +831,9 @@ impl Stroke {
     }
 
     /// The pose to reach for next. It may jump. The arm follows as it can.
-    /// `able` is the share of his strength that he has.
-    pub fn advance(&mut self, dt: f32, able: f32, arm: Reached) -> Sample {
+    /// `able` is the share of his strength that he has, and `make` the sword
+    /// in his hand.
+    pub fn advance(&mut self, dt: f32, able: f32, make: &Make, arm: Reached) -> Sample {
         let mut started = false;
         let rest = self.rest();
         if self.drag.is_none()
@@ -863,8 +870,11 @@ impl Stroke {
                 };
             }
         }
+        // The full swings were found for the first sword. A heavier one would
+        // still tear itself out of his hand, so he only cuts quickly with it.
         if let Some(offset) = self.drag
             && self.load > 0.4
+            && make.swing() <= 1.
         {
             let far = (offset.length() - WOUND[0]) / (WOUND[1] - WOUND[0]);
             let goal = far.clamp(0., room(Vec2::from_angle(self.last_angle)));
@@ -896,7 +906,7 @@ impl Stroke {
             self.fatigue = (self.fatigue + strength * (0.24 + 0.20 * wind)).min(1.);
             self.action = Some(Cut {
                 elapsed: 0.,
-                duration: duration * longer(able),
+                duration: duration * longer(able) * make.slow(),
                 effort: strength * (1. + 0.6 * wind) * able,
                 direction,
                 wind,
@@ -1028,7 +1038,7 @@ mod tests {
         stroke.release();
         assert!(stroke.busy());
         let samples: Vec<_> = (0..140)
-            .map(|_| stroke.advance(1. / 120., 1., still()))
+            .map(|_| stroke.advance(1. / 120., 1., Default::default(), still()))
             .collect();
         assert_eq!(samples.iter().filter(|p| p.started).count(), 1);
         assert!(samples.iter().any(|s| s.effort > 0.4));

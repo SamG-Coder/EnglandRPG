@@ -85,8 +85,12 @@ impl Duel {
         }
     }
 
+    /// A sword at his side is not one that he has dropped.
     pub(crate) fn dropped(&self) -> [bool; 2] {
-        self.fighters.each_ref().map(|f| !f.sword.held())
+        self.fighters.each_ref().map(|f| {
+            let his = f.gird.as_ref().is_none_or(super::gird::Gird::free);
+            his && !f.sword.held()
+        })
     }
 
     pub(crate) fn fallen(&self) -> [bool; 2] {

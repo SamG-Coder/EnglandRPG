@@ -13,7 +13,7 @@ use super::{
     sheet::{Cell, Sheet},
 };
 use crate::{
-    combat::flesh::Lost,
+    combat::{Make, flesh::Lost},
     footing::Footing,
     people::{Rigid, Weights},
 };
@@ -57,6 +57,7 @@ pub(super) struct Around<'a> {
 pub(super) struct Blow {
     pub owner: usize,
     pub sword: Mat4,
+    pub make: &'static Make,
     pub along: f32,
     pub velocity: Vec3,
     pub energy: f32,
@@ -100,6 +101,9 @@ struct Books {
 pub(super) struct Stage {
     pub field: Field,
     sheets: Vec<Arc<Sheet>>,
+    /// Every sword that either man could have, in the order of the makes, and
+    /// which of them it is.
+    rack: Vec<Arc<Sheet>>,
     reach: [Vec<(Vec3, f32)>; 2],
     /// Limbs that have come off each man.
     lost: [Vec<Lost>; 2],
@@ -123,8 +127,9 @@ pub(super) struct Stage {
 }
 
 impl Stage {
-    /// Both men, then the sword that each of them carries.
-    pub fn new(men: [Man; 2], sword: Arc<Sheet>) -> Self {
+    /// Both men, then the sword that each of them carries, which is the first
+    /// of the rack.
+    pub fn new(men: [Man; 2], rack: Vec<Arc<Sheet>>) -> Self {
         let kinds = [Stuff::Skin, Stuff::Linen, Stuff::Wool, Stuff::Leather];
         let [a, b] = men;
         let reach = [a.reach, b.reach];
@@ -132,11 +137,14 @@ impl Stage {
             .into_iter()
             .flat_map(|man| man.into_iter().zip(kinds))
             .collect();
-        sheets.extend([(sword.clone(), Stuff::Steel), (sword, Stuff::Steel)]);
+        // There is room for the largest of them.
+        let largest = rack.iter().max_by_key(|sheet| sheet.len()).unwrap();
+        sheets.extend([0, 1].map(|_| (largest.clone(), Stuff::Steel)));
         let list = sheets.iter().map(|s| s.0.clone()).collect();
         let field = Field::new(sheets);
         let cells = field.liquid.len();
-        Self {
+        let mut stage = Self {
+            rack,
             seep: Seep::new(cells, field.coats.iter().map(|c| c.sheet.bricks())),
             field,
             sheets: list,
@@ -157,7 +165,27 @@ impl Stage {
             tick: 0,
             seed: 1368,
             books: Books::default(),
+        };
+        for man in 0..2 {
+            stage.take_up(man, 0);
         }
+        stage
+    }
+
+    /// This is the sword he has now. What lay on the other one goes out of
+    /// sight with it.
+    fn take_up(&mut self, man: usize, which: usize) {
+        let coat = BLADES + man;
+        let sheet = &self.rack[which];
+        if Arc::ptr_eq(sheet, &self.sheets[coat]) {
+            return;
+        }
+        let sheet = sheet.clone();
+        let rest = self.runs.dry(&mut self.field, |b| b.coat == coat);
+        self.books.unplaced += f64::from(rest) + self.field.volume(coat);
+        self.field.change(coat, sheet.clone());
+        self.sheets[coat] = sheet;
+        self.swings[man] = Swing::default();
     }
 
     pub fn clear(&mut self) {
@@ -232,6 +260,7 @@ impl Stage {
         skin: &dyn Fn(usize, Vec3) -> Weights,
     ) {
         self.stained = true;
+        self.take_up(blow.owner, blow.make.index());
         let same = self.wounds.iter().position(|w| {
             w.cut.actor == cut.actor
                 && w.cut.joint == cut.joint
@@ -338,7 +367,10 @@ impl Stage {
         let coat = BLADES + blow.owner;
         let local = blow.sword.transpose().transform_vector3(blow.velocity);
         let lead = if local.x < 0. { -1. } else { 1. };
-        let z = 0.051 + 0.695 * blow.along;
+        let make = blow.make;
+        let z = make.reach(blow.along);
+        // The streak was drawn for a blade as long and as wide as IX.13.
+        let [long, broad] = [make.length() / 0.695, make.half_width(0.) / 0.0218];
         let half = 0.5 * cut.length + 0.016;
         let deep = cut.depth.max(0.004);
         let depth = |c: &Cell| {
@@ -346,7 +378,7 @@ impl Stage {
             // How far this place is from the end of the cut, and how far
             // behind the leading edge of the flat.
             let end = half - (p.z - z).abs();
-            let width = 0.022 - 0.014 * ((p.z - 0.06) / 0.62).clamp(0., 1.);
+            let width = broad * (0.022 - 0.014 * ((p.z - 0.06) / (0.62 * long)).clamp(0., 1.));
             let behind = width - lead * p.x;
             if p.z < 0.045 || end < 0. || behind > 1.6 * deep {
                 return 0.;
@@ -381,8 +413,8 @@ impl Stage {
         for _ in 0..count {
             let s = (self.random() * 2. - 1.) * half;
             let face = if self.random() < 0.5 { -1. } else { 1. };
-            let x = lead * (0.2 + 0.7 * self.random()) * (0.021 - 0.018 * blow.along);
-            let at = Vec3::new(x, face * 0.0025, (z + s).min(0.742));
+            let x = lead * (0.2 + 0.7 * self.random()) * broad * (0.021 - 0.018 * blow.along);
+            let at = Vec3::new(x, face * 0.0025, (z + s).min(make.steel[1] - 0.004));
             let volume = 0.7 + 5. * self.random() * self.random();
             if let Some((p, n)) = self.field.coats[coat].sheet.settle(at, Vec3::Y * face) {
                 self.runs.place(coat, p, n, volume);
@@ -425,7 +457,15 @@ impl Stage {
         self.books.shed += f64::from(volume);
     }
 
-    pub fn advance(&mut self, dt: f32, swords: [Mat4; 2], around: &Around) {
+    pub fn advance(
+        &mut self,
+        dt: f32,
+        (swords, makes): ([Mat4; 2], [&'static Make; 2]),
+        around: &Around,
+    ) {
+        for (man, make) in makes.into_iter().enumerate() {
+            self.take_up(man, make.index());
+        }
         if !self.stained {
             return;
         }

@@ -151,28 +151,49 @@ impl Field {
         liquid * (1. - dryness(held, self.now - self.born[cell]))
     }
 
+    /// Clean one surface without giving the memory back. Returns the pages
+    /// that it had.
+    fn clean(&mut self, coat: usize) -> Vec<u16> {
+        let coat = &mut self.coats[coat];
+        let mut had = vec![];
+        for (brick, page) in coat.pages.iter_mut().enumerate() {
+            if *page == UNOPENED {
+                continue;
+            }
+            had.push(std::mem::replace(page, UNOPENED));
+            let r = coat.sheet.range(brick as u32);
+            let r = r.start + coat.base as usize..r.end + coat.base as usize;
+            for part in [
+                &mut self.liquid,
+                &mut self.solid,
+                &mut self.born,
+                &mut self.prime,
+                self.shown.get_mut(),
+            ] {
+                part[r.clone()].fill(0.);
+            }
+        }
+        coat.lo = Vec3::INFINITY;
+        coat.hi = Vec3::NEG_INFINITY;
+        had
+    }
+
+    /// A clean surface comes in the place of this one. It has to be no larger
+    /// than the one that was there at the beginning.
+    pub fn change(&mut self, coat: usize, sheet: Arc<Sheet>) {
+        for page in self.clean(coat) {
+            self.shares.get_mut()[page as usize] = Box::default();
+            self.atlas.close(page);
+        }
+        let coat = &mut self.coats[coat];
+        coat.pages = vec![UNOPENED; sheet.bricks()];
+        coat.sheet = sheet;
+    }
+
     /// Clean everything without giving the memory back.
     pub fn clear(&mut self) {
-        for coat in &mut self.coats {
-            for (brick, page) in coat.pages.iter_mut().enumerate() {
-                if *page == UNOPENED {
-                    continue;
-                }
-                *page = UNOPENED;
-                let r = coat.sheet.range(brick as u32);
-                let r = r.start + coat.base as usize..r.end + coat.base as usize;
-                for part in [
-                    &mut self.liquid,
-                    &mut self.solid,
-                    &mut self.born,
-                    &mut self.prime,
-                    self.shown.get_mut(),
-                ] {
-                    part[r.clone()].fill(0.);
-                }
-            }
-            coat.lo = Vec3::INFINITY;
-            coat.hi = Vec3::NEG_INFINITY;
+        for coat in 0..self.coats.len() {
+            self.clean(coat);
         }
         self.shares.get_mut().fill(Box::default());
         self.now = 0.;

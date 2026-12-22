@@ -1,7 +1,7 @@
 //! Joint-space inertia and free loads from three rigid links. The moving
 //! clavicle supplies one boundary condition. A force at any pad can thus
 //! change all seven angular velocities, including those of the shoulder.
-use super::{Angles, Matrix, dot};
+use super::{Angles, Make, Matrix, dot};
 use crate::people::sword::Links;
 use glam::Vec3;
 
@@ -96,10 +96,18 @@ impl Mass {
 /// The muscles anticipate a familiar tool. This affects recruitment only.
 /// Actual reaction comes exclusively through the pads, so opening a hand,
 /// striking a solid, or exhausting a muscle still changes the trajectory.
-pub(super) fn expected_load(links: &Links, bias: Twist, spin: Vec3, target: Angles) -> Angles {
-    use super::super::sword::{AXIAL, CENTRE, MASS, TRANSVERSE};
+pub(super) fn expected_load(
+    make: &Make,
+    links: &Links,
+    bias: Twist,
+    spin: Vec3,
+    target: Angles,
+) -> Angles {
+    let Make {
+        transverse, axial, ..
+    } = *make;
     let axis = links.hilt.z_axis.truncate();
-    let arm = axis * CENTRE;
+    let arm = axis * make.centre;
     let com = links.hilt.w_axis.truncate() + arm;
     let offset = com - links.palm;
     let mut a = bias.linear + bias.angular.cross(offset) + spin.cross(spin.cross(offset));
@@ -110,8 +118,8 @@ pub(super) fn expected_load(links: &Links, bias: Twist, spin: Vec3, target: Angl
         a += shift * rate;
         alpha += turn * rate;
     }
-    let inertia = |w: Vec3| w * TRANSVERSE + axis * (axis.dot(w) * (AXIAL - TRANSVERSE));
-    let force = MASS * (a * 0.85 - 0.72 * DOWN);
+    let inertia = |w: Vec3| w * transverse + axis * (axis.dot(w) * (axial - transverse));
+    let force = make.mass * (a * 0.85 - 0.72 * DOWN);
     let torque = 0.85 * (inertia(alpha) + spin.cross(inertia(spin)));
     std::array::from_fn(|i| jac[i].dot(force) + links.axis[i].dot(torque))
 }

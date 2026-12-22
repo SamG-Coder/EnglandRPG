@@ -373,6 +373,7 @@ fn led(player: Vec3, seconds: u32, mut see: impl FnMut(&mut Duel, &Footing, f32)
         eye: start,
         look: Vec2::X,
         armed: [false; 2],
+        free: true,
     }));
     duel.reset(player, Vec3::NEG_Y, &floor).unwrap();
     let way = Ways::new(&floor, &[]).find(Vec2::X * -6., Vec2::X * 6.);
