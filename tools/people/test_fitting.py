@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from exterior import HAIR, LOCAL_MAP, SKIN, mapped_skin, read, tubes
+from exterior import HAIR, LOCAL_MAP, SKIN, STRAND_SLACK, mapped_skin, needed, read, tubes
 from prepare import prepare
 from review import write
 from rig.steps import rotation, support
@@ -111,6 +111,28 @@ class Import(unittest.TestCase):
         np.testing.assert_allclose(a[:6, 4:7], a[6:, 4:7], atol=1.0e-6)
         self.assertLess(t[:6].max(), 6)
         self.assertGreaterEqual(t[6:].min(), 6)
+
+    def test_strands_only_lose_points_on_straight_stretches(self):
+        turn = np.linspace(0, 6, 12)
+        curl = np.column_stack((np.sin(turn), turn * 3, np.cos(turn))) * 0.003
+        down = np.column_stack((np.full(6, 0.1), np.linspace(0, 0.003, 6), np.zeros(6)))
+        down[2, 0] += 0.5 * STRAND_SLACK
+        centres = np.vstack((curl, down, curl + [0.2, 0, 0]))
+        more = np.ones(30, bool)
+        more[[11, 17, 29]] = False
+        keep = needed(centres, more)
+        self.assertEqual([keep[a:b].sum() for a, b in ((0, 12), (12, 18), (18, 30))], [12, 2, 12])
+        v = np.zeros((60, 12))
+        v[:, :3] = centres.repeat(2, axis=0)
+        v[:, 5], v[:, 7] = 1, np.tile([0.00005, -0.00005], 30)
+        faces = (np.flatnonzero(more)[:, None] * 2 + [0, 1, 2, 2, 1, 3]).reshape(-1, 3)
+        a, t = tubes(v, faces)
+        self.assertEqual((len(a), len(t)), (3 * 26, 6 * 23))
+        # Every piece still joins two rings of the same strand.
+        rings = a[:, :3].reshape(-1, 3, 3).mean(1)
+        ends = t.reshape(-1, 18) // 3
+        length = np.linalg.norm(rings[ends.max(1)] - rings[ends.min(1)], axis=1)
+        self.assertLess(length.max(), 0.006)
 
 
 class Fitting(unittest.TestCase):

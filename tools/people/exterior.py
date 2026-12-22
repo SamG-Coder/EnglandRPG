@@ -12,6 +12,8 @@ EYES = 3 << 21
 SIDE = 1024
 HEIGHT = 8192
 LOCAL_MAP = -3.0
+# Metres. A quarter of a pixel in the closest review view.
+STRAND_SLACK = 2e-5
 
 
 def _header(source, fmt):
@@ -107,6 +109,37 @@ def radial_frame(tangent, segments):
     return normal, np.cross(tangent, normal)
 
 
+def needed(centres, more):
+    """Mark the points that hold each strand within STRAND_SLACK of its full curve.
+
+    Most body hairs are a few millimetres long and almost straight. Their
+    spare points would add about two million triangles to each man.
+    `more` marks each point that its strand continues from.
+    """
+    centres = centres.astype(float)
+    at = np.flatnonzero(more & ~np.append(False, more[:-1]))
+    end = np.flatnonzero(more & ~np.append(more[1:], False)) + 1
+    keep = np.zeros(len(more), bool)
+    keep[at] = True
+    while len(at):
+        reach, going, step = at + 1, np.arange(len(at)), 2
+        while len(going := going[at[going] + step <= end[going]]):
+            first = at[going]
+            chord = centres[first + step] - centres[first]
+            size = np.maximum((chord * chord).sum(1), 1e-18)
+            near = np.ones(len(going), bool)
+            for i in range(1, step):
+                p = centres[first + i] - centres[first]
+                u = np.clip((p * chord).sum(1) / size, 0, 1)
+                near &= ((p - chord * u[:, None]) ** 2).sum(1) <= STRAND_SLACK**2
+            going = going[near]
+            reach[going] = at[going] + step
+            step += 1
+        keep[reach] = True
+        at, end = reach[reach < end], end[reach < end]
+    return keep
+
+
 def tubes(v, t):
     # The Studio expands paired vertices in screen space. Build ray-visible
     # circular sections on the same centreline, with the exported SI radii.
@@ -115,11 +148,11 @@ def tubes(v, t):
         raise ValueError("Unexpected strand topology")
     if not np.array_equal(v[::2, :3], v[1::2, :3]):
         raise ValueError("Unpaired strand centres")
-    starts = pairs[:, 0] // 2
-    active = np.zeros(len(v) // 2, bool)
-    active[starts] = active[starts + 1] = True
-    source = v[::2][active]
-    segments = np.cumsum(active, dtype=np.uint32)[starts] - 1
+    more = np.zeros(len(v) // 2, bool)
+    more[pairs[:, 0] // 2] = True
+    keep = needed(v[::2, :3], more)
+    source = v[::2][keep]
+    segments = np.flatnonzero(more[keep]).astype(np.uint32)
     tangent = unit(village(source[:, 4:7]))
     right, up = radial_frame(tangent, segments)
     radius = abs(source[:, 7:8])

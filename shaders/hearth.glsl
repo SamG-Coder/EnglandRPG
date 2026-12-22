@@ -118,8 +118,9 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         vec3 wi=toLight/r;
         float pdf;
         vec3 spec;
-        vec3 f=evaluate(s,wo,wi,pdf,spec);
-        if(pdf<=0. || occluded(p,wi,r,source))continue;
+        vec3 f=isFibre(s)?fibreResponse(s,wo,wi,true,pdf,spec):evaluate(s,wo,wi,pdf,spec);
+        float skip=fibreSkip(s,wi);
+        if(pdf<=0. || occluded(p+wi*skip,wi,r-skip,source))continue;
         vec3 e=weight*intensity/(chance*d2);
         sum+=e*f;
         highlights+=primaryHit?e*spec:share*e*f;
