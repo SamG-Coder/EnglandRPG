@@ -107,7 +107,7 @@ fn sample(
 ) -> Result<(Vec<Vertex>, Vec<Vec4>)> {
     let cmd = q.begin()?;
     pose.wind = times[0];
-    world.update(q, cmd, pose, times[1], rebuild)?;
+    world.update(q, pose, times[1], rebuild)?;
     q.barrier(
         COMPUTE | Stage::TRANSFER,
         Stage::TRANSFER,

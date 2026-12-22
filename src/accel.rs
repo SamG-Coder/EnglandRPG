@@ -680,16 +680,35 @@ impl World {
         self.skin.iter().zip(actors).any(|(s, f)| s.dirty(f))
     }
 
-    /// Record in the current command buffer. The owner waits a fence before
-    /// starting another submission, so the mapped instance list can be reused.
+    /// All steps of an update in one go.
+    #[cfg(test)]
     pub fn update(
         &mut self,
         q: &Queue,
-        cmd: vk::CommandBuffer,
         frame: &crate::motion::Pose,
         previous_wind: f32,
         rebuild: bool,
     ) -> Result<()> {
+        if let Some(rest) = self.begin_update(q, frame, previous_wind, rebuild)? {
+            Self::settle(q);
+            self.refit_trees(q, &rest);
+            self.finish_update(q, frame, rest)?;
+        }
+        Ok(())
+    }
+
+    /// Record in the current command buffer. The owner waits a fence before
+    /// starting another submission, so the mapped instance list can be reused.
+    /// The steps up to `refit_trees` do not depend on the actors, so the card
+    /// can work on them while the actors' clothing is still being solved.
+    /// Nothing is left to do when the result is empty.
+    pub fn begin_update(
+        &mut self,
+        q: &Queue,
+        frame: &crate::motion::Pose,
+        previous_wind: f32,
+        rebuild: bool,
+    ) -> Result<Option<Update>> {
         let times = [frame.wind, previous_wind];
         let transforms = &frame.transforms;
         ensure!(
@@ -721,7 +740,7 @@ impl World {
         let animate = self.deform.as_mut().filter(|d| d.changed(times));
         let sway = !self.stems.is_empty() && times[0] != times[1];
         if !moved && !sway && animate.is_none() && !skin {
-            return Ok(());
+            return Ok(None);
         }
         if moved {
             for (pose, m) in self.poses.iter_mut().zip(transforms) {
@@ -737,47 +756,93 @@ impl World {
             AS_WRITE | Access::SHADER_WRITE,
             AS_READ | AS_WRITE | Access::SHADER_READ | Access::SHADER_WRITE,
         );
-        if animate.is_some() || skin {
-            let wind = animate.is_some_and(|d| d.advance(cmd, times));
-            // Disjoint ranges share the position history and the barrier. Only
-            // refit the actor whose palette advanced, including the last fall.
-            let mut changed = 0u64;
-            q.probe("tree sway");
-            clock::lap("instances");
+        let wind = animate.is_some_and(|d| d.advance(q.cmd, times));
+        q.probe("tree sway");
+        clock::lap("instances");
+        Ok(Some(Update {
+            mode,
+            wind,
+            skin,
+            top: moved || sway || wind,
+        }))
+    }
+
+    /// Separate deformed vertices from everything that reads them.
+    pub fn settle(q: &Queue) {
+        q.barrier(
+            COMPUTE,
+            BUILD | COMPUTE,
+            Access::SHADER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+    }
+
+    /// Close the trees' structures over their swayed and settled vertices.
+    pub fn refit_trees(&mut self, q: &Queue, rest: &Update) {
+        if rest.wind {
+            for (b, _) in
+                (self.bottom.iter().zip(&self.kinds)).filter(|(_, k)| **k == Kind::Foliage)
+            {
+                b.record(q.cmd, self.scratch.address, rest.mode);
+                self.updates[0] += 1;
+            }
+            q.probe("tree structures");
+        }
+    }
+
+    /// Pose and clothe the actors, then close the scene over everything.
+    pub fn finish_update(
+        &mut self,
+        q: &Queue,
+        frame: &crate::motion::Pose,
+        rest: Update,
+    ) -> Result<()> {
+        // Disjoint ranges share the position history and the barrier. Only
+        // refit the actor whose palette advanced, including the last fall.
+        let mut changed = 0u64;
+        if rest.skin {
+            if rest.wind {
+                // Bodies and trees are ranges of one vertex buffer, which the
+                // trees' structures read.
+                q.barrier(BUILD, COMPUTE, Access::empty(), Access::empty());
+            }
             for (i, (s, f)) in self.skin.iter_mut().zip(&frame.actors).enumerate() {
-                if s.dirty(f) && s.advance(cmd, f, frame.weather)? {
+                if s.dirty(f) && s.advance(q.cmd, f, frame.weather)? {
                     changed |= 1 << i;
                 }
             }
             clock::lap("cloth");
-            q.barrier(
-                COMPUTE,
-                BUILD | COMPUTE,
-                Access::SHADER_WRITE,
-                Access::SHADER_READ,
-            );
+            Self::settle(q);
             q.probe("skinning");
-            if wind || changed != 0 {
-                for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
-                    if (wind && *kind == Kind::Foliage)
-                        || (*kind == Kind::Skinned && changed & (1 << owner) != 0)
-                    {
-                        b.record(cmd, self.scratch.address, mode);
-                        self.updates[0] += 1;
-                    }
+        }
+        if changed != 0 {
+            for ((b, kind), owner) in self.bottom.iter().zip(&self.kinds).zip(&self.owners) {
+                if *kind == Kind::Skinned && changed & (1 << owner) != 0 {
+                    b.record(q.cmd, self.scratch.address, rest.mode);
+                    self.updates[0] += 1;
                 }
-                moved = true;
             }
             q.probe("body structures");
         }
-        if moved || sway {
-            Self::record_top(q, cmd, &self.top, &self.scratch, mode);
+        if rest.top || changed != 0 {
+            Self::record_top(q, q.cmd, &self.top, &self.scratch, rest.mode);
             self.updates[1] += 1;
             q.probe("scene structure");
         }
         clock::lap("structures");
         Ok(())
     }
+}
+
+/// What an update still has to record after its wind.
+pub struct Update {
+    mode: Mode,
+    /// Trees moved with it.
+    wind: bool,
+    /// Some actor moved. Solving the clothing keeps the CPU busy.
+    pub skin: bool,
+    /// Some instance or tree moved, so the scene needs closing again.
+    top: bool,
 }
 
 #[cfg(test)]

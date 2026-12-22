@@ -948,16 +948,22 @@ struct Probes {
 pub struct Queue {
     g: Rc<Gpu>,
     pool: vk::CommandPool,
+    /// The part being recorded.
     pub cmd: vk::CommandBuffer,
+    parts: [vk::CommandBuffer; 2],
     fence: vk::Fence,
     stamps: vk::QueryPool,
     probes: Option<Probes>,
     n: u32,
     defer_presentation: bool,
     pending: bool,
+    /// When the card was first given work of the current batch.
+    sent: Option<std::time::Instant>,
     /// CPU times for the most recently completed batch, excluding readback.
     pub submit_ms: f64,
     pub wait_ms: f64,
+    /// From the first submission of that batch until its fence was seen.
+    pub flight_ms: f64,
     /// GPU time by pass for that batch. Empty until probes are turned on.
     pub passes: crate::clock::Row,
 }
@@ -987,21 +993,26 @@ impl Queue {
                 g: g.clone(),
                 pool,
                 cmd: vk::CommandBuffer::null(),
+                parts: Default::default(),
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 probes: None,
                 n: 0,
                 defer_presentation: false,
                 pending: false,
+                sent: None,
                 submit_ms: 0.,
                 wait_ms: 0.,
+                flight_ms: 0.,
                 passes: Vec::new(),
             };
-            q.cmd = g.dev.allocate_command_buffers(
+            let parts = g.dev.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
                     .command_pool(pool)
-                    .command_buffer_count(1),
-            )?[0];
+                    .command_buffer_count(2),
+            )?;
+            q.parts.copy_from_slice(&parts);
+            q.cmd = q.parts[0];
             q.fence = g.dev.create_fence(&vk::FenceCreateInfo::default(), None)?;
             q.stamps = g.dev.create_query_pool(
                 &vk::QueryPoolCreateInfo::default()
@@ -1018,6 +1029,8 @@ impl Queue {
             self.g
                 .dev
                 .reset_command_pool(self.pool, vk::CommandPoolResetFlags::empty())?;
+            self.cmd = self.parts[0];
+            self.sent = None;
             self.g.dev.begin_command_buffer(
                 self.cmd,
                 &vk::CommandBufferBeginInfo::default()
@@ -1113,8 +1126,35 @@ impl Queue {
             return Ok(None);
         }
         self.pending = false;
+        self.landed();
         crate::clock::lap("wait");
         Ok(Some(self.timestamps()?.iter().sum()))
+    }
+    fn landed(&mut self) {
+        let sent = self.sent.expect("a retired batch was submitted");
+        self.flight_ms = sent.elapsed().as_secs_f64() * 1e3;
+    }
+    /// Let the card start on everything recorded so far while the CPU still
+    /// prepares the rest. The fence in `finish` covers both parts, and a
+    /// barrier in the second also orders it after the first.
+    pub fn send_ahead(&mut self) -> Result<()> {
+        ensure!(self.cmd == self.parts[0], "a batch has only two parts");
+        unsafe {
+            let d = &self.g.dev;
+            d.end_command_buffer(self.cmd)?;
+            let first = [self.cmd];
+            let info = [vk::SubmitInfo::default().command_buffers(&first)];
+            self.sent = Some(std::time::Instant::now());
+            d.queue_submit(self.g.queue, &info, vk::Fence::null())?;
+            self.cmd = self.parts[1];
+            d.begin_command_buffer(
+                self.cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+        }
+        crate::clock::lap("submit");
+        Ok(())
     }
     pub fn finish(&mut self, present: Option<(vk::Semaphore, vk::Semaphore)>) -> Result<Vec<f64>> {
         unsafe {
@@ -1143,6 +1183,7 @@ impl Queue {
             }
             d.reset_fences(&[self.fence])?;
             let submit = std::time::Instant::now();
+            self.sent.get_or_insert(submit);
             d.queue_submit(self.g.queue, &[info], self.fence)?;
             if present.is_some() {
                 self.g.mark(Marker::RenderEnd);
@@ -1159,6 +1200,7 @@ impl Queue {
             self.wait_ms = wait.elapsed().as_secs_f64() * 1e3;
             crate::clock::lap("wait");
         }
+        self.landed();
         self.timestamps()
     }
     fn timestamps(&mut self) -> Result<Vec<f64>> {

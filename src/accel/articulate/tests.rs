@@ -145,7 +145,7 @@ fn posed_surface_history() -> Result<()> {
             None => rig.pose_at(Time::default(), 0., i as f32 / 60.)?,
         };
         let cmd = queue.begin()?;
-        world.update(&queue, cmd, &pose, 0., false)?;
+        world.update(&queue, &pose, 0., false)?;
         queue.barrier(
             COMPUTE | Stage::TRANSFER,
             Stage::TRANSFER,

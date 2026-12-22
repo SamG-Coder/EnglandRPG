@@ -189,6 +189,24 @@ impl Sky {
         }
     }
 
+    /// The shadow of the cloud deck on the ground. It follows from the
+    /// weather and the sun alone. Trees can sway beside it on the card.
+    pub fn shade(&self, q: &Queue, p: &Programs, frame: &Frame) {
+        let [sun, _, weather] = Self::key(frame);
+        if self
+            .last
+            .is_none_or(|old| old[0] != sun || old[2] != weather)
+        {
+            let d = &self.gpu.dev;
+            unsafe {
+                d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[17]);
+                d.cmd_dispatch(q.cmd, SHADOW / 8, SHADOW / 8, 1);
+            }
+        }
+    }
+
+    /// Everything seen overhead. The caller separates the shadow before it
+    /// and the first reader after it.
     pub fn update(&mut self, q: &Queue, p: &Programs, frame: &Frame) {
         // A camera turn changes neither the sky behind it nor the light
         // arriving on the opposite hillside. The cloud deck and wind
@@ -202,13 +220,8 @@ impl Sky {
             d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[i]);
             d.cmd_dispatch(q.cmd, shape[0] / 8, shape[1] / 8, 1);
         };
-        let changed = self.last.is_none_or(|old| old[0] != key[0]);
-        if changed {
+        if self.last.is_none_or(|old| old[0] != key[0]) {
             draw(15, AIR);
-            sync(q);
-        }
-        if changed || self.last.is_none_or(|old| old[2] != key[2]) {
-            draw(17, [SHADOW, SHADOW]);
             sync(q);
         }
         if frame.weather.y >= 0. {
@@ -218,7 +231,6 @@ impl Sky {
             draw(16, DOME);
             self.quarter = 0;
         }
-        sync(q);
         self.last = Some(key);
     }
 }

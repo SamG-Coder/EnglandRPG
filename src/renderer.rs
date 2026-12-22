@@ -1195,20 +1195,15 @@ impl Renderer {
         }
         clock::lap("instances");
         self.world.updates = [0; 2];
-        if update {
+        let rest = if update {
             self.world
-                .update(&self.q, cmd, &self.pose, self.loaded.wind, s.rebuild)?;
-            self.q.stamp();
-        }
-        self.q.barrier(
-            compute,
-            compute,
-            Access::SHADER_WRITE,
-            Access::SHADER_READ | Access::SHADER_WRITE,
-        );
+                .begin_update(&self.q, &self.pose, self.loaded.wind, s.rebuild)?
+        } else {
+            None
+        };
         let p = &self.programs;
         let d = &self.g.dev;
-        unsafe {
+        let bind = |cmd| unsafe {
             d.cmd_bind_descriptor_sets(
                 cmd,
                 vk::PipelineBindPoint::COMPUTE,
@@ -1218,14 +1213,49 @@ impl Renderer {
                 &[],
             )
         };
+        // The sky and the hearths need only the clock and the eye. Their
+        // passes share the card with the trees and the trees' structures.
+        bind(cmd);
+        if self.outdoor {
+            self.sky.shade(&self.q, p, &frame);
+            self.q.probe("cloud shadow");
+        }
+        World::settle(&self.q);
+        if let Some(rest) = &rest {
+            self.world.refit_trees(&self.q, rest);
+        }
+        if self.outdoor {
+            self.sky.update(&self.q, p, &frame);
+            self.q.probe("sky");
+        }
+        let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
+        fire.record(self.fire_state, &self.q, p);
+        self.q.probe("fire");
+        // Clothing the actors takes the CPU longer than the rest of a frame.
+        // The card works on everything above in the meantime.
+        if rest.as_ref().is_some_and(|rest| rest.skin) {
+            self.q.send_ahead()?;
+        }
+        let cmd = self.q.cmd;
+        if let Some(rest) = rest {
+            self.world.finish_update(&self.q, &self.pose, rest)?;
+        }
+        if update {
+            self.q.stamp();
+        }
+        self.q.barrier(
+            compute,
+            compute,
+            Access::SHADER_WRITE,
+            Access::SHADER_READ | Access::SHADER_WRITE,
+        );
+        bind(cmd);
         let dispatch = |index: usize| unsafe {
             assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
             d.cmd_dispatch(cmd, w.div_ceil(8), h.div_ceil(8), 1);
         };
         if self.outdoor {
-            self.sky.update(&self.q, p, &frame);
-            self.q.probe("sky");
             rain::catch(&self.q, p, &frame);
             self.q.probe("rain");
             if self.listener.is_some() && display {
@@ -1233,9 +1263,6 @@ impl Renderer {
                 self.q.probe("sound");
             }
         }
-        let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
-        fire.record(self.fire_state, &self.q, p);
-        self.q.probe("fire");
         if let Some(launch) = &p.launch {
             let set = p.sets[self.frame_index as usize & 1];
             launch.record(&self.q, p.layout, set, [w, h]);

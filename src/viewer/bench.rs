@@ -13,6 +13,7 @@ const ROUND: u32 = 360;
 
 struct Frame {
     gpu: f64,
+    flight: f64,
     cpu: Row,
     passes: Row,
 }
@@ -71,6 +72,7 @@ impl Bench {
         crate::clock::lap("present");
         self.frames.push(Frame {
             gpu,
+            flight: r.q.flight_ms,
             cpu: crate::clock::take(),
             passes: r.q.passes.clone(),
         });
@@ -106,6 +108,7 @@ impl Bench {
             "memory":r.g.memory_stats(), "structures":r.world.report,
             "picture":digest(picture), "pictures":self.pictures.map(|p| p.digests),
             "gpu":timed.iter().map(|f| f.gpu).collect::<Vec<_>>(),
+            "flight":timed.iter().map(|f| f.flight).collect::<Vec<_>>(),
             "cpu":columns(timed.iter().map(|f| &f.cpu)),
             "passes":columns(timed.iter().map(|f| &f.passes)),
         });

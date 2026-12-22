@@ -97,7 +97,9 @@ class Run:
         # The laps tile the loop, so their sum is the time between frames.
         self.frame = [sum(row) for row in zip(*self.cpu.values(), strict=True)]
         self.host = [a - b for a, b in zip(self.frame, self.cpu["wait"], strict=True)]
-        self.late = [a - b for a, b in zip(self.cpu["wait"], self.gpu, strict=True)]
+        # Older builds submitted once per frame and waited right after it.
+        flight = r.get("flight", self.cpu["wait"])
+        self.late = [a - b for a, b in zip(flight, self.gpu, strict=True)]
         self.card = sum(h["usage"] for h in r["memory"]["driver_device_local_bytes"])
 
 
