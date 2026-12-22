@@ -2,7 +2,7 @@
 //! burns there. His arm, the torch and the flame follow that.
 use super::*;
 use crate::{
-    parish::Sort,
+    parish::{Sort, Thing},
     people::{Aloft, Walk},
     renderer::Flame,
 };
@@ -86,12 +86,14 @@ impl System for Torch {
         } else if laden {
             now.say("You need both hands for the trough");
         } else {
-            let fire = |t| now.kinds.of(t).is_some_and(|kind| kind.sort == Sort::Fire);
-            match man.pack.iter().position(fire) {
-                Some(at) => {
-                    man.use_from_pack(at, now.kinds);
-                }
-                None => now.say("You have no torch"),
+            let fire = |t: &Thing| now.kinds.of(t).is_some_and(|kind| kind.sort == Sort::Fire);
+            // He may have one in his other hand that he has just picked up.
+            if let Some(torch) = man.held.take_if(|it| fire(it)) {
+                man.torch = Some(torch);
+            } else if let Some(at) = man.pack.iter().position(fire) {
+                man.use_from_pack(at, now.kinds);
+            } else {
+                now.say("You have no torch");
             }
         }
         Ok(true)
@@ -171,7 +173,7 @@ impl System for Torch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{footing::EYE, parish::Thing, people::tests::level};
+    use crate::{footing::EYE, people::tests::level};
     use glam::Vec2;
 
     /// One man alone, and what the torch does with him.
@@ -263,11 +265,19 @@ mod tests {
         }
         it.go_on(0.02);
         assert_eq!(it.time, 0.);
-        // Without one he only hears so.
-        it.living.parish.man.pack.clear();
+        // One that he has just picked up needs not go into the pack before.
+        let man = &mut it.living.parish.man;
+        man.pack.clear();
+        man.hold(Thing::new("torch"));
+        it.press();
+        let man = &mut it.living.parish.man;
+        assert!(man.held.is_none() && man.torch.take().is_some());
+        // Without one he only hears so, and other things stay in his hand.
+        man.hold(Thing::new("loaf"));
         it.press();
         assert_eq!(it.living.cue().unwrap().0, "You have no torch");
-        assert_eq!(it.living.parish.man.torch, None);
+        let man = &it.living.parish.man;
+        assert!(man.torch.is_none() && man.held.is_some());
     }
 
     #[test]
