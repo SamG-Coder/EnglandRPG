@@ -1,12 +1,13 @@
-//! The page that shows what he has on him.
+//! The page that shows what he has on him, and the one of somebody who
+//! trades with him.
 use super::*;
 
 fn row(name: &'static str, place: &'static str) -> PackRow {
     PackRow {
         name,
         place,
-        weight: "0.42 kg",
-        notes: ["In good repair.", "X   Put it on"],
+        amount: "0.42 kg",
+        notes: ["In good repair.", "X   Put it on", "Q   Put it down"],
     }
 }
 
@@ -20,6 +21,7 @@ fn pack(count: u8, view: PackView) -> Panel {
         *slot = Some(row(NAMES[worn], ["", "worn"][worn]));
     }
     p.scene.stock = Some(Stock {
+        who: "NICHOLAS SMYTH",
         rows,
         count,
         load: "5.1 kg",
@@ -31,7 +33,8 @@ fn pack(count: u8, view: PackView) -> Panel {
 
 fn views() -> impl Iterator<Item = (u8, PackView)> {
     let counts = [0, 1, PACK_ROWS as u8, PACK_ROWS as u8 + 1, 21];
-    Shelf::ALL.into_iter().flat_map(move |shelf| {
+    let shelves = Shelf::PACK.into_iter().chain(Shelf::TRADE);
+    shelves.flat_map(move |shelf| {
         counts.into_iter().flat_map(move |count| {
             let top = PackView { shelf, first: 0 };
             [0, 3, 127].map(|down| (count, top.scroll(down, count)))
@@ -86,6 +89,12 @@ fn the_shelves_follow_each_other_in_a_circle() {
     for shelf in [Shelf::Arms, Shelf::Rest, Shelf::Clothes] {
         view = view.beside(true);
         assert_eq!((view.shelf, view.first), (shelf, 0));
+        assert_eq!(view.beside(false).beside(true), view);
+    }
+    let mut view = PackView::TRADE;
+    for shelf in [Shelf::Sell, Shelf::Work, Shelf::Buy] {
+        view = view.beside(true);
+        assert!(view.shelf == shelf && shelf.trades());
         assert_eq!(view.beside(false).beside(true), view);
     }
     assert_eq!((start.first, start.scroll(127, 20).first), (3, 12));
