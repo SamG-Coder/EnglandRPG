@@ -83,6 +83,7 @@ vec3 coatTint(Surface s,vec3 wo,vec3 wh) {
 }
 // Returns f * abs(cos_i) and the density of the complete proposal.
 vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
+    if(isFibre(s))return fibreResponse(s,wo,wi,false,pdf,glossyTerm);
     float side=dot(s.ng,wi);
     float cosine=(s.groove || s.sloped)?side:dot(s.n,wi);
     bool diffuse=cosine*side>0.;
@@ -107,7 +108,6 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
         // Height-correlated Smith G2 / G1(wo). Keep the original VNDF proposal.
         if(side>0.) {
             float weight=p*gi/max(gi+go-gi*go,1.e-15);
-            if(dot(s.axis,s.axis)>0.)weight=fibreReflection(s,wo,wi,wh,nh,co,ci);
             if(s.sloped)weight*=coatMask(s,wo,wi);
             glossyTerm=weight*coatTint(s,wo,wh);
             f+=glossyTerm;
@@ -304,7 +304,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);
     vec3 axis=vec3(0.);
     if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
-        axis=strandDirection(normals*a.n.xyz,normals*b.n.xyz,m);
+        axis=fibreShape(a,b,c,rotation,surfaceNormal,d,eyeRay?h.t:0.,n,m,ng,rho,transmit,metalShare);
     return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped,axis);
 }
 

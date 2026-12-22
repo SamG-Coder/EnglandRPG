@@ -3,6 +3,8 @@ mod bread;
 mod combat;
 mod combined;
 mod dlss;
+#[cfg(test)]
+mod fibre_test;
 mod footing;
 mod gate;
 mod gpu;

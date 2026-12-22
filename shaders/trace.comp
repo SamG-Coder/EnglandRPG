@@ -549,12 +549,13 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
                 wi=delta/r;
             }
             float cl=outdoors?1.:dot(fill?fillN:ln,-wi);
-            f=evaluate(s,wo,wi,pdf,glossyTerm);
+            f=isFibre(s)?fibreResponse(s,wo,wi,true,pdf,glossyTerm):evaluate(s,wo,wi,pdf,glossyTerm);
             if(cl<=0. || pdf<=0. || r<=4.*EPS)continue;
+            float skip=fibreSkip(s,wi);
             float relative=fill?1.-keyChance:keyChance*(lamp.rate>0.?
                 sheetScale(lamp,s,axisU,axisV,wi,cl,area,pdf):densityScale(panel,xy));
             float p=outdoors?samples/SUN_OMEGA:r*r/((fill?fillArea:area)*cl)*relative*samples;
-            if(!occluded(pos,wi,r,h)){
+            if(!occluded(pos+wi*skip,wi,r-skip,h)){
                 // Front-side emitter directions have dot(ln,wi)<0.
                 // The return proposal is restricted to the other hemisphere.
                 pdf=scatterDensity(s,wi,pdf,scatterRate);
@@ -599,7 +600,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             else {
                 event=(event-g.rate)/(1.-g.rate);
                 mat3 frameN=basis(event<scatterRate?m:((s.groove || s.sloped)?ng:n));
-                if(event<scatterRate){
+                if(isFibre(s))wi=fibreSample(s,u,event);
+                else if(event<scatterRate){
                     if(s.sloped && dot(m,wo)<=0.)break;
                     wi=reflect(d,frameN*visibleNormal(transpose(frameN)*wo,s.alpha,u));
                     // A VNDF can reflect below its own hemisphere. This is a null
@@ -635,7 +637,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
             vec2 xy=lightAxes(origin-wi*(dot(origin,ln)/dot(wi,ln)));
             previous/=densityScale(panel,xy);
         }
-        o=s.transmit==0.?pos:pos+ng*(dot(wi,ng)<0.?-EPS:EPS);
+        o=s.transmit==0.?pos:(isFibre(s)?fibreLaunch(s,pos,wi,EPS):pos+ng*(dot(wi,ng)<0.?-EPS:EPS));
         d=wi;
     }
     return !liveCamera && firstRange>18.?airlight(L,directionAtEye,firstRange):L;

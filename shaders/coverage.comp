@@ -137,10 +137,12 @@ vec3 atSurface(uvec2 xy,vec2 sub,Hit h,vec3 ray,uint sampleID) {
         // Match material() on the actual side of the triangle. A smooth
         // opaque surface or leaf may face away from the ray at grazing
         // incidence while still sharing a valid primary on this side.
-        vec3 ab=loadVertex(corner(h.tri,1)).p.xyz-a.p.xyz;
-        vec3 ac=loadVertex(corner(h.tri,2)).p.xyz-a.p.xyz;
-        vec3 ng=normalize(mat3(objects[h.objectID].current)*cross(ab,ac));
+        Vertex b=loadVertex(corner(h.tri,1)),c=loadVertex(corner(h.tri,2));
+        mat3 turn=mat3(objects[h.objectID].current);
+        vec3 ng=normalize(turn*cross(b.p.xyz-a.p.xyz,c.p.xyz-a.p.xyz));
         if(dot(ng,ray)>=0.)ng=-ng;
+        if(checkCoat && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
+            n=ng=fibreFacing(fibreAxis(a,b,c,fibreEven(a,b,c),turn,ng),ray,ng);
         if(dot(n,ng)<0.)n=-n;
         float tilt=dot(n,ng);
         if(tilt<.35)n=normalize(mix(ng,n,smoothstep(.15,.35,tilt)));
