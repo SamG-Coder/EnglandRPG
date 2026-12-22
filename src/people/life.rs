@@ -417,8 +417,10 @@ impl Walk {
             // The arm over the standing leg bends more to pass the hip.
             let bend = still * (0.31 + 0.055 * own(CARRY + 1) + 0.035 * drift(DRIFT, 0.13))
                 + 0.055 * s * load(0.40);
-            // Little of the turn shows above the elbow. The forearm takes it.
-            let turned = 0.10 + still * (0.22 + 0.09 * own(CARRY + 2));
+            // Little of the turn shows above the elbow. The forearm takes it,
+            // though not before it has sunk after a run.
+            let sunk = still * (1. - active) * (1. - active);
+            let turned = 0.10 + sunk * (0.22 + 0.09 * own(CARRY + 2));
             let above = 0.2;
             let raised = plumb
                 * pitch(
