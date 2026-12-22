@@ -339,6 +339,7 @@ impl Outfit {
                             } else {
                                 Region::Body
                             }),
+                            lids: vec![],
                         });
                         Kind::Skinned
                     };

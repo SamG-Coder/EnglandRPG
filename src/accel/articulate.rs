@@ -80,6 +80,7 @@ impl Skinner {
             } else {
                 u32::MAX
             };
+            let mut lids = piece.lids.iter().peekable();
             let first = piece.range.start;
             parts.push(Dispatch {
                 cloth: attachment,
@@ -112,6 +113,8 @@ impl Skinner {
                                 },
                             },
                         )
+                    } else if let Some((_, lid)) = lids.next_if(|(k, _)| *k as usize == i) {
+                        (rest, *lid)
                     } else {
                         (rest, weights(rest, &actor.walk, piece.region, None))
                     };
