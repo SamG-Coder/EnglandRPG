@@ -22,8 +22,19 @@ CHOICES = (
     "waxed-boots",
     "shirt",
     "cote",
+    "russet-cote",
+    "grey-cote",
+    "madder-cote",
     "girdle",
 )
+
+
+def woollen(wear):
+    """The cloth of the cote he wears, if he wears one."""
+    worn = [cloth for cloth in cote.CLOTHS if ("cote" if cloth == "blue" else f"{cloth}-cote") in wear]
+    if len(worn) > 1:
+        raise ValueError("Choose one cote")
+    return worn[0] if worn else None
 
 
 def spread(wear):
@@ -32,9 +43,10 @@ def spread(wear):
         raise ValueError("Choose one pair of hose")
     if "waxed-boots" in wear and "boots" in wear:
         raise ValueError("Choose one pair of boots")
-    if "girdle" in wear and "cote" not in wear:
+    cloth = woollen(wear)
+    if "girdle" in wear and not cloth:
         raise ValueError("The waist girdle is fitted over the wool cote")
-    if "cote" in wear:
+    if cloth:
         return 5.6
     return 3.15 if "shirt" in wear else 0.0
 
@@ -67,12 +79,12 @@ def fit(folder, items, skin, delta, wear):
     footwear = None
     if "boots" in wear or "waxed-boots" in wear:
         footwear = shod(folder, items, leg, skin, waxed="waxed-boots" in wear)
-    if "shirt" in wear or "cote" in wear:
-        layered = "cote" in wear
+    cloth = woollen(wear)
+    if "shirt" in wear or cloth:
         under = [linen, *(vertices(folder, item) for item in leg.values())]
         man = Man(*naked(folder, items[0]), under, delta, math.radians(spread(wear)))
-        if "cote" in wear:
-            items.extend(cote.make(folder, man, belted="girdle" in wear))
+        if cloth:
+            items.extend(cote.make(folder, man, belted="girdle" in wear, cloth=cloth))
         else:
             items.append(shirt.make(folder, man))
     return footwear

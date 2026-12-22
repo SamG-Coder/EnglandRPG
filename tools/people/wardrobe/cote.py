@@ -17,7 +17,14 @@ from .panels import ramp
 from .sewn import Panel, Surface
 
 DYE = np.array([0.031, 0.058, 0.096])
-NAME = "blue-wool-cote"
+#: Linear colour of each cloth. Woad is the blue. Russet was cheap country
+#: cloth of brown and undyed wool, grey came off the sheep, madder cost more.
+CLOTHS = {
+    "blue": DYE,
+    "russet": np.array([0.098, 0.057, 0.035]),
+    "grey": np.array([0.112, 0.103, 0.089]),
+    "madder": np.array([0.142, 0.036, 0.024]),
+}
 THICKNESS = 2.3
 INSIDE = 2.1  # linen below the wool near an opening
 CLOSE = 1.5  # and behind its face elsewhere, so that both fit into a sharp fold
@@ -162,28 +169,28 @@ def wrist(surface):
     return int(np.searchsorted(np.median(surface.edge["left"]["bottom"], axis=1), CUFF))
 
 
-def wool(pieces, h):
+def wool(pieces, h, tint=DYE):
     def piece(panel):
         grain = textile.grain(panel.flat, 1.0)
-        base = np.broadcast_to(DYE, panel.point.shape)
+        base = np.broadcast_to(tint, panel.point.shape)
         colour = dye(studio(panel.point), studio(panel.normal), panel.flat, base)
         yield from panel.face(colour, grain)
-        yield from shirt.edges(panel, DYE, grain, THICKNESS)
-        yield from seams(panel, wrist(panel.surface))
+        yield from shirt.edges(panel, tint, grain, THICKNESS)
+        yield from seams(panel, wrist(panel.surface), tint)
 
     for panel in pieces:
         yield from shirt.worn(piece(panel), panel.name, h, marks.cote)
 
 
-def seams(panel, cuff):
-    yield from shirt.stitches(panel, DYE, hem=panel.name not in cut.SLEEVES, neck=False, pitch=4.6)
+def seams(panel, cuff, tint):
+    yield from shirt.stitches(panel, tint, hem=panel.name not in cut.SLEEVES, neck=False, pitch=4.6)
     surface = panel.surface
     if panel.name in cut.SLEEVES:
         run = surface.edge[panel.name]["bottom"]
         line = panel.line("bottom", run[cuff].mean() + sewn.TURN - 1.6)
-        yield from panel.thread(line, DYE * 1.11, 4.6, 0.31, 47)
+        yield from panel.thread(line, tint * 1.11, 4.6, 0.31, 47)
     elif panel.name in cut.YOKES:
-        yield from panel.thread(panel.band(sewn.BAND - 1.4), DYE * 1.2, 3.6, 0.31, 23)
+        yield from panel.thread(panel.band(sewn.BAND - 1.4), tint * 1.2, 3.6, 0.31, 23)
 
 
 def linen(surface, motion, h):
@@ -242,7 +249,7 @@ def gathers(surface, waist):
     return np.concatenate([ring + [0.0, 0.0, z] for z in np.arange(-36.0, 37.0, 6.0)])
 
 
-def make(folder, man, *, belted=False):
+def make(folder, man, *, belted=False, cloth="blue"):
     surface, wear, waist = fit(man, belted)
     surface.ease(stack)
     height, depth, shown = layers(surface)
@@ -257,10 +264,11 @@ def make(folder, man, *, belted=False):
     path = folder / (shirt.NAME + ".cloth")
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit)
     yield dict(item, fabric="linen", swatch="short-linen")
-    item = write_item(folder, "cote", NAME, wool(panels(surface, motion, height), man.h))
-    path = folder / (NAME + ".cloth")
+    name, tint = f"{cloth}-wool-cote", CLOTHS[cloth]
+    item = write_item(folder, "cote", name, wool(panels(surface, motion, height), man.h, tint))
+    path = folder / (name + ".cloth")
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit, rides=True)
-    textile.wool(folder / "blue-twill.maps", seed=1368, coarse=True)
-    yield dict(item, fabric="wool", swatch="blue-twill")
+    textile.wool(folder / f"{cloth}-twill.maps", seed=1368, coarse=True, dye=tint)
+    yield dict(item, fabric="wool", swatch=f"{cloth}-twill")
     if belted:
         yield from girdle.make(folder, gathers(surface, waist), man.h)

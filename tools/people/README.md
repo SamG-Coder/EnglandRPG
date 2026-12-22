@@ -113,6 +113,16 @@ and a closer fit. Use `hose` and `boots` for the first resident's cuts.
 Refit after changing the wearer or layers so the sleeves and enclosed pieces
 still clear each other. Keep each fitting and its model notices together.
 
+The same cote comes in four cloths. `cote` is blue, `russet-cote` brown,
+`grey-cote` undyed and `madder-cote` a dull red. Only the colour differs. The
+statute [M18](../../docs/history/sources.md) names russet and undyed blanket as
+the cloth of ploughmen and shepherds in 1363. Which man wears which is ours.
+
+On some builds the upper arm lies so close to the ribs that the hung cloth
+catches in itself there. After twenty vain rounds the two layers may be
+pressed closer together where they cross, by up to six tenths of their usual
+room. A cote that comes free before that is not touched by it.
+
 ### Evidence and interpretation
 
 - The [Luttrell Psalter, Add MS 42130, fol. 74v](https://commons.wikimedia.org/wiki/File%3ATwo_men_threshing_sheaf_-_Luttrell_Psalter_%28c.1325-1335%29%2C_f.74v_-_BL_Add_MS_42130.jpg)

@@ -12,10 +12,13 @@ class Cote(unittest.TestCase):
     def test_layers_change_the_fit_and_conflicting_slots_are_rejected(self):
         self.assertGreater(dress.spread(["cote", "girdle"]), dress.spread(["shirt"]))
         self.assertEqual(dress.spread(["cote"]), dress.spread(["shirt", "cote"]))
+        self.assertEqual(dress.spread(["cote", "girdle"]), dress.spread(["russet-cote", "girdle"]))
+        self.assertEqual({dress.woollen([name]) for name in dress.CHOICES}, {None, *cote.CLOTHS})
         for choices in [
             ["girdle"],
             ["grey-hose", "hose-left"],
             ["boots", "waxed-boots"],
+            ["cote", "russet-cote"],
         ]:
             with self.subTest(choices=choices), self.assertRaises(ValueError):
                 dress.spread(choices)

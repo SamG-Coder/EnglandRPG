@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 from . import cut as pattern
 
 BLOCK = 120_000  # sides of the mesh that are compared at once
+PATIENCE = 20  # rounds before the cloth is also pressed thin
 
 
 def length(v):
@@ -116,7 +117,9 @@ class Tangle:
             self.weld(x)
 
     def free(self, x, settle=None, rounds=120):
-        """Return whether the cloth lies clear of itself."""
+        """Return whether the cloth lies clear of itself.
+
+        Where it stays crossed, settle is told how much each node is part of it."""
         near = None
         for turn in range(rounds):
             nodes = self.find(x.astype(float), near)
@@ -129,5 +132,5 @@ class Tangle:
             near = share > 0
             self.smooth(x, share)
             if settle:
-                settle()
+                settle(share if turn >= PATIENCE else None)
         return False

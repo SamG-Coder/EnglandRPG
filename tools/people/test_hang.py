@@ -328,6 +328,38 @@ class Finish(unittest.TestCase):
         moved = np.linalg.norm(x - curl, axis=1) > 0.5
         self.assertTrue(np.isin(np.flatnonzero(moved), front[34:58, 52:80]).all())
 
+        # Something may push it back into the knot. After a while that hears
+        # which nodes have to give way, and only then.
+        x, told = curl.astype(np.float32), []
+
+        def settle(pressed):
+            told.append(pressed)
+            if pressed is None:
+                x[nodes] = curl[nodes]
+
+        self.assertTrue(knot.free(x, settle))
+        self.assertTrue(all(k is None for k in told[: tangle.PATIENCE]))
+        pressed = told[tangle.PATIENCE]
+        self.assertTrue((pressed[crossed] == 1.0).all())
+        self.assertEqual(pressed[front[80:]].max(), 0.0)
+
+    def test_cloth_gives_way_only_where_it_is_pressed(self):
+        layout = Layout(24, 12, 12, 24)
+        man, count = mannequin(), layout.count()
+        below = np.zeros(count, bool)
+        skin = hang.Skin(man.points, man.normals, 7.5, 0.0, man.weight > 0.5, below)
+        chest = np.flatnonzero((man.weight == 0.0) & (np.abs(man.points[:, 0]) < 60.0))[:count]
+        start = np.zeros((count, 3), np.float32)
+        start[: len(chest)] = man.points[chest] + man.normals[chest]
+        cloth = unittest.mock.Mock(x=start.copy(), old=start)
+        skin.search(cloth)
+        for pressed, least in ((None, 7.5), (np.zeros(count), 7.5), (np.ones(count), 3.0)):
+            cloth.x[:] = start
+            skin.project(cloth, pressed)
+            k = np.flatnonzero(skin.node < len(chest))
+            height = np.einsum("ij,ij->i", cloth.x[skin.node[k]] - skin.at[k], skin.out[k])
+            np.testing.assert_allclose(height, least, atol=0.02)
+
     def test_layers_are_pressed_together_in_a_fold_too_sharp_for_them(self):
         grids = {name: self.clear[self.layout.grid(name)] for name in cut.NAMES}
         front = grids["front"]

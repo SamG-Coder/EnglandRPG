@@ -86,7 +86,7 @@ def linen(target, seed=1368):
     write(target, height, level(colour, MEAN_LINEN, SIDE, SIDE / 18.0), rough, 2.0 * tile.texel)
 
 
-def wool(target, seed=853, *, coarse=False):
+def wool(target, seed=853, *, coarse=False, dye=BLUE):
     """Carded wool. A fulled 2/1 twill for the cote, a barer 2/2 for the hose.
 
     Bedern textile 14588 (Archaeology of York 17/15) has 15 x 10 yarns to
@@ -131,8 +131,7 @@ def wool(target, seed=853, *, coarse=False):
     clump = tile.noise(0.9) + 0.9 * tile.noise(2.2) + 0.6 * tile.noise(5.0)
     shade *= 1.0 + (0.075 if coarse else 0.045) * tuft + (0.060 if coarse else 0.045) * clump
     height += 0.012 * tuft + (0.022 if coarse else 0.012) * clump
-    dye = BLUE if coarse else FLEECE
-    colour = shade[..., None] * reflect(dye, view[..., None] ** 1.3)
+    colour = shade[..., None] * reflect(dye if coarse else FLEECE, view[..., None] ** 1.3)
     colour += pale[..., None] * np.array([0.62, 0.50, 0.38])
     # The loose nap over the cloth follows its roughness, see fabric.glsl.
     rough = 0.95 if coarse else 0.90

@@ -23,6 +23,7 @@ from .tangle import Tangle, length
 FLOAT = np.float32
 AXIS = 20.0  # depth of the upright line through the trunk
 SECTORS = 200
+PRESSED = 0.6  # share of its room that cloth can lose between arm and ribs
 HANDS = np.array([-420.0, 470.0], FLOAT)  # first cell of the space around them
 
 
@@ -582,10 +583,14 @@ class Skin:
             out -= side * np.clip(side * out - reach[tuple(i.T)], 0.0, 2.0)
         x[self.skirt, 0] = out
 
-    def project(self, drape):
+    def project(self, drape, pressed=None):
+        """Keep the cloth off the skin. Deep in an armpit it is pressed thin."""
         x, i = drape.x, self.node
         self.beside(x)
-        depth = self.gap - np.einsum("ij,ij->i", x[i] - self.at, self.out)
+        gap = self.gap
+        if pressed is not None:
+            gap = (gap * (1.0 - PRESSED * pressed[i])).astype(FLOAT)
+        depth = gap - np.einsum("ij,ij->i", x[i] - self.at, self.out)
         hit = np.flatnonzero((depth > 0) & (depth < 45.0))
         i, depth, n = i[hit], depth[hit], self.out[hit]
         p = x[i] + n * depth[:, None]
@@ -1092,9 +1097,9 @@ def hang(cut, man, wear, pit, folds):
     below = skirt(whole, depth, -cut.flare)
     skin = Skin(man.points, man.normals, wear.gap, 0.35, limb, below)
 
-    def settle():
+    def settle(pressed=None):
         skin.search(drape)
-        skin.project(drape)
+        skin.project(drape, pressed)
 
     tangle.free(drape.x, settle)
     drape.contacts = [Layers(start, thick, 2.4 * thick), Slit(whole, fine, wear.slit), skin]

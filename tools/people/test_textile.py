@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from exterior import LOCAL_MAP
-from wardrobe import finish, leather, textile
+from wardrobe import cote, finish, leather, textile
 
 
 class Textiles(unittest.TestCase):
@@ -16,9 +16,10 @@ class Textiles(unittest.TestCase):
                 (textile.linen, textile.MEAN_LINEN, {}),
                 (textile.wool, textile.MEAN_HOSE, {}),
                 (textile.wool, textile.MEAN_COTE, {"coarse": True}),
+                (textile.wool, textile.MEAN_COTE, {"coarse": True, "dye": cote.CLOTHS["madder"]}),
                 (leather.swatch, leather.MEAN, {}),
             ]:
-                with self.subTest(fabric=make.__name__, **options):
+                with self.subTest(fabric=make.__name__, options=sorted(options)):
                     path = Path(folder) / f"{make.__name__}-{len(options)}.maps"
                     make(path, **options)
                     width, height = np.fromfile(path, "<u4", count=2)
