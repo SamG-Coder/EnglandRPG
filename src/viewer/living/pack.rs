@@ -39,6 +39,8 @@ const RADIUS: f32 = 0.12;
 const SLOPE: f32 = 2.2;
 /// Radians from the lower to the upper edge of the picture, at the most.
 const TALL: f32 = 0.93;
+/// So high above his hair burns the torch in his hand.
+const FLAME: f32 = 0.3;
 
 pub(super) struct Item<'a> {
     pub at: At,
@@ -293,6 +295,8 @@ struct Mirror {
     /// middle to its right edge.
     aspect: f32,
     across: f32,
+    /// Metres above him that belong into the picture as well.
+    over: f32,
 }
 
 fn way(i: usize) -> f32 {
@@ -355,8 +359,11 @@ impl Mirror {
         let (mut aside, mut wide, mut rise) = (0_f32, 0., 0.);
         for _ in 0..3 {
             let depth = far * aside.cos() - BEFORE;
-            let [low, high] = [him.low, him.high].map(|z| ((z - eye.z) / depth).atan());
-            // Without room for all of him his feet are left out.
+            let [low, high, over] =
+                [him.low, him.high, him.high + self.over].map(|z| ((z - eye.z) / depth).atan());
+            // Without room for all of him his feet are left out, and what is
+            // above him before that.
+            let high = over.min(low + TALL).max(high);
             let half = 0.5 * (high - low).min(TALL);
             wide = half.tan() * self.aspect;
             rise = high - half;
@@ -437,6 +444,8 @@ impl System for Pack {
                 let others: Vec<_> = others.map(|(_, man)| Figure::of(man).at).collect();
                 mirror.look_round(&him, &others, now.floor);
             }
+            let torch = mirror.of == 0 && now.parish.man.torch.is_some();
+            mirror.over = if torch { FLAME } else { 0. };
             now.lens = mirror.lens(&him).unwrap_or(now.lens);
             // He is looked at for as long as the page is open, and it may
             // open in the middle of a blink. Only a new time moves his face.
@@ -994,35 +1003,43 @@ mod tests {
             let page = (g.origin[0] + g.size[0]) as f32 / w as f32;
             for free in [9., 3., 2.3] {
                 for angle in [0., 1., 3., 5.] {
-                    let mirror = Mirror {
+                    let mut mirror = Mirror {
                         of: 0,
                         angle,
                         room: Some([free; WAYS]),
                         aspect: w as f32 / h as f32,
                         across: page,
+                        over: 0.,
                     };
-                    let lens = mirror.lens(&him).unwrap();
-                    let [eye, ahead, right, up] = lens.vectors(w, h);
-                    // Metres above the ground, to his side, and to the lens.
-                    let seen = |z: f32, aside: f32, near: f32| {
-                        let out = Vec2::from_angle(him.front + angle);
-                        let at = him.at + out * near + out.perp() * aside;
-                        let to = at.extend(0.4 + z).extend(1.) - eye;
-                        let on = |axis: glam::Vec4| {
-                            to.dot(axis) / (to.dot(ahead) * axis.length_squared())
+                    let without = mirror.lens(&him).unwrap();
+                    mirror.over = FLAME;
+                    let with = mirror.lens(&him).unwrap();
+                    for (lens, torch) in [(without, false), (with, true)] {
+                        let [eye, ahead, right, up] = lens.vectors(w, h);
+                        // Metres above the ground, to his side, and to the lens.
+                        let seen = |z: f32, aside: f32, near: f32| {
+                            let out = Vec2::from_angle(him.front + angle);
+                            let at = him.at + out * near + out.perp() * aside;
+                            let to = at.extend(0.4 + z).extend(1.) - eye;
+                            let on = |axis: glam::Vec4| {
+                                to.dot(axis) / (to.dot(ahead) * axis.length_squared())
+                            };
+                            (0.5 + 0.5 * on(right), 0.5 - 0.5 * on(up))
                         };
-                        (0.5 + 0.5 * on(right), 0.5 - 0.5 * on(up))
-                    };
-                    // A helmet, elbows and toes.
-                    for (z, width, near) in [(1.79, 0.1, 0.1), (1.1, 0.35, 0.), (0., 0.2, 0.22)] {
-                        for aside in [-width, width] {
-                            let (x, y) = seen(z, aside, near);
-                            assert!((page..1.).contains(&x), "{x} beside a page to {page}");
-                            assert!((0. ..1.).contains(&y), "{y} for {z} at {free} m");
+                        // A helmet, elbows and toes.
+                        for (z, width, near) in [(1.79, 0.1, 0.1), (1.1, 0.35, 0.), (0., 0.2, 0.22)]
+                        {
+                            for aside in [-width, width] {
+                                let (x, y) = seen(z, aside, near);
+                                assert!((page..1.).contains(&x), "{x} beside a page to {page}");
+                                assert!((0. ..1.).contains(&y), "{y} for {z} at {free} m");
+                            }
                         }
+                        let (x, _) = seen(1., 0., 0.);
+                        assert!((x - 0.5 * (1. + page)).abs() < 0.02, "{x}");
+                        let (_, y) = seen(1.98, 0.3, 0.35);
+                        assert!((0. ..1.).contains(&y) == (torch && free > 2.5), "{y}");
                     }
-                    let (x, _) = seen(1., 0., 0.);
-                    assert!((x - 0.5 * (1. + page)).abs() < 0.02, "{x}");
                 }
             }
         }
