@@ -95,10 +95,10 @@ fn droplet(scene: &mut Scene, slot: usize) {
             let (y, x) = (TAU * j as f32 / M as f32).sin_cos();
             let n = Vec3::new(x * sin, y * sin, cos);
             scene.vertices.push(Vertex {
-                position: (0.001 * n).extend(0.23),
-                normal: n.extend(0.045),
+                position: (0.001 * n).extend(0.13),
+                normal: n.extend(0.03),
                 // A few millimetres of blood let almost only red through.
-                color: Vec4::new(0.118, 0.0036, 0.004, 0.),
+                color: Vec4::new(0.066, 0.0026, 0.003, 0.),
                 uv: Vec4::new(0., 0., -1., 0.),
             });
             if i > 0 {

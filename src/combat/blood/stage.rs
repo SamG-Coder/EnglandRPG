@@ -511,17 +511,23 @@ impl Stage {
                     // and now and then a little one after it.
                     let size = (46. * (9.8 / force.max(9.8)).powf(1.5)).max(3.);
                     let speed = velocity.length();
-                    let mut rest = volume;
-                    for n in 0..5 {
+                    let mut parts = [0.; 5];
+                    let (mut rest, mut count) = (volume, 0);
+                    while rest > 0. && count < parts.len() {
                         let part = size * (0.8 + 0.4 * self.random());
-                        let part = if n == 4 { rest } else { part.min(rest) };
+                        parts[count] = if count == 4 { rest } else { part.min(rest) };
+                        rest -= parts[count];
+                        count += 1;
+                    }
+                    for (n, &part) in parts[..count].iter().enumerate() {
                         let stray = Vec3::new(self.random(), self.random(), self.random()) - 0.5;
-                        let stray = stray * (0.02 + 0.09 * speed);
-                        self.emit(at, velocity + stray, part, around.below);
-                        rest -= part;
-                        if rest <= 0. {
-                            break;
-                        }
+                        let away = velocity + stray * (0.02 + 0.09 * speed);
+                        // They part one after another, so the last one starts
+                        // here and those before it are on their way.
+                        let ahead = (count - 1 - n) as f32 * 0.045 / (1. + 2. * speed);
+                        let fallen = Vec3::NEG_Z * 9.80665 * ahead;
+                        let at = at + (away + 0.5 * fallen) * ahead;
+                        self.emit(at, away + fallen, part, around.below);
                     }
                 }
                 Left::Soaked {
