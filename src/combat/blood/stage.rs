@@ -248,12 +248,12 @@ impl Stage {
         let point = place.point(mouth);
         let normal = place.rotation * -cut.inward;
         let spurts = if self.wounds[i].spurts() { 1.6 } else { 1. };
-        let count = ((3. + 11. * blow.energy) * spurts) as usize;
+        let count = ((4. + 14. * blow.energy) * spurts) as usize;
         for _ in self.wounds[i].thrown..count {
             let s = (self.random() - 0.5) * cut.length;
-            // Many are fine and a few leave a stain as wide as a fingernail.
+            // Many are fine, and a few leave a stain as wide as a thumbnail.
             let r = self.random();
-            let volume = 0.4 + 17. * r * r * r;
+            let volume = 0.5 + 38. * r * r * r;
             let aside =
                 spine * (self.random() - 0.5) + spine.cross(forward) * (self.random() - 0.5);
             let velocity = forward * (0.5 + 1.7 * self.random())
