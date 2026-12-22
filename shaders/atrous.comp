@@ -135,7 +135,7 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
         uint j=indexOf(uvec2(at));
         uint id=hitInfo[j].z;
         if(id==0u || (id&(GLASS|LEAF|LAMP|RIGID))!=0u ||
-           records[j].direct.w<5. || unpackHalf2x16(hitInfo[j].w).y>.25)continue;
+           unpackHalf2x16(hitInfo[j].w).y>.25)continue;
         vec4 q=guide[j];
         if(abs(q.w-surface.w)>radius) continue;
         // Keep the normalized tree return in its own material group.
@@ -145,7 +145,8 @@ vec3 supportIndirect(uvec2 pixel,uint i,vec4 surface,vec3 own,float history,floa
         float d=dot(delta,delta);
         if(abs(h)>height || d>radius*radius)continue;
         float agree=dot(surface.xyz,q.xyz);
-        if(agree<-.12)continue;
+        // Few taps get this far. Only now look into the wide record.
+        if(agree<-.12 || records[j].direct.w<5.)continue;
         float a=(.25+.75*max(0.,agree))*(1.-d/(radius*radius))*exp(-abs(h)/height);
         weight+=a;
         sum+=a*ping[j].diffuse.rgb;
