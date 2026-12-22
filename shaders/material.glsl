@@ -261,7 +261,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     }
     float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
     if(contactMarks!=0u && !isInterface(a) && tint.w<.5) {
-        if(materialLayer(objects[h.objectID].flags)==FLESH_LAYER)fleshDetail(h,a,b,c,ng,n,rho,roughness);
+        if(materialLayer(objects[h.objectID].flags)==FLESH_LAYER)fleshDetail(h,a,b,c,ng,n,rho,roughness,spec);
         else applyMarks(h,a,b,c,rho,roughness,spec,metal);
     }
 #ifdef OUTDOOR_RAIN

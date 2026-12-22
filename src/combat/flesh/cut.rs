@@ -792,7 +792,7 @@ impl Cut {
             colour: look.colour.extend(0.),
             uv: look.uv(q),
             rough: look.rough,
-            spec: look.spec,
+            spec: look.spec(),
             tie: bytemuck::Zeroable::zeroed(),
             piece: 0,
             hold: Hold::Soft,
@@ -905,7 +905,7 @@ impl Cut {
                 let mm = (rest - self.origin) / MM;
                 let mut look = look::bone(&block.sample(rest), mm);
                 let notch = look::step(0.5, 0., cut(*q).abs());
-                look::wet(&mut look, look::smear(mm / 4.5, 83) + 0.8 * notch);
+                look::smear(&mut look, mm / 4.5, 83, 0.8 * notch);
                 patch.nodes.push(Node {
                     rest,
                     shift: Vec3::ZERO,
@@ -913,7 +913,7 @@ impl Cut {
                     colour: look.colour.extend(0.),
                     uv: look.uv(mm),
                     rough: look.rough,
-                    spec: look.spec,
+                    spec: look.spec(),
                     tie: bytemuck::Zeroable::zeroed(),
                     piece: 0,
                     hold,

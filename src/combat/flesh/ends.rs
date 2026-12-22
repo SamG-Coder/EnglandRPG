@@ -230,7 +230,7 @@ impl End {
             let mut look = look::bone(&block.sample(rest), *q);
             // Wiped clean by the skin it went through, wet where it rests.
             let base = look::step(mouth + 8., mouth + 1., q.z);
-            look::wet(&mut look, look::smear(*q / 4.2, 161) + 1.4 * base);
+            look::smear(&mut look, *q / 4.2, 161, 1.4 * base);
             bone.nodes.push(Node {
                 rest,
                 shift: Vec3::ZERO,
@@ -238,7 +238,7 @@ impl End {
                 colour: look.colour.extend(0.),
                 uv: look.uv(*q),
                 rough: look.rough,
-                spec: look.spec,
+                spec: look.spec(),
                 tie: bytemuck::Zeroable::zeroed(),
                 piece: 0,
                 hold: Hold::Near,

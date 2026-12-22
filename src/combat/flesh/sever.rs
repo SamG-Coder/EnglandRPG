@@ -325,14 +325,14 @@ impl Sever {
             // Blood stands in the groove around each muscle.
             let groove = look::step(1.5, 0.3, tissue.flesh) * look::step(-0.5, 0., tissue.flesh);
             let pool = groove * look::step(1.4, 3., back / MM);
-            look::wet(&mut look, look::smear(mm / 6.5, 121) + 1.6 * pool);
+            look::smear(&mut look, mm / 6.5, 121, 1.6 * pool);
             Node {
                 rest,
                 shift: skin.lerp(-out * back, inside),
                 colour: look.colour.extend(0.),
                 uv: look.uv(thread),
                 rough: look.rough,
-                spec: look.spec,
+                spec: look.spec(),
                 ..blank
             }
         };
@@ -425,7 +425,7 @@ impl Sever {
             let mm = (rest - self.origin) / MM;
             let mut look = look::bone(&block.sample(rest), mm);
             let base = look::step(-1.5, -4.5, q.z + 1.5 * (look::noise(mm / 1.9, 143) - 0.5));
-            look::wet(&mut look, look::smear(mm / 5., 141) + 1.2 * base);
+            look::smear(&mut look, mm / 5., 141, 1.2 * base);
             patch.nodes.push(Node {
                 rest,
                 shift: Vec3::ZERO,
@@ -433,7 +433,7 @@ impl Sever {
                 colour: look.colour.extend(0.),
                 uv: look.uv(mm),
                 rough: look.rough,
-                spec: look.spec,
+                spec: look.spec(),
                 tie: bytemuck::Zeroable::zeroed(),
                 piece: 0,
                 hold: Hold::Soft,

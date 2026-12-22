@@ -7,7 +7,8 @@ use glam::{IVec3, Vec3, Vec4};
 pub(super) struct Look {
     pub colour: Vec3,
     pub rough: f32,
-    pub spec: f32,
+    /// Smooth noise that decides where blood lies in smears.
+    pub blood: f32,
     /// How far this spot stands out into the opening.
     pub relief: f32,
     /// What the shader adds below the size of a face: threads of muscle at 1,
@@ -21,6 +22,22 @@ impl Look {
     pub fn uv(&self, q: Vec3) -> Vec4 {
         Vec4::new(q.x, q.y, -1. - 0.5 * self.kind, -400. - q.z)
     }
+
+    /// The vertex has a slot for reflectance, which is the same on all opened
+    /// tissue. It carries the smears instead, and the shader draws their edges.
+    pub fn spec(&self) -> f32 {
+        0.04 + 0.1 * self.blood
+    }
+}
+
+/// A turn that keeps the lattice of the noise off the axes of the body, or it
+/// would show in rows on a flat cut.
+fn aslant(p: Vec3) -> Vec3 {
+    Vec3::new(
+        p.dot(Vec3::new(0.80, -0.36, 0.48)),
+        p.dot(Vec3::new(0.60, 0.48, -0.64)),
+        p.dot(Vec3::new(0., 0.80, 0.60)),
+    )
 }
 
 pub(super) fn mix(a: f32, b: f32, t: f32) -> f32 {
@@ -71,6 +88,7 @@ pub(super) fn cloudy(p: Vec3, salt: u32) -> f32 {
 /// Distance to the nearest cell centre, the margin to the next one, and a
 /// random number for the cell.
 pub(super) fn cells(p: Vec3, salt: u32) -> [f32; 3] {
+    let p = aslant(p);
     let base = p.floor().as_ivec3();
     let mut best = [f32::MAX; 2];
     let mut owner = base;
@@ -227,7 +245,7 @@ pub(super) fn soft(t: &Tissue, p: Vec3, q: Vec3, facing: f32) -> Look {
     Look {
         colour,
         rough,
-        spec: 0.040,
+        blood: 0.,
         relief,
         kind: kind * (1. - skin),
     }
@@ -252,30 +270,20 @@ pub(super) fn bone(t: &Tissue, p: Vec3) -> Look {
     Look {
         colour,
         rough: 0.38,
-        spec: 0.040,
+        blood: 0.,
         relief: 0.,
         kind: -spongy,
     }
 }
 
-/// Blood that stays on a cut face, in tenths of a millimetre: a thin wash, and
-/// smears that end in a clear edge.
-pub(super) fn smear(p: Vec3, salt: u32) -> f32 {
+/// Blood that stays on a cut face: a thin wash with `more` where it gathers,
+/// and smears. Those end in a clear edge, so the shader draws them.
+pub(super) fn smear(look: &mut Look, p: Vec3, salt: u32, more: f32) {
     // Bend the noise, or its lattice would show along those edges.
     let bend = [4, 5, 6].map(|k| cloudy(p * 1.7 + k as f32 * 5.3, salt + k) - 0.5);
-    let n = cloudy(
-        Vec3::new(p.dot(TILT[0]), p.dot(TILT[1]), p.dot(TILT[2])) + 1.5 * Vec3::from(bend),
-        salt,
-    );
-    0.10 + 0.22 * step(0.30, 0.55, n) + 1.5 * step(0.585, 0.635, n) + 0.8 * step(0.62, 0.80, n)
+    look.blood = cloudy(aslant(p) + 1.5 * Vec3::from(bend), salt);
+    wet(look, 0.10 + 0.22 * step(0.30, 0.55, look.blood) + more);
 }
-
-/// A turn that keeps the noise off the axes of the body.
-const TILT: [Vec3; 3] = [
-    Vec3::new(0.80, -0.36, 0.48),
-    Vec3::new(0.60, 0.48, -0.64),
-    Vec3::new(0., 0.80, 0.60),
-];
 
 /// Cover a surface with a film of blood `depth` tenths of a millimetre thick.
 pub(super) fn wet(look: &mut Look, depth: f32) {
@@ -284,5 +292,4 @@ pub(super) fn wet(look: &mut Look, depth: f32) {
     look.colour = look.colour * through + film * (1. - through);
     let cover = 1. - (-2.2 * depth.max(0.)).exp();
     look.rough = mix(look.rough, 0.17, cover);
-    look.spec = mix(look.spec, 0.046, cover);
 }
