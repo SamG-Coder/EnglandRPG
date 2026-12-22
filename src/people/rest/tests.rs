@@ -261,7 +261,7 @@ fn surface(scene: &crate::scene::Scene, name: &str, at: Vec2) -> Option<f32> {
         let all = u.perp_dot(v);
         let [s, t] = [w.perp_dot(v) / all, u.perp_dot(w) / all];
         (all != 0. && s >= 0. && t >= 0. && s + t <= 1.)
-            .then(|| a.z + s * (b.z - a.z) + t * (c.z - a.z))
+            .then_some(a.z + s * (b.z - a.z) + t * (c.z - a.z))
     });
     above.max_by(f32::total_cmp)
 }
@@ -280,10 +280,16 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         assert!(surface(&scene, &seat.part, (places[0] + 0.7 * front).truncate()).is_some());
         assert!(surface(&scene, &seat.part, (places[0] + 1.4 * front).truncate()).is_none());
         for at in places {
-            let top = surface(&scene, &seat.part, at.truncate());
+            // A cover has folds. He rests on them and not between them.
+            let around = (0..81).map(|n| Vec2::new((n % 9) as f32 - 4., (n / 9) as f32 - 4.));
+            let tops: Vec<_> = around
+                .filter_map(|d| surface(&scene, &seat.part, at.truncate() + 0.025 * d))
+                .collect();
+            let mean = tops.iter().sum::<f32>() / tops.len() as f32;
+            let most = tops.iter().fold(0f32, |a, &b| a.max(b));
             assert!(
-                top.is_some_and(|top| (top - at.z).abs() < 0.02),
-                "{} {at} {top:?}",
+                (mean - 0.005..most + 0.005).contains(&at.z),
+                "{} {at} {mean} {most}",
                 seat.id
             );
         }
