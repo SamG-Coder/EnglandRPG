@@ -47,17 +47,30 @@ impl Patch {
             sole.toe[0],
             sole.toe[1],
         ];
+        let load = |p: Vec3| {
+            let gap = p.z - floor.ground_height(p.truncate());
+            ((0.014 - gap) / 0.011).clamp(0., 1.)
+        };
         let mut weight = 0.;
         let mut centre = Vec2::ZERO;
         let mut pads = 0;
         for p in points {
-            let q = p.truncate();
-            let gap = p.z - floor.ground_height(q);
-            let load = ((0.014 - gap) / 0.011).clamp(0., 1.);
+            let load = load(p);
             if load > 0. {
                 pads += 1;
             }
-            centre += q * load;
+            centre += p.truncate() * load;
+            weight += load;
+        }
+        // On a stone or in a rut the boot may rest on its toecap or on the
+        // sides of its ball alone.
+        let heel = 0.5 * (sole.heel[0] + sole.heel[1]);
+        let across = 0.72 * (sole.heel[1] - sole.heel[0]);
+        let middle = sole.ball.lerp(heel, 0.13);
+        let cap = sole.ball.lerp(0.5 * (sole.toe[0] + sole.toe[1]), 1.42);
+        for p in [cap, middle - across, middle + across] {
+            let load = load(p).min((1. - weight).max(0.));
+            centre += p.truncate() * load;
             weight += load;
         }
         if weight < 0.04 || strength <= 0. {
@@ -165,8 +178,6 @@ impl Balance {
 
     fn step(&mut self, com: Vec3, feet: [Patch; 2], goal: Vec2, friction: f32, dt: f32) {
         let g = &mut self.gauge;
-        // He pushes off no harder than dry ground would let him. Boots slide
-        // where the ground gives him less.
         let target = ((goal - self.velocity) * 17.).clamp_length_max(PUSH);
         let capacity = feet.map(|f| f.capacity * G);
         let max_load = capacity[0] + capacity[1];
@@ -215,7 +226,11 @@ impl Balance {
             - extrapolated.distance(a.centre.lerp(b.centre, closest));
         g.margin_m = if max_load > 0. { margin } else { -height };
         let slope = normal.truncate() * (load / normal.z.max(0.2));
-        let demand = target - slope;
+        // He pushes off and brakes no harder than dry ground would let him,
+        // uphill and down and with what weight is on his boots. They slide
+        // where the ground gives him less.
+        let most = PUSH * (load / G).min(1.);
+        let demand = (target - slope).clamp_length_max(most);
         let available = friction * load;
         let drive = demand.clamp_length_max(available);
         g.traction_n = drive.length() * MASS;

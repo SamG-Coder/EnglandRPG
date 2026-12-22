@@ -77,7 +77,7 @@ impl Drop {
         // Solids are kept in blocks. A painted line or a flagstone reaches up
         // to one block above what can be seen of it, so none counts there.
         if start > BLOCK {
-            let d = floor.camera_distance(self.position, next, 0.001);
+            let d = floor.solid_distance(self.position, next, 0.001);
             let dir = delta.normalize_or_zero();
             let point = self.position + dir * d;
             if d + 0.0001 < delta.length() && above(point) > BLOCK {

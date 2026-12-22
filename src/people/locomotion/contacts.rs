@@ -22,8 +22,8 @@ impl Patch {
         let b = sample(0.04, 0.04);
         let c = sample(-0.04, -0.16);
         let d = sample(0.04, -0.16);
-        let dx = ((b + d - a - c) / 0.16).clamp(-0.28, 0.28);
-        let dy = ((a + b - c - d) / 0.40).clamp(-0.35, 0.35);
+        let dx = ((b + d - a - c) / 0.16).clamp(-0.55, 0.55);
+        let dy = ((a + b - c - d) / 0.40).clamp(-0.60, 0.60);
         let normal = Vec3::new(-dx, -dy, 1.).normalize();
         let rotation = Quat::from_rotation_z(yaw) * Quat::from_rotation_arc(Vec3::Z, normal);
         let crown = rotation * Vec3::new(0., -0.145, 0.);

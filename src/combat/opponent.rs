@@ -65,7 +65,7 @@ impl Opponent {
                 let dir = Vec2::from_angle(angle).rotate(axis);
                 let dest = floor.step(eye, (dir * 2.02).extend(0.));
                 (dest.truncate().distance(eye.truncate()) > 1.48
-                    && floor.camera_distance(eye, dest, 0.12) + 0.01 >= dest.distance(eye))
+                    && floor.solid_distance(eye, dest, 0.12) + 0.01 >= dest.distance(eye))
                 .then_some(dest)
             })
             .context("a duel needs a clear stretch of ground")?;

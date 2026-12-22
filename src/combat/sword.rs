@@ -402,7 +402,7 @@ impl Sword {
             return;
         }
         body.integrate(h);
-        let support = support::contact(body, floor, old, h);
+        let support = support::contact(body, floor, old, !self.gauge.released, h);
         if !self.gauge.released
             && let Some(ref_pose) = reference
         {

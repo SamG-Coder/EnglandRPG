@@ -55,6 +55,8 @@ pub(super) struct Stroke {
     /// He only carries the sword, and how far it has sunk since.
     peace: bool,
     sunk: f32,
+    /// How far he bends his elbow to keep the point off rising ground.
+    climb: f32,
     /// What he means to hit, in the frame of a guard.
     aim: Option<Vec3>,
     action: Option<Cut>,
@@ -588,7 +590,7 @@ const CARRY: Guard = Guard {
     drive: 0.,
     hips: Vec3::ZERO,
     ease: 1.,
-    joints: Some([-0.22, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13]),
+    joints: Some([-0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13]),
     cut: false,
 };
 /// How fast it sinks to that and comes up again, each second.
@@ -748,6 +750,14 @@ impl Stroke {
         } else {
             self.sunk + (goal - self.sunk).clamp(-step, step)
         };
+    }
+
+    /// The ground under the point is so much higher than under his feet. He
+    /// bends his elbow to carry it clear, and at `dt` zero has done so.
+    pub fn climb(&mut self, rise: f32, dt: f32) {
+        let goal = (1.3 * rise - 0.04).clamp(0., 0.6);
+        let step = if dt == 0. { 1. } else { 2.4 * dt };
+        self.climb += (goal - self.climb).clamp(-step, step);
     }
 
     fn rest(&self) -> Guard {
@@ -923,10 +933,14 @@ impl Stroke {
         let hands = if self.guard {
             ward
         } else if self.peace {
-            Guard {
+            let mut carry = Guard {
                 joints: CARRY.joints,
                 ..rest
+            };
+            if let Some(arm) = &mut carry.joints {
+                arm[3] += self.climb;
             }
+            carry
         } else {
             rest
         };

@@ -34,7 +34,7 @@ fn resolve(body: &mut Body, arm: Vec3, normal: Vec3, overlap: f32, dt: f32) {
     }
 }
 
-pub(super) fn contact(body: &mut Body, floor: &Footing, old: Vec3, dt: f32) -> bool {
+pub(super) fn contact(body: &mut Body, floor: &Footing, old: Vec3, held: bool, dt: f32) -> bool {
     let here = body.position.truncate();
     let mut ground = false;
     if body.position.z - floor.ground_height(here) < 0.94 {
@@ -56,9 +56,11 @@ pub(super) fn contact(body: &mut Body, floor: &Footing, old: Vec3, dt: f32) -> b
         // Split off the positional correction. It must not become bounce.
         body.position.z += overlap * 0.82;
     }
+    // Posts and walls do not stop his hand. The sword must not stay behind
+    // on them while he holds it.
     let delta = body.grip() - old;
-    if delta.length_squared() > 1.0e-6 && !ground {
-        let distance = floor.camera_distance(old, body.grip(), 0.012);
+    if delta.length_squared() > 1.0e-6 && !ground && !held {
+        let distance = floor.solid_distance(old, body.grip(), 0.012);
         let depth = delta.length() - distance;
         if depth > 0.0001 {
             let n = -delta.normalize();

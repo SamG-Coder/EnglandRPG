@@ -219,8 +219,51 @@ impl Footing {
     /// Furthest safe arm length in metres. Cast the entire segment, never
     /// just the endpoint, including a wide camera turn on a long frame.
     pub fn camera_distance(&self, origin: Vec3, requested: Vec3, radius: f32) -> f32 {
-        if !origin.is_finite() || !requested.is_finite() || !radius.is_finite() || radius < 0. {
+        let Some(mut arm) = self.among_solids(origin, requested, radius) else {
             return 0.;
+        };
+        self.floor
+            .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
+        arm.length
+    }
+
+    /// Metres that a hand, a blade or a drop gets before anything solid.
+    /// The camera takes a cell of sloping ground for a block as high as its
+    /// highest corner. This follows the ground itself.
+    pub(crate) fn solid_distance(&self, origin: Vec3, requested: Vec3, radius: f32) -> f32 {
+        let Some(arm) = self.among_solids(origin, requested, radius) else {
+            return 0.;
+        };
+        let sunk = |t: f32| {
+            let p = arm.at(t);
+            p.z - radius < self.ground_height(p.truncate())
+        };
+        let steps = (arm.length / 0.05).ceil().max(1.);
+        let mut free = 0.;
+        for i in 0..=steps as usize {
+            let mut t = arm.length * i as f32 / steps;
+            if sunk(t) {
+                // Halve the stretch in which it meets the ground.
+                for _ in 0..8 {
+                    let middle = 0.5 * (free + t);
+                    if sunk(middle) {
+                        t = middle;
+                    } else {
+                        free = middle;
+                    }
+                }
+                return free;
+            }
+            free = t;
+        }
+        arm.length
+    }
+
+    /// The way from one point to the other as far as walls, posts and gates
+    /// leave it open.
+    fn among_solids(&self, origin: Vec3, requested: Vec3, radius: f32) -> Option<Arm> {
+        if !origin.is_finite() || !requested.is_finite() || !radius.is_finite() || radius < 0. {
+            return None;
         }
         let mut arm = Arm::new(origin, requested, radius);
         if let Some(g) = &self.camera {
@@ -235,9 +278,7 @@ impl Footing {
             }
             g.solids.cast(&mut arm);
         }
-        self.floor
-            .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
-        arm.length
+        Some(arm)
     }
 }
 

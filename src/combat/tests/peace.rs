@@ -190,57 +190,104 @@ fn fitted_men_strike_harder_at_a_run() {
     assert!(walking > still - 0.3 && running > still + 1.);
 }
 
-/// Walk, run, stop and turn about by the keys as a player does at peace.
-/// Nobody falls, and the hips never drop far.
-fn roams(stage: fn() -> (Duel, Footing)) {
-    let (mut duel, floor) = stage();
+/// Walk, run, stop and turn about for ten seconds, by the keys as a player
+/// does at peace and within four metres of `home`. How far his hips sank, or
+/// how he came to grief.
+fn roam(duel: &mut Duel, floor: &Footing, home: Vec2, seed: u32) -> Result<f32, String> {
+    let ground = |p| floor.ground_height(p);
+    let mut seed = seed.wrapping_mul(2654435761).wrapping_add(97);
+    let mut chance = move || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (seed >> 8) as f32 / 16777216.
+    };
+    let mut eye = home.extend(ground(home) + EYE);
+    duel.reset(eye, Vec3::NEG_Y, floor).unwrap();
     duel.begin(false);
-    let mut worst = 0f32;
-    for seed in 0..24u32 {
-        let mut seed = seed.wrapping_mul(2654435761).wrapping_add(97);
-        let mut chance = move || {
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            (seed >> 8) as f32 / 16777216.
-        };
-        let mut eye = Vec3::Z * EYE;
-        duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
-        duel.rival.eye = Vec3::new(-7., -7., EYE);
-        let mut gait = Locomotion::new(Vec3::ZERO, 0.);
-        let (mut v, mut goal, mut left, mut stand) = (Vec2::ZERO, Vec2::ZERO, 0., 0.);
-        for i in 0..(10. / STEP) as usize {
-            let dt = if i == 0 { 0. } else { STEP };
-            gait.regard(None);
-            left -= dt;
-            if left <= 0. {
-                left = 0.10 + 0.9 * chance();
-                let speed = [0., 1.85, 1.85, 4.][(chance() * 4.) as usize % 4];
-                // Back towards the middle from the edge of the floor.
-                let home = (-eye.truncate()).to_angle();
-                let far = eye.truncate().length() > 4.;
-                let turn = std::f32::consts::TAU * (chance() - 0.5);
-                goal = Vec2::from_angle(if far { home } else { turn }) * speed;
-            }
-            v = v.move_towards(goal, 28. * dt);
-            eye = duel.constrain(&floor, eye, eye + (v * dt).extend(0.), dt);
-            let walk = duel.fighters[0].walk.clone();
-            let frame = gait.step(&walk, eye - Vec3::Z * EYE, dt, |_| 0.).frame;
-            duel.step(&floor, frame, eye, dt);
-            let man = &duel.fighters[0];
-            let hips = man.last.as_ref().unwrap().joint(0).point(Vec3::Z * 0.9).z;
-            if i == 0 {
-                stand = hips;
-            }
-            worst = worst.max(stand - hips);
-            assert!(
-                !man.response.down() && man.response.wounds == 0,
-                "he fell after {:.2} s: {:?}",
-                i as f32 * STEP,
-                man.support.gauge
-            );
+    let corner = home - 7.;
+    duel.rival.eye = corner.extend(ground(corner) + EYE);
+    let mut gait = Locomotion::new(eye - Vec3::Z * EYE, 0.);
+    let (mut v, mut goal, mut left) = (Vec2::ZERO, Vec2::ZERO, 0.);
+    let (mut stand, mut worst) = (0., 0f32);
+    for i in 0..(10. / STEP) as usize {
+        let dt = if i == 0 { 0. } else { STEP };
+        gait.regard(None);
+        left -= dt;
+        if left <= 0. {
+            left = 0.10 + 0.9 * chance();
+            let speed = [0., 1.85, 1.85, 4.][(chance() * 4.) as usize % 4];
+            // Back towards the middle from the edge.
+            let back = home - eye.truncate();
+            let turn = std::f32::consts::TAU * (chance() - 0.5);
+            let far = back.length() > 4.;
+            goal = Vec2::from_angle(if far { back.to_angle() } else { turn }) * speed;
+        }
+        v = v.move_towards(goal, 28. * dt);
+        eye = duel.constrain(floor, eye, eye + (v * dt).extend(0.), dt);
+        let walk = duel.fighters[0].walk.clone();
+        let feet = eye - Vec3::Z * EYE;
+        let frame = gait.step(&walk, feet, dt, ground).frame;
+        duel.step(floor, frame, eye, dt);
+        let man = &duel.fighters[0];
+        let hips = man.last.as_ref().unwrap().joint(0).point(Vec3::Z * 0.9).z;
+        let hips = hips - ground(eye.truncate());
+        if i == 0 {
+            stand = hips;
+        }
+        worst = worst.max(stand - hips);
+        if man.response.down() || man.response.wounds > 0 || !man.sword.held() {
+            let (at, stance, grip) = (i as f32 * STEP, man.support.gauge, man.sword.gauge);
+            return Err(format!("{home:.1} after {at:.2} s: {stance:?} {grip:?}"));
         }
     }
+    Ok(worst)
+}
+
+/// Nobody falls and nobody loses his sword, from level ground to a bank of 27
+/// degrees. The hips never drop far.
+fn roams(stage: fn() -> (Duel, Footing)) {
+    let (mut duel, mut floor) = stage();
+    let mut worst = 0f32;
+    for seed in 0..50u32 {
+        let grade = [0., 0.14, 0.28, 0.39, 0.5][seed as usize % 5];
+        floor = floor.rising(Vec2::from_angle(seed as f32 * 2.4) * grade);
+        worst = worst.max(roam(&mut duel, &floor, Vec2::ZERO, seed).unwrap());
+    }
     println!("his hips sank {worst:.2} m at most");
-    assert!(worst < 0.21, "his hips sank {worst:.2} m");
+    assert!(worst < 0.42, "his hips sank {worst:.2} m");
+}
+
+/// The same at places all over the real ground, with its stones, ruts,
+/// ledges, bushes and walls. He may trip once in a hundred times.
+#[test]
+#[ignore = "requires a prepared Village and local fitted characters"]
+fn fitted_men_roam_the_village_and_hardly_ever_trip() {
+    let name = env::var_os("ENGLANDRPG_SITE")
+        .map_or_else(|| PathBuf::from("out/holding/village.json"), PathBuf::from);
+    let scene = crate::scene::Scene::load(&name).expect("load the actual playable export");
+    let mut floor = Footing::new(&scene).unwrap();
+    floor.prepare_camera(&scene);
+    drop(scene);
+    let mut places = vec![];
+    for i in 0..60_000u32 {
+        // An even spread over a square that holds the whole ground.
+        let p = 800. * (Vec2::new(0.754_877_7, 0.569_840_3) * i as f32).fract() - 400.;
+        let clear =
+            |r: f32| (0..8).all(|k| floor.clear(p + Vec2::from_angle(k as f32 * 0.785) * r));
+        if [0., 1.5, 4., 7.].into_iter().all(clear) {
+            let rise = |d: Vec2| floor.ground_height(p + d) - floor.ground_height(p - d);
+            if Vec2::new(rise(Vec2::X * 2.), rise(Vec2::Y * 2.)).length() < 4. * 0.5 {
+                places.push(p);
+            }
+        }
+    }
+    let (mut duel, _) = fitted();
+    let some = places.iter().step_by(places.len() / 200);
+    let grief: Vec<_> = (0..)
+        .zip(some)
+        .filter_map(|(seed, &p)| roam(&mut duel, &floor, p, seed).err())
+        .collect();
+    println!("{} places, {} times he tripped", places.len(), grief.len());
+    assert!(grief.len() <= 2, "{}", grief.join("\n"));
 }
 
 #[test]

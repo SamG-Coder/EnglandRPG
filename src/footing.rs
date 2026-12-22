@@ -261,6 +261,17 @@ impl Footing {
         floor.clear(home).then_some(floor)
     }
 
+    /// The same level floor on a slope that rises by so much each metre.
+    #[cfg(test)]
+    pub(crate) fn rising(mut self, grade: Vec2) -> Self {
+        let Rect { lo, hi } = self.floor.bounds;
+        for (i, z) in self.floor.heights.iter_mut().enumerate() {
+            let corner = Vec2::new((i % 2) as f32, (i / 2) as f32);
+            *z = grade.dot(lo + (hi - lo) * corner);
+        }
+        self
+    }
+
     pub fn new(scene: &Scene) -> Option<Self> {
         if scene.site.is_none()
             && let Some(bounds) = scene.level_deck()

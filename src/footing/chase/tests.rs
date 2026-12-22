@@ -296,3 +296,33 @@ fn village_arm_and_surface_checks() {
     assert_eq!(indexed, all);
     println!("4096 Village steps, original {baseline:?}, indexed {fast:?}");
 }
+
+#[test]
+fn a_hand_meets_the_slope_itself_and_not_the_block_around_it() {
+    let mut floor = flat();
+    let grade = Vec2::new(0.3, -0.2);
+    for (i, z) in floor.floor.heights.iter_mut().enumerate() {
+        *z = grade.dot(Vec2::new((i % 5) as f32, (i / 5) as f32));
+    }
+    let above = |p: Vec2, z: f32| p.extend(floor.ground_height(p) + z);
+    let (a, b) = (Vec2::new(1.1, 1.9), Vec2::new(2.3, 1.2));
+    // Along the slope, well under the highest corner of every cell.
+    let (from, to) = (above(a, 0.05), above(b, 0.05));
+    assert_eq!(floor.solid_distance(from, to, 0.01), from.distance(to));
+    assert_eq!(floor.camera_distance(from, to, 0.01), 0.);
+    // Straight down, and into the rising ground.
+    let (from, to) = (above(a, 0.5), above(a, -0.5));
+    let down = floor.solid_distance(from, to, 0.01);
+    assert!((down - 0.49).abs() < 0.001, "{down}");
+    let (from, to) = (above(a, 0.1), above(a, 0.1) + Vec3::X);
+    let level = floor.solid_distance(from, to, 0.);
+    assert!((level - 0.1 / 0.3).abs() < 0.001, "{level}");
+    assert_eq!(floor.solid_distance(above(a, -0.01), to, 0.), 0.);
+    // A wall across it still stops the hand.
+    let solids = &mut geometry(&mut floor).solids;
+    let (p, h) = (Vec3::new(1.5, 0., -1.), Vec3::Z * 4.);
+    solids.triangle(p, p + Vec3::Y * 4., p + Vec3::Y * 4. + h);
+    solids.triangle(p, p + Vec3::Y * 4. + h, p + h);
+    let wall = floor.solid_distance(from, to, 0.);
+    assert!((0.28..0.41).contains(&wall), "{wall}");
+}

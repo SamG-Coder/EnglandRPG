@@ -83,7 +83,7 @@ impl Blade {
         let brushes = self.tip.z < floor.ground_height(self.tip.truncate()) + 0.02
             && sunk < 0.5 * old.tip.distance(self.tip);
         let end = self.base.lerp(self.tip, if brushes { 0.86 } else { 1. });
-        floor.camera_distance(self.base, end, 0.009) < self.base.distance(end) - 0.001
+        floor.solid_distance(self.base, end, 0.009) < self.base.distance(end) - 0.001
     }
 }
 
@@ -226,6 +226,22 @@ impl Fighter {
             stagger: self.response.stagger,
             lame: self.response.lame(),
         };
+    }
+
+    /// How much higher than under his feet the ground is where he carries the
+    /// point of his sword, or will once he has turned the way he goes.
+    fn rise(&self, frame: &Frame, floor: &Footing) -> f32 {
+        let feet = frame.root.truncate();
+        let point = |way: Vec2| floor.ground_height(feet + 0.72 * way - 0.36 * way.perp());
+        let front = frame.facing.map_or(Vec3::NEG_Y, |q| q * Vec3::NEG_Y);
+        let now = point(front.truncate());
+        let going = self.support.velocity();
+        let soon = if going.length() > 0.3 {
+            point(going.normalize())
+        } else {
+            now
+        };
+        now.max(soon) - floor.ground_height(feet)
     }
 
     fn travel(&mut self, floor: &Footing, from: Vec3, goal: Vec2, dt: f32) -> Vec3 {
@@ -632,6 +648,9 @@ impl Duel {
         }
         self.take_aim(&player, eye, dt);
         let mut frames = [player, enemy];
+        for (f, frame) in self.fighters.iter_mut().zip(&frames) {
+            f.stroke.climb(f.rise(frame, floor), dt);
+        }
         let before = self.fighters.each_ref().map(|f| f.sword.blade());
         let held = self.fighters.each_ref().map(|f| f.sword.held());
         let stood = self.fighters.each_ref().map(|f| f.fall.is_none());

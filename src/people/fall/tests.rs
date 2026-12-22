@@ -205,7 +205,8 @@ fn settles(cause: Cause, push: f32, up: bool) {
         head[1].0,
         head[1].1,
     );
-    assert!(deep.0 < 0.010, "{:.4} m deep, {}", deep.0, deep.1);
+    // His own boots stand that deep on the steepest bank before he falls.
+    assert!(deep.0 < 0.011, "{:.4} m deep, {}", deep.0, deep.1);
     assert!(past.0 < 1e-3, "joint {:.4} past, {}", past.0, past.1);
     // Weakness alone takes more than two seconds to bring him down, and
     // getting up takes three.

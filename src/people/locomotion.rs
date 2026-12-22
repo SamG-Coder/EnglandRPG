@@ -220,8 +220,14 @@ impl Body {
     }
 
     fn steer(&mut self, velocity: Vec2, dt: f32) {
+        // With a sword hanging from his hand he does not throw himself round.
+        let most = if self.gait.laden && !self.gait.guard {
+            65. * dt
+        } else {
+            f32::INFINITY
+        };
         if self.bearing.is_none() && velocity.length_squared() < 0.0001 {
-            self.turn *= 1. - gain(dt, 16.);
+            self.turn -= (self.turn * gain(dt, 16.)).clamp(-most, most);
             return;
         }
         let target = self
@@ -232,7 +238,7 @@ impl Body {
         let way = if self.turn < -0.3 { -0.4 } else { 0.4 };
         let delta = wrap(target - self.yaw - way) + way;
         let speed = (delta * 14.).clamp(-8.4, 8.4);
-        self.turn += (speed - self.turn) * gain(dt, 38.);
+        self.turn += ((speed - self.turn) * gain(dt, 38.)).clamp(-most, most);
         let advance = (self.turn * dt).clamp(-delta.abs(), delta.abs());
         self.yaw = wrap(self.yaw + advance);
     }

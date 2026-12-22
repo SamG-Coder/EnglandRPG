@@ -881,7 +881,7 @@ impl Stage {
         let above = l.point + Vec3::Z * 0.03;
         let drop = around
             .floor
-            .camera_distance(above, l.point - Vec3::Z * 0.02, 0.001);
+            .solid_distance(above, l.point - Vec3::Z * 0.02, 0.001);
         if (0.012..0.048).contains(&drop) {
             let point = above - Vec3::Z * drop;
             let level = |_: glam::Vec2| (point.z, 0.);
