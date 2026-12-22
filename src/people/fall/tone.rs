@@ -342,10 +342,11 @@ impl Plan {
             Cause::Head => {
                 self.show.awake = fade(0., 0.12);
                 // His legs buckle at once. One knee gives before the other
-                // and bends further, so he turns as he drops and topples
-                // clear of his own feet, his trunk leading the way he goes.
+                // and bends further, and his spine sags to that side. So he
+                // turns as he drops and topples clear of his own feet, his
+                // trunk leading the way he goes.
                 let hip = 0.25 + 0.15 * self.way.dot(self.front);
-                for (k, late, long, more) in [(lead, 0., 0.14, 1.3), (other, 0.05, 0.24, 0.7)] {
+                for (k, late, long, more) in [(lead, 0., 0.14, 1.5), (other, 0.10, 0.24, 0.5)] {
                     let bend = more * ramp(late, late + 0.12, t);
                     let thigh = &mut target.turn[k + THIGH];
                     *thigh = (ball(k + THIGH, hip * bend, 0., 0.) * *thigh).normalize();
@@ -353,6 +354,10 @@ impl Plan {
                     tone[k + SHIN] = fade(late, late + long);
                     tone[k + THIGH] = fade(late + 0.03, late + long + 0.06);
                     tone[k + FOOT] = fade(late + 0.06, late + long + 0.10);
+                }
+                let lean = 0.15 * side(self.lead) * ramp(0., 0.15, t);
+                for i in [WAIST, CHEST] {
+                    target.turn[i] = (ball(i, 0., lean, 0.) * target.turn[i]).normalize();
                 }
                 tone[WAIST] = fade(0.04, 0.34);
                 tone[CHEST] = fade(0.04, 0.38);
@@ -746,7 +751,7 @@ fn knee(m: &Motion, n: usize) -> (usize, Vec3) {
     (k, m.body.pivot[k] + Vec3::NEG_Y * 0.05)
 }
 
-/// Sag, drop to the knees, sit back on the heels.
+/// Sag, drop to the knees, sit back on the heels and go down on one side.
 fn kneel(m: &Motion, ease: &State, front: Vec3, lead: usize) -> Score {
     let yaw = yaw(front);
     let other = 1 - lead;
