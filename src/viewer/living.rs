@@ -18,17 +18,21 @@ mod folk;
 mod hands;
 mod hours;
 mod law;
+mod lying;
 mod objects;
 mod pack;
 mod rest;
 pub(super) mod review;
 mod torch;
+mod trade;
 
 /// Seconds that a line about something he has done stays.
 const SAID: f32 = 2.6;
 /// The cosine of how far to the side something can be and still be before
 /// him.
 const ASIDE: f32 = 0.5;
+/// Something so near is at his feet or in his hands.
+const FEET: f32 = 0.25;
 /// Seconds in which the picture goes dark, in which it stays so, and after
 /// which the time in between has gone by.
 const FADE: f32 = 0.8;
@@ -72,7 +76,10 @@ pub(super) struct Now<'a> {
     /// Who each actor of the scene is. The first is the player.
     pub cast: &'a [String],
     pub floor: &'a mut Footing,
+    objects: &'a Objects,
     pub bout: Option<&'a mut Bout>,
+    /// The trough with the dough.
+    pub errand: Option<&'a mut bread::Errand>,
     /// His eyes and where he looks.
     pub view: scene::Camera,
     /// Where the picture is taken from. A system may move it.
@@ -99,6 +106,16 @@ impl Now<'_> {
             age: 0.,
             line: "",
         });
+    }
+
+    /// He fights, or would have to.
+    fn fights(&self) -> bool {
+        (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())
+    }
+
+    /// Both his hands are at the trough.
+    fn loaded(&self) -> bool {
+        self.errand.as_ref().is_some_and(|job| job.busy())
     }
 }
 
@@ -132,8 +149,20 @@ trait System {
 pub(super) struct Around<'a> {
     pub floor: &'a mut Footing,
     pub bout: Option<&'a mut Bout>,
+    pub errand: Option<&'a mut bread::Errand>,
+    pub gate: Option<&'a gate::Gate>,
     pub view: scene::Camera,
     pub lens: scene::Camera,
+}
+
+impl Around<'_> {
+    /// X does something at the trough or at the gate here.
+    fn answered(&self) -> bool {
+        let trough = self.errand.as_deref();
+        let loaded = trough.is_some_and(bread::Errand::busy);
+        trough.is_some_and(|job| job.hint(self.view).starts_with('X'))
+            || (self.gate).is_some_and(|gate| gate.hint(self.view, loaded).starts_with('X'))
+    }
 }
 
 /// In the order in which they go on. The people come first, so that all the
@@ -147,11 +176,13 @@ struct Systems {
     hands: hands::Hands,
     torch: torch::Torch,
     pack: pack::Pack,
+    lying: lying::Things,
+    trade: trade::Trade,
     law: law::Law,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 8] {
+    fn all(&self) -> [&dyn System; 10] {
         [
             &self.folk,
             &self.hours,
@@ -160,11 +191,13 @@ impl Systems {
             &self.hands,
             &self.torch,
             &self.pack,
+            &self.lying,
+            &self.trade,
             &self.law,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 8] {
+    fn all_mut(&mut self) -> [&mut dyn System; 10] {
         [
             &mut self.folk,
             &mut self.hours,
@@ -173,6 +206,8 @@ impl Systems {
             &mut self.hands,
             &mut self.torch,
             &mut self.pack,
+            &mut self.lying,
+            &mut self.trade,
             &mut self.law,
         ]
     }
@@ -214,7 +249,7 @@ fn choose(
         let way = offer.at - view.eye;
         let far = way.truncate().length();
         // Something at his feet is before him on every side.
-        let facing = if far < 0.25 {
+        let facing = if far < FEET {
             1.
         } else {
             way.truncate().dot(ahead) / far
@@ -236,7 +271,9 @@ macro_rules! now {
             kinds: &$it.kinds,
             cast: &$it.cast,
             floor: $around.floor,
+            objects: &$it.objects,
             bout: $around.bout,
+            errand: $around.errand,
             view: $around.view,
             lens: $around.lens,
             dt: $dt,
@@ -290,10 +327,11 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.systems.torch.settle(scene);
-        self.objects = Objects::new(&scene.objects);
+        self.objects = Objects::new(scene);
         self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
-        let walks = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.pack.walks.clone_from(&walks);
         self.systems.folk.settle(walks, &self.cast, floor)
     }
 
@@ -396,6 +434,7 @@ impl Living {
         if let Some(reason) = self.failed.take() {
             return Err(reason);
         }
+        let answered = around.answered();
         let mut now = now!(self, around, dt);
         if self.lens.is_some() {
             now.lens = self.stood.unwrap_or(now.lens);
@@ -407,7 +446,12 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
-        self.before = choose(&view, offers.into_iter());
+        // What he has in his hands can wait, but he can always get up.
+        let wait = answered && !self.keeps_him();
+        self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
+            let feet = (offer.at - view.eye).truncate().length() < FEET;
+            self.passage.is_none() && !(wait && feet)
+        });
         self.hint = (self.before.as_ref())
             .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
         if let Some(own) = self.lens {
@@ -487,17 +531,19 @@ impl Live {
         let around = Around {
             floor,
             bout: self.bout.as_deref_mut(),
+            errand: self.errand.as_mut(),
+            gate: self.gate.as_ref(),
             view: self.renderer.camera,
             lens: self.renderer.camera,
         };
         let done = living.press(k, around);
-        let pack = living.wants_pack();
+        let page = living.wants_page();
         if done {
             self.playback.follow = false;
             self.input.clear_pending();
         }
-        if pack {
-            self.show_page(menu::Page::Pack(menu::PackView::START));
+        if let Some(view) = page {
+            self.show_page(menu::Page::Pack(view));
         }
         done
     }
