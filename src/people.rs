@@ -27,7 +27,7 @@ pub(crate) use skeleton::{FACE, Frame, JOINTS};
 /// Numbers of the bones that carry a body, as wounds name them.
 pub(crate) mod joint {
     pub(crate) use super::skeleton::{
-        ARM, FACE, FOOT, HAND, HEAD, NECK, PELVIS, THIGH, TOE, finger, limb,
+        ARM, CHEST, FACE, FOOT, FOREARM, HAND, HEAD, NECK, PELVIS, THIGH, TOE, WAIST, finger, limb,
     };
 }
 pub(crate) use stride::Walk;

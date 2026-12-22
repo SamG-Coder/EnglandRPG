@@ -479,6 +479,10 @@ impl Live {
             self.visit(camera);
             return;
         }
+        if self.bout.is_some() && self.grounded && k == K::KeyQ {
+            self.input.note(Act::Lock);
+            return;
+        }
         if self.bout.is_some() && k == K::KeyP {
             self.cue = ("No guided walk during an encounter", 2.4);
             return;
@@ -799,6 +803,9 @@ impl Live {
             experiment.apply(&mut pose)?;
         }
         r.set_pose(pose);
+        r.mark = (self.bout.as_ref())
+            .filter(|_| self.grounded && panel.is_none() && self.close.is_none())
+            .and_then(|bout| bout.mark());
         if let Some(panel) = panel {
             r.menu(panel)?;
         } else if r.outdoor || self.bout.is_some() {
@@ -1090,6 +1097,9 @@ impl ApplicationHandler for App {
                         match button {
                             MouseButton::Left => l.input.note(Act::Strike(state.is_pressed())),
                             MouseButton::Right => l.input.note(Act::Guard(state.is_pressed())),
+                            MouseButton::Middle if state.is_pressed() && l.grounded => {
+                                l.input.note(Act::Lock);
+                            }
                             _ => {}
                         }
                     }

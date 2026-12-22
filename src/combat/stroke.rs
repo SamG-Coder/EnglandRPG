@@ -3,7 +3,7 @@
 //! follows the mouse, and it cuts back the other way once he lets go. A
 //! longer pull winds up his whole body. Angles use screen right and up.
 use crate::people::Guard;
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 fn ease(x: f32) -> f32 {
     let t = x.clamp(0., 1.);
@@ -19,9 +19,20 @@ const ALL: f32 = 0.25;
 /// How much of that he winds up each second.
 const WINDING: f32 = 3.2;
 
+/// The sword shoulder of a man who stands upright, in the frame of a guard.
+pub(super) const SHOULDER: Vec3 = Vec3::new(-0.204, 0.019, 1.409);
+/// How far a cut may turn about it to meet what he aims at, in radians: to
+/// either side, down and up.
+const ASIDE: f32 = 0.30;
+const DOWN: f32 = 0.62;
+const UP: f32 = 0.36;
+
 #[derive(Debug, Default)]
 pub(super) struct Stroke {
-    /// Where the mouse has pulled the sword since the press.
+    /// The button is down, and this is all that the mouse has pulled since.
+    /// He may still have been busy, or something stopped him.
+    asked: Option<Vec2>,
+    /// Where the mouse has pulled the sword since he began to draw it.
     drag: Option<Vec2>,
     queued: Option<Vec2>,
     held: f32,
@@ -39,6 +50,8 @@ pub(super) struct Stroke {
     last_angle: f32,
     /// One when the other man stands within reach.
     close: f32,
+    /// What he means to hit, in the frame of a guard.
+    aim: Option<Vec3>,
     action: Option<Cut>,
     recovery: Option<Recovery>,
     pub fatigue: f32,
@@ -102,6 +115,8 @@ struct Cut {
     pause: f32,
     /// Where the blade was when it set off, once the arm is drawn back.
     from: Option<Guard>,
+    /// What he aimed at in that moment.
+    aim: Option<Vec3>,
 }
 
 /// How much longer a weaker man takes over the same arc. A quarter of the
@@ -408,6 +423,29 @@ fn wound(dir: Vec2, arm: [f32; 7]) -> f32 {
     (along / whole.max(1e-4)).clamp(0., 1.)
 }
 
+/// How far the whole cut turns about the shoulder, to his left and up, so
+/// that the blade meets what he aims at where it points straight ahead.
+fn toward(dir: Vec2, wind: f32, aim: Option<Vec3>) -> Vec2 {
+    let Some(aim) = aim else {
+        return Vec2::ZERO;
+    };
+    let mut hand = arc(dir).reach;
+    if wind > 0. {
+        hand = hand.lerp(swing(dir).arc.reach, wind);
+    }
+    let (at, own) = (aim - SHOULDER, hand - SHOULDER);
+    let far = at.truncate().length().max(0.5);
+    let aside = at.x.atan2(-at.y) - own.x.atan2(far);
+    let up = at.z.atan2(far) - own.z.atan2(far);
+    Vec2::new(aside.clamp(-ASIDE, ASIDE), up.clamp(-DOWN, UP))
+}
+
+/// How much of that turn he has made. The drawn arm knows nothing of it,
+/// and he comes out of a low cut the usual way.
+fn turned(t: f32) -> f32 {
+    ease(t / 0.36) * (1. - 0.7 * ease((t - 0.62) / 0.34))
+}
+
 /// How the body goes along with a cut. The hips lead.
 fn body(dir: Vec2, wind: f32, t: f32) -> Guard {
     let axis = Vec3::new(-dir.x, 0., dir.y);
@@ -452,7 +490,7 @@ fn body(dir: Vec2, wind: f32, t: f32) -> Guard {
 /// From where the arm was drawn back to, the shoulder brings the hand
 /// through and the wrist brings the blade round last. Sweep the actual
 /// blade returned by the arm, never this arc.
-fn path(dir: Vec2, wind: f32, from: Guard, t: f32) -> Guard {
+fn path(dir: Vec2, wind: f32, from: Guard, aim: Option<Vec3>, t: f32) -> Guard {
     let axis = Vec3::new(-dir.x, 0., dir.y);
     let side = axis.cross(Vec3::Y);
     let mut cut = arc(dir);
@@ -482,10 +520,13 @@ fn path(dir: Vec2, wind: f32, from: Guard, t: f32) -> Guard {
     let lay = out + (cut.lay - out) * wrist;
     let bend = cut.reach * 2. - (from.grip + cut.end) * 0.5;
     let left = 1. - arm;
+    let grip = from.grip * (left * left) + bend * (2. * arm * left) + cut.end * (arm * arm);
+    let by = toward(dir, wind, aim) * turned(t);
+    let turn = Quat::from_rotation_z(by.x) * Quat::from_rotation_x(-by.y);
     Guard {
-        grip: from.grip * (left * left) + bend * (2. * arm * left) + cut.end * (arm * arm),
-        blade: (Vec3::NEG_Y * cos + axis * sin + side * lay).normalize(),
-        edge: axis * cos + Vec3::Y * sin,
+        grip: SHOULDER + turn * (grip - SHOULDER),
+        blade: turn * (Vec3::NEG_Y * cos + axis * sin + side * lay).normalize(),
+        edge: turn * (axis * cos + Vec3::Y * sin),
         cut: true,
         ..body(dir, wind, t)
     }
@@ -562,14 +603,49 @@ impl Stroke {
         true
     }
 
-    pub fn drag(&mut self, movement: Vec2) -> bool {
-        let Some(offset) = &mut self.drag else {
-            return false;
-        };
-        if movement.is_finite() {
-            *offset = (*offset + movement).clamp_length_max(900.);
+    /// The button goes down or up. While it is down he draws as soon as he
+    /// can, and again after something has stopped him.
+    pub fn press(&mut self, down: bool) {
+        if down {
+            self.asked = Some(Vec2::ZERO);
+            self.begin();
+        } else {
+            self.asked = None;
+            self.release();
         }
-        true
+    }
+
+    pub fn pressed(&self) -> bool {
+        self.asked.is_some()
+    }
+
+    pub fn drag(&mut self, movement: Vec2) -> bool {
+        let taken = self.asked.is_some() || self.drag.is_some();
+        if movement.is_finite() {
+            for pull in [&mut self.asked, &mut self.drag].into_iter().flatten() {
+                *pull = (*pull + movement).clamp_length_max(900.);
+            }
+        }
+        taken
+    }
+
+    /// Aim every later cut at this place, given in the frame of a guard.
+    pub fn aim_at(&mut self, at: Option<Vec3>) {
+        self.aim = at;
+    }
+
+    /// The way that the blade will go, on his own screen, and how far he has
+    /// wound up. Nothing while he does not strike.
+    pub fn drawn_for(&self) -> (Vec2, f32) {
+        if let Some(cut) = &self.action {
+            return (cut.direction, cut.wind);
+        }
+        let pulled = self.drag.is_some_and(|d| d.length_squared() > 400.);
+        if pulled {
+            (Vec2::from_angle(self.last_angle), self.wind)
+        } else {
+            (Vec2::ZERO, 0.)
+        }
     }
 
     pub fn release(&mut self) {
@@ -617,6 +693,7 @@ impl Stroke {
 
     pub fn cancel_input(&mut self) {
         self.guard = false;
+        self.asked = None;
         self.drag = None;
         self.queued = None;
     }
@@ -686,6 +763,12 @@ impl Stroke {
     pub fn advance(&mut self, dt: f32, able: f32, arm: Reached) -> Sample {
         let mut started = false;
         let rest = self.rest();
+        if self.drag.is_none()
+            && let Some(pull) = self.asked
+            && self.begin()
+        {
+            self.drag = Some(pull);
+        }
         self.fatigue = (self.fatigue - dt * if self.busy() { 0.095 } else { 0.27 }).max(0.);
         if let Some(recovery) = &mut self.recovery {
             recovery.elapsed += dt;
@@ -751,6 +834,7 @@ impl Stroke {
                 after,
                 pause: (0.3 * wind).min(0.12),
                 from: None,
+                aim: None,
             });
         }
 
@@ -788,6 +872,7 @@ impl Stroke {
         let mut wind = self.wind;
         let mut phase = 0.;
         let mut from = None;
+        let mut aim = None;
         if let Some(cut) = self.action.as_mut() {
             dir = cut.direction;
             wind = cut.wind;
@@ -795,9 +880,11 @@ impl Stroke {
                 cut.pause -= dt;
                 if cut.pause < 0. || arm.speed < 2. {
                     cut.from = Some(arm.pose);
+                    cut.aim = self.aim;
                 }
             }
             from = cut.from;
+            aim = cut.aim;
             if from.is_some() {
                 let old = cut.phase();
                 cut.go_on(dt);
@@ -811,12 +898,16 @@ impl Stroke {
         }
         if self.load > 0. || preparing {
             let mut trunk = sample.pose.blend(body(dir, wind, phase), self.load);
+            // He bends down to a low mark.
+            let low = (-toward(dir, wind, aim).y).max(0.) * turned(phase);
+            trunk.lean += 0.35 * low;
+            trunk.hips.z -= 0.08 * low;
             if wind > 0. {
                 // The shoulder rises with the hand.
                 trunk.grip = trunk.grip.lerp(arm.pose.grip, wind);
             }
             sample.pose = match from {
-                Some(from) => path(dir, wind, from, phase),
+                Some(from) => path(dir, wind, from, aim, phase),
                 None if preparing => Guard {
                     joints: Some(drawn(dir, wind)),
                     ..trunk
@@ -868,8 +959,8 @@ mod tests {
             let a = (i as f32).to_radians();
             let b = a + 0.001;
             let (x, y) = (
-                path(Vec2::from_angle(a), 0., Guard::READY, 0.20),
-                path(Vec2::from_angle(b), 0., Guard::READY, 0.20),
+                path(Vec2::from_angle(a), 0., Guard::READY, None, 0.20),
+                path(Vec2::from_angle(b), 0., Guard::READY, None, 0.20),
             );
             assert!(x.grip.distance(y.grip) < 0.002);
             assert!(x.blade.distance(y.blade) < 0.002);

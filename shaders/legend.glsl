@@ -2,7 +2,39 @@
 // film, radiance guides, history, evaluation or reference passes.
 layout(std430,set=0,binding=21) readonly buffer Lettering { uint letters[]; };
 
+// Share of a pixel that lies within a shape, from the distance to its edge.
+float inkAt(float beyond) { return clamp(.5-beyond,0.,1.); }
+
+// The place he aims at. Four arcs while he is locked on, otherwise one thin
+// ring, and an arrow for the way that his drawn blade will go.
+vec3 sightAt(vec2 p,vec3 image) {
+    vec4 at=frame.sight[0], cut=frame.sight[1];
+    vec2 d=p-at.xy;
+    float R=at.z;
+    if(at.w<=0. || any(greaterThan(abs(d),vec2(3.2*R))))return image;
+    float r=length(d);
+    bool locked=cut.w>.5;
+    float w=max(.9,R*(locked?.050:.034));
+    float apart=locked?max(0.,abs(atan(abs(d.y),abs(d.x))-.7854)-.44)*R:0.;
+    float ring=min(length(vec2(r-R,apart)),r)-w;
+    float arrow=1e9;
+    if(dot(cut.xy,cut.xy)>.5) {
+        vec2 way=vec2(cut.x,-cut.y);
+        float end=R*(1.75+1.05*cut.z);
+        float along=dot(d,way), across=abs(dot(d,vec2(-way.y,way.x)));
+        float head=(end-along)*.52;
+        float wide=along>end-.62*R?head:w*(.9+.7*cut.z);
+        arrow=max(max(across-wide,abs(along)-end),.62*R-r);
+    }
+    // A dark edge keeps it legible on linen and on the sky.
+    float shade=inkAt((min(ring,arrow)-2.4)*.45);
+    image=mix(image,vec3(.057,.045,.031),.50*at.w*shade);
+    image=mix(image,vec3(1.,.957,.864),at.w*inkAt(ring));
+    return mix(image,vec3(.895,.745,.464),min(1.,at.w*1.1)*inkAt(arrow));
+}
+
 vec3 legendAt(uvec2 pixel,uint width,vec3 image) {
+    image=sightAt(vec2(pixel)+.5,image);
     uvec4 box=frame.legend;
     if(box.w==0u)return image;
     // Menu artwork is cached in premultiplied display space. The left

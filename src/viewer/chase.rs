@@ -35,6 +35,21 @@ pub(super) fn limit_pitch(camera: &mut Camera) {
     }
 }
 
+/// Keep the front to another man. The view turns with him, quickly but not
+/// at once, and comes back to its usual height.
+pub(super) fn keep_to(camera: &mut Camera, other: Vec3, dt: f32) {
+    let away = (other - camera.eye).truncate();
+    if away.length_squared() < 0.01 {
+        return;
+    }
+    let ahead = heading(camera.forward).truncate();
+    let turn = ahead.angle_to(away) * -(-11. * dt).exp_m1();
+    let ahead = Vec2::from_angle(turn.clamp(-6.5 * dt, 6.5 * dt)).rotate(ahead);
+    let level = control(camera.eye, camera.forward).forward.z;
+    let z = camera.forward.z + (level - camera.forward.z) * -(-4. * dt).exp_m1();
+    camera.forward = ahead.extend(0.) * (1. - z * z).sqrt() + Vec3::Z * z;
+}
+
 pub(super) struct Chase {
     previous: Option<Vec3>,
     lag: Vec3,

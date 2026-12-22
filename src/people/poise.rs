@@ -207,15 +207,25 @@ impl Walk {
     /// Where another man looks. Mostly at the face, and from there towards
     /// the breast or the sword hand without staring down at them.
     pub(crate) fn marks(&self, frame: &Frame) -> [Vec3; 3] {
-        let base = frame.placement(false);
-        let at = |joint: usize, p: Vec3| base.transform_point3(frame.joints[joint].point(p));
+        let at = |joint, p| self.spot(frame, joint, p);
         let h = self.stature;
         let palm = Vec3::new(-0.232, -0.037, 0.743 + 0.478 * h);
-        let undo = self.arm_bind(0).matrix().inverse();
         let eyes = at(HEAD, self.bridge());
         let breast = at(CHEST, Vec3::new(0., -0.11, 1.30 + 0.86 * h));
-        let hand = at(limb(0) + HAND, undo.transform_point3(palm));
+        let hand = at(limb(0) + HAND, palm);
         [eyes, eyes.lerp(breast, 0.55), eyes.lerp(hand, 0.36)]
+    }
+
+    /// One place on his body in the world. It is given for a man who stands
+    /// relaxed, with his arms hanging down.
+    pub(crate) fn spot(&self, frame: &Frame, joint: usize, at: Vec3) -> Vec3 {
+        let arm = (0..2).find(|&i| (limb(i) + ARM..=limb(i) + HAND).contains(&joint));
+        let at = arm.map_or(at, |i| {
+            let undo = self.arm_bind(i).matrix().inverse();
+            undo.transform_point3(at)
+        });
+        let base = frame.placement(false);
+        base.transform_point3(frame.joints[joint].point(at))
     }
 
     /// The empty hand guards the breast, balances the cut and flies out when

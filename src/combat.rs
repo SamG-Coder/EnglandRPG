@@ -17,6 +17,8 @@ pub(crate) use settings::Settings;
 mod stroke;
 mod support;
 mod sword;
+mod target;
+pub(crate) use target::Mark;
 #[cfg(test)]
 pub(crate) mod tests;
 mod wound;
@@ -319,6 +321,7 @@ impl Fighter {
 pub(crate) struct Moment {
     pub frames: [Frame; 2],
     swords: [Rigid; 2],
+    mark: Option<Mark>,
 }
 
 impl Moment {
@@ -326,6 +329,9 @@ impl Moment {
         Self {
             frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
             swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
+            mark: (self.mark.zip(end.mark))
+                .map(|(from, to)| from.between(to, t))
+                .or(end.mark),
         }
     }
 
@@ -341,6 +347,7 @@ pub(crate) struct Duel {
     fighters: [Fighter; 2],
     settings: [Settings; 2],
     rival: opponent::Opponent,
+    target: target::Target,
     bind: impact::Bind,
     /// Joints within reach of each blade, kept to reuse their storage.
     near: [[Vec<cut::Near>; 2]; 2],
@@ -390,6 +397,7 @@ impl Duel {
             fighters,
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
+            target: Default::default(),
             bind: Default::default(),
             near: Default::default(),
             slots,
@@ -409,6 +417,7 @@ impl Duel {
             s.ready(f);
         }
         self.steps = 0;
+        self.target.reset();
         self.bind = Default::default();
         self.cue = ("", 0.);
         self.history.clear();
@@ -422,27 +431,24 @@ impl Duel {
         self.steps as f32 * STEP
     }
 
+    /// The button is down and the mouse moves the sword, not the view.
     pub(crate) fn aiming(&self) -> bool {
-        self.fighters[0].stroke.aiming()
+        self.fighters[0].stroke.pressed()
     }
 
-    /// A press now would start to draw the sword back.
-    pub(crate) fn ready(&self) -> bool {
+    /// He is on his feet with a sword in his hand.
+    pub(crate) fn armed(&self) -> bool {
         let player = &self.fighters[0];
-        !player.response.down() && player.sword.held() && player.stroke.ready()
+        !player.response.down() && player.sword.held()
     }
 
     pub(crate) fn press(&mut self, down: bool) {
-        let player = &mut self.fighters[0];
-        if !player.response.down() && player.sword.held() {
-            if down {
-                player.stroke.begin();
-            } else {
-                player.stroke.release();
-            }
+        if self.armed() || !down {
+            self.fighters[0].stroke.press(down);
         }
     }
 
+    /// Whether the sword took this movement of the mouse.
     pub(crate) fn drag(&mut self, motion: Vec2) -> bool {
         self.fighters[0].stroke.drag(motion)
     }
@@ -505,7 +511,7 @@ impl Duel {
             return "Bleeding";
         }
         if self.time() < 6. && !self.aiming() {
-            return "Hold left mouse, pull back, let go     /     Pull far for a full swing     /     Right mouse to guard";
+            return "Hold left mouse, pull back, let go     /     Pull far for a full swing     /     Right mouse to guard     /     Q   Lock on or off";
         }
         ""
     }
@@ -535,6 +541,7 @@ impl Duel {
                 .each_ref()
                 .map(|f| f.last.clone().expect("take places before drawing")),
             swords: self.fighters.each_ref().map(|f| f.sword.placement()),
+            mark: self.mark(),
         }
     }
 
@@ -557,6 +564,7 @@ impl Duel {
             f.stroke.measure(gap, dt);
             f.stroke.watch(line.filter(|_| gap < 2.2), dt);
         }
+        self.take_aim(&player, eye, dt);
         let mut frames = [player, enemy];
         let before = self.fighters.each_ref().map(|f| f.sword.blade());
         let held = self.fighters.each_ref().map(|f| f.sword.held());

@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     bread::{Errand, Load},
-    combat::{Duel, Moment, RATE, STEP},
+    combat::{Duel, Mark, Moment, RATE, STEP},
     gate::Gate,
     motion::Pose,
     people::Frame,
@@ -102,7 +102,9 @@ pub(super) struct Bout {
 }
 
 impl Bout {
-    pub fn new(duel: Box<Duel>, control: Camera) -> Self {
+    /// He is locked on to the other man until the player lets go.
+    pub fn new(mut duel: Box<Duel>, control: Camera) -> Self {
+        duel.lock(true);
         Self {
             duel,
             input: Input::new(true),
@@ -122,7 +124,7 @@ impl Bout {
     pub fn restart(&mut self, control: Camera, floor: &Footing) -> Result<()> {
         self.duel.reset(control.eye, control.forward, floor)?;
         for (_, act) in std::mem::take(&mut self.acts) {
-            if matches!(act, Act::Key(..) | Act::Release) {
+            if matches!(act, Act::Key(..) | Act::Release | Act::Lock) {
                 self.take(act, Lead::Nobody);
             }
         }
@@ -215,6 +217,11 @@ impl Bout {
         Camera::new(eye, hand, 40.).ok()
     }
 
+    /// What he aims at in the moment shown.
+    pub fn mark(&self) -> Option<Mark> {
+        self.shown.as_ref()?.moment.mark()
+    }
+
     /// The gate and the trough at the moment shown.
     pub fn shut(&self) -> Option<[f32; 2]> {
         self.shown.as_ref()?.shut
@@ -231,8 +238,8 @@ impl Bout {
         }
     }
 
-    /// Is the pointer drawing back a blade, counting acts that no step has
-    /// reached yet?
+    /// Does the pointer hold a sword, counting acts that no step has reached
+    /// yet? Then it does not turn the view, whether he can strike or not.
     pub fn aiming(&self) -> bool {
         self.acts
             .iter()
@@ -241,8 +248,8 @@ impl Bout {
 
     fn aims(&self, on: bool, act: &Act) -> bool {
         match act {
-            Act::Strike(down) => *down && (on || self.duel.ready()),
-            Act::Guard(true) | Act::Lower => false,
+            Act::Strike(down) => *down && (on || self.duel.armed()),
+            Act::Lower => false,
             _ => on,
         }
     }
@@ -255,10 +262,13 @@ impl Bout {
             view.forward = self.aim.lerp(self.control.forward, t).normalize();
         }
         let mut aiming = self.duel.aiming();
+        let mut locked = self.duel.foe().is_some();
         for (_, act) in &self.acts {
             aiming = self.aims(aiming, act);
+            locked &= !matches!(act, Act::Lock);
             if let Act::Point { turn: by, .. } = act
                 && !aiming
+                && !locked
             {
                 turn(&mut view, by.x, by.y);
             }
@@ -278,7 +288,12 @@ impl Bout {
                 self.input.key(k, state, false, false);
             }
             Act::Point { motion, turn: by } => {
-                if !self.duel.drag(motion) && lead == Lead::Player {
+                if self.duel.drag(motion) || lead != Lead::Player {
+                    return;
+                }
+                if self.duel.foe().is_some() {
+                    self.duel.pick(by);
+                } else {
                     self.input.begin_pointer_turn(self.control, by.x);
                     turn(&mut self.control, by.x, by.y);
                     chase::limit_pitch(&mut self.control);
@@ -286,6 +301,7 @@ impl Bout {
             }
             Act::Strike(down) => self.duel.press(down),
             Act::Guard(up) => self.duel.cover(up),
+            Act::Lock => self.duel.lock(!self.duel.locked()),
             Act::Lower => self.duel.cancel(),
             Act::Release => self.input.cancel_motion(),
         }
@@ -328,8 +344,12 @@ impl Bout {
             *control = goal;
             player.stop();
         } else if lead == Lead::Player {
-            turn(control, keys.yaw * dt, keys.tilt * dt);
-            chase::limit_pitch(control);
+            if let Some(foe) = self.duel.foe() {
+                chase::keep_to(control, foe, dt);
+            } else {
+                turn(control, keys.yaw * dt, keys.tilt * dt);
+                chase::limit_pitch(control);
+            }
             let (eye, support) = player.walk(&keys, floor, *control, dt);
             landed = support;
             player.face(control.forward);
@@ -344,6 +364,7 @@ impl Bout {
         let place = (lead != Lead::Nobody).then_some(control.eye);
         let motion = player.stride(place, floor, dt);
         let eye = player.eye();
+        self.duel.look(control.forward);
         self.duel.step(floor, motion.frame, eye, dt);
         let stage = Stage {
             moment: self.duel.moment(),

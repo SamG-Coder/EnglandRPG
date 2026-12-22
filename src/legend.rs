@@ -3,7 +3,7 @@
 use crate::gpu::Buffer;
 use anyhow::Result;
 use fontdue::Font;
-use glam::UVec4;
+use glam::{UVec4, Vec2, Vec4};
 use std::{env, fs, path::PathBuf, sync::OnceLock};
 
 const WIDTH: usize = 1536;
@@ -155,6 +155,35 @@ fn compose(font: &Font, text: Text, [width, height]: [u32; 2]) -> Option<Strip> 
         );
     }
     Some(strip)
+}
+
+/// A mark over the picture on the place that the player aims at: its middle
+/// and radius in pixels and its strength, then the way of the drawn blade
+/// on the screen, how far he has wound up and whether he is locked on.
+pub fn sight(
+    mark: crate::combat::Mark,
+    camera: crate::scene::Camera,
+    [width, height]: [u32; 2],
+) -> [Vec4; 2] {
+    let [eye, forward, right, up] = camera.vectors(width, height);
+    let away = mark.at.extend(1.) - eye;
+    let depth = away.dot(forward);
+    if depth < 0.2 {
+        return [Vec4::ZERO; 2];
+    }
+    let half = 0.5 * Vec2::new(width as f32, height as f32);
+    let across = |axis: Vec4| away.dot(axis) / (depth * axis.length_squared());
+    let at = half + half * Vec2::new(across(right), -across(up));
+    // As wide as a fist on him, but never lost or in the way.
+    let radius = 0.085 * half.x / (depth * right.length());
+    let radius = radius.clamp(0.018 * half.y, 0.07 * half.y);
+    let strength = 0.42 + 0.50 * mark.near;
+    [
+        at.extend(radius).extend(strength),
+        mark.line
+            .extend(mark.wind)
+            .extend(f32::from(u8::from(mark.locked))),
+    ]
 }
 
 impl Legend {

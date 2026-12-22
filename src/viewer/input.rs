@@ -154,6 +154,8 @@ pub(super) enum Act {
     },
     Strike(bool),
     Guard(bool),
+    /// Lock on to the other man, or let go of him.
+    Lock,
     /// The pointer was let go. Lower a raised blade.
     Lower,
     /// A menu or another window took the keyboard.

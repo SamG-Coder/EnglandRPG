@@ -18,6 +18,7 @@ fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
         effects: Default::default(),
         flesh: Default::default(),
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
+        target: Default::default(),
         bind: Default::default(),
         near: Default::default(),
         steps: 0,

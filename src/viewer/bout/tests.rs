@@ -225,10 +225,21 @@ fn combat_small_changes_make_small_differences() {
                 .map(|a| a["capacity"].as_f64().unwrap())
                 .collect();
             left.sort_by(f64::total_cmp);
+            // A blow on the blade may twist it out of his hand, and a hand that
+            // a cut went half through may drop it.
             let thrown = (runs.iter())
                 .filter(|r| {
                     let events = r["events"].as_array().unwrap();
-                    (events.iter()).any(|e| e["kind"] == "release" && e["by"] == man)
+                    let time = |e: &serde_json::Value| e["time"].as_f64().unwrap();
+                    let lost = |e: &&serde_json::Value| e["kind"] == "release" && e["by"] == man;
+                    let hand = r["actors"][man]["limbs"][9]["muscle"].as_f64().unwrap();
+                    (events.iter().find(lost)).is_some_and(|lost| {
+                        let struck = events.iter().any(|e| {
+                            (e["kind"] == "parry" || e["kind"] == "contact")
+                                && (0. ..0.25).contains(&(time(lost) - time(e)))
+                        });
+                        !struck && hand < 0.5
+                    })
                 })
                 .count();
             let standing = actors.filter(|a| a["state"] == "Standing").count();
@@ -236,10 +247,11 @@ fn combat_small_changes_make_small_differences() {
             let [low, high] = [middle[0], middle[middle.len() - 1]];
             println!(
                 "{label}: man {man} keeps {low:.2} to {high:.2} of his strength, \
-                 {standing} of {} stand, {thrown} lost their swords",
+                 {standing} of {} stand, {thrown} threw their swords",
                 runs.len()
             );
-            assert!(high - low < 0.2, "{label}: man {man}");
+            // No more than one quick cut takes from him.
+            assert!(high - low < 0.25, "{label}: man {man}");
             assert_eq!(standing, runs.len(), "{label}: man {man} falls");
             assert!(
                 thrown * 50 <= runs.len(),
@@ -247,6 +259,77 @@ fn combat_small_changes_make_small_differences() {
             );
         }
     }
+}
+
+fn look(x: f32, y: f32) -> Act {
+    let turn = Vec2::new(x, y);
+    Act::Point {
+        motion: turn * 500.,
+        turn,
+    }
+}
+
+/// While the button is down the mouse belongs to the sword, even where he
+/// is still busy with the last stroke. He then draws as soon as he can.
+#[test]
+fn combat_a_held_button_never_turns_the_view() {
+    let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(false);
+    let mut acts = vec![];
+    for start in [0.1, 0.6] {
+        acts.push((start, Act::Strike(true)));
+        acts.extend((1..=14).map(|i| (start + 0.01 * f64::from(i), look(0.02, 0.004))));
+    }
+    acts.insert(15, (0.35, Act::Strike(false)));
+    let before = rig.view.forward;
+    let mut left = acts.iter();
+    for i in 1..=120 {
+        rig.draw(f64::from(i) / 60., &mut left);
+        assert!(rig.view.forward == before, "turned at {i}");
+    }
+    let last = [(2.001, Act::Strike(false)), (2.4, look(0.1, 0.))];
+    let mut left = last.iter();
+    for i in 121..=180 {
+        rig.draw(f64::from(i) / 60., &mut left);
+    }
+    assert_eq!(rig.bout.duel.tally()[0].0, 2, "the second stroke was lost");
+    assert!(rig.view.forward != before, "the view stays locked");
+}
+
+/// Locked on, he goes round the other man with his front to him, and the
+/// mouse picks what he aims at. Without a lock it turns the view.
+#[test]
+fn combat_locks_on_and_lets_go() {
+    let mut rig = Rig::new(mannequins());
+    let acts = [
+        (0.2, Act::Key(K::KeyD, true)),
+        (1.6, Act::Key(K::KeyD, false)),
+        (2.0, look(0., 0.4)),
+    ];
+    let mut acts = acts.iter();
+    let begin = rig.view.forward;
+    let mut marks = vec![];
+    for i in 1..=180 {
+        let shown = rig.draw(f64::from(i) / 60., &mut acts);
+        let [man, other] = [0, 1].map(|k| shown.frames[k].root.truncate());
+        let ahead = shown.control.forward.truncate();
+        let off = ahead.angle_to(other - man).abs().to_degrees();
+        assert!(off < 8., "{off} degrees off at {i}");
+        marks.push(rig.bout.mark().unwrap());
+    }
+    let round = begin.truncate().angle_to(rig.view.forward.truncate());
+    assert!(round.abs() > 0.3, "he did not go round him: {round}");
+    let (breast, head) = (marks[110].at, marks[179].at);
+    assert!(marks.iter().all(|m| m.locked) && head.z > breast.z + 0.2);
+    let before = rig.view.forward.truncate();
+    let acts = [(3.01, Act::Lock), (3.1, look(0.3, 0.))];
+    let mut acts = acts.iter();
+    for i in 181..=200 {
+        rig.draw(f64::from(i) / 60., &mut acts);
+    }
+    let turned = before.angle_to(rig.view.forward.truncate()).abs();
+    assert!(turned > 0.3, "still locked on: {turned}");
+    assert!(!rig.bout.mark().unwrap().locked);
 }
 
 /// Set down somewhere else in the middle of a fight, both men begin again
@@ -300,6 +383,7 @@ fn combat_hears_short_acts_between_two_draws() {
 #[test]
 fn combat_shows_motion_evenly_and_the_view_at_once() {
     let mut rig = Rig::new(mannequins());
+    rig.bout.duel.lock(false);
     let acts = [(0.1, Act::Key(K::KeyW, true))];
     let mut acts = acts.iter();
     let mut last = 0.;

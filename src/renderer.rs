@@ -126,6 +126,7 @@ struct Frame {
     soles: [Vec4; 2],
     blood: UVec4,
     crowns: [Vec4; 2],
+    sight: [Vec4; 2],
 }
 
 #[repr(C)]
@@ -677,6 +678,8 @@ pub struct Renderer {
     film: Film,
     pub samples: u32,
     pub camera: Camera,
+    /// What the player aims at in a fight.
+    pub mark: Option<crate::combat::Mark>,
     pose: Pose,
     loaded: Pose,
     old_wind: f32,
@@ -838,6 +841,7 @@ impl Renderer {
             film,
             samples: 0,
             camera: s.camera,
+            mark: None,
             loaded: pose.clone(),
             pose,
             objects,
@@ -1097,6 +1101,9 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
+            sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
+                crate::legend::sight(mark, self.camera, f.output)
+            }),
             crowns: std::array::from_fn(|k| {
                 let up = self.pose.actors.get(k).map(crate::people::Frame::crown);
                 up.unwrap_or(glam::Vec3::Z).extend(0.)

@@ -41,6 +41,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 soles[2]; // left and right contact probes, w=1 for a controlled actor
     uvec4 blood;   // device address, one bit for each stained surface, time as a float
     vec4 crowns[2]; // which way is up for the head of each man
+    vec4 sight[2]; // what he aims at, see sightAt in legend.glsl
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
