@@ -315,7 +315,7 @@ impl Editor {
                     } else {
                         format!("{}%", mix.intensity)
                     };
-                    let r = Rect(10 + 255 * (i % 2), 184 + 33 * (i / 2), 245, 31);
+                    let r = Rect(10 + 255 * (i % 2), 184 + 30 * (i / 2), 245, 29);
                     buttons.push(
                         Button::new(
                             open(Self::Layer(layer)),
