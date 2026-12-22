@@ -241,9 +241,9 @@ impl Cut {
         let length = b - a;
         // The scalp is bound down to the skull and gapes less.
         let bound = if wound.joint == joint::HEAD { 0.72 } else { 1. };
-        let own = (0.045 * length + 0.20 * cut.depth)
+        let own = (0.050 * length + 0.27 * cut.depth)
             .min(0.15 * length)
-            .clamp(0.0008, 0.012);
+            .clamp(0.0008, 0.0145);
         match gape {
             Some(gape) => cut.widen(gape, 3.2),
             None => cut.widen(bound * own, 5.),
@@ -254,7 +254,7 @@ impl Cut {
     /// Open the lips this far. Skin follows them over some multiple of it.
     fn widen(&mut self, gape: f32, follow: f32) {
         self.gape = gape;
-        self.reach = (follow * gape).clamp(0.014, 0.045);
+        self.reach = (follow * gape).clamp(0.014, 0.052);
         let deepest = self.line.iter().map(|p| p.d).fold(0., f32::max);
         let floor = self.depth.max(deepest).max(0.8 * self.reach) + 0.004;
         self.floor = floor.min(0.62 * self.thick);
@@ -263,7 +263,7 @@ impl Cut {
     /// The bone below has snapped, and the limb bends away from the blade.
     pub fn snap(&mut self, outward: Vec3) {
         self.snapped = Some(outward);
-        self.widen((1.35 * self.gape).min(0.015), 5.);
+        self.widen((1.35 * self.gape).min(0.0165), 5.);
     }
 
     /// Along, across and inward.
@@ -571,9 +571,9 @@ impl Cut {
     fn cloth_reach(&self, kind: Kind) -> f32 {
         match kind {
             Kind::Cloth { over, .. } if !kind.tough() => {
-                (4.6 * (self.gape + over)).clamp(0.016, 0.05)
+                (4.6 * (self.gape + over)).clamp(0.016, 0.058)
             }
-            _ => (2.4 * self.gape).clamp(0.010, 0.018),
+            _ => (2.4 * self.gape).clamp(0.010, 0.022),
         }
     }
 
@@ -770,12 +770,14 @@ impl Cut {
         let place = mm + self.across * if cos > 1e-3 { s * 40. } else { 0. };
         let q = threads.place(tissue, place);
         let mut look = look::soft(tissue, place, q, facing);
-        // Blood gathers in the depth of the cut and runs down its walls.
+        // The blade leaves a thin wash, a few streaks and a little blood at the
+        // bottom. Light comes in through the lips alone, so more than that
+        // would hide the tissue. What wells up later is not decided here.
         let deep = h * sin / MM;
         let stain = look::cloudy(place / 5.5, 71);
         let runs = look::cloudy(place / Vec3::new(2.2, 2.2, 14.), 73);
-        let pool = look::step(0.55, 1., sin) * 5.;
-        let film = 0.35 + 1.9 * look::step(0.42, 0.75, stain) + 1.2 * look::step(0.5, 0.7, runs);
+        let pool = look::step(0.80, 1., sin) * 1.5;
+        let film = 0.06 + 0.7 * look::step(0.5, 0.8, stain) + 0.6 * look::step(0.55, 0.75, runs);
         look::wet(&mut look, film * look::step(0., 1.6, deep).max(0.25) + pool);
         let limit = 0.38 * (w * cos).max(0.35 * w) / MM;
         let relief = if first {

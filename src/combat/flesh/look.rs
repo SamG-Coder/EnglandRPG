@@ -150,7 +150,7 @@ impl Threads {
 const DERMIS: Vec3 = Vec3::new(0.60, 0.36, 0.28);
 const FAT: Vec3 = Vec3::new(0.80, 0.57, 0.24);
 const FASCIA: Vec3 = Vec3::new(0.58, 0.42, 0.34);
-const MUSCLE: Vec3 = Vec3::new(0.265, 0.070, 0.058);
+const MUSCLE: Vec3 = Vec3::new(0.31, 0.080, 0.064);
 const TENDON: Vec3 = Vec3::new(0.62, 0.55, 0.45);
 pub(super) const CORTEX: Vec3 = Vec3::new(0.68, 0.56, 0.40);
 const MARROW: Vec3 = Vec3::new(0.40, 0.13, 0.06);
