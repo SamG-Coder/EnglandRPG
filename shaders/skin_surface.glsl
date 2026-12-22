@@ -396,5 +396,7 @@ float skinDiffuse(Surface s,vec3 wi) {
     float side=max(dot(s.ng,wi),1.e-4),c=dot(s.n,wi);
     if(c<=0.)return 0.;
     float g=min(1.,side/(c*max(.2,dot(s.n,s.ng))));
-    return c*g*(1.+g-g*g)/side;
+    // An eye traces more reflected paths than its reflectance, see eyeSurface().
+    float even=s.film.w>1.?(1.-s.film.z)/(1.-s.spec):1.;
+    return even*c*g*(1.+g-g*g)/side;
 }
