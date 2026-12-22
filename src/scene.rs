@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
 
 mod arms;
+pub(crate) mod fold;
 pub(crate) mod ground_mips;
 mod landscape;
 pub(crate) mod layer_index;
@@ -160,14 +161,14 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
         }
         ensure!(i + 2 <= data.len(), "map header");
         map_address(i)?;
-        let (w, h) = (data[i] as usize, data[i + 1] as usize);
+        let (w, h, planes) = fold::shape(&data[i..]);
         ensure!(
             (1..=8192).contains(&w) && (1..=8192).contains(&h),
             "map dimensions"
         );
         entries.insert(i);
         ensure!(entries.len() <= 4096, "excessive material count");
-        i += 2 + 3 * w * h;
+        i += 2 + planes * w * h;
         ensure!(i <= data.len(), "truncated material record");
     }
     ensure!(!entries.is_empty(), "empty material package");
@@ -373,9 +374,12 @@ impl Scene {
             })
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
-        let armed = residents.len() == FIGHTERS;
+        // Only the living village lets him change his sword.
+        let rack = (residents.len() == FIGHTERS)
+            .then(|| arms::Rack::open(!objects.is_empty(), &mut capacity))
+            .transpose()?;
+        let armed = rack.is_some();
         if armed {
-            arms::reserve(&mut capacity);
             spare::reserve(&mut capacity);
         }
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
@@ -471,8 +475,8 @@ impl Scene {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32)?;
         }
-        if armed {
-            arms::append(&mut scene)?;
+        if let Some(rack) = rack {
+            rack.append(&mut scene)?;
         }
         shelf.append(&mut scene)?;
         // Room for opened bodies belongs at the end.

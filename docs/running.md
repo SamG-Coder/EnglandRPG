@@ -131,9 +131,17 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword, **L** takes the torch and **T** waits. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away, **L** takes the torch and **T** waits. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
-The page behind **I** has three lists: clothes from the skin outwards, arms, and other things. Each thing has its weight, and the line below the list says what state it is in, whose it is and what **X** does with it. The mouse or **W** and **S** choose a thing, **X** or a click puts it on or takes it off, and the left and right arrow change the list. **A** and **D** turn him round, and so does the mouse held on the picture. The world stands still until **I** or **Esc** closes the page.
+Near a stool **X** takes him there and sits him down, and **X** gets him up again. On a bed he lies down. There **X** lets him sleep until morning and **W** gets him up. He can sit with a torch in his hand, but it goes out before he lies down, because the bed is straw. A sword at his side he lays aside until he stands again, and with one in his hand he does neither. So far this works with the stool by the hearth and the bed in his mother's house.
+
+The page behind **I** has three lists: clothes from the skin outwards, arms, and other things. Each thing has its weight, and the lines below the list say what state it is in, whose it is and what **X** does with it. The mouse or **W** and **S** choose a thing, **X** or a click puts it on or takes it off, and the left and right arrow change the list. **Q** or the right mouse button puts it on the ground before him, where **X** picks it up again. **A** and **D** turn him round, and so does the mouse held on the picture. The world stands still until **I** or **Esc** closes the page.
+
+Bread, cheese and ale go into his free hand and the page closes. Then **X** takes a bite or a draught each time, standing or on a stool, and there **W** gets him up. What he holds goes back into the pack when he draws his sword, lifts the trough or lies down.
+
+**X** near somebody who sells, while he is at his trade, opens a page with what he has, what he would take, and the work there is with him. The price stands beside each thing, and the lines below say why it is higher or lower than usual or why he refuses. It is one price for everybody: it follows from the kind of the thing, its state and the season, and he asks an eighth less of somebody who has worked for him in the last four weeks. As long as the page is open, a deal can be undone for the same money. So far only the smith trades. He buys arms and tools, mends them by the hour and pays for a day at the bellows once a week.
+
+The trough of dough brings a farthing when it stands at the common oven, once a day, and in September the reapers' bread and ale bring the rest of twopence. Nobody works on Sundays and feasts, though the smith still buys and sells. What people have at home is in [`assets/life/stock.json`](../assets/life/stock.json). It goes down when they sell and comes back on a day, and whoever has no money left cannot buy anything.
 
 ### Graphics
 

@@ -224,7 +224,7 @@ pub(super) struct Atlas {
     owners: Vec<Option<(u32, Owner)>>,
     /// Next unused page and the end, for bodies, blades and ground.
     ranges: [[usize; 2]; 3],
-    free: Vec<u16>,
+    free: [Vec<u16>; 3],
     queue: RefCell<Queue>,
     /// Page that is due next, and pages owed so far.
     due: (usize, f32),
@@ -240,7 +240,7 @@ impl Atlas {
             table: vec![[0; 2]; SLOTS],
             owners: vec![None; PAGES],
             ranges: [[0; 2]; 3],
-            free: Vec::with_capacity(GROUND),
+            free: [vec![], vec![], Vec::with_capacity(GROUND)],
             queue: Default::default(),
             due: (0, 0.),
         };
@@ -260,7 +260,7 @@ impl Atlas {
             [BODIES, BODIES + BLADES],
             [BODIES + BLADES, PAGES],
         ];
-        self.free.clear();
+        self.free.iter_mut().for_each(Vec::clear);
         self.due = (0, 0.);
         let q = self.queue.get_mut();
         q.soon.clear();
@@ -290,9 +290,7 @@ impl Atlas {
         let entry = (0..REACH)
             .map(|i| (start + i) % SLOTS)
             .find(|&i| self.table[i][0] == 0)?;
-        let page = if class == 2
-            && let Some(page) = self.free.pop()
-        {
+        let page = if let Some(page) = self.free[class].pop() {
             page
         } else {
             let [next, end] = &mut self.ranges[class];
@@ -320,7 +318,7 @@ impl Atlas {
         i
     }
 
-    /// Return a ground page. Later keys on the same walk close the gap.
+    /// Return a page to its class. Later keys on the same walk close the gap.
     pub fn close(&mut self, page: u16) {
         let Some((key, _)) = self.owners[page as usize].take() else {
             return;
@@ -334,7 +332,9 @@ impl Atlas {
                 next = (next + 1) % SLOTS;
                 let other = self.table[next][0];
                 if other == 0 {
-                    self.free.push(page);
+                    let class =
+                        [BODIES, BODIES + BLADES].partition_point(|&end| end <= page as usize);
+                    self.free[class].push(page);
                     return;
                 }
                 // Move it only if its own walk passes the hole.

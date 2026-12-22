@@ -15,9 +15,6 @@ use crate::people::{Frame, Rigid};
 use glam::Vec3;
 
 const LANES: usize = 175;
-/// Guard to point.
-const LENGTH: f32 = 0.695;
-const PITCH: f32 = LENGTH / (LANES - 1) as f32;
 /// The blade never crosses more than half a cell between two samples.
 const STRIDE: f32 = 0.004;
 /// A point opens a slot of this width as it is pushed in.
@@ -68,15 +65,6 @@ const CHOP: f32 = 2.8;
 const FLAT: f32 = 0.42;
 /// The edge has stopped once it opens less than this, in m² a second.
 const SETTLED: f32 = 0.02;
-
-fn half_width(along: f32) -> f32 {
-    let t = (along - 0.014) / 0.871;
-    if t < 1. {
-        0.0218 - 0.01435 * t.max(0.)
-    } else {
-        0.00745 - 0.00728 * (along - 0.885) / 0.115
-    }
-}
 
 /// A joint that the blade may meet during this step.
 #[derive(Clone, Copy)]
@@ -197,6 +185,8 @@ struct Touch {
 }
 
 pub(super) struct Contact {
+    /// From one place on the blade that last met the body to the next.
+    pitch: f32,
     lanes: Box<[Lane; LANES]>,
     /// Slits whose place along the blade has gone on into another part.
     past: Vec<(usize, Slit)>,
@@ -223,6 +213,7 @@ pub(super) struct Contact {
 impl Default for Contact {
     fn default() -> Self {
         Self {
+            pitch: 0.,
             lanes: Box::new([Lane::default(); LANES]),
             past: vec![],
             touches: Vec::with_capacity(LANES),
@@ -282,17 +273,18 @@ struct Guard {
 
 impl Guard {
     /// The weight of one place along a blade that does not part what is there.
-    fn add(&mut self, held: Cover, deep: bool, thrust: bool) -> f32 {
+    /// `pitch` is the length of the blade that the place stands for.
+    fn add(&mut self, pitch: f32, held: Cover, deep: bool, thrust: bool) -> f32 {
         if held == 0 {
-            self.felt += PITCH;
-            return PITCH;
+            self.felt += pitch;
+            return pitch;
         }
         let push = armour::push(held, deep);
         self.point |= thrust;
         self.held |= held;
         self.beside = self.beside.max(armour::DENT * push);
-        self.felt += PITCH * push * armour::felt(held, deep);
-        PITCH * push
+        self.felt += pitch * push * armour::felt(held, deep);
+        pitch * push
     }
 }
 
@@ -329,7 +321,7 @@ impl Contact {
             .iter()
             .filter(|l| l.cell != 0 && l.sunk > 0.012)
             .count() as f32
-            * PITCH
+            * self.pitch
     }
 
     /// Resist one part of a step. `t` is the place within the step of `dt`
@@ -349,8 +341,12 @@ impl Contact {
     ) -> Option<(Vec3, Vec3, usize)> {
         self.stamp += 1;
         self.touches.clear();
-        let blade = Blade::at(body.matrix());
-        let axis = (blade.tip - blade.base) / LENGTH;
+        let blade = body.blade();
+        let length = blade.make.length();
+        let half_width = |along| blade.make.half_width(along);
+        let pitch = length / (LANES - 1) as f32;
+        self.pitch = pitch;
+        let axis = (blade.tip - blade.base) / length;
         let flat = axis.cross(blade.edge);
         let mut force = Spread::default();
         let mut hold = Spread::default();
@@ -363,7 +359,7 @@ impl Contact {
             let place = n.from.between(n.to, t);
             let turn = place.rotation.conjugate();
             let local = blade.local(place);
-            let spine = (local.tip - local.base) / LENGTH;
+            let spine = (local.tip - local.base) / length;
             let Some([u, v]) = n.bounds.interval(local.base, local.tip - local.base, 0.022) else {
                 continue;
             };
@@ -385,7 +381,7 @@ impl Contact {
                 let leading = across.dot(local.edge);
                 let side = if leading < 0. { -1. } else { 1. };
                 let p =
-                    local.base + spine * (along * LENGTH) + local.edge * (side * half_width(along));
+                    local.base + spine * (along * length) + local.edge * (side * half_width(along));
                 let Some((cell, layers)) = anatomy.cell(p, joint) else {
                     continue;
                 };
@@ -401,7 +397,7 @@ impl Contact {
                 } else {
                     0.
                 };
-                let rate = PITCH * pace + POINT * thrust;
+                let rate = pitch * pace + POINT * thrust;
                 let fresh = layers & CUT == 0;
                 let edge = leading.abs() / pace.max(1e-4);
                 let swift = if layers & BONE != 0 {
@@ -420,12 +416,12 @@ impl Contact {
                 let held = if fresh { lane.cover & over } else { 0 };
                 let solid = body_cell || held != 0;
                 let parts = fresh && held == 0 && swift && (edge > FLAT || thrust > pace);
-                let mut load = if solid { DRAG * PITCH } else { 0. };
+                let mut load = if solid { DRAG * pitch } else { 0. };
                 let moving = carry[0].lerp(carry[1], along);
                 if parts {
                     // Only what it opens sideways suffers from a poor angle.
                     let angle = edge.max(FLAT).powi(-4);
-                    let opened = PITCH * pace * angle + POINT * thrust;
+                    let opened = pitch * pace * angle + POINT * thrust;
                     load += cost(layers, joint) * opened / total;
                 } else if fresh && solid {
                     // Deep inside there is no surface. The edge then stays
@@ -435,18 +431,18 @@ impl Contact {
                         outward += place.rotation * out;
                     }
                     stopped += 1;
-                    let weight = guard.add(held, body_cell, thrust > pace);
+                    let weight = guard.add(pitch, held, body_cell, thrust > pace);
                     blunt.add(along, weight, moving, side);
                 }
                 force.add(along, load, moving, side);
-                let deep = (lane.sunk * 25.).min(1.) * PITCH;
+                let deep = (lane.sunk * 25.).min(1.) * pitch;
                 if body_cell && deep > 0. {
                     hold.add(along, deep, moving, side);
                 }
                 let struck = solid && fresh && total > BITE;
                 if (parts || struck) && self.bite.is_none() {
                     let q = blade.base
-                        + axis * (along * LENGTH)
+                        + axis * (along * length)
                         + blade.edge * (side * half_width(along));
                     self.bite = Some(Bite {
                         point: q,
@@ -519,7 +515,7 @@ impl Contact {
             let side = force.side / force.sum;
             for along in force.pair() {
                 let q = blade.base
-                    + axis * (along * LENGTH)
+                    + axis * (along * length)
                     + blade.edge * (side * half_width(along.clamp(0., 1.)));
                 let arm = q - body.position;
                 let v = body.velocity_at(arm) - carry;
@@ -546,7 +542,7 @@ impl Contact {
             let side = blunt.side / blunt.sum;
             for along in blunt.pair() {
                 let q = blade.base
-                    + axis * (along * LENGTH)
+                    + axis * (along * length)
                     + blade.edge * (side * half_width(along.clamp(0., 1.)));
                 let arm = q - body.position;
                 let v = body.velocity_at(arm) - carry;
@@ -574,7 +570,7 @@ impl Contact {
         if hold.sum > 0. {
             let carry = hold.carry / hold.sum;
             for along in hold.pair() {
-                let q = blade.base + axis * (along * LENGTH);
+                let q = blade.base + axis * (along * length);
                 let arm = q - body.position;
                 let slip = (body.velocity_at(arm) - carry).dot(flat);
                 let limit = 0.5 * HOLD * hold.sum * h;
@@ -745,7 +741,7 @@ impl Contact {
                 layers: part.layers,
                 spine: slit.spine,
                 inward: slit.inward,
-                length: slits.len() as f32 * PITCH,
+                length: slits.len() as f32 * self.pitch,
                 depth: deepest.depth,
                 through: deepest.through,
                 area: part.area,

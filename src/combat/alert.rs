@@ -100,6 +100,13 @@ impl Alert {
         }
     }
 
+    /// Leave the guard, if he is on it.
+    pub fn sink(&mut self) {
+        if self.on {
+            self.turn(false);
+        }
+    }
+
     /// The mouse goes on past the edge of the man he is locked on to. A
     /// short push only leans the view away from him. A longer one lets go.
     pub fn lean(&mut self, by: f32) {
@@ -150,7 +157,7 @@ impl Duel {
         let up = !other.response.down();
         let busy = man.stroke.in_use();
         let armed = self.armed();
-        let hostile = self.rival.hostile();
+        let hostile = self.rival.hostile() && self.truce.is_none();
         let a = &mut self.alert;
         a.push -= a.push.clamp(-BACK * dt, BACK * dt);
         a.free = (a.free - dt).max(0.);

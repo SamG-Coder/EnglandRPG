@@ -6,8 +6,14 @@ use crate::{motion::Thermal, nvidia::layers::Layer};
 use anyhow::{Context, Result, ensure};
 use bytemuck::Zeroable;
 use flate2::read::ZlibDecoder;
+use glam::Vec3;
 use serde::Deserialize;
-use std::{collections::BTreeSet, io::Read, ops::Range, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    io::Read,
+    ops::Range,
+    path::{Path, PathBuf},
+};
 
 const LIST: &str = include_str!("../../assets/life/objects.json");
 /// Nothing longer than a man can be carried about, in metres from where it
@@ -26,6 +32,13 @@ pub struct Model {
     #[serde(default)]
     pub glows: Option<Layer>,
     pub copies: usize,
+    /// Linear red, green and blue that an undyed cloth takes on.
+    #[serde(default = "undyed")]
+    pub dye: [f32; 3],
+}
+
+fn undyed() -> [f32; 3] {
+    [1.; 3]
 }
 
 /// One copy, which consists of one part of the scene for each material.
@@ -44,20 +57,31 @@ pub fn list() -> Result<Vec<Model>> {
         models.iter().all(|m| (1..=16).contains(&m.copies)),
         "between one and sixteen copies of an object"
     );
+    ensure!(
+        (models.iter().flat_map(|m| m.dye)).all(|part| (0.0..=1.).contains(&part)),
+        "a dye takes light away"
+    );
     Ok(models)
 }
 
-struct Surface {
-    layer: Layer,
-    chart: Vec<u32>,
-    vertices: Vec<Vertex>,
-    indices: Vec<u32>,
+/// Everything of one material, with the chart that belongs to it.
+pub(crate) struct Surface {
+    pub layer: Layer,
+    pub(super) chart: Vec<u32>,
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
 }
 
 fn words<const N: usize>(reader: &mut &[u8]) -> Result<[usize; N]> {
     let mut raw = [[0; 4]; N];
     reader.read_exact(raw.as_flattened_mut())?;
     Ok(raw.map(|v| u32::from_le_bytes(v) as usize))
+}
+
+/// Read one model. The swords of a fight come in the same form.
+pub(crate) fn open(file: &Path) -> Result<Vec<Surface>> {
+    let bytes = std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
+    read(&bytes).with_context(|| format!("in {}", file.display()))
 }
 
 fn read(bytes: &[u8]) -> Result<Vec<Surface>> {
@@ -96,10 +120,10 @@ fn read(bytes: &[u8]) -> Result<Vec<Surface>> {
         let mut indices = vec![0u32; 3 * faces];
         reader.read_exact(bytemuck::cast_slice_mut(&mut indices))?;
         ensure!(
-            vertices
-                .iter()
-                .all(|v| v.position.truncate().length() < REACH && v.uv.z == -1.)
-                && indices.iter().all(|&i| (i as usize) < points),
+            vertices.iter().all(|v| {
+                let near = v.position.truncate().length() < REACH;
+                near && (0. ..=1.).contains(&v.position.w) && v.uv.z == -1.
+            }) && indices.iter().all(|&i| (i as usize) < points),
             "invalid surface of an object"
         );
         surfaces.push(Surface {
@@ -120,9 +144,7 @@ impl Shelf {
     pub fn open(models: &[Model], capacity: &mut Capacity) -> Result<Self> {
         let mut shelf = Vec::with_capacity(models.len());
         for model in models {
-            let bytes = std::fs::read(&model.file)
-                .with_context(|| format!("reading {}", model.file.display()))?;
-            let surfaces = read(&bytes).with_context(|| model.name.clone())?;
+            let surfaces = open(&model.file)?;
             for it in &surfaces {
                 capacity.vertices += it.vertices.len();
                 capacity.indices += it.indices.len() * model.copies;
@@ -141,6 +163,7 @@ impl Shelf {
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {
                     v.uv.z = map_address(address)?;
+                    v.color *= Vec3::from(model.dye).extend(1.);
                 }
                 it.indices.iter_mut().for_each(|i| *i += start);
                 scene.vertices.append(&mut it.vertices);

@@ -150,10 +150,9 @@ impl Balance {
         let feet = std::array::from_fn::<_, 2, _>(|i| Patch::sense(stance.feet[i], floor, legs[i]));
         let mut com = stance.mass_centre;
         if sword.held() && sword.moving() {
-            let centre = sword
-                .transform()
-                .transform_point3(Vec3::Z * super::sword::CENTRE);
-            com = com.lerp(centre, super::sword::MASS / (MASS + super::sword::MASS));
+            let make = sword.make;
+            let centre = sword.transform().transform_point3(Vec3::Z * make.centre);
+            com = com.lerp(centre, make.mass / (MASS + make.mass));
         }
         self.gauge.com = com.to_array();
         self.gauge.feet = feet.map(|f| f.pads);

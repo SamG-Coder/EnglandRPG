@@ -120,6 +120,7 @@ impl Live {
                 gate: None,
                 errand: None,
                 kept: false,
+                way: None,
             };
             let bout = self.bout.as_mut().unwrap();
             let start = Instant::now();

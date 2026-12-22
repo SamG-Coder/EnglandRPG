@@ -5,7 +5,7 @@ use super::{
     Frame, Rigid, Walk, digits,
     skeleton::*,
     stride::side,
-    sword::{Chain, Guard},
+    sword::{Chain, Guard, Reach},
 };
 use glam::{Quat, Vec2, Vec3};
 
@@ -46,6 +46,11 @@ pub(super) fn mirrored(r: Rigid) -> Rigid {
 
 fn flipped(v: Vec3) -> Vec3 {
     Vec3::new(-v.x, v.y, v.z)
+}
+
+/// The right side as it is, and the left one in the mirror.
+fn seen(i: usize, r: Rigid) -> Rigid {
+    if i == 1 { mirrored(r) } else { r }
 }
 
 impl Walk {
@@ -159,41 +164,14 @@ impl Walk {
 
     /// One arm and hand under a ledge at `[place, fingers, palm]`, each joint
     /// as the one that carries it sees it.
-    fn held_from_below(
-        &self,
-        i: usize,
-        collar: Rigid,
-        [at, fingers, palm]: [Vec3; 3],
-    ) -> [Rigid; 18] {
-        // Both arms are solved as a right one.
-        let other = i == 1;
-        let turn = |r: Rigid| if other { mirrored(r) } else { r };
-        let see = |v: Vec3| if other { flipped(v) } else { v };
-        let parent = turn(collar);
-        let [_, elbow, wrist] = self.right_arm();
-        let chain = Chain {
-            shoulder: self.shoulder(0),
-            elbow,
-            wrist,
-            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * self.stature),
-            parent,
-        };
-        let [edge, up] = [see(fingers), see(palm)];
-        let goal = Guard {
-            grip: see(at),
-            blade: edge.cross(up).normalize(),
-            edge,
-            ..Guard::READY
-        };
-        let near = chain.sweep(REST, REST, goal, &[], 14);
-        let angle = chain.sweep(near, near, goal, &[], 10);
-        let reach = chain.pose(angle);
+    fn held_from_below(&self, i: usize, collar: Rigid, goal: [Vec3; 3]) -> [Rigid; 18] {
+        let reach = self.reaching(i, collar, REST, goal, 1);
         let digits = digits::under(reach.hand, self.stature);
         let undo = self.arm_bind(0);
         let whole = [reach.upper, reach.fore, reach.hand];
         let mut all = [Rigid::ID; 18];
         for (to, from) in all.iter_mut().zip(whole.into_iter().chain(digits)) {
-            *to = turn(from.then(undo));
+            *to = seen(i, from.then(undo));
         }
         std::array::from_fn(|k| {
             let by = match k {
@@ -204,6 +182,61 @@ impl Walk {
             };
             by.undo().then(all[k])
         })
+    }
+
+    /// Upper arm, forearm and hand on their way to `[place, fingers, palm]`,
+    /// each as the one that carries it sees it. What the place leaves open
+    /// stays near `rest`.
+    pub(super) fn arm_to(
+        &self,
+        i: usize,
+        collar: Rigid,
+        rest: [f32; 7],
+        goal: [Vec3; 3],
+    ) -> [Rigid; 3] {
+        let reach = self.reaching(i, collar, rest, goal, 4);
+        let undo = self.arm_bind(0);
+        let [upper, fore, hand] =
+            [reach.upper, reach.fore, reach.hand].map(|joint| seen(i, joint.then(undo)));
+        [
+            collar.undo().then(upper),
+            upper.undo().then(fore),
+            fore.undo().then(hand),
+        ]
+    }
+
+    /// Both arms are solved as a right one. More rounds come nearer to the
+    /// goal and leave the rest further behind.
+    fn reaching(
+        &self,
+        i: usize,
+        collar: Rigid,
+        rest: [f32; 7],
+        [at, fingers, palm]: [Vec3; 3],
+        rounds: usize,
+    ) -> Reach {
+        let see = |v: Vec3| if i == 1 { flipped(v) } else { v };
+        let [_, elbow, wrist] = self.right_arm();
+        let chain = Chain {
+            shoulder: self.shoulder(0),
+            elbow,
+            wrist,
+            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * self.stature),
+            parent: seen(i, collar),
+            steel: [0.; 2],
+        };
+        let [edge, up] = [see(fingers), see(palm)];
+        let goal = Guard {
+            grip: see(at),
+            blade: edge.cross(up).normalize(),
+            edge,
+            ..Guard::READY
+        };
+        let mut near = chain.sweep(rest, rest, goal, &[], 14);
+        for _ in 0..rounds {
+            near = chain.sweep(near, near, goal, &[], 10);
+        }
+        chain.pose(near)
     }
 
     /// Shoulder, elbow and wrist of the right arm as he was fitted.

@@ -187,6 +187,7 @@ fn combat_a_truce_keeps_the_peace() {
             eye,
             look: Vec2::Y,
             armed,
+            free: false,
         }));
         rig.restart();
         let mut acts = encounter(&QUICK);

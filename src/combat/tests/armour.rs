@@ -63,7 +63,8 @@ fn cut(man: &mut Fighter, aim: &Aim, speed: f32) -> Blow {
         rotation: Quat::from_mat3(&Mat3::from_cols(edge, spine.cross(edge), spine)),
         offset: place.point(aim.middle) - spine * 0.56 - edge * 0.20,
     };
-    strike(man, aim, Body::thrown(start, edge * hand, spin), &frame)
+    let body = Body::thrown(<&Make>::default(), start, edge * hand, spin);
+    strike(man, aim, body, &frame)
 }
 
 fn strike(man: &mut Fighter, aim: &Aim, mut body: Body, frame: &Frame) -> Blow {
@@ -73,7 +74,7 @@ fn strike(man: &mut Fighter, aim: &Aim, mut body: Body, frame: &Frame) -> Blow {
     let mut hits = vec![];
     let mut response = Response::default();
     for _ in 0..24 {
-        let now = Blade::at(body.matrix());
+        let now = body.blade();
         let next = |p: Vec3| p + body.velocity_at(p - body.position) * STEP;
         let ahead = Blade {
             base: next(now.base),

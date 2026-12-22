@@ -96,6 +96,7 @@ impl Stage {
             gate: Some(&mut self.gate),
             errand: Some(&mut self.errand),
             kept: false,
+            way: None,
         };
         self.view = self
             .bout

@@ -213,13 +213,21 @@ impl Canvas {
         let (tag, title) = match p.page {
             Page::Pause => ("PAUSED", place),
             Page::Options => ("PAUSED", "Options"),
+            Page::Keys => ("PAUSED", "Keys"),
             Page::Audio => ("OPTIONS", "Audio"),
             Page::Resolution => ("OPTIONS", "Resolution"),
             Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
             Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
             Page::Neural(editor) => editor.title(),
             Page::Fight(sheet) => sheet.title(),
-            Page::Pack(_) => ("WILLIAM WEDOWSON", "Clothes and pack"),
+            Page::Pack(view) => (
+                p.scene.stock.map_or("", |stock| stock.who),
+                if view.shelf.trades() {
+                    "Trade"
+                } else {
+                    "Clothes and pack"
+                },
+            ),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Weather => ("SCENE CONTROLS", "Weather"),
@@ -414,7 +422,9 @@ impl Canvas {
                 }
             }
             Kind::Thing(place) => {
-                self.text(b.label, [x + 14, middle], 18., accent, Align::Left);
+                // Nobody gives anything for it.
+                let ink = if b.detail.is_empty() { SOFT } else { accent };
+                self.text(b.label, [x + 14, middle], 18., ink, Align::Left);
                 self.text(place, [x + w - 88, middle], 16., GOLD, Align::Right);
                 self.text(&b.detail, [x + w - 12, middle], 17., SOFT, Align::Right);
             }
@@ -458,17 +468,19 @@ impl Canvas {
             self.fill(Rect(508, 176, 3, 272), SOFT, 0.20);
             self.fill(Rect(508, from, 3, to - from), GOLD, 0.70);
         }
-        self.text("All you carry", [24, 465], 17., SOFT, Align::Left);
-        self.text(stock.load, [498, 465], 17., PAPER, Align::Right);
-        let [state, act] = view.notes(stock, hover);
-        self.text(state, [24, 500], 17., SOFT, Align::Left);
-        self.text(act, [24, 523], 17., GOLD, Align::Left);
-        self.rule(13, 544, 507);
+        self.text("All you carry", [24, 463], 17., SOFT, Align::Left);
+        self.text(stock.load, [498, 463], 17., PAPER, Align::Right);
+        for (i, note) in view.notes(stock, hover).into_iter().enumerate() {
+            // Lines that begin with a key say what it does.
+            let tint = if note.contains("   ") { GOLD } else { SOFT };
+            self.text(note, [24, 493 + 21 * i as i32], 17., tint, Align::Left);
+        }
+        self.rule(13, 551, 507);
         // Many coins of every kind need three lines, and those have to be small.
         let (sum, first, step, size) = if self.lines(stock.coins, 16., 316.).len() > 2 {
             (573, 598, 15, 14.)
         } else {
-            (577, 603, 20, 16.)
+            (580, 605, 20, 16.)
         };
         self.heading(stock.purse, 24, sum, 30., GOLD);
         let beside = 36 + crate::legend::length(self.serif, stock.purse, 30.) as i32;
@@ -540,6 +552,18 @@ impl Canvas {
                     Feedback::CouldNotRestart | Feedback::None => "",
                 };
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
+            }
+            Page::Keys => {
+                let mut y = 147;
+                for group in keys::GROUPS {
+                    self.caption(group.name, 20, y);
+                    for [key, does] in group.keys {
+                        y += 23;
+                        self.text(key, [22, y], 17., GOLD, Align::Left);
+                        self.text(does, [150, y], 17., PAPER, Align::Left);
+                    }
+                    y += 36;
+                }
             }
             Page::Audio => {
                 self.caption("VOLUME", 20, 144);

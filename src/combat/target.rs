@@ -163,7 +163,8 @@ impl Duel {
         let at = self.rival.eye;
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
         let up = !man.response.down() && !other.response.down();
-        (self.alert.on && self.target.locked && up && apart < LOSE).then_some(at)
+        let fights = self.alert.on && self.truce.is_none();
+        (fights && self.target.locked && up && apart < LOSE).then_some(at)
     }
 
     /// The mouse moves over him, in radians of view, right and up. What it

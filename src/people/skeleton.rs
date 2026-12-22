@@ -2,7 +2,7 @@
 //! All poses transform from the same relaxed bind, including the feet.
 //! Local forward is -Y. Move the root instance outside of skinning.
 use super::{
-    Rigid, Walk, gaze,
+    Press, Rigid, Walk, gaze,
     life::{Drive, Vital},
     ramp,
     stride::side,
@@ -67,6 +67,8 @@ pub(crate) struct Frame {
     /// the placement stored with the fitted actor.
     pub facing: Option<Quat>,
     pub joints: [Rigid; JOINTS],
+    /// The seat below him, while there is one.
+    pub press: Option<Press>,
 }
 
 impl Frame {
@@ -81,6 +83,20 @@ impl Frame {
                 .map(|(a, b)| if a == b { a } else { a.slerp(b, t) })
                 .or(end.facing),
             joints: std::array::from_fn(|i| self.joints[i].between(end.joints[i], t)),
+            press: end.press,
+        }
+    }
+
+    /// Above the chest he has gone this far from the pose that he had before.
+    /// Trunk and legs keep theirs.
+    pub(crate) fn leave(&mut self, before: &[Rigid; JOINTS], share: f32) {
+        let legs = [0, 1].map(|i| limb(i) + THIGH..=limb(i) + TOE);
+        let after = self.joints;
+        for i in NECK..JOINTS {
+            if let Some(by) = carrier(i).filter(|_| !legs.iter().any(|leg| leg.contains(&i))) {
+                let [start, end] = [before, &after].map(|j| j[by].undo().then(j[i]));
+                self.joints[i] = self.joints[by].then(start.between(end, share));
+            }
         }
     }
 
@@ -124,9 +140,10 @@ impl Frame {
 pub(super) struct Leg {
     pub(super) hip: Vec3,
     pub(super) knee: Vec3,
-    ankle: Vec3,
-    a: f32,
-    b: f32,
+    pub(super) ankle: Vec3,
+    /// Thigh and shin.
+    pub(super) a: f32,
+    pub(super) b: f32,
 }
 
 pub(super) fn bone(start: Vec3, end: Vec3, from: Vec3, to: Vec3) -> Rigid {
@@ -175,16 +192,24 @@ impl Leg {
     }
 
     pub(super) fn solve(&self, pelvis: Rigid, leg: &mut [Rigid]) {
+        self.bend(pelvis, leg, self.ahead(pelvis, leg[FOOT]));
+    }
+
+    /// The knee opens half way between the hips and the toes.
+    pub(super) fn ahead(&self, pelvis: Rigid, foot: Rigid) -> Vec3 {
+        let bearing = Vec3::new(0.062 * self.hip.x.signum(), -1., 0.);
+        let across = foot.rotation * Vec3::X;
+        (pelvis.rotation + Quat::from_rotation_z(across.y.atan2(across.x))) * bearing
+    }
+
+    /// The same with the knee on a side of its own choice.
+    pub(super) fn bend(&self, pelvis: Rigid, leg: &mut [Rigid], forward: Vec3) {
         let hip = pelvis.point(self.hip);
         let ankle = leg[FOOT].point(self.ankle);
         let axis = (ankle - hip).normalize();
         let len = hip.distance(ankle);
         let along = (len * len + self.a * self.a - self.b * self.b) / (2. * len);
         let lateral = (self.a * self.a - along * along).max(0.).sqrt();
-        // The knee opens half way between the hips and the toes.
-        let bearing = Vec3::new(0.062 * self.hip.x.signum(), -1., 0.);
-        let across = leg[FOOT].rotation * Vec3::X;
-        let forward = (pelvis.rotation + Quat::from_rotation_z(across.y.atan2(across.x))) * bearing;
         let knee = hip + along * axis + lateral * forward.reject_from_normalized(axis).normalize();
         leg[THIGH] = bone(self.hip, self.knee, hip, knee);
         leg[SHIN] = bone(self.knee, self.ankle, knee, ankle);
@@ -379,6 +404,7 @@ impl Walk {
             root,
             facing: None,
             joints: j,
+            press: None,
         }
     }
 }

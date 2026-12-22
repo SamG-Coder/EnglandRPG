@@ -2,7 +2,7 @@
 //! drawing thread. Skin is read whole, including the parts under clothing
 //! that the renderer leaves out, because blood runs there too.
 use super::sheet::{Mesh, Sheet};
-use crate::people::JOINTS;
+use crate::{combat::Make, people::JOINTS, scene::objects};
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, Vec3};
 use std::{
@@ -117,42 +117,15 @@ pub(super) fn reach(skin: &Sheet, joint: impl Fn(Vec3) -> usize) -> Vec<(Vec3, f
     boxes.into_iter().map(ball).collect()
 }
 
-/// Blade and grip of the sword, in the space of the grip.
-pub(super) fn sword(asset: &[u8]) -> Result<Sheet> {
-    let mut reader = asset.strip_prefix(b"SW01").context("wrong sword version")?;
-    let mut meshes = Vec::new();
-    while !reader.is_empty() {
-        let mut words = || -> Result<[usize; 2]> {
-            let (head, rest) = reader.split_at_checked(8).context("short sword file")?;
-            reader = rest;
-            Ok([0, 4].map(|i| u32::from_le_bytes(head[i..i + 4].try_into().unwrap()) as usize))
-        };
-        let [w, h] = words()?;
-        reader = reader.get(w * h * 12..).context("short sword chart")?;
-        let mut words = || -> Result<[usize; 2]> {
-            let (head, rest) = reader.split_at_checked(8).context("short sword file")?;
-            reader = rest;
-            Ok([0, 4].map(|i| u32::from_le_bytes(head[i..i + 4].try_into().unwrap()) as usize))
-        };
-        let [vertices, faces] = words()?;
-        let (raw, rest) = reader
-            .split_at_checked(vertices * VERTEX + faces * 12)
-            .context("short sword mesh")?;
-        reader = rest;
-        let start = vertices * VERTEX / 4;
-        meshes.push(Mesh {
-            points: (0..vertices)
-                .map(|v| {
-                    Vec3::from_array(std::array::from_fn(|k| {
-                        f32::from_le_bytes(word(raw, 16 * v + k))
-                    }))
-                })
-                .collect(),
-            threads: Vec::new(),
-            faces: (0..faces)
-                .map(|f| std::array::from_fn(|k| u32::from_le_bytes(word(raw, start + 3 * f + k))))
-                .collect(),
-        });
-    }
+/// Blade and grip of a sword, in the space of the grip.
+pub(super) fn sword(make: &Make) -> Result<Sheet> {
+    let mesh = |it: objects::Surface| Mesh {
+        points: (it.vertices.iter())
+            .map(|v| v.position.truncate())
+            .collect(),
+        threads: Vec::new(),
+        faces: it.indices.as_chunks::<3>().0.to_vec(),
+    };
+    let meshes: Vec<_> = objects::open(&make.file())?.into_iter().map(mesh).collect();
     Ok(Sheet::build(FINE, &meshes))
 }

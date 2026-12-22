@@ -1,9 +1,8 @@
 //! What he asks of his arm from one step to the next. The goal may jump.
 //! The bid moves towards it through angles that the joints can take, no
 //! harder than his hand can turn the sword, and round his own body.
-use super::super::sword::{AXIAL, CENTRE, MASS, TRANSVERSE};
-use super::{Angles, Arm, dot, inertia::Mass};
-use crate::people::sword::{ArmCommand, Links, MAX, MIN, RATE, STEEL, nearest};
+use super::{Angles, Arm, Make, dot, inertia::Mass};
+use crate::people::sword::{ArmCommand, Links, MAX, MIN, RATE, nearest};
 use glam::Vec3;
 
 /// Moment and force that a whole hand holds the sword with.
@@ -32,6 +31,13 @@ pub(in super::super) struct Bid {
     rate: Angles,
 }
 
+/// The sword in his hand, and the share of a whole grip that he has on it.
+#[derive(Clone, Copy)]
+pub(in super::super) struct Held {
+    pub make: &'static Make,
+    pub firm: f32,
+}
+
 fn map(f: impl Fn(usize) -> f32) -> Angles {
     std::array::from_fn(f)
 }
@@ -51,14 +57,13 @@ impl Bid {
         })
     }
 
-    /// `firm` is the share of a whole grip that he has, and `strength` what
-    /// is left at each joint. `haste` is how much of it he sets off with.
-    /// Above one he puts his whole body into it.
+    /// `strength` is what is left at each joint, and `haste` how much of it
+    /// he sets off with. Above one he puts his whole body into it.
     pub fn follow(
         &mut self,
         command: &mut ArmCommand,
         arm: &Arm,
-        firm: f32,
+        Held { make, firm }: Held,
         strength: Angles,
         haste: f32,
         h: f32,
@@ -77,7 +82,8 @@ impl Bid {
         let whole = ((all - 1.) / super::super::stroke::ALL).min(1.);
         let links = command.links(command.base, self.angle);
         let hold = Hold {
-            still: self.still(command, &links, arm, h),
+            make,
+            still: self.still(make, command, &links, arm, h),
             limb: (whole > 0.)
                 .then(|| Mass::limb(&links, self.rate, arm.heave, arm.twist.angular).0),
             most: arm.reserve(self.angle, self.rate, strength),
@@ -86,7 +92,8 @@ impl Bid {
             whole,
             links: &links,
         };
-        let hard = HARD * all * arm.vigour(strength).clamp(0.1, 1.2);
+        // The same force sets a heavier blade off and stops it more slowly.
+        let hard = HARD * all * arm.vigour(strength).clamp(0.1, 1.2) / make.swing();
         let strain = |a: Angles| hold.strain(a).max(dot(a, a).sqrt() / hard);
         // A goal that jumps has no pace to match.
         let jump = (0..7).any(|i| (goal[i] - last[i]).abs() > 1.6 * RATE[i] * h);
@@ -103,7 +110,8 @@ impl Bid {
             let back = way.map(|v| -v);
             let end = command.links(command.base, goal);
             let there = Hold {
-                still: Load::new(&end, Vec3::Z * 9.81, Vec3::ZERO),
+                make,
+                still: Load::new(make, &end, Vec3::Z * 9.81, Vec3::ZERO),
                 limb: None,
                 most: arm.reserve(goal, [0.; 7], strength),
                 firm: hold.firm,
@@ -136,9 +144,10 @@ impl Bid {
 
     /// What the sword takes from the hand while no joint speeds up: its
     /// weight, its swing and the way his shoulder moves.
-    fn still(&self, command: &ArmCommand, links: &Links, arm: &Arm, h: f32) -> Load {
+    fn still(&self, make: &Make, command: &ArmCommand, links: &Links, arm: &Arm, h: f32) -> Load {
         let base = command.base;
-        let middle = |links: &Links| (links.hilt.w_axis + links.hilt.z_axis * CENTRE).truncate();
+        let middle =
+            |links: &Links| (links.hilt.w_axis + links.hilt.z_axis * make.centre).truncate();
         let away = |t: f32| {
             let angle = map(|i| self.angle[i] + self.rate[i] * t);
             middle(&command.links(base, angle)) - base.position
@@ -146,14 +155,21 @@ impl Bid {
         let here = middle(links) - base.position;
         let swing = (away(h) - here - (here - away(-h))) / (h * h);
         let heave = arm.heave.linear + arm.heave.angular.cross(here);
-        Load::new(links, swing + heave + Vec3::Z * 9.81, arm.heave.angular)
+        Load::new(
+            make,
+            links,
+            swing + heave + Vec3::Z * 9.81,
+            arm.heave.angular,
+        )
     }
 
     /// The nearer the blade is to his own legs, trunk, head or free arm,
     /// the slower it may close on them.
     fn shy(&mut self, command: &ArmCommand, links: &Links) {
         let grip = links.hilt.w_axis.truncate();
-        let blade = STEEL.map(|s| grip + links.hilt.z_axis.truncate() * s);
+        let blade = command
+            .steel()
+            .map(|s| grip + links.hilt.z_axis.truncate() * s);
         for _ in 0..2 {
             for rod in &command.own {
                 let [p, q] = nearest(blade, rod.ends);
@@ -183,13 +199,16 @@ struct Load {
 
 impl Load {
     /// To speed its middle and its turning up like this.
-    fn new(links: &Links, speed: Vec3, spin: Vec3) -> Self {
+    fn new(make: &Make, links: &Links, speed: Vec3, spin: Vec3) -> Self {
+        let Make {
+            transverse, axial, ..
+        } = *make;
         let axis = links.hilt.z_axis.truncate();
-        let force = speed * MASS;
-        let turn = spin * TRANSVERSE + axis * (axis.dot(spin) * (AXIAL - TRANSVERSE));
+        let force = speed * make.mass;
+        let turn = spin * transverse + axis * (axis.dot(spin) * (axial - transverse));
         Self {
             force,
-            moment: turn + (axis * CENTRE).cross(force),
+            moment: turn + (axis * make.centre).cross(force),
         }
     }
 
@@ -207,6 +226,7 @@ fn part(want: f32, held: f32, most: f32) -> f32 {
 
 /// What his hand, forearm and wrist hold at one moment, and could hold.
 struct Hold<'a> {
+    make: &'a Make,
     links: &'a Links,
     still: Load,
     /// The weight of the arm itself, where he goes to the limit of it.
@@ -222,7 +242,7 @@ struct Hold<'a> {
 impl Hold<'_> {
     /// What the sword asks of the hand if the joints speed up like this.
     fn load(&self, a: Angles) -> Load {
-        let arm = self.links.hilt.z_axis.truncate() * CENTRE;
+        let arm = self.links.hilt.z_axis.truncate() * self.make.centre;
         let mut speed = Vec3::ZERO;
         let mut spin = Vec3::ZERO;
         for (i, rate) in a.into_iter().enumerate() {
@@ -230,7 +250,7 @@ impl Hold<'_> {
             speed += shift * rate;
             spin += turn * rate;
         }
-        Load::new(self.links, speed, spin)
+        Load::new(self.make, self.links, speed, spin)
     }
 
     /// Share of what his fingers have left that this would take.
