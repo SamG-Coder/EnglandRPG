@@ -104,13 +104,15 @@ To use another prepared walking fit, pass its manifest directly to the engine.
 
 ### The working week
 
-Four days in September 1368 with two fitted residents. The smith has William's sword, and he earns the price back by carrying dough to the common oven. It lasts about ten minutes. What it stands for and what is left out is in [work and prices](story/work.md#the-first-playable-piece).
+Four days in September 1368 with two or more fitted residents. The smith has William's sword, and he earns the price back by carrying dough to the common oven. It lasts about ten minutes. What it stands for and what is left out is in [work and prices](story/work.md#the-first-playable-piece).
 
 ~~~powershell
 .\out\EnglandRPG.exe --village --third-person --resident out/people/player/resident.json --opponent out/people/second/resident.json --work
 ~~~
 
 **X** lifts and sets down the trough, swings the gate, pays the smith and hurries the lines in the dark. **R** begins the day again. Nobody can start a fight during the week. The viewpoints, the guided walk and flying are switched off.
+
+The opponent plays the smith. `--neighbour FILE` adds somebody who only lives there, up to two of them, first Alan and then Richard. He looks at whoever comes near, turns round to somebody who stays and has something to say each day. It works in the Village without `--work` too, where he keeps his place beside the lane and says nothing. Everybody has to be [fitted with `--walk`](../tools/people/README.md).
 
 ### Graphics
 

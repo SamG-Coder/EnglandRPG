@@ -224,7 +224,8 @@ impl Gate {
         self.shut = shut.map(|shut| f32::from(u8::from(shut)));
         self.reopen = shut;
         self.action = None;
-        floor.moving.copy_from_slice(&self.obstacles());
+        let own = self.obstacles();
+        floor.moving[..own.len()].copy_from_slice(&own);
     }
 
     /// Both leaves have come to rest shut.

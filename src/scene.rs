@@ -16,6 +16,9 @@ pub(crate) mod spare;
 mod surface_mips;
 pub(crate) mod surface_table;
 
+/// The player and the man he can fight.
+pub(crate) const FIGHTERS: usize = 2;
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct Vertex {
@@ -257,11 +260,11 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[])
+        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[])
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[])
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[])
     }
 
     pub fn load_for_view(
@@ -269,19 +272,21 @@ impl Scene {
         pages: Option<&Path>,
         plants: Option<&Path>,
         residents: &[&Path],
+        neighbours: &[&Path],
     ) -> Result<Self> {
         if plants.is_none() && residents.is_empty() {
+            ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
                 Some(dir) => Self::load_streamed(path, dir),
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents)
+        Self::load_geometry(path, input, plants, residents, neighbours)
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[]).map(drop)
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[]).map(drop)
     }
 
     fn load_geometry(
@@ -289,6 +294,7 @@ impl Scene {
         input: mesh_merge::Input<'_>,
         plants: Option<&Path>,
         residents: &[&Path],
+        neighbours: &[&Path],
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -332,9 +338,13 @@ impl Scene {
             .transpose()?;
         let words = materials.as_ref().map_or(0, |(_, n)| *n);
         let mut capacity = Capacity::planned(&desc, &path, words)?;
-        ensure!(residents.len() <= resident::LIMIT, "too many residents");
+        ensure!(
+            residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
+            "too many residents"
+        );
         let outfits = residents
             .iter()
+            .chain(neighbours)
             .map(|file| {
                 ensure!(
                     desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
@@ -343,7 +353,7 @@ impl Scene {
                 resident::Outfit::open(file, &mut capacity)
             })
             .collect::<Result<Vec<_>>>()?;
-        let armed = residents.len() == 2;
+        let armed = residents.len() == FIGHTERS;
         if armed {
             arms::reserve(&mut capacity);
             spare::reserve(&mut capacity);
@@ -436,8 +446,9 @@ impl Scene {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
         }
-        for outfit in outfits {
-            outfit.append(&mut scene)?;
+        for (k, outfit) in outfits.into_iter().enumerate() {
+            let manner = (k + 1).saturating_sub(residents.len());
+            outfit.append(&mut scene, manner as u32)?;
         }
         if armed {
             arms::append(&mut scene)?;
@@ -478,6 +489,12 @@ impl Scene {
             && point(4) == c
             && point(5) == Vec3::new(a.x, c.y, 0.))
         .then_some([a.truncate(), c.truncate()])
+    }
+
+    /// The first two residents carry swords and can wound each other. Whoever
+    /// comes after them only lives there.
+    pub fn armed(&self) -> bool {
+        self.parts.iter().any(|p| p.kind == Kind::Equipment)
     }
 
     pub fn hearths(&self) -> &[[f32; 4]] {

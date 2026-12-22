@@ -160,7 +160,7 @@ impl Skinner {
             let first = piece.range.start;
             parts.push(Dispatch {
                 cloth: attachment,
-                contact: u32::from(s.actors.len() == 2),
+                contact: u32::from(actor.spare.is_some()),
                 bind: data.len() as u32,
                 vertex: first - prefix,
                 position: first,
@@ -182,7 +182,7 @@ impl Skinner {
                                 // With a cloth-cell anchor the weight word
                                 // is free. Preserve the original point for
                                 // marks, before subtracting the anchor.
-                                weight: if s.actors.len() == 2 {
+                                weight: if actor.spare.is_some() {
                                     rest_word(rest)
                                 } else {
                                     [0, 0]

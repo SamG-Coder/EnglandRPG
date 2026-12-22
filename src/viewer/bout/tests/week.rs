@@ -1,12 +1,13 @@
 //! The four days on the real ground, from the table to the smith and home.
 use super::{
     super::super::{
+        neighbours::Neighbours,
         understudy::Understudy,
-        work::{Place, Work},
+        work::{PLACES, Place, Work},
     },
     *,
 };
-use crate::scene::Scene;
+use crate::{scene::Scene, week::WORDS};
 
 fn village() -> (Scene, Footing) {
     let name = env::var_os("ENGLANDRPG_SITE")
@@ -26,12 +27,16 @@ struct Stage {
     floor: Footing,
     gate: Gate,
     errand: Errand,
+    others: Neighbours,
     view: Camera,
 }
 
 impl Stage {
-    fn new((scene, floor): (Scene, Footing), duel: Duel) -> Self {
+    fn new((scene, mut floor): (Scene, Footing), duel: Duel) -> Self {
         let view = Work::home(&floor);
+        let walk = duel.walk(0);
+        let people = PLACES.map(|days| (walk.clone(), days[0]));
+        let others = Neighbours::new(walk.clone(), people.into(), &mut floor).unwrap();
         Self {
             work: Work::new(),
             man: Understudy::new(),
@@ -39,6 +44,7 @@ impl Stage {
             bout: Bout::new(Box::new(duel), view),
             gate: scene.site.as_ref().unwrap().gate.clone().unwrap(),
             errand: Errand::new(&scene).unwrap(),
+            others,
             floor,
             view,
         }
@@ -47,6 +53,7 @@ impl Stage {
     /// One picture, as `Live::draw` makes it.
     fn draw(&mut self, dt: f32) {
         let place = Place {
+            neighbours: Some(&mut self.others),
             bout: &mut self.bout,
             floor: &mut self.floor,
             gate: &mut self.gate,
@@ -78,6 +85,7 @@ impl Stage {
             }
         }
         let eye = Some(self.view.eye);
+        self.work.seen.neighbour = self.others.nearest(self.view.eye);
         let dt = (self.work).pass(dt, eye, &self.bout, &self.gate, &self.errand);
         for act in acts {
             self.bout.hear(act, Duration::from_secs_f32(dt), dt);
@@ -136,6 +144,13 @@ fn whole(duel: Duel) {
         assert!(seconds < 1500.);
     }
     assert_eq!(days.len(), 5, "{days:?}");
+    // Each has his say on every day, and Alan sees him go home with it.
+    for (who, words) in WORDS.iter().enumerate() {
+        let part = if who == 0 { 0..5 } else { 0..3 };
+        for word in &words[part] {
+            assert!(told.contains(word), "nobody heard: {word}");
+        }
+    }
 }
 
 #[test]

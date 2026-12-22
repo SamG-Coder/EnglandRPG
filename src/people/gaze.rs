@@ -3,6 +3,7 @@
 use super::{
     Rigid, Walk, lids,
     life::{Habit, Nature, habit},
+    poise::Spring,
     ramp,
     skeleton::*,
 };
@@ -14,6 +15,7 @@ const BLINK: Habit = habit(103, 3.7, 0.62);
 const WHERE: u64 = 104; // to 106
 const DART: u64 = 107; // and 108
 const TWICE: u64 = 109;
+const ELSEWHERE: u64 = 110;
 
 /// Stay within the visible corneal aperture of the fitted lids.
 const REACH: f32 = 0.122;
@@ -106,6 +108,69 @@ pub(super) fn glance(n: Nature, t: f64, leisure: f32) -> Look {
         head: head * leisure + 0.12 * small,
         lids,
         distance: 7.,
+    }
+}
+
+/// Somebody he has noticed. The eyes are there first and the head comes
+/// after. Neither reaches behind his back, and he does not stare for ever.
+#[derive(Clone, Default)]
+pub(super) struct Heed {
+    /// The eyes of the other one in the world.
+    pub whom: Option<Vec3>,
+    /// What his attention was on when he noticed that one.
+    since: Option<i64>,
+    eyes: Option<Spring<3>>,
+    head: Option<Spring<2>>,
+}
+
+impl Heed {
+    /// How far his neck turns without the shoulders, in radians.
+    pub const NECK: f32 = 0.95;
+
+    /// Go on by one tick from what he would look at on his own. His own eyes
+    /// are at `from`, and he faces `yaw`.
+    pub fn advance(&mut self, n: Nature, idle: Look, t: f64, from: Vec3, yaw: f32, dt: f32) {
+        let k = n.latest(INTEREST, t).0;
+        self.since = self.whom.and(self.since.or(Some(k)));
+        let Look {
+            mut eyes,
+            mut head,
+            mut distance,
+            ..
+        } = idle;
+        if let Some(whom) = self.whom {
+            let d = Quat::from_rotation_z(-yaw) * (whom - from);
+            let way = Vec2::new(d.x.atan2(-d.y), (-d.z).atan2(d.truncate().length()));
+            // Somebody who only passes keeps his attention all the way.
+            let bored = self.since.is_some_and(|s| k > s + 2) && n.draw(ELSEWHERE, k) < 0.24;
+            let seen = if bored {
+                0.
+            } else {
+                1. - ramp(1.25, 1.75, way.x.abs())
+            };
+            eyes = eyes.lerp(way + 0.35 * (eyes - head), seen);
+            let level = Vec2::new(0.94 * way.x, 0.78 * way.y + 0.018);
+            head = head.lerp(level, seen);
+            distance += (d.length() - distance) * seen;
+        }
+        head.x = head.x.clamp(-Self::NECK, Self::NECK);
+        let eyes = Spring::follow(self.eyes, [eyes.x, eyes.y, distance], 55., 0.92, dt);
+        self.eyes = Some(eyes);
+        self.head = Some(Spring::follow(self.head, head.into(), 7.5, 0.94, dt));
+    }
+
+    /// The same look, with what he has noticed.
+    pub fn over(&self, look: Look) -> Look {
+        let (Some(eyes), Some(head)) = (&self.eyes, &self.head) else {
+            return look;
+        };
+        let [yaw, pitch, distance] = eyes.at;
+        Look {
+            eyes: Vec2::new(yaw, pitch),
+            head: head.at.into(),
+            distance,
+            ..look
+        }
     }
 }
 

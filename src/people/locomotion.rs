@@ -9,7 +9,7 @@ mod tests;
 
 use super::{
     Frame, Rigid, Walk,
-    gaze::{self, Look},
+    gaze::{self, Heed, Look},
     life::{Drive, Nature, Vital},
     ramp,
     skeleton::*,
@@ -52,6 +52,10 @@ struct Body {
     vital: Vital,
     height: f32,
     rise: f32,
+    /// How quickly he turns, and the most that he does. Per second.
+    haste: [f32; 2],
+    /// Only those who stand about have an eye for who comes past.
+    heed: Option<Heed>,
 }
 
 fn wrap(angle: f32) -> f32 {
@@ -78,6 +82,8 @@ impl Locomotion {
                 vital: Vital::default(),
                 height: 0.,
                 rise: 0.,
+                haste: [14., 8.4],
+                heed: None,
             },
             drawn: feet,
             velocity: Vec2::ZERO,
@@ -85,11 +91,30 @@ impl Locomotion {
         }
     }
 
+    /// Somebody who stands about. He takes his time to turn round.
+    pub(crate) fn idle(feet: Vec3, yaw: f32) -> Self {
+        let mut it = Self::new(feet, yaw);
+        it.body.haste = [4.2, 2.3];
+        it.body.heed = Some(Heed::default());
+        it
+    }
+
+    /// Whose eyes he can look into, if anybody is near.
+    pub(crate) fn heed(&mut self, eyes: Option<Vec3>) {
+        if let Some(heed) = &mut self.body.heed {
+            heed.whom = eyes;
+        }
+    }
+
     /// Discard world-space support on a camera cut. The clock must advance
     /// enough for dependent cloth to discard the old motion as well.
     pub(crate) fn reset(&mut self, feet: Vec3, yaw: f32) {
         let ticks = self.body.ticks;
-        *self = Self::new(feet, yaw);
+        *self = if self.body.heed.is_some() {
+            Self::idle(feet, yaw)
+        } else {
+            Self::new(feet, yaw)
+        };
         self.body.ticks = ticks + 31;
     }
 
@@ -221,6 +246,14 @@ impl Body {
         // Breathing takes much longer to calm down than to build up.
         self.vital.advance(work, idle, [13., 38.], dt);
         self.balance(rig, dt);
+        if let Some(mut heed) = self.heed.take() {
+            let drive = self.drive();
+            let face = Quat::from_rotation_z(self.yaw) * rig.bridge();
+            let from = self.over().with_z(self.height) + face;
+            let own = self.idle(rig, &drive);
+            heed.advance(Nature::of(rig), own, drive.time, from, self.yaw, dt);
+            self.heed = Some(heed);
+        }
         impact
     }
 
@@ -242,7 +275,8 @@ impl Body {
         // already turning, or else goes to his left. Rounding never decides.
         let way = if self.turn < -0.3 { -0.4 } else { 0.4 };
         let delta = wrap(target - self.yaw - way) + way;
-        let speed = (delta * 14.).clamp(-8.4, 8.4);
+        let [eager, most_turn] = self.haste;
+        let speed = (delta * eager).clamp(-most_turn, most_turn);
         self.turn += ((speed - self.turn) * gain(dt, 38.)).clamp(-most, most);
         let advance = (self.turn * dt).clamp(-delta.abs(), delta.abs());
         self.yaw = wrap(self.yaw + advance);
@@ -346,9 +380,14 @@ impl Body {
         }
     }
 
+    fn look(&self, rig: &Walk, d: &Drive) -> Look {
+        let look = self.idle(rig, d);
+        self.heed.as_ref().map_or(look, |heed| heed.over(look))
+    }
+
     /// Eyes and head go into a turn ahead of the feet. At rest his attention
     /// is free to wander.
-    fn look(&self, rig: &Walk, d: &Drive) -> Look {
+    fn idle(&self, rig: &Walk, d: &Drive) -> Look {
         let look = gaze::glance(Nature::of(rig), d.time, d.leisure());
         let ahead = d.steering;
         Look {

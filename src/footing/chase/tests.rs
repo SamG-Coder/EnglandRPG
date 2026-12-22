@@ -199,6 +199,7 @@ fn village_arm_and_surface_checks() {
         None,
         plants.exists().then_some(&plants),
         resident.as_deref().as_slice(),
+        &[],
     )
     .unwrap();
     let mut floor = Footing::new(&scene).unwrap();

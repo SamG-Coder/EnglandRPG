@@ -240,7 +240,7 @@ fn village(men: &[PathBuf; 2]) -> (Footing, Scene, [Vec2; 2]) {
     let site = Path::new("out/holding/village.json");
     let plants = site.with_extension("plants.json");
     let residents = men.each_ref().map(|p| p.as_path());
-    let scene = Scene::load_for_view(site, None, Some(&plants), &residents).unwrap();
+    let scene = Scene::load_for_view(site, None, Some(&plants), &residents, &[]).unwrap();
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     let area = scene.site.as_ref().unwrap();

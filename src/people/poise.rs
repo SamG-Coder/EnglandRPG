@@ -30,13 +30,13 @@ pub(crate) struct Strain {
 
 /// A damped spring, solved exactly over each step.
 #[derive(Clone, Copy)]
-struct Spring<const N: usize> {
-    at: [f32; N],
+pub(super) struct Spring<const N: usize> {
+    pub at: [f32; N],
     speed: [f32; N],
 }
 
 impl<const N: usize> Spring<N> {
-    fn follow(from: Option<Self>, goal: [f32; N], pace: f32, damping: f32, dt: f32) -> Self {
+    pub fn follow(from: Option<Self>, goal: [f32; N], pace: f32, damping: f32, dt: f32) -> Self {
         let Some(mut s) = from else {
             return Self {
                 at: goal,

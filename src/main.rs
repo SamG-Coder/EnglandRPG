@@ -66,6 +66,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
   --opponent FILE    add a second fitted resident and enable sword combat
+  --neighbour FILE   add somebody who only lives there, up to two
   --work             four days of work for a sword, with the opponent as the smith
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
@@ -115,6 +116,7 @@ struct Options {
     plantings: Option<PathBuf>,
     resident: Option<PathBuf>,
     opponent: Option<PathBuf>,
+    neighbours: Vec<PathBuf>,
     combat: combat::Settings,
     third_person: bool,
     /// The week in which he earns his sword, instead of a fight.
@@ -165,6 +167,7 @@ impl Options {
             plantings: None,
             resident: None,
             opponent: None,
+            neighbours: vec![],
             combat: Default::default(),
             third_person: false,
             work: false,
@@ -258,6 +261,7 @@ impl Options {
                     ensure!(s.opponent.is_none(), "repeated --opponent");
                     s.opponent = Some(next()?.into());
                 }
+                "--neighbour" => s.neighbours.push(next()?.into()),
                 "--resident" => {
                     ensure!(s.resident.is_none(), "repeated --resident");
                     s.resident = Some(next()?.into());
@@ -584,6 +588,10 @@ impl Options {
         ensure!(
             s.opponent.is_none() || s.third_person,
             "--opponent requires --third-person"
+        );
+        ensure!(
+            s.neighbours.is_empty() || s.third_person,
+            "--neighbour requires --third-person"
         );
         ensure!(
             !s.work
@@ -962,6 +970,7 @@ fn main() -> Result<()> {
             .into_iter()
             .chain(o.opponent.as_deref())
             .collect::<Vec<_>>(),
+        &o.neighbours.iter().map(|p| p.as_ref()).collect::<Vec<_>>(),
     )?;
     if let Some(path) = &o.elder {
         scene = combined::with_elder(scene, path)?;
@@ -992,6 +1001,9 @@ mod tests {
         let live = "v --view --resident man.json --third-person";
         let o = parse(live).unwrap();
         assert!(o.third_person && o.animate && !o.walk);
+        let o = parse(&format!("{live} --neighbour alan --neighbour richard")).unwrap();
+        assert_eq!(o.neighbours, ["alan", "richard"].map(super::PathBuf::from));
+        assert!(parse("v --view --neighbour alan.json").is_err());
         assert!(parse(&format!("{live} --smoke-village review --record movie")).is_ok());
         assert!(parse(&format!("{live} --record movie")).is_err());
         assert!(parse("v --view --third-person").is_err());

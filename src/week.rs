@@ -12,9 +12,11 @@ const LINE: f32 = 4.;
 const BREATH: f32 = 0.4;
 /// Seconds that a reminder stays.
 const REMIND: f32 = 6.;
-/// Metres within which the smith speaks to him, and takes his money.
-pub const SPEAK: f32 = 2.4;
+/// Metres within which the smith speaks to him, and takes his money, and
+/// within which a neighbour does.
+const SPEAK: f32 = 2.4;
 const PAY: f32 = 1.6;
+const HAIL: f32 = 3.4;
 
 struct Day {
     weather: Weather,
@@ -68,6 +70,24 @@ const DAYS: [Day; 4] = [
     },
 ];
 const FRIDAY: usize = DAYS.len() - 1;
+/// What Alan Magotson and Richard Dobson the grave say on each day, and once
+/// he has his sword. He came home on Monday without his brother.
+pub const WORDS: [[&str; DAYS.len() + 1]; 2] = [
+    [
+        "Alan Magotson looks past you. He thought Adam was coming behind.",
+        "Alan says that Nicholas let him hold your sword.",
+        "It is too wet to reap before noon. Alan is waiting for Walter.",
+        "Alan has come to see whether you really pay fourteen pence.",
+        "Alan says that it looked longer when Nicholas had it.",
+    ],
+    [
+        "Richard Dobson wants both leaves of your gate shut when you go back.",
+        "Richard asks whether Hull is as big as they say.",
+        "Richard has counted the sheaves that got wet. He counts them again.",
+        "Richard is on his way to Mass. He asks after your mother.",
+        "Richard says that you cannot take it into the church.",
+    ],
+];
 const SOLD: &[&str] = &[
     "You have your sword and a penny. The penny is for today's food.",
     "You have no scabbard. Go straight home.",
@@ -100,6 +120,8 @@ pub struct Seen {
     pub shut: bool,
     /// Metres between him and the smith.
     pub smith: Option<f32>,
+    /// Which neighbour is nearest, and how near.
+    pub neighbour: Option<(usize, f32)>,
     /// He stands at his mother's door.
     pub home: bool,
 }
@@ -107,6 +129,22 @@ pub struct Seen {
 impl Seen {
     fn at_the_smiths(self) -> bool {
         self.smith.is_some_and(|far| far < PAY)
+    }
+
+    /// The smith has him before him.
+    fn at_his_word(self) -> bool {
+        self.smith.is_some_and(|far| far < SPEAK)
+    }
+
+    /// Which neighbour he can hear.
+    fn hailed(self) -> Option<usize> {
+        let (who, far) = self.neighbour?;
+        (far < HAIL).then_some(who)
+    }
+
+    /// Somebody has something to say to him.
+    pub fn spoken_to(self) -> bool {
+        self.at_his_word() || self.hailed().is_some()
     }
 }
 
@@ -196,6 +234,11 @@ impl Week {
             && matches!(self.phase, Phase::Night(k, t) if k + 1 == HOME.len() && t >= LINE)
     }
 
+    /// Which of the four days it is, or will be when the picture comes back.
+    pub fn day(&self) -> usize {
+        self.day
+    }
+
     /// Nobody carries on a feast day.
     pub fn works(&self) -> bool {
         self.day < FRIDAY
@@ -237,7 +280,7 @@ impl Week {
         if self.phase != Phase::Day {
             return "";
         }
-        if self.trade == Trade::None && seen.smith.is_some_and(|far| far < SPEAK) {
+        if self.trade == Trade::None && seen.at_his_word() {
             return if self.works() {
                 DAYS[self.day].refusal
             } else if seen.at_the_smiths() {
@@ -245,6 +288,10 @@ impl Week {
             } else {
                 ""
             };
+        }
+        if let Some(words) = seen.hailed().and_then(|who| WORDS.get(who)) {
+            let sold = self.trade != Trade::None;
+            return words[if sold { DAYS.len() } else { self.day }];
         }
         if self.works() && seen.delivered && !seen.shut && self.since < REMIND {
             return "Go back and shut the gate";
@@ -392,6 +439,7 @@ mod tests {
         let mut week = Week::new();
         let mut changes = vec![];
         let mut said = vec![];
+        let mut heard = [false; DAYS.len() + 1];
         let mut seconds = 0.;
         let mut day = 0.;
         while week.trade != Trade::Home || !week.still() {
@@ -406,8 +454,14 @@ mod tests {
                 delivered: week.works() && day > 3.,
                 shut: week.gate_shut() && day < 1. || week.works() && day > 5.,
                 smith: (!week.works() && day > 2.).then_some(1.2),
+                neighbour: (0.5..1.).contains(&day).then_some((1, 1.8)),
                 home: week.armed()[0] && day > 4.,
             };
+            if seen.neighbour.is_some() {
+                let part = week.day() + usize::from(week.armed()[0]);
+                assert_eq!(week.hint(seen), WORDS[1][part]);
+                heard[part] = true;
+            }
             if seen.smith.is_some() && week.trade == Trade::None {
                 assert!(week.hint(seen).starts_with("X   Give the smith"));
                 assert!(week.press(seen));
@@ -426,6 +480,7 @@ mod tests {
         let all = DAYS.iter().flat_map(|d| d.before).chain(SOLD);
         let all: Vec<_> = all.chain([&HOME[0]]).copied().collect();
         assert_eq!(said, all);
+        assert_eq!(heard, [true; DAYS.len() + 1]);
         println!("{seconds:.0} s with next to nothing to do");
     }
 

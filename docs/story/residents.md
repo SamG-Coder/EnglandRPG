@@ -184,26 +184,26 @@ On 11 November 1369 the chaplain's house and the weaver's are cold. Which other 
 
 ## Which figures to build first
 
-Fourteen people carry most of the story. Figures for two of them exist. The order follows the story. Men come first, because only male figures can be built so far.
+Fourteen people carry most of the story. Figures for four of them exist. The order follows the story. Men come first, because only male figures can be built so far.
 
 |  | Who | What the story needs him or her for | Figure |
 |---|---|---|---|
-| 1 | William Wedowson 23 | Every scene | Exists: linen shirt and hose |
+| 1 | William Wedowson 23 | Every scene | Exists: linen shirt and hose. The approved figure is balding, has a full beard and looks about forty. Either he gets a younger head or William gets older |
 | 2 | Stephen of Duggleby 31 | Ten scenes, the first in Spain | Exists: blue wool cote and girdle |
 | 3 | Adam Wedowson 25 | The first evening. He teaches the player to handle a blade | William's body with another head |
-| 4 | Nicholas Smyth 41 | The first days, the sword, the barn. Five scenes | Leather apron, scarred jaw. The man in the blue cote stands in for him so far |
+| 4 | Nicholas Smyth 41 | The first days, the sword, the barn. Five scenes | Exists: red curls and beard, brown cote, girdle. The leather apron and the scarred jaw are missing |
 | 5 | Walter Colynson 45 | Hires William on the second day. Ten scenes | Well fed, good cloth, hood thrown back |
-| 6 | Richard Dobson 57 | Twelve scenes, more than anybody after William | The first old body. Grey, a little bent, keys and a bundle of tallies |
+| 6 | Richard Dobson 57 | Twelve scenes, more than anybody after William | The first old body. Grey, a little bent, keys and a bundle of tallies. One was tried in a red cote, and the cloth caught under his arms |
 | 7 | Sir Thomas 38 | Six scenes, until July 1369 | Long dark gown, shaven crown |
 | 8 | Hugh, Juliana's son 14 | Six scenes. He reads the pardon | A boy's body, which the other boys of eleven to fourteen can share |
 | 9 | John Carter 39 | Market, the Malton road, the box, the first death | Short cote, long boots, whip |
 | 10 | Henry Rogerson 48 | Six scenes. Constable | Hood, staff, a good dark coat that is too tight |
-| 11 | Alan Magotson 20 | The butts, the Malton road, the levy | William's body with a third head. Bow |
+| 11 | Alan Magotson 20 | The butts, the Malton road, the levy | Exists: fair curls, freckles, grey cote. The bow is missing |
 | 12 | Master Gilbert of Seamer 48 | Both courts, and the rent at Malton | Dyed cloth, riding boots, a satchel |
 | 13 | Margaret Wedow 49 | Eleven scenes, his return and the last one among them | Needs a woman's body |
 | 14 | Agnes of Fimber 22 | Five scenes, and the reaping | The same body, younger and stronger |
 
-Nicholas, Walter, Sir Thomas, John Carter, Henry Rogerson and Master Gilbert are all between 38 and 48. One grown body with six heads and six sets of clothes will do for them. Nicholas and Stephen stand side by side at the barn, so one blue cote cannot serve both. The clothes in the table are proposals (**R**).
+Nicholas, Walter, Sir Thomas, John Carter, Henry Rogerson and Master Gilbert are all between 38 and 48. One grown body with six heads and six sets of clothes will do for them. Nicholas and Stephen stand side by side at the barn, so each has a cote of another colour. The clothes in the table are proposals (**R**).
 
 The evening of his return has William, Margaret and Cecily at one table. Until a woman can be built it stays in the dark, as in [the piece that can be played now](work.md#the-first-playable-piece). After number 6 a woman's body would help the story more than another man. Men here were 1.69 metres tall on average and women 1.58 (**E**, W1 p. 331).
 

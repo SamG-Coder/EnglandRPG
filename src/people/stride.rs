@@ -72,6 +72,9 @@ pub(crate) struct Walk {
     pub(super) sole_z: f32,
     #[serde(default)]
     initial_push: [[f32; 4]; 2],
+    /// Sets apart people of the same height.
+    #[serde(skip)]
+    pub(crate) manner: u32,
     #[serde(skip)]
     pub(super) support: std::sync::OnceLock<super::skeleton::Height>,
 }

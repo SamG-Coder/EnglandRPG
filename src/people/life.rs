@@ -35,15 +35,15 @@ const FINGER: u64 = 31;
 const SPLAY: u64 = 32;
 const STANCE: u64 = 33; // to 35
 
-/// A man's quirks, drawn from his height. Two men never move alike and one
-/// man always moves like himself, also in other clothes.
+/// A man's quirks, drawn from his height and his own number. Two men never
+/// move alike and one man always moves like himself, also in other clothes.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Nature(u64);
 
 impl Nature {
     /// The factor sets the two fitted men on opposite legs to begin with.
     pub fn of(walk: &Walk) -> Self {
-        Self(13 * u64::from(walk.stature.to_bits()))
+        Self((13 * u64::from(walk.stature.to_bits())) ^ (u64::from(walk.manner) << 40))
     }
 
     /// Repeatable draw in [0, 1) for one question on one occasion.

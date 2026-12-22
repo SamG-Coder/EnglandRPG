@@ -114,24 +114,36 @@ It is built and starts with `--work` ([how to run it](../running.md#the-working-
 | Dark | | "Twopence. You have thirteen pence." | 13d |
 | Thu 7 Sept, after rain | The same on a wet lane. | "Thursday. It rained all night." | |
 | Dark | | "Twopence. You have fifteen pence." | 15d |
-| Fri 8 Sept, fair | The man in the blue cote stands beside the lane with the sword in his hand (C), as he has done all week. William walks up to him. | "Friday, Our Lady's birthday. Nobody works." "X   Give the smith fourteen pence" | |
+| Fri 8 Sept, fair | Nicholas stands beside the lane with the sword in his hand (C), as he has done all week. William walks up to him. | "Friday, Our Lady's birthday. Nobody works." "X   Give the smith fourteen pence" | |
 | Dark | The sword is in his hand. | "You have your sword and a penny. The penny is for today's food." "You have no scabbard. Go straight home." | 1d |
 | At his mother's door, dark | | "Your mother asks what it cost." | 0 |
 
 Lifting, carrying and the gate keep the texts they have now.
+
+Two neighbours stand beside the lane, each in another place every day. They look at William when he comes by, and one line tells him what they are about (**C**). He came home on Monday evening without his brother.
+
+| Day | Alan Magotson | Richard Dobson |
+|---|---|---|
+| Tuesday | "Alan Magotson looks past you. He thought Adam was coming behind." | "Richard Dobson wants both leaves of your gate shut when you go back." |
+| Wednesday | "Alan says that Nicholas let him hold your sword." | "Richard asks whether Hull is as big as they say." |
+| Thursday | "It is too wet to reap before noon. Alan is waiting for Walter." | "Richard has counted the sheaves that got wet. He counts them again." |
+| Friday | "Alan has come to see whether you really pay fourteen pence." | "Richard is on his way to Mass. He asks after your mother." |
+| Friday, with the sword | "Alan says that it looked longer when Nicholas had it." | "Richard says that you cannot take it into the church." |
+
+Richard has no figure yet. His lines and places wait for whoever is loaded as the second neighbour.
 
 Rules:
 
 - A day is over when the trough stands on the board and both leaves are shut. Then he gets the whole 2d.
 - In farthings: 36 at the start, 8 more each evening, 56 less for the sword, 4 less for Friday's food.
 - There is no clock. The day waits for the player, and `R` starts it again with the gate as it was that morning.
-- A line in the dark stays for four seconds, or until he presses `X`. The smith says what he wants when William is within 2.4 metres of him. Until Friday that is all he does.
+- A line in the dark stays for four seconds, or until he presses `X`. The smith says what he wants when William is within 2.4 metres of him. Until Friday that is all he does. A neighbour is heard within 3.4 metres.
 - He carries the trough in both hands, so he cannot do it with a sword in one of them.
 - The sword hangs in his hand. `Q` and the mouse start no fight.
 
 A test plays all of it on the real ground with the same keys and the same mouse as a player. With every line read and no detour it lasts ten minutes and nineteen seconds. Somebody who has not read this still has to play it and say how many days the sword cost.
 
-Reaping, the smithy, haggling and testing a blade are left out, because there is nothing to show them with. The three working days are much alike apart from the weather and the gate. The man in the blue cote only stands in for the smith. That cote belongs to Stephen, so Nicholas needs his own face and clothes before both appear in one game. Nobody else is in the lane, and nobody speaks aloud.
+Reaping, the smithy, haggling and testing a blade are left out, because there is nothing to show them with. The three working days are much alike apart from the weather, the gate and the neighbours. Nicholas has his own face and a brown cote by now, but no leather apron. Nobody walks about except William, and nobody speaks aloud.
 
 ## For a historian (HOLD)
 

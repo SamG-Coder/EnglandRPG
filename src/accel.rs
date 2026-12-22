@@ -887,7 +887,8 @@ impl World {
             let flesh = frame.flesh.as_ref();
             // A new wound comes first. It needs the clothes of the last frame.
             if !flesh.is_some_and(|f| f.waits(i)) {
-                s.start(f, frame.weather, flesh.map(|f| &f.rows[i][..]))?;
+                let rows = flesh.and_then(|f| f.rows.get(i));
+                s.start(f, frame.weather, rows.map(|r| &r[..]))?;
             }
         }
         Ok(())

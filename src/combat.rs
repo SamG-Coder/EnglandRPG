@@ -431,10 +431,7 @@ impl Duel {
         forward: Vec3,
         settings: Settings,
     ) -> Result<Self> {
-        ensure!(
-            scene.actors.len() == 2,
-            "combat requires two fitted characters"
-        );
+        ensure!(scene.armed(), "combat requires two fitted characters");
         let mut slots: [Vec<usize>; 2] = Default::default();
         let mut drops = vec![0; DROPS];
         for (i, part) in scene.parts.iter().enumerate() {

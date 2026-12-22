@@ -14,6 +14,12 @@ pub(crate) fn level(height: f32) -> Walk {
     serde_json::from_value(json!({"stature":height,"steps":steps})).unwrap()
 }
 
+/// Where his left eye looks in the world.
+pub(crate) fn sight(f: &Frame) -> Vec3 {
+    let eye = f.joints[skeleton::EYE].rotation * Vec3::NEG_Y;
+    f.placement(false).transform_vector3(eye)
+}
+
 /// How many millimetres nearer to the skirts a hand comes than when he was
 /// dressed. They hang round the upright line below his hips.
 pub(super) fn crowding(rig: &Walk, f: &Frame, i: usize) -> f32 {

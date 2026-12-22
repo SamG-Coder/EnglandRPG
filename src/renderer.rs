@@ -153,6 +153,8 @@ impl Transform {
         ) as u32;
         let skin = (p.kind == Kind::Skinned) as u32;
         let group = match p.kind {
+            // Blood on somebody who does not fight has nowhere to be kept.
+            Kind::Skinned | Kind::Head if p.actor >= crate::scene::FIGHTERS => 5,
             Kind::Skinned | Kind::Head => 1 + p.actor as u32,
             Kind::Equipment => 3 + p.actor as u32,
             Kind::Droplet => 7,
@@ -436,7 +438,7 @@ impl Programs {
                     10 => 2u32,
                     _ => u32::MAX,
                 };
-                let duel = u32::from(scene.actors.len() == 2);
+                let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
                 let constants = [profile, map_bias, duel, across, down];
                 let info = crate::gpu::shader_constants(&constants);
@@ -852,9 +854,7 @@ impl Renderer {
             surveyed: false,
             count_probes: false,
             listener: None,
-            stains: (s.actors.len() == 2)
-                .then(|| stains::Stains::new(g))
-                .transpose()?,
+            stains: s.armed().then(|| stains::Stains::new(g)).transpose()?,
             sky,
             terrain,
             old_wind: 0.,

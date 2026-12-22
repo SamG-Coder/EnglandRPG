@@ -1,7 +1,6 @@
 //! The week's work in the live scene: who stands where, who has the sword,
 //! which gate is shut and what the weather is. The week itself only says when.
 use super::{bout::Bout, *};
-use crate::week::SPEAK;
 use crate::{
     combat::Truce,
     week::{Change, Seen, Week},
@@ -14,6 +13,23 @@ use glam::Vec2;
 pub(super) const TABLE: Vec2 = Vec2::new(-5.97, 15.806);
 pub(super) const SMITH: Vec2 = Vec2::new(4.5, 6.);
 const TO_THE_GATE: Vec2 = Vec2::new(-4., 3.6);
+/// Where Alan and then Richard stand on each day, and what they face. They
+/// are beside the lane while there is work, and near the gate on Friday.
+/// Without the week they stay where they are on Tuesday.
+pub(super) const PLACES: [[[Vec2; 2]; 4]; 2] = [
+    [
+        [Vec2::new(3.6, -24.5), Vec2::new(-2.4, 1.2)],
+        [Vec2::new(4.2, -12.), Vec2::new(-2., -1.4)],
+        [Vec2::new(0.5, -19.), Vec2::new(2., 1.6)],
+        [Vec2::new(0.9, 12.2), Vec2::new(3.6, -6.2)],
+    ],
+    [
+        [Vec2::new(-4.5, -46.), Vec2::new(2.4, 0.9)],
+        [Vec2::new(-0.8, -44.), Vec2::new(-2.2, 1.)],
+        [Vec2::new(-3.9, -50.), Vec2::new(2.4, 0.9)],
+        [Vec2::new(1., 5.), Vec2::new(1.4, 2.6)],
+    ],
+];
 pub(super) const DOOR: Vec2 = Vec2::new(-7.35, 12.2);
 /// He is home when he is this near his mother's door. Metres.
 const STEP: f32 = 1.1;
@@ -31,14 +47,10 @@ pub(super) struct Place<'a> {
     pub floor: &'a mut Footing,
     pub gate: &'a mut gate::Gate,
     pub errand: &'a mut bread::Errand,
+    pub neighbours: Option<&'a mut neighbours::Neighbours>,
 }
 
 impl Work {
-    /// The smith has something to say to him.
-    pub fn spoken_to(&self) -> bool {
-        self.seen.smith.is_some_and(|far| far < SPEAK)
-    }
-
     pub fn new() -> Self {
         Self {
             week: Week::new(),
@@ -66,6 +78,7 @@ impl Work {
             shut: gate.closed(),
             smith: from(bout.duel.other().0.truncate()),
             home: from(DOOR).is_some_and(|far| far < STEP),
+            ..self.seen
         };
         self.due = self.week.advance(dt, self.seen).or(self.due.take());
         if self.week.still() { 0. } else { dt }
@@ -82,6 +95,7 @@ impl Work {
             floor,
             gate,
             errand,
+            neighbours,
         } = place;
         let (now, eye, look, shut) = match change {
             Change::Morning => (
@@ -102,6 +116,11 @@ impl Work {
         }));
         gate.set(floor, shut);
         errand.reset();
+        if let (Some(others), Change::Morning) = (neighbours, change) {
+            for (who, days) in PLACES.iter().enumerate() {
+                others.put(who, days[self.week.day()], floor)?;
+            }
+        }
         bout.restart(now, floor)?;
         Ok(Some(now))
     }
@@ -124,6 +143,7 @@ impl Live {
             floor,
             gate,
             errand,
+            neighbours: self.neighbours.as_mut(),
         };
         let Some(now) = work.arrange(self.renderer.camera, place)? else {
             return Ok(());
@@ -143,5 +163,28 @@ impl Live {
             return Ok(());
         }
         self.restart_duel(self.home)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn neighbours_leave_the_way_to_the_oven_free_and_have_somebody_to_look_at() {
+        let way = bread::ROUTE.map(Vec2::from);
+        for ([at, side], day) in PLACES.iter().flat_map(|days| days.iter().zip(0..)) {
+            let far = |w: &[Vec2]| {
+                let along = w[1] - w[0];
+                let t = ((at - w[0]).dot(along) / along.length_squared()).clamp(0., 1.);
+                at.distance(w[0] + along * t)
+            };
+            let near = way.windows(2).map(far).fold(f32::MAX, f32::min);
+            // Nobody has a load on Friday.
+            let most = if day < 3 { 2. } else { 2.6 };
+            assert!((1.2..most).contains(&near), "{at} is {near} m from the way");
+            assert!(at.distance(SMITH) > 1.2, "{at} is too near the smith");
+            assert!(side.length() > 1., "{at} faces nowhere");
+        }
     }
 }

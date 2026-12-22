@@ -15,13 +15,15 @@ use std::{
     path::Path,
 };
 
-// A dense strand groom is outside the terrain and planting allocation. Keep
-// both combined slabs within the same signed 2 GiB storage-buffer range.
+// A dense strand groom is outside the terrain and planting allocation. The
+// Village with one resident stays within a signed 2 GiB storage range. With
+// two swordsmen and the neighbours it still fits the 4 GiB of one binding.
 mod coverage;
 
-pub(super) const LIMIT: usize = 2;
+/// People who only live there, beside the two who can fight.
+pub(super) const NEIGHBOURS: usize = 2;
 const VERTICES: usize = 7_500_000;
-const TRIANGLES: usize = 13_000_000;
+const TRIANGLES: usize = 14_000_000;
 // One 8 MP exterior plus 4 MP for the linen, wool and leather swatches.
 // Budget for V01's three planes, aligned headers and the filtered chains.
 const TEXELS: usize = 1024 * 12288;
@@ -250,13 +252,17 @@ impl Outfit {
         })
     }
 
-    pub(super) fn append(self, scene: &mut Scene) -> Result<()> {
+    /// The `manner` sets him apart from others who are just as tall.
+    pub(super) fn append(self, scene: &mut Scene, manner: u32) -> Result<()> {
         let placement = Mat4::from_rotation_translation(self.rotation, self.origin);
-        let mut actor = self.motion.map(|walk| Actor {
-            walk: std::sync::Arc::new(walk),
-            pieces: vec![],
-            rotation: self.rotation,
-            spare: None,
+        let mut actor = self.motion.map(|mut walk| {
+            walk.manner = manner;
+            Actor {
+                walk: std::sync::Arc::new(walk),
+                pieces: vec![],
+                rotation: self.rotation,
+                spare: None,
+            }
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
         for (file, words) in self.maps {

@@ -25,12 +25,12 @@ const FACES: usize = {
 };
 
 pub(super) fn reserve(capacity: &mut Capacity) {
-    capacity.vertices += super::resident::LIMIT * VERTICES;
-    capacity.indices += super::resident::LIMIT * 3 * FACES;
+    capacity.vertices += super::FIGHTERS * VERTICES;
+    capacity.indices += super::FIGHTERS * 3 * FACES;
 }
 
 pub(super) fn append(scene: &mut Scene) {
-    for actor in 0..scene.actors.len() {
+    for actor in 0..super::FIGHTERS {
         let first = scene.vertices.len() as u32;
         // A point on the wearer keeps the bounds of this part inside him.
         let mut blank = scene.vertices[scene.actors[actor].pieces[0].range.start as usize];

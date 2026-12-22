@@ -20,6 +20,7 @@ mod experiment;
 mod flesh_review;
 mod input;
 mod menu_review;
+mod neighbours;
 mod pacing;
 mod pacing_review;
 mod pause;
@@ -191,6 +192,7 @@ struct Live {
     gate: Option<gate::Gate>,
     /// The week in which he earns his sword.
     work: Option<work::Work>,
+    neighbours: Option<neighbours::Neighbours>,
     grounded: bool,
     clock: Instant,
     pacing: Pacing,
@@ -317,6 +319,20 @@ impl Live {
         } else {
             None
         };
+        let neighbours = match footing.as_mut().filter(|_| !o.neighbours.is_empty()) {
+            Some(floor) => {
+                let residents = 1 + usize::from(o.opponent.is_some());
+                let theirs = scene.actors.iter().skip(residents).map(|a| a.walk.clone());
+                let people: Vec<_> = theirs.zip(work::PLACES.map(|days| days[0])).collect();
+                ensure!(
+                    people.len() == o.neighbours.len(),
+                    "a neighbour has to be fitted with --walk"
+                );
+                let player = scene.actors[0].walk.clone();
+                Some(neighbours::Neighbours::new(player, people, floor)?)
+            }
+            None => None,
+        };
         let work = if o.work {
             ensure!(
                 scene.site.as_ref().is_some_and(|site| site.gate.is_some())
@@ -375,6 +391,7 @@ impl Live {
             bout,
             errand: bread::Errand::new(scene),
             work,
+            neighbours,
             gate: scene.site.as_ref().and_then(|site| site.gate.clone()),
             footing,
             clock: Instant::now(),
@@ -692,6 +709,8 @@ impl Live {
         let dt = match (&mut self.work, &self.bout, &self.gate, &self.errand) {
             (Some(work), Some(bout), Some(gate), Some(job)) => {
                 let eye = self.grounded.then_some(r.camera.eye);
+                let near = |eye| self.neighbours.as_ref().and_then(|n| n.nearest(eye));
+                work.seen.neighbour = eye.and_then(near);
                 work.pass(dt, eye, bout, gate, job)
             }
             _ => dt,
@@ -827,6 +846,12 @@ impl Live {
         if let (Some(close), Some(bout)) = (self.close, &self.bout) {
             camera = bout.close(close).unwrap_or(camera);
         }
+        if let (Some(others), Some(frames), Some(floor)) =
+            (&mut self.neighbours, &mut frames, &self.footing)
+        {
+            let theirs = others.advance(&frames[0], &camera, floor, dt);
+            frames.extend(theirs);
+        }
         let mut pose = self
             .rig
             .compose(time, prop, self.playback.fire as f32, camera, frames)?;
@@ -898,7 +923,7 @@ impl Live {
             let fallen = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
             if let Some(work) = &self.work
                 && !fallen
-                && (hint.is_empty() || work.spoken_to())
+                && (hint.is_empty() || work.seen.spoken_to())
             {
                 let word = work.week.hint(work.seen);
                 hint = if word.is_empty() { hint } else { word };

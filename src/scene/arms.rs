@@ -24,7 +24,7 @@ fn words(reader: &mut &[u8]) -> Result<[usize; 2]> {
 
 pub(super) fn append(scene: &mut Scene) -> Result<()> {
     ensure!(
-        scene.actors.len() == 2,
+        scene.actors.len() >= super::FIGHTERS,
         "combat requires two animated fittings"
     );
     let asset = std::fs::read("fixtures/arms/IX13.bin")
@@ -61,7 +61,7 @@ pub(super) fn append(scene: &mut Scene) -> Result<()> {
             ensure!((*id as usize) < count, "bad sword index");
             *id += start as u32;
         }
-        for actor in 0..scene.actors.len() {
+        for actor in 0..super::FIGHTERS {
             let name = format!("Sword | {actor} | {}", layer.name());
             let mut part = Part::new(&name, scene.indices.len() / 3, faces, Kind::Equipment);
             part.actor = actor;
