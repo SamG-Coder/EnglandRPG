@@ -80,7 +80,9 @@ pub(super) fn constrain(
     if let Some(limb) = joint.as_deref() {
         let normal = a.orientation * Vec3::X;
         let lay = limb.links.lay.angle;
-        let limit = PALM_N * (forces.iter().sum::<f32>() / WHOLE_N).min(1.) * dt;
+        // A hand that barely closes gives no hold here.
+        let closed = (forces.iter().sum::<f32>() / WHOLE_N - 0.1) / 0.9;
+        let limit = PALM_N * closed.clamp(0., 1.) * dt;
         // As the handle comes to lie slantwise it lets the pommel up to the
         // heel and leaves the thumb.
         let rooms = [(POMMEL, Lay::MOST - lay), (THROAT, lay)];

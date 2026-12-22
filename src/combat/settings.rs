@@ -253,6 +253,19 @@ mod tests {
         assert_eq!(b.duel.fighters[0].muscles.strength, [1.; 7]);
     }
 
+    /// Fingers clamp the handle against the thumb, and one that barely
+    /// closes is no better than none.
+    fn weak_thumb_drops_the_sword(stage: (Duel, Footing)) {
+        let mut b = Trial::new(stage);
+        b.run(20);
+        let mut pair = <[Settings; 2]>::default();
+        pair[1].fingers[4] = 5;
+        b.duel.configure(pair);
+        // The handle takes two thirds of a second to tip out of the hand.
+        b.run(100);
+        assert_eq!(b.duel.dropped(), [false, true]);
+    }
+
     fn restored_values_leave_no_trace(stage: (Duel, Footing)) {
         let mut b = Trial::new(stage);
         b.run(240);
@@ -278,6 +291,11 @@ mod tests {
     }
 
     #[test]
+    fn a_thumb_that_barely_closes_drops_the_sword() {
+        weak_thumb_drops_the_sword(mannequins());
+    }
+
+    #[test]
     fn values_restored_before_resuming_leave_no_trace() {
         restored_values_leave_no_trace(mannequins());
     }
@@ -287,6 +305,7 @@ mod tests {
     fn strengths_hold_for_fitted_residents() {
         each_strength_moves_its_own_man(fitted());
         lost_sword_returns_only_on_restart(fitted());
+        weak_thumb_drops_the_sword(fitted());
         restored_values_leave_no_trace(fitted());
     }
 }
