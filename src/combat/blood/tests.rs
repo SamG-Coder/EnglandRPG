@@ -1,0 +1,371 @@
+//! The whole path of the blood on two short clothed columns, which stand in
+//! for bodies so that no fitted resident is needed.
+use super::{
+    atlas::Mail,
+    bleed::Cut,
+    carry::Bodies,
+    droplet::Drop,
+    sheet::{Mesh, Sheet},
+    stage::{Around, Balance, Blow, Man, Stage},
+    worker::{Event, Line, Tick},
+};
+use crate::{combat::wound::Depths, footing::Footing, people::Weights};
+use glam::{Mat4, Quat, Vec2, Vec3};
+use std::sync::{Arc, LazyLock};
+
+const TOP: f32 = 1.30;
+
+/// A column of this radius from 0.86 m to the top.
+fn column(radius: f32, step: f32, woven: bool) -> Arc<Sheet> {
+    const SIDES: u32 = 48;
+    const ROWS: u32 = 24;
+    let mut mesh = Mesh::default();
+    for j in 0..=ROWS {
+        for i in 0..=SIDES {
+            let turn = i as f32 / SIDES as f32 * std::f32::consts::TAU;
+            let z = 0.86 + (TOP - 0.86) * j as f32 / ROWS as f32;
+            mesh.points
+                .push(Vec3::new(radius * turn.sin(), -radius * turn.cos(), z));
+            if woven {
+                mesh.threads.push(Vec2::new(turn * radius, z) / 0.08);
+            }
+            if i < SIDES && j < ROWS {
+                let a = j * (SIDES + 1) + i;
+                mesh.faces.push([a, a + 1, a + SIDES + 1]);
+                mesh.faces.push([a + 1, a + SIDES + 2, a + SIDES + 1]);
+            }
+        }
+    }
+    Arc::new(Sheet::build(step, &[mesh]))
+}
+
+fn blade() -> Arc<Sheet> {
+    let p = [[-0.02, 0.], [0.02, 0.], [0.006, 0.74], [-0.006, 0.74]];
+    let mesh = Mesh {
+        points: [-0.002, 0.002]
+            .into_iter()
+            .flat_map(|y| p.map(|[x, z]| Vec3::new(x, y, z)))
+            .collect(),
+        threads: vec![],
+        faces: vec![[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6]],
+    };
+    Arc::new(Sheet::build(0.00125, &[mesh]))
+}
+
+fn stage(clothed: bool) -> Stage {
+    static SKIN: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.07, 0.00125, false));
+    static LINEN: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.073, 0.003, true));
+    static WOOL: LazyLock<Arc<Sheet>> = LazyLock::new(|| column(0.079, 0.0035, true));
+    let none = || Arc::new(Sheet::build(0.003, &[]));
+    let man = || Man {
+        sheets: if clothed {
+            [SKIN.clone(), LINEN.clone(), WOOL.clone(), none()]
+        } else {
+            [SKIN.clone(), none(), none(), none()]
+        },
+        reach: vec![(Vec3::new(0., 0., 1.08), 0.32)],
+    };
+    Stage::new([man(), man()], blade())
+}
+
+fn deep(actor: usize, angle: f32, z: f32, vessels: f32) -> Cut {
+    let turn = Quat::from_rotation_z(angle);
+    Cut {
+        actor,
+        joint: 0,
+        entry: turn * Vec3::new(0., -0.07, z),
+        along: turn * Vec3::new(0.8, 0., 0.6),
+        inward: turn * Vec3::Y,
+        length: 0.07,
+        depth: 0.02,
+        area: Depths {
+            skin: 0.07 * 0.006,
+            muscle: 0.07 * 0.014,
+            vessels: 0.015 * vessels,
+            ..Default::default()
+        },
+    }
+}
+
+/// The second man stands two metres beside the first.
+fn bodies() -> Bodies {
+    let mut b = Bodies::default();
+    b.roots[1].offset = Vec3::X * 2.;
+    b
+}
+
+struct Room {
+    floor: Footing,
+    bodies: Bodies,
+    earth: f32,
+}
+
+impl Room {
+    fn new(earth: f32) -> Self {
+        let area = [Vec2::splat(-9.), Vec2::splat(9.)];
+        Self {
+            floor: Footing::level(area, Vec2::ZERO).unwrap(),
+            bodies: bodies(),
+            earth,
+        }
+    }
+
+    fn blow(&self, cut: &Cut) -> Blow {
+        let place = self.bodies.roots[cut.actor];
+        let turn = Quat::from_rotation_arc(Vec3::Z, cut.along);
+        Blow {
+            owner: 1 - cut.actor,
+            sword: Mat4::from_rotation_translation(turn, place.point(cut.entry - cut.along * 0.4)),
+            along: 0.5,
+            velocity: cut.inward * 7.,
+            energy: 0.7,
+        }
+    }
+
+    fn strike(&self, stage: &mut Stage, cut: Cut) {
+        stage.strike(cut, &self.blow(&cut), &self.bodies, &Self::skin);
+    }
+
+    fn skin(_: usize, _: Vec3) -> Weights {
+        Weights {
+            joint: [0; 4],
+            weight: [u16::MAX, 0],
+        }
+    }
+
+    /// Both swords hang still in the air.
+    fn swords() -> [Mat4; 2] {
+        [Mat4::from_translation(Vec3::new(0., 1., 1.)); 2]
+    }
+
+    fn pass(&self, stage: &mut Stage, dt: f32) {
+        stage.advance(
+            dt,
+            Self::swords(),
+            &Around {
+                bodies: &self.bodies,
+                skin: &Self::skin,
+                floor: &self.floor,
+                below: &|_| (0., self.earth),
+                pressure: [1.; 2],
+            },
+        );
+    }
+}
+
+type Digest = (Vec<i64>, [usize; 6]);
+
+/// Everything that a later step could depend on, rounded to a nanolitre.
+fn digest(stage: &Stage) -> Digest {
+    summary(&stage.balance(), &stage.drops, stage.gauge())
+}
+
+fn summary(b: &Balance, drops: &[Option<Drop>], gauge: [usize; 6]) -> Digest {
+    let parts = [
+        b.shed, b.inside, b.skin, b.linen, b.wool, b.steel, b.beads, b.hems, b.air, b.ground,
+    ];
+    let mut all: Vec<i64> = parts.iter().map(|v| (v * 1000.).round() as i64).collect();
+    let drops = drops.iter().flatten();
+    all.extend(drops.flat_map(|d| d.position.to_array().map(|v| (v * 1e6) as i64)));
+    (all, gauge)
+}
+
+/// Whether the picture gets anything.
+fn shown(stage: &Stage) -> bool {
+    let mut mail = Mail::default();
+    stage.show(&mut mail);
+    !mail.pages.is_empty()
+}
+
+#[test]
+fn every_microlitre_is_somewhere_from_the_wound_to_the_ground() {
+    for (clothed, earth, vessels) in [(false, 0., 0.012), (true, 1., 0.)] {
+        let room = Room::new(earth);
+        let mut s = stage(clothed);
+        room.strike(&mut s, deep(0, 0.3, 1.18, vessels));
+        for second in 1..=20 {
+            for _ in 0..60 {
+                room.pass(&mut s, 1. / 60.);
+            }
+            let b = s.balance();
+            assert!(b.error.abs() < 1e-5 * b.shed + 0.01, "{second} s {b:?}");
+        }
+        let b = s.balance();
+        assert!(b.shed > 1500. && b.unplaced < 0.002 * b.shed, "{b:?}");
+        if clothed {
+            assert!(b.linen > 200. && b.wool > 60., "{b:?}");
+        } else {
+            // It runs down the skin, hangs from the edge and falls.
+            assert!(b.linen + b.wool == 0. && b.ground > 0.3 * b.shed, "{b:?}");
+        }
+    }
+}
+
+#[test]
+fn the_picture_rate_does_not_change_the_blood() {
+    let room = Room::new(0.);
+    let run = |steps: &[f32]| {
+        let mut s = stage(true);
+        room.strike(&mut s, deep(0, 0., 1.2, 0.006));
+        let (mut time, mut i, mut second) = (0f32, 0, false);
+        while time < 3.99999 {
+            if time > 1.99999 && !std::mem::replace(&mut second, true) {
+                room.strike(&mut s, deep(1, 1.4, 1.1, 0.));
+            }
+            let dt = steps[i % steps.len()] / 120.;
+            room.pass(&mut s, dt);
+            // Drawing must not matter either.
+            if i % 3 == 0 {
+                shown(&s);
+            }
+            time += dt;
+            i += 1;
+        }
+        digest(&s)
+    };
+    let one = run(&[1.]);
+    assert_eq!(one, run(&[1.]));
+    for steps in [&[2.][..], &[4.], &[0.5], &[1., 3., 2., 2.]] {
+        assert_eq!(one, run(steps), "{steps:?}");
+    }
+}
+
+#[test]
+fn a_clean_encounter_does_nothing_and_a_new_one_starts_clean() {
+    let room = Room::new(0.);
+    let mut s = stage(true);
+    room.pass(&mut s, 0.5);
+    assert!(!shown(&s) && s.gauge() == [0; 6]);
+    room.strike(&mut s, deep(0, 0., 1.2, 0.));
+    room.pass(&mut s, 0.5);
+    assert!(shown(&s) && s.gauge()[3] > 0);
+    s.clear();
+    assert!(!shown(&s) && s.gauge() == [0; 6] && s.balance().shed == 0.);
+    // The second encounter is exactly like a first one.
+    let mut fresh = stage(true);
+    for s in [&mut s, &mut fresh] {
+        room.strike(s, deep(1, 0.7, 1.2, 0.));
+        for _ in 0..90 {
+            room.pass(s, 1. / 60.);
+        }
+    }
+    assert_eq!(digest(&s), digest(&fresh));
+}
+
+#[test]
+fn the_thread_gives_the_same_blood_at_any_picture_rate() {
+    let room = Room::new(0.);
+    let cut = deep(0, 0.2, 1.2, 0.006);
+    let mut alone = stage(true);
+    room.strike(&mut alone, cut);
+    for _ in 0..240 {
+        room.pass(&mut alone, 1. / 120.);
+    }
+    for each in [1, 2, 7, 240] {
+        let mut line = Line::open(|| Ok(stage(true)), Room::skin).unwrap();
+        // The second encounter on one thread is like the first.
+        for again in [false, true] {
+            if again {
+                line.clear();
+                assert!(line.shown.drops.iter().all(Option::is_none));
+            }
+            line.tell(Event::Room(Box::new(room.floor.clone())));
+            line.turn(true, false);
+            let sent = line.marks.with(|m| std::mem::take(&mut m.pages).len());
+            assert!(again || sent == 0, "{sent} pages before the first cut");
+            let blow = (cut, room.blow(&cut), room.bodies.clone());
+            line.tell(Event::Blow(Box::new(blow)));
+            for tick in 1..=240 {
+                line.tell(Event::Tick(Box::new(Tick {
+                    bodies: room.bodies.clone(),
+                    swords: Room::swords(),
+                    pressure: [1.; 2],
+                    dt: 1. / 120.,
+                })));
+                if tick % each == 0 {
+                    line.turn(false, false);
+                }
+            }
+            line.settle();
+            let balance = line.shown.balance.as_ref().unwrap();
+            let seen = summary(balance, &line.shown.drops, line.shown.gauge);
+            assert_eq!(seen, digest(&alone), "{each} ticks per picture");
+            assert!(
+                line.marks
+                    .with(|m| !m.pages.is_empty() && !m.entries.is_empty())
+            );
+        }
+    }
+}
+
+#[test]
+fn a_fight_goes_on_without_the_surfaces() {
+    let mut line = Line::open(|| anyhow::bail!("not here"), Room::skin).unwrap();
+    for _ in 0..3 {
+        line.tell(Event::Clear);
+        line.turn(false, false);
+        line.settle();
+        line.clear();
+    }
+    assert!(line.shown.balance.is_none() && line.shown.gauge == [0; 6]);
+}
+
+#[test]
+fn a_second_report_of_one_stroke_only_deepens_it() {
+    let room = Room::new(0.);
+    let mut s = stage(false);
+    let mut cut = deep(0, 0., 1.2, 0.);
+    (cut.depth, cut.area.muscle) = (0.006, 0.07 * 0.001);
+    room.strike(&mut s, cut);
+    let once = s.balance().shed;
+    room.strike(&mut s, cut);
+    assert!((s.balance().shed - once).abs() < 1., "nothing new to throw");
+    room.pass(&mut s, 0.1);
+    room.strike(&mut s, deep(0, 0., 1.2, 0.));
+    assert_eq!(s.wounds.len(), 1);
+    assert_eq!(s.wounds[0].cut.depth, 0.02);
+    room.pass(&mut s, 1.);
+    assert!(s.balance().error.abs() < 0.01);
+    room.strike(&mut s, deep(0, 0., 1.2, 0.));
+    assert_eq!(s.wounds.len(), 2);
+}
+
+#[test]
+fn a_long_fight_stays_inside_its_fixed_storage() {
+    let room = Room::new(0.);
+    let mut s = stage(true);
+    let mut worst = std::time::Duration::ZERO;
+    for i in 0..40 {
+        let turn = i as f32 * 2.4;
+        let z = 0.95 + 0.3 * (i as f32 * 0.618).fract();
+        room.strike(&mut s, deep(i % 2, turn, z, 0.02 * (i % 3) as f32));
+        for _ in 0..120 {
+            let start = std::time::Instant::now();
+            room.pass(&mut s, 1. / 60.);
+            shown(&s);
+            worst = worst.max(start.elapsed());
+        }
+        let [wounds, beads, _, pages, tiles, _] = s.gauge();
+        assert!(wounds <= super::atlas::CUTS && beads <= super::run::BEADS);
+        assert!(pages <= super::atlas::PAGES && tiles <= super::atlas::GROUND);
+    }
+    let b = s.balance();
+    assert!(b.error.abs() < 1e-4 * b.shed, "{b:?}");
+    assert!(b.unplaced < 0.05 * b.shed, "{b:?}");
+    println!("{:?} worst {worst:?} {b:?}", s.gauge());
+}
+
+#[test]
+fn the_shader_reads_the_same_storage() {
+    use super::atlas::{CUTS, PAGES, RECEIVERS, SLOTS, WORDS};
+    let code = include_str!("../../../shaders/contact.glsl");
+    for line in [
+        format!("vec4 bounds[{}];", 2 * RECEIVERS),
+        format!("vec4 cuts[{}];", 4 * CUTS),
+        format!("uvec2 table[{SLOTS}];"),
+        format!("words[id*{WORDS}u+"),
+    ] {
+        assert!(code.contains(&line), "{line}");
+    }
+    assert!(PAGES <= 8192 && SLOTS.is_power_of_two());
+}

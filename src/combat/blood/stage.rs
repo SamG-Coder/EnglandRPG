@@ -1,0 +1,897 @@
+//! All the blood of one encounter in fixed steps of 1/120 second. It passes
+//! from wounds to skin, cloth and steel, through the air and to the ground,
+//! and every transfer is booked, so none appears or vanishes.
+use super::{
+    atlas::{CUTS, Mail, Owner},
+    bleed::{Cut, TURN, Wound},
+    carry::{Bodies, G, Swing},
+    droplet::{Drop, Landing},
+    field::{Field, Stuff},
+    ground::{self, Below, Ground},
+    run::{Bead, DT, Known, Left, Local, Runs, Swell},
+    seep::{Drain, Hang, Press, SLICES, Seep, drift, press},
+    sheet::{Cell, Sheet},
+};
+use crate::{
+    footing::Footing,
+    people::{Rigid, Weights},
+};
+use glam::{Mat4, Quat, Vec3};
+use std::sync::Arc;
+
+pub(super) const DROPS: usize = crate::combat::DROPS;
+/// Wounds that bleed at once. A new one replaces the slightest.
+const WOUNDS: usize = CUTS;
+/// First blade in the list of surfaces, after four for each body.
+pub(super) const BLADES: usize = 8;
+const HEMS: usize = 48;
+/// Microlitres that hang from a wet hem before a drop falls.
+const DRIP: f32 = 38.;
+
+/// Skin, linen, wool and leather of one man, and a ball around the skin of
+/// each joint.
+pub(super) struct Man {
+    pub sheets: [Arc<Sheet>; 4],
+    pub reach: Vec<(Vec3, f32)>,
+}
+
+/// What surrounds the blood during one tick.
+pub(super) struct Around<'a> {
+    pub bodies: &'a Bodies,
+    /// Joint weights at a place on the skin of one man.
+    pub skin: &'a dyn Fn(usize, Vec3) -> Weights,
+    pub floor: &'a Footing,
+    pub below: Below<'a>,
+    /// Share of the first blood pressure that is left in each body.
+    pub pressure: [f32; 2],
+}
+
+/// The stroke that made a cut, in the world and along the blade.
+pub(super) struct Blow {
+    pub owner: usize,
+    pub sword: Mat4,
+    pub along: f32,
+    pub velocity: Vec3,
+    pub energy: f32,
+}
+
+/// A place where blood gathers before it drips.
+struct Hem {
+    coat: usize,
+    point: Vec3,
+    normal: Vec3,
+    at: Vec3,
+    volume: f32,
+    idle: f32,
+}
+
+#[derive(Default)]
+struct Books {
+    /// Everything that ever left a wound, and what found no place.
+    shed: f64,
+    unplaced: f64,
+    landed: u32,
+}
+
+pub(super) struct Stage {
+    pub field: Field,
+    sheets: Vec<Arc<Sheet>>,
+    reach: [Vec<(Vec3, f32)>; 2],
+    seep: Seep,
+    runs: Runs,
+    ground: Ground,
+    pub wounds: Vec<Wound>,
+    pub drops: [Option<Drop>; DROPS],
+    swings: [Swing; 2],
+    hems: Vec<Hem>,
+    left: Vec<Left>,
+    drains: Vec<Drain>,
+    presses: Vec<Press>,
+    /// Someone has bled since the start of the encounter.
+    stained: bool,
+    pressure: [f32; 2],
+    clock: f32,
+    tick: u32,
+    seed: u32,
+    books: Books,
+}
+
+impl Stage {
+    /// Both men, then the sword that each of them carries.
+    pub fn new(men: [Man; 2], sword: Arc<Sheet>) -> Self {
+        let kinds = [Stuff::Skin, Stuff::Linen, Stuff::Wool, Stuff::Leather];
+        let [a, b] = men;
+        let reach = [a.reach, b.reach];
+        let mut sheets: Vec<_> = [a.sheets, b.sheets]
+            .into_iter()
+            .flat_map(|man| man.into_iter().zip(kinds))
+            .collect();
+        sheets.extend([(sword.clone(), Stuff::Steel), (sword, Stuff::Steel)]);
+        let list = sheets.iter().map(|s| s.0.clone()).collect();
+        let field = Field::new(sheets);
+        let cells = field.liquid.len();
+        Self {
+            seep: Seep::new(cells, field.coats.iter().map(|c| c.sheet.bricks())),
+            field,
+            sheets: list,
+            reach,
+            runs: Runs::default(),
+            ground: Ground::default(),
+            wounds: Vec::with_capacity(WOUNDS),
+            drops: [None; DROPS],
+            swings: Default::default(),
+            hems: Vec::with_capacity(HEMS),
+            left: Vec::new(),
+            drains: Vec::new(),
+            presses: Vec::new(),
+            stained: false,
+            pressure: [1.; 2],
+            clock: 0.,
+            tick: 0,
+            seed: 1368,
+            books: Books::default(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        if !self.stained {
+            return;
+        }
+        self.field.clear();
+        self.seep.clear();
+        self.runs.clear();
+        self.ground = Ground::default();
+        self.wounds.clear();
+        self.drops = [None; DROPS];
+        self.swings = Default::default();
+        self.hems.clear();
+        self.stained = false;
+        self.pressure = [1.; 2];
+        (self.clock, self.tick, self.seed) = (0., 0, 1368);
+        self.books = Books::default();
+    }
+
+    fn random(&mut self) -> f32 {
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
+        (self.seed >> 8) as f32 / 16_777_216.
+    }
+
+    /// Let a drop go. Returns the volume again when the air is full.
+    fn throw(&mut self, position: Vec3, velocity: Vec3, volume: f32) -> f32 {
+        if volume <= 0. {
+            return 0.;
+        }
+        let Some(slot) = self.drops.iter_mut().find(|d| d.is_none()) else {
+            return volume;
+        };
+        *slot = Some(Drop {
+            position,
+            velocity,
+            volume,
+            age: 0.,
+        });
+        0.
+    }
+
+    /// The same for a drop that cannot stay where it is. It lands at once.
+    fn emit(&mut self, position: Vec3, velocity: Vec3, volume: f32, below: Below) {
+        let rest = self.throw(position, velocity, volume);
+        if rest > 0. {
+            let p = position.truncate();
+            self.splash(p.extend(below(p).0), Vec3::Z, Vec3::NEG_Z * 2., rest, below);
+        }
+    }
+
+    fn splash(&mut self, point: Vec3, normal: Vec3, velocity: Vec3, volume: f32, below: Below) {
+        let (atlas, now) = (&mut self.field.atlas, self.field.now);
+        let rest = self
+            .ground
+            .splash(atlas, point, normal, velocity, volume, now, below);
+        self.books.unplaced += f64::from(rest);
+    }
+
+    /// The edge has gone through skin. Marks the blade, the lips and the
+    /// cloth, throws a little and leaves a wound that goes on bleeding. A
+    /// second report of the same stroke only adds to it.
+    pub fn strike(
+        &mut self,
+        cut: Cut,
+        blow: &Blow,
+        bodies: &Bodies,
+        skin: &dyn Fn(usize, Vec3) -> Weights,
+    ) {
+        self.stained = true;
+        let same = self.wounds.iter().position(|w| {
+            w.cut.actor == cut.actor
+                && w.cut.joint == cut.joint
+                && w.age < 0.6
+                && w.cut.entry.distance(cut.entry) < 0.05
+        });
+        let i = if let Some(i) = same {
+            self.wounds[i].deepen(cut, &self.field);
+            i
+        } else {
+            if self.wounds.len() == WOUNDS {
+                let least = (0..WOUNDS)
+                    .min_by(|&a, &b| {
+                        let rate = |i: usize| self.wounds[i].flow(1.);
+                        rate(a).total_cmp(&rate(b))
+                    })
+                    .unwrap();
+                let old = self.wounds.remove(least);
+                self.books.shed += old.spent;
+                self.books.unplaced += f64::from(old.held());
+            }
+            let seed = self.random() * 40.;
+            self.wounds.push(Wound::open(cut, &self.field, seed));
+            self.wounds.len() - 1
+        };
+        let cut = self.wounds[i].cut;
+        let seed = self.wounds[i].seed;
+        let place = bodies.place(cut.actor, skin(cut.actor, cut.entry));
+        self.mark_blade(&cut, blow, seed, same.is_none());
+        self.wipe(&cut, blow, place, seed);
+
+        // Most of what flies follows the blade. Cloth holds back the rest.
+        let forward = blow.velocity.normalize_or(Vec3::X);
+        let spine = blow.sword.z_axis.truncate();
+        let mouth = self.wounds[i].mouth().map_or(cut.entry, |m| m.0);
+        let point = place.point(mouth);
+        let normal = place.rotation * -cut.inward;
+        let spurts = if self.wounds[i].spurts() { 1.6 } else { 1. };
+        let count = ((2. + 9. * blow.energy) * spurts) as usize;
+        for _ in self.wounds[i].thrown..count {
+            let s = (self.random() - 0.5) * cut.length;
+            let r = self.random();
+            let volume = 0.4 + 7. * r * r * r;
+            let aside =
+                spine * (self.random() - 0.5) + spine.cross(forward) * (self.random() - 0.5);
+            let velocity = forward * (0.5 + 1.7 * self.random())
+                + aside * (0.8 + blow.energy)
+                + normal * (0.35 + 0.9 * self.random())
+                + Vec3::Z * (0.7 * self.random() - 0.2);
+            let rest = self.throw(point + spine * s + normal * 0.012, velocity, volume);
+            self.books.shed += f64::from(volume - rest);
+        }
+        let thrown = &mut self.wounds[i].thrown;
+        *thrown = count.max(*thrown);
+    }
+
+    /// A wet, streaked film where the blade went through, and beads along
+    /// the edge that the cut wiped last.
+    fn mark_blade(&mut self, cut: &Cut, blow: &Blow, seed: f32, fresh: bool) {
+        let coat = BLADES + blow.owner;
+        let local = blow.sword.transpose().transform_vector3(blow.velocity);
+        let lead = if local.x < 0. { -1. } else { 1. };
+        let z = 0.051 + 0.695 * blow.along;
+        let half = 0.5 * cut.length + 0.006;
+        let deep = cut.depth.max(0.004);
+        let depth = |c: &Cell| {
+            let p = c.point;
+            // How far this place is from the end of the cut, and how far
+            // behind the leading edge of the flat.
+            let end = half - (p.z - z).abs();
+            let width = 0.022 - 0.014 * ((p.z - 0.06) / 0.62).clamp(0., 1.);
+            let behind = width - lead * p.x;
+            if p.z < 0.045 || end < 0. || behind > 1.6 * deep {
+                return 0.;
+            }
+            // The draw of the cut pulls it out along the blade and a little
+            // across. The lips and the cloth wipe most of it off again, here
+            // more than there.
+            let face = if c.normal.y < 0. { 0. } else { 31. };
+            let turn = lead * (0.12 + 0.22 * (seed * 7.3).fract());
+            let (s, w) = (p.z + turn * p.x, p.x - turn * p.z);
+            let at = |across: f32, along: f32, k: f32| {
+                drift(Vec3::new(w * across, s * along, seed + k + face))
+            };
+            let streak = 0.55 * at(230., 13., 0.) + 0.45 * at(520., 31., 4.);
+            let patch = at(95., 42., 9.);
+            let end = end / (0.010 + 0.035 * at(210., 24., 17.));
+            let body = (deep * (0.35 + 1.2 * at(60., 33., 23.)) - behind) / 0.008;
+            let kept = (1.7 * streak + 1.5 * patch - 1.15).clamp(0., 1.);
+            let soft = |x: f32| {
+                let x = x.clamp(0., 1.);
+                x * x * (3. - 2. * x)
+            };
+            0.055 * kept * kept * soft(end) * soft(body)
+        };
+        let radius = half + 0.03;
+        let volume = self.field.paint(coat, Vec3::Z * z, radius, |_| (), depth);
+        self.books.shed += f64::from(volume);
+        if !fresh {
+            return;
+        }
+        let count = (2. + 40. * cut.length.min(0.14)) as usize;
+        for _ in 0..count {
+            let s = (self.random() * 2. - 1.) * half;
+            let face = if self.random() < 0.5 { -1. } else { 1. };
+            let x = lead * (0.2 + 0.7 * self.random()) * (0.021 - 0.018 * blow.along);
+            let at = Vec3::new(x, face * 0.0025, (z + s).min(0.742));
+            let volume = 0.7 + 5. * self.random() * self.random();
+            if let Some((p, n)) = self.field.coats[coat].sheet.settle(at, Vec3::Y * face) {
+                self.runs.place(coat, p, n, volume);
+                self.books.shed += f64::from(volume);
+            }
+        }
+    }
+
+    /// The flat drags a little over the surface beside the cut.
+    fn wipe(&mut self, cut: &Cut, blow: &Blow, place: Rigid, seed: f32) {
+        let motion = place.rotation.conjugate() * blow.velocity;
+        let slide = motion.reject_from(cut.inward).normalize_or_zero();
+        let across = cut.along.cross(cut.inward).normalize_or(Vec3::X);
+        let base = 4 * cut.actor;
+        let over = self.field.over(base, cut.entry, -cut.inward);
+        let coat = over.unwrap_or(base);
+        let reach = 0.5 * cut.length + 0.03;
+        let depth = |c: &Cell| {
+            let r = c.point - cut.entry;
+            let (s, w) = (r.dot(cut.along), r.dot(across));
+            let toward = if slide.dot(across) < 0. { -w } else { w };
+            if c.normal.dot(cut.inward) > -0.1
+                || s.abs() > 0.5 * cut.length
+                || !(-0.004..0.038).contains(&toward)
+            {
+                return 0.;
+            }
+            let fine = drift(Vec3::new(s * 330., w * 30., seed));
+            let broad = drift(Vec3::new(s * 80., w * 18., seed + 5.));
+            let far = 0.006 + 0.032 * broad * broad;
+            let fade = if toward < 0. {
+                1. + toward / 0.004
+            } else {
+                1. - toward / far
+            };
+            let end = ((0.5 * cut.length - s.abs()) / 0.012).clamp(0., 1.);
+            0.055 * fade.clamp(0., 1.) * end * fine * fine
+        };
+        let volume = self.field.paint(coat, cut.entry, reach, |_| (), depth);
+        self.books.shed += f64::from(volume);
+    }
+
+    pub fn advance(&mut self, dt: f32, swords: [Mat4; 2], around: &Around) {
+        if !self.stained {
+            return;
+        }
+        for (swing, now) in self.swings.iter_mut().zip(swords) {
+            swing.follow(now, dt);
+        }
+        self.pressure = around.pressure;
+        // Whole ticks only, so the picture rate cannot change the result.
+        self.clock += dt;
+        while self.clock > 0.999 * DT {
+            self.clock -= DT;
+            self.step(around);
+        }
+    }
+
+    fn step(&mut self, around: &Around) {
+        self.tick = self.tick.wrapping_add(1);
+        let tick = self.tick as usize;
+        self.field.now = tick as f32 * DT;
+        for i in 0..self.wounds.len() {
+            if (tick + i).is_multiple_of(8) {
+                self.bleed(i, around);
+            }
+        }
+        self.run(around);
+        self.soak(tick, around);
+        self.fly(around);
+        if tick.is_multiple_of(2) {
+            let (atlas, now) = (&mut self.field.atlas, self.field.now);
+            self.ground
+                .step(atlas, tick / 2 % ground::SLICES, now, around.below);
+            atlas.renew(2. * DT);
+        }
+    }
+
+    fn bleed(&mut self, i: usize, around: &Around) {
+        let actor = self.wounds[i].cut.actor;
+        let weights = (around.skin)(actor, self.wounds[i].cut.entry);
+        let place = around.bodies.place(actor, weights);
+        let pressure = around.pressure[actor];
+        let hang = Hang {
+            sheets: &self.sheets,
+            skin: around.skin,
+        };
+        let mut wounds = std::mem::take(&mut self.wounds);
+        let w = &mut wounds[i];
+        w.turn(
+            TURN,
+            pressure,
+            place,
+            &mut self.field,
+            &mut self.seep,
+            &mut self.runs,
+            hang,
+        );
+        if w.spurts()
+            && w.beats()
+            && pressure > 0.2
+            && let Some((p, n)) = w.mouth()
+        {
+            // Short arcs in time with the heart, weaker as it fails.
+            let fade = pressure * (-w.age / 25.).exp();
+            for _ in 0..3 {
+                let volume = w.draw(24. * fade * (0.4 + self.random()));
+                let out = place.rotation * (n + 0.35 * w.cut.along * (self.random() - 0.5));
+                let speed = fade * (0.7 + 0.8 * self.random());
+                let from = place.point(p + n * 0.004);
+                w.put(self.throw(from, out * speed + Vec3::Z * 0.25 * speed, volume));
+            }
+        }
+        self.wounds = wounds;
+    }
+
+    fn run(&mut self, around: &Around) {
+        if self.runs.beads.is_empty() {
+            return;
+        }
+        let mut left = std::mem::take(&mut self.left);
+        let mut runs = std::mem::take(&mut self.runs);
+        let (seep, swings) = (&self.seep, &self.swings);
+        let sheets = &self.sheets;
+        let base: [u32; BLADES] = std::array::from_fn(|i| self.field.coats[i].base);
+        let local = |b: &mut Bead| {
+            if b.coat >= BLADES {
+                let swing = &swings[b.coat - BLADES];
+                return Local {
+                    pull: swing.pull(b.at),
+                    thirst: 0.,
+                    place: swing.place,
+                    carry: swing.velocity(b.at),
+                };
+            }
+            let actor = b.coat / 4;
+            let known = match b.known {
+                Some(k) if k.at.distance_squared(b.at) < 1e-5 => k,
+                _ => {
+                    // The first garment outside this surface, if any is near.
+                    let mut cover = None;
+                    'gap: for i in 0..6 {
+                        let p = b.at + b.normal * (0.0015 + 0.002 * i as f32);
+                        for coat in b.coat + 1..4 * actor + 3 {
+                            if let Some((id, _)) = sheets[coat].touch(p) {
+                                let firm = (1. - i as f32 / 6.) * press(b.at, 62.);
+                                cover = Some((coat, base[coat] + id, firm));
+                                break 'gap;
+                            }
+                        }
+                    }
+                    let k = Known {
+                        at: b.at,
+                        weights: (around.skin)(actor, b.at),
+                        cover,
+                    };
+                    b.known = Some(k);
+                    k
+                }
+            };
+            let place = around.bodies.place(actor, known.weights);
+            let carry = b.place.map_or(Vec3::ZERO, |old| {
+                (place.point(b.at) - old.point(b.at)) / b.wait
+            });
+            let thirst = known.cover.map_or(0., |(_, cell, firm)| {
+                0.42 * firm * (1.08 - seep.full(cell)).clamp(0., 1.)
+            });
+            Local {
+                pull: place.rotation.conjugate() * G,
+                thirst,
+                place,
+                carry,
+            }
+        };
+        runs.step(&mut self.field, local, &mut left);
+        // A hand or a face laid on the ground leaves its blood there.
+        for b in &mut runs.beads {
+            let Some(place) = b.place else { continue };
+            let p = place.point(b.at);
+            if b.coat < BLADES && around.bodies.high(b.coat / 4, p) {
+                continue;
+            }
+            if p.z - (around.below)(p.truncate()).0 < 0.004 {
+                let give = (30. * DT).min(b.volume);
+                let (atlas, now) = (&mut self.field.atlas, self.field.now);
+                let rest = self
+                    .ground
+                    .seep(atlas, p.truncate(), give, now, around.below);
+                b.volume -= give - rest;
+            }
+        }
+        self.runs = runs;
+        for l in left.drain(..) {
+            match l {
+                Left::Fell {
+                    at,
+                    volume,
+                    velocity,
+                    force,
+                } => {
+                    // A swung blade throws small drops, a chin a large one
+                    // and now and then a little one after it.
+                    let size = (46. * (9.8 / force.max(9.8)).powf(1.5)).max(3.);
+                    let speed = velocity.length();
+                    let mut rest = volume;
+                    for n in 0..5 {
+                        let part = size * (0.8 + 0.4 * self.random());
+                        let part = if n == 4 { rest } else { part.min(rest) };
+                        let stray = Vec3::new(self.random(), self.random(), self.random()) - 0.5;
+                        let stray = stray * (0.02 + 0.09 * speed);
+                        self.emit(at, velocity + stray, part, around.below);
+                        rest -= part;
+                        if rest <= 0. {
+                            break;
+                        }
+                    }
+                }
+                Left::Soaked {
+                    coat,
+                    cell,
+                    volume,
+                    from,
+                } => {
+                    let c = &self.field.coats[coat];
+                    let p = c.sheet.cell(cell - c.base).point;
+                    let rest = self.pour(coat, p, 0.003, 0.0055, volume, 2., around);
+                    self.runs.place(from.0, from.1, from.2, rest);
+                }
+            }
+        }
+        self.left = left;
+    }
+
+    /// Give blood to the cloth around `p`, most of it to the middle.
+    #[allow(clippy::too_many_arguments)]
+    fn pour(
+        &mut self,
+        coat: usize,
+        p: Vec3,
+        radius: f32,
+        fade: f32,
+        volume: f32,
+        most: f32,
+        around: &Around,
+    ) -> f32 {
+        let hang = Hang {
+            sheets: &self.sheets,
+            skin: around.skin,
+        };
+        self.seep
+            .pour(&mut self.field, coat, p, radius, volume, most, hang, |c| {
+                1. - c.point.distance(p) / fade
+            })
+    }
+
+    fn soak(&mut self, tick: usize, around: &Around) {
+        let hang = Hang {
+            sheets: &self.sheets,
+            skin: around.skin,
+        };
+        self.seep.step(
+            &mut self.field,
+            around.bodies,
+            tick & 1,
+            tick / 2 % SLICES,
+            hang,
+            &|p| (around.below)(p.truncate()).0,
+            &mut self.drains,
+            &mut self.presses,
+        );
+        let now = self.field.now;
+        for p in self.presses.drain(..) {
+            let atlas = &mut self.field.atlas;
+            let rest = self
+                .ground
+                .seep(atlas, p.at.truncate(), p.volume, now, around.below);
+            self.books.unplaced += f64::from(rest);
+        }
+        let mut drains = std::mem::take(&mut self.drains);
+        for d in drains.drain(..) {
+            self.gather(d);
+        }
+        self.drains = drains;
+        let mut i = 0;
+        while i < self.hems.len() {
+            let h = &mut self.hems[i];
+            h.idle += DT;
+            let ripe = DRIP * (0.85 + 0.3 * drift(h.point * 700.));
+            if h.volume > ripe {
+                let volume = 0.92 * h.volume;
+                h.volume -= volume;
+                let (point, normal, at, coat) = (h.point, h.normal, h.at, h.coat);
+                // Against the body it goes on over the skin instead.
+                let skin = coat / 4 * 4;
+                let sheet = self.field.coats[skin].sheet.clone();
+                let close = (0..4).find_map(|k| {
+                    sheet
+                        .touch(point - normal * (0.0015 + 0.002 * k as f32))
+                        .filter(|(_, c)| c.normal.dot(normal) > 0.2)
+                });
+                if let Some((_, c)) = close {
+                    self.runs.place(skin, c.point, c.normal, volume);
+                } else {
+                    self.emit(at - Vec3::Z * 0.003, Vec3::ZERO, volume, around.below);
+                }
+            } else if h.idle > 25. {
+                let h = self.hems.swap_remove(i);
+                let rest = self.field.fill(
+                    h.coat,
+                    h.point,
+                    0.004,
+                    h.volume,
+                    9.,
+                    &mut Vec::new(),
+                    |_| 1.,
+                );
+                self.books.unplaced += f64::from(rest);
+                continue;
+            }
+            i += 1;
+        }
+    }
+
+    /// Collect what has reached the edge of a garment.
+    fn gather(&mut self, d: Drain) {
+        let full = self.hems.len() == HEMS;
+        let near = self
+            .hems
+            .iter_mut()
+            .filter(|h| h.coat == d.coat || full)
+            .min_by(|a, b| {
+                let far = |h: &Hem| h.point.distance_squared(d.point);
+                far(a).total_cmp(&far(b))
+            });
+        match near {
+            Some(h) if full || h.point.distance(d.point) < 0.013 => {
+                h.volume += d.volume;
+                h.idle = 0.;
+                if h.coat == d.coat && (d.at.z < h.at.z || h.point == d.point) {
+                    (h.point, h.normal, h.at) = (d.point, d.normal, d.at);
+                }
+            }
+            _ => self.hems.push(Hem {
+                coat: d.coat,
+                point: d.point,
+                normal: d.normal,
+                at: d.at,
+                volume: d.volume,
+                idle: 0.,
+            }),
+        }
+    }
+
+    fn fly(&mut self, around: &Around) {
+        if self.drops.iter().all(Option::is_none) {
+            return;
+        }
+        // Where the skin of every joint is now, as balls in the world.
+        let balls: [Vec<(Vec3, f32)>; 2] = std::array::from_fn(|actor| {
+            let palettes = &around.bodies.palettes[actor];
+            let root = around.bodies.roots[actor];
+            let balls = self.reach[actor].iter().zip(palettes);
+            balls
+                .map(|(&(centre, r), palette)| (root.point(rigid(palette).point(centre)), r))
+                .collect()
+        });
+        for i in 0..DROPS {
+            let Some(mut drop) = self.drops[i] else {
+                continue;
+            };
+            let from = drop.position;
+            let landing = drop.advance(DT, around.floor);
+            let to = landing.map_or(drop.position, |l| l.point);
+            self.drops[i] = None;
+            if drop.age > 0.03
+                && let Some((coat, p, n)) = self.meets(from, to, &balls, around)
+            {
+                self.books.landed += 1;
+                self.stain(coat, p, n, drop.volume, around);
+            } else if let Some(l) = landing {
+                self.books.landed += 1;
+                self.land(l, around);
+            } else if drop.age > 4. {
+                self.books.unplaced += f64::from(drop.volume);
+            } else {
+                self.drops[i] = Some(drop);
+            }
+        }
+    }
+
+    fn land(&mut self, l: Landing, around: &Around) {
+        if l.floor {
+            let mut volume = l.volume;
+            let earth = (around.below)(l.point.truncate()).1;
+            if l.velocity.length() > 2.4 && volume > 14. && earth < 0.5 {
+                // A heavy drop breaks at its rim and throws a few fine ones.
+                for _ in 0..3 {
+                    let turn = Quat::from_rotation_z(self.random() * std::f32::consts::TAU);
+                    let away = turn * Vec3::X * (0.25 + 0.5 * self.random());
+                    let up = Vec3::Z * (0.35 + 0.35 * self.random());
+                    let small = 0.05 + 0.4 * self.random() * self.random();
+                    let from = l.point + Vec3::Z * 0.003;
+                    volume -= small - self.throw(from, away + up, small);
+                }
+            }
+            self.splash(l.point, l.normal, l.velocity, volume, around.below);
+            return;
+        }
+        // The top of a step, a trough or a bench, or the side of anything.
+        let above = l.point + Vec3::Z * 0.03;
+        let drop = around
+            .floor
+            .camera_distance(above, l.point - Vec3::Z * 0.02, 0.001);
+        if (0.012..0.048).contains(&drop) {
+            let point = above - Vec3::Z * drop;
+            let level = |_: glam::Vec2| (point.z, 0.);
+            self.splash(point, Vec3::Z, l.velocity, l.volume, &level);
+        } else {
+            let p = (l.point - l.velocity * 0.004).truncate();
+            let point = p.extend((around.below)(p).0);
+            self.splash(point, Vec3::Z, Vec3::NEG_Z, l.volume, around.below);
+        }
+    }
+
+    /// The first surface of either man on this short path.
+    fn meets(
+        &self,
+        from: Vec3,
+        to: Vec3,
+        balls: &[Vec<(Vec3, f32)>; 2],
+        around: &Around,
+    ) -> Option<(usize, Vec3, Vec3)> {
+        for (actor, balls) in balls.iter().enumerate() {
+            let root = around.bodies.roots[actor];
+            for (joint, &(centre, r)) in balls.iter().enumerate() {
+                if r < 0. || centre.distance_squared(to) > r * r {
+                    continue;
+                }
+                let pose = rigid(&around.bodies.palettes[actor][joint]);
+                let local = |p: Vec3| {
+                    let p = root.rotation.conjugate() * (p - root.offset);
+                    pose.rotation.conjugate() * (p - pose.offset)
+                };
+                let (a, b) = (local(from), local(to));
+                // Outermost garment first, from the coarse bricks inward.
+                for k in [2usize, 3, 1, 0] {
+                    let coat = 4 * actor + k;
+                    let sheet = &self.field.coats[coat].sheet;
+                    let edge = 8. * sheet.step;
+                    if sheet.brick((b / edge).floor().as_ivec3()).is_none() {
+                        continue;
+                    }
+                    let steps = (a.distance(b) / (1.4 * sheet.step)).ceil().max(1.);
+                    for s in 0..=steps as usize {
+                        let p = a.lerp(b, s as f32 / steps);
+                        if let Some((_, c)) = sheet.touch(p)
+                            && c.point.distance_squared(p) < 2.2 * sheet.step * sheet.step
+                            && (around.skin)(actor, c.point).dominant() == joint
+                        {
+                            return Some((coat, c.point, c.normal));
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// A drop that hits a man instead of the ground.
+    fn stain(&mut self, coat: usize, p: Vec3, n: Vec3, volume: f32, around: &Around) {
+        if self.field.coats[coat].stuff.fibre().is_none() {
+            self.runs.place(coat, p, n, volume);
+            return;
+        }
+        let r = 0.0011 * volume.cbrt() + 0.0015;
+        let rest = self.pour(coat, p, r, 1.1 * r, volume, 1.4, around);
+        self.field.show(coat, p, r);
+        if rest > 0. {
+            // Cloth that is already full lets the rest go.
+            let place = around.bodies.place(coat / 4, (around.skin)(coat / 4, p));
+            self.emit(place.point(p + n * 0.006), Vec3::ZERO, rest, around.below);
+        }
+    }
+
+    /// Put what changed in an empty box for the picture. Nothing before the
+    /// first cut.
+    pub fn show(&self, mail: &mut Mail) {
+        if !self.stained {
+            return;
+        }
+        let mut head = self.field.head(self.ground.head());
+        for (row, w) in head.cuts.iter_mut().zip(&self.wounds) {
+            *row = w.row(self.pressure[w.cut.actor]);
+        }
+        let now = self.field.now;
+        let swells: Vec<Swell> = self.runs.beads.iter().map(Bead::swell).collect();
+        let mut near: Vec<Swell> = Vec::with_capacity(swells.len());
+        self.field
+            .atlas
+            .send(mail, now, head, |owner, words| match owner {
+                Owner::Tile(tile) => self.ground.write(tile, now, words),
+                Owner::Brick { coat, brick } => {
+                    let coat = coat as usize;
+                    let sheet = &self.field.coats[coat].sheet;
+                    let centre = sheet.centre(brick);
+                    let half = 4.2 * sheet.step;
+                    near.clear();
+                    near.extend(swells.iter().filter(|b| {
+                        b.coat == coat
+                            && (b.at - centre).abs().max_element() < half + b.reach + 0.001
+                    }));
+                    let bulge = |c: &Cell| near.iter().map(|b| b.height(c)).fold(0., f32::max);
+                    self.field
+                        .write(coat, brick, words, (!near.is_empty()).then_some(bulge));
+                }
+            });
+    }
+
+    /// Microlitres in every place, and the difference that should be zero.
+    pub fn balance(&self) -> Balance {
+        let coat = |i: usize| self.field.volume(i);
+        let wounds: f64 = self.wounds.iter().map(|w| w.spent).sum();
+        let mut b = Balance {
+            shed: self.books.shed + wounds,
+            inside: self.wounds.iter().map(|w| f64::from(w.held())).sum(),
+            skin: coat(0) + coat(4),
+            linen: coat(1) + coat(5),
+            wool: coat(2) + coat(6),
+            leather: coat(3) + coat(7),
+            steel: coat(8) + coat(9),
+            beads: self.runs.volume(),
+            hems: self.hems.iter().map(|h| f64::from(h.volume)).sum(),
+            air: self
+                .drops
+                .iter()
+                .flatten()
+                .map(|d| f64::from(d.volume))
+                .sum(),
+            ground: self.ground.volume(),
+            unplaced: self.books.unplaced + self.ground.forgotten,
+            error: 0.,
+        };
+        b.error = b.shed
+            - (b.inside + b.skin + b.linen + b.wool + b.leather + b.steel)
+            - (b.beads + b.hems + b.air + b.ground + b.unplaced);
+        b
+    }
+
+    /// Wounds, beads, wet cells of cloth, pages, ground tiles, landed drops.
+    pub fn gauge(&self) -> [usize; 6] {
+        [
+            self.wounds.len(),
+            self.runs.beads.len(),
+            self.seep.awake(),
+            self.field.atlas.used(),
+            self.ground.tiles(),
+            self.books.landed as usize,
+        ]
+    }
+}
+
+/// Placement of one joint from its dual quaternion.
+fn rigid(palette: &[[f32; 4]; 2]) -> Rigid {
+    let rotation = Quat::from_array(palette[0]);
+    let offset = (Quat::from_array(palette[1]) * 2. * rotation.conjugate()).xyz();
+    Rigid { rotation, offset }
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(super) struct Balance {
+    pub shed: f64,
+    pub inside: f64,
+    pub skin: f64,
+    pub linen: f64,
+    pub wool: f64,
+    pub leather: f64,
+    pub steel: f64,
+    pub beads: f64,
+    pub hems: f64,
+    pub air: f64,
+    pub ground: f64,
+    pub unplaced: f64,
+    pub error: f64,
+}
