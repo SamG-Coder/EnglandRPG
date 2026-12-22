@@ -12,6 +12,7 @@ mod meadow;
 mod mesh_inputs;
 mod opacity;
 mod opened;
+mod press;
 
 use crate::{
     clock,
@@ -57,10 +58,12 @@ struct Staging<'a> {
 }
 
 impl Staging<'_> {
+    #[track_caller]
     fn upload<T: Pod>(&mut self, data: &[T], extra: Usage) -> Result<Buffer> {
         self.upload_pair(data, &[], extra)
     }
 
+    #[track_caller]
     fn upload_pair<T: Pod>(&mut self, data: &[T], tail: &[T], extra: Usage) -> Result<Buffer> {
         let size = (size_of_val(data) + size_of_val(tail)) as u64;
         let src = Buffer::new(self.g, size, Usage::TRANSFER_SRC, true)?;
@@ -169,6 +172,16 @@ impl Structure {
         if updatable {
             flags |= Flags::ALLOW_UPDATE;
         }
+        Self::with(g, level, geometry, flags, scratch_cursor)
+    }
+
+    fn with(
+        g: &Rc<Gpu>,
+        level: Level,
+        geometry: Vec<Geometry>,
+        flags: Flags,
+        scratch_cursor: &mut u64,
+    ) -> Result<Self> {
         let counts: Vec<_> = geometry.iter().map(|g| g.count).collect();
         let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
         attached(&geometry, |geometries| {
@@ -186,17 +199,7 @@ impl Structure {
             }
         });
         let bytes = size.acceleration_structure_size;
-        let backing = Buffer::new(
-            g,
-            bytes,
-            Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
-            false,
-        )?;
-        let ci = vk::AccelerationStructureCreateInfoKHR::default()
-            .ty(level)
-            .buffer(backing.raw)
-            .size(bytes);
-        let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
+        let (backing, raw) = Self::room(g, level, bytes)?;
         let scratch_offset = *scratch_cursor;
         let required = size.build_scratch_size.max(size.update_scratch_size);
         let scratch_bytes = required.next_multiple_of(g.scratch_alignment);
@@ -211,6 +214,26 @@ impl Structure {
             scratch_offset,
             scratch_bytes,
         })
+    }
+
+    /// An empty structure in a buffer of its own.
+    fn room(
+        g: &Rc<Gpu>,
+        level: Level,
+        bytes: u64,
+    ) -> Result<(Buffer, vk::AccelerationStructureKHR)> {
+        let backing = Buffer::new(
+            g,
+            bytes,
+            Usage::ACCELERATION_STRUCTURE_STORAGE_KHR | Usage::SHADER_DEVICE_ADDRESS,
+            false,
+        )?;
+        let ci = vk::AccelerationStructureCreateInfoKHR::default()
+            .ty(level)
+            .buffer(backing.raw)
+            .size(bytes);
+        let raw = unsafe { g.accel.create_acceleration_structure(&ci, None)? };
+        Ok((backing, raw))
     }
 
     fn address(&self) -> u64 {
@@ -535,7 +558,7 @@ impl World {
     }
 
     pub fn upload(g: &Rc<Gpu>, q: &mut Queue, s: &Scene, options: UploadOptions) -> Result<Self> {
-        let mut cmd = q.begin()?;
+        let cmd = q.begin()?;
         let input =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut stage = Staging {
@@ -631,19 +654,15 @@ impl World {
         // structures ask for room.
         let upload_ms = q.finish(None)?[0];
         stage.uploads.clear();
-        cmd = q.begin()?;
-        stage.cmd = cmd;
+        stage.cmd = q.begin()?;
 
-        // Immutable BLAS scratch is needed only during upload. Those builds
-        // take turns in an arena no larger than this or the largest of them.
         // Dynamic BLASes use disjoint offsets, then the TLAS reuses the same
-        // arena after a barrier.
-        const ONCE: u64 = 512 << 20;
-        let mut once_bytes = 0;
-        let mut turn = 0;
+        // arena after a barrier. What stands still needs its scratch only
+        // now and shares it in batches (press.rs).
+        let mut press = press::Press::default();
         let mut wind_bytes = 0;
         let mut top_bytes = 0;
-        let mut bottom = Vec::with_capacity(s.parts.len());
+        let mut bottom: Vec<Option<Structure>> = Vec::with_capacity(s.parts.len());
         let mut poses: Vec<Instance> = Vec::with_capacity(s.parts.len());
         let ordinary = s.parts.iter().position(|p| p.spare);
         let ordinary = ordinary.unwrap_or(s.parts.len());
@@ -690,21 +709,31 @@ impl World {
                     blas: 0,
                 });
             }
-            let scratch = if moves { &mut wind_bytes } else { &mut turn };
-            let mut b = Structure::new(g, Level::BOTTOM_LEVEL, shape, moves, scratch)?;
-            if !moves && turn > ONCE {
-                turn -= std::mem::take(&mut b.scratch_offset);
-            }
-            once_bytes = once_bytes.max(turn);
             // The first part places the structure. The others keep their
             // slot without one, and each finds its own triangles there.
-            poses[first].blas = b.address();
             if group.len() > 1 {
                 poses[first].triangle_and_mask |= 0x00ff_ffff;
             }
-            bottom.push(Some(b));
             bottom.resize_with(poses.len(), || None);
+            let mut place = |part: usize, b: Structure| {
+                poses[part].blas = b.address();
+                bottom[part] = Some(b);
+            };
+            if moves {
+                let scratch = &mut wind_bytes;
+                place(
+                    first,
+                    Structure::new(g, Level::BOTTOM_LEVEL, shape, true, scratch)?,
+                );
+            } else if press.add(g, first, shape)? {
+                press.flush(q, &mut stage, place)?;
+            }
         }
+        press.flush(q, &mut stage, |part, b| {
+            poses[part].blas = b.address();
+            bottom[part] = Some(b);
+        })?;
+        let cmd = stage.cmd;
         // Room for opened bodies has no structure before a wound needs it.
         poses.extend(s.parts[ordinary..].iter().map(|part| Instance {
             rows: rows(part.placement),
@@ -768,20 +797,13 @@ impl World {
             &mut top_bytes,
         )?;
         let scratch = Scratch::new(g, wind_bytes.max(top_bytes))?;
-        let once = Scratch::new(g, once_bytes)?;
         let kinds: Vec<_> = s.parts.iter().map(|p| p.kind).collect();
         for (b, kind) in bottom.iter().zip(&kinds) {
-            let Some(b) = b else { continue };
-            let base = if kind.deforms() {
-                scratch.address
-            } else {
-                if b.scratch_offset == 0 {
-                    // The turn before has used this scratch.
-                    q.barrier(BUILD, BUILD, AS_WRITE, AS_READ | AS_WRITE);
-                }
-                once.address
-            };
-            b.record(cmd, base, Mode::BUILD);
+            if let Some(b) = b
+                && kind.deforms()
+            {
+                b.record(cmd, scratch.address, Mode::BUILD);
+            }
         }
         q.stamp();
         Self::record_top(q, cmd, &top, &scratch, Mode::BUILD);
@@ -799,13 +821,15 @@ impl World {
             "terrain_omitted_bytes":u64::from(map_bias)*4,
             "surface_table_bytes":surface_bytes,"filtered_surfaces":filtered_surfaces,
             "opacity_bytes":masks.iter().map(|m|m.bytes()).sum::<u64>(),
-            "upload_ms":upload_ms,"blas_ms":times[0],"tlas_ms":times[1],
+            "upload_ms":upload_ms,"blas_ms":press.ms+times[0],"tlas_ms":times[1],
             "blas_bytes":blas().map(|b|b.bytes).sum::<u64>(),"tlas_bytes":top.bytes,
+            "moving_blas_bytes":blas().filter(|b|b.flags.contains(Flags::ALLOW_UPDATE)).map(|b|b.bytes).sum::<u64>(),
+            "still_blas_bytes_before":press.loose,
             "blas_count":blas().count(),"joined_meshes":bottom.iter().filter(|b|b.is_none()).count(),"deforming_blas":kinds.iter().filter(|&&k|k.deforms()).count(),
             "instance_count":poses.len(),"hidden_templates":hidden,
             "swaying_patches":stems.len(),
             "placed_triangles":placed_triangles,
-            "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":once_bytes,
+            "scratch_bytes":wind_bytes.max(top_bytes),"initial_scratch_bytes":press.largest_scratch,
             "stream_prefix":options.stream_prefix,"live_vertex_bytes":mesh.vertices.size,
             "wind_index_bytes":mesh.wind_indices.as_ref().map_or(0, |b| b.size),
             "previous_base":history.as_ref().map_or(0, |d| d.base),

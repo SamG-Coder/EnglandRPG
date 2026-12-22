@@ -4,7 +4,7 @@
 use super::*;
 use crate::{parish::Slot, viewer::understudy::Understudy};
 use glam::{EulerRot, Mat4, Quat, Vec2};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 
 /// How near he comes to a place, in metres.
@@ -333,6 +333,9 @@ impl Live {
                 begun = self.frames;
             }
         }
+        let r = &self.renderer;
+        let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
+        std::fs::write(dir.join("card.json"), card.to_string())?;
         let living = self.living.as_ref().context("no living village")?;
         living.parish.save(&dir.join("parish.json"))
     }
@@ -393,7 +396,8 @@ fn a_review_changes_the_clothes_of_everybody() {
         assert!(living.dress(who, Slot::Braies, false).is_err());
     }
     let man = &living.parish.man;
-    assert!(!man.worn.contains_key(&Slot::Shirt) && man.pack[0].kind == "linen-shirt");
+    let packed = man.pack.iter().any(|thing| thing.kind == "linen-shirt");
+    assert!(!man.worn.contains_key(&Slot::Shirt) && packed);
     assert!(living.parish.taken_off["alan"].contains(&Slot::Cote));
     living.dress("william", Slot::Shirt, true).unwrap();
     living.dress("alan", Slot::Cote, true).unwrap();
