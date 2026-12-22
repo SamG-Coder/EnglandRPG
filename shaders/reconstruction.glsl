@@ -9,7 +9,13 @@ struct History {
 struct Signal {
     vec4 diffuse, specular;  // w is variance of the mean
     vec2 direct;             // direct irradiance and variance of the mean
+    uvec2 notes;             // history lengths with two flags, reflected footprint
 };
+// The wavelet passes need three facts from the wide history and reflection
+// records. They travel in the eight bytes that would otherwise pad a signal.
+// Lengths are positive half floats, which leaves both sign bits free.
+const uint COATLESS=0x8000u,UNLIT=0x80000000u;
+vec2 historyLengths(Signal s) { return unpackHalf2x16(s.notes.x&~(COATLESS|UNLIT)); }
 layout(std430,set=0,binding=14) readonly buffer Last { History old[]; };
 layout(std430,set=0,binding=15) buffer Current { History records[]; };
 // Scene IDs stop at 1024. -1025 is already used for a tracked miss.
