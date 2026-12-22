@@ -710,7 +710,12 @@ impl World {
                     | Kind::Head
                     | Kind::Skinned
             ) {
-                ensure!(rigid(*m), "expected a proper rigid instance transform");
+                // A falling drop is a small ball stretched to its size.
+                let drop = *kind == Kind::Droplet && m.is_finite() && m.determinant() > 0.;
+                ensure!(
+                    drop || rigid(*m),
+                    "expected a proper rigid instance transform"
+                );
                 moved |= rows(*m) != pose.rows;
             } else {
                 ensure!(*m == Mat4::IDENTITY, "unexpected transform for fixed mesh");
