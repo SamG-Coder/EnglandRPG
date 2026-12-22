@@ -19,13 +19,21 @@ float eyePixel(vec3 d,float t) {
     return 2.*max(1.e-4,dot(frame.forward.xyz,d))*t*length(frame.right.xyz)/frame.daylight.y;
 }
 
-uint spunBits(ivec2 p) {
-    uint h=uint(p.x)*0x9e3779b9u^uint(p.y)*0x85ebca6bu;
+// A step of one along a lattice adds the same constant to its key, so four
+// neighbours share their two multiplications.
+const uint SPUN_X=0x9e3779b9u,SPUN_Y=0x85ebca6bu;
+uint spunMix(uint h) {
     h=(h^(h>>15))*0x2c1b3c6du;
     h=(h^(h>>12))*0x297a2d39u;
     return h^(h>>15);
 }
-float spunHash(ivec2 p) { return float(spunBits(p))*(2./4294967296.)-1.; }
+uint spunBits(ivec2 p) { return spunMix(uint(p.x)*SPUN_X^uint(p.y)*SPUN_Y); }
+// The corners of one cell: xy along x at the lower y, zw at the upper y.
+vec4 spunCell(ivec2 p) {
+    uint x=uint(p.x)*SPUN_X,y=uint(p.y)*SPUN_Y;
+    uint x1=x+SPUN_X,y1=y+SPUN_Y;
+    return vec4(spunMix(x^y),spunMix(x1^y),spunMix(x^y1),spunMix(x1^y1))*(2./4294967296.)-1.;
+}
 // Shade of a run of yarns, each drifting along its own length. w is the
 // width of the pixel in runs. It softens the step from one to the next.
 float spunRun(float across,float along,float w,int salt) {
@@ -34,27 +42,32 @@ float spunRun(float across,float along,float w,int salt) {
     float t=clamp((across+.5*w-edge)/w,0.,1.);
     float row=floor(along);
     float f=smoothstep(0.,1.,along-row);
-    ivec2 k=ivec2(edge,row)+salt*ivec2(7919,3571);
-    vec2 a=vec2(spunHash(k-ivec2(1,0)),spunHash(k));
-    vec2 b=vec2(spunHash(k+ivec2(-1,1)),spunHash(k+ivec2(0,1)));
-    a=mix(a,b,f);
+    vec4 c=spunCell(ivec2(edge-1.,row)+salt*ivec2(7919,3571));
+    vec2 a=mix(c.xy,c.zw,f);
     return mix(a.x,a.y,t);
 }
 // One set of yarns. Bands of 1, 2, 4 ... yarns are drawn separately. Each
 // is left out once a pixel spans it, so its mean never changes with distance.
-const float LINEN_RUNS[6]=float[6](1.,.94,.76,.61,.26,.18);
-const float WOOL_RUNS[6]=float[6](.45,.23,.42,.34,.26,.18);
+// Their strengths are packed as thousandths, ten bits each. A table that is
+// read by a loop counter can end up in slow memory.
+const uvec2 LINEN_RUNS=uvec2(1000u|940u<<10|760u<<20,610u|260u<<10|180u<<20);
+const uvec2 WOOL_RUNS=uvec2(450u|230u<<10|420u<<20,340u|260u<<10|180u<<20);
 float spunSet(float across,float along,float w,bool linen,int salt) {
-    float sum=0.,size=1.;
+    float sum=0.;
+    uvec2 strengths=linen?LINEN_RUNS:WOOL_RUNS;
+    along/=13.;
     for(int k=0;k<6;k++) {
-        float runs=w/size;
-        float seen=(linen?LINEN_RUNS[k]:WOOL_RUNS[k])*(1.-smoothstep(.6,1.4,runs));
+        uint strength=((k<3?strengths.x:strengths.y)>>(10*(k%3)))&1023u;
+        float seen=.001*float(strength)*(1.-smoothstep(.6,1.4,w));
         if(seen>0.) {
-            float v=spunRun(across/size,along/(13.*sqrt(size)),runs,salt+k);
+            float v=spunRun(across,along,w,salt+k);
             // Most yarns are near the mean. A few thick or dark ones stand out.
             sum+=seen*(k<3?v*(.35+1.3*v*v):v);
         }
-        size*=2.;
+        // The next band is twice as wide and changes more slowly along it.
+        across*=.5;
+        along*=.70710678;
+        w*=.5;
     }
     return sum;
 }
@@ -83,10 +96,15 @@ vec3 spunShade(uint layer,vec2 uv,vec3 d,vec3 ng,float pixel,vec3 du,vec3 dv,flo
 float spunCloud(vec2 p,int salt) {
     vec2 cell=floor(p),f=p-cell;
     f*=f*(3.-2.*f);
-    ivec2 k=ivec2(cell)+salt*ivec2(5077,8641);
-    vec2 a=mix(vec2(spunHash(k),spunHash(k+ivec2(1,0))),
-               vec2(spunHash(k+ivec2(0,1)),spunHash(k+ivec2(1,1))),f.y);
+    vec4 c=spunCell(ivec2(cell)+salt*ivec2(5077,8641));
+    vec2 a=mix(c.xy,c.zw,f.y);
     return mix(a.x,a.y,f.x);
+}
+vec3 crumpleCorner(vec2 cell,vec2 d,int salt) {
+    uint h=spunBits(ivec2(cell)+salt*ivec2(5077,8641));
+    vec2 g=vec2(h&65535u,h>>16)*(2./65535.)-1.;
+    float t=max(0.,.5-dot(d,d)),v=dot(g,d);
+    return t*t*t*vec3(t*v,t*g-8.*v*d);
 }
 // Smooth noise on a lattice of triangles. x is its value and yz its slope.
 vec3 crumple(vec2 p,int salt) {
@@ -94,36 +112,27 @@ vec3 crumple(vec2 p,int salt) {
     vec2 i=floor(p+(p.x+p.y)*K);
     vec2 a=p-i+(i.x+i.y)*U;
     vec2 o=a.x>a.y?vec2(1.,0.):vec2(0.,1.);
-    vec2 d[3]=vec2[3](a,a-o+U,a-1.+2.*U);
-    vec2 c[3]=vec2[3](i,i+o,i+1.);
-    vec3 sum=vec3(0.);
-    for(int k=0;k<3;k++) {
-        uint h=spunBits(ivec2(c[k])+salt*ivec2(5077,8641));
-        vec2 g=vec2(h&65535u,h>>16)*(2./65535.)-1.;
-        float t=max(0.,.5-dot(d[k],d[k])),v=dot(g,d[k]);
-        sum+=t*t*t*vec3(t*v,t*g-8.*v*d[k]);
-    }
-    return 70.*sum;
+    return 70.*(crumpleCorner(i,a,salt)+crumpleCorner(i+o,a-o+U,salt)
+                +crumpleCorner(i+1.,a-1.+2.*U,salt));
 }
 // Flax has no spring. It keeps every small crease from wear, washing and
 // sleep: thin, long ridges between smooth hollows. Two sizes cross each other
 // at a slant, many in some patches and few in others.
 vec2 linenCreases(vec2 mm,float pixel) {
-    const vec4 sets[2]=vec4[2](vec4(.878,.479,52.,.20),vec4(.829,-.559,23.,.055));
-    const float ridge[2]=float[2](2.6,1.7);
     const vec2 LONG=vec2(.5,1.);
     vec2 sum=vec2(0.);
     mm.y*=.78;
     for(int k=0;k<2;k++) {
-        vec2 along=sets[k].xy,across=vec2(-along.y,along.x);
-        float size=sets[k].z;
-        float hold=sets[k].w*(1.-smoothstep(.3,.8,2.*pixel/size));
+        bool large=k==0;
+        vec2 along=large?vec2(.878,.479):vec2(.829,-.559),across=vec2(-along.y,along.x);
+        float size=large?52.:23.,ridge=large?2.6:1.7; // millimetres
+        float hold=(large?.20:.055)*(1.-smoothstep(.3,.8,2.*pixel/size));
         if(hold<=0.)continue;
         hold*=.12+.88*smoothstep(-.3,.6,spunCloud(mm/(2.3*size),70+k));
         // The larger creases bend the smaller ones out of their rows.
         vec3 n=crumple(LONG*vec2(dot(along,mm),dot(across,mm))/size+1.5*sum,1+k);
         n.yz*=LONG;
-        float width=2.2*max(ridge[k],pixel)/size;
+        float width=2.2*max(ridge,pixel)/size;
         sum+=hold*n.x*inversesqrt(n.x*n.x+width*width)*(along*n.y+across*n.z);
     }
     return vec2(sum.x,.78*sum.y);
@@ -167,6 +176,8 @@ void soilFabric(uint layer,vec2 uv,float pixel,float spec,float paint,inout vec3
 
 #ifdef OUTDOOR_RAIN
 float rainExposure(vec3 p);
+float rainLevel(vec3 p,int level);
+vec2 rainPlane(vec3 p);
 // Light in a wet mat of fibres meets the film again from inside. The share
 // sent back darkens every colour, and the deeper ones most. Fulled wool and
 // waxed hide keep the water out for longer than linen.
@@ -175,9 +186,11 @@ void wetFabric(uint layer,vec3 pos,vec3 root,vec2 uv,vec3 smoothNormal,inout vec
     float face=dot(smoothNormal,normalize(vec3(-frame.fall.xy,1.)));
     // The head and shoulders are no roof for the rest. What strikes them runs
     // down inside the cloth, so ask above the man whether he stands in the rain.
+    // The coarse grid is as wide as he is, so he crosses the drip line slowly.
     vec3 above=root+vec3(0.,0.,2.);
-    float open=.25*(rainExposure(above+vec3(.35,0.,0.))+rainExposure(above-vec3(.35,0.,0.))
-                    +rainExposure(above+vec3(0.,.35,0.))+rainExposure(above-vec3(0.,.35,0.)));
+    vec2 away=abs(rainPlane(above)-rainPlane(frame.eye.xyz));
+    float reach=max(away.x,away.y);
+    float open=reach<46.?mix(rainLevel(above,1),1.,smoothstep(36.,46.,reach)):1.;
     // A soaking patch still has an edge where it spreads.
     vec2 p=uv*(layer==LINEN_LAYER?9.:7.);
     float patchy=.6*spunRun(p.x,p.y,1.,5)+.6*spunRun(2.3*p.y,2.3*p.x,1.,6);
@@ -229,7 +242,8 @@ void napResponse(Surface s,vec3 wo,vec3 wi,inout vec3 f,inout vec3 coat) {
     vec3 rest=(1.-s.rho)/(1.+2.*s.rho);
     vec3 fibre=1.-rest*rest;
     // Fibres send more light onward than back. g = 0.25.
-    float phase=.9375*inversesqrt(pow(max(1.0625+.5*dot(wo,wi),1.e-3),3.));
+    float phase=inversesqrt(max(1.0625+.5*dot(wo,wi),1.e-3));
+    phase*=.9375*phase*phase;
     vec3 nap=(fibre+.045)*(phase*(1.-through)*mu.y/(4.*PI*(mu.x+mu.y)));
     f=f*through+nap;
     coat=coat*through+nap;

@@ -10,12 +10,14 @@ vec3 linenSun(Hit h,Surface s,vec3 p,vec3 wi) {
     if(back<=.01)return vec3(0.);
     vec3 at=p-s.ng*EPS;
     vec3 through=FLAX_THROUGH;
-    Hit other;
-    if(trace(at,wi,10000.,false,other)) {
-        // Skin, wool, a strap or anything else in the way ends the path.
-        if(materialLayer(objects[other.objectID].flags)!=LINEN_LAYER)return vec3(0.);
-        if(occluded(at+other.t*wi,wi,10000.,other))return vec3(0.);
+    for(int layers=0;layers<2;layers++) {
+        Hit other;
+        if(!trace(at,wi,10000.,false,other))break;
+        // Skin, wool, a strap or anything else in the way ends the path, and
+        // so does a third layer of linen.
+        if(layers>0 || materialLayer(objects[other.objectID].flags)!=LINEN_LAYER)return vec3(0.);
         through*=FLAX_GAPS;
+        at+=(other.t+EPS)*wi;
     }
     return solarRadiance(p)*(SUN_OMEGA/PI)*through*back*(1.-s.spec);
 }
