@@ -128,6 +128,8 @@ impl Live {
             for shot in &script.shots {
                 let camera = shot.camera(self.duel.as_ref().unwrap(), &frames)?;
                 if shot.times.iter().any(|&t| tick(t) == step) {
+                    // Seconds may have passed since the last picture.
+                    self.duel.as_ref().unwrap().await_blood();
                     for i in 0..SETTLE {
                         self.rehearsal_frame(camera, &frames, i == 0)?;
                     }

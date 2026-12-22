@@ -130,8 +130,8 @@ impl Duel {
         self.fighters[actor].sword.transform()
     }
 
-    /// Wait until blood can flow, so that a repeated run is the same from its
-    /// first cut on.
+    /// Wait until blood can flow and has reached this moment, so that a
+    /// repeated run is the same and a single picture complete.
     pub(crate) fn await_blood(&self) {
         self.effects.ready();
     }

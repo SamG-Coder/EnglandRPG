@@ -84,10 +84,12 @@ impl Effects {
         }
     }
 
-    /// Wait for the surfaces.
+    /// Wait for the surfaces, and for the blood to reach this moment.
     pub fn ready(&self) {
         if let Some(line) = &self.line {
-            line.borrow_mut().turn(true, false);
+            let mut line = line.borrow_mut();
+            line.turn(true, false);
+            line.turn(true, false);
         }
     }
 
