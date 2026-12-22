@@ -234,7 +234,7 @@ void bloodSheen(float wet,float smoothness,vec3 n,vec3 d,inout float roughness,
 // metre. The record of the smaller copies is looked up in ground.glsl.
 uint surfaceRecord(uint base);
 float clothGrain(vec2 uv,uint base,float density,vec3 tint,vec3 rho){
-    ivec2 full=ivec2(mapWord(base),mapWord(base+1u));
+    ivec2 full=mapSize(base);
     uint head=frame.daylight.z>0.?surfaceRecord(base):0u;
     float texels=max(1.,.008*density*float(full.x));
     uint level=head==0u?0u:min(mapWord(head+1u),uint(log2(texels)));
