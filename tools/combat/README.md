@@ -50,7 +50,7 @@ $env:ENGLANDRPG_COMBAT_GUIDES = '1'
 python tools/combat/guides.py $dir $pair[1] $pair[3] --label Showroom
 ~~~
 
-[replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line. `--hz 144` draws the same fight at another rate. `--close outside`, `inside` or `rival` keeps the lens beside a sword hand.
+[replay.py](replay.py) wraps the same run for any build, indoors or with `--village`, and records which rendering options were used on its command line. Every act of the script keeps its own moment, so `--hz 144` replays exactly the same fight at another display rate. `--close outside`, `inside` or `rival` keeps the lens beside a sword hand.
 
 [blood.py](blood.py) cuts either man at a chosen place and saves close pictures while he bleeds, drips and dries. The fight runs at its real rate and stands still while each picture settles, so half a minute of bleeding takes a few seconds.
 

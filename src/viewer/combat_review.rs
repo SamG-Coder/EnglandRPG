@@ -1,6 +1,7 @@
 //! Drive the production gesture and travel paths at a repeatable cadence.
 use super::*;
 use glam::Vec2;
+use std::time::Duration;
 
 /// Moments of a replay to keep, in sixtieths of a second.
 const PICTURES: [u32; 25] = [
@@ -11,14 +12,14 @@ const PICTURES: [u32; 25] = [
 /// The replayed encounter, in sixtieths of a second. One swing at a
 /// distance, then four with a step in and out again. Their paths differ to
 /// exercise lateral, overhead and rising cuts.
-pub(super) const SWINGS: [(u32, Vec2); 5] = [
+const SWINGS: [(u32, Vec2); 5] = [
     (16, Vec2::new(-7.0, -1.0)),
     (90, Vec2::new(-8.0, -3.0)),
     (154, Vec2::new(5.0, -7.0)),
     (226, Vec2::new(2.0, 8.0)),
     (299, Vec2::new(-7.0, -5.0)),
 ];
-pub(super) const STEPS: [(K, u32, u32); 8] = [
+const STEPS: [(K, u32, u32); 8] = [
     (K::KeyW, 99, 114),
     (K::KeyS, 130, 158),
     (K::KeyW, 159, 171),
@@ -29,7 +30,29 @@ pub(super) const STEPS: [(K, u32, u32); 8] = [
     (K::KeyS, 362, 386),
 ];
 /// He raises his guard and lowers it again.
-pub(super) const GUARD: [u32; 2] = [190, 208];
+const GUARD: [(u32, bool); 2] = [(190, true), (208, false)];
+
+/// What the player does at one of these moments.
+pub(super) fn script(moment: u32) -> Vec<Act> {
+    let mut acts = vec![];
+    for (key, from, to) in STEPS {
+        if moment == from || moment == to {
+            acts.push(Act::Key(key, moment == from));
+        }
+    }
+    for (start, motion) in SWINGS {
+        if moment == start || moment == start + 20 {
+            acts.push(Act::Strike(moment == start));
+        }
+        if (start..start + 20).contains(&moment) {
+            let turn = Vec2::ZERO;
+            acts.push(Act::Point { motion, turn });
+        }
+    }
+    let guard = GUARD.iter().filter(|g| g.0 == moment);
+    acts.extend(guard.map(|g| Act::Guard(g.1)));
+    acts
+}
 
 impl Live {
     /// Begin the encounter again with the man at this viewpoint. Without
@@ -65,34 +88,17 @@ impl Live {
         }
     }
 
-    /// What the player does ahead of image `i` of the replayed encounter, at
-    /// `hz` images a second.
+    /// Hand over what the player does during image `i` of the replayed
+    /// encounter, at `hz` images a second. Every act keeps its own moment, so
+    /// each display replays the same fight.
     pub(super) fn script_fight(&mut self, i: u32, hz: u32) {
-        let image = |moment: u32| (moment * hz).div_ceil(60);
-        let held: Vec<K> = (STEPS.iter())
-            .filter(|(_, from, to)| (image(*from)..image(*to)).contains(&i))
-            .map(|(key, ..)| *key)
-            .collect();
-        self.input.hold_for_review(&held);
-        for (start, dir) in SWINGS {
-            if i == image(start) {
-                self.input.note(Act::Strike(true));
+        let Some(bout) = &mut self.bout else { return };
+        let end = f64::from(i + 1) / f64::from(hz);
+        for moment in (60 * i).div_ceil(hz)..(60 * (i + 1)).div_ceil(hz) {
+            let age = Duration::from_secs_f64(end - f64::from(moment) / 60.);
+            for act in script(moment) {
+                bout.hear(act, age, 1. / hz as f32);
             }
-            if (image(start)..image(start + 20)).contains(&i) {
-                self.input.note(Act::Point {
-                    motion: dir * 60. / hz as f32,
-                    turn: Vec2::ZERO,
-                });
-            }
-            if i == image(start + 20) {
-                self.input.note(Act::Strike(false));
-            }
-        }
-        if i == image(GUARD[0]) {
-            self.input.note(Act::Guard(true));
-        }
-        if i == image(GUARD[1]) {
-            self.input.note(Act::Guard(false));
         }
     }
 
@@ -146,12 +152,9 @@ impl Live {
                 if let Some(case) = &wounds {
                     case.prepare(self, i);
                 }
-                let i = if wounds.as_ref().is_none_or(|w| w.fight) {
-                    i
-                } else {
-                    u32::MAX
-                };
-                self.script_fight(i, hz);
+                if wounds.as_ref().is_none_or(|w| w.fight) {
+                    self.script_fight(i, hz);
+                }
             }
             let before = Instant::now();
             self.draw(o)?;

@@ -1,9 +1,6 @@
 //! The same gestures must end the same way on every display. These drive
 //! the live path: timed acts, the clock, both gaits and the blades.
-use super::{
-    super::combat_review::{GUARD, STEPS, SWINGS},
-    *,
-};
+use super::{super::combat_review::script, *};
 use crate::combat::tests::{fitted, mannequins};
 use glam::Vec2;
 use std::{env, fs::File, io::BufWriter, path::PathBuf};
@@ -87,19 +84,8 @@ impl Rig {
 
 /// The encounter of the native replay in `combat_review`, as timed acts.
 fn encounter() -> Vec<(f64, Act)> {
-    let mut acts = vec![(GUARD[0], Act::Guard(true)), (GUARD[1], Act::Guard(false))];
-    for (key, start, end) in STEPS {
-        acts.push((start, Act::Key(key, true)));
-        acts.push((end, Act::Key(key, false)));
-    }
-    for (start, motion) in SWINGS {
-        acts.push((start, Act::Strike(true)));
-        let turn = Vec2::ZERO;
-        acts.extend((start..start + 20).map(|i| (i, Act::Point { motion, turn })));
-        acts.push((start + 20, Act::Strike(false)));
-    }
-    acts.sort_by_key(|(i, _)| *i);
-    acts.into_iter()
+    (0..360)
+        .flat_map(|i| script(i).into_iter().map(move |act| (i, act)))
         .map(|(i, act)| (f64::from(i) / 60., act))
         .collect()
 }
