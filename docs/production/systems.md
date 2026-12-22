@@ -76,6 +76,8 @@ It is built first and kept small.
 - `X` uses whatever is before him. All systems offer their actions to the same chooser, so only one line is ever on the screen.
 - Small things (bread, a cup, a torch, a scabbard) are models written by [`tools/blender/objects.py`](../../tools/blender/objects.py) and listed in [`assets/life/objects.json`](../../assets/life/objects.json). A system says in every picture where each of them is. What nobody shows is out of sight. The [whetstone](../../tools/blender/whetstone.py) is the example.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
+- **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives each of the 95 his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
+- **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
 
