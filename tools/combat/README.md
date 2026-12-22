@@ -22,7 +22,9 @@ $pair = @('--resident','out/people/duel-player/resident.json',
 
 Click to capture the pointer. Move with WASD and hold Shift to run. Hold the left mouse button, drag in the intended direction, then release. A short tap cancels. Hold right mouse for a guard. The blade must intersect the other blade for a parry. Use R to restart the encounter, Tab to release the pointer and Esc for the menu.
 
-For a new run, append `--grip 25`, `--thumb 0`, `--wrist 0` or `--traction 0` individually to test different constraints. The other controls are `--shoulder`, `--elbow`, `--lead-leg` and `--rear-leg`. Values are percentages from 0 to 100 and apply to the player. These are session controls on the command line. The graphics menu retains its normal settings.
+While both men are loaded, Options has a **Fight physics** page. It sets overall grip, each finger and the thumb, wrist, elbow, shoulder, both legs and ground traction from 0 to 100%, separately for the player and the opponent. Click or drag a slider, use its buttons, or use the arrow keys with Home, End and Enter. Every change takes effect together when the fight resumes. A dropped sword or a fallen man comes back only with **Restart fight** or R, which keep the chosen values. The values last until you quit and are never written to the saved display and audio settings. Without a second man the menu has no such page.
+
+For a new run, append `--grip 25`, `--thumb 0`, `--wrist 0` or `--traction 0` individually to test different constraints. The other controls are `--shoulder`, `--elbow`, `--lead-leg` and `--rear-leg`. Values are percentages from 0 to 100, apply to the player and set the starting point of the Fight physics page. Restore on that page returns to 100%, not to the command line.
 
 ## What the simulation measures
 

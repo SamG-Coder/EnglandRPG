@@ -998,6 +998,13 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
+                if l.pause.open() {
+                    let pressed = event.state.is_pressed() && !is_synthetic;
+                    if pressed && l.menu_key(k, event.repeat, &self.o) {
+                        el.exit();
+                    }
+                    return;
+                }
                 // Keep navigation and renderer controls out of the movement
                 // key map. Inspection shortcuts remain in the standalone lab.
                 if !l.pause.open()

@@ -12,7 +12,7 @@ fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
     let floor = Footing::level([Vec2::splat(-8.), Vec2::splat(8.)], Vec2::ZERO).unwrap();
     let duel = Duel {
         fighters,
-        settings: Settings::default(),
+        settings: Default::default(),
         slots: Default::default(),
         drops: vec![],
         effects: Default::default(),
@@ -57,7 +57,7 @@ impl Duel {
     }
 
     pub(crate) fn grip(&mut self, percent: u8) {
-        self.settings.grip = percent;
+        self.settings[0].grip = percent;
     }
 
     /// Swings, contacts and whether each man still stands.
@@ -89,7 +89,7 @@ fn free_sword_trials() {
         let dir = Vec2::from_angle((degrees as f32).to_radians()) * 7.;
         for grip in [0, 10, 20, 25, 30, 35, 40, 45, 50, 55, 65, 80, 100] {
             let eye = Vec3::Z * EYE;
-            duel.settings.grip = grip;
+            duel.settings[0].grip = grip;
             duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
             let mut gait = Locomotion::new(Vec3::ZERO, 0.);
             gait.face(Vec2::NEG_Y);

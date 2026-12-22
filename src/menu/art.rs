@@ -92,6 +92,12 @@ impl Canvas {
         }
     }
 
+    /// Margin mark beside a value which is not at its default.
+    fn mark_changed(&mut self, x: f32, y: f32) {
+        self.diamond(x, y, 2.8, GOLD);
+        self.diamond(x, y, 1.2, GOLD);
+    }
+
     fn text(&mut self, label: &str, anchor: [i32; 2], size: f32, colour: Colour, align: Align) {
         self.typeset(label, anchor, size, colour, align, self.sans, 0.);
     }
@@ -206,6 +212,7 @@ impl Canvas {
             Page::Upscaler => ("OPTIONS", "NVIDIA DLSS"),
             Page::Graphics(key) => ("NVIDIA DLSS", key.name()),
             Page::Neural(editor) => editor.title(),
+            Page::Fight(sheet) => sheet.title(),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),
             Page::Weather => ("SCENE CONTROLS", "Weather"),
@@ -227,9 +234,22 @@ impl Canvas {
     }
 
     fn button(&mut self, p: &Panel, b: Button) {
-        let Rect(x, y, w, h) = b.bounds;
+        // A slider lights its whole row, also from its step buttons.
+        let area = match (b.kind, b.bounds) {
+            (Kind::Slider, Rect(_, y, _, h)) => Rect(10, y, 500, h),
+            (_, bounds) => bounds,
+        };
+        let Rect(x, y, w, h) = area;
         let middle = y + h / 2;
-        let hot = p.hover == Some(b.action) && b.enabled;
+        let part = |a| match a {
+            Action::Fight(edit) => edit.part(),
+            _ => None,
+        };
+        let hot = b.enabled
+            && match b.kind {
+                Kind::Slider => p.hover.is_some_and(|a| part(a) == part(b.action)),
+                _ => p.hover == Some(b.action),
+            };
         let down = hot && p.pressed == Some(b.action);
         let link = b.kind == Kind::Link;
         let primary = b.kind == Kind::Primary && b.enabled;
@@ -244,13 +264,13 @@ impl Canvas {
         };
         if primary {
             self.fill(
-                b.bounds,
+                area,
                 if hot { PAPER } else { GOLD },
                 if down { 0.78 } else { 1. },
             );
         } else if hot || b.checked {
             self.fill(
-                b.bounds,
+                area,
                 GOLD,
                 if down {
                     0.26
@@ -264,7 +284,7 @@ impl Canvas {
         }
         if !primary {
             if matches!(b.kind, Kind::Step | Kind::Secondary | Kind::Primary) {
-                self.fill(b.bounds, SOFT, 0.085);
+                self.fill(area, SOFT, 0.085);
                 for r in [
                     Rect(x, y, w, 1),
                     Rect(x, y + h - 1, w, 1),
@@ -346,6 +366,28 @@ impl Canvas {
                 self.text(b.label, [x + 31, middle], 17., accent, Align::Left);
                 self.text(&b.detail, [x + w - 10, middle], 16., GOLD, Align::Right);
             }
+            Kind::Slider => {
+                let Action::Fight(FightEdit::Set(_, part, value)) = b.action else {
+                    return;
+                };
+                let ink = if b.marked { GOLD } else { SOFT };
+                self.text(b.label, [x + 12, middle], 18., accent, Align::Left);
+                let [start, now, end] = [0, value, 100].map(fight::position);
+                self.fill(Rect(start, middle - 1, end - start, 3), SOFT, 0.32);
+                self.fill(Rect(start, middle - 1, now - start, 3), ink, 0.95);
+                // Preview the stop under the pointer before it is chosen.
+                if let Some(Action::Fight(FightEdit::Set(_, p, to))) = p.hover
+                    && p == part
+                    && to != value
+                {
+                    self.fill(Rect(fight::position(to) - 1, middle - 6, 2, 13), PAPER, 0.6);
+                }
+                self.fill(Rect(now - 3, middle - 8, 6, 17), accent, 1.);
+                self.text(&b.detail, [434, middle], 18., ink, Align::Center);
+            }
+            Kind::Tab => {
+                self.text(b.label, [x + 16, middle], 19., accent, Align::Left);
+            }
             Kind::Readout => {
                 self.text(b.label, [x + 12, middle], 20., PAPER, Align::Left);
                 self.text(&b.detail, [374, middle], 18., GOLD, Align::Center);
@@ -381,6 +423,9 @@ impl Canvas {
                 );
             }
         }
+        if b.marked {
+            self.mark_changed((x - 5) as f32, middle as f32);
+        }
         if b.checked {
             let cx = (x + w - 26) as f32;
             let cy = middle as f32;
@@ -402,16 +447,24 @@ impl Canvas {
                 self.rule(13, 571, 489);
             }
             Page::Options => {
-                if p.scene.village {
+                let y = Rows::new(p.scene).sensitivity + 24;
+                if p.scene.fight.is_some() {
+                    let label = if p.scene.village {
+                        "DISPLAY, AUDIO, MOUSE AND FIGHT"
+                    } else {
+                        "DISPLAY, MOUSE AND FIGHT"
+                    };
+                    self.caption(label, 20, 144);
+                } else if p.scene.village {
                     self.caption("DISPLAY, AUDIO AND MOUSE", 20, 144);
                 } else {
                     self.caption("DISPLAY", 20, 144);
                     self.caption("MOUSE", 20, 376);
                 }
-                self.text("Sensitivity", [22, 424], 20., PAPER, Align::Left);
+                self.text("Sensitivity", [22, y], 20., PAPER, Align::Left);
                 self.text(
                     &format!("{}%", v.sensitivity),
-                    [406, 424],
+                    [406, y],
                     19.,
                     GOLD,
                     Align::Center,
@@ -422,7 +475,7 @@ impl Canvas {
                     Feedback::SaveFailed => "Could not save your settings. Try Apply again.",
                     Feedback::Reverted => "Previous settings restored",
                     Feedback::CouldNotApply => "Could not apply this display setting.",
-                    Feedback::None => "",
+                    Feedback::CouldNotRestart | Feedback::None => "",
                 };
                 self.text(status, [20, 535], 16., GOLD, Align::Left);
             }
@@ -473,6 +526,13 @@ impl Canvas {
                     }
                 };
                 self.text(&status, [20, 530], 16., SOFT, Align::Left);
+            }
+            Page::Fight(sheet) => {
+                if let Some(bout) = p.scene.fight {
+                    let [what, when] = sheet.notes(bout, p.hover, p.feedback);
+                    self.text(what, [20, 467], 17., SOFT, Align::Left);
+                    self.text(when, [20, 491], 17., GOLD, Align::Left);
+                }
             }
             Page::Neural(Editor::Main) => {
                 self.text(

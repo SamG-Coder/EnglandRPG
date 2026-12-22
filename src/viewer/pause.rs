@@ -1,7 +1,9 @@
 //! Modal navigation. Window events change intent only. Vulkan resources
 //! are replaced on the next draw, after retirement of the previous frame.
 use super::{preferences::Preferences, *};
-use crate::menu::{Action, Control, Feedback, Page, Panel, SceneState, TRIAL_SECS};
+use crate::menu::{
+    Action, Control, Feedback, FightEdit, Page, Pair, Panel, SceneState, Sheet, TRIAL_SECS,
+};
 use std::time::Duration;
 use winit::window::CursorIcon;
 
@@ -51,6 +53,8 @@ pub(super) struct Pause {
     feedback: Feedback,
     cursor: Option<[f64; 2]>,
     held: Option<Action>,
+    /// Set by the arrow keys during a fight, cleared by the pointer.
+    focus: Option<Action>,
     recapture: bool,
     can_save: bool,
 }
@@ -150,6 +154,7 @@ impl Pause {
             feedback: Feedback::None,
             cursor: None,
             held: None,
+            focus: None,
             recapture: false,
             can_save,
         }
@@ -253,6 +258,11 @@ impl Live {
             has_floor: self.footing.is_some(),
             free: !self.gate.as_ref().is_some_and(gate::Gate::busy)
                 && !self.errand.as_ref().is_some_and(bread::Errand::busy),
+            fight: self.bout.as_ref().map(|bout| Pair {
+                settings: bout.duel.settings(),
+                dropped: bout.duel.dropped(),
+                fallen: bout.duel.fallen(),
+            }),
         };
         let desktop = self
             .window
@@ -269,10 +279,13 @@ impl Live {
             pressed: p.held,
             feedback: p.feedback,
         };
-        panel.hover = p
-            .cursor
-            .and_then(|pt| self.chain.pixel(pt))
-            .and_then(|pixel| panel.target(self.chain.output(), pixel));
+        panel.hover = if let Some(action) = p.focus {
+            panel.focus(action)
+        } else {
+            p.cursor
+                .and_then(|pt| self.chain.pixel(pt))
+                .and_then(|pixel| panel.target(self.chain.output(), pixel))
+        };
         Some(panel)
     }
 
@@ -286,11 +299,13 @@ impl Live {
         self.cue.1 = 0.;
         self.help = false;
         self.pause.edit = self.pause.active;
+        self.pause.focus = None;
         self.pause.set_page(Page::Pause);
     }
 
     fn resume(&mut self, capture: bool) {
         self.pause.page = None;
+        self.pause.focus = None;
         self.pause.invalidate();
         self.pause.clear_pointer();
         self.input.cancel_motion();
@@ -305,6 +320,13 @@ impl Live {
         if self.pause.pending.is_some() {
             return;
         }
+        if self.pause.focus.is_some() {
+            // Land on the entry which opened the page being left.
+            self.pause.focus = self.pause.page.map(|page| match page {
+                Page::Fight(sheet) if !sheet.fingers => Action::Open(Page::Fight(Sheet::START)),
+                page => Action::Open(page),
+            });
+        }
         match self.pause.page {
             None => self.show_menu(),
             Some(Page::Pause) => self.resume(self.pause.recapture),
@@ -312,6 +334,7 @@ impl Live {
             Some(Page::Weather) => self.pause.set_page(Page::Scene),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
             Some(Page::Neural(editor)) => self.pause.set_page(editor.parent()),
+            Some(Page::Fight(sheet)) => self.pause.set_page(sheet.parent()),
             Some(Page::Resolution | Page::Upscaler | Page::Audio) => {
                 self.pause.set_page(Page::Options)
             }
@@ -323,8 +346,19 @@ impl Live {
     }
 
     pub(super) fn menu_pointer(&mut self, at: Option<[f64; 2]>) {
+        if at.is_some() && at != self.pause.cursor {
+            self.pause.focus = None;
+        }
         self.pause.cursor = at;
         if self.pause.open() {
+            if self.pause.ready()
+                && let Some(held) = self.pause.held
+                && let Some(pixel) = at.and_then(|at| self.chain.pixel(at))
+                && let Some(panel) = self.pause_panel()
+                && let Some(edit) = panel.drag(self.chain.output(), pixel, held)
+            {
+                self.edit_fight(edit);
+            }
             let over = self
                 .pause_panel()
                 .is_some_and(|panel| panel.hover.is_some());
@@ -341,15 +375,85 @@ impl Live {
             self.pause.held = None;
             return false;
         }
+        self.pause.focus = None;
         let action = self.pause_panel().and_then(|panel| panel.hover);
         if pressed {
             self.pause.held = action;
+            // A slider follows the pointer from the press, not the release.
+            if let Some(Action::Fight(edit @ FightEdit::Set(..))) = action {
+                self.edit_fight(edit);
+            }
         } else if self.pause.held.take() == action
             && let Some(action) = action
         {
             return self.activate(action, o);
         }
         false
+    }
+
+    /// Arrows choose a control and move a slider, Enter or Space activates.
+    /// Only a loaded fight has this. Returns true to quit.
+    pub(super) fn menu_key(&mut self, key: K, repeat: bool, o: &Options) -> bool {
+        if self.bout.is_none() || !self.pause.ready() || !self.input.focused || self.dirty {
+            return false;
+        }
+        let Some(panel) = self.pause_panel() else {
+            return false;
+        };
+        let from = self.pause.focus.or(panel.hover);
+        let slider = match from.and_then(|a| panel.focus(a)) {
+            Some(Action::Fight(FightEdit::Set(man, part, _))) => Some((man, part)),
+            _ => None,
+        };
+        let edit = slider.and_then(|(man, part)| match key {
+            K::ArrowLeft => Some(FightEdit::Step(man, part, -1)),
+            K::ArrowRight => Some(FightEdit::Step(man, part, 1)),
+            K::Home => Some(FightEdit::Set(man, part, 0)),
+            K::End => Some(FightEdit::Set(man, part, 100)),
+            _ => None,
+        });
+        if let Some(edit) = edit {
+            self.edit_fight(edit);
+            self.pause.focus = from;
+            return false;
+        }
+        let way = match key {
+            K::ArrowUp => [0, -1],
+            K::ArrowDown => [0, 1],
+            K::ArrowLeft => [-1, 0],
+            K::ArrowRight => [1, 0],
+            K::Enter | K::NumpadEnter | K::Space if !repeat => {
+                let Some(action) = self.pause.focus.and_then(|a| panel.focus(a)) else {
+                    self.pause.focus = panel.travel(from, [0, 1]);
+                    return false;
+                };
+                if slider.is_some() {
+                    return false;
+                }
+                let exit = self.activate(action, o);
+                // Stay put, or step off a button which this has disabled.
+                if let Some(now) = self.pause_panel()
+                    && let Some(focus) = self.pause.focus
+                {
+                    self.pause.focus = now
+                        .focus(focus)
+                        .or_else(|| now.travel(Some(focus), [0, -1]));
+                }
+                return exit;
+            }
+            _ => return false,
+        };
+        self.pause.focus = panel.travel(from, way);
+        false
+    }
+
+    /// Both men change together, between two steps of a fight at rest.
+    fn edit_fight(&mut self, edit: FightEdit) {
+        if let Some(bout) = &mut self.bout {
+            let mut settings = bout.duel.settings();
+            edit.apply(&mut settings);
+            bout.duel.configure(settings);
+        }
     }
 
     fn activate(&mut self, action: Action, o: &Options) -> bool {
@@ -376,6 +480,14 @@ impl Live {
                     editor.edit(&mut p.edit.nvidia.reconstruction.neural, edit);
                 }
             }
+            Fight(edit) => self.edit_fight(edit),
+            RestartFight => match self.restart_duel(self.home) {
+                Ok(()) => self.resume(true),
+                Err(reason) => {
+                    eprintln!("Could not restart the fight. {reason:#}");
+                    self.pause.feedback = Feedback::CouldNotRestart;
+                }
+            },
             Volume(bus, delta) => bus.change(&mut p.edit.audio, delta),
             RestoreAudio => p.edit.audio = crate::sound::Levels::FULL,
             PreviewStep => {
