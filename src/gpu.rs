@@ -980,7 +980,7 @@ pub struct Queue {
     fence: vk::Fence,
     stamps: vk::QueryPool,
     probes: Option<Probes>,
-    /// They take turns. The one before last has always retired.
+    /// They take turns, so one can be recorded while the other still runs.
     early: [Early; 2],
     /// Which one is being recorded, waits for its frame, or belongs to the
     /// current batch.
@@ -1159,10 +1159,11 @@ impl Queue {
             self.g.dev.cmd_write_timestamp(self.cmd, stage, pool, n);
         }
     }
-    /// Record work for the next frame, before the CPU has begun on it.
+    /// Record work for the next frame, before the CPU has begun on it. The
+    /// last one can still be on the card. Order the work after it.
     pub fn begin_early(&mut self) -> Result<()> {
         ensure!(
-            !self.pending && self.leading.is_none() && self.waiting.is_none(),
+            self.leading.is_none() && self.waiting.is_none(),
             "one head start for each frame"
         );
         let early = &self.early[self.turn];
@@ -1197,6 +1198,7 @@ impl Queue {
         }
         self.waiting = Some(i);
         self.turn = 1 - i;
+        crate::clock::lap("submit");
         Ok(())
     }
     pub fn stamp(&mut self) {

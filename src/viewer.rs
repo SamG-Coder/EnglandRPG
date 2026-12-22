@@ -798,6 +798,10 @@ impl Live {
         if o.smoke == 0 {
             ensure!(r.q.pending(), "live frame did not queue");
             self.pacing.queued(acquire, simulation, present, interval);
+            // Generated pictures follow a frame at once and come first.
+            if !self.pause.active.nvidia.presentation.generated() {
+                self.head_start(dt)?;
+            }
         } else {
             self.present_frame()?;
             if self.frames == 0 {
