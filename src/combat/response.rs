@@ -88,13 +88,13 @@ impl Response {
                 let limb = &mut self.limbs[site.index()];
                 let before = *limb;
                 limb.cut(site, hit.entry.z, anatomy);
-                if limb.off && !before.off || limb.broken() && !before.broken() {
+                if limb.off && !before.off || limb.broken && !before.broken {
                     change = Some((site, limb.off));
                 }
                 if site == Site::Neck {
                     self.daze = self.daze.max(1.6 * limb.bone).min(1.);
                 }
-                if site == Site::Neck && limb.broken() && !self.down() {
+                if site == Site::Neck && limb.broken && !self.down() {
                     self.state = State::Catastrophic;
                 }
             }

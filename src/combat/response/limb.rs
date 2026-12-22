@@ -63,6 +63,17 @@ impl Site {
         }
     }
 
+    /// Share of the bone here that can go before the rest snaps. A shaft cut
+    /// more than a third of the way in keeps about a quarter of its strength,
+    /// and hard work alone takes that much. Where several bones lie side by
+    /// side, the sound ones hold the others.
+    fn spare(self) -> f32 {
+        match self {
+            Self::Arm(_) | Self::Thigh(_) | Self::Shin(_) => 0.36,
+            Self::Neck | Self::Forearm(_) | Self::Hand(_) => 0.55,
+        }
+    }
+
     /// How far its bone leans in the bind pose, in metres away from the
     /// middle and back for every metre up. Taken from both fitted men.
     fn lean(self) -> Vec2 {
@@ -153,21 +164,18 @@ impl Site {
 pub(in super::super) struct Limb {
     pub muscle: f32,
     pub bone: f32,
+    /// What was left of the bone has snapped.
+    pub broken: bool,
     /// Nothing holds it any more.
     pub off: bool,
 }
 
 impl Limb {
-    /// What is left of a shaft this thin snaps under load.
-    pub fn broken(self) -> bool {
-        self.bone > 0.55
-    }
-
     /// Strength left when losing every muscle here would cost `share` of it.
     pub fn strength(self, share: f32) -> f32 {
         if self.off {
             0.
-        } else if self.broken() {
+        } else if self.broken {
             0.04
         } else {
             1. - share * self.muscle
@@ -198,6 +206,7 @@ impl Limb {
         };
         self.muscle = self.muscle.max(muscle);
         self.bone = self.bone.max(bone);
+        self.broken |= self.bone > site.spare();
         // The last shreds of skin and muscle cannot carry the weight. An arm
         // may still touch the chest below the cut, which holds nothing.
         self.off = self.bone > 0.97 && self.muscle > 0.93;

@@ -200,7 +200,7 @@ fn fitted_losing_the_end_of_a_bone_breaks_nothing() {
             let mut limb = Limb::default();
             limb.cut(place.0, place.2, &man.anatomy);
             println!("{} cut off at {:.3}: {limb:?}", place.0.name(), place.2);
-            assert!(!limb.broken() && !limb.off);
+            assert!(!limb.broken && !limb.off);
         }
     }
 }
@@ -263,7 +263,7 @@ fn fitted_limbs() {
                 let c = chop(man, site, &joints, z, tip, way);
                 let word = if c.limb.off {
                     "OFF"
-                } else if c.limb.broken() {
+                } else if c.limb.broken {
                     "brk"
                 } else {
                     ""
