@@ -113,6 +113,8 @@ fn way(at: f32) -> [f32; 9] {
 pub(super) struct Gird {
     /// He wants it in his hand.
     drawn: bool,
+    /// He has laid it aside, out of sight.
+    off: bool,
     /// Seconds along the way out.
     at: f32,
     /// Where the sword is, and where it was a step ago.
@@ -126,6 +128,7 @@ impl Gird {
     fn new(drawn: bool) -> Self {
         Self {
             drawn,
+            off: false,
             at: if drawn { OUT } else { 0. },
             place: [super::STOWED; 2],
             palm: Rigid::ID,
@@ -222,7 +225,7 @@ impl Fighter {
             return;
         };
         let same = make.is_some_and(|make| std::ptr::eq(make, self.sword.make));
-        gird.drawn = drawn && same;
+        gird.drawn = drawn && same && !gird.off;
         if !same && gird.at <= 0. {
             match make {
                 Some(make) => self.sword.make = make,
@@ -318,7 +321,11 @@ impl Fighter {
 
     /// Where his sword is, in his hand or at his side.
     pub(super) fn shown(&self) -> Rigid {
-        (self.gird.as_ref()).map_or_else(|| self.sword.placement(), |gird| gird.place[0])
+        match &self.gird {
+            Some(gird) if gird.off => super::STOWED,
+            Some(gird) => gird.place[0],
+            None => self.sword.placement(),
+        }
     }
 }
 
@@ -331,6 +338,18 @@ impl Duel {
         if done && !man.stroke.in_use() {
             self.alert.sink();
         }
+    }
+
+    /// He sits or lies, or no longer does. The bare sword at his side would go
+    /// through the seat or the bed, so he has laid it aside for so long.
+    pub(crate) fn lay_aside(&mut self, off: bool) {
+        if let Some(gird) = &mut self.fighters[0].gird {
+            gird.off = off && gird.at <= 0.;
+        }
+    }
+
+    pub(crate) fn laid_aside(&self) -> bool {
+        self.fighters[0].gird.as_ref().is_some_and(|gird| gird.off)
     }
 
     /// Where the sword lies that he has let fall, if he can still take it.

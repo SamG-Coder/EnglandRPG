@@ -4,7 +4,10 @@ use super::*;
 use crate::combat::Make;
 
 #[derive(Default)]
-pub(super) struct Hands;
+pub(super) struct Hands {
+    /// He had laid it aside in the last picture.
+    aside: bool,
+}
 
 impl System for Hands {
     fn offers(&self, now: &Now) -> Vec<Offer> {
@@ -33,11 +36,14 @@ impl System for Hands {
         let duel = now.bout.as_ref().map(|bout| &bout.duel);
         let laden = duel.is_some_and(|duel| duel.laden());
         let lost = duel.is_some_and(|duel| duel.lost().is_some());
+        let aside = duel.is_some_and(|duel| duel.laid_aside());
         let man = &mut now.parish.man;
         if man.sword.is_none() {
             now.say("You have no sword");
         } else if lost {
             now.say("Your sword lies on the ground");
+        } else if aside {
+            now.say("Get up first");
         } else if laden {
             now.say("You need both hands for the trough");
         } else {
@@ -51,6 +57,11 @@ impl System for Hands {
         let make = man.sword.as_ref().and_then(|sword| Make::of(&sword.kind));
         if let Some(bout) = &mut now.bout {
             bout.duel.gird(make, man.drawn);
+            let aside = bout.duel.laid_aside();
+            let before = std::mem::replace(&mut self.aside, aside);
+            if aside && !before {
+                now.say("You lay your sword aside");
+            }
         }
         Ok(())
     }

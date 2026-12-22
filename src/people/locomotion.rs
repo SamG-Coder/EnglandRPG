@@ -385,6 +385,7 @@ impl Body {
             root,
             facing: Some(facing),
             joints,
+            press: None,
         }
     }
 

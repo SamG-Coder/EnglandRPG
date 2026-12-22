@@ -208,6 +208,24 @@ fn combat_he_ends_his_stroke_before_he_puts_the_sword_away() {
     assert!((2.5..5.).contains(&there) && way < 4.5 && turn < 12.);
 }
 
+/// It is out of the way while he sits or lies, and back when he stands. Nor
+/// can he draw it in between.
+#[test]
+fn combat_he_does_not_sit_down_on_his_sword() {
+    let mut stage = mannequins();
+    let sits = |t: f32| (1.004..3.004).contains(&t);
+    let act = |duel: &mut Duel, t| {
+        duel.lay_aside(sits(t));
+        duel.gird(Some(Default::default()), (2.0..2.9).contains(&t));
+    };
+    goes(&mut stage, 0., 4., act, |man, t| {
+        if t > 0.1 {
+            let gone = at_his_side(man).offset.length() > 10.;
+            assert!(man.bare && gone == sits(t - STEP), "at {t}");
+        }
+    });
+}
+
 /// Nobody has a sword until he is given one, and one that he starts with in
 /// his hand is there at once. Where a truce binds him he cannot use it.
 #[test]
