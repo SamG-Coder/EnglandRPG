@@ -290,6 +290,7 @@ impl Living {
             "everybody in a cast has to be fitted with --walk"
         );
         self.objects = Objects::new(&scene.objects);
+        self.systems.torch.settle(scene);
         self.systems.folk.settle(scene, floor)
     }
 

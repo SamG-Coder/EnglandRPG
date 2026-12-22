@@ -24,7 +24,7 @@ use std::{
 };
 
 const VERSION: u32 = 1;
-/// The morning on which it begins, and what is in his purse.
+/// The morning on which it begins, and what is in his purse and his pack.
 const START: (Date, f64) = (
     Date {
         year: 1368,
@@ -34,6 +34,7 @@ const START: (Date, f64) = (
     5.,
 );
 const PURSE: u32 = 9 * money::PENNY;
+const PACK: [&str; 1] = ["torch"];
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,6 +50,7 @@ impl Parish {
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
+            pack: PACK.map(Thing::new).into(),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {
