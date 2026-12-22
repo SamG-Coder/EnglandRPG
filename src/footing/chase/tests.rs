@@ -16,8 +16,12 @@ fn flat() -> Footing {
         blocks: vec![],
         moving: vec![],
         home: Vec2::splat(2.),
-        camera: Some(Box::default()),
+        camera: Some(Arc::default()),
     }
+}
+
+fn geometry(floor: &mut Footing) -> &mut Geometry {
+    Arc::get_mut(floor.camera.as_mut().unwrap()).unwrap()
 }
 
 #[test]
@@ -37,7 +41,7 @@ fn sphere_rounds_a_corner_and_survives_a_discontinuous_endpoint() {
 #[test]
 fn thin_wall_across_negative_brick_coordinates_keeps_both_clearances() {
     let mut floor = flat();
-    let solids = &mut floor.camera.as_mut().unwrap().solids;
+    let solids = &mut geometry(&mut floor).solids;
     for (low, high) in [(0., 0.8), (2.2, 5.2)] {
         let a = Vec3::new(-0.25, -1., low);
         let b = Vec3::new(-0.25, 1., low);
@@ -62,7 +66,7 @@ fn gate_collision_rotates_with_the_moving_leaf() {
         along: Vec2::X,
         half: Vec2::new(0.8, 0.06),
     });
-    floor.camera.as_mut().unwrap().gate_heights.push([0., 1.]);
+    geometry(&mut floor).gate_heights.push([0., 1.]);
     let cast =
         |floor: &Footing, z| floor.camera_distance(Vec3::new(2., 0., z), Vec3::new(2., 4., z), 0.1);
     assert!((cast(&floor, 0.8) - 1.84).abs() < 0.0005);
@@ -75,18 +79,19 @@ fn gate_collision_rotates_with_the_moving_leaf() {
 fn subcell_footing_keeps_ruts_steps_shared_edges_and_outer_limits() {
     let mut floor = flat();
     floor.floor.heights[24] = 0.125;
-    let support = &mut floor.camera.as_mut().unwrap().support;
-    support.terrain(&floor.floor, Vec3::new(1., 1.5, -0.035));
-    support.terrain(&floor.floor, Vec3::new(1.5, 1.5, 0.04));
+    let grid = floor.floor.clone();
+    let support = &mut geometry(&mut floor).support;
+    support.terrain(&grid, Vec3::new(1., 1.5, -0.035));
+    support.terrain(&grid, Vec3::new(1.5, 1.5, 0.04));
     support.cap(
-        &floor.floor,
+        &grid,
         Vec3::new(1.8, 1.8, 0.056),
         Vec3::new(2.5, 1.8, 0.056),
         Vec3::new(1.8, 2.5, 0.056),
         true,
     );
     support.cap(
-        &floor.floor,
+        &grid,
         Vec3::new(1.8, 1.8, 0.8),
         Vec3::new(2.5, 1.8, 0.8),
         Vec3::new(1.8, 2.5, 0.8),

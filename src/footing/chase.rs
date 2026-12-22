@@ -11,7 +11,7 @@ use super::{CLEARANCE, Floor, Footing, Kind, Rect, Scene};
 use crate::nvidia::layers::Layer;
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use solid::{Arm, Solids};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 use support::Support;
 
 // The walk controller resolves up to 240 substeps per second. Include all
@@ -195,7 +195,7 @@ impl Footing {
 
     /// Only the third-person viewer needs a volume for arm obstruction.
     pub fn prepare_camera(&mut self, scene: &Scene) {
-        self.camera = Some(Box::new(Geometry::build(self, scene)));
+        self.camera = Some(Arc::new(Geometry::build(self, scene)));
     }
 
     /// Metres at the boot, without the nine-point smoothing used by the eye.
