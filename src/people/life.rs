@@ -309,9 +309,10 @@ impl Walk {
         move |p| (hand.point(p) - middle).truncate().length()
     }
 
-    /// Room the hand lacks beside the skirts. They are nearly round and he
-    /// was dressed with just enough of it, least at the little finger.
-    pub(super) fn crowded(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm) -> f32 {
+    /// How far a hanging hand has to move out to clear the skirts. They are
+    /// nearly round and he was dressed with just enough room, least at the
+    /// little finger.
+    pub(super) fn crowded(&self, j: &[Rigid; JOINTS], i: usize, arm: &Arm, spare: f32) -> f32 {
         let dressed = Arm {
             collar: Quat::IDENTITY,
             upper: Quat::from_rotation_y(-side(i) * self.spread),
@@ -328,7 +329,8 @@ impl Walk {
         let nearest = (0..3)
             .map(|d| now(tip(d, arm.curl[d])))
             .fold(palm, f32::min);
-        room - nearest
+        let lacking = room + spare - nearest;
+        0.5 * (lacking + lacking.hypot(0.014))
     }
 
     /// Lift and open the ribs, and let the belly out in front. This also
@@ -444,8 +446,7 @@ impl Walk {
             };
             // The forearm angles out as the hip comes towards the hand, and
             // the shoulder makes up the rest. Skirts swing out as he moves.
-            let crowded = self.crowded(j, i, &arm) + 0.013 * (1. - easy);
-            let out = 0.5 * (crowded + crowded.hypot(0.014));
+            let out = self.crowded(j, i, &arm, 0.013 * (1. - easy));
             arm.elbow = fore(1.76 * out);
             arm.upper = upper(clearance + 0.53 * out);
             self.pose_arm(j, i, arm);

@@ -255,28 +255,33 @@ impl Walk {
                 + 0.065 * drift(5, 0.43),
             0.41 - 0.20 * thrown - 0.12 * across.abs(),
         ];
-        let slack = [0.03 - 0.5 * step - 0.35 * thrown, 0.10, 0.30, 0.12];
+        let slack = [0.03 - 0.5 * step - 0.35 * thrown, -0.05, 0.30, 0.12];
         let goal = std::array::from_fn(|k| fail(goal[k], slack[k]));
         let s = Spring::follow(state.arm, goal, fail(11., 5.5), fail(0.58, 0.25), dt);
         state.arm = Some(s);
         let [back, out, bend, inward] = s.at;
+        let out = out.clamp(fail(0.10, -0.10), 0.95);
         let collar = yaw(0.075 + 0.08 * across) * roll(-0.02 - mood.shoulder() + 0.07 * lame);
         let up = (j[CHEST].rotation * collar).conjugate() * Vec3::Z;
         let plumb = Quat::IDENTITY.slerp(Quat::from_rotation_arc(Vec3::Z, up), 0.9 * lame);
-        let upper = |out: f32| {
-            plumb * roll(-out.clamp(0.10, 0.95) - self.spread) * pitch(back.clamp(-0.55, 0.80))
-        };
+        let back = pitch(back.clamp(-0.55, 0.80));
+        let upper = |aside: f32| plumb * roll(-out - self.spread - 0.53 * aside) * back;
+        let bend = yaw(-inward) * pitch(-bend.clamp(0.25, 1.95));
+        let elbow = |aside: f32| bend * roll(-1.76 * aside);
         // The hand closes with the effort and never lies quite still.
         let hold = 1.2 + 1.9 * brace + 0.7 * mood.tired - 0.8 * thrown;
         let mut arm = Arm {
             collar,
-            upper: upper(out),
-            elbow: yaw(-inward) * pitch(-bend.clamp(0.25, 1.95)),
+            upper: upper(0.),
+            elbow: elbow(0.),
             wrist: pitch(-0.10 + 0.07 * drift(6, 0.41)),
             curl: n.curl(1, mood.t, fail(hold, 0.35)),
         };
-        // Beside the skirts it needs the same room as at rest.
-        arm.upper = upper(out + 1.5 * lame * self.crowded(j, 1, &arm).max(0.));
+        // It stays clear of the skirts, which swing further out in a fight
+        // than in a walk.
+        let aside = lame * self.crowded(j, 1, &arm, 0.024);
+        arm.elbow = elbow(aside);
+        arm.upper = upper(aside);
         self.pose_arm(j, 1, arm);
     }
 }

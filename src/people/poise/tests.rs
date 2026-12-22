@@ -1,5 +1,8 @@
 use super::*;
-use crate::people::{sword::WeaponArm, tests::level};
+use crate::people::{
+    sword::WeaponArm,
+    tests::{crowding, level},
+};
 
 #[test]
 fn a_spring_does_not_depend_on_how_time_is_cut_up() {
@@ -69,6 +72,8 @@ fn the_eyes_hold_the_other_man_and_nothing_snaps() {
 
 #[test]
 fn a_useless_arm_hangs_beside_him() {
+    let mut rig = level(0.0146);
+    rig.spread = 0.055;
     guard(12, |time, f, _| {
         let j = &f.joints;
         let arm = &j[limb(1)..];
@@ -77,7 +82,12 @@ fn a_useless_arm_hangs_beside_him() {
             assert!(palm.z > 0.87, "dropped his guard at {time}");
         } else if time > 9. {
             assert!(palm.z < 0.82, "still held up at {time}, {palm}");
-            assert!((0.2..0.4).contains(&palm.x), "{palm} at {time}");
+            let near = crowding(&rig, f, 1);
+            assert!(near > -40., "stands off by {near} mm at {time}");
+        }
+        if time > 8. {
+            let near = crowding(&rig, f, 1);
+            assert!(near < 4., "{near} mm too near at {time}");
         }
     });
 }

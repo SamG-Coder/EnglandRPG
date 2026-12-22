@@ -1,5 +1,5 @@
 use super::*;
-use crate::people::digits;
+use crate::people::tests::crowding;
 
 fn level() -> Walk {
     let mut walk = super::super::tests::level(0.0146);
@@ -314,39 +314,15 @@ fn a_minute_of_standing_lives_over_fixed_soles() {
     }
 }
 
-/// The nearest that a knuckle or fingertip lies to the upright line below the
-/// hips. The skirts hang round that line.
-fn beside(rig: &Walk, f: &Frame, i: usize) -> f32 {
-    let h = rig.stature;
-    let middle = f.joints[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
-    let bind = rig.arm_bind(i);
-    let mut least = f32::MAX;
-    for (d, knuckles) in digits::PIVOTS.iter().enumerate().take(4) {
-        let ends = knuckles.map(|p| {
-            Vec3::from_array(p) * Vec3::new(side(i), 1., 1.) * 0.001 + Vec3::Z * (0.478 * h)
-        });
-        let ends = ends.into_iter().chain([digits::tip(i, h, d, 0.)]);
-        for (k, p) in ends.enumerate() {
-            let dressed = bind.rotation.conjugate() * (p - bind.offset);
-            let p = f.joints[finger(i, d) + k.min(2)].point(dressed) - middle;
-            least = least.min(p.truncate().length());
-        }
-    }
-    least
-}
-
 #[test]
 fn both_hands_stay_clear_of_the_skirts() {
     // Each man with the spread that his own clothes need.
     for (height, spread) in [(0.0146, 0.055), (-0.0354, 0.098)] {
         let mut rig = super::super::tests::level(height);
         rig.spread = spread;
-        let mut dressed = rig.sample(0.);
-        dressed.joints = [Rigid::ID; JOINTS];
-        let room = [0, 1].map(|i| beside(&rig, &dressed, i));
         let check = |f: &Frame, doing: &str| {
-            for (i, room) in room.iter().enumerate() {
-                let short = 1000. * (room - beside(&rig, f, i));
+            for i in 0..2 {
+                let short = crowding(&rig, f, i);
                 assert!(short < 4., "{doing}, hand {i} is {short} mm too near");
             }
         };

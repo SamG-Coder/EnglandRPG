@@ -14,6 +14,32 @@ pub(super) fn level(height: f32) -> Walk {
     serde_json::from_value(json!({"stature":height,"steps":steps})).unwrap()
 }
 
+/// How many millimetres nearer to the skirts a hand comes than when he was
+/// dressed. They hang round the upright line below his hips.
+pub(super) fn crowding(rig: &Walk, f: &Frame, i: usize) -> f32 {
+    use {skeleton::*, stride::side};
+
+    let h = rig.stature;
+    let bind = rig.arm_bind(i);
+    let nearest = |joints: &[Rigid; JOINTS]| {
+        let middle = joints[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
+        let mut least = f32::MAX;
+        for (d, knuckles) in digits::PIVOTS.iter().enumerate().take(4) {
+            let ends = knuckles.map(|p| {
+                Vec3::from_array(p) * Vec3::new(side(i), 1., 1.) * 0.001 + Vec3::Z * (0.478 * h)
+            });
+            let ends = ends.into_iter().chain([digits::tip(i, h, d, 0.)]);
+            for (k, p) in ends.enumerate() {
+                let dressed = bind.rotation.conjugate() * (p - bind.offset);
+                let p = joints[finger(i, d) + k.min(2)].point(dressed) - middle;
+                least = least.min(p.truncate().length());
+            }
+        }
+        least
+    };
+    1000. * (nearest(&[Rigid::ID; JOINTS]) - nearest(&f.joints))
+}
+
 #[test]
 fn sole_contact_is_stationary_through_roll_and_weight_transfer() {
     for h in [-0.09, 0., 0.105] {
