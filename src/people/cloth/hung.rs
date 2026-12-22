@@ -321,7 +321,7 @@ impl Body {
         let over = up * share.max(zero).min(one);
         let over = Lane::all(ALIKE).below(alike, over, zero);
         let over = around.open.below(Lane::all(0.5), zero, over);
-        over.largest().max(0.).min(HOLLOW)
+        over.largest().clamp(0., HOLLOW)
     }
 
     fn change_basis(&mut self, basis: Rigid) {

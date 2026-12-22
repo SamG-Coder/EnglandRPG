@@ -59,7 +59,7 @@ struct Air {
 
 /// One piece of clothing: close to the body, or hanging from it.
 enum Garment {
-    Close(Close),
+    Close(Box<Close>),
     Hung(Box<hung::Hung>),
 }
 
@@ -185,8 +185,8 @@ impl Simulation {
                     inner.cover(&by_height);
                 }
             }
-            self.garments
-                .push(Garment::Close(Close::new(p, &self.walk, region)));
+            let cloth = Box::new(Close::new(p, &self.walk, region));
+            self.garments.push(Garment::Close(cloth));
         }
         let end = base as usize + p.nodes.len();
         self.next.resize(end, Correction::ID);

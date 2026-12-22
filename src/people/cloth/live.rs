@@ -28,7 +28,7 @@ pub(super) fn carrier(joint: usize) -> Option<usize> {
     }
     if joint < EYE {
         let (hand, digit) = (finger(1, 0) - hands, finger(0, 1) - hands);
-        let first = (joint - hands) % digit == 0;
+        let first = (joint - hands).is_multiple_of(digit);
         let palm = limb((joint - hands) / hand) + HAND;
         return Some(if first { palm } else { joint - 1 });
     }

@@ -16,17 +16,17 @@ macro_rules! each {
             #[inline(always)]
             fn $call(mut self, b: Self) -> Self {
                 for i in 0..WIDE {
-                    self.0[i] = self.0[i] $op b.0[i];
+                    self.0[i] $op b.0[i];
                 }
                 self
             }
         }
     };
 }
-each!(Add, add, +);
-each!(Sub, sub, -);
-each!(Mul, mul, *);
-each!(Div, div, /);
+each!(Add, add, +=);
+each!(Sub, sub, -=);
+each!(Mul, mul, *=);
+each!(Div, div, /=);
 
 impl Lane {
     #[inline(always)]
