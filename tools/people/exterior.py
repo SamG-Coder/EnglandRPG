@@ -64,13 +64,18 @@ def read(path: Path):
             raise ValueError(f"Incomplete exterior for seed {seed}")
 
 
-def detail_map(path, target):
-    """Turn the native pigment, tangent normal and roughness into V01 planes."""
+def atlas(path):
+    """The native pigment and roughness, and the tangent normal, per texel."""
     with path.open("rb") as src:
         src.seek(-8 - SIDE * HEIGHT * 8, 2)
         if _header(src, "<2I") != (SIDE, HEIGHT):
             raise ValueError("Incorrect exterior material size")
-        texels = np.fromfile(src, np.uint8).reshape(-1, 2, 4)
+        return np.fromfile(src, np.uint8).reshape(HEIGHT, SIDE, 2, 4)
+
+
+def detail_map(texels, target):
+    """Turn native texels into V01 planes."""
+    texels = texels.reshape(-1, 2, 4).copy()
     paint, normal = texels[:, 0], texels[:, 1]
     orm = np.full_like(paint, 255)
     orm[:, 1] = paint[:, 3]
@@ -137,9 +142,10 @@ def tubes(v, t):
     return verts, faces
 
 
-def mapped_skin(v, t, uv):
+def mapped_skin(v, t, uv, bare=None):
     # Each primitive has one material. Split only the chart perimeter,
     # keeping both copies at the very same rest position and normal.
+    # bare holds the same vertices as they look outside the chart.
     st = uv[t]
     du, dv = st[:, 1] - st[:, 0], st[:, 2] - st[:, 0]
     mapped = (st[:, :, 0] >= 0).all(axis=1) & (du[:, 0] * dv[:, 1] > du[:, 1] * dv[:, 0])
@@ -155,17 +161,19 @@ def mapped_skin(v, t, uv):
     corners = np.empty_like(t)
     corners[mapped] = faces.reshape(-1, 3)
     corners[~mapped] = len(detail) + np.searchsorted(plain, t[~mapped])
-    return np.vstack((detail, v[plain])), corners
+    return np.vstack((detail, (v if bare is None else bare)[plain])), corners
 
 
 def eye_surface(result, v):
     tags = v[:, 3]
     lens = tags == 2
-    # Clear shell. The rear surface meets fluid, the front meets air.
+    # Clear shell. The rear surface meets fluid, the front meets air. Light
+    # enters through the film of tears. The index used by keratometers gives
+    # its reflection and the power of the whole cornea in one surface.
     result[lens, 3] = 0.0
     result[lens, 7:11] = 0.0
     result[lens, 12] = v[lens, 7]
-    result[lens, 14:] = (-2.0, 1.376)
+    result[lens, 14:] = (-2.0, 1.3375)
     result[(tags == 3) | (tags == 6), 7] = 0.003
     # The wet bulbar film is thin relative to the sclera. Keep its
     # continuous colour chart and resolve the sheen in the coating lobe.
@@ -178,8 +186,9 @@ def eye_surface(result, v):
     result[mapped, 3] = 1
 
 
-def exterior(path, *, stance=None):
+def exterior(path, *, stance=None, paint=None):
     for layer, source, faces in read(path):
+        rest = source
         if stance is not None and layer in (SKIN, HAIR):
             source = stance.apply(source)
         if layer == HAIR:
@@ -191,10 +200,13 @@ def exterior(path, *, stance=None):
         result = vertex(village(v[:, :3]), village(v[:, 4:7]), v[:, 8:11], v[:, 11], 0.031)
         if layer == SKIN:
             result[:, 7] = 0.026
-            yield "skin", *mapped_skin(result, t, v[:, 12:14])
+            bare = paint and paint.bare(result, rest, mask)
+            yield "skin", *mapped_skin(result, t, v[:, 12:14], bare)
         else:
             if layer & EYES:
                 eye_surface(result, v)
+                if paint is not None:
+                    paint.lids(result, v)
                 # Keep the lid lining with the head, distinguishing it from
                 # the mobile corneal shell without relying on colour or gloss.
                 mobile = v[:, 3] != 255

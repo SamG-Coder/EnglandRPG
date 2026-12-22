@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import review
+import skin as living
 from exterior import SKIN, detail_map, exterior, read, village
 from mesh import write_item
 from rig.plant import Plant
@@ -48,8 +49,9 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
-    body = write_item(folder, "body", name, exterior(path, stance=pose))
-    detail_map(path, folder / (name + ".maps"))
+    paint = living.repaint(path)
+    body = write_item(folder, "body", name, exterior(path, stance=pose, paint=paint))
+    detail_map(paint.texels, folder / (name + ".maps"))
     body["surface"] = True
     items = [body]
     if len(liner) == braies.TOP + 5:
