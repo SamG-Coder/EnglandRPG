@@ -273,9 +273,10 @@ fn fitted_limbs() {
                     c.spent, c.brought, c.limb.bone, c.limb.muscle
                 );
                 // A light blow may slide round to where muscle lies near the
-                // skin, and a harder one go straight into fat.
+                // skin, and a harder one go straight into fat, or spend
+                // itself in muscle before it comes to the bone.
                 assert!(
-                    c.limb.bone >= last.bone - 0.08 && c.limb.muscle >= last.muscle - 0.12,
+                    c.limb.bone >= last.bone - 0.12 && c.limb.muscle >= last.muscle - 0.12,
                     "a harder cut did less"
                 );
                 if tip == 8. {

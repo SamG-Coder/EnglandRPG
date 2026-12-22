@@ -46,13 +46,14 @@ impl Bid {
     }
 
     /// `firm` is the share of a whole grip that he has, and `strength` what
-    /// is left at each joint.
+    /// is left at each joint. `haste` is how much of it he sets off with.
     pub fn follow(
         &mut self,
         command: &mut ArmCommand,
         arm: &Arm,
         firm: f32,
         strength: Angles,
+        haste: f32,
         h: f32,
     ) {
         let goal = command.angle;
@@ -93,13 +94,15 @@ impl Bid {
                 firm: hold.firm,
                 links: &end,
             };
-            let brake = strain(back).max(there.strain(back));
+            let brake = strain(back).max(there.strain(back)) / haste;
             let close = (2. * 0.55 * far / brake).sqrt().min(30. * far);
             want = map(|i| want[i] + way[i] * close);
         }
         let over = (0..7).fold(1f32, |m, i| m.max(want[i].abs() / RATE[i]));
         let push = map(|i| (want[i] / over - self.rate[i]) / h);
-        let ease = strain(push).max(1.).recip();
+        // He may set off gently, but he always stops as hard as he can.
+        let spend = if dot(push, self.rate) < 0. { 1. } else { haste };
+        let ease = (strain(push) / spend).max(1.).recip();
         self.rate = map(|i| self.rate[i] + push[i] * ease * h);
         self.shy(command, &links);
         self.angle = map(|i| (self.angle[i] + self.rate[i] * h).clamp(MIN[i], MAX[i]));

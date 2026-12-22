@@ -128,7 +128,11 @@ fn same_on_every_display(stage: (Duel, Footing)) {
     let expected = rig.outcome(&acts, &steady(120, 6));
     let [(swings, mine, _), (_, his, _)] = rig.bout.duel.tally();
     println!("swings {swings} contacts {mine} and {his}  {}", expected.0);
-    assert!(swings >= 3 && mine + his >= 1, "the men never met");
+    // A blow taken early may cost the player one of his swings.
+    assert!(
+        swings >= 2 && mine + his >= 1,
+        "too little happens to compare"
+    );
     for hz in [30, 60, 75, 90, 144, 240] {
         assert!(rig.outcome(&acts, &steady(hz, 6)) == expected, "{hz} Hz");
     }

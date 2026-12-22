@@ -402,6 +402,12 @@ impl Stroke {
     pub fn busy(&self) -> bool {
         self.action.is_some() || self.recovery.is_some() || self.queued.is_some()
     }
+    /// He hurries to strike and to cover himself. Bringing the blade home
+    /// as fast as he can would fling it round behind his head.
+    pub fn haste(&self) -> f32 {
+        let strikes = self.action.is_some() || self.drag.is_some() || self.queued.is_some();
+        if strikes || self.guard { 1. } else { 0.65 }
+    }
     pub fn attacking(&self) -> bool {
         self.action.is_some()
     }

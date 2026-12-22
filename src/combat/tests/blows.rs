@@ -19,9 +19,9 @@ pub(super) fn swing(
     floor: &Footing,
     degrees: f32,
     gap: f32,
-    pull: f32,
     seconds: f32,
     alert: bool,
+    wait: usize,
 ) -> Blow {
     let feet = Vec3::NEG_Y * (2.02 - gap);
     duel.reset(Vec3::Z * EYE, Vec3::NEG_Y, floor).unwrap();
@@ -32,16 +32,16 @@ pub(super) fn swing(
     for (i, dt) in [0.]
         .into_iter()
         .chain([STEP].into_iter().cycle())
-        .take((seconds * RATE as f32) as usize)
+        .take(wait + (seconds * RATE as f32) as usize)
         .enumerate()
     {
-        if i == 24 {
+        if i == wait + 24 {
             duel.press(true);
         }
-        if (24..64).contains(&i) {
-            duel.drag(Vec2::from_angle(degrees.to_radians()) * pull / 40.);
+        if (wait + 24..wait + 64).contains(&i) {
+            duel.drag(Vec2::from_angle(degrees.to_radians()) * 3.5);
         }
-        if i == 64 {
+        if i == wait + 64 {
             duel.press(false);
         }
         let frame = gait.step(&duel.fighters[0].walk, feet, dt, |_| 0.).frame;
@@ -75,7 +75,7 @@ fn fitted_blows() {
                 s.spawn(move || {
                     let (mut duel, floor) = fitted();
                     jobs.iter()
-                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 140., 1.7, false))
+                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 1.7, false, 0))
                         .collect::<Vec<_>>()
                 })
             })
@@ -144,8 +144,10 @@ fn fitted_blows() {
 #[test]
 #[ignore = "single blows on the two fitted residents"]
 fn fitted_parries() {
-    let jobs: Vec<(f32, f32)> = (0..24)
+    // They sway while they stand, so every cut comes at three moments.
+    let jobs: Vec<(f32, f32, usize)> = (0..24)
         .flat_map(|d| [0.95, 1.05, 1.15].map(|g| (d as f32 * 15., g)))
+        .flat_map(|(d, g)| [0, 130, 260].map(|wait| (d, g, wait)))
         .collect();
     let rows: Vec<Blow> = std::thread::scope(|s| {
         let threads: Vec<_> = jobs
@@ -154,7 +156,7 @@ fn fitted_parries() {
                 s.spawn(move || {
                     let (mut duel, floor) = fitted();
                     jobs.iter()
-                        .map(|&(d, gap)| swing(&mut duel, &floor, d, gap, 140., 1.35, true))
+                        .map(|&(d, gap, wait)| swing(&mut duel, &floor, d, gap, 1.35, true, wait))
                         .collect::<Vec<_>>()
                 })
             })
@@ -185,5 +187,5 @@ fn fitted_parries() {
         }
     }
     println!("parried, parried then struck, struck, missed {total:?}");
-    assert!(total[0] >= 50, "the guard let too much through");
+    assert!(total[0] >= 140, "the guard let too much through");
 }

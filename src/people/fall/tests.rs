@@ -634,7 +634,9 @@ fn loose_timber_around_the_feet_lets_a_man_go() {
             assert!(w.depth.0 < 0.012, "{name}: {:?} in the ground", w.depth);
             let high = |i: usize| w.fall.motion.work.centre[i].z;
             let up = high(CHEST).max(high(HEAD));
-            assert!(post || up < 0.55, "{name}: he stays up at {up} m");
+            // He may lie across a beam that is 25 cm high. A man who sits
+            // has his head at 80 cm.
+            assert!(post || up < 0.60, "{name}: he stays up at {up} m");
         }
     }
 }

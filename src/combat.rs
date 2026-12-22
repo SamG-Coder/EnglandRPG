@@ -269,7 +269,8 @@ impl Fighter {
                     .prepare_weapon(frame, pose, &mut self.arm, dt, self.muscles.hand.closure);
             let firm = if self.sword.held() { hold } else { 1. };
             let left = self.response.arm().map(|s| s * strength);
-            (self.bid).follow(&mut command, &self.muscles, firm, left, dt);
+            let haste = self.stroke.haste();
+            (self.bid).follow(&mut command, &self.muscles, firm, left, haste, dt);
             let hilt = command.links(command.base, command.angle).hilt;
             let hilt = Rigid {
                 rotation: Quat::from_mat4(&hilt),
