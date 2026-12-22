@@ -285,10 +285,11 @@ pub(super) fn smear(look: &mut Look, p: Vec3, salt: u32, more: f32) {
     wet(look, 0.10 + 0.22 * step(0.30, 0.55, look.blood) + more);
 }
 
-/// Cover a surface with a film of blood `depth` tenths of a millimetre thick.
+/// Cover a surface with a film of blood `depth` sixths of a millimetre thick.
+/// It lets red through and hardly any green or blue.
 pub(super) fn wet(look: &mut Look, depth: f32) {
-    let through = (Vec3::new(-0.32, -3.4, -3.1) * depth.max(0.)).exp();
-    let film = Vec3::new(0.115, 0.0032, 0.0042);
+    let through = (Vec3::new(-0.32, -3.4, -4.3) * depth.max(0.)).exp();
+    let film = Vec3::new(0.086, 0.0030, 0.0032);
     look.colour = look.colour * through + film * (1. - through);
     let cover = 1. - (-2.2 * depth.max(0.)).exp();
     look.rough = mix(look.rough, 0.17, cover);

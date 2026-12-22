@@ -91,7 +91,7 @@ void fleshDetail(Hit h,Vertex a,Vertex b,Vertex c,vec3 ng,inout vec3 n,
     float le=length(e),lg=length(g);
     float pixel=2000.*h.t*length(frame.right.xyz)/float(frame.film.x);
     // Smears end in a clear edge that runs through the faces. The film on them
-    // is up to a quarter of a millimetre thick.
+    // is thin and light there and gets deeper and darker further in.
     vec3 lies=10.*vec3(a.n.w,b.n.w,c.n.w)-.4;
     float blood=dot(h.b,lies);
     spec=.040;
@@ -99,10 +99,12 @@ void fleshDetail(Hit h,Vertex a,Vertex b,Vertex c,vec3 ng,inout vec3 n,
         float steep=max(abs(lies.y-lies.x)/max(le,.05),abs(lies.z-lies.x)/max(lg,.05));
         float fringe=clamp(pixel*steep,.008,.08);
         blood+=.05*(fleshGrain(ASLANT*q/.4)-.5)*(1.-smoothstep(.2,.8,pixel));
-        float depth=1.5*smoothstep(.61-fringe,.61+fringe,blood)+.8*smoothstep(.62,.80,blood);
-        vec3 through=exp(vec3(-.32,-3.4,-3.1)*depth);
+        float depth=.32*smoothstep(.61-fringe,.61+fringe,blood)
+                    +1.5*smoothstep(.61,.74,blood)+2.4*smoothstep(.72,.95,blood);
+        // As `wet` in src/combat/flesh/look.rs.
+        vec3 through=exp(vec3(-.32,-3.4,-4.3)*depth);
         float cover=1.-exp(-2.2*depth);
-        rho=rho*through+vec3(.115,.0032,.0042)*(1.-through);
+        rho=rho*through+vec3(.086,.0030,.0032)*(1.-through);
         roughness=mix(roughness,.17,cover);
         spec=mix(spec,.046,cover);
     }
