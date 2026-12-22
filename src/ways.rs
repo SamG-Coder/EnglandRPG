@@ -48,6 +48,8 @@ const THERE: f32 = 0.015;
 const MINDS: f32 = 4.5;
 const WIDE: f32 = 0.78;
 const SOON: f32 = 2.;
+/// He keeps so much more from a wall than he has to, in metres.
+const BESIDE: f32 = 0.15;
 /// He turns aside in parts of so many degrees, and by so many of them at most.
 /// Where that leads nowhere he does not run to and fro, but only looks for a
 /// gap before him.
@@ -623,26 +625,34 @@ impl Course {
             .filter(|o| o.at.distance(at) < MINDS)
             .collect();
         // Where somebody else stands already he stops beside him.
-        let taken = self.holds.is_none() && near.iter().any(|o| o.at.distance(end) < 0.8 * WIDE);
+        let there = |o: &&Body| o.at.distance(end) < 0.8 * WIDE;
+        let taken = self.holds.is_none() && near.iter().any(there);
         if left == 0. || at.distance(end) < if taken { 1.3 * WIDE } else { THERE } {
             return None;
         }
         // With people about he looks further, and does not hurry back to the
-        // middle of his way.
+        // middle of his way. He does not cut a corner for it.
         let holds = self.holds.is_some();
-        let far = if near.is_empty() || holds {
-            AHEAD
-        } else {
-            3. * AHEAD
+        let towards = |far: f32| (self.ahead(far) - at).normalize_or_zero();
+        let wide = towards(3. * AHEAD);
+        let wall = |n: i32| {
+            let side = if n % 2 == 0 { BESIDE } else { -BESIDE };
+            let p = at + wide * (0.15 * n as f32) + wide.perp() * side;
+            !free(p) && near.iter().all(|o| o.at.distance(p) > WIDE)
         };
-        let ahead = (self.ahead(far) - at).normalize_or_zero();
+        let ahead = if near.is_empty() || holds || (2..10).any(wall) {
+            towards(AHEAD)
+        } else {
+            wide
+        };
         let mut wish = ahead * self.pace.min((2. * BRAKE * left).sqrt());
         let before = |o: &&Body| o.at.distance(at) < WIDE && (o.at - at).dot(ahead) > 0.;
         if self.waits.is_some() || holds && near.iter().any(before) {
             wish = Vec2::ZERO;
-        } else if !holds && !taken {
+        } else if !holds {
             let turns = if self.stuck > PATIENCE { GAP } else { TURNS };
-            wish = past(at, self.velocity, wish, &near, free, turns);
+            let others: Vec<&Body> = near.into_iter().filter(|o| !there(o)).collect();
+            wish = past(at, self.velocity, wish, &others, free, turns);
         }
         // He turns before he goes.
         let front = if self.holds == Some(true) {

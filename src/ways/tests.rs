@@ -165,7 +165,7 @@ fn he_waits_before_a_door_in_which_somebody_stands() {
     for hz in RATES {
         let (at, near) = together(&floor, &[way, [[0.03, -3.15]; 2]], hz, 20.);
         assert!(
-            (-2.6..-1.).contains(&at[0].y),
+            (-2.75..-1.).contains(&at[0].y),
             "{hz} Hz: he is at {}",
             at[0]
         );
