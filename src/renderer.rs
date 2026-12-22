@@ -23,7 +23,7 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 mod breeze_test;
 pub(crate) mod diagnostics;
 mod fire;
-pub use fire::{FLAME_POINTS, Flame};
+pub use fire::{CARRIED, FLAME_POINTS, Flame};
 #[cfg(test)]
 mod ground_test;
 #[cfg(test)]
@@ -33,6 +33,8 @@ mod launch;
 #[cfg(test)]
 mod leak_test;
 mod residency;
+mod sparks;
+pub use sparks::Spark;
 #[cfg(test)]
 mod steel_test;
 mod survey;
@@ -130,6 +132,7 @@ struct Frame {
     sight: [Vec4; 2],
     carried: UVec4,
     torches: [fire::Torch; fire::CARRIED],
+    sparks: sparks::Sparks,
 }
 
 #[repr(C)]
@@ -981,6 +984,7 @@ impl Renderer {
             || self.pose.fire != pose.fire
             || self.pose.fire_power != pose.fire_power
             || self.pose.flames != pose.flames
+            || self.pose.sparks != pose.sparks
         {
             self.samples = 0;
         }
@@ -1102,13 +1106,15 @@ impl Renderer {
         // What is carried stands behind the hearths.
         let mut torches = [fire::Torch::default(); fire::CARRIED];
         let mut lit = self.fires.len();
-        for (k, flame) in self.pose.flames.iter().enumerate() {
+        for (flame, torch) in self.pose.flames.iter().zip(&mut torches) {
             if lit < self.fire_places {
-                let before = self.loaded.flames.get(k);
-                (fires[lit], torches[k]) = flame.boxed(before, fire_scale);
+                let before = self.loaded.flames.iter().find(|old| flame.was(old));
+                (fires[lit], *torch) = flame.boxed(before, fire_scale);
                 lit += 1;
             }
         }
+        let (flying, sparks) =
+            sparks::Sparks::seen(&self.pose.sparks, self.camera, f.output, fire_scale);
         let layers = s
             .dlss
             .neural()
@@ -1125,8 +1131,14 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
-            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, 0, 0),
+            carried: UVec4::new(
+                self.fires.len() as u32,
+                self.fire_places as u32,
+                flying,
+                0,
+            ),
             torches,
+            sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
                 crate::legend::sight(mark, self.camera, f.output)
             }),

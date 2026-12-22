@@ -1,7 +1,7 @@
 //! Local, metre-scale joint poses shared by the interactive and replay paths.
 //! A footfall is a patch on the ground, never a recorded joint trajectory.
 mod aloft;
-pub(crate) use aloft::Aloft;
+pub(crate) use aloft::{Grasp, LeftArm};
 mod binding;
 mod carry;
 pub(crate) use carry::Hold;

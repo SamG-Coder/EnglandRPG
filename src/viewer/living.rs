@@ -81,6 +81,7 @@ pub(super) struct Now<'a> {
     /// by in one picture.
     pub dt: f32,
     pub passed: f64,
+    pub weather: crate::weather::Sample,
     cue: &'a mut Option<(&'static str, f32)>,
     passage: &'a mut Option<Passage>,
 }
@@ -134,6 +135,7 @@ pub(super) struct Around<'a> {
     pub bout: Option<&'a mut Bout>,
     pub view: scene::Camera,
     pub lens: scene::Camera,
+    pub weather: crate::weather::Sample,
 }
 
 /// In the order in which they go on. The people come first, so that all the
@@ -241,6 +243,7 @@ macro_rules! now {
             lens: $around.lens,
             dt: $dt,
             passed: $it.passed,
+            weather: $around.weather,
             cue: &mut $it.cue,
             passage: &mut $it.passage,
         }
@@ -425,6 +428,11 @@ impl Living {
         self.objects.show(pose);
     }
 
+    /// The flames that he hears from here.
+    pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
+        self.systems.torch.heard(ears)
+    }
+
     pub fn keeps_him(&self) -> bool {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
@@ -476,6 +484,7 @@ impl Live {
             bout: self.bout.as_deref_mut(),
             view: self.renderer.camera,
             lens: self.renderer.camera,
+            weather: self.playback.conditions(),
         };
         let done = living.press(k, around);
         let pack = living.wants_pack();

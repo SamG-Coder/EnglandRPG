@@ -113,6 +113,7 @@ impl Stage {
             bout: Some(&mut self.bout),
             view: self.view,
             lens: lens.unwrap_or(self.view),
+            weather: Default::default(),
         };
         let begun = Instant::now();
         (self.living.advance(dt, around, &mut self.frames)).unwrap();
