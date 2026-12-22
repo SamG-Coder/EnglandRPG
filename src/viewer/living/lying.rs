@@ -182,7 +182,7 @@ impl System for Things {
             .filter(|(far, _)| *far < SIGHT)
             .collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        self.0.clear();
+        let before = std::mem::take(&mut self.0);
         for (_, it) in all {
             let Some(kind) = now.kinds.of(&it.thing) else {
                 continue;
@@ -192,14 +192,17 @@ impl System for Things {
             };
             // The same place is the same thing in the next picture.
             let [x, y, z] = it.at.map(|v| u64::from(v.to_bits()));
+            let id = x ^ y.rotate_left(21) ^ z.rotate_left(42);
             let at = Vec3::from(it.at);
+            // It does not move, so its slope is looked up once.
+            let known = before.iter().find(|seen| seen.id == id);
             self.0.push(Seen {
                 model,
-                id: x ^ y.rotate_left(21) ^ z.rotate_left(42),
+                id,
                 spot: Spot {
                     at: at - DEEP * Vec3::Z,
                     turn: it.turn,
-                    up: slope(now.floor, at),
+                    up: known.map_or_else(|| slope(now.floor, at), |seen| seen.spot.up),
                 },
                 upright: upright(kind),
             });
