@@ -23,6 +23,7 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 mod breeze_test;
 pub(crate) mod diagnostics;
 mod fire;
+pub use fire::{FLAME_POINTS, Flame};
 #[cfg(test)]
 mod ground_test;
 #[cfg(test)]
@@ -106,7 +107,7 @@ struct Frame {
     reflector: Vec4,
     daylight: Vec4,
     climate: Vec4,
-    fires: [Vec4; 8],
+    fires: [Vec4; fire::FIRES],
     windows: [Vec4; crate::site::WINDOW_WORDS],
     legend: UVec4,
     weather: Vec4,
@@ -127,6 +128,8 @@ struct Frame {
     blood: UVec4,
     crowns: [Vec4; 2],
     sight: [Vec4; 2],
+    carried: UVec4,
+    torches: [fire::Torch; fire::CARRIED],
 }
 
 #[repr(C)]
@@ -326,7 +329,7 @@ impl Programs {
     ) -> Result<Self> {
         let has_fill = scene.fill.is_some();
         let field_edges = scene.site.is_some();
-        let has_fire = !scene.hearths().is_empty();
+        let has_fire = fire::places(scene) > 0;
         let free_canopy = !scene.wind.is_empty() && scene.portal.is_none();
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
@@ -700,7 +703,9 @@ pub struct Renderer {
     last_power: f32,
     portal: Option<crate::scene::Portal>,
     pub outdoor: bool,
+    /// The hearths, and how many fires the field has room for.
     fires: Vec<Vec4>,
+    fire_places: usize,
     fire_field: Buffer,
     fire_state: fire::State,
     surveyed: bool,
@@ -820,10 +825,10 @@ impl Renderer {
         transforms.write(&objects)?;
         // Same dimensions as fire_grid.glsl. The field is in world space
         // and never resized with the window.
-        let count = s.hearths().len() as u64;
+        let fire_places = fire::places(s);
         let fire_field = Buffer::new(
             g,
-            (count * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
+            (fire_places as u64 * (FIRE_WORDS + REACH_WORDS) * 16).max(16),
             Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC,
             false,
         )?;
@@ -850,6 +855,7 @@ impl Renderer {
             objects,
             material_layers: s.layers,
             transforms,
+            fire_places,
             fire_field,
             fire_state: fire::State::default(),
             surveyed: false,
@@ -973,6 +979,7 @@ impl Renderer {
             || self.pose.wind != pose.wind
             || self.pose.fire != pose.fire
             || self.pose.fire_power != pose.fire_power
+            || self.pose.flames != pose.flames
         {
             self.samples = 0;
         }
@@ -1086,10 +1093,20 @@ impl Renderer {
             .map_or([Vec4::ZERO; 3], |r| {
                 r.sun_footprint(light[0].truncate().normalize_or_zero())
             });
-        let mut fires = [Vec4::ZERO; 8];
+        let mut fires = [Vec4::ZERO; fire::FIRES];
         for (f, &hearth) in fires.iter_mut().zip(&self.fires) {
             *f = hearth;
             f.w *= fire_scale;
+        }
+        // What is carried stands behind the hearths.
+        let mut torches = [fire::Torch::default(); fire::CARRIED];
+        let mut lit = self.fires.len();
+        for (k, flame) in self.pose.flames.iter().enumerate() {
+            if lit < self.fire_places {
+                let before = self.loaded.flames.get(k);
+                (fires[lit], torches[k]) = flame.boxed(before, fire_scale);
+                lit += 1;
+            }
         }
         let layers = s
             .dlss
@@ -1107,6 +1124,8 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
+            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, 0, 0),
+            torches,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
                 crate::legend::sight(mark, self.camera, f.output)
             }),
@@ -1158,12 +1177,7 @@ impl Renderer {
             portal,
             proposal,
             reflector: self.reflector,
-            climate: Vec4::new(
-                self.pose.wind,
-                self.fires.len() as f32,
-                indoor,
-                openings as f32,
-            ),
+            climate: Vec4::new(self.pose.wind, lit as f32, indoor, openings as f32),
             fires,
             windows,
             legend: f.legend.drawn(),
@@ -1309,7 +1323,7 @@ impl Renderer {
             self.sky.update(&self.q, p, &frame);
             self.q.probe("sky");
         }
-        let fire = fire::State::new(frame.weather.x, &frame.fires[..self.fires.len()]);
+        let fire = fire::State::new(frame.weather.x, &frame.fires[..lit], frame.torches);
         fire.record(self.fire_state, &self.q, p);
         self.q.probe("fire");
         // Solving the clothing takes the CPU longer than anything else. The
