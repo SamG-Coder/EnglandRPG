@@ -55,6 +55,22 @@ fn weave(corners: [Node; 3]) -> Option<[Vec3; 2]> {
     (warp.dot(weft).abs() < 0.7).then_some([warp, weft])
 }
 
+/// Where skin outside every chart lay at rest, in the steps that its two
+/// coordinates count, and its part of the body. See `packed` in
+/// tools/people/skin.py.
+fn unpacked(uv: Vec4) -> Option<(Vec3, u32)> {
+    let [a, b] = [uv.x as u32, uv.y as u32];
+    let place = [a & 0xffff, (a >> 16) | (b >> 16) << 8, b & 0x3fff];
+    let place = Vec3::from_array(place.map(|v| v as f32));
+    (uv.z == -1. && uv.x > 0.).then_some((place, b >> 14 & 3))
+}
+
+fn packed(place: Vec3, part: u32) -> [f32; 2] {
+    let [x, y, z] = place.round().to_array().map(|v| v as u32);
+    let words = [x | (y & 255) << 16, z | part << 14 | (y >> 8) << 16];
+    words.map(|w| w as f32)
+}
+
 impl Node {
     /// A point part of the way along an edge. The result is the same from
     /// either end.
@@ -72,7 +88,10 @@ impl Node {
         }
         // The address of a picture must arrive exactly. The slightest rounding
         // would send the shader somewhere else.
-        let uv = Vec4::select(a.uv.cmpeq(b.uv), a.uv, a.uv.lerp(b.uv, t));
+        let mut uv = Vec4::select(a.uv.cmpeq(b.uv), a.uv, a.uv.lerp(b.uv, t));
+        if let (Some(from), Some(to)) = (unpacked(a.uv), unpacked(b.uv)) {
+            [uv.x, uv.y] = packed(from.0.lerp(to.0, t), from.1);
+        }
         Self {
             rest: a.rest.lerp(b.rest, t),
             shift: a.shift.lerp(b.shift, t),
@@ -529,6 +548,33 @@ impl Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Its rest place is packed into whole numbers there, which nobody may mix
+    /// as they are.
+    #[test]
+    fn skin_without_a_chart_keeps_its_place_between_two_corners() {
+        let mut ends = sheet([0, 0], [1, 1]).nodes;
+        // The words of 48 bits that skin.py writes for these places.
+        let places = [[-212.4f32, 38.2, 211.7], [-209.1, 41.9, 214.6]];
+        for (node, mm) in ends.iter_mut().zip(places) {
+            let x = ((mm[0] + 1024.) * 32.).round() as u32;
+            let y = ((mm[1] + 64.) * 32.).round() as u32;
+            let z = ((mm[2] + 512.) * 16.).round() as u32;
+            node.uv.x = (x + ((y & 255) << 16)) as f32;
+            node.uv.y = (z + (1 << 14) + ((y >> 8) << 16)) as f32;
+            node.uv.z = -1.;
+        }
+        for t in [0., 0.25, 0.5, 0.9, 1.] {
+            let node = Node::between(&ends[0], &ends[1], t);
+            let (place, part) = unpacked(node.uv).unwrap();
+            for (k, per) in [32., 32., 16.].into_iter().enumerate() {
+                let shift = [1024., 64., 512.][k];
+                let want = places[0][k] + (places[1][k] - places[0][k]) * t;
+                assert!((place[k] / per - shift - want).abs() < 0.07, "{t} {k}");
+            }
+            assert!(part == 1 && node.uv.x.fract() == 0. && node.uv.y.fract() == 0.);
+        }
+    }
 
     /// A flat sheet between two corners in millimetres, in square cells.
     fn sheet(low: [i32; 2], high: [i32; 2]) -> Patch {
