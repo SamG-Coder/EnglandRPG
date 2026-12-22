@@ -339,15 +339,21 @@ impl Plan {
         match self.cause {
             Cause::Head => {
                 self.show.awake = fade(0., 0.12);
-                // One knee gives before the other, so he turns as he drops
-                // and topples clear of his own feet.
-                for (k, late, long) in [(lead, 0.02, 0.26), (other, 0.10, 0.44)] {
+                // His legs buckle at once. One knee gives before the other
+                // and bends further, so he turns as he drops and topples
+                // clear of his own feet, his trunk leading the way he goes.
+                let hip = 0.25 + 0.15 * self.way.dot(self.front);
+                for (k, late, long, more) in [(lead, 0., 0.14, 1.3), (other, 0.05, 0.24, 0.7)] {
+                    let bend = more * ramp(late, late + 0.12, t);
+                    let thigh = &mut target.turn[k + THIGH];
+                    *thigh = (ball(k + THIGH, hip * bend, 0., 0.) * *thigh).normalize();
+                    target.angle[k + SHIN][0] += 0.35 * bend;
                     tone[k + SHIN] = fade(late, late + long);
-                    tone[k + THIGH] = fade(late + 0.03, late + long + 0.08);
+                    tone[k + THIGH] = fade(late + 0.03, late + long + 0.06);
                     tone[k + FOOT] = fade(late + 0.06, late + long + 0.10);
                 }
-                tone[WAIST] = fade(0.05, 0.42);
-                tone[CHEST] = fade(0.05, 0.46);
+                tone[WAIST] = fade(0.04, 0.34);
+                tone[CHEST] = fade(0.04, 0.38);
                 tone[NECK] = fade(0., 0.08);
                 tone[HEAD] = fade(0., 0.08);
                 for k in [limb(0), limb(1)] {
