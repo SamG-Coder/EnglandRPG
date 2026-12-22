@@ -8,8 +8,10 @@ struct Surface {
     float spec, alpha, transmit, metalShare;
     bool groove, sloped;
     vec3 axis;
+    vec4 film; // skin and eyes only, see skin_surface.glsl
 };
 #include "fibre.glsl"
+#include "skin_surface.glsl"
 // Lift a smooth reflection that would start under the triangle. In the
 // section spanned by n and ng, wo has coordinates (tangent, height).
 // The outgoing ray keeps its length in that section. Set its height to
@@ -91,7 +93,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
     // An opposite-side connection sees the same geometry in reverse.
     // Fold both diffuse lobes onto the geometric upper hemisphere.
     if(s.groove && matte>0.)f*=grooveDiffuse(s,wo,side<0.?-wi:wi);
-    if(s.sloped && matte>0.)f*=roomDiffuse(s,wo,side<0.?-wi:wi);
+    if(s.sloped && matte>0.)f*=s.film.w>0.?skinDiffuse(s,wi):roomDiffuse(s,wo,side<0.?-wi:wi);
     // Count any component that can propose the direction even if only
     // the other contributes there after the geometric side test.
     pdf=matte;
@@ -108,6 +110,7 @@ vec3 evaluate(Surface s,vec3 wo,vec3 wi,out float pdf,out vec3 glossyTerm) {
         if(side>0.) {
             float weight=p*gi/max(gi+go-gi*go,1.e-15);
             if(dot(s.axis,s.axis)>0.)weight=fibreReflection(s,wo,wi,wh,nh,co,ci);
+            else if(s.film.w>0.)weight=skinReflection(s,wo,wh,nh,co,ci);
             if(s.sloped)weight*=coatMask(s,wo,wi);
             glossyTerm=weight*coatTint(s,wo,wh);
             f+=glossyTerm;
@@ -258,7 +261,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         float lift=max(0.,(min(.01,.95*h)-dot(n,-d))/h);
         n=normalize(n+ng*lift);
     }
-    float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z;
+    float spec=a.n.w*h.b.x+b.n.w*h.b.y+c.n.w*h.b.z,dry=roughness;
     if(contactMarks!=0u && !isInterface(a) && tint.w<.5)
         applyMarks(h,a,b,c,rho,roughness,spec,metal);
 #ifdef OUTDOOR_RAIN
@@ -270,7 +273,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         float amount=frame.storm.z*rainExposure(pos);
         amount*=sheet?.87:.11+.89*smoothstep(.02,.84,face);
         bool earth=a.tex.z==0. && a.tex.w<0.;
-        float porous=earth?mix(1.,.46,turf):sheet?.34:.71;
+        float porous=earth?mix(1.,.46,turf):sheet?.34:materialLayer(objects[h.objectID].flags)==SKIN_LAYER?.12:.71;
         float pool=0.;
         if(earth && amount>.02 && turf<.93) {
             float pores=soilPores(pos);
@@ -302,10 +305,15 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     else if(groove)m=ng;
     else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);
+    vec4 film=vec4(0.);
+    if(eyeRay && sloped) {
+        if(materialLayer(objects[h.objectID].flags)==SKIN_LAYER)
+            skinSurface(h,a,b,c,d,n,dry,m,rho,roughness,spec,film);
+    }
     vec3 axis=vec3(0.);
     if(a.tex.z==-1. && materialLayer(objects[h.objectID].flags)==HAIR_LAYER)
         axis=strandDirection(normals*a.n.xyz,normals*b.n.xyz,m);
-    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped,axis);
+    return Surface(n,m,ng,rho,spec,max(.01,sq(roughness)),transmit,metalShare,groove,sloped,axis,film);
 }
 
 Surface materialAt(Hit h,Vertex a,vec3 d,bool eyeRay,out bool entering,out float roughness) {
