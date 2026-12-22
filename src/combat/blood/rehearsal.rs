@@ -125,6 +125,11 @@ impl Duel {
         frame.placement(false).transform_point3(local)
     }
 
+    /// The sword in his hand, as the pictures of this moment show it.
+    pub(crate) fn held(&self, actor: usize) -> Mat4 {
+        self.fighters[actor].sword.transform()
+    }
+
     /// Wait until blood can flow, so that a repeated run is the same from its
     /// first cut on.
     pub(crate) fn await_blood(&self) {

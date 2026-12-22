@@ -83,6 +83,13 @@ SCENES = {
     "face": lambda: (30, [face(1)], views(1, "face", "chest")),
     "arm": lambda: (30, [forearm(0)], views(0, "arm", "puddle", "drops")),
     "thigh": lambda: (30, [thigh(1)], views(1, "thigh", "ground", "above")),
+    # Both flats of the sword that cut him, where the blade went through.
+    "blade": lambda: (
+        30,
+        [chest(1)],
+        [shot(name, 0, [0, 0, 0.47], [0, y, 0], 40, blade=True)
+         for name, y in (("near", -0.42), ("far", 0.42))],
+    ),
     # A second blow makes him stagger, and his cloth moves with the stain.
     "moving": lambda: (
         7,

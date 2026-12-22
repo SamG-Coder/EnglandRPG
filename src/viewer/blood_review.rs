@@ -29,6 +29,10 @@ struct Shot {
     point: [f32; 3],
     #[serde(default)]
     ground: bool,
+    /// A place on the sword he holds instead, which runs along z from its
+    /// grip. The camera then turns with it.
+    #[serde(default)]
+    blade: bool,
     /// From that place to the camera, in the directions the man faces.
     offset: [f32; 3],
     fov: f32,
@@ -46,9 +50,15 @@ fn tick(seconds: f32) -> u32 {
 
 impl Shot {
     fn camera(&self, duel: &crate::combat::Duel, frames: &[Frame]) -> Result<scene::Camera> {
-        let p = duel.spot(frames, self.actor, self.point.into(), !self.ground);
+        let (point, offset) = (self.point.into(), self.offset.into());
+        if self.blade {
+            let sword = duel.held(self.actor);
+            let p = sword.transform_point3(point);
+            return scene::Camera::new(p + sword.transform_vector3(offset), p, self.fov);
+        }
+        let p = duel.spot(frames, self.actor, point, !self.ground);
         let turn = frames[self.actor].facing.unwrap_or(glam::Quat::IDENTITY);
-        scene::Camera::new(p + turn * Vec3::from(self.offset), p, self.fov)
+        scene::Camera::new(p + turn * offset, p, self.fov)
     }
 }
 
