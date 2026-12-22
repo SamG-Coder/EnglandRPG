@@ -7,7 +7,7 @@ mod support;
 #[cfg(test)]
 mod tests;
 
-use super::{CLEARANCE, Floor, Footing, Kind, Rect, Scene};
+use super::{CLEARANCE, EYE, Floor, Footing, Kind, Rect, Scene};
 use crate::{
     nvidia::layers::Layer,
     people::{Ground, Wall},
@@ -16,6 +16,13 @@ use glam::{IVec2, Mat4, Vec2, Vec3};
 use solid::{Arm, Solids};
 use std::{collections::HashMap, sync::Arc};
 use support::Support;
+
+/// Metres of a line of sight that are looked at in one piece, and from one
+/// point over the ground to the next.
+const PIECE: f32 = 8.;
+const GROUND: f32 = 1.5;
+/// No roof is higher over the ground.
+const HIGH: f32 = 30.;
 
 // The walk controller resolves up to 240 substeps per second. Include all
 // barriers reachable from a cell in a short sweep in their original order.
@@ -257,6 +264,39 @@ impl Footing {
             free = t;
         }
         arm.length
+    }
+
+    /// Whether one point can be seen from the other. Leaves, grass and people
+    /// hide nothing.
+    pub fn in_sight(&self, from: Vec3, to: Vec3) -> bool {
+        let way = to - from;
+        let far = way.length();
+        // A long line would meet everything beside it too, so it is cut.
+        let parts = (far / PIECE).ceil().max(1.);
+        let at = |i: usize| from + way * (i as f32 / parts);
+        let open = |i: usize| {
+            let (a, b) = (at(i), at(i + 1));
+            let whole = |arm: Arm| arm.length >= a.distance(b) - 1e-3;
+            if self.camera.is_some() {
+                return self.among_solids(a, b, 0.).is_some_and(whole);
+            }
+            let mut arm = Arm::new(a, b, 0.);
+            for solid in &self.blocks {
+                arm.stop(solid.lo.extend(-HIGH), solid.hi.extend(HIGH));
+            }
+            whole(arm)
+        };
+        let above = |i: usize| {
+            let p = from + way * (i as f32 / (far / GROUND).ceil().max(1.));
+            p.z > self.ground_height(p.truncate())
+        };
+        (1..(far / GROUND).ceil() as usize).all(above) && (0..parts as usize).all(open)
+    }
+
+    /// Whether there is a roof over this point.
+    pub fn covered(&self, at: Vec2) -> bool {
+        let eye = at.extend(self.ground_height(at) + EYE);
+        !self.in_sight(eye, eye + Vec3::Z * HIGH)
     }
 
     /// The way from one point to the other as far as walls, posts and gates

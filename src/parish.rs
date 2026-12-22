@@ -11,6 +11,7 @@ pub mod money;
 mod rounds;
 mod things;
 mod time;
+mod witness;
 pub use body::Body;
 pub use cast::Cast;
 pub use folk::{Act, Folk, Person};
@@ -18,6 +19,7 @@ pub use man::Man;
 pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
+pub use witness::{SHOUT, TALK, Witness};
 
 use anyhow::{Context, Result, ensure};
 use money::Purse;
