@@ -283,10 +283,13 @@ impl Scene {
             + size_of_val(self.indices.as_slice())
             + size_of_val(self.maps.as_slice())
             + size_of_val(self.wind.as_slice());
-        drop(self);
-        crate::load_mark(format_args!(
-            "released {bytes} CPU geometry, map and wind bytes"
-        ));
+        // Nobody has to wait until Windows has taken all of it back.
+        rayon_core::spawn(move || {
+            drop(self);
+            crate::load_mark(format_args!(
+                "released {bytes} CPU geometry, map and wind bytes"
+            ));
+        });
         retained
     }
 

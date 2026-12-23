@@ -1,86 +1,170 @@
-use std::{env, path::PathBuf, process::Command};
+use std::{
+    env,
+    fs::{self, File},
+    hash::{DefaultHasher, Hash, Hasher},
+    path::{Path, PathBuf},
+    process::Command,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::{Duration, SystemTime},
+};
 
 #[path = "native/generation_sync/build.rs"]
 mod generation_sync;
 
 fn main() {
     build_ngx();
+    build_shaders();
+}
+
+/// The entry points of the game. The first ones take the compiler longest.
+const SHADERS: [&str; 34] = [
+    "support",
+    "field_edges",
+    "trace",
+    "trace_rays",
+    "coverage",
+    "transmission",
+    "burn",
+    "fire_distribution",
+    "fire_samples",
+    "fire_reach",
+    "cloud_noise",
+    "air",
+    "clouds",
+    "cloud_shadow",
+    "breeze",
+    "rain_catch",
+    "rain_fall",
+    "listen",
+    "sr_input",
+    "rr_input",
+    "sr_display",
+    "nr_input",
+    "nr_output",
+    "nr_early",
+    "nr_merge",
+    "nr_display",
+    "resolve",
+    "deform",
+    "articulate",
+    "strands",
+    "reproject",
+    "atrous",
+    "glass_aa",
+    "counters",
+];
+
+/// Every shader is a job of its own, and each core takes the next one.
+fn build_shaders() {
     // Track includes as a directory so a new shared GLSL file cannot
     // silently go stale. Only the production entry points are compiled.
     println!("cargo:rerun-if-changed=shaders");
-    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    for name in [
-        "trace",
-        "burn",
-        "fire_distribution",
-        "fire_samples",
-        "fire_reach",
-        "cloud_noise",
-        "air",
-        "clouds",
-        "cloud_shadow",
-        "breeze",
-        "rain_catch",
-        "rain_fall",
-        "listen",
-        "sr_input",
-        "rr_input",
-        "sr_display",
-        "nr_input",
-        "nr_output",
-        "nr_early",
-        "nr_merge",
-        "nr_display",
-        "resolve",
-        "deform",
-        "articulate",
-        "strands",
-        "reproject",
-        "atrous",
-        "coverage",
-        "field_edges",
-        "transmission",
-        "support",
-        "glass_aa",
-        "counters",
-        "trace_rays",
-    ] {
-        // The same path tracer as a ray generation shader, for cards that
-        // can regroup its rays.
-        let (file, options): (_, &[&str]) = if name == "trace_rays" {
-            ("trace", &["-fshader-stage=rgen", "-DRAYGEN"])
-        } else {
-            (name, &[])
-        };
-        let src = format!("shaders/{file}.comp");
-        let plain = out_dir.join(format!("{name}.plain.spv"));
-        let out = out_dir.join(format!("{name}.spv"));
+    println!("cargo:rerun-if-env-changed={STORE}");
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    // Several checkouts can share what they have translated.
+    let store = env::var_os(STORE).map_or_else(|| out.join("shaders"), PathBuf::from);
+    fs::create_dir_all(&store).expect("a folder for compiled shaders");
+    let version = Command::new("glslc")
+        .arg("--version")
+        .output()
+        .expect("Install the Vulkan SDK with glslc on PATH");
+    let jobs = env::var("NUM_JOBS").map_or(1, |n| n.parse().unwrap_or(1));
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..jobs {
+            s.spawn(|| {
+                while let Some(name) = SHADERS.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    build_shader(name, &version.stdout, &store, &out);
+                }
+            });
+        }
+    });
+    // Nobody misses what no build has asked for since the day before.
+    for file in fs::read_dir(&store).into_iter().flatten().flatten() {
+        let used = file.metadata().and_then(|m| m.modified());
+        let age = used.ok().and_then(|t| t.elapsed().ok());
+        if age.is_some_and(|age| age > Duration::from_hours(24)) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
+const STORE: &str = "ENGLANDRPG_SHADER_STORE";
+
+/// The passes of glslc -O. On the way the largest module takes more numbers
+/// than a module may have. In the end it needs few again.
+const OPTIMISER: [&str; 5] = [
+    "--target-env=vulkan1.2",
+    "--max-id-bound=16777215",
+    "--strip-debug",
+    "-O",
+    "--compact-ids",
+];
+
+fn build_shader(name: &str, version: &[u8], store: &Path, out: &Path) {
+    // The same path tracer as a ray generation shader, for cards that can
+    // regroup its rays.
+    let (file, options): (_, &[&str]) = if name == "trace_rays" {
+        ("trace", &["-fshader-stage=rgen", "-DRAYGEN"])
+    } else {
+        (name, &[])
+    };
+    let options = [&["--target-env=vulkan1.2"], options].concat();
+    let file = format!("{file}.comp");
+    // Whatever the compiler reads decides whether an earlier module will do.
+    let mut hash = DefaultHasher::new();
+    (version, &options, OPTIMISER).hash(&mut hash);
+    let mut read = vec![file.clone()];
+    let mut next = 0;
+    while let Some(file) = read.get(next) {
+        let text = fs::read_to_string(Path::new("shaders").join(file))
+            .unwrap_or_else(|e| panic!("reading {file}: {e}"));
+        for line in text.lines() {
+            line.hash(&mut hash);
+            let Some(rest) = line.trim_start().strip_prefix("#include") else {
+                continue;
+            };
+            let other = rest.split('"').nth(1).expect("a quoted include").to_owned();
+            if !read.contains(&other) {
+                read.push(other);
+            }
+        }
+        next += 1;
+    }
+    let kept = store.join(format!("{name}-{:016x}.spv", hash.finish()));
+    if !kept.is_file() {
+        // Another build may be doing the same. The last one to finish wins.
+        let fresh = store.join(format!("{name}-{}.new", std::process::id()));
+        let plain = fresh.with_extension("plain");
+        let source = Path::new("shaders").join(&file);
         let status = Command::new("glslc")
-            .arg("--target-env=vulkan1.2")
-            .args(options)
-            .args([&src, "-o"])
+            .args(&options)
+            .arg(&source)
+            .arg("-o")
             .arg(&plain)
             .status()
             .expect("Install the Vulkan SDK with glslc on PATH");
-        assert!(status.success(), "compiling {src}");
-        // The passes of glslc -O. On the way the largest module takes more
-        // numbers than a module may have. In the end it needs few again.
+        assert!(status.success(), "compiling {name}");
         let status = Command::new("spirv-opt")
-            .args(["--target-env=vulkan1.2", "--max-id-bound=16777215"])
-            .args(["--strip-debug", "-O", "--compact-ids"])
+            .args(OPTIMISER)
             .arg(&plain)
             .arg("-o")
-            .arg(&out)
+            .arg(&fresh)
             .status()
             .expect("Install spirv-opt from the Vulkan SDK");
-        assert!(status.success(), "optimising {src}");
+        assert!(status.success(), "optimising {name}");
+        fs::remove_file(plain).expect("removing a plain shader");
         let status = Command::new("spirv-val")
             .args(["--target-env", "vulkan1.2"])
-            .arg(out)
+            .arg(&fresh)
             .status()
             .expect("Install spirv-val from the Vulkan SDK");
-        assert!(status.success(), "invalid module from {src}");
+        assert!(status.success(), "invalid module from {name}");
+        fs::rename(&fresh, &kept).expect("keeping a compiled shader");
+    } else if let Ok(kept) = File::options().write(true).open(&kept) {
+        let _ = kept.set_modified(SystemTime::now());
     }
+    fs::copy(&kept, out.join(format!("{name}.spv"))).expect("copying a compiled shader");
 }
 
 fn build_ngx() {

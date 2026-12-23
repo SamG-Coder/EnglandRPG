@@ -5,7 +5,7 @@ use super::{
     Kind, Scene, fold, map_address, map_entries,
     surface_mips::{self, Chain},
 };
-use crate::nvidia::layers::Layer;
+use crate::{bulk, nvidia::layers::Layer};
 use anyhow::{Result, ensure};
 use std::{collections::BTreeSet, mem::size_of_val};
 
@@ -20,6 +20,14 @@ const PAIR: u32 = 1 << 31;
 
 fn slot(base: usize) -> usize {
     ((base as u32 >> 4).wrapping_mul(0x9e37_79b9) >> 22) as usize
+}
+
+fn all(texels: &[u32], test: impl Fn(u32) -> bool + Sync) -> bool {
+    let pass = |_, piece: &[u32]| {
+        ensure!(piece.iter().all(|&p| test(p)), "another kind of surface");
+        Ok(())
+    };
+    bulk::check(texels, pass).is_ok()
 }
 
 pub(crate) fn append(
@@ -85,16 +93,9 @@ pub(crate) fn append(
             } else {
                 Chain::OpaquePair
             }
-        } else if w.max(h) >= 2
-            && data[base + 2..base + 2 + w * h]
-                .iter()
-                .all(|p| p >> 24 == 255)
-        {
+        } else if w.max(h) >= 2 && all(&data[base + 2..][..w * h], |p| p >> 24 == 255) {
             let orm = base + 2 + 2 * w * h;
-            if data[orm..orm + w * h]
-                .iter()
-                .all(|pixel| pixel >> 16 == 0xff00)
-            {
+            if all(&data[orm..][..w * h], |p| p >> 16 == 0xff00) {
                 if woven.contains(&base) {
                     Chain::Woven
                 } else {
@@ -124,7 +125,11 @@ pub(crate) fn append(
     let prefix = addr - data.len();
     tables.resize(prefix + SLOTS * STRIDE, 0);
     let before = size_of_val(tables.as_slice());
-    for &(base, w, h, chain) in &maps {
+    let wanted: Vec<_> = (maps.iter())
+        .map(|&(base, _, _, chain)| (base - omitted, chain))
+        .collect();
+    let places = surface_mips::append(resident, &wanted, tables)?;
+    for (&(base, w, h, chain), place) in maps.iter().zip(places) {
         // Match surfaceRecord in ground.glsl. A zero key is an empty slot.
         // [address + 1, last level, 1/2 (absent on leaves), 1/4, ...].
         let mut id = slot(base);
@@ -138,16 +143,14 @@ pub(crate) fn append(
         tables[head] = base as u32 + 1;
         let last = chain.last(w, h);
         tables[head + 1] = last;
-        let mut at = omitted + surface_mips::append(resident, base - omitted, chain, tables)?;
+        let mut at = omitted + place;
+        let end = at + surface_mips::words(w, h, chain)?;
         let flags = if chain.planes() == 2 { PAIR } else { 0 };
         for level in chain.first()..=last {
             tables[head + 1 + level as usize] = at as u32 | flags;
             at += 2 + chain.planes() * (w >> level).max(1) * (h >> level).max(1);
         }
-        ensure!(
-            at == data.len() + tables.len(),
-            "wrong filtered record length"
-        );
+        ensure!(at == end, "wrong filtered record length");
     }
     ensure!(
         data.len() + tables.len() == total && size_of_val(tables.as_slice()) > before,
