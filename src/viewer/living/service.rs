@@ -129,8 +129,9 @@ impl Living {
             amount: kept(written(rank.pay)),
             notes: [
                 kept(format!(
-                    "{} a day with {}, {}.",
+                    "{} a {} with {}, {}.",
                     written(rank.pay),
+                    if calling.by_night() { "night" } else { "day" },
                     master.name,
                     calling.at
                 )),

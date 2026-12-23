@@ -82,6 +82,11 @@
       "who": "gilbert",
       "coins": 240,
       "basis": "C, what the under-steward has left at the barn of the North Manor for whoever guards it. A guess"
+    },
+    {
+      "who": "henry-rogerson",
+      "coins": 48,
+      "basis": "C, what the neighbours have given him for whoever walks the lane at night in their place. A guess"
     }
   ],
   "chest": [-10.81, 17.24, 0.5],
