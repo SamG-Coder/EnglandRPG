@@ -1,0 +1,482 @@
+{
+  "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. All of it is C.",
+  "places": {
+    "bed": ["home to bed", "at home in bed"],
+    "table": ["home to eat", "at home, eating"],
+    "hearth": ["home", "at home"],
+    "hall": ["home", "at home"],
+    "yard": ["home", "in the yard at home"],
+    "smith-stand": ["back to my work", "up the lane beside the lean-to with the logs"],
+    "smith-door": ["back to my work", "up the lane in the north house, out of the rain"],
+    "corn-stack": ["to the corn stack", "at the corn stack above the green"],
+    "cart": ["to the cart", "at the cart in the yard down the lane"],
+    "barn-door": ["to your mother's barn", "at your mother's barn"],
+    "strips": ["out to the strips", "out in the strips to the west"],
+    "stubble": ["out to the stubble", "out on the stubble to the west"],
+    "baulk": ["out to the reapers", "out in the fields, eating with the reapers"],
+    "headland": ["round the standing corn", "out by the standing corn"],
+    "common-oven": ["to the oven", "at the common oven down the lane"],
+    "pond": ["to the pond for water", "at the pond below the church"],
+    "church": ["to church", "in church"],
+    "altar": ["to church", "in church"],
+    "churchyard": ["to the churchyard", "in the churchyard"],
+    "tithe-barn": ["to the lord's barn", "at the lord's barn on the hill"],
+    "green": ["to the green", "on the green"],
+    "geese": ["to the geese", "on the green with the geese"],
+    "butts": ["to the butts", "at the butts behind the houses"],
+    "alehouse": ["to Joan's for a cup of ale", "at Joan's with a cup of ale"],
+    "ale-bench": ["to my bench", "at the ale bench down the lane"],
+    "wold": ["up to the flock", "up on the wold with the flock"],
+    "malton": ["to Malton", "on the road to Malton"],
+    "mill": ["to the mill", "at the mill"],
+    "watch-south": ["to the watch", "on watch at the south end of the lane"],
+    "watch-north": ["to the watch", "on watch above the green"],
+    "manor-door": ["to the door of the barn", "at the door of the lord's barn"],
+    "manor-porch": ["to the door of the barn", "in the doorway of the lord's barn"],
+    "manor-round": ["round the barn", "on his round about the lord's barn"],
+    "manor-wall": ["to the sunny side of the barn", "at the west wall of the lord's barn"],
+    "north-manor-bed": ["back to my straw in the barn", "asleep in the lord's barn"],
+    "north-manor-table": ["in to my bread", "in the lord's barn, eating"]
+  },
+  "feasts": {
+    "Matthew": "Saint Matthew's day",
+    "Luke": "Saint Luke's day",
+    "Simon and Jude": "the day of Saint Simon and Saint Jude",
+    "Martinmas, the day of the church's own saint": "Martinmas, the day of our own saint",
+    "Andrew": "Saint Andrew's day",
+    "Nicholas": "Saint Nicholas's day",
+    "Our Lady in Advent": "a day of Our Lady",
+    "Thomas the Apostle": "Saint Thomas's day",
+    "Christmas until Plough Monday": "Christmas",
+    "Matthias": "Saint Matthias's day",
+    "Mark": "Saint Mark's day",
+    "Philip and James": "the day of Saint Philip and Saint James",
+    "Finding of the Cross": "the day of the Cross",
+    "Peter and Paul": "the day of Saint Peter and Saint Paul",
+    "Thomas of Canterbury": "the day of Saint Thomas of Canterbury",
+    "Mary Magdalene": "the day of Mary Magdalene",
+    "James": "Saint James's day",
+    "Lawrence": "Saint Lawrence's day",
+    "Our Lady in August": "a day of Our Lady",
+    "Bartholomew": "Saint Bartholomew's day"
+  },
+  "lines": {
+    "way": {
+      "anybody": [
+        "I am going {to}.",
+        "I have to get {to}.",
+        "Walk with me if you like. I am going {to}.",
+        "I am on my way {to}. We can talk later."
+      ],
+      "alan": [
+        "Going {to}. Come along if you have nothing to do.",
+        "{To}. And you?",
+        "Walk beside me and we can talk. I am going {to}."
+      ],
+      "nicholas": [
+        "I am going {to}.",
+        "{To}. If you need a smith, I am at my place by day.",
+        "I have to get {to}. Ask me while we walk."
+      ],
+      "henry-rogerson": [
+        "I am on my way {to}. If anything is wrong in the lane, tell me now.",
+        "As constable I wish you a quiet day. As a neighbour I am late. I am going {to}.",
+        "I have to get {to}, and then I have to look after four men with a lantern."
+      ],
+      "richard": [
+        "{To}. One thing after the other.",
+        "Slowly, Will. I am going {to}, and I will get there.",
+        "I am going {to}. At my age one sets out early."
+      ],
+      "philip-spynk": [
+        "I am going {to}.",
+        "{To}.",
+        "I have to get {to}."
+      ],
+      "edmund-tuke": [
+        "I am going {to}. It is good to walk after so many hours at one door.",
+        "{To}. Tell me something while we walk. Philip never does.",
+        "I am going {to}, and I am in no hurry."
+      ],
+      "john-carter": [
+        "I am going {to}. What do you want carried?",
+        "{To}. If it has wheels under it, ask me tomorrow."
+      ]
+    },
+    "soon": {
+      "anybody": [
+        "I am nearly done here. Then I go {to}.",
+        "It is time for me to go {to}.",
+        "In a moment I go {to}."
+      ]
+    },
+    "work": {
+      "anybody": [
+        "There is work until dark, as you see.",
+        "Give me a moment. This has to be done today.",
+        "The harvest does not wait for any of us."
+      ],
+      "nicholas": [
+        "Speak on. I can listen while I work.",
+        "Iron first, then talk."
+      ],
+      "richard": [
+        "So much is done and so much is left. I look at what is left."
+      ]
+    },
+    "corn-stack": {
+      "anybody": [
+        "All of it has to be up before it rains.",
+        "The ears go inward. Then the rain runs off the straw."
+      ],
+      "alan": [
+        "Ears inward, butts outward. Then the rain runs off.",
+        "It is dry today. What is up here by tonight is safe.",
+        "This is wheat. The barley comes after it."
+      ],
+      "john-carter": [
+        "I bring it, they pitch it up. I like my half better.",
+        "Empty is how I like the cart best. It rolls home by itself."
+      ]
+    },
+    "strips": {
+      "anybody": [
+        "We reap from sunrise to sunset as long as it stays dry.",
+        "Mind your ankles. The stubble is sharp."
+      ],
+      "alan": [
+        "I gather what the reapers lay down. My back counts every sheaf.",
+        "The wheat is nearly in. Then the barley."
+      ],
+      "henry-rogerson": [
+        "As constable I ask you to stay out of the standing corn. And how is your mother?",
+        "Give us one more dry week and nobody here goes hungry this winter."
+      ],
+      "richard": [
+        "What is cut today lies dry tomorrow. That is why I stand here.",
+        "It is the weather that decides, and nobody has asked me."
+      ]
+    },
+    "cart": {
+      "anybody": [
+        "The cart has to be empty before evening."
+      ],
+      "alan": [
+        "Carter loads it as if every sheaf were an egg.",
+        "This load goes to the stack. Then we fetch the next one."
+      ],
+      "john-carter": [
+        "Stand still, you two. I mean the horses.",
+        "The horses work better than some neighbours. I tell them so every day.",
+        "Everybody wants the cart this week, and I have only the one."
+      ]
+    },
+    "barn-door": {
+      "alan": [
+        "I look after the barn for your mother while the corn comes in.",
+        "The floor has to be clean before any corn lies on it.",
+        "You were away for two harvests. Somebody had to do it."
+      ]
+    },
+    "tithe-barn": {
+      "anybody": [
+        "Everything that comes in here is counted."
+      ],
+      "richard": [
+        "I count what comes in, and the lord's men at the door count it too.",
+        "The floor is dry and the roof holds. That is all a barn has to do."
+      ]
+    },
+    "eat": {
+      "anybody": [
+        "Let me finish my bread first.",
+        "I am eating. Sit down, or come back later."
+      ],
+      "alan": [
+        "Carter's wife gives me bread and my mother gives me cheese. I cannot complain.",
+        "I have my mouth full. Ask me later."
+      ],
+      "nicholas": [
+        "I eat first. Bread gets hard, iron does not get softer.",
+        "Let me sit for an hour. Then you find me at my work again."
+      ],
+      "henry-rogerson": [
+        "The constable is out. The neighbour is eating.",
+        "If somebody is bleeding, tell me. If nobody is, let me eat."
+      ],
+      "richard": [
+        "Bread, cheese and ale, in that order. Sit down, Will.",
+        "I eat slowly. It lasts longer."
+      ],
+      "philip-spynk": [
+        "I eat now. After that I stand again.",
+        "Edmund has the door."
+      ],
+      "edmund-tuke": [
+        "The bread here is good. At Seamer there was sand in it.",
+        "Philip eats without a word. It is nice that somebody comes by."
+      ]
+    },
+    "rest": {
+      "anybody": [
+        "It is good to sit down.",
+        "The day was long enough."
+      ],
+      "alan": [
+        "I sit here until it is dark. Then I sleep.",
+        "Do not ask me to get up again today."
+      ],
+      "nicholas": [
+        "My arm has done enough for today.",
+        "In the evening I like to look at iron and leave it where it is."
+      ],
+      "henry-rogerson": [
+        "Nobody has shouted for me yet today. Do not be the first.",
+        "I sit, and I listen to the lane. It is the same work."
+      ],
+      "richard": [
+        "Sit down. The work is where it was, and it stays there overnight."
+      ],
+      "philip-spynk": [
+        "I rest. Edmund stands.",
+        "The wall is warm."
+      ],
+      "edmund-tuke": [
+        "This wall has the sun all afternoon. Lean against it.",
+        "An hour for me, and then it is the round again."
+      ]
+    },
+    "alehouse": {
+      "anybody": [
+        "Joan's ale is good this week.",
+        "One cup, and then I go home."
+      ],
+      "alan": [
+        "One cup. My mother asks me how many it was.",
+        "Stay a while. You have been away for two years."
+      ],
+      "nicholas": [
+        "The dust of the day has to go down somehow.",
+        "Sit down. Tell me what they make in Spain. Blades, I mean."
+      ],
+      "henry-rogerson": [
+        "I am here as a neighbour. The constable would send you home."
+      ]
+    },
+    "churchyard": {
+      "anybody": [
+        "After Mass everybody talks to everybody.",
+        "Greet your mother for me."
+      ],
+      "nicholas": [
+        "No iron today. I hardly know what to do with my hands."
+      ]
+    },
+    "green": {
+      "anybody": [
+        "I only stand here and look at the green.",
+        "There is always somebody to talk to on the green."
+      ]
+    },
+    "butts": {
+      "anybody": [
+        "Stand behind us while we shoot."
+      ],
+      "alan": [
+        "They say you shot for the prince in Spain. Here we shoot at straw.",
+        "Behind me, please. My arrows are not always straight."
+      ]
+    },
+    "watch": {
+      "anybody": [
+        "I watch until sunrise. Go to bed.",
+        "Everybody takes his turn. Tonight it is mine.",
+        "Carry a light when you walk about at night. We cannot see who you are."
+      ],
+      "henry-rogerson": [
+        "Four men are on watch tonight. As constable I chose them, and as a neighbour I pity them.",
+        "All is quiet. That is how I like to report it."
+      ]
+    },
+    "manor-door": {
+      "philip-spynk": [
+        "This is the lord's corn. You can look at it from where you are.",
+        "We are two. The steward promised us three.",
+        "It goes in and it does not come out. That is all my work."
+      ],
+      "edmund-tuke": [
+        "I greet everybody who comes by. There are not many.",
+        "Philip counts the carts. I count the days until Michaelmas.",
+        "You have been in Spain, they say. Is it true that it never rains there?",
+        "At Seamer we had a gate and two dogs. Here we have a barn and Philip."
+      ]
+    },
+    "manor-porch": {
+      "philip-spynk": [
+        "The corn is dry. That is what counts.",
+        "Stay out of the straw with your wet shoes."
+      ],
+      "edmund-tuke": [
+        "In the rain we stand inside. Nobody steals wet straw.",
+        "Listen to the rain on that roof. I could sleep standing."
+      ]
+    },
+    "manor-round": {
+      "philip-spynk": [
+        "I go round the barn. When I am round I begin again.",
+        "At each corner I stop and listen. I heard you a long time ago."
+      ],
+      "edmund-tuke": [
+        "At night every board creaks. By now I know which of them are the wind.",
+        "Round and round. I count the corners so that I stay awake.",
+        "I was telling myself a story. There was a man who... Later. Philip is looking."
+      ]
+    },
+    "pray": {
+      "anybody": [
+        "After Mass.",
+        "Quiet. We are in church."
+      ]
+    },
+    "early": {
+      "anybody": [
+        "You are up early.",
+        "It is hardly light yet."
+      ],
+      "alan": [
+        "Good morning. I say more when I have eaten."
+      ],
+      "edmund-tuke": [
+        "Is it morning already? I had given up on it.",
+        "The birds begin before the light does. I hear them every day now."
+      ],
+      "philip-spynk": [
+        "Good morning."
+      ]
+    },
+    "late": {
+      "anybody": [
+        "It is late. Go home.",
+        "Good night."
+      ],
+      "alan": [
+        "It is dark, Will. Even the dogs are asleep."
+      ],
+      "henry-rogerson": [
+        "It is dark. As constable I send you home. Sleep well."
+      ],
+      "philip-spynk": [
+        "Nobody has business here after dark.",
+        "It is late. Go home."
+      ],
+      "edmund-tuke": [
+        "You cannot sleep? I may not.",
+        "An owl has come by four times. I count that too."
+      ]
+    },
+    "feast": {
+      "anybody": [
+        "It is {feast}. Nobody works.",
+        "No work today. It is {feast}."
+      ],
+      "alan": [
+        "It is {feast}. In the afternoon we shoot at the butts."
+      ],
+      "nicholas": [
+        "It is {feast}. I sell nothing today, so ask me something else."
+      ],
+      "richard": [
+        "It is {feast}. Today I count nothing at all."
+      ],
+      "philip-spynk": [
+        "It is {feast}. Somebody has to stay at the barn."
+      ],
+      "edmund-tuke": [
+        "It is {feast}. The door of the barn does not know that."
+      ]
+    },
+    "rain": {
+      "anybody": [
+        "Wet corn cannot be carried. We have to wait.",
+        "If this goes on, the corn sprouts where it lies."
+      ],
+      "alan": [
+        "It rains, so I sit. I could get used to it."
+      ],
+      "nicholas": [
+        "Rain is bad for edges. Wipe yours dry when you get home."
+      ],
+      "philip-spynk": [
+        "It rains."
+      ]
+    },
+    "sword": {
+      "nicholas": [
+        "The hilt at your side is loose. I hear it when you walk. Bring it to me by day.",
+        "That edge has nicks. I could see to it, for a few pence."
+      ]
+    },
+    "where": {
+      "anybody": [
+        "{Who} is {at} {until}.",
+        "If you look for {who}, {he} is {at}.",
+        "You find {who} {at}."
+      ],
+      "alan": [
+        "{Who} is {at}, if you want {him}.",
+        "{Who}? {At}."
+      ],
+      "nicholas": [
+        "{Who} is {at}, and {he} is there {until}.",
+        "You want {who}? {He} is {at}."
+      ],
+      "henry-rogerson": [
+        "{Who} is {at}. I ought to know, and today I do.",
+        "{Who} is {at} {until}."
+      ],
+      "richard": [
+        "{At}. That is where {who} is.",
+        "{At} {until}, if you want {who}."
+      ],
+      "philip-spynk": [
+        "{Who} is {at}.",
+        "{Who}? {At}."
+      ],
+      "edmund-tuke": [
+        "{Who} is {at}. One sees a lot from a door.",
+        "{Who} is {at} {until}. I envy {him}."
+      ]
+    },
+    "in the way": {
+      "anybody": [
+        "Let me through, please.",
+        "You are standing in my way.",
+        "I have to get past you."
+      ],
+      "alan": [
+        "Move over, Will. This is too narrow for two.",
+        "Will. I want to get through here."
+      ],
+      "nicholas": [
+        "Stand aside, Will. I am wider than you.",
+        "One of us has to go back, and I am hungry."
+      ],
+      "henry-rogerson": [
+        "In the name of the king, let me pass. I mean, please.",
+        "Will, I cannot keep the peace from in here."
+      ],
+      "richard": [
+        "One step to the side, and we both get on.",
+        "I have time, Will. But let me through."
+      ],
+      "philip-spynk": [
+        "Step aside.",
+        "You are in the way."
+      ],
+      "edmund-tuke": [
+        "You take up as much room as Philip does. Let me by.",
+        "Excuse me. I have to get through here."
+      ]
+    }
+  }
+}

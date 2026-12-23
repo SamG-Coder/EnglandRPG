@@ -1,5 +1,5 @@
 {
-  "about": "Where somebody goes, and at which hour he sets out or by which hour he is there. People counted from sunrise: 0 is sunrise, 6 is noon, 12 is sunset, and before and after that the hours are as long as ours. Of several places one is chosen from day to day, and stay means that he stays where he is. When the ground is wet he goes to the other place, if one is named. A place of a house is that of his own. No list of anybody's hours has come down to us. Whoever has no day of rest named has the one called holy. The watch is by turns, one line for each night. Pace is in metres a second.",
+  "about": "Where somebody goes, and at which hour he sets out or by which hour he is there. People counted from sunrise: 0 is sunrise, 6 is noon, 12 is sunset, and before and after that the hours are as long as ours. Of several places one is chosen from day to day, and stay means that he stays where he is. When the ground is wet he goes to the other place, if one is named. A place of a house is that of his own. No list of anybody's hours has come down to us. Whoever has no day of rest named has the one called holy. The watch is by turns, one line for each night. Pace is in metres a second. Whoever has days named is only here between them, and in the other place on all others.",
   "days": [
     { "id": "smith", "basis": "C, he trades by day in the yard and eats at home", "legs": [
       { "from": 0.2, "to": "smith-stand", "wet": "smith-door" },
@@ -265,7 +265,43 @@
       { "by": 2.8, "to": "church" },
       { "from": 4.9, "to": "wold" },
       { "from": 10.6, "to": "table" },
-      { "from": 13.2, "to": "bed" } ] }
+      { "from": 13.2, "to": "bed" } ] },
+    { "id": "guard-older", "basis": "C, one stands at the door at every hour, and both are awake in the middle of the night", "legs": [
+      { "from": -3, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 3.3, "to": "table" },
+      { "from": 3.7, "to": "bed" },
+      { "from": 7.2, "to": "table" },
+      { "from": 7.6, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 12.4, "to": "table" },
+      { "from": 12.8, "to": "bed" },
+      { "from": 14.6, "to": "manor-round", "wet": "manor-porch" } ] },
+    { "id": "guard-younger", "basis": "C, as the older one. He fetches the water, because he has the younger legs", "legs": [
+      { "from": -2.5, "to": "bed" },
+      { "from": 2.4, "to": "table" },
+      { "from": 2.8, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 8.1, "to": "table" },
+      { "from": 8.5, "to": ["pond", "manor-wall", "manor-round"], "wet": "manor-porch" },
+      { "from": 10.2, "to": "manor-round", "wet": "manor-porch" },
+      { "from": 11.4, "to": "table" },
+      { "from": 11.9, "to": "manor-door", "wet": "manor-porch" } ] },
+    { "id": "holy-guard-older", "basis": "C, he stays at the door while the other is at Mass", "legs": [
+      { "from": -3, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 0.8, "to": "table" },
+      { "from": 1.1, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 6.9, "to": "table" },
+      { "from": 7.3, "to": "bed" },
+      { "from": 10.6, "to": "table" },
+      { "from": 10.9, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 14.9, "to": "manor-round", "wet": "manor-porch" } ] },
+    { "id": "holy-guard-younger", "basis": "E for Mass on Sundays and feasts. C that one goes for both, and for the hours", "legs": [
+      { "from": -2.5, "to": "bed" },
+      { "from": 0, "to": "table" },
+      { "from": 0.4, "to": "manor-door", "wet": "manor-porch" },
+      { "by": 2.8, "to": "church" },
+      { "from": 4.9, "to": "manor-door", "wet": "manor-porch" },
+      { "from": 11.4, "to": "table" },
+      { "from": 11.8, "to": "bed" },
+      { "from": 14.4, "to": "manor-door", "wet": "manor-porch" } ] }
   ],
   "rounds": [
     { "who": "nicholas", "work": "smith", "lodges": "west-6", "pace": 1.25 },
@@ -361,7 +397,9 @@
     { "who": "thomas-hobson", "with": "joan-hobson" },
     { "who": "thomas", "work": "priest", "rest": "holy-priest" },
     { "who": "maud", "work": "oven" },
-    { "who": "john-atte-kirk", "work": "faggots" }
+    { "who": "john-atte-kirk", "work": "faggots" },
+    { "who": "philip-spynk", "work": "guard-older", "rest": "holy-guard-older", "days": ["08-01", "09-29"], "away": "malton" },
+    { "who": "edmund-tuke", "work": "guard-younger", "rest": "holy-guard-younger", "days": ["08-01", "09-29"], "away": "malton" }
   ],
   "watch": {
     "basis": "E, four men watched in small places from Ascension Day to Michaelmas by the statute of Winchester. C for who and where",
