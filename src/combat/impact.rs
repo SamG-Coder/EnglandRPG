@@ -396,6 +396,21 @@ fn drive<'a>(intent: &'a Intent, arm: &'a mut super::arm::Arm) -> Option<Drive<'
     })
 }
 
+impl Fighter {
+    /// One step of a sword that can meet nothing but the ground.
+    pub(super) fn swings_alone(&mut self, intent: &Intent, floor: &Footing, dt: f32) {
+        let parts = cut::parts(0.);
+        let Some(span) = open(self, intent, dt, parts) else {
+            return;
+        };
+        for part in 0..parts {
+            let mut drive = drive(intent, &mut self.muscles);
+            (self.sword).part(&span, drive.as_mut(), [0.; 4], part, floor);
+        }
+        self.sword.close(span);
+    }
+}
+
 fn open(f: &mut Fighter, intent: &Intent, dt: f32, parts: usize) -> Option<Span> {
     let mut drive = drive(intent, &mut f.muscles);
     f.sword.open(drive.as_mut(), None, dt, parts)

@@ -292,7 +292,7 @@ impl Stage {
     /// Metres that lie before somebody on his way.
     fn left(&mut self, i: usize) -> Option<f32> {
         let course = if i == 1 {
-            self.bout.duel.led()
+            self.bout.duel.way_of(self.bout.duel.second())
         } else {
             self.village().others.whereabouts(i - 2).2
         };

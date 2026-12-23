@@ -116,6 +116,28 @@ impl Boxing {
         hips: Vec3::ZERO,
     };
 
+    /// Both forearms stand before his face, close to each other, and he looks
+    /// out above them. The elbows are down before his ribs. C
+    pub const BLOCK: Self = Self {
+        fists: [
+            fist([-0.054, -0.245, 0.195], [-0.30, -0.12, -1.], -0.55, 0.30),
+            fist([-0.050, -0.262, 0.180], [-0.30, -0.12, -1.], -0.55, 0.30),
+        ],
+        turn: [-0.05, -0.08],
+        lean: 0.13,
+        hips: Vec3::new(0., 0., -0.015),
+    };
+
+    /// Each fist has gone this share of the way to the block, and the trunk as
+    /// far as the one that lags behind.
+    pub fn blocks(self, shares: [f32; 2]) -> Self {
+        let trunk = shares[0].min(shares[1]);
+        Self {
+            fists: [0, 1].map(|i| self.fists[i].towards(Self::BLOCK.fists[i], shares[i])),
+            ..self.towards(Self::BLOCK, trunk)
+        }
+    }
+
     pub fn towards(self, to: Self, t: f32) -> Self {
         Self {
             fists: [0, 1].map(|i| self.fists[i].towards(to.fists[i], t)),

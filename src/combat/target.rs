@@ -2,7 +2,10 @@
 //! man and the mouse picks a part of him. Otherwise he aims along his own
 //! line of sight. This turns his cut and does nothing else. The blade still
 //! meets whatever comes in its way.
-use super::{Duel, Fighter, Moment, alert::LOSE};
+use super::{
+    Duel, Fighter, Moment,
+    alert::{AWAY, LOSE},
+};
 use crate::people::joint;
 use glam::{Quat, Vec2, Vec3};
 
@@ -166,7 +169,7 @@ impl Duel {
             self.target.locked = !self.target.locked;
         } else if let (Some(look), Some(man)) = (self.target.look, &self.fighters[0].last) {
             let [far, off] = self.bearing(man.root, look);
-            if far < LOSE && off < 1.2 && !self.fighters[1].response.down() {
+            if far < LOSE && off < 1.2 && !self.meant().0.response.down() {
                 self.target.locked = true;
                 self.alert.rise();
             }
@@ -175,8 +178,7 @@ impl Duel {
 
     /// The man he keeps his front to.
     pub(crate) fn foe(&self) -> Option<Vec3> {
-        let [man, other] = &self.fighters;
-        let at = self.rival.eye;
+        let (man, (other, at)) = (&self.fighters[0], self.meant());
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
         let up = !man.response.down() && !other.response.down();
         let fights = self.alert.on && !self.at_truce();
@@ -185,17 +187,28 @@ impl Duel {
 
     /// The way to the man he means and how far it is, if there is one.
     fn means(&self, eye: Vec3) -> Option<(Vec2, f32)> {
-        let [man, other] = &self.fighters;
+        let (man, (other, at)) = (&self.fighters[0], self.meant());
         let up = !man.response.down() && !other.response.down() && other.plea.is_none();
         let [far, off] = self.bearing(eye, self.target.look?);
-        let way = (self.rival.eye - eye).truncate().normalize_or(Vec2::Y);
+        let way = (at - eye).truncate().normalize_or(Vec2::Y);
         (self.alert.on && up && far < NEAR && off < MEANS).then_some((way, far))
     }
 
     /// Where he turns his front while the player looks `forward`.
     pub(crate) fn front(&self, eye: Vec3, forward: Vec3) -> Vec3 {
         let way = self.means(eye).map(|(way, _)| way.extend(0.));
-        way.or_else(|| self.goes_at()).unwrap_or(forward)
+        let way = way.or_else(|| self.goes_at());
+        way.or_else(|| self.waits_for(eye)).unwrap_or(forward)
+    }
+
+    /// The way to a man who lies near him and gets up again, if he looks about
+    /// that way.
+    fn waits_for(&self, eye: Vec3) -> Option<Vec3> {
+        let other = self.meant().0;
+        let near = self.alert.on && self.gets_up(other);
+        let way = (Zone::Breast.place(other)? - eye).with_z(0.);
+        let off = self.target.look?.with_z(0.).angle_between(way);
+        (near && way.length() < NEAR && off < AWAY).then_some(way)
     }
 
     /// He goes at the other man with his stroke when he stands a little too far
@@ -229,7 +242,9 @@ impl Duel {
             0.
         };
         let past = home + self.target.choose(Vec2::new(by.x - home, by.y));
-        self.alert.lean(past);
+        if !self.goes_over(self.alert.push + past) {
+            self.alert.lean(past);
+        }
         past
     }
 
@@ -245,7 +260,7 @@ impl Duel {
 
     /// Where he aims at the start of this step, for the player's own cut.
     pub(super) fn take_aim(&mut self, player: &crate::people::Frame, eye: Vec3, dt: f32) {
-        let [man, other] = &self.fighters;
+        let (man, (other, him)) = (&self.fighters[0], self.meant());
         let goal = if man.response.down() || !man.sword.held() || !self.alert.on {
             None
         } else if self.foe().is_some() {
@@ -254,7 +269,7 @@ impl Duel {
             self.target.look.map(|look| {
                 // As far away as the other man, if he stands there.
                 let flat = look.truncate();
-                let far = (self.rival.eye - eye).truncate();
+                let far = (him - eye).truncate();
                 let along = far.dot(flat) / flat.length_squared().max(1e-4);
                 let aside = far.distance(flat * along);
                 let there = !other.response.down() && aside < 0.75 && along > 0.4 && along < 3.4;
@@ -262,7 +277,6 @@ impl Duel {
                     return eye + look * (1.3 / flat.length().max(0.3));
                 }
                 let spot = eye + look * along.max(0.4);
-                let him = self.rival.eye;
                 let beside = (spot - him).truncate().clamp_length_max(WIDE);
                 let [low, high] = TALL.map(|z| him.z - crate::footing::EYE + z);
                 (him.truncate() + beside).extend(spot.z.clamp(low, high))

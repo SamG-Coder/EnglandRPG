@@ -1,0 +1,424 @@
+//! Several men at once against one of them, all with bare hands.
+use super::*;
+use crate::people::joint;
+
+/// How they are to begin: so many come from all sides.
+const TALL: [f32; 8] = [0.015, -0.035, 0.03, -0.01, 0.05, 0.0, -0.05, 0.02];
+
+/// The player in the middle, and what he does.
+struct Yard {
+    duel: Duel,
+    floor: Footing,
+    eye: Vec3,
+    gait: Locomotion,
+    look: Vec2,
+    /// Steps so far, and when each of the others began a blow.
+    steps: usize,
+    begun: Vec<(f32, usize)>,
+    strikes: Vec<bool>,
+}
+
+fn stand(duel: &Duel, man: usize, at: Vec2, look: Vec2) -> Stand {
+    let feet = at.extend(0.);
+    let walk = duel.walk(man);
+    let mut gait = Locomotion::new(feet, look.x.atan2(-look.y));
+    let frame = gait.step(&walk, feet, 0., |_| 0.).frame;
+    Stand {
+        walk,
+        gait,
+        eye: feet + Vec3::Z * EYE,
+        side: look,
+        course: None,
+        velocity: Vec2::ZERO,
+        frame,
+        down: false,
+    }
+}
+
+impl Yard {
+    /// So many are after him and stand so far away.
+    fn new(count: usize, far: f32) -> Self {
+        let (mut duel, floor) = shells(&TALL[..=count]);
+        let eye = Vec3::Z * EYE;
+        let place = |i: usize| {
+            let turn = std::f32::consts::TAU * i as f32 / count as f32;
+            far * Vec2::from_angle(turn).rotate(Vec2::NEG_Y)
+        };
+        duel.agree(Some(Truce {
+            eye: place(0).extend(EYE),
+            look: Vec2::Y,
+            armed: [false; 2],
+            free: true,
+        }));
+        duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
+        duel.lock(true);
+        let all: Vec<usize> = (1..=count).collect();
+        duel.calls(all.clone(), all.clone());
+        for man in duel.missing() {
+            let at = place(man - 1);
+            let stand = stand(&duel, man, at, -at.normalize());
+            duel.joins(man, stand);
+        }
+        for man in all {
+            duel.rouses(man);
+        }
+        Self {
+            duel,
+            floor,
+            eye,
+            gait: Locomotion::new(Vec3::ZERO, 0.),
+            look: Vec2::NEG_Y,
+            steps: 0,
+            begun: vec![],
+            strikes: vec![false; count + 1],
+        }
+    }
+
+    /// One step in which he goes this way.
+    fn step(&mut self, goes: Vec2) {
+        let dt = if self.steps == 0 { 0. } else { STEP };
+        self.steps += 1;
+        let look = self.look.extend(0.);
+        self.duel.look(look);
+        if self.duel.on_guard() {
+            self.gait.lead(self.duel.bare());
+            let front = self.duel.front(self.eye, look);
+            self.gait.face(front.truncate());
+        } else {
+            self.gait.regard(None);
+        }
+        let next = self.eye + (goes * dt).extend(0.);
+        self.eye = self.duel.constrain(&self.floor, self.eye, next, dt);
+        let feet = self.eye - Vec3::Z * EYE;
+        let walk = self.duel.walk(0);
+        let frame = self.gait.step(&walk, feet, dt, |_| 0.).frame;
+        self.duel.step(&self.floor, frame, self.eye, dt);
+        for man in 1..self.strikes.len() {
+            let strikes = self.duel.man(man).unwrap().fists.strikes();
+            if strikes && !self.strikes[man] {
+                self.begun.push((self.time(), man));
+            }
+            self.strikes[man] = strikes;
+        }
+    }
+
+    fn time(&self) -> f32 {
+        self.steps as f32 * STEP
+    }
+
+    fn at(&self, man: usize) -> Vec2 {
+        self.duel.stands(man).unwrap().0.truncate() - self.eye.truncate()
+    }
+
+    fn up(&self) -> impl Iterator<Item = usize> {
+        (1..self.strikes.len()).filter(|man| !self.duel.lies(*man) && !self.duel.gives_up(*man))
+    }
+
+    /// He turns to the nearest who still stands.
+    fn turns(&mut self) {
+        let near = |a: &usize, b: &usize| self.at(*a).length().total_cmp(&self.at(*b).length());
+        if let Some(man) = self.up().min_by(near) {
+            self.look = self.at(man).normalize();
+        }
+    }
+
+    fn hits(&self, by: usize) -> usize {
+        let his = |it: &&serde_json::Value| it["kind"] == "fist" && it["by"] == by;
+        self.duel.history.iter().filter(his).count()
+    }
+}
+
+/// So many blows at the most begin within half a second.
+fn most_at_once(begun: &[(f32, usize)]) -> usize {
+    let within = |t: f32| begun.iter().filter(|it| (t..t + 0.499).contains(&it.0)).count();
+    begun.iter().map(|it| within(it.0)).max().unwrap_or(0)
+}
+
+#[test]
+fn a_ring_of_them_leaves_room_and_strikes_in_turn() {
+    for count in [2, 3, 5, 7] {
+        let mut it = Yard::new(count, 3.4);
+        let (mut apart, mut near, mut wide) = (f32::MAX, f32::MAX, 0f32);
+        for i in 0..(6. / STEP) as usize {
+            it.step(Vec2::ZERO);
+            let all: Vec<Vec2> = it.up().map(|man| it.at(man)).collect();
+            for (k, a) in all.iter().enumerate() {
+                for b in &all[k + 1..] {
+                    apart = apart.min(a.distance(*b));
+                }
+                near = near.min(a.length());
+                if i as f32 * STEP > 2. && !it.duel.down() {
+                    wide = wide.max(a.length());
+                }
+            }
+        }
+        let most = most_at_once(&it.begun);
+        let who: std::collections::BTreeSet<_> = it.begun.iter().map(|it| it.1).collect();
+        let hits: usize = (1..=count).map(|man| it.hits(man)).sum();
+        println!(
+            "{count}: {apart:.2} m apart, {near:.2} to {wide:.2} m from him, {} blows by {} of \
+             them, {hits} hit, {most} at once, he lies {}",
+            it.begun.len(),
+            who.len(),
+            it.duel.down()
+        );
+        assert!(apart > 0.5 && near > 0.5, "somebody stands in somebody");
+        assert!(wide < 2.2, "somebody stays away");
+        assert!(most <= 2, "{most} at once");
+        assert!(who.len() >= count.min(3) && hits > 3);
+    }
+}
+
+/// He strikes at whoever is nearest, as fast as this, until they or he have
+/// had enough. Who won, after what time, and how many blows each side landed.
+fn fights(count: usize, every: usize) -> (bool, f32, [usize; 2]) {
+    let mut it = Yard::new(count, 2.6);
+    let mut own = 0;
+    while it.time() < 60. {
+        if it.duel.down() || it.up().next().is_none() {
+            break;
+        }
+        it.turns();
+        if it.steps % every == 0 && it.steps > 40 {
+            it.duel.press(true);
+            it.duel.press(false);
+        }
+        let way = it.look;
+        let far = it.up().map(|man| it.at(man).length()).fold(f32::MAX, f32::min);
+        it.step(if far > 1.25 { 1.4 * way } else { Vec2::ZERO });
+        own = own.max(it.hits(0));
+    }
+    let theirs = (1..=count).map(|man| it.hits(man)).sum();
+    let won = !it.duel.down() && it.up().next().is_none();
+    println!(
+        "against {count}, a blow every {:.2} s: won {won} after {:.1} s, {own} against {theirs}",
+        every as f32 * STEP,
+        it.time()
+    );
+    (won, it.time(), [own, theirs])
+}
+
+#[test]
+fn he_wins_against_one_and_hardly_against_five() {
+    let paces = [45, 54, 66, 80];
+    let won = [1, 2, 3, 5].map(|count| paces.iter().filter(|it| fights(count, **it).0).count());
+    println!("won {won:?} out of {}", paces.len());
+    assert!(won[0] == paces.len() && won[3] <= 1);
+}
+
+#[test]
+fn whoever_he_faces_is_struck_and_the_others_run_after_him() {
+    let mut it = Yard::new(3, 1.6);
+    for _ in 0..60 {
+        it.step(Vec2::ZERO);
+    }
+    // Not the one in the place.
+    let man = it.duel.led().last().unwrap();
+    it.look = it.at(man).normalize();
+    for i in 0..240 {
+        it.look = it.at(man).normalize();
+        if i % 60 == 20 {
+            it.duel.press(true);
+            it.duel.press(false);
+        }
+        it.step(Vec2::ZERO);
+    }
+    let taken = it.duel.man(man).unwrap().fists.taken;
+    println!("{man} took {taken}");
+    assert!(taken >= 2);
+    let news = it.duel.news();
+    assert!(news.contains(&([0, man], Did::Struck)));
+}
+
+/// Metres from him, as the village would give them.
+fn rooms(it: &mut Yard, next: usize) {
+    let all: Vec<Whereabouts> = (0..it.strikes.len())
+        .map(|man| Whereabouts {
+            far: if man == 0 { 0. } else { it.at(man).length() },
+            hidden: false,
+        })
+        .collect();
+    it.duel.house(Some(next), &all);
+}
+
+#[test]
+fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
+    let makes = Make::all();
+    let mut it = Yard::new(3, 2.4);
+    it.duel.gird(Some(&makes[0]), false);
+    let constable = 3;
+    it.duel.arm(constable, Some(&makes[1]));
+    while it.time() < 2.5 {
+        it.look = it.at(constable).normalize();
+        it.step(Vec2::ZERO);
+    }
+    assert_eq!(it.duel.second(), constable);
+    assert!(it.duel.sword(constable).1, "he has not drawn it");
+    // Now the player draws his own and turns to somebody else.
+    it.duel.gird(Some(&makes[0]), true);
+    let man = 1;
+    while it.time() < 4.5 {
+        it.look = it.at(man).normalize();
+        it.step(Vec2::ZERO);
+    }
+    assert!(it.duel.armed());
+    rooms(&mut it, man);
+    assert_eq!(it.duel.second(), constable);
+    let mut took = false;
+    for i in 0..240 {
+        it.look = it.at(man).normalize();
+        if i % 80 == 10 {
+            it.duel.press(true);
+            assert_eq!(it.duel.second(), man, "whoever he strikes at takes the place");
+        }
+        if i % 80 == 40 {
+            it.duel.press(false);
+        }
+        took |= it.duel.man(man).unwrap().response.wounds > 0;
+        it.step(Vec2::ZERO);
+    }
+    assert!(took, "the cut went past him");
+    for _ in 0..240 {
+        it.step(Vec2::ZERO);
+    }
+    assert!(it.duel.down() || it.duel.second() == constable);
+}
+
+#[test]
+fn they_run_after_him_and_leave_him_alone_when_he_is_down_or_gives_up() {
+    // He goes away at a walk, and nobody stays behind.
+    let mut it = Yard::new(3, 1.6);
+    for _ in 0..90 {
+        it.step(Vec2::ZERO);
+    }
+    let way = Vec2::new(0.6, 0.8);
+    while it.time() < 3.6 {
+        it.look = way;
+        it.step(1.5 * way);
+    }
+    let far = it.up().map(|man| it.at(man).length()).fold(0., f32::max);
+    println!("{far:.2} m behind him, he lies {}", it.duel.down());
+    assert!(far < 2.6);
+    // At a run he gets away from them.
+    let mut it = Yard::new(3, 1.6);
+    for _ in 0..90 {
+        it.step(Vec2::ZERO);
+    }
+    while it.time() < 2.4 {
+        it.look = way;
+        let share = ((it.time() - 0.7) / 0.7).clamp(0., 1.);
+        it.step(5. * share * way);
+    }
+    let near = it.up().map(|man| it.at(man).length()).fold(f32::MAX, f32::min);
+    println!("{near:.2} m ahead of them, he lies {}", it.duel.down());
+    assert!(near > 1.6 && !it.duel.down());
+    // He gives up, or lies there.
+    for gives_up in [true, false] {
+        let mut it = Yard::new(3, 1.6);
+        it.duel.hunt(true);
+        for _ in 0..90 {
+            it.step(Vec2::ZERO);
+        }
+        if gives_up {
+            it.duel.give_up();
+        } else {
+            it.duel.fighters[0].response.fells(Vec3::Y, 9.);
+        }
+        for _ in 0..60 {
+            it.step(Vec2::ZERO);
+        }
+        let (begun, hits) = (it.begun.len(), it.hits(1) + it.hits(2) + it.hits(3));
+        for _ in 0..240 {
+            it.step(Vec2::ZERO);
+        }
+        let after = it.hits(1) + it.hits(2) + it.hits(3);
+        println!("{gives_up}: {begun} blows, {hits} before, {after} after");
+        assert_eq!((it.begun.len(), after), (begun, hits));
+        let far = it.up().map(|man| it.at(man).length()).fold(0., f32::max);
+        assert!(far < 2.6, "{far}");
+    }
+}
+
+#[test]
+fn his_forearms_stop_what_is_meant_for_his_face() {
+    let pain = |covers: bool| {
+        let mut it = Yard::new(1, 1.1);
+        for i in 0..960 {
+            if i == 30 {
+                it.duel.cover(covers);
+            }
+            it.turns();
+            it.step(Vec2::ZERO);
+        }
+        let events = it.duel.history.iter().filter(|it| it["kind"] == "fist");
+        let joints: Vec<_> = events.map(|it| it["joint"].as_u64().unwrap()).collect();
+        let heads = [joint::NECK, joint::HEAD];
+        let heads = joints.iter().filter(|it| heads.contains(&(**it as usize)));
+        let heads = heads.count();
+        let man = &it.duel.fighters[0];
+        println!(
+            "{covers}: joints {joints:?}, {heads} to the head, shock {:.2}, down {}",
+            man.response.shock,
+            man.response.down()
+        );
+        (joints.len(), heads, man.response.shock, man.response.down())
+    };
+    let [open, covered] = [false, true].map(pain);
+    assert!(open.0 > 2 && covered.0 > 2);
+    assert!(covered.1 * 3 <= covered.0, "they come through");
+    assert!(!covered.3);
+}
+
+#[test]
+fn he_stays_on_guard_while_the_man_before_him_gets_up() {
+    let mut it = Yard::new(1, 1.1);
+    for _ in 0..60 {
+        it.step(Vec2::ZERO);
+    }
+    it.duel.press(true);
+    it.duel.press(false);
+    for _ in 0..30 {
+        it.step(Vec2::ZERO);
+    }
+    assert!(it.duel.on_guard());
+    it.duel.fighters[1].response.fells(Vec3::NEG_Y, 0.8);
+    let (mut lay, mut least) = (0, 1f32);
+    for _ in 0..1200 {
+        it.step(Vec2::ZERO);
+        if it.duel.other_down() {
+            lay += 1;
+            assert!(it.duel.on_guard(), "his hands go down");
+        }
+        least = least.min(it.duel.fighters[0].fists.up());
+        if lay > 0 && !it.duel.other_down() {
+            break;
+        }
+    }
+    println!("he lay for {:.1} s, fists up {least:.2}", lay as f32 * STEP);
+    assert!(lay > 60 && !it.duel.other_down() && least > 0.99);
+    // Before a dead man they sink.
+    it.duel.fighters[1].response.fells(Vec3::NEG_Y, 0.8);
+    it.duel.fighters[1].response.state = State::Catastrophic;
+    for _ in 0..360 {
+        it.step(Vec2::ZERO);
+    }
+    assert!(!it.duel.on_guard());
+}
+
+#[test]
+fn with_a_push_of_the_mouse_he_goes_over_to_the_next_one() {
+    let mut it = Yard::new(3, 1.5);
+    for _ in 0..90 {
+        it.look = it.at(1).normalize();
+        it.step(Vec2::ZERO);
+    }
+    let before = it.duel.foe().expect("he is locked on to somebody");
+    for _ in 0..16 {
+        it.duel.pick(Vec2::new(0.12, 0.));
+        it.step(Vec2::ZERO);
+    }
+    let after = it.duel.foe().expect("he has let go");
+    let [a, b] = [before, after].map(|at| (at - it.eye).truncate());
+    println!("{:.2} rad to the right", -a.angle_to(b));
+    assert!(it.duel.on_guard() && -a.angle_to(b) > 0.3);
+}

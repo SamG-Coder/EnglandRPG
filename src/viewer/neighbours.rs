@@ -263,7 +263,7 @@ impl Neighbours {
         Ok(())
     }
 
-    /// Nobody meets him any more.
+    /// Nobody meets him any more, or somebody else leads him.
     pub fn bury(&mut self, who: usize, floor: &mut Footing) {
         let it = &mut self.all[who];
         it.buried = true;
@@ -301,7 +301,7 @@ impl Neighbours {
         (it.side, it.velocity) = (stand.side, stand.velocity);
         it.along = (stand.frame.facing).map_or(it.side, |q| (q * Vec3::NEG_Y).truncate());
         it.course = stand.course.map(|course| (course, stand.side));
-        it.down = stand.down;
+        (it.down, it.buried) = (stand.down, false);
         it.frame = it.down.then_some(stand.frame);
         (it.drawn, it.stale, it.restless) = (it.place, false, REST);
         [it.aside, it.alone] = [0.; 2];

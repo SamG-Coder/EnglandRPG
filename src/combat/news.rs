@@ -38,6 +38,10 @@ impl Duel {
     /// Nobody dies on his feet, because nothing would let him fall.
     pub(super) fn bleed(&mut self, dt: f32) {
         for i in 0..self.bench.len() {
+            // Whoever stands round him goes on by himself.
+            if self.ring.men.iter().any(|it| it.who == i) {
+                continue;
+            }
             let Some(man) = &mut self.bench[i] else {
                 continue;
             };

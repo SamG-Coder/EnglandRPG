@@ -192,6 +192,7 @@ impl System for Law {
         }
         self.since += now.dt;
         self.blade(now);
+        self.strikes(now);
         Self::blows(now);
         self.stays(now);
         self.closes_in(now);
@@ -328,6 +329,26 @@ impl Law {
         let him = now.view.eye.truncate();
         for it in now.parish.who_hears(now.floor, him, RUSTLE) {
             now.parish.call(&it.who, him, ROUND);
+        }
+    }
+
+    /// Whatever somebody asks him for, with a blow he refuses it. Whoever
+    /// wanted to take him along has to get the better of him first.
+    fn strikes(&mut self, now: &mut Now) {
+        if done(&now.parish.fight.news).is_empty() || self.led.is_some() {
+            return;
+        }
+        match now.parish.asked.as_ref().map(|it| &it.wants) {
+            None | Some(Wants::Yield) => {}
+            Some(Wants::Come) => {
+                let Some(asked) = now.parish.asked.take() else {
+                    return;
+                };
+                now.parish.deeds[asked.deed].refused.insert(asked.who);
+                self.lines.clear();
+                (self.speaks, self.again) = (0., BREATH);
+            }
+            Some(_) => self.answer(false, now),
         }
     }
 

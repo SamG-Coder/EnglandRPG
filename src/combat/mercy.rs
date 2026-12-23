@@ -8,6 +8,7 @@ use super::{
     Did, Duel, Fighter, Truce,
     alert::LOSE,
     gird::Gird,
+    opponent::Opponent,
     stroke::{CARRY, ease},
 };
 use crate::people::{Frame, Guard};
@@ -164,7 +165,7 @@ impl Duel {
         let before = self.held;
         self.held = if down { before + dt } else { 0. };
         let now = before < HOLDS && self.held >= HOLDS;
-        let drawn = self.fighters[0].sword.held() || self.rival.ready || self.rival.hunts;
+        let drawn = self.fighters[0].sword.held() || self.rival.ready || self.ring.hunted;
         if now && drawn && self.laid_aside().is_none() {
             self.submit(0);
         }
@@ -177,7 +178,7 @@ impl Duel {
 
     /// Others are after him because he has killed somebody, or no longer.
     pub(crate) fn hunt(&mut self, on: bool) {
-        self.rival.hunts = on;
+        self.ring.hunted = on;
     }
 
     /// He has thought better of it and wants his sword.
@@ -204,7 +205,7 @@ impl Duel {
         let near = ends.is_some_and(|(a, b)| a.root.distance(b.root) < LOSE);
         let able = man.plea.is_none() && man.hold.is_none() && !man.response.down();
         // Whoever is hunted has others round him than the one in the place.
-        let seen = near && !other.response.down() || place == 0 && self.rival.hunts;
+        let seen = near && !other.response.down() || place == 0 && self.ring.hunted;
         if !self.merciful() || !able || !seen {
             return;
         }
@@ -232,7 +233,9 @@ impl Duel {
         if !self.merciful() || dt <= 0. {
             return;
         }
-        if (self.rival).loses_heart(&self.fighters, self.alert.on, eye, dt) {
+        let menace = self.alert.on && self.is_meant(self.who[1]);
+        let [player, rival] = &self.fighters;
+        if (self.rival).loses_heart(player, rival, menace, eye, dt) {
             self.submit(1);
         }
         let ready = self.rival.ready;
@@ -241,9 +244,18 @@ impl Duel {
         // Nobody reaches for his sword who may mean the other thing.
         let thinks = ready && self.held > 0. && self.held < HOLDS;
         player.dally(thinks || player.fists.up() > 0.);
-        rival.dally(rival.fists.up() > 0.);
-        rival.reach(ready && (self.rival.draws || !player.bare || !rival.sheathed()));
+        rival.goes_on(&self.rival, player, dt);
         player.plead(rival.sheathed() || far, dt);
-        rival.plead(!ready, dt);
+    }
+}
+
+impl Fighter {
+    /// Whether he wants his sword in his hand, and how he goes on once he has
+    /// given up. Whoever runs after the player keeps it drawn.
+    pub(super) fn goes_on(&mut self, mind: &Opponent, player: &Self, dt: f32) {
+        self.dally(self.fists.up() > 0.);
+        let fights = mind.ready || mind.hunts && mind.hostile();
+        self.reach(fights && (mind.draws || !player.bare || !self.sheathed()));
+        self.plead(!mind.ready, dt);
     }
 }

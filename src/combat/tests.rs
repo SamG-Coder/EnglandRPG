@@ -11,6 +11,7 @@ mod mercy;
 mod peace;
 mod places;
 mod record;
+mod ring;
 mod rise;
 mod strokes;
 use super::*;
@@ -40,6 +41,7 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         flesh: flesh::lab::closed(bench.len()),
         bench,
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
+        ring: Default::default(),
         alert: Default::default(),
         lesson: Default::default(),
         target: Default::default(),
