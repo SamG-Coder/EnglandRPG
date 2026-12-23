@@ -157,7 +157,13 @@ impl Locomotion {
 
     /// He has got up from the ground and stands here with bent knees, turned
     /// that way. From this stance he goes on.
-    pub(crate) fn rises(&mut self, rig: &Walk, feet: Vec3, yaw: f32, ground: impl Fn(Vec2) -> f32) {
+    pub(crate) fn rises(
+        &mut self,
+        rig: &Walk,
+        feet: Vec3,
+        yaw: f32,
+        ground: impl Fn(Vec2) -> f32,
+    ) {
         self.reset(feet, yaw);
         self.face(Vec2::from_angle(yaw).rotate(Vec2::NEG_Y));
         self.step(rig, feet, 0., ground);
@@ -231,13 +237,7 @@ impl Locomotion {
     pub(crate) fn tells(&self) -> String {
         let body = &self.body;
         let feet = body.feet.as_ref().unwrap();
-        format!(
-            "yaw {:.2} phase {:.2} {} {}",
-            body.yaw,
-            body.gait.phase,
-            feet[0].tells(),
-            feet[1].tells()
-        )
+        format!("yaw {:.2} phase {:.2} {} {}", body.yaw, body.gait.phase, feet[0].tells(), feet[1].tells())
     }
 
     /// Which foot goes first in that stance: the left one behind his fists,

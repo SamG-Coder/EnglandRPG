@@ -69,10 +69,7 @@ fn lie(duel: &mut Duel, floor: &Footing, who: usize, seconds: f32) -> Watched {
             seen.up = Some(i as f32 * STEP);
         }
         seen.held = man.sword.held();
-        if seen
-            .up
-            .is_some_and(|up| up > 0. && i as f32 * STEP > up + 0.5)
-        {
+        if seen.up.is_some_and(|up| up > 0. && i as f32 * STEP > up + 0.5) {
             break;
         }
     }
@@ -179,21 +176,12 @@ fn trace_the_reach() {
                 lie(&mut duel, &floor, 0, 1.01 * STEP);
                 let man = &duel.fighters[0];
                 let left = man.fall.as_ref().and_then(|fall| fall.rises());
-                if at
-                    .next_if(|t| left.is_some_and(|left| left < **t))
-                    .is_some()
-                {
+                if at.next_if(|t| left.is_some_and(|left| left < **t)).is_some() {
                     let frame = man.last.as_ref().unwrap();
-                    let shoulder = frame
-                        .joint(joint::limb(0) + 1)
-                        .point(Vec3::new(-0.18, 0., 1.38));
+                    let shoulder = frame.joint(joint::limb(0) + 1).point(Vec3::new(-0.18, 0., 1.38));
                     let hand = man.palm_of(frame);
                     let grip = man.sword.placement().offset;
-                    let grip = if grip.z < -5. {
-                        man.shown().offset
-                    } else {
-                        grip
-                    };
+                    let grip = if grip.z < -5. { man.shown().offset } else { grip };
                     row += &format!(" {:.2}/{:.2}", shoulder.distance(grip), hand.distance(grip));
                 }
             }

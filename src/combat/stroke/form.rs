@@ -178,11 +178,7 @@ fn row(dir: Vec2) -> (usize, f32) {
 /// Two arms that lie on either side of him, or fold different ways, have
 /// nothing useful between them.
 fn apart(a: &Row, b: &Row) -> bool {
-    let far = |from: usize| {
-        (0..7)
-            .map(move |k| (b[from + k] - a[from + k]).powi(2))
-            .sum::<f32>()
-    };
+    let far = |from: usize| (0..7).map(move |k| (b[from + k] - a[from + k]).powi(2)).sum::<f32>();
     far(0).max(far(7)) > 1.3 * 1.3
 }
 
@@ -292,8 +288,7 @@ pub(super) fn about(a: Angles, by: Vec2, chest: f32) -> Angles {
     }
     let chest = Quat::from_rotation_z(chest);
     let turn = Quat::from_rotation_z(by.x) * Quat::from_rotation_x(-by.y);
-    let own =
-        Quat::from_rotation_x(-a[0]) * Quat::from_rotation_y(a[1]) * Quat::from_rotation_z(a[2]);
+    let own = Quat::from_rotation_x(-a[0]) * Quat::from_rotation_y(a[1]) * Quat::from_rotation_z(a[2]);
     let m = Mat3::from_quat(chest.conjugate() * turn * chest * own);
     let mut to = a;
     to[0] = m.z_axis.y.atan2(m.z_axis.z);
@@ -318,17 +313,10 @@ mod tests {
             [1.8, 0.9, 1.1, 1., 0., 0., 0.],
             [-0.2, 0.2, 0.1, 1., 0., 0., 0.],
         ] {
-            for by in [
-                Vec2::new(0.3, 0.),
-                Vec2::new(-0.2, 0.3),
-                Vec2::new(0., -0.6),
-            ] {
+            for by in [Vec2::new(0.3, 0.), Vec2::new(-0.2, 0.3), Vec2::new(0., -0.6)] {
                 let to = about(a, by, 0.);
                 let turn = Quat::from_rotation_z(by.x) * Quat::from_rotation_x(-by.y);
-                assert!(
-                    (turn * upper(a)).angle_between(upper(to)) < 1e-3,
-                    "{a:?} {by}"
-                );
+                assert!((turn * upper(a)).angle_between(upper(to)) < 1e-3, "{a:?} {by}");
             }
         }
     }

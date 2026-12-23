@@ -7,7 +7,9 @@ mod form;
 
 use super::Make;
 use crate::people::Guard;
-use form::{Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound};
+use form::{
+    Form, Glide, Line, Motion, about, form, meets, mix, room, settle, toward, way, wound,
+};
 use glam::{Vec2, Vec3};
 
 pub(super) type Angles = [f32; 7];
@@ -574,16 +576,7 @@ impl Stroke {
 
     #[allow(dead_code)] // DEBUG
     pub fn tells(&self) -> String {
-        format!(
-            "{:?} load {:.2} wind {:.2} phase {:.2?} home {:?} glide {:.2?}",
-            self.does,
-            self.load,
-            self.wind,
-            self.action.as_ref().map(|c| (c.goes, c.phase())),
-            self.recovery.as_ref().map(|h| h.own),
-            self.glide
-                .map(|g| g.left().iter().fold(0f32, |a, v| a.max(v.abs())))
-        )
+        format!("{:?} load {:.2} wind {:.2} phase {:.2?} home {:?} glide {:.2?}", self.does, self.load, self.wind, self.action.as_ref().map(|c| (c.goes, c.phase())), self.recovery.as_ref().map(|h| h.own), self.glide.map(|g| g.left().iter().fold(0f32, |a, v| a.max(v.abs()))))
     }
     #[allow(dead_code)] // DEBUG
     pub fn goal4(&self) -> (f32, f32) {
@@ -726,10 +719,7 @@ impl Stroke {
             return sample;
         }
         let line = self.present(make);
-        let form = self
-            .action
-            .as_ref()
-            .map_or_else(|| form(line), |cut| cut.form);
+        let form = self.action.as_ref().map_or_else(|| form(line), |cut| cut.form);
         self.set_off(dt, &form, arm);
         let share = self.waits_for(arm);
         let mut phase = 0.;

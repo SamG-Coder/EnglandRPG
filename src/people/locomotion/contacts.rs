@@ -120,16 +120,8 @@ fn lane(side: f32, bearing: f32, room: f32) -> f32 {
 impl Foot {
     #[allow(dead_code)] // DEBUG
     pub(super) fn tells(&self) -> String {
-        let up = self.swing.map_or("ground".into(), |s| {
-            format!("air {:.2} of {:.2}", s.progress, s.beats)
-        });
-        format!(
-            "{} {up} at {:.2} yaw {:.2} age {:.2};",
-            ["right", "left"][self.i],
-            self.pad.centre.truncate(),
-            self.pad.yaw,
-            self.age
-        )
+        let up = self.swing.map_or("ground".into(), |s| format!("air {:.2} of {:.2}", s.progress, s.beats));
+        format!("{} {up} at {:.2} yaw {:.2} age {:.2};", ["right", "left"][self.i], self.pad.centre.truncate(), self.pad.yaw, self.age)
     }
     pub(super) fn planted(
         i: usize,

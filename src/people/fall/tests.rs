@@ -922,10 +922,7 @@ fn he_comes_to_and_gets_up_from_where_he_lies() {
                 })
             })
             .collect();
-        threads
-            .into_iter()
-            .flat_map(|t| t.join().unwrap())
-            .collect()
+        threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
     });
     let most = |f: &dyn Fn(&(String, f32, f32, Watch)) -> f32| {
         let row = rows.iter().max_by(|a, b| f(a).total_cmp(&f(b))).unwrap();
@@ -937,17 +934,9 @@ fn he_comes_to_and_gets_up_from_where_he_lies() {
         most(&|r| r.3.past.0),
         most(&|r| r.3.still),
     );
-    println!(
-        "lies {lay:.2?} s, jumps {jump:.4?} m, deep {deep:.4?} m, past {past:.4?}, {long:.2?} s"
-    );
-    let up = rows
-        .iter()
-        .filter(|r| r.3.fall.standing().is_some())
-        .count();
+    println!("lies {lay:.2?} s, jumps {jump:.4?} m, deep {deep:.4?} m, past {past:.4?}, {long:.2?} s");
+    let up = rows.iter().filter(|r| r.3.fall.standing().is_some()).count();
     assert_eq!(up, rows.len(), "some stay on the ground");
     assert!(lay.0 < 5. && jump.0 < 0.004, "{lay:?} {jump:?}");
-    assert!(
-        deep.0 < 0.012 && past.0 < 0.02 && long.0 < 6.,
-        "{deep:?} {past:?} {long:?}"
-    );
+    assert!(deep.0 < 0.012 && past.0 < 0.02 && long.0 < 6., "{deep:?} {past:?} {long:?}");
 }
