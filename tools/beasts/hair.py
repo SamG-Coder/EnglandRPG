@@ -51,7 +51,9 @@ def fall(body, root, way, length, steps, weight, room):
     step = length / steps
     for i in range(steps):
         d = coat.unit(d - UP * weight[:, None] * (step / 0.02)[:, None])
-        q = body.clear(p + d * step[:, None], room * min(1.0, 0.25 + 0.4 * i))
+        # A short lock would stand up if it had to clear the skin at once.
+        off = np.minimum(room * min(1.0, 0.25 + 0.4 * i), 0.3 * step * (i + 1))
+        q = body.clear(p + d * step[:, None], off)
         d = coat.unit(q - p)
         p = p + d * step[:, None]
         line.append(p)
@@ -118,6 +120,8 @@ def mane(body, r, count):
     # The last hand before the withers is short and thin.
     length = (0.235 + 0.075 * np.sin(np.pi * np.clip(share + 0.1, 0, 1))) * r.uniform(0.78, 1.18, n) * (1 - 0.55 * coat.ramp(0.86, 1.0, share))
     way = np.stack([side * r.uniform(0.45, 1.0, n), r.normal(0.10, 0.22, n), r.uniform(0.15, 0.62, n)], 1)
+    # The withers are level, and a lock that rises there falls to no side.
+    way[:, 1:] *= 1 - 0.8 * coat.ramp(0.76, 0.92, share)[:, None]
     line = fall(body, lock, way, length, 22, r.uniform(0.42, 0.75, n), r.uniform(0.002, 0.015, n))
     root = roots(count)
     own = nearest(root, lock, r, 0.006)
