@@ -42,6 +42,33 @@ from scipy.spatial import Delaunay, cKDTree
 # Undo the three densities: melanin, blood and a neutral shade.
 UNMIX = np.linalg.inv(np.column_stack((MELANIN, BLOOD, np.ones(3)))).astype("f4")
 GREEN = np.array([MELANIN[1], BLOOD[1], 1.0], "f4")
+# Folds that years press into a face, as columns beside the middle and rows
+# of the head chart, with their depth and width in millimetres. The first runs
+# from the nose past the mouth, then come one below its corner, one between
+# the brows, one over the cheek, the fan beside the eye and one below it.
+FOLDS = (
+    (((68, 380), (88, 354), (110, 320), (123, 288), (125, 262)), 0.95, 2.4),
+    (((90, 298), (99, 279), (102, 252)), 0.45, 1.6),
+    (((15, 546), (20, 570), (17, 600)), 0.36, 0.75),
+    (((172, 392), (181, 348), (176, 306)), 0.22, 1.4),
+    (((210, 504), (238, 524), (272, 556)), 0.24, 0.6),
+    (((212, 499), (244, 508), (286, 526)), 0.32, 0.6),
+    (((212, 494), (246, 490), (290, 488)), 0.34, 0.6),
+    (((210, 488), (240, 472), (280, 450)), 0.28, 0.6),
+    (((205, 482), (228, 458), (256, 424)), 0.20, 0.6),
+    (((84, 446), (137, 424), (196, 440)), 0.20, 0.8),
+)
+# Lines right across the brow and the neck.
+FURROWS = (
+    (((-118, 588), (-60, 597), (0, 590), (66, 596), (112, 586)), 0.30, 0.75),
+    (((-136, 610), (-64, 621), (4, 614), (70, 622), (140, 608)), 0.42, 0.8),
+    (((-140, 637), (-70, 646), (0, 640), (62, 648), (134, 634)), 0.40, 0.8),
+    (((-120, 668), (-50, 674), (10, 670), (74, 676), (126, 664)), 0.30, 0.8),
+    (((-230, 168), (-110, 150), (0, 144), (120, 152), (240, 172)), 0.34, 1.2),
+    (((-220, 104), (-100, 90), (0, 86), (104, 92), (214, 108)), 0.28, 1.2),
+)
+# Millimetres of one column and one row on the face.
+TEXEL = np.array((0.52, 0.345))
 # Veins on the back of a hand as columns and rows of its chart. They rise
 # between the knuckles, meet in an arch and leave at the wrist. The chart of
 # the other hand is the mirror image.
@@ -139,6 +166,40 @@ def head_relief(row, col, seed):
     return h
 
 
+def aged_relief(row, col, seed, years):
+    """What years and weather add to a head, in millimetres of depth. The two
+    halves of a face never fold alike, and no line is as deep all along."""
+    h = 2.4 * years * head_relief(row, col, seed)
+    rng = np.random.default_rng(seed + 401)
+    lines = [(side, *fold) for fold in FOLDS for side in (-1, 1)]
+    lines += [(1, *furrow) for furrow in FURROWS]
+    for side, points, deep, wide in lines:
+        way = np.array(points, float) + rng.normal(0, (2.5, 3.0), (len(points), 2))
+        t = np.linspace(0, 1, 1200)
+        way = CubicSpline(np.linspace(0, 1, len(points)), way * (side, 1) + (512, 0))(t)
+        run = np.column_stack((way * TEXEL, 0 * t)).astype("f4")
+        step = np.linalg.norm(np.gradient(run, axis=0), axis=1)
+        salt = int(rng.integers(1 << 20))
+        way += 0.7 * np.column_stack([noise(run, 14, salt + k) for k in (0, 1)]) / TEXEL
+        full = smooth(0, 0.35, t) * smooth(0, 0.45, 1 - t) * rng.uniform(0.6, 1.15)
+        full *= np.clip(0.85 + 0.40 * noise(run, 19, salt + 2), 0.2, 1.3)
+        # Soft dents all along the way join into a furrow without an edge,
+        # however it bends.
+        lo = np.maximum(np.floor(way.min(0) - 9 * wide / TEXEL), 0).astype(int)
+        hi = np.ceil(way.max(0) + 9 * wide / TEXEL).astype(int)
+        box = np.s_[lo[1] : hi[1], lo[0] : hi[0]]
+        laid = np.zeros(h[box].shape)
+        cell, part = np.divmod(way - lo, 1)
+        x, y = cell.astype(int).T
+        for right, up in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            share = np.abs(1 - right - part[:, 0]) * np.abs(1 - up - part[:, 1])
+            np.add.at(laid, (y + up, x + right), full * step * share / TEXEL.prod())
+        for share, size in ((1.0, wide), (0.6, 3.2 * wide)):
+            dent = ndimage.gaussian_filter(laid, size / np.sqrt(2) / TEXEL[::-1])
+            h[box] -= (years * deep * share * size * np.sqrt(np.pi) * dent).astype("f4")
+    return h
+
+
 def brow_lines(row, col):
     """Where the generator rules straight lines across the brow."""
     band = smooth(614, 632, row) * (1 - smooth(706, 724, row))
@@ -172,8 +233,9 @@ def mottling(p, seed):
     return blood, brown, lively
 
 
-def skin_paint(field, texels, hair, seed):
-    """New pigment and slopes for every charted texel of skin."""
+def skin_paint(field, texels, hair, seed, years=0.0):
+    """New pigment and slopes for every charted texel of skin. years says how
+    far age and weather have gone, from 0 as the generator made it to 1."""
     inside = np.isfinite(field[..., 0])
     row, col = np.mgrid[0:HEIGHT, 0:SIDE].astype("f4")
     p, n = field[inside][:, :3], field[inside][:, 3:6]
@@ -240,11 +302,21 @@ def skin_paint(field, texels, hair, seed):
     m[close] += 0.26 * spots(q, 3.1, seed + 51, share, (0.28, 0.75))
     m[close] += 0.30 * spots(q, 8.5, seed + 52, 0.42 * share, (0.5, 1.7))
 
+    if years:
+        # Broad brown marks where the sun has fallen for decades.
+        share = 0.5 * years * open_air[close] * np.where(
+            head[close],
+            smooth(40, 200, np.abs(c[close] - 512)) * smooth(330, 430, r[close]),
+            0.7 * smooth(0.0, 0.5, np.abs(n[close, 0])),
+        )
+        m[close] += 0.20 * spots(q, 11.0, seed + 55, share, (1.0, 3.2), edge=0.5)
+        m[close] += 0.12 * years * open_air[close]
+
     # Fine red threads beside the nose.
     q = q @ ASKEW.T
     web = np.abs(noise(q, 3.4, seed + 61) + 0.55 * noise(q, 1.5, seed + 62))
     thread = np.exp(-np.square(web / 0.055)) * smooth(0.2, 1.1, noise(q, 7.5, seed + 63))
-    h[close] += 0.20 * thread * (0.9 * k["cheek"] + k["nose"])[close]
+    h[close] += 0.20 * (1 + 1.6 * years) * thread * (0.9 * k["cheek"] + k["nose"])[close]
 
     lips(density, inside, r, c, head, p, (m, h, g), seed)
     beard(p, r, c, head, hair, (m, h, g), seed)
@@ -262,6 +334,11 @@ def skin_paint(field, texels, hair, seed):
     slope = slope[inside] * gain[:, None]
     height = np.zeros(row.shape, "f4")
     height[top] = head_relief(row[top], col[top], seed + 100)
+    if years:
+        folds = aged_relief(row[top], col[top], seed + 100, years)
+        height[top] += folds
+        # Less of the sky reaches the bottom of a groove.
+        g[head] += np.clip(-folds[inside[top]], 0, 0.3)
     crease = np.clip(crease[inside], 0, 0.5)
     g += np.where(hand, 1.1, np.where(head, 0.8, 1.0)) * crease
     m += np.where(hand, 0.6, 0) * crease
@@ -450,8 +527,8 @@ def gradient(field, height, inside):
     return s * np.minimum(1, 0.7 / np.maximum(size, 1e-6))
 
 
-def repaint(path):
-    """New paint for the exterior of one HGE2 export."""
+def repaint(path, years=0.0):
+    """New paint for the exterior of one HGE2 export. See skin_paint."""
     with path.open("rb") as src:
         seed = struct.unpack("<4sI", src.read(8))[1] % 1_000_003
     texels = atlas(path)
@@ -459,7 +536,7 @@ def repaint(path):
     charted = mapped_faces(v[:, 12:14], t)
     values = np.column_stack((v[:, :3] * 1000, unit(v[:, 4:7]), v[:, 8:11])).astype("f4")
     field = lay(v[:, 12:14], values, t[charted])
-    inside, new, slope, rough = skin_paint(field, texels, roots(path), seed)
+    inside, new, slope, rough = skin_paint(field, texels, roots(path), seed, years)
 
     out = texels.copy()
     tint = field[..., 6:9]

@@ -14,6 +14,12 @@ const INDOORS: f32 = 9.5;
 /// How far he can be dazzled, and how blind he can be, in stops. C
 const GLARE: f32 = 2.;
 const BLIND: f32 = 6.;
+/// Whoever is on a page is seen at every hour. Of what the ground at his
+/// place lacks to so much light, in stops, this part is made up for. Beside a
+/// torch so many stops are enough. C
+const FAIR: f32 = 0.4;
+const MADE_UP: f32 = 0.8;
+const TORCH: f32 = 5.7;
 /// He may shift his feet so far while he thinks about waiting, in metres.
 const STAYS: f32 = 0.6;
 
@@ -139,6 +145,37 @@ impl Hours {
         let inside = room.map_or(0., |room| (stops / room.stops).min(1.));
         (stops, if warm { inside } else { 0. })
     }
+
+    /// How many stops the eyes open for the light at this place, if they open
+    /// by `open` under the sky, and altogether by `most`.
+    fn goal(&self, at: Vec3, open: f32, most: f32) -> f32 {
+        let (stops, fire) = self.room(at);
+        let goal = (stops + open).min(most);
+        let light = |f: &Vec4| f.w / f.truncate().distance_squared(at).max(0.25);
+        let by_fire = stops + by_the_fire(self.fires.iter().map(light).sum());
+        goal + fire * (goal.min(by_fire) - goal)
+    }
+
+    /// The same for a man on a page.
+    fn goal_for(&self, him: Vec3, light: &Light, torch: bool) -> f32 {
+        let indoors = self.room(him).0.min(1.);
+        let dark = (FAIR / light.ground(indoors)).log2() - light.open;
+        let open = light.open + MADE_UP * dark.max(0.);
+        self.goal(him, open, if torch { TORCH } else { f32::MAX })
+    }
+
+    /// A page shows him in the light that falls on him, wherever the lens
+    /// stands. The village around him keeps its own.
+    pub fn show_him(&self, him: Vec3, parish: &Parish, pose: &mut Pose) {
+        let light = Light::of(&parish.now.heavens(), pose.weather.deck);
+        let near = |at: Vec4| at.truncate().distance(him) < 2.;
+        let torch = (pose.flames.iter()).any(|flame| flame.power > 0.3 && near(flame.line[0]));
+        let goal = self.goal_for(him, &light, torch);
+        let (stops, _) = self.room(pose.camera.eye);
+        if let Some(hour) = &mut pose.hour {
+            hour.shown = goal - stops - hour.eyes.log2();
+        }
+    }
 }
 
 impl System for Hours {
@@ -184,7 +221,6 @@ impl System for Hours {
         let busy = now.fights() || now.parish.sought();
         self.waits = self.waits.filter(|(_, at)| !busy && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
-        let (stops, fire) = self.room(eye);
         let open = Light::of(&moment.heavens(), now.weather.deck).open;
         // After an hour in the dark, or at another place, they are used to it.
         let same =
@@ -193,11 +229,8 @@ impl System for Hours {
             self.eyes = Eyes::default();
         }
         self.last = Some((moment, eye));
-        let goal = (stops + open).min(INDOORS.max(open));
-        let light = |f: &Vec4| f.w / f.truncate().distance_squared(eye).max(0.25);
-        let by_fire = stops + by_the_fire(self.fires.iter().map(light).sum());
-        let goal = goal + fire * (goal.min(by_fire) - goal);
-        self.eyes.follow(goal, now.dt);
+        self.eyes
+            .follow(self.goal(eye, open, INDOORS.max(open)), now.dt);
         Ok(())
     }
 
@@ -281,6 +314,41 @@ mod tests {
             assert!(living.hint().starts_with(hint));
         }
         assert_eq!(living.passage.unwrap().seconds, 3600.);
+    }
+
+    #[test]
+    fn a_man_on_a_page_can_be_seen_at_every_hour() {
+        let room: Interior = serde_json::from_value(serde_json::json!({
+            "center": [0., 0., 1.5], "half": [5., 2.2, 2.], "angle": 0., "stops": 5., "openings": []
+        }))
+        .unwrap();
+        let hours = |fires: Vec<Vec4>| Hours {
+            rooms: vec![room.clone()],
+            warm: vec![!fires.is_empty()],
+            fires,
+            ..Hours::default()
+        };
+        let (dark, warm) = (hours(vec![]), hours(vec![Vec4::new(2., 0., 0.1, 0.86)]));
+        let [lane, house] = [20., 0.].map(|x| Vec3::new(x, 0., 1.3));
+        for half in 0..48 {
+            let hour = f64::from(half) / 2.;
+            let light = Light::of(&on(5, hour).heavens(), 0.);
+            for (him, stops, indoors) in [(lane, 0., 0.), (house, 5., 1.)] {
+                let goal = dark.goal_for(him, &light, false);
+                let looks = (goal - stops + light.ground(indoors).log2()).exp2();
+                assert!((0.1..1.05).contains(&looks), "{hour} {him} {looks}");
+                // By day a page looks like everything else.
+                let more = goal - dark.goal(him, light.open, f32::MAX);
+                assert!(
+                    more >= 0. && (!(7. ..17.).contains(&hour) || more < 0.3),
+                    "{hour} {more}"
+                );
+                assert!(dark.goal_for(him, &light, true) <= TORCH.min(goal));
+            }
+            // The light of a fire is enough at night, and by day it is nothing.
+            let by_fire = warm.goal_for(house, &light, false);
+            assert!((4.9..8.5).contains(&by_fire), "{hour} {by_fire}");
+        }
     }
 
     #[test]
