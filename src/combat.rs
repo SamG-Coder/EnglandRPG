@@ -533,12 +533,14 @@ impl Moment {
         let frame = |man: usize, to: &Frame| {
             (self.of(man)).map_or_else(|| to.clone(), |(from, _)| from.between(to, t))
         };
-        let sword = |man: usize, to: Rigid| self.of(man).map_or(to, |(_, from)| from.between(to, t));
+        let sword =
+            |man: usize, to: Rigid| self.of(man).map_or(to, |(_, from)| from.between(to, t));
         let round = end.round.iter();
         Self {
             frames: std::array::from_fn(|i| frame(end.who[i], &end.frames[i])),
             swords: std::array::from_fn(|i| sword(end.who[i], end.swords[i])),
-            round: (round.map(|(man, to, his)| (*man, frame(*man, to), sword(*man, *his)))).collect(),
+            round: (round.map(|(man, to, his)| (*man, frame(*man, to), sword(*man, *his))))
+                .collect(),
             sheath: self.sheath.between(end.sheath, t),
             mark: (self.mark.zip(end.mark))
                 .map(|(from, to)| from.between(to, t))
