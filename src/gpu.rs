@@ -295,6 +295,7 @@ impl Gpu {
         #[cfg(streamline)]
         if window.is_some() {
             let attempt = Session::open().and_then(|session| {
+                crate::load_mark("presentation library");
                 session
                     .map(|sl| Self::create(window, validate, filter, Some(sl)))
                     .transpose()
@@ -338,6 +339,7 @@ impl Gpu {
                 #[cfg(streamline)]
                 streamline,
             )?;
+            crate::load_mark("Vulkan instance");
             #[cfg(streamline)]
             let mut instance = instance;
             let inst = &instance.raw;
@@ -560,6 +562,7 @@ impl Gpu {
                     }
                 }
             }
+            crate::load_mark("card chosen");
             let memory = inst.get_physical_device_memory_properties(physical);
             let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
                 .acceleration_structure(true);
@@ -629,6 +632,7 @@ impl Gpu {
                 create = create.push_next(&mut enable_hairs);
             }
             let dev = inst.create_device(physical, &create, None)?;
+            crate::load_mark("device created");
             #[cfg(streamline)]
             if let Some(sl) = &mut instance.streamline {
                 let immediate = instance.surface.as_ref().is_some_and(|(surface, s)| {

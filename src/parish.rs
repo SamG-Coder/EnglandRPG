@@ -90,6 +90,9 @@ pub struct Parish {
     /// What the others have taken off for now, by who they are.
     #[serde(default)]
     pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
+    /// What the others see by, in their left hands, by who they are.
+    #[serde(default)]
+    pub lights: BTreeMap<String, Thing>,
     /// What he has done to others and who knows of it, the first one first.
     #[serde(default)]
     pub deeds: Vec<Deed>,
@@ -126,6 +129,7 @@ impl Parish {
             lying: vec![],
             worked: BTreeMap::new(),
             taken_off: BTreeMap::new(),
+            lights: BTreeMap::new(),
             deeds: vec![],
             asked: None,
             errands: BTreeMap::new(),
@@ -156,6 +160,7 @@ impl Parish {
         let man = self.man.things().map(|(_, thing)| thing);
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
+            .chain(self.lights.values())
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {

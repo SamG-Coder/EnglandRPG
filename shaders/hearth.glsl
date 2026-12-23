@@ -15,14 +15,25 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
             // Only the crown of a torch glows, and its pattern goes with it. It
             // is so small that chance hits would only leave specks.
             if(object<0)continue;
-            float far=distance(p,frame.torches[uint(i)-frame.carried.x].line[0].xyz);
+            uint k=uint(i)-frame.carried.x;
+            if(isLantern(k)) {
+                // The horn itself shines, most beside the candle, and soot
+                // darkens it below the cap.
+                vec3 h=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
+                float up=(h.x+.222)/.055,turn=atan(h.y,h.z);
+                float grain=1.+.10*sin(23.*turn+2.*sin(31.*h.x))+.07*sin(61.*turn+40.*h.x);
+                float flicker=1.+.05*sin(7.3*frame.torches[k].size.w)+.04*sin(11.9*frame.torches[k].size.w+1.);
+                float shine=(.45+.95*exp(-up*up))*grain*flicker*(1.-.65*smoothstep(-.175,-.135,h.x));
+                return vec3(1.,.40,.060)*(.0062*shine*frame.fires[i].w);
+            }
+            float glow=frame.torches[k].was[1].w,far=distance(p,frame.torches[k].line[0].xyz);
             float near=1.-smoothstep(.035,.075,far);
-            if(near<=0.)continue;
+            if(near<=0. || glow<=0.)continue;
             p=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
             vec3 f=p*vec3(171.,183.,205.);
             float crust=.5*sin(1.3*f.x+f.y)+.3*sin(f.z+1.7*f.y)+.3*sin(2.9*f.x+f.z-f.y);
             float heat=smoothstep(-.2,1.1,crust+.35*sin(2.6*t+.4*f.x-.3*f.z))*near;
-            return vec3(1.,.02+.07*heat,.002*heat)*(2.6*heat*heat*min(1.,frame.fires[i].w));
+            return vec3(1.,.02+.07*heat,.002*heat)*(2.6*heat*heat*glow);
         }
         vec3 f=p*vec3(83.,91.,128.);
         float crust=.43*sin(1.72*f.x+f.y)+.29*sin(f.z+1.98*f.y)+.24*sin(3.7*f.x+f.z-f.y)
@@ -89,12 +100,14 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
     vec3 inv=1./mix(d,vec3(1.e-12),lessThan(abs(d),vec3(1.e-12)));
     for(int i=0;i<int(frame.climate.y);i++) {
         vec4 fire=frame.fires[i];
-        if(fire.w<=0.)continue;
+        bool moves=uint(i)>=frame.carried.x;
+        uint k=uint(i)-frame.carried.x;
+        // A torch still smokes when it has gone out. Of a lantern only the
+        // horn is seen.
+        if(moves?isLantern(k) || max(fire.w,frame.torches[k].was[0].w)<=0.:fire.w<=0.)continue;
         vec3 rel=o-fire.xyz,way=d,over=inv;
         float t=frame.weather.x+fire.y,stride=.0037;
-        bool moves=uint(i)>=frame.carried.x;
         if(moves) {
-            uint k=uint(i)-frame.carried.x;
             rel=intoBox(k,rel);
             way=intoBox(k,d);
             over=1./mix(way,vec3(1.e-12),lessThan(abs(way),vec3(1.e-12)));
@@ -144,7 +157,8 @@ void connectFire(vec3 p,Hit source,Surface s,vec3 wo,vec3 weight,vec3 share,
         while(next<count && !drawn) {
             fire=frame.fires[next];
             center=fire.xyz-p;
-            chance=min(1.,34./max(.001,dot(center,center)));
+            bool faint=uint(next)>=frame.carried.x && isLantern(uint(next)-frame.carried.x);
+            chance=min(1.,(faint?6.:34.)/max(.001,dot(center,center)));
             drawn=fire.w>0. && rand()<chance;
             next++;
         }

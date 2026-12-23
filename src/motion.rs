@@ -214,6 +214,7 @@ pub struct Pose {
     pub fire_power: f32,
     /// Flames that are carried. None without somebody who carries one.
     pub flames: Vec<crate::renderer::Flame>,
+    pub sparks: Vec<crate::renderer::Spark>,
 }
 
 impl Pose {
@@ -282,10 +283,13 @@ impl Scene {
             + size_of_val(self.indices.as_slice())
             + size_of_val(self.maps.as_slice())
             + size_of_val(self.wind.as_slice());
-        drop(self);
-        crate::load_mark(format_args!(
-            "released {bytes} CPU geometry, map and wind bytes"
-        ));
+        // Nobody has to wait until Windows has taken all of it back.
+        rayon_core::spawn(move || {
+            drop(self);
+            crate::load_mark(format_args!(
+                "released {bytes} CPU geometry, map and wind bytes"
+            ));
+        });
         retained
     }
 
@@ -389,6 +393,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             fire: if self.has_fires { time.wind } else { 0. },
             fire_power: 1.,
             flames: vec![],
+            sparks: vec![],
             weather: Default::default(),
         })
     }

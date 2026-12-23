@@ -93,7 +93,7 @@ pub(super) struct Law {
 }
 
 fn flame(parish: &Parish) -> f32 {
-    if parish.man.torch.is_some() {
+    if parish.man.torch.as_ref().is_some_and(|it| it.lit) {
         TORCH
     } else {
         0.
