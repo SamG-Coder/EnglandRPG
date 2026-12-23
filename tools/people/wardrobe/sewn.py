@@ -20,7 +20,7 @@ from .fit import studio
 from .hang import length
 from .panels import ramp, refine_grid
 from .seams import running
-from .tangle import Tangle
+from .tangle import PATIENCE, Tangle
 
 DETAIL = 2
 FELL = 6.4  # width of a felled seam allowance
@@ -246,10 +246,14 @@ class Surface:
                     return
                 near = None  # look at the whole garment once more
                 continue
-            share = tangle.spread(nodes, 7)
+            late = turn >= PATIENCE
+            share = tangle.spread(nodes, 8 + 2 * (turn - PATIENCE) if late else 7)
             near = share > 0
             point = self.list(self.point)
-            tangle.smooth(point, share, 8)
+            if late:
+                point = tangle.patch(point, share)
+            else:
+                tangle.smooth(point, share, 8)
             pressed *= 1.0 - 0.3 * share
             self.point, self.pressed = self.pieces(point), self.pieces(pressed)
             self.normal = self.directions(self.point)
