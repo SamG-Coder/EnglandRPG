@@ -11,6 +11,8 @@ from scipy.spatial import cKDTree
 
 # Millimetres from the middle of the cloth to its inner side.
 THREAD = 0.5
+# How far hair may stand through the resting cloth that would press it flat.
+PRESS = 5.0
 
 
 def strands(folder, body):
@@ -59,10 +61,10 @@ def shell(folder, asset):
 
 
 def covered(start, points, surface):
-    """Which strands lie below the cloth from root to tip.
+    """Which strands grow below the cloth and stay there.
 
-    That holds wherever the cloth moves. It keeps its distance from the skin,
-    and hair under cloth that is pressed on it lies flat instead of piercing it.
+    That holds wherever the cloth moves, because it keeps its distance from the
+    skin. The points of a strand begin at its root.
     """
     place, normal, rim = surface
     lo = np.minimum.reduceat(points, start)
@@ -79,7 +81,9 @@ def covered(start, points, surface):
     ids = np.flatnonzero(inside[strand])
     distance, k = cKDTree(place).query(points[ids], k=3)
     into = np.einsum("ijk,ijk->ij", place[k] - points[ids, None], normal[k])
-    out = (distance[:, 0] > 75.0) | (into < THREAD).any(1)
+    least = np.full(len(points), -PRESS)
+    least[start] = THREAD
+    out = (distance[:, 0] > 75.0) | (into.min(1) < least[ids])
     inside[strand[ids[out]]] = False
     return inside
 
