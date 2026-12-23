@@ -4,7 +4,7 @@
 //! structure's own copy of the indices, so every other reader is unaffected.
 use super::{Binding, Dispatch, Places, Skinner, shader};
 use crate::{
-    accel::{Staging, World, deform::History, kernel::Kernel, opened::Region},
+    accel::{Staging, World, bodies::Bodies, kernel::Kernel, opened::Region},
     gpu::{Buffer, Queue, Usage},
     people::{
         Rigid, Spare, Weights,
@@ -17,6 +17,7 @@ use bytemuck::Zeroable;
 use glam::{Quat, Vec2, Vec3, Vec4};
 use std::{
     borrow::Cow,
+    ops::Range,
     sync::{Arc, Mutex},
 };
 
@@ -156,49 +157,42 @@ impl std::fmt::Debug for Opened {
 
 pub(super) struct Extra {
     kernel: Kernel<Dispatch>,
-    binding: Buffer,
     ties: Buffer,
-    /// Roughness and specular weight.
-    finish: Buffer,
-    /// Place of the spare range in the bound run of positions.
+    /// Where the spare range begins in the bound run of places.
     lead: u32,
     runs: Vec<Dispatch>,
     /// Runs that have no position of the previous frame yet.
     fresh: usize,
 }
 
-fn bytes<T>(count: u32) -> u64 {
-    u64::from(count) * size_of::<T>() as u64
+fn ties(count: u32) -> u64 {
+    u64::from(count) * size_of::<Attachment>() as u64
 }
 
-/// Where the new values of some existing points go: with those of the man
-/// himself, then with those of the points that earlier wounds added. `first`
-/// tells where the values of one of his surfaces begin.
-fn copies<T>(
-    spans: &[(u32, u32)],
+/// Where the new ties of some existing points go: with those of the man
+/// himself, then with those of the points that earlier wounds added.
+fn copies(
+    spans: impl Iterator<Item = (u32, u32)>,
     parts: &[Dispatch],
-    prefix: u32,
-    spare: &Spare,
-    first: impl Fn(&Dispatch) -> u32,
+    spare: &Range<u32>,
 ) -> Result<[Vec<Region>; 2]> {
     let mut to = [vec![], vec![]];
     let mut from = 0;
-    for &(mut id, mut left) in spans {
+    for (mut id, mut left) in spans {
         while left != 0 {
-            let (whose, at, count) = if spare.vertices.contains(&id) {
-                (1, id - spare.vertices.start, left)
+            let (whose, at, count) = if spare.contains(&id) {
+                (1, id - spare.start, left)
             } else {
-                let id = id - prefix;
                 let part = parts
                     .iter()
-                    .find(|p| (p.vertex..p.vertex + p.count).contains(&id))
+                    .find(|p| (p.first..p.first + p.count).contains(&id))
                     .context("a moved point outside of every surface")?;
-                let at = id - part.vertex;
-                // The next surface may keep its values elsewhere.
+                let at = id - part.first;
+                // The next surface may keep its ties elsewhere.
                 let count = left.min(part.count - at);
-                (0, first(part).saturating_add(at), count)
+                (0, part.cloth.saturating_add(at), count)
             };
-            to[whose].push((bytes::<T>(from), bytes::<T>(at), bytes::<T>(count)));
+            to[whose].push((ties(from), ties(at), ties(count)));
             from += count;
             id += count;
             left -= count;
@@ -208,24 +202,14 @@ fn copies<T>(
 }
 
 impl Extra {
-    fn new(s: &Skinner, spare: &Spare, vertices: &Buffer, history: &History) -> Result<Self> {
-        let count = spare.vertices.len() as u32;
+    fn new(s: &Skinner, bodies: &Bodies, spare: Range<u32>) -> Result<Self> {
         let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
         let g = &s.palette.gpu;
-        let binding = Buffer::new(g, bytes::<Binding>(count), usage, false)?;
-        let ties = Buffer::new(g, bytes::<Attachment>(count), usage, false)?;
-        let finish = Buffer::new(g, bytes::<[f32; 2]>(count), usage, false)?;
-        let (places, lead) = history.runs(spare.vertices.clone());
-        let bound = places.map(|new| {
-            let [bind, palette, live, ties, motion, finish] =
-                [&binding, &s.palette, vertices, &ties, &s.motion, &finish].map(|b| b.desc()[0]);
-            [bind, palette, live, new, ties, motion, finish]
-        });
+        let ties = Buffer::new(g, ties(spare.len() as u32), usage, false)?;
+        let (bound, lead) = bodies.bound(spare, [&s.palette, &ties, &s.motion]);
         Ok(Self {
             kernel: Kernel::new(g, shader(), bound)?,
-            binding,
             ties,
-            finish,
             lead,
             runs: vec![],
             fresh: 0,
@@ -238,7 +222,8 @@ impl Extra {
         let pose = |turn, runs: &[Dispatch]| {
             for run in runs {
                 let groups = run.count.div_ceil(128);
-                self.kernel.dispatch(q.cmd, turn, &run.on(seat), groups);
+                self.kernel
+                    .dispatch(q.cmd, turn, &Dispatch { seat, ..*run }, groups);
             }
         };
         if self.fresh != 0 {
@@ -260,22 +245,19 @@ impl Skinner {
         places: Places<'_>,
         edit: &Edit,
     ) -> Result<()> {
-        let Places {
-            vertices,
-            history,
-            prefix,
-            hair,
-        } = places;
+        let Places { bodies, hair } = places;
+        let room = bodies.own(&spare.vertices);
         self.solved()?;
         self.wounded = true;
         if self.extra.is_none() {
-            self.extra = Some(Extra::new(self, spare, vertices, history)?);
+            self.extra = Some(Extra::new(self, bodies, room.clone())?);
         }
         let extra = self.extra.as_mut().unwrap();
         let (cloth, _) = self.cloth.as_mut().context("the clothing is away")?;
         if edit.reset {
             extra.runs.clear();
             extra.fresh = 0;
+            self.dress.now.open = 0;
             cloth.mend();
         }
         for bend in &edit.bends {
@@ -286,15 +268,15 @@ impl Skinner {
         let arm = arm.and_then(|arm| Some((arm, self.shape.girth(arm)?)));
         let loosen = |b: Binding| arm.as_ref().map_or(b, |(arm, girth)| arm.loosen(girth, b));
         ensure!(
-            edit.first + count <= spare.vertices.len() as u32
+            edit.first + count <= room.len() as u32
                 && edit.bindings.len() == edit.vertices.len()
                 && edit.ties.len() == edit.vertices.len()
                 && edit.runs.iter().map(|r| r.0).sum::<u32>() == count,
             "invalid opened surface"
         );
         if count != 0 {
-            let vertex = spare.vertices.start + edit.first;
-            stage.place(&edit.vertices, vertices, bytes::<Vertex>(vertex - prefix))?;
+            let first = room.start + edit.first;
+            bodies.paint(stage, first, &edit.vertices)?;
             let mut bindings = Cow::Borrowed(&edit.bindings);
             let mut start = 0;
             for &(count, follow) in &edit.runs {
@@ -308,26 +290,20 @@ impl Skinner {
                 }
                 start = end;
             }
-            stage.place(&bindings, &extra.binding, bytes::<Binding>(edit.first))?;
-            let finish: Vec<_> = (edit.vertices.iter())
-                .map(|v| [v.position.w, v.normal.w])
-                .collect();
-            stage.place(&finish, &extra.finish, bytes::<[f32; 2]>(edit.first))?;
-            stage.place(&edit.ties, &extra.ties, bytes::<Attachment>(edit.first))?;
+            bodies.rebind(stage, [(first, count)], &bindings)?;
+            stage.place(&edit.ties, &extra.ties, ties(edit.first))?;
             let mut at = edit.first;
             for &(count, follow) in edit.runs.iter().filter(|r| r.0 != 0) {
-                let vertex = spare.vertices.start + at;
                 extra.runs.push(Dispatch {
-                    bind: at,
-                    vertex: vertex - prefix,
-                    position: extra.lead + at,
+                    first: room.start + at,
+                    place: extra.lead + at,
                     count,
                     cloth: if follow == Follow::Cloth {
                         at
                     } else {
                         u32::MAX
                     },
-                    contact: 1,
+                    ..Dispatch::zeroed()
                 });
                 extra.fresh += 1;
                 at += count;
@@ -337,13 +313,17 @@ impl Skinner {
             corner: [cloth.len() as u16; 4],
             uv: [0; 2],
         };
-        let mut rebind = |spans: &[(u32, u32)], values: &[Binding]| {
-            let [own, new] = copies::<Binding>(spans, &self.parts, prefix, spare, |p| p.bind)?;
-            stage.share(values, [(&own, &self.binding), (&new, &extra.binding)])
+        // The numbers of a wound count all corners of the scene.
+        let own = |spans: &[(u32, u32)]| -> Vec<_> {
+            let spans = spans.iter();
+            spans
+                .map(|&(id, n)| (bodies.own(&(id..id + n)).start, n))
+                .collect()
         };
-        rebind(&edit.rebound.spans, &edit.rebound.items)?;
-        if hair.is_none() {
-            rebind(&edit.hair.spans, &edit.hair.items)?;
+        bodies.rebind(stage, own(&edit.rebound.spans), &edit.rebound.items)?;
+        match hair {
+            Some(hair) => hair.rebind(stage, &edit.hair)?,
+            None => bodies.rebind(stage, own(&edit.hair.spans), &edit.hair.items)?,
         }
         for (stiff, points) in &edit.stiff {
             let fix = |(b, tie): &Sewn| {
@@ -351,13 +331,10 @@ impl Skinner {
                 loosen(fixed)
             };
             let fixed: Vec<_> = points.items.iter().map(fix).collect();
-            rebind(&points.spans, &fixed)?;
-        }
-        if let Some(hair) = hair {
-            hair.rebind(stage, &edit.hair)?;
+            bodies.rebind(stage, own(&points.spans), &fixed)?;
         }
         let mut retie = |spans: &[(u32, u32)], values: &[Attachment]| {
-            let [own, new] = copies::<Attachment>(spans, &self.parts, prefix, spare, |p| p.cloth)?;
+            let [own, new] = copies(own(spans).into_iter(), &self.parts, &room)?;
             stage.share(values, [(&own, &self.mapping), (&new, &extra.ties)])
         };
         let ties = edit.retied.items.iter().map(|t| t.unwrap_or(still));
@@ -601,34 +578,25 @@ impl Binding {
     }
 }
 
-impl Default for Binding {
-    fn default() -> Self {
-        Self::zeroed()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_moved_point_is_found_on_either_side_of_the_spare_room() {
-        let part = |vertex, count, bind| Dispatch {
-            vertex,
+        let part = |first, count, cloth| Dispatch {
+            first,
             count,
-            bind,
+            cloth,
             ..Dispatch::zeroed()
         };
-        // His skin, the room for wounds and then his hair.
+        // One garment, the room for wounds and another garment.
         let parts = [part(0, 10, 0), part(50, 6, 10)];
-        let spare = Spare {
-            vertices: 110..150,
-            parts: 0..0,
-        };
-        let spans = [(104, 3), (112, 2), (151, 4)];
-        let [own, new] = copies::<u8>(&spans, &parts, 100, &spare, |p| p.bind).unwrap();
-        assert_eq!(own, [(0, 4, 3), (5, 11, 4)]);
-        assert_eq!(new, [(3, 2, 2)]);
-        assert!(copies::<u8>(&[(150, 7)], &parts, 100, &spare, |p| p.bind).is_err());
+        let spans = [(4, 3), (12, 2), (51, 4)];
+        let [own, new] = copies(spans.into_iter(), &parts, &(10..50)).unwrap();
+        let run = |from, to, count| (ties(from), ties(to), ties(count));
+        assert_eq!(own, [run(0, 4, 3), run(5, 11, 4)]);
+        assert_eq!(new, [run(3, 2, 2)]);
+        assert!(copies([(50, 7)].into_iter(), &parts, &(10..50)).is_err());
     }
 }

@@ -1,5 +1,5 @@
 {
-  "about": "Where people of the living village are, and the lanes between. Metres east and north, as in the export of the Village. Each point has a side that one has before him there. The basis says E for evidence, R for reconstruction, C for something we decided and Hold for something not settled. A house that is built has spots at the beds, at the table and in the yard. Of the others there is only the plot. A place for several has rows, with the step to the next one and to the next row, or a ring round which they stand.",
+  "about": "Where people of the living village are, and the lanes between. Metres east and north, as in the export of the Village. Each point has a side that one has before him there. The basis says E for evidence, R for reconstruction, C for something we decided and Hold for something not settled. A house that is built has spots at the beds, at the table and in the yard. Of the others there is only the plot. A place for several has rows, with the step to the next one and to the next row and the numbers at which a pier stands, or a ring round which they stand, or it names the spots of the others. Whoever goes round something is at each point for so many minutes and then goes on to the next.",
   "lanes": [
     { "name": "From the pond past the church up to the houses", "points": [[-76, -256], [-79.2, -246], [-80.2, -235], [-79.3, -222], [-78.5, -209], [-76.6, -196], [-73, -184], [-67, -172], [-59, -161], [-51, -152], [-43, -145], [-35, -137], [-27.5, -126], [-22.5, -114], [-16, -103], [-10, -92], [-5, -79], [-1.9, -68], [-0.7, -60], [-1.6, -53], [-2.8, -45], [-1.8, -39], [-0.31, -31], [1.78, -24], [2.24, -19.8], [2.4, -14], [2.55, -5], [2.25, 3], [2.5, 9.7]] },
     { "name": "Past the houses and west to the manor", "points": [[2.5, 9.7], [2.52, 28.8], [2.95, 33], [5.64, 42], [9.7, 48], [12.5, 54], [16.3, 59.9], [12.6, 66.7], [5.6, 72.4], [-5.5, 76.4], [-29.2, 82.7], [-55.1, 85.6], [-85.5, 88.14], [-85.2, 95.5], [-86.57, 103.25], [-87.89, 114.6], [-89.29, 128]] },
@@ -20,7 +20,7 @@
     { "id": "west-2", "at": [-11.5, -43], "basis": "Hold, as the first" },
     { "id": "west-3", "at": [-10.8, -22.5], "basis": "Hold, as the first" },
     { "id": "west-4", "basis": "the south house",
-      "bed": [[[-15.1, -4.55], [1, -0.3]], [[-13.5, -3], [1, -0.2]], [[-16.6, -4.6], [1, 0]], [[-13.4, -5], [1, 0]]],
+      "bed": [[[-15.1, -4.55], [1, -0.3]], [[-13.5, -3], [1, -0.2]], [[-16.6, -4.6], [1, 0]], [[-13.4, -5], [1, 0]], [[-14.2, -4.45], [1, -0.3]], [[-15.9, -5.2], [1, 0]]],
       "table": [[[-8.45, -4.05], [1, 0]], [[-7.1, -2.95], [0, -1]], [[-5.6, -4.3], [-1, 0]], [[-9.3, -5.4], [1, 0.8]]],
       "yard": [[[-13.5, -9], [0.4, -1]], [[-4.4, -10.8], [-1, -0.4]]] },
     { "id": "west-5", "basis": "the house beside the yard with the gate",
@@ -41,7 +41,7 @@
     { "id": "north-4", "at": [99, 73], "basis": "Hold, as the first" },
     { "id": "north-6", "at": [136.5, 79.2], "basis": "Hold, as the first" },
     { "id": "east-1", "basis": "the east house",
-      "bed": [[[42.6, -24.2], [0.7, -0.7]], [[41.9, -25.1], [0.7, -0.7]], [[43.4, -23.6], [0.7, -0.7]]],
+      "bed": [[[43, -24.45], [0.7, -0.7]], [[42.3, -25.2], [0.7, -0.7]], [[43.4, -23.6], [0.7, -0.7]]],
       "table": [[[46, -21.8], [1, 0.1]], [[45.2, -22.6], [1, 0.4]], [[43.5, -25.35], [0.6, -0.8]]],
       "yard": [[[50.2, -26.6], [1, 0.5]], [[48.9, -26.3], [1, 0]]] },
     { "id": "east-2", "at": [60.4, -10.3], "basis": "Hold, as the first" },
@@ -52,7 +52,11 @@
     { "id": "south-1", "at": [-17, -99], "basis": "Hold, as the first" },
     { "id": "south-2", "at": [5, -72], "basis": "Hold, as the first" },
     { "id": "church-1", "at": [-58, -202], "basis": "Hold, as the first" },
-    { "id": "church-2", "at": [-46, -188], "basis": "Hold, as the first" }
+    { "id": "church-2", "at": [-46, -188], "basis": "Hold, as the first" },
+    { "id": "north-manor", "basis": "C, the lord's men live in the south bay of his barn during the harvest",
+      "bed": [[[-45.6, 119.3], [1, 0.1]], [[-45.5, 118.1], [1, 0.1]], [[-45.4, 116.9], [1, 0.1]]],
+      "table": [[[-47.8, 120.1], [1, -0.1]], [[-46.2, 119.9], [-1, 0]], [[-47.1, 118.8], [-0.1, 1]]],
+      "yard": [[[-57.2, 125.3], [-1, -0.1]], [[-57.6, 129.3], [-1, -0.1]]] }
   ],
   "places": [
     { "id": "smith-stand", "at": [-10.9, 31], "faces": [1, -0.1], "does": "work", "house": "west-6", "basis": "C, in the yard of the north house beside the lean-to with the logs, open to the lane, until he has a forge" },
@@ -66,7 +70,7 @@
     { "id": "headland", "at": [-172, 52], "faces": [-1, 0], "does": "work", "basis": "C, the hayward walks the corn with his horn" },
     { "id": "common-oven", "at": [9.2, -54.6], "faces": [0.4, 1], "next": [-1, -0.4], "row": 4, "back": [0, -1.2], "does": "work", "basis": "R, the common oven beside the lane" },
     { "id": "pond", "at": [-65.5, -301], "faces": [0, -1], "next": [-1.2, 0.3], "row": 5, "back": [0, 1.4], "does": "work", "basis": "R, water, washing and horses" },
-    { "id": "church", "at": [-46.2, -218.9], "faces": [0.958, -0.287], "next": [-0.258, -0.862], "row": 9, "back": [-0.91, 0.273], "does": "pray", "basis": "R, the nave, where people stood" },
+    { "id": "church", "at": [-45.688, -218.584], "faces": [0.958, -0.287], "next": [-0.261, -0.872], "row": 10, "back": [-0.881, 0.264], "gaps": [12, 21, 22, 60, 61, 62, 70, 71, 72, 73, 81, 82, 83, 92, 98, 99, 101, 102, 108, 109, 111, 112, 114, 115, 117, 118], "does": "pray", "basis": "R, the nave, where people stood" },
     { "id": "altar", "at": [-39.8, -226.4], "faces": [0.958, -0.287], "next": [-0.9, 1.1], "does": "pray", "basis": "R, the chancel is for the priest and his clerk" },
     { "id": "churchyard", "at": [-60, -243], "faces": [0, 1], "ring": 2, "does": "rest", "basis": "R, people talked there after Mass" },
     { "id": "tithe-barn", "at": [-47.4, 124], "faces": [-0.3, 1], "next": [-0.4, 1.8], "does": "work", "basis": "C, the barn of the manor" },
@@ -79,6 +83,18 @@
     { "id": "malton", "at": [-192, 114], "faces": [-1, 0.5], "next": [0, 1.5], "does": "away", "basis": "R, the road to the market" },
     { "id": "mill", "at": [187, 81.5], "faces": [1, 0.5], "next": [-1, 1], "does": "away", "basis": "R, the watermill down the valley" },
     { "id": "watch-south", "at": [-1.4, -66], "faces": [0, -1], "next": [1.3, 0.2], "does": "watch", "basis": "C for the place" },
-    { "id": "watch-north", "at": [14.6, 57.6], "faces": [0.2, 1], "next": [1.3, -0.2], "does": "watch", "basis": "C for the place" }
+    { "id": "watch-north", "at": [14.6, 57.6], "faces": [0.2, 1], "next": [1.3, -0.2], "does": "watch", "basis": "C for the place" },
+    { "id": "manor-door", "at": [-54, 124.8], "faces": [-1, 0.3], "does": "watch", "house": "north-manor",
+      "others": [[[-53.6, 121.7], [-0.9, 0.45]], [[-55, 134.3], [-0.85, -0.55]]],
+      "basis": "C, on both sides of the south door to the yard, and at the north door. Nobody stands there, because the third man has not come" },
+    { "id": "manor-porch", "at": [-50.4, 124.7], "faces": [-1, -0.1], "does": "watch", "house": "north-manor",
+      "others": [[[-50.1, 122.6], [-1, -0.1]], [[-51.4, 134.2], [-1, -0.1]]],
+      "basis": "C, the same doors from inside when it rains" },
+    { "id": "manor-round", "at": [-52.1, 112.5], "faces": [-0.5, -0.9], "next": [1, 0], "does": "watch", "house": "north-manor", "every": 8,
+      "then": [[[-40, 113.8], [0.9, -0.4]], [[-40.9, 129.4], [1, 0.1]], [[-43.8, 146.2], [0.5, 0.9]], [[-55.2, 145.2], [-0.9, 0.5]], [[-56.3, 127.7], [-1, -0.1]]],
+      "basis": "C, round the barn from corner to corner" },
+    { "id": "manor-wall", "at": [-51.9, 119.8], "faces": [-1, -0.1], "does": "rest", "house": "north-manor",
+      "others": [[[-51.7, 118.5], [-1, -0.1]], [[-51.6, 117.2], [-1, -0.1]]],
+      "basis": "C, the west wall of the barn, where the sun is in the afternoon" }
   ]
 }

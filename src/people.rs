@@ -29,6 +29,7 @@ mod poise;
 pub(crate) use poise::Strain;
 pub(crate) mod sword;
 pub(crate) use sword::{Guard, WeaponArm};
+pub(crate) mod work;
 
 pub(crate) use binding::{Region, Weights, weights};
 pub(crate) use locomotion::{Locomotion, Motion};
@@ -154,6 +155,8 @@ pub(crate) struct Stretch {
 pub(crate) struct Piece {
     pub range: std::ops::Range<u32>,
     pub wear: Wear,
+    /// The items it was fitted over, if it closes in without them.
+    pub over: u32,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
     /// Points that move with the eyelids or the mouth.

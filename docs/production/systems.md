@@ -76,7 +76,8 @@ It is built first and kept small.
 - `X` uses whatever is before him. All systems offer their actions to the same chooser, so only one line is ever on the screen.
 - Small things (bread, a cup, a torch, a scabbard) are models written by [`tools/blender/objects.py`](../../tools/blender/objects.py) and listed in [`assets/life/objects.json`](../../assets/life/objects.json). A system says in every picture where each of them is. What nobody shows is out of sight. The [whetstone](../../tools/blender/whetstone.py) is the example.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
-- **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives each of the 95 his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
+- **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives everybody of the 95 but the player his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Two men of the lord come from [`outsiders.json`](../../assets/life/outsiders.json) and guard the barn of the North Manor by day and by night. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
+- **What people say.** [`words.json`](../../assets/life/words.json) holds the lines for whoever is spoken to: by what he does, where he goes, the hour, the day and the weather, and where somebody else is to be found. Some lines belong to one man alone. `Now::tell` shows a line with his name, and nobody says the same one twice in a row.
 - **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
 - **Deeds.** [`deeds.rs`](../../src/parish/deeds.rs) keeps what he has done to others: what, to whom, where and when. Each deed says who knows of it, since when, and whether he saw it, heard a cry or was told, and by whom. News goes no faster than somebody walks. Whoever has only heard the cry comes and looks, even if it is over by then, because he cannot know that. The constable keeps a sword that he has taken until somebody answers for the player, and that is somebody for whom he has worked. `did` adds a deed. `sought` says that somebody is after him and close, so that no system lets him sleep or wait.
 - **Errands.** Whoever is needed elsewhere gets an entry in `errands`: a point, how near he goes and how fast. The people system leads him there by the same ways as always, also when the point moves. When the entry is gone he goes back to his day.
@@ -122,17 +123,17 @@ Each piece is one subagent with its own copy of the project. It first delivers s
 
 ### How far they are
 
-As of 23 December 2026. What stands in the second column can be played with `--live`.
+As of 23 December 2026. What stands in the second column can be played with `--live`. On that afternoon the owner put [more people at once](more-people.md), speed and upkeep before everything in the third column.
 
 | Piece | In the game | Still being made |
 |---|---|---|
 | Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight | Eyes that measure what they see, warmer firelight, stars |
 | Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
-| Swords | A second sword with its own mass, drawing, putting away and changing | Scabbard on the belt, four more swords |
+| Swords | A second sword with its own mass, drawing, putting away and changing. Full swings with each of them: the heavy one comes slower and hits harder | Scabbard on the belt, four more swords |
 | Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump. He can hold it beside his sword in a fight, drop it and take it up again. A horn lantern for whoever keeps watch | |
 | Armour | The lord's aketon, mail shirt and bascinet, which William takes out of his chest and puts on over his shirt. They stop a cut, weigh on him and take his breath | Blood, bruises and broken bones under mail, the two men of the lord in it, plates and gauntlets, the chest at the barn |
 | Rest | A stool and a bed in his mother's house, sleeping until morning, bread and cheese that get smaller bite by bite, ale that gets less | All seats and beds, a hand that holds him when he lies down, how hunger and tiredness show |
-| People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
+| People | A round for 94 people and two guards. Those with a body walk it, open gates with a hand on the rail, step aside, say what they are about, and know only what they can see and hear | Movements at work, meals and beds |
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | The constable, with grey temples and the lines of his age | Grave, hayward, farmer, two men of the lord, a hood |
 | Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man | The watch at night, the barn, resisting, the court |
