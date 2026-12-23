@@ -52,6 +52,22 @@ pub struct Date {
     pub day: i64,
 }
 
+impl Date {
+    /// A day in the files, such as "1368-09-29".
+    pub(super) fn read(text: &str) -> Self {
+        let parts = text.split('-').map(|part| part.parse().ok());
+        let parts: Option<Vec<i64>> = parts.collect();
+        let Some([year, month, day]) = parts.as_deref() else {
+            panic!("{text:?} is not a day");
+        };
+        Self {
+            year: *year,
+            month: *month as usize,
+            day: *day,
+        }
+    }
+}
+
 /// Where sun and moon stand, as directions from the ground: east, north, up.
 #[derive(Clone, Copy, Debug)]
 pub struct Heavens {

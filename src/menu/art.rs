@@ -222,11 +222,7 @@ impl Canvas {
             Page::Fight(sheet) => sheet.title(),
             Page::Pack(view) => (
                 p.scene.stock.map_or("", |stock| stock.who),
-                if view.shelf.trades() {
-                    "Trade"
-                } else {
-                    "Clothes and pack"
-                },
+                view.shelf.title(),
             ),
             Page::Viewpoints => ("PAUSED", "Viewpoints"),
             Page::Scene => ("PAUSED", "Scene controls"),

@@ -1,5 +1,7 @@
 [
   { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
+  { "name": "sickle", "file": "fixtures/life/sickle.bin", "copies": 2 },
+  { "name": "hatchet", "file": "fixtures/life/hatchet.bin", "copies": 2 },
   { "name": "torch-new", "file": "fixtures/life/torch-new.bin", "copies": 2 },
   { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" },
   { "name": "stump", "file": "fixtures/life/stump.bin", "copies": 2, "glows": "other" },
@@ -12,5 +14,6 @@
   { "name": "folded-russet", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.098, 0.057, 0.035] },
   { "name": "folded-blue", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.031, 0.058, 0.096] },
   { "name": "castile", "file": "fixtures/arms/IX13.bin", "copies": 1 },
+  { "name": "durham", "file": "fixtures/arms/durham.bin", "copies": 1 },
   { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 }
 ]
