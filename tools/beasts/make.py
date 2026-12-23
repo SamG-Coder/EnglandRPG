@@ -6,10 +6,13 @@
     paint  the tone, the relief and the shine in that chart
     small  eyes and iron
     hair   mane, tail, feather, lashes and whiskers
+    tack   what he wears: `tack=FOLDER` names the fitted man whose leather, linen and wool it shares
     pack   the files that the engine reads, in the folder `pony` beside WORK
 
 With BEAST_CARD=1 the shape is worked out on the graphics card, in seconds instead of minutes.
 """
+import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -24,6 +27,7 @@ import look
 import mesh
 import pony
 import rig
+import tack
 from field import read
 
 TRIANGLES = 300_000
@@ -379,10 +383,34 @@ def tint(path, light, rough):
     np.floor(np.clip(code + r.random(code.shape), 0, 255)).astype(np.uint8).tofile(path)
 
 
-def pack(work):
-    import json
-    import shutil
+def store(folder, name, rows, faces, hold, sections, chart=None):
+    """Write a mesh as the engine reads it, and say what the manifest has to know of it."""
+    assert len(rows) == len(hold) and sum(it["triangles"] for it in sections) == len(faces)
+    with open(folder / f"{name}.bin", "wb") as out:
+        rows.astype("<f4").tofile(out)
+        faces.astype("<u4").tofile(out)
+    hold.tofile(folder / f"{name}.hold")
+    say(name, len(rows), "corners", len(faces), "triangles", [(it["layer"], it["triangles"]) for it in sections])
+    item = {"asset": name, "vertices": len(rows), "triangles": len(faces)}
+    return item | ({"chart": chart} if chart else {}) | {"sections": sections}
 
+
+def harness(work, swatches):
+    folder = work.parent / "pony"
+    folder.mkdir(exist_ok=True)
+    shop = tack.Shop(work)
+    say("his back")
+    items = [store(folder, name, *tack.sections(make(shop))) | {"worn": False} for name, make in tack.THINGS.items()]
+    (work / "tack.json").write_text(json.dumps(items), encoding="utf-8")
+    # The same swatches as the men have, to the byte. So the card keeps them once.
+    chart.write(folder / "ash.maps", tack.ash())
+    for name in ("calfskin", "short-linen", "brown-twill"):
+        shutil.copyfile(Path(swatches[0]) / f"{name}.maps", folder / f"{name}.maps")
+    for name, at in tack.points(shop).items():
+        print(f"  {name:8} {at.round(3).tolist()}")
+
+
+def pack(work):
     folder = work.parent / "pony"
     folder.mkdir(exist_ok=True)
     d, f, e, h = (np.load(work / f"{name}.npz") for name in ("body", "flat", "small", "hair"))
@@ -395,19 +423,6 @@ def pack(work):
     small = np.zeros(len(e["own"]), hold.dtype)
     small["joint"][:, :3] = e["own"][:, None]
     small["weight"][:, 0] = 65535
-    items, tints = [], {}
-
-    def write(name, rows, faces, hold, sections, chart=None):
-        assert len(rows) == len(hold) and sum(n for _, n in sections) == len(faces)
-        with open(folder / f"{name}.bin", "wb") as out:
-            rows.astype("<f4").tofile(out)
-            faces.astype("<u4").tofile(out)
-        hold.tofile(folder / f"{name}.hold")
-        item = {"asset": name, "vertices": len(rows), "triangles": len(faces)}
-        if chart:
-            item["chart"] = chart
-        items.append(item | {"sections": [{"layer": layer, "triangles": int(n)} for layer, n in sections]})
-
     strand = h["rows"]
     for name in coat.COATS:
         light, rough, shine = coat.coat(place, name)
@@ -415,29 +430,31 @@ def pack(work):
         for part in np.unique(h["part"]):
             here = h["part"] == part
             long[here] = coat.strand_light(name, part, *h["chance"][here].T)
-        tints[name] = (np.concatenate([light[old], e["rows"][:, 8:11]]), np.concatenate([rough[old], e["rows"][:, 3]]), long, strand[:, 3])
         if name == "bay":
             rows[:, 8:11], rows[:, 3], rows[:, 7] = light[old], rough[old], shine[old]
             strand[:, 8:11] = long
         else:
-            tint(folder / f"skin-{name}.tint", *tints[name][:2])
-            tint(folder / f"mane-{name}.tint", *tints[name][2:])
-    write("skin", np.concatenate([rows, e["rows"]]), np.concatenate([f["t"], e["t"] + len(rows)]), np.concatenate([hold, small]),
-          [("leather", len(f["t"])), ("other", e["eyes"]), ("metal", e["iron"])], "coat")  # fmt: skip
+            tint(folder / f"skin-{name}.tint", np.concatenate([light[old], e["rows"][:, 8:11]]), np.concatenate([rough[old], e["rows"][:, 3]]))
+            tint(folder / f"mane-{name}.tint", long, strand[:, 3])
     groups = h["sections"]
     order = np.argsort(np.repeat(groups[:, 0], groups[:, 1]), kind="stable")
-    write("mane", strand, h["t"][order], h["hold"], [("hair", int(groups[groups[:, 0] == i, 1].sum())) for i in range(3)])
+    layers = lambda *rows: [{"layer": layer, "triangles": int(n)} for layer, n in rows]
+    items = [
+        store(folder, "skin", np.concatenate([rows, e["rows"]]), np.concatenate([f["t"], e["t"] + len(rows)]), np.concatenate([hold, small]),
+              layers(("leather", len(f["t"])), ("other", e["eyes"]), ("metal", e["iron"])), "coat"),
+        store(folder, "mane", strand, h["t"][order], h["hold"], layers(*(("hair", groups[groups[:, 0] == i, 1].sum()) for i in range(3)))),
+    ]  # fmt: skip
     shutil.copyfile(work / "coat.maps", folder / "coat.maps")
+    worn = work / "tack.json"
+    things = json.loads(worn.read_text(encoding="utf-8")) if worn.exists() else []
     for name in coat.COATS:
-        own = [item | ({} if name == "bay" else {"tint": f"{item['asset']}-{name}"}) for item in items]
+        own = [item | ({} if name == "bay" else {"tint": f"{item['asset']}-{name}"}) for item in items] + things
         text = json.dumps({"version": 1, "size": 1.0, "items": own}, indent=1)
         (folder / ("horse.json" if name == "bay" else f"{name}.json")).write_text(text, encoding="utf-8")
-    for item in items:
-        print("  ", item["asset"], item["vertices"], "corners", item["triangles"], "triangles", [s["triangles"] for s in item["sections"]])
     print("  ", sum(p.stat().st_size for p in folder.iterdir()) / 1e6, "MB in", folder)
 
 
-STEPS = {"body": body, "bend": bend, "flat": flat, "paint": paint, "small": small, "hair": hairs, "pack": pack}
+STEPS = {"body": body, "bend": bend, "flat": flat, "paint": paint, "small": small, "hair": hairs, "tack": harness, "pack": pack}
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])

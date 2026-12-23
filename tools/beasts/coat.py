@@ -169,7 +169,7 @@ def flow(b):
 # Sun and soil as they come from a picture, 0 to 255. `mane` goes from the root of a hair to its bleached end.
 COATS = {
     "bay": {
-        "body": (98, 57, 29), "red": (112, 66, 32), "pale": (142, 101, 63), "dark": (50, 31, 20), "point": (31, 24, 20),
+        "body": (98, 57, 29), "red": (112, 66, 32), "pale": (142, 101, 63), "dark": (50, 31, 20), "point": (27, 21, 18),
         "nose": (42, 35, 32), "shell": (150, 118, 88), "mane": ((23, 19, 18), (92, 60, 38)),
     },
     "grey": {
@@ -177,7 +177,7 @@ COATS = {
         "nose": (72, 65, 65), "shell": (150, 142, 134), "mane": ((70, 67, 67), (196, 187, 170)),
     },
     "brown": {
-        "body": (62, 39, 27), "red": (76, 48, 31), "pale": (130, 95, 64), "dark": (36, 25, 19), "point": (29, 22, 18),
+        "body": (66, 40, 25), "red": (82, 49, 29), "pale": (130, 95, 64), "dark": (38, 25, 18), "point": (29, 22, 18),
         "nose": (48, 40, 37), "shell": (120, 92, 68), "mane": ((27, 21, 18), (84, 57, 38)),
     },
 }  # fmt: skip
@@ -209,9 +209,10 @@ def coat(b, name):
 
     paint(0.5 + 0.7 * stain, "red")
     # A sound coat is faintly spotted. A grey of middle age is spotted all over.
-    spot = ramp(0.04, 0.34, spots(b.p, 0.042, 7)) * ramp(0.70, 0.82, b.z) * (1 - b.head)
+    warp = np.stack([noise(b.p, 0.035, 50 + i) for i in range(3)], 1)
+    spot = ramp(0.02, 0.62, spots(b.p + 0.009 * warp, 0.040, 7)) * ramp(0.70, 0.82, b.z) * (1 - b.head)
     if name == "grey":
-        paint(0.75 * (1 - spot) * (1 - b.head) * ramp(-0.5, 0.2, 0.25 - b.neck + 0.5 * b.rump + 0.3 * middle), "dark")
+        paint(0.78 * (1 - spot) * (1 - b.head) * ramp(-0.5, 0.2, 0.20 - b.neck + 0.5 * b.rump + 0.5 * big), "dark")
         paint(0.50 * spot * (1 - 0.6 * b.neck), "pale")
     else:
         out *= (1 + 0.10 * (spot - 0.5) * (1 - b.neck))[:, None]
@@ -253,7 +254,7 @@ def coat(b, name):
         # Pale rings round the eyes and a pale nose, as wild ponies have them.
         paint(b.head * 0.30 * ramp(0.10, 0.30, down), "dark")
         paint(b.head * 0.80 * ramp(0.375, 0.440, down - 0.05 * (b.d - 0.06)), "pale")
-        paint(b.head * 0.55 * ramp(0.056, 0.036, b.eye), "pale")
+        paint(b.head * 0.30 * ramp(0.062, 0.032, b.eye + 0.006 * middle), "pale")
         star = np.hypot(b.x / 0.026, (b.s - 0.150) / np.where(b.s > 0.150, 0.048, 0.032)) + 0.30 * noise(b.p, 0.016, 41) + 0.16 * noise(b.p, 0.006, 42)
         star += 0.16 * np.sign(b.p[:, 0]) * ramp(0, 0.01, b.x)
         paint(b.head * ramp(1.10, 0.84, star) * ramp(0.05, 0.03, b.d), "star")
@@ -272,17 +273,17 @@ def coat(b, name):
     horn = horn * (1 + 0.45 * ramp(0.030, 0.008, b.z + 0.006 * middle) + 0.35 * ramp(-0.010, -0.002, b.crown))[:, None]
     out[:] = out + (horn - out) * b.horn[:, None]
     paint(0.8 * b.sole, "sole")
-    rough = 0.77 + 0.04 * middle - 0.20 * b.nose - 0.43 * np.maximum(b.rim, b.tear) - 0.17 * b.horn + 0.12 * b.shell
-    rough += 0.06 * b.low * (1 - b.horn) * (1 - b.head)
+    rough = 0.84 + 0.04 * middle - 0.17 * b.nose - 0.50 * np.maximum(b.rim, b.tear) - 0.24 * b.horn + 0.06 * b.shell
+    rough += 0.03 * b.low * (1 - b.horn) * (1 - b.head)
     # Dry mud on the legs, thinner under the belly, and dust where he lay down.
     splash = 0.60 * noise(b.p * [1, 1, 0.30], 0.022, 12) + 0.25 * noise(b.p * [1, 1, 0.5], 0.0095, 13)
-    high = np.interp(b.z, [0.0, 0.05, 0.14, 0.34, 0.55], [0.40, 0.18, -0.12, -0.38, -0.62])
+    high = np.interp(b.z, [0.0, 0.05, 0.14, 0.34, 0.55], [0.30, 0.06, -0.24, -0.46, -0.66])
     high = np.maximum(high, np.where(b.n[:, 2] < -0.3, -0.42, -9) + 0.20 * ramp(0.72, 0.58, b.z) * (b.z > 0.5))
-    mud = ramp(-0.35, 0.75, splash + high) * (1 - 0.7 * b.horn) * (1 - b.head) * (1 - b.sole)
-    paint(0.40 * mud, "mud")
+    mud = ramp(-0.22, 0.70, splash + high) * (1 - 0.7 * b.horn) * (1 - b.head) * (1 - b.sole)
+    paint(0.27 * mud, "mud")
     rough = rough + (1.0 - rough) * mud
-    dust = 0.10 * ramp(0.50, 0.05, b.z) + 0.022 * ramp(0.0, 0.5, big + 0.4 * middle) * (1 - b.head) * ramp(0.55, 0.85, b.z)
-    dust = np.maximum(dust * (0.6 + 0.6 * np.clip(middle + 0.5, 0, 1)), 0.13 * mud) * (1 - b.horn) * (1 - b.nose) * (1 - b.rim)
+    dust = 0.035 * ramp(0.50, 0.05, b.z) + 0.020 * ramp(0.0, 0.5, big + 0.4 * middle) * (1 - b.head) * ramp(0.55, 0.85, b.z)
+    dust = np.maximum(dust * (0.6 + 0.6 * np.clip(middle + 0.5, 0, 1)), 0.07 * mud) * (1 - b.horn) * (1 - b.nose) * (1 - b.rim)
     return np.clip(out / EVEN, 0, 1.9), np.clip(rough / 0.92, 0.05, 1), 0.0395 * (1 - dust) + 0.008 * b.horn + 0.006 * b.nose
 
 
@@ -302,7 +303,7 @@ def strand_light(name, part, s, lock, one):
     elif part == "feather":
         white = 0.5 * white
     light = root + (tip - root) * white[:, None]
-    return (light * np.exp(0.10 * lock + 0.20 * one)[:, None]).clip(0, 1)
+    return (light * np.exp(0.10 * lock + 0.20 * one)[:, None]).clip(0, 0.8)
 
 
 def common(b, tone, hollow):
