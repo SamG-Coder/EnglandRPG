@@ -34,10 +34,11 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 /// omitted prefix of the material buffer in every shader using visibility.
 /// Constant 2 enables material-space contact marks for armed encounters.
 /// Constants 3 and 4 shape the groups of a pass that leaves them open.
-/// Constant 5 stands for hair as round threads.
+/// Constant 5 stands for hair as round threads, and 6 leaves out the hours
+/// where the sun stands still.
 /// Vulkan ignores specialization entries absent from a particular module.
 pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 6] = [
+    const ENTRIES: [vk::SpecializationMapEntry; 7] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -66,6 +67,11 @@ pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::Special
         vk::SpecializationMapEntry {
             constant_id: 5,
             offset: 20,
+            size: 4,
+        },
+        vk::SpecializationMapEntry {
+            constant_id: 6,
+            offset: 24,
             size: 4,
         },
     ];
@@ -295,6 +301,7 @@ impl Gpu {
         #[cfg(streamline)]
         if window.is_some() {
             let attempt = Session::open().and_then(|session| {
+                crate::load_mark("presentation library");
                 session
                     .map(|sl| Self::create(window, validate, filter, Some(sl)))
                     .transpose()
@@ -338,6 +345,7 @@ impl Gpu {
                 #[cfg(streamline)]
                 streamline,
             )?;
+            crate::load_mark("Vulkan instance");
             #[cfg(streamline)]
             let mut instance = instance;
             let inst = &instance.raw;
@@ -560,6 +568,7 @@ impl Gpu {
                     }
                 }
             }
+            crate::load_mark("card chosen");
             let memory = inst.get_physical_device_memory_properties(physical);
             let mut a = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
                 .acceleration_structure(true);
@@ -629,6 +638,7 @@ impl Gpu {
                 create = create.push_next(&mut enable_hairs);
             }
             let dev = inst.create_device(physical, &create, None)?;
+            crate::load_mark("device created");
             #[cfg(streamline)]
             if let Some(sl) = &mut instance.streamline {
                 let immediate = instance.surface.as_ref().is_some_and(|(surface, s)| {

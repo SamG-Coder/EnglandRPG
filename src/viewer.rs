@@ -242,10 +242,11 @@ impl Live {
                 .with_active(interactive && !pacing.reviewing())
                 .with_inner_size(initial),
         )?;
+        crate::load_mark("window");
         let g = Gpu::new(Some(&window), o.validate, &o.adapter)?;
+        crate::load_mark("Vulkan device");
         pause.start_presentation(Chain::capabilities(&g), o)?;
         let video = pause.active;
-        crate::load_mark("Vulkan device and window");
         let size = window.inner_size();
         let mut chain = Chain::new(
             &g,
@@ -951,6 +952,7 @@ impl Live {
                 loaded: keys.loaded,
                 timing,
             };
+            audio.flame = (self.living.as_ref()).map_or(Default::default(), |it| it.heard(control));
         }
         if let Some(experiment) = &self.playback.experiment {
             experiment.apply(&mut pose)?;

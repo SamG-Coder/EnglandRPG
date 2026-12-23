@@ -158,8 +158,7 @@ impl Shelf {
     pub fn append(self, scene: &mut Scene) -> Result<()> {
         for (model, mut surfaces) in self.0 {
             for it in &mut surfaces {
-                let chart = bytemuck::cast_slice(&it.chart);
-                let address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                let address = resident::place(&mut scene.maps, &it.chart)?;
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {
                     v.uv.z = map_address(address)?;

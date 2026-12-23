@@ -46,6 +46,8 @@ Build the village, check its geometry and placements, then start a walk.
 .\Village.cmd
 ~~~
 
+A build translates only the shaders whose text has changed. If you work in several checkouts, set `ENGLANDRPG_SHADER_STORE` to one directory for all of them, and each shader is translated once.
+
 The village opens at 1600 × 900 on the first run and remembers settings you apply. For [1440p and the gallery settings](#graphics), use `.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m`.
 
 For a smaller first build, the studio only needs the renderer toolchain and BlenderCLI. It works without Node or TreeGen.
@@ -131,7 +133,9 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away, **L** takes the torch and **T** waits. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+
+He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.
 
 The other men of the cast have their own day. Nicholas lodges in the north house and works in its yard beside the lean-to, and Alan lodges in the south house and helps with the harvest. They get up and eat by the sun, work under a roof when it rains, go to church on Sundays and feasts, and lie down at night. They open the yard gate and shut it behind them, step aside for each other and for the player, and wait where somebody blocks the only way. Whoever is at work gives him a glance and no more. A man turns round when he is spoken to. Everybody else of the parish is somewhere at every hour too, but only a fitted man can be seen. All these hours are invented.
 

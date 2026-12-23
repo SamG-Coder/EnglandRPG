@@ -192,6 +192,19 @@ impl Time {
     }
 }
 
+/// The light of one hour in the living village. All other scenes keep the sun
+/// that they were built under.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hour {
+    /// How far the eyes have opened: a factor for every source of light.
+    pub eyes: f32,
+    /// What the whole sky gives to level ground, against the old one.
+    pub sky: f32,
+    /// sunSky, moonSky, lowCloud, highCloud, moonDisc and night in
+    /// shaders/frame.glsl.
+    pub words: [Vec4; 6],
+}
+
 #[derive(Clone, Debug)]
 pub struct Pose {
     /// Blood that changed. Empty without an encounter.
@@ -203,6 +216,7 @@ pub struct Pose {
     pub dress: Vec<u32>,
     pub camera: Camera,
     pub light: [Vec4; 4],
+    pub hour: Option<Hour>,
     pub fill: Option<[Vec4; 4]>,
     /// Common power multiplier. The authored emitter position, colour,
     /// shutter and wind keep advancing even while the switch is off.
@@ -214,6 +228,7 @@ pub struct Pose {
     pub fire_power: f32,
     /// Flames that are carried. None without somebody who carries one.
     pub flames: Vec<crate::renderer::Flame>,
+    pub sparks: Vec<crate::renderer::Spark>,
 }
 
 impl Pose {
@@ -282,10 +297,13 @@ impl Scene {
             + size_of_val(self.indices.as_slice())
             + size_of_val(self.maps.as_slice())
             + size_of_val(self.wind.as_slice());
-        drop(self);
-        crate::load_mark(format_args!(
-            "released {bytes} CPU geometry, map and wind bytes"
-        ));
+        // Nobody has to wait until Windows has taken all of it back.
+        rayon_core::spawn(move || {
+            drop(self);
+            crate::load_mark(format_args!(
+                "released {bytes} CPU geometry, map and wind bytes"
+            ));
+        });
         retained
     }
 
@@ -380,6 +398,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             dress: self.dress.clone(),
             camera,
             light,
+            hour: None,
             fill: self.fill,
             gain: 1.,
             transforms,
@@ -389,6 +408,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             fire: if self.has_fires { time.wind } else { 0. },
             fire_power: 1.,
             flames: vec![],
+            sparks: vec![],
             weather: Default::default(),
         })
     }

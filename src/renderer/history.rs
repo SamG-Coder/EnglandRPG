@@ -142,6 +142,23 @@ pub(super) fn light_travel(eye: Vec3, panel: &[Vec4; 4], previous: Vec4) -> Ligh
     }
 }
 
+/// The same for a lamp that goes over the sky with the hour. A shadow may lag
+/// behind it by a quarter of the disc, which nobody sees, and light from
+/// everywhere by a few degrees. Where hardly any of the light comes from the
+/// lamp, the moon can take the place of the sun without a cut. `sky` is the
+/// light of the sky, now and before. It fades beside a fire that does not.
+pub(super) fn sun_travel(lamp: &[Vec4; 4], before: &[Vec4; 4], sky: [f32; 2]) -> LightTravel {
+    let way = |lamp: &[Vec4; 4]| lamp[0].truncate().normalize_or_zero();
+    let angle = way(lamp).distance(way(before));
+    let share = lamp[3].max(before[3]).x / (18000. * sky[1]);
+    let felt = angle * (20. * share).min(1.);
+    let faded = (sky[0] / sky[1]).ln().abs();
+    LightTravel {
+        diffuse: 0.5 * felt + 0.25 * faded,
+        direct: 4. * felt + 0.07 * faded,
+    }
+}
+
 /// The larger change in either of two lamps, as a share of the brighter
 /// one. A common gain is already carried by the history scale. A change in
 /// their balance is not, so it shortens the history like a moving lamp.
@@ -209,6 +226,27 @@ mod tests {
         assert!(jump.diffuse * 32. >= 1. && jump.direct * 110. >= 1.);
         let hold = light_travel(Vec3::ZERO, &lamp, lamp[0]);
         assert_eq!((hold.diffuse, hold.direct), (0., 0.));
+    }
+
+    #[test]
+    fn a_sun_that_creeps_costs_no_history_and_a_jump_of_the_hour_does() {
+        let sun = [Vec4::new(1536., -2048., 2048., 0.), Vec4::ZERO, Vec4::ZERO];
+        let at = |angle: f32, power: f32| {
+            let turn = glam::Quat::from_rotation_y(angle);
+            let place = (turn * sun[0].truncate()).extend(0.);
+            [place, sun[1], sun[2], Vec4::splat(power)]
+        };
+        // An hour takes four minutes, at 60 pictures a second.
+        let creeps = sun_travel(&at(1.8e-5, 18000.), &at(0., 18000.), [1.; 2]);
+        assert!(creeps.direct * 110. < 0.05 && creeps.diffuse * 32. < 0.01);
+        let jump = sun_travel(&at(0.1, 18000.), &at(0., 18000.), [1.; 2]);
+        assert!(jump.direct * 110. >= 1. && jump.diffuse * 32. >= 1.);
+        // The moon follows the sun when neither gives much.
+        let change = sun_travel(&at(2., 0.4), &at(0., 0.), [0.01; 2]);
+        assert!(change.diffuse * 32. < 1., "{}", change.diffuse);
+        // He walks out of a room with a fire into the night.
+        let out = sun_travel(&at(0., 0.4), &at(0., 0.4), [0.0104, 0.01]);
+        assert!((0.1..0.9).contains(&(out.diffuse * 32.)) && out.direct * 110. < 0.9);
     }
 
     #[test]

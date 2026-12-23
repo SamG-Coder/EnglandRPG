@@ -1,9 +1,12 @@
-use crate::motion::{Kind, Part, Thermal, Track};
+use crate::{
+    bulk,
+    motion::{Kind, Part, Thermal, Track},
+};
 use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use serde::Deserialize;
-use std::{collections::BTreeSet, fs, io::Read, path::Path, sync::LazyLock};
+use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 
 mod arms;
 pub(crate) mod fold;
@@ -178,14 +181,14 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     Ok(entries)
 }
 
-fn map_source(path: &Path) -> Result<(fs::File, usize)> {
-    let file = fs::File::open(path).context("material maps sidecar")?;
-    let len = file.metadata()?.len();
+/// The number of words in a file of maps.
+fn map_words(path: &Path) -> Result<usize> {
+    let len = fs::metadata(path).context("material maps sidecar")?.len();
     ensure!(
         (20..=512 * 1024 * 1024).contains(&len) && len.is_multiple_of(4),
         "invalid material package size"
     );
-    Ok((file, len as usize / 4))
+    Ok(len as usize / 4)
 }
 
 #[derive(Clone, Copy)]
@@ -242,27 +245,33 @@ impl Capacity {
 
 // Read only the original records. The spare capacity lets Site::place
 // append TreeGen recipes without reallocating entire village buffers.
-fn read_records<T: Pod>(source: &mut impl Read, len: usize, capacity: usize) -> Result<Vec<T>> {
+fn read_records<T: Pod + Send>(
+    path: &Path,
+    from: usize,
+    len: usize,
+    capacity: usize,
+) -> Result<Vec<T>> {
     let mut result = Vec::new();
     result.try_reserve_exact(capacity)?;
-    result.resize(len, T::zeroed());
-    source.read_exact(bytemuck::cast_slice_mut(&mut result))?;
+    bulk::read(&mut result, len, path, from)?;
     Ok(result)
 }
 
 fn read_geometry(
-    mut source: impl Read,
+    path: &Path,
     vertices: usize,
     triangles: usize,
     capacity: Capacity,
 ) -> Result<(Vec<Vertex>, Vec<u32>)> {
-    let points = read_records(&mut source, vertices, capacity.vertices)?;
-    let indices = read_records(&mut source, 3 * triangles, capacity.indices)?;
+    let first = vertices * size_of::<Vertex>();
     ensure!(
-        source.read(&mut [0])? == 0,
-        "scene payload grew during read"
+        fs::metadata(path)?.len() == (first + 12 * triangles) as u64,
+        "invalid scene payload size"
     );
-    Ok((points, indices))
+    Ok((
+        read_records(path, 0, vertices, capacity.vertices)?,
+        read_records(path, first, 3 * triangles, capacity.indices)?,
+    ))
 }
 
 impl Scene {
@@ -352,12 +361,9 @@ impl Scene {
             "bad scene version or counts"
         );
         let path = path.with_extension("bin");
-        let materials = desc
-            .maps
-            .then(|| map_source(&path.with_extension("maps")))
-            .transpose()?;
-        let words = materials.as_ref().map_or(0, |(_, n)| *n);
-        let mut capacity = Capacity::planned(&desc, &path, words)?;
+        let materials = path.with_extension("maps");
+        let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
+        let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
         ensure!(
             residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
             "too many residents"
@@ -388,20 +394,14 @@ impl Scene {
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
         } else {
-            let file = fs::File::open(&path)?;
-            let expected = desc.vertices * size_of::<Vertex>() + desc.triangles * 12;
-            ensure!(
-                file.metadata()?.len() == expected as u64,
-                "invalid scene payload size"
-            );
-            read_geometry(file, desc.vertices, desc.triangles, capacity)?
+            read_geometry(&path, desc.vertices, desc.triangles, capacity)?
         };
         let mut wind = Vec::new();
         if desc.site.is_some() && capacity.vertices > desc.vertices {
             wind.try_reserve_exact(capacity.vertices)?;
         }
-        let maps = if let Some((mut file, len)) = materials {
-            read_records(&mut file, len, capacity.map_words)?
+        let maps = if let Some(len) = words {
+            read_records(&materials, 0, len, capacity.map_words)?
         } else {
             // Site::place clears the unmapped sentinel on the first tree.
             let mut maps = Vec::new();
@@ -409,6 +409,7 @@ impl Scene {
             maps.push(0);
             maps
         };
+        crate::load_mark("the village read");
         let camera = Camera::new(desc.eye.into(), desc.aim.into(), desc.fov)?;
         let aim = Vec3::from(desc.aim);
         let light = desc.light.map(|v| Vec3::from(v).extend(0.));
@@ -474,10 +475,12 @@ impl Scene {
         if let Some(mut site) = scene.site.take() {
             site.place(&mut scene, &path)?;
             scene.site = Some(site);
+            crate::load_mark("trees planted");
         }
         for (k, outfit) in outfits.into_iter().enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32)?;
+            crate::load_mark(format_args!("man {k}"));
         }
         if let Some(rack) = rack {
             rack.append(&mut scene)?;
@@ -487,7 +490,9 @@ impl Scene {
         if armed {
             spare::append(&mut scene);
         }
+        crate::load_mark("small things");
         hair::gather(&mut scene);
+        crate::load_mark("hair gathered");
         scene.validate()?;
         Ok(scene)
     }
@@ -566,14 +571,16 @@ impl Scene {
             );
         }
         ensure!(
-            self.indices.len().is_multiple_of(3)
-                && !self.indices.is_empty()
-                && self
-                    .indices
-                    .iter()
-                    .all(|&i| (i as usize) < self.vertices.len()),
-            "index outside vertex buffer"
+            self.indices.len().is_multiple_of(3) && !self.indices.is_empty(),
+            "incomplete triangles"
         );
+        bulk::check(&self.indices, |_, piece| {
+            ensure!(
+                (piece.iter()).all(|&i| (i as usize) < self.vertices.len()),
+                "index outside vertex buffer"
+            );
+            Ok(())
+        })?;
         ensure!(
             self.wind.is_empty() || self.wind.len() == self.vertices.len(),
             "wind vertex count"
@@ -610,13 +617,14 @@ impl Scene {
                 _ => 0.,
             };
             let indices = &self.indices[*first * 3..(*first + count) * 3];
-            ensure!(
-                indices
-                    .iter()
-                    .all(|&i| self.vertices[i as usize].color.w == expected),
-                "light membership disagrees with section role for {}",
-                p.name
-            );
+            bulk::check(indices, |_, piece| {
+                ensure!(
+                    (piece.iter()).all(|&i| self.vertices[i as usize].color.w == expected),
+                    "light membership disagrees with section role for {}",
+                    p.name
+                );
+                Ok(())
+            })?;
             if p.thermal != Thermal::Cold {
                 ensure!(
                     matches!(
@@ -637,7 +645,14 @@ impl Scene {
             "incomplete or excessive partition"
         );
         let entries = map_entries(&self.maps)?;
-        for v in &self.vertices {
+        bulk::check(&self.vertices, |_, piece| {
+            self.validate_vertices(piece, &entries)
+        })?;
+        self.validate_materials()
+    }
+
+    fn validate_vertices(&self, vertices: &[Vertex], entries: &BTreeSet<usize>) -> Result<()> {
+        for v in vertices {
             let mapped_interface = v.uv.z >= 0. && v.uv.w > 1.;
             let glass = v.uv.z == -2. || mapped_interface;
             let max_tint = if glass {
@@ -690,6 +705,12 @@ impl Scene {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// The corners of a triangle agree about its material, and lamps are
+    /// where the light is taken from.
+    fn validate_materials(&self) -> Result<()> {
         // A light hit and a sampled point must describe the same rectangle.
         let corners = [self.light, self.fill.unwrap_or_default()].map(|p| {
             let [center, u, v, _] = p.map(|v| v.truncate());
@@ -700,8 +721,9 @@ impl Scene {
                 center - u + v,
             ]
         });
-        let mut panels = [Vec::new(), Vec::new()];
-        for tri in self.indices.chunks_exact(3) {
+        let panels = std::sync::Mutex::new([Vec::new(), Vec::new()]);
+        let (triangles, _) = self.indices.as_chunks::<3>();
+        let agree = |tri: &[u32; 3]| {
             let a = self.vertices[tri[0] as usize];
             let mut mask = 0u8;
             for &i in tri {
@@ -722,9 +744,12 @@ impl Scene {
                 }
             }
             if a.color.w > 0. {
-                panels[a.color.w as usize - 1].push(mask);
+                panels.lock().unwrap()[a.color.w as usize - 1].push(mask);
             }
-        }
+            Ok(())
+        };
+        bulk::check(triangles, |_, piece| piece.iter().try_for_each(agree))?;
+        let mut panels = panels.into_inner().unwrap();
         for panel in &mut panels[..1 + usize::from(self.fill.is_some())] {
             panel.sort_unstable();
             ensure!(
@@ -759,17 +784,23 @@ mod tests {
             indices: 9,
             map_words: 0,
         };
-        let (v, t) = read_geometry(&payload[..], 3, 1, capacity).unwrap();
+        let path = std::env::temp_dir().join(format!("englandrpg-scene-{}", std::process::id()));
+        let read = |payload: &[u8]| {
+            fs::write(&path, payload).unwrap();
+            read_geometry(&path, 3, 1, capacity)
+        };
+        let (v, t) = read(&payload).unwrap();
         assert!(v.capacity() >= 23 && t.capacity() >= 9);
         assert_eq!(
             bytemuck::cast_slice::<Vertex, u8>(&v),
             bytemuck::cast_slice::<Vertex, u8>(&bytes)
         );
         assert_eq!(t, [2, 0, 1]);
-        assert!(read_geometry(&payload[..payload.len() - 1], 3, 1, capacity).is_err());
-        assert!(read_geometry(&payload[..32], 3, 1, capacity).is_err());
+        assert!(read(&payload[..payload.len() - 1]).is_err());
+        assert!(read(&payload[..32]).is_err());
         payload.push(0);
-        assert!(read_geometry(&payload[..], 3, 1, capacity).is_err());
+        assert!(read(&payload).is_err());
+        fs::remove_file(path).unwrap();
     }
 
     #[test]
