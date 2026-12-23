@@ -34,7 +34,7 @@ void main() {
     if(traceFrom(start,ray,.0,160.,false,h)) {
         Vertex a=loadVertex(corner(h.tri,0));
         bool sheet=a.tex.z>=0. && a.tex.w>0. && a.tex.w<=1.;
-        bool ground=a.tex.z==0. && a.tex.w<0.;
+        bool ground=isEarth(a);
         outCell=vec4(top-h.t,sheet?.31:0.,splash(h,a,sheet,ground),float(ground));
     }
     skyData[rainIndex(c,level)]=outCell;

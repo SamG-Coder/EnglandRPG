@@ -21,6 +21,8 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 
 #[cfg(test)]
 mod breeze_test;
+#[cfg(test)]
+mod dawn_test;
 pub(crate) mod diagnostics;
 mod fire;
 pub use fire::{CARRIED, Coals, FLAME_POINTS, Flame, Iron};
