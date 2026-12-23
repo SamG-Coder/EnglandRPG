@@ -2,6 +2,7 @@
 //! the eyes open for it. One always stands for what the village had from the
 //! sun that it was built under, so everything made for that light still
 //! holds. docs/engineering/holding/sky.md has the sources.
+use super::eyes::Eyes;
 use crate::{
     motion::{Hour, Pose},
     parish::Heavens,
@@ -158,10 +159,10 @@ fn opened(less: f32) -> [f32; 2] {
     if less <= 0. {
         return [less, 0.];
     }
-    let seen = 1.3 * less / (less + 1.3) + (less / 12.6).powi(2);
+    let seen = 1.3 * less / (less + 1.3) + (less / 12.17).powf(1.81);
     let all = less - seen;
     let eyes = WIDE * (1. - (-all / WIDE).exp());
-    [eyes, all - eyes]
+    [eyes, (all - eyes).max(0.)]
 }
 
 /// The small clouds of a fine day break up in the late afternoon, when the
@@ -192,10 +193,15 @@ pub(super) struct Light {
     tint: Vec3,
     sky: f32,
     words: [Vec4; 6],
-    /// Stops by which the eyes open in the open air.
+    /// Stops by which the eyes open in the open air, and by which the night
+    /// was brought nearer to them.
     pub open: f32,
-    /// How much of the colours is lost out there, and how far the eyes go by
-    /// the light of fires instead of the day's.
+    pub lift: f32,
+    /// How bright the land looks to them, against the old day, and how far it
+    /// is dawn or dusk and not day or night.
+    pub seen: f32,
+    pub dusk: f32,
+    /// How much of the colours is lost out there, and how far the day is over.
     grey: f32,
     pub dark: f32,
 }
@@ -229,6 +235,7 @@ impl Light {
         let [fair, rain] = [seen(all, from_sun + from_moon), deep].map(|l| -l.log2());
         let less = fair + (rain - fair) * closed(deck);
         let [open, lift] = opened(less);
+        let dark = ((less - 4.) / 8.).clamp(0., 1.);
         let by_sun = day > GONE;
         let (lamp, power) = if by_sun { (sun, 1.) } else { (moon, shine) };
         // A low light reaches a cloud past many others, and it is not quite
@@ -251,41 +258,34 @@ impl Light {
                 Vec4::X * sky[2] / all,
             ],
             open,
+            lift,
+            seen: (open + lift - less).exp2(),
+            dusk: ((less - 0.5) / 2.5).clamp(0., 1.) * (1. - dark),
             grey: ((less - 9.) / 8.).clamp(0., 1.),
-            dark: ((less - 4.) / 8.).clamp(0., 1.),
+            dark,
         }
     }
 
-    /// How much light level ground gets, against the old day. The floor of a
-    /// room gets nearly all of it from the sun in its door and windows. C
-    pub fn ground(&self, indoors: f32) -> f32 {
-        let direct = SEEN.dot(self.tint) * self.lamp.z.max(0.) / OLD;
-        let from_sky = 0.315 - 0.265 * indoors;
-        (1. - from_sky) * direct + from_sky * self.sky
-    }
-
-    /// The pose stands in this light, for eyes that have opened by `stops`.
-    /// `fire` is how much they have got used to a fire near them, and `room`
-    /// how much to a torch in a dark room.
-    pub fn show(&self, pose: &mut Pose, stops: f32, fire: f32, room: f32) {
+    /// The pose stands in this light, and these eyes look at it. The place
+    /// they look from has opened them by `stops` already.
+    pub fn show(&self, pose: &mut Pose, eyes: Eyes, stops: f32) {
         let old = pose.light[0].truncate().normalize_or_zero();
         let turn = Quat::from_rotation_arc(old, self.lamp);
         for edge in &mut pose.light[..3] {
             *edge = (turn * edge.truncate()).extend(edge.w);
         }
-        // To eyes that live by a fire the night outside is darker again. C
-        let far = (-3. * fire * self.dark).exp2();
+        let far = (-eyes.held).exp2();
         pose.light[3] *= (self.tint * far).extend(1.);
-        let eyes = stops.exp2();
-        let mut words = self.words;
-        words[5].y = eyes * fire;
-        words[5].z = 0.7 * self.grey * (1. - fire);
-        words[5].w = (self.dark * (0.35 + 0.65 * fire)).max(room);
+        let open = (eyes.open.unwrap_or(stops) - stops).exp2();
+        let [sun, moon, low, high, disc, mut night] = self.words;
+        night.y = open * eyes.fire;
+        night.z = 0.7 * self.grey;
+        night.w = 0.35 * self.dark;
         pose.hour = Some(Hour {
-            eyes,
-            shown: 0.,
+            eyes: open,
+            him: None,
             sky: self.sky * far,
-            words,
+            words: [sun, moon, low, high, disc, night, eyes.cones()],
         });
     }
 }
@@ -311,7 +311,9 @@ mod tests {
     /// How bright a wide view looks and how bright level ground does, in
     /// stops against the old day.
     fn looks(light: &Light) -> [f32; 2] {
-        [seen(light.sky, light.tint), light.ground(0.)].map(|l| l.log2() + light.open)
+        let direct = SEEN.dot(light.tint) * light.lamp.z.max(0.) / OLD;
+        let ground = 0.685 * direct + 0.315 * light.sky;
+        [seen(light.sky, light.tint), ground].map(|l| l.log2() + light.open)
     }
 
     #[test]

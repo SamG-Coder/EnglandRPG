@@ -95,6 +95,10 @@ void main(){
     // the ray. Use camera Z for hardware depth and reserve zero for sky.
     float z=max(.015,g.w*dot(frame.forward.xyz,ray));
     float depth=sky?0.:.015/z;
+    // To eyes that are open for the night a flame is ten thousand times as
+    // bright as the ground. The network would set itself to the flame and draw
+    // the ground in coarse steps. The screen shows no more than this. C
+    if(byHour())hdr=min(hdr,vec3(40./max(frame.view.x,1.e-6)));
     hdr=clamp(hdr,vec3(0.),vec3(64000.));
     imageStore(radianceImage,p,vec4(hdr,1.));
     imageStore(depthImage,p,vec4(depth));

@@ -1,37 +1,20 @@
 //! The light of the hour, eyes that get used to it, and waiting for another
 //! hour.
 use super::*;
-use crate::{
-    parish::{Kind, Moment},
-    site::Interior,
-};
-use glam::{Vec2, Vec4};
+use crate::{parish::Moment, site::Interior};
+use eyes::{Eyes, Place};
+use glam::Vec2;
 use light::Light;
 
+pub(super) use eyes::Look;
+
+mod eyes;
 mod light;
 
 /// Seconds of the village in one second: an hour takes four minutes.
 pub(super) const PACE: f64 = 15.;
-/// In a dark room they open by no more than this. C
-const INDOORS: f32 = 9.5;
-/// With a torch in his hand he sees by that at night, and they open so far. C
-const LIT: f32 = 6.5;
-/// Seconds in which they get used to its light, and the stops of a room that
-/// is dark by day. C
-const USED: f32 = 1.5;
-const GLOOM: f32 = 3.;
-/// How far he can be dazzled, and how blind he can be, in stops. C
-const GLARE: f32 = 2.;
-const BLIND: f32 = 6.;
-/// Whoever is on a page is seen at every hour. Of what the ground at his
-/// place lacks to so much light, in stops, this part is made up for. Beside a
-/// torch so many stops are enough. C
-const FAIR: f32 = 0.4;
-/// A page never shows less than the village does, nor more than so many stops
-/// above it. The picture is made for the village and has no more to give. C
-const SHOWN: f32 = 3.;
-const MADE_UP: f32 = 0.8;
-const TORCH: f32 = 5.7;
+/// Half the width of a man on a page, in metres.
+const HALF: f32 = 0.3;
 /// He may shift his feet so far while he thinks about waiting, in metres.
 const STAYS: f32 = 0.6;
 
@@ -92,36 +75,13 @@ impl Mark {
     }
 }
 
-/// How far the eyes have opened, in stops, the room they are in included.
-#[derive(Clone, Copy, Default)]
-struct Eyes(Option<f32>);
-
-impl Eyes {
-    /// They close in a moment and open in a few seconds.
-    fn follow(&mut self, goal: f32, dt: f32) {
-        let from = (self.0.unwrap_or(goal)).clamp(goal - BLIND, goal + GLARE);
-        let seconds = if from < goal { 1.5 } else { 0.35 };
-        self.0 = Some(goal + (from - goal) * (-dt / seconds).exp());
-    }
-}
-
-/// How many stops the eyes open in the light of a fire and no other. It falls
-/// with the square of the distance, and the eyes make up for most of that. C
-fn by_the_fire(light: f32) -> f32 {
-    (1.2 - 0.85 * light.log2()).max(0.)
-}
-
 #[derive(Default)]
 pub(super) struct Hours {
-    /// All rooms, and whether a fire burns in them.
     rooms: Vec<Interior>,
-    warm: Vec<bool>,
-    /// Where the fires are and how strong they burn.
-    fires: Vec<Vec4>,
+    /// The last picture, and the eyes that get used to it.
+    pub look: Look,
     eyes: Eyes,
-    /// How far they live by the torch in his hand, up to one.
-    torch: f32,
-    /// The hour and the place of the last picture.
+    /// The hour and the place of it.
     last: Option<(Moment, Vec3)>,
     /// What he thinks of waiting for, and where he stood when he began.
     waits: Option<(Mark, Vec2)>,
@@ -139,56 +99,23 @@ impl Hours {
 
     pub fn settle(&mut self, scene: &Scene) {
         self.rooms = (scene.site.as_ref()).map_or(vec![], |site| site.interiors.clone());
-        self.fires = (scene.hearths().iter()).map(|f| Vec4::from(*f)).collect();
-        let burns =
-            |room: &Interior| (self.fires.iter()).any(|fire| room.margin(fire.truncate()) > -0.3);
-        // Bays of one hall have the same doors and windows.
-        let one = |a: &Interior, b: &Interior| !a.openings.is_empty() && a.openings == b.openings;
-        self.warm = (self.rooms.iter())
-            .map(|room| burns(room) || self.rooms.iter().any(|b| one(room, b) && burns(b)))
-            .collect();
     }
 
-    /// The stops of the room around this place, and how much of its light
-    /// comes from a fire.
-    fn room(&self, eye: Vec3) -> (f32, f32) {
-        let (stops, room) = Interior::at_eye(&self.rooms, eye);
-        let warm = room.is_some_and(|room| {
-            (self.rooms.iter().zip(&self.warm)).any(|(r, warm)| *warm && std::ptr::eq(r, room))
-        });
-        let inside = room.map_or(0., |room| (stops / room.stops).min(1.));
-        (stops, if warm { inside } else { 0. })
-    }
-
-    /// How many stops the eyes open for the light at this place, if they open
-    /// by `open` under the sky, and altogether by `most`.
-    fn goal(&self, at: Vec3, open: f32, most: f32) -> f32 {
-        let (stops, fire) = self.room(at);
-        let goal = (stops + open).min(most);
-        let light = |f: &Vec4| f.w / f.truncate().distance_squared(at).max(0.25);
-        let by_fire = stops + by_the_fire(self.fires.iter().map(light).sum());
-        goal + fire * (goal.min(by_fire) - goal)
-    }
-
-    /// The same for a man on a page.
-    fn goal_for(&self, him: Vec3, light: &Light, torch: bool) -> f32 {
-        let indoors = self.room(him).0.min(1.);
-        let dark = (FAIR / light.ground(indoors)).log2() - light.open;
-        let open = light.open + MADE_UP * dark.max(0.);
-        self.goal(him, open, if torch { TORCH } else { f32::MAX })
-    }
-
-    /// A page shows him in the light that falls on him, wherever the lens
-    /// stands. The village around him keeps its own.
-    pub fn show_him(&self, him: Vec3, parish: &Parish, pose: &mut Pose) {
-        let light = Light::of(&parish.now.heavens(), pose.weather.deck);
-        let near = |at: Vec4| at.truncate().distance(him) < 2.;
-        let torch = (pose.flames.iter()).any(|flame| flame.power > 0.3 && near(flame.line[0]));
-        let goal = self.goal_for(him, &light, torch);
-        let (stops, _) = self.room(pose.camera.eye);
-        if let Some(hour) = &mut pose.hour {
-            hour.shown = (goal - stops - hour.eyes.log2()).clamp(0., SHOWN);
-        }
+    /// A page shows him to eyes that get used to him alone, wherever the lens
+    /// stands. Returns whether they have seen him yet.
+    pub fn show_him(&self, him: Vec3, pose: &mut Pose) -> bool {
+        let lens = pose.camera;
+        let right = lens.forward.cross(Vec3::Z).normalize_or_zero();
+        let to = him - lens.eye;
+        let wide = 2. * (0.5 * lens.fov.to_radians()).tan() * to.dot(lens.forward);
+        let Some(hour) = pose.hour.as_mut().filter(|_| wide > 0.1) else {
+            return true;
+        };
+        hour.him = Some([0.5 + to.dot(right) / wide, HALF / wide]);
+        let more = self.eyes.page.unwrap_or(0.).exp2();
+        hour.eyes *= more;
+        hour.words[5].y *= more;
+        self.eyes.page.is_some()
     }
 }
 
@@ -235,34 +162,25 @@ impl System for Hours {
         let busy = now.fights() || now.parish.sought();
         self.waits = self.waits.filter(|(_, at)| !busy && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
-        let Light { open, dark, .. } = Light::of(&moment.heavens(), now.weather.deck);
-        let torch = now.parish.man.torch.as_ref().filter(|it| it.lit);
-        let torch = torch.and_then(|it| now.kinds.of(it));
-        let lives = f32::from(u8::from(torch.is_some_and(Kind::is_torch)));
-        // After an hour in the dark, or at another place, they are used to it.
         let same =
             |(then, at): (Moment, Vec3)| moment.since(then).abs() < 120. && at.distance(eye) < 2.;
-        if !self.last.is_some_and(same) {
-            (self.eyes, self.torch) = (Eyes::default(), lives);
-        }
-        self.torch += (lives - self.torch) * (1. - (-now.dt / USED).exp());
+        let new = !self.last.is_some_and(same);
         self.last = Some((moment, eye));
-        let goal = self.goal(eye, open, INDOORS.max(open));
-        // Beside a hearth it only keeps them from opening further.
-        let fire = self.room(eye).1;
-        let by_torch = LIT + fire * (goal.min(LIT) - LIT);
-        let goal = goal + self.torch * dark * (by_torch - goal);
-        self.eyes.follow(goal, now.dt);
+        let (stops, room) = Interior::at_eye(&self.rooms, eye);
+        let place = Place {
+            light: Light::of(&moment.heavens(), now.weather.deck),
+            stops,
+            inside: room.map_or(0., |room| (stops / room.stops).min(1.)),
+            new,
+        };
+        self.eyes.go(&self.look, &place);
         Ok(())
     }
 
     fn show(&self, parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
         let light = Light::of(&parish.now.heavens(), pose.weather.deck);
-        let (stops, fire) = self.room(pose.camera.eye);
-        let eyes = self.eyes.0.unwrap_or(stops) - stops;
-        // In a dark room they get used to its colour by day too.
-        let near = self.torch * (stops / GLOOM).min(1.);
-        light.show(pose, eyes, fire.max(self.torch), near);
+        let (stops, _) = Interior::at_eye(&self.rooms, pose.camera.eye);
+        light.show(pose, self.eyes, stops);
     }
 }
 
@@ -341,89 +259,19 @@ mod tests {
     }
 
     #[test]
-    fn a_man_on_a_page_can_be_seen_at_every_hour() {
-        let room: Interior = serde_json::from_value(serde_json::json!({
-            "center": [0., 0., 1.5], "half": [5., 2.2, 2.], "angle": 0., "stops": 5., "openings": []
-        }))
-        .unwrap();
-        let hours = |fires: Vec<Vec4>| Hours {
-            rooms: vec![room.clone()],
-            warm: vec![!fires.is_empty()],
-            fires,
-            ..Hours::default()
-        };
-        let (dark, warm) = (hours(vec![]), hours(vec![Vec4::new(2., 0., 0.1, 0.86)]));
-        let [lane, house] = [20., 0.].map(|x| Vec3::new(x, 0., 1.3));
-        for half in 0..48 {
-            let hour = f64::from(half) / 2.;
-            let light = Light::of(&on(5, hour).heavens(), 0.);
-            for (him, stops, indoors) in [(lane, 0., 0.), (house, 5., 1.)] {
-                let goal = dark.goal_for(him, &light, false);
-                let looks = (goal - stops + light.ground(indoors).log2()).exp2();
-                assert!((0.1..1.05).contains(&looks), "{hour} {him} {looks}");
-                // By day a page looks like everything else.
-                let more = goal - dark.goal(him, light.open, f32::MAX);
-                assert!(
-                    more >= 0. && (!(7. ..17.).contains(&hour) || more < 0.3),
-                    "{hour} {more}"
-                );
-                assert!(dark.goal_for(him, &light, true) <= TORCH.min(goal));
-            }
-            // The light of a fire is enough at night, and by day it is nothing.
-            let by_fire = warm.goal_for(house, &light, false);
-            assert!((4.9..8.5).contains(&by_fire), "{hour} {by_fire}");
-        }
-    }
-
-    #[test]
-    fn a_fire_keeps_the_eyes_from_opening_and_less_so_from_afar() {
-        let at = |metres: f32| by_the_fire(0.86 / (metres * metres));
-        assert!((at(1.) - 1.4).abs() < 0.1 && (at(4.) - at(2.) - 1.7).abs() < 1e-4);
-        // By day a fire changes nothing, however near he is.
-        assert!(at(0.5) >= 0.);
-        assert_eq!(3f32.min(by_the_fire(0.)), 3.);
-    }
-
-    #[test]
-    fn eyes_open_slowly_and_close_fast_at_any_rate() {
-        let after = |goals: [f32; 2], seconds: f32, hz: f32| {
-            let mut eyes = Eyes::default();
-            eyes.follow(goals[0], 1. / hz);
-            assert_eq!(eyes.0, Some(goals[0]));
-            for _ in 0..(seconds * hz).round() as usize {
-                eyes.follow(goals[1], 1. / hz);
-            }
-            eyes.0.unwrap()
-        };
-        for hz in [30., 60., 144.] {
-            let same = |goals, seconds| {
-                let now = after(goals, seconds, hz);
-                assert!((now - after(goals, seconds, 60.)).abs() < 0.01);
-                now
-            };
-            // Into a house, and out of it again.
-            assert!(same([0., 3.4], 0.5) < 1.2 && same([0., 3.4], 6.) > 3.3);
-            assert!(same([3.4, 0.], 0.5) < 0.6 && same([3.4, 0.], 2.) < 0.02);
-            // However great the change, he is not blind or dazzled for long.
-            assert!(same([0., 9.], 1. / 6.) > 3. && same([9., 0.], 1. / 6.) < 2.);
-        }
-    }
-
-    #[test]
     fn by_his_own_torch_he_sees_less_of_the_night_and_the_same_of_the_day() {
         let room = Scene::load(std::path::Path::new("fixtures/room/room.json")).unwrap();
         let room = room.pose(motion::Time::at(0.)).unwrap();
         let walk = crate::people::tests::level(0.);
-        let seen = |hour: f64, lit: bool, hz: f32| {
+        let shows = |hour: f64, lit: bool, hz: f32| {
             let mut floor =
                 Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
             let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
             living.parish.now = on(5, hour);
-            living.parish.man.torch = Some(Thing {
-                lit,
-                ..Thing::new("torch")
-            });
             let view = scene::Camera::new(1.6 * Vec3::Z, Vec3::new(0., 1., 1.6), 60.).unwrap();
+            // By day only the flame itself is brighter than what is there.
+            let torch = if hour == 12. { 0.01 } else { 0.4 };
+            let sees = [(1. - torch, -9., false), (torch, -9., lit)];
             for _ in 0..(8. * hz) as usize {
                 let around = Around {
                     floor: &mut floor,
@@ -434,6 +282,7 @@ mod tests {
                     lens: view,
                     weather: Default::default(),
                 };
+                living.sees(Some(eyes::tests::picture(&sees)), 1. / hz);
                 let mut frames = vec![walk.sample(0.)];
                 living.advance(1. / hz, around, &mut frames).unwrap();
             }
@@ -442,16 +291,16 @@ mod tests {
             pose.hour.unwrap()
         };
         for hz in [30., 60., 144.] {
-            let [dark, lit] = [false, true].map(|lit| seen(23., lit, hz));
-            println!(
-                "{hz}: eyes {} and {}, sky {} and {}",
-                dark.eyes, lit.eyes, dark.sky, lit.sky
-            );
-            assert!((lit.eyes.log2() - LIT).abs() < 0.05 && lit.eyes > dark.eyes);
-            assert!(lit.sky < 0.2 * dark.sky && lit.words[5].w > 0.95 && dark.words[5].w < 0.4);
-            let [dark, lit] = [false, true].map(|lit| seen(12., lit, hz));
-            assert!((lit.eyes - dark.eyes).abs() < 1e-3 && (lit.sky - dark.sky).abs() < 1e-3);
-            assert_eq!(lit.words[5].w, dark.words[5].w);
+            let [dark, lit] = [false, true].map(|lit| shows(23., lit, hz));
+            let [night, less] = [dark, lit].map(|it| it.eyes * it.sky);
+            assert!((0.1..0.25).contains(&(less / night)), "{hz} {night} {less}");
+            // His torch turns from orange to cream.
+            assert!(lit.words[6].w > 0.95 && dark.words[6].w == 0.);
+            let [without, with] = [false, true].map(|lit| {
+                let it = shows(12., lit, hz);
+                [it.eyes, it.sky, it.words[6].w]
+            });
+            assert_eq!(without, with);
         }
     }
 }

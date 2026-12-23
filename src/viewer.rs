@@ -680,7 +680,7 @@ impl Live {
             if let Some(mut levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
                 // The night is quiet too, though not silent.
                 let dark = self.work.as_ref().map_or(0., |work| work.week.dark());
-                let dark = self.living.as_ref().map_or(dark, |living| living.dark());
+                let dark = self.living.as_ref().map_or(dark, |living| living.quiet());
                 levels.master = (f32::from(levels.master) * (1. - 0.86 * dark)).round() as u8;
                 audio.update(self.renderer.sound_field()?, levels);
             } else {
@@ -759,6 +759,12 @@ impl Live {
         let dt = if o.bench.is_some() { 1. / 60. } else { dt };
         // Between two days the picture is dark and the world stands still.
         let whole = dt;
+        // Eyes get used to the light behind a page too.
+        let looks = match panel {
+            None => dt,
+            Some(_) if o.smoke > 0 => 1. / self.replay_hz,
+            Some(_) => live_step(interval.as_secs_f32()),
+        };
         let dt = match (&mut self.work, &self.bout, &self.gate, &self.errand) {
             (Some(work), Some(bout), Some(gate), Some(job)) => {
                 let eye = self.grounded.then_some(r.camera.eye);
@@ -929,6 +935,7 @@ impl Live {
                 lens: camera,
                 weather: self.playback.conditions(),
             };
+            living.sees(r.seen()?, looks);
             camera = living.advance(dt, around, frames)?;
             self.cue = living.cue().unwrap_or(self.cue);
         }

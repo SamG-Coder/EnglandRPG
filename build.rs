@@ -17,7 +17,7 @@ fn main() {
 }
 
 /// The entry points of the game. The first ones take the compiler longest.
-const SHADERS: [&str; 34] = [
+const SHADERS: [&str; 35] = [
     "support",
     "field_edges",
     "trace",
@@ -36,6 +36,7 @@ const SHADERS: [&str; 34] = [
     "rain_catch",
     "rain_fall",
     "listen",
+    "meter",
     "sr_input",
     "rr_input",
     "sr_display",
