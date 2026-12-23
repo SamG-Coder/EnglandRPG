@@ -831,6 +831,10 @@ class Layers:
 
     def __init__(self, start, gap, near):
         self.start, self.gap, self.near = start.copy(), gap, near
+        self.forget()
+
+    def forget(self):
+        """After a fold has been freed, the old sides are no longer right."""
         self.known = np.zeros(1, np.int64)
         self.met = np.zeros(1, FLOAT)
 

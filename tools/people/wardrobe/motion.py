@@ -37,6 +37,24 @@ PLACE = np.dtype(
 )
 
 
+def within(cells, points):
+    """The nearest place in one cell for each point, as the shares across and
+    along that a file stores, and the distance to it."""
+    a, b, c, d = cells.transpose(1, 0, 2)
+    u = v = np.full((len(points), 1), 0.5)
+    for _ in range(5):
+        off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points
+        x = (b - a) * (1 - v) + (d - c) * v
+        y = (c - a) * (1 - u) + (d - b) * u
+        xx, xy, yy = ((m * n).sum(1, keepdims=True) for m, n in ((x, x), (x, y), (y, y)))
+        ox, oy = (off * x).sum(1, keepdims=True), (off * y).sum(1, keepdims=True)
+        det = np.maximum(xx * yy - xy * xy, 1e-6)
+        u = np.clip(u - (ox * yy - oy * xy) / det, 0.0, 1.0)
+        v = np.clip(v - (oy * xx - ox * xy) / det, 0.0, 1.0)
+    off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points
+    return np.rint(np.column_stack((u, v)) * 65535), length(off)
+
+
 def scatter(points, spacing, rng):
     """Evenly spread points no closer than the spacing."""
     tree = cKDTree(points)
@@ -225,24 +243,22 @@ class Motion:
             near = cKDTree(place.mean(1)).query(points[own], k=8)[1]
             least = np.full(len(own), np.inf)
             for k in near.T:
-                a, b, c, d = place[k].transpose(1, 0, 2)
-                u = v = np.full((len(own), 1), 0.5)
-                for _ in range(5):
-                    off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points[own]
-                    x = (b - a) * (1 - v) + (d - c) * v
-                    y = (c - a) * (1 - u) + (d - b) * u
-                    xx, xy, yy = ((m * n).sum(1, keepdims=True) for m, n in ((x, x), (x, y), (y, y)))
-                    ox, oy = (off * x).sum(1, keepdims=True), (off * y).sum(1, keepdims=True)
-                    det = np.maximum(xx * yy - xy * xy, 1e-6)
-                    u = np.clip(u - (ox * yy - oy * xy) / det, 0.0, 1.0)
-                    v = np.clip(v - (oy * xx - ox * xy) / det, 0.0, 1.0)
-                off = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - points[own]
-                away = length(off)
+                uv, away = within(place[k], points[own])
                 better = away < least
                 least[better] = away[better]
-                uv = np.rint(np.column_stack((u, v)) * 65535)
                 found[own[better]] = np.column_stack((corners[k], uv))[better]
         return found
+
+    def nearest(self, points):
+        """The nodes of the front or back that lie closest to some places."""
+        body = np.flatnonzero(~self.sleeve)
+        return body[cKDTree(self.points[body]).query(points)[1]]
+
+    def hold(self, points, corners):
+        """One wide cell for a stiff thing that lies on the cloth. It follows
+        these four nodes together."""
+        cell = np.broadcast_to(corners, (len(points), 4))
+        return np.column_stack((cell, within(self.points[cell], points)[0])).astype("<u2")
 
     def bridge(self, left, right, across, along):
         """Bind a patch between two edges of nodes, such as behind the slit."""

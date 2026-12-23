@@ -4,7 +4,7 @@ The first adult is an illustrative fitting for [gate 5](../../docs/production/pl
 
 ## Prepare a local fitting
 
-Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `ef8f9ba`, which adds `--natural-groom` to the draft and writes the men 1, 6, 8, 9 and 10 with it. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
+Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `6d629f4`, which adds `--natural-groom` to the draft and writes all men but 3 and 4 with it. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
 
 In the HumanGenProc checkout, after staging the verified public site, run
 
@@ -119,6 +119,18 @@ The same cote comes in four cloths. `cote` is blue, `russet-cote` brown,
 `grey-cote` undyed and `madder-cote` a dull red. Only the colour differs. The
 statute [M18](../../docs/history/sources.md) names russet and undyed blanket as
 the cloth of ploughmen and shepherds in 1363. Which man wears which is ours.
+
+`blue-hood`, `russet-hood`, `grey-hood` and `madder-hood` add a hood of thick
+wool with a cape over the shoulders. It needs a cote below it. The solver
+raises the hood over his head, draws the edge at the face back and lets it
+fall, so it lies round his neck as a man leaves it at work. This takes about
+two minutes. Each cloth has its own folds and its own length of tail. The hood
+shares the texture of the cote, because the game has room for the skin and four
+cloths of one man.
+
+`purse` hangs a small leather purse on the girdle, in front on his left. The
+hood and the purse follow the moving cote. What is known about them and what is
+ours stands under [Hood and purse](../../docs/history/people.md#hood-and-purse).
 
 On some builds the upper arm lies so close to the ribs that the hung cloth
 catches in itself there. After twenty vain rounds the two layers may be

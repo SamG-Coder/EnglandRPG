@@ -29,6 +29,14 @@ TURN = 13.0  # hem allowance
 RIM = np.arange(0.0, 15.0, 1.75)  # lines of the finished mesh along the open neck
 
 
+def take(field, chart):
+    """Values of a field at rows and columns between its nodes."""
+    at = np.moveaxis(chart, -1, 0)
+    if field.ndim == 2:
+        return map_coordinates(field, at, order=1, mode="nearest")
+    return np.stack([map_coordinates(f, at, order=1, mode="nearest") for f in np.moveaxis(field, -1, 0)], -1)
+
+
 def noise(size, spacing, wave, rng):
     """Band limited waves along a seam."""
     raw = rng.normal(size=size + 64)
@@ -37,11 +45,11 @@ def noise(size, spacing, wave, rng):
     return smooth[32 : size + 32] / max(smooth.std(), 1.0e-6)
 
 
-class Surface:
-    """The hung cloth at the resolution of the finished mesh."""
+class Hung:
+    """Hung cloth of any cut at the resolution of the finished mesh."""
 
-    def __init__(self, fine, grids):
-        self.layout = Layout(*(DETAIL * n for n in (pattern.ROWS, pattern.HALF, pattern.YOKE, pattern.SLEEVE)))
+    def __init__(self, layout, fine, grids):
+        self.layout = layout.finer(DETAIL)
         self.point = {name: refine_grid(g, DETAIL) for name, g in grids.items()}
         self.flat = {name: refine_grid(g, DETAIL) for name, g in fine.items()}
         self.group, self.node = self.layout.sewn()
@@ -49,24 +57,14 @@ class Surface:
         self.point = self.join(self.point, True)
         self.normal = self.directions(self.point)
         self.pressed = {name: np.ones(p.shape[:2]) for name, p in self.point.items()}
-        self.edge = {name: self._edges(name) for name in pattern.NAMES}
-        self.neck = {}
-        self.place = {}
-        for name, side in OPENING.items():
-            g = self.flat[name]
-            rim = g[:, 0 if side == "left" else -1]
-            self.edge[name][side] = apart(g, rim[opened(name, self.layout) :])
-            self.neck[name] = apart(g, rim[self.layout.slit()[1] :])
-            chart = np.moveaxis(np.indices(g.shape[:2]), 0, -1).reshape(-1, 2)
-            self.place[name] = LinearNDInterpolator(g.reshape(-1, 2), chart.astype(float))
+        self.edge = {name: self._edges(name) for name in self.layout.names}
 
-    @staticmethod
-    def list(field):
+    def list(self, field):
         """All pieces of a field in one array."""
-        return np.concatenate([field[n].reshape(-1, *field[n].shape[2:]) for n in pattern.NAMES])
+        return np.concatenate([field[n].reshape(-1, *field[n].shape[2:]) for n in self.layout.names])
 
     def pieces(self, flat):
-        return {n: flat[self.layout.grid(n)] for n in pattern.NAMES}
+        return {n: flat[self.layout.grid(n)] for n in self.layout.names}
 
     def join(self, field, mean=False):
         """One value at every sewn node, shared by the pieces that meet there."""
@@ -87,7 +85,7 @@ class Surface:
         seam = np.zeros_like(flat)
         seam[self.node] = 1.0
         out = {}
-        for n in pattern.NAMES:
+        for n in self.layout.names:
             here = self.layout.grid(n)
             total, share = (gaussian_filter(k[here], 1.2, mode="constant") for k in (step, seam))
             soft = total / np.maximum(share, 0.35)
@@ -115,6 +113,81 @@ class Surface:
         return dict(
             left=across, right=across[:, -1:] - across, bottom=along, top=along[-1:] - along
         )
+
+    def line(self, name, side, distance):
+        """Rows and columns at one distance from an edge of the flat cloth."""
+        d = self.edge[name][side]
+        rows, cols = d.shape
+        if side in ("left", "right"):
+            order = slice(None) if side == "left" else slice(None, None, -1)
+            at = np.array([np.interp(distance, run[order], np.arange(cols)[order]) for run in d])
+            return np.column_stack((np.arange(rows), at)).astype(float)
+        order = slice(None) if side == "bottom" else slice(None, None, -1)
+        at = np.array([np.interp(distance, run[order], np.arange(rows)[order]) for run in d.T])
+        return np.column_stack((at, np.arange(cols))).astype(float)
+
+    def raise_by(self, height):
+        """Lift the cloth along its own directions and keep the seams closed."""
+        moved = {name: self.point[name] + height[name][..., None] * self.normal[name] for name in height}
+        self.point = self.join(moved, True)
+        self.normal = self.directions(self.point)
+
+    def doubled(self, reach=14.0):
+        """Every second node with another part of the cloth against it."""
+        some = np.concatenate([self.layout.grid(n)[::2, ::2].ravel() for n in self.layout.names])
+        point, normal = self.list(self.point)[some], self.list(self.normal)[some]
+        a, b = cKDTree(point).query_pairs(reach, output_type="ndarray").T
+        return some[np.unique(np.r_[a, b][np.tile((normal[a] * normal[b]).sum(1) < 0.3, 2)])]
+
+    def ease(self, stack, rounds=60, least=0.0):
+        """Open the folds that are too sharp for the layers of cloth in them.
+
+        The function gives the points of each layer on this surface and the
+        nodes where it is worn. Layers in such a fold are also pressed flat,
+        down to the least share of their thickness."""
+        tangle = pressed = None
+        near = None
+        for turn in range(rounds):
+            sheets, worn = stack(self)
+            if tangle is None:
+                tangle = Tangle(self.layout, len(sheets))
+                pressed = self.list(self.pressed)
+            look = tangle.spread(self.doubled(), 4) > 0 if near is None else near
+            x = np.concatenate([self.list(p) for p in sheets])
+            nodes = tangle.find(x, np.tile(look, len(sheets)), np.concatenate([self.list(w) for w in worn]))
+            if not len(nodes):
+                if near is None:
+                    return
+                near = None  # look at the whole garment once more
+                continue
+            late = turn >= PATIENCE
+            share = tangle.spread(nodes, 8 + 2 * (turn - PATIENCE) if late else 7)
+            near = share > 0
+            point = self.list(self.point)
+            if late:
+                point = tangle.patch(point, share)
+            else:
+                tangle.smooth(point, share, 8)
+            pressed = np.maximum(pressed * (1.0 - 0.3 * share), least)
+            self.point, self.pressed = self.pieces(point), self.pieces(pressed)
+            self.normal = self.directions(self.point)
+        raise ValueError("The layers of a garment still cross")
+
+
+class Surface(Hung):
+    """A hung tunic with its open neck."""
+
+    def __init__(self, fine, grids):
+        super().__init__(Layout(), fine, grids)
+        self.neck = {}
+        self.place = {}
+        for name, side in OPENING.items():
+            g = self.flat[name]
+            rim = g[:, 0 if side == "left" else -1]
+            self.edge[name][side] = apart(g, rim[opened(name, self.layout) :])
+            self.neck[name] = apart(g, rim[self.layout.slit()[1] :])
+            chart = np.moveaxis(np.indices(g.shape[:2]), 0, -1).reshape(-1, 2)
+            self.place[name] = LinearNDInterpolator(g.reshape(-1, 2), chart.astype(float))
 
     def rim(self, name, down=0.0, aside=0.0):
         """The open edge of a yoke on the flat cloth, moved down from the neck
@@ -218,52 +291,6 @@ class Surface:
         inner.point = point
         inner.normal = self.directions(point)
         return inner
-
-    def doubled(self, reach=14.0):
-        """Every second node with another part of the cloth against it."""
-        some = np.concatenate([self.layout.grid(n)[::2, ::2].ravel() for n in pattern.NAMES])
-        point, normal = self.list(self.point)[some], self.list(self.normal)[some]
-        a, b = cKDTree(point).query_pairs(reach, output_type="ndarray").T
-        return some[np.unique(np.r_[a, b][np.tile((normal[a] * normal[b]).sum(1) < 0.3, 2)])]
-
-    def ease(self, stack, rounds=60):
-        """Open the folds that are too sharp for the layers of cloth in them.
-
-        The function gives the points of each layer on this surface and the
-        nodes where it is worn. Layers in such a fold are also pressed flat."""
-        tangle = pressed = None
-        near = None
-        for turn in range(rounds):
-            sheets, worn = stack(self)
-            if tangle is None:
-                tangle = Tangle(self.layout, len(sheets))
-                pressed = self.list(self.pressed)
-            look = tangle.spread(self.doubled(), 4) > 0 if near is None else near
-            x = np.concatenate([self.list(p) for p in sheets])
-            nodes = tangle.find(x, np.tile(look, len(sheets)), np.concatenate([self.list(w) for w in worn]))
-            if not len(nodes):
-                if near is None:
-                    return
-                near = None  # look at the whole garment once more
-                continue
-            late = turn >= PATIENCE
-            share = tangle.spread(nodes, 8 + 2 * (turn - PATIENCE) if late else 7)
-            near = share > 0
-            point = self.list(self.point)
-            if late:
-                point = tangle.patch(point, share)
-            else:
-                tangle.smooth(point, share, 8)
-            pressed *= 1.0 - 0.3 * share
-            self.point, self.pressed = self.pieces(point), self.pieces(pressed)
-            self.normal = self.directions(self.point)
-        raise ValueError("The layers of a garment still cross")
-
-    def raise_by(self, height):
-        """Lift the cloth along its own directions and keep the seams closed."""
-        moved = {name: self.point[name] + height[name][..., None] * self.normal[name] for name in height}
-        self.point = self.join(moved, True)
-        self.normal = self.directions(self.point)
 
 
 def alone(surface):
@@ -421,11 +448,7 @@ class Panel:
         self.flat = self.take(surface.flat[name])
 
     def take(self, field, chart=None):
-        chart = self.chart if chart is None else chart
-        at = np.moveaxis(chart, -1, 0)
-        if field.ndim == 2:
-            return map_coordinates(field, at, order=1, mode="nearest")
-        return np.stack([map_coordinates(f, at, order=1, mode="nearest") for f in np.moveaxis(field, -1, 0)], -1)
+        return take(field, self.chart if chart is None else chart)
 
     def emit(self, draw, chart):
         self.solver.attach(self.name, chart.reshape(-1, 2) / DETAIL)
@@ -477,13 +500,4 @@ class Panel:
         return surface.locate(name, edge)[opened(name, surface.layout) :]
 
     def line(self, side, distance):
-        """Rows and columns at one distance from an edge of the flat cloth."""
-        d = self.surface.edge[self.name][side]
-        rows, cols = d.shape
-        if side in ("left", "right"):
-            order = slice(None) if side == "left" else slice(None, None, -1)
-            at = np.array([np.interp(distance, run[order], np.arange(cols)[order]) for run in d])
-            return np.column_stack((np.arange(rows), at)).astype(float)
-        order = slice(None) if side == "bottom" else slice(None, None, -1)
-        at = np.array([np.interp(distance, run[order], np.arange(rows)[order]) for run in d.T])
-        return np.column_stack((at, np.arange(cols))).astype(float)
+        return self.surface.line(self.name, side, distance)
