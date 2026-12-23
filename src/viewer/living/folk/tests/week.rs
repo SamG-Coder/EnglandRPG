@@ -10,12 +10,15 @@ use std::{
 };
 
 /// The player, and those who have a body in the test.
-const FIVE: [&str; 5] = [
+const CAST: [&str; 8] = [
     "william",
     "nicholas",
     "alan",
     "john-carter",
     "henry-rogerson",
+    "richard",
+    "philip-spynk",
+    "edmund-tuke",
 ];
 
 /// The ground and the gate of the real village.
@@ -250,10 +253,20 @@ impl Stage {
         stage
     }
 
-    /// Nobody goes anywhere for a while.
+    /// Nobody goes anywhere for a while. Somebody goes round the barn every
+    /// night, and it is enough to watch him in the first one.
     fn quiet(&mut self) -> bool {
-        let all = &self.village().all;
-        (all.iter()).all(|man| matches!(man.goes, Goes::Nowhere) && man.left > 400.)
+        let first = self.living.parish.now < on(6, 5.);
+        let Village {
+            all,
+            rounds,
+            bodies,
+            ..
+        } = self.village();
+        all.iter().enumerate().all(|(i, man)| {
+            let round = rounds.places[man.place].id.starts_with("manor-round");
+            round && !(first && i < *bodies) || matches!(man.goes, Goes::Nowhere) && man.left > 400.
+        })
     }
 
     fn timed(&mut self, dt: f32, log: &mut Log) {
@@ -272,11 +285,6 @@ impl Stage {
         };
         course.map(Course::left)
     }
-
-    fn doing(&self, act: Act) -> usize {
-        let folk = self.living.parish.folk.values();
-        folk.filter(|it| it.does == Some(act)).count()
-    }
 }
 
 /// Fair weather, rain, showers, a downpour and a drizzle, two days of rest,
@@ -285,7 +293,7 @@ impl Stage {
 fn week() -> (Stage, Log, serde_json::Value) {
     const DT: f32 = 1. / 30.;
     let lane = Vec2::new(3., 20.);
-    let mut stage = Stage::whole(&FIVE, lane);
+    let mut stage = Stage::whole(&CAST, lane);
     let [north, south] = [["west-6-table", "smith-stand"], ["west-4-table", "strips"]]
         .map(|ends| door(&stage.floor, ends));
     let gate = Vec2::new(0.6, 9.7);
@@ -332,20 +340,26 @@ fn week() -> (Stage, Log, serde_json::Value) {
         // Once a day and a night everybody is looked at.
         let passes = |at: f64| hour < at && stage.living.parish.now.hour() >= at;
         let folk = &stage.living.parish.folk;
-        assert_eq!(folk.len(), 94);
+        assert_eq!(folk.len(), 96);
         if passes(2.) {
             for (who, it) in folk {
                 let home = stage.living.parish.at_home(who) && it.does == Some(Act::Sleep);
-                assert!(home || it.does == Some(Act::Watch), "{who} is at {it:?}");
+                let round = it.place.starts_with("manor-round");
+                assert!(
+                    home || round || it.does == Some(Act::Watch),
+                    "{who} is at {it:?}"
+                );
             }
-            assert_eq!(stage.doing(Act::Watch), 4);
+            let men = |id: &str| folk.values().filter(|it| it.place.starts_with(id)).count();
+            assert_eq!([men("watch-"), men("manor-")], [4, 2]);
             checked += 1;
         }
         if passes(9.) && [8, 10].contains(&day) {
             let late: Vec<_> = (folk.iter())
                 .filter(|(_, it)| it.does != Some(Act::Pray))
                 .collect();
-            assert!(late.len() < 3, "they are late for Mass: {late:?}");
+            // One man stays at the barn.
+            assert!(late.len() < 4, "they are late for Mass: {late:?}");
             checked += 1;
         }
         if day == 9 && passes(11.) {
@@ -417,7 +431,7 @@ fn everybody_lives_a_whole_week() {
     let mut places = BTreeMap::<[i32; 2], Vec<String>>::new();
     for (now, two, at) in &log.meetings {
         let cell = (*at / 6.).round().as_ivec2().to_array();
-        let [a, b] = two.map(|i| FIVE[i]);
+        let [a, b] = two.map(|i| CAST[i]);
         let line = format!("{a} and {b} {} at {at:.1}", time(*now));
         places.entry(cell).or_default().push(line);
     }
@@ -445,7 +459,7 @@ fn everybody_lives_a_whole_week() {
 fn a_day_is_the_same_at_any_rate() {
     let mut days: Vec<Vec<BTreeMap<String, Person>>> = vec![];
     for (hz, haste) in [(30f32, 1f32), (60., 1.), (144., 1.), (60., 3.)] {
-        let mut stage = Stage::whole(&FIVE[..4], Vec2::new(3., 20.));
+        let mut stage = Stage::whole(&CAST[..4], Vec2::new(3., 20.));
         let mut log = Log::default();
         let mut seen = vec![];
         let end = on(5, 19.5);

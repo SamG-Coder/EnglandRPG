@@ -5,6 +5,7 @@
 //!
 //! What he eats or has picked up is in his free hand. X takes a bite of it.
 use super::*;
+pub(super) use crate::parish::{PEOPLE, Somebody as Person};
 use crate::{
     menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
     parish::{At, Kind, Man, Slot, Sort, Thing, money},
@@ -13,9 +14,8 @@ use crate::{
 use glam::Vec2;
 use legend::kept;
 use std::{
-    collections::BTreeMap,
     f32::consts::{FRAC_PI_2, TAU},
-    sync::{Arc, LazyLock},
+    sync::Arc,
 };
 
 /// Radians a second at which a key turns him.
@@ -102,39 +102,6 @@ fn low(name: &str) -> String {
 pub(super) fn the(name: &str) -> String {
     format!("the {}", low(name))
 }
-
-/// Somebody in the files of the story.
-#[derive(serde::Deserialize)]
-pub(super) struct Person {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    sex: String,
-}
-
-impl Person {
-    /// "He" or "She", at the beginning of a sentence.
-    pub fn he(&self) -> &'static str {
-        if self.sex == "f" { "She" } else { "He" }
-    }
-
-    pub fn him(&self) -> &'static str {
-        if self.sex == "f" { "her" } else { "him" }
-    }
-}
-
-/// Everybody, by the short name in the files.
-pub(super) static PEOPLE: LazyLock<BTreeMap<String, Person>> = LazyLock::new(|| {
-    #[derive(serde::Deserialize)]
-    struct Story {
-        people: Vec<Person>,
-        outsiders: Vec<Person>,
-    }
-    let story = include_str!("../../../assets/story/residents.json");
-    let story: Story = serde_json::from_str(story).expect("the people of the story");
-    let all = story.people.into_iter().chain(story.outsiders);
-    all.map(|p| (p.id.clone(), p)).collect()
-});
 
 /// A name that is short enough for a line with something else in it. The
 /// longest ones lose their village.
@@ -752,6 +719,7 @@ mod tests {
         menu::width,
         people::{Posture, Rigid, seats},
     };
+    use std::collections::BTreeMap;
 
     fn heap(kind: &str, count: u32, whose: Option<&str>) -> Thing {
         Thing {

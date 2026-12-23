@@ -1,0 +1,39 @@
+{
+  "about": "People who live here for some weeks and are not in the story. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction, C for something we decided. None of them stands in a document.",
+  "outsiders": [
+    {
+      "id": "philip-spynk",
+      "name": "Philip Spynk",
+      "called": "Philip",
+      "sex": "m",
+      "age": 37,
+      "from": "Seamer",
+      "house": "north-manor",
+      "work": ["guards the barn of the North Manor for the lord while the harvest lies in it"],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "the third man whom the lord's steward promised him",
+      "knows": "How many carts come in and go out. He keeps count with knots in a cord.",
+      "speaks": "short and level, and says a thing once",
+      "basis": "C, invented. No guard at this barn is recorded"
+    },
+    {
+      "id": "edmund-tuke",
+      "name": "Edmund Tuke",
+      "called": "Edmund",
+      "sex": "m",
+      "age": 24,
+      "from": "Seamer",
+      "house": "north-manor",
+      "work": ["guards the barn of the North Manor for the lord while the harvest lies in it"],
+      "offices": [],
+      "reads": false,
+      "kin": {},
+      "wants": "his pay at Michaelmas, and a bed with a roof of its own",
+      "knows": "Which boards of the barn creak, because he walks round it every night",
+      "speaks": "talks to stay awake, and breaks off when Philip looks at him",
+      "basis": "C, invented, as the other"
+    }
+  ]
+}
