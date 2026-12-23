@@ -1,0 +1,42 @@
+[
+  {
+    "id": "smith",
+    "name": "Smith's man",
+    "master": "nicholas",
+    "job": "smith",
+    "at": "at his forge up the lane",
+    "begins": "at seven in the morning",
+    "does": "Blow until the iron is yellow, then strike with the long hammer.",
+    "tasks": [
+      { "id": "coal", "line": "Bring charcoal", "how": "Two baskets stand by the lean-to. Tip them out on the hearth.", "times": 2 },
+      { "id": "piece", "line": "Make a horseshoe with him", "how": "Blow until he calls for the hammer, then strike where he taps.", "times": 2 }
+    ],
+    "ranks": [
+      { "days": 0, "name": "New at the forge", "pay": 8 },
+      { "days": 3, "name": "Striker", "pay": 10 },
+      { "days": 10, "name": "Forge hand", "pay": 12 }
+    ],
+    "brings": 20,
+    "says": {
+      "terms": "Twopence a day, and you eat with us. From seven until the light goes. You fetch, you blow, and you strike where I strike.",
+      "takes": "Good. Two baskets of charcoal stand by the lean-to. Bring me one.",
+      "tomorrow": "Good. I begin at seven on every day of work. Leave the sword at home.",
+      "first": "There you are. Charcoal first. It stands by the lean-to.",
+      "coal": "Good. One more.",
+      "fired": "That will last us. Now to the bellows.",
+      "blow": "Blow, and keep it even.",
+      "hammer": "It is yellow. Take the long hammer.",
+      "strike": "Where I tap, you strike.",
+      "cold": "Stop. It is too cold now.",
+      "enough": "Enough. It will burn.",
+      "back": "Back into the fire with it. Blow again.",
+      "again": "One done. Back to the bellows.",
+      "paid": "That is all for today. You have earned your money.",
+      "grown": "You hit where I point now. From tomorrow I give you more for it.",
+      "leaves": "As you like. The bellows will be here.",
+      "lost": "I waited three days for you. A neighbour's boy blows for me now. Ask me again in a week.",
+      "wronged": "I do not want your hands on anything of mine."
+    },
+    "basis": "R for bellows and striker, who are in pictures of the time. C for a helper on every day, for the ranks and what they are paid. No helper of a village smith is recorded at a wage (work.json)."
+  }
+]

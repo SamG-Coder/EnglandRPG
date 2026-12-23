@@ -102,9 +102,23 @@ impl Pause {
         }
     }
 
+    /// What he saved holds. The start overrules only what it names.
+    fn chosen(o: &Options, saved: Preferences) -> Preferences {
+        let mut chosen = saved;
+        if o.restore_display {
+            chosen.fullscreen |= o.fullscreen;
+        } else {
+            [chosen.width, chosen.height] = [o.width, o.height];
+            chosen.fullscreen = o.fullscreen;
+        }
+        chosen.upscaler = o.upscaler.unwrap_or(saved.upscaler);
+        chosen
+    }
+
     pub(super) fn new(o: &Options, village: bool) -> Self {
-        let can_save =
-            village && o.review_live.is_none() && o.check_generation.is_none() && o.smoke == 0;
+        // A check of the generated pictures looks at his own profile too.
+        let is_his = village && o.review_live.is_none() && o.smoke == 0;
+        let can_save = is_his && o.check_generation.is_none();
         let mut automatic_presentation = o.smoke == 0 && o.review_live.is_none();
         let mut active = Preferences::new(
             o.width,
@@ -112,23 +126,11 @@ impl Pause {
             o.fullscreen,
             o.upscaler.unwrap_or_default(),
         );
-        if can_save {
+        if is_his {
             match Preferences::load() {
-                Ok(Some((saved, selected))) if o.restore_display => {
-                    automatic_presentation = !selected;
-                    active = saved;
-                    active.fullscreen |= o.fullscreen;
-                    if let Some(method) = o.upscaler {
-                        active.upscaler = method;
-                    }
-                }
                 Ok(Some((saved, selected))) => {
                     automatic_presentation = !selected;
-                    active.nvidia.presentation = saved.nvidia.presentation;
-                    // A command-line display override leaves mouse preferences intact.
-                    active.sensitivity = saved.sensitivity;
-                    active.invert_y = saved.invert_y;
-                    active.audio = saved.audio;
+                    active = Self::chosen(o, saved);
                 }
                 Err(e) => eprintln!("Ignoring unreadable settings. {e:#}"),
                 Ok(None) => {}
@@ -751,6 +753,43 @@ mod tests {
     fn menu() -> Pause {
         let options = Options::parse(["room".to_owned()].into_iter()).unwrap();
         Pause::new(&options, false)
+    }
+
+    #[test]
+    fn a_start_overrules_only_what_it_names() {
+        let line = |line: &str| {
+            let words = format!("room --view {line}");
+            Options::parse(words.split_whitespace().map(str::to_owned)).unwrap()
+        };
+        let mut saved = Preferences::new(2560, 1440, true, Default::default());
+        saved.nvidia.reconstruction.neural.enabled = true;
+        saved.sensitivity = 140;
+        let chosen = |o: &Options| {
+            let chosen = Pause::chosen(o, saved);
+            let nvidia = o.nvidia.apply(chosen.nvidia).unwrap();
+            Preferences { nvidia, ..chosen }
+        };
+
+        // Only another size: the picture is made as he saved it.
+        let sized = Preferences {
+            width: 1920,
+            height: 1080,
+            fullscreen: false,
+            ..saved
+        };
+        assert_eq!(chosen(&line("--width 1920 --height 1080")), sized);
+
+        // Without a size the display is his as well.
+        let mut bare = line("");
+        bare.restore_display = true;
+        assert_eq!(chosen(&bare), saved);
+
+        // What is named goes first, and nothing else changes with it.
+        let named = chosen(&line("--width 1920 --height 1080 --dlss-nr off"));
+        assert!(!named.nvidia.reconstruction.neural.enabled);
+        let mut again = named;
+        again.nvidia.reconstruction.neural.enabled = true;
+        assert_eq!(again, sized);
     }
 
     #[test]

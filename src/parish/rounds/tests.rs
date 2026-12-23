@@ -324,7 +324,7 @@ fn everybody_has_a_spot_of_his_own() {
     // The smith comes first wherever he goes, and has one stool at home.
     let smith = rounds.number("nicholas").unwrap();
     let spot = |id: &str| rounds.spot(smith, rounds.place(id).unwrap())[0];
-    assert_eq!(spot("smith-stand"), Vec2::new(-10.9, 31.));
+    assert_eq!(spot("smith-stand"), Vec2::new(-11.64, 29.));
     assert_eq!(spot("west-6-table"), spot("west-6-hearth"));
 }
 

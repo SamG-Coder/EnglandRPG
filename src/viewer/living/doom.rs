@@ -9,7 +9,7 @@ use crate::{
     footing::Obstacle,
     parish::{Errand, Lying, Sentence, What},
     people::{BEFORE, BEHIND, Block, Board, Held, Locomotion, Walk, joint, work::part},
-    sound::{Blow, Swish},
+    sound::{Blow, Strike, Swish},
 };
 use glam::{Mat4, Quat};
 use std::sync::Arc;
@@ -410,6 +410,7 @@ impl Scene {
                 to: to.into(),
                 near: at.distance(to) + NEARER,
                 pace: 1.25,
+                post: None,
             };
             all.push((who.clone(), errand, [at, to - at]));
         };
@@ -467,7 +468,7 @@ impl Doom {
     }
 
     /// What he hears of it who stands there, once.
-    pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Blow>) {
+    pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
         let (speed, at) = std::mem::take(&mut self.flies);
         let way = at - ears.eye;
         let right = ears.forward.cross(Vec3::Z).normalize_or_zero();
@@ -478,7 +479,10 @@ impl Doom {
             near: 1. / way.length().max(1.),
             side: way.normalize_or_zero().dot(right),
         };
-        (swish, self.blow.take())
+        // It comes down on himself.
+        let (near, side) = (1., 0.);
+        let strike = |blow| Strike { blow, near, side };
+        (swish, self.blow.take().map(strike))
     }
 
     /// Everybody who has to be there comes, and has nothing else to do.

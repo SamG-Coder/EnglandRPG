@@ -71,6 +71,7 @@ pub(super) fn go(to: Vec2, near: f32, pace: f32) -> Errand {
         to: to.to_array(),
         near,
         pace,
+        post: None,
     }
 }
 

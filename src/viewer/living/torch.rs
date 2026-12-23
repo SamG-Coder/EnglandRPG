@@ -20,8 +20,8 @@ mod bearer;
 mod burn;
 mod fall;
 mod lamp;
-mod plume;
-mod sparks;
+pub(super) mod plume;
+pub(super) mod sparks;
 mod walls;
 
 /// Seconds that he holds it into a hearth, and after which it has caught.
@@ -298,22 +298,28 @@ impl Torch {
     }
 
     /// All the flames that somebody hears who stands there.
-    pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
+    /// Another fire may burn somewhere: how much of a torch it is, how fast
+    /// the air goes through it, and where.
+    pub fn heard(
+        &self,
+        ears: scene::Camera,
+        other: Option<(f32, f32, Vec3)>,
+    ) -> crate::sound::Flame {
         let mut all = crate::sound::Flame::default();
         let right = ears.forward.cross(Vec3::Z).normalize_or_zero();
         let men = self.men.iter().map(|man| &man.fire);
-        for fire in men.chain(self.fallen.iter().map(|it| &it.fire)) {
-            let Some((burns, at)) = fire.burns() else {
-                continue;
-            };
+        let fires = men.chain(self.fallen.iter().map(|it| &it.fire));
+        let fires = fires.filter_map(|fire| Some((fire.burns()?, fire.air, fire.hiss)));
+        let other = other.map(|(burns, air, at)| ((burns, at), air, 0.));
+        for ((burns, at), air, hiss) in fires.chain(other) {
             let way = at - ears.eye;
             // As loud as it is at arm's length.
             let near = 0.36 / way.length_squared().max(0.36);
             let loud = near.sqrt() * burns;
             all.side += loud * way.normalize_or_zero().dot(right);
-            all.air += loud * fire.air;
+            all.air += loud * air;
             all.burns += loud;
-            all.hiss += near.sqrt() * fire.hiss;
+            all.hiss += near.sqrt() * hiss;
         }
         if all.burns > 0. {
             all.side /= all.burns;

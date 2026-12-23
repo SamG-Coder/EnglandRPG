@@ -102,7 +102,7 @@ impl Moment {
         self.0.abs() < 4000. * DAY
     }
 
-    pub(super) fn day_number(self) -> i64 {
+    pub fn day_number(self) -> i64 {
         FIRST + self.0.div_euclid(DAY) as i64
     }
 

@@ -90,6 +90,9 @@ impl Stage {
         let walk = |i: usize| duel.walk(if duel.can_fight(i) { i } else { i.min(1) });
         let walks: Vec<_> = (0..cast.len()).map(walk).collect();
         living.systems.doom.settle(walks.clone(), &mut floor);
+        if rounds.place("smith-stand").is_some() {
+            living.systems.labour.settle(walks.clone(), &mut floor);
+        }
         let now = living.parish.now;
         let village = Village::new(rounds, walks, &cast, now, &mut floor).unwrap();
         living.systems.folk = Folk(Some(village));
@@ -179,8 +182,9 @@ impl Stage {
             floor: &mut self.floor,
             gate: self.gate.as_mut(),
             errand: None,
-            kept: false,
-            way: None,
+            kept: self.living.keeps_him(),
+            laden: self.living.is_laden(),
+            way: self.living.way(),
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

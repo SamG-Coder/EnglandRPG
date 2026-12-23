@@ -1,5 +1,6 @@
 //! Sparks: crumbs of burning cloth and fat that leave the flame. The air
-//! takes the speed of the hand from them at once and carries them up. Each
+//! takes the speed of the hand from them at once and carries them up. The
+//! scale of hot iron is heavier. It flies off under the hammer and falls. Each
 //! way is a formula of its age, so it is the same at any frame rate.
 use crate::renderer::Spark;
 use glam::Vec3;
@@ -14,9 +15,16 @@ const LIFE: [f32; 2] = [0.25, 0.95];
 /// it carries a spark up, in metres a second.
 const DRAG: f32 = 0.05;
 const RISE: [f32; 2] = [0.7, 1.7];
-/// How far they fly apart, in metres a second, and how wide they swirl.
+/// How far they fly apart, in metres a second, and how wide they swirl. How
+/// the smoke lets go of them, in metres a second squared.
 const APART: f32 = 0.45;
 const SWIRL: f32 = 0.022;
+const SINKS: f32 = 0.7;
+/// Scale of iron keeps its speed for longer, and falls. It has this speed at
+/// least, and this much more at most, in metres a second.
+const THROW: f32 = 0.24;
+const FALLS: f32 = 7.;
+const JUMPS: [f32; 2] = [0.7, 2.3];
 /// The most that are in the air at once.
 const MOST: usize = 24;
 /// One that comes so near to his throat goes out, in metres. That is a foot
@@ -32,19 +40,26 @@ struct Crumb {
     age: f32,
     life: f32,
     turn: f32,
+    scale: bool,
 }
 
 impl Crumb {
     fn at(&self, age: f32) -> Vec3 {
-        let flown = DRAG * (1. - (-age / DRAG).exp());
+        let [drag, wide, falls] = if self.scale {
+            [THROW, 0., FALLS]
+        } else {
+            [DRAG, SWIRL, SINKS]
+        };
+        let flown = drag * (1. - (-age / drag).exp());
         let (sin, cos) = (self.turn + 11. * age).sin_cos();
-        let swirl = Vec3::new(cos, sin, 0.) * SWIRL * (4. * age).min(1.);
-        self.from + self.speed * flown + self.drift * age + swirl - Vec3::Z * 0.35 * age * age
+        let swirl = Vec3::new(cos, sin, 0.) * wide * (4. * age).min(1.);
+        let sunk = Vec3::Z * 0.5 * falls * age * age;
+        self.from + self.speed * flown + self.drift * age + swirl - sunk
     }
 }
 
 #[derive(Debug, Default)]
-pub(super) struct Sparks {
+pub(in crate::viewer::living) struct Sparks {
     all: Vec<Crumb>,
     /// The share of the next one that is due, and how many there have been.
     due: f32,
@@ -74,6 +89,7 @@ impl Sparks {
                 age: 0.,
                 life: LIFE[0] + (LIFE[1] - LIFE[0]) * e * e,
                 turn: std::f32::consts::TAU * f,
+                scale: false,
             });
         }
     }
@@ -113,6 +129,25 @@ impl Sparks {
     pub fn burst(&mut self, from: Vec3, count: usize) {
         for _ in 0..count {
             self.toss(from, Vec3::ZERO, 1.);
+        }
+    }
+
+    /// So much scale jumps off hot iron under a hammer, low and to all sides.
+    pub fn flakes(&mut self, from: Vec3, count: usize, hard: f32) {
+        for _ in 0..count.min(MOST - self.all.len().min(MOST)) {
+            let [a, b, c, d, e] = std::array::from_fn(|_| self.draw());
+            let (sin, cos) = (std::f32::consts::TAU * a).sin_cos();
+            let out = Vec3::new(cos, sin, 0.);
+            let speed = hard * (JUMPS[0] + JUMPS[1] * b);
+            self.all.push(Crumb {
+                from: from + 0.012 * out,
+                speed: speed * out + Vec3::Z * hard * (0.2 + 1.5 * c * c),
+                drift: Vec3::ZERO,
+                age: 0.,
+                life: 0.16 + 0.42 * d * e,
+                turn: 0.,
+                scale: true,
+            });
         }
     }
 

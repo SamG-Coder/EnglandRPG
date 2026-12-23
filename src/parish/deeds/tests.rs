@@ -376,6 +376,7 @@ fn everything_is_still_there_after_saving() {
         to: [1., 2.],
         near: 1.5,
         pace: 1.8,
+        post: None,
     };
     it.errands.insert("nicholas".into(), errand);
     it.deeds[deed].complained = Some(it.now);

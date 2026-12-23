@@ -28,6 +28,7 @@ pub(crate) use rest::{Posture, Press, Seat, seats};
 mod skeleton;
 mod stance;
 mod stride;
+pub(crate) mod stroke;
 pub(crate) use stance::{Sole, Stance};
 mod plea;
 mod poise;
@@ -66,6 +67,13 @@ impl Rigid {
         rotation: Quat::IDENTITY,
         offset: Vec3::ZERO,
     };
+
+    pub(crate) fn moved(by: Vec3) -> Self {
+        Self {
+            offset: by,
+            ..Self::ID
+        }
+    }
 
     fn about(pivot: Vec3, rotation: Quat) -> Self {
         Self {

@@ -43,7 +43,7 @@
   { "name": "sledge", "file": "fixtures/life/sledge.bin", "copies": 1 },
   { "name": "smith-hammer", "file": "fixtures/life/smith-hammer.bin", "copies": 1 },
   { "name": "tongs", "file": "fixtures/life/tongs.bin", "copies": 1 },
-  { "name": "iron", "file": "fixtures/life/iron.bin", "copies": 8 },
+  { "name": "iron", "file": "fixtures/life/iron.bin", "copies": 8, "iron": true },
   { "name": "coal-basket", "file": "fixtures/life/coal-basket.bin", "copies": 2 },
   { "name": "shelter", "file": "fixtures/life/shelter.bin", "copies": 1 },
   { "name": "forge-litter", "file": "fixtures/life/forge-litter.bin", "copies": 1 },

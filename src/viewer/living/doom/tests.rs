@@ -145,7 +145,7 @@ fn hears(it: &mut Stage, hz: f32, until: Part) -> (Vec<(f32, Blow)>, f32) {
         assert!((0. ..=1.).contains(&swish.near) && swish.side.abs() <= 1.);
         fastest = fastest.max(swish.speed);
         let age = doom.scene.as_ref().unwrap().age();
-        all.extend(blow.map(|blow| (age, blow)));
+        all.extend(blow.map(|it| (age, it.blow)));
     }
     (all, fastest)
 }

@@ -6,7 +6,7 @@
     "hearth": ["home", "at home"],
     "hall": ["home", "at home"],
     "yard": ["home", "in the yard at home"],
-    "smith-stand": ["back to my work", "up the lane beside the lean-to with the logs"],
+    "smith-stand": ["back to my forge", "at his forge up the lane, in the yard of the north house"],
     "smith-door": ["back to my work", "up the lane in the north house, out of the rain"],
     "corn-stack": ["to the corn stack", "at the corn stack above the green"],
     "cart": ["to the cart", "at the cart in the yard down the lane"],

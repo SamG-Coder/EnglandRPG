@@ -1,0 +1,551 @@
+//! A trade that he follows. He takes service with a master, comes on every
+//! working day and does with his own hands what the day needs.
+//! assets/life/callings.json has the trades. Their days and hours are those of
+//! the work in the story (`work.rs`).
+use super::{DAY, Job, Moment, Parish, Shut, Wage, money::Purse};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::LazyLock};
+
+/// So many working days in a row the master waits for him, and so many days
+/// have to go by before he takes him back.
+const PATIENCE: u32 = 3;
+const SULKS: i64 = 7;
+/// He can begin so many hours before the others. Whoever is taken on so long
+/// after the beginning starts on the next day.
+const EARLY: f64 = 1.;
+const LATE: f64 = 5.;
+
+/// One of the things that every day needs, and how it is done.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    pub id: String,
+    pub line: String,
+    pub how: String,
+    pub times: u32,
+}
+
+/// What he is after so many days, and his farthings for one of them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rank {
+    pub days: u32,
+    pub name: String,
+    pub pay: u32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Calling {
+    pub id: String,
+    pub name: String,
+    pub master: String,
+    /// The work of the story that has its days and hours.
+    job: String,
+    /// Where the master is found and at which hour it begins, as one says it,
+    /// and what there is to do.
+    pub at: String,
+    pub begins: String,
+    pub does: String,
+    /// In the order in which the master asks for them.
+    pub tasks: Vec<Task>,
+    pub ranks: Vec<Rank>,
+    /// Farthings that a whole day of it brings into the master's house.
+    brings: u32,
+    says: BTreeMap<String, String>,
+    #[allow(dead_code)]
+    basis: String,
+}
+
+static CALLINGS: LazyLock<Vec<Calling>> = LazyLock::new(|| {
+    let text = include_str!("../../assets/life/callings.json");
+    serde_json::from_str(text).expect("assets/life/callings.json")
+});
+
+/// Whom he serves, and what he has done there.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Service {
+    pub with: Option<String>,
+    /// The days that he has worked in each trade.
+    pub days: BTreeMap<String, u32>,
+    /// The first midnight of the day that is under way, how often he has done
+    /// each task on it, and whether he has had his money.
+    pub day: Option<Moment>,
+    pub done: BTreeMap<String, u32>,
+    pub paid: bool,
+    /// Working days in a row without him.
+    pub missed: u32,
+    /// Farthings for a day that he left before the end.
+    pub owed: u32,
+    /// Who has given up on him, and when.
+    pub lost: BTreeMap<String, Moment>,
+}
+
+/// Why a master does not take him.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Never {
+    Dead,
+    /// He has done him wrong, and he knows of it.
+    Wronged,
+    /// He did not come for days, and has to wait for so many now.
+    Lost(i64),
+    /// There is no such work at this time of the year.
+    Season,
+}
+
+impl Calling {
+    pub fn all() -> &'static [Self] {
+        &CALLINGS
+    }
+
+    pub fn of(id: &str) -> Option<&'static Self> {
+        CALLINGS.iter().find(|it| it.id == id)
+    }
+
+    /// The trade in which somebody is the master.
+    pub fn under(master: &str) -> Option<&'static Self> {
+        CALLINGS.iter().find(|it| it.master == master)
+    }
+
+    fn job(&self) -> &'static Job {
+        Job::of(&self.job).expect("a trade with its work")
+    }
+
+    pub fn hours(&self) -> [f64; 2] {
+        self.job().hours
+    }
+
+    /// What the master says at some moment.
+    pub fn says(&self, what: &str) -> &str {
+        self.says.get(what).map_or("", String::as_str)
+    }
+
+    /// When the work of this day is over.
+    fn over(&self, day: Moment) -> Moment {
+        let [from, to] = self.hours();
+        let night = if to < from { 24. } else { 0. };
+        day.after(3600. * (to + night))
+    }
+
+    /// Whether there is work on this day.
+    fn on(&self, day: Moment) -> Result<(), Shut> {
+        self.job().on(day.after(0.5 * DAY))
+    }
+
+    /// The day whose work is under way or comes next.
+    fn day(&self, now: Moment) -> Moment {
+        let midnight = Moment::at(now.date(), 0.);
+        let before = midnight.after(-DAY);
+        if self.over(before) > now {
+            before
+        } else {
+            midnight
+        }
+    }
+
+    pub fn rank(&self, days: u32) -> usize {
+        (self.ranks.iter().filter(|it| it.days <= days).count()).max(1) - 1
+    }
+
+    /// How much there is to do on one day.
+    fn all_tasks(&self) -> u32 {
+        self.tasks.iter().map(|it| it.times).sum()
+    }
+}
+
+impl Parish {
+    /// The trade that he follows now.
+    pub fn follows(&self) -> Option<&'static Calling> {
+        Calling::of(self.service.with.as_deref()?)
+    }
+
+    /// How far he has come in it: nothing for a new one.
+    pub fn rank(&self, calling: &Calling) -> usize {
+        let days = self.service.days.get(&calling.id);
+        calling.rank(days.copied().unwrap_or(0))
+    }
+
+    pub fn refuses(&self, calling: &Calling) -> Option<Never> {
+        let master = calling.master.as_str();
+        if self.is_dead(master) {
+            return Some(Never::Dead);
+        }
+        let wrong = (self.deeds.iter()).any(|it| {
+            it.to.as_deref() == Some(master) && it.is_open() && it.knows(master).is_some()
+        });
+        if wrong {
+            return Some(Never::Wronged);
+        }
+        let gone = |since: &Moment| self.now.day_number() - since.day_number();
+        let lost = self.service.lost.get(&calling.id).map(gone);
+        if let Some(gone) = lost.filter(|gone| *gone < SULKS) {
+            return Some(Never::Lost(SULKS - gone));
+        }
+        let season = calling.on(calling.day(self.now)) == Err(Shut::Season);
+        season.then_some(Never::Season)
+    }
+
+    /// He takes service there, and leaves whomever he has served until now.
+    /// Returns whether he can begin on this day.
+    pub fn serve(&mut self, calling: &Calling) -> Option<bool> {
+        if self.refuses(calling).is_some() {
+            return None;
+        }
+        self.leave_service();
+        let day = calling.day(self.now);
+        let hour = self.now.since(day) / 3600. - calling.hours()[0];
+        // Nobody has his money twice for one day.
+        let last = self.worked.get(&calling.job);
+        let worked = last.is_some_and(|last| last.day_number() == day.day_number());
+        let today = hour < LATE && !worked && calling.on(day).is_ok();
+        self.service.with = Some(calling.id.clone());
+        self.service.day = Some(if today { day } else { day.after(DAY) });
+        self.service.lost.remove(&calling.id);
+        Some(today)
+    }
+
+    /// He does not come any more. What he had not been paid is lost.
+    pub fn leave_service(&mut self) {
+        let it = &mut self.service;
+        (it.with, it.day, it.paid, it.missed, it.owed) = (None, None, false, 0, 0);
+        it.done.clear();
+    }
+
+    /// He tells the master that he goes, and has what he has earned until
+    /// then.
+    pub fn quits(&mut self) -> Option<Wage> {
+        let calling = self.follows()?;
+        let mut sum = self.service.owed;
+        if !self.service.paid && !self.service.done.is_empty() {
+            sum += self.worth(calling);
+            self.sells(calling);
+            let day = self.service.day.unwrap_or(self.now);
+            self.worked.insert(calling.job.clone(), day);
+        }
+        self.leave_service();
+        self.pays(calling, sum)
+    }
+
+    fn pays(&mut self, calling: &Calling, sum: u32) -> Option<Wage> {
+        if sum == 0 {
+            return None;
+        }
+        let off = self.gives(&calling.master, sum)?;
+        Some(Wage {
+            who: calling.master.clone(),
+            sum,
+            off,
+        })
+    }
+
+    /// When he has to be there again.
+    pub fn next_duty(&self) -> Option<Moment> {
+        let calling = self.follows()?;
+        let day = self.service.day?;
+        let first = u32::from(self.service.paid);
+        (first..400)
+            .map(|k| day.after(f64::from(k) * DAY))
+            .find(|day| calling.on(*day).is_ok())
+            .map(|day| day.after(3600. * calling.hours()[0]))
+    }
+
+    /// How often he has done this today.
+    pub fn done(&self, task: &str) -> u32 {
+        self.service.done.get(task).copied().unwrap_or(0)
+    }
+
+    /// Whether there is work for him now, and why not.
+    pub fn on_duty(&self) -> Result<&'static Calling, Shut> {
+        let calling = self.follows().ok_or(Shut::Season)?;
+        let day = self.service.day.ok_or(Shut::Season)?;
+        let hour = self.now.since(day) / 3600. - calling.hours()[0];
+        if hour < -EARLY {
+            return Err(Shut::Early);
+        }
+        calling.on(day)?;
+        if self.service.paid {
+            return Err(Shut::Done(1));
+        }
+        Ok(calling)
+    }
+
+    /// What the master asks for next.
+    pub fn next_task(&self) -> Option<&'static Task> {
+        let mut tasks = self.on_duty().ok()?.tasks.iter();
+        tasks.find(|it| self.done(&it.id) < it.times)
+    }
+
+    /// He has done one of the tasks once more. After the last one he gets his
+    /// money.
+    pub fn did_task(&mut self, task: &str) -> Option<Wage> {
+        let calling = self.on_duty().ok()?;
+        let of = calling.tasks.iter().find(|it| it.id == task)?;
+        let done = self.service.done.entry(task.into()).or_default();
+        *done = (*done + 1).min(of.times);
+        if self.next_task().is_some() {
+            return None;
+        }
+        let sum = self.worth(calling) + std::mem::take(&mut self.service.owed);
+        self.sells(calling);
+        let day = self.service.day.unwrap_or(self.now);
+        self.worked.insert(calling.job.clone(), day);
+        *self.service.days.entry(calling.id.clone()).or_default() += 1;
+        (self.service.paid, self.service.missed) = (true, 0);
+        if calling.job().food {
+            self.man.body.eat(1.);
+        }
+        self.pays(calling, sum)
+    }
+
+    /// Farthings for what he has done today.
+    fn worth(&self, calling: &Calling) -> u32 {
+        let pay = calling.ranks[self.rank(calling)].pay;
+        pay * self.service.done.values().sum::<u32>() / calling.all_tasks()
+    }
+
+    /// The master has what his work of today has brought.
+    fn sells(&mut self, calling: &Calling) {
+        let done = self.service.done.values().sum::<u32>();
+        let brings = calling.brings * done / calling.all_tasks();
+        if let Some(chest) = self.chests.get_mut(&calling.master) {
+            chest.purse.add(Purse::of(brings));
+        }
+    }
+
+    /// Time has gone by. Whoever does not come loses his place, and so does
+    /// whoever has no master any more.
+    pub(super) fn serves_on(&mut self) {
+        if (self.follows()).is_some_and(|it| self.is_dead(&it.master)) {
+            self.leave_service();
+        }
+        while let Some(calling) = self.follows()
+            && let Some(day) = self.service.day
+            && calling.over(day) <= self.now
+        {
+            match calling.on(day) {
+                Err(Shut::Season) => {
+                    self.leave_service();
+                    return;
+                }
+                Ok(()) if !self.service.paid => {
+                    if self.service.done.is_empty() {
+                        self.service.missed += 1;
+                    } else {
+                        self.service.owed += self.worth(calling);
+                        self.sells(calling);
+                        self.service.missed = 0;
+                    }
+                }
+                _ => {}
+            }
+            self.service.done.clear();
+            (self.service.paid, self.service.day) = (false, Some(day.after(DAY)));
+            if self.service.missed >= PATIENCE {
+                self.service.lost.insert(calling.id.clone(), self.now);
+                self.leave_service();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parish::{Date, Kinds, PEOPLE};
+
+    fn parish(day: i64, hour: f64) -> Parish {
+        let mut it = Parish::begin(&Kinds::read().unwrap(), &[]);
+        let (year, month) = (1368, 9);
+        it.now = Moment::at(Date { year, month, day }, hour);
+        it
+    }
+
+    fn smith() -> &'static Calling {
+        Calling::of("smith").unwrap()
+    }
+
+    /// He does everything that is asked of him. Returns what he gets for it.
+    fn whole_day(it: &mut Parish) -> Option<Wage> {
+        let mut wage = None;
+        while let Some(task) = it.next_task() {
+            wage = it.did_task(&task.id);
+        }
+        wage
+    }
+
+    #[test]
+    fn every_trade_has_a_master_with_a_body_and_the_pay_of_the_story() {
+        let cast = [
+            "nicholas",
+            "alan",
+            "henry-rogerson",
+            "richard",
+            "john-carter",
+        ];
+        for it in Calling::all() {
+            assert!(PEOPLE.get(&it.master).is_some() && cast.contains(&it.master.as_str()));
+            assert_eq!(it.ranks[0].pay, it.job().pay, "{}", it.id);
+            assert!(it.ranks[0].days == 0 && it.ranks.is_sorted_by(|a, b| a.days < b.days));
+            assert!(it.ranks.is_sorted_by(|a, b| a.pay <= b.pay));
+            assert!(it.brings >= it.ranks.last().unwrap().pay && !it.tasks.is_empty());
+            let every = "terms takes tomorrow first paid grown leaves lost wronged";
+            let own = match it.id.as_str() {
+                "smith" => "coal fired blow hammer strike cold enough back again",
+                id => panic!("{id} has lines that nobody knows of"),
+            };
+            let all: Vec<_> = every.split(' ').chain(own.split(' ')).collect();
+            for line in &all {
+                assert!(
+                    !it.says(line).is_empty(),
+                    "{} has no line for {line}",
+                    it.id
+                );
+            }
+            assert_eq!(it.says.len(), all.len(), "{} says something else", it.id);
+        }
+    }
+
+    #[test]
+    fn a_whole_day_is_paid_once_when_the_last_task_is_done() {
+        let mut it = parish(5, 8.);
+        let had = it.man.purse.sum();
+        assert_eq!(it.serve(smith()), Some(true));
+        assert_eq!(it.next_task().unwrap().id, "coal");
+        for (task, left) in [("coal", 3), ("piece", 2), ("coal", 1)] {
+            assert_eq!(it.did_task(task), None, "{left} left");
+        }
+        // One too much of something does not count for something else.
+        assert_eq!(it.did_task("coal"), None);
+        it.man.body.hunger = 0.8;
+        let wage = it.did_task("piece").unwrap();
+        assert_eq!((wage.who.as_str(), wage.sum), ("nicholas", 8));
+        assert_eq!(it.man.purse.sum() + wage.off, had + 8);
+        assert!(it.man.body.hunger < 0.1 && it.worked_for("nicholas"));
+        assert_eq!(it.on_duty().unwrap_err(), Shut::Done(1));
+        assert!(it.did_task("piece").is_none() && it.next_task().is_none());
+        // The bellows by the day are not paid on top of it.
+        assert!(it.hires(Job::of("smith").unwrap()).is_err());
+        it.pass(DAY, false);
+        assert_eq!(it.next_task().unwrap().id, "coal");
+        assert_eq!(it.service.days["smith"], 1);
+    }
+
+    #[test]
+    fn what_he_has_done_of_a_day_is_paid_with_the_next_one() {
+        let mut it = parish(5, 8.);
+        it.serve(smith());
+        it.did_task("coal");
+        it.did_task("coal");
+        it.pass(DAY, false);
+        // Half of eight farthings.
+        assert_eq!((it.service.owed, it.service.missed), (4, 0));
+        assert_eq!(whole_day(&mut it).unwrap().sum, 12);
+        assert_eq!((it.service.owed, it.service.days["smith"]), (0, 1));
+    }
+
+    #[test]
+    fn whoever_leaves_has_what_he_has_earned_and_no_second_day() {
+        let mut it = parish(5, 8.);
+        it.serve(smith());
+        it.did_task("coal");
+        assert_eq!(it.quits().unwrap().sum, 2);
+        assert!(it.follows().is_none() && it.quits().is_none());
+        // He comes back at noon, and begins on the next day.
+        it.pass(4. * 3600., false);
+        assert_eq!(it.serve(smith()), Some(false));
+        assert_eq!(it.next_duty(), Some(it.now.next(7.)));
+        it.pass(DAY, false);
+        whole_day(&mut it);
+        // The day after tomorrow is a feast.
+        assert_eq!(it.next_duty(), Some(it.now.next(7.)));
+        it.pass(DAY, false);
+        whole_day(&mut it);
+        assert_eq!(it.next_duty(), Some(it.now.next(7.).after(DAY)));
+        // Nothing is left to be paid, and he has walked out of it.
+        assert!(it.quits().is_none() && it.follows().is_none());
+        let had = it.man.purse.sum();
+        it.serve(smith());
+        it.leave_service();
+        assert_eq!(it.man.purse.sum(), had);
+    }
+
+    #[test]
+    fn whoever_stays_away_for_three_working_days_loses_his_place() {
+        let mut it = parish(5, 8.);
+        it.serve(smith());
+        whole_day(&mut it);
+        // Wednesday and Thursday. Friday is a feast, and nobody works on it.
+        it.pass(3. * DAY, false);
+        assert_eq!((it.service.missed, it.follows().is_some()), (2, true));
+        assert!(matches!(it.on_duty(), Err(Shut::RestDay(_))));
+        it.pass(DAY, false);
+        assert!(it.follows().is_some());
+        it.pass(DAY, false);
+        assert!(it.follows().is_none());
+        assert_eq!(it.refuses(smith()), Some(Never::Lost(SULKS)));
+        assert_eq!(it.serve(smith()), None);
+        it.pass((SULKS - 1) as f64 * DAY, false);
+        assert_eq!(it.refuses(smith()), Some(Never::Lost(1)));
+        // On a Sunday he can ask again, and begins the day after.
+        it.pass(DAY, false);
+        assert_eq!(
+            (it.refuses(smith()), it.serve(smith())),
+            (None, Some(false))
+        );
+        it.pass(DAY, false);
+        assert!(it.on_duty().is_ok());
+        // What he had learnt is not forgotten.
+        assert_eq!(it.service.days["smith"], 1);
+    }
+
+    #[test]
+    fn whoever_comes_late_begins_on_the_next_day() {
+        let mut it = parish(5, 14.);
+        assert_eq!(it.serve(smith()), Some(false));
+        assert_eq!(it.on_duty().unwrap_err(), Shut::Early);
+        it.pass(16.5 * 3600., true);
+        assert_eq!(it.now.hour(), 6.5);
+        assert!(it.next_task().is_some() && it.service.missed == 0);
+        // A Sunday is no day to begin.
+        let mut it = parish(10, 9.);
+        assert_eq!(it.serve(smith()), Some(false));
+    }
+
+    #[test]
+    fn he_earns_more_with_the_days_and_the_smith_can_always_pay() {
+        let mut it = parish(5, 7.);
+        it.debts.clear();
+        it.serve(smith());
+        let mut pay = vec![];
+        for _ in 0..40 {
+            pay.extend(whole_day(&mut it).map(|wage| wage.sum));
+            it.pass(DAY, false);
+        }
+        assert!(pay.is_sorted() && pay.len() > 25, "{pay:?}");
+        assert_eq!((pay[0], pay[3], pay[10]), (8, 10, 12));
+        assert_eq!(it.rank(smith()), 2);
+        assert!(it.follows().is_some());
+    }
+
+    #[test]
+    fn nobody_takes_a_man_who_has_stolen_from_him() {
+        use crate::parish::{Act, Person, What};
+        let mut it = parish(5, 8.);
+        let at = glam::Vec3::ZERO;
+        let his = Person {
+            at: [0.; 2],
+            faces: [0., -1.],
+            place: "smith-stand".into(),
+            does: Some(Act::Work),
+            called: None,
+        };
+        it.folk.insert("nicholas".into(), his);
+        let deed = it.did(What::Took, Some("nicholas"), None, at);
+        // It is gone, but who has it?
+        it.misses(deed, "nicholas");
+        assert_eq!(it.refuses(smith()), None);
+        it.finds(deed, "nicholas", at.truncate());
+        assert_eq!(it.refuses(smith()), Some(Never::Wronged));
+    }
+}

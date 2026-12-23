@@ -44,6 +44,8 @@ pub enum Thermal {
     Cold = 0,
     EmberCore = 1,
     HeatFissure = 2,
+    /// Iron that can come out of a fire.
+    Iron = 3,
 }
 
 #[derive(Debug)]
@@ -232,6 +234,8 @@ pub struct Pose {
     /// Flames that are carried. None without somebody who carries one.
     pub flames: Vec<crate::renderer::Flame>,
     pub sparks: Vec<crate::renderer::Spark>,
+    /// What a smith has just taken out of the fire, or still has in it.
+    pub iron: Option<crate::renderer::Iron>,
 }
 
 impl Pose {
@@ -412,6 +416,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             fire_power: 1.,
             flames: vec![],
             sparks: vec![],
+            iron: None,
             weather: Default::default(),
         })
     }

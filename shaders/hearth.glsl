@@ -7,6 +7,15 @@
 // the one that is looked at, or below zero where a path met it by chance.
 vec3 emberHeat(vec3 pos,uint kind,int object) {
     if(kind==0u)return vec3(0.);
+    if(kind==3u) {
+        // Iron from the fire, hot round one place. Chance hits on something
+        // so small would only leave specks. Scale on it is a little cooler.
+        if(object<0 || uint(object)+1u!=frame.carried.w)return vec3(0.);
+        vec3 f=(transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz))*vec3(290.,270.,190.);
+        float scale=.5+.3*sin(f.x+1.7*f.z+1.9*sin(.61*f.y))+.2*sin(2.3*f.y-1.3*f.z+sin(1.7*f.x));
+        float cool=max(0.,distance(pos,frame.iron.xyz)-.060)/.085;
+        return incandescent((293.+(frame.iron.w-293.)*exp(-cool*cool))*(1.-.055*smoothstep(.35,.85,scale)));
+    }
     for(int i=0;i<int(frame.climate.y);i++) {
         vec3 p=pos-frame.fires[i].xyz;
         if(dot(p,p)>.32*.32)continue;
@@ -25,6 +34,18 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
                 float flicker=1.+.05*sin(7.3*frame.torches[k].size.w)+.04*sin(11.9*frame.torches[k].size.w+1.);
                 float shine=(.45+.95*exp(-up*up))*grain*flicker*(1.-.65*smoothstep(-.175,-.135,h.x));
                 return vec3(1.,.40,.060)*(.0062*shine*frame.fires[i].w);
+            }
+            float bed=coalBed(k);
+            if(bed>0.) {
+                // The coals of a forge are hottest in the middle, where the
+                // air comes up, and between the lumps. Ash lies on their tops.
+                vec3 q=p-frame.torches[k].line[0].xyz,f=q*vec3(131.,143.,157.);
+                float out2=dot(q.xy,q.xy)/(bed*bed);
+                if(out2>1.6)continue;
+                float crust=.5+.22*sin(1.3*f.x+f.y+.7*sin(.43*f.y))+.16*sin(f.z+1.7*f.y)+.12*sin(2.9*f.x+f.z-f.y);
+                float air=.5+.3*sin(3.1*t+.31*f.x-.27*f.y)+.2*sin(7.3*t+.53*f.y+.2*f.z);
+                float cool=.045+.085*out2+.105*smoothstep(.15,.95,crust)+.05*smoothstep(-.004,.022,q.z)-.030*air;
+                return incandescent(frame.torches[k].was[6].w*(1.-cool));
             }
             float glow=frame.torches[k].was[1].w,far=distance(p,frame.torches[k].line[0].xyz);
             float near=1.-smoothstep(.035,.075,far);
@@ -115,7 +136,7 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
             way=intoBox(k,d);
             over=1./mix(way,vec3(1.e-12),lessThan(abs(way),vec3(1.e-12)));
             t=frame.torches[k].size.w;
-            stride=.0026;
+            stride=coalBed(k)>0.?.0037:.0026;
             // Soot is black. What rises from hot cloth without a flame is
             // white. In a house little light falls on either.
             smoke=mix(vec3(.24,.235,.23),smoke,min(1.,4.*frame.torches[k].was[2].w))*

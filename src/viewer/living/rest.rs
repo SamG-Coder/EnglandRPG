@@ -32,6 +32,10 @@ const WHILE: f32 = 0.12;
 const PATIENCE: f32 = 9.;
 /// A way round the seat keeps this far to the side of it.
 const ROUND: f32 = 0.56;
+/// Round a place of work he goes by one of so many points, in rings of so
+/// many metres.
+const DETOUR: usize = 12;
+const DETOURS: [f32; 3] = [0.7, 1.2, 1.9];
 /// The middle of a sword that lies flat is so high above the floor.
 const FLAT: f32 = 0.017;
 
@@ -75,6 +79,89 @@ impl Course {
     }
 }
 
+/// He goes to a place on his own feet, until he stands still there.
+#[derive(Debug, Default)]
+pub(super) struct Approach {
+    /// Corners on the way there.
+    corners: Vec<Vec2>,
+    /// Seconds he has been on his way, and those he has stood still at the
+    /// end of it. Where his feet were in the last picture.
+    age: f32,
+    still: f32,
+    feet: [Vec3; 2],
+}
+
+/// Whether he could go straight from one point to the other.
+pub(super) fn free(floor: &Footing, height: f32, [a, b]: [Vec2; 2]) -> bool {
+    let end = floor.step(a.extend(height), (b - a).extend(0.));
+    end.truncate().distance(b) < 0.01
+}
+
+impl Approach {
+    pub fn round(corners: Vec<Vec2>) -> Self {
+        Self {
+            corners,
+            ..Self::default()
+        }
+    }
+
+    /// The shortest free way to a point that is not far away, over one corner
+    /// if need be.
+    pub fn find(floor: &Footing, eye: Vec3, to: Vec2) -> Option<Self> {
+        let from = eye.truncate();
+        if free(floor, eye.z, [from, to]) {
+            return Some(Self::default());
+        }
+        let corners = DETOURS.iter().flat_map(|far| {
+            (0..DETOUR).map(move |k| {
+                let turn = std::f32::consts::TAU * k as f32 / DETOUR as f32;
+                to + *far * Vec2::from_angle(turn)
+            })
+        });
+        let long = |p: &Vec2| from.distance(*p) + p.distance(to);
+        corners
+            .filter(|&p| free(floor, eye.z, [from, p]) && free(floor, eye.z, [p, to]))
+            .min_by(|a, b| long(a).total_cmp(&long(b)))
+            .map(|corner| Self::round(vec![corner]))
+    }
+
+    pub fn way(&self, to: Vec2, front: Vec2) -> Way {
+        match self.corners.first() {
+            Some(&to) => Way { to, front: None },
+            None => Way {
+                to,
+                front: Some(front),
+            },
+        }
+    }
+
+    /// One picture of it. Returns whether he stands there, once he does, or
+    /// has given up.
+    pub fn step(&mut self, to: Vec2, front: Vec2, now: &Now, frame: &Frame) -> Option<bool> {
+        self.age += now.dt;
+        let eye = now.view.eye.truncate();
+        if self.corners.first().is_some_and(|c| c.distance(eye) < 0.05) {
+            self.corners.remove(0);
+        }
+        let feet = frame.foot_centres();
+        let far = feet[0]
+            .distance(self.feet[0])
+            .max(feet[1].distance(self.feet[1]));
+        self.feet = feet;
+        let ahead = frame.facing.map(|q| (q * Vec3::NEG_Y).truncate());
+        let there = self.corners.is_empty()
+            && eye.distance(to) < PLACE
+            && ahead.is_some_and(|a| a.dot(front) > TURN)
+            && far <= STILL * now.dt;
+        self.still = if there { self.still + now.dt } else { 0. };
+        if self.still >= WHILE {
+            Some(true)
+        } else {
+            (self.age > PATIENCE).then_some(false)
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct Body {
     down: Course,
@@ -104,21 +191,15 @@ impl Body {
 #[derive(Default)]
 pub(super) struct Rest {
     walk: Option<Arc<Walk>>,
-    /// The seat he goes to or is on.
+    /// The seat he goes to or is on, and how he goes there.
     seat: Option<&'static Seat>,
-    /// Corners on the way there.
-    corners: Vec<Vec2>,
+    approach: Approach,
     /// He is at the seat and has begun to use it.
     on: bool,
     goal: Goal,
     body: Body,
     /// The part of a step that the picture is ahead of the last one.
     ahead: f32,
-    /// Seconds he has been on his way, and those he has stood still at the
-    /// end of it. Where his feet were in the last picture.
-    age: f32,
-    still: f32,
-    feet: [Vec3; 2],
     /// Seconds of the night that he sleeps through now.
     night: Option<f64>,
     rested: bool,
@@ -128,10 +209,7 @@ pub(super) struct Rest {
 
 /// The corners on a free way to the place before a seat.
 fn way_to(floor: &Footing, eye: Vec3, seat: &Seat) -> Option<Vec<Vec2>> {
-    let free = |a: Vec2, b: Vec2| {
-        let end = floor.step(a.extend(eye.z), (b - a).extend(0.));
-        end.truncate().distance(b) < 0.01
-    };
+    let free = |a: Vec2, b: Vec2| free(floor, eye.z, [a, b]);
     let from = eye.truncate();
     let to = Vec2::from(seat.feet);
     if free(from, to) {
@@ -164,13 +242,7 @@ impl Rest {
 
     pub fn way(&self) -> Option<Way> {
         let seat = self.seat.filter(|_| !self.on)?;
-        Some(match self.corners.first() {
-            Some(&to) => Way { to, front: None },
-            None => Way {
-                to: seat.feet.into(),
-                front: Some(seat.front.into()),
-            },
-        })
+        Some(self.approach.way(seat.feet.into(), seat.front.into()))
     }
 
     pub fn aside(&self) -> Vec3 {
@@ -190,31 +262,6 @@ impl Rest {
             walk: self.walk.take(),
             ..Self::default()
         };
-    }
-
-    /// On his way to the seat, until he stands still before it.
-    fn approach(&mut self, seat: &Seat, now: &Now, frame: &Frame) {
-        self.age += now.dt;
-        let eye = now.view.eye.truncate();
-        if self.corners.first().is_some_and(|c| c.distance(eye) < 0.05) {
-            self.corners.remove(0);
-        }
-        let feet = frame.foot_centres();
-        let far = feet[0]
-            .distance(self.feet[0])
-            .max(feet[1].distance(self.feet[1]));
-        self.feet = feet;
-        let ahead = frame.facing.map(|q| (q * Vec3::NEG_Y).truncate());
-        let there = self.corners.is_empty()
-            && eye.distance(seat.feet.into()) < PLACE
-            && ahead.is_some_and(|a| a.dot(seat.front.into()) > TURN)
-            && far <= STILL * now.dt;
-        self.still = if there { self.still + now.dt } else { 0. };
-        if self.still >= WHILE {
-            self.on = true;
-        } else if self.age > PATIENCE {
-            self.leave();
-        }
     }
 }
 
@@ -276,7 +323,7 @@ impl System for Rest {
                 let seat = &seats()[id];
                 if let Some(corners) = way_to(now.floor, now.view.eye, seat) {
                     self.leave();
-                    self.corners = corners;
+                    self.approach = Approach::round(corners);
                     self.seat = Some(seat);
                     let lies = seat.bed.is_some();
                     self.goal = if lies { Goal::Lie } else { Goal::Sit };
@@ -335,7 +382,11 @@ impl System for Rest {
         }
         let frame = &mut frames[0];
         if !self.on {
-            self.approach(seat, now, frame);
+            match (self.approach).step(seat.feet.into(), seat.front.into(), now, frame) {
+                Some(true) => self.on = true,
+                Some(false) => self.leave(),
+                None => {}
+            }
             return Ok(());
         }
         self.ahead += now.dt * RATE;

@@ -22,7 +22,7 @@ const SPAN: f32 = 0.8;
 const STEP: f32 = 0.004;
 
 #[derive(Debug, Default)]
-pub(super) struct Plume {
+pub(in crate::viewer::living) struct Plume {
     /// How long ago the root of the flame was where, latest first.
     past: VecDeque<(f32, Vec3)>,
     rise: f32,

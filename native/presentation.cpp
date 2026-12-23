@@ -203,6 +203,8 @@ extern "C" bool er_sl_generation(Session* s, uint32_t multiplier) {
     if (multiplier > 1) {
         options.mode = sl::DLSSGMode::eOn;
         options.numFramesToGenerate = multiplier - 1;
+        // The scene and the text above it move apart, see er_sl_inputs.
+        options.enableUserInterfaceRecomposition = sl::Boolean::eTrue;
     }
     return ok("Frame Generation options", s->options(s->viewport, options));
 }
@@ -245,6 +247,8 @@ extern "C" bool er_sl_post_present(Session* s, uint32_t* count) {
     return true;
 }
 
+// The guides are depth, motion, the scene without its text and the share of
+// it that the text covers.
 extern "C" bool er_sl_inputs(Session* s, VkCommandBuffer cmd, const Camera& camera,
                              const Guide* guides, const uint32_t* rect) {
     if (!s->frame) return false;
@@ -273,15 +277,21 @@ extern "C" bool er_sl_inputs(Session* s, VkCommandBuffer cmd, const Camera& came
     if (!ok("camera constants", s->constants(c, *s->frame, s->viewport))) return false;
     auto depth = texture(guides[0]);
     auto motion = texture(guides[1]);
+    auto scene = texture(guides[2]);
+    auto cover = texture(guides[3]);
     const sl::Extent region{rect[1], rect[0], rect[2], rect[3]};
     const sl::Extent render{0, 0, depth.width, depth.height};
+    const sl::Extent shown{0, 0, scene.width, scene.height};
     constexpr auto life = sl::ResourceLifecycle::eValidUntilPresent;
     const sl::ResourceTag tags[]{
         {&depth, sl::kBufferTypeDepth, life, &render},
         {&motion, sl::kBufferTypeMotionVectors, life, &render},
+        {&scene, sl::kBufferTypeHUDLessColor, life, &shown},
+        {&cover, sl::kBufferTypeUIAlpha, life, &shown},
         {nullptr, sl::kBufferTypeBackbuffer, life, &region},
     };
-    return ok("frame tags", s->tag(*s->frame, s->viewport, tags, 3, cmd));
+    return ok("frame tags", s->tag(*s->frame, s->viewport, tags,
+                                   static_cast<uint32_t>(std::size(tags)), cmd));
 }
 
 extern "C" void er_sl_shutdown(Session* s) {

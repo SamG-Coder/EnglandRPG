@@ -278,6 +278,7 @@ impl Live {
                     to: to.into(),
                     near: at.distance(to),
                     pace: 1.25,
+                    post: None,
                 };
                 living.parish.errands.insert(who.clone(), errand);
                 living.systems.folk.bring(who, [at, to - at]);

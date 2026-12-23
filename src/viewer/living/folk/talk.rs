@@ -60,7 +60,8 @@ impl Village {
             let far = way.length();
             let sells =
                 traders().any(|house| house.seller() == man.who && now.parish.trades(house));
-            let busy = sells || man.errand.is_some() || matches!(man.goes, Goes::Through(_));
+            let sent = man.errand.is_some_and(|it| it.post.is_none());
+            let busy = sells || sent || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none();
             (far < NEAR && way.dot(ahead) > BEFORE * far && hears && !busy).then(|| Offer {

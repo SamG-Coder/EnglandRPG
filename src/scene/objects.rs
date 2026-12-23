@@ -33,6 +33,9 @@ pub struct Model {
     /// The material on it that glows close to a flame that is carried.
     #[serde(default)]
     pub glows: Option<Layer>,
+    /// It is iron that can be red hot.
+    #[serde(default)]
+    pub iron: bool,
     pub copies: usize,
     /// Linear red, green and blue that an undyed cloth takes on.
     #[serde(default = "undyed")]
@@ -188,6 +191,9 @@ impl Shelf {
                     part.layer = Some(it.layer);
                     if model.glows == Some(it.layer) {
                         part.thermal = Thermal::EmberCore;
+                    }
+                    if model.iron {
+                        part.thermal = Thermal::Iron;
                     }
                     scene.parts.push(part);
                     scene.indices.extend_from_slice(&it.indices);
