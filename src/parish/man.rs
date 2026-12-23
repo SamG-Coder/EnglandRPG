@@ -55,6 +55,13 @@ impl Man {
         .chain((self.pack.iter().enumerate()).map(|(i, thing)| (At::Pack(i), thing)))
     }
 
+    /// What he could give away as he stands there: all but what he wears and
+    /// the torch that burns in his hand.
+    pub fn loose(&self) -> impl Iterator<Item = (At, &Thing)> {
+        let fixed = |at: &At| matches!(at, At::Worn(_) | At::Torch);
+        self.things().filter(move |(at, _)| !fixed(at))
+    }
+
     /// Put something into the pack, on the heap of its like if there is one.
     pub fn carry(&mut self, thing: Thing) {
         things::heap(&mut self.pack, thing);

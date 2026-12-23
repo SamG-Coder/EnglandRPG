@@ -5,6 +5,7 @@
 mod body;
 mod calendar;
 mod cast;
+mod debt;
 mod folk;
 mod lying;
 mod man;
@@ -19,6 +20,7 @@ pub mod words;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
+pub use debt::Debt;
 pub use folk::{Act, Folk, Person};
 pub use lying::{Lying, Taken};
 pub use man::{At, Man};
@@ -26,7 +28,7 @@ pub use people::{PEOPLE, Somebody};
 pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
-pub use trade::{Chest, House, Line, No, Visit, Why, traders};
+pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
 pub use witness::{SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 
@@ -88,6 +90,11 @@ pub struct Parish {
     /// When he has last done each work and was paid for it.
     #[serde(default)]
     pub worked: BTreeMap<String, Moment>,
+    #[serde(default = "debt::first")]
+    pub debts: Vec<Debt>,
+    /// When there was last put bread and ale on the table at home.
+    #[serde(default)]
+    laid: Option<Moment>,
     /// What the others have taken off for now, by who they are.
     #[serde(default)]
     pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
@@ -120,10 +127,13 @@ impl Parish {
             chests: BTreeMap::new(),
             lying: vec![],
             worked: BTreeMap::new(),
+            debts: debt::first(),
+            laid: None,
             taken_off: BTreeMap::new(),
             lights: BTreeMap::new(),
         };
         it.furnish();
+        it.lay_table();
         it
     }
 
@@ -167,6 +177,7 @@ impl Parish {
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
+                && self.debts.iter().all(|it| it.sum > 0 && it.due.is_sound())
                 && (self.folk.values())
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
                     .all(f32::is_finite),

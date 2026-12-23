@@ -4,7 +4,7 @@
     python tools/combat/inertia.py --write forfeit        and puts it into the list
 
 fixtures/arms/swords.json is that list, and the fight reads nothing else about a
-sword. The steel has 7800 and the wooden core with its leather 810 kilograms to
+sword. The steel has 7800 and a wooden grip with what covers it 810 kilograms to
 the cubic metre. The outline is what blades, bodies and the ground meet.
 
 The first sword keeps two things. Its mass is that of Royal Armouries IX.13,
@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 ARMS = Path(__file__).resolve().parents[2] / "fixtures" / "arms"
-DENSITY = {"metal": 7800.0, "leather": 810.0}
+DENSITY = {"metal": 7800.0, "leather": 810.0, "wood": 810.0}
 THROAT = 0.051
 
 

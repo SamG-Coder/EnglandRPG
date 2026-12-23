@@ -91,6 +91,16 @@ fn build_shaders() {
 
 const STORE: &str = "ENGLANDRPG_SHADER_STORE";
 
+/// The passes of glslc -O. On the way the largest module takes more numbers
+/// than a module may have. In the end it needs few again.
+const OPTIMISER: [&str; 5] = [
+    "--target-env=vulkan1.2",
+    "--max-id-bound=16777215",
+    "--strip-debug",
+    "-O",
+    "--compact-ids",
+];
+
 fn build_shader(name: &str, version: &[u8], store: &Path, out: &Path) {
     // The same path tracer as a ray generation shader, for cards that can
     // regroup its rays.
@@ -99,11 +109,11 @@ fn build_shader(name: &str, version: &[u8], store: &Path, out: &Path) {
     } else {
         (name, &[])
     };
-    let options = [&["--target-env=vulkan1.2", "-O"], options].concat();
+    let options = [&["--target-env=vulkan1.2"], options].concat();
     let file = format!("{file}.comp");
     // Whatever the compiler reads decides whether an earlier module will do.
     let mut hash = DefaultHasher::new();
-    (version, &options).hash(&mut hash);
+    (version, &options, OPTIMISER).hash(&mut hash);
     let mut read = vec![file.clone()];
     let mut next = 0;
     while let Some(file) = read.get(next) {
@@ -125,15 +135,25 @@ fn build_shader(name: &str, version: &[u8], store: &Path, out: &Path) {
     if !kept.is_file() {
         // Another build may be doing the same. The last one to finish wins.
         let fresh = store.join(format!("{name}-{}.new", std::process::id()));
+        let plain = fresh.with_extension("plain");
         let source = Path::new("shaders").join(&file);
         let status = Command::new("glslc")
             .args(&options)
             .arg(&source)
             .arg("-o")
-            .arg(&fresh)
+            .arg(&plain)
             .status()
             .expect("Install the Vulkan SDK with glslc on PATH");
         assert!(status.success(), "compiling {name}");
+        let status = Command::new("spirv-opt")
+            .args(OPTIMISER)
+            .arg(&plain)
+            .arg("-o")
+            .arg(&fresh)
+            .status()
+            .expect("Install spirv-opt from the Vulkan SDK");
+        assert!(status.success(), "optimising {name}");
+        fs::remove_file(plain).expect("removing a plain shader");
         let status = Command::new("spirv-val")
             .args(["--target-env", "vulkan1.2"])
             .arg(&fresh)
