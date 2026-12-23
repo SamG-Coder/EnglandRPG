@@ -60,6 +60,17 @@ class Paint(unittest.TestCase):
         want = np.broadcast_to((0.12, -0.2), (32, 32, 2))
         np.testing.assert_allclose(slope[4:-4, 4:-4], want, atol=1e-4)
 
+    def test_years_press_folds_into_a_face_and_leave_the_back_of_the_head(self):
+        row, col = np.mgrid[0 : grain.HEAD, 0:1024].astype("f4")
+        young = skin.head_relief(row, col, 7)
+        half, old = (skin.aged_relief(row, col, 7, years) for years in (0.5, 1.0))
+        self.assertFalse(old[:, :150].any() or old[:, 874:].any())
+        self.assertLess(old.min(), 2 * young.min())
+        self.assertGreater(old.min(), -0.6)
+        np.testing.assert_allclose(half, 0.5 * old, atol=1e-6)
+        # The two sides of a face are not mirror images.
+        self.assertGreater(float(np.abs(old[:, 1:512] - old[:, :512:-1]).max()), 0.05)
+
     def test_rest_position_survives_in_two_whole_floats(self):
         r = np.random.default_rng(5)
         mm = r.uniform((-900, 0, -400), (900, 1900, 400), (5000, 3))
