@@ -1,14 +1,15 @@
 //! Where everybody belongs at every hour. A place is a spot where something is
 //! done. A day leads from place to place, and each person has one for work and
 //! one for rest. Nobody comes to the minute, and some days take him elsewhere.
-//! Places and days are data in `assets/life`. Who lives where is in the story.
-use super::{Act, Moment, time::DAY};
+//! Places and days are data in `assets/life`.
+use super::{Act, Moment, PEOPLE, Somebody, time::DAY};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashMap},
     f32::consts::TAU,
+    iter,
     sync::LazyLock,
 };
 
@@ -28,6 +29,8 @@ const DUSK: f64 = 12.6;
 /// So many hours of a day of work, and of a day of rest, the watch of the
 /// night before is in bed. C
 const SLEEPS: [f64; 2] = [4., 1.5];
+/// The hour at which somebody goes away who was only here for some weeks. C
+const LEAVES: f64 = 3.;
 /// Metres in a second of children up to thirteen, of the old from sixty on
 /// and of everybody else, and how much two people differ in it. R
 const CHILD: f32 = 1.1;
@@ -46,9 +49,6 @@ const ROLES: [(&str, Act); 5] = [
 /// Where they are in a house that is not built.
 const ROOMS: [[f32; 2]; 5] = [[-3., 0.], [2., 0.], [2., 0.], [2., 0.], [0., -5.]];
 
-/// The people of the story, as far as a round needs them.
-const PEOPLE: &str = include_str!("../../assets/story/residents.json");
-
 #[derive(Debug)]
 pub struct Place {
     pub id: String,
@@ -58,13 +58,17 @@ pub struct Place {
     pub at: Vec2,
     faces: Vec2,
     crowd: Crowd,
+    /// Here begins a round with so many stops. The others follow in the list,
+    /// and he is at each of them for so many seconds of the village.
+    stops: Option<(usize, f64)>,
 }
 
 /// How several people share a place.
 #[derive(Debug)]
 enum Crowd {
-    /// So many in a row, from one to the next and from row to row.
-    Rows(usize, [Vec2; 2]),
+    /// So many in a row, from one to the next and from row to row, without the
+    /// numbers at which something stands in the way.
+    Rows(usize, [Vec2; 2], Vec<usize>),
     /// Round this circle, so that they see each other.
     Ring(f32),
     /// Each has a point of his own, and what he has before him there.
@@ -76,7 +80,8 @@ impl Place {
     /// him.
     pub fn spot(&self, n: usize) -> [Vec2; 2] {
         match &self.crowd {
-            Crowd::Rows(row, [next, back]) => {
+            Crowd::Rows(row, [next, back], gaps) => {
+                let n = (gaps.iter()).fold(n, |n, gap| n + usize::from(*gap <= n));
                 let at = self.at + *next * (n % row) as f32 + *back * (n / row) as f32;
                 [at, self.faces]
             }
@@ -95,10 +100,12 @@ impl Place {
     }
 }
 
-/// From this moment on somebody belongs to a place.
+/// From this moment on somebody belongs to a place. It is sure if he goes there
+/// on every such day.
 struct Turn {
     at: Moment,
     place: usize,
+    sure: bool,
 }
 
 /// Where somebody belongs.
@@ -110,6 +117,8 @@ pub struct Due {
     pub before: usize,
     pub since: f64,
     pub left: f64,
+    /// Anybody could say that he is there at this hour of such a day.
+    pub sure: bool,
 }
 
 /// He sets out at this hour, or in time to be there by then. He goes to one of
@@ -132,6 +141,9 @@ pub struct Round {
     pub pace: f32,
     /// The house where he sleeps.
     pub home: String,
+    /// The days of the year between which he is here, and where he is on all
+    /// others.
+    stays: Option<([String; 2], usize)>,
     work: Vec<Leg>,
     rest: Vec<Leg>,
     seed: u64,
@@ -209,6 +221,13 @@ impl Days {
     }
 }
 
+/// Whether a day lies between two others of its year, which are written as
+/// month and day.
+fn between([from, until]: &[String; 2], day: &Today) -> bool {
+    let name = day.name();
+    *from <= name && name < *until
+}
+
 fn seed(name: &str) -> u64 {
     // FNV-1a.
     (name.bytes()).fold(0xcbf2_9ce4_8422_2325, |sum, byte| {
@@ -267,20 +286,30 @@ impl Rounds {
         self.places[place].spot(n.unwrap_or(0))
     }
 
+    /// The first spot in a place that is nobody's. Whoever joins the others
+    /// there can have it.
+    pub fn spare(&self, place: usize) -> [Vec2; 2] {
+        let taken = self.rounds.iter().filter_map(|it| it.spots.get(&place));
+        self.places[place].spot(taken.max().map_or(0, |n| n + 1))
+    }
+
     /// The place where he watches in the night after this day, if it is his
     /// turn.
     fn watches(&self, who: usize, day: &Today) -> Option<usize> {
         let watch = self.watch.as_ref()?;
-        let [from, until] = &watch.days;
         let night = &watch.nights[day.number.rem_euclid(watch.nights.len() as i64) as usize];
         let i = night.iter().position(|n| *n == who)?;
-        let name = day.name();
-        (*from <= name && name < *until).then(|| watch.places[i * watch.places.len() / night.len()])
+        between(&watch.days, day).then(|| watch.places[i * watch.places.len() / night.len()])
     }
 
     /// Where he goes on one day, in order. Before it there is always another.
     fn turns(&self, who: usize, [before, day]: [&Today; 2], wet: bool) -> Vec<Turn> {
         let round = &self.rounds[who];
+        if let Some((_, away)) = round.stays.as_ref().filter(|(days, _)| !between(days, day)) {
+            let at = day.midnight.after(day.hour(LEAVES) * HOUR);
+            let (place, sure) = (*away, true);
+            return vec![Turn { at, place, sure }];
+        }
         let odds = |matter| chance(round.seed, day.number, matter);
         let late = LATE * (2. * chance(round.seed, 0, 0) - 1.);
         let bed = round.work.last().and_then(|leg| leg.to[0]);
@@ -319,7 +348,8 @@ impl Rounds {
             let hour = (day.hour(sun) - walks).max(last + APART);
             (last, from) = (hour, Some(place));
             let at = day.midnight.after(hour * HOUR);
-            turns.push(Turn { at, place });
+            let sure = to.len() == 1 || leg.hour < up;
+            turns.push(Turn { at, place, sure });
         }
         turns
     }
@@ -331,6 +361,19 @@ impl Rounds {
         let due = self.due_in(days, who, now, false);
         let walk = self.rounds[who].hours(&self.places, [due.before, due.place]) * HOUR;
         self.places[due.place].does == Act::Work && due.since >= walk
+    }
+
+    /// At which stop of a round he is some time after his turn has come, and
+    /// for how many seconds. Any other place has only the one.
+    fn stop(&self, turn: &Turn, now: Moment) -> (usize, f64) {
+        let since = now.since(turn.at).max(0.);
+        match self.places[turn.place].stops {
+            Some((stops, every)) => {
+                let n = (since / every) as usize;
+                (turn.place + n % stops, since - n as f64 * every)
+            }
+            None => (turn.place, since),
+        }
     }
 
     /// Where somebody is at an hour that nobody has watched, and what he does
@@ -357,11 +400,21 @@ impl Rounds {
         // Where he stays he has not set out again.
         turns.dedup_by_key(|turn| turn.place);
         let i = (turns.iter().rposition(|turn| turn.at <= now)).unwrap_or(0);
+        let turn = &turns[i];
+        let left = (turns.get(i + 1)).map_or(DAY, |next| next.at.since(now));
+        let (place, since) = self.stop(turn, now);
+        // He has come here from the stop before, or from where he was last.
+        let every = self.places[turn.place].stops.map(|(_, every)| every);
+        let before = match every.filter(|every| now.since(turn.at) >= *every) {
+            Some(every) => self.stop(turn, now.after(-every)).0,
+            None => self.stop(&turns[i.saturating_sub(1)], turn.at).0,
+        };
         Due {
-            place: turns[i].place,
-            before: turns[i.saturating_sub(1)].place,
-            since: now.since(turns[i].at).max(0.),
-            left: (turns.get(i + 1)).map_or(DAY, |next| next.at.since(now)),
+            place,
+            before,
+            since,
+            left: every.map_or(left, |every| left.min(every - since)),
+            sure: turn.sure,
         }
     }
 }
@@ -412,10 +465,21 @@ mod file {
         at: [f32; 2],
         faces: [f32; 2],
         does: Act,
-        /// In a row, so many of them, and the next row.
+        /// Where the others stand, each with his side.
+        #[serde(default)]
+        others: Vec<[[f32; 2]; 2]>,
+        /// He goes on to these, one after the other, and is at each of them for
+        /// so many minutes.
+        #[serde(default)]
+        then: Vec<[[f32; 2]; 2]>,
+        every: Option<f64>,
+        /// In a row, so many of them, and the next row. A pier or a wall stands
+        /// where these numbers would be.
         next: Option<[f32; 2]>,
         row: Option<usize>,
         back: Option<[f32; 2]>,
+        #[serde(default)]
+        gaps: Vec<usize>,
         /// Or round a circle.
         ring: Option<f32>,
         /// The house that it belongs to.
@@ -469,6 +533,10 @@ mod file {
         /// He sleeps in this house and not in his own.
         lodges: Option<String>,
         pace: Option<f32>,
+        /// He is only here between these days of the year, and in this place on
+        /// all others.
+        days: Option<[String; 2]>,
+        away: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -481,16 +549,12 @@ mod file {
         nights: Vec<Vec<String>>,
     }
 
-    #[derive(Deserialize)]
-    struct Story {
-        people: Vec<Resident>,
+    fn side([at, faces]: [[f32; 2]; 2]) -> [Vec2; 2] {
+        [at.into(), Vec2::from(faces).normalize_or(Vec2::NEG_Y)]
     }
 
-    #[derive(Deserialize)]
-    struct Resident {
-        id: String,
-        house: String,
-        age: u32,
+    fn somebody(who: &str) -> Result<&'static Somebody> {
+        PEOPLE.get(who).context("nobody has that name")
     }
 
     /// Somebody stays where he is.
@@ -501,7 +565,6 @@ mod file {
     pub(super) fn read(places: &str, rounds: &str) -> Result<Rounds> {
         let map: Map = serde_json::from_str(places).context("reading the places")?;
         let year: Year = serde_json::from_str(rounds).context("reading the daily rounds")?;
-        let story: Story = serde_json::from_str(PEOPLE).context("reading the people")?;
         let mut it = Rounds {
             places: vec![],
             lanes: vec![],
@@ -517,34 +580,15 @@ mod file {
             it.house(house)?;
         }
         for spot in map.places {
-            let zero = [0.; 2];
-            let crowd = match spot.ring {
-                Some(wide) => Crowd::Ring(wide),
-                None => {
-                    let next = spot.next.unwrap_or(zero).into();
-                    let back = spot.back.unwrap_or(zero).into();
-                    Crowd::Rows(spot.row.unwrap_or(usize::MAX), [next, back])
-                }
-            };
-            ensure!(!spot.basis.is_empty(), "{} has no basis", spot.id);
-            it.add(Place {
-                id: spot.id,
-                does: spot.does,
-                house: spot.house,
-                at: spot.at.into(),
-                faces: Vec2::from(spot.faces).normalize_or(Vec2::NEG_Y),
-                crowd,
-            })?;
+            it.outside(spot)?;
         }
         let days: BTreeMap<&str, &Day> = year.days.iter().map(|d| (d.id.as_str(), d)).collect();
         ensure!(
             days.values().all(|day| !day.basis.is_empty()),
             "a day has no basis"
         );
-        let people: BTreeMap<&str, &Resident> =
-            story.people.iter().map(|p| (p.id.as_str(), p)).collect();
         for whose in &year.rounds {
-            it.round(whose, &year.rounds, &days, &people)
+            it.round(whose, &year.rounds, &days)
                 .with_context(|| format!("the round of {}", whose.who))?;
         }
         if let Some(nights) = year.watch {
@@ -578,17 +622,15 @@ mod file {
             let own = [bed, table, table, table, yard];
             for (i, (role, does)) in ROLES.into_iter().enumerate() {
                 let (at, faces, crowd) = match (own[i].first(), house.at) {
-                    (Some([at, faces]), _) => {
-                        let all = own[i].iter();
-                        let all = all.map(|[at, faces]| {
-                            [(*at).into(), Vec2::from(*faces).normalize_or(Vec2::NEG_Y)]
-                        });
-                        ((*at).into(), (*faces).into(), Crowd::Spots(all.collect()))
+                    (Some(first), _) => {
+                        let [at, faces] = side(*first);
+                        let all = own[i].iter().copied().map(side);
+                        (at, faces, Crowd::Spots(all.collect()))
                     }
                     (None, Some(at)) => {
                         let next = [Vec2::new(0.7, 0.), Vec2::new(0., -0.7)];
                         let at = Vec2::from(at) + Vec2::from(ROOMS[i]);
-                        (at, Vec2::NEG_Y, Crowd::Rows(4, next))
+                        (at, Vec2::NEG_Y, Crowd::Rows(4, next, vec![]))
                     }
                     _ => anyhow::bail!("{} has no {role}", house.id),
                 };
@@ -599,6 +641,49 @@ mod file {
                     at,
                     faces,
                     crowd,
+                    stops: None,
+                })?;
+            }
+            Ok(())
+        }
+
+        /// A place outside, or in somebody's yard. The stops of a round are
+        /// places of their own, with a number behind the name.
+        fn outside(&mut self, spot: Spot) -> Result<()> {
+            let id = &spot.id;
+            ensure!(!spot.basis.is_empty(), "{id} has no basis");
+            ensure!(
+                spot.every.is_some() != spot.then.is_empty() && spot.every.is_none_or(|t| t > 0.),
+                "a round has stops and a time for each: {id}"
+            );
+            ensure!(spot.gaps.is_sorted(), "the gaps of {id} are not in order");
+            let first = [spot.at, spot.faces];
+            let [next, back] = [spot.next, spot.back].map(|by| by.unwrap_or_default().into());
+            let stops = 1 + spot.then.len();
+            for (i, stop) in iter::once(first).chain(spot.then).enumerate() {
+                let [at, faces] = side(stop);
+                let crowd = match spot.ring {
+                    Some(wide) => Crowd::Ring(wide),
+                    None if spot.others.is_empty() => {
+                        let row = spot.row.unwrap_or(usize::MAX);
+                        Crowd::Rows(row, [next, back], spot.gaps.clone())
+                    }
+                    None => {
+                        let all = iter::once(&first).chain(&spot.others);
+                        Crowd::Spots(all.copied().map(side).collect())
+                    }
+                };
+                self.add(Place {
+                    id: match i {
+                        0 => id.clone(),
+                        _ => format!("{id}-{}", i + 1),
+                    },
+                    does: spot.does,
+                    house: spot.house.clone(),
+                    at,
+                    faces,
+                    crowd,
+                    stops: (spot.every).filter(|_| i == 0).map(|t| (stops, 60. * t)),
                 })?;
             }
             Ok(())
@@ -612,10 +697,13 @@ mod file {
             for (who, round) in self.rounds.iter_mut().enumerate() {
                 let own = lives.entry(round.home.clone()).or_insert(0);
                 let legs = round.work.iter().chain(&round.rest);
-                let mut places: Vec<usize> = legs
-                    .flat_map(|leg| leg.to.iter().chain(&leg.wet).flatten())
-                    .copied()
-                    .collect();
+                let goes = legs.flat_map(|leg| leg.to.iter().chain(&leg.wet).flatten());
+                let away = round.stays.iter().map(|(_, away)| away);
+                let stops = |place: &usize| {
+                    let n = self.places[*place].stops.map_or(1, |(n, _)| n);
+                    *place..*place + n
+                };
+                let mut places: Vec<usize> = goes.chain(away).flat_map(stops).collect();
                 let watch = self.watch.as_ref();
                 if watch.is_some_and(|watch| watch.nights.iter().flatten().any(|n| *n == who)) {
                     places.extend(watch.iter().flat_map(|watch| &watch.places));
@@ -639,17 +727,15 @@ mod file {
             whose: &Whose,
             all: &[Whose],
             days: &BTreeMap<&str, &Day>,
-            people: &BTreeMap<&str, &Resident>,
         ) -> Result<()> {
-            let who = people
-                .get(whose.who.as_str())
-                .context("nobody has that name")?;
+            let who = somebody(&whose.who)?;
             ensure!(self.number(&who.id).is_none(), "it is in the list twice");
             let own = |whose: &Whose| -> Result<String> {
-                let who = people
-                    .get(whose.who.as_str())
-                    .context("nobody has that name")?;
-                Ok(whose.lodges.clone().unwrap_or(who.house.clone()))
+                let own = whose
+                    .lodges
+                    .as_ref()
+                    .or(somebody(&whose.who)?.house.as_ref());
+                own.cloned().context("he has no house here")
             };
             let leads = match &whose.with {
                 Some(name) => (all.iter().find(|it| it.who == *name)).context("with whom?")?,
@@ -697,21 +783,27 @@ mod file {
             let work = leads.work.as_deref().context("he has no work")?;
             let holy = days.get(HOLY).map_or(work, |_| HOLY);
             // Whoever goes with somebody else keeps step with him.
-            let first = people
-                .get(leads.who.as_str())
-                .context("nobody has that name")?;
-            let usual = match first.age {
+            let usual = match somebody(&leads.who)?.age {
                 0..=13 => CHILD,
                 14..=59 => PACE,
                 _ => OLD,
             };
             let differs = PACES * (2. * chance(seed(&leads.who), 1, 1) as f32 - 1.);
+            let stays = match (&whose.days, &whose.away) {
+                (Some(days), Some(away)) => {
+                    let away = self.place(away).context("where is he then?")?;
+                    Some((days.clone(), away))
+                }
+                (None, None) => None,
+                _ => anyhow::bail!("either is he here for some days only, or he is not"),
+            };
             let round = Round {
                 who: who.id.clone(),
                 pace: leads.pace.unwrap_or(usual + differs),
                 work: legs(work)?,
                 rest: legs(leads.rest.as_deref().unwrap_or(holy))?,
                 seed: seed(&leads.who),
+                stays,
                 home,
                 spots: HashMap::new(),
             };

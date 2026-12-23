@@ -236,7 +236,11 @@ impl Duel {
         if owner != target {
             let [by, to] = [owner, target].map(|place| self.who[place]);
             self.fighters[target].struck_by = Some(by);
-            let did = if worst.cuts() { Did::Wounded } else { Did::Struck };
+            let did = if worst.cuts() {
+                Did::Wounded
+            } else {
+                Did::Struck
+            };
             self.tell(by, to, did);
         }
         let f = &mut self.fighters[target];

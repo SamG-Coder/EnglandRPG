@@ -328,6 +328,10 @@ impl Outfit {
             let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
             addresses.push(map_address(place_with(&mut scene.maps, read)?)?);
         }
+        // A girdle was fitted over one of these.
+        let thick = |a: &Asset| matches!(&a.item.slot[..], "cote" | "aketon" | "mail");
+        let below = self.items.iter().enumerate().filter(|(_, a)| thick(a));
+        let below = below.map(|(bit, _)| 1 << bit).sum();
         for (bit, asset) in self.items.into_iter().enumerate() {
             let Asset {
                 mut item,
@@ -468,6 +472,10 @@ impl Outfit {
                         a.pieces.push(Piece {
                             cloth: cloth.take(),
                             wear: part.wear,
+                            over: match &item.slot[..] {
+                                "girdle" | "buckle" => below,
+                                _ => 0,
+                            },
                             range,
                             region: section.binding.unwrap_or(if section.layer == Layer::Cloth {
                                 Region::Lower

@@ -34,7 +34,7 @@ fn stage() -> Stage {
     let floor = Footing::level([-edge, edge], Vec2::ZERO).unwrap();
     let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
     let duel = shells(&[0.015, -0.035, 0.06]).0;
-    let mut stage = Stage::with(duel, &CAST, rounds, floor, Vec2::ZERO);
+    let mut stage = Stage::of(duel, &CAST, rounds, floor, Vec2::ZERO);
     stage.living.go_on_to(6.);
     stage
 }
@@ -102,7 +102,11 @@ fn whoever_he_faces_stands_against_him() {
         assert_eq!((with(&stage), stage.bout.duel.second()), ("nicholas", 1));
         let before = [1, 2].map(|i| stage.at(i));
         let mut leaps = Leaps::default();
-        for (at, who, second) in [(RIGHT, "alan", 2), (LEFT, "nicholas", 1), (RIGHT, "alan", 2)] {
+        for (at, who, second) in [
+            (RIGHT, "alan", 2),
+            (LEFT, "nicholas", 1),
+            (RIGHT, "alan", 2),
+        ] {
             leaps.follow(&stage);
             looks(&mut stage, at);
             for picture in 0..hz as usize {
@@ -162,13 +166,14 @@ fn everybody_has_his_own_sword() {
 #[test]
 fn hunger_and_a_sleepless_night_weaken_him() {
     let mut stage = stage();
-    stage.draw(1. / 60.);
-    assert_eq!(stage.bout.duel.vigour(), 1.);
-    let body = &mut stage.living.parish.man.body;
-    (body.hunger, body.tired) = (1., 1.);
-    let left = body.vigour();
-    stage.draw(1. / 60.);
-    assert!(left < 0.8 && stage.bout.duel.vigour() == left);
+    let mut left = |hunger, tired| {
+        let body = &mut stage.living.parish.man.body;
+        (body.hunger, body.tired) = (hunger, tired);
+        stage.draw(1. / 60.);
+        stage.bout.duel.vigour()
+    };
+    assert_eq!(left(0.3, 0.), 1.);
+    assert!(left(1., 1.) < 0.7);
 }
 
 /// Somebody has a reason to fight him. He gets the place and comes on guard

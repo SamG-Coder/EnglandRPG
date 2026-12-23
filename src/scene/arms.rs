@@ -2,7 +2,7 @@
 //! the grip for every one of them. All use the same vertices and charts, each
 //! with its own transform.
 use super::{
-    Capacity, FIGHTERS, Kind, Part, Scene, Vertex, map_address,
+    Capacity, Kind, Part, Scene, Vertex, map_address,
     objects::{self, Surface},
     resident,
 };
@@ -43,13 +43,8 @@ impl Rack {
         Ok(Self(rack))
     }
 
-    pub fn append(self, scene: &mut Scene) -> Result<()> {
-        ensure!(
-            scene.actors.len() >= FIGHTERS,
-            "combat requires two animated fittings"
-        );
-        let men = scene.actors.iter().enumerate().filter(|a| a.1.flesh);
-        let men: Vec<usize> = men.map(|a| a.0).collect();
+    /// `men` are those who can have one in their hands.
+    pub fn append(self, scene: &mut Scene, men: &[usize]) -> Result<()> {
         for (make, surfaces) in self.0 {
             for mut it in surfaces {
                 let address = resident::place(&mut scene.maps, &it.chart)?;
@@ -59,7 +54,7 @@ impl Rack {
                 }
                 it.indices.iter_mut().for_each(|i| *i += start);
                 scene.vertices.append(&mut it.vertices);
-                for &actor in &men {
+                for &actor in men {
                     let name = format!("Sword | {actor} | {} | {}", make.id, it.layer.name());
                     let first = scene.indices.len() / 3;
                     let mut part = Part::new(&name, first, it.indices.len() / 3, Kind::Equipment);

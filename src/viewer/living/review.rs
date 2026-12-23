@@ -9,6 +9,7 @@ use crate::{
 use glam::{EulerRot, Mat4, Quat, Vec2};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+mod times;
 
 /// How near he comes to a place, in metres.
 const NEAR: f32 = 0.08;
@@ -73,6 +74,8 @@ enum Step {
     Picture(String),
     /// Pictures of what he does next: their names, and the seconds from now.
     Pictures(Vec<(String, f32)>),
+    /// What the pictures of the next so many seconds cost, for times.json.
+    Time(String, f32),
 }
 
 /// Where the pictures are taken from.
@@ -384,7 +387,7 @@ impl Live {
                 self.renderer.cut();
                 true
             }
-            Step::Picture(_) | Step::Pictures(_) => true,
+            Step::Picture(_) | Step::Pictures(_) | Step::Time(..) => true,
         };
         if self.pause.open() {
             for k in held {
@@ -410,6 +413,7 @@ impl Live {
         let dt = 1. / self.replay_hz;
         let mut begun = 0;
         let mut due: Vec<(String, u32)> = vec![];
+        let mut times = times::Times::default();
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -426,7 +430,9 @@ impl Live {
                 ensure!(attempts < 24, "the review stalled");
                 self.draw(o)?;
             }
+            times.take(self.pacing.gpu_ms.unwrap_or(0.), &self.renderer.q.passes);
             match &step {
+                Step::Time(name, length) => times.begin(name, (length / dt).round() as u32),
                 Step::Picture(name) => due.push((name.clone(), i)),
                 Step::Pictures(list) => {
                     let at = |after: f32| i + (after / dt).round() as u32;
@@ -453,6 +459,9 @@ impl Live {
         let r = &self.renderer;
         let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
         std::fs::write(dir.join("card.json"), card.to_string())?;
+        if let Some(times) = times.report() {
+            std::fs::write(dir.join("times.json"), times.to_string())?;
+        }
         let living = self.living.as_ref().context("no living village")?;
         living.parish.save(&dir.join("parish.json"))
     }
@@ -469,6 +478,7 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
             { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
             { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
+            { "time": ["walk", 10] },
             { "drag": [[0.7, 0.5], [0.8, 0.5]] }, { "point": "Loaf" }, { "point": null },
             { "wheel": -1 }, { "right-click": "Loaf" }, { "until": "Give it back" },
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
@@ -477,7 +487,7 @@ fn a_review_is_read_from_a_short_list() {
             { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 27));
+    assert_eq!((play.hz, play.steps.len()), (30, 28));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))

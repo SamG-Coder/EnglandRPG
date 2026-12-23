@@ -74,11 +74,11 @@ pub(in crate::viewer::living) const CAST: [&str; 3] = ["william", "nicholas", "a
 
 impl Stage {
     fn new(cast: &[&str], rounds: &'static Rounds, floor: Footing, eye: Vec2) -> Self {
-        Self::with(mannequins().0, cast, rounds, floor, eye)
+        Self::of(mannequins().0, cast, rounds, floor, eye)
     }
 
     /// Whoever of the cast has a place in this duel could fight.
-    pub(in crate::viewer::living) fn with(
+    pub(in crate::viewer::living) fn of(
         duel: Duel,
         cast: &[&str],
         rounds: &'static Rounds,
@@ -120,10 +120,21 @@ impl Stage {
     }
 
     pub(in crate::viewer::living) fn small(eye: Vec2) -> Self {
+        Self::with("alan", eye)
+    }
+
+    /// The small village, with this man in the south house.
+    fn with(who: &str, eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-        let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
-        Self::new(&CAST, rounds, floor.with_solids(&HOUSES), eye)
+        let rounds = Rounds::of(PLACES, &ROUNDS.replace("alan", who)).unwrap();
+        let rounds = Box::leak(Box::new(rounds));
+        Self::new(
+            &["william", "nicholas", who],
+            rounds,
+            floor.with_solids(&HOUSES),
+            eye,
+        )
     }
 
     /// One picture, as `Live::draw` makes it.
@@ -469,22 +480,66 @@ fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
     }
 }
 
+/// Whoever turns a leaf has a hand on its top rail, and takes hold and lets go
+/// without a jerk, over the rail and not through the bars. If somebody has one
+/// there: how many metres it is from the rail, how far the palm is from looking
+/// down, how far the wrist is bent, and how far he is from having the leaf
+/// before him and the hand at its free end.
+fn hand_on_the_leaf(stage: &Stage, last: &mut [[Vec3; 2]; 2], hz: f32) -> Option<[f32; 4]> {
+    let gate = stage.gate.as_ref().unwrap();
+    let rails = [0, 1].map(|leaf| gate.rail(leaf));
+    let mut holds = None;
+    for i in [0, 1] {
+        let village = stage.living.systems.folk.0.as_ref().unwrap();
+        let (man, walk) = (&village.all[i], &village.walks[i]);
+        let frame = &stage.frames[i + 1];
+        for (hand, last) in last[i].iter_mut().enumerate() {
+            let [at, looks, tip] = walk.palm(frame, hand);
+            for (leaf, [rail, along]) in rails.iter().enumerate() {
+                let [_, yard] = gate.end(leaf, gate.shut()[leaf]);
+                let off = tip - *rail;
+                let beside = off.truncate().dot(yard).abs() > 0.04;
+                let on = (-1.3..0.1).contains(&off.dot(*along));
+                assert!(beside || !on || off.z > -0.03, "{hz} Hz, {hand}: {off}");
+            }
+            let fast = at.distance(*last) * hz;
+            assert!(*last == Vec3::ZERO || fast < 5., "{hz} Hz, {i}: {fast} m/s");
+            *last = at;
+            if let Some((leaf, _)) = man.turns()
+                && man.rail.is_some_and(|(held, _)| held == hand)
+                && man.grip >= 1.
+            {
+                let [rail, free] = rails[leaf];
+                let right = frame.facing.unwrap() * Vec3::NEG_X;
+                let side = right.dot(free) * [1., -1.][hand];
+                let bent = Walk::wrist(frame, hand);
+                holds = Some([at.distance(rail), 1. + looks.z, bent, 1. - side]);
+            }
+        }
+    }
+    holds
+}
+
 /// A fence with the gate in it stands between the two of them.
 #[test]
 fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
     let fence = [[-0.28, -20., -0.04, 7.9], [-0.28, 11.5, -0.04, 20.]];
     for hz in [30., 60., 144.] {
-        // Both ways, and with somebody in the way of the leaf.
-        for (player, late) in [([14., 9.], false), ([-1.3, 8.3], true)] {
+        // Both ways, and with somebody in the way of the leaf. The rail is a
+        // little lower on one side than on the other.
+        for (player, late, high) in [([14., 9.], false, 0.57), ([-1.3, 8.3], true, 0.80)] {
             let edge = Vec2::splat(30.);
             let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
             let mut floor = floor.with_solids(&fence);
-            let mut gate = gate::tests::pair();
+            let mut gate = gate::tests::pair().raised(high);
             floor.moving = gate.obstacles().to_vec();
             gate.set(&mut floor, [true; 2]);
             let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
             let mut stage = Stage::new(&CAST, rounds, floor, player.into());
             stage.gate = Some(gate);
+            // The second of them is always moved in full, the other one only
+            // where somebody can see him.
+            stage.beside = Some(2);
             stage.living.go_on_to(12.);
             stage.put(["stand", "yard"]);
             stage.belongs(1, "yard", 0.);
@@ -492,6 +547,8 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
             let eye = stage.view.eye;
             let mut open = 1f32;
             let mut last = [1f32; 2];
+            let (mut palms, mut held) = ([[Vec3::ZERO; 2]; 2], 0.);
+            let mut worst = [0f32; 4];
             let mut run = |stage: &mut Stage, seconds: f32| {
                 for _ in 0..(seconds * hz) as usize {
                     stage.draw(1. / hz);
@@ -501,16 +558,24 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
                         *last = *now;
                     }
                     open = open.min(shut[0].min(shut[1]));
+                    if let Some(how) = hand_on_the_leaf(stage, &mut palms, hz) {
+                        held += 1. / hz;
+                        worst = std::array::from_fn(|i| worst[i].max(how[i]));
+                    }
                 }
-                open
+                [open, held]
             };
             run(&mut stage, 25.);
             if late {
                 // He cannot open it against somebody who stands behind it.
                 stage.moves(Vec2::new(14., 9.));
             }
-            let open = run(&mut stage, 75.);
+            let [open, held] = run(&mut stage, 75.);
             assert!((0.3..0.45).contains(&open), "{hz} Hz: {open}");
+            assert!((5.0..25.).contains(&held), "{hz} Hz: {held} s");
+            println!("{hz} Hz, {held} s: {worst:?}");
+            let [off, tilt, bent, aside] = worst;
+            assert!(off < 0.04 && tilt < 0.07 && bent < 0.65 && aside < 0.3);
             let gate = stage.gate.as_ref().unwrap();
             assert!(gate.closed() && gate.held.is_none(), "{:?}", gate.shut());
             let works = |place| (place, Some(Act::Work), true);
@@ -661,4 +726,5 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
 }
 
 mod errands;
+mod talk;
 mod week;

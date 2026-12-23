@@ -66,12 +66,12 @@ impl Fight {
     /// Everybody has his own sword at his side. One that he has lost comes
     /// back to him when nobody can see it.
     fn arm(now: &mut Now, frames: &[Frame]) {
-        for i in 1..now.cast.len() {
-            let his = now.parish.swords.get(&now.cast[i]);
+        for (i, (who, frame)) in now.cast.iter().zip(frames).enumerate().skip(1) {
+            let his = now.parish.swords.get(who);
             let make = his.and_then(|sword| Make::of(&sword.kind));
             let duel = &now.bout.as_ref().unwrap().duel;
             let lost = duel.lost_by(i);
-            let back = lost.is_some_and(|at| now.unseen(at) && now.unseen(frames[i].root));
+            let back = lost.is_some_and(|at| now.unseen(at) && now.unseen(frame.root));
             let duel = &mut now.bout.as_mut().unwrap().duel;
             if back {
                 duel.give_back(i);

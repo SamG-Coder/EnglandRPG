@@ -491,16 +491,24 @@ impl Scene {
             scene.site = Some(site);
             crate::load_mark("trees planted");
         }
+        if let Some(rack) = rack {
+            let fights = flesh.iter().enumerate().filter(|(_, it)| **it);
+            let fights: Vec<usize> = fights.map(|(man, _)| man).collect();
+            rack.append(&mut scene, &fights)?;
+        }
+        shelf.append(&mut scene)?;
+        // The card keeps people in a form of their own, so nothing else may
+        // come after the first of them.
         for (k, (outfit, flesh)) in outfits.into_iter().zip(flesh).enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32, flesh)?;
             crate::load_mark(format_args!("man {k}"));
         }
-        if let Some(rack) = rack {
-            rack.append(&mut scene)?;
-        }
-        shelf.append(&mut scene)?;
         // Room for opened bodies belongs at the end.
+        ensure!(
+            !armed || scene.actors.len() >= FIGHTERS,
+            "combat requires two animated fittings"
+        );
         spare::append(&mut scene, rooms);
         crate::load_mark("small things");
         hair::gather(&mut scene);

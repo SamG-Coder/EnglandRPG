@@ -2,7 +2,11 @@
 //! A card that knows round threads keeps it in a form of its own
 //! (accel/hair.rs), and the buffers of all other surfaces end before it.
 use super::{Scene, Vertex};
-use crate::{motion::Part, nvidia::layers::Layer, people::Stretch};
+use crate::{
+    motion::{Kind, Part},
+    nvidia::layers::Layer,
+    people::Stretch,
+};
 use glam::Vec4;
 use std::ops::Range;
 
@@ -24,6 +28,14 @@ pub struct Tail {
     pub specular: f32,
 }
 
+/// The first point and the first face of anybody. Nothing but people and their
+/// hair comes after them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct People {
+    pub vertex: u32,
+    pub triangle: u32,
+}
+
 impl Tail {
     /// Whether this part belongs to it.
     pub(crate) fn has(&self, part: &Part) -> bool {
@@ -32,10 +44,23 @@ impl Tail {
 }
 
 impl Scene {
-    /// The points of all surfaces, except those of hair that the card gets as
-    /// round threads.
+    /// The points of all surfaces that the card gets as they are. People have
+    /// a form of their own, and so has hair as round threads.
     pub(crate) fn surfaces(&self, threads: Option<&Tail>) -> &[Vertex] {
-        &self.vertices[..threads.map_or(self.vertices.len(), |t| t.vertex as usize)]
+        let end = self.people().map(|p| p.vertex);
+        let end = end.or(threads.map(|t| t.vertex));
+        &self.vertices[..end.map_or(self.vertices.len(), |end| end as usize)]
+    }
+
+    /// Where the people begin, if there are any.
+    pub(crate) fn people(&self) -> Option<People> {
+        let own = |p: &&Part| matches!(p.kind, Kind::Head | Kind::Skinned);
+        let part = self.parts.iter().filter(own).min_by_key(|p| p.first)?;
+        let ids = &self.indices[3 * part.first as usize..][..3 * part.count as usize];
+        Some(People {
+            vertex: *ids.iter().min()?,
+            triangle: part.first,
+        })
     }
 }
 
@@ -208,7 +233,6 @@ pub(crate) fn groom(first: u32, rings: &[u32]) -> Vec<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::motion::Kind;
     use bytemuck::Zeroable;
     use std::path::Path;
 

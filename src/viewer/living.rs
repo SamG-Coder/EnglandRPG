@@ -7,7 +7,7 @@ use crate::{
     combat::Truce,
     legend, menu,
     motion::Pose,
-    parish::{Kinds, Parish},
+    parish::{self, Kinds, Parish},
     people::Frame,
 };
 use objects::Objects;
@@ -30,8 +30,11 @@ pub(super) mod review;
 mod torch;
 mod trade;
 
-/// Seconds that a line about something he has done stays.
+/// Seconds that a line about something he has done stays. What somebody says
+/// stays for a while and a little longer for each letter.
 const SAID: f32 = 2.6;
+const LINE: f32 = 1.4;
+const LETTER: f32 = 0.05;
 /// The cosine of how far to the side something can be and still be before
 /// him.
 const ASIDE: f32 = 0.5;
@@ -104,6 +107,18 @@ impl Now<'_> {
     /// One line at the foot of the picture.
     pub fn say(&mut self, text: impl Into<String>) {
         *self.cue = Some((legend::kept(text.into()), SAID));
+    }
+
+    /// Somebody says this and turns to him until the line is over. Returns its
+    /// seconds.
+    pub fn tell(&mut self, who: &str, line: &str) -> f32 {
+        let name = parish::PEOPLE.get(who).map_or("Somebody", |it| it.known());
+        let line = format!("{name}: {line}");
+        let lasts = LINE + LETTER * line.chars().count() as f32;
+        let (him, seconds) = (self.view.eye.truncate(), f64::from(lasts) * hours::PACE);
+        self.parish.call(who, him, seconds);
+        *self.cue = Some((legend::kept(line), lasts));
+        lasts
     }
 
     /// The picture goes dark, and so many seconds of the village go by.

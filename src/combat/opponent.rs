@@ -176,13 +176,7 @@ impl Opponent {
     }
 
     /// Does he see a reason to stay on guard, or to take it up?
-    fn wary(
-        &mut self,
-        [player, rival]: [&Fighter; 2],
-        menace: bool,
-        distance: f32,
-        dt: f32,
-    ) {
+    fn wary(&mut self, [player, rival]: [&Fighter; 2], menace: bool, distance: f32, dt: f32) {
         let wounds = rival.response.wounds;
         let drawn = player.stroke.line().is_some() && distance < 2.6;
         self.engaged |= drawn || wounds > self.wounds;

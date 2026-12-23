@@ -21,14 +21,10 @@ const uint STAIN_NONE=0xffffffffu;
 const float STAIN_DEEPEST=4.;
 const float TILE_STEP=.002;
 
-// Bind-space point of a skinned vertex, to 0.3 mm. Matches rest_word.
+// Where somebody's corner was in the bind pose.
 vec3 motionRest(uint id){
     if(roundHair!=0u && (id&THREAD)!=0u)return threadRest(id);
-    uint bits=floatBitsToUint(oldPositions[id-frame.streaming.z].w);
-    // Two runs of words that are ordinary numbers when read as a float.
-    bits-=(bits>=0x80000000u)?0x01800000u:0x00800000u;
-    uint row=bits/1365u;
-    return vec3(uvec3(bits%1365u,row%1040u,row/1040u))/1625.-vec3(.42,.33,.045);
+    return bodyRest(id);
 }
 
 uint stainPage(uint key,out uint note){

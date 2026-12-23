@@ -1,15 +1,25 @@
 //! What somebody puts on or takes off while the game runs. His parts are all
-//! on the card. One that does not show stays out of the scene structure, and
-//! nothing is done for it until it comes back.
+//! on the card. One that does not show stays out of the scene structure. It
+//! has none of its own, and nothing is done for it until it comes back.
 use super::*;
+
+/// How many updates hair stays away after the garment above it. The skin has
+/// settled in the picture by then, so single hairs do not stand out as specks.
+pub(super) const BARE: u32 = 6;
+
+/// Whether a part shows with what its owner wears at the start.
+pub(super) fn shows(s: &Scene, part: usize) -> bool {
+    let part = &s.parts[part];
+    let dress = s.actors.get(part.actor).map_or(0, |a| a.dress);
+    part.wear.shows(dress)
+}
 
 /// Take out what nobody wears at the start. Returns how many triangles that
 /// leaves aside.
 pub(super) fn set_aside(poses: &mut [Instance], s: &Scene) -> u64 {
     let mut aside = 0;
-    for (pose, part) in poses.iter_mut().zip(&s.parts) {
-        let dress = s.actors.get(part.actor).map_or(0, |a| a.dress);
-        if !part.wear.shows(dress) {
+    for (i, (pose, part)) in poses.iter_mut().zip(&s.parts).enumerate() {
+        if !shows(s, i) {
             pose.leave();
             aside += u64::from(part.count);
         }
@@ -26,39 +36,69 @@ impl Instance {
 }
 
 impl World {
+    /// Let hair back whose time has come.
+    fn grow(&mut self, sort: &mut Vec<usize>) -> Result<bool> {
+        let mut due = vec![];
+        self.moving.late.retain_mut(|(part, left)| {
+            *left -= 1;
+            if *left == 0 {
+                due.push(*part);
+            }
+            *left != 0
+        });
+        for &i in &due {
+            self.show(i, sort)?;
+        }
+        Ok(!due.is_empty())
+    }
+
+    fn show(&mut self, i: usize, sort: &mut Vec<usize>) -> Result<()> {
+        if self.kinds[i].deforms() {
+            self.appear(i)?;
+            sort.push(i);
+        } else {
+            let own = self.bottom[i].as_ref();
+            self.poses[i].blas = own.context("clothes share a structure")?.address();
+        }
+        self.poses[i].triangle_and_mask |= LOOSE;
+        Ok(())
+    }
+
     /// Show what everybody has on in the pose that was handed over. Returns
     /// whether anything came or went. The scene structure cannot be refitted
-    /// after that, nor can a part whose faces a wound changed meanwhile.
+    /// after that, and what came has to be built.
     pub(super) fn dress(&mut self, sort: &mut Vec<usize>) -> Result<bool> {
-        let mut changed = false;
-        for (actor, skin) in self.skin.iter().enumerate() {
-            let Some(dress) = skin.changed_into() else {
+        let mut changed = self.grow(sort)?;
+        for actor in 0..self.skin.len() {
+            let Some(dress) = self.skin[actor].changed_into() else {
                 continue;
             };
-            for (i, structure) in self.bottom.iter().enumerate() {
-                let (wear, pose) = (self.wear[i], &mut self.poses[i]);
+            let mut hair = 0;
+            self.moving.late.retain(|l| self.owners[l.0] != actor);
+            for i in 0..self.bottom.len() {
+                let (wear, shown) = (self.wear[i], self.poses[i].blas != 0);
                 if self.owners[i] != actor
                     || wear == Default::default()
-                    || wear.shows(dress) == (pose.blas != 0)
+                    || dress.shows(wear) == shown
                 {
                     continue;
                 }
-                changed = true;
-                if pose.blas != 0 {
-                    pose.leave();
+                if !shown && wear.under != 0 {
+                    // Only hair can lie under something. One group at a time.
+                    self.moving.late.push((i, BARE + hair));
+                    hair += 1;
                     continue;
                 }
-                let structure = structure.as_ref().context("clothes share a structure")?;
-                pose.blas = structure.address();
-                pose.triangle_and_mask |= LOOSE;
-                if self.openings.cut.contains(&i) {
-                    sort.push(i);
+                changed = true;
+                if !shown {
+                    self.show(i, sort)?;
+                    continue;
+                }
+                self.poses[i].leave();
+                if self.kinds[i].deforms() {
+                    self.vanish(i);
                 }
             }
-        }
-        if changed {
-            self.instances
-                .write_prefix(&self.poses[..self.kinds.len()])?;
         }
         Ok(changed)
     }

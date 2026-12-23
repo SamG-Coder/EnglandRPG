@@ -185,7 +185,10 @@ fn combat_he_lays_down_his_sword_and_shows_his_hands() {
                 (near > 0.12 && near < 1.2, "it does not lie beside him"),
                 (lies.base.z < 0.1 && rests, "it is not over"),
                 (strikes <= 1, "the other one goes on striking"),
-                (it.duel.news() == [([0, 1], Did::GaveUp)], "nobody hears of it"),
+                (
+                    it.duel.news() == [([0, 1], Did::GaveUp)],
+                    "nobody hears of it",
+                ),
             ] {
                 if !right {
                     wrong.push(format!("{} {statures:?}: {what}", make.id));
@@ -278,7 +281,11 @@ fn combat_nobody_strikes_a_man_who_gives_up() {
         let man = it.man(0);
         if let Some(before) = before {
             gave_up += 1;
-            assert_eq!([man.contacts, man.response.wounds], before, "at {start:.2} s");
+            assert_eq!(
+                [man.contacts, man.response.wounds],
+                before,
+                "at {start:.2} s"
+            );
         } else {
             assert!(man.response.down(), "at {start:.2} s");
         }
