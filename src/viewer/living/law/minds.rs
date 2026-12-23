@@ -205,7 +205,7 @@ impl Law {
         let before = |to: &Vec3| {
             to.truncate().distance(at) < FETCHES && now.parish.sees_place(&owner, now.floor, *to)
         };
-        if lies.filter(before).is_some() && now.parish.fetch(d) {
+        if lies.filter(before).is_some() && now.parish.recover(d) {
             now.parish.deeds[d].settled = Some(time);
             let asked = Asked {
                 who: owner,

@@ -506,7 +506,7 @@ impl Parish {
     }
 
     /// Its owner takes it up, and it goes back to where it was.
-    pub fn fetch(&mut self, deed: usize) -> bool {
+    pub fn recover(&mut self, deed: usize) -> bool {
         let Some(it) = self.deeds.get(deed) else {
             return false;
         };
