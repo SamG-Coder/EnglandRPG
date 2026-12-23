@@ -296,7 +296,7 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
         float face=dot(surfaceNormal,up);
         float amount=frame.storm.z*rainExposure(pos);
         amount*=sheet?.87:.11+.89*smoothstep(.02,.84,face);
-        bool earth=a.tex.z==0. && a.tex.w<0.;
+        bool earth=isEarth(a);
         float porous=earth?mix(1.,.46,turf):sheet?.34:materialLayer(objects[h.objectID].flags)==SKIN_LAYER?.12:.71;
         float pool=0.;
         if(earth && amount>.02 && turf<.93) {
