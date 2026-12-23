@@ -155,6 +155,14 @@ impl Locomotion {
         self.body.ticks = ticks + 31;
     }
 
+    /// He has got up from the ground and stands here with bent knees, turned
+    /// that way. From this stance he goes on.
+    pub(crate) fn rises(&mut self, rig: &Walk, feet: Vec3, yaw: f32, ground: impl Fn(Vec2) -> f32) {
+        self.reset(feet, yaw);
+        self.face(Vec2::from_angle(yaw).rotate(Vec2::NEG_Y));
+        self.step(rig, feet, 0., ground);
+    }
+
     pub(crate) fn step(
         &mut self,
         rig: &Walk,
@@ -223,6 +231,12 @@ impl Locomotion {
     /// the right one behind a sword.
     pub(crate) fn lead(&mut self, left: bool) {
         self.body.gait.left = left;
+    }
+
+    /// In that stance he sets his right foot so many metres farther ahead of
+    /// him. It gets there and comes back with a step.
+    pub(crate) fn lunge(&mut self, far: f32) {
+        self.body.gait.lunge = far;
     }
 
     /// Let go of that stance. He turns to where he walks again, or to this

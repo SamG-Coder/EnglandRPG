@@ -25,6 +25,7 @@ pub(crate) use blood::{Marks, Pass};
 pub(crate) use flesh::review::{Event, View};
 mod opponent;
 mod response;
+mod rise;
 mod settings;
 pub(crate) use settings::Settings;
 mod stroke;
@@ -137,6 +138,8 @@ struct Fighter {
     /// The frame before the last. A fall starts with the speed between them.
     earlier: Option<Frame>,
     fall: Option<Fall>,
+    /// How he gets on once he is down.
+    rise: rise::Rise,
     /// Cuts through skin, oldest first. Appearance and bleeding read these.
     wounds: Vec<wound::Wound>,
     /// Bones that were cut through, and where in the bind pose.
@@ -175,8 +178,13 @@ struct Intent {
     /// Nothing once he is down.
     command: Option<ArmCommand>,
     strength: [f32; 7],
-    /// How the walk alone has him, while his arm goes over to the sword.
-    walking: Option<[Rigid; JOINTS]>,
+    /// How the walk alone has him, while his arm goes over to the sword, and
+    /// how far it may have gone.
+    walking: Option<([Rigid; JOINTS], f32)>,
+    /// Where the sword is that he takes along as he gets up, and how the
+    /// handle lies in his palm just after that.
+    takes: Option<Rigid>,
+    palms: Option<(Rigid, f32)>,
 }
 
 impl Fighter {
@@ -212,6 +220,7 @@ impl Fighter {
             last: None,
             earlier: None,
             fall: None,
+            rise: Default::default(),
             wounds: Vec::with_capacity(wound::WOUNDS),
             stumps: Vec::new(),
             contacts: 0,
@@ -243,6 +252,7 @@ impl Fighter {
         self.last = None;
         self.earlier = None;
         self.fall = None;
+        self.rise = Default::default();
         self.wounds.clear();
         self.stumps.clear();
         self.muscles = arm::Arm::new(self.grip);
@@ -357,7 +367,13 @@ impl Fighter {
 
     /// Stand, move and reach as far as this body allows. The sword arm is
     /// posed where it is heading. Contact decides where it arrives.
-    fn intend(&mut self, frame: &mut Frame, dt: f32, floor: &captive::Place) -> Intent {
+    fn intend(
+        &mut self,
+        frame: &mut Frame,
+        dt: f32,
+        floor: &captive::Place,
+        rises: bool,
+    ) -> Intent {
         self.response.advance(dt);
         if !self.response.down() && self.support.failed() {
             self.response.state = State::Fallen;
@@ -374,9 +390,15 @@ impl Fighter {
         let strength = self.response.capacity() * self.vigour * (1. - 0.21 * self.stroke.fatigue);
         self.draw(dt);
         let mut walking = None;
+        let mut takes = None;
+        let settled = self.settles(dt);
+        if self.response.down() && rises {
+            self.comes_round(dt);
+        }
         let command = if self.response.down() {
             let legs = std::array::from_fn(|i| self.legs[i] * self.response.leg(i));
             let cause = self.response.cause(legs);
+            let keeps = self.clings();
             let fall = self.fall.get_or_insert_with(|| {
                 let start = self.last.as_ref().unwrap_or(frame);
                 let mut fall = Fall::by(&self.walk, start, self.response.impact, cause);
@@ -389,9 +411,13 @@ impl Fighter {
                 if self.captive.is_some() {
                     fall.tie();
                 }
+                if keeps {
+                    fall = fall.holds(0);
+                }
                 fall
             });
             *frame = fall.advance(dt, floor);
+            takes = self.takes_along(frame, dt, floor);
             None
         } else if let Some(held) = &self.captive {
             self.support = Default::default();
@@ -411,7 +437,9 @@ impl Fighter {
         } else {
             self.support.apply(&self.walk, frame);
             let gird = self.gird.as_ref();
-            walking = gird.filter(|g| g.share() < 1.).map(|_| frame.joints);
+            walking = gird
+                .filter(|g| g.share().min(settled) < 1.)
+                .map(|_| (frame.joints, settled));
             let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose));
             pose = self.plea.map_or(pose, |plea| plea.pose(pose));
             self.response
@@ -462,6 +490,8 @@ impl Fighter {
             command,
             strength: self.response.arm().map(|s| s * strength),
             walking,
+            takes,
+            palms: self.palms(settled),
         }
     }
 }
@@ -622,10 +652,12 @@ impl Duel {
     }
 
     pub(crate) fn reset(&mut self, eye: Vec3, forward: Vec3, floor: &Footing) -> Result<()> {
+        let skill = self.rival.skill;
         self.rival = match self.truce {
             Some(Truce { eye, look, .. }) => opponent::Opponent::standing(eye, look),
             None => opponent::Opponent::new(eye, forward, floor)?,
         };
+        self.rival.skill = skill;
         let armed = self.truce.map_or([true; 2], |truce| truce.armed);
         for ((s, f), armed) in self.settings.into_iter().zip(&mut self.fighters).zip(armed) {
             f.reset();
@@ -824,6 +856,7 @@ impl Duel {
         let mut step = (next - from).truncate() * self.fighters[0].response.capacity();
         if self.alert.on {
             step = self.fighters[0].pace(step / dt) * dt;
+            step = self.follow_up(from, step, dt);
             step += self.steps_in(from) * dt;
         }
         if !self.fighters[1].response.down() {
@@ -955,6 +988,10 @@ impl Duel {
         self.mercy(eye, dt);
         self.teach();
         self.fighters[0].stroke.lower(!self.alert.on, dt);
+        if let Some((feet, yaw)) = self.fighters[1].stands_up() {
+            let walk = &self.fighters[1].walk;
+            self.rival.stands_up(walk, feet, yaw, floor);
+        }
         let menace = self.alert.on && self.threatens();
         let enemy = (self.rival).advance(&mut self.fighters, menace, eye, floor, dt);
         let gap = if self.fighters.iter().any(|f| f.response.down()) {
@@ -981,8 +1018,9 @@ impl Duel {
             floor,
             wood: self.wood,
         };
+        let rises = self.may_rise();
         let intents: [Intent; 2] =
-            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, &place));
+            std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, &place, rises));
         self.meet(&mut frames, dt);
         self.contend(&frames, &intents, floor, dt);
         for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {

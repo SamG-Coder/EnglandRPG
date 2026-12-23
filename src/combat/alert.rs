@@ -53,7 +53,7 @@ impl Lesson {
         *told = told.saturating_add(1);
         (*told <= 2).then_some(if on {
             (
-                "Hold left mouse, pull far back, let go     /     Right mouse to guard     /     \
+                "Left click to strike, hold it to strike hard     /     Right mouse to guard     /     \
                  Q   Lock on or off     /     Look away to leave",
                 6.,
             )

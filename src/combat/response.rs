@@ -36,15 +36,20 @@ pub(super) enum State {
     BledOut,
 }
 
+/// Pain of one square metre of muscle.
+pub(super) const FLESH: f32 = 40.;
+
 /// Share of his blood lost each second for one square metre of each tissue.
 fn bleeding(a: Depths) -> f32 {
     3. * a.muscle + 45. * a.vessels + 30. * a.organs + 1. * a.skin + 2. * a.bone
 }
 
 impl Hit {
-    /// Pain and jolt, which wear off.
+    /// Pain and jolt, which wear off. An opened muscle hurts as well, though
+    /// far less than a bone for the same area.
     pub fn shock(self) -> f32 {
-        self.joules * 0.011 + 130. * self.area.bone + 110. * self.area.organs
+        let flesh = FLESH * (self.area.muscle + 0.5 * self.area.skin);
+        self.joules * 0.011 + 130. * self.area.bone + 110. * self.area.organs + flesh
     }
 }
 
@@ -148,6 +153,16 @@ impl Response {
         if self.lost >= 1. && matches!(self.state, State::Standing | State::Fallen) {
             self.state = State::BledOut;
         }
+    }
+
+    #[cfg(test)]
+    pub fn stun(&mut self, daze: f32) {
+        self.daze = daze;
+    }
+
+    /// How clear his head is, from senseless to one.
+    pub fn senses(&self) -> f32 {
+        1. - self.daze
     }
 
     /// Use he has lost of his empty arm, from nothing to one.

@@ -202,6 +202,14 @@ impl Player {
         self.camera.cut();
     }
 
+    /// He has got up here and is turned that way.
+    pub fn stands_up(&mut self, eye: Vec3, yaw: f32, floor: &Footing) {
+        self.stop();
+        self.eye = eye;
+        self.gait
+            .rises(&self.walk, feet(eye), yaw, |p| floor.ground_height(p));
+    }
+
     pub fn walk(
         &mut self,
         keys: &CameraKeys,

@@ -218,6 +218,16 @@ impl Fists {
         self.down
     }
 
+    /// He lies there. When he stands again his hands hang.
+    fn rests(&mut self) {
+        *self = Self {
+            free: self.free,
+            taken: self.taken,
+            met: self.met,
+            ..Self::default()
+        };
+    }
+
     /// He lets go of what he meant to do, and the hand comes back from where
     /// it is.
     pub fn cancel(&mut self) {
@@ -512,14 +522,12 @@ impl Duel {
         b.fists.met.take().or(a.fists.met.take())
     }
 
-    /// Which way his front goes. For a blow he turns to the man whom it is
-    /// for, wherever he looks.
-    pub(crate) fn front(&self, look: Vec3) -> Vec3 {
+    /// The way to the man whom his fist is for. He turns to him for it,
+    /// wherever he looks.
+    pub(super) fn goes_at(&self) -> Option<Vec3> {
         let man = &self.fighters[0];
-        match (&man.last, man.fists.aim) {
-            (Some(frame), Some(at)) if man.fists.strikes() => (at - frame.root).with_z(0.),
-            _ => look,
-        }
+        let at = man.fists.aim.filter(|_| man.fists.strikes())?;
+        Some((at - man.last.as_ref()?.root).with_z(0.))
     }
 
     /// He steps in when the other one is a little out of reach.
@@ -556,6 +564,9 @@ impl Duel {
             (self.rival.means().place(a)).filter(|_| far.length() < MEANS && up(a)),
         ];
         for ((man, way), aim) in self.fighters.iter_mut().zip(ways).zip(aims) {
+            if man.response.down() {
+                man.fists.rests();
+            }
             // Whoever wants his sword needs his hand for it.
             let draws = man.gird.as_ref().is_some_and(Gird::wanted);
             man.fists.raised = may && way && !draws;

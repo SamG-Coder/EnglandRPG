@@ -37,7 +37,7 @@ fn bout(
         duel.look(look);
         if duel.on_guard() {
             gait.lead(duel.bare());
-            gait.face(duel.front(look).truncate());
+            gait.face(duel.front(eye, look).truncate());
         } else {
             gait.regard(None);
         }
@@ -171,8 +171,9 @@ fn a_blow_goes_like_the_measured_ones() {
     }
 }
 
-/// A blow every so many steps against a man who has done nothing yet. When he
-/// was down, how many blows each of the two has landed, and the fight itself.
+/// A blow every so many steps against a man who has done nothing yet, until he
+/// is down. When that was, how many blows each of the two has landed until
+/// then, and the fight itself.
 fn beaten(every: usize) -> (Option<f32>, [usize; 2], Duel) {
     let (mut duel, floor, eye) = neighbours(1.05);
     let mut fell = None;
@@ -181,12 +182,16 @@ fn beaten(every: usize) -> (Option<f32>, [usize; 2], Duel) {
             click(duel);
         }
     };
+    let until = |it: &serde_json::Value, end: Option<f32>| {
+        end.is_none_or(|end| it["time"].as_f64().unwrap() as f32 <= end + STEP)
+    };
     bout(&mut duel, &floor, eye, 20., hand, |duel, t| {
         if duel.other_down() && fell.is_none() {
             fell = Some(t);
         }
     });
-    let hits = events(&duel, "fist");
+    let mut hits = events(&duel, "fist");
+    hits.retain(|it| until(it, fell));
     let by = [0, 1].map(|i| hits.iter().filter(|it| it["by"] == i).count());
     for it in hits {
         let number = |key: &str| it[key].as_f64().unwrap();
