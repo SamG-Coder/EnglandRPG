@@ -124,7 +124,8 @@ impl Law {
 
     /// Whether they only believe it for whom he does not come along.
     pub(super) fn is_doubted(asked: &Asked, now: &Now) -> bool {
-        is_doubted(&now.parish.deeds[asked.deed], asked)
+        let deed = now.parish.deeds.get(asked.deed);
+        deed.is_some_and(|deed| is_doubted(deed, asked))
     }
 
     /// He does not come with them. That is an answer too, and they go at him.
