@@ -17,7 +17,7 @@ pub(super) fn swords() -> BTreeMap<String, Thing> {
 /// What one man did to another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Did {
-    /// The blade met him and drew no blood.
+    /// A blade or a fist met him and drew no blood.
     Struck,
     Wounded,
     /// He lost his sword.
@@ -44,6 +44,9 @@ pub struct Fight {
     pub wants: Option<String>,
     /// Who stands against the player, whether they fight or not.
     pub with: Option<String>,
+    /// Everybody who goes at him until he gives up, lies there or has got away.
+    /// Who that is follows from what each of them knows of him.
+    pub foes: BTreeSet<String>,
     /// Who has laid down his arms, and has not taken them up again.
     pub gave_up: BTreeSet<String>,
     /// What has happened since the last picture.
