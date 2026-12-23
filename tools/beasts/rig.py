@@ -160,10 +160,8 @@ def width(p, own, k):
     return np.maximum(w, 0.110 * np.interp(off, [0.05, 0.24], [1, 0]) * low)
 
 
-def spread(p, t, own, reach, count):
-    """Let the shares run into each other over the skin."""
-    from scipy.sparse.linalg import cg
-
+def web(p, t, reach):
+    """The equations that let numbers on the skin run into each other over so many metres."""
     n = len(p)
     rows, cols, vals = [], [], []
     mass = np.zeros(n)
@@ -179,8 +177,24 @@ def spread(p, t, own, reach, count):
     link = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
     hold = np.maximum(mass, 1e-12) / reach**2
     system = (sp.diags(np.asarray(link.sum(1)).ravel() + hold) - link).tocsr()
-    easier = sp.diags(1 / system.diagonal())
-    out = np.zeros((n, count))
+    return system, hold, sp.diags(1 / system.diagonal())
+
+
+def hollows(p, n, t, reach=0.035):
+    """How deep the skin lies below its surroundings in shares of `reach`. Ridges are below zero."""
+    from scipy.sparse.linalg import cg
+
+    system, hold, easier = web(p, t, np.full(len(p), reach))
+    flat = [cg(system, hold * p[:, i], x0=p[:, i], rtol=1e-6, maxiter=600, M=easier)[0] for i in range(3)]
+    return ((np.stack(flat, 1) - p) * n).sum(1) / reach
+
+
+def spread(p, t, own, reach, count):
+    """Let the shares run into each other over the skin."""
+    from scipy.sparse.linalg import cg
+
+    system, hold, easier = web(p, t, reach)
+    out = np.zeros((len(p), count))
     for j in np.unique(own):
         first = (own == j).astype(float)
         out[:, j], _ = cg(system, hold * first, x0=first, rtol=1e-6, maxiter=600, M=easier)

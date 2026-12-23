@@ -4,6 +4,7 @@ Nothing here knows about a chart. The same places give the short coat its
 direction, its length and its colour later on.
 """
 import numpy as np
+import torch
 from scipy.spatial import cKDTree
 
 import pony
@@ -72,7 +73,8 @@ class Place:
         self.ear_deep = self.shell * np.maximum(0.8 * ramp(0.62, 0.95, inward), ramp(0.060, 0.025, up))
         tail = ramp(0.615, 0.655, self.y) * (1 - ramp(0.040, 0.055, self.x))
         self.tail = tail * ramp(0.78, 0.82, self.z) * (1 - ramp(1.10, 1.17, self.z))
-        self.eye = np.linalg.norm(pony.NAPE + (p * side - pony.NAPE) / pony.HEAD - pony.EYE, axis=1)
+        self.eye = np.linalg.norm(q + pony.EAR - pony.EYE, axis=1)
+        self.rim = self.slit(q + pony.EAR - pony.EYE)
         self.horn, self.sole = np.zeros(len(p), np.float32), np.zeros(len(p), np.float32)
         self.crown = np.full(len(p), 1.0, np.float32)
         for toe, heel, slope in ((-0.597, -0.480, 52), (0.435, 0.548, 54)):
@@ -84,6 +86,16 @@ class Place:
             self.crown = np.where(here, -below, self.crown)
         self.horn = ramp(0.0010, -0.0010, self.crown)
         self.sole = self.horn * ramp(-0.45, -0.75, n[:, 2]) * ramp(0.030, 0.024, self.z)
+
+
+    def slit(self, q):
+        """The bare rims of the lids: 1 at the slit between them, 0 a few millimetres from it."""
+        out, near = np.zeros(len(q), np.float32), np.flatnonzero(self.eye < 0.036)
+        g, a, u = q[near] @ pony.LIDS.g, q[near] @ pony.LIDS.a, q[near] @ pony.LIDS.u
+        high = np.degrees(np.arcsin(np.clip(u / self.eye[near], -1, 1)))
+        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(np.degrees(np.arctan2(a, g)))))
+        out[near] = ramp(15, 6, np.maximum(high - top, low - high)) * (g > 0)
+        return out
 
 
 def flow(b):
@@ -145,8 +157,9 @@ def colours(b, kind=BAY):
     # The head is a little darker towards the muzzle, which is nearly black.
     paint(b.head * 0.35 * ramp(0.20, 0.42, b.s + 0.03 * stain), "dark")
     paint(b.head * ramp(0.375, 0.470, b.s + 0.05 * stain + 0.10 * (b.d - 0.06)), "point")
-    paint(b.head * 0.70 * ramp(0.060, 0.030, b.eye), "dark")
-    paint(0.92 * ramp(0.0340, 0.0275, b.eye), "skin")
+    paint(b.head * 0.65 * ramp(0.052, 0.028, b.eye), "dark")
+    paint(0.40 * ramp(0.0330, 0.0275, b.eye), "skin")
+    paint(b.rim, "skin")
     paint(b.ear * ramp(0.10, 0.17, b.ear_up), "point")
     paint(0.85 * b.shell, "shell")
     paint(0.85 * b.ear_deep, "skin")

@@ -140,6 +140,7 @@ def paint(work):
     du = (g[:, 1, 1:] * e[:, 0] - g[:, 0, 1:] * e[:, 1]) * sign
     dv = (g[:, 0, :1] * e[:, 1] - g[:, 1, :1] * e[:, 0]) * sign
     grain = coat.Grain(d["p"], d["n"])
+    deep = rig.hollows(d["p"].astype(float), d["n"], d["t"])[f["old"]]
     planes = [np.zeros((CHART[1], CHART[0], 3), np.uint8) for _ in range(3)]
     for part in np.array_split(np.arange(len(face)), len(face) // 600_000 + 1):
         k, w = t[face[part]], share[part][..., None]
@@ -147,6 +148,9 @@ def paint(work):
         colour, rough, hair = coat.colours(coat.Place(q, m))
         tone, slope = grain(q, m)
         colour *= np.exp(0.12 * hair * tone)[:, None]
+        # Dust and shade stay between the muscles, and the coat shines on top of them.
+        hollow = np.clip(((deep[k] * w[..., 0]).sum(1) + 0.20) / 0.35, -0.7, 1.2)
+        colour *= np.exp(-0.24 * np.minimum(4 * hair, 1) * hollow)[:, None]
         slope *= hair[:, None]
         u = coat.unit(du[face[part]] - m * (m * du[face[part]]).sum(1, keepdims=True))
         v = np.cross(m, u)
