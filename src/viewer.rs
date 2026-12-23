@@ -363,14 +363,18 @@ impl Live {
                 let played = interactive && !pacing.reviewing();
                 let folder = played.then(|| preferences::folder().ok()).flatten();
                 let file = folder.map(|dir| dir.join("parish.json"));
+                let file = o.state.clone().or(file);
                 let mut living = living::Living::new(names, &scene.worn_by(0), file)?;
+                if !played {
+                    living.keep_file();
+                }
                 if let Some(hour) = o.hour {
                     living.go_on_to(hour);
                 }
                 living.settle(scene, floor)?;
                 // Speed is measured on the walk of the other reviews.
                 if o.bench.is_none() {
-                    pose.camera = work::Work::home(floor);
+                    pose.camera = living.stands(floor);
                 }
                 bout.duel.agree(Some(living::Living::truce(floor)));
                 bout.restart(pose.camera, floor)?;
@@ -378,7 +382,10 @@ impl Live {
             }
             _ => None,
         };
-        let home = pose.camera;
+        let home = match (&living, &footing) {
+            (Some(_), Some(floor)) if o.bench.is_none() => work::Work::home(floor),
+            _ => pose.camera,
+        };
         renderer.set_pose(pose);
         let audio = if scene.site.is_none() || o.mute || (pacing.reviewing() && o.bench.is_none()) {
             None
@@ -667,7 +674,7 @@ impl Live {
             if let Some(mut levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
                 // The night is quiet too, though not silent.
                 let dark = self.work.as_ref().map_or(0., |work| work.week.dark());
-                let dark = self.living.as_ref().map_or(dark, |living| living.dark());
+                let dark = self.living.as_ref().map_or(dark, |living| living.quiet());
                 levels.master = (f32::from(levels.master) * (1. - 0.86 * dark)).round() as u8;
                 audio.update(self.renderer.sound_field()?, levels);
             } else {

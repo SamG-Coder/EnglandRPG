@@ -276,7 +276,6 @@ impl Light {
         night.w = 0.35 * self.dark;
         pose.hour = Some(Hour {
             eyes: open,
-            shown: 0.,
             him: None,
             sky: self.sky * far,
             words: [sun, moon, low, high, disc, night, eyes.cones()],

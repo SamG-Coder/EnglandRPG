@@ -53,12 +53,17 @@ impl Body {
         (1. - HUNGRY * felt(self.hunger)) * (1. - TIRED * felt(self.tired))
     }
 
+    /// Whether he feels that he is hungry, and that he is tired.
+    pub fn feels(self) -> [bool; 2] {
+        [self.hunger > 0.72, self.tired > 0.76]
+    }
+
     /// What he feels, if anything.
     pub fn told(self) -> Option<&'static str> {
-        match (self.hunger > 0.72, self.tired > 0.76) {
-            (true, true) => Some("You are hungry and tired"),
-            (true, _) => Some("You are hungry"),
-            (_, true) => Some("You are tired"),
+        match self.feels() {
+            [true, true] => Some("You are hungry and tired"),
+            [true, _] => Some("You are hungry"),
+            [_, true] => Some("You are tired"),
             _ => None,
         }
     }

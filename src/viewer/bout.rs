@@ -12,7 +12,7 @@ use crate::{
     combat::{Duel, Mark, Moment, RATE, STEP},
     gate::Gate,
     motion::Pose,
-    people::Frame,
+    people::{Frame, Rigid},
     scene::Camera,
 };
 use anyhow::Result;
@@ -45,7 +45,7 @@ pub(super) struct World<'a> {
     pub floor: &'a mut Footing,
     pub gate: Option<&'a mut Gate>,
     pub errand: Option<&'a mut Errand>,
-    /// He sits or lies and cannot walk now.
+    /// He cannot walk now.
     pub kept: bool,
     /// Where he goes by himself, while nobody is after him.
     pub way: Option<Way>,
@@ -250,6 +250,14 @@ impl Bout {
         Camera::new(eye, hand, 40.).ok()
     }
 
+    /// He bends down for something after the last step, and his waist moves
+    /// by so much.
+    pub fn bend(&mut self, by: Rigid) {
+        if let Some(shown) = self.shown.as_mut().filter(|_| self.duel.girt()) {
+            shown.moment.bend(by);
+        }
+    }
+
     /// What he aims at in the moment shown.
     pub fn mark(&self) -> Option<Mark> {
         self.shown.as_ref()?.moment.mark()
@@ -417,7 +425,6 @@ impl Bout {
         self.duel.look(control.forward);
         self.duel
             .carry(errand.as_ref().and_then(|job| job.hold(eye)));
-        self.duel.lay_aside(*kept);
         self.duel.step(floor, motion.frame, eye, dt);
         let stage = Stage {
             moment: self.duel.moment(),

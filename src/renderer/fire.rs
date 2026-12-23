@@ -18,7 +18,7 @@ pub const FLAME_POINTS: usize = 8;
 const HEARTH: Vec3 = Vec3::new(0.5, 0.5, 0.8);
 const CELLAR: f32 = 0.04;
 const ROOM: Vec3 = Vec3::new(0.3, 0.3, 0.6);
-const BELOW: f32 = 0.07;
+const BELOW: f32 = 0.1;
 /// The same round the horn of a lantern.
 const PANES: (Vec3, f32) = (Vec3::new(0.16, 0.16, 0.256), 0.03);
 
@@ -40,6 +40,8 @@ pub struct Flame {
     pub size: f32,
     pub smoke: f32,
     pub glow: f32,
+    /// How much of the daylight falls on its smoke, up to one.
+    pub day: f32,
     /// It is a candle in a lantern that hangs like this: Z is up on it, and X
     /// goes along the grip.
     pub lantern: Option<Quat>,
@@ -85,7 +87,7 @@ impl Flame {
             was: self.was.map(|p| (p - place).extend(0.)),
         };
         let kind = f32::from(u8::from(self.lantern.is_some()));
-        let more = [self.smoke, self.glow * scale, self.size, kind];
+        let more = [self.smoke, self.glow * scale, self.size, kind, self.day];
         for (point, value) in torch.was.iter_mut().zip(more) {
             point.w = value;
         }
@@ -246,6 +248,7 @@ mod tests {
             size: 1.,
             smoke: 0.,
             glow: 1.,
+            day: 1.,
             lantern: None,
         }
     }

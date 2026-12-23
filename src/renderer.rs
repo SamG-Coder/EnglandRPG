@@ -1104,12 +1104,19 @@ impl Renderer {
             || self.pose.weather.discontinuity(self.loaded.weather)
             || self.pose.fire_power != self.loaded.fire_power
             || 32. * delta + 1.5 * object_change >= 1.;
+        // Eyes that get used to a page or to another place at once have seen
+        // nothing like it before. In play they never move so far.
+        let usual = if hour.is_some() {
+            0.25..=4.
+        } else {
+            0.02..=50.
+        };
         // A spatial ablation uses the same input, passes and thresholds as
         // the full filter but never gathers a previous observation.
         let spatial = s.debug_view == 2;
         let valid = self.valid
             && !spatial
-            && (0.02..=50.).contains(&ratio)
+            && usual.contains(&ratio)
             && !light_cut
             && history::continuous(self.camera, self.loaded.camera);
         let mut portal = Vec4::ZERO;
@@ -1194,8 +1201,7 @@ impl Renderer {
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                (s.exposure + indoor + hour.map_or(0., |h| h.shown)).exp2()
-                    * source.display(s.debug_view),
+                (s.exposure + indoor).exp2() * source.display(s.debug_view),
                 s.curve as u32 as f32,
                 // Super Resolution resolves jittered edges itself. Keep the
                 // path denoiser, without the second silhouette resolve.
@@ -1746,10 +1752,9 @@ impl Renderer {
         let mut fill = current.fill.unwrap_or_default();
         fill[3] *= trace;
         ensure!(frame.fill == fill, "{stage} wrong fill emitter");
-        let shown = current.hour.map_or(0., |h| h.shown);
         ensure!(
             frame.view.x
-                == (self.settings.exposure + frame.climate.z + shown).exp2()
+                == (self.settings.exposure + frame.climate.z).exp2()
                     * source.display(self.settings.debug_view),
             "{stage} wrong power at display"
         );

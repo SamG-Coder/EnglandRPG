@@ -9,7 +9,7 @@ use std::sync::Arc;
 mod tests;
 
 /// Steps a second of all that moves here, whatever the picture does.
-const RATE: f32 = 120.;
+pub(super) const RATE: f32 = 120.;
 /// How near his feet have to be to a seat to think of it, in metres.
 const REACH: f32 = 1.4;
 /// Seconds to sit down, to get up, to lie back, to rise from there, to fall
@@ -36,6 +36,8 @@ const ROUND: f32 = 0.56;
 /// What he does with the seat he is on. The seats of the list have the
 /// numbers from nothing on.
 const GET_UP: usize = usize::MAX;
+/// How he leaves a seat, beside whatever X does there.
+pub(super) const UP: &str = "       W   Get up";
 const SLEEP: usize = usize::MAX - 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
@@ -49,13 +51,14 @@ enum Goal {
 
 /// A movement from nothing to one and back.
 #[derive(Clone, Copy, Debug, Default)]
-struct Course {
-    at: f32,
+pub(super) struct Course {
+    pub at: f32,
     rate: f32,
 }
 
 impl Course {
-    fn step(&mut self, on: bool, seconds: [f32; 2], dt: f32) {
+    /// One step of time. It takes so many seconds back, and on.
+    pub fn step(&mut self, on: bool, seconds: [f32; 2], dt: f32) {
         let most = 1. / seconds[usize::from(on)];
         let rate = if on { most } else { -most };
         let gain = most * dt / EASE;
@@ -253,6 +256,7 @@ impl System for Rest {
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
         match id {
             GET_UP => self.goal = Goal::Up,
+            SLEEP if now.is_held_up() => {}
             SLEEP => self.goal = Goal::Sleep,
             _ => {
                 let seat = &seats()[id];
@@ -281,6 +285,9 @@ impl System for Rest {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        if let Some(bout) = &mut now.bout {
+            bout.duel.lay_aside(self.on);
+        }
         let (Some(seat), Some(walk)) = (self.seat, self.walk.clone()) else {
             return Ok(());
         };

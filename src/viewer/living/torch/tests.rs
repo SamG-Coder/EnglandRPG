@@ -1,8 +1,9 @@
 //! One man alone with his torch, moved by the same keys as in the game.
 use super::*;
 use crate::{
-    combat::tests::mannequins,
-    parish::Man,
+    combat::tests::{at_rest, mannequins},
+    footing::EYE,
+    parish::{Man, Person},
     people::{Walk, joint, tests::level},
     viewer::{input::Input, player::Player},
     weather::Sample,
@@ -11,6 +12,7 @@ use glam::{Mat4, Quat, Vec2};
 use std::sync::Arc;
 
 struct Alone {
+    walk: Arc<Walk>,
     living: Living,
     floor: Footing,
     player: Player,
@@ -30,6 +32,7 @@ struct Alone {
 impl Alone {
     fn new(height: f32, hz: f32) -> Self {
         let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+        living.parish.lying.clear();
         let walk: Arc<Walk> = Arc::new(level(height));
         living.systems.torch.men = vec![Bearer::new(walk.clone(), 0)];
         let edge = Vec2::splat(200.);
@@ -38,6 +41,7 @@ impl Alone {
         let mut input = Input::default();
         input.focus(true);
         let mut it = Self {
+            walk: walk.clone(),
             living,
             floor,
             player: Player::standing(walk, view),
@@ -97,7 +101,9 @@ impl Alone {
                 (self.player.walk(&keys, &self.floor, self.view, dt)).0
             }
         };
-        let motion = self.player.stride(Some(self.view.eye), &self.floor, dt);
+        let mut motion = self.player.stride(Some(self.view.eye), &self.floor, dt);
+        // His arm keeps off the sword at his side.
+        (self.walk).part_left(&mut motion.frame, at_rest(0.).1);
         // The others walk before him in a row.
         let own = std::iter::once(motion.frame.clone());
         let row = (1..=self.others).map(|i| {
@@ -318,14 +324,65 @@ fn a_torch_that_he_lets_go_in_a_fight_lies_there_and_burns_on() {
     let [torch] = &it.torch().fallen[..] else {
         panic!("one torch lies there");
     };
-    assert!(torch.rod.lies() && torch.thing.lit && last.z < 0.1);
+    let [lies] = &it.living.parish.lying[..] else {
+        panic!("the village has it on its list");
+    };
+    let middle = last.truncate() + 0.195 * torch.rod.at().z_axis.truncate();
+    assert!(torch.rod.lies() && lies.thing.lit && last.z < 0.1);
+    assert!((middle - Vec3::from(lies.at)).truncate().length() < 0.01);
     let flame = it.torch().flames[0];
     assert!(flame.size == 1. && flame.line[0].z < 0.1 && flame.line[7].z > 0.3);
     // It burns down there, and leaves its stump.
-    it.living.systems.torch.fallen[0].thing.worn = 0.999;
+    it.living.parish.lying[0].thing.worn = 0.999;
     it.wait(12.);
-    let left = &it.torch().fallen[0].thing;
-    assert!(left.kind == "stump" && !left.lit);
+    let left = &it.living.parish.lying[0].thing;
+    assert!(left.kind == "stump" && !left.lit && it.torch().fallen.len() == 1);
+}
+
+#[test]
+fn a_torch_that_lay_there_before_is_seen_as_it_lay_and_burns_down() {
+    let mut it = Alone::new(0., 60.);
+    // One lies on the ground and burns, and one lies cold on a table.
+    let burns = Thing {
+        lit: true,
+        ..Thing::new("torch")
+    };
+    it.living.parish.lay(burns, [3., 1., 0.], 0.7);
+    it.living
+        .parish
+        .lay(Thing::new("torch"), [2., -1., 0.8], -2.);
+    it.living.parish.lay(Thing::new("loaf"), [2., -2., 0.], 0.);
+    it.wait(1.);
+    let torch = it.torch();
+    assert_eq!((torch.fallen.len(), torch.flames.len()), (2, 1));
+    for lies in &it.living.parish.lying[..2] {
+        let own = torch.fallen.iter().find(|own| own.at == lies.at).unwrap();
+        let (at, turn) = own.rod.spot();
+        assert!(own.rod.lies() && Vec3::from(at).distance(lies.at.into()) < 1e-3);
+        assert!((turn - lies.turn).sin().abs() < 1e-3 && (turn - lies.turn).cos() > 0.);
+        let [low, high] = [-0.155, 0.545].map(|z| own.rod.at().transform_point3(Vec3::Z * z).z);
+        assert!((low - at[2] - 0.012).abs() < 2e-3 && (high - at[2] - 0.034).abs() < 2e-3);
+    }
+    // Two hours go by while nobody looks.
+    burn_down(&mut it.living.parish, 7200., &it.living.kinds);
+    assert_eq!(it.living.parish.lying[0].thing, Thing::new("stump"));
+    // His right hand takes the one from the table, and his left hand what is
+    // left on the ground.
+    let mut takes = |stands: [f32; 2], lies: [f32; 2], line: &str| {
+        let way = Vec2::from(lies) - Vec2::from(stands);
+        let eye = Vec2::from(stands).extend(EYE);
+        it.view = chase::control(eye, way.extend(0.));
+        it.wait(0.1);
+        assert_eq!(it.living.hint(), line);
+        it.press(K::KeyX);
+        it.wait(0.1);
+        (it.torch().fallen.len(), it.torch().deed.is_some())
+    };
+    let table = takes([2., -0.5], [2., -1.], "X   Take the torch");
+    assert_eq!(table, (1, false));
+    let ground = takes([2.5, 1.], [3., 1.], "X   Take the burned torch");
+    assert_eq!(ground, (1, true));
+    assert_eq!(it.his().held, Some(Thing::new("torch")));
 }
 
 #[test]
@@ -341,9 +398,13 @@ fn he_goes_to_a_torch_that_lies_there_and_takes_it_up_burning() {
             let torch = &mut it.living.systems.torch;
             let (_, fire, copy) = torch.men[0].let_go(torch.next).unwrap();
             torch.next += 1;
+            let rod = Rod::let_go(lies, lies, 1. / 60.);
+            let (at, turn) = rod.spot();
+            let thing = it.living.parish.man.torch.take().unwrap();
+            it.living.parish.lay(thing, at, turn);
             torch.fallen.push(Fallen {
-                thing: it.living.parish.man.torch.take().unwrap(),
-                rod: Rod::let_go(lies, lies, 1. / 60.),
+                at,
+                rod,
                 fire,
                 copy,
             });
@@ -361,7 +422,8 @@ fn he_goes_to_a_torch_that_lies_there_and_takes_it_up_burning() {
             assert_eq!(it.torch().flames.len(), 1, "it burns all the time");
             nearest = nearest.min(it.away());
         }
-        assert!(it.torch().fallen.is_empty() && it.his().torch.as_ref().unwrap().lit);
+        assert!(it.torch().fallen.is_empty() && it.living.parish.lying.is_empty());
+        assert!(it.his().torch.as_ref().unwrap().lit);
         // It does not jump into his hand.
         it.go(&[], 1.5, |now| {
             let (_, [at, _]) = now.torch().men[0].shown().unwrap();
@@ -425,6 +487,37 @@ fn others_carry_their_own_lights_and_only_the_nearest_are_seen() {
     assert!(torch.men.iter().all(|man| man.shown().is_none()) && torch.flames.is_empty());
 }
 
+#[test]
+fn whoever_keeps_watch_has_a_lantern_until_he_goes_home() {
+    let mut it = Alone::new(0., 60.);
+    let cast = ["william", "walter"].map(String::from);
+    let Living {
+        parish, systems, ..
+    } = &mut it.living;
+    let torch = &mut systems.torch;
+    torch.men.push(Bearer::new(it.walk.clone(), 1));
+    for (place, light) in [
+        ("no such place", None),
+        ("watch-north", Some("lantern")),
+        ("watch-south", Some("lantern")),
+        ("no such place", None),
+    ] {
+        parish.folk.clear();
+        let walter = Person {
+            at: [0.; 2],
+            faces: [0.; 2],
+            place: place.into(),
+            does: None,
+            called: None,
+        };
+        parish.folk.insert(cast[1].clone(), walter);
+        torch.hand_out(parish, &cast);
+        let has = parish.lights.get("walter").filter(|it| it.lit);
+        assert_eq!(has.map(|it| it.kind.as_str()), light, "{place}");
+        assert!(parish.lights.len() < 2);
+    }
+}
+
 /// What of a body hides something from the lens: his trunk with his shirt,
 /// his neck and his head, as he stands there with his arms before him.
 fn hides(frame: &Frame, lens: Vec3, p: Vec3) -> bool {
@@ -442,35 +535,93 @@ fn hides(frame: &Frame, lens: Vec3, p: Vec3) -> bool {
     })
 }
 
+/// How much of the shaft is seen from the lens, and where it is against the
+/// hand that holds it.
+fn glimpse(it: &Alone) -> Option<(usize, Vec3)> {
+    let frame = it.frame.as_ref().unwrap();
+    let (_, [at, _]) = it.torch().men[0].shown()?;
+    let along = (0..=14).map(|i| at.transform_point3(Vec3::Z * (-0.155 + 0.0507 * i as f32)));
+    let seen = along.filter(|p| !hides(frame, it.lens_eye(), *p)).count();
+    let hand = frame.joint(joint::limb(1) + joint::HAND);
+    Some((seen, hand.undo().point(at.w_axis.truncate())))
+}
+
+/// Metres between two straight lines.
+fn between(a: [Vec3; 2], b: [Vec3; 2]) -> f32 {
+    let on = |[a, b]: [Vec3; 2], i: usize| a.lerp(b, i as f32 / 40.);
+    let all = (0..=40).flat_map(|i| (0..=40).map(move |k| on(a, i).distance(on(b, k))));
+    all.fold(f32::MAX, f32::min)
+}
+
+/// How much room the sword at his side leaves to the shaft and to the arm
+/// that holds it.
+fn room_beside_the_sword(it: &Alone) -> [f32; 2] {
+    let frame = it.frame.as_ref().unwrap();
+    let sword = at_rest(0.).0;
+    let sword = sword.map(|line| line.map(|p| frame.joint(joint::PELVIS).point(p)));
+    let near = |line: [Vec3; 2]| between(line, sword[0]).min(between(line, sword[1]));
+    let bone = |k: usize, p: [f32; 3]| frame.joint(joint::limb(1) + k).point(p.into());
+    let wrist = bone(joint::FOREARM, [0.246, -0.041, 0.854]);
+    let fore = near([bone(joint::FOREARM, [0.220, 0.016, 1.111]), wrist]) - 0.035;
+    let hand = near([wrist, bone(joint::HAND, [0.232, -0.037, 0.743])]) - 0.030;
+    let shaft = it.torch().men[0].shown().map(|(_, [at, _])| {
+        let part = |z: [f32; 2]| near(z.map(|z| at.transform_point3(Vec3::Z * z)));
+        (part([-0.155, 0.35]) - 0.012).min(part([0.35, 0.54]) - 0.034)
+    });
+    [shaft.unwrap_or(f32::MAX), fore.min(hand)]
+}
+
 #[test]
 fn it_never_appears_in_his_fist_or_goes_out_of_it_before_the_lens() {
-    let mut nearest = f32::MAX;
+    let (mut nearest, mut early, mut step) = ([f32::MAX; 2], [0; 2], 0f32);
     for k in 0..24 {
         let (sin, cos) = (k as f32 * std::f32::consts::TAU / 24.).sin_cos();
         for (far, up) in [(3.4, 1.8), (1.65, 1.7), (2.6, 3.4)] {
             let mut it = Alone::new(0., 60.);
             it.lens = Vec3::new(far * sin, far * cos, up);
-            let seen = |it: &Alone| {
-                let frame = it.frame.as_ref().unwrap();
-                let lens = frame.root + frame.facing.unwrap() * it.lens;
-                let (_, [at, _]) = it.torch().men[0].shown()?;
-                let along = (0..=14).map(|i| -0.155 + 0.0507 * i as f32);
-                let points = along.map(|z| at.transform_point3(Vec3::Z * z));
-                Some(points.filter(|p| !hides(frame, lens, *p)).count())
-            };
-            it.press(K::KeyL);
-            let mut first = None;
-            it.go(&[], 2., |it| first = first.or(seen(it)));
-            assert_eq!(first, Some(0), "comes from {}", it.lens);
-            assert!(seen(&it).unwrap() > 0 || k > 6);
-            it.press(K::KeyL);
-            let mut last = None;
-            it.go(&[], 2., |it| last = seen(it).or(last));
-            assert!(it.torch().men[0].shown().is_none() && it.his().torch.is_none());
-            assert_eq!(last, Some(0), "goes from {}", it.lens);
-            nearest = nearest.min(it.away());
+            let mut fist = None;
+            for coming in [true, false] {
+                it.press(K::KeyL);
+                let mut all = vec![];
+                it.go(&[], 2.5, |it| {
+                    all.push((glimpse(it), room_beside_the_sword(it)))
+                });
+                let has = all.last().unwrap().0;
+                assert_eq!(has.is_some(), coming, "from {}", it.lens);
+                let fist = *fist.get_or_insert_with(|| has.unwrap().1);
+                // It starts at his belt or ends there, where nobody sees it,
+                // and slides between that place and his fist.
+                let mut there: Vec<_> = all.iter().filter_map(|(glimpse, _)| *glimpse).collect();
+                if !coming {
+                    there.reverse();
+                }
+                assert_eq!(there[0].0, 0, "it is seen at his belt from {}", it.lens);
+                for pair in there.windows(2) {
+                    step = step.max(pair[0].1.distance(pair[1].1));
+                }
+                for (glimpse, room) in all {
+                    let held = glimpse.is_some_and(|(_, at)| at.distance(fist) < 0.01);
+                    // From behind him, where the lens of the game is, and
+                    // from before him little of it is seen before he has it.
+                    let side = match cos {
+                        0.9.. if sin < 0.1 => Some(0),
+                        ..-0.9 => Some(1),
+                        _ => None,
+                    };
+                    if let Some((side, (seen, _))) = side.zip(glimpse).filter(|_| !held) {
+                        early[side] = early[side].max(seen);
+                    }
+                    let shaft = if held { room[0] } else { f32::MAX };
+                    nearest = [nearest[0].min(shaft), nearest[1].min(room[1])];
+                }
+            }
         }
     }
+    println!("the shaft and his arm keep {nearest:.3?} m from the sword at his side");
+    println!("{early:?} of 15 points on it are seen before it is in his fist");
+    println!("it moves {step:.3} m in a picture at the most");
+    assert!(nearest[0] > 0.01 && nearest[1] > 0.);
+    assert!(early[0] < 3 && early[1] < 7 && step < 0.08);
 }
 
 #[test]
@@ -610,6 +761,32 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
         assert!(it.living.hint().is_empty());
         it.press(K::KeyL);
         assert_eq!(it.his().pack, [Thing::new("stump")]);
+    }
+}
+
+/// Stones and a pot lie round the real fires. He finds a way to them from
+/// every side.
+#[test]
+fn he_goes_round_the_stones_to_light_it() {
+    for k in 0..8 {
+        let turn = k as f32 * std::f32::consts::FRAC_PI_4;
+        let hearth = 1.42 * Vec2::from_angle(turn);
+        let mut it = Alone::new(0., 60.);
+        let [x, y] = hearth.into();
+        it.floor = (it.floor.clone()).with_solids(&[[x - 0.88, y - 0.46, x + 0.55, y + 0.77]]);
+        it.view = chase::control(it.view.eye, hearth.extend(0.));
+        it.living.systems.torch.hearths = vec![hearth.extend(0.)];
+        it.press(K::KeyL);
+        it.wait(1.5);
+        assert_eq!(it.living.hint(), "X   Light the torch", "from {hearth}");
+        it.press(K::KeyX);
+        let mut seconds = 0.;
+        it.go(&[], 9., |now| {
+            seconds += f32::from(u8::from(!now.his().torch.as_ref().unwrap().lit)) / 60.;
+            assert!(now.floor.clear(now.view.eye.truncate()));
+        });
+        println!("{hearth:.2}: alight after {seconds:.2} seconds");
+        assert!(seconds < 6. && !it.living.keeps_him());
     }
 }
 

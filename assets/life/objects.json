@@ -15,5 +15,8 @@
   { "name": "folded-blue", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.031, 0.058, 0.096] },
   { "name": "castile", "file": "fixtures/arms/IX13.bin", "copies": 1 },
   { "name": "durham", "file": "fixtures/arms/durham.bin", "copies": 1 },
-  { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 }
+  { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 },
+  { "name": "loaf", "file": "fixtures/life/loaf.bin", "copies": 3 },
+  { "name": "cheese", "file": "fixtures/life/cheese.bin", "copies": 2 },
+  { "name": "ale-cup", "file": "fixtures/life/ale-cup.bin", "copies": 3 }
 ]

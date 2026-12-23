@@ -23,9 +23,17 @@ vec3 nightSight(vec3 c) {
     float y=dot(c,vec3(.2126,.7152,.0722)),rods=dot(c,vec3(.07,.60,.33));
     return mix(c,rods*vec3(.82,.98,1.22),frame.night.z*night*(1.-smoothstep(.02,.45,y)));
 }
+// Eyes that have opened in a house or by a fire see the square root of what
+// is far too bright for them, about as Stevens' law has it. So a window, a
+// flame and a face beside it keep their drawing. C
+vec3 dazzled(vec3 c) {
+    float opened=max(frame.cones.w,min(1.,.5*frame.climate.z));
+    float over=2.5*dot(c,vec3(.2126,.7152,.0722));
+    return c*mix(1.,pow(1.+over*over,-.25),opened);
+}
 vec3 toDisplay(vec3 hdr) {
     vec3 c=max(vec3(0.),hdr*frame.view.x);
-    if(byHour())c=nightSight(c);
+    if(byHour())c=dazzled(nightSight(c));
     if(frame.view.y==2.) c=filmic(c);
     else if(frame.view.y==1.) c=c/(1.+c);
     return mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));

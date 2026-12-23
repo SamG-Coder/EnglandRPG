@@ -15,7 +15,11 @@ const SOAKS: f32 = 14.;
 const COOLS: f32 = 13.;
 const CLEARS: f32 = 7.;
 /// Smoke of a torch that burns well, against one that has just gone out.
-const THIN: f32 = 0.12;
+const THIN: f32 = 0.08;
+/// Of the daylight, so much falls on smoke in a house. After a door it is as
+/// light as it should be in about so many seconds. R
+const INDOORS: f32 = 0.08;
+const PASSES: f32 = 0.4;
 /// What is less than this is not seen.
 const NONE: f32 = 0.015;
 /// Its eddies begin again after so many seconds.
@@ -31,8 +35,8 @@ pub(super) struct Moment {
     pub lit: bool,
     /// How large a flame its cloth still feeds, up to one.
     pub feeds: f32,
-    /// How hard it rains on it, up to one for a downpour.
-    pub rain: f32,
+    /// How hard it rains on it, up to one for a downpour. None under a roof.
+    pub rain: Option<f32>,
     /// Between head and shoulders of whoever carries it.
     pub throat: Option<Vec3>,
 }
@@ -44,6 +48,7 @@ pub(super) struct Fire {
     /// How hot the head is and how thick the smoke, up to one.
     glows: f32,
     smokes: f32,
+    day: f32,
     /// How wet the cloth is. At one the fire goes out.
     damp: f32,
     /// How loud the drops hiss on it, and how fast it goes through the air.
@@ -57,9 +62,21 @@ pub(super) struct Fire {
 }
 
 impl Fire {
+    /// It has burned for a while, and no two of them alike.
+    pub fn burning(copy: u64) -> Self {
+        Self {
+            burns: 1.,
+            glows: 1.,
+            smokes: THIN,
+            clock: 37. * (copy % 13) as f32,
+            ..Self::default()
+        }
+    }
+
     /// One picture goes by. Returns whether the rain has put it out.
     pub fn go(&mut self, now: Moment, dt: f32) -> bool {
-        let drops = now.rain * (1. + 0.25 * now.rain);
+        let rain = now.rain.unwrap_or(0.);
+        let drops = rain * (1. + 0.25 * rain);
         self.damp += (drops - self.damp) * (1. - (-dt / SOAKS).exp());
         let drowned = now.lit && self.damp >= 1.;
         let lit = now.lit && !drowned;
@@ -84,8 +101,11 @@ impl Fire {
             self.smokes *= (-dt / CLEARS).exp();
         }
         // Drops turn to steam on what is hot.
-        let hiss = (3. * now.rain).min(1.) * self.glows.max(self.burns);
+        let hiss = (3. * rain).min(1.) * self.glows.max(self.burns);
         self.hiss = if drowned { 1. } else { hiss };
+        let day = if now.rain.is_some() { 1. } else { INDOORS };
+        let share = self.last.map_or(1., |_| 1. - (-dt / PASSES).exp());
+        self.day += (day - self.day) * share;
 
         self.clock = (self.clock + dt) % ROUND;
         let was = self.last.replace(now.root).unwrap_or(now.root);
@@ -109,6 +129,7 @@ impl Fire {
             size: self.burns,
             glow: self.glows,
             smoke: self.smokes,
+            day: self.day,
             lantern: None,
         };
         self.seen = Some(flame).filter(|_| self.burns.max(self.glows).max(self.smokes) > NONE);
@@ -152,7 +173,7 @@ mod tests {
             root: Vec3::Z * 1.7,
             lit,
             feeds: 1.,
-            rain,
+            rain: Some(rain),
             throat: None,
         };
         (0..(seconds * hz).round() as usize)

@@ -101,17 +101,21 @@ impl Hours {
         self.rooms = (scene.site.as_ref()).map_or(vec![], |site| site.interiors.clone());
     }
 
-    /// A page shows him in as much light as he needs to be seen, wherever the
-    /// lens stands. The village around him keeps its own.
-    pub fn show_him(&self, him: Vec3, pose: &mut Pose) {
+    /// A page shows him to eyes that get used to him alone, wherever the lens
+    /// stands. Returns whether they have seen him yet.
+    pub fn show_him(&self, him: Vec3, pose: &mut Pose) -> bool {
         let lens = pose.camera;
         let right = lens.forward.cross(Vec3::Z).normalize_or_zero();
         let to = him - lens.eye;
         let wide = 2. * (0.5 * lens.fov.to_radians()).tan() * to.dot(lens.forward);
-        if let Some(hour) = pose.hour.as_mut().filter(|_| wide > 0.1) {
-            hour.shown = self.eyes.shown.unwrap_or(0.);
-            hour.him = Some([0.5 + to.dot(right) / wide, HALF / wide]);
-        }
+        let Some(hour) = pose.hour.as_mut().filter(|_| wide > 0.1) else {
+            return true;
+        };
+        hour.him = Some([0.5 + to.dot(right) / wide, HALF / wide]);
+        let more = self.eyes.page.unwrap_or(0.).exp2();
+        hour.eyes *= more;
+        hour.words[5].y *= more;
+        self.eyes.page.is_some()
     }
 }
 
@@ -142,6 +146,9 @@ impl System for Hours {
             now.say("You cannot wait during a fight");
             return Ok(true);
         }
+        if now.is_held_up() {
+            return Ok(true);
+        }
         let next = match self.waits {
             Some((mark, _)) => mark.after(now.parish.now),
             None => Some(Mark::Hour),
@@ -152,7 +159,8 @@ impl System for Hours {
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
-        self.waits = self.waits.filter(|(_, at)| !now.fights() && stays(*at));
+        let busy = now.fights() || now.parish.sought();
+        self.waits = self.waits.filter(|(_, at)| !busy && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
         let same =
             |(then, at): (Moment, Vec3)| moment.since(then).abs() < 120. && at.distance(eye) < 2.;
@@ -179,7 +187,7 @@ impl System for Hours {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::Date;
+    use crate::parish::{Date, Thing};
 
     fn on(day: i64, hour: f64) -> Moment {
         let (year, month) = (1368, 9);
@@ -248,5 +256,51 @@ mod tests {
             assert!(living.hint().starts_with(hint));
         }
         assert_eq!(living.passage.unwrap().seconds, 3600.);
+    }
+
+    #[test]
+    fn by_his_own_torch_he_sees_less_of_the_night_and_the_same_of_the_day() {
+        let room = Scene::load(std::path::Path::new("fixtures/room/room.json")).unwrap();
+        let room = room.pose(motion::Time::at(0.)).unwrap();
+        let walk = crate::people::tests::level(0.);
+        let shows = |hour: f64, lit: bool, hz: f32| {
+            let mut floor =
+                Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+            let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+            living.parish.now = on(5, hour);
+            let view = scene::Camera::new(1.6 * Vec3::Z, Vec3::new(0., 1., 1.6), 60.).unwrap();
+            // By day only the flame itself is brighter than what is there.
+            let torch = if hour == 12. { 0.01 } else { 0.4 };
+            let sees = [(1. - torch, -9., false), (torch, -9., lit)];
+            for _ in 0..(8. * hz) as usize {
+                let around = Around {
+                    floor: &mut floor,
+                    bout: None,
+                    errand: None,
+                    gate: None,
+                    view,
+                    lens: view,
+                    weather: Default::default(),
+                };
+                living.sees(Some(eyes::tests::picture(&sees)), 1. / hz);
+                let mut frames = vec![walk.sample(0.)];
+                living.advance(1. / hz, around, &mut frames).unwrap();
+            }
+            let mut pose = room.clone();
+            (living.systems.hours).show(&living.parish, &mut living.objects, &mut pose);
+            pose.hour.unwrap()
+        };
+        for hz in [30., 60., 144.] {
+            let [dark, lit] = [false, true].map(|lit| shows(23., lit, hz));
+            let [night, less] = [dark, lit].map(|it| it.eyes * it.sky);
+            assert!((0.1..0.25).contains(&(less / night)), "{hz} {night} {less}");
+            // His torch turns from orange to cream.
+            assert!(lit.words[6].w > 0.95 && dark.words[6].w == 0.);
+            let [without, with] = [false, true].map(|lit| {
+                let it = shows(12., lit, hz);
+                [it.eyes, it.sky, it.words[6].w]
+            });
+            assert_eq!(without, with);
+        }
     }
 }
