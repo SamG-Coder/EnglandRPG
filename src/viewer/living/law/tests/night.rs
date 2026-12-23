@@ -350,6 +350,24 @@ fn by_day_the_lords_men_have_a_word_for_him_and_do_not_let_him_in() {
 }
 
 #[test]
+fn by_day_too_they_turn_round_for_steps_close_behind_them() {
+    for hz in [30f32, 60., 144.] {
+        // Onto the threshold, behind the one at the door.
+        let pass = |pace: f32| {
+            let mut it = manor(day(6, 10.), Vec2::new(-52., 119.));
+            let said = walks(&mut it, hz, Vec2::new(-52.6, 123.7), pace);
+            (it, said)
+        };
+        let (mut it, mut said) = pass(1.3);
+        said.extend(listen(&mut it, hz, 3.));
+        let ordered = is_case(&said, GUARDS[0], "not in there");
+        assert!(ordered, "{hz} Hz: {said:?}");
+        let (it, _) = pass(0.3);
+        assert!(it.living.parish.folk[GUARDS[0]].called.is_none());
+    }
+}
+
+#[test]
 fn one_of_them_comes_into_the_barn_after_him_and_the_other_stays_outside() {
     let mut it = manor(day(6, 10.), YARD);
     hears(&mut it, 30., &GUARDS, "barn by day");

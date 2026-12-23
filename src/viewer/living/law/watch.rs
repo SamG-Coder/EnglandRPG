@@ -1,8 +1,8 @@
 //! The watch in the lane at night and the lord's men at the barn. They see him
 //! like everybody else: by day, by their lantern, or by what burns in his own
-//! hand. At night they hear his steps too. They ask first, then they send him
-//! away, and whoever stays or comes back is kept. With a light in his hand and
-//! no sword at his side he is only greeted.
+//! hand. They hear his steps too, at night from further away. They ask first,
+//! then they send him away, and whoever stays or comes back is kept. With a
+//! light in his hand and no sword at his side he is only greeted.
 use super::*;
 use crate::parish::{Errand, LORD, Post, from_barn};
 use minds::{GOES, NEXT, STANDS, Sights, at, go, is_guard};
@@ -174,11 +174,13 @@ impl Law {
         }
     }
 
-    /// Those on watch hear his steps in the dark and turn round.
+    /// Those on watch hear his steps behind them and turn round. In the dark they
+    /// ask who it is.
     pub(super) fn steps(&mut self, sights: &Sights, now: &mut Now) {
         let (him, time) = (now.view.eye.truncate(), now.parish.now);
         let walks = now.dt > 0. && self.watch.pace > CREEPS;
-        if !walks || !now.parish.is_dark() || Rounds::all().his_night(time) {
+        let dark = now.parish.is_dark();
+        if !walks || dark && Rounds::all().his_night(time) {
             return;
         }
         for it in (now.parish).who_hears_steps(now.floor, him, self.watch.pace) {
@@ -191,7 +193,7 @@ impl Law {
                 continue;
             }
             now.parish.call(&it.who, him, LISTENS);
-            if self.is_quiet(now) {
+            if dark && self.is_quiet(now) {
                 self.says("steps in the dark", &it.who, now);
             }
             self.watch.turned.insert(it.who, time);
