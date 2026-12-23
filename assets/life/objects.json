@@ -47,6 +47,7 @@
   { "name": "coal-basket", "file": "fixtures/life/coal-basket.bin", "copies": 2 },
   { "name": "shelter", "file": "fixtures/life/shelter.bin", "copies": 1 },
   { "name": "forge-litter", "file": "fixtures/life/forge-litter.bin", "copies": 1 },
+  { "name": "forge-bench", "file": "fixtures/life/forge-bench.bin", "copies": 1 },
   { "name": "hay-fork", "file": "fixtures/life/hay-fork.bin", "copies": 1 },
   { "name": "dung-fork", "file": "fixtures/life/dung-fork.bin", "copies": 1 },
   { "name": "hay-armful", "file": "fixtures/life/hay-armful.bin", "copies": 3 },
