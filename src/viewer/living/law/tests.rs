@@ -210,6 +210,7 @@ fn who_sees_that_his_thing_is_gone_asks_who_has_it() {
     assert_eq!(said.len(), 1);
     let deed = &it.living.parish.deeds[0];
     assert!(deed.at == at && deed.knows("nicholas").is_none());
+    assert_eq!(deed.known["nicholas"].how, crate::parish::How::Missed);
     listen(&mut it, 30., 5.);
     assert!(it.living.parish.asked.is_none() && it.living.parish.errands.is_empty());
 }
@@ -295,7 +296,8 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
             until(&mut it, 30., "Leave it at your side in the village.");
             assert!(it.press(K::KeyZ));
         }
-        let line = "Alan, for the constable: Give me the sword. You get it back at the next court.";
+        let line =
+            "Alan, for the constable: Give me the sword. I keep it until somebody answers for you.";
         until(&mut it, 30., line);
         assert_eq!(it.living.parish.deeds.len(), 1 + usize::from(again));
         listen(&mut it, 30., 1.);
@@ -304,7 +306,7 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
         until(
             &mut it,
             30.,
-            "You get it back at the next court. Go home now.",
+            "Alan: Good. Come for it when somebody answers for you. Go home now.",
         );
         let parish = &it.living.parish;
         assert!(parish.man.sword.is_none() && !parish.man.drawn);
@@ -314,6 +316,23 @@ fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
         it.moves(AWAY);
         listen(&mut it, 30., 30.);
         assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
+
+        // He gets it back once somebody answers for him.
+        stands(&mut it, Vec2::new(3., 15.8), Vec3::new(3., 14., 1.3));
+        it.draw(1. / 30.);
+        assert_eq!(it.living.hint(), "X   Ask for your sword");
+        assert!(it.press(K::KeyX));
+        let line = "Somebody you have worked for has to answer for you first.";
+        until(&mut it, 30., line);
+        let parish = &mut it.living.parish;
+        assert!(parish.is_kept() && parish.man.sword.is_none());
+        parish.worked.insert("carry".into(), parish.now);
+        assert!(it.press(K::KeyX));
+        until(&mut it, 30., "Take it, and leave it at your side.");
+        let parish = &it.living.parish;
+        assert!(!parish.is_kept() && parish.man.sword.as_ref().unwrap().whose.is_none());
+        it.draw(1. / 30.);
+        assert!(!it.living.hint().contains("sword"));
     }
 }
 
@@ -430,7 +449,8 @@ fn a_wound_costs_him_his_sword_and_two_nights() {
     let parish = &mut it.living.parish;
     parish.did(What::Wounded, Some("nicholas"), Some("durham"), at);
     until(&mut it, 30., "Nichol Smyth: Out, out. Help me.");
-    let line = "Alan, for the constable: Give me the sword. You get it back at the next court.";
+    let line =
+        "Alan, for the constable: Give me the sword. I keep it until somebody answers for you.";
     until(&mut it, 30., line);
     listen(&mut it, 30., 1.);
     assert!(it.press(K::KeyX));
@@ -501,6 +521,72 @@ fn it_all_goes_on_after_loading() {
     assert!(third.press(K::KeyX) && !third.living.parish.deeds[0].is_open());
 }
 
+/// How long it takes until somebody says this, and what the systems need for
+/// a picture meanwhile.
+fn costs(it: &mut Stage, what: &str, line: Option<&str>) {
+    const HZ: f32 = 60.;
+    let mut took = vec![];
+    loop {
+        it.draw(1. / HZ);
+        took.push(it.took.as_secs_f32() * 1e3);
+        let said = it.living.cue().map(|(said, _)| said);
+        if line.is_some_and(|line| said.is_some_and(|said| said.ends_with(line))) {
+            break;
+        }
+        if took.len() as f32 > 150. * HZ {
+            assert!(line.is_none(), "nobody said {line:?}");
+            break;
+        }
+    }
+    let seconds = took.len() as f32 / HZ;
+    took.sort_by(f32::total_cmp);
+    let at = |share: f32| took[((took.len() - 1) as f32 * share) as usize];
+    println!(
+        "{what}: {seconds:.1} s, median {:.4} ms, 99 of 100 {:.4}, the longest {:.4}",
+        at(0.5),
+        at(0.99),
+        at(1.)
+    );
+}
+
+/// With everybody who lives there. The constable is in his own yard.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn the_constable_comes_to_the_smithy_and_to_the_lane() {
+    let cast = ["william", "nicholas", "alan", "henry-rogerson"];
+    let mut it = Stage::whole(&cast, Vec2::new(-10.75, 32.25));
+    it.living.go_on_to(14.5);
+    it.living.go_on_to(14.);
+    let stone = Vec3::from(it.living.parish.lying[2].at);
+    stands(&mut it, Vec2::new(-10.75, 32.25), stone);
+    costs(&mut it, "nothing has happened", None);
+    assert!(it.press(K::KeyX));
+    costs(&mut it, "the owner asks", Some("Give it back."));
+    listen(&mut it, 60., 1.);
+    assert!(it.press(K::KeyN));
+    let line = "The constable: Nichol Smyth wants the whetstone back. Give it to me.";
+    costs(&mut it, "the constable asks", Some(line));
+    listen(&mut it, 60., 1.);
+    assert!(it.press(K::KeyX));
+    costs(&mut it, "it goes back", Some("That is the end of it."));
+    listen(&mut it, 60., 60.);
+
+    stands(&mut it, Vec2::new(2.4, 24.), Vec3::new(-10.9, 31., 2.1));
+    listen(&mut it, 60., 1.);
+    assert!(it.press(K::KeyZ));
+    costs(&mut it, "they cry out", Some("Will has drawn his sword."));
+    costs(&mut it, "they warn him", Some("wants to fight you."));
+    assert!(it.press(K::KeyZ));
+    costs(&mut it, "he puts it away", Some("in the village."));
+    costs(&mut it, "somebody comes", Some("He has put it away."));
+    listen(&mut it, 60., 60.);
+    assert!(it.press(K::KeyZ));
+    let line = "The constable: Give me the sword. I keep it until somebody answers for you.";
+    costs(&mut it, "the constable wants it", Some(line));
+    let known = it.living.parish.deeds.iter().map(|deed| deed.known.len());
+    println!("so many know of it: {:?}", known.collect::<Vec<_>>());
+}
+
 #[test]
 fn the_lane_is_the_village_and_his_own_yard_is_not() {
     let village = |x: f32, y: f32| is_village(Vec2::new(x, y));
@@ -518,6 +604,7 @@ fn all_lines_are_short_and_plain() {
     let (kinds, mut parish) = (&it.kinds, it.parish.clone());
     let mut all: Vec<String> = (0..3).map(words::warns).collect();
     all.push(words::AWAY.into());
+    all.extend([None, Some("john-adamson")].map(words::keeps));
     for what in [What::Took, What::Wounded, What::Killed] {
         all.extend([None, Some("juliana"), Some("joan")].map(|who| words::free(what, who)));
     }

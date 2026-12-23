@@ -48,6 +48,13 @@ const SAME: f64 = 3600.;
 /// looks round for so many seconds of the village. C
 const RUSTLE: f32 = 47.;
 const ROUND: f64 = 60.;
+/// How near he has to be to the constable to ask him something, in metres, and
+/// how high above the ground he looks at him.
+const ASKING: f32 = 2.2;
+const CHEST: f32 = 1.3;
+/// The offers: his answer, and that he asks for his sword.
+const ANSWER: usize = 0;
+const SWORD: usize = 1;
 
 /// Something that is still to be said.
 struct Said {
@@ -76,7 +83,8 @@ pub(super) struct Law {
     busy: bool,
     /// Seconds for which his blade has been out.
     out: f32,
-    /// The deeds about which somebody has cried out.
+    /// The deeds about which somebody has cried out, or has said that his
+    /// thing is gone.
     cried: BTreeSet<usize>,
     /// How often he was told to put it away, and seconds until the next time.
     warned: usize,
@@ -132,13 +140,23 @@ impl System for Law {
             at: now.view.eye + 0.02 * now.view.forward,
             reach: 1.,
             line: kept(words::answers(it.wants, &it.who)),
-            id: 0,
+            id: ANSWER,
         });
-        offer.into_iter().collect()
+        let sword = self.keeper(now).map(|(_, at)| Offer {
+            at,
+            reach: ASKING,
+            line: "Ask for your sword",
+            id: SWORD,
+        });
+        offer.into_iter().chain(sword).collect()
     }
 
-    fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
-        self.answer(true, now);
+    fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        if id == ANSWER {
+            self.answer(true, now);
+        } else {
+            self.asks_back(now);
+        }
         Ok(())
     }
 
@@ -351,6 +369,35 @@ impl Law {
                 }
             }
         }
+    }
+
+    /// Who keeps his sword and wants nothing else from him, and where he
+    /// stands.
+    fn keeper(&self, now: &Now) -> Option<(String, Vec3)> {
+        let who = Self::serves(now, None);
+        let peace = self.led.is_none() && now.parish.asked.is_none() && !now.fights();
+        let free = |it: &Deed| !it.is_open() || it.knows(&who).is_none();
+        let ready = now.parish.is_kept() && peace && now.parish.deeds.iter().all(free);
+        if !ready || !now.cast.contains(&who) || !minds::up(now, &who) {
+            return None;
+        }
+        let at = Vec2::from(now.parish.folk.get(&who)?.at);
+        Some((who, at.extend(now.floor.ground_height(at) + CHEST)))
+    }
+
+    /// He gets it back once somebody answers for him. C
+    fn asks_back(&mut self, now: &mut Now) {
+        let Some((who, _)) = self.keeper(now) else {
+            return;
+        };
+        let by = now.parish.vouches().first().copied();
+        if by.is_some() {
+            now.parish.hand_back();
+        }
+        self.lines.clear();
+        self.speaks = 0.;
+        let name = words::speaker(&who, true);
+        self.say_as(name, &who, None, words::keeps(by), TALK);
     }
 
     /// He is kept until somebody answers for him. If nobody does it takes until

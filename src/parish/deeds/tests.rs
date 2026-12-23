@@ -327,7 +327,14 @@ fn the_constable_keeps_the_sword_and_it_stays_his() {
         (&kept.kind, kept.whose.as_deref()),
         (&sword.kind, Some(HIM))
     );
-    assert!(it.check(&kinds).is_ok());
+    assert!(it.is_kept() && it.check(&kinds).is_ok());
+    assert!(it.hand_back() && !it.is_kept() && !it.hand_back());
+    assert_eq!(it.man.sword, Some(sword.clone()));
+    // If he has found another one meanwhile it goes into his pack.
+    it.hand_over();
+    it.man.sword = Some(Thing::new("castile"));
+    assert!(it.hand_back() && it.man.pack.contains(&sword));
+    assert_eq!(it.man.sword.unwrap().kind, "castile");
 }
 
 #[test]

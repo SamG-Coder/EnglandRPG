@@ -128,7 +128,7 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, kinds: &Kinds) -> String {
             };
             format!("You no longer have {whose} {thing}. Then pay for it.")
         }
-        Wants::Sword => "Give me the sword. You get it back at the next court.".into(),
+        Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
         Wants::Come if deed.what == What::Took => "Then you come with me.".into(),
         Wants::Come => "Come with me now. You stay until somebody answers for you.".into(),
     }
@@ -160,12 +160,26 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
             format!("Good. I will take it to {to}. That is the end of it.")
         }
         (Wants::Back | Wants::Pay(_), false) if own => "Then the constable will ask you.".into(),
-        (Wants::Sword, true) => "You get it back at the next court. Go home now.".into(),
+        (Wants::Sword, true) => {
+            "Good. Come for it when somebody answers for you. Go home now.".into()
+        }
         (Wants::Come, true) => "This way.".into(),
         (Wants::Come, false) => "Hold him.".into(),
         (_, false) => return None,
     };
     Some(line)
+}
+
+/// He asks the constable for his sword, and somebody answers for him or nobody
+/// does.
+pub(super) fn keeps(by: Option<&str>) -> String {
+    match by {
+        Some(by) => format!(
+            "{} answers for you. Take it, and leave it at your side.",
+            name(by)
+        ),
+        None => "Somebody you have worked for has to answer for you first.".into(),
+    }
 }
 
 /// How it ends, after the dark.

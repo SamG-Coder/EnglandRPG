@@ -62,7 +62,7 @@ fn at(now: &Now, who: &str) -> Option<Vec2> {
 }
 
 /// He is about and could go somewhere.
-fn up(now: &Now, who: &str) -> bool {
+pub(super) fn up(now: &Now, who: &str) -> bool {
     now.parish.awake(who) && !now.parish.is_dead(who)
 }
 
@@ -186,10 +186,17 @@ impl Law {
         };
         // He comes to where it was.
         let place = Vec3::from(now.parish.deeds[d].at);
-        if at.distance(place.truncate()) < MISSES
-            && now.parish.sees_place(&owner, now.floor, place)
-            && now.parish.misses(d)
+        if at.distance(place.truncate()) < MISSES && now.parish.sees_place(&owner, now.floor, place)
         {
+            now.parish.misses(d);
+        }
+        // He says so once, when the player can hear it.
+        let misses = |it: &Known| it.how == How::Missed;
+        if now.parish.deeds[d].known.get(&owner).is_some_and(misses)
+            && !self.cried.contains(&d)
+            && now.parish.hears(now.floor, him, at, TALK)
+        {
+            self.cried.insert(d);
             let line = words::gone(&now.parish.deeds[d], now.kinds);
             self.say(&owner, None, line, TALK);
         }

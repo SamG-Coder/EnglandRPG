@@ -67,7 +67,7 @@ pub(in crate::viewer::living) struct Stage {
     /// How near any two of them have come to each other.
     nearest: f32,
     /// What the systems took for the last picture.
-    took: Duration,
+    pub(in crate::viewer::living) took: Duration,
 }
 
 const CAST: [&str; 3] = ["william", "nicholas", "alan"];

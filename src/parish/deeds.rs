@@ -3,7 +3,9 @@
 //! it, he heard somebody cry out, or he was told. News goes on foot.
 use super::{
     Act, At, DAY, Days, Job, Kinds, Lying, Moment, Parish, Rounds, SHOUT, TALK, Thing,
-    money::Purse, rounds::CLOCK, things::heap,
+    money::Purse,
+    rounds::CLOCK,
+    things::{heap, one_of},
 };
 use crate::footing::Footing;
 use glam::{Vec2, Vec3};
@@ -113,7 +115,7 @@ pub enum Wants {
     Back,
     /// So many farthings for it, because he no longer has it.
     Pay(u32),
-    /// His sword, until the next court.
+    /// His sword, until somebody answers for him.
     Sword,
     /// He is to come along.
     Come,
@@ -544,6 +546,34 @@ impl Parish {
         };
         let chest = self.chests.entry(constable().into()).or_default();
         heap(&mut chest.things, sword);
+        true
+    }
+
+    /// Where his sword lies in the constable's chest, if he has it.
+    fn kept(&self) -> Option<usize> {
+        let chest = self.chests.get(constable())?;
+        (chest.things.iter()).position(|it| it.whose.as_deref() == Some(HIM))
+    }
+
+    pub fn is_kept(&self) -> bool {
+        self.kept().is_some()
+    }
+
+    /// The constable gives it back.
+    pub fn hand_back(&mut self) -> bool {
+        let chest = self.kept().zip(self.chests.get_mut(constable()));
+        let Some(sword) = chest.and_then(|(at, chest)| one_of(&mut chest.things, at)) else {
+            return false;
+        };
+        let sword = Thing {
+            whose: None,
+            ..sword
+        };
+        if self.man.sword.is_none() {
+            self.man.sword = Some(sword);
+        } else {
+            self.man.carry(sword);
+        }
         true
     }
 
