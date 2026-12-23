@@ -70,6 +70,7 @@ Run from the root of the repository. The first command takes about half a minute
 $env:ENGLANDRPG_SITE = 'out/holding/village.json'
 $env:ENGLANDRPG_YARD = 'out/yard/yard.json'
 $env:ENGLANDRPG_PLAYER = 'out/people/player/resident.json'
+$env:ENGLANDRPG_OPPONENT = 'out/people/opponent/resident.json'
 cargo test --release -- yard annex --include-ignored
 ```
 
