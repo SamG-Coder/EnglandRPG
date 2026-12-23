@@ -91,7 +91,7 @@ cargo test --release objects
 
 The tests read every file of the list, check its numbers and refuse a damaged one. The largest of these files is the hearth with 2,979,303 bytes.
 
-Positions are metres in the world of the village, FOV is the horizontal angle. The hearth stands at −12.75, 29.00 and the anvil at −11.00, 29.00. For the last view the bench stood at −12.05, 30.50. [A list](../../../src/viewer/living/review.rs) puts the things in their places. We looked at them early and later in the morning and at dusk, with the fire burning and drawn as the player sees them.
+Positions are metres in the world of the village, FOV is the horizontal angle. The hearth stands at −12.75, 29.00 and the anvil at −11.00, 29.00. For the last view the bench stood at −11.85, 30.50, under the edge of the roof behind the tub. [A list](../../../src/viewer/living/review.rs) puts the things in their places. We looked at them early and later in the morning and at dusk, with the fire burning and drawn as the player sees them.
 
 | View | Eye | Aim | FOV |
 |---|---|---|---:|
@@ -103,7 +103,7 @@ Positions are metres in the world of the village, FOV is the horizontal angle. T
 | At the bellows | −14.55, 28.95, 2.06 | −12.80, 29.00, 1.00 | 60° |
 | Anvil from close by | −11.42, 28.74, 1.52 | −11.02, 29.00, 1.12 | 60° |
 | Ground and anvil | −9.30, 30.60, 2.06 | −10.70, 29.30, 0.50 | 74° |
-| Bench | −12.00, 28.95, 2.06 | −12.05, 30.50, 1.35 | 60° |
+| Bench | −11.35, 29.10, 2.06 | −11.88, 30.55, 1.32 | 60° |
 
 ## What is rough
 
