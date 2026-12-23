@@ -61,6 +61,8 @@ use std::{
 };
 
 enum Job {
+    /// He wears these of his fitted items from now on, one bit for each.
+    Dress(usize, u32),
     /// Read everything that a wound on this man may need.
     Ready(usize),
     Open(usize, Wound),
@@ -178,7 +180,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(sources: [Option<Arc<Source>>; 2]) -> Self {
+    fn start(sources: [Option<Arc<Source>>; 2], mut dress: [u32; 2]) -> Self {
         let (jobs, inbox) = channel();
         let (done, finished) = channel();
         let over = Arc::new(AtomicUsize::new(0));
@@ -188,9 +190,12 @@ impl Worker {
             let mut closed = 0;
             while let Ok(job) = inbox.recv() {
                 let reset = matches!(job, Job::Reset);
+                if let Job::Dress(man, now) = job {
+                    dress[man] = now;
+                }
                 let result = if reset || closed == ended.load(Ordering::Acquire) {
                     // One shape that nobody foresaw must not end the others.
-                    let safe = AssertUnwindSafe(|| work(&sources, &mut bodies, job));
+                    let safe = AssertUnwindSafe(|| work(&sources, &mut bodies, &dress, job));
                     catch_unwind(safe)
                         .unwrap_or_else(|_| Err(anyhow::anyhow!("its shape has no answer")))
                         .unwrap_or_else(|e| {
@@ -217,6 +222,8 @@ impl Worker {
 #[derive(Default)]
 pub(super) struct Flesh {
     sources: [Option<Arc<Source>>; 2],
+    /// What both men wear, as the worker has been told.
+    dress: [u32; 2],
     edits: Arc<Mutex<Vec<Edit>>>,
     worker: Option<Worker>,
     waiting: usize,
@@ -276,7 +283,7 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
         };
         let item = items
             .iter()
-            .find(|item| item["slot"] == slot)
+            .find(|item| item["asset"] == asset)
             .context("resident item")?;
         let ids = &scene.indices[3 * part.first as usize..][..3 * part.count as usize];
         let first = *ids.iter().min().context("empty surface")?;
@@ -305,6 +312,7 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
             bounds: Origin::bounds(vertices),
             map: vertices.iter().map(|v| v.uv.z).fold(-1., f32::max),
             base: bases.get(&first).copied().unwrap_or(0),
+            wear: piece.wear,
             region: piece.region,
             fabric: item
                 .get("fabric")
@@ -329,7 +337,7 @@ fn source(scene: &Scene, actor: usize, manifest: &Path) -> Result<Option<Source>
         field,
         skin: skin.context("missing skin")?,
         cloth,
-        covers: shell::covers(manifest, items),
+        strands: man.strands.clone(),
         hair: Some(hair),
         head,
         room: Room {
@@ -345,14 +353,28 @@ impl Flesh {
         let load = |i: usize| Ok::<_, anyhow::Error>(source(scene, i, paths[i])?.map(Arc::new));
         Ok(Self {
             sources: [load(0)?, load(1)?],
+            dress: [0, 1].map(|i| scene.actors[i].dress),
             ..Self::default()
         })
+    }
+
+    /// What everybody wears now. A blade goes past whatever is off, and the
+    /// edges of older cuts come off with the garment.
+    pub fn dress(&mut self, dress: &[u32]) {
+        for (man, &now) in dress.iter().take(2).enumerate() {
+            if self.dress[man] != now {
+                self.dress[man] = now;
+                if self.worker.is_some() {
+                    self.send(Job::Dress(man, now));
+                }
+            }
+        }
     }
 
     fn send(&mut self, job: Job) {
         let worker = self
             .worker
-            .get_or_insert_with(|| Worker::start(self.sources.clone()));
+            .get_or_insert_with(|| Worker::start(self.sources.clone(), self.dress));
         if worker.jobs.send(job).is_ok() {
             self.waiting += 1;
         }
@@ -696,7 +718,7 @@ impl Flesh {
         self.parting[man] &= cast.chain != Chain::Arm(0);
         let sword = grip.map(|grip| sway * rigid(palm * grip).matrix());
         if let Some(sword) = sword {
-            let (more, ends) = loose::sword(sword);
+            let (more, ends) = loose::sword(fighter.sword.make, sword);
             weight = weight.with(more);
             outline.extend(ends);
         }
@@ -773,28 +795,32 @@ fn rigid(m: Mat4) -> Rigid {
 fn work(
     sources: &[Option<Arc<Source>>; 2],
     bodies: &mut [Option<Body>; 2],
+    dress: &[u32; 2],
     job: Job,
 ) -> Result<Done> {
     match job {
+        Job::Dress(man, now) => {
+            (bodies[man].as_mut()).map_or_else(|| Ok(Done::default()), |body| body.change(now))
+        }
         Job::Ready(man) => {
-            open_body(sources, bodies, man)?.fetch(|_| true)?;
+            open_body(sources, bodies, dress, man)?.fetch(|_| true)?;
             Ok(Done::default())
         }
-        Job::Open(man, wound) => open_body(sources, bodies, man)?.open(&wound),
+        Job::Open(man, wound) => open_body(sources, bodies, dress, man)?.open(&wound),
         Job::Sever {
             man,
             joint,
             point,
             normal,
             push,
-        } => open_body(sources, bodies, man)?.sever(joint, point, normal, push),
+        } => open_body(sources, bodies, dress, man)?.sever(joint, point, normal, push),
         Job::Fracture {
             man,
             joint,
             point,
             turn,
             through,
-        } => open_body(sources, bodies, man)?.fracture(joint, point, turn, through),
+        } => open_body(sources, bodies, dress, man)?.fracture(joint, point, turn, through),
         Job::Reset => {
             let mut done = Done::default();
             for body in bodies.iter_mut().filter_map(Option::take) {
@@ -809,11 +835,12 @@ fn work(
 fn open_body<'a>(
     sources: &[Option<Arc<Source>>; 2],
     bodies: &'a mut [Option<Body>; 2],
+    dress: &[u32; 2],
     man: usize,
 ) -> Result<&'a mut Body> {
     if bodies[man].is_none() {
         let source = sources[man].as_ref().context("no anatomy")?;
-        bodies[man] = Some(Body::load(source.clone(), man)?);
+        bodies[man] = Some(Body::load(source.clone(), man, dress[man])?);
     }
     let body = bodies[man].as_mut().context("no anatomy")?;
     ensure!(!body.midway, "an earlier wound stopped halfway");
@@ -823,6 +850,7 @@ fn open_body<'a>(
 /// One man as his wounds have left him.
 struct Body {
     man: usize,
+    dress: u32,
     source: Arc<Source>,
     field: Field,
     fur: Fur,
@@ -862,11 +890,12 @@ const COARSEST: f32 = 4.;
 const HAND: usize = joint::limb(0) + joint::HAND;
 
 impl Body {
-    fn load(source: Arc<Source>, man: usize) -> Result<Self> {
+    fn load(source: Arc<Source>, man: usize, dress: u32) -> Result<Self> {
         let field = Field::open(&source.field, source.walk.stature, source.walk.spread())?;
         let fur = Fur::new(&source, &field.hairs)?;
         Ok(Self {
             man,
+            dress,
             field,
             fur,
             skin: Sheet::load(&source.skin)?,
@@ -881,14 +910,44 @@ impl Body {
         })
     }
 
-    /// Read the garments that pass a test.
+    /// Take along what earlier wounds have made of a garment when it comes
+    /// off, and bring it back.
+    fn change(&mut self, dress: u32) -> Result<Done> {
+        let mut edit = Edit {
+            actor: self.man,
+            first: self.room.vertices,
+            ..Default::default()
+        };
+        for (from, sheet) in self.source.cloth.iter().zip(&self.cloth) {
+            let on = from.wear.shows(dress);
+            if let Some(sheet) = sheet
+                && on != from.wear.shows(self.dress)
+            {
+                sheet.show(on, &self.room, &mut edit)?;
+            }
+        }
+        self.dress = dress;
+        let changed = !edit.replaced.is_empty();
+        Ok(Done {
+            edits: changed.then_some(edit).into_iter().collect(),
+            ..Default::default()
+        })
+    }
+
+    /// A garment that he has on, once it has been read.
+    fn garment(&self, i: usize) -> Option<&Sheet> {
+        let on = self.source.cloth[i].wear.shows(self.dress);
+        self.cloth[i].as_ref().filter(|_| on)
+    }
+
+    /// Read the garments that he has on and that pass a test.
     fn fetch(&mut self, wanted: impl Fn(&Origin) -> bool + Sync) -> Result<()> {
         let mut slots: Vec<(&Origin, &mut Option<Sheet>, Result<()>)> = self
             .source
             .cloth
             .iter()
             .zip(&mut self.cloth)
-            .filter(|(from, slot)| slot.is_none() && wanted(from))
+            .filter(|(from, slot)| slot.is_none() && from.wear.shows(self.dress) && wanted(from))
             .map(|(from, slot)| (from, slot, Ok(())))
             .collect();
         nets::share(
@@ -962,7 +1021,7 @@ impl Body {
         let mut over = 0.;
         let mut parted = vec![];
         for (i, from) in self.source.cloth.iter().enumerate() {
-            let Some(sheet) = self.cloth[i].as_ref().filter(|_| from.covers(cut.origin)) else {
+            let Some(sheet) = self.garment(i).filter(|_| from.covers(cut.origin)) else {
                 continue;
             };
             let thread = thread(from.layer);
@@ -1087,10 +1146,8 @@ impl Body {
         let mut over = 0.;
         let mut parted = vec![];
         for (i, from) in self.source.cloth.iter().enumerate() {
-            let Some(sheet) = self.cloth[i]
-                .as_ref()
-                .filter(|_| past(from, sever.chain, sever.origin))
-            else {
+            let there = past(from, sever.chain, sever.origin);
+            let Some(sheet) = self.garment(i).filter(|_| there) else {
                 continue;
             };
             let thread = thread(from.layer);
@@ -1120,7 +1177,8 @@ impl Body {
         let girth = Girth::new(&skin.iter().map(|s| s.0).collect::<Vec<_>>())?;
         // The outermost one shows.
         let mut slack = vec![];
-        for sheet in self.cloth.iter().flatten().filter(|s| s.sewn()).rev() {
+        let garments = (0..self.cloth.len()).rev().filter_map(|i| self.garment(i));
+        for sheet in garments.filter(|s| s.sewn()) {
             let points = (0..sheet.originals()).step_by(5).filter(|&i| {
                 let p = sheet.rest(i);
                 p.z < elbow - 0.03

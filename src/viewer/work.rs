@@ -113,6 +113,7 @@ impl Work {
             eye,
             look,
             armed: self.week.armed(),
+            free: false,
         }));
         gate.set(floor, shut);
         errand.reset();

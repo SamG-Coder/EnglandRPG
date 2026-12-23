@@ -176,6 +176,7 @@ fn standing(time: f32, root: Vec3) -> Frame {
         root,
         facing: Some(Quat::IDENTITY),
         joints: [Rigid::ID; JOINTS],
+        press: None,
     }
 }
 
@@ -342,7 +343,7 @@ fn cloth_pushed_up_over_itself_comes_down_again() {
         ticks: 1.,
     };
     let frame = standing(0., Vec3::ZERO);
-    cloth.integrate(&frame, 1, true, still, None, None);
+    cloth.integrate(&frame, SETTLE, true, still, None, None);
     // Three rows in the middle change places with those above them.
     for (node, &i) in cloth.grid.slot.iter().enumerate() {
         let row = node % (ROWS * COLUMNS) / COLUMNS;
@@ -535,6 +536,69 @@ fn a_second_layer_moves_on_the_nodes_of_the_first() {
     let begin = [&first, &second, &first, &second].map(|p| order.first(p));
     assert_eq!(begin, [0, 0, count, count]);
     assert!(matches!(sim.garments[0], Garment::Hung(_)));
+}
+
+#[test]
+fn clothes_go_on_and_come_off_in_any_order() {
+    let [mut close, mut over] = [skirt().pattern(), skirt().pattern()];
+    close.hang = None;
+    // This one moves with the skirt below it, on or off.
+    (over.hang, over.rides) = (None, true);
+    let set = [close, sleeve().pattern(), skirt().pattern(), over];
+    // Enough of them that several workers share them out.
+    let pieces: Vec<&Pattern> = set.iter().cycle().take(12).collect();
+    let garments = [0, 1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 8];
+    let size = set[0].nodes.len();
+    let clothed = |last: Option<&Frame>| {
+        let walk = Arc::new(crate::people::tests::level(0.));
+        let mut sim = Simulation::new(walk, Quat::IDENTITY);
+        for p in &pieces {
+            sim.add(p, Region::Lower, &mut vec![]);
+        }
+        assert_eq!(sim.len(), 9 * size);
+        if let Some(last) = last {
+            sim.wear((0..12).map(|_| false));
+            sim.pose(last, Sample::default());
+            sim.wear((0..12).map(|_| true));
+        }
+        sim
+    };
+    let mut dice = 1u32;
+    let mut sim = clothed(None);
+    // Each garment has to move as on a man who puts everything on together
+    // with it, whatever the others do.
+    let mut since: Vec<Option<Simulation>> = (0..9).map(|_| Some(clothed(None))).collect();
+    let mut last = standing(0., Vec3::ZERO);
+    for i in 0..90 {
+        if i % 6 == 5 {
+            dice = dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let on = |k: usize| dice >> (k + 9) & 1 == 1;
+            sim.wear((0..12).map(on));
+            for (g, since) in since.iter_mut().enumerate() {
+                if !(0..12).any(|k| garments[k] == g && on(k)) {
+                    *since = None;
+                } else if since.is_none() {
+                    *since = Some(clothed(Some(&last)));
+                }
+            }
+        }
+        // Now and then two pictures show the same moment.
+        let t = (i - i32::from(i % 5 == 4)) as f32 / 30.;
+        let root = Vec3::new(0.2 * (5. * t).sin(), -1.4 * t, 0.);
+        let frame = standing(t, root);
+        let was = sim.state().to_vec();
+        let now = sim.pose(&frame, Sample::default());
+        for (g, since) in since.iter_mut().enumerate() {
+            let nodes = g * size..(g + 1) * size;
+            let same = match since {
+                Some(other) => &other.pose(&frame, Sample::default())[nodes.clone()],
+                None => &was[nodes.clone()],
+            };
+            let bits = bytemuck::cast_slice::<Correction, u32>;
+            assert!(bits(&now[nodes]) == bits(same), "garment {g} at {i}");
+        }
+        last = frame;
+    }
 }
 
 fn bytes(p: &Pattern) -> Vec<u8> {

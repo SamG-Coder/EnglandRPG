@@ -51,10 +51,16 @@ pub(super) struct Pause {
     pending: Option<Change>,
     trial: Option<Trial>,
     feedback: Feedback,
-    cursor: Option<[f64; 2]>,
+    pub(super) cursor: Option<[f64; 2]>,
     held: Option<Action>,
     /// Set by the arrow keys during a fight, cleared by the pointer.
-    focus: Option<Action>,
+    pub(super) focus: Option<Action>,
+    /// In the pack the mouse and two keys turn him. Where the mouse had hold
+    /// of him last, and which of the keys are down.
+    pub(super) grip: Option<f64>,
+    turning: [bool; 2],
+    /// Parts of a row that the wheel has gone.
+    wheel: f32,
     recapture: bool,
     can_save: bool,
 }
@@ -155,12 +161,18 @@ impl Pause {
             cursor: None,
             held: None,
             focus: None,
+            grip: None,
+            turning: [false; 2],
+            wheel: 0.,
             recapture: false,
             can_save,
         }
     }
     pub(super) fn open(&self) -> bool {
         self.page.is_some()
+    }
+    pub(super) fn page(&self) -> Option<Page> {
+        self.page
     }
     pub(super) fn invalidate(&mut self) {
         self.held = None;
@@ -188,7 +200,7 @@ impl Pause {
         self.active.fullscreen = fullscreen;
         self.edit.fullscreen = fullscreen;
     }
-    fn set_page(&mut self, page: Page) {
+    pub(super) fn set_page(&mut self, page: Page) {
         self.invalidate();
         self.page = Some(page);
         self.feedback = Feedback::None;
@@ -223,6 +235,20 @@ impl Pause {
     pub(super) fn clear_pointer(&mut self) {
         self.held = None;
         self.cursor = None;
+        self.grip = None;
+        self.turning = [false; 2];
+    }
+    /// A and D turn him for as long as they are down.
+    pub(super) fn turn_key(&mut self, key: K, down: bool) {
+        match key {
+            K::KeyA => self.turning[0] = down,
+            K::KeyD => self.turning[1] = down,
+            _ => {}
+        }
+    }
+    pub(super) fn turning(&self) -> f32 {
+        let [left, right] = self.turning.map(|down| f32::from(u8::from(down)));
+        left - right
     }
 }
 
@@ -245,6 +271,7 @@ impl Live {
                 ..self.chain.available()
             },
             village: self.renderer.outdoor,
+            living: self.living.is_some(),
             audio: self.audio.is_some(),
             studio: experiment.is_some(),
             running: self.playback.running,
@@ -264,6 +291,7 @@ impl Live {
                 dropped: bout.duel.dropped(),
                 fallen: bout.duel.fallen(),
             }),
+            stock: self.stock(page),
         };
         let desktop = self
             .window
@@ -291,6 +319,11 @@ impl Live {
     }
 
     pub(super) fn show_menu(&mut self) {
+        self.show_page(Page::Pause);
+        self.keep_village();
+    }
+
+    pub(super) fn show_page(&mut self, page: Page) {
         if let Some(audio) = &mut self.audio {
             audio.suspend();
         }
@@ -301,8 +334,11 @@ impl Live {
         self.help = false;
         self.pause.edit = self.pause.active;
         self.pause.focus = None;
-        self.pause.set_page(Page::Pause);
-        // Nobody sees the disk now.
+        self.pause.set_page(page);
+    }
+
+    /// Nobody sees the disk while a menu is open.
+    fn keep_village(&self) {
         if let Some(living) = &self.living
             && let Err(reason) = living.save()
         {
@@ -337,6 +373,10 @@ impl Live {
         match self.pause.page {
             None => self.show_menu(),
             Some(Page::Pause) => self.resume(self.pause.recapture),
+            Some(Page::Pack(_)) => {
+                self.keep_village();
+                self.resume(self.pause.recapture);
+            }
             Some(Page::Confirm) => self.pause.pending = Some(Change::Revert),
             Some(Page::Weather) => self.pause.set_page(Page::Scene),
             Some(Page::Graphics(_)) => self.pause.set_page(Page::Upscaler),
@@ -366,11 +406,16 @@ impl Live {
             {
                 self.edit_fight(edit);
             }
+            if let Some([x, _]) = at {
+                self.drag_him(x);
+            }
             let over = self
                 .pause_panel()
                 .is_some_and(|panel| panel.hover.is_some());
             self.window.set_cursor(if over {
                 CursorIcon::Pointer
+            } else if self.over_him() {
+                CursorIcon::EwResize
             } else {
                 CursorIcon::Default
             });
@@ -378,6 +423,9 @@ impl Live {
     }
 
     pub(super) fn menu_click(&mut self, pressed: bool, o: &Options) -> bool {
+        self.pause.grip = (self.pause.cursor)
+            .filter(|_| pressed && self.over_him())
+            .map(|[x, _]| x);
         if !self.pause.ready() || !self.input.focused || self.dirty {
             self.pause.held = None;
             return false;
@@ -398,6 +446,16 @@ impl Live {
         false
     }
 
+    /// The wheel moves a list that is longer than its page.
+    pub(super) fn menu_wheel(&mut self, steps: f32) {
+        self.pause.wheel -= steps;
+        let rows = self.pause.wheel.trunc();
+        self.pause.wheel -= rows;
+        if rows != 0. {
+            self.scroll_pack(rows as i8);
+        }
+    }
+
     /// Arrows choose a control and move a slider, Enter or Space activates.
     /// Only a loaded fight has this. Returns true to quit.
     pub(super) fn menu_key(&mut self, key: K, repeat: bool, o: &Options) -> bool {
@@ -408,6 +466,16 @@ impl Live {
             return false;
         };
         let from = self.pause.focus.or(panel.hover);
+        // The pack is part of the game, and so are its keys.
+        let key = match (panel.page, key) {
+            (Page::Pack(_), K::KeyW) => K::ArrowUp,
+            (Page::Pack(_), K::KeyS) => K::ArrowDown,
+            (Page::Pack(_), K::KeyX) => K::Enter,
+            (_, key) => key,
+        };
+        if self.pack_key(key, repeat, panel, from, o) {
+            return false;
+        }
         let slider = match from.and_then(|a| panel.focus(a)) {
             Some(Action::Fight(FightEdit::Set(man, part, _))) => Some((man, part)),
             _ => None,
@@ -463,7 +531,7 @@ impl Live {
         }
     }
 
-    fn activate(&mut self, action: Action, o: &Options) -> bool {
+    pub(super) fn activate(&mut self, action: Action, o: &Options) -> bool {
         use Action::*;
         let p = &mut self.pause;
         p.feedback = Feedback::None;
@@ -488,6 +556,8 @@ impl Live {
                 }
             }
             Fight(edit) => self.edit_fight(edit),
+            Use(row) => self.use_thing(row),
+            Scroll(rows) => self.scroll_pack(rows),
             RestartFight => match self.begin_again() {
                 Ok(()) => self.resume(true),
                 Err(reason) => {

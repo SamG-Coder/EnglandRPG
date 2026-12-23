@@ -1,9 +1,6 @@
 //! A severed part as one rigid body. It leaves with the speed the limb had,
 //! falls, rolls out against the ground and comes to rest.
-use crate::{
-    accel::AROUND,
-    combat::sword::{AXIAL, CENTRE, MASS, TRANSVERSE},
-};
+use crate::{accel::AROUND, combat::sword::Make};
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 const G: f32 = 9.80665;
@@ -122,27 +119,15 @@ impl Weight {
 }
 
 /// The sword, from the numbers its own physics uses.
-pub(super) fn sword(at: Mat4) -> (Weight, impl Iterator<Item = Vec3>) {
+pub(super) fn sword(make: &Make, at: Mat4) -> (Weight, impl Iterator<Item = Vec3>) {
     let z = at.transform_vector3(Vec3::Z);
     let long = Mat3::from_cols(z * z.x, z * z.y, z * z.z);
     let weight = Weight {
-        mass: MASS,
-        centre: at.transform_point3(Vec3::Z * CENTRE),
-        moment: Mat3::IDENTITY * TRANSVERSE + long * (AXIAL - TRANSVERSE),
+        mass: make.mass,
+        centre: at.transform_point3(Vec3::Z * make.centre),
+        moment: Mat3::IDENTITY * make.transverse + long * (make.axial - make.transverse),
     };
-    // Pommel, both quillons, forte and point.
-    let ends = [
-        Vec3::new(-0.011, 0.009, -0.080),
-        Vec3::new(0.011, -0.009, -0.080),
-        Vec3::new(-0.092, 0., 0.061),
-        Vec3::new(0.092, 0., 0.061),
-        Vec3::new(0., 0., 0.40),
-        Vec3::new(0., 0., 0.746),
-    ];
-    (
-        weight,
-        ends.into_iter().map(move |p| at.transform_point3(p)),
-    )
+    (weight, make.ends().map(move |p| at.transform_point3(p)))
 }
 
 /// A shin or a foot that a falling part may meet: a line with a thickness.

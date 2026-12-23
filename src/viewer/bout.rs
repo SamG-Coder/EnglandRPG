@@ -5,7 +5,7 @@
 use super::{
     Footing, chase,
     input::{Act, Input, turn},
-    player::Player,
+    player::{Player, Way},
 };
 use crate::{
     bread::{Errand, Load},
@@ -47,6 +47,8 @@ pub(super) struct World<'a> {
     pub errand: Option<&'a mut Errand>,
     /// He sits or lies and cannot walk now.
     pub kept: bool,
+    /// Where he goes by himself, while nobody is after him.
+    pub way: Option<Way>,
 }
 
 pub(super) struct Shown {
@@ -139,6 +141,12 @@ impl Bout {
         self.stages = None;
         self.shown = None;
         Ok(())
+    }
+
+    /// The other man is somewhere else at once, while nobody sees it.
+    pub fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
+        self.stages = None;
+        self.duel.set_down(eye, look, floor)
     }
 
     /// Place acts on this clock, `age` before the end of the coming draw.
@@ -348,6 +356,7 @@ impl Bout {
             gate,
             errand,
             kept,
+            way,
         } = world;
         let mut keys = self.input.camera_keys(dt);
         if *kept {
@@ -374,13 +383,17 @@ impl Bout {
                 turn(control, keys.yaw * dt, keys.tilt * dt);
                 chase::limit_pitch(control);
             }
-            let (eye, support) = player.walk(&keys, floor, *control, dt);
+            let way = way.filter(|_| !self.duel.on_guard() && !self.duel.down());
+            let (eye, support) = match way {
+                Some(way) => (player.go(way, floor, control.eye, dt), false),
+                None => player.walk(&keys, floor, *control, dt),
+            };
             landed = support;
             if self.duel.on_guard() {
                 player.face(control.forward);
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
-            } else {
+            } else if way.is_none() {
                 player.relax();
             }
             control.eye = self.duel.constrain(floor, from, eye, dt);
@@ -398,6 +411,7 @@ impl Bout {
         self.duel.look(control.forward);
         self.duel
             .carry(errand.as_ref().and_then(|job| job.hold(eye)));
+        self.duel.lay_aside(*kept);
         self.duel.step(floor, motion.frame, eye, dt);
         let stage = Stage {
             moment: self.duel.moment(),

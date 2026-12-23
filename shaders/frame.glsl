@@ -6,6 +6,15 @@ layout(local_size_x=8, local_size_y=8) in;
 struct RoomBounds {
     vec4 eye, halfSize; // local origin and half extents, w pair holds horizontal axis
 };
+// A flame that somebody carries, see torch.glsl. Its place and power are
+// among the fires, behind the hearths.
+struct Torch {
+    vec4 turn;    // of the box round the flame, as a quaternion
+    vec4 size;    // of the box against that of a hearth, w is a clock of its own
+    vec4 before;  // middle of its light in the last picture, w its power then
+    vec4 line[8]; // middle of the flame from root to tip, w the age of the gas
+    vec4 was[8];  // where the same gas was in the last picture
+};
 layout(std140,set=0,binding=0) uniform Frame {
     vec4 eye, forward, right, up;
     vec4 lightCenter, lightU, lightV, emission;
@@ -42,6 +51,8 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 blood;   // device address, one bit for each stained surface, time as a float
     vec4 crowns[2]; // which way is up for the head of each man
     vec4 sight[2]; // what he aims at, see sightAt in legend.glsl
+    uvec4 carried; // number of hearths, places for fires
+    Torch torches[4]; // fire::CARRIED
     // The hours of the living village. All zero elsewhere.
     vec4 sunSky;    // where the sun stands, what the air makes of its light
     vec4 moonSky;   // the same for the moon

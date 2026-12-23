@@ -12,8 +12,7 @@ pub(super) struct Clash {
 
 impl Blade {
     fn support(self, along: f32, n: Vec3) -> f32 {
-        let width = 0.020 * (1. - along.powi(3)) * (1. - along * 0.36);
-        let thickness = 0.0036 - 0.002 * along;
+        let [width, thickness] = self.make.girth(along);
         thickness + (width - thickness).max(0.) * n.dot(self.edge).abs()
     }
 
@@ -84,11 +83,13 @@ mod tests {
             base: Vec3::Z * z,
             tip: Vec3::X * 0.7 + Vec3::Z * z,
             edge: Vec3::Y,
+            make: Default::default(),
         };
         let b = Blade {
             base: Vec3::new(0.267, -0.31, 0.),
             tip: Vec3::new(0.267, 0.39, 0.),
             edge: Vec3::X,
+            make: Default::default(),
         };
         let c = touch(a(-0.004), b).unwrap();
         assert!(c.point.distance(Vec3::X * 0.267) < 0.004);

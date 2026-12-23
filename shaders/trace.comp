@@ -418,7 +418,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         if((level>0u || !liveCamera) && frame.climate.y>0.) {
             uint kind=thermalKind(objects[h.objectID].flags);
             if(kind!=0u) {
-                vec3 hot=weight*emberHeat(pos,kind);
+                vec3 hot=weight*emberHeat(pos,kind,level==0u?h.objectID:-1);
                 L+=hot;
                 highlight.rgb+=share*hot;
             }

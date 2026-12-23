@@ -2,7 +2,8 @@
 //! blocked steps and changes in ground height. Keep positions near zero:
 //! subtracting two village coordinates at every node costs visible precision.
 use super::{
-    Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec2, Vec3, hung::Ground,
+    Air, Frame, Garment, Quat, RATE, Rigid, Sample, Simulation, Vec2, Vec3,
+    hung::{BEGIN, Ground, SETTLE},
     solve_panels,
 };
 use crate::people::{JOINTS, skeleton::carrier};
@@ -98,8 +99,11 @@ impl Simulation {
         });
         self.substeps.clear();
         let mut transport = None;
+        let mut still = false;
         if let Some(last) = previous {
-            if frame.time == last.time && frame.root == last.root && frame.facing == last.facing {
+            still =
+                frame.time == last.time && frame.root == last.root && frame.facing == last.facing;
+            if still && !self.worn.contains(&super::Worn::Fresh) {
                 return &self.next;
             }
             // Transport the old state once. Translation and angular inertia
@@ -124,6 +128,7 @@ impl Simulation {
                     joints: way.at(t),
                     time: last.time + t * (frame.time - last.time),
                     facing: None,
+                    press: None,
                 });
             }
         }
@@ -136,38 +141,54 @@ impl Simulation {
         // A panel needs all integration ticks in order, but only its last
         // surface is drawn. Send each garment to a worker just once per frame.
         let ground = self.footing(frame, facing);
-        solve_panels(
-            &mut self.garments,
-            &mut self.next,
-            &|garment, out| match garment {
+        let solve = |garment: &mut Garment, fresh: bool, out: &mut [super::Correction]| {
+            // What has just gone on has no past.
+            let past = transport.filter(|_| !fresh);
+            let (reset, air) = match past {
+                Some(_) if still => return,
+                Some(_) => (false, air),
+                None => (true, Air { ticks: 1., ..air }),
+            };
+            let substeps = if reset { &[] } else { &self.substeps[..] };
+            match garment {
                 Garment::Close(garment) => {
-                    if let Some(basis) = transport {
+                    if let Some(basis) = past {
                         garment.change_basis(basis);
                     }
                     if !garment.still {
-                        for step in &self.substeps {
+                        for step in substeps {
                             garment.integrate(step, false, air, None);
                         }
                     }
-                    garment.integrate(&local, transport.is_none(), air, Some(out));
+                    garment.integrate(&local, reset, air, Some(out));
                 }
                 Garment::Hung(garment) => {
-                    if let Some(basis) = transport {
+                    if let Some(basis) = past {
                         garment.change_basis(basis);
                     }
-                    let mut left = self.substeps.len() + 1;
-                    for steps in self.substeps.chunks_exact(STRIDE) {
+                    let mut left = substeps.len() + 1;
+                    for steps in substeps.chunks_exact(STRIDE) {
                         if left > STRIDE {
                             let next = &steps[STRIDE - 1];
                             garment.integrate(next, STRIDE as u32, false, air, ground, None);
                             left -= STRIDE;
                         }
                     }
-                    let reset = transport.is_none();
-                    garment.integrate(&local, left as u32, reset, air, ground, Some(out));
+                    let steps = match (past, transport) {
+                        (Some(_), _) => left as u32,
+                        (None, None) => SETTLE,
+                        // He has just put it on. It settles in the pictures
+                        // that follow, unless the clock stands still.
+                        (None, Some(_)) => {
+                            garment.renew();
+                            if still { SETTLE } else { BEGIN }
+                        }
+                    };
+                    garment.integrate(&local, steps, reset, air, ground, Some(out));
                 }
-            },
-        );
+            }
+        };
+        solve_panels(&mut self.garments, &mut self.worn, &mut self.next, &solve);
         self.previous = Some(frame.clone());
         &self.next
     }

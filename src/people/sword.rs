@@ -1,7 +1,9 @@
 //! Single-handed weapon constraint. The gesture supplies an intention in
 //! chest space. The solver returns the hilt actually reached by the palm.
 use super::{
-    Frame, Rigid, Walk, digits,
+    Frame, Rigid, Walk,
+    carry::mirrored,
+    digits,
     poise::{Loose, Poise},
     skeleton::*,
     stride::side,
@@ -135,8 +137,10 @@ impl Lay {
 
 // Warm-start a small joint-space solve. Solving on the joint manifold
 // avoids switching the bend plane as hand, elbow and point line up.
-#[derive(Default)]
 pub(crate) struct WeaponArm {
+    /// Where the blade in that hand begins and ends, in metres along the
+    /// handle axis from the middle of the hand.
+    pub steel: [f32; 2],
     angle: Option<[f32; 7]>,
     /// The hand and blade that these angles were found for.
     asked: Option<[Vec3; 2]>,
@@ -163,7 +167,24 @@ const SWAY: [[f32; 2]; 6] = [
 /// that carries a sword.
 const LOOSE: [f32; 2] = [0.3, 0.3];
 
+impl Default for WeaponArm {
+    fn default() -> Self {
+        Self::with([0.051, 0.746])
+    }
+}
+
 impl WeaponArm {
+    pub fn with(steel: [f32; 2]) -> Self {
+        Self {
+            steel,
+            angle: None,
+            asked: None,
+            trunk: None,
+            look: 0,
+            poise: Poise::default(),
+        }
+    }
+
     /// Take the trunk of this pose along as fast as it can go.
     fn sway(&mut self, pose: Guard, dt: f32) -> Guard {
         let goal = [
@@ -204,6 +225,8 @@ pub(super) struct Chain {
     pub wrist: Vec3,
     pub centre: Vec3,
     pub parent: Rigid,
+    /// Steel from the guard to the point of what the hand holds.
+    pub steel: [f32; 2],
 }
 
 /// One of his own limbs, which his blade has to go round.
@@ -212,9 +235,6 @@ pub(crate) struct Rod {
     pub ends: [Vec3; 2],
     pub radius: f32,
 }
-
-/// Steel from the guard to the point, in metres along the handle axis.
-pub(crate) const STEEL: [f32; 2] = [0.051, 0.746];
 
 /// The nearest points of two lines, on the first and on the second.
 pub(crate) fn nearest(a: [Vec3; 2], b: [Vec3; 2]) -> [Vec3; 2] {
@@ -236,9 +256,9 @@ pub(super) struct Reach {
     pub upper: Rigid,
     pub fore: Rigid,
     pub hand: Rigid,
-    hilt: Mat4,
+    pub hilt: Mat4,
     axes: [Vec3; 7],
-    lay: Lay,
+    pub lay: Lay,
 }
 
 impl Chain {
@@ -370,7 +390,7 @@ impl Chain {
             }
             // Rows for the gaps between the blade and his own body. Each
             // one counts only where the step would close it.
-            let blade = STEEL.map(|s| grip + point * s);
+            let blade = self.steel.map(|s| grip + point * s);
             let mut gaps = [(1f32, [0f32; 7]); 9];
             for (row, rod) in gaps.iter_mut().zip(own) {
                 let [p, q] = nearest(blade, rod.ends);
@@ -483,6 +503,11 @@ impl Links {
 }
 
 impl ArmCommand {
+    /// Where the blade begins and ends along the handle axis.
+    pub fn steel(&self) -> [f32; 2] {
+        self.chain.steel
+    }
+
     pub fn links(&self, base: Base, angle: [f32; 7]) -> Links {
         self.hold(base, angle, Lay::at(angle[5]))
     }
@@ -509,6 +534,53 @@ impl ArmCommand {
 }
 
 impl Walk {
+    /// The right arm on this collar bone.
+    pub(super) fn chain(&self, parent: Rigid, steel: [f32; 2]) -> Chain {
+        let h = self.stature;
+        Chain {
+            shoulder: self.shoulder(0),
+            elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
+            wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
+            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
+            parent,
+            steel,
+        }
+    }
+
+    /// His left arm by the joints of the right one in a mirror, `share` of
+    /// the way from where it is. The fingers stay as they are.
+    pub(crate) fn lay_left(&self, frame: &mut Frame, angle: [f32; 7], share: f32) {
+        let before = frame.joints;
+        let j = &mut frame.joints;
+        let k = limb(1);
+        let chain = self.chain(mirrored(j[k + CLAVICLE]), [0.; 2]);
+        let reach = chain.pose(angle);
+        let undo = self.arm_bind(0);
+        for (i, bone) in (k + ARM..).zip([reach.upper, reach.fore, reach.hand]) {
+            j[i] = mirrored(bone.then(undo));
+        }
+        let moved = j[k + HAND].then(before[k + HAND].undo());
+        for finger in &mut j[finger(1, 0)..finger(1, 0) + 15] {
+            *finger = moved.then(*finger);
+        }
+        frame.leave(&before, share);
+    }
+
+    /// His left arm hangs out from the shoulder by so many radians more.
+    pub(crate) fn part_left(&self, frame: &mut Frame, angle: f32) {
+        let j = &mut frame.joints;
+        let k = limb(1);
+        let pivot = j[k + CLAVICLE].point(self.shoulder(1));
+        let turn = Quat::from_axis_angle(j[CHEST].rotation * Vec3::Y, -angle);
+        let out = Rigid {
+            rotation: turn,
+            offset: pivot - turn * pivot,
+        };
+        for i in (k + ARM..=k + HAND).chain(finger(1, 0)..finger(1, 0) + 15) {
+            j[i] = out.then(j[i]);
+        }
+    }
+
     /// The guard that would put the hand where this sword is.
     pub(crate) fn guard(&self, frame: &Frame, sword: Rigid, like: Guard) -> Guard {
         let turn = frame.facing.unwrap_or(Quat::IDENTITY).conjugate();
@@ -575,7 +647,7 @@ impl Walk {
 
     /// His legs, trunk, head and free arm as rounded rods, with room for
     /// clothes and for the width of the blade.
-    fn obstacles(&self, j: &[Rigid; JOINTS]) -> [Rod; 9] {
+    pub(crate) fn obstacles(&self, j: &[Rigid; JOINTS]) -> [Rod; 9] {
         let h = self.stature;
         let up = |z: f32, slope: f32| Vec3::Z * (z + slope * h);
         let rod = |joint: usize, a: Vec3, b: Vec3, radius: f32| Rod {
@@ -672,13 +744,7 @@ impl Walk {
             yaw(0.11 * brace)
                 * roll(0.22 * (trunk.grip.z - 1.21).clamp(-0.35, 0.52) + mood.shoulder()),
         );
-        let chain = Chain {
-            shoulder: self.shoulder(0),
-            elbow: Vec3::new(-0.220, 0.016, 1.111 + 0.674 * h),
-            wrist: Vec3::new(-0.246, -0.041, 0.854 + 0.478 * h),
-            centre: Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h),
-            parent: j[k + CLAVICLE],
-        };
+        let chain = self.chain(j[k + CLAVICLE], state.steel);
         let middle = Vec3::Z * (0.876 + 0.696 * h);
         let grip = target.grip + j[PELVIS].point(middle) - middle + Vec3::Z * (0.75 * h);
         let own = self.obstacles(j);

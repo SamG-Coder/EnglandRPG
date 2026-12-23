@@ -1,0 +1,279 @@
+//! The sword at his side, out of the girdle into his hand and back.
+use super::*;
+use crate::people::{joint::PELVIS, sword::nearest};
+
+/// He stands or walks straight on under a truce that does not bind him.
+/// `act` comes after every step, and `see` before it.
+fn goes(
+    (duel, floor): &mut (Duel, Footing),
+    speed: f32,
+    seconds: f32,
+    mut act: impl FnMut(&mut Duel, f32),
+    mut see: impl FnMut(&Fighter, f32),
+) {
+    duel.agree(Some(Truce {
+        eye: Vec3::new(-6., -6., EYE),
+        look: Vec2::Y,
+        armed: [false; 2],
+        free: true,
+    }));
+    let mut eye = Vec3::new(4., 3., EYE);
+    duel.reset(eye, Vec3::NEG_Y, floor).unwrap();
+    let mut gait = Locomotion::new(eye - Vec3::Z * EYE, -std::f32::consts::FRAC_PI_2);
+    for i in 0..(seconds / STEP) as usize {
+        let (dt, t) = (if i == 0 { 0. } else { STEP }, i as f32 * STEP);
+        eye = duel.constrain(floor, eye, eye + Vec3::NEG_X * speed * dt, dt);
+        gait.regard(None);
+        let feet = eye - Vec3::Z * EYE;
+        let frame = gait.step(&duel.fighters[0].walk, feet, dt, |_| 0.).frame;
+        duel.step(floor, frame, eye, dt);
+        see(&duel.fighters[0], t);
+        act(duel, t);
+    }
+}
+
+/// Where the sword is, as his hips see it.
+fn at_his_side(man: &Fighter) -> Rigid {
+    let hips = man.last.as_ref().unwrap().joint(PELVIS);
+    hips.undo().then(man.shown())
+}
+
+/// How fast the handle moves beside him and how fast the sword turns, at
+/// most.
+#[derive(Default)]
+struct Pace {
+    last: Option<Rigid>,
+    most: [f32; 2],
+}
+
+impl Pace {
+    fn follow(&mut self, man: &Fighter) {
+        let mut now = man.shown();
+        now.offset -= man.last.as_ref().unwrap().root;
+        if let Some(old) = self.last.replace(now) {
+            let way = old.offset.distance(now.offset);
+            let turn = old.rotation.angle_between(now.rotation);
+            let [a, b] = self.most;
+            self.most = [a.max(way / STEP), b.max(turn / STEP)];
+        }
+    }
+}
+
+/// Every sword comes out and goes back without a leap and on an easy wrist,
+/// and he carries it as he always did. Standing and walking.
+#[test]
+fn combat_he_draws_a_sword_and_puts_it_away() {
+    let mut stage = mannequins();
+    for make in Make::all() {
+        for speed in [0., 1.4] {
+            let (mut hung, mut pace) = (None, Pace::default());
+            let (mut bent, mut held) = (0f32, [f32::MAX, 0.]);
+            let act = |duel: &mut Duel, t| duel.gird(Some(make), (1.0..5.).contains(&t));
+            goes(&mut stage, speed, 9., act, |man, t| {
+                if t < 0.1 {
+                    return;
+                }
+                assert!(std::ptr::eq(man.sword.make, make));
+                pace.follow(man);
+                let side = at_his_side(man);
+                if t < 1. {
+                    assert!(man.bare && !man.sword.held());
+                    hung = Some(side);
+                }
+                if man.sword.held() || man.gird.as_ref().unwrap().grasps() {
+                    bent = bent.max(strokes::bend(man));
+                }
+                if man.sword.held() {
+                    held = [held[0].min(t), t];
+                }
+                if (4.0..5.).contains(&t) {
+                    let low = man.sword.blade().tip.z;
+                    assert!(!man.bare && man.sword.held());
+                    assert!((0.10..0.75).contains(&low), "the point is at {low:.2} m");
+                    assert!(strokes::bend(man) < 24. && strokes::inside(man) < 0.015);
+                }
+                if t > 8.5 {
+                    let back = hung.unwrap();
+                    assert!(man.bare && side.offset.distance(back.offset) < 1e-3);
+                    assert!(side.rotation.angle_between(back.rotation) < 1e-2);
+                }
+            });
+            let ([from, to], [way, turn]) = (held, pace.most);
+            println!(
+                "{} at {speed} m/s: his from {from:.2} to {to:.2} s, wrist {bent:.0} degrees, \
+                 handle {way:.1} m/s, {turn:.1} rad/s",
+                make.id
+            );
+            assert!(bent < 30., "a bent wrist");
+            assert!(way < 4.5 && turn < 12., "it leaps");
+        }
+    }
+}
+
+/// Standing, walking and running the sword at his side stays clear of his
+/// arm, of his legs and of the ground.
+#[test]
+fn combat_a_sword_at_his_side_keeps_clear_of_him() {
+    let mut stage = mannequins();
+    for make in Make::all() {
+        for speed in [0., 1.4, 3.9] {
+            let (mut own, mut near, mut low) = (0f32, f32::MAX, f32::MAX);
+            let act = |duel: &mut Duel, _| duel.gird(Some(make), false);
+            goes(&mut stage, speed, 3., act, |man, t| {
+                if t < 0.1 {
+                    return;
+                }
+                let blade = Blade::at(man.shown().matrix(), make);
+                let frame = man.last.as_ref().unwrap();
+                let placed = std::array::from_fn(|i| frame.joint(i));
+                own = own.max(strokes::inside(man));
+                low = low.min(blade.tip.z);
+                for rod in &man.walk.obstacles(&placed)[7..] {
+                    let [p, q] = nearest([blade.base, blade.tip], rod.ends);
+                    near = near.min(p.distance(q) - rod.radius);
+                }
+            });
+            println!(
+                "{} at {speed} m/s: {own:.2} m in his body, {near:.3} m from his sleeve, \
+                 {low:.2} m above the ground",
+                make.id
+            );
+            assert!(own < 0.015 && near > -0.015 && low > 0.25);
+        }
+    }
+}
+
+/// He turns round in the middle of it and takes another sword while the
+/// first is in his hand. The first goes back before the second is there.
+#[test]
+fn combat_another_sword_waits_until_the_first_is_away() {
+    let mut seen = vec![];
+    let act = |duel: &mut Duel, t: f32| {
+        let (which, drawn) = match t {
+            ..0.5 => (0, false),
+            ..1.2 => (0, true),
+            ..1.5 => (0, false),
+            ..4. => (0, true),
+            _ => (1, true),
+        };
+        duel.gird(Make::all().get(which), drawn);
+    };
+    goes(&mut mannequins(), 0., 9., act, |man, _| {
+        let now = (man.sword.make.index(), man.bare, man.sword.held());
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+    });
+    let whole = [
+        (0, true, false),
+        (0, false, false),
+        (0, false, true),
+        (0, false, false),
+        (0, true, false),
+        (1, true, false),
+        (1, false, false),
+        (1, false, true),
+    ];
+    assert_eq!(seen, whole);
+}
+
+/// Z in the middle of a stroke. He ends it and leaves his guard, and only
+/// then the sword goes to his side.
+#[test]
+fn combat_he_ends_his_stroke_before_he_puts_the_sword_away() {
+    let mut pace = Pace::default();
+    let mut there = 0.;
+    let act = |duel: &mut Duel, t: f32| {
+        let i = (t / STEP).round() as usize;
+        match i {
+            120 => duel.press(true),
+            121..150 => _ = duel.drag(Vec2::new(-16., 5.)),
+            150 => duel.press(false),
+            _ => {}
+        }
+        duel.gird(Some(Default::default()), i < 155);
+        assert_eq!(duel.on_guard(), duel.fighters[0].stroke.in_use());
+    };
+    goes(&mut mannequins(), 0., 6., act, |man, t| {
+        assert!(t < 0.1 || !man.stroke.in_use() || man.sword.held());
+        if t > 1. && !man.stroke.in_use() && man.stroke.sunk() {
+            pace.follow(man);
+        }
+        if there == 0. && t > 1. && man.bare {
+            there = t;
+        }
+    });
+    let [way, turn] = pace.most;
+    println!("at his side after {there:.2} s, handle {way:.1} m/s, {turn:.1} rad/s");
+    assert!((2.5..5.).contains(&there) && way < 4.5 && turn < 12.);
+}
+
+/// It is out of the way while he sits or lies, and back when he stands. Nor
+/// can he draw it in between.
+#[test]
+fn combat_he_does_not_sit_down_on_his_sword() {
+    let mut stage = mannequins();
+    let sits = |t: f32| (1.004..3.004).contains(&t);
+    let act = |duel: &mut Duel, t| {
+        duel.lay_aside(sits(t));
+        duel.gird(Some(Default::default()), (2.0..2.9).contains(&t));
+    };
+    goes(&mut stage, 0., 4., act, |man, t| {
+        if t > 0.1 {
+            let gone = at_his_side(man).offset.length() > 10.;
+            assert!(man.bare && gone == sits(t - STEP), "at {t}");
+        }
+    });
+}
+
+/// Nobody has a sword until he is given one, and one that he starts with in
+/// his hand is there at once. Where a truce binds him he cannot use it.
+#[test]
+fn combat_a_drawn_sword_can_be_used_where_nothing_forbids_it() {
+    let (mut duel, floor) = mannequins();
+    for free in [true, false] {
+        duel.agree(Some(Truce {
+            eye: Vec3::new(-6., -6., EYE),
+            look: Vec2::Y,
+            armed: [false; 2],
+            free,
+        }));
+        let eye = Vec3::Z * EYE;
+        duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
+        let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+        let mut go = |duel: &mut Duel, steps: usize| {
+            for _ in 0..steps {
+                let walk = &duel.fighters[0].walk;
+                let frame = gait.step(walk, Vec3::ZERO, STEP, |_| 0.).frame;
+                duel.step(&floor, frame, eye, STEP);
+            }
+        };
+        go(&mut duel, 5);
+        duel.gird(None, true);
+        go(&mut duel, 5);
+        assert!(duel.bare() && !duel.armed());
+        duel.gird(Make::of("forfeit"), true);
+        go(&mut duel, 60);
+        assert!(!duel.bare() && duel.armed() == free);
+        duel.press(true);
+        go(&mut duel, 2);
+        assert!(duel.on_guard() == free && duel.foe().is_none());
+        for _ in 0..30 {
+            duel.drag(Vec2::new(-12., 4.));
+            go(&mut duel, 1);
+        }
+        duel.press(false);
+        go(&mut duel, 200);
+        assert_eq!(duel.tally()[0].0, u32::from(free));
+        assert!(!duel.dropped()[0]);
+        // It falls, and he takes it up again.
+        duel.fighters[0].sword.drop();
+        go(&mut duel, 200);
+        assert!(duel.lost().is_some_and(|at| at.z < 0.2) && !duel.bare());
+        assert!(duel.dropped()[0]);
+        duel.regain();
+        go(&mut duel, 2);
+        assert!(duel.lost().is_none() && duel.bare() && !duel.dropped()[0]);
+        assert!(duel.fighters[0].shown().offset.z > 0.9);
+    }
+}

@@ -1,3 +1,11 @@
 [
-  { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 }
+  { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
+  { "name": "bundle", "file": "fixtures/life/bundle.bin", "copies": 8 },
+  { "name": "long-bundle", "file": "fixtures/life/long-bundle.bin", "copies": 4 },
+  { "name": "folded-linen", "file": "fixtures/life/folded-linen.bin", "copies": 4, "dye": [0.621, 0.468, 0.345] },
+  { "name": "folded-brown", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.163, 0.101, 0.064] },
+  { "name": "folded-grey", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.112, 0.103, 0.089] },
+  { "name": "folded-russet", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.098, 0.057, 0.035] },
+  { "name": "folded-blue", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.031, 0.058, 0.096] },
+  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" }
 ]

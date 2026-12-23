@@ -2,9 +2,12 @@
 //! the player, while pictures are kept. `--smoke-village FOLDER` starts it
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
-use crate::viewer::understudy::Understudy;
+use crate::{
+    parish::Slot,
+    viewer::{input::Act, understudy::Understudy},
+};
 use glam::{EulerRot, Mat4, Quat, Vec2};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 
 /// How near he comes to a place, in metres.
@@ -18,6 +21,13 @@ enum Step {
     /// Changes something in the state, named as in parish.json. Null takes it
     /// out.
     State(Value),
+    /// Somebody takes off what he wears in this place, or puts on what he
+    /// has for it.
+    TakeOff(String, Slot),
+    PutOn(String, Slot),
+    /// One of the first two men is hurt without a blow, as in
+    /// combat/flesh/review.rs.
+    Wound(crate::combat::Event),
     /// Shows a small thing from here on: its name, the place, and degrees
     /// about X, then Y, then Z.
     Put(String, [f32; 3], [f32; 3]),
@@ -29,13 +39,29 @@ enum Step {
     Look([f32; 3]),
     /// One key, by its letter.
     Press(char),
+    /// The mouse clicks what is on the open page under this name, with the
+    /// left or the right button.
+    Click(String),
+    RightClick(String),
+    /// It rests there, or leaves the window.
+    Point(Option<String>),
+    /// The wheel turns by so many steps, up if there are more than none.
+    Wheel(f32),
+    /// The mouse is pressed at the first place, moves and is let go at the
+    /// second, both as shares of the picture from its left and its top.
+    Drag([f32; 2], [f32; 2]),
     /// Keys that stay down for so many seconds.
     Hold(String, f32),
+    /// The mouse goes so far, right and up in counts, in so many seconds
+    /// with its left button down. Then he lets go.
+    Strike([f32; 2], f32),
     /// Seconds in which he does nothing.
     Wait(f32),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     Picture(String),
+    /// Pictures of what he does next: their names, and the seconds from now.
+    Pictures(Vec<(String, f32)>),
 }
 
 /// Where the pictures are taken from.
@@ -43,11 +69,14 @@ enum Step {
 #[serde(untagged, deny_unknown_fields)]
 pub(in crate::viewer) enum Lens {
     /// Beside a man, as he faces: to his left, behind him and up, in metres.
-    /// It looks at him this far above his feet.
+    /// It looks at him this far above his feet, or so far to his left and
+    /// behind him, at what he holds.
     Beside {
         man: usize,
         from: [f32; 3],
         at: f32,
+        #[serde(default)]
+        to: [f32; 2],
         fov: f32,
     },
     /// At a place in the village.
@@ -61,11 +90,17 @@ pub(in crate::viewer) enum Lens {
 impl Lens {
     pub fn camera(self, frames: &[Frame]) -> Option<scene::Camera> {
         match self {
-            Self::Beside { man, from, at, fov } => {
+            Self::Beside {
+                man,
+                from,
+                at,
+                to,
+                fov,
+            } => {
                 let frame = frames.get(man)?;
                 let turn = frame.facing.unwrap_or(glam::Quat::IDENTITY);
-                let eye = frame.root + turn * Vec3::from(from);
-                scene::Camera::new(eye, frame.root + Vec3::Z * at, fov).ok()
+                let place = |v: Vec3| frame.root + turn * v;
+                scene::Camera::new(place(from.into()), place(Vec2::from(to).extend(at)), fov).ok()
             }
             Self::Place { eye, to, fov } => scene::Camera::new(eye.into(), to.into(), fov).ok(),
         }
@@ -99,6 +134,11 @@ fn key(letter: char) -> Result<K> {
         'X' => K::KeyX,
         'Z' => K::KeyZ,
         '^' => K::ShiftLeft,
+        '⎋' => K::Escape,
+        '↑' => K::ArrowUp,
+        '↓' => K::ArrowDown,
+        '←' => K::ArrowLeft,
+        '→' => K::ArrowRight,
         _ => bail!("no key {letter:?} in a review"),
     })
 }
@@ -127,9 +167,48 @@ impl Living {
         self.parish = parish;
         Ok(())
     }
+
+    fn dress(&mut self, who: &str, slot: Slot, on: bool) -> Result<()> {
+        let kinds = &self.kinds;
+        let done = match self.cast.iter().position(|name| name == who) {
+            // The player keeps in his pack what he does not wear.
+            Some(0) if on => {
+                let man = &mut self.parish.man;
+                let fits = |t| kinds.of(t).is_some_and(|k| k.slot == Some(slot));
+                (man.pack.iter().rposition(fits)).is_some_and(|at| man.use_from_pack(at, kinds))
+            }
+            Some(0) => self.parish.man.take_off(slot),
+            Some(_) => {
+                let off = self.parish.taken_off.entry(who.into()).or_default();
+                if on {
+                    off.remove(&slot)
+                } else {
+                    slot != Slot::Braies && off.insert(slot)
+                }
+            }
+            None => false,
+        };
+        let what = if on { "put on" } else { "take off" };
+        ensure!(done, "{who} has no {slot:?} to {what}");
+        Ok(())
+    }
 }
 
 impl Live {
+    /// What the open page has under this name.
+    fn named(&self, name: &str) -> Result<menu::Action> {
+        let panel = self.pause_panel().context("no page is open")?;
+        (panel.named(name)).with_context(|| format!("no {name:?} here"))
+    }
+
+    fn point_at(&mut self, name: &str) -> Result<()> {
+        let action = self.named(name)?;
+        let panel = self.pause_panel().context("no page is open")?;
+        let at = self.in_window(panel.center(self.chain.output(), action));
+        self.menu_pointer(Some(at));
+        Ok(())
+    }
+
     /// Seconds a step has lasted, in and whether it is over out.
     fn play(&mut self, step: &Step, seconds: f32, dt: f32, o: &Options) -> Result<bool> {
         let view = self.renderer.camera;
@@ -142,6 +221,17 @@ impl Live {
             }
             Step::State(by) => {
                 (self.living.as_mut().context("no living village")?).change(by)?;
+                true
+            }
+            Step::TakeOff(who, slot) | Step::PutOn(who, slot) => {
+                let living = self.living.as_mut().context("no living village")?;
+                living.dress(who, *slot, matches!(step, Step::PutOn(..)))?;
+                true
+            }
+            Step::Wound(event) => {
+                (self.bout.as_mut().context("no two men")?)
+                    .duel
+                    .injure(event);
                 true
             }
             Step::Put(name, at, turn) => {
@@ -178,12 +268,67 @@ impl Live {
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
             }
             Step::Press(letter) => {
-                self.press(key(*letter)?, o);
+                let key = key(*letter)?;
+                if key == K::Escape {
+                    self.menu_back();
+                } else if self.pause.open() {
+                    self.menu_key(key, false, o);
+                } else {
+                    self.press(key, o);
+                }
+                true
+            }
+            Step::Click(name) => {
+                let action = self.named(name)?;
+                self.send_click(o, action)?;
+                true
+            }
+            Step::RightClick(name) => {
+                self.point_at(name)?;
+                self.drop_pointed();
+                self.menu_pointer(None);
+                true
+            }
+            Step::Point(name) => {
+                match name {
+                    Some(name) => self.point_at(name)?,
+                    None => self.menu_pointer(None),
+                }
+                true
+            }
+            Step::Wheel(steps) => {
+                self.menu_wheel(*steps);
+                true
+            }
+            Step::Drag(from, to) => {
+                let output = self.chain.output();
+                let place = |at: [f32; 2]| {
+                    let at = std::array::from_fn(|i| (at[i] * output[i] as f32) as u32);
+                    Some(self.in_window(at))
+                };
+                let [from, to] = [*from, *to].map(place);
+                self.menu_pointer(from);
+                self.menu_click(true, o);
+                self.menu_pointer(to);
+                self.menu_click(false, o);
+                self.menu_pointer(None);
                 true
             }
             Step::Hold(letters, length) => {
                 held = letters.chars().map(key).collect::<Result<_>>()?;
                 seconds >= *length
+            }
+            Step::Strike(way, length) => {
+                if seconds == 0. {
+                    acts.push(Act::Strike(true));
+                }
+                let (motion, turn) = (Vec2::from(*way) * dt / *length, Vec2::ZERO);
+                acts.push(Act::Point { motion, turn });
+                let over = seconds >= *length;
+                if over {
+                    acts.push(Act::Strike(false));
+                }
+                over
             }
             Step::Wait(length) => seconds >= *length,
             Step::Lens(lens) => {
@@ -191,8 +336,14 @@ impl Live {
                 self.renderer.cut();
                 true
             }
-            Step::Picture(_) => true,
+            Step::Picture(_) | Step::Pictures(_) => true,
         };
+        if self.pause.open() {
+            for k in held {
+                self.pause.turn_key(k, !done);
+            }
+            held = vec![];
+        }
         self.input.hold_for_review(if done { &[] } else { &held });
         for act in acts {
             self.input.note(act);
@@ -210,6 +361,7 @@ impl Live {
         self.input.focus(true);
         let dt = 1. / self.replay_hz;
         let mut begun = 0;
+        let mut due: Vec<(String, u32)> = vec![];
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
             let seconds = (i - begun) as f32 * dt;
@@ -226,8 +378,16 @@ impl Live {
                 ensure!(attempts < 24, "the review stalled");
                 self.draw(o)?;
             }
-            if let Step::Picture(name) = &step {
-                self.save_presented(dir, name)?;
+            match &step {
+                Step::Picture(name) => due.push((name.clone(), i)),
+                Step::Pictures(list) => {
+                    let at = |after: f32| i + (after / dt).round() as u32;
+                    due.extend(list.iter().map(|(name, after)| (name.clone(), at(*after))));
+                }
+                _ => {}
+            }
+            for (name, _) in due.extract_if(.., |(_, at)| *at <= i) {
+                self.save_presented(dir, &name)?;
                 let at = self
                     .living
                     .as_ref()
@@ -241,6 +401,10 @@ impl Live {
                 begun = self.frames;
             }
         }
+        ensure!(due.is_empty(), "the list ends before {due:?}");
+        let r = &self.renderer;
+        let card = json!({"memory":r.g.memory_stats(),"structures":r.world.report});
+        std::fs::write(dir.join("card.json"), card.to_string())?;
         let living = self.living.as_ref().context("no living village")?;
         living.parish.save(&dir.join("parish.json"))
     }
@@ -255,10 +419,16 @@ fn a_review_is_read_from_a_short_list() {
             { "lens": { "man": 0, "from": [0, -2, 1.5], "at": 1.2, "fov": 40 } },
             { "lens": { "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 } },
             { "lens": null }, { "picture": "noon" }, { "state": { "man": { "drawn": true } } },
-            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] } ] }"#,
+            { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
+            { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
+            { "drag": [[0.7, 0.5], [0.8, 0.5]] }, { "point": "Loaf" }, { "point": null },
+            { "wheel": -1 }, { "right-click": "Loaf" },
+            { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
+            { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
+                "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 13));
+    assert_eq!((play.hz, play.steps.len()), (30, 24));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -278,8 +448,31 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^".chars() {
+    for letter in "WASDEILQTXZ^⎋↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());
+}
+
+#[test]
+fn a_review_changes_the_clothes_of_everybody() {
+    let items = ["short-linen", "linen-shirt"].map(str::to_owned);
+    let cast = ["william", "alan"].map(str::to_owned);
+    let mut living = Living::new(cast.into(), &items, None).unwrap();
+    let before = living.parish.clone();
+    for (who, slot) in [("william", Slot::Shirt), ("alan", Slot::Cote)] {
+        assert!(living.dress(who, slot, true).is_err());
+        living.dress(who, slot, false).unwrap();
+        assert!(living.dress(who, slot, false).is_err());
+        assert!(living.dress(who, Slot::Braies, false).is_err());
+    }
+    let man = &living.parish.man;
+    let packed = man.pack.iter().any(|thing| thing.kind == "linen-shirt");
+    assert!(!man.worn.contains_key(&Slot::Shirt) && packed);
+    assert!(living.parish.taken_off["alan"].contains(&Slot::Cote));
+    living.dress("william", Slot::Shirt, true).unwrap();
+    living.dress("alan", Slot::Cote, true).unwrap();
+    assert_eq!(living.parish.man, before.man);
+    assert!(living.parish.taken_off["alan"].is_empty());
+    assert!(living.dress("nobody", Slot::Shirt, false).is_err());
 }

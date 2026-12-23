@@ -701,6 +701,7 @@ impl Live {
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
         self.apply_changes()?;
         self.arrange_week()?;
+        self.show_him(o);
         if self.dirty {
             self.pause.invalidate();
             let Some(size) = self.drawable_size() else {
@@ -834,6 +835,7 @@ impl Live {
                 gate: self.gate.as_mut(),
                 errand: self.errand.as_mut(),
                 kept: self.living.as_ref().is_some_and(|l| l.keeps_him()),
+                way: self.living.as_ref().and_then(|l| l.way()),
             };
             let view = if lead == bout::Lead::Player {
                 r.camera
@@ -878,7 +880,9 @@ impl Live {
                 player.stop();
             }
             if self.grounded {
-                camera = player.follow(control, floor, dt, aspect);
+                let mut seen = control;
+                seen.eye += self.living.as_ref().map_or(Vec3::ZERO, |l| l.aside());
+                camera = player.follow(seen, floor, dt, aspect);
             }
             if frames.is_none() {
                 let job = self.errand.as_ref().filter(|_| self.grounded);
@@ -905,6 +909,8 @@ impl Live {
             let around = living::Around {
                 floor,
                 bout: self.bout.as_deref_mut(),
+                errand: self.errand.as_mut(),
+                gate: self.gate.as_ref(),
                 view: control,
                 lens: camera,
                 weather: self.playback.conditions(),
@@ -1207,6 +1213,9 @@ impl ApplicationHandler for App {
                 }
                 if l.pause.open() {
                     let pressed = event.state.is_pressed() && !is_synthetic;
+                    if !event.repeat {
+                        l.pause.turn_key(k, pressed);
+                    }
                     if pressed && l.menu_key(k, event.repeat, &self.o) {
                         el.exit();
                     }
@@ -1245,6 +1254,9 @@ impl ApplicationHandler for App {
                     l.press(k, &self.o);
                 }
             }
+            WindowEvent::MouseWheel { delta, .. } if l.input.focused && l.pause.open() => {
+                l.menu_wheel(input::wheel_steps(delta));
+            }
             WindowEvent::MouseWheel { delta, .. } if l.input.focused && !l.pause.open() => {
                 if l.grounded
                     && let Some(player) = &mut l.player
@@ -1264,6 +1276,9 @@ impl ApplicationHandler for App {
                 if l.pause.open() {
                     if button == MouseButton::Left && l.menu_click(state.is_pressed(), &self.o) {
                         el.exit();
+                    }
+                    if button == MouseButton::Right && state.is_pressed() {
+                        l.drop_pointed();
                     }
                 } else {
                     if l.input.wants_capture(button, state) {

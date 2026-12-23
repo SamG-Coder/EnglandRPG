@@ -34,6 +34,7 @@ mod tree_test;
 mod upscaler;
 mod viewer;
 mod visits;
+mod ways;
 mod weather;
 mod week;
 
@@ -1017,6 +1018,11 @@ fn main() -> Result<()> {
     load_mark("scene");
     o.leaf_normals.apply(&mut scene)?;
     load_mark("leaf normals");
+    if o.sequence.output.is_none() && o.output.is_none() {
+        // Reports of the studio name maps by their old addresses.
+        let saved = scene.fold_maps()?;
+        load_mark(format_args!("maps folded, {} MiB less", saved >> 18));
+    }
     if let Some(dir) = &o.sequence.output {
         replay::run(&o, scene, dir)?;
     } else if let Some(stem) = o.output.clone() {

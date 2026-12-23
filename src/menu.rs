@@ -3,14 +3,19 @@
 use crate::{nvidia::Capabilities, viewer::preferences::Preferences};
 mod fight;
 mod graphics;
+mod keys;
 mod neural;
+mod pack;
 pub use fight::{Edit as FightEdit, Man, Pair, Part, Sheet};
 pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
+pub use pack::{ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView};
 mod art;
 #[cfg(test)]
 mod tests;
 pub use art::raster;
+#[cfg(test)]
+pub use {art::width, keys::named};
 
 pub const TRIAL_SECS: u8 = 15;
 const WIDTH: i32 = 520;
@@ -21,12 +26,14 @@ pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
 pub enum Page {
     Pause,
     Options,
+    Keys,
     Audio,
     Resolution,
     Upscaler,
     Graphics(Graphics),
     Neural(Editor),
     Fight(Sheet),
+    Pack(PackView),
     Viewpoints,
     Weather,
     Scene,
@@ -84,6 +91,9 @@ pub enum Action {
     Neural(NeuralEdit),
     Fight(FightEdit),
     RestartFight,
+    /// Puts on or takes off the thing in this row of the whole shelf.
+    Use(u8),
+    Scroll(i8),
     Readout(Field),
     Sensitivity(i16),
     Volume(Bus, i8),
@@ -114,6 +124,8 @@ pub enum Feedback {
 pub struct SceneState {
     pub capabilities: Capabilities,
     pub village: bool,
+    /// The village goes on by the clock and he lives there.
+    pub living: bool,
     pub audio: bool,
     pub studio: bool,
     pub running: bool,
@@ -129,6 +141,8 @@ pub struct SceneState {
     pub free: bool,
     /// Present only while two men are loaded.
     pub fight: Option<Pair>,
+    /// Present only while the pack is open.
+    pub stock: Option<Stock>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,6 +202,8 @@ enum Kind {
     Tab,
     Place,
     Choice,
+    /// With the word for where he has it.
+    Thing(&'static str),
     Primary,
     Secondary,
 }
@@ -365,13 +381,16 @@ impl Panel {
         let buttons = self.buttons();
         let start = from.and_then(|a| buttons.iter().find(|b| b.action.same(a)));
         let open = || {
-            buttons
-                .iter()
-                .filter(|b| b.enabled && !matches!(b.action, Action::Fight(FightEdit::Step(..))))
+            use Action::{Fight, Scroll};
+            (buttons.iter()).filter(|b| {
+                b.enabled && !matches!(b.action, Fight(FightEdit::Step(..)) | Scroll(_))
+            })
         };
+        // In the pack the list comes first and then the tabs above it.
+        let list = matches!(self.page, Page::Pack(_));
         let reading = |b: &&Button| {
             let [x, y] = middle(b);
-            (y, x)
+            (list && b.kind == Kind::Tab, y, x)
         };
         let Some(start) = start else {
             return open().min_by_key(reading).map(|b| b.action);
@@ -387,7 +406,7 @@ impl Panel {
         // An open tab is the way into its row from anywhere below it.
         let across = |b: &Button| {
             if b.kind == Kind::Tab && b.checked {
-                0
+                -1
             } else {
                 (middle(b)[0] - x).abs()
             }
@@ -397,6 +416,12 @@ impl Panel {
             .min_by_key(|b| ((middle(b)[1] - y).abs(), across(b)))
             .or_else(|| open().min_by_key(|b| (middle(b)[1] * dy, across(b))))
             .map(|b| b.action)
+    }
+
+    /// What a control does that is on the page under this name.
+    pub(crate) fn named(self, label: &str) -> Option<Action> {
+        let mut buttons = self.buttons().into_iter();
+        buttons.find(|b| b.label == label).map(|b| b.action)
     }
 
     pub(crate) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
@@ -440,11 +465,17 @@ impl Panel {
                 for (action, name) in [
                     (Resume, "Resume"),
                     (Open(Page::Options), "Options"),
+                    (Open(Page::Keys), "Keys"),
                     (Open(Page::Viewpoints), "Viewpoints"),
                     (Open(Page::Scene), "Scene controls"),
                     (Open(Page::Quit), "Quit to desktop"),
                 ] {
-                    if action == Open(Page::Viewpoints) && state.visits == 0 {
+                    let there = match action {
+                        Open(Page::Keys) => state.living,
+                        Open(Page::Viewpoints) => state.visits != 0,
+                        _ => true,
+                    };
+                    if !there {
                         continue;
                     }
                     if action == Open(Page::Quit) {
@@ -542,6 +573,7 @@ impl Panel {
                         .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
                 );
             }
+            Page::Keys => out.push(footer(Back, "Back", false)),
             Page::Audio => {
                 for (i, (bus, _, value)) in audio_rows(opts.audio).into_iter().enumerate() {
                     let y = 165 + 71 * i as i32;
@@ -659,6 +691,12 @@ impl Panel {
                     }
                 }
                 out.push(Button::new(Back, Rect(10, 559, 160, 58), "Back", Secondary));
+            }
+            Page::Pack(view) => {
+                if let Some(stock) = state.stock {
+                    view.controls(stock, &mut out);
+                }
+                out.push(Button::new(Back, Rect(350, 559, 160, 58), "Close", Primary));
             }
             Page::Graphics(key) => {
                 key.choices(opts.nvidia, state.capabilities, selected, &mut out);

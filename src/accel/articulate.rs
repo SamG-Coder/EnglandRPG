@@ -4,7 +4,7 @@ use super::{Queue, Staging, World, deform::History, kernel::Kernel};
 use crate::{
     footing::Footing,
     gpu::{Buffer, Gpu, Usage},
-    people::{Actor, Frame, JOINTS, Rigid, Weights, cloth, weights},
+    people::{Actor, Frame, JOINTS, Rigid, Wear, Weights, cloth, weights},
     scene::{Scene, Vertex},
 };
 use anyhow::{Context, Result};
@@ -37,30 +37,58 @@ struct Dispatch {
     position: u32,
     count: u32,
     cloth: u32,
+    /// Whether it keeps marks, and above that bit the row of the seat.
     contact: u32,
+}
+
+impl Dispatch {
+    /// The same part on a seat. Row 0 is none.
+    fn on(self, seat: u32) -> Self {
+        Self {
+            contact: self.contact | seat << 1,
+            ..self
+        }
+    }
 }
 
 /// Neighbouring parts, and a kernel that reaches only their vertices.
 struct Group {
     kernel: Kernel<Dispatch>,
     parts: Vec<Dispatch>,
+    wear: Vec<Wear>,
 }
 
 impl Group {
-    /// Write the positions to the run of this turn. The first pose of all
-    /// also stands in for the one before it.
-    fn record(&self, q: &Queue, turn: usize, first: bool) {
-        let pose = |turn| {
-            for part in &self.parts {
-                let groups = part.count.div_ceil(128);
-                self.kernel.dispatch(q.cmd, turn, part, groups);
+    /// Write the positions of whatever shows to the run of this turn. Where
+    /// something did not show in the last pose, this one stands in for it.
+    fn record(&self, q: &Queue, turn: usize, dress: Dress, seat: u32) {
+        let pose = |turn, shows: &dyn Fn(Wear) -> bool| {
+            for (part, wear) in self.parts.iter().zip(&self.wear) {
+                if shows(*wear) {
+                    let groups = part.count.div_ceil(128);
+                    self.kernel.dispatch(q.cmd, turn, &part.on(seat), groups);
+                }
             }
         };
-        if first {
-            pose(turn ^ 1);
+        if self.wear.iter().any(|w| dress.appears(*w)) {
+            pose(turn ^ 1, &|w| dress.appears(w));
             World::settle(q);
         }
-        pose(turn);
+        pose(turn, &|w| w.shows(dress.now));
+    }
+}
+
+/// What he wears in the pose at hand, and what he wore in the one before.
+#[derive(Clone, Copy)]
+struct Dress {
+    now: u32,
+    last: Option<u32>,
+}
+
+impl Dress {
+    /// Whether this shows for the first time or again.
+    fn appears(self, wear: Wear) -> bool {
+        wear.shows(self.now) && !self.last.is_some_and(|last| wear.shows(last))
     }
 }
 
@@ -78,6 +106,9 @@ pub(super) struct Skinner {
     palette: Buffer,
     mapping: Buffer,
     motion: Buffer,
+    dress: Dress,
+    /// When each piece of the clothing shows.
+    clothes: Vec<Wear>,
     /// Away while the thread pool solves it.
     cloth: Option<Worn>,
     solving: Option<mpsc::Receiver<Worn>>,
@@ -89,6 +120,8 @@ pub(super) struct Skinner {
     shape: opened::Shape,
     /// A wound of this man has not been drawn yet.
     wounded: bool,
+    /// The first row of the seat below him, or 0.
+    seat: u32,
 }
 
 /// How many parts come before the first garment.
@@ -147,6 +180,8 @@ impl Skinner {
         data.try_reserve_exact(count)?;
         finish.try_reserve_exact(count)?;
         let mut cloth = cloth::Simulation::new(actor.walk.clone(), actor.rotation);
+        let clothes = actor.pieces.iter().filter(|p| p.cloth.is_some());
+        let clothes: Vec<_> = clothes.map(|p| p.wear).collect();
         let mut attachments = Vec::new();
         for piece in &actor.pieces {
             let attachment = if let Some(pattern) = &piece.cloth {
@@ -203,6 +238,7 @@ impl Skinner {
                 finish.push([v.position.w, v.normal.w]);
             }
         }
+        cloth.wear(clothes.iter().map(|w| w.shows(actor.dress)));
         if let Some(floor) = cloth.hangs().then(|| Footing::new(s)).flatten() {
             cloth.stand_on(move |p| floor.ground_height(p));
         }
@@ -217,8 +253,9 @@ impl Skinner {
         let binding = stage.upload(&data, Usage::empty())?;
         let finish = stage.upload(&finish, Usage::empty())?;
         let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
-        let palette = Buffer::new(g, (32 * joints) as u64, Usage::STORAGE_BUFFER, true)?;
-        let group = |parts: &[Dispatch]| {
+        // The last two rows are for a seat.
+        let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
+        let group = |parts: &[Dispatch], pieces: &[crate::people::Piece]| {
             let (Some(a), Some(b)) = (parts.first(), parts.last()) else {
                 return Ok(None);
             };
@@ -234,14 +271,20 @@ impl Skinner {
             let bound = places.map(|new| [binding, palette, live, new, mapping, motion, finish]);
             anyhow::Ok(Some(Group {
                 parts: parts.collect(),
+                wear: pieces.iter().map(|p| p.wear).collect(),
                 kernel: Kernel::new(g, shader(), bound)?,
             }))
         };
-        let (body, garments) = parts.split_at(bare(actor));
+        let bare = bare(actor);
         Ok(Self {
-            body: group(body)?,
-            garments: group(garments)?,
+            body: group(&parts[..bare], &actor.pieces[..bare])?,
+            garments: group(&parts[bare..], &actor.pieces[bare..])?,
             parts,
+            dress: Dress {
+                now: actor.dress,
+                last: None,
+            },
+            clothes,
             binding,
             _finish: finish,
             mapping,
@@ -255,17 +298,24 @@ impl Skinner {
             extra: None,
             shape: Default::default(),
             wounded: false,
+            seat: 0,
         })
     }
 
-    pub fn dirty(&self, frame: &Frame) -> bool {
-        self.moving(frame) || self.stale
+    pub fn dirty(&self, frame: &Frame, dress: u32) -> bool {
+        self.moving(frame, dress) || self.stale
     }
 
     /// The vertices move, beyond a new entry in their history. A new wound
-    /// moves them too, whatever the clock says.
-    pub fn moving(&self, frame: &Frame) -> bool {
-        self.time != Some(frame.time) || self.wounded
+    /// and other clothes move them too, whatever the clock says.
+    pub fn moving(&self, frame: &Frame, dress: u32) -> bool {
+        self.time != Some(frame.time) || self.wounded || self.dress.last != Some(dress)
+    }
+
+    /// What he wears in the pose that has been handed over, if that differs
+    /// from the last one.
+    pub fn changed_into(&self) -> Option<u32> {
+        (self.dress.last != Some(self.dress.now)).then_some(self.dress.now)
     }
 
     /// Hand over a new pose and let the thread pool solve the clothing on it.
@@ -274,11 +324,17 @@ impl Skinner {
     pub fn start(
         &mut self,
         frame: &Frame,
+        dress: u32,
         weather: crate::weather::Sample,
         opened: Option<&[(u8, Rigid)]>,
     ) -> Result<()> {
-        if self.begun || !self.dirty(frame) {
+        if self.begun || !self.dirty(frame, dress) {
             return Ok(());
+        }
+        if self.dress.now != dress {
+            self.dress.now = dress;
+            let (cloth, _) = self.cloth.as_mut().context("the clothing is away")?;
+            cloth.wear(self.clothes.iter().map(|w| w.shows(dress)));
         }
         let rows = &mut self.shape.rows;
         rows.clear();
@@ -289,6 +345,10 @@ impl Skinner {
                 rows[usize::from(*row)] = joint.dual();
             }
         }
+        self.seat = frame.press.map_or(0, |press| {
+            rows.extend(press.rows());
+            rows.len() as u32 - 2
+        });
         self.palette.write_prefix(rows)?;
         self.begun = true;
         if let Some((mut cloth, mut surface)) = self.cloth.take_if(|(cloth, _)| cloth.len() != 0) {
@@ -315,7 +375,7 @@ impl Skinner {
     /// Record the vertices of the body.
     pub fn pose(&self, q: &Queue, turn: usize) {
         if let Some(body) = &self.body {
-            body.record(q, turn, self.time.is_none());
+            body.record(q, turn, self.dress, self.seat);
         }
     }
 
@@ -331,17 +391,18 @@ impl Skinner {
 
     /// Wait for the clothing and record its vertices, then those of every
     /// opened surface. The pose is complete.
-    pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame) -> Result<()> {
+    pub fn clothe(&mut self, q: &Queue, turn: usize, frame: &Frame, dress: u32) -> Result<()> {
         self.solved()?;
         if let Some(garments) = &self.garments {
-            garments.record(q, turn, self.time.is_none());
+            garments.record(q, turn, self.dress, self.seat);
         }
         if let Some(extra) = &mut self.extra {
-            extra.record(q, turn);
+            extra.record(q, turn, self.seat);
         }
         // One more pass when the clock stops. The preceding position is
         // now the same vertex, without another acceleration-structure refit.
-        self.stale = self.moving(frame);
+        self.stale = self.moving(frame, dress);
+        self.dress.last = Some(self.dress.now);
         self.wounded = false;
         self.time = Some(frame.time);
         self.begun = false;

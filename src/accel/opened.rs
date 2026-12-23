@@ -124,11 +124,7 @@ impl World {
             return Ok(changes);
         }
         let g = self.vertices.gpu.clone();
-        let mut stage = Staging {
-            g: &g,
-            cmd: q.cmd,
-            uploads: vec![],
-        };
+        let mut stage = Staging::new(&g, q.cmd);
         let base = self.bottom.len();
         let prefix = self.layout.prefix;
         self.openings

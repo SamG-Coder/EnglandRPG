@@ -1,6 +1,7 @@
 mod blows;
 mod calibration;
 mod footwork;
+mod gird;
 mod limbs;
 mod peace;
 mod strokes;
@@ -60,6 +61,11 @@ impl Duel {
     /// Nought never sees a stroke coming.
     pub(crate) fn skill(&mut self, skill: f32) {
         self.rival.skill = skill;
+    }
+
+    /// The other man lies on the ground.
+    pub(crate) fn other_down(&self) -> bool {
+        self.fighters[1].response.down()
     }
 
     /// From now on the other man means to fight.

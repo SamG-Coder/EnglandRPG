@@ -4,7 +4,7 @@
 //! Where the blade leads the hand, the pommel bears on the heel of it, and
 //! where it falls back, the handle bears on the root of the thumb.
 use super::super::arm::{Coupling, JointLoad};
-use super::{Body, CENTRE, Gauge, MASS, Palm};
+use super::{Body, Gauge, Make, Palm};
 use crate::people::sword::Lay;
 use glam::{Vec2, Vec3};
 
@@ -41,6 +41,7 @@ pub(super) fn constrain(
     gauge: &mut Gauge,
     joint: Option<&mut JointLoad>,
 ) -> (Vec3, Vec3) {
+    let Make { mass, centre, .. } = *body.make;
     let mut rate = joint.as_deref().map_or([0.; 7], |j| j.rate);
     // Each knuckle has a different reach along the changing handle radius.
     // Opposed pairs start equally loaded. The two preloads cancel exactly.
@@ -59,7 +60,7 @@ pub(super) fn constrain(
             let contact =
                 if major { Vec3::X } else { Vec3::Y } * if axis % 2 == 0 { 1. } else { -1. };
             let offset = contact * radius * if major { 1.22 } else { 1. } + Vec3::Z * z;
-            pad.arm = body.orientation * (offset - Vec3::Z * CENTRE);
+            pad.arm = body.orientation * (offset - Vec3::Z * centre);
             pad.normal = body.orientation * -contact;
             pad.side = spine.cross(pad.normal);
             // Velocity matching plus a compliant pad, never a position snap.
@@ -88,7 +89,7 @@ pub(super) fn constrain(
         let rooms = [(POMMEL, Lay::MOST - lay), (THROAT, lay)];
         for ((z, turn), pad) in rooms.into_iter().zip(&mut pads[PAD_COUNT..]) {
             let offset = Vec3::Z * z;
-            let arm = body.orientation * (offset - Vec3::Z * CENTRE);
+            let arm = body.orientation * (offset - Vec3::Z * centre);
             let start = a.point(offset);
             let deep = (start - body.position - arm).dot(normal) - z.abs() * turn - SINK;
             if deep <= 0. {
@@ -140,8 +141,8 @@ pub(super) fn constrain(
             pad.friction = tangent;
         }
     }
-    let impulse = (body.velocity - velocity) * MASS;
-    let wrist = (body.momentum - momentum) + (spine * CENTRE).cross(impulse);
+    let impulse = (body.velocity - velocity) * mass;
+    let wrist = (body.momentum - momentum) + (spine * centre).cross(impulse);
     gauge.support_n = gauge.support_n.max(impulse.length() / dt);
     gauge.moment_nm = gauge.moment_nm.max(wrist.length() / dt);
     let mut active = 0.;

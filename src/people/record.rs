@@ -44,6 +44,7 @@ impl Recorded {
             root: self.root.into(),
             facing: Some(turn(self.facing)?),
             joints,
+            press: None,
         })
     }
 }
@@ -82,6 +83,7 @@ mod tests {
                 rotation: turn(i),
                 offset: Vec3::new(i as f32, 0.25, -1.5),
             }),
+            press: None,
         };
         let text = serde_json::to_string(&Recorded::from(&frame)).unwrap();
         let mut back: Recorded = serde_json::from_str(&text).unwrap();

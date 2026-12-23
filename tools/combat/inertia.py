@@ -1,47 +1,175 @@
-"""Integrate the Blender sword as oriented tetrahedra about the grip.
+"""Weigh the closed mesh of a sword as oriented tetrahedra about the grip.
 
-The measured overall mass constrains the combined inertia. The distribution
-between metal and the wooden core with its wrapping is an estimate.
+    python tools/combat/inertia.py castile forfeit        prints what each mesh weighs
+    python tools/combat/inertia.py --write forfeit        and puts it into the list
+
+fixtures/arms/swords.json is that list, and the fight reads nothing else about a
+sword. The steel has 7800 and the wooden core with its leather 810 kilograms to
+the cubic metre. The outline is what blades, bodies and the ground meet.
+
+The first sword keeps two things. Its mass is that of Royal Armouries IX.13,
+which has lost iron in the ground, so the mesh only says how it is spread. Its
+outline was fitted by hand, and every old fight depends on it.
 """
 import argparse
+import json
 import struct
+import zlib
 from pathlib import Path
 
 import numpy as np
 
+ARMS = Path(__file__).resolve().parents[2] / "fixtures" / "arms"
+DENSITY = {"metal": 7800.0, "leather": 810.0}
+THROAT = 0.051
 
-def properties(path):
-    mass = 0.
-    moment = np.zeros(3)
-    second = np.zeros((3, 3))
-    with path.open("rb") as file:
-        if file.read(4) != b"SW01":
-            raise ValueError("Expected a SW01 blade")
-        for density in (7800., 810.):
-            w, h = struct.unpack("<II", file.read(8))
-            file.seek(12*w*h, 1)
-            nv, nt = struct.unpack("<II", file.read(8))
-            vertices = np.fromfile(file, "<f4", 16 * nv).reshape(nv, 16)
-            ids = np.fromfile(file, "<u4", 3 * nt).reshape(nt, 3)
-            triangle = vertices[ids, :3].astype(float)
-            dm = np.linalg.det(triangle) * (density / 6)
-            points = triangle.sum(axis=1)
-            mass += dm.sum()
-            moment += dm @ points * .25
-            second += np.einsum("i,ijk,ijl->kl", dm / 20, triangle, triangle)
-            second += np.einsum("i,ik,il->kl", dm / 20, points, points)
-        if file.read():
-            raise ValueError("Trailing geometry")
+
+def surfaces(path):
+    raw = path.read_bytes()
+    if raw[:4] != b"OB01":
+        raise ValueError(f"{path} is no model")
+    raw = zlib.decompress(raw[4:])
+    at = 4
+    for _ in range(struct.unpack_from("<I", raw)[0]):
+        layer = raw[at:at + 16].rstrip(b"\0").decode()
+        w, h = struct.unpack_from("<II", raw, at + 16)
+        at += 24 + 12 * w * h
+        nv, nt = struct.unpack_from("<II", raw, at)
+        vertices = np.frombuffer(raw, "<f4", 16 * nv, at + 8).reshape(nv, 16)
+        at += 8 + 64 * nv
+        yield layer, vertices[:, :3], np.frombuffer(raw, "<u4", 3 * nt, at).reshape(nt, 3)
+        at += 12 * nt
+
+
+def weigh(path):
+    """Mass, its centre and the tensor about that."""
+    mass, moment, second = 0.0, np.zeros(3), np.zeros((3, 3))
+    for layer, points, ids in surfaces(path):
+        triangle = points[ids].astype(float)
+        dm = np.linalg.det(triangle) * (DENSITY[layer] / 6)
+        middle = triangle.sum(axis=1)
+        mass += dm.sum()
+        moment += dm @ middle * 0.25
+        second += np.einsum("i,ijk,ijl->kl", dm / 20, triangle, triangle)
+        second += np.einsum("i,ik,il->kl", dm / 20, middle, middle)
     centre = moment / mass
-    cov = (second / mass - np.outer(centre, centre)) * .745
-    inertia = np.eye(3) * np.trace(cov) - cov
-    return centre, inertia
+    spread = second - mass * np.outer(centre, centre)
+    return mass, centre, np.eye(3) * np.trace(spread) - spread
+
+
+def outline(path):
+    """Widths, contact balls and far corners, all of them read off the mesh."""
+    steel = next(points for layer, points, _ in surfaces(path) if layer == "metal").astype(float)
+    x, y, z = steel.T
+    blade = (abs(x) < 0.04) & (z > THROAT)
+    tip = z.max()
+    rows = np.unique(np.round(z[blade], 5))
+    half = np.array([abs(x[blade & (abs(z - row) < 2e-5)]).max() for row in rows])
+    thick = np.array([abs(y[blade & (abs(z - row) < 2e-5)]).max() for row in rows])
+    along = (rows - THROAT) / (tip - THROAT)
+    whole = along > 0.02  # The cross still covers the first of it.
+    places = np.linspace(0.02, 1, 197)
+    width = np.interp(places, along[whole], half[whole])
+
+    def best(fits):
+        return min(fits, key=lambda fit: ((fit[0] - width) ** 2).sum())[1]
+
+    def bent(knee):
+        first = np.polyfit(places[places < knee], width[places < knee], 1)
+        root, narrow = np.polyval(first, 0), np.polyval(first, knee)
+        end = narrow * (1 - 0.99 * (places - knee) / (1 - knee))
+        shape = np.where(places < knee, np.polyval(first, places), end)
+        return shape, [[0, knee, root, root - narrow], [knee, 1 - knee, narrow, 0.99 * narrow]]
+
+    def tapered(power):
+        a = (1 - places**power)[:, None] * np.stack([np.ones_like(places), -places], axis=1)
+        (wide, less), *_ = np.linalg.lstsq(a, width, rcond=None)
+        return a @ [wide, less], (wide, less / wide, power)
+
+    taper = best([bent(knee) for knee in np.arange(0.8, 0.99, 0.005)])
+    wide, less, power = best([tapered(power) for power in range(3, 31)])
+    root, end = np.interp([0.02, 0.95], along[whole], thick[whole])
+
+    knob = z < -0.0505
+    radius, deep = abs(x[knob]).max(), abs(y[knob]).max()
+    middle = z[knob & (abs(x) > 0.98 * radius)].mean()
+    span = abs(x).max()
+    arm = abs(x) > 0.97 * span
+    level, slim = (z[arm].max() + z[arm].min()) / 2, np.ptp(z[arm]) / 2
+    inner = (abs(x) > 0.017) & (abs(x) < 0.03) & (z < THROAT + 0.004) & (z > 0.03)
+    flat = THROAT + 0.6 * (tip - THROAT)
+
+    def pair(place):
+        return [[-place[0], *place[1:]], place]
+
+    return {
+        "steel": [THROAT, tip],
+        "taper": taper,
+        "girth": [0.95 * wide, less, root, (root - end) / 0.95],
+        "blunt": power,
+        "knobs": [
+            [0, 0, middle - radius + deep, deep],
+            *pair([radius - 0.0096, 0, middle, 0.009]),
+            [0, 0, -0.017, 0.012],
+            *pair([span - slim, 0, level, slim]),
+            *pair([0.019, 0, (z[inner].max() + z[inner].min()) / 2, np.ptp(z[inner]) / 2]),
+            [0, 0, flat, np.interp(0.6, along[whole], thick[whole])],
+            [0, 0, tip - 0.001, 0.0015],
+        ],
+        "ends": [
+            [-0.5 * radius, deep, middle - 0.5 * radius],
+            [0.5 * radius, -deep, middle - 0.5 * radius],
+            *pair([span, 0, level]),
+            [0, 0, 0.4],
+            [0, 0, tip],
+        ],
+    }
+
+
+def tidy(value, digits):
+    if isinstance(value, list):
+        return [tidy(v, digits) for v in value]
+    return value if isinstance(value, int) else round(float(value), digits)
+
+
+def text(rows):
+    """One line for each figure, and one for each ball and corner."""
+    out = []
+    for row in rows:
+        lines = []
+        for key, value in row.items():
+            if key in ("knobs", "ends"):
+                value = "[\n" + ",\n".join(f"      {json.dumps(v)}" for v in value) + "\n    ]"
+            else:
+                value = json.dumps(value)
+            lines.append(f'    "{key}": {value}')
+        out.append("  {\n" + ",\n".join(lines) + "\n  }")
+    return "[\n" + ",\n".join(out) + "\n]\n"
 
 
 if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("file", nargs="?", type=Path, default=Path("fixtures/arms/IX13.bin"))
-    cm, tensor = properties(cli.parse_args().file)
-    print("Centre relative to grip (m)", cm)
-    print("Inertia at mass centre (kg m²)")
-    print(tensor)
+    cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    cli.add_argument("--write", action="store_true")
+    cli.add_argument("ids", nargs="+")
+    asked = cli.parse_args()
+    listed = ARMS / "swords.json"
+    rows = json.loads(listed.read_text(encoding="utf-8"))
+    for name in asked.ids:
+        row = next((row for row in rows if row["id"] == name), None)
+        if row is None:
+            rows.append(row := {"id": name, "model": name})
+        file = ARMS / f"{row['model']}.bin"
+        mass, centre, tensor = weigh(file)
+        share = row["mass"] / mass if row is rows[0] else 1.0
+        across = (tensor[0, 0] + tensor[1, 1]) / 2
+        found = {"mass": mass * share, "centre": centre[2],
+                 "transverse": across * share, "axial": tensor[2, 2] * share}  # fmt: skip
+        found = {key: tidy(v, digits) for (key, v), digits in zip(found.items(), (4, 6, 7, 8), strict=True)}
+        print(f"{name}: {found}, the mesh alone {mass:.4f} kg, {centre[2] - THROAT:.4f} m from the cross")
+        print(tensor * share)
+        if asked.write:
+            row.update(found)
+            if row is not rows[0]:
+                row.update({k: tidy(v, 5) for k, v in outline(file).items()})
+    if asked.write:
+        listed.write_text(text(rows), encoding="utf-8", newline="\n")

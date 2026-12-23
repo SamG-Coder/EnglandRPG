@@ -80,6 +80,9 @@ pub struct Kind {
     /// of the same name as the kind does (assets/life/objects.json).
     #[serde(default)]
     pub shown: Vec<String>,
+    /// The object that stands for it where it lies about, if it has none of
+    /// its own.
+    pub lies: Option<String>,
     pub meal: Option<Meal>,
 }
 
@@ -113,6 +116,42 @@ impl Thing {
     /// Both could lie on one heap.
     pub fn alike(&self, other: &Self) -> bool {
         self.kind == other.kind && self.worn == other.worn && self.whose == other.whose
+    }
+}
+
+/// Put something among these, on the heap of its like if there is one.
+pub fn heap(all: &mut Vec<Thing>, thing: Thing) {
+    if thing.count == 0 {
+        return;
+    }
+    match all.iter_mut().find(|t| t.alike(&thing)) {
+        Some(heap) => heap.count += thing.count,
+        None => all.push(thing),
+    }
+}
+
+/// Take one thing from a heap.
+pub fn one_of(all: &mut Vec<Thing>, at: usize) -> Option<Thing> {
+    let heap = all.get_mut(at)?;
+    if heap.count == 1 {
+        return Some(all.remove(at));
+    }
+    heap.count -= 1;
+    Some(Thing {
+        count: 1,
+        ..heap.clone()
+    })
+}
+
+impl Kind {
+    /// Kilograms of this heap. What has been eaten weighs nothing.
+    pub fn weight(&self, thing: &Thing) -> f32 {
+        let left = if self.meal.is_some() {
+            1. - thing.worn
+        } else {
+            1.
+        };
+        self.kilograms * left * thing.count as f32
     }
 }
 

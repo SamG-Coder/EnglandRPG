@@ -4,6 +4,7 @@
 #include "reconstruction.glsl"
 #include "skin_guide.glsl"
 #include "fire_grid.glsl"
+#include "torch.glsl"
 
 vec4 measured(vec3 rgb) {
     float y=luma(rgb);
@@ -189,9 +190,31 @@ float volumeAllowance(vec3 p) {
         if(fire.w<=0.)continue;
         vec3 d=fire.xyz-p;
         float mass=uintBitsToFloat(furnace[j*FIRE_WORDS+FIRE_TABLE-1u].z);
+        if(j>=frame.carried.x)mass*=boxVolume(j-frame.carried.x);
         allowance+=mass*fire.w/max(dot(d,d),dot(halfExtent,halfExtent));
     }
     return allowance*(volume/3.14159265);
+}
+
+// A flame that is carried takes its shadows along. Where most of the light
+// comes from one, a pixel remembers no more pictures than its shadows need to
+// move by the width of their own soft edges. That width and the way both grow
+// with the distance, so only the flame's own size and speed count. The same
+// holds for a tenth of its strength. seen is the light that arrives now.
+float flameMemory(vec3 p,float seen) {
+    float most=1.e3;
+    for(uint k=0u;k+frame.carried.x<uint(frame.climate.y);k++) {
+        uint j=k+frame.carried.x;
+        vec4 before=frame.torches[k].before;
+        vec3 at=flameMiddle(k),d=at-p;
+        float now=frame.fires[j].w,strong=max(max(now,before.w),1.e-9);
+        float mass=uintBitsToFloat(furnace[j*FIRE_WORDS+FIRE_TABLE-1u].z)*boxVolume(k);
+        float light=mass*(FIRE_DX.x*FIRE_DX.y*FIRE_DX.z/3.14159265)*strong/max(dot(d,d),.01);
+        float share=smoothstep(.03,.3,light/max(light+seen,1.e-9));
+        float change=distance(at,before.xyz)/.07+10.*abs(now-before.w)/strong;
+        most=min(most,mix(1.e3,1.+1./max(change,1.e-3),share));
+    }
+    return most;
 }
 
 // How many frames of old reflection still fit a rigid part that turns. Its
@@ -371,6 +394,13 @@ void main() {
     if(still>0.)specMax=mix(specMax,1./mix(1./56.,1.,min(1.,2.*change)),still);
     if(reflection[i].y==0u && !leaf && !glass)
         specMax=min(specMax,reflectionReach(hit,g.xyz,vec2(pixel),material.x));
+    if(frame.climate.y>float(frame.carried.x) && !glass) {
+        vec2 uv=(vec2(pixel)+frame.jitter.xy)*2./vec2(frame.film.xy)-1.;
+        vec3 ray=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
+        float most=flameMemory(frame.eye.xyz+g.w*ray,luma(nd.rgb)+nx.x);
+        diffuseMax=min(diffuseMax,most);
+        specMax=min(specMax,most);
+    }
     vec2 count=min(a.age+1.,vec2(diffuseMax,specMax));
     vec3 shadowTravel=vec3(frame.weather.z,frame.change.zw);
     float directChange=clamp(dot(shadowTravel,fast?vec3(110.,10.,1.):vec3(110.,7.,.6)),0.,1.);

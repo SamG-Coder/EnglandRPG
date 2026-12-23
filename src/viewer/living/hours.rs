@@ -8,7 +8,7 @@ use light::Light;
 mod light;
 
 /// Seconds of the village in one second: an hour takes four minutes.
-const PACE: f64 = 15.;
+pub(super) const PACE: f64 = 15.;
 /// In a dark room they open by no more than this. C
 const INDOORS: f32 = 7.;
 /// How far he can be dazzled, and how blind he can be, in stops. C
@@ -112,6 +112,11 @@ impl Hours {
         PACE
     }
 
+    /// The question how long he waits stands before his eyes.
+    pub fn asks(&self) -> bool {
+        self.waits.is_some()
+    }
+
     pub fn settle(&mut self, scene: &Scene) {
         self.rooms = (scene.site.as_ref()).map_or(vec![], |site| site.interiors.clone());
         self.fires = (scene.hearths().iter()).map(|f| Vec4::from(*f)).collect();
@@ -134,11 +139,6 @@ impl Hours {
         let inside = room.map_or(0., |room| (stops / room.stops).min(1.));
         (stops, if warm { inside } else { 0. })
     }
-}
-
-/// On guard, or already on the ground.
-fn fights(now: &Now) -> bool {
-    (now.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())
 }
 
 impl System for Hours {
@@ -164,7 +164,7 @@ impl System for Hours {
         if key != K::KeyT {
             return Ok(false);
         }
-        if fights(now) {
+        if now.fights() {
             now.say("You cannot wait during a fight");
             return Ok(true);
         }
@@ -178,7 +178,7 @@ impl System for Hours {
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
-        self.waits = self.waits.filter(|(_, at)| !fights(now) && stays(*at));
+        self.waits = self.waits.filter(|(_, at)| !now.fights() && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
         let (stops, fire) = self.room(eye);
         let open = Light::of(&moment.heavens(), now.weather.deck).open;
@@ -242,6 +242,41 @@ mod tests {
             let hour = [10., rise, 12., set, 0.][mark as usize];
             assert!((then.hour() - hour).abs() < 0.05, "{mark:?}");
         }
+    }
+
+    #[test]
+    fn he_can_wait_beside_a_gate_that_wants_the_same_key() {
+        let leaf = serde_json::json!({
+            "part": "Leaf", "pivot": [1., 1., 0.], "horn": [0., 1., 0.9], "turn": 1.5
+        });
+        let gate = serde_json::json!({ "leaves": [leaf, leaf] });
+        let gate: gate::Gate = serde_json::from_value(gate).unwrap();
+        let view = scene::Camera::new(1.6 * Vec3::Z, Vec3::new(0., 1., 0.9), 60.).unwrap();
+        assert!(gate.hint(view, false).starts_with('X'));
+        let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+        let walk = crate::people::tests::level(0.);
+        for (key, hint) in [(K::KeyT, "X   Wait an hour"), (K::KeyX, "")] {
+            for pressed in [true, false] {
+                let around = Around {
+                    floor: &mut floor,
+                    bout: None,
+                    errand: None,
+                    gate: Some(&gate),
+                    view,
+                    lens: view,
+                    weather: Default::default(),
+                };
+                if pressed {
+                    assert!(living.press(key, around));
+                } else {
+                    let mut frames = vec![walk.sample(0.)];
+                    living.advance(0.02, around, &mut frames).unwrap();
+                }
+            }
+            assert!(living.hint().starts_with(hint));
+        }
+        assert_eq!(living.passage.unwrap().seconds, 3600.);
     }
 
     #[test]

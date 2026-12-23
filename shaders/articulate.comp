@@ -23,6 +23,7 @@ layout(push_constant) uniform Dispatch {
     uint positionStart;
     uint count;
     uint cloth;
+    // The lowest bit asks for marks, the rest is the row of a seat.
     uint contact;
 } part;
 
@@ -51,6 +52,37 @@ void skin(Bind v,out vec3 p,out vec3 n){
     n=rotate(q,v.normal);
 }
 
+// The seat presses flesh and clothes flat. The joints alone would carry his
+// buttocks right through the wood. `Press::point` does the same.
+void press(inout vec3 p,inout vec3 n,Bone a,Bone b){
+    vec2 ahead=a.d.xy;
+    float x=dot(p.xy-a.q.xy,ahead);
+    float bend=sqrt(x*x+b.d.z);
+    float bones=a.q.z+.5*a.d.z*(x+bend);
+    float deep=bones-p.z;
+    // Beyond the front of the seat and near his knees the flesh is free.
+    vec2 wide=vec2(b.q.w,b.d.y-b.d.x);
+    vec2 t=clamp(vec2(dot(p.xy,b.q.xy)-b.q.z,x-b.d.x)/wide,0.,1.);
+    vec2 held=1.-t*t*(3.-2.*t);
+    float share=a.d.w*held.x*held.y;
+    if(deep<=0.||share<=0.)return;
+    float r=deep/max(bones-a.q.w,b.d.w);
+    float r6=r*r*r*r*r*r;
+    float less=pow(1.+r6,-1./6.);
+    float lift=deep*(1.-less);
+    p.z+=share*lift;
+    // How the new height changes with the old one and from place to place.
+    // The normal follows.
+    float keep=less/(1.+r6);
+    float up=1.-share*(1.-keep);
+    vec2 on=ahead*(share*.5*a.d.z*(1.+x/bend)*(1.-keep*(1.+r*r6)));
+    vec2 ends=6.*t*(1.-t)/wide*held.yx;
+    on-=a.d.w*lift*(b.q.xy*ends.x+ahead*ends.y);
+    n.z/=up;
+    n.xy-=on*n.z;
+    n=normalize(n);
+}
+
 void main(){
     uint i=gl_GlobalInvocationID.x;
     if(i>=part.count)return;
@@ -60,7 +92,7 @@ void main(){
     // Motion needs xyz. The spare word carries the immutable bind
     // coordinate used for stains, even when cloth moves off the body.
     float rest=1.;
-    if(part.contact!=0u){
+    if((part.contact&1u)!=0u){
         uint code=v.weight;
         if(!fitted){
             // 0.6 mm steps over the box of a standing man, as in rest_word.
@@ -90,6 +122,8 @@ void main(){
         if(fitted)p+=rotate(turn,v.rest);
         n=rotate(turn,n);
     }
+    uint seat=part.contact>>1u;
+    if(seat!=0u)press(p,n,joints[seat],joints[seat+1u]);
     positions[part.positionStart+i]=vec4(p,rest);
     vec2 skin=finish[part.bindStart+i];
     vertices[index].p=vec4(p,skin.x);

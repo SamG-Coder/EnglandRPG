@@ -14,7 +14,9 @@ use ash::{
 };
 use std::{
     cell::RefCell,
+    collections::BTreeMap,
     ffi::{CStr, c_void},
+    panic::Location,
     rc::Rc,
     sync::atomic::{AtomicUsize, Ordering},
     time::{Duration, Instant},
@@ -269,6 +271,8 @@ pub struct Gpu {
     budget_ext: bool,
     committed: std::cell::Cell<u64>,
     peak: std::cell::Cell<u64>,
+    /// Bytes on the card by the line that asked for them.
+    ledger: RefCell<BTreeMap<&'static Location<'static>, u64>>,
 }
 impl Drop for Gpu {
     fn drop(&mut self) {
@@ -665,6 +669,7 @@ impl Gpu {
                 budget_ext,
                 committed: 0.into(),
                 peak: 0.into(),
+                ledger: Default::default(),
             }))
         }
     }
@@ -765,7 +770,13 @@ impl Gpu {
                 }
             }
         }
-        serde_json::json!({"buffer_bytes":self.committed.get(),"peak_buffer_bytes":self.peak.get(),"driver_device_local_bytes":heaps})
+        // Which line of the program holds how many megabytes on the card.
+        let mut ledger: Vec<_> = (self.ledger.borrow().iter())
+            .map(|(at, bytes)| (bytes >> 20, format!("{}:{}", at.file(), at.line())))
+            .filter(|(megabytes, _)| *megabytes > 0)
+            .collect();
+        ledger.sort_unstable_by(|a, b| b.cmp(a));
+        serde_json::json!({"buffer_bytes":self.committed.get(),"peak_buffer_bytes":self.peak.get(),"driver_device_local_bytes":heaps,"ledger_megabytes":ledger})
     }
 }
 
@@ -778,6 +789,8 @@ pub struct Buffer {
     allocated: u64,
     host: bool,
     device_local: bool,
+    /// The line that asked for it, for the ledger.
+    owner: &'static Location<'static>,
 }
 impl Drop for Buffer {
     fn drop(&mut self) {
@@ -789,11 +802,18 @@ impl Drop for Buffer {
             self.gpu
                 .committed
                 .set(self.gpu.committed.get() - self.allocated);
+            if let Some(entry) = self.gpu.ledger.borrow_mut().get_mut(self.owner)
+                && self.device_local
+            {
+                *entry -= self.allocated;
+            }
         }
     }
 }
 impl Buffer {
+    #[track_caller]
     pub fn new(g: &Rc<Gpu>, size: u64, usage: Usage, host: bool) -> Result<Self> {
+        let owner = Location::caller();
         unsafe {
             ensure!(
                 size > 0 && (!usage.contains(Usage::STORAGE_BUFFER) || size <= g.max_storage),
@@ -814,6 +834,7 @@ impl Buffer {
                 allocated: 0,
                 host,
                 device_local: false,
+                owner,
             };
             let req = g.dev.get_buffer_memory_requirements(raw);
             let wanted = if host {
@@ -858,6 +879,9 @@ impl Buffer {
             buf.allocated = req.size;
             g.committed.set(g.committed.get() + req.size);
             g.peak.set(g.peak.get().max(g.committed.get()));
+            if buf.device_local {
+                *g.ledger.borrow_mut().entry(owner).or_default() += req.size;
+            }
             g.dev.bind_buffer_memory(raw, buf.memory, 0)?;
             Ok(buf)
         }
