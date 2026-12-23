@@ -246,10 +246,10 @@ def atlas(first, seed=728):
     return coarse(planes)
 
 
-def coarse(planes):
+def coarse(planes, steps=(8, 10, 24)):
     """Fewer shades than a chart could have. On rough wood nobody sees it, and
     the file gets half as large."""
-    for plane, step in zip(planes, (8, 10, 24), strict=True):
+    for plane, step in zip(planes, steps, strict=True):
         part = plane[:, :, :3].astype(int)
         part = 128 + step * np.round((part - 128) / step)
         plane[:, :, :3] = np.where(plane[:, :, :3] == 255, 255, np.clip(part, 0, 255))
