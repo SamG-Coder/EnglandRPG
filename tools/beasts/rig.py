@@ -90,11 +90,12 @@ def owners(p, k):
     y, z = p[:, 1], p[:, 2]
     # The flank below stays with the ribs. So no more than three joints meet at the thigh.
     own[(y > 0.27) & ((z > 0.95) | (y > 0.42))] = k["croup"]
-    neck = root_of_neck(p) > 0
+    # The skin below the neck comes up out of the breast, so it goes with the trunk for a while.
+    neck = root_of_neck(p) > 0.064 * np.interp(z, [0.70, 0.80, 1.00, 1.15], [0, 1, 1, 0])
     own[neck] = k["neck-1"]
     for name in ("neck-2", "neck-3"):
         own[neck & beyond(p, *bend(k, name, {"neck-2": "neck-3", "neck-3": "head"}[name]))] = k[name]
-    skull = beyond(p, (-0.945, 1.32), (-0.970, -0.2425))
+    skull = beyond(p, (-0.945, 1.32), (-0.970, -0.2425)) & ((z > 1.32) | (y < -0.947))
     own[skull] = k["head"]
     s, d = head_axes(p)
     line = np.interp(s, [0.095, 0.14, 0.20, 0.30, 0.45, 0.48, 0.512, 0.54, 0.60], [0.120, 0.185, 0.205, 0.165, 0.1095, 0.1125, 0.1135, 0.1125, 0.107])
@@ -155,14 +156,15 @@ def width(p, own, k):
     w = np.where(skull, np.interp(s, [0.0, 0.10, 0.40, 0.46], [0.040, 0.026, 0.020, 0.012]), w)
     w = np.where(np.char.startswith(names, "ear"), 0.009, w)
     w = np.where(np.char.startswith(names, "tail"), 0.022, w)
-    w = np.where(np.char.startswith(names, "neck"), 0.055, w)
+    w = np.where(np.char.startswith(names, "neck"), 0.065, w)
     # In front of the stifle and behind it the skin has to give way far.
     w = w + 0.045 * np.exp(-(((p[:, 1] - 0.27) / 0.10) ** 2 + ((z - 0.74) / 0.12) ** 2))
     w = w + 0.075 * np.exp(-(((p[:, 1] - 0.55) / 0.10) ** 2 + ((z - 0.67) / 0.09) ** 2))
     # A neck that goes down takes the skin of the breast and of the shoulders with it, but not the withers.
     off = np.abs(root_of_neck(p))
     low = np.interp(z, [0.60, 0.72, 1.05, 1.20], [0, 1, 1, 0])
-    return np.maximum(w, 0.110 * np.interp(off, [0.05, 0.24], [1, 0]) * low)
+    far = np.where(np.char.startswith(names, "neck"), 0.088, 0.110)
+    return np.maximum(w, far * np.interp(off, [0.05, 0.24], [1, 0]) * low)
 
 
 def runner(p, t, reach):
