@@ -2,6 +2,7 @@ use super::*;
 use crate::people::{Locomotion, tests::level};
 use std::{
     f32::consts::{PI, TAU},
+    ops::Range,
     path::PathBuf,
 };
 
@@ -261,20 +262,28 @@ fn a_man_who_stands_has_no_seat_below_his_thighs() {
     }
 }
 
-/// The highest point of a part of the scene above a place.
-fn surface(scene: &crate::scene::Scene, name: &str, at: Vec2) -> Option<f32> {
-    let part = scene.parts.iter().find(|p| p.name == name)?;
-    let first = part.first as usize * 3;
-    let corners = &scene.indices[first..first + part.count as usize * 3];
-    let above = corners.chunks_exact(3).filter_map(|t| {
-        let [a, b, c] = [0, 1, 2].map(|k| scene.vertices[t[k] as usize].position.truncate());
+/// How high these triangles are above a place.
+fn heights(all: impl Iterator<Item = [Vec3; 3]>, at: Vec2) -> impl Iterator<Item = f32> {
+    all.filter_map(move |[a, b, c]| {
         let [u, v, w] = [b - a, c - a, at.extend(0.) - a].map(Vec3::truncate);
         let all = u.perp_dot(v);
         let [s, t] = [w.perp_dot(v) / all, u.perp_dot(w) / all];
         (all != 0. && s >= 0. && t >= 0. && s + t <= 1.)
             .then_some(a.z + s * (b.z - a.z) + t * (c.z - a.z))
-    });
-    above.max_by(f32::total_cmp)
+    })
+}
+
+fn triangles(scene: &crate::scene::Scene, part: Range<usize>) -> impl Iterator<Item = [Vec3; 3]> {
+    let corners = scene.indices[3 * part.start..3 * part.end].chunks_exact(3);
+    corners.map(|t| [0, 1, 2].map(|k| scene.vertices[t[k] as usize].position.truncate()))
+}
+
+/// The highest point of a part of the scene above a place.
+fn surface(scene: &crate::scene::Scene, name: &str, at: Vec2) -> Option<f32> {
+    let part = scene.parts.iter().find(|p| p.name == name)?;
+    let first = part.first as usize;
+    let all = triangles(scene, first..first + part.count as usize);
+    heights(all, at).max_by(f32::total_cmp)
 }
 
 #[test]
@@ -338,13 +347,13 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         let along = (point - hilt).normalize();
         let lies = (-2..18).map(|n| 0.05 * n as f32 * along);
         let cross = [-0.1, 0.1].map(|across| 0.06 * along + across * along.perp());
+        let close = |t: &[Vec3; 3]| t.iter().any(|p| p.truncate().distance(hilt) < 1.5);
+        let near: Vec<_> = (triangles(&scene, 0..scene.indices.len() / 3))
+            .filter(close)
+            .collect();
         for at in lies.chain(cross).map(|d| hilt + d) {
             let low = ground.ground_height(at);
-            let tops = scene
-                .parts
-                .iter()
-                .map(|part| surface(&scene, &part.name, at));
-            let tops = tops.flatten().filter(|z| *z < low + 0.5);
+            let tops = heights(near.iter().copied(), at).filter(|z| *z < low + 0.5);
             let high = tops.fold(low, f32::max) - low;
             assert!(high < 0.03, "{} {at}: {high:.3}", seat.id);
         }
