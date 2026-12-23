@@ -68,7 +68,9 @@ def stalks(rng):
         streak = objects.noise(130 + k, h, w, (90, 0.9))
         cloud = objects.noise(160 + k, h, w, (70, 6))
         spot = np.clip(objects.noise(190 + k, h, w, (2.2, 1.0)) - 1.9, 0, 1)
-        colour = TONES[k % len(TONES)] * rng.uniform(0.95, 1.06) * (1 + 0.09 * streak + 0.045 * fine + 0.06 * cloud)[..., None]
+        colour = TONES[k % len(TONES)] * rng.uniform(0.95, 1.06) * (
+            1 + 0.09 * streak + 0.045 * fine + 0.06 * cloud
+        )[..., None]
         # Four knots, close together near the ground. Above each of them the
         # foot of a leaf is wrapped round the stalk.
         knots = np.cumsum(rng.uniform((0.035, 0.07, 0.11, 0.16), (0.07, 0.12, 0.17, 0.25)))
@@ -109,7 +111,9 @@ def mat(rng):
     def draw(rng):
         long = int(rng.uniform(260, 1000))
         c = np.arange(long)
-        middle = rng.uniform(0, h) + rng.normal(0, 0.055) * (c - long / 2) + rng.uniform(-5, 5) * np.sin(np.pi * c / long)
+        middle = (
+            rng.uniform(0, h) + rng.normal(0, 0.055) * (c - long / 2) + rng.uniform(-5, 5) * np.sin(np.pi * c / long)
+        )
         radius = rng.uniform(2.6, 4.3)
         row = np.floor(middle)[None] + np.arange(-5, 6)[:, None]
         d = (row - middle[None]) / radius
@@ -298,7 +302,9 @@ def leaves(rng):
         tone = np.array([(186, 166, 124), (172, 148, 104), (196, 176, 134), (158, 138, 98)], dtype=float)[k % 4]
         vein = np.cos(TAU * 3 * v)
         colour = tone * (1 + 0.07 * fine + 0.10 * cloud + 0.05 * vein)[..., None]
-        colour = mix(colour, [118, 88, 52], 0.6 * np.clip(0.7 * spot + 0.35 * ease(0.7, 1, np.abs(v)) * (cloud > 0.3), 0, 1))
+        colour = mix(
+            colour, [118, 88, 52], 0.6 * np.clip(0.7 * spot + 0.35 * ease(0.7, 1, np.abs(v)) * (cloud > 0.3), 0, 1)
+        )
         height = 0.00004 * vein + 0.00002 * fine + 0.00018 * np.exp(-((v / 0.12) ** 2))
         parts.append(objects.chart(colour, 0.78 + 0.04 * fine, height, (0.0010, 0.00075)))
     return [np.concatenate(planes) for planes in zip(*parts, strict=True)]
@@ -384,7 +390,9 @@ def tubes(path, radius, up, which, start=0.0, sides=4, flat=1.0, tint=1.0, rough
     radius = np.broadcast_to(radius, (count, rings))[..., None, None]
     n = a[:, None] * side[:, :, None] * flat + b[:, None] * up[:, :, None]
     p = path[:, :, None] + radius * (a[:, None] * side[:, :, None] + flat * b[:, None] * up[:, :, None])
-    run = np.concatenate([np.zeros((count, 1)), np.cumsum(np.linalg.norm(np.diff(path, axis=1), axis=2), axis=1)], axis=1)
+    run = np.concatenate(
+        [np.zeros((count, 1)), np.cumsum(np.linalg.norm(np.diff(path, axis=1), axis=2), axis=1)], axis=1
+    )
     u = (np.broadcast_to(start, (count,))[:, None] + run) / RUN
     v = np.arange(3) / 2 if open_ else to_and_fro(np.arange(sides) / sides, 0.5)
     row = (np.asarray(which) % (STALKS - wide + 1))[:, None, None] * EACH + 0.5 + v * (wide * EACH - 1)
@@ -435,9 +443,17 @@ def crowns(foot, ahead, out, long, wide, three, which, tint=1.0):
     side = unit(np.cross(ahead, out))
     out = np.cross(side, ahead)
     if three:
-        form = [(0, 0, 0), (0.44, -1, 0), (0.46, -0.44, 0.74), (0.46, 0.44, 0.74), (0.44, 1, 0), (0.93, -0.86, 0.10), (1.0, 0, 0.62), (0.93, 0.86, 0.10)]
-        look = [(-0.7, 0, 1), (0, -1, 0.15), (0, -0.40, 1), (0, 0.40, 1), (0, 1, 0.15), (0.5, -0.8, 0.4), (0.6, 0, 1), (0.5, 0.8, 0.4)]
-        place = [(0, 0.5), (0.44, 0.03), (0.46, 0.32), (0.46, 0.68), (0.44, 0.97), (0.96, 0.17), (1.0, 0.5), (0.96, 0.83)]
+        form = [
+            (0, 0, 0), (0.44, -1, 0), (0.46, -0.44, 0.74), (0.46, 0.44, 0.74), (0.44, 1, 0), (0.93, -0.86, 0.10),
+            (1.0, 0, 0.62), (0.93, 0.86, 0.10)
+        ]
+        look = [
+            (-0.7, 0, 1), (0, -1, 0.15), (0, -0.40, 1), (0, 0.40, 1), (0, 1, 0.15), (0.5, -0.8, 0.4), (0.6, 0, 1),
+            (0.5, 0.8, 0.4)
+        ]
+        place = [
+            (0, 0.5), (0.44, 0.03), (0.46, 0.32), (0.46, 0.68), (0.44, 0.97), (0.96, 0.17), (1.0, 0.5), (0.96, 0.83)
+        ]
         faces = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (1, 5, 2), (2, 6, 3), (3, 7, 4)]
     else:
         form = [(0, 0, 0), (0.46, -1, 0), (0.48, 0, 0.78), (0.46, 1, 0), (0.95, -0.70, 0.20), (0.95, 0.70, 0.20)]
@@ -461,7 +477,10 @@ def bristles(foot, tip, out, wide):
     out = np.cross(side, ahead)
     p = np.stack([foot - wide * side, foot + 0.8 * wide * out, foot + wide * side, tip], axis=-2)
     n = np.stack([out - side, out, out + side, out], axis=-2)
-    uv = np.broadcast_to(np.stack([np.array([0.60, 0.60, 0.60, 0.70]), (np.array([2, 6, 10, 6]) + 0.5) / HIGH], axis=-1), (*p.shape[:-1], 2))
+    uv = np.broadcast_to(
+        np.stack([np.array([0.60, 0.60, 0.60, 0.70]), (np.array([2, 6, 10, 6]) + 0.5) / HIGH], axis=-1),
+        (*p.shape[:-1], 2)
+    )
     v = surface(p, n, uv, 0.95)
     return many(v.reshape(-1, 4, 16), np.array([[0, 1, 3], [1, 2, 3]]))
 
@@ -492,7 +511,11 @@ def ears(rng, foot, ahead, face, long, places, husks=3, beard=None, tint=1.0, ke
     n = len(at)
     reach = 0.0130 * size * rng.uniform(0.92, 1.10, n)
     shade = np.broadcast_to(base, (count, places))[there] * rng.uniform(0.90, 1.08, n)
-    parts = [crowns(at, way, out, reach, 0.0040 * size * rng.uniform(0.92, 1.08, n), husks == 3, rng.integers(4, size=n), shade)]
+    parts = [
+        crowns(
+            at, way, out, reach, 0.0040 * size * rng.uniform(0.92, 1.08, n), husks == 3, rng.integers(4, size=n), shade
+        )
+    ]
     if beard is not None:
         long_ = np.broadcast_to(np.asarray(beard)[:, None], (count, places))[there]
         has = long_ > 0
@@ -509,16 +532,23 @@ def ears(rng, foot, ahead, face, long, places, husks=3, beard=None, tint=1.0, ke
     return parts
 
 
-def far_ears(rng, foot, ahead, out, long, tint=1.0):
+def far_ears(rng, foot, ahead, out, long, tint=1.0, wide=0.0052):
     """Ears in the shadow of others: a narrow leaf with a keel, which carries
-    the picture of many."""
+    the picture of many. wide is half its width."""
     count = len(foot)
     ahead = unit(ahead)
     side = unit(np.cross(ahead, out))
     out = np.cross(side, ahead)
-    form = np.array([(0, 0, 0), (0.28, -1, 0), (0.30, 0, 0.9), (0.28, 1, 0), (0.70, -0.92, 0), (0.72, 0, 0.9), (0.70, 0.92, 0), (1, 0, 0.2)])
-    look = np.array([(-0.5, 0, 1), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0.6, 0, 1)])
-    size = np.stack([long, np.full(count, 0.0052), np.full(count, 0.0056)], axis=1)
+    form = np.array(
+        [
+            (0, 0, 0), (0.28, -1, 0), (0.30, 0, 0.9), (0.28, 1, 0), (0.70, -0.92, 0), (0.72, 0, 0.9), (0.70, 0.92, 0),
+            (1, 0, 0.2)
+        ]
+    )
+    look = np.array(
+        [(-0.5, 0, 1), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0.6, 0, 1)]
+    )
+    size = np.stack([long, np.full(count, wide), np.full(count, wide)], axis=1)
     axes = np.stack([ahead, side, out], axis=1)
     p = foot[:, None] + np.einsum("kj,cj,cjx->ckx", form, size, axes)
     n = np.einsum("kj,cjx->ckx", look, axes)
@@ -529,25 +559,42 @@ def far_ears(rng, foot, ahead, out, long, tint=1.0):
     return many(surface(p, n, uv, shade), faces)
 
 
-def grains(rng, at, up, turn, size=1.0, tint=1.0):
-    """Grains that lie on something, without the side below."""
+def grains(rng, at, up, turn, size=1.0, tint=1.0, soft=0.0, plain=False):
+    """Grains that lie on something, without the side below. soft turns their
+    sides to the light, for those that lie among others. Of a plain one no more
+    than the back stands out."""
     count = len(at)
     up = unit(up)
     ahead = np.stack([np.cos(turn), np.sin(turn), np.zeros(count)], axis=1)
     side = unit(np.cross(up, ahead))
     ahead = np.cross(side, up)
-    form = np.array([(-1, 0, 0), (-0.48, -0.88, 0.05), (0.42, -0.94, 0.05), (1, 0, 0), (0.42, 0.94, 0.05), (-0.48, 0.88, 0.05),
-                     (-0.42, 0, 0.98), (0.40, 0, 1.0)])  # fmt: skip
-    look = np.array([(-1, 0, 0.35), (-0.5, -0.9, 0.35), (0.4, -0.95, 0.35), (1, 0, 0.35), (0.4, 0.95, 0.35), (-0.5, 0.9, 0.35),
-                     (-0.35, 0, 1), (0.35, 0, 1)])  # fmt: skip
-    size = np.broadcast_to(size, (count,))[:, None] * np.stack([rng.uniform(0.0029, 0.0035, count), rng.uniform(0.0015, 0.0018, count),
-                                                                 rng.uniform(0.0014, 0.0019, count)], axis=1)  # fmt: skip
+    form = np.array(
+        [
+            (-1, 0, 0), (-0.48, -0.88, 0.05), (0.42, -0.94, 0.05), (1, 0, 0), (0.42, 0.94, 0.05), (-0.48, 0.88, 0.05),
+            (-0.42, 0, 0.98), (0.40, 0, 1.0)
+        ]
+    )
+    look = np.array(
+        [
+            (-1, 0, 0.35), (-0.5, -0.9, 0.35), (0.4, -0.95, 0.35), (1, 0, 0.35), (0.4, 0.95, 0.35), (-0.5, 0.9, 0.35),
+            (-0.35, 0, 1), (0.35, 0, 1)
+        ]
+    )
+    faces = np.array([[0, 1, 6], [1, 2, 7], [1, 7, 6], [2, 3, 7], [3, 4, 7], [4, 5, 6], [4, 6, 7], [5, 0, 6]])
+    if plain:
+        form = np.array([(-1, 0, 0), (0, -0.92, 0), (1, 0, 0), (0, 0.92, 0), (0, 0, 1.0)])
+        look = np.array([(-1, 0, 0.5), (0, -1, 0.5), (1, 0, 0.5), (0, 1, 0.5), (0, 0, 1)])
+        faces = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
+    look = look + [0, 0, soft]
+    size = np.broadcast_to(size, (count,))[:, None] * np.stack(
+        [rng.uniform(0.0029, 0.0035, count), rng.uniform(0.0015, 0.0018, count), rng.uniform(0.0014, 0.0019, count)],
+        axis=1
+    )
     axes = np.stack([ahead, side, up], axis=1)
     p = at[:, None] + np.einsum("kj,cj,cjx->ckx", form, size, axes)
     n = np.einsum("kj,cjx->ckx", look, axes)
     uv = on(GRAIN, rng.integers(4, size=count)[:, None], 0.5 + 0.48 * form[:, 0], 0.5 + 0.48 * form[:, 1])
-    tint = np.broadcast_to(np.asarray(tint, dtype=float).reshape(-1, 1, 1), (count, 8, 1))
-    faces = np.array([[0, 1, 6], [1, 2, 7], [1, 7, 6], [2, 3, 7], [3, 4, 7], [4, 5, 6], [4, 6, 7], [5, 0, 6]])
+    tint = np.broadcast_to(np.asarray(tint, dtype=float).reshape(-1, 1, 1), (count, len(form), 1))
     return many(surface(p, n, uv, tint), faces)
 
 
@@ -564,7 +611,12 @@ def blades(rng, path, out, wide, tint=1.0):
     side, out = (np.cos(curl)[..., None] * side + np.sin(curl)[..., None] * out,
                  np.cos(curl)[..., None] * out - np.sin(curl)[..., None] * side)  # fmt: skip
     fold = 0.45 * half
-    p = np.stack([path - half[..., None] * side + fold[..., None] * out, path, path + half[..., None] * side + fold[..., None] * out], axis=2)
+    p = np.stack(
+        [
+            path - half[..., None] * side + fold[..., None] * out, path,
+            path + half[..., None] * side + fold[..., None] * out
+        ], axis=2
+    )
     n = np.stack([out + 0.5 * side, out, out - 0.5 * side], axis=2)
     uv = on(LEAF, rng.integers(8, size=count)[:, None, None], t[:, None], np.array([0.0, 0.5, 1.0]))
     tint = np.broadcast_to(np.asarray(tint, dtype=float).reshape(-1, 1, 1, 1), (count, rings, 3, 1))
