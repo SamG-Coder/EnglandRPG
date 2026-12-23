@@ -4,14 +4,22 @@ The owner asked on 23 December 2026 for optimisation, upkeep and more people in 
 
 ## What one man costs
 
-The village has 94 people who live by the clock, and only four of them can have a body. These are figures for one man with threads of hair, on an RTX 5080.
+The village has 94 people who live by the clock, and only fitted men among them have a body. These are figures for one more man with the full model, on an RTX 5080.
 
-| | Now | Where it goes |
+| | On the morning of 23 December | With smaller people |
+|---|---:|---:|
+| Corners, joints, faces and hair | 325 MiB | 243 MiB |
+| Ray structures | 247 MiB | 152 MiB |
+| Maps | 96 MiB | 96 MiB |
+| **On the card** | **about 700 MiB** | **491 MiB** |
+
+| Time | | Where it goes |
 |---|---|---|
-| Memory on the card | 700 MiB | Ray structures 275, hair 90, positions of this and the last picture 77, corners 73, maps 61, joints 41, faces 28 |
 | Moving him, on the card | 1.4 ms a picture | 340,000 faces of skin, two million of clothes and 1.1 to 1.7 million pieces of hair are moved, and their structures refitted |
 | Clothes, on the processor | about 1 ms of waiting | Every fold of every garment is solved, whoever looks at it |
 | At rest or out of sight | 0 ms | A pose that has not changed costs nothing |
+
+Of the 491 MiB 255 are the same in every pose and 236 belong to the pose he is in. The Village without anybody takes 4.7 GiB. By that sum fourteen full models fit below four fifths of the card at 2560 × 1440. **Memory no longer limits their number, time does**: each man who moves takes 1.4 ms.
 
 He costs the same at an arm's length and at eighty metres, where he is forty pixels tall. Of his 270,000 hairs 170,000 are down on the body, 1.4 mm long and 0.014 mm wide. All of it together covers 0.4 % of his skin, and nobody can see it from two metres away. That is where the room for others lies.
 
