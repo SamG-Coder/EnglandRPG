@@ -4,7 +4,11 @@ use super::{Capacity, Scene, Vertex, map_address, map_entries, map_words};
 use crate::bulk;
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
-use crate::people::{Actor, Piece, Region, Stretch, Walk, Wear, cloth, lids::Lids};
+use crate::people::{
+    Actor, Piece, Region, Stretch, Walk, Wear, cloth,
+    lids::Lids,
+    mouth::{self, Mouth},
+};
 use anyhow::{Context, Result, ensure};
 use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
@@ -421,10 +425,21 @@ impl Outfit {
                     end = ids.iter().max().unwrap() + 1;
                     let range = first..end;
                     let point = |k: u32| scene.vertices[k as usize].position.truncate();
+                    let mut lips = vec![];
                     if section.layer == Layer::Skin && openings.is_none() {
                         openings = Lids::read(&a.walk, point, ids);
+                        // People eat where they live by the clock.
+                        if self.change {
+                            let lining = |k: u32| scene.vertices[k as usize].uv.z == -1.;
+                            let found = Mouth::read(&a.walk, ids, point, lining);
+                            if let Some((mouth, own)) = found {
+                                let walk = std::sync::Arc::get_mut(&mut a.walk);
+                                walk.context("a shared walk")?.mouth = Some(mouth);
+                                lips = own;
+                            }
+                        }
                     }
-                    let lids = match (&openings, section.layer) {
+                    let mut lids = match (&openings, section.layer) {
                         (Some(l), Layer::Skin) => l.surface(range.clone(), point),
                         (Some(l), Layer::Eyes) if section.binding.is_none() => {
                             l.surface(range.clone(), point)
@@ -437,6 +452,11 @@ impl Outfit {
                             && ((section.layer == Layer::Eyes && section.binding.is_none())
                                 || (section.layer == Layer::Hair
                                     && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
+                    if section.layer == Layer::Hair && !rigid {
+                        lids.extend(mouth::strands(&a.walk, range.clone(), ids, point));
+                    }
+                    lids.extend(lips);
+                    lids.sort_by_key(|(k, _)| *k);
                     part.kind = if rigid {
                         Kind::Head
                     } else {

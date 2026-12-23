@@ -197,7 +197,7 @@ pub(super) struct Light {
     /// How much of the colours is lost out there, and how far the eyes go by
     /// the light of fires instead of the day's.
     grey: f32,
-    dark: f32,
+    pub dark: f32,
 }
 
 impl Light {
@@ -256,9 +256,18 @@ impl Light {
         }
     }
 
+    /// How much light level ground gets, against the old day. The floor of a
+    /// room gets nearly all of it from the sun in its door and windows. C
+    pub fn ground(&self, indoors: f32) -> f32 {
+        let direct = SEEN.dot(self.tint) * self.lamp.z.max(0.) / OLD;
+        let from_sky = 0.315 - 0.265 * indoors;
+        (1. - from_sky) * direct + from_sky * self.sky
+    }
+
     /// The pose stands in this light, for eyes that have opened by `stops`.
-    /// `fire` is how much they have got used to a fire near them.
-    pub fn show(&self, pose: &mut Pose, stops: f32, fire: f32) {
+    /// `fire` is how much they have got used to a fire near them, and `room`
+    /// how much to a torch in a dark room.
+    pub fn show(&self, pose: &mut Pose, stops: f32, fire: f32, room: f32) {
         let old = pose.light[0].truncate().normalize_or_zero();
         let turn = Quat::from_rotation_arc(old, self.lamp);
         for edge in &mut pose.light[..3] {
@@ -271,9 +280,10 @@ impl Light {
         let mut words = self.words;
         words[5].y = eyes * fire;
         words[5].z = 0.7 * self.grey * (1. - fire);
-        words[5].w = self.dark * (0.35 + 0.65 * fire);
+        words[5].w = (self.dark * (0.35 + 0.65 * fire)).max(room);
         pose.hour = Some(Hour {
             eyes,
+            shown: 0.,
             sky: self.sky * far,
             words,
         });
@@ -301,9 +311,7 @@ mod tests {
     /// How bright a wide view looks and how bright level ground does, in
     /// stops against the old day.
     fn looks(light: &Light) -> [f32; 2] {
-        let direct = SEEN.dot(light.tint) * light.lamp.z.max(0.) / OLD;
-        let ground = 0.685 * direct + 0.315 * light.sky;
-        [seen(light.sky, light.tint), ground].map(|l| l.log2() + light.open)
+        [seen(light.sky, light.tint), light.ground(0.)].map(|l| l.log2() + light.open)
     }
 
     #[test]

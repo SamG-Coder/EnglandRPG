@@ -43,6 +43,8 @@ pub(super) fn append(scene: &mut Scene, rooms: usize) {
         // A point on the wearer keeps the bounds of this part inside him.
         let mut blank = scene.vertices[scene.actors[actor].pieces[0].range.start as usize];
         blank.uv = Vec4::new(0., 0., -1., 0.);
+        // With a map a tint may be brighter than any colour is without one.
+        blank.color = blank.color.min(Vec4::ONE);
         scene.vertices.resize(first as usize + VERTICES, blank);
         let placement = scene
             .parts

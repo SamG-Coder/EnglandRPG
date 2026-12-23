@@ -2,6 +2,8 @@
 //! contact, or minimum damage on a click. While the button is held the sword
 //! follows the mouse, and it cuts back the other way once he lets go. A
 //! longer pull winds up his whole body. Angles use screen right and up.
+mod heavy;
+
 use super::Make;
 use crate::people::Guard;
 use glam::{Quat, Vec2, Vec3};
@@ -17,7 +19,7 @@ const DRAWN: f32 = 133.;
 const WOUND: [f32; 2] = [180., 420.];
 /// What he spends in a full swing beyond the effort of a quick cut.
 pub(super) const ALL: f32 = 0.25;
-/// How much of that he winds up each second.
+/// How much of that he winds up each second with the first sword.
 const WINDING: f32 = 3.2;
 /// Share of a full wind-up that he needs before his body goes along.
 const EARLY: f32 = 0.3;
@@ -241,6 +243,16 @@ const CUTS: [[f32; 15]; 16] = [
     ],
 ];
 
+/// One stroke on his own screen: where the blade goes, how far he has wound
+/// up for it from a quick cut to a full swing, and how far his sword is from
+/// the first one to the heavy one that strokes were found for.
+#[derive(Clone, Copy)]
+struct Line {
+    dir: Vec2,
+    wind: f32,
+    heft: f32,
+}
+
 /// Something between two arms, each given by its seven joints and more.
 /// Knuckles up and knuckles down are two ways to hold the same line, with
 /// nothing useful between them. Then it is the nearer one.
@@ -256,9 +268,16 @@ fn row(dir: Vec2) -> (usize, f32) {
     (turns as usize % 16, turns.fract())
 }
 
-fn arc(dir: Vec2) -> Arc {
-    let (i, t) = row(dir);
-    let v = between(CUTS[i], CUTS[(i + 1) % 16], t);
+/// The figures of one direction for a sword between the first and a heavy one.
+fn figures<const N: usize>(tables: [&[[f32; N]; 16]; 2], i: usize, heft: f32) -> [f32; N] {
+    let [light, heavy] = tables.map(|table| table[i % 16]);
+    std::array::from_fn(|k| mix(light[k], heavy[k], heft))
+}
+
+fn arc(line: Line) -> Arc {
+    let (i, t) = row(line.dir);
+    let cut = |i| figures([&CUTS, &heavy::CUTS], i, line.heft);
+    let v = between(cut(i), cut(i + 1), t);
     Arc {
         drawn: std::array::from_fn(|k| v[k]),
         reach: Vec3::new(v[7], v[8], v[9]),
@@ -362,29 +381,33 @@ const SWINGS: [[f32; FULL]; 16] = [
     ],
 ];
 
+fn swings(i: usize, heft: f32) -> [f32; FULL] {
+    figures([&SWINGS, &heavy::SWINGS], i, heft)
+}
+
 /// Two arms that lie on either side of him, or fold different ways, have
 /// nothing useful between them.
-fn apart(i: usize) -> bool {
-    let (a, b) = (SWINGS[i], SWINGS[(i + 1) % 16]);
+fn apart(i: usize, heft: f32) -> bool {
+    let (a, b) = (swings(i, heft), swings(i + 1, heft));
     (0..7).map(|k| (b[k] - a[k]).powi(2)).sum::<f32>() > 0.9 * 0.9
 }
 
 /// Where he has to choose between two such arms, he also cuts more along
 /// the line that suits the one he takes.
-fn settle(dir: Vec2, wind: f32) -> Vec2 {
-    let (i, t) = row(dir);
-    if wind <= 0. || !apart(i) {
-        return dir;
+fn settle(line: Line) -> Vec2 {
+    let (i, t) = row(line.dir);
+    if line.wind <= 0. || !apart(i, line.heft) {
+        return line.dir;
     }
     let near = t.round();
-    let t = near + (t - near) * (1. - 0.6 * wind);
+    let t = near + (t - near) * (1. - 0.6 * line.wind);
     Vec2::from_angle((i as f32 + t) * std::f32::consts::TAU / 16.)
 }
 
-fn swing(dir: Vec2) -> Swing {
-    let (i, t) = row(dir);
-    let t = if apart(i) { t.round() } else { t };
-    let v = between(SWINGS[i], SWINGS[(i + 1) % 16], t);
+fn swing(line: Line) -> Swing {
+    let (i, t) = row(line.dir);
+    let t = if apart(i, line.heft) { t.round() } else { t };
+    let v = between(swings(i, line.heft), swings(i + 1, line.heft), t);
     Swing {
         arc: Arc {
             drawn: std::array::from_fn(|k| v[k]),
@@ -409,13 +432,13 @@ fn mix(a: f32, b: f32, wind: f32) -> f32 {
     a + (b - a) * wind
 }
 
-fn drawn(dir: Vec2, wind: f32) -> [f32; 7] {
-    let quick = arc(dir).drawn;
-    if wind <= 0. {
+fn drawn(line: Line) -> [f32; 7] {
+    let quick = arc(line).drawn;
+    if line.wind <= 0. {
         return quick;
     }
-    let full = swing(dir).arc.drawn;
-    std::array::from_fn(|k| mix(quick[k], full[k], wind))
+    let full = swing(line).arc.drawn;
+    std::array::from_fn(|k| mix(quick[k], full[k], line.wind))
 }
 
 /// How far he can wind up. For a cut from his left the arm lies across his
@@ -425,8 +448,8 @@ fn room(dir: Vec2) -> f32 {
 }
 
 /// How far this arm has come from a quick cut to a full swing.
-fn wound(dir: Vec2, arm: [f32; 7]) -> f32 {
-    let (quick, full) = (arc(dir).drawn, swing(dir).arc.drawn);
+fn wound(line: Line, arm: [f32; 7]) -> f32 {
+    let (quick, full) = (arc(line).drawn, swing(line).arc.drawn);
     let (mut along, mut whole) = (0., 0.);
     for k in 0..7 {
         let way = full[k] - quick[k];
@@ -438,13 +461,13 @@ fn wound(dir: Vec2, arm: [f32; 7]) -> f32 {
 
 /// How far the whole cut turns about the shoulder, to his left and up, so
 /// that the blade meets what he aims at where it points straight ahead.
-fn toward(dir: Vec2, wind: f32, aim: Option<Vec3>) -> Vec2 {
+fn toward(line: Line, aim: Option<Vec3>) -> Vec2 {
     let Some(aim) = aim else {
         return Vec2::ZERO;
     };
-    let mut hand = arc(dir).reach;
-    if wind > 0. {
-        hand = hand.lerp(swing(dir).arc.reach, wind);
+    let mut hand = arc(line).reach;
+    if line.wind > 0. {
+        hand = hand.lerp(swing(line).arc.reach, line.wind);
     }
     let (at, own) = (aim - SHOULDER, hand - SHOULDER);
     let far = at.truncate().length().max(0.5);
@@ -460,7 +483,8 @@ fn turned(t: f32) -> f32 {
 }
 
 /// How the body goes along with a cut. The hips lead.
-fn body(dir: Vec2, wind: f32, t: f32) -> Guard {
+fn body(line: Line, t: f32) -> Guard {
+    let Line { dir, wind, .. } = line;
     let axis = Vec3::new(-dir.x, 0., dir.y);
     let swing = 2. * ease((t + 0.045) / 0.94) - 1.;
     let arm = ease(t / 0.96);
@@ -481,7 +505,7 @@ fn body(dir: Vec2, wind: f32, t: f32) -> Guard {
     if wind <= 0. {
         return quick;
     }
-    let full = self::swing(dir);
+    let full = self::swing(line);
     let turned = ease((t + 0.03) / full.lead);
     let leant = ease(t / 0.70);
     let whole = Guard {
@@ -503,13 +527,14 @@ fn body(dir: Vec2, wind: f32, t: f32) -> Guard {
 /// From where the arm was drawn back to, the shoulder brings the hand
 /// through and the wrist brings the blade round last. Sweep the actual
 /// blade returned by the arm, never this arc.
-fn path(dir: Vec2, wind: f32, from: Guard, aim: Option<Vec3>, t: f32) -> Guard {
+fn path(line: Line, from: Guard, aim: Option<Vec3>, t: f32) -> Guard {
+    let Line { dir, wind, .. } = line;
     let axis = Vec3::new(-dir.x, 0., dir.y);
     let side = axis.cross(Vec3::Y);
-    let mut cut = arc(dir);
+    let mut cut = arc(line);
     let (mut late, mut set) = (1., 0.10);
     if wind > 0. {
-        let full = swing(dir);
+        let full = swing(line);
         cut.reach = cut.reach.lerp(full.arc.reach, wind);
         cut.end = cut.end.lerp(full.arc.end, wind);
         cut.past = mix(cut.past, full.arc.past, wind);
@@ -534,14 +559,14 @@ fn path(dir: Vec2, wind: f32, from: Guard, aim: Option<Vec3>, t: f32) -> Guard {
     let bend = cut.reach * 2. - (from.grip + cut.end) * 0.5;
     let left = 1. - arm;
     let grip = from.grip * (left * left) + bend * (2. * arm * left) + cut.end * (arm * arm);
-    let by = toward(dir, wind, aim) * turned(t);
+    let by = toward(line, aim) * turned(t);
     let turn = Quat::from_rotation_z(by.x) * Quat::from_rotation_x(-by.y);
     Guard {
         grip: SHOULDER + turn * (grip - SHOULDER),
         blade: turn * (Vec3::NEG_Y * cos + axis * sin + side * lay).normalize(),
         edge: turn * (axis * cos + Vec3::Y * sin),
         cut: true,
-        ..body(dir, wind, t)
+        ..body(line, t)
     }
 }
 
@@ -835,6 +860,7 @@ impl Stroke {
     /// in his hand.
     pub fn advance(&mut self, dt: f32, able: f32, make: &Make, arm: Reached) -> Sample {
         let mut started = false;
+        let heft = make.heft();
         let rest = self.rest();
         if self.drag.is_none()
             && let Some(pull) = self.asked
@@ -870,15 +896,14 @@ impl Stroke {
                 };
             }
         }
-        // The full swings were found for the first sword. A heavier one would
-        // still tear itself out of his hand, so he only cuts quickly with it.
         if let Some(offset) = self.drag
             && self.load > 0.4
-            && make.swing() <= 1.
         {
             let far = (offset.length() - WOUND[0]) / (WOUND[1] - WOUND[0]);
             let goal = far.clamp(0., room(Vec2::from_angle(self.last_angle)));
-            self.wind += (goal - self.wind).clamp(-WINDING * dt, WINDING * dt);
+            // The same force brings a heavier blade back more slowly.
+            let step = WINDING / make.swing().sqrt() * dt;
+            self.wind += (goal - self.wind).clamp(-step, step);
         }
         if let Some(offset) = self.queued.take() {
             // A wound-up arm swings along the line that it was drawn for.
@@ -889,29 +914,36 @@ impl Stroke {
             };
             // He swings from as far back as his arm has come. Hardly drawn
             // back at all, it is still a quick cut.
+            let mut line = Line {
+                dir: direction,
+                wind: self.wind,
+                heft,
+            };
             let most = room(direction);
-            let far = self.wind.min(wound(direction, arm.angle)) / most;
+            let far = self.wind.min(wound(line, arm.angle)) / most;
             let wind = most * ((far - EARLY) / (1. - EARLY)).max(0.);
             self.wind = wind;
-            let direction = settle(direction, wind);
+            line.wind = wind;
+            line.dir = settle(line);
             let draw = (offset.length() / DRAWN).min(1.);
             let strength = 0.49 + 0.30 * draw + 0.21 * ease(self.held / 0.34);
             let able = able * (1. - 0.38 * self.fatigue);
-            let (mut duration, mut after) = (0.564 - 0.139 * strength, 1.);
+            let (mut duration, mut after) = ((0.564 - 0.139 * strength) * make.slow(), 1.);
             if wind > 0. {
-                let full = swing(direction);
+                let full = swing(line);
                 duration = mix(duration, full.time, wind);
                 after = mix(1., full.after, wind);
             }
             self.fatigue = (self.fatigue + strength * (0.24 + 0.20 * wind)).min(1.);
             self.action = Some(Cut {
                 elapsed: 0.,
-                duration: duration * longer(able) * make.slow(),
+                duration: duration * longer(able),
                 effort: strength * (1. + 0.6 * wind) * able,
-                direction,
+                direction: line.dir,
                 wind,
                 after,
-                pause: (0.3 * wind).min(0.12),
+                // A heavier blade also takes longer to come to rest behind him.
+                pause: (0.3 * wind).min(0.12) + 0.1 * (1. - make.swing().recip()).max(0.),
                 from: None,
                 aim: None,
             });
@@ -989,9 +1021,10 @@ impl Stroke {
             }
         }
         if self.load > 0. || preparing {
-            let mut trunk = sample.pose.blend(body(dir, wind, phase), self.load);
+            let line = Line { dir, wind, heft };
+            let mut trunk = sample.pose.blend(body(line, phase), self.load);
             // He bends down to a low mark.
-            let low = (-toward(dir, wind, aim).y).max(0.) * turned(phase);
+            let low = (-toward(line, aim).y).max(0.) * turned(phase);
             trunk.lean += 0.35 * low;
             trunk.hips.z -= 0.08 * low;
             if wind > 0. {
@@ -999,9 +1032,9 @@ impl Stroke {
                 trunk.grip = trunk.grip.lerp(arm.pose.grip, wind);
             }
             sample.pose = match from {
-                Some(from) => path(dir, wind, from, aim, phase),
+                Some(from) => path(line, from, aim, phase),
                 None if preparing => Guard {
-                    joints: Some(drawn(dir, wind)),
+                    joints: Some(drawn(line)),
                     ..trunk
                 },
                 None => sample.pose,
@@ -1050,12 +1083,18 @@ mod tests {
         for i in 0..360 {
             let a = (i as f32).to_radians();
             let b = a + 0.001;
-            let (x, y) = (
-                path(Vec2::from_angle(a), 0., Guard::READY, None, 0.20),
-                path(Vec2::from_angle(b), 0., Guard::READY, None, 0.20),
-            );
-            assert!(x.grip.distance(y.grip) < 0.002);
-            assert!(x.blade.distance(y.blade) < 0.002);
+            for heft in [0., 0.5, 1.] {
+                let [x, y] = [a, b].map(|angle| {
+                    let line = Line {
+                        dir: Vec2::from_angle(angle),
+                        wind: 0.,
+                        heft,
+                    };
+                    path(line, Guard::READY, None, 0.20)
+                });
+                assert!(x.grip.distance(y.grip) < 0.002);
+                assert!(x.blade.distance(y.blade) < 0.002);
+            }
         }
     }
 }

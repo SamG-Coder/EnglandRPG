@@ -97,6 +97,19 @@ const AWAY: [f32; 2] = [0.95, 1.40];
 /// it, in radians.
 const ASIDE: f32 = 0.16;
 
+/// At the side of a man in the rest pose: from its pommel to its point, from
+/// one end of the cross to the other, and how far his arm hangs out for it.
+#[cfg(test)]
+pub(crate) fn at_rest(stature: f32) -> ([[Vec3; 2]; 2], f32) {
+    let (blade, edge, handle) = LIES[0];
+    let blade = blade.normalize();
+    let edge = edge.reject_from_normalized(blade).normalize();
+    let hilt = GIRDLE + Vec3::Z * (0.7 * stature) - blade * handle;
+    let along = [-0.088, 0.82].map(|z| hilt + z * blade);
+    let across = [-0.095, 0.095].map(|x| hilt + 0.061 * blade + x * edge);
+    ([along, across], ASIDE)
+}
+
 /// A smooth line through the rows.
 fn way(at: f32) -> [f32; 9] {
     let x = (at * 10.).clamp(0., WAY.len() as f32 - 1.);
@@ -382,6 +395,12 @@ impl Duel {
         if let Some(gird) = &mut self.fighters[0].gird {
             gird.off = off && gird.at <= 0.;
         }
+    }
+
+    /// It hangs in his girdle, and no hand is on it.
+    pub(crate) fn girt(&self) -> bool {
+        let gird = self.fighters[0].gird.as_ref();
+        gird.is_some_and(|gird| gird.at <= 0. && !gird.off)
     }
 
     pub(crate) fn laid_aside(&self) -> bool {

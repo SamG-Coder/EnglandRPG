@@ -304,10 +304,10 @@ impl Neighbours {
     }
 
     /// He goes this way from where he stands, and has that side before him at
-    /// its end.
+    /// its end. If he walks already he keeps his step.
     pub fn send(&mut self, who: usize, course: Course, side: Vec2) {
         let it = &mut self.all[who];
-        it.stale = course.velocity() != Vec2::ZERO;
+        it.stale |= it.course.is_none() && course.velocity() != Vec2::ZERO;
         (it.velocity, it.course) = (course.velocity(), Some((course, side)));
     }
 

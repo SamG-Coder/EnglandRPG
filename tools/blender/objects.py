@@ -122,12 +122,15 @@ def tidy(shells):
 
 
 def write(dest, surfaces):
-    """surfaces holds (layer, planes of its chart, shells) for each material."""
+    """surfaces holds (layer, planes of its chart, shells) for each material.
+
+    Without planes a surface has the chart of the one before.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     data = [struct.pack("<I", len(surfaces))]
     for layer, planes, shells in surfaces:
-        h, w = planes[0].shape[:2]
-        if layer not in LAYERS or any(n & (n - 1) or not 16 <= n <= 2048 for n in (w, h)):
+        h, w = planes[0].shape[:2] if planes else (0, 0)
+        if layer not in LAYERS or planes and any(n & (n - 1) or not 16 <= n <= 2048 for n in (w, h)):
             raise ValueError(f"no such surface: {layer}, {w} by {h}")
         starts = np.cumsum([0, *(len(v) for v, _ in shells)])
         vertices = np.vstack([v for v, _ in shells]).astype("<f4")
@@ -135,7 +138,7 @@ def write(dest, surfaces):
         if not np.isfinite(vertices).all() or np.linalg.norm(vertices[:, 4:7], axis=1).min() < 0.9:
             raise ValueError(f"bad normals on {layer}")
         data += [layer.encode().ljust(16, b"\0"), struct.pack("<II", w, h)]
-        data += [plane.tobytes() for plane in planes]
+        data += [plane.tobytes() for plane in planes or []]
         data += [struct.pack("<II", len(vertices), len(faces)), vertices.tobytes(), faces.tobytes()]
         size = np.ptp(vertices[:, :3], axis=0) * 1000
         print(f"{layer}: {len(vertices)} vertices, {len(faces)} triangles, "
