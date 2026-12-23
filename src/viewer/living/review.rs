@@ -8,7 +8,7 @@ use crate::{
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
 use serde_json::{Value, json};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 mod times;
 
 /// How near he comes to a place, in metres.
@@ -31,6 +31,11 @@ enum Step {
     /// One of the first two men is hurt without a blow, as in
     /// combat/flesh/review.rs. The next picture shows it.
     Wound(crate::combat::Event),
+    /// A horse holds this pose from here on, by degrees about X, then Y, then Z
+    /// for each joint that it names. Null lets him go on by himself.
+    Beast(usize, Option<BTreeMap<String, [f32; 3]>>),
+    /// A horse wears these things from here on, as his file names them.
+    Tack(usize, Vec<String>),
     /// Shows a small thing from here on: its name, the place, and degrees
     /// about X, then Y, then Z.
     Put(String, [f32; 3], [f32; 3]),
@@ -326,6 +331,18 @@ impl Live {
                 duel.injure(event);
                 true
             }
+            Step::Beast(who, bends) => {
+                let living = self.living.as_mut().context("no living village")?;
+                let bends = bends.clone().map(|it| it.into_iter().collect::<Vec<_>>());
+                living.systems.horses.hold(*who, bends.as_deref())?;
+                true
+            }
+            Step::Tack(who, things) => {
+                let living = self.living.as_mut().context("no living village")?;
+                let things: Vec<_> = things.iter().map(String::as_str).collect();
+                living.systems.horses.wear(*who, &things)?;
+                true
+            }
             Step::Put(name, at, turn) => {
                 let [x, y, z] = turn.map(f32::to_radians);
                 let turn = Quat::from_euler(EulerRot::ZYX, z, y, x);
@@ -580,11 +597,13 @@ fn a_review_is_read_from_a_short_list() {
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
                 "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } },
+            { "beast": [0, { "head": [10, 0, 0] }] }, { "beast": [0, null] },
+            { "tack": [0, ["halter", "lead"]] },
             { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] },
             { "glide": [{ "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 }, 4] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 29));
+    assert_eq!((play.hz, play.steps.len()), (30, 32));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))

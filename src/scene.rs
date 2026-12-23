@@ -10,6 +10,8 @@ use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 
 mod annex;
 mod arms;
+mod beast;
+pub(crate) use beast::HERD;
 pub(crate) mod fold;
 pub(crate) mod ground_mips;
 pub(crate) mod hair;
@@ -294,9 +296,25 @@ fn read_geometry(
     ))
 }
 
+/// What only the living village has: the yard of the stable, and the horses,
+/// each with his `horse.json`.
+#[derive(Clone, Copy, Default)]
+pub struct Stable<'a> {
+    pub yard: Option<&'a Path>,
+    pub beasts: &'a [&'a Path],
+}
+
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[], None)
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Original,
+            None,
+            &[],
+            &[],
+            &[],
+            Stable::default(),
+        )
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
@@ -307,7 +325,7 @@ impl Scene {
             &[],
             &[],
             &[],
-            None,
+            Stable::default(),
         )
     }
 
@@ -320,21 +338,22 @@ impl Scene {
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
-        Self::load_with_yard(path, pages, plants, residents, neighbours, objects, None)
+        let none = Stable::default();
+        Self::load_with_stable(path, pages, plants, residents, neighbours, objects, none)
     }
 
-    /// The same with a yard that stands in the living village only.
-    pub fn load_with_yard(
+    /// The same with the yard and the horses of the living village.
+    pub fn load_with_stable(
         path: &Path,
         pages: Option<&Path>,
         plants: Option<&Path>,
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
-        yard: Option<&Path>,
+        stable: Stable<'_>,
     ) -> Result<Self> {
         let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
-        if bare && yard.is_none() {
+        if bare && stable.yard.is_none() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -342,7 +361,13 @@ impl Scene {
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours, objects, yard)
+        Self::load_geometry(path, input, plants, residents, neighbours, objects, stable)
+    }
+
+    /// Everybody who walks on two legs. The beasts come after them.
+    pub(crate) fn men(&self) -> &[crate::people::Actor] {
+        let men = self.actors.iter().take_while(|a| a.beast.is_none());
+        &self.actors[..men.count()]
     }
 
     /// The names of the fitted items that somebody wears.
@@ -364,7 +389,7 @@ impl Scene {
             &[],
             &[],
             &[],
-            None,
+            Stable::default(),
         )
         .map(drop)
     }
@@ -376,7 +401,7 @@ impl Scene {
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
-        yard: Option<&Path>,
+        stable: Stable<'_>,
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -417,6 +442,7 @@ impl Scene {
         let materials = path.with_extension("maps");
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
+        let Stable { yard, beasts } = stable;
         let yard = yard
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .transpose()?;
@@ -437,6 +463,13 @@ impl Scene {
                 );
                 resident::Outfit::open(file, change, &mut capacity)
             })
+            .collect::<Result<Vec<_>>>()?;
+        ensure!(
+            beasts.is_empty() || !outfits.is_empty() && beasts.len() <= HERD,
+            "too many horses, or nobody who looks after them"
+        );
+        let herd = (beasts.iter())
+            .map(|file| beast::Beast::open(file, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
         // Of those who only live there he can fight whoever has an anatomy.
@@ -557,9 +590,13 @@ impl Scene {
             outfit.append(&mut scene, manner as u32, flesh)?;
             crate::load_mark(format_args!("man {k}"));
         }
+        for (k, beast) in herd.into_iter().enumerate() {
+            beast.append(&mut scene)?;
+            crate::load_mark(format_args!("beast {k}"));
+        }
         // Room for opened bodies belongs at the end.
         ensure!(
-            !armed || scene.actors.len() >= FIGHTERS,
+            !armed || scene.men().len() >= FIGHTERS,
             "combat requires two animated fittings"
         );
         spare::append(&mut scene, rooms);

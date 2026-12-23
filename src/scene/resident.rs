@@ -101,7 +101,7 @@ pub(super) fn place(maps: &mut Vec<u32>, record: &[u32]) -> Result<usize> {
 
 /// The same for whoever writes it there himself. Two wearers can share a bolt
 /// of linen or a hide, so an equal one is kept once.
-fn place_with(
+pub(super) fn place_with(
     maps: &mut Vec<u32>,
     write: impl FnOnce(&mut Vec<u32>) -> Result<()>,
 ) -> Result<usize> {
@@ -192,7 +192,7 @@ pub(super) struct Outfit {
     maps: Vec<(PathBuf, usize)>,
 }
 
-fn identifier(value: &str) -> bool {
+pub(super) fn identifier(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value
             .bytes()
@@ -347,6 +347,7 @@ impl Outfit {
             walk.manner = manner;
             Actor {
                 walk: std::sync::Arc::new(walk),
+                beast: None,
                 pieces: vec![],
                 rotation: self.rotation,
                 flesh,

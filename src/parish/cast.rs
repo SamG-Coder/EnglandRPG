@@ -21,6 +21,9 @@ pub struct Role {
 pub struct Cast {
     version: u32,
     pub men: Vec<Role>,
+    /// The horses that stand in the village, each with his `horse.json`.
+    #[serde(default)]
+    pub beasts: Vec<Role>,
     /// The yard with the horses, which stands in the living village only.
     #[serde(default)]
     pub yard: Option<PathBuf>,
@@ -35,6 +38,9 @@ impl Cast {
             "a cast names two men or more"
         );
         let folder = path.parent().unwrap_or(Path::new(""));
+        it.beasts
+            .iter_mut()
+            .for_each(|b| b.body = folder.join(&b.body));
         for (i, role) in it.men.iter_mut().enumerate() {
             ensure!(
                 (i == 0) == (role.who == "william"),
@@ -60,12 +66,14 @@ fn a_cast_begins_with_the_player_and_names_everybody_once() {
         let men: Vec<_> = (names.iter())
             .map(|who| serde_json::json!({ "who": who, "body": format!("{who}/resident.json") }))
             .collect();
-        let text = serde_json::json!({ "version": 1, "men": men }).to_string();
+        let bay = serde_json::json!({ "who": "bay", "body": "bay/horse.json" });
+        let text = serde_json::json!({ "version": 1, "men": men, "beasts": [bay] }).to_string();
         fs::write(&file, text).unwrap();
         Cast::read(&file)
     };
     let cast = read(&["william", "nicholas", "alan"]).unwrap();
     assert_eq!(cast.men[2].body, folder.join("alan/resident.json"));
+    assert_eq!(cast.beasts[0].body, folder.join("bay/horse.json"));
     for names in [
         &["william"][..],
         &["alan", "william"],

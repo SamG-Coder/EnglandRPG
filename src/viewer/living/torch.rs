@@ -246,7 +246,7 @@ pub(super) fn burn_down(parish: &mut Parish, seconds: f64, kinds: &Kinds) {
 
 impl Torch {
     pub fn settle(&mut self, scene: &Scene, floor: &Footing) {
-        let men = scene.actors.iter().zip(0..);
+        let men = scene.men().iter().zip(0..);
         self.men = men.map(|(a, i)| Bearer::new(a.walk.clone(), i)).collect();
         self.next = self.men.len() as u64;
         let fires = scene.hearths().iter();

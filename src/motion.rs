@@ -264,6 +264,8 @@ impl Pose {
 pub struct Rig<P = Vec<Part>> {
     pub parts: P,
     walks: Vec<std::sync::Arc<crate::people::Walk>>,
+    /// They come after everybody who walks on two legs.
+    beasts: Vec<std::sync::Arc<crate::beasts::Build>>,
     dress: Vec<u32>,
     camera: Camera,
     aim: Vec3,
@@ -279,7 +281,8 @@ impl Scene {
     fn rig_with<P>(&self, parts: P) -> Rig<P> {
         Rig {
             parts,
-            walks: self.actors.iter().map(|a| a.walk.clone()).collect(),
+            walks: self.men().iter().map(|a| a.walk.clone()).collect(),
+            beasts: self.actors.iter().filter_map(|a| a.beast.clone()).collect(),
             dress: self.actors.iter().map(|a| a.dress).collect(),
             camera: self.camera,
             aim: self.aim,
@@ -321,7 +324,7 @@ impl Scene {
 
 impl<P: AsRef<[Part]>> Rig<P> {
     pub(crate) fn actors(&self) -> usize {
-        self.walks.len()
+        self.walks.len() + self.beasts.len()
     }
     pub fn pose(&self, time: Time) -> Result<Pose> {
         self.pose_with_prop(time, 0.)
@@ -357,9 +360,11 @@ impl<P: AsRef<[Part]>> Rig<P> {
             seconds.is_finite() && seconds >= 0.,
             "invalid time for actor"
         );
-        let actors =
-            driven.unwrap_or_else(|| self.walks.iter().map(|w| w.sample(seconds)).collect());
-        ensure!(actors.len() == self.walks.len(), "incomplete actor pose");
+        let actors = driven.unwrap_or_else(|| {
+            let men = self.walks.iter().map(|w| w.sample(seconds));
+            men.chain(self.beasts.iter().map(|b| b.waits())).collect()
+        });
+        ensure!(actors.len() == self.actors(), "incomplete actor pose");
         time.validate()?;
         ensure!((0.0..=1.).contains(&prop), "prop motion outside track");
         let track = self.track;

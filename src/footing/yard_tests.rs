@@ -63,7 +63,11 @@ fn scene() -> Scene {
     let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
-    Scene::load_with_yard(&village, None, None, &[], &[], &[], Some(&yard)).unwrap()
+    let stable = crate::scene::Stable {
+        yard: Some(&yard),
+        beasts: &[],
+    };
+    Scene::load_with_stable(&village, None, None, &[], &[], &[], stable).unwrap()
 }
 
 pub(crate) fn floor() -> Footing {

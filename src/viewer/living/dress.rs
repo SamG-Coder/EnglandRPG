@@ -195,7 +195,8 @@ impl System for Dress {
     }
 
     fn show(&self, _parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
-        pose.dress.clone_from(&self.seen);
+        // The horses come after the men.
+        pose.dress[..self.seen.len()].copy_from_slice(&self.seen);
     }
 }
 
@@ -222,6 +223,7 @@ mod tests {
     fn dressed(men: &[&str], items: &[String], dress: u32, kinds: &Kinds) -> Dress {
         let man = Actor {
             walk: Arc::new(people::tests::level(0.)),
+            beast: None,
             pieces: vec![],
             rotation: Quat::IDENTITY,
             flesh: false,

@@ -23,6 +23,7 @@ mod fight;
 mod folk;
 mod hands;
 mod home;
+mod horses;
 mod hours;
 mod labour;
 mod law;
@@ -248,12 +249,13 @@ struct Systems {
     trade: trade::Trade,
     service: service::Service,
     law: law::Law,
+    horses: horses::Horses,
     labour: labour::Labour,
     doom: doom::Doom,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 16] {
+    fn all(&self) -> [&dyn System; 17] {
         [
             &self.folk,
             &self.fight,
@@ -269,12 +271,13 @@ impl Systems {
             &self.trade,
             &self.service,
             &self.law,
+            &self.horses,
             &self.labour,
             &self.doom,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 16] {
+    fn all_mut(&mut self) -> [&mut dyn System; 17] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -290,6 +293,7 @@ impl Systems {
             &mut self.trade,
             &mut self.service,
             &mut self.law,
+            &mut self.horses,
             &mut self.labour,
             &mut self.doom,
         ]
@@ -424,7 +428,7 @@ impl Living {
     /// Everybody finds his place in the scene.
     pub fn settle(&mut self, scene: &Scene, floor: &mut Footing) -> Result<()> {
         ensure!(
-            scene.actors.len() == self.cast.len(),
+            scene.men().len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
         self.wakes = FIRST;
@@ -440,7 +444,8 @@ impl Living {
                 morning.lend(&self.kinds, &player.items);
             }
         }
-        let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        self.systems.horses.settle(scene);
+        let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         self.systems.doom.settle(walks.clone(), floor);
         self.systems.labour.settle(walks.clone(), floor);

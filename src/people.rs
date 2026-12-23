@@ -195,6 +195,8 @@ impl Piece {
 
 pub(crate) struct Actor {
     pub walk: std::sync::Arc<Walk>,
+    /// He walks on four legs (beasts.rs), and nobody asks for his `walk`.
+    pub beast: Option<std::sync::Arc<crate::beasts::Build>>,
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
     /// A blade can open him. `Scene::rooms` has the place for what it bares.
