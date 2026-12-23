@@ -6,8 +6,6 @@ around such a place are smoothed until the cloth lies clear."""
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import cut as pattern
-
 BLOCK = 120_000  # sides of the mesh that are compared at once
 PATIENCE = 20  # rounds before the cloth is also pressed thin
 
@@ -35,7 +33,7 @@ class Tangle:
         np.minimum.at(first, self.group, self.node)
         place[self.node] = first[self.group]
         faces, sides = [], []
-        for name in pattern.NAMES:
+        for name in layout.names:
             g = layout.grid(name)
             a, b, c, d = g[:-1, :-1], g[:-1, 1:], g[1:, 1:], g[1:, :-1]
             faces += [np.stack(k, -1).reshape(-1, 3) for k in ((a, b, c), (a, c, d))]

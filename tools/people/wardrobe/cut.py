@@ -5,7 +5,7 @@ is one grid, so the same rows and columns serve the drape, the finished mesh
 and the moving cloth. The flat place of a node is also its grain coordinate.
 """
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 
 import numpy as np
 
@@ -41,65 +41,32 @@ class Cut:
     slit: float = 92.0
 
 
-@dataclass(frozen=True)
-class Layout:
-    """Number of steps along each piece. The sewn edges match at every size."""
+class Pieces:
+    """Grids of nodes, one for each named piece, sewn together along edges.
 
-    rows: int = ROWS
-    half: int = HALF
-    yoke: int = YOKE
-    sleeve: int = SLEEVE
+    A garment says how many nodes each piece has and which edges meet."""
 
-    def shape(self, name):
-        if name in ("front", "back"):
-            return self.rows + 1, 2 * self.half + 1
-        if name in YOKES:
-            return self.yoke + 1, self.half + 1
-        return self.sleeve + 1, 2 * self.yoke + 1
+    names = ()
+
+    def finer(self, k):
+        """The same pieces with so many times the steps."""
+        return type(self)(*(k * n for n in astuple(self)))
 
     def starts(self):
-        sizes = [np.prod(self.shape(name)) for name in NAMES]
-        return dict(zip(NAMES, np.cumsum([0, *sizes[:-1]]).tolist(), strict=True))
+        sizes = [np.prod(self.shape(name)) for name in self.names]
+        return dict(zip(self.names, np.cumsum([0, *sizes[:-1]]).tolist(), strict=True))
 
     def count(self):
-        return sum(int(np.prod(self.shape(name))) for name in NAMES)
+        return sum(int(np.prod(self.shape(name))) for name in self.names)
 
     def grid(self, name):
         shape = self.shape(name)
         return self.starts()[name] + np.arange(np.prod(shape)).reshape(shape)
 
-    def slit(self):
-        return tuple(int(round(k * self.yoke)) for k in SLIT)
-
-    def edges(self):
-        """Every sewn edge as two equally long runs of nodes."""
-        g = {name: self.grid(name) for name in NAMES}
-        front, back = g["front"], g["back"]
-        low, top = self.slit()
-        half, yoke = self.half, self.yoke
-        fl, fr, bl, br = (g[name] for name in YOKES)
-        left, right = g["left"], g["right"]
-        return {
-            "side-left": (front[:, -1], back[:, 0]),
-            "side-right": (front[:, 0], back[:, -1]),
-            "course": (
-                np.r_[front[-1, : half + 1], front[-1, half:], back[-1, : half + 1], back[-1, half:]],
-                np.r_[fr[0], fl[0], bl[0], br[0]],
-            ),
-            "shoulder-left": (fl[-1], bl[-1, ::-1]),
-            "shoulder-right": (fr[-1], br[-1, ::-1]),
-            "front": (fl[: low + 1, 0], fr[: low + 1, -1]),
-            "back": (bl[: top + 1, -1], br[: top + 1, 0]),
-            "armhole-left": (left[-1], np.r_[fl[:, -1], bl[yoke - 1 :: -1, 0]]),
-            "armhole-right": (right[-1], np.r_[br[:, -1], fr[yoke - 1 :: -1, 0]]),
-            "under-left": (left[:, 0], left[:, -1]),
-            "under-right": (right[:, 0], right[:, -1]),
-        }
-
     def _within(self):
         """Nodes to the left, right, below and above in the same piece."""
         near = np.empty((self.count(), 4), np.int64)
-        for name in NAMES:
+        for name in self.names:
             g = self.grid(name)
             p = np.pad(g, 1, mode="edge")
             sides = p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]
@@ -159,6 +126,52 @@ class Layout:
         size = np.bincount(root, minlength=len(root))
         node = np.flatnonzero(size[root] > 1)
         return np.unique(root[node], return_inverse=True)[1], node
+
+
+@dataclass(frozen=True)
+class Layout(Pieces):
+    """Number of steps along each piece. The sewn edges match at every size."""
+
+    rows: int = ROWS
+    half: int = HALF
+    yoke: int = YOKE
+    sleeve: int = SLEEVE
+    names = NAMES
+
+    def shape(self, name):
+        if name in ("front", "back"):
+            return self.rows + 1, 2 * self.half + 1
+        if name in YOKES:
+            return self.yoke + 1, self.half + 1
+        return self.sleeve + 1, 2 * self.yoke + 1
+
+    def slit(self):
+        return tuple(int(round(k * self.yoke)) for k in SLIT)
+
+    def edges(self):
+        """Every sewn edge as two equally long runs of nodes."""
+        g = {name: self.grid(name) for name in NAMES}
+        front, back = g["front"], g["back"]
+        low, top = self.slit()
+        half, yoke = self.half, self.yoke
+        fl, fr, bl, br = (g[name] for name in YOKES)
+        left, right = g["left"], g["right"]
+        return {
+            "side-left": (front[:, -1], back[:, 0]),
+            "side-right": (front[:, 0], back[:, -1]),
+            "course": (
+                np.r_[front[-1, : half + 1], front[-1, half:], back[-1, : half + 1], back[-1, half:]],
+                np.r_[fr[0], fl[0], bl[0], br[0]],
+            ),
+            "shoulder-left": (fl[-1], bl[-1, ::-1]),
+            "shoulder-right": (fr[-1], br[-1, ::-1]),
+            "front": (fl[: low + 1, 0], fr[: low + 1, -1]),
+            "back": (bl[: top + 1, -1], br[: top + 1, 0]),
+            "armhole-left": (left[-1], np.r_[fl[:, -1], bl[yoke - 1 :: -1, 0]]),
+            "armhole-right": (right[-1], np.r_[br[:, -1], fr[yoke - 1 :: -1, 0]]),
+            "under-left": (left[:, 0], left[:, -1]),
+            "under-right": (right[:, 0], right[:, -1]),
+        }
 
 
 def curve(a, b, c, d, steps, fine=200):
