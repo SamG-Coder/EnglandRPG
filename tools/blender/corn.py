@@ -509,16 +509,16 @@ def ears(rng, foot, ahead, face, long, places, husks=3, beard=None, tint=1.0, ke
     return parts
 
 
-def far_ears(rng, foot, ahead, out, long, tint=1.0):
+def far_ears(rng, foot, ahead, out, long, tint=1.0, wide=0.0052):
     """Ears in the shadow of others: a narrow leaf with a keel, which carries
-    the picture of many."""
+    the picture of many. wide is half its width."""
     count = len(foot)
     ahead = unit(ahead)
     side = unit(np.cross(ahead, out))
     out = np.cross(side, ahead)
     form = np.array([(0, 0, 0), (0.28, -1, 0), (0.30, 0, 0.9), (0.28, 1, 0), (0.70, -0.92, 0), (0.72, 0, 0.9), (0.70, 0.92, 0), (1, 0, 0.2)])
     look = np.array([(-0.5, 0, 1), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0, -1, 0.5), (0, 0, 1), (0, 1, 0.5), (0.6, 0, 1)])
-    size = np.stack([long, np.full(count, 0.0052), np.full(count, 0.0056)], axis=1)
+    size = np.stack([long, np.full(count, wide), np.full(count, wide)], axis=1)
     axes = np.stack([ahead, side, out], axis=1)
     p = foot[:, None] + np.einsum("kj,cj,cjx->ckx", form, size, axes)
     n = np.einsum("kj,cjx->ckx", look, axes)
@@ -529,8 +529,10 @@ def far_ears(rng, foot, ahead, out, long, tint=1.0):
     return many(surface(p, n, uv, shade), faces)
 
 
-def grains(rng, at, up, turn, size=1.0, tint=1.0):
-    """Grains that lie on something, without the side below."""
+def grains(rng, at, up, turn, size=1.0, tint=1.0, soft=0.0, plain=False):
+    """Grains that lie on something, without the side below. soft turns their
+    sides to the light, for those that lie among others. Of a plain one no more
+    than the back stands out."""
     count = len(at)
     up = unit(up)
     ahead = np.stack([np.cos(turn), np.sin(turn), np.zeros(count)], axis=1)
@@ -540,14 +542,19 @@ def grains(rng, at, up, turn, size=1.0, tint=1.0):
                      (-0.42, 0, 0.98), (0.40, 0, 1.0)])  # fmt: skip
     look = np.array([(-1, 0, 0.35), (-0.5, -0.9, 0.35), (0.4, -0.95, 0.35), (1, 0, 0.35), (0.4, 0.95, 0.35), (-0.5, 0.9, 0.35),
                      (-0.35, 0, 1), (0.35, 0, 1)])  # fmt: skip
+    faces = np.array([[0, 1, 6], [1, 2, 7], [1, 7, 6], [2, 3, 7], [3, 4, 7], [4, 5, 6], [4, 6, 7], [5, 0, 6]])
+    if plain:
+        form = np.array([(-1, 0, 0), (0, -0.92, 0), (1, 0, 0), (0, 0.92, 0), (0, 0, 1.0)])
+        look = np.array([(-1, 0, 0.5), (0, -1, 0.5), (1, 0, 0.5), (0, 1, 0.5), (0, 0, 1)])
+        faces = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
+    look = look + [0, 0, soft]
     size = np.broadcast_to(size, (count,))[:, None] * np.stack([rng.uniform(0.0029, 0.0035, count), rng.uniform(0.0015, 0.0018, count),
                                                                  rng.uniform(0.0014, 0.0019, count)], axis=1)  # fmt: skip
     axes = np.stack([ahead, side, up], axis=1)
     p = at[:, None] + np.einsum("kj,cj,cjx->ckx", form, size, axes)
     n = np.einsum("kj,cjx->ckx", look, axes)
     uv = on(GRAIN, rng.integers(4, size=count)[:, None], 0.5 + 0.48 * form[:, 0], 0.5 + 0.48 * form[:, 1])
-    tint = np.broadcast_to(np.asarray(tint, dtype=float).reshape(-1, 1, 1), (count, 8, 1))
-    faces = np.array([[0, 1, 6], [1, 2, 7], [1, 7, 6], [2, 3, 7], [3, 4, 7], [4, 5, 6], [4, 6, 7], [5, 0, 6]])
+    tint = np.broadcast_to(np.asarray(tint, dtype=float).reshape(-1, 1, 1), (count, len(form), 1))
     return many(surface(p, n, uv, tint), faces)
 
 
