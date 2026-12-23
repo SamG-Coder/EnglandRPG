@@ -5,6 +5,7 @@
 mod body;
 mod calendar;
 mod cast;
+mod deeds;
 mod folk;
 mod lying;
 mod man;
@@ -17,8 +18,9 @@ mod witness;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
-pub use folk::{Act, Folk, Person};
-pub use lying::{Lying, Taken};
+pub use deeds::{Asked, Deed, HIM, HURRY, How, Known, Wants, What, close, constable, neighbour};
+pub use folk::{Act, Errand, Folk, Person};
+pub use lying::Lying;
 pub use man::{At, Man};
 pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
@@ -88,6 +90,15 @@ pub struct Parish {
     /// What the others have taken off for now, by who they are.
     #[serde(default)]
     pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
+    /// What he has done to others and who knows of it, the first one first.
+    #[serde(default)]
+    pub deeds: Vec<Deed>,
+    /// Somebody stands before him and waits for an answer.
+    #[serde(default)]
+    pub asked: Option<Asked>,
+    /// Who goes somewhere else than his day would lead him.
+    #[serde(default)]
+    pub errands: BTreeMap<String, Errand>,
 }
 
 impl Parish {
@@ -115,20 +126,27 @@ impl Parish {
             lying: vec![],
             worked: BTreeMap::new(),
             taken_off: BTreeMap::new(),
+            deeds: vec![],
+            asked: None,
+            errands: BTreeMap::new(),
         };
         it.furnish();
         it
     }
 
     /// So many seconds of the village go by. After more than a few minutes at
-    /// once nobody knows any more where the others are.
+    /// once nobody knows any more where the others are. By then they have
+    /// talked to each other, and whoever stood before him has gone.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         let before = self.now;
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.supply(before);
         if seconds > UNSEEN {
+            self.gossip(before);
             self.folk.clear();
+            self.errands.clear();
+            self.asked = None;
         }
     }
 
@@ -161,7 +179,8 @@ impl Parish {
                     .all(|x| (0.0..=1.).contains(x))
                 && (self.folk.values())
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
-                    .all(f32::is_finite),
+                    .all(f32::is_finite)
+                && self.law_is_sound(kinds),
             "the saved village does not add up"
         );
         Ok(())

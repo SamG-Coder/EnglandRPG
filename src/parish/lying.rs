@@ -1,6 +1,6 @@
 //! Things that lie about: on the ground where he dropped them, or on a table
 //! where somebody has put them.
-use super::{Moment, Parish, Thing};
+use super::{HIM, Moment, Parish, Thing, What, close};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -12,15 +12,6 @@ pub struct Lying {
     /// Radians round the vertical, against the clock from east.
     pub turn: f32,
     pub since: Moment,
-}
-
-/// What he has picked up, with all that the law asks about it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Taken {
-    /// `whose` says whom it was taken from. Nobody misses his own things.
-    pub thing: Thing,
-    pub at: [f32; 3],
-    pub when: Moment,
 }
 
 impl Parish {
@@ -37,10 +28,11 @@ impl Parish {
     }
 
     /// He takes one of the things that lie about into his hand, whoever owns
-    /// it. The mark of the owner stays on it. Nothing else takes them.
-    pub fn take(&mut self, i: usize) -> Option<Taken> {
+    /// it. The mark of the owner stays on it, and it is a deed unless they live
+    /// in one house. Nothing else takes them.
+    pub fn take(&mut self, i: usize) -> Option<Thing> {
         let heap = self.lying.get_mut(i)?;
-        let at = heap.at;
+        let (at, turn) = (heap.at, heap.turn);
         let thing = Thing {
             count: 1,
             ..heap.thing.clone()
@@ -50,11 +42,11 @@ impl Parish {
             self.lying.remove(i);
         }
         self.man.hold(thing.clone());
-        Some(Taken {
-            thing,
-            at,
-            when: self.now,
-        })
+        if let Some(owner) = thing.whose.as_ref().filter(|owner| !close(owner, HIM)) {
+            let deed = self.did(What::Took, Some(owner), Some(&thing.kind), at.into());
+            self.deeds[deed].turn = turn;
+        }
+        Some(thing)
     }
 }
 
@@ -83,11 +75,10 @@ mod tests {
         assert_eq!(it.lying[0].since, it.now);
         it.check(&kinds).unwrap();
         it.pass(3600., false);
-        let loaf = it.take(0).unwrap();
-        assert_eq!((loaf.at, loaf.when), (at, it.now));
+        assert_eq!(it.take(0), Some(Thing::new("loaf")));
         assert_eq!(it.man.held, Some(Thing::new("loaf")));
         // The next one goes into his hand and the first into the pack.
-        assert_eq!(it.take(0).unwrap().thing.kind, "linen-shirt");
+        assert_eq!(it.take(0).unwrap().kind, "linen-shirt");
         assert!(it.take(0).is_none() && it.lying.is_empty());
         assert_eq!(it.man.pack, start.man.pack);
         assert_eq!(it.man.held, Some(Thing::new("linen-shirt")));
@@ -106,11 +97,11 @@ mod tests {
         };
         it.lay(theirs, [0.; 3], 0.);
         let taken = it.take(0).unwrap();
-        assert_eq!(taken.thing.whose.as_deref(), Some("nicholas"));
+        assert_eq!(taken.whose.as_deref(), Some("nicholas"));
         // One of the two is left.
-        assert_eq!((taken.thing.count, it.lying[0].thing.count), (1, 1));
+        assert_eq!((taken.count, it.lying[0].thing.count), (1, 1));
         assert!(it.man.put_away());
-        assert_eq!(it.man.pack, [taken.thing]);
+        assert_eq!(it.man.pack, [taken]);
         // It does not become his when it lies among his own.
         it.man.carry(Thing::new("whetstone"));
         assert_eq!(it.man.pack.len(), 2);
