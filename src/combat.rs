@@ -566,7 +566,7 @@ impl Duel {
             "incomplete sword rig"
         );
         let makes = &Make::all()[..count / 2];
-        let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
+        let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
         rayon_core::scope(|scope| {
             for ((slot, path), walk) in men.iter_mut().zip(paths).zip(&walks) {

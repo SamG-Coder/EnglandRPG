@@ -21,6 +21,9 @@ pub struct Role {
 pub struct Cast {
     version: u32,
     pub men: Vec<Role>,
+    /// The horses that stand in the village, each with his `horse.json`.
+    #[serde(default)]
+    pub beasts: Vec<Role>,
 }
 
 impl Cast {
@@ -32,6 +35,9 @@ impl Cast {
             "a cast names two men or more"
         );
         let folder = path.parent().unwrap_or(Path::new(""));
+        it.beasts
+            .iter_mut()
+            .for_each(|b| b.body = folder.join(&b.body));
         for (i, role) in it.men.iter_mut().enumerate() {
             ensure!(
                 (i == 0) == (role.who == "william"),

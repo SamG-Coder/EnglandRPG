@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import scipy.sparse as sp
+import torch
 
 import pony
 
@@ -22,6 +23,8 @@ class Skeleton:
         self.names = [j["name"] for j in joints]
         self.by = [self.names.index(j["by"]) if "by" in j else -1 for j in joints]
         self.at = np.array([j["at"] for j in joints], float)
+        # What a whole turn is of a lid or an ear, as its axis with the degrees.
+        self.whole = {j["name"]: np.array(j["turn"], float) for j in joints if "turn" in j}
         self.points = {p["name"]: (self[p["by"]], np.array(p["at"], float)) for p in data["points"]}
 
     def __getitem__(self, name):
@@ -115,6 +118,20 @@ def owners(p, k):
     return own
 
 
+def regions(own, k):
+    """Coarse parts of the body by number: 0 the trunk, 1 the head, the ears, the tail, then each limb."""
+    names = np.array(k.names)[own]
+    out = np.zeros(len(own), int)
+    for name, number in {"head": 1, "jaw": 1, "muzzle": 1, "chin": 1, "lid": 1, "ear-right": 2, "ear-left": 3, "tail": 4}.items():
+        out[np.char.startswith(names, name)] = number
+    parts = ("blade shoulder elbow", "knee fore-fetlock", "fore-coffin", "hip", "stifle", "hock hind-fetlock", "hind-coffin")
+    for s, side in enumerate(("right", "left")):
+        for j, part in enumerate(parts):
+            for name in part.split():
+                out[names == f"{name}-{side}"] = 10 + 10 * s + j
+    return out
+
+
 def width(p, own, k):
     """How far the shares of two neighbours reach into each other, in metres."""
     z = p[:, 2]
@@ -165,7 +182,7 @@ def lids(p, k, w):
         g, a, u = q[near] @ pony.LIDS.g, q[near] @ pony.LIDS.a, q[near] @ pony.LIDS.u
         across = np.degrees(np.arctan2(a, g))
         high = np.degrees(np.arcsin(np.clip(u / far[near], -1, 1)))
-        top, low = pony.LIDS.edges(across)
+        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(across)))
         middle = (top + low) / 2
         # The lids end at the two corners, and the skin stays with the head farther out.
         ends = np.clip((across + 62) / 16, 0, 1) * np.clip((70 - across) / 16, 0, 1)
@@ -198,9 +215,14 @@ def weigh(p, t, k):
 
 
 def three(w):
-    """The three strongest joints of each place, as the engine keeps them."""
-    order = np.argsort(-w, axis=1)[:, :3]
+    """The three strongest joints of each place, as the engine keeps them.
+
+    The fourth share is taken off all of them, so that a joint comes in and
+    goes out without a step.
+    """
+    order = np.argsort(-w, axis=1)[:, :4]
     share = np.take_along_axis(w, order, 1)
+    order, share = order[:, :3], share[:, :3] - share[:, 3:]
     share /= share.sum(1, keepdims=True)
     hold = np.zeros(len(w), dtype=[("joint", "u1", 4), ("weight", "<u2", 2)])
     first = np.round(share[:, :2] * 65535)

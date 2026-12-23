@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 
 mod arms;
+mod beast;
+pub(crate) use beast::HERD;
 pub(crate) mod fold;
 pub(crate) mod ground_mips;
 pub(crate) mod hair;
@@ -295,11 +297,12 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[])
+        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[], &[])
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[])
+        let input = mesh_merge::Input::Stream(dir);
+        Self::load_geometry(path, input, None, &[], &[], &[], &[])
     }
 
     pub fn load_for_view(
@@ -310,6 +313,19 @@ impl Scene {
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
+        Self::load_with_beasts(path, pages, plants, residents, neighbours, objects, &[])
+    }
+
+    /// The same with horses behind the people.
+    pub fn load_with_beasts(
+        path: &Path,
+        pages: Option<&Path>,
+        plants: Option<&Path>,
+        residents: &[&Path],
+        neighbours: &[&Path],
+        objects: &[objects::Model],
+        beasts: &[&Path],
+    ) -> Result<Self> {
         if plants.is_none() && residents.is_empty() && objects.is_empty() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
@@ -318,7 +334,13 @@ impl Scene {
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours, objects)
+        Self::load_geometry(path, input, plants, residents, neighbours, objects, beasts)
+    }
+
+    /// Everybody who walks on two legs. The beasts come after them.
+    pub(crate) fn men(&self) -> &[crate::people::Actor] {
+        let men = self.actors.iter().take_while(|a| a.beast.is_none());
+        &self.actors[..men.count()]
     }
 
     /// The names of the fitted items that somebody wears.
@@ -333,7 +355,8 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[], &[]).map(drop)
+        let input = mesh_merge::Input::Pack(dir);
+        Self::load_geometry(path, input, None, &[], &[], &[], &[]).map(drop)
     }
 
     fn load_geometry(
@@ -343,6 +366,7 @@ impl Scene {
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
+        beasts: &[&Path],
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -400,6 +424,13 @@ impl Scene {
                 );
                 resident::Outfit::open(file, change, &mut capacity)
             })
+            .collect::<Result<Vec<_>>>()?;
+        ensure!(
+            beasts.is_empty() || !outfits.is_empty() && beasts.len() <= HERD,
+            "too many horses, or nobody who looks after them"
+        );
+        let herd = (beasts.iter())
+            .map(|file| beast::Beast::open(file, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
         // Of those who only live there he can fight whoever has an anatomy.
@@ -514,9 +545,13 @@ impl Scene {
             outfit.append(&mut scene, manner as u32, flesh)?;
             crate::load_mark(format_args!("man {k}"));
         }
+        for (k, beast) in herd.into_iter().enumerate() {
+            beast.append(&mut scene)?;
+            crate::load_mark(format_args!("beast {k}"));
+        }
         // Room for opened bodies belongs at the end.
         ensure!(
-            !armed || scene.actors.len() >= FIGHTERS,
+            !armed || scene.men().len() >= FIGHTERS,
             "combat requires two animated fittings"
         );
         spare::append(&mut scene, rooms);
