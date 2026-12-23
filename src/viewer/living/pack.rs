@@ -171,8 +171,8 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Drink, 0.) => "Full.",
         (Sort::Drink, _) => "Partly drunk.",
         (Sort::Fire, 0.) => "New.",
-        (Sort::Fire, ..0.6) => "Partly burned down.",
-        (Sort::Fire, _) => "Nearly burned down.",
+        (Sort::Fire, ..0.6) => "Partly used up.",
+        (Sort::Fire, _) => "Nearly used up.",
         _ if kind.price[1] == 0 => "Good for nothing.",
         (_, ..0.1) => "In good repair.",
         (_, ..0.4) => "In fair repair.",
@@ -944,7 +944,7 @@ mod tests {
         let kinds = Kinds::read().unwrap();
         for (id, worn, says) in [
             ("torch", 0., "New."),
-            ("torch", 0.5, "Partly burned down."),
+            ("torch", 0.5, "Partly used up."),
             ("stump", 0., "Good for nothing."),
             ("loaf", 0.5, "Partly eaten."),
             ("sickle", 0.5, "In poor repair."),

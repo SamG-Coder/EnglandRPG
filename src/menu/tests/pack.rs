@@ -83,6 +83,25 @@ fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
 }
 
 #[test]
+fn the_names_of_the_shelves_leave_room_for_the_mark() {
+    for shelf in [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat() {
+        let p = pack(3, PackView { shelf, first: 0 });
+        let tabs: Vec<_> = (p.buttons().into_iter())
+            .filter(|b| matches!(b.kind, Kind::Tab))
+            .collect();
+        for b in &tabs {
+            let name = width(b.label, 19.).unwrap_or(0.);
+            assert!(16. + name + 32. < b.bounds.2 as f32, "{:?}", b.label);
+        }
+        for (a, b) in tabs.iter().zip(&tabs[1..]) {
+            assert_eq!(a.bounds.0 + a.bounds.2, b.bounds.0);
+        }
+        let last = tabs.last().unwrap().bounds;
+        assert_eq!((tabs[0].bounds.0, last.0 + last.2), (10, 510));
+    }
+}
+
+#[test]
 fn the_shelves_follow_each_other_in_a_circle() {
     let start = PackView::START.scroll(3, 20);
     let mut view = start;

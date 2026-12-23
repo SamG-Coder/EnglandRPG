@@ -172,14 +172,17 @@ impl View {
 
     pub(super) fn controls(self, stock: Stock, out: &mut Vec<Button>) {
         let beside = self.shelf.beside();
-        let wide = 500 / beside.len() as i32;
+        // A long name gets more room, with some for the mark after it.
+        let letters =
+            |all: &[Shelf]| -> i32 { all.iter().map(|it| it.name().len() as i32 + 5).sum() };
+        let left = |i: usize| 10 + 500 * letters(&beside[..i]) / letters(beside);
         for (i, &shelf) in beside.iter().enumerate() {
             let own = shelf == self.shelf;
             let view = if own { self } else { Self { shelf, first: 0 } };
             out.push(
                 Button::new(
                     Action::Open(Page::Pack(view)),
-                    Rect(10 + wide * i as i32, 132, wide, 36),
+                    Rect(left(i), 132, left(i + 1) - left(i), 36),
                     shelf.name(),
                     Kind::Tab,
                 )
