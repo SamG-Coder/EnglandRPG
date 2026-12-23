@@ -34,7 +34,7 @@ fn sample(r: &mut Renderer, pose: Pose) -> Result<Vec<Vec4>> {
     r.render(1, true, None)?;
     let mut data = read_field(&r.g, &mut r.q, &r.sky.table)?;
     let atmosphere = PROJECTED + (SHADOW * SHADOW) as usize;
-    assert_eq!(data.len(), atmosphere + rain::CELLS as usize);
+    assert_eq!(data.len(), atmosphere + rain::CELLS as usize + HORIZON);
     data.truncate(atmosphere);
     Ok(data)
 }

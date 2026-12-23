@@ -1,5 +1,9 @@
 [
   { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
+  { "name": "torch-new", "file": "fixtures/life/torch-new.bin", "copies": 2 },
+  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" },
+  { "name": "stump", "file": "fixtures/life/stump.bin", "copies": 2, "glows": "other" },
+  { "name": "lantern", "file": "fixtures/life/lantern.bin", "copies": 4, "glows": "ceramic" },
   { "name": "bundle", "file": "fixtures/life/bundle.bin", "copies": 8 },
   { "name": "long-bundle", "file": "fixtures/life/long-bundle.bin", "copies": 4 },
   { "name": "folded-linen", "file": "fixtures/life/folded-linen.bin", "copies": 4, "dye": [0.621, 0.468, 0.345] },
@@ -9,7 +13,6 @@
   { "name": "folded-blue", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.031, 0.058, 0.096] },
   { "name": "castile", "file": "fixtures/arms/IX13.bin", "copies": 1 },
   { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 },
-  { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" },
   { "name": "loaf", "file": "fixtures/life/loaf.bin", "copies": 3 },
   { "name": "cheese", "file": "fixtures/life/cheese.bin", "copies": 2 },
   { "name": "ale-cup", "file": "fixtures/life/ale-cup.bin", "copies": 3 }

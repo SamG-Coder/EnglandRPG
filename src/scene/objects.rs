@@ -169,8 +169,7 @@ impl Shelf {
             let mut address = 0;
             for it in &mut surfaces {
                 if !it.chart.is_empty() {
-                    let chart = bytemuck::cast_slice(&it.chart);
-                    address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                    address = resident::place(&mut scene.maps, &it.chart)?;
                 }
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {

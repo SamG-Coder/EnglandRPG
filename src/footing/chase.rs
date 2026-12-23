@@ -2,6 +2,7 @@
 //! CPU meshes. Keep compact solid columns and detailed footing after the
 //! renderer releases its triangle buffers.
 
+mod leaves;
 mod solid;
 mod support;
 #[cfg(test)]
@@ -13,6 +14,7 @@ use crate::{
     people::{Ground, Wall},
 };
 use glam::{IVec2, Mat4, Vec2, Vec3};
+use leaves::Leaves;
 use solid::{Arm, Solids};
 use std::{collections::HashMap, sync::Arc};
 use support::Support;
@@ -36,6 +38,7 @@ fn sector(p: Vec2) -> IVec2 {
 pub(super) struct Geometry {
     solids: Solids,
     support: Support,
+    leaves: Leaves,
     /// The showroom stands on one deck that lets nothing through.
     deck: bool,
     gate_heights: Vec<[f32; 2]>,
@@ -152,9 +155,14 @@ impl Geometry {
             }
         }
         let vertices = &scene.vertices;
-        (geometry.support, geometry.solids) = rayon_core::join(
-            || Support::build(&floor.floor, vertices, &ground, &caps),
-            || Solids::build(vertices, &runs),
+        ((geometry.support, geometry.solids), geometry.leaves) = rayon_core::join(
+            || {
+                rayon_core::join(
+                    || Support::build(&floor.floor, vertices, &ground, &caps),
+                    || Solids::build(vertices, &runs),
+                )
+            },
+            || Leaves::build(scene, floor.floor.bounds),
         );
         for (part, &top) in scene.parts.iter().zip(&bark) {
             if top > 0. {
@@ -232,6 +240,13 @@ impl Footing {
         self.floor
             .cast(&mut arm, self.camera.as_ref().map(|g| &g.support));
         arm.length
+    }
+
+    /// Metres along the arm at which the lens still sees him and not the
+    /// leaves between them.
+    pub fn view_distance(&self, him: Vec3, lens: Vec3) -> f32 {
+        let far = him.distance(lens);
+        (self.camera.as_ref()).map_or(far, |g| g.leaves.view(him, lens))
     }
 
     /// Metres that a hand, a blade or a drop gets before anything solid.

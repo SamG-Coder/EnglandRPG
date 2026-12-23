@@ -176,9 +176,12 @@ impl Player {
 
     /// Follow him with the lens. Only the display depends on this.
     pub fn follow(&mut self, control: Camera, floor: &Footing, dt: f32, aspect: f32) -> Camera {
-        self.camera
-            .follow(control, dt, aspect, |pivot, end, radius| {
-                floor.camera_distance(pivot, end, radius)
-            })
+        self.camera.follow(
+            control,
+            dt,
+            aspect,
+            |pivot, end, radius| floor.camera_distance(pivot, end, radius),
+            |pivot, end| floor.view_distance(pivot, end),
+        )
     }
 }

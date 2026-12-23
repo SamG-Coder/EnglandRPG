@@ -49,6 +49,7 @@ impl Recorder {
             field,
             step,
             levels: Levels::FULL,
+            flame: Default::default(),
         });
         for _ in 0..RATE / 60 {
             for x in self.mixer.sample().to_array() {

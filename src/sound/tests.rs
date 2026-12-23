@@ -148,6 +148,7 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         field: f,
         levels: Levels::FULL,
         step: None,
+        flame: Flame::default(),
     };
     mixer.update(update);
     for _ in 0..10000 {
@@ -193,6 +194,21 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         mixer.update(update);
         assert!(power(&mut mixer).max_element() > 0.1);
     }
+    // A torch is heard beside all that, and no slider but the last one is
+    // for it.
+    update.levels.steps = 0;
+    update.levels.rain = 0;
+    update.step = None;
+    mixer.update(update);
+    power(&mut mixer);
+    assert!(power(&mut mixer).max_element() < 1e-5);
+    update.flame = Flame {
+        burns: 1.,
+        air: 2.,
+        ..Flame::default()
+    };
+    mixer.update(update);
+    assert!(power(&mut mixer).min_element() > 0.5);
     mixer.quiet();
     power(&mut mixer);
     assert!(power(&mut mixer).max_element() < 1e-6);

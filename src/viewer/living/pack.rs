@@ -601,10 +601,8 @@ impl Live {
             if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
                 && let Some(thing) = man.give(at)
             {
-                match at {
-                    At::Torch => living.systems.torch.let_go(),
-                    At::Hand => living.systems.eat.meal.let_go(),
-                    _ => {}
+                if at == At::Hand {
+                    living.systems.eat.meal.let_go();
                 }
                 living.put_down(thing, floor, eye, front);
             }

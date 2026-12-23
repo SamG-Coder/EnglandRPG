@@ -179,8 +179,8 @@ struct Systems {
     rest: rest::Rest,
     dress: dress::Dress,
     hands: hands::Hands,
-    eat: eat::Eat,
     torch: torch::Torch,
+    eat: eat::Eat,
     pack: pack::Pack,
     lying: lying::Things,
     trade: trade::Trade,
@@ -195,8 +195,8 @@ impl Systems {
             &self.rest,
             &self.dress,
             &self.hands,
-            &self.eat,
             &self.torch,
+            &self.eat,
             &self.pack,
             &self.lying,
             &self.trade,
@@ -211,8 +211,8 @@ impl Systems {
             &mut self.rest,
             &mut self.dress,
             &mut self.hands,
-            &mut self.eat,
             &mut self.torch,
+            &mut self.eat,
             &mut self.pack,
             &mut self.lying,
             &mut self.trade,
@@ -336,8 +336,9 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
-        self.systems.torch.settle(scene);
+        self.systems.torch.settle(scene, floor);
         self.objects = Objects::new(scene);
+        self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         self.systems.eat.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
@@ -457,17 +458,22 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
-        // What he has in his hands can wait, but he can always get up.
-        let wait = answered && !self.keeps_him();
+        // What he has in his hands can wait, but he can always get up, and he
+        // gets an answer when he has asked how long to wait.
+        let wait = answered && !self.keeps_him() && !self.systems.hours.asks();
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)
         });
         // Whatever X does on a seat, he can get up.
-        let up = |line: &str| self.keeps_him() && !line.contains(rest::UP);
-        self.hint = (self.before.as_ref()).map_or("", |(_, offer)| {
-            let up = if up(offer.line) { rest::UP } else { "" };
-            legend::kept(format!("X   {}{up}", offer.line))
+        let sits = self.systems.rest.keeps_him();
+        self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
+            let up = if sits && !line.ends_with("Get up") {
+                rest::UP
+            } else {
+                ""
+            };
+            legend::kept(format!("X   {line}{up}"))
         });
         if let Some(own) = self.lens {
             lens = own.camera(frames).context("nobody to look at")?;
@@ -486,13 +492,18 @@ impl Living {
         self.objects.show(pose);
     }
 
+    /// The flames that he hears from here.
+    pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
+        self.systems.torch.heard(ears)
+    }
+
     pub fn keeps_him(&self) -> bool {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
 
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
-        self.systems.rest.way()
+        self.systems.torch.way().or(self.systems.rest.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.

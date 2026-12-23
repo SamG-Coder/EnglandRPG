@@ -23,7 +23,7 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 mod breeze_test;
 pub(crate) mod diagnostics;
 mod fire;
-pub use fire::{FLAME_POINTS, Flame};
+pub use fire::{CARRIED, FLAME_POINTS, Flame};
 #[cfg(test)]
 mod ground_test;
 #[cfg(test)]
@@ -33,6 +33,8 @@ mod launch;
 #[cfg(test)]
 mod leak_test;
 mod residency;
+mod sparks;
+pub use sparks::Spark;
 #[cfg(test)]
 mod steel_test;
 mod survey;
@@ -131,6 +133,9 @@ struct Frame {
     carried: UVec4,
     torches: [fire::Torch; fire::CARRIED],
     hair: crate::accel::Threads,
+    sparks: sparks::Sparks,
+    /// sunSky, moonSky, lowCloud, highCloud, moonDisc and night.
+    hours: [Vec4; 6],
 }
 
 #[repr(C)]
@@ -449,7 +454,10 @@ impl Programs {
                 let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
                 let threads = u32::from(threads);
-                let constants = [profile, map_bias, duel, across, down, threads];
+                // Only the living village has small things, and only there
+                // the sun moves.
+                let still = u32::from(scene.objects.is_empty());
+                let constants = [profile, map_bias, duel, across, down, threads, still];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup
@@ -981,6 +989,7 @@ impl Renderer {
             || self.pose.transforms != pose.transforms
             || self.pose.dress != pose.dress
             || self.pose.light != pose.light
+            || self.pose.hour != pose.hour
             || self.pose.fill != pose.fill
             || (self.dlss.is_none() && self.pose.gain != pose.gain)
             || self.pose.weather != pose.weather
@@ -988,6 +997,7 @@ impl Renderer {
             || self.pose.fire != pose.fire
             || self.pose.fire_power != pose.fire_power
             || self.pose.flames != pose.flames
+            || self.pose.sparks != pose.sparks
         {
             self.samples = 0;
         }
@@ -1025,29 +1035,41 @@ impl Renderer {
         let (w, h) = (f.w, f.h);
         let s = self.settings;
         let source = power::Scale::new(s.power, self.pose.gain, self.dlss.is_some());
+        // Eyes that open wider see more of every source alike.
+        let hour = self.pose.hour;
+        let trace = source.trace * hour.map_or(1., |h| h.eyes);
         let mut light = self.pose.light;
-        light[3] *= source.trace;
+        light[3] *= trace;
         let mut fill = self.pose.fill.unwrap_or_default();
-        fill[3] *= source.trace;
+        fill[3] *= trace;
         ensure!(
             !s.temporal || spp == 1,
             "temporal reconstruction requires 1 spp"
         );
         // The common switch is factored out of live transport. Changes to
         // the emitter itself must still update the history in source units.
-        let fire_scale = self.pose.fire_power * source.trace;
+        let fire_scale = self.pose.fire_power * trace;
         let power = self
             .fires
             .iter()
             .fold(light[3].max(fill[3]).max_element(), |maximum, f| {
                 maximum.max(f.w * fire_scale)
             });
+        // The strongest lamp of the living village is another one by night.
+        // Its lamps change too slowly to see. Only the eyes do not.
+        let power = hour.map_or(power, |_| trace);
         let ratio = if self.last_power > 0. {
             power / self.last_power
         } else {
             0.
         };
-        let mut travel = history::light_travel(self.camera.eye, &light, self.loaded.light[0]);
+        let mut travel = match (hour, self.loaded.hour) {
+            (Some(now), Some(old)) => {
+                let sky = [now.sky, old.sky];
+                history::sun_travel(&self.pose.light, &self.loaded.light, sky)
+            }
+            _ => history::light_travel(self.camera.eye, &light, self.loaded.light[0]),
+        };
         // Two lamps cannot share one history scale. Shorten the history of
         // a slow fade in proportion and leave the cut below to a switch.
         if let (Some(fill), Some(old)) = (self.pose.fill, self.loaded.fill) {
@@ -1109,13 +1131,15 @@ impl Renderer {
         // What is carried stands behind the hearths.
         let mut torches = [fire::Torch::default(); fire::CARRIED];
         let mut lit = self.fires.len();
-        for (k, flame) in self.pose.flames.iter().enumerate() {
+        for (flame, torch) in self.pose.flames.iter().zip(&mut torches) {
             if lit < self.fire_places {
-                let before = self.loaded.flames.get(k);
-                (fires[lit], torches[k]) = flame.boxed(before, fire_scale);
+                let before = self.loaded.flames.iter().find(|old| flame.was(old));
+                (fires[lit], *torch) = flame.boxed(before, fire_scale);
                 lit += 1;
             }
         }
+        let (flying, sparks) =
+            sparks::Sparks::seen(&self.pose.sparks, self.camera, f.output, fire_scale);
         let layers = s
             .dlss
             .neural()
@@ -1132,8 +1156,9 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
-            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, 0, 0),
+            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, flying, 0),
             torches,
+            sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
                 crate::legend::sight(mark, self.camera, f.output)
             }),
@@ -1233,12 +1258,13 @@ impl Renderer {
                 self.world.ground_source,
                 f.output[0] as f32,
                 self.world.surface_tail,
-                if self.outdoor {
-                    light[3].x / 18000.
-                } else {
-                    0.
+                match hour {
+                    _ if !self.outdoor => 0.,
+                    Some(hour) => hour.sky * trace,
+                    None => light[3].x / 18000.,
                 },
             ),
+            hours: hour.map_or([Vec4::ZERO; 6], |h| h.words),
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
@@ -1693,10 +1719,11 @@ impl Renderer {
         let frame = f.uniform.read::<Frame>()?[0];
         let mut light = current.light;
         let source = power::Scale::new(self.settings.power, current.gain, self.dlss.is_some());
-        light[3] *= source.trace;
+        let trace = source.trace * current.hour.map_or(1., |h| h.eyes);
+        light[3] *= trace;
         ensure!(frame.light == light, "{stage} wrong emitter");
         let mut fill = current.fill.unwrap_or_default();
-        fill[3] *= source.trace;
+        fill[3] *= trace;
         ensure!(frame.fill == fill, "{stage} wrong fill emitter");
         ensure!(
             frame.view.x

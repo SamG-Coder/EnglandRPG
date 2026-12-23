@@ -1,7 +1,7 @@
 //! Small changes in tension through the stride. The source hand is already
 //! relaxed. Apply only the additional rotation about each fitted knuckle.
 use super::{Rigid, Weights, ramp, skeleton::*, stride::side};
-use glam::{Quat, Vec3};
+use glam::{Mat3, Quat, Vec3};
 
 // Joint centres in the pronated palm, mm, from tools/people/rig/digits.py.
 // Order from little finger to thumb. Reflect the palm before binding.
@@ -190,16 +190,31 @@ const LEDGE: [[f32; 6]; 5] = [
     [0.37, 0.55, 0.60, -0.27, -0.01, -0.15],
 ];
 
-/// The digits of a right hand that holds a ledge from below.
-pub(super) fn under(hand: Rigid, h: f32) -> [Rigid; 15] {
-    closed(hand, h, LEDGE)
-}
+/// A fist round a shaft 25 mm thick that lies slanted across the palm. The
+/// thumb goes over the index finger and the middle finger. In the terms of
+/// `LEDGE`, and checked on the skin of four men: the palm lies on the wood
+/// from its heel to the index finger, and the two outer bones of every
+/// finger touch it.
+const SHAFT: [[f32; 6]; 5] = [
+    [1.228, 0.300, 0.439, 0.150, 0.050, 0.227],
+    [0.704, 1.175, 0.496, -0.300, 0.050, 0.250],
+    [0.380, 1.457, 0.662, -0.208, -0.002, 0.077],
+    [-0.100, 1.417, 0.436, 0.133, -0.050, 0.048],
+    [0.279, 0.020, 0.050, 0.180, 0.132, -0.813],
+];
+/// Where that shaft is in the right hand: its middle, the way to its upper
+/// end, and the way its flat side looks.
+const HELD: [Vec3; 3] = [
+    Vec3::new(-0.2380, -0.0463, 0.7464),
+    Vec3::new(-0.3341, -0.8589, -0.3882),
+    Vec3::new(0.9273, -0.3733, 0.0279),
+];
 
-/// The digits of a right hand with every knuckle as these rows say, which are
-/// in the terms of `LEDGE`.
-pub(super) fn closed(hand: Rigid, h: f32, rows: [[f32; 6]; 5]) -> [Rigid; 15] {
+/// The digits of a right hand, each bent as its row says. The rows are in the
+/// terms of `LEDGE`.
+pub(super) fn all(table: [[f32; 6]; 5], hand: Rigid, h: f32) -> [Rigid; 15] {
     let mut all = [hand; 15];
-    for (d, [a, b, c, turn, out, roll]) in rows.into_iter().enumerate() {
+    for (d, [a, b, c, turn, out, roll]) in table.into_iter().enumerate() {
         let mut parent = hand;
         let bones = folded(d, h, [a, b, c], [turn, out, roll]);
         for (k, (at, turn)) in bones.into_iter().enumerate() {
@@ -208,6 +223,27 @@ pub(super) fn closed(hand: Rigid, h: f32, rows: [[f32; 6]; 5]) -> [Rigid; 15] {
         }
     }
     all
+}
+
+/// The digits of a right hand that holds a ledge from below.
+pub(super) fn under(hand: Rigid, h: f32) -> [Rigid; 15] {
+    all(LEDGE, hand, h)
+}
+
+/// The digits of a right hand that holds a shaft.
+pub(super) fn round(hand: Rigid, h: f32) -> [Rigid; 15] {
+    all(SHAFT, hand, h)
+}
+
+/// Where the shaft is in this hand. It points along Z.
+pub(super) fn shaft(h: f32) -> Rigid {
+    let [at, up, flat] = HELD;
+    let z = up.normalize();
+    let y = flat.reject_from_normalized(z).normalize();
+    Rigid {
+        rotation: Quat::from_mat3(&Mat3::from_cols(y.cross(z), y, z)),
+        offset: at + Vec3::Z * (0.478 * h),
+    }
 }
 
 /// Close every digit round the sword's oval grip as it lies in the palm.

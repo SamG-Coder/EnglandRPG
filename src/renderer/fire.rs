@@ -8,7 +8,7 @@ use glam::{Quat, Vec3};
 
 /// Fires of one picture, and how many of them can be carried. See frame.glsl.
 pub(super) const FIRES: usize = 8;
-pub(super) const CARRIED: usize = 4;
+pub const CARRIED: usize = 4;
 /// Points on the line through a carried flame, from its root to its tip.
 pub const FLAME_POINTS: usize = 8;
 
@@ -19,6 +19,8 @@ const HEARTH: Vec3 = Vec3::new(0.5, 0.5, 0.8);
 const CELLAR: f32 = 0.04;
 const ROOM: Vec3 = Vec3::new(0.3, 0.3, 0.6);
 const BELOW: f32 = 0.07;
+/// The same round the horn of a lantern.
+const PANES: (Vec3, f32) = (Vec3::new(0.16, 0.16, 0.256), 0.03);
 
 /// A flame that somebody carries, as it stands in the air for one picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,8 +32,17 @@ pub struct Flame {
     pub was: [Vec3; FLAME_POINTS],
     /// Seconds on a clock of its own, which drive its eddies.
     pub clock: f32,
-    /// One for the full strength of its volume.
+    /// One for the full strength of its volume. A torch that has just gone
+    /// out has none, but it still smokes and glows.
     pub power: f32,
+    /// How large it is, how thick the smoke above it and how hot what it
+    /// stands on, each up to one.
+    pub size: f32,
+    pub smoke: f32,
+    pub glow: f32,
+    /// It is a candle in a lantern that hangs like this: Z is up on it, and X
+    /// goes along the grip.
+    pub lantern: Option<Quat>,
 }
 
 /// The same for the shaders. See torch.glsl.
@@ -51,21 +62,33 @@ impl Flame {
         self.line[3].truncate()
     }
 
+    /// Whether this is what the other one was a picture ago.
+    pub(super) fn was(&self, old: &Self) -> bool {
+        old.line[0].truncate().distance(self.was[0]) < 0.01
+    }
+
     /// Its place among the fires, and the box that lies along it. `before` is
     /// the same flame in the last picture, if it burned.
     pub(super) fn boxed(&self, before: Option<&Self>, scale: f32) -> (Vec4, Torch) {
         let root = self.line[0].truncate();
         let along = (self.line[FLAME_POINTS - 1].truncate() - root).normalize_or(Vec3::Z);
-        let size = ROOM / HEARTH;
-        let place = root - along * (BELOW - CELLAR * size.z);
+        let (room, below) = self.lantern.map_or((ROOM, BELOW), |_| PANES);
+        let size = room / HEARTH;
+        let place = root - along * (below - CELLAR * size.z);
+        let turn = (self.lantern).unwrap_or_else(|| Quat::from_rotation_arc(Vec3::Z, along));
         let (was, power) = before.map_or((self.middle(), 0.), |old| (old.middle(), old.power));
-        let torch = Torch {
-            turn: Quat::from_rotation_arc(Vec3::Z, along).into(),
+        let mut torch = Torch {
+            turn: turn.into(),
             size: size.extend(self.clock),
             before: was.extend(power * scale),
             line: self.line.map(|p| (p.truncate() - place).extend(p.w)),
             was: self.was.map(|p| (p - place).extend(0.)),
         };
+        let kind = f32::from(u8::from(self.lantern.is_some()));
+        let more = [self.smoke, self.glow * scale, self.size, kind];
+        for (point, value) in torch.was.iter_mut().zip(more) {
+            point.w = value;
+        }
         (place.extend(self.power * scale), torch)
     }
 }
@@ -220,6 +243,10 @@ mod tests {
             was: line.map(Vec4::truncate),
             clock: 3.,
             power: 1.,
+            size: 1.,
+            smoke: 0.,
+            glow: 1.,
+            lantern: None,
         }
     }
 
@@ -240,6 +267,15 @@ mod tests {
             let low = turn.conjugate() * torch.line[0].truncate() / torch.size.z;
             assert!((low.z + CELLAR - BELOW / torch.size.z).abs() < 1e-5);
         }
+    }
+
+    #[test]
+    fn a_flame_is_known_again_by_the_place_where_it_was() {
+        let here = upright(Vec3::ZERO, Vec3::ZERO);
+        let mut next = upright(Vec3::X * 0.1, Vec3::ZERO);
+        next.was = here.line.map(Vec4::truncate);
+        let other = upright(Vec3::X * 0.12, Vec3::ZERO);
+        assert!(next.was(&here) && !next.was(&other) && !here.was(&next));
     }
 
     #[test]

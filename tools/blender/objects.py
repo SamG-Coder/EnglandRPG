@@ -108,6 +108,19 @@ def chart(colour, rough, height, pitch, metal=0.0):
     return planes
 
 
+def tidy(shells):
+    """Round to what can be seen, which packs the file more tightly."""
+    done = []
+    for vertices, faces in shells:
+        v = vertices.copy()
+        v[:, :3] = np.round(v[:, :3] * 2e5) / 2e5
+        v[:, 4:7] = np.round(v[:, 4:7] * 512) / 512
+        v[:, 3] = np.round(v[:, 3] * 64) / 64
+        v[:, 8:14] = np.round(v[:, 8:14] * 1024) / 1024
+        done.append((v, faces))
+    return done
+
+
 def write(dest, surfaces):
     """surfaces holds (layer, planes of its chart, shells) for each material.
 

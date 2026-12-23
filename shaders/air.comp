@@ -2,16 +2,87 @@
 #include "frame.glsl"
 #include "daylight.glsl"
 
+const float R=6360.;
+const vec3 rayleigh=vec3(.00580,.01356,.03310);
+const float aerosol=.0064;
+const vec3 ozone=vec3(.026,.029,.0015);
+
+// How much air lies between a point at this altitude and a lamp, against all
+// that lies straight above the sea. The air thins by e in every depth. A way
+// that begins downwards passes its lowest point first, and there the ground
+// closes it. The same as in src/viewer/living/hours/light.rs.
+float airWay(float depth,float alt,float up) {
+    float side=sqrt(1.5707963*(R+alt)/depth);
+    float open=side/((side-1.)*abs(up)+1.)*exp(-alt/depth);
+    if(up>=0.)return open;
+    float low=(R+alt)*sqrt(1.-up*up);
+    return 2.*sqrt(1.5707963*low/depth)*exp(min((R-low)/depth,40.))-open;
+}
+// Ozone lies in a shell about 25 km up.
+float ozoneWay(float alt,float up) {
+    float p=(R+alt)*sqrt(max(0.,1.-up*up))/(R+25.);
+    // From below it is crossed once, from above never or twice.
+    float times=1.-smoothstep(10.,40.,alt)*clamp(up/.06,-1.,1.);
+    return times*exp(-800.*max(0.,p-1.))/sqrt(max(0.,1.-p*p)+.003);
+}
+// Light that has been scattered more than once, for a lamp at this height.
+// It is all that is left high up and opposite the glow after sunset, and
+// then it is less blue, because it comes from the glow.
+vec3 scatteredTwice(float up) {
+    float low=1.-min(max(up,0.)/.6,1.);
+    if(up>=0.)return vec3(1.-.955*low*low*low);
+    return .045*exp(26.*up)*mix(vec3(1.),vec3(1.25,1.,.85),min(1.,-up/.03));
+}
+// The clear sky under a lamp whose height has this sine. Dust shines round it.
+vec3 underLamp(float h,float mu,float sn,float shine) {
+    const float g=.77;
+    float phaseR=.11936621*.5*(1.+mu*mu);
+    float phaseM=.07957747*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+    float maxT=sqrt(R*R*h*h+60.*(2.*R+60.))-h*R;
+    vec3 trans=vec3(1.),scatter=vec3(0.);
+    const int N=64;
+    float t0=0.;
+    for(int i=1;i<=N;i++){
+        float f=float(i)/float(N);
+        float t1=f*f*maxT;
+        float t=.5*(t0+t1), stepKm=t1-t0;
+        t0=t1;
+        float alt=sqrt(t*t+2.*R*h*t+R*R)-R;
+        vec3 air=rayleigh*exp(-alt/8.);
+        float dust=aerosol*exp(-alt/1.2);
+        float up=clamp((R*sn+mu*t)/(R+alt),-1.,1.);
+        vec3 solar=exp(-8.*rayleigh*airWay(8.,alt,up)-1.2*aerosol*airWay(1.2,alt,up)
+                       -ozone*(ozoneWay(alt,up)-1.585));
+        vec3 extinction=air+dust;
+        vec3 through=exp(-extinction*stepKm);
+        vec3 lighting=(phaseR*air+phaseM*shine*dust)*solar;
+        lighting+=extinction*vec3(.011,.017,.024)*(1.-.46*solar)*scatteredTwice(up);
+        scatter+=trans*lighting*(1.-through)/max(extinction,vec3(1.e-9));
+        trans*=through;
+    }
+    return vec3(17.9,20.5,21.8)*scatter;
+}
+
 // Curved atmosphere in kilometres. Stratify quadratically by distance
 // to resolve the short scale height of aerosol near the ground.
 void main(){
     uvec2 id=gl_GlobalInvocationID.xy;
+    if(byHour()) {
+        bool moon=id.y>=AIR_SIZE.y;
+        id.y%=AIR_SIZE.y;
+        vec2 at=(vec2(id)+.5)/vec2(AIR_SIZE);
+        vec4 lamp=moon?frame.moonSky:frame.sunSky;
+        // A halo as wide as the sun's would make the moon look like one. C
+        vec3 sky=underLamp(at.y*at.y,1.-2.*at.x*at.x,lamp.z,moon?.35:.9)*lamp.w;
+        // The glow over a sun that has set is far brighter than all the rest
+        // of its sky. An eye can bear that and a picture cannot. C
+        sky/=1.+.5*clamp(-14.3*lamp.z,0.,1.)*dot(sky,vec3(.2126,.7152,.0722));
+        skyData[(moon?MOON_BEGIN:0u)+id.x+id.y*AIR_SIZE.x]=vec4(sky,1.);
+        return;
+    }
     vec2 uv=(vec2(id)+.5)/vec2(AIR_SIZE);
     float h=uv.y*uv.y;
     float mu=1.-2.*uv.x*uv.x;
-    const float R=6360.;
-    const vec3 rayleigh=vec3(.00580,.01356,.03310);
-    const float aerosol=.0064;
     float g=.77;
     float phaseR=.11936621*.5*(1.+mu*mu);
     float phaseM=.07957747*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);

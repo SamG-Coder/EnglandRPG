@@ -54,7 +54,7 @@ pub(crate) struct Served {
 
 /// Where something lies in the hand, from the middle of the palm out of it, to
 /// the finger tips and to the thumb, in metres. The fingers are in the terms
-/// of `digits::closed`. Fitted to the skin of three men, so that every finger
+/// of `digits::all`. Fitted to the skin of three men, so that every finger
 /// touches it and none sinks in.
 struct Grip {
     seat: [f32; 3],
@@ -446,7 +446,7 @@ impl Walk {
             j[k] = j[k - 1].then(own[k].between(goal, share));
         }
         let hand = j[arm + HAND].then(undo.undo());
-        let fingers = digits::closed(hand, h, digits);
+        let fingers = digits::all(digits, hand, h);
         let shut = part(0.3, 1., how.reach) * how.holds;
         for (n, goal) in fingers.into_iter().enumerate() {
             let k = finger(0, 0) + n;

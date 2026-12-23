@@ -173,6 +173,7 @@ impl Session {
                     && matches!(runtime::neural_rendering(), Runtime::Signed(_))
             })
             .map(wide);
+        crate::load_mark("signatures checked");
         let mut entry = None;
         let handle = unsafe {
             er_sl_open(
