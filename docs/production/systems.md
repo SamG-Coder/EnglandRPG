@@ -22,7 +22,7 @@ All of it lives in one new mode, `--live`. Village, Rain, Studio, Walk, ThirdPer
 | Carrying | A trough in both hands | A pack, and a page that shows what he has |
 | Saving | Settings only | The state of the game |
 
-Speech, quests, skills, a map, horses and children are not part of this round. Neither are women, because the owner wants men only until the characters are approved.
+Speech, quests, skills, a map and children are not part of this round. Neither are women, because the owner wants men only until the characters are approved. Horses were left out too, until the owner asked on the same evening for trades with daily work, a yard with stables and a horse that can be bought. That is the [third round](#third-round).
 
 ## One day to play
 
@@ -121,6 +121,16 @@ Each piece is one subagent with its own copy of the project. It first delivers s
 | Fight | Anybody with a body can become the one he fights. Others stand by and take over | Swords, Armour, People | He can fight any of them, and nobody else is hurt by mistake |
 | Law | Deeds, witnesses, hue and cry, constable, watch, giving up | People, Trade, Fight | Every rule of the law table that this place allows can be played |
 | Whole | Everything together, saving, the day above | All | The day above, played three times, once by somebody who has not read this page |
+
+### Third round
+
+| Piece | Works on | Needs | Finished when |
+|---|---|---|---|
+| Trades | Taking service with a man of the village, a part of the work done by the player's own hands on every working day, pay, ranks | People, Trade | He can choose between the smith, the farmer who threshes and the constable's watch, and each day's work takes about five minutes |
+| Yard | Le Stable beside the lane: cottage, stable, yard, close, shelter with the cart ([what is known of it](../engineering/holding/stable.md)) | Light | A man finds a way to every place in it, and it holds up at noon, at dusk and by torchlight |
+| Horse | A horse with bones, coat and mane, standing, walking, led, tied, fed and ridden, and somebody who sells one | Yard, People | He can buy one, lead it home and ride it down the lane without hooves that slide |
+
+What is known of all three is in [trades, hire and horses](../history/trades.md).
 
 ### How far they are
 
