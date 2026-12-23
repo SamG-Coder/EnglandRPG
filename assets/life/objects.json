@@ -28,5 +28,12 @@
   { "name": "axe", "file": "fixtures/life/axe.bin", "copies": 1 },
   { "name": "whip", "file": "fixtures/life/whip.bin", "copies": 1 },
   { "name": "cord", "file": "fixtures/life/cord.bin", "copies": 48 },
-  { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 }
+  { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 },
+  { "name": "sheaf", "file": "fixtures/life/sheaf.bin", "copies": 16 },
+  { "name": "spread", "file": "fixtures/life/spread.bin", "copies": 1 },
+  { "name": "corn-heap", "file": "fixtures/life/corn-heap.bin", "copies": 1 },
+  { "name": "straw-bundle", "file": "fixtures/life/straw-bundle.bin", "copies": 6 },
+  { "name": "flail", "file": "fixtures/life/flail.bin", "copies": 1 },
+  { "name": "pail", "file": "fixtures/life/pail.bin", "copies": 3 },
+  { "name": "staff", "file": "fixtures/life/staff.bin", "copies": 1 }
 ]
