@@ -352,7 +352,7 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
-        self.systems.torch.settle(scene);
+        self.systems.torch.settle(scene, floor);
         self.objects = Objects::new(scene);
         self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
@@ -497,13 +497,18 @@ impl Living {
         self.objects.show(pose);
     }
 
+    /// The flames that he hears from here.
+    pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
+        self.systems.torch.heard(ears)
+    }
+
     pub fn keeps_him(&self) -> bool {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
 
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
-        self.systems.rest.way()
+        self.systems.torch.way().or(self.systems.rest.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.

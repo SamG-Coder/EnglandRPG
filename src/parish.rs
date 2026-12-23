@@ -95,6 +95,9 @@ pub struct Parish {
     /// What the others have taken off for now, by who they are.
     #[serde(default)]
     pub taken_off: BTreeMap<String, BTreeSet<Slot>>,
+    /// What the others see by, in their left hands, by who they are.
+    #[serde(default)]
+    pub lights: BTreeMap<String, Thing>,
 }
 
 impl Parish {
@@ -124,6 +127,7 @@ impl Parish {
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),
+            lights: BTreeMap::new(),
         };
         it.furnish();
         it.lay_table();
@@ -148,6 +152,7 @@ impl Parish {
         let man = self.man.things().map(|(_, thing)| thing);
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
+            .chain(self.lights.values())
     }
 
     pub fn check(&self, kinds: &Kinds) -> Result<()> {

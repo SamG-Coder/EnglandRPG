@@ -1,7 +1,7 @@
 //! Sample-rate independent mix shared by the device and route recorder.
 //! Changes in the world slew on the sample clock, including abrupt weather
 //! switches and doorways. No tap, clip or delay allocates during playback.
-use super::{Footfall, Layer, Update, bank::*, room::Room};
+use super::{Footfall, Layer, Update, bank::*, flame, room::Room};
 use anyhow::{Result, ensure};
 use glam::Vec2;
 
@@ -178,6 +178,7 @@ pub(super) struct Mixer {
     count: usize,
     picker: Picker,
     reflections: Room,
+    flame: flame::Voice,
     current: Scene,
     target: Scene,
     dull: Vec2,
@@ -201,6 +202,7 @@ impl Mixer {
             count: 0,
             picker: Picker::new(),
             reflections: Room::new(rate),
+            flame: flame::Voice::new(rate),
             current: Scene::default(),
             target: Scene::default(),
             dull: Vec2::ZERO,
@@ -283,6 +285,7 @@ impl Mixer {
 
     pub fn update(&mut self, update: Update) {
         self.target = Scene::target(update);
+        self.flame.update(update.flame);
         if let Some(hit) = update.step {
             self.strike(hit);
         }
@@ -341,9 +344,10 @@ impl Mixer {
         }
         let rain = outside.lerp(self.dull, c.cover * 0.93) + roof;
         let steps = self.steps();
+        let flame = self.flame.sample();
         let c = &self.current;
         let space = self.reflections.reflect(steps, c.room, c.stone);
-        let mix = (rain + (steps + space) * c.steps) * c.master;
+        let mix = (rain + (steps + space) * c.steps + flame) * c.master;
         // Transparent below the knee, even for coincident contacts.
         let limit = |x: f32| {
             if x.abs() < 0.80 {

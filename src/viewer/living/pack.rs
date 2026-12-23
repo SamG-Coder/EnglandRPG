@@ -616,9 +616,6 @@ impl Live {
             if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
                 && let Some(thing) = man.give(at)
             {
-                if at == At::Torch {
-                    living.systems.torch.let_go();
-                }
                 living.put_down(thing, floor, eye, front);
             }
             self.scroll_pack(0);
