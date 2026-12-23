@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    lying::{APART, LONG},
+    *,
+};
 use crate::people::{Locomotion, tests::level};
 use std::{
     f32::consts::{PI, TAU},
@@ -27,18 +30,46 @@ fn before(walk: &Walk, seat: &Seat) -> Frame {
     gait.step(walk, feet, 1. / 60., |_| feet.z).frame
 }
 
-fn at(walk: &Walk, seat: &Seat, stood: &Frame, [down, laid, asleep]: [f32; 3]) -> Frame {
+fn at(walk: &Walk, seat: &Seat, stood: &Frame, how: Posture) -> Frame {
     let mut frame = stood.clone();
-    let how = Posture { down, laid, asleep };
     walk.rest(&mut frame, seat, how);
     frame
 }
 
-/// All that he does with a seat, from standing to sleep.
-fn way(seat: &Seat, steps: usize) -> impl Iterator<Item = [f32; 3]> {
+const STANDS: Posture = Posture {
+    down: 0.,
+    laid: 0.,
+    rises: 0.,
+    asleep: 0.,
+};
+const SEATS: Posture = Posture { down: 1., ..STANDS };
+const ON_HIS_BACK: Posture = Posture { laid: 1., ..SEATS };
+
+/// All that he does with a seat, from standing to sleep and up again.
+fn way(seat: &Seat, steps: usize) -> impl Iterator<Item = Posture> {
     let parts = if seat.bed.is_some() { 3 } else { 1 };
-    (0..=parts * steps)
-        .map(move |k| std::array::from_fn(|i| ((k as f32 / steps as f32) - i as f32).clamp(0., 1.)))
+    (0..=2 * parts * steps).map(move |k| {
+        let rises = if k > parts * steps { 1. } else { 0. };
+        let done = k.min(2 * parts * steps - k) as f32 / steps as f32;
+        let part = |i: f32| (done - i).clamp(0., 1.);
+        Posture {
+            down: part(0.),
+            laid: part(1.),
+            rises,
+            asleep: part(2.),
+        }
+    })
+}
+
+/// He turns back or lies down again, from anywhere on the way over the bed.
+fn turns(steps: usize) -> impl Iterator<Item = Posture> {
+    (1..8).flat_map(move |k| {
+        (0..=steps).map(move |n| Posture {
+            laid: k as f32 / 8.,
+            rises: n as f32 / steps as f32,
+            ..SEATS
+        })
+    })
 }
 
 fn everybody() -> impl Iterator<Item = (Walk, &'static Seat, Frame)> {
@@ -61,7 +92,7 @@ fn the_list_of_seats_can_be_read() {
 #[test]
 fn his_limbs_hold_together_and_his_feet_stay_until_he_lies_back() {
     for (walk, seat, stood) in everybody() {
-        let same = at(&walk, seat, &stood, [0.; 3]);
+        let same = at(&walk, seat, &stood, STANDS);
         assert_eq!(same.joints, stood.joints);
         for how in way(seat, 60) {
             let j = at(&walk, seat, &stood, how).joints;
@@ -72,7 +103,7 @@ fn his_limbs_hold_together_and_his_feet_stay_until_he_lies_back() {
                 assert!(apart(PELVIS, k + THIGH, leg.hip) < 1e-4, "{how:?}");
                 assert!(apart(k + THIGH, k + SHIN, leg.knee) < 1e-4, "{how:?}");
                 assert!(apart(k + SHIN, k + FOOT, leg.ankle) < 1e-3, "{how:?}");
-                if how[1] == 0. {
+                if how.laid == 0. {
                     let feet = k + FOOT..=k + TOE;
                     assert_eq!(j[feet.clone()], stood.joints[feet]);
                 }
@@ -88,11 +119,11 @@ fn he_comes_to_rest_on_the_seat_and_on_the_bed() {
             let middle = Leg::new(1., walk.stature).hip.with_x(0.);
             frame.joint(PELVIS).point(middle)
         };
-        let sat = hips(&at(&walk, seat, &stood, [1., 0., 0.]));
+        let sat = hips(&at(&walk, seat, &stood, SEATS));
         assert!(sat.distance(Vec3::from(seat.at) + Vec3::Z * SEATED) < 0.004);
         if let Some(bed) = seat.bed {
-            let lies = at(&walk, seat, &stood, [1., 1., 0.]);
-            let place = Vec3::from(bed.hips) + Vec3::Z * LAIN;
+            let lies = at(&walk, seat, &stood, ON_HIS_BACK);
+            let place = Vec3::from(bed.hips) + Vec3::Z * 0.115;
             assert!(hips(&lies).distance(place) < 0.004);
             // His head lies on the pillow, and his feet point the other way.
             let head = lies.joint(HEAD).point(Vec3::Z * (1.62 + walk.stature));
@@ -144,7 +175,8 @@ fn his_weight_stays_over_his_feet_until_the_seat_is_near() {
     for (walk, seat, stood) in everybody() {
         let front = Vec2::from(seat.front);
         for k in 0..=100 {
-            let frame = at(&walk, seat, &stood, [k as f32 / 100., 0., 0.]);
+            let down = k as f32 / 100.;
+            let frame = at(&walk, seat, &stood, Posture { down, ..STANDS });
             let joints = Vec3::Z * (0.876 + 0.696 * walk.stature);
             let hips = frame.joint(PELVIS).point(joints).z;
             let over = weight(&walk, &frame).truncate() - Vec2::from(seat.feet);
@@ -160,19 +192,31 @@ fn his_weight_stays_over_his_feet_until_the_seat_is_near() {
 #[test]
 fn no_posture_jumps_from_the_one_before() {
     for (walk, seat, stood) in everybody() {
-        const STEPS: usize = 240;
-        let mut last: Option<Frame> = None;
-        for how in way(seat, STEPS) {
+        let same = |a: &Posture, b: &Posture| a.laid == b.laid || a.rises == b.rises;
+        let turns = turns(108).filter(|_| seat.bed.is_some());
+        let mut last: Option<(Posture, Frame)> = None;
+        for how in way(seat, 240).chain(turns) {
             let frame = at(&walk, seat, &stood, how);
-            if let Some(last) = last.replace(frame.clone()) {
-                for i in 0..JOINTS {
-                    let p = Vec3::new(0., 0., 1.);
-                    let far = frame.joints[i].point(p).distance(last.joints[i].point(p));
-                    let turn = frame.joints[i]
-                        .rotation
-                        .angle_between(last.joints[i].rotation);
-                    assert!(far < 0.03 && turn < 0.06, "{how:?} joint {i} {far} {turn}");
-                }
+            let before = last.replace((how, frame.clone()));
+            let Some((_, last)) = before.filter(|(last, _)| same(last, &how)) else {
+                continue;
+            };
+            // Over the bed he turns, and his limbs go further in less time.
+            let [reach, round] = if how.laid > 0. {
+                [0.07, 0.10]
+            } else {
+                [0.03, 0.06]
+            };
+            for i in 0..JOINTS {
+                let p = Vec3::new(0., 0., 1.);
+                let far = frame.joints[i].point(p).distance(last.joints[i].point(p));
+                let turn = frame.joints[i]
+                    .rotation
+                    .angle_between(last.joints[i].rotation);
+                assert!(
+                    far < reach && turn < round,
+                    "{how:?} joint {i} {far} {turn}"
+                );
             }
         }
     }
@@ -181,15 +225,23 @@ fn no_posture_jumps_from_the_one_before() {
 #[test]
 fn no_joint_bends_further_than_is_easy() {
     for (walk, seat, stood) in everybody() {
-        for how in way(seat, 60) {
+        let turns = turns(8).filter(|_| seat.bed.is_some());
+        for how in way(seat, 60).chain(turns) {
             let j = at(&walk, seat, &stood, how).joints;
             let bend = |i: usize| {
                 let own = j[carrier(i).unwrap()].undo().then(j[i]).rotation;
                 own.angle_between(Quat::IDENTITY)
             };
+            // On the bed he leans on an arm beside him, and his back bends as
+            // far as that of people who sit up.
+            let [arm, waist, chest] = if how.laid > 0. {
+                [1.6, 0.56, 0.56]
+            } else {
+                [1.3, 0.45, 0.42]
+            };
             let limbs = [0, 1].into_iter().flat_map(|i| {
                 [
-                    (ARM, 1.3),
+                    (ARM, arm),
                     (FOREARM, 2.3),
                     (HAND, 0.95),
                     (THIGH, 2.1),
@@ -198,10 +250,484 @@ fn no_joint_bends_further_than_is_easy() {
                 ]
                 .map(|(part, most)| (limb(i) + part, most))
             });
-            let trunk = [(WAIST, 0.45), (CHEST, 0.42), (NECK, 0.45), (HEAD, 0.45)];
+            let trunk = [(WAIST, waist), (CHEST, chest), (NECK, 0.45), (HEAD, 0.45)];
             for (i, most) in trunk.into_iter().chain(limbs) {
                 assert!(bend(i) < most, "{how:?} joint {i} bends {}", bend(i));
             }
+        }
+    }
+}
+
+/// A limb or a part of the trunk as a rounded link, as in fall/body.rs.
+struct Link {
+    part: usize,
+    ends: [Vec3; 2],
+    radii: [f32; 2],
+}
+
+fn links(walk: &Walk, frame: &Frame) -> Vec<Link> {
+    let h = walk.stature;
+    let link = |part: usize, ends: [[f32; 4]; 2], radii: [f32; 2]| Link {
+        part,
+        // The last number says how much higher a tall man has it.
+        ends: ends.map(|[x, y, z, more]| frame.joint(part).point(Vec3::new(x, y, z + more * h))),
+        radii,
+    };
+    let middle = |low: [f32; 2], high: [f32; 2]| [low, high].map(|[z, more]| [0., 0., z, more]);
+    let mut all = vec![
+        link(PELVIS, middle([0.900, 0.7], [0.900, 0.7]), [0.160; 2]),
+        link(WAIST, middle([1.02, 0.7], [1.12, 0.77]), [0.164; 2]),
+        link(CHEST, middle([1.23, 0.83], [1.34, 0.91]), [0.158, 0.146]),
+        link(HEAD, middle([1.590, 1.], [1.635, 1.]), [0.080, 0.088]),
+    ];
+    for i in [0, 1] {
+        let (k, s) = (limb(i), side(i));
+        let undo = walk.arm_bind(i).undo();
+        let arm = |part: usize, ends: [[f32; 4]; 2], radii: [f32; 2]| {
+            let at = frame.joint(k + part).then(undo);
+            let ends = ends.map(|[x, y, z, more]| at.point(Vec3::new(s * x, y, z + more * h)));
+            let part = k + part;
+            Link { part, ends, radii }
+        };
+        let shoulder = [0.204, 0.019, 1.409, 0.956];
+        let elbow = [0.220, 0.016, 1.111, 0.674];
+        let wrist = [0.246, -0.041, 0.854, 0.478];
+        let palm = [0.240, -0.035, 0.770, 0.43];
+        let leg = Leg::new(s, 0.);
+        let hip = [leg.hip.x, leg.hip.y, leg.hip.z, 0.696];
+        let knee = [leg.knee.x, leg.knee.y, leg.knee.z, 0.414];
+        let ankle = [leg.ankle.x, leg.ankle.y, leg.ankle.z, 0.];
+        let [heel, ball] = [[0.087 * s, 0.03, 0.022, 0.], [0.086 * s, -0.165, 0.008, 0.]];
+        all.extend([
+            arm(ARM, [shoulder, elbow], [0.054, 0.048]),
+            arm(FOREARM, [elbow, wrist], [0.046, 0.030]),
+            arm(HAND, [wrist, palm], [0.028, 0.030]),
+            link(k + THIGH, [hip, knee], [0.080, 0.066]),
+            link(k + SHIN, [knee, ankle], [0.062, 0.054]),
+            link(k + FOOT, [heel, ball], [0.040, 0.032]),
+        ]);
+    }
+    all
+}
+
+/// The top of a bed as it was measured in the village, over the height of the
+/// seat: a steep edge, a pillow, and a little lower at his heels. Seen from the
+/// seat.
+fn top(seat: &Seat, at: Vec3) -> f32 {
+    let edge = [[-0.12, -0.23], [-0.10, -0.13], [-0.08, -0.05], [-0.07, 0.]];
+    if at.x < -0.58 && at.y > 0.05 {
+        return 0.11;
+    }
+    let Some(n) = edge.iter().position(|e| at.y < e[0]) else {
+        // The left heel lies further in.
+        let heel = seat.bed.unwrap().heels[usize::from(at.y > 0.37)] - seat.at[2];
+        return heel * ((at.x - 0.4) / 0.4).clamp(0., 1.);
+    };
+    let Some(n) = n.checked_sub(1) else {
+        return -0.36;
+    };
+    let [[a, low], [b, high]] = [edge[n], edge[n + 1]];
+    low + (high - low) * (at.y - a) / (b - a)
+}
+
+/// Every bed with everybody, and a way to see a place from its seat.
+fn beds() -> impl Iterator<Item = (Walk, &'static Seat, Frame, Rigid)> {
+    everybody()
+        .filter(|(_, seat, _)| seat.bed.is_some())
+        .map(|(walk, seat, stood)| {
+            let front = Vec2::from(seat.front);
+            let place = Rigid {
+                rotation: Quat::from_rotation_z(front.x.atan2(-front.y)),
+                offset: seat.at.into(),
+            };
+            (walk, seat, stood, place.undo())
+        })
+}
+
+#[test]
+fn he_goes_through_neither_the_bed_nor_himself() {
+    let mut worst = std::collections::BTreeMap::new();
+    let mut note = |what: [Option<usize>; 2], deep: f32, how: Posture| {
+        let most = worst.entry(what).or_insert((deep, how));
+        if deep > most.0 {
+            *most = (deep, how);
+        }
+    };
+    for (walk, seat, stood, see) in beds() {
+        for how in way(seat, 40).chain(turns(6)).filter(|how| how.laid > 0.) {
+            let links = links(&walk, &at(&walk, seat, &stood, how));
+            for (n, a) in links.iter().enumerate() {
+                for k in 0..=8 {
+                    let t = k as f32 / 8.;
+                    let p = see.point(a.ends[0].lerp(a.ends[1], t));
+                    let radius = a.radii[0] + (a.radii[1] - a.radii[0]) * t;
+                    note([Some(a.part), None], top(seat, p) + radius - p.z, how);
+                }
+                for b in &links[n + 1..] {
+                    let limbs = [a.part, b.part].map(|k| k.checked_sub(5).map(|k| (k / 8, k % 8)));
+                    let checked = match limbs {
+                        [Some((i, _)), Some((j, _))] => i != j,
+                        [None, Some((_, part))] => part == FOREARM || part == HAND,
+                        _ => false,
+                    };
+                    if checked {
+                        let [p, q] = crate::people::sword::nearest(a.ends, b.ends);
+                        let radius = |l: &Link, p: Vec3| {
+                            let long = l.ends[0].distance(l.ends[1]).max(1e-6);
+                            l.radii[0] + (l.radii[1] - l.radii[0]) * p.distance(l.ends[0]) / long
+                        };
+                        let deep = radius(a, p) + radius(b, q) - p.distance(q);
+                        note([Some(a.part), Some(b.part)], deep, how);
+                    }
+                }
+            }
+        }
+    }
+    // Flesh and straw give way, most of all below his trunk.
+    worst.retain(|what, (deep, _)| {
+        *deep
+            > match what {
+                [Some(PELVIS | WAIST | CHEST), None] => 0.06,
+                [_, None] => 0.03,
+                _ => 0.045,
+            }
+    });
+    let worst: Vec<_> = worst.iter().map(|at| format!("{at:?}")).collect();
+    assert!(worst.is_empty(), "{}", worst.join("\n"));
+}
+
+#[test]
+fn something_carries_his_weight_at_every_moment() {
+    for (walk, seat, stood, see) in beds() {
+        for how in way(seat, 60).filter(|how| how.laid > 0.) {
+            let frame = at(&walk, seat, &stood, how);
+            // His buttocks, and whatever else lies on the bed or stands.
+            let mut under = vec![];
+            for i in [0, 1] {
+                let hip = Leg::new(side(i), walk.stature).hip;
+                let hip = see.point(frame.joint(PELVIS).point(hip));
+                under.extend([-0.09, 0.09].map(|x| hip + Vec3::X * x));
+                under.extend([-0.09, 0.09].map(|y| hip + Vec3::Y * y));
+                let foot = limb(i) + FOOT;
+                if frame.joints[foot] == stood.joints[foot] {
+                    let sole = [
+                        Vec3::new(0.087 * side(i), 0.05, 0.),
+                        Vec3::new(0.09 * side(i), -0.17, 0.),
+                    ];
+                    under.extend(sole.map(|p| see.point(frame.joint(foot).point(p))));
+                }
+            }
+            for link in links(&walk, &frame) {
+                for (p, radius) in link.ends.into_iter().zip(link.radii) {
+                    let p = see.point(p);
+                    if p.z - radius < top(seat, p) + 0.03 && p.y > -0.08 {
+                        under.push(p);
+                    }
+                }
+            }
+            let over = see.point(weight(&walk, &frame));
+            for n in 0..24 {
+                let way = Vec2::from_angle(n as f32 / 24. * TAU).extend(0.);
+                let most = under.iter().map(|p| p.dot(way)).fold(f32::MIN, f32::max);
+                assert!(
+                    over.dot(way) < most + 0.03,
+                    "{how:?}: {over} over {under:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn whatever_carries_him_stays_where_it_is() {
+    for (walk, seat, stood, see) in beds() {
+        let mut held = [None::<Vec3>; 2];
+        let mut carried = [0; 2];
+        for how in way(seat, 240).filter(|how| how.laid > 0.) {
+            let frame = at(&walk, seat, &stood, how);
+            // A foot stands until it leaves the floor, and then rises.
+            for i in [0, 1] {
+                let foot = limb(i) + FOOT;
+                let ankle = Leg::new(side(i), walk.stature).ankle;
+                let [now, then] = [&frame, &stood].map(|f| f.joint(foot).point(ankle));
+                assert!(
+                    now.z > then.z - 1e-4,
+                    "{how:?}: foot {i} goes through the floor"
+                );
+                let (slid, rose) = ((now - then).truncate().length(), now.z - then.z);
+                assert!(
+                    rose > 0.03 || slid < 2. * rose + 0.001,
+                    "{how:?}: foot {i} {slid}"
+                );
+            }
+            // So does his right hand, once it has come to the bed.
+            let way = how.rises as usize;
+            let hand = frame.joint(limb(0) + HAND).then(walk.arm_bind(0).undo());
+            let wrist = see.point(hand.point(walk.right_arm()[2]));
+            if wrist.z < 0.0405 && wrist.y < 0. {
+                carried[way] += 1;
+                let first = *held[way].get_or_insert(wrist);
+                assert!(first.distance(wrist) < 0.002, "{how:?}: his hand");
+            }
+        }
+        // It is there for a good part of either way.
+        assert!(carried.iter().all(|&steps| steps > 50), "{carried:?}");
+    }
+}
+
+/// One of the two ways over the bed, at even steps of time.
+struct Film {
+    walk: Walk,
+    see: Rigid,
+    frames: Vec<Frame>,
+}
+
+impl Film {
+    fn new(rises: f32) -> Self {
+        let (walk, seat, stood, see) = beds().find(|b| b.0.stature == 0.).unwrap();
+        let frames = (0..=STEPS).map(|k| {
+            let laid = k as f32 / STEPS as f32;
+            let laid = if rises == 0. { laid } else { 1. - laid };
+            let how = Posture {
+                laid,
+                rises,
+                ..SEATS
+            };
+            at(&walk, seat, &stood, how)
+        });
+        let frames = frames.collect();
+        Self { walk, see, frames }
+    }
+
+    /// How fast a part turns, in radians for the whole time.
+    fn turns(&self, part: usize) -> Vec<f32> {
+        let turn = |f: &[Frame]| {
+            let [a, b] = [0, 1].map(|n| f[n].joint(part).rotation);
+            2. * (a.conjugate() * b).xyz().length() * STEPS as f32
+        };
+        self.frames.windows(2).map(turn).collect()
+    }
+
+    /// The first and the last step at which his trunk moves faster than at a
+    /// twentieth of its highest speed.
+    fn moves(&self) -> [f32; 2] {
+        let mut ends = [f32::MAX, 0f32];
+        for part in [PELVIS, CHEST, HEAD] {
+            let speed = self.turns(part);
+            let most = speed.iter().fold(0f32, |a, &b| a.max(b));
+            let on = |v: &f32| *v > 0.05 * most;
+            ends[0] = ends[0].min(speed.iter().position(on).unwrap() as f32);
+            ends[1] = ends[1].max(speed.iter().rposition(on).unwrap() as f32);
+        }
+        ends
+    }
+
+    /// The share of that time at which something is so for the first time.
+    fn first(&self, so: impl Fn(&Frame) -> bool) -> f32 {
+        let [from, to] = self.moves();
+        (self.frames.iter().position(so).unwrap() as f32 - from) / (to - from)
+    }
+
+    /// How far a part is turned against another one: forward, to the left and
+    /// round to the left, in degrees.
+    fn bends(frame: &Frame, [from, to]: [usize; 2]) -> Vec3 {
+        let [a, b] = [from, to].map(|part| frame.joint(part).rotation);
+        let turn = a.conjugate() * b;
+        let turn = if turn.w < 0. { -turn } else { turn };
+        turn.to_scaled_axis() * 180. / PI
+    }
+
+    /// Shoulder, elbow and wrist, seen from the seat.
+    fn arm(&self, frame: &Frame, i: usize) -> [Vec3; 3] {
+        let undo = self.walk.arm_bind(i).undo();
+        let own = self.walk.right_arm();
+        [(ARM, own[0]), (ARM, own[1]), (HAND, own[2])].map(|(part, p)| {
+            let p = p * Vec3::new(-side(i), 1., 1.);
+            self.see
+                .point(frame.joint(limb(i) + part).then(undo).point(p))
+        })
+    }
+
+    fn ankle(&self, frame: &Frame, i: usize) -> Vec3 {
+        let ankle = Leg::new(side(i), 0.).ankle;
+        self.see.point(frame.joint(limb(i) + FOOT).point(ankle))
+    }
+}
+
+const STEPS: usize = 400;
+
+/// docs/engineering/lying-down.md names whoever measured this.
+#[test]
+fn he_does_one_thing_after_the_other_as_people_do() {
+    let on_the_bed = |ankle: Vec3| ankle.z > 0. && ankle.y > -0.05;
+    let raised = |f: &Frame| f.joint(CHEST).rotation * Vec3::Z;
+    let down = Film::new(0.);
+    let floor = down.ankle(&down.frames[0], 0).z;
+    let order = [
+        (
+            "the hand comes to the bed",
+            down.first(|f| down.arm(f, 0)[2].z < 0.08),
+        ),
+        (
+            "the far foot leaves the floor",
+            down.first(|f| down.ankle(f, 1).z > floor + 0.02),
+        ),
+        (
+            "the other foot follows",
+            down.first(|f| down.ankle(f, 0).z > floor + 0.02),
+        ),
+        (
+            "the elbow carries him",
+            down.first(|f| down.arm(f, 0)[1].z < 0.06),
+        ),
+        (
+            "the far leg lies",
+            down.first(|f| on_the_bed(down.ankle(f, 1))),
+        ),
+        (
+            "the other leg lies",
+            down.first(|f| on_the_bed(down.ankle(f, 0))),
+        ),
+        (
+            "his back is down",
+            down.first(|f| (down.see.rotation * raised(f)).z < 0.15),
+        ),
+    ];
+    println!("down: {order:.2?}");
+    for two in order.windows(2) {
+        assert!(two[0].1 < two[1].1, "{two:?}");
+    }
+
+    let up = Film::new(1.);
+    let elbow = |f: &Frame| up.arm(f, 0)[1].z;
+    let head = |f: &Frame| (up.see.rotation * (f.joint(HEAD).rotation * Vec3::Z)).z;
+    let left = |i: usize| up.first(|f| !on_the_bed(up.ankle(f, i)));
+    let lands = |i: usize| up.first(|f| up.ankle(f, i).z < floor + 0.005);
+    let order = [
+        ("his head rises", up.first(|f| head(f) > 0.2), [0.05, 0.25]),
+        (
+            "the elbow carries him",
+            up.first(|f| elbow(f) < 0.055),
+            [0.15, 0.40],
+        ),
+        ("the near leg goes over the edge", left(0), [0.30, 0.55]),
+        (
+            "he is on his hand",
+            up.first(|f| elbow(f) > 0.10 && head(f) > 0.5),
+            [0.40, 0.61],
+        ),
+        ("the far leg follows", left(1), [0.45, 0.70]),
+        ("the near foot stands", lands(0), [0.76, 0.92]),
+        ("the far foot stands", lands(1), [0.80, 0.96]),
+    ];
+    println!("up: {order:.2?}");
+    for two in order.windows(2) {
+        assert!(two[0].1 < two[1].1, "{two:?}");
+    }
+    for (what, at, seen) in order {
+        assert!((seen[0]..seen[1]).contains(&at), "{what} at {at}");
+    }
+}
+
+/// The greatest bends of 14 men who sat up from their backs, in degrees and
+/// shares of the time. He comes close to the middle half of them.
+#[test]
+fn he_rises_with_the_bends_that_were_measured() {
+    let up = Film::new(1.);
+    let [from, to] = up.moves();
+    let neck = |f: &Frame| Film::bends(f, [CHEST, HEAD]);
+    let elbow = |f: &Frame| {
+        let [a, b, c] = up.arm(f, 0);
+        let carries = b.z < 0.12 && c.z < 0.045;
+        let bend = (b - a).angle_between(c - b) * 180. / PI;
+        if carries { bend } else { 0. }
+    };
+    let out = |f: &Frame| {
+        let way = f.joint(limb(0) + THIGH).rotation * Vec3::NEG_Z;
+        -(f.joint(PELVIS).rotation.conjugate() * way).x.asin() * 180. / PI
+    };
+    type Bend<'a> = &'a dyn Fn(&Frame) -> f32;
+    let seen: [(&str, Bend, [f32; 2], [f32; 2]); 6] = [
+        ("neck forward", &|f| neck(f).x, [21.5, 43.2], [0.229, 0.332]),
+        ("right elbow", &elbow, [71.7, 89.2], [0.314, 0.467]),
+        (
+            "neck to the right",
+            &|f| -neck(f).z,
+            [12.2, 25.2],
+            [0.429, 0.581],
+        ),
+        ("right hip out", &out, [14.0, 28.2], [0.414, 0.578]),
+        (
+            "trunk forward",
+            &|f| Film::bends(f, [PELVIS, CHEST]).x,
+            [46.9, 68.6],
+            [0.476, 0.600],
+        ),
+        ("neck back", &|f| -neck(f).x, [18.8, 36.2], [0.737, 0.942]),
+    ];
+    let mut fits = true;
+    for (what, bend, degrees, share) in seen {
+        let all = up.frames.iter().map(bend);
+        let (k, most) = all.enumerate().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        let when = (k as f32 - from) / (to - from);
+        println!("{what}: {most:.1} degrees at {when:.3}, seen {degrees:?} {share:?}");
+        let near = |[low, high]: [f32; 2], off: f32| low - off..high + off;
+        fits &= near(degrees, 3.).contains(&most) && near(share, 0.08).contains(&when);
+    }
+    assert!(fits);
+}
+
+/// Speed rises to one peak and falls again, and the peak is about 1.9 times
+/// as high as the mean, for whatever goes from place to place at once.
+#[test]
+fn each_part_speeds_up_and_slows_down_once() {
+    for rises in [0., 1.] {
+        let film = Film::new(rises);
+        let far = |p: Vec<Vec3>| -> Vec<f32> {
+            p.windows(2)
+                .map(|p| p[0].distance(p[1]) * STEPS as f32)
+                .collect()
+        };
+        let mut all = vec![];
+        for part in [PELVIS, CHEST, HEAD] {
+            all.push((format!("turn of {part}"), film.turns(part)));
+        }
+        for i in [0, 1] {
+            let ankles = film.frames.iter().map(|f| film.ankle(f, i)).collect();
+            all.push((format!("ankle {i}"), far(ankles)));
+        }
+        let head = Vec3::new(0., -0.01, 1.62);
+        let head = film
+            .frames
+            .iter()
+            .map(|f| f.joint(HEAD).point(head))
+            .collect();
+        all.push(("way of his head".into(), far(head)));
+        for (what, speed) in all {
+            let most = speed.iter().fold(0f32, |a, &b| a.max(b));
+            let on: Vec<_> = speed.iter().filter(|v| **v > 0.05 * most).collect();
+            let mean = on.iter().copied().sum::<f32>() / on.len() as f32;
+            assert!(
+                (1.4..2.4).contains(&(most / mean)),
+                "{what}: {}",
+                most / mean
+            );
+            // Another peak would need a dip of a quarter before it.
+            let (mut high, mut low, mut peaks) = (0f32, f32::MAX, 0);
+            for &v in &speed {
+                if low < f32::MAX {
+                    low = low.min(v);
+                    if v > low / 0.75 && v > 0.1 * most {
+                        (high, low) = (v, f32::MAX);
+                    }
+                } else {
+                    high = high.max(v);
+                    if v < 0.75 * high && high > 0.1 * most {
+                        (low, peaks) = (v, peaks + 1);
+                    }
+                }
+            }
+            assert_eq!(peaks, 1, "{what}, up {rises}");
         }
     }
 }
