@@ -1,6 +1,9 @@
 //! The sword at his side, out of the scabbard into his hand and back.
 use super::*;
-use crate::people::{joint::WAIST, sword::nearest};
+use crate::{
+    combat::hang::MOUTH,
+    people::{joint::WAIST, sword::nearest},
+};
 
 /// He stands or walks straight on under a truce that does not bind him.
 /// `act` comes after every step, and `see` before it.
@@ -160,8 +163,6 @@ fn combat_a_sword_at_his_side_keeps_clear_of_him() {
 /// leap, and so it does before the sword comes back.
 #[test]
 fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
-    /// As tools/blender/scabbard.py has it.
-    const MOUTH: f32 = 0.0545;
     let mut stage = mannequins();
     for make in Make::all() {
         for speed in [0., 1.4] {
