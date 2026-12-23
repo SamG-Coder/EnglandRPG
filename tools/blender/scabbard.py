@@ -31,7 +31,7 @@ ARMS = ROOT / "fixtures" / "arms"
 TAU = np.pi * 2
 AROUND = 64
 MOUTH = 54.5  # just below the cross
-BELT = 100.0  # the belt crosses here, as in src/combat/gird.rs
+BELT = 100.0  # the belt crosses here, as in src/combat/hang.rs
 W, H = 256, 1024
 PITCH = 0.36  # of the leather along the blade, for each texel
 WOOD, LEATHER, IRON = 620, 900, 7800  # kilograms in a cubic metre
@@ -188,7 +188,7 @@ def stitch(a, b, out):
         middle = a + t * (b - a) + out * (0.52 * np.sin(np.pi * t) ** 0.6 - 0.25)
         rings.append(middle + 0.40 * (np.cos(q) * side + np.sin(q) * out))
     uv = np.stack(np.meshgrid(np.linspace(0, 0.02, 9), np.linspace(0, 0.01, 7)), axis=-1)
-    return shell("Stitch", rings, uv, 1.0, [3.9, 6.2, 6.5])
+    return shell("Stitch", rings, uv)
 
 
 def sewn(fit):
@@ -245,6 +245,13 @@ def hide(h, seam, seed):
         height = height - 2.6e-4 * lines - 3.0e-4 * slot + 2.0e-4 * thread
         rough = rough + 0.05 * lines
     return objects.chart(colour, np.clip(rough, 0.25, 0.95), height, (0.00045, PITCH * 0.001))
+
+
+def linen():
+    """Waxed thread, no longer clean."""
+    fibre = objects.noise(81, 16, 16, (0.8, 2.0))
+    colour = np.array([136, 119, 92]) * (1 + 0.07 * fibre)[:, :, None]
+    return objects.chart(colour, 0.6, 4e-6 * fibre, (0.0001, 0.0001))
 
 
 def timber():
@@ -331,10 +338,11 @@ def main():
                              ("leather", None, objects.tidy([belt]))])  # fmt: skip
     else:
         fit = Fit(kind)
-        leather, wood, metal = [cover(fit), *sewn(fit)], [laths(fit)], [chape(fit), *fittings(fit)]
+        leather, wood, metal = [cover(fit)], [laths(fit)], [chape(fit), *fittings(fit)]
         weight = sum(rho * objects.volume(*it) for rho, all_ in ((LEATHER, leather), (WOOD, wood), (IRON, metal))
                      for it in all_)  # fmt: skip
         objects.write(dest, [("leather", hide(H, True, 31), objects.tidy(leather)),
+                             ("linen", linen(), objects.tidy(sewn(fit))),
                              ("wood", timber(), objects.tidy(wood)),
                              ("metal", iron(), objects.tidy(metal))])  # fmt: skip
     print(f"{kind}: {weight:.3f} kg")
