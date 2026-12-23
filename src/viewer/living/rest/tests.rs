@@ -56,7 +56,7 @@ impl Stage {
         self.control.eye = match self.living.way() {
             Some(way) => self.player.go(way, &self.floor, eye, dt),
             None => {
-                self.player.relax();
+                self.player.relax(None);
                 eye
             }
         };

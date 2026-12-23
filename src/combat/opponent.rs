@@ -286,6 +286,7 @@ impl Opponent {
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
         let velocity = (admitted - self.eye).truncate() * 10.;
         self.eye = rival.travel(floor, self.eye, velocity, dt);
+        self.gait.lunge(rival.stroke.lunges());
         self.gait
             .step(&rival.walk, self.eye - Vec3::Z * EYE, dt, |p| {
                 floor.ground_height(p)

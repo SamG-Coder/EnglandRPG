@@ -488,6 +488,9 @@ impl Duel {
         let man = &mut self.fighters[0];
         man.wear(make, drawn);
         let done = man.gird.as_ref().is_some_and(|gird| !gird.drawn);
+        if done {
+            man.stroke.leaves_off();
+        }
         if done && !man.stroke.in_use() {
             self.alert.sink();
         }

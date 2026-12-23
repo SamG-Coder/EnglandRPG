@@ -233,6 +233,13 @@ impl Locomotion {
         }
     }
 
+    #[allow(dead_code)] // DEBUG
+    pub(crate) fn tells(&self) -> String {
+        let body = &self.body;
+        let feet = body.feet.as_ref().unwrap();
+        format!("yaw {:.2} phase {:.2} {} {}", body.yaw, body.gait.phase, feet[0].tells(), feet[1].tells())
+    }
+
     /// In that stance he sets his right foot so many metres farther ahead of
     /// him. It gets there and comes back with a step.
     pub(crate) fn lunge(&mut self, far: f32) {

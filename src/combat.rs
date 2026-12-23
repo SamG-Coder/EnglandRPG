@@ -190,7 +190,14 @@ impl Fighter {
     /// was left.
     fn stop(&mut self, pose: crate::people::Guard, seconds: f32) {
         self.stroke.interrupt(pose, seconds);
-        self.bid.resume(self.muscles.angle, self.muscles.rate());
+        self.goes_on_from_here();
+    }
+
+    /// His arm is not where he meant it to be. He goes on from where it is.
+    fn goes_on_from_here(&mut self) {
+        let (angle, rate) = (self.muscles.angle, self.muscles.rate());
+        self.bid.resume(angle, rate);
+        (self.reached.angle, self.reached.rate) = (angle, rate);
     }
 
     fn load(walk: Arc<Walk>, path: &Path) -> Result<Self> {
@@ -461,14 +468,7 @@ impl Fighter {
             self.reached = Reached {
                 pose: self.walk.guard(frame, hilt, pose),
                 angle: command.angle,
-                speed: self
-                    .muscles
-                    .rate()
-                    .iter()
-                    .map(|v| v * v)
-                    .sum::<f32>()
-                    .sqrt(),
-                left: self.bid.left(),
+                rate: self.muscles.rate(),
             };
             self.muscles.mount(&command);
             self.walk
@@ -830,6 +830,12 @@ impl Duel {
 
     pub(crate) fn down(&self) -> bool {
         self.fighters[0].response.down()
+    }
+
+    /// Nothing has thrown the player off his balance so far.
+    #[cfg(test)]
+    pub(crate) fn stands_firm(&mut self) {
+        self.fighters[0].support = Default::default();
     }
 
     /// The player has so much of his strength, as far as he has eaten and

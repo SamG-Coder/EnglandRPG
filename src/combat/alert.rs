@@ -18,6 +18,8 @@ const BEFORE: f32 = 0.42;
 /// fast it comes back when he stops. Radians, and radians each second.
 const PUSH: f32 = 0.35;
 const BACK: f32 = 0.4;
+/// Seconds in which he turns to where he looks after he has left a fight.
+const TURNS: f32 = 1.2;
 
 pub(super) struct Alert {
     /// Whether he is on guard when he takes his place.
@@ -33,6 +35,8 @@ pub(super) struct Alert {
     /// How far the view is pushed off the man he is locked on to, to the
     /// right.
     pub push: f32,
+    /// Seconds for which he still turns away from a fight that he has left.
+    turns: f32,
 }
 
 /// What the keys do, told when a fight begins and when he leaves it. Twice
@@ -78,6 +82,7 @@ impl Alert {
             met: 0.,
             free: 0.,
             push: 0.,
+            turns: 0.,
         }
     }
 
@@ -89,6 +94,7 @@ impl Alert {
         *self = Self {
             on,
             free: if on { 0. } else { 2.5 },
+            turns: if on { 0. } else { TURNS },
             ..Self::new(self.first)
         };
     }
@@ -127,6 +133,11 @@ impl Duel {
 
     pub(crate) fn on_guard(&self) -> bool {
         self.alert.on
+    }
+
+    /// He has just left a fight and turns away from it.
+    pub(crate) fn turns_away(&self) -> bool {
+        self.alert.turns > 0.
     }
 
     /// They keep the peace. One that binds nobody lasts until the other man
@@ -169,6 +180,7 @@ impl Duel {
         let a = &mut self.alert;
         a.push -= a.push.clamp(-BACK * dt, BACK * dt);
         a.free = (a.free - dt).max(0.);
+        a.turns = (a.turns - dt).max(0.);
         if off > AWAY {
             a.free = a.free.min(0.3);
         }

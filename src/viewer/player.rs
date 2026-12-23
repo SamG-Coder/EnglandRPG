@@ -115,10 +115,16 @@ impl Player {
         self.gait.face(forward.truncate());
     }
 
-    /// Go where the keys lead him, without a front to keep.
-    pub fn relax(&mut self) {
+    /// For a stroke he sets his right foot so many metres farther ahead.
+    pub fn lunge(&mut self, far: f32) {
+        self.gait.lunge(far);
+    }
+
+    /// Go where the keys lead him, without a front to keep. While he stands he
+    /// turns to this side, if he is given one.
+    pub fn relax(&mut self, side: Option<Vec3>) {
         self.gait.calm(false);
-        self.gait.regard(None);
+        self.gait.regard(side.map(Vec3::truncate));
     }
 
     /// Go somewhere by himself. Returns where his eyes are then.
