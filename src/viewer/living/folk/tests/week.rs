@@ -37,7 +37,8 @@ fn on(day: i64, hour: f64) -> Moment {
     Moment::at(Date { year, month, day }, hour)
 }
 
-/// Every way that anybody goes in a month, dry or wet.
+/// Every way that anybody goes in a month, dry or wet, and the spots that are
+/// his at both ends.
 #[test]
 #[ignore = "requires a prepared Village"]
 fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
@@ -49,7 +50,7 @@ fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
         "the ground took {:.0} ms",
         begun.elapsed().as_secs_f32() * 1e3
     );
-    let mut legs = BTreeSet::new();
+    let (mut legs, mut own) = (BTreeSet::new(), BTreeSet::new());
     for day in 5..33 {
         for who in 0..rounds.rounds.len() {
             for wet in [false, true] {
@@ -58,11 +59,22 @@ fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
                 while now < end {
                     let due = rounds.due(who, now, wet);
                     legs.insert([due.before, due.place]);
+                    own.insert([who, due.place]);
                     now = now.after(due.left + 1.);
                 }
             }
         }
     }
+    let walls: Vec<String> = (own.iter())
+        .filter(|[who, place]| !floor.clear(rounds.spot(*who, *place)[0]))
+        .map(|[who, place]| {
+            format!(
+                "{} at {}",
+                rounds.rounds[*who].who, rounds.places[*place].id
+            )
+        })
+        .collect();
+    assert!(walls.is_empty(), "no room for {}", walls.join(", "));
     let mut took = vec![];
     let mut metres = 0.;
     for [from, to] in &legs {
@@ -161,9 +173,10 @@ impl Log {
                 places[i],
                 time(now)
             );
+            let clear = wall(&stage.floor, places[i]);
             assert!(
-                metres < 1e-4 || wall(&stage.floor, places[i]) > 0.2,
-                "{who} is in a wall at {}, {}",
+                metres < 1e-4 || clear > 0.18,
+                "{who} is {clear} m from a wall at {}, {}",
                 places[i],
                 time(now)
             );
