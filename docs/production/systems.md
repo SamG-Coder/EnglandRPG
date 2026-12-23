@@ -129,7 +129,7 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 |---|---|---|
 | Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight | Eyes that measure what they see, warmer firelight, stars |
 | Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
-| Swords | A second sword with its own mass, drawing, putting away and changing. Full swings with each of them: the heavy one comes slower and hits harder | Scabbard on the belt, four more swords |
+| Swords | Three swords with their own mass, drawing, putting away and changing. Full swings with each of them: the heavy one comes slower and hits harder. A belt that gathers the shirt, and a scabbard for each sword, which lies beside him when he sits or sleeps | Three more swords, the belt over cote and harness |
 | Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump. He can hold it beside his sword in a fight, drop it and take it up again. A horn lantern for whoever keeps watch | |
 | Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
 | Rest | A stool and a bed in his mother's house, sleeping until morning, bread and cheese that get smaller bite by bite, ale that gets less | All seats and beds, a hand that holds him when he lies down, how hunger and tiredness show |

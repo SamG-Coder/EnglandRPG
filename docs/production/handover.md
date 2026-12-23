@@ -62,7 +62,7 @@ A third man in the picture adds 1.2 ms to the median frame of the Village fight 
 - A man can fall on banks steeper than 30° and when he runs off a knee-high ledge. Whoever goes down in a fight does not get up again.
 - Skin can show in small patches in the folds of the armpit, and linen through the wool there. The wool and the linen move as one cloth. Wet linen does not cling.
 - Severed parts are stiff. Single fingers do not come off, hair does not part above a wound, and the walls of the showroom do not stop a falling man.
-- The sword has no scabbard. In the working days it changes hands while the picture is dark, and the gate swings without a hand on it. Three of the four days are much alike.
+- The sword has a scabbard only in the living village. In the working days it changes hands while the picture is dark, and the gate swings without a hand on it. Three of the four days are much alike.
 - William is 23 in the story, and the approved figure looks about forty. The owner has to choose between a younger head and an older William.
 - Neighbours only stand, look and turn round. Blades and the camera pass through them. Richard has his lines but no figure: on the grey-haired body that was tried the wool cote stays caught between arm and ribs. Pressing the cloth harder and starting from other creases did not help.
 - People can stand inside a few solid things in the Village. That fault is older than the fight.

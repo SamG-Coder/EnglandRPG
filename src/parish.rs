@@ -264,10 +264,7 @@ mod tests {
         it.save(&path).unwrap();
         assert_eq!(Parish::load(&path, &kinds).unwrap(), Some(it.clone()));
         // A thing that no longer exists, or braies worn as a shirt.
-        for (from, to) in [
-            ("linen-shirt", "wool-shirt"),
-            ("\"braies\":", "\"shirt\":"),
-        ] {
+        for (from, to) in [("linen-shirt", "wool-shirt"), ("\"braies\":", "\"shirt\":")] {
             let text = serde_json::to_string(&it).unwrap().replace(from, to);
             fs::write(&path, text).unwrap();
             assert!(Parish::load(&path, &kinds).is_err(), "{to}");

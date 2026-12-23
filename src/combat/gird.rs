@@ -50,18 +50,14 @@ const PULLED: [f32; 2] = [0.50, 0.95];
 /// straight and hand and forearm keep off his clothes.
 const WAY: [[f32; 9]; 18] = [
     [0.726, 0., -0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13],
-    [
-        0.758, 0.024, 0., 0.226, 0.279, 0.291, -0.246, -0.076, 0.188,
-    ],
+    [0.758, 0.024, 0., 0.226, 0.279, 0.291, -0.246, -0.076, 0.188],
     [
         0.857, 0.113, 0.21, 0.24, 0.691, 0.603, -0.661, -0.119, 0.304,
     ],
     [
         0.969, 0.271, 0.393, 0.226, 1.124, 0.954, -1.076, -0.164, 0.434,
     ],
-    [
-        1.019, 0.39, 0.441, 0.227, 1.401, 1.229, -1.3, -0.211, 0.515,
-    ],
+    [1.019, 0.39, 0.441, 0.227, 1.401, 1.229, -1.3, -0.211, 0.515],
     [
         1.056, 0.273, 0.536, 0.467, 1.309, 1.33, -1.266, -0.273, 0.424,
     ],
@@ -327,7 +323,13 @@ impl Fighter {
         };
         let filled = self.gird.as_ref().is_some_and(|gird| gird.at < CLEAR);
         let blade = self.sword.make.steel[1];
-        hang.swing((&*self.walk, &*frame), self.belt, (blade, filled), floor, dt);
+        hang.swing(
+            (&*self.walk, &*frame),
+            self.belt,
+            (blade, filled),
+            floor,
+            dt,
+        );
         let Some(gird) = &mut self.gird else {
             return;
         };

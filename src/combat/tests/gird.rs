@@ -113,7 +113,11 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
                 if t > 8.5 {
                     let back = hung.unwrap();
                     // On his way it swings.
-                    let [far, turned] = if speed > 0. { [0.03, 0.2] } else { [1e-3, 1e-2] };
+                    let [far, turned] = if speed > 0. {
+                        [0.03, 0.2]
+                    } else {
+                        [1e-3, 1e-2]
+                    };
                     assert!(man.bare && side.offset.distance(back.offset) < far);
                     assert!(side.rotation.angle_between(back.rotation) < turned);
                 }
@@ -227,7 +231,9 @@ fn combat_the_scabbard_swings_with_his_steps() {
             low = low.min(line[1].z);
         });
         let swings = ends[0].distance(ends[1]);
-        println!("at {speed} m/s its end swings {swings:.3} m, {near:.3} m off his leg, {low:.2} m up");
+        println!(
+            "at {speed} m/s its end swings {swings:.3} m, {near:.3} m off his leg, {low:.2} m up"
+        );
         assert!(near > 0. && low > 0.2);
         let much = if speed > 0. { 0.01..0.2 } else { 0. ..0.01 };
         assert!(much.contains(&swings));
@@ -343,7 +349,10 @@ fn combat_he_does_not_sit_down_on_his_sword() {
     };
     goes(&mut stage, 0., 4., act, |man, t| {
         if t > 0.1 {
-            assert!(man.bare && (man.shown() == there) == sits(t - STEP), "at {t}");
+            assert!(
+                man.bare && (man.shown() == there) == sits(t - STEP),
+                "at {t}"
+            );
         }
     });
 }

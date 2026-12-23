@@ -194,9 +194,7 @@ impl Fighter {
     pub(super) fn fasten(&mut self, dress: u32) {
         let far = |at: &Vec3| at.truncate().length();
         let on = self.straps.iter().filter(|(item, _)| dress & item != 0);
-        let outer = on
-            .map(|it| it.1)
-            .max_by(|a, b| far(a).total_cmp(&far(b)));
+        let outer = on.map(|it| it.1).max_by(|a, b| far(a).total_cmp(&far(b)));
         self.belt = outer.unwrap_or(belt(self.walk.stature));
     }
 
