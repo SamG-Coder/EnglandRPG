@@ -32,7 +32,7 @@ Sources: Matsuura and others, [Journal of Equine Science 19, 2008](https://doi.o
 
 [pony.py](../../../tools/beasts/pony.py) puts bones, muscles, tendons and folds of skin together as distances in space, on a grid of 5 mm that becomes 1.25 mm at the head and the legs. [mesh.py](../../../tools/beasts/mesh.py) takes the skin out of it as 366,938 triangles, the right half as the mirror of the left.
 
-[rig.py](../../../tools/beasts/rig.py) lets 52 joints carry it, up to three for each corner. The shares of neighbours run into each other over the skin, far behind the stifle and little at the hooves. Where four joints met, leaving one out had crumpled the flank whenever he rested a hind leg. Now the shares settle until three are enough. The skin below the neck goes with the breast for a while, or it would tear when he grazes. The joints and the named places, from the seat to the ring of the halter, stand in [pony.json](../../../assets/life/beasts/pony.json).
+[rig.py](../../../tools/beasts/rig.py) lets 52 joints carry it, up to three for each corner. The shares of neighbours run into each other over the skin, far at the flank and the thigh and little at the hooves. How far was tried out in the moments of his own gaits where a hind leg is lifted most. Where four joints met, leaving one out had crumpled the flank whenever he rested a hind leg. Now the shares settle until three are enough. The skin below the neck goes with the breast for a while, or it would tear when he grazes. The joints and the named places, from the seat to the ring of the halter, stand in [pony.json](../../../assets/life/beasts/pony.json).
 
 [coat.py](../../../tools/beasts/coat.py) paints one chart of 2880 × 2912 texels for the left half, and the right half reads the same places. The short hair lies along lines that run back over the body and part in whorls at the breast and the flank. Its relief, tone and shine come from the same hairs. The chart holds only light and dark. The colour lies on the corners of the skin, with the darker back, the paler flanks and the mud. So the grey and the brown pony need only a small file of colours each, and their maps lie on the card once.
 
@@ -82,13 +82,13 @@ A grazing horse looks best with `neck-1` turned by 70°, `neck-2` by 4°, `neck-
 
 ## What was checked
 
-Pictures were taken in the living village by day and in low sun, standing, grazing, with the head at the flank and in two moments of a canter, with and without his things. The Vulkan validation layer reported nothing.
+Pictures were taken in the living village by day and in low sun, standing, grazing, with the head at the flank and in moments of walk, trot and canter, with and without his things. The Vulkan validation layer reported nothing. Where the skin still turns over in his gaits, it lies hidden in the groin.
 
 On an RTX 5080 at 2560 × 1440 he costs about 1.35 ms when he fills the picture, 1.2 ms of it for tracing, and his things add a little more. Three horses in three coats share one set of maps. One horse with all his things takes about 200 MiB on the card.
 
 ## Not good yet
 
-- When he grazes, the skin crumples a little where the neck meets the breast, and the throat looks too full.
+- When he grazes, the skin crumples a little where the neck meets the breast, and the throat looks too full. Behind the elbow it wrinkles when the fore leg reaches out.
 - When a hind leg goes far back, the hair of the tail passes through the thigh. The mane can dip into the neck.
 - He has no teeth and no tongue, and his mouth stays shut.
 - The two halves of his face mirror each other to the hair.
