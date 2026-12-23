@@ -83,7 +83,8 @@ fn alone(manifest: &Path) -> Result<Source> {
     for item in text["items"].as_array().context("items")? {
         let body = item["slot"] == "body";
         let fabric = item.get("fabric").filter(|f| !f.is_null());
-        if !body && fabric.is_none() || item["worn"] == false {
+        // Mail is never opened.
+        if !body && fabric.is_none_or(|f| f == "mail") || item["worn"] == false {
             continue;
         }
         let count = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as usize;

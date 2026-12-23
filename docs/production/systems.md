@@ -76,6 +76,8 @@ It is built first and kept small.
 - `X` uses whatever is before him. All systems offer their actions to the same chooser, so only one line is ever on the screen.
 - Small things (bread, a cup, a torch, a scabbard) are models written by [`tools/blender/objects.py`](../../tools/blender/objects.py) and listed in [`assets/life/objects.json`](../../assets/life/objects.json). A system says in every picture where each of them is. What nobody shows is out of sight. The [whetstone](../../tools/blender/whetstone.py) is the example.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
+- **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives each of the 95 his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
+- **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
 
@@ -122,15 +124,16 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Piece | In the game | Still being made |
 |---|---|---|
 | Light | | Sky by the hour, waiting on a page of its own |
-| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. A quarter less memory | Hair as round threads, smaller corners |
-| Swords | A second sword with its own mass, drawing and putting away | Scabbard on the belt, four more swords |
+| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
+| Swords | A second sword with its own mass, drawing, putting away and changing | Scabbard on the belt, four more swords |
 | Torch | A torch in the left hand | Lighting it at a hearth, burning down, rain, a lantern |
-| Armour | | Aketon, mail shirt and bascinet, then plates and gauntlets |
+| Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
 | Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
-| People | Two men follow a day by the clock | Rounds for everybody with a body, gates, witnesses |
-| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home |
+| People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
+| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home, bread and ale on the table |
 | Men | | Constable, grave, hayward, farmer, two men of the lord |
-| Fight, Law, Whole | | Not begun |
+| Law | | Deeds and who knows of them, the owner, the shout for help and the constable, then the watch and the barn |
+| Fight, Whole | | Not begun |
 
 ## How the pieces come together
 

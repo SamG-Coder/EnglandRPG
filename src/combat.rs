@@ -4,6 +4,7 @@
 mod alert;
 mod anatomy;
 mod arm;
+mod armour;
 mod blood;
 mod clash;
 mod cut;
@@ -531,6 +532,9 @@ impl Duel {
 
     /// What everybody wears now, one bit for each fitted item.
     pub(crate) fn dress(&mut self, dress: &[u32]) {
+        for (man, &now) in self.fighters.iter_mut().zip(dress) {
+            man.anatomy.suit.put_on(now);
+        }
         self.flesh.dress(dress);
     }
 
@@ -576,6 +580,17 @@ impl Duel {
     /// The way that he goes.
     pub(crate) fn led(&self) -> Option<&Course> {
         self.rival.course.as_ref()
+    }
+
+    pub(crate) fn led_mut(&mut self) -> Option<&mut Course> {
+        self.rival.course.as_mut()
+    }
+
+    /// What the other man has before him where he stands, and whose eyes he
+    /// looks into while nobody fights.
+    pub(crate) fn turn(&mut self, side: Vec2, eyes: Option<Vec3>) {
+        self.rival.side = Some(side);
+        self.rival.look(eyes);
     }
 
     /// Others whom he has to pass on his way.

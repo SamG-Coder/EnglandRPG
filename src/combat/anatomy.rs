@@ -4,6 +4,7 @@
 mod solid;
 
 use super::{
+    armour::{Cover, Suit},
     flesh::Lost,
     response::{HEAD, region},
     wound::Depths,
@@ -91,6 +92,9 @@ pub(super) struct Anatomy {
     opened: Vec<u32>,
     /// Cells of the parts that have come off, and what they were.
     gone: Vec<(u32, u16)>,
+    /// The pieces of armour in or over each cell, if he owns any.
+    armour: Vec<Cover>,
+    pub suit: Suit,
     /// Height of the hip joints.
     pub hip: f32,
 }
@@ -116,33 +120,44 @@ fn index(p: Vec3) -> Option<usize> {
     }
 }
 
+/// One byte for every cell, made by tools/combat/anatomy.py for exactly this
+/// outfit.
+fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec<u8>> {
+    let path = manifest.with_file_name(name);
+    let mut reader = File::open(&path).with_context(|| {
+        format!(
+            "missing {} (run tools/combat/anatomy.py for this outfit)",
+            path.display()
+        )
+    })?;
+    ensure!(
+        reader.metadata()?.len() == COUNT as u64 + 44,
+        "incorrect anatomy size"
+    );
+    let mut header = [0; 44];
+    reader.read_exact(&mut header)?;
+    let mut hash = Sha256::new();
+    std::io::copy(&mut File::open(manifest)?.take(65537), &mut hash)?;
+    ensure!(
+        &header[..4] == kind
+            && header[4..36] == hash.finalize()[..]
+            && header[36..40] == walk.stature.to_le_bytes()
+            && header[40..] == walk.spread().to_le_bytes(),
+        "anatomy does not match the fitted character and wardrobe"
+    );
+    let mut bytes = vec![0; COUNT];
+    reader.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
 impl Anatomy {
     pub fn load(manifest: &Path, walk: &Walk) -> Result<Self> {
-        let path = manifest.with_file_name("anatomy.hga");
-        let mut reader = File::open(&path).with_context(|| {
-            format!(
-                "missing {} (run tools/combat/anatomy.py for this outfit)",
-                path.display()
-            )
-        })?;
-        ensure!(
-            reader.metadata()?.len() == COUNT as u64 + 44,
-            "incorrect anatomy size"
-        );
-        let mut header = [0; 44];
-        reader.read_exact(&mut header)?;
-        let mut hash = Sha256::new();
-        std::io::copy(&mut File::open(manifest)?.take(65537), &mut hash)?;
-        ensure!(
-            &header[..4] == b"HGA1"
-                && header[4..36] == hash.finalize()[..]
-                && header[36..40] == walk.stature.to_le_bytes()
-                && header[40..] == walk.spread().to_le_bytes(),
-            "anatomy does not match the fitted character and wardrobe"
-        );
-        let mut bytes = vec![0; COUNT];
-        reader.read_exact(&mut bytes)?;
-        Self::build(bytes, walk)
+        let mut anatomy = Self::build(field(manifest, walk, "anatomy.hga", b"HGA1")?, walk)?;
+        anatomy.suit = Suit::read(manifest)?;
+        if anatomy.suit.any() {
+            anatomy.armour = field(manifest, walk, "armour.hga", b"HGW1")?;
+        }
+        Ok(anatomy)
     }
 
     fn build(mut bytes: Vec<u8>, walk: &Walk) -> Result<Self> {
@@ -182,6 +197,8 @@ impl Anatomy {
             bounds: bounds.into_iter().filter(|b| b.lo.is_finite()).collect(),
             opened: Vec::new(),
             gone: Vec::new(),
+            armour: Vec::new(),
+            suit: Suit::default(),
             hip: 0.876 + 0.696 * walk.stature,
         })
     }
@@ -194,16 +211,26 @@ impl Anatomy {
         (v as u8 != 0 && usize::from(v >> 8) == joint).then_some((i, v as u8))
     }
 
+    /// The armour that he wears in this cell or over it.
+    #[inline]
+    pub fn cover(&self, cell: usize) -> Cover {
+        let over = self.armour.get(cell);
+        over.map_or(0, |pieces| pieces & self.suit.worn)
+    }
+
     pub fn layer(&self, p: Vec3, joint: usize) -> u8 {
         self.cell(p, joint).map_or(0, |c| c.1)
     }
 
     /// Which way is out of whatever stops an edge in a cell with these
     /// layers. Bone turns an edge by its own surface, not by the skin above
-    /// it. Nothing is returned where tissue lies on every side.
+    /// it, and armour by its own. Nothing is returned where tissue lies on
+    /// every side.
     pub fn outward(&self, p: Vec3, layers: u8) -> Option<Vec3> {
         let solid = if layers & BONE != 0 {
             BONE
+        } else if layers & !(CLOTH | CUT) == 0 {
+            !CUT
         } else {
             !(CLOTH | CUT)
         };
@@ -386,6 +413,12 @@ pub(super) mod tests {
     /// Shells for a level walker, from the same rounded limbs as the fall:
     /// one garment, skin, muscle, a vessel beside each bone, and organs.
     pub(crate) fn mannequin(walk: &Walk) -> Anatomy {
+        dressed(walk, 0.013, |_| 0)
+    }
+
+    /// The same man in clothes that end `out` metres off his skin, with these
+    /// pieces of armour over each place.
+    pub(crate) fn dressed(walk: &Walk, out: f32, over: impl Fn(Vec3) -> Cover) -> Anatomy {
         let h = walk.stature;
         let spine = [
             (0.876 + 0.696 * h, 0.146),
@@ -430,7 +463,7 @@ pub(super) mod tests {
                 .max_by(|a, b| a.1.total_cmp(&b.1))
                 .unwrap();
             for (inside, layer) in [
-                ((-0.013..-0.004).contains(&depth), CLOTH),
+                ((-out..-0.004).contains(&depth), CLOTH),
                 ((-0.004..0.006).contains(&depth), SKIN),
                 (depth >= 0.006 && axis > 0.016, MUSCLE),
                 (depth > 0. && (0.016..0.024).contains(&axis), VESSELS),
@@ -442,6 +475,11 @@ pub(super) mod tests {
                 }
             }
         }
-        Anatomy::build(bytes, walk).unwrap()
+        let mut anatomy = Anatomy::build(bytes, walk).unwrap();
+        anatomy.armour = (0..COUNT).map(|i| over(centre(i))).collect();
+        // Every piece is an item of its own here.
+        anatomy.suit.items = (0..Cover::BITS).map(|i| 1 << i).collect();
+        anatomy.suit.put_on(u32::MAX);
+        anatomy
     }
 }

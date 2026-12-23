@@ -20,6 +20,43 @@ fn sample(i: usize) -> Leaf {
     leaf
 }
 
+/// Both leaves between a lane in the east and a yard in the west.
+pub(crate) fn pair() -> Gate {
+    Gate {
+        leaves: [0, 1].map(sample),
+        shut: [0.; 2],
+        reopen: [false; 2],
+        action: None,
+        held: None,
+    }
+}
+
+#[test]
+fn a_leaf_follows_whoever_has_hold_of_it() {
+    let edge = Vec2::splat(20.);
+    let mut floor = Footing::level([-edge, edge], Vec2::splat(9.)).unwrap();
+    let mut gate = pair();
+    floor.moving = gate.obstacles().to_vec();
+    for i in 0..2 {
+        for side in [-1., 1.] {
+            for shut in [0.1, 0.4, 0.8, 1.] {
+                let at = gate.stance(i, shut, side);
+                assert!((gate.turned(i, side, at) - shut).abs() < 1e-3);
+                gate.turn(&mut floor, i, shut);
+                // He does not touch it, and nobody is on the other side.
+                assert!(floor.clear(at), "{i} {side} {shut}");
+                let [end, yard] = gate.end(i, shut);
+                assert!((at - end).dot(yard) * side > 0.4);
+                assert!(!gate.admitted(i, shut, &[end + yard * 0.3]));
+                assert!(gate.admitted(i, shut, &[end + yard * 0.6]));
+            }
+        }
+        // On the side of the lane he stands east of it when it is shut.
+        assert!(gate.stance(i, 1., -1.).x > 0.2 && gate.stance(i, 1., 1.).x < -0.6);
+    }
+    assert!(gate.closed());
+}
+
 #[test]
 fn hinge_motion_and_the_collision_envelope_share_a_single_rotation() {
     for i in 0..2 {

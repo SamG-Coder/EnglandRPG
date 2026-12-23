@@ -1,8 +1,8 @@
 //! People who only live there. Each has a place and a side that he faces on
 //! his own, or is on his way to another one. Whoever comes near gets a look,
-//! and he turns round to somebody who stays. While nobody can see him move he
-//! keeps still, or goes on without moving a limb, and a pose that has not
-//! changed costs the card nothing.
+//! and he turns round to somebody who stays, unless he is told whom he minds.
+//! While nobody can see him move he keeps still, or goes on without moving a
+//! limb, and a pose that has not changed costs the card nothing.
 use super::*;
 use crate::{
     footing::{EYE, Obstacle},
@@ -62,6 +62,9 @@ struct Neighbour {
     aside: f32,
     alone: f32,
     turned: bool,
+    /// Somebody else decides whose eyes he looks into, if anybody's, and when
+    /// he turns round.
+    told: Option<Option<Vec3>>,
 }
 
 /// They stand for solids of the footing, after the leaves of the gate.
@@ -75,6 +78,14 @@ fn yaw(side: Vec2) -> f32 {
     side.x.atan2(-side.y)
 }
 
+/// Whether anybody can see somebody at this point breathe, or walk.
+pub(super) fn seen(feet: Vec3, walks: bool, camera: &scene::Camera) -> bool {
+    let way = feet + Vec3::Z - camera.eye;
+    let far = way.length();
+    let (behind, most) = if walks { (BEHIND, AFAR) } else { (4., FAR) };
+    far < behind || far < most && way.dot(camera.forward) > 0.55 * far
+}
+
 impl Neighbour {
     fn solid(&self) -> Obstacle {
         Obstacle {
@@ -84,34 +95,16 @@ impl Neighbour {
         }
     }
 
-    /// Whether anybody can see him breathe or walk.
-    fn seen(&self, camera: &scene::Camera) -> bool {
-        let way = self.place + Vec3::Z - camera.eye;
-        let far = way.length();
-        let (behind, most) = if self.course.is_some() || self.restless > 0. {
-            (BEHIND, AFAR)
-        } else {
-            (4., FAR)
-        };
-        far < behind || far < most && way.dot(camera.forward) > 0.55 * far
-    }
-
     /// Where his body faces.
     fn front(&self) -> Vec2 {
         (self.frame.as_ref().and_then(|f| f.facing))
             .map_or(self.side, |q| (q * Vec3::NEG_Y).truncate())
     }
 
-    /// Where he turns to on his way. At the start his body is ahead of his
-    /// feet.
+    /// Where he turns to on his way.
     fn ahead(&self) -> Option<Vec2> {
         let (course, _) = self.course.as_ref()?;
-        let walks = self.velocity.length() > 0.3;
-        Some(if walks {
-            self.velocity
-        } else {
-            course.place()[1]
-        })
+        Some(course.front(self.velocity))
     }
 
     /// He goes on by one step. `bodies` are people without a solid.
@@ -168,11 +161,14 @@ impl Neighbour {
         let far = way.length();
         let front = self.front();
         self.restless -= dt;
-        self.gait.heed((far < NOTICE).then_some(eyes));
+        let near = (far < NOTICE).then_some(eyes);
+        self.gait.heed(self.told.unwrap_or(near));
         if let Some(ahead) = self.ahead() {
             self.gait.front(Some(ahead));
             [self.aside, self.alone] = [0.; 2];
             self.turned = false;
+        } else if self.told.is_some() {
+            self.gait.front(Some(self.side));
         } else if far < NEAR {
             self.alone = 0.;
             let off = front.angle_to(way).abs();
@@ -223,6 +219,7 @@ impl Neighbours {
                 aside: 0.,
                 alone: 0.,
                 turned: false,
+                told: None,
             });
             floor.moving.push(NOWHERE);
             it.put(who, place, floor)?;
@@ -259,11 +256,21 @@ impl Neighbours {
         (it.velocity, it.course) = (course.velocity(), Some((course, side)));
     }
 
-    /// Where he is, and the way that he goes.
-    pub fn whereabouts(&self, who: usize) -> (Vec2, Option<&Course>) {
+    /// What he has before him where he stands, and whose eyes he looks into.
+    pub fn turn(&mut self, who: usize, side: Vec2, eyes: Option<Vec3>) {
+        let it = &mut self.all[who];
+        (it.side, it.told) = (side.normalize_or(it.side), Some(eyes));
+    }
+
+    /// Where he is, what his body faces, and the way that he goes.
+    pub fn whereabouts(&self, who: usize) -> (Vec2, Vec2, Option<&Course>) {
         let it = &self.all[who];
         let course = it.course.as_ref().map(|(course, _)| course);
-        (it.place.truncate(), course)
+        (it.place.truncate(), it.front(), course)
+    }
+
+    pub fn course(&mut self, who: usize) -> Option<&mut Course> {
+        (self.all[who].course.as_mut()).map(|(course, _)| course)
     }
 
     /// All of them, and how fast they go.
@@ -300,6 +307,11 @@ impl Neighbours {
         }
     }
 
+    /// The eyes of the player in this pose.
+    pub fn eyes(&self, player: &Frame) -> Vec3 {
+        self.player.marks(player)[0]
+    }
+
     /// Their poses for this picture, beside the player in his.
     pub fn advance(
         &mut self,
@@ -308,9 +320,10 @@ impl Neighbours {
         floor: &Footing,
         dt: f32,
     ) -> Vec<Frame> {
-        let eyes = self.player.marks(player)[0];
+        let eyes = self.eyes(player);
         let go_on = |it: &mut Neighbour| {
-            let (seen, ahead) = (it.seen(camera), it.ahead());
+            let walks = it.course.is_some() || it.restless > 0.;
+            let (seen, ahead) = (seen(it.place, walks, camera), it.ahead());
             let gone = it.place - it.drawn;
             it.drawn = it.place;
             if let Some(frame) = it.frame.as_mut().filter(|_| !seen) {
@@ -419,7 +432,7 @@ mod tests {
                 let t = i as f32 / hz;
                 let camera = if t < 4. { &away } else { &there };
                 let his = others.advance(&own, camera, &floor, 1. / hz).remove(0);
-                let (at, course) = others.whereabouts(0);
+                let (at, _, course) = others.whereabouts(0);
                 assert!(his.root.truncate().distance(at) < 0.06);
                 let feet = his.foot_centres();
                 if let Some(last) = &last {
@@ -447,7 +460,7 @@ mod tests {
             assert!(fast < 1.75, "{hz}: {fast} m/s");
             let front = last.unwrap().facing.unwrap() * Vec3::NEG_Y;
             assert!(front.x > 0.98, "{hz}: he faces {front}");
-            let (at, course) = others.whereabouts(0);
+            let (at, _, course) = others.whereabouts(0);
             assert!(course.is_none() && at.distance(Vec2::Y * 12.) < 0.03);
             assert!(!floor.clear(Vec2::Y * 12.3) && floor.clear(Vec2::ZERO));
         }

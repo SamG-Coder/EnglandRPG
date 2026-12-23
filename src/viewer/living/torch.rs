@@ -207,6 +207,7 @@ mod tests {
                 gate: None,
                 view,
                 lens: view,
+                weather: Default::default(),
             };
             (around, &mut self.living)
         }
