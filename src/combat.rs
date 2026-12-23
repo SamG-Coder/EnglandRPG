@@ -8,6 +8,8 @@ mod armour;
 mod bench;
 pub(crate) use bench::{Stand, Whereabouts};
 mod blood;
+mod burden;
+pub(crate) use burden::Burden;
 mod clash;
 mod cut;
 mod flesh;
@@ -124,6 +126,8 @@ struct Fighter {
     traction: f32,
     legs: [f32; 2],
     support: support::Balance,
+    /// What his armour weighs.
+    burden: Burden,
     muscles: arm::Arm,
     last: Option<Frame>,
     /// The frame before the last. A fall starts with the speed between them.
@@ -190,6 +194,7 @@ impl Fighter {
             legs: [1.; 2],
             traction: 1.,
             support: Default::default(),
+            burden: Default::default(),
             muscles: arm::Arm::new(1.),
             last: None,
             earlier: None,
@@ -316,7 +321,9 @@ impl Fighter {
             sword: &self.sword,
             grip: 0.79 * self.traction,
             legs: std::array::from_fn(|i| self.legs[i] * self.response.leg(i)),
+            burden: self.burden,
         };
+        let goal = goal * self.burden.pace();
         self.support
             .travel(self.walk.stance(frame), surface, from, goal, dt)
     }
@@ -338,7 +345,9 @@ impl Fighter {
         }
         let able = self.able();
         let make = self.sword.make;
+        let rested = self.stroke.fatigue;
         let mut sample = self.stroke.advance(dt, able, make, self.reached);
+        self.stroke.fatigue = self.burden.tire(rested, self.stroke.fatigue);
         if sample.started {
             self.swings += 1;
         }
@@ -611,11 +620,13 @@ impl Duel {
         Ok(())
     }
 
-    /// What everybody wears now, one bit for each fitted item.
-    pub(crate) fn dress(&mut self, dress: &[u32]) {
-        for (man, &now) in dress.iter().enumerate() {
+    /// What everybody wears now, one bit for each fitted item, and what his
+    /// armour weighs.
+    pub(crate) fn dress(&mut self, dress: &[u32], burdens: &[Burden]) {
+        for (man, (&now, &burden)) in dress.iter().zip(burdens).enumerate() {
             if let Some(man) = self.man_mut(man) {
-                man.anatomy.suit.put_on(now);
+                man.anatomy.put_on(now);
+                man.burden = burden;
             }
         }
         self.flesh.dress(dress);
@@ -781,8 +792,8 @@ impl Duel {
         self.fighters[0].travel(floor, from, goal, dt)
     }
 
-    /// Two men of much the same weight run into each other. They share what
-    /// speed they had towards one another, and the one who is run into has to
+    /// Two men run into each other. They share what speed they had towards one
+    /// another, the heavier one less of it, and the one who is run into has to
     /// find his feet again. `away` leads from the other man to the player.
     fn collide(&mut self, away: Vec2) {
         let [a, b] = &mut self.fighters;
@@ -790,13 +801,14 @@ impl Duel {
         if closing < 0.6 {
             return;
         }
-        let share = 0.5 * closing;
-        a.support.shove(away * share);
-        b.support.shove(-away * share);
+        let part = closing / (a.burden.mass() + b.burden.mass());
+        a.support.shove(away * part * b.burden.mass());
+        let push = -away * part * a.burden.mass();
+        b.support.shove(push);
         if closing > 1.6 {
             b.struck_by = Some(self.who[0]);
             let pose = b.reached.pose;
-            b.response.shoved(-away * share);
+            b.response.shoved(push);
             b.stop(pose, b.response.stagger + 0.10);
             self.record(
                 serde_json::json!({"kind":"shove","time":self.time(),"by":0,"speed":closing}),

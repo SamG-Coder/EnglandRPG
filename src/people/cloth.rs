@@ -197,7 +197,16 @@ impl Simulation {
         if p.rides {
             let hung = |g: &Garment| matches!(g, Garment::Hung(_));
             let under = self.garments.iter().rposition(hung);
-            self.carriers.push(under.expect("something hangs below it"));
+            let under = under.expect("something hangs below it");
+            self.carriers.push(under);
+            if first == base {
+                // It slides on that and has places of its own.
+                let Garment::Hung(cloth) = &mut self.garments[under] else {
+                    unreachable!()
+                };
+                cloth.carry(p);
+                self.grow(p.nodes.len());
+            }
             return;
         }
         self.carriers.push(self.garments.len());
@@ -217,10 +226,13 @@ impl Simulation {
             let cloth = Box::new(Close::new(p, &self.walk, region));
             self.garments.push(Garment::Close(cloth));
         }
-        let end = base as usize + p.nodes.len();
-        self.next.resize(end, Correction::ID);
-        self.last.resize(end, Correction::ID);
-        self.draw.resize(end, Correction::ID);
+        self.grow(p.nodes.len());
+    }
+
+    fn grow(&mut self, nodes: usize) {
+        for all in [&mut self.next, &mut self.last, &mut self.draw] {
+            all.resize(all.len() + nodes, Correction::ID);
+        }
     }
 
     pub fn len(&self) -> usize {

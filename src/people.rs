@@ -173,8 +173,24 @@ pub(crate) struct Actor {
     /// His fitted items by name, and which of them he wears at the start.
     pub items: Vec<String>,
     pub dress: u32,
+    /// How much farther his arms stand off for the sake of each item.
+    pub wide: Vec<f32>,
     /// Where the loader has put the hairs of his body.
     pub strands: Vec<Stretch>,
+}
+
+impl Actor {
+    /// How much farther than in his rest pose his arms stand off while he
+    /// wears these items.
+    pub(crate) fn room(&self, dress: u32) -> f32 {
+        room(&self.wide, dress)
+    }
+}
+
+/// The widest of the items that he wears decides.
+pub(crate) fn room(wide: &[f32], dress: u32) -> f32 {
+    let worn = (wide.iter().enumerate()).filter(|(bit, _)| dress >> bit & 1 != 0);
+    worn.map(|(_, wide)| *wide).fold(0., f32::max)
 }
 
 /// Room in the shared buffers for the surfaces that a wound adds.

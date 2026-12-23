@@ -155,7 +155,7 @@ impl Duel {
         }
         self.near = near;
         for (f, shove) in self.fighters.iter_mut().zip(shoves) {
-            f.support.knock(shove.impulse);
+            f.support.knock(shove.impulse, f.burden);
         }
     }
 

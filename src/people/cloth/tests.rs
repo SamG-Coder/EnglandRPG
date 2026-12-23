@@ -27,6 +27,7 @@ fn swatch() -> Pattern {
         hang: None,
         rides: false,
         fabric: Fabric::Linen,
+        opened: 0.,
     }
 }
 

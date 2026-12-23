@@ -55,7 +55,7 @@ def mannequin():
 
 
 class Cut(unittest.TestCase):
-    def test_edges_that_are_sewn_together_have_the_same_length(self):
+    def test_edges_that_are_joinedtogether_have_the_same_length(self):
         layout = Layout()
         piece = np.concatenate([np.full(layout.grid(n).size, k) for k, n in enumerate(cut.NAMES)])
 
@@ -308,16 +308,36 @@ class Finish(unittest.TestCase):
         self.assertGreater((linen[:, ridge, 1] - wool[:, ridge, 1].min(1)[:, None]).min(), 0.4)
         np.testing.assert_allclose(gap[:, 2 * middle + 30 : 2 * middle + 40], 3.0, atol=0.3)
 
-    def test_cloth_that_passed_through_itself_comes_clear(self):
-        start, knot = self.clear, self.knot
-        self.assertEqual(len(knot.find(start)), 0)
-        # Curl a strip of the front until it comes out through itself.
-        front = self.layout.grid("front")
-        nodes = front[40:52, 60:69]
-        turn = np.linspace(0.0, 2.6 * np.pi, nodes.shape[1])
+    def curl(self, nodes):
+        """The cloth with these nodes rolled up until they come out through it."""
+        start, turn = self.clear, np.linspace(0.0, 2.6 * np.pi, nodes.shape[1])
         curl = start.copy()
         curl[nodes, 0] = start[nodes[:, :1], 0] + 7.0 * np.sin(turn)
         curl[nodes, 1] = start[nodes[:, :1], 1] - 7.0 * (1.0 - np.cos(turn))
+        return curl
+
+    def test_a_crossed_place_is_laid_anew_as_the_smoothest_cloth(self):
+        knot, front = self.knot, self.layout.grid("front")
+        curl = self.curl(front[40:52, 60:69])
+        share = knot.spread(knot.find(curl), 9)
+        x = knot.patch(curl.copy(), share)
+        self.assertEqual(len(knot.find(x)), 0)
+        inside = share > 0
+        np.testing.assert_array_equal(x[~inside], curl[~inside])
+        np.testing.assert_allclose(x[knot.around[inside]].mean(1), x[inside], atol=1e-6)
+        # Beside a seam the two pieces stay sewn together.
+        share = knot.spread(front[60, -4:], 6)
+        x = knot.patch(self.clear.copy(), share)
+        self.assertTrue((share[self.layout.grid("back")] > 0).any())
+        joined = np.zeros((knot.group.max() + 1, 3))
+        joined[knot.group] = x[knot.node]
+        np.testing.assert_array_equal(joined[knot.group], x[knot.node])
+
+    def test_cloth_that_passed_through_itself_comes_clear(self):
+        knot, front = self.knot, self.layout.grid("front")
+        self.assertEqual(len(knot.find(self.clear)), 0)
+        nodes = front[40:52, 60:69]
+        curl = self.curl(nodes)
         crossed = knot.find(curl)
         self.assertGreater(len(crossed), 20)
         self.assertTrue(np.isin(crossed, front[36:56, 54:76]).all())

@@ -61,6 +61,12 @@ struct Item {
     /// his as well, and he can put them on.
     #[serde(default = "worn")]
     worn: bool,
+    /// How far out his arms were when it was fitted, if that was farther than
+    /// in the rest pose of his body. They go back there while he wears it.
+    spread: Option<f32>,
+    /// Whatever is worn in these slots lies under it out of sight.
+    #[serde(default)]
+    hides: Vec<String>,
     #[serde(default)]
     surface: bool,
     swatch: Option<String>,
@@ -79,7 +85,7 @@ struct Section {
     layer: Layer,
     triangles: usize,
     binding: Option<Region>,
-    /// The items that hide it (coverage.rs).
+    /// The items that hide it.
     #[serde(skip)]
     under: u32,
 }
@@ -150,6 +156,22 @@ impl Item {
         ensure!(left == 0, "incomplete resident material sections");
         Ok(())
     }
+
+    /// How much farther out his arms were than for the rest of his clothes.
+    fn opened(&self, walk: &Walk) -> f32 {
+        self.spread.map_or(0., |spread| spread - walk.spread())
+    }
+}
+
+/// The items that lie over each of them and hide all of it.
+fn covers(items: &[&Item]) -> Vec<u32> {
+    let over = |own: &Item| {
+        let all = items.iter().enumerate();
+        all.filter(|(_, item)| item.hides.contains(&own.slot))
+            .map(|(bit, _)| 1 << bit)
+            .sum()
+    };
+    items.iter().map(|item| over(item)).collect()
 }
 
 struct Asset {
@@ -185,6 +207,13 @@ fn check_names(items: &[Item]) -> Result<()> {
                 && identifier(&item.asset)
                 && names.insert(&item.asset)
                 && (item.slot != "body" || item.worn)
+                && !item
+                    .hides
+                    .iter()
+                    .any(|slot| slot == "body" || *slot == item.slot)
+                && item
+                    .spread
+                    .is_none_or(|spread| (0.0..=0.21).contains(&spread))
                 && (!item.worn || worn.insert(item.slot.as_str())),
             "invalid or duplicate resident item"
         );
@@ -285,6 +314,10 @@ impl Outfit {
                 surface,
             });
         }
+        let over = covers(&items.iter().map(|a| &a.item).collect::<Vec<_>>());
+        for (asset, over) in items.iter_mut().zip(over) {
+            (asset.item.sections.iter_mut()).for_each(|section| section.under = over);
+        }
         let hidden = coverage::read(root, items.iter().map(|a| &a.item))?;
         let covered = hidden.iter().filter(|&&over| over != 0).count();
         ensure!(
@@ -320,6 +353,7 @@ impl Outfit {
                 dress: (items.filter(|(_, a)| a.item.worn))
                     .map(|(bit, _)| 1 << bit)
                     .sum(),
+                wide: vec![],
                 strands: vec![],
             }
         });
@@ -340,6 +374,14 @@ impl Outfit {
                 surface,
             } = asset;
             let base = surface.map(|index| addresses[index]);
+            if let Some(a) = &mut actor {
+                let opened = item.opened(&a.walk);
+                let sleeved = cloth.as_ref().is_some_and(cloth::Pattern::sleeved);
+                a.wide.push(if sleeved { opened } else { 0. });
+                if let Some(cloth) = &mut cloth {
+                    cloth.opened = opened;
+                }
+            }
             let start = scene.vertices.len();
             let first = scene.indices.len();
             let faces = size_of::<Vertex>() * item.vertices;
@@ -495,6 +537,7 @@ impl Outfit {
         }
         if let Some(a) = actor {
             ensure!(!a.pieces.is_empty(), "missing animated skin");
+            a.walk.make_room(a.room(a.dress));
             scene.actors.push(a);
         }
         if !scene.wind.is_empty() {
@@ -521,19 +564,19 @@ fn only_simple_item_names_resolve_under_the_manifest() {
     }
 }
 
+#[cfg(test)]
+fn item(&(slot, asset, more): &(&str, &str, &str)) -> Item {
+    let text = format!(
+        r#"{{"slot":"{slot}","asset":"{asset}","vertices":3,"triangles":1,{more}
+        "sections":[{{"layer":"cloth","triangles":1}}]}}"#
+    );
+    serde_json::from_str(&text).unwrap()
+}
+
 #[test]
 fn he_can_own_several_items_for_a_slot_and_wears_one() {
     let check = |items: &[(&str, &str, &str)]| {
-        let items: Vec<Item> = (items.iter())
-            .map(|(slot, asset, more)| {
-                let text = format!(
-                    r#"{{"slot":"{slot}","asset":"{asset}","vertices":3,"triangles":1,{more}
-                    "sections":[{{"layer":"cloth","triangles":1}}]}}"#
-                );
-                serde_json::from_str(&text).unwrap()
-            })
-            .collect();
-        check_names(&items).is_ok()
+        check_names(&items.iter().map(item).collect::<Vec<_>>()).is_ok()
     };
     let (on, off) = (r#""worn":true,"#, r#""worn":false,"#);
     let body = ("body", "william", "");
@@ -551,6 +594,35 @@ fn he_can_own_several_items_for_a_slot_and_wears_one() {
     assert!(!check(&[body, ("body", "nicholas", off)]));
     assert!(!check(&[("body", "william", off)]));
     assert!(!check(&[("shirt", "linen", "")]));
+    // Nobody holds his arms farther out than this for his clothes.
+    let aketon = |more| check(&[body, ("aketon", "padded", more)]);
+    assert!(aketon(r#""spread":0.2,"#));
+    assert!(!aketon(r#""spread":0.3,"#));
+    // Nothing hides a whole body, and nothing itself.
+    assert!(aketon(r#""hides":["shirt","cote"],"#));
+    assert!(!aketon(r#""hides":["shirt","body"],"#));
+    assert!(!aketon(r#""hides":["aketon"],"#));
+}
+
+#[test]
+fn a_coat_hides_all_that_he_wears_under_it() {
+    let hides = r#""worn":false,"hides":["shirt","cote"],"#;
+    let items = [
+        ("body", "man", ""),
+        ("shirt", "linen", ""),
+        ("cote", "blue", ""),
+        ("cote", "grey", r#""worn":false,"#),
+        ("aketon", "padded", hides),
+        ("helmet", "round", ""),
+    ]
+    .map(|text| item(&text));
+    let over = covers(&items.each_ref());
+    assert_eq!(over, [0, 16, 16, 16, 0, 0]);
+    let shirt = Wear {
+        item: 2,
+        under: over[1],
+    };
+    assert!(shirt.shows(0b00_0111) && !shirt.shows(0b01_0111));
 }
 
 #[test]

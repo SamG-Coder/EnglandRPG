@@ -6,9 +6,9 @@ use anyhow::{Context, Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use serde::Deserialize;
-use std::{fs::File, io::Read, path::Path};
+use std::{fs::File, io::Read, ops::Range, path::Path};
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Fabric {
     Linen,
@@ -168,19 +168,21 @@ pub(crate) struct Budget {
 #[derive(Default)]
 pub(crate) struct Order {
     end: usize,
-    hung: usize,
+    /// The nodes of the last hanging garment.
+    hung: Range<usize>,
 }
 
 impl Order {
-    /// First node of the next garment. A further layer brings none.
+    /// First node of the next garment. A further layer brings none, unless it
+    /// is mail that slides on what hangs directly below it.
     pub(crate) fn first(&mut self, p: &Pattern) -> usize {
-        if p.rides {
-            return self.hung;
+        if p.rides && (p.fabric != Fabric::Mail || self.hung.end != self.end) {
+            return self.hung.start;
         }
         let first = self.end;
         self.end += p.nodes.len();
         if p.hang.is_some() {
-            self.hung = first;
+            self.hung = first..self.end;
         }
         first
     }
@@ -196,6 +198,9 @@ pub(crate) struct Pattern {
     pub(super) hang: Option<Box<Hang>>,
     /// Moves with the nodes of the hanging garment before it.
     pub(super) rides: bool,
+    /// How much farther out his arms were when it was fitted, in radians. It
+    /// was then brought to the rest pose of his body.
+    pub(crate) opened: f32,
 }
 
 fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
@@ -205,6 +210,11 @@ fn read<T: Pod>(file: &mut File, n: usize) -> Result<Vec<T>> {
 }
 
 impl Pattern {
+    /// Whether his arms lie in it.
+    pub(crate) fn sleeved(&self) -> bool {
+        self.sleeves.iter().any(|&share| share != 0)
+    }
+
     /// What it takes to read this garment again by itself.
     pub(crate) fn alone(&self) -> Budget {
         let mut budget = Budget::default();
@@ -256,9 +266,9 @@ impl Pattern {
         );
         let (n, q) = (n as usize, q as usize);
         ensure!(
-            (4..=32768 - budget.nodes).contains(&n)
+            (4..=65536 - budget.nodes).contains(&n)
                 && (1..=49152 - budget.cells).contains(&q)
-                && vertices <= 3_000_000 - budget.vertices,
+                && vertices <= 4_000_000 - budget.vertices,
             "excessive simulation surface"
         );
         if rides {
@@ -267,8 +277,10 @@ impl Pattern {
                 "a second layer needs the garment under it"
             );
         } else {
-            budget.nodes += n;
             budget.cells += q;
+        }
+        if !rides || fabric == Fabric::Mail {
+            budget.nodes += n;
         }
         if hung {
             budget.hung = n;
@@ -339,6 +351,7 @@ impl Pattern {
             hang,
             rides,
             fabric,
+            opened: 0.,
         })
     }
 }

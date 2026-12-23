@@ -5,6 +5,7 @@
 //! when pushed. Gravity acts on the difference between the present and the
 //! fitted posture. The body, the arms and the ground hold the cloth off.
 mod grid;
+mod over;
 #[cfg(test)]
 mod tests;
 
@@ -21,6 +22,7 @@ use crate::people::{
 use asset::Hang;
 use glam::{Vec3, Vec4};
 use grid::Grid;
+use over::Over;
 
 /// Rounds over all threads in one step of the clock.
 const PASSES: usize = 6;
@@ -391,13 +393,17 @@ const PALM: f32 = 0.085;
 const ROOT: f32 = 0.32;
 
 impl Arm {
-    fn new(walk: &Walk, i: usize) -> Self {
+    /// An arm at rest, or one that is `out` radians farther out.
+    fn new(walk: &Walk, i: usize, out: f32) -> Self {
         let h = walk.stature;
         let s = crate::people::stride::side(i);
         let bind = walk.arm_bind(i);
         let fitted = |p: Vec3| bind.rotation.conjugate() * (p - bind.offset);
-        let elbow = fitted(Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h));
-        let wrist = fitted(Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h));
+        let mut elbow = fitted(Vec3::new(0.220 * s, 0.016, 1.111 + 0.674 * h));
+        let mut wrist = fitted(Vec3::new(0.246 * s, -0.041, 0.854 + 0.478 * h));
+        if out != 0. {
+            [elbow, wrist] = [elbow, wrist].map(|p| walk.arm_out(i, out).point(p));
+        }
         Self {
             shoulder: walk.shoulder(i),
             elbow,
@@ -593,6 +599,8 @@ pub(super) struct Hung {
     ground: Option<Ground>,
     /// Some of the cloth is close to the ground.
     low: bool,
+    /// Mail that lies on it.
+    over: Option<Over>,
 }
 
 fn skirt(p: Vec3, walk: &Walk) -> Weights {
@@ -665,7 +673,7 @@ impl Hung {
             plane: field(),
             depth: vec![-FAR; size],
             ticks: 0,
-            arms: [0, 1].map(|i| Arm::new(walk, i)),
+            arms: [0, 1].map(|i| Arm::new(walk, i, 0.)),
             sides: Default::default(),
             trunk: vec![],
             guard: blank(),
@@ -683,15 +691,17 @@ impl Hung {
             spin: vec![1.; size],
             ground: None,
             low: false,
+            over: None,
             grid,
         };
-        cloth.weave(p, hang, walk);
-        cloth.layers(hang);
+        let worn = cloth.weave(p, hang, walk);
+        cloth.layers(hang, walk, p.opened, &worn);
         cloth
     }
 
-    /// Lengths, stiffness and support of the threads.
-    fn weave(&mut self, p: &Pattern, hang: &Hang, walk: &Walk) {
+    /// Lengths, stiffness and support of the threads. Returns the places of
+    /// the nodes when it was fitted.
+    fn weave(&mut self, p: &Pattern, hang: &Hang, walk: &Walk) -> Field {
         let grid = &self.grid;
         for (node, (n, thread)) in p.nodes.iter().zip(&hang.threads).enumerate() {
             let i = grid.slot[node] as usize;
@@ -721,7 +731,9 @@ impl Hung {
                 self.ease[i] = EASE[0] + EASE[1] * n.travel;
             }
         }
-        let point = |i: usize| self.rest.get(i);
+        let worn = self.open(walk, p.opened);
+        let grid = &self.grid;
+        let point = |i: usize| worn.get(i);
         let mut node = 0;
         let mut steps = (0., 0.);
         for &[h, w] in &hang.pieces {
@@ -785,7 +797,7 @@ impl Hung {
         let step = (steps.0 / f32::max(steps.1, 1.)).max(0.004);
         let each = hang.bend / (hang.mass * step.powi(4)) * STEP * STEP;
         self.bend = (each / (PASSES / 2) as f32).min(0.028);
-        let mut field = self.rest.clone();
+        let mut field = worn.clone();
         grid.join(&mut field);
         for &[i, s] in &grid.lanes {
             let (i, s) = (i as usize, s as usize);
@@ -814,7 +826,7 @@ impl Hung {
             for k in 0..h * w {
                 let i = grid.slot[node] as usize;
                 let least = |j: u32, long: f32, way: &Field| {
-                    let own = self.rest.get(j as usize) - self.rest.get(i);
+                    let own = point(j as usize) - point(i);
                     (own.dot(way.get(i)) - BACK * long).min(ONWARD * long)
                 };
                 if k % w + 1 < w {
@@ -830,13 +842,14 @@ impl Hung {
         }
         // The fitted cloth keeps its place, however hollow the skin is there.
         for (node, (n, thread)) in p.nodes.iter().zip(&hang.threads).enumerate() {
-            let q = &hang.places[thread.near as usize];
-            let left = u32::from(n.point.x > 0.);
-            let layer = (thread.sleeve * (1 + left)) as usize;
-            let height = (n.point - q.point).dot(q.normal);
-            let around = self.body.around(thread.near, layer);
-            let room = height - self.body.rise(n.point, thread.near, &around);
             let i = self.grid.slot[node] as usize;
+            let point = worn.get(i);
+            let left = u32::from(point.x > 0.);
+            let layer = (thread.sleeve * (1 + left)) as usize;
+            let [x, y, z, _, a, b, c, _] = self.body.at[thread.near as usize];
+            let height = (point - Vec3::new(x, y, z)).dot(Vec3::new(a, b, c));
+            let around = self.body.around(thread.near, layer);
+            let room = height - self.body.rise(point, thread.near, &around);
             self.clear[i] = n.clearance.min(room.max(0.));
             self.excess[i] = (-room).max(0.);
         }
@@ -850,13 +863,40 @@ impl Hung {
             across.store(&mut self.crease, i);
             self.curl.store(i, curl - n * across);
         }
+        if p.opened == 0. {
+            return worn;
+        }
+        // From here on it turns with the skin out of the rest pose.
+        for &[i, _] in &self.grid.lanes {
+            let i = i as usize;
+            let back = Turns {
+                v: self.turn.load(i),
+                w: Lane::load(&self.turn_w, i),
+            }
+            .undo();
+            let [across, along] = &mut self.grain;
+            for way in [
+                across,
+                along,
+                &mut self.run,
+                &mut self.breadth,
+                &mut self.borne,
+                &mut self.outward,
+                &mut self.curl,
+            ] {
+                way.store(i, back.rotate(way.load(i)));
+            }
+        }
+        worn
     }
 
-    /// Which nodes an arm can meet, and the cuffs.
-    fn layers(&mut self, hang: &Hang) {
+    /// Which nodes an arm can meet, and the cuffs. It is asked as it was
+    /// `worn` when it was fitted, with the arms `out` radians farther out.
+    fn layers(&mut self, hang: &Hang, walk: &Walk, out: f32, worn: &Field) {
         let grid = &self.grid;
-        let rest = |i: u32| self.rest.get(i as usize);
-        let fitted = [0, 1].map(|i| self.arms[i].reach(Rigid::ID, [Rigid::ID; 3]));
+        let rest = |i: u32| worn.get(i as usize);
+        let arms = [0, 1].map(|i| Arm::new(walk, i, out));
+        let fitted = [0, 1].map(|i| arms[i].reach(Rigid::ID, [Rigid::ID; 3]));
         let sleeve = &mut self.sleeve;
         for (node, t) in hang.threads.iter().enumerate() {
             sleeve[grid.slot[node] as usize] = t.sleeve == 1;
@@ -889,7 +929,7 @@ impl Hung {
         for &i in grid.slot.iter().filter(|&&i| sleeve[i as usize]) {
             let p = rest(i);
             let side = usize::from(p.x > 0.);
-            let arm = &self.arms[side];
+            let arm = &arms[side];
             let reach = (p - arm.wrist).dot(arm.axis);
             if reach > -0.06 {
                 self.slide[i as usize] = reach + 0.003;
@@ -921,7 +961,7 @@ impl Hung {
                 if sleeve[first as usize] {
                     let row = first..first + u32::from(w);
                     let side = usize::from(rest(first).x > 0.);
-                    let arm = &self.arms[side];
+                    let arm = &arms[side];
                     let middle = row.map(rest).sum::<Vec3>() / f32::from(w);
                     let past = (middle - arm.elbow).dot(arm.elbow - arm.shoulder) > 0.;
                     let r = &fitted[side][usize::from(past)];
@@ -945,8 +985,34 @@ impl Hung {
         self.cuffs.dedup();
     }
 
+    /// Take the skin and the nodes along while his arms go `out` radians
+    /// farther out than at rest. Returns where the nodes are then.
+    fn open(&mut self, walk: &Walk, out: f32) -> Field {
+        let mut worn = self.rest.clone();
+        self.turn_w.fill(1.);
+        if out != 0. {
+            let bones = walk.opened(out).map(Rigid::dual);
+            for &[i, _] in &self.grid.lanes {
+                let i = i as usize;
+                let (turn, offset) = self.skin.blend(&bones, i);
+                worn.store(i, turn.rotate(self.rest.load(i)) + offset);
+                self.turn.store(i, turn.v);
+                turn.w.store(&mut self.turn_w, i);
+            }
+            self.body.follow(&bones, Vec3::ZERO);
+            self.body.advance(1.);
+        }
+        worn
+    }
+
+    /// Its nodes, and as many again for the mail on it.
     pub fn len(&self) -> usize {
-        self.grid.slot.len()
+        self.grid.slot.len() * if self.over.is_some() { 2 } else { 1 }
+    }
+
+    /// Mail lies on it from now on.
+    pub fn carry(&mut self, mail: &Pattern) {
+        self.over = Some(Over::new(&self.grid, &mail.nodes));
     }
 
     #[cfg(test)]
@@ -1026,6 +1092,9 @@ impl Hung {
         for side in &mut self.sides[1] {
             side.change_basis(basis);
         }
+        if let Some(over) = &mut self.over {
+            over.change_basis(&self.grid, basis.rotation);
+        }
     }
 
     /// Forget what it has touched since it was fitted. Every node looks for
@@ -1101,6 +1170,9 @@ impl Hung {
                         ..air
                     },
                 );
+            }
+            if let Some(over) = &mut self.over {
+                over.start(&self.v);
             }
         } else {
             let rate = 1. / (steps as f32 * dt);
@@ -1240,6 +1312,9 @@ impl Hung {
         self.grid.weld(&mut self.x, &mut self.base);
         self.move_on(t, dt, rate);
         self.facing();
+        if let Some(over) = &mut self.over {
+            over.step(&self.grid, &self.v, &self.normal, dt);
+        }
         self.ticks += 1;
     }
 
@@ -1770,7 +1845,8 @@ impl Hung {
             }
         }
         let root = Points::all(root);
-        let mut out = out.iter_mut();
+        let (out, over) = out.split_at_mut(self.grid.slot.len());
+        let (mut out, mut over) = (out.iter_mut(), over.iter_mut());
         for row in &self.grid.rows {
             for c in (0..row.count as usize).step_by(WIDE) {
                 let i = row.first as usize + c;
@@ -1778,9 +1854,15 @@ impl Hung {
                     v: self.fold.load(i),
                     w: Lane::load(&self.spin, i),
                 };
-                let eight = Correction::eight(self.x.load(i) - root, turn);
-                for v in eight.into_iter().take(row.count as usize - c) {
+                let (x, some) = (self.x.load(i) - root, row.count as usize - c);
+                for v in Correction::eight(x, turn).into_iter().take(some) {
                     *out.next().unwrap() = v;
+                }
+                if let Some(it) = &self.over {
+                    let x = x + it.off(i, self.normal.load(i));
+                    for v in Correction::eight(x, turn).into_iter().take(some) {
+                        *over.next().unwrap() = v;
+                    }
                 }
             }
         }

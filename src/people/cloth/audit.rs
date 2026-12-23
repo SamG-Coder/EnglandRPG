@@ -50,6 +50,7 @@ struct Item {
     vertices: usize,
     triangles: usize,
     fabric: Option<Fabric>,
+    spread: Option<f32>,
     sections: Vec<Section>,
 }
 
@@ -745,6 +746,10 @@ fn cuffs(m: &Mesh, points: &[Vec3], frame: &Frame, stature: f32) -> [f32; 2] {
 
 fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
     let Ok(path) = std::env::var("CLOTH_POSES") else {
+        // He has everything on, so his arms make room for the thickest piece.
+        let own = fit.motion.spread();
+        let wide = fit.items.iter().filter_map(|i| i.spread);
+        fit.motion.make_room(wide.fold(own, f32::max) - own);
         let end = ((fit.motion.end() + 0.6) * 60.) as usize;
         let facing = Quat::from_rotation_z(fit.yaw);
         return Ok((0..end)
@@ -863,7 +868,8 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
     let mut meshes = vec![];
     let mut base = vec![];
     let mut taut = vec![];
-    let mut hung = (0, vec![]);
+    let mut order = Order::default();
+    let mut sleeves = vec![];
     let only = std::env::var("CLOTH_ONLY").unwrap_or_default();
     for item in &fit.items {
         let mut pattern = item
@@ -873,13 +879,13 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
                 Pattern::load(&name, f, item.vertices, &mut budget)
             })
             .transpose()?;
-        let mut start = base.len() as u16;
+        let mut start = base.len();
         if let Some(p) = &mut pattern {
+            start = order.first(p);
             if p.rides {
-                start = hung.0;
-                p.sleeves.clone_from(&hung.1);
+                p.sleeves.clone_from(&sleeves);
             } else if p.hang.is_some() {
-                hung = (start, p.sleeves.clone());
+                sleeves.clone_from(&p.sleeves);
             }
         }
         let wanted = only.is_empty() || only.split(',').any(|s| s == item.slot);
@@ -891,12 +897,12 @@ fn dressed(path: &Path, fit: &Fitting) -> Result<Dressed> {
         if let Some(p) = &pattern {
             sim.add(p, Region::Lower, &mut vec![]);
             taut.extend(threads(p, base.len()));
-            if !p.rides {
+            if start == base.len() {
                 base.extend(p.nodes.iter().map(|n| n.point));
             }
             for (links, _) in mesh.iter_mut().filter_map(|m| m.links.as_mut()) {
                 for a in links {
-                    a.corner = a.corner.map(|k| k + start);
+                    a.corner = a.corner.map(|k| k + start as u16);
                 }
             }
         }

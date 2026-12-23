@@ -145,6 +145,7 @@ impl Tube {
                 bend: 30e-6,
             })),
             rides: false,
+            opened: 0.,
         }
     }
 }
@@ -498,6 +499,103 @@ fn a_sleeve_bends_with_a_broken_arm() {
     assert!(furthest(&moved, &p) < 0.006, "{}", furthest(&moved, &p));
 }
 
+/// Bring what was fitted on open arms to the rest pose of his body.
+fn close(p: &mut Pattern, walk: &Walk, out: f32) {
+    let bones = walk.opened(out).map(Rigid::dual);
+    let back = |p: Vec3, region: Region| {
+        let mut turn = Rigid::ID;
+        for _ in 0..20 {
+            let there = weights(turn.point(p), walk, region, None);
+            turn = there.resolve(&bones).undo();
+        }
+        turn
+    };
+    let hang = p.hang.as_mut().unwrap();
+    for (n, thread) in p.nodes.iter_mut().zip(&mut hang.threads) {
+        let turn = back(thread.place, Region::Body);
+        thread.place = turn.point(thread.place);
+        n.point = turn.point(n.point);
+        n.outward = turn.rotation * n.outward;
+    }
+    for q in &mut hang.places {
+        let region = [Region::Body, Region::Lower][usize::from(q.kind != 0)];
+        let turn = back(q.point, region);
+        q.point = turn.point(q.point);
+        q.normal = turn.rotation * q.normal;
+    }
+    p.opened = out;
+}
+
+fn open_sleeve(arm: Rigid) -> Tube {
+    let tube = sleeve();
+    Tube {
+        centre: arm.point(tube.centre),
+        axis: arm.rotation * tube.axis,
+        ..tube
+    }
+}
+
+#[test]
+fn cloth_fitted_on_open_arms_lies_there_as_it_was_fitted() {
+    let out = 9_f32.to_radians();
+    let walk = crate::people::tests::level(0.);
+    // On the forearm, and round the chest up into the armpits.
+    let chest = Tube {
+        centre: Vec3::new(0., 0., 1.02),
+        radius: 0.17,
+        body: 0.16,
+        height: 0.26,
+        travel: 0.05,
+        kind: 0.,
+        ..skirt()
+    };
+    for tube in [open_sleeve(walk.arm_out(1, out)), chest] {
+        let (fitted, mut p) = (tube.pattern(), tube.pattern());
+        close(&mut p, &walk, out);
+        let moved = (p.nodes.iter().zip(&fitted.nodes)).map(|(a, b)| a.point.distance(b.point));
+        assert!(moved.fold(0., f32::max) > 0.007);
+        let mut sim = Simulation::new(Arc::new(crate::people::tests::level(0.)), Quat::IDENTITY);
+        sim.add(&p, Region::Body, &mut vec![]);
+        for i in 0..120 {
+            let mut frame = standing(i as f32 / 60., Vec3::ZERO);
+            frame.joints = walk.opened(out);
+            let off = furthest(sim.pose(&frame, Sample::default()), &fitted);
+            assert!(off < 0.003, "{off} at {i}");
+        }
+    }
+}
+
+#[test]
+fn a_sleeve_from_open_arms_moves_like_one_of_a_man_fitted_so() {
+    let out = 9_f32.to_radians();
+    let [own, mut wide] = [0.; 2].map(crate::people::tests::level);
+    wide.spread = out;
+    let arm = own.arm_out(1, out);
+    let mut p = open_sleeve(arm).pattern();
+    let mut fitted = Simulation::new(Arc::new(wide), Quat::IDENTITY);
+    fitted.add(&p, Region::Body, &mut vec![]);
+    close(&mut p, &own, out);
+    let mut opened = Simulation::new(Arc::new(own), Quat::IDENTITY);
+    opened.add(&p, Region::Body, &mut vec![]);
+    for i in 0..180 {
+        let t = i as f32 / 60.;
+        let turn =
+            Quat::from_rotation_x(1.1 * (5. * t).sin()) * Quat::from_rotation_y(-0.6 * t.sin());
+        let mut frame = swung(t, turn, 0.);
+        let there = fitted.pose(&frame, Sample::default()).to_vec();
+        for joint in &mut frame.joints[limb(1) + ARM..=limb(1) + HAND] {
+            *joint = joint.then(arm);
+        }
+        let here = opened.pose(&frame, Sample::default());
+        let off = here
+            .iter()
+            .zip(&there)
+            .map(|(a, b)| point(a).distance(point(b)));
+        let off = off.fold(0., f32::max);
+        assert!(off < 0.001, "{off} at {i}");
+    }
+}
+
 #[test]
 fn a_cuff_stops_at_the_wrist() {
     let (wrist, shoulder) = (WRIST, SHOULDER);
@@ -536,6 +634,60 @@ fn a_second_layer_moves_on_the_nodes_of_the_first() {
     let begin = [&first, &second, &first, &second].map(|p| order.first(p));
     assert_eq!(begin, [0, 0, count, count]);
     assert!(matches!(sim.garments[0], Garment::Hung(_)));
+}
+
+#[test]
+fn mail_goes_on_a_little_when_the_coat_stops_and_comes_back() {
+    let mut mail = skirt().pattern();
+    (mail.hang, mail.rides, mail.fabric) = (None, true, Fabric::Mail);
+    // He walks for a second, stops within a quarter and stands.
+    let farthest = |rate: usize| {
+        let (mut sim, coat) = dress(&skirt());
+        let size = sim.len();
+        let mut links = vec![];
+        sim.add(&mail, Region::Lower, &mut links);
+        assert_eq!(sim.len(), 2 * size);
+        let own = coat.attachments[3].corner.map(|k| k + size as u16);
+        assert_eq!(links[3].corner, own);
+        let mut y = 0.;
+        let mut ahead = [0f32; 3];
+        for i in 0..3 * rate {
+            let t = i as f32 / rate as f32;
+            y -= 1.5 * (1. - ((t - 1.) / 0.25).clamp(0., 1.)) / rate as f32;
+            let now = sim.pose(&standing(t, y * Vec3::Y), Sample::default());
+            let (coat, mail) = now.split_at(size);
+            let off = coat.iter().zip(mail).map(|(a, b)| point(b) - point(a));
+            // At a steady walk, while he stops, and when he has stood a while.
+            let part = usize::from(t > 1.) + usize::from(t > 2.5);
+            if t > 0.8 {
+                ahead[part] = off.fold(ahead[part], |most, p| most.max(-p.y));
+            }
+        }
+        ahead
+    };
+    let [steady, stops, rests] = farthest(60);
+    assert!(steady < 0.001 && rests < 0.001, "{steady} {rests}");
+    assert!((0.004..0.012).contains(&stops), "{stops}");
+    for rate in [30, 144] {
+        let other = farthest(rate)[1];
+        assert!(
+            (other / stops - 1.).abs() < 0.2,
+            "{other} at {rate}, {stops} at 60"
+        );
+    }
+}
+
+#[test]
+fn only_mail_directly_over_a_coat_has_places_of_its_own() {
+    let coat = skirt().pattern();
+    let [mut mail, mut strap] = [skirt().pattern(), skirt().pattern()];
+    (mail.hang, mail.rides, mail.fabric) = (None, true, Fabric::Mail);
+    (strap.hang, strap.rides, strap.fabric) = (None, true, Fabric::Leather);
+    let size = coat.nodes.len();
+    let mut order = Order::default();
+    let begin = [&coat, &mail, &strap, &mail, &coat, &strap, &mail].map(|p| order.first(p));
+    let next = 2 * size;
+    assert_eq!(begin, [0, size, 0, 0, next, next, next + size]);
 }
 
 #[test]

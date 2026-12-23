@@ -281,7 +281,7 @@ impl Walk {
         let up = (j[CHEST].rotation * collar).conjugate() * Vec3::Z;
         let plumb = Quat::IDENTITY.slerp(Quat::from_rotation_arc(Vec3::Z, up), 0.9 * lame);
         let back = pitch(back.clamp(-0.55, 0.80));
-        let upper = |aside: f32| plumb * roll(-out - self.spread - 0.53 * aside) * back;
+        let upper = |aside: f32| plumb * roll(-out - self.room() - 0.53 * aside) * back;
         let bend = yaw(-inward) * pitch(-bend.clamp(0.25, 1.95));
         let elbow = |aside: f32| bend * roll(-1.76 * aside);
         // The hand closes with the effort and never lies quite still.

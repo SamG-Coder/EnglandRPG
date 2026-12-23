@@ -109,7 +109,9 @@ pub(super) struct Suit {
     /// The piece that each of his items is, in the order of his manifest.
     /// Clothes are none.
     pub items: Vec<Cover>,
-    /// Those that he has on.
+    /// What he has on, one bit for each of his items.
+    pub dress: u32,
+    /// The pieces among that.
     pub worn: Cover,
 }
 
@@ -123,14 +125,13 @@ impl Suit {
 
     pub fn of(items: &[Value]) -> Self {
         let mut suit = Self::default();
-        for item in items {
+        let mut dress = 0;
+        for (k, item) in items.iter().enumerate() {
             let bit = PIECES.iter().position(|piece| item["slot"] == piece.0);
-            let piece = bit.map_or(0, |i| 1 << i);
-            suit.items.push(piece);
-            if item["worn"] != false {
-                suit.worn |= piece;
-            }
+            suit.items.push(bit.map_or(0, |i| 1 << i));
+            dress |= u32::from(item["worn"] != false) << k;
         }
+        suit.put_on(dress);
         suit
     }
 
@@ -139,8 +140,9 @@ impl Suit {
         self.items.iter().any(|&piece| piece != 0)
     }
 
-    /// Now he wears these, one bit for each of his items.
+    /// He wears these items from now on, one bit for each.
     pub fn put_on(&mut self, dress: u32) {
+        self.dress = dress;
         let on = self.items.iter().enumerate();
         self.worn = on
             .filter(|(i, _)| dress >> i & 1 != 0)

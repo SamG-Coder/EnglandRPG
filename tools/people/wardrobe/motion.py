@@ -10,6 +10,7 @@ so two layers of one hung surface share one simulation and cannot cross.
 import struct
 
 import numpy as np
+from mesh import unit
 from scipy.spatial import cKDTree
 
 from . import cut as pattern
@@ -252,8 +253,18 @@ class Motion:
 
     def place(self, corners, uv):
         """Where a set of attachments lies on the resting grid."""
+        return self._between(self.points, corners, uv)
+
+    def foot(self, maps):
+        """The place on the resting grid that carries each attachment, and the
+        way out of the cloth there."""
+        corners, uv = maps[:, :4], maps[:, 4:]
+        return self.place(corners, uv), unit(self._between(self.outward, corners, uv))
+
+    @staticmethod
+    def _between(field, corners, uv):
         u, v = (uv / 65535.0).T
-        a, b, c, d = self.points[corners].transpose(1, 0, 2)
+        a, b, c, d = field[corners].transpose(1, 0, 2)
         u, v = u[:, None], v[:, None]
         return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
 

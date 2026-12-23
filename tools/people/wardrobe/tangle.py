@@ -4,12 +4,14 @@ No contact can undo a crossing, as deep in the fold of an armpit. The few nodes
 around such a place are smoothed until the cloth lies clear."""
 
 import numpy as np
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 from . import cut as pattern
 
 BLOCK = 120_000  # sides of the mesh that are compared at once
-PATIENCE = 20  # rounds before the cloth is also pressed thin
+PATIENCE = 20  # rounds before stubborn cloth is pressed thin or laid anew
 
 
 def length(v):
@@ -115,6 +117,21 @@ class Tangle:
         for _ in range(times):
             x += (0.5 * share[:, None] * (x[self.around].mean(1) - x)).astype(x.dtype)
             self.weld(x)
+
+    def patch(self, x, share):
+        """Lay the shared part anew, as the smoothest cloth that joins the rest.
+
+        Cloth that turns over along a fold is smooth and still crosses itself,
+        so it does not come free little by little."""
+        place = self.place[: self.count]
+        inside = np.zeros(self.count, bool)
+        inside[place[share > 0]] = True
+        inside, rest = np.flatnonzero(inside), np.flatnonzero(~inside)
+        ends = np.repeat(place, self.around.shape[1]), place[self.around.ravel()]
+        joined = sparse.csr_matrix((np.ones(self.around.size), ends), (self.count, self.count))[inside]
+        own = sparse.diags(np.asarray(joined.sum(1)).ravel()) - joined[:, inside]
+        x[inside] = spsolve(own.tocsc(), joined[:, rest] @ x[rest])
+        return x[place]
 
     def free(self, x, settle=None, rounds=120):
         """Return whether the cloth lies clear of itself.

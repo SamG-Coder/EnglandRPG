@@ -1,5 +1,5 @@
 [
   { "id": "aketon", "name": "Quilted aketon", "sort": "armour", "slot": "aketon", "shown": ["quilted-aketon"], "price": [272, 384], "kilograms": 2.8, "basis": "C, no price found. Eight ells of linen at fourpence, the filling and six days of sewing" },
-  { "id": "mail-shirt", "name": "Mail shirt", "sort": "armour", "slot": "mail", "shown": ["mail-shirt"], "price": [1152, 1280], "kilograms": 10.0, "basis": "E Richardson p. 47, bought by the Tower from 1364 to 1369" },
+  { "id": "mail-shirt", "name": "Mail shirt", "sort": "armour", "slot": "mail", "shown": ["mail-shirt", "mail-strap", "mail-buckle"], "price": [1152, 1280], "kilograms": 10.0, "basis": "E Richardson p. 47, bought by the Tower from 1364 to 1369" },
   { "id": "bascinet", "name": "Bascinet with its mail collar", "sort": "armour", "slot": "helmet", "shown": ["bascinet", "aventail"], "price": [1152, 1440], "kilograms": 3.5, "basis": "E Richardson pp. 73 to 76, bought by the Tower in 1369" }
 ]

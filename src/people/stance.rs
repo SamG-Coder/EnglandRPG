@@ -13,6 +13,10 @@ pub(crate) struct Sole {
 pub(crate) struct Stance {
     pub feet: [Sole; 2],
     pub mass_centre: Vec3,
+    /// The middle of what hangs from his shoulders, and of what sits on his
+    /// head.
+    pub chest: Vec3,
+    pub head: Vec3,
 }
 
 impl Walk {
@@ -62,6 +66,8 @@ impl Walk {
         Stance {
             feet,
             mass_centre: com,
+            chest: at(CHEST, Vec3::Z * (1.17 + 0.79 * h)),
+            head: at(HEAD, Vec3::Z * (1.63 + h)),
         }
     }
 

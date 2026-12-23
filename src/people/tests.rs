@@ -137,6 +137,71 @@ fn dressed_arm_preserves_the_elbow_wrist_and_finger_pivots() {
     }
 }
 
+/// The fitter opens and closes his arms with the same shares and holds the
+/// same table, in tools/people/test_harness.py.
+#[test]
+fn the_fitter_knows_how_much_of_the_skin_moves_with_an_arm() {
+    let walk = level(0.0146);
+    let arm = walk.opened(1.).map(|joint| {
+        let offset = Vec3::X * f32::from(joint != Rigid::ID);
+        Rigid {
+            offset,
+            ..Rigid::ID
+        }
+        .dual()
+    });
+    for (x, y, z, share) in [
+        (0.160, 0.020, 1.300, 0.1530),
+        (0.190, -0.050, 1.200, 0.6037),
+        (-0.165, 0.100, 1.260, 0.1290),
+        (0.210, 0.000, 1.000, 1.),
+        (0.170, 0.000, 1.000, 0.),
+        (-0.190, 0.050, 1.400, 0.6411),
+        (0.100, 0.000, 1.450, 0.),
+        (-0.250, -0.050, 0.750, 1.),
+        (0.183, 0.015, 1.142, 0.6086),
+    ] {
+        let skin = weights(Vec3::new(x, y, z), &walk, Region::Body, None);
+        let moved = skin.resolve(&arm).offset.x;
+        assert!((moved - share).abs() < 2e-4, "{moved} at {x} {y} {z}");
+    }
+}
+
+#[test]
+fn a_thick_coat_holds_his_arms_out_as_if_he_had_been_fitted_in_it() {
+    use skeleton::*;
+    let h = 0.0146;
+    let [mut fitted, mut shirt] = [level(h), level(h)];
+    fitted.spread = 12_f32.to_radians();
+    shirt.spread = 3.15_f32.to_radians();
+    let apart = |fitted: &Walk, shirt: &Walk| {
+        let mut most = 0_f32;
+        for tick in 0..300 {
+            let t = tick as f32 / 60.;
+            for i in 0..2 {
+                let s = stride::side(i);
+                for (joint, place) in [
+                    (ARM, Vec3::new(s * 0.220, 0.016, 1.111 + 0.674 * h)),
+                    (FOREARM, Vec3::new(s * 0.246, -0.041, 0.854 + 0.478 * h)),
+                    (HAND, Vec3::new(s * 0.250, -0.050, 0.780 + 0.478 * h)),
+                ] {
+                    let [a, b] = [fitted, shirt].map(|walk| {
+                        let dressed = walk.arm_bind(i).undo().point(place);
+                        walk.sample(t).joints[limb(i) + joint].point(dressed)
+                    });
+                    most = most.max(a.distance(b));
+                }
+            }
+        }
+        most
+    };
+    assert!(apart(&fitted, &shirt) > 0.02);
+    shirt.make_room(fitted.spread - shirt.spread);
+    assert!(apart(&fitted, &shirt) < 1e-5);
+    shirt.make_room(0.);
+    assert!(apart(&fitted, &shirt) > 0.02);
+}
+
 #[test]
 fn malformed_support_and_impossible_step_rejected() {
     for (key, value) in [

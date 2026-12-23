@@ -313,13 +313,29 @@ impl Walk {
     }
 
     /// Undo the fitter's extra arm abduction in the plane of the palm.
-    /// The 1.8 degree resting pitch is applied after splay in Stance.
     pub(super) fn arm_bind(&self, i: usize) -> Rigid {
+        self.arm_out(i, -self.spread)
+    }
+
+    /// A fitted arm so many radians farther out. The 1.8 degree resting pitch
+    /// is applied after splay in Stance.
+    pub(super) fn arm_out(&self, i: usize, angle: f32) -> Rigid {
         let pitch = Quat::from_rotation_x(1.8_f32.to_radians());
         Rigid::about(
             self.shoulder(i),
-            pitch * Quat::from_rotation_y(side(i) * self.spread) * pitch.conjugate(),
+            pitch * Quat::from_rotation_y(-side(i) * angle) * pitch.conjugate(),
         )
+    }
+
+    /// A fitted man whose arms are so many radians farther out.
+    pub(super) fn opened(&self, angle: f32) -> [Rigid; JOINTS] {
+        let mut j = [Rigid::ID; JOINTS];
+        for i in 0..2 {
+            let arm = self.arm_out(i, angle);
+            j[limb(i) + ARM..=limb(i) + HAND].fill(arm);
+            j[finger(i, 0)..finger(i, 0) + 15].fill(arm);
+        }
+        j
     }
 
     pub(super) fn pose_arm(&self, j: &mut [Rigid; JOINTS], i: usize, arm: Arm) {

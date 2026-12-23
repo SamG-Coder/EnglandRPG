@@ -153,7 +153,7 @@ impl Duel {
         if pass.hurt {
             man.response.hit(hit, &man.anatomy);
             man.response.jolt(hit.velocity, hit.joules);
-            man.support.knock(hit.velocity * make.mass);
+            man.support.knock(hit.velocity * make.mass, man.burden);
         }
         Ok(())
     }

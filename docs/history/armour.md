@@ -21,7 +21,7 @@ What an English man on foot or a mounted archer could wear between Poitiers and 
 - **E** A quilted coat worn under mail, mostly of plain white cloth, some of white fustian. By this time the man-at-arms' coat is more often called a doublet (1 pp. 178–184). London armourers in 1322 may stuff a white aketon with old woven cloth and cotton if it has new cloth inside and out (4).
 - **E** Pictures draw it with close vertical channels, long sleeves and a hem between the thigh and below the knee. Around 1348 it is often the longest layer (7a).
 - **Hold** No English aketon of these years survives. The quilted coats that do survive are the Black Prince's, a display coat, and later ones. We have not read a full publication of any. Thickness and weight come from modern makers and from two medieval amounts of cotton, 2.3 and 3.1 lb, quoted without a page (7b, 7c).
-- **R** Unbleached linen inside and out, stuffed with old linen and cotton, 10 to 14 mm thick between the seams, vertical channels about 30 mm apart, a low collar of 30 mm at the nape and a third of that under the chin, long close sleeves, laced with one cord down the breast. It ends a hand below the mail. About 2.8 kg. He wears it instead of his shirt in the game. That a shirt lay under it is likely, but nobody could see it.
+- **R** Unbleached linen inside and out, stuffed with old linen and cotton, 10 to 14 mm thick between the seams, vertical channels about 30 mm apart, a low collar of 30 mm at the nape and a third of that under the chin, long close sleeves, laced with one cord down the breast. It ends a hand below the mail. About 2.8 kg. In the game he puts it on over his shirt, which no longer shows.
 - **C** Its price. We found none, so the game counts eight ells of linen at fourpence, the filling and six days of sewing: 5s 8d to 8s.
 
 ### Mail shirt
@@ -31,6 +31,7 @@ What an English man on foot or a mounted archer could wear between Poitiers and 
 - **E** The rows run round the body and round the sleeves. Each row leans one way and the next one leans the other way. The neck slit is laced. Old shirts were cut up to mend and widen others, and valets cleaned mail by rolling it in barrels (1 pp. 45–49 and the photographs of 2).
 - **E** Bought by the Tower in 1364 to 1369 for 16s to 46s 8d in iron, most for 24s to 26s 8d. Steel cost 66s 8d and more (1 p. 47).
 - **R** Iron, all riveted, links of 12.4 mm outside in body and sleeves. Every link is modelled and goes through four others. On a stout man there are about 20,800, which are 10.3 kg of iron. Sleeves to just below the elbow, hem at the middle of the thigh, a girdle that takes part of the weight off the shoulders. Dull grey from oil and use, brown where cloth and sweat touch it. The neck is an open slit without the collar that new shirts had, because the aventail lies over it.
+- **C** Some 1,800 more links lie in the folds of the coat, where the shirt hangs clear of it. No real shirt has them. They keep the padding from showing when he lifts an arm or bends, and they do not count in the weight.
 
 ### Bascinet and aventail
 
@@ -45,7 +46,7 @@ What an English man on foot or a mounted archer could wear between Poitiers and 
 ### Gauntlets, plates and the coat over them
 
 - **E** Plate gauntlets cost 2s 3d to 5s 6d a pair, a pair of plates in white or black fustian 26s 8d and in doubled hemp with tinned rivets 13s 4d. Iron plates were riveted inside a coat with coarse hemp behind them (1 pp. 61, 73–76).
-- To be made in the second delivery.
+- Not made yet.
 
 ## Weight and price in the game
 
@@ -85,7 +86,22 @@ What the game makes of it (`src/combat/armour.rs`). A blow has to spend this muc
 
 - **C** Until a blow comes through it only pushes. The quilting is soft at first and takes about 4 J of a cut on the arm. Links spread the push over twice the width. A helmet moves with the head and passes on a tenth of the work. These four are our settings, not measurements.
 - **R** Gaps stay open. What counts is what the edge met on its way in, so a blade that comes in below the sleeve or between helmet and collar cuts as on bare skin.
-- To be made in the second delivery: broken bones under whole mail, burst links, and what the weight costs him in breath and speed.
+- Not made yet: broken bones under whole mail, burst links, and blood on iron.
+
+## What it costs to wear it
+
+| What | Measured | From |
+|---|---|---|
+| Men who sprint in vests of 9 and of 18 kg | 3.6 to 5.6 per cent slower | 11, abstract only |
+| A man of 84 kg who walks in harness and doublet of 39.8 kg | 66 per cent more energy | 12 |
+| Men in harnesses of 30 to 50 kg | 2.1 to 2.3 times the net cost at a walk, 1.9 times at a run | 13 |
+| Animals and men who run with loads | the oxygen grows in proportion to the load | 14 |
+
+What the game makes of it (`src/combat/burden.rs`), for the 12.8 kg on his trunk and arms and the 3.5 kg on his head:
+
+- **R** His run is 5 per cent slower. The same legs have to drive a fifth more weight, so he starts, turns and stops more slowly and stands less firmly on one leg. A blow or a shove moves him less.
+- **R** Every stroke takes a third more of his breath.
+- **C** That the breath in a fight follows the energy measured at a walk, and that he gets it back at rest as fast as without the harness. We found no measurement of men who strike in harness.
 
 ## Sources
 
@@ -99,3 +115,7 @@ What the game makes of it (`src/combat/armour.rs`). A blow has to spend this muc
 8. [Bascinets](https://myarmoury.com/feature_spot_bascinet.html), secondary: linings, and Wallace A69 with a skull of 2.0 kg and an aventail of 1.24 kg.
 9. (a) Bret Devereaux, [Punching through some armor myths](https://acoup.blog/2019/06/21/collections-punching-through-some-armor-myths/), which reports the tests of Alan Williams, *The Knight and the Blast Furnace* (2003). The book itself was not read. (b) [Mail unchained](https://myarmoury.com/feature_mail.html), which reports Horsfall on stabbing. (c) [Bending strength of the human forearm](https://saemobilus.sae.org/papers/bending-strength-human-cadaveric-forearm-due-lateral-loads-99sc24), abstract only.
 10. Metropolitan Museum, [hauberk 54.46.2](https://www.metmuseum.org/art/collection/search/27509), Italian, late fourteenth century.
+11. M. R. Cross, M. E. Brughelli and J. B. Cronin, [Effects of vest loading on sprint kinetics and kinematics](https://ro.ecu.edu.au/ecuworkspost2013/290), *Journal of Strength and Conditioning Research* 28 (2014), 1867–1874. Thirteen men.
+12. D. Jaquet, A. Bonnefoy Mazure, S. Armand, C. Charbonnier, J.-L. Ziltener and B. Kayser, [Range of motion and energy cost of locomotion of the late medieval armoured fighter](https://artanim.ch/pdf/publications/52.pdf), *Historical Methods* 49 (2016), 169–186. One man in a copy of a fifteenth-century harness.
+13. G. N. Askew, F. Formenti and A. E. Minetti, [Limitations imposed by wearing armour on Medieval soldiers' locomotor performance](https://doi.org/10.1098/rspb.2011.0816), *Proceedings of the Royal Society B* 279 (2012), 640–644. Full harness, much of it on the legs, which costs more than weight on the trunk.
+14. C. R. Taylor and others, Energetic cost of generating muscular force during running, *Journal of Experimental Biology* 86 (1980), 9–18.

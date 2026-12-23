@@ -297,6 +297,14 @@ impl Turns {
         p + t * self.w + self.v.cross(t)
     }
 
+    #[inline(always)]
+    pub fn undo(self) -> Self {
+        Self {
+            v: self.v * Lane::all(-1.),
+            w: self.w,
+        }
+    }
+
     /// First `b`, then this.
     #[inline(always)]
     pub fn after(self, b: Self) -> Self {
