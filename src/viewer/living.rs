@@ -549,15 +549,19 @@ impl Living {
 
     /// The day goes on to this hour while nobody looks.
     pub fn go_on_to(&mut self, hour: f64) {
-        let ahead = self.parish.now.next(hour).since(self.parish.now);
-        self.parish.pass(ahead, false);
+        self.pass_unseen(hour, false);
+    }
+
+    fn pass_unseen(&mut self, hour: f64, asleep: bool) {
+        let seconds = self.parish.now.next(hour).since(self.parish.now);
+        self.parish.pass(seconds, asleep);
+        torch::burn_down(&mut self.parish, seconds, &self.kinds);
     }
 
     /// He was struck down. Somebody has carried him home, and he wakes in the
     /// morning.
     pub fn carried_home(&mut self) {
-        let morning = self.parish.now.next(MORNING);
-        self.parish.pass(morning.since(self.parish.now), true);
+        self.pass_unseen(MORNING, true);
         self.parish.man.drawn = false;
         self.passage = None;
     }

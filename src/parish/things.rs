@@ -172,6 +172,11 @@ pub fn one_of(all: &mut Vec<Thing>, at: usize) -> Option<Thing> {
 }
 
 impl Kind {
+    /// A stick that burns at one end, or what is left of it.
+    pub fn is_torch(&self) -> bool {
+        matches!(&*self.id, "torch" | "stump")
+    }
+
     /// Kilograms of this heap. What has been eaten weighs nothing.
     pub fn weight(&self, thing: &Thing) -> f32 {
         let left = if self.meal.is_some() {

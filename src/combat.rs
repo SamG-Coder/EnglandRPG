@@ -421,6 +421,12 @@ impl Moment {
         }
     }
 
+    /// The player's waist has moved by so much, and the sword at his side
+    /// with it.
+    pub(crate) fn bend(&mut self, by: Rigid) {
+        self.swords[0] = by.then(self.swords[0]);
+    }
+
     /// One man's sword hand, and a place beside it as he faces.
     pub(crate) fn beside(&self, man: usize, offset: Vec3) -> [Vec3; 2] {
         let turn = self.frames[man].facing.unwrap_or(Quat::IDENTITY);
