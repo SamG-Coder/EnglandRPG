@@ -18,7 +18,11 @@ layout(std430,set=0,binding=4) readonly buffer Maps { uint texels[]; };
 layout(constant_id=1) const uint omittedWords=0u;
 uint mapWord(uint word) { return texels[word-omittedWords]; }
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
-uint corner(int tri,int k) {return indices[3*tri+k];}
+#include "hair.glsl"
+uint corner(int tri,int k) {
+    if(isThread(tri))return THREAD|(3u*threadPiece(tri)+uint(k));
+    return indices[3*tri+k];
+}
 #include "vertex_pages.glsl"
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.
 // Filter colour in linear space. Preserve alpha and all material data as-is.
@@ -93,6 +97,15 @@ bool covered(int tri,vec3 b) {
     return samplePlane(footprint(uv),0u,false).w>=.43;
 }
 struct Hit { float t; int tri; int objectID; vec3 b; };
+// The other two corners of the face that a ray met. A thread has no corners.
+// It gets all three on a face around the place of the hit.
+void loadFace(Hit h,inout Vertex a,out Vertex b,out Vertex c) {
+    if(isThread(h.tri))loadThread(threadPiece(h.tri),threadSide(h.b),a,b,c);
+    else {
+        b=loadVertex(corner(h.tri,1));
+        c=loadVertex(corner(h.tri,2));
+    }
+}
 // The W channel of a mapped interface normal carries the signed water
 // column in metres, packed by holding_pond.shoal_weight. A legacy zero
 // means open water. The extra range above the lip preserves interpolation.
@@ -160,21 +173,30 @@ bool query(vec3 o,vec3 d,float nearT,float farT,bool shadow,ivec2 skip,out Hit h
 #endif
     rayQueryInitializeEXT(q,world,flags,instanceMask,o,nearT,d,farT);
     while(rayQueryProceedEXT(q)){
-        if(rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
+        // A round thread is a candidate of a kind of its own.
+        if(roundHair!=0u ||
+           rayQueryGetIntersectionTypeEXT(q,false)==gl_RayQueryCandidateIntersectionTriangleEXT){
             int part=hitPart(q,false);
-            int tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),part)+
-                    rayQueryGetIntersectionPrimitiveIndexEXT(q,false);
-            vec3 b=bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
-            if(ivec2(part,tri)!=skip && covered(tri,b))rayQueryConfirmIntersectionEXT(q);
+            int tri=hitFace(
+                triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,false),part),
+                rayQueryGetIntersectionPrimitiveIndexEXT(q,false));
+            bool thread=isThread(tri);
+            vec3 b=thread?vec3(0.):bary(rayQueryGetIntersectionBarycentricsEXT(q,false));
+            if(ivec2(part,tri)!=skip && (thread || covered(tri,b)))rayQueryConfirmIntersectionEXT(q);
         }
     }
     if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
     hit.objectID=hitPart(q,true);
-    hit.tri=triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),hit.objectID)+
-            rayQueryGetIntersectionPrimitiveIndexEXT(q,true);
+    hit.tri=hitFace(
+        triangleBase(rayQueryGetIntersectionInstanceCustomIndexEXT(q,true),hit.objectID),
+        rayQueryGetIntersectionPrimitiveIndexEXT(q,true));
     if(!shadow){
         hit.t=rayQueryGetIntersectionTEXT(q,true);
         hit.b=bary(rayQueryGetIntersectionBarycentricsEXT(q,true));
+        // On a thread the first of the two tells how far along its piece.
+        if(isThread(hit.tri))
+            hit.b=threadPoint(hit.tri,hit.b.y,rayQueryGetIntersectionObjectRayOriginEXT(q,true)+
+                              hit.t*rayQueryGetIntersectionObjectRayDirectionEXT(q,true));
     }
     return true;
 }

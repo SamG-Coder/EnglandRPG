@@ -1,0 +1,30 @@
+#version 460
+// Move the middles of hair with the joints. Its thickness and its colour stay
+// as they are, see hair.glsl.
+layout(local_size_x=128) in;
+#include "joints.glsl"
+struct Middle { float x,y,z; };
+layout(std430,binding=0) readonly buffer Rest { vec4 rest[]; };
+layout(std430,binding=2) readonly buffer Holds { uvec2 holds[]; };
+// The middles of the last frame lie in another run, as in articulate.comp.
+layout(std430,binding=3) writeonly buffer Middles { Middle middles[]; };
+layout(push_constant) uniform Dispatch {
+    layout(offset=0) uint first;
+    layout(offset=12) uint count;
+    layout(offset=20) uint contact;
+} part;
+
+void main(){
+    uint i=gl_GlobalInvocationID.x;
+    if(i>=part.count)return;
+    i+=part.first;
+    vec4 q;
+    vec3 shift;
+    blend(holds[i].x,holds[i].y,q,shift);
+    vec3 p=rotate(q,rest[i].xyz)+shift;
+    // On a seat hair lies down with the flesh it grows on.
+    vec3 n=vec3(0.,0.,1.);
+    uint seat=part.contact>>1u;
+    if(seat!=0u)press(p,n,joints[seat],joints[seat+1u]);
+    middles[i]=Middle(p.x,p.y,p.z);
+}

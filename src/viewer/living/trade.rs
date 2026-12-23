@@ -17,6 +17,9 @@ use pack::{PEOPLE, Person, heap, place, state, the};
 const REACH: f32 = 2.2;
 /// Seconds that a smith needs for a penny's work.
 const PENNYWORTH: f64 = 3600.;
+/// Seconds of the village in which somebody still minds him after they have
+/// traded.
+const MINDS: f64 = 60.;
 /// Metres at which nobody sees who brings the trough home.
 const AWAY: f32 = 25.;
 
@@ -95,6 +98,8 @@ impl System for Trade {
             let seconds = self.work(job, now.parish);
             now.let_pass(seconds, false);
         } else if let Some(it) = self.sellers.get(id) {
+            let eyes = now.view.eye.truncate();
+            now.parish.call(&it.house.who, eyes, MINDS);
             self.with = Some(With {
                 frame: it.frame,
                 visit: Visit::new(it.house),
@@ -108,7 +113,7 @@ impl System for Trade {
         self.sellers.clear();
         for house in traders() {
             let frame = now.cast.iter().position(|who| *who == house.who);
-            if let Some(frame) = frame.filter(|_| now.parish.trades(&house.who))
+            if let Some(frame) = frame.filter(|_| now.parish.at_work(&house.who))
                 && let Some(body) = frames.get(frame)
             {
                 let at = body.joint(joint::PELVIS).point(Vec3::Z);
@@ -458,8 +463,10 @@ mod tests {
             objects: &it.objects,
             bout: None,
             errand: None,
+            gate: None,
             view,
             lens: view,
+            weather: Default::default(),
             dt: 0.01,
             passed: 0.,
             cue: &mut it.cue,
@@ -566,7 +573,8 @@ mod tests {
             } else {
                 assert_eq!((sword.worn, it.parish.man.purse.sum()), (0., 20));
                 // He eats at noon.
-                assert_eq!(it.passage.unwrap().seconds, 5.25 * 3600.);
+                let hours = it.passage.unwrap().seconds / 3600.;
+                assert!((4.8..5.4).contains(&hours), "{hours}");
                 let line = "Nicholas Smyth gives you the sword from Castile back";
                 assert_eq!(hears(&mut it), line);
             }

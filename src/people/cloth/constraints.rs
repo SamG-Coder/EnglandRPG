@@ -18,6 +18,7 @@ impl Weave {
             Fabric::Linen => [0.30, 0.38],
             Fabric::Wool => [0.24, 0.31],
             Fabric::Leather => [0.41, 0.45],
+            Fabric::Mail => [0.41, 0.45],
         };
         let mut threads = Vec::with_capacity(4 * cells.len());
         for cell in cells {

@@ -123,6 +123,34 @@ catches in itself there. After twenty vain rounds the two layers may be
 pressed closer together where they cross, by up to six tenths of their usual
 room. A cote that comes free before that is not touched by it.
 
+### Armour
+
+```powershell
+python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/armed --walk --wear hose boots aketon mail girdle bascinet
+```
+
+`aketon` is the quilted coat and is worn instead of a shirt. `mail` and
+`bascinet` need it below them. The `girdle` then goes round the mail. The arms
+stand off by 12 degrees, which leaves room for padding and mail on both sides
+of the armpit, so nothing else fits this man afterwards without a new fitting.
+[Armour of a paid man](../../docs/history/armour.md) says what each piece
+follows and what is ours.
+
+* `aketon.py` cuts and hangs the coat like a shirt. The hung surface is the
+  middle of the padding. The quilting swells out from it between the seams and
+  lies flat where arm and body press on it.
+* `links.py` makes one link of iron, flattened, with its overlap and rivet.
+  `mail.py` hangs the shirt as heavy limp cloth, puts a link at every place of
+  the pattern and draws the links together until each reaches the four that it
+  goes through. Holes at the armholes get single links. The links ride on the
+  moving coat.
+* `bascinet.py` shapes the skull round the head of the wearer. `aventail.py`
+  hangs the mail collar from its edge link by link, lets it move by itself and
+  leaves out the hair that lies below the iron.
+
+`python -m unittest test_armour` in `tools/people` checks all of this without
+a model.
+
 ### Evidence and interpretation
 
 - The [Luttrell Psalter, Add MS 42130, fol. 74v](https://commons.wikimedia.org/wiki/File%3ATwo_men_threshing_sheaf_-_Luttrell_Psalter_%28c.1325-1335%29%2C_f.74v_-_BL_Add_MS_42130.jpg)

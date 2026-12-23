@@ -3,7 +3,7 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    Act, At, Kind, Kinds, Moment, Parish, Rounds, Sort, Thing,
+    At, Days, Kind, Kinds, Moment, Parish, Rounds, Sort, Thing,
     money::Purse,
     things::{heap, one_of},
 };
@@ -22,10 +22,8 @@ const FRIEND: f32 = 0.875;
 /// done.
 const BROUGHT: f64 = 9.;
 const MENDED: f64 = 17.;
-/// Steps in which the hours of work are counted, and the time that it takes
-/// somebody to come back to it, in seconds.
+/// Steps in which the hours of work are counted, in seconds.
 const STEP: f64 = 300.;
-const WALK: f64 = 800.;
 
 /// What somebody has at home and would part with.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -492,27 +490,18 @@ impl Parish {
         (came, paid)
     }
 
-    /// Whether somebody is awake and at his trade.
-    pub fn trades(&self, who: &str) -> bool {
-        (self.folk.get(who)).is_some_and(|it| it.does == Some(Act::Work))
-    }
-
     /// Seconds until somebody has worked for so many, by daylight and in his
     /// own hours. Nothing if he cannot finish it today.
     pub fn finishes(&self, who: &str, work: f64) -> Option<f64> {
-        static ROUNDS: LazyLock<Rounds> =
-            LazyLock::new(|| Rounds::read().expect("the daily rounds"));
         if self.now.rest_day().is_some() {
             return None;
         }
-        let round = ROUNDS.of_whom(who);
+        let (all, days) = (Rounds::all(), Days::around(self.now));
+        let round = all.number(who);
         let [rise, set] = self.now.daylight();
         let works = |then: Moment| {
-            let at_work = round.is_none_or(|round| {
-                let due = round.due(then);
-                ROUNDS.places[due.place].does == Act::Work && due.since > WALK
-            });
-            at_work && (rise..set).contains(&then.hour())
+            round.is_none_or(|round| all.works(&days, round, then))
+                && (rise..set).contains(&then.hour())
         };
         let (mut gone, mut done) = (0., 0.);
         while done < work {
@@ -758,24 +747,13 @@ mod tests {
     }
 
     #[test]
-    fn he_trades_at_his_place_and_works_in_his_own_hours() {
+    fn he_works_in_his_own_hours() {
         let (mut it, _) = parish(6, 9.);
-        assert!(!it.trades("nicholas"));
-        for (does, trades) in [
-            (Some(Act::Work), true),
-            (Some(Act::Eat), false),
-            (None, false),
-        ] {
-            let place = "smith-stand".into();
-            let at = [4.5, 6.];
-            let man = crate::parish::Person { at, place, does };
-            it.folk.insert("nicholas".into(), man);
-            assert_eq!(it.trades("nicholas"), trades);
-        }
-        // He eats at noon and needs a while to come back.
         let hours = |it: &Parish, work: f64| it.finishes("nicholas", 3600. * work);
-        assert_eq!(hours(&it, 3.), Some(3. * 3600.));
-        assert_eq!(hours(&it, 4.), Some(5.25 * 3600.));
+        assert_eq!(hours(&it, 2.), Some(2. * 3600.));
+        // He eats at noon, for an hour or so.
+        let long = hours(&it, 4.).unwrap() / 3600.;
+        assert!((4.8..5.4).contains(&long), "{long}");
         assert_eq!(hours(&it, 9.), None);
         it.now = it.now.next(20.);
         assert_eq!(hours(&it, 1.), None);

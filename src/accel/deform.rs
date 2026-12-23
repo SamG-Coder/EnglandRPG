@@ -1,6 +1,6 @@
 //! Derive leaf bending planes once at load time, then update only the
 //! vertex positions and normals inside the native GPU vertex buffer.
-use super::{Staging, kernel::Kernel};
+use super::{Staging, Tail, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
@@ -447,10 +447,14 @@ impl History {
         s: &Scene,
         wind: Option<std::ops::Range<u32>>,
         prefix: u32,
+        threads: Option<&Tail>,
     ) -> Result<Option<Self>> {
         let mut span = wind;
+        let end = s.surfaces(threads).len();
         for actor in &s.actors {
+            // Threads keep a history of their own.
             let pieces = actor.pieces.iter().map(|p| &p.range);
+            let pieces = pieces.filter(|r| (r.start as usize) < end);
             for range in pieces.chain(actor.spare.iter().map(|s| &s.vertices)) {
                 if let Some(use_range) = &mut span {
                     use_range.start = use_range.start.min(range.start);
@@ -462,7 +466,7 @@ impl History {
         }
         let Some(ids) = span else { return Ok(None) };
         ensure!(
-            ids.start >= prefix && ids.end as usize <= s.vertices.len(),
+            ids.start >= prefix && ids.end as usize <= end,
             "invalid deformation history range"
         );
         // Both runs start where any card can start a binding.
@@ -595,9 +599,11 @@ impl Deformer {
         s: &Scene,
         vertices: &Buffer,
         stream_prefix: u32,
+        threads: Option<&Tail>,
     ) -> Result<(Option<Self>, Option<History>)> {
         if !s.parts.iter().any(|part| part.kind == Kind::Foliage) {
-            return Ok((None, History::allocate(g, s, None, stream_prefix)?));
+            let history = History::allocate(g, s, None, stream_prefix, threads)?;
+            return Ok((None, history));
         }
         ensure!(
             s.wind.len() == s.vertices.len(),
@@ -625,7 +631,7 @@ impl Deformer {
             stage.upload(&hinges, Usage::empty())?,
         ];
         let end = history.end;
-        let history = History::allocate(g, s, Some(history), stream_prefix)?.unwrap();
+        let history = History::allocate(g, s, Some(history), stream_prefix, threads)?.unwrap();
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
         // Bodies follow in the same two buffers and move at the same time.
         let (live, _) = vertices.run::<Vertex>(0..end - stream_prefix);

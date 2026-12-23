@@ -109,9 +109,7 @@ impl Locomotion {
 
     /// Whose eyes he can look into, if anybody is near.
     pub(crate) fn heed(&mut self, eyes: Option<Vec3>) {
-        if let Some(heed) = &mut self.body.heed {
-            heed.whom = eyes;
-        }
+        self.body.heed.get_or_insert_default().whom = eyes;
     }
 
     /// Discard world-space support on a camera cut. The clock must advance

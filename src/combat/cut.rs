@@ -1,10 +1,12 @@
 //! One blade against one body. The edge does work on every cell of uncut
 //! tissue it enters, so speed, angle and what lies in the way decide how
-//! deep it goes. A slow or flat blade only pushes. Flesh on both sides of
-//! a deep cut holds the blade until it is drawn out.
+//! deep it goes. A slow or flat blade only pushes, and so does one that has
+//! armour before it. Flesh on both sides of a deep cut holds the blade until
+//! it is drawn out.
 use super::{
     Blade,
     anatomy::{Anatomy, BONE, Bounds, CLOTH, CUT, FLESH, MUSCLE, ORGANS, SKIN, VESSELS},
+    armour::{self, Cover},
     response::{HEAD, REGIONS, region},
     sword::Body,
     wound::{Depths, Hit},
@@ -129,6 +131,8 @@ struct Lane {
     /// How deep the edge now lies.
     sunk: f32,
     slit: Slit,
+    /// Armour that it met on its way in and pushes before it.
+    cover: Cover,
 }
 
 /// What one place along the blade has opened in one part of the body.
@@ -152,8 +156,11 @@ struct Bite {
     first: (usize, Vec3, Vec3, Vec3),
     along: f32,
     parts: [Part; REGIONS],
+    /// Work that the wearer feels.
     joules: f32,
     age: f32,
+    /// Armour that has held so far.
+    held: Cover,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -197,6 +204,10 @@ pub(super) struct Contact {
     apart: f32,
     /// The first joint opened and the way in, in its bind space.
     way: (usize, Vec3),
+    /// Joules spent on armour since the blade came, and the pieces that it
+    /// has come through.
+    strain: f32,
+    through: Cover,
 }
 
 impl Default for Contact {
@@ -215,6 +226,8 @@ impl Default for Contact {
             quiet: 0.,
             apart: 1.,
             way: (0, Vec3::ZERO),
+            strain: 0.,
+            through: 0,
         }
     }
 }
@@ -246,6 +259,35 @@ impl Spread {
     }
 }
 
+/// Armour that the blade leans on during one part of a step.
+#[derive(Default)]
+struct Guard {
+    held: Cover,
+    /// The point is driven at it.
+    point: bool,
+    /// The part of the weight whose work goes on into the wearer.
+    felt: f32,
+    /// More weight from the wearer beside the blade.
+    beside: f32,
+}
+
+impl Guard {
+    /// The weight of one place along a blade that does not part what is there.
+    /// `pitch` is the length of the blade that the place stands for.
+    fn add(&mut self, pitch: f32, held: Cover, deep: bool, thrust: bool) -> f32 {
+        if held == 0 {
+            self.felt += pitch;
+            return pitch;
+        }
+        let push = armour::push(held, deep);
+        self.point |= thrust;
+        self.held |= held;
+        self.beside = self.beside.max(armour::DENT * push);
+        self.felt += pitch * push * armour::felt(held, deep);
+        pitch * push
+    }
+}
+
 impl Contact {
     pub fn reset(&mut self) {
         *self = Self::default();
@@ -267,6 +309,7 @@ impl Contact {
         self.leave(anatomy);
         if std::mem::take(&mut self.engaged) {
             self.apart = 0.;
+            (self.strain, self.through) = (0., 0);
         }
         self.apart += h;
     }
@@ -310,6 +353,7 @@ impl Contact {
         let mut blunt = Spread::default();
         let mut outward = Vec3::ZERO;
         let mut stopped = 0;
+        let mut guard = Guard::default();
         for n in near {
             let joint = n.bounds.joint;
             let place = n.from.between(n.to, t);
@@ -361,16 +405,25 @@ impl Contact {
                 } else {
                     self.open || total > BITE
                 };
-                let parts = fresh && swift && (edge > FLAT || thrust > pace);
                 let body_cell = layers & !(CLOTH | CUT) != 0;
-                let mut load = if body_cell { DRAG * pitch } else { 0. };
+                // What it meets on the way in stays before the edge. One that
+                // came by a gap has nothing before it, though the flesh there
+                // lies under armour too.
+                let over = anatomy.cover(cell) & !self.through;
+                if lane.cell == 0 || !body_cell {
+                    lane.cover |= over;
+                }
+                let held = if fresh { lane.cover & over } else { 0 };
+                let solid = body_cell || held != 0;
+                let parts = fresh && held == 0 && swift && (edge > FLAT || thrust > pace);
+                let mut load = if solid { DRAG * pitch } else { 0. };
                 let moving = carry[0].lerp(carry[1], along);
                 if parts {
                     // Only what it opens sideways suffers from a poor angle.
                     let angle = edge.max(FLAT).powi(-4);
                     let opened = pitch * pace * angle + POINT * thrust;
                     load += cost(layers, joint) * opened / total;
-                } else if fresh && body_cell {
+                } else if fresh && solid {
                     // Deep inside there is no surface. The edge then stays
                     // where it is, whichever way it is pushed.
                     if stopped % 8 == 0 {
@@ -378,14 +431,15 @@ impl Contact {
                         outward += place.rotation * out;
                     }
                     stopped += 1;
-                    blunt.add(along, pitch, moving, side);
+                    let weight = guard.add(pitch, held, body_cell, thrust > pace);
+                    blunt.add(along, weight, moving, side);
                 }
                 force.add(along, load, moving, side);
                 let deep = (lane.sunk * 25.).min(1.) * pitch;
                 if body_cell && deep > 0. {
                     hold.add(along, deep, moving, side);
                 }
-                let struck = body_cell && fresh && total > BITE;
+                let struck = solid && fresh && total > BITE;
                 if (parts || struck) && self.bite.is_none() {
                     let q = blade.base
                         + axis * (along * length)
@@ -398,6 +452,7 @@ impl Contact {
                         parts: [Part::default(); REGIONS],
                         joules: 0.,
                         age: 0.,
+                        held: 0,
                     });
                     self.quiet = 0.;
                 }
@@ -481,6 +536,7 @@ impl Contact {
             }
         }
         let outward = outward.normalize_or_zero();
+        let mut leant = 0.;
         if blunt.sum > 0. && outward != Vec3::ZERO {
             let carry = blunt.carry / blunt.sum;
             let side = blunt.side / blunt.sum;
@@ -495,12 +551,13 @@ impl Contact {
                     continue;
                 }
                 let mass = body.effective_mass(arm, outward);
-                let j = (0.5 * PUSH * blunt.sum * h).min(mass * into);
+                let j = (0.5 * PUSH * (blunt.sum + guard.beside) * h).min(mass * into);
                 body.impulse(arm, outward * j);
                 given -= outward * j;
                 centre += q * j;
                 pushed += j;
                 work += j * into - 0.5 * j * j / mass;
+                leant += j * into - 0.5 * j * j / mass;
                 let slide = (body.velocity_at(arm) - carry).reject_from_normalized(outward);
                 if let Some(dir) = slide.try_normalize() {
                     let mass = body.effective_mass(arm, dir);
@@ -564,9 +621,17 @@ impl Contact {
             }
         }
         self.leave(anatomy);
+        if guard.held != 0 {
+            self.strain += leant;
+            if armour::opens(guard.held, self.strain, guard.point) {
+                self.through |= guard.held;
+            }
+            work -= leant * (1. - guard.felt / blunt.sum);
+        }
         if let Some(bite) = &mut self.bite {
             bite.joules += work;
             bite.age += h;
+            bite.held |= guard.held;
         }
         self.quiet = if opened > SETTLED * h {
             0.
@@ -586,6 +651,7 @@ impl Contact {
                 }
                 lane.cell = 0;
                 lane.parting = false;
+                lane.cover = 0;
             }
         }
     }
@@ -647,6 +713,7 @@ impl Contact {
             energy: 0.,
             age: bite.age,
             again: false,
+            held: bite.held,
         };
         let mut hits = vec![];
         for (r, part) in bite.parts.iter().enumerate() {
