@@ -557,8 +557,9 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     let mut it = Stage::whole(&cast, Vec2::new(-10.75, 32.25));
     it.living.go_on_to(14.5);
     it.living.go_on_to(14.);
-    let stone = Vec3::from(it.living.parish.lying[2].at);
-    stands(&mut it, Vec2::new(-10.75, 32.25), stone);
+    let mut lying = it.living.parish.lying.iter();
+    let stone = lying.find(|it| it.thing.kind == "whetstone").unwrap().at;
+    stands(&mut it, Vec2::new(-10.75, 32.25), stone.into());
     costs(&mut it, "nothing has happened", None);
     assert!(it.press(K::KeyX));
     costs(&mut it, "the owner asks", Some("Give it back."));
