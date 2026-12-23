@@ -130,7 +130,7 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Armour | | Aketon, mail shirt and bascinet, then plates and gauntlets |
 | Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
 | People | Two men follow a day by the clock | Rounds for everybody with a body, gates, witnesses |
-| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home |
+| Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | | Constable, grave, hayward, farmer, two men of the lord |
 | Fight, Law, Whole | | Not begun |
 
