@@ -122,6 +122,7 @@ impl Hair {
                 self.rest.address() + size_of::<Vec3>() as u64,
                 self.pieces.address() + u64::from(first) * size_of::<u32>() as u64,
             )),
+            body: false,
             count: part.count / SIDES as u32,
         }
     }

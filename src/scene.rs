@@ -477,17 +477,23 @@ impl Scene {
             scene.site = Some(site);
             crate::load_mark("trees planted");
         }
+        if let Some(rack) = rack {
+            rack.append(&mut scene)?;
+        }
+        shelf.append(&mut scene)?;
+        // The card keeps people in a form of their own, so nothing else may
+        // come after the first of them.
         for (k, outfit) in outfits.into_iter().enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
             outfit.append(&mut scene, manner as u32)?;
             crate::load_mark(format_args!("man {k}"));
         }
-        if let Some(rack) = rack {
-            rack.append(&mut scene)?;
-        }
-        shelf.append(&mut scene)?;
         // Room for opened bodies belongs at the end.
         if armed {
+            ensure!(
+                scene.actors.len() >= FIGHTERS,
+                "combat requires two animated fittings"
+            );
             spare::append(&mut scene);
         }
         crate::load_mark("small things");

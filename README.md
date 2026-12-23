@@ -31,7 +31,7 @@ From the lane above the oven, look across the [eastern bank](docs/engineering/ho
 |:---:|:---:|
 | [![The track above the oven, with grassland and harvested strips across the valley](docs/images/east-bank.webp)](docs/images/east-bank.webp) | [![Rain falling across the open gate and wet cart tracks on West Row](docs/images/west-row-rain.webp)](docs/images/west-row-rain.webp) |
 
-**Phase 2B is in progress.** The village is a playable environment for testing light, materials, sound and movement. [Four working days](docs/story/work.md#the-first-playable-piece) can be played with locally prepared characters. The first scene of [the story](docs/story/README.md) and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
+**Phase 2B is in progress.** The village is a playable environment for testing light, materials, sound and movement. With locally prepared characters, [a village that lives by the clock](#the-living-village) and [four working days](docs/story/work.md#the-first-playable-piece) can be played. The first scene of [the story](docs/story/README.md) and individual production asset approvals are still ahead. The [site guide](docs/engineering/holding/README.md) covers the walkable area and its limits.
 
 ## Build and play
 
@@ -49,6 +49,16 @@ For a **third-person walk**, [fit the resident locally](tools/people/README.md#p
 
 With [Streamline installed](docs/running.md#reflex-and-frame-generation), supported systems start with **Reflex On** and the highest supported **Frame Generation** setting up to **6×**. You can change both in **Esc → Options → Graphics**.
 
+### The living village
+
+An experiment in a mode of its own. Day and night pass, the people of the village go to work, to church and to bed, and everybody knows only what they have seen or been told. The player can
+
+- take off and put on each garment, wear a sword at the side and light a torch at the hearth
+- earn a wage, buy, sell and owe money, eat, drink, sit down and sleep
+- fight, and run into trouble with the owner of a stolen thing, the neighbours and the constable.
+
+It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
+
 ## Lighting studio
 
 [![Two light panels illuminate a glazed jug and a row of roughness samples beside the fireplace](docs/images/lighting-studio.webp)](docs/images/lighting-studio.webp)
@@ -65,6 +75,7 @@ The [lighting tests](docs/engineering/studio.md) compare moving frames with inde
 | Story | [Summary, with the ending](docs/story/README.md) · [Five scenes](docs/story/scenes.md) · [Who lives here](docs/story/residents.md) · [Work, money and swords](docs/story/work.md) |
 | Engine | [Architecture](docs/engineering/engine.md) · [Light transport](docs/engineering/transport.md) · [Motion tests](docs/engineering/motion/README.md) · [Village walks](docs/engineering/holding/walk-review.md) |
 | Landscape and weather | [Chalk grassland](docs/engineering/holding/flora.md) · [Trees and shrubs](docs/engineering/holding/dale.md) · [Rain and shelter](docs/engineering/holding/weather.md) · [Rain and footstep audio](docs/engineering/holding/sound.md) |
+| Living village | [Its systems](docs/production/systems.md) · [More people at once](docs/production/more-people.md) · [Fights](tools/combat/README.md) · [Fitted characters](tools/people/README.md) |
 | Production | [Original brief](docs/brief.md) · [Asset standard](docs/production/assets.md) · [Asset register](assets/registry.json) · [Release checks](tools/assets.py) |
 
 ## License
