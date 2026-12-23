@@ -653,6 +653,7 @@ impl Living {
             now.lens = self.stood.unwrap_or(now.lens);
         }
         self.systems.watching.sits = self.systems.rest.keeps_him();
+        self.systems.fight.kept = self.systems.all().iter().any(|s| s.keeps_him());
         for system in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
@@ -739,7 +740,8 @@ impl Living {
             work.0
         };
         let watch = self.systems.watching.heard(ears);
-        (swish, doom.1.or(work.1).or(watch))
+        let fist = self.systems.fight.heard(ears);
+        (swish, doom.1.or(work.1).or(watch).or(fist))
     }
 
     /// The flames that he hears from here.

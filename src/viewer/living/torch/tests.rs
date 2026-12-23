@@ -96,7 +96,7 @@ impl Alone {
             Some(way) => self.player.go(way, &self.floor, self.view.eye, dt),
             None => {
                 if self.fronts.is_none() {
-                    self.player.relax();
+                    self.player.relax(None);
                 }
                 (self.player.walk(&keys, &self.floor, self.view, dt)).0
             }

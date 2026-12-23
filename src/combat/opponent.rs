@@ -1,6 +1,7 @@
 //! A readable sparring partner. He sees a stroke a moment late, answers with
 //! the same gestures and limits as the player, and keeps out of reach once
 //! he is hurt or has lost his sword. Nothing here awards a hit or a parry.
+mod brawl;
 use super::{Fighter, Stand};
 use crate::{
     footing::{EYE, Footing},
@@ -10,6 +11,9 @@ use crate::{
 use anyhow::{Context, Result};
 use glam::{Vec2, Vec3};
 
+/// How likely he is to read a stroke when he is fresh. A husbandman has a
+/// sword at home, not a master of fence.
+const SKILL: f32 = 0.38;
 /// Seconds before he answers something he has seen.
 const LAG: f32 = 0.20;
 /// Seconds that a drawn arm keeps him behind his guard.
@@ -22,11 +26,12 @@ const WATCH: f32 = 4.;
 const SURE: f32 = 2.5;
 /// He gives up when the player stands before him with a raised sword, not
 /// farther away than so many metres, and he himself has none, or so little
-/// strength left, or has lost so much of his blood. He knows it after so many
-/// seconds. C
+/// strength left, or has lost so much of his blood, or has been wounded so
+/// often. He knows it after so many seconds. C
 const PRESSED: f32 = 2.8;
 const WEAK: f32 = 0.62;
 const PALE: f32 = 0.2;
+const OFTEN: u32 = 4;
 const KNOWS: f32 = 0.45;
 /// Then he steps back until he is so far away.
 const CLEAR: f32 = 2.5;
@@ -60,6 +65,9 @@ pub(super) struct Opponent {
     /// other one's blade sinks before him he waits to see what is meant.
     pub spares: bool,
     pub waits: bool,
+    /// Somebody has called him against the player. Bare hands alone are no
+    /// reason for him to reach for his sword.
+    pub draws: bool,
     /// The player has killed somebody, and he is after him with others.
     pub hunts: bool,
     /// Seconds since he last had a reason to be on guard, and for how long he
@@ -67,6 +75,8 @@ pub(super) struct Opponent {
     quiet: f32,
     despair: f32,
     wounds: u32,
+    /// How many fists had met him when he last looked.
+    met: u32,
     /// Seconds until he may strike, or until he lets a drawn stroke go.
     wait: f32,
     winding: bool,
@@ -103,7 +113,7 @@ impl Opponent {
     pub fn standing(eye: Vec3, look: Vec2) -> Self {
         Self {
             eye,
-            skill: 0.62,
+            skill: SKILL,
             gait: Locomotion::new(eye - Vec3::Z * EYE, look.x.atan2(-look.y)),
             engaged: false,
             ready: true,
@@ -112,10 +122,12 @@ impl Opponent {
             others: vec![],
             spares: false,
             waits: false,
+            draws: false,
             hunts: false,
             quiet: 0.,
             despair: 0.,
             wounds: 0,
+            met: 0,
             wait: 1.65,
             winding: false,
             last: STROKES.len(),
@@ -138,6 +150,14 @@ impl Opponent {
         self.gait.step(rig, feet, 0., ground).frame
     }
 
+    /// He has got up here and is turned that way.
+    pub fn stands_up(&mut self, rig: &Walk, feet: Vec3, yaw: f32, floor: &Footing) {
+        self.eye = feet + Vec3::Z * EYE;
+        self.gait.rises(rig, feet, yaw, |p| floor.ground_height(p));
+        (self.winding, self.seen, self.hold) = (false, 0., 0.);
+        self.wait = self.wait.max(0.8);
+    }
+
     /// The `next` man is in his place and goes on as he stood. The one before
     /// goes on elsewhere from this pose.
     pub fn change(&mut self, stand: Stand, [next, last]: [&Fighter; 2], frame: Frame) -> Stand {
@@ -150,6 +170,7 @@ impl Opponent {
             ready: false,
             hunts: self.hunts,
             wounds: next.response.wounds,
+            met: next.fists.taken,
             parries: next.parries,
             ..Self::standing(stand.eye, stand.side)
         };
@@ -168,7 +189,7 @@ impl Opponent {
 
     /// Have him fight now, or wait until he is challenged.
     pub fn rouse(&mut self, engaged: bool) {
-        self.engaged = engaged;
+        (self.engaged, self.draws) = (engaged, engaged);
         if engaged {
             self.quiet = 0.;
         }
@@ -183,17 +204,17 @@ impl Opponent {
     fn wary(&mut self, [player, rival]: [&Fighter; 2], menace: bool, distance: f32, dt: f32) {
         let wounds = rival.response.wounds;
         let drawn = player.stroke.line().is_some() && distance < 2.6;
-        self.engaged |= drawn || wounds > self.wounds;
+        self.engaged |= drawn || wounds > self.wounds || rival.fists.taken > self.met;
         self.wounds = wounds;
         let over = player.plea.is_some() || rival.plea.is_some();
         self.engaged &= !over;
-        // Nobody goes at him with his bare hands yet. He only comes up to him.
-        let bare = self.hunts && !rival.has_sword();
-        let near = distance < MENACE && !bare;
-        let reason = !player.response.down() && near && (menace || self.engaged);
+        if over {
+            self.met = rival.fists.taken;
+        }
+        let reason = !player.response.down() && distance < MENACE && (menace || self.engaged);
         self.quiet = if reason { 0. } else { self.quiet + dt };
-        if bare || self.quiet > if over { SURE } else { WATCH } {
-            self.engaged = false;
+        if self.quiet > if over { SURE } else { WATCH } {
+            (self.engaged, self.draws) = (false, false);
             self.ready = false;
         } else if reason {
             self.ready = true;
@@ -211,9 +232,11 @@ impl Opponent {
         let near = (eye - self.eye).truncate().length() < PRESSED;
         let pressed = self.ready && menace && near && player.sword.held();
         let his = &rival.response;
-        let beaten = !rival.has_sword() || his.capacity() < WEAK || his.lost > PALE;
+        let hurt = his.capacity() < WEAK || his.lost > PALE || his.wounds >= OFTEN;
+        let beaten = !rival.has_sword() || hurt;
         let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
-        self.despair = if pressed && beaten && able {
+        let sore = self.ready && near && brawl::has_enough(rival);
+        self.despair = if (pressed && beaten || sore) && able {
             self.despair + dt
         } else {
             0.
@@ -246,6 +269,7 @@ impl Opponent {
         let going = self.go(player, rival, eye, floor, dt);
         self.gait.calm(!self.ready && self.side.is_some());
         if guards {
+            self.gait.lead(rival.bare);
             self.gait.face(dir);
         } else if self.ready {
             self.gait.regard(Some(dir));
@@ -263,7 +287,9 @@ impl Opponent {
         player.watch(rival, 0.);
         rival.watch(player, 1. - ((distance - 5.) / 2.).clamp(0., 1.));
         let fighting = self.engaged && !player.response.down() && !rival.response.down();
-        let velocity = if fighting && dt > 0. {
+        let velocity = if fighting && dt > 0. && rival.boxes() && !player.sword.held() {
+            self.brawl(player, rival, distance, dt).rotate(dir)
+        } else if fighting && dt > 0. {
             self.fence(player, rival, distance, dt);
             self.pace(rival, distance, dt).rotate(dir)
         } else {
@@ -280,6 +306,7 @@ impl Opponent {
         let admitted = floor.step(self.eye, (velocity * 0.1).extend(0.));
         let velocity = (admitted - self.eye).truncate() * 10.;
         self.eye = rival.travel(floor, self.eye, velocity, dt);
+        self.gait.lunge(rival.stroke.lunges());
         self.gait
             .step(&rival.walk, self.eye - Vec3::Z * EYE, dt, |p| {
                 floor.ground_height(p)
@@ -336,7 +363,7 @@ impl Opponent {
             self.wait = self.wait.max(0.45);
         }
         // One decision for each stroke he sees coming. Pain dulls it.
-        let coming = player.sword.held() && distance < 1.75 && player.stroke.line().is_some();
+        let coming = player.sword.held() && distance < 1.95 && player.stroke.line().is_some();
         if !coming {
             self.seen = 0.;
         } else {
@@ -381,7 +408,7 @@ impl Opponent {
         }
         rival.stroke.cover(self.hold > 0. && rival.sword.held());
         let free = self.hold <= 0. && !barred && !self.waits;
-        if self.wait <= 0. && free && distance < 1.75 && rival.stroke.begin() {
+        if self.wait <= 0. && free && distance < 1.85 && rival.stroke.begin() {
             let mut choice = (self.chance() * STROKES.len() as f32) as usize;
             if choice == self.last {
                 choice = (choice + 1) % STROKES.len();
@@ -414,18 +441,18 @@ impl Opponent {
         } else if strength < 0.5 {
             (1.95, 0.)
         } else if striking {
-            (1.07, 1.35)
+            (1.22, 1.45)
         } else if self.seen > 0. && self.seen < PATIENCE {
             // A cut finds him where he stands, or half a step further back.
-            (1.27, 0.)
+            (1.45, 0.)
         } else {
-            (1.70, 1.21)
+            (2.05, 1.21)
         };
         if distance > 6. {
             return Vec2::ZERO;
         }
         // The nearer the other man, the quicker he gives ground.
-        let back = if distance < 0.95 { -1.3 } else { -0.95 };
+        let back = if distance < 1.10 { -1.5 } else { -0.95 };
         let gap = distance - apart;
         let along = (gap * if gap < 0. { 4. } else { 2.8 }).clamp(back, forward);
         Vec2::new(along, self.aside) * strength.max(0.35)

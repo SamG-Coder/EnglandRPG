@@ -1066,6 +1066,7 @@ mod tests {
             let posture = Posture {
                 down: 1.,
                 laid,
+                rises: 0.,
                 asleep: 0.,
             };
             walk.rest(&mut frame, bed, posture);

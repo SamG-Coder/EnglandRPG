@@ -138,8 +138,9 @@ fn combat_he_waits_out_of_reach_and_steps_in_to_cut() {
     idle.sort_by(f32::total_cmp);
     let middle = idle[idle.len() / 2];
     println!("waits at {middle:.2} m, strikes from {near:.2} m, struck {struck}");
-    assert!((1.5..1.9).contains(&middle), "waits at {middle:.2} m");
-    assert!(struck && near < 1.25, "came as near as {near:.2} m");
+    // With his step forward the blade reaches as far as 1.6 metres.
+    assert!((1.8..2.2).contains(&middle), "waits at {middle:.2} m");
+    assert!(struck && near < 1.4, "came as near as {near:.2} m");
 }
 
 /// Without a sword he keeps away. He does not trail after the man who has

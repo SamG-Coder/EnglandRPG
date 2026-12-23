@@ -114,6 +114,15 @@ impl Frame {
         }
     }
 
+    /// The fingers of the right hand lie as in that pose.
+    pub(crate) fn close(&mut self, pose: &[Rigid; JOINTS]) {
+        let hand = limb(0) + HAND;
+        let [to, from] = [self.joints[hand], pose[hand].undo()];
+        for i in finger(0, 0)..finger(1, 0) {
+            self.joints[i] = to.then(from.then(pose[i]));
+        }
+    }
+
     /// Approximate ground probes at the left and right ankle. Live frames
     /// include their world placement, as for the rendered body.
     pub(crate) fn foot_centres(&self) -> [Vec3; 2] {

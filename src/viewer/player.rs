@@ -110,15 +110,26 @@ impl Player {
         self.camera.frame_pair(proximity, dt);
     }
 
+    /// Behind his fists his left foot goes first, behind a sword the right one.
+    pub fn lead(&mut self, fists: bool) {
+        self.gait.lead(fists);
+    }
+
     pub fn face(&mut self, forward: Vec3) {
         self.gait.calm(false);
         self.gait.face(forward.truncate());
     }
 
-    /// Go where the keys lead him, without a front to keep.
-    pub fn relax(&mut self) {
+    /// For a stroke he sets his right foot so many metres farther ahead.
+    pub fn lunge(&mut self, far: f32) {
+        self.gait.lunge(far);
+    }
+
+    /// Go where the keys lead him, without a front to keep. While he stands he
+    /// turns to this side, if he is given one.
+    pub fn relax(&mut self, side: Option<Vec3>) {
         self.gait.calm(false);
-        self.gait.regard(None);
+        self.gait.regard(side.map(Vec3::truncate));
     }
 
     /// Go somewhere by himself. Returns where his eyes are then.
@@ -195,6 +206,14 @@ impl Player {
         let f = control.forward;
         self.gait.reset(feet(self.eye), f.x.atan2(-f.y));
         self.camera.cut();
+    }
+
+    /// He has got up here and is turned that way.
+    pub fn stands_up(&mut self, eye: Vec3, yaw: f32, floor: &Footing) {
+        self.stop();
+        self.eye = eye;
+        self.gait
+            .rises(&self.walk, feet(eye), yaw, |p| floor.ground_height(p));
     }
 
     pub fn walk(

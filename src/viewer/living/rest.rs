@@ -12,11 +12,14 @@ mod tests;
 pub(super) const RATE: f32 = 120.;
 /// How near his feet have to be to a seat to think of it, in metres.
 const REACH: f32 = 1.4;
-/// Seconds to sit down, to get up, to lie back, to rise from there, to fall
-/// asleep and to wake.
+/// Seconds to get up from the seat and to sit down, to rise from the bed and
+/// to lie down, to wake and to fall asleep. The way over the bed takes as long
+/// as it does people (docs/engineering/lying-down.md).
 const SITTING: [f32; 2] = [1.9, 2.1];
-const LYING: [f32; 2] = [3.4, 4.0];
+const LYING: [f32; 2] = [3.8, 3.9];
 const SLEEPING: [f32; 2] = [1.2, 1.6];
+/// Seconds until he who turns back goes the other way over the bed.
+const TURNS: f32 = 0.45;
 /// Seconds until a movement is at its speed.
 const EASE: f32 = 0.25;
 /// He lies back once he has got this far on his way to the seat. He gets up
@@ -167,6 +170,7 @@ struct Body {
     down: Course,
     laid: Course,
     asleep: Course,
+    rises: f32,
 }
 
 impl Body {
@@ -174,6 +178,10 @@ impl Body {
         let sleeps = goal == Goal::Sleep && self.laid.at >= 1.;
         self.asleep.step(sleeps, SLEEPING, dt);
         let lies = goal >= Goal::Lie && self.down.at >= SEATED || self.asleep.at > 0.4;
+        // At either end of the way over the bed he takes the right one at once.
+        let free = self.laid.at > 0. && self.laid.at < 1.;
+        let step = if free { dt / TURNS } else { 1. };
+        self.rises = (self.rises + if lies { -step } else { step }).clamp(0., 1.);
         self.laid.step(lies, LYING, dt);
         let sits = goal >= Goal::Sit || self.laid.at > 1. - SEATED;
         self.down.step(sits, SITTING, dt);
@@ -183,6 +191,7 @@ impl Body {
         Posture {
             down: self.down.at,
             laid: self.laid.at,
+            rises: self.rises,
             asleep: self.asleep.at,
         }
     }

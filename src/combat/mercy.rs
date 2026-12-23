@@ -225,7 +225,9 @@ impl Duel {
     /// Whoever has had enough gives up, and whoever has done so goes on with
     /// it.
     pub(super) fn mercy(&mut self, eye: Vec3, dt: f32) {
-        self.rival.spares = self.merciful() && !self.rival.hunts;
+        // Whoever has had a fist in his face spares nobody.
+        let struck = self.fighters[1].fists.taken > 0;
+        self.rival.spares = self.merciful() && !self.rival.hunts && !struck;
         self.rival.waits = self.merciful() && self.held > 0.;
         if !self.merciful() || dt <= 0. {
             return;
@@ -237,8 +239,10 @@ impl Duel {
         let far = eye.distance(self.rival.eye) > LOSE;
         let [player, rival] = &mut self.fighters;
         // Nobody reaches for his sword who may mean the other thing.
-        player.dally(ready && self.held > 0. && self.held < HOLDS);
-        rival.reach(ready);
+        let thinks = ready && self.held > 0. && self.held < HOLDS;
+        player.dally(thinks || player.fists.up() > 0.);
+        rival.dally(rival.fists.up() > 0.);
+        rival.reach(ready && (self.rival.draws || !player.bare || !rival.sheathed()));
         player.plead(rival.sheathed() || far, dt);
         rival.plead(!ready, dt);
     }

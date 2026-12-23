@@ -119,13 +119,15 @@ impl Duel {
         }
     }
 
-    /// One man has struck another one down, or dead.
+    /// One man has struck another one down, or dead. Whoever is dead already
+    /// does not come back from that.
     pub(crate) fn fells(&mut self, man: usize, by: usize, did: Did) {
         let Some(it) = self.man_mut(man) else {
             return;
         };
         it.response.state = match did {
             Did::Killed => State::Catastrophic,
+            _ if it.response.down() => it.response.state,
             _ => State::Fallen,
         };
         self.tell(by, man, did);

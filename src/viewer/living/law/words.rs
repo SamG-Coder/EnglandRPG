@@ -100,6 +100,7 @@ fn name_of(deed: &Deed) -> String {
 pub(super) fn over(deed: &Deed) -> String {
     match deed.what {
         What::Killed | What::Wounded => "It is over. The constable knows of it.",
+        What::Struck if deed.with.is_none() => "It is over. They have let go of each other.",
         _ => "It is over. He has put it away.",
     }
     .into()

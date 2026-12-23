@@ -77,6 +77,13 @@ impl Score {
         }
     }
 
+    /// Everything takes this share of its time.
+    pub fn hurry(&mut self, share: f32) {
+        for key in &mut self.keys {
+            key.time *= share;
+        }
+    }
+
     pub fn end(&self) -> f32 {
         self.keys.last().map_or(0., |k| k.time)
     }

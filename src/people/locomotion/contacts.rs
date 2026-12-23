@@ -118,6 +118,19 @@ fn lane(side: f32, bearing: f32, room: f32) -> f32 {
 }
 
 impl Foot {
+    #[allow(dead_code)] // DEBUG
+    pub(super) fn tells(&self) -> String {
+        let up = self.swing.map_or("ground".into(), |s| {
+            format!("air {:.2} of {:.2}", s.progress, s.beats)
+        });
+        format!(
+            "{} {up} at {:.2} yaw {:.2} age {:.2};",
+            ["right", "left"][self.i],
+            self.pad.centre.truncate(),
+            self.pad.yaw,
+            self.age
+        )
+    }
     pub(super) fn planted(
         i: usize,
         centre: Vec2,
@@ -282,7 +295,8 @@ impl Foot {
         let crossed = local.x * side(i) < -pace.either(0.10, 0.022)
             || local.x.abs() > pace.either(0.34, 0.236);
         let far = pace.either(0.70, 0.472 + 0.032 * pace.run);
-        let behind = local.y > far || local.y < -pace.either(0.46, 0.331);
+        let before = pace.either(0.46, 0.331 + pace.ahead(i));
+        let behind = local.y > far || local.y < -before;
         let pivot = bearing.abs() > pace.either(1.25, 0.78);
         // On guard he moves whichever foot is wrong. Otherwise they take turns,
         // but no leg is longer than it is.
@@ -334,7 +348,9 @@ impl Foot {
         } else if settle {
             // A quiet shift of stance carries little weight. Keep the toe
             // close to the ground when drawing the boot back under the hip.
-            self.lift(travel, pace.rate * 0.20, 0.024, false);
+            let step = pace.guard && local.distance(pace.stance(i).0) > 0.12;
+            let lift = if step { 0.045 } else { 0.024 };
+            self.lift(travel, pace.rate * 0.20, lift, step);
         }
         None
     }
@@ -384,8 +400,10 @@ impl Foot {
             0.087 - 0.006 * pace.amount + 0.012 * run,
         ) + velocity.x.abs().min(1.5) * 0.038
             + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
+        let farther = pace.ahead(self.i);
         let bias = if pace.guard {
-            GUARD * (s * (1. - pace.amount * 0.81))
+            pace.on_guard(self.i).0 * (1. - pace.amount * 0.81)
+                - Vec2::Y * (farther * (1. - pace.amount))
         } else {
             Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
@@ -404,7 +422,7 @@ impl Foot {
         let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
             + ahead * transfer
             + if pace.guard {
-                GUARD_YAW[self.i] * (1. - pace.amount) * transfer
+                pace.on_guard(self.i).1 * (1. - pace.amount) * transfer
             } else {
                 s * pace.splay[self.i] * transfer
             };
@@ -419,8 +437,8 @@ impl Foot {
         let lateral = (s * xy.x).clamp(minimum, 0.25);
         let change = dt * 4.2;
         xy.x = s * lateral.clamp(previous - change, previous + change);
-        xy.y =
-            xy.y.clamp(-pace.either(0.50, 0.36), pace.either(0.80, 0.54));
+        let before = pace.either(0.50, 0.36 + farther);
+        xy.y = xy.y.clamp(-before, pace.either(0.80, 0.54));
         let heading = travel.yaw + bearing;
         // A wall can stop the body in one tick. Limit shoe speed as well.
         let last = self.pad.centre.truncate();
@@ -510,6 +528,8 @@ impl Travel {
 #[derive(Clone, Default)]
 pub(super) struct Pace {
     pub guard: bool,
+    /// His left foot goes first then, and not the one below his sword.
+    pub left: bool,
     /// His boots have to carry him, on guard or not. Then one of them stays
     /// on the ground at anything below a run.
     pub laden: bool,
@@ -519,6 +539,8 @@ pub(super) struct Pace {
     pub splay: [f32; 2],
     /// How far the right foot rests ahead of the middle and the left behind.
     pub stagger: f32,
+    /// How much farther he sets the right foot ahead for a stroke on guard.
+    pub lunge: f32,
     /// Two beats per stride, one per footfall.
     pub phase: f32,
     /// By how much the body is ahead of the feet when a step out of turn has
@@ -578,12 +600,30 @@ impl Pace {
         self.either(0.075 - 0.019 * self.amount, 0.075)
     }
 
+    /// Where a foot is on guard beside its place in a walk, and how far it is
+    /// turned.
+    fn on_guard(&self, i: usize) -> (Vec2, f32) {
+        let s = side(i);
+        if self.left {
+            (GUARD * Vec2::new(s, -s), -GUARD_YAW[1 - i])
+        } else {
+            (GUARD * s, GUARD_YAW[i])
+        }
+    }
+
+    /// How much farther ahead than usual he sets this foot on guard.
+    fn ahead(&self, i: usize) -> f32 {
+        if i == 0 { self.lunge } else { 0. }
+    }
+
     /// Where a foot rests beside the body, and how far it is turned.
     fn stance(&self, i: usize) -> (Vec2, f32) {
         let s = side(i);
         let mut at = Vec2::X * (s * 0.087);
         if self.guard {
-            return (at + GUARD * s, GUARD_YAW[i]);
+            let (beside, bearing) = self.on_guard(i);
+            at.y -= self.ahead(i);
+            return (at + beside, bearing);
         }
         at.y += s * self.stagger;
         // Turn the foot under the ankle, which lies behind the middle.
@@ -754,7 +794,8 @@ impl Pace {
             let way = velocity.normalize_or_zero();
             let left = feet.each_ref().map(|f| {
                 let s = side(f.i);
-                let beside = Vec2::X * (s * 0.087) + GUARD * (s * (1. - self.amount * 0.81));
+                let guard = self.on_guard(f.i).0 * (1. - self.amount * 0.81);
+                let beside = Vec2::X * (s * 0.087) + guard;
                 let beside = if self.guard { beside } else { Vec2::ZERO };
                 let home = centre + Vec2::from_angle(yaw).rotate(beside);
                 way.dot(home - f.pad.centre.truncate())

@@ -78,8 +78,9 @@ impl Duel {
         let man = &self.fighters[1];
         let still = match &man.fall {
             Some(fall) => fall.resting(),
-            None => !self.rival.ready && !man.response.down() && man.sheathed(),
+            None => self.rival.lets_go(&self.fighters[0]) && !man.response.down() && man.sheathed(),
         };
+        let still = still && man.fists.up() <= 0.;
         still && !man.sword.moving() && self.fighters.iter().all(|man| man.plea.is_none())
     }
 

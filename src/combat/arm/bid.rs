@@ -49,14 +49,6 @@ impl Bid {
         self.rate = rate;
     }
 
-    /// How far each joint still has to go, as one figure in radians.
-    pub fn left(&self) -> f32 {
-        self.goal.map_or(0., |goal| {
-            let gap = map(|i| goal[i] - self.angle[i]);
-            dot(gap, gap).sqrt()
-        })
-    }
-
     /// `strength` is what is left at each joint, and `haste` how much of it
     /// he sets off with. Above one he puts his whole body into it.
     pub fn follow(

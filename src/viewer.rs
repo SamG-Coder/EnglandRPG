@@ -1029,9 +1029,16 @@ impl Live {
                     hint = own;
                 }
             }
-            let fallen = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
+            let duel = self.bout.as_ref().map(|bout| &bout.duel);
+            let fallen = duel.is_some_and(|duel| duel.down());
             if let Some(living) = living.filter(|_| fallen) {
-                hint = living.fallen();
+                // Most of the time he gets up by himself.
+                let stays = duel.is_some_and(|duel| duel.helpless());
+                hint = if stays || living.is_dead() {
+                    living.fallen()
+                } else {
+                    ""
+                };
             }
             if let Some(work) = &self.work
                 && !fallen

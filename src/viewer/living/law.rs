@@ -352,7 +352,9 @@ impl Law {
             };
             // Nothing worse can be done to him who is dead.
             if !now.parish.is_dead(&to) && !now.parish.deeds.iter().any(same) {
-                let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
+                // At his side it has done nothing.
+                let man = &now.parish.man;
+                let kind = (man.sword.as_ref().filter(|_| man.drawn)).map(|it| it.kind.clone());
                 let killed = minds::at(now, &to).filter(|_| what == What::Killed);
                 let at = killed.map_or(now.view.eye - EYE * Vec3::Z, |at| {
                     at.extend(now.floor.ground_height(at))
