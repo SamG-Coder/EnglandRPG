@@ -9,21 +9,21 @@
 // done to show it. The eyes open by it in the next pictures, see
 // src/viewer/living/hours/eyes.rs. Read together with src/renderer/meter.rs.
 layout(buffer_reference,std430,buffer_reference_align=16) writeonly buffer Steps {
-    uint amount[192];
+    uint amount[256];
 };
 const uvec2 PLACES=uvec2(64u,36u);
 const uint STEPS=64u;     // of half a stop each, from here on
 const float LEAST=-20.;
-// All places by their brightness, how much of that is firelight, and how red
-// that light is.
-shared uint counted[3u*STEPS];
+// All places by their brightness, how much of that is firelight, how red that
+// light is, and how much of all belongs to the player.
+shared uint counted[4u*STEPS];
 
-// The bodies of people and all that they wear, see Transform::from_part in
-// src/renderer.rs.
-bool ofPeople(uint i) {
+// Whose body or clothes are here: 1 the player, 2 and 5 other people, else 0.
+// See Transform::from_part in src/renderer.rs.
+uint whose(uint i) {
     uint tag=objectNumber(hitInfo[i].z);
     uint group=tag==0u?0u:(objects[tag-1u].flags.w>>11u)&7u;
-    return group==1u || group==2u || group==5u;
+    return group<3u || group==5u?group:0u;
 }
 
 // Nothing else is as red as a fire, whatever it falls on. The stops that its
@@ -37,7 +37,7 @@ vec2 firelight(uint i,vec3 light) {
 
 void main() {
     uint size=gl_WorkGroupSize.x*gl_WorkGroupSize.y;
-    for(uint k=gl_LocalInvocationIndex;k<3u*STEPS;k+=size)counted[k]=0u;
+    for(uint k=gl_LocalInvocationIndex;k<4u*STEPS;k+=size)counted[k]=0u;
     barrier();
     // A man on a page is all that counts then, and not what is behind him.
     vec2 him=uintBitsToFloat(frame.meter.zw);
@@ -48,8 +48,9 @@ void main() {
         vec3 light=max(displayRadiance(i,xy),vec3(0.));
         // Else the middle counts a little more.
         vec2 off=2.*at-1.;
+        uint who=whose(i);
         float weight=him.y<=0.?1.-.3*dot(off,off):
-            ofPeople(i)?step(abs(at.x-him.x),him.y):0.;
+            who!=0u?step(abs(at.x-him.x),him.y):0.;
         float place=clamp(2.*(log2(max(luma(light),1.e-9))-LEAST),0.,float(STEPS)-1.001);
         uint low=uint(place);
         uvec2 share=uvec2(256.*weight*vec2(1.-fract(place),fract(place))+.5);
@@ -59,9 +60,10 @@ void main() {
             atomicAdd(counted[low+k],share[k]);
             atomicAdd(counted[STEPS+low+k],warm);
             atomicAdd(counted[2u*STEPS+low+k],uint(16.*fire.y*float(warm)+.5));
+            if(who==1u)atomicAdd(counted[3u*STEPS+low+k],share[k]);
         }
     }
     barrier();
     Steps steps=Steps(frame.meter.xy);
-    for(uint k=gl_LocalInvocationIndex;k<3u*STEPS;k+=size)steps.amount[k]=counted[k];
+    for(uint k=gl_LocalInvocationIndex;k<4u*STEPS;k+=size)steps.amount[k]=counted[k];
 }

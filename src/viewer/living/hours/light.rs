@@ -197,6 +197,10 @@ pub(super) struct Light {
     /// was brought nearer to them.
     pub open: f32,
     pub lift: f32,
+    /// How bright the land looks to them, against the old day, and how far it
+    /// is dawn or dusk and not day or night.
+    pub seen: f32,
+    pub dusk: f32,
     /// How much of the colours is lost out there, and how far the day is over.
     grey: f32,
     pub dark: f32,
@@ -231,6 +235,7 @@ impl Light {
         let [fair, rain] = [seen(all, from_sun + from_moon), deep].map(|l| -l.log2());
         let less = fair + (rain - fair) * closed(deck);
         let [open, lift] = opened(less);
+        let dark = ((less - 4.) / 8.).clamp(0., 1.);
         let by_sun = day > GONE;
         let (lamp, power) = if by_sun { (sun, 1.) } else { (moon, shine) };
         // A low light reaches a cloud past many others, and it is not quite
@@ -254,8 +259,10 @@ impl Light {
             ],
             open,
             lift,
+            seen: (open + lift - less).exp2(),
+            dusk: ((less - 0.5) / 2.5).clamp(0., 1.) * (1. - dark),
             grey: ((less - 9.) / 8.).clamp(0., 1.),
-            dark: ((less - 4.) / 8.).clamp(0., 1.),
+            dark,
         }
     }
 

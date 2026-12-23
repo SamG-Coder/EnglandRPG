@@ -18,10 +18,10 @@ pub struct Seen {
     /// Only the man on a page has counted.
     pub him: bool,
     /// The share of the picture that is as bright as each step, the part of
-    /// this share that a fire lights, and that part times the stops by which
-    /// its light has more of red than of green. Each step is half a stop
-    /// brighter than the one before.
-    pub steps: [[f32; 3]; STEPS],
+    /// this share that a fire lights, that part times the stops by which its
+    /// light has more of red than of green, and what of the share belongs to
+    /// the player. Each step is half a stop brighter than the one before.
+    pub steps: [[f32; 4]; STEPS],
 }
 
 pub(super) struct Meter {
@@ -32,7 +32,7 @@ pub(super) struct Meter {
 
 impl Meter {
     pub fn new(g: &Rc<Gpu>) -> Result<Self> {
-        let size = (3 * STEPS * size_of::<u32>()) as u64;
+        let size = (4 * STEPS * size_of::<u32>()) as u64;
         Ok(Self {
             amounts: Buffer::new(g, size, Usage::SHADER_DEVICE_ADDRESS, true)?,
             last: None,
@@ -68,11 +68,11 @@ impl Meter {
         let Some((from, him)) = self.last else {
             return Ok(None);
         };
-        let mut amounts = [0_u32; 3 * STEPS];
+        let mut amounts = [0_u32; 4 * STEPS];
         self.amounts.read_into(&mut amounts)?;
         let whole = amounts[..STEPS].iter().sum::<u32>().max(1) as f32;
         let steps = std::array::from_fn(|i| {
-            let part = [1., 1., 1. / 16.];
+            let part = [1., 1., 1. / 16., 1.];
             std::array::from_fn(|k| amounts[k * STEPS + i] as f32 * part[k] / whole)
         });
         Ok(Some(Seen { from, him, steps }))

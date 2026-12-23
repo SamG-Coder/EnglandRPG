@@ -1,19 +1,25 @@
 //! Eyes that get used to what they see. The card says how bright the last
-//! picture was, and in houses they open until it looks as it should. By night
-//! only what a fire lights counts for them, in the open air too. The night
-//! itself keeps the look it has without a fire, and is a little darker to
-//! eyes that live by one.
+//! picture was, and in houses they open until it looks as it should. In the
+//! open they do so for the shade at dawn and dusk, and by night for what a
+//! fire lights. The night itself keeps the look it has without a fire, and is
+//! a little darker to eyes that live by one.
 use super::light::Light;
 use crate::renderer::Seen;
 use glam::{Mat3, Vec3, Vec4};
 
 /// How bright a picture looks on average, as a share of white. C
-const BRIGHT: f32 = 0.29;
+const BRIGHT: f32 = 0.28;
 /// The eyes open by no more stops than this, and shortly before it they begin
 /// to leave the picture darker. So a dark place looks darker than a light one,
 /// and a room stays as it is while he walks about in it. C
-const WIDEST: f32 = 10.7;
-const STEEP: i32 = 24;
+const WIDEST: f32 = 11.2;
+const STEEP: i32 = 30;
+/// In a house they also go by the man himself, who often stands between them
+/// and the light. He looks so bright, unless they would have to open or close
+/// by more stops than this for him. A small share of the picture is enough. C
+const HIMSELF: f32 = 0.25;
+const FOR_HIM: f32 = 0.8;
+const SMALL: f32 = 0.01;
 /// No place counts for more than this, or flames and the sky in a door would
 /// leave the room around them dark.
 const MOST: f32 = 0.5;
@@ -29,10 +35,15 @@ const FAINT: f32 = 0.1;
 const NEARLY: [f32; 2] = [0.4, 0.8];
 /// The night is darker by so many stops to eyes that live by a fire. C
 const DIM: f32 = 2.5;
+/// At dawn and dusk they open by up to so many stops further under a roof, or
+/// when he looks to the ground, until it is as bright as the land usually is
+/// at that hour: so much of white in the light of the old day. C
+const SHADE: f32 = 1.8;
+const LAND: f32 = 0.15;
 /// Whoever is on a page looks at least so bright. They open further for him
 /// than for the place around him, though by no more stops than this. C
 const CLEAR: f32 = 0.27;
-const FURTHER: f32 = 6.;
+const FURTHER: f32 = 12.;
 /// Seconds in which most of a change is over, when they close and when they
 /// open. The last bit goes slower still, so that they do not follow every
 /// flicker.
@@ -87,7 +98,9 @@ pub(super) struct Eyes {
     /// light has more of red than of green.
     pub fire: f32,
     red: f32,
-    /// Stops by which the light of the night is held back.
+    /// Stops by which they open further in the open air for the shade, and
+    /// by which the light of the night is held back.
+    shade: f32,
     pub held: f32,
     fresh: f32,
 }
@@ -139,7 +152,7 @@ impl Eyes {
     /// back so much of the night. What no fire lights counts for a part only.
     fn looks(&self, seen: &Seen, open: f32, held: f32, part: f32) -> f32 {
         let (mut all, mut area) = (0., BLACK * (1. - part));
-        for (i, [share, fire, _]) in seen.steps.iter().enumerate() {
+        for (i, [share, fire, ..]) in seen.steps.iter().enumerate() {
             if *share > 0. {
                 let at = seen.from + 0.5 * i as f32 + open;
                 let look = |stops: f32| shown(stops.exp2()).min(MOST);
@@ -152,29 +165,47 @@ impl Eyes {
         if area > 0. { all / area } else { 1. }
     }
 
-    /// A real night has far less light than a picture can show beside a fire,
-    /// so it was brought nearer for eyes in the open air. To eyes that open
-    /// further than that it does not get any brighter.
-    fn holds(&self, open: f32, light: &Light) -> f32 {
-        (open - light.open + DIM * self.fire * light.dark).clamp(0., light.lift)
+    /// By how many stops they open or close for the man himself where they
+    /// would be so far open without him.
+    fn for_him(&self, seen: &Seen, open: f32) -> f32 {
+        let his: f32 = seen.steps.iter().map(|step| step[3]).sum();
+        let looks = |open: f32| -> f32 {
+            let at = |i: usize| shown((seen.from + 0.5 * i as f32 + open).exp2()).min(MOST);
+            let steps = seen.steps.iter().enumerate();
+            steps.map(|(i, step)| step[3] * at(i)).sum()
+        };
+        let too_dark = |more| looks(open + more) < HIMSELF * his;
+        enough(-FOR_HIM, FOR_HIM, too_dark) * (his / SMALL).min(1.)
     }
 
-    /// What they would become here in time: how far open, how far used to a
-    /// fire, and how red that is.
-    fn goal(&self, seen: &Seen, at: &Place) -> [f32; 3] {
+    /// A real night has far less light than a picture can show beside a fire,
+    /// so it was brought nearer for eyes in the open air. To eyes that open
+    /// further than those it does not get any brighter.
+    fn holds(&self, open: f32, shade: f32, light: &Light) -> f32 {
+        let further = open - light.open - shade;
+        (further + DIM * self.fire * light.dark).clamp(0., light.lift)
+    }
+
+    /// What they would become here in time: how far open, by how much of that
+    /// for the shade, how far used to a fire, and how red that is.
+    fn goal(&self, seen: &Seen, at: &Place) -> [f32; 4] {
         let light = &at.light;
+        let shade = enough(0., SHADE * light.dusk, |more| {
+            self.looks(seen, light.open + more, 0., 1.) < shown(LAND * light.seen)
+        });
         let low = enough(light.open.min(0.), WIDEST, |open| {
             let wanted = BRIGHT * (1. - (open.max(0.) / WIDEST).powi(STEEP));
-            self.looks(seen, open, self.holds(open, light), 1. - light.dark) < wanted
+            self.looks(seen, open, self.holds(open, shade, light), 1. - light.dark) < wanted
         });
         // By day they know the light of the open air, wherever he looks, and
         // the red of a low sun is not a fire.
         let inside = (2. * at.inside).min(1.);
-        let more = low - light.open;
+        let more = low - light.open - shade;
         let outside = (light.dark * more).clamp(0., light.lift);
-        let open = light.open + outside + inside * (more - outside);
+        let here = more + self.for_him(seen, low);
+        let open = light.open + shade + outside + inside * (here - outside);
         let [mut lit, mut all, mut bright, mut red] = [0.; 4];
-        for (i, [share, fire, more]) in seen.steps.iter().enumerate() {
+        for (i, [share, fire, more, _]) in seen.steps.iter().enumerate() {
             let look = shown((seen.from + 0.5 * i as f32 + open).exp2()).min(MOST);
             lit += fire * (look / FAINT).min(1.);
             all += share * look;
@@ -189,7 +220,7 @@ impl Eyes {
         } else {
             self.red
         };
-        [open, fire, red]
+        [open, shade, fire, red]
     }
 
     pub fn go(&mut self, look: &Look, at: &Place) {
@@ -211,11 +242,13 @@ impl Eyes {
             }
             // The last picture shows another place.
             Some(seen) if !at.new => {
-                let [open, fire, red] = self.goal(seen, at);
+                let [open, shade, fire, red] = self.goal(seen, at);
                 if look.black || self.fresh > 0. {
-                    (self.open, self.fire, self.red) = (Some(open), fire, red);
+                    self.open = Some(open);
+                    (self.shade, self.fire, self.red) = (shade, fire, red);
                 } else {
                     self.open = Some(follow(before, open, look.seconds));
+                    self.shade = follow(self.shade, shade, look.seconds);
                     let part = 1. - (-look.seconds / WHITE).exp();
                     self.fire += (fire - self.fire) * part;
                     self.red += (red - self.red) * part;
@@ -224,7 +257,7 @@ impl Eyes {
             _ => {}
         }
         self.page = None;
-        self.held = self.holds(self.open.unwrap_or(first), &at.light);
+        self.held = self.holds(self.open.unwrap_or(first), self.shade, &at.light);
     }
 
     /// What the cones make of the light, and how far they are used to a fire.
@@ -259,13 +292,13 @@ pub(super) mod tests {
         let mut seen = Seen {
             from: -20.,
             him: false,
-            steps: [[0.; 3]; 64],
+            steps: [[0.; 4]; 64],
         };
         for &(share, stops, fire) in places {
             let at = 2. * (stops + 20.);
             let i = at as usize;
             for (i, part) in [(i, 1. - at.fract()), (i + 1, at.fract())] {
-                let [all, warm, red] = &mut seen.steps[i];
+                let [all, warm, red, _] = &mut seen.steps[i];
                 *all += share * part;
                 *warm += if fire { share * part } else { 0. };
                 *red = 3. * *warm;
@@ -391,8 +424,12 @@ pub(super) mod tests {
                 for stops in [-13., -7., -2., 1.] {
                     let sees = [(0.6, stops, false), (0.4, stops - 3., false)];
                     let eyes = used(&sees, &outside(light));
-                    let night = eyes.open.unwrap() - eyes.held;
+                    let night = eyes.open.unwrap() - eyes.shade - eyes.held;
                     assert!((night - light.open).abs() < 1e-3, "{day} {hour} {eyes:?}");
+                    assert!(
+                        eyes.shade <= SHADE * light.dusk + 1e-3,
+                        "{day} {hour} {eyes:?}"
+                    );
                 }
             }
         }
@@ -400,11 +437,51 @@ pub(super) mod tests {
         for hour in [8., 12., 17.6] {
             let light = on(5, hour);
             let now = used(&[(0.7, -3., true), (0.3, -1., false)], &outside(light));
+            let more = now.open.unwrap() - now.shade - light.open;
+            assert!(more.abs() < 0.3 && now.fire < 0.1, "{hour} {now:?}");
+        }
+    }
+
+    #[test]
+    fn in_a_house_they_go_by_the_man_himself_a_little() {
+        // By how much it matters that he is the one who is so bright.
+        let for_him = |his: f32, at: &Place| {
+            let mut seen = picture(&[(0.9, -6., false), (0.1, his, false)]);
+            let eyes = Eyes::default();
+            let [without, ..] = eyes.goal(&seen, at);
+            seen.steps[(2. * (his + 20.)) as usize][3] = 0.1;
+            let [with, ..] = eyes.goal(&seen, at);
+            with - without
+        };
+        // In the shade of the room and in the light of the door.
+        for (his, by) in [(-10., FOR_HIM), (-3., -FOR_HIM)] {
+            let more = for_him(his, &inside(on(5, 12.)));
+            assert!((more - by).abs() < 1e-3, "{his} {more}");
+            assert_eq!(for_him(his, &outside(on(5, 12.))), 0.);
+        }
+        let more = for_him(-6.5, &inside(on(5, 12.)));
+        assert!((0. ..0.4).contains(&more), "{more}");
+    }
+
+    #[test]
+    fn at_dawn_and_dusk_they_open_for_the_shade_and_not_for_the_open_land() {
+        for (hour, most) in [(6.2, 1.5), (17.6, 1.5), (12., 0.), (0., 0.)] {
+            let light = on(14, hour);
             assert!(
-                (now.open.unwrap() - light.open).abs() < 0.3,
-                "{hour} {now:?}"
+                (most..=SHADE).contains(&(SHADE * light.dusk)),
+                "{hour} {light:?}"
             );
-            assert!(now.fire < 0.1, "{hour} {now:?}");
+            let usual = (LAND * light.seen).log2() - light.open;
+            let shade = |less: f32| used(&[(1., usual - less, false)], &outside(light)).shade;
+            assert_eq!(shade(-0.1), 0.);
+            if most > 0. {
+                assert!((shade(1.) - 1.).abs() < 0.05, "{hour} {}", shade(1.));
+            }
+            assert!(
+                (shade(4.) - SHADE * light.dusk).abs() < 0.05,
+                "{hour} {}",
+                shade(4.)
+            );
         }
     }
 
@@ -522,7 +599,8 @@ pub(super) mod tests {
             // The village keeps its light for when the page is closed again.
             assert_eq!(before, Eyes { page: None, ..eyes });
             eyes.go(&look(&[(1., dark, false)], 60.), &place);
-            assert!(eyes.page.is_none() && eyes.open == before.open);
+            let changed = eyes.open.unwrap() - before.open.unwrap();
+            assert!(eyes.page.is_none() && changed.abs() < 1e-3, "{changed}");
             // Nobody is there, or a torch lights him well enough.
             for him in [vec![], vec![(1., -1., true)]] {
                 eyes.go(&page(&him), &place);
