@@ -9,7 +9,7 @@ use crate::{
     motion::Pose,
     parish::{self, Kinds, Parish},
     people::Frame,
-    sound::{Blow, Swish},
+    sound::{Strike, Swish},
 };
 use glam::Vec2;
 use objects::Objects;
@@ -24,12 +24,14 @@ mod folk;
 mod hands;
 mod home;
 mod hours;
+mod labour;
 mod law;
 mod lying;
 mod objects;
 mod pack;
 mod rest;
 pub(super) mod review;
+mod service;
 mod torch;
 mod trade;
 
@@ -167,15 +169,16 @@ impl Now<'_> {
         dark || at.distance(self.view.eye) > AWAY
     }
 
-    /// He has no sword in his hand, no trough and nobody against him.
+    /// He has no sword in his hand, no load and nobody against him.
     fn at_peace(&self) -> bool {
         let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
         bare && !self.loaded() && !self.fights()
     }
 
-    /// Both his hands are at the trough.
+    /// Both his hands are full, with the trough or with something else.
     fn loaded(&self) -> bool {
-        self.errand.as_ref().is_some_and(|job| job.busy())
+        let trough = self.errand.as_ref().is_some_and(|job| job.busy());
+        trough || self.parish.laden.is_some()
     }
 }
 
@@ -243,12 +246,14 @@ struct Systems {
     home: home::Home,
     lying: lying::Things,
     trade: trade::Trade,
+    service: service::Service,
     law: law::Law,
+    labour: labour::Labour,
     doom: doom::Doom,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 14] {
+    fn all(&self) -> [&dyn System; 16] {
         [
             &self.folk,
             &self.fight,
@@ -262,12 +267,14 @@ impl Systems {
             &self.home,
             &self.lying,
             &self.trade,
+            &self.service,
             &self.law,
+            &self.labour,
             &self.doom,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 14] {
+    fn all_mut(&mut self) -> [&mut dyn System; 16] {
         [
             &mut self.folk,
             &mut self.fight,
@@ -281,7 +288,9 @@ impl Systems {
             &mut self.home,
             &mut self.lying,
             &mut self.trade,
+            &mut self.service,
             &mut self.law,
+            &mut self.labour,
             &mut self.doom,
         ]
     }
@@ -434,6 +443,7 @@ impl Living {
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         self.systems.doom.settle(walks.clone(), floor);
+        self.systems.labour.settle(walks.clone(), floor);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
@@ -462,7 +472,7 @@ impl Living {
     /// The clock goes on by one picture. Returns how much of it the scene
     /// goes on by.
     pub fn pass(&mut self, dt: f32) -> f32 {
-        let pace = self.systems.hours.pace(&self.parish);
+        let pace = self.systems.hours.pace(&self.parish) * self.systems.labour.haste();
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
         self.passed = pace * f64::from(dt);
@@ -563,6 +573,10 @@ impl Living {
         if now.parish.is_held() {
             return Ok(Self::takes(k));
         }
+        if now.parish.laden.is_some() && matches!(k, K::KeyL | K::KeyT) {
+            now.say(pack::FULL);
+            return Ok(true);
+        }
         for system in self.systems.all_mut() {
             if system.press(k, &mut now)? {
                 return Ok(true);
@@ -592,9 +606,16 @@ impl Living {
         for (who, place) in self.systems.doom.brings() {
             self.systems.folk.bring(&who, place);
         }
-        // Whoever is held has only that left to him.
-        let (all, held) = (self.systems.all(), now.parish.is_held());
-        let first = if held { all.len() - 1 } else { 0 };
+        // Whoever is held has only that left to him, and whoever has his arms
+        // full only what he can do with it.
+        let all = self.systems.all();
+        let first = if now.parish.is_held() {
+            all.len() - 1
+        } else if now.parish.laden.is_some() {
+            all.len() - 2
+        } else {
+            0
+        };
         let offers = (all.into_iter().enumerate().skip(first))
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
@@ -609,10 +630,14 @@ impl Living {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)
         });
-        // Whatever X does on a seat, he can get up.
+        // Whatever X does on a seat, he can get up, and at his work he can let
+        // go of it.
         let sits = self.systems.rest.keeps_him();
+        let works = self.systems.labour.keeps_him();
         self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
-            let up = if sits && !line.ends_with("Get up") {
+            let up = if works {
+                labour::OFF
+            } else if sits && !line.ends_with("Get up") {
                 rest::UP
             } else {
                 ""
@@ -653,27 +678,44 @@ impl Living {
     }
 
     /// What goes through the air here, and what has just come down.
-    pub fn strikes(&mut self, ears: scene::Camera) -> (Swish, Option<Blow>) {
-        self.systems.doom.heard(ears)
+    pub fn strikes(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
+        let (doom, work) = (
+            self.systems.doom.heard(ears),
+            self.systems.labour.heard(ears),
+        );
+        // One of them is louder.
+        let loud = |it: &Swish| it.near * it.speed.powi(3);
+        let swish = if loud(&doom.0) > loud(&work.0) {
+            doom.0
+        } else {
+            work.0
+        };
+        (swish, doom.1.or(work.1))
     }
 
     /// The flames that he hears from here.
     pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
-        self.systems.torch.heard(ears)
+        self.systems.torch.heard(ears, self.systems.labour.burns())
     }
 
     pub fn keeps_him(&self) -> bool {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
 
+    /// He has something in both arms, and walks slowly.
+    pub fn is_laden(&self) -> bool {
+        self.parish.laden.is_some()
+    }
+
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
-        self.systems.torch.way().or(self.systems.rest.way())
+        let it = &self.systems;
+        it.torch.way().or(it.rest.way()).or(it.labour.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
     pub fn aside(&self) -> Vec3 {
-        self.systems.rest.aside() + self.systems.doom.aside()
+        self.systems.rest.aside() + self.systems.labour.aside() + self.systems.doom.aside()
     }
 
     /// What X does now, for the foot of the picture.

@@ -693,13 +693,20 @@ impl Village {
                 .filter(|_| !matches!(does, Some(Act::Sleep | Act::Pray)))
                 .map(head);
             let mut side = man.side;
-            if let Some(from) = man.called.or(man.errand.map(|it| it.to.into())) {
-                side = (from - at).normalize_or(side);
+            let post = man.errand.filter(|_| !walks).and_then(|it| it.post);
+            let works = post.is_some_and(|it| it.busy);
+            let goal = man.errand.filter(|it| it.post.is_none());
+            if let Some(from) = man.called.or(goal.map(|it| it.to.into())) {
+                if !works {
+                    side = (from - at).normalize_or(side);
+                }
                 let near = |k: &usize| heads[*k].distance(from) < 1.;
                 let whom = (0..heads.len()).filter(|k| *k != i + 1).find(near);
                 eyes = whom
                     .map(head)
                     .or(Some(from.extend(floor.ground_height(from) + 1.5)));
+            } else if let Some(post) = post {
+                eyes = Some(post.looks.into());
             }
             match (&self.all[i].feet, &mut now.bout) {
                 (Feet::Second, Some(bout)) => {
@@ -872,8 +879,9 @@ impl Village {
                 continue;
             };
             let place = &self.rounds.places[man.place];
-            let does =
-                (matches!(man.goes, Goes::Nowhere) && man.errand.is_none()).then_some(place.does);
+            // At a post he does what he came for.
+            let day = man.errand.is_none_or(|it| it.post.is_some());
+            let does = (matches!(man.goes, Goes::Nowhere) && day).then_some(place.does);
             let (at, faces) = (at.to_array(), front.to_array());
             if let Some(it) = now.parish.folk.get_mut(&man.who) {
                 (it.at, it.faces, it.does) = (at, faces, does);

@@ -9,6 +9,8 @@ pub(super) const ERRAND: usize = usize::MAX;
 /// sets out again when that one is so much farther off than he wants him.
 const MOVED: f32 = 0.6;
 const LEAVES: f32 = 0.8;
+/// Whoever works somewhere goes back to that point from so far.
+const POST: f32 = 0.12;
 /// Steps in which he finds the point where he stops, in metres.
 const STEP: f32 = 0.1;
 
@@ -49,13 +51,33 @@ impl Village {
             let errand = now.parish.errands.get(&man.who).copied();
             if errand.is_some() != man.errand.is_some() {
                 (man.way, man.asked, man.wait) = (None, None, 0.);
-                if !matches!(man.goes, Goes::Through(_)) {
+                // Whoever works where he stands anyway only turns to it.
+                let post = errand.or(man.errand).is_some_and(|it| it.post.is_some());
+                let goal = match (errand, man.round) {
+                    (Some(it), _) => Some(it.to.into()),
+                    (None, Some(round)) => Some(self.rounds.spot(round, man.place)[0]),
+                    _ => None,
+                };
+                let stays = at
+                    .zip(goal)
+                    .is_some_and(|(at, goal)| at.distance(goal) < POST);
+                let stands = matches!(man.goes, Goes::Nowhere);
+                if !(post && stays && stands || matches!(man.goes, Goes::Through(_))) {
                     man.goes = Goes::Soon;
                 }
             }
+            if man.errand.is_some_and(|it| it.post.is_some())
+                && errand.is_none()
+                && let Some(round) = man.round
+            {
+                man.side = self.rounds.spot(round, man.place)[1];
+            }
             man.errand = errand;
             if let Some((it, at)) = errand.zip(at) {
-                man.side = (Vec2::from(it.to) - at).normalize_or(man.side);
+                man.side = match it.post {
+                    Some(post) => Vec2::from(post.faces).normalize_or(man.side),
+                    None => (Vec2::from(it.to) - at).normalize_or(man.side),
+                };
             }
         }
     }
@@ -66,7 +88,10 @@ impl Village {
         match (man.errand, man.round) {
             (Some(errand), _) => {
                 let to = Vec2::from(errand.to);
-                at.distance(to) < errand.near + LEAVES && sees(now.floor, at, to)
+                match errand.post {
+                    Some(_) => at.distance(to) < POST,
+                    None => at.distance(to) < errand.near + LEAVES && sees(now.floor, at, to),
+                }
             }
             (None, Some(round)) => at.distance(self.rounds.spot(round, man.place)[0]) <= THERE,
             _ => true,

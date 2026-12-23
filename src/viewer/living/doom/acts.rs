@@ -2,8 +2,9 @@
 //! stoops, and where the thing in them is. All of it is as he sees it himself,
 //! who looks towards -Y and has his left at +X. The feet stay where they are.
 use crate::people::{
-    Frame, Rigid, Walk,
-    work::{Grip, Hand, Trunk, facing, part},
+    Frame, Walk,
+    stroke::{Held, Key, hold, placed},
+    work::part,
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -27,23 +28,6 @@ const BUTT: f32 = 0.075;
 /// How far each hand is turned round the haft, in radians. With nothing the
 /// edge is in line with its knuckles.
 const ROUND: [f32; 2] = [0.233, -0.270];
-
-/// One moment of a movement: the middle of the right hand, the way from there
-/// along the thing and the one out of the palm, where the elbow wants to be,
-/// how far he turns to his left and how far he stoops, and how far along the
-/// haft the right hand is.
-#[derive(Clone, Copy, Debug)]
-struct Key {
-    at: f32,
-    hand: [f32; 3],
-    along: [f32; 3],
-    palm: [f32; 3],
-    elbow: [f32; 3],
-    trunk: [f32; 2],
-    grip: f32,
-}
-
-const NUMBERS: usize = 15;
 
 /// From his right shoulder down to his left hip, and back. The last moment is
 /// the first one again.
@@ -208,109 +192,6 @@ const AXE: [Key; 9] = [
     },
 ];
 
-impl Key {
-    fn all(&self) -> [f32; NUMBERS] {
-        let mut all = [0.; NUMBERS];
-        let ways = [self.hand, self.along, self.palm, self.elbow];
-        all[..12].copy_from_slice(ways.as_flattened());
-        all[12..14].copy_from_slice(&self.trunk);
-        all[14] = self.grip;
-        all
-    }
-}
-
-/// The movement at this moment, without a jerk from one key to the next. It
-/// comes to rest where two neighbours are alike, and at both ends.
-fn moment(keys: &[Key], at: f32) -> [f32; NUMBERS] {
-    let at = at.clamp(keys[0].at, keys[keys.len() - 1].at);
-    let k = (keys.partition_point(|key| key.at <= at)).clamp(1, keys.len() - 1);
-    let rate = |k: usize| -> [f32; NUMBERS] {
-        if k == 0 || k + 1 == keys.len() {
-            return [0.; NUMBERS];
-        }
-        let [a, b, c] = [&keys[k - 1], &keys[k], &keys[k + 1]];
-        let ([p, q, r], [s, t]) = ([a, b, c].map(Key::all), [b.at - a.at, c.at - b.at]);
-        std::array::from_fn(|i| {
-            let (before, after) = ((q[i] - p[i]) / s, (r[i] - q[i]) / t);
-            if before * after <= 0. {
-                0.
-            } else {
-                // It never goes past a key.
-                let mean = (before * t + after * s) / (s + t);
-                let most = 3. * before.abs().min(after.abs());
-                mean.clamp(-most, most)
-            }
-        })
-    };
-    let (a, b) = (&keys[k - 1], &keys[k]);
-    let (from, to, out, into) = (a.all(), b.all(), rate(k - 1), rate(k));
-    let long = b.at - a.at;
-    let t = (at - a.at) / long;
-    let (t2, t3) = (t * t, t * t * t);
-    std::array::from_fn(|i| {
-        from[i] * (2. * t3 - 3. * t2 + 1.)
-            + long * out[i] * (t3 - 2. * t2 + t)
-            + to[i] * (3. * t2 - 2. * t3)
-            + long * into[i] * (t3 - t2)
-    })
-}
-
-/// One moment of it: the thing as he sees it, where on it his hands are, and
-/// how far they are turned round it.
-struct Act {
-    thing: Rigid,
-    hands: [Option<f32>; 2],
-    round: [f32; 2],
-    elbow: Vec3,
-    trunk: Trunk,
-}
-
-impl Act {
-    fn of(it: [f32; NUMBERS], most: f32) -> Self {
-        let [a, b, c, d, e, f, g, h, i, j, k, l, turn, deep, grip] = it;
-        let along = Vec3::new(d, e, f).normalize();
-        Self {
-            thing: Rigid {
-                rotation: facing(along, Vec3::new(g, h, i)),
-                offset: Vec3::new(a, b, c) - along * grip,
-            },
-            hands: [Some(grip), None],
-            round: [0.; 2],
-            elbow: Vec3::new(j, k, l),
-            trunk: Trunk {
-                deep: deep.max(0.),
-                most,
-                turn,
-                shift: Vec2::ZERO,
-            },
-        }
-    }
-
-    /// His hands go to where the thing is. Returns its place in the world, and
-    /// how far they miss it.
-    fn pose(&self, walk: &Walk, frame: &mut Frame) -> (Mat4, [f32; 2]) {
-        let world = Rigid {
-            rotation: frame.facing.unwrap_or(Quat::IDENTITY),
-            offset: frame.root,
-        };
-        let thing = world.then(self.thing);
-        let [along, palm] = [Vec3::Z, Vec3::Y].map(|v| thing.rotation * v);
-        let hand = |i: usize, at: f32| Hand {
-            at: thing.point(Vec3::Z * at),
-            along,
-            // The left one holds it from the other side.
-            palm: Quat::from_axis_angle(along, self.round[i]) * if i == 1 { -palm } else { palm },
-            elbow: self.elbow,
-            grip: Grip::Shaft,
-            share: 1.,
-        };
-        let [right, left] = self.hands;
-        let hands = [right.map(|at| hand(0, at)), left.map(|at| hand(1, at))];
-        let missed = walk.work(frame, self.trunk, hands);
-        (thing.matrix(), missed)
-    }
-}
-
 /// So long after a stroke began. `aside` moves the place that he hits, to his
 /// left and up, in metres.
 pub(super) fn whips(walk: &Walk, frame: &mut Frame, at: f32, aside: Vec2) -> (Mat4, [f32; 2]) {
@@ -324,10 +205,11 @@ fn whips_by(
     at: f32,
     aside: Vec2,
 ) -> (Mat4, [f32; 2]) {
-    let mut it = moment(keys, at);
     let share = part(0.6, LANDS - 0.04, at) * (1. - part(1.3, 1.9, at));
-    (it[0], it[2]) = (it[0] + share * aside.x, it[2] + share * aside.y);
-    Act::of(it, 0.4).pose(walk, frame)
+    let key = Key::between(keys, at).moved(share * Vec3::new(aside.x, 0., aside.y));
+    let whip = key.held();
+    let missed = hold(walk, frame, key.trunk(0.4), [Some(whip), None]);
+    (placed(frame, whip.thing), missed)
 }
 
 /// So long after he has begun with the axe. The edge comes down on `neck`,
@@ -343,52 +225,28 @@ fn cuts_by(
     at: f32,
     neck: Vec3,
 ) -> (Mat4, [f32; 2]) {
-    let mut it = moment(keys, at);
     // Where the edge would come down by itself, and where it has to.
-    let end = Act::of(moment(keys, FALLS), 0.).thing.point(EDGE);
+    let end = Key::between(keys, FALLS).held().thing.point(EDGE);
     let home = frame.facing.unwrap_or(Quat::IDENTITY).conjugate();
     let off = home * (neck - frame.root) - end;
-    let share = part(0., 0.8, at);
-    for (sum, more) in it.iter_mut().zip((share * off).to_array()) {
-        *sum += more;
-    }
-    let mut act = Act::of(it, 1.35);
-    act.hands[1] = Some(BUTT);
-    act.round = round;
-    act.pose(walk, frame)
+    let key = Key::between(keys, at).moved(part(0., 0.8, at) * off);
+    let axe = key.held();
+    let hands = [(axe.at, round[0]), (BUTT, round[1])];
+    let hands = hands.map(|(at, round)| Some(Held { at, round, ..axe }));
+    let missed = hold(walk, frame, key.trunk(1.35), hands);
+    (placed(frame, axe.thing), missed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::people::{joint, tests::level};
+    use crate::people::{
+        stroke::search::{TALL, bends},
+        tests::level,
+    };
 
-    const TALL: [f32; 3] = [-0.0654, -0.0114, 0.0146];
     /// The bottom of the hollow in the block above the ground.
     const LOW: f32 = super::super::HOLLOW;
-
-    /// How far a wrist is bent, how far the arm is rolled with it, and how far
-    /// the elbow is bent, in degrees.
-    fn bends(walk: &Walk, frame: &Frame, i: usize) -> [f32; 3] {
-        let j = &frame.joints[joint::limb(i)..];
-        let [shoulder, elbow, wrist] = walk.right_arm();
-        let s = Vec3::new(if i == 1 { -1. } else { 1. }, 1., 1.);
-        let bone = ((wrist - elbow) * s).normalize();
-        let rest = j[joint::FOREARM].rotation.conjugate() * j[joint::HAND].rotation;
-        let roll = 2. * rest.xyz().dot(bone).atan2(rest.w);
-        let bend = rest * Quat::from_axis_angle(bone, -roll);
-        let hold = |n: usize, a: Vec3, b: Vec3| j[n].rotation * ((b - a) * s).normalize();
-        let along = [
-            hold(joint::ARM, shoulder, elbow),
-            hold(joint::FOREARM, elbow, wrist),
-        ];
-        let half = |angle: f32| (angle + 540.).rem_euclid(360.) - 180.;
-        [
-            2. * bend.w.abs().min(1.).acos().to_degrees(),
-            half(roll.to_degrees()) / 0.28,
-            along[0].angle_between(along[1]).to_degrees(),
-        ]
-    }
 
     #[test]
     fn he_can_do_it_with_arms_like_his() {
