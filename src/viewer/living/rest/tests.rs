@@ -1,5 +1,9 @@
 use super::*;
-use crate::{parish::Thing, people::tests::level, viewer::player::Player};
+use crate::{
+    parish::Thing,
+    people::{Locomotion, joint, tests::level},
+    viewer::player::Player,
+};
 
 /// The house without its walls, a man in it and nobody else.
 struct Stage {
@@ -266,8 +270,64 @@ fn every_movement_is_the_same_at_any_rate() {
     for hz in [60, 144] {
         for (a, b) in along(hz).iter().zip(&slow) {
             let off = |x: f32, y: f32| (x - y).abs();
-            let off = off(a.down, b.down).max(off(a.laid, b.laid));
+            let off = off(a.down, b.down)
+                .max(off(a.laid, b.laid))
+                .max(off(a.rises, b.rises));
             assert!(off < 2e-3, "{hz}: {a:?} {b:?}");
         }
+    }
+}
+
+/// Sensors on the breastbones of 20 people took 3.14 seconds from sitting to
+/// lying and 3.44 back, with a spread of 0.42. docs/engineering/lying-down.md
+/// has more about them.
+#[test]
+fn he_takes_as_long_as_people_do() {
+    let walk = level(0.);
+    let seat = seats().iter().find(|s| bed(s)).unwrap();
+    let front = Vec2::from(seat.front);
+    let feet = Vec2::from(seat.feet).extend(seat.at[2] - 0.36);
+    let mut gait = Locomotion::new(feet, front.x.atan2(-front.y));
+    let stood = gait.step(&walk, feet, 1. / 60., |_| feet.z).frame;
+    let mut body = Body::default();
+    let sits = |body: &mut Body, goal: Goal| {
+        for _ in 0..1200 {
+            body.step(goal, 1. / 120.);
+        }
+    };
+    for (first, then, long, turns) in [
+        (Goal::Sit, Goal::Lie, 3.14, [60.4, 35.8]),
+        (Goal::Lie, Goal::Sit, 3.44, [60.7, 20.2]),
+    ] {
+        sits(&mut body, first);
+        let trunk = (0..720).map(|_| {
+            body.step(then, 1. / 120.);
+            let mut frame = stood.clone();
+            walk.rest(&mut frame, seat, body.posture());
+            [joint::PELVIS, joint::CHEST, joint::HEAD].map(|part| frame.joint(part).rotation)
+        });
+        let trunk: Vec<_> = trunk.collect();
+        let mut ends = [f32::MAX, 0f32];
+        for part in 0..3 {
+            let speed = trunk.windows(2).map(|two| {
+                let turn = two[0][part].conjugate() * two[1][part];
+                2. * turn.xyz().length() * 120.
+            });
+            let speed: Vec<_> = speed.map(f32::to_degrees).collect();
+            let most = speed.iter().fold(0f32, |a, &b| a.max(b));
+            let on = |v: &f32| *v > 0.05 * most;
+            let [from, to] = [speed.iter().position(on), speed.iter().rposition(on)];
+            let [from, to] = [from, to].map(Option::unwrap);
+            ends = [ends[0].min(from as f32), ends[1].max(to as f32)];
+            if part == 1 {
+                let all: f32 = speed[from..to].iter().map(|v| v * v).sum();
+                let mean = (all / (to - from) as f32).sqrt();
+                println!("{then:?}: his chest turns at {mean:.0} degrees a second");
+                assert!((mean - turns[0]).abs() < turns[1], "{then:?}: {mean}");
+            }
+        }
+        let took = (ends[1] - ends[0]) / 120.;
+        println!("{then:?}: {took:.2} seconds");
+        assert!((took - long).abs() < 0.42, "{then:?}: {took}");
     }
 }
