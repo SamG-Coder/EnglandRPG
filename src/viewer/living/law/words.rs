@@ -1,31 +1,21 @@
-//! What people say about what he has done, all in one place: short lines, one
-//! after the other, in the words of neighbours.
+//! What people say about what he has done: short lines, one after the other, in
+//! the words of neighbours. What those on watch say stands in
+//! `assets/life/words.json`.
 use super::*;
-use crate::parish::How;
+use crate::parish::{How, LORD};
 
-/// What the others call somebody, at the beginning of a line.
-pub(super) fn name(id: &str) -> String {
-    let called = neighbour(id).map_or("somebody", |it| it.called.as_str());
-    let mut letters = called.chars();
-    let first = letters.next().map(|c| c.to_uppercase().to_string());
-    format!("{}{}", first.unwrap_or_default(), letters.as_str())
-}
-
-fn called(id: &str) -> &'static str {
-    neighbour(id).map_or("somebody", |it| it.called.as_str())
+/// How the others speak of somebody.
+pub(super) fn name(id: &str) -> &'static str {
+    PEOPLE.get(id).map_or("Somebody", |it| it.known())
 }
 
 /// Him, by what the others call him.
 fn will() -> &'static str {
-    called(HIM)
+    PEOPLE.get(HIM).map_or("you", |it| it.called.as_str())
 }
 
 fn him(id: &str) -> &'static str {
-    if neighbour(id).is_none_or(|it| it.is_man()) {
-        "him"
-    } else {
-        "her"
-    }
+    PEOPLE.get(id).map_or("him", |it| it.him())
 }
 
 /// Who speaks. Whoever comes in the constable's place says so.
@@ -33,18 +23,31 @@ pub(super) fn speaker(id: &str, serves: bool) -> String {
     if serves && id != constable() {
         format!("{}, for the constable", name(id))
     } else {
-        name(id)
+        name(id).into()
     }
 }
 
 /// The thing that he took, such as "whetstone".
-fn thing(deed: &Deed, kinds: &Kinds) -> String {
+pub(super) fn thing(deed: &Deed, kinds: &Kinds) -> String {
     let kind = deed.with.as_ref().and_then(|id| kinds.get(id));
     kind.map_or("thing".into(), |kind| pack::low(&kind.name))
 }
 
+/// To whom it was done, within a line.
 fn owner(deed: &Deed) -> &'static str {
-    deed.to.as_deref().map_or("somebody", called)
+    match deed.to.as_deref() {
+        Some(LORD) => "the lord",
+        to => to.map_or("somebody", name),
+    }
+}
+
+/// "my", or whose it is if somebody else speaks of it.
+fn whose(deed: &Deed, speaker: &str) -> String {
+    if deed.to.as_deref() == Some(speaker) {
+        "my".into()
+    } else {
+        format!("{}'s", owner(deed))
+    }
 }
 
 /// Somebody has seen him take what is not his.
@@ -53,20 +56,23 @@ pub(super) fn not_yours(deed: &Deed, kinds: &Kinds) -> String {
     format!("That is {owner}'s {thing}, {}. Put it back.", will())
 }
 
-/// The owner looks for it.
-pub(super) fn gone(deed: &Deed, kinds: &Kinds) -> String {
-    format!("My {} is gone. Who has taken it?", thing(deed, kinds))
+/// Whoever looks after it finds that it is gone.
+pub(super) fn gone(deed: &Deed, who: &str, kinds: &Kinds) -> String {
+    let (whose, thing) = (whose(deed, who), thing(deed, kinds));
+    begins(&format!("{whose} {thing} is gone. Who has taken it?"))
 }
 
-/// Somebody tells the owner.
-pub(super) fn tells(deed: &Deed, kinds: &Kinds) -> String {
-    format!("{} has taken your {}.", will(), thing(deed, kinds))
+/// Somebody tells him.
+pub(super) fn tells(deed: &Deed, to: &str, kinds: &Kinds) -> String {
+    let own = deed.to.as_deref() == Some(to);
+    let whose = if own { "your".into() } else { whose(deed, to) };
+    format!("{} has taken {whose} {}.", will(), thing(deed, kinds))
 }
 
-/// The owner goes to the constable with it.
-pub(super) fn complains(deed: &Deed, kinds: &Kinds) -> String {
-    let thing = thing(deed, kinds);
-    format!("{} has my {thing} and does not give it back.", will())
+/// He goes to the constable with it.
+pub(super) fn complains(deed: &Deed, who: &str, kinds: &Kinds) -> String {
+    let (whose, thing) = (whose(deed, who), thing(deed, kinds));
+    format!("{} has {whose} {thing} and does not give it back.", will())
 }
 
 /// Whoever sees a blade cries out, and those who hear it have to come.
@@ -77,12 +83,18 @@ pub(super) fn cries(deed: &Deed, who: &str) -> String {
         What::Struck => format!("Out, out. He has struck {}.", owner(deed)),
         What::Wounded => format!("Out, out. {} is bleeding.", name_of(deed)),
         What::Killed => format!("Out, out. He has killed {}.", owner(deed)),
-        What::Took | What::Drew => format!("Out, out. {} has drawn his sword.", will()),
+        _ => format!("Out, out. {} has drawn his sword.", will()),
     }
 }
 
+fn begins(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().map(|c| c.to_uppercase().to_string());
+    format!("{}{}", first.unwrap_or_default(), letters.as_str())
+}
+
 fn name_of(deed: &Deed) -> String {
-    deed.to.as_deref().map_or("Somebody".into(), name)
+    begins(owner(deed))
 }
 
 /// Somebody comes running to a cry, and it is over.
@@ -115,17 +127,14 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, kinds: &Kinds) -> String {
         _ => None,
     };
     match asked.wants {
+        Wants::Word => "Who goes there?".into(),
         Wants::Back if own => match told {
             Some(by) => format!("{by} says that you have my {thing}. Give it back."),
             None => format!("That is my {thing}, {}. Give it back.", will()),
         },
         Wants::Back => format!("{} wants the {thing} back. Give it to me.", name_of(deed)),
         Wants::Pay(_) => {
-            let whose = if own {
-                "my".into()
-            } else {
-                format!("{}'s", owner(deed))
-            };
+            let whose = whose(deed, &asked.who);
             format!("You no longer have {whose} {thing}. Then pay for it.")
         }
         Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
@@ -135,15 +144,20 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, kinds: &Kinds) -> String {
 }
 
 /// What X and the other key do then.
-pub(super) fn answers(wants: Wants, asks: &str) -> String {
-    let [yes, no] = match wants {
+pub(super) fn answers(asked: &Asked, deed: &Deed) -> String {
+    let who = asked.who.as_str();
+    let [yes, no] = match asked.wants {
+        Wants::Word if deed.knows(who).is_none() => {
+            ["Say who you are", "Say nothing"].map(Into::into)
+        }
+        Wants::Word => ["Say what you are doing", "Say nothing"].map(Into::into),
         Wants::Back => ["Give it back", "Keep it"].map(String::from),
         Wants::Pay(sum) => [
-            format!("Pay {} {}", him(asks), written(sum)),
+            format!("Pay {} {}", him(who), written(sum)),
             "Refuse".into(),
         ],
         Wants::Sword => ["Give up the sword", "Keep it"].map(String::from),
-        Wants::Come => [format!("Go with {}", him(asks)), "Refuse".into()],
+        Wants::Come => [format!("Go with {}", him(who)), "Refuse".into()],
     };
     format!("{yes}       N   {no}")
 }
@@ -165,7 +179,7 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
         }
         (Wants::Come, true) => "This way.".into(),
         (Wants::Come, false) => "Hold him.".into(),
-        (_, false) => return None,
+        (Wants::Word, _) | (_, false) => return None,
     };
     Some(line)
 }
@@ -176,7 +190,7 @@ pub(super) fn keeps(by: Option<&str>) -> String {
     match by {
         Some(by) => format!(
             "{} answers for you. Take it, and leave it at your side.",
-            name(by)
+            name(by),
         ),
         None => "Somebody you have worked for has to answer for you first.".into(),
     }

@@ -54,7 +54,7 @@ fn they_sleep_at_home_by_night_eat_at_noon_and_pray_on_sunday() {
             share(on(day, 12.4), Act::Eat)
         );
         // Only those who have watched all night are still in bed.
-        assert!(share(on(day, 10.5), Act::Sleep) <= 5);
+        assert!(share(on(day, 10.5), Act::Sleep) <= 6);
     }
     // Sunday, and Our Lady's birthday. One man stays at the barn.
     for day in [8, 10] {
@@ -150,7 +150,9 @@ fn a_turn_lasts_until_the_next_one() {
             );
             assert!(next.since < 0.01);
             now = now.after(due.left + 1e-3);
-            turns += 1;
+            // Whoever goes round the lane at night has many stops in one turn.
+            let round = rounds.places[due.place].id.starts_with("watch-round");
+            turns += usize::from(!round);
         }
         assert!(
             (28..90).contains(&turns),
@@ -181,7 +183,8 @@ fn rain_sends_them_under_a_roof() {
 }
 
 #[test]
-fn four_neighbours_watch_every_night_until_michaelmas() {
+fn neighbours_watch_every_night_until_michaelmas_and_two_go_round_the_lane() {
+    let rounds = Rounds::all();
     let watch = |day, hour| -> Vec<_> {
         (all(on(day, hour), false).into_iter())
             .filter(|(_, place)| place.id.starts_with("watch-"))
@@ -192,12 +195,21 @@ fn four_neighbours_watch_every_night_until_michaelmas() {
     for day in 5..29 {
         for hour in [23.9, 24.1, 28.] {
             let on = watch(day, hour);
-            assert_eq!(
-                on.len(),
-                4,
-                "in the night after the {day}th at {hour}: {on:?}"
-            );
-            assert_eq!(on.iter().filter(|(_, at)| *at == "watch-south").count(), 2);
+            assert!((4..=6).contains(&on.len()), "the {day}th, {hour}: {on:?}");
+            let men = |place: &str| on.iter().filter(|(_, at)| at.starts_with(place)).count();
+            assert_eq!([men("watch-round"), men("watch-south")], [2, 1]);
+            // Nobody stands where another one does, or far beside the lane.
+            let spots: Vec<_> = (on.iter())
+                .map(|(who, at)| {
+                    let place = rounds.place(at).unwrap();
+                    let spot = rounds.spot(rounds.number(who).unwrap(), place)[0];
+                    assert!(spot.distance(rounds.places[place].at) < 3., "{who}");
+                    spot
+                })
+                .collect();
+            for (i, a) in spots.iter().enumerate() {
+                assert!(spots[..i].iter().all(|b| a.distance(*b) > 0.8), "{on:?}");
+            }
         }
         nights.push(watch(day, 24.5));
         // Nobody works after a night without sleep.
@@ -213,6 +225,11 @@ fn four_neighbours_watch_every_night_until_michaelmas() {
     }
     assert!(nights.windows(2).all(|two| two[0] != two[1]));
     assert!(watch(29, 24.5).is_empty() && watch(5, 12.).is_empty());
+    // One night in six is the player's own, from the evening until the morning.
+    let his = |day, hour| rounds.his_night(on(day, hour));
+    let own: Vec<i64> = (1..29).filter(|day| his(*day, 22.)).collect();
+    assert_eq!(own, [1, 7, 13, 19, 25]);
+    assert!(his(8, 4.) && !his(7, 4.) && !his(8, 22.));
 }
 
 #[test]
@@ -295,6 +312,10 @@ fn everybody_has_a_spot_of_his_own() {
     }
     for (place, spots) in taken {
         let Place { id, crowd, .. } = &rounds.places[place];
+        // On watch only those of the same night are there together.
+        if id.starts_with("watch-") {
+            continue;
+        }
         for (i, at) in spots.iter().enumerate() {
             let near = spots[..i]
                 .iter()

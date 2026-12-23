@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     legend,
-    parish::{Date, traders},
+    parish::{Date, GUARDS, Thing, traders},
 };
 
 const CAST: [&str; 8] = [
@@ -64,8 +64,20 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
             parish.pass(then.since(parish.now), false);
             stage.moves(corner);
             stage.run(30., 0.5);
-            let time = stage.living.parish.now.hour_name();
+            // The watch lets him pass with a light and without a sword.
+            let light = Thing {
+                lit: true,
+                ..Thing::new("lantern")
+            };
+            let parish = &mut stage.living.parish;
+            (parish.man.torch, parish.man.sword) = (Some(light), None);
+            let time = parish.now.hour_name();
             for (i, who) in CAST.iter().enumerate().skip(1) {
+                let parish = &stage.living.parish;
+                if parish.is_dark() && GUARDS.contains(who) {
+                    // After dark they let nobody come so near.
+                    continue;
+                }
                 before(&mut stage, i);
                 let person = &stage.living.parish.folk[*who];
                 let name = crate::parish::PEOPLE[*who].known();
@@ -81,6 +93,10 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
                 }
                 let mut last = None;
                 for _ in 0..3 {
+                    // Whoever keeps watch has a word for him first.
+                    while stage.living.parish.folk[*who].called.is_some() {
+                        stage.draw(1. / 30.);
+                    }
                     let offer = format!("X   Talk to {name}");
                     let him = &stage.living.parish.folk[*who];
                     let eye = stage.view.eye;

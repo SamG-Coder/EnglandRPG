@@ -1,7 +1,7 @@
 //! Who could notice something: who sees a man who stands somewhere, and who
 //! hears a noise. Nobody knows of a thing without one of the two or somebody
 //! who tells him.
-use super::{Heavens, Parish, Person};
+use super::{Heavens, Parish, Person, Thing};
 use crate::footing::{EYE, Footing};
 use glam::{Vec2, Vec3};
 
@@ -22,6 +22,11 @@ const NIGHT: f32 = 1e-3;
 const MOON: f32 = 0.25;
 /// The share of the daylight that comes into a house. C
 const INDOORS: f32 = 0.01;
+/// How bright a torch burns and the candle in a lantern, in candela, and how
+/// much of it falls on whoever has it in his hand, in lux. C, see
+/// `docs/history/light.md`.
+const TORCH: [f32; 2] = [425., 200.];
+const CANDLE: [f32; 2] = [1., 3.];
 /// Radians from where he looks at which he still sees as well as before him,
 /// and beyond which he sees nothing. Between them he has it in the corner of
 /// his eye.
@@ -31,9 +36,17 @@ const CORNER: f32 = 0.25;
 /// Metres before a thing up to which nothing may hide it.
 const BESIDE: f32 = 0.35;
 
-/// How loud somebody is a metre away, in decibels. E, ANSI S3.5
+/// How loud somebody is a metre away, in decibels, when he talks, calls and
+/// shouts. E, ANSI S3.5
 pub const TALK: f32 = 59.;
+pub const CALL: f32 = 74.;
 pub const SHOUT: f32 = 82.;
+/// The same of his steps, walking and running, and by how much less can be
+/// heard at night, when everything else is still. C
+const STEPS: [f32; 2] = [42., 57.];
+const STILL: f32 = 10.;
+/// Metres in a second at which he runs.
+const RUNS: f32 = 2.6;
 /// What can be heard in the quiet of a village, and what wakes somebody where
 /// he lies. The first one is C. The second one is E for aircraft, table 5.1 in
 /// World Health Organization, "Night Noise Guidelines for Europe" (2009).
@@ -128,6 +141,20 @@ fn heard(floor: &Footing, [at, ears]: [Vec2; 2], over: f32) -> Option<f32> {
 }
 
 impl Parish {
+    /// Lux on the player at this point from everything that burns: what he has
+    /// in his hand, what others carry, and what lies on the ground.
+    pub fn firelight(&self, at: Vec2) -> f32 {
+        let bright = |it: &Thing| if it.kind == "lantern" { CANDLE } else { TORCH };
+        let own = self.man.torch.iter().filter(|it| it.lit);
+        let carried = (self.lights.iter())
+            .filter_map(|(who, it)| Some((Vec2::from(self.folk.get(who)?.at), it)));
+        let lying = (self.lying.iter()).map(|it| (Vec3::from(it.at).truncate(), &it.thing));
+        let others = (carried.chain(lying))
+            .filter(|(_, it)| it.lit)
+            .map(|(from, it)| bright(it)[0] / from.distance_squared(at).max(1.));
+        own.map(|it| bright(it)[1]).chain(others).sum()
+    }
+
     /// Metres at which somebody at this point is known by his face now.
     fn known(&self, floor: &Footing, at: Vec2, flame: f32) -> f32 {
         let roof = if floor.covered(at) { INDOORS } else { 1. };
@@ -182,6 +209,14 @@ impl Parish {
         let mut all: Vec<_> = self.folk.iter().filter_map(hears).collect();
         all.sort_by(|a, b| b.well.total_cmp(&a.well));
         all
+    }
+
+    /// Who hears the steps of somebody who goes so fast there, in metres in a
+    /// second.
+    pub fn who_hears_steps(&self, floor: &Footing, at: Vec2, pace: f32) -> Vec<Witness> {
+        let still = if self.is_dark() { STILL } else { 0. };
+        let loud = STEPS[usize::from(pace > RUNS)] + still;
+        self.who_hears(floor, at, loud)
     }
 
     /// Whether the player hears it with his ears there.

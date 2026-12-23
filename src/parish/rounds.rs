@@ -2,7 +2,7 @@
 //! done. A day leads from place to place, and each person has one for work and
 //! one for rest. Nobody comes to the minute, and some days take him elsewhere.
 //! Places and days are data in `assets/life`.
-use super::{Act, Moment, PEOPLE, Somebody, time::DAY};
+use super::{Act, HIM, Moment, PEOPLE, Somebody, time::DAY};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
 use serde::Deserialize;
@@ -154,9 +154,25 @@ pub struct Round {
 struct Watch {
     /// The days between which there is a watch, as month and day.
     days: [String; 2],
-    /// Who watches on which night, and where.
+    /// Who watches on which night, and where the first of them does, the
+    /// second one and so on. The night that is the player's own.
     nights: Vec<Vec<usize>>,
     places: Vec<usize>,
+    own: Option<usize>,
+}
+
+impl Watch {
+    /// The number of the night after this day, if there is a watch in it.
+    fn night(&self, day: &Today) -> Option<usize> {
+        let night = day.number.rem_euclid(self.nights.len() as i64) as usize;
+        between(&self.days, day).then_some(night)
+    }
+
+    /// Where the nth of a night watches. All who are left are at the last
+    /// place.
+    fn place(&self, n: usize) -> usize {
+        self.places[n.min(self.places.len() - 1)]
+    }
 }
 
 pub struct Rounds {
@@ -295,9 +311,15 @@ impl Rounds {
     /// turn.
     fn watches(&self, who: usize, day: &Today) -> Option<usize> {
         let watch = self.watch.as_ref()?;
-        let night = &watch.nights[day.number.rem_euclid(watch.nights.len() as i64) as usize];
-        let i = night.iter().position(|n| *n == who)?;
-        between(&watch.days, day).then(|| watch.places[i * watch.places.len() / night.len()])
+        let night = &watch.nights[watch.night(day)?];
+        (night.iter().position(|n| *n == who)).map(|i| watch.place(i))
+    }
+
+    /// Whether the player keeps watch in this night. It belongs to the day
+    /// before it.
+    pub fn his_night(&self, now: Moment) -> bool {
+        let day = Today::of(now.after(-0.5 * DAY));
+        (self.watch.as_ref()).is_some_and(|it| it.own.is_some() && it.night(&day) == it.own)
     }
 
     /// Where he goes on one day, in order. Before it there is always another.
@@ -588,12 +610,17 @@ mod file {
         }
         if let Some(nights) = year.watch {
             let who = |name: &String| it.number(name).with_context(|| format!("who is {name}?"));
-            let night = |names: &Vec<String>| names.iter().map(who).collect::<Result<Vec<_>>>();
+            let his = |name: &&String| *name == HIM;
+            let night = |names: &Vec<String>| {
+                let others = names.iter().filter(|name| !his(name));
+                others.map(who).collect::<Result<Vec<_>>>()
+            };
             let place = |id: &String| it.place(id).with_context(|| format!("where is {id}?"));
             it.watch = Some(Watch {
                 days: nights.days,
                 nights: nights.nights.iter().map(night).collect::<Result<_>>()?,
                 places: nights.places.iter().map(place).collect::<Result<_>>()?,
+                own: (nights.nights.iter()).position(|names| names.iter().any(|it| his(&it))),
             });
         }
         it.share_out();
@@ -697,10 +724,6 @@ mod file {
                     *place..*place + n
                 };
                 let mut places: Vec<usize> = goes.chain(away).flat_map(stops).collect();
-                let watch = self.watch.as_ref();
-                if watch.is_some_and(|watch| watch.nights.iter().flatten().any(|n| *n == who)) {
-                    places.extend(watch.iter().flat_map(|watch| &watch.places));
-                }
                 places.sort_unstable();
                 places.dedup();
                 for place in places {
@@ -710,6 +733,16 @@ mod file {
                     let n = if home { &mut *own } else { &mut taken[place] };
                     round.spots.insert(place, *n);
                     *n += usize::from(!home);
+                }
+                // On watch he stands beside those of the same night.
+                for (watch, night) in (self.watch.iter())
+                    .flat_map(|watch| watch.nights.iter().map(move |night| (watch, night)))
+                {
+                    if let Some(i) = night.iter().position(|n| *n == who) {
+                        let place = watch.place(i);
+                        let n = (0..i).filter(|k| watch.place(*k) == place).count();
+                        round.spots.extend(stops(&place).map(|stop| (stop, n)));
+                    }
                 }
                 *own += 1;
             }

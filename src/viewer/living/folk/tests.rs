@@ -126,6 +126,23 @@ impl Stage {
         )
     }
 
+    /// Somewhere else, with other people and other places.
+    pub(in crate::viewer::living) fn of(
+        cast: &[&str],
+        [places, rounds]: [&str; 2],
+        floor: Footing,
+        eye: Vec2,
+    ) -> Self {
+        let rounds = Rounds::of(places, rounds).unwrap();
+        Self::new(cast, Box::leak(Box::new(rounds)), floor, eye)
+    }
+
+    /// He is on his feet again. His legs do not bear it when a test pushes him
+    /// along, and he has fallen by then.
+    pub(in crate::viewer::living) fn gets_up(&mut self) {
+        self.bout.restart(self.view, &self.floor).unwrap();
+    }
+
     /// One picture, as `Live::draw` makes it.
     pub(in crate::viewer::living) fn draw(&mut self, dt: f32) {
         let man = self.beside.and_then(|man| self.frames.get(man));
@@ -137,6 +154,9 @@ impl Stage {
         self.village().finder.settle();
         let dt = self.living.pass(dt);
         self.living.jumped();
+        if let Some(there) = self.living.moved(&self.floor) {
+            self.view = there;
+        }
         if self.haste != 1. && self.living.passage.is_none() {
             let more = self.living.passed * f64::from(self.haste - 1.);
             self.living.parish.pass(more, false);

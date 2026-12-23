@@ -709,6 +709,7 @@ impl Live {
         ensure!(!self.renderer.q.pending(), "live frame still in flight");
         self.apply_changes()?;
         self.arrange_week()?;
+        self.go_where_led();
         self.show_him(o);
         if self.dirty {
             self.pause.invalidate();

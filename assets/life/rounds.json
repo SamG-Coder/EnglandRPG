@@ -402,15 +402,16 @@
     { "who": "edmund-tuke", "work": "guard-younger", "rest": "holy-guard-younger", "days": ["08-01", "09-29"], "away": "malton" }
   ],
   "watch": {
-    "basis": "E, four men watched in small places from Ascension Day to Michaelmas by the statute of Winchester. C for who and where",
+    "basis": "E, four to six men watched in small places from Ascension Day to Michaelmas by the statute of Winchester. C for who and where, that two of them go round, and that two take a second turn. The first two of each night go round the lane, the next one stands at its south end and all others at the north end. One night is the player's own",
     "days": ["05-10", "09-29"],
-    "places": ["watch-south", "watch-north"],
+    "places": ["watch-round", "watch-round", "watch-south", "watch-north"],
     "nights": [
-      ["thomas-hudson", "walter", "john-hudson", "robert-perysman"],
-      ["william-nikson", "john-carter", "ralph-webster", "john-adamson"],
-      ["john-nelson", "laurence", "thomas-sisson", "john-gibbeman"],
-      ["john-del-garth", "william-theker", "william-del-garth", "william-perkynson"],
-      ["john-hobson", "robert-del-grene", "thomas-rede", "roger"]
+      ["john-adamson", "alan", "william-perkynson", "john-del-garth", "william-del-garth"],
+      ["john-nelson", "richard", "laurence", "thomas-sisson"],
+      ["henry-rogerson", "john-gibbeman", "john-hobson", "ralph-webster"],
+      ["robert-perysman", "alan", "robert-del-grene", "william-nikson"],
+      ["john-carter", "nicholas", "john-hudson", "william-theker", "william"],
+      ["henry-rogerson", "walter", "roger", "thomas-rede", "thomas-hudson"]
     ]
   }
 }
