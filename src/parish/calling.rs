@@ -116,6 +116,10 @@ impl Calling {
         self.job().hours
     }
 
+    pub fn by_night(&self) -> bool {
+        self.hours()[1] < self.hours()[0]
+    }
+
     /// What the master says at some moment.
     pub fn says(&self, what: &str) -> &str {
         self.says.get(what).map_or("", String::as_str)
@@ -123,9 +127,8 @@ impl Calling {
 
     /// When the work of this day is over.
     fn over(&self, day: Moment) -> Moment {
-        let [from, to] = self.hours();
-        let night = if to < from { 24. } else { 0. };
-        day.after(3600. * (to + night))
+        let night = if self.by_night() { 24. } else { 0. };
+        day.after(3600. * (self.hours()[1] + night))
     }
 
     /// Whether there is work on this day.
@@ -339,11 +342,15 @@ impl Parish {
                 }
                 _ => {}
             }
+            let next = day.after(DAY);
             self.service.done.clear();
-            (self.service.paid, self.service.day) = (false, Some(day.after(DAY)));
+            (self.service.paid, self.service.day) = (false, Some(next));
             if self.service.missed >= PATIENCE {
                 self.service.lost.insert(calling.id.clone(), self.now);
                 self.leave_service();
+            } else if calling.on(next) == Err(Shut::Season) {
+                // That was the last one of the year. He has what he is owed.
+                self.quits();
             }
         }
     }
@@ -392,6 +399,7 @@ mod tests {
             let every = "terms takes tomorrow first paid grown leaves lost wronged";
             let own = match it.id.as_str() {
                 "smith" => "coal fired blow hammer strike cold enough back again",
+                "watch" => "again quick sent passed gate left away",
                 id => panic!("{id} has lines that nobody knows of"),
             };
             let all: Vec<_> = every.split(' ').chain(own.split(' ')).collect();
@@ -526,6 +534,96 @@ mod tests {
         assert_eq!((pay[0], pay[3], pay[10]), (8, 10, 12));
         assert_eq!(it.rank(smith()), 2);
         assert!(it.follows().is_some());
+    }
+
+    fn watch() -> &'static Calling {
+        Calling::of("watch").unwrap()
+    }
+
+    #[test]
+    fn a_night_belongs_to_the_day_on_which_it_begins() {
+        let mut it = parish(5, 19.5);
+        let had = it.man.purse.sum();
+        assert_eq!(it.serve(watch()), Some(true));
+        let night = it.service.day.unwrap();
+        assert_eq!(it.next_duty(), Some(it.now.next(20.)));
+        it.pass(3. * 3600., false);
+        assert_eq!(it.did_task("round"), None);
+        // Midnight goes by, and it is still the same night.
+        it.pass(3. * 3600., false);
+        assert_eq!((it.now.hour(), it.service.day), (1.5, Some(night)));
+        assert_eq!((it.done("round"), it.next_task().is_some()), (1, true));
+        let wage = it.did_task("round").unwrap();
+        assert_eq!((wage.who.as_str(), wage.sum), ("henry-rogerson", 4));
+        assert_eq!(it.man.purse.sum() + wage.off, had + 4);
+        // He is paid once for it, and nobody takes him for the same night.
+        for hours in [0., 1., 1.4] {
+            it.pass(hours * 3600., false);
+            assert_eq!(it.on_duty().unwrap_err(), Shut::Done(1));
+            assert!(it.did_task("round").is_none());
+            assert_eq!(it.next_duty(), Some(it.now.next(20.)));
+        }
+        it.quits();
+        assert_eq!(it.serve(watch()), Some(false));
+        assert_eq!(it.next_duty(), Some(it.now.next(20.)));
+        // In the evening the next one begins.
+        it.pass(0.2 * 3600., false);
+        assert_eq!(it.service.day, Some(night.after(DAY)));
+        assert_eq!(it.on_duty().unwrap_err(), Shut::Early);
+        it.pass(16. * 3600., false);
+        assert_eq!((it.next_task().is_some(), it.service.missed), (true, 0));
+        assert_eq!(it.service.days["watch"], 1);
+    }
+
+    #[test]
+    fn whoever_is_taken_on_soon_after_midnight_still_has_that_night() {
+        let mut it = parish(6, 0.5);
+        assert_eq!(it.serve(watch()), Some(true));
+        assert_eq!(it.service.day, Some(it.now.after(-24.5 * 3600.)));
+        assert!(it.next_task().is_some());
+        let mut it = parish(6, 1.5);
+        assert_eq!(it.serve(watch()), Some(false));
+        assert_eq!(it.on_duty().unwrap_err(), Shut::Early);
+        assert_eq!(it.next_duty(), Some(it.now.next(20.)));
+    }
+
+    #[test]
+    fn one_round_is_half_a_night_and_three_nights_without_him_are_too_many() {
+        let mut it = parish(6, 21.);
+        it.serve(watch());
+        it.did_task("round");
+        it.pass(8. * 3600., false);
+        assert_eq!((it.now.hour(), it.done("round")), (5., 0));
+        assert_eq!((it.service.owed, it.service.missed), (2, 0));
+        it.pass(16. * 3600., false);
+        assert_eq!(whole_day(&mut it).unwrap().sum, 6);
+        // A feast and a Sunday are nights like any other.
+        for missed in [0, 0, 1] {
+            assert_eq!((it.service.missed, it.now.hour()), (missed, 21.));
+            it.pass(DAY, false);
+        }
+        it.pass(6.9 * 3600., false);
+        assert!(it.follows().is_some(), "the third night is not over");
+        assert_eq!(it.service.missed, 2);
+        it.pass(0.2 * 3600., false);
+        assert!(it.follows().is_none());
+        assert_eq!(it.refuses(watch()), Some(Never::Lost(SULKS)));
+    }
+
+    #[test]
+    fn the_watch_of_the_year_ends_at_michaelmas_and_he_is_paid_until_then() {
+        let mut it = parish(27, 21.);
+        it.serve(watch());
+        assert_eq!(whole_day(&mut it).unwrap().sum, 4);
+        it.pass(DAY, false);
+        it.did_task("round");
+        let had = it.man.purse.sum();
+        it.pass(6.9 * 3600., false);
+        assert!(it.follows().is_some());
+        it.pass(0.2 * 3600., false);
+        assert!(it.follows().is_none() && it.service.lost.is_empty());
+        assert_eq!(it.man.purse.sum(), had + 2);
+        assert_eq!(it.refuses(watch()), Some(Never::Season));
     }
 
     #[test]

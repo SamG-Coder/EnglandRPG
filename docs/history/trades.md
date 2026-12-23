@@ -29,6 +29,15 @@ What is known of smiths at Wharram stands with the [things of the forge](../engi
 - **R** A shoe takes several heats. In the game two shoes stand for a day's work.
 - **C** The stages between the bar and the shoe, and the time for each. The iron is yellow after less than half a minute of steady blowing and stays hot enough on the anvil for 15 to 30 seconds. A real smith waits longer.
 
+## The watch
+
+The law of 1285 says who has to watch and from when until when. How a night went in a village like this one nobody wrote down, so the rest is ours.
+
+- **C** At eight in the evening Henry Rogerson stands at the south end of the lane and has a lantern and a staff for him. He goes up to the north end and back twice, gives both of them back and is paid.
+- **C** Three houses beside the lane have their doors shut at that time. He can lean the staff against the wall and knock at each of them.
+- **C** On two nights out of three a neighbour is in the lane without a light, either Alan or John Carter. Both of these men are invented. He sends him home or lets him pass. The law wanted [strangers held until the morning](../story/work.md#what-the-law-does), and he knows them both.
+- **R** He walks with the staff as people walk with a long stick. Its foot goes forward together with his left foot and stands still until he has passed it.
+
 ## Horses
 
 - **E** On average the horses of Wharram stood only twelve hands high, which is 1.22 m at the withers. In some layers nearly every tenth bone is a horse's, more than on other sites of the kind, and some bones show the strain of hauling. Curry combs, parts of bridles, spurs and shoes were found, many of the shoes near the pond, where old horses may have been cut up (W1, [p. 320](https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-1031-1/dissemination/pdf/A_History_of_Wharram_Percy_and_its_Neighbours.pdf#page=336)).

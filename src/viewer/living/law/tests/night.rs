@@ -1,6 +1,6 @@
 //! The watch in the lane and the lord's men at the barn, without a picture.
 use super::*;
-use crate::parish::{Date, GUARDS, LORD, from_barn, words as book};
+use crate::parish::{Calling, Date, GUARDS, LORD, from_barn, words as book};
 
 /// Two watchmen, one at each end of a lane without houses.
 const LANE: [&str; 2] = [
@@ -314,6 +314,24 @@ fn on_his_own_night_he_may_be_there_with_his_sword() {
     // A blade in his hand is another matter.
     assert!(it.press(K::KeyZ));
     until(&mut it, 30., "Out, out. Will has drawn his sword.");
+}
+
+#[test]
+fn the_constables_man_is_greeted_and_never_sent_home() {
+    for hz in [30f32, 60., 144.] {
+        // Nobody of his own house has a turn in this night. He has his sword,
+        // and no light.
+        let mut it = lane(day(5, 22.), HIDDEN);
+        assert!(!it.living.parish.is_his_night());
+        let watch = Calling::of("watch").unwrap();
+        assert_eq!(it.living.parish.serve(watch), Some(true));
+        it.moves(Vec2::new(-1., -12.));
+        assert_eq!(hears(&mut it, hz, &["nicholas"], "your night").len(), 1);
+        assert!(listen(&mut it, hz, 30.).is_empty());
+        let said = walks(&mut it, hz, Vec2::new(1., 10.), 4.);
+        assert!(!is_case(&said, "alan", "who goes there"), "{said:?}");
+        assert!(it.living.parish.deeds.is_empty());
+    }
 }
 
 #[test]

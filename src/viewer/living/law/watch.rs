@@ -127,7 +127,7 @@ impl Law {
         let lit = now.parish.man.torch.as_ref().is_some_and(|it| it.lit);
         let hides = dark && (armed(now) || !lit) && is_village(here);
         let is = [
-            (What::Roamed, None, hides && !Rounds::all().his_night(time)),
+            (What::Roamed, None, hides && !now.parish.is_his_night()),
             (What::Trespassed, Some(LORD), now.parish.is_shut(here)),
         ];
         for (i, (what, whose, is)) in is.into_iter().enumerate() {
@@ -180,7 +180,7 @@ impl Law {
         let (him, time) = (now.view.eye.truncate(), now.parish.now);
         let walks = now.dt > 0. && self.watch.pace > CREEPS;
         let dark = now.parish.is_dark();
-        if !walks || dark && Rounds::all().his_night(time) {
+        if !walks || dark && now.parish.is_his_night() {
             return;
         }
         for it in (now.parish).who_hears_steps(now.floor, him, self.watch.pace) {
@@ -211,8 +211,11 @@ impl Law {
             let last = self.watch.greeted.get(who);
             last.is_some_and(|last| time.since(*last) < NIGHT)
         };
+        // The constable has other things to say to his own watchman.
+        let his = now.parish.follows().filter(|it| it.by_night());
         let near = |(who, seen): &(&String, &crate::parish::Witness)| {
-            seen.knows && seen.far < GREETS && !lately(who)
+            let serves = his.is_some_and(|it| it.master == **who);
+            seen.knows && seen.far < GREETS && !lately(who) && !serves
         };
         let whom = (sights.iter().filter(near))
             .find_map(|(who, _)| Some((who.clone(), now.parish.keeps(who)?)));
@@ -221,7 +224,7 @@ impl Law {
         };
         let case = match post {
             Post::Barn => "barn by day",
-            Post::Lane if Rounds::all().his_night(time) => "your night",
+            Post::Lane if now.parish.is_his_night() => "your night",
             Post::Lane => "good night",
         };
         self.says(case, &who, now);

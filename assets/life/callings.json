@@ -38,5 +38,42 @@
       "wronged": "I do not want your hands on anything of mine."
     },
     "basis": "R for bellows and striker, who are in pictures of the time. C for a helper on every day, for the ranks and what they are paid. No helper of a village smith is recorded at a wage (work.json)."
+  },
+  {
+    "id": "watch",
+    "name": "Watchman",
+    "master": "henry-rogerson",
+    "job": "watch",
+    "at": "in the lane from dusk on",
+    "begins": "at eight, at the south end of the lane",
+    "does": "Walk the lane with a lantern and a staff, and see who is out.",
+    "tasks": [
+      { "id": "round", "line": "Go round with lantern and staff", "how": "Up to the north end of the lane and back to the constable.", "times": 2 }
+    ],
+    "ranks": [
+      { "days": 0, "name": "New on the watch", "pay": 4 },
+      { "days": 3, "name": "Night watchman", "pay": 5 },
+      { "days": 10, "name": "The constable's man", "pay": 6 }
+    ],
+    "brings": 6,
+    "says": {
+      "terms": "As constable I pay a penny a night, and there is bread with it. You come to the south end at eight and walk the lane twice.",
+      "takes": "Good. At the south end of the lane you get a lantern and a staff from me.",
+      "tomorrow": "Good. Tomorrow at eight, at the south end of the lane. I bring the lantern and the staff.",
+      "first": "Here. Up to the north end and back to me. Try the doors, and ask everybody without a light what he wants.",
+      "again": "Good. I have put a new candle in. Now the same once more.",
+      "quick": "That was quick. Did you try any doors? Here is a new candle. Once more.",
+      "sent": "I heard you call. He went home, and that is how it should be.",
+      "passed": "Somebody came by here without a light. You let him through, did you?",
+      "gate": "Good that you shut it. The sheep would have been in the beans by morning.",
+      "paid": "That is enough for tonight. Here is your money. The rest I can stand by myself.",
+      "grown": "As constable I say well done. From tomorrow there is a little more in it for you.",
+      "left": "This morning I had to look for my lantern and my staff. I pay for the rounds that you finish.",
+      "away": "I waited for you last night, and in the end I walked it myself.",
+      "leaves": "As you like. Then I walk it myself, with my knees.",
+      "lost": "Three nights I waited for you. Somebody else walks the lane now. Ask me again in a week.",
+      "wronged": "You do not get a lantern from me. Not after that."
+    },
+    "basis": "E for a watch in every village at night from Ascension to Michaelmas (docs/history/light.md). C that a man is paid to stand it for others, for the two rounds, the ranks and what they are paid. work.json has the same guess."
   }
 ]

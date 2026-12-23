@@ -39,6 +39,7 @@ pub(super) mod review;
 mod service;
 mod torch;
 mod trade;
+mod watching;
 
 /// Seconds that a line about something he has done stays. What somebody says
 /// stays for a while and a little longer for each letter.
@@ -288,6 +289,7 @@ struct Systems {
     law: law::Law,
     horses: horses::Horses,
     labour: labour::Labour,
+    watching: watching::Watching,
     doom: doom::Doom,
 }
 
@@ -310,6 +312,7 @@ impl Systems {
             &self.law,
             &self.horses,
             &self.labour,
+            &self.watching,
             &self.doom,
         ]
     }
@@ -332,6 +335,7 @@ impl Systems {
             &mut self.law,
             &mut self.horses,
             &mut self.labour,
+            &mut self.watching,
             &mut self.doom,
         ]
     }
@@ -486,6 +490,8 @@ impl Living {
         self.systems.pack.walks.clone_from(&walks);
         self.systems.doom.settle(walks.clone(), floor);
         self.systems.labour.settle(walks.clone(), floor);
+        self.systems.watching.settle(walks.clone(), floor);
+        self.systems.watching.hang(scene);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
@@ -514,7 +520,8 @@ impl Living {
     /// The clock goes on by one picture. Returns how much of it the scene
     /// goes on by.
     pub fn pass(&mut self, dt: f32) -> f32 {
-        let pace = self.systems.hours.pace(&self.parish) * self.systems.labour.haste();
+        let haste = self.systems.labour.haste() * self.systems.watching.haste(&self.parish);
+        let pace = self.systems.hours.pace(&self.parish) * haste;
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
         self.passed = pace * f64::from(dt);
@@ -642,10 +649,12 @@ impl Living {
         if self.lens.is_some() {
             now.lens = self.stood.unwrap_or(now.lens);
         }
+        self.systems.watching.sits = self.systems.rest.keeps_him();
         for system in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
-        for (who, place) in self.systems.doom.brings() {
+        let brings = [self.systems.doom.brings(), self.systems.watching.brings()];
+        for (who, place) in brings.into_iter().flatten() {
             self.systems.folk.bring(&who, place);
         }
         // Whoever is held has only that left to him, and whoever has his arms
@@ -726,7 +735,8 @@ impl Living {
         } else {
             work.0
         };
-        (swish, doom.1.or(work.1))
+        let watch = self.systems.watching.heard(ears);
+        (swish, doom.1.or(work.1).or(watch))
     }
 
     /// The flames that he hears from here.
@@ -751,7 +761,7 @@ impl Living {
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
         let it = &self.systems;
-        it.torch.way().or(it.rest.way()).or(it.labour.way())
+        (it.torch.way().or(it.rest.way()).or(it.labour.way())).or(it.watching.way())
     }
 
     /// How far his body is from where he would stand. The lens goes with it.
@@ -816,6 +826,7 @@ impl Living {
         // Nobody has cried out about any of it.
         self.systems.law = Default::default();
         self.systems.horses.forget();
+        self.systems.watching.anew();
     }
 
     /// Nothing that happens from now on is written to the file.
