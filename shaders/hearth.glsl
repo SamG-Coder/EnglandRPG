@@ -32,8 +32,10 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
             p=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
             vec3 f=p*vec3(171.,183.,205.);
             float crust=.5*sin(1.3*f.x+f.y)+.3*sin(f.z+1.7*f.y)+.3*sin(2.9*f.x+f.z-f.y);
-            float heat=smoothstep(-.2,1.1,crust+.35*sin(2.6*t+.4*f.x-.3*f.z))*near;
-            return vec3(1.,.02+.07*heat,.002*heat)*(2.6*heat*heat*glow);
+            float heat=smoothstep(-.2,1.1,crust+.35*sin(2.6*t+.4*f.x-.3*f.z))*near*glow;
+            // Without a flame round it, it soon is far less hot.
+            float flux=mix(.03,2.6,frame.torches[k].was[2].w)*heat*heat*glow;
+            return vec3(1.,.02+.07*heat,.002*heat)*flux;
         }
         vec3 f=p*vec3(83.,91.,128.);
         float crust=.43*sin(1.72*f.x+f.y)+.29*sin(f.z+1.98*f.y)+.24*sin(3.7*f.x+f.z-f.y)
@@ -107,12 +109,15 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
         if(moves?isLantern(k) || max(fire.w,frame.torches[k].was[0].w)<=0.:fire.w<=0.)continue;
         vec3 rel=o-fire.xyz,way=d,over=inv;
         float t=frame.weather.x+fire.y,stride=.0037;
+        vec3 smoke=vec3(.061,.051,.043);
         if(moves) {
             rel=intoBox(k,rel);
             way=intoBox(k,d);
             over=1./mix(way,vec3(1.e-12),lessThan(abs(way),vec3(1.e-12)));
             t=frame.torches[k].size.w;
             stride=.0026;
+            // Soot is black. What rises from hot cloth without a flame is white.
+            smoke=mix(vec3(.24,.235,.23),smoke,min(1.,4.*frame.torches[k].was[2].w));
         }
         vec3 a=(FIRE_MIN-.008-rel)*over,b=(FIRE_MAX+.008-rel)*over;
         vec3 low=min(a,b),high=max(a,b);
@@ -129,7 +134,7 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
             float optical=field.a*ds;
             float trans=exp(-optical);
             result.rgb+=result.a*((1.-.5*optical)*ds*field.rgb*fire.w+
-                                    (1.-trans)*vec3(.061,.051,.043)*frame.daylight.w);
+                                    (1.-trans)*smoke*frame.daylight.w);
             result.a*=trans;
             if(moves) {
                 float seen=result.a*ds*field.r*fire.w;

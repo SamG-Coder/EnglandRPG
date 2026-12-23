@@ -18,7 +18,7 @@ pub const FLAME_POINTS: usize = 8;
 const HEARTH: Vec3 = Vec3::new(0.5, 0.5, 0.8);
 const CELLAR: f32 = 0.04;
 const ROOM: Vec3 = Vec3::new(0.3, 0.3, 0.6);
-const BELOW: f32 = 0.07;
+const BELOW: f32 = 0.1;
 /// The same round the horn of a lantern.
 const PANES: (Vec3, f32) = (Vec3::new(0.16, 0.16, 0.256), 0.03);
 
