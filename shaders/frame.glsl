@@ -32,6 +32,11 @@ struct Hair {
     uint first;     // its first face
     float specular; // of all hair
 };
+// Everything else of people, see bodies.glsl.
+struct Bodies {
+    uvec2 looks, bindings, now, before; // device addresses
+    uint first; // their first face
+};
 layout(std140,set=0,binding=0) uniform Frame {
     vec4 eye, forward, right, up;
     vec4 lightCenter, lightU, lightV, emission;
@@ -71,6 +76,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     uvec4 carried; // number of hearths, places for fires, number of sparks
     Torch torches[4]; // fire::CARRIED
     Hair hair;
+    Bodies bodies;
     Sparks sparks;
     // The hours of the living village. All zero elsewhere.
     vec4 sunSky;    // where the sun stands, what the air makes of its light

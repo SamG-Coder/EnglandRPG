@@ -1,0 +1,67 @@
+use super::{super::dress::BARE, *};
+use crate::{
+    gpu::{self, Queue},
+    motion::Time,
+};
+use std::path::{Path, PathBuf};
+
+/// He takes off one thing after the other, then everything, and dresses again.
+#[test]
+#[ignore = "requires a fitted resident and synchronization validation"]
+fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
+    let man = PathBuf::from(std::env::var("PEOPLE_WALK")?);
+    let room = Path::new("fixtures/arms/showroom.json");
+    let scene = Scene::load_for_view(room, None, None, &[&man], &[], &[])?;
+    let all = scene.actors[0].dress;
+    let g = Gpu::new(None, true, "")?;
+    let mut q = Queue::new(&g)?;
+    let options = UploadOptions {
+        threads: g.swept,
+        ..Default::default()
+    };
+    let mut world = World::upload(&g, &mut q, &scene, options)?;
+    let rig = scene.into_rig();
+    let worn: Vec<_> = (0..32).filter(|bit| all >> bit & 1 != 0).collect();
+    let mut steps: Vec<_> = worn.iter().map(|bit| (all & !(1 << bit), 0, 9)).collect();
+    // Long enough for hair to come back and for every structure to shrink.
+    steps.extend([(0, 0, 9), (all, 0, 9), (all, 0, 4 * BARE), (0, 0, 90), (all, 0, 90)]);
+    // At last he is cut through everything that he wears.
+    steps.push((all, all, 90));
+    let mut time = 0.;
+    for (k, (dress, open, updates)) in steps.into_iter().enumerate() {
+        world.skin[0].tear(open);
+        for _ in 0..updates {
+            // Hair comes back even while he holds still.
+            time += if updates == 4 * BARE { 0. } else { 0.02 };
+            let mut pose = rig.pose_at(Time::default(), 0., time)?;
+            pose.dress[0] = dress;
+            q.begin()?;
+            world.update(&q, &pose, 0., false)?;
+            q.stamp();
+            q.finish(None)?;
+            for i in (0..world.bottom.len()).filter(|&i| world.kinds[i].deforms()) {
+                let late = world.moving.late.iter().any(|l| l.0 == i);
+                let own = world.bottom[i].as_ref();
+                let mut wear = world.wear[i];
+                wear.under &= !open;
+                assert_eq!(own.is_some(), wear.shows(dress) && !late);
+                assert_eq!(world.poses[i].blas, own.map_or(0, Structure::address));
+            }
+        }
+        let own = world.bottom.iter().flatten();
+        let moving = own.filter(|b| b.flags.contains(Flags::ALLOW_UPDATE));
+        let full = moving.clone().filter(|b| !b.shrunk()).count();
+        let bytes = moving.map(|b| b.bytes).sum::<u64>();
+        println!("{k}: wears {dress:b}, {full} at full size, {bytes} bytes");
+        if updates >= 4 * BARE {
+            assert!(world.moving.late.is_empty());
+        }
+        if updates == 90 {
+            assert!(full == 0 && world.moving.full.is_empty());
+            assert!(world.moving.builds.is_none());
+        }
+    }
+    drop((world, q, g));
+    assert_eq!(gpu::validation_errors(), 0);
+    Ok(())
+}

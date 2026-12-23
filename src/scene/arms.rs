@@ -43,10 +43,6 @@ impl Rack {
     }
 
     pub fn append(self, scene: &mut Scene) -> Result<()> {
-        ensure!(
-            scene.actors.len() >= FIGHTERS,
-            "combat requires two animated fittings"
-        );
         for (make, surfaces) in self.0 {
             for mut it in surfaces {
                 let address = resident::place(&mut scene.maps, &it.chart)?;

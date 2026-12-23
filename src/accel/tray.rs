@@ -85,15 +85,45 @@ impl<'a> Staging<'a> {
         extra: Usage,
     ) -> Result<Buffer> {
         let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra;
-        let one = size_of::<U>();
-        let to = Buffer::new(self.g, (of.len() * one) as u64, usage, false)?;
-        let tray = self.tray.as_mut().expect("a scene on the tray");
-        for (i, some) in of.chunks(1 << 20).enumerate() {
-            let made: Vec<U> = some.iter().map(&make).collect();
-            let place = ((i << 20) * one) as u64;
-            tray.carry(&[bytemuck::cast_slice(&made)], &to, place)?;
-        }
-        self.cmd = tray.commands();
+        let to = Buffer::new(
+            self.g,
+            size_of::<U>() as u64 * of.len() as u64,
+            usage,
+            false,
+        )?;
+        self.carry_each(of, make, &to, 0)?;
         Ok(to)
+    }
+
+    /// A list that is made anew from its second half on.
+    #[track_caller]
+    pub(super) fn upload_then<T: Pod>(
+        &mut self,
+        same: &[T],
+        other: &[T],
+        make: impl Fn(&T) -> T,
+        extra: Usage,
+    ) -> Result<Buffer> {
+        let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST | extra;
+        let start = size_of_val(same) as u64;
+        let to = Buffer::new(self.g, start + size_of_val(other) as u64, usage, false)?;
+        self.place(same, &to, 0)?;
+        self.carry_each(other, make, &to, start)?;
+        Ok(to)
+    }
+
+    fn carry_each<T, U: Pod>(
+        &mut self,
+        of: &[T],
+        make: impl Fn(&T) -> U,
+        to: &Buffer,
+        mut place: u64,
+    ) -> Result<()> {
+        for some in of.chunks(1 << 20) {
+            let made: Vec<U> = some.iter().map(&make).collect();
+            self.place(&made, to, place)?;
+            place += size_of_val(&made[..]) as u64;
+        }
+        Ok(())
     }
 }

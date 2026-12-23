@@ -1,11 +1,16 @@
 //! Deform the original covered mesh, including every fibre, in-place.
 //! Keep bind data resident. Only one small joint palette crosses the bus.
-use super::{Queue, Staging, World, deform::History, hair::Hair, kernel::Kernel};
+use super::{
+    Queue, Staging, World,
+    bodies::{Bodies, Bound},
+    hair::Hair,
+    kernel::Kernel,
+};
 use crate::{
     footing::Footing,
     gpu::{Buffer, Gpu, Usage},
     people::{Actor, Frame, JOINTS, Piece, Rigid, Wear, Weights, cloth, weights},
-    scene::{Scene, Vertex},
+    scene::Scene,
 };
 use anyhow::{Context, Result};
 mod opened;
@@ -20,37 +25,27 @@ fn shader() -> &'static [u8] {
     include_bytes!(concat!(env!("OUT_DIR"), "/articulate.spv"))
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Zeroable, Pod)]
+/// A corner before it is packed for the card.
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Binding {
     pub(super) rest: Vec3,
     joint: [u8; 4],
-    normal: Vec3,
+    pub(super) normal: Vec3,
     weight: [u16; 2],
 }
 
-/// One part of a surface, or of the hair. That needs only `bind`, `count` and
-/// the seat.
+/// One part of a surface, or of the hair. That needs only `first`, `count`
+/// and the seat.
 #[repr(C)]
 #[derive(Clone, Copy, Zeroable, Pod)]
 struct Dispatch {
-    bind: u32,
-    vertex: u32,
-    position: u32,
+    /// Its first corner, and where that one goes in the bound run of places.
+    first: u32,
+    place: u32,
     count: u32,
     cloth: u32,
-    /// Whether it keeps marks, and above that bit the row of the seat.
-    contact: u32,
-}
-
-impl Dispatch {
-    /// The same part on a seat. Row 0 is none.
-    fn on(self, seat: u32) -> Self {
-        Self {
-            contact: self.contact | seat << 1,
-            ..self
-        }
-    }
+    /// The first row of the seat below him, or 0.
+    seat: u32,
 }
 
 /// Neighbouring parts, and a kernel that reaches only their vertices.
@@ -63,12 +58,13 @@ struct Group {
 impl Group {
     /// Write the positions of whatever shows to the run of this turn. Where
     /// something did not show in the last pose, this one stands in for it.
-    fn record(&self, q: &Queue, turn: usize, dress: Dress, seat: u32) {
+    fn record(&self, q: &Queue, turn: usize, dress: Change, seat: u32) {
         let pose = |turn, shows: &dyn Fn(Wear) -> bool| {
             for (part, wear) in self.parts.iter().zip(&self.wear) {
                 if shows(*wear) {
+                    let part = Dispatch { seat, ..*part };
                     let groups = part.count.div_ceil(128);
-                    self.kernel.dispatch(q.cmd, turn, &part.on(seat), groups);
+                    self.kernel.dispatch(q.cmd, turn, &part, groups);
                 }
             }
         };
@@ -76,31 +72,43 @@ impl Group {
             pose(turn ^ 1, &|w| dress.appears(w));
             World::settle(q);
         }
-        pose(turn, &|w| w.shows(dress.now));
+        pose(turn, &|w| dress.now.shows(w));
+    }
+}
+
+/// What somebody wears, one bit for each item.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Dress {
+    on: u32,
+    /// Cut open. One sees the hair that these would hide.
+    open: u32,
+}
+
+impl Dress {
+    pub fn shows(self, wear: Wear) -> bool {
+        let under = wear.under & !self.open;
+        Wear { under, ..wear }.shows(self.on)
     }
 }
 
 /// What he wears in the pose at hand, and what he wore in the one before.
 #[derive(Clone, Copy)]
-struct Dress {
-    now: u32,
-    last: Option<u32>,
+struct Change {
+    now: Dress,
+    last: Option<Dress>,
 }
 
-impl Dress {
+impl Change {
     /// Whether this shows for the first time or again.
     fn appears(self, wear: Wear) -> bool {
-        wear.shows(self.now) && !self.last.is_some_and(|last| wear.shows(last))
+        self.now.shows(wear) && !self.last.is_some_and(|last| last.shows(wear))
     }
 }
 
 /// Where everything that moves lies on the card.
 #[derive(Clone, Copy)]
 pub(super) struct Places<'a> {
-    pub vertices: &'a Buffer,
-    pub history: &'a History,
-    /// How many points of the scene come before the first of `vertices`.
-    pub prefix: u32,
+    pub bodies: &'a Bodies,
     /// Hair, if the card has it as round threads.
     pub hair: Option<&'a Hair>,
 }
@@ -114,14 +122,12 @@ pub(super) struct Skinner {
     /// Hair, if the card has it as round threads.
     hair: Option<Group>,
     garments: Option<Group>,
-    /// The same parts, with their places in the whole buffers.
+    /// The same parts, in the order of the scene.
     parts: Vec<Dispatch>,
-    binding: Buffer,
-    _finish: Buffer,
     palette: Buffer,
     mapping: Buffer,
     motion: Buffer,
-    dress: Dress,
+    dress: Change,
     /// When each piece of the clothing shows.
     clothes: Vec<Wear>,
     /// Away while the thread pool solves it.
@@ -144,8 +150,8 @@ pub(super) fn bare<'a>(pieces: impl Iterator<Item = &'a Piece>) -> usize {
     pieces.take_while(|p| p.cloth.is_none()).count()
 }
 
-/// Steps of 0.6 mm in the same box as articulate.comp. It holds the entire
-/// standing body, and every word stays an ordinary number as a float.
+/// Steps of 0.6 mm in the same box as bodies.glsl. It holds the entire
+/// standing body.
 fn rest_word(p: Vec3) -> [u16; 2] {
     let q = ((p + Vec3::new(0.42, 0.33, 0.045)) * 1625.)
         .round()
@@ -156,7 +162,7 @@ fn rest_word(p: Vec3) -> [u16; 2] {
 }
 
 #[test]
-fn rest_words_are_ordinary_floats_and_lead_back_within_a_third_of_a_millimetre() {
+fn rest_words_lead_back_within_a_third_of_a_millimetre() {
     let (lo, hi) = (
         Vec3::new(-0.42, -0.33, -0.045),
         Vec3::new(0.419, 0.309, 1.799),
@@ -165,14 +171,10 @@ fn rest_words_are_ordinary_floats_and_lead_back_within_a_third_of_a_millimetre()
         let t = (Vec3::new(0.754_878, 0.569_84, 0.430_16) * i as f32).fract();
         let p = lo + (hi - lo) * t;
         let [a, b] = rest_word(p);
-        let code = u32::from(a) | u32::from(b) << 16;
-        // The two steps of articulate.comp and contact.glsl.
-        let shift = |high| if high { 0x0180_0000 } else { 0x0080_0000 };
-        let bits = code + shift(code >= 0x7f00_0000);
-        assert!(f32::from_bits(bits).is_normal(), "{bits:x}");
-        let back = bits - shift(bits >= 0x8000_0000);
-        let row = back / 1365;
-        let q = [back % 1365, row % 1040, row / 1040].map(|v| v as f32);
+        // The same steps as in bodies.glsl.
+        let word = u32::from(a) | u32::from(b) << 16;
+        let row = word / 1365;
+        let q = [word % 1365, row % 1040, row / 1040].map(|v| v as f32);
         let error = Vec3::from_array(q) / 1625. + lo - p;
         assert!(error.abs().max_element() < 0.00032, "{p} {error}");
     }
@@ -186,21 +188,12 @@ impl Skinner {
         actor: &Actor,
         places: Places<'_>,
     ) -> Result<Self> {
-        let Places {
-            vertices,
-            history,
-            prefix,
-            hair,
-        } = places;
+        let Places { bodies, hair } = places;
         let rings = |piece: &Piece| hair.and_then(|h| h.rings(piece));
         let pieces: Vec<_> = (actor.pieces.iter())
             .filter(|p| rings(p).is_none())
             .collect();
         let mut parts = Vec::with_capacity(pieces.len());
-        let count = pieces.iter().map(|p| p.range.len()).sum();
-        let (mut data, mut finish) = (Vec::new(), Vec::new());
-        data.try_reserve_exact(count)?;
-        finish.try_reserve_exact(count)?;
         let mut cloth = cloth::Simulation::new(actor.walk.clone(), actor.rotation);
         let clothes = actor.pieces.iter().filter(|p| p.cloth.is_some());
         let clothes: Vec<_> = clothes.map(|p| p.wear).collect();
@@ -214,19 +207,15 @@ impl Skinner {
                 u32::MAX
             };
             let mut lids = piece.lids.iter().peekable();
-            let first = piece.range.start;
+            let own = bodies.own(&piece.range);
             parts.push(Dispatch {
+                first: own.start,
+                count: own.len() as u32,
                 cloth: attachment,
-                contact: u32::from(actor.spare.is_some()),
-                bind: data.len() as u32,
-                vertex: first - prefix,
-                position: first,
-                count: piece.range.len() as u32,
+                ..Dispatch::zeroed()
             });
-            for (i, v) in s.vertices[first as usize..piece.range.end as usize]
-                .iter()
-                .enumerate()
-            {
+            let corners = &s.vertices[piece.range.start as usize..piece.range.end as usize];
+            let bound = corners.iter().enumerate().map(|(i, v)| {
                 let rest = v.position.truncate();
                 // The spare high byte selects a cloth-cell frame. Attached
                 // vertices need only their residual and original normal.
@@ -239,11 +228,7 @@ impl Skinner {
                                 // With a cloth-cell anchor the weight word
                                 // is free. Preserve the original point for
                                 // marks, before subtracting the anchor.
-                                weight: if actor.spare.is_some() {
-                                    rest_word(rest)
-                                } else {
-                                    [0, 0]
-                                },
+                                weight: rest_word(rest),
                             },
                         )
                     } else if let Some((_, lid)) = lids.next_if(|(k, _)| *k as usize == i) {
@@ -251,14 +236,15 @@ impl Skinner {
                     } else {
                         (rest, weights(rest, &actor.walk, piece.region, None))
                     };
-                data.push(Binding {
+                Bound::from(&Binding {
                     rest,
                     normal: v.normal.truncate(),
                     joint,
                     weight,
-                });
-                finish.push([v.position.w, v.normal.w]);
-            }
+                })
+            });
+            let bound: Vec<_> = bound.collect();
+            bodies.bind(stage, own.start, &bound)?;
         }
         cloth.wear(clothes.iter().map(|w| w.shows(actor.dress)));
         if let Some(floor) = cloth.hangs().then(|| Footing::new(s)).flatten() {
@@ -272,28 +258,21 @@ impl Skinner {
         let bytes = (cloth.len() + 1) * size_of::<cloth::Correction>();
         let motion = Buffer::new(g, bytes as u64, Usage::STORAGE_BUFFER, true)?;
         motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
-        let binding = stage.upload(&data, Usage::empty())?;
-        let finish = stage.upload(&finish, Usage::empty())?;
         let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
         // The last two rows are for a seat.
         let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch], pieces: &[&Piece]| {
             // Hair lies behind everything else, whatever its number is.
-            let from = parts.iter().map(|p| p.vertex).min();
-            let to = parts.iter().map(|p| p.vertex + p.count).max();
+            let from = parts.iter().map(|p| p.first).min();
+            let to = parts.iter().map(|p| p.first + p.count).max();
             let (Some(from), Some(to)) = (from, to) else {
                 return Ok(None);
             };
-            let (live, lead) = vertices.run::<Vertex>(from..to);
-            let (places, start) = history.runs(prefix + from..prefix + to);
-            let [binding, palette, mapping, motion, finish] =
-                [&binding, &palette, &mapping, &motion, &finish].map(|b| b.desc()[0]);
+            let (bound, lead) = bodies.bound(from..to, [&palette, &mapping, &motion]);
             let parts = parts.iter().map(|p| Dispatch {
-                vertex: p.vertex - from + lead,
-                position: p.vertex - from + start,
+                place: p.first - from + lead,
                 ..*p
             });
-            let bound = places.map(|new| [binding, palette, live, new, mapping, motion, finish]);
             anyhow::Ok(Some(Group {
                 parts: parts.collect(),
                 wear: pieces.iter().map(|p| p.wear).collect(),
@@ -305,12 +284,11 @@ impl Skinner {
                 .pieces
                 .iter()
                 .filter_map(|p| Some((p.wear, rings(p)?)));
-            let (wear, parts) = own
+            let (wear, parts): (Vec<_>, Vec<_>) = own
                 .map(|(wear, rings)| {
                     let part = Dispatch {
-                        bind: rings.start,
+                        first: rings.start,
                         count: rings.len() as u32,
-                        cloth: u32::MAX,
                         ..Dispatch::zeroed()
                     };
                     (wear, part)
@@ -329,13 +307,14 @@ impl Skinner {
             hair: hair.map(threads).transpose()?,
             garments: group(&parts[bare..], &pieces[bare..])?,
             parts,
-            dress: Dress {
-                now: actor.dress,
+            dress: Change {
+                now: Dress {
+                    on: actor.dress,
+                    open: 0,
+                },
                 last: None,
             },
             clothes,
-            binding,
-            _finish: finish,
             mapping,
             motion,
             cloth: Some((cloth, Vec::new())),
@@ -358,13 +337,20 @@ impl Skinner {
     /// The vertices move, beyond a new entry in their history. A new wound
     /// and other clothes move them too, whatever the clock says.
     pub fn moving(&self, frame: &Frame, dress: u32) -> bool {
-        self.time != Some(frame.time) || self.wounded || self.dress.last != Some(dress)
+        self.time != Some(frame.time)
+            || self.wounded
+            || self.dress.last.map(|last| last.on) != Some(dress)
     }
 
     /// What he wears in the pose that has been handed over, if that differs
     /// from the last one.
-    pub fn changed_into(&self) -> Option<u32> {
+    pub fn changed_into(&self) -> Option<Dress> {
         (self.dress.last != Some(self.dress.now)).then_some(self.dress.now)
+    }
+
+    /// These items have been cut open.
+    pub fn tear(&mut self, items: u32) {
+        self.dress.now.open |= items;
     }
 
     /// Hand over a new pose and let the thread pool solve the clothing on it.
@@ -380,8 +366,8 @@ impl Skinner {
         if self.begun || !self.dirty(frame, dress) {
             return Ok(());
         }
-        if self.dress.now != dress {
-            self.dress.now = dress;
+        if self.dress.now.on != dress {
+            self.dress.now.on = dress;
             let (cloth, _) = self.cloth.as_mut().context("the clothing is away")?;
             cloth.wear(self.clothes.iter().map(|w| w.shows(dress)));
         }

@@ -1,7 +1,8 @@
 //! Keep shader triangle and vertex IDs in source order. Wind refits read
 //! a permanent device-local suffix. Immutable BLASes only need their
-//! positions until the initial build fence has retired.
-use super::{Buffer, Part, Scene, Staging, Tail, Usage, Vertex, World, triangles};
+//! positions until the initial build fence has retired. People have their
+//! corners elsewhere (bodies.rs), and their faces count from the first one.
+use super::{Buffer, Kind, Part, Scene, Staging, Tail, Usage, Vertex, World, triangles};
 use anyhow::{Result, ensure};
 use ash::vk;
 use bytemuck::Zeroable;
@@ -9,13 +10,13 @@ use bytemuck::Zeroable;
 pub(crate) const STREAM_BLOCK_VERTICES: u32 = 1024;
 
 impl World {
-    /// Foliage and joint skinning mutate local vertices. Rigid movement and arbitrary
-    /// instances change transforms, so their source vertices can stay fixed.
+    /// Wind mutates local vertices. Rigid movement and arbitrary instances
+    /// change transforms, so their source vertices can stay fixed.
     pub fn stream_limit(scene: &Scene, threads: Option<&Tail>) -> usize {
         let first = scene
             .parts
             .iter()
-            .filter(|p| p.kind.deforms())
+            .filter(|p| p.kind == Kind::Foliage)
             .flat_map(|p| triangles(scene, p))
             .min();
         let end = scene.surfaces(threads).len();
@@ -31,10 +32,8 @@ struct BuildIndices {
 }
 
 impl BuildIndices {
-    fn new(scene: &Scene, prefix: u32, threads: Option<&Tail>) -> Result<Self> {
-        let rebase = |p: &Part| {
-            prefix != 0 && p.kind.deforms() && !p.spare && !threads.is_some_and(|t| t.has(p))
-        };
+    fn new(scene: &Scene, prefix: u32) -> Result<Self> {
+        let rebase = |p: &Part| prefix != 0 && p.kind == Kind::Foliage;
         ensure!(
             prefix.is_multiple_of(STREAM_BLOCK_VERTICES) && prefix as usize <= scene.vertices.len(),
             "invalid streaming prefix"
@@ -81,7 +80,7 @@ impl MeshInputs {
         prefix: u32,
         threads: Option<&Tail>,
     ) -> Result<Self> {
-        let build = BuildIndices::new(scene, prefix, threads)?;
+        let build = BuildIndices::new(scene, prefix)?;
         let usage =
             Usage::SHADER_DEVICE_ADDRESS | Usage::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let live = &scene.surfaces(threads)[prefix as usize..];
@@ -91,8 +90,16 @@ impl MeshInputs {
             if live.is_empty() { &empty } else { live },
             usage | Usage::TRANSFER_SRC,
         )?;
+        let people = scene.people();
         let faces = threads.map_or(scene.indices.len(), |t| 3 * t.triangle as usize);
-        let indices = stage.upload(&scene.indices[..faces], usage)?;
+        let theirs = people.map_or(faces, |p| 3 * p.triangle as usize);
+        let first = people.map_or(0, |p| p.vertex);
+        let (rest, theirs) = scene.indices[..faces].split_at(theirs);
+        ensure!(
+            theirs.iter().all(|&id| id >= first),
+            "somebody shares a corner with something else"
+        );
+        let indices = stage.upload_then(rest, theirs, |id| id - first, usage)?;
         let wind_indices = if build.rebased.is_empty() {
             None
         } else {
@@ -104,8 +111,10 @@ impl MeshInputs {
             // A static part may use both sides of the split. Give the build
             // its original global indices and exact float positions, with no
             // temporary normal, colour or material storage.
-            let still = (scene.parts.iter())
-                .filter(|p| !p.kind.deforms() && !threads.is_some_and(|t| t.has(p)));
+            let own = |p: &&Part| people.is_some_and(|s| p.first >= s.triangle);
+            let still = (scene.parts.iter()).filter(|p| {
+                p.kind != Kind::Foliage && !own(p) && !threads.is_some_and(|t| t.has(p))
+            });
             let end = still.flat_map(|p| triangles(scene, p)).max();
             let still = &scene.vertices[..end.map_or(1, |&i| i as usize + 1)];
             Some(stage.upload_each(still, |v| v.position.truncate().to_array(), usage)?)
@@ -119,12 +128,17 @@ impl MeshInputs {
         })
     }
 
+    /// Where the faces of a part begin that is not moved by the wind.
+    pub(super) fn faces(&self, index: usize) -> u64 {
+        self.indices.address() + u64::from(self.first[index]) * 4
+    }
+
     pub(super) fn triangles(
         &self,
         index: usize,
         part: &Part,
     ) -> vk::AccelerationStructureGeometryTrianglesDataKHR<'static> {
-        let (vertices, stride, indices) = if part.kind.deforms() {
+        let (vertices, stride, indices) = if part.kind == Kind::Foliage {
             (
                 &self.vertices,
                 size_of::<Vertex>(),
@@ -152,7 +166,6 @@ impl MeshInputs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::motion::Kind;
     use std::path::Path;
 
     #[test]
@@ -172,15 +185,15 @@ mod tests {
         ];
         scene.indices.clone_from(&source);
         assert_eq!(World::stream_limit(&scene, None), 2050);
-        let full = BuildIndices::new(&scene, 0, None)?;
+        let full = BuildIndices::new(&scene, 0)?;
         assert_eq!(full.first, [0, 3, 9, 12]);
         assert!(full.rebased.is_empty());
-        let split = BuildIndices::new(&scene, 2048, None)?;
+        let split = BuildIndices::new(&scene, 2048)?;
         assert_eq!(split.first, [0, 0, 9, 6]);
         assert_eq!(split.rebased, [952, 953, 954, 954, 955, 952, 4, 3, 2]);
         assert_eq!(scene.indices, source);
-        assert!(BuildIndices::new(&scene, 2050, None).is_err());
-        assert!(BuildIndices::new(&scene, 3072, None).is_err());
+        assert!(BuildIndices::new(&scene, 2050).is_err());
+        assert!(BuildIndices::new(&scene, 3072).is_err());
         Ok(())
     }
 
@@ -189,9 +202,9 @@ mod tests {
         let mut scene = Scene::load(Path::new("fixtures/room/room.json"))?;
         scene.vertices.resize(2048, Vertex::zeroed());
         assert_eq!(World::stream_limit(&scene, None), 2048);
-        let split = BuildIndices::new(&scene, 2048, None)?;
+        let split = BuildIndices::new(&scene, 2048)?;
         assert!(split.rebased.is_empty());
-        assert!(BuildIndices::new(&scene, 3072, None).is_err());
+        assert!(BuildIndices::new(&scene, 3072).is_err());
         Ok(())
     }
 }

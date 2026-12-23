@@ -3,57 +3,38 @@
 // scalp are attached instances, independent of the deforming vertex span.
 layout(local_size_x=128) in;
 #include "joints.glsl"
-struct Bind { vec3 rest; uint joint; vec3 normal; uint weight; };
-struct Vertex { vec4 p; vec4 n; vec4 color; vec4 tex; };
-layout(std430,binding=0) readonly buffer Source { Bind source[]; };
-layout(std430,binding=2) writeonly buffer Mesh { Vertex vertices[]; };
-// Last frame's positions lie in another run and wait there for its successor.
-layout(std430,binding=3) writeonly buffer Positions { vec4 positions[]; };
+#include "packed.glsl"
+// Five words for each corner: its place, its normal, its joints and their
+// shares.
+layout(std430,binding=0) readonly buffer Source { uint source[]; };
+// Last frame's places lie in another run and wait there for its successor.
+layout(std430,binding=2) writeonly buffer Places { uvec4 places[]; };
 struct Link { uint ab; uint cd; uint uv; };
 struct Correction { vec4 offset; vec4 turn; };
-layout(std430,binding=4) readonly buffer Threads { Link ties[]; };
-layout(std430,binding=5) readonly buffer Cloth { Correction corrections[]; };
-// Roughness and specular weight. They share a vector with the place and the
-// normal, and the card writes such a pair of vectors whole much faster.
-layout(std430,binding=6) readonly buffer Finish { vec2 finish[]; };
+layout(std430,binding=3) readonly buffer Threads { Link ties[]; };
+layout(std430,binding=4) readonly buffer Cloth { Correction corrections[]; };
 layout(push_constant) uniform Dispatch {
-    uint bindStart;
-    uint vertexStart;
-    uint positionStart;
+    uint first;
+    uint place;
     uint count;
     uint cloth;
-    // The lowest bit asks for marks, the rest is the row of a seat.
-    uint contact;
+    uint seat;
 } part;
 
 void main(){
     uint i=gl_GlobalInvocationID.x;
     if(i>=part.count)return;
-    Bind v=source[part.bindStart+i];
-    uint index=part.vertexStart+i;
-    bool fitted=(v.joint>>24u)!=0u;
-    // Motion needs xyz. The spare word carries the immutable bind
-    // coordinate used for stains, even when cloth moves off the body.
-    float rest=1.;
-    if((part.contact&1u)!=0u){
-        uint code=v.weight;
-        if(!fitted){
-            // 0.6 mm steps over the box of a standing man, as in rest_word.
-            vec3 last=vec3(1364.,1039.,2997.);
-            uvec3 q=uvec3(clamp(round((v.rest+vec3(.42,.33,.045))*1625.),vec3(0.),last));
-            code=(q.z*1040u+q.y)*1365u+q.x;
-        }
-        // Step over the words that a float may not keep, for either sign.
-        code+=code>=0x7f000000u?0x01800000u:0x00800000u;
-        rest=uintBitsToFloat(code);
-    }
+    uint at=5u*(part.first+i);
+    uint joint=source[at+3u];
+    vec3 rest=restPlace(source[at],source[at+1u]);
+    vec3 n=unpackNormal(source[at+2u]);
+    bool fitted=(joint>>24u)!=0u;
     vec3 p=vec3(0.);
-    vec3 n=v.normal;
     if(!fitted){
         vec4 q;
-        blend(v.joint,v.weight,q,p);
-        p+=rotate(q,v.rest);
-        n=rotate(q,v.normal);
+        blend(joint,source[at+4u],q,p);
+        p+=rotate(q,rest);
+        n=rotate(q,n);
     }
     if(part.cloth!=0xffffffffu){
         Link seam=ties[part.cloth+i];
@@ -67,13 +48,9 @@ void main(){
             turn+=c.turn*(dot(turn,c.turn)<0.?-mixIn[k]:mixIn[k]);
         }
         turn=normalize(turn);
-        if(fitted)p+=rotate(turn,v.rest);
+        if(fitted)p+=rotate(turn,rest);
         n=rotate(turn,n);
     }
-    uint seat=part.contact>>1u;
-    if(seat!=0u)press(p,n,joints[seat],joints[seat+1u]);
-    positions[part.positionStart+i]=vec4(p,rest);
-    vec2 skin=finish[part.bindStart+i];
-    vertices[index].p=vec4(p,skin.x);
-    vertices[index].n=vec4(n,skin.y);
+    if(part.seat!=0u)press(p,n,joints[part.seat],joints[part.seat+1u]);
+    places[part.place+i]=uvec4(floatBitsToUint(p),packNormal(n));
 }
