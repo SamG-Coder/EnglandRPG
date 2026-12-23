@@ -60,7 +60,10 @@ fn combat_walking_about_fells_nobody() {
     for seed in 0..12 {
         // Some of the time both wear a harness.
         let trunk = [0., 0., 20.][seed as usize % 3];
-        let burden = Burden { trunk, head: 0.2 * trunk };
+        let burden = Burden {
+            trunk,
+            head: 0.2 * trunk,
+        };
         duel.dress(&[0; 2], &[burden; 2]);
         for engaged in [false, true] {
             let sunk = wander(&mut duel, &floor, seed, 10., engaged);

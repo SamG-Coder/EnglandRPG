@@ -177,15 +177,7 @@ impl Balance {
         p
     }
 
-    fn step(
-        &mut self,
-        com: Vec3,
-        feet: [Patch; 2],
-        goal: Vec2,
-        friction: f32,
-        mass: f32,
-        dt: f32,
-    ) {
+    fn step(&mut self, com: Vec3, feet: [Patch; 2], goal: Vec2, friction: f32, mass: f32, dt: f32) {
         let g = &mut self.gauge;
         // The same legs have to drive and to carry what he wears as well.
         let left = MASS / mass;

@@ -133,7 +133,11 @@ impl System for Dress {
             man.make_room(*dress, now.dt);
         }
         if let Some(bout) = &mut now.bout {
-            let burdens = self.men.iter().zip(&all).map(|(man, &dress)| man.burden(dress));
+            let burdens = self
+                .men
+                .iter()
+                .zip(&all)
+                .map(|(man, &dress)| man.burden(dress));
             bout.duel.dress(&all, &burdens.collect::<Vec<_>>());
         }
         Ok(())

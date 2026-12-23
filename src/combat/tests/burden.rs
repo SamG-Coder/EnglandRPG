@@ -13,7 +13,11 @@ fn go(duel: &mut Duel, floor: &Footing, gait: &mut Locomotion, eye: &mut Vec3, w
     let walk = duel.walk(0);
     let frame = gait.step(&walk, *eye - Vec3::Z * EYE, STEP, |_| 0.).frame;
     duel.step(floor, frame, *eye, STEP);
-    assert!(!duel.down(), "he fell: {:?}", duel.fighters[0].support.gauge);
+    assert!(
+        !duel.down(),
+        "he fell: {:?}",
+        duel.fighters[0].support.gauge
+    );
 }
 
 /// He stands at `y`, with the other man out of reach behind him.
@@ -50,7 +54,12 @@ fn run(burden: Burden) -> [f32; 3] {
 fn combat_a_man_in_harness_starts_later_and_runs_nearly_as_fast() {
     let (bare, harness) = (run(Burden::default()), run(HARNESS));
     let share = |i: usize| harness[i] / bare[i];
-    println!("start {:.3}, run {:.3}, stop {:.3}", share(0), share(1), share(2));
+    println!(
+        "start {:.3}, run {:.3}, stop {:.3}",
+        share(0),
+        share(1),
+        share(2)
+    );
     assert!((0.85..0.97).contains(&share(1)));
     assert!(share(0) < share(1) && share(0) > 0.7);
 }
