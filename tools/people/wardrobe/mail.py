@@ -547,10 +547,10 @@ def lining(coat, motion, place, seat):
     sees them until he lifts an arm or bends. Then a fold opens, and without
     them the padding would show."""
     row, seats = Row(), []
-    tree = cKDTree(place["point"])
+    arms = dict(zip(cut.SLEEVES, ARMS, strict=True))
     carried = motion.foot(seat)
     for name in cut.NAMES:
-        piece = Piece(coat, name)
+        piece, arm = Piece(coat, name), arms.get(name, 0.0)
         low, high = (f(piece.flat.reshape(-1, 2), axis=0) for f in (np.min, np.max))
         j, i = np.meshgrid(*(np.arange(int(d / s) + 2) for d, s in zip((high - low)[::-1], (links.ROW, PITCH))), indexing="ij")
         q = np.stack((low[0] + (i + 0.5 * (j % 2)) * PITCH, low[1] + (j + 0.5) * links.ROW), -1).reshape(-1, 2)
@@ -561,13 +561,14 @@ def lining(coat, motion, place, seat):
         motion.attach(name, chart / aketon.DETAIL)
         cells = motion.maps.pop()
         foot, out = motion.foot(cells)
-        # Not beyond a hem, and not where one sees the coat in a sleeve.
+        # Not beyond a hem, and not where one sees the coat in a sleeve. A cuff
+        # hangs beside the skirt, so a sleeve asks the links of its own arm.
         point = foot + SEAT * out
-        _, near = tree.query(point)
-        clear = place["edge"][near] > np.where(place["arm"][near] > 0.5, MOUTH, RIM)
+        part = np.flatnonzero(place["arm"] == arm)
+        near = part[cKDTree(place["point"][part]).query(point)[1]]
+        clear = place["edge"][near] > (MOUTH if arm else RIM)
         clear &= beside(foot, out, *carried) > HOLE
         _, along, up = piece.take(chart[clear])
-        arm = dict(zip(cut.SLEEVES, ARMS, strict=True)).get(name, 0.0)
         row.add(point=point[clear], along=along, up=up, pitch=PITCH, row=j[clear], turn=-1.0, arm=arm, edge=2.0 * MOUTH)
         seats.append(cells[clear])
     more = row.all()

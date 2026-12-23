@@ -260,6 +260,20 @@ class Shirt(unittest.TestCase):
         carried = np.concatenate((foot, moving.foot(seat)[0]))
         self.assertLess(cKDTree(carried).query(spots)[0].max(), 1.2 * mail.HOLE)
 
+    def test_a_cuff_beside_the_skirt_gets_no_links_of_its_own(self):
+        moving = motion.Motion(self.surface, self.man, motion.looseness(self.surface, self.man), 4.0)
+        # This sleeve ends a hand above the wrist, which touches the skirt.
+        cuff = (self.place["arm"] == mail.ARMS[0]) & (self.place["edge"] < 120.0)
+        short = {k: v[~cuff] for k, v in self.place.items()}
+        short["edge"] = short["edge"] - 120.0 * (short["arm"] == mail.ARMS[0])
+        skirt = {k: v[cuff] for k, v in self.place.items()}
+        skirt.update(point=skirt["point"] + 9.0, arm=0.0 * skirt["arm"], edge=500.0 + skirt["edge"])
+        seat = mail.held(short, moving)
+        whole = {k: np.concatenate((short[k], skirt[k])) for k in short}
+        more, _ = mail.lining(self.surface, moving, whole, seat)
+        self.assertGreater(cuff.sum(), 300)
+        self.assertFalse((more["arm"] == mail.ARMS[0]).any())
+
     def test_rows_beside_a_seam_get_one_distance_again(self):
         # The cut lies flat on a table, back under front.
         flat = cut.pieces(self.shape)
