@@ -17,6 +17,8 @@ const TAKEN: f32 = 0.40;
 const CLEAR: f32 = 1.10;
 const FREE: f32 = 1.20;
 const OUT: f32 = 1.70;
+/// Seconds in which his body goes over from that to his guard.
+const TURNS: f32 = 0.20;
 /// He puts it back at this share of the pace.
 const BACK: f32 = 0.8;
 /// Seconds in which his arm goes over from the walk.
@@ -137,6 +139,9 @@ pub(super) struct Gird {
     waits: bool,
     /// Seconds along the way out.
     at: f32,
+    /// His arm goes where the stroke asks, and how far his body does so too.
+    guards: bool,
+    taken_up: f32,
     /// Where the sword is, and where it was a step ago.
     place: [Rigid; 2],
     palm: Rigid,
@@ -150,6 +155,8 @@ impl Gird {
             drawn,
             waits: false,
             at: if drawn { OUT } else { 0. },
+            guards: drawn,
+            taken_up: f32::from(u8::from(drawn)),
             place: [super::STOWED; 2],
             palm: Rigid::ID,
             lay: Rigid::ID,
@@ -174,11 +181,11 @@ impl Gird {
 
     /// The pose to reach for while he draws, and then what the stroke asks.
     pub fn pose(&self, stroke: Guard) -> Guard {
-        if self.at >= OUT {
+        if self.guards && self.taken_up >= 1. {
             return stroke;
         }
         let [height, turn, joints @ ..] = way(self.at);
-        Guard {
+        let way = Guard {
             grip: Vec3 {
                 z: height,
                 ..CARRY.grip
@@ -186,7 +193,18 @@ impl Gird {
             turn,
             joints: Some(joints),
             ..CARRY
-        }
+        };
+        let arm = if self.guards { stroke } else { way };
+        arm.on(way.blend(stroke, ease(self.taken_up)))
+    }
+
+    /// Before a foe he takes his guard as soon as the sword is his to use. If
+    /// he let it sink first, its point would come down into the ground that
+    /// he walks over.
+    fn take_up(&mut self, guards: bool, dt: f32) {
+        self.guards = self.at >= OUT || guards && self.free();
+        let step = if self.guards { dt } else { -dt } / TURNS;
+        self.taken_up = (self.taken_up + step).clamp(0., 1.);
     }
 
     /// How far his arm is no longer that of the walk.
@@ -312,6 +330,9 @@ impl Fighter {
             return;
         }
         if gird.free() && !self.sword.held() {
+            // It fell out of his hand. The other one leaves the scabbard.
+            gird.at = (before + dt).min(OUT);
+            gird.take_up(false, dt);
             return;
         }
         // Whoever gives up leaves it at his side, or has it in his hand until
@@ -325,11 +346,11 @@ impl Fighter {
         } else {
             (before - BACK * dt).max(0.)
         };
-        // He may strike before it has sunk. When he puts it away he ends his
-        // stroke first and leaves his guard.
-        if gird.free() && (self.stroke.in_use() || !out && !self.stroke.sunk()) {
+        // When he puts it away he ends his stroke first and leaves his guard.
+        if gird.free() && !out && !self.stroke.sunk() {
             gird.at = OUT;
         }
+        gird.take_up(!self.stroke.at_peace(), dt);
         if before <= 0. && gird.at > 0. {
             self.bare = false;
             // Nothing in his hand has to keep clear of him yet.

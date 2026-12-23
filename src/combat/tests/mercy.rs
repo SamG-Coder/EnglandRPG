@@ -103,9 +103,9 @@ impl Pace {
         }
     }
 
-    /// Nobody leaps.
+    /// Nobody leaps. On its way into his guard the sword hand is quickest.
     fn even(&self) -> bool {
-        self.hand < 4.5 && self.turn.0 < 14. && self.finger < 30.
+        self.hand < 4.5 && self.turn.0 < 16. && self.finger < 30.
     }
 }
 
