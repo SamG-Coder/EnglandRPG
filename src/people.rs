@@ -10,6 +10,8 @@ pub(crate) use bound::{BEFORE, BEHIND, Block, Board, Held};
 mod carry;
 pub(crate) use carry::Hold;
 pub(crate) mod cloth;
+mod curve;
+pub(crate) use curve::Curve;
 mod digits;
 pub(crate) use digits::grip_bends;
 pub(crate) mod eat;

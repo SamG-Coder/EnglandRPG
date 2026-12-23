@@ -52,6 +52,28 @@ Sources: Matsuura and others, [Journal of Equine Science 19, 2008](https://doi.o
 
 [tack.py](../../../tools/beasts/tack.py) lays every thing on the skin and on what is below it. A strap is pulled tight over whatever is in its way, so it neither cuts in nor hangs in the air. Leather, linen and wool are the swatches that the [men](fabric.md) wear, and the card keeps those once. The wood has a swatch of its own.
 
+## How he moves
+
+[gait.rs](../../../src/beasts/gait.rs) says when each hoof lands and lifts, and what trunk, neck and tail do meanwhile. [stride.rs](../../../src/beasts/stride.rs) walks him. It has a clock of 120 steps a second, so he goes the same way at every frame rate. A hoof stays where it was put. Once it is lifted it aims for the place that his body will pass over in the middle of its next time on the ground, whatever he does until then.
+
+| | Walk | Trot | Canter |
+|---|---:|---:|---:|
+| Speed on the level | 1.4 m/s | 2.9 m/s | 5.0 m/s |
+| A stride takes | 0.97 s | 0.60 s | 0.46 s |
+| Published | 0.9 to 1.4 s [2] | 0.63 s [3] | 0.50 s [3] |
+| A hoof holds, share of the stride | 0.62 | 0.40 | 0.36, hind 0.39 |
+| Published | 0.55 to 0.75 [2], 0.61 [3] | 0.35 to 0.44 [1, 3] | 0.39 to 0.40 [3] |
+| Hooves in the order | hind, fore, one side after the other | two of a diagonal together | one hind, a pair, the leading fore one |
+| Bend of the elbow, from the least to the most | 69° | 75° | 61° |
+| Bend of the knee | 51° | 79° | 86° |
+| Stifle and hock | 38° | 54° | 54° |
+| Withers up and down | 2.7 cm | 4.2 cm | 11.3 cm |
+| A hoof slides on the ground, at most | 2 mm | 3 mm | 5 mm |
+
+He goes over from the walk to the trot at 2.0 m/s and to the canter at 4.1 m/s, as ponies did at about 2 and 4 to 5 m/s [1]. On the way down he changes a little later. On a bend the inner legs lead. When he stops he puts every hoof right that is more than 7 cm from its place, and before he goes he puts down the hind leg that rested. He can turn on the spot.
+
+The sources are for times and speeds: [1] Clayton and Hobbs, [Animals 9, 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6826507). [2] Renders and Vincelette, [Horse gaits on tracks, 2022](https://www.intechopen.com/chapters/83285). [3] Bragança and others, [Scientific Reports 10, 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7576586/). How far the joints bend, how high the trunk rises and when the head nods is general knowledge from memory and was judged by eye. No gait of a pony with a load or on a slope was measured.
+
 ## His file
 
 `horse.json`, `grey.json` and `brown.json` list the same items. An item has corners, triangles, sections by layer and, if it wants them, a `chart`, a `tint` with other colours, and `"worn": false` for what he does not wear at the start. A section may name a chart of its own. A review puts things on him with `{ "tack": [0, ["halter", "lead"]] }`, and `{ "beast": [0, {}] }` lets him stand still.
