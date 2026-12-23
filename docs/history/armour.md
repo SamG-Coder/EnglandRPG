@@ -31,6 +31,7 @@ What an English man on foot or a mounted archer could wear between Poitiers and 
 - **E** The rows run round the body and round the sleeves. Each row leans one way and the next one leans the other way. The neck slit is laced. Old shirts were cut up to mend and widen others, and valets cleaned mail by rolling it in barrels (1 pp. 45–49 and the photographs of 2).
 - **E** Bought by the Tower in 1364 to 1369 for 16s to 46s 8d in iron, most for 24s to 26s 8d. Steel cost 66s 8d and more (1 p. 47).
 - **R** Iron, all riveted, links of 12.4 mm outside in body and sleeves. Every link is modelled and goes through four others. On a stout man there are about 20,800, which are 10.3 kg of iron. Sleeves to just below the elbow, hem at the middle of the thigh, a girdle that takes part of the weight off the shoulders. Dull grey from oil and use, brown where cloth and sweat touch it. The neck is an open slit without the collar that new shirts had, because the aventail lies over it.
+- **C** Some 1,800 more links lie in the folds of the coat, where the shirt hangs clear of it. No real shirt has them. They keep the padding from showing when he lifts an arm or bends, and they do not count in the weight.
 
 ### Bascinet and aventail
 
