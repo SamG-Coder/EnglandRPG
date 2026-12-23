@@ -47,6 +47,8 @@ struct Item {
     worn: bool,
     /// The chart that its corners name, if they name one.
     chart: Option<String>,
+    /// Other colours for its corners than its mesh has, for a pony of another coat.
+    tint: Option<String>,
     sections: Vec<Section>,
 }
 
@@ -60,6 +62,9 @@ struct Section {
     layer: Layer,
     triangles: usize,
 }
+
+/// The root of half the light of a corner, and how rough it is, from 0 to 255.
+type Tint = [u8; 4];
 
 pub(super) struct Beast {
     folder: PathBuf,
@@ -92,8 +97,13 @@ impl Beast {
             triangles += item.triangles;
             let mesh = item.vertices * size_of::<Vertex>() + 12 * item.triangles;
             let hold = item.vertices * size_of::<Weights>();
-            for (end, bytes) in [("bin", mesh), ("hold", hold)] {
-                let file = folder.join(format!("{}.{end}", item.asset));
+            let mut files = vec![(&item.asset, "bin", mesh), (&item.asset, "hold", hold)];
+            if let Some(tint) = &item.tint {
+                ensure!(resident::identifier(tint), "invalid colours of a horse");
+                files.push((tint, "tint", item.vertices * size_of::<Tint>()));
+            }
+            for (name, end, bytes) in files {
+                let file = folder.join(format!("{name}.{end}"));
                 let f = fs::metadata(&file);
                 let f = f.with_context(|| format!("opening {}", file.display()))?;
                 ensure!(f.len() == bytes as u64, "wrong size of {}", file.display());
@@ -164,6 +174,14 @@ impl Beast {
                 "a corner of {} without a joint",
                 item.asset
             );
+            if let Some(tint) = &item.tint {
+                let file = self.folder.join(format!("{tint}.tint"));
+                let mut tints: Vec<Tint> = vec![];
+                bulk::read(&mut tints, item.vertices, &file, 0)?;
+                for (v, tint) in scene.vertices[start..].iter_mut().zip(tints) {
+                    dye(v, tint);
+                }
+            }
             bulk::each(&mut scene.vertices[start..], |_, piece| {
                 piece
                     .iter_mut()
@@ -222,6 +240,12 @@ fn carried(it: &Weights) -> bool {
     it.joint.iter().all(|&j| usize::from(j) < beasts::COUNT)
         && it.joint[3] == 0
         && shares[0] + shares[1] <= 65535
+}
+
+fn dye(v: &mut Vertex, tint: Tint) {
+    let [r, g, b, rough] = tint.map(|t| f32::from(t) / 255.);
+    v.color = Vec4::new(2. * r * r, 2. * g * g, 2. * b * b, v.color.w);
+    v.position.w = rough;
 }
 
 /// Lay a corner down as the card keeps him, and find its chart.
