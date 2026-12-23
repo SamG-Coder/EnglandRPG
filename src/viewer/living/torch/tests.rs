@@ -571,13 +571,12 @@ fn room_beside_the_sword(it: &Alone) -> [f32; 2] {
 
 #[test]
 fn it_never_appears_in_his_fist_or_goes_out_of_it_before_the_lens() {
-    let (mut nearest, mut early) = ([f32::MAX; 2], [0; 2]);
+    let (mut nearest, mut early, mut step) = ([f32::MAX; 2], [0; 2], 0f32);
     for k in 0..24 {
         let (sin, cos) = (k as f32 * std::f32::consts::TAU / 24.).sin_cos();
         for (far, up) in [(3.4, 1.8), (1.65, 1.7), (2.6, 3.4)] {
             let mut it = Alone::new(0., 60.);
             it.lens = Vec3::new(far * sin, far * cos, up);
-            // Whenever something of it is seen, he has it in his fist.
             let mut fist = None;
             for coming in [true, false] {
                 it.press(K::KeyL);
@@ -586,18 +585,27 @@ fn it_never_appears_in_his_fist_or_goes_out_of_it_before_the_lens() {
                 let has = all.last().unwrap().0;
                 assert_eq!(has.is_some(), coming, "from {}", it.lens);
                 let fist = *fist.get_or_insert_with(|| has.unwrap().1);
+                // It starts at his belt or ends there, where nobody sees it,
+                // and slides between that place and his fist.
                 let mut there: Vec<_> = all.iter().filter_map(|(glimpse, _)| *glimpse).collect();
                 if !coming {
                     there.reverse();
                 }
                 assert_eq!(there[0].0, 0, "it is seen at his belt from {}", it.lens);
+                for pair in there.windows(2) {
+                    step = step.max(pair[0].1.distance(pair[1].1));
+                }
                 for (glimpse, room) in all {
                     let held = glimpse.is_some_and(|(_, at)| at.distance(fist) < 0.01);
-                    // Along the line through his front and his back nothing
-                    // is seen before, and over his head only its crown.
-                    if let Some((seen, _)) = glimpse.filter(|_| !held && sin.abs() < 0.3) {
-                        let above = usize::from(up > 3.);
-                        early[above] = early[above].max(seen);
+                    // From behind him, where the lens of the game is, and
+                    // from before him little of it is seen before he has it.
+                    let side = match cos {
+                        0.9.. if sin < 0.1 => Some(0),
+                        ..-0.9 => Some(1),
+                        _ => None,
+                    };
+                    if let Some((side, (seen, _))) = side.zip(glimpse).filter(|_| !held) {
+                        early[side] = early[side].max(seen);
                     }
                     let shaft = if held { room[0] } else { f32::MAX };
                     nearest = [nearest[0].min(shaft), nearest[1].min(room[1])];
@@ -607,8 +615,9 @@ fn it_never_appears_in_his_fist_or_goes_out_of_it_before_the_lens() {
     }
     println!("the shaft and his arm keep {nearest:.3?} m from the sword at his side");
     println!("{early:?} of 15 points on it are seen before it is in his fist");
+    println!("it moves {step:.3} m in a picture at the most");
     assert!(nearest[0] > 0.01 && nearest[1] > 0.);
-    assert!(early[0] == 0 && early[1] < 5);
+    assert!(early[0] < 3 && early[1] < 7 && step < 0.08);
 }
 
 #[test]
