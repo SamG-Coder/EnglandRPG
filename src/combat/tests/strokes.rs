@@ -630,3 +630,16 @@ fn at_random(make: &'static Make, few: usize) {
     );
     assert!(lost <= few && strained <= few && own <= 9 + few && missed <= few);
 }
+
+/// Hunger and a night without sleep take from the strength of a cut.
+#[test]
+fn combat_a_hungry_man_cuts_less_deep() {
+    let depth = |vigour| {
+        let (mut duel, floor) = mannequins();
+        duel.feel(vigour);
+        blows::swing(&mut duel, &floor, blows::Try::quick(0., 1.1)).buried
+    };
+    let [fresh, weak] = [1., 0.64].map(depth);
+    println!("{:.0} mm deep, and {:.0} mm", 1000. * fresh, 1000. * weak);
+    assert!(weak < 0.95 * fresh);
+}

@@ -51,9 +51,10 @@ fn faces(
 impl System for Fight {
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         now.parish.fight.news.clear();
-        if now.bout.is_none() {
+        let Some(bout) = &mut now.bout else {
             return Ok(());
-        }
+        };
+        bout.duel.feel(now.parish.man.body.vigour());
         Self::arm(now, frames);
         self.hear(now);
         self.place(now, frames);

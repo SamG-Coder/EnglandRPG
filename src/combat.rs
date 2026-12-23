@@ -149,6 +149,8 @@ struct Fighter {
     plea: Option<mercy::Plea>,
     /// Who struck him last, by his number in the scene.
     struck_by: Option<usize>,
+    /// What hunger and tiredness have left of his strength.
+    vigour: f32,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -204,6 +206,7 @@ impl Fighter {
             gird: None,
             plea: None,
             struck_by: None,
+            vigour: 1.,
         }
     }
 
@@ -339,7 +342,7 @@ impl Fighter {
         if sample.started {
             self.swings += 1;
         }
-        let strength = self.response.capacity() * (1. - 0.21 * self.stroke.fatigue);
+        let strength = self.response.capacity() * self.vigour * (1. - 0.21 * self.stroke.fatigue);
         self.draw(dt);
         let mut walking = None;
         let command = if self.response.down() {
@@ -745,6 +748,12 @@ impl Duel {
 
     pub(crate) fn down(&self) -> bool {
         self.fighters[0].response.down()
+    }
+
+    /// The player has so much of his strength, as far as he has eaten and
+    /// slept.
+    pub(crate) fn feel(&mut self, vigour: f32) {
+        self.fighters[0].vigour = vigour;
     }
 
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {

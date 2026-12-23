@@ -157,6 +157,20 @@ fn everybody_has_his_own_sword() {
     assert_eq!(kinds(&stage)[1], side("forfeit"));
 }
 
+/// Whoever has neither eaten nor slept has less strength in a fight. Of the
+/// first hours he feels nothing.
+#[test]
+fn hunger_and_a_sleepless_night_weaken_him() {
+    let mut stage = stage();
+    stage.draw(1. / 60.);
+    assert_eq!(stage.bout.duel.vigour(), 1.);
+    let body = &mut stage.living.parish.man.body;
+    (body.hunger, body.tired) = (1., 1.);
+    let left = body.vigour();
+    stage.draw(1. / 60.);
+    assert!(left < 0.8 && stage.bout.duel.vigour() == left);
+}
+
 /// Somebody has a reason to fight him. He gets the place and comes on guard
 /// as soon as he is near. Nobody has to face him for that.
 #[test]

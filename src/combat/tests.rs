@@ -96,6 +96,11 @@ impl Duel {
         (kind, man.sword.held())
     }
 
+    /// What hunger and tiredness have left of the player's strength.
+    pub(crate) fn vigour(&self) -> f32 {
+        self.fighters[0].vigour
+    }
+
     pub(crate) fn lets_fall(&mut self, man: usize) {
         self.man_mut(man).unwrap().sword.drop();
     }
