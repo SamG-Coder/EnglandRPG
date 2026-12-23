@@ -81,6 +81,12 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
                 }
                 let mut last = None;
                 for _ in 0..3 {
+                    // Where two walk together the other one can be nearer.
+                    let eye = stage.view.eye.truncate();
+                    let far = |k: usize| stage.at(k).distance(eye);
+                    if (1..CAST.len()).any(|k| k != i && far(k) < far(i)) {
+                        break;
+                    }
                     let offer = format!("X   Talk to {name}");
                     let him = &stage.living.parish.folk[*who];
                     let eye = stage.view.eye;
