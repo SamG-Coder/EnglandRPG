@@ -36,6 +36,8 @@ With three men in the Village, each loaded with all his clothes, 7,140 MiB of th
 
 **Hits.** The rest of the renderer goes on thinking in triangles. A hit on a piece takes the number of the first of the six faces that the piece stands for. It keeps how far along the piece it lies and on which side of the axis. Whoever asks for the corners of that face gets a face on a tube around the same axis, and its lengthwise edge lies where the ray went in ([hair.glsl](../../shaders/hair.glsl)). Light, wet blood and wounds therefore treat both forms alike.
 
+**Under clothes.** Every garment lists the strands that lie below it from root to tip, except near its edges ([coverage.py](../../tools/people/wardrobe/coverage.py)). While he wears it they have no structure and nothing moves them. When he takes it off they come back after six frames, one group in each. By then the skin has settled in the picture. Hair that came at once would stand out on it as broken specks for two frames. A garment that has been cut open hides nothing.
+
 **Order.** The hair of everybody lies at the end of the scene ([scene/hair.rs](../../src/scene/hair.rs)), so the buffers of all other surfaces can end before it. A wound that moves a hair always moves whole rings.
 
 The choice is made while a scene loads. Other cards keep the tubes, and `--hair triangles` keeps them for a comparison. A scene without hair runs the shaders it had before.
