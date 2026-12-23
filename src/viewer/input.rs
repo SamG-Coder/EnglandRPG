@@ -320,6 +320,9 @@ impl Input {
     pub(super) fn released(&self) -> bool {
         !self.captured && self.held.is_empty()
     }
+    pub(super) fn holds(&self, k: K) -> bool {
+        self.held.contains(&k)
+    }
     // The hidden presentation check has no OS focus and injects no tap events.
     pub(super) fn hold_for_review(&mut self, keys: &[K]) {
         let next = keys.iter().copied().collect();

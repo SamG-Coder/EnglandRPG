@@ -1,7 +1,7 @@
 //! People on their rounds, without a picture.
 use super::*;
 use crate::{
-    combat::tests::mannequins,
+    combat::{Duel, tests::mannequins},
     parish::Act,
     viewer::bout::{Lead, World},
     viewer::player::Player,
@@ -53,11 +53,11 @@ const ROUNDS: &str = r#"{ "about": "", "days": [
 /// The live view without a picture.
 pub(in crate::viewer::living) struct Stage {
     pub(in crate::viewer::living) living: Living,
-    bout: Bout,
+    pub(in crate::viewer::living) bout: Bout,
     player: Player,
     floor: Footing,
     pub(in crate::viewer::living) view: scene::Camera,
-    frames: Vec<Frame>,
+    pub(in crate::viewer::living) frames: Vec<Frame>,
     gate: Option<gate::Gate>,
     weather: Sample,
     /// How many times faster the clock goes.
@@ -70,14 +70,25 @@ pub(in crate::viewer::living) struct Stage {
     pub(in crate::viewer::living) took: Duration,
 }
 
-const CAST: [&str; 3] = ["william", "nicholas", "alan"];
+pub(in crate::viewer::living) const CAST: [&str; 3] = ["william", "nicholas", "alan"];
 
 impl Stage {
-    fn new(cast: &[&str], rounds: &'static Rounds, mut floor: Footing, eye: Vec2) -> Self {
-        let duel = mannequins().0;
+    fn new(cast: &[&str], rounds: &'static Rounds, floor: Footing, eye: Vec2) -> Self {
+        Self::with(mannequins().0, cast, rounds, floor, eye)
+    }
+
+    /// Whoever of the cast has a place in this duel could fight.
+    pub(in crate::viewer::living) fn with(
+        duel: Duel,
+        cast: &[&str],
+        rounds: &'static Rounds,
+        mut floor: Footing,
+        eye: Vec2,
+    ) -> Self {
         let cast: Vec<String> = cast.iter().map(|who| (*who).to_owned()).collect();
         let mut living = Living::new(cast.clone(), &["short-linen".into()], None).unwrap();
-        let walks = (0..cast.len()).map(|i| duel.walk(i.min(1))).collect();
+        let walk = |i: usize| duel.walk(if duel.can_fight(i) { i } else { i.min(1) });
+        let walks = (0..cast.len()).map(walk).collect();
         let now = living.parish.now;
         let village = Village::new(rounds, walks, &cast, now, &mut floor).unwrap();
         living.systems.folk = Folk(Some(village));

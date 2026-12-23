@@ -2,7 +2,7 @@
 //! the same short parts, so a guard stops a cut only where it stands in the
 //! way, and a body only by what the edge has to go through.
 use super::{
-    Blade, Duel, Fighter, Footing, Frame, Intent,
+    Blade, Did, Duel, Fighter, Footing, Frame, Intent,
     anatomy::Anatomy,
     arm::{Blow, Drive},
     armour, clash,
@@ -232,6 +232,12 @@ impl Duel {
                 "joint":worst.joint,"joules":joules,"parts":parts,"seconds":worst.age}),
             );
             return;
+        }
+        if owner != target {
+            let [by, to] = [owner, target].map(|place| self.who[place]);
+            self.fighters[target].struck_by = Some(by);
+            let did = if worst.cuts() { Did::Wounded } else { Did::Struck };
+            self.tell(by, to, did);
         }
         let f = &mut self.fighters[target];
         f.response.jolt(worst.velocity, joules);

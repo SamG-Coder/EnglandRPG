@@ -4,7 +4,9 @@ mod calibration;
 mod footwork;
 mod gird;
 mod limbs;
+mod mercy;
 mod peace;
+mod places;
 mod strokes;
 use super::*;
 use crate::{footing::EYE, people::Locomotion};
@@ -41,6 +43,8 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         steps: 0,
         cue: ("", 0.),
         history: Default::default(),
+        news: vec![],
+        held: 0.,
         truce: None,
     };
     (duel, floor)
@@ -61,16 +65,23 @@ pub(crate) use super::gird::at_rest;
 
 /// Rounded shells in place of the local fitted men.
 pub(crate) fn mannequins() -> (Duel, Footing) {
-    stage([0.015, -0.035].map(|stature| {
-        let walk = Arc::new(crate::people::tests::level(stature));
+    shells(&[0.015, -0.035])
+}
+
+/// As many as there are statures. The third could take the second one's
+/// place.
+pub(crate) fn shells(statures: &[f32]) -> (Duel, Footing) {
+    let man = |stature: &f32| {
+        let walk = Arc::new(crate::people::tests::level(*stature));
         let anatomy = anatomy::tests::mannequin(&walk);
         Fighter::new(walk, anatomy)
-    }))
+    };
+    crowd(statures.iter().map(man).collect())
 }
 
 impl Duel {
-    pub(crate) fn walk(&self, i: usize) -> Arc<Walk> {
-        self.fighters[i].walk.clone()
+    pub(crate) fn walk(&self, man: usize) -> Arc<Walk> {
+        self.man(man).unwrap().walk.clone()
     }
 
     /// Nought never sees a stroke coming.
@@ -78,14 +89,20 @@ impl Duel {
         self.rival.skill = skill;
     }
 
+    /// The kind of this man's sword, and whether it is in his hand.
+    pub(crate) fn sword(&self, man: usize) -> (Option<&'static str>, bool) {
+        let man = self.man(man).unwrap();
+        let kind = man.gird.as_ref().map(|_| man.sword.make.id.as_str());
+        (kind, man.sword.held())
+    }
+
+    pub(crate) fn lets_fall(&mut self, man: usize) {
+        self.man_mut(man).unwrap().sword.drop();
+    }
+
     /// The other man lies on the ground.
     pub(crate) fn other_down(&self) -> bool {
         self.fighters[1].response.down()
-    }
-
-    /// From now on the other man means to fight.
-    pub(crate) fn rouse(&mut self) {
-        self.rival.rouse(true);
     }
 
     /// Height of the point of the player's sword, and whether the other man

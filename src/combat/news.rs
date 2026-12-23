@@ -1,0 +1,54 @@
+//! What the two have done to each other, for everybody who has to know it.
+use super::{Did, Duel, State};
+
+impl Duel {
+    /// What has happened since somebody last asked: who did it to whom, by
+    /// their numbers in the scene.
+    pub(crate) fn news(&mut self) -> Vec<([usize; 2], Did)> {
+        std::mem::take(&mut self.news)
+    }
+
+    /// Where a fight is only a fight nobody asks.
+    pub(super) fn tell(&mut self, by: usize, to: usize, did: Did) {
+        if self.merciful() {
+            self.news.push(([by, to], did));
+        }
+    }
+
+    /// Who has lost his sword in this step, and who has gone down.
+    pub(super) fn reckon(&mut self, held: [bool; 2], states: [State; 2]) {
+        for i in 0..2 {
+            let man = &self.fighters[i];
+            let (state, by) = (man.response.state, man.struck_by);
+            // It is something else when he lets go of it himself.
+            if held[i] && man.is_disarmed() && man.plea.is_none() && !man.response.down() {
+                self.tell(self.who[1 - i], self.who[i], Did::Disarmed);
+            }
+            if let (Some(by), true) = (by, state != states[i]) {
+                let did = match state {
+                    State::Fallen => Did::Felled,
+                    _ => Did::Killed,
+                };
+                self.tell(by, self.who[i], did);
+            }
+        }
+    }
+
+    /// Whoever was hurt goes on bleeding while somebody else stands there.
+    /// Nobody dies on his feet, because nothing would let him fall.
+    pub(super) fn bleed(&mut self, dt: f32) {
+        for i in 0..self.bench.len() {
+            let Some(man) = &mut self.bench[i] else {
+                continue;
+            };
+            let before = man.response.state;
+            if !man.response.down() {
+                man.response.lost = man.response.lost.min(0.9);
+            }
+            man.response.advance(dt);
+            if let (Some(by), true) = (man.struck_by, man.response.state != before) {
+                self.tell(by, i, Did::Killed);
+            }
+        }
+    }
+}

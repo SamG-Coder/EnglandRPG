@@ -21,7 +21,7 @@ use std::{
     collections::VecDeque,
     time::{Duration, Instant},
 };
-use winit::event::ElementState;
+use winit::{event::ElementState, keyboard::KeyCode};
 
 #[cfg(test)]
 mod tests;
@@ -374,6 +374,7 @@ impl Bout {
             self.acts.pop_front();
             self.take(act, lead);
         }
+        self.duel.hold_key(self.input.holds(KeyCode::KeyZ), dt);
         let World {
             player,
             floor,

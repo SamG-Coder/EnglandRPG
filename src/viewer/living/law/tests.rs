@@ -425,24 +425,30 @@ fn for_somebody_without_a_body_the_constable_asks() {
 
 #[test]
 fn a_wound_costs_him_his_sword_and_two_nights() {
-    let blow = |blows, wounds, dead| Harm {
-        blows,
-        wounds,
-        dead,
+    // Of all that he does to one man only the worst counts, and what others
+    // do is not his deed.
+    let news = |all: &[(&str, &str, Did)]| -> Vec<News> {
+        let one = |&(by, to, did): &(&str, &str, Did)| News {
+            by: by.into(),
+            to: to.into(),
+            did,
+        };
+        all.iter().map(one).collect()
     };
-    let none = Harm::default();
-    assert_eq!(done(none, none), None);
-    assert_eq!(done(none, blow(1, 0, false)), Some(What::Struck));
-    assert_eq!(
-        done(blow(1, 0, false), blow(2, 1, false)),
-        Some(What::Wounded)
-    );
-    assert_eq!(
-        done(blow(2, 1, false), blow(3, 2, true)),
-        Some(What::Killed)
-    );
-    // They stand up again for another fight.
-    assert_eq!(done(blow(3, 2, true), none), None);
+    let all = [
+        (HIM, "nicholas", Did::Struck),
+        (HIM, "nicholas", Did::Wounded),
+        (HIM, "nicholas", Did::Felled),
+        ("nicholas", HIM, Did::Killed),
+        (HIM, "alan", Did::Disarmed),
+        ("alan", HIM, Did::GaveUp),
+    ];
+    let wounded = || BTreeMap::from([("nicholas".to_owned(), What::Wounded)]);
+    assert_eq!(done(&news(&all)), wounded());
+    assert_eq!(done(&news(&all[..1]))["nicholas"], What::Struck);
+    let killed = (HIM, "alan", Did::Killed);
+    assert_eq!(done(&news(&[killed, all[1]])).len(), 2);
+    assert_eq!(done(&[]), BTreeMap::new());
 
     let mut it = stage();
     stands(&mut it, BEFORE, Vec3::new(2., -14., 1.5));

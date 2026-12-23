@@ -49,7 +49,7 @@ fn flipped(v: Vec3) -> Vec3 {
 }
 
 /// The right side as it is, and the left one in the mirror.
-fn seen(i: usize, r: Rigid) -> Rigid {
+pub(super) fn seen(i: usize, r: Rigid) -> Rigid {
     if i == 1 { mirrored(r) } else { r }
 }
 

@@ -129,9 +129,16 @@ impl Duel {
         self.alert.on
     }
 
+    /// They keep the peace. One that binds nobody lasts until the other man
+    /// means to fight.
+    pub(super) fn at_truce(&self) -> bool {
+        (self.truce).is_some_and(|truce| !truce.free || !self.rival.hostile())
+    }
+
     /// Say what he can do now, when that has changed.
     pub(super) fn teach(&mut self) {
-        let over = self.fighters[1].response.down();
+        // In the village there is nothing to go back to.
+        let over = self.fighters[1].response.down() || self.truce.is_some() && !self.alert.on;
         if let Some(cue) = self.lesson.learn(self.alert.on)
             && !over
         {
@@ -154,10 +161,11 @@ impl Duel {
         };
         let [far, off] = self.bearing(eye, look);
         let [man, other] = &self.fighters;
-        let up = !other.response.down();
+        // Nobody stays on guard before empty hands.
+        let up = !other.response.down() && other.plea.is_none();
         let busy = man.stroke.in_use();
         let armed = self.armed();
-        let hostile = self.rival.hostile() && self.truce.is_none();
+        let hostile = self.rival.hostile() && !self.at_truce();
         let a = &mut self.alert;
         a.push -= a.push.clamp(-BACK * dt, BACK * dt);
         a.free = (a.free - dt).max(0.);

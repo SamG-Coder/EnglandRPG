@@ -76,10 +76,11 @@ impl Duel {
     /// sword is away, or he has come to rest on the ground.
     pub(crate) fn idle(&self) -> bool {
         let man = &self.fighters[1];
-        match &man.fall {
+        let still = match &man.fall {
             Some(fall) => fall.resting(),
             None => !self.rival.ready && !man.response.down() && man.sheathed(),
-        }
+        };
+        still && !man.sword.moving() && self.fighters.iter().all(|man| man.plea.is_none())
     }
 
     /// The room of whoever stands here.
@@ -173,13 +174,5 @@ impl Duel {
         }
         moment.swords[1] = self.fighters[1].shown();
         (moment.who, moment.mark) = (self.who, None);
-    }
-
-    /// The sword that this man owns. He draws it when he has to fight.
-    pub(crate) fn arm(&mut self, man: usize, make: Option<&'static Make>) {
-        let ready = man == self.who[1] && self.rival.ready;
-        if let Some(man) = self.man_mut(man) {
-            man.wear(make, ready);
-        }
     }
 }
