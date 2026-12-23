@@ -1,6 +1,6 @@
 # Hair
 
-Each fitted man carries about 270,000 separate hairs as geometry, most of them fine down on the body. Every strand is a three-sided tube that any ray can hit, so hair shades itself and the skin below it. A strand is 0.02 to 0.17 mm wide. At conversation distance one pixel covers 0.6 mm and holds several strands. That shapes how hair is lit and filtered.
+Each fitted man carries about 270,000 separate hairs as geometry, most of them fine down on the body. Every strand is fitted as a three-sided tube, and cards that know round threads draw it as one. Any ray can hit it, so hair shades itself and the skin below it. A strand is 0.02 to 0.17 mm wide. At conversation distance one pixel covers 0.6 mm and holds several strands. That shapes how hair is lit and filtered.
 
 ## Light in one strand
 
@@ -17,6 +17,28 @@ The narrow forward lobe only connects to lamps, fires and the sun. One path a pi
 Four tuned numbers sit at the top of the file. `FIBRE_BODY` and `FIBRE_GLOW` hold the original fittings near the brightness they had before this model. `FIBRE_SHEEN` keeps the white reflection below that of clean hair. At full strength it turned the brown hair of both men grey under an open sky. `FIBRE_THROUGH` is the part of the broad share that leaves by the far side.
 
 The energy check in `src/fibre_test.rs` runs with the ordinary tests. The ignored test `strand_light_gpu` compares rendered film with an independent integral, for the connection to a lamp and for paths that reach it by themselves.
+
+## Round threads
+
+A tube says the same thing many times over. The three corners of a ring share their colour and roughness, and six faces lead from one ring to the next. Hair is about four fifths of all triangles in a man, and it was most of what he took on the card.
+
+With [linear swept spheres](https://docs.vulkan.org/refpages/latest/refpages/source/VK_NV_ray_tracing_linear_swept_spheres.html) the card gets a strand as a chain of round pieces instead ([hair.rs](../../src/accel/hair.rs)).
+
+| | Tube | Thread |
+| --- | --- | --- |
+| One ring | 408 bytes for three corners | 52 bytes for the middle at rest, now and one frame ago, the radius, the joints that move it, colour and roughness |
+| From ring to ring | 144 bytes for six faces, listed twice | 4 bytes |
+| The same in the ray structure, measured on the body of the first man | 374 bytes | 66 bytes |
+
+With three men in the Village, each loaded with all his clothes, the buffers on the card take 6,277 MiB instead of 9,912.
+
+**Width.** Seen from the side a tube is as wide as 1.654 times the distance of its corners from the axis, if one takes the mean over all sides. The thread has just that width. Density, shade and brightness of a lock stay as they were fitted. In nineteen patches of hair, beard, brow and skin of three men, 0.5 to 8 m away and in sun and shade, threads were 0.3 % darker to 2.2 % brighter than tubes, and their fine detail differed by at most 3 %.
+
+**Hits.** The rest of the renderer goes on thinking in triangles. A hit on a piece takes the number of the first of the six faces that the piece stands for. It keeps how far along the piece it lies and on which side of the axis. Whoever asks for the corners of that face gets a face on a tube around the same axis, and its lengthwise edge lies where the ray went in ([hair.glsl](../../shaders/hair.glsl)). Light, wet blood and wounds therefore treat both forms alike.
+
+**Order.** The hair of everybody lies at the end of the scene ([scene/hair.rs](../../src/scene/hair.rs)), so the buffers of all other surfaces can end before it. A wound that moves a hair always moves whole rings.
+
+The choice is made while a scene loads. Other cards keep the tubes, and `--hair triangles` keeps them for a comparison. A scene without hair runs the shaders it had before.
 
 ## Several strands in one pixel
 

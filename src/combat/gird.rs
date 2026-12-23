@@ -340,6 +340,22 @@ impl Duel {
         }
     }
 
+    /// Nothing moves behind a page. The sword that he has chosen there is at
+    /// his side at once, and one that he has given away is gone. True if he
+    /// had another one before.
+    pub(crate) fn change(&mut self, make: Option<&'static Make>, drawn: bool) -> bool {
+        let man = &mut self.fighters[0];
+        let had = man.gird.as_ref().map(|_| man.sword.make.index());
+        if had == make.map(Make::index) {
+            return false;
+        }
+        if man.gird.take().is_some() {
+            man.disarm();
+        }
+        man.wear(make, drawn);
+        true
+    }
+
     /// He sits or lies, or no longer does. The bare sword at his side would go
     /// through the seat or the bed, so he has laid it aside for so long.
     pub(crate) fn lay_aside(&mut self, off: bool) {

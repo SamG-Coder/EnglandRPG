@@ -59,7 +59,7 @@ fn posed_surface_history() -> Result<()> {
     let g = Gpu::new(None, true, "")?;
     let mut queue = Queue::new(&g)?;
     let prefix =
-        (World::stream_limit(&scene) as u32 / STREAM_BLOCK_VERTICES) * STREAM_BLOCK_VERTICES;
+        (World::stream_limit(&scene, None) as u32 / STREAM_BLOCK_VERTICES) * STREAM_BLOCK_VERTICES;
     let mut world = World::upload(
         &g,
         &mut queue,
@@ -219,7 +219,8 @@ impl super::Skinner {
         let (cloth, _) = self.cloth.as_mut().context("a solve is running")?;
         let mut cloth = cloth.item_times().into_iter();
         let mut items = vec![];
-        let groups = [&self.body, &self.garments].into_iter().flatten();
+        let groups = [&self.body, &self.hair, &self.garments];
+        let groups = groups.into_iter().flatten();
         for (kernel, part) in groups.flat_map(|g| g.parts.iter().map(|p| (&g.kernel, p))) {
             let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
                 kernel.dispatch(cmd, 0, part, part.count.div_ceil(128));

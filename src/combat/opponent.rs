@@ -166,8 +166,9 @@ impl Opponent {
         } else if let Some([_, ahead]) = going {
             self.gait.regard(Some(ahead));
         } else {
+            // Where he lives he has something else before him.
             let near = (distance < MENACE).then_some(dir);
-            self.gait.regard(near.or(self.side));
+            self.gait.regard(self.side.or(near));
         }
         rival.stroke.lower(!self.ready, dt);
         player.watch(rival, 0.);
@@ -190,6 +191,11 @@ impl Opponent {
                 floor.ground_height(p)
             })
             .frame
+    }
+
+    /// Whom he looks at when nobody fights.
+    pub fn look(&mut self, eyes: Option<Vec3>) {
+        self.gait.heed(eyes.filter(|_| !self.ready));
     }
 
     /// The speed that he wants on his way, and where he turns to. Nothing
@@ -218,8 +224,8 @@ impl Opponent {
         }
         // His body goes with his feet, and at the start ahead of them.
         let velocity = rival.support.velocity();
-        let walks = velocity.length() > 0.3;
-        wish.map(|wish| [wish, if walks { velocity } else { ahead }])
+        let front = self.course.as_ref()?.front(velocity);
+        wish.map(|wish| [wish, front])
     }
 
     /// Guard, wind up and strike.

@@ -233,6 +233,7 @@ pub(super) mod tests {
             energy: joules / 30.,
             age: 0.01,
             again: false,
+            held: 0,
         }
     }
 

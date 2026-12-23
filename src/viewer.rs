@@ -909,8 +909,11 @@ impl Live {
             let around = living::Around {
                 floor,
                 bout: self.bout.as_deref_mut(),
+                errand: self.errand.as_mut(),
+                gate: self.gate.as_mut(),
                 view: control,
                 lens: camera,
+                weather: self.playback.conditions(),
             };
             camera = living.advance(dt, around, frames)?;
             self.cue = living.cue().unwrap_or(self.cue);
@@ -1273,6 +1276,9 @@ impl ApplicationHandler for App {
                 if l.pause.open() {
                     if button == MouseButton::Left && l.menu_click(state.is_pressed(), &self.o) {
                         el.exit();
+                    }
+                    if button == MouseButton::Right && state.is_pressed() {
+                        l.drop_pointed();
                     }
                 } else {
                     if l.input.wants_capture(button, state) {

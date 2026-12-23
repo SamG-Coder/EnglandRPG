@@ -1,12 +1,13 @@
 //! People on their rounds, without a picture.
 use super::*;
 use crate::{
-    combat::tests::{fitted, mannequins},
+    combat::tests::mannequins,
     parish::Act,
     viewer::bout::{Lead, World},
     viewer::player::Player,
+    weather::Sample,
 };
-use std::{env, f32::consts::FRAC_PI_3, path::PathBuf};
+use std::{collections::BTreeSet, env, path::PathBuf, time::Duration};
 
 /// Two houses on the west side of a lane, each with its door in the south
 /// wall. Each man works at the other end of the lane.
@@ -27,13 +28,26 @@ const PLACES: &str = r#"{ "about": "", "lanes": [{ "name": "lane", "points": [[0
     { "id": "bed", "at": [-12, 8], "faces": [1, 0], "does": "sleep", "basis": "C" },
     { "id": "stand", "at": [2, -14], "faces": [-1, 0.5], "does": "work", "basis": "C" },
     { "id": "bunk", "at": [-12, -8], "faces": [1, 0], "does": "sleep", "basis": "C" },
-    { "id": "stack", "at": [3, 14], "faces": [0, 1], "does": "work", "basis": "C" }
+    { "id": "stack", "at": [3, 14], "faces": [0, 1], "does": "work", "basis": "C" },
+    { "id": "porch", "at": [-8.5, 1], "faces": [0, -1], "does": "work", "basis": "C" },
+    { "id": "field", "at": [25, 5], "faces": [0, -1], "next": [1, 0], "does": "work",
+        "basis": "C" },
+    { "id": "yard", "at": [-24, 14], "faces": [0, 1], "does": "work", "basis": "C" }
 ] }"#;
-const ROUNDS: &str = r#"{ "about": "", "rounds": [
-    { "who": "nicholas", "pace": 1.25, "basis": "C", "work": [
-        { "from": 6, "to": "stand" }, { "from": 18, "to": "bed" }] },
-    { "who": "alan", "pace": 1.35, "basis": "C", "work": [
-        { "from": 5.99, "to": "stack" }, { "from": 18.1, "to": "bunk" }] }
+/// On the first morning both set out at six, less than a minute apart, and in
+/// the evening at six again. Of the others nobody has a body.
+const ROUNDS: &str = r#"{ "about": "", "days": [
+    { "id": "south", "basis": "C", "legs": [
+        { "from": 0.3472, "to": "stand", "wet": "bed" }, { "from": 11.4216, "to": "bed" }] },
+    { "id": "north", "basis": "C", "legs": [
+        { "from": 0.3617, "to": "stack" }, { "from": 11.6945, "to": "bunk" }] },
+    { "id": "out", "basis": "C", "legs": [
+        { "from": 1, "to": "field", "wet": "bunk" }, { "from": 11, "to": "bunk" }] }
+], "rounds": [
+    { "who": "nicholas", "pace": 1.25, "work": "south" },
+    { "who": "alan", "pace": 1.35, "work": "north" },
+    { "who": "john-carter", "work": "out" },
+    { "who": "henry-rogerson", "work": "out" }
 ] }"#;
 
 /// The live view without a picture.
@@ -44,20 +58,28 @@ struct Stage {
     floor: Footing,
     view: scene::Camera,
     frames: Vec<Frame>,
+    gate: Option<gate::Gate>,
+    weather: Sample,
+    /// How many times faster the clock goes.
+    haste: f32,
     /// The lens stays beside this man instead of the player.
     beside: Option<usize>,
-    /// How near any two of them have come to each other, and the seconds that
-    /// each picture took.
+    /// How near any two of them have come to each other.
     nearest: f32,
-    took: Vec<f32>,
+    /// What the systems took for the last picture.
+    took: Duration,
 }
 
+const CAST: [&str; 3] = ["william", "nicholas", "alan"];
+
 impl Stage {
-    fn new(rounds: Rounds, mut floor: Footing, duel: crate::combat::Duel, eye: Vec2) -> Self {
-        let cast = ["william", "nicholas", "alan"].map(str::to_owned);
-        let mut living = Living::new(cast.to_vec(), &["short-linen".into()], None).unwrap();
-        let walks = [0, 1, 1].map(|i| duel.walk(i)).to_vec();
-        let village = Village::new(rounds, walks, &cast, &mut floor).unwrap();
+    fn new(cast: &[&str], rounds: &'static Rounds, mut floor: Footing, eye: Vec2) -> Self {
+        let duel = mannequins().0;
+        let cast: Vec<String> = cast.iter().map(|who| (*who).to_owned()).collect();
+        let mut living = Living::new(cast.clone(), &["short-linen".into()], None).unwrap();
+        let walks = (0..cast.len()).map(|i| duel.walk(i.min(1))).collect();
+        let now = living.parish.now;
+        let village = Village::new(rounds, walks, &cast, now, &mut floor).unwrap();
         living.systems.folk = Folk(Some(village));
         let view = chase::control(floor.step(eye.extend(0.), Vec3::ZERO), Vec3::X);
         let player = Player::standing(duel.walk(0), view);
@@ -77,17 +99,20 @@ impl Stage {
             floor,
             view,
             frames: vec![],
+            gate: None,
+            weather: Sample::default(),
+            haste: 1.,
             beside: None,
             nearest: f32::MAX,
-            took: vec![],
+            took: Duration::ZERO,
         }
     }
 
     fn small(eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-        let rounds = Rounds::of(PLACES, ROUNDS).unwrap();
-        Self::new(rounds, floor.with_solids(&HOUSES), mannequins().0, eye)
+        let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
+        Self::new(&CAST, rounds, floor.with_solids(&HOUSES), eye)
     }
 
     /// One picture, as `Live::draw` makes it.
@@ -97,12 +122,19 @@ impl Stage {
             let to = man.root + Vec3::Z * 1.2;
             scene::Camera::new(to + Vec3::new(3., 1., 0.), to, 60.).unwrap()
         });
+        // Ways are found before the next picture, as if a search took no time.
+        self.village().finder.settle();
         let dt = self.living.pass(dt);
         self.living.jumped();
+        if self.haste != 1. && self.living.passage.is_none() {
+            let more = self.living.passed * f64::from(self.haste - 1.);
+            self.living.parish.pass(more, false);
+            self.living.passed += more;
+        }
         let world = World {
             player: &mut self.player,
             floor: &mut self.floor,
-            gate: None,
+            gate: self.gate.as_mut(),
             errand: None,
             kept: false,
             way: None,
@@ -113,18 +145,35 @@ impl Stage {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
+            errand: None,
+            gate: self.gate.as_mut(),
             view: self.view,
             lens: lens.unwrap_or(self.view),
+            weather: self.weather,
         };
         let begun = Instant::now();
         (self.living.advance(dt, around, &mut self.frames)).unwrap();
-        self.took.push(begun.elapsed().as_secs_f32());
-        assert_eq!(self.frames.len(), 3);
+        self.took = begun.elapsed();
+        assert_eq!(self.frames.len(), self.living.cast.len());
         // Those who stand in each other's way may touch, but no more.
-        let at = [0, 1, 2].map(|i| self.at(i));
-        for (a, b) in [(0, 1), (0, 2), (1, 2)] {
-            self.nearest = self.nearest.min(at[a].distance(at[b]));
+        for a in 1..self.frames.len() {
+            for b in 0..a {
+                self.nearest = self.nearest.min(self.at(a).distance(self.at(b)));
+            }
         }
+    }
+
+    fn press(&mut self, key: K) -> bool {
+        let around = Around {
+            floor: &mut self.floor,
+            bout: Some(&mut self.bout),
+            errand: None,
+            gate: self.gate.as_mut(),
+            view: self.view,
+            lens: self.view,
+            weather: self.weather,
+        };
+        self.living.press(key, around)
     }
 
     fn run(&mut self, hz: f32, seconds: f32) {
@@ -137,17 +186,53 @@ impl Stage {
         self.frames[i].root.truncate()
     }
 
+    fn village(&mut self) -> &mut Village {
+        self.living.systems.folk.0.as_mut().unwrap()
+    }
+
+    /// He belongs there from now on, whatever the hour says, and sets out
+    /// after so many seconds.
+    fn belongs(&mut self, i: usize, place: &str, wait: f32) {
+        let village = self.village();
+        let man = &mut village.all[i - 1];
+        man.place = village.rounds.place(place).unwrap();
+        (man.goes, man.left, man.wait) = (Goes::Soon, 1e9, wait);
+    }
+
+    /// Both are there at once, and stay.
+    fn put(&mut self, places: [&str; 2]) {
+        self.draw(1. / 60.);
+        for (i, place) in (1..).zip(places) {
+            self.belongs(i, place, 0.);
+        }
+        let village = self.living.systems.folk.0.as_mut().unwrap();
+        let [first, second] = [0, 1].map(|i| {
+            let man = &mut village.all[i];
+            man.goes = Goes::Nowhere;
+            village.rounds.spot(man.round.unwrap(), man.place)
+        });
+        let eye = self.floor.step(first[0].extend(0.), Vec3::ZERO);
+        village.stood = Some([self.view.eye.truncate(), first[0]]);
+        self.bout.set_down(eye, first[1], &self.floor);
+        (village.others).put(0, second, &mut self.floor).unwrap();
+    }
+
+    /// The player is there at once.
+    fn moves(&mut self, at: Vec2) {
+        self.view.eye = self.floor.step(at.extend(0.), Vec3::ZERO);
+    }
+
     /// His place, what he does there, and whether he stands as he should.
     fn state(&self, i: usize) -> (&str, Option<Act>, bool) {
-        let who = ["", "nicholas", "alan"][i];
+        let who = &self.living.cast[i];
         let man = &self.living.parish.folk[who];
         let Some(village) = &self.living.systems.folk.0 else {
             unreachable!();
         };
-        let place = &village.rounds.places[village.rounds.number(&man.place).unwrap()];
+        let [round, place] = [village.rounds.number(who), village.rounds.place(&man.place)];
+        let [spot, side] = village.rounds.spot(round.unwrap(), place.unwrap());
         let front = (self.frames[i].facing.unwrap() * Vec3::NEG_Y).truncate();
-        let right = Vec2::from(place.at).distance(self.at(i)) < 0.1
-            && front.angle_to(place.faces.into()).abs() < 0.2;
+        let right = spot.distance(self.at(i)) < 0.1 && front.angle_to(side).abs() < 0.2;
         (&man.place, man.does, right)
     }
 }
@@ -208,7 +293,7 @@ fn a_night_in_the_dark_finds_everybody_in_his_bed() {
     // Early in the morning both are on their way. The picture was dark for
     // two seconds only, and they go on in the light.
     let hour = stage.living.parish.now.hour();
-    pass(&mut stage, 24. + 6.02 - hour);
+    pass(&mut stage, 24. + 6.2 - hour);
     assert_eq!((stage.state(1).0, stage.state(1).1), ("stand", None));
     let before = stage.at(1);
     stage.run(30., 2.);
@@ -237,6 +322,30 @@ fn a_saved_village_goes_on_as_it_was_left() {
     again.living.carried_home();
     again.draw(1. / 30.);
     assert_eq!(again.state(2), ("bunk", Some(Act::Sleep), true));
+}
+
+/// Somebody who plays from a list is put somewhere else, and the duel begins
+/// anew.
+#[test]
+fn a_duel_that_begins_anew_leaves_him_where_he_was() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(5.98);
+    stage.run(30., 9.);
+    let begins = |stage: &mut Stage| {
+        let before = stage.at(1);
+        let view = chase::control(FAR_AWAY.extend(crate::footing::EYE), Vec3::Y);
+        stage.bout.restart(view, &stage.floor).unwrap();
+        stage.draw(1. / 30.);
+        let far = stage.at(1).distance(before);
+        assert!(far < 0.1, "he is {far} m from where he was");
+    };
+    assert_eq!(stage.state(1).1, None);
+    begins(&mut stage);
+    stage.run(30., 40.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+    begins(&mut stage);
+    stage.run(30., 1.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
 }
 
 /// The player stands in the lane, in the door and where somebody works.
@@ -268,122 +377,276 @@ fn who_is_put_where_somebody_stands_stands_beside_him() {
     assert_eq!(stage.view.eye, eye);
 }
 
-/// The places and the ways of the real village.
-fn village() -> Footing {
-    let name = env::var_os("ENGLANDRPG_SITE")
-        .map_or_else(|| PathBuf::from("out/holding/village.json"), PathBuf::from);
-    let scene = Scene::load(&name).expect("load the actual playable export");
-    let mut floor = Footing::new(&scene).unwrap();
-    floor.prepare_camera(&scene);
-    floor
+/// One goes out of the house and the other one in. Whenever they meet, in the
+/// door or before it, one of them makes room.
+#[test]
+fn two_who_meet_in_a_door_both_get_through() {
+    let mut longest = 0f32;
+    for (i, hz) in (0..20).zip([30., 60., 144., 60.].into_iter().cycle()) {
+        let mut stage = Stage::small(FAR_AWAY);
+        stage.living.go_on_to(12.);
+        stage.put(["bed", "porch"]);
+        stage.nearest = f32::MAX;
+        let wait = 0.25 * i as f32;
+        stage.belongs(1, "stand", 0.);
+        stage.belongs(2, "bed", wait);
+        let works = ("stand", Some(Act::Work), true);
+        let sleeps = ("bed", Some(Act::Sleep), true);
+        let mut took = 0f32;
+        while [stage.state(1), stage.state(2)] != [works, sleeps] {
+            stage.run(hz, 0.5);
+            took += 0.5;
+            assert!(
+                took < 60.,
+                "{hz} Hz, {wait} s: they are at {} and {}",
+                stage.at(1),
+                stage.at(2)
+            );
+        }
+        longest = longest.max(took);
+        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+    }
+    assert!(longest < 45., "{longest} s");
 }
 
-fn day(duel: crate::combat::Duel, beside: Option<usize>) {
-    let mut floor = village();
-    let begun = Instant::now();
-    let rounds = Rounds::read().unwrap();
-    let ways = Ways::new(&floor, &rounds.lanes);
-    println!(
-        "the ground took {:.0} ms",
-        begun.elapsed().as_secs_f32() * 1e3
-    );
-    for lane in &rounds.lanes {
-        for ends in lane.windows(2) {
-            assert!(floor.clear(ends[0]) && floor.clear(ends[1]), "{ends:?}");
-            let eye = floor.step(ends[0].extend(0.), Vec3::ZERO);
-            let far = ends[0].distance(ends[1]);
-            let there = (0..(far * 4.) as usize).fold(eye, |eye, _| {
-                floor.step(eye, ((ends[1] - ends[0]) * 0.25 / far).extend(0.))
-            });
-            let missed = there.truncate().distance(ends[1]);
-            assert!(missed < 0.26, "{missed} m short of {}", ends[1]);
+/// He waits, sees that there is no other way, steps aside, and goes on once
+/// the door is free.
+#[test]
+fn who_finds_the_player_in_a_door_steps_aside_and_goes_in_later() {
+    for hz in [30., 60., 144.] {
+        let door = Vec2::new(-8.45, 4.1);
+        let mut stage = Stage::small(door);
+        stage.living.go_on_to(12.);
+        stage.put(["stand", "stack"]);
+        let eye = stage.view.eye;
+        stage.belongs(2, "bed", 0.);
+        stage.nearest = f32::MAX;
+        let mut aside = false;
+        for _ in 0..90 {
+            stage.run(hz, 0.5);
+            aside |= matches!(stage.village().all[1].goes, Goes::Aside);
         }
+        assert!(aside && stage.nearest > 0.55, "{hz} Hz: {}", stage.nearest);
+        assert_eq!(stage.view.eye, eye);
+        assert!((0.8..5.).contains(&stage.at(2).distance(door)));
+        stage.moves(FAR_AWAY);
+        stage.run(hz, 40.);
+        assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
     }
-    for place in &rounds.places {
-        assert!(
-            floor.clear(place.at.into()),
-            "nobody can be at {}",
-            place.id
-        );
+}
+
+/// Both have to go out and wait side by side until he is gone.
+#[test]
+fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
+    for hz in [30., 60., 144.] {
+        let door = Vec2::new(-8.45, 4.1);
+        let mut stage = Stage::small(door);
+        stage.living.go_on_to(12.);
+        stage.put(["bed", "bed"]);
+        stage.belongs(1, "stand", 0.);
+        stage.belongs(2, "stack", 1.5);
+        stage.nearest = f32::MAX;
+        stage.run(hz, 100.);
+        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+        assert!([1, 2].iter().all(|i| stage.at(*i).y > 4.));
+        stage.moves(FAR_AWAY);
+        stage.run(hz, 60.);
+        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+        let works = |place| (place, Some(Act::Work), true);
+        assert_eq!(stage.state(1), works("stand"), "{hz} Hz");
+        assert_eq!(stage.state(2), works("stack"), "{hz} Hz");
     }
-    // To the church, to the manor and to the oven it is far.
-    for to in [
-        [-55.2, -229.0],
-        [-47.4, 124.],
-        [10.6, -53.04],
-        [44.8, -23.2],
-    ] {
-        let begun = Instant::now();
-        let way = ways.find(Vec2::new(-15.1, 35.75), to.into()).unwrap();
-        let took = begun.elapsed().as_secs_f32() * 1e3;
-        println!("{:6.1} m to {to:?} in {took:.0} ms", way.length());
-        for i in 0..(way.length() * 10.) as usize {
-            assert!(floor.clear(way.at(0.1 * i as f32)));
-        }
-    }
-    let table = Vec2::new(-5.97, 15.806);
-    let begun = Instant::now();
-    floor.moving.truncate(2);
-    let mut stage = Stage::new(rounds, floor, duel, table);
-    println!(
-        "settled after {:.0} ms",
-        begun.elapsed().as_secs_f32() * 1e3
-    );
-    stage.beside = beside;
-    let mut turned = 0f32;
-    stage.draw(1. / 60.);
-    for (hour, until, places) in [
-        (5.5, 6.7, ["smith-stand", "corn-stack"]),
-        (11.8, 12.7, ["north-house-hearth", "south-house-hearth"]),
-        (12.95, 13.5, ["smith-stand", "cart"]),
-        (18., 18.8, ["north-house-hearth", "south-house-hearth"]),
-        (19.95, 20.7, ["north-house-bed", "south-house-bed"]),
-    ] {
-        stage.living.go_on_to(hour);
-        let mut last = [(0., Vec2::ZERO); 2];
-        for picture in 0.. {
-            let now = stage.living.parish.now.hour();
-            if now > until {
-                break;
-            }
-            stage.draw(1. / 60.);
-            let [smith, alan] = [1, 2].map(|i| stage.at(i));
-            assert!(!stage.bout.duel.other_down(), "the smith fell at {smith}");
-            if picture % 240 == 0 {
-                println!("{now:6.3}  {smith:5.1}  {alan:5.1}");
-            }
-            // While nobody sees him he keeps his pose and is only a point.
-            for (frame, last) in stage.frames[1..].iter().zip(&mut last) {
-                let front = (frame.facing.unwrap() * Vec3::NEG_Y).truncate();
-                if frame.time != last.0 && last.1 != Vec2::ZERO {
-                    turned = turned.max(front.angle_to(last.1).abs());
+}
+
+/// A fence with the gate in it stands between the two of them.
+#[test]
+fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
+    let fence = [[-0.28, -20., -0.04, 7.9], [-0.28, 11.5, -0.04, 20.]];
+    for hz in [30., 60., 144.] {
+        // Both ways, and with somebody in the way of the leaf.
+        for (player, late) in [([14., 9.], false), ([-1.3, 8.3], true)] {
+            let edge = Vec2::splat(30.);
+            let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
+            let mut floor = floor.with_solids(&fence);
+            let mut gate = gate::tests::pair();
+            floor.moving = gate.obstacles().to_vec();
+            gate.set(&mut floor, [true; 2]);
+            let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
+            let mut stage = Stage::new(&CAST, rounds, floor, player.into());
+            stage.gate = Some(gate);
+            stage.living.go_on_to(12.);
+            stage.put(["stand", "yard"]);
+            stage.belongs(1, "yard", 0.);
+            stage.belongs(2, "stand", 0.);
+            let eye = stage.view.eye;
+            let mut open = 1f32;
+            let mut last = [1f32; 2];
+            let mut run = |stage: &mut Stage, seconds: f32| {
+                for _ in 0..(seconds * hz) as usize {
+                    stage.draw(1. / hz);
+                    let shut = stage.gate.as_ref().unwrap().shut();
+                    for (now, last) in shut.iter().zip(&mut last) {
+                        assert!((now - *last).abs() < 1.2 / hz, "it jumps");
+                        *last = *now;
+                    }
+                    open = open.min(shut[0].min(shut[1]));
                 }
-                *last = (frame.time, front);
+                open
+            };
+            run(&mut stage, 25.);
+            if late {
+                // He cannot open it against somebody who stands behind it.
+                stage.moves(Vec2::new(14., 9.));
             }
-        }
-        for (i, place) in places.iter().enumerate() {
-            let (at, does, right) = stage.state(i + 1);
-            println!("{until:5.2}  {at}  {does:?}  {}", stage.at(i + 1));
-            assert_eq!((at, does.is_some(), right), (*place, true, true));
+            let open = run(&mut stage, 75.);
+            assert!((0.3..0.45).contains(&open), "{hz} Hz: {open}");
+            let gate = stage.gate.as_ref().unwrap();
+            assert!(gate.closed() && gate.held.is_none(), "{:?}", gate.shut());
+            let works = |place| (place, Some(Act::Work), true);
+            assert_eq!(stage.state(1), works("yard"), "{hz} Hz {player:?}");
+            assert_eq!(stage.state(2), works("stand"), "{hz} Hz {player:?}");
+            assert!(late || stage.view.eye == eye);
         }
     }
-    stage.took.sort_by(f32::total_cmp);
-    let [half, most, worst] = [0.5, 0.99, 1.]
-        .map(|part| stage.took[(part * (stage.took.len() - 1) as f32) as usize] * 1e3);
-    println!("a picture took {half:.3} ms, 99 in 100 {most:.3} ms, the worst {worst:.3} ms");
-    println!("never nearer than {:.2} m", stage.nearest);
-    println!("never turned by more than {turned:.3} in one picture");
-    assert!(stage.nearest > 0.55 && turned < FRAC_PI_3 / 6.);
 }
 
 #[test]
-#[ignore = "requires a prepared Village"]
-fn two_men_live_a_day_on_the_real_ground() {
-    day(mannequins().0, None);
+fn who_is_spoken_to_stops_and_turns_round() {
+    for hz in [30., 60., 144.] {
+        let mut stage = Stage::small(FAR_AWAY);
+        stage.living.go_on_to(12.);
+        stage.put(["stand", "stack"]);
+        let facing = |stage: &Stage, i: usize| {
+            let front = stage.frames[i].facing.unwrap() * Vec3::NEG_Y;
+            front.truncate()
+        };
+        // Whoever comes near only gets a look from him.
+        let near = Vec2::new(3.6, -13.);
+        stage.moves(near);
+        stage.run(hz, 8.);
+        assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+        stage.living.parish.call("nicholas", near, 60.);
+        stage.run(hz, 3.);
+        let to = (near - stage.at(1)).normalize();
+        assert!(facing(&stage, 1).dot(to) > 0.97, "{}", facing(&stage, 1));
+        stage.run(hz, 6.);
+        assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+        // And on his way.
+        stage.belongs(2, "stand", 0.);
+        stage.run(hz, 4.);
+        let from = stage.at(2) + Vec2::X * 3.;
+        stage.living.parish.call("alan", from, 60.);
+        stage.run(hz, 1.);
+        let there = stage.at(2);
+        stage.run(hz, 2.5);
+        assert!(stage.at(2).distance(there) < 0.05);
+        assert!(facing(&stage, 2).dot(Vec2::X) > 0.97);
+        assert!(stage.living.parish.folk["alan"].called.is_some());
+        stage.run(hz, 30.);
+        assert!(stage.living.parish.folk["alan"].called.is_none());
+        // Nicholas stands there already.
+        let far = stage.at(2).distance(stage.at(1));
+        assert!((0.8..1.3).contains(&far), "{hz} Hz: {far} m");
+    }
 }
 
 #[test]
-#[ignore = "requires a prepared Village and the two fitted residents"]
-fn two_fitted_men_live_a_day_on_the_real_ground() {
-    day(fitted().0, Some(2));
+fn the_smith_turns_to_whoever_wants_to_trade_with_him() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    let near = Vec2::new(3.6, -13.);
+    stage.moves(near);
+    let to = (near - stage.at(1)).normalize();
+    stage.view.forward = -to.extend(0.);
+    let turned = |stage: &Stage| {
+        let front = stage.frames[1].facing.unwrap() * Vec3::NEG_Y;
+        front.truncate().dot(to) > 0.97
+    };
+    stage.run(30., 3.);
+    assert_eq!(stage.living.hint, "X   Trade with Nicholas Smyth");
+    assert!(!turned(&stage));
+    assert!(stage.press(K::KeyX) && stage.living.wants_page().is_some());
+    stage.run(30., 3.);
+    assert!(turned(&stage));
+    stage.run(30., 6.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
 }
+
+/// Nobody can see these two. They go on all the same.
+#[test]
+fn everybody_without_a_body_is_somewhere_all_the_same() {
+    for (hz, haste) in [(30., 1.), (60., 3.), (144., 1.)] {
+        let mut stage = Stage::small(FAR_AWAY);
+        stage.haste = haste;
+        stage.living.go_on_to(5.);
+        stage.draw(1. / hz);
+        let john = |stage: &Stage| stage.living.parish.folk["john-carter"].clone();
+        let (place, does) = ("bunk".to_owned(), Some(Act::Sleep));
+        assert_eq!((john(&stage).place, john(&stage).does), (place, does));
+        assert_eq!(stage.living.parish.folk.len(), 4);
+        let from = Vec2::from(john(&stage).at);
+        // He sets out in the seventh hour and has some forty metres to go.
+        let (mut walked, mut last, mut turns) = (0f32, from, BTreeSet::new());
+        for _ in 0..(900. * hz / haste) as usize {
+            stage.draw(1. / hz);
+            let now = john(&stage);
+            let at = Vec2::from(now.at);
+            assert!(at.distance(last) < 1.6 / hz, "he jumps to {at}");
+            walked += at.distance(last);
+            last = at;
+            turns.insert(format!("{} {:?}", now.place, now.does));
+        }
+        assert!((35.0..75.).contains(&walked), "{hz} Hz: {walked} m");
+        assert_eq!(turns.len(), 3, "{turns:?}");
+        let field = |stage: &Stage| {
+            let folk = &stage.living.parish.folk;
+            ["john-carter", "henry-rogerson"].map(|who| (folk[who].place.clone(), folk[who].at))
+        };
+        let spots = [[25., 5.], [26., 5.]].map(|at| ("field".to_owned(), at));
+        assert_eq!(field(&stage), spots);
+        // After a night in the dark they are in bed, and on their way in the
+        // middle of it.
+        stage.living.go_on_to(23.);
+        stage.draw(1. / hz);
+        assert_eq!(john(&stage).does, Some(Act::Sleep));
+    }
+}
+
+#[test]
+fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(9.);
+    stage.run(30., 1.);
+    let state = |stage: &Stage| {
+        let folk = &stage.living.parish.folk;
+        ["nicholas", "alan", "john-carter"].map(|who| folk[who].place.clone())
+    };
+    let dry = ["stand", "stack", "field"].map(str::to_owned);
+    let wet = ["bed", "stack", "bunk"].map(str::to_owned);
+    assert_eq!(state(&stage), dry);
+    // A drizzle keeps nobody at home.
+    stage.weather.rate = 0.13;
+    stage.run(30., 30.);
+    assert_eq!(state(&stage), dry);
+    stage.weather.rate = 0.5;
+    stage.run(30., 60.);
+    assert_eq!(state(&stage), wet);
+    assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
+    // An hour after the rain it is still wet, and three hours after it dry.
+    stage.weather.rate = 0.;
+    stage.run(30., 240.);
+    assert_eq!(state(&stage), wet);
+    stage.run(30., 480.);
+    assert_eq!(state(&stage), dry);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+    // Where it rains already they are inside at once.
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.weather.rate = 0.5;
+    stage.living.go_on_to(9.);
+    stage.draw(1. / 30.);
+    assert_eq!(state(&stage), wet);
+    assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
+}
+
+mod week;

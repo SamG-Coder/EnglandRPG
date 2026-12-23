@@ -15,6 +15,12 @@ struct Torch {
     vec4 line[8]; // middle of the flame from root to tip, w the age of the gas
     vec4 was[8];  // where the same gas was in the last picture
 };
+// Hair as round threads, see hair.glsl.
+struct Hair {
+    uvec2 pieces, looks, rest, now, before; // device addresses
+    uint first;     // its first face
+    float specular; // of all hair
+};
 layout(std140,set=0,binding=0) uniform Frame {
     vec4 eye, forward, right, up;
     vec4 lightCenter, lightU, lightV, emission;
@@ -53,6 +59,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 sight[2]; // what he aims at, see sightAt in legend.glsl
     uvec4 carried; // number of hearths, places for fires
     Torch torches[4]; // fire::CARRIED
+    Hair hair;
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };
