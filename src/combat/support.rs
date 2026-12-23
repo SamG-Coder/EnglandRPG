@@ -3,12 +3,12 @@
 //! accelerate the combined actor and sword.
 #[cfg(test)]
 mod tests;
-use super::{Footing, Frame, Sword, Walk};
+use super::{Footing, Frame, Sword, Walk, burden::Burden};
 use crate::people::{Sole, Stance};
 use glam::{Vec2, Vec3};
 
 const G: f32 = 9.80665;
-const MASS: f32 = 74.0;
+pub(super) const MASS: f32 = 74.0;
 /// Metres per second squared that a man asks of his boots.
 const PUSH: f32 = 6.5;
 
@@ -110,8 +110,8 @@ pub(super) struct Balance {
 }
 
 impl Balance {
-    pub fn knock(&mut self, impulse: Vec3) {
-        self.recoil += impulse.truncate().clamp_length_max(26.) / MASS;
+    pub fn knock(&mut self, impulse: Vec3, burden: Burden) {
+        self.recoil += impulse.truncate().clamp_length_max(26.) / burden.mass();
     }
 
     /// Take up this change of speed at once, as from another man who runs
@@ -146,13 +146,15 @@ impl Balance {
             sword,
             grip,
             legs,
+            burden,
         } = surface;
         let feet = std::array::from_fn::<_, 2, _>(|i| Patch::sense(stance.feet[i], floor, legs[i]));
-        let mut com = stance.mass_centre;
+        let mass = burden.mass();
+        let mut com = burden.centre(&stance);
         if sword.held() && sword.moving() {
             let make = sword.make;
             let centre = sword.transform().transform_point3(Vec3::Z * make.centre);
-            com = com.lerp(centre, make.mass / (MASS + make.mass));
+            com = com.lerp(centre, make.mass / (mass + make.mass));
         }
         self.gauge.com = com.to_array();
         self.gauge.feet = feet.map(|f| f.pads);
@@ -162,7 +164,7 @@ impl Balance {
         let n = (dt * 120. - 0.0001).ceil().clamp(1., 16.) as usize;
         let h = dt / n as f32;
         for _ in 0..n {
-            self.step(com + (p - from), feet, goal, grip, h);
+            self.step(com + (p - from), feet, goal, grip, mass, h);
             let proposed = self.velocity * h;
             let next = floor.step(p, proposed.extend(0.));
             let actual = (next - p).truncate();
@@ -175,10 +177,21 @@ impl Balance {
         p
     }
 
-    fn step(&mut self, com: Vec3, feet: [Patch; 2], goal: Vec2, friction: f32, dt: f32) {
+    fn step(
+        &mut self,
+        com: Vec3,
+        feet: [Patch; 2],
+        goal: Vec2,
+        friction: f32,
+        mass: f32,
+        dt: f32,
+    ) {
         let g = &mut self.gauge;
-        let target = ((goal - self.velocity) * 17.).clamp_length_max(PUSH);
-        let capacity = feet.map(|f| f.capacity * G);
+        // The same legs have to drive and to carry what he wears as well.
+        let left = MASS / mass;
+        let push = PUSH * left;
+        let target = ((goal - self.velocity) * 17.).clamp_length_max(push);
+        let capacity = feet.map(|f| f.capacity * left * G);
         let max_load = capacity[0] + capacity[1];
         let load = (G + g.sinking_m * 380. - self.vertical * 34.).clamp(0., max_load);
         self.vertical += (load - G) * dt;
@@ -206,7 +219,7 @@ impl Balance {
         } else {
             0.
         };
-        g.normal_n = [(1. - weight) * load * MASS, weight * load * MASS];
+        g.normal_n = [(1. - weight) * load * mass, weight * load * mass];
         let support = a.centre.lerp(b.centre, weight);
         g.centre_pressure = support.to_array();
         let normal = a.normal.lerp(b.normal, weight).normalize_or(Vec3::Z);
@@ -228,12 +241,12 @@ impl Balance {
         // He pushes off and brakes no harder than dry ground would let him,
         // uphill and down and with what weight is on his boots. They slide
         // where the ground gives him less.
-        let most = PUSH * (load / G).min(1.);
+        let most = push * (load / G).min(1.);
         let demand = (target - slope).clamp_length_max(most);
         let available = friction * load;
         let drive = demand.clamp_length_max(available);
-        g.traction_n = drive.length() * MASS;
-        g.requested_n = demand.length() * MASS;
+        g.traction_n = drive.length() * mass;
+        g.requested_n = demand.length() * mass;
         self.velocity += (slope + drive) * dt;
         let slipping = demand.length() > available + 0.02;
         let slip = if slipping && load > 0. {
@@ -258,4 +271,5 @@ pub(super) struct Surface<'a> {
     pub sword: &'a Sword,
     pub grip: f32,
     pub legs: [f32; 2],
+    pub burden: Burden,
 }

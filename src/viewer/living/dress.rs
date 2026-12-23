@@ -2,7 +2,8 @@
 //! what everybody wears, and he is shown in it.
 use super::*;
 use crate::{
-    parish::Slot,
+    combat::Burden,
+    parish::{Kind, Slot, Sort},
     people::{self, Actor, Walk},
 };
 use std::sync::Arc;
@@ -20,6 +21,9 @@ struct Fitted {
     /// much farther they do now.
     wide: Vec<f32>,
     room: f32,
+    /// The items of every piece of his armour, one bit for each, and its
+    /// weight.
+    armour: Vec<(u32, Burden)>,
 }
 
 struct Item {
@@ -47,6 +51,9 @@ impl Fitted {
             walk: actor.walk.clone(),
             wide: actor.wide.clone(),
             room: 0.,
+            armour: (kinds.iter().filter(|kind| kind.sort == Sort::Armour))
+                .map(|kind| (shown(kind, &actor.items), weight(kind)))
+                .collect(),
         }
     }
 
@@ -58,12 +65,35 @@ impl Fitted {
         self.walk.make_room(self.room);
     }
 
+    /// What the armour weighs that he has on.
+    fn burden(&self, dress: u32) -> Burden {
+        let on = self.armour.iter().filter(|(items, _)| dress & items != 0);
+        on.map(|(_, burden)| *burden).sum()
+    }
+
     /// One bit for each item that he has on.
     fn dress(&self, on: impl Fn(&Item) -> bool) -> u32 {
         (self.items.iter().enumerate())
             .map(|(bit, item)| u32::from(on(item)) << bit)
             .sum()
     }
+}
+
+/// The items that show a thing of this kind, one bit for each.
+fn shown(kind: &Kind, items: &[String]) -> u32 {
+    let names = items.iter().enumerate();
+    names
+        .map(|(bit, name)| u32::from(kind.shown.contains(name)) << bit)
+        .sum()
+}
+
+/// Only a helmet weighs on his head.
+fn weight(kind: &Kind) -> Burden {
+    let (trunk, head) = match kind.slot {
+        Some(Slot::Helmet) => (0., kind.kilograms),
+        _ => (kind.kilograms, 0.),
+    };
+    Burden { trunk, head }
 }
 
 #[derive(Default)]
@@ -103,7 +133,8 @@ impl System for Dress {
             man.make_room(*dress, now.dt);
         }
         if let Some(bout) = &mut now.bout {
-            bout.duel.dress(&all);
+            let burdens = self.men.iter().zip(&all).map(|(man, &dress)| man.burden(dress));
+            bout.duel.dress(&all, &burdens.collect::<Vec<_>>());
         }
         Ok(())
     }
@@ -200,6 +231,23 @@ mod tests {
         assert!((once - man.room).abs() < 1e-6 && (0.02..0.13).contains(&once));
         (0..20).for_each(|_| man.make_room(blue, 0.1));
         assert!(man.room < 1e-5);
+    }
+
+    #[test]
+    fn armour_weighs_on_him_while_he_wears_it() {
+        let kinds = Kinds::read().unwrap();
+        let mut dress = men(&kinds);
+        let man = &mut dress.men[0];
+        let names = ["blue-wool-cote", "mail-shirt", "mail-strap", "bascinet"].map(str::to_owned);
+        man.armour = (kinds.iter().filter(|kind| kind.sort == Sort::Armour))
+            .map(|kind| (shown(kind, &names), weight(kind)))
+            .collect();
+        assert_eq!(man.burden(0b0001), Burden::default());
+        let (mail, all) = (man.burden(0b0111), man.burden(0b1111));
+        // The strap belongs to the mail and weighs nothing beside it.
+        assert_eq!(mail, man.burden(0b0010));
+        assert!(mail.trunk > 5. && mail.head == 0.);
+        assert!(all.trunk == mail.trunk && all.head > 2.);
     }
 
     #[test]

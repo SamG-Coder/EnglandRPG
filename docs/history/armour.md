@@ -85,7 +85,22 @@ What the game makes of it (`src/combat/armour.rs`). A blow has to spend this muc
 
 - **C** Until a blow comes through it only pushes. The quilting is soft at first and takes about 4 J of a cut on the arm. Links spread the push over twice the width. A helmet moves with the head and passes on a tenth of the work. These four are our settings, not measurements.
 - **R** Gaps stay open. What counts is what the edge met on its way in, so a blade that comes in below the sleeve or between helmet and collar cuts as on bare skin.
-- To be made in the second delivery: broken bones under whole mail, burst links, and what the weight costs him in breath and speed.
+- To be made in the second delivery: broken bones under whole mail and burst links.
+
+## What it costs to wear it
+
+| What | Measured | From |
+|---|---|---|
+| Men who sprint in vests of 9 and of 18 kg | 3.6 to 5.6 per cent slower | 11, abstract only |
+| A man of 84 kg who walks in harness and doublet of 39.8 kg | 66 per cent more energy | 12 |
+| Men in harnesses of 30 to 50 kg | 2.1 to 2.3 times the net cost at a walk, 1.9 times at a run | 13 |
+| Animals and men who run with loads | the oxygen grows in proportion to the load | 14 |
+
+What the game makes of it (`src/combat/burden.rs`), for the 12.8 kg on his trunk and arms and the 3.5 kg on his head:
+
+- **R** His run is 5 per cent slower. The same legs have to drive a fifth more weight, so he starts, turns and stops more slowly and stands less firmly on one leg. A blow or a shove moves him less.
+- **R** He tires a third faster and needs a third longer to get his breath back.
+- **C** That the breath in a fight follows the energy measured at a walk. We found no measurement of men who strike in harness.
 
 ## Sources
 
@@ -99,3 +114,7 @@ What the game makes of it (`src/combat/armour.rs`). A blow has to spend this muc
 8. [Bascinets](https://myarmoury.com/feature_spot_bascinet.html), secondary: linings, and Wallace A69 with a skull of 2.0 kg and an aventail of 1.24 kg.
 9. (a) Bret Devereaux, [Punching through some armor myths](https://acoup.blog/2019/06/21/collections-punching-through-some-armor-myths/), which reports the tests of Alan Williams, *The Knight and the Blast Furnace* (2003). The book itself was not read. (b) [Mail unchained](https://myarmoury.com/feature_mail.html), which reports Horsfall on stabbing. (c) [Bending strength of the human forearm](https://saemobilus.sae.org/papers/bending-strength-human-cadaveric-forearm-due-lateral-loads-99sc24), abstract only.
 10. Metropolitan Museum, [hauberk 54.46.2](https://www.metmuseum.org/art/collection/search/27509), Italian, late fourteenth century.
+11. M. R. Cross, M. E. Brughelli and J. B. Cronin, [Effects of vest loading on sprint kinetics and kinematics](https://ro.ecu.edu.au/ecuworkspost2013/290), *Journal of Strength and Conditioning Research* 28 (2014), 1867–1874. Thirteen men.
+12. D. Jaquet, A. Bonnefoy Mazure, S. Armand, C. Charbonnier, J.-L. Ziltener and B. Kayser, [Range of motion and energy cost of locomotion of the late medieval armoured fighter](https://artanim.ch/pdf/publications/52.pdf), *Historical Methods* 49 (2016), 169–186. One man in a copy of a fifteenth-century harness.
+13. G. N. Askew, F. Formenti and A. E. Minetti, [Limitations imposed by wearing armour on Medieval soldiers' locomotor performance](https://doi.org/10.1098/rspb.2011.0816), *Proceedings of the Royal Society B* 279 (2012), 640–644. Full harness, much of it on the legs, which costs more than weight on the trunk.
+14. C. R. Taylor and others, Energetic cost of generating muscular force during running, *Journal of Experimental Biology* 86 (1980), 9–18.

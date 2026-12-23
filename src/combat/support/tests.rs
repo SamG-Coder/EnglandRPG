@@ -17,6 +17,8 @@ fn on_floor() -> Footing {
 fn stance() -> Stance {
     Stance {
         mass_centre: Vec3::Z * 0.91,
+        chest: Vec3::Z * 1.17,
+        head: Vec3::Z * 1.63,
         feet: [boot(-0.18), boot(0.18)],
     }
 }
@@ -37,6 +39,7 @@ fn suspended_feet_and_no_traction_cannot_drive_motion() {
                     sword: &sword,
                     grip,
                     legs,
+                    burden: Default::default(),
                 },
                 p,
                 Vec2::X * 2.,
@@ -71,6 +74,7 @@ fn reaction_transfers_and_momentum_survives_losing_traction() {
                 sword: &sword,
                 grip: 0.7,
                 legs: [0., 1.],
+                burden: Default::default(),
             },
             p,
             Vec2::X,
@@ -90,6 +94,7 @@ fn reaction_transfers_and_momentum_survives_losing_traction() {
             sword: &sword,
             grip: 0.,
             legs: [1.; 2],
+            burden: Default::default(),
         },
         p,
         Vec2::NEG_X,
