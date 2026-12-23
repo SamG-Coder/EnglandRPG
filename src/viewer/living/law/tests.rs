@@ -75,6 +75,8 @@ fn the_owner_asks_for_his_own_and_giving_it_back_is_the_end_of_it() {
         let mut it = stage();
         stands(&mut it, BEFORE, STONE.into());
         steals(&mut it, hz);
+        // It takes him a moment to see what has happened.
+        assert!(listen(&mut it, hz, 0.5).is_empty());
         until(
             &mut it,
             hz,

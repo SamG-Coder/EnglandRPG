@@ -25,6 +25,8 @@ const THINKS: f32 = 0.4;
 const SHOWN: f32 = 1.2;
 /// Lux on his own face from the torch in his hand.
 const TORCH: f32 = 200.;
+/// Seconds until somebody has understood what he sees and says something. C
+const NOTICES: f32 = 0.6;
 /// Seconds that a line stays, each letter of it, and the breath after it.
 const LINE: f32 = 1.4;
 const LETTER: f32 = 0.05;
@@ -188,6 +190,7 @@ impl System for Law {
         if self.led.is_none() && (self.rest <= 0. || deeds != self.deeds) {
             if deeds > self.deeds {
                 Self::rustle(now);
+                self.speaks = self.speaks.max(NOTICES);
             }
             (self.rest, self.deeds) = (THINKS, deeds);
             self.think(now);
