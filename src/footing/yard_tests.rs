@@ -59,7 +59,7 @@ fn places() -> (Value, Vec<Spot>) {
     (list, found)
 }
 
-fn floor() -> Footing {
+pub(crate) fn floor() -> Footing {
     let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
@@ -67,6 +67,12 @@ fn floor() -> Footing {
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     floor
+}
+
+/// Where men stand and work.
+pub(crate) fn men() -> Vec<Vec2> {
+    let men = places().1.into_iter().filter(|spot| !spot.horse);
+    men.map(|spot| spot.at.truncate()).collect()
 }
 
 /// Where a horse can get to from the lane without leaving its feet or

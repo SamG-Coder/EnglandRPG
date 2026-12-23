@@ -12,6 +12,7 @@ use winit::keyboard::KeyCode as K;
 mod gird;
 mod peace;
 mod week;
+mod yard;
 
 struct Rig {
     bout: Bout,

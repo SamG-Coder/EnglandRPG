@@ -24,6 +24,10 @@ COTTAGE, STABLE = -5.6, 7.4
 HALF = 2.5
 # Floor levels of the two ends, and the fall of the stable floor.
 UPPER, LOWER, FALL = -6.55, -6.98, .042
+# How far the stones of the floor stand out of the earth between them.
+STONES = .009
+# What hangs on the pegs, over the lower floor.
+HUNG = 1.67
 DOOR = (.62, 1.97)
 STALLS = (2.40, 3.96, 5.52, 7.10)
 DRAIN = -.62
@@ -38,6 +42,11 @@ def xy(u, v):
 def uv(x, y):
     x, y = np.asarray(x, float)-CENTRE[0], np.asarray(y, float)-CENTRE[1]
     return x*SOUTH[0]+y*SOUTH[1], x*EAST[0]+y*EAST[1]
+
+
+def fall(u):
+    """How far the floor of the stable has dropped. At the door it is level."""
+    return FALL*np.maximum(np.asarray(u, float)-2., 0.)
 
 
 def world(u, v, z):
@@ -138,12 +147,13 @@ class Land:
         return result if result.ndim else float(result)
 
     def floor(self, u, v):
-        """The stable floor falls to the south and is hollowed for the drain."""
+        """The stable floor falls to the south and is hollowed for the drain.
+        A boot and a hoof have to find a hold in it."""
         u, v = np.asarray(u, float), np.asarray(v, float)
-        z = LOWER-.012-FALL*(u-.3)
+        z = LOWER+.010-fall(u)
         z = z+.030*ramp(v, DRAIN, 2.2)*ramp(u, 2.3, 2.6)
-        channel = ramp(abs(v-DRAIN), .15, .07)*ramp(u, 2.3, 2.8)
-        return z-.055*channel
+        channel = ramp(abs(v-DRAIN), .30, .0)*ramp(u, 2.1, 3.3)
+        return z-.034*channel
 
     def build(self):
         x, y = self.x, self.y
@@ -155,10 +165,10 @@ class Land:
         self.edge[u > 0.] = np.where((abs(v) < 2.55) & (u < 7.45) & (inside > 0.), 1., self.edge)[u > 0.]
         lumps = noise(x*.9, y*.9, 7)+.45*noise(x*2.7, y*2.7, 8)
         z = old+.062+.016*lumps+.006*noise(x*8.3, y*8.3, 9)+.0035*noise(x*17., y*17., 10)
-        # A ramp of rammed chalk carries the horses up over the threshold.
+        # Rammed chalk carries the horses up over the threshold.
         away = np.maximum(0., -v-2.5)
-        side = np.maximum(0., abs(u-1.3)-.95)
-        slope = LOWER-.075-.135*away-.42*side+.012*lumps
+        side = np.maximum(0., abs(u-1.3)-.8)
+        slope = LOWER+.022-.135*away-.19*side+.008*lumps
         soft = .11
         gap = np.clip(.5+.5*(slope-z)/soft, 0., 1.)
         outside = v < -2.3
@@ -190,7 +200,7 @@ class Land:
     def hooves(self, x, y, z, old, room):
         """Prints of shod horses, close together where they stand and turn."""
         rng = np.random.default_rng(1368)
-        self.prints = np.zeros_like(z)
+        self.prints, deep, rims = np.zeros_like(z), np.zeros_like(z), np.zeros_like(z)
         spots = []
         for path, count in zip(WAYS[:4], (120, 150, 70, 110)):
             leg = np.linalg.norm(np.diff(path, axis=0), axis=1)
@@ -222,16 +232,30 @@ class Land:
             # The frog and the middle of the sole stay a little higher.
             frog = ramp(np.hypot((a+.018)/.034, b/.022), 1., .3)
             rim = np.exp(-((r-1.36)/.21)**2)*(.6+.4*(a < 0.))
-            z[box] += soft*rng.uniform(.55, 1.15)*(-.026*press+.011*frog*press+.0085*rim)
+            soft *= rng.uniform(.55, 1.15)
+            # A print on another one is no deeper for it.
+            deep[box] = np.maximum(deep[box], soft*(.023-.010*frog)*press)
+            rims[box] = np.maximum(rims[box], .007*soft*rim)
             self.prints[box] = np.maximum(self.prints[box], press*soft)
-        return z
+        return z-deep+rims*ramp(deep, .008, 0.)
 
     def field(self):
-        """Heights at the points of the village's own field."""
+        """What boots and hooves stand on, at the points of the village's own
+        field. A stiff sole bridges prints and the joints between stones, so
+        this is smoother than what is seen."""
         step = round(self.pitch/PITCH)
+        d = PITCH*np.arange(-8, 9)
+        w = np.exp(-.5*(d/.07)**2)
+        u, v = uv(self.x, self.y)
+        sill = (u > DOOR[0]) & (u < DOOR[1]) & (abs(v+2.42) < .15)
+        smooth = self.z+STONES*(self.room | sill)
+        for axis in (0, 1):
+            wide = np.pad(smooth, [(8, 8) if k == axis else (0, 0) for k in (0, 1)], 'edge')
+            rows = np.lib.stride_tricks.sliding_window_view(wide, 17, axis=axis)
+            smooth = rows@(w/w.sum())
         i0 = (-self.origin+self.lower)/self.pitch
         assert np.allclose(i0, np.round(i0))
-        z = np.maximum(self.z[::step, ::step], self.terrain(self.x[:, ::step], self.y[::step]))
+        z = np.maximum(smooth[::step, ::step], self.terrain(self.x[:, ::step], self.y[::step]))
         return dict(lower=self.origin.tolist(), shape=[z.shape[1], z.shape[0]],
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist())
 
@@ -290,7 +314,9 @@ def mesh(land, path, data):
     faces = np.stack((a, b, c, a, c, d), axis=1).reshape(-1, 3)
     x, y = (np.broadcast_to(q, used.shape) for q in (land.x, land.y))
     dy, dx = np.gradient(land.z, PITCH)
-    px, py, z = x[used], y[used], land.z[used]
+    # The engine takes corners that lie just on its lattice for the ground
+    # under the boots. These lie beside it, for that ground is `Land.field`.
+    px, py, z = x[used]+.0005, y[used], land.z[used]
     normal = np.stack((-dx[used], -dy[used], np.ones(len(z))), axis=1)
     normal /= np.linalg.norm(normal, axis=1)[:, None]
 

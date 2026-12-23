@@ -94,7 +94,7 @@ def places(land):
                  corner=dict(at=above(1.02, 1.75, .3), man=inner(1.05, .82, east))),
         straw=dict(at=above(4.75, .3, .02), man=inner(4.75, -1.3, east)),
         pegs=dict(man=inner(1.05, -.25, -south), things=[
-            dict(id=name, at=row([*plan.xy(.42, v), plan.LOWER+1.62])) for name, v in (
+            dict(id=name, at=row([*plan.xy(.42, v), plan.LOWER+plan.HUNG])) for name, v in (
                 ('halter', -1.55), ('halter', -1.12), ('collar', -.62), ('collar', -.02), ('bridle', .62),
                 ('halter', 1.12), ('rope', 1.46))]),
         lantern=dict(at=row([*plan.xy(2.506, -1.18), plan.LOWER+2.40-.30-.175]), man=inner(2.15, -1.05, south)),

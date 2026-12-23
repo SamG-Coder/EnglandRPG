@@ -24,7 +24,7 @@ LEVEL = .335
 RAIL = np.array([[-1.35, -78.05], [1.6, -78.35]])
 STEP = np.array([-.02, -69.92])
 SLEDGE = np.array([.42, -68.35])
-HEAP = (4.05, 6.55, 1.6)
+HEAP = (4.05, 6.55, 1.5)
 # Walls of dry chalk to the lane, left and right of the entrance, and south.
 WALLS = (([.22, -65.25], [-.5, -69.95]), ([-1.74, -73.8], [-2.68, -78.45]), ([-2.45, -79.0], [1.75, -79.42]))
 # The fence of the close, from the cottage round to its gate.
@@ -120,37 +120,58 @@ def dunghill(land, boxes):
     straw = Group('Stable yard | spent straw', STRAW)
     rng = np.random.default_rng(919)
     a, b, reach = HEAP
-    u = np.linspace(a-.32, b+.32, 120)
-    v = np.linspace(0., reach+.40, 84)
-    uu, vv = np.meshgrid(u, v, indexing='ij')
-    x, y = plan.xy(uu, -plan.HALF+.08-vv)
 
-    def swell(uu, vv):
-        s, t = abs(uu-.5*(a+b))/(.5*(b-a)), np.maximum(vv/reach, 0.)
-        return .92*np.clip(1.-s**2.7, 0., 1.)*np.clip(1.-t**1.9, 0., 1.)
-    body = swell(uu+.10*noise(vv*2.1, uu*2.3, 2), vv+.12*noise(uu*2.4, vv*1.7, 4))
-    rough = noise(uu*4.3, vv*4.1, 5)+.6*noise(uu*9.7, vv*9.3, 6)+.45*noise(uu*21., vv*19., 7)
-    # Beyond its foot the sheet goes under the ground.
-    z = land.height(x, y)-.05+body+.052*rough*ramp(body, .02, .3)
-    xyz = np.stack((x, y, z), axis=-1)
-    fresh = ramp(body+.2*rough, .4, .9)
-    tint = mix([.092, .064, .038], [.192, .137, .073], fresh)
+    def swell(u, v):
+        s, t = abs(u-.5*(a+b))/(.5*(b-a)), np.maximum(v/reach, 0.)
+        return .84*np.clip(1.-s**2.7, 0., 1.)*np.clip(1.-t**1.9, 0., 1.)
+
+    def heap(u, v):
+        """Points of the heap itself, how high it is there and how rough."""
+        body = swell(u+.10*noise(v*2.1, u*2.3, 2), v+.12*noise(u*2.4, v*1.7, 4))
+        rough = noise(u*4.3, v*4.1, 5)+.6*noise(u*9.7, v*9.3, 6)+.45*noise(u*21., v*19., 7)
+        x, y = plan.xy(u, -plan.HALF+.08-v)
+        z = land.height(x, y)+body+.052*rough*ramp(body, .02, .3)
+        return np.stack((x, y, z), axis=-1), body, rough
+    uu, vv = np.meshgrid(np.linspace(a-.32, b+.32, 120), np.linspace(0., reach+.40, 84), indexing='ij')
+    xyz, body, rough = heap(uu, vv)
     wet = ramp(body+.05*rough, .24, .04)
-    tint = colour(tint, (1.+.24*rough)*(1.-.3*wet))
-    g.grid(xyz, tint, .015+.01*wet, .88-.12*wet)
-    du = np.gradient(xyz, axis=0)
-    dv = np.gradient(xyz, axis=1)
-    n = np.cross(dv, du)
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    n *= np.sign(n[..., 2:])
-    show = (body > .05).ravel()
-    p, q = xyz.reshape(-1, 3)[show], n.reshape(-1, 3)[show]
-    pile(straw, rng, land.height, 5400, p, q, .26, dark=.62, radius=(.0015, .0034))
-    pile(straw, rng, land.height, 2600, p, q, .32, dark=.98, radius=(.0015, .0034))
-    edges = np.linspace(a+.1, b-.1, 5)
-    for k, (s, e) in enumerate(zip(edges[:-1], edges[1:])):
-        far = reach*(.86 if k in (1, 2) else .66)
-        for d in np.arange(.12, far, .24):
+    tint = mix([.092, .064, .038], [.150, .104, .056], ramp(body+.2*rough, .4, .9))
+    # Beyond its foot the sheet goes under the ground.
+    g.grid(xyz-.05*UP, colour(tint, (1.+.24*rough)*(1.-.3*wet)), .015+.01*wet, .88-.12*wet)
+
+    # Forkfuls of bedding lie over each other, each with its straws its own way.
+    s = np.linspace(-1., 1., 15)
+    p, q = np.meshgrid(s, s, indexing='ij')
+    p, q = p*np.sqrt(1.-.5*q*q), q*np.sqrt(1.-.5*p*p)
+    edge = np.hypot(p, q)
+    skins, outs, ways = [], [], []
+    for k in range(150):
+        u, v = rng.uniform(a+.18, b-.18), reach*rng.uniform(0., .93)
+        high = float(swell(u, v))
+        size, turn = rng.uniform(.13, .27)*np.array([1.25, .85]), rng.uniform(0., TAU)
+        px, py = size[0]*p, size[1]*q*(1.+.3*noise(2.*p+k, 2.*q, 3))
+        # The wall stops them.
+        skin, _, _ = heap(u+px*cos(turn)-py*sin(turn), np.maximum(v+px*sin(turn)+py*cos(turn), -.04))
+        lumps = .5*noise(3.*p+k, 3.*q, 8)+.3*noise(7.*p, 7.*q+k, 9)
+        skin[..., 2] += rng.uniform(.035, .085)*(1.+lumps)*(1.-edge**2.4)-.035*edge**4-.012
+        fresh = np.clip(high+rng.normal(-.12, .24), 0., 1.)
+        tint = mix([.082, .054, .030], [.172, .118, .060], fresh)*rng.uniform(.8, 1.15)
+        g.grid(skin, colour(tint, .9+.4*lumps-.3*edge**3), .014, .88)
+        out = np.cross(np.gradient(skin, axis=0), np.gradient(skin, axis=1))
+        out *= np.sign(out[..., 2:])/np.linalg.norm(out, axis=2, keepdims=True)
+        inner = edge < .93
+        skins.append(skin[inner])
+        outs.append(out[inner])
+        way = np.gradient(skin, axis=k % 2)
+        ways.append((way/np.linalg.norm(way, axis=2, keepdims=True))[inner])
+    p, q, way = np.concatenate(skins), np.concatenate(outs), np.concatenate(ways)
+    pile(straw, rng, land.height, 11500, p, q, .17, dark=.40, radius=(.0014, .0030), way=way, proud=.12)
+    pile(straw, rng, land.height, 5200, p, q, .22, dark=.72, radius=(.0014, .0030), way=way, proud=.2)
+    # Nobody walks up on it.
+    edges, deep = np.linspace(a+.05, b-.05, 9), np.linspace(0., reach, 80)
+    for s, e in zip(edges[:-1], edges[1:]):
+        far = deep[swell(.5*(s+e), deep) > .05].max()-.12
+        for d in np.append(np.arange(.12, far, .24), far):
             strip(boxes, plan.xy(s, -plan.HALF-d), plan.xy(e, -plan.HALF-d), .12)
     return g, straw
 

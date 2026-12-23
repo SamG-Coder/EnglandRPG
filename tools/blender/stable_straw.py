@@ -60,14 +60,19 @@ def scattered(g, rng, height, x, y, length, *, lift=.012, base=STRAW, dark=1., r
     stalks(g, np.stack((px, py, pz), axis=-1), r, dye(rng, n, base, dark))
 
 
-def pile(g, rng, height, count, points, out, length, *, base=STRAW, dark=1., radius=(.0013, .0028)):
-    """Stalks half pulled out of the face of a heap. out points away from it."""
+def pile(g, rng, height, count, points, out, length, *, base=STRAW, dark=1., radius=(.0013, .0028),
+         way=None, proud=.3):
+    """Stalks half pulled out of the face of a heap. out points away from it.
+    Those that were forked up together lie one way."""
     pick = rng.integers(0, len(points), count)
     p, n = points[pick], out[pick]
     side = np.cross(n, rng.normal(size=(count, 3)))
     side /= np.linalg.norm(side, axis=1)[:, None]
+    if way is not None:
+        side = .55*side+way[pick]*rng.choice((-1., 1.), (count, 1))
+        side /= np.linalg.norm(side, axis=1)[:, None]
     size = rng.uniform(.3, 1., (count, 1))*length
-    lean = n*rng.uniform(.02, .3, (count, 1))+side-.25*UP
+    lean = n*rng.uniform(.02, proud, (count, 1))+side-.25*UP
     lean /= np.linalg.norm(lean, axis=1)[:, None]
     droop = -UP*size*rng.uniform(.02, .22, (count, 1))
     t = np.array([0., .3, .66, 1.])[None, :, None]

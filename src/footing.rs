@@ -591,7 +591,7 @@ mod review_walks;
 mod takeover_tests;
 
 #[cfg(test)]
-mod yard_tests;
+pub(crate) mod yard_tests;
 
 #[cfg(test)]
 mod tests {

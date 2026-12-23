@@ -24,7 +24,6 @@ from stable_straw import HAY, pile, scattered
 
 ROPE = np.array([.33, .245, .142])
 LEATHER = np.array([.118, .067, .036])
-HUNG = 1.62
 
 COTTAGE = Building(
     'Stable cottage', (plan.COTTAGE, -plan.HALF, 0., plan.HALF), 0., (-5.26, -2.86, -.34),
@@ -81,8 +80,14 @@ def shell(land, spec, level, hidden=None):
         w.build()
         for hole in w.holes:
             opening(w, *hole)
-        # Two corners of the hidden gable close the joint between the ends.
-        plinth(w, land, level, ((-9., -2.05), (2.05, 9.)) if side == hidden else ((-9., 9.),))
+        beds = ((-9., 9.),)
+        if side == hidden:
+            # Its two corners close the joint between the ends.
+            beds = ((-9., -2.05), (2.05, 9.))
+        elif w.holes and w.holes[0][0] == 'back':
+            # The ground comes up to the threshold of the stable.
+            beds = ((-9., plan.DOOR[0]), (plan.DOOR[1], 9.))
+        plinth(w, land, level, beds)
     x0 = h.x0
     if hidden == 'W':
         # The lower roof runs in under the verge of the upper one.
@@ -156,9 +161,19 @@ def rods(h, land):
         h.block(base-.14*X-.13*Y, base+.14*X+.3*Y)
 
 
+def joint(h):
+    """A post on either side covers the seam between the two ends."""
+    g = h.group('Door and window linings')
+    foot = plan.UPPER-plan.LOWER+.31
+    for v in (-plan.HALF+.045, plan.HALF-.045):
+        h.beam(g, np.array([0., v, foot]), np.array([0., v, 2.42]), .19, .16, X, BLEACHED,
+               21, .014, .5, knot=True, stain=True, faces=5)
+
+
 def stable(land):
     h = shell(land, STABLE, plan.LOWER, 'W')
     foot(h, 'W')
+    joint(h)
 
     def floor(u, v):
         return land.height(*plan.xy(u, v))-plan.LOWER
@@ -180,11 +195,11 @@ def paving(h, floor):
     g = h.craft('Floor stones', STONE)
     rng = np.random.default_rng(3141)
 
-    def slab(u, v, w, d, key, lift=.0):
+    def slab(u, v, w, d, key):
         z = float(floor(u, v))
         slope = float(floor(u+.1, v)-floor(u-.1, v))/.2
         tone = rng.uniform(.52, .86)
-        chalk(g, np.array([u, v, z-.055+lift]), X, w, .055+rng.uniform(.012, .026), d,
+        chalk(g, np.array([u, v, z-.055]), X, w, .055+plan.STONES+rng.uniform(-.004, .004), d,
               key, CHALK*np.array([1., .96, .88])*tone, slope)
     key = 1
     for row, v in enumerate(np.arange(-2.08, 2.2, .205)):
@@ -193,19 +208,19 @@ def paving(h, floor):
             w = rng.uniform(.13, .30)
             mid = u+.5*w
             u += w+.012
-            channel = abs(v-plan.DRAIN) < .17 and mid > 2.45
+            channel = abs(v-plan.DRAIN) < .4 and mid > 2.3
             stall = mid > 2.35 and v > -.30
             # The stalls have rammed chalk, with stones at the heels only.
             if channel or (stall and (v > .35 or rng.random() < .3)) or rng.random() < .10:
                 continue
             slab(mid, v+rng.uniform(-.02, .02), w, rng.uniform(.16, .21), key)
             key += 1
-    # Longer stones line the drain. They end at the hole in the gable.
+    # Longer stones line the drain.
     for side in (-1, 1):
         u = 2.5
         while u < 7.1:
             w = rng.uniform(.3, .55)
-            slab(u+.5*w, plan.DRAIN+side*.165, w, .13, 5000+key, .012)
+            slab(u+.5*w, plan.DRAIN+side*.285, w, .13, 5000+key)
             key += 1
             u += w+.01
 
@@ -286,7 +301,7 @@ def tube_path(g, path, radius):
 def rack(h, a, b, k):
     """Two poles and rungs, leaning out from the wall over the manger."""
     g = h.stock('Hay racks', 'Frame pins')
-    low = -plan.FALL*(.5*(a+b)-.3)
+    low = .02-float(plan.fall(.5*(a+b)))
     l, r = a+.12, b-.09
     foot, top = np.array([0., 2.11, low+1.20]), np.array([0., 1.79, low+1.80])
     for p, rad in ((foot, .026), (top, .029)):
@@ -352,10 +367,10 @@ def pegs(h):
     rope = h.craft('Halters', CORD)
     hide = h.craft('Collars and straps', HIDE)
     wall = .30
-    h.beam(rail, (wall+.022, -1.72, HUNG), (wall+.022, 1.62, HUNG+.012), .118, .036, Z, OAK, 31,
+    h.beam(rail, (wall+.022, -1.72, plan.HUNG), (wall+.022, 1.62, plan.HUNG+.012), .118, .036, Z, OAK, 31,
            .006, .22, knot=True, stain=True, faces=5)
     for k, v in enumerate((-1.55, -1.12, -.62, -.02, .62, 1.12, 1.46)):
-        p = np.array([wall+.02, v, HUNG-.005])
+        p = np.array([wall+.02, v, plan.HUNG-.005])
         stick(pins, p, p+.145*X+.036*Z, .0125, BLEACHED, end=.0115, sides=10)
         hook = p+.085*X+.032*Z
         if k in (0, 1, 5):

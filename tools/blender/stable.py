@@ -27,6 +27,8 @@ import stable_places
 from stable_stone import Wall
 import stable_yard
 
+# All that one can stand on of what is made of stone or earth.
+FLOORS = ('Stable | Floor stones', 'Stable cottage | Door slab')
 # Meshes of the village that grow and lie along the edge of the yard.
 EDGE = {
     'Wayside | Short edge 0': (2, 3.4), 'Wayside | Scattered blades 0': (4, 2.6),
@@ -108,6 +110,27 @@ def trim(land, walls, v, faces, parts):
     return v[used], (np.cumsum(used)-1)[faces].astype('<u4')
 
 
+def upright(v, faces, parts, names):
+    """Keep boots off the foot of a wall, where they find no hold. The engine
+    takes low things of stone and earth for floors and goes by the first
+    corner of a part. So the others begin with a speck of wood in the ground."""
+    wood, firm = names.index('timber'), [names.index(name) for name in ('chalk', 'earth')]
+    specks, kept, first = [], [], 0
+    for part in parts:
+        tri = faces[first:first+part['triangles']]
+        first += part['triangles']
+        if v[tri[0, 0], 14] in firm and part['name'] not in FLOORS:
+            lowest = tri.ravel()[v[tri.ravel(), 2].argmin()]
+            speck = np.repeat(v[lowest:lowest+1], 3, axis=0)
+            speck[:, :3] += [[0., 0., -.05], [.002, 0., -.05], [0., .002, -.05]]
+            speck[:, 14] = wood
+            kept.append(len(v)+3*len(specks)+np.arange(3, dtype='<u4')[None])
+            specks.append(speck)
+            part['triangles'] += 1
+        kept.append(tri)
+    return np.concatenate((v, *specks)), np.concatenate(kept).astype('<u4')
+
+
 def write(path, raw, village, land, boxes, patches):
     """Join the ground and the water to the mapped parts. A map is named and
     not brought along, so each has to be the very one of the village."""
@@ -127,6 +150,7 @@ def write(path, raw, village, land, boxes, patches):
     parts = data['parts']
     v, faces = trim(land, [Wall(land, *ends) for ends in stable_yard.WALLS], v, faces, parts)
     parts = [part for part in parts if part['triangles']]
+    v, faces = upright(v, faces, parts, names)
     chunks, triangles, first = [v], [faces], len(v)
     for name, map_name, (corners, tri) in (
             ('Ground | Stable yard', 'ground', plan.mesh(land, village, plan.read(village))),
