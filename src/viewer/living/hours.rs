@@ -187,7 +187,7 @@ impl System for Hours {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Date, Thing};
+    use crate::parish::Date;
 
     fn on(day: i64, hour: f64) -> Moment {
         let (year, month) = (1368, 9);
