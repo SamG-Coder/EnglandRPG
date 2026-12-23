@@ -32,6 +32,8 @@ mod history;
 mod launch;
 #[cfg(test)]
 mod leak_test;
+mod meter;
+pub use meter::Seen;
 mod residency;
 mod sparks;
 pub use sparks::Spark;
@@ -134,8 +136,9 @@ struct Frame {
     torches: [fire::Torch; fire::CARRIED],
     hair: crate::accel::Threads,
     sparks: sparks::Sparks,
-    /// sunSky, moonSky, lowCloud, highCloud, moonDisc and night.
-    hours: [Vec4; 6],
+    /// sunSky, moonSky, lowCloud, highCloud, moonDisc, night and cones.
+    hours: [Vec4; 7],
+    meter: UVec4,
 }
 
 #[repr(C)]
@@ -271,7 +274,7 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 23],
+    pipes: [vk::Pipeline; 24],
     // Takes the place of pipes[0] on cards that can regroup paths.
     launch: Option<launch::Launch>,
 }
@@ -298,6 +301,7 @@ impl Programs {
         has_glass: bool,
         outdoor: bool,
         has_fire: bool,
+        living: bool,
     ) -> bool {
         let reference = mode == crate::dlss::Mode::REFERENCE;
         match i {
@@ -307,6 +311,7 @@ impl Programs {
             7 => reference && !outdoor && has_glass,
             11..=13 | 22 => has_fire, // a hearth can be lit in a studio too
             14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
+            meter::PASS => living,
             _ => true,                // includes replay counters
         }
     }
@@ -319,6 +324,7 @@ impl Programs {
             2 | 9 => [16, 8],
             3 => [32, 4],
             10 => [64, 16],
+            meter::PASS => [32, 18],
             _ => [8, 8],
         };
         if shape[0] * shape[1] <= g.group_threads {
@@ -374,7 +380,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 23],
+                pipes: [vk::Pipeline::null(); 24],
                 launch: None,
             };
             let sizes = [
@@ -430,11 +436,15 @@ impl Programs {
                 include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/listen.spv")).as_slice(),
                 include_bytes!(concat!(env!("OUT_DIR"), "/fire_reach.spv")).as_slice(),
+                include_bytes!(concat!(env!("OUT_DIR"), "/meter.spv")).as_slice(),
             ]
             .iter()
             .enumerate()
             {
-                if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire) {
+                // Only the living village has small things, and only there the
+                // sun moves and the eyes get used to the light.
+                let living = !scene.objects.is_empty();
+                if !Self::needed(i, settings.dlss, has_glass, field_edges, has_fire, living) {
                     continue;
                 }
                 let profile = match i {
@@ -454,9 +464,7 @@ impl Programs {
                 let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
                 let threads = u32::from(threads);
-                // Only the living village has small things, and only there
-                // the sun moves.
-                let still = u32::from(scene.objects.is_empty());
+                let still = u32::from(!living);
                 let constants = [profile, map_bias, duel, across, down, threads, still];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
@@ -725,6 +733,7 @@ pub struct Renderer {
     count_probes: bool,
     sky: sky::Sky,
     listener: Option<Buffer>,
+    meter: Option<meter::Meter>,
     stains: Option<stains::Stains>,
     terrain: terrain::Terrain,
     interiors: Vec<crate::site::Interior>,
@@ -876,6 +885,9 @@ impl Renderer {
             surveyed: false,
             count_probes: false,
             listener: None,
+            meter: (!s.objects.is_empty())
+                .then(|| meter::Meter::new(g))
+                .transpose()?,
             stains: s.armed().then(|| stains::Stains::new(g)).transpose()?,
             sky,
             terrain,
@@ -1264,7 +1276,8 @@ impl Renderer {
                     None => light[3].x / 18000.,
                 },
             ),
-            hours: hour.map_or([Vec4::ZERO; 6], |h| h.words),
+            hours: hour.map_or([Vec4::ZERO; 7], |h| h.words),
+            meter: (self.meter.as_ref()).map_or(UVec4::ZERO, meter::Meter::address),
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
@@ -1500,6 +1513,12 @@ impl Renderer {
             );
             dispatch(1);
             self.q.stamp();
+        }
+        if let Some(meter) = self.meter.as_mut().filter(|_| display) {
+            // It reads what the display has read and nothing that it wrote.
+            bind(cmd);
+            meter.record(&self.q, p, s.exposure - hour.map_or(0., |h| h.eyes.log2()));
+            self.q.probe("eyes");
         }
         let sem = if let Some(chain) = &mut surface {
             #[cfg(streamline)]

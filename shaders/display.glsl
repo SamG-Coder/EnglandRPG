@@ -5,10 +5,19 @@ vec3 filmic(vec3 v) {
     v=min(max(v,vec3(0.)),vec3(1.e12));
     return .919*v*(v+.216)/(v*(v+.815)+.333)+.081*v/(v+8.);
 }
-// Eyes that live by a fire take its red for white, as far as they can. In
-// little light they lose all colour, and blue lasts longest. Both are shown
+// Eyes that live by a fire take its red for white, as far as they can. Each
+// of the three kinds of cones gets used to its own share of the light. They
+// lose all colour in little light, and blue lasts longest. Both are shown
 // only in part. C
+const mat3 CONES=mat3(.3140,.1554,.0178, .6395,.7579,.1094, .0465,.0867,.8726);
+const mat3 FROM_CONES=mat3(5.4722,-1.1252,.0298, -4.6420,2.2932,-.1932, .1696,-.1679,1.1636);
 vec3 nightSight(vec3 c) {
+    if(frame.cones.w>0.) {
+        vec3 cones=CONES*c;
+        vec3 used=max(FROM_CONES*(frame.cones.xyz*cones),vec3(0.));
+        // What the sky lights beside a fire would turn into a bright blue.
+        c=mix(used,c,.8*smoothstep(.15,.8,cones.z/max(cones.x,1.e-9)));
+    }
     c*=mix(vec3(1.),vec3(.85,1.6,2.6),frame.night.w);
     float y=dot(c,vec3(.2126,.7152,.0722)),rods=dot(c,vec3(.07,.60,.33));
     return mix(c,rods*vec3(.82,.98,1.22),frame.night.z*(1.-smoothstep(.02,.45,y)));

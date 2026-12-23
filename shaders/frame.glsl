@@ -78,7 +78,9 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 lowCloud;  // colour of sun or moon on the low clouds, light under a closed deck
     vec4 highCloud; // the same on the high veil, how far the small clouds have gone
     vec4 moonDisc;  // colour of the moon itself, lit share of it
-    vec4 night;     // glow of the night sky, fires near the eye, loss of colour, firelight
+    vec4 night;     // glow of the night sky, fires near the eye, loss of colour, how blue it is
+    vec4 cones;     // what each kind of cones makes of light once used to a fire, how much they are
+    uvec4 meter;    // host-visible address for how bright the picture is, reserved
 } frame;
 layout(std430,set=0,binding=5) buffer Accum { vec4 mean[]; };
 layout(std430,set=0,binding=6) buffer Geometry { vec4 guide[]; };

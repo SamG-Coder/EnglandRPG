@@ -2,6 +2,7 @@
 //! the eyes open for it. One always stands for what the village had from the
 //! sun that it was built under, so everything made for that light still
 //! holds. docs/engineering/holding/sky.md has the sources.
+use super::eyes::Eyes;
 use crate::{
     motion::{Hour, Pose},
     parish::Heavens,
@@ -158,7 +159,7 @@ fn opened(less: f32) -> [f32; 2] {
     if less <= 0. {
         return [less, 0.];
     }
-    let seen = 1.3 * less / (less + 1.3) + (less / 12.6).powi(2);
+    let seen = 1.3 * less / (less + 1.3) + (less / 12.17).powf(1.81);
     let all = less - seen;
     let eyes = WIDE * (1. - (-all / WIDE).exp());
     [eyes, all - eyes]
@@ -192,12 +193,13 @@ pub(super) struct Light {
     tint: Vec3,
     sky: f32,
     words: [Vec4; 6],
-    /// Stops by which the eyes open in the open air.
+    /// Stops by which the eyes open in the open air, and by which the night
+    /// was brought nearer to them.
     pub open: f32,
-    /// How much of the colours is lost out there, and how far the eyes go by
-    /// the light of fires instead of the day's.
+    pub lift: f32,
+    /// How much of the colours is lost out there, and how far the day is over.
     grey: f32,
-    dark: f32,
+    pub dark: f32,
 }
 
 impl Light {
@@ -251,31 +253,31 @@ impl Light {
                 Vec4::X * sky[2] / all,
             ],
             open,
+            lift,
             grey: ((less - 9.) / 8.).clamp(0., 1.),
             dark: ((less - 4.) / 8.).clamp(0., 1.),
         }
     }
 
-    /// The pose stands in this light, for eyes that have opened by `stops`.
-    /// `fire` is how much they have got used to a fire near them.
-    pub fn show(&self, pose: &mut Pose, stops: f32, fire: f32) {
+    /// The pose stands in this light, and these eyes look at it. The place
+    /// they look from has opened them by `stops` already.
+    pub fn show(&self, pose: &mut Pose, eyes: Eyes, stops: f32) {
         let old = pose.light[0].truncate().normalize_or_zero();
         let turn = Quat::from_rotation_arc(old, self.lamp);
         for edge in &mut pose.light[..3] {
             *edge = (turn * edge.truncate()).extend(edge.w);
         }
-        // To eyes that live by a fire the night outside is darker again. C
-        let far = (-3. * fire * self.dark).exp2();
+        let far = (-eyes.held).exp2();
         pose.light[3] *= (self.tint * far).extend(1.);
-        let eyes = stops.exp2();
-        let mut words = self.words;
-        words[5].y = eyes * fire;
-        words[5].z = 0.7 * self.grey * (1. - fire);
-        words[5].w = self.dark * (0.35 + 0.65 * fire);
+        let open = (eyes.open.unwrap_or(stops) - stops).exp2();
+        let [sun, moon, low, high, disc, mut night] = self.words;
+        night.y = open * (3. * eyes.fire).min(1.);
+        night.z = 0.7 * self.grey * (1. - eyes.fire);
+        night.w = 0.35 * self.dark * (1. - eyes.fire);
         pose.hour = Some(Hour {
-            eyes,
+            eyes: open,
             sky: self.sky * far,
-            words,
+            words: [sun, moon, low, high, disc, night, eyes.cones()],
         });
     }
 }

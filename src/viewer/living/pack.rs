@@ -400,6 +400,13 @@ pub(super) struct Pack {
     pub walks: Vec<Arc<Walk>>,
 }
 
+impl Pack {
+    /// The page is open, and the lens looks at him or at a seller.
+    pub fn open(&self) -> bool {
+        self.mirror.is_some()
+    }
+}
+
 impl System for Pack {
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let held = now.parish.man.held.as_ref();

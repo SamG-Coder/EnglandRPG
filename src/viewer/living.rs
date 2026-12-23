@@ -38,6 +38,9 @@ const FEET: f32 = 0.25;
 const FADE: f32 = 0.8;
 const DARK: f32 = 2.2;
 const JUMP: f32 = FADE + 0.3;
+/// Seconds until the first picture is light. In the dark before it the
+/// pictures become clear, and his eyes get used to them.
+const FIRST: f32 = 0.5;
 /// He gets up at this hour.
 const MORNING: f64 = 5.;
 
@@ -228,6 +231,8 @@ pub(super) struct Living {
     hint: &'static str,
     cue: Option<(&'static str, f32)>,
     passage: Option<Passage>,
+    /// Seconds until the first picture is light.
+    wakes: f32,
     /// Seconds of the village during the picture that is being made, and
     /// whether they went by in the dark.
     passed: f64,
@@ -316,6 +321,7 @@ impl Living {
             hint: "",
             cue: None,
             passage: None,
+            wakes: 0.,
             passed: 0.,
             jumped: false,
             file,
@@ -332,6 +338,7 @@ impl Living {
             scene.actors.len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
         );
+        self.wakes = FIRST;
         self.systems.torch.settle(scene, floor);
         self.objects = Objects::new(scene);
         self.systems.hours.settle(scene);
@@ -389,7 +396,20 @@ impl Living {
     }
 
     pub fn dark(&self) -> f32 {
-        self.passage.map_or(0., Passage::dark)
+        let first = (1.5 * self.wakes / FIRST).min(1.);
+        self.passage.map_or(first, |it| it.dark().max(first))
+    }
+
+    /// What the card saw in the last picture, and the seconds since then, for
+    /// his eyes.
+    pub fn sees(&mut self, seen: Option<crate::renderer::Seen>, seconds: f32) {
+        self.wakes = (self.wakes - seconds).max(0.);
+        self.systems.hours.look = hours::Look {
+            seen,
+            seconds,
+            page: self.systems.pack.open(),
+            black: self.dark() >= 1.,
+        };
     }
 
     /// The day and the hour that come after the dark.
@@ -521,6 +541,7 @@ impl Living {
         self.parish.pass(morning.since(self.parish.now), true);
         self.parish.man.drawn = false;
         self.passage = None;
+        self.wakes = FIRST;
     }
 
     pub fn save(&self) -> Result<()> {
@@ -621,6 +642,23 @@ mod tests {
         assert_eq!(pick(&[behind, side]), Some(3));
         assert_eq!(pick(&[behind, side, far, front]), Some(4));
         assert_eq!(pick(&[feet]), Some(5));
+    }
+
+    #[test]
+    fn the_first_picture_comes_out_of_the_dark() {
+        for hz in [30., 60., 144.] {
+            let mut it = Living::new(vec![], &shirt(), None).unwrap();
+            it.wakes = FIRST;
+            let mut dark = vec![];
+            for _ in 0..(FIRST * hz) as usize + 1 {
+                it.sees(None, 1. / hz);
+                assert_eq!(it.systems.hours.look.black, it.dark() >= 1.);
+                dark.push(it.dark());
+            }
+            // The card has seen at least two pictures by then.
+            assert!(dark[2] == 1. && dark.is_sorted_by(|a, b| a >= b));
+            assert_eq!(dark.last(), Some(&0.));
+        }
     }
 
     #[test]

@@ -200,9 +200,9 @@ pub struct Hour {
     pub eyes: f32,
     /// What the whole sky gives to level ground, against the old one.
     pub sky: f32,
-    /// sunSky, moonSky, lowCloud, highCloud, moonDisc and night in
+    /// sunSky, moonSky, lowCloud, highCloud, moonDisc, night and cones in
     /// shaders/frame.glsl.
-    pub words: [Vec4; 6],
+    pub words: [Vec4; 7],
 }
 
 #[derive(Clone, Debug)]
