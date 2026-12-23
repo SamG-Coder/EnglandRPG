@@ -20,6 +20,7 @@ const float TILE_STEP=.002;
 
 // Bind-space point of a skinned vertex, to 0.3 mm. Matches rest_word.
 vec3 motionRest(uint id){
+    if(roundHair!=0u && (id&THREAD)!=0u)return threadRest(id);
     uint bits=floatBitsToUint(oldPositions[id-frame.streaming.z].w);
     // Two runs of words that are ordinary numbers when read as a float.
     bits-=(bits>=0x80000000u)?0x01800000u:0x00800000u;

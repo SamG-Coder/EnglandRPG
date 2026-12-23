@@ -36,12 +36,15 @@ impl Cache {
         g: &Rc<Gpu>,
         q: &mut Queue,
         scene: &Scene,
+        threads: bool,
         limit_mib: u32,
     ) -> Result<Option<Self>> {
         // With several Full characters the combined vertex slab can cross
         // the signed byte range. The immutable split retains exact geometry.
         let max = g.max_storage.min(i32::MAX as u64);
-        let split = size_of_val(scene.vertices.as_slice()) as u64 > max;
+        let threads = scene.hair.as_ref().filter(|_| threads);
+        let vertices = scene.surfaces(threads);
+        let split = size_of_val(vertices) as u64 > max;
         if limit_mib == 0 && !split {
             return Ok(None);
         }
@@ -50,14 +53,13 @@ impl Cache {
         } else {
             limit_mib
         };
-        let limit = World::stream_limit(scene);
+        let limit = World::stream_limit(scene, threads);
         let mut capacity = u32::try_from(u64::from(limit_mib) * MIB / BLOCK_BYTES)?;
         if split {
             capacity = capacity.min((limit / BLOCK_VERTICES as usize).saturating_sub(1) as u32);
             ensure!(
                 capacity > 0
-                    && size_of_val(&scene.vertices[limit - limit % BLOCK_VERTICES as usize..])
-                        as u64
+                    && size_of_val(&vertices[limit - limit % BLOCK_VERTICES as usize..]) as u64
                         <= max,
                 "dynamic surfaces cannot fit a single storage buffer"
             );
@@ -69,7 +71,7 @@ impl Cache {
         let mut plan = Plan::new(limit, capacity, (FRAME_BUDGET / BLOCK_BYTES) as u32)?;
         plan.prime(&prefetch(scene, scene.camera.eye, plan.prefix_vertices())?)?;
         let count = plan.mapping().len();
-        let source = &scene.vertices[..plan.prefix_vertices() as usize];
+        let source = &vertices[..plan.prefix_vertices() as usize];
         let backing = Buffer::new(
             g,
             size_of_val(source) as u64,

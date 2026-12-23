@@ -326,6 +326,7 @@ pub fn studio(tree: Tree) -> Result<Scene> {
         actors: Vec::new(),
         layers: Default::default(),
         landscape: None,
+        hair: None,
         camera,
         aim,
         light,

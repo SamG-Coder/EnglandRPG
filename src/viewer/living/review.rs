@@ -28,7 +28,7 @@ enum Step {
     TakeOff(String, Slot),
     PutOn(String, Slot),
     /// One of the first two men is hurt without a blow, as in
-    /// combat/flesh/review.rs.
+    /// combat/flesh/review.rs. The next picture shows it.
     Wound(crate::combat::Event),
     /// Shows a small thing from here on: its name, the place, and degrees
     /// about X, then Y, then Z.
@@ -237,9 +237,9 @@ impl Live {
                 true
             }
             Step::Wound(event) => {
-                (self.bout.as_mut().context("no two men")?)
-                    .duel
-                    .injure(event);
+                let duel = &mut self.bout.as_mut().context("no two men")?.duel;
+                duel.steady();
+                duel.injure(event);
                 true
             }
             Step::Put(name, at, turn) => {

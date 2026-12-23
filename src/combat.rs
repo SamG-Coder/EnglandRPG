@@ -4,6 +4,7 @@
 mod alert;
 mod anatomy;
 mod arm;
+mod armour;
 mod blood;
 mod clash;
 mod cut;
@@ -537,6 +538,9 @@ impl Duel {
 
     /// What everybody wears now, one bit for each fitted item.
     pub(crate) fn dress(&mut self, dress: &[u32]) {
+        for (man, &now) in self.fighters.iter_mut().zip(dress) {
+            man.anatomy.suit.put_on(now);
+        }
         self.flesh.dress(dress);
     }
 

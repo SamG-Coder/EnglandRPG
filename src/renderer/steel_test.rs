@@ -42,6 +42,7 @@ fn plate() -> Result<Scene> {
         layers: Default::default(),
         objects: vec![],
         landscape: None,
+        hair: None,
         camera,
         aim: Vec3::ZERO,
         track: Track::inspection(camera, Vec3::ZERO, light),

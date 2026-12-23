@@ -1,3 +1,4 @@
+mod armour;
 mod blows;
 mod calibration;
 mod footwork;
