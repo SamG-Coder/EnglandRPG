@@ -8,7 +8,7 @@ import numpy as np
 from mesh import unit, write_item
 from scipy.ndimage import map_coordinates
 
-from . import cut, finish, girdle, hang, sewn, shirt, textile
+from . import cut, finish, girdle, hang, purse, sewn, shirt, textile
 from . import wear as marks
 from .fit import studio
 from .hang import length
@@ -249,7 +249,9 @@ def gathers(surface, waist):
     return np.concatenate([ring + [0.0, 0.0, z] for z in np.arange(-36.0, 37.0, 6.0)])
 
 
-def make(folder, man, *, belted=False, cloth="blue"):
+def make(folder, man, *, belted=False, pursed=False, cloth="blue"):
+    """The shirt, the cote and the girdle, then the outside of the wool with
+    its directions and the moving nodes, for whatever lies on it."""
     surface, wear, waist = fit(man, belted)
     surface.ease(stack)
     height, depth, shown = layers(surface)
@@ -263,12 +265,18 @@ def make(folder, man, *, belted=False, cloth="blue"):
     item = write_item(folder, "shirt", shirt.NAME, under())
     path = folder / (shirt.NAME + ".cloth")
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit)
-    yield dict(item, fabric="linen", swatch="short-linen")
+    items = [dict(item, fabric="linen", swatch="short-linen")]
     name, tint = f"{cloth}-wool-cote", CLOTHS[cloth]
     item = write_item(folder, "cote", name, wool(panels(surface, motion, height), man.h, tint))
     path = folder / (name + ".cloth")
     motion.write(path, item["vertices"], cloth=wear.cloth, slit=wear.slit, rides=True)
     textile.wool(folder / f"{cloth}-twill.maps", seed=1368, coarse=True, dye=tint)
-    yield dict(item, fabric="wool", swatch=f"{cloth}-twill")
+    items.append(dict(item, fabric="wool", swatch=f"{cloth}-twill"))
+    outside = [surface.list(k) for k in (stack(surface)[0][0], surface.normal)]
     if belted:
-        yield from girdle.make(folder, gathers(surface, waist), man.h)
+        ring = gathers(surface, waist)
+        items.extend(girdle.make(folder, ring, man.h))
+        if pursed:
+            front = girdle.Front(girdle.cut(ring, man.h))
+            items.append(purse.make(folder, front, outside, motion))
+    return items, outside, motion

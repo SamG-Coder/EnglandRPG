@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import aketon, aventail, boot, cote, girdle, hose, last, links, mail, shirt
+from . import aketon, aventail, boot, cote, girdle, hood, hose, last, links, mail, shirt
 from .fit import vertices
 from .hang import Man
 
@@ -27,7 +27,12 @@ CHOICES = (
     "russet-cote",
     "grey-cote",
     "madder-cote",
+    "blue-hood",
+    "russet-hood",
+    "grey-hood",
+    "madder-hood",
     "girdle",
+    "purse",
     "aketon",
     "mail",
     "bascinet",
@@ -42,6 +47,14 @@ def woollen(wear):
     return worn[0] if worn else None
 
 
+def hooded(wear):
+    """The cloth of his hood, if he has one."""
+    worn = [cloth for cloth in cote.CLOTHS if f"{cloth}-hood" in wear]
+    if len(worn) > 1:
+        raise ValueError("Choose one hood")
+    return worn[0] if worn else None
+
+
 def spread(wear):
     """Upper layers require room to fit the sleeves and hem."""
     if "grey-hose" in wear and {"hose", "hose-right", "hose-left"}.intersection(wear):
@@ -51,6 +64,10 @@ def spread(wear):
     cloth = woollen(wear)
     if "girdle" in wear and not cloth and "mail" not in wear:
         raise ValueError("The waist girdle is fitted over the wool cote or the mail")
+    if "purse" in wear and not ("girdle" in wear and cloth):
+        raise ValueError("The purse hangs from the girdle over the wool cote")
+    if hooded(wear) and not cloth:
+        raise ValueError("The cape of the hood is fitted over the wool cote")
     if {"mail", "bascinet"}.intersection(wear) and "aketon" not in wear:
         raise ValueError("Mail is worn over the aketon")
     if "aketon" in wear:
@@ -98,7 +115,12 @@ def fit(folder, items, skin, delta, wear):
         if "aketon" in wear:
             armour(folder, items, man, bare, under, wear)
         elif cloth:
-            items.extend(cote.make(folder, man, belted="girdle" in wear, cloth=cloth))
+            belt = dict(belted="girdle" in wear, pursed="purse" in wear)
+            worn, outside, motion = cote.make(folder, man, **belt, cloth=cloth)
+            items.extend(worn)
+            if hooded(wear):
+                wool = f"{cloth}-twill"
+                items.append(hood.make(folder, outside, bare, motion, man.h, hooded(wear), wool))
         else:
             items.append(shirt.make(folder, man))
     return footwear

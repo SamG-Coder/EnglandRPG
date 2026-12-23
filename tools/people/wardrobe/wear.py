@@ -138,6 +138,23 @@ def cote(v, delta, arm=None):
     _soil(v, dust, CLOTH, 0.34 * _splash(p, 15, ramp(z, 640.0, 535.0)))
 
 
+def hood(v, delta):
+    """Wool fades on top. The neck and the hands that push it back leave
+    their grease."""
+    p = _place(v, delta)
+    x, y, z = p.T
+    cloud, broken, fine = field(p, 52.0, 20), field(p, 18.0, 21), field(p, 6.5, 22)
+    sun = ramp(v[:, 6], 0.1, 0.85)
+    neck = ramp(np.hypot(x, y - 12.0), 118.0, 82.0) * ramp(z, 1380.0, 1430.0)
+    rub = (0.18 * sun + 0.30 * neck) * (0.85 + 0.30 * broken)
+    _rub(v, rub, (0.0150, 0.0145, 0.0125), 0.14)
+    # The loose fibres take some light on its way in and out, as in the cote.
+    v[:, 8:11] *= 1.133 + (0.053 * cloud + 0.032 * broken)[:, None] * [1.25, 1.0, 0.8]
+    v[:, 8:11] *= 1.0 + 0.12 * sun[:, None] * [1.2, 1.0, 0.75]
+    _stain(v, 0.20 * neck * (1.0 + 0.4 * broken), (0.9, 1.0, 1.15))
+    _soil(v, 0.018 * (1.0 + 0.3 * cloud + 0.2 * broken + 0.12 * fine), CLOTH)
+
+
 def hose(v, delta):
     """Knees take the ground when a man kneels, shins take the road."""
     p = _place(v, delta)
@@ -182,6 +199,14 @@ def girdle(v):
     v[:, 8:11] *= 1.0 - (0.10 * hand + 0.05 * broken)[:, None]
     v[:, 3] *= 1.0 - 0.10 * hand
     _soil(v, 0.020 * (1.0 - 0.7 * hand) * (1.0 + 0.3 * patch + 0.2 * broken), LEATHER)
+
+
+def purse(v):
+    """The hand has oiled the neck. The belly is rubbed by the arm."""
+    p = v[:, :3].astype(float) * 1000.0
+    patch, broken = field(p, 26.0, 23), field(p, 8.0, 24)
+    v[:, 8:11] *= 1.0 + (0.06 * patch + 0.05 * broken)[:, None]
+    _soil(v, 0.015 * (1.0 + 0.3 * patch + 0.2 * broken), LEATHER)
 
 
 def marked(parts, kind, *args):
