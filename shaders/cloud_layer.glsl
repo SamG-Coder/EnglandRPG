@@ -33,6 +33,8 @@ float cloudDensity(vec3 p, float detail) {
     vec2 r=p.xy+vec2(-.13,.034)*h;
     float weather=weatherAt(r);
     weather+=frame.storm.x*(.51-weather*.43);
+    // The small clouds of a fine day go when the ground gets no more sun.
+    if(byHour())weather-=.2*frame.highCloud.w*(1.-frame.storm.x);
     float top=.42+.92*(weather-.35);
     vec3 uv=vec3(r*.315,h*.177);
     vec4 body=vapour(uv);

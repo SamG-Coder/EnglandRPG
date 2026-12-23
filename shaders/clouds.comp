@@ -13,11 +13,22 @@ void main() {
     vec3 sun=normalize(frame.lightCenter.xyz);
     float mu=dot(d,sun);
     vec3 sky=skyClear(d.z,mu);
+    // At another hour the same clouds stand in another light. These are its
+    // colours against the old one: what falls on them and what the sky adds.
+    vec3 low=vec3(1.),dome=vec3(1.),haze=vec3(1.);
+    if(byHour()) {
+        sky=clearSky(d,d.z);
+        low=frame.lowCloud.rgb;
+        dome=(skyClear(.55,.2)+skyMoonlit(.55,.2)+nightGlow(.55))/vec3(.1002,.2489,.5418);
+        dome=mix(vec3(luma(dome)),dome,.6);
+        haze=.75*frame.highCloud.rgb+.25*dome;
+    }
     vec3 light=vec3(0.);
     float trans=1.;
     vec3 eye=cloudPoint(frame.eye.xyz);
     float high=cirrusDepth(eye,d);
     vec3 veil=vec3(1.52,1.63,1.84)*(.96+.48*pow(max(mu,0.),10.));
+    if(byHour())veil*=haze;
     sky=mix(veil,sky,exp(-high));
     if(d.z>.026 && eye.z<CLOUD_BASE+CLOUD_DEPTH) {
         float nearKm=max(.0,(CLOUD_BASE-eye.z)/d.z);
@@ -31,6 +42,7 @@ void main() {
         // with scattered blue light and a weak return from the ground.
         float forward=.56+.45*pow(max(mu,0.),8.)+2.6*pow(max(mu,0.),45.);
         vec3 tint=vec3(1.,.965,.914)*forward;
+        if(byHour())tint*=low;
         for(int j=0;float(j)<steps;j++) {
             float span=min(steps-float(j),1.)*ds;
             float t=nearKm+float(j)*ds+.5*span;
@@ -40,6 +52,7 @@ void main() {
             float depth=sunCloud(p,sun);
             float h=(p.z-CLOUD_BASE)/CLOUD_DEPTH;
             vec3 ambient=mix(vec3(.15,.184,.216),vec3(.56,.643,.745),smoothstep(.06,.73,h));
+            if(byHour())ambient*=dome;
             float incoming=2.75*exp(-depth)+.79*exp(-.39*depth)+.22*exp(-.125*depth);
             float pass=exp(-CLOUD_EXTINCTION*rho*span);
             light+=trans*(1.-pass)*(ambient+tint*incoming);
@@ -50,7 +63,9 @@ void main() {
         sky+=clear*(light-(1.-trans)*sky);
     }
     trans*=exp(-high);
-    sky+=vec3(1.,.853,.6)*trans*(1.38*exp(-340.*(1.-mu))+6.8*exp(-4000.*(1.-mu)));
+    vec3 corona=vec3(1.,.853,.6)*trans*(1.38*exp(-340.*(1.-mu))+6.8*exp(-4000.*(1.-mu)));
+    if(byHour())corona*=dot(sun,frame.moonSky.xyz)>.9999?.3*low:low;
+    sky+=corona;
     if(frame.storm.x>0.) {
         // A shallow line of sight crosses more of the low ragged cloud.
         float deck=frame.storm.x;
@@ -64,6 +79,7 @@ void main() {
         float zenith=smoothstep(.28,.82,d.z);
         float grey=mix(.165,1.23,zenith)*mix(1.55,.63,cover);
         // Preserve low slashes of light between the volume billows.
+        if(byHour())grey*=frame.lowCloud.w;
         vec3 base=vec3(.85,.989,1.195)*grey+.123*min(sky,vec3(1.7));
         base=mix(base,vec3(luma(base)),.2);
         sky=mix(sky,mix(rainHorizon(),base,weight),smoothstep(.0,.83,deck));
