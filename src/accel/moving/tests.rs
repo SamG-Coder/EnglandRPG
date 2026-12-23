@@ -24,7 +24,13 @@ fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
     let worn: Vec<_> = (0..32).filter(|bit| all >> bit & 1 != 0).collect();
     let mut steps: Vec<_> = worn.iter().map(|bit| (all & !(1 << bit), 0, 9)).collect();
     // Long enough for hair to come back and for every structure to shrink.
-    steps.extend([(0, 0, 9), (all, 0, 9), (all, 0, 4 * BARE), (0, 0, 90), (all, 0, 90)]);
+    steps.extend([
+        (0, 0, 9),
+        (all, 0, 9),
+        (all, 0, 4 * BARE),
+        (0, 0, 90),
+        (all, 0, 90),
+    ]);
     // At last he is cut through everything that he wears.
     steps.push((all, all, 90));
     let mut time = 0.;
