@@ -138,14 +138,28 @@ of the armpit, so nothing else fits this man afterwards without a new fitting.
 [Armour of a paid man](../../docs/history/armour.md) says what each piece
 follows and what is ours.
 
+```powershell
+python tools/people/harness.py out/people/player out/people/player-with-harness
+```
+
+`harness.py` gives the same pieces to a finished man who keeps his body, his
+clothes and their fit. It opens his arms for the fitting the way the engine
+does, and brings every piece back to the rest pose that all his clothes share.
+The engine opens his arms again while he wears the coat. He owns the harness
+and has it in reach, or wears it from the start with `--worn`. Shirt, cote and
+girdle do not show below the coat. Run
+[anatomy.py](../combat/anatomy.py) on the new folder afterwards.
+
 * `aketon.py` cuts and hangs the coat like a shirt. The hung surface is the
   middle of the padding. The quilting swells out from it between the seams and
   lies flat where arm and body press on it.
 * `links.py` makes one link of iron, flattened, with its overlap and rivet.
   `mail.py` hangs the shirt as heavy limp cloth, puts a link at every place of
   the pattern and draws the links together until each reaches the four that it
-  goes through. Holes at the armholes get single links. The links ride on the
-  moving coat.
+  goes through. Holes at the armholes get single links. Where the shirt hangs
+  clear of the coat, inside its folds and below the armpits, the coat has rows
+  of links of its own, so that no padding shows when he lifts an arm. All links
+  ride on the moving coat.
 * `bascinet.py` shapes the skull round the head of the wearer. `aventail.py`
   hangs the mail collar from its edge link by link, lets it move by itself and
   leaves out the hair that lies below the iron.
