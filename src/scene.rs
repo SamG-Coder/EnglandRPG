@@ -300,7 +300,15 @@ impl Scene {
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[], None)
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Stream(dir),
+            None,
+            &[],
+            &[],
+            &[],
+            None,
+        )
     }
 
     #[cfg(test)]
@@ -349,7 +357,16 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[], &[], None).map(drop)
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Pack(dir),
+            None,
+            &[],
+            &[],
+            &[],
+            None,
+        )
+        .map(drop)
     }
 
     fn load_geometry(

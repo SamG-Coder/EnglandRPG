@@ -294,7 +294,8 @@ mod tests {
             ("/version", json!(2)),
         ];
         for (at, value) in refused {
-            let change = |yard: &mut serde_json::Value| *yard.pointer_mut(at).unwrap() = value.clone();
+            let change =
+                |yard: &mut serde_json::Value| *yard.pointer_mut(at).unwrap() = value.clone();
             assert!(files(&folder, change).1.is_err(), "{at}");
         }
         let (mut site, annex) = files(&folder, |yard| {

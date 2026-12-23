@@ -81,11 +81,16 @@ impl Range {
     const ROWS: usize = ((AREA[1].y - AREA[0].y) / STEP) as usize;
 
     fn cell(p: Vec2) -> [usize; 2] {
-        ((p - AREA[0]) / STEP).round().to_array().map(|v| v as usize)
+        ((p - AREA[0]) / STEP)
+            .round()
+            .to_array()
+            .map(|v| v as usize)
     }
 
     fn side(faces: Vec2) -> usize {
-        (faces.to_angle() / TAU * SIDES as f32).round().rem_euclid(SIDES as f32) as usize
+        (faces.to_angle() / TAU * SIDES as f32)
+            .round()
+            .rem_euclid(SIDES as f32) as usize
     }
 
     fn new(floor: &Footing) -> Self {
@@ -137,7 +142,16 @@ impl Range {
             self.reached[place] = true;
             open.push_back(([x, y], (side + 1) % SIDES));
             open.push_back(([x, y], (side + SIDES - 1) % SIDES));
-            for (dx, dy) in [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)] {
+            for (dx, dy) in [
+                (1, 0),
+                (1, 1),
+                (0, 1),
+                (-1, 1),
+                (-1, 0),
+                (-1, -1),
+                (0, -1),
+                (1, -1),
+            ] {
                 let way = Vec2::new(dx as f32, dy as f32).normalize();
                 if way.dot(along).abs() > 0.9 {
                     let to = [x.wrapping_add_signed(dx), y.wrapping_add_signed(dy)];
@@ -165,7 +179,10 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
         let at = spot.at.truncate();
         let ground = floor.ground_height(at);
         if (ground - spot.at.z).abs() > 0.04 {
-            wrong.push(format!("{} lies at {} and not at {ground}", spot.name, spot.at));
+            wrong.push(format!(
+                "{} lies at {} and not at {ground}",
+                spot.name, spot.at
+            ));
         }
         if spot.horse {
             continue;
@@ -183,7 +200,11 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
         // He stands on it as high as the ground is there.
         let eye = floor.step(at.extend(0.), Vec3::ZERO);
         if (eye.z - EYE - ground).abs() > 0.06 {
-            wrong.push(format!("his feet are {} off at {}", eye.z - EYE - ground, spot.name));
+            wrong.push(format!(
+                "his feet are {} off at {}",
+                eye.z - EYE - ground,
+                spot.name
+            ));
         }
     }
     let mut range = Range::new(&floor);
@@ -208,7 +229,10 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
             for t in (0..=20).map(|i| i as f32 * 0.05) {
                 let [at, faces] = [0, 1].map(|k| ends[0][k].lerp(ends[1][k], t));
                 if !range.free(at, faces.normalize()) {
-                    wrong.push(format!("the way to the {} stall is not free at {at}", stall["id"]));
+                    wrong.push(format!(
+                        "the way to the {} stall is not free at {at}",
+                        stall["id"]
+                    ));
                 }
             }
         }
