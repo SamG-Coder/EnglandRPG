@@ -10,6 +10,16 @@
     "feet": [-11.691, 14.53]
   },
   {
+    "id": "west-5-stool-at-the-table",
+    "house": "west-5",
+    "part": "Stool | bored seat and three splayed legs",
+    "sort": "stool",
+    "at": [-14.785, 14.84, 0.414],
+    "front": [1, 0],
+    "edge": 0.158,
+    "feet": [-14.4, 14.84]
+  },
+  {
     "id": "west-5-bed",
     "house": "west-5",
     "part": "Rest | bound straw tick and folded worsted cover",
@@ -23,6 +33,68 @@
       "head": [-1, 0],
       "pillow": 0.485,
       "heels": [0.362, 0.334]
+    }
+  },
+  {
+    "id": "west-4-stool-by-the-hearth",
+    "house": "west-4",
+    "part": "Stool | bored seat and three splayed legs.002",
+    "sort": "stool",
+    "at": [-8.054, -5.116, -0.086],
+    "front": [0.259, 0.966],
+    "edge": 0.148,
+    "feet": [-7.951, -4.734]
+  },
+  {
+    "id": "west-4-bed",
+    "house": "west-4",
+    "part": "Rest | bound straw tick and folded worsted cover.001",
+    "sort": "bed",
+    "at": [-15.23, -3.7, -0.138],
+    "front": [0, -1],
+    "edge": 0.132,
+    "feet": [-15.23, -4.06],
+    "bed": {
+      "hips": [-15.23, -3.33, -0.123],
+      "head": [-1, 0],
+      "pillow": -0.016,
+      "heels": [-0.133, -0.173]
+    }
+  },
+  {
+    "id": "west-6-stool-by-the-hearth",
+    "house": "west-6",
+    "part": "Stool | bored seat and three splayed legs.003",
+    "sort": "stool",
+    "at": [-10.256, 34.494, 1.035],
+    "front": [-0.259, 0.966],
+    "edge": 0.138,
+    "feet": [-10.356, 34.866]
+  },
+  {
+    "id": "west-6-low-seat",
+    "house": "west-6",
+    "part": "North spinning | Low cleft seat with three pegs",
+    "sort": "stool",
+    "at": [-5.997, 35.118, 1.089],
+    "front": [-1, 0],
+    "edge": 0.138,
+    "feet": [-6.377, 35.118]
+  },
+  {
+    "id": "west-6-bed",
+    "house": "west-6",
+    "part": "Rest | bound straw tick and folded worsted cover.002",
+    "sort": "bed",
+    "at": [-15.24, 36.54, 1.016],
+    "front": [0, -1],
+    "edge": 0.132,
+    "feet": [-15.24, 36.18],
+    "bed": {
+      "hips": [-15.24, 36.91, 1.031],
+      "head": [-1, 0],
+      "pillow": 1.133,
+      "heels": [1.012, 0.984]
     }
   }
 ]
