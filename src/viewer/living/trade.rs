@@ -94,6 +94,9 @@ impl System for Trade {
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        if id == CARRY && now.is_held_up() {
+            return Ok(());
+        }
         if let (CARRY, Some(job)) = (id, Job::of(REAPERS)) {
             let seconds = self.work(job, now.parish);
             now.let_pass(seconds, false);

@@ -258,6 +258,29 @@ fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
 }
 
 #[test]
+fn whoever_has_heard_a_cry_comes_even_if_it_is_over_by_then() {
+    for hz in [30f32, 60.] {
+        let mut it = stage();
+        stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
+        it.draw(1. / hz);
+        assert!(it.press(K::KeyZ));
+        let line = "Nichol Smyth: Out, out. Will has drawn his sword.";
+        until(&mut it, hz, line);
+        // He puts it away before anybody else has seen it.
+        assert!(it.press(K::KeyZ));
+        until(&mut it, hz, "Leave it at your side in the village.");
+        let deed = &it.living.parish.deeds[0];
+        assert!(!deed.is_open() && deed.knows("alan").is_none());
+        until(&mut it, hz, "Nichol Smyth: It is over. He has put it away.");
+        let told = crate::parish::How::Told("nicholas".into());
+        assert_eq!(it.living.parish.deeds[0].known["alan"].how, told);
+        listen(&mut it, hz, 30.);
+        assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
+        assert!(it.living.parish.errands.is_empty());
+    }
+}
+
+#[test]
 fn who_does_not_put_it_away_or_draws_again_gives_up_his_sword() {
     for again in [false, true] {
         let mut it = stage();
@@ -308,6 +331,43 @@ fn he_can_put_it_down_before_the_owner() {
     let parish = &it.living.parish;
     assert!(parish.asked.is_none() && !parish.deeds[0].is_open());
     assert_eq!((parish.lying.len(), parish.lying[0].at), (1, STONE));
+}
+
+#[test]
+fn nobody_waits_while_somebody_is_after_him() {
+    let mut it = stage();
+    stands(&mut it, BEFORE, STONE.into());
+    it.draw(1. / 30.);
+    // He thinks about it, and his question gives way to that of the smith.
+    assert!(it.press(K::KeyT));
+    it.draw(1. / 30.);
+    assert!(it.living.hint().starts_with("X   Wait an hour"));
+    it.living.parish.take(0).unwrap();
+    until(&mut it, 30., "Give it back.");
+    listen(&mut it, 30., 1.);
+    let answers = "X   Give it back       N   Keep it";
+    assert_eq!(it.living.hint(), answers);
+    assert!(it.press(K::KeyT));
+    let said = it.living.cue().map(|(line, _)| line);
+    assert_eq!(said, Some("Somebody waits for your answer"));
+    listen(&mut it, 30., 1.);
+    assert!(it.living.passage.is_none() && it.living.hint() == answers);
+    assert!(it.press(K::KeyN));
+    // The constable is on his way to him.
+    let comes = |it: &Stage| it.living.parish.deeds[0].complained.is_some();
+    for _ in 0..90 * 30 {
+        it.draw(1. / 30.);
+        if comes(&it) && it.living.parish.sought() {
+            break;
+        }
+    }
+    assert!(comes(&it) && it.living.parish.asked.is_none());
+    it.living.cue();
+    assert!(it.press(K::KeyT));
+    let said = it.living.cue().map(|(line, _)| line);
+    assert_eq!(said, Some("You hear somebody coming"));
+    it.draw(1. / 30.);
+    assert!(!it.living.hint().contains("Wait") && it.living.passage.is_none());
 }
 
 #[test]
@@ -474,7 +534,7 @@ fn all_lines_are_short_and_plain() {
             let d = parish.did(what, Some(who), with, Vec3::ZERO);
             let deed = &parish.deeds[d];
             for asks in [who, "henry-rogerson"] {
-                all.push(words::cries(deed, asks));
+                all.extend([words::cries(deed, asks), words::over(deed)]);
                 for wants in [Wants::Back, Wants::Pay(7), Wants::Sword, Wants::Come] {
                     let asked = Asked {
                         who: asks.into(),

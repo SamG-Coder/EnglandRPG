@@ -3,7 +3,7 @@
 //! the thief, and the constable comes when somebody has complained to him.
 //! Nobody knows where the player is without having seen him.
 use super::*;
-use crate::parish::{Errand, HURRY, Witness};
+use crate::parish::{Errand, HURRY, How, Known, Witness};
 use std::cmp::Reverse;
 
 /// Metres at which somebody stops before the one with whom he talks, and at
@@ -24,7 +24,9 @@ const AGAIN: f32 = 5.;
 const WAITS: f32 = 18.;
 /// He sees from this near that nobody is where he looked for him.
 const ARRIVED: f32 = 2.7;
-/// Seconds of the village after which he looks for him once more. C
+/// Seconds of the village for which he looks about there, and after which he
+/// looks for him once more. C
+const LOOKS: f64 = 120.;
 const LATER: f64 = 3. * 3600.;
 /// A blade that is out for so many seconds of the village is a matter for the
 /// constable, or one that he has seen before within so many. C
@@ -71,6 +73,12 @@ fn complains(now: &Now, deed: &Deed, owner: &str) -> bool {
     deed.knows(owner).is_some() && (deed.refused.contains(owner) || !asks)
 }
 
+/// It is over, but somebody who has only heard the cry cannot know that.
+fn is_late(deed: &Deed, now: Moment) -> bool {
+    let comes = |it: &Known| it.how == How::Heard && it.lost.is_none_or(|t| now.since(t) < LOOKS);
+    now.since(deed.when) < LATER && deed.known.values().any(comes)
+}
+
 impl Law {
     /// Who keeps the peace here: the constable. Until he has a body of his own
     /// another neighbour comes in his place, but nobody in his own matter.
@@ -86,17 +94,13 @@ impl Law {
 
     /// Everybody sees, tells, goes and asks.
     pub(super) fn think(&mut self, now: &mut Now) {
-        let deeds = &now.parish.deeds;
-        let mut open: Vec<usize> = (0..deeds.len()).filter(|d| deeds[*d].is_open()).collect();
-        if open.is_empty() {
-            // Those who were on their way go back to their day.
-            if self.busy {
-                now.parish.errands.clear();
-                (now.parish.asked, self.busy) = (None, false);
-            }
-            return;
-        }
-        if !self.busy {
+        let (time, deeds) = (now.parish.now, now.parish.deeds.len());
+        let lives = |d: &usize| {
+            let deed = &now.parish.deeds[*d];
+            deed.is_open() || is_late(deed, time)
+        };
+        let mut open: Vec<usize> = (0..deeds).filter(lives).collect();
+        if !self.busy && !open.is_empty() {
             // Whoever stood before him when he saved the game asks again.
             (self.busy, self.since) = (true, WAITS + 1.);
         }
@@ -111,7 +115,19 @@ impl Law {
             .collect();
         for &d in &open {
             self.look(d, &sights, now);
-            self.talk(d, now);
+        }
+        for d in 0..deeds {
+            if now.parish.deeds[d].is_talked_about(time) {
+                self.talk(d, now);
+            }
+        }
+        if open.is_empty() {
+            // Those who were on their way go back to their day.
+            if self.busy {
+                now.parish.errands.clear();
+                (now.parish.asked, self.busy) = (None, false);
+            }
+            return;
         }
         self.warn(&open, &sights, now);
         // The gravest first, and of two alike the older one.
@@ -131,6 +147,9 @@ impl Law {
         let him = now.view.eye.truncate();
         let time = now.parish.now;
         let deed = &now.parish.deeds[d];
+        if !deed.is_open() {
+            return;
+        }
         let (what, owner) = (deed.what, deed.to.clone());
         if what == What::Took && now.parish.loot(d).is_none() && now.parish.is_back(d) {
             // He has put it back himself.
@@ -210,17 +229,25 @@ impl Law {
     /// Whoever knows of it tells others, and the owner complains when he has
     /// not got back what is his.
     fn talk(&mut self, d: usize, now: &mut Now) {
-        let owner = now.parish.deeds[d].to.clone();
-        let known: Vec<String> = now.parish.deeds[d].known.keys().cloned().collect();
+        let deed = &now.parish.deeds[d];
+        let (open, owner) = (deed.is_open(), deed.to.clone());
+        let known: Vec<String> = deed.known.keys().cloned().collect();
         for who in known {
             let told = now.parish.tell(d, &who, now.floor);
-            if let Some(owner) = owner.as_ref().filter(|owner| told.contains(owner)) {
+            if !open {
+                // Whoever was on his way need not come any more.
+                let comes = told.iter().find(|it| now.parish.errands.contains_key(*it));
+                let deed = &now.parish.deeds[d];
+                if let Some(to) = comes.filter(|_| deed.what.is_loud()) {
+                    self.say(&who, Some(to), words::over(deed), TALK);
+                }
+            } else if let Some(owner) = owner.as_ref().filter(|owner| told.contains(owner)) {
                 let line = words::tells(&now.parish.deeds[d], now.kinds);
                 self.say(&who, Some(owner), line, TALK);
             }
         }
         let deed = &now.parish.deeds[d];
-        if let Some(owner) = owner.filter(|owner| complains(now, deed, owner))
+        if let Some(owner) = owner.filter(|owner| open && complains(now, deed, owner))
             && deed.what == What::Took
             && deed.complained.is_none()
         {
@@ -297,19 +324,24 @@ impl Law {
     /// later.
     fn seek(d: usize, who: &str, sights: &Sights, now: &mut Now) -> Option<Vec2> {
         let (time, at, home) = (now.parish.now, at(now, who)?, home());
-        let known = now.parish.deeds[d].known.get_mut(who)?;
+        let deed = &mut now.parish.deeds[d];
+        let sees = deed.is_open() && sights.contains_key(who);
+        let known = deed.known.get_mut(who)?;
         if let Some(since) = known.lost {
+            if time.since(since) < LOOKS {
+                return Some(known.there.into());
+            }
             if !known.who || time.since(since) < LATER {
                 return None;
             }
             (known.lost, known.there) = (None, home.to_array());
         }
-        if !sights.contains_key(who) && at.distance(known.there.into()) < ARRIVED {
+        if !sees && at.distance(known.there.into()) < ARRIVED {
             if !known.who || known.there == home.to_array() {
                 known.lost = Some(time);
-                return None;
+            } else {
+                known.there = home.to_array();
             }
-            known.there = home.to_array();
         }
         Some(known.there.into())
     }
@@ -317,9 +349,7 @@ impl Law {
     /// Who goes where because of it.
     fn errands(&self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
         let deed = now.parish.deeds[d].clone();
-        if !deed.is_open() {
-            return vec![];
-        }
+        let open = deed.is_open();
         let constable = Self::serves(now, deed.to.as_deref());
         let go = |to: Vec2, near: f32, pace: f32| Errand {
             to: to.to_array(),
@@ -337,7 +367,7 @@ impl Law {
             Some((who.clone(), go(there, TALKS, HURRY)))
         };
         let mut all = vec![];
-        let claim = self.claim(d, now).filter(|(who, _)| up(now, who));
+        let claim = self.claim(d, now).filter(|(who, _)| open && up(now, who));
         if let Some((who, _)) = &claim
             && let Some(to) = Self::seek(d, who, sights, now)
         {
@@ -345,6 +375,9 @@ impl Law {
         }
         if deed.what == What::Took {
             let owner = deed.to.as_deref().unwrap_or_default();
+            if !open {
+                return all;
+            }
             if deed.knows(owner).is_none() {
                 all.extend(messenger(owner, now));
             } else if complains(now, &deed, owner)
@@ -356,15 +389,18 @@ impl Law {
             }
             return all;
         }
-        if !deed.known.contains_key(&constable) {
+        if open && !deed.known.contains_key(&constable) {
             all.extend(messenger(&constable, now));
         }
-        // All who have heard it come and stand by.
-        let comes = |who: &&String| {
+        // All who have heard it come and stand by. Whoever has only heard the
+        // cry comes even if it is over by then.
+        let comes = |(who, known): &(&String, &Known)| {
             let has_to = neighbour(who).is_some_and(|it| it.has_to_come());
-            has_to && !close(who, HIM) && up(now, who)
+            has_to && (open || known.how == How::Heard) && !close(who, HIM) && up(now, who)
         };
-        let come: Vec<String> = deed.known.keys().filter(comes).cloned().collect();
+        let come: Vec<String> = (deed.known.iter().filter(comes))
+            .map(|(who, _)| who.clone())
+            .collect();
         for who in come {
             if let Some(to) = Self::seek(d, &who, sights, now) {
                 let row = now.cast.iter().skip(1).position(|it| *it == who);

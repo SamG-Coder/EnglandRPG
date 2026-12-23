@@ -232,6 +232,11 @@ impl Deed {
         self.settled.is_none()
     }
 
+    /// People still tell each other of it, settled or not.
+    pub fn is_talked_about(&self, now: Moment) -> bool {
+        now.since(self.when) < STALE && !self.known.is_empty()
+    }
+
     /// Whether this is what he took, by its kind and its owner.
     fn is_it(&self, thing: &Thing) -> bool {
         thing.whose == self.to && Some(&thing.kind) == self.with.as_ref()
@@ -400,7 +405,7 @@ impl Parish {
         let dead: Vec<bool> = (Rounds::all().rounds.iter())
             .map(|it| dead(&it.who))
             .collect();
-        let fresh = |it: &&mut Deed| end.since(it.when) < STALE && !it.known.is_empty();
+        let fresh = |it: &&mut Deed| it.is_talked_about(end);
         let mut told: Vec<&mut Deed> = self.deeds.iter_mut().filter(fresh).collect();
         if told.is_empty() {
             return;

@@ -110,6 +110,19 @@ impl Now<'_> {
         });
     }
 
+    /// Nobody waits or sleeps while somebody is after him. Says so.
+    fn is_held_up(&mut self) -> bool {
+        let line = if self.parish.asked.is_some() {
+            "Somebody waits for your answer"
+        } else if self.parish.sought() {
+            "You hear somebody coming"
+        } else {
+            return false;
+        };
+        self.say(line);
+        true
+    }
+
     /// He fights, or would have to.
     fn fights(&self) -> bool {
         (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())

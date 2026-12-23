@@ -85,6 +85,15 @@ fn name_of(deed: &Deed) -> String {
     deed.to.as_deref().map_or("Somebody".into(), name)
 }
 
+/// Somebody comes running to a cry, and it is over.
+pub(super) fn over(deed: &Deed) -> String {
+    match deed.what {
+        What::Killed | What::Wounded => "It is over. The constable knows of it.",
+        _ => "It is over. He has put it away.",
+    }
+    .into()
+}
+
 /// Those who stand round him tell him to put it away, each time in other
 /// words.
 pub(super) fn warns(n: usize) -> String {
