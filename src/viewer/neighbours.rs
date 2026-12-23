@@ -5,6 +5,7 @@
 //! limb, and a pose that has not changed costs the card nothing.
 use super::*;
 use crate::{
+    combat::Stand,
     footing::{EYE, Obstacle},
     people::{Frame, Locomotion, Walk},
     ways::{Body, Course},
@@ -65,6 +66,8 @@ struct Neighbour {
     /// Somebody else decides whose eyes he looks into, if anybody's, and when
     /// he turns round.
     told: Option<Option<Vec3>>,
+    /// He was struck down and lies there.
+    down: bool,
 }
 
 /// They stand for solids of the footing, after the leaves of the gate.
@@ -88,6 +91,9 @@ pub(super) fn seen(feet: Vec3, walks: bool, camera: &scene::Camera) -> bool {
 
 impl Neighbour {
     fn solid(&self) -> Obstacle {
+        if self.down {
+            return NOWHERE;
+        }
         Obstacle {
             centre: self.place.truncate(),
             along: self.along,
@@ -220,6 +226,7 @@ impl Neighbours {
                 alone: 0.,
                 turned: false,
                 told: None,
+                down: false,
             });
             floor.moving.push(NOWHERE);
             it.put(who, place, floor)?;
@@ -244,8 +251,56 @@ impl Neighbours {
         it.frame = None;
         (it.course, it.velocity, it.along) = (None, Vec2::ZERO, it.side);
         (it.drawn, it.stale, it.restless) = (it.place, false, 0.);
+        it.down = false;
         floor.moving[slot] = it.solid();
         Ok(())
+    }
+
+    /// How he stands now, for whoever leads him from here on. Not as long as
+    /// nobody has seen him walk.
+    pub fn leave(&mut self, who: usize) -> Option<Stand> {
+        let it = &mut self.all[who];
+        let frame = it.frame.clone().filter(|_| !it.stale)?;
+        let course = it.course.take();
+        let side = course.as_ref().map_or(it.side, |(_, side)| *side);
+        Some(Stand {
+            walk: it.walk.clone(),
+            gait: std::mem::replace(&mut it.gait, Locomotion::idle(it.place, 0.)),
+            eye: it.place + Vec3::Z * EYE,
+            side,
+            course: course.map(|(course, _)| course),
+            velocity: it.velocity,
+            frame,
+            down: it.down,
+        })
+    }
+
+    /// This man is here instead of the one who has left, and goes on just as
+    /// he stood.
+    pub fn come(&mut self, who: usize, stand: Stand, floor: &mut Footing) {
+        let it = &mut self.all[who];
+        it.walk = stand.walk;
+        it.gait = stand.gait;
+        it.gait.calm(true);
+        it.place = stand.eye - Vec3::Z * EYE;
+        (it.side, it.velocity) = (stand.side, stand.velocity);
+        it.along = (stand.frame.facing).map_or(it.side, |q| (q * Vec3::NEG_Y).truncate());
+        it.course = stand.course.map(|course| (course, stand.side));
+        it.down = stand.down;
+        it.frame = it.down.then_some(stand.frame);
+        (it.drawn, it.stale, it.restless) = (it.place, false, REST);
+        [it.aside, it.alone] = [0.; 2];
+        (it.turned, it.told) = (false, None);
+        floor.moving[self.first + who] = it.solid();
+    }
+
+    /// Whether he still lies there. If not he stands in the same place.
+    pub fn lies(&mut self, who: usize, down: bool) {
+        let it = &mut self.all[who];
+        if it.down && !down {
+            (it.down, it.frame) = (false, None);
+            it.gait.reset(it.place, yaw(it.side));
+        }
     }
 
     /// He goes this way from where he stands, and has that side before him at
@@ -322,6 +377,9 @@ impl Neighbours {
     ) -> Vec<Frame> {
         let eyes = self.eyes(player);
         let go_on = |it: &mut Neighbour| {
+            if let Some(frame) = it.frame.as_ref().filter(|_| it.down) {
+                return frame.clone();
+            }
             let walks = it.course.is_some() || it.restless > 0.;
             let (seen, ahead) = (seen(it.place, walks, camera), it.ahead());
             let gone = it.place - it.drawn;
