@@ -19,12 +19,13 @@ use std::{
 };
 
 // A dense strand groom is outside the terrain and planting allocation. The
-// Village with one resident stays within a signed 2 GiB storage range. With
-// two swordsmen and the neighbours it still fits the 4 GiB of one binding.
+// Village with one resident stays within a signed 2 GiB storage range. What
+// people have for each corner lies in buffers of its own (accel/bodies.rs),
+// and each of those fits the 4 GiB of one binding.
 mod coverage;
 
 /// People who only live there, beside the two who can fight.
-pub(super) const NEIGHBOURS: usize = 2;
+pub(super) const NEIGHBOURS: usize = 6;
 const VERTICES: usize = 7_500_000;
 /// With the hair under his clothes and helmet, and with what he owns besides.
 const OWNED: usize = 10_000_000;
@@ -37,8 +38,7 @@ const LOCAL_MAP: f32 = -3.;
 const _: () = assert!((crate::site::VERTEX_BUDGET + VERTICES) * size_of::<Vertex>() < 1 << 31);
 const _: () = assert!((crate::site::TRIANGLE_BUDGET + TRIANGLES) * 12 < 1 << 31);
 const PEOPLE: usize = super::FIGHTERS + NEIGHBOURS;
-const _: () =
-    assert!((crate::site::VERTEX_BUDGET + PEOPLE * OWNED) * size_of::<Vertex>() < 1 << 32);
+const _: () = assert!(PEOPLE * OWNED * crate::accel::CORNER < 1 << 32);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

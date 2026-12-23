@@ -24,6 +24,9 @@ pub(crate) mod surface_table;
 
 /// The player and the man he can fight.
 pub(crate) const FIGHTERS: usize = 2;
+/// A picture remembers what a surface mirrored by the number of that part, and
+/// shaders/reconstruction.glsl can tell so many of them apart.
+const PARTS: usize = 2048;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -647,9 +650,11 @@ impl Scene {
             *first += count;
         }
         ensure!(
-            runs.iter().all(|(at, end)| at == end) && self.parts.len() <= 1024,
-            "incomplete or excessive partition"
+            runs.iter().all(|(at, end)| at == end),
+            "incomplete partition"
         );
+        let parts = self.parts.len();
+        ensure!(parts <= PARTS, "{parts} parts, and at most {PARTS}");
         let entries = map_entries(&self.maps)?;
         bulk::check(&self.vertices, |_, piece| {
             self.validate_vertices(piece, &entries)

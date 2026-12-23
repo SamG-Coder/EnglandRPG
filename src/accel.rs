@@ -42,7 +42,10 @@ use mesh_inputs::MeshInputs;
 pub(crate) use mesh_inputs::STREAM_BLOCK_VERTICES;
 use moving::Moving;
 use std::rc::Rc;
-pub(crate) use {bodies::Shared, hair::Threads};
+pub(crate) use {
+    bodies::{CORNER, Shared},
+    hair::Threads,
+};
 
 const BUILD: Stage = Stage::ACCELERATION_STRUCTURE_BUILD_KHR;
 const COMPUTE: Stage = Stage::COMPUTE_SHADER;
