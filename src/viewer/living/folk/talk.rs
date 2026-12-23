@@ -47,8 +47,7 @@ impl Village {
     /// blade in his hand he does not begin to talk, and somebody who sells
     /// something wants to be asked about that.
     pub(super) fn offers(&self, now: &Now) -> Vec<Offer> {
-        let peace = (now.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
-        if now.loaded() || now.fights() || !peace {
+        if !now.at_peace() {
             return vec![];
         }
         let eye = now.view.eye.truncate();
@@ -58,7 +57,8 @@ impl Village {
             let (at, ..) = self.stand(i, now)?;
             let way = at - eye;
             let far = way.length();
-            let sells = traders().any(|house| house.who == man.who) && now.parish.at_work(&man.who);
+            let sells =
+                traders().any(|house| house.seller() == man.who && now.parish.trades(house));
             let busy = sells || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none();

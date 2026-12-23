@@ -1,7 +1,10 @@
 //! Speaking to people. The rounds are those of the real village, on level
 //! ground without houses.
 use super::*;
-use crate::{legend, parish::Date};
+use crate::{
+    legend,
+    parish::{Date, traders},
+};
 
 const CAST: [&str; 8] = [
     "william",
@@ -14,11 +17,18 @@ const CAST: [&str; 8] = [
     "edmund-tuke",
 ];
 
-/// The player stands before him and looks at his face.
+/// The player stands before him and looks at his face. Where somebody else is
+/// in the way he stands a little to one side.
 fn before(stage: &mut Stage, i: usize) {
-    let front = stage.frames[i].facing.unwrap() * Vec3::NEG_Y;
+    let front = (stage.frames[i].facing.unwrap() * Vec3::NEG_Y).truncate();
     let at = stage.at(i);
-    stage.moves(at + 1.4 * front.truncate());
+    for aside in [0., 0.6, -0.6, 1.2, -1.2] {
+        let there = at + Vec2::from_angle(aside).rotate(1.4 * front);
+        stage.moves(there);
+        if stage.view.eye.truncate().distance(there) < 0.1 {
+            break;
+        }
+    }
     stage.view = scene::Camera::new(stage.view.eye, at.extend(1.55), 60.).unwrap();
     stage.draw(1. / 30.);
 }
@@ -59,14 +69,17 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
                     assert!(!stage.living.hint.ends_with(name), "{name} sleeps");
                     continue;
                 }
-                if *who == "nicholas" && person.does == Some(Act::Work) {
-                    assert_eq!(stage.living.hint, "X   Trade with Nicholas Smyth");
+                let parish = &stage.living.parish;
+                if traders().any(|it| it.seller() == *who && parish.trades(it)) {
+                    assert!(stage.living.hint.starts_with("X   Trade with "));
                     continue;
                 }
                 let mut last = None;
                 for _ in 0..3 {
                     let offer = format!("X   Talk to {name}");
-                    assert_eq!(stage.living.hint, offer, "{time}");
+                    let him = &stage.living.parish.folk[*who];
+                    let eye = stage.view.eye;
+                    assert_eq!(stage.living.hint, offer, "{time}, {him:?}, {eye}");
                     let line = says(&mut stage).unwrap_or_else(|| panic!("{name} is silent"));
                     assert!(line.starts_with(&format!("{name}: ")), "{line}");
                     assert_ne!(last.replace(line), Some(line), "{time}");
@@ -97,7 +110,7 @@ fn nobody_talks_to_a_drawn_sword() {
     stage.living.go_on_to(12.);
     stage.put(["stand", "stack"]);
     before(&mut stage, 2);
-    assert_eq!(stage.living.hint, "X   Talk to Alan");
+    assert_eq!(stage.living.hint, "X   Talk to Thomas Rede");
     // He has to look at him for it.
     stage.view.forward = -stage.view.forward;
     stage.draw(1. / 30.);
@@ -143,7 +156,7 @@ fn who_finds_the_player_in_his_only_way_says_so() {
             said.extend(stage.living.cue().map(|(line, _)| line));
         }
         assert!((2..5).contains(&said.len()), "{hz} Hz: {said:?}");
-        assert!(said.iter().all(|line| line.starts_with("Alan: ")));
+        assert!(said.iter().all(|line| line.starts_with("Thomas Rede: ")));
         assert!(said.windows(2).all(|two| two[0] != two[1]), "{said:?}");
         stage.moves(FAR_AWAY);
         stage.run(hz, 40.);

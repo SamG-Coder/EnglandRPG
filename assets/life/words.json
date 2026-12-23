@@ -31,8 +31,8 @@
     "mill": ["to the mill", "at the mill"],
     "watch-south": ["to the watch", "on watch at the south end of the lane"],
     "watch-north": ["to the watch", "on watch above the green"],
-    "manor-door": ["to the door of the barn", "at the door of the lord's barn on the hill"],
-    "manor-porch": ["to the door of the barn", "in the doorway of the lord's barn on the hill"],
+    "manor-door": ["to the door of the barn", "at the door of the lord's barn"],
+    "manor-porch": ["to the door of the barn", "in the doorway of the lord's barn"],
     "manor-round": ["round the barn", "on his round about the lord's barn"],
     "manor-wall": ["to the sunny side of the barn", "at the west wall of the lord's barn"],
     "north-manor-bed": ["back to my straw in the barn", "asleep in the lord's barn"],
@@ -431,19 +431,19 @@
         "You want {who}? {He} is {at}."
       ],
       "henry-rogerson": [
-        "{Who} is {at}. I ought to know where everybody is, and today I do.",
+        "{Who} is {at}. I ought to know, and today I do.",
         "{Who} is {at} {until}."
       ],
       "richard": [
         "{At}. That is where {who} is.",
-        "{At} {until}. If you want {who}, go now."
+        "{At} {until}, if you want {who}."
       ],
       "philip-spynk": [
         "{Who} is {at}.",
         "{Who}? {At}."
       ],
       "edmund-tuke": [
-        "{Who} is {at}. One sees such things when one stands about all day.",
+        "{Who} is {at}. One sees a lot from a door.",
         "{Who} is {at} {until}. I envy {him}."
       ]
     },
