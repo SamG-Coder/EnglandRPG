@@ -23,6 +23,20 @@ class Cote(unittest.TestCase):
             with self.subTest(choices=choices), self.assertRaises(ValueError):
                 dress.spread(choices)
 
+    def test_a_sleeve_beside_the_body_gets_room_and_the_rest_keeps_its_distance(self):
+        worn = motion.Motion.__new__(motion.Motion)
+        # The side of the body, then a sleeve that comes near it at the elbow.
+        heights = np.arange(900.0, 1400.0, 100.0)
+        flank = np.stack((np.full(5, 180.0), np.zeros(5), heights), -1)
+        sleeve = flank + np.array([90.0, 90.0, 20.0, 90.0, 20.0])[:, None] * [1.0, 0.0, 0.0]
+        worn.points = np.concatenate((flank, sleeve))
+        worn.sleeve = np.arange(10) >= 5
+        worn.clear, worn.sag = np.full(10, 8.5), np.full(10, 20.0)
+        worn.clear[2] = 3.0
+        worn.make_room()
+        np.testing.assert_allclose(worn.clear, [8.5, 8.5, 3.0, 8.5, 4.5, 8.5, 8.5, 4.5, 8.5, 4.5])
+        np.testing.assert_allclose(worn.sag, [20.0] * 5 + [9.0] * 5)
+
     def test_slit_starts_and_ends_on_nodes_of_every_grid(self):
         drape = Layout()
         for layout in (motion.LIVE, Layout(24, 12, 12, 32), Layout(48, 24, 24, 48)):
