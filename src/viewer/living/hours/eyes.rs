@@ -1,20 +1,33 @@
 //! Eyes that get used to what they see. The card says how bright the last
-//! picture was, and they open until it is as bright as a place with so
-//! little light should look. They make up for only a part of what is missing,
-//! so the dark end of a room stays darker than the hearth.
+//! picture was, and in houses they open until it looks as it should. By night
+//! only what a fire lights counts for them, in the open air too. The night
+//! itself keeps the look it has without a fire, and is a little darker to
+//! eyes that live by one.
 use super::light::Light;
 use crate::renderer::Seen;
-use glam::{Vec3, Vec4};
+use glam::{Mat3, Vec3, Vec4};
 
-/// How bright a picture should be to closed eyes, as a share of white, and
-/// by how much less for each stop that they have opened. C
-const BRIGHT: f32 = 0.36;
-const LESS: f32 = 0.032;
-/// They open by no more than this. C
-const WIDEST: f32 = 10.;
+/// How bright a picture looks on average, as a share of white. C
+const BRIGHT: f32 = 0.275;
+/// The eyes open by no more stops than this, and shortly before it they begin
+/// to leave the picture darker. So a dark place looks darker than a light one,
+/// and a room stays as it is while he walks about in it. C
+const WIDEST: f32 = 10.4;
+const STEEP: i32 = 24;
 /// No place counts for more than this, or flames and the sky in a door would
 /// leave the room around them dark.
 const MOST: f32 = 0.5;
+/// So much of a night always counts as black. A torch that is far away does
+/// not dazzle then.
+const BLACK: f32 = 0.02;
+/// They live by a fire that lights this share of the picture, and it makes
+/// the night darker to them by so many stops. C
+const LIVES: f32 = 0.25;
+const DIM: f32 = 2.5;
+/// Whoever is on a page looks at least so bright, and it shows him in up to
+/// so many stops more light than there is. C
+const FAIR: f32 = 0.27;
+const MADE_UP: f32 = 6.;
 /// Seconds in which most of a change is over, when they close and when they
 /// open. The last bit goes slower still, so that they do not follow every
 /// flicker.
@@ -26,10 +39,17 @@ const WHITE: f32 = 1.;
 /// After a jump to another place or hour they are used to it at once, for as
 /// long as the first pictures need to become clear.
 const FRESH: f32 = 0.25;
-/// What the three kinds of cones make of light when they are used to a fire,
-/// the red ones first. Then its light, of about 1400 K, looks as one of 1900 K
-/// does to eyes that are used to 2700 K. C
-const FIRELIGHT: Vec3 = Vec3::new(0.83, 1.15, 3.4);
+/// What the three kinds of cones, those for red first, take from light in the
+/// colours of the screen, and how far each of them gets used to it. The light
+/// of the hearth, of about 1400 K, then looks like one of 3200 K does by day,
+/// or one of 1900 K to eyes that are used to 2700 K. The same matrix is in
+/// shaders/display.glsl. C
+const CONES: Mat3 = Mat3::from_cols(
+    Vec3::new(0.3140, 0.1554, 0.0178),
+    Vec3::new(0.6395, 0.7579, 0.1094),
+    Vec3::new(0.0465, 0.0867, 0.8726),
+);
+const USED: Vec3 = Vec3::new(0.68, 0.68, 0.62);
 
 /// What the viewer knows of the last picture.
 #[derive(Default)]
@@ -37,8 +57,6 @@ pub(in crate::viewer::living) struct Look {
     pub seen: Option<Seen>,
     /// The seconds since then. They go on while a page stops the world.
     pub seconds: f32,
-    /// He looks at himself or at somebody he trades with.
-    pub page: bool,
     /// Nothing is shown now.
     pub black: bool,
 }
@@ -58,10 +76,14 @@ pub(super) struct Place {
 pub(super) struct Eyes {
     /// Stops by which they are open, once they have seen something.
     pub open: Option<f32>,
-    /// How much of what they see is lit by fires.
+    /// How far they live by a fire, up to one, and by how many stops its
+    /// light has more of red than of green.
     pub fire: f32,
+    red: f32,
     /// Stops by which the light of the night is held back.
     pub held: f32,
+    /// Stops by which a page shows more than they see, while one is open.
+    pub shown: Option<f32>,
     fresh: f32,
 }
 
@@ -76,6 +98,11 @@ fn left(from: f32, mut time: f32) -> f32 {
     (far / (1. + time * far / LAST)).copysign(from)
 }
 
+/// How far they are open after so many seconds.
+fn follow(from: f32, to: f32, seconds: f32) -> f32 {
+    to + left(from - to, seconds / if from > to { CLOSE } else { OPEN })
+}
+
 /// How bright so much light is on the screen, from black to white. The same
 /// curve as in shaders/display.glsl.
 fn shown(light: f32) -> f32 {
@@ -88,86 +115,120 @@ fn shown(light: f32) -> f32 {
     }
 }
 
-/// A real night has far less light than a picture can show beside a fire, so
-/// it was brought nearer for eyes that are used to it. To eyes that open
-/// further than that it does not get any brighter.
-fn held(open: f32, light: &Light) -> f32 {
-    (open - light.open).clamp(0., light.lift)
+/// The greatest number up to `most` that is not yet enough.
+fn enough(least: f32, most: f32, too_little: impl Fn(f32) -> bool) -> f32 {
+    let (mut low, mut high) = (least, most);
+    for _ in 0..14 {
+        let half = 0.5 * (low + high);
+        if too_little(half) {
+            low = half;
+        } else {
+            high = half;
+        }
+    }
+    low
 }
 
 impl Eyes {
-    /// How bright the last picture would look to eyes that are so far open,
-    /// and how much of that is firelight.
-    fn picture(&self, seen: &Seen, open: f32, held: f32) -> [f32; 2] {
-        let (mut all, mut fires) = (0., 0.);
-        for (i, [share, fire]) in seen.steps.iter().enumerate() {
+    /// How bright the last picture looks to eyes that are so far open and hold
+    /// back so much of the night. What no fire lights counts for a part only.
+    fn looks(&self, seen: &Seen, open: f32, held: f32, part: f32) -> f32 {
+        let (mut all, mut area) = (0., BLACK * (1. - part));
+        for (i, [share, fire, _]) in seen.steps.iter().enumerate() {
             if *share > 0. {
                 let at = seen.from + 0.5 * i as f32 + open;
-                let show = |stops: f32| shown(stops.exp2()).min(MOST);
-                let lit = fire * show(at);
-                fires += lit;
-                all += lit + (share - fire) * show(at + self.held - held);
+                let look = |stops: f32| shown(stops.exp2()).min(MOST);
+                let other = part * (share - fire);
+                all += fire * look(at) + other * look(at + self.held - held);
+                area += fire + other;
             }
         }
-        [all, fires / f32::max(all, 1e-6)]
+        all / area.max(1e-6)
     }
 
-    /// How far they want to open here, and how much of what they see then is
-    /// firelight.
-    fn goal(&self, look: &Look, at: &Place) -> [f32; 2] {
-        let outside = at.light.open;
-        let Some(seen) = &look.seen else {
-            return [outside + at.stops, self.fire];
-        };
-        let picture = |open| {
-            let held = if look.page { 0. } else { held(open, &at.light) };
-            self.picture(seen, open, held)
-        };
-        let (mut low, mut high) = (outside.min(0.), WIDEST);
-        for _ in 0..14 {
-            let open = 0.5 * (low + high);
-            if picture(open)[0] < BRIGHT - LESS * open {
-                low = open;
-            } else {
-                high = open;
-            }
+    /// A real night has far less light than a picture can show beside a fire,
+    /// so it was brought nearer for eyes in the open air. To eyes that open
+    /// further than that it does not get any brighter.
+    fn holds(&self, open: f32, light: &Light) -> f32 {
+        (open - light.open + DIM * self.fire * light.dark).clamp(0., light.lift)
+    }
+
+    /// What they would become here in time: how far open, how far used to a
+    /// fire, and how red that is.
+    fn goal(&self, seen: &Seen, at: &Place) -> [f32; 3] {
+        let light = &at.light;
+        let low = enough(light.open.min(0.), WIDEST, |open| {
+            let wanted = BRIGHT * (1. - (open.max(0.) / WIDEST).powi(STEEP));
+            self.looks(seen, open, self.holds(open, light), 1. - light.dark) < wanted
+        });
+        // By day they know the light of the open air, wherever he looks, and
+        // the red of a low sun is not a fire.
+        let inside = (2. * at.inside).min(1.);
+        let more = low - light.open;
+        let outside = (light.dark * more).clamp(0., light.lift);
+        let open = light.open + outside + inside * (more - outside);
+        let [mut lit, mut bright, mut red] = [0.; 3];
+        for (i, [_, fire, more]) in seen.steps.iter().enumerate() {
+            let look = shown((seen.from + 0.5 * i as f32 + open).exp2());
+            lit += fire;
+            bright += fire * look;
+            red += more * look;
         }
-        // The red of a low sun is not a fire.
-        let night = at.inside + (1. - at.inside) * at.light.dark;
-        let fire = picture(low)[1] * night;
-        // In the open air they know the light of the hour, wherever he looks.
-        let free = 1. - (1. - at.inside) * (1. - fire);
-        let open = outside + free * (low - outside);
-        [if look.page { open.max(low) } else { open }, fire]
+        let fire = (lit / LIVES).min(1.) * (light.dark + inside * (1. - light.dark));
+        let red = if bright > 1e-4 {
+            red / bright
+        } else {
+            self.red
+        };
+        [open, fire, red]
     }
 
     pub fn go(&mut self, look: &Look, at: &Place) {
-        let [goal, fire] = self.goal(look, at);
         self.fresh = (self.fresh - look.seconds).max(0.);
         if at.new {
             self.fresh = FRESH;
         }
-        let at_once = look.black || self.fresh > 0.;
-        let open = match self.open {
+        let first = at.light.open + at.stops;
+        let before = *self.open.get_or_insert(first);
+        match &look.seen {
+            // The world stands still behind a page, and so do they.
+            Some(seen) if seen.him => {
+                let goal = enough(0., MADE_UP, |more| {
+                    self.looks(seen, before + more, self.held, 1.) < FAIR
+                });
+                let now = |then| follow(then, goal, look.seconds);
+                self.shown = Some(self.shown.map_or(goal, now));
+                return;
+            }
             // The last picture shows another place.
-            Some(open) if at.new => open,
-            Some(open) if !at_once => {
-                let time = if open > goal { CLOSE } else { OPEN };
-                self.fire += (fire - self.fire) * (1. - (-look.seconds / WHITE).exp());
-                goal + left(open - goal, look.seconds / time)
+            Some(seen) if !at.new => {
+                let [open, fire, red] = self.goal(seen, at);
+                if look.black || self.fresh > 0. {
+                    (self.open, self.fire, self.red) = (Some(open), fire, red);
+                } else {
+                    self.open = Some(follow(before, open, look.seconds));
+                    let part = 1. - (-look.seconds / WHITE).exp();
+                    self.fire += (fire - self.fire) * part;
+                    self.red += (red - self.red) * part;
+                }
             }
-            _ => {
-                self.fire = fire;
-                goal
-            }
-        };
-        self.open = Some(open);
-        self.held = if look.page { 0. } else { held(open, &at.light) };
+            _ => {}
+        }
+        self.shown = None;
+        self.held = self.holds(self.open.unwrap_or(first), &at.light);
     }
 
     /// What the cones make of the light, and how far they are used to a fire.
     pub fn cones(&self) -> Vec4 {
-        FIRELIGHT.powf(self.fire).extend(self.fire)
+        // The less red a flame is, the more of blue it has too.
+        let green = (-self.red).exp2();
+        let light = Vec3::new(1., green, 0.4 * green.powf(2.2));
+        let cones = CONES * light;
+        let gain = Vec3::from_array(std::array::from_fn(|i| cones[i].powf(-USED[i] * self.fire)));
+        // A fire looks as bright as before.
+        let bright = |light: Vec3| light.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        let same = bright(light) / bright(CONES.inverse() * (gain * cones));
+        (gain * same).extend(self.fire)
     }
 }
 
@@ -176,26 +237,29 @@ mod tests {
     use super::*;
     use crate::parish::{Date, Moment};
 
-    /// Some of the days in September 1368: 5 has a moon that is not yet
-    /// full, 14 none and 28 a full one.
+    /// One of the days in September 1368: 5 has a moon that is not yet full,
+    /// 14 none and 28 a full one.
     fn on(day: i64, hour: f64) -> Light {
         let (year, month) = (1368, 9);
         Light::of(&Moment::at(Date { year, month, day }, hour).heavens(), 0.)
     }
 
     /// A picture of a few places: their shares, how bright they are in stops
-    /// to closed eyes, and whether a fire lights them.
+    /// to closed eyes, and whether a hearth lights them.
     fn picture(places: &[(f32, f32, bool)]) -> Seen {
         let mut seen = Seen {
             from: -20.,
-            steps: [[0.; 2]; 64],
+            him: false,
+            steps: [[0.; 3]; 64],
         };
         for &(share, stops, fire) in places {
             let at = 2. * (stops + 20.);
             let i = at as usize;
             for (i, part) in [(i, 1. - at.fract()), (i + 1, at.fract())] {
-                seen.steps[i][0] += share * part;
-                seen.steps[i][1] += if fire { share * part } else { 0. };
+                let [all, warm, red] = &mut seen.steps[i];
+                *all += share * part;
+                *warm += if fire { share * part } else { 0. };
+                *red = 3. * *warm;
             }
         }
         seen
@@ -205,7 +269,7 @@ mod tests {
         Look {
             seen: Some(picture(places)),
             seconds: 1. / hz,
-            ..Look::default()
+            black: false,
         }
     }
 
@@ -226,33 +290,75 @@ mod tests {
         }
     }
 
-    /// How far they open, how bright that looks, and the share of firelight.
-    fn used(look: &Look, at: &Place) -> [f32; 3] {
+    /// Eyes that have looked at this for a while. The night in the next
+    /// picture is as dark as they have made it.
+    fn used(places: &[(f32, f32, bool)], at: &Place) -> Eyes {
         let mut eyes = Eyes::default();
-        eyes.go(look, at);
-        let open = eyes.open.unwrap();
-        let [bright, fire] = eyes.picture(look.seen.as_ref().unwrap(), open, eyes.held);
-        [open, bright, fire]
+        for _ in 0..600 {
+            let now = |&(share, stops, fire): &(f32, f32, bool)| {
+                (share, if fire { stops } else { stops - eyes.held }, fire)
+            };
+            let places: Vec<_> = places.iter().map(now).collect();
+            eyes.go(&look(&places, 60.), at);
+        }
+        eyes
+    }
+
+    fn open(places: &[(f32, f32, bool)], at: &Place) -> f32 {
+        used(places, at).open.unwrap()
     }
 
     #[test]
-    fn the_curve_is_the_one_of_the_display() {
+    fn the_curve_and_the_cones_are_those_of_the_display() {
         let shader = include_str!("../../../../shaders/display.glsl");
         let film = ".919*v*(v+.216)/(v*(v+.815)+.333)+.081*v/(v+8.)";
         assert!(shader.contains(film) && shader.contains("1.055*pow(c,vec3(1./2.4))-.055"));
         assert!(shown(0.) == 0. && (0.98..1.).contains(&shown(60.)));
+        for (name, here) in [("CONES", CONES), ("FROM_CONES", CONES.inverse())] {
+            let (_, text) = shader.split_once(&format!("mat3 {name}=mat3(")).unwrap();
+            let (text, _) = text.split_once(')').unwrap();
+            let numbers: Vec<f32> = text.split(',').map(|n| n.trim().parse().unwrap()).collect();
+            let there = Mat3::from_cols_slice(&numbers);
+            assert!(there.abs_diff_eq(here, 2e-3), "{there} {here}");
+        }
     }
 
     #[test]
-    fn they_make_up_for_a_part_of_what_is_missing() {
-        for at in [inside(on(14, 0.)), inside(on(28, 0.)), inside(on(5, 18.5))] {
-            let mut last = [0., 1., 0.];
-            for stops in [-2., -4., -6., -8.] {
-                let now = used(&look(&[(1., stops, true)], 60.), &at);
-                // Each two stops less look darker, but not by two stops.
-                assert!(now[0] > last[0] + 0.5 && now[1] < last[1], "{now:?}");
-                assert!(now[1] > 0.1 && now[2] > 0.99, "{now:?}");
-                last = now;
+    fn linen_by_a_fire_looks_like_cream() {
+        // Hearth, torch and lantern, by the stops of red over green, and what
+        // is left of green and blue on white linen.
+        for (red, green, blue) in [(3.06, 0.52, 0.19), (2.04, 0.65, 0.27), (1.32, 0.76, 0.38)] {
+            let eyes = Eyes {
+                fire: 1.,
+                red,
+                ..Eyes::default()
+            };
+            let light = Vec3::new(1., (-red).exp2(), 0.4 * (-red * 2.2).exp2());
+            let seen = CONES.inverse() * (eyes.cones().truncate() * (CONES * light));
+            let [g, b] = [seen.y, seen.z].map(|c| c / seen.x);
+            assert!(
+                (g - green).abs() < 0.03 && (b - blue).abs() < 0.03,
+                "{seen}"
+            );
+            let bright = |c: Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+            assert!((bright(seen) / bright(light) - 1.).abs() < 1e-3);
+        }
+        let none = Eyes::default().cones();
+        assert!(none.abs_diff_eq(Vec4::new(1., 1., 1., 0.), 1e-5));
+    }
+
+    #[test]
+    fn a_dark_place_looks_darker_and_not_black() {
+        for light in [on(14, 0.), on(28, 0.)] {
+            let mut last = (0., 1.);
+            // Beside a hearth, in the same room, and in bed.
+            for stops in [-10., -11.5, -13.] {
+                let eyes = used(&[(1., stops, true)], &inside(light));
+                let open = eyes.open.unwrap();
+                let bright = shown((stops + open).exp2());
+                assert!(open >= last.0 && bright < last.1 && open < WIDEST);
+                assert!((0.06..0.3).contains(&bright), "{stops} {bright}");
+                last = (open, bright);
             }
         }
     }
@@ -260,71 +366,72 @@ mod tests {
     #[test]
     fn flames_and_an_open_door_leave_the_room_around_them_light() {
         let noon = inside(on(5, 12.));
-        let room = used(&look(&[(1., -5., false)], 60.), &noon)[0];
+        let room = open(&[(1., -8.5, false)], &noon);
+        assert!((4. ..7.).contains(&room), "{room}");
         for (share, stops) in [(0.04, 6.), (0.1, 0.5)] {
-            let places = [(1. - share, -5., false), (share, stops, false)];
-            let open = used(&look(&places, 60.), &noon)[0];
-            assert!((room - 1.2..room).contains(&open), "{room} {open}");
+            let now = open(&[(1. - share, -8.5, false), (share, stops, false)], &noon);
+            assert!((room - 1.2..room).contains(&now), "{room} {now}");
         }
     }
 
     #[test]
-    fn in_the_open_they_know_the_hour_wherever_he_looks() {
-        for (day, hour) in [(5, 12.), (5, 18.), (28, 0.), (14, 0.)] {
-            let light = on(day, hour);
-            for stops in [-12., -7., -2., 1.] {
-                let look = look(&[(0.6, stops, false), (0.4, stops - 3., false)], 60.);
-                assert_eq!(used(&look, &outside(light))[0], light.open);
+    fn in_the_open_the_night_and_the_day_look_as_they_are_wherever_he_looks() {
+        for (day, start) in [(5, 0), (14, 1), (28, 2)] {
+            for hour in (start..48).step_by(3) {
+                let light = on(day, 0.5 * f64::from(hour));
+                for stops in [-13., -7., -2., 1.] {
+                    let sees = [(0.6, stops, false), (0.4, stops - 3., false)];
+                    let eyes = used(&sees, &outside(light));
+                    let night = eyes.open.unwrap() - eyes.held;
+                    assert!((night - light.open).abs() < 1e-3, "{day} {hour} {eyes:?}");
+                }
             }
         }
-        // The red light of a sun that sets is not a fire.
-        let light = on(5, 17.6);
-        let open = used(&look(&[(1., -3., true)], 60.), &outside(light))[0];
-        assert!((open - light.open).abs() < 0.3);
+        // By day a torch changes nothing, and a low sun is not a fire.
+        for hour in [8., 12., 17.6] {
+            let light = on(5, hour);
+            let now = open(&[(0.7, -3., true), (0.3, -1., false)], &outside(light));
+            assert!((now - light.open).abs() < 0.3, "{hour} {now}");
+        }
     }
 
     #[test]
-    fn a_torch_in_a_dark_lane_leaves_the_night_as_dark_as_it_was() {
-        let light = on(14, 0.);
-        let night = [(0.4, -8., false), (0.3, -12., false)];
-        let lit = look(&[night[0], night[1], (0.3, -9., true)], 60.);
-        let mut eyes = Eyes::default();
-        eyes.go(&lit, &outside(light));
-        let open = eyes.open.unwrap();
-        assert!(open > light.open + 1. && (open - eyes.held - light.open).abs() < 1e-4);
-        assert!(eyes.fire > 0.4);
-        // The next picture was made with the night held back. That changes
-        // nothing for eyes that know of it.
-        let after = |stops: f32| stops - eyes.held;
-        let next = [
-            (0.4, after(-8.), false),
-            (0.3, after(-12.), false),
-            (0.3, -9., true),
-        ];
-        let before = eyes;
-        eyes.go(&look(&next, 60.), &outside(light));
-        assert!((eyes.open.unwrap() - before.open.unwrap()).abs() < 0.02);
-        // By day the same torch counts for nothing.
-        let noon = on(5, 12.);
-        assert_eq!(used(&lit, &outside(noon))[0], noon.open);
+    fn by_a_torch_he_sees_less_of_the_night_beyond_its_light() {
+        for day in [14, 28] {
+            let light = on(day, 0.);
+            let night = [(0.4, -8., false), (0.3, -11., false)];
+            let lit = used(&[night[0], night[1], (0.3, -9.5, true)], &outside(light));
+            let darker = lit.held + light.open - lit.open.unwrap();
+            assert!((darker - DIM).abs() < 0.02 && lit.fire > 0.98, "{lit:?}");
+            let ground = shown((lit.open.unwrap() - 9.5).exp2());
+            assert!((0.2..0.32).contains(&ground), "{ground}");
+            // One that is far away changes little.
+            let far = used(
+                &[(0.7, -8., false), (0.298, -11., false), (0.002, 2., true)],
+                &outside(light),
+            );
+            assert!(far.held + light.open - far.open.unwrap() < 0.1, "{far:?}");
+        }
     }
 
     #[test]
     fn they_close_in_half_a_second_and_open_in_two_at_any_rate() {
         let night = inside(on(14, 0.));
         let after = |from: f32, to: f32, seconds: f32, hz: f32| {
-            let mut eyes = Eyes::default();
-            eyes.go(&look(&[(1., from, true)], hz), &night);
+            let mut eyes = used(&[(1., from, true)], &night);
             for _ in 0..(seconds * hz).round() as usize {
                 eyes.go(&look(&[(1., to, true)], hz), &night);
             }
-            eyes.open.unwrap() - used(&look(&[(1., to, true)], hz), &night)[0]
+            eyes.open.unwrap() - open(&[(1., to, true)], &night)
         };
-        for hz in [30., 60., 144.] {
-            for (from, to, seconds) in [(-9., -3., 0.5), (-3., -9., 2.)] {
-                let [half, whole] = [0.3, 1.].map(|part| after(from, to, part * seconds, hz));
-                assert!(half.abs() > 0.4 && whole.abs() < 0.3, "{hz} {half} {whole}");
-                assert!((half - after(from, to, 0.3 * seconds, 1000.)).abs() < 0.02);
+        for (from, to, seconds) in [(-10., -4., 0.5), (-4., -10., 2.)] {
+            for hz in [30., 60., 144.] {
+                let [part, whole] = [seconds / 3., seconds].map(|s| after(from, to, s, hz));
+                assert!(
+                    part.abs() > 0.4 && whole.abs() < 0.25,
+                    "{hz} {part} {whole}"
+                );
+                assert!((part - after(from, to, seconds / 3., 600.)).abs() < 0.02);
             }
         }
     }
@@ -337,11 +444,11 @@ mod tests {
         for i in 0..240 {
             // The light of a hearth changes by a fifth, five times a second.
             let flicker = 0.25 * (i as f32 * 5. / 60. * std::f32::consts::TAU).sin();
-            eyes.go(&look(&[(1., -5. + flicker, true)], 60.), &night);
+            eyes.go(&look(&[(1., -8. + flicker, true)], 60.), &night);
             all.push(eyes.open.unwrap());
         }
         let [low, high] = [f32::min, f32::max].map(|f| all[60..].iter().copied().reduce(f));
-        assert!(high.unwrap() - low.unwrap() < 0.03, "{low:?} {high:?}");
+        assert!(high.unwrap() - low.unwrap() < 0.1, "{low:?} {high:?}");
     }
 
     #[test]
@@ -350,10 +457,10 @@ mod tests {
             new,
             ..inside(on(14, 0.))
         };
-        let [near, far] = [-3., -9.].map(|stops| look(&[(1., stops, true)], 60.));
-        let goal = used(&far, &night(false))[0];
+        let [near, far] = [-4., -10.].map(|stops| look(&[(1., stops, true)], 60.));
         let mut eyes = Eyes::default();
-        eyes.go(&near, &night(true));
+        let [goal, ..] = eyes.goal(far.seen.as_ref().unwrap(), &night(false));
+        eyes.go(&near, &night(false));
         let before = eyes.open;
         // The card has not seen the new place yet.
         eyes.go(&near, &night(true));
@@ -363,28 +470,46 @@ mod tests {
         for _ in 0..60 {
             eyes.go(&near, &night(false));
         }
+        assert!(eyes.open.unwrap() < goal - 3.);
         let dark = Look { black: true, ..far };
         eyes.go(&dark, &night(false));
         assert_eq!(eyes.open, Some(goal));
     }
 
     #[test]
-    fn he_can_look_at_himself_on_a_night_without_a_moon() {
-        let light = on(14, 0.);
-        let him = [(0.25, -9., false), (0.75, -11., false)];
-        let page = Look {
-            page: true,
-            ..look(&him, 60.)
+    fn a_man_on_a_page_can_be_seen_at_every_hour() {
+        let page = |stops: f32| Look {
+            seen: Some(Seen {
+                him: true,
+                ..picture(&[(0.6, stops, false), (0.4, stops - 2., false)])
+            }),
+            seconds: 1. / 60.,
+            black: false,
         };
-        let mut eyes = Eyes::default();
-        eyes.go(&page, &outside(light));
-        assert!(eyes.held == 0. && eyes.open.unwrap() > light.open + 1.);
-        // By day the page changes nothing.
-        let noon = on(5, 12.);
-        let page = Look {
-            page: true,
-            ..look(&[(1., -2., false)], 60.)
-        };
-        assert!((used(&page, &outside(noon))[0] - noon.open) < 1.5);
+        for (hour, stops, least) in [(12., -2.5, 0.), (12., -5., 1.), (0., -12., 2.)] {
+            let place = outside(on(14, hour));
+            let before = used(&[(1., stops, false)], &place);
+            let mut eyes = before;
+            eyes.go(&page(stops - before.held), &place);
+            let more = eyes.shown.unwrap();
+            assert!((least..MADE_UP).contains(&more), "{hour} {more}");
+            let bright = |more: f32| shown((stops + eyes.open.unwrap() - eyes.held + more).exp2());
+            assert!(
+                (0.2..0.7).contains(&bright(more)),
+                "{hour} {}",
+                bright(more)
+            );
+            // The village behind the page keeps its light, and so it does
+            // when the page is closed again.
+            assert_eq!(
+                before,
+                Eyes {
+                    shown: None,
+                    ..eyes
+                }
+            );
+            eyes.go(&look(&[(1., stops - before.held, false)], 60.), &place);
+            assert!(eyes.shown.is_none() && eyes.open == before.open);
+        }
     }
 }

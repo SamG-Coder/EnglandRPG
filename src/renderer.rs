@@ -312,7 +312,7 @@ impl Programs {
             11..=13 | 22 => has_fire, // a hearth can be lit in a studio too
             14..=21 => outdoor,       // atmosphere, meadow, precipitation and listening probes
             meter::PASS => living,
-            _ => true,                // includes replay counters
+            _ => true, // includes replay counters
         }
     }
 
@@ -1194,7 +1194,8 @@ impl Renderer {
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                (s.exposure + indoor).exp2() * source.display(s.debug_view),
+                (s.exposure + indoor + hour.map_or(0., |h| h.shown)).exp2()
+                    * source.display(s.debug_view),
                 s.curve as u32 as f32,
                 // Super Resolution resolves jittered edges itself. Keep the
                 // path denoiser, without the second silhouette resolve.
@@ -1277,7 +1278,7 @@ impl Renderer {
                 },
             ),
             hours: hour.map_or([Vec4::ZERO; 7], |h| h.words),
-            meter: (self.meter.as_ref()).map_or(UVec4::ZERO, meter::Meter::address),
+            meter: (self.meter.as_ref()).map_or(UVec4::ZERO, |m| m.word(hour.and_then(|h| h.him))),
         };
         frame.weather.y = self.sky.phase(&frame);
         f.uniform.write(&[frame])?;
@@ -1517,7 +1518,8 @@ impl Renderer {
         if let Some(meter) = self.meter.as_mut().filter(|_| display) {
             // It reads what the display has read and nothing that it wrote.
             bind(cmd);
-            meter.record(&self.q, p, s.exposure - hour.map_or(0., |h| h.eyes.log2()));
+            let shown = s.exposure - hour.map_or(0., |h| h.eyes.log2());
+            meter.record(&self.q, p, shown, hour.is_some_and(|h| h.him.is_some()));
             self.q.probe("eyes");
         }
         let sem = if let Some(chain) = &mut surface {
@@ -1744,9 +1746,10 @@ impl Renderer {
         let mut fill = current.fill.unwrap_or_default();
         fill[3] *= trace;
         ensure!(frame.fill == fill, "{stage} wrong fill emitter");
+        let shown = current.hour.map_or(0., |h| h.shown);
         ensure!(
             frame.view.x
-                == (self.settings.exposure + frame.climate.z).exp2()
+                == (self.settings.exposure + frame.climate.z + shown).exp2()
                     * source.display(self.settings.debug_view),
             "{stage} wrong power at display"
         );

@@ -19,7 +19,7 @@ The careful player works whenever weather and calendar allow, takes the best pay
 
 ## How he earns
 
-There are 24 kinds of work in the file. Every month has some for a man without a special skill. Each entry says what his hands do and what can go wrong. These matter most for the story:
+There are 25 kinds of work in the file. Every month has some for a man without a special skill. Each entry says what his hands do and what can go wrong. These matter most for the story:
 
 | When | Work | A day, with food | Who hires | What it brings besides money |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@ There are 24 kinds of work in the file. Every month has some for a man without a
 | September | Binding and pitching sheaves | 3d R | Richard | He learns whose strips lie where. |
 | 11 Sept to 2 Oct | Carting the tenth sheaf | 2d R | Sir Thomas | He knows how much corn lies in the barn. |
 | 18 Sept to May | Threshing, in any weather | 2d E | any farmer | He knows what each house has harvested. |
+| Sept and Oct 1368 | A night at the lord's barn in the lord's harness, no food | 3d C | the under-steward, by his two men there | He knows who passes at night. |
 | Winter | Ploughing, ditching | 2d E | Walter, Richard, Roger | He sees who ploughs over the edge of a strip. |
 | Until June 1369 | Carter's mate | 2d E | John Carter | John talks on the road, if somebody asks. |
 | Autumn and spring | Thatcher's mate | 2d E | any householder | From the ridge he sees which houses have no smoke. |
@@ -37,7 +38,9 @@ There are 24 kinds of work in the file. Every month has some for a man without a
 
 Nobody works on Sundays and great feasts, but he eats on them. Rain stops field work and its pay.
 
-Carrying dough is the only work in the game today. Four troughs in a morning bring a penny, and that is his food for the day. It never pays for a sword. We would leave it unpaid, as something neighbours do for each other.
+In the [living village](../running.md#the-living-village) he can carry the dough, carry for the reapers and work the bellows. Four troughs in a morning bring a penny, and that is his food for the day. It never pays for a sword. We would leave it unpaid, as something neighbours do for each other.
+
+The night at the barn is paid like an archer on foot in the king's army. Men on foot had 2d a day under Edward I, archers too ([Bachrach](https://www.medievalists.net/2025/12/how-medieval-soldiers-profited-from-war-under-edward-i/)), and archers on foot 3d before Calais in 1346 ([notes on army pay](https://rapc-association.org.uk/pay-services-history/notes-on-army-pay.html)) (E). That a barn was guarded in this way is ours (C).
 
 ## What a sword costs, and what can be wrong with it
 

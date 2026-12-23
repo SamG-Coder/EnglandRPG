@@ -162,7 +162,7 @@ fn opened(less: f32) -> [f32; 2] {
     let seen = 1.3 * less / (less + 1.3) + (less / 12.17).powf(1.81);
     let all = less - seen;
     let eyes = WIDE * (1. - (-all / WIDE).exp());
-    [eyes, all - eyes]
+    [eyes, (all - eyes).max(0.)]
 }
 
 /// The small clouds of a fine day break up in the late afternoon, when the
@@ -271,11 +271,13 @@ impl Light {
         pose.light[3] *= (self.tint * far).extend(1.);
         let open = (eyes.open.unwrap_or(stops) - stops).exp2();
         let [sun, moon, low, high, disc, mut night] = self.words;
-        night.y = open * (3. * eyes.fire).min(1.);
-        night.z = 0.7 * self.grey * (1. - eyes.fire);
-        night.w = 0.35 * self.dark * (1. - eyes.fire);
+        night.y = open * eyes.fire;
+        night.z = 0.7 * self.grey;
+        night.w = 0.35 * self.dark;
         pose.hour = Some(Hour {
             eyes: open,
+            shown: 0.,
+            him: None,
             sky: self.sky * far,
             words: [sun, moon, low, high, disc, night, eyes.cones()],
         });

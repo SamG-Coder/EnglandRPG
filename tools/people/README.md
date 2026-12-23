@@ -4,7 +4,7 @@ The first adult is an illustrative fitting for [gate 5](../../docs/production/pl
 
 ## Prepare a local fitting
 
-Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `06dbe4b`, which adds `--natural-groom` to the draft. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
+Build the native renderer as described in the [project README](../../README.md) and prepare the Village. Use Python 3.11 or newer with NumPy 2. The upstream [HumanGenProc draft](https://github.com/SamG-Coder/HumanGenProc/pull/2) describes the optional native exporter and verified public Full bake. The fitting was tested with commit `ef8f9ba`, which adds `--natural-groom` to the draft and writes the men 1, 6, 8, 9 and 10 with it. Leave that flag out of the commands below if your exporter does not know it. Do not substitute the decimated viewport or an internal anatomy export. Keep [the model credit](MODEL-CREDIT.txt) and the upstream public alpha notices with local copies.
 
 In the HumanGenProc checkout, after staging the verified public site, run
 
@@ -20,6 +20,8 @@ python tools/people/prepare.py ../HumanGenProc/.local/english-01.hge out/people/
 ```
 
 `--natural-groom` gives scalp hair, beard, brows and lashes loose borders and single tapered hairs for close views. [Hair](../../docs/engineering/hair.md) explains how the engine lights them. A pack exported without the flag still loads and keeps the earlier groom.
+
+`--age 48` for `prepare.py` lets the years show on the skin of the head and the hands: folds beside the nose and the mouth, lines across the brow and the neck, a fan beside each eye, broad marks of the sun and more red threads. It goes from 30, where nothing changes, to 65. How deep each fold lies is chosen by eye, not measured.
 
 Choose a fresh output directory per fitting. Pass `-Side Left`, `-Side Right` or `-Side Back` to the viewer to start in profile or behind him. The default is the front. Use `-Neural` only with the optional local neural rendering runtime. Super Resolution uses DLSS Quality. Skin, hair, eyes and cloth have their own material settings in the existing neural layer menu. `-SmokeFrames 68` tests presentation in a hidden window with Vulkan validation enabled. Quit the viewer before removing a local fitting. The normal Village needs none of these files.
 

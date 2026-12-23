@@ -10,7 +10,7 @@ The short block’s front, the green-facing narrow side of the tall block and th
 
 ## Reproduce
 
-Use Rust 1.95, Vulkan SDK with glslc and spirv-val on PATH, Vulkan 1.2 plus KHR ray query, a compatible driver, Python 3.12 with NumPy and the installed Khronos validation layer. The viewer and capture command share the same compute shader. Example in PowerShell from the project root, using a build directory on a drive with space.
+Use Rust 1.95, Vulkan SDK with glslc, spirv-opt and spirv-val on PATH, Vulkan 1.2 plus KHR ray query, a compatible driver, Python 3.12 with NumPy and the installed Khronos validation layer. The viewer and capture command share the same compute shader. Example in PowerShell from the project root, using a build directory on a drive with space.
 
 ~~~powershell
 $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA 'EnglandRPG\target'

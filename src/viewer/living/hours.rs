@@ -13,6 +13,8 @@ mod light;
 
 /// Seconds of the village in one second: an hour takes four minutes.
 pub(super) const PACE: f64 = 15.;
+/// Half the width of a man on a page, in metres.
+const HALF: f32 = 0.3;
 /// He may shift his feet so far while he thinks about waiting, in metres.
 const STAYS: f32 = 0.6;
 
@@ -79,8 +81,8 @@ pub(super) struct Hours {
     /// The last picture, and the eyes that get used to it.
     pub look: Look,
     eyes: Eyes,
-    /// The hour and the place of it, and whether it stood behind a page.
-    last: Option<(Moment, Vec3, bool)>,
+    /// The hour and the place of it.
+    last: Option<(Moment, Vec3)>,
     /// What he thinks of waiting for, and where he stood when he began.
     waits: Option<(Mark, Vec2)>,
 }
@@ -97,6 +99,19 @@ impl Hours {
 
     pub fn settle(&mut self, scene: &Scene) {
         self.rooms = (scene.site.as_ref()).map_or(vec![], |site| site.interiors.clone());
+    }
+
+    /// A page shows him in as much light as he needs to be seen, wherever the
+    /// lens stands. The village around him keeps its own.
+    pub fn show_him(&self, him: Vec3, pose: &mut Pose) {
+        let lens = pose.camera;
+        let right = lens.forward.cross(Vec3::Z).normalize_or_zero();
+        let to = him - lens.eye;
+        let wide = 2. * (0.5 * lens.fov.to_radians()).tan() * to.dot(lens.forward);
+        if let Some(hour) = pose.hour.as_mut().filter(|_| wide > 0.1) {
+            hour.shown = self.eyes.shown.unwrap_or(0.);
+            hour.him = Some([0.5 + to.dot(right) / wide, HALF / wide]);
+        }
     }
 }
 
@@ -138,12 +153,11 @@ impl System for Hours {
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
         self.waits = self.waits.filter(|(_, at)| !now.fights() && stays(*at));
-        let (moment, eye, page) = (now.parish.now, now.lens.eye, self.look.page);
-        let same = |(then, at, before): (Moment, Vec3, bool)| {
-            moment.since(then).abs() < 120. && at.distance(eye) < 2. && before == page
-        };
+        let (moment, eye) = (now.parish.now, now.lens.eye);
+        let same =
+            |(then, at): (Moment, Vec3)| moment.since(then).abs() < 120. && at.distance(eye) < 2.;
         let new = !self.last.is_some_and(same);
-        self.last = Some((moment, eye, page));
+        self.last = Some((moment, eye));
         let (stops, room) = Interior::at_eye(&self.rooms, eye);
         let place = Place {
             light: Light::of(&moment.heavens(), now.weather.deck),

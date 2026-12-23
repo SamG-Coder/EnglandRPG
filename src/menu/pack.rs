@@ -1,7 +1,7 @@
-//! What he wears and has on him, and what somebody sells and buys. The page
-//! shows the state as it is, and each choice changes it at once, so there is
-//! nothing to apply. A thing keeps its place in the list whether he wears it
-//! or not.
+//! What he wears and has on him, what lies in his chest at home, and what
+//! somebody sells and buys. The page shows the state as it is, and each choice
+//! changes it at once, so there is nothing to apply. A thing keeps its place in
+//! the list whether he wears it or not.
 use super::{Action, Button, Kind, Page, Rect};
 
 /// As many things as the page shows at a time.
@@ -16,28 +16,47 @@ pub enum Shelf {
     Clothes,
     Arms,
     Rest,
-    /// What somebody sells, what he would take, and what they do for each
-    /// other.
+    Debts,
+    /// What somebody sells, what he would take, what they do for each other,
+    /// and what he owes him.
     Buy,
     Sell,
     Work,
+    Owed,
+    /// What lies in his chest, and what he could put into it.
+    Inside,
+    Outside,
 }
 
 impl Shelf {
-    pub const PACK: [Self; 3] = [Self::Clothes, Self::Arms, Self::Rest];
-    pub const TRADE: [Self; 3] = [Self::Buy, Self::Sell, Self::Work];
+    pub const PACK: &[Self] = &[Self::Clothes, Self::Arms, Self::Rest, Self::Debts];
+    pub const TRADE: &[Self] = &[Self::Buy, Self::Sell, Self::Work, Self::Owed];
+    pub const CHEST: &[Self] = &[Self::Inside, Self::Outside];
 
     /// Whether it belongs to the page of somebody who trades.
     pub fn trades(self) -> bool {
         Self::TRADE.contains(&self)
     }
 
-    /// All shelves of the same page.
-    fn beside(self) -> [Self; 3] {
-        if self.trades() {
-            Self::TRADE
-        } else {
-            Self::PACK
+    /// Whether it belongs to the page of the chest.
+    pub fn stores(self) -> bool {
+        Self::CHEST.contains(&self)
+    }
+
+    /// All shelves of the same page, and what is written above them.
+    fn beside(self) -> &'static [Self] {
+        match self {
+            _ if self.trades() => Self::TRADE,
+            _ if self.stores() => Self::CHEST,
+            _ => Self::PACK,
+        }
+    }
+
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            _ if self.trades() => "Trade",
+            _ if self.stores() => "The chest",
+            _ => "Clothes and pack",
         }
     }
 
@@ -49,6 +68,9 @@ impl Shelf {
             Self::Buy => "Buy",
             Self::Sell => "Sell",
             Self::Work => "Work",
+            Self::Debts | Self::Owed => "Debts",
+            Self::Inside => "In the chest",
+            Self::Outside => "On you",
         }
     }
 
@@ -60,6 +82,10 @@ impl Shelf {
             Self::Buy => "Nothing for sale",
             Self::Sell => "You have nothing to sell",
             Self::Work => "No work today",
+            Self::Debts => "You owe nobody anything",
+            Self::Owed => "You owe nothing here",
+            Self::Inside => "The chest is empty",
+            Self::Outside => "You have nothing to put in",
         }
     }
 }
@@ -107,6 +133,10 @@ impl View {
         shelf: Shelf::Buy,
         first: 0,
     };
+    pub const CHEST: Self = Self {
+        shelf: Shelf::Inside,
+        first: 0,
+    };
 
     /// So many rows further down, as far as there are any.
     pub fn scroll(self, by: i8, count: u8) -> Self {
@@ -141,13 +171,18 @@ impl View {
     }
 
     pub(super) fn controls(self, stock: Stock, out: &mut Vec<Button>) {
-        for (i, shelf) in self.shelf.beside().into_iter().enumerate() {
+        let beside = self.shelf.beside();
+        // A long name gets more room, with some for the mark after it.
+        let letters =
+            |all: &[Shelf]| -> i32 { all.iter().map(|it| it.name().len() as i32 + 9).sum() };
+        let left = |i: usize| 10 + 500 * letters(&beside[..i]) / letters(beside);
+        for (i, &shelf) in beside.iter().enumerate() {
             let own = shelf == self.shelf;
             let view = if own { self } else { Self { shelf, first: 0 } };
             out.push(
                 Button::new(
                     Action::Open(Page::Pack(view)),
-                    Rect(10 + 170 * i as i32, 132, 160, 36),
+                    Rect(left(i), 132, left(i + 1) - left(i), 36),
                     shelf.name(),
                     Kind::Tab,
                 )
@@ -202,6 +237,12 @@ impl View {
                 Shelf::Buy => ["Choose something to buy it.", "", ""],
                 Shelf::Sell => ["Choose something to sell it.", "", ""],
                 Shelf::Work => ["Choose what is to be done.", "", ""],
+                Shelf::Debts if stock.count == 0 => [""; 3],
+                Shelf::Debts => ["Look at a debt to see until when you have time.", "", ""],
+                Shelf::Owed if stock.count == 0 => [""; 3],
+                Shelf::Owed => ["Choose a debt to pay it.", "", ""],
+                Shelf::Inside => ["Choose something to take it out.", "", ""],
+                Shelf::Outside => ["Choose something to put it in.", "", ""],
             },
             |row| row.notes,
         )

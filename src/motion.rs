@@ -198,6 +198,11 @@ impl Time {
 pub struct Hour {
     /// How far the eyes have opened: a factor for every source of light.
     pub eyes: f32,
+    /// Stops by which a page shows more than these eyes see, and where the
+    /// man on it stands: his middle and half his width, as shares of the
+    /// picture.
+    pub shown: f32,
+    pub him: Option<[f32; 2]>,
     /// What the whole sky gives to level ground, against the old one.
     pub sky: f32,
     /// sunSky, moonSky, lowCloud, highCloud, moonDisc, night and cones in
