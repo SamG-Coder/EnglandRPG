@@ -1138,7 +1138,10 @@ impl Stroke {
         }
         if phase >= 1. {
             let next = self.easy;
-            self.interrupt(sample.pose, HOME[0] + HOME[1] * wind);
+            self.interrupt(
+                sample.pose,
+                HOME[0] + HOME[1] * wind,
+            );
             self.easy = next;
             if let Some(home) = &mut self.recovery {
                 home.own = true;

@@ -116,9 +116,7 @@ fn compare(novices: &[(String, Novice, f32)], seconds: f32) -> Vec<Score> {
     let mut scores = vec![];
     for some in novices.chunks(8) {
         std::thread::scope(|s| {
-            let runs = some
-                .iter()
-                .map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
+            let runs = some.iter().map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
             let runs: Vec<_> = runs.collect();
             scores.extend(runs.into_iter().map(|run| run.join().unwrap()));
         });
@@ -148,11 +146,7 @@ fn easy_score() {
                     every,
                     walks,
                 };
-                novices.push((
-                    format!("skill {skill} beside {beside:.2} {name:13}"),
-                    novice,
-                    skill,
-                ));
+                novices.push((format!("skill {skill} beside {beside:.2} {name:13}"), novice, skill));
             }
         }
     }

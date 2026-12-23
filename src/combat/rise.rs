@@ -101,9 +101,7 @@ impl Fighter {
     /// Where the handle would be if he had it in his hand as before.
     #[cfg(test)]
     pub(super) fn palm_of(&self, frame: &Frame) -> Vec3 {
-        self.rise
-            .lay
-            .map_or(Vec3::ZERO, |lay| hand(frame).then(lay).offset)
+        self.rise.lay.map_or(Vec3::ZERO, |lay| hand(frame).then(lay).offset)
     }
 
     /// His legs would carry him, and he has his senses.
