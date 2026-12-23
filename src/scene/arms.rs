@@ -1,6 +1,6 @@
-//! The swords of the two who fight. Each is one part of steel and one of
-//! leather for either man. Both use the same vertices and charts, each with
-//! its own transform.
+//! The swords of the two who fight. Each is one part of steel and one for the
+//! grip for either man. Both use the same vertices and charts, each with its
+//! own transform.
 use super::{
     Capacity, FIGHTERS, Kind, Part, Scene, Vertex, map_address,
     objects::{self, Surface},
@@ -24,9 +24,10 @@ impl Rack {
         let mut rack = Vec::with_capacity(makes.len());
         for make in makes {
             let surfaces = objects::open(&make.file())?;
+            let layers: Vec<_> = surfaces.iter().map(|it| it.layer).collect();
             ensure!(
-                (surfaces.iter().map(|it| it.layer)).eq([Layer::Metal, Layer::Leather]),
-                "the sword {} is not of steel and leather",
+                matches!(layers[..], [Layer::Metal, Layer::Leather | Layer::Wood]),
+                "the sword {} is not of steel with a grip",
                 make.id
             );
             for it in &surfaces {
