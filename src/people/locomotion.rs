@@ -399,11 +399,12 @@ impl Body {
         let pelvis = rig.hips(&self.drive());
         let g = &self.gait;
         let angle = PI * g.phase;
-        let walk = -0.010 - 0.046 * (angle + 0.04).cos().powi(2);
+        let walk = -0.002 - 0.030 * (angle + 0.04).cos().powi(2);
         let run = -0.022 - 0.062 * (angle + 1.24).sin().powi(2);
         let standing = centre.z - rig.sole_z;
-        // On guard the knees stay bent, less so on the move.
-        let flex = ramp(0., 1., g.alert) * (0.061 - 0.034 * g.amount);
+        // On guard the knees stay bent. As he goes and his feet pass each
+        // other he rises, or he would creep.
+        let flex = ramp(0., 1., g.alert) * (0.061 - 0.049 * g.amount);
         let guarded = g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
         let free = g.bob - 0.244 * g.amount * g.grade;
         let target = standing - flex + g.either(free, guarded);

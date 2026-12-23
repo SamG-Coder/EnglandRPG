@@ -120,10 +120,11 @@ pub(super) struct Line {
 
 /// One stroke by its figures: the arm drawn back and run out, how far each
 /// joint leaves the straight way between them, when shoulder, elbow, forearm
-/// and wrist set off, how many seconds it takes, how his trunk turns and
-/// leans before and after it, how far his weight comes forward, and when the
-/// trunk has turned. Times are shares of the whole.
-pub(super) const FIGURES: usize = 32;
+/// and wrist set off, how many seconds it takes, and when his trunk has
+/// turned. Times are shares of the whole.
+pub(super) const FIGURES: usize = 27;
+/// So many of them say how the arm goes.
+const ARM: usize = 25;
 pub(super) type Row = [f32; FIGURES];
 
 #[derive(Clone, Copy, Debug)]
@@ -133,9 +134,6 @@ pub(super) struct Form {
     pub by: Angles,
     pub sets: [f32; 4],
     pub time: f32,
-    pub turn: [f32; 2],
-    pub lean: [f32; 2],
-    pub step: f32,
     pub lead: f32,
 }
 
@@ -147,10 +145,7 @@ impl From<Row> for Form {
             by: map(|k| v[14 + k]),
             sets: std::array::from_fn(|k| v[21 + k]),
             time: v[25],
-            turn: [v[26], v[27]],
-            lean: [v[28], v[29]],
-            step: v[30],
-            lead: v[31],
+            lead: v[26],
         }
     }
 }
@@ -158,8 +153,13 @@ impl From<Row> for Form {
 /// The figures of one of the sixteen directions.
 fn figures(i: usize, heft: f32, wind: f32) -> Row {
     let i = i % 16;
+    // Halfway between two swords the arm does not go halfway between two
+    // strokes. It takes the nearer one, and only the time lies between them.
     let level = |[light, heavy]: [&[Row; 16]; 2]| -> Row {
-        std::array::from_fn(|k| mix(light[i][k], heavy[i][k], heft))
+        std::array::from_fn(|k| {
+            let heft = if k < ARM { heft.round() } else { heft };
+            mix(light[i][k], heavy[i][k], heft)
+        })
     };
     let quick = level([&tables::QUICK, &tables::HEAVY_QUICK]);
     if wind <= 0. {
@@ -234,7 +234,10 @@ impl Form {
         })
     }
 
-    /// How the body goes along with it. The hips lead.
+    /// How the body goes along with it follows from the way of the blade. He
+    /// turns his chest to the side that he strikes from and then after the
+    /// blade, bends into the cut, and brings his weight over the foot that
+    /// steps out. The hips lead.
     pub fn body(&self, line: Line, t: f32) -> Guard {
         let Line { dir, wind, .. } = line;
         let axis = Vec3::new(-dir.x, 0., dir.y);
@@ -242,16 +245,19 @@ impl Form {
         let swing = 2. * turned - 1.;
         let weight = smooth(t / 0.62);
         let arm = ease(t);
+        let round = mix(0.42, 0.70, wind) * axis.x;
+        let turn = [0.10 - round, 0.18 + 0.10 * axis.z.abs() + round];
+        let lean = [0.04 + 0.10 * axis.z, 0.14 - 0.08 * axis.z];
         Guard {
-            turn: mix(self.turn[0], self.turn[1], turned),
-            lean: mix(self.lean[0], self.lean[1], ease(t / 0.70)),
+            turn: mix(turn[0], turn[1], turned),
+            lean: mix(lean[0], lean[1], ease(t / 0.70)),
             bank: mix(1., 1.6, wind) * (0.106 * axis.x * swing - 0.035 * axis.z.abs()),
             brace: mix(0.76 + 0.96 * arm * (1. - arm), 1., wind),
             drive: wind,
             hips: Vec3::new(
                 mix(0.025, 0.05, wind) * axis.x * swing,
-                self.step * (0.3 - weight),
-                -mix(0.012, 0.02, wind) - mix(0.030, 0.045, wind) * weight,
+                mix(0.19, 0.27, wind) * (0.3 - weight),
+                -0.006 - mix(0.008, 0.016, wind) * weight,
             ),
             ..Guard::READY
         }

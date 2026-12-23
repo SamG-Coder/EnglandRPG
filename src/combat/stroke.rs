@@ -1137,8 +1137,8 @@ mod tests {
             last = man.arm.angle;
         }
         println!("at most {:.1} rad/s and {:.0} rad/s2", worst[0], worst[1]);
-        assert!(worst[0] < 32. && worst[1] < 900.);
-        assert!(man.ways.len() > 60);
+        assert!(worst[0] < 20. && worst[1] < 600.);
+        assert!(man.ways.len() > 40);
     }
 
     /// Neighbouring ways need neighbouring arms, except where he has to

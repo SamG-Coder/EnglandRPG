@@ -2,7 +2,6 @@
 //! anyone can ask for it. Another man would stand a metre away.
 use super::*;
 use crate::people::{Grasp, LeftArm, joint};
-use std::sync::LazyLock;
 
 #[derive(Debug)]
 struct Arrival {
@@ -56,13 +55,6 @@ fn armed(stage: fn() -> (Duel, Footing), make: &'static Make) -> (Duel, Footing)
         man.sword.make = make;
     }
     (duel, floor)
-}
-
-/// The heavy sword that strokes were found for, and one halfway to it from the
-/// first.
-fn heavier() -> [&'static Make; 2] {
-    static HALF: LazyLock<Make> = LazyLock::new(|| Make::between([&Make::all()[0], heavy()], 0.5));
-    [&HALF, heavy()]
 }
 
 fn heavy() -> &'static Make {
@@ -334,8 +326,7 @@ fn fitted_hurt_men_strike_more_slowly() {
 /// With a quick cut and with all he has, wound up fully, half and hardly.
 #[test]
 fn combat_every_sword_stays_in_his_hand() {
-    let [half, heavy] = heavier();
-    for make in [half, heavy, Make::of("durham").unwrap()] {
+    for make in Make::all().iter().skip(1) {
         all_round(mannequins, make, &[14]);
         let (mut duel, floor) = armed(mannequins, make);
         for d in 0..16 {
@@ -572,10 +563,9 @@ fn fitted_guards_spare_the_wrist() {
 #[test]
 #[ignore = "the two fitted residents, each with his own arm and body"]
 fn fitted_swings_at_random_keep_the_sword() {
-    let [half, heavy] = heavier();
     // Once in a hundred swings a heavy blade runs on out of his hand.
-    for (make, few) in [(Default::default(), 0), (half, 10), (heavy, 10)] {
-        at_random(make, few);
+    for (i, make) in Make::all().iter().enumerate() {
+        at_random(make, if i == 0 { 0 } else { 10 });
     }
 }
 

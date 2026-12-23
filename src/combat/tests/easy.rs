@@ -1,6 +1,7 @@
 //! What a fight is like for somebody who has never held a sword: he looks more
 //! or less at the other man and clicks.
 use super::*;
+use crate::people::joint;
 
 struct Novice {
     /// How far beside the other man he looks at most, in radians.
@@ -31,6 +32,9 @@ struct Score {
     apart: Vec<f32>,
     took: Vec<f32>,
     left: Vec<f32>,
+    /// Steps in all, and those in which their trunks were nearer to each
+    /// other than 0.95 and 0.75 metres.
+    steps: [u32; 3],
 }
 
 const FIGHTS: usize = 6;
@@ -77,11 +81,20 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
             let v = if novice.walks { 1.4 * to } else { Vec2::ZERO };
             eye = duel.constrain(&floor, eye, eye + (v * dt).extend(0.), dt);
             gait.face(duel.front(eye, look).truncate());
+            gait.lunge(duel.lunges());
             let walk = duel.fighters[0].walk.clone();
             let feet = eye - Vec3::Z * EYE;
             let frame = gait.step(&walk, feet, dt, |_| 0.).frame;
             duel.step(&floor, frame, eye, dt);
             let [man, other] = &duel.fighters;
+            let trunk = |man: &Fighter| {
+                let frame = man.last.as_ref().unwrap();
+                frame.joint(joint::CHEST).point(Vec3::Z * 1.3).truncate()
+            };
+            let near = trunk(man).distance(trunk(other));
+            for (count, most) in score.steps.iter_mut().zip([f32::MAX, 0.95, 0.75]) {
+                *count += u32::from(near < most);
+            }
             if other.response.wounds > wounds && man.swings > swings {
                 (wounds, swings) = (other.response.wounds, man.swings);
                 score.hits += 1;
@@ -155,7 +168,8 @@ fn easy_score() {
         let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
         println!(
             "{name} clicks {:3} swings {:3} hits {:3} parried {:3} late {:.2} won {} in {:4.1} s, \
-             lost {} in {:4.1} s, hurt {}, at {:.2} m, took {:.2}, left {:.2}",
+             lost {} in {:4.1} s, hurt {}, at {:.2} m, took {:.2}, left {:.2}, \
+             nearer than 0.95 m {:.0} %, 0.75 m {:.0} %",
             s.clicks,
             s.swings,
             s.hits,
@@ -168,7 +182,9 @@ fn easy_score() {
             s.hurt,
             mean(&s.apart),
             s.took.iter().sum::<f32>() / s.hits.max(1) as f32,
-            mean(&s.left)
+            mean(&s.left),
+            100. * s.steps[1] as f32 / s.steps[0] as f32,
+            100. * s.steps[2] as f32 / s.steps[0] as f32
         );
     }
 }

@@ -864,6 +864,7 @@ impl Duel {
             step = self.fighters[0].pace(step / dt) * dt;
             step = self.follow_up(from, step, dt);
             step += self.steps_in(from, dt) * dt;
+            step = self.keep_measure(from, step, dt);
         }
         if !self.fighters[1].response.down() {
             let apart = (from - self.rival.eye).truncate();

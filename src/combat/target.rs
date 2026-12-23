@@ -82,6 +82,8 @@ const TALL: [f32; 2] = [0.45, 1.70];
 const COMES: [f32; 2] = [1.22, 3.4];
 const STEPS: f32 = 2.4;
 const LETS_GO: f32 = 1.62;
+/// So near he comes on foot, and no nearer.
+const MEASURE: f32 = 1.16;
 /// How far the choice moves for each radian that the view would have turned.
 const PICK: f32 = 1.15;
 /// Arm and blade, with the shoulder that goes along, in metres.
@@ -220,6 +222,24 @@ impl Duel {
             return step;
         }
         step + way * (wish - along)
+    }
+
+    /// With a sword in his hand he does not walk into a man who can still
+    /// fight. He comes on to where his blade reaches him and stays there,
+    /// or no stroke would have room. Only at a run, and without a stroke,
+    /// does he throw himself against him.
+    pub(super) fn keep_measure(&self, eye: Vec3, step: Vec2, dt: f32) -> Vec2 {
+        let [man, other] = &self.fighters;
+        let strikes = man.stroke.aiming() || man.stroke.attacking();
+        let runs = !strikes && step.length() > 2.6 * dt;
+        let over = other.response.down() || other.plea.is_some() || other.captive.is_some();
+        if man.bare || !man.sword.held() || runs || over {
+            return step;
+        }
+        let apart = (self.rival.eye - eye).truncate();
+        let way = apart.normalize_or_zero();
+        let most = 5. * (apart.length() - MEASURE).max(0.) * dt;
+        step - way * (step.dot(way) - most).max(0.)
     }
 
     /// The mouse moves over him, in radians of view, right and up. What it
