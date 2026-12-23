@@ -1,6 +1,6 @@
-//! The sword at his side, out of the girdle into his hand and back.
+//! The sword at his side, out of the scabbard into his hand and back.
 use super::*;
-use crate::people::{joint::PELVIS, sword::nearest};
+use crate::people::{joint::WAIST, sword::nearest};
 
 /// He stands or walks straight on under a truce that does not bind him.
 /// `act` comes after every step, and `see` before it.
@@ -32,10 +32,22 @@ fn goes(
     }
 }
 
-/// Where the sword is, as his hips see it.
+/// Where the sword is, as his waist sees it.
 fn at_his_side(man: &Fighter) -> Rigid {
-    let hips = man.last.as_ref().unwrap().joint(PELVIS);
-    hips.undo().then(man.shown())
+    let waist = man.last.as_ref().unwrap().joint(WAIST);
+    waist.undo().then(man.shown())
+}
+
+/// Metres from this line to the rods of his body from this one on.
+fn off_him(man: &Fighter, line: [Vec3; 2], rods: std::ops::Range<usize>) -> f32 {
+    let frame = man.last.as_ref().unwrap();
+    let placed = std::array::from_fn(|i| frame.joint(i));
+    let body = man.walk.obstacles(&placed);
+    let far = body[rods].iter().map(|rod| {
+        let [p, q] = nearest(line, rod.ends);
+        p.distance(q) - rod.radius
+    });
+    far.fold(f32::MAX, f32::min)
 }
 
 /// How fast the handle moves beside him and how fast the sword turns, at
@@ -48,7 +60,10 @@ struct Pace {
 
 impl Pace {
     fn follow(&mut self, man: &Fighter) {
-        let mut now = man.shown();
+        self.goes_on(man, man.shown());
+    }
+
+    fn goes_on(&mut self, man: &Fighter, mut now: Rigid) {
         now.offset -= man.last.as_ref().unwrap().root;
         if let Some(old) = self.last.replace(now) {
             let way = old.offset.distance(now.offset);
@@ -94,8 +109,10 @@ fn combat_he_draws_a_sword_and_puts_it_away() {
                 }
                 if t > 8.5 {
                     let back = hung.unwrap();
-                    assert!(man.bare && side.offset.distance(back.offset) < 1e-3);
-                    assert!(side.rotation.angle_between(back.rotation) < 1e-2);
+                    // On his way it swings.
+                    let [far, turned] = if speed > 0. { [0.03, 0.2] } else { [1e-3, 1e-2] };
+                    assert!(man.bare && side.offset.distance(back.offset) < far);
+                    assert!(side.rotation.angle_between(back.rotation) < turned);
                 }
             });
             let ([from, to], [way, turn]) = (held, pace.most);
@@ -124,14 +141,9 @@ fn combat_a_sword_at_his_side_keeps_clear_of_him() {
                     return;
                 }
                 let blade = Blade::at(man.shown().matrix(), make);
-                let frame = man.last.as_ref().unwrap();
-                let placed = std::array::from_fn(|i| frame.joint(i));
                 own = own.max(strokes::inside(man));
                 low = low.min(blade.tip.z);
-                for rod in &man.walk.obstacles(&placed)[7..] {
-                    let [p, q] = nearest([blade.base, blade.tip], rod.ends);
-                    near = near.min(p.distance(q) - rod.radius);
-                }
+                near = near.min(off_him(man, [blade.base, blade.tip], 7..9));
             });
             println!(
                 "{} at {speed} m/s: {own:.2} m in his body, {near:.3} m from his sleeve, \
@@ -140,6 +152,84 @@ fn combat_a_sword_at_his_side_keeps_clear_of_him() {
             );
             assert!(own < 0.015 && near > -0.015 && low > 0.25);
         }
+    }
+}
+
+/// From its mouth on the blade slides along the scabbard and never goes
+/// through the leather. Afterwards the empty scabbard hangs again without a
+/// leap, and so it does before the sword comes back.
+#[test]
+fn combat_the_blade_goes_through_the_mouth_of_the_scabbard() {
+    /// As tools/blender/scabbard.py has it.
+    const MOUTH: f32 = 0.0545;
+    let mut stage = mannequins();
+    for make in Make::all() {
+        for speed in [0., 1.4] {
+            let (mut beside, mut turned, mut pace) = (0f32, 0f32, Pace::default());
+            let mut inside = vec![];
+            let act = |duel: &mut Duel, t| {
+                duel.sling(true);
+                duel.gird(Some(make), (1.0..4.).contains(&t));
+            };
+            goes(&mut stage, speed, 7., act, |man, t| {
+                if t < 0.1 {
+                    return;
+                }
+                let sheath = man.hang.as_ref().unwrap().place();
+                pace.goes_on(man, sheath);
+                let own = sheath.undo().then(man.shown());
+                let point = own.point(make.steel[1] * Vec3::Z);
+                let along = own.rotation * Vec3::Z;
+                let mouth = own.offset + (MOUTH - own.offset.z) / along.z * along;
+                let deep = point.z > MOUTH && point.truncate().length() < 0.06;
+                if deep {
+                    let off = point.truncate().length().max(mouth.truncate().length());
+                    beside = beside.max(off);
+                    turned = turned.max((own.rotation * Vec3::X).angle_between(Vec3::X));
+                }
+                if inside.last() != Some(&deep) {
+                    inside.push(deep);
+                }
+            });
+            let [way, turn] = pace.most;
+            println!(
+                "{} at {speed} m/s: {:.1} mm beside, {turned:.3} rad turned, the scabbard moves \
+                 {way:.1} m/s and turns {turn:.1} rad/s",
+                make.id,
+                1000. * beside
+            );
+            assert_eq!(inside, [true, false, true], "it goes out and in once");
+            assert!(beside < 3e-3 && turned < 0.05, "through the leather");
+            assert!(way < 2. && turn < 12., "the scabbard leaps");
+        }
+    }
+}
+
+/// It swings a little with his steps, never through his leg or over the
+/// ground, and hangs still when he stands.
+#[test]
+fn combat_the_scabbard_swings_with_his_steps() {
+    let mut stage = mannequins();
+    let make = Make::of("forfeit").unwrap();
+    for speed in [0., 1.4, 3.9] {
+        let (mut ends, mut near, mut low) = ([Vec3::MAX, Vec3::MIN], f32::MAX, f32::MAX);
+        let act = |duel: &mut Duel, _| duel.gird(Some(make), false);
+        goes(&mut stage, speed, 5., act, |man, t| {
+            if t < 2. {
+                return;
+            }
+            let end = make.steel[1] * Vec3::Z;
+            let there = at_his_side(man).point(end);
+            ends = [ends[0].min(there), ends[1].max(there)];
+            let line = [Vec3::ZERO, end].map(|p| man.shown().point(p));
+            near = near.min(off_him(man, line, 2..4));
+            low = low.min(line[1].z);
+        });
+        let swings = ends[0].distance(ends[1]);
+        println!("at {speed} m/s its end swings {swings:.3} m, {near:.3} m off his leg, {low:.2} m up");
+        assert!(near > 0. && low > 0.2);
+        let much = if speed > 0. { 0.01..0.2 } else { 0. ..0.01 };
+        assert!(much.contains(&swings));
     }
 }
 
@@ -236,20 +326,23 @@ fn combat_he_ends_his_stroke_before_he_puts_the_sword_away() {
     assert!((2.5..5.).contains(&there) && way < 4.5 && turn < 12.);
 }
 
-/// It is out of the way while he sits or lies, and back when he stands. Nor
-/// can he draw it in between.
+/// It lies beside him while he sits or lies, and hangs at his side when he
+/// stands. Nor can he draw it in between.
 #[test]
 fn combat_he_does_not_sit_down_on_his_sword() {
     let mut stage = mannequins();
     let sits = |t: f32| (1.004..3.004).contains(&t);
+    let there = Rigid {
+        rotation: Quat::from_rotation_x(1.6),
+        offset: Vec3::new(3., 2., 0.02),
+    };
     let act = |duel: &mut Duel, t| {
-        duel.lay_aside(sits(t));
+        duel.lay_aside(sits(t).then_some(there));
         duel.gird(Some(Default::default()), (2.0..2.9).contains(&t));
     };
     goes(&mut stage, 0., 4., act, |man, t| {
         if t > 0.1 {
-            let gone = at_his_side(man).offset.length() > 10.;
-            assert!(man.bare && gone == sits(t - STEP), "at {t}");
+            assert!(man.bare && (man.shown() == there) == sits(t - STEP), "at {t}");
         }
     });
 }

@@ -130,6 +130,7 @@ impl Parish {
                 man.worn.insert(slot, Thing::new(&kind.id));
             }
         }
+        man.put_girdle_on(kinds);
         let mut it = Self {
             version: VERSION,
             now: Moment::at(START.0, START.1),
@@ -220,6 +221,7 @@ impl Parish {
             it.version = VERSION;
             it.man.sword.get_or_insert_with(sword);
         }
+        it.man.put_girdle_on(kinds);
         it.check(kinds)?;
         it.furnish();
         Ok(Some(it))
@@ -247,7 +249,8 @@ mod tests {
         assert_eq!(it.now.day_name(), "Tuesday the 5th of September");
         assert!(it.now.heavens().sun.z < 0.);
         assert_eq!(it.man.purse.sum(), 36);
-        assert_eq!(it.man.worn.len(), 2);
+        // Something has to carry his sword.
+        assert_eq!(it.man.worn.len(), 3);
 
         let folder = std::env::temp_dir().join(format!("englandrpg-parish-{}", std::process::id()));
         let path = folder.join("parish.json");
@@ -257,26 +260,28 @@ mod tests {
         it.save(&path).unwrap();
         it.save(&path).unwrap();
         assert_eq!(Parish::load(&path, &kinds).unwrap(), Some(it.clone()));
-        // A thing that no longer exists, or a shirt worn as a girdle.
+        // A thing that no longer exists, or braies worn as a shirt.
         for (from, to) in [
             ("linen-shirt", "wool-shirt"),
-            ("\"braies\":", "\"girdle\":"),
+            ("\"braies\":", "\"shirt\":"),
         ] {
             let text = serde_json::to_string(&it).unwrap().replace(from, to);
             fs::write(&path, text).unwrap();
             assert!(Parish::load(&path, &kinds).is_err(), "{to}");
         }
         // Whoever has no chest yet gets his, and nothing lies there twice. Nor
-        // does the player go without his sword.
+        // does the player go without his sword, or carry it on nothing.
         let mut older = it.clone();
         older.version = 1;
         older.man.sword = None;
+        older.man.worn.remove(&Slot::Girdle);
         older.chests.remove("nicholas");
         older.lying.clear();
         older.save(&path).unwrap();
         let newer = Parish::load(&path, &kinds).unwrap().unwrap();
         assert_eq!((newer.chests, newer.lying.len()), (it.chests, 0));
         assert_eq!(newer.man.sword, it.man.sword);
+        assert_eq!(newer.man.worn, it.man.worn);
         fs::remove_dir_all(&folder).unwrap();
     }
 }

@@ -106,11 +106,15 @@ fn he_goes_to_a_stool_sits_down_and_gets_up_again() {
     let sitting = stage.until(60., |s| s.rest().body.down.at >= 1.);
     assert!((1.8..2.8).contains(&sitting), "{sitting}");
     stage.draw(1. / 60.);
+    // His sword lies beside him for so long.
+    assert!(stage.living.parish.man.aside);
     assert_eq!(stage.living.hint(), "X   Get up");
     assert!(stage.living.aside().z < -0.3);
     assert!(stage.press(K::KeyX));
     stage.until(60., |s| !s.living.keeps_him());
     assert_eq!(stage.living.aside(), Vec3::ZERO);
+    stage.draw(1. / 60.);
+    assert!(!stage.living.parish.man.aside);
     let feet = stage.control.eye.truncate();
     assert!(feet.distance(seat.feet.into()) < 0.005);
 }

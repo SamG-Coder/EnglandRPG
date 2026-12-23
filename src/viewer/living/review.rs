@@ -169,7 +169,8 @@ impl Living {
     fn change(&mut self, by: &Value) -> Result<()> {
         let mut state = serde_json::to_value(&self.parish)?;
         change(&mut state, by);
-        let parish: Parish = serde_json::from_value(state)?;
+        let mut parish: Parish = serde_json::from_value(state)?;
+        parish.man.put_girdle_on(&self.kinds);
         parish.check(&self.kinds)?;
         self.parish = parish;
         Ok(())

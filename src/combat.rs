@@ -10,6 +10,7 @@ mod clash;
 mod cut;
 mod flesh;
 mod gird;
+mod hang;
 mod impact;
 pub(crate) use blood::{Marks, Pass};
 pub(crate) use flesh::review::{Event, View};
@@ -147,8 +148,13 @@ struct Fighter {
     /// He goes without a sword, and may have something else in his hands.
     bare: bool,
     hold: Option<Hold>,
-    /// The sword that he wears, where he can put one away.
+    /// The sword that he wears, where he can put one away. What carries it
+    /// there, where each of his belts would have it, and where the one has it
+    /// that he wears.
     gird: Option<gird::Gird>,
+    hang: Option<hang::Hang>,
+    straps: Vec<(u32, Vec3)>,
+    belt: Vec3,
 }
 
 /// What a man would do this step, before anything stands in his way.
@@ -176,6 +182,7 @@ impl Fighter {
 
     fn new(walk: Arc<Walk>, anatomy: Anatomy) -> Self {
         Self {
+            belt: hang::belt(walk.stature),
             walk,
             anatomy,
             response: Response::default(),
@@ -202,6 +209,8 @@ impl Fighter {
             bare: false,
             hold: None,
             gird: None,
+            hang: None,
+            straps: vec![],
         }
     }
 
@@ -228,6 +237,7 @@ impl Fighter {
         self.bare = false;
         self.hold = None;
         self.gird = None;
+        self.hang = None;
     }
 
     /// He has no sword, and both arms belong to the walk.
@@ -416,6 +426,8 @@ impl Fighter {
 pub(crate) struct Moment {
     pub frames: [Frame; 2],
     swords: [Rigid; 2],
+    /// What carries the sword of the player, as his waist sees it.
+    pub sheath: Rigid,
     mark: Option<Mark>,
 }
 
@@ -424,6 +436,7 @@ impl Moment {
         Self {
             frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
             swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
+            sheath: self.sheath.between(end.sheath, t),
             mark: (self.mark.zip(end.mark))
                 .map(|(from, to)| from.between(to, t))
                 .or(end.mark),
@@ -500,6 +513,7 @@ impl Duel {
         for (s, f) in settings.into_iter().zip(&mut fighters) {
             s.ready(f);
         }
+        fighters[0].straps = hang::straps(scene, &scene.actors[0]);
         Ok(Self {
             fighters,
             settings,
@@ -548,6 +562,7 @@ impl Duel {
     /// What everybody wears now, one bit for each fitted item.
     pub(crate) fn dress(&mut self, dress: &[u32]) {
         for (man, &now) in self.fighters.iter_mut().zip(dress) {
+            man.fasten(now);
             man.anatomy.suit.put_on(now);
         }
         self.flesh.dress(dress);
@@ -796,6 +811,7 @@ impl Duel {
                 .each_ref()
                 .map(|f| f.last.clone().expect("take places before drawing")),
             swords: self.fighters.each_ref().map(Fighter::shown),
+            sheath: self.fighters[0].sheath(),
             mark: self.mark(),
         }
     }
@@ -838,7 +854,7 @@ impl Duel {
             if let Some(command) = &intent.command {
                 f.walk.finish_weapon(frame, command, f.muscles.angle);
             }
-            f.keep(frame, intent);
+            f.keep(frame, intent, floor, dt);
         }
         if dt > 0. {
             for (i, was_held) in held.into_iter().enumerate() {

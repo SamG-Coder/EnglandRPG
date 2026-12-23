@@ -1,112 +1,124 @@
 //! The sword at his side. His hand goes to the hilt, draws the blade out of
-//! the girdle along its own length and lets it sink, or does all of that the
-//! other way round. One time leads through the whole of it, so that he can
-//! change his mind on the way. The sword has no weight until it is out.
+//! the scabbard along its own length and lets it sink, or does all of that
+//! the other way round. One time leads through the whole of it, so that he
+//! can change his mind on the way. The sword has no weight until it is out.
 use super::{
-    Duel, Fighter, Frame, Intent, Make, Sword, Vec3,
+    Duel, Fighter, Footing, Frame, Intent, Make, Sword, Vec3,
+    hang::{HANDLE, Hang, MOUTH},
     stroke::{CARRY, ease},
 };
-use crate::people::{Guard, Rigid, WeaponArm, joint::PELVIS};
+use crate::people::{Guard, Rigid, WeaponArm, joint::WAIST};
 use glam::{Mat3, Quat};
 
 /// Seconds until his hand has the hilt, until the point is out of the
-/// girdle, until the sword is his to use, and until it has sunk.
+/// scabbard, until the sword is his to use, and until it has sunk. For the
+/// last tenth of a second before it is out his hand stays up there.
 const TAKEN: f32 = 0.40;
-const CLEAR: f32 = 1.00;
-const FREE: f32 = 1.10;
-const OUT: f32 = 1.60;
+const CLEAR: f32 = 1.10;
+const FREE: f32 = 1.20;
+const OUT: f32 = 1.70;
 /// He puts it back at this share of the pace.
 const BACK: f32 = 0.8;
 /// Seconds in which his arm goes over from the walk.
 const OVER: f32 = 0.20;
 
-/// Where the girdle holds the blade. Then which way the blade and its edge
-/// lie, and how far the middle of the handle is from the girdle: at his side,
-/// and as the left hand tips it to meet the right one. In the rest pose of a
-/// man of middle height.
-const GIRDLE: Vec3 = Vec3::new(0.170, -0.122, 0.990);
-const LIES: [(Vec3, Vec3, f32); 2] = [
-    (
-        Vec3::new(0.375, 0.522, -0.766),
-        Vec3::new(-0.447, -0.622, -0.643),
-        0.100,
-    ),
-    (
-        Vec3::new(0.550, 0.817, -0.174),
-        Vec3::new(0.562, -0.516, -0.646),
-        0.118,
-    ),
+/// Which way the blade and its edge lie in his rest pose as the left hand
+/// tips it to meet the right one, and how far the middle of the handle is
+/// from the belt then.
+const MET: [Vec3; 2] = [
+    Vec3::new(0.550, 0.817, -0.174),
+    Vec3::new(0.562, -0.516, -0.646),
 ];
+const MET_HANDLE: f32 = 0.118;
+/// The same at the moment when the point leaves the scabbard. The left hand
+/// has it there by so many seconds before, and afterwards lets it hang again
+/// until this moment.
+const LEAVES: [Vec3; 2] = [
+    Vec3::new(0.592, 0.247, -0.766),
+    Vec3::new(0.499, -0.851, 0.106),
+];
+const LAST: f32 = 0.06;
+const LOOSE: f32 = 1.45;
+/// His right hand gets so far away from the belt, in metres. For a longer
+/// blade the left one draws the scabbard back in this time.
+const REACH: f32 = 0.750;
+const PULLED: [f32; 2] = [0.50, 0.95];
 
 /// His arm on the way, from row to row a tenth of a second: how high the
 /// hand is, how far the trunk turns, and the joints. A search found it. The
 /// blade goes through one place on an even motion, the wrist stays near
 /// straight and hand and forearm keep off his clothes.
-const WAY: [[f32; 9]; 17] = [
+const WAY: [[f32; 9]; 18] = [
     [0.726, 0., -0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13],
-    [0.757, 0.025, 0., 0.226, 0.277, 0.285, -0.245, -0.076, 0.189],
     [
-        0.852, 0.115, 0.208, 0.239, 0.688, 0.587, -0.66, -0.118, 0.305,
+        0.758, 0.024, 0., 0.226, 0.279, 0.291, -0.246, -0.076, 0.188,
     ],
     [
-        0.961, 0.276, 0.387, 0.226, 1.121, 0.931, -1.075, -0.164, 0.437,
-    ],
-    [1.009, 0.396, 0.43, 0.23, 1.401, 1.209, -1.3, -0.214, 0.519],
-    [
-        1.054, 0.274, 0.548, 0.49, 1.31, 1.323, -1.267, -0.281, 0.428,
+        0.857, 0.113, 0.21, 0.24, 0.691, 0.603, -0.661, -0.119, 0.304,
     ],
     [
-        1.174, 0.115, 0.797, 0.745, 1.278, 1.449, -1.244, -0.344, 0.321,
+        0.969, 0.271, 0.393, 0.226, 1.124, 0.954, -1.076, -0.164, 0.434,
     ],
     [
-        1.347, 0.014, 1.151, 0.93, 1.28, 1.589, -1.188, -0.399, 0.273,
+        1.019, 0.39, 0.441, 0.227, 1.401, 1.229, -1.3, -0.211, 0.515,
     ],
     [
-        1.508, -0.04, 1.525, 1.052, 1.281, 1.687, -1.079, -0.455, 0.269,
+        1.056, 0.273, 0.536, 0.467, 1.309, 1.33, -1.266, -0.273, 0.424,
     ],
     [
-        1.611, -0.08, 1.811, 1.122, 1.282, 1.691, -0.959, -0.523, 0.287,
+        1.153, 0.118, 0.746, 0.704, 1.275, 1.43, -1.24, -0.332, 0.316,
     ],
     [
-        1.634, -0.103, 1.867, 1.151, 1.288, 1.571, -0.9, -0.619, 0.308,
+        1.302, 0.015, 1.058, 0.887, 1.277, 1.541, -1.186, -0.387, 0.268,
     ],
     [
-        1.554, -0.075, 1.58, 1.11, 1.24, 1.306, -0.906, -0.497, 0.301,
+        1.461, -0.056, 1.412, 1.02, 1.282, 1.622, -1.086, -0.446, 0.268,
     ],
     [
-        1.34, -0.039, 1.098, 0.987, 1.088, 0.976, -0.841, -0.365, 0.284,
+        1.586, -0.135, 1.73, 1.11, 1.279, 1.637, -0.96, -0.525, 0.298,
     ],
     [
-        1.067, -0.018, 0.598, 0.787, 0.835, 0.647, -0.676, -0.253, 0.26,
+        1.653, -0.211, 1.912, 1.165, 1.266, 1.575, -0.857, -0.637, 0.335,
     ],
     [
-        0.849, -0.007, 0.202, 0.538, 0.522, 0.378, -0.433, -0.164, 0.22,
+        1.63, -0.203, 1.854, 1.158, 1.288, 1.497, -0.866, -0.661, 0.344,
     ],
-    [0.75, 0., -0.036, 0.298, 0.228, 0.204, -0.176, -0.094, 0.169],
+    [
+        1.522, -0.121, 1.517, 1.102, 1.242, 1.273, -0.899, -0.488, 0.312,
+    ],
+    [
+        1.301, -0.05, 1.03, 0.974, 1.085, 0.967, -0.838, -0.344, 0.281,
+    ],
+    [
+        1.041, -0.014, 0.547, 0.773, 0.827, 0.65, -0.671, -0.234, 0.252,
+    ],
+    [
+        0.839, -0.001, 0.174, 0.526, 0.515, 0.383, -0.427, -0.151, 0.213,
+    ],
+    [
+        0.749, 0.002, -0.044, 0.293, 0.225, 0.206, -0.173, -0.089, 0.165,
+    ],
     [0.726, 0., -0.12, 0.17, 0.06, 0.13, -0.02, -0.05, 0.13],
 ];
 
-/// His left hand on the girdle beside the blade, by the joints of the arm.
+/// His left hand at the mouth of the scabbard, by the joints of the arm.
 /// The elbow is out of the way of the point. From when to when it goes there,
 /// tips the sword and goes back.
 const STEADY: [f32; 7] = [-0.224, 0.715, 0.764, 1.352, 0.049, -0.442, 0.126];
 const THERE: [f32; 2] = [0., 0.26];
 const TIPS: [f32; 2] = [0.08, 0.42];
-const AWAY: [f32; 2] = [0.95, 1.40];
-/// How far this arm hangs out from his side as long as the sword is under
-/// it, in radians.
+const AWAY: [f32; 2] = [1.05, 1.50];
+/// How far this arm hangs out from his side as long as the sword or an empty
+/// scabbard is under it, in radians.
 const ASIDE: f32 = 0.16;
 
 /// At the side of a man in the rest pose: from its pommel to its point, from
 /// one end of the cross to the other, and how far his arm hangs out for it.
 #[cfg(test)]
 pub(crate) fn at_rest(stature: f32) -> ([[Vec3; 2]; 2], f32) {
-    let (blade, edge, handle) = LIES[0];
-    let blade = blade.normalize();
-    let edge = edge.reject_from_normalized(blade).normalize();
-    let hilt = GIRDLE + Vec3::Z * (0.7 * stature) - blade * handle;
-    let along = [-0.088, 0.82].map(|z| hilt + z * blade);
-    let across = [-0.095, 0.095].map(|x| hilt + 0.061 * blade + x * edge);
+    let sword = super::hang::at_rest(stature);
+    let along = [-0.088, 0.82].map(|z| sword.point(z * Vec3::Z));
+    let across = [-0.095, 0.095].map(|x| sword.point(Vec3::new(x, 0., 0.061)));
     ([along, across], ASIDE)
 }
 
@@ -126,14 +138,12 @@ fn way(at: f32) -> [f32; 9] {
 pub(super) struct Gird {
     /// He wants it in his hand.
     drawn: bool,
-    /// He has laid it aside, out of sight.
-    off: bool,
     /// Seconds along the way out.
     at: f32,
     /// Where the sword is, and where it was a step ago.
     place: [Rigid; 2],
     palm: Rigid,
-    /// How it lay in his palm when the girdle took it back.
+    /// How it lay in his palm when the scabbard took it back.
     lay: Rigid,
 }
 
@@ -141,7 +151,6 @@ impl Gird {
     fn new(drawn: bool) -> Self {
         Self {
             drawn,
-            off: false,
             at: if drawn { OUT } else { 0. },
             place: [super::STOWED; 2],
             palm: Rigid::ID,
@@ -187,22 +196,28 @@ impl Gird {
         ease((self.at - from) / (to - from))
     }
 
-    /// How far his left hand is on the girdle.
+    /// How far his left hand is at the mouth of the scabbard.
     fn steadies(&self) -> f32 {
         self.since(THERE) * (1. - self.since(AWAY))
     }
 
-    /// Where the sword is as long as the girdle has it. The blade always goes
-    /// through the same place there, and the handle comes to the hand.
-    fn hung(&self, side: Rigid, stature: f32, palm: Option<Rigid>) -> Rigid {
-        let [rest, met] = LIES;
+    /// Where the sword is as long as the scabbard has it, and where the
+    /// scabbard is: its place at the belt, which way it goes and its edge. The
+    /// blade always goes through that place, and the handle comes to the hand.
+    /// Both lie the same way until the point is out.
+    fn hung(
+        &self,
+        side: Rigid,
+        hang: &Hang,
+        palm: Option<Rigid>,
+        point: f32,
+    ) -> (Rigid, [Vec3; 3]) {
         let tipped = self.since(TIPS);
-        let blade = rest.0.lerp(met.0, tipped).normalize();
-        let handle = rest.2 + (met.2 - rest.2) * tipped;
-        let raised = GIRDLE + Vec3::Z * (0.7 * stature);
-        let girdle = side.point(raised);
-        let hilt = side.point(raised - blade * handle);
-        let edge = side.rotation * rest.1.lerp(met.1, tipped);
+        let turned = |all: [Vec3; 2]| all.map(|v| side.rotation * v);
+        let [blade, edge] = turned(MET);
+        let blade = hang.way.lerp(blade, tipped).normalize();
+        let edge = hang.edge.lerp(edge, tipped);
+        let hilt = hang.belt - (HANDLE + (MET_HANDLE - HANDLE) * tipped) * blade;
         let free = self.since([CLEAR, FREE]);
         let palm = palm.map(|palm| palm.then(Rigid::ID.between(self.lay, free)));
         let (hilt, edge) = palm.map_or((hilt, edge), |palm| {
@@ -210,13 +225,20 @@ impl Gird {
             let own = palm.rotation * Vec3::X;
             (hilt.lerp(palm.offset, share), edge.lerp(own, share))
         });
-        let blade = (girdle - hilt).normalize();
+        let blade = (hang.held(side, edge) - hilt).normalize();
         let edge = edge.reject_from_normalized(blade).normalize();
+        let leaves = self.since([CLEAR - LAST, CLEAR]);
+        let [last, last_edge] = turned(LEAVES);
+        let way = blade.lerp(last, leaves).normalize();
+        let its_edge = edge.lerp(last_edge, leaves);
+        let back = (point + HANDLE - MOUTH - REACH).max(0.) * self.since(PULLED);
+        let lies = [hang.held(side, its_edge) + back * way, way, its_edge];
         let held = Rigid {
             rotation: Quat::from_mat3(&Mat3::from_cols(edge, blade.cross(edge), blade)),
             offset: hilt,
         };
-        palm.map_or(held, |palm| held.between(palm, free))
+        let shown = palm.map_or(held, |palm| held.between(palm, free));
+        (shown, lies)
     }
 }
 
@@ -225,6 +247,7 @@ impl Fighter {
     /// When he takes his place it is there already. Another sword takes the
     /// place of the first only at his side.
     fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
+        let off = self.hang.get_or_insert_default().off;
         let Some(gird) = &mut self.gird else {
             if let Some(make) = make {
                 self.gird = Some(Gird::new(drawn));
@@ -238,7 +261,7 @@ impl Fighter {
             return;
         };
         let same = make.is_some_and(|make| std::ptr::eq(make, self.sword.make));
-        gird.drawn = drawn && same && !gird.off;
+        gird.drawn = drawn && same && off.is_none();
         if !same && gird.at <= 0. {
             match make {
                 Some(make) => self.sword.make = make,
@@ -296,9 +319,15 @@ impl Fighter {
         }
     }
 
-    /// Where the sword is at the end of the step, and how much of the pose
-    /// is still that of the walk.
-    pub(super) fn keep(&mut self, frame: &mut Frame, intent: &Intent) {
+    /// Where the sword and its scabbard are at the end of the step, and how
+    /// much of the pose is still that of the walk.
+    pub(super) fn keep(&mut self, frame: &mut Frame, intent: &Intent, floor: &Footing, dt: f32) {
+        let Some(hang) = &mut self.hang else {
+            return;
+        };
+        let filled = self.gird.as_ref().is_some_and(|gird| gird.at < CLEAR);
+        let blade = self.sword.make.steel[1];
+        hang.swing((&*self.walk, &*frame), self.belt, (blade, filled), floor, dt);
         let Some(gird) = &mut self.gird else {
             return;
         };
@@ -318,25 +347,32 @@ impl Fighter {
         }
         // Unless he has a load in his arms.
         let free = 1. - self.hold.map_or(0., |hold| hold.share.clamp(0., 1.));
-        let under = 1. - gird.since([TAKEN, CLEAR]);
+        // On guard he holds this arm somewhere else.
+        let empty = if hang.scabbard {
+            self.reached.pose.ease
+        } else {
+            0.
+        };
+        let under = (1. - gird.since([TAKEN, CLEAR])).max(empty);
         let aside = ASIDE * under * free * (1. - share);
         if aside > 0. {
             self.walk.part_left(frame, aside);
         }
         gird.palm = palm.unwrap_or(gird.palm);
-        let place = if gird.free() {
-            self.sword.placement()
-        } else {
-            gird.hung(frame.joint(PELVIS), self.walk.stature, palm)
-        };
+        let mut place = self.sword.placement();
+        if gird.at < LOOSE {
+            let (hung, lies) = gird.hung(frame.joint(WAIST), hang, palm, blade);
+            hang.follow(lies, 1. - gird.since([CLEAR, LOOSE]));
+            place = if gird.free() { place } else { hung };
+        }
         gird.place = [place, gird.place[0]];
     }
 
     /// Where his sword is, in his hand or at his side.
     pub(super) fn shown(&self) -> Rigid {
+        let off = self.hang.as_ref().and_then(|hang| hang.off);
         match &self.gird {
-            Some(gird) if gird.off => super::STOWED,
-            Some(gird) => gird.place[0],
+            Some(gird) => off.unwrap_or(gird.place[0]),
             None => self.sword.placement(),
         }
     }
@@ -353,14 +389,20 @@ impl Duel {
         }
     }
 
+    /// He has a scabbard at his side, whether a sword is in it or not.
+    pub(crate) fn sling(&mut self, scabbard: bool) {
+        self.fighters[0].hang.get_or_insert_default().scabbard = scabbard;
+    }
+
     /// Nothing moves behind a page. The sword that he has chosen there is at
     /// his side at once, and one that he has given away is gone. True if he
-    /// had another one before.
+    /// had another one before, or another belt.
     pub(crate) fn change(&mut self, make: Option<&'static Make>, drawn: bool) -> bool {
         let man = &mut self.fighters[0];
+        let moved = (man.hang.as_ref()).is_none_or(|hang| hang.moved(man.belt));
         let had = man.gird.as_ref().map(|_| man.sword.make.index());
         if had == make.map(Make::index) {
-            return false;
+            return moved;
         }
         if man.gird.take().is_some() {
             man.disarm();
@@ -369,22 +411,30 @@ impl Duel {
         true
     }
 
-    /// He sits or lies, or no longer does. The bare sword at his side would go
-    /// through the seat or the bed, so he has laid it aside for so long.
-    pub(crate) fn lay_aside(&mut self, off: bool) {
-        if let Some(gird) = &mut self.fighters[0].gird {
-            gird.off = off && gird.at <= 0.;
+    /// He sits or lies, or no longer does. At his side the sword would go
+    /// through the seat or the bed, so for so long it lies there.
+    pub(crate) fn lay_aside(&mut self, there: Option<Rigid>) {
+        let man = &mut self.fighters[0];
+        let hangs = man.gird.as_ref().is_none_or(|gird| gird.at <= 0.);
+        if let Some(hang) = &mut man.hang {
+            hang.off = there.filter(|_| hangs);
         }
     }
 
-    /// It hangs in his girdle, and no hand is on it.
-    pub(crate) fn girt(&self) -> bool {
-        let gird = self.fighters[0].gird.as_ref();
-        gird.is_some_and(|gird| gird.at <= 0. && !gird.off)
+    /// Where he has laid it for so long.
+    pub(crate) fn laid_aside(&self) -> Option<Rigid> {
+        self.fighters[0].hang.as_ref()?.off
     }
 
-    pub(crate) fn laid_aside(&self) -> bool {
-        self.fighters[0].gird.as_ref().is_some_and(|gird| gird.off)
+    /// It hangs at his side, and no hand is on it.
+    pub(crate) fn girt(&self) -> bool {
+        let gird = self.fighters[0].gird.as_ref();
+        gird.is_some_and(|gird| gird.at <= 0.) && self.laid_aside().is_none()
+    }
+
+    /// Where on him the belt has it.
+    pub(crate) fn belt(&self) -> Vec3 {
+        self.fighters[0].belt
     }
 
     /// Where the sword lies that he has let fall, if he can still take it.

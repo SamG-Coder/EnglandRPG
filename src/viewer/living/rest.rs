@@ -1,8 +1,8 @@
 //! Sitting, lying down, sleeping, eating and drinking. He goes to the seat on
 //! his own feet, and whatever he does there he can turn back from at any time.
 use super::*;
-use crate::people::{Posture, Seat, Walk, joint, seats};
-use glam::Vec2;
+use crate::people::{Posture, Rigid, Seat, Walk, joint, seats};
+use glam::{Mat3, Quat, Vec2};
 use std::sync::Arc;
 
 #[cfg(test)]
@@ -32,6 +32,8 @@ const WHILE: f32 = 0.12;
 const PATIENCE: f32 = 9.;
 /// A way round the seat keeps this far to the side of it.
 const ROUND: f32 = 0.56;
+/// The middle of a sword that lies flat is so high above the floor.
+const FLAT: f32 = 0.017;
 
 /// What he does with the seat he is on. The seats of the list have the
 /// numbers from nothing on.
@@ -141,6 +143,18 @@ fn way_to(floor: &Footing, eye: Vec3, seat: &Seat) -> Option<Vec<Vec2>> {
         .filter(|&corner| free(from, corner) && free(corner, to))
         .min_by(|a, b| from.distance(*a).total_cmp(&from.distance(*b)))
         .map(|corner| vec![corner])
+}
+
+/// How his sword lies on the floor beside the seat.
+fn beside(seat: &Seat, floor: &Footing) -> Rigid {
+    let there = |p: [f32; 2]| Vec2::from(p).extend(floor.ground_height(p.into()) + FLAT);
+    let [hilt, point] = seat.sword.map(there);
+    let blade = (point - hilt).normalize();
+    let edge = blade.cross(Vec3::Z).normalize();
+    Rigid {
+        rotation: Quat::from_mat3(&Mat3::from_cols(edge, blade.cross(edge), blade)),
+        offset: hilt,
+    }
 }
 
 impl Rest {
@@ -285,8 +299,11 @@ impl System for Rest {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        let used = self.seat.filter(|_| self.on);
+        now.parish.man.aside = used.is_some() && now.parish.man.girt();
         if let Some(bout) = &mut now.bout {
-            bout.duel.lay_aside(self.on);
+            bout.duel
+                .lay_aside(used.map(|seat| beside(seat, now.floor)));
         }
         let (Some(seat), Some(walk)) = (self.seat, self.walk.clone()) else {
             return Ok(());

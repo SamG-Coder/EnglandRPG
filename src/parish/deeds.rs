@@ -5,7 +5,7 @@ use super::{
     Act, At, DAY, Days, Job, Kinds, Lying, Moment, Parish, Rounds, SHOUT, TALK, Thing,
     money::Purse,
     rounds::CLOCK,
-    things::{heap, one_of},
+    things::{Slot, heap, one_of},
 };
 use crate::footing::Footing;
 use glam::{Vec2, Vec3};
@@ -579,7 +579,7 @@ impl Parish {
             whose: None,
             ..sword
         };
-        if self.man.sword.is_none() {
+        if self.man.sword.is_none() && self.man.worn.contains_key(&Slot::Girdle) {
             self.man.sword = Some(sword);
         } else {
             self.man.carry(sword);

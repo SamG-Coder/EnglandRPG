@@ -485,7 +485,7 @@ impl Visit {
                 parish.owe(who, price, if food { TABLE } else { &thing.kind }, due);
             }
             self.note(&thing, price, true);
-            parish.man.carry(thing);
+            parish.man.receive(thing, kinds);
         }
         true
     }

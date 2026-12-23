@@ -4,7 +4,7 @@
 use super::*;
 use crate::{
     footing::EYE,
-    parish::{Kind, Lying, Sort, Thing},
+    parish::{Kind, Lying, Slot, Sort, Thing},
 };
 use glam::Vec2;
 use legend::kept;
@@ -185,9 +185,9 @@ impl System for Things {
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
         // Whoever sees it says something.
         now.parish.take(id);
-        // A sword goes to his side if none is there.
+        // A sword goes to his side if none is there and he has a girdle on.
         let man = &mut now.parish.man;
-        if man.sword.is_none() {
+        if man.sword.is_none() && man.worn.contains_key(&Slot::Girdle) {
             let sword = |it: &Thing| {
                 now.kinds
                     .of(it)

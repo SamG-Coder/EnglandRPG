@@ -20,6 +20,7 @@ fn combat_drawing_ends_in_the_same_pose_on_every_display() {
                 for time in steady(hz, 8) {
                     rig.draw(time, &mut [].iter());
                     let out = time > 0.5 && time < until;
+                    rig.bout.duel.sling(true);
                     rig.bout.duel.gird(Some(make), out);
                 }
                 assert_eq!(rig.bout.duel.bare(), !drawn);
@@ -29,6 +30,9 @@ fn combat_drawing_ends_in_the_same_pose_on_every_display() {
             for other in others {
                 let [a, b] = [first, other].map(|m| m.beside(0, Vec3::ZERO)[0]);
                 assert!(a.distance(b) < 1e-3, "{} ends elsewhere", make.id);
+                let [a, b] = [first, other].map(|m| m.sheath);
+                assert!(a.offset.distance(b.offset) < 1e-3);
+                assert!(a.rotation.angle_between(b.rotation) < 5e-3);
                 for (a, b) in first.frames[0].joints.iter().zip(other.frames[0].joints) {
                     assert!(a.offset.distance(b.offset) < 2e-3);
                     assert!(a.rotation.angle_between(b.rotation) < 5e-3);
