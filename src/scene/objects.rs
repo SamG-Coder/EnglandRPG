@@ -56,8 +56,8 @@ pub fn list() -> Result<Vec<Model>> {
     let names: BTreeSet<_> = models.iter().map(|m| &m.name).collect();
     ensure!(names.len() == models.len(), "two objects of one name");
     ensure!(
-        models.iter().all(|m| (1..=16).contains(&m.copies)),
-        "between one and sixteen copies of an object"
+        models.iter().all(|m| (1..=64).contains(&m.copies)),
+        "between one and 64 copies of an object"
     );
     ensure!(
         (models.iter().flat_map(|m| m.dye)).all(|part| (0.0..=1.).contains(&part)),

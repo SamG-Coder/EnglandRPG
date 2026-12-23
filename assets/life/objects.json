@@ -22,5 +22,11 @@
   { "name": "sword-loop", "file": "fixtures/life/sword-loop.bin", "copies": 1 },
   { "name": "loaf", "file": "fixtures/life/loaf.bin", "copies": 3 },
   { "name": "cheese", "file": "fixtures/life/cheese.bin", "copies": 2 },
-  { "name": "ale-cup", "file": "fixtures/life/ale-cup.bin", "copies": 3 }
+  { "name": "ale-cup", "file": "fixtures/life/ale-cup.bin", "copies": 3 },
+  { "name": "pillory", "file": "fixtures/life/pillory.bin", "copies": 1 },
+  { "name": "block", "file": "fixtures/life/block.bin", "copies": 1 },
+  { "name": "axe", "file": "fixtures/life/axe.bin", "copies": 1 },
+  { "name": "whip", "file": "fixtures/life/whip.bin", "copies": 1 },
+  { "name": "cord", "file": "fixtures/life/cord.bin", "copies": 48 },
+  { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 }
 ]
