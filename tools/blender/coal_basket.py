@@ -3,7 +3,8 @@
     blender.exe tools/blender/coal_basket.py fixtures/life/coal-basket.bin
 
 The origin lies in the middle of the outside of its bottom and the two handles
-stand on +X and -X. Surface 0 is the basket and surface 1 what lies in it.
+stand on +X and -X. Surface 0 is the basket and surface 1 what lies in it, which
+is also what lies on the hearth when the basket has been tipped out.
 
 E: charcoal of alder, ash, birch, hazel and willow has been found at Wharram (S.
 Wrathmell, A History of Wharram Percy, 2012, p. 334). C: the basket. Its shape
@@ -81,7 +82,7 @@ def weave():
     out = []
     for k in range(ROWS):
         z = 0.010 + (RIM - 0.026) * (k + 0.5) / ROWS
-        q = np.linspace(0, TAU * 1.02, 4 * RIBS + 3) + rng.uniform(0, TAU / RIBS)
+        q = np.linspace(0, TAU * 1.02, 3 * RIBS + 3) + rng.uniform(0, TAU / RIBS)
         # Before one rib and behind the next.
         wave = np.cos(0.5 * RIBS * q + np.pi * k)
         high = z + 0.0018 * np.sin(2 * q + k) + 0.0010 * rng.normal(size=len(q))
@@ -139,6 +140,28 @@ def handles():
     return out
 
 
+def flank(rng, many=36):
+    """Pieces below the edge. Nobody sees them in the basket, but on the hearth
+    they are the side of the heap."""
+    q = (np.arange(many) + rng.uniform(-0.25, 0.25, many)) * TAU / many
+    long = rng.uniform(0.034, 0.050, many)
+    broad = long * rng.uniform(0.60, 0.85, many)
+    size = np.column_stack([broad, broad * rng.uniform(0.6, 0.9, many), long])
+    high = rng.uniform(0.134, 0.160, many)
+    at = on_wall(q, high, -0.5 * size[:, 1] - 0.010)
+    out = unit(on_wall(q, high, 0.01) - on_wall(q, high, 0.0) + rng.normal(0, 0.002, (many, 3)))
+    lean = rng.normal(0, 0.45, many)
+    along = np.column_stack([-np.sin(q) * np.cos(lean), np.cos(q) * np.cos(lean), np.sin(lean)])
+    along = unit(along - out * (along * out).sum(axis=1, keepdims=True))
+    turn = np.stack([np.cross(out, along), out, along], axis=-1)
+    shade = rng.uniform(0.7, 1.3, (many, 1)) * np.ones(3)
+    vertices, triangles = smithy.coals(rng, at, size, shade, smithy.LUMP, turn=turn)
+    p = vertices[triangles][:, :, :3].astype(float)
+    normal = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
+    inwards = (normal * out[triangles[:, 0] // len(smithy.LUMP.node)]).sum(axis=1) < -0.2
+    return smithy.thrifty(*smithy.without((vertices, triangles), inwards | (normal[:, 2] < -0.6)), 1)
+
+
 def coal():
     """Heaped in the middle. Small stuff has run down between the pieces."""
     rng = np.random.default_rng(90)
@@ -146,26 +169,35 @@ def coal():
 
     def top(x, y):
         far = np.sqrt((x / a) ** 2 + (y / b) ** 2)
-        return RIM - 0.045 + 0.034 * (1 - far**2) + 0.012 * np.sin(9 * x + 2) * np.cos(11 * y)
+        return RIM - 0.058 + 0.034 * (1 - far**2) + 0.012 * np.sin(9 * x + 2) * np.cos(11 * y)
 
-    q = np.linspace(0, TAU, 49)
-    t = np.linspace(0.01, 1, 11)[:, None]
-    x, y = t * a * 0.985 * np.cos(q), t * b * 0.985 * np.sin(q)
-    p = np.stack([x, y, top(x, y) - 0.014], axis=-1)
+    q = np.linspace(0, TAU, 37)
+    t = np.append(np.linspace(0.01, 0.97, 8), 0.86)[:, None]
+    x, y = t * a * np.cos(q), t * b * np.sin(q)
+    p = np.stack([x, y, top(x, y)], axis=-1)
     p[..., 2] += 0.005 * rough_lumps(p, 0.03, 16)
-    out = [smithy.thrifty(*smithy.sheet(p, smithy.dust_at(x, y), 1.0, 0.75))]
+    p[-1, :, 2] -= 0.050
+    skin = smithy.sheet(p, 0.0, 1.0, 0.75 * smithy.BLACK_DUST)
+    out = [smithy.thrifty(*smithy.dusted(*skin, 2.0)), flank(rng)]
 
     def spread(r, n):
         turn, far = r.uniform(0, TAU, n), np.sqrt(r.random(n))
-        return np.column_stack([0.182 * far * np.cos(turn), 0.132 * far * np.sin(turn)])
+        return np.column_stack([far * np.cos(turn), far * np.sin(turn)])
 
-    for layer, many, near, build in ((0, 48, 0.029, smithy.BIT), (1, 26, 0.038, smithy.LUMP)):
-        at = smithy.scattered(rng, many, near, spread, lambda x, y: np.ones_like(x))
-        long = rng.uniform(0.026, 0.056, len(at))
-        size = np.column_stack([long * rng.uniform(0.45, 0.80, len(at)), long * rng.uniform(0.40, 0.70, len(at)), long])
-        place = np.column_stack([at, top(*at.T) + 0.002 + 0.013 * layer])
-        shades = rng.uniform(0.75, 1.2, (len(at), 1)) * np.ones(3)
-        out.append(smithy.thrifty(*smithy.coals(rng, place, size, shades, build), 1))
+    lies = smithy.Heap(rng, top, (-0.23, -0.18), (0.23, 0.18))
+    for many, apart, sizes, build, branch in (
+        (50, 0.028, (0.026, 0.044), smithy.LUMP, False),
+        (17, 0.050, (0.042, 0.064), smithy.CHUNK, False),
+        (6, 0.080, (0.050, 0.080), smithy.CHUNK, True),
+        (64, 0.016, (0.010, 0.022), smithy.CHIP, False),
+    ):
+        room = np.array([a, b]) - 0.004 - 0.5 * sizes[1]  # to the wall
+        at = room * smithy.scattered(rng, many, apart / room.mean(), spread, lambda x, y: np.ones_like(x))
+        long = rng.uniform(*sizes, len(at))
+        broad = long * (rng.uniform(0.28, 0.42, len(at)) if branch else rng.uniform(0.45, 0.85, len(at)))
+        size = np.column_stack([broad, broad * rng.uniform(0.6, 0.95, len(at)), long])
+        shades = rng.uniform(0.7, 1.3, (len(at), 1)) * np.ones(3)
+        out.append(lies.pile(at, size, shades, build, branch=branch))
     return out
 
 

@@ -7,13 +7,12 @@ the side of -X and his helper on that of +X. The short beak points to -Y. The
 scale and the dust round the foot of the block are in forge_litter.py, because
 they follow the ground.
 
-E: in the Holkham Bible Picture Book of about 1320 to 1330 a smith's wife
-forges the nails for the Crucifixion at an anvil beside her hearth (British
-Library, Add. MS 47682, f. 31r), and an anvil was among the finds from Burton
-Dassett Southend in Warwickshire (report in the Archaeology Data Service). I
-know both from descriptions and have not seen a picture. R: a block of iron
-without a heel, because the long London pattern is much later. C: its measures,
-the block of elm and the band round it.
+R: a block of iron without a heel. The long London pattern is much later, as
+far as I remember. C: its measures, the block of elm and the band round it. Not
+seen: the Holkham Bible Picture Book of about 1320 to 1330 is said to show a
+smith's wife who forges nails at an anvil beside her hearth (British Library,
+Add. MS 47682, f. 31r), and an anvil is said to be among the finds from Burton
+Dassett Southend in Warwickshire.
 """
 from pathlib import Path
 import sys
@@ -25,7 +24,7 @@ import objects
 import smithy
 from block import side_chart
 from hewn import TAU, ease, lines, mix
-from smithy import lumps, rough_lumps, smooth
+from smithy import lumps, rough_lumps, smooth, unit
 
 FACE = 0.715  # how high the smith strikes
 WIDE, FRONT, BACK = 0.115, -0.075, 0.135  # the face along X, and from here to there along Y
@@ -265,18 +264,36 @@ def band():
     return smithy.sheet(np.concatenate([rings, rings[:, :1]], axis=1), uv, 1.0, np.array([1.0, 0.92, 0.84]))
 
 
+def skirt(turn, z):
+    """Where the side of the iron lies in that direction at these heights."""
+    a, b, c, square = shapes(z)
+    u, v, n = np.cos(turn), np.sin(turn), 2 / square
+    far = (np.abs(u) ** n + np.abs(v) ** n) ** (1 / n)
+    return np.column_stack([a * u / far, c + b * v / far, z])
+
+
 def spikes():
-    """Bent over the foot of the anvil."""
+    """Driven into the block beside the foot of the anvil and hammered down on
+    it, so that they hold it."""
+    rng = np.random.default_rng(19)
     out = []
-    for x, y, way in ((0.080, 0.095, 0.3), (-0.081, 0.092, 2.8), (0.082, -0.040, 0.0), (-0.080, -0.043, 3.1)):
-        d = np.array([np.cos(way), np.sin(way), 0])
-        at = np.array([x, y, 0.0])
-        path = np.array([at + d * 0.022 + [0, 0, 0.49], at + d * 0.022 + [0, 0, 0.516], at + d * 0.018 + [0, 0, 0.5245],
-                         at + d * 0.008 + [0, 0, 0.5275], at - d * 0.006 + [0, 0, 0.5255]])  # fmt: skip
-        k = np.linspace(0, 4, 13)
-        path = np.column_stack([np.interp(k, np.arange(5), path[:, i]) for i in range(3)])
-        side = np.cross(d, [0, 0, 1.0])
-        out.append(smithy.bar("Spike", path, side, 0.0105, 0.0085, lambda u, v: on_side(u + 0.2, v + 0.02), 10, 0.4))
+    for turn in (0.62, 2.45, 3.72, 5.62):
+        z = np.array([0.512, 0.519, 0.526, 0.533, 0.540, 0.5455]) + rng.uniform(-0.0015, 0.0015)
+        iron = skirt(turn, z)
+        slope = unit(np.gradient(iron, axis=0))
+        away = unit(iron[0] * [1, 1, 0] - [0, 0.5 * (BACK + FRONT), 0])
+        off = unit(away - slope * (slope @ away)[:, None])
+        broad = np.array([0.0105, 0.0105, 0.0105, 0.0110, 0.0120, 0.0135, 0.0145, 0.0130])
+        thick = np.array([0.0095, 0.0095, 0.0095, 0.0085, 0.0075, 0.0060, 0.0048, 0.0036])
+        foot = iron[0] + 0.0055 * away
+        shaft = foot * [1, 1, 0] + np.array([[0, 0, 0.485], [0, 0, 0.503]])
+        path = np.vstack([shaft, iron + 0.42 * thick[2:, None] * off])
+        k, more = np.arange(len(path)), np.linspace(0, len(path) - 1, 22)
+        path = np.column_stack([smooth(more, k, path[:, i]) for i in range(3)])
+        path += np.cross(away, [0, 0, 1.0]) * (0.006 * rng.normal() * ease(2, 7, more))[:, None]
+        broad, thick = np.interp(more, k, broad), np.interp(more, k, thick)
+        out.append(smithy.bar("Spike", path, np.cross(away, [0, 0, 1.0]), broad, thick,
+                              lambda u, v: on_side(u + 0.2, v + 0.02), 12, 0.4, 0.03, 7))  # fmt: skip
     return out
 
 
