@@ -30,7 +30,7 @@ With [linear swept spheres](https://docs.vulkan.org/refpages/latest/refpages/sou
 | From ring to ring | 144 bytes for six faces, listed twice | 4 bytes |
 | The same in the ray structure, measured on the body of the first man | 374 bytes | 66 bytes |
 
-With three men in the Village, each loaded with all his clothes, 7,140 MiB of the card are in use instead of 9,240. The corners of the whole scene also fit in one buffer again, so 1.4 GiB of them no longer wait in main memory as a second copy.
+With three men in the Village, each loaded with all his clothes, 7,140 MiB of the card are in use instead of 9,240. The third man alone takes 701 MiB instead of 1,586. The corners of the whole scene also fit in one buffer again, so 1.4 GiB of them no longer wait in main memory as a second copy.
 
 **Width.** Seen from the side a tube is as wide as 1.654 times the distance of its corners from the axis, if one takes the mean over all sides. The thread has just that width. Density, shade and brightness of a lock stay as they were fitted. In nineteen patches of hair, beard, brow and skin of three men, 0.5 to 8 m away and in sun and shade, threads were 0.3 % darker to 2.2 % brighter than tubes, and their fine detail differed by at most 3 %.
 
