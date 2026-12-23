@@ -31,7 +31,7 @@ pub(super) const GROUPS: [Group; 3] = [
         keys: &[
             ["Z", "Draw or put away the sword"],
             ["Hold Z", "Lay down the sword and give up"],
-            ["Left button", "Click to strike, hold for a heavy blow"],
+            ["Left button", "Strike with sword or fist, hold to hit hard"],
             ["  and mouse", "Choose the side to strike from"],
             ["Right button", "Guard"],
             ["Q", "Keep facing one man, or look freely"],

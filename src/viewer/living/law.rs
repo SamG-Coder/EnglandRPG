@@ -2,9 +2,9 @@
 //! Whoever sees it says so. A blade or a wound makes people cry out, and those
 //! who hear it come. Whoever was robbed asks for his own, and after a no the
 //! constable does. At night the watch asks who goes there, and the lord's men
-//! let nobody into the barn. The player answers with X, or says no with N. No
-//! sign on the screen tells him what others know. He sees and hears it from
-//! them.
+//! let nobody into the barn. The player answers with X, or says no with N.
+//! Whoever has killed somebody is asked nothing any more (`hunt`). No sign on
+//! the screen tells him what others know. He sees and hears it from them.
 use super::*;
 use crate::{
     footing::EYE,
@@ -17,6 +17,7 @@ use glam::Vec2;
 use legend::kept;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+mod hunt;
 mod minds;
 mod watch;
 pub(super) mod words;
@@ -98,6 +99,7 @@ pub(super) struct Law {
     /// Seconds until the last line is over.
     speaks: f32,
     led: Option<Kept>,
+    hunt: hunt::Hunt,
     watch: watch::Watch,
     book: Words,
 }
@@ -137,7 +139,9 @@ impl System for Law {
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let asked = now.parish.asked.as_ref();
-        let ready = self.since > READS && self.led.is_none() && !now.fights();
+        // They call on him to give up while he fights with them.
+        let peace = asked.is_some_and(|it| it.wants == Wants::Yield) || !now.fights();
+        let ready = self.since > READS && self.led.is_none() && peace;
         let offer = asked.filter(|_| ready).map(|it| Offer {
             // He answers wherever he looks.
             at: now.view.eye + 0.02 * now.view.forward,
@@ -164,8 +168,9 @@ impl System for Law {
     }
 
     fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
-        let asked = now.parish.asked.is_some() && self.since > READS && self.led.is_none();
-        if key != K::KeyN || !asked {
+        let says_no = |it: &Asked| it.wants != Wants::Yield;
+        let asked = now.parish.asked.as_ref().is_some_and(says_no);
+        if key != K::KeyN || !asked || self.since <= READS || self.led.is_some() {
             return Ok(false);
         }
         self.answer(false, now);
@@ -189,6 +194,7 @@ impl System for Law {
         self.blade(now);
         Self::blows(now);
         self.stays(now);
+        self.closes_in(now);
         let deeds = now.parish.deeds.len();
         let free = self.led.is_none() && !now.parish.is_held();
         if free && (self.rest <= 0. || deeds != self.deeds) {
@@ -243,8 +249,14 @@ impl Law {
             let lasts = LINE + LETTER * it.line.chars().count() as f32;
             let seconds = f64::from(lasts) * hours::PACE;
             let to = it.to.as_ref().and_then(at).unwrap_or(him);
-            now.parish.call(&it.who, to, seconds);
-            if let Some(other) = &it.to {
+            // Whoever runs at him does not stop for it.
+            let foes = &now.parish.fight.foes;
+            let stops = |who: &String| !foes.contains(who);
+            let (stops, other) = (stops(&it.who), it.to.as_ref().filter(|who| stops(who)));
+            if stops {
+                now.parish.call(&it.who, to, seconds);
+            }
+            if let Some(other) = other {
                 now.parish.call(other, from, seconds);
             }
             *now.cue = Some((kept(it.line), lasts));
@@ -288,7 +300,10 @@ impl Law {
             let at = now.parish.folk.get(*who).map(|it| Vec2::from(it.at));
             at.map_or(f32::MAX, |at| at.distance(him))
         };
-        let knows = |who: &&String| now.parish.deeds[d].knows(who).is_some() && !close(who, HIM);
+        let knows = |who: &&String| {
+            let minds = now.parish.deeds[d].knows(who).is_some() && !close(who, HIM);
+            minds && minds::up(now, who) && !hunt::is_after(who, now)
+        };
         let near = (now.cast.iter().skip(1))
             .filter(knows)
             .min_by(|a, b| far(a).total_cmp(&far(b)));
@@ -324,8 +339,11 @@ impl Law {
                 let him = it.what == what && it.to.as_ref() == Some(&to);
                 him && it.is_open() && time.since(it.when) < SAME
             };
-            if !now.parish.deeds.iter().any(same) {
-                let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
+            // Nothing worse can be done to him who is dead.
+            if !now.parish.is_dead(&to) && !now.parish.deeds.iter().any(same) {
+                // At his side it has done nothing.
+                let man = &now.parish.man;
+                let kind = (man.sword.as_ref().filter(|_| man.drawn)).map(|it| it.kind.clone());
                 let at = now.view.eye - EYE * Vec3::Z;
                 (now.parish).did(what, Some(&to), kind.as_deref(), at);
             }
@@ -351,7 +369,7 @@ impl Law {
                 Wants::Back => now.parish.give_back(d),
                 Wants::Pay(sum) => now.parish.pay_back(d, sum),
                 Wants::Sword => now.parish.hand_over(),
-                Wants::Word | Wants::Come => true,
+                Wants::Word | Wants::Come | Wants::Yield => true,
             };
         self.lines.clear();
         (self.speaks, self.again, self.rest) = (0., BREATH, 0.);
@@ -362,6 +380,7 @@ impl Law {
         match asked.wants {
             Wants::Word => self.sends(d, &asked.who, done, now),
             Wants::Come => self.arrest(&asked, done, now),
+            Wants::Yield => self.yields(now),
             _ if !done => {
                 deed.refused.insert(asked.who);
             }
@@ -407,15 +426,22 @@ impl Law {
     }
 
     /// What he pays for when this man takes him along because of a deed: that
-    /// one, and all others of which the man knows where he keeps watch. With
-    /// it what the worst of them costs him.
+    /// one, and all others of which the man knows where he keeps watch. When it
+    /// is about a killing everybody says what he knows. With it what the worst
+    /// of them costs him.
     fn bill(who: &str, d: usize, now: &Now) -> (Vec<usize>, (Sentence, What)) {
         let deeds = &now.parish.deeds;
         let post = watch::post(&deeds[d]);
+        let killed = deeds[d].what == What::Killed;
         let counts = |i: &usize| {
             let it = &deeds[*i];
             let his = post.is_none() || watch::post(it) == post;
-            *i == d || it.is_open() && his && it.knows(who).is_some()
+            let known = if killed {
+                it.known.values().any(|it| it.who)
+            } else {
+                his && it.knows(who).is_some()
+            };
+            *i == d || it.is_open() && known
         };
         let all: Vec<usize> = (0..deeds.len()).filter(counts).collect();
         let cost = |i: &usize| (now.parish.sentence(deeds[*i].what), deeds[*i].what);

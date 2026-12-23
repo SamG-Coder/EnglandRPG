@@ -324,7 +324,7 @@ impl Bout {
 
     fn aims(&self, on: bool, act: &Act) -> bool {
         match act {
-            Act::Strike(down) => *down && (on || self.duel.armed()),
+            Act::Strike(down) => *down && (on || self.duel.armed() || self.duel.boxes()),
             Act::Lower => false,
             _ => on,
         }
@@ -454,6 +454,7 @@ impl Bout {
             landed = support;
             if self.duel.on_guard() {
                 player.lunge(self.duel.lunges());
+                player.lead(self.duel.bare());
                 player.face(self.duel.front(control.eye, control.forward));
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));

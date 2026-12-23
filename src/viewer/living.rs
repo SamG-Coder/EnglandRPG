@@ -574,7 +574,8 @@ impl Living {
 
     pub fn dark(&self) -> f32 {
         let wakes = (self.wakes / LIGHT).min(1.);
-        self.quiet().max(wakes).max(self.systems.doom.dark())
+        let ends = self.systems.doom.dark().max(self.systems.law.dark());
+        self.quiet().max(wakes).max(ends)
     }
 
     /// What the card saw in the last picture, and the seconds since then, for
@@ -650,6 +651,7 @@ impl Living {
             now.lens = self.stood.unwrap_or(now.lens);
         }
         self.systems.watching.sits = self.systems.rest.keeps_him();
+        self.systems.fight.kept = self.systems.all().iter().any(|s| s.keeps_him());
         for system in self.systems.all_mut() {
             system.advance(&mut now, frames)?;
         }
@@ -736,7 +738,8 @@ impl Living {
             work.0
         };
         let watch = self.systems.watching.heard(ears);
-        (swish, doom.1.or(work.1).or(watch))
+        let fist = self.systems.fight.heard(ears);
+        (swish, doom.1.or(work.1).or(watch).or(fist))
     }
 
     /// The flames that he hears from here.
@@ -790,6 +793,22 @@ impl Living {
         torch::burn_down(&mut self.parish, seconds, &self.kinds);
     }
 
+    /// They have him, or they find him where he lies because he has killed
+    /// somebody. Nobody carries him home then.
+    pub fn is_taken(&mut self) -> bool {
+        let hunted = self.parish.is_hunted();
+        if hunted {
+            self.systems.law.finds_him();
+        }
+        hunted || self.parish.led.is_some()
+    }
+
+    /// They call on him to give up, whether he fights or not.
+    pub fn is_called(&self) -> bool {
+        let called = |it: &parish::Asked| it.wants == parish::Wants::Yield;
+        self.parish.asked.as_ref().is_some_and(called)
+    }
+
     /// He was struck down. Somebody has carried him home, and he wakes in the
     /// morning.
     pub fn carried_home(&mut self) {
@@ -800,15 +819,23 @@ impl Living {
         self.wakes = FIRST;
     }
 
-    /// He has lost his head, and there is no way on from here.
+    /// He has lost his head, or those who were after him have killed him, and
+    /// there is no way on from here.
     pub fn is_dead(&self) -> bool {
-        self.systems.doom.is_dead()
+        self.systems.doom.is_dead() || self.systems.law.is_slain()
     }
 
     /// What is left to him who lies on the ground.
     pub fn fallen(&self) -> &'static str {
+        if self.parish.led.is_some() {
+            return "";
+        }
         if !self.is_dead() {
-            return legend::kept("You fell     /     R   Wake up at home".into());
+            return if self.parish.is_hunted() {
+                "You fell     /     R   Let them find you"
+            } else {
+                "You fell     /     R   Wake up at home"
+            };
         }
         if self.dark() < 1. {
             return "";

@@ -14,6 +14,7 @@ mod captive;
 pub(crate) use captive::{Posed, Trunk, Wood};
 mod clash;
 mod cut;
+mod fists;
 mod flesh;
 mod gird;
 mod hang;
@@ -153,6 +154,7 @@ struct Fighter {
     /// He goes without a sword, and may have something else in his hands.
     bare: bool,
     hold: Option<Hold>,
+    fists: fists::Fists,
     /// The sword that he wears, where he can put one away. What carries it
     /// there, where each of his belts would have it, and where the one has it
     /// that he wears.
@@ -235,6 +237,7 @@ impl Fighter {
             swings: 0,
             bare: false,
             hold: None,
+            fists: Default::default(),
             gird: None,
             plea: None,
             struck_by: None,
@@ -268,6 +271,7 @@ impl Fighter {
         self.swings = 0;
         self.bare = false;
         self.hold = None;
+        self.fists = Default::default();
         self.gird = None;
         self.hang = None;
         self.plea = None;
@@ -292,7 +296,7 @@ impl Fighter {
             return wish;
         };
         let ahead = (facing * Vec3::NEG_Y).truncate().normalize_or(Vec2::NEG_Y);
-        let strikes = self.stroke.aiming() || self.stroke.attacking();
+        let strikes = self.stroke.aiming() || self.stroke.attacking() || self.fists.busy();
         let run = ((ahead.dot(wish) - 2.) / 1.4).clamp(0., 1.);
         let wish = wish
             * if strikes {
@@ -434,6 +438,7 @@ impl Fighter {
             if let Some(hold) = self.hold {
                 self.walk.carry(frame, hold);
             }
+            self.spar(frame, dt);
             self.show(frame, 0..2);
             None
         } else {
@@ -710,7 +715,7 @@ impl Duel {
 
     /// The button is down and the mouse moves the sword, not the view.
     pub(crate) fn aiming(&self) -> bool {
-        self.fighters[0].stroke.pressed()
+        self.fighters[0].stroke.pressed() || self.fighters[0].fists.pressed()
     }
 
     /// He is on his feet with a sword in his hand, and may use it.
@@ -792,8 +797,12 @@ impl Duel {
 
     pub(crate) fn press(&mut self, down: bool) {
         let armed = self.armed();
-        if armed && down {
+        let boxes = self.boxes();
+        if (armed || boxes) && down {
             self.alert.rise();
+        }
+        if boxes || !down {
+            self.fighters[0].fists.press(down);
         }
         if armed || !down {
             self.fighters[0].stroke.press(down);
@@ -802,11 +811,12 @@ impl Duel {
 
     /// Whether the sword took this movement of the mouse.
     pub(crate) fn drag(&mut self, motion: Vec2) -> bool {
-        self.fighters[0].stroke.drag(motion)
+        let man = &mut self.fighters[0];
+        man.stroke.drag(motion) || man.fists.drag(motion)
     }
 
     pub(crate) fn cover(&mut self, active: bool) {
-        if active && self.armed() {
+        if active && (self.armed() || self.boxes()) {
             self.alert.rise();
         }
         self.fighters[0].stroke.cover(active);
@@ -814,6 +824,7 @@ impl Duel {
 
     pub(crate) fn cancel(&mut self) {
         self.fighters[0].stroke.cancel_input();
+        self.fighters[0].fists.cancel();
     }
 
     pub(crate) fn framing(&self, eye: Vec3, forward: Vec3) -> f32 {
@@ -852,6 +863,7 @@ impl Duel {
         if self.alert.on {
             step = self.fighters[0].pace(step / dt) * dt;
             step = self.follow_up(from, step, dt);
+            step += self.steps_in(from, dt) * dt;
         }
         if !self.fighters[1].response.down() {
             let apart = (from - self.rival.eye).truncate();
@@ -986,7 +998,7 @@ impl Duel {
             let walk = &self.fighters[1].walk;
             self.rival.stands_up(walk, feet, yaw, floor);
         }
-        let menace = self.alert.on;
+        let menace = self.alert.on && self.threatens();
         let enemy = (self.rival).advance(&mut self.fighters, menace, eye, floor, dt);
         let gap = if self.fighters.iter().any(|f| f.response.down()) {
             f32::INFINITY
@@ -999,6 +1011,7 @@ impl Duel {
             f.stroke.watch(line.filter(|_| gap < 2.2), dt);
         }
         self.take_aim(&player, eye, dt);
+        self.squares_up(eye);
         let mut frames = [player, enemy];
         for (f, frame) in self.fighters.iter_mut().zip(&frames) {
             f.stroke.climb(f.rise(frame, floor), dt);
@@ -1014,6 +1027,7 @@ impl Duel {
         let rises = self.may_rise();
         let intents: [Intent; 2] =
             std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, &place, rises));
+        self.meet(&mut frames, dt);
         self.contend(&frames, &intents, floor, dt);
         for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {
             if let Some(command) = &intent.command {

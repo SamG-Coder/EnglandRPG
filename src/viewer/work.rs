@@ -174,6 +174,9 @@ impl Live {
                     self.go_back()
                 };
             }
+            if living.is_taken() {
+                return Ok(());
+            }
             living.carried_home();
         }
         self.restart_duel(self.home)

@@ -163,6 +163,10 @@ impl Gird {
         }
     }
 
+    pub fn wanted(&self) -> bool {
+        self.drawn
+    }
+
     /// The sword is his to use.
     pub fn free(&self) -> bool {
         self.at >= FREE
@@ -430,7 +434,7 @@ impl Fighter {
             0.
         };
         let under = (1. - gird.since([TAKEN, CLEAR])).max(empty);
-        let raised = self.plea.map_or(0., |plea| plea.hands()[1]);
+        let raised = self.plea.map_or(self.fists.up(), |plea| plea.hands()[1]);
         let aside = ASIDE * under * free * (1. - share) * (1. - raised);
         if aside > 0. {
             self.walk.part_left(frame, aside);
@@ -491,7 +495,7 @@ impl Duel {
         if done {
             man.stroke.leaves_off();
         }
-        if done && !man.stroke.in_use() {
+        if done && !man.bare && !man.stroke.in_use() {
             self.alert.sink();
         }
     }

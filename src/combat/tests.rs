@@ -3,6 +3,7 @@ mod blows;
 mod burden;
 mod calibration;
 mod easy;
+mod fists;
 mod footwork;
 mod gird;
 mod limbs;

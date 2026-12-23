@@ -394,7 +394,8 @@ impl Foot {
             + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
         let farther = pace.ahead(self.i);
         let bias = if pace.guard {
-            GUARD * (s * (1. - pace.amount * 0.81)) - Vec2::Y * (farther * (1. - pace.amount))
+            pace.on_guard(self.i).0 * (1. - pace.amount * 0.81)
+                - Vec2::Y * (farther * (1. - pace.amount))
         } else {
             Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
@@ -413,7 +414,7 @@ impl Foot {
         let bearing = swing.bearing * (1. - ramp(0., 0.56, t))
             + ahead * transfer
             + if pace.guard {
-                GUARD_YAW[self.i] * (1. - pace.amount) * transfer
+                pace.on_guard(self.i).1 * (1. - pace.amount) * transfer
             } else {
                 s * pace.splay[self.i] * transfer
             };
@@ -519,6 +520,8 @@ impl Travel {
 #[derive(Clone, Default)]
 pub(super) struct Pace {
     pub guard: bool,
+    /// His left foot goes first then, and not the one below his sword.
+    pub left: bool,
     /// His boots have to carry him, on guard or not. Then one of them stays
     /// on the ground at anything below a run.
     pub laden: bool,
@@ -589,6 +592,17 @@ impl Pace {
         self.either(0.075 - 0.019 * self.amount, 0.075)
     }
 
+    /// Where a foot is on guard beside its place in a walk, and how far it is
+    /// turned.
+    fn on_guard(&self, i: usize) -> (Vec2, f32) {
+        let s = side(i);
+        if self.left {
+            (GUARD * Vec2::new(s, -s), -GUARD_YAW[1 - i])
+        } else {
+            (GUARD * s, GUARD_YAW[i])
+        }
+    }
+
     /// How much farther ahead than usual he sets this foot on guard.
     fn ahead(&self, i: usize) -> f32 {
         if i == 0 { self.lunge } else { 0. }
@@ -599,8 +613,9 @@ impl Pace {
         let s = side(i);
         let mut at = Vec2::X * (s * 0.087);
         if self.guard {
+            let (beside, bearing) = self.on_guard(i);
             at.y -= self.ahead(i);
-            return (at + GUARD * s, GUARD_YAW[i]);
+            return (at + beside, bearing);
         }
         at.y += s * self.stagger;
         // Turn the foot under the ankle, which lies behind the middle.
@@ -771,7 +786,8 @@ impl Pace {
             let way = velocity.normalize_or_zero();
             let left = feet.each_ref().map(|f| {
                 let s = side(f.i);
-                let beside = Vec2::X * (s * 0.087) + GUARD * (s * (1. - self.amount * 0.81));
+                let guard = self.on_guard(f.i).0 * (1. - self.amount * 0.81);
+                let beside = Vec2::X * (s * 0.087) + guard;
                 let beside = if self.guard { beside } else { Vec2::ZERO };
                 let home = centre + Vec2::from_angle(yaw).rotate(beside);
                 way.dot(home - f.pad.centre.truncate())

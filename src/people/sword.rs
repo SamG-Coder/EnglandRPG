@@ -625,7 +625,7 @@ impl Walk {
     /// Drive the hips over planted boots. The knees and the ankles give, and
     /// the hips sink where a leg would not reach. The walk has seen to that
     /// already where he only walks.
-    fn drive(&self, j: &mut [Rigid; JOINTS], shift: Vec3, turn: f32, share: f32) {
+    pub(super) fn drive(&self, j: &mut [Rigid; JOINTS], shift: Vec3, turn: f32, share: f32) {
         let h = self.stature;
         let middle = j[PELVIS].point(Vec3::Z * (0.876 + 0.696 * h));
         let mut hips = Rigid::about(middle, Quat::from_rotation_z(turn));
@@ -643,6 +643,24 @@ impl Walk {
         for (i, leg) in legs.iter().enumerate() {
             leg.solve(pelvis, &mut j[limb(i)..]);
         }
+    }
+
+    /// Waist and chest turn, lean and bank above the hips.
+    pub(super) fn bend_spine(&self, j: &mut [Rigid; JOINTS], by: [f32; 3]) {
+        let h = self.stature;
+        let spine = |z: f32, influence: f32| {
+            let [turn, lean, bank] = by.map(|angle| angle * influence);
+            Rigid::about(
+                j[PELVIS].point(Vec3::Z * z),
+                Quat::from_rotation_z(turn)
+                    * Quat::from_rotation_y(bank)
+                    * Quat::from_rotation_x(lean),
+            )
+        };
+        let low = spine(0.96 + 0.69 * h, 0.49);
+        let high = low.then(spine(1.17 + 0.79 * h, 0.51));
+        j[WAIST] = low.then(j[WAIST]);
+        j[CHEST] = high.then(j[CHEST]);
     }
 
     /// His legs, trunk, head and free arm as rounded rods, with room for
@@ -705,7 +723,6 @@ impl Walk {
         }
         let j = &mut frame.joints;
         let h = self.stature;
-        let pitch = Quat::from_rotation_x;
         let roll = Quat::from_rotation_y;
         let yaw = Quat::from_rotation_z;
         let trunk = state.sway(target, dt);
@@ -717,16 +734,7 @@ impl Walk {
         let turn = whole - hip;
         let lean = trunk.lean.clamp(-0.26, 0.39);
         let bank = trunk.bank.clamp(-0.27, 0.27);
-        let spine = |z: f32, influence: f32| {
-            Rigid::about(
-                j[PELVIS].point(Vec3::Z * z),
-                yaw(turn * influence) * roll(bank * influence) * pitch(lean * influence),
-            )
-        };
-        let low = spine(0.96 + 0.69 * h, 0.49);
-        let high = low.then(spine(1.17 + 0.79 * h, 0.51));
-        j[WAIST] = low.then(j[WAIST]);
-        j[CHEST] = high.then(j[CHEST]);
+        self.bend_spine(j, [turn, lean, bank]);
         // The head stays on the other man, and the empty hand clear of the
         // path of the weapon.
         self.inhale(j, (1. - ease) * mood.air);

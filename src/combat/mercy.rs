@@ -164,10 +164,20 @@ impl Duel {
         let before = self.held;
         self.held = if down { before + dt } else { 0. };
         let now = before < HOLDS && self.held >= HOLDS;
-        let drawn = self.fighters[0].sword.held() || self.rival.ready;
+        let drawn = self.fighters[0].sword.held() || self.rival.ready || self.rival.hunts;
         if now && drawn && self.laid_aside().is_none() {
             self.submit(0);
         }
+    }
+
+    /// He gives up to those who call on him to.
+    pub(crate) fn give_up(&mut self) {
+        self.submit(0);
+    }
+
+    /// Others are after him because he has killed somebody, or no longer.
+    pub(crate) fn hunt(&mut self, on: bool) {
+        self.rival.hunts = on;
     }
 
     /// He has thought better of it and wants his sword.
@@ -193,7 +203,9 @@ impl Duel {
         let ends = man.last.as_ref().zip(other.last.as_ref());
         let near = ends.is_some_and(|(a, b)| a.root.distance(b.root) < LOSE);
         let able = man.plea.is_none() && man.hold.is_none() && !man.response.down();
-        if !self.merciful() || !able || !near || other.response.down() {
+        // Whoever is hunted has others round him than the one in the place.
+        let seen = near && !other.response.down() || place == 0 && self.rival.hunts;
+        if !self.merciful() || !able || !seen {
             return;
         }
         let man = &mut self.fighters[place];
@@ -213,7 +225,9 @@ impl Duel {
     /// Whoever has had enough gives up, and whoever has done so goes on with
     /// it.
     pub(super) fn mercy(&mut self, eye: Vec3, dt: f32) {
-        self.rival.spares = self.merciful();
+        // Whoever has had a fist in his face spares nobody.
+        let struck = self.fighters[1].fists.taken > 0;
+        self.rival.spares = self.merciful() && !self.rival.hunts && !struck;
         self.rival.waits = self.merciful() && self.held > 0.;
         if !self.merciful() || dt <= 0. {
             return;
@@ -225,8 +239,10 @@ impl Duel {
         let far = eye.distance(self.rival.eye) > LOSE;
         let [player, rival] = &mut self.fighters;
         // Nobody reaches for his sword who may mean the other thing.
-        player.dally(ready && self.held > 0. && self.held < HOLDS);
-        rival.reach(ready);
+        let thinks = ready && self.held > 0. && self.held < HOLDS;
+        player.dally(thinks || player.fists.up() > 0.);
+        rival.dally(rival.fists.up() > 0.);
+        rival.reach(ready && (self.rival.draws || !player.bare || !rival.sheathed()));
         player.plead(rival.sheathed() || far, dt);
         rival.plead(!ready, dt);
     }

@@ -4,6 +4,7 @@ use super::*;
 use crate::parish::{Act, Lying, Thing};
 use folk::tests::Stage;
 
+mod hunt;
 mod night;
 
 /// Out of everybody's sight.
@@ -692,6 +693,7 @@ fn all_lines_are_short_and_plain() {
                     Wants::Pay(7),
                     Wants::Sword,
                     Wants::Come,
+                    Wants::Yield,
                 ] {
                     let asked = Asked {
                         who: asks.into(),

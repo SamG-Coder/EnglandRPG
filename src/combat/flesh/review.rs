@@ -1,6 +1,6 @@
 //! Repeatable wounds and close cameras for reviews. Never used in play.
 use super::{
-    super::{Duel, wound::Wound},
+    super::{Did, Duel, response::State, wound::Wound},
     shell::carrier,
 };
 use crate::{motion::Pose, people::Walk, scene::Camera};
@@ -117,6 +117,18 @@ impl Duel {
                 self.flesh.fracture(man, joint, point.into(), turn, through);
             }
         }
+    }
+
+    /// One man has struck another one down, or dead.
+    pub(crate) fn fells(&mut self, man: usize, by: usize, did: Did) {
+        let Some(it) = self.man_mut(man) else {
+            return;
+        };
+        it.response.state = match did {
+            Did::Killed => State::Catastrophic,
+            _ => State::Fallen,
+        };
+        self.tell(by, man, did);
     }
 
     pub(crate) fn watch(&mut self, view: &View) {

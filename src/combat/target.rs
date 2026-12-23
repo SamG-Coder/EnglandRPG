@@ -159,7 +159,7 @@ impl Duel {
     /// before him.
     pub(crate) fn switch(&mut self) {
         // In the village his sword may be at his side.
-        if self.truce.is_some() && !self.armed() {
+        if self.truce.is_some() && !self.armed() && !self.boxes() {
             return;
         }
         if self.alert.on {
@@ -194,7 +194,8 @@ impl Duel {
 
     /// Where he turns his front while the player looks `forward`.
     pub(crate) fn front(&self, eye: Vec3, forward: Vec3) -> Vec3 {
-        self.means(eye).map_or(forward, |(way, _)| way.extend(0.))
+        let way = self.means(eye).map(|(way, _)| way.extend(0.));
+        way.or_else(|| self.goes_at()).unwrap_or(forward)
     }
 
     /// How much farther ahead than on guard he sets his right foot now.
