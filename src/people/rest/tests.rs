@@ -5,15 +5,25 @@ use std::{
     path::PathBuf,
 };
 
+/// The floors of the houses are level, each at a height of its own.
+fn floor(seat: &Seat) -> f32 {
+    match seat.house.as_str() {
+        "west-4" => -0.5,
+        "west-5" => 0.,
+        "west-6" => 0.65,
+        house => panic!("nobody knows the floor of {house}"),
+    }
+}
+
 /// He stands before the seat with his back to it.
 fn before(walk: &Walk, seat: &Seat) -> Frame {
     let front = Vec2::from(seat.front);
-    let feet = Vec2::from(seat.feet).extend(0.);
+    let feet = Vec2::from(seat.feet).extend(floor(seat));
     let mut gait = Locomotion::new(feet, front.x.atan2(-front.y));
     for _ in 0..30 {
-        gait.step(walk, feet, 1. / 60., |_| 0.);
+        gait.step(walk, feet, 1. / 60., |_| feet.z);
     }
-    gait.step(walk, feet, 1. / 60., |_| 0.).frame
+    gait.step(walk, feet, 1. / 60., |_| feet.z).frame
 }
 
 fn at(walk: &Walk, seat: &Seat, stood: &Frame, [down, laid, asleep]: [f32; 3]) -> Frame {
@@ -134,12 +144,13 @@ fn his_weight_stays_over_his_feet_until_the_seat_is_near() {
         let front = Vec2::from(seat.front);
         for k in 0..=100 {
             let frame = at(&walk, seat, &stood, [k as f32 / 100., 0., 0.]);
-            let hips = frame.joint(PELVIS).point(Vec3::Z * 0.876).z;
+            let joints = Vec3::Z * (0.876 + 0.696 * walk.stature);
+            let hips = frame.joint(PELVIS).point(joints).z;
             let over = weight(&walk, &frame).truncate() - Vec2::from(seat.feet);
             // From the edge of the heel to the ball of the foot.
             let over = over.dot(front);
             if hips - seat.at[2] > 0.20 {
-                assert!((-0.07..0.12).contains(&over), "{k} {over} {hips}");
+                assert!((-0.07..0.12).contains(&over), "{} {k} {over}", seat.id);
             }
         }
     }
@@ -272,7 +283,7 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
     let name = std::env::var_os("ENGLANDRPG_SITE")
         .map_or_else(|| PathBuf::from("out/holding/village.json"), PathBuf::from);
     let scene = crate::scene::Scene::load(&name).unwrap();
-    let floor = crate::footing::Footing::new(&scene).unwrap();
+    let ground = crate::footing::Footing::new(&scene).unwrap();
     for seat in seats() {
         let mut places = vec![Vec3::from(seat.at)];
         places.extend(seat.bed.map(|bed| Vec3::from(bed.hips)));
@@ -293,7 +304,34 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
                 seat.id
             );
         }
-        assert!(floor.clear(seat.feet.into()), "{} has no room", seat.id);
+        // Head and heels lie on the bed as well.
+        if let Some(bed) = seat.bed {
+            let (hips, head) = (Vec3::from(bed.hips).truncate(), Vec2::from(bed.head));
+            let leg = Leg::new(1., 0.);
+            let ankles = hips - LONG * (leg.a + leg.b) * head;
+            let right = APART * head.perp();
+            let [a, b] = bed.heels;
+            for (at, z) in [
+                (hips + 0.75 * head, bed.pillow),
+                (ankles + right, a),
+                (ankles - right, b),
+            ] {
+                let top = surface(&scene, &seat.part, at).unwrap();
+                assert!((top - z).abs() < 0.02, "{} {at} {top} {z}", seat.id);
+            }
+        }
+        let feet = Vec2::from(seat.feet);
+        assert!(ground.clear(feet), "{} has no room", seat.id);
+        assert!((ground.ground_height(feet) - floor(seat)).abs() < 0.01);
+        // He can come from the front or from one side.
+        let front = Vec2::from(seat.front);
+        let comes = |way: Vec2| {
+            let from = feet + 0.56 * way;
+            let end = ground.step(from.extend(0.), (feet - from).extend(0.));
+            ground.clear(from) && end.truncate().distance(feet) < 0.01
+        };
+        let ways = [front, front.perp(), -front.perp()];
+        assert!(ways.into_iter().any(comes), "nobody gets to {}", seat.id);
         // His sword lies on the floor and not in a leg or a board: pommel,
         // both ends of the cross and the scabbard down to its end.
         let [hilt, point] = seat.sword.map(Vec2::from);
@@ -301,14 +339,14 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         let lies = (-2..18).map(|n| 0.05 * n as f32 * along);
         let cross = [-0.1, 0.1].map(|across| 0.06 * along + across * along.perp());
         for at in lies.chain(cross).map(|d| hilt + d) {
-            let ground = floor.ground_height(at);
+            let low = ground.ground_height(at);
             let tops = scene
                 .parts
                 .iter()
                 .map(|part| surface(&scene, &part.name, at));
-            let low = tops.flatten().filter(|z| *z < ground + 0.5);
-            let top = low.fold(ground, f32::max);
-            assert!(top < ground + 0.03, "{} {at}: {:.3}", seat.id, top - ground);
+            let tops = tops.flatten().filter(|z| *z < low + 0.5);
+            let high = tops.fold(low, f32::max) - low;
+            assert!(high < 0.03, "{} {at}: {high:.3}", seat.id);
         }
     }
 }

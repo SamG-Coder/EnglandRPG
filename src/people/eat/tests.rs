@@ -1,5 +1,5 @@
 use super::*;
-use crate::people::tests::level;
+use crate::people::{Recorded, tests::level};
 use glam::Vec2;
 
 const ALL: [Food; 3] = [Food::Loaf, Food::Cheese, Food::Cup];
@@ -219,4 +219,47 @@ fn his_head_goes_back_further_with_every_draught() {
         }
     }
     assert!(last > 1.2, "he never empties it: {last}");
+}
+
+/// Writes a bite of bread and of cheese and the first and the last draught,
+/// from his side and back again. audit_layers in people/cloth/audit.rs plays
+/// them as CLOTH_POSES and tells how much skin comes through his shirt.
+#[test]
+#[ignore = "uses a complete local fitting. Writes to the folder EAT_POSES"]
+fn record_meals() {
+    let [fit, out] = ["CLOTH_FIT", "EAT_POSES"].map(|k| std::env::var(k).unwrap());
+    let text = std::fs::read_to_string(fit).unwrap();
+    let mut fit: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let facing = Quat::from_rotation_z(fit["yaw"].as_f64().unwrap() as f32);
+    let walk: Walk = serde_json::from_value(fit["motion"].take()).unwrap();
+    for (food, bite) in [
+        (Food::Loaf, 3),
+        (Food::Cheese, 1),
+        (Food::Cup, 0),
+        (Food::Cup, DRAUGHTS - 1),
+    ] {
+        let time = if food == Food::Cup { DRINKING } else { BITING };
+        let there = 2.7;
+        let back = there + time;
+        let mut lines = String::new();
+        for k in 0..(60. * (back + 1.2)) as usize {
+            let t = k as f32 / 60.;
+            let goes = |a: f32, b: f32| ((t - a) / (b - a)).clamp(0., 1.);
+            let mut frame = walk.sample(0.);
+            let how = Eating {
+                reach: goes(1., 1.45),
+                lift: goes(1.45, 2.05),
+                near: goes(2.05, there) - goes(back, back + 0.65),
+                ..at_mouth(food, bite, (t - there).clamp(0., time))
+            };
+            walk.eat(&mut frame, food, &how);
+            frame.time = t;
+            frame.root = facing * frame.root;
+            frame.facing = Some(facing);
+            lines += &serde_json::to_string(&[Recorded::from(&frame)]).unwrap();
+            lines.push('\n');
+        }
+        let file = format!("{}-{bite}.ndjson", food.model());
+        std::fs::write(std::path::Path::new(&out).join(file), lines).unwrap();
+    }
 }

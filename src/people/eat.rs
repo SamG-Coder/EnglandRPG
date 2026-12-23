@@ -210,6 +210,10 @@ const ELBOW: [Vec3; 4] = [
     Vec3::new(-0.23, -0.63, -0.74),
     Vec3::new(-0.50, -0.75, -0.40),
 ];
+/// It sinks to here while the cup begins to lean, by so many radians. Held
+/// higher it draws his shirt away from the skin behind the armpit.
+const SINKS: Vec3 = Vec3::new(-0.40, -0.65, -0.65);
+const LEANING: [f32; 2] = [0.28, 0.80];
 
 /// How neck and head bend forward and to his left to meet a bite, in radians.
 const NOD: [[f32; 2]; 2] = [[0.05, 0.06], [0.07, 0.09]];
@@ -423,7 +427,9 @@ impl Walk {
         let (places, at_mouth, level) = match food {
             Food::Cup => {
                 let up = chest.rotation * Vec3::Z;
-                (CUP_AT, ELBOW[3], Quat::from_rotation_arc(up, Vec3::Z))
+                let sinks = part(LEANING[0], LEANING[1], how.lean());
+                let elbow = ELBOW[3].lerp(SINKS, sinks);
+                (CUP_AT, elbow, Quat::from_rotation_arc(up, Vec3::Z))
             }
             _ => (BREAD_AT, ELBOW[2], Quat::IDENTITY),
         };

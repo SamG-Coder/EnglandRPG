@@ -159,6 +159,40 @@ fn he_may_sit_with_a_torch_but_takes_no_fire_to_bed() {
 }
 
 #[test]
+fn he_sits_down_before_a_bite_if_he_looks_at_a_seat() {
+    let loaf = Thing::new("loaf");
+    let bite = "X   Take a bite of the loaf of whole wheat";
+    // Behind him at the bed is the stool by the table.
+    for (sort, line, back) in [
+        (stool as fn(&Seat) -> bool, "X   Sit down", bite),
+        (bed, "X   Lie down", "X   Sit down"),
+    ] {
+        let (mut stage, seat) = Stage::new(sort);
+        let man = &mut stage.living.parish.man;
+        man.pack.clear();
+        man.hold(loaf.clone());
+        let eye = stage.control.eye;
+        let to = Vec3::from(seat.at) - eye;
+        // Straight at it, level, and with his back to it.
+        for (look, hint) in [(to, line), (to.with_z(0.), line), (-to.with_z(0.), back)] {
+            stage.control = chase::control(eye, look);
+            stage.draw(1. / 60.);
+            assert_eq!(stage.living.hint(), hint);
+        }
+    }
+    let (mut stage, _) = Stage::new(stool);
+    let man = &mut stage.living.parish.man;
+    man.pack.clear();
+    man.hold(loaf.clone());
+    stage.draw(1. / 60.);
+    stage.press(K::KeyX);
+    stage.until(60., |s| s.rest().body.down.at >= 1.);
+    stage.draw(1. / 60.);
+    assert_eq!(stage.living.parish.man.held, Some(loaf));
+    assert!(stage.living.hint().starts_with(bite));
+}
+
+#[test]
 fn he_eats_on_the_stool_and_takes_no_bread_to_bed() {
     let loaf = Thing::new("loaf");
     let (mut stage, _) = Stage::new(stool);
