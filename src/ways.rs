@@ -499,6 +499,14 @@ impl Way {
         self.far[self.far.len() - 1]
     }
 
+    /// Only the first so many metres of it.
+    pub fn first(&self, metres: f32) -> Self {
+        let on = self.far.partition_point(|far| *far < metres);
+        let mut points = self.points[..on].to_vec();
+        points.push(self.at(metres));
+        Self::through(points)
+    }
+
     /// Where he is after so many metres.
     pub fn at(&self, metres: f32) -> Vec2 {
         let i = self.far.partition_point(|far| *far <= metres);
@@ -528,6 +536,15 @@ impl Course {
             it.velocity = it.place()[1] * pace;
         }
         it
+    }
+
+    /// He goes on in the same stride, on another way.
+    pub fn onto(&self, way: Arc<Way>, pace: f32) -> Self {
+        Self {
+            velocity: self.velocity,
+            stuck: self.stuck,
+            ..Self::new(way, 0., pace)
+        }
     }
 
     /// He has hold of something that he pushes before him, or that he pulls

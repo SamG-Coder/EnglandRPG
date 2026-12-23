@@ -1,20 +1,21 @@
 //! Hands that do something, for any fitted man who stands or walks. Whatever
 //! they hold says where they go. The trunk bends as the work asks for it, and
 //! further where an arm would be too short. Both feet stay.
+pub(crate) use super::eat::part;
 use super::{
     Frame, Rigid, Walk,
     carry::{flipped, mirrored},
     digits::{self, ACROSS, PALM},
+    eat::{facing, middle},
     skeleton::*,
     stride::side,
 };
-use glam::{Mat3, Quat, Vec2, Vec3};
-use std::f32::consts::{PI, TAU};
+use glam::{Quat, Vec2, Vec3};
 
 /// How a hand lies on something. The gate needs only one of them, the others
 /// are for the movements of work.
 #[allow(dead_code)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Grip {
     /// Round a shaft, in a fist.
     Shaft,
@@ -94,28 +95,10 @@ const TURNS: [f32; 3] = [0.2, 0.4, 0.4];
 /// Neck and head rise again by these shares of the bend, up to so much.
 const UPRIGHT: [[f32; 2]; 2] = [[0.5, 0.4], [0.4, 0.3]];
 /// The deepest stoop that he has.
+#[cfg(test)]
 pub(crate) const DEEPEST: f32 = 1.35;
 /// How much of its length an arm is easy with.
 const EASY: f32 = 0.955;
-
-/// From nothing at `a` to all of it at `b`, without a jerk at either end.
-pub(crate) fn part(a: f32, b: f32, t: f32) -> f32 {
-    let t = ((t - a) / (b - a)).clamp(0., 1.);
-    t * t * t * (10. - 15. * t + 6. * t * t)
-}
-
-/// The rotation that turns Z to the first way and Y as near as it can to the
-/// second.
-pub(crate) fn facing(z: Vec3, y: Vec3) -> Quat {
-    let z = z.normalize();
-    let y = y.reject_from_normalized(z).normalize();
-    Quat::from_mat3(&Mat3::from_cols(y.cross(z), y, z))
-}
-
-/// The middle of the right palm as it was fitted.
-fn middle(h: f32) -> Vec3 {
-    Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h)
-}
 
 impl Grip {
     /// Where the thing is in the right hand: Z from the little finger to the
@@ -311,45 +294,6 @@ impl Walk {
     pub(crate) fn wrist(frame: &Frame, i: usize) -> f32 {
         let j = &frame.joints[limb(i)..];
         j[FOREARM].rotation.angle_between(j[HAND].rotation)
-    }
-
-    /// The right arm to a hand in this place, its bones as they were fitted.
-    /// The elbow goes as far towards the pole as it can. A hand that is too
-    /// far away stays on the arm.
-    fn arm_at(&self, collar: Rigid, hand: Rigid, pole: Vec3) -> [Rigid; 3] {
-        let [shoulder, elbow, wrist] = self.right_arm();
-        let from = collar.point(shoulder);
-        let way = hand.point(wrist) - from;
-        let (u, f) = (elbow - shoulder, wrist - elbow);
-        // The elbow bends about X alone: how far, for the wrist to be so far
-        // away from the shoulder.
-        let same = u.length_squared() + f.length_squared() + 2. * u.x * f.x;
-        let (c, s) = (2. * (u.y * f.y + u.z * f.z), 2. * (u.y * f.z - u.z * f.y));
-        let open = (way.length_squared() - same) / c.hypot(s);
-        let bend = s.atan2(c) + open.clamp(-1., 1.).acos();
-        let folded = u + Quat::from_rotation_x(-bend) * f;
-        let ahead = way.normalize();
-        let arc = Quat::from_rotation_arc(folded.normalize(), ahead);
-        let side = (arc * u).reject_from_normalized(ahead);
-        let pole = pole.reject_from_normalized(ahead);
-        let swing = side.cross(pole).dot(ahead).atan2(side.dot(pole));
-        let rotation = Quat::from_axis_angle(ahead, swing) * arc;
-        let upper = Rigid {
-            rotation,
-            offset: from - rotation * shoulder,
-        };
-        let hinge = upper.child(elbow, Quat::from_rotation_x(-bend));
-        // The forearm rolls along with the hand, the wrist bends the rest.
-        let axis = f.normalize();
-        let turn = hinge.rotation.conjugate() * hand.rotation;
-        let roll = 2. * turn.xyz().dot(axis).atan2(turn.w);
-        let roll = (roll + PI).rem_euclid(TAU) - PI;
-        let fore = hinge.child(elbow, Quat::from_axis_angle(axis, 0.72 * roll));
-        let hand = Rigid {
-            offset: fore.point(wrist) - hand.rotation * wrist,
-            ..hand
-        };
-        [upper, fore, hand]
     }
 }
 

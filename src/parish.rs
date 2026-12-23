@@ -6,6 +6,7 @@ mod body;
 mod calendar;
 mod cast;
 mod debt;
+mod deeds;
 mod folk;
 mod lying;
 mod man;
@@ -21,8 +22,9 @@ mod work;
 pub use body::Body;
 pub use cast::Cast;
 pub use debt::Debt;
-pub use folk::{Act, Folk, Person};
-pub use lying::{Lying, Taken};
+pub use deeds::{Asked, Deed, HIM, HURRY, How, Known, Wants, What, close, constable, neighbour};
+pub use folk::{Act, Errand, Folk, Person};
+pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
 pub use rounds::{Days, Due, Rounds};
@@ -76,6 +78,10 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// Where his eyes last were while he was on his feet, and where they
+    /// looked. Without it he begins at home.
+    #[serde(default)]
+    pub stood: Option<[[f32; 3]; 2]>,
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
@@ -101,6 +107,15 @@ pub struct Parish {
     /// What the others see by, in their left hands, by who they are.
     #[serde(default)]
     pub lights: BTreeMap<String, Thing>,
+    /// What he has done to others and who knows of it, the first one first.
+    #[serde(default)]
+    pub deeds: Vec<Deed>,
+    /// Somebody stands before him and waits for an answer.
+    #[serde(default)]
+    pub asked: Option<Asked>,
+    /// Who goes somewhere else than his day would lead him.
+    #[serde(default)]
+    pub errands: BTreeMap<String, Errand>,
 }
 
 impl Parish {
@@ -122,6 +137,7 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            stood: None,
             folk: Folk::new(),
             rain: None,
             chests: BTreeMap::new(),
@@ -131,6 +147,9 @@ impl Parish {
             laid: None,
             taken_off: BTreeMap::new(),
             lights: BTreeMap::new(),
+            deeds: vec![],
+            asked: None,
+            errands: BTreeMap::new(),
         };
         it.furnish();
         it.lay_table();
@@ -138,14 +157,18 @@ impl Parish {
     }
 
     /// So many seconds of the village go by. After more than a few minutes at
-    /// once nobody knows any more where the others are.
+    /// once nobody knows any more where the others are. By then they have
+    /// talked to each other, and whoever stood before him has gone.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         let before = self.now;
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.supply(before);
         if seconds > UNSEEN {
+            self.gossip(before);
             self.folk.clear();
+            self.errands.clear();
+            self.asked = None;
         }
     }
 
@@ -178,9 +201,11 @@ impl Parish {
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
                 && self.debts.iter().all(|it| it.sum > 0 && it.due.is_sound())
+                && (self.stood.iter().flatten().flatten()).all(|x| x.is_finite())
                 && (self.folk.values())
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
-                    .all(f32::is_finite),
+                    .all(f32::is_finite)
+                && self.law_is_sound(kinds),
             "the saved village does not add up"
         );
         Ok(())

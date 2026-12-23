@@ -1,7 +1,9 @@
 //! A torch that has left his hand. It is a stiff stick with a thick end that
 //! falls, knocks on the ground, slides a little and lies still. Its steps are
 //! as short at any frame rate.
+use crate::parish::Lying;
 use glam::{Mat4, Vec2, Vec3};
+use std::f32::consts::FRAC_PI_2;
 
 const RATE: f32 = 240.;
 const PULL: f32 = 9.81;
@@ -45,6 +47,35 @@ impl Rod {
             still: 0.,
             knock: 0.,
         }
+    }
+
+    /// It lies there already, on the ground or on a table. Its head is to
+    /// the left of the way that `turn` looks.
+    pub fn lying(it: &Lying, ground: impl Fn(Vec2) -> f32) -> Self {
+        let at = Vec3::from(it.at);
+        let along = 0.5 * (ENDS[1] - ENDS[0]) * Vec2::from_angle(it.turn + FRAC_PI_2);
+        let below = ground(at.truncate());
+        let end = |i: usize| {
+            let p = at.truncate() + [-1., 1.][i] * along;
+            let on_the_ground = (at.z - below).abs() < 0.05;
+            let floor = if on_the_ground { ground(p) } else { at.z };
+            p.extend(floor + THICK[i])
+        };
+        Self {
+            ends: [end(0), end(1)],
+            speed: [Vec3::ZERO; 2],
+            flat: Vec3::Z,
+            ahead: 0.,
+            still: STILL,
+            knock: 0.,
+        }
+    }
+
+    /// The same place and turn for something that lies about.
+    pub fn spot(&self) -> ([f32; 3], f32) {
+        let [a, b] = self.ends;
+        let at = (a + b) / 2. - Vec3::Z * (THICK[0] + THICK[1]) / 2.;
+        (at.to_array(), (b - a).truncate().to_angle() - FRAC_PI_2)
     }
 
     pub fn lies(&self) -> bool {

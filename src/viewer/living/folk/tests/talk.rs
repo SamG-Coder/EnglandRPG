@@ -17,6 +17,11 @@ const CAST: [&str; 8] = [
     "edmund-tuke",
 ];
 
+/// He has nothing to sell, and works at the stack.
+fn stage(eye: Vec2) -> Stage {
+    Stage::with("thomas-rede", eye)
+}
+
 /// The player stands before him and looks at his face. Where somebody else is
 /// in the way he stands a little to one side.
 fn before(stage: &mut Stage, i: usize) {
@@ -106,7 +111,7 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
 
 #[test]
 fn nobody_talks_to_a_drawn_sword() {
-    let mut stage = Stage::small(FAR_AWAY);
+    let mut stage = stage(FAR_AWAY);
     stage.living.go_on_to(12.);
     stage.put(["stand", "stack"]);
     before(&mut stage, 2);
@@ -124,7 +129,7 @@ fn nobody_talks_to_a_drawn_sword() {
 #[test]
 fn who_is_spoken_to_turns_round_and_then_goes_on_with_his_work() {
     for hz in [30., 60., 144.] {
-        let mut stage = Stage::small(FAR_AWAY);
+        let mut stage = stage(FAR_AWAY);
         stage.living.go_on_to(12.);
         stage.put(["stand", "stack"]);
         let at = stage.at(2) - Vec2::Y * 1.4;
@@ -146,7 +151,7 @@ fn who_is_spoken_to_turns_round_and_then_goes_on_with_his_work() {
 fn who_finds_the_player_in_his_only_way_says_so() {
     let door = Vec2::new(-8.45, 4.1);
     for hz in [30., 60., 144.] {
-        let mut stage = Stage::small(door);
+        let mut stage = stage(door);
         stage.living.go_on_to(12.);
         stage.put(["stand", "stack"]);
         stage.belongs(2, "bed", 0.);

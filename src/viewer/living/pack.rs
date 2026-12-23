@@ -91,7 +91,7 @@ fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
 }
 
 /// The name of a kind inside a sentence, such as "brown wool hose".
-fn low(name: &str) -> String {
+pub(super) fn low(name: &str) -> String {
     let name = name.strip_prefix("The ").unwrap_or(name);
     let mut letters = name.chars();
     let first = letters.next().map(|c| c.to_lowercase().to_string());
@@ -197,7 +197,7 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
             format!("Hang it at your side{old}")
         }
         (At::Pack(_), _, Sort::Fire) => {
-            format!("Light it{}", instead(man.torch.as_ref()))
+            format!("Take it in hand{}", instead(man.torch.as_ref()))
         }
         _ => return String::new(),
     };
@@ -386,27 +386,20 @@ impl System for Pack {
         let Some((thing, kind)) = held.and_then(|it| Some((it, now.kinds.of(it)?))) else {
             return vec![];
         };
-        if now.fights() {
+        // Food he eats, as eat.rs has it.
+        if now.fights() || eat::full(&now.parish.man) {
             return vec![];
         }
-        let line = match kind.sort {
-            Sort::Food => format!("Take a bite of {}", whose(thing, kind)),
-            Sort::Drink => format!("Drink from {}", whose(thing, kind)),
-            _ => format!("Put {} into the pack", whose(thing, kind)),
-        };
         vec![Offer {
             at: now.view.eye,
             reach: 1.,
-            line: kept(line),
+            line: kept(format!("Put {} into the pack", whose(thing, kind))),
             id: 0,
         }]
     }
 
     fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
-        let man = &mut now.parish.man;
-        if !man.bite(now.kinds) {
-            man.put_away();
-        }
+        now.parish.man.put_away();
         Ok(())
     }
 
@@ -424,8 +417,8 @@ impl System for Pack {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        // His hand is wanted for something else.
-        if now.parish.man.drawn || now.loaded() {
+        // His hand is wanted for something else. Food goes down before.
+        if (now.parish.man.drawn || now.loaded()) && !eat::full(&now.parish.man) {
             now.parish.man.put_away();
         }
         let him = frames.first().map(Figure::of);
@@ -438,7 +431,8 @@ impl System for Pack {
                 let others: Vec<_> = others.map(|(_, man)| Figure::of(man).at).collect();
                 mirror.look_round(&him, &others, now.floor);
             }
-            let torch = mirror.of == 0 && now.parish.man.torch.is_some();
+            let torch = now.parish.man.torch.as_ref();
+            let torch = mirror.of == 0 && torch.is_some_and(|torch| torch.lit);
             mirror.over = if torch { FLAME } else { 0. };
             now.lens = (mirror.lens(&him)).unwrap_or_else(|| mirror.beside(now.lens));
             // He is looked at for as long as the page is open, and it may
@@ -595,6 +589,9 @@ impl Live {
             if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
                 && let Some(thing) = man.give(at)
             {
+                if at == At::Hand {
+                    living.systems.eat.meal.let_go();
+                }
                 living.put_down(thing, floor, eye, front);
             }
             self.scroll_pack(0);
@@ -891,7 +888,7 @@ mod tests {
         let held = held.unwrap();
         assert_eq!(
             (rest.count, held.place, held.amount),
-            (2, "in your hand", "0.64 kg")
+            (2, "in your hand", "0.66 kg")
         );
         assert_eq!(
             held.notes,
@@ -904,9 +901,9 @@ mod tests {
         );
         let bread = page(&it, Shelf::Rest, None).rows[1].unwrap();
         assert_eq!(bread.notes[1], "Put your sword away first.");
-        // A torch burns in his other hand.
+        // A torch goes into his other hand.
         it.parish.man.pack = vec![Thing::new("torch")];
-        for does in ["X   Light it", "X   Put it into the pack"] {
+        for does in ["X   Take it in hand", "X   Put it into the pack"] {
             assert_eq!(page(&it, Shelf::Rest, None).rows[0].unwrap().notes[1], does);
             let Living { parish, kinds, .. } = &mut it;
             handle(&mut parish.man, kinds, Shelf::Rest, 0);

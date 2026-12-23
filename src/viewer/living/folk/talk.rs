@@ -44,8 +44,9 @@ fn until(now: Moment, left: f64) -> Option<&'static str> {
 
 impl Village {
     /// Everybody whom the player could speak to from where he stands. With a
-    /// blade in his hand he does not begin to talk, and somebody who sells
-    /// something wants to be asked about that.
+    /// blade in his hand he does not begin to talk, somebody who sells
+    /// something wants to be asked about that, and whoever is needed elsewhere
+    /// has no time.
     pub(super) fn offers(&self, now: &Now) -> Vec<Offer> {
         if !now.at_peace() {
             return vec![];
@@ -59,7 +60,7 @@ impl Village {
             let far = way.length();
             let sells =
                 traders().any(|house| house.seller() == man.who && now.parish.trades(house));
-            let busy = sells || matches!(man.goes, Goes::Through(_));
+            let busy = sells || man.errand.is_some() || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none();
             (far < NEAR && way.dot(ahead) > BEFORE * far && hears && !busy).then(|| Offer {

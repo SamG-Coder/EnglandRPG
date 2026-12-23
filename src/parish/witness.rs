@@ -3,7 +3,7 @@
 //! who tells him.
 use super::{Heavens, Parish, Person};
 use crate::footing::{EYE, Footing};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 /// Metres at which nobody knows a face any more in full daylight. E, 150 feet
 /// in Loftus and Harley 2005, "Why is it easier to identify someone close than
@@ -28,6 +28,8 @@ const INDOORS: f32 = 0.01;
 const AHEAD: f32 = 0.7;
 const ASIDE: f32 = 1.75;
 const CORNER: f32 = 0.25;
+/// Metres before a thing up to which nothing may hide it.
+const BESIDE: f32 = 0.35;
 
 /// How loud somebody is a metre away, in decibels. E, ANSI S3.5
 pub const TALK: f32 = 59.;
@@ -89,64 +91,102 @@ impl Person {
             _ => 1. - (1. - CORNER) * (off - AHEAD) / (ASIDE - AHEAD),
         }
     }
+
+    /// Whether he sees somebody there whose face is known from so many metres
+    /// away.
+    fn sees(&self, who: &str, floor: &Footing, at: Vec2, known: f32) -> Option<Witness> {
+        let ground = |p: Vec2, up: f32| p.extend(floor.ground_height(p) + up);
+        let eyes = Vec2::from(self.at);
+        let way = at - eyes;
+        let far = way.length();
+        let reach = SHAPE * known * self.turned(way);
+        let open = |up| floor.in_sight(ground(eyes, EYE), ground(at, up));
+        (self.awake() && far < reach && (open(EYE) || open(0.7 * EYE))).then(|| Witness {
+            who: who.into(),
+            far,
+            well: 1. - far / reach,
+            knows: far * SHAPE < reach,
+        })
+    }
+}
+
+/// How well somebody there hears what is so many decibels louder here than the
+/// least that he notices, from nothing up to one.
+fn heard(floor: &Footing, [at, ears]: [Vec2; 2], over: f32) -> Option<f32> {
+    let left = over - 20. * ears.distance(at).max(1.).log10();
+    if left < 0. {
+        return None;
+    }
+    let ground = |p: Vec2| p.extend(floor.ground_height(p) + EYE);
+    let walls = match (floor.covered(at), floor.covered(ears)) {
+        (false, false) => 0.,
+        (true, true) if floor.in_sight(ground(at), ground(ears)) => 0.,
+        (true, true) => 2. * HOUSE,
+        _ => HOUSE,
+    };
+    (left > walls).then(|| ((left - walls) / over).min(1.))
 }
 
 impl Parish {
+    /// Metres at which somebody at this point is known by his face now.
+    fn known(&self, floor: &Footing, at: Vec2, flame: f32) -> f32 {
+        let roof = if floor.covered(at) { INDOORS } else { 1. };
+        known(flame + roof * daylight(&self.now.heavens()))
+    }
+
     /// Who could see a man at this point now, the one who sees him best first.
     /// `flame` is the light of a fire on him in lux: some hundred with a torch
     /// in his hand, nothing without one.
     pub fn who_sees(&self, floor: &Footing, at: Vec2, flame: f32) -> Vec<Witness> {
-        let roof = if floor.covered(at) { INDOORS } else { 1. };
-        let known = known(flame + roof * daylight(&self.now.heavens()));
-        let ground = |p: Vec2, up: f32| p.extend(floor.ground_height(p) + up);
-        let sees = |(who, it): (&String, &Person)| {
-            let eyes = Vec2::from(it.at);
-            let way = at - eyes;
-            let far = way.length();
-            let reach = SHAPE * known * it.turned(way);
-            let open = |up| floor.in_sight(ground(eyes, EYE), ground(at, up));
-            (it.awake() && far < reach && (open(EYE) || open(0.7 * EYE))).then(|| Witness {
-                who: who.clone(),
-                far,
-                well: 1. - far / reach,
-                knows: far * SHAPE < reach,
-            })
-        };
+        let known = self.known(floor, at, flame);
+        let sees = |(who, it): (&String, &Person)| it.sees(who, floor, at, known);
         let mut all: Vec<_> = self.folk.iter().filter_map(sees).collect();
         all.sort_by(|a, b| b.well.total_cmp(&a.well));
         all
+    }
+
+    /// Whether one of them sees him there now.
+    pub fn sees(&self, who: &str, floor: &Footing, at: Vec2, flame: f32) -> Option<Witness> {
+        let known = self.known(floor, at, flame);
+        (self.folk.get(who)?).sees(who, floor, at, known)
+    }
+
+    /// Whether he sees what lies at this point, if only in the corner of his
+    /// eye. The wall or the table on which it lies does not hide it.
+    pub fn sees_place(&self, who: &str, floor: &Footing, place: Vec3) -> bool {
+        let Some(it) = self.folk.get(who).filter(|it| it.awake()) else {
+            return false;
+        };
+        let at = Vec2::from(it.at);
+        let eyes = at.extend(floor.ground_height(at) + EYE);
+        let way = place + 0.1 * Vec3::Z - eyes;
+        let end = eyes + way - BESIDE * way.normalize_or_zero();
+        it.turned(way.truncate()) > 0. && floor.in_sight(eyes, end)
     }
 
     /// Who could hear something at this point that is so loud a metre away, in
     /// decibels, the one who hears it best first. Nobody knows by a noise alone
     /// who it was.
     pub fn who_hears(&self, floor: &Footing, at: Vec2, loud: f32) -> Vec<Witness> {
-        let source = floor.covered(at);
         let hears = |(who, it): (&String, &Person)| {
             let ears = Vec2::from(it.at);
-            let far = ears.distance(at);
             let least = if it.awake() { QUIET } else { WAKES };
-            let over = loud - 20. * far.max(1.).log10() - least;
-            if !it.here() || over < 0. {
-                return None;
-            }
-            let ground = |p: Vec2| p.extend(floor.ground_height(p) + EYE);
-            let walls = match (source, floor.covered(ears)) {
-                (false, false) => 0.,
-                (true, true) if floor.in_sight(ground(at), ground(ears)) => 0.,
-                (true, true) => 2. * HOUSE,
-                _ => HOUSE,
-            };
-            (over > walls).then(|| Witness {
+            let well = heard(floor, [at, ears], loud - least).filter(|_| it.here())?;
+            Some(Witness {
                 who: who.clone(),
-                far,
-                well: ((over - walls) / (loud - least)).min(1.),
+                far: ears.distance(at),
+                well,
                 knows: false,
             })
         };
         let mut all: Vec<_> = self.folk.iter().filter_map(hears).collect();
         all.sort_by(|a, b| b.well.total_cmp(&a.well));
         all
+    }
+
+    /// Whether the player hears it with his ears there.
+    pub fn hears(&self, floor: &Footing, ears: Vec2, at: Vec2, loud: f32) -> bool {
+        heard(floor, [at, ears], loud - QUIET).is_some()
     }
 }
 

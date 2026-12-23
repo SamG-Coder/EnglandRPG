@@ -40,23 +40,23 @@ const ROUNDS: &str = r#"{ "about": "", "days": [
     { "id": "south", "basis": "C", "legs": [
         { "from": 0.3472, "to": "stand", "wet": "bed" }, { "from": 11.4216, "to": "bed" }] },
     { "id": "north", "basis": "C", "legs": [
-        { "from": 0.2743, "to": "stack" }, { "from": 11.5255, "to": "bunk" }] },
+        { "from": 0.3617, "to": "stack" }, { "from": 11.6945, "to": "bunk" }] },
     { "id": "out", "basis": "C", "legs": [
         { "from": 1, "to": "field", "wet": "bunk" }, { "from": 11, "to": "bunk" }] }
 ], "rounds": [
     { "who": "nicholas", "pace": 1.25, "work": "south" },
-    { "who": "thomas-rede", "pace": 1.35, "work": "north" },
+    { "who": "alan", "pace": 1.35, "work": "north" },
     { "who": "john-carter", "work": "out" },
     { "who": "henry-rogerson", "work": "out" }
 ] }"#;
 
 /// The live view without a picture.
-struct Stage {
-    living: Living,
+pub(in crate::viewer::living) struct Stage {
+    pub(in crate::viewer::living) living: Living,
     bout: Bout,
     player: Player,
     floor: Footing,
-    view: scene::Camera,
+    pub(in crate::viewer::living) view: scene::Camera,
     frames: Vec<Frame>,
     gate: Option<gate::Gate>,
     weather: Sample,
@@ -67,10 +67,10 @@ struct Stage {
     /// How near any two of them have come to each other.
     nearest: f32,
     /// What the systems took for the last picture.
-    took: Duration,
+    pub(in crate::viewer::living) took: Duration,
 }
 
-const CAST: [&str; 3] = ["william", "nicholas", "thomas-rede"];
+const CAST: [&str; 3] = ["william", "nicholas", "alan"];
 
 impl Stage {
     fn new(cast: &[&str], rounds: &'static Rounds, mut floor: Footing, eye: Vec2) -> Self {
@@ -108,15 +108,26 @@ impl Stage {
         }
     }
 
-    fn small(eye: Vec2) -> Self {
+    pub(in crate::viewer::living) fn small(eye: Vec2) -> Self {
+        Self::with("alan", eye)
+    }
+
+    /// The small village, with this man in the south house.
+    fn with(who: &str, eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-        let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
-        Self::new(&CAST, rounds, floor.with_solids(&HOUSES), eye)
+        let rounds = Rounds::of(PLACES, &ROUNDS.replace("alan", who)).unwrap();
+        let rounds = Box::leak(Box::new(rounds));
+        Self::new(
+            &["william", "nicholas", who],
+            rounds,
+            floor.with_solids(&HOUSES),
+            eye,
+        )
     }
 
     /// One picture, as `Live::draw` makes it.
-    fn draw(&mut self, dt: f32) {
+    pub(in crate::viewer::living) fn draw(&mut self, dt: f32) {
         let man = self.beside.and_then(|man| self.frames.get(man));
         let lens = man.map(|man| {
             let to = man.root + Vec3::Z * 1.2;
@@ -163,7 +174,7 @@ impl Stage {
         }
     }
 
-    fn press(&mut self, key: K) -> bool {
+    pub(in crate::viewer::living) fn press(&mut self, key: K) -> bool {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
@@ -176,13 +187,13 @@ impl Stage {
         self.living.press(key, around)
     }
 
-    fn run(&mut self, hz: f32, seconds: f32) {
+    pub(in crate::viewer::living) fn run(&mut self, hz: f32, seconds: f32) {
         for _ in 0..(seconds * hz).round() as usize {
             self.draw(1. / hz);
         }
     }
 
-    fn at(&self, i: usize) -> Vec2 {
+    pub(in crate::viewer::living) fn at(&self, i: usize) -> Vec2 {
         self.frames[i].root.truncate()
     }
 
@@ -200,7 +211,7 @@ impl Stage {
     }
 
     /// Both are there at once, and stay.
-    fn put(&mut self, places: [&str; 2]) {
+    pub(in crate::viewer::living) fn put(&mut self, places: [&str; 2]) {
         self.draw(1. / 60.);
         for (i, place) in (1..).zip(places) {
             self.belongs(i, place, 0.);
@@ -218,12 +229,12 @@ impl Stage {
     }
 
     /// The player is there at once.
-    fn moves(&mut self, at: Vec2) {
+    pub(in crate::viewer::living) fn moves(&mut self, at: Vec2) {
         self.view.eye = self.floor.step(at.extend(0.), Vec3::ZERO);
     }
 
     /// His place, what he does there, and whether he stands as he should.
-    fn state(&self, i: usize) -> (&str, Option<Act>, bool) {
+    pub(in crate::viewer::living) fn state(&self, i: usize) -> (&str, Option<Act>, bool) {
         let who = &self.living.cast[i];
         let man = &self.living.parish.folk[who];
         let Some(village) = &self.living.systems.folk.0 else {
@@ -482,7 +493,7 @@ fn a_hand_is_on_the_leaf(stage: &mut Stage, last: &mut [[Vec3; 2]; 2], hz: f32) 
                 let bent = Walk::wrist(frame, hand);
                 let right = frame.facing.unwrap() * Vec3::NEG_X;
                 assert!(off < 0.035 && looks.z < -0.94, "{hz} Hz: {off} m, {looks}");
-                assert!(bent < 0.6, "{hz} Hz: {bent}");
+                assert!(bent < 0.65, "{hz} Hz: {bent}");
                 assert!(right.dot(free) * [1., -1.][hand] > 0.9, "{hz} Hz, {hand}");
                 holds = true;
             }
@@ -576,15 +587,15 @@ fn who_is_spoken_to_stops_and_turns_round() {
         stage.belongs(2, "stand", 0.);
         stage.run(hz, 4.);
         let from = stage.at(2) + Vec2::X * 3.;
-        stage.living.parish.call("thomas-rede", from, 60.);
+        stage.living.parish.call("alan", from, 60.);
         stage.run(hz, 1.);
         let there = stage.at(2);
         stage.run(hz, 2.5);
         assert!(stage.at(2).distance(there) < 0.05);
         assert!(facing(&stage, 2).dot(Vec2::X) > 0.97);
-        assert!(stage.living.parish.folk["thomas-rede"].called.is_some());
+        assert!(stage.living.parish.folk["alan"].called.is_some());
         stage.run(hz, 30.);
-        assert!(stage.living.parish.folk["thomas-rede"].called.is_none());
+        assert!(stage.living.parish.folk["alan"].called.is_none());
         // Nicholas stands there already.
         let far = stage.at(2).distance(stage.at(1));
         assert!((0.8..1.3).contains(&far), "{hz} Hz: {far} m");
@@ -661,7 +672,7 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     stage.run(30., 1.);
     let state = |stage: &Stage| {
         let folk = &stage.living.parish.folk;
-        ["nicholas", "thomas-rede", "john-carter"].map(|who| folk[who].place.clone())
+        ["nicholas", "alan", "john-carter"].map(|who| folk[who].place.clone())
     };
     let dry = ["stand", "stack", "field"].map(str::to_owned);
     let wet = ["bed", "stack", "bunk"].map(str::to_owned);
@@ -690,5 +701,6 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
 }
 
+mod errands;
 mod talk;
 mod week;

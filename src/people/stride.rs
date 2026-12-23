@@ -77,6 +77,9 @@ pub(crate) struct Walk {
     pub(crate) manner: u32,
     #[serde(skip)]
     pub(super) support: std::sync::OnceLock<super::skeleton::Height>,
+    /// Only where people eat. Elsewhere the chin stays as it was.
+    #[serde(skip)]
+    pub(crate) mouth: Option<super::mouth::Mouth>,
 }
 
 pub(super) struct Sole {

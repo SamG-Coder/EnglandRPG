@@ -104,7 +104,7 @@ impl Village {
         let (stuck, left) = (course.stuck(), course.left());
         let ahead: Vec<Vec2> = (0..=12).map(|k| course.ahead(0.25 * k as f32)).collect();
         // Another way has been found.
-        let place = self.all[i].place;
+        let place = self.all[i].aim();
         if let Some((_, way)) = self.all[i].way.take_if(|(to, _)| *to == place) {
             if way.length() < left + DETOUR && way.at(0.).distance(at) < START {
                 let round = self.all[i].round.context("he has a place")?;
@@ -159,6 +159,7 @@ impl Village {
         let man = &self.all[k];
         let sleeps = man.round.is_none()
             || matches!(man.goes, Goes::Nowhere)
+                && man.errand.is_none()
                 && self.rounds.places[man.place].does == Act::Sleep;
         if sleeps
             || man.called.is_some()
@@ -285,7 +286,7 @@ impl Village {
             // The other half is open.
             let end = gate.end(leaf, gate.shut()[leaf])[0];
             if self.all[i].asked.is_none() {
-                self.ask(i, self.all[i].place, Some(end), now)?;
+                self.ask(i, self.all[i].aim(), Some(end), now)?;
             }
             return Ok(true);
         }
@@ -459,7 +460,7 @@ impl Village {
         let [at, free] = own.map(|v| facing * v);
         let at = frame.root + at;
         let ahead = free.cross([Vec3::NEG_Z, Vec3::Z][side]);
-        let inwards = Quat::from_rotation_z([INWARDS, -INWARDS][side]);
+        let inwards = glam::Quat::from_rotation_z([INWARDS, -INWARDS][side]);
         let [from, to] = ABOVE;
         let above = from + (to - from) * part(0.45, 1., man.grip) + RISES * tilt.abs();
         let mut hands = [None; 2];
