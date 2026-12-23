@@ -1,18 +1,17 @@
 //! An optional fitted exterior for Village lighting and wardrobe reviews.
 //! Append after planting so existing primitive and map addresses are stable.
-use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
+use super::{Capacity, Scene, Vertex, map_address, map_entries, map_words};
+use crate::bulk;
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
 use crate::people::{Actor, Piece, Region, Stretch, Walk, Wear, cloth, lids::Lids};
 use anyhow::{Context, Result, ensure};
-use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::File,
-    io::Read,
-    path::Path,
+    fs::{self, File},
+    path::{Path, PathBuf},
 };
 
 // A dense strand groom is outside the terrain and planting allocation. The
@@ -87,18 +86,32 @@ struct Section {
     under: u32,
 }
 
-/// Read one swatch after the maps in use and return where it starts. Two
-/// wearers can share a bolt of linen or a hide, so an equal one is kept once.
-pub(super) fn place(maps: &mut Vec<u32>, words: usize, mut source: impl Read) -> Result<usize> {
+/// Put one swatch after the maps in use and return where it starts.
+pub(super) fn place(maps: &mut Vec<u32>, record: &[u32]) -> Result<usize> {
+    place_with(maps, |maps| {
+        maps.extend_from_slice(record);
+        Ok(())
+    })
+}
+
+/// The same for whoever writes it there himself. Two wearers can share a bolt
+/// of linen or a hide, so an equal one is kept once.
+fn place_with(
+    maps: &mut Vec<u32>,
+    write: impl FnOnce(&mut Vec<u32>) -> Result<()>,
+) -> Result<usize> {
     if *maps == [0] {
         maps.clear();
     }
     let used = maps.len();
     let at = used.next_multiple_of(16);
-    maps.resize(at + words, 0);
-    let record = &mut maps[at..];
-    source.read_exact(bytemuck::cast_slice_mut(record))?;
-    ensure!(map_entries(record)?.len() == 1, "expected one item surface");
+    maps.resize(at, 0);
+    write(maps)?;
+    let words = maps.len() - at;
+    ensure!(
+        map_entries(&maps[at..])?.len() == 1,
+        "expected one item surface"
+    );
     if used > 0 {
         let (earlier, record) = maps.split_at(at);
         let twin = map_entries(&earlier[..used])?
@@ -159,7 +172,7 @@ fn covers(items: &[&Item]) -> Vec<u32> {
 
 struct Asset {
     item: Item,
-    mesh: File,
+    mesh: PathBuf,
     cloth: Option<cloth::Pattern>,
     surface: Option<usize>,
 }
@@ -171,7 +184,7 @@ pub(super) struct Outfit {
     items: Vec<Asset>,
     hidden: Vec<u32>,
     change: bool,
-    maps: Vec<(File, usize)>,
+    maps: Vec<(PathBuf, usize)>,
 }
 
 fn identifier(value: &str) -> bool {
@@ -242,13 +255,10 @@ impl Outfit {
             );
             item.validate_sections()?;
             let asset = root.join(format!("{}.bin", item.asset));
-            let f = File::open(&asset).with_context(|| format!("opening {}", asset.display()))?;
+            let f = fs::metadata(&asset);
+            let f = f.with_context(|| format!("opening {}", asset.display()))?;
             let bytes = item.vertices * size_of::<Vertex>() + 12 * item.triangles;
-            ensure!(
-                f.metadata()?.len() == bytes as u64,
-                "wrong size for {}",
-                item.asset
-            );
+            ensure!(f.len() == bytes as u64, "wrong size for {}", item.asset);
             vertices += item.vertices;
             triangles += item.triangles;
             ensure!(
@@ -261,7 +271,8 @@ impl Outfit {
                     let index = if let Some(&index) = atlas.get(key) {
                         index
                     } else {
-                        let (map, words) = map_source(&root.join(format!("{key}.maps")))?;
+                        let map = root.join(format!("{key}.maps"));
+                        let words = map_words(&map)?;
                         ensure!((words - 2).is_multiple_of(3), "bad item surface size");
                         texels += (words - 2) / 3;
                         ensure!(texels <= TEXELS, "resident material budget exceeded");
@@ -295,7 +306,7 @@ impl Outfit {
             items.push(Asset {
                 cloth,
                 item,
-                mesh: f,
+                mesh: asset,
                 surface,
             });
         }
@@ -343,12 +354,13 @@ impl Outfit {
         });
         let mut addresses = Vec::with_capacity(self.maps.len());
         for (file, words) in self.maps {
-            addresses.push(map_address(place(&mut scene.maps, words, file)?)?);
+            let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
+            addresses.push(map_address(place_with(&mut scene.maps, read)?)?);
         }
         for (bit, asset) in self.items.into_iter().enumerate() {
             let Asset {
                 mut item,
-                mut mesh,
+                mesh,
                 mut cloth,
                 surface,
             } = asset;
@@ -363,15 +375,13 @@ impl Outfit {
             }
             let start = scene.vertices.len();
             let first = scene.indices.len();
-            scene
-                .vertices
-                .resize(start + item.vertices, Vertex::zeroed());
-            scene.indices.resize(first + 3 * item.triangles, 0);
+            let faces = size_of::<Vertex>() * item.vertices;
+            bulk::read(&mut scene.vertices, item.vertices, &mesh, 0)?;
+            bulk::read(&mut scene.indices, 3 * item.triangles, &mesh, faces)?;
             let vertices = &mut scene.vertices[start..];
             let indices = &mut scene.indices[first..];
-            mesh.read_exact(bytemuck::cast_slice_mut(vertices))?;
-            mesh.read_exact(bytemuck::cast_slice_mut(indices))?;
-            for v in vertices.iter_mut() {
+            let stays = actor.is_none();
+            let settle = |v: &mut Vertex| {
                 ensure!(
                     v.position.is_finite()
                         && v.normal.is_finite()
@@ -389,11 +399,13 @@ impl Outfit {
                     local.length_squared() < 16.,
                     "invalid local resident position"
                 );
-                if actor.is_none() {
+                if stays {
                     v.position = (self.origin + self.rotation * local).extend(v.position.w);
                     v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
                 }
-            }
+                Ok(())
+            };
+            bulk::each(vertices, |_, piece| piece.iter_mut().try_for_each(settle))?;
             if item.slot == "body" {
                 let mut strands = if self.hidden.is_empty() {
                     let count = item.vertices as u32;
@@ -412,10 +424,13 @@ impl Outfit {
                 scene.vertices.truncate(start + item.vertices);
                 scene.indices.truncate(first + 3 * item.triangles);
             }
-            for i in &mut scene.indices[first..] {
-                ensure!((*i as usize) < item.vertices, "resident index outside item");
-                *i += start as u32;
-            }
+            bulk::each(&mut scene.indices[first..], |_, piece| {
+                for i in piece {
+                    ensure!((*i as usize) < item.vertices, "resident index outside item");
+                    *i += start as u32;
+                }
+                Ok(())
+            })?;
             let mut at = first / 3;
             let mut end = start as u32;
             let mut openings = None;
@@ -584,7 +599,7 @@ fn a_coat_hides_all_that_he_wears_under_it() {
 #[test]
 fn equal_swatches_are_kept_once() {
     let mut maps = vec![0];
-    let mut add = |record: [u32; 5]| place(&mut maps, 5, bytemuck::bytes_of(&record)).unwrap();
+    let mut add = |record: [u32; 5]| place(&mut maps, &record).unwrap();
     assert_eq!(add([1, 1, 7, 8, 9]), 0);
     assert_eq!(add([1, 1, 7, 8, 1]), 16);
     assert_eq!(add([1, 1, 7, 8, 9]), 0);

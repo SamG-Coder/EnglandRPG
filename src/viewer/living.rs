@@ -334,6 +334,7 @@ impl Living {
         );
         self.systems.torch.settle(scene, floor);
         self.objects = Objects::new(scene);
+        self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
@@ -452,8 +453,9 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
-        // What he has in his hands can wait, but he can always get up.
-        let wait = answered && !self.keeps_him();
+        // What he has in his hands can wait, but he can always get up, and he
+        // gets an answer when he has asked how long to wait.
+        let wait = answered && !self.keeps_him() && !self.systems.hours.asks();
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)

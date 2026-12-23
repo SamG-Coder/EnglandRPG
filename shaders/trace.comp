@@ -559,6 +559,8 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // The random shift and sample count above still feed the path
         // and MIS. Only the zero-valued direct connections can be omitted.
         bool unlit=s.transmit==0. && panelBehind(pos,ng);
+        // Neither sun nor moon is up.
+        if(byHour() && frame.emission.r<=0.)unlit=true;
         float keyChance=1.;
         bool noLamp=unlit;
         if(dualLights) {

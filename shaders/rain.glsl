@@ -6,7 +6,9 @@ const int RAIN_SIDE=384;
 const uint RAIN_BEGIN=SHADE_BEGIN+SHADE_SIZE*SHADE_SIZE;
 
 vec3 rainHorizon() {
-    return vec3(.232,.251,.277)*(1.24-.35*frame.storm.x);
+    vec3 grey=vec3(.232,.251,.277)*(1.24-.35*frame.storm.x);
+    if(byHour())grey*=frame.lowCloud.w;
+    return grey;
 }
 uint rainHash(uint n) {
     n=(n^(n>>16))*0x7feb352du;

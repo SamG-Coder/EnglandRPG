@@ -12,7 +12,7 @@ The Windows build generates the village, trees and material maps locally. The re
 |---|---|
 | Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan 1.2 with hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. **Tested only on a GeForce RTX 5080** with driver 616.64. Memory use depends on resolution and scene. |
 | Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
-| [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
+| [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc`, `spirv-opt` and `spirv-val`. Open a new terminal after installing. |
 | [NVIDIA DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) | The NGX headers, x64 development library and [signed Windows Super Resolution runtime](#nvidia-dlss). Game views default to DLSS 4.5 Quality. |
 | [NVIDIA Streamline 2.14.16](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) | Optional for [Reflex and Frame Generation](#reflex-and-frame-generation). Unpack the SDK in `out\sdk\streamline-2.14.16` for automatic detection or pass `-StreamlineSdk` to the build script. |
 | [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
@@ -45,6 +45,8 @@ Build the village, check its geometry and placements, then start a walk.
 .\tools\prepare.ps1 -BuildSet Village -DlssRuntime $runtime -Blender $blender -TreeGen $trees
 .\Village.cmd
 ~~~
+
+A build translates only the shaders whose text has changed. If you work in several checkouts, set `ENGLANDRPG_SHADER_STORE` to one directory for all of them, and each shader is translated once.
 
 The village opens at 1600 × 900 on the first run and remembers settings you apply. For [1440p and the gallery settings](#graphics), use `.\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m`.
 
@@ -131,7 +133,7 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away, **L** takes the torch and **T** waits. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
 
 He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.
 
