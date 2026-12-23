@@ -43,6 +43,9 @@ const TALL: f32 = 0.93;
 const FLAME: f32 = 0.3;
 /// Whoever has his head less than this above his feet lies.
 const LIES: f32 = 0.8;
+/// Why he can do nothing with his things.
+const LADEN: &str = "Set the trough down first.";
+const LOST: &str = "Pick up your sword first.";
 
 pub(super) struct Item<'a> {
     pub at: At,
@@ -493,12 +496,12 @@ impl Living {
     }
 
     /// What the page shows of one shelf.
-    pub fn stock(&self, view: PackView, hands: bool) -> Stock {
+    pub fn stock(&self, view: PackView, wait: Option<&'static str>) -> Stock {
         let man = &self.parish.man;
         let (who, all) = if view.shelf.trades() {
             self.deals(view.shelf)
         } else {
-            (ME, self.things(view.shelf, hands))
+            (ME, self.things(view.shelf, wait))
         };
         let mut rows = [None; PACK_ROWS];
         let count = all.len().min(u8::MAX.into()) as u8;
@@ -515,19 +518,19 @@ impl Living {
         }
     }
 
-    /// His own things, and what he could do with them.
-    fn things(&self, shelf: Shelf, hands: bool) -> Vec<PackRow> {
+    /// His own things, and what he could do with them or why he has to wait.
+    fn things(&self, shelf: Shelf, wait: Option<&'static str>) -> Vec<PackRow> {
         let (man, kinds) = (&self.parish.man, &self.kinds);
         let row = |it: Item| {
             let act = act(&it, man, kinds);
             let drop = !matches!(it.at, At::Worn(Slot::Braies));
-            let (act, drop) = match (hands, drop) {
-                (false, _) => ("Set the trough down first.".into(), String::new()),
-                (true, true) => {
+            let (act, drop) = match (wait, drop) {
+                (Some(why), _) => (why.into(), String::new()),
+                (None, true) => {
                     let them = them(&it);
                     (act, format!("Q or right click   Put {them} on the ground"))
                 }
-                (true, false) => (act, String::new()),
+                (None, false) => (act, String::new()),
             };
             // Without a use the other line moves up.
             let [first, second] = if act.is_empty() {
@@ -537,7 +540,11 @@ impl Living {
             };
             PackRow {
                 name: kept(heap(it.thing, it.kind)),
-                place: place(it.at, man),
+                place: if it.at == At::Sword && wait == Some(LOST) {
+                    "on the ground"
+                } else {
+                    place(it.at, man)
+                },
                 amount: kept(format!("{:.2} kg", it.kind.weight(it.thing))),
                 notes: [note(&it), first, second].map(kept),
             }
@@ -548,22 +555,29 @@ impl Living {
 
 /// The page while it is open.
 impl Live {
-    fn hands_free(&self) -> bool {
-        !self.errand.as_ref().is_some_and(bread::Errand::busy)
+    /// Both his hands are at the trough, or his sword was struck from them
+    /// and lies there still.
+    fn waits(&self) -> Option<&'static str> {
+        if self.errand.as_ref().is_some_and(bread::Errand::busy) {
+            Some(LADEN)
+        } else {
+            let lost = (self.bout.as_ref()).is_some_and(|bout| bout.duel.lost().is_some());
+            lost.then_some(LOST)
+        }
     }
 
     pub(in crate::viewer) fn stock(&self, page: Page) -> Option<Stock> {
         let Page::Pack(view) = page else {
             return None;
         };
-        Some(self.living.as_ref()?.stock(view, self.hands_free()))
+        Some(self.living.as_ref()?.stock(view, self.waits()))
     }
 
     /// He chooses a thing on the page.
     pub(in crate::viewer) fn use_thing(&mut self, row: u8) {
-        let hands = self.hands_free();
+        let free = self.waits().is_none();
         if let (Some(Page::Pack(view)), Some(living)) = (self.pause.page(), &mut self.living)
-            && hands
+            && free
         {
             let ready = if view.shelf.trades() {
                 living.deal(view.shelf, row.into())
@@ -581,10 +595,10 @@ impl Live {
 
     /// He puts one of his things down before his feet.
     pub(in crate::viewer) fn drop_thing(&mut self, row: u8) {
-        let hands = self.hands_free();
+        let free = self.waits().is_none();
         if let (Some(Page::Pack(view)), Some(living), Some(floor)) =
             (self.pause.page(), &mut self.living, &self.footing)
-            && hands
+            && free
             && !view.shelf.trades()
         {
             let man = &mut living.parish.man;
@@ -850,8 +864,8 @@ mod tests {
             ..heap("wool-hose", 1, Some("joan"))
         });
         man.carry(heap("loaf", 3, None));
-        let page = |it: &Living, shelf, hands| it.stock(PackView { shelf, first: 0 }, hands);
-        let clothes = page(&it, Shelf::Clothes, true);
+        let page = |it: &Living, shelf, wait| it.stock(PackView { shelf, first: 0 }, wait);
+        let clothes = page(&it, Shelf::Clothes, None);
         let [braies, hose] = [0, 1].map(|i| clothes.rows[i].unwrap());
         assert_eq!(
             (braies.place, braies.notes),
@@ -864,24 +878,27 @@ mod tests {
         assert_eq!(hose.notes, [theirs, "X   Put them on", both.as_str()]);
         assert_eq!((clothes.count, clothes.purse), (2, "9d"));
         assert_eq!(clothes.coins, "two groats and a penny");
-        let arms = page(&it, Shelf::Arms, true).rows[0].unwrap();
+        let arms = page(&it, Shelf::Arms, None).rows[0].unwrap();
         assert_eq!(
             (arms.place, arms.notes[1]),
             ("at your side", "X   Put it into the pack")
         );
-        let bread = page(&it, Shelf::Rest, true).rows[0].unwrap();
+        let bread = page(&it, Shelf::Rest, None).rows[0].unwrap();
         assert_eq!(
             (bread.name, bread.amount, bread.notes[1]),
             ("Loaf of whole wheat × 3", "2.10 kg", "X   Eat it")
         );
-        // With the trough in his hands he can look, and no more.
-        let busy = page(&it, Shelf::Arms, false).rows[0].unwrap();
-        assert_eq!(busy.notes[1..], ["Set the trough down first.", ""]);
+        // With the trough in his hands he can look, and no more. Nor before
+        // he has his sword again.
+        for (why, at) in [(LADEN, "at your side"), (LOST, "on the ground")] {
+            let busy = page(&it, Shelf::Arms, Some(why)).rows[0].unwrap();
+            assert_eq!((busy.place, &busy.notes[1..]), (at, &[why, ""][..]));
+        }
         // One loaf of the three comes into his hand and gets smaller.
         let Living { parish, kinds, .. } = &mut it;
         let done = handle(&mut parish.man, kinds, Shelf::Rest, 0);
         assert!(done == Done::Eats && parish.man.bite(kinds));
-        let rest = page(&it, Shelf::Rest, true);
+        let rest = page(&it, Shelf::Rest, None);
         let held = rest.rows.iter().flatten().find(|row| !row.place.is_empty());
         let held = held.unwrap();
         assert_eq!(
@@ -894,15 +911,15 @@ mod tests {
         );
         it.parish.man.drawn = true;
         assert_eq!(
-            page(&it, Shelf::Arms, true).rows[0].unwrap().place,
+            page(&it, Shelf::Arms, None).rows[0].unwrap().place,
             "in your hand"
         );
-        let bread = page(&it, Shelf::Rest, true).rows[1].unwrap();
+        let bread = page(&it, Shelf::Rest, None).rows[1].unwrap();
         assert_eq!(bread.notes[1], "Put your sword away first.");
         // A torch burns in his other hand.
         it.parish.man.pack = vec![Thing::new("torch")];
         for does in ["X   Light it", "X   Put it into the pack"] {
-            assert_eq!(page(&it, Shelf::Rest, true).rows[0].unwrap().notes[1], does);
+            assert_eq!(page(&it, Shelf::Rest, None).rows[0].unwrap().notes[1], does);
             let Living { parish, kinds, .. } = &mut it;
             handle(&mut parish.man, kinds, Shelf::Rest, 0);
         }

@@ -41,6 +41,8 @@ enum Step {
     Look([f32; 3]),
     /// One key, by its letter.
     Press(char),
+    /// Whether the leaves of the yard gate are shut, the south one first.
+    Gate([bool; 2]),
     /// The mouse clicks what is on the open page under this name, with the
     /// left or the right button.
     Click(String),
@@ -272,6 +274,12 @@ impl Live {
             Step::Look(at) => {
                 let way = Vec3::from(*at) - view.eye;
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
+            }
+            Step::Gate(shut) => {
+                let floor = self.footing.as_mut().context("no ground")?;
+                let gate = self.gate.as_mut().context("no gate")?;
+                gate.set(floor, *shut);
+                true
             }
             Step::Press(letter) => {
                 let key = key(*letter)?;

@@ -80,6 +80,7 @@ pub(super) struct Now<'a> {
     pub bout: Option<&'a mut Bout>,
     /// The trough with the dough.
     pub errand: Option<&'a mut bread::Errand>,
+    pub gate: Option<&'a mut gate::Gate>,
     /// His eyes and where he looks.
     pub view: scene::Camera,
     /// Where the picture is taken from. A system may move it.
@@ -151,7 +152,7 @@ pub(super) struct Around<'a> {
     pub floor: &'a mut Footing,
     pub bout: Option<&'a mut Bout>,
     pub errand: Option<&'a mut bread::Errand>,
-    pub gate: Option<&'a gate::Gate>,
+    pub gate: Option<&'a mut gate::Gate>,
     pub view: scene::Camera,
     pub lens: scene::Camera,
     pub weather: crate::weather::Sample,
@@ -163,7 +164,8 @@ impl Around<'_> {
         let trough = self.errand.as_deref();
         let loaded = trough.is_some_and(bread::Errand::busy);
         trough.is_some_and(|job| job.hint(self.view).starts_with('X'))
-            || (self.gate).is_some_and(|gate| gate.hint(self.view, loaded).starts_with('X'))
+            || (self.gate.as_deref())
+                .is_some_and(|gate| gate.hint(self.view, loaded).starts_with('X'))
     }
 }
 
@@ -276,6 +278,7 @@ macro_rules! now {
             objects: &$it.objects,
             bout: $around.bout,
             errand: $around.errand,
+            gate: $around.gate,
             view: $around.view,
             lens: $around.lens,
             dt: $dt,
@@ -335,7 +338,7 @@ impl Living {
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
-        self.systems.folk.settle(walks, &self.cast, floor)
+        (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
     /// Nobody wants to fight, and no sword is out. The player could begin.
@@ -540,7 +543,7 @@ impl Live {
             floor,
             bout: self.bout.as_deref_mut(),
             errand: self.errand.as_mut(),
-            gate: self.gate.as_ref(),
+            gate: self.gate.as_mut(),
             view: self.renderer.camera,
             lens: self.renderer.camera,
             weather: self.playback.conditions(),

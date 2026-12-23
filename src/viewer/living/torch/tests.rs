@@ -490,10 +490,18 @@ fn l_takes_it_in_hand_unlit_and_puts_it_away_and_nothing_is_lost() {
     assert_eq!(after, before);
     it.wait(2.);
     assert!(it.torch().men[0].shown().is_none());
-    // Without one he only hears so.
-    it.living.parish.man.pack.clear();
+    // One that he has just picked up needs not go into the pack before.
+    let man = &mut it.living.parish.man;
+    man.pack.clear();
+    man.hold(Thing::new("torch"));
+    it.press(K::KeyL);
+    let man = &mut it.living.parish.man;
+    assert!(man.held.is_none() && man.torch.take().is_some());
+    // Without one he only hears so, and other things stay in his hand.
+    man.hold(Thing::new("loaf"));
     it.press(K::KeyL);
     assert_eq!(it.living.cue().unwrap().0, "You have no torch");
+    assert!(it.his().torch.is_none() && it.his().held.is_some());
 }
 
 #[test]
