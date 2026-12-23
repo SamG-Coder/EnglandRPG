@@ -14,8 +14,9 @@ struct Torch {
     vec4 before;  // middle of its light in the last picture, w its power then
     vec4 line[8]; // middle of the flame from root to tip, w the age of the gas
     vec4 was[8];  // where the same gas was in the last picture, and in w of the
-                  // first four its smoke, the glow of its embers, its size, and
-                  // whether it is the candle of a lantern
+                  // first five its smoke, the glow of its embers, its size,
+                  // whether it is the candle of a lantern, and how much
+                  // daylight falls on the smoke
 };
 // Crumbs of fire in the air, see sparks.glsl. All places are in pixels.
 struct Spark {

@@ -1,0 +1,98 @@
+//! Somebody is needed elsewhere. He leaves what he is about and goes there by
+//! the same ways as always. If he goes to a person he stops before him and
+//! keeps after him. When it is over he goes back to his day.
+use super::*;
+
+/// The number of no place: where an errand leads.
+pub(super) const ERRAND: usize = usize::MAX;
+/// He looks for another way once the other one has moved so many metres, and
+/// sets out again when that one is so much farther off than he wants him.
+const MOVED: f32 = 0.6;
+const LEAVES: f32 = 0.8;
+/// Steps in which he finds the point where he stops, in metres.
+const STEP: f32 = 0.1;
+
+impl Villager {
+    /// The number of the place to which he goes.
+    pub(super) fn aim(&self) -> usize {
+        self.errand.map_or(self.place, |_| ERRAND)
+    }
+}
+
+/// Whether he has him before him from there.
+fn sees(floor: &Footing, from: Vec2, to: Vec2) -> bool {
+    let high = |p: Vec2| p.extend(floor.ground_height(p) + crate::footing::EYE);
+    floor.in_sight(high(from), high(to))
+}
+
+/// As much of a way as he goes to come so near.
+pub(super) fn up_to(way: &Way, errand: &Errand, floor: &Footing) -> Way {
+    let near = |p: Vec2| p.distance(errand.to.into()) < errand.near;
+    let mut end = way.length();
+    while end > 0. {
+        let p = way.at(end - STEP);
+        if !near(p) || !sees(floor, p, errand.to.into()) {
+            break;
+        }
+        end -= STEP;
+    }
+    way.first(end.max(0.))
+}
+
+impl Village {
+    /// Who has an errand now, and who no longer has one.
+    pub(super) fn heed(&mut self, now: &Now) {
+        let ends: Vec<Option<Vec2>> = (0..self.all.len())
+            .map(|i| self.stand(i, now).map(|(at, ..)| at))
+            .collect();
+        for (man, at) in self.all.iter_mut().zip(ends) {
+            let errand = now.parish.errands.get(&man.who).copied();
+            if errand.is_some() != man.errand.is_some() {
+                (man.way, man.asked, man.wait) = (None, None, 0.);
+                if !matches!(man.goes, Goes::Through(_)) {
+                    man.goes = Goes::Soon;
+                }
+            }
+            man.errand = errand;
+            if let Some((it, at)) = errand.zip(at) {
+                man.side = (Vec2::from(it.to) - at).normalize_or(man.side);
+            }
+        }
+    }
+
+    /// Whether he is where he wants to be.
+    pub(super) fn is_there(&self, i: usize, at: Vec2, now: &Now) -> bool {
+        let man = &self.all[i];
+        match (man.errand, man.round) {
+            (Some(errand), _) => {
+                let to = Vec2::from(errand.to);
+                at.distance(to) < errand.near + LEAVES && sees(now.floor, at, to)
+            }
+            (None, Some(round)) => at.distance(self.rounds.spot(round, man.place)[0]) <= THERE,
+            _ => true,
+        }
+    }
+
+    /// Whoever he goes to has moved on, and he goes after him without
+    /// stopping.
+    pub(super) fn follow(&mut self, i: usize, at: Vec2, now: &mut Now) -> Result<()> {
+        let man = &mut self.all[i];
+        let Some(errand) = man.errand else {
+            return Ok(());
+        };
+        let side = man.side;
+        if let Some((_, way)) = man.way.take() {
+            let fits = way.at(0.).distance(at) < START;
+            let old = self.course(i, now).filter(|_| fits);
+            if let Some(course) = old.map(|old| old.onto(way, errand.pace)) {
+                self.send(i, course, side, now);
+            }
+        } else if man.asked.is_none()
+            && man.wait <= 0.
+            && man.sought.distance(errand.to.into()) > MOVED
+        {
+            self.ask(i, ERRAND, None, now)?;
+        }
+        Ok(())
+    }
+}

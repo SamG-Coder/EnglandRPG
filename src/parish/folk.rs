@@ -43,6 +43,19 @@ pub struct Person {
     pub called: Option<([f32; 2], Moment)>,
 }
 
+/// Somebody goes somewhere else than his day would lead him. Whoever sends him
+/// keeps it up to date, and he goes back to his day once it is gone.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Errand {
+    /// Metres east and north.
+    pub to: [f32; 2],
+    /// He stops so many metres before it, and turns to it there.
+    pub near: f32,
+    /// Metres in a second.
+    pub pace: f32,
+}
+
 impl Person {
     /// He is in the parish.
     pub fn here(&self) -> bool {

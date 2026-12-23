@@ -16,7 +16,7 @@ const HOUR: f64 = 3600.;
 /// Seconds of the village in one second of a walk, and how much longer the
 /// way is than the straight line. Whoever has to be somewhere at an hour
 /// reckons with them.
-const CLOCK: f32 = 15.;
+pub(super) const CLOCK: f32 = 15.;
 const WINDING: f32 = 1.3;
 /// Hours by which somebody is always early or late, and by which one day
 /// differs from the next. Between two turns there is at least the third one.
@@ -55,7 +55,7 @@ pub struct Place {
     pub does: Act,
     /// The house that it belongs to.
     pub house: Option<String>,
-    at: Vec2,
+    pub at: Vec2,
     faces: Vec2,
     crowd: Crowd,
 }
@@ -331,6 +331,18 @@ impl Rounds {
         let due = self.due_in(days, who, now, false);
         let walk = self.rounds[who].hours(&self.places, [due.before, due.place]) * HOUR;
         self.places[due.place].does == Act::Work && due.since >= walk
+    }
+
+    /// Where somebody is at an hour that nobody has watched, and what he does
+    /// there. On his way he does nothing.
+    pub fn whereabouts(&self, days: &Days, who: usize, now: Moment) -> (Vec2, Option<Act>) {
+        let due = self.due_in(days, who, now, false);
+        let [from, to] = [due.before, due.place].map(|place| self.spot(who, place)[0]);
+        let walk = self.rounds[who].hours(&self.places, [due.before, due.place]) * HOUR;
+        if due.since < walk {
+            return (from.lerp(to, (due.since / walk) as f32), None);
+        }
+        (to, Some(self.places[due.place].does))
     }
 
     pub fn due(&self, who: usize, now: Moment, wet: bool) -> Due {

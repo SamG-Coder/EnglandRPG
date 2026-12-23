@@ -242,7 +242,7 @@ fn weather(day: i64, hour: f64) -> Sample {
 }
 
 impl Stage {
-    fn whole(cast: &[&str], eye: Vec2) -> Self {
+    pub(in crate::viewer::living) fn whole(cast: &[&str], eye: Vec2) -> Self {
         let (mut floor, mut gate) = village();
         gate.set(&mut floor, [true; 2]);
         let mut stage = Self::new(cast, Rounds::all(), floor, eye);
