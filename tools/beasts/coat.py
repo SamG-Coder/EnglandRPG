@@ -112,8 +112,8 @@ def flow(b):
 
 
 BAY = {
-    "body": (112, 73, 46), "red": (126, 75, 42), "pale": (150, 112, 78), "dark": (64, 40, 28), "point": (27, 23, 21),
-    "skin": (44, 38, 36), "horn": (74, 65, 56), "horn-dark": (42, 38, 35), "shell": (150, 124, 98),
+    "body": (96, 59, 36), "red": (108, 60, 33), "pale": (138, 100, 68), "dark": (52, 32, 23), "point": (23, 18, 16),
+    "skin": (38, 32, 30), "horn": (80, 69, 57), "horn-dark": (40, 34, 30), "shell": (140, 113, 88),
 }  # fmt: skip
 
 
@@ -156,14 +156,15 @@ def colours(b, kind=BAY):
     for y, z, size in ((-0.450, 0.445, 0.017), (0.590, 0.395, 0.012)):
         far = np.hypot((b.y - y) / 0.6, b.z - z) / size
         paint(ramp(1.15, 0.85, far) * (b.n[:, 0] * np.sign(b.p[:, 0]) < -0.3), "horn")
-    rough = np.full(len(b.p), 0.56, np.float32) + 0.05 * middle
+    rough = np.full(len(b.p), 0.62, np.float32) + 0.05 * middle
     hair = 1 - 0.75 * nose
-    rough += nose * -0.08
-    # Horn grows in rings and shows fine lines from the crown to the ground.
-    ring = np.sin(b.crown * 900 + 2.5 * noise(b.p, 0.05, 8)) * 0.5 + 0.5
+    rough += nose * -0.14
+    # Horn grows in rings, and streaks run from the crown to the ground.
+    ring = noise(np.stack([b.crown, b.p[:, 0] * 0.05, b.y * 0.05], 1), 0.0062, 8)
     angle = np.arctan2(b.p[:, 0] - np.sign(b.p[:, 0]) * 0.107, b.y - np.where(front, -0.52, 0.51))
-    lines = noise(np.stack([np.cos(angle) * 0.05, np.sin(angle) * 0.05, b.z * 0.06], 1), 0.0016, 9)
-    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.42 + 0.35 * noise(b.p, 0.03, 10) + 0.22 * lines + 0.18 * (ring - 0.5), 0, 1)[:, None]
+    turn = np.stack([np.cos(angle) * 0.05, np.sin(angle) * 0.05, b.z * 0.06], 1)
+    lines = 0.6 * noise(turn, 0.0075, 9) + 0.4 * noise(turn, 0.0034, 11)
+    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.40 + 0.25 * noise(b.p, 0.03, 10) + 0.45 * lines + 0.16 * ring, 0, 1)[:, None]
     # It is scuffed and pale near the ground.
     horn = horn * (1 + 0.55 * ramp(0.030, 0.008, b.z + 0.006 * middle)[:, None])
     out[:] = out + (horn - out) * b.horn[:, None]
@@ -177,6 +178,11 @@ def colours(b, kind=BAY):
     dust = 0.20 * ramp(0.42, 0.02, b.z) * np.clip(0.5 + noise(b.p, 0.05, 12) + 0.5 * small, 0, 1)
     out[:] = out + (linear((122, 106, 84)) - out) * dust[:, None]
     return out, np.clip(rough, 0.05, 1), hair
+
+
+def shine(b):
+    """How much of the light comes straight back. Hair throws it about, wet skin and horn do not."""
+    return 0.018 + 0.022 * np.maximum(b.horn, b.head * ramp(0.478, 0.505, b.s))
 
 
 STEP = 0.00036

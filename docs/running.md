@@ -133,6 +133,8 @@ The cast names the fitted men, eight at the most. The first is the player, and t
 ] }
 ~~~
 
+`"beasts": [ { "who": "bay", "body": "horse/bay/horse.json" } ]` beside the men lets horses stand on the green, three at the most. `python tools/beasts/make.py out/horse/work body flat paint small hair pack` makes the bay pony in about four minutes, from the numbers in [`tools/beasts`](../tools/beasts/pony.py) alone, and puts him into `out/horse/bay`. For now he stands there, breathes and listens. Nobody can touch or ride him yet.
+
 **X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **X** and **N** are yes and no when somebody asks him something. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. [Whoever he faces](../tools/combat/README.md#in-the-village) stands against him. **Z** held for half a second lays the sword down and shows his empty hands, and then he is not hurt any more. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting, and he goes on where he stood. Delete that file to begin on the first morning again. `--live-state FILE` goes on from another file and saves there.
 
 He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.

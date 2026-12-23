@@ -67,7 +67,7 @@ def along(line, share):
     return line[who, i] * (1 - f) + line[who, i + 1] * f
 
 
-def strands(body, r, lock, root, own, steps, length, gather, room, curl=0.004):
+def strands(body, r, lock, root, own, steps, length, gather, room, curl=0.0024):
     """Hairs beside their locks: apart at the root, together towards the tip."""
     s = np.linspace(0, 1, steps + 1)[None]
     line = along(lock[own], s * length[:, None])
@@ -136,20 +136,22 @@ def forelock(body, r, count):
 
 def tail(body, r, count):
     """From the whole of the dock. It hangs to below the hocks."""
-    line_y = np.array([0.560, 0.605, 0.640, 0.655, 0.662, 0.666])
-    line_z = np.array([1.165, 1.130, 1.070, 0.990, 0.910, 0.845])
+    line_y = np.array([0.575, 0.622, 0.645, 0.657, 0.667, 0.670])
+    line_z = np.array([1.133, 1.108, 1.060, 1.000, 0.930, 0.840])
 
     def roots(n):
         t = r.random(n) ** 0.85
         y, z = np.interp(t, np.linspace(0, 1, 6), line_y), np.interp(t, np.linspace(0, 1, 6), line_z)
-        turn = r.uniform(-2.3, 2.3, n) * (0.55 + 0.45 * t)
+        turn = r.uniform(-1.9, 1.9, n) * (0.55 + 0.45 * t)
         way = np.stack([np.sin(turn), np.cos(turn) * 0.95, np.cos(turn) * 0.25 * (1 - t)], 1)
-        way = coat.unit(way)
-        p = np.stack([np.zeros(n), y, z], 1) + way * 0.09
-        return body.land(p, -way), way, t
+        way, middle = coat.unit(way), np.stack([np.zeros(n), y, z], 1)
+        p = body.land(middle + way * 0.036, -way)
+        # Only the dock bears long hair, not the buttocks beside it.
+        own = np.linalg.norm(p - middle, axis=1) < 0.036
+        return p[own], way[own], t[own]
 
-    n = 170
-    lock, out, t = roots(n)
+    lock, out, t = roots(230)
+    n = len(lock)
     end = r.normal(0.34, 0.075, n).clip(0.20, 0.55)
     length = (lock[:, 2] - end) * 1.03
     way = coat.unit(out * [0.45, 0.35, 0.3] + [0, 0.10, -1])
@@ -160,11 +162,13 @@ def tail(body, r, count):
     s = np.linspace(0, 1, line.shape[1])[None]
     middle = np.stack([0.010 * np.sin(4 * line[..., 2]), np.interp(line[..., 2], [0.2, 0.8, 1.1], [0.695, 0.680, 0.660])], 2)
     line[..., :2] += (middle - line[..., :2]) * (0.45 * coat.ramp(0.25, 0.95, s))[..., None]
+    # But the tail is as thick as a thigh in the middle.
+    apart = r.normal(0, 1, (n, 1, 2)) * [0.027, 0.021]
+    line[..., :2] += apart * (coat.ramp(0.04, 0.50, s) * (1 - 0.4 * coat.ramp(0.7, 1.0, s)))[..., None]
     root, _, _ = roots(count)
-    root = root[root[:, 2] < 1.155]
     count = len(root)
     return strands(body, r, line, root, nearest(root, lock, r, 0.006), 16, r.uniform(0.50, 1.04, count),
-                   r.uniform(0.25, 0.80, count), r.uniform(0.0006, 0.010, count), 0.007)  # fmt: skip
+                   r.uniform(0.25, 0.80, count), r.uniform(0.0006, 0.010, count), 0.004)  # fmt: skip
 
 
 def feather(body, r, count):

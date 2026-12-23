@@ -93,6 +93,9 @@ def neck(f):
         (y, z), turn, half = between(crest, throat)
         stations.append((y, z, turn, 0, half, half, wide, wide, -0.03, nf, nb))
     f.add(Loft(stations, cap=0.03), 0.06)
+    # The great vein runs in a furrow above the windpipe.
+    f.cut(Cord([(0.082, -0.994, 1.163), (0.101, -0.885, 1.085), (0.119, -0.780, 1.008), (0.134, -0.735, 0.950)],
+               [0.002, 0.008, 0.009, 0.003]), 0.035)
 
 
 def skull(f):
@@ -128,15 +131,17 @@ def skull(f):
                 head(0.032, 0.40, 0.167), head(0.021, 0.48, 0.141)], [0.015, 0.0145, 0.0130, 0.0115, 0.012]), 0.03)
     # Below the eye the bone makes a straight ridge that ends all at once.
     h.add(Cord([head(0.071, 0.215, 0.112), head(0.0570, 0.28, 0.106), head(0.0480, 0.335, 0.097)],
-               [0.0110, 0.0090, 0.0055]), 0.026)
+               [0.0122, 0.0102, 0.0062]), 0.021)
     # The arch from the eye to the joint of the jaw, and the brow above the eye.
     h.add(Cord([head(0.074, 0.205, 0.106), head(0.078, 0.155, 0.108), head(0.066, 0.095, 0.100)],
-               [0.012, 0.012, 0.014]), 0.03)
+               [0.013, 0.013, 0.014]), 0.025)
     h.add(Cord([head(0.052, 0.108, 0.034), head(0.074, 0.150, 0.044), head(0.0815, 0.186, 0.046), head(0.068, 0.224, 0.050)],
                [0.012, 0.0125, 0.0115, 0.009]), 0.032)
-    h.cut(ball(head(0.0985, 0.124, 0.074), (0.030, 0.023, 0.011), SIDE), 0.028)
+    h.cut(ball(head(0.0965, 0.124, 0.074), (0.030, 0.023, 0.011), SIDE), 0.024)
     # The muscle between the ridge and the jaw fills the hollow of the cheek.
     h.add(Muscle(head(0.044, 0.225, 0.178), head(0.026, 0.445, 0.112), 0.040, 0.020, way(1, 0, 0), 2.3), 0.03)
+    # The edge of the grinding muscle, where the vessels of the face go over the jaw.
+    h.cut(Cord([head(0.0690, 0.266, 0.140), head(0.0655, 0.266, 0.172), head(0.0565, 0.260, 0.207)], [0.0003, 0.0032, 0.0010]), 0.035)
     h.soften(0.004)
     eye(h)
     muzzle(h)
@@ -170,7 +175,7 @@ def eye(h):
     h.cut(Cord([at(-66, 14, 0.0262), at(-46, 40, 0.0258), at(-10, 55, 0.0256), at(28, 53, 0.0256), at(58, 34, 0.0262)],
                [0.0002, 0.0010, 0.0014, 0.0012, 0.0002]), 0.006)
     h.cut(Cord([at(-56, -22, 0.0262), at(-20, -46, 0.0258), at(24, -46, 0.0258), at(58, -30, 0.0262)],
-               [0.0002, 0.0008, 0.0008, 0.0002]), 0.006)
+               [0.0001, 0.0004, 0.0004, 0.0001]), 0.007)
     h.cut(LIDS, 0.0022)
 
 
@@ -227,10 +232,14 @@ def shoulder(f):
     # Two shallow swellings of the breast with a furrow between them.
     f.add(Muscle((0.045, -0.702, 0.950), (0.108, -0.615, 0.715), 0.058, 0.050, (0.45, -1, 0), 2.2), 0.06)
     f.cut(Cord([(0, -0.780, 0.92), (0, -0.772, 0.84), (0, -0.735, 0.74)], [0.004, 0.014, 0.008]), 0.03)
-    # A shallow groove in front of the shoulder blade.
-    f.cut(Cord([(0.128, -0.560, 1.190), (0.172, -0.632, 1.050), (0.202, -0.690, 0.930)], [0.001, 0.003, 0.001]), 0.06)
+    # A groove in front of the shoulder blade, and one behind the muscles that end at the elbow.
+    f.cut(Cord([(0.128, -0.560, 1.190), (0.172, -0.632, 1.050), (0.202, -0.690, 0.930)], [0.002, 0.0062, 0.002]), 0.055)
+    f.cut(Cord([(0.226, -0.258, 1.020), (0.246, -0.274, 0.900), (0.238, -0.312, 0.790), (0.206, -0.348, 0.705)],
+               [0.002, 0.007, 0.012, 0.007]), 0.04)
+    # The ridge along the blade.
+    f.add(Muscle((0.128, -0.462, 1.150), (0.196, -0.600, 0.950), 0.020, 0.015, (1, 0, 0.3), 2.2), 0.07)
     f.add(ball((0.153, -0.620, 0.862), (0.036, 0.044, 0.075)), 0.07)
-    f.cut(Cord([(0.215, -0.500, 0.960), (0.232, -0.470, 0.860), (0.226, -0.440, 0.780)], [0.004, 0.010, 0.006]), 0.04)
+    f.cut(Cord([(0.215, -0.500, 0.960), (0.232, -0.470, 0.860), (0.226, -0.440, 0.780)], [0.005, 0.014, 0.008]), 0.035)
 
 
 def fore(f):
@@ -283,9 +292,9 @@ def fetlock(f, x, y, z, slope, toe, heel, wide, horn):
     top = np.array([y, z])
     rows = [(*top, 90 - slope, x, 0.030, 0.034, 0.030, 0.030, 0, 2.2, 2.2),
             (*(top + a * 0.040), 90 - slope, x, 0.0280, 0.0300, 0.0300, 0.0300, 0, 2.2, 2.2),
-            (*(middle - a * 0.020), turn + 4, x, half * 0.84, half * 0.90, wide * 0.74, wide * 0.74, 0, 2.2, 2.3),
-            (*(middle - a * 0.004), turn, x, half + 0.0015, half + 0.0015, wide * 0.845, wide * 0.845, 0, 2.1, 2.4),
-            (*(middle + a * 0.016), turn, x, half * 0.85, half * 0.85, wide * 0.70, wide * 0.70, 0, 2.1, 2.4)]
+            (*(middle - a * 0.020), turn + 4, x, half * 0.85, half * 0.93, wide * 0.77, wide * 0.77, 0, 2.2, 2.4),
+            (*(middle - a * 0.004), turn, x, half + 0.0010, half + 0.0030, wide * 0.900, wide * 0.900, 0, 2.05, 2.6),
+            (*(middle + a * 0.016), turn, x, half * 0.85, half * 0.85, wide * 0.74, wide * 0.74, 0, 2.1, 2.5)]
     f.add(Loft(rows, cap=0.01), 0.02)
 
 
@@ -311,7 +320,12 @@ def hoof(f, x, toe, heel, wide, slope):
     along = rear - front
     n = np.array([0, -along[1], along[0]]) / np.linalg.norm(along)
     low, high = [float(a[0]) for a in h.axes], [float(a[-1]) for a in h.axes]
-    h.cut(HalfSpace(-n, float(-n[1:] @ front), low, high), 0.004)
+    h.cut(HalfSpace(-n, float(-n[1:] @ front), low, high), 0.006)
+    # Bits have broken out of the edge above the iron.
+    for turn, size in ((-62, 0.0050), (-18, 0.0042), (33, 0.0058), (71, 0.0044), (118, 0.0052)):
+        c, s = np.sin(np.radians(turn)), np.cos(np.radians(turn))
+        h.cut(ball((x + c * wide * 1.02, (toe + heel) / 2 - s * (heel - toe) * 0.51, SHOE), (0.0040, size * 1.7, size * 0.8),
+                   np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])), 0.002)
     # The sole is hollow. The frog lies in it like a wedge, with a cleft on either side.
     middle = (toe + heel) / 2
     h.cut(ball((x, middle, -0.004), (wide * 0.74, 0.044, 0.021), full=2.6), 0.004)
@@ -337,7 +351,8 @@ def quarter(f):
     f.add(ball((0.148, 0.270, 1.130), (0.050, 0.085, 0.056)), 0.07)
     # Furrows between the great muscles of the thigh, along the croup, and the hollow of the flank.
     f.cut(Cord([(0.150, 0.640, 1.090), (0.205, 0.615, 0.970), (0.222, 0.580, 0.850), (0.200, 0.545, 0.720)],
-               [0.004, 0.010, 0.010, 0.004]), 0.03)
+               [0.005, 0.016, 0.015, 0.006]), 0.028)
+    f.cut(Cord([(0.212, 0.350, 1.075), (0.241, 0.395, 0.960), (0.238, 0.372, 0.850)], [0.001, 0.0045, 0.001]), 0.065)
     f.cut(Cord([(0, 0.190, 1.262), (0, 0.330, 1.288), (0, 0.460, 1.268), (0, 0.560, 1.208)], [0.002, 0.014, 0.014, 0.004]), 0.04)
     f.add(ball((0.179, 0.318, 0.775), (0.032, 0.052, 0.078)), 0.06)
     f.add(Muscle((0.182, 0.335, 0.850), (0.158, 0.105, 0.680), 0.046, 0.024, (1, 0, -0.35), 2.2), 0.09)

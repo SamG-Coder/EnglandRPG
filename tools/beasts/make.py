@@ -181,7 +181,7 @@ def eyes():
     rim = coat.ramp(36, 41, np.degrees(far))
     white = coat.ramp(46, 60, np.degrees(far))
     rays = 0.75 + 0.25 * np.sin(turn * 37 + 3 * np.sin(turn * 5)) * np.sin(np.degrees(far) * 0.5)
-    c = coat.linear((66, 40, 22)) * rays[..., None]
+    c = coat.linear((50, 29, 17)) * rays[..., None]
     c = c + (coat.linear((8, 7, 8)) - c) * pupil[..., None]
     c = c + (coat.linear((24, 17, 13)) - c) * rim[..., None]
     c = c + (coat.linear((120, 104, 92)) - c) * white[..., None]
@@ -237,7 +237,7 @@ def small(work):
         p, t = shoe(f, toe, heel)
         n = mesh.normals(p, t)
         rust = np.clip(0.5 + 0.6 * coat.noise(p, 0.012, 4) + 0.3 * coat.noise(p, 0.003, 5), 0, 1)[:, None]
-        c = coat.linear((62, 58, 56)) * (1 - rust) + coat.linear((82, 58, 42)) * rust
+        c = coat.linear((62, 58, 56)) * (1 - rust) + coat.linear((68, 53, 42)) * rust
         say("shoe", end, len(t))
         parts += [(p, n, t, c, 0.48, 0.070, f"{end}-coffin-left"), (p * [-1, 1, 1], n * [-1, 1, 1], t[:, ::-1], c, 0.48, 0.070, f"{end}-coffin-right")]
     k = rig.Skeleton()
@@ -267,7 +267,7 @@ def hairs(work, only=None):
     out = {}
     for name, line, wide in (
         ("mane", hair.mane(body_, r, 12_000), 0.00016), ("forelock", hair.forelock(body_, r, 2_600), 0.00014),
-        ("tail", hair.tail(body_, r, 9_500), 0.00017), ("feather", hair.feather(body_, r, 8_000), 0.00010),
+        ("tail", hair.tail(body_, r, 12_000), 0.00017), ("feather", hair.feather(body_, r, 8_000), 0.00010),
     ):  # fmt: skip
         n, rings = line.shape[:2]
         say(name, n, "hairs", n * (rings - 1), "pieces")
@@ -323,7 +323,8 @@ def pack(work):
     old = f["old"]
     rows = np.zeros((len(old), 16), np.float32)
     # The chart has the roughness and the colour. This leaves them as they are.
-    rows[:, 0:3], rows[:, 3], rows[:, 4:7], rows[:, 7], rows[:, 8:11] = d["p"][old], 1, d["n"][old], 0.040, 1
+    shine = coat.shine(coat.Place(d["p"], d["n"]))
+    rows[:, 0:3], rows[:, 3], rows[:, 4:7], rows[:, 7], rows[:, 8:11] = d["p"][old], 1, d["n"][old], shine[old], 1
     rows[:, 12:14], rows[:, 14] = f["uv"] / CHART, -3
     hold = rig.three(d["w"].astype(float))[old]
     small = np.zeros(len(e["own"]), hold.dtype)
