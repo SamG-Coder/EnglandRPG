@@ -21,7 +21,7 @@ import objects
 from corn import STALKS, TAU, ease, unit
 
 ARMFUL = (0.355, 0.215, 0.195)  # half its size along X, Y and Z, without what sticks out
-STEMS, BLADES, FINE = 1240, 300, 360
+BUNCHES, STEMS, BLADES, FINE = 190, 1060, 300, 360
 #: Hay is cut green and dries grey green, straw coloured and brown.
 GREEN = np.array([(0.66, 0.78, 0.44), (0.82, 0.90, 0.56), (0.56, 0.68, 0.38), (0.94, 0.92, 0.66), (0.70, 0.64, 0.42), (0.78, 0.84, 0.52)])
 # The wisp: half its length, how far its two legs lie apart, and how thick.
@@ -74,8 +74,11 @@ def hay_armful():
     p = egg.skin(way * ARMFUL, 0.87) + rng.normal(0, 0.006, way.shape)
     p[:, -1] = p[:, 0]
     uv = corn.on_mat(p[..., 0] + 0.5, np.broadcast_to(np.arange(around + 1) * (corn.MAT[1] - 1) * corn.MAT_PITCH, p.shape[:2]))
-    v = corn.surface(p, p / np.square(ARMFUL), uv, np.array([0.33, 0.37, 0.21]))
+    v = corn.surface(p, p / np.square(ARMFUL), uv, np.array([0.25, 0.28, 0.16]))
     parts = [(v.reshape(-1, 16), corn.lattice(high, around + 1).astype("<u4"))]
+    # Over it many stems lie side by side, a few together to a face.
+    path = egg.lay(rng, BUNCHES, (0.20, 0.42), (0.88, 0.93), 0.02, 4)
+    parts.append(corn.tubes(path, 0.0065, unit(path), rng.integers(STALKS, size=BUNCHES), rng.uniform(0, 0.6, BUNCHES), sides=3, flat=0.5, tint=green(rng, BUNCHES, 0.50, 0.85), wide=7))
     # Stems, thinner than straw, and dry blades between them.
     path = egg.lay(rng, STEMS, (0.22, 0.52), (0.84, 1.03), 0.07, 4)
     size = rng.uniform(0.0008, 0.0014, STEMS)[:, None] * np.linspace(1.15, 0.70, 4)
