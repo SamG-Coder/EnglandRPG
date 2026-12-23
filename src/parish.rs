@@ -2,6 +2,7 @@
 //! and what is going on around him. It knows nothing of pictures. The systems
 //! in `viewer::living` change it and make the scene follow, and one file
 //! keeps all of it.
+mod beat;
 mod body;
 mod calendar;
 mod calling;
@@ -23,6 +24,7 @@ mod watch;
 mod witness;
 pub mod words;
 mod work;
+pub use beat::{Beat, Met};
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
 pub use debt::Debt;
@@ -124,6 +126,8 @@ pub struct Parish {
     /// he offers.
     #[serde(default)]
     pub service: Service,
+    #[serde(default)]
+    pub beat: Beat,
     #[serde(skip)]
     pub offered: Option<(String, Moment)>,
     /// The day on which his master has told him last what comes first.
@@ -202,6 +206,7 @@ impl Parish {
             lying: vec![],
             worked: BTreeMap::new(),
             service: Service::default(),
+            beat: Beat::default(),
             offered: None,
             greeted: None,
             laden: None,
