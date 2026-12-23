@@ -24,6 +24,7 @@ from holding_build_parts import ENDS, SKINS
 import stable_ground as plan
 import stable_house
 import stable_places
+from stable_stone import Wall
 import stable_yard
 
 # Meshes of the village that grow and lie along the edge of the yard.
@@ -51,8 +52,7 @@ def growth(land, village, rng):
         for t in rng.uniform(0., 1., round(length*3.4)):
             p = a+(b-a)*t+rng.normal(0., .22, 2)
             spots.append(p)
-    for (a, b), side in ((([.22, -65.25], [-.5, -69.95]), 1.), (([-1.74, -73.8], [-2.68, -78.45]), 1.),
-                         (([-2.45, -79.0], [1.75, -79.42]), -1.)):
+    for (a, b), side in zip(stable_yard.WALLS, (1., 1., -1.)):
         a, b = np.array(a), np.array(b)
         d = (b-a)/np.linalg.norm(b-a)
         for t in rng.uniform(0., 1., 14):
@@ -76,6 +76,38 @@ def growth(land, village, rng):
     return rows
 
 
+def unseen(name, land, walls, p):
+    """Corners in the ground, within a wall or in the closed cottage."""
+    x, y, z = p.T
+    hidden = z < land.height(x, y)-.06
+    if name.startswith('Stable yard | C'):
+        for wall in walls:
+            hidden |= wall.holds(p)
+    if name.startswith('Stable cottage'):
+        u, v = plan.uv(x, y)
+        spec = stable_house.COTTAGE
+        roof = plan.UPPER+spec.spring+(plan.HALF-abs(v))*spec.pitch
+        hidden |= (u > plan.COTTAGE+.27) & (u < -.13) & (abs(v) < plan.HALF-.27) & (z < roof+.1)
+    return hidden
+
+
+def trim(land, walls, v, faces, parts):
+    """Leave out the triangles that nobody can see, and then their corners."""
+    kept, first = [], 0
+    for part in parts:
+        tri = faces[first:first+part['triangles']]
+        first += part['triangles']
+        lo, hi = tri.min(), tri.max()+1
+        hidden = unseen(part['name'], land, walls, v[lo:hi, :3].astype(float))
+        tri = tri[~hidden[tri-lo].all(axis=1)]
+        part['triangles'] = len(tri)
+        kept.append(tri)
+    faces = np.concatenate(kept)
+    used = np.zeros(len(v), bool)
+    used[faces] = True
+    return v[used], (np.cumsum(used)-1)[faces].astype('<u4')
+
+
 def write(path, raw, village, land, boxes, patches):
     """Join the ground and the water to the mapped parts. A map is named and
     not brought along, so each has to be the very one of the village."""
@@ -93,7 +125,9 @@ def write(path, raw, village, land, boxes, patches):
     address = {made[name]['address']: k for k, name in enumerate(names)}
     v[:, 14] = np.vectorize(address.__getitem__, otypes='f')(v[:, 14].astype(int))
     parts = data['parts']
-    chunks, triangles, first = [v], [faces], n
+    v, faces = trim(land, [Wall(land, *ends) for ends in stable_yard.WALLS], v, faces, parts)
+    parts = [part for part in parts if part['triangles']]
+    chunks, triangles, first = [v], [faces], len(v)
     for name, map_name, (corners, tri) in (
             ('Ground | Stable yard', 'ground', plan.mesh(land, village, plan.read(village))),
             ('Stable yard | water in the trough', 'ripples', stable_yard.water(land))):

@@ -4,27 +4,33 @@ import numpy as np
 import holding_rick as rick
 import stable_ground as plan
 from aperture_craft import TAU, colour, cos, mix, noise, ramp, sin, timber
-from holding_rubble import PALE as CHALK, chalk
+from holding_rubble import PALE as CHALK
 from holding_yard_forms import IRON, OAK, PALE, RIND, UP, X, Y, cut_pole, lump, rod, stem
 from holding_yard_gate import hurdle
-from holding_yard_rows import wall
 from holding_yard_surface import (BARK, CORD, EARTH, METAL, STONE, STRAW, TIMBER, WICKER,
                                   YardGroup as Group)
+from stable_stone import Rubble, Wall, block, ring
 from stable_straw import HAY, pile, scattered, stalks
 
 ROPE = np.array([.33, .245, .142])
+# Cut ends that have stood in the rain for years, hay and straw a summer long.
+GREY = np.array([.205, .172, .132])
+FADED = np.array([.405, .335, .175])
+CAP = np.array([.42, .315, .165])
 POSTS = np.array([[-.62, -70.25], [-1.62, -73.5]])
-STACK = np.array([1.22, -66.45])
+STACK = np.array([1.50, -66.5])
 TROUGH = np.array([-1.42, -75.0])
 LEVEL = .335
 RAIL = np.array([[-1.35, -78.05], [1.6, -78.35]])
 STEP = np.array([-.02, -69.92])
 SLEDGE = np.array([.42, -68.35])
-HEAP = (3.95, 6.45, 1.75)
+HEAP = (4.05, 6.55, 1.6)
+# Walls of dry chalk to the lane, left and right of the entrance, and south.
+WALLS = (([.22, -65.25], [-.5, -69.95]), ([-1.74, -73.8], [-2.68, -78.45]), ([-2.45, -79.0], [1.75, -79.42]))
 # The fence of the close, from the cottage round to its gate.
-FENCE = np.array([[8.98, -62.98], [11.7, -62.35], [17.2, -64.4], [18.9, -71.6], [16.7, -80.6],
+FENCE = np.array([[10.07, -63.12], [11.9, -62.5], [17.2, -64.4], [18.9, -71.6], [16.7, -80.6],
                   [9.3, -82.4], plan.GATE[1]])
-STOP = np.array([[4.4, -80.2], [6.62, -79.72]])
+STOP = np.array([[4.4, -80.2], [7.74, -79.84]])
 PANEL = 2.
 HURDLES = tuple('Stable close | '+kind+' hurdle' for kind in ('straight', 'leaning', 'patched'))
 
@@ -49,13 +55,17 @@ def strip(boxes, a, b, half):
 
 
 def walls(land, boxes):
-    g = Group('Stable yard | chalk walls', STONE)
-    rng = np.random.default_rng(77)
-    for a, b in (([.22, -65.25], [-.5, -69.95]), ([-1.74, -73.8], [-2.68, -78.45]),
-                 ([-2.45, -79.0], [1.75, -79.42])):
-        wall(g, land, np.array([*a, 0.]), np.array([*b, 0.]), rng, [])
-        strip(boxes, a, b, .24)
-    return g
+    h = Rubble('Stable yard', 77, 1.08)
+    g = Group('Stable yard | chalk off the walls', STONE)
+    rng = np.random.default_rng(78)
+    for a, b in WALLS:
+        wall = Wall(land, a, b)
+        wall.lay(h)
+        wall.spill(g, land, rng)
+        strip(boxes, a, b, .25)
+    for part in h.groups.values():
+        part.remember()
+    return [*h.groups.values(), g]
 
 
 def posts(land, boxes):
@@ -64,7 +74,7 @@ def posts(land, boxes):
     iron = Group('Stable yard | gate irons', METAL)
     for k, p in enumerate(POSTS):
         root, top = at(land, p, -.5), at(land, p, 1.34-.1*k)
-        cut_pole(g, root, top, .105, 311+k, bark=RIND*1.2, sides=26)
+        cut_pole(g, root, top, .105, 311+k, bark=RIND*1.2, sap=GREY, sides=26)
         boxes.append([p[0]-.13, p[1]-.13, p[0]+.13, p[1]+.13])
     north, south = plan.GATE
     for k, p in enumerate((north, south)):
@@ -110,24 +120,24 @@ def dunghill(land, boxes):
     straw = Group('Stable yard | spent straw', STRAW)
     rng = np.random.default_rng(919)
     a, b, reach = HEAP
-    u = np.linspace(a-.12, b+.12, 116)
-    v = np.linspace(0., reach+.12, 84)
+    u = np.linspace(a-.32, b+.32, 120)
+    v = np.linspace(0., reach+.40, 84)
     uu, vv = np.meshgrid(u, v, indexing='ij')
     x, y = plan.xy(uu, -plan.HALF+.08-vv)
 
     def swell(uu, vv):
-        s = np.clip(abs((uu-.5*(a+b))/(.5*(b-a))), 0., 1.05)
-        t = np.clip(vv/reach, 0., 1.05)
+        s, t = abs(uu-.5*(a+b))/(.5*(b-a)), np.maximum(vv/reach, 0.)
         return .92*np.clip(1.-s**2.7, 0., 1.)*np.clip(1.-t**1.9, 0., 1.)
     body = swell(uu+.10*noise(vv*2.1, uu*2.3, 2), vv+.12*noise(uu*2.4, vv*1.7, 4))
     rough = noise(uu*4.3, vv*4.1, 5)+.6*noise(uu*9.7, vv*9.3, 6)+.45*noise(uu*21., vv*19., 7)
-    z = land.height(x, y)-.03+body+.052*rough*ramp(body, .02, .3)
+    # Beyond its foot the sheet goes under the ground.
+    z = land.height(x, y)-.05+body+.052*rough*ramp(body, .02, .3)
     xyz = np.stack((x, y, z), axis=-1)
-    fresh = ramp(body+.2*rough, .5, .95)
-    tint = mix([.074, .05, .031], [.152, .104, .055], fresh)
+    fresh = ramp(body+.2*rough, .4, .9)
+    tint = mix([.092, .064, .038], [.192, .137, .073], fresh)
     wet = ramp(body+.05*rough, .24, .04)
-    tint = colour(tint, (1.+.24*rough)*(1.-.35*wet))
-    g.grid(xyz, tint, .02+.03*wet, .87-.28*wet)
+    tint = colour(tint, (1.+.24*rough)*(1.-.3*wet))
+    g.grid(xyz, tint, .015+.01*wet, .88-.12*wet)
     du = np.gradient(xyz, axis=0)
     dv = np.gradient(xyz, axis=1)
     n = np.cross(dv, du)
@@ -135,19 +145,14 @@ def dunghill(land, boxes):
     n *= np.sign(n[..., 2:])
     show = (body > .05).ravel()
     p, q = xyz.reshape(-1, 3)[show], n.reshape(-1, 3)[show]
-    pile(straw, rng, land.height, 5200, p, q, .24, dark=.55)
-    pile(straw, rng, land.height, 1500, p, q, .30, dark=.95)
-    for s, e in ((a+.05, a+.65), (a+.65, a+1.25), (a+1.25, a+1.85), (a+1.85, b-.05)):
-        far = reach*(.72 if s == a+.05 or e == b-.05 else .86)
+    pile(straw, rng, land.height, 5400, p, q, .26, dark=.62, radius=(.0015, .0034))
+    pile(straw, rng, land.height, 2600, p, q, .32, dark=.98, radius=(.0015, .0034))
+    edges = np.linspace(a+.1, b-.1, 5)
+    for k, (s, e) in enumerate(zip(edges[:-1], edges[1:])):
+        far = reach*(.86 if k in (1, 2) else .66)
         for d in np.arange(.12, far, .24):
             strip(boxes, plan.xy(s, -plan.HALF-d), plan.xy(e, -plan.HALF-d), .12)
     return g, straw
-
-
-def ring(a, b, count=72, power=5.):
-    t = TAU*np.arange(count)/count
-    c, s = cos(t), sin(t)
-    return np.stack((a*np.sign(c)*abs(c)**(2./power), b*np.sign(s)*abs(s)**(2./power)), axis=1)
 
 
 def trough_frame(land):
@@ -181,7 +186,7 @@ def trough(land, boxes):
     for s in (-.55, .55):
         p = TROUGH+s*d
         low = land.height(*p)-.07
-        chalk(stones, np.r_[p, low], np.r_[e, 0.], .66, z-low+.012, .24, 60+int(s*10), CHALK*.72, 0.)
+        block(stones, np.r_[p, low], np.r_[e, 0.], (.66, .25, z-low+.012), 60+int(s*10), CHALK*.8)
     strip(boxes, TROUGH-.86*d, TROUGH+.86*d, .25)
     return g, stones
 
@@ -196,8 +201,8 @@ def water(land):
     v = np.zeros((len(p), 16), '<f4')
     v[:, :2], v[:, 2] = p, z+LEVEL
     v[:, 6] = 1.
-    # The look of the pond, from holding_pond. It is two hands deep here.
-    v[:, 7] = (.30-.2)/.40
+    # The look of the pond, from holding_pond. It calls so little water calm.
+    v[:, 7] = (.30-.05)/.40
     v[:, 8:11] = [.96, .71, 1.19]
     v[:, 12:14] = p/2.14
     v[:, 15] = 1.333
@@ -218,7 +223,7 @@ def rail(land, boxes):
     level = np.polyfit([.03, .5, .97], [p[2]+1.06 for p in tops], 1)
     for k, (t, p) in enumerate(zip((.03, .5, .97), tops)):
         top = np.r_[p[:2], np.polyval(level, t)-.03]
-        cut_pole(g, p-.45*UP, top, .066, 520+k, bark=RIND*1.25, sides=22)
+        cut_pole(g, p-.45*UP, top, .066, 520+k, bark=RIND*1.25, sap=GREY, sides=22)
         boxes.append([p[0]-.09, p[1]-.09, p[0]+.09, p[1]+.09])
     p = np.r_[a-.12*d, np.polyval(level, -.04)]
     q = np.r_[b+.12*d, np.polyval(level, 1.04)]
@@ -242,8 +247,8 @@ def mounting_stone(land, boxes):
     g = Group('Stable yard | mounting stone', STONE)
     d = unit([-.15, -.99])
     p = at(land, STEP, -.07)
-    chalk(g, p, np.r_[d, 0.], .92, .31, .64, 9041, CHALK*.93, 0., True)
-    chalk(g, p+.285*UP+np.r_[.13*d, 0.], np.r_[d, 0.], .56, .245, .50, 9042, CHALK*1.03, 0., True)
+    block(g, p, np.r_[d, 0.], (.94, .62, .31), 9041, CHALK*.78)
+    block(g, p+.295*UP+np.r_[.17*d, 0.], np.r_[d, 0.], (.56, .53, .24), 9042, CHALK*.86)
     for k in range(9):
         a = 2.4*k
         q = STEP+.55*np.array([cos(a), sin(a)*.8])
@@ -253,58 +258,63 @@ def mounting_stone(land, boxes):
 
 
 def haystack(land, boxes):
-    """A small stack on a round stand of chalk, drawn from the side of the door."""
+    """A small stack on a round stand of chalk under a cap of straw."""
     rock = Group('Stable yard | stand of the haystack', STONE)
     bed = Group('Stable yard | bed of the haystack', EARTH)
     hay = Group('Stable yard | haystack', STRAW)
     rng = np.random.default_rng(626)
     a = TAU*np.arange(40)/40
-    base = max(land.height(STACK[0]+.72*cos(t), STACK[1]+.72*sin(t)) for t in a)+.10
+    base = max(land.height(STACK[0]+.8*cos(t), STACK[1]+.8*sin(t)) for t in a)+.10
 
     def height(u, v):
-        return land.height(STACK[0]+u, STACK[1]+v)-base
+        return land.height(STACK[0]+1.17*u, STACK[1]+1.17*v)-base
     rick.footing(rock, bed, height, rng)
     for g in (rock, bed):
-        g.points = [p+np.r_[STACK, base] for p in g.points]
+        g.points = [p*[1.17, 1.17, 1.]+np.r_[STACK, base] for p in g.points]
 
-    def face(a, t):
-        r = np.interp(t, [0., .06, .3, .52, .68, .82, .93, 1.], [.70, .82, .90, .86, .70, .45, .2, .03])
-        cut = .13*np.exp(-((np.angle(np.exp(1j*(a+.75))))/.55)**2)*ramp(t, .62, .4)
-        lumps = .035*noise(3.*cos(a)+4., 3.*sin(a)+5.*t, 3)+.02*noise(8.*cos(a), 8.*sin(a)+11.*t, 4)
-        r = r+(lumps-cut)*ramp(t, 1., .85)
-        z = .04+2.16*t+.02*noise(5.*cos(a), 5.*sin(a), 8)
-        return np.stack((r*cos(a), r*sin(a)*.96, z), axis=-1)+np.r_[STACK, base]
-    a, t = TAU*np.arange(150)/150, np.linspace(0., 1., 58)[:, None]
-    xyz = face(a[None, :], t)
-    shade = .56+.17*noise(9.*cos(a)+3.*t, 9.*sin(a)+6.*t, 5)+.12*t
-    hay.grid(xyz, colour(HAY*[1.06, 1., .98], shade), .012, .88, around=True, caps=True)
-    n = 11000
-    a, t = rng.uniform(0., TAU, n), rng.beta(1.05, 1.25, n)
-    size = rng.uniform(.05, .17, n)
-    s = np.array([0., .35, .7, 1.])
-    tt = np.clip(t[:, None]-size[:, None]*s, 0., 1.)
-    aa = a[:, None]+rng.normal(0., .11, n)[:, None]*s
-    paths = face(aa, tt)
-    out = np.stack((cos(aa), sin(aa), .3+0.*aa), axis=-1)
-    paths += out*np.array([-.02, .008, .013, .02])[None, :, None]*rng.uniform(.4, 1.9, (n, 1, 1))
-    tint = HAY*rng.uniform(.6, 1.35, (n, 1))
-    stalks(hay, paths, rng.uniform(.0012, .0026, n), tint)
+    def face(a, t, out=0.):
+        r = np.interp(t, [0., .05, .18, .36, .52, .66, .78, .88, .95, 1.],
+                      [.80, .90, .99, 1.02, .97, .84, .65, .42, .22, .04])
+        lumps = .055*noise(1.6*cos(a)+4., 1.6*sin(a)+2.1*t, 3)+.028*noise(5.*cos(a), 5.*sin(a)+7.*t, 4)
+        r = r+lumps*ramp(t, 1., .85)
+        # A knife has taken hay off the side towards the stable, straight down.
+        side = np.maximum(cos(a+.75), .05)
+        r = r+(np.minimum(r, (.60+.02*noise(9.*sin(a), 14.*t, 6))/side)-r)*ramp(t, .60, .53)+out
+        z = .04+2.12*t+.03*noise(2.*cos(a), 2.*sin(a), 8)+.45*np.asarray(out)
+        return np.stack((r*cos(a)+.09*t*t, r*sin(a)-.06*t*t, z), axis=-1)+np.r_[STACK, base]
+
+    def lay(count, low, high, sizes, out, tint, radius):
+        """Stems that run down over the face, their feet a little proud of it."""
+        a, t = rng.uniform(0., TAU, (count, 1)), rng.uniform(low, high, (count, 1))
+        s = np.array([[0., .35, .7, 1.]])
+        t = np.clip(t-rng.uniform(*sizes, (count, 1))*s, 0., 1.)
+        paths = face(a+rng.normal(0., .11, (count, 1))*s, t,
+                     out[0]+out[1]*(s-.25)*rng.uniform(.4, 1.9, (count, 1)))
+        stalks(hay, paths, rng.uniform(*radius, count), tint*rng.uniform(.62, 1.3, (count, 1)))
+    ring_a, t = TAU*np.arange(150)/150, np.linspace(0., .72, 42)[:, None]
+    shade = .62+.18*noise(9.*cos(ring_a)+3.*t, 9.*sin(ring_a)+6.*t, 5)+.12*t
+    hay.grid(face(ring_a[None], t), colour(FADED, shade), .012, .88, around=True, caps=True)
+    lay(9000, .02, .68, (.05, .17), (0., .03), FADED, (.0012, .0026))
+    # Drawn straw keeps the rain out. Its foot stands clear of the hay.
+    t = np.r_[.60, .585, np.linspace(.59, 1., 24)][:, None]
+    out = np.r_[-.03, .02, np.linspace(.062, .03, 24)][:, None]
+    ragged = .012*noise(13.*cos(ring_a), 13.*sin(ring_a), 9)*ramp(t, .7, .6)
+    streak = noise(23.*cos(ring_a)+t, 23.*sin(ring_a)+t, 10)
+    hay.grid(face(ring_a[None], t+ragged, out), colour(CAP, .66+.24*streak), .013, .86, around=True, caps=True)
+    lay(4200, .64, 1., (.07, .16), (.05, .022), CAP, (.0016, .0032))
     x, y = STACK[0]+rng.normal(.25, .75, 1500), STACK[1]+rng.normal(-.35, .8, 1500)
     ok = (np.hypot(x-STACK[0], y-STACK[1]) > .75) & (plan.uv(x, y)[1] < -2.6)
     scattered(hay, rng, land.height, x[ok], y[ok], .27, base=HAY, lift=.03)
-    # Two ropes with stones on them hold the top.
-    rope = Group('Stable yard | ropes of the haystack', CORD)
-    for k, turn in enumerate((.4, 1.9)):
-        for side in (0., np.pi):
-            t = np.linspace(.995, .36, 50)
-            line = face(np.full(50, turn+side), t)+.02*np.array([cos(turn+side), sin(turn+side), .6])
-            stem(rope, line, .0066, ROPE*.8, sides=8, key=k)
-            end = line[-1]
-            lump(rock, end-.05*UP, .075, .055, .07, CHALK*.8, 5*k+int(side), material=STONE)
-    c = STACK
-    for dy in (-.6, -.3, 0., .3, .6):
-        w = np.sqrt(.84**2-dy*dy)-.1
-        boxes.append([c[0]-w, c[1]+dy-.16, c[0]+w, c[1]+dy+.16])
+    # A band of twisted straw holds the cap down, with pegs of hazel in it.
+    rope = Group('Stable yard | band of the haystack', CORD)
+    a = np.linspace(0., TAU, 90)
+    stem(rope, face(a, .735+.012*sin(3.*a), .075), .0125, CAP*.75, sides=10)
+    for k in range(9):
+        p = face(np.array([TAU*(k+.3*rng.random())/9]), .75, np.array([.10, -.12])[:, None])[:, 0]
+        rod(rope, p[0]+.05*UP, p[1]-.02*UP, .009, RIND*1.8, 10, end=.006, key=k)
+    for dy in (-.72, -.36, 0., .36, .72):
+        w = np.sqrt(.96**2-dy*dy)-.1
+        boxes.append([STACK[0]-w, STACK[1]+dy-.18, STACK[0]+w, STACK[1]+dy+.18])
     return rock, bed, hay, rope
 
 
@@ -444,8 +454,8 @@ def loose(land):
     keep &= rng.random(n) < chance
     scattered(g, rng, land.height, x[keep], y[keep], .25, dark=.72, lift=.012)
     for k in range(9):
-        c = (np.array([[-.9, -75.9], [.6, -76.2], [-.2, -71.9], [1.2, -70.4], [.2, -74.4], [3.6, -77.6],
-                       [-.2, -76.5], [6.1, -78.], [12.6, -72.4]])[k]+rng.normal(0., .12, 2))
+        c = (np.array([[-.7, -75.9], [.9, -76.4], [.4, -72.1], [2.3, -70.6], [.6, -74.4], [3.9, -77.7],
+                       [-.2, -76.5], [7.1, -78.2], [12.6, -72.4]])[k]+rng.normal(0., .12, 2))
         for j in range(rng.integers(6, 12)):
             q = c+rng.normal(0., .075, 2)
             r = rng.uniform(.021, .033)
@@ -492,7 +502,7 @@ def close(land, boxes):
 
 def make(land):
     boxes = []
-    groups = [walls(land, boxes)]
+    groups = walls(land, boxes)
     for build in (posts, dunghill, trough, rail, mounting_stone, haystack, tools, sledge):
         groups.extend(build(land, boxes))
     d, e, _ = trough_frame(land)

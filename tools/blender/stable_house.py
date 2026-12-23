@@ -9,16 +9,17 @@ import numpy as np
 import stable_ground as plan
 from holding_buildings import Building
 from holding_build_frame import opening, structure
-from holding_build_parts import (Parts, Wall, X, Y, Z, OAK, WALNUT, BLEACHED, SMOKED, IRON,
+from holding_build_parts import (Parts, Piece, Wall, X, Y, Z, OAK, WALNUT, BLEACHED, SMOKED, IRON,
                                  colour, cos, sin, noise, ramp, rod, stick)
-from holding_build_apron import house as apron
+from holding_build_apron import course
 from holding_build_roof import covering
 from holding_build_stone import masonry
 from holding_east import House
 from holding_rubble import PALE as CHALK, chalk
-from holding_yard_forms import stem
+from holding_yard_forms import lump, stem
 from holding_craft_maps import HIDE
 from holding_yard_surface import CORD, EARTH, STONE, STRAW
+from stable_stone import block
 from stable_straw import HAY, pile, scattered
 
 ROPE = np.array([.33, .245, .142])
@@ -56,21 +57,19 @@ class End(House):
         self.other = {}
 
 
-def plinth(w, land, level):
+def plinth(w, land, level, parts=((-9., 9.),)):
     """Carry the sill down the slope in further beds of chalk."""
-    h = w.h
     low = copy(w)
-    u = np.linspace(w.a, w.b, 90)
-    front = w.p(u, -.05, 0.*u)
-    grade = land.height(*plan.xy(front[:, 0], front[:, 1]))-level
-    for k in range(1, 5):
-        need = u[grade < -.345*(k-1)-.03]
-        if len(need) < 4:
-            return
-        low.origin = w.origin-.345*k*Z
-        masonry(low, max(w.a, need[0]-.35), min(w.b, need[-1]+.35))
-        # Earth and mortar show where a bed ends inside the slope.
-        h.key()
+    for a, b in parts:
+        u = np.linspace(max(a, w.a), min(b, w.b), 90)
+        front = w.p(u, -.05, 0.*u)
+        grade = land.height(*plan.xy(front[:, 0], front[:, 1]))-level
+        for k in range(1, 5):
+            need = u[grade < -.345*(k-1)-.03]
+            if len(need) < 4:
+                break
+            low.origin = w.origin-.345*k*Z
+            masonry(low, max(u[0], need[0]-.35), min(u[-1], need[-1]+.35))
 
 
 def shell(land, spec, level, hidden=None):
@@ -82,8 +81,8 @@ def shell(land, spec, level, hidden=None):
         w.build()
         for hole in w.holes:
             opening(w, *hole)
-        if side != hidden:
-            plinth(w, land, level)
+        # Two corners of the hidden gable close the joint between the ends.
+        plinth(w, land, level, ((-9., -2.05), (2.05, 9.)) if side == hidden else ((-9., 9.),))
     x0 = h.x0
     if hidden == 'W':
         # The lower roof runs in under the verge of the upper one.
@@ -93,10 +92,24 @@ def shell(land, spec, level, hidden=None):
     return h
 
 
+def foot(h, hidden):
+    """Clay and chips washed off the wall. Grass covers the clay at the back."""
+    chips = h.group('Pad stones')
+    for k, side in enumerate('SENW'):
+        if side == hidden:
+            continue
+        w = Wall(h, side)
+        clay = h.group('Daub and washes') if side == 'S' else Piece(h.spec.name, 'under the grass')
+        first = w.a
+        for left, right in [(a, b) for _, a, b, z, _ in w.holes if z < .1]+[(w.b+.143, w.b)]:
+            course(w, h.ground, first, left-.143, h.spec.seed+131*k, clay, chips, h.site.xy, h.site.centre[2])
+            first = right+.143
+
+
 def cottage(land):
     h = shell(land, COTTAGE, plan.UPPER, 'E')
-    apron(h)
-    steps(h, land)
+    foot(h, 'E')
+    step(h, land)
     rods(h, land)
     return h.finish()
 
@@ -109,14 +122,13 @@ def local(h, land):
     return height
 
 
-def steps(h, land):
-    """Two worn slabs before the door of the cottage."""
-    g = h.craft('Door slabs', STONE)
+def step(h, land):
+    """A worn slab before the door of the cottage."""
+    g = h.craft('Door slab', STONE)
     height = local(h, land)
-    for k, (u, v, w, d) in enumerate(((-4.17, -2.74, 1.06, .44), (-4.10, -3.14, .92, .42))):
-        low = min(height(u-.4, v), height(u+.4, v), height(u, v-.2))-.05
-        top = -.045-.105*k
-        chalk(g, np.array([u, v, low]), X, w, max(.09, top-low), d, 911+k, CHALK*.83, 0., True)
+    u, v = -4.17, -2.80
+    low = min(height(u-.5, v), height(u+.5, v), height(u, v-.25))-.09
+    block(g, np.array([u, v, low]), X, (1.12, .50, .13), 911, CHALK*.9)
 
 
 def rods(h, land):
@@ -146,7 +158,7 @@ def rods(h, land):
 
 def stable(land):
     h = shell(land, STABLE, plan.LOWER, 'W')
-    apron(h)
+    foot(h, 'W')
 
     def floor(u, v):
         return land.height(*plan.xy(u, v))-plan.LOWER
@@ -320,7 +332,6 @@ def litter(h, floor):
 
 
 def droppings(g, c, rng, key):
-    from holding_yard_forms import lump
     r = rng.uniform(.021, .034)
     lump(g, c, r*1.1, r, r*.72, np.array([.118, .081, .042])*rng.uniform(.7, 1.3), key, rough=.88)
 
@@ -351,7 +362,7 @@ def pegs(h):
             for j in range(3):
                 loop(rope, hook+(.012*j)*X, .13+.03*j, .52+.09*j+.05*k, .0062, ROPE*(.8+.1*j), 7*k+j)
         elif k in (2, 3):
-            collar(hide, h.craft('Collar stuffing', STRAW), hook+.055*X, k)
+            collar(hide, h.stock('Hames', 'Door and window linings'), hook+.055*X, k)
         elif k == 4:
             for j in range(2):
                 loop(hide, hook+.014*j*X, .17+.05*j, .66+.08*j, .0075, LEATHER*(1.+.3*j), 40+j, HIDE)
@@ -365,24 +376,39 @@ def pegs(h):
             loop(rope, hook, .1, .8, .0085, ROPE*.75, 91)
 
 
-def collar(g, straw, top, key):
-    """A stuffed neck collar, narrower above and rubbed dark inside."""
+def collar(g, wood, top, key):
+    """A stuffed neck collar, narrower above, with a roll round its front and
+    two wooden hames that take the pull."""
     a = np.linspace(0., 2.*np.pi, 57)[:-1]
-    wide = .165*(1.+.16*sin(a-.5*np.pi))
-    path = np.stack((0.*a, wide*sin(a), -.27+.27*cos(a)), axis=1)
+    wide = .168*(1.-.27*cos(a))
+    path = np.stack((0.*a, wide*sin(a), -.29+.285*cos(a)), axis=1)
     ring = np.linspace(0., 2.*np.pi, 19)[:-1]
     direction = np.gradient(np.vstack((path[-1], path, path[0])), axis=0)[1:-1]
     direction /= np.linalg.norm(direction, axis=1)[:, None]
-    side = np.tile(X, (len(a), 1))
-    out = np.cross(direction, side)
-    thick = .052+.012*cos(a-np.pi)
-    r = thick[:, None]*(1.+.035*sin(7.*a[:, None]+3.*ring))
-    xyz = (top+path[:, None]+r[..., None]*(1.25*cos(ring)[None, :, None]*side[:, None]
-                                             + sin(ring)[None, :, None]*out[:, None]))
+    out = np.cross(direction, np.tile(X, (len(a), 1)))
+    dent = noise(4.*cos(a)[:, None]+key, 4.*sin(a)[:, None]+ring, key)
+    seam = np.exp(-((ring-.9)/.22)**2)
+    r = (.050-.014*cos(a))[:, None]*(1.+.045*dent-.10*seam)
+    xyz = (top+path[:, None]+r[..., None]*(1.3*cos(ring)[None, :, None]*X+sin(ring)[None, :, None]*out[:, None]))
     xyz = np.concatenate((xyz, xyz[:1]))
-    tone = .9+.25*noise(a[:, None]*4., ring[None]*1.2, key)
-    tone = np.concatenate((tone, tone[:1]))
-    g.grid(xyz, colour(LEATHER*(1.25 if key == 2 else .9), tone), .05, .62, around=True)
+    tone = 1.+.28*dent+.22*noise(17.*cos(a)[:, None], 17.*sin(a)[:, None]+3.*ring, key+1)-.4*seam
+    hue = LEATHER*(1.5 if key == 2 else 1.05)
+    g.grid(xyz, colour(hue, np.concatenate((tone, tone[:1]))), .04, .60, around=True)
+    # The hames lie in the groove between the body and the roll.
+    outward = np.where((out*(path-[0., 0., -.29])).sum(1)[:, None] > 0., out, -out)
+    roll = top+path+.052*outward+.062*X
+    stem(g, np.concatenate((roll, roll[:2])), .017, hue*.8, sides=10, key=key, hint=X, material=HIDE)
+    for s in (-1., 1.):
+        t = np.linspace(.10, .93, 22)*np.pi
+        w = .168*(1.-.27*cos(t))+.085
+        bar = top+np.stack((0.*t+.034, s*w*sin(t), -.29+.34*cos(t)), axis=1)
+        bar[0] += np.array([.0, -s*.012, .055])
+        for p, q in zip(bar[:-1], bar[1:]):
+            stick(wood, p, q+.15*(q-p), .0135, colour(OAK, .9), sides=12, rough=.6)
+        for z in (.2, .72):
+            p = bar[int(z*21)]
+            strap = p+np.stack((.022*cos(ring), 0.*ring, .022*sin(ring)), axis=1)
+            stem(g, np.concatenate((strap, strap[:2])), .006, hue*.7, sides=8, key=3, hint=Y, material=HIDE)
 
 
 def lantern_hook(h):

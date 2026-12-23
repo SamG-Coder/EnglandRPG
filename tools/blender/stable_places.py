@@ -3,14 +3,27 @@ import json
 
 import numpy as np
 
+from aperture_craft import cos, sin
 import stable_ground as plan
 import stable_yard as yard
+
+# The ways into the three stalls: the middle of the horse along the ridge and
+# across it, and the side it faces, in degrees from south to east. A horse of
+# 2.25 by 0.62 m passes between posts and walls on them.
+LEAD = {
+    'north': ((1.3, -4.4, 90), (1.4, -2.14, 70), (2.06, -1.44, 46), (2.72, -.78, 56), (3.24, .11, 89),
+              (3.25, .42, 90)),
+    'middle': ((1.3, -4.4, 90), (1.4, -2.08, 70), (2.43, -1.22, 20), (4.01, -1.12, 29), (4.84, -.09, 88),
+               (4.85, .42, 90)),
+    'south': ((1.3, -4.4, 90), (1.4, -2.08, 70), (2.5, -1.12, 15), (5.48, -1.07, 19), (6.42, -.03, 86),
+              (6.45, .42, 90))}
 
 ABOUT = (
     "The yard called le Stable beside the lane to the church. Metres east, north and up, as in the export of the "
     "Village. Written by tools/blender/stable.py, so change it there. 'at' is a point on the ground or on the thing, "
     "'faces' the side that a man or a horse has before him. A horse stands with the middle between its fore and hind "
-    "hooves at its point. 'way' leads it there from the lane or from the yard, point by point. "
+    "hooves at its point. 'way' leads it from the yard into its stall. Between two points it goes straight on and "
+    "turns evenly. "
     "Everything here is C, a place that we invented for a cottage of the list of 1368.")
 
 
@@ -35,20 +48,20 @@ def places(land):
         return row([x, y, land.height(x, y)+z])
     entry = .5*(yard.POSTS[0]+yard.POSTS[1])
     door = .5*sum(plan.DOOR)
-    before, within = plan.xy(door, -4.1), plan.xy(door, -1.2)
-    lead = [row(p) for p in (entry, before, within)]
     stalls = []
-    for name, a, b in zip(('north', 'middle', 'south'), plan.STALLS[:-1], plan.STALLS[1:]):
+    for (name, way), a, b in zip(LEAD.items(), plan.STALLS[:-1], plan.STALLS[1:]):
         mid = .5*(a+b)
+        turns = [np.radians(q[2]) for q in way]
+        way = [inner(u, v, cos(t)*south+sin(t)*east) for (u, v, _), t in zip(way, turns)]
         stalls.append(dict(
-            id=name, horse=inner(mid+.2, .52, east), way=lead+[row(plan.xy(mid+.2, -1.3))],
-            groom=inner(a+.42, .35, south), feed=inner(a+.42, 1.28, east), muck=inner(mid, -1.35, east),
-            manger=above(mid, 1.92, .70), rack=above(mid, 1.98, 1.5), ring=above(mid+.05, 1.60, .66)))
+            id=name, horse=way[-1], way=way, groom=inner(a+.36, .35, south), feed=inner(a+.36, 1.38, east),
+            muck=inner(mid, -1.35, east), manger=above(mid, 1.92, .70), rack=above(mid, 1.98, 1.5),
+            ring=above(mid+.05, 1.60, .66)))
     d, e, z = yard.trough_frame(land)
     side = np.r_[-e[0], -e[1]] if e[0] < 0. else e
     trough = dict(water=row([*yard.TROUGH, z+yard.LEVEL]),
-                  horse=stand(yard.TROUGH+1.42*side, -side),
-                  man=stand(yard.TROUGH-1.35*d+.25*side, d),
+                  horse=stand(yard.TROUGH+.3*d+1.58*side, -side),
+                  man=stand(yard.TROUGH-.55*d+.58*side, -side),
                   bucket=ground(yard.TROUGH-1.12*d+.05*e))
     a, b = yard.RAIL
     along = (b-a)/np.linalg.norm(b-a)
@@ -67,17 +80,17 @@ def places(land):
     result = dict(
         about=ABOUT,
         entry=dict(middle=ground(entry), wide=round(float(np.linalg.norm(yard.POSTS[0]-yard.POSTS[1])-.24), 2),
-                   lane=stand(entry+[-1.6, -.5], [1., .3]), yard=stand(entry+[1.1, .5], [-1., -.4])),
+                   lane=stand(entry+[-1.6, -.5], [1., .3]), yard=stand(entry+[2.0, -.35], [-1., .1])),
         door=dict(middle=ground(plan.xy(door, -2.4)), wide=round(plan.DOOR[1]-plan.DOOR[0], 2), high=2.1,
                   outside=inner(door, -3.5, east), inside=inner(door, -1.5, -east)),
         stalls=stalls,
         trough=trough,
         rail=dict(ends=[ground(a), ground(b)], ties=ties),
         mounting=dict(top=row([*turn, land.height(*turn)+.45]),
-                      horse=stand(turn+[1.02, -.35], step), man=stand(turn+[-.05, -.78], [.3, 1.])),
+                      horse=stand(turn+[1.02, -.35], step), man=stand(turn+[-.12, -1.0], [.15, 1.])),
         dunghill=dict(top=above(mid, -3.2, .2), man=inner(mid, -2.5-reach-.55, east),
                       from_stalls=inner(lo-.55, -3.35, south)),
-        hay=dict(stack=dict(at=ground(yard.STACK), man=stand(yard.STACK+[1.0, -.95], [-1., .9])),
+        hay=dict(stack=dict(at=ground(yard.STACK), man=stand(yard.STACK+[.95, -.95], [-1., 1.])),
                  corner=dict(at=above(1.02, 1.75, .3), man=inner(1.05, .82, east))),
         straw=dict(at=above(4.75, .3, .02), man=inner(4.75, -1.3, east)),
         pegs=dict(man=inner(1.05, -.25, -south), things=[
@@ -88,7 +101,7 @@ def places(land):
         tools=[dict(id=name, at=above(u, -2.95, .9), man=inner(u, -3.42, east))
                for name, u in (('fork', -.72), ('shovel', -1.16), ('broom', -1.52))],
         buckets=[ground(plan.xy(-.22, -2.86)), ground(yard.TROUGH-1.12*d+.05*e)],
-        sledge=dict(at=ground(yard.SLEDGE), man=stand(yard.SLEDGE+[.12, -1.05], [.15, 1.])),
+        sledge=dict(at=ground(yard.SLEDGE), man=stand(yard.SLEDGE+[.82, .05], [-1., .1])),
         gate=dict(middle=ground(through), wide=round(float(np.linalg.norm(north-south_post)-.22), 2),
                   yard=stand(through+[-1.7, .1], [1., 0.]), close=stand(through+[1.8, .1], [-1., 0.])),
         close=dict(fence=[row(p) for p in (*yard.FENCE, north)],
@@ -96,8 +109,8 @@ def places(land):
                                                                ([11.1, -66.2], [.2, 1.]))]),
         cottage=dict(door=above(-4.17, -2.55, 1.), man=inner(-4.17, -3.62, east)),
         talk=[[stand(p-.48*f, f), stand(p+.48*f, -f)] for p, f in (
-            (np.array([1.55, -64.3]), np.array([.96, -.28])), (np.array([.75, -70.9]), np.array([.8, .6])),
-            (np.array([1.55, -76.7]), np.array([.28, .96])))])
+            (np.array([1.75, -64.1]), np.array([.96, -.28])), (np.array([1.3, -71.0]), np.array([.8, .6])),
+            (np.array([2.1, -76.9]), np.array([.28, .96])))])
     return result
 
 

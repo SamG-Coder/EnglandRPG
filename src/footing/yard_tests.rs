@@ -9,8 +9,8 @@ use std::{collections::VecDeque, env, f32::consts::TAU, path::PathBuf};
 /// Half the length and half the width of a horse.
 const HORSE: Vec2 = Vec2::new(1.1, 0.275);
 /// It is tried on places so many metres apart and on so many sides.
-const STEP: f32 = 0.125;
-const SIDES: usize = 24;
+const STEP: f32 = 0.0625;
+const SIDES: usize = 48;
 /// The two corners of the ground that is looked at.
 const AREA: [Vec2; 2] = [Vec2::new(-7., -84.), Vec2::new(20., -60.)];
 
@@ -21,13 +21,18 @@ struct Spot {
     horse: bool,
 }
 
+fn numbers<const N: usize>(value: &Value) -> [f32; N] {
+    let all: Vec<f32> = serde_json::from_value(value.clone()).unwrap();
+    all.try_into().unwrap()
+}
+
 /// Every place of the list that says which way somebody looks.
 fn spots(value: &Value, name: &str, found: &mut Vec<Spot>) {
-    if let (Some(at), Some(faces)) = (value.get("at"), value.get("faces")) {
+    if value.get("at").is_some() && value.get("faces").is_some() {
         found.push(Spot {
             name: name.into(),
-            at: serde_json::from_value(at.clone()).unwrap(),
-            faces: serde_json::from_value(faces.clone()).unwrap(),
+            at: Vec3::from(numbers(&value["at"])),
+            faces: Vec2::from(numbers(&value["faces"])),
             horse: name.contains("horse"),
         });
         return;
@@ -52,11 +57,6 @@ fn places() -> (Value, Vec<Spot>) {
     let mut found = vec![];
     spots(&list, "", &mut found);
     (list, found)
-}
-
-fn point(value: &Value) -> Vec2 {
-    let at: Vec<f32> = serde_json::from_value(value.clone()).unwrap();
-    Vec2::new(at[0], at[1])
 }
 
 fn floor() -> Footing {
@@ -159,7 +159,7 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
     let floor = floor();
     let (list, spots) = places();
     let ways = Ways::new(&floor, &[]);
-    let lane = point(&list["entry"]["lane"]["at"]);
+    let lane = Vec3::from(numbers(&list["entry"]["lane"]["at"])).truncate();
     let mut wrong = vec![];
     for spot in &spots {
         let at = spot.at.truncate();
@@ -187,8 +187,7 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
         }
     }
     let mut range = Range::new(&floor);
-    let along: Vec2 = serde_json::from_value(list["entry"]["lane"]["faces"].clone()).unwrap();
-    range.flood(lane, along);
+    range.flood(lane, Vec2::from(numbers(&list["entry"]["lane"]["faces"])));
     for spot in spots.iter().filter(|s| s.horse) {
         let at = spot.at.truncate();
         if !range.free(at, spot.faces) {
@@ -197,8 +196,25 @@ fn men_and_horses_get_to_every_place_of_the_yard() {
             wrong.push(format!("a horse does not get to {}", spot.name));
         }
     }
+    // It is led into each stall on a way of its own.
+    for stall in list["stalls"].as_array().unwrap() {
+        let way: Vec<[Vec2; 2]> = (stall["way"].as_array().unwrap().iter())
+            .map(|p| {
+                let at = Vec3::from(numbers(&p["at"])).truncate();
+                [at, Vec2::from(numbers(&p["faces"]))]
+            })
+            .collect();
+        for ends in way.windows(2) {
+            for t in (0..=20).map(|i| i as f32 * 0.05) {
+                let [at, faces] = [0, 1].map(|k| ends[0][k].lerp(ends[1][k], t));
+                if !range.free(at, faces.normalize()) {
+                    wrong.push(format!("the way to the {} stall is not free at {at}", stall["id"]));
+                }
+            }
+        }
+    }
     // In the middle of the yard it turns on the spot.
-    let yard = point(&list["entry"]["yard"]["at"]);
+    let yard = Vec3::from(numbers(&list["entry"]["yard"]["at"])).truncate();
     for side in 0..SIDES {
         let along = Vec2::from_angle(side as f32 * TAU / SIDES as f32);
         if !range.free(yard, along) {

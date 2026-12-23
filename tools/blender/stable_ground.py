@@ -16,18 +16,18 @@ LANE = 'Ground | West Row, lane and holding'
 
 # U runs south along the ridge and V east, away from the lane. The wall
 # between cottage and stable stands at U = 0.
-CENTRE = np.array([5.586, -68.454])
+CENTRE = np.array([6.677, -68.594])
 SOUTH = np.array([-.1275, -.9918])/np.hypot(.1275, .9918)
 EAST = np.array([-SOUTH[1], SOUTH[0]])
 ANGLE = float(np.arctan2(SOUTH[1], SOUTH[0]))
 COTTAGE, STABLE = -5.6, 7.4
 HALF = 2.5
 # Floor levels of the two ends, and the fall of the stable floor.
-UPPER, LOWER, FALL = -6.62, -6.98, .042
+UPPER, LOWER, FALL = -6.55, -6.98, .042
 DOOR = (.62, 1.97)
 STALLS = (2.40, 3.96, 5.52, 7.10)
 DRAIN = -.62
-GATE = np.array([[7.02, -76.95], [6.90, -79.35]])
+GATE = np.array([[8.11, -77.09], [7.99, -79.49]])
 
 
 def xy(u, v):
@@ -45,17 +45,17 @@ def world(u, v, z):
     return np.array([x, y, z], float)
 
 
-# Trodden ground from the lane to the gate of the close. Its edge runs inside
-# the walls of the building.
+# Trodden ground from the lane to the gate of the close. Its edge runs well
+# inside the building, so that it reaches the walls at its full height.
 OUTLINE = np.array([
-    [-1.35, -63.1], [1.1, -62.7], *np.transpose(xy([-5.45, 7.26, 7.26], [-2.36, -2.36, 2.36])),
-    [7.9, -76.5], [7.9, -79.5], [6.6, -80.], [5.1, -79.2], [3.9, -78.8], [2.4, -78.9],
+    [-1.35, -63.1], [1.1, -62.7], *np.transpose(xy([-5.35, 5.9, 5.9, 8.2], [-1.3, -1.3, 2.1, 2.7])),
+    [9.0, -77.2], [9.0, -79.6], [7.7, -80.1], [5.6, -79.3], [3.9, -78.8], [2.4, -78.9],
     [1.2, -79.5], [-.4, -79.9], [-2.3, -79.7], [-3.5, -78.9], [-2.95, -76.], [-2.35, -73.9],
     [-2.5, -72.1], [-1.75, -70.2], [-.95, -69.1], [-.65, -66.6], [-.5, -65.2], [-1.3, -64.1]])
 # The village grows nothing here. The house stands within it as a whole.
 BARE = np.array([
-    [-1.1, -62.9], [1.1, -62.3], [3.3, -62.1], [9.3, -62.9], [7.7, -76.6], [8.1, -79.3],
-    [6.6, -79.9], [5.1, -79.], [3.9, -78.6], [2.4, -78.7], [1.2, -79.3], [-.4, -79.7],
+    [-1.1, -62.9], [1.1, -62.3], [3.3, -62.1], [10.4, -63.], [8.8, -76.7], [9.2, -79.4],
+    [7.7, -80.], [5.6, -79.1], [3.9, -78.6], [2.4, -78.7], [1.2, -79.3], [-.4, -79.7],
     [-2.3, -79.5], [-3.2, -78.7], [-2.7, -76.], [-2.1, -73.9], [-2.2, -72.1], [-1.5, -70.2],
     [-.8, -69.1], [-.5, -66.6], [-.35, -65.2], [-1., -64.]])
 
@@ -85,12 +85,12 @@ def along(path, x, y):
 # Where they walk: man and horse from the lane to the stable, on to the rail,
 # the trough and the close, and to the door of the cottage.
 WAYS = [np.array(p) for p in (
-    [[-2.6, -71.6], [-.4, -71.6], [1.4, -69.9], [2.9, -69.4]],
-    [[1.4, -69.9], [.1, -72.6], [-.4, -76.], [-.2, -77.]],
-    [[-.4, -73.6], [-1.2, -75.2]],
-    [[-.2, -76.4], [2.4, -77.5], [5., -77.9], [7.5, -78.2]],
-    [[-1.4, -63.8], [1.2, -64.], [3.3, -64.4]],
-    [[2.4, -64.9], [2.55, -67.], [2.2, -69.2]])]
+    [[-2.6, -71.6], [-.2, -71.7], [2.4, -70.2], [4., -69.6]],
+    [[2.4, -70.2], [.7, -72.6], [0., -76.], [0., -77.]],
+    [[0., -73.8], [-1.1, -75.2]],
+    [[0., -76.4], [2.6, -77.5], [5.6, -78.], [8.6, -78.35]],
+    [[-1.4, -63.8], [1.6, -64.], [4.3, -64.5]],
+    [[3.2, -64.9], [3.3, -67.2], [3.1, -69.5]])]
 RUTS = [np.array(p) for p in (
     [[-3.1, -70.9], [-1.4, -71.5], [-.3, -73.2], [-.2, -75.4]],
     [[-3.3, -72.3], [-2.1, -72.8], [-1.55, -73.9], [-1.5, -75.6]])]
@@ -108,7 +108,7 @@ class Land:
         # Work on the piece around the yard.
         x0, y0 = -4., -81.
         self.origin = np.array([x0, y0])
-        self.nx, self.ny = round(13./PITCH)+1, round(20./PITCH)+1
+        self.nx, self.ny = round(14./PITCH)+1, round(20./PITCH)+1
         self.x = x0+PITCH*np.arange(self.nx)[None, :]
         self.y = y0+PITCH*np.arange(self.ny)[:, None]
         self.build()
@@ -178,7 +178,7 @@ class Land:
             self.rut = np.maximum(self.rut, cut*fade)
         # Water gathers in front of the trough and where the drain runs out.
         self.wet = np.maximum(ramp(np.hypot(x+1.25, (y+75.6)*.7), 1.35, .25),
-                              ramp(np.hypot(x-4.2, y+76.35), .95, .15))
+                              ramp(np.hypot(x-5.3, y+76.45), .95, .15))
         self.wet = np.maximum(self.wet, .8*ramp(np.hypot((x+1.9)*.8, y+77.4), 1.2, .3))
         z -= .018*self.wet
         z = self.hooves(x, y, z, old, room)
@@ -201,8 +201,8 @@ class Land:
                 p = path[k]+d*(s-at[k])+rng.normal(0., .34)*np.array([-d[1], d[0]])
                 spots.append((*p, np.arctan2(d[1], d[0])+rng.normal(0., .35)+np.pi*(rng.random() < .4)))
         # Before the trough and behind the rail they stamp on one place.
-        for centre, spread, count in (((-1.0, -75.3), (.45, .75), 120), ((.1, -76.4), (1.2, .8), 150),
-                                      ((1.6, -69.7), (.8, .8), 70)):
+        for centre, spread, count in (((-.8, -75.3), (.5, .75), 120), ((.2, -76.5), (1.2, .8), 150),
+                                      ((2.7, -69.9), (.8, .8), 70)):
             for _ in range(count):
                 p = rng.normal(centre, spread)
                 spots.append((*p, rng.uniform(-np.pi, np.pi)))
@@ -276,6 +276,9 @@ def village_paint(path, data, x, y):
 def mesh(land, path, data):
     """Corners in the layout of the native export, and their triangles."""
     keep = land.z > land.terrain(land.x, land.y)-.028
+    # Nobody sees the ground within the closed cottage.
+    u, v = uv(land.x, land.y)
+    keep &= ~((u > COTTAGE+.3) & (u < -.2) & (abs(v) < HALF-.3))
     # A cell is needed if one of its corners shows.
     cell = keep[:-1, :-1] | keep[1:, :-1] | keep[:-1, 1:] | keep[1:, 1:]
     used = np.zeros_like(keep)
@@ -310,7 +313,7 @@ def mesh(land, path, data):
     soil = np.where(room[:, None], floor, soil)*(1.+.1*fine+.07*patch)[:, None]
     # Grass comes back at the edge and along the foot of the walls.
     wall = ramp(abs(abs(v)-2.6), .3, .05)*(u > -5.6)*(u < 7.4)*(1.-trodden)
-    turf = np.clip((1.-ramp(edge, .55, .97))*.8+.4*wall+.45*patch-.3-.6*trodden, 0., .85)*(~room)
+    turf = np.clip((1.-ramp(edge, .55, .97))*.8+.3*wall+.45*patch-.32-.6*trodden, 0., .85)*(~room)
     blend = ramp(edge, .42, .9)*(~room)+room
     turf = old[:, 5]*(1.-blend)+turf*blend
     green = mix(soil, [.267, .291, .106], turf)
