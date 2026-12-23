@@ -3,7 +3,7 @@
 //! and `ENGLANDRPG_LIVE` holds the list.
 use super::*;
 use crate::{
-    parish::{Errand, Slot},
+    parish::{Did, Errand, Slot},
     viewer::{input::Act, understudy::Understudy},
 };
 use glam::{EulerRot, Mat4, Quat, Vec2};
@@ -31,6 +31,9 @@ enum Step {
     /// One of the first two men is hurt without a blow, as in
     /// combat/flesh/review.rs. The next picture shows it.
     Wound(crate::combat::Event),
+    /// This one is struck down by whoever he faces, or dead if it is true. A
+    /// list cannot aim well enough for that.
+    Fell(String, bool),
     /// A horse holds this pose from here on, by degrees about X, then Y, then Z
     /// for each joint that it names. Null lets him go on by himself.
     Beast(usize, Option<BTreeMap<String, [f32; 3]>>),
@@ -329,6 +332,16 @@ impl Live {
                 let duel = &mut self.bout.as_mut().context("no two men")?.duel;
                 duel.steady();
                 duel.injure(event);
+                true
+            }
+            Step::Fell(who, dead) => {
+                let living = self.living.as_ref().context("no living village")?;
+                let man = living.cast.iter().position(|it| it == who);
+                let man = man.context("nobody of that name")?;
+                let duel = &mut self.bout.as_mut().context("no two men")?.duel;
+                let by = if man == 0 { duel.second() } else { 0 };
+                let did = if *dead { Did::Killed } else { Did::Felled };
+                duel.fells(man, by, did);
                 true
             }
             Step::Beast(who, bends) => {
