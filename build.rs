@@ -53,15 +53,27 @@ fn main() {
             (name, &[])
         };
         let src = format!("shaders/{file}.comp");
+        let plain = out_dir.join(format!("{name}.plain.spv"));
         let out = out_dir.join(format!("{name}.spv"));
         let status = Command::new("glslc")
-            .args(["--target-env=vulkan1.2", "-O"])
+            .arg("--target-env=vulkan1.2")
             .args(options)
             .args([&src, "-o"])
-            .arg(&out)
+            .arg(&plain)
             .status()
             .expect("Install the Vulkan SDK with glslc on PATH");
         assert!(status.success(), "compiling {src}");
+        // The passes of glslc -O. On the way the largest module takes more
+        // numbers than a module may have. In the end it needs few again.
+        let status = Command::new("spirv-opt")
+            .args(["--target-env=vulkan1.2", "--max-id-bound=16777215"])
+            .args(["--strip-debug", "-O", "--compact-ids"])
+            .arg(&plain)
+            .arg("-o")
+            .arg(&out)
+            .status()
+            .expect("Install spirv-opt from the Vulkan SDK");
+        assert!(status.success(), "optimising {src}");
         let status = Command::new("spirv-val")
             .args(["--target-env", "vulkan1.2"])
             .arg(out)

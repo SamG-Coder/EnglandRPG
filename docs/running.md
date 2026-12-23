@@ -12,7 +12,7 @@ The Windows build generates the village, trees and material maps locally. The re
 |---|---|
 | Windows x64, PowerShell 7 and an NVIDIA RTX GPU | Vulkan 1.2 with hardware ray queries, acceleration structures, buffer device addresses and DLSS Super Resolution. **Tested only on a GeForce RTX 5080** with driver 616.64. Memory use depends on resolution and scene. |
 | Rust and MSVC | Rust (tested on 1.95), the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ build tools and the Windows SDK. |
-| [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc` and `spirv-val`. Open a new terminal after installing. |
+| [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) | `VULKAN_SDK`, the Vulkan headers, `glslc`, `spirv-opt` and `spirv-val`. Open a new terminal after installing. |
 | [NVIDIA DLSS SDK 310.9.1](https://github.com/NVIDIA/DLSS/tree/374959484e79a640feaba44c93ac8cfb0a03f5b5) | The NGX headers, x64 development library and [signed Windows Super Resolution runtime](#nvidia-dlss). Game views default to DLSS 4.5 Quality. |
 | [NVIDIA Streamline 2.14.16](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16) | Optional for [Reflex and Frame Generation](#reflex-and-frame-generation). Unpack the SDK in `out\sdk\streamline-2.14.16` for automatic detection or pass `-StreamlineSdk` to the build script. |
 | [BlenderCLI](https://github.com/SamG-Coder/BlenderCLI) | Extract the full Windows x64 release into a writable directory. Use its `blender.exe`, which accepts Python entry points directly. It supplies Python, NumPy and Blender’s geometry tools. |
