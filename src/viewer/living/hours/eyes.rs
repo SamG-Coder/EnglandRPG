@@ -16,9 +16,11 @@ const WIDEST: f32 = 11.2;
 const STEEP: i32 = 30;
 /// In a house they also go by the man himself, who often stands between them
 /// and the light. He looks so bright, unless they would have to open or close
-/// by more stops than this for him. A small share of the picture is enough. C
+/// by more stops than this for him, or the place around him would become
+/// brighter than the last share. A small part of the picture is enough. C
 const HIMSELF: f32 = 0.25;
 const FOR_HIM: f32 = 0.8;
+const AROUND: f32 = 0.3;
 const SMALL: f32 = 0.01;
 /// No place counts for more than this, or flames and the sky in a door would
 /// leave the room around them dark.
@@ -193,16 +195,17 @@ impl Eyes {
         let shade = enough(0., SHADE * light.dusk, |more| {
             self.looks(seen, light.open + more, 0., 1.) < shown(LAND * light.seen)
         });
+        let around = |open| self.looks(seen, open, self.holds(open, shade, light), 1. - light.dark);
         let low = enough(light.open.min(0.), WIDEST, |open| {
-            let wanted = BRIGHT * (1. - (open.max(0.) / WIDEST).powi(STEEP));
-            self.looks(seen, open, self.holds(open, shade, light), 1. - light.dark) < wanted
+            around(open) < BRIGHT * (1. - (open.max(0.) / WIDEST).powi(STEEP))
         });
+        let most = enough(0., FOR_HIM, |more| around(low + more) < AROUND);
         // By day they know the light of the open air, wherever he looks, and
         // the red of a low sun is not a fire.
         let inside = (2. * at.inside).min(1.);
         let more = low - light.open - shade;
         let outside = (light.dark * more).clamp(0., light.lift);
-        let here = more + self.for_him(seen, low);
+        let here = more + self.for_him(seen, low).min(most);
         let open = light.open + shade + outside + inside * (here - outside);
         let [mut lit, mut all, mut bright, mut red] = [0.; 4];
         for (i, [share, fire, more, _]) in seen.steps.iter().enumerate() {
@@ -454,13 +457,15 @@ pub(super) mod tests {
             with - without
         };
         // In the shade of the room and in the light of the door.
-        for (his, by) in [(-10., FOR_HIM), (-3., -FOR_HIM)] {
-            let more = for_him(his, &inside(on(5, 12.)));
-            assert!((more - by).abs() < 1e-3, "{his} {more}");
-            assert_eq!(for_him(his, &outside(on(5, 12.))), 0.);
+        let noon = on(5, 12.);
+        let light = for_him(-3., &inside(noon));
+        assert!((light + FOR_HIM).abs() < 1e-3, "{light}");
+        // The room does not become too bright for him.
+        let shade = for_him(-10., &inside(noon));
+        assert!((0.1..0.5).contains(&shade), "{shade}");
+        for his in [-10., -3.] {
+            assert_eq!(for_him(his, &outside(noon)), 0.);
         }
-        let more = for_him(-6.5, &inside(on(5, 12.)));
-        assert!((0. ..0.4).contains(&more), "{more}");
     }
 
     #[test]
