@@ -637,6 +637,60 @@ fn a_second_layer_moves_on_the_nodes_of_the_first() {
 }
 
 #[test]
+fn mail_goes_on_a_little_when_the_coat_stops_and_comes_back() {
+    let mut mail = skirt().pattern();
+    (mail.hang, mail.rides, mail.fabric) = (None, true, Fabric::Mail);
+    // He walks for a second, stops within a quarter and stands.
+    let farthest = |rate: usize| {
+        let (mut sim, coat) = dress(&skirt());
+        let size = sim.len();
+        let mut links = vec![];
+        sim.add(&mail, Region::Lower, &mut links);
+        assert_eq!(sim.len(), 2 * size);
+        let own = coat.attachments[3].corner.map(|k| k + size as u16);
+        assert_eq!(links[3].corner, own);
+        let mut y = 0.;
+        let mut ahead = [0f32; 3];
+        for i in 0..3 * rate {
+            let t = i as f32 / rate as f32;
+            y -= 1.5 * (1. - ((t - 1.) / 0.25).clamp(0., 1.)) / rate as f32;
+            let now = sim.pose(&standing(t, y * Vec3::Y), Sample::default());
+            let (coat, mail) = now.split_at(size);
+            let off = coat.iter().zip(mail).map(|(a, b)| point(b) - point(a));
+            // At a steady walk, while he stops, and when he has stood a while.
+            let part = usize::from(t > 1.) + usize::from(t > 2.5);
+            if t > 0.8 {
+                ahead[part] = off.fold(ahead[part], |most, p| most.max(-p.y));
+            }
+        }
+        ahead
+    };
+    let [steady, stops, rests] = farthest(60);
+    assert!(steady < 0.001 && rests < 0.001, "{steady} {rests}");
+    assert!((0.004..0.012).contains(&stops), "{stops}");
+    for rate in [30, 144] {
+        let other = farthest(rate)[1];
+        assert!(
+            (other / stops - 1.).abs() < 0.2,
+            "{other} at {rate}, {stops} at 60"
+        );
+    }
+}
+
+#[test]
+fn only_mail_directly_over_a_coat_has_places_of_its_own() {
+    let coat = skirt().pattern();
+    let [mut mail, mut strap] = [skirt().pattern(), skirt().pattern()];
+    (mail.hang, mail.rides, mail.fabric) = (None, true, Fabric::Mail);
+    (strap.hang, strap.rides, strap.fabric) = (None, true, Fabric::Leather);
+    let size = coat.nodes.len();
+    let mut order = Order::default();
+    let begin = [&coat, &mail, &strap, &mail, &coat, &strap, &mail].map(|p| order.first(p));
+    let next = 2 * size;
+    assert_eq!(begin, [0, size, 0, 0, next, next, next + size]);
+}
+
+#[test]
 fn clothes_go_on_and_come_off_in_any_order() {
     let [mut close, mut over] = [skirt().pattern(), skirt().pattern()];
     close.hang = None;

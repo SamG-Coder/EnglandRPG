@@ -5,6 +5,7 @@
 //! when pushed. Gravity acts on the difference between the present and the
 //! fitted posture. The body, the arms and the ground hold the cloth off.
 mod grid;
+mod over;
 #[cfg(test)]
 mod tests;
 
@@ -21,6 +22,7 @@ use crate::people::{
 use asset::Hang;
 use glam::{Vec3, Vec4};
 use grid::Grid;
+use over::Over;
 
 /// Rounds over all threads in one step of the clock.
 const PASSES: usize = 6;
@@ -597,6 +599,8 @@ pub(super) struct Hung {
     ground: Option<Ground>,
     /// Some of the cloth is close to the ground.
     low: bool,
+    /// Mail that lies on it.
+    over: Option<Over>,
 }
 
 fn skirt(p: Vec3, walk: &Walk) -> Weights {
@@ -687,6 +691,7 @@ impl Hung {
             spin: vec![1.; size],
             ground: None,
             low: false,
+            over: None,
             grid,
         };
         let worn = cloth.weave(p, hang, walk);
@@ -1000,8 +1005,14 @@ impl Hung {
         worn
     }
 
+    /// Its nodes, and as many again for the mail on it.
     pub fn len(&self) -> usize {
-        self.grid.slot.len()
+        self.grid.slot.len() * if self.over.is_some() { 2 } else { 1 }
+    }
+
+    /// Mail lies on it from now on.
+    pub fn carry(&mut self, mail: &Pattern) {
+        self.over = Some(Over::new(&self.grid, &mail.nodes));
     }
 
     #[cfg(test)]
@@ -1081,6 +1092,9 @@ impl Hung {
         for side in &mut self.sides[1] {
             side.change_basis(basis);
         }
+        if let Some(over) = &mut self.over {
+            over.change_basis(&self.grid, basis.rotation);
+        }
     }
 
     /// Forget what it has touched since it was fitted. Every node looks for
@@ -1156,6 +1170,9 @@ impl Hung {
                         ..air
                     },
                 );
+            }
+            if let Some(over) = &mut self.over {
+                over.start(&self.v);
             }
         } else {
             let rate = 1. / (steps as f32 * dt);
@@ -1295,6 +1312,9 @@ impl Hung {
         self.grid.weld(&mut self.x, &mut self.base);
         self.move_on(t, dt, rate);
         self.facing();
+        if let Some(over) = &mut self.over {
+            over.step(&self.grid, &self.v, &self.normal, dt);
+        }
         self.ticks += 1;
     }
 
@@ -1825,7 +1845,8 @@ impl Hung {
             }
         }
         let root = Points::all(root);
-        let mut out = out.iter_mut();
+        let (out, over) = out.split_at_mut(self.grid.slot.len());
+        let (mut out, mut over) = (out.iter_mut(), over.iter_mut());
         for row in &self.grid.rows {
             for c in (0..row.count as usize).step_by(WIDE) {
                 let i = row.first as usize + c;
@@ -1833,9 +1854,15 @@ impl Hung {
                     v: self.fold.load(i),
                     w: Lane::load(&self.spin, i),
                 };
-                let eight = Correction::eight(self.x.load(i) - root, turn);
-                for v in eight.into_iter().take(row.count as usize - c) {
+                let (x, some) = (self.x.load(i) - root, row.count as usize - c);
+                for v in Correction::eight(x, turn).into_iter().take(some) {
                     *out.next().unwrap() = v;
+                }
+                if let Some(it) = &self.over {
+                    let x = x + it.off(i, self.normal.load(i));
+                    for v in Correction::eight(x, turn).into_iter().take(some) {
+                        *over.next().unwrap() = v;
+                    }
                 }
             }
         }
