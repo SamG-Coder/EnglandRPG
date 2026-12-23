@@ -86,7 +86,7 @@ pub struct Service {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Never {
     Dead,
-    /// He has done him wrong, and he knows of it.
+    /// He has done him wrong, and he knows of it, or holds a death against him.
     Wronged,
     /// He did not come for days, and has to wait for so many now.
     Lost(i64),
@@ -177,7 +177,7 @@ impl Parish {
         let wrong = (self.deeds.iter()).any(|it| {
             it.to.as_deref() == Some(master) && it.is_open() && it.knows(master).is_some()
         });
-        if wrong {
+        if wrong || self.blames(master).is_some() {
             return Some(Never::Wronged);
         }
         let gone = |since: &Moment| self.now.day_number() - since.day_number();

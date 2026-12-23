@@ -6,7 +6,7 @@ use crate::{
     menu::{PackRow, Shelf},
     parish::{
         At, Calling, DOUGH, Horse, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage,
-        Why, money::written, traders,
+        Why, money::written, traders, words::Words,
     },
     people::joint,
 };
@@ -51,6 +51,7 @@ pub(super) struct Trade {
     busy: Option<Busy>,
     /// The day on which the trough came to the oven.
     brought: Option<Moment>,
+    words: Words,
 }
 
 /// Offers of this system. Sellers have their place in the list.
@@ -149,6 +150,11 @@ impl System for Trade {
             let seconds = self.work(job, now.parish);
             now.let_pass(seconds, false);
         } else if let Some(it) = self.sellers.get(id) {
+            let seller = it.house.seller();
+            if let Some(line) = now.parish.turns_away(seller, &mut self.words) {
+                now.tell(seller, &line);
+                return Ok(());
+            }
             let eyes = now.view.eye.truncate();
             now.parish.call(it.house.seller(), eyes, MINDS);
             self.with = Some(With {
@@ -265,6 +271,7 @@ fn shut(why: Shut, he: &str) -> [String; 2] {
         Shut::Early => "It is too early for that.".into(),
         Shut::Late => "It is too late in the day for that.".into(),
         Shut::Money => format!("{he} has no money to pay you."),
+        Shut::Blamed => format!("{he} wants nothing to do with you."),
     };
     [String::new(), line]
 }

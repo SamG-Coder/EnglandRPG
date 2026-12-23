@@ -43,6 +43,8 @@ pub enum Shut {
     Late,
     /// Nobody could pay him.
     Money,
+    /// Whoever pays for it holds a death against him.
+    Blamed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,6 +165,9 @@ impl Parish {
             return Err(Shut::Late);
         }
         let payer = self.payer(job);
+        if self.blames(payer).is_some() || self.blames(&job.who).is_some() {
+            return Err(Shut::Blamed);
+        }
         let chest = self.chests.get(payer).map_or(0, |chest| chest.purse.sum());
         if chest + self.owes(payer) >= self.pay_for(job) {
             Ok(())
