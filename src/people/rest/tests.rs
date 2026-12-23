@@ -201,13 +201,19 @@ fn no_posture_jumps_from_the_one_before() {
             let Some((_, last)) = before.filter(|(last, _)| same(last, &how)) else {
                 continue;
             };
+            // Over the bed he turns, and his limbs go further in less time.
+            let [reach, round] = if how.laid > 0. {
+                [0.07, 0.10]
+            } else {
+                [0.03, 0.06]
+            };
             for i in 0..JOINTS {
                 let p = Vec3::new(0., 0., 1.);
                 let far = frame.joints[i].point(p).distance(last.joints[i].point(p));
                 let turn = frame.joints[i]
                     .rotation
                     .angle_between(last.joints[i].rotation);
-                assert!(far < 0.07 && turn < 0.10, "{how:?} joint {i} {far} {turn}");
+                assert!(far < reach && turn < round, "{how:?} joint {i} {far} {turn}");
             }
         }
     }
@@ -223,9 +229,16 @@ fn no_joint_bends_further_than_is_easy() {
                 let own = j[carrier(i).unwrap()].undo().then(j[i]).rotation;
                 own.angle_between(Quat::IDENTITY)
             };
+            // On the bed he leans on an arm beside him, and his back bends as
+            // far as that of people who sit up.
+            let [arm, waist, chest] = if how.laid > 0. {
+                [1.6, 0.56, 0.56]
+            } else {
+                [1.3, 0.45, 0.42]
+            };
             let limbs = [0, 1].into_iter().flat_map(|i| {
                 [
-                    (ARM, 1.6),
+                    (ARM, arm),
                     (FOREARM, 2.3),
                     (HAND, 0.95),
                     (THIGH, 2.1),
@@ -234,7 +247,7 @@ fn no_joint_bends_further_than_is_easy() {
                 ]
                 .map(|(part, most)| (limb(i) + part, most))
             });
-            let trunk = [(WAIST, 0.56), (CHEST, 0.56), (NECK, 0.45), (HEAD, 0.45)];
+            let trunk = [(WAIST, waist), (CHEST, chest), (NECK, 0.45), (HEAD, 0.45)];
             for (i, most) in trunk.into_iter().chain(limbs) {
                 assert!(bend(i) < most, "{how:?} joint {i} bends {}", bend(i));
             }
