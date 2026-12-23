@@ -240,7 +240,7 @@ def shoulder(f):
         (0.63, -0.520, -0.400, 0.170, 0.10, 2.3, 0.0),
     ]), 0.040)
     # Two swellings of the breast with a furrow between them.
-    f.add(Muscle((0.055, -0.727, 0.935), (0.118, -0.632, 0.690), 0.055, 0.051, (0.45, -1, 0), 2.3), 0.045)
+    f.add(Muscle((0.055, -0.727, 0.935), (0.110, -0.645, 0.748), 0.055, 0.047, (0.45, -1, 0), 2.3), 0.045)
     f.cut(Cord([(0, -0.806, 0.95), (0, -0.764, 0.87), (0, -0.740, 0.80), (0, -0.704, 0.745), (0, -0.640, 0.700)],
                [0.004, 0.010, 0.012, 0.010, 0.005]), 0.030)
     # A groove in front of the shoulder blade, and one behind the muscles that end at the elbow.

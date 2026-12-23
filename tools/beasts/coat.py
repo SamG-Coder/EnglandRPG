@@ -92,9 +92,11 @@ class Place:
         """The bare rims of the lids: 1 at the slit between them, 0 a few millimetres from it."""
         out, near = np.zeros(len(q), np.float32), np.flatnonzero(self.eye < 0.036)
         g, a, u = q[near] @ pony.LIDS.g, q[near] @ pony.LIDS.a, q[near] @ pony.LIDS.u
+        across = np.degrees(np.arctan2(a, g))
         high = np.degrees(np.arcsin(np.clip(u / self.eye[near], -1, 1)))
-        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(np.degrees(np.arctan2(a, g)))))
-        out[near] = ramp(15, 6, np.maximum(high - top, low - high)) * (g > 0)
+        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(across)))
+        ends = ramp(-68, -56, across) * ramp(75, 63, across) * ramp(0.0345, 0.0305, self.eye[near])
+        out[near] = ramp(15, 6, np.maximum(high - top, low - high)) * ends
         return out
 
 
