@@ -511,10 +511,47 @@ fn whoever_keeps_watch_has_a_lantern_until_he_goes_home() {
             called: None,
         };
         parish.folk.insert(cast[1].clone(), walter);
-        torch.hand_out(parish, &cast);
+        torch.hand_out(parish, &cast, Vec3::ZERO);
         let has = parish.lights.get("walter").filter(|it| it.lit);
         assert_eq!(has.map(|it| it.kind.as_str()), light, "{place}");
         assert!(parish.lights.len() < 2);
+    }
+}
+
+#[test]
+fn the_lords_men_have_a_lantern_only_when_it_is_dark() {
+    let mut it = Alone::new(0., 60.);
+    let cast = ["william", "philip-spynk"].map(String::from);
+    let Living {
+        parish, systems, ..
+    } = &mut it.living;
+    let torch = &mut systems.torch;
+    torch.men.push(Bearer::new(it.walk.clone(), 1));
+    let philip = Person {
+        at: [0.; 2],
+        faces: [0.; 2],
+        place: "manor-door".into(),
+        does: Some(parish::Act::Watch),
+        called: None,
+    };
+    parish.folk.insert(cast[1].clone(), philip);
+    // As it gets dark he takes it up while nobody is near, and in the morning
+    // he puts it down in the same way.
+    let [near, far] = [Vec3::ZERO, Vec3::new(40., 0., 0.)];
+    for (hour, lens, light) in [
+        (12., near, false),
+        (18.7, near, false),
+        (18.7, far, true),
+        (18.75, near, true),
+        (23., near, true),
+        (5.2, near, true),
+        (5.2, far, false),
+        (7., near, false),
+        (22., near, true),
+    ] {
+        parish.now = parish.now.next(hour);
+        torch.hand_out(parish, &cast, lens);
+        assert_eq!(parish.lights.contains_key(&cast[1]), light, "{hour}");
     }
 }
 

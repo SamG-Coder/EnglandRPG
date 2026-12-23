@@ -221,12 +221,19 @@ fn put_away(man: &mut Man) {
     }
 }
 
-/// Whether it is his turn to keep watch, from when he sets out until he goes
-/// home.
-fn watches(parish: &Parish, who: &str) -> bool {
+/// Whether he keeps watch and has a lantern for it. The neighbours have one from
+/// when they set out until they go home. The lord's men, who watch by day too,
+/// take one up in the dark, and as long as it is neither dark nor light only
+/// where nobody sees it.
+fn watches(parish: &Parish, who: &str, had: bool, unseen: bool) -> bool {
     let all = Rounds::all();
     let goes = parish.folk.get(who).and_then(|it| all.place(&it.place));
-    goes.is_some_and(|i| all.places[i].does == parish::Act::Watch)
+    let watches = goes.is_some_and(|i| all.places[i].does == parish::Act::Watch);
+    let needs = || {
+        let [needs, now] = parish.needs_light();
+        if now || unseen { needs } else { had }
+    };
+    watches && (!parish::GUARDS.contains(&who) || needs())
 }
 
 /// So many seconds have gone by at once while nobody looked.
@@ -343,9 +350,11 @@ impl Torch {
     }
 
     /// Whoever keeps watch has a lantern with him. R
-    fn hand_out(&mut self, parish: &mut Parish, cast: &[String]) {
+    fn hand_out(&mut self, parish: &mut Parish, cast: &[String], lens: Vec3) {
         for (man, who) in self.men.iter_mut().zip(cast).skip(1) {
-            let watches = watches(parish, who);
+            let at = parish.folk.get(who).map(|it| Vec2::from(it.at));
+            let unseen = at.is_none_or(|at| at.distance(lens.truncate()) > AWAY);
+            let watches = watches(parish, who, man.watches, unseen);
             if std::mem::replace(&mut man.watches, watches) == watches {
                 continue;
             }
@@ -549,7 +558,7 @@ impl System for Torch {
         }
         self.go_on(now, &frames[0]);
         self.men[0].armed = armed(now);
-        self.hand_out(now.parish, now.cast);
+        self.hand_out(now.parish, now.cast, now.lens.eye);
 
         let (dt, passed) = (now.dt, now.passed);
         let (lens, walls, weather) = (now.lens.eye, &self.walls, now.weather);

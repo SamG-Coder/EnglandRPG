@@ -17,13 +17,16 @@ mod rounds;
 mod things;
 mod time;
 mod trade;
+mod watch;
 mod witness;
 pub mod words;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
 pub use debt::Debt;
-pub use deeds::{Asked, Deed, HIM, HURRY, How, Known, Wants, What, close, constable, neighbour};
+pub use deeds::{
+    Asked, Deed, HIM, HURRY, How, Known, Led, Wants, What, close, constable, has_to_come,
+};
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person};
 pub use lying::Lying;
@@ -33,7 +36,8 @@ pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
-pub use witness::{SHOUT, TALK, Witness};
+pub use watch::{GUARDS, LORD, Post, from_barn};
+pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 
 use anyhow::{Context, Result, ensure};
@@ -123,6 +127,9 @@ pub struct Parish {
     /// Who goes somewhere else than his day would lead him.
     #[serde(default)]
     pub errands: BTreeMap<String, Errand>,
+    /// They keep him until they let him go.
+    #[serde(default)]
+    pub led: Option<Led>,
 }
 
 impl Parish {
@@ -159,6 +166,7 @@ impl Parish {
             deeds: vec![],
             asked: None,
             errands: BTreeMap::new(),
+            led: None,
         };
         it.furnish();
         it.lay_table();

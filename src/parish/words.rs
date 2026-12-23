@@ -50,6 +50,14 @@ pub fn has(case: &str, who: &str) -> bool {
     (BOOK.lines.get(case)).is_some_and(|it| it.contains_key(who) || it.contains_key(ANYBODY))
 }
 
+/// Everything that he could say in this case.
+#[cfg(test)]
+pub(crate) fn all(case: &str, who: &str) -> Vec<&'static str> {
+    let lists = BOOK.lines.get(case);
+    let own = |name| lists.and_then(|it| it.get(name)).into_iter().flatten();
+    own(who).chain(own(ANYBODY)).map(String::as_str).collect()
+}
+
 /// The case for somebody who is at a place: its own one, or that of what is
 /// done there.
 pub fn case(place: &'static str, does: Act, who: &str) -> &'static str {

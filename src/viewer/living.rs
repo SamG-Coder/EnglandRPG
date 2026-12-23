@@ -10,6 +10,7 @@ use crate::{
     parish::{self, Kinds, Parish},
     people::Frame,
 };
+use glam::Vec2;
 use objects::Objects;
 use std::path::PathBuf;
 
@@ -106,6 +107,9 @@ pub(super) struct Now<'a> {
     pub weather: crate::weather::Sample,
     cue: &'a mut Option<(&'static str, f32)>,
     passage: &'a mut Option<Passage>,
+    /// Where he is from the next picture on, and what he looks at there. Only
+    /// for the dark.
+    moved: &'a mut Option<[Vec2; 2]>,
 }
 
 impl Now<'_> {
@@ -295,6 +299,7 @@ pub(super) struct Living {
     /// whether they went by in the dark.
     passed: f64,
     jumped: bool,
+    moved: Option<[Vec2; 2]>,
     /// Where it is kept. A review keeps nothing.
     file: Option<PathBuf>,
     /// What went wrong at a key. The next picture reports it.
@@ -349,6 +354,7 @@ macro_rules! now {
             weather: $around.weather,
             cue: &mut $it.cue,
             passage: &mut $it.passage,
+            moved: &mut $it.moved,
         }
     };
 }
@@ -382,6 +388,7 @@ impl Living {
             wakes: 0.,
             passed: 0.,
             jumped: false,
+            moved: None,
             file,
             failed: None,
             review: vec![],
@@ -456,6 +463,13 @@ impl Living {
     /// Whether the last pass went over a night or an hour in the dark, once.
     pub fn jumped(&mut self) -> bool {
         std::mem::take(&mut self.jumped)
+    }
+
+    /// Where he stands after they have led him away in the dark, once.
+    fn moved(&mut self, floor: &Footing) -> Option<scene::Camera> {
+        let [at, look] = self.moved.take()?;
+        let eye = floor.step(at.extend(0.), Vec3::ZERO);
+        Some(chase::control(eye, (look - at).extend(0.)))
     }
 
     /// He does nothing until the picture is light again.
@@ -654,6 +668,14 @@ impl Living {
 }
 
 impl Live {
+    /// He is where they have led him.
+    pub(super) fn go_where_led(&mut self) {
+        let living = self.living.as_mut().zip(self.footing.as_ref());
+        if let Some(place) = living.and_then(|(living, floor)| living.moved(floor)) {
+            self.visit(place);
+        }
+    }
+
     /// Keys that belong to the living village. True if it was one of them.
     pub(super) fn press_living(&mut self, k: K) -> bool {
         let Some(living) = &mut self.living else {
@@ -691,7 +713,6 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Vec2;
 
     fn offer(at: [f32; 3], reach: f32, id: usize) -> (usize, Offer) {
         let line = "Do it";

@@ -29,6 +29,7 @@
     "wold": ["up to the flock", "up on the wold with the flock"],
     "malton": ["to Malton", "on the road to Malton"],
     "mill": ["to the mill", "at the mill"],
+    "watch-round": ["back to my round", "on watch, going round the lane"],
     "watch-south": ["to the watch", "on watch at the south end of the lane"],
     "watch-north": ["to the watch", "on watch above the green"],
     "manor-door": ["to the door of the barn", "at the door of the lord's barn"],
@@ -476,6 +477,312 @@
       "edmund-tuke": [
         "You take up as much room as Philip does. Let me by.",
         "Excuse me. I have to get through here."
+      ]
+    },
+    "who goes there": {
+      "anybody": [
+        "Who goes there?",
+        "Stand still. Who is that?",
+        "You there, without a light. Who are you?"
+      ],
+      "henry-rogerson": [
+        "Who goes there? This is the constable.",
+        "Stand still. Who is that?"
+      ],
+      "philip-spynk": [
+        "Stand. Who goes there?",
+        "Who is there? Say it, and stay where you are."
+      ],
+      "edmund-tuke": [
+        "Who goes there? Philip, there is somebody.",
+        "Stop there. Who are you?"
+      ]
+    },
+    "steps in the dark": {
+      "anybody": [
+        "Is somebody there?",
+        "Who is that behind me?"
+      ],
+      "philip-spynk": [
+        "I hear you. Who is it?",
+        "Somebody is walking there."
+      ],
+      "edmund-tuke": [
+        "Philip? Is that you?",
+        "Is somebody there?"
+      ]
+    },
+    "out without a light": {
+      "anybody": [
+        "It is you, Will. Where are you going without a light?",
+        "Will. What are you doing out here in the dark?"
+      ],
+      "henry-rogerson": [
+        "As constable I have to ask it, Will. Where are you going without a light?",
+        "Will. I ask everybody whom I meet in the dark. What are you doing here?"
+      ],
+      "nicholas": [
+        "Will. In the dark one man looks like any other. Where are you going?"
+      ],
+      "alan": [
+        "Will. I nearly cried out for the others. Where are you going?"
+      ]
+    },
+    "out with a sword": {
+      "anybody": [
+        "Will, with a sword at his side, at this hour. What for?",
+        "Why do you carry a sword at night, Will?"
+      ],
+      "henry-rogerson": [
+        "A sword after dark. As constable I have to ask you what it is for, Will."
+      ],
+      "alan": [
+        "Will. Why do you have the sword with you at this hour?"
+      ]
+    },
+    "no answer": {
+      "anybody": [
+        "Answer me, or you stay with us until it is light.",
+        "Say something. Whoever says nothing stays here until morning."
+      ],
+      "philip-spynk": [
+        "I ask once more. Who are you, and what do you want?",
+        "Speak, or I come and look."
+      ],
+      "edmund-tuke": [
+        "Say something. Otherwise we have to keep you here.",
+        "I asked you something."
+      ]
+    },
+    "stand still": {
+      "anybody": [
+        "Stand still.",
+        "Stop. Come back here."
+      ]
+    },
+    "go home": {
+      "anybody": [
+        "Then go home, Will, and take a light the next time.",
+        "Go home. And carry a light when you go out at night."
+      ],
+      "henry-rogerson": [
+        "Go home, Will. Next time take a light, so that we know you.",
+        "Then go home. I do not want to ask you a second time tonight."
+      ],
+      "alan": [
+        "Go home, Will. If Henry meets you like this he keeps you."
+      ]
+    },
+    "take the sword home": {
+      "anybody": [
+        "Take it home, Will. Nobody but the watch carries a blade after dark.",
+        "Go home and leave the sword there. At night only the watch has one."
+      ],
+      "henry-rogerson": [
+        "Take it home. Whoever has a blade after dark stays with us until morning.",
+        "Take it home now, Will. I say it once."
+      ]
+    },
+    "kept without an answer": {
+      "anybody": [
+        "You give no answer. Then you stay with us until it is light.",
+        "Whoever gives no answer stays with us until morning. Come."
+      ]
+    },
+    "kept after a warning": {
+      "anybody": [
+        "We sent you home. Now you stay with us until it is light.",
+        "You have been told tonight. Come with us until it is light."
+      ],
+      "henry-rogerson": [
+        "I told you to go home, Will. Now you stay with us until it is light.",
+        "Once is enough, Will. You stay with us until morning."
+      ]
+    },
+    "good night": {
+      "anybody": [
+        "Good night, Will.",
+        "Good night. It is quiet so far.",
+        "Good night, Will. Go carefully, the ruts are deep here."
+      ],
+      "henry-rogerson": [
+        "Good night, Will. All is quiet in the lane.",
+        "Good night. As constable I am glad of everybody who carries a light."
+      ],
+      "nicholas": [
+        "Good night, Will. It is a long time until morning."
+      ],
+      "alan": [
+        "Will. Good that you have a light with you. Good night."
+      ]
+    },
+    "your night": {
+      "anybody": [
+        "There you are, Will. It is your night too. Keep to the lane.",
+        "You watch with us tonight, Will. Nobody asks you about the sword."
+      ],
+      "nicholas": [
+        "You have the watch with us tonight, Will. The ends of the lane are taken."
+      ]
+    },
+    "barn by day": {
+      "anybody": [
+        "Good day. Nobody goes in here but those who bring the corn.",
+        "Good day. This is the lord's corn. You can look from here."
+      ],
+      "philip-spynk": [
+        "Good day. You can look from here. Nobody goes in.",
+        "Good day. This is the lord's corn, and it stays where it is."
+      ],
+      "edmund-tuke": [
+        "Good day. Nobody goes in but those who bring the corn.",
+        "You are from the village. Good day. The door is as far as you go."
+      ]
+    },
+    "not in there": {
+      "anybody": [
+        "Not in there. Come out.",
+        "Stop. Nobody goes in there."
+      ],
+      "philip-spynk": [
+        "Not in there. Come out.",
+        "Out of the barn. I do not say it often."
+      ],
+      "edmund-tuke": [
+        "Stop. Nobody goes in there.",
+        "Come out of there. That is not your corn."
+      ]
+    },
+    "barn at night": {
+      "anybody": [
+        "You are from the village. What do you want here after dark?",
+        "I know you. What are you doing up here at this hour?"
+      ],
+      "philip-spynk": [
+        "You are from the village. What do you want here after dark?",
+        "It is you. Nobody comes up here at night without a reason. What is yours?"
+      ],
+      "edmund-tuke": [
+        "I know you. What are you doing up here at this hour?",
+        "It is you. Why do you come up here in the dark?"
+      ]
+    },
+    "away from the barn": {
+      "anybody": [
+        "Then go home. After dark nobody has any business here.",
+        "Go back down to your house. And come by day if you want something."
+      ],
+      "philip-spynk": [
+        "Then go home. After dark nobody has any business here.",
+        "Go. By day you can come and ask."
+      ],
+      "edmund-tuke": [
+        "Go home. If one sheaf is missing they ask the two of us for it.",
+        "Go back down. Come by day if you want to talk."
+      ]
+    },
+    "he goes": {
+      "anybody": [
+        "Go home, and stay away from here at night.",
+        "Go, then. Do not come back before it is light."
+      ],
+      "philip-spynk": [
+        "Go, then. And do not come back before it is light.",
+        "Better so."
+      ],
+      "edmund-tuke": [
+        "Go home, and stay away from here at night.",
+        "He is going, Philip."
+      ]
+    },
+    "kept at the barn by day": {
+      "anybody": [
+        "You have been told. Now you wait here for the constable.",
+        "Enough. You stay here until the constable comes."
+      ],
+      "philip-spynk": [
+        "Enough. You stay here until the constable comes.",
+        "You have been told. Sit down and wait for the constable."
+      ],
+      "edmund-tuke": [
+        "We have told you. Now you wait here for the constable.",
+        "Now I have to keep you. The constable will hear of it."
+      ]
+    },
+    "kept at the barn at night": {
+      "anybody": [
+        "You have been told. Now you stay here until it is light.",
+        "Enough. You stay here with us until it is light."
+      ],
+      "philip-spynk": [
+        "Enough. You stay here until it is light.",
+        "You have been told. Now you stay where I can see you, until morning."
+      ],
+      "edmund-tuke": [
+        "We have told you. Now you stay with us until it is light.",
+        "Now I have to keep you here until morning."
+      ]
+    },
+    "blade at the barn": {
+      "anybody": [
+        "Put that away. Nobody draws a sword up here.",
+        "Put the sword away. Nobody has done anything to you."
+      ],
+      "philip-spynk": [
+        "Put that away.",
+        "Put it away now. I do not want to draw mine."
+      ],
+      "edmund-tuke": [
+        "Put the sword away. Nobody has done anything to you.",
+        "Put it back at your side. Then we can talk."
+      ]
+    },
+    "blade put away": {
+      "anybody": [
+        "That is better. Leave it at your side.",
+        "Good. Leave it there."
+      ],
+      "philip-spynk": [
+        "Good. Leave it there.",
+        "That is better."
+      ],
+      "edmund-tuke": [
+        "That is better. Leave it at your side.",
+        "Good. I did not like that."
+      ]
+    },
+    "sword at the barn": {
+      "anybody": [
+        "Give me the sword. The constable will keep it for you.",
+        "Hand me the sword. You can ask the constable for it."
+      ],
+      "philip-spynk": [
+        "Give me the sword. You can ask the constable for it.",
+        "The sword. Give it to me."
+      ],
+      "edmund-tuke": [
+        "Hand me the sword. The constable will keep it for you.",
+        "Give me the sword, and nothing happens to you."
+      ]
+    },
+    "a thing of the lord": {
+      "anybody": [
+        "That is the lord's {thing}. Give it back.",
+        "The {thing} belongs to the lord. Give it to me."
+      ],
+      "philip-spynk": [
+        "That is the lord's {thing}. Give it back.",
+        "The {thing} stays here. Give it to me."
+      ],
+      "edmund-tuke": [
+        "That {thing} belongs to the lord. Give it to me.",
+        "We have to answer for the {thing}. Give it back."
+      ]
+    },
+    "a thing of the lord is gone": {
+      "anybody": [
+        "Where is the lord's {thing}? If you no longer have it you pay for it.",
+        "The lord's {thing} is gone, and you had it. Then pay for it."
       ]
     }
   }

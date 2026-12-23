@@ -549,6 +549,7 @@ mod tests {
             passed: 0.,
             cue: &mut it.cue,
             passage: &mut it.passage,
+            moved: &mut it.moved,
         };
         let trade = &mut it.systems.trade;
         trade.advance(&mut now, frames).unwrap();

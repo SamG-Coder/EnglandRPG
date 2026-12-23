@@ -1,14 +1,16 @@
 //! What he did, who knows of it, and who comes for him (`parish::deeds`).
 //! Whoever sees it says so. A blade or a wound makes people cry out, and those
 //! who hear it come. Whoever was robbed asks for his own, and after a no the
-//! constable does. The player answers with X, or says no with N. No sign on
-//! the screen tells him what others know. He sees and hears it from them.
+//! constable does. At night the watch asks who goes there, and the lord's men
+//! let nobody into the barn. The player answers with X, or says no with N. No
+//! sign on the screen tells him what others know. He sees and hears it from
+//! them.
 use super::*;
 use crate::{
     footing::EYE,
     parish::{
-        Asked, At, DAY, Deed, Did, HIM, Moment, News, Rounds, SHOUT, TALK, Wants, What, close,
-        constable, money::written, neighbour,
+        Asked, At, CALL, DAY, Deed, Did, HIM, Led, Moment, News, PEOPLE, Rounds, SHOUT, TALK,
+        Wants, What, close, constable, money::written, words::Words,
     },
 };
 use glam::Vec2;
@@ -16,14 +18,13 @@ use legend::kept;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 mod minds;
+mod watch;
 mod words;
 
 /// Seconds between two looks of those who could have seen something.
 const THINKS: f32 = 0.4;
 /// Seconds after which a drawn blade is more than a hand on the hilt. C
 const SHOWN: f32 = 1.2;
-/// Lux on his own face from the torch in his hand.
-const TORCH: f32 = 200.;
 /// Seconds until somebody has understood what he sees and says something. C
 const NOTICES: f32 = 0.6;
 /// Seconds that a line stays, each letter of it, and the breath after it.
@@ -66,13 +67,13 @@ struct Said {
     loud: f32,
 }
 
-/// The constable takes him along.
-struct Led {
+/// They take him along. Until when they keep him stands in the parish.
+#[derive(Clone, Copy)]
+enum Kept {
     /// Seconds until it goes dark.
-    left: f32,
-    until: Moment,
-    /// What he hears when he is let go.
-    line: String,
+    Soon(f32),
+    /// He is where they let him go, and it gets light again.
+    Back,
 }
 
 #[derive(Default)]
@@ -96,21 +97,15 @@ pub(super) struct Law {
     lines: VecDeque<Said>,
     /// Seconds until the last line is over.
     speaks: f32,
-    led: Option<Led>,
-}
-
-fn flame(parish: &Parish) -> f32 {
-    if parish.man.torch.as_ref().is_some_and(|it| it.lit) {
-        TORCH
-    } else {
-        0.
-    }
+    led: Option<Kept>,
+    watch: watch::Watch,
+    book: Words,
 }
 
 /// People live here, and it is not his own house.
 fn is_village(at: Vec2) -> bool {
     let all = &Rounds::all().places;
-    let own = neighbour(HIM).map(|it| it.house.as_str());
+    let own = PEOPLE.get(HIM).and_then(|it| it.house.as_deref());
     let his = |house: &Option<String>| house.is_some() && house.as_deref() == own;
     let near = |metres: f32| move |to: Vec2| to.distance(at) < metres;
     !(all.iter()).any(|it| his(&it.house) && near(OWN)(it.at))
@@ -143,7 +138,7 @@ impl System for Law {
             // He answers wherever he looks.
             at: now.view.eye + 0.02 * now.view.forward,
             reach: 1.,
-            line: kept(words::answers(it.wants, &it.who)),
+            line: kept(words::answers(it, &now.parish.deeds[it.deed])),
             id: ANSWER,
         });
         let sword = self.keeper(now).map(|(_, at)| Offer {
@@ -174,6 +169,7 @@ impl System for Law {
     }
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+        self.lead(now);
         if now.dt == 0. && now.passed == 0. {
             return Ok(());
         }
@@ -188,6 +184,7 @@ impl System for Law {
         self.since += now.dt;
         self.blade(now);
         Self::blows(now);
+        self.stays(now);
         let deeds = now.parish.deeds.len();
         if self.led.is_none() && (self.rest <= 0. || deeds != self.deeds) {
             if deeds > self.deeds {
@@ -198,7 +195,6 @@ impl System for Law {
             self.think(now);
         }
         self.speak(now);
-        self.lead(now);
         Ok(())
     }
 
@@ -209,7 +205,7 @@ impl System for Law {
 
 impl Law {
     fn say(&mut self, who: &str, to: Option<&str>, line: String, loud: f32) {
-        self.say_as(words::name(who), who, to, line, loud);
+        self.say_as(words::name(who).into(), who, to, line, loud);
     }
 
     fn say_as(&mut self, name: String, who: &str, to: Option<&str>, line: String, loud: f32) {
@@ -277,8 +273,8 @@ impl Law {
     fn sheathed(&mut self, d: usize, now: &mut Now) {
         let time = now.parish.now;
         now.parish.deeds[d].over = Some(time);
-        let constable = Self::serves(now, None);
-        if now.parish.deeds[d].knows(&constable).is_some() && self.forfeit(d, now) {
+        let officer = Self::officer(now, d).unwrap_or_default();
+        if now.parish.deeds[d].knows(&officer).is_some() && self.forfeit(d, now) {
             return;
         }
         now.parish.deeds[d].settled = Some(time);
@@ -293,7 +289,11 @@ impl Law {
             .min_by(|a, b| far(a).total_cmp(&far(b)));
         if let Some(who) = near.cloned() {
             self.lines.clear();
-            self.say(&who, None, words::AWAY.into(), TALK);
+            if minds::is_guard(&who) {
+                self.says("blade put away", &who, now);
+            } else {
+                self.say(&who, None, words::AWAY.into(), TALK);
+            }
         }
         (self.warned, self.pause) = (0, 0.);
     }
@@ -346,7 +346,7 @@ impl Law {
                 Wants::Back => now.parish.give_back(d),
                 Wants::Pay(sum) => now.parish.pay_back(d, sum),
                 Wants::Sword => now.parish.hand_over(),
-                Wants::Come => true,
+                Wants::Word | Wants::Come => true,
             };
         self.lines.clear();
         (self.speaks, self.again, self.rest) = (0., BREATH, 0.);
@@ -355,7 +355,8 @@ impl Law {
             self.say(&asked.who, None, line, TALK);
         }
         match asked.wants {
-            Wants::Come => self.arrest(d, done, now),
+            Wants::Word => self.sends(d, &asked.who, done, now),
+            Wants::Come => self.arrest(&asked, done, now),
             _ if !done => {
                 deed.refused.insert(asked.who);
             }
@@ -400,59 +401,73 @@ impl Law {
         self.say_as(name, &who, None, words::keeps(by), TALK);
     }
 
-    /// He is kept until somebody answers for him. If nobody does it takes until
-    /// the morning, after a wound a night longer, and after a death until the
-    /// coroner has been there (C). What the constable knows of is dealt with by
-    /// that. The court can still ask.
-    fn arrest(&mut self, d: usize, willing: bool, now: &mut Now) {
-        let time = now.parish.now;
+    /// They keep him. The constable does so until somebody answers for him. If
+    /// nobody does it takes until the morning, after a wound a night longer,
+    /// and after a death until the coroner has been there (C). What he knows of
+    /// is dealt with by that. The court can still ask.
+    fn arrest(&mut self, asked: &Asked, willing: bool, now: &mut Now) {
+        let (d, time) = (asked.deed, now.parish.now);
         let what = now.parish.deeds[d].what;
-        let constable = Self::serves(now, now.parish.deeds[d].to.as_deref());
-        if !willing || what != What::Took {
+        if !willing || what >= What::Drew {
             now.parish.hand_over();
         }
-        let vouched = now.parish.vouches().first().copied();
-        let vouched = vouched.filter(|_| what != What::Killed);
-        let nights = match what {
-            What::Killed => 3.,
-            What::Wounded => 2.,
-            _ => 1.,
-        };
-        let until = match vouched {
-            Some(_) => time.after(VOUCHED),
-            None => time.next(time.daylight()[0]).after((nights - 1.) * DAY),
-        };
+        let post = watch::post(&now.parish.deeds[d]);
+        let led = Self::holds(&asked.who, what, now);
+        now.parish.led = led.or_else(|| {
+            let vouched = now.parish.vouches().first().copied();
+            let vouched = vouched.filter(|_| what != What::Killed);
+            let nights = match what {
+                What::Killed => 3.,
+                What::Wounded => 2.,
+                _ => 1.,
+            };
+            let until = match vouched {
+                Some(_) => time.after(VOUCHED),
+                None => time.next(time.daylight()[0]).after((nights - 1.) * DAY),
+            };
+            Some(Led {
+                until,
+                at: minds::yard().map(Into::into),
+                line: words::free(what, vouched),
+            })
+        });
         for i in 0..now.parish.deeds.len() {
             let it = &mut now.parish.deeds[i];
-            if it.is_open() && (i == d || it.knows(&constable).is_some()) {
+            let his = post.is_none() || watch::post(it) == post;
+            if it.is_open() && (i == d || his && it.knows(&asked.who).is_some()) {
                 it.settled = Some(time);
                 now.parish.give_back(i);
             }
         }
-        self.led = Some(Led {
-            left: LINE + BREATH,
-            until,
-            line: words::free(what, vouched),
-        });
+        self.led = Some(Kept::Soon(LINE + BREATH));
     }
 
-    /// It goes dark while they keep him, and then he can go.
+    /// It goes dark while they keep him, and when it is light again he can go.
     fn lead(&mut self, now: &mut Now) {
-        let Some(it) = &mut self.led else {
+        let Some(&Led { until, at, .. }) = now.parish.led.as_ref() else {
+            self.led = None;
             return;
         };
-        it.left -= now.dt;
-        if it.left > 0. {
-            return;
-        }
-        let left = it.until.since(now.parish.now);
-        if left > 1. {
-            now.let_pass(left, left > LONG);
-        } else if now.passage.is_none() {
-            let line = std::mem::take(&mut it.line);
-            let lasts = LINE + LETTER * line.chars().count() as f32;
-            *now.cue = Some((kept(line), lasts));
-            self.led = None;
+        // Whoever was kept when the village was saved still is.
+        match self.led.get_or_insert(Kept::Soon(0.)) {
+            Kept::Soon(left) if *left > now.dt => *left -= now.dt,
+            Kept::Soon(left) => {
+                *left = 0.;
+                let left = until.since(now.parish.now);
+                if left > 1. {
+                    now.let_pass(left, left > LONG);
+                } else if now.passage.is_none_or(|it| it.dark() >= 1.) {
+                    self.led = Some(Kept::Back);
+                    *now.moved = Some(at.map(Into::into));
+                }
+            }
+            Kept::Back if now.passage.is_some() => {}
+            Kept::Back => {
+                self.led = None;
+                let line = now.parish.led.take().map_or(String::new(), |it| it.line);
+                let lasts = LINE + LETTER * line.chars().count() as f32;
+                *now.cue = Some((kept(line), lasts));
+            }
         }
     }
 }

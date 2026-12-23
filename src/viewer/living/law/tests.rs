@@ -4,6 +4,8 @@ use super::*;
 use crate::parish::{Act, Lying, Thing};
 use folk::tests::Stage;
 
+mod night;
+
 /// Out of everybody's sight.
 const AWAY: Vec2 = Vec2::new(18., -18.);
 /// Before the smith, who looks this way from his place.
@@ -80,7 +82,7 @@ fn the_owner_asks_for_his_own_and_giving_it_back_is_the_end_of_it() {
         until(
             &mut it,
             hz,
-            "Nichol Smyth: That is my whetstone, Will. Give it back.",
+            "Nicholas: That is my whetstone, Will. Give it back.",
         );
         let asked = it.living.parish.asked.clone().unwrap();
         assert_eq!((asked.who.as_str(), asked.wants), ("nicholas", Wants::Back));
@@ -110,14 +112,10 @@ fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
         until(&mut it, hz, "Give it back.");
         listen(&mut it, hz, 1.);
         assert!(it.press(K::KeyN));
-        until(
-            &mut it,
-            hz,
-            "Nichol Smyth: Then the constable will ask you.",
-        );
+        until(&mut it, hz, "Nicholas: Then the constable will ask you.");
         assert!(it.living.parish.deeds[0].knows("alan").is_none());
         // Nobody with an office has a body here, so that Alan comes for him.
-        let line = "Alan, for the constable: Nichol Smyth wants the whetstone back. Give it to me.";
+        let line = "Alan, for the constable: Nicholas wants the whetstone back. Give it to me.";
         until(&mut it, hz, line);
         let deed = &it.living.parish.deeds[0];
         let known = deed.knows("alan").unwrap();
@@ -186,7 +184,7 @@ fn whoever_works_close_by_hears_him_and_looks_round() {
         until(
             &mut it,
             hz,
-            "Nichol Smyth: That is my whetstone, Will. Give it back.",
+            "Nicholas: That is my whetstone, Will. Give it back.",
         );
     }
 }
@@ -207,7 +205,7 @@ fn who_sees_that_his_thing_is_gone_asks_who_has_it() {
     let said = until(
         &mut it,
         30.,
-        "Nichol Smyth: My whetstone is gone. Who has taken it?",
+        "Nicholas: My whetstone is gone. Who has taken it?",
     );
     assert_eq!(said.len(), 1);
     let deed = &it.living.parish.deeds[0];
@@ -230,11 +228,7 @@ fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
         listen(&mut it, hz, 1.);
         assert!(it.living.parish.deeds.is_empty());
         assert!(it.press(K::KeyZ));
-        until(
-            &mut it,
-            hz,
-            "Nichol Smyth: Out, out. Will has drawn his sword.",
-        );
+        until(&mut it, hz, "Nicholas: Out, out. Will has drawn his sword.");
         let deed = &it.living.parish.deeds[0];
         assert_eq!((deed.what, deed.over), (What::Drew, None));
         let heard = &deed.known["alan"];
@@ -267,14 +261,14 @@ fn whoever_has_heard_a_cry_comes_even_if_it_is_over_by_then() {
         stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
         it.draw(1. / hz);
         assert!(it.press(K::KeyZ));
-        let line = "Nichol Smyth: Out, out. Will has drawn his sword.";
+        let line = "Nicholas: Out, out. Will has drawn his sword.";
         until(&mut it, hz, line);
         // He puts it away before anybody else has seen it.
         assert!(it.press(K::KeyZ));
         until(&mut it, hz, "Leave it at your side in the village.");
         let deed = &it.living.parish.deeds[0];
         assert!(!deed.is_open() && deed.knows("alan").is_none());
-        until(&mut it, hz, "Nichol Smyth: It is over. He has put it away.");
+        until(&mut it, hz, "Nicholas: It is over. He has put it away.");
         let told = crate::parish::How::Told("nicholas".into());
         assert_eq!(it.living.parish.deeds[0].known["alan"].how, told);
         listen(&mut it, hz, 30.);
@@ -400,7 +394,7 @@ fn for_somebody_without_a_body_the_constable_asks() {
     it.draw(1. / 30.);
     assert!(it.press(K::KeyX));
     let john = words::name("john-carter");
-    let line = format!("Nichol Smyth: That is {john}'s whetstone, Will. Put it back.");
+    let line = format!("Nicholas: That is {john}'s whetstone, Will. Put it back.");
     until(&mut it, 30., &line);
     // Nicholas goes and tells him, he goes to the constable, and the
     // constable comes. None of that is heard here.
@@ -456,7 +450,7 @@ fn a_wound_costs_him_his_sword_and_two_nights() {
     let at = BEFORE.extend(0.);
     let parish = &mut it.living.parish;
     parish.did(What::Wounded, Some("nicholas"), Some("durham"), at);
-    until(&mut it, 30., "Nichol Smyth: Out, out. Help me.");
+    until(&mut it, 30., "Nicholas: Out, out. Help me.");
     let line =
         "Alan, for the constable: Give me the sword. I keep it until somebody answers for you.";
     until(&mut it, 30., line);
@@ -517,7 +511,7 @@ fn it_all_goes_on_after_loading() {
     again.view = view;
     again.draw(1. / 30.);
     assert!(again.at(1).distance(at) < 0.2);
-    let line = "Nichol Smyth wants the whetstone back. Give it to me.";
+    let line = "Nicholas wants the whetstone back. Give it to me.";
     until(&mut again, 30., line);
     // Whoever stood before him asks again.
     listen(&mut again, 30., 1.);
@@ -573,7 +567,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     costs(&mut it, "the owner asks", Some("Give it back."));
     listen(&mut it, 60., 1.);
     assert!(it.press(K::KeyN));
-    let line = "The constable: Nichol Smyth wants the whetstone back. Give it to me.";
+    let line = "Henry Rogerson: Nicholas wants the whetstone back. Give it to me.";
     costs(&mut it, "the constable asks", Some(line));
     listen(&mut it, 60., 1.);
     assert!(it.press(K::KeyX));
@@ -590,7 +584,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     costs(&mut it, "somebody comes", Some("He has put it away."));
     listen(&mut it, 60., 60.);
     assert!(it.press(K::KeyZ));
-    let line = "The constable: Give me the sword. I keep it until somebody answers for you.";
+    let line = "Henry Rogerson: Give me the sword. I keep it until somebody answers for you.";
     costs(&mut it, "the constable wants it", Some(line));
     let known = it.living.parish.deeds.iter().map(|deed| deed.known.len());
     println!("so many know of it: {:?}", known.collect::<Vec<_>>());
@@ -617,7 +611,7 @@ fn all_lines_are_short_and_plain() {
     for what in [What::Took, What::Wounded, What::Killed] {
         all.extend([None, Some("juliana"), Some("joan")].map(|who| words::free(what, who)));
     }
-    let people = ["nicholas", "joan", "alan", "john-adamson"];
+    let people = ["nicholas", "joan", "alan", "john-adamson", "gilbert"];
     for who in people {
         for what in [
             What::Took,
@@ -631,7 +625,13 @@ fn all_lines_are_short_and_plain() {
             let deed = &parish.deeds[d];
             for asks in [who, "henry-rogerson"] {
                 all.extend([words::cries(deed, asks), words::over(deed)]);
-                for wants in [Wants::Back, Wants::Pay(7), Wants::Sword, Wants::Come] {
+                for wants in [
+                    Wants::Word,
+                    Wants::Back,
+                    Wants::Pay(7),
+                    Wants::Sword,
+                    Wants::Come,
+                ] {
                     let asked = Asked {
                         who: asks.into(),
                         deed: d,
@@ -641,14 +641,16 @@ fn all_lines_are_short_and_plain() {
                     all.push(format!("{}: {line}", words::speaker("alan", true)));
                     let replies = [true, false].map(|yes| words::replies(&asked, deed, yes));
                     all.extend(replies.into_iter().flatten());
-                    all.push(words::answers(wants, asks));
+                    all.push(words::answers(&asked, deed));
                 }
             }
             if what == What::Took {
                 all.push(words::not_yours(deed, kinds));
-                all.push(words::gone(deed, kinds));
-                all.push(words::tells(deed, kinds));
-                all.push(words::complains(deed, kinds));
+                for other in [who, "philip-spynk"] {
+                    all.push(words::gone(deed, other, kinds));
+                    all.push(words::tells(deed, other, kinds));
+                    all.push(words::complains(deed, other, kinds));
+                }
             }
         }
     }
