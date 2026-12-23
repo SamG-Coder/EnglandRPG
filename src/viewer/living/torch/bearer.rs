@@ -256,7 +256,7 @@ impl Bearer {
 
     /// The fire goes on on whatever he holds. Returns whether the rain has
     /// put it out.
-    pub fn burn(&mut self, feeds: f32, rain: impl Fn(Vec3) -> f32, dt: f32) -> bool {
+    pub fn burn(&mut self, feeds: f32, rain: impl Fn(Vec3) -> Option<f32>, dt: f32) -> bool {
         let Some((thing, [at, _])) = self.shown() else {
             return false;
         };

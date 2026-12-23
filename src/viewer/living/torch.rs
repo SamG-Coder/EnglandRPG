@@ -510,7 +510,7 @@ impl System for Torch {
 
         let (dt, passed) = (now.dt, now.passed);
         let (lens, walls, weather) = (now.lens.eye, &self.walls, now.weather);
-        let rain = |at: Vec3| if walls.roofed(at) { 0. } else { weather.rate };
+        let rain = |at: Vec3| (!walls.roofed(at)).then_some(weather.rate);
         let (parish, kinds, floor) = (&mut *now.parish, now.kinds, &*now.floor);
         let mut line = "";
         for (i, (man, frame)) in self.men.iter_mut().zip(frames).enumerate() {

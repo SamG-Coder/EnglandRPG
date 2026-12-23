@@ -116,8 +116,10 @@ vec4 fireSight(vec3 o,vec3 d,float extent) {
             over=1./mix(way,vec3(1.e-12),lessThan(abs(way),vec3(1.e-12)));
             t=frame.torches[k].size.w;
             stride=.0026;
-            // Soot is black. What rises from hot cloth without a flame is white.
-            smoke=mix(vec3(.24,.235,.23),smoke,min(1.,4.*frame.torches[k].was[2].w));
+            // Soot is black. What rises from hot cloth without a flame is
+            // white. In a house little light falls on either.
+            smoke=mix(vec3(.24,.235,.23),smoke,min(1.,4.*frame.torches[k].was[2].w))*
+                  frame.torches[k].was[4].w;
         }
         vec3 a=(FIRE_MIN-.008-rel)*over,b=(FIRE_MAX+.008-rel)*over;
         vec3 low=min(a,b),high=max(a,b);
