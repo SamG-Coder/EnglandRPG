@@ -3,7 +3,7 @@
 use super::{EYE, Footing, Obstacle, Scene};
 use crate::ways::Ways;
 use glam::{Vec2, Vec3};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{collections::VecDeque, env, f32::consts::TAU, path::PathBuf};
 
 /// Half the length and half the width of a horse.
@@ -59,14 +59,32 @@ fn places() -> (Value, Vec<Spot>) {
     (list, found)
 }
 
-pub(crate) fn floor() -> Footing {
+fn scene() -> Scene {
     let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
     let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
-    let scene = Scene::load_with_yard(&village, None, None, &[], &[], &[], Some(&yard)).unwrap();
+    Scene::load_with_yard(&village, None, None, &[], &[], &[], Some(&yard)).unwrap()
+}
+
+pub(crate) fn floor() -> Footing {
+    let scene = scene();
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     floor
+}
+
+/// Every corner of the parts with these names.
+fn corners(scene: &Scene, names: &Value) -> Vec<Vec3> {
+    let names: Vec<String> = serde_json::from_value(names.clone()).unwrap();
+    let mut found = vec![];
+    for name in &names {
+        let part = scene.parts.iter().find(|part| part.name == *name);
+        let part = part.unwrap_or_else(|| panic!("there is no {name}"));
+        let [first, count] = [part.first, part.count].map(|n| 3 * n as usize);
+        let used = scene.indices[first..first + count].iter();
+        found.extend(used.map(|&i| scene.vertices[i as usize].position.truncate()));
+    }
+    found
 }
 
 /// Where men stand and work.
@@ -263,5 +281,61 @@ fn doors_and_gates_of_the_yard_are_wide_enough_for_a_horse_and_a_cart() {
     assert!(wide("door") >= 1.25 && list["door"]["high"].as_f64().unwrap() >= 2.1);
     for spot in spots {
         assert!((spot.faces.length() - 1.).abs() < 0.01, "{}", spot.name);
+    }
+}
+
+#[test]
+#[ignore = "needs the prepared village and the yard"]
+fn leaves_and_wheels_of_the_yard_turn_where_the_list_says() {
+    let scene = scene();
+    let floor = Footing::new(&scene).unwrap();
+    let (list, _) = places();
+    let leaves = list["leaves"].as_array().unwrap();
+    assert_eq!(leaves.len(), 6);
+    for leaf in leaves {
+        let name = &leaf["id"];
+        let [pivot, horn] = ["pivot", "horn"].map(|key| Vec3::from(numbers(&leaf[key])));
+        let shut = Vec2::from(numbers(&leaf["shut"]));
+        let turn = Vec2::from_angle(leaf["turn"].as_f64().unwrap() as f32);
+        let lies = |p: Vec3| {
+            let p = turn.rotate((p - pivot).truncate());
+            Vec2::new(p.dot(shut), shut.perp_dot(p))
+        };
+        // Shut, it lies in the opening from its hinge to where it is held.
+        let hand = lies(horn);
+        assert!(hand.normalize().x > 0.99, "{name}: {hand}");
+        let all = corners(&scene, &leaf["parts"]);
+        let most = all.iter().map(|&p| lies(p).x).fold(0., f32::max);
+        assert!((0.8..1.02).contains(&(hand.x / most)), "{name}: {most}");
+        for p in all {
+            let at = lies(p);
+            assert!(at.x > -0.06 && at.y.abs() < 0.11, "{name}: {at}");
+        }
+        // As it stands now, its own barriers and no others are around it.
+        let own: Vec<[f32; 4]> = serde_json::from_value(leaf["barriers"].clone()).unwrap();
+        for [x0, y0, x1, y1] in own {
+            let same = |[lo, hi]: &[Vec2; 2]| {
+                lo.abs_diff_eq(Vec2::new(x0, y0), 2e-3) && hi.abs_diff_eq(Vec2::new(x1, y1), 2e-3)
+            };
+            assert_eq!(floor.solids().filter(same).count(), 1, "{name}");
+        }
+    }
+    let cart = &list["cart"];
+    let [axle, left] = ["axle", "left"].map(|key| Vec3::from(numbers(&cart[key])));
+    let radius = cart["radius"].as_f64().unwrap() as f32;
+    for wheel in cart["wheels"].as_array().unwrap() {
+        let hub = Vec3::from(numbers(&wheel["hub"]));
+        assert!((hub - axle).cross(left).length() < 0.01, "{hub}");
+        let all = corners(&scene, &wheel["parts"]);
+        let from = |p: &Vec3| (*p - hub).cross(left).length();
+        let far = all.iter().map(from).fold(0., f32::max);
+        assert!((far - radius).abs() < 0.01, "a wheel of {far}");
+        // It stands on the ground and hardly sinks in.
+        let low = |p: &Vec3| p.z - floor.ground_height(p.truncate());
+        let least = all.iter().map(low).fold(f32::MAX, f32::min);
+        assert!((-0.06..0.012).contains(&least), "{least} over the ground");
+    }
+    for names in [&cart["body"], &json!([cart["trestle"], cart["chocks"]])] {
+        assert!(corners(&scene, names).len() > 1000);
     }
 }

@@ -4,6 +4,8 @@ import json
 import numpy as np
 
 from aperture_craft import cos, sin
+from holding_cart_frame import RADIUS
+import stable_cart as cart
 import stable_ground as plan
 import stable_heaps as heaps
 import stable_yard as yard
@@ -24,7 +26,11 @@ ABOUT = (
     "Village. Written by tools/blender/stable.py, so change it there. 'at' is a point on the ground or on the thing, "
     "'faces' the side that a man or a horse has before him. A horse stands with the middle between its fore and hind "
     "hooves at its point. 'way' leads it from the yard into its stall. Between two points it goes straight on and "
-    "turns evenly. "
+    "turns evenly. Doors, shutters and the gate stand in the export as they stand now. Each turns about the upright "
+    "line through its 'pivot', and by 'turn' radians, to the left if that is more than nothing, it comes to be shut. "
+    "'horn' is where a hand takes it, and its 'barriers' are those of the yard that are its own. The wheels of the "
+    "cart turn about the line from 'axle' along 'left', the body leans about the same line. Its 'parts' are in the "
+    "metres of the Village, too. "
     "Everything here is C, a place that we invented for a cottage of the list of 1368.")
 
 
@@ -32,7 +38,7 @@ def row(p):
     return [round(float(q), 3) for q in p]
 
 
-def places(land):
+def places(land, leaves):
     east, south = plan.EAST, plan.SOUTH
 
     def ground(p):
@@ -78,6 +84,9 @@ def places(land):
     through = .5*(north+south_post)
     turn = yard.STEP
     step = np.array([-.15, -.99])
+    frame = cart.standing(land)
+    leaning = cart.lean(land, frame)
+    ahead = plan.AHEAD
     result = dict(
         about=ABOUT,
         entry=dict(middle=ground(entry), wide=round(float(np.linalg.norm(yard.POSTS[0]-yard.POSTS[1])-.24), 2),
@@ -108,6 +117,20 @@ def places(land):
         close=dict(fence=[row(p) for p in (*yard.FENCE, north)],
                    horses=[stand(np.array(p), f) for p, f in (([12.4, -70.6], [.5, -1.]), ([14.6, -75.4], [-1., -.3]),
                                                                ([11.1, -66.2], [.2, 1.]))]),
+        leaves=[dict(id=leaf['id'], parts=leaf['parts'], pivot=row(leaf['pivot']), horn=row(leaf['horn']),
+                     turn=round(leaf['turn'], 4), shut=row(leaf['shut']), barriers=[row(q) for q in leaf['barriers']])
+                for leaf in leaves],
+        cart=dict(axle=row(frame.centre), ahead=row(frame.rows[0]), left=row(frame.rows[1]),
+                  leans=round(float(np.degrees(leaning)), 2), track=plan.TRACK, radius=RADIUS,
+                  body=list(cart.BODY), wheels=[dict(parts=list(cart.WHEELS[name]), hub=row(frame.world([0., q, 0.])))
+                                                for name, q in (('left', .5*plan.TRACK), ('right', -.5*plan.TRACK))],
+                  trestle='Stable cart | trestle', chocks='Stable cart | chocks',
+                  shafts=[row(frame.leaning(leaning).world([cart.TIPS, q, cart.runner(cart.TIPS)[1]]))
+                          for q in cart.runner(cart.TIPS)[0]*np.array([1., -1.])],
+                  horse=stand(plan.beside(2.05, 0.), ahead), man=stand(plan.beside(cart.REST+.85, 0.), -ahead),
+                  load=stand(plan.beside(-2.15, 0.), ahead)),
+        helm=dict(posts=[ground(plan.beside(*q)) for q in cart.POSTS], high=cart.PLATE,
+                  man=stand(plan.beside(1.55, .92), -ahead)),
         cottage=dict(door=above(-4.17, -2.55, 1.), man=inner(-4.17, -3.62, east)),
         talk=[[stand(p-.48*f, f), stand(p+.48*f, -f)] for p, f in (
             (np.array([1.75, -64.1]), np.array([.96, -.28])), (np.array([1.3, -71.0]), np.array([.8, .6])),
@@ -115,12 +138,12 @@ def places(land):
     return result
 
 
-def write(path, land):
+def write(path, land, leaves):
     """One thing to a line, so that a change can be read."""
     def inline(v):
         return json.dumps(v, allow_nan=False)
     lines = []
-    for key, value in places(land).items():
+    for key, value in places(land, leaves).items():
         if isinstance(value, list) and value and not isinstance(value[0], (int, float)):
             body = ',\n    '.join(inline(v) for v in value)
             lines.append(f'  "{key}": [\n    {body}\n  ]')

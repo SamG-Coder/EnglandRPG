@@ -26,6 +26,7 @@ FENCE = np.array([[10.07, -63.12], [11.9, -62.5], [17.2, -64.4], [18.9, -71.6], 
                   [9.3, -82.4], plan.GATE[1]])
 STOP = np.array([[4.4, -80.2], [7.74, -79.84]])
 PANEL = 2.
+LEAF = 'Stable yard | leaf of the gate'
 HURDLES = tuple('Stable close | '+kind+' hurdle' for kind in ('straight', 'leaning', 'patched'))
 
 
@@ -57,6 +58,25 @@ def walls(land, boxes):
     return [*h.groups.values(), g]
 
 
+def swung(land):
+    """Hinge and free end of the gate to the close as it stands, and how high."""
+    north, south = plan.GATE
+    way = unit([1., -.22])
+    hang = south+.15*way+np.array([0., .06])
+    toe = hang+(np.linalg.norm(south-north)-.24)*way
+    return hang, toe, max(at(land, hang)[2], at(land, toe)[2])+.10
+
+
+def gate(land):
+    """The leaf of that gate in the words of `stable_house.leaves`."""
+    hang, toe, foot = swung(land)
+    now, shut = unit(toe-hang), unit(plan.GATE[0]-hang)
+    boxes = []
+    strip(boxes, hang, toe, .07)
+    return dict(id='gate of the close', parts=[LEAF], pivot=np.r_[hang, foot], horn=np.r_[toe-.05*now, foot+1.],
+                turn=float(np.arctan2(now[0]*shut[1]-now[1]*shut[0], now @ shut)), shut=shut, barriers=boxes)
+
+
 def posts(land, boxes):
     """Two stout posts where the carts turn in, and the gate of the close."""
     g = Group('Stable yard | gate posts and rails', TIMBER)
@@ -72,23 +92,21 @@ def posts(land, boxes):
                weather=.4, knot=True, outside=True, segments=3)
         boxes.append([p[0]-.11, p[1]-.11, p[0]+.11, p[1]+.11])
     # The leaf stands open into the close, its toe on the grass.
-    length = np.linalg.norm(south-north)-.24
-    way = unit([1., -.22])
-    hang = south+.15*way+np.array([0., .06])
-    toe = hang+length*way
-    foot = max(at(land, hang)[2], at(land, toe)[2])+.10
+    leaf = Group(LEAF, TIMBER)
+    hang, toe, foot = swung(land)
+    length = np.linalg.norm(toe-hang)
     a, b = np.r_[hang, foot], np.r_[toe, foot]
     along = (b-a)/length
     for k, t in enumerate((0., .5, 1.)):
         p = a+t*length*along
-        timber(g, p-.05*UP, p+1.12*UP, .085, .07, 430+k, udir=along, cuts=(19, 5, 4), tint=OAK*.8,
+        timber(leaf, p-.05*UP, p+1.12*UP, .085, .07, 430+k, udir=along, cuts=(19, 5, 4), tint=OAK*.8,
                weather=.45, knot=True, outside=True)
     across = np.cross(UP, along)
     for k, z in enumerate((.10, .36, .64, 1.00)):
         off = .055*across
-        timber(g, a+off+z*UP-.05*along, b+off+z*UP+.05*along, .10-.012*(k % 2), .034, 440+k, udir=UP,
+        timber(leaf, a+off+z*UP-.05*along, b+off+z*UP+.05*along, .10-.012*(k % 2), .034, 440+k, udir=UP,
                cuts=(34, 5, 4), tint=OAK*(.75+.08*k), weather=.45, knot=True, outside=True)
-    timber(g, a-.05*across+.14*UP, b-.05*across+.98*UP, .08, .034, 451, udir=UP, cuts=(34, 5, 4),
+    timber(leaf, a-.05*across+.14*UP, b-.05*across+.98*UP, .08, .034, 451, udir=UP, cuts=(34, 5, 4),
            tint=OAK*.8, weather=.45, outside=True)
     for z in (.22, .94):
         c = a+z*UP
@@ -100,7 +118,7 @@ def posts(land, boxes):
         rod(g, np.r_[corner, land.height(*north)+z], np.r_[north, land.height(*north)+z+.03], .035,
             RIND*1.3, 12, end=.03, key=17, steps=5, material=BARK)
     strip(boxes, corner, north, .06)
-    return g, iron
+    return g, iron, leaf
 
 
 def trough_frame(land):
@@ -320,29 +338,44 @@ def sledge(land, boxes, straw):
     return (g,)
 
 
+def dropping(g, c, r, tone, key):
+    """One of the balls that a horse leaves. Chewed straw shows in it."""
+    a, b = TAU*np.arange(14)/14, np.linspace(-1.38, 1.38, 9)[:, None]
+    x, y, z = cos(b)*cos(a+key), cos(b)*sin(a+key), sin(b)+0.*a
+    size = 1.+.09*noise(1.6*x+key, 1.6*y+1.4*z, key)+.035*noise(7.*x, 7.*y+6.*z, key+1)
+    xyz = np.stack((1.12*x, y, .82*z), axis=-1)*(r*size)[..., None]
+    turn = 2.4*key
+    xyz = xyz @ np.array([[cos(turn), sin(turn), 0.], [-sin(turn), cos(turn), 0.], [0., 0., 1.]])
+    shade = tone*(1.+.34*noise(9.*x, 9.*y+8.*z, key+2))
+    g.grid(np.asarray(c)+xyz, colour([.150, .108, .050], shade), .013, .86, around=True, caps=True)
+
+
 def loose(land, straw):
     """Straw and droppings on the ways of the yard."""
     dung = Group('Stable yard | droppings', EARTH)
     rng = np.random.default_rng(4242)
     count = 0
-    while count < 64:
+    while count < 150:
         x, y = rng.uniform(-2.6, 7.), rng.uniform(-79., -63.5)
         u, v = plan.uv(x, y)
         if plan.depth_within(plan.OUTLINE, x, y) < .5 or (-5.8 < u < 7.7 and abs(v) < 2.8):
             continue
         door, heap = np.hypot(u-1.3, v+3.2), np.hypot((u-5.2)/1.6, (v+3.5)/1.3)
-        if rng.random() < .10+.8*ramp(door, 2.2, .5)+.6*ramp(heap, 1.9, .9):
-            straw.lay('trodden', rng, [x, y, land.height(x, y)-.002], size=rng.uniform(.6, 1.1),
+        rail, pools = np.hypot((x-.2)/1.8, (y+77.3)/.9), min(plan.pool(k, x, y) for k in range(len(plan.POOLS)))
+        if pools > 1.3 and rng.random() < (.07+.8*ramp(door, 2.4, .5)+.6*ramp(heap, 1.9, .9)
+                                           + .5*ramp(rail, 1.3, .5)):
+            straw.lay('trodden', rng, [x, y, land.height(x, y)-.001], size=rng.uniform(.6, 1.1),
                       slope=grade(land, x, y))
             count += 1
     for k in range(9):
-        c = (np.array([[-.7, -75.9], [.9, -76.4], [.4, -72.1], [2.3, -70.6], [.6, -74.4], [3.9, -77.7],
-                       [-.2, -76.5], [7.1, -78.2], [12.6, -72.4]])[k]+rng.normal(0., .12, 2))
-        for j in range(rng.integers(6, 12)):
-            q = c+rng.normal(0., .075, 2)
+        c = (np.array([[.2, -75.5], [1.1, -76.5], [.4, -72.1], [2.3, -70.6], [.6, -74.4], [3.9, -77.7],
+                       [.3, -77.3], [7.1, -78.2], [12.6, -72.4]])[k]+rng.normal(0., .12, 2))
+        for j in range(rng.integers(8, 16)):
+            # The last ones lie on the others.
+            above = j > 8
+            q = c+rng.normal(0., .028 if above else .062, 2)
             r = rng.uniform(.021, .033)
-            lump(dung, at(land, q, r*(.55+.5*(j > 6))), r*1.12, r, r*.8,
-                 np.array([.135, .098, .046])*rng.uniform(.75, 1.25), 9*k+j, rough=.86)
+            dropping(dung, at(land, q, r*(.55+1.05*above)), r, rng.uniform(.75, 1.25), 16*k+j)
     return (dung,)
 
 

@@ -20,8 +20,8 @@ from holding_rubble import PALE as CHALK, chalk
 from holding_yard_forms import lump, stem
 from holding_church_parts import row
 from holding_craft_maps import HIDE
-from holding_yard_surface import CORD, EARTH, STONE, STRAW
-from stable_stone import block
+from holding_yard_surface import CORD, EARTH, STONE, STRAW, TIMBER
+from stable_stone import block, ring
 from stable_straw import FRESH, HAY, ROTTEN, SPENT
 
 ROPE = np.array([.33, .245, .142])
@@ -49,6 +49,20 @@ class Frame:
         self.xy = plan.xy
 
 
+def leaves(h):
+    """Where the leaves hang and how far they turn until they are shut, as the
+    gate of the village has it. Also what one walks against."""
+    found = []
+    for leaf in h.leaves:
+        pivot, grip = (plan.world(p[0], p[1], p[2]+h.site.centre[2]) for p in (leaf['pivot'], leaf['grip']))
+        first, last = leaf['boxes']
+        shut = plan.ANGLE+np.arctan2(leaf['closed'][1], leaf['closed'][0])
+        found.append(dict(id=h.spec.name.lower().replace('stable cottage', 'cottage')+' '+leaf['name'],
+                          parts=leaf['parts'], pivot=pivot, horn=grip, turn=leaf['turn'], shut=[cos(shut), sin(shut)],
+                          barriers=h.collisions[first:last]))
+    return found
+
+
 class End(House):
     """A house of the kit on its own axes. One of the two ends."""
 
@@ -56,6 +70,7 @@ class End(House):
         Parts.__init__(self, land, spec)
         self.site = Frame(level, 'le Stable')
         self.other = {}
+        self.leaves = []
 
 
 def plinth(w, land, level, parts=((-9., 9.),)):
@@ -73,6 +88,50 @@ def plinth(w, land, level, parts=((-9., 9.),)):
             masonry(low, max(u[0], need[0]-.35), min(u[-1], need[-1]+.35))
 
 
+def hang(w, hole, name):
+    """An opening whose leaf is a mesh of its own and can be moved. So are its
+    irons. Pintles in the lining stay with the house."""
+    h, (kind, a, b, lo, hi) = w.h, hole
+    irons, wood = 'Straps and bearings', 'Hung leaves' if lo < .15 else 'Riven shutters'
+    kept = {label: h.groups.pop(label) for label in (irons, wood) if label in h.groups}
+    first = len(h.collisions)
+    opening(w, *hole)
+    leaf, metal = h.groups.pop(wood), h.groups.pop(irons)
+    h.groups.update(kept)
+    if wood == 'Riven shutters':
+        # Two pintles of five bars. Each bar is its rings and two middles.
+        fixed, n = h.group(irons), 2*5*3
+        base = metal.first-sum(map(len, metal.points[-n:]))
+        fixed.faces += [f-base+fixed.first for f in metal.faces[-n:]]
+        fixed.points += metal.points[-n:]
+        fixed.colours += metal.colours[-n:]
+        fixed.first += metal.first-base
+        for chunks in (metal.points, metal.faces, metal.colours):
+            del chunks[-n:]
+        metal.first = base
+    for g, label in ((leaf, name), (metal, name+' irons')):
+        g.name = h.spec.name+' | '+label
+        h.groups[label] = g
+    # A shut leaf hangs on the side that the kit prefers, an open one on the
+    # side that it is turned back to.
+    door = wood == 'Hung leaves'
+    right = not door and w.reverse
+    if kind != 'shut':
+        reach = (np.concatenate(leaf.points)-w.p(0., 0., 0.)) @ w.t
+        right = reach.min()+reach.max() > a+b
+    hand = 1. if right else -1.
+    beyond, out, foot, height = (.05, -.041, .058, hi-.083) if door else (.023, -.048, lo+.018, hi-lo-.034)
+    pivot = w.p(b+beyond if right else a-beyond, out, foot)
+    angle = dict(shut=0., back=np.pi-.17, open=2.924)[kind]
+    along, closed = (-hand*w.t*cos(q)-w.d*sin(q) for q in (angle, 0.))
+    grip = pivot+along*(b-a-.06)+.49*height*Z
+    if door:
+        grip = grip-.08*np.cross(Z, along)
+    h.leaves.append(dict(name=name, parts=[leaf.name, metal.name], pivot=pivot, grip=grip, closed=closed,
+                         turn=float(np.arctan2(np.cross(along, closed)[2], along @ closed)),
+                         boxes=(first, len(h.collisions))))
+
+
 def shell(land, spec, level, hidden=None):
     """Walls, frame and thatch. The hidden gable lies against the other end."""
     h = End(land, spec, level)
@@ -81,7 +140,7 @@ def shell(land, spec, level, hidden=None):
         w = Wall(h, side)
         w.build()
         for hole in w.holes:
-            opening(w, *hole)
+            hang(w, hole, 'door' if hole[3] < .15 else 'gable shutter' if side == 'E' else 'front shutter')
         beds = ((-9., 9.),)
         if side == hidden:
             # Its two corners close the joint between the ends.
@@ -145,11 +204,12 @@ def foot(h, hidden):
 
 
 def cottage(land):
+    """Its collision boxes and its leaves."""
     h = shell(land, COTTAGE, plan.UPPER, 'E')
     foot(h, 'E')
     step(h, land)
     rods(h, land)
-    return h.finish()
+    return h.finish(), leaves(h)
 
 
 def local(h, land):
@@ -204,6 +264,7 @@ def joint(h):
 
 
 def stable(land, straw):
+    """Its collision boxes and its leaves."""
     h = shell(land, STABLE, plan.LOWER, 'W')
     foot(h, 'W')
     joint(h)
@@ -218,9 +279,10 @@ def stable(land, straw):
         rack(h, a, b, k, straw)
     litter(h, floor, straw)
     pegs(h)
+    saddle(h, floor)
     lantern_hook(h)
     fodder(h, floor, straw)
-    return h.finish()
+    return h.finish(), leaves(h)
 
 
 def paving(h, floor):
@@ -256,6 +318,14 @@ def paving(h, floor):
             slab(u+.5*w, plan.DRAIN+side*.285, w, .13, 5000+key)
             key += 1
             u += w+.01
+    # Their chart would run round the middle of each like the rings of a tree.
+    points, first = np.concatenate(g.points), 0
+    for k, chart in enumerate(g.charts):
+        x, y, z = points[first:first+len(chart)].T
+        first += len(chart)
+        turn = 2.4*k
+        x, y = x+.6*z, y+.6*z
+        chart[:, 0], chart[:, 1] = x*cos(turn)-y*sin(turn), x*sin(turn)+y*cos(turn)
 
 
 def partition(h, floor, u, k):
@@ -360,18 +430,18 @@ def litter(h, floor, straw):
         u, v = np.meshgrid(np.linspace(a+.08, b-.04, 34), np.linspace(-.56, 1.82, 50))
         lumps = noise(u*2.3, v*2.3, 3)+.5*noise(u*6.1, v*6.1, 4)
         side = np.minimum(u-a, b-u)
-        deep = ramp(v+.12*lumps, -.52, .25)*(.030+.018*lumps+.030*ramp(side, .30, .08)+.020*ramp(v, .9, 1.7))
+        deep = ramp(v+.12*lumps, -.52, .25)*(.046+.022*lumps+.036*ramp(side, .30, .08)+.030*ramp(v, .9, 1.7))
         wet = ramp(v+.2*lumps, .45, -.25)
         tint = mix(FRESH*.42, mix(SPENT*.6, ROTTEN, .6*wet), np.clip(.35+.5*lumps+.6*wet, 0., 1.))
         g.grid(np.stack((u, v, floor(u, v)-.008+deep), axis=-1), colour(tint, 1.+.3*lumps), .014+.02*wet, .88-.2*wet,
                uv=np.stack((v+.2*lumps, u), axis=-1))
-        for v in np.arange(-.36, 1.66, .27):
-            for u in np.arange(a+.27, b-.18, .34):
+        for v in np.arange(-.38, 1.70, .225):
+            for u in np.arange(a+.24, b-.16, .265):
                 u1, v1 = u+rng.normal(0., .06), v+rng.normal(0., .06)
                 kind = ('trodden', 'spent', 'rotten')[rng.integers(3)] if v < -.1 else (
                     'spent' if rng.random() < .3 else 'fresh')
-                lift = .012+.022*(v > .2)
-                strew(h, straw, kind, rng, u1, v1, float(floor(u1, v1))+lift, rng.uniform(.62, .92))
+                lift = .016+.034*(v > .2)
+                strew(h, straw, kind, rng, u1, v1, float(floor(u1, v1))+lift, rng.uniform(.66, .98))
     count = 0
     while count < 13:
         u, v = rng.uniform(.6, 6.9), rng.uniform(-1.9, .5)
@@ -401,7 +471,7 @@ def loop(g, c, wide, long, radius, tint, key, material=CORD, lean=.0):
 
 
 def pegs(h):
-    """Halters, two collars, a bridle and a saddle pad on the party wall."""
+    """Halters, two collars, a bridle and a rope on the party wall."""
     rail = h.stock('Peg rail', 'Door and window linings')
     pins = h.group('Frame pins')
     rope = h.craft('Halters', CORD)
@@ -431,13 +501,44 @@ def pegs(h):
             loop(rope, hook, .1, .8, .0085, ROPE*.75, 91)
 
 
+def saddle(h, floor):
+    """The cart saddle rests on the rail of the first stall: two stuffed pads
+    under wooden bows, a groove for the chain, and the girth."""
+    g, bows = h.craft('Collars and straps', HIDE), h.craft('Saddle bows', TIMBER)
+    v = .10
+    top = np.array([plan.STALLS[0], v, float(floor(plan.STALLS[0], -.3))+1.483+.0866*(v+.42)])
+    s = np.linspace(-1., 1., 41)
+    # Down over the rail and out over the flanks of a horse.
+    path = np.stack((.205*np.sign(s)*abs(s)**.86, .035-.30*np.maximum(abs(s)-.16, 0.)**1.28), axis=1)
+    d = np.gradient(path, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    out = np.stack((-d[:, 1], d[:, 0]), axis=1)
+    edge = ring(1., 1., 40, 4.5)
+    wide = .150+.030*abs(s)
+    thick = .012+.026*np.sin(np.pi*np.clip((abs(s)-.10)/.90, 0., 1.))**.6
+    quilt = 1.-.16*np.exp(-((np.mod(edge[:, 0]*3., 1.)-.5)/.16)**2)
+    off = (edge[:, 1]*quilt)[None]*thick[:, None]+thick[:, None]
+    xyz = np.stack((path[:, :1]+off*out[:, :1], edge[None, :, 0]*wide[:, None], path[:, 1:]+off*out[:, 1:]), axis=-1)
+    tone = 1.+.20*noise(9.*s[:, None], 5.*edge[:, 0], 57)-.30*(quilt < .93)
+    g.grid(top+xyz, colour(LEATHER*1.15, np.broadcast_to(tone, off.shape)), .045, .58, around=True, caps=True)
+    for y in (-.095, .095):
+        for k, (lift, r) in enumerate(((.050, .0145), (.085, .013))):
+            t = np.linspace(-1., 1., 21)
+            bow = np.stack((.112*t, y+0.*t, lift+.030-(.095+.01*k)*abs(t)**2.2), axis=1)
+            stem(bows, top+bow, r*(1.-.25*abs(t)**3), colour(WALNUT, 1.2), sides=16, key=int(y > 0.)+2*k, hint=Y)
+    for side, long in ((-1., .46), (1., .30)):
+        t = np.linspace(0., 1., 14)[:, None]
+        strap = np.array([side*.20, .02, -.20])+t*[side*.028, .015*side, -long]+.008*np.sin(5.*t)*X
+        stem(g, top+strap, .013, LEATHER*.8, sides=12, key=5, oval=.22, hint=Y, material=HIDE)
+
+
 def collar(g, wood, top, key):
     """A stuffed neck collar, narrower above, with a roll round its front and
     two wooden hames that take the pull."""
     a = np.linspace(0., 2.*np.pi, 57)[:-1]
     wide = .168*(1.-.27*cos(a))
     path = np.stack((0.*a, wide*sin(a), -.29+.285*cos(a)), axis=1)
-    ring = np.linspace(0., 2.*np.pi, 19)[:-1]
+    ring = np.linspace(0., 2.*np.pi, 33)[:-1]
     direction = np.gradient(np.vstack((path[-1], path, path[0])), axis=0)[1:-1]
     direction /= np.linalg.norm(direction, axis=1)[:, None]
     out = np.cross(direction, np.tile(X, (len(a), 1)))
@@ -467,12 +568,18 @@ def collar(g, wood, top, key):
 
 
 def lantern_hook(h):
-    """An iron hook under the first tie, where the bay and the aisle meet."""
-    iron = h.group('Straps and bearings')
+    """A small iron hook on a cord under the first tie, where the bay and the
+    aisle meet. The smoke of the lantern has blackened it."""
     c = np.array([2.506, -1.18, h.spec.spring-.30])
-    stick(iron, c+.02*Z, c-.115*Z, .0062, IRON, gloss=.25, rough=.42)
-    t = np.linspace(.5*np.pi, 1.95*np.pi, 17)
-    tube_path(iron, c-.145*Z+.03*cos(t)[:, None]*Y+.03*sin(t)[:, None]*Z, .0058)
+    cord = h.craft('Halters', CORD)
+    t = np.linspace(0., 2.*np.pi, 25)[:, None]
+    stem(cord, c-.040*Z+.050*cos(t)*Z+.006*sin(t)*X, .0026, ROPE*.45, sides=8, key=3)
+    # The map of the irons shines. This one is black with soot.
+    iron = h.craft('Lantern hook', HIDE)
+    eye, bend = np.linspace(1.5*np.pi, -.4*np.pi, 15)[:, None], np.linspace(.5*np.pi, 1.90*np.pi, 17)[:, None]
+    path = np.vstack((c-.097*Z+.010*(cos(eye)*Y+sin(eye)*Z), c-.128*Z, c-.157*Z+.018*(cos(bend)*Y+sin(bend)*Z)))
+    stem(iron, path, np.linspace(.0030, .0021, len(path)), np.array([.050, .036, .028]), sides=9, key=1, rough=.78,
+         gloss=.04, hint=X)
 
 
 def fodder(h, floor, straw):

@@ -7,6 +7,7 @@ BlenderCLI tools/blender/stable.py out/yard --village out/holding/village.json -
 """
 import argparse
 import json
+from operator import add
 from pathlib import Path
 import struct
 import sys
@@ -21,11 +22,13 @@ import holding_charts
 import holding_endgrain
 import holding_materials
 from holding_build_parts import ENDS, SKINS
+import stable_cart
 import stable_ground as plan
 import stable_house
 import stable_places
 import stable_straw
 from stable_stone import Wall
+import stable_wear
 import stable_yard
 
 # All that one can stand on of what is made of stone or earth.
@@ -66,7 +69,7 @@ def growth(land, village, rng):
         inside = -5.75 < u < 7.55 and abs(v) < 2.66
         # Wheels and hooves keep the gap to the lane and the gate bare.
         if inside or plan.along(np.array([[-2.9, -71.9], [-.6, -71.9]]), *p) < 1.25 or \
-                plan.along(plan.WAYS[4], *p) < .5 or plan.along(plan.GATE, *p) < .9:
+                plan.along(plan.DOORSTEP, *p) < .5 or plan.along(plan.GATE, *p) < .9:
             continue
         x, y = p
         z = land.height(x, y)
@@ -132,7 +135,7 @@ def upright(v, faces, parts, names):
     return np.concatenate((v, *specks)), np.concatenate(kept).astype('<u4')
 
 
-def write(path, raw, village, land, boxes, patches):
+def write(path, raw, village, land, boxes, patches, leaves):
     """Join the ground and the water to the mapped parts. A map is named and
     not brought along, so each has to be the very one of the village."""
     data = json.loads(raw.with_suffix('.json').read_text(encoding='utf8'))
@@ -151,20 +154,24 @@ def write(path, raw, village, land, boxes, patches):
     parts = data['parts']
     v, faces = trim(land, [Wall(land, *ends) for ends in stable_yard.WALLS], v, faces, parts)
     parts = [part for part in parts if part['triangles']]
+    patches.update(stable_wear.mark(land, v, faces, parts, leaves))
     v, faces = upright(v, faces, parts, names)
     chunks, triangles, first = [v], [faces], len(v)
     for name, map_name, (corners, tri) in (
             ('Ground | Stable yard', 'ground', plan.mesh(land, village, plan.read(village))),
-            ('Stable yard | water in the trough', 'ripples', stable_yard.water(land))):
-        corners[:, 14] = len(names)
-        names.append(map_name)
+            ('Stable yard | water in the trough', 'ripples', stable_yard.water(land)),
+            ('Stable yard | water in the pools', 'ripples', plan.water(land))):
+        if map_name not in names:
+            names.append(map_name)
+        corners[:, 14] = names.index(map_name)
         chunks.append(corners)
         triangles.append(tri+first)
         first += len(corners)
         parts.append(dict(name=name, triangles=len(tri), role='surface'))
     header = dict(version=1, vertices=first, triangles=sum(map(len, triangles)), parts=parts,
                   maps=[[name, known[name]['sha256']] for name in names], ground=land.field(),
-                  barriers=boxes, interiors=stable_house.rooms(), patches=patches, bare=[plan.BARE.tolist()])
+                  barriers=[stable_places.row(box) for box in boxes], interiors=stable_house.rooms(),
+                  patches=patches, bare=[plan.BARE.tolist()])
     # A game that is just being started reads the old pair or the new one.
     fresh = path.with_name('new.json')
     with fresh.with_suffix('.bin').open('wb') as f:
@@ -194,21 +201,23 @@ def main():
     bench.reset()
     village = plan.read(args.village)
     land = plan.Land(village)
-    if args.places:
-        stable_places.write(args.places, land)
     mark('ground')
     SKINS.clear()
     ENDS.clear()
     holding_buildings.MATERIALS.clear()
     straw = stable_straw.Armfuls()
-    boxes = stable_house.cottage(land)+stable_house.stable(land, straw)
+    boxes, leaves = map(add, stable_house.cottage(land), stable_house.stable(land, straw))
     mark('house')
     more, patches = stable_yard.make(land, straw)
     boxes += more
-    for g in straw.meshes():
+    boxes += stable_cart.make(land, straw)
+    for g in (*straw.meshes(), *stable_wear.mounds()):
         g.object()
     patches.update(straw.rows)
     patches.update(growth(land, village, np.random.default_rng(99)))
+    leaves.append(stable_yard.gate(land))
+    if args.places:
+        stable_places.write(args.places, land, leaves)
     mark('yard')
     raw = path.with_name('raw.json')
     data = dict(version=1, maps=True)
@@ -221,7 +230,7 @@ def main():
     holding_buildings.pack(raw, data)
     holding_materials.pack(raw, data, dict(holding_buildings.MATERIALS))
     mark('maps')
-    write(path, raw, args.village, land, boxes, patches)
+    write(path, raw, args.village, land, boxes, patches, leaves)
     for kind in ('.json', '.bin', '.maps', '.surfaces.json'):
         raw.with_suffix(kind).unlink()
     mark('done')

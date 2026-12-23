@@ -11,6 +11,8 @@ HAY = np.array([.335, .287, .128])
 FRESH = STRAW*[.92, 1., 1.15]
 SPENT = np.array([.215, .150, .074])
 ROTTEN = np.array([.092, .062, .035])
+# Straw that the weather of a year or two has greyed.
+WORN = np.array([.300, .243, .160])
 
 
 def stalks(g, paths, radius, tint, *, sides=3, rough=.84, material=surface.STRAW):
@@ -78,7 +80,7 @@ def tints(rng, count, *shares):
     return base[pick]*rng.uniform(.62, 1.25, (count, 1))
 
 
-def heaped(g, rng, count, reach, high, length, radius, tint, lie=None):
+def heaped(g, rng, count, reach, high, length, radius, tint, lie=None, tilt=.10):
     """Stalks across each other, most of them near the top of a low heap.
     Those that were trodden or forked together lie one way."""
     r, a = reach*rng.random(count)**.6, rng.uniform(0., TAU, count)
@@ -88,7 +90,7 @@ def heaped(g, rng, count, reach, high, length, radius, tint, lie=None):
     t = np.array([-.5, 0., .5])
     way = turn[:, None]+2.*t*rng.normal(0., .22, (count, 1))
     thick = rng.uniform(*radius, count)
-    rise = z[:, None]+t*size[:, None]*rng.normal(0., .10+.5*high, (count, 1))
+    rise = z[:, None]+t*size[:, None]*rng.normal(0., tilt+.5*high, (count, 1))
     rise -= abs(t)*size[:, None]*rng.uniform(0., .16, (count, 1))
     paths = np.stack((r[:, None]*cos(a)[:, None]+t*size[:, None]*cos(way),
                       r[:, None]*sin(a)[:, None]+t*size[:, None]*sin(way),
@@ -144,15 +146,19 @@ MADE = {
         rng, 430, (FRESH*.62, 2.), (SPENT, 4.), (ROTTEN, 1.5)), lie=.7), (21, 22, 23)),
     'rotten': (lambda g, rng: heaped(g, rng, 360, .29, .030, .20, (.0014, .0030), tints(
         rng, 360, (SPENT*.7, 1.), (ROTTEN, 3.)), lie=.8), (31, 32)),
-    'trodden': (lambda g, rng: heaped(g, rng, 210, .46, .004, .17, (.0012, .0024), tints(
-        rng, 210, (FRESH*.66, 1.), (SPENT, 3.), (ROTTEN*1.3, 1.)), lie=1.3), (41, 42, 43)),
+    'trodden': (lambda g, rng: heaped(g, rng, 260, .50, .002, .15, (.0011, .0022), tints(
+        rng, 260, (FRESH*.72, 2.), (SPENT*1.25, 3.), (ROTTEN*1.6, 1.)), lie=1.3, tilt=.018), (41, 42, 43)),
     'hay': (lambda g, rng: heaped(g, rng, 560, .33, .085, .34, (.0008, .0017), tints(
         rng, 560, (HAY, 4.), (HAY*[1.2, 1.05, .9], 1.))), (51, 52, 53)),
     'hanging hay': (lambda g, rng: hanging(g, rng, 520, .50, .40, .34, (.0009, .0019), tints(
         rng, 520, (np.array([.355, .300, .165]), 3.), (np.array([.245, .205, .125]), 2.)), .68), (61, 62, 63)),
     'cut hay': (lambda g, rng: cut(g, rng, 620, .36, .27, tints(
-        rng, 620, (HAY*[.95, 1.02, .85], 3.), (HAY*.62, 1.))), (71, 72)),
+        rng, 620, (HAY*[1.30, 1.26, 1.05], 3.), (HAY*.8, 1.))), (71, 72)),
     'dug': (lambda g, rng: cut(g, rng, 420, .30, .22, tints(
         rng, 420, (SPENT, 2.), (ROTTEN, 2.), (FRESH*.6, 1.))), (75, 76)),
+    'old straw': (lambda g, rng: heaped(g, rng, 430, .40, .035, .46, (.0014, .0029), tints(
+        rng, 430, (WORN, 4.), (WORN*.62, 2.), (FRESH*.8, 1.)), lie=1.1), (91, 92, 93)),
+    'hanging straw': (lambda g, rng: hanging(g, rng, 430, .40, .17, .46, (.0014, .0029), tints(
+        rng, 430, (WORN, 3.), (WORN*.62, 2.), (FRESH*.8, 1.)), .93), (94, 95, 96)),
     'drawn straw': (lambda g, rng: drawn(g, rng, 330, .46), (81, 82, 83)),
 }
