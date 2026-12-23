@@ -4,7 +4,7 @@ use super::{Capacity, Scene, Vertex, map_address, map_entries, map_source};
 use crate::motion::{Kind, Part};
 use crate::nvidia::layers::Layer;
 use crate::people::{
-    Actor, Piece, Region, Walk, Wear, cloth,
+    Actor, Piece, Region, Stretch, Walk, Wear, cloth,
     lids::Lids,
     mouth::{self, Mouth},
 };
@@ -27,7 +27,9 @@ mod coverage;
 /// People who only live there, beside the two who can fight.
 pub(super) const NEIGHBOURS: usize = 2;
 const VERTICES: usize = 7_500_000;
-const TRIANGLES: usize = 14_000_000;
+/// With the hair under his clothes and helmet, and with what he owns besides.
+const OWNED: usize = 10_000_000;
+const TRIANGLES: usize = 20_000_000;
 // One 8 MP exterior plus 4 MP for the linen, wool and leather swatches.
 // Budget for V01's three planes, aligned headers and the filtered chains.
 const TEXELS: usize = 1024 * 12288;
@@ -35,6 +37,9 @@ pub(super) const MATERIAL_WORDS: usize = TEXELS * 4 + 4096;
 const LOCAL_MAP: f32 = -3.;
 const _: () = assert!((crate::site::VERTEX_BUDGET + VERTICES) * size_of::<Vertex>() < 1 << 31);
 const _: () = assert!((crate::site::TRIANGLE_BUDGET + TRIANGLES) * 12 < 1 << 31);
+const PEOPLE: usize = super::FIGHTERS + NEIGHBOURS;
+const _: () =
+    assert!((crate::site::VERTEX_BUDGET + PEOPLE * OWNED) * size_of::<Vertex>() < 1 << 32);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -206,7 +211,7 @@ impl Outfit {
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
         for item in m.items.into_iter().filter(|item| item.worn || change) {
             ensure!(
-                (3..=VERTICES - vertices).contains(&item.vertices)
+                (3..=OWNED - vertices).contains(&item.vertices)
                     && (1..=TRIANGLES - triangles).contains(&item.triangles),
                 "resident geometry exceeds budget"
             );
@@ -269,13 +274,19 @@ impl Outfit {
                 surface,
             });
         }
+        let hidden = coverage::read(root, items.iter().map(|a| &a.item))?;
+        let covered = hidden.iter().filter(|&&over| over != 0).count();
+        ensure!(
+            change || vertices - covered <= VERTICES,
+            "resident geometry exceeds budget"
+        );
         capacity.vertices += vertices;
         capacity.indices += 3 * triangles;
         Ok(Self {
             origin,
             rotation: Quat::from_rotation_z(m.yaw),
             motion: m.motion,
-            hidden: coverage::read(root, items.iter().map(|a| &a.item))?,
+            hidden,
             items,
             change,
             maps,
@@ -345,9 +356,18 @@ impl Outfit {
                     v.normal = (self.rotation * v.normal.truncate()).extend(v.normal.w);
                 }
             }
-            if item.slot == "body" && !self.hidden.is_empty() {
-                let strands =
-                    coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?;
+            if item.slot == "body" {
+                let mut strands = if self.hidden.is_empty() {
+                    let count = item.vertices as u32;
+                    vec![Stretch {
+                        from: 0,
+                        to: 0,
+                        count,
+                    }]
+                } else {
+                    coverage::sort(&mut item, &self.hidden, self.change, vertices, indices)?
+                };
+                strands.iter_mut().for_each(|s| s.to += start as u32);
                 if let Some(a) = &mut actor {
                     a.strands = strands;
                 }
@@ -373,6 +393,7 @@ impl Outfit {
                     Some(cloth::Fabric::Linen) => Layer::Linen,
                     Some(cloth::Fabric::Wool) => Layer::Wool,
                     Some(cloth::Fabric::Leather) => Layer::Leather,
+                    Some(cloth::Fabric::Mail) => Layer::Metal,
                     None => section.layer,
                 });
                 if let Some(a) = &mut actor {
@@ -410,10 +431,11 @@ impl Outfit {
                         (Some(l), Layer::Hair) => l.strands(range.clone(), ids, point),
                         _ => vec![],
                     };
-                    let rigid = lids.is_empty()
-                        && ((section.layer == Layer::Eyes && section.binding.is_none())
-                            || (section.layer == Layer::Hair
-                                && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
+                    let rigid = section.binding == Some(Region::Head)
+                        || lids.is_empty()
+                            && ((section.layer == Layer::Eyes && section.binding.is_none())
+                                || (section.layer == Layer::Hair
+                                    && range.clone().all(|k| point(k).z > 1.511 + a.walk.stature)));
                     if section.layer == Layer::Hair && !rigid {
                         lids.extend(mouth::strands(&a.walk, range.clone(), ids, point));
                     }

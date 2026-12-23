@@ -3,6 +3,7 @@
 //! bleeding all read this record, so none of them guesses a depth of its own.
 use super::{
     anatomy::{BONE, CLOTH, MUSCLE, ORGANS, SKIN, VESSELS},
+    armour::Cover,
     response::region,
 };
 use glam::Vec3;
@@ -69,14 +70,16 @@ pub(super) struct Hit {
     pub through: Depths,
     /// Square metres parted in every tissue.
     pub area: Depths,
-    /// Work spent on this body, and the same on a scale where a sound
-    /// one-handed cut is about one.
+    /// Work spent on this body, without what his armour took, and the same on
+    /// a scale where a sound one-handed cut is about one.
     pub joules: f32,
     pub energy: f32,
     /// Seconds since the first touch.
     pub age: f32,
     /// The same opening as the last report from this blade, now deeper.
     pub again: bool,
+    /// Pieces of armour that held against it.
+    pub held: Cover,
 }
 
 impl Hit {

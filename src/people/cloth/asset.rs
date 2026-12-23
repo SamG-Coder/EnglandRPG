@@ -14,6 +14,8 @@ pub(crate) enum Fabric {
     Linen,
     Wool,
     Leather,
+    /// Links of iron, each a part of the mesh and none of them stretched.
+    Mail,
 }
 
 #[repr(C)]
@@ -103,7 +105,7 @@ impl Hang {
         let known = |k: &u16| usize::from(*k) < n;
         let near = |p: Vec3| p.length_squared() < 16.;
         ensure!(
-            (0.05..3.).contains(&mass) && (0.0..0.01).contains(&hang.bend),
+            (0.05..15.).contains(&mass) && (0.0..0.01).contains(&hang.bend),
             "invalid cloth weight"
         );
         ensure!(
@@ -256,7 +258,7 @@ impl Pattern {
         ensure!(
             (4..=32768 - budget.nodes).contains(&n)
                 && (1..=49152 - budget.cells).contains(&q)
-                && vertices <= 2_000_000 - budget.vertices,
+                && vertices <= 3_000_000 - budget.vertices,
             "excessive simulation surface"
         );
         if rides {

@@ -36,7 +36,16 @@ pub struct Gate {
     reopen: [bool; 2],
     #[serde(skip)]
     action: Option<Action>,
+    /// The leaf that somebody else has in his hand.
+    #[serde(skip)]
+    pub held: Option<usize>,
 }
+
+/// Where one stands who has hold of a leaf: so far from the hinge, and so far
+/// beside its middle.
+const HOLD: Vec2 = Vec2::new(1.40, 0.525);
+/// Nobody is nearer to a leaf that turns, from its side to his middle.
+const ROOM: f32 = 0.32;
 
 impl Leaf {
     fn origin(&self) -> Vec2 {
@@ -202,6 +211,43 @@ impl Gate {
     pub fn busy(&self) -> bool {
         self.action.is_some()
     }
+    /// Where somebody stands who has hold of a leaf when it has turned so far,
+    /// on the side of the yard with 1 or on that of the lane with -1.
+    pub fn stance(&self, index: usize, shut: f32, side: f32) -> Vec2 {
+        let leaf = &self.leaves[index];
+        let (u, v) = leaf.basis(shut);
+        leaf.origin() + u * HOLD.x + v * (leaf.centre.y + HOLD.y * side)
+    }
+
+    /// The free end of a leaf that has turned so far, and the side of the
+    /// yard there.
+    pub fn end(&self, index: usize, shut: f32) -> [Vec2; 2] {
+        let leaf = &self.leaves[index];
+        let (u, v) = leaf.basis(shut);
+        [leaf.origin() + u * (leaf.centre.x + leaf.half.x), v]
+    }
+
+    /// How far a leaf has to turn so that this point is where one stands who
+    /// has hold of it.
+    pub fn turned(&self, index: usize, side: f32, at: Vec2) -> f32 {
+        let leaf = &self.leaves[index];
+        let open = self.stance(index, 0., side) - leaf.origin();
+        (open.angle_to(at - leaf.origin()) / leaf.turn).clamp(0., 1.)
+    }
+
+    /// Whether a leaf could turn so far without touching anybody.
+    pub fn admitted(&self, index: usize, shut: f32, others: &[Vec2]) -> bool {
+        let solid = self.leaves[index].solid(shut);
+        others.iter().all(|p| solid.distance(*p) > ROOM)
+    }
+
+    /// Somebody who has hold of a leaf has turned it so far.
+    pub fn turn(&mut self, floor: &mut Footing, index: usize, shut: f32) {
+        self.shut[index] = shut;
+        self.reopen[index] = shut > 0.5;
+        floor.moving[index] = self.leaves[index].solid(shut);
+    }
+
     /// Where one takes hold of a leaf.
     pub fn hand(&self, index: usize) -> Vec3 {
         self.leaves[index].handle(self.shut[index])
@@ -250,6 +296,9 @@ impl Gate {
         let mut high = -1.;
         let bearing = viewer.forward.truncate().normalize_or_zero();
         for (i, leaf) in self.leaves.iter().enumerate() {
+            if self.held == Some(i) {
+                continue;
+            }
             let d = leaf.handle(self.shut[i]) - viewer.eye;
             let xy = d.truncate().length();
             // Pitch limits reach, but rank by bearing. Looking just over
@@ -334,7 +383,7 @@ impl Gate {
         };
         // Approach on the side where the player started. The outside
         // stance needs additional offset for the projecting brace.
-        let grip = Vec2::new(1.40, leaf.centre.y + 0.525 * side);
+        let grip = Vec2::new(HOLD.x, leaf.centre.y + HOLD.y * side);
         let distance = (grip.x * u + grip.y * v - offset).length();
         let a = Action {
             start: c,
@@ -380,4 +429,4 @@ impl Gate {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

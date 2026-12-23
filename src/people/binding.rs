@@ -73,6 +73,8 @@ pub(crate) enum Region {
     Body,
     Lower,
     Gaze,
+    /// Stiff and worn on the head, like a helmet.
+    Head,
 }
 
 pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>) -> Weights {
@@ -80,6 +82,9 @@ pub(crate) fn weights(p: Vec3, walk: &Walk, region: Region, sleeve: Option<f32>)
     let i = usize::from(p.x > 0.);
     if region == Region::Gaze {
         return Weights::pair(EYE + i, EYE + i, 0.);
+    }
+    if region == Region::Head {
+        return Weights::pair(HEAD, HEAD, 0.);
     }
     let k = limb(i);
     let x = p.x.abs();

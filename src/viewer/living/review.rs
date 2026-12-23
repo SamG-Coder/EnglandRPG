@@ -26,7 +26,7 @@ enum Step {
     TakeOff(String, Slot),
     PutOn(String, Slot),
     /// One of the first two men is hurt without a blow, as in
-    /// combat/flesh/review.rs.
+    /// combat/flesh/review.rs. The next picture shows it.
     Wound(crate::combat::Event),
     /// Shows a small thing from here on: its name, the place, and degrees
     /// about X, then Y, then Z.
@@ -39,6 +39,8 @@ enum Step {
     Look([f32; 3]),
     /// One key, by its letter.
     Press(char),
+    /// Whether the leaves of the yard gate are shut, the south one first.
+    Gate([bool; 2]),
     /// The mouse clicks what is on the open page under this name, with the
     /// left or the right button.
     Click(String),
@@ -229,9 +231,9 @@ impl Live {
                 true
             }
             Step::Wound(event) => {
-                (self.bout.as_mut().context("no two men")?)
-                    .duel
-                    .injure(event);
+                let duel = &mut self.bout.as_mut().context("no two men")?.duel;
+                duel.steady();
+                duel.injure(event);
                 true
             }
             Step::Put(name, at, turn) => {
@@ -266,6 +268,12 @@ impl Live {
             Step::Look(at) => {
                 let way = Vec3::from(*at) - view.eye;
                 Understudy::look(&view, way, dt, &mut acts) < 0.02
+            }
+            Step::Gate(shut) => {
+                let floor = self.footing.as_mut().context("no ground")?;
+                let gate = self.gate.as_mut().context("no gate")?;
+                gate.set(floor, *shut);
+                true
             }
             Step::Press(letter) => {
                 let key = key(*letter)?;

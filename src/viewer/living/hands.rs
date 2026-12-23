@@ -7,6 +7,8 @@ use crate::combat::Make;
 pub(super) struct Hands {
     /// He had laid it aside in the last picture.
     aside: bool,
+    /// Seconds by which his clock is ahead behind a page.
+    ahead: f32,
 }
 
 impl System for Hands {
@@ -52,11 +54,23 @@ impl System for Hands {
         Ok(true)
     }
 
-    fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        if now.dt > 0. {
+            self.ahead = 0.;
+        }
+        if let Some(his) = frames.first_mut() {
+            his.time += self.ahead;
+        }
         let man = &now.parish.man;
         // A sword that has no model yet borrows that of the first.
         let make = (man.sword.as_ref()).map(|sword| Make::of(&sword.kind).unwrap_or_default());
         if let Some(bout) = &mut now.bout {
+            // On a page he is seen as he will be when it closes. His body and
+            // his clothes follow a jump of his clock.
+            if now.dt == 0. && bout.duel.change(make, man.drawn) {
+                bout.anew();
+                self.ahead += 1.;
+            }
             bout.duel.gird(make, man.drawn);
             let aside = bout.duel.laid_aside();
             let before = std::mem::replace(&mut self.aside, aside);
@@ -97,6 +111,7 @@ mod tests {
                 gate: None,
                 view,
                 lens: view,
+                weather: Default::default(),
             };
             assert!(living.press(K::KeyZ, around));
             (living.parish.man.drawn, living.cue().map(|cue| cue.0))

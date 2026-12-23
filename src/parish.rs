@@ -9,18 +9,22 @@ mod folk;
 mod lying;
 mod man;
 pub mod money;
+mod rounds;
 mod things;
 mod time;
 mod trade;
+mod witness;
 mod work;
 pub use body::Body;
 pub use cast::Cast;
-pub use folk::{Act, Due, Folk, Person, Place, Round, Rounds};
+pub use folk::{Act, Folk, Person};
 pub use lying::{Lying, Taken};
 pub use man::{At, Man};
+pub use rounds::{Days, Due, Rounds};
 pub use things::{Kind, Kinds, Meal, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, traders};
+pub use witness::{SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
 
 use anyhow::{Context, Result, ensure};
@@ -48,9 +52,17 @@ const START: (Date, f64) = (
 );
 const PACK: [&str; 1] = ["torch"];
 const PURSE: u32 = 9 * money::PENNY;
-const SWORD: &str = "castile";
 /// Seconds at once after which nobody knows where the others are.
 const UNSEEN: f64 = 180.;
+
+/// The one that he brought home two years ago. By now its hilt has worked
+/// loose and its edge has nicks.
+fn sword() -> Thing {
+    Thing {
+        worn: 0.6,
+        ..Thing::new("castile")
+    }
+}
 
 /// A field that comes later needs a default, so that older files still open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -62,6 +74,9 @@ pub struct Parish {
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
+    /// When it began to rain, and when it rained last.
+    #[serde(default)]
+    pub rain: Option<[Moment; 2]>,
     /// What everybody has at home, by the short name in the story.
     #[serde(default)]
     pub chests: BTreeMap<String, Chest>,
@@ -76,13 +91,13 @@ pub struct Parish {
 }
 
 impl Parish {
-    /// The first morning. He wears what his fitted items show, and has the
-    /// sword that he brought home two years ago.
+    /// The first morning. He wears what his fitted items show, and has his
+    /// sword.
     pub fn begin(kinds: &Kinds, items: &[String]) -> Self {
         let mut man = Man {
             purse: Purse::of(PURSE),
             pack: PACK.map(Thing::new).into(),
-            sword: Some(Thing::new(SWORD)),
+            sword: Some(sword()),
             ..Man::default()
         };
         for kind in kinds.worn_as(items) {
@@ -95,6 +110,7 @@ impl Parish {
             now: Moment::at(START.0, START.1),
             man,
             folk: Folk::new(),
+            rain: None,
             chests: BTreeMap::new(),
             lying: vec![],
             worked: BTreeMap::new(),
@@ -143,7 +159,9 @@ impl Parish {
                 && [man.body.hunger, man.body.tired]
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
-                && self.folk.values().flat_map(|p| p.at).all(f32::is_finite),
+                && (self.folk.values())
+                    .flat_map(|p| p.at.into_iter().chain(p.faces))
+                    .all(f32::is_finite),
             "the saved village does not add up"
         );
         Ok(())
@@ -159,7 +177,7 @@ impl Parish {
         let mut it: Self = serde_json::from_slice(&text).context("reading the saved village")?;
         if it.version == 1 {
             it.version = VERSION;
-            it.man.sword.get_or_insert_with(|| Thing::new(SWORD));
+            it.man.sword.get_or_insert_with(sword);
         }
         it.check(kinds)?;
         it.furnish();

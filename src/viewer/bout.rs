@@ -149,6 +149,12 @@ impl Bout {
         self.duel.set_down(eye, look, floor)
     }
 
+    /// Something about him has changed while nothing moves. The next picture
+    /// shows him with it.
+    pub fn anew(&mut self) {
+        self.stages = None;
+    }
+
     /// Place acts on this clock, `age` before the end of the coming draw.
     /// One that is older than the draw, as after a stall, counts at once.
     pub fn hear(&mut self, act: Act, age: Duration, dt: f32) {
