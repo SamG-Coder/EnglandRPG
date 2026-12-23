@@ -2,7 +2,7 @@
 //! headers. Individual levels can lie beyond exact f32 integer range.
 //! Keep all of their offsets in u32 words on both sides of the interface.
 use super::{
-    Kind, Scene, fold, map_address, map_entries,
+    Kind, Scene, fold, map_address, map_entries, next_map,
     surface_mips::{self, Chain},
 };
 use crate::{bulk, nvidia::layers::Layer};
@@ -76,7 +76,7 @@ pub(crate) fn append(
     }
     let source = map_entries(data)?;
     let start = data.len() + tables.len();
-    let addr = start.next_multiple_of(16);
+    let addr = next_map(start);
     let mut total = addr + SLOTS * STRIDE;
     let mut maps = Vec::new();
     let paired = if s.paired_ground() { 2 } else { 0 };

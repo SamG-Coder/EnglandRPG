@@ -34,7 +34,7 @@ impl Rack {
             for it in &surfaces {
                 capacity.vertices += it.vertices.len();
                 capacity.indices += it.indices.len() * men;
-                capacity.map_words = capacity.map_words.next_multiple_of(16) + it.chart.len();
+                capacity.map_words = super::next_map(capacity.map_words) + it.chart.len();
             }
             rack.push((make, surfaces));
         }

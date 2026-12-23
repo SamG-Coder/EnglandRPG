@@ -108,7 +108,7 @@ fn place_with(
         maps.clear();
     }
     let used = maps.len();
-    let at = used.next_multiple_of(16);
+    let at = super::next_map(used);
     maps.resize(at, 0);
     write(maps)?;
     let words = maps.len() - at;
@@ -280,7 +280,7 @@ impl Outfit {
                         ensure!((words - 2).is_multiple_of(3), "bad item surface size");
                         texels += (words - 2) / 3;
                         ensure!(texels <= TEXELS, "resident material budget exceeded");
-                        capacity.map_words = capacity.map_words.next_multiple_of(16) + words;
+                        capacity.map_words = super::next_map(capacity.map_words) + words;
                         atlas.insert(key.clone(), maps.len());
                         maps.push((map, words));
                         maps.len() - 1

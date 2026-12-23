@@ -3,7 +3,7 @@
 //! folded form keeps the roughness in the alpha byte of the colour and leaves
 //! the third plane out, as the smaller copies do (surface_mips.rs). A ray
 //! still reads the same bytes.
-use super::{Scene, map_address, map_entries};
+use super::{Scene, map_address, map_entries, next_map};
 use anyhow::{Result, ensure};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,7 +57,7 @@ impl Scene {
             let end = at + 2 + texels.len();
             // The second layer of the ground follows the first without a gap.
             if !second.contains(&at) {
-                maps.resize(maps.len().next_multiple_of(16), 0);
+                maps.resize(next_map(maps.len()), 0);
             }
             moved.insert(at, maps.len());
             if planes == 3 && used.contains(&at) && !kept.contains(&at) && plain(texels) {

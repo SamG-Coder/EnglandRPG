@@ -157,6 +157,13 @@ pub fn map_address(i: usize) -> Result<f32> {
     Ok(i as f32)
 }
 
+/// Where the next record can begin after so many words. Sixteen apart are
+/// exact in a float up to 2^28 of them. Beyond that the steps grow with it.
+fn next_map(words: usize) -> usize {
+    let digits = usize::BITS - words.leading_zeros();
+    words.next_multiple_of(1 << digits.saturating_sub(f32::MANTISSA_DIGITS).max(4))
+}
+
 /// V01 stores three adjacent RGBA8 planes after two size words. The same
 /// format can accompany a Blender export. Offsets are exact integer word
 /// addresses, not material numbers or byte indices.
@@ -168,9 +175,9 @@ fn map_entries(data: &[u32]) -> Result<BTreeSet<usize>> {
     let mut i: usize = 0;
     while i < data.len() {
         // Older exports pack records tightly. A larger site can align the
-        // next header to 16 words to keep its address exact in a float.
-        if data[i] == 0 && !i.is_multiple_of(16) {
-            let end = i.next_multiple_of(16);
+        // next header to keep its address exact in a float.
+        let end = next_map(i);
+        if data[i] == 0 && end > i {
             ensure!(
                 end + 2 <= data.len() && data[i..end].iter().all(|&v| v == 0),
                 "invalid material padding"
@@ -221,7 +228,7 @@ impl Capacity {
             "site exceeds native geometry budget"
         );
         for words in tree.records {
-            self.map_words = self.map_words.next_multiple_of(16) + words;
+            self.map_words = next_map(self.map_words) + words;
         }
         ensure!(
             self.map_words <= 128 * 1024 * 1024,
@@ -936,6 +943,12 @@ mod tests {
             assert_eq!(map_address(header).unwrap() as usize, header);
         }
         assert!(map_address(16_777_217).is_err());
+        for words in [0, 5, 1 << 24, (1 << 28) - 3, 1 << 28, (1 << 28) + 16, (1 << 30) + 7] {
+            let at = next_map(words);
+            assert!((words..words + 128).contains(&at) && at.is_multiple_of(16));
+            assert_eq!(map_address(at).unwrap() as usize, at);
+        }
+        assert_eq!(next_map(296_388_400), 296_388_416);
         assert!(map_address(18_223_115).is_err());
         assert!(map_entries(&[0]).unwrap().is_empty());
         assert_eq!(
