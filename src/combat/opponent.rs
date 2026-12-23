@@ -60,6 +60,8 @@ pub(super) struct Opponent {
     /// other one's blade sinks before him he waits to see what is meant.
     pub spares: bool,
     pub waits: bool,
+    /// The player has killed somebody, and he is after him with others.
+    pub hunts: bool,
     /// Seconds since he last had a reason to be on guard, and for how long he
     /// has seen that he cannot win.
     quiet: f32,
@@ -110,6 +112,7 @@ impl Opponent {
             others: vec![],
             spares: false,
             waits: false,
+            hunts: false,
             quiet: 0.,
             despair: 0.,
             wounds: 0,
@@ -145,6 +148,7 @@ impl Opponent {
             skill: self.skill,
             dice: self.dice,
             ready: false,
+            hunts: self.hunts,
             wounds: next.response.wounds,
             parries: next.parries,
             ..Self::standing(stand.eye, stand.side)
@@ -183,9 +187,12 @@ impl Opponent {
         self.wounds = wounds;
         let over = player.plea.is_some() || rival.plea.is_some();
         self.engaged &= !over;
-        let reason = !player.response.down() && distance < MENACE && (menace || self.engaged);
+        // Nobody goes at him with his bare hands yet. He only comes up to him.
+        let bare = self.hunts && !rival.has_sword();
+        let near = distance < MENACE && !bare;
+        let reason = !player.response.down() && near && (menace || self.engaged);
         self.quiet = if reason { 0. } else { self.quiet + dt };
-        if self.quiet > if over { SURE } else { WATCH } {
+        if bare || self.quiet > if over { SURE } else { WATCH } {
             self.engaged = false;
             self.ready = false;
         } else if reason {

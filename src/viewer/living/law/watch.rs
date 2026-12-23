@@ -48,9 +48,9 @@ const YARD: [[f32; 2]; 2] = [[-60., 118.], [-52., 122.]];
 pub(super) struct Watch {
     /// Seconds for which he has been out at night, and too near to the barn.
     stays: [f32; 2],
-    /// Where he was in the last picture, and how fast he goes.
+    /// Where he was in the last picture, and how fast he goes where.
     stood: Option<Vec2>,
-    pace: f32,
+    pub goes: Vec2,
     /// They have asked him for the second time.
     pub urged: bool,
     /// When each of them had a word for him, and turned round for his steps.
@@ -119,9 +119,9 @@ impl Law {
         let at = now.view.eye - EYE * Vec3::Z;
         let (here, time) = (at.truncate(), now.parish.now);
         let was = self.watch.stood.replace(here).filter(|_| now.dt > 0.);
-        let fast = was.map_or(0., |was| was.distance(here) / now.dt);
-        let fast = if fast > LEAPS { 0. } else { fast };
-        self.watch.pace += (fast - self.watch.pace) * (now.dt / EVEN).min(1.);
+        let goes = was.map_or(Vec2::ZERO, |was| (here - was) / now.dt);
+        let goes = Some(goes).filter(|it| it.length() <= LEAPS);
+        self.watch.goes += (goes.unwrap_or_default() - self.watch.goes) * (now.dt / EVEN).min(1.);
 
         let dark = now.parish.is_dark();
         let lit = now.parish.man.torch.as_ref().is_some_and(|it| it.lit);
@@ -178,12 +178,13 @@ impl Law {
     /// ask who it is.
     pub(super) fn steps(&mut self, sights: &Sights, now: &mut Now) {
         let (him, time) = (now.view.eye.truncate(), now.parish.now);
-        let walks = now.dt > 0. && self.watch.pace > CREEPS;
+        let pace = self.watch.goes.length();
+        let walks = now.dt > 0. && pace > CREEPS;
         let dark = now.parish.is_dark();
         if !walks || dark && now.parish.is_his_night() {
             return;
         }
-        for it in (now.parish).who_hears_steps(now.floor, him, self.watch.pace) {
+        for it in now.parish.who_hears_steps(now.floor, him, pace) {
             let lately = |last: &Moment| time.since(*last) < AGAIN;
             if sights.contains_key(&it.who)
                 || !now.cast.contains(&it.who)
@@ -215,7 +216,8 @@ impl Law {
         let his = now.parish.follows().filter(|it| it.by_night());
         let near = |(who, seen): &(&String, &crate::parish::Witness)| {
             let serves = his.is_some_and(|it| it.master == **who);
-            seen.knows && seen.far < GREETS && !lately(who) && !serves
+            let after = hunt::is_after(who, now);
+            seen.knows && seen.far < GREETS && !lately(who) && !serves && !after
         };
         let whom = (sights.iter().filter(near))
             .find_map(|(who, _)| Some((who.clone(), now.parish.keeps(who)?)));

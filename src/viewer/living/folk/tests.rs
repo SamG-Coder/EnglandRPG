@@ -131,7 +131,7 @@ impl Stage {
     }
 
     /// The small village, with this man in the south house.
-    fn with(who: &str, eye: Vec2) -> Self {
+    pub(in crate::viewer::living) fn with(who: &str, eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
         let rounds = Rounds::of(PLACES, &ROUNDS.replace("alan", who)).unwrap();
@@ -174,6 +174,7 @@ impl Stage {
         self.living.jumped();
         if let Some(there) = self.living.moved(&self.floor) {
             self.view = there;
+            self.gets_up();
         }
         if self.haste != 1. && self.living.passage.is_none() {
             let more = self.living.passed * f64::from(self.haste - 1.);

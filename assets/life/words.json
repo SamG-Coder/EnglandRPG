@@ -826,6 +826,107 @@
         "Where is the lord's {thing}? If you no longer have it you pay for it.",
         "The lord's {thing} is gone, and you had it. Then pay for it."
       ]
+    },
+    "murder": {
+      "anybody": [
+        "Murder. He has killed {who}.",
+        "Murder, murder. {Who} is dead.",
+        "Out, out. He has killed {who}."
+      ],
+      "nicholas": [
+        "Murder. He has struck {who} dead.",
+        "Out, all of you. He has killed {who}."
+      ],
+      "alan": [
+        "Murder. Help me, he has killed {who}.",
+        "Come here, all of you. He has killed {who}."
+      ],
+      "henry-rogerson": [
+        "Murder. Everybody to me. He has killed {who}.",
+        "Out, all of you. He has killed {who}."
+      ],
+      "richard": [
+        "Murder. {Who} is dead, and there is the man.",
+        "Come, all of you. He has killed {who}."
+      ],
+      "john-carter": [
+        "Murder. He has killed {who}. Come and help.",
+        "Out, out. {Who} is dead."
+      ]
+    },
+    "murder far away": {
+      "anybody": [
+        "Murder. Somebody has killed a man there.",
+        "Out, out. A man has been killed there."
+      ]
+    },
+    "he has killed": {
+      "anybody": [
+        "Will has killed {who}. Help me to take him.",
+        "It was Will. He has killed {who}."
+      ],
+      "henry-rogerson": [
+        "Will has killed {who}. Come with me and take him."
+      ]
+    },
+    "give yourself up": {
+      "anybody": [
+        "Give yourself up, Will. You do not get away from us.",
+        "Show us your empty hands, Will.",
+        "It is over, Will. Give yourself up."
+      ],
+      "nicholas": [
+        "Show me your empty hands, Will. Now.",
+        "Give yourself up, Will. You do not get past me."
+      ],
+      "alan": [
+        "Why, Will? Give yourself up.",
+        "Give up, Will. I do not want to do this."
+      ],
+      "henry-rogerson": [
+        "In the name of the king, give yourself up.",
+        "Give yourself up, Will. I take you alive or dead."
+      ],
+      "richard": [
+        "You have killed a man. Give yourself up, Will.",
+        "Give up, Will. More of us are coming."
+      ],
+      "john-carter": [
+        "Give up, Will. Where do you want to go?",
+        "Stand still, Will. It is over."
+      ],
+      "philip-spynk": [
+        "Give up, or I strike.",
+        "Give up. It is over."
+      ],
+      "edmund-tuke": [
+        "Give yourself up. I do not want to hurt you.",
+        "Give up. There is nowhere to go."
+      ]
+    },
+    "hold him": {
+      "anybody": [
+        "Hold him.",
+        "Hold him fast. The constable has to have him."
+      ],
+      "nicholas": [
+        "I have him. Take his other arm.",
+        "Hold him. He does not get away again."
+      ],
+      "alan": [
+        "I have his arm. Hold the other one.",
+        "Hold him. Quick."
+      ],
+      "henry-rogerson": [
+        "Hold him. Tie his hands.",
+        "I have him. Nobody strikes him any more."
+      ],
+      "richard": [
+        "Hold him, and do not strike him any more."
+      ],
+      "john-carter": [
+        "Hold him. I have a rope."
+      ]
     }
   }
 }

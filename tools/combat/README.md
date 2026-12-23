@@ -178,6 +178,8 @@ What a man has suffered is his: wounds, blood, strength, his sword and what has 
 
 A neighbour gives up when the player stands on guard within 2.8 m of him and he has no sword, less than 62% of his strength, or a fifth of his blood gone. The player lowers his guard by himself 1.4 s later. These limits are C.
 
+Whoever is after him because he has killed somebody ([hunt.rs](../../src/viewer/living/law/hunt.rs)) strikes at him even when his hand is empty, until he gives up or lies on the ground. Whoever has a sword gets the place against him. A man without one only comes up to him so far.
+
 **Hunger.** What he has eaten and slept counts here too ([body.rs](../../src/parish/body.rs)). Of the first hours he feels nothing. Fourteen hours after a full meal and twenty hours after a full night he has 64% of his strength, and a quick cut from above goes 64 mm deep instead of 104 mm (`combat_a_hungry_man_cuts_less_deep`).
 
 Where a fight is only a fight none of this happens. In the village `parish.fight.news` says for one picture who struck, wounded, disarmed, felled or killed whom and who gave up, and `gave_up` holds everybody whose arms are still on the ground or whose hands are up. The law reads both.

@@ -129,6 +129,8 @@ pub enum Wants {
     Sword,
     /// He is to come along.
     Come,
+    /// He is to give up to those who are after him.
+    Yield,
 }
 
 /// Somebody waits for his answer.
@@ -293,6 +295,13 @@ impl Parish {
         self.folk.remove(who);
         self.errands.remove(who);
         self.buried.insert(who.into());
+    }
+
+    /// Somebody knows that he has killed, and he has not paid for it.
+    pub fn is_hunted(&self) -> bool {
+        let lives = |(who, it): (&String, &Known)| it.who && !self.is_dead(who);
+        let known = |it: &Deed| it.known.iter().any(lives);
+        (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
     }
 
     fn learns(&mut self, deed: usize, who: &str, how: How, knows: bool, there: Vec2) -> bool {
