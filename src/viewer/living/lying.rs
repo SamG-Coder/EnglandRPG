@@ -40,6 +40,7 @@ struct Seen {
     id: u64,
     spot: Spot,
     upright: bool,
+    worn: f32,
 }
 
 #[derive(Default)]
@@ -150,6 +151,12 @@ impl System for Things {
         }
         let line = |(id, it): (usize, &Lying)| {
             let kind = now.kinds.of(&it.thing)?;
+            // His left hand takes up a torch from the ground, if it is free.
+            // See torch.rs.
+            let low = || it.low(now.floor.ground_height(Vec3::from(it.at).truncate()));
+            if kind.is_torch() && (it.thing.lit || now.parish.man.torch.is_none() && low()) {
+                return None;
+            }
             Some(Offer {
                 at: it.at.into(),
                 reach: REACH,
@@ -203,7 +210,9 @@ impl System for Things {
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         let before = std::mem::take(&mut self.0);
         for (_, it) in all {
-            let Some(kind) = now.kinds.of(&it.thing) else {
+            let kind = now.kinds.of(&it.thing);
+            // A torch is still seen by its own light.
+            let Some(kind) = kind.filter(|kind| !kind.is_torch()) else {
                 continue;
             };
             let Some(model) = model(now.objects, kind) else {
@@ -227,6 +236,7 @@ impl System for Things {
                 id,
                 spot,
                 upright,
+                worn: it.thing.worn,
             });
         }
         Ok(())
@@ -239,7 +249,9 @@ impl System for Things {
             let left = (left.entry(it.model)).or_insert_with(|| objects.count(it.model));
             if *left > 0 {
                 *left -= 1;
-                objects.lay(it.model, ("lying", it.id), it.spot, it.upright);
+                let holder = ("lying", it.id);
+                objects.lay(it.model, holder, it.spot, it.upright);
+                eat::left_over(objects, it.model, holder, it.worn);
             }
         }
     }

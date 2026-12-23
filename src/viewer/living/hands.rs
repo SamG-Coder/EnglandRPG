@@ -62,15 +62,17 @@ impl System for Hands {
             his.time += self.ahead;
         }
         let man = &now.parish.man;
+        // Bread or a cup goes down before that hand draws.
+        let drawn = man.drawn && !eat::full(man);
         let make = man.sword.as_ref().and_then(|sword| Make::of(&sword.kind));
         if let Some(bout) = &mut now.bout {
             // On a page he is seen as he will be when it closes. His body and
             // his clothes follow a jump of his clock.
-            if now.dt == 0. && bout.duel.change(make, man.drawn) {
+            if now.dt == 0. && bout.duel.change(make, drawn) {
                 bout.anew();
                 self.ahead += 1.;
             }
-            bout.duel.gird(make, man.drawn);
+            bout.duel.gird(make, drawn);
             let aside = bout.duel.laid_aside();
             let before = std::mem::replace(&mut self.aside, aside);
             if aside && !before {

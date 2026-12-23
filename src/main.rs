@@ -75,6 +75,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --work             four days of work for a sword, with the opponent as the smith
   --live FILE        the living village, with the player and all the others in a cast FILE
   --hour H           with --live, begin at this hour, such as 21.5
+  --live-state FILE  with --live, go on from this file and save there
   --grip N           available grip pressure in percent (0–100, default 100)
   --thumb N          thumb opposition, same scale as --grip
   --shoulder N | --elbow N | --wrist N   joint strength in percent
@@ -132,6 +133,7 @@ struct Options {
     /// Who lives in the living village.
     cast: Option<parish::Cast>,
     hour: Option<f64>,
+    state: Option<PathBuf>,
     elder: Option<PathBuf>,
     leaf_normals: tree::LeafNormals,
     camera: Option<scene::Camera>,
@@ -184,6 +186,7 @@ impl Options {
             work: false,
             cast: None,
             hour: None,
+            state: None,
             elder: None,
             leaf_normals: tree::LeafNormals::Authored,
             camera: None,
@@ -287,6 +290,7 @@ impl Options {
                     s.cast = Some(parish::Cast::read(next()?.as_ref())?);
                 }
                 "--hour" => s.hour = Some(next()?.parse()?),
+                "--live-state" => s.state = Some(next()?.into()),
                 "--elder" => s.elder = Some(next()?.into()),
                 "--leaf-normals" => {
                     s.leaf_normals = match next()?.as_str() {
@@ -629,6 +633,10 @@ impl Options {
             s.hour
                 .is_none_or(|h| (0.0..24.).contains(&h) && s.cast.is_some()),
             "--hour needs --live and lies between 0 and 24"
+        );
+        ensure!(
+            s.state.is_none() || s.cast.is_some(),
+            "--live-state needs --live"
         );
         ensure!(
             s.opponent.is_none() || s.third_person,

@@ -1,6 +1,7 @@
 //! One man strikes at the air from every guard and all round, as quickly as
 //! anyone can ask for it. Another man would stand a metre away.
 use super::*;
+use crate::people::{Grasp, LeftArm, joint};
 use std::sync::LazyLock;
 
 #[derive(Debug)]
@@ -37,6 +38,8 @@ struct Trial {
     own: f32,
     /// How near the point came to the floor, in metres.
     low: f32,
+    /// How near the blade came to a torch in his other hand and to that arm.
+    torch: f32,
     lost: bool,
     drawn: Drawn,
     hit: Option<Arrival>,
@@ -83,6 +86,29 @@ pub(super) fn inside(man: &Fighter) -> f32 {
     (0..=count).filter(|&i| covered(at(i))).count() as f32 * step
 }
 
+/// Metres from his blade to a torch that he holds in his other hand, and to
+/// the arm that holds it.
+fn from_a_torch(man: &Fighter) -> f32 {
+    let mut frame = man.last.clone().unwrap();
+    let arm = LeftArm::settled(Some(Grasp::Guard(0.)));
+    let shaft = man.walk.raise(&mut frame, &arm);
+    let upper = frame.joint(joint::limb(1) + joint::ARM);
+    let [arm, elbow] = [[0.209, 0.018, 1.32], [0.220, 0.016, 1.111]].map(|p| upper.point(p.into()));
+    let [butt, fist, crown] = [-0.155, 0., 0.545].map(|z| shaft.transform_point3(Vec3::Z * z));
+    let Blade { base, tip, .. } = man.sword.blade();
+    let along = tip - base;
+    let room = |[a, b]: [Vec3; 2], thick: f32| {
+        let far = |i: usize| {
+            let p = a.lerp(b, i as f32 / 20.);
+            let t = ((p - base).dot(along) / along.length_squared()).clamp(0., 1.);
+            p.distance(base + t * along) - thick
+        };
+        (0..=20).map(far).fold(f32::MAX, f32::min)
+    };
+    let whole = room([arm, elbow], 0.055).min(room([elbow, fist], 0.045));
+    whole.min(room([butt, crown], 0.034))
+}
+
 /// `guard` is a ward against a cut from there, 8 the closed guard and 9 the
 /// open one. He pulls so `far`, lets go `wait` steps after he begins, and
 /// feels the `pain` of an earlier wound.
@@ -101,6 +127,7 @@ fn strike(
     let from = Vec2::from_angle(guard as f32 * std::f32::consts::FRAC_PI_4);
     let mut trial = Trial {
         low: f32::MAX,
+        torch: f32::MAX,
         ..Trial::default()
     };
     let mut last: Option<Blade> = None;
@@ -134,6 +161,7 @@ fn strike(
         }
         trial.tilt = trial.tilt.max(gauge.angle_deg);
         trial.own = trial.own.max(inside(man));
+        trial.torch = trial.torch.min(from_a_torch(man));
         let blade = man.sword.blade();
         trial.low = trial.low.min(blade.tip.z);
         if i == 50 + wait {
@@ -247,9 +275,13 @@ fn all_round(stage: fn() -> (Duel, Footing), make: &'static Make, waits: &[usize
         (f(&r.3), r.0, r.1, r.2)
     };
     let (tilt, own) = (most(|t| t.tilt), most(|t| t.own));
-    println!("handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction)");
+    let torch = -most(|t| -t.torch).0;
+    println!(
+        "handle {tilt:.1?} degrees at most, own body {own:.2?} m (man, guard, direction), \
+         {torch:.2} m from a torch in his other hand"
+    );
     assert!(faults.is_empty(), "directions {faults:?} arrive badly");
-    assert!(tilt.0 < 44. && own.0 < 0.015);
+    assert!(tilt.0 < 44. && own.0 < 0.015 && torch > 0.);
 }
 
 #[test]

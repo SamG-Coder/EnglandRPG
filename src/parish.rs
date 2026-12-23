@@ -73,6 +73,10 @@ pub struct Parish {
     version: u32,
     pub now: Moment,
     pub man: Man,
+    /// Where his eyes last were while he was on his feet, and where they
+    /// looked. Without it he begins at home.
+    #[serde(default)]
+    pub stood: Option<[[f32; 3]; 2]>,
     /// Everybody else, and where he is.
     #[serde(default)]
     pub folk: Folk,
@@ -119,6 +123,7 @@ impl Parish {
             version: VERSION,
             now: Moment::at(START.0, START.1),
             man,
+            stood: None,
             folk: Folk::new(),
             rain: None,
             chests: BTreeMap::new(),
@@ -175,6 +180,7 @@ impl Parish {
                     .iter()
                     .all(|x| (0.0..=1.).contains(x))
                 && self.debts.iter().all(|it| it.sum > 0 && it.due.is_sound())
+                && (self.stood.iter().flatten().flatten()).all(|x| x.is_finite())
                 && (self.folk.values())
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
                     .all(f32::is_finite),

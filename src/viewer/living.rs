@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 mod debt;
 mod dress;
+mod eat;
 mod folk;
 mod hands;
 mod home;
@@ -196,6 +197,7 @@ struct Systems {
     dress: dress::Dress,
     hands: hands::Hands,
     torch: torch::Torch,
+    eat: eat::Eat,
     pack: pack::Pack,
     home: home::Home,
     lying: lying::Things,
@@ -204,7 +206,7 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 11] {
+    fn all(&self) -> [&dyn System; 12] {
         [
             &self.folk,
             &self.hours,
@@ -212,6 +214,7 @@ impl Systems {
             &self.dress,
             &self.hands,
             &self.torch,
+            &self.eat,
             &self.pack,
             &self.home,
             &self.lying,
@@ -220,7 +223,7 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 11] {
+    fn all_mut(&mut self) -> [&mut dyn System; 12] {
         [
             &mut self.folk,
             &mut self.hours,
@@ -228,6 +231,7 @@ impl Systems {
             &mut self.dress,
             &mut self.hands,
             &mut self.torch,
+            &mut self.eat,
             &mut self.pack,
             &mut self.home,
             &mut self.lying,
@@ -356,10 +360,20 @@ impl Living {
         self.objects = Objects::new(scene);
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
+        self.systems.eat.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
+    }
+
+    /// Where he goes on: where he last stood, or at home.
+    pub fn stands(&self, floor: &Footing) -> scene::Camera {
+        let Some([eye, look]) = self.parish.stood.map(|it| it.map(Vec3::from)) else {
+            return work::Work::home(floor);
+        };
+        let eye = floor.step(eye.truncate().extend(0.), Vec3::ZERO);
+        chase::control(eye, look)
     }
 
     /// Nobody wants to fight, and no sword is out. The player could begin.
@@ -473,6 +487,7 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
+        let lies = now.bout.as_ref().is_some_and(|bout| bout.duel.down());
         // What he has in his hands can wait, but he can always get up, and he
         // gets an answer when he has asked how long to wait.
         let wait = answered && !self.keeps_him() && !self.systems.hours.asks();
@@ -480,8 +495,22 @@ impl Living {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)
         });
-        self.hint = (self.before.as_ref())
-            .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
+        // Whatever X does on a seat, he can get up.
+        let sits = self.systems.rest.keeps_him();
+        self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
+            let up = if sits && !line.ends_with("Get up") {
+                rest::UP
+            } else {
+                ""
+            };
+            legend::kept(format!("X   {line}{up}"))
+        });
+        if lies {
+            // Somebody will have carried him home.
+            self.parish.stood = None;
+        } else if !self.keeps_him() {
+            self.parish.stood = Some([view.eye, view.forward].map(Into::into));
+        }
         if let Some(own) = self.lens {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);
@@ -492,6 +521,9 @@ impl Living {
     pub fn show(&mut self, pose: &mut Pose) {
         for system in self.systems.all() {
             system.show(&self.parish, &mut self.objects, pose);
+        }
+        if let Some(him) = self.systems.pack.looks_at(pose) {
+            self.systems.hours.show_him(him, &self.parish, pose);
         }
         for (i, (name, at)) in self.review.iter().enumerate() {
             self.objects.put(name, ("review", i as u64), *at);
@@ -530,17 +562,26 @@ impl Living {
 
     /// The day goes on to this hour while nobody looks.
     pub fn go_on_to(&mut self, hour: f64) {
-        let ahead = self.parish.now.next(hour).since(self.parish.now);
-        self.parish.pass(ahead, false);
+        self.pass_unseen(hour, false);
+    }
+
+    fn pass_unseen(&mut self, hour: f64, asleep: bool) {
+        let seconds = self.parish.now.next(hour).since(self.parish.now);
+        self.parish.pass(seconds, asleep);
+        torch::burn_down(&mut self.parish, seconds, &self.kinds);
     }
 
     /// He was struck down. Somebody has carried him home, and he wakes in the
     /// morning.
     pub fn carried_home(&mut self) {
-        let morning = self.parish.now.next(MORNING);
-        self.parish.pass(morning.since(self.parish.now), true);
+        self.pass_unseen(MORNING, true);
         self.parish.man.drawn = false;
         self.passage = None;
+    }
+
+    /// Nothing that happens from now on is written to the file.
+    pub fn keep_file(&mut self) {
+        self.file = None;
     }
 
     pub fn save(&self) -> Result<()> {
@@ -586,6 +627,7 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Vec2;
 
     fn offer(at: [f32; 3], reach: f32, id: usize) -> (usize, Offer) {
         let line = "Do it";
@@ -678,6 +720,40 @@ mod tests {
             assert!((gone - 15. * f64::from(shown)).abs() < 1.);
             assert!(it.hint().is_empty() && !it.keeps_him());
         }
+    }
+
+    #[test]
+    fn he_goes_on_where_he_stood() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-stood-{}", std::process::id()));
+        let file = Some(folder.join("start.json"));
+        let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let view = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
+        let mut first = Living::new(vec!["william".into()], &shirt(), file.clone()).unwrap();
+        assert_eq!(first.stands(&floor), work::Work::home(&floor));
+        let around = Around {
+            floor: &mut floor,
+            bout: None,
+            errand: None,
+            gate: None,
+            view,
+            lens: view,
+            weather: Default::default(),
+        };
+        let walk = crate::people::tests::level(0.);
+        first
+            .advance(0., around, &mut vec![walk.sample(0.)])
+            .unwrap();
+        first.save().unwrap();
+        let mut again = Living::new(vec![], &shirt(), file.clone()).unwrap();
+        let there = again.stands(&floor);
+        assert!(there.eye.distance(view.eye) < 1e-4 && there.forward.dot(view.forward) > 0.9999);
+        // Whoever only looks at it changes nothing in the file.
+        again.keep_file();
+        again.go_on_to(12.);
+        again.save().unwrap();
+        let kept = Living::new(vec![], &shirt(), file).unwrap();
+        assert_eq!(kept.parish, first.parish);
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

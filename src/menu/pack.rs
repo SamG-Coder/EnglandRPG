@@ -174,7 +174,7 @@ impl View {
         let beside = self.shelf.beside();
         // A long name gets more room, with some for the mark after it.
         let letters =
-            |all: &[Shelf]| -> i32 { all.iter().map(|it| it.name().len() as i32 + 5).sum() };
+            |all: &[Shelf]| -> i32 { all.iter().map(|it| it.name().len() as i32 + 9).sum() };
         let left = |i: usize| 10 + 500 * letters(&beside[..i]) / letters(beside);
         for (i, &shelf) in beside.iter().enumerate() {
             let own = shelf == self.shelf;
