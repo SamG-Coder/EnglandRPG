@@ -219,6 +219,9 @@ impl System for Hours {
             now.say("You cannot wait during a fight");
             return Ok(true);
         }
+        if now.is_held_up() {
+            return Ok(true);
+        }
         let next = match self.waits {
             Some((mark, _)) => mark.after(now.parish.now),
             None => Some(Mark::Hour),
@@ -229,7 +232,8 @@ impl System for Hours {
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
-        self.waits = self.waits.filter(|(_, at)| !now.fights() && stays(*at));
+        let busy = now.fights() || now.parish.sought();
+        self.waits = self.waits.filter(|(_, at)| !busy && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
         let Light { open, dark, .. } = Light::of(&moment.heavens(), now.weather.deck);
         let torch = now.parish.man.torch.as_ref().filter(|it| it.lit);

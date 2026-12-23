@@ -1,0 +1,618 @@
+//! What was done to others, and who knows of it. A deed is a fact, whether
+//! anybody knows of it or not. Nobody knows of one without a reason: he saw
+//! it, he heard somebody cry out, or he was told. News goes on foot.
+use super::{
+    Act, At, DAY, Days, Job, Kinds, Lying, Moment, Parish, Rounds, SHOUT, TALK, Thing,
+    money::Purse,
+    rounds::CLOCK,
+    things::{heap, one_of},
+};
+use crate::footing::Footing;
+use glam::{Vec2, Vec3};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
+
+/// The player, by his name in the story.
+pub const HIM: &str = "william";
+/// Metres in a second of somebody in a hurry. News goes no faster than he.
+pub const HURRY: f32 = 2.;
+/// Nobody farther away than this hears two others talk, in metres.
+const EARSHOT: f32 = 16.;
+/// Metres within which two people talk to each other in hours that nobody has
+/// watched, and the steps in which those are counted, in seconds. C
+const TOGETHER: f32 = 4.;
+const STEP: f64 = 300.;
+/// Seconds after which nobody talks about it any more. C
+const STALE: f64 = 28. * DAY;
+/// Metres within which somebody who is after him is about to find him.
+const CLOSE: f32 = 40.;
+/// What lies so near to where it was is back in its place, in metres.
+const PLACE: f32 = 2.5;
+
+/// What can be done to somebody, the least first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum What {
+    /// He took what is not his.
+    Took,
+    /// He had a blade in his hand where people live.
+    Drew,
+    /// He struck somebody and drew no blood.
+    Struck,
+    Wounded,
+    Killed,
+}
+
+/// Why somebody knows of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum How {
+    Saw,
+    /// Somebody cried out. He knows that something is wrong there, and nothing
+    /// else.
+    Heard,
+    /// What was taken from him is no longer where it was.
+    Missed,
+    /// This one told him.
+    Told(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Known {
+    pub how: How,
+    pub since: Moment,
+    /// Where he was himself when he came to know of it.
+    pub at: [f32; 2],
+    /// He knows who did it.
+    pub who: bool,
+    /// Where he would look for him.
+    pub there: [f32; 2],
+    /// Since when he has given up looking for him.
+    #[serde(default)]
+    pub lost: Option<Moment>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deed {
+    pub what: What,
+    pub by: String,
+    /// To whom, if it was done to somebody.
+    pub to: Option<String>,
+    /// The kind of thing that he took, or of the blade.
+    pub with: Option<String>,
+    pub at: [f32; 3],
+    /// How the thing lay there.
+    #[serde(default)]
+    pub turn: f32,
+    pub when: Moment,
+    /// Since when it is over: the thing is back, or the blade is put away.
+    #[serde(default)]
+    pub over: Option<Moment>,
+    /// Since when nobody comes to him about it any more. The court can still
+    /// ask.
+    #[serde(default)]
+    pub settled: Option<Moment>,
+    /// Who has asked him about it and got a no.
+    #[serde(default)]
+    pub refused: BTreeSet<String>,
+    /// Since when the constable has been asked to see to it.
+    #[serde(default)]
+    pub complained: Option<Moment>,
+    #[serde(default)]
+    pub known: BTreeMap<String, Known>,
+}
+
+/// What somebody wants from him who stands before him.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Wants {
+    /// What he took.
+    Back,
+    /// So many farthings for it, because he no longer has it.
+    Pay(u32),
+    /// His sword, until somebody answers for him.
+    Sword,
+    /// He is to come along.
+    Come,
+}
+
+/// Somebody waits for his answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asked {
+    pub who: String,
+    /// The number of the deed.
+    pub deed: usize,
+    pub wants: Wants,
+}
+
+/// What the story says of somebody, as far as the law asks.
+#[derive(Debug, Deserialize)]
+pub struct Neighbour {
+    /// What the others call him.
+    pub called: String,
+    sex: String,
+    age: u32,
+    pub house: String,
+    kin: BTreeMap<String, String>,
+}
+
+struct Story {
+    people: BTreeMap<String, Neighbour>,
+    constable: String,
+}
+
+static STORY: LazyLock<Story> = LazyLock::new(|| {
+    #[derive(Deserialize)]
+    struct File {
+        people: Vec<Person>,
+        offices: BTreeMap<String, Office>,
+    }
+    #[derive(Deserialize)]
+    struct Person {
+        id: String,
+        #[serde(flatten)]
+        it: Neighbour,
+    }
+    #[derive(Deserialize)]
+    struct Office {
+        holders: Vec<Holder>,
+    }
+    #[derive(Deserialize)]
+    struct Holder {
+        id: String,
+    }
+    let file = include_str!("../../assets/story/residents.json");
+    let file: File = serde_json::from_str(file).expect("the people of the story");
+    Story {
+        people: file.people.into_iter().map(|p| (p.id, p.it)).collect(),
+        constable: file.offices["constable"].holders[0].id.clone(),
+    }
+});
+
+pub fn neighbour(id: &str) -> Option<&'static Neighbour> {
+    STORY.people.get(id)
+}
+
+/// Who keeps the peace.
+pub fn constable() -> &'static str {
+    &STORY.constable
+}
+
+impl Neighbour {
+    pub fn is_man(&self) -> bool {
+        self.sex == "m"
+    }
+
+    /// He has to come when somebody cries out: the men who are bound to have a
+    /// weapon. R, after the Statute of Winchester of 1285
+    pub fn has_to_come(&self) -> bool {
+        self.is_man() && (15..=60).contains(&self.age)
+    }
+}
+
+/// They live in one house, or one is the parent or the spouse of the other.
+pub fn close(a: &str, b: &str) -> bool {
+    let (Some(one), Some(other)) = (neighbour(a), neighbour(b)) else {
+        return false;
+    };
+    let kin = |it: &Neighbour, id: &str| it.kin.values().any(|kin| kin == id);
+    one.house == other.house || kin(one, b) || kin(other, a)
+}
+
+impl What {
+    /// Whoever sees it cries out, and everybody who hears that has to come.
+    pub fn is_loud(self) -> bool {
+        self != Self::Took
+    }
+}
+
+impl Known {
+    /// He has it from a cry, or only sees that something is gone.
+    fn is_vague(&self) -> bool {
+        matches!(self.how, How::Heard | How::Missed)
+    }
+
+    /// Whether he could have walked there with the news by now.
+    fn reaches(&self, at: Vec2, now: Moment) -> bool {
+        at.distance(self.at.into()) <= HURRY * (now.since(self.since) as f32 / CLOCK)
+    }
+}
+
+impl Deed {
+    /// What he knows of it, if he knows who did it.
+    pub fn knows(&self, who: &str) -> Option<&Known> {
+        self.known.get(who).filter(|it| it.who)
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.settled.is_none()
+    }
+
+    /// People still tell each other of it, settled or not.
+    pub fn is_talked_about(&self, now: Moment) -> bool {
+        now.since(self.when) < STALE && !self.known.is_empty()
+    }
+
+    /// Whether this is what he took, by its kind and its owner.
+    fn is_it(&self, thing: &Thing) -> bool {
+        thing.whose == self.to && Some(&thing.kind) == self.with.as_ref()
+    }
+
+    /// Whether this would tell him more than he knows already.
+    fn is_news(&self, who: &str, knows: bool, vague: bool) -> bool {
+        who != self.by
+            && (self.known.get(who)).is_none_or(|old| knows && !old.who || old.is_vague() && !vague)
+    }
+
+    fn learn(&mut self, who: &str, news: Known) -> bool {
+        let more = self.is_news(who, news.who, news.is_vague());
+        if more {
+            self.known.insert(who.into(), news);
+        }
+        more
+    }
+
+    /// He tells others about it. Nobody gives away his own household, and a
+    /// cry that he only heard himself is no news.
+    fn teller(&self, who: &str) -> Option<&Known> {
+        (self.known.get(who)).filter(|it| !it.is_vague() && !close(who, &self.by))
+    }
+}
+
+/// Doing it, and how others learn of it.
+impl Parish {
+    /// He has done something. It gets a number.
+    pub fn did(&mut self, what: What, to: Option<&str>, with: Option<&str>, at: Vec3) -> usize {
+        self.deeds.push(Deed {
+            what,
+            by: HIM.into(),
+            to: to.map(Into::into),
+            with: with.map(Into::into),
+            at: at.to_array(),
+            turn: 0.,
+            when: self.now,
+            over: None,
+            settled: None,
+            refused: BTreeSet::new(),
+            complained: None,
+            known: BTreeMap::new(),
+        });
+        self.deeds.len() - 1
+    }
+
+    /// He has been killed.
+    pub fn is_dead(&self, who: &str) -> bool {
+        let killed = |it: &Deed| it.what == What::Killed && it.to.as_deref() == Some(who);
+        self.deeds.iter().any(killed)
+    }
+
+    fn learns(&mut self, deed: usize, who: &str, how: How, knows: bool, there: Vec2) -> bool {
+        if self.is_dead(who) {
+            return false;
+        }
+        let (Some(it), Some(his)) = (self.deeds.get_mut(deed), self.folk.get(who)) else {
+            return false;
+        };
+        let news = Known {
+            how,
+            since: self.now,
+            at: his.at,
+            who: knows,
+            there: there.to_array(),
+            lost: None,
+        };
+        it.learn(who, news)
+    }
+
+    /// Somebody could see him do it now, while he stands at this point. What
+    /// one takes is small, so only those see it who are near enough to know
+    /// him. Returns whether it is news to him.
+    pub fn witness(
+        &mut self,
+        deed: usize,
+        who: &str,
+        floor: &Footing,
+        at: Vec2,
+        flame: f32,
+    ) -> bool {
+        let Some(it) = self.deeds.get(deed) else {
+            return false;
+        };
+        let loud = it.what.is_loud();
+        let Some(seen) = self.sees(who, floor, at, flame) else {
+            return false;
+        };
+        (seen.knows || loud) && self.learns(deed, who, How::Saw, seen.knows, at)
+    }
+
+    /// The owner sees that it is no longer where he had it.
+    pub fn misses(&mut self, deed: usize) -> bool {
+        let Some((owner, at)) = (self.deeds.get(deed)).and_then(|it| Some((it.to.clone()?, it.at)))
+        else {
+            return false;
+        };
+        self.learns(deed, &owner, How::Missed, false, Vec3::from(at).truncate())
+    }
+
+    /// The owner sees it with him, who stands at this point.
+    pub fn finds(&mut self, deed: usize, at: Vec2) -> bool {
+        let owner = self.deeds.get(deed).and_then(|it| it.to.clone());
+        owner.is_some_and(|owner| self.learns(deed, &owner, How::Saw, true, at))
+    }
+
+    /// He cries out. Returns who has heard it and knew nothing until now.
+    pub fn cry(&mut self, deed: usize, who: &str, floor: &Footing) -> Vec<String> {
+        let Some(from) = self.folk.get(who).map(|it| Vec2::from(it.at)) else {
+            return vec![];
+        };
+        let mut all = self.who_hears(floor, from, SHOUT);
+        all.retain(|it| it.who != who && self.learns(deed, &it.who, How::Heard, false, from));
+        all.into_iter().map(|it| it.who).collect()
+    }
+
+    /// He tells it to those who are near him. He goes over to whoever is
+    /// farther off, so that one hears it only after a while. Returns who has
+    /// learnt something.
+    pub fn tell(&mut self, deed: usize, who: &str, floor: &Footing) -> Vec<String> {
+        let talks = |act: Option<Act>| !matches!(act, Some(Act::Sleep | Act::Away | Act::Pray));
+        let Some(it) = self.deeds.get(deed) else {
+            return vec![];
+        };
+        let Some((known, his)) = (it.teller(who).cloned()).zip(self.folk.get(who)) else {
+            return vec![];
+        };
+        if self.is_dead(who) {
+            return vec![];
+        }
+        let from = Vec2::from(his.at);
+        let mut near: Vec<String> = (self.folk.iter())
+            .filter(|(other, person)| {
+                let at = Vec2::from(person.at);
+                from.distance(at) < EARSHOT
+                    && it.is_news(other, known.who, false)
+                    && talks(person.does)
+                    && known.reaches(at, self.now)
+            })
+            .map(|(other, _)| other.clone())
+            .collect();
+        if near.is_empty() || !talks(his.does) {
+            return vec![];
+        }
+        let hear = self.who_hears(floor, from, TALK);
+        near.retain(|other| {
+            other != who
+                && hear.iter().any(|it| it.who == *other)
+                && self.learns(
+                    deed,
+                    other,
+                    How::Told(who.into()),
+                    known.who,
+                    known.there.into(),
+                )
+        });
+        near
+    }
+
+    /// Hours have gone by at once since then. Whoever was together with
+    /// somebody who knew of it has been told.
+    pub(super) fn gossip(&mut self, since: Moment) {
+        let end = self.now;
+        let dead = |who: &str| self.is_dead(who);
+        let dead: Vec<bool> = (Rounds::all().rounds.iter())
+            .map(|it| dead(&it.who))
+            .collect();
+        let fresh = |it: &&mut Deed| it.is_talked_about(end);
+        let mut told: Vec<&mut Deed> = self.deeds.iter_mut().filter(fresh).collect();
+        if told.is_empty() {
+            return;
+        }
+        let all = Rounds::all();
+        let (mut now, mut days) = (since, Days::around(since));
+        while end.since(now) > 1. {
+            now = now.after(STEP.min(end.since(now)));
+            if !days.hold(now) {
+                days = Days::around(now);
+            }
+            let stand = |who: usize| {
+                let (at, does) = all.whereabouts(&days, who, now);
+                let talks = !matches!(does, Some(Act::Sleep | Act::Away | Act::Pray));
+                (talks && !dead[who]).then_some(at)
+            };
+            let stands: Vec<Option<Vec2>> = (0..all.rounds.len()).map(stand).collect();
+            for deed in &mut told {
+                for (teller, from) in all.rounds.iter().zip(&stands) {
+                    let Some((known, from)) = (deed.teller(&teller.who).cloned()).zip(*from) else {
+                        continue;
+                    };
+                    for (other, at) in all.rounds.iter().zip(&stands) {
+                        let Some(at) = at.filter(|at| at.distance(from) < TOGETHER) else {
+                            continue;
+                        };
+                        if known.reaches(at, now) {
+                            let news = Known {
+                                how: How::Told(teller.who.clone()),
+                                since: now,
+                                at: at.to_array(),
+                                lost: None,
+                                ..known.clone()
+                            };
+                            deed.learn(&other.who, news);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What comes of it.
+impl Parish {
+    /// Somebody is after him and not far away, or waits for his answer. While
+    /// that is so he cannot sleep, and no hour goes by in the dark.
+    pub fn sought(&self) -> bool {
+        let comes = |(who, known): (&String, &Known)| {
+            let near = |at: [f32; 2]| Vec2::from(at).distance(known.there.into()) < CLOSE;
+            known.who
+                && self.errands.contains_key(who)
+                && self.folk.get(who).is_some_and(|it| near(it.at))
+        };
+        let after = |it: &Deed| it.is_open() && it.known.iter().any(comes);
+        self.asked.is_some() || self.deeds.iter().any(after)
+    }
+
+    /// Where he has what he took then, if he still has it.
+    pub fn loot(&self, deed: usize) -> Option<At> {
+        let it = self.deeds.get(deed).filter(|it| it.what == What::Took)?;
+        let mut all = self.man.things();
+        all.find(|(_, thing)| it.is_it(thing)).map(|(at, _)| at)
+    }
+
+    /// Whether it lies where he took it.
+    pub fn is_back(&self, deed: usize) -> bool {
+        let Some(it) = self.deeds.get(deed) else {
+            return false;
+        };
+        let near = |on: &Lying| Vec3::from(on.at).distance(it.at.into()) < PLACE;
+        self.lying.iter().any(|on| it.is_it(&on.thing) && near(on))
+    }
+
+    /// It goes back to where it was.
+    pub fn give_back(&mut self, deed: usize) -> bool {
+        let thing = self.loot(deed).and_then(|at| self.man.give(at));
+        let Some(thing) = thing else {
+            return false;
+        };
+        self.puts_back(deed, thing);
+        true
+    }
+
+    fn puts_back(&mut self, deed: usize, thing: Thing) {
+        let (at, turn) = (self.deeds[deed].at, self.deeds[deed].turn);
+        self.lay(thing, at, turn);
+        self.deeds[deed].over = Some(self.now);
+    }
+
+    /// Where he has put it down, if it is not back in its place.
+    pub fn stray(&self, deed: usize) -> Option<Vec3> {
+        let it = self.deeds.get(deed).filter(|it| it.what == What::Took)?;
+        let on = self.lying.iter().find(|on| it.is_it(&on.thing))?;
+        Some(on.at.into())
+    }
+
+    /// Its owner takes it up, and it goes back to where it was.
+    pub fn recover(&mut self, deed: usize) -> bool {
+        let Some(it) = self.deeds.get(deed) else {
+            return false;
+        };
+        let Some(i) = self.lying.iter().position(|on| it.is_it(&on.thing)) else {
+            return false;
+        };
+        let thing = self.lying[i].thing.clone();
+        let one = Thing { count: 1, ..thing };
+        self.lying[i].thing.count -= 1;
+        if self.lying[i].thing.count == 0 {
+            self.lying.remove(i);
+        }
+        self.puts_back(deed, one);
+        true
+    }
+
+    /// He pays the owner for what he no longer has. If it lies hidden in his
+    /// chest it is his from now on.
+    pub fn pay_back(&mut self, deed: usize, sum: u32) -> bool {
+        let Some(it) = self.deeds.get_mut(deed) else {
+            return false;
+        };
+        let owner = it.to.clone().filter(|_| self.man.purse.pay(sum));
+        let Some(owner) = owner else {
+            return false;
+        };
+        it.over = Some(self.now);
+        let own = self.chests.entry(HIM.into()).or_default();
+        let hidden = own.things.iter().position(|thing| it.is_it(thing));
+        if let Some(thing) = hidden.and_then(|i| one_of(&mut own.things, i)) {
+            let whose = None;
+            heap(&mut own.things, Thing { whose, ..thing });
+        }
+        let chest = self.chests.entry(owner).or_default();
+        chest.purse.add(Purse::of(sum));
+        true
+    }
+
+    /// His sword goes into the constable's house. It stays his own.
+    pub fn hand_over(&mut self) -> bool {
+        let Some(sword) = self.man.give(At::Sword) else {
+            return false;
+        };
+        let sword = Thing {
+            whose: Some(HIM.into()),
+            ..sword
+        };
+        let chest = self.chests.entry(constable().into()).or_default();
+        heap(&mut chest.things, sword);
+        true
+    }
+
+    /// Where his sword lies in the constable's chest, if he has it.
+    fn kept(&self) -> Option<usize> {
+        let chest = self.chests.get(constable())?;
+        (chest.things.iter()).position(|it| it.whose.as_deref() == Some(HIM))
+    }
+
+    pub fn is_kept(&self) -> bool {
+        self.kept().is_some()
+    }
+
+    /// The constable gives it back.
+    pub fn hand_back(&mut self) -> bool {
+        let chest = self.kept().zip(self.chests.get_mut(constable()));
+        let Some(sword) = chest.and_then(|(at, chest)| one_of(&mut chest.things, at)) else {
+            return false;
+        };
+        let sword = Thing {
+            whose: None,
+            ..sword
+        };
+        if self.man.sword.is_none() {
+            self.man.sword = Some(sword);
+        } else {
+            self.man.carry(sword);
+        }
+        true
+    }
+
+    /// Who would answer for him: those for whom he has worked lately, unless
+    /// he has done something to them. C
+    pub fn vouches(&self) -> Vec<&'static str> {
+        let wronged = |who: &str| (self.deeds.iter()).any(|it| it.to.as_deref() == Some(who));
+        let mut all: Vec<_> = (self.worked.keys())
+            .filter_map(|id| Some(Job::of(id)?.who.as_str()))
+            .filter(|who| self.worked_for(who) && !wronged(who) && !close(who, HIM))
+            .collect();
+        all.dedup();
+        all
+    }
+
+    /// Whether what is written about it adds up.
+    pub(super) fn law_is_sound(&self, kinds: &Kinds) -> bool {
+        let finite = |at: &[f32; 2]| at.iter().all(|x| x.is_finite());
+        let sound = |it: &Deed| {
+            it.at.iter().all(|x| x.is_finite())
+                && it.with.as_ref().is_none_or(|id| kinds.get(id).is_some())
+                && (it.known.values()).all(|known| finite(&known.at) && finite(&known.there))
+        };
+        let asked = |it: &Asked| it.deed < self.deeds.len();
+        self.deeds.iter().all(sound)
+            && self.asked.as_ref().is_none_or(asked)
+            && (self.errands.values()).all(|it| finite(&it.to) && it.near >= 0. && it.pace > 0.)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -61,6 +61,8 @@ enum Step {
     Strike([f32; 2], f32),
     /// Seconds in which he does nothing.
     Wait(f32),
+    /// He does nothing until these words can be read on the screen.
+    Until(String),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
     Picture(String),
@@ -133,6 +135,7 @@ fn key(letter: char) -> Result<K> {
         'E' => K::KeyE,
         'I' => K::KeyI,
         'L' => K::KeyL,
+        'N' => K::KeyN,
         'Q' => K::KeyQ,
         'T' => K::KeyT,
         'X' => K::KeyX,
@@ -345,6 +348,11 @@ impl Live {
                 over
             }
             Step::Wait(length) => seconds >= *length,
+            Step::Until(words) => {
+                let living = self.living.as_ref().context("no living village")?;
+                let said = Some(self.cue.0).filter(|_| self.cue.1 > 0.);
+                said.unwrap_or(living.hint()).contains(words.as_str())
+            }
             Step::Lens(lens) => {
                 self.living.as_mut().context("no living village")?.lens = *lens;
                 self.renderer.cut();
@@ -436,13 +444,13 @@ fn a_review_is_read_from_a_short_list() {
             { "put": ["whetstone", [1, 2, 3], [90, 0, 0]] }, { "strike": [[-300, 90], 0.5] },
             { "pictures": [["early", 0.1], ["late", 0.5]] }, { "click": "Russet cote" },
             { "drag": [[0.7, 0.5], [0.8, 0.5]] }, { "point": "Loaf" }, { "point": null },
-            { "wheel": -1 }, { "right-click": "Loaf" },
+            { "wheel": -1 }, { "right-click": "Loaf" }, { "until": "Give it back" },
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
                 "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 24));
+    assert_eq!((play.hz, play.steps.len()), (30, 25));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -462,7 +470,7 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^⎋↑↓←→".chars() {
+    for letter in "WASDEILNQTXZ^⎋↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());

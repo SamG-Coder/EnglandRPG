@@ -19,7 +19,8 @@ pub(super) const GROUPS: [Group; 3] = [
     Group {
         name: "THINGS AND PEOPLE",
         keys: &[
-            ["X", "Use what is in front of you"],
+            ["X", "Use what is in front of you, or say yes"],
+            ["N", "Say no"],
             ["I", "Clothes, arms and other things"],
             ["L", "Take or put away the torch"],
             ["T", "Wait"],

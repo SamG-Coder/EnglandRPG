@@ -115,6 +115,19 @@ impl Now<'_> {
         });
     }
 
+    /// Nobody waits or sleeps while somebody is after him. Says so.
+    fn is_held_up(&mut self) -> bool {
+        let line = if self.parish.asked.is_some() {
+            "Somebody waits for your answer"
+        } else if self.parish.sought() {
+            "You hear somebody coming"
+        } else {
+            return false;
+        };
+        self.say(line);
+        true
+    }
+
     /// He fights, or would have to.
     fn fights(&self) -> bool {
         (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())
@@ -435,7 +448,7 @@ impl Living {
 
     /// Whether this key does something here that it does not do elsewhere.
     pub fn takes(k: K) -> bool {
-        matches!(k, K::KeyI | K::KeyL | K::KeyT | K::KeyZ)
+        matches!(k, K::KeyI | K::KeyL | K::KeyN | K::KeyT | K::KeyZ)
     }
 
     pub fn press(&mut self, k: K, around: Around) -> bool {
@@ -488,9 +501,11 @@ impl Living {
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
         let lies = now.bout.as_ref().is_some_and(|bout| bout.duel.down());
-        // What he has in his hands can wait, but he can always get up, and he
-        // gets an answer when he has asked how long to wait.
-        let wait = answered && !self.keeps_him() && !self.systems.hours.asks();
+        // What he has in his hands can wait, but he can always get up, he gets
+        // an answer when he has asked how long to wait, and so does whoever
+        // asks him something.
+        let asks = self.systems.hours.asks() || self.parish.asked.is_some();
+        let wait = answered && !self.keeps_him() && !asks;
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)

@@ -78,12 +78,15 @@ It is built first and kept small.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
 - **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives each of the 95 his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
 - **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
+- **Deeds.** [`deeds.rs`](../../src/parish/deeds.rs) keeps what he has done to others: what, to whom, where and when. Each deed says who knows of it, since when, and whether he saw it, heard a cry or was told, and by whom. News goes no faster than somebody walks. Whoever has only heard the cry comes and looks, even if it is over by then, because he cannot know that. The constable keeps a sword that he has taken until somebody answers for the player, and that is somebody for whom he has worked. `did` adds a deed. `sought` says that somebody is after him and close, so that no system lets him sleep or wait.
+- **Errands.** Whoever is needed elsewhere gets an entry in `errands`: a point, how near he goes and how fast. The people system leads him there by the same ways as always, also when the point moves. When the entry is gone he goes back to his day.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
 
 | Key | In the living village |
 |---|---|
-| `X` | Use, take, sit, lie down, buy, answer |
+| `X` | Use, take, sit, lie down, buy, say yes |
+| `N` | Say no |
 | `I` | Pack, clothes and purse |
 | `Z` | Draw the sword or put it away |
 | `L` | Take the torch or put it away |

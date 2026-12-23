@@ -1,6 +1,6 @@
 //! Things that lie about: on the ground where he dropped them, or on a table
 //! where somebody has put them.
-use super::{Moment, Parish, Thing};
+use super::{HIM, Moment, Parish, Thing, What, close};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -21,15 +21,6 @@ impl Lying {
     }
 }
 
-/// What he has picked up, with all that the law asks about it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Taken {
-    /// `whose` says whom it was taken from. Nobody misses his own things.
-    pub thing: Thing,
-    pub at: [f32; 3],
-    pub when: Moment,
-}
-
 impl Parish {
     pub fn lay(&mut self, thing: Thing, at: [f32; 3], turn: f32) {
         if thing.count > 0 {
@@ -44,25 +35,26 @@ impl Parish {
     }
 
     /// He takes one of the things that lie about into his hand, whoever owns
-    /// it. The mark of the owner stays on it. Nothing else takes them.
-    pub fn take(&mut self, i: usize) -> Option<Taken> {
-        let taken = self.lift(i)?;
-        self.man.hold(taken.thing.clone());
-        Some(taken)
+    /// it. The mark of the owner stays on it, and it is a deed unless they live
+    /// in one house. Nothing else takes them.
+    pub fn take(&mut self, i: usize) -> Option<Thing> {
+        let thing = self.lift(i)?;
+        self.man.hold(thing.clone());
+        Some(thing)
     }
 
     /// The same with a torch, which goes into his left hand.
-    pub fn take_torch(&mut self, i: usize) -> Option<Taken> {
-        let taken = self.lift(i)?;
-        if let Some(before) = self.man.torch.replace(taken.thing.clone()) {
+    pub fn take_torch(&mut self, i: usize) -> Option<Thing> {
+        let thing = self.lift(i)?;
+        if let Some(before) = self.man.torch.replace(thing.clone()) {
             self.man.carry(before);
         }
-        Some(taken)
+        Some(thing)
     }
 
-    fn lift(&mut self, i: usize) -> Option<Taken> {
+    fn lift(&mut self, i: usize) -> Option<Thing> {
         let heap = self.lying.get_mut(i)?;
-        let at = heap.at;
+        let (at, turn) = (heap.at, heap.turn);
         let thing = Thing {
             count: 1,
             ..heap.thing.clone()
@@ -71,11 +63,11 @@ impl Parish {
         if heap.thing.count == 0 {
             self.lying.remove(i);
         }
-        Some(Taken {
-            thing,
-            at,
-            when: self.now,
-        })
+        if let Some(owner) = thing.whose.as_ref().filter(|owner| !close(owner, HIM)) {
+            let deed = self.did(What::Took, Some(owner), Some(&thing.kind), at.into());
+            self.deeds[deed].turn = turn;
+        }
+        Some(thing)
     }
 }
 
@@ -104,11 +96,10 @@ mod tests {
         assert_eq!(it.lying[0].since, it.now);
         it.check(&kinds).unwrap();
         it.pass(3600., false);
-        let loaf = it.take(0).unwrap();
-        assert_eq!((loaf.at, loaf.when), (at, it.now));
+        assert_eq!(it.take(0), Some(Thing::new("loaf")));
         assert_eq!(it.man.held, Some(Thing::new("loaf")));
         // The next one goes into his hand and the first into the pack.
-        assert_eq!(it.take(0).unwrap().thing.kind, "linen-shirt");
+        assert_eq!(it.take(0).unwrap().kind, "linen-shirt");
         assert!(it.take(0).is_none() && it.lying.is_empty());
         assert_eq!(it.man.pack, start.man.pack);
         assert_eq!(it.man.held, Some(Thing::new("linen-shirt")));
@@ -127,11 +118,11 @@ mod tests {
         };
         it.lay(theirs, [0.; 3], 0.);
         let taken = it.take(0).unwrap();
-        assert_eq!(taken.thing.whose.as_deref(), Some("nicholas"));
+        assert_eq!(taken.whose.as_deref(), Some("nicholas"));
         // One of the two is left.
-        assert_eq!((taken.thing.count, it.lying[0].thing.count), (1, 1));
+        assert_eq!((taken.count, it.lying[0].thing.count), (1, 1));
         assert!(it.man.put_away());
-        assert_eq!(it.man.pack, [taken.thing]);
+        assert_eq!(it.man.pack, [taken]);
         // It does not become his when it lies among his own.
         it.man.carry(Thing::new("whetstone"));
         assert_eq!(it.man.pack.len(), 2);
