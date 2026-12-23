@@ -21,6 +21,9 @@ LIVE = Layout(32, 16, 16, 48)
 SKIN, GARMENT = 0, 1
 TRUNK, ARM, SHOULDER = 0, 1, 2  # a shoulder carries the body and the sleeve
 NEIGHBOURS = 8
+# Below this height a sleeve may lie beside the body. Within the second
+# distance of each other both keep no more than the third from the skin.
+BESIDE = (1330.0, 50.0, 4.5)
 TIE = np.dtype([("ends", "<u2", 2), ("most", "<f4")])
 THREAD = np.dtype(
     [("place", "<f4", 4), ("taut", "<f4", 2), ("near", "<u4"), ("sleeve", "<u4"), ("next", "<u2", 4)]
@@ -185,6 +188,19 @@ class Motion:
         self.clear = np.clip(rest, 0.0, gap)
         self.support = self._support(man)
         self.maps = []
+
+    def make_room(self):
+        """A broad man has little room between his arm and his side. A sleeve
+        could catch there in the garment while he walks, and its lining would
+        show at the elbow. So both lie closer to him, and the sleeves stray
+        less than half as far."""
+        low, reach, least = BESIDE
+        for part in (False, True):
+            own = np.flatnonzero(self.sleeve == part)
+            away = cKDTree(self.points[self.sleeve != part]).query(self.points[own])[0]
+            close = own[(away < reach) & (self.points[own, 2] < low)]
+            self.clear[close] = np.minimum(self.clear[close], least)
+        self.sag[self.sleeve] *= 0.45
 
     def _steps(self, shape, name):
         h, w = self.layout.shape(name)

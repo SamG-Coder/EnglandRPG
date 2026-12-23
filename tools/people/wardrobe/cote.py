@@ -256,6 +256,7 @@ def make(folder, man, *, belted=False, pursed=False, cloth="blue"):
     surface.ease(stack)
     height, depth, shown = layers(surface)
     motion = Motion(surface, man, looseness(surface, man, waist=waist, share=0.85), wear.gap + 1.0)
+    motion.make_room()
     lining = surface.within(height, depth, shown)
 
     def under():
