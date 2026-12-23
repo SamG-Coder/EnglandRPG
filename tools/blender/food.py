@@ -556,12 +556,12 @@ def cheese(dest):
         round_side, broad = read(grid, cloud, p), read(grid, spot, p)
         face = read(grid, side, p) > read(grid, round_, p) - 0.0006
         deep = np.clip(-read(grid, np.maximum(rind, flat), p) / 0.006, 0, 1)[:, None]
-        # Closer to the rind it is darker and drier.
+        # Ivory inside, and straw where it has dried towards the rind.
         paste = np.array([0.86, 0.78, 0.60]) * (1 - deep) + np.array([1.02, 1.02, 1.0]) * deep
         paste = paste * (1 + 0.025 * round_side[:, None])
         bloom = ramp(0.2, 1.5, round_side + 0.6 * broad)[:, None]
-        skin = np.array([0.74, 0.62, 0.42]) * (1 + 0.10 * round_side[:, None] + 0.05 * broad[:, None])
-        skin = skin * (1 - 0.55 * bloom) + np.array([0.78, 0.80, 0.86]) * 0.55 * bloom
+        skin = np.array([0.66, 0.58, 0.48]) * (1 + 0.10 * round_side[:, None] + 0.05 * broad[:, None])
+        skin = skin * (1 - 0.55 * bloom) + np.array([0.80, 0.82, 0.86]) * 0.55 * bloom
         cut_face = (inner | face)[:, None]
         return np.clip(np.where(cut_face, paste, skin), 0, 2), np.where(cut_face[:, 0], 0.86, 1.0)
 
@@ -579,7 +579,7 @@ def rind_tile(size):
     fine, soft = grain(11, 0.8), grain(12, 10)
     worn = ramp(-1.2, 0.8, soft)
     tone = 1 + 0.05 * soft + 0.035 * fine + 0.03 * weave * worn
-    colour = np.array([224, 201, 152]) * tone[:, :, None]
+    colour = np.array([174, 151, 121]) * tone[:, :, None]
     height = 0.000030 * weave * worn + 0.00004 * soft + 0.000012 * fine
     return colour, 0.74 + 0.04 * fine + 0.03 * soft, height
 
@@ -588,7 +588,7 @@ def paste_tile(size):
     fine, crumbs, soft = grain(13, 0.8), grain(14, 4.0), grain(15, 16)
     pits = scatter(16, 110, (1.0, 4.0), 0.5)
     tone = 1 + 0.018 * soft + 0.014 * crumbs + 0.012 * fine - 0.10 * pits
-    colour = np.array([233, 209, 152]) * tone[:, :, None]
+    colour = np.array([234, 221, 190]) * tone[:, :, None]
     height = 0.000055 * crumbs + 0.000012 * fine - 0.00022 * pits
     return colour, 0.62 + 0.03 * fine + 0.03 * crumbs, height
 
