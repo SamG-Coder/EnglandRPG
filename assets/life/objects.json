@@ -28,5 +28,17 @@
   { "name": "axe", "file": "fixtures/life/axe.bin", "copies": 1 },
   { "name": "whip", "file": "fixtures/life/whip.bin", "copies": 1 },
   { "name": "cord", "file": "fixtures/life/cord.bin", "copies": 48 },
-  { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 }
+  { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 },
+
+  { "name": "forge", "file": "fixtures/life/forge.bin", "copies": 1, "glows": "straw" },
+  { "name": "bellows", "file": "fixtures/life/bellows.bin", "copies": 2 },
+  { "name": "anvil", "file": "fixtures/life/anvil.bin", "copies": 1 },
+  { "name": "tub", "file": "fixtures/life/tub.bin", "copies": 1 },
+  { "name": "sledge", "file": "fixtures/life/sledge.bin", "copies": 1 },
+  { "name": "smith-hammer", "file": "fixtures/life/smith-hammer.bin", "copies": 2 },
+  { "name": "tongs", "file": "fixtures/life/tongs.bin", "copies": 2 },
+  { "name": "iron", "file": "fixtures/life/iron.bin", "copies": 2 },
+  { "name": "coal-basket", "file": "fixtures/life/coal-basket.bin", "copies": 2 },
+  { "name": "shelter", "file": "fixtures/life/shelter.bin", "copies": 1 },
+  { "name": "forge-litter", "file": "fixtures/life/forge-litter.bin", "copies": 1 }
 ]
