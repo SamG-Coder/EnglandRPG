@@ -27,6 +27,9 @@ const BLIND: f32 = 6.;
 /// place lacks to so much light, in stops, this part is made up for. Beside a
 /// torch so many stops are enough. C
 const FAIR: f32 = 0.4;
+/// A page never shows less than the village does, nor more than so many stops
+/// above it. The picture is made for the village and has no more to give. C
+const SHOWN: f32 = 3.;
 const MADE_UP: f32 = 0.8;
 const TORCH: f32 = 5.7;
 /// He may shift his feet so far while he thinks about waiting, in metres.
@@ -184,7 +187,7 @@ impl Hours {
         let goal = self.goal_for(him, &light, torch);
         let (stops, _) = self.room(pose.camera.eye);
         if let Some(hour) = &mut pose.hour {
-            hour.shown = goal - stops - hour.eyes.log2();
+            hour.shown = (goal - stops - hour.eyes.log2()).clamp(0., SHOWN);
         }
     }
 }
