@@ -250,7 +250,7 @@ mod tests {
             "part": "Leaf", "pivot": [1., 1., 0.], "horn": [0., 1., 0.9], "turn": 1.5
         });
         let gate = serde_json::json!({ "leaves": [leaf, leaf] });
-        let gate: gate::Gate = serde_json::from_value(gate).unwrap();
+        let mut gate: gate::Gate = serde_json::from_value(gate).unwrap();
         let view = scene::Camera::new(1.6 * Vec3::Z, Vec3::new(0., 1., 0.9), 60.).unwrap();
         assert!(gate.hint(view, false).starts_with('X'));
         let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
@@ -262,7 +262,7 @@ mod tests {
                     floor: &mut floor,
                     bout: None,
                     errand: None,
-                    gate: Some(&gate),
+                    gate: Some(&mut gate),
                     view,
                     lens: view,
                     weather: Default::default(),

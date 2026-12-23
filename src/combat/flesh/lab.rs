@@ -83,7 +83,8 @@ fn alone(manifest: &Path) -> Result<Source> {
     for item in text["items"].as_array().context("items")? {
         let body = item["slot"] == "body";
         let fabric = item.get("fabric").filter(|f| !f.is_null());
-        if !body && fabric.is_none() || item["worn"] == false {
+        // Mail is never opened.
+        if !body && fabric.is_none_or(|f| f == "mail") || item["worn"] == false {
             continue;
         }
         let count = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as usize;
@@ -336,10 +337,12 @@ impl Drawn {
                 id += 1;
             }
         }
-        let mut bindings = edit.rebound.items.iter();
-        for &(first, count) in &edit.rebound.spans {
-            let these = (first..first + count).zip(bindings.by_ref().map(|b| Some(*b)));
-            self.1.extend(these);
+        for moved in [&edit.rebound, &edit.hair] {
+            let mut bindings = moved.items.iter();
+            for &(first, count) in &moved.spans {
+                let these = (first..first + count).zip(bindings.by_ref().map(|b| Some(*b)));
+                self.1.extend(these);
+            }
         }
         for (first, count) in edit.stiff.iter().flat_map(|s| &s.1.spans) {
             self.1.extend((*first..first + count).map(|id| (id, None)));

@@ -84,6 +84,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --sky-coverage 0|4|8  sample sky visibility at foliage edges (default 8 for display)
   --regroup auto|off  regroup paths by surface where the card can (default auto)
   --join on|off       let fixed outdoor meshes share one ray structure (default on)
+  --hair threads|triangles  draw hair as round threads where the card can (default threads)
   --upscaler dlss  --dlss quality|balanced|performance|ultra-performance|dlaa
   --dlss-model auto|j|k|l|m  --ray-reconstruction off|auto|d|e|f
   --reflex off|on|boost  --frame-generation off|2x|3x|4x|5x|6x  --vsync off|on
@@ -228,6 +229,7 @@ impl Options {
                 rebuild: false,
                 regroup: true,
                 join: true,
+                threads: true,
                 micromap: Some(0),
                 uniform: false,
                 nee: 1,
@@ -400,6 +402,13 @@ impl Options {
                         "on" => true,
                         "off" => false,
                         _ => bail!("expected --join on or off"),
+                    }
+                }
+                "--hair" => {
+                    s.settings.threads = match next()?.as_str() {
+                        "threads" => true,
+                        "triangles" => false,
+                        _ => bail!("expected --hair threads or triangles"),
                     }
                 }
                 "--micromap" => {

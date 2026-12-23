@@ -13,9 +13,9 @@ float splash(Hit h,Vertex a,bool sheet,bool ground) {
     if(isPond(a))return 1.;
     if(ground)return .64;
     mat3 transform=mat3(objects[h.objectID].current);
-    vec3 b=loadVertex(corner(h.tri,1)).p.xyz;
-    vec3 c=loadVertex(corner(h.tri,2)).p.xyz;
-    vec3 ng=cross(transform*(b-a.p.xyz),transform*(c-a.p.xyz));
+    Vertex b,c;
+    loadFace(h,a,b,c);
+    vec3 ng=cross(transform*(b.p.xyz-a.p.xyz),transform*(c.p.xyz-a.p.xyz));
     return .48*smoothstep(.76,.97,abs(ng.z)/max(1.e-10,length(ng)));
 }
 

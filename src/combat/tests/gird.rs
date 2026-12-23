@@ -177,6 +177,34 @@ fn combat_another_sword_waits_until_the_first_is_away() {
     assert_eq!(seen, whole);
 }
 
+/// Nothing moves behind a page. The sword that he takes there is at his side
+/// at once, whatever was in his hand, and one that he gives away is gone.
+#[test]
+fn combat_a_sword_changed_behind_a_page_has_changed_at_once() {
+    let (first, other) = (Make::of("castile"), Make::of("forfeit"));
+    let step = |t: f32| (t / STEP).round() as usize;
+    let act = |duel: &mut Duel, t: f32| {
+        let i = step(t);
+        let (make, drawn) = match i {
+            ..200 => (first, true),
+            200..300 => (other, false),
+            _ => (None, false),
+        };
+        assert_eq!(duel.change(make, drawn), matches!(i, 0 | 200 | 300));
+        duel.gird(make, drawn);
+    };
+    goes(&mut mannequins(), 0., 3., act, |man, t| {
+        let far = at_his_side(man).offset.length() > 10.;
+        let now = (man.sword.make.index(), man.sword.held(), man.bare, far);
+        match step(t) {
+            0 | 1 => {}
+            2..=200 => assert_eq!(now, (0, true, false, false)),
+            201..=300 => assert_eq!(now, (1, false, true, false)),
+            _ => assert!(man.bare && far),
+        }
+    });
+}
+
 /// Z in the middle of a stroke. He ends it and leaves his guard, and only
 /// then the sword goes to his side.
 #[test]

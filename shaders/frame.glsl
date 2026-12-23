@@ -15,6 +15,12 @@ struct Torch {
     vec4 line[8]; // middle of the flame from root to tip, w the age of the gas
     vec4 was[8];  // where the same gas was in the last picture
 };
+// Hair as round threads, see hair.glsl.
+struct Hair {
+    uvec2 pieces, looks, rest, now, before; // device addresses
+    uint first;     // its first face
+    float specular; // of all hair
+};
 layout(std140,set=0,binding=0) uniform Frame {
     vec4 eye, forward, right, up;
     vec4 lightCenter, lightU, lightV, emission;
@@ -53,6 +59,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 sight[2]; // what he aims at, see sightAt in legend.glsl
     uvec4 carried; // number of hearths, places for fires
     Torch torches[4]; // fire::CARRIED
+    Hair hair;
     // The hours of the living village. All zero elsewhere.
     vec4 sunSky;    // where the sun stands, what the air makes of its light
     vec4 moonSky;   // the same for the moon
@@ -80,7 +87,7 @@ uint thermalKind(uvec4 flags) { return (flags.w>>1u)&3u; }
 bool live(){return frame.mode.x!=0u;}
 // Set outside the living village, so that the card never sees the hours there
 // and rounds as before. The passes of DLSS do not get it and test instead.
-layout(constant_id=5) const uint fixedSun=0u;
+layout(constant_id=6) const uint fixedSun=0u;
 bool byHour(){return fixedSun==0u && frame.night.x>0.;}
 const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;

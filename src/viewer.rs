@@ -910,7 +910,7 @@ impl Live {
                 floor,
                 bout: self.bout.as_deref_mut(),
                 errand: self.errand.as_mut(),
-                gate: self.gate.as_ref(),
+                gate: self.gate.as_mut(),
                 view: control,
                 lens: camera,
                 weather: self.playback.conditions(),

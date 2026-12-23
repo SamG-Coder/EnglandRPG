@@ -5,7 +5,7 @@ use super::{
     Blade, Duel, Fighter, Footing, Frame, Intent,
     anatomy::Anatomy,
     arm::{Blow, Drive},
-    clash,
+    armour, clash,
     cut::{self, Contact},
     flesh::Flesh,
     response::Site,
@@ -261,13 +261,14 @@ impl Duel {
         self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
             "loose":loose,"cut":worst.cuts(),"point":worst.point.to_array(),"velocity":worst.velocity.to_array(),
             "blade_fraction":worst.along,"energy":(joules / 30.).min(1.2),"joules":joules,"parts":parts,
-            "layers":worst.layers,"joint":worst.joint,"seconds":worst.age}));
+            "layers":worst.layers,"joint":worst.joint,"seconds":worst.age,"armour":worst.held}));
+        let stopped = armour::cue(worst.held).filter(|_| !worst.cuts());
         self.cue = (
             match (owner, target, worst.cuts()) {
                 (0, 0, _) => "Struck by your own blade",
-                (_, 0, _) => "Struck",
+                (_, 0, _) => stopped.unwrap_or("Struck"),
                 (_, _, true) => "Cut",
-                _ => "Glancing blow",
+                _ => stopped.unwrap_or("Glancing blow"),
             },
             0.7,
         );
