@@ -323,6 +323,10 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
 #endif
     spec=mix(spec,1.,metal);
     float metalShare=metal>0.?metal/spec:0.;
+    // The ground has flat faces as wide as a hand and wider. A sun that
+    // stands only some degrees high would give each of them a shade of its
+    // own. Light falls on the smooth surface through their corners instead.
+    if(byHour() && isEarth(a))ng=surfaceNormal;
     // The VNDF and cosine proposals both use the geometric half-space
     // for V01. Only the numerator includes the two visible slopes.
     vec3 m=n;
