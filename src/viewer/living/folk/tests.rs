@@ -93,6 +93,9 @@ impl Stage {
         if rounds.place("smith-stand").is_some() {
             living.systems.labour.settle(walks.clone(), &mut floor);
         }
+        if rounds.place("watch-south").is_some() {
+            living.systems.watching.settle(walks.clone(), &mut floor);
+        }
         let now = living.parish.now;
         let village = Village::new(rounds, walks, &cast, now, &mut floor).unwrap();
         living.systems.folk = Folk(Some(village));

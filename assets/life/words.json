@@ -625,6 +625,48 @@
         "You have the watch with us tonight, Will. The ends of the lane are taken."
       ]
     },
+    "answers the watch": {
+      "anybody": [
+        "It is only me, Will. I could not sleep.",
+        "It is me, Will. I want some air."
+      ],
+      "alan": [
+        "It is me, Alan. I only want to see whether there is still light at Joan's.",
+        "Alan. Who else? I want to go over to Joan's for a moment."
+      ],
+      "john-carter": [
+        "Carter. One of my horses coughs. I want to look at it before I sleep.",
+        "It is Carter. I heard one of the horses, and I want to look after it."
+      ]
+    },
+    "sent home by the watch": {
+      "anybody": [
+        "I am going.",
+        "Then I go home."
+      ],
+      "alan": [
+        "As you like, constable. I am going.",
+        "You take it seriously, Will. Good. I am going."
+      ],
+      "john-carter": [
+        "And if it is dead in the morning? Good. I am going.",
+        "Then I look after it when it is light."
+      ]
+    },
+    "let through by the watch": {
+      "anybody": [
+        "Good night, Will.",
+        "Thank you, Will."
+      ],
+      "alan": [
+        "Good night. You have not seen me.",
+        "I am not long. Good night, Will."
+      ],
+      "john-carter": [
+        "Thank you. Good night, Will.",
+        "It does not take long. Good night."
+      ]
+    },
     "barn by day": {
       "anybody": [
         "Good day. Nobody goes in here but those who bring the corn.",

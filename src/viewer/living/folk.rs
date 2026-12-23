@@ -881,7 +881,12 @@ impl Village {
             let place = &self.rounds.places[man.place];
             // At a post he does what he came for.
             let day = man.errand.is_none_or(|it| it.post.is_some());
-            let does = (matches!(man.goes, Goes::Nowhere) && day).then_some(place.does);
+            let does = match place.does {
+                // He has got up for it.
+                Act::Sleep if man.errand.is_some() => Act::Work,
+                does => does,
+            };
+            let does = (matches!(man.goes, Goes::Nowhere) && day).then_some(does);
             let (at, faces) = (at.to_array(), front.to_array());
             if let Some(it) = now.parish.folk.get_mut(&man.who) {
                 (it.at, it.faces, it.does) = (at, faces, does);

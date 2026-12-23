@@ -34,6 +34,10 @@ pub enum Blow {
     Quench,
     /// Charcoal that falls on charcoal.
     Coal,
+    /// The foot of a staff on trodden earth.
+    Staff,
+    /// A hand against a shut door, which shakes in its frame.
+    Door,
 }
 
 /// A blow, and where it comes from: how near that is, and on which side, as
@@ -153,6 +157,28 @@ const RATTLES: Sort = Sort {
     over: 1.1,
     ..SHORT
 };
+/// Ash on earth, which takes nearly all of it.
+const THUDS: Sort = Sort {
+    notes: [[92., 0.075, 0.030], [236., 0.022, 0.016], NONE, NONE],
+    bright: [0.012, 0.0030],
+    dull: [0.13, 0.018],
+    over: 0.25,
+    ..SHORT
+};
+/// Broad planks sound low, and the bar behind them rattles after it.
+const SHAKES: Sort = Sort {
+    notes: [
+        [74., 0.42, 0.095],
+        [131., 0.24, 0.060],
+        [207., 0.12, 0.040],
+        [418., 0.05, 0.022],
+    ],
+    bright: [0.07, 0.030],
+    dull: [0.62, 0.050],
+    grains: [46., 0.012, 0.55],
+    begins: 0.002,
+    over: 0.7,
+};
 /// Where the bright noise begins and where the dull one ends, in Hz.
 const PARTS: [f32; 2] = [1100., 800.];
 /// Seconds between two cords.
@@ -220,6 +246,8 @@ impl Voice {
             Blow::Anvil => (&RINGS, 1),
             Blow::Quench => (&HISSES, 1),
             Blow::Coal => (&RATTLES, 1),
+            Blow::Staff => (&THUDS, 1),
+            Blow::Door => (&SHAKES, 1),
         };
         let mut age = 0.;
         for _ in 0..count {
@@ -420,6 +448,22 @@ mod tests {
             println!("{rate}: water {hiss:.3?}, coal {coal:.3?}");
             assert!(hiss[..3].is_sorted_by(|a, b| a[0] > b[0]) && hiss[1][0] > 0.02);
             assert!(hiss[4] == [0.; 3] && coal[3] == [0.; 3] && coal[0][0] > 0.02);
+        }
+    }
+
+    #[test]
+    fn a_door_that_shakes_is_louder_and_longer_than_the_foot_of_a_staff() {
+        for rate in [44_100, 48_000, 96_000] {
+            let heard = |blow: Blow| {
+                let mut voice = Voice::new(rate);
+                voice.update(Swish::default(), here(blow));
+                [0.05, 0.2, 0.5, 0.2].map(|part| listen(&mut voice, part))
+            };
+            let [staff, door] = [Blow::Staff, Blow::Door].map(heard);
+            println!("{rate}: staff {staff:.3?}, door {door:.3?}");
+            assert!(door[0][0] > 3. * staff[0][0] && door[1][0] > 5. * staff[1][0]);
+            assert!(staff[0][1] > 0.02 && door[0][1] < 1.2);
+            assert!(staff[3] == [0.; 3] && door[3] == [0.; 3]);
         }
     }
 

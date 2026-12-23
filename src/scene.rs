@@ -35,6 +35,13 @@ pub(crate) const AT_FIRST: Rooms = [Some(0), Some(1), None];
 /// A picture remembers what a surface mirrored by the number of that part, and
 /// shaders/reconstruction.glsl can tell so many of them apart.
 const PARTS: usize = 2048;
+/// The leaves of the south house, the third croft and the north house. They
+/// move in the living village only.
+pub const LEAVES: [&str; 3] = [
+    "South House | Hung leaves",
+    "H01 House | Hung leaves",
+    "North House | Hung leaves",
+];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -540,6 +547,11 @@ impl Scene {
             site.place(&mut scene, &path)?;
             if let Some(yard) = yard {
                 yard.append(&mut scene, &mut site)?;
+                for part in &mut scene.parts {
+                    if LEAVES.contains(&part.name.as_str()) {
+                        part.kind = Kind::Interactive;
+                    }
+                }
             }
             scene.site = Some(site);
             crate::load_mark("trees planted");
