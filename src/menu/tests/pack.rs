@@ -91,7 +91,7 @@ fn the_names_of_the_shelves_leave_room_for_the_mark() {
             .collect();
         for b in &tabs {
             let name = width(b.label, 19.).unwrap_or(0.);
-            assert!(16. + name + 32. < b.bounds.2 as f32, "{:?}", b.label);
+            assert!(16. + name + 40. < b.bounds.2 as f32, "{:?}", b.label);
         }
         for (a, b) in tabs.iter().zip(&tabs[1..]) {
             assert_eq!(a.bounds.0 + a.bounds.2, b.bounds.0);
