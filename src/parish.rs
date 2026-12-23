@@ -7,6 +7,7 @@ mod body;
 mod calendar;
 mod calling;
 mod cast;
+mod death;
 mod debt;
 mod deeds;
 mod fight;
@@ -29,6 +30,7 @@ mod yard;
 pub use beat::{Beat, Met};
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
+pub use death::Reason;
 pub use debt::Debt;
 pub use deeds::{
     Asked, Deed, HIM, HURRY, How, Known, Led, Wants, What, close, constable, has_to_come,
@@ -255,6 +257,8 @@ impl Parish {
         self.supply(before);
         self.serves_on();
         if seconds > UNSEEN {
+            // He has washed.
+            self.man.blood = None;
             self.gossip(before);
             self.folk.clear();
             self.errands.clear();

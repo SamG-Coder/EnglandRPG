@@ -154,6 +154,8 @@ impl Now<'_> {
     fn is_held_up(&mut self) -> bool {
         let line = if self.parish.asked.is_some() {
             "Somebody waits for your answer"
+        } else if self.parish.is_accused() {
+            "They are looking for you"
         } else if self.parish.sought() {
             "You hear somebody coming"
         } else {

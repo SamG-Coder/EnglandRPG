@@ -367,15 +367,29 @@ impl Village {
         Ok(true)
     }
 
-    /// Whoever has been killed lies where he fell. When hours have gone by, or
-    /// all wounds are healed because the duel has begun anew, he is there no
-    /// more. What the duel still has of him is out of everybody's way.
+    /// Whoever has been killed lies where he fell until somebody has found him
+    /// and they carry him to the church, when nobody looks. When hours have
+    /// gone by, or all wounds are healed because the duel has begun anew, he is
+    /// there no more, and somebody has found him meanwhile. What the duel still
+    /// has of him is out of everybody's way.
     fn bury(&mut self, leap: bool, now: &mut Now, frames: &mut [Frame]) {
         for (i, man) in self.all.iter().enumerate() {
             let lies = |bout: &&mut Bout| i < self.bodies && bout.duel.lies(i + 1);
             let lies = now.bout.as_ref().is_some_and(lies);
-            if !now.parish.is_dead(&man.who) || lies && !leap {
+            if !now.parish.is_dead(&man.who) {
                 continue;
+            }
+            let carried = || {
+                let at = now.parish.folk.get(&man.who).map(|it| Vec2::from(it.at));
+                let feet = at.map(|at| at.extend(now.floor.ground_height(at)));
+                let hidden = feet.is_none_or(|at| !neighbours::seen(at, true, &now.lens));
+                hidden && now.parish.is_carried(&man.who)
+            };
+            if lies && !leap && !carried() {
+                continue;
+            }
+            if !now.parish.buried.contains(&man.who) {
+                now.parish.comes_out(&man.who);
             }
             now.parish.bury(&man.who);
             match (&man.feet, &mut now.bout) {

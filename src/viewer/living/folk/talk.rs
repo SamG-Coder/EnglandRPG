@@ -75,8 +75,13 @@ impl Village {
     }
 
     /// He turns to the player and says something. Whoever goes on asking hears
-    /// of something else.
+    /// of something else. Somebody who holds a death against him does not talk
+    /// to him.
     pub(super) fn talk(&mut self, i: usize, now: &mut Now) {
+        if let Some(line) = now.parish.turns_away(&self.all[i].who, &mut self.words) {
+            now.tell(&self.all[i].who, &line);
+            return;
+        }
         let subjects = self.subjects(i, now);
         let man = &mut self.all[i];
         if man.said[0] != man.place {

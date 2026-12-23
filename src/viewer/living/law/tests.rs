@@ -6,6 +6,7 @@ use folk::tests::Stage;
 
 mod hunt;
 mod night;
+mod suspects;
 
 /// Out of everybody's sight.
 const AWAY: Vec2 = Vec2::new(18., -18.);
@@ -536,19 +537,15 @@ fn the_dead_tell_nobody() {
     let mut it = stage();
     stands(&mut it, BEFORE, Vec3::new(2., -14., 1.5));
     it.draw(1. / 30.);
-    let parish = &mut it.living.parish;
-    parish.did(
-        What::Killed,
-        Some("nicholas"),
-        Some("durham"),
-        BEFORE.extend(0.),
-    );
+    it.bout.duel.fells(1, 0, Did::Killed);
     // Alan stands with his back to it, a long way off.
     assert!(listen(&mut it, 30., 20.).is_empty());
     let parish = &mut it.living.parish;
     assert!(parish.deeds[0].known.is_empty() && parish.errands.is_empty());
     parish.pass(20. * 3600., false);
-    assert!(parish.deeds[0].known.is_empty());
+    // They have found him, but nobody knows who it was.
+    let known = &parish.deeds[0].known;
+    assert!(!known.is_empty() && known.values().all(|it| !it.blames()));
     // His own days are over.
     it.run(30., 1.);
     let parish = &it.living.parish;
@@ -694,6 +691,7 @@ fn all_lines_are_short_and_plain() {
                     Wants::Sword,
                     Wants::Come,
                     Wants::Yield,
+                    Wants::Account,
                 ] {
                     let asked = Asked {
                         who: asks.into(),
