@@ -378,7 +378,7 @@ fn led(player: Vec3, seconds: u32, mut see: impl FnMut(&mut Duel, &Footing, f32)
     duel.reset(player, Vec3::NEG_Y, &floor).unwrap();
     let way = Ways::new(&floor, &[]).find(Vec2::X * -6., Vec2::X * 6.);
     let course = Course::new(Arc::new(way.unwrap()), 0., 1.25);
-    duel.lead(Some(course), Vec2::NEG_Y);
+    duel.leads(1, Some(course), Vec2::NEG_Y);
     let feet = player - Vec3::Z * EYE;
     let mut gait = Locomotion::new(feet, 0.);
     for i in 0..seconds * RATE {
@@ -410,17 +410,17 @@ fn the_other_man_is_led_past_the_player() {
             fast = fast.max(last.map_or(0., |last| at.distance(last) / STEP));
         }
         last = Some(at);
-        if duel.led().is_some() {
+        if duel.way_of(1).is_some() {
             taken = t;
         }
         if is(t, 14.95) {
-            assert!(duel.led().is_none());
+            assert!(duel.way_of(1).is_none());
             assert!(at.distance(Vec3::new(6., 0., EYE)) < 0.05, "he is at {at}");
             assert!(front.y < -0.98, "he faces {front}");
             // He can also be somewhere else at once.
             let time = duel.fighters[1].last.as_ref().unwrap().time;
             let there = Vec3::new(-3., 0., EYE);
-            let frame = duel.set_down(there, Vec2::Y, floor);
+            let (_, frame) = duel.puts(1, there, Vec2::Y, floor).unwrap();
             assert!(frame.time > time + 0.2 && duel.other().0 == there);
             assert!(frame.root.distance(there - Vec3::Z * EYE) < 0.05);
             assert!(duel.other().1.y > 0.99);
@@ -443,12 +443,12 @@ fn a_fight_on_his_way_is_not_the_end_of_it() {
         }
         if is(t, 5.) {
             let him = (player - at).truncate().normalize();
-            assert!(!duel.at_peace() && duel.led().is_some());
+            assert!(!duel.at_peace() && duel.way_of(1).is_some());
             assert!(front.dot(him) > 0.95 && at.x < -0.5, "{at}, {front}");
             duel.rival.rouse(false);
         }
         if is(t, 25.95) {
-            assert!(duel.at_peace() && duel.led().is_none());
+            assert!(duel.at_peace() && duel.way_of(1).is_none());
             assert!(at.distance(Vec3::new(6., 0., EYE)) < 0.05, "he is at {at}");
         }
     });

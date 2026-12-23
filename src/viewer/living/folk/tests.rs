@@ -267,7 +267,8 @@ impl Stage {
         });
         let eye = self.floor.step(first[0].extend(0.), Vec3::ZERO);
         village.stood = Some([self.view.eye.truncate(), first[0]]);
-        self.bout.set_down(eye, first[1], &self.floor);
+        let man = self.bout.duel.second();
+        self.bout.puts(man, eye, first[1], &self.floor);
         (village.others).put(0, second, &mut self.floor).unwrap();
     }
 

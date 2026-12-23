@@ -16,7 +16,8 @@ fn begin(rig: &mut Rig) {
     rig.begin(chase::control(place, Vec3::NEG_Y));
     // The other man is far away.
     let there = rig.floor.step(there, Vec3::ZERO);
-    rig.bout.set_down(there, Vec2::Y, &rig.floor);
+    let smith = rig.bout.duel.second();
+    rig.bout.puts(smith, there, Vec2::Y, &rig.floor);
 }
 
 /// Whether he gets to the end of this way on his feet.

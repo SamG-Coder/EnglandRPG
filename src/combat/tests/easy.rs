@@ -22,6 +22,9 @@ struct Score {
     swings: u32,
     hits: u32,
     parried: u32,
+    /// How many of these he met with a guard that he held up on purpose, and
+    /// how many with a stroke of his own.
+    meant: [u32; 2],
     /// Seconds from the click to the first blood of each stroke.
     late: Vec<f32>,
     /// Seconds until the other man lay there or gave up.
@@ -58,6 +61,7 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
         let mut gait = Locomotion::new(Vec3::ZERO, 0.);
         let (mut clicked, mut wounds, mut swings) = (0, 0, 0);
         let mut strong = 1.;
+        let mut parries = 0;
         let first = 40 + 13 * seed;
         for i in 0..(seconds / STEP) as usize {
             let dt = if i == 0 { 0. } else { STEP };
@@ -91,6 +95,11 @@ fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
                 let frame = man.last.as_ref().unwrap();
                 frame.joint(joint::CHEST).point(Vec3::Z * 1.3).truncate()
             };
+            if other.parries > parries {
+                parries = other.parries;
+                score.meant[0] += u32::from(other.stroke.covers());
+                score.meant[1] += u32::from(other.stroke.attacking());
+            }
             let near = trunk(man).distance(trunk(other));
             for (count, most) in score.steps.iter_mut().zip([f32::MAX, 0.95, 0.75]) {
                 *count += u32::from(near < most);
@@ -167,13 +176,14 @@ fn easy_score() {
     for ((name, ..), s) in novices.iter().zip(&scores) {
         let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
         println!(
-            "{name} clicks {:3} swings {:3} hits {:3} parried {:3} late {:.2} won {} in {:4.1} s, \
+            "{name} clicks {:3} swings {:3} hits {:3} parried {:3} {:?} late {:.2} won {} in {:4.1} s, \
              lost {} in {:4.1} s, hurt {}, at {:.2} m, took {:.2}, left {:.2}, \
              nearer than 0.95 m {:.0} %, 0.75 m {:.0} %",
             s.clicks,
             s.swings,
             s.hits,
             s.parried,
+            s.meant,
             mean(&s.late),
             s.won.len(),
             mean(&s.won),

@@ -1,12 +1,14 @@
 //! Who stands against him. The duel has one place for that, and whoever he
 //! faces with a drawn sword or with his fists up gets it, or whoever has a
-//! reason to come at him (`parish::Fight::wants`). Everybody else goes on with
-//! what he does, with his own wounds and his own sword. What the fight has done
-//! stands in the state for those who have to know it. How they fight and how
-//! somebody gives up is in `combat`.
+//! reason to come at him (`parish::Fight::wants`). Everybody who goes at him
+//! because he has killed somebody (`parish::Fight::foes`) stands round him as
+//! soon as he is near. All others go on with what they do, with their own
+//! wounds and their own swords. What the fight has done stands in the state for
+//! those who have to know it. How they fight, how several of them share him and
+//! how somebody gives up is in `combat`.
 use super::*;
 use crate::{
-    combat::{Make, Whereabouts},
+    combat::{MOST, Make, Whereabouts},
     parish::{Did, HIM, News},
     sound::{Blow, Strike},
     viewer::neighbours,
@@ -27,6 +29,11 @@ const KEEPS: f32 = 0.7;
 const FADES: f32 = 0.8;
 /// Whoever is to fight him begins when he is so near, in metres.
 const BEGINS: f32 = 4.;
+/// Whoever goes at him with others stands round him from so near on, and no
+/// longer when he has fallen so far behind.
+const ROUND: [f32; 2] = [4.5, 7.];
+/// While one man fights him he can strike at somebody else who is this near.
+const BESIDES: f32 = 3.;
 
 #[derive(Default)]
 pub(super) struct Fight {
@@ -66,9 +73,11 @@ impl System for Fight {
         };
         bout.duel.feel(now.parish.vigour());
         let (parish, man) = (&now.parish, &now.parish.man);
-        let bound = parish.asked.is_some() || Bound::of(now) != Bound::Nothing;
-        let full = man.torch.is_some() || man.held.is_some() || parish.rope.is_some();
-        let free = !self.kept && !bound && !full;
+        // Whatever somebody asks him, he can answer with his fists.
+        let bound = self.kept || Bound::of(now) != Bound::Nothing;
+        let full = man.held.is_some() || parish.rope.is_some();
+        // A torch is in his left hand.
+        let free = [true, man.torch.is_none()].map(|hand| hand && !bound && !full);
         let Some(bout) = &mut now.bout else {
             return Ok(());
         };
@@ -174,12 +183,31 @@ impl Fight {
         } else {
             (duel.boxes() && duel.on_guard()).then_some(FISTS)
         };
-        let next = wanted.or_else(|| {
-            let near = near.filter(|_| duel.idle())?;
+        let faced = near.and_then(|near| {
             let all = (1..now.cast.len()).filter(up).map(|i| (i, frames[i].root));
             faces(&now.view, all, duel.second(), near)
         });
-        duel.house(next, &all);
+        let idle = duel.idle();
+        let next = wanted.or(faced.filter(|_| idle));
+        let beside = faced.filter(|i| !idle && all[*i].far < BESIDES);
+        // Everybody who is after him comes at him, the nearest first.
+        let is_foe = |i: &usize| fight.foes.contains(&now.cast[*i]);
+        let foes: Vec<usize> = (1..now.cast.len()).filter(|i| is_foe(i) && up(i)).collect();
+        duel.house(beside.or(next), &all);
+        let led: Vec<usize> = duel.led().collect();
+        let near = |i: &usize| all[*i].far < ROUND[usize::from(led.contains(i))];
+        let ready = !duel.down() && !duel.gives_up(0);
+        let mut round: Vec<usize> = foes.iter().copied().filter(|i| ready && near(i)).collect();
+        round.sort_by(|a, b| all[*a].far.total_cmp(&all[*b].far));
+        round.truncate(MOST);
+        round.extend(beside);
+        for &man in round
+            .iter()
+            .filter(|i| foes.contains(i) && all[**i].far < BEGINS)
+        {
+            duel.rouses(man);
+        }
+        duel.calls(round, foes);
         if wanted.is_some_and(|i| i == duel.second() && all[i].far < BEGINS) {
             duel.rouse();
             fight.wants = None;

@@ -56,6 +56,7 @@ pub(super) struct World<'a> {
 
 pub(super) struct Shown {
     pub control: Camera,
+    /// The player and everybody whom the duel moves, in its order.
     pub frames: Vec<Frame>,
     pub landing: Option<usize>,
     /// The man was set down somewhere else. Drop the image history.
@@ -149,20 +150,44 @@ impl Bout {
         Ok(())
     }
 
-    /// The other man is somewhere else at once, while nobody sees it.
-    pub fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
+    /// This man is somewhere else at once, while nobody sees it. Returns his
+    /// pose, and which of those whom the duel moves he is.
+    pub fn puts(
+        &mut self,
+        man: usize,
+        eye: Vec3,
+        look: Vec2,
+        floor: &Footing,
+    ) -> Option<(usize, Frame)> {
         self.stages = None;
-        self.duel.set_down(eye, look, floor)
+        self.duel.puts(man, eye, look, floor)
     }
 
     /// Another man stands against him from the next picture on, just where he
     /// is. The one before comes back.
     pub fn face(&mut self, man: usize, stand: Stand) -> Option<Stand> {
         let last = self.duel.face(man, stand)?;
+        self.renew();
+        Some(last)
+    }
+
+    /// Somebody stands round him beside that one from the next picture on.
+    pub fn joins(&mut self, man: usize, stand: Stand) {
+        self.duel.joins(man, stand);
+        self.renew();
+    }
+
+    /// He has done with it and comes back.
+    pub fn leaves(&mut self, man: usize) -> Option<Stand> {
+        let last = self.duel.leaves(man)?;
+        self.renew();
+        Some(last)
+    }
+
+    fn renew(&mut self) {
         for stage in self.stages.iter_mut().flatten() {
             self.duel.renew(&mut stage.moment);
         }
-        Some(last)
     }
 
     /// Something about him has changed while nothing moves. The next picture
@@ -251,7 +276,7 @@ impl Bout {
             self.given = None;
             view
         };
-        let frames = shown.moment.frames.to_vec();
+        let frames = shown.moment.everybody();
         self.shown = Some(shown);
         Shown {
             control,

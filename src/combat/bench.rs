@@ -136,23 +136,25 @@ impl Duel {
     pub(crate) fn face(&mut self, man: usize, stand: Stand) -> Option<Stand> {
         let frame = self.fighters[1].last.clone()?;
         let mut next = self.bench.get_mut(man)?.take()?;
-        next.support = Default::default();
-        next.support.shove(stand.velocity);
-        (next.last, next.earlier) = (Some(stand.frame.clone()), None);
+        next.takes_part(&stand);
         let mut last = std::mem::replace(&mut self.fighters[1], next);
-        // Nobody's blade lies in anybody any more.
-        for man in self.fighters.iter_mut().chain([&mut last]) {
-            man.touch.iter_mut().for_each(cut::Contact::reset);
-            man.blow = None;
-        }
-        self.bind = Default::default();
+        self.parts(&mut last);
         self.target.reset();
-        self.swung = self.fighters.each_ref().map(|man| man.swings);
         let men = [&self.fighters[1], &last];
         let out = self.rival.change(stand, men, frame);
         self.bench[self.who[1]] = Some(last);
         self.who[1] = man;
         Some(out)
+    }
+
+    /// Nobody's blade lies in anybody any more, now that this one has gone.
+    pub(super) fn parts(&mut self, last: &mut Fighter) {
+        for man in self.fighters.iter_mut().chain([last]) {
+            man.touch.iter_mut().for_each(cut::Contact::reset);
+            man.blow = None;
+        }
+        self.bind = Default::default();
+        self.swung = self.fighters.each_ref().map(|man| man.swings);
     }
 
     /// Somebody else has the place, and he goes about in this pose with his
@@ -167,13 +169,22 @@ impl Duel {
         }
     }
 
-    /// The second man of this moment has changed. It shows the one who is
-    /// there now, as he stands.
+    /// Others stand against him than in this moment. It shows whoever is new
+    /// there as he stands.
     pub(crate) fn renew(&self, moment: &mut Moment) {
-        if let Some(frame) = &self.fighters[1].last {
-            moment.frames[1] = frame.clone();
-        }
-        moment.swords[1] = self.fighters[1].shown();
-        (moment.who, moment.mark) = (self.who, None);
+        let now = self.moment();
+        *moment = Moment {
+            mark: moment.mark.filter(|_| moment.who == now.who),
+            ..moment.between(&now, 0.)
+        };
+    }
+}
+
+impl Fighter {
+    /// He fights from here on, just as he stood before.
+    pub(super) fn takes_part(&mut self, stand: &Stand) {
+        self.support = Default::default();
+        self.support.shove(stand.velocity);
+        (self.last, self.earlier) = (Some(stand.frame.clone()), None);
     }
 }

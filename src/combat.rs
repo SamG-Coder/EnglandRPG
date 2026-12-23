@@ -25,6 +25,8 @@ pub(crate) use blood::{Marks, Pass};
 pub(crate) use flesh::review::{Event, View};
 mod opponent;
 mod response;
+mod ring;
+pub(crate) use ring::MOST;
 mod rise;
 mod settings;
 pub(crate) use settings::Settings;
@@ -45,7 +47,7 @@ use crate::{
     parish::Did,
     people::{Fall, Frame, Hold, JOINTS, Rigid, Walk, WeaponArm, sword::ArmCommand},
     scene::{AT_FIRST, Rooms, Scene},
-    ways::{Body, Course},
+    ways::Course,
 };
 use anatomy::Anatomy;
 use anyhow::{Context, Result, ensure};
@@ -505,13 +507,40 @@ pub(crate) struct Moment {
     pub sheath: Rigid,
     mark: Option<Mark>,
     who: [usize; 2],
+    /// Everybody who stands round the player.
+    round: Vec<(usize, Frame, Rigid)>,
 }
 
 impl Moment {
+    /// The pose of this man, by his number in the scene, and his sword.
+    fn of(&self, man: usize) -> Option<(&Frame, Rigid)> {
+        let place = self.who.iter().position(|who| *who == man);
+        let round = || self.round.iter().find(|it| it.0 == man);
+        match place {
+            Some(i) => Some((&self.frames[i], self.swords[i])),
+            None => round().map(|it| (&it.1, it.2)),
+        }
+    }
+
+    /// The player, the man in the place and everybody round them.
+    pub(crate) fn everybody(&self) -> Vec<Frame> {
+        let round = self.round.iter().map(|it| &it.1);
+        self.frames.iter().chain(round).cloned().collect()
+    }
+
+    /// Whoever takes the place of another one goes on as himself.
     pub(crate) fn between(&self, end: &Self, t: f32) -> Self {
+        let frame = |man: usize, to: &Frame| {
+            (self.of(man)).map_or_else(|| to.clone(), |(from, _)| from.between(to, t))
+        };
+        let sword =
+            |man: usize, to: Rigid| self.of(man).map_or(to, |(_, from)| from.between(to, t));
+        let round = end.round.iter();
         Self {
-            frames: std::array::from_fn(|i| self.frames[i].between(&end.frames[i], t)),
-            swords: std::array::from_fn(|i| self.swords[i].between(end.swords[i], t)),
+            frames: std::array::from_fn(|i| frame(end.who[i], &end.frames[i])),
+            swords: std::array::from_fn(|i| sword(end.who[i], end.swords[i])),
+            round: (round.map(|(man, to, his)| (*man, frame(*man, to), sword(*man, *his))))
+                .collect(),
             sheath: self.sheath.between(end.sheath, t),
             mark: (self.mark.zip(end.mark))
                 .map(|(from, to)| from.between(to, t))
@@ -548,6 +577,7 @@ pub(crate) struct Duel {
     swung: [u32; 2],
     settings: [Settings; 2],
     rival: opponent::Opponent,
+    ring: ring::Ring,
     alert: alert::Alert,
     lesson: alert::Lesson,
     target: target::Target,
@@ -632,6 +662,7 @@ impl Duel {
             swung: [0; 2],
             settings,
             rival: opponent::Opponent::new(eye, forward, floor)?,
+            ring: Default::default(),
             alert: Default::default(),
             lesson: Default::default(),
             target: Default::default(),
@@ -658,6 +689,7 @@ impl Duel {
             None => opponent::Opponent::new(eye, forward, floor)?,
         };
         self.rival.skill = skill;
+        self.disperses();
         let armed = self.truce.map_or([true; 2], |truce| truce.armed);
         for ((s, f), armed) in self.settings.into_iter().zip(&mut self.fighters).zip(armed) {
             f.reset();
@@ -741,45 +773,9 @@ impl Duel {
         self.begin(false);
     }
 
-    /// While nobody fights the other man goes this way, or stays where he is,
-    /// and has this side before him where he stands.
-    pub(crate) fn lead(&mut self, course: Option<Course>, side: Vec2) {
-        (self.rival.course, self.rival.side) = (course, Some(side));
-    }
-
-    /// The way that he goes.
-    pub(crate) fn led(&self) -> Option<&Course> {
-        self.rival.course.as_ref()
-    }
-
-    pub(crate) fn led_mut(&mut self) -> Option<&mut Course> {
-        self.rival.course.as_mut()
-    }
-
-    /// What the other man has before him where he stands, and whose eyes he
-    /// looks into while nobody fights.
-    pub(crate) fn turn(&mut self, side: Vec2, eyes: Option<Vec3>) {
-        self.rival.side = Some(side);
-        self.rival.look(eyes);
-    }
-
-    /// Others whom he has to pass on his way.
-    pub(crate) fn mind(&mut self, others: Vec<Body>) {
-        self.rival.others = others;
-    }
-
     /// He has no fight on his hands and stands on his own feet.
     pub(crate) fn at_peace(&self) -> bool {
         !self.rival.ready && !self.fighters[1].response.down()
-    }
-
-    /// The other man is here at once and looks that way. Returns his pose.
-    pub(crate) fn set_down(&mut self, eye: Vec3, look: Vec2, floor: &Footing) -> Frame {
-        let man = &mut self.fighters[1];
-        let frame = self.rival.set_down(&man.walk, eye, look, floor);
-        man.support = Default::default();
-        (man.last, man.earlier) = (Some(frame.clone()), None);
-        frame
     }
 
     /// Where the other man stands, and which way he looks.
@@ -804,6 +800,9 @@ impl Duel {
         if boxes || !down {
             self.fighters[0].fists.press(down);
         }
+        if armed && down {
+            self.picks();
+        }
         if armed || !down {
             self.fighters[0].stroke.press(down);
         }
@@ -819,6 +818,7 @@ impl Duel {
         if active && (self.armed() || self.boxes()) {
             self.alert.rise();
         }
+        self.fighters[0].fists.covers = active && self.boxes();
         self.fighters[0].stroke.cover(active);
     }
 
@@ -831,7 +831,7 @@ impl Duel {
         if !self.alert.on {
             return 0.;
         }
-        let d = (self.rival.eye - eye).truncate();
+        let d = (self.meant().1 - eye).truncate();
         let side = d
             .normalize_or_zero()
             .dot(forward.truncate().normalize_or_zero());
@@ -866,18 +866,29 @@ impl Duel {
             step += self.steps_in(from, dt) * dt;
             step = self.keep_measure(from, step, dt);
         }
-        if !self.fighters[1].response.down() {
-            let apart = (from - self.rival.eye).truncate();
-            let away = apart.normalize_or(Vec2::X);
-            // He may close the gap, and gives way without a leap where they
-            // already stand too close.
-            let deep = ROOM - apart.length();
-            let least = deep.min(0.6 * dt);
-            let along = step.dot(away);
-            if along < least {
-                step += away * (least - along);
-                self.collide(away);
+        let men: Vec<usize> = self.led().filter(|man| !self.lies(*man)).collect();
+        let mut met = vec![];
+        // The way out of one can lead into the next.
+        for again in 0..men.len().min(2) {
+            for &man in &men {
+                let Some((eye, _)) = self.stands(man) else {
+                    continue;
+                };
+                let apart = (from - eye).truncate();
+                let away = apart.normalize_or(Vec2::X);
+                // He may close the gap, and gives way without a leap where they
+                // already stand too close.
+                let deep = ROOM - apart.length();
+                let least = deep.min(0.6 * dt);
+                let along = step.dot(away);
+                if along < least {
+                    step += away * (least - along);
+                    met.extend((again == 0).then_some((man, away)));
+                }
             }
+        }
+        for (man, away) in met {
+            self.collide(man, away);
         }
         let goal = (step / dt).clamp_length_max(5.8);
         self.fighters[0].travel(floor, from, goal, dt)
@@ -886,8 +897,10 @@ impl Duel {
     /// Two men run into each other. They share what speed they had towards one
     /// another, the heavier one less of it, and the one who is run into has to
     /// find his feet again. `away` leads from the other man to the player.
-    fn collide(&mut self, away: Vec2) {
-        let [a, b] = &mut self.fighters;
+    fn collide(&mut self, man: usize, away: Vec2) {
+        let [a, second] = &mut self.fighters;
+        let beside = self.bench[man].as_mut();
+        let b = beside.unwrap_or(second);
         let closing = (b.support.velocity() - a.support.velocity()).dot(away);
         if closing < 0.6 {
             return;
@@ -953,8 +966,8 @@ impl Duel {
                 continue;
             };
             // A severed hand takes the sword with it. A broken arm turns it.
-            let place = moment.who.iter().position(|who| *who == man);
-            let whole = place.map_or_else(|| fighter.shown(), |place| moment.swords[place]);
+            let shown = moment.of(man).map(|(_, sword)| sword);
+            let whole = shown.unwrap_or_else(|| fighter.shown());
             let held = fighter.sword.held();
             let sword = self.flesh.sword(man, whole.matrix(), held, pose, behind);
             for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
@@ -980,6 +993,7 @@ impl Duel {
             sheath: self.fighters[0].sheath(),
             mark: self.mark(),
             who: self.who,
+            round: self.round(),
         }
     }
 
@@ -999,8 +1013,10 @@ impl Duel {
             let walk = &self.fighters[1].walk;
             self.rival.stands_up(walk, feet, yaw, floor);
         }
-        let menace = self.alert.on && self.threatens();
-        let enemy = (self.rival).advance(&mut self.fighters, menace, eye, floor, dt);
+        self.gather(eye, dt);
+        let menace = self.threatens(self.who[1]);
+        let [man, other] = &mut self.fighters;
+        let enemy = (self.rival).advance(man, other, menace, eye, floor, dt);
         let gap = if self.fighters.iter().any(|f| f.response.down()) {
             f32::INFINITY
         } else {
@@ -1028,7 +1044,8 @@ impl Duel {
         let rises = self.may_rise();
         let intents: [Intent; 2] =
             std::array::from_fn(|i| self.fighters[i].intend(&mut frames[i], dt, &place, rises));
-        self.meet(&mut frames, dt);
+        let mut beside = self.surround(eye, &place, rises, dt);
+        self.meet(&mut frames, &mut beside, dt);
         self.contend(&frames, &intents, floor, dt);
         for ((f, frame), intent) in self.fighters.iter_mut().zip(&mut frames).zip(&intents) {
             if let Some(command) = &intent.command {
@@ -1037,6 +1054,7 @@ impl Duel {
             }
             f.keep(frame, intent, floor, dt);
         }
+        self.close_ring(beside, floor, dt);
         if dt > 0. {
             for (i, was_held) in held.into_iter().enumerate() {
                 if was_held && !self.fighters[i].sword.held() {

@@ -1,7 +1,7 @@
 //! A man without a sword against another one without. They are neighbours and
 //! no boxers: he comes in, strikes once or twice, steps back and gets his
 //! breath. Whoever has had enough of it gives up, some sooner than others.
-use super::{super::target::Zone, Fighter, Opponent};
+use super::{super::target::Zone, Fighter, Opponent, RUNS};
 use crate::people::Walk;
 use glam::Vec2;
 
@@ -11,12 +11,16 @@ const UNDERSTANDS: f32 = 0.55;
 /// Metres from which he strikes, and where he waits between two blows.
 const NEAR: f32 = 0.95;
 const WAITS: f32 = 1.30;
-/// Seconds before a blow in which he comes in.
-const COMES: f32 = 0.35;
+/// Seconds before a blow in which he comes in, and after which he leaves it to
+/// somebody else if he has not got at him.
+pub(super) const COMES: f32 = 0.35;
+const TRIES: f32 = 1.2;
 /// The share of his strength that pain has taken when a timid man has had
 /// enough, and how much more a stubborn one takes. C
 const ENOUGH: f32 = 0.36;
 const STUBBORN: f32 = 0.18;
+/// Each time that a fist has felled him he bears only so much of that. C
+const WISER: f32 = 0.5;
 
 /// How stubborn he is, up to one. It is his own and always the same.
 fn stubborn(walk: &Walk) -> f32 {
@@ -26,7 +30,7 @@ fn stubborn(walk: &Walk) -> f32 {
 
 /// He has taken more from the other man's fists than he likes.
 pub(super) fn has_enough(man: &Fighter) -> bool {
-    let most = ENOUGH + STUBBORN * stubborn(&man.walk);
+    let most = (ENOUGH + STUBBORN * stubborn(&man.walk)) * WISER.powi(man.fists.felled);
     man.fists.taken > 0 && man.response.pain() > most
 }
 
@@ -35,6 +39,17 @@ impl Opponent {
     /// bare hands lets somebody else have the place.
     pub fn lets_go(&self, player: &Fighter) -> bool {
         !self.ready || player.bare && !self.engaged
+    }
+
+    /// He goes in at the other man, or has a stroke on its way.
+    pub fn comes(&self, man: &Fighter) -> bool {
+        let strikes = man.fists.busy() || self.winding || man.stroke.attacking();
+        self.boxes() && (strikes || self.may && self.wait < COMES)
+    }
+
+    /// He has got his breath back.
+    pub fn wants_in(&self) -> bool {
+        self.boxes() && self.wait <= COMES
     }
 
     /// He has his fists up, or would like to.
@@ -78,9 +93,13 @@ impl Opponent {
         }
         let strength = rival.response.capacity();
         let strikes = rival.fists.busy();
-        if self.wait <= 0. && !strikes && distance < NEAR + 0.12 {
+        if self.wait < -TRIES && !self.crowd.is_empty() {
+            self.wait = 0.4 + 0.5 * self.chance();
+        }
+        if self.wait <= 0. && self.now && !strikes && distance < NEAR + 0.12 {
             rival.fists.press(true);
             rival.fists.press(false);
+            self.begins = true;
             self.last = self.last.wrapping_add(1);
             // Often a second one comes right after the first.
             let more = self.last.is_multiple_of(2) && self.chance() < 0.75 * strength;
@@ -94,7 +113,8 @@ impl Opponent {
         // He keeps farther off from hands that are just coming at him.
         let back = if player.fists.strikes() { -1.1 } else { -0.8 };
         let gap = distance - if near { NEAR } else { WAITS };
-        let along = (gap * if gap < 0. { 4. } else { 3.2 }).clamp(back, 1.35);
+        let most = if self.hunts { RUNS } else { 1.35 };
+        let along = (gap * if gap < 0. { 4. } else { 3.2 }).clamp(back, most);
         Vec2::new(along, self.aside) * strength.max(0.4)
     }
 }

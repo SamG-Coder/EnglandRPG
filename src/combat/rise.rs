@@ -253,6 +253,11 @@ impl Duel {
         self.truce.is_some() && self.wood.is_none()
     }
 
+    /// This man lies there and gets up again as soon as he has come to.
+    pub(super) fn gets_up(&self, man: &Fighter) -> bool {
+        self.may_rise() && man.response.down() && man.can_rise()
+    }
+
     /// The player stands on his feet again, with his eyes there and turned
     /// that way. Told once.
     pub(crate) fn risen(&mut self) -> Option<(Vec3, f32)> {

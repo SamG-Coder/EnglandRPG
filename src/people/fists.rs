@@ -45,6 +45,9 @@ pub(crate) struct Boxing {
     pub lean: f32,
     /// How far his hips go from the middle of his feet.
     pub hips: Vec3,
+    /// How far the heel behind him comes up on the ball of the foot, in
+    /// radians. The foot turns there with his hips by half as much.
+    pub heel: f32,
 }
 
 /// What the hand does that strikes.
@@ -75,6 +78,8 @@ const FRONT: f32 = 0.119;
 /// The arm never locks, and the fist never comes nearer to the shoulder.
 const EASY: f32 = 0.975;
 const LEAST: f32 = 0.20;
+/// The toes bend no further than this under a heel that comes up.
+const TOES: f32 = 0.70;
 /// How far the shoulder goes forward, and up, with a blow. Radians at the
 /// collar bone.
 const SHRUG: [f32; 2] = [0.30, 0.13];
@@ -114,7 +119,31 @@ impl Boxing {
         turn: [-0.12, -0.24],
         lean: 0.05,
         hips: Vec3::ZERO,
+        heel: 0.,
     };
+
+    /// Both forearms stand before his face, close to each other, and he looks
+    /// out above them. The elbows are down before his ribs. C
+    pub const BLOCK: Self = Self {
+        fists: [
+            fist([-0.060, -0.222, 0.200], [0.02, -0.30, -1.], -0.55, 0.30),
+            fist([-0.055, -0.240, 0.185], [0.02, -0.30, -1.], -0.55, 0.30),
+        ],
+        turn: [-0.05, -0.08],
+        lean: 0.13,
+        hips: Vec3::new(0., 0., -0.015),
+        heel: 0.,
+    };
+
+    /// Each fist has gone this share of the way to the block, and the trunk as
+    /// far as the one that lags behind.
+    pub fn blocks(self, shares: [f32; 2]) -> Self {
+        let trunk = shares[0].min(shares[1]);
+        Self {
+            fists: [0, 1].map(|i| self.fists[i].towards(Self::BLOCK.fists[i], shares[i])),
+            ..self.towards(Self::BLOCK, trunk)
+        }
+    }
 
     pub fn towards(self, to: Self, t: f32) -> Self {
         Self {
@@ -122,6 +151,7 @@ impl Boxing {
             turn: [0, 1].map(|i| self.turn[i] + (to.turn[i] - self.turn[i]) * t),
             lean: self.lean + (to.lean - self.lean) * t,
             hips: self.hips.lerp(to.hips, t),
+            heel: self.heel + (to.heel - self.heel) * t,
         }
     }
 
@@ -176,6 +206,7 @@ impl Boxing {
             ],
             lean: mix(from.lean, 0.12 + 0.07 * heavy, chest),
             hips: (from.hips).lerp(Vec3::new(0., -0.05 - 0.05 * heavy, -0.012), hips),
+            heel: mix(from.heel, [0.20 + 0.35 * heavy, 0.10][hand], hips),
         }
     }
 
@@ -223,6 +254,7 @@ impl Walk {
         let own = carried(&before);
         let j = &mut frame.joints;
         let [hips, chest] = it.turn.map(|turn| turn * share);
+        self.push_off(j, it.heel * share);
         self.drive(j, it.hips * share, hips, 1.);
         self.bend_spine(j, [chest - hips, it.lean * share, 0.]);
         follow(j, &own);
@@ -255,6 +287,17 @@ impl Walk {
             }
         }
         frame.leave(&before, share);
+    }
+
+    /// The heel of the right foot, which is behind him, comes up so far.
+    fn push_off(&self, j: &mut [Rigid; JOINTS], by: f32) {
+        let [foot, toe] = [FOOT, TOE].map(|n| limb(0) + n);
+        let bent = j[foot].rotation.angle_between(j[toe].rotation);
+        let by = by.min(TOES - bent).max(0.);
+        let ball = Vec3::new(0.087 * side(0), -0.135, self.sole_z + 0.036);
+        let turn = Rigid::about(j[foot].point(ball), Quat::from_rotation_z(0.5 * by));
+        j[toe] = turn.then(j[toe]);
+        j[foot] = (turn.then(j[foot])).child(ball, Quat::from_rotation_x(by));
     }
 
     /// A right arm whose knuckles are at this place, or as near to it as they
@@ -410,6 +453,57 @@ mod tests {
             assert!(bent < 0.12, "a bent wrist");
             assert!(open < 165., "the elbow locks");
             assert!(leap < 0.20, "something leaps");
+        }
+    }
+
+    /// The heel behind him comes up with a heavy blow, and the ball of the
+    /// foot stays where it is.
+    #[test]
+    fn he_pushes_off_with_the_foot_behind_him() {
+        let walk = level(0.);
+        let swing = Swing {
+            hand: 0,
+            aside: 0.,
+            heavy: 1.,
+        };
+        let drawn = Boxing::drawn(swing);
+        let [before, after] = [0., 1.].map(|time| {
+            let frame = posed(&walk, &Boxing::struck(drawn, swing, MARKS[0], time));
+            let foot = frame.joint(limb(0) + FOOT);
+            let ball = Vec3::new(0.087 * side(0), -0.135, walk.sole_z + 0.036);
+            [foot.point(ball), foot.point(ball + Vec3::Y * 0.20)]
+        });
+        let up = after[1].z - before[1].z;
+        println!("the heel comes up by {:.0} mm", 1000. * up);
+        assert!((0.05..0.15).contains(&up));
+        assert!(after[0].distance(before[0]) < 0.002);
+    }
+
+    /// Both forearms are up before his face, close to each other but not in
+    /// each other, and no joint is bent further than is comfortable.
+    #[test]
+    fn his_forearms_cover_his_face() {
+        for h in [-0.09, 0., 0.105] {
+            let walk = level(h);
+            let frame = posed(&walk, &Boxing::BLOCK);
+            let arms = [0, 1].map(|i| walk.arm_joints(&frame, i));
+            let head = frame.joint(HEAD).point(Vec3::Z * (1.60 + h)) - frame.root;
+            let gap = |n: usize| arms[0][n].distance(arms[1][n]);
+            println!(
+                "{h}: elbows {:.0} and {:.0} degrees, {:.2} m apart, wrists {:.2} m, \
+                 {:.2?} and {:.2?}, his face {head:.2}",
+                elbow(arms[0]),
+                elbow(arms[1]),
+                gap(1),
+                gap(2),
+                arms[0][2] - frame.root,
+                arms[1][2] - frame.root,
+            );
+            for arm in arms {
+                assert!((35. ..75.).contains(&elbow(arm)));
+                assert!((arm[2] - frame.root).z > head.z - 0.16);
+            }
+            assert!((0.09..0.20).contains(&gap(2)) && gap(1) < 0.34);
         }
     }
 

@@ -12,11 +12,11 @@ pub(super) const LOSE: f32 = 6.5;
 const MEET: f32 = 4.;
 /// A man further than this from the middle of his view is no longer before
 /// him, and an enemy within this has his attention. Radians.
-const AWAY: f32 = 1.05;
+pub(super) const AWAY: f32 = 1.05;
 const BEFORE: f32 = 0.42;
 /// How far he has to push the view off a man he is locked on to, and how
 /// fast it comes back when he stops. Radians, and radians each second.
-const PUSH: f32 = 0.35;
+pub(super) const PUSH: f32 = 0.35;
 const BACK: f32 = 0.4;
 /// Seconds in which he turns to where he looks after he has left a fight.
 const TURNS: f32 = 1.2;
@@ -143,7 +143,7 @@ impl Duel {
     /// They keep the peace. One that binds nobody lasts until the other man
     /// means to fight.
     pub(super) fn at_truce(&self) -> bool {
-        (self.truce).is_some_and(|truce| !truce.free || !self.rival.hostile())
+        (self.truce).is_some_and(|truce| !truce.free || !self.hostile())
     }
 
     /// Say what he can do now, when that has changed.
@@ -158,10 +158,10 @@ impl Duel {
         }
     }
 
-    /// Where the other man stands from here: metres, and radians from the
-    /// middle of the view.
+    /// Where the man whom he means stands from here: metres, and radians from
+    /// the middle of the view.
     pub(super) fn bearing(&self, eye: Vec3, look: Vec3) -> [f32; 2] {
-        let to = (self.rival.eye - eye).truncate();
+        let to = (self.meant().1 - eye).truncate();
         let look = look.truncate().normalize_or(Vec2::Y);
         [to.length(), look.angle_to(to).abs()]
     }
@@ -172,12 +172,14 @@ impl Duel {
             return;
         };
         let [far, off] = self.bearing(eye, look);
-        let [man, other] = &self.fighters;
-        // Nobody stays on guard before empty hands.
+        let (man, (other, _)) = (&self.fighters[0], self.meant());
+        // Nobody stays on guard before empty hands. Whoever lies there and
+        // gets up again goes on with it.
         let up = !other.response.down() && other.plea.is_none();
+        let fights_on = up || self.gets_up(other);
         let busy = man.stroke.in_use() || man.fists.busy();
         let armed = self.armed() || self.boxes();
-        let hostile = self.rival.hostile() && !self.at_truce();
+        let hostile = self.hostile() && !self.at_truce();
         let a = &mut self.alert;
         a.push -= a.push.clamp(-BACK * dt, BACK * dt);
         a.free = (a.free - dt).max(0.);
@@ -186,7 +188,7 @@ impl Duel {
             a.free = a.free.min(0.3);
         }
         if a.on {
-            let near = up && far < LOSE;
+            let near = fights_on && far < LOSE;
             a.lost = if busy || near && off < AWAY {
                 0.
             } else {
