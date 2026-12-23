@@ -45,6 +45,8 @@ pub(crate) fn fitted() -> (Duel, Footing) {
     }))
 }
 
+pub(crate) use super::gird::at_rest;
+
 /// Rounded shells in place of the local fitted men.
 pub(crate) fn mannequins() -> (Duel, Footing) {
     stage([0.015, -0.035].map(|stature| {

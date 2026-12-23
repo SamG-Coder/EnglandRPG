@@ -87,7 +87,8 @@
   "chest": [-10.81, 17.24, 0.5],
   "lying": [
     { "kind": "loaf", "daily": "margaret", "at": [-14.72, 13.98, 0.8145], "degrees": 25, "basis": "C, on the table in his mother's house, every morning" },
-    { "kind": "ale-cup", "daily": "margaret", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" }
+    { "kind": "ale-cup", "daily": "margaret", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" },
+    { "kind": "whetstone", "whose": "nicholas", "at": [-11.35, 33.09, 1.779], "degrees": 80, "basis": "C, on the sill behind the place where he works" }
   ],
   "seasons": [
     {

@@ -78,12 +78,15 @@ It is built first and kept small.
 - Whoever lets time go by calls `let_pass`. The picture goes dark, the hours go by at once, and every system sees how many there were.
 - **People.** [`places.json`](../../assets/life/places.json) holds the lanes and everything that somebody goes to. [`rounds.json`](../../assets/life/rounds.json) gives each of the 95 his day in hours of daylight, one for work and one for rest, and says where he goes when the ground is wet. Whoever has a body walks there on his feet. Of all the others a point goes on, so everybody is somewhere at every hour. The hours are C.
 - **Questions about people.** The parish answers them: `near`, `awake`, `at_work`, `at_home`, `who_sees` and `who_hears`. Whoever speaks to a man, or makes him notice that something is wrong, uses `call`. He stops, turns round and minds it for as long as the call says.
+- **Deeds.** [`deeds.rs`](../../src/parish/deeds.rs) keeps what he has done to others: what, to whom, where and when. Each deed says who knows of it, since when, and whether he saw it, heard a cry or was told, and by whom. News goes no faster than somebody walks. Whoever has only heard the cry comes and looks, even if it is over by then, because he cannot know that. The constable keeps a sword that he has taken until somebody answers for the player, and that is somebody for whom he has worked. `did` adds a deed. `sought` says that somebody is after him and close, so that no system lets him sleep or wait.
+- **Errands.** Whoever is needed elsewhere gets an entry in `errands`: a point, how near he goes and how fast. The people system leads him there by the same ways as always, also when the point moves. When the entry is gone he goes back to his day.
 - [`--live CAST.json`](../running.md#the-living-village) starts it. The cast names the fitted men and who they are.
 - [`src/viewer/living/review.rs`](../../src/viewer/living/review.rs) plays the mode from a list, with the same keys and the same mouse as a player, and keeps pictures.
 
 | Key | In the living village |
 |---|---|
-| `X` | Use, take, sit, lie down, buy, answer |
+| `X` | Use, take, sit, lie down, buy, say yes |
+| `N` | Say no |
 | `I` | Pack, clothes and purse |
 | `Z` | Draw the sword or put it away |
 | `L` | Take the torch or put it away |
@@ -126,13 +129,13 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight | Eyes that measure what they see, warmer firelight, stars |
 | Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
 | Swords | A second sword with its own mass, drawing, putting away and changing | Scabbard on the belt, four more swords |
-| Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump, and a horn lantern | Hands that hold it closer to the hearth, a torch in a fight |
+| Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump. He can hold it beside his sword in a fight, drop it and take it up again. A horn lantern for whoever keeps watch | |
 | Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
-| Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
+| Rest | A stool and a bed in his mother's house, sleeping until morning, bread and cheese that get smaller bite by bite, ale that gets less | All seats and beds, a hand that holds him when he lies down, how hunger and tiredness show |
 | People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
-| Men | | Constable, grave, hayward, farmer, two men of the lord |
-| Law | | Deeds and who knows of them, the owner, the shout for help and the constable, then the watch and the barn |
+| Men | The constable, with grey temples and the lines of his age | Grave, hayward, farmer, two men of the lord, a hood |
+| Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man | The watch at night, the barn, resisting, the court |
 | Fight | | A fight with whoever he faces, giving up, then two at once |
 | Whole | | Not begun |
 

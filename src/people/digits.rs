@@ -210,8 +210,9 @@ const HELD: [Vec3; 3] = [
     Vec3::new(0.9273, -0.3733, 0.0279),
 ];
 
-/// The digits of a right hand, each bent as its row says.
-fn all(table: [[f32; 6]; 5], hand: Rigid, h: f32) -> [Rigid; 15] {
+/// The digits of a right hand, each bent as its row says. The rows are in the
+/// terms of `LEDGE`.
+pub(super) fn all(table: [[f32; 6]; 5], hand: Rigid, h: f32) -> [Rigid; 15] {
     let mut all = [hand; 15];
     for (d, [a, b, c, turn, out, roll]) in table.into_iter().enumerate() {
         let mut parent = hand;
