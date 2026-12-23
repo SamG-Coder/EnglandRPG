@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     menu::{PackRow, Shelf},
     parish::{
-        At, DOUGH, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
+        At, Calling, DOUGH, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
         money::written, traders,
     },
     people::joint,
@@ -64,7 +64,7 @@ fn name(id: &str) -> &'static str {
     person(id).map_or("Somebody", |it| it.name.as_str())
 }
 
-fn paid(wage: &Wage, what: &str) -> String {
+pub(super) fn paid(wage: &Wage, what: &str) -> String {
     let (who, off) = (name(&wage.who), written(wage.off));
     match wage.sum - wage.off {
         0 => format!("{who} takes {off} {what} off what you owe"),
@@ -353,15 +353,26 @@ impl Living {
             }
             Shelf::Owed => self.debts_to(visit.house),
             _ => {
-                let job = visit.house.work.as_deref().and_then(Job::of);
+                let (job, trade) = self.work_with(visit.house);
                 let repairs = visit.repairs(parish, kinds);
-                let job = job.map(|job| self.job(job, who));
-                job.into_iter()
+                (job.map(|job| self.job(job, who)).into_iter())
+                    .chain(trade.map(|it| self.trade(it)))
                     .chain(repairs.iter().map(|it| self.repair(it, who)))
                     .collect()
             }
         };
         (kept(who.name.to_uppercase()), rows)
+    }
+
+    /// The work of a day in this house, and the trade that one learns there.
+    /// Whoever serves there already is not hired by the day.
+    fn work_with(&self, house: &House) -> (Option<&'static Job>, Option<&'static Calling>) {
+        let trade = Calling::under(house.seller());
+        let serves = (self.parish.follows())
+            .zip(trade)
+            .is_some_and(|(own, it)| own.id == it.id);
+        let job = house.work.as_deref().and_then(Job::of);
+        (job.filter(|_| !serves), trade)
     }
 
     fn job(&self, job: &Job, who: &Person) -> PackRow {
@@ -416,6 +427,10 @@ impl Living {
     /// He chooses a row on somebody's page. True if the page closes, because
     /// what they have agreed on takes its time.
     pub(super) fn deal(&mut self, shelf: Shelf, row: usize) -> bool {
+        let Some(With { visit, .. }) = &self.systems.trade.with else {
+            return true;
+        };
+        let (job, trade) = self.work_with(visit.house);
         let Some(With { visit, .. }) = &mut self.systems.trade.with else {
             return true;
         };
@@ -432,8 +447,9 @@ impl Living {
                 self.repay(house, row);
             }
             _ => {
-                return match visit.house.work.as_deref().and_then(Job::of) {
-                    Some(job) if row == 0 => {
+                let first = usize::from(job.is_some());
+                return match (job, trade) {
+                    (Some(job), _) if row == 0 => {
                         let begins = parish.hires(job).is_ok();
                         if begins {
                             let seconds = self.systems.trade.work(job, &self.parish);
@@ -441,7 +457,8 @@ impl Living {
                         }
                         begins
                     }
-                    job => self.mend(row - usize::from(job.is_some())),
+                    (_, Some(trade)) if row == first => self.ask_for(trade),
+                    _ => self.mend(row - first - usize::from(trade.is_some())),
                 };
             }
         }
@@ -639,9 +656,9 @@ mod tests {
         let (row, line) = find(&it, Shelf::Sell, blade);
         let back = "He takes it back for what you gave.";
         assert_eq!(line.notes[1..], [back, "X   Sell it for 5d"]);
-        // The bellows come first among the work.
+        // The bellows come first among the work, and then the trade itself.
         let (at, line) = find(&it, Shelf::Work, "Mend the short blade from Durham");
-        assert_eq!((at, line.amount), (1, "4d"));
+        assert_eq!((at, line.amount), (2, "4d"));
         assert_eq!(
             line.notes[1..],
             ["It takes him 4 hours.", "X   Have it mended for 4d"]

@@ -855,6 +855,7 @@ impl Live {
                 gate: self.gate.as_mut(),
                 errand: self.errand.as_mut(),
                 kept: self.living.as_ref().is_some_and(|l| l.keeps_him()),
+                laden: self.living.as_ref().is_some_and(|l| l.is_laden()),
                 way: self.living.as_ref().and_then(|l| l.way()),
             };
             let view = if lead == bout::Lead::Player {

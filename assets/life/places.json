@@ -59,7 +59,7 @@
       "yard": [[[-57.2, 125.3], [-1, -0.1]], [[-57.6, 129.3], [-1, -0.1]]] }
   ],
   "places": [
-    { "id": "smith-stand", "at": [-10.9, 31], "faces": [1, -0.1], "does": "work", "house": "west-6", "basis": "C, in the yard of the north house beside the lean-to with the logs, open to the lane, until he has a forge" },
+    { "id": "smith-stand", "at": [-11.64, 29], "faces": [1, 0], "does": "work", "house": "west-6", "basis": "C, between hearth and anvil under the light roof in the yard of the north house, open to the lane. R that a smith worked in the village" },
     { "id": "smith-door", "at": [-9.2, 34], "faces": [1, -0.2], "does": "work", "house": "west-6", "basis": "C, inside the door when it rains" },
     { "id": "corn-stack", "at": [8.9, 58.8], "faces": [-0.35, 1], "next": [1.8, 0.7], "does": "work", "basis": "R, sheaves are carted and stacked in the harvest" },
     { "id": "cart", "at": [-9, -11.7], "faces": [0.1, -1], "next": [1.4, 0.1], "does": "work", "house": "west-4", "basis": "R, the cart in the yard of the south house" },

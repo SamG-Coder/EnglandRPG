@@ -213,7 +213,8 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
     assert!(power(&mut mixer).min_element() > 0.5);
     // So is a blow, once.
     update.flame = Flame::default();
-    update.blow = Some(Blow::Axe);
+    let (blow, near, side) = (Blow::Axe, 1., 0.);
+    update.blow = Some(Strike { blow, near, side });
     mixer.update(update);
     assert!(power(&mut mixer).min_element() > 0.5);
     update.blow = None;

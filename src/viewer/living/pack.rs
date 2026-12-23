@@ -45,6 +45,7 @@ const FLAME: f32 = 0.3;
 const LIES: f32 = 0.8;
 /// Why he can do nothing with his things.
 const LADEN: &str = "Set the trough down first.";
+pub(super) const FULL: &str = "Set the basket down first.";
 const LOST: &str = "Pick up your sword first.";
 
 pub(super) struct Item<'a> {
@@ -376,7 +377,7 @@ pub(super) struct Pack {
     asked: bool,
     mirror: Option<Mirror>,
     /// His eyes, and the way his front looks, in radians from east.
-    stands: Option<(Vec3, f32)>,
+    pub stands: Option<(Vec3, f32)>,
     /// Everybody in the picture.
     pub walks: Vec<Arc<Walk>>,
 }
@@ -488,6 +489,7 @@ impl Living {
         let man = &self.parish.man;
         let (who, all) = match view.shelf {
             Shelf::Debts => (ME, self.debts()),
+            Shelf::Service => (ME, self.trades()),
             shelf if shelf.trades() => self.deals(shelf),
             shelf if shelf.stores() => (ME, self.chest(shelf, wait)),
             shelf => (ME, self.things(shelf, wait)),
@@ -549,6 +551,8 @@ impl Live {
     fn waits(&self) -> Option<&'static str> {
         if self.errand.as_ref().is_some_and(bread::Errand::busy) {
             Some(LADEN)
+        } else if (self.living.as_ref()).is_some_and(|it| it.parish.laden.is_some()) {
+            Some(FULL)
         } else {
             let lost = (self.bout.as_ref()).is_some_and(|bout| bout.duel.lost().is_some());
             lost.then_some(LOST)
@@ -568,7 +572,9 @@ impl Live {
         if let (Some(Page::Pack(view)), Some(living)) = (self.pause.page(), &mut self.living)
             && free
         {
-            let ready = if view.shelf.trades() {
+            let ready = if view.shelf == Shelf::Service {
+                living.choose_trade(row.into())
+            } else if view.shelf.trades() {
                 living.deal(view.shelf, row.into())
             } else if view.shelf.stores() {
                 living.store(view.shelf, row.into())
@@ -590,7 +596,7 @@ impl Live {
         if let (Some(Page::Pack(view)), Some(living), Some(floor)) =
             (self.pause.page(), &mut self.living, &self.footing)
             && free
-            && Shelf::PACK.contains(&view.shelf)
+            && Shelf::THINGS.contains(&view.shelf)
         {
             let man = &mut living.parish.man;
             let at = items(man, &living.kinds, view.shelf)

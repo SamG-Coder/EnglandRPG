@@ -141,6 +141,11 @@ impl Objects {
         self.held(name, holder)?.at
     }
 
+    /// Which part of the scene this part of it is.
+    pub fn number(&mut self, name: &str, holder: Holder, part: usize) -> Option<usize> {
+        self.held(name, holder)?.parts.clone().nth(part)
+    }
+
     /// One part of it is somewhere else in this picture, or out of sight.
     pub fn part(&mut self, name: &str, holder: Holder, part: usize, at: Mat4) {
         if let Some(copy) = self.held(name, holder)

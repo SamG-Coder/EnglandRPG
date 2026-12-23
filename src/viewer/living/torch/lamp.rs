@@ -78,6 +78,7 @@ impl Lamp {
             glow: 0.,
             day: 0.,
             lantern: Some(Quat::from_mat3(&Mat3::from_cols(z, -y, x))),
+            coals: None,
         });
     }
 

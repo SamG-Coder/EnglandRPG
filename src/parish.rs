@@ -4,6 +4,7 @@
 //! keeps all of it.
 mod body;
 mod calendar;
+mod calling;
 mod cast;
 mod debt;
 mod deeds;
@@ -22,13 +23,14 @@ mod watch;
 mod witness;
 pub mod words;
 mod work;
+pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
 pub use debt::Debt;
 pub use deeds::{
     Asked, Deed, HIM, HURRY, How, Known, Led, Wants, What, close, constable, has_to_come,
 };
 pub use fight::{Did, Fight, News};
-pub use folk::{Act, Errand, Folk, Person};
+pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
@@ -118,6 +120,18 @@ pub struct Parish {
     /// When he has last done each work and was paid for it.
     #[serde(default)]
     pub worked: BTreeMap<String, Moment>,
+    /// The trade that he follows, and one whose master has just told him what
+    /// he offers.
+    #[serde(default)]
+    pub service: Service,
+    #[serde(skip)]
+    pub offered: Option<(String, Moment)>,
+    /// The day on which his master has told him last what comes first.
+    #[serde(skip)]
+    pub greeted: Option<i64>,
+    /// Both his hands are full, and with what.
+    #[serde(skip)]
+    pub laden: Option<&'static str>,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -187,6 +201,10 @@ impl Parish {
             chests: BTreeMap::new(),
             lying: vec![],
             worked: BTreeMap::new(),
+            service: Service::default(),
+            offered: None,
+            greeted: None,
+            laden: None,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),
@@ -215,6 +233,7 @@ impl Parish {
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.supply(before);
+        self.serves_on();
         if seconds > UNSEEN {
             self.gossip(before);
             self.folk.clear();

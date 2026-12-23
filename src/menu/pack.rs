@@ -16,6 +16,8 @@ pub enum Shelf {
     Clothes,
     Arms,
     Rest,
+    /// The trade that he follows, and those that he could.
+    Service,
     Debts,
     /// What somebody sells, what he would take, what they do for each other,
     /// and what he owes him.
@@ -29,7 +31,15 @@ pub enum Shelf {
 }
 
 impl Shelf {
-    pub const PACK: &[Self] = &[Self::Clothes, Self::Arms, Self::Rest, Self::Debts];
+    /// What he has on him.
+    pub const THINGS: &[Self] = &[Self::Clothes, Self::Arms, Self::Rest];
+    pub const PACK: &[Self] = &[
+        Self::Clothes,
+        Self::Arms,
+        Self::Rest,
+        Self::Service,
+        Self::Debts,
+    ];
     pub const TRADE: &[Self] = &[Self::Buy, Self::Sell, Self::Work, Self::Owed];
     pub const CHEST: &[Self] = &[Self::Inside, Self::Outside];
 
@@ -56,6 +66,7 @@ impl Shelf {
         match self {
             _ if self.trades() => "Trade",
             _ if self.stores() => "The chest",
+            Self::Service => "Work",
             _ => "Clothes and pack",
         }
     }
@@ -64,10 +75,10 @@ impl Shelf {
         match self {
             Self::Clothes => "Clothes",
             Self::Arms => "Arms",
-            Self::Rest => "Other things",
+            Self::Rest => "Things",
             Self::Buy => "Buy",
             Self::Sell => "Sell",
-            Self::Work => "Work",
+            Self::Work | Self::Service => "Work",
             Self::Debts | Self::Owed => "Debts",
             Self::Inside => "In the chest",
             Self::Outside => "On you",
@@ -82,6 +93,7 @@ impl Shelf {
             Self::Buy => "Nothing for sale",
             Self::Sell => "You have nothing to sell",
             Self::Work => "No work today",
+            Self::Service => "Nobody needs you",
             Self::Debts => "You owe nobody anything",
             Self::Owed => "You owe nothing here",
             Self::Inside => "The chest is empty",
@@ -232,6 +244,11 @@ impl View {
                 Shelf::Clothes | Shelf::Arms | Shelf::Rest => [
                     "Choose something to put it on or to take it off.",
                     "A and D or the mouse on the picture turn you round.",
+                    "",
+                ],
+                Shelf::Service => [
+                    "Look at a trade to see who teaches it.",
+                    "Whoever serves a master comes on every day of work.",
                     "",
                 ],
                 Shelf::Buy => ["Choose something to buy it.", "", ""],

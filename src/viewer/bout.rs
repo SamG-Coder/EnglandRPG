@@ -45,8 +45,9 @@ pub(super) struct World<'a> {
     pub floor: &'a mut Footing,
     pub gate: Option<&'a mut Gate>,
     pub errand: Option<&'a mut Errand>,
-    /// He cannot walk now.
+    /// He cannot walk now, and he walks slowly with something in his arms.
     pub kept: bool,
+    pub laden: bool,
     /// Where he goes by himself, while nobody is after him.
     pub way: Option<Way>,
 }
@@ -101,6 +102,8 @@ pub(super) struct Bout {
     given: Option<Camera>,
     /// The lens is away from the man.
     away: bool,
+    /// The left button is down.
+    pulls: bool,
     stages: Option<[Stage; 2]>,
     shown: Option<Stage>,
 }
@@ -120,6 +123,7 @@ impl Bout {
             aim: control.forward,
             given: None,
             away: false,
+            pulls: false,
             stages: None,
             shown: None,
         }
@@ -181,6 +185,13 @@ impl Bout {
                 self.hear(act, Duration::ZERO, 0.);
             }
         }
+        self.pulls = false;
+    }
+
+    /// He holds down the left button, or the key for whatever is before him.
+    /// Without a sword that is how he works.
+    pub fn pulls(&self) -> bool {
+        self.pulls || self.input.holds(KeyCode::KeyX)
     }
 
     /// A replay has no clock on the wall. Its acts start with the draw.
@@ -363,11 +374,17 @@ impl Bout {
                 turn(&mut self.control, by.x, by.y);
                 chase::limit_pitch(&mut self.control);
             }
-            Act::Strike(down) => self.duel.press(down),
+            Act::Strike(down) => {
+                self.pulls = down;
+                self.duel.press(down);
+            }
             Act::Guard(up) => self.duel.cover(up),
             Act::Lock => self.duel.switch(),
             Act::Lower => self.duel.cancel(),
-            Act::Release => self.input.cancel_motion(),
+            Act::Release => {
+                self.pulls = false;
+                self.input.cancel_motion();
+            }
         }
     }
 
@@ -393,13 +410,14 @@ impl Bout {
             gate,
             errand,
             kept,
+            laden,
             way,
         } = world;
         let mut keys = self.input.camera_keys(dt);
         if *kept {
             keys.axes = Vec3::ZERO;
         }
-        if errand.as_ref().is_some_and(|job| job.busy()) {
+        if *laden || errand.as_ref().is_some_and(|job| job.busy()) {
             keys.carrying();
         }
         keys.axes.z = 0.;

@@ -28,5 +28,14 @@ vec3 gasBefore(uint k,vec3 p) {
     return p+way;
 }
 bool isLantern(uint k) { return frame.torches[k].was[3].w>0.; }
+// It is the fire of a forge, and its coals are so wide, in metres.
+float coalBed(uint k) { return frame.torches[k].was[5].w; }
+// What a black body of so many kelvin sends out. The red follows Wien's law,
+// and the other two the colour of such a body. The strength is chosen, so
+// that iron at 1200 degrees is as bright as the flame of a torch.
+vec3 incandescent(float kelvin) {
+    float over=clamp((kelvin-1000.)/900.,0.,1.);
+    return vec3(1.,.009+.224*over,.004*over*over)*(2.*exp(15.754-23206./max(kelvin,300.)));
+}
 // The middle of its light, near a third of the way up.
 vec3 flameMiddle(uint k) { return frame.fires[frame.carried.x+k].xyz+frame.torches[k].line[3].xyz; }

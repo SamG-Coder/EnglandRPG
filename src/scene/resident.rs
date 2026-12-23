@@ -378,6 +378,9 @@ impl Outfit {
                 "body" if layer == Layer::Skin => &["shirt", "aketon"],
                 "shirt" => &["cote"],
                 "aketon" => &["mail"],
+                // They lie closer to his hips than the skin of a stooping man
+                // keeps a coat away.
+                "braies" | "hose-left" | "hose-right" => &["shirt", "aketon", "cote"],
                 _ => &[],
             };
             let all = slots.iter().filter(|(_, slot)| upper.contains(&&slot[..]));

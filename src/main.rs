@@ -957,11 +957,8 @@ fn load_mark(stage: impl std::fmt::Display) {
 fn main() -> Result<()> {
     load_mark("entry");
     let mut args: Vec<_> = env::args().skip(1).collect();
-    let restore_display = args.is_empty()
-        || (matches!(args[0].as_str(), "--village" | "--showroom")
-            && !args
-                .iter()
-                .any(|a| matches!(a.as_str(), "--width" | "--height")));
+    // Without a size on the line the display is as he saved it.
+    let restore_display = !(args.iter()).any(|arg| matches!(arg.as_str(), "--width" | "--height"));
     if args.first().is_some_and(|arg| arg == "--showroom") {
         let mut room = [
             "fixtures/arms/showroom.json",

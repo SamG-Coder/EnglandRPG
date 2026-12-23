@@ -14,6 +14,7 @@ fn heat_flags_are_independent_of_motion() {
         (Thermal::Cold, 0),
         (Thermal::EmberCore, 2),
         (Thermal::HeatFissure, 4),
+        (Thermal::Iron, 6),
     ] {
         let mut part = Part::new("Renamed billet", 17, 4, Kind::Static);
         part.thermal = role;
