@@ -296,8 +296,8 @@ fn he_takes_as_long_as_people_do() {
         }
     };
     for (first, then, long, turns) in [
-        (Goal::Sit, Goal::Lie, 3.14, [60.4, 35.8]),
-        (Goal::Lie, Goal::Sit, 3.44, [60.7, 20.2]),
+        (Goal::Sit, Goal::Lie, 3140., [60.4, 35.8]),
+        (Goal::Lie, Goal::Sit, 3440., [60.7, 20.2]),
     ] {
         sits(&mut body, first);
         let trunk = (0..720).map(|_| {
@@ -326,8 +326,8 @@ fn he_takes_as_long_as_people_do() {
                 assert!((mean - turns[0]).abs() < turns[1], "{then:?}: {mean}");
             }
         }
-        let took = (ends[1] - ends[0]) / 120.;
-        println!("{then:?}: {took:.2} seconds");
-        assert!((took - long).abs() < 0.42, "{then:?}: {took}");
+        let took = (ends[1] - ends[0]) / 0.120;
+        println!("{then:?}: {took:.0} milliseconds");
+        assert!((took - long).abs() < 420., "{then:?}: {took}");
     }
 }

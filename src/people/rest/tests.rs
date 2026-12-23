@@ -213,7 +213,10 @@ fn no_posture_jumps_from_the_one_before() {
                 let turn = frame.joints[i]
                     .rotation
                     .angle_between(last.joints[i].rotation);
-                assert!(far < reach && turn < round, "{how:?} joint {i} {far} {turn}");
+                assert!(
+                    far < reach && turn < round,
+                    "{how:?} joint {i} {far} {turn}"
+                );
             }
         }
     }
