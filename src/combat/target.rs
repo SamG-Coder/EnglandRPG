@@ -211,6 +211,11 @@ impl Duel {
         (near && way.length() < NEAR && off < AWAY).then_some(way)
     }
 
+    /// How much farther ahead than on guard he sets his right foot now.
+    pub(crate) fn lunges(&self) -> f32 {
+        self.fighters[0].stroke.lunges()
+    }
+
     /// He goes at the other man with his stroke when he stands a little too far
     /// away for it, unless the player leads him elsewhere. `step` is what he
     /// does otherwise.

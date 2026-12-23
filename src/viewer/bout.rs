@@ -478,12 +478,14 @@ impl Bout {
             let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt));
             landed = support;
             if self.duel.on_guard() {
+                player.lunge(self.duel.lunges());
                 player.lead(self.duel.bare());
                 player.face(self.duel.front(control.eye, control.forward));
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
             } else if way.is_none() {
-                player.relax();
+                let turns = self.duel.turns_away() && keys.axes == Vec3::ZERO;
+                player.relax(turns.then_some(control.forward));
             }
             control.eye = self.duel.constrain(floor, from, eye, dt);
             if self.duel.down() {

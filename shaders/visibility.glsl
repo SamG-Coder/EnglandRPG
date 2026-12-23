@@ -3,6 +3,8 @@ layout(set=0,binding=1) uniform accelerationStructureEXT world;
 struct Vertex { vec4 p, n, tint, tex; };
 bool isPond(Vertex a) { return a.tex.z>=0. && a.tex.w>1.; }
 bool isInterface(Vertex a) { return a.tex.z==-2. || a.tex.w>1.; }
+// The ground of a village, soil and turf in one mesh.
+bool isEarth(Vertex a) { return a.tex.z==0. && a.tex.w<0.; }
 
 // Unmapped shells may specify the medium on the positive side of each
 // boundary. A closed window defaults to air on both sides. A curved lens

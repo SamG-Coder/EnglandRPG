@@ -233,6 +233,13 @@ impl Locomotion {
         }
     }
 
+    #[allow(dead_code)] // DEBUG
+    pub(crate) fn tells(&self) -> String {
+        let body = &self.body;
+        let feet = body.feet.as_ref().unwrap();
+        format!("yaw {:.2} phase {:.2} {} {}", body.yaw, body.gait.phase, feet[0].tells(), feet[1].tells())
+    }
+
     /// Which foot goes first in that stance: the left one behind his fists,
     /// the right one behind a sword.
     pub(crate) fn lead(&mut self, left: bool) {

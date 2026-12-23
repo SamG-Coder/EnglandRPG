@@ -266,7 +266,7 @@ impl Duel {
             let turn = last.facing.unwrap_or(Quat::IDENTITY).conjugate();
             a.stroke
                 .withdraw(held, turn * out * (worst.depth + 0.03), 0.42);
-            a.bid.resume(a.muscles.angle, a.muscles.rate());
+            a.goes_on_from_here();
         }
         self.record(json!({"time":time, "kind":"contact", "by":owner,"target":target,
             "loose":loose,"cut":worst.cuts(),"point":worst.point.to_array(),"velocity":worst.velocity.to_array(),

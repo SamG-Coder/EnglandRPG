@@ -139,6 +139,8 @@ fn walks(it: &mut Stage, hz: f32, to: Vec2, pace: f32) -> Vec<&'static str> {
             return all;
         }
         it.moves(at + way.normalize() * pace / hz);
+        // His own legs do not carry him there, and he does not fall over them.
+        it.bout.duel.stands_firm();
         all.extend(listen(it, hz, 1. / hz));
     }
 }
@@ -269,6 +271,7 @@ fn whoever_walks_away_from_the_watch_is_looked_for_where_he_was() {
     said.extend(listen(&mut it, 30., 1.));
     assert!(is_case(&said, "nicholas", "stand still"), "{said:?}");
     it.moves(HIDDEN);
+    it.gets_up();
     listen(&mut it, 30., 80.);
     // He has not gone after him any farther than he saw him.
     let parish = &it.living.parish;

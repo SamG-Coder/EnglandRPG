@@ -40,7 +40,7 @@ vec4 foot(vec3 eye) {
     float wet=frame.storm.z>0.?frame.storm.z*rainExposure(p):0.;
     float turf=layer==GRASS_LAYER || layer==LEAVES_LAYER?1.:0.;
     float pool=0.;
-    if(a.tex.z==0. && a.tex.w<0.) {
+    if(isEarth(a)) {
         Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
         turf=coverageWeight(h.b,a,b,c);
         if(wet>.02 && turf<.93) {
@@ -80,7 +80,7 @@ void main() {
         if(trace(o,-up,50.,false,h)) {
             Vertex a=loadVertex(corner(h.tri,0));
             uint layer=surface(h,a);
-            if(a.tex.z==0. && a.tex.w<0.) {
+            if(isEarth(a)) {
                 Vertex b=loadVertex(corner(h.tri,1)), c=loadVertex(corner(h.tri,2));
                 if(coverageWeight(h.b,a,b,c)>.50)layer=GRASS_LAYER;
             }

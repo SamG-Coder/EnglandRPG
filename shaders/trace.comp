@@ -290,6 +290,17 @@ vec3 launchPoint(Hit h, Vertex a, vec3 p, vec3 wo, vec3 ng) {
     }
     return p+delta;
 }
+// Where the ground is round, its faces lie below the smooth surface through
+// their corners, and under a low sun each would stand in the shadow of the
+// next one. That surface is half as far up as the planes that touch it at
+// the corners, and exactly so where it bends evenly.
+vec3 aboveFace(Hit h,Vertex a,Vertex b,Vertex c) {
+    vec3 p=h.b.x*a.p.xyz+h.b.y*b.p.xyz+h.b.z*c.p.xyz;
+    vec3 way=h.b.x*min(0.,dot(p-a.p.xyz,a.n.xyz))*a.n.xyz
+            +h.b.y*min(0.,dot(p-b.p.xyz,b.n.xyz))*b.n.xyz
+            +h.b.z*min(0.,dot(p-c.p.xyz,c.n.xyz))*c.n.xyz;
+    return -.5*(mat3(objects[h.objectID].current)*way);
+}
 
 vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float visible,out vec4 flame){
     bool initial=liveCamera || frame.film.z+sampleIndex==0u;
@@ -496,6 +507,7 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         pure=false;
         vec3 wo=-d;
         if(s.transmit==0.)pos=launchPoint(h,a,pos,wo,ng);
+        if(byHour() && isEarth(a))pos+=aboveFace(h,a,b,c);
         bool last=level+1==frame.config.x;
         // The fixed rectangular light portal is distinct from site windows.
         // Dropping its proposals when absent does not remove any geometry.

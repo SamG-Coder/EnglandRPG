@@ -241,7 +241,7 @@ impl Walk {
     }
 
     /// A right hand with its wrist there, its fingers and its palm that way.
-    fn hand_with(&self, wrist: Vec3, fingers: Vec3, palm: Vec3) -> Rigid {
+    pub(super) fn hand_with(&self, wrist: Vec3, fingers: Vec3, palm: Vec3) -> Rigid {
         let palm = palm.reject_from_normalized(fingers.normalize()).normalize();
         let across = fingers.normalize().cross(palm);
         let rotation = facing(across, palm) * facing(ACROSS, PALM).conjugate();

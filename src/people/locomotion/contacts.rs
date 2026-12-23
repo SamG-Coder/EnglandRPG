@@ -118,6 +118,11 @@ fn lane(side: f32, bearing: f32, room: f32) -> f32 {
 }
 
 impl Foot {
+    #[allow(dead_code)] // DEBUG
+    pub(super) fn tells(&self) -> String {
+        let up = self.swing.map_or("ground".into(), |s| format!("air {:.2} of {:.2}", s.progress, s.beats));
+        format!("{} {up} at {:.2} yaw {:.2} age {:.2};", ["right", "left"][self.i], self.pad.centre.truncate(), self.pad.yaw, self.age)
+    }
     pub(super) fn planted(
         i: usize,
         centre: Vec2,
@@ -387,10 +392,10 @@ impl Foot {
             0.087 - 0.006 * pace.amount + 0.012 * run,
         ) + velocity.x.abs().min(1.5) * 0.038
             + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
-        let ahead = pace.ahead(self.i);
+        let farther = pace.ahead(self.i);
         let bias = if pace.guard {
             pace.on_guard(self.i).0 * (1. - pace.amount * 0.81)
-                - Vec2::Y * (ahead * (1. - pace.amount))
+                - Vec2::Y * (farther * (1. - pace.amount))
         } else {
             Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
@@ -424,7 +429,7 @@ impl Foot {
         let lateral = (s * xy.x).clamp(minimum, 0.25);
         let change = dt * 4.2;
         xy.x = s * lateral.clamp(previous - change, previous + change);
-        let before = pace.either(0.50, 0.36 + ahead);
+        let before = pace.either(0.50, 0.36 + farther);
         xy.y = xy.y.clamp(-before, pace.either(0.80, 0.54));
         let heading = travel.yaw + bearing;
         // A wall can stop the body in one tick. Limit shoe speed as well.
