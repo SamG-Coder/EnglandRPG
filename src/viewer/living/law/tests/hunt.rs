@@ -392,25 +392,28 @@ fn it_goes_on_after_loading() {
     ends_at_the_block(&mut again, 30.);
 }
 
-/// With everybody who lives there, in the lane at the smithy.
+/// With everybody who lives there. He does it before the eyes of the smith, and
+/// nobody has a sword, so that they stand round him for as long as it takes.
 #[test]
 #[ignore = "requires a prepared Village"]
 fn the_whole_village_comes_for_him() {
     let cast = ["william", "nicholas", "alan", "henry-rogerson"];
-    let lane = Vec2::new(2.4, 24.);
-    let mut it = Stage::whole(&cast, lane);
+    let smithy = Vec2::new(-10.75, 32.25);
+    let mut it = Stage::whole(&cast, smithy);
     it.living.go_on_to(14.);
-    stands(&mut it, lane, Vec3::new(-11.6, 29., 2.1));
+    it.living.parish.swords.clear();
+    it.draw(1. / 60.);
+    let smith = it.at(1).extend(it.view.eye.z);
+    stands(&mut it, smithy, smith);
     costs(&mut it, "nothing has happened", None);
-    let at = it.view.eye - crate::footing::EYE * Vec3::Z;
+    // He looks up from his work.
+    it.living.parish.call("nicholas", smithy, 60.);
+    listen(&mut it, 60., 2.);
+    let at = it.view.eye - EYE * Vec3::Z;
     let parish = &mut it.living.parish;
     parish.did(What::Killed, Some("john-carter"), Some("durham"), at);
     costs(&mut it, "they come for him", None);
-    let parish = &it.living.parish;
-    println!(
-        "{} know of it, {} are on their way, at him go {:?}",
-        parish.deeds[0].known.len(),
-        parish.errands.len(),
-        foes(&it)
-    );
+    let known = it.living.parish.deeds[0].known.len();
+    println!("{known} know of it, at him go {:?}", foes(&it));
+    assert_eq!(foes(&it).len(), 3);
 }
