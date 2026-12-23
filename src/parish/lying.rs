@@ -14,6 +14,13 @@ pub struct Lying {
     pub since: Moment,
 }
 
+impl Lying {
+    /// It lies on the ground here, and not on a table.
+    pub fn low(&self, ground: f32) -> bool {
+        self.at[2] - ground < 0.3
+    }
+}
+
 /// What he has picked up, with all that the law asks about it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Taken {
@@ -39,6 +46,21 @@ impl Parish {
     /// He takes one of the things that lie about into his hand, whoever owns
     /// it. The mark of the owner stays on it. Nothing else takes them.
     pub fn take(&mut self, i: usize) -> Option<Taken> {
+        let taken = self.lift(i)?;
+        self.man.hold(taken.thing.clone());
+        Some(taken)
+    }
+
+    /// The same with a torch, which goes into his left hand.
+    pub fn take_torch(&mut self, i: usize) -> Option<Taken> {
+        let taken = self.lift(i)?;
+        if let Some(before) = self.man.torch.replace(taken.thing.clone()) {
+            self.man.carry(before);
+        }
+        Some(taken)
+    }
+
+    fn lift(&mut self, i: usize) -> Option<Taken> {
         let heap = self.lying.get_mut(i)?;
         let at = heap.at;
         let thing = Thing {
@@ -49,7 +71,6 @@ impl Parish {
         if heap.thing.count == 0 {
             self.lying.remove(i);
         }
-        self.man.hold(thing.clone());
         Some(Taken {
             thing,
             at,

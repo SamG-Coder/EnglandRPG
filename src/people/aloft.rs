@@ -17,9 +17,14 @@ pub(crate) enum Grasp {
     /// fast as that. Before a wall he keeps it close at his side.
     Through(f32),
     Beside,
-    /// At his belly, and at the small of his back.
+    /// The same with his sword in the other hand, out of the way of it.
+    Guard(f32),
+    /// Before his breast, and at the small of his back.
     Before,
     Behind,
+    /// Out at his side, on the way between his back and any other hold. So
+    /// what he holds goes round his arm and round the sword at his hip.
+    Round,
     /// He holds the torch into a fire on the ground.
     Lit,
     /// He presses its head on the ground.
@@ -36,6 +41,12 @@ const WALK: [f32; 7] = [0.39, 0.33, -0.15, 1.23, 0., -0.20, -0.14];
 const RUN: [f32; 7] = [0.71, 0.75, -0.10, 0.80, 0.25, -0.18, -0.14];
 const THROUGH: [f32; 7] = [0.57, 0.10, 0.66, 0.44, 0.11, -0.27, -0.15];
 const DASH: [f32; 7] = [0.84, 0.10, 0.75, 0.05, 0.20, -0.15, -0.14];
+const GUARD: [f32; 7] = [0.50, 0.80, -0.30, 1.00, 0.10, -0.20, -0.14];
+/// A search found these three. The way from one to the next is clear of the
+/// sword at his side, of his other arm and of his face.
+const BEFORE: [f32; 7] = [0.14, 0.41, 0.76, 1.62, -0.14, -0.48, 0.05];
+const BEHIND: [f32; 7] = [-0.37, 1.00, 1.59, 1.82, -1.32, -0.50, 0.06];
+const ROUND: [f32; 7] = [-0.76, 1.25, 0.85, 0.05, -1.14, -0.07, -0.11];
 /// Metres a second from which he holds it as a walker or as a runner does,
 /// and at which he does so altogether.
 const WALKS: [f32; 2] = [0.2, 1.1];
@@ -60,8 +71,13 @@ impl Grasp {
                 (between(THROUGH, DASH, runs), 0.16, 0.)
             }
             Self::Beside => ([-0.27, 0.10, -0.89, 1.60, -0.08, -0.42, -0.16], 0.16, 0.),
-            Self::Before => ([-0.21, 0.10, 0.73, 1.30, -0.27, -0.31, -0.15], 0., 0.),
-            Self::Behind => ([-0.55, 0.60, 1.55, 1.29, -1.18, -0.42, -0.14], 0., 0.),
+            Self::Guard(speed) => {
+                let runs = ramp(RUNS[0], RUNS[1], speed);
+                (between(GUARD, RUN, runs), 0.16 * runs, 0.)
+            }
+            Self::Before => (BEFORE, 0., 0.),
+            Self::Behind => (BEHIND, 0., 0.),
+            Self::Round => (ROUND, 0., 0.),
             Self::Lit => ([0.56, 0.10, 0.47, 0.22, -0.23, -0.12, -0.12], 0., 0.45),
             Self::Out => ([0.62, 0.39, 0.48, 0.05, -0.43, -0.12, -0.13], 0., 0.75),
             Self::Down => ([1.14, 0.15, 0.35, 0.22, 0.17, -0.30, -0.15], 0., 1.12),
@@ -81,6 +97,8 @@ const AWAY: f32 = 10.;
 const SETTLE: f32 = 0.93;
 /// Radians, and shares of the arm and of a bow, that count as there.
 const THERE: f32 = 0.06;
+/// The same for a hold that he only passes.
+const ABOUT: f32 = 0.30;
 
 /// A torch at his belt stands so far beside the upright line through his
 /// trunk, with the place of the hand at this height, and its end stays so
@@ -140,11 +158,20 @@ impl LeftArm {
 
     /// Whether his hand is where this hold wants it.
     pub fn near(&self, hold: Grasp) -> bool {
+        self.within(hold, THERE)
+    }
+
+    /// Whether it is so near to this hold that it can go on to the next one.
+    pub fn about(&self, hold: Grasp) -> bool {
+        self.within(hold, ABOUT)
+    }
+
+    fn within(&self, hold: Grasp, room: f32) -> bool {
         let (joints, _, deep) = hold.pose();
         self.arm.is_some_and(|arm| {
-            let off = |(a, b): (&f32, f32)| (a - b).abs() < THERE;
-            arm.at[..7].iter().zip(joints).all(off) && 1. - arm.at[8] < THERE
-        }) && (self.deep() - deep).abs() < THERE
+            let off = |(a, b): (&f32, f32)| (a - b).abs() < room;
+            arm.at[..7].iter().zip(joints).all(off) && 1. - arm.at[8] < room
+        }) && (self.deep() - deep).abs() < room
     }
 
     fn deep(&self) -> f32 {
@@ -261,7 +288,7 @@ mod tests {
     use super::*;
     use crate::people::{sword, tests::level};
 
-    const ALL: [Grasp; 13] = [
+    const ALL: [Grasp; 16] = [
         Grasp::Up(0.),
         Grasp::Up(0.7),
         Grasp::Up(1.85),
@@ -269,8 +296,11 @@ mod tests {
         Grasp::Through(1.85),
         Grasp::Through(4.),
         Grasp::Beside,
+        Grasp::Guard(0.),
+        Grasp::Guard(3.),
         Grasp::Before,
         Grasp::Behind,
+        Grasp::Round,
         Grasp::Lit,
         Grasp::Out,
         Grasp::Down,
@@ -449,8 +479,11 @@ mod tests {
             Some(Grasp::Lit),
             Some(Grasp::Through(1.85)),
             Some(Grasp::Beside),
+            Some(Grasp::Guard(0.)),
             Some(Grasp::Up(0.)),
+            Some(Grasp::Round),
             Some(Grasp::Behind),
+            Some(Grasp::Round),
             None,
             Some(Grasp::Down),
             Some(Grasp::Up(0.)),

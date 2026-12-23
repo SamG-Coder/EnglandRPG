@@ -225,7 +225,7 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
             format!("Hang it at your side{old}")
         }
         (At::Pack(_), _, Sort::Fire) => {
-            format!("Light it{}", instead(man.torch.as_ref()))
+            format!("Take it in hand{}", instead(man.torch.as_ref()))
         }
         _ => return String::new(),
     };
@@ -458,7 +458,8 @@ impl System for Pack {
                 let others: Vec<_> = others.map(|(_, man)| Figure::of(man).at).collect();
                 mirror.look_round(&him, &others, now.floor);
             }
-            let torch = mirror.of == 0 && now.parish.man.torch.is_some();
+            let torch = now.parish.man.torch.as_ref();
+            let torch = mirror.of == 0 && torch.is_some_and(|torch| torch.lit);
             mirror.over = if torch { FLAME } else { 0. };
             now.lens = (mirror.lens(&him)).unwrap_or_else(|| mirror.beside(now.lens));
             // He is looked at for as long as the page is open, and it may
@@ -916,9 +917,9 @@ mod tests {
         );
         let bread = page(&it, Shelf::Rest, None).rows[1].unwrap();
         assert_eq!(bread.notes[1], "Put your sword away first.");
-        // A torch burns in his other hand.
+        // A torch goes into his other hand.
         it.parish.man.pack = vec![Thing::new("torch")];
-        for does in ["X   Light it", "X   Put it into the pack"] {
+        for does in ["X   Take it in hand", "X   Put it into the pack"] {
             assert_eq!(page(&it, Shelf::Rest, None).rows[0].unwrap().notes[1], does);
             let Living { parish, kinds, .. } = &mut it;
             handle(&mut parish.man, kinds, Shelf::Rest, 0);

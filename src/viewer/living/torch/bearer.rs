@@ -18,7 +18,7 @@ use std::sync::Arc;
 /// From the hand to where the flame stands on the head, in metres.
 pub(super) const HEAD: f32 = 0.55;
 /// Seconds from his belt into his fist.
-const DRAWN: f32 = 0.25;
+const DRAWN: f32 = 0.2;
 /// A lantern at his belt, against a torch there: its body is as high as his
 /// belt, and its grip points ahead.
 const HUNG: Mat4 = Mat4::from_cols(
@@ -41,8 +41,14 @@ const OTHER: f32 = 0.25;
 pub(super) struct Bearer {
     walk: Arc<Walk>,
     arm: LeftArm,
-    /// Where his hand fetches it or leaves it.
+    /// Where his hand fetches it or leaves it, and whether it is behind his
+    /// back now.
     side: Option<Grasp>,
+    behind: bool,
+    /// He has his sword in the other hand.
+    pub armed: bool,
+    /// He keeps watch.
+    pub watches: bool,
     /// What is in his hand in this picture, and how far it is on its way from
     /// the belt into his fist.
     holds: Option<Thing>,
@@ -72,6 +78,9 @@ impl Bearer {
             walk,
             arm: LeftArm::default(),
             side: None,
+            behind: false,
+            armed: false,
+            watches: false,
             holds: None,
             drawn: 0.,
             from: None,
@@ -98,7 +107,8 @@ impl Bearer {
         walls: &Walls,
         dt: f32,
     ) {
-        if let Some(was) = self.stood.replace(his.root) {
+        let before = self.stood.replace(his.root);
+        if let Some(was) = before {
             let way = (his.root - was).with_z(0.);
             if dt > 0. && way.length() < 0.4 + 9. * dt {
                 self.speed = way / dt;
@@ -117,27 +127,36 @@ impl Bearer {
         let kind = |thing: Option<&Thing>| thing.map(|thing| thing.kind.clone());
         if dt > 0. {
             self.ahead = 0.;
-        } else if kind(should) != kind(self.holds.as_ref()) {
+        }
+        let at_once = dt == 0. || before.is_none();
+        if at_once && kind(should) != kind(self.holds.as_ref()) {
             // Behind a page the world stands still, and he is seen on it as
-            // he will be. His body and his clothes follow a jump of his clock.
-            self.arm = LeftArm::settled(up);
+            // he will be. The same goes for the first picture of all.
+            (self.arm, self.behind) = (LeftArm::settled(up), false);
             (self.holds, self.drawn, self.from) = (should.cloned(), 1., None);
             self.quench();
-            self.ahead += 1.;
+            if should.is_some_and(|thing| thing.lit) {
+                self.fire = Fire::burning(self.copy);
+            }
+            // His body and his clothes follow a jump of his clock.
+            if dt == 0. {
+                self.ahead += 1.;
+            }
         }
         his.time += self.ahead;
-        let changes = should.is_some() != self.holds.is_some();
-        let hold = if changes {
-            Some(self.hidden(his, lens))
-        } else {
-            self.side = None;
-            up.or(act)
+        // Until his fist has it, or the belt, that hand stays out of sight.
+        let fetches = match self.holds {
+            Some(_) => should.is_none() || self.drawn < 1. && self.from.is_none(),
+            None => should.is_some(),
         };
+        let side = fetches.then(|| self.hidden(his, lens));
+        self.side = side;
+        let hold = self.next(side.or(up).or(act));
         self.arm.aim(hold, dt);
         let grip = self.walk.raise(his, &self.arm);
         self.throat = Some(self.walk.throat(his));
 
-        let there = changes && hold.is_some_and(|hold| self.arm.near(hold));
+        let there = side.is_some_and(|side| self.arm.near(side));
         let step = dt / DRAWN;
         match (should, &self.holds) {
             (Some(thing), None) if there => {
@@ -168,11 +187,28 @@ impl Bearer {
         self.shaft = self.holds.as_ref().map(|_| [now, was]);
     }
 
+    /// Where his hand goes now if it wants to get there. Between the small of
+    /// his back and any other place the way is round the sword at his hip.
+    fn next(&mut self, hold: Option<Grasp>) -> Option<Grasp> {
+        if (hold == Some(Grasp::Behind)) != self.behind {
+            if !self.arm.about(Grasp::Round) {
+                return Some(Grasp::Round);
+            }
+            self.behind = !self.behind;
+        }
+        hold
+    }
+
     /// How he carries it here, so that no wall comes into the flame while he
     /// goes on like this.
     fn past(&mut self, his: &Frame, walls: &Walls) -> Grasp {
         let speed = self.speed.length();
-        let holds = [Grasp::Up(speed), Grasp::Through(speed), Grasp::Beside];
+        let [usual, door] = if self.armed {
+            [Grasp::Guard(speed), Grasp::Beside]
+        } else {
+            [Grasp::Up(speed), Grasp::Through(speed)]
+        };
+        let holds = [usual, door, Grasp::Beside];
         // He soon looks the way he goes.
         let front = his.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
         let turn = match speed > 0.1 {
@@ -197,17 +233,14 @@ impl Bearer {
     }
 
     /// The side of him that the lens does not see.
-    fn hidden(&mut self, his: &Frame, lens: Vec3) -> Grasp {
+    fn hidden(&self, his: &Frame, lens: Vec3) -> Grasp {
         let behind = seen_from(his, lens).normalize_or(Vec2::Y).y;
-        let last = self.side;
-        let side = match last {
+        match self.side {
             Some(Grasp::Before) if behind > -OTHER => Grasp::Before,
             Some(Grasp::Behind) if behind < OTHER => Grasp::Behind,
             _ if behind > 0. => Grasp::Before,
             _ => Grasp::Behind,
-        };
-        self.side = Some(side);
-        side
+        }
     }
 
     /// His hand is where this hold wants it.
@@ -257,7 +290,7 @@ impl Bearer {
     /// model. The next one that he takes is that copy.
     pub fn let_go(&mut self, next: u64) -> Option<([Mat4; 2], Fire, u64)> {
         let shaft = self.shaft.take()?;
-        (self.holds, self.from) = (None, None);
+        (self.holds, self.from, self.behind) = (None, None, false);
         let copy = std::mem::replace(&mut self.copy, next);
         Some((shaft, std::mem::take(&mut self.fire), copy))
     }

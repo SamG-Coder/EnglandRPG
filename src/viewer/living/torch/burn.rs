@@ -57,6 +57,17 @@ pub(super) struct Fire {
 }
 
 impl Fire {
+    /// It has burned for a while, and no two of them alike.
+    pub fn burning(copy: u64) -> Self {
+        Self {
+            burns: 1.,
+            glows: 1.,
+            smokes: THIN,
+            clock: 37. * (copy % 13) as f32,
+            ..Self::default()
+        }
+    }
+
     /// One picture goes by. Returns whether the rain has put it out.
     pub fn go(&mut self, now: Moment, dt: f32) -> bool {
         let drops = now.rain * (1. + 0.25 * now.rain);

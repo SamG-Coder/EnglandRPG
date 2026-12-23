@@ -1,9 +1,10 @@
-//! Fire that is carried. `Man::torch` is the torch in his left hand, and
-//! `Parish::lights` is what the others see by. `Thing::lit` says whether one
-//! of them burns. Arms, torches and flames follow that, whoever changes it.
+//! Fire that is carried. `Man::torch` is the torch in his left hand,
+//! `Parish::lights` is what the others see by, and `Parish::lying` has the
+//! torches that nobody holds. `Thing::lit` says whether one of them burns.
+//! Arms, torches and flames follow that, whoever changes it.
 use super::*;
 use crate::{
-    parish::{Man, Thing},
+    parish::{self, Kind, Lying, Man, Rounds, Thing},
     people::{Grasp, joint},
     renderer::{CARRIED, Flame, Spark},
 };
@@ -11,6 +12,8 @@ use bearer::Bearer;
 use burn::{Fire, Moment};
 use fall::Rod;
 use glam::Vec2;
+use legend::kept;
+use pack::{owner, whose};
 use walls::Walls;
 
 mod bearer;
@@ -39,8 +42,6 @@ const SLANT: f32 = 0.20;
 const ROUND: [f32; 11] = [0., 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3];
 /// He gives up if he has not got there after so many seconds.
 const PATIENCE: f32 = 6.;
-/// So many lie about at most. The first one goes away for the next.
-const LYING: usize = 3;
 /// From the middle of one to a wall beside it, in metres.
 const THICK: f32 = 0.04;
 /// When so much of it has burned, its flame gets smaller, down to this.
@@ -112,12 +113,34 @@ fn stand(now: &Now, at: Vec2, [left, ahead]: [f32; 2], best: Option<Vec2>) -> Op
     })
 }
 
-/// A torch that nobody holds.
+/// A torch that nobody holds. The thing itself is in `Parish::lying`.
 struct Fallen {
-    thing: Thing,
+    /// Where it lies there. Nothing else has the same place.
+    at: [f32; 3],
     rod: Rod,
     fire: Fire,
     copy: u64,
+}
+
+impl Fallen {
+    /// Somebody has put it there, or it lay there when the village was saved.
+    fn found(it: &Lying, floor: &Footing, copy: u64) -> Self {
+        let fire = if it.thing.lit {
+            Fire::burning(copy)
+        } else {
+            Fire::default()
+        };
+        Self {
+            at: it.at,
+            rod: Rod::lying(it, |p| floor.ground_height(p)),
+            fire,
+            copy,
+        }
+    }
+
+    fn of<'a>(&self, parish: &'a Parish) -> Option<&'a Lying> {
+        parish.lying.iter().find(|it| it.at == self.at)
+    }
 }
 
 #[derive(Default)]
@@ -167,6 +190,11 @@ fn struck(now: &Now) -> bool {
     now.bout.as_ref().is_some_and(|b| b.duel.down())
 }
 
+/// He has his sword in the other hand, or is about to draw it.
+fn armed(now: &Now) -> bool {
+    now.bout.as_ref().is_some_and(|b| !b.duel.bare())
+}
+
 /// Both hands are at the trough.
 fn laden(now: &Now) -> bool {
     now.bout.as_ref().is_some_and(|b| b.duel.laden())
@@ -175,6 +203,22 @@ fn laden(now: &Now) -> bool {
 fn put_away(man: &mut Man) {
     if let Some(torch) = man.torch.take() {
         man.carry(torch);
+    }
+}
+
+/// Whether it is his turn to keep watch, from when he sets out until he goes
+/// home.
+fn watches(parish: &Parish, who: &str) -> bool {
+    let all = Rounds::all();
+    let goes = parish.folk.get(who).and_then(|it| all.place(&it.place));
+    goes.is_some_and(|i| all.places[i].does == parish::Act::Watch)
+}
+
+/// So many seconds have gone by at once while nobody looked.
+pub(super) fn burn_down(parish: &mut Parish, seconds: f64, kinds: &Kinds) {
+    let lying = parish.lying.iter_mut().map(|it| &mut it.thing);
+    for thing in lying.chain(&mut parish.man.torch) {
+        thing.burn(seconds, kinds);
     }
 }
 
@@ -242,21 +286,39 @@ impl Torch {
         } else {
             self.men[0].let_go(self.next)
         };
-        match own {
-            Some(([at, was], fire, copy)) => {
-                self.next += 1;
-                if self.fallen.len() == LYING {
-                    self.fallen.remove(0);
-                }
-                self.fallen.push(Fallen {
-                    thing,
-                    rod: Rod::let_go(at, was, self.last),
-                    fire,
-                    copy,
-                });
-            }
+        let Some(([at, was], fire, copy)) = own else {
             // It was still at his belt, or he hangs a lantern there.
-            None => now.parish.man.carry(thing),
+            now.parish.man.carry(thing);
+            return;
+        };
+        self.next += 1;
+        let rod = Rod::let_go(at, was, self.last);
+        let (at, turn) = rod.spot();
+        now.parish.lay(thing, at, turn);
+        self.fallen.push(Fallen {
+            at,
+            rod,
+            fire,
+            copy,
+        });
+    }
+
+    /// Whoever keeps watch has a lantern with him. C
+    fn hand_out(&mut self, parish: &mut Parish, cast: &[String]) {
+        for (man, who) in self.men.iter_mut().zip(cast).skip(1) {
+            let watches = watches(parish, who);
+            if std::mem::replace(&mut man.watches, watches) == watches {
+                continue;
+            }
+            if watches {
+                let lantern = Thing {
+                    lit: true,
+                    ..Thing::new("lantern")
+                };
+                parish.lights.entry(who.clone()).or_insert(lantern);
+            } else {
+                parish.lights.remove(who);
+            }
         }
     }
 
@@ -274,25 +336,38 @@ impl Torch {
         if deed.there && self.men[0].near(deed.act.hold()) {
             deed.held += now.dt;
         }
-        let over = self.act(&deed, &mut now.parish.man);
+        let over = self.act(&deed, now);
         let late = !deed.there && deed.age > PATIENCE;
         self.deed = Some(deed).filter(|_| !over && !late);
     }
 
-    /// Whatever comes of it by now. Returns whether he is done.
-    fn act(&mut self, deed: &Deed, man: &mut Man) -> bool {
-        let own = &mut self.men[0];
-        if let Act::Take(copy) = deed.act {
-            if man.torch.is_some() || deed.held == 0. {
-                return man.torch.is_some();
-            }
-            if let Some(i) = self.fallen.iter().position(|it| it.copy == copy) {
-                let it = self.fallen.remove(i);
-                own.take_up(&it.thing, it.rod.at(), it.fire, it.copy);
-                man.torch = Some(it.thing);
-            }
-            return true;
+    /// He closes his hand round one that lies there.
+    fn pick_up(&mut self, copy: u64, now: &mut Now) {
+        let Some(i) = self.fallen.iter().position(|it| it.copy == copy) else {
+            return;
+        };
+        let it = self.fallen.remove(i);
+        let there = now.parish.lying.iter().position(|lies| lies.at == it.at);
+        let Some(taken) = there.and_then(|i| now.parish.take_torch(i)) else {
+            return;
+        };
+        self.men[0].take_up(&taken.thing, it.rod.at(), it.fire, it.copy);
+        if let Some(id) = taken.thing.whose {
+            now.say(format!("It belongs to {}", owner(&id)));
         }
+    }
+
+    /// Whatever comes of it by now. Returns whether he is done.
+    fn act(&mut self, deed: &Deed, now: &mut Now) -> bool {
+        if let Act::Take(copy) = deed.act {
+            let over = now.parish.man.torch.is_some() || deed.held > 0.;
+            if over && now.parish.man.torch.is_none() {
+                self.pick_up(copy, now);
+            }
+            return over;
+        }
+        let own = &mut self.men[0];
+        let man = &mut now.parish.man;
         let Some(torch) = &mut man.torch else {
             return true;
         };
@@ -328,18 +403,18 @@ impl System for Torch {
             let lying = self.fallen.iter().filter(|it| it.rod.lies());
             let offer = |it: &Fallen| {
                 let at = it.rod.at().w_axis.truncate();
-                let line = match &*it.thing.kind {
-                    "stump" => "Take the burned torch",
-                    _ => "Take the torch",
-                };
-                let id = self.hearths.len() + it.copy as usize;
-                let offer = Offer {
+                let Lying { thing, .. } = (it.of(now.parish))
+                    .filter(|it| it.low(now.floor.ground_height(at.truncate())))?;
+                if !near(at, GROUND) || self.to_fallen(it.copy, now).is_none() {
+                    return None;
+                }
+                let kind = now.kinds.of(thing)?;
+                Some(Offer {
                     at,
                     reach: GROUND,
-                    line,
-                    id,
-                };
-                (near(at, GROUND) && self.to_fallen(it.copy, now).is_some()).then_some(offer)
+                    line: kept(format!("Take {}", whose(thing, kind))),
+                    id: self.hearths.len() + it.copy as usize,
+                })
             };
             return lying.filter_map(offer).collect();
         };
@@ -430,11 +505,13 @@ impl System for Torch {
             self.deed = None;
         }
         self.go_on(now, &frames[0]);
+        self.men[0].armed = armed(now);
+        self.hand_out(now.parish, now.cast);
 
         let (dt, passed) = (now.dt, now.passed);
         let (lens, walls, weather) = (now.lens.eye, &self.walls, now.weather);
         let rain = |at: Vec3| if walls.roofed(at) { 0. } else { weather.rate };
-        let (parish, kinds) = (&mut *now.parish, now.kinds);
+        let (parish, kinds, floor) = (&mut *now.parish, now.kinds, &*now.floor);
         let mut line = "";
         for (i, (man, frame)) in self.men.iter_mut().zip(frames).enumerate() {
             let own = &mut parish.man.torch;
@@ -444,7 +521,12 @@ impl System for Torch {
             };
             let deed = self.deed.filter(|deed| i == 0 && deed.there);
             let act = deed.map(|deed| deed.act.hold());
+            let hips = frame.joint(joint::PELVIS);
             man.go(thing.as_deref(), act, frame, lens, walls, dt);
+            let bent = frame.joint(joint::PELVIS);
+            if let Some(bout) = now.bout.as_mut().filter(|_| i == 0 && bent != hips) {
+                bout.bend(bent.then(hips.undo()));
+            }
             let Some(thing) = thing else {
                 man.burn(1., rain, dt);
                 continue;
@@ -464,30 +546,51 @@ impl System for Torch {
                 man.quench();
             }
         }
-        if !line.is_empty() {
-            now.say(line);
-        }
-        for it in &mut self.fallen {
-            let shut = |p| walls.touch(p, THICK);
-            (it.rod).go(dt, |p| now.floor.ground_height(p), shut);
-            if it.rod.knock > 0.6 && it.thing.lit {
-                it.fire.burst((6. * it.rod.knock) as usize);
+        self.fallen
+            .retain(|it| parish.lying.iter().any(|lies| lies.at == it.at));
+        for lies in &mut parish.lying {
+            if !kinds.of(&lies.thing).is_some_and(Kind::is_torch) {
+                lies.thing.lit = false;
+                continue;
             }
+            let known = self.fallen.iter().position(|it| it.at == lies.at);
+            let i = known.unwrap_or(self.fallen.len());
+            if known.is_none() {
+                self.fallen.push(Fallen::found(lies, floor, self.next));
+                self.next += 1;
+            }
+            let it = &mut self.fallen[i];
+            if !it.rod.lies() {
+                let shut = |p| walls.touch(p, THICK);
+                it.rod.go(dt, |p| floor.ground_height(p), shut);
+                (lies.at, lies.turn) = it.rod.spot();
+                it.at = lies.at;
+                if it.rod.knock > 0.6 && lies.thing.lit {
+                    it.fire.burst((6. * it.rod.knock) as usize);
+                }
+            }
+            let thing = &mut lies.thing;
             let root = it.rod.at().transform_point3(Vec3::Z * bearer::HEAD);
             let state = Moment {
                 root,
-                lit: it.thing.lit,
-                feeds: feeds(&it.thing),
+                lit: thing.lit,
+                feeds: feeds(thing),
                 rain: rain(root),
                 throat: None,
             };
-            it.thing.lit &= !it.fire.go(state, dt);
-            it.thing.burn(passed, kinds);
-            if passed > LONG && !it.thing.lit {
+            thing.lit &= !it.fire.go(state, dt);
+            thing.burn(passed, kinds);
+            if passed > LONG && !thing.lit {
                 it.fire.clear();
             }
         }
+        // Whoever is far away does without a model first.
+        let far = |it: &Fallen| lens.distance_squared(it.at.into());
+        self.fallen.sort_by(|a, b| far(a).total_cmp(&far(b)));
         self.last = dt;
+        if !line.is_empty() {
+            now.say(line);
+        }
 
         // Only so many flames fit into one picture, and the nearest count.
         let men = self.men.iter().map(|man| (man.flame(), &man.fire));
@@ -505,12 +608,13 @@ impl System for Torch {
         Ok(())
     }
 
-    fn show(&self, _: &Parish, objects: &mut Objects, pose: &mut Pose) {
+    fn show(&self, parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
         let held = self.men.iter().filter_map(|man| {
             let (thing, [at, _]) = man.shown()?;
             Some((thing, at, man.copy))
         });
-        let fallen = (self.fallen.iter()).map(|it| (&it.thing, it.rod.at(), it.copy));
+        let fallen = (self.fallen.iter())
+            .filter_map(|it| Some((&it.of(parish)?.thing, it.rod.at(), it.copy)));
         for (thing, at, copy) in held.chain(fallen) {
             objects.put(model(thing), ("torch", copy), at);
         }
