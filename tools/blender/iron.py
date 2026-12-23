@@ -16,12 +16,12 @@ the origin at every stage.
 The line of the iron comes from one function of the stage. The stages lie so
 that the point that moves most moves equally far each time.
 
-R: shoes of the 14th century from London have broad branches that narrow
-towards the heels, rectangular nail holes with a wider mouth, and calkins that
-are turned down. One with seven holes is 140 mm long and 127 mm wide (London
-Museum, 87.49/12, and others there, which I know from descriptions only, after
-J. Clark, The Medieval Horse and its Equipment, 1995). C: everything between
-the bar and the shoe.
+R: broad branches that narrow towards the heels, seven rectangular nail holes
+with a wider mouth, and calkins that are turned down. Shoes of the 14th century
+from London are said to look like this (London Museum, 87.49/12 and others,
+after J. Clark, The Medieval Horse and its Equipment, 1995). I have read
+descriptions of them only and have not seen one. C: the measures, and
+everything between the bar and the shoe.
 """
 from pathlib import Path
 import sys
@@ -37,12 +37,12 @@ from smithy import on_black
 STAGES = 9
 BAR = (0.340, 0.026, 0.011)  # long, broad and thick
 BEHIND = 0.030  # of it lies behind the place where it is held
-SHOE = (0.140, 0.127)  # the finished shoe, long and wide over all
 WEB, HEEL, THIN = 0.0340, 0.0225, 0.0098  # its breadth at the toe and at the heels, and its thickness
 CALKIN = 0.0125  # how far they stand out
 # How strongly the middle of the iron is bent, d metres from the toe:
 # BEND[0] * exp(-(d / BEND[2]) ** BEND[3]) + BEND[1]. With these numbers the
-# shoe is as long and as wide as SHOE and its heels come together a little.
+# finished shoe is 131 mm long and 120 mm wide, and its heels come together a
+# little.
 BEND = (22.83, 2.06, 0.0685, 3.177)
 LINE = 0.2740  # the length of that line
 RUN = 0.05  # the length over which the iron goes from straight to bent
@@ -153,7 +153,7 @@ def main():
         print(f"stage {k}: middle at y {y[0]:.3f}, z {z[0]:.3f}, far end at y {y[1]:.3f}, z {z[1]:.3f}, "
               f"{1e6 * smithy.heart([it])[0]:.0f} cm3")  # fmt: skip
     (_, _, angle), _ = curve(1.0, np.array([1.0]))
-    c, s = np.cos(0.5 * (np.pi - angle[0])), np.sin(0.5 * (np.pi - angle[0]))
+    c, s = np.cos(0.5 * (angle[0] - np.pi)), np.sin(0.5 * (angle[0] - np.pi))
     p = parts[-1][0][:, 1:3] @ np.array([[c, -s], [s, c]])
     print(f"The shoe is {np.ptp(p[:, 1]):.3f} m long and {np.ptp(p[:, 0]):.3f} m wide")
     print(f"Its calkins reach x = {parts[-1][0][:, 0].max():.4f}")
