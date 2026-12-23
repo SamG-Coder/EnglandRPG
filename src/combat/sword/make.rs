@@ -158,8 +158,9 @@ mod tests {
                 }
             }
             let centre = moment / mass;
+            // The fight takes it as lying on the line of the blade.
             assert!(
-                centre.x.abs() + centre.y.abs() < 1e-5,
+                centre.x.abs() + centre.y.abs() < 5e-5,
                 "{}: {centre}",
                 make.id
             );

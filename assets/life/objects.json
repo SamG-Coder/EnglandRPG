@@ -14,5 +14,6 @@
   { "name": "folded-russet", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.098, 0.057, 0.035] },
   { "name": "folded-blue", "file": "fixtures/life/folded-wool.bin", "copies": 2, "dye": [0.031, 0.058, 0.096] },
   { "name": "castile", "file": "fixtures/arms/IX13.bin", "copies": 1 },
+  { "name": "durham", "file": "fixtures/arms/durham.bin", "copies": 1 },
   { "name": "forfeit", "file": "fixtures/arms/forfeit.bin", "copies": 1 }
 ]
