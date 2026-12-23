@@ -18,6 +18,7 @@ const uint BLOCK_MASK=(1u<<BLOCK_SHIFT)-1u;
 
 Vertex loadVertex(uint id) {
     if(roundHair!=0u && (id&THREAD)!=0u)return threadVertex(id);
+    if(isBodyCorner(id))return bodyVertex(id);
     if(id>=frame.streaming.x)return verts[id-frame.streaming.x];
     uvec2 ptr=BlockPointers(frame.pageAddresses.xy).address[id>>BLOCK_SHIFT];
     return VertexBlock(ptr).data[id&BLOCK_MASK];
