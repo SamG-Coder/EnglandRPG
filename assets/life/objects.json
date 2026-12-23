@@ -35,5 +35,11 @@
   { "name": "straw-bundle", "file": "fixtures/life/straw-bundle.bin", "copies": 6 },
   { "name": "flail", "file": "fixtures/life/flail.bin", "copies": 1 },
   { "name": "pail", "file": "fixtures/life/pail.bin", "copies": 3 },
-  { "name": "staff", "file": "fixtures/life/staff.bin", "copies": 1 }
+  { "name": "staff", "file": "fixtures/life/staff.bin", "copies": 1 },
+  { "name": "hay-fork", "file": "fixtures/life/hay-fork.bin", "copies": 1 },
+  { "name": "dung-fork", "file": "fixtures/life/dung-fork.bin", "copies": 1 },
+  { "name": "hay-armful", "file": "fixtures/life/hay-armful.bin", "copies": 3 },
+  { "name": "wisp", "file": "fixtures/life/wisp.bin", "copies": 1 },
+  { "name": "curry-comb", "file": "fixtures/life/curry-comb.bin", "copies": 1 },
+  { "name": "broom", "file": "fixtures/life/broom.bin", "copies": 1 }
 ]
