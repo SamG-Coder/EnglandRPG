@@ -644,7 +644,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // RGB diffuse history after the scalar direct guide is recorded.
         if(outdoors && level==0u && entering && materialLayer(objects[h.objectID].flags)==SKIN_LAYER)
             L+=skinSun(h,s,o+h.t*d,sunDirection(xi));
-        if(outdoors && level==0u && fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
+        // From inside, the sample of the sun has already gone through it.
+        if(outdoors && level==0u && s.transmit==0. &&
+           fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
             L+=weight*linenSun(h,s,o+h.t*d,sunDirection(xi));
         if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;
