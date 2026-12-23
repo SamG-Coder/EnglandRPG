@@ -374,7 +374,7 @@ impl Living {
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         self.systems.eat.settle(scene);
-        (self.systems.dress).settle(scene, &self.cast, &self.kinds);
+        (self.systems.dress).settle(scene, &self.cast, &self.kinds, &self.parish);
         if let Some(player) = scene.actors.first() {
             self.parish.lend(&self.kinds, &player.items);
         }

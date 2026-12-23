@@ -100,13 +100,29 @@ fn weight(kind: &Kind) -> Burden {
 pub(super) struct Dress {
     /// The player first.
     men: Vec<Fitted>,
+    /// What everybody wears, and what he is seen in.
+    worn: Vec<u32>,
+    seen: Vec<u32>,
 }
 
 impl Dress {
-    pub fn settle(&mut self, scene: &Scene, cast: &[String], kinds: &Kinds) {
+    pub fn settle(&mut self, scene: &Scene, cast: &[String], kinds: &Kinds, parish: &Parish) {
         self.men = (cast.iter().zip(&scene.actors))
             .map(|(who, actor)| Fitted::new(who, actor, kinds))
             .collect();
+        let all = self.now(parish);
+        self.change(all.clone(), 0.);
+        self.seen = all;
+    }
+
+    /// Let everybody's arms make room for what he wears now. He is seen in it
+    /// in the next picture, for this one has its pose already. A thick coat
+    /// that begins on narrow arms gets caught between them and his sides.
+    fn change(&mut self, all: Vec<u32>, dt: f32) {
+        for (man, &dress) in self.men.iter_mut().zip(&all) {
+            man.make_room(dress, dt);
+        }
+        self.seen = std::mem::replace(&mut self.worn, all);
     }
 
     /// What everybody wears now.
@@ -129,9 +145,6 @@ impl Dress {
 impl System for Dress {
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let all = self.now(now.parish);
-        for (man, dress) in self.men.iter_mut().zip(&all) {
-            man.make_room(*dress, now.dt);
-        }
         if let Some(bout) = &mut now.bout {
             let burdens = self
                 .men
@@ -140,11 +153,12 @@ impl System for Dress {
                 .map(|(man, &dress)| man.burden(dress));
             bout.duel.dress(&all, &burdens.collect::<Vec<_>>());
         }
+        self.change(all, now.dt);
         Ok(())
     }
 
-    fn show(&self, parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
-        pose.dress = self.now(parish);
+    fn show(&self, _parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
+        pose.dress.clone_from(&self.seen);
     }
 }
 
@@ -181,6 +195,7 @@ mod tests {
         let men = ["william", "nicholas", "alan"];
         Dress {
             men: men.map(|who| Fitted::new(who, &man(), kinds)).into(),
+            ..Dress::default()
         }
     }
 
@@ -235,6 +250,19 @@ mod tests {
         assert!((once - man.room).abs() < 1e-6 && (0.02..0.13).contains(&once));
         (0..20).for_each(|_| man.make_room(blue, 0.1));
         assert!(man.room < 1e-5);
+    }
+
+    #[test]
+    fn a_thick_coat_is_seen_once_his_arms_have_made_room() {
+        let kinds = Kinds::read().unwrap();
+        let mut dress = men(&kinds);
+        let [shirt, coat] = [vec![0b1; 3], vec![0b1_0000_0001; 3]];
+        dress.men[0].wide[8] = 0.15;
+        dress.change(shirt.clone(), 0.01);
+        dress.change(coat.clone(), 0.01);
+        assert!(dress.men[0].room == 0.15 && dress.seen == shirt);
+        dress.change(coat.clone(), 0.01);
+        assert_eq!(dress.seen, coat);
     }
 
     #[test]
