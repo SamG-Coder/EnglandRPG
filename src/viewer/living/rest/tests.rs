@@ -167,13 +167,13 @@ fn he_eats_on_the_stool_and_takes_no_bread_to_bed() {
         worn: 8. / 9.,
         ..loaf.clone()
     });
-    let line = "X   Take a bite of the loaf of whole wheat       W   Get up";
+    stage.draw(1. / 60.);
     while stage.living.parish.man.held.is_some() {
-        stage.draw(1. / 60.);
+        let line = "X   Take a bite of the loaf of whole wheat       W   Get up";
         assert_eq!(stage.living.hint(), line);
         stage.press(K::KeyX);
+        stage.draw(1. / 60.);
     }
-    stage.draw(1. / 60.);
     assert_eq!(stage.living.hint(), "X   Get up");
     assert!(stage.living.keeps_him());
     let (mut stage, _) = Stage::new(bed);

@@ -3,7 +3,7 @@ use crate::{
     footing::EYE,
     motion::{Pose, Time},
     parish::Thing,
-    people::{JOINTS, tests::level},
+    people::{JOINTS, joint, tests::level},
 };
 use glam::{Mat4, Vec2};
 
@@ -160,7 +160,8 @@ fn a_bite_is_the_same_at_any_rate() {
         let mut it = Alone::new(food.model());
         let mut all = vec![];
         for i in 1..=5 * hz {
-            if i == 2 * hz {
+            // The first picture after two seconds.
+            if i == 2 * hz + 1 {
                 assert!(it.press());
             }
             let at = it.go_on(1. / hz as f32);
@@ -183,7 +184,7 @@ fn a_bite_is_the_same_at_any_rate() {
                     continue;
                 };
                 let off = at.distance(there);
-                assert!(off < 0.012, "{food:?} {hz} at {i}: {off}");
+                assert!(off < 0.002, "{food:?} {hz} at {i}: {off}");
                 assert_eq!(a.1, b.1, "{food:?} {hz} at {i}");
                 assert!((a.2.jaw - b.2.jaw).abs() < 0.02, "{food:?} {hz} at {i}");
             }
@@ -191,13 +192,18 @@ fn a_bite_is_the_same_at_any_rate() {
     }
 }
 
-/// How far any joint turns at most from one picture to the next, beside the
-/// one that carries it, and how far the food goes.
+/// How far a joint turns at most from one picture to the next. His fingers
+/// are three times as quick as the others.
 fn jump(before: &Frame, after: &Frame) -> f32 {
+    let fingers = joint::finger(0, 0)..joint::finger(0, 0) + 15;
     let turn = |k: usize| {
-        before.joints[k]
-            .rotation
-            .angle_between(after.joints[k].rotation)
+        let [a, b] = [before, after].map(|frame| frame.joints[k].rotation);
+        let turned = a.angle_between(b);
+        if fingers.contains(&k) {
+            turned / 3.
+        } else {
+            turned
+        }
     };
     (0..JOINTS).map(turn).fold(0., f32::max)
 }

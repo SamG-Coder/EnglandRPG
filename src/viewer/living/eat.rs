@@ -26,7 +26,7 @@ mod tests;
 
 /// Seconds that his hand needs back and forth: to his hip, from there to his
 /// chest, and from there to his mouth.
-const REACHING: [f32; 2] = [0.20, 0.20];
+const REACHING: [f32; 2] = [0.45, 0.42];
 const LIFTING: [f32; 2] = [0.50, 0.55];
 const RAISING: [f32; 2] = [0.75, 0.80];
 /// He is so many times as quick when his hand is wanted for something else.
@@ -157,6 +157,11 @@ impl Hand {
         }
     }
 
+    /// Hand and mouth are back where they were before he had anything.
+    fn rests(&self) -> bool {
+        self.reach.at <= 0. && self.chews.is_none() && self.mouth == Bite::default()
+    }
+
     /// Nothing moves any more but his jaw.
     fn still(&self, goal: Goal) -> bool {
         let at = f32::from(goal >= Goal::Hold);
@@ -264,7 +269,7 @@ impl Meal {
         let gone = self.food.map_or(0, |(_, gone)| gone);
         shown.step(food, goal, gone, pace, self.ahead / RATE);
         self.pose(walk, shown, frame);
-        if goal == Goal::Down && self.hand.reach.at <= 0. && self.hand.chews.is_none() {
+        if goal == Goal::Down && self.hand.rests() {
             self.food = None;
         }
         closed
@@ -272,7 +277,7 @@ impl Meal {
 
     fn pose(&mut self, walk: &Walk, hand: Hand, frame: &mut Frame) {
         self.served = None;
-        let Some((food, _)) = self.food else {
+        let Some((food, _)) = self.food.filter(|_| !hand.rests()) else {
             return;
         };
         let how = hand.eating();
