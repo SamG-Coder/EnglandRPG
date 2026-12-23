@@ -269,11 +269,13 @@ def coat(b, name):
         far = np.hypot((b.y - y) / 0.6, b.z - z) / size
         paint(0.7 * ramp(1.15, 0.85, far) * (b.outer < -0.3), "horn-dark")
     # Horn: dark and pale bands, scuffed near the ground, with a dull band below the hair.
-    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.50 + 0.45 * noise(b.p, 0.03, 10) + 0.2 * middle, 0, 1)[:, None]
+    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.60 + 0.38 * noise(b.p, 0.03, 10) + 0.2 * middle, 0, 1)[:, None]
     horn = horn * (1 + 0.45 * ramp(0.030, 0.008, b.z + 0.006 * middle) + 0.35 * ramp(-0.010, -0.002, b.crown))[:, None]
     out[:] = out + (horn - out) * b.horn[:, None]
     paint(0.8 * b.sole, "sole")
-    rough = 0.84 + 0.04 * middle - 0.17 * b.nose - 0.50 * np.maximum(b.rim, b.tear) - 0.24 * b.horn + 0.06 * b.shell
+    # Only the edge that lies on the ball is wet. Farther out a lid is bare skin like the nose.
+    wet = b.rim * ramp(pony.EYE_RADIUS + 0.0022, pony.EYE_RADIUS + 0.0008, b.eye)
+    rough = 0.84 + 0.04 * middle - 0.17 * b.nose - 0.16 * np.maximum(b.rim, b.tear) - 0.34 * wet - 0.24 * b.horn + 0.06 * b.shell
     rough += 0.03 * b.low * (1 - b.horn) * (1 - b.head)
     # Dry mud on the legs, thinner under the belly, and dust where he lay down.
     splash = 0.60 * noise(b.p * [1, 1, 0.30], 0.022, 12) + 0.25 * noise(b.p * [1, 1, 0.5], 0.0095, 13)
@@ -309,10 +311,12 @@ def strand_light(name, part, s, lock, one):
 def common(b, tone, hollow):
     """The chart: how each place differs from an even skin, how rough it is, and how much hair stands on it."""
     hair = (1 - 0.80 * b.nose) * (1 - 0.9 * np.maximum(b.rim, b.tear)) * (1 - b.horn)
-    # On the black legs one sees it only by the dust on it.
-    light = np.full(len(b.p), EVEN, np.float32) * np.exp((0.155 + 0.13 * b.low * (1 - b.head)) * hair * tone).clip(0, 1 / EVEN)
+    # On the black legs one sees it only by the dust on it. In the middle of the face both halves
+    # are seen at once, and there it is fainter.
+    twin = b.head * ramp(0.075, 0.020, np.abs(b.p[:, 0]))
+    light = np.full(len(b.p), EVEN, np.float32) * np.exp((0.155 + 0.13 * b.low * (1 - b.head)) * (1 - 0.55 * twin) * hair * tone).clip(0, 1 / EVEN)
     # Dust and shade stay between the muscles, and the coat shines on top of them.
-    light *= np.exp(-0.26 * np.minimum(4 * hair, 1) * hollow)
+    light *= np.exp(-0.26 * np.minimum(4 * hair, 1) * hollow * (1 - 0.45 * b.head))
     light *= (1 - 0.40 * np.maximum(b.rim, b.tear)) * (1 - 0.38 * b.fold)
     light *= 1 - 0.55 * b.ear_deep
     light *= 1 - 0.55 * b.nose * np.clip(1.3 * hollow - 0.2, 0, 1)
