@@ -454,7 +454,7 @@ def beaten():
 
 def fallen(rng, at):
     n = len(at)
-    return corn.grains(rng, at, rng.normal(0, 0.3, (n, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, n), 1.06, rng.uniform(0.9, 1.12, n))
+    return corn.grains(rng, at, rng.normal(0, 0.3, (n, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, n), 1.06, rng.uniform(0.9, 1.12, n), 0.5)
 
 
 def threshed():
@@ -521,16 +521,21 @@ def heap(wide, high, seed):
         n = np.stack([(top(x - e, y) - top(x + e, y)) / (2 * e), (top(x, y - e) - top(x, y + e)) / (2 * e), np.ones_like(x)], axis=-1)
         return np.stack([x, y, np.maximum(top(x, y), 0)], axis=1), n
 
-    many = int(3300 * (wide / 0.80) ** 1.6) + 260
-    at, up = place(many, 1.0)
-    parts.append(corn.grains(rng, at + [0, 0, 0.0007], up + rng.normal(0, 0.35, (many, 3)), rng.uniform(0, TAU, many)))
-    # Loose ones round its foot, fewer and fewer.
-    few = many // 5
-    a = rng.uniform(0, TAU, few)
-    r = rim(a) * (0.96 + rng.exponential(0.085, few))
+    # They are sunk among those of the chart. On top of a smooth picture each
+    # of them would throw a shadow of its own, and seen against the sun the
+    # heap would be full of dark specks.
+    share = (wide / 0.80) ** 1.6
+    for many, sink, plain in ((int(4300 * share), 0.0019, True), (int(900 * share) + 150, 0.0010, False)):
+        at, up = place(many, 1.0)
+        at[:, 2] -= sink * rng.uniform(0.6, 1.1, many)
+        parts.append(corn.grains(rng, at, up + rng.normal(0, 0.30, (many, 3)), rng.uniform(0, TAU, many), 1.05, 1.04, 0.7, plain))
+    # Its rim is not a line: grains lie across it, and loose ones round it.
+    many = int(1700 * wide / 0.80)
+    a = rng.uniform(0, TAU, many)
+    r = rim(a) * np.where(rng.random(many) < 0.72, rng.normal(1.0, 0.012, many), 0.98 + rng.exponential(0.075, many))
     r = np.minimum(r, 0.66 * wide)
-    at = np.stack([r * np.cos(a), r * np.sin(a), np.full(few, 0.0014)], axis=1)
-    parts.append(corn.grains(rng, at, rng.normal(0, 0.25, (few, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, few)))
+    at = np.stack([r * np.cos(a), r * np.sin(a), rng.uniform(0.0, 0.0010, many)], axis=1)
+    parts.append(corn.grains(rng, at, rng.normal(0, 0.25, (many, 3)) + [0, 0, 1.0], rng.uniform(0, TAU, many), 1.0, 1.0, 0.7, True))
     some = int(520 * wide / 0.8)
     at, up = place(some, 1.10)
     parts.append(chaff(rng, at + [0, 0, 0.001]))
