@@ -19,9 +19,11 @@ layout(constant_id=1) const uint omittedWords=0u;
 uint mapWord(uint word) { return texels[word-omittedWords]; }
 vec3 bary(vec2 b) {return vec3(1.-b.x-b.y,b);}
 #include "hair.glsl"
+#include "bodies.glsl"
 uint corner(int tri,int k) {
     if(isThread(tri))return THREAD|(3u*threadPiece(tri)+uint(k));
-    return indices[3*tri+k];
+    uint id=indices[3*tri+k];
+    return isBody(tri)?BODY|id:id;
 }
 #include "vertex_pages.glsl"
 // TreeGen TGE1 stores colour, normal and ORM in adjacent RGBA8 planes.

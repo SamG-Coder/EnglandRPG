@@ -1056,6 +1056,7 @@ impl Live {
                 self.head_start(dt)?;
             }
         } else {
+            self.pacing.gpu_ms = Some(times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
             self.present_frame()?;
             if self.frames == 0 {
                 crate::load_mark("first present");

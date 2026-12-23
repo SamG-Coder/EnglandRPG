@@ -44,7 +44,7 @@ pub(super) fn mirrored(r: Rigid) -> Rigid {
     }
 }
 
-fn flipped(v: Vec3) -> Vec3 {
+pub(super) fn flipped(v: Vec3) -> Vec3 {
     Vec3::new(-v.x, v.y, v.z)
 }
 

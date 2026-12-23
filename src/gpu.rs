@@ -35,10 +35,11 @@ static ERRORS: AtomicUsize = AtomicUsize::new(0);
 /// Constant 2 enables material-space contact marks for armed encounters.
 /// Constants 3 and 4 shape the groups of a pass that leaves them open.
 /// Constant 5 stands for hair as round threads, and 6 leaves out the hours
-/// where the sun stands still.
+/// where the sun stands still. Constant 7 says that somebody is in the scene,
+/// whose corners lie elsewhere (accel/bodies.rs).
 /// Vulkan ignores specialization entries absent from a particular module.
 pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::SpecializationInfo<'_> {
-    const ENTRIES: [vk::SpecializationMapEntry; 7] = [
+    const ENTRIES: [vk::SpecializationMapEntry; 8] = [
         vk::SpecializationMapEntry {
             constant_id: 0,
             offset: 0,
@@ -74,7 +75,13 @@ pub(crate) fn shader_constants<const N: usize>(values: &[u32; N]) -> vk::Special
             offset: 24,
             size: 4,
         },
+        vk::SpecializationMapEntry {
+            constant_id: 7,
+            offset: 28,
+            size: 4,
+        },
     ];
+    const { assert!(N <= ENTRIES.len(), "a constant without an entry") }
     let start = usize::from(values[0] == u32::MAX);
     vk::SpecializationInfo::default()
         .map_entries(&ENTRIES[start..N])

@@ -35,8 +35,7 @@ fn refits(r: &mut Renderer, groups: &mut [Group]) -> Result<()> {
                     AS_READ | AS_WRITE | Access::SHADER_WRITE,
                     AS_READ | AS_WRITE,
                 );
-                let b = world.bottom[i].as_ref().context("shared structure")?;
-                b.record(cmd, world.scratch.address, Mode::UPDATE);
+                world.close(cmd, i, Mode::UPDATE);
                 r.q.stamp();
             }
             let times = r.q.finish(None)?;
@@ -57,7 +56,7 @@ fn show(r: &mut Renderer, instances: &[Instance]) -> Result<()> {
     w.instances.write(instances)?;
     let cmd = r.q.begin()?;
     r.q.barrier(COMPUTE, BUILD, AS_READ, AS_READ | AS_WRITE);
-    World::record_top(&r.q, cmd, &w.top, &w.scratch, Mode::UPDATE);
+    World::record_top(&r.q, cmd, &w.top, &w.moving, Mode::UPDATE);
     r.q.finish(None)?;
     Ok(())
 }

@@ -135,6 +135,7 @@ struct Frame {
     carried: UVec4,
     torches: [fire::Torch; fire::CARRIED],
     hair: crate::accel::Threads,
+    bodies: crate::accel::Shared,
     sparks: sparks::Sparks,
     /// sunSky, moonSky, lowCloud, highCloud, moonDisc, night and cones.
     hours: [Vec4; 7],
@@ -463,9 +464,11 @@ impl Programs {
                 };
                 let duel = u32::from(scene.armed());
                 let [across, down] = Self::group(g, i);
-                let threads = u32::from(threads);
-                let still = u32::from(!living);
-                let constants = [profile, map_bias, duel, across, down, threads, still];
+                let forms = [threads, !living, scene.people().is_some()];
+                let [threads, still, people] = forms.map(u32::from);
+                let constants = [
+                    profile, map_bias, duel, across, down, threads, still, people,
+                ];
                 let info = crate::gpu::shader_constants(&constants);
                 if i == 0
                     && settings.regroup
@@ -1020,11 +1023,10 @@ impl Renderer {
     /// Let the card go on with the next frame while the CPU prepares it.
     /// Moving trees need nothing but the likely time on its wind clock.
     pub fn head_start(&mut self, wind: f32) -> Result<()> {
-        if self.pose.wind == wind {
+        if self.pose.wind == wind || self.settings.rebuild {
             return Ok(());
         }
-        let rebuild = self.settings.rebuild;
-        self.world.head_start(&mut self.q, wind, rebuild)
+        self.world.head_start(&mut self.q, wind)
     }
 
     pub fn render(
@@ -1248,6 +1250,7 @@ impl Renderer {
             ),
             page_addresses: self.cache.as_ref().map_or(UVec4::ZERO, Cache::pointers),
             hair: self.world.threads(),
+            bodies: self.world.bodies(),
             reconstruction: UVec4::new(
                 room_count as u32,
                 u32::from(s.dlss.denoises()),
@@ -1299,7 +1302,7 @@ impl Renderer {
         clock::lap("frame data");
         let moving = self.pose.transforms != self.loaded.transforms;
         let wind_dirty = self.pose.wind != self.loaded.wind || self.old_wind != self.loaded.wind;
-        let update = moving || wind_dirty || reposed;
+        let update = moving || wind_dirty || reposed || self.world.busy();
         let dynamic = &mut self.objects[..self.pose.transforms.len()];
         if moving || dynamic.iter().any(|p| p.previous != p.current) {
             for (p, &mat) in dynamic.iter_mut().zip(&self.pose.transforms) {
@@ -1390,7 +1393,7 @@ impl Renderer {
         if let Some(rest) = rest {
             self.world.clothe(&self.q, &self.pose, &rest)?;
             World::settle(&self.q);
-            self.world.finish_update(&self.q, rest);
+            self.world.finish_update(&self.q, rest)?;
         }
         if update {
             self.q.stamp();

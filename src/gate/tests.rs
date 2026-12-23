@@ -20,6 +20,17 @@ fn sample(i: usize) -> Leaf {
     leaf
 }
 
+impl Gate {
+    /// The same gate so much higher.
+    pub(crate) fn raised(mut self, by: f32) -> Self {
+        for leaf in &mut self.leaves {
+            leaf.pivot[2] += by;
+            leaf.horn[2] += by;
+        }
+        self
+    }
+}
+
 /// Both leaves between a lane in the east and a yard in the west.
 pub(crate) fn pair() -> Gate {
     Gate {

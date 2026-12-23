@@ -28,6 +28,35 @@ const AJAR: f32 = 0.36;
 const PACE: f32 = 0.75;
 /// The most that a leaf turns in a second, as a share of its whole turn.
 const TURNS: f32 = 0.8;
+/// Seconds until he has hold of a leaf, or has let go of it. The middle of his
+/// palm lies so far above the rail and so far beyond the middle of it.
+const TAKES: f32 = 0.8;
+const ABOVE: f32 = 0.008;
+const BEYOND: f32 = 0.016;
+/// The hand goes over the rail and not through the bars. It comes from here
+/// beside him, with the fingers down by so many radians, and goes up until it is
+/// so far above the rail and so far on his side of it. Then it goes over, and at
+/// last down.
+const BESIDE: Vec3 = Vec3::new(0.25, -0.10, 0.85);
+const DOWN: f32 = 1.45;
+const OVER: [f32; 2] = [0.07, 0.27];
+/// His fingers lie across the rail and point so far inwards, in radians, and
+/// his elbow is beside him and a little behind, and farther behind at first.
+const INWARDS: f32 = 0.25;
+const ELBOW: Vec3 = Vec3::new(-0.70, 0.12, -1.);
+const BEHIND: f32 = 0.5;
+/// On a rail of this height, in metres, his hand lies level. On a lower one it
+/// tilts forwards and on a higher one backwards, so far for each metre and so
+/// far at the most, so that his wrist stays easy. The palm rises with it.
+const LEVEL: f32 = 1.13;
+const TILT: f32 = 2.2;
+const TILTS: [f32; 2] = [-0.25, 0.3];
+const RISES: f32 = 0.04;
+/// He reaches for it once it is before him: the cosine of how far to the side
+/// it can be.
+const BEFORE: f32 = 0.93;
+/// The farthest that he leans to it, as `Trunk` has it.
+const LEANS: f32 = 0.35;
 
 /// He has a leaf of the gate to himself. The side is 1 if he comes out of the
 /// yard and -1 if he comes from the lane.
@@ -47,6 +76,20 @@ enum Step {
     Shuts,
 }
 
+impl Villager {
+    /// The leaf that he turns now, and the side on which he stands.
+    pub(super) fn turns(&self) -> Option<(usize, f32)> {
+        match self.goes {
+            Goes::Through(Swing { leaf, side, step }) => match step {
+                Step::Opens => Some((leaf, side)),
+                Step::Shuts => Some((leaf, -side)),
+                Step::Comes | Step::Rounds => None,
+            },
+            _ => None,
+        }
+    }
+}
+
 /// Whoever has a leaf in his hand lets go of it. It stays as it is, or turns
 /// at once.
 pub(super) fn let_go(now: &mut Now, shut: Option<f32>) {
@@ -55,6 +98,9 @@ pub(super) fn let_go(now: &mut Now, shut: Option<f32>) {
         && let Some(shut) = shut
     {
         gate.turn(now.floor, leaf, shut);
+        if let Some(bout) = &mut now.bout {
+            bout.turned(gate.shut());
+        }
     }
 }
 
@@ -82,11 +128,6 @@ impl Village {
         if self.come_to_the_gate(i, at, &ahead, now)? || stuck < STANDS {
             return Ok(());
         }
-        if self.all[i].wait > 0. {
-            // There is no other way.
-            self.step_aside(i, &ahead[..9], at, LATER, now);
-            return Ok(());
-        }
         let on = (ahead[4] - at).normalize_or_zero();
         let near = |(_, there): &(Option<usize>, Vec2)| {
             let way = *there - at;
@@ -96,6 +137,14 @@ impl Village {
         let before = (people.filter(|(who, _)| *who != Some(i)))
             .filter(near)
             .min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)));
+        if self.all[i].wait > 0. {
+            // There is no other way.
+            let player = matches!(before, Some((None, _)));
+            if !player || !self.asks_for_room(i, now) {
+                self.step_aside(i, &ahead[..9], at, LATER, now);
+            }
+            return Ok(());
+        }
         let other = before.and_then(|(who, _)| who);
         if let Some(k) = other
             && self.makes_room(i, k, &ahead, now)
@@ -259,7 +308,9 @@ impl Village {
         if let Some((who, there)) = other {
             // Somebody stands in his way there. He looks at him and waits.
             self.all[i].eyes.turn_to(who.map_or(0, |k| k + 1));
-            self.step_aside(i, &ahead[..9], there, LATER, now);
+            if who.is_some() || !self.asks_for_room(i, now) {
+                self.step_aside(i, &ahead[..9], there, LATER, now);
+            }
             return Ok(true);
         }
         if let Some(gate) = &mut now.gate {
@@ -297,6 +348,14 @@ impl Village {
             Step::Shuts => Some((-side, 1., 1.)),
             Step::Comes | Step::Rounds => None,
         };
+        if let Some((face, ..)) = holds
+            && self.all[i].grip < 1.
+        {
+            // First he takes hold of it.
+            let [_, yard] = gate.end(leaf, shut);
+            (self.all[i].halts, self.all[i].wait) = (Some(-face * yard), LATER);
+            return;
+        }
         if let Some((face, way, goal)) = holds {
             let there = if walks {
                 gate.turned(leaf, face, at)
@@ -306,6 +365,9 @@ impl Village {
             let next = shut + (there - shut).clamp(-TURNS * dt, TURNS * dt);
             if gate.admitted(leaf, (next + 0.08 * way).clamp(0., 1.), &others) {
                 gate.turn(now.floor, leaf, next);
+                if let Some(bout) = &mut now.bout {
+                    bout.turned(gate.shut());
+                }
                 self.all[i].wait = LATER;
             } else {
                 self.all[i].halts = Some(front);
@@ -372,5 +434,65 @@ impl Village {
                 (self.all[i].goes, self.all[i].wait) = (Goes::Soon, wait);
             }
         }
+    }
+
+    /// The hand at the free end of the leaf that he turns goes to its top rail
+    /// and stays there until he has done with it.
+    pub(super) fn hold(&mut self, i: usize, now: &Now, frame: &mut Frame) {
+        let (Some(gate), man) = (now.gate.as_deref(), &mut self.all[i]) else {
+            return;
+        };
+        let facing = frame.facing.unwrap_or_default();
+        let front = facing * Vec3::NEG_Y;
+        // He has to have the leaf before him.
+        let turns = man.turns().filter(|(leaf, side)| {
+            let [_, yard] = gate.end(*leaf, gate.shut()[*leaf]);
+            man.grip > 0. || front.truncate().dot(yard) * side < -BEFORE
+        });
+        let on = if turns.is_some() { now.dt } else { -now.dt };
+        man.grip = (man.grip + on / TAKES).clamp(0., 1.);
+        if man.grip <= 0. {
+            man.rail = None;
+            return;
+        }
+        if let Some((leaf, _)) = turns {
+            let [at, free] = gate.rail(leaf);
+            let [at, free] = [at - frame.root, free].map(|v| facing.conjugate() * v);
+            let side = (man.rail).map_or(usize::from(free.x > 0.), |(side, _)| side);
+            man.rail = Some((side, [at, free]));
+        }
+        // Once he has let go he takes the hand along with him.
+        let Some((side, own)) = man.rail else {
+            return;
+        };
+        let tilt = ((LEVEL - own[0].z) * TILT).clamp(TILTS[0], TILTS[1]);
+        let [rail, free] = own;
+        let ahead = free.cross([Vec3::NEG_Z, Vec3::Z][side]);
+        let inwards = glam::Quat::from_rotation_z([INWARDS, -INWARDS][side]);
+        let [rises, over, falls] =
+            [[0., 0.7], [0.45, 0.9], [0.7, 1.]].map(|[a, b]| part(a, b, man.grip));
+        let on = rail + ahead * BEYOND + Vec3::Z * (ABOVE + RISES * tilt.abs());
+        let above = rail - ahead * OVER[1] + Vec3::Z * OVER[0];
+        let beside = BESIDE * Vec3::new([-1., 1.][side], 1., 1.);
+        let way = on - above;
+        let mut at = beside.lerp(above, rises) + way * Vec3::new(over, over, falls);
+        at.x = beside.x + (on.x - beside.x) * part(0.15, 0.9, man.grip);
+        let down = tilt * rises + DOWN * (1. - rises);
+        let elbow = ELBOW + Vec3::Y * (BEHIND - ELBOW.y) * (1. - over);
+        let mut hands = [None; 2];
+        hands[side] = Some(Hand {
+            at: frame.root + facing * at,
+            along: facing * (inwards * -free),
+            palm: facing * (Vec3::NEG_Z * down.cos() - inwards * ahead * down.sin()),
+            elbow,
+            grip: Grip::Rail(tilt),
+            share: part(0., 0.4, man.grip),
+        });
+        // He leans to it where his arm is too short.
+        let trunk = Trunk {
+            most: LEANS,
+            ..Trunk::default()
+        };
+        self.walks[i].work(frame, trunk, hands);
     }
 }

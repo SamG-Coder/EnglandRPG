@@ -81,6 +81,19 @@ fn a_shout_carries_over_the_village_and_talk_a_few_steps() {
     assert!(!hears(1., SHOUT).unwrap().knows);
 }
 
+/// The examples that the circular prints, with whole degrees.
+#[test]
+fn the_sun_gives_the_light_that_the_circular_reckons() {
+    assert!((sun(90.) - 123_786.).abs() < 20., "{}", sun(90.));
+    for (high, lux) in [(0., 697.), (-10., 0.0278), (-19., 2.7e-6)] {
+        let [least, most] = [-0.5, 0.5].map(|by| sun(high + by));
+        assert!((least..most).contains(&lux), "{least} {lux} {most}");
+    }
+    // Beyond that nothing is left of it.
+    let all = (-80..=90).map(|high| sun(high as f32));
+    assert!(all.clone().zip(all.skip(1)).all(|(a, b)| 0. < a && a < b));
+}
+
 #[test]
 fn the_light_falls_with_the_sun() {
     let lux = |day, hour| {

@@ -64,11 +64,12 @@ fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
         World::upload(&g, &mut q, &scene, options)
     };
     let (mut tubes, mut threads) = (upload(false)?, upload(true)?);
-    assert_eq!(threads.vertices.size, 64 * u64::from(tail.vertex));
     assert_eq!(threads.indices.size, 12 * u64::from(tail.triangle));
     let rings = (scene.vertices.len() - tail.vertex as usize) / RING;
     let read = |bytes: usize| Buffer::new(&g, bytes as u64, Usage::TRANSFER_DST, true);
-    let corners = read(rings * size_of::<[Vertex; RING]>())?;
+    let corners = read(rings * size_of::<[Vec4; RING]>())?;
+    let own = tubes.bodies.as_ref().unwrap();
+    let start = own.own(&(tail.vertex..tail.vertex)).start;
     let middles = [read(rings * 12)?, read(rings * 12)?];
     let rig = scene.into_rig();
     let mut last: Option<Vec<Vec3>> = None;
@@ -84,14 +85,12 @@ fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
             Access::TRANSFER_READ,
         );
         let hair = threads.hair.as_ref().unwrap();
-        let turn = threads.turn();
+        let turn = threads.turn;
+        let from = &tubes.bodies.as_ref().unwrap().places[tubes.turn];
         let region = vk::BufferCopy::default()
-            .src_offset(64 * u64::from(tail.vertex))
+            .src_offset(size_of::<Vec4>() as u64 * u64::from(start))
             .size(corners.size);
-        unsafe {
-            g.dev
-                .cmd_copy_buffer(cmd, tubes.vertices.raw, corners.raw, &[region])
-        };
+        unsafe { g.dev.cmd_copy_buffer(cmd, from.raw, corners.raw, &[region]) };
         for (to, turn) in middles.iter().zip([turn, turn ^ 1]) {
             hair.middles[turn].copy_to(cmd, to);
         }
@@ -103,11 +102,12 @@ fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
         );
         q.stamp();
         q.finish(None)?;
-        let tubes = corners.read::<Vertex>()?;
+        let tubes = corners.read::<Vec4>()?;
         let tubes = tubes.as_chunks::<RING>().0;
         let [now, before] = [middles[0].read::<Vec3>()?, middles[1].read::<Vec3>()?];
-        let off = |(ring, p): (&[Vertex; RING], &Vec3)| {
-            middle(super::corners(ring)).truncate().distance(*p)
+        let off = |(ring, p): (&[Vec4; RING], &Vec3)| {
+            let middle = middle(ring.map(Vec4::truncate));
+            middle.truncate().distance(*p)
         };
         let mut far: Vec<_> = tubes.iter().zip(&now).map(off).collect();
         far.sort_by(f32::total_cmp);
