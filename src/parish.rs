@@ -15,6 +15,7 @@ mod things;
 mod time;
 mod trade;
 mod witness;
+pub mod words;
 mod work;
 pub use body::Body;
 pub use cast::Cast;

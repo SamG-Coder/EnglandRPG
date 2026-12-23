@@ -82,11 +82,6 @@ impl Village {
         if self.come_to_the_gate(i, at, &ahead, now)? || stuck < STANDS {
             return Ok(());
         }
-        if self.all[i].wait > 0. {
-            // There is no other way.
-            self.step_aside(i, &ahead[..9], at, LATER, now);
-            return Ok(());
-        }
         let on = (ahead[4] - at).normalize_or_zero();
         let near = |(_, there): &(Option<usize>, Vec2)| {
             let way = *there - at;
@@ -96,6 +91,14 @@ impl Village {
         let before = (people.filter(|(who, _)| *who != Some(i)))
             .filter(near)
             .min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)));
+        if self.all[i].wait > 0. {
+            // There is no other way.
+            let player = matches!(before, Some((None, _)));
+            if !player || !self.asks_for_room(i, now) {
+                self.step_aside(i, &ahead[..9], at, LATER, now);
+            }
+            return Ok(());
+        }
         let other = before.and_then(|(who, _)| who);
         if let Some(k) = other
             && self.makes_room(i, k, &ahead, now)
@@ -258,7 +261,9 @@ impl Village {
         if let Some((who, there)) = other {
             // Somebody stands in his way there. He looks at him and waits.
             self.all[i].eyes.turn_to(who.map_or(0, |k| k + 1));
-            self.step_aside(i, &ahead[..9], there, LATER, now);
+            if who.is_some() || !self.asks_for_room(i, now) {
+                self.step_aside(i, &ahead[..9], there, LATER, now);
+            }
             return Ok(true);
         }
         if let Some(gate) = &mut now.gate {

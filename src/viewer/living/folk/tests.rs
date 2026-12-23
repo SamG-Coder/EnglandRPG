@@ -649,4 +649,5 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
 }
 
+mod talk;
 mod week;

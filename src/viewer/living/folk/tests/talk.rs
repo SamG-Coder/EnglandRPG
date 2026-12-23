@@ -1,0 +1,153 @@
+//! Speaking to people. The rounds are those of the real village, on level
+//! ground without houses.
+use super::*;
+use crate::{legend, parish::Date};
+
+const CAST: [&str; 8] = [
+    "william",
+    "nicholas",
+    "alan",
+    "john-carter",
+    "henry-rogerson",
+    "richard",
+    "philip-spynk",
+    "edmund-tuke",
+];
+
+/// The player stands before him and looks at his face.
+fn before(stage: &mut Stage, i: usize) {
+    let front = stage.frames[i].facing.unwrap() * Vec3::NEG_Y;
+    let at = stage.at(i);
+    stage.moves(at + 1.4 * front.truncate());
+    stage.view = scene::Camera::new(stage.view.eye, at.extend(1.55), 60.).unwrap();
+    stage.draw(1. / 30.);
+}
+
+/// What he says when the player presses X.
+fn says(stage: &mut Stage) -> Option<&'static str> {
+    assert!(stage.press(K::KeyX), "X does nothing");
+    stage.living.cue().map(|(line, _)| line)
+}
+
+#[test]
+fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
+    let corner = Vec2::new(150., 100.);
+    let ground = [Vec2::new(-230., -330.), Vec2::new(200., 150.)];
+    let floor = Footing::level(ground, corner).unwrap();
+    let mut stage = Stage::new(&CAST, Rounds::all(), floor, corner);
+    // All others have nothing to do with it.
+    stage.village().all.truncate(CAST.len() - 1);
+    let mut asleep = 0;
+    let mut all = BTreeSet::new();
+    // Tuesday, the feast on Friday and Sunday, each until the next morning.
+    for day in [5, 8, 10] {
+        let (year, month) = (1368, 9);
+        let morning = Moment::at(Date { year, month, day }, 5.);
+        for half in 0..48 {
+            let then = morning.after(1800. * f64::from(half));
+            let parish = &mut stage.living.parish;
+            parish.pass(then.since(parish.now), false);
+            stage.moves(corner);
+            stage.run(30., 0.5);
+            let time = stage.living.parish.now.hour_name();
+            for (i, who) in CAST.iter().enumerate().skip(1) {
+                before(&mut stage, i);
+                let person = &stage.living.parish.folk[*who];
+                let name = crate::parish::PEOPLE[*who].known();
+                if !person.awake() {
+                    asleep += 1;
+                    assert!(!stage.living.hint.ends_with(name), "{name} sleeps");
+                    continue;
+                }
+                if *who == "nicholas" && person.does == Some(Act::Work) {
+                    assert_eq!(stage.living.hint, "X   Trade with Nicholas Smyth");
+                    continue;
+                }
+                let mut last = None;
+                for _ in 0..3 {
+                    let offer = format!("X   Talk to {name}");
+                    assert_eq!(stage.living.hint, offer, "{time}");
+                    let line = says(&mut stage).unwrap_or_else(|| panic!("{name} is silent"));
+                    assert!(line.starts_with(&format!("{name}: ")), "{line}");
+                    assert_ne!(last.replace(line), Some(line), "{time}");
+                    all.insert(line);
+                    // While he speaks nobody asks him anything else.
+                    stage.draw(1. / 30.);
+                    assert_ne!(stage.living.hint, offer);
+                    let folk = &mut stage.living.parish.folk;
+                    folk.get_mut(*who).unwrap().called = None;
+                    before(&mut stage, i);
+                }
+            }
+        }
+    }
+    assert!(asleep > 100 && all.len() > 150, "{asleep}, {}", all.len());
+    // The strip at the foot of the picture has room for each of them.
+    if let Some(font) = legend::face() {
+        for line in all {
+            let wide = legend::length(font, line, 1.);
+            assert!(wide < 52., "{wide}: {line}");
+        }
+    }
+}
+
+#[test]
+fn nobody_talks_to_a_drawn_sword() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    before(&mut stage, 2);
+    assert_eq!(stage.living.hint, "X   Talk to Alan");
+    // He has to look at him for it.
+    stage.view.forward = -stage.view.forward;
+    stage.draw(1. / 30.);
+    assert_eq!(stage.living.hint, "");
+    before(&mut stage, 2);
+    assert!(stage.press(K::KeyZ));
+    stage.run(30., 1.);
+    assert_eq!(stage.living.hint, "");
+}
+
+#[test]
+fn who_is_spoken_to_turns_round_and_then_goes_on_with_his_work() {
+    for hz in [30., 60., 144.] {
+        let mut stage = Stage::small(FAR_AWAY);
+        stage.living.go_on_to(12.);
+        stage.put(["stand", "stack"]);
+        let at = stage.at(2) - Vec2::Y * 1.4;
+        stage.moves(at);
+        stage.view.forward = Vec3::Y;
+        stage.run(hz, 1.);
+        let front = |stage: &Stage| (stage.frames[2].facing.unwrap() * Vec3::NEG_Y).truncate();
+        assert!(front(&stage).y > 0.97, "{hz} Hz");
+        assert!(says(&mut stage).is_some());
+        stage.run(hz, 3.);
+        assert!(front(&stage).y < -0.97, "{hz} Hz: {}", front(&stage));
+        stage.run(hz, 7.);
+        assert_eq!(stage.state(2), ("stack", Some(Act::Work), true));
+    }
+}
+
+/// There is no other way in, and he does not say it all the time.
+#[test]
+fn who_finds_the_player_in_his_only_way_says_so() {
+    let door = Vec2::new(-8.45, 4.1);
+    for hz in [30., 60., 144.] {
+        let mut stage = Stage::small(door);
+        stage.living.go_on_to(12.);
+        stage.put(["stand", "stack"]);
+        stage.belongs(2, "bed", 0.);
+        let mut said = vec![];
+        for _ in 0..120 {
+            stage.run(hz, 0.5);
+            said.extend(stage.living.cue().map(|(line, _)| line));
+        }
+        assert!((2..5).contains(&said.len()), "{hz} Hz: {said:?}");
+        assert!(said.iter().all(|line| line.starts_with("Alan: ")));
+        assert!(said.windows(2).all(|two| two[0] != two[1]), "{said:?}");
+        stage.moves(FAR_AWAY);
+        stage.run(hz, 40.);
+        assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
+        assert!(stage.living.cue().is_none());
+    }
+}

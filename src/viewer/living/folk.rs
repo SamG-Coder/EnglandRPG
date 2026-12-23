@@ -4,7 +4,7 @@
 //! picture everybody is already there, or on his way.
 use super::*;
 use crate::{
-    parish::{Act, Days, Moment, Person, Rounds},
+    parish::{Act, Days, Moment, Person, Rounds, words::Words},
     people::Walk,
     viewer::neighbours::{self, Neighbours},
     ways::{Body, Course, Finder, Way, Ways},
@@ -16,6 +16,7 @@ use std::{iter, sync::Arc};
 
 mod eyes;
 mod manners;
+mod talk;
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
@@ -99,6 +100,10 @@ struct Villager {
     called: Option<Vec2>,
     halts: Option<Vec2>,
     eyes: Eyes,
+    /// How often the player has spoken to him at this place, and when he last
+    /// asked the player to let him pass.
+    said: [usize; 2],
+    asks: Option<Moment>,
 }
 
 struct Village {
@@ -118,6 +123,7 @@ struct Village {
     looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
+    words: Words,
 }
 
 #[derive(Default)]
@@ -200,6 +206,8 @@ impl Village {
                 called: None,
                 halts: None,
                 eyes: Eyes::new(all.len()),
+                said: [0; 2],
+                asks: None,
             });
         };
         for (i, who) in cast.iter().skip(1).enumerate() {
@@ -238,6 +246,7 @@ impl Village {
             fresh: 0.,
             looks: 0,
             stood: None,
+            words: Words::default(),
         })
     }
 
@@ -733,6 +742,17 @@ impl Village {
 }
 
 impl System for Folk {
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        (self.0.as_ref()).map_or(vec![], |village| village.offers(now))
+    }
+
+    fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        if let Some(village) = &mut self.0 {
+            village.talk(id, now);
+        }
+        Ok(())
+    }
+
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         match &mut self.0 {
             Some(village) => village.advance(now, frames),
