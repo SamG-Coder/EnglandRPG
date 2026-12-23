@@ -1,4 +1,14 @@
-"""The pony of Wharram: his body from bones, muscles and skin, 1.28 m at the withers."""
+"""The pony of Wharram: his body from bones, muscles and skin, 1.28 m at the withers.
+
+Compared with measurements of living horses:
+- lengths of the bones of the limbs and depth of the chest at 1.37 m: Matsuura and
+  others 2008, Journal of Equine Science 19, 9 to 18
+- girth, chest, rump and cannon of 92 ponies at 1.00 m: Cacic and others 2005,
+  Stocarstvo 59, 403 to 416
+- length of the body, room under the belly and size of the head: photographs of
+  standing Exmoor and Duelmen ponies, looked at in the web and not kept
+What lies between those numbers is drawn from general knowledge of a horse's body.
+"""
 import sys
 import time
 
@@ -141,7 +151,7 @@ def skull(f):
     # The muscle between the ridge and the jaw fills the hollow of the cheek.
     h.add(Muscle(head(0.044, 0.225, 0.178), head(0.026, 0.445, 0.112), 0.040, 0.020, way(1, 0, 0), 2.3), 0.03)
     # The edge of the grinding muscle, where the vessels of the face go over the jaw.
-    h.cut(Cord([head(0.0690, 0.266, 0.140), head(0.0655, 0.266, 0.172), head(0.0565, 0.260, 0.207)], [0.0003, 0.0032, 0.0010]), 0.035)
+    h.cut(Cord([head(0.0780, 0.264, 0.140), head(0.0745, 0.264, 0.172), head(0.0660, 0.259, 0.207)], [0.0002, 0.0008, 0.0004]), 0.022)
     h.soften(0.004)
     eye(h)
     muzzle(h)

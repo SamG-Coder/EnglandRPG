@@ -64,7 +64,7 @@ def body(work):
 
 POSES = {
     "stand": ({}, {}),
-    "graze": ({"neck-1": (64, 0, 0), "neck-2": (24, 0, 0), "neck-3": (10, 0, 0), "head": (-38, 0, 0)}, {}),
+    "graze": ({"trunk": (3, 0, 0), "neck-1": (64, 0, 0), "neck-2": (28, 0, 0), "neck-3": (10, 0, 0), "head": (-48, 0, 0)}, {}),
     "flank": ({"neck-1": (8, 0, 36), "neck-2": (0, 0, 42), "neck-3": (0, 0, 42), "head": (0, 0, 34)}, {}),
     "canter-1": ({
         "blade-left": (-14, 0, 0), "shoulder-left": (-24, 0, 0), "elbow-left": (-8, 0, 0), "fore-fetlock-left": (-12, 0, 0),
@@ -146,7 +146,7 @@ def paint(work):
         q, m = (p[k] * w).sum(1), coat.unit((n[k] * w).sum(1))
         colour, rough, hair = coat.colours(coat.Place(q, m))
         tone, slope = grain(q, m)
-        colour *= np.exp(0.17 * hair * tone)[:, None]
+        colour *= np.exp(0.12 * hair * tone)[:, None]
         slope *= hair[:, None]
         u = coat.unit(du[face[part]] - m * (m * du[face[part]]).sum(1, keepdims=True))
         v = np.cross(m, u)
@@ -209,9 +209,10 @@ def shoe(f, toe, heel):
     # The hollow of the sole is not a border of the shoe.
     middle = (toe + heel) / 2
     d = np.where(np.hypot((gx - 0.107) / 0.040, (gy - middle) / 0.045) < 1, np.minimum(d, -0.02), d)
-    from scipy.ndimage import distance_transform_edt
+    from scipy.ndimage import binary_closing, distance_transform_edt
 
-    inside = d < 0
+    # The smith has filed the iron round, whatever has broken out of the horn.
+    inside = binary_closing(d < 0, iterations=12)
     d = np.where(inside, -distance_transform_edt(inside), distance_transform_edt(~inside)) * h
     band = np.maximum(d - 0.0004, -(d + 0.020 - 0.004 * coat.ramp(middle, heel, gy)))
     band = np.maximum(band, np.where((np.abs(gx - 0.107) < 0.025) & (gy > middle), 0.004, -0.02))
@@ -267,7 +268,7 @@ def hairs(work, only=None):
     out = {}
     for name, line, wide in (
         ("mane", hair.mane(body_, r, 12_000), 0.00016), ("forelock", hair.forelock(body_, r, 2_600), 0.00014),
-        ("tail", hair.tail(body_, r, 12_000), 0.00017), ("feather", hair.feather(body_, r, 8_000), 0.00010),
+        ("tail", hair.tail(body_, r, 12_000), 0.00017), ("feather", hair.feather(body_, r, 12_000), 0.00010),
     ):  # fmt: skip
         n, rings = line.shape[:2]
         say(name, n, "hairs", n * (rings - 1), "pieces")
@@ -287,21 +288,15 @@ def hairs(work, only=None):
 
 def carry(k, name, line, s, w):
     """Long hair leaves the skin at its root and goes over to joints of its own."""
+    long = np.concatenate([np.zeros((len(line), 1)), np.linalg.norm(np.diff(line, axis=1), axis=2).cumsum(1)], 1)
     if name == "mane":
-        go = coat.ramp(0.05, 0.45, s)
-        for i in (1, 2, 3):
-            over = w[..., k[f"neck-{i}"]] * go
-            w[..., k[f"mane-{i}"]] += over
-            w[..., k[f"neck-{i}"]] -= over
-        # What grows at the ends of the crest goes with its neighbours.
-        for other, near in (("trunk", "mane-1"), ("head", "mane-3"), ("croup", "mane-1")):
-            over = w[..., k[other]] * go * (0.8 if other != "trunk" else 0.5)
-            w[..., k[near]] += over
-            w[..., k[other]] -= over
+        # The withers have no joint for hair, and what grows between the ears goes with its neighbours.
+        pairs = [("trunk", "trunk"), ("neck-1", "mane-1"), ("neck-2", "mane-2"), ("neck-3", "mane-3"), ("head", "mane-3")]
+        go = np.clip(long / k.hair["mane-1"], 0, 1)
+        w[:] = rig.handed(w[:, 0], go, [(k[a], k[b]) for a, b in pairs])
     elif name == "forelock":
-        go = coat.ramp(0.05, 0.5, s) * 0.9
-        w *= (1 - go)[..., None]
-        w[..., k["forelock"]] += np.broadcast_to(go, w.shape[:2])
+        go = np.clip(long / k.hair["forelock"], 0, 1)
+        w[:] = rig.handed(w[:, 0], go, [(k["head"], k["forelock"]), (k["neck-3"], k["neck-3"])])
     elif name == "tail":
         z = k.at[[k[f"tail-{i}"] for i in range(1, 7)], 2]
         at = np.interp(-line[..., 2], -z, np.arange(6))

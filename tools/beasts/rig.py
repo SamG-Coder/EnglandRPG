@@ -25,6 +25,8 @@ class Skeleton:
         self.at = np.array([j["at"] for j in joints], float)
         # What a whole turn is of a lid or an ear, as its axis with the degrees.
         self.whole = {j["name"]: np.array(j["turn"], float) for j in joints if "turn" in j}
+        # So many metres from its root a hair goes with this joint alone.
+        self.hair = {j["name"]: j["hair"] for j in joints if "hair" in j}
         self.points = {p["name"]: (self[p["by"]], np.array(p["at"], float)) for p in data["points"]}
 
     def __getitem__(self, name):
@@ -71,13 +73,22 @@ THIGH = [(0.245, 0.70), (0.235, 0.82), (0.275, 0.96), (0.36, 1.06), (0.47, 1.10)
          (0.80, -0.10), (0.30, -0.10), (0.40, 0.45), (0.34, 0.62)]  # fmt: skip
 
 
+def root_of_neck(p):
+    """How far a place lies in front of the line where the neck leaves the trunk.
+
+    Above, that line keeps clear of the withers, which stay up when he grazes.
+    """
+    line = np.interp(p[:, 2], [0.80, 0.93, 1.07, 1.22, 1.40], [-0.80, -0.70, -0.605, -0.560, -0.545])
+    return 0.85 * (line - p[:, 1])
+
+
 def owners(p, k):
     """The one joint that each place goes with before anything is spread."""
     own = np.zeros(len(p), int)
     x = np.abs(p[:, 0])
     y, z = p[:, 1], p[:, 2]
     own[y > 0.27] = k["croup"]
-    neck = beyond(p, (-0.60, 1.07), (-0.82, 0.57))
+    neck = root_of_neck(p) > 0
     own[neck] = k["neck-1"]
     for name in ("neck-2", "neck-3"):
         own[neck & beyond(p, *bend(k, name, {"neck-2": "neck-3", "neck-3": "head"}[name]))] = k[name]
@@ -142,7 +153,11 @@ def width(p, own, k):
     w = np.where(skull, np.interp(s, [0.0, 0.10, 0.40, 0.46], [0.040, 0.026, 0.020, 0.012]), w)
     w = np.where(np.char.startswith(names, "ear"), 0.009, w)
     w = np.where(np.char.startswith(names, "tail"), 0.022, w)
-    return np.where(np.char.startswith(names, "neck"), 0.055, w)
+    w = np.where(np.char.startswith(names, "neck"), 0.055, w)
+    # A neck that goes down takes the skin of the breast and of the shoulders with it, but not the withers.
+    off = np.abs(root_of_neck(p))
+    low = np.interp(z, [0.60, 0.72, 1.05, 1.20], [0, 1, 1, 0])
+    return np.maximum(w, 0.110 * np.interp(off, [0.05, 0.24], [1, 0]) * low)
 
 
 def spread(p, t, own, reach, count):
@@ -212,6 +227,28 @@ def weigh(p, t, k):
     own = owners(p, k)
     w = spread(p, t, own, width(p, own, k), len(k.names))
     return lids(p, k, breath(p, k, w)), own
+
+
+def handed(root, go, pairs):
+    """Shares along hairs. The two joints that carry a root hand over to those of the hair.
+
+    `go` says how much of it they have given away at each ring. The stronger one
+    gives first, so that never more than three joints carry a ring.
+    """
+    share = np.stack([root[:, a] for a, _ in pairs], 1)
+    order = np.argsort(-share, 1)
+    pick = np.take_along_axis(share, order, 1)
+    pick = pick[:, :2] - pick[:, 2:3] if len(pairs) > 2 else pick
+    pick = pick / pick.sum(1, keepdims=True)
+    out = np.zeros(go.shape + (root.shape[1],))
+    left, (n, ring) = go.copy(), np.indices(go.shape)
+    for i in range(2):
+        a, b = np.array(pairs)[order[:, i]].T
+        over = np.minimum(left, pick[:, i : i + 1])
+        out[n, ring, a[:, None]] += pick[:, i : i + 1] - over
+        out[n, ring, b[:, None]] += over
+        left -= over
+    return out
 
 
 def three(w):

@@ -35,6 +35,7 @@ pub(crate) const COUNT: usize = 52;
 /// The joints of a fore limb, from `limb(left, false)` on.
 pub(crate) const SHOULDER: usize = 1;
 pub(crate) const ELBOW: usize = 2;
+#[cfg_attr(not(test), expect(dead_code, reason = "his gaits bend it"))]
 pub(crate) const KNEE: usize = 3;
 /// The joints of a hind limb, from `limb(left, true)` on.
 pub(crate) const HIP: usize = 0;
@@ -79,6 +80,10 @@ struct Row {
     /// What a whole turn is of a lid or an ear: its axis with the degrees.
     #[serde(default)]
     turn: [f32; 3],
+    /// So many metres from its root a hair goes with this joint alone, and
+    /// nearer to it in proportion.
+    #[serde(default)]
+    hair: f32,
 }
 
 /// How far each joint is turned about its place, and moved, from where it is
@@ -121,6 +126,7 @@ pub(crate) struct Build {
     by: [Option<usize>; COUNT],
     at: [Vec3; COUNT],
     whole: [Vec3; COUNT],
+    hair: [f32; COUNT],
     points: Vec<(String, usize, Vec3)>,
     /// Metres from the ground to the withers.
     pub withers: f32,
@@ -144,6 +150,7 @@ impl Build {
             by: [None; COUNT],
             at: [Vec3::ZERO; COUNT],
             whole: [Vec3::ZERO; COUNT],
+            hair: [0.; COUNT],
             points: vec![],
             withers: size * file.withers,
             names: vec![],
@@ -153,6 +160,7 @@ impl Build {
             it.by[i] = by.transpose()?;
             it.at[i] = size * Vec3::from(row.at);
             it.whole[i] = row.turn.into();
+            it.hair[i] = size * row.hair;
         }
         for row in file.points {
             let by = carrier(&row, COUNT)
@@ -173,6 +181,26 @@ impl Build {
     pub(crate) fn turn(&self, pose: &mut Pose, joint: usize, share: f32) {
         let by = self.whole[joint] * share.to_radians();
         pose.turn[joint] = (Quat::from_scaled_axis(by) * pose.turn[joint]).normalize();
+    }
+
+    /// Let mane and forelock hang down again, however he holds his neck and his
+    /// head. It comes after their turns.
+    pub(crate) fn hang(&self, pose: &mut Pose) {
+        let face = (self.at[MUZZLE] - self.at[HEAD]).normalize();
+        for joint in MANE..=FORELOCK {
+            let by = self.by[joint].map_or(Quat::IDENTITY, |by| self.place(pose, by).rotation);
+            let down = by.conjugate() * Vec3::NEG_Z;
+            // The forelock lies on the face until that leans over.
+            let (was, is) = match joint {
+                FORELOCK if down.dot(face.cross(Vec3::X)) < 0. => (face, face),
+                FORELOCK => (face, down),
+                _ => (Vec3::NEG_Z, down),
+            };
+            // All hairs turn about their own roots if their tips move by the
+            // same way, because the joint carries more of a hair the longer it is.
+            let way = self.hair[joint] * (is - was);
+            pose.shift[joint] += Vec3::new(0., way.y, way.z);
+        }
     }
 
     fn own(&self, pose: &Pose, joint: usize) -> Rigid {
@@ -216,6 +244,7 @@ impl Build {
     }
 
     /// A named place on him in the world, such as "seat" or "bit-left".
+    #[cfg_attr(not(test), expect(dead_code, reason = "a rider asks for it"))]
     pub(crate) fn point(&self, frame: &Frame, name: &str) -> Option<Vec3> {
         let (_, joint, at) = self.points.iter().find(|it| it.0 == name)?;
         Some(Self::carries(frame, *joint).point(*at))

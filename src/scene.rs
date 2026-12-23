@@ -305,6 +305,7 @@ impl Scene {
         Self::load_geometry(path, input, None, &[], &[], &[], &[])
     }
 
+    #[cfg(test)]
     pub fn load_for_view(
         path: &Path,
         pages: Option<&Path>,
@@ -316,7 +317,7 @@ impl Scene {
         Self::load_with_beasts(path, pages, plants, residents, neighbours, objects, &[])
     }
 
-    /// The same with horses behind the people.
+    /// A village with its people, and with horses behind them.
     pub fn load_with_beasts(
         path: &Path,
         pages: Option<&Path>,

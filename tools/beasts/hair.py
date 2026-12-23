@@ -112,8 +112,8 @@ def mane(body, r, count):
     side = np.where(r.random(n) < 0.82, -1.0, 1.0)
     # The last hand before the withers is short and thin.
     length = (0.235 + 0.075 * np.sin(np.pi * np.clip(share + 0.1, 0, 1))) * r.uniform(0.78, 1.18, n) * (1 - 0.55 * coat.ramp(0.86, 1.0, share))
-    way = np.stack([side * r.uniform(0.35, 0.9, n), r.normal(0.10, 0.22, n), r.uniform(0.45, 0.95, n)], 1)
-    line = fall(body, lock, way, length, 22, r.uniform(0.32, 0.55, n), r.uniform(0.002, 0.017, n))
+    way = np.stack([side * r.uniform(0.45, 1.0, n), r.normal(0.10, 0.22, n), r.uniform(0.15, 0.62, n)], 1)
+    line = fall(body, lock, way, length, 22, r.uniform(0.42, 0.75, n), r.uniform(0.002, 0.015, n))
     root = roots(count)
     own = nearest(root, lock, r, 0.006)
     keep = r.uniform(0.55, 1.08, count)
@@ -172,8 +172,22 @@ def tail(body, r, count):
 
 
 def feather(body, r, count):
-    """The tuft behind each fetlock, thinning out up the tendon."""
+    """The tuft behind each fetlock, thinning out up the tendon, and the fringe over the horn."""
     out = []
+    for toe, heel, slope, wide in ((-0.597, -0.480, 52, 0.058), (0.435, 0.548, 54, 0.054)):
+        front, rear = pony.crown(toe, heel, slope)
+        for side in (-1, 1):
+            n = count // 12
+            turn = r.uniform(-np.pi, np.pi, n)
+            c, s = np.cos(turn), np.sin(turn)
+            middle, half = (front + rear) / 2, (rear - front) / 2
+            up = r.uniform(0.0015, 0.0090, n)
+            p = np.stack([0.107 * side + 1.25 * wide * s, middle[0] + 1.25 * half[0] * c, middle[1] + half[1] * c + up], 1)
+            way = coat.unit(np.stack([wide * s, half[0] * c, np.zeros(n)], 1))
+            root = body.land(p, -way)
+            line = fall(body, root, way * 0.55 + [0, 0, -1], r.uniform(0.011, 0.021, n), 4, np.full(n, 0.05), 0.0004 + 0.0016 * r.random(n))
+            out.append(line)
+    count = count * 2 // 3
     for y, heel in ((-0.445, -0.480), (0.575, 0.548)):
         for side in (-1, 1):
             n = count // 4

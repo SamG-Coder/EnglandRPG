@@ -66,6 +66,7 @@ impl Horses {
                 let joint = horse.build.joint(name);
                 bearing.bend(joint.with_context(|| format!("no joint {name}"))?, *degrees);
             }
+            horse.build.hang(&mut bearing);
             anyhow::Ok(bearing)
         };
         horse.held = bends.map(bearing).transpose()?;

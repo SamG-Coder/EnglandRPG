@@ -155,7 +155,7 @@ def colours(b, kind=BAY):
     # The horny warts on the inner side of each leg.
     for y, z, size in ((-0.450, 0.445, 0.017), (0.590, 0.395, 0.012)):
         far = np.hypot((b.y - y) / 0.6, b.z - z) / size
-        paint(ramp(1.15, 0.85, far) * (b.n[:, 0] * np.sign(b.p[:, 0]) < -0.3), "horn")
+        paint(0.6 * ramp(1.15, 0.85, far) * (b.n[:, 0] * np.sign(b.p[:, 0]) < -0.3), "horn-dark")
     rough = np.full(len(b.p), 0.62, np.float32) + 0.05 * middle
     hair = 1 - 0.75 * nose
     rough += nose * -0.14

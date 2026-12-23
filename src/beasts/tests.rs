@@ -49,6 +49,28 @@ fn the_file_and_the_code_mean_the_same_joints() {
 }
 
 #[test]
+fn his_mane_hangs_down_however_he_holds_his_neck() {
+    let build = pony();
+    for (neck, head) in [(0., 0.), (25., -30.), (-20., 10.), (-40., 5.)] {
+        let mut pose = Pose::default();
+        pose.bend(NECK, [-neck, 0., 15.]);
+        pose.bend(NECK + 1, [-0.4 * neck, 0., 5.]);
+        pose.bend(HEAD, [head, 0., 0.]);
+        build.hang(&mut pose);
+        // A hair on his crest that hangs straight down while he stands square.
+        let root = Vec3::new(0., -0.70, 1.36);
+        let place = |far: f32| {
+            let at = root + Vec3::NEG_Z * far;
+            let [skin, hair] = [NECK + 1, MANE + 1].map(|j| build.place(&pose, j).point(at));
+            skin.lerp(hair, far / 0.4)
+        };
+        let way = place(0.3) - place(0.);
+        assert!((way.length() - 0.3).abs() < 0.01, "{neck} {way}");
+        assert!(way.normalize().angle_between(Vec3::NEG_Z) < 0.06, "{neck} {way}");
+    }
+}
+
+#[test]
 fn a_square_pose_leaves_everything_where_it_was() {
     let build = pony();
     let (root, facing) = (Vec3::new(4., -7., 0.3), Quat::from_rotation_z(0.8));

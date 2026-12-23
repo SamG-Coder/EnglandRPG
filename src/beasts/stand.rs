@@ -168,7 +168,7 @@ fn idle(build: &Build, now: f64, who: u32) -> (Pose, [Rigid; 2]) {
     }
     for i in 0..4 {
         let stir = (now as f32 * 1.3 + 0.8 * i as f32 + who as f32).sin();
-        pose.bend(MANE + i, [0., 0.8 * stir, 0.]);
+        pose.shift[MANE + i].x += 0.005 * stir * size;
     }
     const { assert!(MANE + 3 == FORELOCK) };
     (pose, hooves)
@@ -219,6 +219,7 @@ pub(crate) fn stands(
     let length = soles[1][0].0.y - soles[0][0].0.y;
     let pitch = ((hind - fore) / length).atan();
     pose.turn[TRUNK] = Quat::from_rotation_x(0.9 * pitch) * pose.turn[TRUNK];
+    build.hang(&mut pose);
     for hind in [false, true] {
         for left in [false, true] {
             let (middle, z, up) = soles[hind as usize][left as usize];
