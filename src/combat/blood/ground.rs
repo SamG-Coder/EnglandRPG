@@ -2,7 +2,7 @@
 //! joins into puddles that creep outward at the depth their edge can hold,
 //! stand on boards and stone, and sink into earth.
 use super::{
-    atlas::{Atlas, GROUND, Owner, WORDS, dryness, pack},
+    atlas::{Atlas, GROUND, Owner, RECEIVERS, WORDS, dryness, pack},
     seep::drift,
 };
 use glam::{IVec2, Vec2, Vec3, Vec4};
@@ -194,7 +194,8 @@ impl Ground {
             }
         }
         // Heights are kept in steps of 4 mm above 1024 m below the sea.
-        let key = 10 << 28 | ((at.x + 8192) as u32) << 14 | (at.y + 8192) as u32;
+        let coat = RECEIVERS as u32 - 1;
+        let key = coat << 28 | ((at.x + 8192) as u32) << 14 | (at.y + 8192) as u32;
         let level = ((height + 1024.) * 256.).round().clamp(0., 524_287.) as u32;
         let page = atlas.open(2, key, level, Owner::Tile(slot as u16));
         // The floor at five by five places. Tiles share those along their

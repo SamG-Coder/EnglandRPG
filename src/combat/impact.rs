@@ -277,16 +277,17 @@ impl Duel {
     /// Take a limb off with all that goes with it: what a blade could still
     /// meet there, the way that blood runs and the sword in its hand.
     pub(super) fn sever(&mut self, man: usize, joint: usize, plane: [Vec3; 2], push: Vec3) {
+        let room = self.room(man);
         let f = &mut self.fighters[man];
         let held = f.sword.held();
-        let Some(lost) = self.flesh.sever(man, joint, plane, push, held) else {
+        let Some(lost) = (self.flesh).sever(self.who[man], joint, plane, push, held) else {
             return;
         };
         f.anatomy.lose(&lost);
         if held && lost.armed() {
             f.sword.leave();
         }
-        self.effects.lose(man, lost);
+        self.effects.lose(room, lost);
     }
 
     /// Take a limb off where the edge went through, or let its bone give way.
@@ -305,6 +306,7 @@ impl Duel {
         } else {
             let point = wound.entry + wound.inward * wound.depth;
             let turn = Flesh::yielding(joint, wound.inward, 24.);
+            let man = self.who[man];
             self.flesh.fracture(man, joint, point, turn, false);
         }
     }
@@ -314,7 +316,14 @@ impl Duel {
     fn open_wound(&mut self, owner: usize, target: usize, hit: Hit, frame: &Frame) -> bool {
         let sword = &self.fighters[owner].sword;
         let sword = (sword.transform(), sword.make);
-        self.effects.contact(owner, target, hit, frame, sword);
+        let rooms = [owner, target].map(|place| self.room(place));
+        self.effects.contact(rooms[0], rooms[1], hit, frame, sword);
+        if hit.cuts() {
+            // Blood can fly at anybody who has room for it.
+            for who in self.rooms.into_iter().flatten() {
+                self.marked[who] = true;
+            }
+        }
         let now = self.time();
         let f = &mut self.fighters[target];
         let change = f.response.hit(hit, &f.anatomy);

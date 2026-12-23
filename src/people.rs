@@ -161,7 +161,8 @@ pub(crate) struct Actor {
     pub walk: std::sync::Arc<Walk>,
     pub pieces: Vec<Piece>,
     pub rotation: Quat,
-    pub spare: Option<Spare>,
+    /// A blade can open him. `Scene::rooms` has the place for what it bares.
+    pub flesh: bool,
     /// His fitted items by name, and which of them he wears at the start.
     pub items: Vec<String>,
     pub dress: u32,

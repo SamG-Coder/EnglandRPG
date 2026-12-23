@@ -11,15 +11,27 @@ use crate::{footing::EYE, people::Locomotion};
 use std::{env, fs::File, path::PathBuf};
 
 /// Two men facing each other on a level floor, without a scene to draw.
-fn stage(fighters: [Fighter; 2]) -> (Duel, Footing) {
+fn stage([a, b]: [Fighter; 2]) -> (Duel, Footing) {
+    crowd(vec![a, b])
+}
+
+/// The first two face each other, and any others could.
+fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
     let floor = Footing::level([Vec2::splat(-8.), Vec2::splat(8.)], Vec2::ZERO).unwrap();
+    let mut bench: Vec<_> = men.into_iter().map(Some).collect();
     let duel = Duel {
-        fighters,
+        fighters: [0, 1].map(|i| bench[i].take().unwrap()),
+        who: [0, 1],
+        rooms: AT_FIRST,
+        spaces: bench.len().min(crate::scene::ROOMS),
+        marked: vec![false; bench.len()],
+        swung: [0; 2],
         settings: Default::default(),
         slots: Default::default(),
         drops: vec![],
         effects: Default::default(),
-        flesh: Default::default(),
+        flesh: flesh::lab::closed(bench.len()),
+        bench,
         rival: opponent::Opponent::new(Vec3::Z * EYE, Vec3::NEG_Y, &floor).unwrap(),
         alert: Default::default(),
         lesson: Default::default(),

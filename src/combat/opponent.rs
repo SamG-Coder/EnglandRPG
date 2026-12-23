@@ -1,7 +1,7 @@
 //! A readable sparring partner. He sees a stroke a moment late, answers with
 //! the same gestures and limits as the player, and keeps out of reach once
 //! he is hurt or has lost his sword. Nothing here awards a hit or a parry.
-use super::Fighter;
+use super::{Fighter, Stand};
 use crate::{
     footing::{EYE, Footing},
     people::{Frame, Locomotion, Walk},
@@ -112,6 +112,33 @@ impl Opponent {
         self.gait.reset(feet, look.x.atan2(-look.y));
         let ground = |p: Vec2| floor.ground_height(p);
         self.gait.step(rig, feet, 0., ground).frame
+    }
+
+    /// The `next` man is in his place and goes on as he stood. The one before
+    /// goes on elsewhere from this pose.
+    pub fn change(&mut self, stand: Stand, [next, last]: [&Fighter; 2], frame: Frame) -> Stand {
+        let after = Self {
+            gait: stand.gait,
+            course: stand.course,
+            side: Some(stand.side),
+            skill: self.skill,
+            dice: self.dice,
+            ready: false,
+            wounds: next.response.wounds,
+            parries: next.parries,
+            ..Self::standing(stand.eye, stand.side)
+        };
+        let before = std::mem::replace(self, after);
+        Stand {
+            walk: last.walk.clone(),
+            gait: before.gait,
+            eye: before.eye,
+            side: before.side.unwrap_or(Vec2::NEG_Y),
+            course: before.course,
+            velocity: last.support.velocity(),
+            frame,
+            down: last.response.down(),
+        }
     }
 
     /// Have him fight from the start, or wait until he is challenged.

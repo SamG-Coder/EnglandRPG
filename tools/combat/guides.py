@@ -232,7 +232,7 @@ class Window:
         issues = (silhouette * (1 - seam[..., None]) + np.array([38, 206, 216])*seam[..., None])
         issues = issues * (1 - leaks[..., None]) + np.array([255, 87, 88])*leaks[..., None]
         # Use the same crop for all three panels to keep the comparison registered.
-        row, col = np.where(mask & (self.anchor.groups <= 4))
+        row, col = np.where(mask & (self.anchor.groups <= 6))
         cx, cy = (col.min() + col.max()) / 2, (row.min() + row.max()) / 2
         crop = min(w * .93, max(h * 1.18, np.ptp(col) * 1.28))
         left = int(np.clip(cx - crop / 2, 0, w - crop))

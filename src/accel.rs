@@ -901,7 +901,7 @@ impl World {
             wind_indices: mesh.wind_indices,
             layout: opened::Layout {
                 starts: mesh.first,
-                spares: s.actors.iter().map(|a| a.spare.clone()).collect(),
+                rooms: s.rooms.clone(),
                 prefix: options.stream_prefix,
                 first: s.parts.iter().map(|p| p.first).collect(),
             },
@@ -1064,8 +1064,7 @@ impl World {
         // A part that falls stretches the boxes it shared with the man. Sort
         // the new surfaces again on every frame of its fall, and his own ones
         // when it lies still. A refit may not follow a change of faces either.
-        let falling = frame.flesh.as_ref().map_or([false; 2], |f| f.falling);
-        let falling = u64::from(falling[0]) | u64::from(falling[1]) << 1;
+        let falling = frame.flesh.as_ref().map_or(0, |f| f.falling);
         let landed = self.openings.landed(falling, changed);
         let mut sort = opened.parts;
         let cut = self.openings.cut.iter().copied();

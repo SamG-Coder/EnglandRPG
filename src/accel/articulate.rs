@@ -217,7 +217,7 @@ impl Skinner {
             let first = piece.range.start;
             parts.push(Dispatch {
                 cloth: attachment,
-                contact: u32::from(actor.spare.is_some()),
+                contact: u32::from(actor.flesh),
                 bind: data.len() as u32,
                 vertex: first - prefix,
                 position: first,
@@ -239,11 +239,7 @@ impl Skinner {
                                 // With a cloth-cell anchor the weight word
                                 // is free. Preserve the original point for
                                 // marks, before subtracting the anchor.
-                                weight: if actor.spare.is_some() {
-                                    rest_word(rest)
-                                } else {
-                                    [0, 0]
-                                },
+                                weight: if actor.flesh { rest_word(rest) } else { [0, 0] },
                             },
                         )
                     } else if let Some((_, lid)) = lids.next_if(|(k, _)| *k as usize == i) {
@@ -274,7 +270,7 @@ impl Skinner {
         motion.write(&vec![cloth::Correction::ID; cloth.len() + 1])?;
         let binding = stage.upload(&data, Usage::empty())?;
         let finish = stage.upload(&finish, Usage::empty())?;
-        let joints = JOINTS + if actor.spare.is_some() { EXTRA } else { 0 };
+        let joints = JOINTS + if actor.flesh { EXTRA } else { 0 };
         // The last two rows are for a seat.
         let palette = Buffer::new(g, (32 * (joints + 2)) as u64, Usage::STORAGE_BUFFER, true)?;
         let group = |parts: &[Dispatch], pieces: &[&Piece]| {

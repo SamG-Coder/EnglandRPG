@@ -451,17 +451,15 @@ impl History {
     ) -> Result<Option<Self>> {
         let mut span = wind;
         let end = s.surfaces(threads).len();
-        for actor in &s.actors {
-            // Threads keep a history of their own.
-            let pieces = actor.pieces.iter().map(|p| &p.range);
-            let pieces = pieces.filter(|r| (r.start as usize) < end);
-            for range in pieces.chain(actor.spare.iter().map(|s| &s.vertices)) {
-                if let Some(use_range) = &mut span {
-                    use_range.start = use_range.start.min(range.start);
-                    use_range.end = use_range.end.max(range.end);
-                } else {
-                    span = Some(range.clone());
-                }
+        // Threads keep a history of their own.
+        let pieces = s.actors.iter().flat_map(|a| &a.pieces).map(|p| &p.range);
+        let pieces = pieces.filter(|r| (r.start as usize) < end);
+        for range in pieces.chain(s.rooms.iter().map(|room| &room.vertices)) {
+            if let Some(use_range) = &mut span {
+                use_range.start = use_range.start.min(range.start);
+                use_range.end = use_range.end.max(range.end);
+            } else {
+                span = Some(range.clone());
             }
         }
         let Some(ids) = span else { return Ok(None) };

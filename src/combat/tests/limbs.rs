@@ -313,7 +313,7 @@ fn whole() -> Option<(Duel, Footing)> {
         return None;
     }
     let (mut duel, floor) = fitted();
-    duel.flesh = flesh::lab::unseen(paths);
+    duel.flesh = flesh::lab::unseen(&paths);
     Some((duel, floor))
 }
 

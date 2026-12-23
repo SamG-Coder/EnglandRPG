@@ -91,6 +91,13 @@ fn split(voxel: IVec3) -> (IVec3, IVec3) {
     (voxel >> 3, voxel & 7)
 }
 
+/// Nothing at all, where nobody stands.
+impl Default for Sheet {
+    fn default() -> Self {
+        Self::build(0.003, &[])
+    }
+}
+
 impl Sheet {
     pub fn build(step: f32, meshes: &[Mesh]) -> Self {
         let scale = step.recip();

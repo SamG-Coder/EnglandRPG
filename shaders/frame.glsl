@@ -66,7 +66,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 landscape; // ground modifier origin XY and inverse extent, zero when absent
     vec4 soles[2]; // left and right contact probes, w=1 for a controlled actor
     uvec4 blood;   // device address, one bit for each stained surface, time as a float
-    vec4 crowns[2]; // which way is up for the head of each man
+    vec4 crowns[3]; // which way is up for the head of whoever has each room
     vec4 sight[2]; // what he aims at, see sightAt in legend.glsl
     uvec4 carried; // number of hearths, places for fires, number of sparks
     Torch torches[4]; // fire::CARRIED

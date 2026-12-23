@@ -211,7 +211,7 @@ impl Fighter {
     /// This is the sword he owns, and he wants it in his hand or at his side.
     /// When he takes his place it is there already. Another sword takes the
     /// place of the first only at his side.
-    fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
+    pub(super) fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
         let Some(gird) = &mut self.gird else {
             if let Some(make) = make {
                 self.gird = Some(Gird::new(drawn));
@@ -316,6 +316,26 @@ impl Fighter {
         } else {
             gird.hung(frame.joint(PELVIS), self.walk.stature, palm)
         };
+        gird.place = [place, gird.place[0]];
+    }
+
+    /// He has no sword in his hand, nor a hand on its hilt.
+    pub(super) fn sheathed(&self) -> bool {
+        match &self.gird {
+            Some(gird) => gird.at <= 0. || gird.free() && !self.sword.held(),
+            None => self.bare,
+        }
+    }
+
+    /// The sword at his side goes along with a pose that is not of the fight.
+    pub(super) fn hang(&mut self, frame: &mut Frame) {
+        let Some(gird) = self.gird.as_mut().filter(|gird| gird.at <= 0.) else {
+            return;
+        };
+        if !self.response.down() {
+            self.walk.part_left(frame, ASIDE);
+        }
+        let place = gird.hung(frame.joint(PELVIS), self.walk.stature, None);
         gird.place = [place, gird.place[0]];
     }
 

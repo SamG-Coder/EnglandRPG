@@ -1,10 +1,12 @@
-//! Room at the end of the shared buffers for opened bodies. Two armed men
-//! only. Every face is empty until somebody is cut, no structure is built for
-//! it, and its instances stay inactive.
+//! Room at the end of the shared buffers for opened bodies, where men can
+//! fight. Every face is empty until somebody is cut, no structure is built
+//! for it, and its instances stay inactive. Each room is large enough for
+//! anybody, and who has it can change.
 use super::{Capacity, Kind, Part, Scene};
 use crate::nvidia::layers::Layer;
 use crate::people::Spare;
 use glam::Vec4;
+use std::path::Path;
 
 const VERTICES: usize = 520_000;
 /// Exposed tissue, then new faces of whatever was cut above it.
@@ -24,13 +26,19 @@ const FACES: usize = {
     sum
 };
 
-pub(super) fn reserve(capacity: &mut Capacity) {
-    capacity.vertices += super::FIGHTERS * VERTICES;
-    capacity.indices += super::FIGHTERS * 3 * FACES;
+/// The two files that a man needs before a blade can open him.
+pub(crate) fn has_flesh(manifest: &Path) -> bool {
+    ["anatomy.hga", "flesh.hgf"].map(|name| manifest.with_file_name(name).is_file()) == [true; 2]
 }
 
-pub(super) fn append(scene: &mut Scene) {
-    for actor in 0..super::FIGHTERS {
+pub(super) fn reserve(capacity: &mut Capacity, rooms: usize) {
+    capacity.vertices += rooms * VERTICES;
+    capacity.indices += rooms * 3 * FACES;
+}
+
+/// The first room begins with the first man, and so on.
+pub(super) fn append(scene: &mut Scene, rooms: usize) {
+    for actor in 0..rooms {
         let first = scene.vertices.len() as u32;
         // A point on the wearer keeps the bounds of this part inside him.
         let mut blank = scene.vertices[scene.actors[actor].pieces[0].range.start as usize];
@@ -53,7 +61,7 @@ pub(super) fn append(scene: &mut Scene) {
             let end = scene.indices.len() + 3 * count;
             scene.indices.resize(end, first);
         }
-        scene.actors[actor].spare = Some(Spare {
+        scene.rooms.push(Spare {
             vertices: first..scene.vertices.len() as u32,
             parts: start..scene.parts.len(),
         });

@@ -94,6 +94,8 @@ impl<T> Extend<(u32, T)> for Runs<T> {
 #[derive(Default)]
 pub(crate) struct Edit {
     pub actor: usize,
+    /// Which of the scene's rooms he has.
+    pub room: usize,
     /// Forget every earlier change first.
     pub reset: bool,
     /// Start of `vertices` in the spare range.
@@ -134,10 +136,10 @@ impl Edit {
 #[derive(Clone, Default)]
 pub(crate) struct Opened {
     pub edits: Arc<Mutex<Vec<Edit>>>,
-    /// Joints that replace or follow the ones in the actor's own pose.
-    pub rows: [Vec<(u8, Rigid)>; 2],
-    /// Whether some part of him is falling away from the rest.
-    pub falling: [bool; 2],
+    /// Joints that replace or follow the ones in each actor's own pose.
+    pub rows: Vec<Vec<(u8, Rigid)>>,
+    /// One bit for each of whom some part is falling away from the rest.
+    pub falling: u64,
 }
 
 impl Opened {
@@ -155,6 +157,7 @@ impl std::fmt::Debug for Opened {
 }
 
 pub(super) struct Extra {
+    room: usize,
     kernel: Kernel<Dispatch>,
     binding: Buffer,
     ties: Buffer,
@@ -208,7 +211,12 @@ fn copies<T>(
 }
 
 impl Extra {
-    fn new(s: &Skinner, spare: &Spare, vertices: &Buffer, history: &History) -> Result<Self> {
+    fn new(
+        s: &Skinner,
+        (room, spare): (usize, &Spare),
+        vertices: &Buffer,
+        history: &History,
+    ) -> Result<Self> {
         let count = spare.vertices.len() as u32;
         let usage = Usage::STORAGE_BUFFER | Usage::TRANSFER_DST;
         let g = &s.palette.gpu;
@@ -222,6 +230,7 @@ impl Extra {
             [bind, palette, live, new, ties, motion, finish]
         });
         Ok(Self {
+            room,
             kernel: Kernel::new(g, shader(), bound)?,
             binding,
             ties,
@@ -251,6 +260,11 @@ impl Extra {
 }
 
 impl Skinner {
+    /// Somebody else has the room from now on. The last frame has retired.
+    pub fn leave(&mut self, room: usize) {
+        self.extra.take_if(|extra| extra.room == room);
+    }
+
     /// Lay a wound in. Loose cloth keeps the shape of the last frame, so the
     /// next pose must not have begun.
     pub fn open(
@@ -268,8 +282,9 @@ impl Skinner {
         } = places;
         self.solved()?;
         self.wounded = true;
-        if self.extra.is_none() {
-            self.extra = Some(Extra::new(self, spare, vertices, history)?);
+        if self.extra.as_ref().is_none_or(|it| it.room != edit.room) {
+            let room = (edit.room, spare);
+            self.extra = Some(Extra::new(self, room, vertices, history)?);
         }
         let extra = self.extra.as_mut().unwrap();
         let (cloth, _) = self.cloth.as_mut().context("the clothing is away")?;

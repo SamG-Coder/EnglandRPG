@@ -8,6 +8,7 @@ use super::{review::Event, *};
 use crate::{
     accel::Binding,
     people::{Spare, Wear, cloth::Budget},
+    scene::ROOMS,
 };
 use std::io::Write;
 
@@ -132,7 +133,6 @@ fn alone(manifest: &Path) -> Result<Source> {
         });
     }
     let cloth = origins.split_off(1);
-    let layers = crate::scene::spare::LAYERS;
     Ok(Source {
         walk,
         field: manifest.with_file_name("flesh.hgf"),
@@ -141,28 +141,36 @@ fn alone(manifest: &Path) -> Result<Source> {
         strands: crate::scene::resident::strands(manifest)?,
         hair: None,
         head: vec![],
-        room: Room {
-            spare: Spare {
-                vertices: 10_000_000..10_520_000,
-                parts: 20..25,
-            },
-            stock: layers.iter().map(|l| Stock::new(l.0, l.1 as u32)).collect(),
-            vertices: 0,
-        },
     })
 }
 
-/// Both men with all that their wounds need, for a fight without a picture.
-pub(in crate::combat) fn unseen(manifests: [&Path; 2]) -> Flesh {
-    Flesh {
-        sources: manifests.map(|m| Some(Arc::new(alone(m).unwrap()))),
-        dress: [ALL; 2],
-        ..Flesh::default()
-    }
+/// One of the scene's rooms, far behind all else.
+fn empty(which: usize) -> Room {
+    let first = 10_000_000 + 520_000 * which as u32;
+    let parts = 20 + 5 * which;
+    let spare = Spare {
+        vertices: first..first + 520_000,
+        parts: parts..parts + 5,
+    };
+    let layers = crate::scene::spare::LAYERS.iter();
+    let stock = layers.map(|l| Stock::new(l.0, l.1 as u32));
+    Room::new(which, spare, stock.collect())
+}
+
+/// All of them with all that their wounds need, for a fight without a picture.
+pub(in crate::combat) fn unseen(manifests: &[&Path]) -> Flesh {
+    let sources = manifests.iter().map(|m| Some(Arc::new(alone(m).unwrap())));
+    let dress = vec![ALL; manifests.len()];
+    Flesh::of(sources.collect(), (0..ROOMS).map(empty).collect(), dress)
+}
+
+/// So many men who cannot be opened.
+pub(in crate::combat) fn closed(men: usize) -> Flesh {
+    Flesh::of(blank(men), vec![], vec![0; men])
 }
 
 impl Flesh {
-    /// Parts that lie loose and bones that are bent, of both men.
+    /// Parts that lie loose and bones that are bent, of all of them.
     pub(in crate::combat) fn undone(&self) -> usize {
         let loose: usize = self.fallen.iter().map(Vec::len).sum();
         loose + self.bends.iter().map(Vec::len).sum::<usize>()
@@ -421,9 +429,9 @@ fn flesh_storm() -> Result<()> {
         .filter(|&i| cells.insert((skin.rest(i) / 0.025).floor().as_ivec3()))
         .collect();
     let mut failed = 0;
-    let spare = source.room.spare.clone();
+    let spare = empty(0).spare;
     for round in start..start + 6 {
-        let mut body = Body::load(source.clone(), 0, ALL)?;
+        let mut body = Body::load(source.clone(), 0, empty(0), ALL)?;
         let mut drawn = Drawn::default();
         let mut sound = true;
         let mut step = 0;
@@ -519,7 +527,7 @@ fn flesh_lab() -> Result<()> {
     std::fs::create_dir_all(&case.folder)?;
     let source = Arc::new(alone(&case.resident)?);
     let walk = source.walk.clone();
-    let mut body = Body::load(source.clone(), 0, ALL)?;
+    let mut body = Body::load(source.clone(), 0, empty(0), ALL)?;
     let mut near = vec![];
     let mut bends = vec![];
     let mut lying = vec![];

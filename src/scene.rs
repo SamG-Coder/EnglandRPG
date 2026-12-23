@@ -24,6 +24,13 @@ pub(crate) mod surface_table;
 
 /// The player and the man he can fight.
 pub(crate) const FIGHTERS: usize = 2;
+/// Whoever is hurt has room on the card for his wounds and his blood: the
+/// player, and two others at most.
+pub(crate) const ROOMS: usize = 3;
+/// Who has which room.
+pub(crate) type Rooms = [Option<usize>; ROOMS];
+/// The two who fight have the first ones from the start.
+pub(crate) const AT_FIRST: Rooms = [Some(0), Some(1), None];
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -84,6 +91,8 @@ pub struct Scene {
     pub layers: layer_index::Index,
     /// Small things that somebody can put anywhere.
     pub objects: Vec<objects::Object>,
+    /// Room for what a blade lays bare. See `ROOMS`.
+    pub rooms: Vec<crate::people::Spare>,
     /// Where the hair begins, which lies behind all other surfaces.
     pub hair: Option<hair::Tail>,
 }
@@ -383,14 +392,18 @@ impl Scene {
             })
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
+        // Of those who only live there he can fight whoever has an anatomy.
+        let armed = residents.len() == FIGHTERS;
+        let files = residents.iter().chain(neighbours).enumerate();
+        let flesh = files.map(|(i, file)| armed && (i < FIGHTERS || spare::has_flesh(file)));
+        let flesh: Vec<bool> = flesh.collect();
+        let men = flesh.iter().filter(|it| **it).count();
         // Only the living village lets him change his sword.
-        let rack = (residents.len() == FIGHTERS)
-            .then(|| arms::Rack::open(!objects.is_empty(), &mut capacity))
+        let rack = armed
+            .then(|| arms::Rack::open(!objects.is_empty(), men, &mut capacity))
             .transpose()?;
-        let armed = rack.is_some();
-        if armed {
-            spare::reserve(&mut capacity);
-        }
+        let rooms = men.min(ROOMS);
+        spare::reserve(&mut capacity, rooms);
         let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
             (Vec::new(), Vec::new())
         } else {
@@ -452,6 +465,7 @@ impl Scene {
             }),
             maps,
             objects: Vec::new(),
+            rooms: Vec::new(),
             hair: None,
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen
@@ -477,9 +491,9 @@ impl Scene {
             scene.site = Some(site);
             crate::load_mark("trees planted");
         }
-        for (k, outfit) in outfits.into_iter().enumerate() {
+        for (k, (outfit, flesh)) in outfits.into_iter().zip(flesh).enumerate() {
             let manner = (k + 1).saturating_sub(residents.len());
-            outfit.append(&mut scene, manner as u32)?;
+            outfit.append(&mut scene, manner as u32, flesh)?;
             crate::load_mark(format_args!("man {k}"));
         }
         if let Some(rack) = rack {
@@ -487,9 +501,7 @@ impl Scene {
         }
         shelf.append(&mut scene)?;
         // Room for opened bodies belongs at the end.
-        if armed {
-            spare::append(&mut scene);
-        }
+        spare::append(&mut scene, rooms);
         crate::load_mark("small things");
         hair::gather(&mut scene);
         crate::load_mark("hair gathered");

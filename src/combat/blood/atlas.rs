@@ -1,6 +1,7 @@
 //! Fixed pool of small bricks shared by bodies, blades and ground, found on
 //! the graphics card through one open-addressed table. Only bricks that
 //! changed cross the bus, and only so many of them per picture.
+use crate::scene::{AT_FIRST, Rooms};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
 use std::{
@@ -21,7 +22,7 @@ pub(super) const WORDS: usize = 512;
 pub(super) const SLOTS: usize = 16384;
 /// Longest walk through the table. contact.glsl gives up at the same length.
 const REACH: usize = 24;
-pub(super) const RECEIVERS: usize = 12;
+pub(super) const RECEIVERS: usize = 16;
 /// Open wounds that the shaders can read.
 pub(super) const CUTS: usize = 16;
 /// Seconds after which the clock of the picture starts again. Every page is
@@ -66,14 +67,28 @@ impl Default for Head {
 }
 
 /// What changed since the renderer last looked.
-#[derive(Default)]
 pub(super) struct Mail {
     pub clear: bool,
+    /// Whose blood lies in which room.
+    pub rooms: Rooms,
     pub head: Head,
     /// Seconds of the encounter within one round of the clock.
     pub now: f32,
     pub entries: Vec<(u32, [u32; 2])>,
     pub pages: Vec<(u32, [u32; WORDS])>,
+}
+
+impl Default for Mail {
+    fn default() -> Self {
+        Self {
+            clear: false,
+            rooms: AT_FIRST,
+            head: Head::default(),
+            now: 0.,
+            entries: vec![],
+            pages: vec![],
+        }
+    }
 }
 
 impl Mail {
@@ -85,7 +100,7 @@ impl Mail {
             self.entries.clear();
             self.pages.clear();
         }
-        (self.head, self.now) = (new.head, new.now);
+        (self.head, self.now, self.rooms) = (new.head, new.now, new.rooms);
         if self.pages.is_empty() {
             std::mem::swap(&mut self.pages, &mut new.pages);
         }
@@ -133,8 +148,9 @@ impl Marks {
     }
 
     /// Pass on every change as bytes for an offset in the storage. Returns
-    /// one bit for every surface that carries blood, and the time.
-    pub(crate) fn deliver(&self, write: &mut dyn FnMut(usize, &[u8])) -> (u32, f32) {
+    /// one bit for every surface that carries blood, the time, and who has
+    /// which room.
+    pub(crate) fn deliver(&self, write: &mut dyn FnMut(usize, &[u8])) -> (u32, f32, Rooms) {
         self.with(|m| {
             if std::mem::take(&mut m.clear) {
                 write(TABLE_AT, &[0; SLOTS * 8]);
@@ -147,7 +163,7 @@ impl Marks {
                 write(TABLE_AT + slot as usize * 8, bytemuck::cast_slice(&row));
             }
             write(0, bytemuck::bytes_of(&m.head));
-            (m.head.stained(), m.now)
+            (m.head.stained(), m.now, m.rooms)
         })
     }
 }

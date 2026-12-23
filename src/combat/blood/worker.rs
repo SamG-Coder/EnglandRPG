@@ -13,6 +13,7 @@ use crate::{
     combat::{Make, flesh::Lost},
     footing::Footing,
     people::Weights,
+    scene::ROOMS,
 };
 use anyhow::Result;
 use glam::{Mat4, Vec3};
@@ -28,22 +29,25 @@ const PATIENCE: usize = 24;
 /// Events kept while no picture asks for them, about ten seconds.
 const MOST: usize = 1200;
 
-/// One step of the fight, copied so that the fight can go on.
+/// One step of the fight, copied so that the fight can go on. Everything goes
+/// by rooms.
 pub(super) struct Tick {
     pub bodies: Bodies,
-    pub swords: [Mat4; 2],
-    pub makes: [&'static Make; 2],
+    pub swords: [Mat4; ROOMS],
+    pub makes: [&'static Make; ROOMS],
     /// Share of the first blood pressure that is left in each body.
-    pub pressure: [f32; 2],
+    pub pressure: [f32; ROOMS],
     pub dt: f32,
 }
 
 pub(super) enum Event {
     /// The ground of this encounter.
-    Room(Box<Footing>),
+    Floor(Box<Footing>),
     Blow(Box<(Cut, Blow, Bodies)>),
-    /// The last blow has cut through a limb of this man.
+    /// The last blow has cut through a limb of the man in this room.
     Lose(usize, Lost),
+    /// The room belongs to this man from now on.
+    Enter(usize, usize),
     Tick(Box<Tick>),
     Clear,
 }
@@ -212,7 +216,7 @@ fn work(
     orders: &Receiver<Order>,
     answers: &Sender<Answer>,
 ) {
-    let mut room = None;
+    let mut floor = None;
     let mut clock = 0.;
     let mut mail = Mail::default();
     let mut count = false;
@@ -238,18 +242,21 @@ fn work(
         start = Instant::now();
         (mail, count) = (order.mail, order.count);
         for event in order.events {
+            let rooms = stage.rooms;
+            let skin = |room: usize, p| skin(rooms[room].unwrap_or(room), p);
             match event {
-                Event::Room(floor) => room = Some(floor),
-                Event::Blow(b) => stage.strike(b.0, &b.1, &b.2, skin),
-                Event::Lose(man, lost) => stage.lose(man, lost, skin),
+                Event::Floor(it) => floor = Some(it),
+                Event::Blow(b) => stage.strike(b.0, &b.1, &b.2, &skin),
+                Event::Lose(room, lost) => stage.lose(room, lost, &skin),
+                Event::Enter(room, man) => stage.enter(room, Some(man)),
                 Event::Tick(t) => {
                     clock += f64::from(t.dt);
-                    let Some(floor) = &room else {
+                    let Some(floor) = &floor else {
                         continue;
                     };
                     let around = Around {
                         bodies: &t.bodies,
-                        skin,
+                        skin: &skin,
                         floor,
                         below: &|p| (floor.ground_height(p), floor.earthen(p)),
                         pressure: t.pressure,
