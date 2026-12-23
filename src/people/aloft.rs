@@ -47,7 +47,7 @@ const GUARD: [f32; 7] = [-0.53, 0.56, -0.82, 1.27, 0.45, -0.29, -0.16];
 /// sword at his side, of his other arm and of his face.
 const BEFORE: [f32; 7] = [0.14, 0.41, 0.76, 1.62, -0.14, -0.48, 0.05];
 const BEHIND: [f32; 7] = [-0.37, 1.00, 1.59, 1.82, -1.32, -0.50, 0.06];
-const ROUND: [f32; 7] = [-0.76, 1.25, 0.85, 0.05, -1.14, -0.07, -0.11];
+const ROUND: [f32; 7] = [-0.86, 1.42, 0.80, 0.05, -1.17, -0.07, -0.13];
 /// Metres a second from which he holds it as a walker or as a runner does,
 /// and at which he does so altogether.
 const WALKS: [f32; 2] = [0.2, 1.1];
