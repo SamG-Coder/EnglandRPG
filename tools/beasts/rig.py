@@ -12,6 +12,7 @@ import scipy.sparse as sp
 import torch
 
 import pony
+from field import read
 
 FILE = Path(__file__).resolve().parents[2] / "assets/life/beasts/pony.json"
 
@@ -211,7 +212,7 @@ def lids(p, k, w):
         g, a, u = q[near] @ pony.LIDS.g, q[near] @ pony.LIDS.a, q[near] @ pony.LIDS.u
         across = np.degrees(np.arctan2(a, g))
         high = np.degrees(np.arcsin(np.clip(u / far[near], -1, 1)))
-        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(across)))
+        top, low = (read(v) for v in pony.LIDS.edges(torch.tensor(across)))
         middle = (top + low) / 2
         # The lids end at the two corners, and the skin stays with the head farther out.
         ends = np.clip((across + 62) / 16, 0, 1) * np.clip((70 - across) / 16, 0, 1)

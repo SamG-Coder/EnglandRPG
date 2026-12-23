@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 
 import pony
 import rig
+from field import read
 
 
 def ramp(a, b, x):
@@ -94,7 +95,7 @@ class Place:
         g, a, u = q[near] @ pony.LIDS.g, q[near] @ pony.LIDS.a, q[near] @ pony.LIDS.u
         across = np.degrees(np.arctan2(a, g))
         high = np.degrees(np.arcsin(np.clip(u / self.eye[near], -1, 1)))
-        top, low = (v.numpy() for v in pony.LIDS.edges(torch.tensor(across)))
+        top, low = (read(v) for v in pony.LIDS.edges(torch.tensor(across)))
         ends = ramp(-68, -56, across) * ramp(75, 63, across) * ramp(0.0345, 0.0305, self.eye[near])
         out[near] = ramp(15, 6, np.maximum(high - top, low - high)) * ends
         return out

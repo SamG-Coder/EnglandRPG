@@ -3,14 +3,16 @@ import numpy as np
 import torch
 from PIL import Image
 
+from field import read
+
 
 def surface(field):
     """Triangles where the field is zero, for both halves of the body."""
     from skimage.measure import marching_cubes
 
     # Inside is negative, and the faces look outwards.
-    v, t, _, _ = marching_cubes(field.value.numpy(), 0.0, gradient_direction="descent")
-    p = np.stack([np.interp(v[:, i], np.arange(len(a)), a.numpy()) for i, a in enumerate(field.axes)], 1)
+    v, t, _, _ = marching_cubes(read(field.value), 0.0, gradient_direction="descent")
+    p = np.stack([np.interp(v[:, i], np.arange(len(a)), read(a)) for i, a in enumerate(field.axes)], 1)
     middle = v[:, 0] < 1e-6
     p[middle, 0] = 0
     other = np.where(middle, np.arange(len(p)), np.cumsum(~middle) - 1 + len(p))

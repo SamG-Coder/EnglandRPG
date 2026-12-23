@@ -22,6 +22,7 @@ import look
 import mesh
 import pony
 import rig
+from field import read
 
 TRIANGLES = 370_000
 # Texels of the chart, and how much closer it looks at the head than at the rest.
@@ -37,7 +38,7 @@ def say(*what):
 def smooth_normals(field, p):
     """Which way the skin faces, from the field and not from the triangles."""
     s = look.Sampler(field)
-    n = s.normal(torch.tensor(p, dtype=torch.float32), 0.0012).numpy().astype(float)
+    n = read(s.normal(torch.tensor(p, dtype=torch.float32), 0.0012)).astype(float)
     n[:, 0] = np.where(np.abs(p[:, 0]) < 1e-6, 0, n[:, 0])
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
@@ -209,7 +210,7 @@ def shoe(f, toe, heel):
     x, y, z = np.arange(0.030, 0.186, h), np.arange(toe - 0.02, heel + 0.05, h), np.arange(-0.003, 0.0115, h)
     gx, gy = np.meshgrid(x, y, indexing="ij")
     flat = np.stack([gx, gy, np.full_like(gx, pony.SHOE + 0.003)], 2).reshape(-1, 3)
-    d = s(torch.tensor(flat, dtype=torch.float32)).numpy().reshape(gx.shape)
+    d = read(s(torch.tensor(flat, dtype=torch.float32))).reshape(gx.shape)
     # The hollow of the sole is not a border of the shoe.
     middle = (toe + heel) / 2
     d = np.where(np.hypot((gx - 0.107) / 0.040, (gy - middle) / 0.045) < 1, np.minimum(d, -0.02), d)

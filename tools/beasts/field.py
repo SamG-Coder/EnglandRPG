@@ -1,16 +1,25 @@
 """Bodies as distance fields: lofts, muscles and cords, blended on one grid.
 
 Axes are those of the engine: +X to his left, -Y forward, +Z up, in metres.
-Only the left half is worked out. The right half is its mirror image.
+Only the left half is worked out. The right half is its mirror image. With BEAST_CARD=1
+the numbers are worked out on the graphics card, which takes seconds instead of minutes.
 """
+import os
+
 import numpy as np
 import torch
 
 FAR = 0.25
+torch.set_default_device("cuda" if os.environ.get("BEAST_CARD") else "cpu")
 
 
 def t(values):
     return torch.as_tensor(np.asarray(values, dtype=np.float32))
+
+
+def read(tensor):
+    """The numbers of a tensor, wherever it lies."""
+    return tensor.detach().cpu().numpy()
 
 
 def join(a, b, k):
@@ -68,6 +77,19 @@ class Field:
 
     def cut(self, shape, k=0.01):
         return self._with(shape, k, carve)
+
+    def press(self, brush, clip=0.03):
+        """Push the skin out by as many metres as the brush says, or in where that is below zero."""
+        low, high = brush.bounds()
+        box = self.cut_box(low, high)
+        if any(s.stop - s.start < 2 for s in box):
+            return self
+        axes = [a[s] for a, s in zip(self.axes, box)]
+        # Only near the skin does it matter. Far from it the distances stay as they are.
+        here = self.value[box]
+        fade = (1 - (here.abs() - clip).clamp_min(0) / clip).clamp(0, 1)
+        self.value[box] = here - brush.amount(axes) * fade
+        return self
 
     def soften(self, width):
         """Let skin and fat round off everything smaller than about `width`."""
@@ -252,6 +274,108 @@ class Cord:
         return best
 
 
+class Ridge:
+    """A long swelling along a line on the skin, or a furrow where its height is below zero.
+
+    Each point has a height and a width. `full` is the shape across: 2 is a soft wave,
+    1.2 a sharp crest, 4 a flat top. With `side` the line is an edge instead: the skin is
+    raised to the left (1) or to the right (-1) of the way along the line, as seen from his
+    left, and falls back to nothing over `reach` metres. Points of two numbers lie in the side
+    view, and the line counts for all the skin from `inner` metres beside his middle outwards.
+    """
+
+    def __init__(self, points, heights, widths, full=2.0, side=0, reach=0.06, inner=None, fine=48):
+        n = len(points)
+        points = np.asarray(points, float)
+        self.flat = points.shape[1] == 2
+        if self.flat:
+            points = np.concatenate([np.zeros((n, 1)), points], 1)
+        self.inner = 0.0 if inner is None else inner
+        column = lambda v: np.broadcast_to(np.asarray(v, float).reshape(-1, 1), (n, 1))
+        line = spline(np.concatenate([np.asarray(points, float), column(heights), column(widths)], 1), fine)
+        self.line, self.high, self.wide = line[:, :3], line[:, 3], np.maximum(line[:, 4], 2e-4)
+        self.full, self.side, self.reach = full, side, reach
+
+    def bounds(self):
+        r = 2.4 * (self.reach if self.side else 1.25 * self.wide.max())
+        low, high = self.line.min(0) - r, self.line.max(0) + r
+        if self.flat:
+            low[0], high[0] = self.inner - 0.01, 1.0
+        return low.tolist(), high.tolist()
+
+    def amount(self, axes):
+        x, y, z = axes[0][:, None, None], axes[1][None, :, None], axes[2][None, None, :]
+        if self.flat:
+            t = ((x - self.inner) / 0.012).clamp(0, 1)
+            return self.across(torch.zeros(1, 1, 1), y, z) * t * t * (3 - 2 * t)
+        return self.across(x, y, z)
+
+    def across(self, x, y, z):
+        best = high = wide = left = None
+        for i in range(len(self.line) - 1):
+            a, b = self.line[i], self.line[i + 1]
+            d = b - a
+            p = [x - float(a[0]), y - float(a[1]), z - float(a[2])]
+            s = ((p[0] * float(d[0]) + p[1] * float(d[1]) + p[2] * float(d[2])) / (float(d @ d) + 1e-12)).clamp(0, 1)
+            q = [p[j] - s * float(d[j]) for j in range(3)]
+            far = q[0] ** 2 + q[1] ** 2 + q[2] ** 2
+            h = float(self.high[i]) * (1 - s) + float(self.high[i + 1]) * s
+            w = float(self.wide[i]) * (1 - s) + float(self.wide[i + 1]) * s
+            # From his left, forward is to the left of the picture and up is up.
+            l = q[2] * float(d[1]) - q[1] * float(d[2])
+            if best is None:
+                best, high, wide, left = far, h, w, l.expand_as(far)
+            else:
+                near = far < best
+                best, high = torch.where(near, far, best), torch.where(near, h, high)
+                wide, left = torch.where(near, w, wide), torch.where(near, l.expand_as(far), left)
+        far = best.sqrt()
+        if not self.side:
+            return high * torch.exp(-((far / wide) ** self.full))
+        on = far * torch.sign(left) * self.side
+        t = (0.5 + 0.5 * on / wide).clamp(0, 1)
+        # Beyond its two ends an edge fades out.
+        for a, b in ((self.line[0], self.line[1]), (self.line[-1], self.line[-2])):
+            d = (a - b) / np.linalg.norm(a - b)
+            past = (x - float(a[0])) * float(d[0]) + (y - float(a[1])) * float(d[1]) + (z - float(a[2])) * float(d[2])
+            high = high * torch.exp(-((past.clamp_min(0) / (0.35 * self.reach)) ** 2))
+        return high * t * t * (3 - 2 * t) * torch.exp(-((far / self.reach) ** 2))
+
+
+class Swell:
+    """A soft hill, or a dent where its height is below zero. `turn` holds its axes as rows."""
+
+    def __init__(self, centre, axes, height, turn=None, full=2.0, inner=None):
+        self.c, self.r, self.high, self.full = np.asarray(centre, float), np.asarray(axes, float), height, full
+        self.flat = len(self.c) == 2
+        self.inner = 0.0 if inner is None else inner
+        if self.flat:
+            # In the side view `turn` is the slope of the first axis in degrees, 0 level and 90 upright.
+            a = np.radians(turn or 0)
+            turn = [[1, 0, 0], [0, np.cos(a), np.sin(a)], [0, -np.sin(a), np.cos(a)]]
+            self.c, self.r = np.array([0, *self.c]), np.array([1.0, *self.r])
+        self.e = np.eye(3) if turn is None else np.asarray(turn, float)
+
+    def bounds(self):
+        reach = 2.3 * (np.abs(self.e) * self.r[:, None]).sum(0)
+        low, high = self.c - reach, self.c + reach
+        if self.flat:
+            low[0], high[0] = self.inner - 0.01, 1.0
+        return low.tolist(), high.tolist()
+
+    def amount(self, axes):
+        if self.flat:
+            t = ((axes[0][:, None, None] - self.inner) / 0.012).clamp(0, 1)
+            return self.hill([torch.zeros(1), axes[1], axes[2]]) * t * t * (3 - 2 * t)
+        return self.hill(axes)
+
+    def hill(self, axes):
+        p = [axes[0][:, None, None] - float(self.c[0]), axes[1][None, :, None] - float(self.c[1]),
+             axes[2][None, None, :] - float(self.c[2])]
+        far = sum((sum(float(self.e[i][j]) * p[j] for j in range(3)) / float(self.r[i])) ** 2 for i in range(3))
+        return self.high * torch.exp(-(far ** (self.full / 2)))
+
+
 def ball(centre, axes, turn=None, full=2.0):
     """An ellipsoid. `turn` holds its three axes as rows, or it lies along X, Y and Z."""
     e = np.eye(3) if turn is None else np.asarray(turn, float)
@@ -263,32 +387,38 @@ def ball(centre, axes, turn=None, full=2.0):
 class Slit:
     """The opening between two lids, seen from the middle of the ball.
 
-    `along` runs from the rear corner to the front one, `up` to the brow. The edges
-    are given in degrees from the middle: the two corners, then the upper and the lower lid.
+    `along` runs from the rear corner to the front one. `rows` give the two edges in degrees
+    above the middle at each place along it, from the rear corner (-`rear`) to the front one.
     """
     even = False
 
-    def __init__(self, centre, radius, gaze, along, rear, front, upper, lower, reach=0.05):
+    def __init__(self, centre, radius, gaze, along, rear, front, rows, reach=0.05):
+        from scipy.interpolate import PchipInterpolator
+
         self.c, self.r, self.reach = np.asarray(centre, float), radius, reach
         g = np.asarray(gaze, float) / np.linalg.norm(gaze)
         a = np.asarray(along, float) - g * (np.asarray(along, float) @ g)
         a /= np.linalg.norm(a)
         u = np.cross(g, a)
         self.g, self.a, self.u = g, a, u if u[2] > 0 else -u
-        self.rear, self.front, self.upper, self.lower = rear, front, upper, lower
+        self.rear, self.front = rear, front
+        rows = np.asarray(rows, float)
+        self.table = PchipInterpolator(rows[:, 0], rows[:, 1:])(np.linspace(0, 1, 256)).astype(np.float32)
 
     def bounds(self):
         return (self.c - self.reach).tolist(), (self.c + self.reach).tolist()
 
+    def at(self, across, high, r):
+        """A place by its two angles as seen from the middle of the ball, so far from it."""
+        h, w = np.radians(high), np.radians(across)
+        return self.c + r * (np.cos(h) * (np.cos(w) * self.g + np.sin(w) * self.a) + np.sin(h) * self.u)
+
     def edges(self, across):
         """How high the two lids stand above each place along the slit, in degrees."""
-        s = ((across + self.rear) / (self.front + self.rear)).clamp(0, 1)
-        arch = (4 * s * (1 - s)).clamp_min(0)
-        # The upper lid is highest in front of the middle, and the front corner is drawn down.
-        top = self.upper * arch ** 0.60 * (1 + 0.30 * (s - 0.5))
-        low = -self.lower * arch ** 0.80 * (1 - 0.20 * (s - 0.5))
-        droop = -9.0 * s ** 3
-        return top + droop, low + droop
+        s = ((across + self.rear) / (self.front + self.rear)).clamp(0, 1) * 255
+        i = s.long().clamp(0, 254)
+        f, rows = s - i, t(self.table).to(s.dtype)
+        return tuple(rows[i, k] * (1 - f) + rows[i + 1, k] * f for k in range(2))
 
     def distance(self, axes):
         p = [axes[0][:, None, None] - float(self.c[0]), axes[1][None, :, None] - float(self.c[1]),
@@ -301,6 +431,54 @@ class Slit:
         top, low = self.edges(across)
         outside = torch.maximum(torch.maximum(high - top, low - high), torch.maximum(across - self.front, -self.rear - across))
         return torch.maximum(torch.deg2rad(outside) * r, self.r - r)
+
+
+class Cup:
+    """An ear: a shell round a bowed line, open on one side and drawn out to a point.
+
+    `rows` hold for shares of the way from root to tip: how far the line has moved aside,
+    half the width, how deep the shell is, and where the opening begins on the way from the
+    bottom of the shell (-1) to its other side (1).
+    """
+    even = False
+
+    def __init__(self, root, tip, open_way, rows, thick):
+        from scipy.interpolate import PchipInterpolator
+
+        self.a, self.b, self.thick = np.asarray(root, float), np.asarray(tip, float), thick
+        self.axes3 = frame(self.b - self.a, open_way)
+        self.length = np.linalg.norm(self.b - self.a)
+        rows = np.asarray(rows, float)
+        self.table = PchipInterpolator(rows[:, 0], rows[:, 1:])(np.linspace(0, 1, 24)).astype(np.float32)
+        self.size = rows[:, 1:4].__abs__().max()
+
+    def bounds(self):
+        r = 2 * self.size
+        return (np.minimum(self.a, self.b) - r).tolist(), (np.maximum(self.a, self.b) + r).tolist()
+
+    def distance(self, axes):
+        p = [axes[0][:, None, None] - float(self.a[0]), axes[1][None, :, None] - float(self.a[1]),
+             axes[2][None, None, :] - float(self.a[2])]
+        u, w, n = [sum(float(r[i]) * p[i] for i in range(3)) for r in self.axes3]
+        at = (u / self.length).clamp(0, 1) * 23
+        i = at.long().clamp(0, 22)
+        f = (at - i)[..., None]
+        rows = t(np.concatenate([2 * self.table[:1] - self.table[1:2], self.table, 2 * self.table[-1:] - self.table[-2:-1]]))
+        a, b, c, d = rows[i], rows[i + 1], rows[i + 2], rows[i + 3]
+        smooth = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+        aside, wide, deep, gate = (smooth[..., k] for k in range(4))
+        w = w - aside
+
+        def tube(wide, deep):
+            r = (w * w + n * n).sqrt().clamp_min(1e-6)
+            return r * (1 - 1 / ((w / wide.clamp_min(4e-4)) ** 2 + (n / deep.clamp_min(4e-4)) ** 2).sqrt().clamp_min(0.05))
+
+        past = torch.maximum(-u, u - self.length)
+        shell = torch.maximum(tube(wide, deep), past)
+        hollow = tube(wide - self.thick, deep - self.thick)
+        # The opening is cut off level, and its edge stays round.
+        shell = -join(-shell, -(n - gate * deep), 0.003)
+        return -join(-shell, hollow, 0.002)
 
 
 class Socket:

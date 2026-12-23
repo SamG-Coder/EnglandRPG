@@ -8,6 +8,7 @@ import torch
 
 import coat
 import pony
+from field import read
 
 UP = np.array([0, 0, 1.0])
 # The faces between two rings of three corners, in the order that the engine asks for.
@@ -22,10 +23,10 @@ class Body:
         self.s = sampler
 
     def far(self, p):
-        return self.s(torch.tensor(p, dtype=torch.float32)).numpy().astype(float)
+        return read(self.s(torch.tensor(p, dtype=torch.float32))).astype(float)
 
     def out(self, p):
-        return self.s.normal(torch.tensor(p, dtype=torch.float32), 0.002).numpy().astype(float)
+        return read(self.s.normal(torch.tensor(p, dtype=torch.float32), 0.002)).astype(float)
 
     def clear(self, p, room, rounds=3):
         """Push places out until they have so much room above the skin."""

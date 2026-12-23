@@ -3,6 +3,8 @@ import numpy as np
 import torch
 from PIL import Image
 
+from field import read
+
 
 class Sampler:
     def __init__(self, field):
@@ -156,7 +158,7 @@ def picture(field, eye, to, fov=30, size=(900, 700), floor=True, light=None, ton
     fade = torch.exp(-(s[seen] / 25.0))
     image[seen] = torch.where(fl, value * fade + 0.8 * (1 - fade), value)
     image = image.clamp(0, 1) ** (1 / 2.0)
-    out = Image.fromarray((image.reshape(size[1], size[0]).numpy() * 255).astype(np.uint8))
+    out = Image.fromarray((read(image.reshape(size[1], size[0])) * 255).astype(np.uint8))
     if path:
         out.save(path)
     return out
