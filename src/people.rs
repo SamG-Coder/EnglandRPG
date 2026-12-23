@@ -27,6 +27,7 @@ mod record;
 pub use record::Recorded;
 mod rest;
 pub(crate) use rest::{Posture, Press, Seat, seats};
+pub(crate) mod ride;
 mod skeleton;
 mod stance;
 mod stride;

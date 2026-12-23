@@ -11,6 +11,7 @@ mod lanes;
 mod live;
 #[cfg(test)]
 mod probe;
+mod saddle;
 mod skin;
 mod sleeve;
 mod support;
@@ -26,6 +27,7 @@ use bytemuck::{Pod, Zeroable};
 use close::Close;
 use glam::{Quat, Vec2, Vec3, Vec4};
 use lanes::{Lane, Points, Turns, WIDE, columns};
+pub(crate) use saddle::Saddle;
 use std::sync::Arc;
 
 const RATE: f32 = 120.;

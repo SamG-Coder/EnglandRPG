@@ -230,7 +230,7 @@ fn the_seat_presses_flesh_and_clothes_flat_and_keeps_their_order() {
     // His knees at the height of the hips, lower, and drawn up.
     for knee in [[0.02, -0.03, 0.47], [0.02, -0.02, 0.38], [0.02, 0.08, 0.74]] {
         let knee = Vec3::from(knee);
-        let press = Press::new(hip, knee, top).unwrap();
+        let press = Flat::new(hip, knee, top).unwrap();
         let pairs = flesh(hip, knee, 0.13).zip(flesh(hip, knee, 0.15));
         for (inner, outer) in pairs {
             let [a, b] = [inner, outer].map(|p| press.point(p));
@@ -258,7 +258,7 @@ fn a_man_who_stands_has_no_seat_below_his_thighs() {
         edge: 0.1,
     };
     for knee in [hip - Vec3::Z * 0.4, hip - Vec3::new(0., 0.2, 0.35)] {
-        assert!(Press::new(hip, knee, top).is_none());
+        assert!(Flat::new(hip, knee, top).is_none());
     }
 }
 

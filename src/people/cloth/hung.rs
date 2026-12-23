@@ -10,8 +10,9 @@ mod over;
 mod tests;
 
 use super::{
-    Air, Bend, Correction, Frame, Pattern, Region, Rigid, STEP, Walk, Weights, asset, bent,
+    Air, Bend, Correction, Frame, Pattern, Region, Rigid, STEP, Saddle, Walk, Weights, asset, bent,
     lanes::{Field, Lane, Points, Turns, WIDE, columns},
+    live::saddle,
     skin::{Bones, Bound},
     weights,
 };
@@ -20,7 +21,7 @@ use crate::people::{
     skeleton::{ARM, CHEST, FOREARM, HAND, PELVIS, limb},
 };
 use asset::Hang;
-use glam::{Vec3, Vec4};
+use glam::{Quat, Vec3, Vec4};
 use grid::Grid;
 use over::Over;
 
@@ -66,6 +67,8 @@ const APART: f32 = 0.12;
 const BEYOND: f32 = 0.2;
 /// Speed that remains along a surface that the cloth touches.
 const SLIP: f32 = 0.5;
+/// The same on the leather of a saddle.
+const STICKS: f32 = 0.2;
 /// Share of its error that each thread around the garment gives up at once.
 const SHARE: f32 = 0.42;
 /// Least that a thread runs on in its own direction over the body, as a share
@@ -599,6 +602,9 @@ pub(super) struct Hung {
     ground: Option<Ground>,
     /// Some of the cloth is close to the ground.
     low: bool,
+    /// The saddle under him at both ends of the way, and in this step.
+    saddles: [Option<Saddle>; 2],
+    saddle: Option<Saddle>,
     /// Mail that lies on it.
     over: Option<Over>,
 }
@@ -691,6 +697,8 @@ impl Hung {
             spin: vec![1.; size],
             ground: None,
             low: false,
+            saddles: [None; 2],
+            saddle: None,
             over: None,
             grid,
         };
@@ -1092,6 +1100,7 @@ impl Hung {
         for side in &mut self.sides[1] {
             side.change_basis(basis);
         }
+        self.saddles[1] = self.saddles[1].map(|it| it.seen(basis));
         if let Some(over) = &mut self.over {
             over.change_basis(&self.grid, basis.rotation);
         }
@@ -1200,6 +1209,13 @@ impl Hung {
         }
         self.goal.swap(0, 1);
         self.sides.swap(0, 1);
+        self.saddles[0] = self.saddles[1];
+        self.saddles[1] = saddle(frame).map(|it| {
+            it.seen(Rigid {
+                rotation: Quat::IDENTITY,
+                offset: frame.root,
+            })
+        });
         let root = Points::all(frame.root);
         let weight = Lane::all(GRAVITY);
         let zero = Lane::all(0.);
@@ -1280,6 +1296,7 @@ impl Hung {
         self.v.clear();
         self.body.was.copy_from_slice(&self.body.now);
         self.sides[0] = self.sides[1];
+        self.saddles[0] = self.saddles[1];
         self.grid.gather(&self.x, &mut self.base);
         self.grid.weld(&mut self.x, &mut self.base);
         self.facing();
@@ -1288,6 +1305,10 @@ impl Hung {
     #[inline(always)]
     fn step(&mut self, t: f32, dt: f32, rate: f32, air: Air) {
         self.body.advance(t);
+        self.saddle = match self.saddles {
+            [Some(a), Some(b)] => Some(a.between(b, t)),
+            [_, now] => now,
+        };
         self.fall(t, dt, rate, air);
         self.grid.gather(&self.x, &mut self.base);
         self.meet(t);
@@ -1713,6 +1734,16 @@ impl Hung {
                 self.x.set(b, q - e);
             }
         }
+        if let Some(saddle) = self.saddle {
+            for &[i, _] in &self.grid.lanes {
+                let i = i as usize;
+                let x = self.x.load(i);
+                let (n, off) = saddle.off(x);
+                let push = (zero - off).max(zero).min(Lane::all(0.03));
+                self.x.store(i, x + n * push);
+            }
+        }
+        // The flesh comes last. What he sits on is out of sight.
         let far = Lane::all(-BEYOND);
         for &[i, _] in &self.grid.lanes {
             let i = i as usize;
@@ -1764,6 +1795,10 @@ impl Hung {
             let over = x.dot(self.plane.load(i)) - Lane::load(&self.depth, i);
             let grip = over.below(near, Lane::all(SLIP), one);
             let grip = x.dot(up).below(floor, Lane::all(0.1), grip);
+            let grip = match self.saddle {
+                Some(saddle) => saddle.off(x).1.below(near, Lane::all(STICKS), grip),
+                None => grip,
+            };
             self.v.store(i, carried + (v - carried) * grip);
         }
     }

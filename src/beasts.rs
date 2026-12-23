@@ -245,7 +245,6 @@ impl Build {
     }
 
     /// A named place on him in the world, such as "seat" or "bit-left".
-    #[cfg_attr(not(test), expect(dead_code, reason = "a rider asks for it"))]
     pub(crate) fn point(&self, frame: &Frame, name: &str) -> Option<Vec3> {
         let (_, joint, at) = self.points.iter().find(|it| it.0 == name)?;
         Some(Self::carries(frame, *joint).point(*at))
@@ -254,6 +253,29 @@ impl Build {
     /// The same place in the square stance, as seen from himself.
     pub(crate) fn rest(&self, name: &str) -> Option<Vec3> {
         self.points.iter().find(|it| it.0 == name).map(|it| it.2)
+    }
+
+    /// Take a stirrup so far to a foot that lies in it. `foot` is the place of
+    /// its sole on the tread and how it is turned, in the square stance. The
+    /// strap goes to it from the saddle, drawn up or let down as he needs it.
+    pub(crate) fn stirrup(&self, frame: &mut Frame, left: bool, foot: Rigid, share: f32) {
+        let (joint, name) = [(50, "tread-right"), (51, "tread-left")][usize::from(left)];
+        let Some(tread) = self.rest(name) else {
+            return;
+        };
+        let top = self.at[joint];
+        let [hangs, wants] = [tread, tread.lerp(foot.offset, share)].map(|p| (p - top).normalize());
+        let ahead = foot.rotation * Vec3::NEG_Y;
+        let turned = Quat::from_rotation_z(share * ahead.x.atan2(-ahead.y));
+        let rotation = Quat::from_rotation_arc(hangs, wants) * turned;
+        let own = Rigid {
+            rotation,
+            offset: tread.lerp(foot.offset, share) - rotation * tread,
+        };
+        frame.joints[joint] = frame.joints[TRUNK]
+            .then(STORED)
+            .then(own)
+            .then(STORED.undo());
     }
 
     /// Put a hoof where `hoof` takes it from the square stance. The limb folds
