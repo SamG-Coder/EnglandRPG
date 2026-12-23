@@ -215,10 +215,10 @@ class Shirt(unittest.TestCase):
         cls.man = mannequin()
         cls.shape = mail.shape(cls.man)
         cls.surface = wrapped(cls.man, cls.shape, mail.pit(0.0))
+        cls.place = mail.lattice(cls.surface, cls.shape)
 
     def test_links_cover_body_shoulders_and_sleeves_without_a_hole(self):
-        place = mail.lattice(self.surface, self.shape)
-        p, arm = place["point"], place["arm"] > 0.5
+        p, arm = self.place["point"], self.place["arm"] > 0.5
         high = p[:, 2] > mail.pit(0.0)
         for name, part in (("sleeves", arm), ("body", ~arm & ~high), ("shoulders", ~arm & high)):
             with self.subTest(part=name):
@@ -233,7 +233,7 @@ class Shirt(unittest.TestCase):
         self.assertLessEqual(tree.query(inside)[0].max(), mail.HOLE)
 
     def test_links_reach_the_four_that_they_go_through(self):
-        net = mail.Net(self.surface, mail.lattice(self.surface, self.shape), links.ROW)
+        net = mail.Net(self.surface, self.place, links.ROW)
         p, (a, b) = net.place["point"], net.pairs.T
         self.assertGreater(((net.four >= 0).sum(1) == 4).mean(), 0.95)
         # Here the shoulders have not come down on the man yet.
@@ -241,6 +241,24 @@ class Shirt(unittest.TestCase):
         a, b = a[low[a] & low[b]], b[low[a] & low[b]]
         self.assertLess(np.percentile(np.linalg.norm(p[a] - p[b], axis=1), 95), 1.03 * links.OPEN)
         self.assertLess((net.place["odd"][a] == net.place["odd"][b]).mean(), 0.06)
+
+    def test_the_coat_has_links_of_its_own_where_it_carries_none_of_the_shirt(self):
+        coat = self.surface
+        moving = motion.Motion(coat, self.man, motion.looseness(coat, self.man), 4.0)
+        middle = coat.point["back"][150, 90]
+        gap = np.linalg.norm(self.place["point"] - middle, axis=1) < 45.0
+        place = {k: v[~gap] for k, v in self.place.items()}
+        seat = mail.held(place, moving)
+        more, below = mail.lining(coat, moving, place, seat)
+        self.assertEqual(more.keys(), place.keys())
+        foot, out = moving.foot(below)
+        np.testing.assert_allclose(more["point"], foot + mail.SEAT * out, atol=1e-6)
+        own = np.linalg.norm(foot - middle, axis=1) < 60.0
+        self.assertGreater(own.sum(), 0.7 * gap.sum())
+        spots = coat.list(coat.point)
+        spots = spots[np.linalg.norm(spots - middle, axis=1) < 60.0]
+        carried = np.concatenate((foot, moving.foot(seat)[0]))
+        self.assertLess(cKDTree(carried).query(spots)[0].max(), 1.2 * mail.HOLE)
 
     def test_rows_beside_a_seam_get_one_distance_again(self):
         # The cut lies flat on a table, back under front.

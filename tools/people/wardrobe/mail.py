@@ -33,6 +33,8 @@ PITCH = 8.6  # from link to link along a row of the cut
 LEAST = 4.7  # between the middles of two links
 HOLE = 6.6  # a place so far from the middle of every link is a hole
 RIM = 22.0  # so far the links may draw back from an open edge
+MOUTH = 60.0  # and so far one looks into a wide sleeve
+SEAT = aketon.CREST + GAP  # from the middle of the padding to a link that lies on it
 ARMS = 1.0, 2.0  # what marks the links of the sleeves in the order of the cut
 
 
@@ -80,8 +82,10 @@ def shape(man):
     drop = under - aketon.level(h) + 16.0
     round_ = 2 * np.pi * GAP
     chest = max(aketon.girth(man, under - 12.0 * k) for k in range(5)) + round_ + 84.0
-    hips = max(aketon.girth(man, 900.0 + 0.6 * h + 12.0 * k) for k in range(-6, 5)) + round_ + 120.0
-    waist = chest - 40.0
+    hips = max(aketon.girth(man, 900.0 + 0.6 * h + 12.0 * k) for k in range(-10, 5)) + round_ + 120.0
+    # A man can be stouter where the girdle goes round than under his arms.
+    belly = max(aketon.girth(man, aketon.level(h) + 12.0 * k) for k in range(-3, 4)) + round_ + 60.0
+    waist = max(chest - 40.0, belly)
     return cut.Cut(
         chest=chest / 4.0,
         waist=waist / 4.0,
@@ -515,6 +519,61 @@ def lattice(surface, shape):
     return net.place
 
 
+def held(place, motion):
+    """The cell of the coat that carries each link. Beside an armhole that is
+    the nearer one of body and sleeve, whichever part of the shirt it is in."""
+    p, arm = place["point"], place["arm"] > 0.5
+    seats = [motion.seat(p, np.full(len(p), part)) for part in (False, True)]
+    feet = [motion.foot(seat) for seat in seats]
+    away = [length(p - foot) for foot, _ in feet]
+    alike = (feet[0][1] * feet[1][1]).sum(1) > 0.0
+    arm = np.where(alike, away[1] < away[0], arm)
+    return np.where(arm[:, None], seats[1], seats[0])
+
+
+def beside(at, out, by, way, most=30.0):
+    """How far along the coat the next link is that a place on it carries."""
+    away, k = cKDTree(by).query(at, 24, distance_upper_bound=most, workers=4)
+    k = np.where(np.isfinite(away), k, 0)
+    along = np.abs(((by[k] - at[:, None]) * out[:, None]).sum(-1)) < 7.0
+    along &= (way[k] * out[:, None]).sum(-1) > 0.3
+    return np.where(along, away, most).min(1)
+
+
+def lining(coat, motion, place, seat):
+    """Rows of links on the coat itself, wherever it carries none of the shirt.
+
+    That is inside its folds, and where the shirt hangs clear of it. Nobody
+    sees them until he lifts an arm or bends. Then a fold opens, and without
+    them the padding would show."""
+    row, seats = Row(), []
+    tree = cKDTree(place["point"])
+    carried = motion.foot(seat)
+    for name in cut.NAMES:
+        piece = Piece(coat, name)
+        low, high = (f(piece.flat.reshape(-1, 2), axis=0) for f in (np.min, np.max))
+        j, i = np.meshgrid(*(np.arange(int(d / s) + 2) for d, s in zip((high - low)[::-1], (links.ROW, PITCH))), indexing="ij")
+        q = np.stack((low[0] + (i + 0.5 * (j % 2)) * PITCH, low[1] + (j + 0.5) * links.ROW), -1).reshape(-1, 2)
+        own = piece.inside(q, 2.0)
+        chart = piece.find(q[own])
+        fine = np.isfinite(chart).all(1)
+        chart, j = chart[fine], j.ravel()[own][fine]
+        motion.attach(name, chart / aketon.DETAIL)
+        cells = motion.maps.pop()
+        foot, out = motion.foot(cells)
+        # Not beyond a hem, and not where one sees the coat in a sleeve.
+        point = foot + SEAT * out
+        _, near = tree.query(point)
+        clear = place["edge"][near] > np.where(place["arm"][near] > 0.5, MOUTH, RIM)
+        clear &= beside(foot, out, *carried) > HOLE
+        _, along, up = piece.take(chart[clear])
+        arm = dict(zip(cut.SLEEVES, ARMS, strict=True)).get(name, 0.0)
+        row.add(point=point[clear], along=along, up=up, pitch=PITCH, row=j[clear], turn=-1.0, arm=arm, edge=2.0 * MOUTH)
+        seats.append(cells[clear])
+    more = row.all()
+    return dict(more, odd=more["row"] % 2 > 0), np.concatenate(seats)
+
+
 def worn(place, h):
     """Shares of sweat and of rubbing at each link."""
     p = place["point"].copy()
@@ -534,11 +593,13 @@ def make(folder, outer, inner, motion, legs, man):
     padded = Padded(outer, inner, legs, man)
     surface, _, waist = fit(padded)
     place = lattice(surface, shape(padded))
+    seat = held(place, motion)
+    more, below = lining(inner, motion, place, seat)
+    place = {k: np.concatenate((place[k], more[k])) for k in place}
     centre, along, up = (studio(place[k]) for k in ("point", "along", "up"))
     points, normals, faces = links.rings(centre, along, up, place["pitch"], place["odd"], 1279)
     count = points.shape[1]
-    seat = motion.seat(place["point"], place["arm"] > 0.5)
-    motion.maps.append(np.repeat(seat, count, 0))
+    motion.maps.append(np.repeat(np.concatenate((seat, below)), count, 0))
     wet, rubbed = worn(place, man.h)
 
     def village(a):
