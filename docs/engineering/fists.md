@@ -27,7 +27,7 @@ Nothing was found about how people of the fourteenth century struck, nor about t
 - **The order.** Hips, chest, shoulder and hand each have their own clock in one blow (`CHAIN`). Because the chest is ahead of the hand, the elbow first bends a little more and then opens within the last tenth of a second, as it was measured. R
 - **The times.** A click lands after about a quarter of a second, a heavy blow about as long after he lets go. Both are within the 0.21 to 0.40 s of the boxers. The hand is back 0.24 s after it has met something, as with people who do not box. R
 - **The speed.** The hand is fastest after three quarters of its time. He means to go 7 cm through his mark, so that it still has about three quarters of its best speed where it meets the skin. R
-- **The distance.** A blow lands well from 0.94 m between the two men, a heavy one from 1.02 m. There the elbow is as far open as it was with the boxers. From farther off he steps in first. R
+- **The distance.** A blow lands well from 0.92 m between the two men, a heavy one from 1.02 m. There the elbow is as far open as it was with the boxers. From farther off he steps in first. R
 - **The turn.** A heavy blow turns the chest by about 75°, a quick one by about 45°. The hips have a little more than half of it. A neighbour turns less than a karate team. C
 - **The weight.** 2.4 kg behind a quick fist and 3.8 behind a heavy one. C
 - **The head** is a weight on a spring. Both numbers of it are reckoned from the volunteers, once for a neck that is ready and once for one that is not. So whoever does not see a blow coming is turned further and is dazed by 1.4 times as much. R

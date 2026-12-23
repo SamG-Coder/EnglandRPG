@@ -41,7 +41,7 @@ const SEES: f32 = 0.35;
 /// time that it gets there, and no farther than this, quick and heavy, in
 /// metres.
 const THROUGH: f32 = 0.07;
-const REACHES: [f32; 2] = [0.93, 1.08];
+const REACHES: [f32; 2] = [0.97, 1.08];
 /// It stays where it met something for so long, and is back before him after
 /// so many seconds more: people without training take 0.235 s for that
 /// (Khasanshin 2021). The other one may be on its way by then.
@@ -59,7 +59,7 @@ const BESIDE: f32 = 1.05;
 /// Metres between the two from which a quick and a heavy blow land well, with
 /// the elbow nearly straight, and how fast he steps in for that. The hips of a
 /// boxer go forward at 1.6 m/s (Cheraghi 2014). R
-const LANDS: [f32; 2] = [0.94, 1.02];
+const LANDS: [f32; 2] = [0.92, 1.02];
 const STEPS: [f32; 2] = [1.6, 2.2];
 /// From farther off he steps in first and holds the blow back until so much of
 /// that way is left, in metres, or for so many seconds at the most. He goes
@@ -84,6 +84,8 @@ const TRUNK_BACK: f32 = 10.;
 const DAMPS: f32 = 0.6;
 /// Neither turns faster than this from a fist, trunk and head. C
 const FASTEST: [f32; 2] = [2.6, 14.];
+/// A hand that comes slower than this only touches him, in metres a second. C
+const TOUCHES: f32 = 1.5;
 /// Joules in his head or his trunk that make him let go of a blow which he
 /// still holds back. One on its way goes on. C
 const SHAKES: f32 = 40.;
@@ -530,16 +532,24 @@ impl Duel {
         Some((at - man.last.as_ref()?.root).with_z(0.))
     }
 
-    /// He steps in when the other one is a little out of reach.
-    pub(super) fn steps_in(&self, from: Vec3) -> Vec2 {
-        let fists = &self.fighters[0].fists;
+    /// He steps in when the other one is a little out of reach, and after him
+    /// when he gives ground.
+    pub(super) fn steps_in(&self, from: Vec3, dt: f32) -> Vec2 {
+        let [man, other] = &self.fighters;
+        let fists = &man.fists;
         // One that he holds back waits for its moment.
-        if !fists.strikes() || fists.down || fists.aim.is_none() {
+        if !fists.strikes() || fists.down || fists.aim.is_none() || dt <= 0. {
             return Vec2::ZERO;
         }
         let way = (self.rival.eye - from).truncate();
         let far = (way.length() - fists.of(LANDS)).max(0.);
-        way.normalize_or_zero() * (9. * far).min(fists.of(STEPS))
+        let way = way.normalize_or_zero();
+        let gives = (other.last.as_ref().zip(other.earlier.as_ref()))
+            .map_or(0., |(now, before)| {
+                (now.root - before.root).truncate().dot(way) / dt
+            });
+        let after = gives.max(0.) * (far / 0.03).min(1.);
+        way * (9. * far + after).min(fists.of(STEPS))
     }
 
     /// Who has his fists before him, and what each of them strikes at.
@@ -585,7 +595,9 @@ impl Duel {
                 continue;
             };
             self.fighters[i].holds_back(&mut frames[i], touch.share);
-            self.lands(i, &touch, &frames[1 - i]);
+            if touch.velocity.length() > TOUCHES {
+                self.lands(i, &touch, &frames[1 - i]);
+            }
         }
     }
 
