@@ -465,7 +465,7 @@ pub(super) mod tests {
 
     #[test]
     fn at_dawn_and_dusk_they_open_for_the_shade_and_not_for_the_open_land() {
-        for (hour, most) in [(6.2, 1.5), (17.6, 1.5), (12., 0.), (0., 0.)] {
+        for (hour, most) in [(6.2, 1.5), (17.8, 1.5), (12., 0.), (0., 0.)] {
             let light = on(14, hour);
             assert!(
                 (most..=SHADE).contains(&(SHADE * light.dusk)),
