@@ -53,9 +53,9 @@ With [Streamline installed](docs/running.md#reflex-and-frame-generation), suppor
 
 An experiment in a mode of its own. Day and night pass, the people of the village go to work, to church and to bed, and everybody knows only what they have seen or been told. The player can
 
-- take off and put on each garment, wear a sword at the side and light a torch at the hearth
+- take off and put on each garment and a harness of mail, wear a sword in its scabbard and light a torch at the hearth
 - earn a wage, buy, sell and owe money, eat, drink, sit down and sleep
-- fight, and run into trouble with the owner of a stolen thing, the neighbours and the constable.
+- fight or give up, and run into trouble with the owner of a stolen thing, the neighbours, the constable and the watch at night.
 
 It needs [fitted characters](tools/people/README.md), who are not part of the repository. [How to start it, and all the keys](docs/running.md#the-living-village) · [What works and what is still missing](docs/production/systems.md#how-far-they-are)
 

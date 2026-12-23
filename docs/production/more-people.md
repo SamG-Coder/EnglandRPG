@@ -61,22 +61,22 @@ Only men have bodies in this round too, because the owner wants men only until t
 
 ## Upkeep
 
-- [ ] No place in the code counts on four men
-- [ ] The two exceptions for unused code in `src/main.rs` and `src/viewer.rs` are gone, and with them whatever nobody calls
+- [ ] No place in the code counts on a fixed number of men. There is room for eight now
+- [x] The two exceptions for unused code in `src/main.rs` and `src/viewer.rs` are gone, and with them whatever nobody calls
 - [ ] Files above 1,500 lines are cut where they have a joint
-- [ ] README, [running](../running.md), [handover](handover.md) and [plan](plan.md) say what is true now
+- [x] README, [running](../running.md), [handover](handover.md) and [plan](plan.md) say what is true now
 - [ ] One command measures speed and memory and compares them with the last accepted state
-- [ ] Dependencies checked for known faults
-- [ ] Finished branches, work folders and superseded programs cleared
+- [x] Dependencies checked for known faults. Nineteen have a page at rustsec.org, and in our versions only [`ttf-parser`](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) has an open one: nobody maintains it any more. It reads the game's own font and nothing else. The other 24 have no page there
+- [x] Finished branches, work folders and superseded programs cleared
 
 ## How far they are
 
 | Piece | State |
 |---|---|
-| Smaller people | Being built |
-| Steps | Being built |
-| A crowd | After the hand-in of the running features |
-| Coming and going | After smaller people |
-| Time | After the hand-in of the running features, because it needs a quiet machine |
-| Men | After the steps |
-| Upkeep | Begun |
+| Smaller people | Done. One more man with the full model takes 491 MiB |
+| Steps | Not in the game. A draft that thins out faces is put aside and has never been compiled |
+| A crowd | Room for eight men, 2,048 parts and maps for all of them |
+| Coming and going | Not begun |
+| Time | Not begun |
+| Men | Richard Dobson, the grave, is the sixth |
+| Upkeep | The list above |

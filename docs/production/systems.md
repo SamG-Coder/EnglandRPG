@@ -124,20 +124,20 @@ Each piece is one subagent with its own copy of the project. It first delivers s
 
 ### How far they are
 
-As of 23 December 2026. What stands in the second column can be played with `--live`. On that afternoon the owner put [more people at once](more-people.md), speed and upkeep before everything in the third column.
+As of the evening of 23 December 2026. What stands in the second column can be played with `--live`. The pieces that were under way have been finished and joined, and nobody works on the third column now. Before it the owner has put [more people at once](more-people.md), speed and upkeep.
 
-| Piece | In the game | Still being made |
+| Piece | In the game | Open |
 |---|---|---|
-| Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight | Eyes that measure what they see, warmer firelight, stars |
-| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
+| Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight. Eyes that open by a hearth and at night and close at noon, and a warmer light from the fire | Stars, calmer eyes when he walks past a hearth |
+| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads and smaller corners: one more man takes 491 MiB on the card, a third of what he took at first | Cloth in less time, [lighter forms](more-people.md) for men further away |
 | Swords | Three swords with their own mass, drawing, putting away and changing. Full swings with each of them: the heavy one comes slower and hits harder. A belt that gathers the shirt, and a scabbard for each sword, which lies beside him when he sits or sleeps | Three more swords, the belt over cote and harness |
 | Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump. He can hold it beside his sword in a fight, drop it and take it up again. A horn lantern for whoever keeps watch | |
 | Armour | The lord's aketon, mail shirt and bascinet, which William takes out of his chest and puts on over his shirt. They stop a cut, weigh on him and take his breath | Blood, bruises and broken bones under mail, the two men of the lord in it, plates and gauntlets, the chest at the barn |
 | Rest | Stools, a low seat and beds in three houses, sleeping until morning, bread and cheese that get smaller bite by bite, ale that gets less | The seat and the bed in the east house, an hour's rest by day, a hand that holds him when he lies down, how hunger and tiredness show |
 | People | A round for 94 people and two guards. Those with a body walk it, open gates with a hand on the rail, step aside, say what they are about, and know only what they can see and hear | Movements at work, meals and beds |
 | Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
-| Men | The constable, with grey temples and the lines of his age | Grave, hayward, farmer, two men of the lord, a hood |
-| Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man, who ends in his own yard. The watch asks whoever is out at night without a light or with a sword, sends him home and then keeps him. The lord's men let nobody into the barn. Both of these have only been tested without pictures | Lists with pictures for the watch and the barn, the paid night there, resisting, the court |
+| Men | Six with a body: the player, the smith, a neighbour, a carter, the constable with grey temples, and the grave Richard Dobson in a hood, with a purse at his girdle | Hayward, farmer, the two men of the lord |
+| Law | Taking what is somebody's, a blade drawn among houses, blows and wounds, and who knows of them. The owner asks for his own, people shout for help, and the constable takes the sword or the man, who ends in his own yard. The watch greets whoever has a light and no sword. It asks everybody else who is out at night, sends him home and then keeps him until it is light. The lord's men let nobody into the barn | Bodies for the lord's men, the paid night there, resisting, the court. While he is led away the picture is dark |
 | Fight | Whoever he faces can fight him, with his own sword, wounds and blood. Both sides can give up | Two at once, bystanders who step in or run, peace afterwards |
 | Whole | | Not begun |
 
