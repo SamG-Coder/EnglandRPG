@@ -69,6 +69,7 @@ Run from the root of the repository. The first command takes about half a minute
 & 'D:\BlenderCLR\install\blender.exe' tools/blender/stable.py out/yard --village out/holding/village.json --places assets/life/yard.json
 $env:ENGLANDRPG_SITE = 'out/holding/village.json'
 $env:ENGLANDRPG_YARD = 'out/yard/yard.json'
+$env:ENGLANDRPG_PLAYER = 'out/people/player/resident.json'
 cargo test --release -- yard annex --include-ignored
 ```
 
