@@ -542,8 +542,8 @@ fn cloth_fitted_on_open_arms_lies_there_as_it_was_fitted() {
     // On the forearm, and round the chest up into the armpits.
     let chest = Tube {
         centre: Vec3::new(0., 0., 1.02),
-        radius: 0.205,
-        body: 0.18,
+        radius: 0.17,
+        body: 0.16,
         height: 0.26,
         travel: 0.05,
         kind: 0.,
