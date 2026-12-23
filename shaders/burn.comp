@@ -127,16 +127,18 @@ Beside beside(uint k,vec3 p) {
 
 // Fat and rosin burn on wound cloth. Threads of fire leave the cloth, close
 // to one body above it and break up into tongues. Air that passes faster
-// draws the flame out, thins it and burns it up sooner.
+// draws the flame out, thins it and burns it up sooner. Where it ends there
+// is smoke, and a cloth that has gone out smokes from its embers on.
 vec4 torching(vec3 box,uint k) {
     vec3 side=smoothstep(vec3(0.),vec3(.04,.04,.03),min(box-FIRE_MIN,FIRE_MAX-box));
     float edge=side.x*side.y*side.z;
     float strong=frame.fires[frame.carried.x+k].w;
-    if(edge<=0. || strong<=0.)return vec4(0.);
+    float smoking=frame.torches[k].was[0].w,size=frame.torches[k].was[2].w;
+    if(edge<=0. || strong<=0. && smoking<=0.)return vec4(0.);
     Beside at=beside(k,fromBox(k,box));
     float h=max(at.up,0.);
     float thin=sqrt(clamp(4.2*sqrt(h+.012)/at.pace,.2,1.));
-    float u=at.up/(.40*pow(thin,.45));
+    float u=at.up/(.40*pow(thin,.45)*mix(.25,1.,size));
     float p=at.age-frame.torches[k].size.w;
     vec2 q=(at.aside-(.002+.14*h)*vec2(curlNoise(vec3(p*5.3,3.1,7.7)),curlNoise(vec3(p*5.3,11.4,1.9))))/thin;
     float large=curlNoise(vec3(q*11.+vec2(5.2,-3.3),p*8.));
@@ -145,8 +147,19 @@ vec4 torching(vec3 box,uint k) {
     q+=(.002+.085*h)*turns;
     float eddies=curlNoise(vec3(q*26.+vec2(3.8,6.1),p*16.));
     float fine=curlNoise(vec3(q*55.+vec2(-2.2,8.5),p*33.));
+
+    // Smoke climbs as a thread that spreads and frays.
+    float wide=.013+.11*h,far=length(q)/wide;
+    float lit=min(1.,8.*size)*step(1.e-6,strong);
+    float begins=mix(smoothstep(-.01,.03,at.up),smoothstep(.45,1.1,u),lit);
+    float puff=smoothstep(1.25,.25,far+.55*eddies+.35*fine);
+    float smoke=7.*smoking*begins*puff*edge*.03/(.03+h);
+    // The flame below it lights it.
+    vec3 warm=vec3(1.,.30,.045)*(.11*min(1.,strong)*size*smoke/(1.+30.*h*h));
+    if(strong<=0.)return vec4(warm,smoke);
+
     float threads=curlNoise(vec3(q*48.+vec2(1.3,-4.9),p*7.5));
-    float radius=.052*(.72+.42*smoothstep(-.06,.07,at.up));
+    float radius=.052*(.72+.42*smoothstep(-.06,.07,at.up))*mix(.55,1.,size);
     float grow=smoothstep(.05,.75,u);
     float root=1.-smoothstep(-.01,.13,at.up);
     float gas=1.-dot(q,q)/(radius*radius)-1.32*pow(max(u,0.),1.25)
@@ -158,8 +171,23 @@ vec4 torching(vec3 box,uint k) {
     float feed=smoothstep(-.062,.012,at.up+.020*threads+.012*eddies);
     float power=44.*body*fold*(.04+heat*heat)*feed*edge;
     // All of it together has the colour of soot at 1900 K.
-    vec3 warm=vec3(1.,.055+.25*heat*heat,.0005+.016*heat*heat*heat);
-    return vec4(warm*power,2.2*body*feed*edge*min(1.,strong));
+    warm+=vec3(1.,.055+.25*heat*heat,.0005+.016*heat*heat*heat)*power;
+    return vec4(warm,smoke+2.2*body*feed*edge);
+}
+
+// Horn is not clear, so the candle in a lantern lights the panes and they
+// light everything else. Light samples have to begin outside of the horn, and
+// a post stands before each edge of a pane. See lantern.py.
+vec4 shining(vec3 box,uint k) {
+    vec3 p=box*frame.torches[k].size.xyz;
+    float up=p.z-intoBox(k,frame.torches[k].line[0].xyz).z*frame.torches[k].size.z;
+    float skin=(length(p.xy)-.0625)/.0021;
+    float turn=atan(-p.y,p.x)-.6283185;
+    float post=abs(turn-1.2566371*round(turn/1.2566371));
+    float pane=smoothstep(.07,.13,post)*smoothstep(0.,.01,up)*(1.-smoothstep(.174,.184,up));
+    float height=(up-.095)/.055;
+    float power=.75*exp(-skin*skin)*pane*(.45+.75*exp(-height*height));
+    return vec4(vec3(1.,.40,.060)*power,0.);
 }
 
 shared float masses[64];
@@ -170,7 +198,11 @@ void main(){
     cell.z&=127u;
     vec3 center=FIRE_MIN+(vec3(cell)+.5)*FIRE_DX;
     uint slot=gl_GlobalInvocationID.z>>7u;
-    vec4 e=slot<frame.carried.x?burning(center,fire):torching(center,slot-frame.carried.x);
+    uint k=slot-frame.carried.x;
+    vec4 e=vec4(0.);
+    if(slot<frame.carried.x)e=burning(center,fire);
+    else if(isLantern(k)){if(fire.w>0.)e=shining(center,k);}
+    else e=torching(center,k);
     uvec2 paired=uvec2(packHalf2x16(e.rg),packHalf2x16(e.ba));
     uint lane=gl_LocalInvocationIndex;
     uint id=voxelID(cell);

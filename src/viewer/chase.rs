@@ -11,6 +11,8 @@ const PIVOT: f32 = 1.09;
 const RADIUS: f32 = 0.13;
 // Even when tucked right in, keep the rendered near plane inside the sweep.
 const TIGHT_RADIUS: f32 = 0.045;
+/// Seconds in which the lens glides before leaves, and back when they are gone.
+const GLIDE: [f32; 2] = [0.16, 0.4];
 
 fn heading(v: Vec3) -> Vec3 {
     v.truncate().normalize_or(Vec2::Y).extend(0.)
@@ -58,6 +60,8 @@ pub(super) struct Chase {
     zoom: f32,
     range: f32,
     compression: f32,
+    /// The share of the arm that leaves keep free. None after a cut.
+    leaves: Option<f32>,
     framing: f32,
     rate: f32,
 }
@@ -70,6 +74,7 @@ impl Default for Chase {
             zoom: DISTANCE,
             range: DISTANCE,
             compression: 0.,
+            leaves: None,
             framing: 0.,
             rate: 0.,
         }
@@ -112,6 +117,7 @@ impl Chase {
             self.range = self.zoom;
             self.lag = Vec3::ZERO;
             self.compression = 0.;
+            self.leaves = None;
             self.rate = 0.;
             return;
         };
@@ -150,13 +156,23 @@ impl Chase {
         }
     }
 
-    /// `clear` returns unobstructed distance in metres along a sphere sweep.
+    /// Leaves are no wall. The lens may pass through some on its way.
+    fn glide(&mut self, goal: f32, dt: f32) -> f32 {
+        let from = self.leaves.unwrap_or(goal);
+        let seconds = GLIDE[usize::from(goal < from)];
+        let now = goal + (from - goal) * (-dt / seconds).exp();
+        *self.leaves.insert(now)
+    }
+
+    /// `clear` returns unobstructed distance in metres along a sphere sweep,
+    /// and `view` how far away he can be seen on the arm in spite of leaves.
     pub(super) fn follow(
         &mut self,
         mut player: Camera,
         dt: f32,
         aspect: f32,
         mut clear: impl FnMut(Vec3, Vec3, f32) -> f32,
+        mut view: impl FnMut(Vec3, Vec3) -> f32,
     ) -> Camera {
         limit_pitch(&mut player);
         self.track(player.eye, dt);
@@ -170,8 +186,10 @@ impl Chase {
         let pair_arm = (0.723 * right - 0.437 * player.forward + Vec3::Z * 0.121) * self.range;
         let arm = arm.lerp(pair_arm, self.framing);
         let reach = clear(pivot, pivot + arm, RADIUS);
+        let leaves = 1. - view(pivot, pivot + arm) / arm.length();
+        let leaves = self.glide(leaves.clamp(0., 1.), dt);
         // Pull in on the same frame. Release more slowly through doorways.
-        self.retract((1. - reach / arm.length()).clamp(0., 1.), dt);
+        self.retract((1. - reach / arm.length()).clamp(leaves, 1.), dt);
         let offset = arm * (1. - self.compression);
         let lens = close_view(offset, right, self.range, |candidate, radius| {
             let safe = clear(pivot, pivot + candidate, radius);

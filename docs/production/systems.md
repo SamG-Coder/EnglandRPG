@@ -51,7 +51,7 @@ The round is finished when one person can play this day from beginning to end wi
 
 **Swords.** Each has its own length, mass, balance and wear, and the fight uses them. He has one at his side in a scabbard and can keep others in a chest. `Z` draws it and puts it away.
 
-**Torch.** It has to be lit at a fire. It lights whatever is near, throws moving shadows, burns down and goes out in heavy rain. A sword can be used beside it.
+**Torch.** It has to be lit at a fire. It lights whatever is near, throws moving shadows, burns down in an hour and goes out in heavy rain. He puts it out on the ground before he puts it away. If he is struck down it falls and burns on where it lies. A sword can be used beside it. The watch and anybody else can carry a torch or a horn lantern. [What is known about both](../history/light.md).
 
 **Armour.** The pieces are those of an English soldier of the 1360s: padded aketon, mail shirt, bascinet with its mail collar, coat of plates and gauntlets. Each has a wearer, the means to own it and a reason to wear it in this place (C). Mail stops an edge and passes on part of the blow. A point can still get through, and what is not covered is open.
 
@@ -63,7 +63,7 @@ The round is finished when one person can play this day from beginning to end wi
 
 **Crime.** A deed is something that was done at a place and an hour. Only people who saw or heard it know about it, and they have to walk to whoever they tell. What follows are the twelve rules in [what the law does](../story/work.md#what-the-law-does). There is no automatic fine and no wanted level.
 
-**Guards.** The constable is a neighbour with a staff. From dusk until dawn four men watch the ends of the lane with a lantern (E Winchester 1285, until Michaelmas). Two of the lord's men in armour guard the barn of the North Manor while the harvest lies in it (C). They ask first. Whoever gives up his sword is not hurt.
+**Guards.** The constable is a neighbour with a staff. From dusk until dawn four men watch the ends of the lane (E Winchester 1285, until Michaelmas) with a lantern (R). Two of the lord's men in armour guard the barn of the North Manor while the harvest lies in it (C). They ask first. Whoever gives up his sword is not hurt.
 
 ## The base that everything shares
 
@@ -124,15 +124,16 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Piece | In the game | Still being made |
 |---|---|---|
 | Light | | Sky by the hour, waiting on a page of its own |
-| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. A quarter less memory | Hair as round threads, smaller corners |
-| Swords | A second sword with its own mass, drawing and putting away | Scabbard on the belt, four more swords |
+| Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
+| Swords | A second sword with its own mass, drawing, putting away and changing | Scabbard on the belt, four more swords |
 | Torch | A torch in the left hand | Lighting it at a hearth, burning down, rain, a lantern |
-| Armour | | Aketon, mail shirt and bascinet, then plates and gauntlets |
+| Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
 | Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
-| People | Two men follow a day by the clock | Rounds for everybody with a body, gates, witnesses |
-| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home |
+| People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
+| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home, bread and ale on the table |
 | Men | | Constable, grave, hayward, farmer, two men of the lord |
-| Fight, Law, Whole | | Not begun |
+| Law | | Deeds and who knows of them, the owner, the shout for help and the constable, then the watch and the barn |
+| Fight, Whole | | Not begun |
 
 ## How the pieces come together
 
