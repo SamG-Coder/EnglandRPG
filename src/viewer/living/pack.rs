@@ -91,7 +91,7 @@ fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
 }
 
 /// The name of a kind inside a sentence, such as "brown wool hose".
-fn low(name: &str) -> String {
+pub(super) fn low(name: &str) -> String {
     let name = name.strip_prefix("The ").unwrap_or(name);
     let mut letters = name.chars();
     let first = letters.next().map(|c| c.to_lowercase().to_string());

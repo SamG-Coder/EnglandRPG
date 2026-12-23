@@ -9,7 +9,7 @@ use crate::{
 use glam::Vec2;
 use legend::kept;
 use objects::Spot;
-use pack::{owner, whose};
+use pack::whose;
 use std::f32::consts::FRAC_PI_4;
 
 /// Metres before his feet at which he puts something down. If there is
@@ -167,8 +167,8 @@ impl System for Things {
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
-        // The law asks what was taken, from whom and where.
-        let taken = now.parish.take(id);
+        // Whoever sees it says something.
+        now.parish.take(id);
         // A sword goes to his side if none is there.
         let man = &mut now.parish.man;
         if man.sword.is_none() {
@@ -178,9 +178,6 @@ impl System for Things {
                     .is_some_and(|kind| kind.sort == Sort::Sword)
             };
             man.sword = man.held.take_if(|it| sword(it));
-        }
-        if let Some(id) = taken.and_then(|it| it.thing.whose) {
-            now.say(format!("It belongs to {}", owner(&id)));
         }
         Ok(())
     }

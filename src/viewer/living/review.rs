@@ -131,6 +131,7 @@ fn key(letter: char) -> Result<K> {
         'E' => K::KeyE,
         'I' => K::KeyI,
         'L' => K::KeyL,
+        'N' => K::KeyN,
         'Q' => K::KeyQ,
         'T' => K::KeyT,
         'X' => K::KeyX,
@@ -456,7 +457,7 @@ fn a_review_is_read_from_a_short_list() {
     assert_eq!(man.body.tired, tired);
     let wrong = serde_json::json!({ "man": { "pack": [{ "kind": "crown", "count": 1 }] } });
     assert!(living.change(&wrong).is_err() && living.parish.man.pack.len() == 1);
-    for letter in "WASDEILQTXZ^⎋↑↓←→".chars() {
+    for letter in "WASDEILNQTXZ^⎋↑↓←→".chars() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());

@@ -400,7 +400,7 @@ impl Living {
 
     /// Whether this key does something here that it does not do elsewhere.
     pub fn takes(k: K) -> bool {
-        matches!(k, K::KeyI | K::KeyL | K::KeyT | K::KeyZ)
+        matches!(k, K::KeyI | K::KeyL | K::KeyN | K::KeyT | K::KeyZ)
     }
 
     pub fn press(&mut self, k: K, around: Around) -> bool {
@@ -452,8 +452,9 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
-        // What he has in his hands can wait, but he can always get up.
-        let wait = answered && !self.keeps_him();
+        // What he has in his hands can wait, but he can always get up, and
+        // whoever asks him something gets his answer.
+        let wait = answered && !self.keeps_him() && self.parish.asked.is_none();
         self.before = choose(&view, offers.into_iter()).filter(|(_, offer)| {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)

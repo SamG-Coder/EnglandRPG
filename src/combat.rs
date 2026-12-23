@@ -46,6 +46,15 @@ pub(crate) const DROPS: usize = 40;
 /// Steps per second for both men. The blade divides each one further.
 pub(crate) const RATE: u32 = 120;
 pub(crate) const STEP: f32 = 1. / RATE as f32;
+/// What the other man has taken from the player since they stood up: blows,
+/// wounds, and his life.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Harm {
+    pub blows: u32,
+    pub wounds: u32,
+    pub dead: bool,
+}
+
 /// Two men who stand breast to breast are this far apart, in metres.
 const ROOM: f32 = 0.565;
 /// Unused weapons and droplets wait far below the ground.
@@ -665,6 +674,16 @@ impl Duel {
 
     pub(crate) fn down(&self) -> bool {
         self.fighters[0].response.down()
+    }
+
+    pub(crate) fn harm(&self) -> Harm {
+        let [player, other] = &self.fighters;
+        let state = other.response.state;
+        Harm {
+            blows: player.contacts,
+            wounds: other.response.wounds,
+            dead: matches!(state, State::Catastrophic | State::BledOut),
+        }
     }
 
     pub(crate) fn constrain(&mut self, floor: &Footing, from: Vec3, next: Vec3, dt: f32) -> Vec3 {
