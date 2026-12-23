@@ -21,8 +21,8 @@ const FEET: f32 = 0.25;
 const APART: f32 = 0.03;
 /// How near he has to be to take something up.
 const REACH: f32 = 1.2;
-/// With food in his hand he takes only what he looks straight at. This is
-/// the cosine of how far beside it he may look.
+/// What he looks straight at is what he means. This is the cosine of how far
+/// beside it he may look.
 const STRAIGHT: f32 = 0.985;
 /// From farther away nobody sees what lies there.
 const SIGHT: f32 = 40.;
@@ -157,17 +157,22 @@ impl System for Things {
                 id,
             })
         };
-        let all = now.parish.lying.iter().enumerate();
-        let (eye, ahead) = (now.view.eye, now.view.forward);
+        let way = |it: &Lying| Vec3::from(it.at) - now.view.eye;
+        let straight = |it: &Lying| way(it).normalize_or_zero().dot(now.view.forward);
+        let mut near: Vec<_> = (now.parish.lying.iter().enumerate())
+            .filter(|(_, it)| (way(it) + EYE * Vec3::Z).length() < 2. * REACH)
+            .collect();
+        // Of things that lie close together he means the one he looks at, and
+        // with food in his hand he wants to eat unless he looks at something.
+        let meant = (near.iter().copied())
+            .filter(|(_, it)| way(it).truncate().length() < REACH && straight(it) > STRAIGHT)
+            .max_by(|a, b| straight(a.1).total_cmp(&straight(b.1)));
         let held = now.parish.man.held.as_ref();
         let eats = (held.and_then(|it| now.kinds.of(it))).is_some_and(|kind| kind.meal.is_some());
-        let near = |at: Vec3| {
-            let straight = (at - eye).normalize_or_zero().dot(ahead);
-            at.distance(eye - EYE * Vec3::Z) < 2. * REACH && (!eats || straight > STRAIGHT)
-        };
-        all.filter(|(_, it)| near(it.at.into()))
-            .filter_map(line)
-            .collect()
+        if eats || meant.is_some() {
+            near = meant.into_iter().collect();
+        }
+        near.into_iter().filter_map(line).collect()
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
@@ -376,6 +381,35 @@ mod tests {
                 has.map_or((there, None), |has| (Some(has), there))
             );
         }
+    }
+
+    #[test]
+    fn he_takes_what_he_looks_at_also_behind_something_nearer() {
+        let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
+        living.parish.lying.clear();
+        let [loaf, cup] = [Vec3::new(1., 0., 0.8), Vec3::new(0.7, 0.1, 0.8)];
+        living.parish.lay(Thing::new("loaf"), loaf.into(), 0.);
+        living.parish.lay(Thing::new("ale-cup"), cup.into(), 0.);
+        let mut floor = level();
+        let mut hint = |living: &mut Living, at: Vec3, takes: bool| {
+            let view = scene::Camera::new(EYE * Vec3::Z, at, 60.).unwrap();
+            assert!(!takes || living.press(K::KeyX, around(&mut floor, view)));
+            living
+                .advance(0.1, around(&mut floor, view), &mut vec![])
+                .unwrap();
+            living.hint()
+        };
+        let bite = "X   Take a bite of the loaf of whole wheat";
+        assert_eq!(hint(&mut living, cup, false), "X   Take the cup of ale");
+        let line = hint(&mut living, loaf, false);
+        assert_eq!(line, "X   Take the loaf of whole wheat");
+        assert_eq!(hint(&mut living, loaf, true), bite);
+        assert_eq!(hint(&mut living, loaf, true), bite);
+        assert_eq!(hint(&mut living, cup, false), "X   Take the cup of ale");
+        assert_eq!(
+            hint(&mut living, cup, true),
+            "X   Drink from the cup of ale"
+        );
     }
 
     #[test]

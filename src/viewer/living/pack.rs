@@ -173,7 +173,7 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Fire, 0.) => "New.",
         (Sort::Fire, ..0.6) => "Partly used up.",
         (Sort::Fire, _) => "Nearly used up.",
-        _ if kind.price[1] == 0 => "Good for nothing.",
+        _ if kind.price[1] == 0 => "Worthless.",
         (_, ..0.1) => "In good repair.",
         (_, ..0.4) => "In fair repair.",
         (_, ..0.75) => "In poor repair.",
@@ -945,7 +945,7 @@ mod tests {
         for (id, worn, says) in [
             ("torch", 0., "New."),
             ("torch", 0.5, "Partly used up."),
-            ("stump", 0., "Good for nothing."),
+            ("stump", 0., "Worthless."),
             ("loaf", 0.5, "Partly eaten."),
             ("sickle", 0.5, "In poor repair."),
         ] {
