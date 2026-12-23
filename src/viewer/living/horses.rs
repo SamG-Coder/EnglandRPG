@@ -52,7 +52,10 @@ fn seen(lens: &scene::Camera, at: Vec3) -> bool {
 impl Horses {
     pub fn settle(&mut self, scene: &Scene) {
         self.men = scene.men().len();
-        let herd = scene.actors.iter().filter_map(|a| Some((a, a.beast.clone()?)));
+        let herd = scene
+            .actors
+            .iter()
+            .filter_map(|a| Some((a, a.beast.clone()?)));
         let horse = |((actor, build), [x, y, u, v]): ((&Actor, _), [f32; 4])| Horse {
             build,
             items: actor.items.clone(),
