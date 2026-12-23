@@ -8,6 +8,7 @@ use glam::{Vec3, Vec4};
 use serde::Deserialize;
 use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 
+mod annex;
 mod arms;
 pub(crate) mod fold;
 pub(crate) mod ground_mips;
@@ -295,11 +296,11 @@ fn read_geometry(
 
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[])
+        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[], None)
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[])
+        Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[], None)
     }
 
     pub fn load_for_view(
@@ -310,6 +311,19 @@ impl Scene {
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
+        Self::load_with_yard(path, pages, plants, residents, neighbours, objects, None)
+    }
+
+    /// The same with a yard that stands in the living village only.
+    pub fn load_with_yard(
+        path: &Path,
+        pages: Option<&Path>,
+        plants: Option<&Path>,
+        residents: &[&Path],
+        neighbours: &[&Path],
+        objects: &[objects::Model],
+        yard: Option<&Path>,
+    ) -> Result<Self> {
         if plants.is_none() && residents.is_empty() && objects.is_empty() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
@@ -318,7 +332,7 @@ impl Scene {
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours, objects)
+        Self::load_geometry(path, input, plants, residents, neighbours, objects, yard)
     }
 
     /// The names of the fitted items that somebody wears.
@@ -333,7 +347,7 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[], &[]).map(drop)
+        Self::load_geometry(path, mesh_merge::Input::Pack(dir), None, &[], &[], &[], None).map(drop)
     }
 
     fn load_geometry(
@@ -343,6 +357,7 @@ impl Scene {
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
+        yard: Option<&Path>,
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -383,6 +398,9 @@ impl Scene {
         let materials = path.with_extension("maps");
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
+        let yard = yard
+            .map(|file| annex::Annex::open(file, &path, &mut capacity))
+            .transpose()?;
         ensure!(
             residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
             "too many residents"
@@ -497,7 +515,13 @@ impl Scene {
             )?,
         }
         if let Some(mut site) = scene.site.take() {
+            if let Some(yard) = &yard {
+                yard.clear(&mut site)?;
+            }
             site.place(&mut scene, &path)?;
+            if let Some(yard) = yard {
+                yard.append(&mut scene, &mut site)?;
+            }
             scene.site = Some(site);
             crate::load_mark("trees planted");
         }
