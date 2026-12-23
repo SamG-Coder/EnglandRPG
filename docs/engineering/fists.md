@@ -32,7 +32,21 @@ Nothing was found about how people of the fourteenth century struck, nor about t
 - **The weight.** 2.4 kg behind a quick fist and 3.8 behind a heavy one. C
 - **The head** is a weight on a spring. Both numbers of it are reckoned from the volunteers, once for a neck that is ready and once for one that is not. So whoever does not see a blow coming is turned further and is dazed by 1.4 times as much. R
 - **The guard** is upright, the left foot goes first, both fists are lower and further out than with a boxer. C
+- **The heel** behind him comes up on the ball of the foot while his hips turn, a third as far with a quick blow as with a heavy one, and the foot turns along by half as much. In the measured blow the ankle begins to stretch after 45 per cent of the time, before the knee and the elbow. R
+- **The forearms** are before his face 0.11 s after the right button goes down, the elbows before his ribs. A fist that meets them has only the arm to push. A blow comes out of it with one hand while the other one stays. C
 - **How much he bears.** Four to nine quick blows to the head one after the other put a neighbour on the ground, or two heavy ones, or one heavy one that he did not see coming. Whoever looks at the other man sees a blow that takes longer than 0.35 s. With pauses between them he gives up in the end instead. C
+
+## Several at once
+
+Nothing measured was found about several men against one. So all of this is C, and it was set so that he wins against one, gets away from three and hardly wins against five.
+
+- Two of them come in at the same time, or three if there are at least four. Never more than two blows begin within half a second.
+- They wait 1.3 m away, about a metre from each other, and nobody strikes when somebody else stands in the way of his fist. Whoever has not got at him after 1.2 s leaves it to another one.
+- Nobody comes nearer to another one than 0.58 m, and nobody steps on a man who lies there.
+- They run after him at 3.4 m/s. He runs faster than that.
+- Whoever has been felled by a fist bears half as much as before, and gives up when he has had enough of it.
+
+`src/combat/tests/ring.rs` lets one, two, three and five of them fight somebody who only strikes at whoever is nearest, and prints who wins, after what time and with how many blows.
 
 ## How to check
 
