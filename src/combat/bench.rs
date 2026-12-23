@@ -161,7 +161,7 @@ impl Duel {
             return;
         }
         if let Some(man) = self.bench.get_mut(man).and_then(Option::as_mut) {
-            man.hang(frame);
+            man.take_along(frame);
             man.last = Some(frame.clone());
         }
     }

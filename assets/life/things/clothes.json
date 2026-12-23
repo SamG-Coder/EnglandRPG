@@ -1,6 +1,6 @@
 [
   { "id": "braies", "name": "Linen braies", "sort": "clothes", "slot": "braies", "shown": ["short-linen"], "lies": "folded-linen", "price": [16, 24], "kilograms": 0.18, "basis": "R, an ell of linen at fourpence and the sewing" },
-  { "id": "linen-shirt", "name": "Linen shirt", "sort": "clothes", "slot": "shirt", "shown": ["linen-shirt"], "lies": "folded-linen", "price": [48, 60], "kilograms": 0.32, "basis": "R, three ells of linen at fourpence and the sewing" },
+  { "id": "linen-shirt", "name": "Linen shirt", "sort": "clothes", "slot": "shirt", "shown": ["linen-shirt"], "belted": ["belted-shirt"], "lies": "folded-linen", "price": [48, 60], "kilograms": 0.32, "basis": "R, three ells of linen at fourpence and the sewing" },
   { "id": "wool-hose", "name": "Brown wool hose", "sort": "clothes", "slot": "hose", "shown": ["wool-hose-right", "wool-hose-left"], "lies": "folded-brown", "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
   { "id": "grey-wool-hose", "name": "Grey wool hose", "sort": "clothes", "slot": "hose", "shown": ["grey-wool-hose-right", "grey-wool-hose-left"], "lies": "folded-grey", "price": [32, 48], "kilograms": 0.42, "basis": "C, no price found" },
   { "id": "laced-boots", "name": "Laced boots", "sort": "clothes", "slot": "boots", "shown": ["laced-boot-right", "laced-boot-left"], "price": [168, 192], "kilograms": 1.1, "basis": "E Riley 1350, Rogers I p. 585, London and Oxford" },
@@ -12,5 +12,5 @@
   { "id": "russet-hood", "name": "Russet hood", "sort": "clothes", "slot": "hood", "shown": ["russet-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
   { "id": "grey-hood", "name": "Grey hood", "sort": "clothes", "slot": "hood", "shown": ["grey-wool-hood"], "lies": "folded-grey", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
   { "id": "madder-hood", "name": "Red hood", "sort": "clothes", "slot": "hood", "shown": ["madder-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
-  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle", "leather-purse"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
+  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle", "leather-purse"], "belted": ["sword-belt", "sword-buckle"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
 ]

@@ -268,6 +268,11 @@ impl Bout {
         }
     }
 
+    /// What carries his sword, as his waist sees it.
+    pub fn sheath(&self) -> Option<Rigid> {
+        Some(self.shown.as_ref()?.moment.sheath)
+    }
+
     /// What he aims at in the moment shown.
     pub fn mark(&self) -> Option<Mark> {
         self.shown.as_ref()?.moment.mark()

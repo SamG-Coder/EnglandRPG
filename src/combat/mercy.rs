@@ -165,7 +165,7 @@ impl Duel {
         self.held = if down { before + dt } else { 0. };
         let now = before < HOLDS && self.held >= HOLDS;
         let drawn = self.fighters[0].sword.held() || self.rival.ready;
-        if now && drawn && !self.laid_aside() {
+        if now && drawn && self.laid_aside().is_none() {
             self.submit(0);
         }
     }

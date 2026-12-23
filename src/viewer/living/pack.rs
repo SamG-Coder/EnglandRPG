@@ -178,6 +178,12 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
     };
     let does = match (it.at, it.kind.slot, it.kind.sort) {
         (At::Worn(Slot::Braies), ..) => return "The braies stay on.".into(),
+        (At::Worn(Slot::Girdle), ..) if man.sword.is_some() => {
+            format!("Take {them} off, and the sword with it")
+        }
+        (At::Worn(Slot::Girdle), ..) if man.scabbard.is_some() => {
+            format!("Take {them} off, and the scabbard with it")
+        }
         (At::Worn(_), ..) => format!("Take {them} off"),
         (At::Sword | At::Scabbard | At::Torch | At::Hand, ..) => {
             format!("Put {them} into the pack")
@@ -190,6 +196,9 @@ fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
         (At::Pack(_), Some(slot), _) => {
             let old = instead(man.worn.get(&slot));
             format!("Put {them} on{old}")
+        }
+        (At::Pack(_), _, Sort::Sword | Sort::Scabbard) if !man.has_girdle(kinds) => {
+            return "You need a girdle to hang it on.".into();
         }
         (At::Pack(_), _, Sort::Sword) => format!("Gird it on{}", instead(man.sword.as_ref())),
         (At::Pack(_), _, Sort::Scabbard) => {
@@ -451,6 +460,7 @@ impl System for Pack {
 pub(super) fn place(at: At, man: &Man) -> &'static str {
     match at {
         At::Worn(_) => "worn",
+        At::Sword | At::Scabbard if man.aside => "beside you",
         At::Sword if !man.drawn => "at your side",
         At::Scabbard => "at your side",
         At::Sword | At::Torch | At::Hand => "in your hand",
@@ -861,7 +871,7 @@ mod tests {
         let [down, both] =
             ["it", "them"].map(|it| format!("Q or right click   Put {it} on the ground"));
         assert_eq!(hose.notes, [theirs, "X   Put them on", both.as_str()]);
-        assert_eq!((clothes.count, clothes.purse), (2, "9d"));
+        assert_eq!((clothes.count, clothes.purse), (3, "9d"));
         assert_eq!(clothes.coins, "two groats and a penny");
         let arms = page(&it, Shelf::Arms, None).rows[0].unwrap();
         assert_eq!(

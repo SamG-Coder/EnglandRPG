@@ -32,14 +32,20 @@ struct Item {
     kinds: Vec<(Slot, String)>,
     /// Whether he wears it at the start.
     worn: bool,
+    /// The same thing was fitted to him twice. One shows where a girdle goes
+    /// round the shirt alone and gathers it, the other everywhere else.
+    gathered: Option<bool>,
 }
 
 impl Fitted {
     fn new(who: &str, actor: &Actor, kinds: &Kinds) -> Self {
         let items = actor.items.iter().enumerate().map(|(bit, name)| {
-            let kinds = kinds.iter().filter(|kind| kind.shown.contains(name));
+            let shows = |kind: &&Kind| kind.shown.contains(name) || kind.belted.contains(name);
+            let kinds: Vec<_> = kinds.iter().filter(shows).collect();
+            let twice = kinds.iter().find(|kind| !kind.belted.is_empty());
             Item {
-                kinds: kinds
+                gathered: twice.map(|kind| kind.belted.contains(name)),
+                kinds: (kinds.iter())
                     .filter_map(|k| Some((k.slot?, k.id.clone())))
                     .collect(),
                 worn: actor.dress >> bit & 1 != 0,
@@ -69,6 +75,20 @@ impl Fitted {
     fn burden(&self, dress: u32) -> Burden {
         let on = self.armour.iter().filter(|(items, _)| dress & items != 0);
         on.map(|(_, burden)| *burden).sum()
+    }
+
+    /// Whether his girdle goes round the shirt alone, of what he has on.
+    fn gathers(&self, on: impl Fn(&Item) -> bool) -> bool {
+        let over = |slot: Slot| {
+            use Slot::*;
+            matches!(slot, Aketon | Mail | Plates | Cote)
+        };
+        let any = |so: &dyn Fn(Slot) -> bool| {
+            let mut worn = self.items.iter().filter(|item| on(item));
+            worn.any(|item| item.kinds.iter().any(|(slot, _)| so(*slot)))
+        };
+        let fitted = self.items.iter().any(|item| item.gathered == Some(true));
+        fitted && any(&|slot| slot == Slot::Girdle) && !any(&over)
     }
 
     /// One bit for each item that he has on.
@@ -132,16 +152,20 @@ impl Dress {
     /// What everybody wears now.
     fn now(&self, parish: &Parish) -> Vec<u32> {
         let worn = &parish.man.worn;
-        let players = |item: &Item| match &item.kinds[..] {
+        let has = |item: &Item| match &item.kinds[..] {
             [] => item.worn,
             kinds => (kinds.iter()).any(|(slot, id)| worn.get(slot).is_some_and(|t| t.kind == *id)),
+        };
+        let players = |man: &Fitted| {
+            let gathers = man.gathers(has);
+            man.dress(|item| has(item) && item.gathered.is_none_or(|it| it == gathers))
         };
         let others = |man: &Fitted| {
             let off = parish.taken_off.get(&man.who);
             let off = |slot: &Slot| off.is_some_and(|off| off.contains(slot));
             man.dress(|item| item.worn && !item.kinds.iter().any(|(slot, _)| off(slot)))
         };
-        let player = self.men.iter().take(1).map(|man| man.dress(players));
+        let player = self.men.iter().take(1).map(players);
         player.chain(self.men.iter().skip(1).map(others)).collect()
     }
 }
@@ -191,22 +215,29 @@ mod tests {
         "grey-wool-cote",
     ];
 
-    fn men(kinds: &Kinds) -> Dress {
-        let man = || Actor {
+    /// Everybody of these has all of that and begins in so much of it.
+    fn dressed(men: &[&str], items: &[String], dress: u32, kinds: &Kinds) -> Dress {
+        let man = Actor {
             walk: Arc::new(people::tests::level(0.)),
             pieces: vec![],
             rotation: Quat::IDENTITY,
             flesh: false,
-            items: ITEMS.map(str::to_owned).into(),
-            dress: 0b0_1111_1111,
-            wide: vec![0.; ITEMS.len()],
+            items: items.to_vec(),
+            dress,
+            wide: vec![0.; items.len()],
             strands: vec![],
         };
-        let men = ["william", "nicholas", "alan"];
         Dress {
-            men: men.map(|who| Fitted::new(who, &man(), kinds)).into(),
+            men: (men.iter())
+                .map(|who| Fitted::new(who, &man, kinds))
+                .collect(),
             ..Dress::default()
         }
+    }
+
+    fn men(kinds: &Kinds) -> Dress {
+        let men = ["william", "nicholas", "alan"];
+        dressed(&men, &ITEMS.map(str::to_owned), 0b0_1111_1111, kinds)
     }
 
     fn worn(kinds: &Kinds) -> Parish {
@@ -291,6 +322,36 @@ mod tests {
         assert_eq!(mail, man.burden(0b0010));
         assert!(mail.trunk > 5. && mail.head == 0.);
         assert!(all.trunk == mail.trunk && all.head > 2.);
+    }
+
+    #[test]
+    fn a_girdle_gathers_the_shirt_where_nothing_lies_over_it() {
+        let kinds = Kinds::read().unwrap();
+        let items = [
+            "resident",
+            "linen-shirt",
+            "blue-wool-cote",
+            "leather-girdle",
+            "iron-buckle",
+            "belted-shirt",
+            "sword-belt",
+            "sword-buckle",
+        ]
+        .map(str::to_owned);
+        let his = |count: usize| dressed(&["william"], &items[..count], 0b11, &kinds);
+        let (dress, older) = (his(8), his(3));
+        let mut parish = Parish::begin(&kinds, &items[..2]);
+        // He begins with a sword at his side, so he has a girdle on.
+        assert_eq!(dress.now(&parish), [0b1110_0001]);
+        // Whoever has no shirt of this kind wears the loose one.
+        assert_eq!(older.now(&parish), [0b0011]);
+        (parish.man.worn).insert(Slot::Cote, Thing::new("blue-cote"));
+        assert_eq!(dress.now(&parish), [0b0001_1111]);
+        // A cote that nobody has fitted to him does not show either.
+        (parish.man.worn).insert(Slot::Cote, Thing::new("grey-cote"));
+        assert_eq!(dress.now(&parish), [0b1110_0001]);
+        assert!(parish.man.take_off(Slot::Girdle));
+        assert_eq!(dress.now(&parish), [0b0011]);
     }
 
     #[test]

@@ -1,14 +1,54 @@
-//! The sword at his side, drawing it and putting it away. How his arm does it
-//! is in `combat::gird`.
+//! The sword at his side in its scabbard, drawing it and putting it away. How
+//! his arm does it is in `combat::gird`.
 use super::*;
-use crate::combat::Make;
+use crate::{
+    combat::Make,
+    parish::Man,
+    people::{Rigid, joint::WAIST},
+};
+use glam::{Mat3, Quat};
+
+/// What holds a bare blade: a sleeve of leather, and as its second part the
+/// strap by which it hangs on the belt.
+const LOOP: &str = "sword-loop";
+const STRAP: usize = 1;
+const HOLDER: objects::Holder = ("hands", 0);
+
+/// Where the scabbard or the loop is.
+#[derive(Clone, Copy)]
+struct Sheath {
+    /// As his waist sees it, and the place on his belt.
+    at: Rigid,
+    belt: Vec3,
+    /// Where he has laid the sword.
+    laid: Option<Rigid>,
+}
 
 #[derive(Default)]
 pub(super) struct Hands {
+    sheath: Option<Sheath>,
     /// He had laid it aside in the last picture.
     aside: bool,
     /// Seconds by which his clock is ahead behind a page.
     ahead: f32,
+}
+
+/// Every sword has a scabbard of its own shape. An empty one could be for any
+/// of them.
+fn scabbard(man: &Man, objects: &Objects) -> String {
+    let own = (man.sword.as_ref()).map(|sword| format!("scabbard-{}", sword.kind));
+    let own = own.filter(|name| objects.count(name) > 0);
+    own.unwrap_or_else(|| "scabbard".into())
+}
+
+/// The strap lies round the belt, before his body.
+fn strap(belt: Vec3) -> Rigid {
+    let inwards = -belt.with_z(0.).normalize();
+    let along = inwards.cross(Vec3::Z);
+    Rigid {
+        rotation: Quat::from_mat3(&Mat3::from_cols(along, inwards, Vec3::Z)),
+        offset: belt,
+    }
 }
 
 impl System for Hands {
@@ -38,7 +78,7 @@ impl System for Hands {
         let duel = now.bout.as_ref().map(|bout| &bout.duel);
         let laden = duel.is_some_and(|duel| duel.laden());
         let lost = duel.is_some_and(|duel| duel.lost().is_some());
-        let aside = duel.is_some_and(|duel| duel.laid_aside());
+        let aside = duel.is_some_and(|duel| duel.laid_aside().is_some());
         let man = &mut now.parish.man;
         if man.sword.is_none() {
             now.say("You have no sword");
@@ -72,21 +112,47 @@ impl System for Hands {
                 bout.anew();
                 self.ahead += 1.;
             }
+            bout.duel.sling(man.scabbard.is_some());
             bout.duel.gird(make, drawn);
-            let aside = bout.duel.laid_aside();
-            let before = std::mem::replace(&mut self.aside, aside);
-            if aside && !before {
-                now.say("You lay your sword aside");
+            let laid = bout.duel.laid_aside();
+            self.sheath = bout.sheath().map(|at| Sheath {
+                at,
+                belt: bout.duel.belt(),
+                laid,
+            });
+            let before = std::mem::replace(&mut self.aside, laid.is_some());
+            if laid.is_some() && !before && man.sword.is_some() {
+                now.say("You lay your sword beside you");
             }
         }
         Ok(())
+    }
+
+    fn show(&self, parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
+        let man = &parish.man;
+        let Some((sheath, his)) = self.sheath.zip(pose.actors.first()) else {
+            return;
+        };
+        let waist = his.joint(WAIST);
+        let hangs = waist.then(sheath.at);
+        if man.scabbard.is_some() {
+            let at = sheath.laid.unwrap_or(hangs);
+            objects.put(&scabbard(man, objects), HOLDER, at.matrix());
+        } else if man.sword.is_some() {
+            objects.put(LOOP, HOLDER, hangs.matrix());
+            let strap = waist.then(strap(sheath.belt));
+            objects.part(LOOP, HOLDER, STRAP, strap.matrix());
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::Sort;
+    use crate::{
+        motion::Time,
+        parish::{At, Slot, Sort, Thing},
+    };
     use glam::Vec2;
 
     #[test]
@@ -96,6 +162,46 @@ mod tests {
             let make = Make::of(&kind.id).expect("a sword without a model");
             assert!((make.mass - kind.kilograms).abs() < 0.005, "{}", kind.id);
         }
+    }
+
+    #[test]
+    fn something_carries_his_sword_and_a_new_scabbard_is_seen_at_once() {
+        let models = crate::scene::objects::list().unwrap();
+        let room = "fixtures/room/room.json".as_ref();
+        let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let mut objects = Objects::new(&scene);
+        let mut pose = scene.pose(Time::default()).unwrap();
+        pose.actors = vec![crate::people::tests::level(0.).sample(0.)];
+        let sheath = Sheath {
+            at: Rigid::ID,
+            belt: Vec3::new(0.17, -0.12, 1.),
+            laid: None,
+        };
+        let hands = Hands {
+            sheath: Some(sheath),
+            ..Hands::default()
+        };
+        let kinds = Kinds::read().unwrap();
+        let mut parish = Parish::begin(&kinds, &[]);
+        let mut seen = |hands: &Hands, parish: &Parish| {
+            hands.show(parish, &mut objects, &mut pose);
+            let all = [LOOP, "scabbard", "scabbard-durham", "scabbard-forfeit"];
+            let all = all.map(|name| objects.place(name, HOLDER));
+            objects.show(&mut pose);
+            all.map(|at| at.is_some())
+        };
+        assert_eq!(seen(&hands, &parish), [true, false, false, false]);
+        (parish.man).receive(Thing::new("scabbard"), &kinds);
+        assert_eq!(seen(&hands, &parish), [false, true, false, false]);
+        for (kind, there) in [("durham", 2), ("forfeit", 3)] {
+            parish.man.sword = Some(Thing::new(kind));
+            assert_eq!(seen(&hands, &parish), [0, 1, 2, 3].map(|i| i == there));
+        }
+        // An empty one hangs there as well, and nothing without a girdle.
+        assert!(parish.man.pack_up(At::Sword));
+        assert_eq!(seen(&hands, &parish), [false, true, false, false]);
+        assert!(parish.man.take_off(Slot::Girdle));
+        assert_eq!(seen(&hands, &parish), [false; 4]);
     }
 
     #[test]

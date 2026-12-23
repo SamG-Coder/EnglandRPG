@@ -31,6 +31,8 @@ pub(crate) struct Seat {
     pub edge: f32,
     /// Where he stands before he sits down and after he has got up.
     pub feet: [f32; 2],
+    /// Where the hilt and the point of his sword lie on the floor meanwhile.
+    pub sword: [[f32; 2]; 2],
     #[serde(default)]
     pub bed: Option<Bed>,
 }
@@ -71,6 +73,13 @@ impl Seat {
         ensure!(
             (self.sort == Sort::Bed) == self.bed.is_some(),
             "{} is no bed, or nobody knows how to lie on it",
+            self.id
+        );
+        // Not under his feet, and not out of his reach.
+        let lies = self.sword.map(|p| Vec2::from(p).distance(self.feet.into()));
+        ensure!(
+            lies.iter().all(|far| (0.25..1.6).contains(far)),
+            "nobody can lay a sword down at {}",
             self.id
         );
         if let Some(bed) = &self.bed {

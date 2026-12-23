@@ -122,7 +122,7 @@ def fit(folder, items, skin, delta, wear):
                 wool = f"{cloth}-twill"
                 items.append(hood.make(folder, outside, bare, motion, man.h, hooded(wear), wool))
         else:
-            items.append(shirt.make(folder, man))
+            items.append(shirt.make(folder, man)[0])
     return footwear
 
 

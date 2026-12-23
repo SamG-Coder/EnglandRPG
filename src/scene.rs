@@ -943,7 +943,15 @@ mod tests {
             assert_eq!(map_address(header).unwrap() as usize, header);
         }
         assert!(map_address(16_777_217).is_err());
-        for words in [0, 5, 1 << 24, (1 << 28) - 3, 1 << 28, (1 << 28) + 16, (1 << 30) + 7] {
+        for words in [
+            0,
+            5,
+            1 << 24,
+            (1 << 28) - 3,
+            1 << 28,
+            (1 << 28) + 16,
+            (1 << 30) + 7,
+        ] {
             let at = next_map(words);
             assert!((words..words + 128).contains(&at) && at.is_multiple_of(16));
             assert_eq!(map_address(at).unwrap() as usize, at);

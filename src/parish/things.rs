@@ -80,6 +80,10 @@ pub struct Kind {
     /// of the same name as the kind does (assets/life/objects.json).
     #[serde(default)]
     pub shown: Vec<String>,
+    /// The items that show it instead where a girdle goes round his shirt and
+    /// nothing lies over it. The shirt is gathered there.
+    #[serde(default)]
+    pub belted: Vec<String>,
     /// The object that stands for it where it lies about, if it has none of
     /// its own.
     pub lies: Option<String>,

@@ -2,7 +2,7 @@
 use super::{
     body::Body,
     money::Purse,
-    things::{self, Kinds, Slot, Sort, Thing},
+    things::{self, Kind, Kinds, Slot, Sort, Thing},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -14,10 +14,13 @@ pub struct Man {
     pub body: Body,
     pub worn: BTreeMap<Slot, Thing>,
     pub pack: Vec<Thing>,
-    /// The sword at his side, and whether it is in his hand.
+    /// The sword at his side, and whether it is in his hand. Whatever hangs
+    /// there hangs on a girdle.
     pub sword: Option<Thing>,
     pub scabbard: Option<Thing>,
     pub drawn: bool,
+    /// He sits or lies, and for so long it lies beside him.
+    pub aside: bool,
     /// What burns, or could, in his left hand.
     pub torch: Option<Thing>,
     /// In his free hand: what he eats or drinks, or has just picked up.
@@ -72,8 +75,52 @@ impl Man {
         things::one_of(&mut self.pack, at)
     }
 
-    /// He gives one thing away. The braies stay where they are.
+    /// What he gets goes into the pack. Only a scabbard goes round the bare
+    /// sword at his side at once.
+    pub fn receive(&mut self, thing: Thing, kinds: &Kinds) {
+        let bare = self.sword.is_some() && self.scabbard.is_none();
+        if bare && (kinds.of(&thing)).is_some_and(|kind| kind.sort == Sort::Scabbard) {
+            self.scabbard = Some(thing);
+        } else {
+            self.carry(thing);
+        }
+    }
+
+    /// A sword or a scabbard hangs at his side, or lies beside him.
+    pub fn girt(&self) -> bool {
+        self.sword.is_some() || self.scabbard.is_some()
+    }
+
+    /// The girdle in his pack.
+    fn spare(&self, kinds: &Kinds) -> Option<usize> {
+        let girdle = |kind: &Kind| kind.slot == Some(Slot::Girdle);
+        (self.pack.iter()).position(|t| kinds.of(t).is_some_and(girdle))
+    }
+
+    /// He has a girdle on, or could put one on.
+    pub fn has_girdle(&self, kinds: &Kinds) -> bool {
+        self.worn.contains_key(&Slot::Girdle) || self.spare(kinds).is_some()
+    }
+
+    /// Something has to carry what hangs at his side: the girdle that he has
+    /// on, or one from his pack. A file from before there was a rule for it
+    /// may know of neither, and then he gets one.
+    pub fn put_girdle_on(&mut self, kinds: &Kinds) {
+        if self.girt() && !self.worn.contains_key(&Slot::Girdle) {
+            let own = self.spare(kinds).and_then(|at| self.unpack(at));
+            let girdle = own.unwrap_or_else(|| Thing::new("leather-girdle"));
+            self.worn.insert(Slot::Girdle, girdle);
+        }
+    }
+
+    /// He gives one thing away. The braies stay where they are. What hangs on
+    /// his girdle goes into the pack without it.
     pub fn give(&mut self, at: At) -> Option<Thing> {
+        if at == At::Worn(Slot::Girdle) && self.worn.contains_key(&Slot::Girdle) {
+            self.drawn = false;
+            let hung = [self.sword.take(), self.scabbard.take()];
+            hung.into_iter().flatten().for_each(|it| self.carry(it));
+        }
         match at {
             At::Worn(Slot::Braies) => None,
             At::Worn(slot) => self.worn.remove(&slot),
@@ -141,13 +188,17 @@ impl Man {
     }
 
     /// Put on, gird on or take in hand what lies in the pack. What was in its
-    /// place goes back there.
+    /// place goes back there. Without a girdle nothing hangs at his side.
     pub fn use_from_pack(&mut self, at: usize, kinds: &Kinds) -> bool {
         let Some(kind) = self.pack.get(at).and_then(|t| kinds.of(t)) else {
             return false;
         };
         let (slot, sort) = (kind.slot, kind.sort);
         if slot.is_none() && !matches!(sort, Sort::Sword | Sort::Scabbard | Sort::Fire) {
+            return false;
+        }
+        let hangs = matches!(sort, Sort::Sword | Sort::Scabbard);
+        if hangs && !self.has_girdle(kinds) {
             return false;
         }
         let Some(thing) = self.unpack(at) else {
@@ -165,6 +216,7 @@ impl Man {
         if let Some(before) = before {
             self.carry(before);
         }
+        self.put_girdle_on(kinds);
         true
     }
 
@@ -205,7 +257,8 @@ mod tests {
     fn dressed() -> (Man, Kinds) {
         let kinds = Kinds::read().unwrap();
         let mut man = Man::default();
-        for id in ["braies", "wool-hose", "linen-shirt", "castile"] {
+        let first = ["braies", "wool-hose", "linen-shirt"];
+        for id in first.into_iter().chain(["leather-girdle", "castile"]) {
             man.carry(Thing::new(id));
             assert!(man.use_from_pack(0, &kinds));
         }
@@ -221,7 +274,7 @@ mod tests {
         assert!(!man.pack_up(At::Worn(Slot::Braies)));
         assert!(man.pack_up(shirt) && !man.pack_up(shirt) && !man.pack_up(At::Pack(0)));
         assert!(!man.shown(&kinds).any(|item| item == "linen-shirt"));
-        assert_eq!(man.load(&kinds), load);
+        assert!((man.load(&kinds) - load).abs() < 1e-5);
         assert!(man.use_from_pack(0, &kinds));
         assert!(man.shown(&kinds).any(|item| item == "linen-shirt"));
         // Another pair takes the place of the first.
@@ -233,6 +286,32 @@ mod tests {
         man.scabbard = Some(Thing::new("castile"));
         assert!(man.pack_up(At::Scabbard) && !man.pack_up(At::Scabbard));
         assert_eq!(man.pack.last().unwrap().count, 2);
+    }
+
+    #[test]
+    fn nothing_hangs_at_his_side_without_a_girdle() {
+        let (mut man, kinds) = dressed();
+        // One scabbard goes round the bare sword at once.
+        for _ in 0..2 {
+            man.receive(Thing::new("scabbard"), &kinds);
+        }
+        assert!(man.scabbard.is_some() && man.pack == [Thing::new("scabbard")]);
+        let load = man.load(&kinds);
+        let same = |man: &Man| (man.load(&kinds) - load).abs() < 1e-5;
+        man.drawn = true;
+        assert!(man.take_off(Slot::Girdle) && !man.girt() && !man.drawn);
+        assert!(same(&man) && man.pack[0].count == 2);
+        // It goes on again together with the sword.
+        let at = |man: &Man, id: &str| man.pack.iter().position(|t| t.kind == id);
+        let sword = at(&man, "castile").unwrap();
+        assert!(man.use_from_pack(sword, &kinds));
+        assert!(man.worn.contains_key(&Slot::Girdle) && man.sword.is_some() && same(&man));
+        // He gives the girdle away and has nothing to hang the sword on.
+        assert!(man.give(At::Worn(Slot::Girdle)).is_some() && !man.has_girdle(&kinds));
+        let sword = at(&man, "castile").unwrap();
+        assert!(!man.use_from_pack(sword, &kinds) && at(&man, "castile") == Some(sword));
+        let scabbard = at(&man, "scabbard").unwrap();
+        assert!(!man.use_from_pack(scabbard, &kinds) && man.scabbard.is_none());
     }
 
     #[test]

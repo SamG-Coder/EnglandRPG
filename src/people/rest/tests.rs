@@ -332,5 +332,21 @@ fn every_seat_of_the_list_is_where_its_furniture_stands() {
         };
         let ways = [front, front.perp(), -front.perp()];
         assert!(ways.into_iter().any(comes), "nobody gets to {}", seat.id);
+        // His sword lies on the floor and not in a leg or a board: pommel,
+        // both ends of the cross and the scabbard down to its end.
+        let [hilt, point] = seat.sword.map(Vec2::from);
+        let along = (point - hilt).normalize();
+        let lies = (-2..18).map(|n| 0.05 * n as f32 * along);
+        let cross = [-0.1, 0.1].map(|across| 0.06 * along + across * along.perp());
+        for at in lies.chain(cross).map(|d| hilt + d) {
+            let low = ground.ground_height(at);
+            let tops = scene
+                .parts
+                .iter()
+                .map(|part| surface(&scene, &part.name, at));
+            let tops = tops.flatten().filter(|z| *z < low + 0.5);
+            let high = tops.fold(low, f32::max) - low;
+            assert!(high < 0.03, "{} {at}: {high:.3}", seat.id);
+        }
     }
 }

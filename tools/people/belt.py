@@ -1,0 +1,117 @@
+"""Give a finished man a belt over his shirt, for a sword to hang from.
+
+Nothing of him changes. The same shirt is hung on him once more, gathered
+under a strap. He owns both shapes of it and wears one at a time. The engine
+shows the gathered one while he has a belt on.
+
+Usage: python tools/people/belt.py FINISHED_MAN NEW_FOLDER
+"""
+
+import argparse
+import json
+import shutil
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from wardrobe import cote, coverage, dress, girdle, shirt
+from wardrobe.fit import vertices
+from wardrobe.hang import Man
+
+#: The girdle of a cote goes round the cote. This one has a name of its own.
+STRAP = {"leather-girdle": "sword-belt", "iron-buckle": "sword-buckle"}
+
+
+def worn(resident):
+    """What he has on at the start, by its slot."""
+    return {item["slot"]: item for item in resident["items"] if item.get("worn", True)}
+
+
+def renamed(folder, item):
+    name = STRAP[item["asset"]]
+    for path in folder.glob(item["asset"] + ".*"):
+        path.rename(folder / (name + path.suffix))
+    return dict(item, slot=name, asset=name)
+
+
+def both(first, second):
+    """The strands that two lists of runs have in common."""
+    marks = [np.concatenate((runs, [[0, 0]])) for runs in (first, second)]
+    size = max(int(m.max()) for m in marks)
+    count = np.zeros(size + 1, np.int8)
+    for runs in (first, second):
+        step = np.zeros(size + 1, np.int8)
+        step[runs[:, 0]] = 1
+        np.subtract.at(step, runs[:, 1], 1)
+        count += np.cumsum(step, dtype=np.int8)
+    edge = np.flatnonzero(np.diff(np.r_[0, count == 2, 0]))
+    return edge.reshape(-1, 2)
+
+
+def under(folder, body, item, loose):
+    """The strands that the gathered shirt hides. Where the loose one shows
+    them they stay, so that there are few kinds of hidden strands."""
+    path = folder / (item["asset"] + ".cover")
+    coverage.fit(folder, [body, item])
+    runs = [np.fromfile(folder / (asset + ".cover"), "<u4").reshape(-1, 2) for asset in (loose["asset"], item["asset"])]
+    path.unlink()
+    with path.open("xb") as f:
+        both(*runs).astype("<u4").tofile(f)
+    return item
+
+
+def belt(folder, resident):
+    """Fit shirt, strap and buckle into the folder and give their items."""
+    has, motion = worn(resident), resident["motion"]
+    legs = [vertices(folder, has[slot]) for slot in ("braies", "hose-right", "hose-left") if slot in has]
+    h = motion["stature"] * 1000.0
+    man = Man(*dress.naked(folder, has["body"]), legs, h, motion.get("spread", 0.0))
+    waist = cote.level(h)
+    item, surface = shirt.make(folder, man, waist)
+    yield under(folder, has["body"], item, has["shirt"])
+    with tempfile.TemporaryDirectory(prefix=".strap-", dir=folder) as tmp:
+        work = Path(tmp)
+        for item in girdle.make(work, cote.gathers(surface, waist), h):
+            item = renamed(work, item)
+            for path in work.glob(item["asset"] + ".*"):
+                path.rename(folder / path.name)
+            yield item
+
+
+def add(man, dest):
+    if dest.exists():
+        raise FileExistsError(f"Choose a new directory. {dest} already exists")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".belt-", dir=dest.parent) as tmp:
+        folder = Path(tmp) / "man"
+        # The contact fields belong to one manifest. They have to be baked again.
+        shutil.copytree(man, folder, ignore=shutil.ignore_patterns("*.hga"))
+        path = folder / "resident.json"
+        resident = json.loads(path.read_text())
+        for item in resident["items"]:
+            # A coat that covers his girdle covers this one too.
+            if "girdle" in item.get("hides", ()):
+                item["hides"] += STRAP.values()
+        resident["items"].extend([dict(item, worn=False) for item in belt(folder, resident)])
+        path.write_text(json.dumps(resident, indent=2) + "\n")
+        folder.rename(dest)
+    return resident
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("man", type=Path, help="folder of a man made by prepare.py")
+    p.add_argument("output", type=Path, help="new fitting directory")
+    args = p.parse_args()
+    try:
+        resident = add(args.man, args.output)
+    except (OSError, ValueError, KeyError) as exc:
+        p.error(str(exc))
+    print(args.output / "resident.json")
+    for item in resident["items"]:
+        state = "worn" if item.get("worn", True) else "in reach"
+        print(f"{item['slot']}  {item['vertices']:,} vertices  {item['triangles']:,} triangles  {state}")
+
+
+if __name__ == "__main__":
+    main()

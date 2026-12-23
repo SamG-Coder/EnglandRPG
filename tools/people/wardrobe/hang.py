@@ -1052,8 +1052,10 @@ class Wear:
     rest: tuple = ((0.30, 2.5), (0.55, 6.0))  # then he stands still
 
 
-def hang(cut, man, wear, pit, folds):
-    """Return the fine grids of the hanging garment."""
+def hang(cut, man, wear, pit, folds, waist=None):
+    """Return the fine grids of the hanging garment. It is gathered so far
+    below the armpit, or else where its skirt opens."""
+    place = -(cut.flare if waist is None else waist)
     lift = math.radians(26.0)
     still = (0.0, 0.0, 0.0, 0.0)
     fine = pattern.pieces(cut)
@@ -1068,7 +1070,7 @@ def hang(cut, man, wear, pit, folds):
     drape = Drape(half, flat, wear.cloth, rough, hems(flat, 4.5, wear.cuff))
     depth = pattern.courses(cut)[0]
     limb = man.weight > 0.5
-    below = skirt(half, depth, -cut.flare)
+    below = skirt(half, depth, place)
     rumple(drape, flat, wear.creases[0], wear.sharp[0], wear.seed, wear.span)
     skin = Skin(*man.pose(lift), wear.gap, 0.0, limb, below)
     drape.contacts = [skin]
@@ -1078,7 +1080,7 @@ def hang(cut, man, wear, pit, folds):
     skin.friction = 0.3
     thick = wear.cloth.thick
     drape.contacts = [Layers(rough, thick + 3.0, 24.0), Slit(half, flat, wear.slit), skin]
-    folds.fit(half, depth, -cut.flare, flat)
+    folds.fit(half, depth, place, flat)
     drape.contacts.insert(2, folds)
     for k in range(8):
         folds.closed = folds.arranged = (k + 1) / 8
@@ -1104,7 +1106,7 @@ def hang(cut, man, wear, pit, folds):
     drape = Drape(whole, fine, wear.cloth, np.concatenate(grids), hems(fine, 4.5, wear.cuff))
     tangle = Tangle(whole)
     rumple(drape, fine, wear.creases[1], wear.sharp[1], wear.seed, wear.span)
-    below = skirt(whole, depth, -cut.flare)
+    below = skirt(whole, depth, place)
     skin = Skin(man.points, man.normals, wear.gap, 0.35, limb, below)
 
     def settle(pressed=None):
@@ -1114,7 +1116,7 @@ def hang(cut, man, wear, pit, folds):
     tangle.free(drape.x, settle)
     drape.contacts = [Layers(start, thick, 2.4 * thick), Slit(whole, fine, wear.slit), skin]
     drape.press(below, wear.firm)
-    folds.fit(whole, depth, -cut.flare, fine)
+    folds.fit(whole, depth, place, fine)
     drape.contacts.insert(2, folds)
     plan = [(0.08, still, 1.0, 12.0), (0.25, still, 1.0, 8.0)]
     run(drape, man, skin, still, plan, 1.0 / 360.0, 7, (wear.crease[1], 0.2))

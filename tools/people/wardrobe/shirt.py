@@ -3,7 +3,7 @@
 import numpy as np
 from mesh import write_item
 
-from . import cut, hang, sewn, textile
+from . import cut, girdle, hang, sewn, textile
 from . import wear as marks
 from .fit import studio
 from .motion import Motion, looseness
@@ -13,6 +13,8 @@ DYE = np.array([0.541, 0.403, 0.264])
 THICKNESS = 1.5
 ON = 2.4  # nearest that a crease comes to the body
 NAME = "linen-shirt"
+BELTED = "belted-shirt"
+BLOUSE = 36.0  # so much of it he pulls up over a belt
 
 
 def pit(delta):
@@ -55,7 +57,8 @@ def crushed(surface, name, h):
     return 0.55 + 2.2 * pressed, 0.0, 1.5 - 1.1 * pressed
 
 
-def fit(man):
+def fit(man, waist=None):
+    """The same shirt hangs loose, or is gathered under a belt at a height."""
     wear = hang.Wear(
         cloth=hang.LINEN,
         gap=3.0,
@@ -68,8 +71,13 @@ def fit(man):
         firm=4.0,
     )
     cloth = shape(man.h)
-    folds = hang.Folds(man, pit(man.h) - cloth.flare, wear.gap, wear.seed)
-    fine, drape = hang.hang(cloth, man, wear, pit(man.h), folds)
+    if waist is None:
+        depth = cloth.flare
+        folds = hang.Folds(man, pit(man.h) - depth, wear.gap, wear.seed)
+    else:
+        depth = pit(man.h) - waist + BLOUSE
+        folds = hang.Belt(man, waist, 0.5 * girdle.WIDTH, wear.gap, wear.seed)
+    fine, drape = hang.hang(cloth, man, wear, pit(man.h), folds, depth)
     surface = Surface(fine, drape.grids())
     height = sewn.tailoring(surface, 34, pucker=0.42, fold=0.62)
     for name, extra in sewn.crumple(surface, 298, 0.9, 60.0).items():
@@ -130,9 +138,11 @@ def sew(surface, motion, h):
         yield from worn(piece(name), name, h)
 
 
-def make(folder, man):
-    surface, wear = fit(man)
-    motion = Motion(surface, man, looseness(surface, man), wear.gap + 1.0)
-    item = write_item(folder, "shirt", NAME, sew(surface, motion, man.h))
-    motion.write(folder / (NAME + ".cloth"), item["vertices"], cloth=wear.cloth, slit=wear.slit)
-    return dict(item, fabric="linen", swatch="short-linen")
+def make(folder, man, waist=None):
+    """Return the shirt and its surface."""
+    name = NAME if waist is None else BELTED
+    surface, wear = fit(man, waist)
+    motion = Motion(surface, man, looseness(surface, man, waist=waist), wear.gap + 1.0)
+    item = write_item(folder, "shirt", name, sew(surface, motion, man.h))
+    motion.write(folder / (name + ".cloth"), item["vertices"], cloth=wear.cloth, slit=wear.slit)
+    return dict(item, fabric="linen", swatch="short-linen"), surface

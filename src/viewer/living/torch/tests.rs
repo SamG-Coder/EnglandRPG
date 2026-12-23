@@ -595,7 +595,7 @@ fn between(a: [Vec3; 2], b: [Vec3; 2]) -> f32 {
 fn room_beside_the_sword(it: &Alone) -> [f32; 2] {
     let frame = it.frame.as_ref().unwrap();
     let sword = at_rest(0.).0;
-    let sword = sword.map(|line| line.map(|p| frame.joint(joint::PELVIS).point(p)));
+    let sword = sword.map(|line| line.map(|p| frame.joint(joint::WAIST).point(p)));
     let near = |line: [Vec3; 2]| between(line, sword[0]).min(between(line, sword[1]));
     let bone = |k: usize, p: [f32; 3]| frame.joint(joint::limb(1) + k).point(p.into());
     let wrist = bone(joint::FOREARM, [0.246, -0.041, 0.854]);
