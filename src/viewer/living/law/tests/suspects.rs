@@ -206,14 +206,18 @@ fn they_come_for_him_together_and_he_goes_with_them() {
 fn whoever_does_not_go_with_them_has_them_against_him() {
     for (n, hz) in [(0, 30f32), (1, 60.), (2, 144.), (3, 30.), (3, 144.)] {
         let mut it = is_asked(hz);
+        let mut all = vec!["alan", "henry-rogerson"];
         match n {
             0 => assert!(it.press(K::KeyN)),
             1 => it.living.parish.man.drawn = true,
             2 => strides(&mut it, hz, Vec2::new(-2.6, 0.), 6.),
-            // The constable goes down from that, and is up again soon.
-            _ => it.bout.duel.fells(3, 0, Did::Struck),
+            _ => {
+                // Alan goes down from a blow with the fist.
+                it.bout.duel.fells(2, 0, Did::Struck);
+                all.remove(0);
+            }
         }
-        waits(&mut it, hz, |it| foes(it) == ["alan", "henry-rogerson"]);
+        waits(&mut it, hz, |it| foes(it) == all);
         assert!(it.living.parish.is_hunted() && it.living.parish.sought());
         waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
     }
