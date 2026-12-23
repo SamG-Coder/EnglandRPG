@@ -313,7 +313,11 @@ fn the_whole_village_thinks_of_him() {
     it.living.go_on_to(14.);
     it.draw(1. / 60.);
     costs(&mut it, "nothing has happened", None);
-    it.living.parish.folk.values_mut().for_each(|it| it.called = None);
+    it.living
+        .parish
+        .folk
+        .values_mut()
+        .for_each(|it| it.called = None);
     it.bout.duel.fells(1, 0, Did::Killed);
     it.draw(1. / 60.);
     // Nobody finds him for as long as this takes.

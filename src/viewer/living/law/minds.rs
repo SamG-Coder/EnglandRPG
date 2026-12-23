@@ -584,6 +584,7 @@ impl Law {
             if let Some(to) = Self::seek(d, &who, sights, now) {
                 let row = now.cast.iter().skip(1).position(|it| *it == who);
                 let near = match row.filter(|_| sights.contains_key(&who)) {
+                    _ if now.parish.fight.foes.contains(&who) => hunt::CLOSES,
                     Some(row) => STANDS + NEXT * row as f32,
                     None => TALKS,
                 };

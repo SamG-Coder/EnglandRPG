@@ -290,6 +290,36 @@ fn whoever_finds_him_with_a_bare_blade_beside_the_dead_man_knows_enough() {
 }
 
 #[test]
+fn whoever_cuts_a_man_down_has_those_near_against_him_until_he_puts_it_away() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = stage();
+        stands(&mut it, BEFORE, SMITH);
+        it.living.parish.man.drawn = true;
+        it.draw(1. / hz);
+        // A blow with the fist is only a quarrel.
+        let does = |it: &mut Stage, what: What| {
+            let at = BEFORE.extend(0.);
+            (it.living.parish).did(what, Some("john-carter"), Some("durham"), at);
+            listen(it, hz, 1.);
+        };
+        does(&mut it, What::Struck);
+        assert!(foes(&it).is_empty());
+        does(&mut it, What::Wounded);
+        assert_eq!(foes(&it), ["nicholas"]);
+        waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
+        // Alan has heard it and comes.
+        waits(&mut it, hz, |it| foes(it) == ["alan", "nicholas"]);
+        assert!(it.press(K::KeyX));
+        listen(&mut it, hz, 1.);
+        assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
+        // The constable sees to the rest.
+        until(&mut it, hz, "Give me the sword. There is blood on it.");
+        assert!(foes(&it).is_empty() && !it.living.keeps_him());
+        assert!(!it.living.parish.is_hunted());
+    }
+}
+
+#[test]
 fn neither_his_mother_nor_an_old_man_goes_at_him() {
     for who in ["margaret", "john-wrightson"] {
         let mut it = Stage::with(who, AWAY);

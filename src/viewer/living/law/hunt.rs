@@ -1,17 +1,22 @@
 //! Whoever has killed somebody has the village against him. Nobody asks him
 //! anything any more. Everybody who knows who did it and is able to goes at
 //! him with what he has, until he gives up or lies on the ground. Then they
-//! hold him, and the constable has him. Who goes at him stands in
-//! `parish::Fight::foes`. An errand leads each of them to where he last saw
-//! him, and the fight does the rest.
+//! hold him, and the constable has him. Whoever has only cut somebody down has
+//! those against him who stand near, for as long as his blade is out. Who goes
+//! at him stands in `parish::Fight::foes`. An errand leads each of them to
+//! where he last saw him, and the fight does the rest.
 use super::*;
 use crate::parish::{Errand, HURRY, Known, Witness, has_to_come};
 use minds::{NEXT, RUNS, STANDS, Sights, TALKS, at, go, is_guard, table, yard};
 
 /// How near they mean to come to him, in metres, and from where one of them
 /// can lay hands on him. C
-const CLOSES: f32 = 1.2;
+pub(super) const CLOSES: f32 = 1.2;
 const REACHES: f32 = 2.5;
+/// Whoever is within so many metres does not stand by when he cuts somebody
+/// down, for so many seconds of the village. C
+const NEARBY: f32 = 15.;
+const HEATED: f64 = 900.;
 /// Seconds by which they are ahead of him when he goes away from them, or else
 /// they would slow down behind him, and metres from which nobody loses him who
 /// is after him, even if he slips past. C
@@ -54,6 +59,14 @@ pub(super) struct Hunt {
 
 pub(super) fn is_killing(deed: &Deed) -> bool {
     deed.what == What::Killed && deed.is_open()
+}
+
+/// He has just cut somebody down and still has the blade in his hand.
+fn is_raging(deed: &Deed, now: &Now) -> bool {
+    let man = &now.parish.man;
+    let late = now.parish.now.since(deed.when) > HEATED;
+    let wound = deed.what == What::Wounded && deed.is_open() && !late;
+    wound && man.drawn && man.sword.is_some()
 }
 
 fn lies(now: &Now) -> bool {
@@ -205,14 +218,20 @@ impl Law {
         let home = [yard()[0], table()].map(|at| at.to_array());
         let mut foes = BTreeMap::new();
         for (d, deed) in now.parish.deeds.iter().enumerate() {
+            let raging = is_raging(deed, now);
+            if !raging && !is_killing(deed) {
+                continue;
+            }
             for (who, known) in &deed.known {
-                let seen = sights.get(who).is_some_and(|it| it.knows);
+                let sees = sights.get(who).filter(|it| it.knows);
+                let seen = sees.is_some();
                 // He is still on his way to where he has seen him.
                 let after = seen || known.lost.is_none() && !home.contains(&known.there);
+                // The wounded one does as he can.
+                let near = sees.is_some_and(|it| it.far < NEARBY) && deed.to.as_ref() != Some(who);
                 if free
-                    && is_killing(deed)
                     && known.who
-                    && after
+                    && if raging { near } else { after }
                     && now.cast.contains(who)
                     && can_strike(who, seen, now)
                     && !now.parish.fight.gave_up.contains(who)
