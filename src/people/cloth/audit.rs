@@ -17,11 +17,12 @@
 //! CLOTH_EVERY takes one frame in so many.
 //!
 //! trace_outfit follows the solver without any mesh. CLOTH_HOLD keeps the man
-//! still from that frame on. CLOTH_TRACE and CLOTH_BODY write the nodes and
-//! the places on the skin.
+//! still from that frame on. CLOTH_STAND lets him stand for so many seconds as
+//! in play instead, and CLOTH_ON puts everything on him at that picture.
+//! CLOTH_TRACE and CLOTH_BODY write the nodes and the places on the skin.
 use super::*;
 use crate::people::{
-    Frame, JOINTS, Rigid, Walk,
+    Frame, JOINTS, Locomotion, Rigid, Walk,
     skeleton::{ARM, FOREARM, HAND, finger, limb},
     weights,
 };
@@ -750,6 +751,13 @@ fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
         let own = fit.motion.spread();
         let wide = fit.items.iter().filter_map(|i| i.spread);
         fit.motion.make_room(wide.fold(own, f32::max) - own);
+        // He stands for so many seconds as in play.
+        if let Ok(seconds) = std::env::var("CLOTH_STAND") {
+            let mut actor = Locomotion::new(Vec3::ZERO, 0.);
+            let count = (60. * seconds.parse::<f32>()?) as usize;
+            let next = |_| actor.step(&fit.motion, Vec3::ZERO, 1. / 60., |_| 0.);
+            return Ok((0..count).map(next).map(|step| step.frame).collect());
+        }
         let end = ((fit.motion.end() + 0.6) * 60.) as usize;
         let facing = Quat::from_rotation_z(fit.yaw);
         return Ok((0..end)
@@ -1272,6 +1280,8 @@ fn trace_outfit() -> Result<()> {
             }
         }
     }
+    // He puts everything on at this picture.
+    let on: usize = std::env::var("CLOTH_ON").map_or(Ok(0), |n| n.parse())?;
     let mut body = std::env::var("CLOTH_BODY")
         .ok()
         .map(File::create)
@@ -1287,6 +1297,9 @@ fn trace_outfit() -> Result<()> {
     let drawn = drawn(frames.len());
     for (k, &n) in drawn.iter().enumerate() {
         let frame = &frames[n];
+        if on > 0 {
+            sim.wear(fit.items.iter().map(|_| n >= on));
+        }
         let moved = sim.pose(frame, Sample::default());
         let long = |&([a, b], taut): &([usize; 2], f32)| {
             moved[a].displacement.distance(moved[b].displacement) / taut
