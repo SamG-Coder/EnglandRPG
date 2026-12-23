@@ -437,15 +437,16 @@ class Slit:
 
 
 class Plate:
-    """A brush that brings the skin above a slit down on the ball, as far as `rows` say.
+    """A brush that brings the skin of a lid down on the ball, as far as `rows` say.
 
-    A row holds the degrees from the edge of the upper lid, how high the skin may lie there
-    in metres from the middle of the ball, and how much the brush does. `ends` are the two
-    ranges over which it fades out towards the corners, in degrees to the side.
+    A row holds the degrees from the edge of the lid, how high the skin may lie there in
+    metres from the middle of the ball, and how much the brush does. `ends` are the two
+    ranges over which it fades out towards the corners, in degrees to the side. `lid` is 0
+    for the upper lid and 1 for the lower one.
     """
     EDGE = 80.0
 
-    def __init__(self, field, slit, rows, ends, reach=0.045):
+    def __init__(self, field, slit, rows, ends, reach=0.045, lid=0):
         import look
         from scipy.ndimage import gaussian_filter
 
@@ -463,7 +464,8 @@ class Plate:
         lies = r[out] - 0.0003 * np.clip(after / np.maximum(after - before, 1e-6), 0, 1)
         lies = np.where((out > 0) & (g > 0.02), lies, 0)
         across, high = np.degrees(np.arctan2(a, g)), np.degrees(np.arcsin(u))
-        off = high - np.interp(across, np.linspace(-slit.rear, slit.front, 256), slit.table[:, 0])
+        off = high - np.interp(across, np.linspace(-slit.rear, slit.front, 256), slit.table[:, lid])
+        off = -off if lid else off
         rows = np.asarray(rows, float)
         may, much = (np.interp(off, rows[:, 0], rows[:, k]) for k in (1, 2))
         soft = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))

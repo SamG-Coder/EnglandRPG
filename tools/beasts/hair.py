@@ -188,15 +188,17 @@ def tail(body, r, count):
     line_y = np.array([0.560, 0.622, 0.645, 0.657, 0.667, 0.670])
     line_z = np.array([1.140, 1.108, 1.060, 1.000, 0.930, 0.840])
 
-    def roots(n):
-        t = r.random(n) ** 1.05
+    def roots(n, far=1.0):
+        t = far * r.random(n) ** 1.05
         y, z = np.interp(t, np.linspace(0, 1, 6), line_y), np.interp(t, np.linspace(0, 1, 6), line_z)
         turn = r.uniform(-1.9, 1.9, n) * (0.60 + 0.40 * t)
         way = np.stack([np.sin(turn), np.cos(turn) * 0.95, np.cos(turn) * 0.25 * (1 - t)], 1)
         way, middle = coat.unit(way), np.stack([np.zeros(n), y, z], 1)
-        p = body.land(middle + way * 0.036, -way)
-        # Only the dock bears long hair, not the buttocks beside it.
-        own = np.linalg.norm(p - middle, axis=1) < 0.036
+        # Only the dock bears long hair, not the buttocks beside it. It begins in a point and thinly.
+        wide = 0.036 + 0.022 * (1 - coat.ramp(0.0, 0.30, t))
+        p = body.land(middle + way * wide[:, None], -way)
+        own = np.linalg.norm(p - middle, axis=1) < wide
+        own &= r.random(n) < coat.ramp(-0.10, 0.34, t - 0.16 * np.abs(turn) + r.normal(0, 0.03, n))
         return p[own], way[own], t[own]
 
     lock, out, t = roots(150)
@@ -205,7 +207,7 @@ def tail(body, r, count):
     length = (lock[:, 2] - end) * 1.04
     way = coat.unit(out * [1.0, 0.75, 0.3] + [0, 0.10, -0.60])
     # What grows at the top lies over the rest, so it stands off farther.
-    room = 0.003 + 0.040 * (1 - t) * r.uniform(0.3, 1, n) + 0.006 * r.random(n)
+    room = 0.003 + 0.036 * (1 - t) * (0.35 + 0.65 * coat.ramp(0.0, 0.25, t)) * r.uniform(0.3, 1, n) + 0.006 * r.random(n)
     line = fall(body, lock, way, length, 28, np.full(n, 0.19), room)
     # The tips swing together below the buttocks.
     s = np.linspace(0, 1, line.shape[1])[None]
@@ -217,8 +219,15 @@ def tail(body, r, count):
     line = sway(r, line, np.array([0.010, 0.010, 0.002]), (0.8, 2.0))
     root, _, _ = roots(count)
     count = len(root)
-    return [strands(body, r, line, root, nearest(root, lock, r, 0.008), 14, 1 - 0.50 * r.random(count) ** 1.7, r.uniform(0.007, 0.015, n), r.uniform(0.004, 0.009, n),
-                    r.uniform(0.0006, 0.010, count), 0.30, 0.0021)]  # fmt: skip
+    long = strands(body, r, line, root, nearest(root, lock, r, 0.008), 14, 1 - 0.50 * r.random(count) ** 1.7, r.uniform(0.007, 0.015, n), r.uniform(0.004, 0.009, n),
+                   r.uniform(0.0006, 0.010, count), 0.30, 0.0021)  # fmt: skip
+    # Where it begins the hairs of the coat grow longer from place to place, and lie over the rest.
+    root, out, t = roots(4_200, 0.42)
+    n = len(root)
+    length = (0.022 + 0.30 * coat.ramp(0.02, 0.50, t)) * r.uniform(0.45, 1.1, n)
+    down = np.stack([np.zeros(n), np.interp(t, [0, 0.2, 0.4], [0.85, 0.55, 0.30]), np.interp(t, [0, 0.2, 0.4], [-0.45, -0.85, -0.95])], 1)
+    way = down + out * r.uniform(0.10, 0.42, (n, 1)) + r.normal(0, 0.09, (n, 3))
+    return [long, fall(body, root, way, length, 7, np.full(n, 0.10), 0.0008 + (0.004 + 0.022 * t) * r.random(n))]
 
 
 def feather(body, r, count):
