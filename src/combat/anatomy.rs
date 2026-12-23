@@ -94,6 +94,9 @@ pub(super) struct Anatomy {
     gone: Vec<(u32, u16)>,
     /// The pieces of armour in or over each cell, if he owns any.
     armour: Vec<Cover>,
+    /// Every cell in which something that he owns lies when he wears it, with
+    /// one bit for each of those items.
+    clothes: Vec<[u32; 2]>,
     pub suit: Suit,
     /// Height of the hip joints.
     pub hip: f32,
@@ -120,9 +123,8 @@ fn index(p: Vec3) -> Option<usize> {
     }
 }
 
-/// One byte for every cell, made by tools/combat/anatomy.py for exactly this
-/// outfit.
-fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec<u8>> {
+/// What tools/combat/anatomy.py has written about exactly this outfit.
+fn sealed(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec<u8>> {
     let path = manifest.with_file_name(name);
     let mut reader = File::open(&path).with_context(|| {
         format!(
@@ -130,8 +132,9 @@ fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec
             path.display()
         )
     })?;
+    let size = reader.metadata()?.len();
     ensure!(
-        reader.metadata()?.len() == COUNT as u64 + 44,
+        (44..=44 + 8 * COUNT as u64).contains(&size),
         "incorrect anatomy size"
     );
     let mut header = [0; 44];
@@ -145,9 +148,36 @@ fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec
             && header[40..] == walk.spread().to_le_bytes(),
         "anatomy does not match the fitted character and wardrobe"
     );
-    let mut bytes = vec![0; COUNT];
-    reader.read_exact(&mut bytes)?;
+    let mut bytes = vec![];
+    reader.read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+/// One byte for every cell.
+fn field(manifest: &Path, walk: &Walk, name: &str, kind: &[u8; 4]) -> Result<Vec<u8>> {
+    let bytes = sealed(manifest, walk, name, kind)?;
+    ensure!(bytes.len() == COUNT, "incorrect anatomy size");
+    Ok(bytes)
+}
+
+/// Which of his items lie in which cells. Men who were fitted before this was
+/// asked have no such file, and their cloth is always there.
+fn clothes(manifest: &Path, walk: &Walk, items: usize) -> Result<Vec<[u32; 2]>> {
+    const NAME: &str = "clothes.hga";
+    if !manifest.with_file_name(NAME).exists() {
+        return Ok(vec![]);
+    }
+    let bytes = sealed(manifest, walk, NAME, b"HGC1")?;
+    ensure!(bytes.len().is_multiple_of(8), "incorrect anatomy size");
+    let cells: Vec<[u32; 2]> = (bytes.chunks_exact(8))
+        .map(bytemuck::pod_read_unaligned)
+        .collect();
+    let known = |&[cell, own]: &[u32; 2]| (cell as usize) < COUNT && u64::from(own) >> items == 0;
+    ensure!(
+        cells.iter().all(known) && cells.is_sorted_by(|a, b| a[0] < b[0]),
+        "invalid clothes in the anatomy"
+    );
+    Ok(cells)
 }
 
 impl Anatomy {
@@ -157,7 +187,35 @@ impl Anatomy {
         if anatomy.suit.any() {
             anatomy.armour = field(manifest, walk, "armour.hga", b"HGW1")?;
         }
+        anatomy.clothes = clothes(manifest, walk, anatomy.suit.items.len())?;
+        anatomy.clothe();
         Ok(anatomy)
+    }
+
+    /// He wears these items from now on, one bit for each.
+    pub fn put_on(&mut self, dress: u32) {
+        if self.suit.dress != dress {
+            self.suit.put_on(dress);
+            self.clothe();
+        }
+    }
+
+    /// Leave cloth only where he has something on. What hangs in his pack
+    /// stops no blade.
+    fn clothe(&mut self) {
+        let gone = std::mem::take(&mut self.gone);
+        for &(i, old) in &gone {
+            self.voxels[i as usize] = old;
+        }
+        for &[i, items] in &self.clothes {
+            let cell = &mut self.voxels[i as usize];
+            *cell &= !u16::from(CLOTH);
+            if items & self.suit.dress != 0 {
+                *cell |= u16::from(CLOTH);
+            }
+        }
+        let lost = |(i, _)| (i, std::mem::take(&mut self.voxels[i as usize]));
+        self.gone = gone.into_iter().map(lost).collect();
     }
 
     fn build(mut bytes: Vec<u8>, walk: &Walk) -> Result<Self> {
@@ -198,6 +256,7 @@ impl Anatomy {
             opened: Vec::new(),
             gone: Vec::new(),
             armour: Vec::new(),
+            clothes: Vec::new(),
             suit: Suit::default(),
             hip: 0.876 + 0.696 * walk.stature,
         })
@@ -409,6 +468,7 @@ impl Anatomy {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::people::joint;
 
     /// Shells for a level walker, from the same rounded limbs as the fall:
     /// one garment, skin, muscle, a vessel beside each bone, and organs.
@@ -481,5 +541,48 @@ pub(super) mod tests {
         anatomy.suit.items = (0..Cover::BITS).map(|i| 1 << i).collect();
         anatomy.suit.put_on(u32::MAX);
         anatomy
+    }
+
+    #[test]
+    fn cloth_in_his_pack_stops_nothing() {
+        let walk = crate::people::tests::level(0.);
+        let mut man = mannequin(&walk);
+        let whole = man.voxels.clone();
+        // What he has on becomes two items that overlap at the hips.
+        let shirt = |i: usize| centre(i).z > 0.9;
+        let hose = |i: usize| centre(i).z < 1.;
+        let cloth = |v: u16| v as u8 & CLOTH != 0;
+        let all: Vec<usize> = (0..COUNT).filter(|&i| cloth(whole[i])).collect();
+        man.clothes = (all.iter())
+            .map(|&i| [i as u32, u32::from(shirt(i)) << 1 | u32::from(hose(i)) << 2])
+            .collect();
+        man.put_on(0b111);
+        assert!(man.voxels == whole);
+        let check = |man: &Anatomy, worn: &dyn Fn(usize) -> bool| {
+            assert!(all.iter().all(|&i| cloth(man.voxels[i]) == worn(i)));
+            let bare = |v: &[u16]| v.iter().map(|v| v & !u16::from(CLOTH)).collect::<Vec<_>>();
+            assert!(bare(&man.voxels) == bare(&whole));
+        };
+        man.put_on(0b011);
+        check(&man, &shirt);
+        man.put_on(0b100);
+        check(&man, &hose);
+        man.put_on(0b001);
+        check(&man, &|_| false);
+        // A cell that held nothing but cloth is not there to be met.
+        let only = all.iter().find(|&&i| whole[i] as u8 == CLOTH).unwrap();
+        let carrier = usize::from(whole[*only] >> 8);
+        assert!(man.cell(centre(*only), carrier).is_none());
+
+        // A lost arm stays away whatever he puts on, and comes back in that.
+        let forearm = joint::limb(1) + joint::FOREARM;
+        let at = Vec3::new(0.232, 0., 0.98);
+        man.lose(&Lost::new(forearm, at, Vec3::NEG_Z));
+        let gone: Vec<u32> = man.gone.iter().map(|g| g.0).collect();
+        assert!(gone.len() > 500);
+        man.put_on(0b111);
+        assert!(gone.iter().all(|&i| man.voxels[i as usize] == 0));
+        man.heal();
+        assert!(man.voxels == whole);
     }
 }

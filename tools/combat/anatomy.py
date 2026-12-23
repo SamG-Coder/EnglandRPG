@@ -127,9 +127,10 @@ def raster(grid, verts, faces, bit):
             raise ValueError("Overlong triangle in contact surface")
 
 
-def exterior(grid, armour, root, items):
+def exterior(grid, armour, clothes, root, items):
     skin = None
-    for item in items:
+    for number, item in enumerate(items):
+        own = np.zeros(SHAPE, dtype=np.uint8)
         key = item["asset"]
         if not re.fullmatch("[a-z0-9-]{1,64}", key):
             raise ValueError("Invalid item name")
@@ -148,9 +149,7 @@ def exterior(grid, armour, root, items):
                 # The permanent fitted cover is the contact surface where
                 # protected skin is absent from the upstream exterior.
                 bit = SKIN if item["slot"] == "body" else CLOTH
-                raster(grid, vertices[:, :3], indices[first:stop], bit)
-                if item["slot"] in ARMOUR:
-                    raster(armour, vertices[:, :3], indices[first:stop], ARMOUR[item["slot"]])
+                raster(own, vertices[:, :3], indices[first:stop], bit)
                 if bit == SKIN and layer != "metal":
                     used = np.unique(indices[first:stop])
                     more = vertices[used][:, [0, 1, 2, 4, 5, 6]]
@@ -158,6 +157,10 @@ def exterior(grid, armour, root, items):
             first = stop
         if first != nt:
             raise ValueError("Incomplete body sections")
+        grid |= own
+        cloth = own & CLOTH != 0
+        clothes[cloth] |= 1 << number
+        armour[cloth] |= ARMOUR.get(item["slot"], 0)
     return skin
 
 
@@ -201,7 +204,8 @@ def bake(folder, path, decoder):
     spread = doc["motion"].get("spread", 0)
     pose = Stance(h * 1000, splay=Stance.splay + math.degrees(spread))
     grid, armour = (np.zeros(SHAPE, dtype=np.uint8) for _ in range(2))
-    skin = exterior(grid, armour, path.parent, doc["items"])
+    clothes = np.zeros(SHAPE, dtype="<u4")
+    skin = exterior(grid, armour, clothes, path.parent, doc["items"])
     for bit, v, t in pages(folder, decoder):
         raster(grid, fitted(v, pose), t, bit)
     counts = [int(np.count_nonzero(grid & b)) for b in (SKIN, CLOTH, BONE, MUSCLE, ORGANS, VESSELS)]
@@ -210,6 +214,9 @@ def bake(folder, path, decoder):
     seal = hashlib.sha256(raw).digest(), h, spread
     write(path.with_name("anatomy.hga"), b"HGA1", seal, grid)
     print("skin, clothing, bone, muscle, organs, circulation", counts)
+    # The field above holds all that he owns. This says whose cloth it is.
+    cells = np.flatnonzero(clothes).astype("<u4")
+    write(path.with_name("clothes.hga"), b"HGC1", seal, np.column_stack((cells, clothes.ravel()[cells])))
     if armour.any():
         armour = cover(armour, skin, spread)
         write(path.with_name("armour.hga"), b"HGW1", seal, armour)

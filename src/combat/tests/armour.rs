@@ -146,7 +146,7 @@ fn each_item_of_an_outfit_is_known_as_its_piece() {
     ]);
     let mut suit = Suit::of(items.as_array().unwrap());
     assert_eq!(suit.items, [0, 1, 0, 2, 16]);
-    assert_eq!(suit.worn, AKETON | HELMET);
+    assert_eq!((suit.dress, suit.worn), (0b1_0011, AKETON | HELMET));
     suit.put_on(0b0_1010);
     assert_eq!(suit.worn, MAIL);
     assert!(suit.any() && !Suit::of(&[]).any());
@@ -155,10 +155,10 @@ fn each_item_of_an_outfit_is_known_as_its_piece() {
 #[test]
 fn mail_that_he_has_taken_off_stops_nothing() {
     let mut other = man(0.028, |_| MAIL);
-    other.anatomy.suit.put_on(1);
+    other.anatomy.put_on(1);
     assert!(cut(&mut other, &FOREARM, 14.).hits[0].held == AKETON);
     let mut bare = man(0.028, |_| MAIL);
-    bare.anatomy.suit.put_on(0);
+    bare.anatomy.put_on(0);
     let blow = cut(&mut bare, &FOREARM, 14.);
     assert!(blow.cuts() && blow.hits[0].held == NOTHING);
 }
