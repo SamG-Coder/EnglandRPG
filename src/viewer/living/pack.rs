@@ -930,8 +930,6 @@ mod tests {
         assert_eq!(bread.notes[1], "Put your sword away first.");
         // A torch burns in his other hand.
         it.parish.man.pack = vec![Thing::new("torch")];
-        let torch = page(&it, Shelf::Rest, None).rows[0].unwrap();
-        assert_eq!(torch.notes[0], "New.");
         for does in ["X   Light it", "X   Put it into the pack"] {
             assert_eq!(page(&it, Shelf::Rest, None).rows[0].unwrap().notes[1], does);
             let Living { parish, kinds, .. } = &mut it;
@@ -939,6 +937,24 @@ mod tests {
         }
         assert_eq!(it.parish.man.pack, [Thing::new("torch")]);
         assert_eq!(the("The sword from Castile"), "the sword from Castile");
+    }
+
+    #[test]
+    fn a_thing_that_is_used_up_does_not_need_repair() {
+        let kinds = Kinds::read().unwrap();
+        for (id, worn, says) in [
+            ("torch", 0., "New."),
+            ("torch", 0.5, "Partly burned down."),
+            ("stump", 0., "Good for nothing."),
+            ("loaf", 0.5, "Partly eaten."),
+            ("sickle", 0.5, "In poor repair."),
+        ] {
+            let thing = Thing {
+                worn,
+                ..Thing::new(id)
+            };
+            assert_eq!(state(&thing, kinds.get(id).unwrap()), says, "{id}");
+        }
     }
 
     #[test]
