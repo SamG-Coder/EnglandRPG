@@ -1,0 +1,221 @@
+//! The yard with the horses as it stands in the living village: its places
+//! for men can be walked to, and a horse has room wherever it has to go.
+use super::{EYE, Footing, Obstacle, Scene};
+use crate::ways::Ways;
+use glam::{Vec2, Vec3};
+use serde_json::Value;
+use std::{collections::VecDeque, env, f32::consts::TAU, path::PathBuf};
+
+/// Half the length and half the width of a horse.
+const HORSE: Vec2 = Vec2::new(1.1, 0.275);
+/// It is tried on places so many metres apart and on so many sides.
+const STEP: f32 = 0.125;
+const SIDES: usize = 24;
+/// The two corners of the ground that is looked at.
+const AREA: [Vec2; 2] = [Vec2::new(-7., -84.), Vec2::new(20., -60.)];
+
+struct Spot {
+    name: String,
+    at: Vec3,
+    faces: Vec2,
+    horse: bool,
+}
+
+/// Every place of the list that says which way somebody looks.
+fn spots(value: &Value, name: &str, found: &mut Vec<Spot>) {
+    if let (Some(at), Some(faces)) = (value.get("at"), value.get("faces")) {
+        found.push(Spot {
+            name: name.into(),
+            at: serde_json::from_value(at.clone()).unwrap(),
+            faces: serde_json::from_value(faces.clone()).unwrap(),
+            horse: name.contains("horse"),
+        });
+        return;
+    }
+    match value {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                spots(value, &format!("{name} {key}"), found);
+            }
+        }
+        Value::Array(rows) => {
+            for (i, value) in rows.iter().enumerate() {
+                spots(value, &format!("{name} {i}"), found);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn places() -> (Value, Vec<Spot>) {
+    let list = serde_json::from_str(include_str!("../../assets/life/yard.json")).unwrap();
+    let mut found = vec![];
+    spots(&list, "", &mut found);
+    (list, found)
+}
+
+fn point(value: &Value) -> Vec2 {
+    let at: Vec<f32> = serde_json::from_value(value.clone()).unwrap();
+    Vec2::new(at[0], at[1])
+}
+
+fn floor() -> Footing {
+    let file = |key: &str, other: &str| env::var_os(key).map_or(other.into(), PathBuf::from);
+    let village = file("ENGLANDRPG_SITE", "out/holding/village.json");
+    let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
+    let scene = Scene::load_with_yard(&village, None, None, &[], &[], &[], Some(&yard)).unwrap();
+    let mut floor = Footing::new(&scene).unwrap();
+    floor.prepare_camera(&scene);
+    floor
+}
+
+/// Where a horse can get to from the lane without leaving its feet or
+/// pushing through anything. It goes forwards and backwards and turns.
+struct Range {
+    solids: Vec<Vec<Obstacle>>,
+    reached: Vec<bool>,
+}
+
+impl Range {
+    const COLS: usize = ((AREA[1].x - AREA[0].x) / STEP) as usize;
+    const ROWS: usize = ((AREA[1].y - AREA[0].y) / STEP) as usize;
+
+    fn cell(p: Vec2) -> [usize; 2] {
+        ((p - AREA[0]) / STEP).round().to_array().map(|v| v as usize)
+    }
+
+    fn side(faces: Vec2) -> usize {
+        (faces.to_angle() / TAU * SIDES as f32).round().rem_euclid(SIDES as f32) as usize
+    }
+
+    fn new(floor: &Footing) -> Self {
+        // What stands near each cell, so that few have to be asked.
+        let mut solids = vec![vec![]; Self::COLS * Self::ROWS];
+        for [lo, hi] in floor.solids() {
+            let reach = HORSE.length() + STEP;
+            let from = (lo - reach).max(AREA[0]);
+            let to = (hi + reach).min(AREA[1] - STEP);
+            if from.cmpge(to).any() {
+                continue;
+            }
+            let ([x0, y0], [x1, y1]) = (Self::cell(from), Self::cell(to));
+            for y in y0..=y1.min(Self::ROWS - 1) {
+                for x in x0..=x1.min(Self::COLS - 1) {
+                    solids[y * Self::COLS + x].push(Obstacle {
+                        centre: 0.5 * (lo + hi),
+                        along: Vec2::X,
+                        half: 0.5 * (hi - lo),
+                    });
+                }
+            }
+        }
+        let reached = vec![false; Self::COLS * Self::ROWS * SIDES];
+        Self { solids, reached }
+    }
+
+    fn free(&self, centre: Vec2, along: Vec2) -> bool {
+        let [x, y] = Self::cell(centre);
+        let horse = Obstacle {
+            centre,
+            along,
+            half: HORSE,
+        };
+        (3..Self::COLS - 3).contains(&x)
+            && (3..Self::ROWS - 3).contains(&y)
+            && !(self.solids[y * Self::COLS + x].iter()).any(|solid| solid.intersects(horse))
+    }
+
+    fn flood(&mut self, from: Vec2, faces: Vec2) {
+        let mut open = VecDeque::from([(Self::cell(from), Self::side(faces))]);
+        while let Some(([x, y], side)) = open.pop_front() {
+            let place = (y * Self::COLS + x) * SIDES + side;
+            let along = Vec2::from_angle(side as f32 * TAU / SIDES as f32);
+            let centre = AREA[0] + STEP * Vec2::new(x as f32, y as f32);
+            if self.reached[place] || !self.free(centre, along) {
+                continue;
+            }
+            self.reached[place] = true;
+            open.push_back(([x, y], (side + 1) % SIDES));
+            open.push_back(([x, y], (side + SIDES - 1) % SIDES));
+            for (dx, dy) in [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)] {
+                let way = Vec2::new(dx as f32, dy as f32).normalize();
+                if way.dot(along).abs() > 0.9 {
+                    let to = [x.wrapping_add_signed(dx), y.wrapping_add_signed(dy)];
+                    open.push_back((to, side));
+                }
+            }
+        }
+    }
+
+    fn has(&self, at: Vec2, faces: Vec2) -> bool {
+        let [x, y] = Self::cell(at);
+        self.reached[(y * Self::COLS + x) * SIDES + Self::side(faces)]
+    }
+}
+
+#[test]
+#[ignore = "needs the prepared village and the yard"]
+fn men_and_horses_get_to_every_place_of_the_yard() {
+    let floor = floor();
+    let (list, spots) = places();
+    let ways = Ways::new(&floor, &[]);
+    let lane = point(&list["entry"]["lane"]["at"]);
+    let mut wrong = vec![];
+    for spot in &spots {
+        let at = spot.at.truncate();
+        let ground = floor.ground_height(at);
+        if (ground - spot.at.z).abs() > 0.04 {
+            wrong.push(format!("{} lies at {} and not at {ground}", spot.name, spot.at));
+        }
+        if spot.horse {
+            continue;
+        }
+        if !floor.clear(at) {
+            wrong.push(format!("{} is not clear", spot.name));
+        }
+        match ways.find(lane, at) {
+            None => wrong.push(format!("no way to {}", spot.name)),
+            Some(way) if way.length() > 4. * lane.distance(at) + 4. => {
+                wrong.push(format!("{} metres to {}", way.length(), spot.name));
+            }
+            Some(_) => {}
+        }
+        // He stands on it as high as the ground is there.
+        let eye = floor.step(at.extend(0.), Vec3::ZERO);
+        if (eye.z - EYE - ground).abs() > 0.06 {
+            wrong.push(format!("his feet are {} off at {}", eye.z - EYE - ground, spot.name));
+        }
+    }
+    let mut range = Range::new(&floor);
+    let along: Vec2 = serde_json::from_value(list["entry"]["lane"]["faces"].clone()).unwrap();
+    range.flood(lane, along);
+    for spot in spots.iter().filter(|s| s.horse) {
+        let at = spot.at.truncate();
+        if !range.free(at, spot.faces) {
+            wrong.push(format!("no room for {}", spot.name));
+        } else if !range.has(at, spot.faces) {
+            wrong.push(format!("a horse does not get to {}", spot.name));
+        }
+    }
+    // In the middle of the yard it turns on the spot.
+    let yard = point(&list["entry"]["yard"]["at"]);
+    for side in 0..SIDES {
+        let along = Vec2::from_angle(side as f32 * TAU / SIDES as f32);
+        if !range.free(yard, along) {
+            wrong.push(format!("it does not turn at {yard}, side {side}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(spots.iter().filter(|s| s.horse).count() >= 9 && spots.len() >= 30);
+}
+
+#[test]
+fn doors_and_gates_of_the_yard_are_wide_enough_for_a_horse_and_a_cart() {
+    let (list, spots) = places();
+    let wide = |name: &str| list[name]["wide"].as_f64().unwrap();
+    assert!(wide("entry") >= 2.6 && wide("gate") >= 2.);
+    assert!(wide("door") >= 1.25 && list["door"]["high"].as_f64().unwrap() >= 2.1);
+    for spot in spots {
+        assert!((spot.faces.length() - 1.).abs() < 0.01, "{}", spot.name);
+    }
+}

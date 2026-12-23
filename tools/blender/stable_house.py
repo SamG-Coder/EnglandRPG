@@ -1,0 +1,438 @@
+"""The building of le Stable: a cottage at the north end, closed, and three
+stalls at the south end one step lower. U runs south and V east from the
+party wall, z up from the floor of each end.
+"""
+from copy import copy
+
+import numpy as np
+
+import stable_ground as plan
+from holding_buildings import Building
+from holding_build_frame import opening, structure
+from holding_build_parts import (Parts, Wall, X, Y, Z, OAK, WALNUT, BLEACHED, SMOKED, IRON,
+                                 colour, cos, sin, noise, ramp, rod, stick)
+from holding_build_apron import house as apron
+from holding_build_roof import covering
+from holding_build_stone import masonry
+from holding_east import House
+from holding_rubble import PALE as CHALK, chalk
+from holding_yard_forms import stem
+from holding_craft_maps import HIDE
+from holding_yard_surface import CORD, EARTH, STONE, STRAW
+from stable_straw import HAY, pile, scattered
+
+ROPE = np.array([.33, .245, .142])
+LEATHER = np.array([.118, .067, .036])
+HUNG = 1.62
+
+COTTAGE = Building(
+    'Stable cottage', (plan.COTTAGE, -plan.HALF, 0., plan.HALF), 0., (-5.26, -2.86, -.34),
+    {'S': [('shut', -4.62, -3.72, 0., 1.95), ('shut', -2.38, -1.74, 1.10, 1.76)]},
+    4711, spring=2.30, pitch=1.05, drip=.371, wash=(.462, .383, .281), straw=(.303, .212, .118),
+    vent=-1.62, ageing=.44, stone_spacing=1.03, liggers=1, patch=('S', -1.03, 1.31, .72, .58))
+STABLE = Building(
+    'Stable', (0., -plan.HALF, plan.STABLE, plan.HALF), 0., (.34, 2.40, 5.52, 7.06),
+    {'S': [('back', *plan.DOOR, 0., 2.10), ('open', 4.36, 5.02, 1.30, 1.92)],
+     'E': [('open', -1.66, -.96, 1.28, 1.94)]},
+    8123, spring=2.40, pitch=1., drip=.387, wash=(.352, .272, .182), straw=(.268, .186, .1),
+    ageing=.82, stone_spacing=.93, liggers=1, spall=('S', 6.24, .96, .47, .31))
+
+
+class Frame:
+    """The axes of the building, with the floor level of one end."""
+
+    def __init__(self, level, key):
+        self.centre = np.r_[plan.CENTRE, level]
+        self.key = key
+        self.xy = plan.xy
+
+
+class End(House):
+    """A house of the kit on its own axes. One of the two ends."""
+
+    def __init__(self, land, spec, level):
+        Parts.__init__(self, land, spec)
+        self.site = Frame(level, 'le Stable')
+        self.other = {}
+
+
+def plinth(w, land, level):
+    """Carry the sill down the slope in further beds of chalk."""
+    h = w.h
+    low = copy(w)
+    u = np.linspace(w.a, w.b, 90)
+    front = w.p(u, -.05, 0.*u)
+    grade = land.height(*plan.xy(front[:, 0], front[:, 1]))-level
+    for k in range(1, 5):
+        need = u[grade < -.345*(k-1)-.03]
+        if len(need) < 4:
+            return
+        low.origin = w.origin-.345*k*Z
+        masonry(low, max(w.a, need[0]-.35), min(w.b, need[-1]+.35))
+        # Earth and mortar show where a bed ends inside the slope.
+        h.key()
+
+
+def shell(land, spec, level, hidden=None):
+    """Walls, frame and thatch. The hidden gable lies against the other end."""
+    h = End(land, spec, level)
+    structure(h)
+    for side in 'SENW':
+        w = Wall(h, side)
+        w.build()
+        for hole in w.holes:
+            opening(w, *hole)
+        if side != hidden:
+            plinth(w, land, level)
+    x0 = h.x0
+    if hidden == 'W':
+        # The lower roof runs in under the verge of the upper one.
+        h.x0 = x0+.27
+    covering(h)
+    h.x0 = x0
+    return h
+
+
+def cottage(land):
+    h = shell(land, COTTAGE, plan.UPPER, 'E')
+    apron(h)
+    steps(h, land)
+    rods(h, land)
+    return h.finish()
+
+
+def local(h, land):
+    level = h.site.centre[2]
+
+    def height(u, v):
+        return land.height(*plan.xy(u, v))-level
+    return height
+
+
+def steps(h, land):
+    """Two worn slabs before the door of the cottage."""
+    g = h.craft('Door slabs', STONE)
+    height = local(h, land)
+    for k, (u, v, w, d) in enumerate(((-4.17, -2.74, 1.06, .44), (-4.10, -3.14, .92, .42))):
+        low = min(height(u-.4, v), height(u+.4, v), height(u, v-.2))-.05
+        top = -.045-.105*k
+        chalk(g, np.array([u, v, low]), X, w, max(.09, top-low), d, 911+k, CHALK*.83, 0., True)
+
+
+def rods(h, land):
+    """The thatcher keeps his hazel rods in bundles beside the door."""
+    g = h.stock('Thatching rods', 'Frame pins')
+    ties = h.craft('Withies round the rods', CORD)
+    rng = np.random.default_rng(88)
+    height = local(h, land)
+    for u, v, lean in ((-3.28, -2.93, .10), (-2.94, -2.86, -.06), (-5.22, -2.88, .05)):
+        base = np.array([u, v, height(u, v)-.01])
+        top = base+np.array([lean, .27, 1.78])
+        for j in range(34):
+            a = j*2.399963
+            r = .021*np.sqrt(j)
+            off = r*cos(a)*X+r*sin(a)*Y
+            p, q = base+off+rng.uniform(0., .05)*Z, top+.78*off+rng.uniform(-.16, .13)*Z
+            stick(g, p, q, rng.uniform(.0075, .0125), colour(WALNUT, rng.uniform(.75, 1.5)),
+                  end=.0065, sides=7, rough=.78)
+        for t in (.24, .7):
+            c = base+t*(top-base)
+            a = np.linspace(0., 4.4*np.pi, 60)
+            r = .128
+            path = c+r*cos(a)[:, None]*X+r*sin(a)[:, None]*Y+(.004*a-.02)[:, None]*Z
+            stem(ties, path, .0065, ROPE*.6, sides=7, key=int(10*u))
+        h.block(base-.14*X-.13*Y, base+.14*X+.3*Y)
+
+
+def stable(land):
+    h = shell(land, STABLE, plan.LOWER, 'W')
+    apron(h)
+
+    def floor(u, v):
+        return land.height(*plan.xy(u, v))-plan.LOWER
+    paving(h, floor)
+    for k, u in enumerate(plan.STALLS[:3]):
+        partition(h, floor, u, k)
+    for k, (a, b) in enumerate(zip(plan.STALLS[:-1], plan.STALLS[1:])):
+        manger(h, floor, a, b, k)
+        rack(h, a, b, k)
+    litter(h, floor)
+    pegs(h)
+    lantern_hook(h)
+    fodder(h, floor)
+    return h.finish()
+
+
+def paving(h, floor):
+    """Worn chalk and cobbles in the bay and the aisle, with an open drain."""
+    g = h.craft('Floor stones', STONE)
+    rng = np.random.default_rng(3141)
+
+    def slab(u, v, w, d, key, lift=.0):
+        z = float(floor(u, v))
+        slope = float(floor(u+.1, v)-floor(u-.1, v))/.2
+        tone = rng.uniform(.52, .86)
+        chalk(g, np.array([u, v, z-.055+lift]), X, w, .055+rng.uniform(.012, .026), d,
+              key, CHALK*np.array([1., .96, .88])*tone, slope)
+    key = 1
+    for row, v in enumerate(np.arange(-2.08, 2.2, .205)):
+        u = .36+rng.uniform(0., .1)
+        while u < 7.06:
+            w = rng.uniform(.13, .30)
+            mid = u+.5*w
+            u += w+.012
+            channel = abs(v-plan.DRAIN) < .17 and mid > 2.45
+            stall = mid > 2.35 and v > -.30
+            # The stalls have rammed chalk, with stones at the heels only.
+            if channel or (stall and (v > .35 or rng.random() < .3)) or rng.random() < .10:
+                continue
+            slab(mid, v+rng.uniform(-.02, .02), w, rng.uniform(.16, .21), key)
+            key += 1
+    # Longer stones line the drain. They end at the hole in the gable.
+    for side in (-1, 1):
+        u = 2.5
+        while u < 7.1:
+            w = rng.uniform(.3, .55)
+            slab(u+.5*w, plan.DRAIN+side*.165, w, .13, 5000+key, .012)
+            key += 1
+            u += w+.01
+
+
+def partition(h, floor, u, k):
+    """Boards between two posts, gnawed along the top and rubbed at the heel."""
+    g = h.stock('Stall partitions', 'Door and window linings')
+    pins = h.group('Frame pins')
+    low = float(floor(u, -.3))
+    heel = np.array([u, -.30, low-.22])
+    head = np.array([u, 1.86, low-.2])
+    h.beam(g, heel, heel+1.68*Z+.012*X, .124, .118, X, WALNUT, 27, .021, .2,
+           knot=True, stain=True, faces=6)
+    h.beam(g, head, head+1.93*Z, .108, .102, X, OAK, 27, .016, .16, knot=True, faces=5)
+    sign = -1. if k == 1 else 1.
+    z = low+.13
+    for j in range(5):
+        wide = h.rng.uniform(.205, .238)
+        p = np.array([u+sign*.079, -.34-h.rng.uniform(0., .05), z+.5*wide])
+        q = np.array([u+sign*.079, 2.16, z+.5*wide+.012*j])
+        tint = OAK if j != 2 else BLEACHED
+        h.beam(g, p, q, wide, .040, Z, tint, 31, .006+.004*(j == 4), .28,
+               knot=True, stain=True, faces=5)
+        for v, zz in ((-.30, p[2]), (1.86, q[2])):
+            stick(pins, np.array([u-sign*.05, v, zz]), np.array([u+sign*.112, v, zz]), .011,
+                  BLEACHED, sides=9)
+        z += wide+h.rng.uniform(.008, .022)
+    # A rail over the boards slopes down to the heel post.
+    h.beam(g, (u, -.42, low+1.44), (u, 2.12, low+1.66), .086, .094, X, SMOKED, 25, .024, .1,
+           bend=lambda t: -.022*np.sin(np.pi*t)*Z, knot=True, faces=5)
+    h.block(np.array([u-.07, -.40, 0.]), np.array([u+.10, 2.2, 0.]))
+
+
+def manger(h, floor, a, b, k):
+    """A board trough along the wall, its lip polished by necks and chewed."""
+    g = h.stock('Mangers', 'Door and window linings')
+    low = float(floor(.5*(a+b), 1.9))
+    lip, bed = low+.80, low+.50
+    l, r = a+.13, b-.085
+    front, back = 1.69, 2.15
+    h.beam(g, (l, front, .5*(lip+bed)), (r, front-.01, .5*(lip+bed)), .30, .044, Z, OAK, 27,
+           .007, .3, knot=True, stain=True, faces=5)
+    h.beam(g, (l, front-.004, lip+.012), (r, front-.008, lip+.004), .092, .062, Y, BLEACHED, 27,
+           .024, .4, knot=True, faces=5, bend=lambda t: -.016*np.sin(np.pi*t)**2*Z)
+    h.beam(g, (l, .5*(front+back), bed), (r, .5*(front+back), bed), .47, .042, Y, WALNUT, 21,
+           .005, .1, faces=5)
+    h.beam(g, (l, back, .5*(lip+bed)), (r, back, .5*(lip+bed)), .30, .036, Z, WALNUT, 21,
+           .005, .1, faces=4)
+    for u in (l+.03, r-.03):
+        h.beam(g, (u, front, .5*(lip+bed)), (u, back, .5*(lip+bed)), .29, .04, Z, OAK, 9,
+               .005, .2, faces=4)
+        h.beam(g, (u, front+.075, low-.1), (u, front+.075, bed), .096, .088, X, WALNUT, 13, .014,
+               .2, knot=True, faces=4)
+    straw = h.craft('Fodder in the mangers', STRAW)
+    rng = np.random.default_rng(70+k)
+    n = 420
+    x, y = rng.uniform(l+.08, r-.08, n), rng.uniform(front+.07, back-.05, n)
+
+    def heap(u, v):
+        return bed+.03+.13*ramp(np.abs(np.asarray(v)-1.93), .24, .02)*(.7+.3*np.sin(3.*np.asarray(u)+k))
+    scattered(straw, rng, heap, x, y, .34, lift=.09, base=HAY if k != 1 else HAY*1.2)
+    h.block(np.array([a+.1, front-.03, 0.]), np.array([b-.06, 2.2, 0.]))
+    # An iron ring in the front board holds the halter.
+    iron = h.group('Straps and bearings')
+    c = np.array([.5*(a+b)+.05, front-.036, low+.68])
+    t = np.linspace(0., 2.*np.pi, 25)
+    stick(iron, c+.05*Z+.05*Y, c+.05*Z-.012*Y, .007, IRON)
+    ring_path = c+.036*cos(t)[:, None]*X+.036*sin(t)[:, None]*Z
+    tube_path(iron, ring_path, .0052)
+
+
+def tube_path(g, path, radius):
+    """A bent iron rod."""
+    for p, q in zip(path[:-1], path[1:]):
+        stick(g, p, q+.12*(q-p), radius, IRON, sides=12, gloss=.24, rough=.42)
+
+
+def rack(h, a, b, k):
+    """Two poles and rungs, leaning out from the wall over the manger."""
+    g = h.stock('Hay racks', 'Frame pins')
+    low = -plan.FALL*(.5*(a+b)-.3)
+    l, r = a+.12, b-.09
+    foot, top = np.array([0., 2.11, low+1.20]), np.array([0., 1.79, low+1.80])
+    for p, rad in ((foot, .026), (top, .029)):
+        stick(g, p+(l-.03)*X, p+(r+.03)*X, rad, OAK, end=rad*.9, sides=14)
+    for u in np.linspace(l+.07, r-.07, 11):
+        u = u+h.rng.uniform(-.012, .012)
+        stick(g, foot+u*X-.03*(top-foot), top+(u+h.rng.uniform(-.01, .01))*X+.05*(top-foot),
+              .0115, colour(BLEACHED, h.rng.uniform(.6, 1.05)), end=.0105, sides=9)
+    for u in (l+.16, r-.16):
+        stick(g, top+u*X, np.array([u, 2.24, low+1.84]), .017, WALNUT, sides=10)
+    hay = h.craft('Hay in the racks', STRAW)
+    rng = np.random.default_rng(170+k)
+    full = (1., .55, .85)[k]
+    n = int(1500*full)
+    t = rng.beta(1.3, 1.5, n)*full
+    u = rng.uniform(l+.05, r-.05, n)
+    deep = rng.uniform(.0, 1., n)
+    front = foot[1]+(top[1]-foot[1])*t
+    points = np.stack((u, front+deep*(2.2-front)+.005, foot[2]+t*.66), axis=1)
+    out = np.tile([0., -.86, -.2], (n, 1))
+    pile(hay, rng, None, n, points, out, .30, base=HAY, radius=(.0012, .0024))
+
+
+def litter(h, floor):
+    """Straw over the stalls, thin in the aisle and gone from the doorway."""
+    g = h.craft('Litter', STRAW)
+    rng = np.random.default_rng(271)
+    n = 9000
+    u, v = rng.uniform(2.46, 7.08, n), rng.uniform(-.5, 1.66, n)
+    thick = np.clip(.62+.45*noise(u*1.6, v*1.7, 3)-.35*(v < .1), .05, 1.)
+    keep = rng.random(n) < thick
+    scattered(g, rng, floor, u[keep], v[keep], .36, lift=.06, dark=.68)
+    n = 2600
+    u, v = rng.uniform(.4, 7.05, n), rng.uniform(-2.15, 2.1, n)
+    keep = rng.random(n) < .55*ramp(np.hypot(u-1.3, v+2.2), .5, 1.6)
+    scattered(g, rng, floor, u[keep], v[keep], .27, lift=.02, dark=.62)
+    # Dung where they stand.
+    dung = h.craft('Dung', EARTH)
+    for k in range(64):
+        c = np.array([(3.1, 4.75, 6.25)[k % 3]+rng.normal(0., .25), rng.normal(-.38, .2), 0.])
+        c[2] = floor(c[0], c[1])+.012
+        droppings(dung, c, rng, k)
+
+
+def droppings(g, c, rng, key):
+    from holding_yard_forms import lump
+    r = rng.uniform(.021, .034)
+    lump(g, c, r*1.1, r, r*.72, np.array([.118, .081, .042])*rng.uniform(.7, 1.3), key, rough=.88)
+
+
+def loop(g, c, wide, long, radius, tint, key, material=CORD, lean=.0):
+    """A rope or strap that hangs from a peg in one bight."""
+    a = np.linspace(-.5*np.pi, 1.5*np.pi, 41)
+    x = .5*wide*cos(a)*(1.-.32*sin(a))
+    z = -.5*long*(1.-sin(a))
+    path = c+x[:, None]*Y+z[:, None]*Z+(.018+lean*(z/long)**2)[:, None]*X
+    stem(g, path, radius, tint, sides=9, key=key, hint=X, material=material)
+
+
+def pegs(h):
+    """Halters, two collars, a bridle and a saddle pad on the party wall."""
+    rail = h.stock('Peg rail', 'Door and window linings')
+    pins = h.group('Frame pins')
+    rope = h.craft('Halters', CORD)
+    hide = h.craft('Collars and straps', HIDE)
+    wall = .30
+    h.beam(rail, (wall+.022, -1.72, HUNG), (wall+.022, 1.62, HUNG+.012), .118, .036, Z, OAK, 31,
+           .006, .22, knot=True, stain=True, faces=5)
+    for k, v in enumerate((-1.55, -1.12, -.62, -.02, .62, 1.12, 1.46)):
+        p = np.array([wall+.02, v, HUNG-.005])
+        stick(pins, p, p+.145*X+.036*Z, .0125, BLEACHED, end=.0115, sides=10)
+        hook = p+.085*X+.032*Z
+        if k in (0, 1, 5):
+            for j in range(3):
+                loop(rope, hook+(.012*j)*X, .13+.03*j, .52+.09*j+.05*k, .0062, ROPE*(.8+.1*j), 7*k+j)
+        elif k in (2, 3):
+            collar(hide, h.craft('Collar stuffing', STRAW), hook+.055*X, k)
+        elif k == 4:
+            for j in range(2):
+                loop(hide, hook+.014*j*X, .17+.05*j, .66+.08*j, .0075, LEATHER*(1.+.3*j), 40+j, HIDE)
+            iron = h.group('Straps and bearings')
+            t = np.linspace(-.5*np.pi, 1.5*np.pi, 21)
+            for s in (-1, 1):
+                c = hook+np.array([.025, s*.06, -.70])
+                tube_path(iron, c+.024*cos(t)[:, None]*Y+.024*sin(t)[:, None]*Z, .0042)
+            stick(iron, hook+np.array([.025, -.045, -.70]), hook+np.array([.025, .045, -.70]), .006, IRON)
+        else:
+            loop(rope, hook, .1, .8, .0085, ROPE*.75, 91)
+
+
+def collar(g, straw, top, key):
+    """A stuffed neck collar, narrower above and rubbed dark inside."""
+    a = np.linspace(0., 2.*np.pi, 57)[:-1]
+    wide = .165*(1.+.16*sin(a-.5*np.pi))
+    path = np.stack((0.*a, wide*sin(a), -.27+.27*cos(a)), axis=1)
+    ring = np.linspace(0., 2.*np.pi, 19)[:-1]
+    direction = np.gradient(np.vstack((path[-1], path, path[0])), axis=0)[1:-1]
+    direction /= np.linalg.norm(direction, axis=1)[:, None]
+    side = np.tile(X, (len(a), 1))
+    out = np.cross(direction, side)
+    thick = .052+.012*cos(a-np.pi)
+    r = thick[:, None]*(1.+.035*sin(7.*a[:, None]+3.*ring))
+    xyz = (top+path[:, None]+r[..., None]*(1.25*cos(ring)[None, :, None]*side[:, None]
+                                             + sin(ring)[None, :, None]*out[:, None]))
+    xyz = np.concatenate((xyz, xyz[:1]))
+    tone = .9+.25*noise(a[:, None]*4., ring[None]*1.2, key)
+    tone = np.concatenate((tone, tone[:1]))
+    g.grid(xyz, colour(LEATHER*(1.25 if key == 2 else .9), tone), .05, .62, around=True)
+
+
+def lantern_hook(h):
+    """An iron hook under the first tie, where the bay and the aisle meet."""
+    iron = h.group('Straps and bearings')
+    c = np.array([2.506, -1.18, h.spec.spring-.30])
+    stick(iron, c+.02*Z, c-.115*Z, .0062, IRON, gloss=.25, rough=.42)
+    t = np.linspace(.5*np.pi, 1.95*np.pi, 17)
+    tube_path(iron, c-.145*Z+.03*cos(t)[:, None]*Y+.03*sin(t)[:, None]*Z, .0058)
+
+
+def fodder(h, floor):
+    """Hay thrown down in the corner of the free bay, and two sheaves of straw."""
+    g = h.craft('Hay in the corner', STRAW)
+    rng = np.random.default_rng(505)
+    centre = np.array([1.02, 1.86])
+
+    def heap(u, v):
+        a, b = (np.asarray(u)-centre[0])/1.05, (np.asarray(v)-centre[1])/1.02
+        r = np.hypot(a, b)
+        top = .82*np.clip(1.-r**1.7, 0., 1.)*(1.+.16*noise(np.asarray(u)*3.1, np.asarray(v)*3.1, 6))
+        return floor(u, v)+top-.01
+    u, v = np.linspace(.30, 2.08, 46), np.linspace(.86, 2.21, 36)
+    uu, vv = np.meshgrid(u, v)
+    zz = heap(uu, vv)+.018*noise(uu*13., vv*13., 9)
+    shade = .62+.22*noise(uu*7., vv*7., 11)
+    g.grid(np.stack((uu, vv, zz), axis=-1), colour(HAY, shade), .012, .87)
+    dv, du = np.gradient(heap(uu, vv), v, u)
+    n = np.stack((-du, -dv, np.ones_like(du)), axis=-1)
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    show = (zz-floor(uu, vv) > .02).ravel()
+    pile(g, rng, floor, 5200, np.stack((uu, vv, zz), axis=-1).reshape(-1, 3)[show],
+         n.reshape(-1, 3)[show], .36, base=HAY)
+    x, y = rng.normal(1.1, .55, 700), rng.normal(.85, .4, 700)
+    ok = (x > .35) & (x < 2.3) & (y > -1.2) & (y < 2.1)
+    scattered(g, rng, floor, x[ok], y[ok], .3, base=HAY, lift=.03)
+    h.block(np.array([.3, 1.15, 0.]), np.array([1.75, 2.2, 0.]))
+
+
+def rooms():
+    """What the eye and the light need to know about the stable."""
+    x, y, z = plan.world(.5*plan.STABLE, 0., plan.LOWER)
+    holes = []
+    for side, items in STABLE.holes.items():
+        for _, a, b, lo, hi in items:
+            mid, half = .5*(a+b), .5*(b-a)
+            u, v = (mid, -plan.HALF+.14) if side == 'S' else (plan.STABLE-.14, mid)
+            du, dv = (half, 0.) if side == 'S' else (0., half)
+            p, q = plan.world(u, v, 0.), plan.world(u+du, v+dv, 0.)
+            holes.append([p[0], p[1], z+.5*(lo+hi), q[0]-p[0], q[1]-p[1], .5*(hi-lo)])
+    return [dict(center=[x, y, z+1.6], half=[.5*plan.STABLE-.29, plan.HALF-.27, 2.1],
+                 angle=plan.ANGLE, stops=3.2, ends=[.2, .9],
+                 openings=[[float(q) for q in row] for row in holes])]

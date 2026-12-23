@@ -117,8 +117,10 @@ def opening(w,kind,a,b,lo,hi):
         turn=(1 if h.key()%2==0 else -1)
         if kind=='half':
             turn=-1
+        if kind=='shut':
+            turn=1 if w.reverse else -1
         pivot=(b if turn>0 else a)+.023*turn
-        theta=2.553 if kind=='half' else 2.924
+        theta={'half':2.553,'shut':.0}.get(kind,2.924)
         along=-turn*w.t*cos(theta)-w.d*sin(theta)
         plank(h,w.p(pivot,-.048,lo+.018),along,(b-a)+.028,hi-lo-.034,
               True,turn,kind=kind)
@@ -128,6 +130,16 @@ def opening(w,kind,a,b,lo,hi):
     # A single broad worn threshold. The floor is the trodden ground mesh.
     h.beam(frame,w.p(a-.22,.145,-.020),w.p(b+.22,.145,-.020),
            .348,.098,w.d,BLEACHED,21,.016,.41,faces=4)
+    if kind in ('shut','back'):
+        # Hung on the outer face, closed or thrown back against the wall.
+        shut=kind=='shut'
+        along=w.t if shut else np.cos(.17)*w.t-np.sin(.17)*w.d
+        axis=w.p(a-.05 if shut else b+.05,-.041,.058)
+        plank(h,axis,along,b-a+.1,hi-.083,False,1,kind=kind)
+        rod(h.group("Pad stones"),axis-Z*.042-w.d*.117,axis-Z*.042+w.d*.117,.187,.091,
+            (.387,.302,.207),w.t,.44)
+        h.block(axis,axis+along*(b-a+.1),.05)
+        return
     leaves=[(b+.05,1)] if kind!='pair' else [(a-.05,-1),(b+.05,1)]
     for u,hand in leaves:
         direction = 1 if kind!='outer' else -1

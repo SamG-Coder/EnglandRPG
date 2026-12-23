@@ -303,6 +303,7 @@ impl Scene {
         Self::load_geometry(path, mesh_merge::Input::Stream(dir), None, &[], &[], &[], None)
     }
 
+    #[cfg(test)]
     pub fn load_for_view(
         path: &Path,
         pages: Option<&Path>,
@@ -324,7 +325,8 @@ impl Scene {
         objects: &[objects::Model],
         yard: Option<&Path>,
     ) -> Result<Self> {
-        if plants.is_none() && residents.is_empty() && objects.is_empty() {
+        let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
+        if bare && yard.is_none() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
