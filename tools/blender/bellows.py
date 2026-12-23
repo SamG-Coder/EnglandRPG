@@ -213,34 +213,9 @@ def boards(upper):
             plank("Handle", long, lambda t: -tail(t), tail, side, 9, pale, 0.31, (), across, True)]  # fmt: skip
 
 
-def timber(name, a, b, wide, thick, start, up=(0, 0, 1.0), taper=1.0, tone=(1.02, 0.88, 0.68), wet=False):
-    """A squared piece of wood from a to b."""
-    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
-    long = np.linalg.norm(b - a)
-    way = (b - a) / long
-    side = unit(np.cross(up, way))
-    top = np.cross(way, side)
-    stock = hewn.Stock(lines((0, 0.004, 0.004), (0.004, long - 0.004, 0.035), (long - 0.004, long, 0.004)),
-                       np.linspace(-0.5, 0.5, 5) * wide, np.linspace(-0.5, 0.5, 5) * thick)  # fmt: skip
-    p, first = stock.points, stock.lattice.copy()
-    p[:, 1:] *= (1 + (taper - 1) * first[:, 0] / long)[:, None]
-    p += 0.0022 * rough_lumps(p * [0.35, 1, 1] + 7 * start, 0.045, 8)[:, None] * stock.normals()
-    stock.grown = p.copy()
-    stock.wear(4, 0.9)
-    q = a + p[:, :1] * way + p[:, 1:2] * side + p[:, 2:] * top
-    n = rough_lumps(q, 0.08, 9)
-    shade = np.array(tone) * (0.80 + 0.14 * n)[:, None]
-    if wet:
-        shade = mix(shade, np.array([0.50, 0.38, 0.26]), 0.8 * ease(0.13, 0.02, q[:, 2] + 0.03 * n))
-    stock.points = q
-
-    def place(g, face):
-        if face[1] == "x":
-            return hewn.across(g[:, 1], g[:, 2])
-        v = g[:, 1] if face[1] == "z" else g[:, 2]
-        return on_wood(g[:, 0] + start, np.clip(0.8 * v + 0.012 * hewn.WAYS.index(face) - 0.03, -0.064, 0.064))
-
-    return stock.shell(name, place, 1.0, np.clip(shade, 0.03, 1.95))
+def timber(*form, **more):
+    """A squared piece of the same wood."""
+    return smithy.timber(*form, on=on_wood, **more)
 
 
 def trestle():
