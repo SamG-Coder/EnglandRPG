@@ -170,6 +170,10 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Food, _) => "Partly eaten.",
         (Sort::Drink, 0.) => "Full.",
         (Sort::Drink, _) => "Partly drunk.",
+        (Sort::Fire, 0.) => "New.",
+        (Sort::Fire, ..0.6) => "Partly burned down.",
+        (Sort::Fire, _) => "Nearly burned down.",
+        _ if kind.price[1] == 0 => "Good for nothing.",
         (_, ..0.1) => "In good repair.",
         (_, ..0.4) => "In fair repair.",
         (_, ..0.75) => "In poor repair.",
@@ -926,6 +930,8 @@ mod tests {
         assert_eq!(bread.notes[1], "Put your sword away first.");
         // A torch burns in his other hand.
         it.parish.man.pack = vec![Thing::new("torch")];
+        let torch = page(&it, Shelf::Rest, None).rows[0].unwrap();
+        assert_eq!(torch.notes[0], "New.");
         for does in ["X   Light it", "X   Put it into the pack"] {
             assert_eq!(page(&it, Shelf::Rest, None).rows[0].unwrap().notes[1], does);
             let Living { parish, kinds, .. } = &mut it;
@@ -972,14 +978,18 @@ mod tests {
                 assert!(wide(&act, 17.) < 482., "{act:?} is too long");
             }
         }
-        let kind = kinds.get("whetstone").unwrap();
-        for id in PEOPLE.keys() {
-            let thing = Thing {
-                worn: 1.,
-                ..heap("whetstone", 1, Some(id))
-            };
-            let state = note(&thing, kind);
-            assert!(wide(&state, 17.) < 482., "{state:?} is too long");
+        for (kind, id) in kinds
+            .iter()
+            .flat_map(|kind| PEOPLE.keys().map(move |id| (kind, id)))
+        {
+            for worn in [0., 0.3, 0.7, 1.] {
+                let thing = Thing {
+                    worn,
+                    ..heap(&kind.id, 1, Some(id))
+                };
+                let state = note(&thing, kind);
+                assert!(wide(&state, 17.) < 482., "{state:?} is too long");
+            }
         }
     }
 
