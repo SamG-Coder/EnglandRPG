@@ -100,7 +100,7 @@ def fit(folder, items, skin, delta, wear):
         elif cloth:
             items.extend(cote.make(folder, man, belted="girdle" in wear, cloth=cloth))
         else:
-            items.append(shirt.make(folder, man))
+            items.append(shirt.make(folder, man)[0])
     return footwear
 
 
