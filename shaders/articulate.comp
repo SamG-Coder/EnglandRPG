@@ -19,6 +19,8 @@ layout(push_constant) uniform Dispatch {
     uint count;
     uint cloth;
     uint seat;
+    // How much closer it lies to the body than it was fitted.
+    float snug;
 } part;
 
 void main(){
@@ -50,6 +52,13 @@ void main(){
         turn=normalize(turn);
         if(fitted)p+=rotate(turn,rest);
         n=rotate(turn,n);
+    }
+    if(part.snug>0.){
+        // Toward the axis of the hips.
+        vec4 q=joints[0].q,d=joints[0].d;
+        vec3 at=2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz));
+        vec3 away=rotate(vec4(-q.xyz,q.w),p-at);
+        p-=rotate(q,vec3(normalize(away.xy)*part.snug,0.));
     }
     if(part.seat!=0u)press(p,n,joints[part.seat],joints[part.seat+1u]);
     places[part.place+i]=uvec4(floatBitsToUint(p),packNormal(n));

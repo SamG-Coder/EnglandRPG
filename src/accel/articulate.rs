@@ -46,13 +46,20 @@ struct Dispatch {
     cloth: u32,
     /// The first row of the seat below him, or 0.
     seat: u32,
+    /// How much closer it lies to the body than it was fitted.
+    snug: f32,
 }
+
+/// A cote is this thick. Measured at the waist of two men.
+const COTE: f32 = 0.0022;
 
 /// Neighbouring parts, and a kernel that reaches only their vertices.
 struct Group {
     kernel: Kernel<Dispatch>,
     parts: Vec<Dispatch>,
     wear: Vec<Wear>,
+    /// The cote or the armour under a girdle.
+    over: Vec<u32>,
 }
 
 impl Group {
@@ -60,9 +67,15 @@ impl Group {
     /// something did not show in the last pose, this one stands in for it.
     fn record(&self, q: &Queue, turn: usize, dress: Change, seat: u32) {
         let pose = |turn, shows: &dyn Fn(Wear) -> bool| {
-            for (part, wear) in self.parts.iter().zip(&self.wear) {
+            for ((part, wear), over) in self.parts.iter().zip(&self.wear).zip(&self.over) {
                 if shows(*wear) {
-                    let part = Dispatch { seat, ..*part };
+                    let alone = *over != 0 && dress.now.on & over == 0;
+                    let snug = if alone { COTE } else { 0. };
+                    let part = Dispatch {
+                        seat,
+                        snug,
+                        ..*part
+                    };
                     let groups = part.count.div_ceil(128);
                     self.kernel.dispatch(q.cmd, turn, &part, groups);
                 }
@@ -276,6 +289,7 @@ impl Skinner {
             anyhow::Ok(Some(Group {
                 parts: parts.collect(),
                 wear: pieces.iter().map(|p| p.wear).collect(),
+                over: pieces.iter().map(|p| p.over).collect(),
                 kernel: Kernel::new(g, shader(), bound)?,
             }))
         };
@@ -297,6 +311,7 @@ impl Skinner {
             let shader = include_bytes!(concat!(env!("OUT_DIR"), "/strands.spv"));
             anyhow::Ok(Group {
                 kernel: Kernel::new(g, shader, hair.bound(&palette))?,
+                over: vec![0; parts.len()],
                 parts,
                 wear,
             })
