@@ -126,6 +126,8 @@ struct Village {
     looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
+    /// Whom a review has just put somewhere, and what he has before him.
+    brought: Vec<(String, [Vec2; 2])>,
 }
 
 #[derive(Default)]
@@ -176,6 +178,13 @@ impl Folk {
     ) -> Result<()> {
         self.0 = Some(Village::new(Rounds::all(), walks, cast, now, floor)?);
         Ok(())
+    }
+
+    /// From the next picture on he is there and has this side before him.
+    pub fn bring(&mut self, who: &str, place: [Vec2; 2]) {
+        if let Some(village) = &mut self.0 {
+            village.brought.push((who.into(), place));
+        }
     }
 }
 
@@ -249,6 +258,7 @@ impl Village {
             fresh: 0.,
             looks: 0,
             stood: None,
+            brought: vec![],
         })
     }
 
@@ -715,6 +725,12 @@ impl Village {
             if !self.days.hold(now.parish.now) {
                 self.days = Days::around(now.parish.now);
             }
+        }
+        for (who, place) in std::mem::take(&mut self.brought) {
+            let i = self.all.iter().position(|man| man.who == who);
+            let i = i.with_context(|| format!("who is {who}?"))?;
+            let there = self.set_down(i, place, &[], now, frames)?;
+            ensure!(there, "there is no room for {who}");
         }
         self.heed(now);
         for (whose, way) in self.finder.found() {
