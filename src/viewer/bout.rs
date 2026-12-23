@@ -12,7 +12,7 @@ use crate::{
     combat::{Duel, Mark, Moment, RATE, STEP},
     gate::Gate,
     motion::Pose,
-    people::Frame,
+    people::{Frame, Rigid},
     scene::Camera,
 };
 use anyhow::Result;
@@ -248,6 +248,14 @@ impl Bout {
             |load| load.beside(offset),
         );
         Camera::new(eye, hand, 40.).ok()
+    }
+
+    /// He bends down for something after the last step, and his hips move by
+    /// so much.
+    pub fn bend(&mut self, by: Rigid) {
+        if let Some(shown) = self.shown.as_mut().filter(|_| self.duel.girt()) {
+            shown.moment.bend(by);
+        }
     }
 
     /// What he aims at in the moment shown.
