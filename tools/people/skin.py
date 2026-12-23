@@ -42,21 +42,30 @@ from scipy.spatial import Delaunay, cKDTree
 # Undo the three densities: melanin, blood and a neutral shade.
 UNMIX = np.linalg.inv(np.column_stack((MELANIN, BLOOD, np.ones(3)))).astype("f4")
 GREEN = np.array([MELANIN[1], BLOOD[1], 1.0], "f4")
-# Folds that years press into a face: how far beside the middle and in which
-# row of the head chart, the depth in millimetres and the width. The first
-# runs from the nose past the mouth, the next below its corner, then between
-# the brows, over the cheek and out from the corner of the eye.
+# Folds that years press into a face, as columns beside the middle and rows
+# of the head chart, with their depth and width in millimetres. The first runs
+# from the nose past the mouth, then come one below its corner, one between
+# the brows, one over the cheek, the fan beside the eye and one below it.
 FOLDS = (
-    (((68, 380), (88, 354), (110, 320), (123, 288), (125, 262)), 0.15, 1.3),
-    (((90, 298), (99, 279), (102, 252)), 0.08, 0.9),
-    (((15, 546), (20, 570), (17, 600)), 0.10, 0.7),
-    (((172, 392), (181, 348), (176, 306)), 0.06, 0.9),
-    (((210, 504), (238, 524), (272, 556)), 0.08, 0.55),
-    (((212, 499), (244, 508), (286, 526)), 0.10, 0.55),
-    (((212, 494), (246, 490), (290, 488)), 0.11, 0.55),
-    (((210, 488), (240, 472), (280, 450)), 0.09, 0.55),
-    (((205, 482), (228, 458), (256, 424)), 0.06, 0.55),
-    (((84, 446), (137, 424), (196, 440)), 0.06, 0.7),
+    (((68, 380), (88, 354), (110, 320), (123, 288), (125, 262)), 0.95, 2.4),
+    (((90, 298), (99, 279), (102, 252)), 0.45, 1.6),
+    (((15, 546), (20, 570), (17, 600)), 0.36, 0.75),
+    (((172, 392), (181, 348), (176, 306)), 0.22, 1.4),
+    (((210, 504), (238, 524), (272, 556)), 0.24, 0.6),
+    (((212, 499), (244, 508), (286, 526)), 0.32, 0.6),
+    (((212, 494), (246, 490), (290, 488)), 0.34, 0.6),
+    (((210, 488), (240, 472), (280, 450)), 0.28, 0.6),
+    (((205, 482), (228, 458), (256, 424)), 0.20, 0.6),
+    (((84, 446), (137, 424), (196, 440)), 0.20, 0.8),
+)
+# Lines right across the brow and the neck.
+FURROWS = (
+    (((-118, 588), (-60, 597), (0, 590), (66, 596), (112, 586)), 0.30, 0.75),
+    (((-136, 610), (-64, 621), (4, 614), (70, 622), (140, 608)), 0.42, 0.8),
+    (((-140, 637), (-70, 646), (0, 640), (62, 648), (134, 634)), 0.40, 0.8),
+    (((-120, 668), (-50, 674), (10, 670), (74, 676), (126, 664)), 0.30, 0.8),
+    (((-230, 168), (-110, 150), (0, 144), (120, 152), (240, 172)), 0.34, 1.2),
+    (((-220, 104), (-100, 90), (0, 86), (104, 92), (214, 108)), 0.28, 1.2),
 )
 # Millimetres of one column and one row on the face.
 TEXEL = np.array((0.52, 0.345))
@@ -159,26 +168,35 @@ def head_relief(row, col, seed):
 
 def aged_relief(row, col, seed, years):
     """What years and weather add to a head, in millimetres of depth. The two
-    halves of a face never fold alike."""
+    halves of a face never fold alike, and no line is as deep all along."""
     h = 2.4 * years * head_relief(row, col, seed)
     rng = np.random.default_rng(seed + 401)
-    for points, deep, wide in FOLDS:
-        for side in (-1, 1):
-            way = np.array(points, float) + rng.normal(0, (2.5, 3.0), (len(points), 2))
-            t = np.linspace(0, 1, 200)
-            way = CubicSpline(np.linspace(0, 1, len(points)), way * (side, 1) + (512, 0))(t)
-            run = np.column_stack((way * TEXEL, 0 * t)).astype("f4")
-            salt = int(rng.integers(1 << 20))
-            run[:, :2] += 0.35 * np.column_stack([noise(run, 5, salt + k) for k in (0, 1)])
-            full = smooth(0, 0.35, t) * smooth(0, 0.45, 1 - t) * rng.uniform(0.6, 1.15)
-            full *= np.clip(0.80 + 0.35 * noise(run, 7, salt + 2), 0.15, 1.3)
-            lo = np.maximum(np.floor(way.min(0) - 24), 0).astype(int)
-            hi = np.ceil(way.max(0) + 24).astype(int)
-            box = np.s_[lo[1] : hi[1], lo[0] : hi[0]]
-            at = np.stack((col[box], row[box]), -1) * TEXEL
-            away, k = cKDTree(run[:, :2]).query(at, workers=-1)
-            fold = np.exp(-np.square(away / wide)) + 0.8 * np.exp(-np.square(away / (3.2 * wide)))
-            h[box] -= (years * deep * full[k] * fold).astype("f4")
+    lines = [(side, *fold) for fold in FOLDS for side in (-1, 1)]
+    lines += [(1, *furrow) for furrow in FURROWS]
+    for side, points, deep, wide in lines:
+        way = np.array(points, float) + rng.normal(0, (2.5, 3.0), (len(points), 2))
+        t = np.linspace(0, 1, 1200)
+        way = CubicSpline(np.linspace(0, 1, len(points)), way * (side, 1) + (512, 0))(t)
+        run = np.column_stack((way * TEXEL, 0 * t)).astype("f4")
+        step = np.linalg.norm(np.gradient(run, axis=0), axis=1)
+        salt = int(rng.integers(1 << 20))
+        way += 0.7 * np.column_stack([noise(run, 14, salt + k) for k in (0, 1)]) / TEXEL
+        full = smooth(0, 0.35, t) * smooth(0, 0.45, 1 - t) * rng.uniform(0.6, 1.15)
+        full *= np.clip(0.85 + 0.40 * noise(run, 19, salt + 2), 0.2, 1.3)
+        # Soft dents all along the way join into a furrow without an edge,
+        # however it bends.
+        lo = np.maximum(np.floor(way.min(0) - 9 * wide / TEXEL), 0).astype(int)
+        hi = np.ceil(way.max(0) + 9 * wide / TEXEL).astype(int)
+        box = np.s_[lo[1] : hi[1], lo[0] : hi[0]]
+        laid = np.zeros(h[box].shape)
+        cell, part = np.divmod(way - lo, 1)
+        x, y = cell.astype(int).T
+        for right, up in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            share = np.abs(1 - right - part[:, 0]) * np.abs(1 - up - part[:, 1])
+            np.add.at(laid, (y + up, x + right), full * step * share / TEXEL.prod())
+        for share, size in ((1.0, wide), (0.6, 3.2 * wide)):
+            dent = ndimage.gaussian_filter(laid, size / np.sqrt(2) / TEXEL[::-1])
+            h[box] -= (years * deep * share * size * np.sqrt(np.pi) * dent).astype("f4")
     return h
 
 
@@ -292,7 +310,7 @@ def skin_paint(field, texels, hair, seed, years=0.0):
             0.7 * smooth(0.0, 0.5, np.abs(n[close, 0])),
         )
         m[close] += 0.20 * spots(q, 11.0, seed + 55, share, (1.0, 3.2), edge=0.5)
-        g[close] += 0.03 * years
+        m[close] += 0.12 * years * open_air[close]
 
     # Fine red threads beside the nose.
     q = q @ ASKEW.T
@@ -317,7 +335,10 @@ def skin_paint(field, texels, hair, seed, years=0.0):
     height = np.zeros(row.shape, "f4")
     height[top] = head_relief(row[top], col[top], seed + 100)
     if years:
-        height[top] += aged_relief(row[top], col[top], seed + 100, years)
+        folds = aged_relief(row[top], col[top], seed + 100, years)
+        height[top] += folds
+        # Less of the sky reaches the bottom of a groove.
+        g[head] += np.clip(-folds[inside[top]], 0, 0.3)
     crease = np.clip(crease[inside], 0, 0.5)
     g += np.where(hand, 1.1, np.where(head, 0.8, 1.0)) * crease
     m += np.where(hand, 0.6, 0) * crease

@@ -66,7 +66,7 @@ class Paint(unittest.TestCase):
         half, old = (skin.aged_relief(row, col, 7, years) for years in (0.5, 1.0))
         self.assertFalse(old[:, :150].any() or old[:, 874:].any())
         self.assertLess(old.min(), 2 * young.min())
-        self.assertGreater(old.min(), -0.6)
+        self.assertGreater(old.min(), -1.6)
         np.testing.assert_allclose(half, 0.5 * old, atol=1e-6)
         # The two sides of a face are not mirror images.
         self.assertGreater(float(np.abs(old[:, 1:512] - old[:, :512:-1]).max()), 0.05)
