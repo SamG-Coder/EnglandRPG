@@ -1168,6 +1168,13 @@ impl Renderer {
         } else {
             Default::default()
         };
+        // Pictures in between need two whole ones of the same moving scene. A
+        // line of text may lie over it, a page of the menu stops the world.
+        let between = surface.as_ref().is_some_and(|chain| chain.generates())
+            && s.temporal
+            && s.debug_view == 0
+            && layers.view == crate::nvidia::layers::View::Beauty
+            && !f.legend.is_page();
         // Settle where the last positions are before the frame names it.
         let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
         let (blood, housed) = match &mut self.stains {
@@ -1233,7 +1240,7 @@ impl Renderer {
             climate: Vec4::new(self.pose.wind, lit as f32, indoor, openings as f32),
             fires,
             windows,
-            legend: f.legend.drawn(),
+            legend: f.legend.drawn(between),
             weather: Vec4::new(
                 self.pose.fire,
                 0.,
@@ -1536,12 +1543,7 @@ impl Renderer {
             chain.tag(
                 cmd,
                 (frame.camera, frame.previous, frame.jitter, !valid),
-                self.dlss.as_ref().filter(|_| {
-                    reconstruct
-                        && frame.legend.w == 0
-                        && s.debug_view == 0
-                        && layers.view == crate::nvidia::layers::View::Beauty
-                }),
+                self.dlss.as_ref().filter(|_| between && reconstruct),
             );
             self.q.barrier(
                 compute,

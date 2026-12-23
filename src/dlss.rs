@@ -194,7 +194,7 @@ impl Dlss {
         bail!("no NGX in this build")
     }
     #[cfg(streamline)]
-    pub(crate) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 2] {
+    pub(crate) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 4] {
         self.driver.presentation_images()
     }
 

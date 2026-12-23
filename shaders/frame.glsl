@@ -55,7 +55,7 @@ layout(std140,set=0,binding=0) uniform Frame {
     vec4 climate;   // seconds, local source count, indoor stops, opening count
     vec4 fires[8];  // base x,y,z and peak radiant intensity of each open hearth
     vec4 windows[48]; // 24 pairs, see site::WINDOW_WORDS. Center xyz, half-height then half-edge xy, 1/length, full area
-    uvec4 legend;     // displayed pixel width, height, top row, opacity
+    uvec4 legend;     // displayed pixel width, height, top row, opacity and marks, see legend.rs
     vec4 weather;     // fire time, cloud phase, direct shadow travel, identical camera
     vec4 fillCenter, fillU, fillV, fillEmission;
     uvec4 streaming;    // streamed vertex prefix, sky probes, first old position, count probes

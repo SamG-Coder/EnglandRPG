@@ -100,6 +100,10 @@ const GUIDE_FORMATS: [vk::Format; 4] = [
     COLOR,
 ];
 const RAY_FORMATS: [vk::Format; 4] = [COLOR, COLOR, COLOR, vk::Format::R16G16_SFLOAT];
+/// The finished scene without its text and what the text covers of it, both
+/// for Frame Generation. They come last and are bound from here on.
+const APART: [vk::Format; 2] = [vk::Format::R8G8B8A8_UNORM, vk::Format::R8_UNORM];
+const APART_BINDING: usize = 11;
 fn subresource() -> vk::ImageSubresourceRange {
     vk::ImageSubresourceRange::default()
         .aspect_mask(vk::ImageAspectFlags::COLOR)
@@ -174,7 +178,7 @@ impl Driver {
         }
         let count = GUIDE_FORMATS.len() + usize::from(profile.denoises()) * RAY_FORMATS.len();
         let neural = neural::Pass::prepare(profile.neural, count)?;
-        let total = count + usize::from(neural.is_some()) * neural::FORMATS.len();
+        let total = count + usize::from(neural.is_some()) * neural::FORMATS.len() + APART.len();
         let limits = unsafe {
             g.ngx_parts()
                 .1
@@ -258,6 +262,9 @@ impl Driver {
             for format in neural::FORMATS {
                 this.allocate(format, neural_extent)?;
             }
+        }
+        for format in APART {
+            this.allocate(format, out)?;
         }
         this.pipelines(base, map_bias)?;
         crate::load_mark("SR guides");
@@ -387,7 +394,9 @@ impl Driver {
         let d = &self.g.dev;
         let storage = vk::DescriptorType::STORAGE_IMAGE;
         // Optional SR guides use 4..7. NR always starts at binding 8.
+        let apart = self.images.len() - APART.len();
         let binding = |i: usize| match &self.neural {
+            _ if i >= apart => (APART_BINDING + i - apart) as u32,
             Some(pass) if i >= pass.offset => (8 + i - pass.offset) as u32,
             _ => i as u32,
         };
@@ -594,8 +603,9 @@ impl Driver {
     }
 
     #[cfg(streamline)]
-    pub(super) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 2] {
-        [1, 2].map(|i| {
+    pub(super) fn presentation_images(&self) -> [crate::nvidia::presentation::Guide; 4] {
+        let apart = self.images.len() - APART.len();
+        [1, 2, apart, apart + 1].map(|i| {
             let (image, memory) = self.images[i];
             crate::nvidia::presentation::Guide {
                 image: image.raw,

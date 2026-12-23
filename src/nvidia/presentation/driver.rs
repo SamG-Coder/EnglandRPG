@@ -329,7 +329,7 @@ impl Session {
         multiplier: u32,
         rect: [u32; 4],
         view: ([Vec4; 4], [Vec4; 4], Vec4, bool),
-        guides: [Guide; 2],
+        guides: [Guide; 4],
     ) {
         if multiplier <= 1
             || multiplier > self.caps.get().max_multiplier
