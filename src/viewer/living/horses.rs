@@ -1,7 +1,10 @@
 //! The horses of the village. For now they stand on the green, each where he
 //! has been left.
 use super::*;
-use crate::beasts::{Build, Pose as Bearing, stand};
+use crate::{
+    beasts::{Build, Pose as Bearing, stand},
+    people::Actor,
+};
 use std::sync::Arc;
 
 /// Where each of them stands, and where he looks from there.
@@ -17,6 +20,10 @@ const NEAR: f32 = 9.;
 
 struct Horse {
     build: Arc<Build>,
+    /// Everything that he has, as his file names it, and one bit for each that
+    /// he wears.
+    items: Vec<String>,
+    dress: u32,
     stands: stand::Spot,
     /// The pose that is on the card.
     last: Option<Frame>,
@@ -27,6 +34,8 @@ struct Horse {
 #[derive(Default)]
 pub(super) struct Horses {
     all: Vec<Horse>,
+    /// How many men come before them.
+    men: usize,
     /// Seconds since the first picture.
     clock: f64,
 }
@@ -42,9 +51,12 @@ fn seen(lens: &scene::Camera, at: Vec3) -> bool {
 
 impl Horses {
     pub fn settle(&mut self, scene: &Scene) {
-        let builds = scene.actors.iter().filter_map(|a| a.beast.clone());
-        let horse = |(build, [x, y, u, v]): (_, [f32; 4])| Horse {
+        self.men = scene.men().len();
+        let herd = scene.actors.iter().filter_map(|a| Some((a, a.beast.clone()?)));
+        let horse = |((actor, build), [x, y, u, v]): ((&Actor, _), [f32; 4])| Horse {
             build,
+            items: actor.items.clone(),
+            dress: actor.dress,
             stands: stand::Spot {
                 at: Vec2::new(x, y),
                 to: Vec2::new(u, v),
@@ -52,7 +64,23 @@ impl Horses {
             last: None,
             held: None,
         };
-        self.all = builds.zip(GREEN).map(horse).collect();
+        self.all = herd.zip(GREEN).map(horse).collect();
+    }
+
+    /// Let one of them wear these things from now on, and nothing else beside
+    /// his skin and his hair.
+    pub fn wear(&mut self, who: usize, things: &[&str]) -> Result<()> {
+        let horse = self.all.get_mut(who).context("no such horse")?;
+        let bit = |name: &str| {
+            let at = horse.items.iter().position(|it| it == name);
+            anyhow::Ok(1 << at.with_context(|| format!("he has no {name}"))?)
+        };
+        let own = ["skin", "mane"];
+        horse.dress = own
+            .iter()
+            .chain(things)
+            .try_fold(0, |all, name| anyhow::Ok(all | bit(name)?))?;
+        Ok(())
     }
 
     /// Let a review hold one of them in a pose, by degrees about X, Y and Z for
@@ -96,11 +124,44 @@ impl System for Horses {
         }
         Ok(())
     }
+
+    fn show(&self, _parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
+        for (dress, horse) in pose.dress[self.men..].iter_mut().zip(&self.all) {
+            *dress = horse.dress;
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn he_wears_what_he_is_given_and_keeps_his_skin() {
+        let names = ["skin", "mane", "halter", "saddle"];
+        let horse = Horse {
+            build: Arc::new(Build::pony(1.).unwrap()),
+            items: names.map(String::from).into(),
+            dress: 0b0011,
+            stands: stand::Spot {
+                at: Vec2::ZERO,
+                to: Vec2::X,
+            },
+            last: None,
+            held: None,
+        };
+        let mut horses = Horses {
+            all: vec![horse],
+            ..Default::default()
+        };
+        horses.wear(0, &["saddle"]).unwrap();
+        assert_eq!(horses.all[0].dress, 0b1011);
+        assert!(horses.wear(0, &["halter", "crown"]).is_err());
+        assert_eq!(horses.all[0].dress, 0b1011);
+        horses.wear(0, &[]).unwrap();
+        assert_eq!(horses.all[0].dress, 0b0011);
+        assert!(horses.wear(1, &[]).is_err());
+    }
 
     #[test]
     fn nobody_moves_a_horse_that_nobody_sees() {

@@ -347,6 +347,8 @@ def bridle(shop):
 
 
 REIN, SOFT = 0.0160, 0.0030
+# The left hand of a rider.
+HANDS = np.array([0.030, -0.375, 1.430])
 
 
 def reined(shop, places, rounds, body=None):
@@ -374,8 +376,7 @@ def reins(shop):
 def reins_held(shop):
     """They go to the hands of a rider, and the rest of them hangs down on his left."""
     it = Thing(shop)
-    hand = np.array([0.030, -0.375, 1.430])
-    places = np.array([[0.100, -1.02, 1.085], [0.110, -0.80, 1.215], [0.075, -0.56, 1.345], hand, hand + [0.006, 0.020, -0.035]])
+    places = np.array([[0.100, -1.02, 1.085], [0.110, -0.80, 1.215], [0.075, -0.56, 1.345], HANDS, HANDS + [0.006, 0.020, -0.035]])
     track = reined(shop, places, 25)
     return strung(shop, it, track, lambda p: shop.fixed(p, "trunk"))
 
@@ -646,15 +647,20 @@ def girth(shop, it, tree):
 IRONS = 0.0600
 
 
-def leathers(shop, it, tree, turn):
-    """The stirrup: a double strap from the boards over the flap, which leaves him where he is widest, and the iron."""
-    joint = "stirrup-left" if turn(cord.Mesh(np.array([X, Y, Z]), np.array([Z, Z, Z]), np.zeros((3, 2)), np.array([[0, 1, 2]]))).p[0, 0] > 0 else "stirrup-right"
-    held = lambda p: shop.fixed(p, joint)
+def dropped(shop, tree):
+    """How the leather of the stirrup hangs: over the flap, and straight down from where he is widest to the iron."""
     s = np.linspace(0.136, 0.41, 60)
     top = np.maximum(((tree(SLOT, s, PAD + BOARD + 0.0047 - 0.014 * ramp(0.156, 0.141, s))[0] - shop.back(SLOT, s)[0]) * shop.back(SLOT, s)[1]).sum(1) * ramp(0.215, 0.140, s), covered(SLOT + 0 * s, s) + 0.0115 * ramp(0.345, 0.325, s) * ramp(0.15, 0.17, s) + 0.002)
     p, n = shop.back(SLOT, s, gaussian_filter1d(top, 2, mode="nearest"))
     wide = p[:, 0].argmax()
-    low = np.array([p[wide, 0] + 0.001, SLOT, FOOT + 0.142])
+    return p, n, wide, np.array([p[wide, 0] + 0.001, SLOT, FOOT + 0.142])
+
+
+def leathers(shop, it, tree, turn):
+    """The stirrup: a double strap that comes out of the seat, and the iron."""
+    joint = "stirrup-left" if turn_place(turn, X)[0] > 0 else "stirrup-right"
+    held = lambda p: shop.fixed(p, joint)
+    p, n, wide, low = dropped(shop, tree)
     line = np.concatenate([p[: wide + 1], np.linspace(p[wide], low, 40)[1:]])
     line = cord.even(line, 0.004, soft=3)
     out = np.concatenate([n[: wide + 1], np.repeat(X[None], 39, 0)])
@@ -691,7 +697,6 @@ def leathers(shop, it, tree, turn):
     ring_ = cord.even(eye + box[:, :1] * u + box[:, 1:] * Z, 0.0025, True, 1.2)
     m = turn(cord.rod(ring_, 0.0032, 9, True))
     it.iron(m, held(m.p), 0.30)
-    m = turn(cord.dome(eye - Z * 0.0095, Z, 0.001, 0.001))
     # The strap goes round the upper bar.
     bar = eye + Z * 0.0100
     r = np.linspace(0, np.pi, 11)[:, None]
@@ -753,10 +758,9 @@ THINGS = {"halter": halter, "lead": lead, "bridle": bridle, "reins": reins, "rei
 
 
 def points(shop):
-    """The places of the things that a rider, a groom or a rope need, on his left."""
-    middle, *_ = bit(shop)
-    tread = np.array([shop.back(SLOT, 0.41)[0][0], SLOT, FOOT])
-    return {"halter": hang(shop), "bit": middle, "tread": tread}
+    """The places that a rider, a groom or a rope needs, on his left."""
+    tree = shop.back.rigid(HEAD, TAIL, 0.0)
+    return {"halter": hang(shop), "bit": bit(shop)[0], "seat": tree(-0.07, 0.0, 0.0510)[0], "tread": dropped(shop, tree)[3] * [1, 1, 0] + FOOT * Z, "hands": HANDS * [0, 1, 1]}
 
 
 def sections(thing):

@@ -1,5 +1,5 @@
 //! A horse from the folder that tools/beasts has filled: his skin with eyes,
-//! horn and iron, his mane, and later what he wears. He comes after all men.
+//! horn and iron, his mane, and what he can wear. He comes after all men.
 //! Beside each mesh lies a file that names what carries every corner of it.
 use super::{Capacity, Scene, Vertex, map_address, map_words, next_map, resident};
 use crate::{
@@ -12,13 +12,14 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use glam::{Quat, Vec4};
 use serde::Deserialize;
-use std::{fs, path::Path, path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, fs, path::Path, path::PathBuf, sync::Arc};
 
 /// How many of them the village can have at once.
 pub(crate) const HERD: usize = 3;
 const VERTICES: usize = 6_000_000;
 const TRIANGLES: usize = 9_000_000;
-const TEXELS: usize = 1024 * 8192;
+/// His coat, and the swatches of leather, cloth and wood for what he wears.
+const TEXELS: usize = 1024 * (8192 + 3072);
 /// A corner that looks its colour up on the chart beside its mesh.
 const OWN_MAP: f32 = -3.;
 
@@ -61,6 +62,16 @@ fn worn() -> bool {
 struct Section {
     layer: Layer,
     triangles: usize,
+    /// The chart that its corners name, if it is not the one of the whole item.
+    chart: Option<String>,
+}
+
+impl Item {
+    /// The chart of each section.
+    fn charts(&self) -> impl Iterator<Item = Option<&String>> {
+        let own = self.chart.as_ref();
+        self.sections.iter().map(move |s| s.chart.as_ref().or(own))
+    }
 }
 
 /// The root of half the light of a corner, and how rough it is, from 0 to 255.
@@ -70,8 +81,8 @@ pub(super) struct Beast {
     folder: PathBuf,
     size: f32,
     items: Vec<Item>,
-    /// Words of the chart of each item.
-    charts: Vec<usize>,
+    /// How many words each of the charts has.
+    charts: BTreeMap<String, usize>,
 }
 
 impl Beast {
@@ -83,7 +94,7 @@ impl Beast {
             it.version == 1 && (1..=16).contains(&it.items.len()),
             "invalid horse"
         );
-        let mut charts = vec![];
+        let mut charts = BTreeMap::new();
         let (mut vertices, mut triangles, mut texels) = (0, 0, 0);
         for item in &it.items {
             ensure!(resident::identifier(&item.asset), "invalid item of a horse");
@@ -108,16 +119,16 @@ impl Beast {
                 let f = f.with_context(|| format!("opening {}", file.display()))?;
                 ensure!(f.len() == bytes as u64, "wrong size of {}", file.display());
             }
-            charts.push(match &item.chart {
-                Some(chart) => {
-                    ensure!(resident::identifier(chart), "invalid chart of a horse");
-                    let words = map_words(&folder.join(format!("{chart}.maps")))?;
-                    texels += (words - 2) / 3;
-                    capacity.map_words = next_map(capacity.map_words) + words;
-                    words
+            for chart in item.charts().flatten() {
+                if charts.contains_key(chart) {
+                    continue;
                 }
-                None => 0,
-            });
+                ensure!(resident::identifier(chart), "invalid chart of a horse");
+                let words = map_words(&folder.join(format!("{chart}.maps")))?;
+                texels += (words - 2) / 3;
+                capacity.map_words = next_map(capacity.map_words) + words;
+                charts.insert(chart.clone(), words);
+            }
         }
         ensure!(
             vertices <= VERTICES && triangles <= TRIANGLES && texels <= TEXELS,
@@ -152,16 +163,15 @@ impl Beast {
             strands: vec![],
             bare: None,
         };
-        for (bit, (item, words)) in self.items.into_iter().zip(self.charts).enumerate() {
+        let mut bases = BTreeMap::new();
+        for (chart, words) in self.charts {
+            let file = self.folder.join(format!("{chart}.maps"));
+            let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &file, 0);
+            let at = resident::place_with(&mut scene.maps, read)?;
+            bases.insert(chart, map_address(at)?);
+        }
+        for (bit, item) in self.items.into_iter().enumerate() {
             let file = |end: &str| self.folder.join(format!("{}.{end}", item.asset));
-            let base = match &item.chart {
-                Some(chart) => {
-                    let chart = self.folder.join(format!("{chart}.maps"));
-                    let read = |maps: &mut Vec<u32>| bulk::read(maps, words, &chart, 0);
-                    Some(map_address(resident::place_with(&mut scene.maps, read)?)?)
-                }
-                None => None,
-            };
             let (start, first) = (scene.vertices.len(), scene.indices.len());
             let mesh = file("bin");
             let faces = size_of::<Vertex>() * item.vertices;
@@ -182,11 +192,6 @@ impl Beast {
                     dye(v, tint);
                 }
             }
-            bulk::each(&mut scene.vertices[start..], |_, piece| {
-                piece
-                    .iter_mut()
-                    .try_for_each(|v| settle(v, self.size, base))
-            })?;
             bulk::each(&mut scene.indices[first..], |_, piece| {
                 for i in piece {
                     ensure!(
@@ -198,11 +203,17 @@ impl Beast {
                 Ok(())
             })?;
             let (mut at, mut end) = (first / 3, start as u32);
-            for (index, section) in item.sections.iter().enumerate() {
+            for (index, (section, chart)) in item.sections.iter().zip(item.charts()).enumerate() {
                 let ids = &scene.indices[3 * at..3 * (at + section.triangles)];
                 let low = *ids.iter().min().context("an empty section")?;
                 ensure!(low >= end, "sections of {} share a corner", item.asset);
+                let done = end as usize;
                 end = ids.iter().max().map_or(low, |id| id + 1);
+                let base = chart.map(|chart| bases[chart]);
+                bulk::each(&mut scene.vertices[done..end as usize], |_, piece| {
+                    let mut corners = piece.iter_mut();
+                    corners.try_for_each(|v| settle(v, self.size, base))
+                })?;
                 let name = format!("Beast | {who} | {} | {index}", item.asset);
                 let mut part = Part::new(&name, at, section.triangles, Kind::Skinned);
                 part.layer = Some(section.layer);
@@ -225,6 +236,11 @@ impl Beast {
                 scene.parts.push(part);
                 at += section.triangles;
             }
+            ensure!(
+                end as usize == scene.vertices.len(),
+                "{} has corners without a face",
+                item.asset
+            );
         }
         scene.actors.push(actor);
         if !scene.wind.is_empty() {
@@ -276,3 +292,15 @@ const _: () = {
     let men = (super::FIGHTERS + resident::NEIGHBOURS) * 10_000_000;
     assert!((men + HERD * VERTICES) * crate::accel::CORNER < 1 << 32);
 };
+
+#[test]
+fn a_part_of_what_he_wears_may_have_a_chart_of_its_own() {
+    let item: Item = serde_json::from_str(
+        r#"{ "asset": "saddle", "vertices": 9, "triangles": 3, "worn": false, "chart": "calfskin",
+             "sections": [{ "layer": "wood", "triangles": 1, "chart": "ash" },
+                          { "layer": "leather", "triangles": 2 }] }"#,
+    )
+    .unwrap();
+    let charts: Vec<_> = item.charts().flatten().collect();
+    assert_eq!(charts, ["ash", "calfskin"]);
+}
