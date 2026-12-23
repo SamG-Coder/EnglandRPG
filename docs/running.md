@@ -133,7 +133,7 @@ The cast names the fitted men. The first is the player, the second can fight him
 ] }
 ~~~
 
-**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting. Delete that file to begin on the first morning again.
+**X** uses what is before him, **I** shows what he has, **Z** draws the sword and puts it away and **L** takes the torch. **T** asks how long to wait, first an hour, then sunrise, noon, sunset or midnight in the order in which they come. **X** waits, and walking away ends it. With the sword in his hand the left button of the mouse strikes and the right one guards, as in a fight. **Esc → Keys** lists them all. An hour takes four minutes. The village is saved in `parish.json` beside the settings when he has waited or slept, when the menu opens and on quitting, and he goes on where he stood. Delete that file to begin on the first morning again. `--live-state FILE` goes on from another file and saves there.
 
 He has a torch that is not lit. Near a hearth **X** lights it, and **L** puts it out on the ground and away again. It burns for an hour, and a downpour puts it out. In a fight **L** lets it fall, and **X** takes it up from the ground.
 

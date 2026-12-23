@@ -362,6 +362,15 @@ impl Living {
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)
     }
 
+    /// Where he goes on: where he last stood, or at home.
+    pub fn stands(&self, floor: &Footing) -> scene::Camera {
+        let Some([eye, look]) = self.parish.stood.map(|it| it.map(Vec3::from)) else {
+            return work::Work::home(floor);
+        };
+        let eye = floor.step(eye.truncate().extend(0.), Vec3::ZERO);
+        chase::control(eye, look)
+    }
+
     /// Nobody wants to fight, and no sword is out. The player could begin.
     pub fn truce(floor: &Footing) -> Truce {
         Truce {
@@ -473,6 +482,7 @@ impl Living {
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens) = (now.view, now.lens);
+        let lies = now.bout.as_ref().is_some_and(|bout| bout.duel.down());
         // What he has in his hands can wait, but he can always get up, and he
         // gets an answer when he has asked how long to wait.
         let wait = answered && !self.keeps_him() && !self.systems.hours.asks();
@@ -482,6 +492,12 @@ impl Living {
         });
         self.hint = (self.before.as_ref())
             .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
+        if lies {
+            // Somebody will have carried him home.
+            self.parish.stood = None;
+        } else if !self.keeps_him() {
+            self.parish.stood = Some([view.eye, view.forward].map(Into::into));
+        }
         if let Some(own) = self.lens {
             lens = own.camera(frames).context("nobody to look at")?;
             self.stood = Some(lens);
@@ -546,6 +562,11 @@ impl Living {
         self.passage = None;
     }
 
+    /// Nothing that happens from now on is written to the file.
+    pub fn keep_file(&mut self) {
+        self.file = None;
+    }
+
     pub fn save(&self) -> Result<()> {
         (self.file.as_deref()).map_or(Ok(()), |path| self.parish.save(path))
     }
@@ -589,6 +610,7 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glam::Vec2;
 
     fn offer(at: [f32; 3], reach: f32, id: usize) -> (usize, Offer) {
         let line = "Do it";
@@ -681,6 +703,40 @@ mod tests {
             assert!((gone - 15. * f64::from(shown)).abs() < 1.);
             assert!(it.hint().is_empty() && !it.keeps_him());
         }
+    }
+
+    #[test]
+    fn he_goes_on_where_he_stood() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-stood-{}", std::process::id()));
+        let file = Some(folder.join("start.json"));
+        let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+        let view = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
+        let mut first = Living::new(vec!["william".into()], &shirt(), file.clone()).unwrap();
+        assert_eq!(first.stands(&floor), work::Work::home(&floor));
+        let around = Around {
+            floor: &mut floor,
+            bout: None,
+            errand: None,
+            gate: None,
+            view,
+            lens: view,
+            weather: Default::default(),
+        };
+        let walk = crate::people::tests::level(0.);
+        first
+            .advance(0., around, &mut vec![walk.sample(0.)])
+            .unwrap();
+        first.save().unwrap();
+        let mut again = Living::new(vec![], &shirt(), file.clone()).unwrap();
+        let there = again.stands(&floor);
+        assert!(there.eye.distance(view.eye) < 1e-4 && there.forward.dot(view.forward) > 0.9999);
+        // Whoever only looks at it changes nothing in the file.
+        again.keep_file();
+        again.go_on_to(12.);
+        again.save().unwrap();
+        let kept = Living::new(vec![], &shirt(), file).unwrap();
+        assert_eq!(kept.parish, first.parish);
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
