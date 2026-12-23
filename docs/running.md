@@ -159,6 +159,10 @@ The trough of dough brings a farthing when it stands at the common oven, once a 
 
 What belongs to somebody can be taken with **X** all the same, such as the whetstone on the sill behind the smith. Whoever sees it says so, and the owner comes and wants it back. **X** gives it back, and that is the end of it. **N** says no, and then he goes to the constable, who asks once more and takes the player along after another no. A sword drawn where people live makes them cry out. The men who hear it come and stand round him until he puts it away. The second time, or after a while, he has to give it up. He can ask the constable for it, who gives it back once somebody answers for him for whom he has worked. Nobody knows of anything that he has not seen or heard himself or been told, and nothing on the screen says what others know. As long as the constable is not in the cast, another man speaks for him.
 
+The law grows harder each time. The first theft or drawn blade costs him a night, or a few hours if somebody answers for him. For the second one, or for the first wound, he stands in the pillory on the green on the next working morning at nine and gets eight strokes on his bare back. **X** shuts his eyes, and it is noon. Then they let him go, and **X** puts his clothes on again. After that the next theft or wound costs him his head, and so does a killing at any time. **X** lays it on the block. The [page on punishments](history/punishments.md) says what of this is known and what is ours.
+
+Whoever is killed stays dead. If William loses his head, **R** goes back to the last morning on which it was not yet too late for him. If he is only struck down, **R** lets him wake up at home.
+
 ### Graphics
 
 To match the [screenshots](images/README.md#camera-settings), start with **Esc → Options**.

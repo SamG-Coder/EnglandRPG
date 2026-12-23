@@ -1,6 +1,6 @@
 # People and obligations
 
-[Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [The physical village](place.md)
+[Evidence key and period](setting.md) · [Page and collection locators](sources.md) · [The physical village](place.md) · [Punishments](punishments.md)
 
 The ordinary unit of play is a household with work to do and people to answer to. The same person may tend animals, carry a message and sit on a jury. A person collecting dues also has kin who need help. Preserve those overlaps when deciding who sees an action, who believes an accusation and who can afford to intervene.
 
