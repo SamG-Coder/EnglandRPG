@@ -1,7 +1,7 @@
 """Lays the skin out flat, so that a chart can carry its colour and its grain.
 
 Each piece is seen from one of fourteen sides and stays whole as long as it
-looks that way. xatlas only packs the pieces.
+looks that way. The largest is laid down first, and each goes where it fits.
 """
 import numpy as np
 import scipy.sparse as sp
