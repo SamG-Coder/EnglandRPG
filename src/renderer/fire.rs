@@ -19,8 +19,9 @@ const HEARTH: Vec3 = Vec3::new(0.5, 0.5, 0.8);
 const CELLAR: f32 = 0.04;
 const ROOM: Vec3 = Vec3::new(0.3, 0.3, 0.6);
 const BELOW: f32 = 0.1;
-/// The same round the horn of a lantern.
+/// The same round the horn of a lantern, and over the coals of a forge.
 const PANES: (Vec3, f32) = (Vec3::new(0.16, 0.16, 0.256), 0.03);
+const GRATE: (Vec3, f32) = (Vec3::new(0.46, 0.46, 0.40), 0.03);
 
 /// A flame that somebody carries, as it stands in the air for one picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,6 +46,24 @@ pub struct Flame {
     /// It is a candle in a lantern that hangs like this: Z is up on it, and X
     /// goes along the grip.
     pub lantern: Option<Quat>,
+    /// It stands on the coals of a forge.
+    pub coals: Option<Coals>,
+}
+
+/// Coals of a forge: how wide they are, in metres, and how hot, in kelvin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Coals {
+    pub wide: f32,
+    pub kelvin: f32,
+}
+
+/// Iron from the fire: which part of the scene it is, the middle of what is
+/// hot on it, and how hot that is, in kelvin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Iron {
+    pub part: usize,
+    pub middle: Vec3,
+    pub kelvin: f32,
 }
 
 /// The same for the shaders. See torch.glsl.
@@ -74,7 +93,11 @@ impl Flame {
     pub(super) fn boxed(&self, before: Option<&Self>, scale: f32) -> (Vec4, Torch) {
         let root = self.line[0].truncate();
         let along = (self.line[FLAME_POINTS - 1].truncate() - root).normalize_or(Vec3::Z);
-        let (room, below) = self.lantern.map_or((ROOM, BELOW), |_| PANES);
+        let (room, below) = match (self.lantern, self.coals) {
+            (Some(_), _) => PANES,
+            (_, Some(_)) => GRATE,
+            _ => (ROOM, BELOW),
+        };
         let size = room / HEARTH;
         let place = root - along * (below - CELLAR * size.z);
         let turn = (self.lantern).unwrap_or_else(|| Quat::from_rotation_arc(Vec3::Z, along));
@@ -87,7 +110,9 @@ impl Flame {
             was: self.was.map(|p| (p - place).extend(0.)),
         };
         let kind = f32::from(u8::from(self.lantern.is_some()));
-        let more = [self.smoke, self.glow * scale, self.size, kind, self.day];
+        let [wide, kelvin] = self.coals.map_or([0.; 2], |it| [it.wide, it.kelvin]);
+        let glow = self.glow * scale;
+        let more = [self.smoke, glow, self.size, kind, self.day, wide, kelvin];
         for (point, value) in torch.was.iter_mut().zip(more) {
             point.w = value;
         }
@@ -250,6 +275,7 @@ mod tests {
             glow: 1.,
             day: 1.,
             lantern: None,
+            coals: None,
         }
     }
 

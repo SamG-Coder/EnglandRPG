@@ -6,6 +6,7 @@ fn send(stage: &mut Stage, who: &str, to: Vec2) {
         to: to.to_array(),
         near: 1.5,
         pace: 1.8,
+        post: None,
     };
     stage.living.parish.errands.insert(who.into(), errand);
 }

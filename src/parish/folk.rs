@@ -54,6 +54,20 @@ pub struct Errand {
     pub near: f32,
     /// Metres in a second.
     pub pace: f32,
+    /// He goes to that very point, because he has work to do there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post: Option<Stand>,
+}
+
+/// How somebody stands at his work.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stand {
+    /// The side before him, and what he looks at.
+    pub faces: [f32; 2],
+    pub looks: [f32; 3],
+    /// He has his hands full, and turns round to nobody.
+    pub busy: bool,
 }
 
 impl Person {

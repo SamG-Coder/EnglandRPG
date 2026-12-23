@@ -78,6 +78,7 @@ impl Rig {
             gate: None,
             errand: None,
             kept: false,
+            laden: false,
             way: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);

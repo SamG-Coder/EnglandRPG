@@ -285,6 +285,10 @@ impl Chain {
     pub fn output(&self) -> [u32; 2] {
         self.viewport.output
     }
+    /// Whether pictures are made between the rendered ones.
+    pub fn generates(&self) -> bool {
+        self.settings.generated()
+    }
     pub fn pixel(&self, physical: [f64; 2]) -> Option<[u32; 2]> {
         self.viewport.pixel(physical)
     }

@@ -79,6 +79,10 @@ pub(super) struct Neighbours {
     first: usize,
 }
 
+/// The cosine of how far he can be from the side that he is told to have
+/// before him.
+const TURNED: f32 = 0.999;
+
 fn yaw(side: Vec2) -> f32 {
     side.x.atan2(-side.y)
 }
@@ -396,14 +400,16 @@ impl Neighbours {
                 return frame.clone();
             }
             let walks = it.course.is_some() || it.restless > 0.;
-            let (seen, ahead) = (seen(it.place, walks, camera), it.ahead());
+            let (seen, side) = (seen(it.place, walks, camera), it.ahead().unwrap_or(it.side));
             let gone = it.place - it.drawn;
             it.drawn = it.place;
+            // Where he is told to turn round, he has done it when nobody sees
+            // him.
+            let turns = it.told.is_some() && it.front().dot(side) < TURNED;
             if let Some(frame) = it.frame.as_mut().filter(|_| !seen) {
-                it.stale |= gone != Vec3::ZERO;
+                it.stale |= gone != Vec3::ZERO || turns;
                 if it.stale {
                     frame.root += gone;
-                    let side = ahead.unwrap_or(it.side);
                     frame.facing = Some(Quat::from_rotation_z(yaw(side)));
                 }
                 return frame.clone();
@@ -536,6 +542,30 @@ mod tests {
             let (at, _, course) = others.whereabouts(0);
             assert!(course.is_none() && at.distance(Vec2::Y * 12.) < 0.03);
             assert!(!floor.clear(Vec2::Y * 12.3) && floor.clear(Vec2::ZERO));
+        }
+    }
+
+    /// He is told to turn round behind the back of whoever could see it.
+    #[test]
+    fn he_turns_round_unseen_and_stands_there_when_he_is_looked_at() {
+        for hz in [30., 144.] {
+            let (floor, walk, mut others) = stage();
+            let eye = Vec3::new(5., 0., 1.6);
+            let mut gait = Locomotion::new(Vec3::new(5., 0., 0.), 0.);
+            let own = gait.step(&walk, Vec3::new(5., 0., 0.), 0., |_| 0.).frame;
+            let mut look = |way: Vec3, side: Vec2| {
+                let camera = Camera::new(eye, eye + way, 60.).unwrap();
+                others.turn(0, side, None);
+                let his = others.advance(&own, &camera, &floor, 1. / hz).remove(0);
+                (his.facing.unwrap() * Vec3::NEG_Y).truncate()
+            };
+            look(Vec3::NEG_X, Vec2::NEG_Y);
+            assert!(look(Vec3::X, Vec2::Y).y > 0.999, "{hz}");
+            for _ in 0..hz as usize {
+                assert!(look(Vec3::NEG_X, Vec2::Y).y > 0.995, "{hz}");
+            }
+            // Before their eyes he takes his time.
+            assert!(look(Vec3::NEG_X, Vec2::NEG_Y).y > 0.9, "{hz}");
         }
     }
 

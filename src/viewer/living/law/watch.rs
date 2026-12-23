@@ -105,7 +105,7 @@ impl Law {
         let deed = &now.parish.deeds[d];
         let far = |who: &String| {
             let there = Vec2::from(deed.known.get(who)?.there);
-            let sent = now.parish.errands.contains_key(who);
+            let sent = (now.parish.errands.get(who)).is_some_and(|it| it.post.is_none());
             Some(at(now, who)?.distance(there) - if sent { SENT } else { 0. })
         };
         keepers(now, post)

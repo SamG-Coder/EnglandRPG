@@ -49,7 +49,7 @@ pub struct Output {
     pub flame: super::Flame,
     pub swish: super::Swish,
     /// It is heard once, with the next update.
-    pub blow: Option<super::Blow>,
+    pub blow: Option<super::Strike>,
 }
 
 impl Output {

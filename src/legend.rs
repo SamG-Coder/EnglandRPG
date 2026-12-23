@@ -18,6 +18,8 @@ const _: () = assert!(BYTES >= (WIDTH * HEIGHT * 4) as u64);
 /// Where the darkness starts in the last word. The text's own strength lies
 /// below it and the mark of the menu in the highest bit.
 const DARK: u32 = 8;
+/// Frame Generation gets the scene and the text apart, see finish.glsl.
+const APART: u32 = 1 << 30;
 
 #[derive(Default, PartialEq, Eq, Copy, Clone)]
 pub enum Text {
@@ -212,9 +214,14 @@ pub fn sight(
 
 impl Legend {
     /// The text and the darkness as the shader reads them.
-    pub fn drawn(&self) -> UVec4 {
+    pub fn drawn(&self, apart: bool) -> UVec4 {
         let dark = (self.dark.clamp(0., 1.) * 255.).round() as u32;
-        self.rect | (UVec4::W * (dark << DARK))
+        self.rect | (UVec4::W * ((dark << DARK) | (u32::from(apart) * APART)))
+    }
+
+    /// Whether a page of the menu lies over the scene.
+    pub fn is_page(&self) -> bool {
+        self.menu.is_some()
     }
 
     pub fn menu(
@@ -291,9 +298,8 @@ mod tests {
             dark: 0.5,
             ..Default::default()
         };
-        assert_eq!(
-            legend.drawn(),
-            UVec4::new(1, 2, 3, 200 | 128 << DARK | 1 << 31)
-        );
+        let whole = 200 | 128 << DARK | 1 << 31;
+        assert_eq!(legend.drawn(false), UVec4::new(1, 2, 3, whole));
+        assert_eq!(legend.drawn(true), UVec4::new(1, 2, 3, whole | APART));
     }
 }

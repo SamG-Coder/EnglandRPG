@@ -637,7 +637,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
     costs(&mut it, "it goes back", Some("That is the end of it."));
     listen(&mut it, 60., 60.);
 
-    stands(&mut it, Vec2::new(2.4, 24.), Vec3::new(-10.9, 31., 2.1));
+    stands(&mut it, Vec2::new(2.4, 24.), Vec3::new(-11.6, 29., 2.1));
     listen(&mut it, 60., 1.);
     assert!(it.press(K::KeyZ));
     costs(&mut it, "they cry out", Some("Will has drawn his sword."));
@@ -657,7 +657,7 @@ fn the_constable_comes_to_the_smithy_and_to_the_lane() {
 fn the_lane_is_the_village_and_his_own_yard_is_not() {
     let village = |x: f32, y: f32| is_village(Vec2::new(x, y));
     // The lane, the smithy, the oven, the churchyard.
-    assert!(village(2.5, 20.) && village(-10.9, 31.) && village(9., -54.));
+    assert!(village(2.5, 20.) && village(-11.6, 29.) && village(9., -54.));
     assert!(village(-60., -243.) && village(0.5, 9.7));
     // Behind his gate, at his table, and out in the strips.
     assert!(!village(-9., 11.) && !village(-12.1, 15.5) && !village(-188., -6.));

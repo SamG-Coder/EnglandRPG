@@ -12,7 +12,7 @@ mod record;
 mod room;
 #[cfg(test)]
 mod tests;
-pub use blow::{Blow, Swish};
+pub use blow::{Blow, Strike, Swish};
 pub use flame::Flame;
 pub use output::Output;
 pub use record::Recorder;
@@ -252,7 +252,7 @@ struct Update {
     levels: Levels,
     flame: Flame,
     swish: Swish,
-    blow: Option<Blow>,
+    blow: Option<Strike>,
 }
 
 /// Numbers between minus one and one, without any order.

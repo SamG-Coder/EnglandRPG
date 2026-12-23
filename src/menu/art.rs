@@ -16,6 +16,12 @@ pub fn width(text: &str, size: f32) -> Option<f32> {
     Some(crate::legend::length(sans()?, text, size))
 }
 
+/// Where the name of a tab begins, and how far from its right end the mark of
+/// the open one is. Many of them side by side have less room.
+pub fn tab(wide: i32) -> [i32; 2] {
+    if wide < 120 { [12, 18] } else { [16, 26] }
+}
+
 fn sans() -> Option<&'static Font> {
     static SANS: OnceLock<Option<Font>> = OnceLock::new();
     SANS.get_or_init(|| {
@@ -400,7 +406,8 @@ impl Canvas {
                 self.text(&b.detail, [434, middle], 18., ink, Align::Center);
             }
             Kind::Tab => {
-                self.text(b.label, [x + 16, middle], 19., accent, Align::Left);
+                let [left, _] = tab(w);
+                self.text(b.label, [x + left, middle], 19., accent, Align::Left);
             }
             Kind::Readout => {
                 self.text(b.label, [x + 12, middle], 20., PAPER, Align::Left);
@@ -448,7 +455,8 @@ impl Canvas {
             self.mark_changed((x - 5) as f32, middle as f32);
         }
         if b.checked && !thing {
-            let cx = (x + w - 26) as f32;
+            let right = if b.kind == Kind::Tab { tab(w)[1] } else { 26 };
+            let cx = (x + w - right) as f32;
             let cy = middle as f32;
             self.line([cx - 3., cy], [cx + 3., cy], 3., GOLD, 1.);
             self.line([cx, cy - 3.], [cx, cy + 3.], 3., GOLD, 1.);

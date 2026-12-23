@@ -5,9 +5,16 @@ layout(std430,set=0,binding=21) readonly buffer Lettering { uint letters[]; };
 // Share of a pixel that lies within a shape, from the distance to its edge.
 float inkAt(float beyond) { return clamp(.5-beyond,0.,1.); }
 
+// Every mark lies over the picture as paint does. The fourth number of the
+// picture is how much of the scene below is covered in the end.
+vec4 painted(vec4 image,vec3 ink,float share) { return mix(image,vec4(ink,1.),share); }
+
+// How much light the scene keeps while it goes dark between two days.
+float lightLeft() { return 1.-float((frame.legend.w>>8u)&255u)/255.; }
+
 // The place he aims at. Four arcs while he is locked on, otherwise one thin
 // ring, and an arrow for the way that his drawn blade will go.
-vec3 sightAt(vec2 p,vec3 image) {
+vec4 sightAt(vec2 p,vec4 image) {
     vec4 at=frame.sight[0], cut=frame.sight[1];
     vec2 d=p-at.xy;
     float R=at.z;
@@ -28,18 +35,18 @@ vec3 sightAt(vec2 p,vec3 image) {
     }
     // A dark edge keeps it legible on linen and on the sky.
     float shade=inkAt((min(ring,arrow)-2.4)*.45);
-    image=mix(image,vec3(.057,.045,.031),.50*at.w*shade);
-    image=mix(image,vec3(1.,.957,.864),at.w*inkAt(ring));
-    return mix(image,vec3(.895,.745,.464),min(1.,at.w*1.1)*inkAt(arrow));
+    image=painted(image,vec3(.057,.045,.031),.50*at.w*shade);
+    image=painted(image,vec3(1.,.957,.864),at.w*inkAt(ring));
+    return painted(image,vec3(.895,.745,.464),min(1.,at.w*1.1)*inkAt(arrow));
 }
 
-vec3 legendAt(uvec2 pixel,uint width,vec3 image) {
-    image=sightAt(vec2(pixel)+.5,image);
+vec4 legendAt(uvec2 pixel,uint width,vec3 scene) {
+    vec4 image=sightAt(vec2(pixel)+.5,vec4(scene,0.));
     uvec4 box=frame.legend;
     if(box.w==0u)return image;
     // The picture goes dark between two days. The text above it does not.
-    float light=1.-float((box.w>>8u)&255u)/255.;
-    image*=light;
+    float light=lightLeft();
+    image.rgb*=light;
     // Menu artwork is cached in premultiplied display space. The left
     // scrim stays outside every temporal history and scales with the text.
     if((box.w&0x80000000u)!=0u) {
@@ -49,17 +56,17 @@ vec3 legendAt(uvec2 pixel,uint width,vec3 image) {
         float side=smoothstep(.5,1.9,uv.x);
         float edge=smoothstep(.24,.84,abs(uv.y-.5));
         vec3 base=mix(vec3(.051,.074,.070),vec3(.024,.033,.035),edge);
-        vec3 scene=mix(base,image,mix(.073,.86,side)*(1.-.4*edge));
+        image=mix(vec4(base,1.),image,mix(.073,.86,side)*(1.-.4*edge));
         uvec2 location=pixel-origin;
-        if(any(greaterThanEqual(location,box.xy)))return scene;
+        if(any(greaterThanEqual(location,box.xy)))return image;
         vec4 ui=unpackUnorm4x8(letters[location.x+location.y*box.x]);
-        return ui.rgb+scene*(1.-ui.a);
+        return ui+image*(1.-ui.a);
     }
     uvec2 local=pixel-uvec2((width-box.x)/2u,box.z);
     if(any(greaterThanEqual(local,box.xy)))return image;
     vec4 mask=unpackUnorm4x8(letters[local.x+local.y*box.x]);
-    vec3 outc=mix(image,vec3(.057,.045,.031),mask.z*light);
-    outc=mix(outc,vec3(.895,.745,.464),mask.y);
-    outc=mix(outc,vec3(1.,.957,.864),mask.x);
+    vec4 outc=painted(image,vec3(.057,.045,.031),mask.z*light);
+    outc=painted(outc,vec3(.895,.745,.464),mask.y);
+    outc=painted(outc,vec3(1.,.957,.864),mask.x);
     return mix(image,outc,float(box.w&255u)/255.);
 }

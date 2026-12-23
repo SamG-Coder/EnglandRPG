@@ -23,7 +23,7 @@ pub const OPAQUE_RESPONSE: &str = "projected_v1";
 mod breeze_test;
 pub(crate) mod diagnostics;
 mod fire;
-pub use fire::{CARRIED, FLAME_POINTS, Flame};
+pub use fire::{CARRIED, Coals, FLAME_POINTS, Flame, Iron};
 #[cfg(test)]
 mod ground_test;
 #[cfg(test)]
@@ -140,6 +140,7 @@ struct Frame {
     /// sunSky, moonSky, lowCloud, highCloud, moonDisc, night and cones.
     hours: [Vec4; 7],
     meter: UVec4,
+    iron: Vec4,
 }
 
 #[repr(C)]
@@ -1010,6 +1011,7 @@ impl Renderer {
             || self.pose.fire_power != pose.fire_power
             || self.pose.flames != pose.flames
             || self.pose.sparks != pose.sparks
+            || self.pose.iron != pose.iron
         {
             self.samples = 0;
         }
@@ -1158,6 +1160,9 @@ impl Renderer {
         }
         let (flying, sparks) =
             sparks::Sparks::seen(&self.pose.sparks, self.camera, f.output, fire_scale);
+        let (hot, iron) = self.pose.iron.map_or((0, Vec4::ZERO), |it| {
+            (it.part as u32 + 1, it.middle.extend(it.kelvin))
+        });
         let layers = s
             .dlss
             .neural()
@@ -1168,6 +1173,13 @@ impl Renderer {
         } else {
             Default::default()
         };
+        // Pictures in between need two whole ones of the same moving scene. A
+        // line of text may lie over it, a page of the menu stops the world.
+        let between = surface.as_ref().is_some_and(|chain| chain.generates())
+            && s.temporal
+            && s.debug_view == 0
+            && layers.view == crate::nvidia::layers::View::Beauty
+            && !f.legend.is_page();
         // Settle where the last positions are before the frame names it.
         let reposed = self.world.turn_over(&self.pose, self.loaded.wind);
         let (blood, housed) = match &mut self.stains {
@@ -1178,7 +1190,13 @@ impl Renderer {
             landscape: self.terrain.transform,
             listener: self.listener.as_ref().map_or(UVec4::ZERO, listen::address),
             soles: listen::soles(self.pose.actors.first()),
-            carried: UVec4::new(self.fires.len() as u32, self.fire_places as u32, flying, 0),
+            carried: UVec4::new(
+                self.fires.len() as u32,
+                self.fire_places as u32,
+                flying,
+                hot,
+            ),
+            iron,
             torches,
             sparks,
             sight: (self.mark).map_or([Vec4::ZERO; 2], |mark| {
@@ -1233,7 +1251,7 @@ impl Renderer {
             climate: Vec4::new(self.pose.wind, lit as f32, indoor, openings as f32),
             fires,
             windows,
-            legend: f.legend.drawn(),
+            legend: f.legend.drawn(between),
             weather: Vec4::new(
                 self.pose.fire,
                 0.,
@@ -1536,12 +1554,7 @@ impl Renderer {
             chain.tag(
                 cmd,
                 (frame.camera, frame.previous, frame.jitter, !valid),
-                self.dlss.as_ref().filter(|_| {
-                    reconstruct
-                        && frame.legend.w == 0
-                        && s.debug_view == 0
-                        && layers.view == crate::nvidia::layers::View::Beauty
-                }),
+                self.dlss.as_ref().filter(|_| between && reconstruct),
             );
             self.q.barrier(
                 compute,

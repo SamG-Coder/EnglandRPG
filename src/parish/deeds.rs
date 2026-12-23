@@ -462,7 +462,8 @@ impl Parish {
     pub fn sought(&self) -> bool {
         let comes = |(who, known): (&String, &Known)| {
             let near = |at: [f32; 2]| Vec2::from(at).distance(known.there.into()) < CLOSE;
-            self.errands.contains_key(who) && self.folk.get(who).is_some_and(|it| near(it.at))
+            let after = self.errands.get(who).is_some_and(|it| it.post.is_none());
+            after && self.folk.get(who).is_some_and(|it| near(it.at))
         };
         let after = |it: &Deed| it.is_open() && it.known.iter().any(comes);
         self.asked.is_some() || self.deeds.iter().any(after)
@@ -614,7 +615,11 @@ impl Parish {
         self.deeds.iter().all(sound)
             && self.asked.as_ref().is_none_or(asked)
             && self.led.as_ref().is_none_or(led)
-            && (self.errands.values()).all(|it| finite(&it.to) && it.near >= 0. && it.pace > 0.)
+            && (self.errands.values()).all(|it| {
+                let stands =
+                    |it: super::Stand| finite(&it.faces) && it.looks.iter().all(|x| x.is_finite());
+                finite(&it.to) && it.near >= 0. && it.pace > 0. && it.post.is_none_or(stands)
+            })
     }
 }
 

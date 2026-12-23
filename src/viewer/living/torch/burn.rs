@@ -131,6 +131,7 @@ impl Fire {
             smoke: self.smokes,
             day: self.day,
             lantern: None,
+            coals: None,
         };
         self.seen = Some(flame).filter(|_| self.burns.max(self.glows).max(self.smokes) > NONE);
         drowned

@@ -175,6 +175,28 @@ vec4 torching(vec3 box,uint k) {
     return vec4(warm,smoke+2.2*body*feed*edge);
 }
 
+// The fire of a forge. What its coals send out comes from a thin layer above
+// them here, so that they light whatever stands round them. The air drives
+// short flames through them, blue where they begin.
+vec4 blazing(vec3 box,uint k) {
+    vec3 side=smoothstep(vec3(0.),vec3(.04,.04,.03),min(box-FIRE_MIN,FIRE_MAX-box));
+    float edge=side.x*side.y*side.z;
+    if(edge<=0. || frame.fires[frame.carried.x+k].w<=0.)return vec4(0.);
+    vec3 p=fromBox(k,box)-frame.torches[k].line[0].xyz;
+    float bed=coalBed(k),blown=frame.torches[k].was[2].w,t=frame.torches[k].size.w;
+    float out2=dot(p.xy,p.xy)/(bed*bed);
+    float layer=(p.z-.040-.012*(1.-out2))/.009;
+    float beats=1.+.05*sin(8.3*t)+.04*sin(13.7*t+1.3);
+    vec3 light=incandescent(frame.torches[k].was[6].w*.93)*(32.*exp(-layer*layer)*smoothstep(1.05,.35,out2)*beats);
+    float high=.045+.17*blown,up=p.z/high;
+    vec3 q=vec3(p.xy*17.,p.z*9.-t*(3.5+4.5*blown));
+    float large=curlNoise(q*.62+3.7),fine=curlNoise(q*1.9-8.1);
+    float body=smoothstep(.05,.55,.98-up-1.05*out2+.85*large+.45*fine)*smoothstep(-.002,.022,p.z)*blown*edge;
+    float hot=clamp(up+.35*large,0.,1.);
+    light+=mix(vec3(.10,.13,.40),vec3(1.,.27,.050),smoothstep(.05,.55,hot))*(7.5*body*(1.-.45*hot));
+    return vec4(light*edge,.9*body);
+}
+
 // Horn is not clear, so the candle in a lantern lights the panes and they
 // light everything else. Light samples have to begin outside of the horn, and
 // a post stands before each edge of a pane. See lantern.py.
@@ -202,6 +224,7 @@ void main(){
     vec4 e=vec4(0.);
     if(slot<frame.carried.x)e=burning(center,fire);
     else if(isLantern(k)){if(fire.w>0.)e=shining(center,k);}
+    else if(coalBed(k)>0.)e=blazing(center,k);
     else e=torching(center,k);
     uvec2 paired=uvec2(packHalf2x16(e.rg),packHalf2x16(e.ba));
     uint lane=gl_LocalInvocationIndex;
