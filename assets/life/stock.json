@@ -1,8 +1,9 @@
 {
-  "about": "Who has what at home on 5 September 1368, what he takes for money, and what comes back on which day. Coins are farthings. A price follows from the kind of a thing in assets/life/things and from its wear, 0 for new and 1 for useless. Every entry says after E, R or C where it comes from. What people have in the house is our invention, within what the story says about them.",
+  "about": "Who has what at home on 5 September 1368, what he takes for money, and what comes back on which day and for how much in all. Coins are farthings. A price follows from the kind of a thing in assets/life/things and from its wear, 0 for new and 1 for useless. What somebody has is for sale and what he keeps is not. Every entry says after E, R or C where it comes from. What people have in the house is our invention, within what the story says about them.",
   "houses": [
     {
       "who": "nicholas",
+      "trusts": { "up_to": 72, "worked": true, "why": "He gives you time, because you have worked for him.", "basis": "C. A day at his bellows counts against the price of a sword (assets/story/work.json), and John Carter hopes to pay him at Martinmas (residents.json). The sum is the price of a good sword." },
       "coins": 192,
       "has": [
         { "kind": "durham", "worn": 0.6 },
@@ -16,24 +17,77 @@
       "mends": ["castile"],
       "work": "smith",
       "comes": [
-        { "kind": "whetstone", "on": "monday", "up_to": 2, "costs": 4, "basis": "C, on John Carter's cart" }
+        { "kind": "whetstone", "on": "monday", "up_to": 2, "costs": 8, "basis": "C, on John Carter's cart" }
       ],
       "basis": "C, after his work and his old blades in assets/story. His charcoal is good for nails only, so no new iron comes back this autumn. The four shillings in his chest are a guess."
     },
     {
+      "who": "joan",
+      "seller": "alan",
+      "trusts": { "up_to": 16, "why": "Joan Brewster cuts it on a stick on her wall.", "basis": "C. The sticks on her wall show who drinks and has not paid (assets/story/work.json). The sum is a guess." },
+      "coins": 96,
+      "has": [
+        { "kind": "ale-cup", "count": 12 },
+        { "kind": "loaf", "count": 4 },
+        { "kind": "cheese", "count": 2 }
+      ],
+      "buys": ["clothes"],
+      "comes": [
+        { "kind": "ale-cup", "on": "tuesday", "up_to": 12, "costs": 8, "basis": "C, a brewing. Two thirds of the price for malt and wood are a guess" },
+        { "kind": "ale-cup", "on": "friday", "up_to": 12, "costs": 8, "basis": "C, a brewing" },
+        { "kind": "loaf", "on": "monday", "up_to": 4, "costs": 3, "basis": "C, from the common oven" },
+        { "kind": "loaf", "on": "thursday", "up_to": 4, "costs": 3, "basis": "C, from the common oven" },
+        { "kind": "cheese", "on": "saturday", "up_to": 2, "costs": 3, "basis": "C, Magota makes it from the milk of her ewes" }
+      ],
+      "basis": "C. She brews and sells ale (assets/story/residents.json). There is no man in her house. Alan courts her daughter and has her ale and bread with him at his work. That she takes old clothes for money is ours."
+    },
+    {
+      "who": "richard",
+      "at_home": true,
+      "coins": 240,
+      "has": [{ "kind": "forfeit", "worn": 0.3, "from": "1368-09-18" }],
+      "basis": "C, the chest with the court's things stands in his house, and the first day is that of the story (assets/story/work.json). The jurors set the sword at twelve pence. The rest is for the man who opens the chest. The five shillings are a guess."
+    },
+    {
       "who": "margaret",
       "coins": 384,
-      "basis": "C, the eight shillings under her hearth-slab. She pays for the dough."
+      "keeps": [
+        { "kind": "loaf", "count": 4 },
+        { "kind": "ale-cup", "count": 4 }
+      ],
+      "comes": [
+        { "kind": "loaf", "on": "monday", "up_to": 4, "costs": 0, "basis": "C, of her own corn, from the common oven" },
+        { "kind": "loaf", "on": "thursday", "up_to": 4, "costs": 0, "basis": "C, of her own corn, from the common oven" },
+        { "kind": "ale-cup", "on": "monday", "up_to": 4, "costs": 0, "basis": "C, from Joan Brewster, who gets a goose for it at Michaelmas" },
+        { "kind": "ale-cup", "on": "thursday", "up_to": 4, "costs": 0, "basis": "C, from Joan Brewster, who gets a goose for it at Michaelmas" }
+      ],
+      "basis": "C, the eight shillings under her hearth-slab. She pays for the dough. What she bakes and brings home is for her and her son."
+    },
+    {
+      "who": "william",
+      "coins": 0,
+      "keeps": [
+        { "kind": "linen-shirt", "worn": 0.5, "whose": "margaret" },
+        { "kind": "sickle", "worn": 0.3, "whose": "margaret" },
+        { "kind": "whetstone", "worn": 0.5, "whose": "margaret" }
+      ],
+      "basis": "C, the chest in his mother's house, with some of her things in it. She lends him the sickle for the harvest (assets/story/work.json)."
     },
     {
       "who": "walter",
       "coins": 480,
       "basis": "C, he has three oxgangs and pays the reapers. The ten shillings are a guess."
+    },
+    {
+      "who": "gilbert",
+      "coins": 240,
+      "basis": "C, what the under-steward has left at the barn of the North Manor for whoever guards it. A guess"
     }
   ],
+  "chest": [-10.81, 17.24, 0.5],
   "lying": [
-    { "kind": "loaf", "at": [-14.72, 13.98, 0.8145], "degrees": 25, "basis": "C, on the table in his mother's house" },
-    { "kind": "ale-cup", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" },
+    { "kind": "loaf", "daily": "margaret", "at": [-14.72, 13.98, 0.8145], "degrees": 25, "basis": "C, on the table in his mother's house, every morning" },
+    { "kind": "ale-cup", "daily": "margaret", "at": [-14.42, 14.08, 0.8145], "degrees": 0, "basis": "C, beside it" },
     { "kind": "whetstone", "whose": "nicholas", "at": [-11.35, 33.09, 1.779], "degrees": 80, "basis": "C, on the sill behind the place where he works" }
   ],
   "seasons": [
@@ -45,5 +99,18 @@
       "why": "Nobody needs one until the next harvest.",
       "basis": "C, inside the range of the year"
     }
-  ]
+  ],
+  "terms": {
+    "fixed": {
+      "05-03": "the Finding of the Cross",
+      "08-01": "Lammas",
+      "09-29": "Michaelmas",
+      "11-01": "All Saints",
+      "11-11": "Martinmas",
+      "12-25": "Christmas"
+    },
+    "from_easter": { "0": "Easter", "49": "Whitsun" },
+    "at_least": 14,
+    "basis": "E for the feasts. In the borough court of Nottingham coal bought at the end of October was to be paid at Martinmas, wood bought in April at Whitsun and in October at All Saints (roll CA 1263, pleas of 1351 and 1352). C for the two weeks."
+  }
 }

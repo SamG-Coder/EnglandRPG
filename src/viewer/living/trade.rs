@@ -20,8 +20,6 @@ const PENNYWORTH: f64 = 3600.;
 /// Seconds of the village in which somebody still minds him after they have
 /// traded.
 const MINDS: f64 = 60.;
-/// Metres at which nobody sees who brings the trough home.
-const AWAY: f32 = 25.;
 
 /// Somebody he could trade with now.
 struct Seller {
@@ -67,19 +65,65 @@ fn name(id: &str) -> &'static str {
 }
 
 fn paid(wage: &Wage, what: &str) -> String {
-    format!("{} pays you {} {what}", name(&wage.who), written(wage.sum))
+    let (who, off) = (name(&wage.who), written(wage.off));
+    match wage.sum - wage.off {
+        0 => format!("{who} takes {off} {what} off what you owe"),
+        rest if wage.off > 0 => {
+            format!(
+                "{who} pays you {} {what} and takes {off} off what you owe",
+                written(rest)
+            )
+        }
+        sum => format!("{who} pays you {} {what}", written(sum)),
+    }
+}
+
+/// Who stands there, and whose goods and money they are.
+#[derive(Clone, Copy)]
+struct Both {
+    seller: &'static Person,
+    owner: &'static Person,
+}
+
+impl Both {
+    fn of(house: &House) -> Option<Self> {
+        Some(Self {
+            seller: person(house.seller())?,
+            owner: person(&house.who)?,
+        })
+    }
+
+    fn one(self) -> bool {
+        self.seller.id == self.owner.id
+    }
+
+    /// The owner at the beginning of a sentence and within one.
+    fn he(self) -> &'static str {
+        if self.one() {
+            self.owner.he()
+        } else {
+            &self.owner.name
+        }
+    }
+
+    fn him(self) -> &'static str {
+        if self.one() {
+            self.owner.him()
+        } else {
+            &self.owner.name
+        }
+    }
 }
 
 impl System for Trade {
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        let peace = (now.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
-        if now.loaded() || now.fights() || !peace {
+        if !now.at_peace() {
             return vec![];
         }
         let sellers = self.sellers.iter().enumerate().map(|(id, it)| Offer {
             at: it.at,
             reach: REACH,
-            line: kept(format!("Trade with {}", name(&it.house.who))),
+            line: kept(format!("Trade with {}", name(it.house.seller()))),
             id,
         });
         let reapers = Job::of(REAPERS).filter(|job| now.parish.hires(job).is_ok());
@@ -102,7 +146,7 @@ impl System for Trade {
             now.let_pass(seconds, false);
         } else if let Some(it) = self.sellers.get(id) {
             let eyes = now.view.eye.truncate();
-            now.parish.call(&it.house.who, eyes, MINDS);
+            now.parish.call(it.house.seller(), eyes, MINDS);
             self.with = Some(With {
                 frame: it.frame,
                 visit: Visit::new(it.house),
@@ -115,8 +159,8 @@ impl System for Trade {
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         self.sellers.clear();
         for house in traders() {
-            let frame = now.cast.iter().position(|who| *who == house.who);
-            if let Some(frame) = frame.filter(|_| now.parish.at_work(&house.who))
+            let frame = now.cast.iter().position(|who| who == house.seller());
+            if let Some(frame) = frame.filter(|_| now.parish.trades(house))
                 && let Some(body) = frames.get(frame)
             {
                 let at = body.joint(joint::PELVIS).point(Vec3::Z);
@@ -177,8 +221,10 @@ impl Trade {
             return;
         };
         let boards = errand.boards();
-        let seen = boards.map(|at| at.distance(now.view.eye) < AWAY);
-        if now.parish.now.date() != brought.date() && (seen == [false; 2] || now.dt == 0.) {
+        if now.parish.now.date() != brought.date()
+            && boards.into_iter().all(|at| now.unseen(at))
+            && let Some(errand) = &mut now.errand
+        {
             errand.reset();
         }
     }
@@ -188,6 +234,8 @@ impl Trade {
 fn refusal(no: No, he: &str, price: Option<u32>, buys: bool, owner: Option<&str>) -> String {
     let price = price.map(written).unwrap_or_default();
     match no {
+        No::Money(0) if buys => format!("{he} asks {price}. You have no money."),
+        No::Money(0) => format!("{he} would give {price}, but has no money."),
         No::Money(has) if buys => format!("{he} asks {price}. You have only {}.", written(has)),
         No::Money(has) => format!("{he} would give {price}, but has only {}.", written(has)),
         No::Strange => format!("{he} has no use for it."),
@@ -217,10 +265,12 @@ fn shut(why: Shut, he: &str) -> [String; 2] {
     [String::new(), line]
 }
 
-fn why(it: Option<Why>, who: &Person, buys: bool) -> String {
-    let (he, him) = (who.he(), who.him());
+fn why(it: Option<Why>, both: Both, buys: bool) -> String {
+    let (he, him) = (both.seller.he(), both.him());
     match it {
-        None => String::new(),
+        None if both.one() => String::new(),
+        None if buys => format!("{he} sells it for {him}."),
+        None => format!("{he} buys it for {him}."),
         Some(Why::Back) if buys => {
             format!("You can have it back for what {} gave.", he.to_lowercase())
         }
@@ -230,7 +280,15 @@ fn why(it: Option<Why>, who: &Person, buys: bool) -> String {
             "{he} gives less, because {} has to sell it again.",
             he.to_lowercase()
         ),
-        Some(Why::Season(text)) => text.into(),
+        Some(Why::Season(text) | Why::Trust(text)) => text.into(),
+        Some(Why::Off) => format!("{he} takes it off what you owe {him}."),
+        Some(Why::Work) => format!(
+            "{} gives time only to those who work for {}.",
+            both.he(),
+            both.owner.him()
+        ),
+        Some(Why::Limit(sum)) => format!("{} waits for {} at the most.", both.he(), written(sum)),
+        Some(Why::Late) => "Nobody gives you time before your old debt is paid.".into(),
     }
 }
 
@@ -246,24 +304,29 @@ fn hours(seconds: f64) -> String {
     }
 }
 
-fn row<T>(it: &Line<T>, who: &Person, buys: bool, place: &'static str) -> PackRow {
+fn row<T>(it: &Line<T>, both: Both, buys: bool, place: &'static str) -> PackRow {
     let price = it.price.map(written).unwrap_or_default();
     let kind: &Kind = it.kind;
     let weight = kind.weight(&crate::parish::Thing {
         count: 1,
         ..it.thing.clone()
     });
-    let does = match (it.no, buys) {
-        (Some(no), _) => refusal(no, who.he(), it.price, buys, it.thing.whose.as_deref()),
-        (None, true) => format!("X   Buy it for {price}"),
-        (None, false) => format!("X   Sell it for {price}"),
+    let does = match (it.no, it.due, buys) {
+        (Some(no), ..) => {
+            let owner = it.thing.whose.as_deref();
+            refusal(no, both.seller.he(), it.price, buys, owner)
+        }
+        (None, Some(due), _) => format!("X   Take it and pay {price} by {}", debt::day(due)),
+        (None, None, true) => format!("X   Buy it for {price}"),
+        (None, None, false) => format!("X   Sell it for {price}"),
     };
     let state = format!("{} {weight:.2} kg.", state(it.thing, kind));
+    let why = it.price.map(|_| why(it.why, both, buys));
     PackRow {
         name: kept(heap(it.thing, kind)),
         place,
         amount: kept(price),
-        notes: [state, why(it.why, who, buys), does].map(kept),
+        notes: [state, why.unwrap_or_default(), does].map(kept),
     }
 }
 
@@ -274,19 +337,21 @@ impl Living {
         let Some(With { visit, .. }) = &self.systems.trade.with else {
             return ("", vec![]);
         };
-        let Some(who) = person(&visit.house.who) else {
+        let Some(both) = Both::of(visit.house) else {
             return ("", vec![]);
         };
+        let who = both.seller;
         let rows = match shelf {
             Shelf::Buy => {
                 let wares = visit.wares(parish, kinds);
-                wares.iter().map(|it| row(it, who, true, "")).collect()
+                wares.iter().map(|it| row(it, both, true, "")).collect()
             }
             Shelf::Sell => {
                 let offers = visit.offers(parish, kinds);
-                let row = |it: &Line<At>| row(it, who, false, place(it.at, &parish.man));
+                let row = |it: &Line<At>| row(it, both, false, place(it.at, &parish.man));
                 offers.iter().map(row).collect()
             }
+            Shelf::Owed => self.debts_to(visit.house),
             _ => {
                 let job = visit.house.work.as_deref().and_then(Job::of);
                 let repairs = visit.repairs(parish, kinds);
@@ -362,6 +427,10 @@ impl Living {
             Shelf::Sell => {
                 visit.sell(parish, kinds, row);
             }
+            Shelf::Owed => {
+                let house = visit.house;
+                self.repay(house, row);
+            }
             _ => {
                 return match visit.house.work.as_deref().and_then(Job::of) {
                     Some(job) if row == 0 => {
@@ -424,7 +493,7 @@ mod tests {
     use super::*;
     use crate::{
         menu::width,
-        parish::{Date, Thing, money::Purse},
+        parish::{Act, Date, Thing, money::Purse},
     };
     use glam::Vec2;
 
@@ -456,6 +525,12 @@ mod tests {
         for _ in 0..90 {
             it.pass(1. / 60.);
         }
+        advance(it, &mut vec![]);
+        it.cue.map_or("", |(line, _)| line)
+    }
+
+    /// One picture goes by. Returns what he could do then.
+    fn advance(it: &mut Living, frames: &mut Vec<Frame>) -> Vec<&'static str> {
         let mut floor = Footing::level([Vec2::splat(-4.), Vec2::splat(4.)], Vec2::ZERO).unwrap();
         let view = scene::Camera::new(Vec3::ZERO, Vec3::X, 60.).unwrap();
         let mut now = Now {
@@ -475,8 +550,70 @@ mod tests {
             cue: &mut it.cue,
             passage: &mut it.passage,
         };
-        it.systems.trade.advance(&mut now, &mut vec![]).unwrap();
-        it.cue.map_or("", |(line, _)| line)
+        let trade = &mut it.systems.trade;
+        trade.advance(&mut now, frames).unwrap();
+        trade.offers(&now).into_iter().map(|it| it.line).collect()
+    }
+
+    #[test]
+    fn whoever_is_in_the_stock_trades_as_soon_as_he_stands_there() {
+        let men = ["william", "alan", "richard"].map(str::to_owned);
+        let mut it = Living::new(men.to_vec(), &["short-linen".into()], None).unwrap();
+        let body = Frame {
+            time: 0.,
+            root: Vec3::ZERO,
+            facing: None,
+            joints: [crate::people::Rigid::ID; crate::people::JOINTS],
+            press: None,
+        };
+        let there = |it: &mut Living, at: [(&str, Option<Act>); 2]| {
+            for (who, (place, does)) in ["alan", "richard"].into_iter().zip(at) {
+                let (place, called) = (place.to_owned(), None);
+                let man = crate::parish::Person {
+                    at: [0.; 2],
+                    faces: [1., 0.],
+                    place,
+                    does,
+                    called,
+                };
+                it.parish.folk.insert(who.into(), man);
+            }
+            advance(it, &mut vec![body.clone(); 3])
+        };
+        let work = Some(Act::Work);
+        // On their way nobody can buy anything.
+        assert!(there(&mut it, [("cart", None), ("strips", None)]).is_empty());
+        assert_eq!(
+            there(&mut it, [("cart", work), ("strips", work)]),
+            ["Trade with Alan Magotson"]
+        );
+        let home = ("east-3-table", Some(Act::Eat));
+        let lines = there(&mut it, [("cart", work), home]);
+        assert_eq!(lines[1], "Trade with Richard Dobson");
+        for (who, frame) in [("joan", 1), ("richard", 2)] {
+            let house = traders().find(|house| house.who == who).unwrap();
+            let seller = &it.systems.trade.sellers[frame - 1];
+            assert_eq!((seller.frame, &seller.house.who), (frame, &house.who));
+        }
+        let house = it.systems.trade.sellers[1].house;
+        let visit = Visit::new(house);
+        it.systems.trade.with = Some(With { frame: 2, visit });
+        assert_eq!(it.deals(Shelf::Buy), ("RICHARD DOBSON", vec![]));
+        let date = |day| Date {
+            year: 1368,
+            month: 9,
+            day,
+        };
+        it.parish.now = Moment::at(date(18), 18.);
+        let (_, all) = it.deals(Shelf::Buy);
+        assert_eq!(
+            (all[0].name, all[0].amount),
+            ("The forfeited sword", "1s 3d")
+        );
+        assert_eq!(all[0].notes[2], "He asks 1s 3d. You have only 9d.");
+        // He takes some of the rent as well.
+        let (_, owed) = it.deals(Shelf::Owed);
+        assert_eq!(owed[0].notes[2], "X   Pay 9d of it");
     }
 
     #[test]
@@ -493,6 +630,10 @@ mod tests {
         assert_eq!(it.parish.man.purse.sum(), 16);
         let (_, line) = find(&it, Shelf::Buy, "Scabbard");
         assert_eq!(line.notes[2], "He asks 6d. You have only 4d.");
+        let mut poor = smithy(5, 9.);
+        poor.parish.man.purse = Purse::default();
+        let (_, line) = find(&poor, Shelf::Buy, "Scabbard");
+        assert_eq!(line.notes[2], "He asks 6d. You have no money.");
         // It is his now, and could go back.
         let (row, line) = find(&it, Shelf::Sell, blade);
         let back = "He takes it back for what you gave.";
@@ -607,9 +748,20 @@ mod tests {
                     fits(&refusal(no, who.he(), much, buys, owner), 482.);
                 }
             }
-            for it in [Why::Back, Why::Friend, Why::Again] {
-                for buys in [false, true] {
-                    fits(&why(Some(it), who, buys), 482.);
+            let limit = Why::Limit(3839);
+            let all = [
+                Why::Back,
+                Why::Friend,
+                Why::Again,
+                Why::Off,
+                Why::Work,
+                limit,
+                Why::Late,
+            ];
+            for it in all.map(Some).into_iter().chain([None]) {
+                for (owner, buys) in [(who, false), (who, true), (&PEOPLE["joan"], true)] {
+                    let both = Both { seller: who, owner };
+                    fits(&why(it, both, buys), 482.);
                 }
             }
         }
@@ -633,7 +785,7 @@ mod tests {
             });
         }
         for shelf in Shelf::TRADE {
-            for row in it.deals(shelf).1 {
+            for row in it.deals(*shelf).1 {
                 let middle = width(row.name, 18.).unwrap() + width(row.place, 16.).unwrap();
                 assert!(middle < 385., "{} runs into its price", row.name);
                 row.notes.iter().for_each(|note| fits(note, 482.));

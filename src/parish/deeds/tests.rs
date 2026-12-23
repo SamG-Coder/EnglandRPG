@@ -304,14 +304,16 @@ fn what_he_takes_goes_back_or_is_paid_for() {
     assert_eq!(it.lying[0].at, place);
     assert_eq!(it.deeds[0].over, Some(it.now));
 
-    // The next one he no longer has when he is asked for it.
+    // The next one lies in his chest when he is asked for it.
     it.take(0).unwrap();
-    it.man.held = None;
-    assert!(it.loot(1).is_none() && !it.pay_back(1, 1000));
+    let hides = it.store(At::Hand);
+    assert!(hides && it.loot(1).is_none() && !it.pay_back(1, 1000));
+    assert_eq!(it.stored().last(), Some(&stone(Some("nicholas"))));
     let (his, smiths) = (it.man.purse.sum(), it.chests["nicholas"].purse.sum());
     assert!(it.pay_back(1, 6));
     assert_eq!(it.man.purse.sum(), his - 6);
     assert_eq!(it.chests["nicholas"].purse.sum(), smiths + 6);
+    assert_eq!(it.stored().last(), Some(&stone(None)));
 }
 
 #[test]

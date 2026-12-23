@@ -33,8 +33,8 @@ fn pack(count: u8, view: PackView) -> Panel {
 
 fn views() -> impl Iterator<Item = (u8, PackView)> {
     let counts = [0, 1, PACK_ROWS as u8, PACK_ROWS as u8 + 1, 21];
-    let shelves = Shelf::PACK.into_iter().chain(Shelf::TRADE);
-    shelves.flat_map(move |shelf| {
+    let shelves = [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat();
+    shelves.into_iter().flat_map(move |shelf| {
         counts.into_iter().flat_map(move |count| {
             let top = PackView { shelf, first: 0 };
             [0, 3, 127].map(|down| (count, top.scroll(down, count)))
@@ -83,18 +83,43 @@ fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
 }
 
 #[test]
+fn the_names_of_the_shelves_leave_room_for_the_mark() {
+    for shelf in [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat() {
+        let p = pack(3, PackView { shelf, first: 0 });
+        let tabs: Vec<_> = (p.buttons().into_iter())
+            .filter(|b| matches!(b.kind, Kind::Tab))
+            .collect();
+        for b in &tabs {
+            let name = width(b.label, 19.).unwrap_or(0.);
+            assert!(16. + name + 32. < b.bounds.2 as f32, "{:?}", b.label);
+        }
+        for (a, b) in tabs.iter().zip(&tabs[1..]) {
+            assert_eq!(a.bounds.0 + a.bounds.2, b.bounds.0);
+        }
+        let last = tabs.last().unwrap().bounds;
+        assert_eq!((tabs[0].bounds.0, last.0 + last.2), (10, 510));
+    }
+}
+
+#[test]
 fn the_shelves_follow_each_other_in_a_circle() {
     let start = PackView::START.scroll(3, 20);
     let mut view = start;
-    for shelf in [Shelf::Arms, Shelf::Rest, Shelf::Clothes] {
+    for shelf in [Shelf::Arms, Shelf::Rest, Shelf::Debts, Shelf::Clothes] {
         view = view.beside(true);
         assert_eq!((view.shelf, view.first), (shelf, 0));
         assert_eq!(view.beside(false).beside(true), view);
     }
     let mut view = PackView::TRADE;
-    for shelf in [Shelf::Sell, Shelf::Work, Shelf::Buy] {
+    for shelf in [Shelf::Sell, Shelf::Work, Shelf::Owed, Shelf::Buy] {
         view = view.beside(true);
         assert!(view.shelf == shelf && shelf.trades());
+        assert_eq!(view.beside(false).beside(true), view);
+    }
+    let mut view = PackView::CHEST;
+    for shelf in [Shelf::Outside, Shelf::Inside] {
+        view = view.beside(true);
+        assert!(view.shelf == shelf && shelf.stores() && !shelf.trades());
         assert_eq!(view.beside(false).beside(true), view);
     }
     assert_eq!((start.first, start.scroll(127, 20).first), (3, 12));

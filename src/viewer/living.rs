@@ -13,9 +13,11 @@ use crate::{
 use objects::Objects;
 use std::path::PathBuf;
 
+mod debt;
 mod dress;
 mod folk;
 mod hands;
+mod home;
 mod hours;
 mod law;
 mod lying;
@@ -33,6 +35,8 @@ const SAID: f32 = 2.6;
 const ASIDE: f32 = 0.5;
 /// Something so near is at his feet or in his hands.
 const FEET: f32 = 0.25;
+/// Metres at which he no longer sees who carries small things about.
+const AWAY: f32 = 25.;
 /// Seconds in which the picture goes dark, in which it stays so, and after
 /// which the time in between has gone by.
 const FADE: f32 = 0.8;
@@ -128,6 +132,19 @@ impl Now<'_> {
         (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard() || bout.duel.down())
     }
 
+    /// Things can change there without anybody who does it, because he is far
+    /// away or everything is dark before his eyes.
+    fn unseen(&self, at: Vec3) -> bool {
+        let dark = self.passage.is_some_and(|it| it.dark() >= 1.);
+        dark || at.distance(self.view.eye) > AWAY
+    }
+
+    /// He has no sword in his hand, no trough and nobody against him.
+    fn at_peace(&self) -> bool {
+        let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
+        bare && !self.loaded() && !self.fights()
+    }
+
     /// Both his hands are at the trough.
     fn loaded(&self) -> bool {
         self.errand.as_ref().is_some_and(|job| job.busy())
@@ -193,13 +210,14 @@ struct Systems {
     hands: hands::Hands,
     torch: torch::Torch,
     pack: pack::Pack,
+    home: home::Home,
     lying: lying::Things,
     trade: trade::Trade,
     law: law::Law,
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 10] {
+    fn all(&self) -> [&dyn System; 11] {
         [
             &self.folk,
             &self.hours,
@@ -208,13 +226,14 @@ impl Systems {
             &self.hands,
             &self.torch,
             &self.pack,
+            &self.home,
             &self.lying,
             &self.trade,
             &self.law,
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 10] {
+    fn all_mut(&mut self) -> [&mut dyn System; 11] {
         [
             &mut self.folk,
             &mut self.hours,
@@ -223,6 +242,7 @@ impl Systems {
             &mut self.hands,
             &mut self.torch,
             &mut self.pack,
+            &mut self.home,
             &mut self.lying,
             &mut self.trade,
             &mut self.law,

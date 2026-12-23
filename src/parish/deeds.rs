@@ -523,15 +523,25 @@ impl Parish {
         true
     }
 
-    /// He pays the owner for what he no longer has.
+    /// He pays the owner for what he no longer has. If it lies hidden in his
+    /// chest it is his from now on.
     pub fn pay_back(&mut self, deed: usize, sum: u32) -> bool {
-        let owner = self.deeds.get(deed).and_then(|it| it.to.clone());
-        let Some(owner) = owner.filter(|_| self.man.purse.pay(sum)) else {
+        let Some(it) = self.deeds.get_mut(deed) else {
             return false;
         };
+        let owner = it.to.clone().filter(|_| self.man.purse.pay(sum));
+        let Some(owner) = owner else {
+            return false;
+        };
+        it.over = Some(self.now);
+        let own = self.chests.entry(HIM.into()).or_default();
+        let hidden = own.things.iter().position(|thing| it.is_it(thing));
+        if let Some(thing) = hidden.and_then(|i| one_of(&mut own.things, i)) {
+            let whose = None;
+            heap(&mut own.things, Thing { whose, ..thing });
+        }
         let chest = self.chests.entry(owner).or_default();
         chest.purse.add(Purse::of(sum));
-        self.deeds[deed].over = Some(self.now);
         true
     }
 
