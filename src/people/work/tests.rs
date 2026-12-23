@@ -32,7 +32,7 @@ fn both_hands_are_where_the_work_is_and_no_wrist_is_bent() {
             let off = walk.work(&mut frame, Trunk::default(), hands.map(Some));
             assert!(off.iter().all(|off| *off < 1e-3), "{h}: {off:?}");
             for i in [0, 1] {
-                let [at, looks] = walk.palm(&frame, i);
+                let [at, looks, _] = walk.palm(&frame, i);
                 assert!(at.distance(hands[i].at) < 1e-3 && looks.z < -0.999);
                 let bent = Walk::wrist(&frame, i);
                 assert!(bent < 0.7, "{h}, hand {i}: {bent}");
