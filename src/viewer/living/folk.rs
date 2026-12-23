@@ -4,8 +4,11 @@
 //! picture everybody is already there, or on his way.
 use super::*;
 use crate::{
-    parish::{Act, Days, Errand, Moment, Person, Rounds},
-    people::Walk,
+    parish::{Act, Days, Errand, Moment, Person, Rounds, words::Words},
+    people::{
+        Walk,
+        work::{Grip, Hand, Trunk, part},
+    },
     viewer::neighbours::{self, Neighbours},
     ways::{Body, Course, Finder, Way, Ways},
 };
@@ -18,6 +21,7 @@ use std::{iter, sync::Arc};
 mod errands;
 mod eyes;
 mod manners;
+mod talk;
 
 /// Nobody is put nearer to somebody else, in metres.
 const APART: f32 = 0.9;
@@ -104,7 +108,15 @@ struct Villager {
     /// where he has to stop on his way.
     called: Option<Vec2>,
     halts: Option<Vec2>,
+    /// Which hand he has on a leaf, where that is and which way the rail runs
+    /// there, as he sees it, and how far the hand has gone to it, up to one.
+    rail: Option<(usize, [Vec3; 2])>,
+    grip: f32,
     eyes: Eyes,
+    /// How often the player has spoken to him at this place, and when he last
+    /// asked the player to let him pass.
+    said: [usize; 2],
+    asks: Option<Moment>,
 }
 
 struct Village {
@@ -115,6 +127,7 @@ struct Village {
     /// First those with a body, and then all others.
     all: Vec<Villager>,
     bodies: usize,
+    walks: Vec<Arc<Walk>>,
     others: Neighbours,
     /// Seconds of the village in one second of a walk.
     clock: f64,
@@ -124,6 +137,7 @@ struct Village {
     looks: usize,
     /// Where the player and the second man were in the last picture.
     stood: Option<[Vec2; 2]>,
+    words: Words,
 }
 
 #[derive(Default)]
@@ -207,7 +221,11 @@ impl Village {
                 wait: 0.,
                 called: None,
                 halts: None,
+                rail: None,
+                grip: 0.,
                 eyes: Eyes::new(all.len()),
+                said: [0; 2],
+                asks: None,
             });
         };
         for (i, who) in cast.iter().skip(1).enumerate() {
@@ -218,11 +236,10 @@ impl Village {
                 add(&round.who, Feet::Point([Vec2::ZERO; 2], None));
             }
         }
-        let mut walks = walks.into_iter();
-        let player = walks.next().context("nobody lives here")?;
+        let (player, walks) = walks.split_first().context("nobody lives here")?;
         // They stand anywhere until the clock puts them in their places.
         let (mut others, mut taken) = (vec![], vec![]);
-        for (n, walk) in walks.skip(1).enumerate() {
+        for (n, walk) in walks.iter().skip(1).enumerate() {
             let man = &all[n + 1];
             let place = match man.round {
                 Some(round) => rounds.spot(round, rounds.due(round, now, false).place),
@@ -232,7 +249,7 @@ impl Village {
             let at = room(floor, place[0], &taken)
                 .with_context(|| format!("there is no room for {}", man.who))?;
             taken.push(at);
-            others.push((walk, [at, place[1]]));
+            others.push((walk.clone(), [at, place[1]]));
         }
         Ok(Self {
             rounds,
@@ -240,12 +257,14 @@ impl Village {
             finder: Finder::new(Ways::new(floor, &rounds.lanes))?,
             questions: 0,
             bodies: cast.len() - 1,
+            walks: walks.to_vec(),
             all,
-            others: Neighbours::new(player, others, floor)?,
+            others: Neighbours::new(player.clone(), others, floor)?,
             clock: hours::PACE,
             fresh: 0.,
             looks: 0,
             stood: None,
+            words: Words::default(),
         })
     }
 
@@ -349,7 +368,8 @@ impl Village {
             let wet = self.wet(i, now);
             let man = &mut self.all[i];
             (man.asked, man.way, man.next, man.since) = (None, None, None, None);
-            (man.left, man.wet, man.wait, man.errand) = (0., wet, 0., None);
+            (man.left, man.wet, man.wait) = (0., wet, 0.);
+            (man.grip, man.errand) = (0., None);
             let known = |it: &Person| Some((self.rounds.place(&it.place)?, it.clone()));
             let place = match now.parish.folk.get(&man.who).and_then(known) {
                 Some((place, it)) => {
@@ -729,6 +749,9 @@ impl Village {
         self.turn(now, self.others.eyes(&frames[0]));
         let theirs = (self.others).advance(&frames[0], &now.lens, now.floor, now.dt);
         frames.extend(theirs);
+        for i in 0..self.bodies {
+            self.hold(i, now, &mut frames[i + 1]);
+        }
         self.note(now);
         Ok(())
     }
@@ -763,6 +786,17 @@ impl Village {
 }
 
 impl System for Folk {
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        (self.0.as_ref()).map_or(vec![], |village| village.offers(now))
+    }
+
+    fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        if let Some(village) = &mut self.0 {
+            village.talk(id, now);
+        }
+        Ok(())
+    }
+
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         match &mut self.0 {
             Some(village) => village.advance(now, frames),

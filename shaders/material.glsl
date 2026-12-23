@@ -330,6 +330,12 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     else if(sloped)m=normalize(mix(n,ng,smoothstep(.48,.67,roughness)));
     else if(groove)m=ng;
     else if(spec>0. && !isInterface(a))m=reflectionNormal(n,ng,-d);
+    // Inside a collar or a sleeve the linen glows with the daylight on its
+    // other side.
+    if(fabric==LINEN_LAYER && !entering) {
+        rho+=FLAX_THROUGH;
+        transmit=luma(FLAX_THROUGH)/luma(rho);
+    }
     vec4 film=vec4(0.);
     if(eyeRay && sloped) {
         uint layer=materialLayer(objects[h.objectID].flags);

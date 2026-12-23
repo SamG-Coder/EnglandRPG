@@ -5,6 +5,9 @@
 const uint LINEN_LAYER=19u, WOOL_LAYER=20u, LEATHER_LAYER=21u;
 // Reflectance of a clean surface, as authored in tools/people/wardrobe.
 const float CLOTH_COAT=.028, LEATHER_COAT=.039;
+// The share of the light that crosses one washed layer of linen, partly
+// between the yarns.
+const vec3 FLAX_THROUGH=vec3(.30,.235,.155);
 
 uint fabricLayer(uvec4 flags) {
     uint layer=materialLayer(flags);

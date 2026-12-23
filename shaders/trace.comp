@@ -47,7 +47,11 @@ void loadTriangle(Hit h,out Vertex a,out Vertex b,out Vertex c) {
         return;
     }
     uvec3 ids=uvec3(corner(h.tri,0),corner(h.tri,1),corner(h.tri,2));
-    if(min(ids.x,min(ids.y,ids.z))>=frame.streaming.x) {
+    if(isBody(h.tri)) {
+        a=bodyVertex(ids.x);
+        b=bodyVertex(ids.y);
+        c=bodyVertex(ids.z);
+    } else if(min(ids.x,min(ids.y,ids.z))>=frame.streaming.x) {
         ids-=frame.streaming.x;
         a=verts[ids.x];
         b=verts[ids.y];
@@ -165,6 +169,9 @@ void recordGuide(uint i,bool initial,vec4 g,vec4 color) {
 vec3 previousWorld(Hit h) {
     vec3 local;
     if(isThread(h.tri))local=threadBefore(h.tri,h.b);
+    else if(isBody(h.tri))
+        local=h.b.x*bodyBefore(corner(h.tri,0))+h.b.y*bodyBefore(corner(h.tri,1))
+             +h.b.z*bodyBefore(corner(h.tri,2));
     else if(objects[h.objectID].flags.x!=0u || (objects[h.objectID].flags.w&0x80000000u)!=0u) {
         uint base=frame.streaming.z;
         local=h.b.x*oldPositions[corner(h.tri,0)-base].xyz
@@ -637,7 +644,9 @@ vec3 radiance(uint i,uint sampleIndex,vec3 o,vec3 d,out vec4 highlight,out float
         // RGB diffuse history after the scalar direct guide is recorded.
         if(outdoors && level==0u && entering && materialLayer(objects[h.objectID].flags)==SKIN_LAYER)
             L+=skinSun(h,s,o+h.t*d,sunDirection(xi));
-        if(outdoors && level==0u && fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
+        // From inside, the sample of the sun has already gone through it.
+        if(outdoors && level==0u && s.transmit==0. &&
+           fabricLayer(objects[h.objectID].flags)==LINEN_LAYER)
             L+=weight*linenSun(h,s,o+h.t*d,sunDirection(xi));
         if(frame.climate.y>0.)connectFire(pos,h,s,wo,weight,share,level==0u,L,highlight.rgb);
         if(last)break;

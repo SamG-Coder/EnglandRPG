@@ -16,22 +16,10 @@ const SHAPE: f32 = 10.;
 /// eyes without a night glass in Aviation, Space, and Environmental Medicine
 /// 81, 9 (2010): about 20/386 in a thousandth of a lux, 20/74 in a tenth.
 const STARS: f32 = 0.05;
-/// Lux from the night sky without a moon, and from a full moon high up.
+/// Lux from the night sky without a moon, and from a full moon high up. R, the
+/// first one is twice what Circular 171 (see `sun`) reckons for the stars.
 const NIGHT: f32 = 1e-3;
 const MOON: f32 = 0.25;
-/// Lux on level ground at so many degrees of the sun, as powers of ten. R,
-/// after the tables of the U.S. Naval Observatory's Circular 171, from memory.
-const SUN: [[f32; 2]; 9] = [
-    [-18., -3.19],
-    [-12., -2.08],
-    [-9., -0.84],
-    [-6., 0.53],
-    [-3., 1.77],
-    [0., 2.86],
-    [5., 3.68],
-    [20., 4.44],
-    [40., 4.84],
-];
 /// The share of the daylight that comes into a house. C
 const INDOORS: f32 = 0.01;
 /// Radians from where he looks at which he still sees as well as before him,
@@ -46,9 +34,9 @@ const BESIDE: f32 = 0.35;
 /// How loud somebody is a metre away, in decibels. E, ANSI S3.5
 pub const TALK: f32 = 59.;
 pub const SHOUT: f32 = 82.;
-/// What can be heard in the quiet of a village, and what wakes somebody. The
-/// first one is C, the second one R after the World Health Organization's
-/// Night Noise Guidelines for Europe of 2009, from memory.
+/// What can be heard in the quiet of a village, and what wakes somebody where
+/// he lies. The first one is C. The second one is E for aircraft, table 5.1 in
+/// World Health Organization, "Night Noise Guidelines for Europe" (2009).
 const QUIET: f32 = 35.;
 const WAKES: f32 = 42.;
 /// What is lost on the way into a house, or out of one. C
@@ -66,15 +54,25 @@ pub struct Witness {
     pub knows: bool,
 }
 
+/// Lux on level ground from the sun, or from its twilight, when it stands so
+/// many degrees above the horizon. E, the routine in P. M. Janiczek and J. A.
+/// DeYoung, "Computer Programs for Sun and Moon Illuminance", U.S. Naval
+/// Observatory Circular 171 (1987).
+fn sun(high: f32) -> f32 {
+    /// The radius of the earth, where the height of its air is one.
+    const EARTH: f32 = 753.66156;
+    let (up, level) = high.to_radians().sin_cos();
+    let there = (EARTH * level / (EARTH + 1.)).asin().cos();
+    let air = EARTH * (there - up) + there;
+    let sky = 0.0289 * (-0.042 * air).exp() * (1. + (high + 90.) * up / 57.29578);
+    133_775. * ((-0.21 * air).exp() * up + sky)
+}
+
 /// Lux on level ground in the open under a clear sky.
 pub fn daylight(heavens: &Heavens) -> f32 {
     let high = heavens.sun.z.clamp(-1., 1.).asin().to_degrees();
-    let after = SUN.partition_point(|at| at[0] < high);
-    let [a, b] = [after.saturating_sub(1), after.min(SUN.len() - 1)].map(|i| SUN[i]);
-    let part = ((high - a[0]) / (b[0] - a[0]).max(1e-3)).clamp(0., 1.);
-    let sun = 10f32.powf(a[1] + (b[1] - a[1]) * part);
     let moon = MOON * heavens.lit.powi(3) * heavens.moon.z.max(0.);
-    NIGHT + moon + if high < SUN[0][0] { 0. } else { sun }
+    NIGHT + moon + sun(high)
 }
 
 /// Metres at which a face is known in this light.

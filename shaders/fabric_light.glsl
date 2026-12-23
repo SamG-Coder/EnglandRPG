@@ -3,7 +3,6 @@
 // and then the near side. One washed layer passes about a quarter, partly
 // between the yarns, and warms it. The far side scatters most of its share
 // all round. Only light through its gaps still draws the edge of the body.
-const vec3 FLAX_THROUGH=vec3(.30,.235,.155);
 const float FLAX_GAPS=.11;
 vec3 linenSun(Hit h,Surface s,vec3 p,vec3 wi) {
     float back=-dot(s.ng,wi);
