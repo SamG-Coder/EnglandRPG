@@ -297,6 +297,41 @@ def village_paint(path, data, x, y):
     return paint
 
 
+def cells(z, needed):
+    """Triangles over the needed cells of a lattice, and the points that they
+    use. Four cells become one where the ground hardly differs from it."""
+    ny, nx = z.shape
+    node = np.arange(ny*nx).reshape(ny, nx)
+    a, b, d, c = z[:-2:2, :-2:2], z[:-2:2, 2::2], z[2::2, :-2:2], z[2::2, 2::2]
+    flaw = np.maximum.reduce([
+        abs(z[:-2:2, 1::2]-.5*(a+b)), abs(z[1::2, 2::2]-.5*(b+c)), abs(z[2::2, 1::2]-.5*(c+d)),
+        abs(z[1::2, :-2:2]-.5*(a+d)), abs(z[1::2, 1::2]-.5*(a+c))])
+    four = np.stack((needed[::2, ::2], needed[::2, 1::2], needed[1::2, ::2], needed[1::2, 1::2]))
+    wide = (flaw < .003) & four.all(axis=0)
+    fine = needed & ~np.repeat(np.repeat(wide, 2, axis=0), 2, axis=1)
+    p, q, s, r = node[:-1, :-1][fine], node[:-1, 1:][fine], node[1:, :-1][fine], node[1:, 1:][fine]
+    faces = [np.stack((p, q, r, p, r, s), axis=1).reshape(-1, 3)]
+    # A wide cell takes in the points of finer neighbours on its four sides.
+    seen = np.zeros((ny, nx), bool)
+    for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        seen[dj:ny-1+dj, di:nx-1+di] |= fine
+    j, i = np.nonzero(wide)
+    corner = [node[2*j, 2*i], node[2*j, 2*i+2], node[2*j+2, 2*i+2], node[2*j+2, 2*i]]
+    middle = [node[2*j, 2*i+1], node[2*j+1, 2*i+2], node[2*j+2, 2*i+1], node[2*j+1, 2*i]]
+    split = [seen.ravel()[m] for m in middle]
+    for kind in range(16):
+        sides = [k for k in range(4) if kind >> k & 1]
+        rows = np.logical_and.reduce([split[k] == (k in sides) for k in range(4)])
+        ring = [p for k in range(4) for p in ((corner[k], middle[k]) if k in sides else (corner[k],))]
+        start = sides[0]+1 if sides else 0
+        ring = [p[rows] for p in ring[start:]+ring[:start]]
+        faces += [np.stack((ring[0], p, q), axis=1) for p, q in zip(ring[1:-1], ring[2:])]
+    faces = np.concatenate(faces)
+    used = np.zeros(ny*nx, bool)
+    used[faces] = True
+    return faces, used.reshape(ny, nx)
+
+
 def mesh(land, path, data):
     """Corners in the layout of the native export, and their triangles."""
     keep = land.z > land.terrain(land.x, land.y)-.028
@@ -304,14 +339,8 @@ def mesh(land, path, data):
     u, v = uv(land.x, land.y)
     keep &= ~((u > COTTAGE+.3) & (u < -.2) & (abs(v) < HALF-.3))
     # A cell is needed if one of its corners shows.
-    cell = keep[:-1, :-1] | keep[1:, :-1] | keep[:-1, 1:] | keep[1:, 1:]
-    used = np.zeros_like(keep)
-    for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)):
-        used[dj:used.shape[0]-1+dj, di:used.shape[1]-1+di] |= cell
-    index = np.cumsum(used.ravel()).reshape(used.shape)-1
-    a, b = index[:-1, :-1][cell], index[:-1, 1:][cell]
-    d, c = index[1:, :-1][cell], index[1:, 1:][cell]
-    faces = np.stack((a, b, c, a, c, d), axis=1).reshape(-1, 3)
+    faces, used = cells(land.z, keep[:-1, :-1] | keep[1:, :-1] | keep[:-1, 1:] | keep[1:, 1:])
+    faces = (np.cumsum(used.ravel())-1)[faces]
     x, y = (np.broadcast_to(q, used.shape) for q in (land.x, land.y))
     dy, dx = np.gradient(land.z, PITCH)
     # The engine takes corners that lie just on its lattice for the ground

@@ -24,6 +24,7 @@ from holding_build_parts import ENDS, SKINS
 import stable_ground as plan
 import stable_house
 import stable_places
+import stable_straw
 from stable_stone import Wall
 import stable_yard
 
@@ -199,10 +200,14 @@ def main():
     SKINS.clear()
     ENDS.clear()
     holding_buildings.MATERIALS.clear()
-    boxes = stable_house.cottage(land)+stable_house.stable(land)
+    straw = stable_straw.Armfuls()
+    boxes = stable_house.cottage(land)+stable_house.stable(land, straw)
     mark('house')
-    more, patches = stable_yard.make(land)
+    more, patches = stable_yard.make(land, straw)
     boxes += more
+    for g in straw.meshes():
+        g.object()
+    patches.update(straw.rows)
     patches.update(growth(land, village, np.random.default_rng(99)))
     mark('yard')
     raw = path.with_name('raw.json')

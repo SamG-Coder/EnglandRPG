@@ -9,18 +9,20 @@ import numpy as np
 import stable_ground as plan
 from holding_buildings import Building
 from holding_build_frame import opening, structure
+from aperture_craft import mix
 from holding_build_parts import (Parts, Piece, Wall, X, Y, Z, OAK, WALNUT, BLEACHED, SMOKED, IRON,
-                                 colour, cos, sin, noise, ramp, rod, stick)
+                                 colour, cos, sin, noise, ramp, stick)
 from holding_build_apron import course
 from holding_build_roof import covering
 from holding_build_stone import masonry
 from holding_east import House
 from holding_rubble import PALE as CHALK, chalk
 from holding_yard_forms import lump, stem
+from holding_church_parts import row
 from holding_craft_maps import HIDE
 from holding_yard_surface import CORD, EARTH, STONE, STRAW
 from stable_stone import block
-from stable_straw import HAY, pile, scattered
+from stable_straw import FRESH, HAY, ROTTEN, SPENT
 
 ROPE = np.array([.33, .245, .142])
 LEATHER = np.array([.118, .067, .036])
@@ -94,7 +96,38 @@ def shell(land, spec, level, hidden=None):
         h.x0 = x0+.27
     covering(h)
     h.x0 = x0
+    lighter(h)
     return h
+
+
+def lighter(h):
+    """Leave out what nobody can tell apart: half the sides of every loose culm,
+    most culms of the slope away from the yard, and the finest steps in the
+    round of the stones below it."""
+    g = h.groups['Loose straw']
+    xyz, paint = (np.concatenate(q).reshape(-1, 20, q[0].shape[1]) for q in (g.points, g.colours))
+    keep = (xyz[:, :, 1].mean(axis=1) < 0.) | (np.random.default_rng(h.spec.seed).random(len(xyz)) < .34)
+    rings, paint = xyz[keep, :18].reshape(-1, 3, 6, 3), paint[keep, :18].reshape(-1, 3, 6, 5)
+    middle = rings.mean(axis=2, keepdims=True)
+    g = h.groups['Loose straw'] = Piece(h.spec.name, 'Loose straw')
+    row(g, middle+1.17*(rings-middle)[:, :, ::2], paint[:, :, ::2, :3], paint[:, :, ::2, 3], paint[:, :, ::2, 4])
+
+    old, g = h.groups['Course work'], Piece(h.spec.name, 'Course work')
+    # Each stone is a round of nine steps, or of four if it is small, and the
+    # middles of its two ends.
+    for k in range(0, len(old.points), 3):
+        steps = 9 if len(old.points[k]) >= 81 else 4
+        xyz, paint = old.points[k].reshape(steps, -1, 3), old.colours[k].reshape(steps, -1, 5)
+        if steps == 9 and xyz[..., 1].mean() > 1.8:
+            xyz, paint = (q[[0, 2, 4, 5, 7, 8]] for q in (xyz, paint))
+        g.grid(xyz, paint[..., :3], paint[..., 3], paint[..., 4], around=True, caps=True)
+    h.groups['Course work'] = g
+
+
+def strew(h, straw, kind, rng, u, v, z, size=1., turn=None, slope=(0., 0.)):
+    """An armful in the building. Turn and slope go by its axes."""
+    straw.lay(kind, rng, plan.world(u, v, h.site.centre[2]+z), None if turn is None else turn+plan.ANGLE, size,
+              slope[0]*plan.SOUTH+slope[1]*plan.EAST)
 
 
 def foot(h, hidden):
@@ -170,7 +203,7 @@ def joint(h):
                21, .014, .5, knot=True, stain=True, faces=5)
 
 
-def stable(land):
+def stable(land, straw):
     h = shell(land, STABLE, plan.LOWER, 'W')
     foot(h, 'W')
     joint(h)
@@ -181,12 +214,12 @@ def stable(land):
     for k, u in enumerate(plan.STALLS[:3]):
         partition(h, floor, u, k)
     for k, (a, b) in enumerate(zip(plan.STALLS[:-1], plan.STALLS[1:])):
-        manger(h, floor, a, b, k)
-        rack(h, a, b, k)
-    litter(h, floor)
+        manger(h, floor, a, b, k, straw)
+        rack(h, a, b, k, straw)
+    litter(h, floor, straw)
     pegs(h)
     lantern_hook(h)
-    fodder(h, floor)
+    fodder(h, floor, straw)
     return h.finish()
 
 
@@ -254,7 +287,7 @@ def partition(h, floor, u, k):
     h.block(np.array([u-.07, -.40, 0.]), np.array([u+.10, 2.2, 0.]))
 
 
-def manger(h, floor, a, b, k):
+def manger(h, floor, a, b, k, straw):
     """A board trough along the wall, its lip polished by necks and chewed."""
     g = h.stock('Mangers', 'Door and window linings')
     low = float(floor(.5*(a+b), 1.9))
@@ -274,14 +307,9 @@ def manger(h, floor, a, b, k):
                .005, .2, faces=4)
         h.beam(g, (u, front+.075, low-.1), (u, front+.075, bed), .096, .088, X, WALNUT, 13, .014,
                .2, knot=True, faces=4)
-    straw = h.craft('Fodder in the mangers', STRAW)
     rng = np.random.default_rng(70+k)
-    n = 420
-    x, y = rng.uniform(l+.08, r-.08, n), rng.uniform(front+.07, back-.05, n)
-
-    def heap(u, v):
-        return bed+.03+.13*ramp(np.abs(np.asarray(v)-1.93), .24, .02)*(.7+.3*np.sin(3.*np.asarray(u)+k))
-    scattered(straw, rng, heap, x, y, .34, lift=.09, base=HAY if k != 1 else HAY*1.2)
+    for u in np.linspace(l+.17, r-.17, 5):
+        strew(h, straw, 'hay', rng, u+rng.normal(0., .03), 1.93, bed+.03, rng.uniform(.48, .60))
     h.block(np.array([a+.1, front-.03, 0.]), np.array([b-.06, 2.2, 0.]))
     # An iron ring in the front board holds the halter.
     iron = h.group('Straps and bearings')
@@ -298,7 +326,7 @@ def tube_path(g, path, radius):
         stick(g, p, q+.12*(q-p), radius, IRON, sides=12, gloss=.24, rough=.42)
 
 
-def rack(h, a, b, k):
+def rack(h, a, b, k, straw):
     """Two poles and rungs, leaning out from the wall over the manger."""
     g = h.stock('Hay racks', 'Frame pins')
     low = .02-float(plan.fall(.5*(a+b)))
@@ -312,32 +340,44 @@ def rack(h, a, b, k):
               .0115, colour(BLEACHED, h.rng.uniform(.6, 1.05)), end=.0105, sides=9)
     for u in (l+.16, r-.16):
         stick(g, top+u*X, np.array([u, 2.24, low+1.84]), .017, WALNUT, sides=10)
-    hay = h.craft('Hay in the racks', STRAW)
     rng = np.random.default_rng(170+k)
-    full = (1., .55, .85)[k]
-    n = int(1500*full)
-    t = rng.beta(1.3, 1.5, n)*full
-    u = rng.uniform(l+.05, r-.05, n)
-    deep = rng.uniform(.0, 1., n)
-    front = foot[1]+(top[1]-foot[1])*t
-    points = np.stack((u, front+deep*(2.2-front)+.005, foot[2]+t*.66), axis=1)
-    out = np.tile([0., -.86, -.2], (n, 1))
-    pile(hay, rng, None, n, points, out, .30, base=HAY, radius=(.0012, .0024))
+    # The horses have pulled more out of one than out of the others.
+    for t in np.arange(.14, (1., .55, .8)[k], .24):
+        for u in np.arange(l+.17, r-.08, .27):
+            p = foot+t*(top-foot)
+            strew(h, straw, 'hanging hay', rng, u+rng.normal(0., .03), p[1]+.05, p[2], rng.uniform(.62, .80),
+                  -.5*np.pi+rng.normal(0., .1))
+    for u in np.arange(l+.25, r-.15, .30):
+        strew(h, straw, 'hay', rng, u, 2.05, foot[2]+.60*(1., .55, .8)[k]-.02, rng.uniform(.5, .65))
 
 
-def litter(h, floor):
-    """Straw over the stalls, thin in the aisle and gone from the doorway."""
-    g = h.craft('Litter', STRAW)
+def litter(h, floor, straw):
+    """Deep straw in the stalls, trodden and wet at the heels, and what the
+    hooves have carried into the aisle."""
+    g = h.craft('Bedding', STRAW)
     rng = np.random.default_rng(271)
-    n = 9000
-    u, v = rng.uniform(2.46, 7.08, n), rng.uniform(-.5, 1.66, n)
-    thick = np.clip(.62+.45*noise(u*1.6, v*1.7, 3)-.35*(v < .1), .05, 1.)
-    keep = rng.random(n) < thick
-    scattered(g, rng, floor, u[keep], v[keep], .36, lift=.06, dark=.68)
-    n = 2600
-    u, v = rng.uniform(.4, 7.05, n), rng.uniform(-2.15, 2.1, n)
-    keep = rng.random(n) < .55*ramp(np.hypot(u-1.3, v+2.2), .5, 1.6)
-    scattered(g, rng, floor, u[keep], v[keep], .27, lift=.02, dark=.62)
+    for k, (a, b) in enumerate(zip(plan.STALLS[:-1], plan.STALLS[1:])):
+        u, v = np.meshgrid(np.linspace(a+.08, b-.04, 34), np.linspace(-.56, 1.82, 50))
+        lumps = noise(u*2.3, v*2.3, 3)+.5*noise(u*6.1, v*6.1, 4)
+        side = np.minimum(u-a, b-u)
+        deep = ramp(v+.12*lumps, -.52, .25)*(.030+.018*lumps+.030*ramp(side, .30, .08)+.020*ramp(v, .9, 1.7))
+        wet = ramp(v+.2*lumps, .45, -.25)
+        tint = mix(FRESH*.42, mix(SPENT*.6, ROTTEN, .6*wet), np.clip(.35+.5*lumps+.6*wet, 0., 1.))
+        g.grid(np.stack((u, v, floor(u, v)-.008+deep), axis=-1), colour(tint, 1.+.3*lumps), .014+.02*wet, .88-.2*wet,
+               uv=np.stack((v+.2*lumps, u), axis=-1))
+        for v in np.arange(-.36, 1.66, .27):
+            for u in np.arange(a+.27, b-.18, .34):
+                u1, v1 = u+rng.normal(0., .06), v+rng.normal(0., .06)
+                kind = ('trodden', 'spent', 'rotten')[rng.integers(3)] if v < -.1 else (
+                    'spent' if rng.random() < .3 else 'fresh')
+                lift = .012+.022*(v > .2)
+                strew(h, straw, kind, rng, u1, v1, float(floor(u1, v1))+lift, rng.uniform(.62, .92))
+    count = 0
+    while count < 13:
+        u, v = rng.uniform(.6, 6.9), rng.uniform(-1.9, .5)
+        if np.hypot(u-1.3, v+2.2) > 1.1 and (u < 2.2 or v < -.4):
+            strew(h, straw, 'trodden', rng, u, v, float(floor(u, v))+plan.STONES, rng.uniform(.5, .9))
+            count += 1
     # Dung where they stand.
     dung = h.craft('Dung', EARTH)
     for k in range(64):
@@ -435,7 +475,7 @@ def lantern_hook(h):
     tube_path(iron, c-.145*Z+.03*cos(t)[:, None]*Y+.03*sin(t)[:, None]*Z, .0058)
 
 
-def fodder(h, floor):
+def fodder(h, floor, straw):
     """Hay thrown down in the corner of the free bay, and two sheaves of straw."""
     g = h.craft('Hay in the corner', STRAW)
     rng = np.random.default_rng(505)
@@ -451,15 +491,15 @@ def fodder(h, floor):
     zz = heap(uu, vv)+.018*noise(uu*13., vv*13., 9)
     shade = .62+.22*noise(uu*7., vv*7., 11)
     g.grid(np.stack((uu, vv, zz), axis=-1), colour(HAY, shade), .012, .87)
-    dv, du = np.gradient(heap(uu, vv), v, u)
-    n = np.stack((-du, -dv, np.ones_like(du)), axis=-1)
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    show = (zz-floor(uu, vv) > .02).ravel()
-    pile(g, rng, floor, 5200, np.stack((uu, vv, zz), axis=-1).reshape(-1, 3)[show],
-         n.reshape(-1, 3)[show], .36, base=HAY)
-    x, y = rng.normal(1.1, .55, 700), rng.normal(.85, .4, 700)
-    ok = (x > .35) & (x < 2.3) & (y > -1.2) & (y < 2.1)
-    scattered(g, rng, floor, x[ok], y[ok], .3, base=HAY, lift=.03)
+    count = 0
+    while count < 30:
+        u, v = rng.uniform(.40, 2.15), rng.uniform(.62, 2.10)
+        if heap(u, v)-floor(u, v) < .04 and rng.random() < .6:
+            continue
+        slope = np.array([heap(u+.1, v)-heap(u-.1, v), heap(u, v+.1)-heap(u, v-.1)])/.2
+        slope *= min(1., 1.4/max(np.hypot(*slope), 1e-6))
+        strew(h, straw, 'hay', rng, u, v, float(max(heap(u, v), floor(u, v)))-.01, rng.uniform(.6, .95), None, slope)
+        count += 1
     h.block(np.array([.3, 1.15, 0.]), np.array([1.75, 2.2, 0.]))
 
 

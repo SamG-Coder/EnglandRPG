@@ -5,6 +5,7 @@ import numpy as np
 
 from aperture_craft import cos, sin
 import stable_ground as plan
+import stable_heaps as heaps
 import stable_yard as yard
 
 # The ways into the three stalls: the middle of the horse along the ridge and
@@ -71,7 +72,7 @@ def places(land):
         p = a+t*(b-a)
         ties.append(dict(at=row([*p, land.height(*p)+1.05]), horse=stand(p+1.32*back, -back),
                          man=stand(p+.62*back-.62*along, -back)))
-    lo, hi, reach = yard.HEAP
+    lo, hi, reach = heaps.HEAP
     mid = .5*(lo+hi)
     north, south_post = plan.GATE
     through = .5*(north+south_post)
@@ -90,7 +91,7 @@ def places(land):
                       horse=stand(turn+[1.02, -.35], step), man=stand(turn+[-.12, -1.0], [.15, 1.])),
         dunghill=dict(top=above(mid, -3.2, .2), man=inner(mid, -2.5-reach-.55, east),
                       from_stalls=inner(lo-.55, -3.35, south)),
-        hay=dict(stack=dict(at=ground(yard.STACK), man=stand(yard.STACK+[.95, -.95], [-1., 1.])),
+        hay=dict(stack=dict(at=ground(heaps.STACK), man=stand(heaps.STACK+[.95, -.95], [-1., 1.])),
                  corner=dict(at=above(1.02, 1.75, .3), man=inner(1.05, .82, east))),
         straw=dict(at=above(4.75, .3, .02), man=inner(4.75, -1.3, east)),
         pegs=dict(man=inner(1.05, -.25, -south), things=[
