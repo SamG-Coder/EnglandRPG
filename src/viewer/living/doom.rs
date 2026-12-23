@@ -708,6 +708,11 @@ impl Doom {
 }
 
 impl System for Doom {
+    /// Whatever is done with him there cannot wait.
+    fn waits(&self, _bound: Bound) -> bool {
+        false
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let offer = |line, id| Offer {
             // Wherever he looks.

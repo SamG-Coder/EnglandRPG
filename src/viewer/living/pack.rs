@@ -8,7 +8,7 @@ use super::*;
 pub(super) use crate::parish::{PEOPLE, Somebody as Person};
 use crate::{
     menu::{Action, Geometry, PACK_ROWS, PackRow, PackView, Page, Panel, Shelf, Stock},
-    parish::{At, Kind, Man, Slot, Sort, Thing, money},
+    parish::{At, Horse, Kind, Man, Slot, Sort, Thing, money},
     people::{Walk, joint},
 };
 use glam::Vec2;
@@ -68,14 +68,14 @@ fn shelf(sort: Sort) -> Shelf {
     match sort {
         Sort::Clothes => Shelf::Clothes,
         Sort::Armour | Sort::Sword | Sort::Scabbard => Shelf::Arms,
-        Sort::Fire | Sort::Food | Sort::Drink | Sort::Tool | Sort::Goods => Shelf::Rest,
+        _ => Shelf::Rest,
     }
 }
 
 /// Everything of his on one shelf. Clothes and armour go from the skin
 /// outwards. Whether he wears a thing does not change its place.
 fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
-    let mut all: Vec<_> = (man.things())
+    let mut all: Vec<_> = (man.things().chain(man.herd()))
         .filter_map(|(at, thing)| {
             let kind = kinds.of(thing)?;
             (shelf(kind.sort) == on).then_some(Item { at, thing, kind })
@@ -83,7 +83,7 @@ fn items<'a>(man: &'a Man, kinds: &'a Kinds, on: Shelf) -> Vec<Item<'a>> {
         .collect();
     let place = |it: &Item<'a>| {
         let kind = it.kind;
-        let away = matches!(it.at, At::Pack(_));
+        let away = matches!(it.at, At::Pack(_) | At::Beast(_));
         let whose = it.thing.whose.as_deref();
         (kind.slot, kind.sort as u8, kind.name.as_str(), whose, away)
     };
@@ -141,6 +141,7 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
         (Sort::Fire, 0.) => "New.",
         (Sort::Fire, ..0.6) => "Partly used up.",
         (Sort::Fire, _) => "Nearly used up.",
+        (Sort::Horse, _) => Horse::of(&kind.id).map_or("", |it| &it.told),
         _ if kind.price[1] == 0 => "Worthless.",
         (_, ..0.1) => "In good repair.",
         (_, ..0.4) => "In fair repair.",
@@ -164,7 +165,11 @@ pub(super) fn them(kind: &Kind) -> &'static str {
     if pair { "them" } else { "it" }
 }
 
+/// What he would have to carry. Nobody carries a horse.
 pub(super) fn kilograms(thing: &Thing, kind: &Kind) -> &'static str {
+    if kind.sort == Sort::Horse {
+        return "";
+    }
     kept(format!("{:.2} kg", kind.weight(thing)))
 }
 
@@ -465,7 +470,8 @@ pub(super) fn place(at: At, man: &Man) -> &'static str {
         At::Sword if !man.drawn => "at your side",
         At::Scabbard => "at your side",
         At::Sword | At::Torch | At::Hand => "in your hand",
-        At::Pack(_) => "",
+        At::Rope => "on the rope",
+        At::Pack(_) | At::Beast(_) => "",
     }
 }
 
@@ -514,7 +520,7 @@ impl Living {
         let (man, kinds) = (&self.parish.man, &self.kinds);
         let row = |it: Item| {
             let act = act(&it, man, kinds);
-            let drop = !matches!(it.at, At::Worn(Slot::Braies));
+            let drop = !matches!(it.at, At::Worn(Slot::Braies) | At::Beast(_));
             let (act, drop) = match (wait, drop) {
                 (Some(why), _) => (why.into(), String::new()),
                 (None, true) => {
@@ -533,6 +539,8 @@ impl Living {
                 name: kept(heap(it.thing, it.kind)),
                 place: if it.at == At::Sword && wait == Some(LOST) {
                     "on the ground"
+                } else if let Some(horse) = Horse::of(&it.kind.id) {
+                    self.parish.whereabouts(horse)
                 } else {
                     place(it.at, man)
                 },
@@ -601,7 +609,8 @@ impl Live {
             let man = &mut living.parish.man;
             let at = items(man, &living.kinds, view.shelf)
                 .get(usize::from(row))
-                .map(|it| it.at);
+                .map(|it| it.at)
+                .filter(|at| !matches!(at, At::Beast(_)));
             if let (Some(at), Some((eye, front))) = (at, living.systems.pack.stands)
                 && let Some(thing) = man.give(at)
             {

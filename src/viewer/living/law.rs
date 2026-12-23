@@ -131,6 +131,10 @@ fn done(news: &[News]) -> BTreeMap<String, What> {
 }
 
 impl System for Law {
+    fn waits(&self, bound: Bound) -> bool {
+        matches!(bound, Bound::Law | Bound::Load)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let asked = now.parish.asked.as_ref();
         let ready = self.since > READS && self.led.is_none() && !now.fights();

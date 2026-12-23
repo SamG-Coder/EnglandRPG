@@ -35,9 +35,11 @@ const AIMS: f32 = 0.06;
 const HUB: f32 = 0.55;
 /// Degrees that the blade swings for every metre that the hoof is ahead.
 const BLADE: f32 = 20.;
+/// He looks ahead in steps of so many seconds.
+const LOOK: f32 = 0.12;
 
 /// What he is asked to do.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Want {
     /// Metres a second ahead, and radians a second to his left.
     pub speed: f32,
@@ -109,6 +111,21 @@ fn wrap(turns: f32) -> f32 {
 
 fn heading(bearing: f32) -> Quat {
     Quat::from_rotation_z(bearing)
+}
+
+/// His speed and his turn after `dt` seconds in which he was asked for this.
+fn changes(g: usize, [speed, turn]: [f32; 2], want: Want, dt: f32) -> [f32; 2] {
+    let rate = if want.speed.abs() > speed.abs() {
+        GAINS
+    } else {
+        BRAKES
+    }[g] * dt;
+    let most = TURNS[g];
+    let ease = EASES * dt;
+    [
+        speed + (want.speed - speed).clamp(-rate, rate),
+        turn + (want.turn.clamp(-most, most) - turn).clamp(-ease, ease),
+    ]
 }
 
 /// How far he comes in `t` seconds from one speed on his way to another.
@@ -228,6 +245,34 @@ impl Strider {
         })
     }
 
+    /// Where he would come to, and with which bearing, if he went on like this
+    /// for so many seconds and then stopped. Nothing if there is no room for it.
+    pub(crate) fn fits(
+        &self,
+        want: Want,
+        seconds: f32,
+        room: impl Fn(Vec2, f32) -> bool,
+    ) -> Option<(Vec2, f32)> {
+        let it = &self.now;
+        let (mut at, mut bearing, mut goes) = (it.at, it.bearing, [it.speed, it.turn]);
+        let mut left = seconds;
+        while left > 0. || goes[0] != 0. {
+            let asked = if left > 0. {
+                want
+            } else {
+                Want { speed: 0., ..want }
+            };
+            goes = changes(it.gait as usize, goes, asked, LOOK);
+            bearing += goes[1] * LOOK;
+            at += (heading(bearing) * Vec3::NEG_Y).truncate() * goes[0] * LOOK;
+            left -= LOOK;
+            if !room(at, bearing) {
+                return None;
+            }
+        }
+        Some((at, bearing))
+    }
+
     /// Go on for so many seconds. `room` says whether he may come to a place
     /// with a bearing.
     pub(crate) fn advance(
@@ -261,16 +306,7 @@ impl Strider {
         let aim = f32::from(!wakes && it.rests > 1.5);
         it.calm += (aim - it.calm).clamp(-2.5 * STEP, 0.6 * STEP);
         let want = if it.calm > 0. { Want::default() } else { want };
-        let g = it.gait as usize;
-        let rate = if want.speed.abs() > it.speed.abs() {
-            GAINS
-        } else {
-            BRAKES
-        }[g] * STEP;
-        it.speed += (want.speed - it.speed).clamp(-rate, rate);
-        let most = TURNS[g];
-        let ease = EASES * STEP;
-        it.turn += (want.turn.clamp(-most, most) - it.turn).clamp(-ease, ease);
+        [it.speed, it.turn] = changes(it.gait as usize, [it.speed, it.turn], want, STEP);
         let bearing = it.bearing + it.turn * STEP;
         let at = it.at + (heading(bearing) * Vec3::NEG_Y).truncate() * it.speed * STEP;
         if room(at, bearing) {

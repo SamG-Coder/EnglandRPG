@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     menu::{PackRow, Shelf},
     parish::{
-        At, Calling, DOUGH, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
+        At, Calling, DOUGH, Horse, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage, Why,
         money::written, traders,
     },
     people::joint,
@@ -116,6 +116,10 @@ impl Both {
 }
 
 impl System for Trade {
+    fn waits(&self, bound: Bound) -> bool {
+        matches!(bound, Bound::Law | Bound::Load)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         if !now.at_peace() {
             return vec![];
@@ -320,7 +324,13 @@ fn row<T>(it: &Line<T>, both: Both, buys: bool, place: &'static str) -> PackRow 
         (None, None, true) => format!("X   Buy it for {price}"),
         (None, None, false) => format!("X   Sell it for {price}"),
     };
-    let state = format!("{} {weight:.2} kg.", state(it.thing, kind));
+    let state = match Horse::of(&kind.id) {
+        Some(horse) if horse.is_ridden() => {
+            format!("{} Saddle and bridle go with {}.", horse.told, horse.him)
+        }
+        Some(horse) => horse.told.clone(),
+        None => format!("{} {weight:.2} kg.", state(it.thing, kind)),
+    };
     let why = it.price.map(|_| why(it.why, both, buys));
     PackRow {
         name: kept(heap(it.thing, kind)),

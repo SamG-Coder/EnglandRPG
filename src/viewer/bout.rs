@@ -5,7 +5,7 @@
 use super::{
     Footing, chase,
     input::{Act, Input, turn},
-    player::{Player, Way},
+    player::{Player, Tether, Way},
 };
 use crate::{
     bread::{Errand, Load},
@@ -50,6 +50,8 @@ pub(super) struct World<'a> {
     pub laden: bool,
     /// Where he goes by himself, while nobody is after him.
     pub way: Option<Way>,
+    /// The rope that he has in his hand.
+    pub tether: Option<Tether>,
 }
 
 pub(super) struct Shown {
@@ -412,6 +414,7 @@ impl Bout {
             kept,
             laden,
             way,
+            tether,
         } = world;
         let mut keys = self.input.camera_keys(dt);
         if *kept {
@@ -443,6 +446,7 @@ impl Bout {
                 Some(way) => (player.go(way, floor, control.eye, dt), false),
                 None => player.walk(&keys, floor, *control, dt),
             };
+            let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt));
             landed = support;
             if self.duel.on_guard() {
                 player.face(control.forward);

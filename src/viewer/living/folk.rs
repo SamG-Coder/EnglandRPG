@@ -903,6 +903,10 @@ impl Village {
 }
 
 impl System for Folk {
+    fn waits(&self, bound: Bound) -> bool {
+        matches!(bound, Bound::Law | Bound::Load)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         (self.0.as_ref()).map_or(vec![], |village| village.offers(now))
     }

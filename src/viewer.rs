@@ -377,7 +377,8 @@ impl Live {
                 if let Some(hour) = o.hour {
                     living.go_on_to(hour);
                 }
-                living.settle(scene, floor)?;
+                let herd: Vec<_> = cast.beasts.iter().map(|it| it.who.clone()).collect();
+                living.settle(scene, &herd, floor)?;
                 // Speed is measured on the walk of the other reviews.
                 if o.bench.is_none() {
                     pose.camera = living.stands(floor);
@@ -858,6 +859,7 @@ impl Live {
                 kept: self.living.as_ref().is_some_and(|l| l.keeps_him()),
                 laden: self.living.as_ref().is_some_and(|l| l.is_laden()),
                 way: self.living.as_ref().and_then(|l| l.way()),
+                tether: self.living.as_ref().and_then(|l| l.tether()),
             };
             let view = if lead == bout::Lead::Player {
                 r.camera

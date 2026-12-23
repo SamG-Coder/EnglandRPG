@@ -1,0 +1,5 @@
+[
+  { "id": "bay", "name": "Bay gelding", "sort": "horse", "price": [900, 1152], "kilograms": 270, "basis": "E Rogers I p. 361, Table IV: cart-horses in 1361-70 at 23s 9d on average, the fraction is blurred in print. The lower price is a guess, C" },
+  { "id": "brown", "name": "Brown mare", "sort": "horse", "price": [480, 640], "kilograms": 250, "basis": "E Rogers I p. 361, Table IV: affri, the small horses of a farm, in 1361-70 at 13s 4d on average. E Putnam D 32, D 120 for ten shillings and more (assets/story/work.json)" },
+  { "id": "grey", "name": "Grey mare", "sort": "horse", "price": [400, 480], "kilograms": 240, "basis": "C, ten shillings for an old one, the least that the story gives for a working horse (assets/story/work.json)" }
+]

@@ -358,6 +358,10 @@ impl Labour {
 }
 
 impl System for Labour {
+    fn waits(&self, bound: Bound) -> bool {
+        !matches!(bound, Bound::Nothing | Bound::Load)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let serves = Self::serves(now).is_some();
         let next = now.parish.next_task().map(|it| it.id.as_str());

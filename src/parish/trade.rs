@@ -436,7 +436,8 @@ impl Visit {
                 why: why.filter(|_| price.is_some()),
             })
         };
-        parish.man.loose().filter_map(line).collect()
+        let herd = parish.man.herd();
+        parish.man.loose().chain(herd).filter_map(line).collect()
     }
 
     /// What he could have repaired. It costs as much as the thing is worth

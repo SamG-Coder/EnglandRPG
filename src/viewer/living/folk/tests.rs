@@ -185,6 +185,7 @@ impl Stage {
             kept: self.living.keeps_him(),
             laden: self.living.is_laden(),
             way: self.living.way(),
+            tether: self.living.tether(),
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;
@@ -201,9 +202,11 @@ impl Stage {
         let begun = Instant::now();
         (self.living.advance(dt, around, &mut self.frames)).unwrap();
         self.took = begun.elapsed();
-        assert_eq!(self.frames.len(), self.living.cast.len());
+        // The horses come after the men.
+        let men = self.living.cast.len();
+        assert!(self.frames.len() >= men);
         // Those who stand in each other's way may touch, but no more.
-        for a in 1..self.frames.len() {
+        for a in 1..men {
             for b in 0..a {
                 self.nearest = self.nearest.min(self.at(a).distance(self.at(b)));
             }

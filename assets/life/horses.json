@@ -1,0 +1,45 @@
+{
+  "about": "Whose the horses of the village are, and where whoever looks after each of them puts him at which hour, as long as nobody leads him away. The hours are those of the clock, the places those of assets/life/yard.json: a stall by its name, a ring of the rail by its number, a place of the close, or the trough. What a horse wears has the names of his file. Every entry says after E, R or C where it comes from.",
+  "horses": [
+    {
+      "id": "bay",
+      "whose": "john-carter",
+      "keeper": "john-carter",
+      "him": "him",
+      "told": "Nine years old and strong.",
+      "day": [
+        { "hours": [6.25, 11.5], "at": "rail 0", "wears": ["halter"] },
+        { "hours": [11.5, 18.75], "at": "close 1", "wears": ["halter"] }
+      ],
+      "night": { "at": "north", "wears": ["halter"] },
+      "out": ["halter"],
+      "basis": "C. John Carter has three horses and the only good cart (assets/story/residents.json). The hours and the horse itself are ours."
+    },
+    {
+      "id": "brown",
+      "whose": "john-carter",
+      "keeper": "john-carter",
+      "him": "her",
+      "told": "Six years old and quiet.",
+      "day": [
+        { "hours": [6.5, 18.5], "at": "rail 1", "wears": ["halter", "bridle", "reins", "blanket", "saddle"] }
+      ],
+      "night": { "at": "middle", "wears": ["halter"] },
+      "out": ["halter", "bridle", "reins", "blanket", "saddle"],
+      "basis": "C. She stands at the rail with her saddle on, because he wants to sell her before Michaelmas and pay what he owes for her stall (assets/story/residents.json)."
+    },
+    {
+      "id": "grey",
+      "whose": "henry-rogerson",
+      "keeper": "john-carter",
+      "him": "her",
+      "told": "Fifteen years old, a bit stiff.",
+      "day": [
+        { "hours": [6.75, 18.25], "at": "close 2", "wears": ["halter"] }
+      ],
+      "night": { "at": "south", "wears": ["halter"] },
+      "out": ["halter", "bridle", "reins", "blanket", "saddle"],
+      "basis": "C. Henry Rogerson has three horses and one of them to spare, a grey mare (assets/story/residents.json). That she grazes at le Stable is ours."
+    }
+  ]
+}

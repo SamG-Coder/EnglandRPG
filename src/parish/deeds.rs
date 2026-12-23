@@ -472,6 +472,9 @@ impl Parish {
     /// Where he has what he took then, if he still has it.
     pub fn loot(&self, deed: usize) -> Option<At> {
         let it = self.deeds.get(deed).filter(|it| it.what == What::Took)?;
+        if let Some(horse) = self.has_taken(it) {
+            return horse;
+        }
         let mut all = self.man.things();
         all.find(|(_, thing)| it.is_it(thing)).map(|(at, _)| at)
     }
@@ -481,12 +484,18 @@ impl Parish {
         let Some(it) = self.deeds.get(deed) else {
             return false;
         };
+        if let Some(stray) = self.strays(it) {
+            return stray.is_none();
+        }
         let near = |on: &Lying| Vec3::from(on.at).distance(it.at.into()) < PLACE;
         self.lying.iter().any(|on| it.is_it(&on.thing) && near(on))
     }
 
     /// It goes back to where it was.
     pub fn give_back(&mut self, deed: usize) -> bool {
+        if self.hands_over(deed) {
+            return true;
+        }
         let thing = self.loot(deed).and_then(|at| self.man.give(at));
         let Some(thing) = thing else {
             return false;
@@ -504,12 +513,19 @@ impl Parish {
     /// Where he has put it down, if it is not back in its place.
     pub fn stray(&self, deed: usize) -> Option<Vec3> {
         let it = self.deeds.get(deed).filter(|it| it.what == What::Took)?;
+        if let Some(stray) = self.strays(it) {
+            // Where he took him the ground is not much higher or lower.
+            return stray.map(|at| at.extend(it.at[2]));
+        }
         let on = self.lying.iter().find(|on| it.is_it(&on.thing))?;
         Some(on.at.into())
     }
 
     /// Its owner takes it up, and it goes back to where it was.
     pub fn recover(&mut self, deed: usize) -> bool {
+        if self.hands_over(deed) {
+            return true;
+        }
         let Some(it) = self.deeds.get(deed) else {
             return false;
         };

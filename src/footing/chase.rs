@@ -211,6 +211,21 @@ impl Footing {
         }
     }
 
+    /// Whether this is so for one of the barriers that reach into the
+    /// rectangle between these corners. It can be asked about others too.
+    pub(super) fn within(&self, lo: Vec2, hi: Vec2, mut is: impl FnMut(&Rect) -> bool) -> bool {
+        let Some(g) = &self.camera else {
+            return self.blocks.iter().any(is);
+        };
+        let [from, to] = [sector(lo), sector(hi)];
+        (from.y..=to.y).any(|y| {
+            (from.x..=to.x).any(|x| {
+                let near = g.sectors.get(&IVec2::new(x, y));
+                near.is_some_and(|all| all.iter().any(&mut is))
+            })
+        })
+    }
+
     /// Only the third-person viewer needs a volume for arm obstruction.
     pub fn prepare_camera(&mut self, scene: &Scene) {
         self.camera = Some(Arc::new(Geometry::build(self, scene)));

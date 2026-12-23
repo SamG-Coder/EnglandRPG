@@ -34,7 +34,7 @@ const REST: f32 = 3.;
 /// Half the depth and the width that he takes up on the ground.
 const HALF: Vec2 = Vec2::new(0.15, 0.24);
 /// The solid of somebody without a place.
-const NOWHERE: Obstacle = Obstacle {
+pub(super) const NOWHERE: Obstacle = Obstacle {
     centre: Vec2::splat(1e6),
     along: Vec2::X,
     half: Vec2::ZERO,

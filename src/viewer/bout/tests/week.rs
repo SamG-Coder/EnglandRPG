@@ -98,6 +98,7 @@ impl Stage {
             kept: false,
             laden: false,
             way: None,
+            tether: None,
         };
         self.view = self
             .bout

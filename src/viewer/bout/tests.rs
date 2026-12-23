@@ -80,6 +80,7 @@ impl Rig {
             kept: false,
             laden: false,
             way: None,
+            tether: None,
         };
         let shown = self.bout.advance(dt, self.view, Lead::Player, world);
         self.view = shown.control;

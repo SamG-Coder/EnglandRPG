@@ -49,6 +49,19 @@
       "basis": "C, the chest with the court's things stands in his house, and the first day is that of the story (assets/story/work.json). The jurors set the sword at twelve pence. The rest is for the man who opens the chest. The five shillings are a guess."
     },
     {
+      "who": "john-carter",
+      "trusts": {
+        "up_to": 640,
+        "worked": true,
+        "why": "He waits for his money, because you work with him.",
+        "basis": "C. A horse costs eighty days of ordinary work. Whoever serves him pays with his wages (assets/life/callings.json)."
+      },
+      "coins": 96,
+      "has": [{ "kind": "brown" }],
+      "buys": ["horse"],
+      "basis": "C. He has three horses and the only good cart, and owes for their stalls since June (assets/story/residents.json). So one of them is for sale. The two shillings in his chest are a guess."
+    },
+    {
       "who": "margaret",
       "coins": 384,
       "keeps": [

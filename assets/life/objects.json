@@ -29,6 +29,7 @@
   { "name": "whip", "file": "fixtures/life/whip.bin", "copies": 1 },
   { "name": "cord", "file": "fixtures/life/cord.bin", "copies": 48 },
   { "name": "cord-knot", "file": "fixtures/life/cord-knot.bin", "copies": 6 },
+  { "name": "rope", "file": "fixtures/life/cord.bin", "copies": 64 },
   { "name": "sheaf", "file": "fixtures/life/sheaf.bin", "copies": 16 },
   { "name": "spread", "file": "fixtures/life/spread.bin", "copies": 1 },
   { "name": "corn-heap", "file": "fixtures/life/corn-heap.bin", "copies": 1 },

@@ -25,6 +25,8 @@ pub struct Man {
     pub torch: Option<Thing>,
     /// In his free hand: what he eats or drinks, or has just picked up.
     pub held: Option<Thing>,
+    /// The horses that are his. He has none of them on him.
+    pub beasts: Vec<Thing>,
 }
 
 /// Where he has a thing.
@@ -36,6 +38,9 @@ pub enum At {
     Torch,
     Hand,
     Pack(usize),
+    /// One of his horses, and one whose rope he holds.
+    Beast(usize),
+    Rope,
 }
 
 impl Man {
@@ -65,6 +70,11 @@ impl Man {
         self.things().filter(move |(at, _)| !fixed(at))
     }
 
+    /// The horses that are his.
+    pub fn herd(&self) -> impl Iterator<Item = (At, &Thing)> {
+        (self.beasts.iter().enumerate()).map(|(i, thing)| (At::Beast(i), thing))
+    }
+
     /// Put something into the pack, on the heap of its like if there is one.
     pub fn carry(&mut self, thing: Thing) {
         things::heap(&mut self.pack, thing);
@@ -76,13 +86,13 @@ impl Man {
     }
 
     /// What he gets goes into the pack. Only a scabbard goes round the bare
-    /// sword at his side at once.
+    /// sword at his side at once, and a horse stands where he stands.
     pub fn receive(&mut self, thing: Thing, kinds: &Kinds) {
         let bare = self.sword.is_some() && self.scabbard.is_none();
-        if bare && (kinds.of(&thing)).is_some_and(|kind| kind.sort == Sort::Scabbard) {
-            self.scabbard = Some(thing);
-        } else {
-            self.carry(thing);
+        match kinds.of(&thing).map(|kind| kind.sort) {
+            Some(Sort::Scabbard) if bare => self.scabbard = Some(thing),
+            Some(Sort::Horse) => self.beasts.push(thing),
+            _ => self.carry(thing),
         }
     }
 
@@ -132,6 +142,8 @@ impl Man {
             At::Torch => self.torch.take(),
             At::Hand => self.held.take(),
             At::Pack(i) => self.unpack(i),
+            At::Beast(i) => (i < self.beasts.len()).then(|| self.beasts.remove(i)),
+            At::Rope => None,
         }
     }
 
@@ -143,6 +155,8 @@ impl Man {
             At::Torch => self.torch.as_mut(),
             At::Hand => self.held.as_mut(),
             At::Pack(i) => self.pack.get_mut(i),
+            At::Beast(i) => self.beasts.get_mut(i),
+            At::Rope => None,
         }
     }
 

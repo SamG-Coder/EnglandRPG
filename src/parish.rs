@@ -10,6 +10,7 @@ mod debt;
 mod deeds;
 mod fight;
 mod folk;
+mod horses;
 mod lying;
 mod man;
 pub mod money;
@@ -23,6 +24,7 @@ mod watch;
 mod witness;
 pub mod words;
 mod work;
+mod yard;
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::Cast;
 pub use debt::Debt;
@@ -31,6 +33,7 @@ pub use deeds::{
 };
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
+pub use horses::{Horse, Left, Stands};
 pub use lying::Lying;
 pub use man::{At, Man};
 pub use people::{PEOPLE, Somebody};
@@ -42,6 +45,7 @@ pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
 pub use watch::{GUARDS, LORD, Post, from_barn};
 pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};
+pub use yard::{Place, is_close, is_yard, ties};
 
 use anyhow::{Context, Result, ensure};
 use money::Purse;
@@ -132,6 +136,14 @@ pub struct Parish {
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
+    /// The horses that somebody has left where they do not belong, and the one
+    /// whose rope he holds or on whose back he sits.
+    #[serde(default)]
+    pub left: BTreeMap<String, Left>,
+    #[serde(skip)]
+    pub rope: Option<String>,
+    #[serde(skip)]
+    pub mounted: bool,
     #[serde(default = "debt::first")]
     pub debts: Vec<Debt>,
     /// When there was last put bread and ale on the table at home.
@@ -205,6 +217,9 @@ impl Parish {
             offered: None,
             greeted: None,
             laden: None,
+            left: BTreeMap::new(),
+            rope: None,
+            mounted: false,
             debts: debt::first(),
             laid: None,
             taken_off: BTreeMap::new(),
@@ -249,6 +264,7 @@ impl Parish {
         man.chain(chests)
             .chain(self.lying.iter().map(|it| &it.thing))
             .chain(self.lights.values())
+            .chain(&self.man.beasts)
             .chain(self.swords.values())
             .chain(self.doom.iter().flat_map(|it| it.bared.values()))
     }
@@ -277,6 +293,7 @@ impl Parish {
                 && (self.folk.values())
                     .flat_map(|p| p.at.into_iter().chain(p.faces))
                     .all(f32::is_finite)
+                && self.horses_are_sound(kinds)
                 && self.law_is_sound(kinds),
             "the saved village does not add up"
         );

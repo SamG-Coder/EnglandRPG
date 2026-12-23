@@ -204,6 +204,10 @@ impl Service {
 }
 
 impl System for Service {
+    fn waits(&self, bound: Bound) -> bool {
+        matches!(bound, Bound::Law | Bound::Load)
+    }
+
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let Some(calling) = Self::offered(now).filter(|_| now.at_peace()) else {
             return vec![];

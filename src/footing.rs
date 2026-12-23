@@ -542,6 +542,25 @@ impl Footing {
         true
     }
 
+    /// Whether something that is longer than a man has room there, such as a
+    /// horse. Every solid counts, whoever or whatever it is.
+    pub(crate) fn holds(&self, body: Obstacle) -> bool {
+        let span = body.along.abs() * body.half.x + body.along.perp().abs() * body.half.y;
+        let [lo, hi] = [body.centre - span, body.centre + span];
+        let area = self.floor.bounds;
+        let solid = |b: &Rect| Obstacle {
+            centre: 0.5 * (b.lo + b.hi),
+            along: Vec2::X,
+            half: 0.5 * (b.hi - b.lo),
+        };
+        lo.cmpge(area.lo).all()
+            && hi.cmple(area.hi).all()
+            && !self.moving.iter().any(|b| b.intersects(body))
+            && !self.within(lo, hi, |b| {
+                b.lo.cmple(hi).all() && b.hi.cmpge(lo).all() && solid(b).intersects(body)
+            })
+    }
+
     /// Manual travel only. An invalid position after free inspection
     /// returns to the original safe starting point on engagement.
     pub fn step(&self, eye: Vec3, displacement: Vec3) -> Vec3 {
@@ -641,6 +660,34 @@ mod tests {
                 ..solid
             }));
         }
+    }
+
+    #[test]
+    fn something_long_has_room_only_where_it_does_not_reach_into_a_solid() {
+        let ends = [Vec2::splat(-9.), Vec2::splat(9.)];
+        // A lane between two walls that is just wide enough, and a post.
+        let solids = [[-3., 1., 3., 1.2], [-3., -0.2, 3., 0.], [5., 5., 5.1, 5.1]];
+        let mut floor = Footing::level(ends, Vec2::splat(-5.)).unwrap();
+        floor = floor.with_solids(&solids);
+        let horse = |x: f32, y: f32, turn: f32| Obstacle {
+            centre: Vec2::new(x, y),
+            along: Vec2::from_angle(turn.to_radians()),
+            half: Vec2::new(0.9, 0.3),
+        };
+        for (body, room) in [
+            (horse(0., 0.5, 0.), true),
+            (horse(0., 0.5, 40.), false),
+            (horse(0., 0.5, 180.), true),
+            (horse(5., 4., 0.), true),
+            (horse(5., 4., 90.), true),
+            (horse(5.05, 4.15, 90.), false),
+            (horse(8.5, -5., 0.), false),
+            (horse(8.5, -5., 90.), true),
+        ] {
+            assert_eq!(floor.holds(body), room, "{body:?}");
+        }
+        floor.moving.push(horse(5., 4.6, 0.));
+        assert!(!floor.holds(horse(5., 4., 90.)));
     }
 
     #[test]

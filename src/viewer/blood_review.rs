@@ -122,6 +122,7 @@ impl Live {
                 kept: false,
                 laden: false,
                 way: None,
+                tether: None,
             };
             let bout = self.bout.as_mut().unwrap();
             let start = Instant::now();

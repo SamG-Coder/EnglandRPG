@@ -1,30 +1,136 @@
-//! The horses of the village. For now they stand on the green, each where he
-//! has been left.
+//! The horses of the village. Whoever looks after them puts each of them where
+//! he belongs at this hour, while nobody sees it (`parish::horses`). The player
+//! takes one by the rope and leads him, ties him up or lets him go.
 use super::*;
 use crate::{
-    beasts::{Build, Pose as Bearing, stand},
-    people::Actor,
+    beasts::{
+        Build, Pose as Bearing,
+        stride::{Strider, Want},
+    },
+    footing::Obstacle,
+    parish::{Horse as Kept, Stands, is_yard, ties},
+    people::Walk,
 };
+use glam::Vec2;
+use lead::Lead;
+use legend::kept;
 use std::sync::Arc;
 
-/// Where each of them stands, and where he looks from there.
-const GREEN: [[f32; 4]; crate::scene::HERD] = [
-    [13., 22., 9., 20.5],
-    [15.8, 24.2, 13., 27.],
-    [10.2, 25.6, 14., 28.],
+mod lead;
+mod rope;
+#[cfg(test)]
+mod tests;
+
+/// The room that he takes up: half its length and its width, and how far its
+/// middle lies before that between his hooves, in metres.
+const HALF: Vec2 = Vec2::new(0.915, 0.275);
+const BEFORE: f32 = 0.165;
+/// He comes no nearer to a man who stands there. He is solid for everybody but
+/// a man who already stands closer than any step could bring him.
+const KEEPS: f32 = 0.27;
+const SOLID: f32 = 0.2201;
+/// The steepest ground that he goes over, and where it is felt.
+const STEEP: f32 = 0.6;
+const FEELS: [Vec2; 4] = [
+    Vec2::new(0.1, 0.6),
+    Vec2::new(-0.1, 0.6),
+    Vec2::new(0.1, -0.6),
+    Vec2::new(-0.1, -0.6),
 ];
-/// Metres from which nobody sees that he breathes.
+/// Metres from which nobody sees that he breathes, and from which nobody sees
+/// a rope.
 const FAR: f32 = 110.;
+const THIN: f32 = 30.;
 /// So near he can show at the edge of the picture, or throw a shadow into it.
 const NEAR: f32 = 9.;
+/// So near the man has to be to a halter, and his hand and the halter to a
+/// ring.
+const TAKES: f32 = 1.5;
+const TIES: f32 = 1.7;
+/// Whoever is led farther than this from his place has been taken.
+const TAKEN: f32 = 12.;
+/// Nobody goes so far in one picture, in metres. He has been put elsewhere.
+const LEAP: f32 = 2.;
+/// How much more rope than the way there is to a ring, and how long the end
+/// is that hangs down there.
+const MORE: f32 = 0.24;
+const END: f32 = 0.26;
+
+/// What he offers: every horse has a number.
+const FREE: usize = 100;
+const TIE: usize = 101;
+
+fn ahead(bearing: f32) -> Vec2 {
+    Vec2::from_angle(bearing).rotate(Vec2::NEG_Y)
+}
+
+fn bearing(faces: Vec2) -> f32 {
+    faces.x.atan2(-faces.y)
+}
+
+/// What he takes up on the ground.
+fn body(at: Vec2, bearing: f32) -> Obstacle {
+    let along = ahead(bearing);
+    Obstacle {
+        centre: at + BEFORE * along,
+        along,
+        half: HALF,
+    }
+}
+
+/// Where he has room. Nobody is pushed aside: he comes no nearer to anybody
+/// than he is already.
+struct Room<'a> {
+    floor: &'a Footing,
+    men: Vec<(Vec2, f32)>,
+}
+
+impl<'a> Room<'a> {
+    /// `him` is what he takes up now.
+    fn new(floor: &'a Footing, him: Obstacle, men: &[Vec2]) -> Self {
+        let near = |at: &&Vec2| at.distance(him.centre) < 12.;
+        let men = men.iter().filter(near);
+        Self {
+            floor,
+            men: men
+                .map(|at| {
+                    let is = him.distance(*at);
+                    let least = is.min(KEEPS) - 1e-4;
+                    (*at, if is > SOLID { least.max(SOLID) } else { least })
+                })
+                .collect(),
+        }
+    }
+
+    fn has(&self, at: Vec2, bearing: f32) -> bool {
+        let body = body(at, bearing);
+        let aside = |(man, least): &(Vec2, f32)| body.distance(*man) >= *least;
+        self.men.iter().all(aside) && self.floor.holds(body) && self.gentle(body)
+    }
+
+    fn gentle(&self, body: Obstacle) -> bool {
+        let heights = FEELS.map(|p| {
+            let at = body.centre + p.y * body.along + p.x * body.along.perp();
+            self.floor.ground_height(at)
+        });
+        let [a, b, c, d] = heights;
+        (0.5 * (a + b - c - d)).abs() < STEEP * 1.2
+            && [a - b, c - d].iter().all(|by| by.abs() < STEEP * 0.2)
+    }
+}
 
 struct Horse {
+    own: &'static Kept,
     build: Arc<Build>,
     /// Everything that he has, as his file names it, and one bit for each that
     /// he wears.
     items: Vec<String>,
     dress: u32,
-    stands: stand::Spot,
+    strider: Strider,
+    /// What he was last put to, if nobody has him by the rope.
+    stands: Option<Stands>,
+    /// The number of his solid among those that move.
+    solid: usize,
     /// The pose that is on the card.
     last: Option<Frame>,
     /// A review holds him like this.
@@ -34,10 +140,12 @@ struct Horse {
 #[derive(Default)]
 pub(super) struct Horses {
     all: Vec<Horse>,
-    /// How many men come before them.
+    /// The gait of the player, and how many men come before the horses.
+    walk: Option<Arc<Walk>>,
     men: usize,
-    /// Seconds since the first picture.
-    clock: f64,
+    lead: Option<Lead>,
+    /// Whether the ropes of the others can be seen, from here.
+    eye: Vec3,
 }
 
 /// Whether somebody who looks through this lens sees anything move there.
@@ -49,38 +157,99 @@ fn seen(lens: &scene::Camera, at: Vec3) -> bool {
     far < NEAR || far < FAR && way.angle_between(lens.forward) < wide + (NEAR / far).atan()
 }
 
-impl Horses {
-    pub fn settle(&mut self, scene: &Scene) {
-        self.men = scene.men().len();
-        let herd = scene.actors.iter().filter_map(|a| Some((a, a.beast.clone()?)));
-        let horse = |((actor, build), [x, y, u, v]): ((&Actor, _), [f32; 4])| Horse {
-            build,
-            items: actor.items.clone(),
-            dress: actor.dress,
-            stands: stand::Spot {
-                at: Vec2::new(x, y),
-                to: Vec2::new(u, v),
-            },
-            last: None,
-            held: None,
-        };
-        self.all = herd.zip(GREEN).map(horse).collect();
+impl Horse {
+    fn at(&self) -> Vec2 {
+        self.strider.at()
     }
 
-    /// Let one of them wear these things from now on, and nothing else beside
-    /// his skin and his hair.
-    pub fn wear(&mut self, who: usize, things: &[&str]) -> Result<()> {
-        let horse = self.all.get_mut(who).context("no such horse")?;
+    /// What he wears from now on, and nothing else beside his skin and his
+    /// hair.
+    fn wear<S: AsRef<str>>(&mut self, things: &[S]) -> Result<()> {
         let bit = |name: &str| {
-            let at = horse.items.iter().position(|it| it == name);
+            let at = self.items.iter().position(|it| it == name);
             anyhow::Ok(1 << at.with_context(|| format!("he has no {name}"))?)
         };
-        let own = ["skin", "mane"];
-        horse.dress = own
-            .iter()
-            .chain(things)
+        let things = things.iter().map(AsRef::as_ref);
+        self.dress = (["skin", "mane"].into_iter().chain(things))
             .try_fold(0, |all, name| anyhow::Ok(all | bit(name)?))?;
         Ok(())
+    }
+
+    /// Put him there, as if he had stood there for a while.
+    fn put(&mut self, who: u32, stands: Stands, floor: &Footing) -> Result<()> {
+        let place = stands.place;
+        let ground = |p| floor.ground_height(p);
+        self.strider = Strider::new(&self.build, place.at, bearing(place.faces), who, ground);
+        self.last = None;
+        // Where nobody has tied him the end of his rope hangs down.
+        let loose = place.tie.is_none() && !is_yard(place.at);
+        let rope = loose.then_some("lead");
+        self.wear(&(stands.wears.iter().map(String::as_str).chain(rope)).collect::<Vec<_>>())?;
+        self.stands = Some(stands);
+        Ok(())
+    }
+
+    /// A place on him as he is seen.
+    fn point(&self, name: &str) -> Option<Vec3> {
+        self.build.point(self.last.as_ref()?, name)
+    }
+
+    /// "the brown mare", or whose she is if he may not have her.
+    fn name(&self, now: &Now) -> Option<String> {
+        let kind = now.kinds.get(&self.own.id)?;
+        let theirs = !now.parish.may_lead(self.own);
+        let whose = theirs.then(|| now.parish.owner(self.own).to_owned());
+        let thing = crate::parish::Thing {
+            whose,
+            ..crate::parish::Thing::new(&kind.id)
+        };
+        Some(pack::whose(&thing, kind))
+    }
+}
+
+impl Horses {
+    /// `herd` are the names of the horses in the order of the scene.
+    pub fn settle(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
+        self.men = scene.men().len();
+        self.walk = scene.men().first().map(|man| man.walk.clone());
+        let actors = scene.actors.iter();
+        let actors = actors.filter_map(|actor| Some((actor, actor.beast.clone()?)));
+        for ((actor, build), who) in actors.zip(herd) {
+            self.brings(who, build, &actor.items, floor)?;
+        }
+        Ok(())
+    }
+
+    fn brings(
+        &mut self,
+        who: &str,
+        build: Arc<Build>,
+        items: &[String],
+        floor: &mut Footing,
+    ) -> Result<()> {
+        let own = Kept::of(who);
+        let own = own.with_context(|| format!("no {who} in assets/life/horses.json"))?;
+        let solid = floor.moving.len();
+        floor.moving.push(neighbours::NOWHERE);
+        let number = self.all.len() as u32;
+        let strider = Strider::new(&build, Vec2::ZERO, 0., number, |_| 0.);
+        self.all.push(Horse {
+            own,
+            build,
+            items: items.to_vec(),
+            dress: 0,
+            strider,
+            stands: None,
+            solid,
+            last: None,
+            held: None,
+        });
+        Ok(())
+    }
+
+    /// Let one of them wear these things until he is put somewhere else.
+    pub fn wear(&mut self, who: usize, things: &[&str]) -> Result<()> {
+        self.all.get_mut(who).context("no such horse")?.wear(things)
     }
 
     /// Let a review hold one of them in a pose, by degrees about X, Y and Z for
@@ -100,82 +269,295 @@ impl Horses {
         horse.held = bends.map(bearing).transpose()?;
         Ok(())
     }
+
+    /// The village begins again, and everybody is where he belongs.
+    pub fn forget(&mut self) {
+        self.lead = None;
+        self.all.iter_mut().for_each(|horse| horse.stands = None);
+    }
+
+    /// The rope that is in the hand of the man.
+    pub fn tether(&self) -> Option<Tether> {
+        let horse = &self.all[self.lead.as_ref()?.who];
+        Some(Tether {
+            at: horse.point("halter")?.truncate(),
+            goes: horse.strider.speed() * ahead(horse.strider.bearing()),
+            most: rope::REACH,
+        })
+    }
+
+    /// The ring that he could tie him to.
+    fn ring(&self, now: &Now) -> Option<Vec3> {
+        let horse = &self.all[self.lead.as_ref()?.who];
+        let halter = horse.point("halter")?;
+        let near = |ring: &Vec3| {
+            ring.distance(halter) < TIES
+                && ring.truncate().distance(now.view.eye.truncate()) < TIES
+        };
+        let taken = |ring: &Vec3| {
+            let others = self.all.iter().filter_map(|it| it.stands.as_ref()?.place.tie);
+            others.into_iter().any(|it| it.distance(*ring) < 0.1)
+        };
+        ties().filter(|ring| near(ring) && !taken(ring)).min_by(|a, b| {
+            let far = |it: &Vec3| it.distance(halter);
+            far(a).total_cmp(&far(b))
+        })
+    }
+
+    /// He lets go of the rope, or has tied it to something.
+    fn lets_go(&mut self, tie: Option<Vec3>, now: &mut Now) -> Result<()> {
+        let Some(lead) = self.lead.take() else {
+            return Ok(());
+        };
+        now.parish.rope = None;
+        let horse = &mut self.all[lead.who];
+        let place = [horse.at(), ahead(horse.strider.bearing())];
+        now.parish.leaves(horse.own, place, tie, lead.saddled);
+        let stands = now.parish.stands(horse.own);
+        let loose = tie.is_none() && !is_yard(horse.at());
+        let rope = loose.then_some("lead");
+        horse.wear(&(stands.wears.iter().map(String::as_str).chain(rope)).collect::<Vec<_>>())?;
+        horse.stands = Some(stands);
+        Ok(())
+    }
+
+    /// Whoever looks after them puts them where they belong, while nobody sees
+    /// it.
+    fn stables(&mut self, now: &mut Now) -> Result<()> {
+        if let Some((who, horse)) = now.parish.takes_back() {
+            let him = &horse.him;
+            let name = pack::owner(&who);
+            now.say(format!("You have not paid. {name} takes {him} back"));
+            let led = self.lead.as_ref().map(|lead| self.all[lead.who].own.id.as_str());
+            if led == Some(horse.id.as_str()) {
+                self.lets_go(None, now)?;
+            }
+        }
+        for i in 0..self.all.len() {
+            if self.lead.as_ref().is_some_and(|lead| lead.who == i) {
+                continue;
+            }
+            let own = self.all[i].own;
+            let here = self.all[i].at();
+            let first = self.all[i].stands.is_none();
+            let unseen = |now: &Now, at: Vec2| {
+                first || now.unseen(at.extend(now.view.eye.z - crate::footing::EYE))
+            };
+            if now.parish.is_fetched(own)
+                && unseen(now, here)
+                && unseen(now, own.home(now.parish.now).place.at)
+            {
+                now.parish.left.remove(&own.id);
+            }
+            let stands = now.parish.stands(own);
+            if self.all[i].stands.as_ref() != Some(&stands)
+                && unseen(now, here)
+                && unseen(now, stands.place.at)
+            {
+                self.all[i].put(i as u32, stands, now.floor)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The one who is led goes on, and what follows from it.
+    fn goes(&mut self, now: &mut Now, frames: &[Frame], men: &[Vec2]) -> Result<()> {
+        let Some(lead) = &mut self.lead else {
+            return Ok(());
+        };
+        let man = now.view.eye.truncate();
+        let horse = &mut self.all[lead.who];
+        // Where he has been put somewhere else, or has to fight, nobody holds
+        // the rope any more.
+        let far = horse.at().distance(man) > rope::REACH + 2. * LEAP;
+        if far || now.fights() || now.parish.is_held() || now.parish.rope.is_none() {
+            return self.lets_go(None, now);
+        }
+        lead.feels(man, now.dt);
+        let him = body(horse.at(), horse.strider.bearing());
+        let room = Room::new(now.floor, him, men);
+        let has = |at: Vec2, bearing: f32| room.has(at, bearing);
+        // By the time he gets there the man has gone on.
+        let mut soon = men.to_vec();
+        if let Some(player) = soon.first_mut() {
+            *player += lead.goes();
+        }
+        let later = Room::new(now.floor, him, &soon);
+        let want = lead.wants(&horse.strider, |at, bearing| later.has(at, bearing));
+        let ground = |p| now.floor.ground_height(p);
+        horse.strider.advance(now.dt, want, ground, has);
+        let place = [horse.at(), ahead(horse.strider.bearing())];
+        now.parish.leaves(horse.own, place, None, lead.saddled);
+        if !lead.told && lead.from.truncate().distance(horse.at()) > TAKEN {
+            lead.told = true;
+            now.parish.leads_off(horse.own, lead.from);
+        }
+        debug_assert!(!frames.is_empty());
+        Ok(())
+    }
+
+    /// His hand goes to the rope, and the rope hangs between the two of them.
+    fn holds(&mut self, now: &Now, frames: &mut [Frame]) {
+        let (Some(lead), Some(walk)) = (&mut self.lead, &self.walk) else {
+            return;
+        };
+        let Some(halter) = self.all[lead.who].point("halter") else {
+            return;
+        };
+        let hand = lead.hand(&frames[0], halter);
+        let trunk = crate::people::work::Trunk::default();
+        walk.work(&mut frames[0], trunk, [Some(hand), None]);
+        let ground = |p| now.floor.ground_height(p);
+        lead.swings([halter, hand.at], ground, now.dt);
+    }
 }
 
 impl System for Horses {
+    fn waits(&self, bound: Bound) -> bool {
+        matches!(bound, Bound::Law | Bound::Load)
+    }
+
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        if now.fights() {
+            return vec![];
+        }
+        let eye = now.view.eye;
+        if let Some(lead) = &self.lead {
+            let him = &self.all[lead.who].own.him;
+            // At his feet, so that everything else comes first.
+            let free = Offer {
+                at: eye.with_z(eye.z - 1.5),
+                reach: 1.,
+                line: kept(format!("Let {him} go")),
+                id: FREE,
+            };
+            let tie = self.ring(now).map(|at| Offer {
+                at,
+                reach: TIES,
+                line: kept(format!("Tie {him} up")),
+                id: TIE,
+            });
+            return [Some(free), tie].into_iter().flatten().collect();
+        }
+        let near = |(id, horse): (usize, &Horse)| {
+            let at = horse.point("halter")?;
+            let far = at.truncate().distance(eye.truncate());
+            let name = (far < TAKES).then(|| horse.name(now))??;
+            Some(Offer {
+                at,
+                reach: TAKES,
+                line: kept(format!("Lead {name}")),
+                id,
+            })
+        };
+        self.all.iter().enumerate().filter_map(near).collect()
+    }
+
+    fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
+        match id {
+            FREE => return self.lets_go(None, now),
+            TIE => {
+                let ring = self.ring(now);
+                return self.lets_go(ring, now);
+            }
+            _ => {}
+        }
+        if now.parish.man.drawn {
+            now.say("Put your sword away first");
+            return Ok(());
+        }
+        let Some(horse) = self.all.get_mut(id) else {
+            return Ok(());
+        };
+        let at = horse.at();
+        let from = at.extend(now.floor.ground_height(at));
+        let (man, way) = (now.view.eye.truncate(), now.view.forward.truncate());
+        let way = way.normalize_or(Vec2::NEG_Y);
+        let wears = horse.stands.take().map_or(&[][..], |it| it.wears);
+        let saddled = wears.iter().any(|it| it == "saddle");
+        self.lead = Some(Lead::new(id, from, [man, way], saddled));
+        now.parish.rope = Some(horse.own.id.clone());
+        horse.wear(wears)
+    }
+
+    fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
+        if self.lead.is_none() || key != K::KeyZ {
+            return Ok(false);
+        }
+        now.say("Let go of the rope first");
+        Ok(true)
+    }
+
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        self.clock += f64::from(now.dt);
-        for (horse, who) in self.all.iter_mut().zip(0..) {
-            let at = horse
-                .stands
-                .at
-                .extend(now.floor.ground_height(horse.stands.at));
+        let mut men: Vec<Vec2> = frames.iter().map(|it| it.root.truncate()).collect();
+        // The picture of the player lies a little behind his own place.
+        if let Some(player) = men.first_mut() {
+            *player = now.view.eye.truncate();
+        }
+        self.eye = now.lens.eye;
+        // Nobody stands in his own way.
+        for horse in &self.all {
+            now.floor.moving[horse.solid] = neighbours::NOWHERE;
+        }
+        self.stables(now)?;
+        for (i, horse) in self.all.iter().enumerate() {
+            if self.lead.as_ref().is_none_or(|lead| lead.who != i) {
+                now.floor.moving[horse.solid] = body(horse.at(), horse.strider.bearing());
+            }
+        }
+        self.goes(now, frames, &men)?;
+        for (i, horse) in self.all.iter_mut().enumerate() {
+            let at = horse.at();
+            let at = at.extend(now.floor.ground_height(at));
+            let led = self.lead.as_ref().is_some_and(|lead| lead.who == i);
+            let him = body(horse.at(), horse.strider.bearing());
+            // Whoever leads her can always get by, or a narrow place would hold
+            // him fast behind her.
+            let clear = !led && men.iter().all(|man| him.distance(*man) >= SOLID);
+            now.floor.moving[horse.solid] = if clear { him } else { neighbours::NOWHERE };
             // The card does nothing for a pose that it has already.
-            if horse.last.is_none() || seen(&now.lens, at) {
+            if horse.last.is_none() || led || seen(&now.lens, at) {
                 let ground = |p| now.floor.ground_height(p);
-                let mut frame = stand::stands(&horse.build, horse.stands, ground, self.clock, who);
+                if !led {
+                    (horse.strider).advance(now.dt, Want::default(), ground, |_, _| true);
+                }
+                let mut frame = horse.strider.frame(&horse.build, ground);
                 if let Some(held) = &horse.held {
                     let facing = frame.facing.unwrap_or_default();
                     frame = horse.build.frame(held, frame.root, facing, frame.time);
                 }
                 horse.last = Some(frame);
             }
-            frames.extend(horse.last.clone());
         }
+        self.holds(now, frames);
+        frames.extend(self.all.iter().filter_map(|horse| horse.last.clone()));
         Ok(())
     }
 
-    fn show(&self, _parish: &Parish, _objects: &mut Objects, pose: &mut Pose) {
+    fn show(&self, _parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
         for (dress, horse) in pose.dress[self.men..].iter_mut().zip(&self.all) {
             *dress = horse.dress;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn he_wears_what_he_is_given_and_keeps_his_skin() {
-        let names = ["skin", "mane", "halter", "saddle"];
-        let horse = Horse {
-            build: Arc::new(Build::pony(1.).unwrap()),
-            items: names.map(String::from).into(),
-            dress: 0b0011,
-            stands: stand::Spot {
-                at: Vec2::ZERO,
-                to: Vec2::X,
-            },
-            last: None,
-            held: None,
+        let mut put = |who: usize, i: usize, at| {
+            objects.put(rope::MODEL, ("horses", (who * 100 + i) as u64), at);
         };
-        let mut horses = Horses {
-            all: vec![horse],
-            ..Default::default()
-        };
-        horses.wear(0, &["saddle"]).unwrap();
-        assert_eq!(horses.all[0].dress, 0b1011);
-        assert!(horses.wear(0, &["halter", "crown"]).is_err());
-        assert_eq!(horses.all[0].dress, 0b1011);
-        horses.wear(0, &[]).unwrap();
-        assert_eq!(horses.all[0].dress, 0b0011);
-        assert!(horses.wear(1, &[]).is_err());
-    }
-
-    #[test]
-    fn nobody_moves_a_horse_that_nobody_sees() {
-        let eye = Vec3::new(0., 0., 1.6);
-        let lens = scene::Camera::new(eye, Vec3::new(0., 10., 1.6), 75.).unwrap();
-        for (x, y, so) in [
-            (0., 30., true),
-            (25., 30., true),
-            (0., -6., true),
-            (0., -30., false),
-            (60., 5., false),
-            (0., 130., false),
-        ] {
-            assert_eq!(seen(&lens, Vec3::new(x, y, 0.)), so, "{x} {y}");
+        if let Some(lead) = &self.lead {
+            let pieces = lead.rope().into_iter().flat_map(|rope| rope.pieces());
+            pieces.enumerate().for_each(|(i, at)| put(lead.who, i, at));
+        }
+        for (who, horse) in self.all.iter().enumerate() {
+            let tie = horse.stands.as_ref().and_then(|it| it.place.tie);
+            let Some((ring, halter)) = tie.zip(horse.point("halter")) else {
+                continue;
+            };
+            if ring.distance(self.eye) > THIN {
+                continue;
+            }
+            let mut points = rope::hangs(halter, ring, MORE);
+            points.extend([1., 2., 3.].map(|k| ring - Vec3::Z * (k * END / 3.)));
+            for (i, p) in points.windows(2).enumerate() {
+                put(who, i, rope::piece(p[0], p[1]));
+            }
         }
     }
 }

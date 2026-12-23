@@ -2,7 +2,11 @@
 //! system has a file of its own here and answers the same questions: what
 //! could he do now, he does it, time passes, and how does it look.
 //! docs/production/systems.md says what each of them has to do.
-use super::{bout::Bout, player::Way, *};
+use super::{
+    bout::Bout,
+    player::{Tether, Way},
+    *,
+};
 use crate::{
     combat::Truce,
     legend, menu,
@@ -183,10 +187,43 @@ impl Now<'_> {
     }
 }
 
+/// What he is bound to. Most of what he could do has to wait for that.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Bound {
+    Nothing,
+    /// Somebody holds him.
+    Law,
+    /// He has both his arms full.
+    Load,
+    /// He has a horse by the rope, or sits on one.
+    Rope,
+    Saddle,
+}
+
+impl Bound {
+    fn of(now: &Now) -> Self {
+        if now.parish.is_held() {
+            Self::Law
+        } else if now.parish.laden.is_some() {
+            Self::Load
+        } else if now.parish.mounted {
+            Self::Saddle
+        } else if now.parish.rope.is_some() {
+            Self::Rope
+        } else {
+            Self::Nothing
+        }
+    }
+}
+
 trait System {
     /// Everything he could do from where he stands.
     fn offers(&self, _now: &Now) -> Vec<Offer> {
         vec![]
+    }
+    /// Whether that has to wait as long as he is bound to this.
+    fn waits(&self, bound: Bound) -> bool {
+        bound != Bound::Nothing
     }
     /// He does one of them.
     fn take(&mut self, _id: usize, _now: &mut Now) -> Result<()> {
@@ -426,7 +463,7 @@ impl Living {
     }
 
     /// Everybody finds his place in the scene.
-    pub fn settle(&mut self, scene: &Scene, floor: &mut Footing) -> Result<()> {
+    pub fn settle(&mut self, scene: &Scene, herd: &[String], floor: &mut Footing) -> Result<()> {
         ensure!(
             scene.men().len() == self.cast.len(),
             "everybody in a cast has to be fitted with --walk"
@@ -444,7 +481,7 @@ impl Living {
                 morning.lend(&self.kinds, &player.items);
             }
         }
-        self.systems.horses.settle(scene);
+        self.systems.horses.settle(scene, herd, floor)?;
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         self.systems.doom.settle(walks.clone(), floor);
@@ -613,15 +650,9 @@ impl Living {
         }
         // Whoever is held has only that left to him, and whoever has his arms
         // full only what he can do with it.
-        let all = self.systems.all();
-        let first = if now.parish.is_held() {
-            all.len() - 1
-        } else if now.parish.laden.is_some() {
-            all.len() - 2
-        } else {
-            0
-        };
-        let offers = (all.into_iter().enumerate().skip(first))
+        let bound = Bound::of(&now);
+        let all = self.systems.all().into_iter().enumerate();
+        let offers = (all.filter(|(_, s)| !s.waits(bound)))
             .flat_map(|(who, s)| s.offers(&now).into_iter().map(move |offer| (who, offer)))
             .collect::<Vec<_>>();
         let (view, mut lens, fights) = (now.view, now.lens, now.fights());
@@ -707,6 +738,11 @@ impl Living {
         self.systems.all().iter().any(|s| s.keeps_him())
     }
 
+    /// The rope that he has in his hand.
+    pub fn tether(&self) -> Option<Tether> {
+        self.systems.horses.tether()
+    }
+
     /// He has something in both arms, and walks slowly.
     pub fn is_laden(&self) -> bool {
         self.parish.laden.is_some()
@@ -779,6 +815,7 @@ impl Living {
         (self.passed, self.dawned, self.wakes) = (0., false, FIRST);
         // Nobody has cried out about any of it.
         self.systems.law = Default::default();
+        self.systems.horses.forget();
     }
 
     /// Nothing that happens from now on is written to the file.

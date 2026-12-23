@@ -3,7 +3,9 @@
 //! the thief, and the constable comes when somebody has complained to him.
 //! Nobody knows where the player is without having seen him.
 use super::*;
-use crate::parish::{DAY, Errand, GUARDS, HURRY, How, Known, LORD, Post, Witness, has_to_come};
+use crate::parish::{
+    DAY, Errand, GUARDS, HURRY, How, Known, LORD, Post, Sort, Witness, has_to_come,
+};
 use std::cmp::Reverse;
 use watch::{HAILS, SILENT};
 
@@ -226,7 +228,7 @@ impl Law {
         let post = watch::post(deed).filter(|_| what.is_stay());
         let owners = Self::owners(now, deed);
         let loot = now.parish.loot(d);
-        let shows = matches!(loot, Some(At::Hand | At::Sword | At::Worn(_)));
+        let shows = matches!(loot, Some(At::Hand | At::Sword | At::Rope | At::Worn(_)));
         for (who, seen) in sights {
             if post.is_some() && now.parish.keeps(who) != post {
                 continue;
@@ -404,6 +406,8 @@ impl Law {
         let owner = Self::owner(now, d)?;
         let kind = deed.with.as_ref().and_then(|id| now.kinds.get(id))?;
         let back = match now.parish.loot(d) {
+            // A horse does not vanish.
+            _ if kind.sort == Sort::Horse => Wants::Back,
             Some(_) => Wants::Back,
             None => Wants::Pay(kind.price[1].max(1)),
         };
