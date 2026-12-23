@@ -144,7 +144,7 @@ impl Duel {
     /// before him.
     pub(crate) fn switch(&mut self) {
         // In the village his sword may be at his side.
-        if self.truce.is_some() && !self.armed() {
+        if self.truce.is_some() && !self.armed() && !self.boxes() {
             return;
         }
         if self.alert.on {

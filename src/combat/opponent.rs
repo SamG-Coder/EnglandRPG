@@ -1,6 +1,7 @@
 //! A readable sparring partner. He sees a stroke a moment late, answers with
 //! the same gestures and limits as the player, and keeps out of reach once
 //! he is hurt or has lost his sword. Nothing here awards a hit or a parry.
+mod brawl;
 use super::{Fighter, Stand};
 use crate::{
     footing::{EYE, Footing},
@@ -60,11 +61,16 @@ pub(super) struct Opponent {
     /// other one's blade sinks before him he waits to see what is meant.
     pub spares: bool,
     pub waits: bool,
+    /// Somebody has called him against the player. Bare hands alone are no
+    /// reason for him to reach for his sword.
+    pub draws: bool,
     /// Seconds since he last had a reason to be on guard, and for how long he
     /// has seen that he cannot win.
     quiet: f32,
     despair: f32,
     wounds: u32,
+    /// How many fists had met him when he last looked.
+    met: u32,
     /// Seconds until he may strike, or until he lets a drawn stroke go.
     wait: f32,
     winding: bool,
@@ -110,9 +116,11 @@ impl Opponent {
             others: vec![],
             spares: false,
             waits: false,
+            draws: false,
             quiet: 0.,
             despair: 0.,
             wounds: 0,
+            met: 0,
             wait: 1.65,
             winding: false,
             last: STROKES.len(),
@@ -146,6 +154,7 @@ impl Opponent {
             dice: self.dice,
             ready: false,
             wounds: next.response.wounds,
+            met: next.fists.taken,
             parries: next.parries,
             ..Self::standing(stand.eye, stand.side)
         };
@@ -164,7 +173,7 @@ impl Opponent {
 
     /// Have him fight now, or wait until he is challenged.
     pub fn rouse(&mut self, engaged: bool) {
-        self.engaged = engaged;
+        (self.engaged, self.draws) = (engaged, engaged);
         if engaged {
             self.quiet = 0.;
         }
@@ -179,14 +188,17 @@ impl Opponent {
     fn wary(&mut self, [player, rival]: [&Fighter; 2], menace: bool, distance: f32, dt: f32) {
         let wounds = rival.response.wounds;
         let drawn = player.stroke.line().is_some() && distance < 2.6;
-        self.engaged |= drawn || wounds > self.wounds;
+        self.engaged |= drawn || wounds > self.wounds || rival.fists.taken > self.met;
         self.wounds = wounds;
         let over = player.plea.is_some() || rival.plea.is_some();
         self.engaged &= !over;
+        if over {
+            self.met = rival.fists.taken;
+        }
         let reason = !player.response.down() && distance < MENACE && (menace || self.engaged);
         self.quiet = if reason { 0. } else { self.quiet + dt };
         if self.quiet > if over { SURE } else { WATCH } {
-            self.engaged = false;
+            (self.engaged, self.draws) = (false, false);
             self.ready = false;
         } else if reason {
             self.ready = true;
@@ -206,7 +218,8 @@ impl Opponent {
         let his = &rival.response;
         let beaten = !rival.has_sword() || his.capacity() < WEAK || his.lost > PALE;
         let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
-        self.despair = if pressed && beaten && able {
+        let sore = self.ready && near && brawl::has_enough(rival);
+        self.despair = if (pressed && beaten || sore) && able {
             self.despair + dt
         } else {
             0.
@@ -239,6 +252,7 @@ impl Opponent {
         let going = self.go(player, rival, eye, floor, dt);
         self.gait.calm(!self.ready && self.side.is_some());
         if guards {
+            self.gait.lead(rival.bare);
             self.gait.face(dir);
         } else if self.ready {
             self.gait.regard(Some(dir));
@@ -256,7 +270,9 @@ impl Opponent {
         player.watch(rival, 0.);
         rival.watch(player, 1. - ((distance - 5.) / 2.).clamp(0., 1.));
         let fighting = self.engaged && !player.response.down() && !rival.response.down();
-        let velocity = if fighting && dt > 0. {
+        let velocity = if fighting && dt > 0. && rival.boxes() && !player.sword.held() {
+            self.brawl(player, rival, distance, dt).rotate(dir)
+        } else if fighting && dt > 0. {
             self.fence(player, rival, distance, dt);
             self.pace(rival, distance, dt).rotate(dir)
         } else {

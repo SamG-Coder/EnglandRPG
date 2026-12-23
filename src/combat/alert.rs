@@ -142,7 +142,8 @@ impl Duel {
         if let Some(cue) = self.lesson.learn(self.alert.on)
             && !over
         {
-            self.cue = cue;
+            let fists = self.alert.on && self.boxes();
+            self.cue = if fists { super::fists::LESSON } else { cue };
         }
     }
 
@@ -163,8 +164,8 @@ impl Duel {
         let [man, other] = &self.fighters;
         // Nobody stays on guard before empty hands.
         let up = !other.response.down() && other.plea.is_none();
-        let busy = man.stroke.in_use();
-        let armed = self.armed();
+        let busy = man.stroke.in_use() || man.fists.busy();
+        let armed = self.armed() || self.boxes();
         let hostile = self.rival.hostile() && !self.at_truce();
         let a = &mut self.alert;
         a.push -= a.push.clamp(-BACK * dt, BACK * dt);

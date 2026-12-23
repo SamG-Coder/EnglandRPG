@@ -38,6 +38,8 @@ pub enum Blow {
     Staff,
     /// A hand against a shut door, which shakes in its frame.
     Door,
+    /// A fist that meets somebody.
+    Fist,
 }
 
 /// A blow, and where it comes from: how near that is, and on which side, as
@@ -165,6 +167,15 @@ const THUDS: Sort = Sort {
     over: 0.25,
     ..SHORT
 };
+/// Flesh over bone gives a little and hardly sounds, with a short slap of
+/// skin on it.
+const PUNCH: Sort = Sort {
+    notes: [[104., 0.16, 0.030], [187., 0.06, 0.018], NONE, NONE],
+    bright: [0.16, 0.0032],
+    dull: [0.62, 0.021],
+    over: 0.25,
+    ..SHORT
+};
 /// Broad planks sound low, and the bar behind them rattles after it.
 const SHAKES: Sort = Sort {
     notes: [
@@ -248,6 +259,7 @@ impl Voice {
             Blow::Coal => (&RATTLES, 1),
             Blow::Staff => (&THUDS, 1),
             Blow::Door => (&SHAKES, 1),
+            Blow::Fist => (&PUNCH, 1),
         };
         let mut age = 0.;
         for _ in 0..count {
@@ -459,8 +471,10 @@ mod tests {
                 voice.update(Swish::default(), here(blow));
                 [0.05, 0.2, 0.5, 0.2].map(|part| listen(&mut voice, part))
             };
-            let [staff, door] = [Blow::Staff, Blow::Door].map(heard);
-            println!("{rate}: staff {staff:.3?}, door {door:.3?}");
+            let [staff, door, fist] = [Blow::Staff, Blow::Door, Blow::Fist].map(heard);
+            println!("{rate}: staff {staff:.3?}, door {door:.3?}, fist {fist:.3?}");
+            assert!(fist[0][0] > 2. * staff[0][0] && fist[1][0] < door[1][0]);
+            assert!(fist[0][1] < 1.1 && fist[3] == [0.; 3]);
             assert!(door[0][0] > 3. * staff[0][0] && door[1][0] > 5. * staff[1][0]);
             assert!(staff[0][1] > 0.02 && door[0][1] < 1.2);
             assert!(staff[3] == [0.; 3] && door[3] == [0.; 3]);

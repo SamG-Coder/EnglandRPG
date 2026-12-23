@@ -2,6 +2,7 @@ mod armour;
 mod blows;
 mod burden;
 mod calibration;
+mod fists;
 mod footwork;
 mod gird;
 mod limbs;

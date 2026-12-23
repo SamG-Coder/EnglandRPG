@@ -1,0 +1,627 @@
+//! Bare hands. A blow goes from wherever the hand is to where the other man
+//! is, and stops at whatever it meets of him. What it does there follows from
+//! the speed and the weight behind it (`response::fist`). A click is a quick
+//! blow, one hand after the other. Held down it becomes a heavy one, and it
+//! comes from the side when the mouse goes to that side. The times, speeds
+//! and weights are those that were measured on people who box and on people
+//! who do not (`docs/engineering/fists.md`).
+use super::{
+    Did, Duel, Fighter, Frame,
+    anatomy::{CLOTH, CUT},
+    armour,
+    gird::Gird,
+    response::{HEAD, region},
+    target::Zone,
+};
+use crate::people::{
+    Boxing, Swing,
+    joint::{NECK, PELVIS, WAIST},
+};
+use glam::{Quat, Vec2, Vec3};
+use serde_json::json;
+
+/// Seconds until his fists are up, and until they hang again. When he strikes
+/// at once the hand comes up on its way to the other man.
+const RISES: f32 = 0.26;
+const AT_ONCE: f32 = 0.24;
+const SINKS: f32 = 0.60;
+/// Seconds in which he draws the hand back for a quick blow, after which a
+/// button that is still down means a heavy one, and in which he winds up for
+/// that. C
+const DRAWS: f32 = 0.06;
+const HELD: f32 = 0.13;
+const WINDS: f32 = 0.27;
+/// Seconds in which the hand would go the whole way, quick and heavy. So a
+/// quick blow lands a quarter of a second after the click. Measured from the
+/// first movement: 0.21 to 0.40 s (Cheraghi 2014). R
+const GOES: [f32; 2] = [0.22, 0.28];
+/// Whoever looks at him needs so many seconds to see what he is about. C
+const SEES: f32 = 0.35;
+/// He means to go so far through his mark, or the hand would be slow by the
+/// time that it gets there, and no farther than this, quick and heavy, in
+/// metres.
+const THROUGH: f32 = 0.07;
+const REACHES: [f32; 2] = [0.93, 1.08];
+/// It stays where it met something for so long, and is back before him after
+/// so many seconds more: people without training take 0.235 s for that
+/// (Khasanshin 2021). The other one may be on its way by then.
+const STAYS: f32 = 0.05;
+const BACK: f32 = 0.24;
+/// Whoever strikes on begins with the right hand again after so long.
+const ANEW: f32 = 1.4;
+/// Counts of the mouse to one side that make a blow come from there, and that
+/// make it come all round.
+const ASIDE: [f32; 2] = [50., 150.];
+/// How far away a man can be so that he still strikes at him, and turns his
+/// front to him, in metres and radians.
+const MEANS: f32 = 1.9;
+const BESIDE: f32 = 1.05;
+/// Metres between the two from which a quick and a heavy blow land well, with
+/// the elbow nearly straight, and how fast he steps in for that. The hips of a
+/// boxer go forward at 1.6 m/s (Cheraghi 2014). R
+const LANDS: [f32; 2] = [0.94, 1.02];
+const STEPS: [f32; 2] = [1.6, 2.2];
+/// From farther off he steps in first and holds the blow back until so much of
+/// that way is left, in metres, or for so many seconds at the most. C
+const NEARS: f32 = 0.05;
+const COMES: f32 = 0.45;
+/// Kilograms behind a quick fist, and those that a heavy blow puts on top.
+/// Behind the straight blows of Olympic boxers there were 2.9, give or take 2
+/// (Walilko 2005). C
+const ARM: f32 = 2.4;
+const BODY: f32 = 1.4;
+/// How slowly the head takes up a blow, in kg m2, when his neck was not ready
+/// for it and when it was, and how it comes back then, in radians a second. So
+/// a push turns it a quarter less and less than half as far once he expects it
+/// (Homayounpour 2021). R
+const HEAD_TAKES: [f32; 2] = [0.14, 0.19];
+const HEAD_BACK: [f32; 2] = [8.3, 13.5];
+/// The same for his trunk above the hips. C
+const TRUNK_TAKES: f32 = 5.5;
+const TRUNK_BACK: f32 = 10.;
+/// The share of what would stop them at once.
+const DAMPS: f32 = 0.6;
+/// Neither turns faster than this from a fist, trunk and head. C
+const FASTEST: [f32; 2] = [2.6, 14.];
+/// Joules in his head or his trunk that make him let go of a blow which he
+/// still holds back. One on its way goes on. C
+const SHAKES: f32 = 40.;
+
+/// What the keys do, told when he goes on guard with his fists.
+pub(super) const LESSON: (&str, f32) = (
+    "Left mouse to punch     /     Hold it for a heavy blow     /     Q   Lock on or off     /     \
+     Look away to leave",
+    6.,
+);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stage {
+    Draws,
+    Goes,
+    Stays,
+    Back,
+}
+
+#[derive(Clone, Copy)]
+struct Blow {
+    swing: Swing,
+    stage: Stage,
+    /// Seconds since that began, and how he held himself then.
+    age: f32,
+    from: Boxing,
+    /// The share of the time for the whole way that has gone, now and a step
+    /// ago.
+    gone: [f32; 2],
+}
+
+pub(super) struct Fists {
+    /// His hands have nothing else to do.
+    pub free: bool,
+    /// He wants them before him, how far up they are, and how he holds them.
+    pub raised: bool,
+    up: f32,
+    pose: Boxing,
+    blow: Option<Blow>,
+    /// Which hand is next, and seconds since the last blow.
+    next: usize,
+    rested: f32,
+    /// The button is down, how long it has been, and how far the mouse has
+    /// gone meanwhile. He may have asked for one blow more.
+    down: bool,
+    since: f32,
+    pulled: Vec2,
+    again: bool,
+    /// Seconds since he let go of it, while he is still too far away.
+    waits: f32,
+    /// What he strikes at, in the world.
+    pub aim: Option<Vec3>,
+    /// The last step as the walk alone had him, for a hand that is stopped.
+    bare: Option<Box<Frame>>,
+    /// By how much blows have turned his trunk and his head, and how fast, and
+    /// whether his neck was ready for the last one.
+    thrown: [[Vec3; 2]; 2],
+    ready: bool,
+    /// How many fists have met him, and where one has just done so.
+    pub taken: u32,
+    met: Option<Vec3>,
+}
+
+impl Default for Fists {
+    fn default() -> Self {
+        Self {
+            free: true,
+            raised: false,
+            up: 0.,
+            pose: Boxing::GUARD,
+            blow: None,
+            next: 0,
+            rested: ANEW,
+            down: false,
+            since: 0.,
+            pulled: Vec2::ZERO,
+            again: false,
+            waits: 0.,
+            aim: None,
+            bare: None,
+            thrown: [[Vec3::ZERO; 2]; 2],
+            ready: true,
+            taken: 0,
+            met: None,
+        }
+    }
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+impl Fists {
+    /// How far they are up.
+    pub fn up(&self) -> f32 {
+        ease(self.up)
+    }
+
+    pub fn pressed(&self) -> bool {
+        self.down
+    }
+
+    /// A blow is on its way, or he holds one back.
+    pub fn busy(&self) -> bool {
+        self.blow.is_some() || self.down
+    }
+
+    /// The hand that strikes has not met anything yet.
+    pub fn strikes(&self) -> bool {
+        self.draws() || (self.blow).is_some_and(|it| it.stage == Stage::Goes)
+    }
+
+    fn draws(&self) -> bool {
+        (self.blow).is_some_and(|it| it.stage == Stage::Draws)
+    }
+
+    /// The button goes down or up.
+    pub fn press(&mut self, down: bool) {
+        if down {
+            (self.since, self.pulled) = (0., Vec2::ZERO);
+            self.again = true;
+        }
+        self.down = down;
+    }
+
+    /// Whether his hands took this movement of the mouse.
+    pub fn drag(&mut self, motion: Vec2) -> bool {
+        if self.down {
+            self.pulled += motion;
+        }
+        self.down
+    }
+
+    /// He lets go of what he meant to do, and the hand comes back from where
+    /// it is.
+    pub fn cancel(&mut self) {
+        (self.down, self.again) = (false, false);
+        if let Some(blow) = &mut self.blow {
+            (blow.stage, blow.age, blow.from) = (Stage::Back, 0., self.pose);
+        }
+    }
+
+    /// Which hand the mouse asks for, and how far from the side.
+    fn side(&self) -> (Option<usize>, f32) {
+        let x = self.pulled.x;
+        let far = ((x.abs() - ASIDE[0]) / (ASIDE[1] - ASIDE[0])).clamp(0., 1.);
+        ((x.abs() > ASIDE[0]).then_some(usize::from(x < 0.)), far)
+    }
+
+    fn begin(&mut self) {
+        (self.again, self.waits) = (false, 0.);
+        let swing = Swing {
+            hand: if self.rested > ANEW { 0 } else { self.next },
+            aside: 0.,
+            heavy: 0.,
+        };
+        self.blow = Some(Blow {
+            swing,
+            stage: Stage::Draws,
+            age: 0.,
+            from: self.pose,
+            gone: [0.; 2],
+        });
+    }
+
+    /// Between what holds for a quick blow and for a heavy one, for this one.
+    fn of(&self, [quick, full]: [f32; 2]) -> f32 {
+        quick + (full - quick) * self.blow.map_or(0., |it| it.swing.heavy)
+    }
+
+    /// One step. `to` is what he strikes at as he sees it from the middle
+    /// between his shoulders, `far` how far away that is on the ground, and
+    /// `able` how quick he is.
+    fn advance(&mut self, to: Vec3, far: f32, able: f32, dt: f32) {
+        let ready = self.blow.is_none_or(|it| it.stage == Stage::Back);
+        if self.again && ready && dt > 0. {
+            self.begin();
+        }
+        self.since += dt;
+        self.rested += dt;
+        let (time, goal) = match (&self.blow, self.raised) {
+            (Some(_), _) => (AT_ONCE, 1.),
+            (None, true) => (RISES, 1.),
+            (None, false) => (SINKS, 0.),
+        };
+        self.up += (goal - self.up).clamp(-dt / time, dt / time);
+        let (side, aside) = self.side();
+        let (held, late) = (self.down, self.since > HELD);
+        let near = far < self.of(LANDS) + NEARS;
+        let whole = self.of(GOES);
+        let Some(it) = &mut self.blow else {
+            self.pose = self.pose.towards(Boxing::GUARD, (12. * dt).min(1.));
+            return;
+        };
+        it.age += dt * able;
+        match it.stage {
+            Stage::Draws => {
+                if let Some(hand) = side {
+                    if hand != it.swing.hand {
+                        (it.from, it.age) = (self.pose, 0.);
+                    }
+                    (it.swing.hand, it.swing.aside) = (hand, aside);
+                }
+                if held && late {
+                    it.swing.heavy = (it.swing.heavy + dt * able / WINDS).min(1.);
+                }
+                let drawn = Boxing::drawn(it.swing);
+                self.pose = it.from.towards(drawn, ease(it.age / DRAWS));
+                self.waits = if held { 0. } else { self.waits + dt };
+                if it.age >= DRAWS && !held && (near || self.waits > COMES) {
+                    (it.stage, it.age, it.from) = (Stage::Goes, 0., self.pose);
+                }
+            }
+            Stage::Goes => {
+                it.gone = [(it.age / whole).min(1.), it.gone[0]];
+                self.pose = Boxing::struck(it.from, it.swing, to, it.gone[0]);
+                if it.gone[0] >= 1. {
+                    (it.stage, it.age) = (Stage::Stays, 0.);
+                }
+            }
+            Stage::Stays => {
+                if it.age >= STAYS {
+                    (it.stage, it.age, it.from) = (Stage::Back, 0., self.pose);
+                    (self.next, self.rested) = (1 - it.swing.hand, 0.);
+                }
+            }
+            Stage::Back => {
+                self.pose = it.from.towards(Boxing::GUARD, ease(it.age / BACK));
+                if it.age >= BACK {
+                    self.blow = None;
+                }
+            }
+        }
+    }
+
+    /// What blows have turned swings back.
+    fn swing_back(&mut self, dt: f32) {
+        let paces = [TRUNK_BACK, HEAD_BACK[usize::from(self.ready)]];
+        for ([at, rate], pace) in self.thrown.iter_mut().zip(paces) {
+            *rate -= (pace * pace * *at + 2. * DAMPS * pace * *rate) * dt;
+            *at += *rate * dt;
+        }
+    }
+
+    /// By how much his trunk and his head are turned.
+    pub fn thrown(&self) -> [Vec3; 2] {
+        self.thrown.map(|it| it[0])
+    }
+}
+
+/// Where a fist met somebody.
+struct Touch {
+    /// How much of the step had passed.
+    share: f32,
+    joint: usize,
+    cover: armour::Cover,
+    /// The place, which way is out of him there, and how fast the fist came.
+    at: Vec3,
+    out: Vec3,
+    velocity: Vec3,
+}
+
+impl Fighter {
+    /// He has both hands for it, and nothing keeps him.
+    pub(super) fn boxes(&self) -> bool {
+        self.bare
+            && self.fists.free
+            && self.hold.is_none()
+            && self.captive.is_none()
+            && self.plea.is_none()
+            && !self.response.down()
+    }
+
+    /// What he strikes at, as he sees it from the middle between his
+    /// shoulders. Into the air he strikes straight ahead.
+    fn mark(&self, frame: &Frame) -> Vec3 {
+        let home = frame.facing.unwrap_or(Quat::IDENTITY).conjugate();
+        self.fists.aim.map_or(Vec3::new(0., -0.80, 0.05), |at| {
+            let to = home * (at - frame.root) - self.walk.between_shoulders();
+            let most = self.fists.of(REACHES);
+            (to + THROUGH * to.normalize_or_zero()).clamp_length_max(most)
+        })
+    }
+
+    /// One step with bare hands, on top of what the walk does.
+    pub(super) fn spar(&mut self, frame: &mut Frame, dt: f32) {
+        if !self.boxes() {
+            (self.fists.raised, self.fists.blow) = (false, None);
+            (self.fists.down, self.fists.again) = (false, false);
+        }
+        let mark = self.mark(frame);
+        let way = |at: Vec3| (at - frame.root).truncate().length();
+        let far = self.fists.aim.map_or(0., way);
+        let tired = 1. - 0.3 * self.stroke.fatigue;
+        let able = (self.response.capacity() * self.vigour * tired).clamp(0., 1.);
+        let began = self.fists.strikes();
+        self.fists.advance(mark, far, 0.62 + 0.38 * able, dt);
+        if !began && self.fists.strikes() {
+            self.stroke.fatigue = (self.stroke.fatigue + 0.05).min(1.);
+        }
+        self.fists.swing_back(dt);
+        let goes = (self.fists.blow).is_some_and(|it| it.stage == Stage::Goes);
+        self.fists.bare = goes.then(|| Box::new(frame.clone()));
+        self.square_up(frame, dt);
+    }
+
+    fn square_up(&mut self, frame: &mut Frame, dt: f32) {
+        let share = self.fists.up();
+        let effort = if self.fists.blow.is_some() { 0.8 } else { 0.2 };
+        let poise = &mut self.arm.poise;
+        (self.walk).box_with(frame, &self.fists.pose, poise, (share, effort, dt));
+        self.walk.throw(frame, self.fists.thrown());
+    }
+
+    /// Whether the hand that strikes meets the other man in this step.
+    fn touches(&self, frame: &Frame, other: &Self, its: &Frame, dt: f32) -> Option<Touch> {
+        let blow = self.fists.blow.filter(|it| it.stage == Stage::Goes)?;
+        let (last, before) = (self.last.as_ref()?, other.last.as_ref()?);
+        if other.response.down() || frame.root.distance(its.root) > MEANS {
+            return None;
+        }
+        let [from, to] = [last, frame].map(|it| self.walk.knuckles(it, blow.swing.hand));
+        let mut first: Option<(f32, usize, usize, Vec3, u8, usize)> = None;
+        for bounds in other.anatomy.bounds() {
+            let joint = bounds.joint;
+            let [old, new] = [before, its].map(|it| it.joint(joint).undo());
+            for k in 0..3 {
+                let (a, b) = (old.point(from[k]), new.point(to[k]));
+                if !bounds.overlap(a.min(b), a.max(b)) {
+                    continue;
+                }
+                let parts = (a.distance(b) / 0.005).ceil().clamp(1., 40.) as usize;
+                for n in 0..=parts {
+                    let share = n as f32 / parts as f32;
+                    if first.as_ref().is_some_and(|it| it.0 <= share) {
+                        break;
+                    }
+                    let p = a.lerp(b, share);
+                    let cell = other.anatomy.cell(p, joint);
+                    // Cloth gives way to a hand.
+                    if let Some((cell, layers)) = cell.filter(|it| it.1 & !(CLOTH | CUT) != 0) {
+                        first = Some((share, joint, cell, p, layers, k));
+                        break;
+                    }
+                }
+            }
+        }
+        let (share, joint, cell, p, layers, k) = first?;
+        let [old, new] = [before, its].map(|it| it.joint(joint));
+        let at = new.point(p);
+        let velocity = (to[k] - from[k] - (at - old.point(p))) / dt;
+        let out = (other.anatomy.outward(p, layers)).map(|out| new.rotation * out);
+        Some(Touch {
+            share,
+            joint,
+            cover: other.anatomy.cover(cell),
+            at,
+            out: out.unwrap_or(-velocity.normalize_or_zero()),
+            velocity,
+        })
+    }
+
+    /// His hand has met something, and goes no further than that.
+    fn holds_back(&mut self, frame: &mut Frame, share: f32) {
+        let Some((bare, blow)) = self.fists.bare.take().zip(self.fists.blow.as_mut()) else {
+            return;
+        };
+        let [now, last] = blow.gone;
+        blow.gone[0] = last + (now - last) * share;
+        (blow.stage, blow.age) = (Stage::Stays, 0.);
+        let (from, swing, gone) = (blow.from, blow.swing, blow.gone[0]);
+        *frame = *bare;
+        self.fists.pose = Boxing::struck(from, swing, self.mark(frame), gone);
+        self.square_up(frame, 0.);
+    }
+
+    /// A push here turns his head on his neck or his trunk on his hips.
+    fn is_thrown(&mut self, frame: &Frame, touch: &Touch, push: Vec3, seen: bool) {
+        let home = frame.facing.unwrap_or(Quat::IDENTITY).conjugate();
+        let head = region(touch.joint) == HEAD || touch.joint == NECK;
+        let h = self.walk.stature;
+        let (joint, z, takes) = if head {
+            let takes = HEAD_TAKES[usize::from(seen)];
+            (NECK, 1.443 + 0.956 * h, takes)
+        } else {
+            (PELVIS, 0.96 + 0.69 * h, TRUNK_TAKES)
+        };
+        let push = home * push;
+        let from = home * (touch.at - frame.joint(joint).point(Vec3::Z * z));
+        let mut turn = from.cross(push);
+        if matches!(touch.joint, PELVIS | WAIST) {
+            // It takes his breath, and he bends over it.
+            turn.x += 0.5 * push.length();
+        }
+        let part = usize::from(head);
+        let rate = (turn / takes).clamp_length_max(FASTEST[part]);
+        self.fists.thrown[part][1] += rate;
+        if head {
+            self.fists.ready = seen;
+        }
+    }
+}
+
+impl Duel {
+    /// The player can strike with his bare hands.
+    pub(crate) fn boxes(&self) -> bool {
+        self.merciful() && self.fighters[0].boxes()
+    }
+
+    /// Whether the other man has a reason to be on guard before him. Fists
+    /// concern only the man whom he faces.
+    pub(super) fn threatens(&self) -> bool {
+        let man = &self.fighters[0];
+        !man.bare || !self.merciful() || man.fists.aim.is_some()
+    }
+
+    /// His hands have nothing else to do, whatever that would be.
+    pub(crate) fn frees(&mut self, free: bool) {
+        self.fighters[0].fists.free = free;
+    }
+
+    /// Where a fist has met somebody since the last time that this was asked.
+    pub(crate) fn met(&mut self) -> Option<Vec3> {
+        let [a, b] = &mut self.fighters;
+        b.fists.met.take().or(a.fists.met.take())
+    }
+
+    /// Which way his front goes. For a blow he turns to the man whom it is
+    /// for, wherever he looks.
+    pub(crate) fn front(&self, look: Vec3) -> Vec3 {
+        let man = &self.fighters[0];
+        match (&man.last, man.fists.aim) {
+            (Some(frame), Some(at)) if man.fists.strikes() => (at - frame.root).with_z(0.),
+            _ => look,
+        }
+    }
+
+    /// He steps in when the other one is a little out of reach.
+    pub(super) fn steps_in(&self, from: Vec3) -> Vec2 {
+        let fists = &self.fighters[0].fists;
+        // One that he holds back waits for its moment.
+        if !fists.strikes() || fists.down || fists.aim.is_none() {
+            return Vec2::ZERO;
+        }
+        let way = (self.rival.eye - from).truncate();
+        let far = (way.length() - fists.of(LANDS)).max(0.);
+        way.normalize_or_zero() * (9. * far).min(fists.of(STEPS))
+    }
+
+    /// Who has his fists before him, and what each of them strikes at.
+    pub(super) fn squares_up(&mut self, eye: Vec3) {
+        let ways = [self.alert.on, self.rival.boxes()];
+        let far = (self.rival.eye - eye).truncate();
+        let look = self.target.look.map_or(far, |look| look.truncate());
+        let before = far.length() < MEANS && look.angle_to(far).abs() < BESIDE;
+        // The mouse picks a part of him, and a fist goes for the head unless
+        // that is a low one.
+        let low = matches!(
+            self.target.zone,
+            Zone::Belly | Zone::SwordLeg | Zone::FreeLeg
+        );
+        let own = if low { Zone::Belly } else { Zone::Head };
+        // Only in the village does anybody fight like this.
+        let may = self.merciful();
+        let [a, b] = &self.fighters;
+        let up = |man: &Fighter| may && !man.response.down();
+        let aims = [
+            own.place(b).filter(|_| before && up(b)),
+            (self.rival.means().place(a)).filter(|_| far.length() < MEANS && up(a)),
+        ];
+        for ((man, way), aim) in self.fighters.iter_mut().zip(ways).zip(aims) {
+            // Whoever wants his sword needs his hand for it.
+            let draws = man.gird.as_ref().is_some_and(Gird::wanted);
+            man.fists.raised = may && way && !draws;
+            man.fists.aim = aim;
+        }
+    }
+
+    /// A fist on its way stops at what it meets of the other man.
+    pub(super) fn meet(&mut self, frames: &mut [Frame; 2], dt: f32) {
+        if dt <= 0. {
+            return;
+        }
+        for i in 0..2 {
+            let [man, other] = [i, 1 - i].map(|k| &self.fighters[k]);
+            let Some(touch) = man.touches(&frames[i], other, &frames[1 - i], dt) else {
+                continue;
+            };
+            self.fighters[i].holds_back(&mut frames[i], touch.share);
+            self.lands(i, &touch, &frames[1 - i]);
+        }
+    }
+
+    /// What the blow does to the man whom it met.
+    fn lands(&mut self, by: usize, touch: &Touch, frame: &Frame) {
+        let place = 1 - by;
+        let man = &mut self.fighters[by];
+        let heavy = man.fists.blow.map_or(0., |it| it.swing.heavy);
+        let mass = ARM + BODY * heavy;
+        let speed = touch.velocity.length();
+        let way = touch.velocity.normalize_or_zero();
+        // One that only brushes past him leaves little behind.
+        let square = (-way.dot(touch.out)).clamp(0.25, 1.);
+        let joules = 0.5 * mass * (speed * square).powi(2);
+        let push = touch.velocity * (mass * square);
+        man.support.knock(-0.4 * push, man.burden);
+
+        let felt = joules * armour::felt(touch.cover, false).max(0.25);
+        let ahead = frame.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
+        let wary = [self.alert.on, self.rival.boxes()][place];
+        let shown = self.fighters[by].fists.since > SEES;
+        let seen = (wary || shown) && ahead.dot(-way) > 0.35;
+        let other = &mut self.fighters[place];
+        other.struck_by = Some(self.who[by]);
+        other.fists.taken += 1;
+        other.fists.met = Some(touch.at);
+        other.response.jolt(touch.velocity, 0.35 * felt);
+        other.response.punched(touch.joint, felt, seen);
+        other.support.knock(push, other.burden);
+        other.is_thrown(frame, touch, push, seen);
+        if !other.response.down() {
+            let limb = !matches!(region(touch.joint), 0 | HEAD) && touch.joint != NECK;
+            if other.fists.draws() && felt > SHAKES && !limb {
+                other.fists.cancel();
+            }
+            if !other.bare {
+                let pose = other.reached.pose;
+                other.stop(pose, other.response.stagger + 0.10);
+            }
+        }
+        self.tell(self.who[by], self.who[place], Did::Struck);
+        self.record(
+            json!({"kind":"fist","time":self.time(),"by":by,"target":place,
+            "joint":touch.joint,"speed":speed,"square":square,"joules":joules,"felt":felt,
+            "heavy":heavy,"seen":seen,"point":touch.at.to_array()}),
+        );
+        if place == 0 {
+            self.cue = ("Struck", 0.7);
+        }
+    }
+}
