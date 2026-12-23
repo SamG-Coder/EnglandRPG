@@ -175,6 +175,18 @@ def rounded(far, reach):
     return np.sqrt(1 - (1 - x) ** 2)
 
 
+def corners(a, b, radius, count, steps=10):
+    """Numbers from a to b, close together at both ends, so that a round corner of a sheet comes out round."""
+    turn = radius * (1 - np.cos(np.linspace(0, np.pi / 2, steps, endpoint=False)))
+    return np.concatenate([a + turn, np.linspace(a + radius, b - radius, count), (b - turn)[::-1]])
+
+
+def cut_round(far, half, radius):
+    """Half the width of a sheet with round corners, so far from its end."""
+    x = np.minimum(far, radius)
+    return half - radius + np.sqrt(np.maximum(radius**2 - (radius - x) ** 2, 0))
+
+
 def quads(rows, columns, loop=False):
     a = np.arange(rows * columns).reshape(rows, columns)
     b = np.roll(a, -1, 0) if loop else a[1:]
@@ -189,13 +201,16 @@ def slab(p, n, half, uv, loop=False, back=True):
     half = np.broadcast_to(half, (rows, columns))
     n = unit(n)
     du = np.roll(p, -1, 0) - np.roll(p, 1, 0) if loop else np.gradient(p, axis=0)
-    du, dv = unit(du), unit(np.gradient(p, axis=1))
+    dv = np.gradient(p, axis=1)
+    # Out of the sheet at its ends and at its sides, at whatever angle its lines meet there.
+    eu, ev = unit(np.cross(dv, n)), unit(np.cross(n, du))
+    eu, ev = eu * np.sign((eu * du).sum(2, keepdims=True)), ev * np.sign((ev * dv).sum(2, keepdims=True))
     inner = lambda k: (np.r_[0, 0, 0:k, k - 1, k - 1], np.r_[2, 1, np.zeros(k, int), 1, 2], np.r_[-1, -1, np.zeros(k, int), 1, 1])
     i, li, si = inner(rows) if not loop else (np.arange(rows), np.zeros(rows, int), np.zeros(rows, int))
     j, lj, sj = inner(columns)
     ii, jj = np.meshgrid(i, j, indexing="ij")
     level = np.maximum(li[:, None], lj[None])
-    way = du[ii, jj] * (si * (li > 0))[:, None, None] + dv[ii, jj] * (sj * (lj > 0))[None, :, None]
+    way = eu[ii, jj] * (si * (li > 0))[:, None, None] + ev[ii, jj] * (sj * (lj > 0))[None, :, None]
     way = unit(way - n[ii, jj] * (way * n[ii, jj]).sum(2, keepdims=True)) * (level > 0)[..., None]
     turn = level * np.pi / 4
     c, s, h = np.cos(turn)[..., None], np.sin(turn)[..., None], half[ii, jj][..., None]
@@ -316,8 +331,11 @@ def rope(p, radius, loop=False, lay=6.6, seed=1):
         q = p + way * 0.50 * radius
         # Its yarns wind the other way.
         b = np.linspace(0, 2 * np.pi, 13)
-        bump = 0.075 * np.cos(4 * (b[None] + 1.6 * a[:, None]))
+        bump = 0.055 * np.cos(3 * (b[None] + 1.6 * a[:, None]))
         m = rod(q, 0.525 * radius, 12, loop, way, 2.0, True, bump)
+        # The threads of a linen swatch, drawn out along the yarns, serve as fibres.
+        s_, across = m.uv.T
+        m.uv = np.stack([0.30 * s_, across + 0.525 * radius * 1.6 * 2 * np.pi * turns / whole * s_ + 0.021 * k], 1)
         out.append(m)
     m = join(out)
     from scipy.spatial import cKDTree

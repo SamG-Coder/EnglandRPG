@@ -37,9 +37,9 @@ class Stuff(NamedTuple):
 HIDE = Stuff("leather", 0.52, 0.039, "calfskin", 0.1024, 0.707, 0.584)
 LINEN = Stuff("linen", 0.82, 0.028, "short-linen", 0.07658, 0.650, 0.816)
 WOOL = Stuff("wool", 0.86, 0.028, "brown-twill", 0.0896, 0.690, 0.849)
-WOOD = Stuff("wood", 0.50, 0.042, "ash", 0.32, 0.62, 0.62)
+WOOD = Stuff("wood", 0.60, 0.038, "ash", 0.32, 0.62, 0.62)
 IRON = Stuff("metal", 0.42, 0.20)
-HEMP = Stuff("other", 0.92, 0.028)
+HEMP = Stuff("other", 0.92, 0.028, "short-linen", 0.07658, 0.650, 0.816)
 
 
 class Shop:
@@ -137,7 +137,7 @@ class Thing:
         n = 0.5 * noise(m.p, 0.05, 71) + 0.5 * noise(m.p, 0.012, 72)
         rub = np.clip(0.55 * m.edge + worn, 0, 1) * np.clip(0.7 + 0.6 * n, 0, 1)
         light = c * (1 + 0.22 * n)[:, None] * (1 + 0.75 * rub)[:, None]
-        dust = np.clip(0.05 + 0.10 * noise(m.p, 0.03, 73), 0, 0.2) * (1 - rub)
+        dust = np.clip(0.025 + 0.045 * noise(m.p, 0.03, 73), 0, 0.09) * (1 - rub)
         self.add(m, HIDE, light, held, -0.10 * rub + 0.03 * n, dust)
 
     def iron(self, m, held, bright=0.0, rough=0.0):
@@ -517,23 +517,23 @@ def saddle(shop):
         it.add(m, HEMP, np.tile(linear((46, 30, 20)), (len(m.p), 1)), trunk(m.p))
 
     def boards(turn):
-        y, a = eased(HEAD, TAIL, 90), np.linspace(INNER, OUTER, 25)
-        yy, aa = np.meshgrid(y, a, indexing="ij")
         # The ends of a board are round.
-        end = np.minimum(yy - HEAD, TAIL - yy)
-        narrow = 1 - 0.48 * (1 - cord.rounded(end, 0.050))
-        aa = (INNER + OUTER) / 2 + (aa - (INNER + OUTER) / 2) * narrow
+        y, v = cord.corners(HEAD, TAIL, 0.042, 66), np.linspace(-1, 1, 25)
+        yy, vv = np.meshgrid(y, v, indexing="ij")
+        end, middle = np.minimum(yy - HEAD, TAIL - yy), (INNER + OUTER) / 2
+        half = cord.cut_round(end, (OUTER - INNER) / 2, 0.042)
+        aa = middle + vv * half
         p, n = tree(yy, aa, PAD + BOARD / 2)
-        rim = np.minimum(end, 0.5 * (OUTER - INNER) * narrow - np.abs(aa - (INNER + OUTER) / 2))
+        rim = np.minimum(end, half * (1 - np.abs(vv)))
         m = turn(seen(cord.slab(p, n, BOARD / 2, np.stack([yy, aa], 2)).smooth(), rim < 1, rim < 0.02))
         wooden(it, m, trunk(m.p), False, 0.8)
         # Linen stuffed with hair below them, down to the blanket. Its edge is round and its corners too.
-        y, a = eased(HEAD - 0.012, TAIL + 0.018, 104), eased(INNER - 0.010, OUTER + 0.020, 44)
-        yy, aa = np.meshgrid(y, a, indexing="ij")
-        end = np.minimum(yy - y[0], y[-1] - yy)
-        narrow = 1 - 0.46 * (1 - cord.rounded(end, 0.055))
-        rim = np.minimum(end, np.minimum(aa - a[0], a[-1] - aa))
-        aa = (a[0] + a[-1]) / 2 + (aa - (a[0] + a[-1]) / 2) * narrow
+        y, v = cord.corners(HEAD - 0.012, TAIL + 0.018, 0.050, 80), eased(-1, 1, 44)
+        yy, vv = np.meshgrid(y, v, indexing="ij")
+        end, middle = np.minimum(yy - y[0], y[-1] - yy), (INNER + OUTER) / 2 + 0.005
+        half = cord.cut_round(end, (OUTER - INNER) / 2 + 0.015, 0.050)
+        aa = middle + vv * half
+        rim = np.minimum(end, half * (1 - np.abs(vv)))
         full = np.sqrt(np.clip(1 - (1 - np.clip(rim / 0.013, 0, 1)) ** 2, 0, 1))
         low, n = back(yy, aa, 0.0040)
         high, _ = tree(yy, aa, PAD + 0.0012)
@@ -653,7 +653,7 @@ def dropped(shop, tree):
     top = np.maximum(((tree(SLOT, s, PAD + BOARD + 0.0047 - 0.014 * ramp(0.156, 0.141, s))[0] - shop.back(SLOT, s)[0]) * shop.back(SLOT, s)[1]).sum(1) * ramp(0.215, 0.140, s), covered(SLOT + 0 * s, s) + 0.0115 * ramp(0.345, 0.325, s) * ramp(0.15, 0.17, s) + 0.002)
     p, n = shop.back(SLOT, s, gaussian_filter1d(top, 2, mode="nearest"))
     wide = p[:, 0].argmax()
-    return p, n, wide, np.array([p[wide, 0] + 0.001, SLOT, FOOT + 0.142])
+    return p, n, wide, np.array([p[wide, 0] + 0.001, SLOT, FOOT + 0.1345])
 
 
 def leathers(shop, it, tree, turn):
@@ -666,20 +666,26 @@ def leathers(shop, it, tree, turn):
     out = np.concatenate([n[: wide + 1], np.repeat(X[None], 39, 0)])
     out = unit(gaussian_filter1d(np.stack([np.interp(np.linspace(0, 1, len(line)), np.linspace(0, 1, len(out)), out[:, i]) for i in range(3)], 1), 4, axis=0, mode="nearest"))
     # It is twisted below, so that the iron waits for the foot.
-    far = np.linalg.norm(np.diff(line, axis=0), axis=1)[::-1].cumsum()[::-1]
-    a = np.radians(76) * ramp(0.200, 0.012, np.append(far, 0))
+    far = np.append(np.linalg.norm(np.diff(line, axis=0), axis=1)[::-1].cumsum()[::-1], 0)
+    a = np.radians(76) * ramp(0.200, 0.012, far)
     out = np.stack([out[:, 0] * np.cos(a) + out[:, 1] * np.sin(a), out[:, 1] * np.cos(a) - out[:, 0] * np.sin(a), out[:, 2]], 1)
     track = cord.Track(cord.Air(), line, out=out)
-    wide_, thick = 0.0265, 0.0032
-    for lift in (0.0, thick + 0.0006):
-        m = turn(cord.strap(track, wide_, thick, lift))
-        it.hide(m, held(m.p), 0.92, 0.10)
+    wide_, thick, wire = 0.0265, 0.0032, 0.0032
+    # Down, round the upper bar of the iron and up again behind itself.
+    middle, flat = line + track.n * (thick + 0.0003), thick / 2 + 0.0003
+    bar, round_ = middle[-1], wire + thick / 2 + 0.0002
+    aside = (track.n * (flat + (round_ - flat) * ramp(0.026, 0.002, far))[:, None])[:-1]
+    r = np.linspace(0, np.pi, 13)[:, None]
+    ray = np.cos(r) * track.n[-1] - np.sin(r) * Z
+    path = np.concatenate([middle[:-1] + aside, bar + round_ * ray, (middle[:-1] - aside)[::-1]])
+    m = turn(cord.strap(cord.Track(cord.Air(), path, out=np.concatenate([track.n[:-1], ray, -track.n[-2::-1]])), wide_, thick, -thick / 2, bend=0.0))
+    it.hide(m, held(m.p), 0.92, 0.10)
     q, t, m_, b = track.at(0.105)
     it.buckle((q + m_ * (2 * thick + 0.0006), t, m_, b), wide_, held, turn, 0.0024)
     tip = track.part(0.105, 0.215)
     it.hide(turn(m := cord.strap(tip, wide_ * 0.95, thick, 2 * thick + 0.0012, ends=(1.0, 0.35))), held(turn(m).p), 0.92)
     # The iron: an arch with an eye for the strap, and a tread.
-    u, foot = unit(track.b[-1] * [1, 1, 0]), low * [1, 1, 0] + Z * FOOT
+    u, foot = unit(track.b[-1] * [1, 1, 0]), bar * [1, 1, 0] + Z * FOOT
     v = np.cross(Z, u)
     a = np.linspace(0, np.pi, 48)
     arch = foot + u * (IRONS * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.80)[:, None] + Z * (0.116 * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.86)[:, None]
@@ -692,17 +698,11 @@ def leathers(shop, it, tree, turn):
     grid = foot + u * (cc * (IRONS + 0.002))[..., None] + v * (dd * half)[..., None] - Z * (0.004 * (1 - cc**2))[..., None]
     m = turn(cord.slab(grid, np.broadcast_to(Z, grid.shape), 0.0032, np.stack([cc, dd], 2) * 0.05))
     it.iron(m, held(m.p), 0.55 * ramp(0.95, 0.3, np.abs((m.p - turn_place(turn, foot)) @ u) / IRONS), -0.03)
-    eye = foot + Z * 0.1245
+    eye = bar - Z * 0.0100
     box = np.array([[-1, -1], [-1, 1], [1, 1], [1, -1]]) * [wide_ / 2 + 0.0045, 0.0100]
     ring_ = cord.even(eye + box[:, :1] * u + box[:, 1:] * Z, 0.0025, True, 1.2)
-    m = turn(cord.rod(ring_, 0.0032, 9, True))
+    m = turn(cord.rod(ring_, wire, 9, True))
     it.iron(m, held(m.p), 0.30)
-    # The strap goes round the upper bar.
-    bar = eye + Z * 0.0100
-    r = np.linspace(0, np.pi, 11)[:, None]
-    bow_ = bar + 0.0052 * (np.cos(r) * -track.n[-1] - np.sin(r) * Z)
-    m = turn(cord.strap(cord.Track(cord.Air(), bow_, out=unit(bow_ - bar)), wide_, thick, -thick / 2, bend=0.0))
-    it.hide(m, held(m.p), 0.92)
 
 
 def turn_place(turn, p):
@@ -772,11 +772,13 @@ def sections(thing):
     for (layer, chart), parts in groups.items():
         count = 0
         for row, t, held in parts:
-            rows.append(row)
-            hold.append(held)
-            faces.append(t + first)
-            first += len(row)
-            count += len(t)
+            # Some corners of a strap that ends have no face.
+            used, t = np.unique(t, return_inverse=True)
+            rows.append(row[used])
+            hold.append(held[used])
+            faces.append(t.reshape(-1, 3) + first)
+            first += len(used)
+            count += len(faces[-1])
         out.append({"layer": layer, "triangles": count} | ({"chart": chart} if chart else {}))
     return np.concatenate(rows), np.concatenate(faces), np.concatenate(hold), out
 
