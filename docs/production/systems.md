@@ -123,10 +123,10 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 
 | Piece | In the game | Still being made |
 |---|---|---|
-| Light | | Sky by the hour, waiting on a page of its own |
+| Light | Sun, moon, sky, clouds and rain by the hour, dark nights, waiting for an hour, sunrise, noon, sunset or midnight | Eyes that measure what they see, warmer firelight, stars |
 | Wardrobe | Every item can be taken off and put on, with skin, hair and shirt below it. Hair as round threads, two fifths less memory on the card | Smaller corners, cloth in less time |
 | Swords | A second sword with its own mass, drawing, putting away and changing | Scabbard on the belt, four more swords |
-| Torch | A torch in the left hand | Lighting it at a hearth, burning down, rain, a lantern |
+| Torch | A torch lit at a hearth, which burns for an hour, goes out in rain or water and leaves a stump, and a horn lantern | Hands that hold it closer to the hearth, a torch in a fight |
 | Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
 | Rest | A stool and a bed in his mother's house, sleeping until morning | Eating and drinking, all seats and beds |
 | People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
