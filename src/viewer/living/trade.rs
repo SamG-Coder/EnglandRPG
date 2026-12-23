@@ -231,6 +231,8 @@ impl Trade {
 fn refusal(no: No, he: &str, price: Option<u32>, buys: bool, owner: Option<&str>) -> String {
     let price = price.map(written).unwrap_or_default();
     match no {
+        No::Money(0) if buys => format!("{he} asks {price}. You have no money."),
+        No::Money(0) => format!("{he} would give {price}, but has no money."),
         No::Money(has) if buys => format!("{he} asks {price}. You have only {}.", written(has)),
         No::Money(has) => format!("{he} would give {price}, but has only {}.", written(has)),
         No::Strange => format!("{he} has no use for it."),
@@ -625,6 +627,10 @@ mod tests {
         assert_eq!(it.parish.man.purse.sum(), 16);
         let (_, line) = find(&it, Shelf::Buy, "Scabbard");
         assert_eq!(line.notes[2], "He asks 6d. You have only 4d.");
+        let mut poor = smithy(5, 9.);
+        poor.parish.man.purse = Purse::default();
+        let (_, line) = find(&poor, Shelf::Buy, "Scabbard");
+        assert_eq!(line.notes[2], "He asks 6d. You have no money.");
         // It is his now, and could go back.
         let (row, line) = find(&it, Shelf::Sell, blade);
         let back = "He takes it back for what you gave.";
