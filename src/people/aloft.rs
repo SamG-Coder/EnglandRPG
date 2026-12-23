@@ -41,7 +41,8 @@ const WALK: [f32; 7] = [0.39, 0.33, -0.15, 1.23, 0., -0.20, -0.14];
 const RUN: [f32; 7] = [0.71, 0.75, -0.10, 0.80, 0.25, -0.18, -0.14];
 const THROUGH: [f32; 7] = [0.57, 0.10, 0.66, 0.44, 0.11, -0.27, -0.15];
 const DASH: [f32; 7] = [0.84, 0.10, 0.75, 0.05, 0.20, -0.15, -0.14];
-const GUARD: [f32; 7] = [0.50, 0.80, -0.30, 1.00, 0.10, -0.20, -0.14];
+/// None of the strokes in the tests of the fight comes near it here.
+const GUARD: [f32; 7] = [-0.53, 0.56, -0.82, 1.27, 0.45, -0.29, -0.16];
 /// A search found these three. The way from one to the next is clear of the
 /// sword at his side, of his other arm and of his face.
 const BEFORE: [f32; 7] = [0.14, 0.41, 0.76, 1.62, -0.14, -0.48, 0.05];
