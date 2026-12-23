@@ -105,7 +105,7 @@ fn has_a_reason(
             assert!(far <= walked(first.1, it.now) + 0.01, "{far}");
             origin.insert(who.into(), first);
         }
-        How::Missed => unreachable!(),
+        How::Missed | How::Found => unreachable!(),
     }
 }
 
@@ -396,5 +396,6 @@ fn known(it: &Parish, who: &str, how: How) -> Known {
         who: true,
         there: [1., 2.],
         lost: None,
+        why: Default::default(),
     }
 }

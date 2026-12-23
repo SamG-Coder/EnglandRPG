@@ -140,19 +140,34 @@ fn heard(floor: &Footing, [at, ears]: [Vec2; 2], over: f32) -> Option<f32> {
     (left > walls).then(|| ((left - walls) / over).min(1.))
 }
 
+/// How bright it burns: a metre away, and on whoever has it in his hand.
+fn bright(it: &Thing) -> [f32; 2] {
+    if it.kind == "lantern" { CANDLE } else { TORCH }
+}
+
 impl Parish {
     /// Lux on the player at this point from everything that burns: what he has
     /// in his hand, what others carry, and what lies on the ground.
     pub fn firelight(&self, at: Vec2) -> f32 {
-        let bright = |it: &Thing| if it.kind == "lantern" { CANDLE } else { TORCH };
         let own = self.man.torch.iter().filter(|it| it.lit);
+        self.glow(at, own.map(|it| bright(it)[1]).sum())
+    }
+
+    /// The same on something that lies there while the player is so far away.
+    pub fn firelight_from(&self, at: Vec2, far: f32) -> f32 {
+        let own = self.man.torch.iter().filter(|it| it.lit);
+        let own = own.map(|it| bright(it)[0] / far.powi(2).max(1.));
+        self.glow(at, own.sum())
+    }
+
+    fn glow(&self, at: Vec2, own: f32) -> f32 {
         let carried = (self.lights.iter())
             .filter_map(|(who, it)| Some((Vec2::from(self.folk.get(who)?.at), it)));
         let lying = (self.lying.iter()).map(|it| (Vec3::from(it.at).truncate(), &it.thing));
         let others = (carried.chain(lying))
             .filter(|(_, it)| it.lit)
             .map(|(from, it)| bright(it)[0] / from.distance_squared(at).max(1.));
-        own.map(|it| bright(it)[1]).chain(others).sum()
+        own + others.sum::<f32>()
     }
 
     /// Metres at which somebody at this point is known by his face now.

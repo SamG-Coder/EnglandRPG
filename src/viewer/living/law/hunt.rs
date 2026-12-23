@@ -5,8 +5,8 @@
 //! `parish::Fight::foes`. An errand leads each of them to where he last saw
 //! him, and the fight does the rest.
 use super::*;
-use crate::parish::{Errand, HURRY, Witness, has_to_come};
-use minds::{RUNS, Sights, TALKS, at, go, is_guard, yard};
+use crate::parish::{Errand, HURRY, Known, Witness, has_to_come};
+use minds::{NEXT, RUNS, STANDS, Sights, TALKS, at, go, is_guard, table, yard};
 
 /// How near they mean to come to him, in metres, and from where one of them
 /// can lay hands on him. C
@@ -28,6 +28,10 @@ const CALLS: f32 = 8.;
 const AGAIN: f32 = 7.;
 /// Whoever sees him with a bare blade so near to a dead man knows who did it.
 const BESIDE: f32 = 4.;
+/// Whoever looks for him so many metres away from him has lost him, and so
+/// many seconds go by until somebody calls the others to him again. C
+const LOSES: f32 = 20.;
+const POINTS: f32 = 12.;
 /// Seconds from his death until it begins to be dark, and until it is.
 const SEES: f32 = 3.;
 const DIMS: f32 = 1.6;
@@ -42,11 +46,13 @@ pub(super) struct Hunt {
     beside: f32,
     /// He lies there and waits until they find him.
     waits: bool,
+    /// Seconds until somebody points him out to the others again.
+    points: f32,
     /// Seconds since they have killed him.
     dead: Option<f32>,
 }
 
-fn is_killing(deed: &Deed) -> bool {
+pub(super) fn is_killing(deed: &Deed) -> bool {
     deed.what == What::Killed && deed.is_open()
 }
 
@@ -104,7 +110,7 @@ pub(super) fn is_red_handed(deed: &Deed, now: &Now) -> bool {
 
 impl Law {
     /// One of the lines for this case, with the name of whoever was killed.
-    fn line_of(&mut self, case: &str, who: &str, d: usize, now: &Now) -> Option<String> {
+    pub(super) fn line_of(&mut self, case: &str, who: &str, d: usize, now: &Now) -> Option<String> {
         let dead = now.parish.deeds[d].to.as_deref();
         let holes = [("who", dead.map_or("a man", words::name))];
         self.book.say(case, who, now.parish.now, &holes)
@@ -136,8 +142,9 @@ impl Law {
     }
 
     /// Who goes where because of it: at him whoever knows that it was he, and
-    /// to the cry whoever has only heard that. Somebody who does not see him
-    /// fetches the constable.
+    /// to the cry or to the dead man whoever has only heard of that. Those who
+    /// believe that it was he come with the constable and stand round him.
+    /// Somebody who does not see him fetches the constable.
     pub(super) fn chase(&self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
         let deed = &now.parish.deeds[d];
         let constable = Self::serves(now, None);
@@ -145,23 +152,35 @@ impl Law {
         if let Some(there) = at(now, &constable).filter(|_| !deed.known.contains_key(&constable)) {
             let far = |who: &String| at(now, who).map_or(f32::MAX, |at| at.distance(there));
             let goes = |who: &&String| {
-                let free = !sights.contains_key(*who) && !close(who, HIM);
-                free && deed.knows(who).is_some() && now.parish.awake(who)
+                let free = !sights.contains_key(*who) && !close(who, HIM) && !is_guard(who);
+                let tells = deed.known.get(*who).is_some_and(|it| !it.is_vague());
+                free && tells && now.parish.awake(who)
             };
             let who = (deed.known.keys().filter(goes)).min_by(|a, b| far(a).total_cmp(&far(b)));
             all.extend(who.map(|who| (who.clone(), go(there, TALKS, HURRY))));
         }
-        let comes = |(who, known): (&String, &crate::parish::Known)| {
-            let can = can_strike(who, sights.contains_key(who), now);
-            can.then(|| (who.clone(), if known.who { CLOSES } else { TALKS }))
+        let comes = |(who, known): (&String, &Known)| {
+            let seen = sights.contains_key(who);
+            let row = now.cast.iter().skip(1).position(|it| it == who);
+            let can = can_strike(who, seen, now) && (known.who || !is_guard(who));
+            let near = match row.filter(|_| seen && known.is_sure()) {
+                _ if known.who => CLOSES,
+                Some(row) if *who != constable => STANDS + NEXT * row as f32,
+                _ => TALKS,
+            };
+            let pace = if known.who || known.is_vague() {
+                RUNS
+            } else {
+                HURRY
+            };
+            can.then(|| (who.clone(), near, pace, known.who))
         };
-        let come: Vec<(String, f32)> = deed.known.iter().filter_map(comes).collect();
-        for (who, near) in come {
+        let come: Vec<_> = deed.known.iter().filter_map(comes).collect();
+        for (who, near, pace, after) in come {
             if let Some(to) = Self::seek(d, &who, sights, now) {
-                let on = sights
-                    .get(&who)
-                    .map_or(Vec2::ZERO, |_| self.ahead(&who, now));
-                all.push((who, go(to + on, near, RUNS)));
+                let seen = sights.get(&who).filter(|_| after);
+                let on = seen.map_or(Vec2::ZERO, |_| self.ahead(&who, now));
+                all.push((who, go(to + on, near, pace)));
             }
         }
         all
@@ -183,13 +202,13 @@ impl Law {
     /// does.
     pub(super) fn hunts(&mut self, sights: &Sights, now: &mut Now) -> bool {
         let free = self.hunt.yields.is_none() && !lies(now);
-        let home = yard()[0].to_array();
+        let home = [yard()[0], table()].map(|at| at.to_array());
         let mut foes = BTreeMap::new();
         for (d, deed) in now.parish.deeds.iter().enumerate() {
             for (who, known) in &deed.known {
                 let seen = sights.get(who).is_some_and(|it| it.knows);
                 // He is still on his way to where he has seen him.
-                let after = seen || known.lost.is_none() && known.there != home;
+                let after = seen || known.lost.is_none() && !home.contains(&known.there);
                 if free
                     && is_killing(deed)
                     && known.who
@@ -225,6 +244,49 @@ impl Law {
             self.again = AGAIN;
         }
         true
+    }
+
+    /// Somebody sees him who knows what he has done. If others are after him
+    /// and do not know where he is he calls them, and it begins again.
+    pub(super) fn points_out(&mut self, sights: &Sights, now: &mut Now) {
+        self.hunt.points -= THINKS;
+        if self.hunt.points > 0. || self.hunt.yields.is_some() || lies(now) {
+            return;
+        }
+        let him = now.view.eye.truncate();
+        let knows = |who: &String| {
+            let his = |it: &Deed| is_killing(it) && it.knows(who).is_some();
+            (now.parish.deeds.iter())
+                .position(his)
+                .filter(|_| !close(who, HIM))
+        };
+        let near = (sights.iter())
+            .filter(|(_, it)| it.knows)
+            .filter_map(|(who, it)| Some((who.clone(), it.far, knows(who)?)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((who, _, d)) = near else {
+            return;
+        };
+        let from = at(now, &who).unwrap_or(him);
+        let mut hear = now.parish.who_hears(now.floor, from, SHOUT);
+        hear.retain(|it| {
+            let far = |known: &Known| him.distance(known.there.into()) > LOSES;
+            let gone = |known: &Known| known.lost.is_some() || far(known);
+            let known = now.parish.deeds[d].knows(&it.who).filter(|it| gone(it));
+            known.is_some() && !sights.contains_key(&it.who) && !close(&it.who, HIM)
+        });
+        if hear.is_empty() {
+            return;
+        }
+        self.hunt.points = POINTS;
+        if let Some(line) = self.line_of("there he is", &who, d, now) {
+            self.say(&who, None, line, SHOUT);
+        }
+        for it in hear {
+            if let Some(known) = now.parish.deeds[d].known.get_mut(&it.who) {
+                (known.there, known.lost) = (him.to_array(), None);
+            }
+        }
     }
 
     /// Whoever of them has a sword gets the place against him, and nobody else

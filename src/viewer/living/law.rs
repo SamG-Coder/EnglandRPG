@@ -3,8 +3,10 @@
 //! who hear it come. Whoever was robbed asks for his own, and after a no the
 //! constable does. At night the watch asks who goes there, and the lord's men
 //! let nobody into the barn. The player answers with X, or says no with N.
-//! Whoever has killed somebody is asked nothing any more (`hunt`). No sign on
-//! the screen tells him what others know. He sees and hears it from them.
+//! Whoever has killed somebody is asked nothing any more (`hunt`). If nobody
+//! saw it they find the dead man (`finds`) and think of who it could have been
+//! (`suspects`). No sign on the screen tells him what others know. He sees and
+//! hears it from them.
 use super::*;
 use crate::{
     footing::EYE,
@@ -17,8 +19,10 @@ use glam::Vec2;
 use legend::kept;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+mod finds;
 mod hunt;
 mod minds;
+mod suspects;
 mod watch;
 pub(super) mod words;
 
@@ -100,6 +104,8 @@ pub(super) struct Law {
     speaks: f32,
     led: Option<Kept>,
     hunt: hunt::Hunt,
+    search: finds::Search,
+    suspects: suspects::Suspects,
     watch: watch::Watch,
     book: Words,
 }
@@ -194,12 +200,17 @@ impl System for Law {
         self.blade(now);
         Self::blows(now);
         self.stays(now);
+        self.resists(now);
         self.closes_in(now);
+        self.search_goes_on(now);
+        self.suspicion_goes_on(now);
         let deeds = now.parish.deeds.len();
         let free = self.led.is_none() && !now.parish.is_held();
         if free && (self.rest <= 0. || deeds != self.deeds) {
             if deeds > self.deeds {
                 Self::rustle(now);
+                Self::falls(self.deeds, now);
+                self.was_with(self.deeds, now);
                 self.speaks = self.speaks.max(NOTICES);
             }
             (self.rest, self.deeds) = (THINKS, deeds);
@@ -331,7 +342,7 @@ impl Law {
         }
     }
 
-    /// He has struck somebody, or worse.
+    /// He has struck somebody, or worse. A killing is where the dead man lies.
     fn blows(now: &mut Now) {
         let time = now.parish.now;
         for (to, what) in done(&now.parish.fight.news) {
@@ -342,8 +353,14 @@ impl Law {
             // Nothing worse can be done to him who is dead.
             if !now.parish.is_dead(&to) && !now.parish.deeds.iter().any(same) {
                 let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
-                let at = now.view.eye - EYE * Vec3::Z;
+                let killed = minds::at(now, &to).filter(|_| what == What::Killed);
+                let at = killed.map_or(now.view.eye - EYE * Vec3::Z, |at| {
+                    at.extend(now.floor.ground_height(at))
+                });
                 (now.parish).did(what, Some(&to), kind.as_deref(), at);
+                if what >= What::Wounded {
+                    now.parish.man.blood = Some(time);
+                }
             }
         }
     }
@@ -367,16 +384,19 @@ impl Law {
                 Wants::Back => now.parish.give_back(d),
                 Wants::Pay(sum) => now.parish.pay_back(d, sum),
                 Wants::Sword => now.parish.hand_over(),
-                Wants::Word | Wants::Come | Wants::Yield => true,
+                Wants::Word | Wants::Come | Wants::Yield | Wants::Account => true,
             };
         self.lines.clear();
         (self.speaks, self.again, self.rest) = (0., BREATH, 0.);
+        let doubted = Self::is_doubted(&asked, now);
         let deed = &mut now.parish.deeds[d];
         if let Some(line) = words::replies(&asked, deed, done) {
             self.say(&asked.who, None, line, TALK);
         }
         match asked.wants {
             Wants::Word => self.sends(d, &asked.who, done, now),
+            Wants::Account => Self::accounts(&asked, done, now),
+            Wants::Come if !done && doubted => self.turn_on_him(d, now),
             Wants::Come => self.arrest(&asked, done, now),
             Wants::Yield => self.yields(now),
             _ if !done => {

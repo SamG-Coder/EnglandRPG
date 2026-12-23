@@ -3,7 +3,7 @@
 //! pillory, and then he loses his head. Drawn blood begins with the whip, and
 //! whoever kills dies for it. That order is the author's (C).
 //! docs/history/punishments.md says what is known of each of them.
-use super::{DAY, Moment, Parish, Slot, Thing, What};
+use super::{DAY, Known, Moment, Parish, Slot, Thing, What};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -167,7 +167,8 @@ impl Parish {
         let dies = |what: What| self.sentence(what) == Sentence::Beheaded;
         // What he took he can still give back.
         let lost = (self.deeds.iter()).any(|it| {
-            it.is_open() && !it.known.is_empty() && it.what != What::Took && dies(it.what)
+            let known = it.known.values().any(Known::blames);
+            it.is_open() && known && it.what != What::Took && dies(it.what)
         });
         !lost && self.led.is_none() && self.doom.is_none() && self.asked.is_none()
     }
@@ -176,7 +177,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{How, Kinds, Known};
+    use crate::parish::{How, Kinds};
     use Sentence::*;
     use glam::Vec3;
 
@@ -351,6 +352,7 @@ mod tests {
                 who: true,
                 there: [0.; 2],
                 lost: None,
+                why: Default::default(),
             };
             it.deeds[deed].known.insert("nicholas".into(), news);
             deed

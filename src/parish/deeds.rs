@@ -2,8 +2,8 @@
 //! anybody knows of it or not. Nobody knows of one without a reason: he saw
 //! it, he heard somebody cry out, or he was told. News goes on foot.
 use super::{
-    Act, At, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Rounds, SHOUT, Sentence,
-    Somebody, TALK, Thing,
+    Act, At, DAY, Days, GUARDS, Job, Kinds, Lying, Moment, PEOPLE, Parish, Reason, Rounds, SHOUT,
+    Sentence, Somebody, TALK, Thing, death,
     money::Purse,
     rounds::CLOCK,
     things::{Slot, heap, one_of},
@@ -63,7 +63,12 @@ pub enum How {
     Missed,
     /// This one told him.
     Told(String),
+    /// He saw the dead man lying there.
+    Found,
 }
+
+/// What somebody has seen or heard that speaks against the player.
+pub type Hints = BTreeSet<Reason>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +84,10 @@ pub struct Known {
     /// Since when he has given up looking for him.
     #[serde(default)]
     pub lost: Option<Moment>,
+    /// Why he thinks that it was the player, if he does not know who has
+    /// killed somebody.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub why: Hints,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -90,6 +99,7 @@ pub struct Deed {
     pub to: Option<String>,
     /// The kind of thing that he took, or of the blade.
     pub with: Option<String>,
+    /// Where he did it, or where the dead man lies.
     pub at: [f32; 3],
     /// How the thing lay there.
     #[serde(default)]
@@ -113,6 +123,18 @@ pub struct Deed {
     pub told: Option<Moment>,
     #[serde(default)]
     pub known: BTreeMap<String, Known>,
+    /// Since when it is known that somebody is dead, and since when he is
+    /// missed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<Moment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missed: Option<Moment>,
+    /// What people saw then without knowing what it meant.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hints: BTreeMap<String, Hints>,
+    /// When the constable has asked him what he knows of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<Moment>,
 }
 
 /// What somebody wants from him who stands before him.
@@ -131,6 +153,8 @@ pub enum Wants {
     Come,
     /// He is to give up to those who are after him.
     Yield,
+    /// That he says what he knows of somebody's death.
+    Account,
 }
 
 /// Somebody waits for his answer.
@@ -211,7 +235,7 @@ impl What {
 
 impl Known {
     /// He has it from a cry, or only sees that something is gone.
-    fn is_vague(&self) -> bool {
+    pub fn is_vague(&self) -> bool {
         matches!(self.how, How::Heard | How::Missed)
     }
 
@@ -233,7 +257,7 @@ impl Deed {
 
     /// People still tell each other of it, settled or not.
     pub fn is_talked_about(&self, now: Moment) -> bool {
-        now.since(self.when) < STALE && !self.known.is_empty()
+        now.since(self.found.unwrap_or(self.when)) < STALE && !self.known.is_empty()
     }
 
     /// Whether this is what he took, by its kind and its owner.
@@ -242,17 +266,27 @@ impl Deed {
     }
 
     /// Whether this would tell him more than he knows already.
-    fn is_news(&self, who: &str, knows: bool, vague: bool) -> bool {
-        who != self.by
-            && (self.known.get(who)).is_none_or(|old| knows && !old.who || old.is_vague() && !vague)
+    fn is_news(&self, who: &str, news: &Known) -> bool {
+        let more = |old: &Known| {
+            news.who && !old.who
+                || old.is_vague() && !news.is_vague()
+                || !old.who && !news.why.is_subset(&old.why)
+        };
+        who != self.by && self.known.get(who).is_none_or(more)
     }
 
-    fn learn(&mut self, who: &str, news: Known) -> bool {
-        let more = self.is_news(who, news.who, news.is_vague());
-        if more {
-            self.known.insert(who.into(), news);
+    pub(super) fn learn(&mut self, who: &str, mut news: Known) -> bool {
+        if !self.is_news(who, &news) {
+            return false;
         }
-        more
+        if self.what == What::Killed && !news.is_vague() {
+            self.found.get_or_insert(news.since);
+        }
+        if let Some(old) = self.known.get_mut(who) {
+            news.why.append(&mut old.why);
+        }
+        self.known.insert(who.into(), news);
+        true
     }
 
     /// He tells others about it. Nobody gives away his own household, and a
@@ -280,6 +314,10 @@ impl Parish {
             complained: None,
             told: None,
             known: BTreeMap::new(),
+            found: None,
+            missed: None,
+            hints: BTreeMap::new(),
+            answered: None,
         });
         self.deeds.len() - 1
     }
@@ -297,9 +335,10 @@ impl Parish {
         self.buried.insert(who.into());
     }
 
-    /// Somebody knows that he has killed, and he has not paid for it.
+    /// Somebody knows that he has killed, and he has not paid for it. Nobody
+    /// gives away his own household.
     pub fn is_hunted(&self) -> bool {
-        let lives = |(who, it): (&String, &Known)| it.who && !self.is_dead(who);
+        let lives = |(who, it): (&String, &Known)| it.who && !self.is_dead(who) && !close(who, HIM);
         let known = |it: &Deed| it.known.iter().any(lives);
         (self.deeds.iter()).any(|it| it.what == What::Killed && it.is_open() && known(it))
     }
@@ -318,8 +357,21 @@ impl Parish {
             who: knows,
             there: there.to_array(),
             lost: None,
+            why: Hints::new(),
         };
         it.learn(who, news)
+    }
+
+    /// He hears how somebody cries out there and falls.
+    pub fn hears_fall(&mut self, deed: usize, who: &str) -> bool {
+        let place = self.deeds[deed].place();
+        self.learns(deed, who, How::Heard, false, place)
+    }
+
+    /// He sees that somebody lies dead there.
+    pub fn finds_dead(&mut self, deed: usize, who: &str) -> bool {
+        let place = self.deeds[deed].place();
+        self.learns(deed, who, How::Found, false, place)
     }
 
     /// Somebody could see him do it now, while he stands at this point. What
@@ -387,7 +439,8 @@ impl Parish {
             .filter(|(other, person)| {
                 let at = Vec2::from(person.at);
                 from.distance(at) < EARSHOT
-                    && it.is_news(other, known.who, false)
+                    && it.is_news(other, &known)
+                    && !self.is_dead(other)
                     && minds(other)
                     && talks(person.does)
                     && known.reaches(at, self.now)
@@ -399,15 +452,15 @@ impl Parish {
         }
         let hear = self.who_hears(floor, from, TALK);
         near.retain(|other| {
-            other != who
-                && hear.iter().any(|it| it.who == *other)
-                && self.learns(
-                    deed,
-                    other,
-                    How::Told(who.into()),
-                    known.who,
-                    known.there.into(),
-                )
+            let news = Known {
+                how: How::Told(who.into()),
+                since: self.now,
+                at: self.folk[other].at,
+                lost: None,
+                ..known.clone()
+            };
+            let hears = other != who && hear.iter().any(|it| it.who == *other);
+            hears && self.deeds[deed].learn(other, news)
         });
         near
     }
@@ -420,7 +473,8 @@ impl Parish {
         let dead: Vec<bool> = (Rounds::all().rounds.iter())
             .map(|it| dead(&it.who))
             .collect();
-        let fresh = |it: &&mut Deed| it.is_talked_about(end) && !it.what.is_stay();
+        let officer = Some(constable()).filter(|who| !self.is_dead(who));
+        let fresh = |it: &&mut Deed| it.is_lost() || it.is_talked_about(end) && !it.what.is_stay();
         let mut told: Vec<&mut Deed> = self.deeds.iter_mut().filter(fresh).collect();
         if told.is_empty() {
             return;
@@ -439,6 +493,7 @@ impl Parish {
             };
             let stands: Vec<Option<Vec2>> = (0..all.rounds.len()).map(stand).collect();
             for deed in &mut told {
+                death::goes_by(deed, now, &stands, officer);
                 for (teller, from) in all.rounds.iter().zip(&stands) {
                     let Some((known, from)) = (deed.teller(&teller.who).cloned()).zip(*from) else {
                         continue;
@@ -461,13 +516,15 @@ impl Parish {
                 }
             }
         }
+        self.suspect();
     }
 }
 
 /// What comes of it.
 impl Parish {
     /// Somebody is after him and not far away, or waits for his answer. While
-    /// that is so he cannot sleep, and no hour goes by in the dark.
+    /// that is so he cannot sleep, and no hour goes by in the dark. For a
+    /// killing they do not give up, wherever he is.
     pub fn sought(&self) -> bool {
         let comes = |(who, known): (&String, &Known)| {
             let near = |at: [f32; 2]| Vec2::from(at).distance(known.there.into()) < CLOSE;
@@ -475,7 +532,7 @@ impl Parish {
             after && self.folk.get(who).is_some_and(|it| near(it.at))
         };
         let after = |it: &Deed| it.is_open() && it.known.iter().any(comes);
-        self.asked.is_some() || self.deeds.iter().any(after)
+        self.asked.is_some() || self.is_accused() || self.deeds.iter().any(after)
     }
 
     /// Where he has what he took then, if he still has it.

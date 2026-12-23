@@ -28,9 +28,10 @@ const AGAIN: f32 = 5.;
 const WAITS: f32 = 18.;
 /// He sees from this near that nobody is where he looked for him.
 const ARRIVED: f32 = 2.7;
-/// Seconds of the village for which he looks about there, and after which he
-/// looks for him once more. C
+/// Seconds of the village for which he looks about there, or stands by a dead
+/// man, and after which he looks for him once more. C
 const LOOKS: f64 = 120.;
+const STANDS_BY: f64 = 900.;
 const LATER: f64 = 3. * 3600.;
 /// A blade that is out for so many seconds of the village is a matter for the
 /// constable, or one that he has seen before within so many. C
@@ -62,6 +63,14 @@ pub(super) fn yard() -> [Vec2; 2] {
         let [at, front] = all.places[place].spot(0);
         [at, at + front]
     })
+}
+
+/// The table in his house. Whoever wants him for a killing goes in there too.
+pub(super) fn table() -> Vec2 {
+    let all = Rounds::all();
+    let house = PEOPLE.get(HIM).and_then(|it| it.house.as_ref());
+    let place = house.and_then(|house| all.place(&format!("{house}-table")));
+    place.map_or(yard()[0], |place| all.places[place].spot(0)[0])
 }
 
 pub(super) fn at(now: &Now, who: &str) -> Option<Vec2> {
@@ -175,14 +184,19 @@ impl Law {
             .collect();
         hunt::keep(&mut sights, now);
         self.steps(&sights, now);
+        self.remembers(&sights, now);
         for &d in &open {
             self.look(d, &sights, flame, now);
+            self.finds(d, now);
+            self.misses(d, now);
         }
+        now.parish.suspect();
         for d in 0..deeds {
             if now.parish.deeds[d].is_talked_about(time) {
                 self.talk(d, now);
             }
         }
+        self.points_out(&sights, now);
         let hunted = self.hunts(&sights, now);
         if !hunted {
             self.greets(&sights, now);
@@ -210,6 +224,7 @@ impl Law {
         if !hunted {
             self.ask(&open, &sights, now);
             self.orders(&open, &sights, now);
+            self.shuns(&sights, now);
         }
     }
 
@@ -238,6 +253,8 @@ impl Law {
         let owners = Self::owners(now, deed);
         let loot = now.parish.loot(d);
         let shows = matches!(loot, Some(At::Hand | At::Sword | At::Rope | At::Worn(_)));
+        let asks = Self::doubts(d, now).filter(|_| what == What::Killed);
+        let asks = |who: &str| asks.as_ref().is_some_and(|(by, _)| by == who);
         for (who, seen) in sights {
             if post.is_some() && now.parish.keeps(who) != post {
                 continue;
@@ -249,7 +266,8 @@ impl Law {
                 self.reacts(d, who, seen, now);
             }
             let known = now.parish.deeds[d].known.get_mut(who);
-            let same = |it: &&mut Known| it.who && seen.knows || post.is_some() && shown;
+            let follows = |it: &Known| it.is_sure() || asks(who);
+            let same = |it: &&mut Known| follows(it) && seen.knows || post.is_some() && shown;
             if let Some(known) = known.filter(same) {
                 (known.there, known.lost) = (him.to_array(), None);
             }
@@ -346,6 +364,7 @@ impl Law {
             } else if now.parish.deeds[d].what == What::Killed {
                 if let Some(to) = told.iter().find(|to| has_to_come(to)) {
                     self.names_him(d, &who, to, now);
+                    self.tells_why(d, &who, to, now);
                 }
             } else if let Some(owner) = owner.as_ref().filter(|owner| told.contains(owner)) {
                 let line = words::tells(&now.parish.deeds[d], owner, now.kinds);
@@ -416,7 +435,7 @@ impl Law {
     fn wants(&self, d: usize, now: &Now) -> Option<(String, Wants)> {
         let deed = &now.parish.deeds[d];
         if deed.what == What::Killed {
-            return None;
+            return Self::doubts(d, now);
         }
         if deed.what.is_stay() {
             return Self::minds(d, now);
@@ -449,12 +468,16 @@ impl Law {
         Some((constable, if no { Wants::Come } else { back }))
     }
 
-    /// Where somebody looks for him: where he last saw him, then at his house.
-    /// After that he gives up until he sees him, or tries again some hours
-    /// later. Whoever keeps watch does not leave it for that.
+    /// Where somebody looks for him: where he last saw him, then at his house,
+    /// and for a killing in there too. After that he gives up until he sees
+    /// him, or tries again some hours later. Whoever keeps watch does not leave
+    /// it for that.
     pub(super) fn seek(d: usize, who: &str, sights: &Sights, now: &mut Now) -> Option<Vec2> {
         let (time, at, home) = (now.parish.now, at(now, who)?, yard()[0]);
+        let asks = Self::doubts(d, now).is_some_and(|(by, _)| by == who);
+        let there = self::at(now, now.parish.deeds[d].to.as_deref().unwrap_or_default());
         let deed = &mut now.parish.deeds[d];
+        let (killed, place) = (deed.what == What::Killed, deed.place());
         let sees = deed.is_open() && sights.contains_key(who);
         let kills = deed.what == What::Killed && sees;
         if is_guard(who) && !kills && !Self::reaches(deed, who) {
@@ -462,9 +485,19 @@ impl Law {
         }
         let stays = deed.what.is_stay() || is_guard(who);
         let known = deed.known.get_mut(who)?;
-        let ends = !known.who || stays;
+        let ends = !(known.is_sure() || asks) || stays;
+        let last = if killed { table() } else { home };
+        if killed && !ends && !sees && there.is_none() && known.there == place.to_array() {
+            // Nobody lies there any more.
+            known.there = home.to_array();
+        }
+        let looks = if ends && finds::stands_by(known) {
+            STANDS_BY
+        } else {
+            LOOKS
+        };
         if let Some(since) = known.lost {
-            if time.since(since) < LOOKS {
+            if time.since(since) < looks {
                 return Some(known.there.into());
             }
             if ends || time.since(since) < LATER {
@@ -473,8 +506,10 @@ impl Law {
             (known.lost, known.there) = (None, home.to_array());
         }
         if !sees && at.distance(known.there.into()) < ARRIVED {
-            if ends || known.there == home.to_array() {
+            if ends || known.there == last.to_array() {
                 known.lost = Some(time);
+            } else if known.there == home.to_array() {
+                known.there = last.to_array();
             } else {
                 known.there = home.to_array();
             }
@@ -483,11 +518,13 @@ impl Law {
     }
 
     /// Who goes where because of it.
-    fn errands(&self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
+    fn errands(&mut self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
         let deed = now.parish.deeds[d].clone();
         let open = deed.is_open();
         if deed.what == What::Killed && open {
-            return self.chase(d, sights, now);
+            let mut all = self.searches(d, now);
+            all.extend(self.chase(d, sights, now));
+            return all;
         }
         let constable = Self::serves(now, deed.to.as_deref());
         // Whoever is nearest to somebody goes and tells him.
@@ -621,6 +658,15 @@ impl Law {
     /// for a no, and so does the watch. The constable comes after him.
     fn leaves(&mut self, asked: Asked, now: &mut Now) {
         (now.parish.asked, self.again) = (None, AGAIN);
+        if asked.wants == Wants::Account {
+            return Self::accounts(&asked, false, now);
+        }
+        if Self::is_doubted(&asked, now) {
+            if let Some(line) = words::replies(&asked, &now.parish.deeds[asked.deed], false) {
+                self.say(&asked.who, None, line, SHOUT);
+            }
+            return self.turn_on_him(asked.deed, now);
+        }
         let deed = &mut now.parish.deeds[asked.deed];
         if asked.wants == Wants::Word {
             deed.refused.insert(asked.who.clone());

@@ -927,6 +927,65 @@
       "john-carter": [
         "Hold him. I have a rope."
       ]
+    },
+    "a dead man": {
+      "anybody": [
+        "Come here, all of you. {Who} lies here dead.",
+        "{Who} is dead. Somebody has killed him.",
+        "Help, all of you. {Who} lies here, and he is dead."
+      ],
+      "henry-rogerson": [
+        "Everybody to me. {Who} lies here dead.",
+        "{Who} has been killed. Everybody to me."
+      ],
+      "alan": [
+        "Help. {Who} lies here, and he is dead.",
+        "Come here, quick. {Who} is dead."
+      ]
+    },
+    "he lies there": {
+      "anybody": [
+        "{Who} lies there dead. Nobody knows who did it.",
+        "Somebody has killed {who}. He lies there."
+      ],
+      "henry-rogerson": [
+        "{Who} has been killed. Who has seen him last?"
+      ]
+    },
+    "where is he": {
+      "anybody": [
+        "{Who}. Where are you?",
+        "{Who}. Can you hear me?",
+        "Has anybody seen {who}?"
+      ],
+      "henry-rogerson": [
+        "Has anybody seen {who}? He has not come home.",
+        "{Who}. Are you there?"
+      ]
+    },
+    "there he is": {
+      "anybody": [
+        "There he is. He has killed {who}.",
+        "Out, out. There goes the man who killed {who}.",
+        "There he is. Hold him."
+      ],
+      "henry-rogerson": [
+        "There he is. Everybody to me."
+      ]
+    },
+    "knows that he has killed": {
+      "anybody": [
+        "You have killed {who}. Get away from me.",
+        "I do not talk to the man who killed {who}.",
+        "Not with you. Not after {who}."
+      ]
+    },
+    "thinks that he has killed": {
+      "anybody": [
+        "Not with you. Not before we know who killed {who}.",
+        "They say that you know how {who} died. Leave me alone.",
+        "First I want to know who killed {who}. Then we can talk."
+      ]
     }
   }
 }

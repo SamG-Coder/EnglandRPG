@@ -24,7 +24,7 @@ fn kills(it: &mut Stage, hz: f32) {
 }
 
 /// Whether one of the others has said one of his lines for this case.
-fn is_case(it: &Stage, said: &str, case: &str) -> bool {
+pub(super) fn is_case(it: &Stage, said: &str, case: &str) -> bool {
     let fits = |who: &String| {
         let name = words::name(who);
         book::all(case, who).into_iter().any(|line| {
@@ -38,7 +38,7 @@ fn is_case(it: &Stage, said: &str, case: &str) -> bool {
 }
 
 /// Everything that is said until then.
-fn hears(it: &mut Stage, hz: f32, case: &str) -> Vec<&'static str> {
+pub(super) fn hears(it: &mut Stage, hz: f32, case: &str) -> Vec<&'static str> {
     let mut all = vec![];
     for _ in 0..(60. * hz) as usize {
         all.extend(listen(it, hz, 1. / hz));
@@ -49,18 +49,18 @@ fn hears(it: &mut Stage, hz: f32, case: &str) -> Vec<&'static str> {
     panic!("nobody has said \"{case}\", only {all:?}");
 }
 
-fn foes(it: &Stage) -> Vec<&str> {
+pub(super) fn foes(it: &Stage) -> Vec<&str> {
     let foes = it.living.parish.fight.foes.iter();
     foes.map(String::as_str).collect()
 }
 
-fn far(it: &Stage, i: usize) -> f32 {
+pub(super) fn far(it: &Stage, i: usize) -> f32 {
     it.at(i).distance(it.at(0))
 }
 
 /// He goes that way for so many seconds. His legs do not bear it if he is at
 /// full speed at once.
-fn strides(it: &mut Stage, hz: f32, velocity: Vec2, seconds: f32) {
+pub(super) fn strides(it: &mut Stage, hz: f32, velocity: Vec2, seconds: f32) {
     for k in 0..(seconds * hz) as usize {
         let share = (k as f32 / hz / 0.8).min(1.);
         it.moves(it.view.eye.truncate() + velocity * share / hz);
@@ -70,7 +70,7 @@ fn strides(it: &mut Stage, hz: f32, velocity: Vec2, seconds: f32) {
 }
 
 /// Seconds until this is so.
-fn waits(it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> f32 {
+pub(super) fn waits(it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> f32 {
     for k in 0..(60. * hz) as usize {
         if until(it) {
             return k as f32 / hz;
@@ -144,11 +144,15 @@ fn a_cry_of_murder_does_not_wait_until_others_have_spoken() {
 }
 
 /// He is on the green on the next morning, and it costs him his head.
-fn ends_at_the_block(it: &mut Stage, hz: f32) {
+pub(super) fn ends_at_the_block(it: &mut Stage, hz: f32, dead: &str) {
     let begin = it.living.parish.now;
     assert!(it.living.keeps_him() && foes(it).is_empty());
     assert!(it.living.parish.man.sword.is_none() && it.living.parish.is_kept());
-    until(it, hz, "He has killed John Carter. It costs him his head.");
+    until(
+        it,
+        hz,
+        &format!("He has killed {dead}. It costs him his head."),
+    );
     let parish = &it.living.parish;
     let doom = parish.doom.as_ref().unwrap();
     assert_eq!((doom.sentence, doom.over), (Sentence::Beheaded, false));
@@ -177,7 +181,7 @@ fn he_gives_up_and_it_ends_at_the_block() {
         assert!(!said.iter().any(|it| it.ends_with(words::AWAY)), "{said:?}");
         // What else they know is settled by it as well.
         assert!(it.living.parish.deeds.len() > 1);
-        ends_at_the_block(&mut it, hz);
+        ends_at_the_block(&mut it, hz, "John Carter");
     }
 }
 
@@ -195,7 +199,7 @@ fn he_lies_on_the_ground_and_they_have_him() {
         hears(&mut it, hz, "hold him");
         // R does nothing any more.
         assert!(it.living.fallen().is_empty() && it.living.is_taken());
-        ends_at_the_block(&mut it, hz);
+        ends_at_the_block(&mut it, hz, "John Carter");
     }
 }
 
@@ -219,7 +223,7 @@ fn nobody_carries_him_home_who_is_hunted() {
     it.run(30., 0.2);
     assert!(!it.living.keeps_him() && it.living.is_taken());
     it.run(30., 0.1);
-    ends_at_the_block(&mut it, 30.);
+    ends_at_the_block(&mut it, 30., "John Carter");
 }
 
 #[test]
@@ -389,7 +393,7 @@ fn it_goes_on_after_loading() {
     assert_eq!(foes(&again).len(), 2);
     assert!(again.press(K::KeyX));
     hears(&mut again, 30., "hold him");
-    ends_at_the_block(&mut again, 30.);
+    ends_at_the_block(&mut again, 30., "John Carter");
 }
 
 /// With everybody who lives there. He does it before the eyes of the smith, and

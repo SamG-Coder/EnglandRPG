@@ -2,7 +2,7 @@
 //! the words of neighbours. What those on watch say stands in
 //! `assets/life/words.json`.
 use super::*;
-use crate::parish::{How, LORD, Sentence};
+use crate::parish::{How, LORD, Reason, Sentence};
 
 /// How the others speak of somebody.
 pub(in crate::viewer::living) fn name(id: &str) -> &'static str {
@@ -155,10 +155,62 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
             "Give me the sword. There is blood on it.".into()
         }
         Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
+        Wants::Come | Wants::Account if deed.what == What::Killed && told_of(deed, asked) => {
+            let why = deed.known.get(&asked.who).and_then(|it| it.why.first());
+            let why = why.map_or(String::new(), |why| format!(" {}", because(deed, *why)));
+            let end = match asked.wants {
+                Wants::Account => "What do you know of it?",
+                _ => "Give me your sword and come with us.",
+            };
+            format!("{} is dead.{why} {end}", name_of(deed))
+        }
         Wants::Come => comes(deed, costs),
+        Wants::Account => "What do you know of it?".into(),
         // Those who are after him have their own lines for it.
         Wants::Yield => "Give yourself up.".into(),
     }
+}
+
+/// He has not seen it himself, and nobody has told him who it was.
+fn told_of(deed: &Deed, asked: &Asked) -> bool {
+    deed.knows(&asked.who).is_none()
+}
+
+/// Why he thinks that it was he, said to him.
+fn because(deed: &Deed, why: Reason) -> String {
+    let to = deed.to.as_deref().unwrap_or_default();
+    let him = him(to);
+    match why {
+        Reason::Wounded => format!("You cut {him} shortly before."),
+        Reason::Blood => "There is blood on you.".into(),
+        Reason::Things => format!("You have what was {}.", hers(to)),
+        Reason::With => format!("You were with {him} before."),
+        Reason::Near => "You were seen near there.".into(),
+        Reason::Drew => "You had your sword out that day.".into(),
+        Reason::Quarrel => format!("You had wronged {him} before."),
+        Reason::Silent => "You do not say what you know.".into(),
+    }
+}
+
+/// The same, said to another.
+pub(super) fn against(deed: &Deed, why: Reason) -> String {
+    let (will, dead) = (will(), owner(deed));
+    match why {
+        Reason::Wounded => format!("{will} cut {dead} shortly before."),
+        Reason::Blood => format!("{will} has blood on him."),
+        Reason::Things => format!("{will} has what belonged to {dead}."),
+        Reason::With => format!("{will} was with {dead} before."),
+        Reason::Near => format!("I saw {will} near there."),
+        Reason::Drew => format!("{will} had his sword out that day."),
+        Reason::Quarrel => format!("{will} had wronged {dead} before."),
+        Reason::Silent => format!("{will} does not say what he knows."),
+    }
+}
+
+/// Somebody tells him why he wants nothing to do with him.
+pub(super) fn shuns(deed: &Deed, why: Reason) -> String {
+    let (dead, why) = (name_of(deed), because(deed, why));
+    format!("{dead} is dead. {why} Keep away from me.")
 }
 
 /// He has to come along, and hears what they do to him.
@@ -193,6 +245,7 @@ pub(super) fn answers(asked: &Asked, deed: &Deed) -> String {
         ],
         Wants::Sword => ["Give up the sword", "Keep it"].map(String::from),
         Wants::Come => [format!("Go with {}", him(who)), "Refuse".into()],
+        Wants::Account => ["Say that you know nothing", "Say nothing"].map(String::from),
         Wants::Yield => return "Give up".into(),
     };
     format!("{yes}       N   {no}")
@@ -215,6 +268,8 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
         (Wants::Sword, true) => {
             "Good. Come for it when somebody answers for you. Go home now.".into()
         }
+        (Wants::Account, true) => "Then I ask the others. Stay in the village.".into(),
+        (Wants::Account, false) => "Then I know what to think of it.".into(),
         (Wants::Come, true) => "This way.".into(),
         (Wants::Come, false) => "Hold him.".into(),
         (Wants::Word | Wants::Yield, _) | (_, false) => return None,
@@ -249,4 +304,8 @@ pub(super) fn free(vouched: Option<&str>) -> String {
 
 fn his(id: &str) -> &'static str {
     if him(id) == "him" { "his" } else { "her" }
+}
+
+fn hers(id: &str) -> &'static str {
+    if him(id) == "him" { "his" } else { "hers" }
 }

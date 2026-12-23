@@ -3,6 +3,7 @@ use super::{
     body::Body,
     money::Purse,
     things::{self, Kind, Kinds, Slot, Sort, Thing},
+    time::Moment,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -27,6 +28,9 @@ pub struct Man {
     pub held: Option<Thing>,
     /// The horses that are his. He has none of them on him.
     pub beasts: Vec<Thing>,
+    /// Since when he has the blood of somebody else on him.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blood: Option<Moment>,
 }
 
 /// Where he has a thing.
