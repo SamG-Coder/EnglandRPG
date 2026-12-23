@@ -513,10 +513,28 @@ impl Walk {
     /// The elbow goes as far towards the pole as it can. A hand that is too
     /// far away stays on the arm.
     pub(super) fn arm_at(&self, collar: Rigid, hand: Rigid, pole: Vec3) -> [Rigid; 3] {
-        let [shoulder, elbow, wrist] = self.right_arm();
+        let [_, elbow, wrist] = self.right_arm();
+        let [upper, hinge] = self.folded(collar, wrist, hand.point(wrist), pole);
+        // The forearm rolls along with the hand, the wrist bends the rest.
+        let axis = (wrist - elbow).normalize();
+        let turn = hinge.rotation.conjugate() * hand.rotation;
+        let roll = 2. * turn.xyz().dot(axis).atan2(turn.w);
+        let roll = (roll + PI).rem_euclid(TAU) - PI;
+        let fore = hinge.child(elbow, Quat::from_axis_angle(axis, 0.72 * roll));
+        let hand = Rigid {
+            offset: fore.point(wrist) - hand.rotation * wrist,
+            ..hand
+        };
+        [upper, fore, hand]
+    }
+
+    /// An upper arm on this collar bone, and the forearm that hangs in its
+    /// elbow, so that the `end` of it is at `to` or in line with that.
+    pub(super) fn folded(&self, collar: Rigid, end: Vec3, to: Vec3, pole: Vec3) -> [Rigid; 2] {
+        let [shoulder, elbow, _] = self.right_arm();
         let from = collar.point(shoulder);
-        let way = hand.point(wrist) - from;
-        let (u, f) = (elbow - shoulder, wrist - elbow);
+        let way = to - from;
+        let (u, f) = (elbow - shoulder, end - elbow);
         // The elbow bends about X alone: how far, for the wrist to be so far
         // away from the shoulder.
         let same = u.length_squared() + f.length_squared() + 2. * u.x * f.x;
@@ -534,18 +552,7 @@ impl Walk {
             rotation,
             offset: from - rotation * shoulder,
         };
-        let hinge = upper.child(elbow, Quat::from_rotation_x(-bend));
-        // The forearm rolls along with the hand, the wrist bends the rest.
-        let axis = f.normalize();
-        let turn = hinge.rotation.conjugate() * hand.rotation;
-        let roll = 2. * turn.xyz().dot(axis).atan2(turn.w);
-        let roll = (roll + PI).rem_euclid(TAU) - PI;
-        let fore = hinge.child(elbow, Quat::from_axis_angle(axis, 0.72 * roll));
-        let hand = Rigid {
-            offset: fore.point(wrist) - hand.rotation * wrist,
-            ..hand
-        };
-        [upper, fore, hand]
+        [upper, upper.child(elbow, Quat::from_rotation_x(-bend))]
     }
 }
 

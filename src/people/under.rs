@@ -31,11 +31,12 @@ const WAIST: [f32; 2] = [0.03, 0.13];
 /// neck of a shirt one sees more of his skin.
 const DEEP: [u8; 2] = [14, 7];
 /// Skirts are open below, and sleeves at the hand. From here on upwards nobody
-/// looks in: this height at his hips for his skin and for his clothes, and so
-/// far above his wrist. Nor does anybody unless he is as close to the middle
-/// of his neck, which lies that far above his shoulders.
+/// looks in: for his skin and for his clothes this height at his hips, and so
+/// far above his wrist, for a fist goes ahead of its sleeve when he strikes.
+/// Nor does anybody unless he is as close to the middle of his neck, which lies
+/// that far above his shoulders.
 const HIPS: [f32; 2] = [0.935, 0.84];
-const HAND: f32 = 0.10;
+const HAND: [f32; 2] = [0.20, 0.10];
 const NECK: [f32; 2] = [0.13, 0.09];
 /// How much of the way to the bones is free for it.
 const ROOM: f32 = 0.6;
@@ -257,7 +258,8 @@ fn neck(walk: &Walk) -> Vec3 {
 /// Which of these points of his skin or of a garment lie so deep under all the
 /// `upper` ones that nobody sees them there.
 pub(crate) fn deep(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &Walk) -> Vec<bool> {
-    let (most, hips) = (DEEP[usize::from(cloth)], HIPS[usize::from(cloth)]);
+    let most = DEEP[usize::from(cloth)];
+    let [hips, hand] = [HIPS, HAND].map(|it| it[usize::from(cloth)]);
     let Covered { own, far, .. } = Covered::new(points, upper, cloth, most);
     let ([.., wrist], neck) = (walk.right_arm(), neck(walk));
     let hidden = |[p, _]: &Place| {
@@ -273,7 +275,7 @@ pub(crate) fn deep(points: &[Place], upper: &[Vec<Place>], cloth: bool, walk: &W
         let arm = share(&|k| (limb + joint::ARM..=limb + joint::HAND).contains(&k));
         let head = share(&|k| k == joint::NECK || joint::FACE.contains(&k));
         let above = if arm > 0.5 {
-            wrist.z + HAND
+            wrist.z + hand
         } else {
             hips + 0.69 * walk.stature
         };

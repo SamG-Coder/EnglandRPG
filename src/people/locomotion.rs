@@ -219,6 +219,12 @@ impl Locomotion {
         }
     }
 
+    /// Which foot goes first in that stance: the left one behind his fists,
+    /// the right one behind a sword.
+    pub(crate) fn lead(&mut self, left: bool) {
+        self.body.gait.left = left;
+    }
+
     /// Let go of that stance. He turns to where he walks again, or to this
     /// side while he stands.
     pub(crate) fn regard(&mut self, direction: Option<Vec2>) {
