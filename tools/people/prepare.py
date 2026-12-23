@@ -21,7 +21,11 @@ from wardrobe import braies, coverage, dress
 from footing import contact
 
 
-def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
+# Below the first age nothing is added to a skin. At the second it is all there.
+AGES = (30, 65)
+
+
+def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=(), age=AGES[0]):
     with path.open("rb") as f:
         raw = f.read(16)
         if len(raw) != 16:
@@ -49,7 +53,8 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
     # Prepare the short garment directly on the opaque lining. The longer
     # Studio cover remains available as a separate, protected fitting mode.
     name = f"english-{seed}"
-    paint = living.repaint(path)
+    years = float(np.clip((age - AGES[0]) / (AGES[1] - AGES[0]), 0, 1))
+    paint = living.repaint(path, years)
     body = write_item(folder, "body", name, exterior(path, stance=pose, paint=paint))
     detail_map(paint.texels, folder / (name + ".maps"))
     body["surface"] = True
@@ -79,7 +84,7 @@ def fit(path, scene, folder, centre, yaw, bind=False, walk=False, wear=()):
     return resident, gaps
 
 
-def prepare(source, scene, dest, centre, yaw, bind=False, walk=False, wear=()):
+def prepare(source, scene, dest, centre, yaw, **choices):
     if dest.exists():
         raise FileExistsError(f"Choose a new directory. {dest} already exists")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -87,7 +92,7 @@ def prepare(source, scene, dest, centre, yaw, bind=False, walk=False, wear=()):
     with tempfile.TemporaryDirectory(prefix=".fitting-", dir=dest.parent) as tmp:
         folder = Path(tmp) / "prepared"
         folder.mkdir()
-        result = fit(source, scene, folder, centre, yaw, bind, walk, wear)
+        result = fit(source, scene, folder, centre, yaw, **choices)
         folder.rename(dest)
     return result
 
@@ -113,6 +118,9 @@ def main():
         default=(),
         help="additional fitted pieces, ordered from the body out",
     )
+    p.add_argument(
+        "--age", type=int, default=AGES[0], help="years that show in folds and marks of his skin"
+    )
     args = p.parse_args()
     try:
         resident, gaps = prepare(
@@ -121,9 +129,10 @@ def main():
             args.output,
             args.centre,
             args.yaw,
-            args.bind,
-            args.walk,
-            args.wear,
+            bind=args.bind,
+            walk=args.walk,
+            wear=args.wear,
+            age=args.age,
         )
     except (OSError, ValueError) as exc:
         p.error(str(exc))

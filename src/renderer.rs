@@ -1182,7 +1182,8 @@ impl Renderer {
             film: UVec4::new(w, h, self.samples, spp),
             config: UVec4::new(s.depth, s.seed, s.filter as u32, s.bgra as u32),
             view: Vec4::new(
-                (s.exposure + indoor).exp2() * source.display(s.debug_view),
+                (s.exposure + indoor + hour.map_or(0., |h| h.shown)).exp2()
+                    * source.display(s.debug_view),
                 s.curve as u32 as f32,
                 // Super Resolution resolves jittered edges itself. Keep the
                 // path denoiser, without the second silhouette resolve.
@@ -1725,9 +1726,10 @@ impl Renderer {
         let mut fill = current.fill.unwrap_or_default();
         fill[3] *= trace;
         ensure!(frame.fill == fill, "{stage} wrong fill emitter");
+        let shown = current.hour.map_or(0., |h| h.shown);
         ensure!(
             frame.view.x
-                == (self.settings.exposure + frame.climate.z).exp2()
+                == (self.settings.exposure + frame.climate.z + shown).exp2()
                     * source.display(self.settings.debug_view),
             "{stage} wrong power at display"
         );

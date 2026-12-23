@@ -405,6 +405,14 @@ pub(super) struct Pack {
     pub walks: Vec<Arc<Walk>>,
 }
 
+impl Pack {
+    /// The breast of the man on the page, if one is open.
+    pub fn looks_at(&self, pose: &Pose) -> Option<Vec3> {
+        let him = Figure::of(pose.actors.get(self.mirror.as_ref()?.of)?);
+        Some(him.at.extend(him.breast()))
+    }
+}
+
 impl System for Pack {
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let held = now.parish.man.held.as_ref();

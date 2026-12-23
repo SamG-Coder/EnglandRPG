@@ -493,6 +493,9 @@ impl Living {
         for system in self.systems.all() {
             system.show(&self.parish, &mut self.objects, pose);
         }
+        if let Some(him) = self.systems.pack.looks_at(pose) {
+            self.systems.hours.show_him(him, &self.parish, pose);
+        }
         for (i, (name, at)) in self.review.iter().enumerate() {
             self.objects.put(name, ("review", i as u64), *at);
         }
