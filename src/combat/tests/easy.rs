@@ -1,0 +1,174 @@
+//! What a fight is like for somebody who has never held a sword: he looks more
+//! or less at the other man and clicks.
+use super::*;
+
+struct Novice {
+    /// How far beside the other man he looks at most, in radians.
+    beside: f32,
+    /// Counts that he pulls the mouse while the button is down, and for how
+    /// many steps it is down.
+    pull: Vec2,
+    hold: usize,
+    /// Steps from one click to the next.
+    every: usize,
+    /// He walks at him.
+    walks: bool,
+}
+
+#[derive(Default, Debug)]
+struct Score {
+    clicks: u32,
+    swings: u32,
+    hits: u32,
+    parried: u32,
+    /// Seconds from the click to the first blood of each stroke.
+    late: Vec<f32>,
+    /// Seconds until the other man lay there or gave up.
+    won: Vec<f32>,
+    fell: Vec<f32>,
+    hurt: u32,
+    /// How far apart they stood at each hit, and what it took from him.
+    apart: Vec<f32>,
+    took: Vec<f32>,
+    left: Vec<f32>,
+}
+
+const FIGHTS: usize = 6;
+
+fn fights(novice: &Novice, skill: f32, seconds: f32) -> Score {
+    let (mut duel, floor) = mannequins();
+    duel.skill(skill);
+    let mut score = Score::default();
+    for seed in 0..FIGHTS {
+        let mut eye = Vec3::Z * EYE;
+        // As in the village, where a man may give up.
+        duel.agree(Some(Truce {
+            eye: Vec3::new(0., -2., EYE),
+            look: Vec2::Y,
+            armed: [true; 2],
+            free: true,
+        }));
+        duel.reset(eye, Vec3::NEG_Y, &floor).unwrap();
+        duel.begin(true);
+        duel.rival.rouse(true);
+        let mut gait = Locomotion::new(Vec3::ZERO, 0.);
+        let (mut clicked, mut wounds, mut swings) = (0, 0, 0);
+        let mut strong = 1.;
+        let first = 40 + 13 * seed;
+        for i in 0..(seconds / STEP) as usize {
+            let dt = if i == 0 { 0. } else { STEP };
+            let t = i as f32 * STEP;
+            let to = (duel.rival.eye - eye).truncate().normalize_or(Vec2::NEG_Y);
+            let off = novice.beside * (1.1 * t + seed as f32).sin();
+            let look = Vec2::from_angle(off).rotate(to).extend(-0.2).normalize();
+            duel.look(look);
+            let since = (i >= first).then(|| (i - first) % novice.every);
+            if since == Some(0) {
+                duel.press(true);
+                clicked = i;
+                score.clicks += 1;
+            }
+            if since.is_some_and(|since| since < 8) {
+                duel.drag(novice.pull / 8.);
+            }
+            if since == Some(novice.hold) {
+                duel.press(false);
+            }
+            let v = if novice.walks { 1.4 * to } else { Vec2::ZERO };
+            eye = duel.constrain(&floor, eye, eye + (v * dt).extend(0.), dt);
+            gait.face(duel.front(eye, look).truncate());
+            let walk = duel.fighters[0].walk.clone();
+            let feet = eye - Vec3::Z * EYE;
+            let frame = gait.step(&walk, feet, dt, |_| 0.).frame;
+            duel.step(&floor, frame, eye, dt);
+            let [man, other] = &duel.fighters;
+            if other.response.wounds > wounds && man.swings > swings {
+                (wounds, swings) = (other.response.wounds, man.swings);
+                score.hits += 1;
+                score.late.push((i - clicked) as f32 * STEP);
+                score.apart.push((duel.rival.eye - eye).truncate().length());
+            }
+            let now = other.response.capacity();
+            if now < strong - 0.002 {
+                score.took.push(strong - now);
+            }
+            strong = now;
+            if man.response.down() {
+                score.fell.push(t);
+                break;
+            }
+            if other.response.down() || other.plea.is_some() {
+                score.won.push(t);
+                break;
+            }
+        }
+        let [man, other] = &duel.fighters;
+        score.swings += man.swings;
+        score.parried += other.parries;
+        score.hurt += man.response.wounds;
+        score.left.push(other.response.capacity());
+    }
+    score
+}
+
+/// All of these at once, a few side by side.
+fn compare(novices: &[(String, Novice, f32)], seconds: f32) -> Vec<Score> {
+    let mut scores = vec![];
+    for some in novices.chunks(8) {
+        std::thread::scope(|s| {
+            let runs = some.iter().map(|(_, novice, skill)| s.spawn(|| fights(novice, *skill, seconds)));
+            let runs: Vec<_> = runs.collect();
+            scores.extend(runs.into_iter().map(|run| run.join().unwrap()));
+        });
+    }
+    scores
+}
+
+#[test]
+#[ignore = "how often somebody hits who only clicks, for changes to the fight"]
+fn easy_score() {
+    let ways = [
+        ("plain clicks", Vec2::ZERO, 10, 100, false),
+        ("clicks, walks", Vec2::ZERO, 10, 100, true),
+        ("fast clicks", Vec2::ZERO, 8, 45, false),
+        ("pulls right", Vec2::new(150., 0.), 20, 100, false),
+        ("pulls up", Vec2::new(0., 150.), 20, 100, false),
+        ("holds", Vec2::ZERO, 90, 170, false),
+    ];
+    let mut novices = vec![];
+    for skill in [0.38] {
+        for beside in [0., 0.35] {
+            for (name, pull, hold, every, walks) in ways {
+                let novice = Novice {
+                    beside,
+                    pull,
+                    hold,
+                    every,
+                    walks,
+                };
+                novices.push((format!("skill {skill} beside {beside:.2} {name:13}"), novice, skill));
+            }
+        }
+    }
+    let scores = compare(&novices, 14.);
+    for ((name, ..), s) in novices.iter().zip(&scores) {
+        let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len().max(1) as f32;
+        println!(
+            "{name} clicks {:3} swings {:3} hits {:3} parried {:3} late {:.2} won {} in {:4.1} s, \
+             lost {} in {:4.1} s, hurt {}, at {:.2} m, took {:.2}, left {:.2}",
+            s.clicks,
+            s.swings,
+            s.hits,
+            s.parried,
+            mean(&s.late),
+            s.won.len(),
+            mean(&s.won),
+            s.fell.len(),
+            mean(&s.fell),
+            s.hurt,
+            mean(&s.apart),
+            s.took.iter().sum::<f32>() / s.hits.max(1) as f32,
+            mean(&s.left)
+        );
+    }
+}

@@ -168,6 +168,20 @@ impl Gird {
         self.at >= FREE
     }
 
+    /// Where the sword is, and where it was a step before.
+    pub fn place(&self) -> [Rigid; 2] {
+        self.place
+    }
+
+    /// It is in his hand, and has been there for a while.
+    pub fn holds(&mut self) {
+        *self = Self {
+            drawn: self.drawn,
+            guards: true,
+            ..Self::new(true)
+        };
+    }
+
     /// His left hand has nothing to do at the girdle.
     pub fn rests(&self) -> bool {
         self.at <= 0. || self.at >= AWAY[1]
@@ -395,8 +409,13 @@ impl Fighter {
                 offset: hilt.w_axis.truncate(),
             }
         });
-        if let Some(walking) = &intent.walking {
-            frame.leave(walking, gird.share());
+        let own = super::rise::hand(frame);
+        if let Some((walking, share)) = &intent.walking {
+            let closed = frame.joints;
+            frame.leave(walking, gird.share().min(*share));
+            if intent.palms.is_some() {
+                frame.close(&closed);
+            }
         }
         let share = gird.steadies();
         if share > 0. {
@@ -423,7 +442,11 @@ impl Fighter {
             hang.follow(lies, 1. - gird.since([CLEAR, LOOSE]));
             place = if gird.free() { place } else { hung };
         }
-        gird.place = [place, gird.place[0]];
+        if let Some((lay, share)) = intent.palms {
+            let now = own.undo().then(place);
+            place = super::rise::hand(frame).then(lay.between(now, share));
+        }
+        gird.place = [intent.takes.unwrap_or(place), gird.place[0]];
     }
 
     /// He has no sword in his hand, nor a hand on its hilt.

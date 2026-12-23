@@ -70,6 +70,8 @@ enum Step {
     /// The mouse goes so far, right and up in counts, in so many seconds
     /// with its left button down. Then he lets go.
     Strike([f32; 2], f32),
+    /// Several of these at once, as in a fight.
+    Play(Hands),
     /// Seconds in which he does nothing.
     Wait(f32),
     /// He does nothing until these words can be read on the screen.
@@ -84,6 +86,59 @@ enum Step {
     Pictures(Vec<(String, f32)>),
     /// What the pictures of the next so many seconds cost, for times.json.
     Time(String, f32),
+}
+
+/// What both hands do for so many seconds.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hands {
+    seconds: f32,
+    /// Keys that stay down.
+    #[serde(default)]
+    keys: String,
+    /// The right button stays down.
+    #[serde(default)]
+    guard: bool,
+    /// He keeps the view on somebody, by his name in the story.
+    #[serde(default)]
+    eyes: Option<String>,
+    /// When he presses the left button, for how long, and how far the mouse
+    /// goes meanwhile, right and up in counts.
+    #[serde(default)]
+    strokes: Vec<(f32, f32, [f32; 2])>,
+}
+
+impl Hands {
+    /// What the mouse buttons do now that so many seconds have passed.
+    fn buttons(&self, seconds: f32, dt: f32, over: bool) -> Vec<Act> {
+        let passed = |t: f32| t <= seconds && (t > seconds - dt || seconds == 0.);
+        let mut acts = vec![];
+        if self.guard && seconds == 0. {
+            acts.push(Act::Guard(true));
+        }
+        for &(at, long, way) in &self.strokes {
+            let end = at + long;
+            if passed(at) {
+                acts.push(Act::Strike(true));
+            }
+            if at < seconds && seconds - dt < end {
+                let (motion, turn) = (Vec2::from(way) * dt / long, Vec2::ZERO);
+                acts.push(Act::Point { motion, turn });
+            }
+            if passed(end) || over && at <= seconds && end > seconds {
+                acts.push(Act::Strike(false));
+            }
+        }
+        if self.guard && over {
+            acts.push(Act::Guard(false));
+        }
+        acts
+    }
+
+    fn strikes(&self, seconds: f32) -> bool {
+        let mut all = self.strokes.iter();
+        all.any(|(at, long, _)| (*at..at + long).contains(&seconds))
+    }
 }
 
 /// Where the pictures are taken from.
@@ -466,6 +521,20 @@ impl Live {
                 let over = seconds >= *length;
                 if over {
                     acts.push(Act::Strike(false));
+                }
+                over
+            }
+            Step::Play(hands) => {
+                held = hands.keys.chars().map(key).collect::<Result<_>>()?;
+                let over = seconds >= hands.seconds;
+                acts.extend(hands.buttons(seconds, dt, over));
+                if let Some(who) = hands.eyes.as_ref().filter(|_| !hands.strikes(seconds)) {
+                    let living = self.living.as_ref().context("no living village")?;
+                    let floor = self.footing.as_ref().context("no ground")?;
+                    let him = living.parish.folk.get(who);
+                    let at = Vec2::from(him.with_context(|| format!("where is {who}?"))?.at);
+                    let breast = at.extend(floor.ground_height(at) + 1.2);
+                    Understudy::look(&view, breast - view.eye, dt, &mut acts);
                 }
                 over
             }

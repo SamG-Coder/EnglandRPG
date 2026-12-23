@@ -113,7 +113,7 @@ pub(super) fn mix(a: &State, b: &State, t: f32) -> State {
 /// How much of the hands and the senses shows in the drawn body.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Show {
-    pub grasp: f32,
+    pub grasp: [f32; 2],
     pub open: [f32; 2],
     pub awake: f32,
 }
@@ -167,6 +167,12 @@ pub(super) struct Plan {
     held: bool,
     /// He is free to move his legs past each other.
     pub untangle: bool,
+    /// He was senseless and opens his eyes.
+    pub wakes: bool,
+    /// Share of the usual time in which he gets up.
+    pub haste: f32,
+    /// This hand does not let go of what it has.
+    pub holds: Option<usize>,
     kneel: Option<Score>,
     fit: Slack,
     /// A loose limb has no muscle to hold it.
@@ -204,11 +210,14 @@ impl Plan {
             up: false,
             held: false,
             untangle: false,
+            wakes: false,
+            haste: 1.,
+            holds: None,
             kneel,
             fit: Slack::none(),
             slack: false,
             show: Show {
-                grasp: 1.,
+                grasp: [1.; 2],
                 open: [0.; 2],
                 awake: 1.,
             },
@@ -229,6 +238,9 @@ impl Plan {
             up: false,
             held: false,
             untangle: false,
+            wakes: false,
+            haste: 1.,
+            holds: None,
             kneel: None,
             fit: Slack::none(),
             slack: true,
@@ -299,6 +311,24 @@ impl Plan {
         }
     }
 
+    /// He has come down and hardly moves any more.
+    pub fn settled(&self, t: f32, m: &Motion) -> bool {
+        self.landed.is_some_and(|landed| t - landed > 0.30) && slow(m, 0.9)
+    }
+
+    /// He lies on the ground already and begins to get up at once.
+    pub fn lies(&mut self) {
+        self.landed = Some(-1.);
+    }
+
+    /// Seconds until he stands, once he has begun to get up.
+    pub fn left(&self, t: f32) -> Option<f32> {
+        match &self.stage {
+            Stage::Rise(r) => Some((r.from + r.score.end() - t).max(0.)),
+            Stage::Down => None,
+        }
+    }
+
     /// Ground under a man who stands again, and his heading.
     pub fn standing(&self) -> Option<(Vec3, f32)> {
         match &self.stage {
@@ -331,7 +361,8 @@ impl Plan {
         let slowed = self.slowed;
         let mut calm = ramp(0.15, 1.0, slowed) * lull;
         let mut cling = ramp(0.5, 2.2, since) + 1.2 * (since - 2.2).max(0.);
-        self.show.grasp = fade(0.02, 0.30);
+        let opens = fade(0.02, 0.30);
+        self.show.grasp = [0, 1].map(|n| if self.holds == Some(n) { 1. } else { opens });
         if self.slack {
             self.show.awake = 0.;
             let mut d = self.blend(m, &target, &tone, ramp(0.3, 1.5, t));
@@ -459,11 +490,15 @@ impl Plan {
                 lift = [[9000. * hold, 900. * hold], [700. * tip, 170. * tip]];
             }
             Cause::Stumble => {
+                if self.wakes {
+                    self.show.awake = ramp(0.05, 0.45, t);
+                }
                 if self.rise.is_some() && matches!(self.stage, Stage::Down) {
                     let settled = self.landed.is_some() && since > 0.35 && slow(m, 0.9);
                     if settled || t > 2.2 {
                         self.untangle = true;
-                        let (mut score, yaw) = rise(m, &self.ease, self.lead);
+                        let (mut score, yaw) = rise(m, &self.ease, self.lead, self.holds);
+                        score.hurry(self.haste);
                         if let Some(walk) = self.rise.as_ref().filter(|_| m.contacts.walled()) {
                             // Would he stand up into a wall? Then he moves
                             // away from it on his hands and knees.
@@ -601,7 +636,7 @@ impl Plan {
             let elbow = out + Vec3::Z * 0.35 - self.front * (0.5 * forward);
             let (turn, bend) = reach(m, n, goal, elbow);
             target.turn[k + ARM] = target.turn[k + ARM].slerp(turn, on);
-            let wrist = -0.95 * on;
+            let wrist = wrist(self.holds == Some(n)) * on;
             for (a, b) in target.angle[k + FOREARM]
                 .iter_mut()
                 .zip([bend.max(0.12), 1.05])
@@ -902,9 +937,16 @@ impl Rise {
     }
 }
 
+/// How far his hand is bent back on the ground. A fist stands on its
+/// knuckles.
+fn wrist(fist: bool) -> f32 {
+    if fist { -0.15 } else { -0.95 }
+}
+
 /// Turn over if need be, push up to hands and knees, bring one foot
 /// forward and stand.
-fn rise(m: &Motion, ease: &State, lead: usize) -> (Score, f32) {
+fn rise(m: &Motion, ease: &State, lead: usize, holds: Option<usize>) -> (Score, f32) {
+    let palm = [0, 1].map(|n| wrist(holds == Some(n)));
     let place = &m.work.place;
     let pelvis = place[PELVIS].rotation;
     let belly = pelvis * Vec3::NEG_Y;
@@ -927,8 +969,8 @@ fn rise(m: &Motion, ease: &State, lead: usize) -> (Score, f32) {
         .spine(-0.04, 0.02, -0.36, -0.26)
         .leg(0, [1.32, 0.10, 0.05], 1.50, 0.35, -0.3)
         .leg(1, [1.32, 0.10, 0.05], 1.50, 0.35, -0.3)
-        .arm(0, [1.32, 0.10, -0.35], 0.24, 1.10, -0.95)
-        .arm(1, [1.32, 0.10, -0.35], 0.24, 1.10, -0.95)
+        .arm(0, [1.32, 0.10, -0.35], 0.24, 1.10, palm[0])
+        .arm(1, [1.32, 0.10, -0.35], 0.24, 1.10, palm[1])
         .0;
     let step = Shape(ease.clone())
         .spine(0.16, 0.10, -0.12, -0.10)

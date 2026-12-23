@@ -867,3 +867,76 @@ fn report_the_cost_of_a_fall() {
         );
     }
 }
+
+/// Whoever was struck down comes to where he lies. From there he turns over
+/// and gets up like a man who stumbled, and nothing of him jumps when he
+/// begins.
+#[test]
+fn he_comes_to_and_gets_up_from_where_he_lies() {
+    let causes = [
+        (Cause::Head, 0.9),
+        (Cause::Blow, 0.9),
+        (Cause::Weakness, 0.2),
+        (Cause::Stumble, 1.2),
+        (Cause::Leg(0), 0.4),
+        (Cause::Leg(1), 0.4),
+    ];
+    let hills = [(0., 0.), (0., 0.25), (0.25, 0.)];
+    let rows: Vec<_> = std::thread::scope(|s| {
+        let threads: Vec<_> = causes
+            .into_iter()
+            .map(|(cause, push)| {
+                s.spawn(move || {
+                    let mut rows = vec![];
+                    for (h, (x, y)) in [-0.0354, 0.0146]
+                        .into_iter()
+                        .flat_map(|h| hills.map(|hill| (h, hill)))
+                    {
+                        let walk = level(h);
+                        let ground = slope(x, y);
+                        let start = ready(&walk, &ground);
+                        for turn in 0..8 {
+                            let name = format!("{cause:?} height {h} hill {x} {y} way {turn}");
+                            let mut fall = Fall::by(&walk, &start, way(turn, 8) * push, cause);
+                            let mut lay = 0.;
+                            while !fall.settled() && lay < 8. {
+                                fall.advance(STEP, &ground);
+                                lay += STEP;
+                            }
+                            let before = fall.pose();
+                            let mut up = fall.comes_to(&walk, 0.75);
+                            let after = up.advance(0., &ground);
+                            let middle = fall.motion.body.com.clone();
+                            let jumps = middle.iter().enumerate().map(|(i, &p)| {
+                                let [a, b] = [&before, &after].map(|f| f.joint(i).point(p));
+                                (a.distance(b), i)
+                            });
+                            let jump = jumps.max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+                            let mut seen = watch(up, &ground, 9.);
+                            // The last pose is held for one more step.
+                            seen.fall.advance(2. * STEP, &ground);
+                            rows.push((format!("{name} joint {}", jump.1), lay, jump.0, seen));
+                        }
+                    }
+                    rows
+                })
+            })
+            .collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    let most = |f: &dyn Fn(&(String, f32, f32, Watch)) -> f32| {
+        let row = rows.iter().max_by(|a, b| f(a).total_cmp(&f(b))).unwrap();
+        (f(row), row.0.clone())
+    };
+    let (lay, jump) = (most(&|r| r.1), most(&|r| r.2));
+    let (deep, past, long) = (
+        most(&|r| r.3.depth.0),
+        most(&|r| r.3.past.0),
+        most(&|r| r.3.still),
+    );
+    println!("lies {lay:.2?} s, jumps {jump:.4?} m, deep {deep:.4?} m, past {past:.4?}, {long:.2?} s");
+    let up = rows.iter().filter(|r| r.3.fall.standing().is_some()).count();
+    assert_eq!(up, rows.len(), "some stay on the ground");
+    assert!(lay.0 < 5. && jump.0 < 0.004, "{lay:?} {jump:?}");
+    assert!(deep.0 < 0.012 && past.0 < 0.02 && long.0 < 6., "{deep:?} {past:?} {long:?}");
+}

@@ -1,7 +1,8 @@
 //! Mouse intent is continuous. No nearest compass point, scripted target
 //! contact, or minimum damage on a click. While the button is held the sword
 //! follows the mouse, and it cuts back the other way once he lets go. A
-//! longer pull winds up his whole body. Angles use screen right and up.
+//! longer pull or a longer wait winds up his whole body. A plain click is a
+//! quick cut the way that comes easiest. Angles use screen right and up.
 mod heavy;
 
 use super::Make;
@@ -17,6 +18,27 @@ pub(super) fn ease(x: f32) -> f32 {
 /// other two he winds up for a swing with all he has.
 const DRAWN: f32 = 133.;
 const WOUND: [f32; 2] = [180., 420.];
+/// A shorter pull than this does not say which way he means to strike. Then
+/// he draws the sword over his right shoulder, to his left and over his head,
+/// one stroke after the other, and begins again after a rest of some seconds.
+const SLIGHT: f32 = 40.;
+const EASY: [Vec2; 3] = [
+    Vec2::new(0.77, 0.64),
+    Vec2::new(-0.95, 0.31),
+    Vec2::new(0.28, 0.96),
+];
+const REST: f32 = 1.6;
+/// He also winds up without any pull, while he holds the button from the
+/// first of these times to the second.
+const HELD: [f32; 2] = [0.22, 0.80];
+/// Seconds for which he keeps a stroke in mind that was asked for too early.
+const MINDS: f32 = 0.55;
+/// Seconds that he walks on with his arm drawn when the man he means stands
+/// too far away for the blade.
+const COMES: f32 = 0.85;
+/// Seconds that he takes to bring the sword home after a cut that nothing
+/// stopped, and how much more after one with all his strength.
+const HOME: [f32; 2] = [0.68, 0.20];
 /// What he spends in a full swing beyond the effort of a quick cut.
 pub(super) const ALL: f32 = 0.25;
 /// How much of that he winds up each second with the first sword.
@@ -40,7 +62,15 @@ pub(super) struct Stroke {
     /// Where the mouse has pulled the sword since he began to draw it.
     drag: Option<Vec2>,
     queued: Option<Vec2>,
+    /// A stroke that he does as soon as he can, and how long he thinks of it.
+    minds: Option<(Vec2, f32)>,
     held: f32,
+    /// He has to come nearer first, and how long he has done so.
+    far: bool,
+    comes: f32,
+    /// Which of the easy ways is next, and seconds since his last stroke.
+    easy: usize,
+    rested: f32,
     guard: bool,
     cover: f32,
     /// Where the other man's cut comes from, as an angle from his left
@@ -95,6 +125,8 @@ struct Recovery {
     out: Vec3,
     elapsed: f32,
     duration: f32,
+    /// Nothing stopped him. He has only come to the end of his cut.
+    own: bool,
 }
 
 impl Recovery {
@@ -651,6 +683,16 @@ fn ward(side: f32) -> Guard {
 }
 
 impl Stroke {
+    /// He lets his sword hang, and is as tired as he was.
+    pub fn lowered(fatigue: f32) -> Self {
+        Self {
+            peace: true,
+            sunk: 1.,
+            fatigue,
+            ..Self::default()
+        }
+    }
+
     pub fn ready(&self) -> bool {
         !self.busy() && !self.guard && self.fatigue <= 0.92
     }
@@ -665,14 +707,27 @@ impl Stroke {
     }
 
     /// The button goes down or up. While it is down he draws as soon as he
-    /// can, and again after something has stopped him.
+    /// can, and again after something has stopped him. If he could not even
+    /// begin before it went up he does it a little later.
     pub fn press(&mut self, down: bool) {
         if down {
             self.asked = Some(Vec2::ZERO);
             self.begin();
+        } else if let Some(pull) = self.asked.take() {
+            if self.drag.is_some() {
+                self.release();
+            } else {
+                self.minds = Some((pull, MINDS));
+            }
+        }
+    }
+
+    /// Where he draws the sword to for this pull of the mouse.
+    fn meant(&self, pull: Vec2) -> Vec2 {
+        if pull.length() < SLIGHT {
+            EASY[self.easy % EASY.len()] * DRAWN
         } else {
-            self.asked = None;
-            self.release();
+            pull
         }
     }
 
@@ -701,8 +756,7 @@ impl Stroke {
         if let Some(cut) = &self.action {
             return (cut.direction, cut.wind);
         }
-        let pulled = self.drag.is_some_and(|d| d.length_squared() > 400.);
-        if pulled {
+        if self.drag.is_some() {
             (Vec2::from_angle(self.last_angle), self.wind)
         } else {
             (Vec2::ZERO, 0.)
@@ -710,14 +764,21 @@ impl Stroke {
     }
 
     pub fn release(&mut self) {
-        self.queued = self.drag.take().filter(|d| d.length_squared() >= 100.);
+        self.queued = self.drag.take().map(|pull| self.meant(pull));
+        self.comes = 0.;
+    }
+
+    /// He cannot reach the man he means from here.
+    pub fn too_far(&mut self, far: bool) {
+        self.far = far;
     }
 
     pub fn cover(&mut self, active: bool) {
         self.guard = active;
         if active {
-            self.drag = None;
-            self.queued = None;
+            (self.drag, self.queued, self.minds) = (None, None, None);
+            // The button that is still down means nothing any more.
+            self.asked = None;
         }
     }
 
@@ -727,8 +788,8 @@ impl Stroke {
         if let Some(cut) = &self.action {
             return (cut.phase() < 0.85).then_some(cut.direction);
         }
-        let drawn = self.drag.or(self.queued)?;
-        (drawn.length_squared() > 400. && self.load > 0.25).then(|| -drawn.normalize())
+        let drawn = self.meant(self.drag.or(self.queued)?);
+        (self.load > 0.25).then(|| -drawn.normalize())
     }
 
     /// Turn the guard to meet a cut along `line`. A cut starts opposite to
@@ -755,8 +816,7 @@ impl Stroke {
     pub fn cancel_input(&mut self) {
         self.guard = false;
         self.asked = None;
-        self.drag = None;
-        self.queued = None;
+        (self.drag, self.queued, self.minds) = (None, None, None);
     }
 
     /// Raise the point as the other man comes within `gap` metres.
@@ -830,6 +890,11 @@ impl Stroke {
     pub fn attacking(&self) -> bool {
         self.action.is_some()
     }
+    /// He has let go, and the blade has not yet passed what it is meant for.
+    pub fn goes_in(&self) -> bool {
+        self.queued.is_some() || self.action.as_ref().is_some_and(|cut| cut.phase() < 0.5)
+    }
+
     /// The arm is drawn back and the blade on its way.
     #[cfg(test)]
     pub fn swinging(&self) -> bool {
@@ -851,6 +916,7 @@ impl Stroke {
             out,
             elapsed: 0.,
             duration: seconds,
+            own: false,
         });
         self.load = 0.;
         self.wind = 0.;
@@ -858,6 +924,7 @@ impl Stroke {
         self.cover = 0.;
         self.drag = None;
         self.queued = None;
+        self.easy = 0;
     }
 
     /// The pose to reach for next. It may jump. The arm follows as it can.
@@ -867,11 +934,28 @@ impl Stroke {
         let mut started = false;
         let heft = make.heft();
         let rest = self.rest();
+        // One stroke ends where the next begins. Nobody brings the sword home
+        // between them, or before he covers himself.
+        let goes_on = self.asked.is_some() || self.minds.is_some() || self.guard;
+        if goes_on && self.recovery.as_ref().is_some_and(|home| home.own) {
+            self.recovery = None;
+        }
         if self.drag.is_none()
             && let Some(pull) = self.asked
             && self.begin()
         {
             self.drag = Some(pull);
+        }
+        self.rested += dt;
+        if self.rested > REST {
+            self.easy = 0;
+        }
+        if let Some((pull, left)) = self.minds {
+            self.minds = (left > dt).then_some((pull, left - dt));
+            if self.asked.is_none() && self.begin() {
+                (self.drag, self.minds) = (Some(pull), None);
+                self.release();
+            }
         }
         self.fatigue = (self.fatigue - dt * if self.busy() { 0.095 } else { 0.27 }).max(0.);
         if let Some(recovery) = &mut self.recovery {
@@ -887,30 +971,36 @@ impl Stroke {
                 covering: false,
             };
         }
-        let intent = self.drag.or(self.queued);
+        let intent = self.drag.or(self.queued).map(|pull| self.meant(pull));
         if let Some(offset) = intent {
             self.held += dt;
-            if offset.length_squared() > 16. {
-                let way = -offset;
-                let goal = way.to_angle();
-                let delta = Vec2::from_angle(self.last_angle).angle_to(way);
-                self.last_angle = if self.load < 0.04 {
-                    goal
-                } else {
-                    self.last_angle + delta.clamp(-dt * 15., dt * 15.)
-                };
-            }
+            let way = -offset;
+            let delta = Vec2::from_angle(self.last_angle).angle_to(way);
+            self.last_angle = if self.load < 0.04 {
+                way.to_angle()
+            } else {
+                self.last_angle + delta.clamp(-dt * 15., dt * 15.)
+            };
         }
         if let Some(offset) = self.drag
             && self.load > 0.4
         {
-            let far = (offset.length() - WOUND[0]) / (WOUND[1] - WOUND[0]);
+            let share = |x: f32, [from, to]: [f32; 2]| (x - from) / (to - from);
+            let mut far = share(offset.length(), WOUND);
+            if self.asked.is_some() {
+                far = far.max(share(self.held, HELD));
+            }
             let goal = far.clamp(0., room(Vec2::from_angle(self.last_angle)));
             // The same force brings a heavier blade back more slowly.
             let step = WINDING / make.swing().sqrt() * dt;
             self.wind += (goal - self.wind).clamp(-step, step);
         }
-        if let Some(offset) = self.queued.take() {
+        let comes = self.queued.is_some() && self.far && self.comes < COMES;
+        if comes {
+            self.comes += dt;
+        } else if let Some(offset) = self.queued.take() {
+            self.easy += 1;
+            self.rested = 0.;
             // A wound-up arm swings along the line that it was drawn for.
             let direction = if self.wind > 0. {
                 Vec2::from_angle(self.last_angle)
@@ -954,7 +1044,7 @@ impl Stroke {
             });
         }
 
-        let preparing = intent.is_some_and(|o| o.length_squared() > 16.) || self.action.is_some();
+        let preparing = intent.is_some() || self.action.is_some();
         if !preparing {
             self.draw = None;
             self.load = (self.load - dt * 4.2).max(0.);
@@ -1047,10 +1137,15 @@ impl Stroke {
             .on(trunk);
         }
         if phase >= 1. {
+            let next = self.easy;
             self.interrupt(
                 sample.pose,
-                0.34 + 0.074 * self.action.as_ref().unwrap().effort + 0.16 * wind,
+                HOME[0] + HOME[1] * wind,
             );
+            self.easy = next;
+            if let Some(home) = &mut self.recovery {
+                home.own = true;
+            }
         }
         sample
     }
@@ -1064,15 +1159,106 @@ mod tests {
         Reached::default()
     }
 
+    /// The button goes down and up again within a few steps, and the hand
+    /// hardly moves. Returns which way every cut of the next seconds goes.
+    fn clicks(stroke: &mut Stroke, at: &[usize], steps: usize) -> Vec<Vec2> {
+        let mut ways = vec![];
+        for i in 0..steps {
+            if at.contains(&i) {
+                stroke.press(true);
+                stroke.drag(Vec2::new(4., -6.));
+            }
+            if at.contains(&i.wrapping_sub(8)) {
+                stroke.press(false);
+            }
+            let sample = stroke.advance(1. / 120., 1., Default::default(), still());
+            if sample.started {
+                ways.push(stroke.action.as_ref().unwrap().direction);
+            }
+        }
+        ways
+    }
+
     #[test]
-    fn taps_cancel_and_short_gestures_survive_one_refresh() {
+    fn a_plain_click_is_a_quick_cut() {
+        let mut stroke = Stroke::default();
+        let ways = clicks(&mut stroke, &[0], 140);
+        // From over his right shoulder down to the left.
+        assert!(ways.len() == 1 && ways[0].x < -0.5 && ways[0].y < -0.5);
+        assert!(!stroke.busy());
+        // Not even a frame lies between the button's two ways.
+        let mut stroke = Stroke::default();
+        stroke.press(true);
+        stroke.press(false);
+        assert_eq!(clicks(&mut stroke, &[], 140).len(), 1);
+        // The other button takes it back.
+        let mut stroke = Stroke::default();
+        stroke.press(true);
+        stroke.cover(true);
+        stroke.press(false);
+        stroke.cover(false);
+        assert!(clicks(&mut stroke, &[], 140).is_empty());
+    }
+
+    /// Whoever clicks on and on strikes from another side each time, and no
+    /// click that came a little early is lost.
+    #[test]
+    fn click_after_click_strikes_from_all_sides() {
+        let mut stroke = Stroke::default();
+        let ways = clicks(&mut stroke, &[0, 84, 168, 252], 460);
+        assert_eq!(ways.len(), 4, "{ways:?}");
+        for two in ways.windows(2) {
+            assert!(two[0].distance(two[1]) > 0.5, "{ways:?}");
+        }
+        // After a rest he begins again with the first.
+        let again = clicks(&mut stroke, &[230], 420);
+        assert!(again.len() == 1 && again[0].distance(ways[0]) < 0.01);
+    }
+
+    /// The mouse decides from where he strikes, and holding the button how
+    /// hard.
+    #[test]
+    fn holding_winds_up_and_a_pull_gives_the_way() {
+        let swing = |pull: Vec2, steps: usize| {
+            let mut stroke = Stroke::default();
+            stroke.press(true);
+            for i in 0..steps + 60 {
+                if i < 10 {
+                    stroke.drag(pull / 10.);
+                }
+                if i == steps {
+                    stroke.press(false);
+                }
+                // An arm that comes as far as it is meant to.
+                let line = Line {
+                    dir: Vec2::from_angle(stroke.last_angle),
+                    wind: stroke.wind,
+                    heft: 0.,
+                };
+                let arm = Reached {
+                    angle: drawn(line),
+                    ..still()
+                };
+                stroke.advance(1. / 120., 1., Default::default(), arm);
+                if let Some(cut) = &stroke.action {
+                    return (cut.direction, cut.wind);
+                }
+            }
+            panic!("no cut")
+        };
+        assert!(swing(Vec2::ZERO, 12).1 <= 0.);
+        assert!(swing(Vec2::ZERO, 110).1 > 0.9);
+        let (way, wind) = swing(Vec2::new(120., 0.), 14);
+        assert!(way.x < -0.9 && wind <= 0.);
+        let (way, wind) = swing(Vec2::new(0., 120.), 110);
+        assert!(way.y < -0.9 && wind > 0.9);
+    }
+
+    #[test]
+    fn short_gestures_survive_one_refresh() {
         let mut stroke = Stroke::default();
         assert!(stroke.begin());
-        stroke.drag(Vec2::new(4., -6.));
-        stroke.release();
-        assert!(!stroke.busy());
-        assert!(stroke.begin());
-        stroke.drag(Vec2::new(28., -18.));
+        stroke.drag(Vec2::new(28., -48.));
         stroke.release();
         assert!(stroke.busy());
         let samples: Vec<_> = (0..140)

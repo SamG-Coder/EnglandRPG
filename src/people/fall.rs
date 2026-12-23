@@ -201,6 +201,47 @@ impl Fall {
     }
 }
 
+impl Fall {
+    /// He has come down and hardly moves any more.
+    pub(crate) fn settled(&self) -> bool {
+        self.plan.settled(self.ticks as f32 * STEP, &self.motion)
+    }
+
+    /// This hand keeps what it has.
+    pub(crate) fn holds(mut self, hand: usize) -> Self {
+        self.plan.holds = Some(hand);
+        self
+    }
+
+    /// He gets up as soon as he can.
+    pub(crate) fn is_told(&self) -> bool {
+        self.plan.rise.is_some()
+    }
+
+    /// Seconds until he stands, once he has begun to get up.
+    pub(crate) fn rises(&self) -> Option<f32> {
+        self.plan.left(self.time as f32)
+    }
+
+    /// He comes to where he lies, finds his hands and gets up in this share
+    /// of the usual time, whatever has felled him.
+    pub(crate) fn comes_to(&self, walk: &Arc<Walk>, haste: f32) -> Self {
+        let mut next = Self::by(walk, &self.pose(), Vec3::ZERO, Cause::Stumble);
+        // What still rolls goes on rolling.
+        next.motion.speed.clone_from(&self.motion.speed);
+        next.plan.show.awake = self.plan.show.awake;
+        next.plan.haste = haste;
+        next.plan.holds = self.plan.holds;
+        if self.plan.show.awake < 0.5 {
+            next.plan.wakes = true;
+        } else {
+            next.plan.lies();
+        }
+        next.rise(walk);
+        next
+    }
+}
+
 /// Offered to the fight, the wounds and the clothing. The game itself does
 /// not call all of these yet.
 #[allow(dead_code)]

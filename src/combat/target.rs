@@ -67,6 +67,21 @@ impl Zone {
     }
 }
 
+/// Whoever stands this near the middle of his view, in radians, and not
+/// farther away, in metres, is the man he means. He turns his body to him
+/// without a lock, and a stroke that points a little beside him still goes at
+/// him.
+const MEANS: f32 = 0.62;
+const NEAR: f32 = 3.5;
+/// He aims at most so far from the middle of him, and at this part of his
+/// height.
+const WIDE: f32 = 0.12;
+const TALL: [f32; 2] = [0.45, 1.70];
+/// With a stroke he comes this near from as far as that, and so fast. The
+/// blade needs so much room. He lets go once he stands nearer than `LETS_GO`.
+const COMES: [f32; 2] = [1.22, 3.4];
+const STEPS: f32 = 2.4;
+const LETS_GO: f32 = 1.62;
 /// How far the choice moves for each radian that the view would have turned.
 const PICK: f32 = 1.15;
 /// Arm and blade, with the shoulder that goes along, in metres.
@@ -168,6 +183,39 @@ impl Duel {
         (fights && self.target.locked && up && apart < LOSE).then_some(at)
     }
 
+    /// The way to the man he means and how far it is, if there is one.
+    fn means(&self, eye: Vec3) -> Option<(Vec2, f32)> {
+        let [man, other] = &self.fighters;
+        let up = !man.response.down() && !other.response.down() && other.plea.is_none();
+        let [far, off] = self.bearing(eye, self.target.look?);
+        let way = (self.rival.eye - eye).truncate().normalize_or(Vec2::Y);
+        (self.alert.on && up && far < NEAR && off < MEANS).then_some((way, far))
+    }
+
+    /// Where he turns his front while the player looks `forward`.
+    pub(crate) fn front(&self, eye: Vec3, forward: Vec3) -> Vec3 {
+        self.means(eye).map_or(forward, |(way, _)| way.extend(0.))
+    }
+
+    /// He goes at the other man with his stroke when he stands a little too far
+    /// away for it, unless the player leads him elsewhere. `step` is what he
+    /// does otherwise.
+    pub(super) fn follow_up(&mut self, eye: Vec3, step: Vec2, dt: f32) -> Vec2 {
+        let means = self.means(eye);
+        let man = &mut self.fighters[0];
+        let comes = |far: f32| far > LETS_GO && far < COMES[1];
+        man.stroke.too_far(means.is_some_and(|(_, far)| comes(far)));
+        let Some((way, far)) = means.filter(|_| man.stroke.goes_in()) else {
+            return step;
+        };
+        let along = step.dot(way);
+        let wish = (7. * (far - COMES[0])).clamp(0., STEPS) * man.response.capacity() * dt;
+        if far > COMES[1] || along < -0.2 * dt || along >= wish {
+            return step;
+        }
+        step + way * (wish - along)
+    }
+
     /// The mouse moves over him, in radians of view, right and up. What it
     /// moves past the side of him turns the view away, and in the end he
     /// leaves the fight. Returns that turn.
@@ -209,12 +257,14 @@ impl Duel {
                 let along = far.dot(flat) / flat.length_squared().max(1e-4);
                 let aside = far.distance(flat * along);
                 let there = !other.response.down() && aside < 0.75 && along > 0.4 && along < 3.4;
-                eye + look
-                    * if there {
-                        along
-                    } else {
-                        1.3 / flat.length().max(0.3)
-                    }
+                if !there && self.means(eye).is_none() {
+                    return eye + look * (1.3 / flat.length().max(0.3));
+                }
+                let spot = eye + look * along.max(0.4);
+                let him = self.rival.eye;
+                let beside = (spot - him).truncate().clamp_length_max(WIDE);
+                let [low, high] = TALL.map(|z| him.z - crate::footing::EYE + z);
+                (him.truncate() + beside).extend(spot.z.clamp(low, high))
             })
         };
         let locked = self.foe().is_some();

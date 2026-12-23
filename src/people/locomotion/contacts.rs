@@ -282,7 +282,8 @@ impl Foot {
         let crossed = local.x * side(i) < -pace.either(0.10, 0.022)
             || local.x.abs() > pace.either(0.34, 0.236);
         let far = pace.either(0.70, 0.472 + 0.032 * pace.run);
-        let behind = local.y > far || local.y < -pace.either(0.46, 0.331);
+        let before = pace.either(0.46, 0.331 + pace.ahead(i));
+        let behind = local.y > far || local.y < -before;
         let pivot = bearing.abs() > pace.either(1.25, 0.78);
         // On guard he moves whichever foot is wrong. Otherwise they take turns,
         // but no leg is longer than it is.
@@ -334,7 +335,9 @@ impl Foot {
         } else if settle {
             // A quiet shift of stance carries little weight. Keep the toe
             // close to the ground when drawing the boot back under the hip.
-            self.lift(travel, pace.rate * 0.20, 0.024, false);
+            let step = pace.guard && local.distance(pace.stance(i).0) > 0.12;
+            let lift = if step { 0.045 } else { 0.024 };
+            self.lift(travel, pace.rate * 0.20, lift, step);
         }
         None
     }
@@ -384,8 +387,9 @@ impl Foot {
             0.087 - 0.006 * pace.amount + 0.012 * run,
         ) + velocity.x.abs().min(1.5) * 0.038
             + (velocity.x * s * 0.070).clamp(-0.006, 0.106);
+        let ahead = pace.ahead(self.i);
         let bias = if pace.guard {
-            GUARD * (s * (1. - pace.amount * 0.81))
+            GUARD * (s * (1. - pace.amount * 0.81)) - Vec2::Y * (ahead * (1. - pace.amount))
         } else {
             Vec2::Y * (s * (1. - pace.amount) * pace.stagger)
         };
@@ -419,8 +423,8 @@ impl Foot {
         let lateral = (s * xy.x).clamp(minimum, 0.25);
         let change = dt * 4.2;
         xy.x = s * lateral.clamp(previous - change, previous + change);
-        xy.y =
-            xy.y.clamp(-pace.either(0.50, 0.36), pace.either(0.80, 0.54));
+        let before = pace.either(0.50, 0.36 + ahead);
+        xy.y = xy.y.clamp(-before, pace.either(0.80, 0.54));
         let heading = travel.yaw + bearing;
         // A wall can stop the body in one tick. Limit shoe speed as well.
         let last = self.pad.centre.truncate();
@@ -519,6 +523,8 @@ pub(super) struct Pace {
     pub splay: [f32; 2],
     /// How far the right foot rests ahead of the middle and the left behind.
     pub stagger: f32,
+    /// How much farther he sets the right foot ahead for a stroke on guard.
+    pub lunge: f32,
     /// Two beats per stride, one per footfall.
     pub phase: f32,
     /// By how much the body is ahead of the feet when a step out of turn has
@@ -578,11 +584,17 @@ impl Pace {
         self.either(0.075 - 0.019 * self.amount, 0.075)
     }
 
+    /// How much farther ahead than usual he sets this foot on guard.
+    fn ahead(&self, i: usize) -> f32 {
+        if i == 0 { self.lunge } else { 0. }
+    }
+
     /// Where a foot rests beside the body, and how far it is turned.
     fn stance(&self, i: usize) -> (Vec2, f32) {
         let s = side(i);
         let mut at = Vec2::X * (s * 0.087);
         if self.guard {
+            at.y -= self.ahead(i);
             return (at + GUARD * s, GUARD_YAW[i]);
         }
         at.y += s * self.stagger;

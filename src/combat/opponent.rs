@@ -10,6 +10,9 @@ use crate::{
 use anyhow::{Context, Result};
 use glam::{Vec2, Vec3};
 
+/// How likely he is to read a stroke when he is fresh. A husbandman has a
+/// sword at home, not a master of fence.
+const SKILL: f32 = 0.38;
 /// Seconds before he answers something he has seen.
 const LAG: f32 = 0.20;
 /// Seconds that a drawn arm keeps him behind his guard.
@@ -22,11 +25,12 @@ const WATCH: f32 = 4.;
 const SURE: f32 = 2.5;
 /// He gives up when the player stands before him with a raised sword, not
 /// farther away than so many metres, and he himself has none, or so little
-/// strength left, or has lost so much of his blood. He knows it after so many
-/// seconds. C
+/// strength left, or has lost so much of his blood, or has been wounded so
+/// often. He knows it after so many seconds. C
 const PRESSED: f32 = 2.8;
 const WEAK: f32 = 0.62;
 const PALE: f32 = 0.2;
+const OFTEN: u32 = 4;
 const KNOWS: f32 = 0.45;
 /// Then he steps back until he is so far away.
 const CLEAR: f32 = 2.5;
@@ -101,7 +105,7 @@ impl Opponent {
     pub fn standing(eye: Vec3, look: Vec2) -> Self {
         Self {
             eye,
-            skill: 0.62,
+            skill: SKILL,
             gait: Locomotion::new(eye - Vec3::Z * EYE, look.x.atan2(-look.y)),
             engaged: false,
             ready: true,
@@ -133,6 +137,14 @@ impl Opponent {
         self.gait.reset(feet, look.x.atan2(-look.y));
         let ground = |p: Vec2| floor.ground_height(p);
         self.gait.step(rig, feet, 0., ground).frame
+    }
+
+    /// He has got up here and is turned that way.
+    pub fn stands_up(&mut self, rig: &Walk, feet: Vec3, yaw: f32, floor: &Footing) {
+        self.eye = feet + Vec3::Z * EYE;
+        self.gait.rises(rig, feet, yaw, |p| floor.ground_height(p));
+        (self.winding, self.seen, self.hold) = (false, 0., 0.);
+        self.wait = self.wait.max(0.8);
     }
 
     /// The `next` man is in his place and goes on as he stood. The one before
@@ -204,7 +216,8 @@ impl Opponent {
         let near = (eye - self.eye).truncate().length() < PRESSED;
         let pressed = self.ready && menace && near && player.sword.held();
         let his = &rival.response;
-        let beaten = !rival.has_sword() || his.capacity() < WEAK || his.lost > PALE;
+        let hurt = his.capacity() < WEAK || his.lost > PALE || his.wounds >= OFTEN;
+        let beaten = !rival.has_sword() || hurt;
         let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
         self.despair = if pressed && beaten && able {
             self.despair + dt
@@ -329,7 +342,7 @@ impl Opponent {
             self.wait = self.wait.max(0.45);
         }
         // One decision for each stroke he sees coming. Pain dulls it.
-        let coming = player.sword.held() && distance < 1.75 && player.stroke.line().is_some();
+        let coming = player.sword.held() && distance < 1.95 && player.stroke.line().is_some();
         if !coming {
             self.seen = 0.;
         } else {
@@ -374,7 +387,7 @@ impl Opponent {
         }
         rival.stroke.cover(self.hold > 0. && rival.sword.held());
         let free = self.hold <= 0. && !barred && !self.waits;
-        if self.wait <= 0. && free && distance < 1.75 && rival.stroke.begin() {
+        if self.wait <= 0. && free && distance < 1.85 && rival.stroke.begin() {
             let mut choice = (self.chance() * STROKES.len() as f32) as usize;
             if choice == self.last {
                 choice = (choice + 1) % STROKES.len();
@@ -407,18 +420,18 @@ impl Opponent {
         } else if strength < 0.5 {
             (1.95, 0.)
         } else if striking {
-            (1.07, 1.35)
+            (1.22, 1.45)
         } else if self.seen > 0. && self.seen < PATIENCE {
             // A cut finds him where he stands, or half a step further back.
-            (1.27, 0.)
+            (1.45, 0.)
         } else {
-            (1.70, 1.21)
+            (2.05, 1.21)
         };
         if distance > 6. {
             return Vec2::ZERO;
         }
         // The nearer the other man, the quicker he gives ground.
-        let back = if distance < 0.95 { -1.3 } else { -0.95 };
+        let back = if distance < 1.10 { -1.5 } else { -0.95 };
         let gap = distance - apart;
         let along = (gap * if gap < 0. { 4. } else { 2.8 }).clamp(back, forward);
         Vec2::new(along, self.aside) * strength.max(0.35)

@@ -426,6 +426,10 @@ impl Bout {
         keys.axes.z = 0.;
         self.aim = self.control.forward;
         let control = &mut self.control;
+        if let Some((eye, yaw)) = self.duel.risen() {
+            control.eye = eye;
+            player.stands_up(eye, yaw, floor);
+        }
         let from = control.eye;
         let mut landed = false;
         if let Some(gate) = gate.as_mut().filter(|gate| gate.busy()) {
@@ -449,7 +453,7 @@ impl Bout {
             let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt));
             landed = support;
             if self.duel.on_guard() {
-                player.face(control.forward);
+                player.face(self.duel.front(control.eye, control.forward));
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
             } else if way.is_none() {
@@ -458,6 +462,8 @@ impl Bout {
             control.eye = self.duel.constrain(floor, from, eye, dt);
             if self.duel.down() {
                 player.stop();
+                // The lens goes along with him as he gets up.
+                control.eye = self.duel.rising().unwrap_or(control.eye);
             }
             if let Some(job) = errand {
                 job.beware(Some(self.duel.other().0.truncate()));

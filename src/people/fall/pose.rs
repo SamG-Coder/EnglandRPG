@@ -140,7 +140,7 @@ impl Skin {
                     parent = hand;
                 }
                 let slack = self.slack[n][i].slerp(self.spread[n][i], show.open[n]);
-                let bend = slack.slerp(self.held[n][i], show.grasp);
+                let bend = slack.slerp(self.held[n][i], show.grasp[n]);
                 parent = parent.child(self.knuckle[n][i], bend);
                 j[finger(n, 0) + i] = parent.then(self.splay[n]);
             }
