@@ -29,6 +29,7 @@ mod pause;
 mod player;
 mod player_review;
 pub(crate) mod preferences;
+mod priority;
 mod review;
 mod understudy;
 mod village_review;
@@ -1368,6 +1369,7 @@ impl ApplicationHandler for App {
     }
 }
 pub fn run(o: Options, scene: Scene) -> Result<()> {
+    priority::goes_first();
     let mut app = App {
         live: None,
         o,

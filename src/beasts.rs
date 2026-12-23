@@ -10,7 +10,9 @@ use glam::{Quat, Vec3};
 use serde::Deserialize;
 use std::f32::consts::FRAC_1_SQRT_2;
 
+mod gait;
 pub(crate) mod stand;
+pub(crate) mod stride;
 
 const PONY: &str = include_str!("../assets/life/beasts/pony.json");
 
@@ -35,7 +37,6 @@ pub(crate) const COUNT: usize = 52;
 /// The joints of a fore limb, from `limb(left, false)` on.
 pub(crate) const SHOULDER: usize = 1;
 pub(crate) const ELBOW: usize = 2;
-#[cfg_attr(not(test), expect(dead_code, reason = "his gaits bend it"))]
 pub(crate) const KNEE: usize = 3;
 /// The joints of a hind limb, from `limb(left, true)` on.
 pub(crate) const HIP: usize = 0;

@@ -56,6 +56,7 @@ impl Times {
                 "pictures": w.pictures.len(), "missing": w.left,
                 "gpu": of(|p| p.gpu), "host": of(|p| p.host),
                 "cpu": mean(|p| &p.cpu), "passes": mean(|p| &p.passes),
+                "worst": worst(&w.pictures),
             })
         };
         let all: BTreeMap<_, _> = self.0.iter().map(|w| (&w.name, report(w))).collect();
@@ -70,6 +71,22 @@ fn ranks(mut ms: Vec<f64>) -> [f64; 3] {
         let at = (ms.len() * p).div_ceil(100).saturating_sub(1);
         ms.get(at).copied().unwrap_or(0.)
     })
+}
+
+/// The four slowest pictures, and whatever took a millisecond of them or more.
+fn worst(pictures: &[Picture]) -> Vec<Value> {
+    let mut order = Vec::from_iter(0..pictures.len());
+    let long = |i: &usize| pictures[*i].gpu.max(pictures[*i].host);
+    order.sort_by(|a, b| long(b).total_cmp(&long(a)));
+    let slow = |row: &Row| -> BTreeMap<_, _> {
+        let slow = row.iter().filter(|(_, ms)| *ms >= 1.);
+        slow.copied().collect()
+    };
+    let tell = |&i: &usize| {
+        let p = &pictures[i];
+        json!({ "picture": i, "gpu": p.gpu, "host": p.host, "cpu": slow(&p.cpu), "passes": slow(&p.passes) })
+    };
+    order.iter().take(4).map(tell).collect()
 }
 
 fn means<'a>(rows: impl ExactSizeIterator<Item = &'a Row>) -> BTreeMap<&'static str, f64> {
@@ -94,4 +111,6 @@ fn only_the_pictures_after_the_beginning_count() {
     assert_eq!(walk["pictures"], 3);
     assert_eq!(walk["gpu"], json!([3., 4., 4.]));
     assert!((walk["passes"]["sky"].as_f64().unwrap() - 2.).abs() < 1e-9);
+    assert_eq!(walk["worst"][0]["picture"], 0);
+    assert_eq!(walk["worst"].as_array().unwrap().len(), 3);
 }

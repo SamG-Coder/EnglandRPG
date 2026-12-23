@@ -93,8 +93,8 @@ fn hips(now: f64, who: u32) -> [[f32; 2]; 2] {
 
 /// The pose of a horse who has stood there for `now` seconds, before his hooves
 /// are put on the ground, and where the hind ones want to be. `who` sets one
-/// horse apart from another.
-fn idle(build: &Build, now: f64, who: u32) -> (Pose, [Rigid; 2]) {
+/// horse apart from another. One who is not `calm` does less of it.
+pub(super) fn idle(build: &Build, now: f64, who: u32, calm: f32) -> (Pose, [Rigid; 2]) {
     let mut pose = Pose::default();
     let size = build.withers / 1.28;
     let (_, since) = stretch(now + 3.1 * f64::from(who), BREATH);
@@ -103,11 +103,13 @@ fn idle(build: &Build, now: f64, who: u32) -> (Pose, [Rigid; 2]) {
     pose.shift[TRUNK].z += 0.0015 * breath;
 
     // Weight on one side lets the other side of the croup sink.
-    let hips = hips(now, who + 10);
+    // On his way to put a resting leg down he lifts it once more.
+    let puts = 4. * calm * (1. - calm);
+    let hips = hips(now, who + 10).map(|[rest, up]| [calm * rest, calm * up + puts * rest]);
     let lean = hips[1][0] - hips[0][0];
     pose.bend(CROUP, [0., 4.2 * lean, 0.]);
     pose.bend(TRUNK, [0., 0.5 * lean, 0.]);
-    let sway = 0.006 * wander(now, 9., 4., who + 11);
+    let sway = 0.006 * calm * wander(now, 9., 4., who + 11);
     pose.shift[TRUNK].x += (sway - 0.018 * lean) * size;
     let mut hooves = [Rigid::ID; 2];
     for (left, [rest, up]) in hips.into_iter().enumerate() {
@@ -122,10 +124,10 @@ fn idle(build: &Build, now: f64, who: u32) -> (Pose, [Rigid; 2]) {
         pose.bend(coffin, [14. * rest, 0., 0.]);
     }
 
-    let nod = wander(now, 11., 3.2, who + 1);
-    let look = wander(now, 13., 2.4, who + 2);
-    let calm = (now as f32 * 0.31 + who as f32).sin();
-    pose.bend(NECK, [3. * nod + 0.4 * calm + 0.25 * breath, 0., 3. * look]);
+    let nod = calm * wander(now, 11., 3.2, who + 1);
+    let look = calm * wander(now, 13., 2.4, who + 2);
+    let slow = (now as f32 * 0.31 + who as f32).sin();
+    pose.bend(NECK, [3. * nod + 0.4 * slow + 0.25 * breath, 0., 3. * look]);
     pose.bend(NECK + 1, [2. * nod, 0., 4. * look]);
     pose.bend(NECK + 2, [-1.5 * nod, 0., 4. * look]);
     pose.bend(HEAD, [-3. * nod, 1.5 * look, 5. * look]);
@@ -149,7 +151,7 @@ fn idle(build: &Build, now: f64, who: u32) -> (Pose, [Rigid; 2]) {
 
     // The hair of the tail runs after the dock.
     let (n, since) = stretch(now, 8.5);
-    let swish = if chance(n, who + 7) < 0.7 { 1. } else { 0. };
+    let swish = if chance(n, who + 7) < 0.7 { calm } else { 0. };
     let side = (chance(n, who + 8) - 0.5).signum();
     let begins = 5. * chance(n, who + 9);
     for i in 0..6 {
@@ -215,7 +217,7 @@ pub(crate) fn stands(
     // On rough ground he stands a little lower, for no leg can grow longer.
     let root = spot.at.extend(0.5 * (fore + hind) - 0.3 * (high - low));
 
-    let (mut pose, wants) = idle(build, now, who);
+    let (mut pose, wants) = idle(build, now, who, 1.);
     let length = soles[1][0].0.y - soles[0][0].0.y;
     let pitch = ((hind - fore) / length).atan();
     pose.turn[TRUNK] = Quat::from_rotation_x(0.9 * pitch) * pose.turn[TRUNK];

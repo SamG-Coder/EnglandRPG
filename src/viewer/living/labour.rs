@@ -13,6 +13,7 @@ use rest::Approach;
 use smithy::{ANVIL, Event, GRIPS, HEARTH, HINGES, Post, SHELTER, SMITH, Sight, Smithy, TUB, Who};
 use std::sync::Arc;
 
+mod bench;
 mod coal;
 mod glow;
 mod heat;
@@ -116,7 +117,8 @@ impl Labour {
         self.walks = walks;
         let poles = [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]]
             .map(|side| [SHELTER + POLES * Vec2::from(side), Vec2::splat(0.055)]);
-        for [centre, half] in SOLIDS.into_iter().chain(poles) {
+        let bench = bench::SOLIDS;
+        for [centre, half] in SOLIDS.into_iter().chain(poles).chain(bench) {
             floor.put(Obstacle {
                 centre,
                 along: Vec2::X,
@@ -518,7 +520,7 @@ impl System for Labour {
         Ok(())
     }
 
-    fn show(&self, _parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
+    fn show(&self, parish: &Parish, objects: &mut Objects, pose: &mut Pose) {
         if self.walks.is_empty() {
             return;
         }
@@ -530,7 +532,7 @@ impl System for Labour {
             stage,
             bar,
             hammer,
-            ground: [hinges, hearth, anvil, tub, roof],
+            ground: [hinges, hearth, anvil, tub, roof, bench],
             ..
         } = self.sight;
         let holder = |n: u64| ("labour", n);
@@ -585,6 +587,7 @@ impl System for Labour {
         if let Some(part) = objects.number("iron", holder(0), stage) {
             pose.iron = glow::Glow::iron(iron, stage, self.smithy.iron(), part);
         }
+        bench::show(objects, bench, parish.done("piece"));
         self.glow.show(pose);
         self.coal.put(objects);
         objects.put("smith-hammer", holder(0), hammer);
