@@ -316,7 +316,7 @@ fn they_run_after_him_and_leave_him_alone_when_he_is_down_or_gives_up() {
     for gives_up in [true, false] {
         let mut it = Yard::new(3, 1.6);
         it.duel.hunt(true);
-        for _ in 0..90 {
+        for _ in 0..360 {
             it.step(Vec2::ZERO);
         }
         if gives_up {
@@ -333,7 +333,7 @@ fn they_run_after_him_and_leave_him_alone_when_he_is_down_or_gives_up() {
         }
         let after = it.hits(1) + it.hits(2) + it.hits(3);
         println!("{gives_up}: {begun} blows, {hits} before, {after} after");
-        assert_eq!((it.begun.len(), after), (begun, hits));
+        assert!(begun > 2 && (it.begun.len(), after) == (begun, hits));
         let far = it.up().map(|man| it.at(man).length()).fold(0., f32::max);
         assert!(far < 2.6, "{far}");
     }
@@ -341,32 +341,34 @@ fn they_run_after_him_and_leave_him_alone_when_he_is_down_or_gives_up() {
 
 #[test]
 fn his_forearms_stop_what_is_meant_for_his_face() {
-    let pain = |covers: bool| {
-        let mut it = Yard::new(1, 1.1);
-        for i in 0..960 {
-            if i == 30 {
-                it.duel.cover(covers);
+    // Joules that his head and his trunk have had, and how many blows of all.
+    let bears = |covers: bool| {
+        let (mut sum, mut all, mut through) = (0., 0, 0);
+        for luck in 0..5 {
+            let mut it = Yard::new(1, 1.1);
+            it.duel.rival.dice += 7919 * luck;
+            for i in 0..1200 {
+                if i == 30 {
+                    it.duel.cover(covers);
+                }
+                it.turns();
+                it.step(Vec2::ZERO);
             }
-            it.turns();
-            it.step(Vec2::ZERO);
+            for hit in it.duel.history.iter().filter(|it| it["kind"] == "fist") {
+                all += 1;
+                let joint = hit["joint"].as_u64().unwrap() as usize;
+                if joint <= joint::HEAD {
+                    through += 1;
+                    sum += hit["felt"].as_f64().unwrap();
+                }
+            }
         }
-        let events = it.duel.history.iter().filter(|it| it["kind"] == "fist");
-        let joints: Vec<_> = events.map(|it| it["joint"].as_u64().unwrap()).collect();
-        let heads = [joint::NECK, joint::HEAD];
-        let heads = joints.iter().filter(|it| heads.contains(&(**it as usize)));
-        let heads = heads.count();
-        let man = &it.duel.fighters[0];
-        println!(
-            "{covers}: joints {joints:?}, {heads} to the head, shock {:.2}, down {}",
-            man.response.shock,
-            man.response.down()
-        );
-        (joints.len(), heads, man.response.shock, man.response.down())
+        println!("{covers}: {through} of {all} blows come through, with {sum:.0} J");
+        (all, through, sum)
     };
-    let [open, covered] = [false, true].map(pain);
-    assert!(open.0 > 2 && covered.0 > 2);
-    assert!(covered.1 * 3 <= covered.0, "they come through");
-    assert!(!covered.3);
+    let [open, covered] = [false, true].map(bears);
+    assert!(open.0 > 10 && covered.0 > 10);
+    assert!(covered.1 * 3 < covered.0 && covered.2 < 0.6 * open.2);
 }
 
 #[test]
