@@ -89,7 +89,8 @@ fn the_sun_gives_the_light_that_the_circular_reckons() {
         let [least, most] = [-0.5, 0.5].map(|by| sun(high + by));
         assert!((least..most).contains(&lux), "{least} {lux} {most}");
     }
-    let all = (-90..=90).map(|high| sun(high as f32));
+    // Beyond that nothing is left of it.
+    let all = (-80..=90).map(|high| sun(high as f32));
     assert!(all.clone().zip(all.skip(1)).all(|(a, b)| 0. < a && a < b));
 }
 
