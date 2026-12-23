@@ -82,7 +82,10 @@ def strands(body, r, lock, root, own, steps, length, gather, room, curl=0.0024):
     line = line + wave * size * coat.ramp(0.0, 0.5, s)[..., None]
     flat = line[:, 1:].reshape(-1, 3)
     line[:, 1:] = body.clear(flat, np.repeat(room, steps), 2).reshape(len(root), steps, 3)
-    return line
+    # What still runs below the skin would only come out in bits.
+    between = 0.5 * (line[:, 2:] + line[:, 1:-1])
+    deep = body.far(between.reshape(-1, 3)).reshape(len(root), -1).min(1)
+    return line[deep > -0.0005]
 
 
 def nearest(root, locks, r, stray):
@@ -109,7 +112,9 @@ def mane(body, r, count):
     n = 260
     lock = roots(n)
     share = (lock[:, 1] + 1.018) / 0.575
-    side = np.where(r.random(n) < 0.82, -1.0, 1.0)
+    # A few places of the crest let it fall to the left.
+    left = coat.noise(lock * [0, 1, 0], 0.085, 23) + r.normal(0, 0.16, n)
+    side = np.where(left > np.quantile(left, 0.80), 1.0, -1.0)
     # The last hand before the withers is short and thin.
     length = (0.235 + 0.075 * np.sin(np.pi * np.clip(share + 0.1, 0, 1))) * r.uniform(0.78, 1.18, n) * (1 - 0.55 * coat.ramp(0.86, 1.0, share))
     way = np.stack([side * r.uniform(0.45, 1.0, n), r.normal(0.10, 0.22, n), r.uniform(0.15, 0.62, n)], 1)

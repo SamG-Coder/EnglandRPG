@@ -67,7 +67,9 @@ class Place:
         self.ear = ramp(0.000, 0.022, up) * (1 - ramp(0.040, 0.050, off)) * self.head
         self.ear_up = up
         # Inside the shell of the ear the skin looks at its axis.
-        self.shell = ramp(0.1, 0.5, (n * side) @ unit(pony.EAR_OPEN)) * (1 - ramp(0.018, 0.026, off)) * self.ear
+        inward = (n * side) @ unit(pony.EAR_OPEN)
+        self.shell = ramp(0.1, 0.5, inward) * (1 - ramp(0.018, 0.026, off)) * self.ear
+        self.ear_deep = self.shell * np.maximum(0.8 * ramp(0.62, 0.95, inward), ramp(0.060, 0.025, up))
         tail = ramp(0.615, 0.655, self.y) * (1 - ramp(0.040, 0.055, self.x))
         self.tail = tail * ramp(0.78, 0.82, self.z) * (1 - ramp(1.10, 1.17, self.z))
         self.eye = np.linalg.norm(pony.NAPE + (p * side - pony.NAPE) / pony.HEAD - pony.EYE, axis=1)
@@ -143,11 +145,11 @@ def colours(b, kind=BAY):
     # The head is a little darker towards the muzzle, which is nearly black.
     paint(b.head * 0.35 * ramp(0.20, 0.42, b.s + 0.03 * stain), "dark")
     paint(b.head * ramp(0.375, 0.470, b.s + 0.05 * stain + 0.10 * (b.d - 0.06)), "point")
-    paint(b.head * 0.55 * ramp(0.052, 0.026, b.eye), "dark")
-    paint(ramp(0.0275, 0.0240, b.eye), "skin")
+    paint(b.head * 0.70 * ramp(0.060, 0.030, b.eye), "dark")
+    paint(0.92 * ramp(0.0340, 0.0275, b.eye), "skin")
     paint(b.ear * ramp(0.10, 0.17, b.ear_up), "point")
     paint(0.85 * b.shell, "shell")
-    paint(0.6 * b.shell * ramp(0.05, 0.02, b.ear_up), "dark")
+    paint(0.85 * b.ear_deep, "skin")
     paint(0.9 * b.tail, "point")
     # Bare skin on the nose and the lips.
     nose = b.head * ramp(0.478, 0.505, b.s + 0.03 * stain)

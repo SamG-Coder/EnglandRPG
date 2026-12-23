@@ -64,7 +64,7 @@ def body(work):
 
 POSES = {
     "stand": ({}, {}),
-    "graze": ({"trunk": (3, 0, 0), "neck-1": (64, 0, 0), "neck-2": (28, 0, 0), "neck-3": (10, 0, 0), "head": (-48, 0, 0)}, {}),
+    "graze": ({"trunk": (4, 0, 0), "neck-1": (68, 0, 0), "neck-2": (18, 0, 0), "neck-3": (-8, 0, 0), "head": (-44, 0, 0)}, {}),
     "flank": ({"neck-1": (8, 0, 36), "neck-2": (0, 0, 42), "neck-3": (0, 0, 42), "head": (0, 0, 34)}, {}),
     "canter-1": ({
         "blade-left": (-14, 0, 0), "shoulder-left": (-24, 0, 0), "elbow-left": (-8, 0, 0), "fore-fetlock-left": (-12, 0, 0),
@@ -209,10 +209,11 @@ def shoe(f, toe, heel):
     # The hollow of the sole is not a border of the shoe.
     middle = (toe + heel) / 2
     d = np.where(np.hypot((gx - 0.107) / 0.040, (gy - middle) / 0.045) < 1, np.minimum(d, -0.02), d)
-    from scipy.ndimage import binary_closing, distance_transform_edt
+    from scipy.ndimage import distance_transform_edt
+    from skimage.morphology import convex_hull_image
 
-    # The smith has filed the iron round, whatever has broken out of the horn.
-    inside = binary_closing(d < 0, iterations=12)
+    # The iron is bent round, whatever has broken out of the horn.
+    inside = convex_hull_image(d < 0)
     d = np.where(inside, -distance_transform_edt(inside), distance_transform_edt(~inside)) * h
     band = np.maximum(d - 0.0004, -(d + 0.020 - 0.004 * coat.ramp(middle, heel, gy)))
     band = np.maximum(band, np.where((np.abs(gx - 0.107) < 0.025) & (gy > middle), 0.004, -0.02))
