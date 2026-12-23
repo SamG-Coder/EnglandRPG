@@ -357,6 +357,9 @@ impl Living {
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
+        if let Some(player) = scene.actors.first() {
+            self.parish.lend(&self.kinds, &player.items);
+        }
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
         (self.systems.folk).settle(walks, &self.cast, self.parish.now, floor)

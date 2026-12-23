@@ -30,6 +30,8 @@ const MENDED: f64 = 17.;
 /// near to its place, in metres, lies on that table.
 const TABLE_LAID: f64 = 4.;
 const TABLE_WIDE: f32 = 0.6;
+/// He answers for the harness that lies at the lord's barn.
+const LORDS_MAN: &str = "gilbert";
 /// Steps in which the hours of work are counted, in seconds.
 const STEP: f64 = 300.;
 
@@ -619,6 +621,20 @@ impl Parish {
         self.chests.get(HE).map_or(&[], |chest| &chest.things)
     }
 
+    /// Armour that was made to fit him belongs to the lord. What nobody has in
+    /// this village yet lies in his chest until the men at the barn have it.
+    pub fn lend(&mut self, kinds: &Kinds, items: &[String]) {
+        for kind in kinds.worn_as(items).filter(|it| it.sort == Sort::Armour) {
+            if self.things().all(|thing| thing.kind != kind.id) {
+                let chest = self.chests.entry(HE.into()).or_default();
+                chest.things.push(Thing {
+                    whose: Some(LORDS_MAN.into()),
+                    ..Thing::new(&kind.id)
+                });
+            }
+        }
+    }
+
     /// He puts one of his things into it.
     pub fn store(&mut self, at: At) -> bool {
         let Some(thing) = self.man.give(at) else {
@@ -1171,6 +1187,27 @@ mod tests {
         it.chests.get_mut("margaret").unwrap().things.clear();
         it.lay_table();
         assert!(it.lying.is_empty());
+    }
+
+    #[test]
+    fn a_harness_that_fits_him_lies_in_his_chest_once() {
+        let (mut it, kinds) = parish(5, 10.);
+        let items = ["linen-shirt", "quilted-aketon", "mail-shirt"].map(str::to_owned);
+        let before = it.stored().len();
+        it.lend(&kinds, &items);
+        // Without its strap the mail is not whole, and the shirt is no armour.
+        assert_eq!(it.stored().len(), before + 1);
+        let aketon = it.stored().last().unwrap();
+        assert_eq!(aketon.kind, "aketon");
+        assert_eq!(aketon.whose.as_deref(), Some(LORDS_MAN));
+        // It never comes a second time, wherever he has left it.
+        assert!(it.fetch(before));
+        it.lend(&kinds, &items);
+        assert_eq!(it.stored().len(), before);
+        assert!(it.man.use_from_pack(0, &kinds));
+        it.lend(&kinds, &items);
+        assert_eq!(it.stored().len(), before);
+        it.check(&kinds).unwrap();
     }
 
     #[test]
