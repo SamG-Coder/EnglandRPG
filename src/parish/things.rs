@@ -84,6 +84,9 @@ pub struct Kind {
     /// its own.
     pub lies: Option<String>,
     pub meal: Option<Meal>,
+    /// Hours that it burns, and what kind of thing is left then.
+    pub burns: Option<f64>,
+    pub leaves: Option<String>,
 }
 
 /// Every kind by its name in the files.
@@ -95,9 +98,12 @@ pub struct Kinds(BTreeMap<String, Kind>);
 pub struct Thing {
     pub kind: String,
     pub count: u32,
-    /// From nothing to one. For food it is what has been eaten of it.
+    /// From nothing to one. For food it is what has been eaten of it, and for
+    /// a torch what has burned.
     #[serde(default)]
     pub worn: f32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lit: bool,
     /// Whose it is, unless it is his.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whose: Option<String>,
@@ -109,13 +115,35 @@ impl Thing {
             kind: kind.into(),
             count: 1,
             worn: 0.,
+            lit: false,
             whose: None,
         }
     }
 
     /// Both could lie on one heap.
     pub fn alike(&self, other: &Self) -> bool {
-        self.kind == other.kind && self.worn == other.worn && self.whose == other.whose
+        self.kind == other.kind
+            && self.worn == other.worn
+            && self.lit == other.lit
+            && self.whose == other.whose
+    }
+
+    /// If it is alight, so many seconds of it burn away. Returns whether that
+    /// was the end of it.
+    pub fn burn(&mut self, seconds: f64, kinds: &Kinds) -> bool {
+        let Some(kind) = kinds.of(self).filter(|_| self.lit) else {
+            return false;
+        };
+        let all = 3600. * kind.burns.unwrap_or(1.);
+        self.worn = (self.worn + (seconds / all) as f32).min(1.);
+        if self.worn < 1. {
+            return false;
+        }
+        self.lit = false;
+        if let Some(rest) = &kind.leaves {
+            (self.kind, self.worn) = (rest.clone(), 0.);
+        }
+        true
     }
 }
 
@@ -168,7 +196,9 @@ impl Kinds {
                         && !kind.basis.is_empty()
                         && kind.slot.is_some() == matches!(kind.sort, Sort::Clothes | Sort::Armour)
                         && kind.meal.is_some() == matches!(kind.sort, Sort::Food | Sort::Drink)
-                        && kind.meal.is_none_or(|m| m.bites > 0 && m.fill > 0.),
+                        && kind.meal.is_none_or(|m| m.bites > 0 && m.fill > 0.)
+                        && kind.burns.is_some() == (kind.sort == Sort::Fire)
+                        && kind.burns.is_none_or(|hours| hours > 0.),
                     "{} in things/{name}.json does not add up",
                     kind.id
                 );
@@ -176,6 +206,11 @@ impl Kinds {
                 ensure!(all.insert(id.clone(), kind).is_none(), "two kinds of {id}");
             }
         }
+        let mut leaves = all.values().filter_map(|kind| kind.leaves.as_ref());
+        ensure!(
+            leaves.all(|id| all.contains_key(id)),
+            "nobody knows what is left"
+        );
         Ok(Self(all))
     }
 
@@ -225,6 +260,26 @@ mod tests {
         for kind in kinds.iter() {
             assert!(!kind.name.is_empty() && kind.name.chars().count() < 34);
         }
+    }
+
+    #[test]
+    fn a_torch_burns_down_to_a_stump_and_only_while_it_is_alight() {
+        let kinds = Kinds::read().unwrap();
+        let hour = 3600. * kinds.get("torch").unwrap().burns.unwrap();
+        let mut torch = Thing::new("torch");
+        assert!(!torch.burn(9. * hour, &kinds) && torch == Thing::new("torch"));
+        torch.lit = true;
+        // Many short pictures and a wait in the dark use up the same.
+        for _ in 0..3000 {
+            assert!(!torch.burn(hour / 6000., &kinds));
+        }
+        assert!((torch.worn - 0.5).abs() < 1e-3 && torch.lit);
+        assert!(!torch.alike(&Thing::new("torch")));
+        let mut other = torch.clone();
+        assert!(torch.burn(0.51 * hour, &kinds) && other.burn(8. * hour, &kinds));
+        assert_eq!(torch, Thing::new("stump"));
+        assert_eq!(other, torch);
+        assert!(!torch.burn(hour, &kinds));
     }
 
     #[test]

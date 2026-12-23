@@ -11,6 +11,8 @@ const LENGTH: f32 = 0.46;
 /// See torching in burn.comp.
 const RISE: f32 = 4.2;
 const SEED: f32 = 0.012;
+/// Smoke of embers climbs at this share of it.
+const COOL: f32 = 0.42;
 /// Seconds in which the air takes most of the speed that the hand gave it.
 const DRAG: f32 = 0.07;
 /// Seconds from which the speed of the hand is taken, to either side.
@@ -23,13 +25,20 @@ const STEP: f32 = 0.004;
 pub(super) struct Plume {
     /// How long ago the root of the flame was where, latest first.
     past: VecDeque<(f32, Vec3)>,
+    rise: f32,
 }
 
 impl Plume {
-    /// The root is there now, after so many seconds. Returns points at equal
-    /// distances along the middle of the flame, with the age of the gas, and
-    /// where this gas was so many seconds ago.
-    pub fn follow(&mut self, root: Vec3, dt: f32) -> ([Vec4; FLAME_POINTS], [Vec3; FLAME_POINTS]) {
+    /// The root is there now, after so many seconds, and burns this well.
+    /// Returns points at equal distances along the middle of the flame, with
+    /// the age of the gas, and where this gas was so many seconds ago.
+    pub fn follow(
+        &mut self,
+        root: Vec3,
+        burns: f32,
+        dt: f32,
+    ) -> ([Vec4; FLAME_POINTS], [Vec3; FLAME_POINTS]) {
+        self.rise = RISE * (COOL + (1. - COOL) * burns.clamp(0., 1.).sqrt());
         // He was set down somewhere else.
         let far = |(_, last): &(f32, Vec3)| last.distance(root) > 0.4 + 9. * dt;
         if self.past.front().is_some_and(far) {
@@ -72,7 +81,7 @@ impl Plume {
         let speed = (self.root(late) - self.root(early)) / (early - late);
         let flown = (age - before).max(0.);
         let gone = DRAG * (1. - (-flown / DRAG).exp());
-        let up = SEED.sqrt() + 0.5 * RISE * flown;
+        let up = SEED.sqrt() + 0.5 * self.rise * flown;
         self.root(age.max(before)) + speed * gone + Vec3::Z * (up * up - SEED)
     }
 
@@ -97,9 +106,9 @@ mod tests {
     /// The line after two seconds of a movement, at so many pictures a second.
     fn after(hz: f32, way: impl Fn(f32) -> Vec3) -> [Vec4; FLAME_POINTS] {
         let mut plume = Plume::default();
-        let mut line = plume.follow(way(0.), 0.).0;
+        let mut line = plume.follow(way(0.), 1., 0.).0;
         for i in 1..=(2. * hz) as usize {
-            line = plume.follow(way(i as f32 / hz), 1. / hz).0;
+            line = plume.follow(way(i as f32 / hz), 1., 1. / hz).0;
         }
         line
     }
@@ -156,12 +165,12 @@ mod tests {
     fn it_begins_anew_where_he_is_set_down() {
         let mut plume = Plume::default();
         for i in 0..60 {
-            plume.follow(Vec3::new(0., -0.05 * i as f32, 1.8), 1. / 60.);
+            plume.follow(Vec3::new(0., -0.05 * i as f32, 1.8), 1., 1. / 60.);
         }
-        let (line, _) = plume.follow(Vec3::new(20., 4., 1.8), 1. / 60.);
+        let (line, _) = plume.follow(Vec3::new(20., 4., 1.8), 1., 1. / 60.);
         assert!(lean(&line).abs() < 0.1 && line[0].x == 20.);
         // And it stays as it is while the time stands still.
-        let (same, was) = plume.follow(Vec3::new(20., 4., 1.8), 0.);
+        let (same, was) = plume.follow(Vec3::new(20., 4., 1.8), 1., 0.);
         assert_eq!(same, line);
         let off = |(now, was): (&Vec4, Vec3)| now.truncate().distance(was);
         assert!(line.iter().zip(was).map(off).all(|off| off < 1e-4));
@@ -173,10 +182,10 @@ mod tests {
         let way = |i: usize| Vec3::new(0., -1.4 * dt * i as f32, 1.8);
         // The second one is always a picture late.
         let [mut plume, mut late] = [(); 2].map(|()| Plume::default());
-        plume.follow(way(0), dt);
+        plume.follow(way(0), 1., dt);
         for i in 1..60 {
-            late.follow(way(i - 1), dt);
-            let (line, was) = plume.follow(way(i), dt);
+            late.follow(way(i - 1), 1., dt);
+            let (line, was) = plume.follow(way(i), 1., dt);
             for (now, was) in line.iter().zip(was) {
                 let there = if now.w > dt {
                     late.gas(now.w - dt, 0.)

@@ -951,6 +951,7 @@ impl Live {
                 loaded: keys.loaded,
                 timing,
             };
+            audio.flame = (self.living.as_ref()).map_or(Default::default(), |it| it.heard(control));
         }
         if let Some(experiment) = &self.playback.experiment {
             experiment.apply(&mut pose)?;

@@ -46,6 +46,7 @@ pub struct Output {
     preview: bool,
     right: bool,
     pub motion: Travel,
+    pub flame: super::Flame,
 }
 
 impl Output {
@@ -90,6 +91,7 @@ impl Output {
             preview: false,
             right: false,
             motion: Travel::default(),
+            flame: Default::default(),
         }
     }
 
@@ -134,6 +136,7 @@ impl Output {
             field,
             step,
             levels,
+            flame: self.flame,
         });
         self.controls.muted.store(false, Ordering::Release);
     }

@@ -18,6 +18,8 @@ const NEAR: f32 = 0.08;
 enum Step {
     /// The clock goes on to this hour.
     Hour(f64),
+    /// The weather from here on, by its name in weather.rs.
+    Weather(crate::weather::Weather),
     /// Changes something in the state, named as in parish.json. Null takes it
     /// out.
     State(Value),
@@ -219,6 +221,10 @@ impl Live {
         let done = match step {
             Step::Hour(hour) => {
                 (self.living.as_mut().context("no living village")?).go_on_to(*hour);
+                true
+            }
+            Step::Weather(weather) => {
+                self.playback.weather = *weather;
                 true
             }
             Step::State(by) => {
