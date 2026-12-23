@@ -30,7 +30,7 @@ With [linear swept spheres](https://docs.vulkan.org/refpages/latest/refpages/sou
 | From ring to ring | 144 bytes for six faces, listed twice | 4 bytes |
 | The same in the ray structure, measured on the body of the first man | 374 bytes | 66 bytes |
 
-With three men in the Village, each loaded with all his clothes, the buffers on the card take 6,277 MiB instead of 9,912.
+With three men in the Village, each loaded with all his clothes, 7,140 MiB of the card are in use instead of 9,240. The third man alone takes 701 MiB instead of 1,586. The corners of the whole scene also fit in one buffer again, so 1.4 GiB of them no longer wait in main memory as a second copy.
 
 **Width.** Seen from the side a tube is as wide as 1.654 times the distance of its corners from the axis, if one takes the mean over all sides. The thread has just that width. Density, shade and brightness of a lock stay as they were fitted. In nineteen patches of hair, beard, brow and skin of three men, 0.5 to 8 m away and in sun and shade, threads were 0.3 % darker to 2.2 % brighter than tubes, and their fine detail differed by at most 3 %.
 
@@ -57,7 +57,23 @@ The strands come from the [HumanGenProc exporter](https://github.com/SamG-Coder/
 
 ## Cost
 
-Measured on 22 December 2026 with an RTX 5080 at 2560 × 1440 and DLSS Quality, rendered frames only. Each man stood in the Village while the camera held five views for 60 frames each. The table gives milliseconds of path tracing in the fastest tenth of the frames, because other programs shared the card and can only add time. The earlier build measured twice agreed within 1 % in four views. The fifth, the back of the head, was disturbed the second time.
+**Threads against tubes.** Measured on 23 December 2026 with an RTX 5080 at 1920 × 1080 and DLSS Quality, with the machine to itself. Three men stood in the Village at noon. Both forms ran twice in turn, and each view counts 86 frames of a run. The table gives whole frames in milliseconds, the median and in brackets the 95th percentile, as the mean of both runs. No median differed by more than 0.15 ms from one run to the other.
+
+| View | Tubes | Threads |
+| --- | --- | --- |
+| Face of the first man, 0.4 m | 15.6 (16.3) | 13.7 (14.2) |
+| His head from the side | 16.4 (16.9) | 14.3 (14.7) |
+| His nape | 15.3 (15.7) | 13.1 (13.5) |
+| Head of the second man from the side | 16.3 (16.9) | 14.2 (14.6) |
+| 2 m | 16.5 (17.2) | 14.3 (14.9) |
+| 8 m | 16.0 (16.5) | 14.0 (14.5) |
+| Whole figure | 15.2 (15.6) | 13.1 (13.6) |
+| Chest without the shirt | 15.4 (15.9) | 13.2 (13.7) |
+| Through the player's own eyes | 14.2 (14.7) | 12.1 (12.6) |
+
+Moving the men and closing their structures takes 4.3 ms of that instead of 6.1.
+
+**The light model and the groom.** Measured on 22 December 2026, when all hair was still drawn as tubes, with an RTX 5080 at 2560 × 1440 and DLSS Quality, rendered frames only. Each man stood in the Village while the camera held five views for 60 frames each. The table gives milliseconds of path tracing in the fastest tenth of the frames, because other programs shared the card and can only add time. The earlier build measured twice agreed within 1 % in four views. The fifth, the back of the head, was disturbed the second time.
 
 | View | First man, before | After | Second man, before | After |
 | --- | --- | --- | --- | --- |

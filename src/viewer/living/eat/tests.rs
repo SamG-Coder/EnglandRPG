@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
+    accel::stands,
     footing::EYE,
-    motion::{Pose, Time},
+    motion::{Kind, Pose, Time},
     parish::Thing,
     people::{JOINTS, joint, tests::level},
 };
@@ -74,8 +75,12 @@ impl Alone {
         living.advance(dt, around, &mut frames).unwrap();
         self.bites += usize::from(before != self.living.parish.man.held);
         self.frame = frames.pop();
-        let served = self.living.systems.eat.meal.served;
-        served.map(|(_, served)| served.food)
+        let (how, served) = self.living.systems.eat.meal.served?;
+        // The card shows nothing that is inside out.
+        assert!(stands(Kind::Equipment, served.food));
+        let ale = ale(served.food, how.left()).unwrap_or(AWAY);
+        assert!([ale, served.piece].map(|at| stands(Kind::Object, at)) == [true; 2]);
+        Some(served.food)
     }
 
     /// Go on until it is so. Returns the seconds that took.

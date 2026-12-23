@@ -130,10 +130,11 @@ As of 23 December 2026. What stands in the second column can be played with `--l
 | Armour | Aketon, mail shirt and bascinet that stop a cut, so far on a man fitted for tests | The two men of the lord in it, plates and gauntlets, broken bones under whole mail |
 | Rest | A stool and a bed in his mother's house, sleeping until morning, bread and cheese that get smaller bite by bite, ale that gets less | All seats and beds, a hand that holds him when he lies down, how hunger and tiredness show |
 | People | A round for all 94 people. Those with a body walk it, open gates, step aside, and know only what they can see and hear | Movements at work, sitting down, talk |
-| Trade | Pack page, purse, the smith's stock, wages, things on the ground | Credit, other sellers, a chest at home, bread and ale on the table |
+| Trade | Pack page, purse, stock, buying, selling and mending, credit and debts, wages, a chest at home, bread every morning, things on the ground | |
 | Men | | Constable, grave, hayward, farmer, two men of the lord |
 | Law | | Deeds and who knows of them, the owner, the shout for help and the constable, then the watch and the barn |
-| Fight, Whole | | Not begun |
+| Fight | | A fight with whoever he faces, giving up, then two at once |
+| Whole | | Not begun |
 
 ## How the pieces come together
 

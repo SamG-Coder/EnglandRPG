@@ -85,7 +85,11 @@ fn closed_lips_stay_on_each_other_and_open_ones_part() {
                 let [upper, lower, roof, floor] = seam.map(at);
                 // The lining stays on the edge of its own lip.
                 let off = roof.distance(upper).max(floor.distance(lower));
-                assert!(off < 2e-5, "{off} {:?}", seam.map(|k| (own[&k].joint, own[&k].weight)));
+                assert!(
+                    off < 2e-5,
+                    "{off} {:?}",
+                    seam.map(|k| (own[&k].joint, own[&k].weight))
+                );
                 upper.z - lower.z
             };
             f.seam.iter().map(gap).collect()
@@ -164,7 +168,12 @@ fn the_weights_have_no_steps_on_cheek_chin_and_throat() {
         line.extend((0..count as usize).map(|k| a.lerp(b, k as f32 / count)));
     }
     let at = |a: f32, p: Vec2| Vec3::new(0.075 * a.sin(), 0.01 + (p.x - 0.01) * a.cos(), p.y);
-    let moved = |p: Vec3| weights(p, &walk, Region::Body, None).resolve(&pose).point(p) - p;
+    let moved = |p: Vec3| {
+        weights(p, &walk, Region::Body, None)
+            .resolve(&pose)
+            .point(p)
+            - p
+    };
     let own = |p: Vec3| turned().point(p) - p;
     for pair in line.windows(2) {
         for k in -150..150 {

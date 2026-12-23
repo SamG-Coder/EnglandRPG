@@ -92,7 +92,11 @@ impl Mouth {
             let t = t.map(|k| key(point(k)));
             for k in 0..3 {
                 let [a, b] = [t[k], t[(k + 1) % 3]];
-                let edge = if a.to_array() < b.to_array() { [a, b] } else { [b, a] };
+                let edge = if a.to_array() < b.to_array() {
+                    [a, b]
+                } else {
+                    [b, a]
+                };
                 *edges.entry(edge).or_default() += 1;
             }
         }
@@ -112,7 +116,9 @@ impl Mouth {
         let (middle, half) = (0.5 * (first + last), 0.5 * (last - first));
         let line = std::array::from_fn(|k| {
             let x = first + 2. * half * k as f32 / (COLUMNS - 1) as f32;
-            let i = met.partition_point(|p| place(p).x < x).clamp(1, met.len() - 1);
+            let i = met
+                .partition_point(|p| place(p).x < x)
+                .clamp(1, met.len() - 1);
             let [a, b] = [i - 1, i].map(|i| place(&met[i]));
             let t = ((x - a.x) / (b.x - a.x).max(1e-6)).clamp(0., 1.);
             a.lerp(b, t).yz()
@@ -163,7 +169,11 @@ impl Mouth {
         // Over the cheek it goes on from the corner towards the hinge.
         let corner = 0.5 * (self.line[0] + self.line[COLUMNS - 1]);
         let rise = (HINGE.y - corner.y) / (HINGE.x - corner.x);
-        let cheek = if side == Side::Lining { 0. } else { ramp(0., 0.012, out) };
+        let cheek = if side == Side::Lining {
+            0.
+        } else {
+            ramp(0., 0.012, out)
+        };
         let below = line.y + rise * (p.y - corner.x) * cheek - p.z;
         let below = below * (1. - 0.25 * ramp(0., 0.02, out));
         let lower = match side {
@@ -258,7 +268,10 @@ pub(crate) fn strands(
         let hair = root..=k;
         root = k + 1;
         let at = |k: u32| point(range.start + k);
-        if hair.clone().any(|k| mouth.weights(at(k) - up, 0.).is_some()) {
+        if hair
+            .clone()
+            .any(|k| mouth.weights(at(k) - up, 0.).is_some())
+        {
             let own = weights(at(*hair.start()), walk, Region::Body, None);
             found.extend(hair.map(|k| (k, own)));
         }
@@ -275,7 +288,12 @@ pub(super) fn close(j: &mut [Rigid; JOINTS]) {
 impl Walk {
     /// The middle of the lips in the bind pose.
     pub(super) fn lips(&self) -> Vec3 {
-        self.mouth.as_ref().map_or(LIPS, |m| m.at(0.)).extend(0.).zxy() + Vec3::Z * self.stature
+        self.mouth
+            .as_ref()
+            .map_or(LIPS, |m| m.at(0.))
+            .extend(0.)
+            .zxy()
+            + Vec3::Z * self.stature
     }
 
     /// Open his mouth and close it, wherever his head is.

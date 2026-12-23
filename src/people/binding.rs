@@ -24,7 +24,11 @@ impl Weights {
             2
         }] as usize;
         // To whoever strikes it the jaw is a part of the head.
-        if (JAW..JOINTS).contains(&joint) { HEAD } else { joint }
+        if (JAW..JOINTS).contains(&joint) {
+            HEAD
+        } else {
+            joint
+        }
     }
 
     // The garments blend eight nodes at once with it. The layer audit needs one.

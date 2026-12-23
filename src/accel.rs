@@ -394,6 +394,14 @@ fn rigid(m: Mat4) -> bool {
         && (r.transpose() * r).abs_diff_eq(Mat3::IDENTITY, 1e-4)
 }
 
+/// Whether something of this kind can have such a place. Only a few things
+/// give way: a falling drop is a small ball stretched to its size, ale is as
+/// wide as its cup is there, and bread is pressed between teeth.
+pub(crate) fn stands(kind: Kind, m: Mat4) -> bool {
+    let soft = matches!(kind, Kind::Droplet | Kind::Object);
+    rigid(m) || soft && m.is_finite() && m.determinant() > 0.
+}
+
 fn bottom_geometry(
     mesh: &MeshInputs,
     s: &Scene,
@@ -1007,10 +1015,8 @@ impl World {
                     | Kind::Head
                     | Kind::Skinned
             ) {
-                // A falling drop is a small ball stretched to its size.
-                let drop = *kind == Kind::Droplet && m.is_finite() && m.determinant() > 0.;
                 ensure!(
-                    drop || rigid(*m),
+                    stands(*kind, *m),
                     "expected a proper rigid instance transform"
                 );
                 moved |= rows(*m) != pose.rows;
@@ -1265,7 +1271,12 @@ mod tests {
         let v = Vec3::from_array(rows(m).map(|row| Vec4::from_array(row).dot(p.extend(1.))));
         assert!(v.abs_diff_eq(m.transform_point3(p), 1e-6));
         assert!(!rigid(Mat4::from_scale(Vec3::new(-1., 1., 1.))));
-        assert!(!rigid(Mat4::from_scale(Vec3::splat(2.))));
+        let pressed = Mat4::from_scale(Vec3::new(1., 0.5, 1.));
+        assert!(!rigid(pressed) && !stands(Kind::Rigid, pressed) && stands(Kind::Object, pressed));
+        assert!(!stands(
+            Kind::Object,
+            Mat4::from_scale(Vec3::new(-1., 1., 1.))
+        ));
         assert!(!rigid(Mat4::ZERO));
     }
 }
