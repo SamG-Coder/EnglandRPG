@@ -3,12 +3,13 @@
 #include "legend.glsl"
 #include "display.glsl"
 #include "radiance.glsl"
+#include "sparks.glsl"
 
 void main() {
     uvec2 xy=gl_GlobalInvocationID.xy;
     if(any(greaterThanEqual(xy,frame.film.xy)))return;
     uint i=indexOf(xy);
-    vec3 display=displayRadiance(i,xy);
+    vec3 display=withSparks(displayRadiance(i,xy),vec2(xy),vec2(frame.film.xy));
     vec3 outc=toDisplay(rainFilm(display,i));
     outc=legendAt(xy,frame.film.x,outc);
     encoded[i]=packUnorm4x8(vec4(frame.config.w!=0?outc.bgr:outc,1.));

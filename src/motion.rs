@@ -214,6 +214,7 @@ pub struct Pose {
     pub fire_power: f32,
     /// Flames that are carried. None without somebody who carries one.
     pub flames: Vec<crate::renderer::Flame>,
+    pub sparks: Vec<crate::renderer::Spark>,
 }
 
 impl Pose {
@@ -389,6 +390,7 @@ impl<P: AsRef<[Part]>> Rig<P> {
             fire: if self.has_fires { time.wind } else { 0. },
             fire_power: 1.,
             flames: vec![],
+            sparks: vec![],
             weather: Default::default(),
         })
     }

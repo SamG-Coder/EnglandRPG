@@ -27,5 +27,6 @@ vec3 gasBefore(uint k,vec3 p) {
     }
     return p+way;
 }
+bool isLantern(uint k) { return frame.torches[k].was[3].w>0.; }
 // The middle of its light, near a third of the way up.
 vec3 flameMiddle(uint k) { return frame.fires[frame.carried.x+k].xyz+frame.torches[k].line[3].xyz; }
