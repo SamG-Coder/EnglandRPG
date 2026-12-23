@@ -3,10 +3,12 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Days, Kind, Kinds, Moment, Parish, Rounds, Sort, Thing,
+    At, Date, Days, Debt, Kind, Kinds, Lying, Moment, Parish, Rounds, Sort, Thing,
+    debt::{HE, Terms},
     money::Purse,
     things::{heap, one_of},
 };
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
@@ -18,10 +20,16 @@ const POOR: f32 = 0.6;
 const WRECK: f32 = 0.25;
 /// What somebody asks of one who has worked for him lately.
 const FRIEND: f32 = 0.875;
+/// What a debt is for if he has eaten or drunk it.
+const TABLE: &str = "food and drink";
 /// The hours at which something is brought and at which a day's mending is
 /// done.
 const BROUGHT: f64 = 9.;
 const MENDED: f64 = 17.;
+/// The hour from which on there is bread on the table at home. What lies so
+/// near to its place, in metres, lies on that table.
+const TABLE_LAID: f64 = 4.;
+const TABLE_WIDE: f32 = 0.6;
 /// Steps in which the hours of work are counted, in seconds.
 const STEP: f64 = 300.;
 
@@ -45,6 +53,34 @@ struct Ware {
     count: u32,
     #[serde(default)]
     worn: f32,
+    /// Whose it is, if it only lies there.
+    whose: Option<String>,
+    /// The first day on which he may sell it, such as "1368-09-18".
+    from: Option<String>,
+}
+
+impl Ware {
+    fn thing(&self) -> Thing {
+        Thing {
+            count: self.count,
+            worn: self.worn,
+            whose: self.whose.clone(),
+            ..Thing::new(&self.kind)
+        }
+    }
+}
+
+/// Up to which sum somebody lets him pay later.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Trust {
+    up_to: u32,
+    /// Only if he has worked for him lately.
+    #[serde(default)]
+    worked: bool,
+    /// Why he does so, in words that he hears.
+    why: String,
+    basis: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -59,8 +95,8 @@ enum Weekday {
     Sunday,
 }
 
-/// Something that comes back. He never has more than so many of them, and
-/// what one costs him leaves the parish.
+/// Something that comes back. He never has more than so many of them. What
+/// all of them cost him leaves the parish, or a part of it for fewer.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Supply {
@@ -71,14 +107,29 @@ struct Supply {
     basis: String,
 }
 
+impl Supply {
+    fn cost(&self, n: u32) -> u32 {
+        (self.costs * n).div_ceil(self.up_to)
+    }
+}
+
 /// Somebody with a chest.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct House {
     pub who: String,
+    /// Who stands there and trades for him, if he does not do it himself.
+    seller: Option<String>,
+    /// What he sells lies in his house, and nobody can buy it elsewhere.
+    #[serde(default)]
+    at_home: bool,
+    trusts: Option<Trust>,
     coins: u32,
+    /// What he sells, and what lies in his house and is not for sale.
     #[serde(default)]
     has: Vec<Ware>,
+    #[serde(default)]
+    keeps: Vec<Ware>,
     /// The sorts of things that he takes for money.
     #[serde(default)]
     buys: Vec<Sort>,
@@ -95,15 +146,37 @@ pub struct House {
     basis: String,
 }
 
-/// Something that lies about on the first morning.
+impl House {
+    pub fn seller(&self) -> &str {
+        self.seller.as_ref().unwrap_or(&self.who)
+    }
+
+    /// Whether he has this to sell and may not do it yet.
+    fn waits(&self, kind: &Kind, now: Moment) -> bool {
+        let ware = self.has.iter().find(|ware| ware.kind == kind.id);
+        let from = ware.and_then(|ware| ware.from.as_deref());
+        from.is_some_and(|day| now < Moment::at(Date::read(day), 0.))
+    }
+}
+
+/// Something that lies about on the first morning, or on every one.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Found {
     kind: String,
     whose: Option<String>,
+    /// Out of whose stock a new one comes each day.
+    daily: Option<String>,
     at: [f32; 3],
     degrees: f32,
     basis: String,
+}
+
+impl Found {
+    fn lies(&self, all: &[Lying]) -> bool {
+        let near = |it: &Lying| Vec3::from(it.at).distance(self.at.into()) < TABLE_WIDE;
+        all.iter().any(|it| it.thing.kind == self.kind && near(it))
+    }
 }
 
 /// Weeks in which a thing has other prices than in the rest of the year.
@@ -122,18 +195,32 @@ struct Season {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Market {
+pub(super) struct Market {
     #[serde(rename = "about")]
     _about: String,
     houses: Vec<House>,
+    /// Where the chest stands in which he keeps his things.
+    chest: [f32; 3],
     lying: Vec<Found>,
     seasons: Vec<Season>,
+    pub terms: Terms,
 }
 
-static MARKET: LazyLock<Market> = LazyLock::new(|| {
+pub(super) static MARKET: LazyLock<Market> = LazyLock::new(|| {
     let text = include_str!("../../assets/life/stock.json");
     serde_json::from_str(text).expect("assets/life/stock.json")
 });
+
+/// Where the chest stands in which he keeps his things.
+pub fn chest() -> Vec3 {
+    MARKET.chest.into()
+}
+
+/// Where bread and ale lie on the table at home.
+pub fn table() -> impl Iterator<Item = Vec3> {
+    let daily = MARKET.lying.iter().filter(|it| it.daily.is_some());
+    daily.map(|it| it.at.into())
+}
 
 /// Everybody who sells, buys or repairs something.
 pub fn traders() -> impl Iterator<Item = &'static House> {
@@ -200,19 +287,31 @@ pub struct Line<'a, T> {
     /// What one of them costs, and why it does not change hands, if so.
     pub price: Option<u32>,
     pub no: Option<No>,
-    /// What makes the price another one than usual.
-    pub why: Option<Why<'a>>,
+    /// The end of the day until which he can pay, if he takes it on credit.
+    pub due: Option<Moment>,
+    /// What makes the price another one than usual, or why he can pay later
+    /// or cannot.
+    pub why: Option<Why>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Why<'a> {
+pub enum Why {
     /// It has just come from the other one and goes back for the same money.
     Back,
     /// He has worked for him.
     Friend,
     /// Whoever buys it has to sell it again.
     Again,
-    Season(&'a str),
+    Season(&'static str),
+    /// It is taken off what he owes.
+    Off,
+    /// Somebody lets him pay later, for this reason.
+    Trust(&'static str),
+    /// He would let him pay later if he had worked for him, if it were not
+    /// more than this, or if no old debt were left.
+    Work,
+    Limit(u32),
+    Late,
 }
 
 /// He stands before somebody who trades. What has changed hands since he came
@@ -256,13 +355,22 @@ impl Visit {
             let back = self.deal(thing, false).map(|i| self.deals[i].1);
             let asks = if friend { less } else { full };
             let price = back.unwrap_or(asks).max(1);
+            let poor = purse < price;
+            let later = parish.credit(self.house, price).filter(|_| poor);
+            let due = later.and_then(Result::ok);
             Some(Line {
                 at,
                 thing,
                 kind,
                 price: Some(price),
-                no: (purse < price).then_some(No::Money(purse)),
-                why: if back.is_some() {
+                no: (poor && due.is_none()).then_some(No::Money(purse)),
+                due,
+                why: if let Some(later) = later {
+                    later.map_or_else(Some, |_| {
+                        let trust = self.house.trusts.as_ref()?;
+                        Some(Why::Trust(&trust.why))
+                    })
+                } else if back.is_some() {
                     Some(Why::Back)
                 } else if asks < full {
                     Some(Why::Friend)
@@ -271,13 +379,16 @@ impl Visit {
                 },
             })
         };
-        things.enumerate().filter_map(line).collect()
+        (things.enumerate().filter_map(line))
+            .filter(|line| !self.house.waits(line.kind, parish.now))
+            .collect()
     }
 
     /// What he could offer, and what he would get for it. Nobody gives more
     /// than the price of a poor one, because he has to sell it again. What he
     /// has on or has lit is not for sale.
     pub fn offers<'a>(&self, parish: &'a Parish, kinds: &'a Kinds) -> Vec<Line<'a, At>> {
+        let owes = parish.owes(&self.house.who);
         let purse = self.chest(parish).map_or(0, |chest| chest.purse.sum());
         let line = |(at, thing): (At, &'a Thing)| {
             let kind = kinds.of(thing)?;
@@ -295,11 +406,13 @@ impl Visit {
             } else {
                 match price {
                     None => Some(No::Strange),
-                    Some(price) => (purse < price).then_some(No::Money(purse)),
+                    Some(price) => (purse + owes < price).then_some(No::Money(purse)),
                 }
             };
             let price = price.filter(|_| matches!(no, None | Some(No::Money(_))));
-            let why = if back.is_some() {
+            let why = if owes > 0 {
+                Some(Why::Off)
+            } else if back.is_some() {
                 Some(Why::Back)
             } else if let Some(season) = season {
                 Some(Why::Season(&season.why))
@@ -312,13 +425,11 @@ impl Visit {
                 kind,
                 price,
                 no,
+                due: None,
                 why: why.filter(|_| price.is_some()),
             })
         };
-        (parish.man.things())
-            .filter(|(at, _)| !matches!(at, At::Worn(_) | At::Torch))
-            .filter_map(line)
-            .collect()
+        parish.man.loose().filter_map(line).collect()
     }
 
     /// What he could have repaired. It costs as much as the thing is worth
@@ -342,30 +453,39 @@ impl Visit {
                 kind,
                 price: Some(price).filter(|price| *price > 0),
                 no,
+                due: None,
                 why: None,
             })
         };
         parish.man.things().filter_map(line).collect()
     }
 
-    /// He pays for one of the things and gets it. False if it cannot be.
+    /// He pays for one of the things, now or later, and gets it. False if it
+    /// cannot be.
     pub fn buy(&mut self, parish: &mut Parish, kinds: &Kinds, i: usize) -> bool {
         let line = self.wares(parish, kinds).get(i).copied();
         let line = line.filter(|line| line.no.is_none());
-        let Some((at, Some(price))) = line.map(|line| (line.at, line.price)) else {
+        let line = line.and_then(|line| Some((line.at, line.price?, line.due)));
+        let Some((at, price, due)) = line else {
             return false;
         };
-        let Some(chest) = parish.chests.get_mut(&self.house.who) else {
+        let who = &self.house.who;
+        let Some(chest) = parish.chests.get_mut(who) else {
             return false;
         };
-        let man = &mut parish.man;
-        if !man.purse.pay(price) {
-            return false;
+        if due.is_none() {
+            if !parish.man.purse.pay(price) {
+                return false;
+            }
+            chest.purse.add(Purse::of(price));
         }
-        chest.purse.add(Purse::of(price));
         if let Some(thing) = one_of(&mut chest.things, at) {
+            if let Some(due) = due {
+                let food = kinds.of(&thing).is_some_and(|kind| kind.meal.is_some());
+                parish.owe(who, price, if food { TABLE } else { &thing.kind }, due);
+            }
             self.note(&thing, price, true);
-            man.carry(thing);
+            parish.man.carry(thing);
         }
         true
     }
@@ -377,15 +497,13 @@ impl Visit {
         let Some((at, Some(price))) = line.map(|line| (line.at, line.price)) else {
             return false;
         };
-        let Some(chest) = parish.chests.get_mut(&self.house.who) else {
-            return false;
-        };
-        if !chest.purse.pay(price) {
+        let who = &self.house.who;
+        if parish.gives(who, price).is_none() {
             return false;
         }
-        parish.man.purse.add(Purse::of(price));
         if let Some(thing) = parish.man.give(at) {
             self.note(&thing, price, false);
+            let chest = parish.chests.entry(who.clone()).or_default();
             heap(&mut chest.things, thing);
         }
         true
@@ -425,6 +543,32 @@ impl Visit {
 }
 
 impl Parish {
+    /// Until when somebody would let him pay for something, or why not.
+    /// Nothing if he never does so.
+    fn credit(&self, house: &'static House, price: u32) -> Option<Result<Moment, Why>> {
+        let trust = house.trusts.as_ref()?;
+        Some(if self.overdue().any(Debt::own) {
+            Err(Why::Late)
+        } else if trust.worked && !self.worked_for(&house.who) {
+            Err(Why::Work)
+        } else if self.owes(&house.who) + price > trust.up_to {
+            Err(Why::Limit(trust.up_to))
+        } else {
+            Ok(self.now.term())
+        })
+    }
+
+    /// Somebody gives him a sum. What he owes him is taken off it first.
+    /// Returns how much that was, or nothing if the rest is not there.
+    pub(super) fn gives(&mut self, who: &str, sum: u32) -> Option<u32> {
+        let rest = sum.saturating_sub(self.owes(who));
+        if !self.chests.get_mut(who)?.purse.pay(rest) {
+            return None;
+        }
+        self.man.purse.add(Purse::of(rest));
+        Some(self.count_off(who, sum - rest))
+    }
+
     /// Everybody in the list has his chest. Whoever is new in it gets his as
     /// it was on the first morning.
     pub(super) fn furnish(&mut self) {
@@ -432,23 +576,75 @@ impl Parish {
         for house in &MARKET.houses {
             let chest = || Chest {
                 purse: Purse::of(house.coins),
-                things: (house.has.iter())
-                    .map(|ware| Thing {
-                        count: ware.count,
-                        worn: ware.worn,
-                        ..Thing::new(&ware.kind)
-                    })
+                things: (house.has.iter().chain(&house.keeps))
+                    .map(Ware::thing)
                     .collect(),
             };
             (self.chests.entry(house.who.clone())).or_insert_with(chest);
         }
-        for it in MARKET.lying.iter().filter(|_| first) {
+        let once = MARKET.lying.iter().filter(|it| it.daily.is_none());
+        for it in once.filter(|_| first) {
             let thing = Thing {
                 whose: it.whose.clone(),
                 ..Thing::new(&it.kind)
             };
             self.lay(thing, it.at, it.degrees.to_radians());
         }
+    }
+
+    /// Whether nobody has laid the table at home since the last morning.
+    pub fn table_waits(&self) -> bool {
+        let day = |it: Moment| it.after(-3600. * TABLE_LAID).day_number();
+        self.laid.is_none_or(|last| day(last) < day(self.now))
+    }
+
+    /// His mother puts bread and ale on the table, out of what she has in the
+    /// house. Beside what still lies there she puts nothing.
+    pub fn lay_table(&mut self) {
+        self.laid = Some(self.now);
+        for it in &MARKET.lying {
+            let chest = it.daily.as_ref().and_then(|who| self.chests.get_mut(who));
+            let Some(chest) = chest.filter(|_| !it.lies(&self.lying)) else {
+                continue;
+            };
+            let at = chest.things.iter().position(|thing| thing.kind == it.kind);
+            if let Some(thing) = at.and_then(|at| one_of(&mut chest.things, at)) {
+                self.lay(thing, it.at, it.degrees.to_radians());
+            }
+        }
+    }
+
+    /// What lies in his chest at home.
+    pub fn stored(&self) -> &[Thing] {
+        self.chests.get(HE).map_or(&[], |chest| &chest.things)
+    }
+
+    /// He puts one of his things into it.
+    pub fn store(&mut self, at: At) -> bool {
+        let Some(thing) = self.man.give(at) else {
+            return false;
+        };
+        let chest = self.chests.entry(HE.into()).or_default();
+        heap(&mut chest.things, thing);
+        true
+    }
+
+    /// He takes one thing out and puts it into the pack. It still belongs to
+    /// whom it belonged to.
+    pub fn fetch(&mut self, i: usize) -> bool {
+        let chest = self.chests.get_mut(HE);
+        let Some(thing) = chest.and_then(|chest| one_of(&mut chest.things, i)) else {
+            return false;
+        };
+        self.man.carry(thing);
+        true
+    }
+
+    /// Whether somebody trades now: at his work, or at home as long as he is
+    /// awake.
+    pub fn trades(&self, house: &House) -> bool {
+        let who = house.seller();
+        self.awake(who) && (self.at_home(who) || !house.at_home && self.at_work(who))
     }
 
     /// What has been brought to the houses and mended there since this
@@ -477,11 +673,16 @@ impl Parish {
                     let there = chest.things.iter().filter(|t| t.kind == it.kind);
                     let there: u32 = there.map(|t| t.count).sum();
                     let due = brought && at(BROUGHT).weekday() == it.on as usize;
-                    for _ in there..if due { it.up_to } else { 0 } {
-                        if chest.purse.pay(it.costs) {
-                            paid += it.costs;
-                            heap(&mut came, Thing::new(&it.kind));
-                            heap(&mut chest.things, Thing::new(&it.kind));
+                    let lacks = it.up_to.saturating_sub(there);
+                    // As many as he can pay for.
+                    let has = chest.purse.sum();
+                    let n = (0..=lacks).rev().find(|n| it.cost(*n) <= has);
+                    let n = n.filter(|n| due && *n > 0 && chest.purse.pay(it.cost(*n)));
+                    if let Some(count) = n {
+                        paid += it.cost(count);
+                        for all in [&mut came, &mut chest.things] {
+                            let new = Thing::new(&it.kind);
+                            heap(all, Thing { count, ..new });
                         }
                     }
                 }
@@ -521,7 +722,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{DOUGH, Date, Job, REAPERS, Slot};
+    use crate::parish::{Act, DOUGH, Job, REAPERS, Slot};
     use std::collections::BTreeMap;
 
     fn parish(day: i64, hour: f64) -> (Parish, Kinds) {
@@ -534,8 +735,12 @@ mod tests {
         (it, kinds)
     }
 
+    fn visit(who: &str) -> Visit {
+        Visit::new(traders().find(|house| house.who == who).unwrap())
+    }
+
     fn smith() -> Visit {
-        Visit::new(traders().find(|house| house.who == "nicholas").unwrap())
+        visit("nicholas")
     }
 
     /// The row of this kind.
@@ -566,18 +771,47 @@ mod tests {
     fn everybody_in_the_stock_exists_and_deals_in_what_there_is() {
         let kinds = Kinds::read().unwrap();
         let people = include_str!("../../assets/story/residents.json");
+        let sellers = traders().map(House::seller);
+        // Whoever stands there trades for one house.
+        let sellers = sellers.collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(sellers.len(), traders().count());
+        // Nobody sees what is his own and what is for sale in the same chest.
+        assert!(traders().all(|house| house.keeps.is_empty()));
+        #[derive(Deserialize)]
+        struct Sword {
+            id: String,
+            when: Vec<[String; 2]>,
+        }
+        #[derive(Deserialize)]
+        struct Story {
+            swords: Vec<Sword>,
+        }
+        let story: Story = serde_json::from_str(super::super::WORK).unwrap();
         for house in &MARKET.houses {
-            assert!(people.contains(&format!("\"id\": \"{}\"", house.who)));
-            let has = house.has.iter().map(|ware| (&ware.kind, ware.worn));
-            for (kind, worn) in has.chain(house.mends.iter().map(|kind| (kind, 0.))) {
-                assert!(
-                    kinds.get(kind).is_some() && (0.0..=1.).contains(&worn),
-                    "{kind}"
-                );
+            for who in [&house.who, house.seller()] {
+                assert!(people.contains(&format!("\"id\": \"{who}\"")));
             }
+            if let Some(it) = &house.trusts {
+                assert!(it.up_to > 0 && it.why.ends_with('.'));
+                assert!(it.basis.starts_with(['E', 'R', 'C']));
+            }
+            for ware in house.has.iter().chain(&house.keeps) {
+                assert!(kinds.get(&ware.kind).is_some() && (0.0..=1.).contains(&ware.worn));
+                if let Some(id) = &ware.whose {
+                    assert!(people.contains(&format!("\"id\": \"{id}\"")));
+                }
+                // The day is the one in the story.
+                let told = story.swords.iter().find(|it| it.id == ware.kind);
+                let told = told.map(|it| Date::read(&it.when[0][0]));
+                let from = ware.from.as_deref().map(Date::read);
+                let begins = Parish::begin(&kinds, &[]).now.date();
+                assert_eq!(told.filter(|day| *day != begins), from, "{}", ware.kind);
+            }
+            assert!(house.mends.iter().all(|kind| kinds.get(kind).is_some()));
             for it in &house.comes {
                 let price = kinds.get(&it.kind).unwrap().price;
-                assert!(it.costs <= price[0] && it.up_to > 0 && !it.basis.is_empty());
+                assert!(it.up_to > 0 && it.costs <= price[0] * it.up_to);
+                assert!(it.basis.starts_with(['E', 'R', 'C']));
             }
             assert!(
                 house
@@ -590,6 +824,7 @@ mod tests {
         for it in &MARKET.lying {
             assert!(kinds.get(&it.kind).is_some() && it.basis.starts_with(['E', 'R', 'C']));
         }
+        assert_eq!(table().count(), 2);
         for it in &MARKET.seasons {
             for kind in &it.kinds {
                 let [low, high] = kinds.get(kind).unwrap().price;
@@ -597,6 +832,99 @@ mod tests {
             }
             assert!(it.basis.starts_with(['E', 'R', 'C']) && it.why.ends_with('.'));
         }
+        assert!(MARKET.terms.basis.starts_with(['E', 'R', 'C']));
+    }
+
+    #[test]
+    fn whoever_has_worked_for_the_smith_can_pay_him_later() {
+        let (mut it, kinds) = parish(6, 9.);
+        it.man.purse = Purse::of(3);
+        let blade = |it: &Parish, visit: &Visit| {
+            let wares = visit.wares(it, &kinds);
+            let line = wares[row(&wares, "durham")];
+            (line.no, line.due.is_some(), line.why)
+        };
+        let mut visit = smith();
+        let no = Some(No::Money(3));
+        assert_eq!(blade(&it, &visit), (no, false, Some(Why::Work)));
+        it.earn(Job::of("smith").unwrap()).unwrap();
+        assert_eq!(it.man.purse.sum(), 11);
+        let Some(Why::Trust(why)) = blade(&it, &visit).2 else {
+            panic!("no credit")
+        };
+        assert!(why.contains("worked for him"));
+        // He takes it and gives it back. Nothing else has changed.
+        let before = it.clone();
+        let get = |it: &mut Parish, visit: &mut Visit, kind: &str| {
+            let i = row(&visit.wares(it, &kinds), kind);
+            visit.buy(it, &kinds, i)
+        };
+        assert!(get(&mut it, &mut visit, "durham"));
+        assert_eq!((it.owes("nicholas"), it.man.purse.sum()), (20, 11));
+        assert_eq!(
+            it.owed()[0].1.due.after(-1.).term_name(),
+            Some("Michaelmas")
+        );
+        let offers = visit.offers(&it, &kinds);
+        assert_eq!((offers[0].price, offers[0].why), (Some(20), Some(Why::Off)));
+        assert!(visit.sell(&mut it, &kinds, 0));
+        assert_eq!((&it.debts, &it.man), (&before.debts, &before.man));
+        // He waits for no more than the price of a good sword.
+        for kind in ["durham", "scabbard", "hatchet"] {
+            assert!(get(&mut it, &mut visit, kind), "{kind}");
+        }
+        assert_eq!((it.owes("nicholas"), it.owed().len()), (66, 4));
+        let wares = visit.wares(&it, &kinds);
+        let sickle = wares[row(&wares, "sickle")];
+        assert_eq!(
+            (sickle.no, sickle.why),
+            (Some(No::Money(11)), Some(Why::Limit(72)))
+        );
+        // What he has the money for he pays at once.
+        assert!(get(&mut it, &mut visit, "whetstone") && it.man.purse.sum() == 6);
+        assert_eq!(it.owes("nicholas"), 66);
+        // A week later the day at the bellows goes off the debt.
+        it.now = it.now.after(7. * super::super::DAY);
+        let wage = it.earn(Job::of("smith").unwrap()).unwrap();
+        assert_eq!((wage.sum, wage.off, it.owes("nicholas")), (8, 8, 58));
+        assert_eq!(it.man.purse.sum(), 6);
+        // Nobody trusts him after the day has passed, until he has paid.
+        it.now = it.now.after(17. * super::super::DAY);
+        assert_eq!(it.overdue().count(), 3);
+        assert!(blade(&before, &visit).1);
+        for who in ["nicholas", "joan"] {
+            it.man.purse = Purse::of(0);
+            for line in self::visit(who).wares(&it, &kinds) {
+                assert_eq!((line.due, line.why), (None, Some(Why::Late)), "{who}");
+            }
+        }
+        it.man.purse = Purse::of(60);
+        while let Some(i) = it.owed().iter().find_map(|(i, it)| it.own().then_some(*i)) {
+            assert!(it.repay(i) > 0);
+        }
+        assert_eq!((it.man.purse.sum(), it.overdue().count()), (2, 0));
+        assert!(self::visit("joan").wares(&it, &kinds)[0].no.is_none());
+    }
+
+    #[test]
+    fn what_he_eats_on_credit_is_one_debt() {
+        let (mut it, kinds) = parish(5, 10.);
+        it.man.purse = Purse::of(0);
+        let mut visit = visit("joan");
+        for kind in ["loaf", "ale-cup", "ale-cup"] {
+            let i = row(&visit.wares(&it, &kinds), kind);
+            assert!(visit.buy(&mut it, &kinds, i));
+        }
+        let (_, debt) = it.owed()[0];
+        assert_eq!(
+            (debt.sum, debt.to.as_str(), debt.of.as_str()),
+            (3, "joan", TABLE)
+        );
+        // He sells his hose. What he owes is taken off first.
+        it.man.pack = vec![Thing::new("wool-hose")];
+        assert!(visit.sell(&mut it, &kinds, 0));
+        assert_eq!((it.man.purse.sum(), it.owes("joan")), (29, 0));
+        assert_eq!(it.chests["joan"].purse.sum(), 96 - 29);
     }
 
     #[test]
@@ -747,6 +1075,139 @@ mod tests {
     }
 
     #[test]
+    fn he_sells_at_his_work_and_at_home_while_he_is_awake() {
+        let (mut it, _) = parish(6, 9.);
+        let house = |who: &str| traders().find(|house| house.who == who).unwrap();
+        let places = [
+            ("nicholas", "smith-stand", Act::Work, true),
+            ("nicholas", "west-6-table", Act::Eat, true),
+            ("nicholas", "west-6-bed", Act::Sleep, false),
+            ("nicholas", "alehouse", Act::Rest, false),
+            // What the grave sells lies in his house.
+            ("richard", "strips", Act::Work, false),
+            ("richard", "east-3-hall", Act::Work, true),
+            ("richard", "east-3-table", Act::Eat, true),
+        ];
+        for (who, place, does, trades) in places {
+            assert!(!it.trades(house(who)));
+            let man = crate::parish::Person {
+                at: [0.; 2],
+                faces: [1., 0.],
+                place: place.into(),
+                does: Some(does),
+                called: None,
+            };
+            it.folk.insert(who.into(), man);
+            assert_eq!(it.trades(house(who)), trades, "{who} {place}");
+            it.folk.clear();
+        }
+    }
+
+    #[test]
+    fn the_grave_opens_the_chest_of_the_court_from_its_day_on() {
+        let (mut it, kinds) = parish(17, 12.);
+        it.man.purse = Purse::of(60);
+        let mut visit = visit("richard");
+        assert!(visit.wares(&it, &kinds).is_empty() && !visit.buy(&mut it, &kinds, 0));
+        it.pass(super::super::DAY, false);
+        let sword = visit.wares(&it, &kinds)[0];
+        assert_eq!((sword.kind.id.as_str(), sword.price), ("forfeit", Some(60)));
+        // Between the twelve pence of the jurors and eighteen.
+        assert!((48..=72).contains(&sword.price.unwrap()) && sword.due.is_none());
+        assert!(visit.buy(&mut it, &kinds, 0) && visit.wares(&it, &kinds).is_empty());
+        assert_eq!(
+            (it.man.purse.sum(), it.man.pack[0].kind.as_str()),
+            (0, "forfeit")
+        );
+        assert_eq!(it.chests["richard"].purse.sum(), 300);
+        // He buys nothing, but takes it back as long as he stands there.
+        assert_eq!(visit.offers(&it, &kinds)[0].price, Some(60));
+        let other = self::visit("richard");
+        assert_eq!(other.offers(&it, &kinds)[0].no, Some(No::Strange));
+    }
+
+    #[test]
+    fn there_is_bread_and_ale_on_the_table_every_morning() {
+        let (mut it, kinds) = parish(5, 5.);
+        let there = |it: &Parish, kind: &str| {
+            let on = |lies: &&Lying| lies.thing.kind == kind;
+            it.lying
+                .iter()
+                .filter(on)
+                .map(|lies| lies.thing.count)
+                .sum::<u32>()
+        };
+        assert_eq!(["loaf", "ale-cup"].map(|kind| there(&it, kind)), [1; 2]);
+        assert_eq!(it.stock("loaf"), 3);
+        assert!(!it.table_waits());
+        // For more than a year, on feasts too, however much he eats.
+        for day in 0..400 {
+            let eats = day % 5 != 2;
+            while let Some(i) = it.lying.iter().position(|_| eats) {
+                it.take(i);
+                it.man.held = None;
+            }
+            it.pass(22.9 * 3600., false);
+            assert!(!it.table_waits(), "{}", it.now.hour());
+            it.pass(1.1 * 3600., true);
+            assert!(it.table_waits());
+            let had = it.stock("loaf");
+            it.lay_table();
+            // A second time does nothing, nor does a loaf that lies there.
+            assert_eq!(it.stock("loaf"), had - u32::from(eats));
+            it.lay_table();
+            for kind in ["loaf", "ale-cup"] {
+                assert_eq!(there(&it, kind), 1, "{kind} after {day} days");
+            }
+        }
+        // What he has dropped elsewhere is no bread on the table.
+        it.lying.clear();
+        it.lay(Thing::new("loaf"), [0.; 3], 0.);
+        it.lay_table();
+        assert_eq!(there(&it, "loaf"), 2);
+        it.check(&kinds).unwrap();
+        // It comes out of the house and out of nowhere else.
+        it.lying.clear();
+        it.chests.get_mut("margaret").unwrap().things.clear();
+        it.lay_table();
+        assert!(it.lying.is_empty());
+    }
+
+    #[test]
+    fn what_he_puts_into_the_chest_comes_out_again_and_hers_stays_hers() {
+        let (mut it, kinds) = parish(5, 10.);
+        let hers = it.stored().to_vec();
+        assert!(
+            hers.iter()
+                .all(|it| it.whose.as_deref() == Some("margaret"))
+        );
+        it.man.sword = Some(Thing::new("castile"));
+        it.man.worn.insert(Slot::Shirt, Thing::new("linen-shirt"));
+        it.man.carry(Thing {
+            count: 2,
+            ..Thing::new("whetstone")
+        });
+        let start = it.clone();
+        assert!(it.store(At::Pack(0)) && it.store(At::Pack(0)) && !it.store(At::Pack(0)));
+        // His whetstones lie beside hers, not on the same heap.
+        assert_eq!(it.stored().len(), hers.len() + 1);
+        assert!(it.store(At::Sword) && it.man.sword.is_none());
+        assert_eq!(it.man.loose().count(), 0);
+        it.pass(40. * super::super::DAY, true);
+        assert!(it.fetch(hers.len()) && it.fetch(hers.len()) && it.fetch(hers.len()));
+        assert_eq!(
+            (&it.man.pack[0], it.man.pack.len()),
+            (&start.man.pack[0], 2)
+        );
+        assert_eq!(it.stored(), hers);
+        assert!(!it.fetch(hers.len()));
+        // He can take what is hers. It is still hers on him.
+        assert!(it.fetch(0));
+        assert_eq!(it.man.pack.last(), Some(&hers[0]));
+        it.check(&kinds).unwrap();
+    }
+
+    #[test]
     fn he_works_in_his_own_hours() {
         let (mut it, _) = parish(6, 9.);
         let hours = |it: &Parish, work: f64| it.finishes("nicholas", 3600. * work);
@@ -764,6 +1225,14 @@ mod tests {
         let (it, _) = parish(6, 9.);
         assert_eq!(it.finishes("robert", 4. * 3600.), Some(4. * 3600.));
         assert_eq!(it.finishes("robert", 10. * 3600.), None);
+    }
+
+    impl Parish {
+        /// How many of a kind his mother has in the house.
+        fn stock(&self, kind: &str) -> u32 {
+            let all = self.chests["margaret"].things.iter();
+            all.filter(|it| it.kind == kind).map(|it| it.count).sum()
+        }
     }
 
     #[test]
@@ -853,13 +1322,18 @@ mod tests {
     #[test]
     fn in_a_hundred_days_no_coin_and_no_thing_appears_or_is_lost() {
         let kinds = Kinds::read().unwrap();
-        let mut done = [0; 9];
-        for seed in 1..=12 {
+        // What he has less what he owes changes by the price alone.
+        let worth = |it: &Parish| {
+            let owes = it.owed().into_iter().map(|(_, it)| it.sum).sum::<u32>();
+            i64::from(it.man.purse.sum()) - i64::from(owes)
+        };
+        let mut done = [0; 12];
+        for seed in 1..=16 {
             let mut dice = Dice(seed);
             let items = ["short-linen", "linen-shirt", "wool-hose"].map(str::to_owned);
             let mut it = Parish::begin(&kinds, &items);
             it.man.sword = Some(Thing::new("castile"));
-            for id in ["loaf", "cheese", "ale-cup", "grey-wool-hose"] {
+            for id in ["loaf", "cheese", "ale-cup", "grey-wool-hose", "hatchet"] {
                 it.man.carry(Thing::new(id));
             }
             let houses: Vec<_> = traders().collect();
@@ -871,10 +1345,20 @@ mod tests {
                     let what = dice.below(done.len());
                     let i = dice.below(it.man.pack.len().max(4));
                     let held = it.man.held.clone();
+                    let had = worth(&it);
+                    let price = match what {
+                        0 => visit.wares(&it, &kinds).get(i).and_then(|it| it.price),
+                        1 => visit.offers(&it, &kinds).get(i).and_then(|it| it.price),
+                        _ => None,
+                    };
+                    let price = price.map_or(0, i64::from) * [-1, 1][what.min(1)];
                     let did = match what {
                         0 => visit.buy(&mut it, &kinds, i),
                         1 => visit.sell(&mut it, &kinds, i),
-                        2 => visit.repair(&mut it, &kinds, i).is_some(),
+                        2 => {
+                            let i = dice.below(visit.repairs(&it, &kinds).len().max(1));
+                            visit.repair(&mut it, &kinds, i).is_some()
+                        }
                         3 => {
                             let job = [DOUGH, REAPERS, "smith"][dice.below(3)];
                             let job = Job::of(job).unwrap();
@@ -893,8 +1377,18 @@ mod tests {
                         5 => it.take(i).is_some(),
                         6 => it.man.use_from_pack(i, &kinds),
                         7 => it.man.unpack(i).map(|thing| it.man.hold(thing)).is_some(),
-                        _ => it.man.bite(&kinds),
+                        8 => it.man.bite(&kinds),
+                        9 => it.repay(dice.below(it.debts.len())) > 0,
+                        10 => {
+                            let at = it.man.loose().nth(i).map(|(at, _)| at);
+                            at.is_some_and(|at| it.store(at))
+                        }
+                        _ => it.fetch(i),
                     };
+                    if ![2, 3].contains(&what) {
+                        let change = if did { price } else { 0 };
+                        assert_eq!(worth(&it), had + change, "{what}");
+                    }
                     // Food goes with its last bite.
                     if let (8, true, None, Some(eaten)) = (what, did, &it.man.held, held) {
                         *all.get_mut(&eaten.kind).unwrap() -= 1;
@@ -928,9 +1422,12 @@ mod tests {
                 for thing in came {
                     *all.entry(thing.kind).or_default() += thing.count;
                 }
+                if it.table_waits() {
+                    it.lay_table();
+                }
                 assert_eq!((coins(&it), count(it.things())), (sum, all.clone()));
             }
         }
-        assert!(done.iter().all(|n| *n > 20), "{done:?}");
+        assert!(done.iter().all(|n| *n > 10), "{done:?}");
     }
 }

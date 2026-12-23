@@ -178,26 +178,27 @@ pub(super) fn state(thing: &Thing, kind: &Kind) -> &'static str {
 }
 
 /// Its state and whose it is.
-fn note(it: &Item) -> String {
-    let state = state(it.thing, it.kind);
-    match &it.thing.whose {
+pub(super) fn note(thing: &Thing, kind: &Kind) -> String {
+    let state = state(thing, kind);
+    match &thing.whose {
         Some(id) => format!("{state} It belongs to {}.", owner(id)),
         None => state.into(),
     }
 }
 
 /// "Them" for a pair, "it" for a single thing.
-fn them(it: &Item) -> &'static str {
-    let pair = matches!(
-        it.kind.slot,
-        Some(Slot::Hose | Slot::Boots | Slot::Gauntlets)
-    );
+pub(super) fn them(kind: &Kind) -> &'static str {
+    let pair = matches!(kind.slot, Some(Slot::Hose | Slot::Boots | Slot::Gauntlets));
     if pair { "them" } else { "it" }
+}
+
+pub(super) fn kilograms(thing: &Thing, kind: &Kind) -> &'static str {
+    kept(format!("{:.2} kg", kind.weight(thing)))
 }
 
 /// What X does with it. Nothing if there is nothing to do here.
 fn act(it: &Item, man: &Man, kinds: &Kinds) -> String {
-    let them = them(it);
+    let them = them(it.kind);
     let instead = |of: Option<&Thing>| {
         of.and_then(|thing| kinds.of(thing))
             .map_or(String::new(), |kind| {
@@ -487,21 +488,26 @@ pub(super) fn place(at: At, man: &Man) -> &'static str {
 impl Living {
     /// The page that he has asked for, once.
     pub(super) fn wants_page(&mut self) -> Option<PackView> {
-        let Systems { pack, trade, .. } = &mut self.systems;
-        if std::mem::take(&mut trade.asked) {
-            Some(PackView::TRADE)
-        } else {
-            std::mem::take(&mut pack.asked).then_some(PackView::START)
-        }
+        let Systems {
+            pack, trade, home, ..
+        } = &mut self.systems;
+        [
+            (&mut trade.asked, PackView::TRADE),
+            (&mut home.asked, PackView::CHEST),
+            (&mut pack.asked, PackView::START),
+        ]
+        .into_iter()
+        .find_map(|(asked, view)| std::mem::take(asked).then_some(view))
     }
 
     /// What the page shows of one shelf.
     pub fn stock(&self, view: PackView, wait: Option<&'static str>) -> Stock {
         let man = &self.parish.man;
-        let (who, all) = if view.shelf.trades() {
-            self.deals(view.shelf)
-        } else {
-            (ME, self.things(view.shelf, wait))
+        let (who, all) = match view.shelf {
+            Shelf::Debts => (ME, self.debts()),
+            shelf if shelf.trades() => self.deals(shelf),
+            shelf if shelf.stores() => (ME, self.chest(shelf, wait)),
+            shelf => (ME, self.things(shelf, wait)),
         };
         let mut rows = [None; PACK_ROWS];
         let count = all.len().min(u8::MAX.into()) as u8;
@@ -527,7 +533,7 @@ impl Living {
             let (act, drop) = match (wait, drop) {
                 (Some(why), _) => (why.into(), String::new()),
                 (None, true) => {
-                    let them = them(&it);
+                    let them = them(it.kind);
                     (act, format!("Q or right click   Put {them} on the ground"))
                 }
                 (None, false) => (act, String::new()),
@@ -545,8 +551,8 @@ impl Living {
                 } else {
                     place(it.at, man)
                 },
-                amount: kept(format!("{:.2} kg", it.kind.weight(it.thing))),
-                notes: [note(&it), first, second].map(kept),
+                amount: kilograms(it.thing, it.kind),
+                notes: [note(it.thing, it.kind), first, second].map(kept),
             }
         };
         items(man, kinds, shelf).into_iter().map(row).collect()
@@ -581,6 +587,8 @@ impl Live {
         {
             let ready = if view.shelf.trades() {
                 living.deal(view.shelf, row.into())
+            } else if view.shelf.stores() {
+                living.store(view.shelf, row.into())
             } else {
                 let Living { parish, kinds, .. } = &mut **living;
                 handle(&mut parish.man, kinds, view.shelf, row.into()) == Done::Eats
@@ -599,7 +607,7 @@ impl Live {
         if let (Some(Page::Pack(view)), Some(living), Some(floor)) =
             (self.pause.page(), &mut self.living, &self.footing)
             && free
-            && !view.shelf.trades()
+            && Shelf::PACK.contains(&view.shelf)
         {
             let man = &mut living.parish.man;
             let at = items(man, &living.kinds, view.shelf)
@@ -772,7 +780,7 @@ mod tests {
         }
         man.carry(heap("linen-shirt", 1, None));
         man.carry(heap("wool-hose", 1, Some("richard")));
-        for on in Shelf::PACK {
+        for &on in Shelf::PACK {
             for row in 0..items(&man, kinds, on).len() {
                 handle(&mut man, kinds, on, row);
             }
@@ -973,11 +981,7 @@ mod tests {
                 worn: 1.,
                 ..heap("whetstone", 1, Some(id))
             };
-            let state = note(&Item {
-                at: At::Pack(0),
-                thing: &thing,
-                kind,
-            });
+            let state = note(&thing, kind);
             assert!(wide(&state, 17.) < 482., "{state:?} is too long");
         }
     }
