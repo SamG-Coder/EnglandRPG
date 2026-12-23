@@ -40,7 +40,8 @@ def head():
     top = np.interp(x, [POLL, 0.0, 0.03, 0.09, 0.14, EDGE], [0.9035, 0.9050, 0.9050, 0.9065, 0.9095, 0.9120])
     foot = np.interp(x, [POLL, 0.0, 0.022, 0.034, 0.050, 0.075, 0.100, 0.125, 0.147, EDGE],
                      [0.8020, 0.8000, 0.8005, 0.8010, 0.7965, 0.7820, 0.7590, 0.7270, 0.6950, 0.6720])  # fmt: skip
-    thick = np.interp(x, [POLL, -0.024, -0.016, -0.006, 0.004, 0.013, 0.021, 0.029, 0.038, 0.050, 0.075, 0.110, GROUND, EDGE],
+    thick = np.interp(x, [POLL, -0.024, -0.016, -0.006, 0.004, 0.013, 0.021, 0.029, 0.038, 0.050, 0.075, 0.110,
+                          GROUND, EDGE],
                       [0.0250, 0.0330, 0.0400, 0.0428, 0.0426, 0.0392, 0.0318, 0.0226, 0.0152, 0.0110, 0.0086, 0.0070,
                        0.0056, 0.0004])  # fmt: skip
     kernel = np.hanning(9) / np.hanning(9).sum()
@@ -94,7 +95,8 @@ def head_chart(w=512, h=512):
 
 def haft():
     """An oval stick of ash that swells at the free end."""
-    z = np.concatenate([[0, 0.0008, 0.0026, 0.0060], np.linspace(0.011, LENGTH - 0.004, 130), [LENGTH - 0.0012, LENGTH]])
+    z = np.linspace(0.011, LENGTH - 0.004, 130)
+    z = np.concatenate([[0, 0.0008, 0.0026, 0.0060], z, [LENGTH - 0.0012, LENGTH]])
     at = [0, 0.012, 0.034, 0.075, 0.140, 0.50, 0.76, 0.80, LENGTH]
     long_ = np.interp(z, at, [0.0214, 0.0226, 0.0218, 0.0198, 0.0188, 0.0190, 0.0192, 0.0190, 0.0186])
     short = np.interp(z, at, [0.0156, 0.0166, 0.0162, 0.0148, 0.0140, 0.0140, 0.0142, 0.0140, 0.0136])
@@ -119,6 +121,11 @@ def haft_chart(w=256, h=1024):
     height, tint, hue, _ = (field[:, 250 : 250 + w].astype(float) for field in hardwood(f, carved=True))
     z = (np.arange(h)[:, None] + 0.5) / h * LENGTH
     cloud = objects.noise(161, h, w, (50, 60))
+    # Fine fibres and the short dark pores of ash, for a look from close by.
+    fibre = objects.noise(162, h, w, (0.7, 9))
+    pore = np.clip(objects.noise(163, h, w, (0.7, 4)) - 1.3, 0, 1)
+    tint = tint + 0.12 * fibre - 0.40 * pore
+    height = height + 0.00002 * fibre - 0.00006 * pore
     colour = np.array([143, 118, 86]) * np.clip(0.45 + 0.55 * tint, 0.3, 1.4)[:, :, None]
     colour *= 1 + hue[:, :, None] * np.array([0.10, 0.0, -0.16])
     lower = np.exp(-(((z - 0.105) / 0.085) ** 4))
@@ -167,7 +174,8 @@ def main():
     iron, wood = head(), haft()
     weigh(iron, wood)
     edge = iron[0][np.abs(iron[0][:, 0] - iron[0][:, 0].max()) < 0.012]
-    print(f"The edge is {np.ptp(edge[:, 2]) * 1000:.0f} mm long and lies up to {edge[:, 0].max() * 1000:.0f} mm from the axis")
+    long_, far = 1000 * np.ptp(edge[:, 2]), 1000 * edge[:, 0].max()
+    print(f"The edge is {long_:.0f} mm long and lies up to {far:.0f} mm from the axis")
     objects.write(Path(sys.argv[-1]), [("metal", head_chart(), [hewn.packed(*iron), hewn.packed(*wedge())]),
                                        ("wood", haft_chart(), [hewn.packed(*wood)])])  # fmt: skip
 

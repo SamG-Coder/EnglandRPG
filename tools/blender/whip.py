@@ -54,11 +54,15 @@ def stick():
     for at, turn, high in ((0.135, 1.2, 0.0011), (0.232, 4.0, 0.0010), (0.318, 2.3, 0.0008)):
         off = np.hypot((angle - turn + np.pi) % TAU - np.pi, (z[:, None] - at) / 0.0075)
         r = r + high * np.exp(-(off**2))
-    ring = np.stack([bent(z)[:, None] + r * np.cos(angle), r * np.sin(angle), np.broadcast_to(z[:, None], r.shape)], axis=2)
+    x, y = bent(z)[:, None] + r * np.cos(angle), r * np.sin(angle)
+    ring = np.stack([x, y, np.broadcast_to(z[:, None], r.shape)], axis=2)
     uv = np.empty((len(z), around + 1, 2))
     uv[:, :, 0] = np.linspace(0, 1, around + 1)
     uv[:, :, 1] = (0.004 + 0.99 * (z - FOOT) / (END - FOOT))[:, None]
-    return objects.shell("Stick", ring, uv)
+    # Years of hands and weather, and darker where the hand slides.
+    grey = ease(0.10, 0.34, z)[:, None, None]
+    tint = np.array([0.66, 0.58, 0.50]) * (1 - grey) + np.array([0.74, 0.71, 0.68]) * grey
+    return objects.shell("Stick", ring, uv, 1.0, np.broadcast_to(tint, (len(z), around, 3)))
 
 
 def binding():
@@ -72,13 +76,14 @@ def binding():
     lift = 0.0008 * turn ** 0.7 * ease(1.0, 0.90, turn)
     body = 0.0016 * ease(0, 0.0012, z - low) * ease(0, 0.0012, high - z)
     r = radius(z)[:, None] - 0.0003 + body[:, None] * (1 + lift / 0.0016)
-    ring = np.stack([bent(z)[:, None] + r * np.cos(angle), r * np.sin(angle), np.broadcast_to(z[:, None], r.shape)], axis=2)
+    x, y = bent(z)[:, None] + r * np.cos(angle), r * np.sin(angle)
+    ring = np.stack([x, y, np.broadcast_to(z[:, None], r.shape)], axis=2)
     uv = np.empty((len(z), around + 1, 2))
     # The hide lies along the strip, not along the stick.
     uv[:, :, 0] = np.linspace(0, 1, around + 1) * 0.55 + 0.1
     uv[:, :, 1] = (z[:, None] - low) / 0.184 - np.linspace(0, 1, around + 1) * wide / 0.184
     dark = 1 - 0.55 * np.exp(-(((turn - 0.985) / 0.05) ** 2)) - 0.18 * np.exp(-((z[:, None] / 0.05) ** 4))
-    tint = np.repeat(dark[:, :, None], 3, axis=2)
+    tint = dark[:, :, None] * np.array([1.12, 0.96, 0.80])
     rough = 1 - 0.22 * np.exp(-((z[:, None] / 0.06) ** 4)) * np.ones(around)
     return objects.shell("Binding", ring, uv, rough, tint)
 
@@ -110,7 +115,8 @@ def strap(name, path, side, wide, thick):
     run = np.append(0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1)))
     uv = np.stack(np.broadcast_arrays(np.linspace(0, 0.21, 17)[None], run[:, None] / 0.184), axis=-1)
     edge = 1 + 0.25 * (np.abs(a) > 0.95)
-    return objects.shell(name, ring, uv, 1.0, np.repeat(np.broadcast_to(edge, (len(path), 16))[:, :, None], 3, axis=2))
+    tint = np.broadcast_to(edge, (len(path), 16))[:, :, None] * np.array([1.12, 0.96, 0.80])
+    return objects.shell(name, ring, uv, 1.0, tint)
 
 
 def laid(z, around=4 * STRANDS):
@@ -145,7 +151,7 @@ def hemp(colour_of, h, w, yarn, seed):
     cloud = objects.noise(seed + 2, h, w, (14, 30))
     ridge = np.abs(np.sin(np.pi * yarn))
     shade = (0.74 + 0.30 * ridge**0.7 + 0.09 * fibre + 0.05 * fine + 0.05 * cloud) * colour_of
-    colour = np.array([151, 131, 100]) * np.clip(shade, 0.15, 1.4)[:, :, None]
+    colour = np.array([143, 126, 100]) * np.clip(shade, 0.15, 1.4)[:, :, None]
     colour = mix(colour, [92, 78, 60], np.clip(0.22 * cloud - 0.05, 0, 0.5))
     height = 0.00016 * ridge**0.7 + 0.000018 * fibre + 0.000010 * fine
     return colour, 0.88 + 0.03 * fine, height
@@ -243,7 +249,8 @@ def knot():
     rows = np.array([np.interp(high[:, 0], z, r[:, k]) for k in range(around)]).T
     flat = np.take_along_axis(rows, before % around, 1) * (1 - place % 1)
     flat += np.take_along_axis(rows, (before + 1) % around, 1) * (place % 1)
-    colour, rough, fibre = hemp(1 - 0.45 * np.clip(furrow, 0, 1) ** 5, h, w, 13 * (np.arange(w)[None] + 0.5) / w + high * 40, 191)
+    yarn = 13 * (np.arange(w)[None] + 0.5) / w + high * 40
+    colour, rough, fibre = hemp(1 - 0.45 * np.clip(furrow, 0, 1) ** 5, h, w, yarn, 191)
     colour *= (1 - 0.40 * np.clip((broad - reach) / 0.0011, 0, 1))[:, :, None]
     chart = objects.chart(colour, rough, (reach - flat) + 0.6 * fibre, (0.0045 * TAU / w, (HIGH - LOW) / h))
     print(f"The knot is up to {2000 * reach[np.abs(high[:, 0] - PIECE / 2) < 0.009].max():.1f} mm thick")
@@ -284,8 +291,8 @@ def thread():
         step /= np.linalg.norm(step, axis=1, keepdims=True)
         out = np.column_stack([np.cos(t), np.sin(t), 0 * t])
         up = np.cross(step, out)
-        q = np.arange(6) * TAU / 6
-        ring = path[:, None] + 0.00058 * (np.cos(q)[None, :, None] * out[:, None] + np.sin(q)[None, :, None] * up[:, None])
+        q = np.arange(6)[None, :, None] * TAU / 6
+        ring = path[:, None] + 0.00058 * (np.cos(q) * out[:, None] + np.sin(q) * up[:, None])
         uv = np.stack(np.broadcast_arrays(np.linspace(0, 0.5, 7)[None], t[:, None] / 40), axis=-1)
         yield objects.shell("Thread", ring, uv, 0.7, np.array([0.80, 0.74, 0.64]))
 
@@ -295,13 +302,20 @@ def handle_chart():
     return hewn.coarse(planes)
 
 
+def dull_hide():
+    """The same calf as that of the scabbards, but nobody waxes a whip."""
+    planes = hide(512, False, 175)
+    planes[2][:, :, 1] = np.clip(1.38 * planes[2][:, :, 1], 0, 255)
+    return hewn.coarse(planes)
+
+
 def main():
     folder = Path(sys.argv[-1])
     twist = cord_chart()
-    hitches = [ring_of_cord(x, lean, turn) for x, lean, turn in ((-0.0046, 0.0006, 0.3), (0.0002, -0.0005, 2.0), (0.0049, 0.0007, 4.1))]
+    hitches = [ring_of_cord(*it) for it in ((-0.0046, 0.0006, 0.3), (0.0002, -0.0005, 2.0), (0.0049, 0.0007, 4.1))]
     objects.write(folder / "whip.bin", [
         ("wood", handle_chart(), [hewn.packed(*stick())]),
-        ("leather", hewn.coarse(hide(512, False, 175)), [hewn.packed(*binding()), hewn.packed(*loop())]),
+        ("leather", dull_hide(), [hewn.packed(*binding()), hewn.packed(*loop())]),
         ("other", twist, [hewn.packed(*it) for it in [*hitches, *thread()]]),
     ])  # fmt: skip
     objects.write(folder / "cord.bin", [("other", twist, [hewn.packed(*cord())])])
