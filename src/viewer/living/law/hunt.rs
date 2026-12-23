@@ -241,6 +241,11 @@ impl Law {
             }
         }
         let far = |who: &String| sights.get(who).map_or(f32::MAX, |it| it.far);
+        // Whoever is not against him any more does not want to fight him.
+        let fight = &mut now.parish.fight;
+        let before = &fight.foes;
+        let stops = |who: &mut String| before.contains(who) && !foes.contains_key(who);
+        fight.wants.take_if(stops);
         self.stands_against(&foes, far, now);
         now.parish.fight.foes = foes.keys().cloned().collect();
         let near = (foes.iter().filter(|(who, _)| far(who) < CALLS))

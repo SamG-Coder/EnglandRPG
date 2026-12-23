@@ -410,6 +410,25 @@ fn the_constable_comes_with_the_sword_and_spares_nobody_who_fights_on() {
 }
 
 #[test]
+fn nobody_wants_to_fight_him_when_the_blade_is_away_again() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = lane();
+        it.living.parish.man.drawn = true;
+        it.draw(1. / hz);
+        let at = Vec3::new(0., 2., 0.);
+        (it.living.parish).did(What::Wounded, Some("nicholas"), None, at);
+        let wants = |it: &Stage| it.living.parish.fight.wants.clone();
+        waits(&mut it, hz, |it| {
+            wants(it).as_deref() == Some("henry-rogerson")
+        });
+        assert_eq!(foes(&it), ["henry-rogerson"]);
+        it.living.parish.man.drawn = false;
+        listen(&mut it, hz, 1.);
+        assert!(wants(&it).is_none() && foes(&it).is_empty());
+    }
+}
+
+#[test]
 fn it_goes_on_after_loading() {
     let mut it = stage();
     kills(&mut it, 30.);
