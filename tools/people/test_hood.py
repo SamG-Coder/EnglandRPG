@@ -14,8 +14,9 @@ def round_body():
     directions: first the cloth, then the skin."""
     a = np.linspace(0.0, 2.0 * np.pi, 240, endpoint=False)
     way = np.stack((np.sin(a), -np.cos(a)), -1)
-    # Half the width, half the depth and the height, from the chest to the neck.
-    chest = [(292, 150, 1160), (290, 146, 1300), (268, 136, 1390), (215, 122, 1450), (150, 104, 1478), (92, 82, 1492)]
+    # Half the width, half the depth and the height, from the waist to the neck.
+    chest = [(292, 150, 1000), (292, 150, 1160), (290, 146, 1300), (268, 136, 1390)]
+    chest += [(215, 122, 1450), (150, 104, 1478), (92, 82, 1492)]
     head = [(64, 64, 1430), (62, 62, 1530), (66, 78, 1570), (76, 98, 1630), (72, 92, 1700), (30, 40, 1755)]
     parts = []
     for rings in (chest, head):
@@ -88,6 +89,23 @@ class Hood(unittest.TestCase):
                 self.assertTrue((shut | open_).all(), (name, side))
                 np.testing.assert_array_equal(shut[1:-1], sewn[edge][1:-1], str((name, side)))
 
+    def test_neighbours_on_the_hood_follow_neighbours_on_the_cote(self):
+        worn = motion.Motion.__new__(motion.Motion)
+        worn.points, worn.maps = round_body()[0][0][::7], []
+        # Round the neck, over the seam behind too, and down over a shoulder.
+        a = np.linspace(-1.0, 7.0, 600)
+        sizes = ((88, 1540), (130, 1500), (290, 1330))
+        rings = [np.stack((r * np.sin(a), 20.0 - r * np.cos(a), 0.0 * a + z), -1) for r, z in sizes]
+        t = np.linspace(0.0, 1.0, 300)
+        rings.append(np.stack((80.0 + 230.0 * t, 20.0 + 0.0 * t, 1560.0 - 300.0 * t), -1))
+        for ring in rings:
+            draw = np.zeros((len(ring), 16), np.float32)
+            draw[:, :3] = ring / 1000.0
+            list(hood.riding([("cloth", draw, None)], worn))
+            bound = worn.maps[-1]
+            place = worn.place(bound[:, :4], bound[:, 4:])
+            step = length(np.diff(ring, axis=0))
+            self.assertLess((length(np.diff(place, axis=0)) - 1.6 * step).max(), 2.0)
 
     def test_the_tail_is_a_closed_tube_without_a_gap_at_its_edges(self):
         flat = hood.pieces(self.cut, self.whole)["tail"]

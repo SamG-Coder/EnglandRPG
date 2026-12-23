@@ -37,6 +37,8 @@ TURNED = math.radians(104.0)  # how far the hand turns while it draws the hood b
 BESIDE = 16.0  # cloth further beside its nearest support does not rest on that
 THICKNESS = 2.3
 LINING = 64.0  # how far up the inside of the cape is made
+NECK = 20.0  # the axis of the neck lies so far behind that of the body
+ROUND, STEP, DOWN = 32, 30.0, 480.0  # the net of the cote that carries the hood
 STILL = (0.0, 0.0, 0.0, 0.0)
 #: Length of the tail and the seed of the folds for each cloth.
 KINDS = {"madder": (290.0, 3), "russet": (250.0, 5), "grey": (330.0, 7), "blue": (360.0, 11)}
@@ -518,12 +520,39 @@ def ramp_round(t):
     return 1.0 - (1.0 - t) ** 2
 
 
+def net(motion):
+    """Nodes of the cote at even angles round the neck and even heights, from
+    the edge of its neck down. Above that edge the highest ones repeat."""
+    x, y, z = (motion.points - [0.0, NECK, 0.0]).T
+    angle, far = np.arctan2(x, -y), np.hypot(x, y)
+    turns = np.linspace(-np.pi, np.pi, ROUND + 1)[:-1]
+    levels = np.arange(z.max(), z.max() - DOWN, -STEP)
+    result = np.zeros((len(levels), ROUND), int)
+    for j, a in enumerate(turns):
+        aside = np.abs(np.angle(np.exp(1j * (angle - a)))) * far
+        for i in range(len(levels))[::-1]:
+            off = np.hypot(aside, z - levels[i])
+            near = np.flatnonzero(off < 0.6 * STEP)
+            # The outermost cloth there, not the ribs behind a sleeve.
+            result[i, j] = near[np.argmax(far[near] - off[near])] if len(near) else result[i + 1, j]
+    return levels, np.column_stack((result, result[:, 0]))
+
+
 def riding(parts, motion):
-    """Every point follows the cote that it lies on."""
-    nodes = cKDTree(motion.points)
+    """Every point follows the net of the cote below it.
+
+    The nearest place on the cote would jump from one side of the neck to the
+    other, and the hood would tear there. Angle and height never jump."""
+    levels, nodes = net(motion)
     for layer, v, t in parts:
-        p = v[:, :3] * 1000.0
-        motion.maps.append(motion.seat(p, motion.sleeve[nodes.query(p)[1]], over_slit=2))
+        x, y, z = (v[:, :3] * 1000.0 - [0.0, NECK, 0.0]).T
+        across = (np.arctan2(x, -y) / (2.0 * np.pi) + 0.5) * ROUND
+        down = np.clip((levels[0] - z) / STEP, 0.0, len(levels) - 1.0)
+        i = np.minimum(down.astype(int), len(levels) - 2)
+        j = np.clip(across.astype(int), 0, ROUND - 1)
+        share = np.rint(np.column_stack((across - j, down - i)) * 65535)
+        corners = np.column_stack((nodes[i, j], nodes[i, j + 1], nodes[i + 1, j], nodes[i + 1, j + 1]))
+        motion.maps.append(np.column_stack((corners, share)).astype("<u2"))
         yield layer, v, t
 
 

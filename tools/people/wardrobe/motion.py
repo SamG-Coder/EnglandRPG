@@ -228,20 +228,9 @@ class Motion:
         corners = [g[i, j], g[i, j + 1], g[i + 1, j], g[i + 1, j + 1]]
         self.maps.append(np.column_stack([*corners, *uv]).astype("<u2"))
 
-    def _over_slit(self, columns):
-        """Cells right across the neck slit, and the small ones they replace."""
-        low, top = self.layout.slit()
-        right, left = (self.layout.grid(name) for name in ("front-right", "front-left"))
-        a, b = right[low : top + 1, -1 - columns], left[low : top + 1, columns]
-        beside = np.concatenate((right[low : top + 1, -columns:], left[low : top + 1, :columns]), 1)
-        return np.stack((a[:-1], b[:-1], a[1:], b[1:]), -1), beside
-
-    def seat(self, points, sleeve, over_slit=0):
+    def seat(self, points, sleeve):
         """The nearest cell for loose points that lie over this cloth, on the
-        sleeves or on the rest of it.
-
-        A layer that hides the neck slit follows the cloth so many columns
-        beside it, so that it does not open with the slit."""
+        sleeves or on the rest of it."""
         found = np.zeros((len(points), 6), "<u2")
         for part in (False, True):
             own = np.flatnonzero(sleeve == part)
@@ -249,9 +238,6 @@ class Motion:
             grids = [self.layout.grid(name) for name in names]
             corners = [np.stack((g[:-1, :-1], g[:-1, 1:], g[1:, :-1], g[1:, 1:]), -1) for g in grids]
             corners = np.concatenate([c.reshape(-1, 4) for c in corners])
-            if over_slit and not part:
-                wide, beside = self._over_slit(over_slit)
-                corners = np.concatenate((corners[~np.isin(corners, beside[1:-1]).any(1)], wide))
             place = self.points[corners]
             near = cKDTree(place.mean(1)).query(points[own], k=8)[1]
             least = np.full(len(own), np.inf)
