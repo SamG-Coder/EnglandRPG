@@ -71,6 +71,9 @@ enum Step {
     Until(String),
     /// Another lens for the pictures that follow, or his own again.
     Lens(Option<Lens>),
+    /// The lens goes from where it is to this one in so many seconds, while
+    /// the next steps are played. Then it stays there.
+    Glide(Lens, f32),
     Picture(String),
     /// Pictures of what he does next: their names, and the seconds from now.
     Pictures(Vec<(String, f32)>),
@@ -79,7 +82,7 @@ enum Step {
 }
 
 /// Where the pictures are taken from.
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub(in crate::viewer) enum Lens {
     /// Beside a man, as he faces: to his left, behind him and up, in metres.
@@ -118,6 +121,74 @@ impl Lens {
             }
             Self::Place { eye, to, fov } => scene::Camera::new(eye.into(), to.into(), fov).ok(),
         }
+    }
+
+    /// The lens so far on its way to another one of its kind, from 0 to 1.
+    fn toward(self, end: Self, way: f32) -> Option<Self> {
+        use Lens::{Beside, Place};
+        Some(match (self, end) {
+            (Beside { man, .. }, Beside { man: other, .. }) if man != other => return None,
+            (
+                Beside {
+                    man,
+                    from,
+                    at,
+                    to,
+                    fov,
+                },
+                Beside {
+                    from: b,
+                    at: high,
+                    to: aside,
+                    fov: wide,
+                    ..
+                },
+            ) => {
+                let [at, fov] = between([at, fov], [high, wide], way);
+                let (from, to) = (between(from, b, way), between(to, aside, way));
+                Beside {
+                    man,
+                    from,
+                    at,
+                    to,
+                    fov,
+                }
+            }
+            (
+                Place { eye, to, fov },
+                Place {
+                    eye: b,
+                    to: aim,
+                    fov: wide,
+                },
+            ) => {
+                let [fov] = between([fov], [wide], way);
+                let (eye, to) = (between(eye, b, way), between(to, aim, way));
+                Place { eye, to, fov }
+            }
+            _ => return None,
+        })
+    }
+}
+
+fn between<const N: usize>(a: [f32; N], b: [f32; N], way: f32) -> [f32; N] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * way)
+}
+
+/// A lens that is under way from one to another.
+struct Glide {
+    ends: [Lens; 2],
+    length: f32,
+    /// The picture in which it set off.
+    begun: u32,
+}
+
+impl Glide {
+    /// It sets off and arrives slowly.
+    fn after(&self, seconds: f32) -> Option<Lens> {
+        let way = (seconds / self.length).clamp(0., 1.);
+        let [from, to] = self.ends;
+        from.toward(to, way * way * (3. - 2. * way))
     }
 }
 
@@ -394,7 +465,7 @@ impl Live {
                 self.renderer.cut();
                 true
             }
-            Step::Picture(_) | Step::Pictures(_) | Step::Time(..) => true,
+            Step::Glide(..) | Step::Picture(_) | Step::Pictures(_) | Step::Time(..) => true,
         };
         if self.pause.open() {
             for k in held {
@@ -420,6 +491,7 @@ impl Live {
         let dt = 1. / self.replay_hz;
         let mut begun = 0;
         let mut due: Vec<(String, u32)> = vec![];
+        let mut glide: Option<Glide> = None;
         let mut times = times::Times::default();
         while let Some(step) = play.steps.front().cloned() {
             let i = self.frames;
@@ -430,6 +502,23 @@ impl Live {
                 self.renderer.camera.eye
             );
             let done = self.play(&step, seconds, dt, o)?;
+            let living = self.living.as_mut().context("no living village")?;
+            match (&step, living.lens) {
+                (Step::Lens(_), _) => glide = None,
+                (Step::Glide(to, length), from) => {
+                    let ends = [from.context("a lens glides from another one")?, *to];
+                    glide = Some(Glide {
+                        ends,
+                        length: *length,
+                        begun: i,
+                    });
+                }
+                _ => {}
+            }
+            if let Some(glide) = &glide {
+                let lens = glide.after((i - glide.begun) as f32 * dt);
+                living.lens = Some(lens.context("a lens glides to one of its kind")?);
+            }
             // An image that the window does not take is drawn again.
             let mut attempts = 0;
             while self.frames == i {
@@ -491,10 +580,11 @@ fn a_review_is_read_from_a_short_list() {
             { "take-off": ["william", "shirt"] }, { "put-on": ["william", "shirt"] },
             { "wound": { "open": { "man": 0, "entry": [0, -0.1, 1.3], "along": [1, 0, 0],
                 "inward": [0, 1, 0], "length": 0.1, "depth": 0.02 } } },
-            { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] } ] }"#,
+            { "face": "nicholas" }, { "bring": ["nicholas", [1, 2], [3, 4]] },
+            { "glide": [{ "eye": [0, 0, 2], "to": [0, 5, 1], "fov": 50 }, 4] } ] }"#,
     )
     .unwrap();
-    assert_eq!((play.hz, play.steps.len()), (30, 28));
+    assert_eq!((play.hz, play.steps.len()), (30, 29));
     assert!(matches!(
         play.steps[7],
         Step::Lens(Some(Lens::Beside { man: 0, .. }))
@@ -518,6 +608,41 @@ fn a_review_is_read_from_a_short_list() {
         key(letter).unwrap();
     }
     assert!(key('%').is_err());
+}
+
+#[test]
+fn a_lens_glides_to_another_one_of_its_kind() {
+    let place = |x: f32| Lens::Place {
+        eye: [x, 1., 2.],
+        to: [x, 6., 1.],
+        fov: 40. + x,
+    };
+    let beside = |man: usize, x: f32| Lens::Beside {
+        man,
+        from: [x, -2., 1.5],
+        at: 1. + x,
+        to: [x, 0.],
+        fov: 40. + x,
+    };
+    for ends in [[place(0.), place(8.)], [beside(1, 0.), beside(1, 8.)]] {
+        let glide = Glide {
+            ends,
+            length: 4.,
+            begun: 0,
+        };
+        assert_eq!(glide.after(0.), Some(ends[0]));
+        assert_eq!(glide.after(2.), ends[0].toward(ends[1], 0.5));
+        assert_eq!([glide.after(4.), glide.after(9.)], [Some(ends[1]); 2]);
+        // Slow at first, faster in the middle.
+        let near = ends[0].toward(ends[1], 0.05);
+        let far = |lens: Option<Lens>| match lens.unwrap() {
+            Lens::Place { eye, .. } => eye[0],
+            Lens::Beside { from, .. } => from[0],
+        };
+        assert!(far(glide.after(0.4)) < far(near) && far(near) < far(glide.after(1.)));
+    }
+    assert_eq!(beside(1, 0.).toward(beside(2, 0.), 0.5), None);
+    assert_eq!(beside(1, 0.).toward(place(0.), 0.5), None);
 }
 
 #[test]
