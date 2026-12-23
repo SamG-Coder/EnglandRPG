@@ -219,6 +219,9 @@ impl System for Hours {
             now.say("You cannot wait during a fight");
             return Ok(true);
         }
+        if now.is_held_up() {
+            return Ok(true);
+        }
         let next = match self.waits {
             Some((mark, _)) => mark.after(now.parish.now),
             None => Some(Mark::Hour),
@@ -229,7 +232,8 @@ impl System for Hours {
 
     fn advance(&mut self, now: &mut Now, _frames: &mut Vec<Frame>) -> Result<()> {
         let stays = |at: Vec2| at.distance(now.view.eye.truncate()) < STAYS;
-        self.waits = self.waits.filter(|(_, at)| !now.fights() && stays(*at));
+        let busy = now.fights() || now.parish.sought();
+        self.waits = self.waits.filter(|(_, at)| !busy && stays(*at));
         let (moment, eye) = (now.parish.now, now.lens.eye);
         let Light { open, dark, .. } = Light::of(&moment.heavens(), now.weather.deck);
         let torch = now.parish.man.torch.as_ref().filter(|it| it.lit);
@@ -411,7 +415,8 @@ mod tests {
         let room = room.pose(motion::Time::at(0.)).unwrap();
         let walk = crate::people::tests::level(0.);
         let seen = |hour: f64, lit: bool, hz: f32| {
-            let mut floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
+            let mut floor =
+                Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
             let mut living = Living::new(vec!["william".into()], &[], None).unwrap();
             living.parish.now = on(5, hour);
             living.parish.man.torch = Some(Thing {
@@ -438,7 +443,10 @@ mod tests {
         };
         for hz in [30., 60., 144.] {
             let [dark, lit] = [false, true].map(|lit| seen(23., lit, hz));
-            println!("{hz}: eyes {} and {}, sky {} and {}", dark.eyes, lit.eyes, dark.sky, lit.sky);
+            println!(
+                "{hz}: eyes {} and {}, sky {} and {}",
+                dark.eyes, lit.eyes, dark.sky, lit.sky
+            );
             assert!((lit.eyes.log2() - LIT).abs() < 0.05 && lit.eyes > dark.eyes);
             assert!(lit.sky < 0.2 * dark.sky && lit.words[5].w > 0.95 && dark.words[5].w < 0.4);
             let [dark, lit] = [false, true].map(|lit| seen(12., lit, hz));

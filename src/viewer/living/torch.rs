@@ -392,8 +392,8 @@ impl Torch {
         let Some(taken) = there.and_then(|i| now.parish.take_torch(i)) else {
             return;
         };
-        self.men[0].take_up(&taken.thing, it.rod.at(), it.fire, it.copy);
-        if let Some(id) = taken.thing.whose {
+        self.men[0].take_up(&taken, it.rod.at(), it.fire, it.copy);
+        if let Some(id) = taken.whose {
             now.say(format!("It belongs to {}", owner(&id)));
         }
     }

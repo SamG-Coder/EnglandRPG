@@ -348,7 +348,9 @@ fn a_torch_that_lay_there_before_is_seen_as_it_lay_and_burns_down() {
         ..Thing::new("torch")
     };
     it.living.parish.lay(burns, [3., 1., 0.], 0.7);
-    it.living.parish.lay(Thing::new("torch"), [2., -1., 0.8], -2.);
+    it.living
+        .parish
+        .lay(Thing::new("torch"), [2., -1., 0.8], -2.);
     it.living.parish.lay(Thing::new("loaf"), [2., -2., 0.], 0.);
     it.wait(1.);
     let torch = it.torch();
@@ -581,7 +583,9 @@ fn it_never_appears_in_his_fist_or_goes_out_of_it_before_the_lens() {
             for coming in [true, false] {
                 it.press(K::KeyL);
                 let mut all = vec![];
-                it.go(&[], 2.5, |it| all.push((glimpse(it), room_beside_the_sword(it))));
+                it.go(&[], 2.5, |it| {
+                    all.push((glimpse(it), room_beside_the_sword(it)))
+                });
                 let has = all.last().unwrap().0;
                 assert_eq!(has.is_some(), coming, "from {}", it.lens);
                 let fist = *fist.get_or_insert_with(|| has.unwrap().1);

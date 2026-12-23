@@ -256,6 +256,7 @@ impl System for Rest {
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
         match id {
             GET_UP => self.goal = Goal::Up,
+            SLEEP if now.is_held_up() => {}
             SLEEP => self.goal = Goal::Sleep,
             _ => {
                 let seat = &seats()[id];
