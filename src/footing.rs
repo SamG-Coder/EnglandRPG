@@ -591,6 +591,9 @@ mod review_walks;
 mod takeover_tests;
 
 #[cfg(test)]
+pub(crate) mod yard_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::{path::Path, sync::OnceLock};

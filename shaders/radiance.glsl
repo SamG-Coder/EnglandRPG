@@ -42,8 +42,8 @@ vec3 displaySample(uint i,uvec2 xy) {
     float n=float(frame.film.z+frame.film.w);
     return mix(sum/total,c,smoothstep(48.,1024.,n));
 }
-vec3 displayRadiance(uint i, uvec2 xy) {
-    vec3 display=displaySample(i,xy);
+// What the air and the flames on the way make of the light from a pixel.
+vec3 throughAir(vec3 display, uint i, uvec2 xy) {
     if(live() && (frame.daylight.w>0. || frame.climate.y>0.) && frame.mode.w<=2u) {
         vec2 uv=2.*(vec2(xy)+frame.jitter.xy)/vec2(frame.film.xy)-1.;
         vec3 d=normalize(frame.forward.xyz+uv.x*frame.right.xyz-uv.y*frame.up.xyz);
@@ -60,3 +60,4 @@ vec3 displayRadiance(uint i, uvec2 xy) {
     }
     return display;
 }
+vec3 displayRadiance(uint i, uvec2 xy) { return throughAir(displaySample(i,xy),i,xy); }
