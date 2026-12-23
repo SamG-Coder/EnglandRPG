@@ -75,6 +75,10 @@ fn look(v: &Vertex) -> Look {
 /// Place and normal, as articulate.comp writes them in every frame.
 type Place = [u32; 4];
 
+/// The most bytes that one of these buffers keeps for a corner.
+pub(crate) const CORNER: usize = size_of::<Look>();
+const _: () = assert!(size_of::<Bound>() <= CORNER && size_of::<Place>() <= CORNER);
+
 fn place(v: &Vertex) -> Place {
     let [x, y, z, _] = v.position.to_array().map(f32::to_bits);
     [x, y, z, direction(v.normal.truncate())]

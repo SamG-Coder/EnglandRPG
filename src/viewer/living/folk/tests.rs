@@ -137,8 +137,8 @@ impl Stage {
         )
     }
 
-    /// Somewhere else, with other people and other places.
-    pub(in crate::viewer::living) fn of(
+    /// With other people and other places.
+    pub(in crate::viewer::living) fn elsewhere(
         cast: &[&str],
         [places, rounds]: [&str; 2],
         floor: Footing,

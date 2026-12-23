@@ -65,7 +65,7 @@ fn burning(kind: &str) -> Thing {
 
 /// At this moment, with a lantern for both of the others if it is dark.
 fn scene(cast: [&str; 3], places: [&str; 2], floor: Footing, when: Moment, eye: Vec2) -> Stage {
-    let mut it = Stage::of(&cast, places, floor, eye);
+    let mut it = Stage::elsewhere(&cast, places, floor, eye);
     let parish = &mut it.living.parish;
     parish.now = when;
     parish.lying.clear();

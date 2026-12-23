@@ -134,7 +134,7 @@ vec3 mirrorSample(uvec2 xy,uint i,vec3 normal,out float path) {
         target=h;
     }
     vec2 m=unpackHalf2x16(target.x),key=unpackHalf2x16(target.y);
-    path=key.y>0.?-key.y:-1025.;
+    path=key.y>0.?-key.y:MISSED_PATH;
     // Continue the neighbour's tangent plane to this pixel, accounting for
     // the obliquity of the mirror instead of assuming constant ray depth.
     if(any(notEqual(at,vec2(xy)))) {
@@ -268,7 +268,7 @@ void main() {
         // key. Reject history rather than pairing a newly exposed light with
         // the occluder that used to cover it, even on an unchanged mirror.
         uvec4 mirror=hit;
-        if(path!=-1025.)mirror.xy=uvec2(packHalf2x16(target.xy),floatBitsToUint(target.z));
+        if(path!=MISSED_PATH)mirror.xy=uvec2(packHalf2x16(target.xy),floatBitsToUint(target.z));
         Gather b=prior(vec2(pixel),mirror,g,base,material,path);
         a.specular=b.specular;
         a.age.y=b.age.y;
