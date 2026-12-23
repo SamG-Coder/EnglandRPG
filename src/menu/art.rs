@@ -562,11 +562,11 @@ impl Canvas {
                 for group in keys::GROUPS {
                     self.caption(group.name, 20, y);
                     for [key, does] in group.keys {
-                        y += 23;
+                        y += 21;
                         self.text(key, [22, y], 17., GOLD, Align::Left);
                         self.text(does, [150, y], 17., PAPER, Align::Left);
                     }
-                    y += 36;
+                    y += 32;
                 }
             }
             Page::Audio => {

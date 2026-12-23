@@ -91,6 +91,7 @@ It is built first and kept small.
 | `N` | Say no |
 | `I` | Pack, clothes and purse |
 | `Z` | Draw the sword or put it away. Held for half a second: lay it down and give up |
+| Left button | With empty hands a blow with the fist. Held down a heavy one |
 | `L` | Take the torch or put it away |
 | `T` | Wait |
 

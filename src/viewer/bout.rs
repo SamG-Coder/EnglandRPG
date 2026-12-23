@@ -324,7 +324,7 @@ impl Bout {
 
     fn aims(&self, on: bool, act: &Act) -> bool {
         match act {
-            Act::Strike(down) => *down && (on || self.duel.armed()),
+            Act::Strike(down) => *down && (on || self.duel.armed() || self.duel.boxes()),
             Act::Lower => false,
             _ => on,
         }
@@ -449,7 +449,8 @@ impl Bout {
             let eye = tether.map_or(eye, |rope| player.held(floor, [from, eye], rope, dt));
             landed = support;
             if self.duel.on_guard() {
-                player.face(control.forward);
+                player.lead(self.duel.bare());
+                player.face(self.duel.front(control.forward));
             } else if let Some(along) = errand.as_ref().and_then(|job| job.front()) {
                 player.front(Some(along));
             } else if way.is_none() {

@@ -325,7 +325,9 @@ impl Law {
                 him && it.is_open() && time.since(it.when) < SAME
             };
             if !now.parish.deeds.iter().any(same) {
-                let kind = now.parish.man.sword.as_ref().map(|it| it.kind.clone());
+                // At his side it has done nothing.
+                let man = &now.parish.man;
+                let kind = (man.sword.as_ref().filter(|_| man.drawn)).map(|it| it.kind.clone());
                 let at = now.view.eye - EYE * Vec3::Z;
                 (now.parish).did(what, Some(&to), kind.as_deref(), at);
             }

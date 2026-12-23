@@ -110,6 +110,11 @@ impl Player {
         self.camera.frame_pair(proximity, dt);
     }
 
+    /// Behind his fists his left foot goes first, behind a sword the right one.
+    pub fn lead(&mut self, fists: bool) {
+        self.gait.lead(fists);
+    }
+
     pub fn face(&mut self, forward: Vec3) {
         self.gait.calm(false);
         self.gait.face(forward.truncate());

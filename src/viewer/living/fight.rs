@@ -1,13 +1,14 @@
 //! Who stands against him. The duel has one place for that, and whoever he
-//! faces with a drawn sword gets it, or whoever has a reason to come at him
-//! (`parish::Fight::wants`). Everybody else goes on with what he does, with
-//! his own wounds and his own sword. What the fight has done stands in the
-//! state for those who have to know it. How they fight and how somebody gives
-//! up is in `combat`.
+//! faces with a drawn sword or with his fists up gets it, or whoever has a
+//! reason to come at him (`parish::Fight::wants`). Everybody else goes on with
+//! what he does, with his own wounds and his own sword. What the fight has done
+//! stands in the state for those who have to know it. How they fight and how
+//! somebody gives up is in `combat`.
 use super::*;
 use crate::{
     combat::{Make, Whereabouts},
     parish::{Did, HIM, News},
+    sound::{Blow, Strike},
     viewer::neighbours,
 };
 use glam::Vec2;
@@ -15,11 +16,15 @@ use glam::Vec2;
 /// He faces somebody who is not farther away than so many metres and not more
 /// than so many radians beside the middle of his view.
 const NEAR: f32 = 8.;
+/// With bare hands he means only a man whom he could reach with a step.
+const FISTS: f32 = 2.6;
 const BESIDE: f32 = 0.9;
 /// A radian to the side counts as much as so many metres.
 const TURN: f32 = 4.;
 /// Whoever has the place keeps it until somebody else is so much nearer.
 const KEEPS: f32 = 0.7;
+/// A sound gets softer with this power of the distance.
+const FADES: f32 = 0.8;
 /// Whoever is to fight him begins when he is so near, in metres.
 const BEGINS: f32 = 4.;
 
@@ -27,21 +32,26 @@ const BEGINS: f32 = 4.;
 pub(super) struct Fight {
     /// He showed his empty hands in the last picture.
     gave_up: bool,
+    /// Something else that he does keeps him where he is.
+    pub kept: bool,
+    /// Where a fist has just met somebody.
+    met: Option<Vec3>,
 }
 
-/// Whom he faces out of those who could fight. The `second` stands against
-/// him already.
+/// Whom he faces out of those who could fight, not farther away than `near`.
+/// The `second` stands against him already.
 fn faces(
     view: &scene::Camera,
     all: impl Iterator<Item = (usize, Vec3)>,
     second: usize,
+    near: f32,
 ) -> Option<usize> {
     let ahead = view.forward.truncate().normalize_or(Vec2::Y);
     let cost = |(i, at): (usize, Vec3)| {
         let way = (at - view.eye).truncate();
         let (far, off) = (way.length(), ahead.angle_to(way).abs());
         let share = if i == second { KEEPS } else { 1. };
-        (far < NEAR && off < BESIDE).then_some((share * (far + TURN * off), i))
+        (far < near && off < BESIDE).then_some((share * (far + TURN * off), i))
     };
     all.filter_map(cost)
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -55,6 +65,14 @@ impl System for Fight {
             return Ok(());
         };
         bout.duel.feel(now.parish.vigour());
+        let (parish, man) = (&now.parish, &now.parish.man);
+        let bound = parish.asked.is_some() || Bound::of(now) != Bound::Nothing;
+        let full = man.torch.is_some() || man.held.is_some() || parish.rope.is_some();
+        let free = !self.kept && !bound && !full;
+        let Some(bout) = &mut now.bout else {
+            return Ok(());
+        };
+        bout.duel.frees(free);
         Self::arm(now, frames);
         self.hear(now);
         self.place(now, frames);
@@ -63,6 +81,16 @@ impl System for Fight {
 }
 
 impl Fight {
+    /// A fist that has just come down, as he hears it from here.
+    pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
+        let (way, right) = (self.met.take()? - ears.eye, ears.forward.cross(Vec3::Z));
+        Some(Strike {
+            blow: Blow::Fist,
+            near: way.length().max(1.).powf(-FADES),
+            side: way.normalize_or_zero().dot(right.normalize_or_zero()),
+        })
+    }
+
     /// Everybody has his own sword at his side. One that he has lost comes
     /// back to him when nobody can see it. On the green, where somebody is
     /// punished, nobody wears one.
@@ -87,6 +115,7 @@ impl Fight {
     fn hear(&mut self, now: &mut Now) {
         let duel = &mut now.bout.as_mut().unwrap().duel;
         let news = duel.news();
+        self.met = duel.met().or(self.met);
         // He has thought better of it and wants his sword.
         let mut yields = duel.gives_up(0);
         if yields && self.gave_up && now.parish.man.drawn {
@@ -138,10 +167,17 @@ impl Fight {
         if wanted.is_none() {
             fight.wants = None;
         }
-        let draws = now.parish.man.drawn && duel.idle();
+        // He draws his sword before he strikes with it. With bare hands the
+        // first blow says whom he means.
+        let near = if now.parish.man.drawn {
+            Some(NEAR)
+        } else {
+            (duel.boxes() && duel.on_guard()).then_some(FISTS)
+        };
         let next = wanted.or_else(|| {
+            let near = near.filter(|_| duel.idle())?;
             let all = (1..now.cast.len()).filter(up).map(|i| (i, frames[i].root));
-            faces(&now.view, all, duel.second()).filter(|_| draws)
+            faces(&now.view, all, duel.second(), near)
         });
         duel.house(next, &all);
         if wanted.is_some_and(|i| i == duel.second() && all[i].far < BEGINS) {

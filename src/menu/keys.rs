@@ -32,6 +32,7 @@ pub(super) const GROUPS: [Group; 3] = [
             ["Z", "Draw or put away the sword"],
             ["Hold Z", "Lay down the sword and give up"],
             ["Left button", "Hold, move the mouse and let go to strike"],
+            ["Bare hands", "Click to punch, hold to punch harder"],
             ["Right button", "Guard"],
             ["Q", "Keep facing one man, or look freely"],
             ["R", "Get up at home after a fall"],
