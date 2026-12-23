@@ -41,8 +41,9 @@ impl Burden {
 
     /// Where the middle of all this weight is.
     pub fn centre(self, stance: &Stance) -> Vec3 {
-        let all = stance.mass_centre * MASS + stance.chest * self.trunk + stance.head * self.head;
-        all / self.mass()
+        let own = stance.mass_centre;
+        let from = |p: Vec3, weight: f32| (p - own) * (weight / self.mass());
+        own + from(stance.chest, self.trunk) + from(stance.head, self.head)
     }
 
     /// What is left of his speed.
@@ -94,7 +95,7 @@ mod tests {
             head: Vec3::Z * 1.65,
         };
         let z = |trunk, head| Burden { trunk, head }.centre(&stance).z;
-        assert!((z(0., 0.) - 0.95).abs() < 1e-6);
+        assert_eq!(z(0., 0.), 0.95);
         assert!(z(0., 3.) > z(3., 0.) && z(3., 0.) > 0.95);
         assert!((0.03..0.07).contains(&(HARNESS.centre(&stance).z - 0.95)));
     }
