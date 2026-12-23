@@ -66,7 +66,10 @@ fn his_mane_hangs_down_however_he_holds_his_neck() {
         };
         let way = place(0.3) - place(0.);
         assert!((way.length() - 0.3).abs() < 0.01, "{neck} {way}");
-        assert!(way.normalize().angle_between(Vec3::NEG_Z) < 0.06, "{neck} {way}");
+        assert!(
+            way.normalize().angle_between(Vec3::NEG_Z) < 0.06,
+            "{neck} {way}"
+        );
     }
 }
 
