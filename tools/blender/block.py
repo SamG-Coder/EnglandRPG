@@ -34,7 +34,8 @@ SIDE = (0.45, 0.56)  # metres up and round on the chart of the side
 RIND = (0.482, 0.456)  # metres round and up on the chart of the bark, a third of the way round
 BARE = (-2.15, 0.15)  # the bark is gone between these angles, from +X to +Y
 # Deep cuts on the flat part: y, where they begin and end along X, slope, depth.
-CUTS = ((-0.030, -0.085, 0.070, 0.10, 0.013), (-0.078, -0.060, 0.120, -0.13, 0.017), (-0.131, -0.110, 0.035, 0.05, 0.011))
+CUTS = ((-0.030, -0.085, 0.070, 0.10, 0.013), (-0.078, -0.060, 0.120, -0.13, 0.017),
+        (-0.131, -0.110, 0.035, 0.05, 0.011))  # fmt: skip
 CHECK = 0.0335  # x of the crack from the heart to the rim at -Y
 
 
@@ -62,14 +63,15 @@ def bare_part(angle):
 def wood():
     a = R - 0.004
     b = R - 0.012
-    s = 0.0012
+    s = 0.0018
     y_lines = [(-R, -a, 0.004), (-a, -b, 0.008), (b, a, 0.008), (a, R, 0.004)]
     fixed = sorted([-b, b, *(y + d for y, *_ in CUTS for d in (-s, 0, s))])
     y_lines += [(p, q, 0.0062) for p, q in zip(fixed, fixed[1:])]
     fixed = [-b, CHECK - 0.0016, CHECK, CHECK + 0.0016, b]
     x_lines = [(-R, -a, 0.004), (-a, -b, 0.008), (b, a, 0.008), (a, R, 0.004)]
     x_lines += [(p, q, 0.0078) for p, q in zip(fixed, fixed[1:])]
-    z_lines = [(-DEEP, 0, 0.025), (0, HIGH - 0.012, 0.012), (HIGH - 0.012, HIGH - 0.004, 0.008), (HIGH - 0.004, HIGH, 0.004)]
+    z_lines = [(-DEEP, 0, 0.025), (0, HIGH - 0.012, 0.012), (HIGH - 0.012, HIGH - 0.004, 0.008),
+               (HIGH - 0.004, HIGH, 0.004)]  # fmt: skip
     stock = hewn.Stock(lines(*x_lines), lines(*y_lines), lines(*z_lines))
     p, first = stock.points, stock.lattice
     flat = first[:, :2]
@@ -83,13 +85,15 @@ def wood():
     for y, x0, x1, slope, depth in CUTS:
         t = (p[:, 0] - x0) / (x1 - x0)
         inside = np.clip(1 - (2 * t - 1) ** 2, 0, 1)
-        p[:, 1] += slope * (np.clip(p[:, 0], x0, x1) - 0.5 * (x0 + x1)) * (1 - ease(0.004, 0.024, np.abs(first[:, 1] - y)))
+        close = 1 - ease(0.004, 0.024, np.abs(first[:, 1] - y))
+        p[:, 1] += slope * (np.clip(p[:, 0], x0, x1) - 0.5 * (x0 + x1)) * close
         line = top & (np.abs(first[:, 1] - y) < 1e-6)
         deep += np.where(line, depth * inside**0.6, 0)
     # The trunk has opened from its heart to the rim.
     line = (np.abs(first[:, 0] - CHECK) < 1e-6) & (p[:, 1] < HEART[1])
     away = (HEART[1] - p[:, 1]) / R
-    p[:, 0] += 0.006 * np.sin(31 * p[:, 1]) * (1 - ease(0.004, 0.02, np.abs(first[:, 0] - CHECK))) * ease(0.0, 0.3, away)
+    close = 1 - ease(0.004, 0.02, np.abs(first[:, 0] - CHECK))
+    p[:, 0] += 0.006 * np.sin(31 * p[:, 1]) * close * ease(0.0, 0.3, away)
     deep += np.where(line & top, 0.022 * ease(0.0, 0.5, away), 0)
     angle = np.arctan2(p[:, 1], p[:, 0])
     p[:, :2] *= trunk(angle)[:, None]
@@ -100,17 +104,21 @@ def wood():
     stock.grown = p.copy()
     p[:, 2] -= ease(0.10, HIGH, first[:, 2]) * dip(p[:, 0], p[:, 1]) + deep
     dark = np.maximum(ease(0, 0.009, deep), ease(0, 0.010, split))
-    stock.wear(4)
+    # The lips of the cuts and of the crack stay where they are.
+    beside = np.abs(first[:, 0] - CHECK) < 0.002
+    for y, *_ in CUTS:
+        beside |= top & (np.abs(first[:, 1] - y) < 0.002)
+    stock.wear(4, 1 - 0.9 * beside)
 
     cloud = noise(p[:, 0] * 16, p[:, 1] * 16 + p[:, 2] * 5, 31)
     tone = np.ones((len(p), 3)) * (1 + 0.14 * cloud)[:, None]
     # Hands, wood chips and rain: grey at the rim, brown and rubbed in the hollow.
     t = np.abs(p[:, 1] - MIDDLE) / (ACROSS / 2)
-    tone = mix(tone, tone * [0.80, 0.70, 0.57], 0.8 * top * (1 - ease(0.7, 1.1, t)))
+    tone = mix(tone, tone * [0.90, 0.78, 0.64], 0.8 * top * (1 - ease(0.7, 1.1, t)))
     height = first[:, 2]
-    tone = mix(tone, np.array([0.66, 0.68, 0.45]) * (1 + 0.1 * cloud)[:, None],
+    tone = mix(tone, np.array([0.66, 0.76, 0.54]) * (1 + 0.1 * cloud)[:, None],
                0.6 * ease(0.16, 0.02, height + 0.04 * cloud) * ~top)  # fmt: skip
-    tone = mix(tone, np.array([1.02, 0.82, 0.57]) * (1 + 0.1 * cloud)[:, None],
+    tone = mix(tone, np.array([1.15, 0.94, 0.72]) * (1 + 0.1 * cloud)[:, None],
                0.7 * ease(0.10, 0.01, height + 0.03 * noise(angle * 23, height * 60, 9)) * ~top)  # fmt: skip
     tone *= (1 - 0.90 * dark)[:, None]
     tone = np.clip(tone, 0.02, 1.95)
@@ -128,37 +136,50 @@ def wood():
 
 
 def rind_chart(size=512):
-    """The bark of an old oak: long plates with deep furrows between them. Also
-    gives how far it stands out as the shape itself needs it."""
+    """The bark of an old oak: rough plates in long rows with narrow furrows
+    between them. Also gives how far it stands out as the shape needs it."""
     pitch = (RIND[0] / size, RIND[1] / size)
     rng = np.random.default_rng(431)
-    many = (19, 6)  # plates round and up
-    i, k = np.meshgrid(np.arange(many[0]), np.arange(many[1]))
-    plate = np.stack([(i + rng.uniform(0.15, 0.85, i.shape)) / many[0],
-                      (k + 0.5 * (i % 2) + rng.uniform(-0.3, 0.3, i.shape)) / many[1]], axis=-1).reshape(-1, 2)  # fmt: skip
+
+    def cells(many, bend, flat):
+        """How far each place is from the nearest gap, and a number for each
+        plate. The plates are long up the trunk."""
+        i, k = np.meshgrid(np.arange(many[0]), np.arange(many[1]))
+        x = (i + rng.uniform(0.12, 0.88, i.shape)) / many[0]
+        z = (k + 0.5 * (i % 2) + rng.uniform(-0.32, 0.32, i.shape)) / many[1]
+        near, who = np.full((2, size, size), 9.0), np.zeros((size, size))
+        for n, (cx, cz) in enumerate(zip(x.ravel(), z.ravel(), strict=True)):
+            du = ((u + bend[0] - cx + 0.5) % 1 - 0.5) * many[0]
+            dv = ((v + bend[1] - cz + 0.5) % 1 - 0.5) * many[1]
+            d = np.sqrt(du * du + flat * dv * dv)
+            who = np.where(d < near[0], n, who)
+            near[1] = np.minimum(near[1], np.maximum(near[0], d))
+            near[0] = np.minimum(near[0], d)
+        return near[1] - near[0], rng.uniform(-1, 1, i.size)[who.astype(int)]
+
     u, v = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size)
-    bend = 0.011 * objects.noise(71, size, size, (26, 60)) + 0.0035 * objects.noise(72, size, size, (7, 13))
-    rise = 0.010 * objects.noise(73, size, size, (22, 30))
-    near = np.full((2, size, size), 9.0)
-    for x, z in plate:
-        du = ((u + bend - x + 0.5) % 1 - 0.5) * many[0]
-        dv = ((v + rise - z + 0.5) % 1 - 0.5) * many[1]
-        d = np.sqrt(du * du + 0.55 * dv * dv)
-        near[1] = np.minimum(near[1], np.maximum(near[0], d))
-        near[0] = np.minimum(near[0], d)
-    gap = near[1] - near[0]
-    ridge = ease(0.0, 0.42, gap) ** 0.7
-    scale = objects.noise(74, size, size, (3.2, 7.5))
-    grit = objects.noise(75, size, size, (0.9, 1.2))
-    crack = np.clip(objects.noise(76, size, size, (6.5, 1.3)) - 1.25, 0, 1.2) * ridge
-    height = 0.0105 * ridge + 0.00042 * scale * ridge + 0.00013 * grit - 0.0009 * crack
+    jag = [0.0030 * objects.noise(72 + n, size, size, (5, 9)) + 0.0016 * objects.noise(82 + n, size, size, (1.8, 3))
+           for n in (0, 1)]  # fmt: skip
+    bend = (0.011 * objects.noise(71, size, size, (26, 60)) + jag[0],
+            0.010 * objects.noise(73, size, size, (22, 30)) + 2 * jag[1])  # fmt: skip
+    gap, plate = cells((19, 6), bend, 0.55)
+    ridge = ease(0.0, 0.24, gap)
+    # Each plate has split again, more finely.
+    small, piece = cells((44, 21), (1.5 * bend[0], 1.5 * bend[1]), 0.6)
+    crack = np.exp(-((small / 0.10) ** 2)) * ridge
+    fibre = objects.noise(74, size, size, (1.1, 5.0))
+    scale = objects.noise(75, size, size, (3.2, 7.5))
+    grit = objects.noise(76, size, size, (0.8, 0.9))
+    height = 0.0085 * ridge + 0.0014 * plate * ridge + (0.0006 * piece + 0.0005 * scale) * ridge
+    height += 0.00026 * fibre + 0.00015 * grit - 0.0012 * crack
     height -= height.mean()
     y, x = np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size), indexing="ij")
     coarse = np.fft.ifft2(np.fft.fft2(height) * np.exp(-2 * (np.pi * 4.2) ** 2 * (x * x + y * y))).real
     grey = objects.noise(77, size, size, (20, 34))
-    shade = (0.30 + 0.80 * ridge) * (1 + 0.13 * scale + 0.10 * grit + 0.12 * grey) - 0.30 * crack
-    light = 0.125 * np.clip(shade, 0.12, 2)[..., None] * np.array([1.10, 1.0, 0.86])
-    light = light * (1 + (0.5 - ridge)[..., None] * np.array([0.22, 0.02, -0.22]))
+    shade = 0.20 + 0.80 * ridge * (1 + 0.16 * plate + 0.13 * piece + 0.14 * scale + 0.10 * grey)
+    shade *= (1 + 0.10 * fibre + 0.10 * grit) * (1 - 0.50 * crack)
+    light = 0.150 * np.clip(shade, 0.10, 2)[..., None] * np.array([1.12, 1.0, 0.83])
+    light = light * (1 + (0.6 - ridge)[..., None] * np.array([0.26, 0.02, -0.24]))
     colour = 255 * (1.055 * light ** (1 / 2.4) - 0.055)
     rough = 0.90 + 0.04 * grit
     return hewn.coarse(objects.chart(colour, np.clip(rough, 0, 1), height - coarse, pitch)), coarse
@@ -185,8 +206,17 @@ def rind(coarse):
     ridge = coarse[j, i]
     # The torn edge does not follow the lattice.
     walls = stock.on("+y") | stock.on("-y") | stock.on("+z") | stock.on("-z")
-    angle = arc / R + walls * 0.012 * noise(arc * 60, height * 60, 55)
-    height = height + walls * (height > 0) * 0.0035 * noise(arc * 60, height * 60, 56)
+    torn = np.column_stack([arc, height])
+    a, b = stock.edges[walls[stock.edges].all(axis=1) & (out[stock.edges[:, 0]] == out[stock.edges[:, 1]])].T
+    count = np.maximum(np.bincount(np.append(a, b), minlength=len(p)), 1)[:, None]
+    for _ in range(5):
+        near = np.zeros_like(torn)
+        np.add.at(near, a, torn[b])
+        np.add.at(near, b, torn[a])
+        torn = np.where(walls[:, None], 0.5 * torn + 0.5 * near / count, torn)
+    arc, height = torn.T
+    angle = arc / R + walls * 0.010 * noise(arc * 90, height * 90, 55)
+    height = height + walls * (height > 0) * 0.0025 * noise(arc * 90, height * 90, 56)
     thick = np.maximum(0.0135 + ridge - 0.0045 * walls, 0.004)
     x, y = np.cos(angle), np.sin(angle)
     far = R * trunk(angle) + np.where(out, thick, -0.004)
@@ -243,19 +273,21 @@ def top_chart(size=512):
         split = np.maximum(split, near * (1 - ease(0.5 * long, long, far)) * ease(0.0, 0.02, far))
     # The edge of an axe leaves a straight line, deep in the middle.
     height, cut, lip = np.zeros((size, size)), np.zeros((size, size)), np.zeros((size, size))
-    for _ in range(150):
-        cx, cy = rng.normal(0.0, 0.085), rng.normal(-0.075, 0.075)
-        turn, long = rng.normal(0.0, 0.30) if rng.random() < 0.75 else rng.uniform(0, np.pi), rng.uniform(0.018, 0.085)
+    for _ in range(120):
+        cx, cy = rng.normal(0.0, 0.085), rng.normal(-0.085, 0.060)
+        turn, long = rng.normal(0.0, 0.22) if rng.random() < 0.85 else rng.uniform(0, np.pi), rng.uniform(0.018, 0.075)
         s = (x - cx) * np.cos(turn) + (y - cy) * np.sin(turn)
         t = -(x - cx) * np.sin(turn) + (y - cy) * np.cos(turn)
-        body = np.clip(1 - (s / long) ** 2, 0, 1) ** 0.5
+        # The hollow was cut later, and nobody chops in it.
+        body = np.clip(1 - (s / long) ** 2, 0, 1) ** 0.5 * ease(0.018, 0.006, y)
         wide, deep = rng.uniform(0.0007, 0.0015), rng.uniform(0.35, 1.0)
         groove = np.exp(-((t / wide) ** 2)) * body * deep
         height = np.minimum(height, -0.0016 * groove)
         cut = np.maximum(cut, groove)
         lip = np.maximum(lip, np.exp(-(((t - 1.8 * wide) / wide) ** 2)) * body * deep)
     axe = objects.noise(63, size, size, (16, 5))
-    tint = 0.94 + 0.08 * bend - 0.26 * porous + 0.07 * ray + 0.09 * fine + 0.06 * axe - 0.72 * split - 0.55 * cut + 0.16 * lip
+    tint = 0.94 + 0.08 * bend - 0.26 * porous + 0.07 * ray + 0.09 * fine + 0.06 * axe
+    tint = tint - 0.72 * split - 0.55 * cut + 0.16 * lip
     height = height + 0.00014 * axe - 0.00015 * porous - 0.0012 * split + 0.0003 * lip + 0.00004 * fine
     rough = 0.88 + 0.03 * fine
     return hewn.coarse(objects.chart(hewn.silver(tint, 0.03 * bend + 0.05 * porous), rough, height, (pitch, pitch)))
@@ -264,7 +296,8 @@ def top_chart(size=512):
 def side_chart(w=512, h=1024):
     """The wood below the bark. The grain runs up the trunk, along the rows."""
     f = Field("timber", {"timber": (h, 1792, SIDE[1], 1.54, 611, 1)})
-    height, tint, hue, rough = (field.T[:, 700 : 700 + w] for field in hardwood(f))
+    cuts = (400, 121, 505, 131, 0.0), (690, 267, 845, 237, 0.0)
+    height, tint, hue, rough = (hewn.mended(field.T[:, 700 : 700 + w], *cuts) for field in hardwood(f))
     pitch = (1.54 / 1792, SIDE[1] / h)
     return hewn.coarse(objects.chart(hewn.silver(tint, hue), rough, height, pitch))
 

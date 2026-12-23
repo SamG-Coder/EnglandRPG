@@ -45,11 +45,13 @@ HINGE = (0.06 - STAND, H + 0.165)  # x and z of its pin
 CATCH = STAND - 0.136  # x of the hasp
 NAILS = tuple(HINGE[0] + d for d in (0.066, 0.150, 0.255, 0.322))  # along the straps
 
-OLIVE = np.array([0.62, 0.66, 0.42])
-EARTH = np.array([1.10, 0.86, 0.58])
-STAIN = np.array([0.34, 0.32, 0.34])
-GREASE = np.array([0.40, 0.31, 0.22])
-LICHEN = np.array([1.55, 1.68, 1.22])
+OLIVE = np.array([0.62, 0.74, 0.52])
+EARTH = np.array([1.28, 1.05, 0.82])  # dried on the wood
+SOIL = np.array([0.66, 0.54, 0.42])  # and damp, next to the ground
+STAIN = np.array([0.36, 0.36, 0.42])
+GREASE = np.array([0.56, 0.46, 0.36])
+LICHEN = np.array([1.36, 1.55, 1.36])
+BROWN = np.array([1.14, 0.90, 0.66])  # where rain does not reach, or the grey has gone
 
 
 def patches(x, y, seed, low, high):
@@ -79,7 +81,7 @@ def open_check(stock, way, axis, at, depth, wander):
     move = wander(long) * (1 - ease(0.004, 0.018, np.abs(off)))
     stock.points[face, axis] += move[face]
     line = np.abs(off) < 1e-5
-    lips = face & ~line & (np.abs(off) < 0.0017)
+    lips = face & ~line & (np.abs(off) < 0.0023)
     # Where it ends, its lips close.
     deep = depth(long)
     open_ = ease(0.0, 0.008, deep)
@@ -98,7 +100,7 @@ def post(side):
     floor = inner + side * (0.070 if left else 0.045)
     split = x0 + side * (0.012 if left else -0.017)
     deep_split = 0.021 if left else -0.018
-    s = 0.0016
+    s = 0.0022
 
     def faces(a, b, crack, more):
         fixed = [a, a + 0.004, a + 0.011, crack - s, crack, crack + s, b - 0.011, b - 0.004, b, *more]
@@ -162,27 +164,32 @@ def post(side):
     ray |= top & (np.abs(first[:, 1] - deep_split) < 1e-5) & (side * (first[:, 0] - x0) > 0.01)
     p[:, 2] -= ease(-0.10, 0, up) * np.maximum(fall + 0.009 * ray, 0)
     dark = np.maximum(dark, 0.9 * ray)
-    stock.wear(5, np.where(in_groove, 0.25, 1.0) * (1 - 0.8 * ease(0, 0.4, dark)))
+    beside = top & (np.minimum(np.abs(first[:, 0] - split), np.abs(first[:, 1] - deep_split)) < 0.0023)
+    stock.wear(5, np.where(in_groove, 0.25, 1.0) * (1 - ease(0, 0.4, dark)) * ~beside)
 
     # Silver above and brown where the rain does not reach.
     u, w = p[:, 0] * 9 + seed, p[:, 1] * 9
     cloud = noise(u + w, height * 5, seed + 3)
-    tone *= (1.02 + 0.13 * cloud)[:, None]
-    tone = mix(tone, [0.62, 0.50, 0.37], 0.75 * in_groove)
-    tone = mix(tone, tone * [0.80, 0.70, 0.58], 0.8 * bare)
+    streak = ease(0.0, 1.1, noise(4.5 * u + 3 * w, height * 0.9, seed + 21))
+    tone *= ((1.02 + 0.13 * cloud) * (1 - 0.30 * streak))[:, None]
+    tone = mix(tone, tone * BROWN, 0.7 * ease(0.2, 1.0, noise(2.2 * u + 2.2 * w, height * 1.8, seed + 31)))
+    tone = mix(tone, 0.8 * BROWN, 0.75 * in_groove)
+    tone = mix(tone, tone * [0.84, 0.76, 0.66], 0.8 * bare)
     under = ease(rest - 0.16, rest - 0.01, height) * ease(rest + 0.03, rest, height) * (side * (first[:, 0] - x0) < 0)
     tone = mix(tone, tone * [0.80, 0.72, 0.62], 0.6 * under)
     if left:
         tone = runs(tone, p[:, 0], height, [(HINGE[0], HINGE[1] - 0.012, 0.42)], seed)
     # Damp and green at the foot, with earth that the rain has thrown up.
     spots = patches(u * 9 + w * 9, height * 60, seed + 9, 0.05, 0.42)
-    splash = ease(0.36, 0.03, height + 0.05 * cloud)
-    tone = mix(tone, OLIVE * (0.9 + 0.2 * cloud)[:, None], 0.55 * ease(0.30, 0.04, height + 0.06 * cloud))
-    tone = mix(tone, EARTH * (0.92 + 0.12 * cloud)[:, None], np.clip(splash * (0.35 + 0.75 * spots), 0, 0.92))
-    tone *= (1 - 0.45 * ease(0.05, -0.01, height))[:, None]
+    above = height + 0.045 * cloud + 0.020 * noise(5 * u + 5 * w, height * 9, seed + 8)
+    tone = mix(tone, OLIVE * (0.9 + 0.2 * cloud)[:, None], 0.65 * ease(0.52, 0.12, above))
+    dry = np.clip(ease(0.42, 0.08, above) * (0.15 + 0.9 * spots), 0, 0.85)
+    tone = mix(tone, EARTH * (0.92 + 0.12 * cloud)[:, None], dry)
+    tone = mix(tone, SOIL * (1 + 0.2 * cloud)[:, None], 0.9 * ease(0.15, 0.05, above))
     grey = patches(u * 3.1 + w * 3.1, height * 27, seed + 14, 0.30, 0.50) * ease(-0.34, -0.04, up + 0.08 * cloud)
-    tone = mix(tone, LICHEN * (0.95 + 0.15 * cloud)[:, None], 0.75 * grey * ~in_groove)
+    tone = mix(tone, LICHEN * (0.95 + 0.15 * cloud)[:, None], 0.65 * grey * ~in_groove)
     tone *= (1 - 0.93 * dark)[:, None]
+    turned = -1 if left else 1
 
     starts = {"+x": 0.31, "-x": 0.94, "+y": 0.05, "-y": 0.62}
 
@@ -190,7 +197,7 @@ def post(side):
         if way[1] == "z":
             return across(0.85 * (q[:, 0] - x0) * side + 0.010, 0.9 * q[:, 1] * turn)
         v = q[:, 1] if way[1] == "x" else q[:, 0] - x0
-        return along(q[:, 2], v * (1 if way[0] == "+" else -1), starts[way] + (0.47 if left else 0))
+        return along(turned * q[:, 2], turned * v * (1 if way[0] == "+" else -1), starts[way])
 
     return hewn.packed(*stock.shell("Post", place, 1.0, np.clip(tone, 0.02, 1.95)))
 
@@ -237,8 +244,9 @@ def plank(upper):
     holes = [(at, 0.5 * WRIST, 0.5 * WRIST) for at in (-APART, APART)] + [(0.0, 0.5 * NECK[0], 0.5 * NECK[1])]
     spans, at = [(x0, x0 + 0.004, 0.004), (x1 - 0.004, x1, 0.004)], x0 + 0.004
     for x, a, _ in sorted(holes):
-        spans += [(at, x - a - 0.045, 0.0125), (x - a - 0.045, x - a - 0.013, 0.009), (x - a - 0.013, x - a - 0.005, 0.008),
-                  (x - a - 0.005, x - a, 0.005), (x - a, x + a, 0.0055), (x + a, x + a + 0.005, 0.005),
+        spans += [(at, x - a - 0.045, 0.0125), (x - a - 0.045, x - a - 0.013, 0.009),
+                  (x - a - 0.013, x - a - 0.005, 0.008), (x - a - 0.005, x - a, 0.005),
+                  (x - a, x + a, 0.0055), (x + a, x + a + 0.005, 0.005),
                   (x + a + 0.005, x + a + 0.013, 0.008), (x + a + 0.013, x + a + 0.045, 0.009)]  # fmt: skip
         at = x + a + 0.045
     x = lines(*spans, (at, x1 - 0.004, 0.0125))
@@ -246,8 +254,8 @@ def plank(upper):
     y = lines((-d, 0.004 - d, 0.004), (0.004 - d, 0.011 - d, 0.007), (0.011 - d, d - 0.011, 0.011),
               (d - 0.011, d - 0.004, 0.007), (d - 0.004, d, 0.004))  # fmt: skip
     r, n = 0.5 * WRIST, 0.5 * NECK[1]
-    check = n + 0.0245 if upper else 0.021
-    fixed = sorted([0, 0.003, check - 0.0015, check, check + 0.0015, r, r + 0.005, r + 0.013, n, n + 0.005, n + 0.013,
+    check = n + 0.0245 if upper else 0.150
+    fixed = sorted([0, 0.003, check - 0.002, check, check + 0.002, r, r + 0.005, r + 0.013, n, n + 0.005, n + 0.013,
                     HIGH - 0.011, HIGH - 0.004, HIGH])  # fmt: skip
     t = lines(*((p, q, 0.0090) for p, q in zip(fixed, fixed[1:])))
     gone = [((c - a, -1, H - b), (c + a, 1, H + b)) for c, a, b in holes]
@@ -273,9 +281,9 @@ def plank(upper):
         end = first[:, 0] - HINGE[0]
         p[:, 2] += 0.005 * ease(0.015, -0.015, end) * ease(0.02, 0.0, far)
         p[:, 2] -= 0.012 * ease(0.0, -0.025, end) * ease(HIGH - 0.05, HIGH, far)
-        start, stop = -0.5 * NECK[0], -APART - 0.05
+        start, stop = -NECK[0], -APART - 0.05
     else:
-        start, stop = APART + 0.5 * WRIST + 0.014, STAND - 0.06
+        start, stop = NECK[0], APART + 0.10
 
     def long(x):
         t = (x - start) / (stop - start)
@@ -286,17 +294,19 @@ def plank(upper):
 
     dark = np.maximum(open_check(stock, "+y", 2, np.round(H + sign * check, 6), long, wander),
                       open_check(stock, "-y", 2, np.round(H + sign * check, 6), long, wander))  # fmt: skip
-    stock.wear(4, np.where(near < 1.6, 0.25, 0.7) * (1 - 0.8 * ease(0, 0.4, dark)))
+    stock.wear(4, np.where(near < 1.6, 0.25, 0.7) * (1 - ease(0, 0.4, dark)))
     rounded(p, holes)
 
     q = first[:, 0] * 8
     cloud = noise(q + seed, first[:, 2] * 22, seed + 3)
-    tone *= (1.00 + 0.14 * cloud)[:, None]
+    streak = ease(0.0, 1.1, noise(first[:, 0] * 1.2, first[:, 2] * 52, seed + 21))
+    tone *= ((1.00 + 0.14 * cloud) * (1 - 0.28 * streak))[:, None]
+    tone = mix(tone, tone * BROWN, 0.7 * ease(0.2, 1.0, noise(q * 0.55, first[:, 2] * 30, seed + 31)))
     housed = ease(STAND - 0.088, STAND - 0.076, np.abs(first[:, 0]))
-    tone = mix(tone, [0.66, 0.54, 0.40], 0.7 * housed)
+    tone = mix(tone, 0.8 * BROWN, 0.7 * housed)
     if upper:
         spots = patches(q * 3.4, first[:, 2] * 27 + first[:, 1] * 30, seed + 14, 0.36, 0.52) * ease(0.10, HIGH, far)
-        tone = mix(tone, LICHEN * (0.93 + 0.15 * cloud)[:, None], 0.6 * spots * (1 - housed))
+        tone = mix(tone, LICHEN * (0.93 + 0.15 * cloud)[:, None], 0.5 * spots * (1 - housed))
         nails = [(x, HINGE[1] - 0.010, 0.10 + 0.05 * (k % 2)) for k, x in enumerate(NAILS)]
         tone = runs(tone, p[:, 0], p[:, 2], nails, seed)
         tone = runs(tone, p[:, 0], p[:, 2], [(CATCH, H + 0.080, 0.08)], seed + 9)
@@ -304,7 +314,7 @@ def plank(upper):
         tone = runs(tone, p[:, 0], p[:, 2], [(CATCH, H - 0.052, 0.15)], seed + 9)
         # Water stands on the seam and runs out of it.
         wet = ease(0.05, 0.0, far + 0.02 * noise(q * 6, 0 * q, seed + 7)) * (1 - housed)
-        tone = mix(tone, tone * [0.70, 0.66, 0.60], 0.5 * wet)
+        tone = mix(tone, tone * [0.72, 0.70, 0.66], 0.5 * wet)
     # Hands and necks have made the holes dark and smooth.
     worn = 1 - ease(1.10, 1.70, near + 0.12 * cloud)
     tone = mix(tone, GREASE * (1 + 0.10 * cloud)[:, None], 0.90 * worn)
@@ -317,7 +327,7 @@ def plank(upper):
             at = across(q[:, 1] + 0.02, 0.7 * (q[:, 2] - middle))
         else:
             v = q[:, 1] if way[1] == "z" else 0.86 * (q[:, 2] - middle)
-            at = along(q[:, 0], v * (1 if way[0] == "+" else -1), starts[way] + (0.33 if upper else 0))
+            at = along(-sign * q[:, 0], -sign * v * (1 if way[0] == "+" else -1), starts[way])
         for k, (x, a, b) in enumerate(holes):
             u, w = (q[:, 0] - x) / a, np.abs(q[:, 2] - H) / b
             rim = (way[1] != "y") & (np.abs(np.hypot(u, w) - 1) < 1e-3) & ((way[1] == "x") | (w > 1e-6))
@@ -326,7 +336,7 @@ def plank(upper):
         return at
 
     wall = np.abs(first[:, 1]) < d - 1e-6
-    tone = np.where((wall & (near < 1 + 1e-6) & (far > 1e-6))[:, None], [0.72, 0.60, 0.46], tone)
+    tone = np.where((wall & (near < 1 + 1e-6) & (far > 1e-6))[:, None], [0.86, 0.77, 0.66], tone)
     rough = np.clip(1 - 0.42 * worn, 0, 1)
     return hewn.packed(*stock.shell("Plank", place, rough, np.clip(tone, 0.02, 1.95)))
 
@@ -338,7 +348,7 @@ def pegs():
             place = np.array([side * (STAND - 0.0575), way * 0.0745, z + 0.004 * (k % 2)])
             high = 0.0080 + 0.0015 * ((k + way) % 3)
             profile = [(-0.02, 0.0112), (0.0, 0.0112), (high - 0.002, 0.0108), (high, 0.0092), (high + 0.0003, 0.004)]
-            shade = np.array([0.80, 0.72, 0.62]) * (1 - 0.1 * (k % 2))
+            shade = np.array([0.95, 0.88, 0.80]) * (1 - 0.1 * (k % 2))
             yield hewn.packed(*hewn.turned("Peg", place, [0.02 * side, way, 0.0], profile, 12, 0.035, k + way,
                                            (0.01 * k - 0.03, -0.03), shade, across))  # fmt: skip
 
@@ -399,7 +409,8 @@ def fixed_iron():
     end = hook[-1] + np.linspace(1, 0, 4)[:-1, None] * [0, 0, -0.020]
     path = np.vstack([end, hook[::-1][:-1], path])
     thick = np.concatenate([[7.0, 8.5, 8.8], np.full(5, 9.0), np.interp(s, [0, 0.5, 0.95, 1], [9, 8.6, 5.6, 4])]) / 1000
-    yield hewn.rod("Pin", path, [0.0, 1.0, 0.0], thick, thick, (0.25, 0.05), 14, 0.9, np.array([1.25, 1.2, 1.15]), 0.03, 4)
+    rub = np.array([1.25, 1.2, 1.15])
+    yield hewn.rod("Pin", path, [0.0, 1.0, 0.0], thick, thick, (0.25, 0.05), 14, 0.9, rub, 0.03, 4)
 
 
 def smooth_loop(points, rounds=3):

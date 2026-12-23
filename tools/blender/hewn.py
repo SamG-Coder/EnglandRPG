@@ -39,6 +39,13 @@ def lines(*spans):
     return np.unique(np.round(np.concatenate(parts), 6))
 
 
+class Timber(Field):
+    """Wood without its few long scratches, which would show that the chart repeats."""
+
+    def cuts(self, *_):
+        return 0.0
+
+
 class Stock:
     def __init__(self, x, y, z, gone=()):
         """gone holds the boxes that are cut away, as two corners each. Their
@@ -143,10 +150,11 @@ def iron_at(u, v):
 
 
 def silver(tint, hue):
-    """Oak that rain and sun have turned grey, with brown deep in the checks."""
-    shade = 0.245 * np.clip(tint, 0.10, 2.0) ** 1.15
+    """Oak that rain and sun have turned grey, with brown deep in the checks.
+    It is a little greyer than the gates of the yard and as dark as they are."""
+    shade = 0.158 * np.clip(tint, 0.10, 2.0) ** 1.45
     warm = np.clip(0.45 - 0.45 * tint, -0.1, 0.4) + 0.8 * hue
-    light = shade[..., None] * (1 + warm[..., None] * np.array([0.42, 0.06, -0.55])) * np.array([1.06, 1.0, 0.89])
+    light = shade[..., None] * (1 + warm[..., None] * np.array([0.42, 0.06, -0.55])) * np.array([1.17, 1.0, 0.80])
     light = np.clip(light, 0.004, 1)
     return 255 * (1.055 * light ** (1 / 2.4) - 0.055)
 
@@ -200,11 +208,31 @@ def polished(h, w, seed=91):
     return silver(tint, 0.10 + 0.02 * cloud), 0.52 + 0.05 * cloud + 0.10 * pore, 0.00002 * fibre - 0.00006 * pore
 
 
+def mended(field, *cuts):
+    """The split wood that the chart was measured from has a cut across its
+    grain, which would show how often the chart repeats. The wood on both sides
+    of it grows together here. Each cut goes from a row and column to another,
+    and steep is how many rows down the grain runs there with every column."""
+    out, wide = field.copy(), 9
+    for top, start, bottom, end, steep in cuts:
+        row, column = np.mgrid[top - 16 : bottom + 16, : field.shape[1]]
+        off = np.round(column - start - (end - start) * (row - top) / (bottom - top)).astype(int)
+        beside = np.abs(off) <= wide
+        row, column, off = row[beside], column[beside], off[beside]
+        left, right = (field[np.round(row - 2 * steep * d).astype(int), column - 2 * d]
+                       for d in (off + wide, off - wide))  # fmt: skip
+        grown = left + (right - left) * ease(-wide, wide, off)
+        near = ease(top - 16, top, row) * ease(bottom + 16, bottom, row)
+        out[row, column] += (grown - field[row, column]) * near
+    return out
+
+
 def atlas(first, seed=728):
     """The whole chart. first is the row where the wood is cut out of its tile,
     which decides which knots it has."""
-    f = Field("timber", {"timber": (1664, SIZE, 0.416, GRAIN, seed, 1)})
-    height, tint, hue, rough = (np.roll(field.T, 16 - first, axis=0)[:816] for field in hardwood(f))
+    f = Timber("timber", {"timber": (1664, SIZE, 0.416, GRAIN, seed, 1)})
+    cuts = (175, 42, 415, 25, -0.25), (200, 553, 470, 536, 0.45)
+    height, tint, hue, rough = (mended(np.roll(field.T, 16 - first, axis=0)[:816], *cuts) for field in hardwood(f))
     pitch = (GRAIN / SIZE, ROW)
     wood = objects.chart(silver(tint, hue), rough, height, pitch)
     end = objects.chart(*cut_end(208, 224), (END_PITCH, END_PITCH))
@@ -252,10 +280,11 @@ def rod(name, path, side, wide, thick, at=(0.0, 0.0), around=16, corner=1.0, tin
     blow = 1 - dents * np.clip(objects.noise(seed, count, around, (2.2, 2.6)), -0.5, 2) if dents else 1.0
     rings = path[:, None] + (wide * a * blow)[..., None] * side[:, None] + (thick * b * blow)[..., None] * out[:, None]
     run = np.append(0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1)))
-    round_ = np.linalg.norm(np.diff(rings, axis=1, append=rings[:, :1]), axis=2).sum(axis=1).max()
-    if at[0] + run[-1] > IRON_FIELD[0] or at[1] + round_ > IRON_FIELD[1]:
+    faces = np.linalg.norm(np.diff(rings, axis=1, append=rings[:, :1]), axis=2)
+    round_ = np.append(0, np.cumsum(faces[faces.sum(axis=1).argmax()]))
+    if at[0] + run[-1] > IRON_FIELD[0] or at[1] + round_[-1] > IRON_FIELD[1]:
         raise ValueError(f"{name} does not fit on the iron of the chart")
-    u, v = np.meshgrid(at[0] + run, at[1] + np.linspace(0, round_, around + 1), indexing="ij")
+    u, v = np.meshgrid(at[0] + run, at[1] + round_, indexing="ij")
     return objects.shell(name, rings, iron_at(u, v), 1.0, tint)
 
 
