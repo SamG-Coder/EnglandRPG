@@ -33,9 +33,23 @@ pub(super) const EYE: usize = finger(2, 0);
 pub(super) const LID: usize = EYE + 2;
 /// Front of the lower ribs and the belly. It rides on the chest.
 pub(super) const BREATH: usize = LID + 4;
-pub(crate) const JOINTS: usize = BREATH + 1;
+/// The jaw, then the upper and the lower lip.
+pub(super) const JAW: usize = BREATH + 1;
+pub(super) const LIP: usize = JAW + 1;
+pub(crate) const JOINTS: usize = LIP + 2;
 /// Joints that ride on the skull.
-pub(crate) const FACE: [usize; 7] = [HEAD, EYE, EYE + 1, LID, LID + 1, LID + 2, LID + 3];
+pub(crate) const FACE: [usize; 10] = [
+    HEAD,
+    EYE,
+    EYE + 1,
+    LID,
+    LID + 1,
+    LID + 2,
+    LID + 3,
+    JAW,
+    LIP,
+    LIP + 1,
+];
 
 /// The joint that carries another one.
 pub(super) fn carrier(joint: usize) -> Option<usize> {

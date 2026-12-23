@@ -51,12 +51,12 @@ const ROUNDS: &str = r#"{ "about": "", "days": [
 ] }"#;
 
 /// The live view without a picture.
-struct Stage {
-    living: Living,
+pub(in crate::viewer::living) struct Stage {
+    pub(in crate::viewer::living) living: Living,
     bout: Bout,
     player: Player,
     floor: Footing,
-    view: scene::Camera,
+    pub(in crate::viewer::living) view: scene::Camera,
     frames: Vec<Frame>,
     gate: Option<gate::Gate>,
     weather: Sample,
@@ -67,7 +67,7 @@ struct Stage {
     /// How near any two of them have come to each other.
     nearest: f32,
     /// What the systems took for the last picture.
-    took: Duration,
+    pub(in crate::viewer::living) took: Duration,
 }
 
 const CAST: [&str; 3] = ["william", "nicholas", "alan"];
@@ -108,7 +108,7 @@ impl Stage {
         }
     }
 
-    fn small(eye: Vec2) -> Self {
+    pub(in crate::viewer::living) fn small(eye: Vec2) -> Self {
         let edge = Vec2::splat(30.);
         let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
         let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
@@ -116,7 +116,7 @@ impl Stage {
     }
 
     /// One picture, as `Live::draw` makes it.
-    fn draw(&mut self, dt: f32) {
+    pub(in crate::viewer::living) fn draw(&mut self, dt: f32) {
         let man = self.beside.and_then(|man| self.frames.get(man));
         let lens = man.map(|man| {
             let to = man.root + Vec3::Z * 1.2;
@@ -163,7 +163,7 @@ impl Stage {
         }
     }
 
-    fn press(&mut self, key: K) -> bool {
+    pub(in crate::viewer::living) fn press(&mut self, key: K) -> bool {
         let around = Around {
             floor: &mut self.floor,
             bout: Some(&mut self.bout),
@@ -176,13 +176,13 @@ impl Stage {
         self.living.press(key, around)
     }
 
-    fn run(&mut self, hz: f32, seconds: f32) {
+    pub(in crate::viewer::living) fn run(&mut self, hz: f32, seconds: f32) {
         for _ in 0..(seconds * hz).round() as usize {
             self.draw(1. / hz);
         }
     }
 
-    fn at(&self, i: usize) -> Vec2 {
+    pub(in crate::viewer::living) fn at(&self, i: usize) -> Vec2 {
         self.frames[i].root.truncate()
     }
 
@@ -200,7 +200,7 @@ impl Stage {
     }
 
     /// Both are there at once, and stay.
-    fn put(&mut self, places: [&str; 2]) {
+    pub(in crate::viewer::living) fn put(&mut self, places: [&str; 2]) {
         self.draw(1. / 60.);
         for (i, place) in (1..).zip(places) {
             self.belongs(i, place, 0.);
@@ -218,12 +218,12 @@ impl Stage {
     }
 
     /// The player is there at once.
-    fn moves(&mut self, at: Vec2) {
+    pub(in crate::viewer::living) fn moves(&mut self, at: Vec2) {
         self.view.eye = self.floor.step(at.extend(0.), Vec3::ZERO);
     }
 
     /// His place, what he does there, and whether he stands as he should.
-    fn state(&self, i: usize) -> (&str, Option<Act>, bool) {
+    pub(in crate::viewer::living) fn state(&self, i: usize) -> (&str, Option<Act>, bool) {
         let who = &self.living.cast[i];
         let man = &self.living.parish.folk[who];
         let Some(village) = &self.living.systems.folk.0 else {
@@ -649,4 +649,5 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
 }
 
+mod errands;
 mod week;

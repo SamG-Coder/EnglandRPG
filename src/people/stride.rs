@@ -84,6 +84,9 @@ pub(crate) struct Walk {
     /// who poses him shares it.
     #[serde(skip)]
     more: AtomicU32,
+    /// Only where people eat. Elsewhere the chin stays as it was.
+    #[serde(skip)]
+    pub(crate) mouth: Option<super::mouth::Mouth>,
 }
 
 pub(super) struct Sole {

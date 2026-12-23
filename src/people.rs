@@ -8,12 +8,15 @@ pub(crate) use carry::Hold;
 pub(crate) mod cloth;
 mod digits;
 pub(crate) use digits::grip_bends;
+pub(crate) mod eat;
+pub(crate) use eat::{Eating, Food, Served};
 mod fall;
 pub(crate) use fall::{Cause, Fall, Ground, Wall};
 mod gaze;
 pub(crate) mod lids;
 mod life;
 mod locomotion;
+pub(crate) mod mouth;
 mod record;
 pub use record::Recorded;
 mod rest;
@@ -153,7 +156,7 @@ pub(crate) struct Piece {
     pub wear: Wear,
     pub region: Region,
     pub cloth: Option<cloth::Pattern>,
-    /// Points that move with the eyelids.
+    /// Points that move with the eyelids or the mouth.
     pub lids: lids::Overrides,
 }
 

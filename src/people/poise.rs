@@ -304,11 +304,12 @@ impl Walk {
 
 /// Neck, face and empty arm as the walk alone would have them, each joint
 /// as the one that carries it sees it.
-pub(super) struct Loose([Rigid; 27]);
+pub(super) struct Loose([Rigid; ABOVE + 19]);
+
+/// So many of them are above his chest, and the arm has the others.
+const ABOVE: usize = 1 + FACE.len();
 
 impl Loose {
-    const HEAD: usize = 8;
-
     fn joints() -> impl Iterator<Item = [usize; 2]> {
         let arm = limb(1) + CLAVICLE..=limb(1) + HAND;
         let fingers = finger(1, 0)..finger(1, 0) + 15;
@@ -317,7 +318,7 @@ impl Loose {
     }
 
     pub fn of(j: &[Rigid; JOINTS]) -> Self {
-        let mut own = [Rigid::ID; 27];
+        let mut own = [Rigid::ID; ABOVE + 19];
         for (own, [i, by]) in own.iter_mut().zip(Self::joints()) {
             *own = j[by].undo().then(j[i]);
         }
@@ -329,7 +330,7 @@ impl Loose {
     pub fn keep(self, j: &mut [Rigid; JOINTS], arm: f32, head: f32) {
         let now = Self::of(j);
         for (k, [i, by]) in Self::joints().enumerate() {
-            let share = if k < Self::HEAD { head } else { arm };
+            let share = if k < ABOVE { head } else { arm };
             j[i] = j[by].then(now.0[k].between(self.0[k], share));
         }
     }
