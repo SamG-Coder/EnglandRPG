@@ -242,13 +242,14 @@ const PRESSED: f32 = 0.55;
 const FOLDED: Vec3 = Vec3::new(0.5, 0.35, 0.4);
 
 /// From nothing at `a` to all of it at `b`, without a jerk at either end.
-fn part(a: f32, b: f32, t: f32) -> f32 {
+pub(crate) fn part(a: f32, b: f32, t: f32) -> f32 {
     let t = ((t - a) / (b - a)).clamp(0., 1.);
     t * t * t * (10. - 15. * t + 6. * t * t)
 }
 
-/// The rotation that turns Z and Y to these two ways.
-fn facing(z: Vec3, y: Vec3) -> Quat {
+/// The rotation that turns Z to the first way and Y as near as it can to the
+/// second.
+pub(super) fn facing(z: Vec3, y: Vec3) -> Quat {
     let z = z.normalize();
     let y = y.reject_from_normalized(z).normalize();
     Quat::from_mat3(&Mat3::from_cols(y.cross(z), y, z))
@@ -318,7 +319,7 @@ impl Food {
 }
 
 /// The middle of the right palm as it was fitted.
-fn middle(h: f32) -> Vec3 {
+pub(super) fn middle(h: f32) -> Vec3 {
     Vec3::new(-0.2321, -0.0372, 0.7426 + 0.478 * h)
 }
 
@@ -505,7 +506,7 @@ impl Walk {
     /// The right arm to a hand in this place, its bones as they were fitted.
     /// The elbow goes as far towards the pole as it can. A hand that is too
     /// far away stays on the arm.
-    fn arm_at(&self, collar: Rigid, hand: Rigid, pole: Vec3) -> [Rigid; 3] {
+    pub(super) fn arm_at(&self, collar: Rigid, hand: Rigid, pole: Vec3) -> [Rigid; 3] {
         let [shoulder, elbow, wrist] = self.right_arm();
         let from = collar.point(shoulder);
         let way = hand.point(wrist) - from;

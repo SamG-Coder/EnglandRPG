@@ -17,14 +17,16 @@ fn all(now: Moment, wet: bool) -> Vec<(&'static str, &'static Place)> {
     rounds.rounds.iter().enumerate().map(one).collect()
 }
 
+/// Two men of the lord. All others live here.
+const GUARDS: [&str; 2] = ["philip-spynk", "edmund-tuke"];
+
 #[test]
-fn everybody_of_the_story_but_the_player_has_a_round() {
-    let story: serde_json::Value = serde_json::from_str(PEOPLE).unwrap();
-    let people = story["people"].as_array().unwrap();
-    let names = people.iter().map(|p| p["id"].as_str().unwrap());
+fn everybody_who_lives_here_but_the_player_has_a_round() {
+    let lives = PEOPLE.values().filter(|it| it.house.is_some());
+    let names = lives.map(|it| it.id.as_str());
     let rounds = Rounds::all();
     let without: Vec<_> = names.filter(|who| rounds.number(who).is_none()).collect();
-    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 94));
+    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 96));
 }
 
 #[test]
@@ -52,12 +54,17 @@ fn they_sleep_at_home_by_night_eat_at_noon_and_pray_on_sunday() {
             share(on(day, 12.4), Act::Eat)
         );
         // Only those who have watched all night are still in bed.
-        assert!(share(on(day, 10.5), Act::Sleep) <= 4);
+        assert!(share(on(day, 10.5), Act::Sleep) <= 5);
     }
-    // Sunday, and Our Lady's birthday.
+    // Sunday, and Our Lady's birthday. One man stays at the barn.
     for day in [8, 10] {
         for (who, place) in all(on(day, 9.), false) {
-            assert_eq!(place.does, Act::Pray, "{who} on the {day}th");
+            let does = if who == GUARDS[0] {
+                Act::Watch
+            } else {
+                Act::Pray
+            };
+            assert_eq!(place.does, does, "{who} on the {day}th");
         }
     }
 }
@@ -177,7 +184,7 @@ fn rain_sends_them_under_a_roof() {
 fn four_neighbours_watch_every_night_until_michaelmas() {
     let watch = |day, hour| -> Vec<_> {
         (all(on(day, hour), false).into_iter())
-            .filter(|(_, place)| place.does == Act::Watch)
+            .filter(|(_, place)| place.id.starts_with("watch-"))
             .map(|(who, place)| (who, place.id.as_str()))
             .collect()
     };
@@ -206,6 +213,73 @@ fn four_neighbours_watch_every_night_until_michaelmas() {
     }
     assert!(nights.windows(2).all(|two| two[0] != two[1]));
     assert!(watch(29, 24.5).is_empty() && watch(5, 12.).is_empty());
+}
+
+#[test]
+fn one_of_two_men_is_at_the_door_of_the_barn_as_long_as_the_harvest_lies_in_it() {
+    let rounds = Rounds::all();
+    let men = GUARDS.map(|who| rounds.number(who).unwrap());
+    for (wet, door) in [(false, "manor-door"), (true, "manor-porch")] {
+        let mut slept = [0.; 2];
+        let mut now = on(5, 5.);
+        while now < on(28, 5.) {
+            let days = Days::around(now);
+            let there = men.map(|who| {
+                let due = rounds.due_in(&days, who, now, wet);
+                let walk = rounds.rounds[who].hours(&rounds.places, [due.before, due.place]);
+                (due.since >= walk * HOUR).then(|| &rounds.places[due.place])
+            });
+            let when = format!("on the {}th at {:.2}", now.date().day, now.hour());
+            assert!(
+                (there.iter().flatten()).any(|place| place.id == door),
+                "nobody is at the {door} {when}"
+            );
+            if !(2.0..22.).contains(&now.hour()) {
+                let awake = |place: &Option<&Place>| place.is_none_or(|it| it.does == Act::Watch);
+                assert!(there.iter().all(awake), "one of them sleeps {when}");
+            }
+            for (sum, place) in slept.iter_mut().zip(there) {
+                let sleeps = place.is_some_and(|it| it.does == Act::Sleep);
+                *sum += if sleeps { 300. / HOUR / 23. } else { 0. };
+            }
+            now = now.after(300.);
+        }
+        assert!(slept.iter().all(|it| (4.5..7.).contains(it)), "{slept:?}");
+    }
+    // The third man has not come.
+    let door = rounds.place("manor-door").unwrap();
+    let [spare, _] = rounds.spare(door);
+    for who in men {
+        assert!(rounds.spot(who, door)[0].distance(spare) > 5.);
+    }
+    // After Michaelmas they go home.
+    for (day, at) in [(28, false), (29, true), (30, true)] {
+        for (who, place) in all(on(day, 13.), false) {
+            let gone = place.id == "malton";
+            assert!(!GUARDS.contains(&who) || gone == at, "{who} on the {day}th");
+        }
+    }
+}
+
+#[test]
+fn whoever_goes_round_something_is_at_one_point_after_the_other() {
+    let rounds = Rounds::all();
+    let who = rounds.number(GUARDS[0]).unwrap();
+    let mut now = on(5, 23.);
+    let mut stops = vec![];
+    for _ in 0..12 {
+        let due = rounds.due(who, now, false);
+        assert!(rounds.places[due.place].id.starts_with("manor-round"));
+        assert!(due.left <= 480. && (0.0..480.).contains(&due.since));
+        let last = stops.last().copied().unwrap_or(due.before);
+        assert_eq!(last, due.before);
+        stops.push(due.place);
+        now = now.after(due.left + 1e-3);
+    }
+    assert_eq!(stops[..6], stops[6..]);
+    stops.sort_unstable();
+    stops.dedup();
+    assert_eq!(stops.len(), 6);
 }
 
 #[test]
@@ -259,6 +333,7 @@ fn a_day_that_leads_nowhere_is_refused() {
             "\"from\": 14.2, \"to\": \"bed\"",
             "\"from\": 4.2, \"to\": \"bed\"",
         ),
+        (", \"away\": \"malton\"", ""),
     ] {
         let wrong = days.replace(from, to);
         assert!(wrong != days && Rounds::of(places, &wrong).is_err(), "{to}");

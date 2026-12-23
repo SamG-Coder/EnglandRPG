@@ -273,6 +273,13 @@ impl Bout {
         self.shown.as_ref()?.shut
     }
 
+    /// Somebody else has turned a leaf, and it is seen where he has it.
+    pub fn turned(&mut self, shut: [f32; 2]) {
+        for stage in (self.stages.iter_mut().flatten()).chain(&mut self.shown) {
+            stage.shut = Some(shut);
+        }
+    }
+
     pub fn load(&self) -> Option<Load> {
         self.shown.as_ref()?.load
     }

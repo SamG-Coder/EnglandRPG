@@ -1,6 +1,6 @@
 //! Derive leaf bending planes once at load time, then update only the
 //! vertex positions and normals inside the native GPU vertex buffer.
-use super::{Staging, Tail, kernel::Kernel};
+use super::{Staging, kernel::Kernel};
 use crate::{
     gpu::{Buffer, Gpu, Usage},
     motion::Kind,
@@ -428,7 +428,7 @@ fn trees_that_set_out_early_stand_where_the_frame_needs_them() {
     }
 }
 
-/// Local positions of everything that deforms, for this frame and for the last
+/// Local positions of everything in the wind, for this frame and for the last
 /// one. The two runs take turns, so no pose has to save what it replaces.
 /// Whatever holds still has the same positions in both.
 pub(super) struct History {
@@ -437,47 +437,18 @@ pub(super) struct History {
     pub base: u32,
     /// Entries from the first run to the second.
     span: u32,
-    /// The run that belongs to the current frame.
-    pub turn: usize,
 }
 
 impl History {
-    fn allocate(
-        g: &Rc<Gpu>,
-        s: &Scene,
-        wind: Option<std::ops::Range<u32>>,
-        prefix: u32,
-        threads: Option<&Tail>,
-    ) -> Result<Option<Self>> {
-        let mut span = wind;
-        let end = s.surfaces(threads).len();
-        for actor in &s.actors {
-            // Threads keep a history of their own.
-            let pieces = actor.pieces.iter().map(|p| &p.range);
-            let pieces = pieces.filter(|r| (r.start as usize) < end);
-            for range in pieces.chain(actor.spare.iter().map(|s| &s.vertices)) {
-                if let Some(use_range) = &mut span {
-                    use_range.start = use_range.start.min(range.start);
-                    use_range.end = use_range.end.max(range.end);
-                } else {
-                    span = Some(range.clone());
-                }
-            }
-        }
-        let Some(ids) = span else { return Ok(None) };
-        ensure!(
-            ids.start >= prefix && ids.end as usize <= end,
-            "invalid deformation history range"
-        );
+    fn allocate(g: &Rc<Gpu>, ids: &std::ops::Range<u32>) -> Result<Self> {
         // Both runs start where any card can start a binding.
         let span = ids.len().next_multiple_of(256 / size_of::<Vec4>());
         let bytes = (2 * span * size_of::<Vec4>()) as u64;
-        Ok(Some(Self {
+        Ok(Self {
             positions: Buffer::new(g, bytes, Usage::STORAGE_BUFFER | Usage::TRANSFER_SRC, false)?,
             base: ids.start,
             span: span as u32,
-            turn: 0,
-        }))
+        })
     }
 
     /// Where these vertices lie in the run of either turn, and the place of
@@ -494,17 +465,17 @@ impl History {
 
     /// Where the positions of the last frame lie.
     #[cfg(test)]
-    pub fn past(&self) -> vk::BufferCopy {
+    pub fn past(&self, turn: usize) -> vk::BufferCopy {
         let bytes = u64::from(self.span) * size_of::<Vec4>() as u64;
         vk::BufferCopy::default()
-            .src_offset((self.turn as u64 ^ 1) * bytes)
+            .src_offset((turn as u64 ^ 1) * bytes)
             .size(bytes)
     }
 
     /// Subtract this from a global vertex ID for its entry in the last frame.
     /// The difference may wrap.
-    pub fn previous_base(&self) -> u32 {
-        let past = self.turn as u32 ^ 1;
+    pub fn previous_base(&self, turn: usize) -> u32 {
+        let past = turn as u32 ^ 1;
         self.base.wrapping_sub(past * self.span)
     }
 }
@@ -599,18 +570,16 @@ impl Deformer {
         s: &Scene,
         vertices: &Buffer,
         stream_prefix: u32,
-        threads: Option<&Tail>,
-    ) -> Result<(Option<Self>, Option<History>)> {
+    ) -> Result<Option<(Self, History)>> {
         if !s.parts.iter().any(|part| part.kind == Kind::Foliage) {
-            let history = History::allocate(g, s, None, stream_prefix, threads)?;
-            return Ok((None, history));
+            return Ok(None);
         }
         ensure!(
             s.wind.len() == s.vertices.len(),
             "expected one wind word per vertex"
         );
         let data = drivers(s)?;
-        let history = previous_span(&data, stream_prefix)?;
+        let ids = previous_span(&data, stream_prefix)?;
         let height = data
             .iter()
             .map(|v| v.rest.z)
@@ -630,12 +599,10 @@ impl Deformer {
             stage.upload(&bound, Usage::empty())?,
             stage.upload(&hinges, Usage::empty())?,
         ];
-        let end = history.end;
-        let history = History::allocate(g, s, Some(history), stream_prefix, threads)?.unwrap();
+        let history = History::allocate(g, &ids)?;
         let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
-        // Bodies follow in the same two buffers and move at the same time.
-        let (live, _) = vertices.run::<Vertex>(0..end - stream_prefix);
-        let ([a, b], _) = history.runs(history.base..end);
+        let (live, _) = vertices.run::<Vertex>(0..ids.end - stream_prefix);
+        let ([a, b], _) = history.runs(ids);
         let [bound, hinges] = rig.each_ref().map(|b| b.desc()[0]);
         let rigged = |new, old| [bound, live, new, old, hinges];
         let out = Self {
@@ -648,7 +615,7 @@ impl Deformer {
             trunk_share,
             stand: Stand::default(),
         };
-        Ok((Some(out), Some(history)))
+        Ok(Some((out, history)))
     }
 
     pub fn initial(&self, cmd: vk::CommandBuffer) {

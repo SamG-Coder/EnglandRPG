@@ -44,6 +44,15 @@ pub struct Gate {
 /// Where one stands who has hold of a leaf: so far from the hinge, and so far
 /// beside its middle.
 const HOLD: Vec2 = Vec2::new(1.40, 0.525);
+/// Somebody else stands nearer to it, with his hand on the top rail.
+const BESIDE: f32 = 0.46;
+/// His hand is so far from the hinge. The rail runs so far beside the hinge,
+/// on the side of the yard, and its upper edge is so far above it. Towards the
+/// free end it hangs by this share of the way.
+const RAIL: f32 = 1.44;
+const ASIDE: f32 = 0.061;
+const EDGE: f32 = 0.972;
+const HANGS: f32 = 0.017;
 /// Nobody is nearer to a leaf that turns, from its side to his middle.
 const ROOM: f32 = 0.32;
 
@@ -216,7 +225,20 @@ impl Gate {
     pub fn stance(&self, index: usize, shut: f32, side: f32) -> Vec2 {
         let leaf = &self.leaves[index];
         let (u, v) = leaf.basis(shut);
-        leaf.origin() + u * HOLD.x + v * (leaf.centre.y + HOLD.y * side)
+        leaf.origin() + u * HOLD.x + v * (leaf.centre.y + BESIDE * side)
+    }
+
+    /// Where his hand lies on the top rail now, and the way along it to its
+    /// free end.
+    pub fn rail(&self, index: usize) -> [Vec3; 2] {
+        let leaf = &self.leaves[index];
+        let (u, v) = leaf.basis(self.shut[index]);
+        let at = u * RAIL + v * ASIDE;
+        let along = u.extend(-HANGS).normalize();
+        [
+            Vec3::from(leaf.pivot) + at.extend(EDGE - HANGS * RAIL),
+            along,
+        ]
     }
 
     /// The free end of a leaf that has turned so far, and the side of the
