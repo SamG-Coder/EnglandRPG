@@ -4,6 +4,7 @@
 //! says what becomes of the fire, the iron and the hands.
 //! docs/history/trades.md says what is known of it.
 use super::{
+    bench::BENCH,
     heat::{self, COLD, Coals, READY, Round, WARNS},
     strokes::{self, BLOW, BLOWS, BREATH, FALLS, HITS, STRIKES, TAP, TAPS},
 };
@@ -609,8 +610,8 @@ pub(super) struct Sight {
     /// What his eyes are on.
     pub spot: Vec3,
     /// How high the ground is under the bellows, the hearth, the anvil, the
-    /// tub and the middle of the roof.
-    pub ground: [f32; 5],
+    /// tub, the middle of the roof and the bench.
+    pub ground: [f32; 6],
     /// How far his hands are from what they hold.
     #[cfg(test)]
     pub missed: Missed,
@@ -835,7 +836,7 @@ impl Smithy {
                 side if side == Vec2::Y => TUB.extend(ground(TUB) + 0.4),
                 _ => HEARTH.extend(ground(HEARTH) + 0.74),
             },
-            ground: [HINGES, HEARTH, ANVIL, TUB, SHELTER].map(&ground),
+            ground: [HINGES, HEARTH, ANVIL, TUB, SHELTER, BENCH].map(&ground),
             #[cfg(test)]
             missed: _missed,
         }
