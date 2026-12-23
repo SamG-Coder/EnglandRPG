@@ -29,15 +29,22 @@ const PACE: f32 = 0.75;
 /// The most that a leaf turns in a second, as a share of its whole turn.
 const TURNS: f32 = 0.8;
 /// Seconds until he has hold of a leaf, or has let go of it. The middle of his
-/// palm comes from so far above the rail and ends so far above it, and it lies
-/// so far beyond the middle of the rail.
-const TAKES: f32 = 0.6;
-const ABOVE: [f32; 2] = [0.10, 0.008];
+/// palm lies so far above the rail and so far beyond the middle of it.
+const TAKES: f32 = 0.8;
+const ABOVE: f32 = 0.008;
 const BEYOND: f32 = 0.016;
+/// The hand goes over the rail and not through the bars. It comes from here
+/// beside him, with the fingers down by so many radians, and goes up until it is
+/// so far above the rail and so far on his side of it. Then it goes over, and at
+/// last down.
+const BESIDE: Vec3 = Vec3::new(0.25, -0.10, 0.85);
+const DOWN: f32 = 1.45;
+const OVER: [f32; 2] = [0.07, 0.27];
 /// His fingers lie across the rail and point so far inwards, in radians, and
-/// his elbow is beside him and a little behind.
+/// his elbow is beside him and a little behind, and farther behind at first.
 const INWARDS: f32 = 0.25;
 const ELBOW: Vec3 = Vec3::new(-0.70, 0.12, -1.);
+const BEHIND: f32 = 0.5;
 /// On a rail of this height, in metres, his hand lies level. On a lower one it
 /// tilts forwards and on a higher one backwards, so far for each metre and so
 /// far at the most, so that his wrist stays easy. The palm rises with it.
@@ -48,6 +55,8 @@ const RISES: f32 = 0.04;
 /// He reaches for it once it is before him: the cosine of how far to the side
 /// it can be.
 const BEFORE: f32 = 0.93;
+/// The farthest that he leans to it, as `Trunk` has it.
+const LEANS: f32 = 0.35;
 
 /// He has a leaf of the gate to himself. The side is 1 if he comes out of the
 /// yard and -1 if he comes from the lane.
@@ -457,21 +466,33 @@ impl Village {
             return;
         };
         let tilt = ((LEVEL - own[0].z) * TILT).clamp(TILTS[0], TILTS[1]);
-        let [at, free] = own.map(|v| facing * v);
-        let at = frame.root + at;
+        let [rail, free] = own;
         let ahead = free.cross([Vec3::NEG_Z, Vec3::Z][side]);
         let inwards = glam::Quat::from_rotation_z([INWARDS, -INWARDS][side]);
-        let [from, to] = ABOVE;
-        let above = from + (to - from) * part(0.45, 1., man.grip) + RISES * tilt.abs();
+        let [rises, over, falls] =
+            [[0., 0.7], [0.45, 0.9], [0.7, 1.]].map(|[a, b]| part(a, b, man.grip));
+        let on = rail + ahead * BEYOND + Vec3::Z * (ABOVE + RISES * tilt.abs());
+        let above = rail - ahead * OVER[1] + Vec3::Z * OVER[0];
+        let beside = BESIDE * Vec3::new([-1., 1.][side], 1., 1.);
+        let way = on - above;
+        let mut at = beside.lerp(above, rises) + way * Vec3::new(over, over, falls);
+        at.x = beside.x + (on.x - beside.x) * part(0.15, 0.9, man.grip);
+        let down = tilt * rises + DOWN * (1. - rises);
+        let elbow = ELBOW + Vec3::Y * (BEHIND - ELBOW.y) * (1. - over);
         let mut hands = [None; 2];
         hands[side] = Some(Hand {
-            at: at + ahead * BEYOND + Vec3::Z * above,
-            along: inwards * -free,
-            palm: Vec3::NEG_Z * tilt.cos() - inwards * ahead * tilt.sin(),
-            elbow: ELBOW,
+            at: frame.root + facing * at,
+            along: facing * (inwards * -free),
+            palm: facing * (Vec3::NEG_Z * down.cos() - inwards * ahead * down.sin()),
+            elbow,
             grip: Grip::Rail(tilt),
-            share: part(0., 0.75, man.grip),
+            share: part(0., 0.4, man.grip),
         });
-        self.walks[i].work(frame, Trunk::default(), hands);
+        // He leans to it where his arm is too short.
+        let trunk = Trunk {
+            most: LEANS,
+            ..Trunk::default()
+        };
+        self.walks[i].work(frame, trunk, hands);
     }
 }

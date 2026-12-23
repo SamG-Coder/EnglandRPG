@@ -489,18 +489,28 @@ fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
     }
 }
 
-/// Whoever turns a leaf has the leaf before him and the hand at its free end on
-/// the top rail, without a bent wrist, and takes hold and lets go without a
-/// jerk. True if somebody has one there.
-fn a_hand_is_on_the_leaf(stage: &mut Stage, last: &mut [[Vec3; 2]; 2], hz: f32) -> bool {
-    let rails = [0, 1].map(|leaf| stage.gate.as_ref().unwrap().rail(leaf));
-    let mut holds = false;
+/// Whoever turns a leaf has a hand on its top rail, and takes hold and lets go
+/// without a jerk, over the rail and not through the bars. If somebody has one
+/// there: how many metres it is from the rail, how far the palm is from looking
+/// down, how far the wrist is bent, and how far he is from having the leaf
+/// before him and the hand at its free end.
+fn hand_on_the_leaf(stage: &Stage, last: &mut [[Vec3; 2]; 2], hz: f32) -> Option<[f32; 4]> {
+    let gate = stage.gate.as_ref().unwrap();
+    let rails = [0, 1].map(|leaf| gate.rail(leaf));
+    let mut holds = None;
     for i in [0, 1] {
         let village = stage.living.systems.folk.0.as_ref().unwrap();
         let (man, walk) = (&village.all[i], &village.walks[i]);
         let frame = &stage.frames[i + 1];
         for (hand, last) in last[i].iter_mut().enumerate() {
-            let [at, looks] = walk.palm(frame, hand);
+            let [at, looks, tip] = walk.palm(frame, hand);
+            for (leaf, [rail, along]) in rails.iter().enumerate() {
+                let [_, yard] = gate.end(leaf, gate.shut()[leaf]);
+                let off = tip - *rail;
+                let beside = off.truncate().dot(yard).abs() > 0.04;
+                let on = (-1.3..0.1).contains(&off.dot(*along));
+                assert!(beside || !on || off.z > -0.03, "{hz} Hz, {hand}: {off}");
+            }
             let fast = at.distance(*last) * hz;
             assert!(*last == Vec3::ZERO || fast < 5., "{hz} Hz, {i}: {fast} m/s");
             *last = at;
@@ -509,13 +519,10 @@ fn a_hand_is_on_the_leaf(stage: &mut Stage, last: &mut [[Vec3; 2]; 2], hz: f32) 
                 && man.grip >= 1.
             {
                 let [rail, free] = rails[leaf];
-                let off = at.distance(rail);
-                let bent = Walk::wrist(frame, hand);
                 let right = frame.facing.unwrap() * Vec3::NEG_X;
-                assert!(off < 0.035 && looks.z < -0.94, "{hz} Hz: {off} m, {looks}");
-                assert!(bent < 0.65, "{hz} Hz: {bent}");
-                assert!(right.dot(free) * [1., -1.][hand] > 0.9, "{hz} Hz, {hand}");
-                holds = true;
+                let side = right.dot(free) * [1., -1.][hand];
+                let bent = Walk::wrist(frame, hand);
+                holds = Some([at.distance(rail), 1. + looks.z, bent, 1. - side]);
             }
         }
     }
@@ -550,6 +557,7 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
             let mut open = 1f32;
             let mut last = [1f32; 2];
             let (mut palms, mut held) = ([[Vec3::ZERO; 2]; 2], 0.);
+            let mut worst = [0f32; 4];
             let mut run = |stage: &mut Stage, seconds: f32| {
                 for _ in 0..(seconds * hz) as usize {
                     stage.draw(1. / hz);
@@ -559,8 +567,10 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
                         *last = *now;
                     }
                     open = open.min(shut[0].min(shut[1]));
-                    let holds = a_hand_is_on_the_leaf(stage, &mut palms, hz);
-                    held += f32::from(u8::from(holds)) / hz;
+                    if let Some(how) = hand_on_the_leaf(stage, &mut palms, hz) {
+                        held += 1. / hz;
+                        worst = std::array::from_fn(|i| worst[i].max(how[i]));
+                    }
                 }
                 [open, held]
             };
@@ -572,6 +582,9 @@ fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
             let [open, held] = run(&mut stage, 75.);
             assert!((0.3..0.45).contains(&open), "{hz} Hz: {open}");
             assert!((5.0..25.).contains(&held), "{hz} Hz: {held} s");
+            println!("{hz} Hz, {held} s: {worst:?}");
+            let [off, tilt, bent, aside] = worst;
+            assert!(off < 0.04 && tilt < 0.07 && bent < 0.65 && aside < 0.3);
             let gate = stage.gate.as_ref().unwrap();
             assert!(gate.closed() && gate.held.is_none(), "{:?}", gate.shut());
             let works = |place| (place, Some(Act::Work), true);

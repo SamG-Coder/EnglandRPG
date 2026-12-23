@@ -6,8 +6,8 @@ use articulate::{Edit, Places};
 
 #[derive(Default)]
 struct Slot {
-    /// Vertex IDs relative to the live vertex buffer. Hidden faces stay as
-    /// zeros, because a primitive's number is its place in the shared list.
+    /// Corners as the shared list numbers them. Hidden faces stay as zeros,
+    /// because a primitive's number is its place in that list.
     words: Vec<u32>,
     input: Option<Buffer>,
     built: Option<Structure>,
@@ -27,6 +27,10 @@ pub(super) struct Openings {
 }
 
 impl Openings {
+    pub fn shapes(&mut self) -> impl Iterator<Item = &mut Structure> {
+        self.slots.iter_mut().filter_map(|s| s.built.as_mut())
+    }
+
     /// Men whose loose parts all came to rest since the last refit.
     pub fn landed(&mut self, falling: u64, changed: u64) -> u64 {
         let done = self.falling & !falling & changed;
@@ -35,12 +39,9 @@ impl Openings {
     }
 }
 
-/// Where the wearers' own faces sit in the index buffer their structures
-/// read, and where the spare parts begin.
+/// Where the faces of each part begin, and who has room for wounds.
 pub(super) struct Layout {
-    pub starts: Vec<u32>,
     pub spares: Vec<Option<Spare>>,
-    pub prefix: u32,
     pub first: Vec<u32>,
 }
 
@@ -55,6 +56,11 @@ pub(super) type Region = (u64, u64, u64);
 
 impl Staging<'_> {
     pub fn place<T: Pod>(&mut self, data: &[T], to: &Buffer, offset: u64) -> Result<()> {
+        if let Some(tray) = &mut self.tray {
+            tray.carry(&[bytemuck::cast_slice(data)], to, offset)?;
+            self.cmd = tray.commands();
+            return Ok(());
+        }
         self.scatter_runs(data, &[(0, offset, size_of_val(data) as u64)], to)
     }
 
@@ -126,7 +132,8 @@ impl World {
         let g = self.vertices.gpu.clone();
         let mut stage = Staging::new(&g, q.cmd);
         let base = self.bottom.len();
-        let prefix = self.layout.prefix;
+        let bodies = self.bodies.as_ref().context("nobody to open")?;
+        let number = |ids: &[u32; 3]| ids.map(|id| bodies.own(&(id..id)).start);
         self.openings
             .slots
             .resize_with(self.kinds.len() - base, Slot::default);
@@ -151,9 +158,7 @@ impl World {
                 }
             }
             let places = Places {
-                vertices: &self.vertices,
-                history: self.history.as_ref().context("no moving bodies")?,
-                prefix,
+                bodies,
                 hair: self.hair.as_ref(),
             };
             self.skin[edit.actor].open(&mut stage, spare, places, edit)?;
@@ -164,33 +169,37 @@ impl World {
                 let words = &mut self.openings.slots[part - base].words;
                 let start = 3 * *first as usize;
                 words.resize(words.len().max(start + 3 * faces.len()), 0);
-                for (to, id) in words[start..].iter_mut().zip(faces.as_flattened()) {
-                    *to = id - prefix;
-                }
                 let at = 12 * u64::from(self.layout.first[*part] + first);
                 runs.push((12 * whole.len() as u64, at, 12 * faces.len() as u64));
-                whole.extend_from_slice(faces);
+                let from = whole.len();
+                whole.extend(faces.iter().map(number));
+                let new = whole[from..].as_flattened();
+                words[start..start + new.len()].copy_from_slice(new);
                 touched.push(*part);
             }
             stage.scatter_runs(&whole, &runs, &self.indices)?;
             let mut own = vec![];
             let mut offsets = vec![];
-            for &(part, face, ids) in &edit.replaced {
-                let ids = ids.map(|id| id - prefix);
+            let mut torn = 0;
+            for (part, face, ids) in &edit.replaced {
+                let (part, face, ids) = (*part, *face, number(ids));
                 if part >= base {
                     let words = &mut self.openings.slots[part - base].words;
                     words[3 * face as usize..][..3].copy_from_slice(&ids);
                     touched.push(part);
                 } else {
                     own.push(ids);
-                    offsets.push(4 * u64::from(self.layout.starts[part] + 3 * face));
+                    offsets.push(12 * u64::from(self.layout.first[part] + face));
+                    torn |= self.wear[part].item;
                     if changes.parts.last() != Some(&part) {
                         changes.parts.push(part);
                     }
                 }
             }
-            let input = self.wind_indices.as_ref().unwrap_or(&self.indices);
-            stage.scatter(&own, &offsets, input)?;
+            stage.scatter(&own, &offsets, &self.indices)?;
+            if !edit.reset {
+                self.skin[edit.actor].tear(torn);
+            }
         }
         changes.parts.sort_unstable();
         changes.parts.dedup();
@@ -223,29 +232,23 @@ impl World {
                 bytes += built.scratch_bytes;
                 continue;
             }
-            let stride = size_of::<Vertex>() as u64;
-            let address = |b: &Buffer| vk::DeviceOrHostAddressConstKHR {
-                device_address: b.address(),
-            };
-            let triangles = vk::AccelerationStructureGeometryTrianglesDataKHR::default()
-                .vertex_format(vk::Format::R32G32B32_SFLOAT)
-                .vertex_data(address(&self.vertices))
-                .vertex_stride(stride)
-                .max_vertex((self.vertices.size / stride - 1) as u32)
-                .index_type(vk::IndexType::UINT32)
-                .index_data(address(input));
+            let triangles = bodies.triangles(input.address());
             let raw = vk::AccelerationStructureGeometryKHR::default()
                 .geometry_type(vk::GeometryTypeKHR::TRIANGLES)
                 .flags(vk::GeometryFlagsKHR::OPAQUE)
                 .geometry(vk::AccelerationStructureGeometryDataKHR { triangles });
             let count = slot.words.len() as u32 / 3;
-            let shape = vec![Geometry {
+            let mut shape = Geometry {
                 raw,
                 mask: None,
                 threads: None,
+                body: true,
                 count,
-            }];
-            let built = Structure::new(&g, Level::BOTTOM_LEVEL, shape, true, &mut bytes)?;
+            };
+            shape.follow(Some(bodies.points(self.turn)), None);
+            let (shape, level) = (vec![shape], Level::BOTTOM_LEVEL);
+            let flags = moving::flags(&shape);
+            let built = Structure::new(&g, level, shape, flags, &mut bytes)?;
             let pose = &mut self.poses[base + i];
             pose.blas = built.address();
             pose.triangle_and_mask |= 0x8000_0000;

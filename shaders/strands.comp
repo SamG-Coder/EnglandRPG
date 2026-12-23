@@ -10,8 +10,8 @@ layout(std430,binding=2) readonly buffer Holds { uvec2 holds[]; };
 layout(std430,binding=3) writeonly buffer Middles { Middle middles[]; };
 layout(push_constant) uniform Dispatch {
     layout(offset=0) uint first;
-    layout(offset=12) uint count;
-    layout(offset=20) uint contact;
+    layout(offset=8) uint count;
+    layout(offset=16) uint seat;
 } part;
 
 void main(){
@@ -24,7 +24,6 @@ void main(){
     vec3 p=rotate(q,rest[i].xyz)+shift;
     // On a seat hair lies down with the flesh it grows on.
     vec3 n=vec3(0.,0.,1.);
-    uint seat=part.contact>>1u;
-    if(seat!=0u)press(p,n,joints[seat],joints[seat+1u]);
+    if(part.seat!=0u)press(p,n,joints[part.seat],joints[part.seat+1u]);
     middles[i]=Middle(p.x,p.y,p.z);
 }

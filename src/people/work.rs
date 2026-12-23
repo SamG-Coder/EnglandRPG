@@ -276,16 +276,18 @@ impl Walk {
         [pelvis, waist, chest]
     }
 
-    /// Where the middle of a palm is in the world, and which way it looks.
+    /// Where the middle of a palm is in the world, which way it looks, and
+    /// where the fingers would end if they were straight.
     #[cfg(test)]
-    pub(crate) fn palm(&self, frame: &Frame, i: usize) -> [Vec3; 2] {
+    pub(crate) fn palm(&self, frame: &Frame, i: usize) -> [Vec3; 3] {
         let hand = frame.joints[limb(i) + HAND].then(self.arm_bind(i).undo());
         let see = |v: Vec3| if i == 1 { flipped(v) } else { v };
-        let at = hand.point(see(middle(self.stature)));
+        let [at, palm] = [middle(self.stature), PALM.normalize()];
         let world = frame.placement(false);
         [
-            world.transform_point3(at),
-            world.transform_vector3(hand.rotation * see(PALM.normalize())),
+            world.transform_point3(hand.point(see(at))),
+            world.transform_vector3(hand.rotation * see(palm)),
+            world.transform_point3(hand.point(see(at + 0.1 * palm.cross(ACROSS)))),
         ]
     }
 

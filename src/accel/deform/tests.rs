@@ -154,10 +154,10 @@ fn sample(
         Access::TRANSFER_READ,
     );
     world.vertices.copy_to(cmd, vertices);
-    let past = world.history.as_ref().unwrap();
+    let trees = world.history.as_ref().unwrap();
     unsafe {
-        let from = past.positions.raw;
-        (past.positions.gpu.dev).cmd_copy_buffer(cmd, from, previous.raw, &[past.past()]);
+        let (from, past) = (trees.positions.raw, trees.past(world.turn));
+        (trees.positions.gpu.dev).cmd_copy_buffer(cmd, from, previous.raw, &[past]);
     }
     q.barrier(
         Stage::TRANSFER,
@@ -290,7 +290,7 @@ fn head_start_gpu() -> Result<()> {
         let mut frames = vec![];
         for (t, guess) in clocks.windows(2).zip(guesses) {
             if let Some(guess) = guess {
-                world.head_start(&mut q, guess, false)?;
+                world.head_start(&mut q, guess)?;
                 assert!(world.trees_early());
             }
             let times = [t[1], t[0]];

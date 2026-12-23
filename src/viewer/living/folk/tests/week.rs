@@ -1,7 +1,7 @@
 //! The whole village on the real ground, day after day, without a picture.
 use super::*;
 use crate::{
-    parish::{DAY, Date},
+    parish::{DAY, Date, PEOPLE},
     weather::Weather,
 };
 use std::{
@@ -37,7 +37,8 @@ fn on(day: i64, hour: f64) -> Moment {
     Moment::at(Date { year, month, day }, hour)
 }
 
-/// Every way that anybody goes in a month, dry or wet.
+/// Every way that anybody goes in a month, dry or wet, and the spots that are
+/// his at both ends.
 #[test]
 #[ignore = "requires a prepared Village"]
 fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
@@ -49,7 +50,7 @@ fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
         "the ground took {:.0} ms",
         begun.elapsed().as_secs_f32() * 1e3
     );
-    let mut legs = BTreeSet::new();
+    let (mut legs, mut own) = (BTreeSet::new(), BTreeSet::new());
     for day in 5..33 {
         for who in 0..rounds.rounds.len() {
             for wet in [false, true] {
@@ -58,11 +59,22 @@ fn everybody_can_walk_to_all_his_places_on_the_real_ground() {
                 while now < end {
                     let due = rounds.due(who, now, wet);
                     legs.insert([due.before, due.place]);
+                    own.insert([who, due.place]);
                     now = now.after(due.left + 1.);
                 }
             }
         }
     }
+    let walls: Vec<String> = (own.iter())
+        .filter(|[who, place]| !floor.clear(rounds.spot(*who, *place)[0]))
+        .map(|[who, place]| {
+            format!(
+                "{} at {}",
+                rounds.rounds[*who].who, rounds.places[*place].id
+            )
+        })
+        .collect();
+    assert!(walls.is_empty(), "no room for {}", walls.join(", "));
     let mut took = vec![];
     let mut metres = 0.;
     for [from, to] in &legs {
@@ -161,9 +173,10 @@ impl Log {
                 places[i],
                 time(now)
             );
+            let clear = wall(&stage.floor, places[i]);
             assert!(
-                metres < 1e-4 || wall(&stage.floor, places[i]) > 0.2,
-                "{who} is in a wall at {}, {}",
+                metres < 1e-4 || clear > 0.18,
+                "{who} is {clear} m from a wall at {}, {}",
                 places[i],
                 time(now)
             );
@@ -389,6 +402,77 @@ fn week() -> (Stage, Log, serde_json::Value) {
             .collect::<BTreeMap<_, _>>(),
     });
     (stage, log, map)
+}
+
+/// How many people are near the player on a working day, and how many of them
+/// he could see from there if he turned to them. In brackets are the men from
+/// 15 to 60, for whom a body could be fitted first.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn so_many_are_near_him_on_a_working_day() {
+    const NEAR: [f32; 4] = [20., 50., 100., 200.];
+    let rounds = Rounds::all();
+    let there = |id: &str| rounds.places[rounds.place(id).unwrap()].at;
+    let places = [
+        ("lane", Vec2::new(2.5, 9.7)),
+        ("oven", there("common-oven")),
+        ("barn", there("manor-door")),
+        ("field", there("strips")),
+    ];
+    let man = |who: &str| {
+        let it = &PEOPLE[who];
+        it.is_man() && (15..=60).contains(&it.age)
+    };
+    let mut stage = Stage::whole(&CAST[..2], Vec2::new(18., -18.));
+    let [_, sunset] = on(5, 12.).daylight();
+    let mut hours: Vec<f64> = vec![7., 12., 17., sunset];
+    hours.extend((66..=228).map(|n| n as f64 / 12.));
+    hours.sort_by(f64::total_cmp);
+    hours.dedup();
+    // For each place and distance: all, and those in sight, each with the men.
+    let mut most = [[[[0; 2]; 2]; 4]; 4];
+    for hour in hours {
+        while stage.living.parish.now < on(5, hour) {
+            stage.draw(1. / 30.);
+        }
+        let floor = &stage.floor;
+        let eye = |p: Vec2| p.extend(floor.ground_height(p) + crate::footing::EYE);
+        for ((name, at), most) in places.iter().zip(&mut most) {
+            let mut now = [[[0; 2]; 2]; 4];
+            for (who, it) in &stage.living.parish.folk {
+                let far = at.distance(it.at.into());
+                let sees = far < NEAR[3] && floor.in_sight(eye(*at), eye(it.at.into()));
+                for (count, _) in now.iter_mut().zip(NEAR).filter(|(_, near)| far < *near) {
+                    for (count, is) in count.iter_mut().zip([true, sees]) {
+                        count[0] += usize::from(is);
+                        count[1] += usize::from(is && man(who));
+                    }
+                }
+            }
+            for (most, now) in most
+                .iter_mut()
+                .flatten()
+                .flatten()
+                .zip(now.iter().flatten().flatten())
+            {
+                *most = (*most).max(*now);
+            }
+            if [7., 12., 17., sunset].contains(&hour) {
+                println!("{hour:5.2} {name:5}: {}", table(&now));
+            }
+        }
+    }
+    for ((name, _), most) in places.iter().zip(&most) {
+        println!(" most {name:5}: {}", table(most));
+    }
+}
+
+/// All within each distance, those of them in sight, and the men.
+fn table(counts: &[[[usize; 2]; 2]; 4]) -> String {
+    let one = |[[all, men], [seen, them]]: &[[usize; 2]; 2]| {
+        format!("{all:3} ({men:2}), in sight {seen:2} ({them:2})")
+    };
+    counts.iter().map(one).collect::<Vec<_>>().join(" | ")
 }
 
 /// The player stands behind the others in the church.

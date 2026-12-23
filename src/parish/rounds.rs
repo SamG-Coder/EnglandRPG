@@ -66,8 +66,9 @@ pub struct Place {
 /// How several people share a place.
 #[derive(Debug)]
 enum Crowd {
-    /// So many in a row, from one to the next and from row to row.
-    Rows(usize, [Vec2; 2]),
+    /// So many in a row, from one to the next and from row to row, without the
+    /// numbers at which something stands in the way.
+    Rows(usize, [Vec2; 2], Vec<usize>),
     /// Round this circle, so that they see each other.
     Ring(f32),
     /// Each has a point of his own, and what he has before him there.
@@ -79,7 +80,8 @@ impl Place {
     /// him.
     pub fn spot(&self, n: usize) -> [Vec2; 2] {
         match &self.crowd {
-            Crowd::Rows(row, [next, back]) => {
+            Crowd::Rows(row, [next, back], gaps) => {
+                let n = (gaps.iter()).fold(n, |n, gap| n + usize::from(*gap <= n));
                 let at = self.at + *next * (n % row) as f32 + *back * (n / row) as f32;
                 [at, self.faces]
             }
@@ -493,10 +495,13 @@ mod file {
         #[serde(default)]
         then: Vec<[[f32; 2]; 2]>,
         every: Option<f64>,
-        /// In a row, so many of them, and the next row.
+        /// In a row, so many of them, and the next row. A pier or a wall stands
+        /// where these numbers would be.
         next: Option<[f32; 2]>,
         row: Option<usize>,
         back: Option<[f32; 2]>,
+        #[serde(default)]
+        gaps: Vec<usize>,
         /// Or round a circle.
         ring: Option<f32>,
         /// The house that it belongs to.
@@ -652,7 +657,7 @@ mod file {
                     (None, Some(at)) => {
                         let next = [Vec2::new(0.7, 0.), Vec2::new(0., -0.7)];
                         let at = Vec2::from(at) + Vec2::from(ROOMS[i]);
-                        (at, Vec2::NEG_Y, Crowd::Rows(4, next))
+                        (at, Vec2::NEG_Y, Crowd::Rows(4, next, vec![]))
                     }
                     _ => anyhow::bail!("{} has no {role}", house.id),
                 };
@@ -678,6 +683,7 @@ mod file {
                 spot.every.is_some() != spot.then.is_empty() && spot.every.is_none_or(|t| t > 0.),
                 "a round has stops and a time for each: {id}"
             );
+            ensure!(spot.gaps.is_sorted(), "the gaps of {id} are not in order");
             let first = [spot.at, spot.faces];
             let [next, back] = [spot.next, spot.back].map(|by| by.unwrap_or_default().into());
             let stops = 1 + spot.then.len();
@@ -686,7 +692,8 @@ mod file {
                 let crowd = match spot.ring {
                     Some(wide) => Crowd::Ring(wide),
                     None if spot.others.is_empty() => {
-                        Crowd::Rows(spot.row.unwrap_or(usize::MAX), [next, back])
+                        let row = spot.row.unwrap_or(usize::MAX);
+                        Crowd::Rows(row, [next, back], spot.gaps.clone())
                     }
                     None => {
                         let all = iter::once(&first).chain(&spot.others);

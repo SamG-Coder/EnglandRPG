@@ -7,7 +7,7 @@ use crate::{
     motion::{Kind, Time},
     nvidia::layers::Layer,
     people::{Frame, Locomotion},
-    scene::{Scene, Vertex},
+    scene::Scene,
 };
 use anyhow::{Context, Result};
 use ash::vk::{self, AccessFlags as Access, PipelineStageFlags as Stage};
@@ -69,8 +69,9 @@ fn posed_surface_history() -> Result<()> {
             ..Default::default()
         },
     )?;
-    let mut current = vec![];
-    let mut previous = vec![];
+    let bodies = world.bodies.as_ref().context("nobody on the card")?;
+    let place = size_of::<Vec4>() as u64;
+    let mut regions = vec![];
     let mut rest = vec![];
     let mut triangles = vec![];
     let mut pieces = vec![];
@@ -84,15 +85,11 @@ fn posed_surface_history() -> Result<()> {
         }
         let first = piece.range.start;
         let n = piece.range.len() as u64;
-        let copy = |base: u32, stride: u64| {
-            vk::BufferCopy::default()
-                .src_offset((first - base) as u64 * stride)
-                .dst_offset(count * stride)
-                .size(n * stride)
-        };
-        current.push(copy(prefix, size_of::<Vertex>() as u64));
-        previous.push(copy(world.history.as_ref().unwrap().base, 16));
-        rest.extend_from_slice(&scene.vertices[first as usize..piece.range.end as usize]);
+        let from = bodies.own(&piece.range).start;
+        let region = vk::BufferCopy::default().src_offset(u64::from(from) * place);
+        regions.push(region.dst_offset(count * place).size(n * place));
+        let own = &scene.vertices[first as usize..piece.range.end as usize];
+        rest.extend(own.iter().map(|v| v.position.truncate()));
         let f = triangles.len() / 3;
         triangles.extend(
             super::super::triangles(&scene, p)
@@ -105,7 +102,6 @@ fn posed_surface_history() -> Result<()> {
         count += n;
     }
     assert_eq!(count as usize, rest.len());
-    let xyz = |v: &[Vertex]| v.iter().map(|u| u.position.truncate()).collect::<Vec<_>>();
     // The first pose has no past. Its own positions stand in for one.
     let mut last = None;
     let mut files = if let Some(dir) = dump {
@@ -113,20 +109,15 @@ fn posed_surface_history() -> Result<()> {
         let write = |name: &str, bytes: &[u8]| File::create_new(dir.join(name))?.write_all(bytes);
         write("index.json", &serde_json::to_vec_pretty(&pieces)?)?;
         write("triangles.bin", bytemuck::cast_slice(&triangles))?;
-        write("rest.bin", bytemuck::cast_slice(&xyz(&rest)))?;
+        write("rest.bin", bytemuck::cast_slice(&rest))?;
         Some(std::io::BufWriter::new(File::create_new(
             dir.join("posed.bin"),
         )?))
     } else {
         None
     };
-    let pose_data = Buffer::new(
-        &g,
-        count * size_of::<Vertex>() as u64,
-        Usage::TRANSFER_DST,
-        true,
-    )?;
-    let history = Buffer::new(&g, count * 16, Usage::TRANSFER_DST, true)?;
+    let read = || Buffer::new(&g, count * place, Usage::TRANSFER_DST, true);
+    let drawn = [read()?, read()?];
     let route = std::env::var_os("PEOPLE_TRAVEL")
         .map(|p| driven_frames(&scene, p.into()))
         .transpose()?;
@@ -154,15 +145,12 @@ fn posed_surface_history() -> Result<()> {
             Access::SHADER_WRITE | Access::TRANSFER_WRITE,
             Access::TRANSFER_READ,
         );
-        let past = world.history.as_ref().unwrap().past().src_offset;
-        let previous: Vec<_> = (previous.iter())
-            .map(|run: &vk::BufferCopy| run.src_offset(run.src_offset + past))
-            .collect();
-        unsafe {
-            g.dev
-                .cmd_copy_buffer(cmd, world.vertices.raw, pose_data.raw, &current);
-            g.dev
-                .cmd_copy_buffer(cmd, world.positions().raw, history.raw, &previous);
+        let places = &world.bodies.as_ref().unwrap().places;
+        for (to, turn) in drawn.iter().zip([world.turn, world.turn ^ 1]) {
+            unsafe {
+                g.dev
+                    .cmd_copy_buffer(cmd, places[turn].raw, to.raw, &regions)
+            };
         }
         queue.barrier(
             Stage::TRANSFER,
@@ -172,22 +160,13 @@ fn posed_surface_history() -> Result<()> {
         );
         queue.stamp();
         queue.finish(None)?;
-        let v = pose_data.read::<Vertex>()?;
-        let old = history.read::<Vec4>()?;
-        let now = xyz(&v);
+        let [now, old] = [drawn[0].read::<Vec4>()?, drawn[1].read::<Vec4>()?]
+            .map(|v| v.into_iter().map(Vec4::truncate).collect::<Vec<_>>());
         let past = last.as_ref().unwrap_or(&now);
-        for (index, ((a, b), (p, q))) in rest.iter().zip(&v).zip(past.iter().zip(old)).enumerate() {
+        for (index, (p, (q, r))) in now.iter().zip(past.iter().zip(&old)).enumerate() {
+            assert!(p.is_finite(), "lost at frame {i}, vertex {index}");
             assert!(
-                b.position.is_finite()
-                    && b.normal.is_finite()
-                    && a.position.w == b.position.w
-                    && a.normal.w == b.normal.w
-                    && a.uv == b.uv
-                    && a.color == b.color,
-                "surface changed at frame {i}, vertex {index}"
-            );
-            assert!(
-                p.abs_diff_eq(q.truncate(), 1e-6),
+                q.abs_diff_eq(*r, 1e-6),
                 "history mismatch at frame {i}, vertex {index}"
             );
         }
@@ -209,7 +188,7 @@ fn posed_surface_history() -> Result<()> {
     if let Some(mut f) = files {
         f.flush()?;
     }
-    drop((history, pose_data, world, queue, g));
+    drop((drawn, world, queue, g));
     assert_eq!(gpu::validation_errors(), 0);
     Ok(())
 }
