@@ -30,6 +30,43 @@ def reduce(p, t, count):
     return p, t[area(p, t) > 1e-12]
 
 
+def halve(p, t, near=0.0006):
+    """His left half, cut clean along the middle."""
+    p = p.copy()
+    p[np.abs(p[:, 0]) < near, 0] = 0
+    sign = np.sign(p[:, 0]).astype(int)
+    s = sign[t]
+    keep = [t[(s.min(1) >= 0) & (s.max(1) > 0)]]
+    over = t[(s.min(1) < 0) & (s.max(1) > 0)]
+    # The corner that is alone on its side comes first.
+    s = sign[over]
+    alone = np.where((s > 0).sum(1) == 1, np.argmax(s > 0, 1), np.argmax(s < 0, 1))
+    a, b, c = (over[np.arange(len(over)), (alone + i) % 3] for i in range(3))
+    ends = np.sort(np.concatenate([np.stack([a, b], 1), np.stack([a, c], 1)]), 1)
+    key, which = np.unique(ends[:, 0].astype(np.int64) * len(p) + ends[:, 1], return_inverse=True)
+    u, v = p[key // len(p)], p[key % len(p)]
+    share = u[:, :1] / np.where(u[:, :1] == v[:, :1], 1, u[:, :1] - v[:, :1])
+    cut = u + (v - u) * np.clip(share, 0, 1)
+    cut[:, 0] = 0
+    ab, ac = len(p) + which[: len(over)], len(p) + which[len(over) :]
+    ab, ac = np.where(sign[b] == 0, b, ab), np.where(sign[c] == 0, c, ac)
+    first = sign[a] > 0
+    keep += [np.stack([a, ab, ac], 1)[first], np.stack([ab, b, ac], 1)[~first & (sign[b] > 0)], np.stack([ac, b, c], 1)[~first & (sign[c] > 0) & (sign[b] > 0)],
+             np.stack([ab, c, ac], 1)[~first & (sign[b] <= 0) & (sign[c] > 0)]]
+    p, t = np.concatenate([p, cut]), np.concatenate(keep)
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
+    t = t[area(p, t) > 1e-12]
+    used, t = np.unique(t, return_inverse=True)
+    return p[used], t.reshape(-1, 3)
+
+
+def mirror(p, t):
+    """Both halves, the left one first, and the number of the image of each corner on the left."""
+    middle = p[:, 0] <= 0
+    twin = np.where(middle, np.arange(len(p)), np.cumsum(~middle) - 1 + len(p))
+    return np.concatenate([p, p[~middle] * [-1, 1, 1]]), np.concatenate([t, twin[t][:, ::-1]]), twin
+
+
 def area(p, t):
     return np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1) / 2
 

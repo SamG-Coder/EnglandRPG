@@ -96,7 +96,7 @@ def owners(p, k):
     skull = beyond(p, (-0.945, 1.32), (-0.970, -0.2425))
     own[skull] = k["head"]
     s, d = head_axes(p)
-    line = np.interp(s, [0.095, 0.14, 0.20, 0.30, 0.45, 0.60], [0.120, 0.185, 0.205, 0.165, 0.1125, 0.099])
+    line = np.interp(s, [0.095, 0.14, 0.20, 0.30, 0.45, 0.48, 0.512, 0.54, 0.60], [0.120, 0.185, 0.205, 0.165, 0.1095, 0.1125, 0.1135, 0.1125, 0.107])
     jaw = skull & (d > line) & (s > 0.095)
     own[jaw] = k["jaw"]
     own[skull & ~jaw & (s > 0.455)] = k["muzzle"]
@@ -116,9 +116,9 @@ def owners(p, k):
         hind = here & inside(p, THIGH) & ((x > 0.060) | (z < 0.74))
         own[hind] = k[f"hip-{side}"]
         own[hind & beyond(p, *bend(k, f"stifle-{side}", f"hock-{side}"))] = k[f"stifle-{side}"]
-        own[hind & beyond(p, (0.565, 0.495), (0.852, -0.524)) & (z < 0.60)] = k[f"hock-{side}"]
+        own[hind & beyond(p, (0.605, 0.497), (0.852, -0.524)) & (z < 0.60)] = k[f"hock-{side}"]
         own[hind & beyond(p, *bend(k, f"hind-fetlock-{side}", f"hind-coffin-{side}"))] = k[f"hind-fetlock-{side}"]
-        for limb, end, toe, heel, slope in ((fore, "fore", -0.597, -0.480, 52), (hind, "hind", 0.435, 0.548, 54)):
+        for limb, end, (toe, heel, _, slope) in ((fore, "fore", pony.FORE), (hind, "hind", pony.HIND)):
             front, rear = pony.crown(toe, heel, slope)
             n = np.array([(rear - front)[1], -(rear - front)[0]])
             own[limb & beyond(p, front, n / np.linalg.norm(n))] = k[f"{end}-coffin-{side}"]
@@ -215,7 +215,7 @@ def lids(p, k, w):
         top, low = (read(v) for v in pony.LIDS.edges(torch.tensor(across)))
         middle = (top + low) / 2
         # The lids end at the two corners, and the skin stays with the head farther out.
-        ends = np.clip((across + 62) / 16, 0, 1) * np.clip((70 - across) / 16, 0, 1)
+        ends = np.clip((across + pony.LIDS.rear + 6) / 16, 0, 1) * np.clip((pony.LIDS.front + 4 - across) / 16, 0, 1)
         out = np.clip((0.0335 - far[near]) / 0.006, 0, 1)
         for name, above, room in (("upper", high - top, 24), ("lower", low - high, 20)):
             mine = (high >= middle) if name == "upper" else (high < middle)

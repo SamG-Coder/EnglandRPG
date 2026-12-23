@@ -1,7 +1,8 @@
 """The colour, the grain and the shine of the skin, by the place on the body.
 
-Nothing here knows about a chart. The same places give the short coat its
-direction, its length and its colour later on.
+One chart holds what every pony of this shape has in common: the hairs one by one, the
+shade between the muscles, bare skin and horn. It serves both halves of him. What makes
+him a bay or a grey, his star and the mud of the yard lie on the corners of the mesh.
 """
 import numpy as np
 import torch
@@ -76,9 +77,8 @@ class Place:
         self.tail = tail * ramp(0.78, 0.82, self.z) * (1 - ramp(1.10, 1.17, self.z))
         self.eye = np.linalg.norm(q + pony.EAR - pony.EYE, axis=1)
         self.rim = self.slit(q + pony.EAR - pony.EYE)
-        self.horn, self.sole = np.zeros(len(p), np.float32), np.zeros(len(p), np.float32)
         self.crown = np.full(len(p), 1.0, np.float32)
-        for toe, heel, slope in ((-0.597, -0.480, 52), (0.435, 0.548, 54)):
+        for toe, heel, _, slope in (pony.FORE, pony.HIND):
             front, rear = pony.crown(toe, heel, slope)
             m = np.array([(rear - front)[1], -(rear - front)[0]])
             m = m / np.linalg.norm(m)
@@ -87,7 +87,10 @@ class Place:
             self.crown = np.where(here, -below, self.crown)
         self.horn = ramp(0.0010, -0.0010, self.crown)
         self.sole = self.horn * ramp(-0.45, -0.75, n[:, 2]) * ramp(0.030, 0.024, self.z)
-
+        # Bare skin on the nose and the lips.
+        self.nose = self.head * ramp(0.474, 0.505, self.s + 0.02 * noise(p, 0.05, 31))
+        # Which way is outwards from the middle of him: 1 on the outer side of a leg, -1 on the inner one.
+        self.outer = n[:, 0] * np.where(p[:, 0] < 0, -1, 1)
 
     def slit(self, q):
         """The bare rims of the lids: 1 at the slit between them, 0 a few millimetres from it."""
@@ -96,9 +99,18 @@ class Place:
         across = np.degrees(np.arctan2(a, g))
         high = np.degrees(np.arcsin(np.clip(u / self.eye[near], -1, 1)))
         top, low = (read(v) for v in pony.LIDS.edges(torch.tensor(across)))
-        ends = ramp(-68, -56, across) * ramp(75, 63, across) * ramp(0.0345, 0.0305, self.eye[near])
-        out[near] = ramp(15, 6, np.maximum(high - top, low - high)) * ends
+        rear, front = pony.LIDS.rear, pony.LIDS.front
+        ends = ramp(-rear - 14, -rear - 2, across) * ramp(front + 9, front - 3, across) * ramp(0.0345, 0.0305, self.eye[near])
+        out[near] = ramp(8.5, 3.0, np.maximum(high - top, low - high)) * ends
         return out
+
+
+# Where the hair turns about a point: the place on his left, how far it reaches, how much it swirls.
+WHORLS = (
+    (pony.grown(pony.head(0, 0.165, -0.006)), 0.050, 0.0),
+    (np.array([0.225, 0.190, 0.955]), 0.075, 0.7),
+    (np.array([0.075, -0.708, 0.815]), 0.032, -0.5),
+)
 
 
 def flow(b):
@@ -122,85 +134,214 @@ def flow(b):
     ear = pony.EAR_WAY * np.stack([side, np.ones_like(side), np.ones_like(side)], 1)
     way = way * (1 - b.ear[:, None]) + ear * b.ear[:, None]
     way = mix(b.tail, [0, 0.2, -1])
+    way = unit(way)
+    left = np.stack([side, np.ones_like(side), np.ones_like(side)], 1)
+    for centre, reach, swirl in WHORLS:
+        q = b.p * left - centre
+        far = np.linalg.norm(q, axis=1)
+        m = b.n * left
+        from_it = unit(q - m * (q * m).sum(1, keepdims=True))
+        turn = unit(from_it + swirl * np.cross(m, from_it)) * left
+        way = mix(np.exp(-((far / reach) ** 2)), turn)
     # Nobody has combed him.
     stir = np.stack([noise(b.p, 0.07, 60 + i) for i in range(3)], 1)
     way = unit(way) + 0.16 * stir
     return unit(way - b.n * (way * b.n).sum(1, keepdims=True))
 
 
-BAY = {
-    "body": (96, 59, 36), "red": (108, 60, 33), "pale": (138, 100, 68), "dark": (52, 32, 23), "point": (23, 18, 16),
-    "skin": (38, 32, 30), "horn": (80, 69, 57), "horn-dark": (40, 34, 30), "shell": (140, 113, 88),
+# Sun and soil as they come from a picture, 0 to 255. `mane` goes from the root of a hair to its bleached end.
+COATS = {
+    "bay": {
+        "body": (100, 55, 28), "red": (114, 63, 30), "pale": (142, 98, 61), "dark": (52, 31, 20), "point": (24, 19, 18),
+        "nose": (40, 34, 33), "shell": (138, 104, 76), "mane": ((23, 19, 18), (92, 60, 38)),
+    },
+    "grey": {
+        "body": (132, 130, 128), "red": (150, 147, 143), "pale": (186, 182, 175), "dark": (104, 102, 102), "point": (70, 68, 69),
+        "nose": (72, 65, 65), "shell": (150, 142, 134), "mane": ((70, 67, 67), (196, 187, 170)),
+    },
+    "brown": {
+        "body": (62, 39, 27), "red": (76, 48, 31), "pale": (130, 95, 64), "dark": (36, 25, 19), "point": (24, 19, 17),
+        "nose": (48, 40, 37), "shell": (120, 92, 68), "mane": ((27, 21, 18), (84, 57, 38)),
+    },
 }  # fmt: skip
+HORN = {"horn": (92, 80, 66), "horn-dark": (48, 41, 36), "sole": (96, 85, 73), "mud": (104, 88, 68), "star": (214, 208, 196)}
+# The chart is this bright where nothing shades it, so that a grey can be paler than it.
+EVEN = 0.70
 
 
-def colours(b, kind=BAY):
-    """Light that the skin gives back, how rough it is, and how strongly hairs show on it."""
-    c = {name: linear(v) for name, v in kind.items()}
+def spots(p, apart, seed):
+    """How far each place lies inside one of many cells of about this width, from 0 to 1."""
+    r = np.random.default_rng(seed)
+    left = np.arange(len(p))
+    r.shuffle(left)
+    grid = np.unique(np.floor(p[left] / apart + 0.5 * r.random(3)).astype(int), axis=0, return_index=True)[1]
+    tree = cKDTree(p[left[grid]] + r.normal(0, 0.2 * apart, (len(grid), 3)))
+    far, _ = tree.query(p, 2)
+    return (far[:, 1] - far[:, 0]) / np.maximum(far[:, 1] + far[:, 0], 1e-6)
+
+
+def coat(b, name):
+    """What a coat has of its own at each corner: the light it gives back, how rough it is, how it shines."""
+    c = {key: linear(v) for key, v in (COATS[name] | HORN).items() if key != "mane"}
     out = np.tile(c["body"], (len(b.p), 1)).astype(np.float32)
     big, middle, small = noise(b.p, 0.22, 1), noise(b.p, 0.06, 2), noise(b.p, 0.018, 3)
     stain = 0.6 * big + 0.3 * middle + 0.1 * small
 
-    def paint(share, name):
-        out[:] = out + (c[name] - out) * np.clip(share, 0, 1)[:, None]
+    def paint(share, key):
+        out[:] = out + (c[key] - out) * np.clip(share, 0, 1)[:, None]
 
     paint(0.5 + 0.7 * stain, "red")
+    # A sound coat is faintly spotted. A grey of middle age is spotted all over.
+    spot = ramp(0.04, 0.34, spots(b.p, 0.042, 7)) * ramp(0.70, 0.82, b.z) * (1 - b.head)
+    if name == "grey":
+        paint(0.75 * (1 - spot) * (1 - b.head) * ramp(-0.5, 0.2, 0.25 - b.neck + 0.5 * b.rump + 0.3 * middle), "dark")
+        paint(0.50 * spot * (1 - 0.6 * b.neck), "pale")
+    else:
+        out *= (1 + 0.10 * (spot - 0.5) * (1 - b.neck))[:, None]
     # Dark along the back and the crest, pale where the sun never comes.
-    paint(0.60 * ramp(1.05, 1.27, b.z + 0.05 * stain) * ramp(0.1, 0.8, b.n[:, 2]) * (1 - b.head), "dark")
-    under = ramp(0.0, -0.8, b.n[:, 2]) * ramp(0.58, 0.68, b.z) * (1 - b.head) * (1 - 0.6 * b.neck)
-    paint(0.55 * under, "pale")
-    flank = np.exp(-((b.y - 0.20) / 0.10) ** 2 - ((b.z - 0.80) / 0.10) ** 2)
-    paint(0.30 * flank, "pale")
-    # Black legs. The border runs up in front and is uneven.
+    paint(0.70 * ramp(1.00, 1.26, b.z + 0.05 * stain) * ramp(0.05, 0.8, b.n[:, 2]) * (1 - b.head) * (0.4 if name == "grey" else 1), "dark")
+    paint(0.55 * ramp(0.060, 0.020, b.x + 0.012 * middle) * ramp(0.4, 0.8, b.n[:, 2]) * (1 - b.head) * ramp(1.0, 1.1, b.z), "dark")
+    under = ramp(0.05, -0.75, b.n[:, 2]) * ramp(0.56, 0.66, b.z) * (1 - b.head) * (1 - 0.5 * b.neck)
+    paint(0.65 * under, "pale")
+    near = lambda y, z, wide, high: np.exp(-(((b.y - y) / wide) ** 2) - ((b.z - z) / high) ** 2) * (1 - b.head)
+    paint(0.42 * near(0.20, 0.80, 0.11, 0.13), "pale")
+    paint(0.40 * near(-0.305, 0.735, 0.055, 0.09), "pale")
+    paint(0.45 * ramp(0.0, -0.7, b.outer) * ramp(0.50, 0.62, b.z) * ramp(0.90, 0.75, b.z), "pale")
+    # Between the locks of the mane one looks into the dark, on the side to which it falls.
+    crest = np.interp(b.y, [-1.05, -0.97, -0.87, -0.76, -0.64, -0.52, -0.46], [1.470, 1.465, 1.438, 1.394, 1.338, 1.272, 1.268]) - b.z
+    there = ramp(-1.04, -1.01, b.y) * ramp(-0.47, -0.55, b.y) * (1 - b.ear)
+    paint(0.80 * there * np.where(b.p[:, 0] > 0, ramp(0.150, 0.060, crest + 0.03 * middle), ramp(0.030, 0.012, crest)), "point")
+    # The legs are black from the knee and the hock down. The border runs up in front and is uneven.
     edge = 0.055 * stain + 0.02 * small
-    front, back = b.y < 0, b.y >= 0
-    shin = np.where(front, ramp(0.54, 0.40, b.z + edge), ramp(0.63, 0.47, b.z + edge - 0.25 * (b.y - 0.55)))
-    paint(0.45 * np.where(front, ramp(0.68, 0.44, b.z + edge), ramp(0.78, 0.52, b.z + edge)) * (b.z < 0.80), "dark")
-    paint(shin * (b.z < 0.70), "point")
-    # The head is a little darker towards the muzzle, which is nearly black.
-    paint(b.head * 0.35 * ramp(0.20, 0.42, b.s + 0.03 * stain), "dark")
-    paint(b.head * ramp(0.375, 0.470, b.s + 0.05 * stain + 0.10 * (b.d - 0.06)), "point")
-    paint(b.head * 0.65 * ramp(0.052, 0.028, b.eye), "dark")
-    paint(0.40 * ramp(0.0330, 0.0275, b.eye), "skin")
-    paint(b.rim, "skin")
-    paint(b.ear * ramp(0.10, 0.17, b.ear_up), "point")
+    front = b.y < 0
+    if name == "grey":
+        paint(0.75 * ramp(0.66, 0.36, b.z + edge) * (b.z < 0.80), "point")
+        paint(0.35 * ramp(0.30, 0.10, b.z + edge), "pale")
+    else:
+        shin = np.where(front, ramp(0.54, 0.40, b.z + edge), ramp(0.63, 0.47, b.z + edge - 0.25 * (b.y - 0.60)))
+        paint(0.45 * np.where(front, ramp(0.68, 0.44, b.z + edge), ramp(0.78, 0.52, b.z + edge)) * (b.z < 0.80), "dark")
+        paint(shin * (b.z < 0.70), "point")
+    # The face.
+    down = b.s + 0.03 * stain
+    if name == "bay":
+        paint(b.head * 0.40 * ramp(0.20, 0.42, down), "dark")
+        paint(b.head * ramp(0.385, 0.475, down + 0.08 * (b.d - 0.06)), "point")
+        paint(b.head * 0.38 * ramp(0.052, 0.030, b.eye), "dark")
+        paint(b.ear * ramp(0.075, 0.115, b.ear_up), "point")
+    elif name == "grey":
+        paint(b.head * (0.75 + 0.4 * stain), "pale")
+        paint(b.head * 0.55 * ramp(0.40, 0.48, down), "point")
+        paint(b.head * 0.45 * ramp(0.050, 0.030, b.eye), "point")
+    else:
+        # Pale rings round the eyes and a pale nose, as wild ponies have them.
+        paint(b.head * 0.30 * ramp(0.10, 0.30, down), "dark")
+        paint(b.head * 0.80 * ramp(0.375, 0.440, down - 0.05 * (b.d - 0.06)), "pale")
+        paint(b.head * 0.55 * ramp(0.056, 0.036, b.eye), "pale")
+        star = np.hypot(b.x / 0.026, (b.s - 0.150) / np.where(b.s > 0.150, 0.048, 0.032)) + 0.30 * noise(b.p, 0.016, 41) + 0.16 * noise(b.p, 0.006, 42)
+        star += 0.16 * np.sign(b.p[:, 0]) * ramp(0, 0.01, b.x)
+        paint(b.head * ramp(1.10, 0.84, star) * ramp(0.05, 0.03, b.d), "star")
+    paint(0.34 * ramp(0.0325, 0.0262, b.eye), "nose")
+    paint(b.rim, "nose")
     paint(0.85 * b.shell, "shell")
-    paint(0.85 * b.ear_deep, "skin")
+    paint(0.85 * b.ear_deep, "nose")
     paint(0.9 * b.tail, "point")
-    # Bare skin on the nose and the lips.
-    nose = b.head * ramp(0.478, 0.505, b.s + 0.03 * stain)
-    paint(nose, "skin")
+    paint(b.nose * (0.75 if name == "brown" else 0.95), "nose")
     # The horny warts on the inner side of each leg.
-    for y, z, size in ((-0.450, 0.445, 0.017), (0.590, 0.395, 0.012)):
+    for y, z, size in ((-0.450, 0.445, 0.017), (0.632, 0.395, 0.012)):
         far = np.hypot((b.y - y) / 0.6, b.z - z) / size
-        paint(0.6 * ramp(1.15, 0.85, far) * (b.n[:, 0] * np.sign(b.p[:, 0]) < -0.3), "horn-dark")
-    rough = np.full(len(b.p), 0.62, np.float32) + 0.05 * middle
-    hair = 1 - 0.75 * nose
-    rough += nose * -0.14
+        paint(0.7 * ramp(1.15, 0.85, far) * (b.outer < -0.3), "horn-dark")
+    # Horn: dark and pale bands, scuffed near the ground, with a dull band below the hair.
+    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.50 + 0.45 * noise(b.p, 0.03, 10) + 0.2 * middle, 0, 1)[:, None]
+    horn = horn * (1 + 0.45 * ramp(0.030, 0.008, b.z + 0.006 * middle) + 0.35 * ramp(-0.010, -0.002, b.crown))[:, None]
+    out[:] = out + (horn - out) * b.horn[:, None]
+    paint(0.8 * b.sole, "sole")
+    rough = 0.64 + 0.04 * middle - 0.14 * b.nose - 0.30 * b.rim - 0.10 * b.horn + 0.12 * b.shell
+    # Dry mud in splashes on the legs, thinner under the belly, and dust where he lay down.
+    splash = 0.45 * noise(b.p * [1, 1, 0.6], 0.026, 12) + 0.55 * noise(b.p, 0.0085, 13)
+    high = np.interp(b.z, [0.0, 0.05, 0.14, 0.34, 0.55], [0.40, 0.18, -0.12, -0.38, -0.62])
+    high = np.maximum(high, np.where(b.n[:, 2] < -0.3, -0.42, -9) + 0.20 * ramp(0.72, 0.58, b.z) * (b.z > 0.5))
+    mud = ramp(-0.10, 0.60, splash + high) * (1 - 0.7 * b.horn) * (1 - b.head) * (1 - b.sole)
+    paint(0.46 * mud, "mud")
+    rough = rough + (1.0 - rough) * mud
+    dust = 0.10 * ramp(0.50, 0.05, b.z) + 0.022 * ramp(0.0, 0.5, big + 0.4 * middle) * (1 - b.head) * ramp(0.55, 0.85, b.z)
+    dust = np.maximum(dust * (0.6 + 0.6 * np.clip(middle + 0.5, 0, 1)), 0.13 * mud) * (1 - b.horn) * (1 - b.nose) * (1 - b.rim)
+    return np.clip(out / EVEN, 0, 1.9), np.clip(rough / 0.92, 0.05, 1), 0.0395 * (1 - dust) + 0.008 * b.horn + 0.006 * b.nose
+
+
+def strand_light(name, part, s, lock, one):
+    """The light of long hairs. `s` runs from the root to the tip, `lock` and `one` are chance, for each lock and hair."""
+    root, tip = (linear(v) for v in COATS[name]["mane"])
+    if name == "grey":
+        # White hairs among dark ones, more of them in some locks.
+        white = np.clip(0.50 + 0.30 * lock + 0.38 * one, 0, 1) * (1 if part in ("mane", "forelock", "tail") else 0.8)
+    else:
+        # The sun has bleached the ends.
+        white = np.clip(0.36 + 0.16 * lock + 0.24 * one, 0, 1.2) * ramp(0.25, 1.0, s)
+    if part in ("lashes", "whiskers"):
+        root, tip, white = linear((26, 22, 21)), linear((52, 42, 36)), s
+    elif part == "ears":
+        root, tip, white = linear(COATS[name]["shell"]) * 0.45, linear(COATS[name]["shell"]), np.clip(0.4 + 0.4 * one + 0.4 * s, 0, 1)
+    elif part == "feather":
+        white = 0.5 * white
+    light = root + (tip - root) * white[:, None]
+    return (light * np.exp(0.10 * lock + 0.20 * one)[:, None]).clip(0, 1)
+
+
+def common(b, tone, hollow):
+    """The chart: how each place differs from an even skin, how rough it is, and how much hair stands on it."""
+    hair = (1 - 0.80 * b.nose) * (1 - 0.9 * b.rim) * (1 - b.horn)
+    light = np.full(len(b.p), EVEN, np.float32) * np.exp(0.125 * hair * tone)
+    # Dust and shade stay between the muscles, and the coat shines on top of them.
+    light *= np.exp(-0.26 * np.minimum(4 * hair, 1) * hollow)
+    light *= 1 - 0.45 * b.rim
+    light *= 1 - 0.55 * b.ear_deep
     # Horn grows in rings, and streaks run from the crown to the ground.
     ring = noise(np.stack([b.crown, b.p[:, 0] * 0.05, b.y * 0.05], 1), 0.0062, 8)
-    angle = np.arctan2(b.p[:, 0] - np.sign(b.p[:, 0]) * 0.107, b.y - np.where(front, -0.52, 0.51))
+    middle = np.where(b.y < 0, sum(pony.FORE[:2]) / 2, sum(pony.HIND[:2]) / 2)
+    angle = np.arctan2(b.p[:, 0] - np.sign(b.p[:, 0]) * 0.107, b.y - middle)
     turn = np.stack([np.cos(angle) * 0.05, np.sin(angle) * 0.05, b.z * 0.06], 1)
-    lines = 0.6 * noise(turn, 0.0075, 9) + 0.4 * noise(turn, 0.0034, 11)
-    horn = c["horn-dark"] + (c["horn"] - c["horn-dark"]) * np.clip(0.40 + 0.25 * noise(b.p, 0.03, 10) + 0.45 * lines + 0.16 * ring, 0, 1)[:, None]
-    # It is scuffed and pale near the ground.
-    horn = horn * (1 + 0.55 * ramp(0.030, 0.008, b.z + 0.006 * middle)[:, None])
-    out[:] = out + (horn - out) * b.horn[:, None]
-    out[:] = out + (linear((82, 72, 62)) - out) * (0.8 * b.sole)[:, None]
-    rough = rough + (0.46 + 0.10 * ramp(0.03, 0.01, b.z) - rough) * b.horn
-    # The periople, a dull pale band below the hair.
-    band = ramp(-0.010, -0.002, b.crown) * b.horn
-    out[:] = out * (1 + 0.35 * band[:, None])
-    hair = hair * (1 - b.horn)
-    # Dust of the yard on the legs.
-    dust = 0.20 * ramp(0.42, 0.02, b.z) * np.clip(0.5 + noise(b.p, 0.05, 12) + 0.5 * small, 0, 1)
-    out[:] = out + (linear((122, 106, 84)) - out) * dust[:, None]
-    return out, np.clip(rough, 0.05, 1), hair
+    lines = 0.55 * noise(turn, 0.0075, 9) + 0.45 * noise(turn, 0.0030, 11)
+    scuff = noise(b.p * [1, 1, 2.5], 0.0045, 16) * ramp(0.050, 0.015, b.z)
+    light *= 1 + b.horn * (0.44 * lines + 0.20 * ring + 0.22 * scuff)
+    # The nails come out of the wall a finger above the iron and are hammered down.
+    toe = np.degrees(np.abs(np.arctan2(b.p[:, 0] - np.sign(b.p[:, 0]) * 0.107, middle - b.y)))
+    nail = np.min([np.hypot((toe - at) / 3.2, (b.z - 0.026) / 0.0026) for at in (30, 47, 64)], axis=0)
+    light *= 1 - 0.50 * b.horn * ramp(1.25, 0.80, nail)
+    # Pores and fine wrinkles darken the bare skin.
+    light *= 1 + 0.16 * b.nose * noise(b.p, 0.0022, 14)
+    # The ends of the hairs are paler and warmer than what lies below them.
+    warm = np.clip(hair * tone, -2, 2)[:, None] * np.array([0.020, 0, -0.030])
+    rough = 0.92 * (1 + 0.05 * noise(b.p, 0.004, 15)) + 0.03 * np.clip(tone, -1, 1) * hair
+    return light[:, None] * (1 + warm), rough, hair
 
 
-def shine(b):
-    """How much of the light comes straight back. Hair throws it about, wet skin and horn do not."""
-    return 0.018 + 0.022 * np.maximum(b.horn, b.head * ramp(0.478, 0.505, b.s))
+def wrinkles(b):
+    """How high the skin stands in the fine folds of the lids, the nose and the lips, in metres."""
+    out = np.zeros(len(b.p), np.float32)
+    lip = b.head * ramp(0.440, 0.480, b.s)
+    near = np.flatnonzero(lip > 0)
+    if len(near):
+        p, s, d = b.p[near], b.s[near], b.d[near]
+        mouth = np.interp(s, [0.452, 0.480, 0.512, 0.540, 0.580], [0.1090, 0.1125, 0.1135, 0.1125, 0.1085])
+        fold = noise(np.stack([s, (d - mouth) * 0.16, b.x[near] * 0.16], 1), 0.0024, 21) * ramp(0.020, 0.006, np.abs(d - mouth))
+        pore = noise(p, 0.0016, 22) * 0.00007 + noise(p, 0.0042, 23) * 0.00016
+        out[near] = lip[near] * (pore + 0.00022 * fold)
+    near = np.flatnonzero(b.horn > 0)
+    if len(near):
+        p, crown = b.p[near], b.crown[near]
+        out[near] = b.horn[near] * 0.00016 * noise(np.stack([crown, p[:, 0] * 0.05, p[:, 1] * 0.05], 1), 0.0062, 8)
+    near = np.flatnonzero(b.eye < 0.040)
+    if len(near):
+        q = b.p[near] * np.stack([np.where(b.p[near, 0] < 0, -1, 1), np.ones(len(near)), np.ones(len(near))], 1)
+        q = pony.NAPE + (q - pony.NAPE) / pony.HEAD - pony.EYE
+        g, a, u = q @ pony.LIDS.g, q @ pony.LIDS.a, q @ pony.LIDS.u
+        far = b.eye[near]
+        across, high = np.degrees(np.arctan2(a, g)), np.degrees(np.arcsin(np.clip(u / far, -1, 1)))
+        top, low = (read(v) for v in pony.LIDS.edges(torch.tensor(across)))
+        off = np.maximum(high - top, low - high)
+        fold = noise(np.stack([off * 0.001, across * 0.00014, np.sign(high) * 0.01], 1), 0.0031, 24)
+        out[near] += 0.00020 * fold * ramp(3, 9, off) * ramp(44, 22, off) * ramp(0.040, 0.032, far)
+    return out
 
 
 STEP = 0.00036
@@ -221,9 +362,9 @@ def tile(size=1024, seed=5):
         a = map_coordinates(a, [y + bow, x], order=1, mode="grid-wrap")
         return a / a.std()
 
-    fine, locks = strands(0.75, 26), strands(2.6, 44)
-    tone = 0.72 * fine + 0.55 * locks
-    height = 0.000040 * fine + 0.000085 * locks
+    fine, middle, locks = strands(0.62, 34), strands(1.3, 40), strands(3.4, 60)
+    tone = 0.80 * fine + 0.50 * middle + 0.24 * locks
+    height = 0.000030 * fine + 0.000042 * middle + 0.000050 * locks
     along = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * STEP)
     across = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / (2 * STEP)
     return np.stack([tone, along, across], 2).astype(np.float32)
