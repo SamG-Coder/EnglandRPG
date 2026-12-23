@@ -18,6 +18,8 @@ struct Copy {
     high: Vec3,
     holder: Option<Holder>,
     at: Option<Mat4>,
+    /// Parts that are somewhere else in this picture.
+    apart: Vec<(usize, Mat4)>,
 }
 
 impl Copy {
@@ -80,6 +82,7 @@ impl Objects {
                 high,
                 holder: None,
                 at: None,
+                apart: vec![],
             });
         }
         Self(all)
@@ -128,12 +131,34 @@ impl Objects {
         true
     }
 
+    fn held(&mut self, name: &str, holder: Holder) -> Option<&mut Copy> {
+        let mut copies = self.0.iter_mut();
+        copies.find(|c| c.name == name && c.holder == Some(holder) && c.at.is_some())
+    }
+
+    /// Where the one is that this holder shows in this picture.
+    pub fn place(&mut self, name: &str, holder: Holder) -> Option<Mat4> {
+        self.held(name, holder)?.at
+    }
+
+    /// One part of it is somewhere else in this picture, or out of sight.
+    pub fn part(&mut self, name: &str, holder: Holder, part: usize, at: Mat4) {
+        if let Some(copy) = self.held(name, holder)
+            && part < copy.parts.len()
+        {
+            copy.apart.push((part, at));
+        }
+    }
+
     /// The picture is complete.
     pub fn show(&mut self, pose: &mut Pose) {
         for copy in &mut self.0 {
             let at = copy.at.take();
             copy.holder = copy.holder.filter(|_| at.is_some());
             pose.transforms[copy.parts.clone()].fill(at.unwrap_or(AWAY));
+            for (part, at) in copy.apart.drain(..) {
+                pose.transforms[copy.parts.start + part] = at;
+            }
         }
     }
 }

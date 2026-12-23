@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 mod debt;
 mod dress;
+mod eat;
 mod folk;
 mod hands;
 mod home;
@@ -196,6 +197,7 @@ struct Systems {
     dress: dress::Dress,
     hands: hands::Hands,
     torch: torch::Torch,
+    eat: eat::Eat,
     pack: pack::Pack,
     home: home::Home,
     lying: lying::Things,
@@ -204,7 +206,7 @@ struct Systems {
 }
 
 impl Systems {
-    fn all(&self) -> [&dyn System; 11] {
+    fn all(&self) -> [&dyn System; 12] {
         [
             &self.folk,
             &self.hours,
@@ -212,6 +214,7 @@ impl Systems {
             &self.dress,
             &self.hands,
             &self.torch,
+            &self.eat,
             &self.pack,
             &self.home,
             &self.lying,
@@ -220,7 +223,7 @@ impl Systems {
         ]
     }
 
-    fn all_mut(&mut self) -> [&mut dyn System; 11] {
+    fn all_mut(&mut self) -> [&mut dyn System; 12] {
         [
             &mut self.folk,
             &mut self.hours,
@@ -228,6 +231,7 @@ impl Systems {
             &mut self.dress,
             &mut self.hands,
             &mut self.torch,
+            &mut self.eat,
             &mut self.pack,
             &mut self.home,
             &mut self.lying,
@@ -356,6 +360,7 @@ impl Living {
         self.objects = Objects::new(scene);
         self.systems.hours.settle(scene);
         self.systems.rest.settle(scene);
+        self.systems.eat.settle(scene);
         (self.systems.dress).settle(scene, &self.cast, &self.kinds);
         let walks: Vec<_> = scene.actors.iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
@@ -490,8 +495,16 @@ impl Living {
             let feet = (offer.at - view.eye).truncate().length() < FEET;
             self.passage.is_none() && !(wait && feet)
         });
-        self.hint = (self.before.as_ref())
-            .map_or("", |(_, offer)| legend::kept(format!("X   {}", offer.line)));
+        // Whatever X does on a seat, he can get up.
+        let sits = self.systems.rest.keeps_him();
+        self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
+            let up = if sits && !line.ends_with("Get up") {
+                rest::UP
+            } else {
+                ""
+            };
+            legend::kept(format!("X   {line}{up}"))
+        });
         if lies {
             // Somebody will have carried him home.
             self.parish.stood = None;

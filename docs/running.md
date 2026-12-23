@@ -143,7 +143,7 @@ Near a stool **X** takes him there and sits him down, and **X** gets him up agai
 
 The page behind **I** has four lists: clothes from the skin outwards, arms, other things, and debts. Each thing has its weight, and the lines below the list say what state it is in, whose it is and what **X** does with it. The mouse or **W** and **S** choose a thing, **X** or a click puts it on or takes it off, and the left and right arrow change the list. **Q** or the right mouse button puts it on the ground before him, where **X** picks it up again. **A** and **D** turn him round, and so does the mouse held on the picture. The world stands still until **I** or **Esc** closes the page.
 
-Bread, cheese and ale go into his free hand and the page closes. Then **X** takes a bite or a draught each time, standing or on a stool, and there **W** gets him up. What he holds goes back into the pack when he draws his sword, lifts the trough or lies down.
+Bread, cheese and ale go into his right hand and the page closes. Then **X** brings them to his mouth for a bite or a draught, standing, walking or on a stool, and there **W** gets him up. He chews before he takes the next bite, and he does not eat while he runs or fights. What he holds goes back into the pack when he draws his sword, lifts the trough or lies down.
 
 In his mother's house stands a chest. **X** opens a page with what lies in it and what he could put in. Some of the things in it are hers and stay hers, also when he takes them out. Every morning a loaf and a cup of ale out of her own stock lie on the table, unless those of the day before are still there. So he never has to go hungry for want of money.
 
