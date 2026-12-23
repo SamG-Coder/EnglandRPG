@@ -120,6 +120,18 @@ The same cote comes in four cloths. `cote` is blue, `russet-cote` brown,
 statute [M18](../../docs/history/sources.md) names russet and undyed blanket as
 the cloth of ploughmen and shepherds in 1363. Which man wears which is ours.
 
+A sword hangs from a belt over the shirt where no cote is worn. `belt.py` gives
+a finished man the same shirt once more, gathered under a strap, and the strap
+with its buckle. Nothing else of him changes. He owns both shapes of the shirt,
+and the engine shows the gathered one while he has a girdle on and nothing over
+it. The contact fields have to be baked again, because they belong to one list
+of items.
+
+```powershell
+python tools/people/belt.py out/people/first out/people/first-belted
+python tools/combat/anatomy.py $raw out/people/first-belted/resident.json
+```
+
 On some builds the upper arm lies so close to the ribs that the hung cloth
 catches in itself there. After twenty vain rounds the two layers may be
 pressed closer together where they cross, by up to six tenths of their usual
