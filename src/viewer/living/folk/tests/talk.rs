@@ -96,6 +96,7 @@ fn everybody_who_is_awake_has_something_to_say_at_every_hour() {
                     // Whoever keeps watch has a word for him first.
                     while stage.living.parish.folk[*who].called.is_some() {
                         stage.draw(1. / 30.);
+                    }
                     // Where two walk together the other one can be nearer.
                     let eye = stage.view.eye.truncate();
                     let far = |k: usize| stage.at(k).distance(eye);

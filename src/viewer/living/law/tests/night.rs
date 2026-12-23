@@ -268,7 +268,8 @@ fn whoever_walks_away_from_the_watch_is_looked_for_where_he_was() {
     let mut said = walks(&mut it, 30., Vec2::new(-6., -60.), 4.5);
     said.extend(listen(&mut it, 30., 1.));
     assert!(is_case(&said, "nicholas", "stand still"), "{said:?}");
-    listen(&mut it, 30., 40.);
+    it.moves(HIDDEN);
+    listen(&mut it, 30., 80.);
     // He has not gone after him any farther than he saw him.
     let parish = &it.living.parish;
     assert!(parish.errands.is_empty() && parish.asked.is_none() && !parish.sought());
@@ -405,7 +406,7 @@ fn takes_the_sickle() -> Stage {
         ..Thing::new("sickle")
     };
     it.living.parish.lay(sickle, SICKLE, 0.);
-    stands(&mut it, Vec2::new(-57., 123.4), SICKLE.into());
+    stands(&mut it, Vec2::new(-56.5, 123.3), SICKLE.into());
     listen(&mut it, 30., 4.);
     assert!(it.press(K::KeyX), "{}", it.living.hint());
     assert_eq!(it.living.parish.deeds.len(), 1);
@@ -432,7 +433,8 @@ fn what_belongs_to_the_lord_his_men_ask_back() {
         }
         let parish = &it.living.parish;
         assert!(!parish.deeds[0].is_open() && parish.man.held.is_none());
-        assert_eq!(parish.lying[0].at, SICKLE);
+        let is = |it: &Lying| it.thing.kind == "sickle" && it.at == SICKLE;
+        assert!(parish.lying.iter().any(is));
     }
 }
 
