@@ -70,7 +70,7 @@ def bend(k, joint, child=None):
 SHOULDER = [(-0.40, 1.21), (-0.33, 1.15), (-0.285, 1.02), (-0.285, 0.88), (-0.315, 0.74), (-0.34, 0.62), (-0.37, 0.30),
             (-0.30, -0.10), (-0.75, -0.10), (-0.60, 0.40), (-0.615, 0.66), (-0.67, 0.74), (-0.69, 0.86), (-0.655, 0.98),
             (-0.585, 1.09), (-0.50, 1.19)]  # fmt: skip
-THIGH = [(0.245, 0.70), (0.235, 0.82), (0.275, 0.96), (0.36, 1.06), (0.47, 1.10), (0.57, 1.07), (0.70, 1.00), (0.80, 0.80),
+THIGH = [(0.196, 0.655), (0.186, 0.82), (0.29, 0.96), (0.36, 1.06), (0.47, 1.10), (0.57, 1.07), (0.70, 1.00), (0.80, 0.80),
          (0.80, -0.10), (0.30, -0.10), (0.40, 0.45), (0.34, 0.62)]  # fmt: skip
 
 
@@ -115,9 +115,12 @@ def owners(p, k):
         for name, child in (("shoulder", "elbow"), ("elbow", "knee"), ("knee", "fore-fetlock"), ("fore-fetlock", "fore-coffin")):
             own[fore & beyond(p, *bend(k, f"{name}-{side}", f"{child}-{side}"))] = k[f"{name}-{side}"]
         # The hind limb. The point of the hock goes with the cannon bone, not with the gaskin.
-        hind = here & inside(p, THIGH) & ((x > 0.060) | (z < 0.74))
+        # The belly between the legs stays with the trunk.
+        hind = here & inside(p, THIGH) & ((x > 0.060) | (z < 0.74)) & ((x > 0.14) | (y > 0.30))
         own[hind] = k[f"hip-{side}"]
-        own[hind & beyond(p, *bend(k, f"stifle-{side}", f"hock-{side}"))] = k[f"stifle-{side}"]
+        # The gaskin draws the skin along from 4 cm above the stifle.
+        point, normal = bend(k, f"stifle-{side}", f"hock-{side}")
+        own[hind & beyond(p, point - 0.04 * normal, normal)] = k[f"stifle-{side}"]
         own[hind & beyond(p, (0.605, 0.497), (0.852, -0.524)) & (z < 0.60)] = k[f"hock-{side}"]
         own[hind & beyond(p, *bend(k, f"hind-fetlock-{side}", f"hind-coffin-{side}"))] = k[f"hind-fetlock-{side}"]
         for limb, end, (toe, heel, _, slope) in ((fore, "fore", pony.FORE), (hind, "hind", pony.HIND)):
@@ -157,9 +160,9 @@ def width(p, own, k):
     w = np.where(np.char.startswith(names, "ear"), 0.009, w)
     w = np.where(np.char.startswith(names, "tail"), 0.022, w)
     w = np.where(np.char.startswith(names, "neck"), 0.065, w)
-    # In front of the stifle and behind it the skin has to give way far.
-    w = w + 0.045 * np.exp(-(((p[:, 1] - 0.27) / 0.10) ** 2 + ((z - 0.74) / 0.12) ** 2))
-    w = w + 0.075 * np.exp(-(((p[:, 1] - 0.55) / 0.10) ** 2 + ((z - 0.67) / 0.09) ** 2))
+    # At the flank and all over the thigh the skin has to give way far.
+    w = w + 0.036 * np.exp(-(((p[:, 1] - 0.30) / 0.07) ** 2 + ((z - 0.91) / 0.175) ** 2))
+    w = w + 0.077 * np.exp(-(((p[:, 1] - 0.44) / 0.10) ** 2 + ((z - 0.755) / 0.18) ** 2))
     # A neck that goes down takes the skin of the breast and of the shoulders with it, but not the withers.
     off = np.abs(root_of_neck(p))
     low = np.interp(z, [0.60, 0.72, 1.05, 1.20], [0, 1, 1, 0])
