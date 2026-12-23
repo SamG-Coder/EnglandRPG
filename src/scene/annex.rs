@@ -1,0 +1,321 @@
+//! A place that is added to the finished village: its meshes, its ground on
+//! top of the old one, its walls and its rooms. tools/blender/stable.py writes
+//! it in the form of the village, and only the living village has one. Its
+//! surfaces take the maps of the village by their names.
+use super::{Capacity, Kind, Scene, Vertex, map_address, read_geometry, section::Section};
+use crate::site::{Interior, Placement, Site, drape};
+use anyhow::{Context, Result, ensure};
+use glam::Vec2;
+use serde::Deserialize;
+use std::{collections::BTreeMap, fs, path::Path};
+
+/// People have buffers of their own, so what their loader keeps free behind
+/// the village has room for so much.
+const VERTICES: usize = 2_500_000;
+const TRIANGLES: usize = 4_000_000;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Header {
+    version: u32,
+    vertices: usize,
+    triangles: usize,
+    parts: Vec<Section>,
+    /// Name and digest of each map. A corner has the number in this list where
+    /// a corner of the village has the address.
+    maps: Vec<(String, String)>,
+    ground: Field,
+    barriers: Vec<[f32; 4]>,
+    interiors: Vec<Interior>,
+    /// Meshes that stand in several places, its own and those of the village.
+    patches: BTreeMap<String, Vec<[f32; 7]>>,
+    /// Outlines within which nothing of the village grows.
+    bare: Vec<Vec<[f32; 2]>>,
+}
+
+/// Heights at the points of the village's own field. Where the village is
+/// higher it stays as it is.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Field {
+    lower: [f32; 2],
+    shape: [usize; 2],
+    height_mm: Vec<i32>,
+}
+
+/// What the village says about its maps, as far as it matters here.
+#[derive(Deserialize)]
+struct Surfaces {
+    maps: BTreeMap<String, Record>,
+}
+
+#[derive(Deserialize)]
+struct Record {
+    address: usize,
+    sha256: String,
+}
+
+pub(super) struct Annex {
+    header: Header,
+    vertices: Vec<Vertex>,
+    indices: Vec<u32>,
+}
+
+impl Annex {
+    /// Read all of it and count it, before the village is loaded.
+    pub fn open(file: &Path, village: &Path, capacity: &mut Capacity) -> Result<Self> {
+        let name = file.display();
+        let text = fs::read(file).with_context(|| format!("opening {name}"))?;
+        let header: Header =
+            serde_json::from_slice(&text).with_context(|| format!("reading {name}"))?;
+        let [vertices, triangles] = [header.vertices, header.triangles];
+        ensure!(
+            header.version == 1
+                && (3..=VERTICES).contains(&vertices)
+                && (1..=TRIANGLES).contains(&triangles)
+                && header.parts.iter().map(|p| p.triangles).sum::<usize>() == triangles,
+            "bad version or counts in {name}"
+        );
+        let own = Capacity {
+            vertices,
+            indices: 3 * triangles,
+            map_words: 0,
+        };
+        let (mut corners, indices) =
+            read_geometry(&file.with_extension("bin"), vertices, triangles, own)?;
+        ensure!(
+            indices.iter().all(|&i| (i as usize) < vertices),
+            "index outside {name}"
+        );
+        let surfaces = village.with_extension("surfaces.json");
+        let known: Surfaces = serde_json::from_slice(&fs::read(&surfaces)?)
+            .with_context(|| format!("reading {}", surfaces.display()))?;
+        let maps = (header.maps.iter())
+            .map(|(map, digest)| {
+                let record = (known.maps.get(map)).filter(|r| r.sha256 == *digest);
+                let record = record.with_context(|| format!("another {map} in the village"))?;
+                map_address(record.address)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        for v in corners.iter_mut().filter(|v| v.uv.z >= 0.) {
+            v.uv.z = *maps.get(v.uv.z as usize).context("a map without a name")?;
+        }
+        capacity.vertices += vertices;
+        capacity.indices += 3 * triangles;
+        Ok(Self {
+            header,
+            vertices: corners,
+            indices,
+        })
+    }
+
+    /// Take away what grows where it will stand, and add what it plants of
+    /// the village's own meshes. This goes before `Site::place`.
+    pub fn clear(&self, site: &mut Site) -> Result<()> {
+        let bare = |x: f32, y: f32| {
+            let mut outlines = self.header.bare.iter();
+            outlines.any(|outline| inside(outline, Vec2::new(x, y)))
+        };
+        for rows in site.patches.values_mut() {
+            rows.retain(|row| !bare(row[0], row[1]));
+        }
+        let mut stems = vec![];
+        site.plants.retain(|plant| {
+            let [x, y, _] = plant.root;
+            let keep = !bare(x, y);
+            if !keep {
+                stems.push(Vec2::new(x, y));
+            }
+            keep
+        });
+        site.barriers.retain(|&[x0, y0, x1, y1]| {
+            let middle = 0.5 * Vec2::new(x0 + x1, y0 + y1);
+            !stems.iter().any(|stem| stem.abs_diff_eq(middle, 1e-3))
+        });
+        for (name, rows) in &self.header.patches {
+            if let Some(old) = site.patches.get_mut(name) {
+                old.extend(rows);
+            }
+        }
+        // A mesh without a place would lie where it was made.
+        let gone = site.patches.iter().find(|(_, rows)| rows.is_empty());
+        ensure!(gone.is_none(), "nothing left of {}", gone.unwrap().0);
+        Ok(())
+    }
+
+    /// Add it behind everything that the village itself has.
+    pub fn append(mut self, scene: &mut Scene, site: &mut Site) -> Result<()> {
+        let start = scene.vertices.len() as u32;
+        let mut face = scene.indices.len() / 3;
+        let own = scene.parts.len();
+        for section in self.header.parts {
+            let part = section.into_part(face, false);
+            ensure!(
+                part.kind == Kind::Static && scene.parts.iter().all(|p| p.name != part.name),
+                "{} is not fixed or is there twice",
+                part.name
+            );
+            face += part.count as usize;
+            scene.parts.push(part);
+        }
+        scene.vertices.append(&mut self.vertices);
+        (scene.indices).extend(self.indices.iter().map(|i| i + start));
+        if !scene.wind.is_empty() {
+            scene.wind.resize(scene.vertices.len(), 0);
+        }
+        for (name, rows) in self.header.patches {
+            if site.patches.contains_key(&name) {
+                continue;
+            }
+            let mut parts = scene.parts[own..].iter();
+            let prototype = own + parts.position(|p| p.name == name).context(name.clone())?;
+            for &row in &rows {
+                let matrix = drape(row)?;
+                site.instances.push(Placement { prototype, matrix });
+            }
+            site.patches.insert(name, rows);
+        }
+        raise(site, &self.header.ground)?;
+        site.barriers.append(&mut self.header.barriers);
+        site.interiors.append(&mut self.header.interiors);
+        site.validate()
+    }
+}
+
+/// Whether a point lies within a closed outline.
+fn inside(outline: &[[f32; 2]], p: Vec2) -> bool {
+    let mut within = false;
+    for (i, &b) in outline.iter().enumerate() {
+        let [a, b] = [outline[(i + outline.len() - 1) % outline.len()], b].map(Vec2::from);
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            within = !within;
+        }
+    }
+    within
+}
+
+/// Feet stand on whichever ground is higher.
+fn raise(site: &mut Site, field: &Field) -> Result<()> {
+    let at = (Vec2::from(field.lower) - Vec2::from(site.lower)) / site.pitch;
+    let [w, h] = field.shape;
+    let [x, y] = at.round().to_array().map(|v| v as usize);
+    ensure!(
+        at.min_element() >= 0.
+            && at.abs_diff_eq(at.round(), 1e-3)
+            && x + w <= site.shape[0]
+            && y + h <= site.shape[1]
+            && field.height_mm.len() == w * h,
+        "the added ground does not fit the village's field of heights"
+    );
+    for (row, heights) in field.height_mm.chunks_exact(w).enumerate() {
+        let first = (y + row) * site.shape[0] + x;
+        for (old, &new) in site.height_mm[first..].iter_mut().zip(heights) {
+            *old = new.max(*old);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec4;
+    use serde_json::json;
+
+    /// A village of 5 by 4 m with a herb and a bush, and a slab beside them.
+    fn files(folder: &Path, change: impl Fn(&mut serde_json::Value)) -> (Site, Result<Annex>) {
+        fs::create_dir_all(folder).unwrap();
+        let maps = json!({"maps": {"chalk": {"address": 48, "sha256": "ab"}}, "parts": {}});
+        fs::write(folder.join("village.surfaces.json"), maps.to_string()).unwrap();
+        let site = json!({
+            "lower": [-1, -2], "pitch": 1, "shape": [6, 5], "height_mm": vec![0; 30],
+            "barriers": [[0.9, 0.9, 1.1, 1.1], [3, 0, 4, 1]],
+            "plants": [{"species": "sloe", "root": [1, 1, 0], "angle": 0, "scale": 1},
+                       {"species": "sloe", "root": [3, 2, 0], "angle": 0, "scale": 1}],
+            "patches": {"Herb": [[0.5, 0.5, 0, 0, 1, 0, 0], [3, 1, 0, 0, 1, 0, 0]]}});
+        let corner = |x: f32, y: f32| Vertex {
+            position: Vec4::new(x, y, 0.1, 0.8),
+            normal: Vec4::Z,
+            color: Vec4::new(0.5, 0.5, 0.5, 0.),
+            uv: Vec4::ZERO,
+        };
+        let corners = [corner(0., 0.), corner(2., 0.), corner(2., 2.)];
+        let mut bytes = bytemuck::cast_slice(&corners).to_vec();
+        bytes.extend_from_slice(bytemuck::cast_slice(&[0u32, 1, 2]));
+        fs::write(folder.join("yard.bin"), bytes).unwrap();
+        let mut yard = json!({
+            "version": 1, "vertices": 3, "triangles": 1, "maps": [["chalk", "ab"]],
+            "parts": [{"name": "Hurdle", "triangles": 1, "role": "surface"}],
+            "ground": {"lower": [0, -1], "shape": [2, 2], "height_mm": [100, -50, 70, 0]},
+            "barriers": [[0, 0, 1, 0.1]], "interiors": [],
+            "patches": {"Herb": [[4, 2, 0, 0, 1, 0, 0]], "Hurdle": [[4, 1, 0, 0, 1, 0, 0]]},
+            "bare": [[[0, 0], [2, 0], [2, 2], [0, 2]]]});
+        change(&mut yard);
+        let file = folder.join("yard.json");
+        fs::write(&file, yard.to_string()).unwrap();
+        let mut capacity = Capacity {
+            vertices: 0,
+            indices: 0,
+            map_words: 0,
+        };
+        let annex = Annex::open(&file, &folder.join("village.json"), &mut capacity);
+        (serde_json::from_value(site).unwrap(), annex)
+    }
+
+    #[test]
+    fn a_yard_clears_its_ground_and_stands_on_that_of_the_village() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-annex-{}", std::process::id()));
+        let (mut site, annex) = files(&folder, |_| {});
+        let annex = annex.unwrap();
+        annex.clear(&mut site).unwrap();
+        // The bush within the outline is gone and so is its stem.
+        assert_eq!(site.plants.len(), 1);
+        assert_eq!(site.barriers, [[3., 0., 4., 1.]]);
+        let herbs: Vec<_> = site.patches["Herb"].iter().map(|r| r[0]).collect();
+        assert_eq!(herbs, [3., 4.]);
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let (parts, corners) = (scene.parts.len(), scene.vertices.len());
+        annex.append(&mut scene, &mut site).unwrap();
+        let part = scene.parts.last().unwrap();
+        assert_eq!((part.name.as_str(), part.count), ("Hurdle", 1));
+        assert_eq!(scene.vertices.last().unwrap().uv.z, 48.);
+        assert_eq!(*scene.indices.last().unwrap() as usize, corners + 2);
+        assert_eq!(site.instances.len(), 1);
+        assert_eq!(site.instances[0].prototype, parts);
+        assert_eq!(site.barriers.len(), 2);
+        // The second and the last point of its field lie no higher.
+        let up: Vec<_> = (site.height_mm.iter().enumerate())
+            .filter(|(_, z)| **z != 0)
+            .collect();
+        assert_eq!(up, [(7, &100), (13, &70)]);
+        let refused = [
+            ("/maps/0/1", json!("cd")),
+            ("/triangles", json!(2)),
+            ("/version", json!(2)),
+        ];
+        for (at, value) in refused {
+            let change =
+                |yard: &mut serde_json::Value| *yard.pointer_mut(at).unwrap() = value.clone();
+            assert!(files(&folder, change).1.is_err(), "{at}");
+        }
+        let (mut site, annex) = files(&folder, |yard| {
+            yard["bare"] = json!([[[-1, -2], [4, -2], [4, 2], [-1, 2]]]);
+            yard["patches"] = json!({});
+        });
+        assert!(annex.unwrap().clear(&mut site).is_err());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_point_is_found_within_an_outline_that_turns_back() {
+        let l = [[0., 0.], [3., 0.], [3., 1.], [1., 1.], [1., 3.], [0., 3.]];
+        for (p, within) in [
+            ([0.5, 2.5], true),
+            ([2.5, 0.5], true),
+            ([2., 2.], false),
+            ([-1., 0.5], false),
+        ] {
+            assert_eq!(inside(&l, p.into()), within, "{p:?}");
+        }
+    }
+}

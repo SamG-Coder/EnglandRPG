@@ -24,6 +24,9 @@ pub struct Cast {
     /// The horses that stand in the village, each with his `horse.json`.
     #[serde(default)]
     pub beasts: Vec<Role>,
+    /// The yard with the horses, which stands in the living village only.
+    #[serde(default)]
+    pub yard: Option<PathBuf>,
 }
 
 impl Cast {
@@ -45,6 +48,7 @@ impl Cast {
             );
             role.body = folder.join(&role.body);
         }
+        it.yard = it.yard.map(|file| folder.join(file));
         let mut names: Vec<_> = it.men.iter().map(|m| &m.who).collect();
         names.sort_unstable();
         names.dedup();

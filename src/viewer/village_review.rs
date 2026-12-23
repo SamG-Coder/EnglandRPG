@@ -20,6 +20,8 @@ pub(super) fn write_png(path: &Path, pixels: &[u8], [width, height]: [u32; 2]) -
     let mut encoder = png::Encoder::new(BufWriter::new(File::create_new(path)?), width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
+    // Tighter packing takes more than a second for 2560 by 1640 pixels.
+    encoder.set_compression(png::Compression::Fast);
     let mut writer = encoder.write_header()?;
     writer.write_image_data(pixels)?;
     writer.finish()?;
@@ -161,5 +163,53 @@ impl Live {
             self.save_presented(dir, name)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufReader, Cursor};
+
+    fn unpack(file: impl std::io::BufRead + std::io::Seek, bytes: usize) -> Vec<u8> {
+        let mut reader = png::Decoder::new(file).read_info().unwrap();
+        let mut pixels = vec![0; bytes];
+        let shown = reader.next_frame(&mut pixels).unwrap();
+        assert_eq!(shown.buffer_size(), bytes);
+        pixels
+    }
+
+    #[test]
+    fn fast_packing_keeps_every_pixel_of_a_picture() {
+        // Even sky, a slope and grain, because each is packed in another way.
+        let (width, height) = (320, 180);
+        let pixels: Vec<u8> = (0..width * height)
+            .flat_map(|i: u32| {
+                let (x, y) = (i % width, i / width);
+                let grain = (i.wrapping_mul(2_654_435_761) >> 24) as u8;
+                match y {
+                    0..60 => [90, 140, 210, 255],
+                    60..120 => [(x / 2) as u8, y as u8, (x + y) as u8, 255],
+                    _ => [grain, grain / 2, 255 - grain, 255],
+                }
+            })
+            .collect();
+
+        let name = format!("englandrpg-{}-packing.png", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        write_png(&path, &pixels, [width, height]).unwrap();
+        let fast = unpack(BufReader::new(File::open(&path).unwrap()), pixels.len());
+        std::fs::remove_file(path).unwrap();
+
+        let mut before = Vec::new();
+        let mut encoder = png::Encoder::new(&mut before, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&pixels).unwrap();
+        writer.finish().unwrap();
+        let before = unpack(Cursor::new(before), pixels.len());
+
+        assert!(fast == before && fast == pixels);
     }
 }

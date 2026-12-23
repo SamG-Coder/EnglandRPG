@@ -3,6 +3,7 @@
 //! Every decision falls on a whole tick of a fixed clock. A draw between two
 //! ticks only looks ahead, so the display rate cannot change the gait.
 mod contacts;
+mod curves;
 
 #[cfg(test)]
 mod tests;
@@ -42,7 +43,9 @@ pub(crate) struct Locomotion {
 struct Body {
     centre: Vec3,
     yaw: f32,
+    /// The side he keeps to the front, and the way he means to go.
     bearing: Option<f32>,
+    course: Option<f32>,
     turn: f32,
     /// Whole ticks, and the share of the next one when looking ahead.
     ticks: u64,
@@ -51,6 +54,9 @@ struct Body {
     gait: Pace,
     vital: Vital,
     height: f32,
+    /// The height without the rise and fall of his stride, and how fast it
+    /// changes.
+    level: f32,
     rise: f32,
     haste: [f32; 2],
     /// Only those who stand about have an eye for who comes past.
@@ -59,7 +65,10 @@ struct Body {
 
 /// How quickly he turns, and the most that he does, per second.
 const QUICK: [f32; 2] = [14., 8.4];
+const READY: [f32; 2] = [9., 5.4];
 const CALM: [f32; 2] = [4.2, 2.3];
+/// How hard he throws himself into a curve at a run, in m/s2.
+const CURVE: f32 = 10.;
 
 fn wrap(angle: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
@@ -67,6 +76,11 @@ fn wrap(angle: f32) -> f32 {
 
 fn gain(dt: f32, rate: f32) -> f32 {
     1. - (-dt * rate).exp()
+}
+
+/// The yaw of a man who faces this way.
+fn bearing(way: Vec2) -> f32 {
+    way.x.atan2(-way.y)
 }
 
 impl Locomotion {
@@ -77,6 +91,7 @@ impl Locomotion {
                 centre: feet,
                 yaw,
                 bearing: None,
+                course: None,
                 turn: 0.,
                 ticks: 0,
                 part: 0.,
@@ -84,8 +99,9 @@ impl Locomotion {
                 gait: Pace::default(),
                 vital: Vital::default(),
                 height: 0.,
+                level: 0.,
                 rise: 0.,
-                haste: QUICK,
+                haste: READY,
                 heed: None,
             },
             drawn: feet,
@@ -96,7 +112,22 @@ impl Locomotion {
 
     /// He takes his time to turn round, or is quick again.
     pub(crate) fn calm(&mut self, calm: bool) {
-        self.body.haste = if calm { CALM } else { QUICK };
+        self.body.haste = if calm { CALM } else { READY };
+    }
+
+    /// He means to go this way and turns to it before his feet do.
+    pub(crate) fn head(&mut self, way: Option<Vec2>) {
+        self.body.course = way.filter(|d| d.length_squared() > 1e-6).map(bearing);
+    }
+
+    /// Where his body faces.
+    pub(crate) fn facing(&self) -> Vec2 {
+        Vec2::from_angle(self.body.yaw).rotate(Vec2::NEG_Y)
+    }
+
+    /// He keeps no side to the front, but turns to wherever he goes.
+    pub(crate) fn is_free(&self) -> bool {
+        !self.body.gait.guard && self.body.bearing.is_none()
     }
 
     /// Somebody who stands about. He takes his time to turn round.
@@ -182,7 +213,7 @@ impl Locomotion {
     /// or retreat. Ground contacts still determine when either foot lifts.
     pub(crate) fn face(&mut self, direction: Vec2) {
         if direction.length_squared() > 1e-6 {
-            self.body.bearing = Some(direction.x.atan2(-direction.y));
+            self.body.bearing = Some(bearing(direction));
             self.body.gait.guard = true;
             self.body.gait.laden = true;
         }
@@ -197,9 +228,7 @@ impl Locomotion {
 
     /// Keep this side to the front, whichever way he goes, or none.
     pub(crate) fn front(&mut self, direction: Option<Vec2>) {
-        self.body.bearing = direction
-            .filter(|d| d.length_squared() > 1e-6)
-            .map(|d| d.x.atan2(-d.y));
+        self.body.bearing = direction.filter(|d| d.length_squared() > 1e-6).map(bearing);
         self.body.gait.guard = false;
     }
 }
@@ -208,6 +237,7 @@ impl Body {
     /// Take up a stance on both feet.
     fn stand(&mut self, rig: &Walk, ground: &impl Fn(Vec2) -> f32) {
         let n = Nature::of(rig);
+        self.gait.nature = n;
         self.gait.splay = [0, 1].map(|i| n.splay(i));
         self.gait.alert = f32::from(u8::from(self.gait.guard));
         self.vital = if self.gait.guard {
@@ -264,52 +294,71 @@ impl Body {
     }
 
     fn steer(&mut self, velocity: Vec2, dt: f32) {
-        // With a sword hanging from his hand he does not throw himself round.
-        let most = if self.gait.laden && !self.gait.guard {
-            65. * dt
-        } else {
-            f32::INFINITY
-        };
-        if self.bearing.is_none() && velocity.length_squared() < 0.0001 {
+        // He throws himself round on guard. Otherwise his weight has to come
+        // along.
+        let free = !self.gait.guard;
+        let most = if free { 45. * dt } else { f32::INFINITY };
+        let moves = velocity.length_squared() >= 0.0001;
+        // Where his weight still takes him with speed he cannot face away.
+        let goes = bearing(velocity);
+        let speed = velocity.length();
+        let aside = PI + (0.45 - PI) * ramp(1., 2.6, speed);
+        let course = |way: f32| goes + wrap(way - goes).clamp(-aside, aside);
+        let own = self.course.map(course).or(moves.then_some(goes));
+        let Some(target) = self.bearing.or(own) else {
             self.turn -= (self.turn * gain(dt, 16.)).clamp(-most, most);
+            if free {
+                self.yaw = wrap(self.yaw + self.turn * dt);
+            }
             return;
-        }
-        let target = self
-            .bearing
-            .unwrap_or_else(|| velocity.x.atan2(-velocity.y));
+        };
         // An about-turn could go either way. He carries on the way he is
         // already turning, or else goes to his left. Rounding never decides.
         let way = if self.turn < -0.3 { -0.4 } else { 0.4 };
         let delta = wrap(target - self.yaw - way) + way;
-        let [eager, most_turn] = self.haste;
+        let [eager, most_turn] = if free { self.haste } else { QUICK };
+        let most_turn = if free {
+            most_turn.min(CURVE / velocity.length().max(0.1))
+        } else {
+            most_turn
+        };
         let speed = (delta * eager).clamp(-most_turn, most_turn);
-        self.turn += ((speed - self.turn) * gain(dt, 38.)).clamp(-most, most);
-        let advance = (self.turn * dt).clamp(-delta.abs(), delta.abs());
-        self.yaw = wrap(self.yaw + advance);
+        let follow = if free { 20. } else { 38. };
+        self.turn += ((speed - self.turn) * gain(dt, follow)).clamp(-most, most);
+        // Walking freely he swings a little past and comes back.
+        let past = if free { PI } else { delta.abs() };
+        self.yaw = wrap(self.yaw + (self.turn * dt).clamp(-past, past));
     }
 
     fn drive(&self) -> Drive {
         let g = &self.gait;
         Drive {
             time: (self.ticks as f64 + f64::from(self.part)) / f64::from(RATE),
-            beat: PI * g.phase,
+            beat: PI * g.beat(),
             amount: g.amount,
             run: g.run,
             drawn: g.drawn,
             swing: g.swing,
             shift: g.shift,
+            step: g.step,
+            thrust: Vec2::from_angle(-self.yaw).rotate(g.thrust),
             steering: (self.turn * 0.12).clamp(-1., 1.),
             vital: self.vital,
-            guard: ramp(0., 1., g.alert),
+            guard: g.wary(),
         }
     }
 
     /// The point the body stands over, between the feet and in motion a
-    /// little towards the one that carries it.
+    /// little towards the one that carries it. Walking freely he is a little
+    /// ahead of himself after each footfall, and leans where he throws his
+    /// weight.
     fn over(&self) -> Vec3 {
         let g = &self.gait;
-        let sway = (0.030 - 0.014 * g.run) * g.shift;
-        self.centre + Vec2::from_angle(self.yaw).extend(0.) * sway
+        let sway = g.either(0.020 - 0.009 * g.run, 0.030 - 0.014 * g.run) * g.shift;
+        let back = Vec2::new(0., -0.009 * self.drive().twice(1.82));
+        let across = Vec2::from_angle(self.yaw);
+        let own = across.rotate(back) + 0.08 * g.thrust;
+        self.centre + (across * sway + g.either(1., 0.) * own).extend(0.)
     }
 
     fn balance(&mut self, rig: &Walk, dt: f32) {
@@ -322,7 +371,10 @@ impl Body {
         let standing = centre.z - rig.sole_z;
         // On guard the knees stay bent, less so on the move.
         let flex = ramp(0., 1., g.alert) * (0.061 - 0.034 * g.amount);
-        let target = standing - flex + g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
+        let guarded = g.amount * (walk + g.run * (run - walk) - 0.244 * g.grade);
+        let free = g.bob - 0.244 * g.amount * g.grade;
+        let target = standing - flex + g.either(free, guarded);
+        let bob = g.either(g.bob, 0.);
         let inverse = Quat::from_rotation_z(-self.yaw);
         let mut limit = standing + 0.10;
         for (i, foot) in self.feet.as_mut().unwrap().iter_mut().enumerate() {
@@ -330,30 +382,35 @@ impl Body {
             let reach = |foot: &Foot| {
                 centre.z + leg.limit(pelvis, foot.local(centre, inverse, rig.sole_z).foot)
             };
-            let short = target.max(self.height) + 0.009 * self.gait.amount - reach(foot);
-            foot.relieve(short, centre, inverse, self.gait.run, dt);
+            let spare = self.gait.either(0.002, 0.009) * self.gait.amount;
+            let short = target.max(self.height) + spare - reach(foot);
+            foot.relieve(short, centre, inverse, &self.gait, dt);
             limit = limit.min(reach(foot) + foot.slack());
         }
         let g = &self.gait;
         // A damped centre of mass can follow terrain without following every
         // little rut. Never ask either leg to extend past its two-link reach.
-        let cap = limit - 0.006 * g.amount;
-        let blend = (g.amount * 0.018 - (target - cap).abs()).max(0.);
-        let goal = target.min(cap) - blend * blend / 0.072;
+        let cap = limit - g.either(0.002, 0.006) * g.amount;
+        let soft = g.either(0.008, 0.018);
+        let blend = (g.amount * soft - (target - cap).abs()).max(0.);
+        let goal = target.min(cap) - blend * blend / (4. * soft);
+        // The rise and fall of the stride itself does not wait for that.
+        let goal = goal - bob;
         if dt == 0. {
-            self.height = goal;
+            self.level = goal;
         } else {
             let rate = 35. + 13. * g.run;
-            let lag = self.height - goal;
+            let lag = self.level - goal;
             let b = self.rise + rate * lag;
             let decay = (-dt * rate).exp();
             let z = goal + (lag + dt * b) * decay;
             self.rise = (self.rise - rate * b * dt) * decay;
-            self.height = z.min(cap);
-            if z > cap {
+            self.level = z.min(cap - bob);
+            if z > cap - bob {
                 self.rise = self.rise.min(0.);
             }
         }
+        self.height = self.level + bob;
         let root = centre.truncate().extend(self.height);
         for (i, foot) in self.feet.as_mut().unwrap().iter_mut().enumerate() {
             let leg = Leg::new(side(i), rig.stature);

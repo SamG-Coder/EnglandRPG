@@ -1,6 +1,8 @@
 use super::*;
 use crate::people::tests::crowding;
 
+mod angles;
+
 fn level() -> Walk {
     let mut walk = super::super::tests::level(0.0146);
     walk.sole_z = -0.0205;
@@ -50,7 +52,7 @@ fn walk_rolls_over_a_fixed_sole_and_running_has_flight_at_every_rate() {
         for speed in [1.85, 4.] {
             let dt = 1. / hz as f32;
             let mut actor = Locomotion::new(Vec3::ZERO, 0.);
-            let mut previous = [[Vec3::Z; 2]; 2];
+            let mut previous = [[Vec3::Z; 3]; 2];
             let mut impacts = Vec::new();
             let mut double = 0;
             let mut flight = 0;
@@ -66,7 +68,8 @@ fn walk_rolls_over_a_fixed_sole_and_running_has_flight_at_every_rate() {
                         f.placement(false)
                             .transform_point3(f.joints[limb(i) + bone].point(sole))
                     };
-                    let probes = [point(FOOT, 0.069), point(TOE, -0.157)];
+                    // Heel, ball of the toes and their tip.
+                    let probes = [point(FOOT, 0.069), point(TOE, -0.157), point(TOE, -0.205)];
                     for (a, b) in probes.iter().zip(last.iter()) {
                         assert!(a.z > -1e-5);
                         if a.z < 1e-7 && b.z < 1e-7 {
@@ -149,7 +152,8 @@ fn turn_across_a_slope_keeps_shoes_apart_then_settles_at_a_wall() {
             } else {
                 Vec2::NEG_X * 1.85
             };
-            velocity += (desired - velocity).clamp_length_max(24. * dt);
+            // As hard as he brakes from a run.
+            velocity += (desired - velocity).clamp_length_max(8. * dt);
             if t < 4. {
                 xy += velocity * dt;
             }
@@ -157,7 +161,9 @@ fn turn_across_a_slope_keeps_shoes_apart_then_settles_at_a_wall() {
             let motion = actor.step(&rig, origin, dt, ground);
             let f = &motion.frame;
             check_legs(f, rig.stature);
-            assert!((f.root.z - origin.z).abs() < 0.16);
+            // Sent back at once he goes backwards until he has turned round.
+            let low = f.root.z - origin.z;
+            assert!(low.abs() < 0.18, "{low} at {t} s, {hz} Hz");
             let boot = |i| {
                 let foot = f.joints[limb(i) + FOOT];
                 [0.028, -0.065, -0.135].map(|y| foot.point(Vec3::new(0.087 * side(i), y, 0.024)))

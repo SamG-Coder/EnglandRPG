@@ -7,7 +7,7 @@ use super::{
     ramp,
     stride::side,
 };
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 
 pub(crate) const PELVIS: usize = 0;
 pub(crate) const WAIST: usize = 1;
@@ -372,6 +372,8 @@ impl Walk {
             drawn: 0.,
             swing: -phase.cos() * amount,
             shift: phase.sin() * amount,
+            step: 0.66 * amount,
+            thrust: Vec2::ZERO,
             steering: 0.,
             vital: Vital::recorded(f64::from(time), self.at_ease(time)),
             guard: 0.,

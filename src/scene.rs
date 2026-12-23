@@ -8,6 +8,7 @@ use glam::{Vec3, Vec4};
 use serde::Deserialize;
 use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 
+mod annex;
 mod arms;
 mod beast;
 pub(crate) use beast::HERD;
@@ -295,14 +296,37 @@ fn read_geometry(
     ))
 }
 
+/// What only the living village has: the yard of the stable, and the horses,
+/// each with his `horse.json`.
+#[derive(Clone, Copy, Default)]
+pub struct Stable<'a> {
+    pub yard: Option<&'a Path>,
+    pub beasts: &'a [&'a Path],
+}
+
 impl Scene {
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(path, mesh_merge::Input::Original, None, &[], &[], &[], &[])
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Original,
+            None,
+            &[],
+            &[],
+            &[],
+            Stable::default(),
+        )
     }
 
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        let input = mesh_merge::Input::Stream(dir);
-        Self::load_geometry(path, input, None, &[], &[], &[], &[])
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Stream(dir),
+            None,
+            &[],
+            &[],
+            &[],
+            Stable::default(),
+        )
     }
 
     #[cfg(test)]
@@ -314,20 +338,22 @@ impl Scene {
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
-        Self::load_with_beasts(path, pages, plants, residents, neighbours, objects, &[])
+        let none = Stable::default();
+        Self::load_with_stable(path, pages, plants, residents, neighbours, objects, none)
     }
 
-    /// A village with its people, and with horses behind them.
-    pub fn load_with_beasts(
+    /// The same with the yard and the horses of the living village.
+    pub fn load_with_stable(
         path: &Path,
         pages: Option<&Path>,
         plants: Option<&Path>,
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
-        beasts: &[&Path],
+        stable: Stable<'_>,
     ) -> Result<Self> {
-        if plants.is_none() && residents.is_empty() && objects.is_empty() {
+        let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
+        if bare && stable.yard.is_none() {
             ensure!(neighbours.is_empty(), "neighbours need a resident");
             return match pages {
                 None => Self::load(path),
@@ -335,7 +361,7 @@ impl Scene {
             };
         }
         let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours, objects, beasts)
+        Self::load_geometry(path, input, plants, residents, neighbours, objects, stable)
     }
 
     /// Everybody who walks on two legs. The beasts come after them.
@@ -356,8 +382,16 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        let input = mesh_merge::Input::Pack(dir);
-        Self::load_geometry(path, input, None, &[], &[], &[], &[]).map(drop)
+        Self::load_geometry(
+            path,
+            mesh_merge::Input::Pack(dir),
+            None,
+            &[],
+            &[],
+            &[],
+            Stable::default(),
+        )
+        .map(drop)
     }
 
     fn load_geometry(
@@ -367,7 +401,7 @@ impl Scene {
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
-        beasts: &[&Path],
+        stable: Stable<'_>,
     ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
@@ -408,6 +442,10 @@ impl Scene {
         let materials = path.with_extension("maps");
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
+        let Stable { yard, beasts } = stable;
+        let yard = yard
+            .map(|file| annex::Annex::open(file, &path, &mut capacity))
+            .transpose()?;
         ensure!(
             residents.len() <= FIGHTERS && neighbours.len() <= resident::NEIGHBOURS,
             "too many residents"
@@ -529,7 +567,13 @@ impl Scene {
             )?,
         }
         if let Some(mut site) = scene.site.take() {
+            if let Some(yard) = &yard {
+                yard.clear(&mut site)?;
+            }
             site.place(&mut scene, &path)?;
+            if let Some(yard) = yard {
+                yard.append(&mut scene, &mut site)?;
+            }
             scene.site = Some(site);
             crate::load_mark("trees planted");
         }

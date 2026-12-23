@@ -9,11 +9,11 @@ the face that strikes looks to +X. The tongs begin in the middle of the grip
 and their jaws open along X. Part 0 has its jaw on +X and part 1 on -X: turned
 by B about the Y axis through the rivet the one opens, and by -B the other.
 
-E: a smith of the Middle Ages held the iron with tongs and worked with a
-sledgehammer, lighter hammers, punches and drifts (I. H. Goodall, The Medieval
-Blacksmith and his Products, in Medieval Industry, CBA 40, 1981). I know this
-from a short extract and have not seen pictures of the finds. C: all measures
-and shapes.
+R: a smith of the Middle Ages held the iron with tongs and worked with a
+sledgehammer, lighter hammers, punches and drifts. I have read this in a short
+extract from I. H. Goodall, The Medieval Blacksmith and his Products (Medieval
+Industry, CBA 40, 1981), and have not seen the finds. C: all measures and
+shapes.
 """
 from pathlib import Path
 import sys

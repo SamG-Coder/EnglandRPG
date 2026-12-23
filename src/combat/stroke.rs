@@ -778,6 +778,11 @@ impl Stroke {
         };
     }
 
+    /// He neither strikes nor covers himself, and nobody threatens him.
+    pub fn at_peace(&self) -> bool {
+        self.peace
+    }
+
     /// The sword hangs as at peace.
     pub fn sunk(&self) -> bool {
         self.sunk >= 1.

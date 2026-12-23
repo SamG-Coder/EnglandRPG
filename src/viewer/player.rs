@@ -1,6 +1,9 @@
 //! Camera-relative movement. The support point, skeleton and orbit lens
 //! each have their own frame of reference. Only the first steers the player.
-use super::{Footing, Renderer, chase, input::CameraKeys};
+use super::{
+    Footing, Renderer, chase,
+    input::{Body, CameraKeys, turned},
+};
 use crate::{
     footing::EYE,
     people::{Frame, Hold, Locomotion, Motion, Walk},
@@ -115,11 +118,18 @@ impl Player {
             self.stop();
             return eye;
         }
+        self.gait.head(Some(left));
         let stop = way
             .front
             .map_or(f32::INFINITY, |_| (2. * BRAKE * far).sqrt());
+        // Over the last bit he steps aside or back if he has to.
+        let most = if self.gait.is_free() {
+            STROLL * turned(self.gait.facing().angle_to(left))
+        } else {
+            STROLL
+        };
         let speed = self.velocity.length() + GAIN * dt;
-        let step = speed.min(STROLL).min(stop) * dt;
+        let step = speed.min(most).min(stop) * dt;
         let next = floor.step(eye, (left * (step / far).min(1.)).extend(0.));
         self.velocity = (next - eye).with_z(0.) / dt;
         next
@@ -139,6 +149,7 @@ impl Player {
 
     pub fn stop(&mut self) {
         self.velocity = Vec3::ZERO;
+        self.gait.head(None);
     }
 
     /// A viewpoint change is a cut, not a stride between the two places.
@@ -160,7 +171,12 @@ impl Player {
         if dt == 0. || self.eye.distance_squared(control.eye) > 0.64 {
             self.stop();
         }
-        keys.walk_from(floor, control, dt, Some(&mut self.velocity))
+        self.gait.head(keys.way(control.forward));
+        let body = Body {
+            facing: self.gait.is_free().then(|| self.gait.facing()),
+            velocity: &mut self.velocity,
+        };
+        keys.walk_from(floor, control, dt, Some(body))
     }
 
     /// Step both feet towards the place the world admitted. A free-flight

@@ -62,7 +62,7 @@ pub struct Placement {
     pub matrix: Mat4,
 }
 
-fn drape([x, y, z, yaw, scale, dx, dy]: [f32; 7]) -> Result<Mat4> {
+pub(crate) fn drape([x, y, z, yaw, scale, dx, dy]: [f32; 7]) -> Result<Mat4> {
     let anchor = Vec3::new(x, y, z);
     ensure!(
         anchor.is_finite()

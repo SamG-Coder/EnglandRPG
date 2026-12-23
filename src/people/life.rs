@@ -37,7 +37,7 @@ const STANCE: u64 = 33; // to 35
 
 /// A man's quirks, drawn from his height and his own number. Two men never
 /// move alike and one man always moves like himself, also in other clothes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Nature(u64);
 
 impl Nature {
@@ -239,6 +239,11 @@ pub(super) struct Drive {
     pub drawn: f32,
     pub swing: f32,
     pub shift: f32,
+    /// Metres from one footfall to the next.
+    pub step: f32,
+    /// How hard he gathers speed, brakes or turns, as a share of his weight.
+    /// To his left and to his back.
+    pub thrust: Vec2,
     pub steering: f32,
     pub vital: Vital,
     /// Up to one behind a weapon. The breath then comes with the fight.
@@ -249,6 +254,36 @@ impl Drive {
     /// How far his attention may wander from the way ahead.
     pub fn leisure(&self) -> f32 {
         (1. - self.guard) * (0.55 - 0.25 * self.run + 0.45 * self.vital.ease)
+    }
+
+    /// A wave that is highest so many radians after his right heel has come
+    /// down. The left heel follows after half a turn.
+    fn wave(&self, late: f32) -> f32 {
+        self.swing * late.cos() - self.shift * late.sin()
+    }
+
+    /// The same for what happens with either heel, two times in a turn.
+    pub fn twice(&self, late: f32) -> f32 {
+        let (c, s) = (self.swing, -self.shift);
+        ((c * c - s * s) * late.cos() + 2. * c * s * late.sin()) / self.amount.max(0.05)
+    }
+
+    /// Something that is not the same when he walks freely and on guard.
+    fn either(&self, free: f32, guarded: f32) -> f32 {
+        guarded * self.guard + free * (1. - self.guard)
+    }
+
+    /// How far he turns his hips with each step, how far the free one drops,
+    /// and how far he bends forward in them. On his way the hip goes ahead
+    /// with its own leg, at a run before it.
+    fn sways(&self) -> [f32; 3] {
+        let run = self.run;
+        let most = 0.118 * self.step.min(0.95) * (1. - run) + 0.11 * run;
+        [
+            most * self.wave(-0.75 * run),
+            0.066 * self.wave(0.88),
+            0.060 * run * self.amount + 0.012 * self.twice(0.9),
+        ]
     }
 }
 
@@ -262,13 +297,14 @@ impl Walk {
         let load = easy * n.load(d.time);
         // The free hip drops a moment after the weight has left it.
         let slack = easy * n.load(d.time - 0.17);
-        let turn = (0.094 + 0.023 * d.run) * d.swing + 0.050 * slack;
-        let tilt = -0.040 * d.shift - 0.095 * slack;
+        let [turn, drop, bow] = d.sways();
+        let turn = d.either(turn, (0.094 + 0.023 * d.run) * d.swing) + 0.050 * slack;
+        let tilt = d.either(drop, -0.040 * d.shift) - 0.095 * slack;
         let mut hips = Rigid::about(
             Vec3::Z * (0.876 + 0.696 * h),
             Quat::from_rotation_z(turn)
                 * Quat::from_rotation_y(tilt)
-                * Quat::from_rotation_x(-0.014 * easy),
+                * Quat::from_rotation_x(d.either(bow, 0.) - 0.014 * easy),
         );
         let still = 1. - d.amount.clamp(0., 1.);
         let sway = Vec2::new(
@@ -354,23 +390,42 @@ impl Walk {
         let air = (1. - d.guard) * n.air(&d.vital, t);
         let heave = heave(air);
         // The chest answers the hips late, and the arms later still.
-        let lag = |late: f32| d.swing * late.cos() - d.shift * late.sin();
+        let lag = |late: f32| d.wave(late);
         let twist = 1. + 0.29 * d.run;
-        let lean = d.amount * (0.042 + 0.109 * d.run);
-        let bank = d.steering * (0.04 + 0.09 * d.run) * d.amount;
-        let nod = d.amount * (2. * d.beat - 0.7).cos();
+        let nod = d.either(d.twice(0.7), d.amount * (2. * d.beat - 0.7).cos());
+        // He leans to where his weight has to go.
+        let lean = d.amount * d.either(0.042 + 0.088 * d.run, 0.042 + 0.109 * d.run)
+            + d.either(-0.20 * d.thrust.y, 0.);
+        let bank = d.either(
+            0.32 * d.thrust.x,
+            d.steering * (0.04 + 0.09 * d.run) * d.amount,
+        );
+        // Walking freely the chest keeps a way and a level of its own against
+        // the hips: against their turn, and a little over the leg that
+        // carries him.
+        let [turn, drop, bow] = d.sways();
+        let against = -(0.075 * d.step.min(0.95) * (1. - d.run) + 0.17 * d.run);
+        let [turned, tilted] = [against * d.wave(0.2) - turn, 0.028 * d.shift - drop];
         let stoop = n.bias(STOOP, 0);
         j[WAIST] = j[PELVIS].child(
             Vec3::Z * (0.965 + 0.69 * h),
-            yaw(-0.061 * twist * lag(0.16) + 0.046 * d.steering - 0.020 * load(0.26))
-                * roll(0.051 * d.shift + 0.52 * bank + 0.079 * load(0.24))
-                * pitch(0.62 * lean - 0.034 * easy),
+            yaw(
+                d.either(0.4 * turned, -0.061 * twist * lag(0.16)) + 0.046 * d.steering
+                    - 0.020 * load(0.26),
+            ) * roll(d.either(0.6 * tilted, 0.051 * d.shift) + 0.52 * bank + 0.079 * load(0.24))
+                * pitch(0.62 * lean - d.either(0.6 * bow, 0.) - 0.034 * easy),
         );
         j[CHEST] = j[WAIST].child(
             Vec3::Z * (1.175 + 0.79 * h),
-            yaw(-0.104 * twist * lag(0.36) + 0.062 * d.steering - 0.032 * load(0.32))
-                * roll(0.004 * d.shift + 0.48 * bank + 0.047 * load(0.34))
-                * pitch(0.38 * lean + 0.011 * nod + easy * (0.056 + 0.026 * stoop)),
+            yaw(
+                d.either(0.6 * turned, -0.104 * twist * lag(0.36)) + 0.062 * d.steering
+                    - 0.032 * load(0.32),
+            ) * roll(d.either(0.4 * tilted, 0.004 * d.shift) + 0.48 * bank + 0.047 * load(0.34))
+                * pitch(
+                    0.38 * lean - d.either(0.4 * bow, 0.)
+                        + d.either(0.016, 0.011) * nod
+                        + easy * (0.056 + 0.026 * stoop),
+                ),
         );
         self.inhale(j, air);
 
@@ -400,7 +455,9 @@ impl Walk {
             let trail = -s * lag(0.495) * vigour;
             let active = d.drawn;
             let still = 1. - d.amount.clamp(0., 1.);
-            let collar = yaw(-0.036 * twist * lag(0.30))
+            // Up to one with this arm in front of him.
+            let ahead = d.amount * (0.5 - 0.5 * trail.clamp(-1., 1.));
+            let collar = yaw(-d.either(0.060, 0.036) * twist * lag(0.30))
                 * roll(-s * (0.0075 * air + 0.012 * heave - 0.011 * (1. + own(CARRY + 4)) * easy));
             // An arm at rest hangs from the shoulder, not from the chest.
             let up = (chest * collar).conjugate() * Vec3::Z;
@@ -408,7 +465,8 @@ impl Walk {
                 Quat::IDENTITY.slerp(Quat::from_rotation_arc(Vec3::Z, up), 0.35 + 0.25 * still);
             let near = (0.060 + 0.014 * own(CARRY)) * (1. - 0.45 * d.amount) * (1. - active);
             let clearance = 0.024 + self.room() + 0.024 * d.amount + 0.057 * active - near;
-            let swing = (0.321 + 0.224 * d.run) * cycle;
+            let free = 0.40 * d.step.min(0.95) * (1. - d.run) + 0.50 * d.run;
+            let swing = d.either(free, 0.321 + 0.224 * d.run) * cycle;
             let lift = 0.066 * d.amount + 0.218 * active;
             // The arm over the standing leg bends more to pass the hip.
             let bend = still * (0.31 + 0.055 * own(CARRY + 1) + 0.035 * drift(DRIFT, 0.13))
@@ -426,11 +484,21 @@ impl Walk {
                             * (-0.010 + 0.030 * own(CARRY + 3) + 0.016 * drift(DRIFT + 1, 0.19)),
                 );
             let upper = |out: f32| raised * roll(-s * out) * yaw(-s * above * turned);
+            // The elbow gives as the arm comes forward, the more the longer
+            // his steps are, and the hand comes in before him.
+            let longer = (d.step.min(0.95) - 0.70) * (1. - d.run);
+            let gives = d.either(
+                (0.14 + 0.8 * longer).max(0.04) + 0.03 * active,
+                0.134 + 0.045 * active,
+            );
+            let bent = d.either(
+                (0.135 + 0.9 * longer).max(0.04) * d.amount + 1.05 * active,
+                0.20 * d.amount + 0.95 * active,
+            );
+            let inward = d.either((0.05 + 0.17 * active) * ahead, 0.);
             let fore = |out: f32| {
-                yaw(-s * (0.11 * active + (1. - above) * turned))
-                    * pitch(
-                        (0.134 + 0.045 * active) * trail - 0.20 * d.amount - 0.95 * active - bend,
-                    )
+                yaw(-s * (0.11 * active + inward + (1. - above) * turned))
+                    * pitch(gives * trail - bent - bend)
                     * roll(-s * out)
             };
             let mut arm = Arm {

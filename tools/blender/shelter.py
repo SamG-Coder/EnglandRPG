@@ -276,7 +276,7 @@ def weights():
     n, m = rough_lumps(q, 0.09, 91), rough_lumps(q, 0.03, 92)
     tone = np.array([1.10, 1.02, 0.86]) * (0.92 + 0.12 * n + 0.08 * m)[..., None]
     tone = mix(tone, np.array([0.42, 0.44, 0.33]), 0.65 * ease(0.0, 0.5, n + 0.3 * m))
-    stones = smithy.thrifty(*build.shell(points, uv, 1.0, np.clip(tone, 0.03, 1.95), crisp=False))
+    stones = smithy.thrifty(*build.shell(points, uv, 1.0, np.clip(tone, 0.03, 1.95), edges="none"))
     return logs, stones
 
 

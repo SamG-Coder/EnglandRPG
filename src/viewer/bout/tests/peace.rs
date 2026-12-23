@@ -72,8 +72,13 @@ fn combat_he_turns_away_and_goes_his_way() {
     assert!(seen[55..].iter().all(|s| !s.guard), "he stays on guard");
     assert!(seen[55].off > 90., "the view turned {:.0}", seen[55].off);
     let (walk, run) = (&seen[130..175], &seen[215..270]);
-    assert!(walk.iter().all(|s| (1.7..2.).contains(&s.pace)));
-    assert!(run.iter().all(|s| (3.7..4.3).contains(&s.pace)));
+    // At peace he walks at 1.6 m/s. His hips go ahead and fall back a little
+    // with every step.
+    for (seen, speed, sway) in [(walk, 1.6, 0.25), (run, 4., 0.45)] {
+        let pace = seen.iter().map(|s| s.pace).sum::<f32>() / seen.len() as f32;
+        assert!((pace - speed).abs() < 0.15, "he goes at {pace:.2} m/s");
+        assert!(seen.iter().all(|s| (s.pace - pace).abs() < sway));
+    }
     let aside = (walk.iter().chain(run)).fold(0f32, |m, s| m.max(s.aside));
     assert!(aside < 14., "he goes {aside:.0} degrees aside");
     let tip = (walk.iter().chain(run)).fold(0f32, |m, s| m.max(s.tip));
