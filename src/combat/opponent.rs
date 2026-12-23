@@ -82,6 +82,8 @@ pub(super) struct Opponent {
     /// Where the others are who go at the player with him, whether it is his
     /// turn to come in, and whether he may strike at this moment (`ring`).
     pub crowd: Vec<Vec2>,
+    /// Nobody steps on these: whoever lies there, and whoever only stands by.
+    pub shuns: Vec<Vec2>,
     pub may: bool,
     pub now: bool,
     /// He has begun a blow in this step.
@@ -141,6 +143,7 @@ impl Opponent {
             draws: false,
             hunts: false,
             crowd: vec![],
+            shuns: vec![],
             may: true,
             now: true,
             begins: false,
@@ -277,10 +280,11 @@ impl Opponent {
         let beaten = !rival.has_sword() && !self.hunts || hurt;
         let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
         let sore = self.ready && near && brawl::has_enough(rival);
-        self.despair = if (pressed && beaten || sore) && able {
-            self.despair + dt
-        } else {
-            0.
+        self.despair = match (able, sore) {
+            (true, _) if sore || pressed && beaten => self.despair + dt,
+            // Whoever is struck again and again does not begin anew each time.
+            (false, true) => self.despair,
+            _ => 0.,
         };
         self.despair > KNOWS
     }
@@ -357,7 +361,7 @@ impl Opponent {
             };
             going.map_or(back, |[wish, _]| wish)
         };
-        let velocity = if self.crowd.is_empty() {
+        let velocity = if self.crowd.is_empty() || rival.response.down() {
             velocity
         } else {
             self.makes_room(velocity, eye.truncate(), dt)

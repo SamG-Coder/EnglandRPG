@@ -40,9 +40,9 @@ fn stage(cast: &[&'static str; 6]) -> Stage {
         )
     });
     let who = cast[1..].iter().zip(ids);
-    let rounds: Vec<String> =
-        (who.map(|(who, id)| format!(r#"{{ "who": "{who}", "pace": 1.3, "work": "{id}" }}"#)))
-            .collect();
+    let rounds: Vec<String> = (who
+        .map(|(who, id)| format!(r#"{{ "who": "{who}", "pace": 1.3, "work": "{id}" }}"#)))
+    .collect();
     let rounds = format!(
         r#"{{ "about": "", "days": [{}], "rounds": [{}] }}"#,
         days.join(","),

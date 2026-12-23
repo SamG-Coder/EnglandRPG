@@ -59,6 +59,8 @@ const ASIDE: [f32; 2] = [50., 150.];
 /// front to him, in metres and radians.
 const MEANS: f32 = 1.9;
 const BESIDE: f32 = 1.05;
+/// Whoever goes faster than this swings his arms, in metres a second. C
+const RUNS: f32 = 2.2;
 /// Metres between the two from which a quick and a heavy blow land well, with
 /// the elbow nearly straight, and how fast he steps in for that. The hips of a
 /// boxer go forward at 1.6 m/s (Cheraghi 2014). R
@@ -557,12 +559,13 @@ impl Fighter {
     }
 
     /// The same for somebody who means to go at the player. His hands sink as
-    /// soon as that one lies there.
+    /// soon as that one lies there, and while he has to run after him.
     pub(super) fn aims(&mut self, mind: &Opponent, player: &Self, eye: Vec3, may: bool) {
         let near = (mind.eye - eye).truncate().length() < MEANS;
         let up = may && !player.response.down();
         let aim = mind.means().place(player).filter(|_| near && up);
-        self.raises(up && mind.boxes(), aim);
+        let runs = self.support.velocity().length() > RUNS;
+        self.raises(up && mind.boxes() && !runs, aim);
     }
 }
 
@@ -589,7 +592,9 @@ impl Duel {
     /// Where a fist has met somebody since the last time that this was asked.
     pub(crate) fn met(&mut self) -> Option<Vec3> {
         let men = self.led().chain([self.who[0]]).collect::<Vec<_>>();
-        let mut met = men.into_iter().map(|man| self.man_mut(man)?.fists.met.take());
+        let mut met = men
+            .into_iter()
+            .map(|man| self.man_mut(man)?.fists.met.take());
         met.find_map(|it| it)
     }
 
@@ -667,7 +672,9 @@ impl Duel {
             self.lands(own, men[k], &touch, others[k]);
         }
         for (man, frame) in men.into_iter().zip(&mut others) {
-            let it = self.man(man).and_then(|it| it.touches(frame, &self.fighters[0], player, dt));
+            let it = self
+                .man(man)
+                .and_then(|it| it.touches(frame, &self.fighters[0], player, dt));
             let Some(touch) = it else { continue };
             if let Some(it) = self.man_mut(man) {
                 it.holds_back(frame, touch.share);
@@ -700,7 +707,9 @@ impl Duel {
         let felt = joules * armour::felt(touch.cover, false).max(0.25);
         let ahead = frame.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
         let seen = (wary || shown) && ahead.dot(-way) > 0.35;
-        let Some(other) = self.man_mut(to) else { return };
+        let Some(other) = self.man_mut(to) else {
+            return;
+        };
         other.struck_by = Some(by);
         other.fists.taken += 1;
         other.fists.met = Some(touch.at);

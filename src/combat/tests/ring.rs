@@ -130,7 +130,12 @@ impl Yard {
 
 /// So many blows at the most begin within half a second.
 fn most_at_once(begun: &[(f32, usize)]) -> usize {
-    let within = |t: f32| begun.iter().filter(|it| (t..t + 0.499).contains(&it.0)).count();
+    let within = |t: f32| {
+        begun
+            .iter()
+            .filter(|it| (t..t + 0.499).contains(&it.0))
+            .count()
+    };
     begun.iter().map(|it| within(it.0)).max().unwrap_or(0)
 }
 
@@ -174,18 +179,21 @@ fn a_ring_of_them_leaves_room_and_strikes_in_turn() {
 fn fights(count: usize, every: usize) -> (bool, f32, [usize; 2]) {
     let mut it = Yard::new(count, 2.6);
     let mut own = 0;
-    while it.time() < 60. {
+    while it.time() < 40. {
         if it.duel.down() || it.up().next().is_none() {
             break;
         }
         it.turns();
-        if it.steps % every == 0 && it.steps > 40 {
+        if it.steps.is_multiple_of(every) && it.steps > 40 {
             it.duel.press(true);
             it.duel.press(false);
         }
         let way = it.look;
-        let far = it.up().map(|man| it.at(man).length()).fold(f32::MAX, f32::min);
-        it.step(if far > 1.25 { 1.4 * way } else { Vec2::ZERO });
+        let far = it
+            .up()
+            .map(|man| it.at(man).length())
+            .fold(f32::MAX, f32::min);
+        it.step(if far > 1. { 1.4 * way } else { Vec2::ZERO });
         own = own.max(it.hits(0));
     }
     let theirs = (1..=count).map(|man| it.hits(man)).sum();
@@ -203,7 +211,33 @@ fn he_wins_against_one_and_hardly_against_five() {
     let paces = [45, 54, 66, 80];
     let won = [1, 2, 3, 5].map(|count| paces.iter().filter(|it| fights(count, **it).0).count());
     println!("won {won:?} out of {}", paces.len());
-    assert!(won[0] == paces.len() && won[3] <= 1);
+    assert!(won[0] == paces.len() && won[1] > 0 && won[3] <= 1);
+    // They do not let go of somebody who only holds his fists before him.
+    let (won, _, [_, theirs]) = fights(5, 0);
+    assert!(!won && theirs > 10);
+}
+
+/// Whoever comes at him goes round a man who lies between them.
+#[test]
+fn nobody_steps_on_a_man_who_lies_there() {
+    let mut it = Yard::new(3, 1.5);
+    it.duel.fells(2, 0, Did::Killed);
+    for _ in 0..240 {
+        it.step(Vec2::ZERO);
+    }
+    let lies = it.duel.man(2).unwrap().stretched().unwrap();
+    let mut near = f32::MAX;
+    // He goes to the other side of him.
+    for i in 0..600 {
+        let from = it.at(2).normalize_or(Vec2::Y);
+        it.step(if i < 200 { 1.2 * from } else { Vec2::ZERO });
+        for man in [1, 3].into_iter().filter(|_| i > 60) {
+            let at = it.duel.stands(man).unwrap().0.truncate();
+            near = lies.iter().map(|it| it.distance(at)).fold(near, f32::min);
+        }
+    }
+    println!("{near:.2} m from him");
+    assert!(near > 0.35);
 }
 
 #[test]
@@ -269,7 +303,11 @@ fn the_constable_has_the_place_until_a_cut_is_meant_for_somebody_else() {
         it.look = it.at(man).normalize();
         if i % 80 == 10 {
             it.duel.press(true);
-            assert_eq!(it.duel.second(), man, "whoever he strikes at takes the place");
+            assert_eq!(
+                it.duel.second(),
+                man,
+                "whoever he strikes at takes the place"
+            );
         }
         if i % 80 == 40 {
             it.duel.press(false);
@@ -309,7 +347,10 @@ fn they_run_after_him_and_leave_him_alone_when_he_is_down_or_gives_up() {
         let share = ((it.time() - 0.7) / 0.7).clamp(0., 1.);
         it.step(5. * share * way);
     }
-    let near = it.up().map(|man| it.at(man).length()).fold(f32::MAX, f32::min);
+    let near = it
+        .up()
+        .map(|man| it.at(man).length())
+        .fold(f32::MAX, f32::min);
     println!("{near:.2} m ahead of them, he lies {}", it.duel.down());
     assert!(near > 1.6 && !it.duel.down());
     // He gives up, or lies there.
@@ -423,4 +464,27 @@ fn with_a_push_of_the_mouse_he_goes_over_to_the_next_one() {
     let [a, b] = [before, after].map(|at| (at - it.eye).truncate());
     println!("{:.2} rad to the right", -a.angle_to(b));
     assert!(it.duel.on_guard() && -a.angle_to(b) > 0.3);
+}
+
+/// Microseconds for one step with so many of them. For the queue, when nobody
+/// else is at work.
+#[test]
+#[ignore]
+fn what_they_cost() {
+    for count in [1, 2, 3, 5, 7] {
+        let mut it = Yard::new(count, 1.5);
+        let mut longest = 0f64;
+        let begun = std::time::Instant::now();
+        for _ in 0..600 {
+            let now = std::time::Instant::now();
+            it.step(Vec2::ZERO);
+            longest = longest.max(now.elapsed().as_secs_f64());
+        }
+        let mean = begun.elapsed().as_secs_f64() / 600.;
+        println!(
+            "{count}: {:.0} µs a step, {:.0} at the most",
+            1e6 * mean,
+            1e6 * longest
+        );
+    }
 }

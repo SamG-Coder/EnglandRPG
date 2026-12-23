@@ -201,7 +201,10 @@ impl Fight {
         round.sort_by(|a, b| all[*a].far.total_cmp(&all[*b].far));
         round.truncate(MOST);
         round.extend(beside);
-        for &man in round.iter().filter(|i| foes.contains(i) && all[**i].far < BEGINS) {
+        for &man in round
+            .iter()
+            .filter(|i| foes.contains(i) && all[**i].far < BEGINS)
+        {
             duel.rouses(man);
         }
         duel.calls(round, foes);

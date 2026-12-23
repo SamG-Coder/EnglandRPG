@@ -1,7 +1,8 @@
 //! Several at once. One man has the place against the player. Everybody else
 //! who goes at him stands round him in a loose ring at arm's length, with his
 //! fists up and his face to him, and nobody in anybody's way. Not more than
-//! two of them come in at the same time, so that he can read it and get away.
+//! two or three of them come in at the same time, so that he can read it and
+//! get away.
 //! Whoever has a sword has the place before all others, because blades meet
 //! only there. Each goes on by the same steps as the two of the duel, so his
 //! feet, his fists and what they meet do not depend on the pictures.
@@ -12,21 +13,27 @@ use super::{
     mercy::Plea,
     opponent::Opponent,
 };
-use crate::ways::{Body, Course};
+use crate::{
+    people::joint::{CHEST, HEAD, PELVIS, THIGH, limb},
+    ways::{Body, Course},
+};
 use glam::{Vec2, Vec3};
 use std::iter;
 
 /// So many at the most stand round him beside the one in the place. C
 pub(crate) const MOST: usize = 7;
-/// So many come in at him at the same time, and no more of them begin a blow
-/// within so many seconds. C
+/// So many come in at him at the same time, and one more if there are at least
+/// so many of them. Never more than two begin a blow within half a second. C
 const COME: usize = 2;
+const MANY: usize = 4;
 const WITHIN: f32 = 0.5;
 /// Metres that they leave between each other, and how fast they make that
 /// room. Nobody comes nearer to anybody than `BODY`. C
 const SPACE: f32 = 1.0;
 const MAKES: f32 = 1.4;
 const BODY: f32 = 0.58;
+/// The same for somebody who lies there, and for one who only stands by. C
+const SHUNS: f32 = 0.46;
 /// Whoever stands so near to the straight way to him is in the way of a fist.
 const BARS: f32 = 0.34;
 /// Metres within which somebody can have the place.
@@ -61,6 +68,8 @@ pub(super) struct Ring {
     /// Who of them are, and who is to stand round him from the next picture on.
     foes: Vec<usize>,
     calls: Vec<usize>,
+    /// Where others stand who have no part in it.
+    by: Vec<Vec2>,
 }
 
 impl Default for Ring {
@@ -73,6 +82,7 @@ impl Default for Ring {
             hunted: false,
             foes: vec![],
             calls: vec![],
+            by: vec![],
         }
     }
 }
@@ -111,12 +121,13 @@ impl Opponent {
                 velocity += out.perp() * side * MAKES * (1. - far / SPACE);
             }
         }
-        for other in &self.crowd {
+        let all = self.crowd.iter().map(|at| (at, BODY));
+        for (other, room) in all.chain(self.shuns.iter().map(|at| (at, SHUNS))) {
             let way = at - *other;
             let far = way.length();
-            if far < BODY + 0.1 && dt > 0. {
+            if far < room + 0.1 && dt > 0. {
                 let way = way.normalize_or(Vec2::X);
-                let least = ((BODY - far) / dt).min(0.6);
+                let least = ((room - far) / dt).min(0.6);
                 velocity += way * (least - velocity.dot(way)).max(0.);
             }
         }
@@ -125,6 +136,20 @@ impl Opponent {
 }
 
 impl Fighter {
+    /// Where he lies, from his head to his knees.
+    pub(super) fn stretched(&self) -> Option<[Vec2; 4]> {
+        let frame = self.last.as_ref().filter(|_| self.response.down())?;
+        let h = self.walk.stature;
+        let at = |joint: usize, z: f32| frame.joint(joint).point(Vec3::Z * z).truncate();
+        let knees = [0, 1].map(|i| at(limb(i) + THIGH, 0.48 + 0.41 * h));
+        Some([
+            at(HEAD, 1.60 + h),
+            at(CHEST, 1.25 + 0.85 * h),
+            at(PELVIS, 0.95 + 0.7 * h),
+            knees[0].midpoint(knees[1]),
+        ])
+    }
+
     /// He lies there for good, or for now.
     fn lies_still(&self) -> bool {
         let still = self.fall.as_ref().is_some_and(|fall| fall.resting());
@@ -284,6 +309,7 @@ impl Duel {
 
     /// Others whom everybody here has to pass on his way.
     pub(crate) fn pass_by(&mut self, others: &[Body]) {
+        self.ring.by = others.iter().map(|it| it.at).collect();
         let led: Vec<usize> = self.led().collect();
         let bodies: Vec<Option<Body>> = led.iter().map(|man| self.body(*man)).collect();
         for (k, man) in led.into_iter().enumerate() {
@@ -389,7 +415,11 @@ impl Duel {
         let strikes = man.fists.busy() || man.stroke.aiming() || man.stroke.attacking();
         let same = self.ring.means.filter(|man| self.mind(*man).is_some());
         let stays = same.is_some_and(|man| !self.lies(man)) && (strikes || self.ring.turns > 0.);
-        self.ring.means = if stays { same } else { self.faced(LOSE).or(same) };
+        self.ring.means = if stays {
+            same
+        } else {
+            self.faced(LOSE).or(same)
+        };
     }
 
     /// One of those round him takes the place at once. The one who had it goes
@@ -463,15 +493,21 @@ impl Duel {
             Some((at, at.is_some() && mind.comes(it), may))
         };
         let men: Vec<_> = self.led().filter_map(state).collect();
+        let all = self.bench.iter().flatten().chain([&self.fighters[1]]);
+        let lying = all.filter_map(Fighter::stretched).flatten();
+        let shuns: Vec<Vec2> = self.ring.by.iter().copied().chain(lying).collect();
         let mut come = men.iter().filter(|it| it.1).count();
-        let minds = iter::once(&mut self.rival).chain(self.ring.men.iter_mut().map(|it| &mut it.mind));
+        let most = COME + usize::from(men.len() >= MANY);
+        let minds =
+            iter::once(&mut self.rival).chain(self.ring.men.iter_mut().map(|it| &mut it.mind));
         for (k, (mind, (_, comes, able))) in minds.zip(&men).enumerate() {
             let own = mind.eye.truncate();
             mind.crowd.clear();
             let others = men.iter().enumerate().filter(|(i, _)| *i != k);
             mind.crowd.extend(others.filter_map(|(_, it)| it.0));
+            mind.shuns.clone_from(&shuns);
             let free = !mind.crowd.iter().any(|other| bars(*other, own, him));
-            mind.may = *able && (*comes || free && come < COME);
+            mind.may = *able && (*comes || free && come < most);
             if mind.may && !comes && mind.wants_in() {
                 come += 1;
             }
@@ -514,7 +550,9 @@ impl Duel {
             let (menace, means) = (self.threatens(who), self.is_meant(who));
             let (player, ring) = (&self.fighters[0], &mut self.ring);
             let mind = &mut ring.men[k].mind;
-            let man = self.bench[who].as_mut().expect("he left his place to nobody");
+            let man = self.bench[who]
+                .as_mut()
+                .expect("he left his place to nobody");
             if let Some((feet, yaw)) = man.stands_up() {
                 mind.stands_up(&man.walk, feet, yaw, place.floor);
             }
