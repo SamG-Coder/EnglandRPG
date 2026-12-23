@@ -32,8 +32,10 @@ const HUNG: Mat4 = Mat4::from_cols(
 const ROOM: [f32; 2] = [0.11, 0.17];
 /// How high the flame stands on the torch.
 const TALL: f32 = 0.35;
-/// How quickly he turns into another way. See locomotion.rs.
+/// How quickly he turns into another way, and how much further he may turn
+/// than his speed in it tells. See locomotion.rs.
 const TURNS: f32 = 9.;
+const FURTHER: f32 = 1.5;
 /// The lens has to go so far round him, as a cosine, before he takes the
 /// other side.
 const OTHER: f32 = 0.25;
@@ -59,6 +61,9 @@ pub(super) struct Bearer {
     /// his throat is.
     stood: Option<Vec3>,
     speed: Vec3,
+    /// Where he faced then, and how quickly he turns.
+    faced: Option<Vec2>,
+    spin: f32,
     throat: Option<Vec3>,
     /// How far the walls around him keep him from holding it as usual.
     pressed: usize,
@@ -86,6 +91,8 @@ impl Bearer {
             from: None,
             stood: None,
             speed: Vec3::ZERO,
+            faced: None,
+            spin: 0.,
             throat: None,
             pressed: 0,
             ahead: 0.,
@@ -113,6 +120,10 @@ impl Bearer {
             if dt > 0. && way.length() < 0.4 + 9. * dt {
                 self.speed = way / dt;
             }
+        }
+        let front = (his.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y).truncate();
+        if let Some(was) = self.faced.replace(front).filter(|_| dt > 0.) {
+            self.spin = was.angle_to(front) / dt;
         }
         // Nobody brings a flame to his belt.
         if let Some(held) = self.holds.as_mut().filter(|_| should.is_none()) {
@@ -209,12 +220,15 @@ impl Bearer {
             [Grasp::Up(speed), Grasp::Through(speed)]
         };
         let holds = [usual, door, Grasp::Beside];
-        // He soon looks the way he goes.
-        let front = his.facing.unwrap_or(Quat::IDENTITY) * Vec3::NEG_Y;
+        // He soon looks the way he goes. If he turns before he goes, his turn
+        // tells how much of it is left.
+        let front = self.faced.unwrap_or(Vec2::NEG_Y);
         let turn = match speed > 0.1 {
-            true => front.truncate().angle_to(self.speed.truncate()),
+            true => front.angle_to(self.speed.truncate()),
             false => 0.,
         };
+        let left = (FURTHER * self.spin / TURNS).clamp(-1.2, 1.2);
+        let turn = if left.abs() > turn.abs() { left } else { turn };
         let free = |i: &usize| {
             let arm = LeftArm::settled(Some(holds[*i]));
             let shaft = self.walk.raise(&mut his.clone(), &arm);

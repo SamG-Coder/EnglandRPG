@@ -16,6 +16,52 @@ pub(super) const WALK_SPEED: f32 = 1.85;
 const RUN_SPEED: f32 = 4.;
 const LOAD_SPEED: f32 = 1.25;
 
+/// At peace he walks briskly. Any faster and people begin to run.
+const EASY_SPEED: f32 = 1.6;
+/// How much speed a walk and a run gain in a second, and how much he loses
+/// when he brakes.
+const GAINS: [f32; 2] = [4.5, 4.];
+const BRAKES: [f32; 2] = [5., 8.];
+/// How hard his feet push him to the side before they slip, in m/s2.
+const HOLD: f32 = 14.;
+/// His feet go this far aside from where he faces, in radians.
+const ASIDE: f32 = 0.35;
+
+/// The body that the keys have to move.
+pub(super) struct Body<'a> {
+    pub velocity: &'a mut Vec3,
+    /// Where he faces, when he goes there and nowhere else. On guard or with
+    /// both hands at a load he can go to any side.
+    pub facing: Option<Vec2>,
+}
+
+/// He turns before he goes. This much of his speed he takes up with the way
+/// he wants to go so far from the one that he faces.
+pub(super) fn turned(off: f32) -> f32 {
+    ((off.cos() + 0.35) / 1.35).clamp(0.08, 1.)
+}
+
+/// How a man goes on who wants to go like this but has to take his weight
+/// along.
+fn strides(now: Vec2, wish: Vec2, facing: Vec2, dt: f32) -> Vec2 {
+    let speed = now.length();
+    let (mut way, mut goal) = (now.normalize_or(facing), 0.);
+    if wish != Vec2::ZERO {
+        let off = facing.angle_to(wish);
+        let ahead = Vec2::from_angle(off.clamp(-ASIDE, ASIDE)).rotate(facing);
+        let along = if speed > 0. { way } else { ahead };
+        goal = wish.length() * turned(off) * along.dot(ahead).max(0.);
+        let most = HOLD / speed.max(0.5) * dt;
+        way = Vec2::from_angle(along.angle_to(ahead).clamp(-most, most)).rotate(along);
+    }
+    let runs = usize::from(speed > EASY_SPEED);
+    way * if goal > speed {
+        (speed + GAINS[runs] * dt).min(goal)
+    } else {
+        (speed - BRAKES[runs] * dt).max(goal)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct CameraKeys {
     pub(super) axes: Vec3, // strafe, forward, vertical
@@ -33,6 +79,10 @@ impl CameraKeys {
     }
     pub(super) fn takes_over(&self) -> bool {
         self.axes != Vec3::ZERO || self.yaw != 0. || self.tilt != 0.
+    }
+    /// Which way over the ground he wants to go from here, if any.
+    pub(super) fn way(&self, forward: Vec3) -> Option<Vec2> {
+        self.travel(forward, 1.).truncate().try_normalize()
     }
     fn travel(&self, forward: Vec3, dt: f32) -> Vec3 {
         let movement = forward * self.axes.y
@@ -92,11 +142,12 @@ impl CameraKeys {
         floor: &Footing,
         camera: scene::Camera,
         dt: f32,
-        mut velocity: Option<&mut Vec3>,
+        mut body: Option<Body>,
     ) -> (Vec3, bool) {
         let mut eye = floor.step(camera.eye, Vec3::ZERO);
         let landed = eye != camera.eye;
-        let still = self.axes == Vec3::ZERO && velocity.as_deref().is_none_or(|v| *v == Vec3::ZERO);
+        let rests = (body.as_ref()).is_none_or(|body| *body.velocity == Vec3::ZERO);
+        let still = self.axes == Vec3::ZERO && rests;
         if eye.truncate() != camera.eye.truncate() || still || dt == 0. {
             return (eye, landed);
         }
@@ -110,20 +161,30 @@ impl CameraKeys {
         for i in (0..steps).rev() {
             let (sin, cos) = (end - (i as f32 + 0.5) * turn).sin_cos();
             let forward = Vec3::new(sin, cos, 0.);
-            if let Some(v) = velocity.as_deref_mut() {
+            if let Some(Body {
+                velocity: v,
+                facing,
+            }) = &mut body
+            {
                 let target = self.travel(forward, 1.);
-                let acceleration = if target.dot(*v) < v.length_squared() {
-                    33.
+                let next = if let Some(facing) = *facing {
+                    let easy = if self.running || self.loaded {
+                        1.
+                    } else {
+                        EASY_SPEED / WALK_SPEED
+                    };
+                    strides(v.truncate(), easy * target.truncate(), facing, h).extend(0.)
+                } else if target.dot(**v) < v.length_squared() {
+                    v.move_towards(target, 33. * h)
                 } else {
-                    24.
+                    v.move_towards(target, 24. * h)
                 };
-                let next = v.move_towards(target, acceleration * h);
-                let distance = (*v + next) * (0.5 * h);
+                let distance = (**v + next) * (0.5 * h);
                 let moved = floor.step(eye, distance);
                 // Reject a blocked component immediately. No stored momentum
                 // into the wall, and no accidental acceleration along it.
                 let blocked = (eye + distance - moved).truncate();
-                *v = if blocked.length_squared() > 1.0e-9 {
+                **v = if blocked.length_squared() > 1.0e-9 {
                     let normal = blocked.normalize().extend(0.);
                     next - normal * next.dot(normal).max(0.)
                 } else {

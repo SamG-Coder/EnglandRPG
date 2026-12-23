@@ -185,7 +185,7 @@ fn no_joint_bends_further_than_is_easy() {
             let j = at(&walk, seat, &stood, how).joints;
             let bend = |i: usize| {
                 let own = j[carrier(i).unwrap()].undo().then(j[i]).rotation;
-                own.to_axis_angle().1.abs()
+                own.angle_between(Quat::IDENTITY)
             };
             let limbs = [0, 1].into_iter().flat_map(|i| {
                 [
