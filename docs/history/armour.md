@@ -99,8 +99,8 @@ What the game makes of it (`src/combat/armour.rs`). A blow has to spend this muc
 What the game makes of it (`src/combat/burden.rs`), for the 12.8 kg on his trunk and arms and the 3.5 kg on his head:
 
 - **R** His run is 5 per cent slower. The same legs have to drive a fifth more weight, so he starts, turns and stops more slowly and stands less firmly on one leg. A blow or a shove moves him less.
-- **R** He tires a third faster and needs a third longer to get his breath back.
-- **C** That the breath in a fight follows the energy measured at a walk. We found no measurement of men who strike in harness.
+- **R** Every stroke takes a third more of his breath.
+- **C** That the breath in a fight follows the energy measured at a walk, and that he gets it back at rest as fast as without the harness. We found no measurement of men who strike in harness.
 
 ## Sources
 

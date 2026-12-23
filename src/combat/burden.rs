@@ -1,6 +1,7 @@
 //! What the harness on a man costs him. He runs a little slower, starts and
-//! stops more slowly and is out of breath sooner. A blow moves him less. The
-//! measurements behind the figures stand in docs/history/armour.md.
+//! stops more slowly, and every stroke takes more of his breath. A blow moves
+//! him less. The measurements behind the figures stand in
+//! docs/history/armour.md.
 use super::support::MASS;
 use crate::people::Stance;
 use glam::Vec3;
@@ -49,13 +50,11 @@ impl Burden {
         1. - SLOWS * self.weight()
     }
 
-    /// How tired he is after a time that would have led from one to the other
-    /// without the weight.
+    /// How tired he is after an effort that would have led from one to the
+    /// other without the weight. At rest he gets his breath back as before.
     pub fn tire(self, from: f32, to: f32) -> f32 {
-        let more = 1. + BREATH * self.weight() / MASS;
-        let change = to - from;
-        let change = if change > 0. { change * more } else { change / more };
-        (from + change).clamp(0., 1.)
+        let more = BREATH * self.weight() / MASS;
+        (to + (to - from).max(0.) * more).min(1.)
     }
 }
 
@@ -73,7 +72,7 @@ mod tests {
     fn a_harness_costs_a_man_a_little_speed_and_a_third_more_breath() {
         assert!((0.94..0.96).contains(&HARNESS.pace()));
         assert!((HARNESS.tire(0.2, 0.3) - 0.3315).abs() < 0.001);
-        assert!((HARNESS.tire(0.3, 0.2) - 0.224).abs() < 0.001);
+        assert_eq!(HARNESS.tire(0.3, 0.2), 0.2);
         assert_eq!(HARNESS.tire(0.9, 1.), 1.);
         let bare = Burden::default();
         assert_eq!((bare.pace(), bare.tire(0.4, 0.5)), (1., 0.5));
