@@ -19,6 +19,8 @@ const LIST: &str = include_str!("../../assets/life/objects.json");
 /// Nothing longer than a man can be carried about, in metres from where it
 /// is held.
 const REACH: f32 = 2.;
+/// Bread falls into its bites, and each of them is a surface.
+const PIECES: usize = 24;
 /// Bytes of one unpacked file.
 const LARGEST: u64 = 256 << 20;
 
@@ -64,7 +66,8 @@ pub fn list() -> Result<Vec<Model>> {
     Ok(models)
 }
 
-/// Everything of one material, with the chart that belongs to it.
+/// Everything of one material, with the chart that belongs to it. Without one
+/// it has that of the surface before.
 pub(crate) struct Surface {
     pub layer: Layer,
     pub(super) chart: Vec<u32>,
@@ -92,24 +95,30 @@ fn read(bytes: &[u8]) -> Result<Vec<Surface>> {
         .read_to_end(&mut raw)?;
     let mut reader = raw.as_slice();
     let [count] = words(&mut reader)?;
-    ensure!((1..=8).contains(&count), "between one and eight materials");
-    let mut surfaces = Vec::with_capacity(count);
+    ensure!(
+        (1..=PIECES).contains(&count),
+        "between one and {PIECES} surfaces"
+    );
+    let mut surfaces: Vec<Surface> = Vec::with_capacity(count);
     for _ in 0..count {
         let mut name = [0; 16];
         reader.read_exact(&mut name)?;
         let name = std::str::from_utf8(&name)?.trim_end_matches('\0');
         let layer = serde_json::from_value(name.into())?;
         let [w, h] = words(&mut reader)?;
-        ensure!(
-            [w, h]
-                .iter()
-                .all(|n| (16..=2048).contains(n) && n.is_power_of_two()),
-            "an object's chart is {w} by {h}"
-        );
-        let mut chart = vec![0; 2 + w * h * 3];
-        chart[..2].copy_from_slice(&[w as u32, h as u32]);
-        reader.read_exact(bytemuck::cast_slice_mut(&mut chart[2..]))?;
-        map_entries(&chart)?;
+        let mut chart = vec![];
+        if [w, h] != [0, 0] || surfaces.is_empty() {
+            ensure!(
+                [w, h]
+                    .iter()
+                    .all(|n| (16..=2048).contains(n) && n.is_power_of_two()),
+                "an object's chart is {w} by {h}"
+            );
+            chart = vec![0; 2 + w * h * 3];
+            chart[..2].copy_from_slice(&[w as u32, h as u32]);
+            reader.read_exact(bytemuck::cast_slice_mut(&mut chart[2..]))?;
+            map_entries(&chart)?;
+        }
         let [points, faces] = words(&mut reader)?;
         ensure!(
             (3..=400_000).contains(&points) && (1..=800_000).contains(&faces),
@@ -157,9 +166,12 @@ impl Shelf {
 
     pub fn append(self, scene: &mut Scene) -> Result<()> {
         for (model, mut surfaces) in self.0 {
+            let mut address = 0;
             for it in &mut surfaces {
-                let chart = bytemuck::cast_slice(&it.chart);
-                let address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                if !it.chart.is_empty() {
+                    let chart = bytemuck::cast_slice(&it.chart);
+                    address = resident::place(&mut scene.maps, it.chart.len(), chart)?;
+                }
                 let start = scene.vertices.len() as u32;
                 for v in &mut it.vertices {
                     v.uv.z = map_address(address)?;
