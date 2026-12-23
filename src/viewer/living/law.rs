@@ -197,10 +197,10 @@ impl System for Law {
             *wait -= now.dt;
         }
         self.since += now.dt;
+        self.resists(now);
         self.blade(now);
         Self::blows(now);
         self.stays(now);
-        self.resists(now);
         self.closes_in(now);
         self.search_goes_on(now);
         self.suspicion_goes_on(now);
@@ -342,7 +342,7 @@ impl Law {
         }
     }
 
-    /// He has struck somebody, or worse. A killing is where the dead man lies.
+    /// He has struck somebody, or worse.
     fn blows(now: &mut Now) {
         let time = now.parish.now;
         for (to, what) in done(&now.parish.fight.news) {
@@ -355,6 +355,7 @@ impl Law {
                 // At his side it has done nothing.
                 let man = &now.parish.man;
                 let kind = (man.sword.as_ref().filter(|_| man.drawn)).map(|it| it.kind.clone());
+                // A killing is where the dead man lies.
                 let killed = minds::at(now, &to).filter(|_| what == What::Killed);
                 let at = killed.map_or(now.view.eye - EYE * Vec3::Z, |at| {
                     at.extend(now.floor.ground_height(at))

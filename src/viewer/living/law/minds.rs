@@ -478,6 +478,7 @@ impl Law {
         let there = self::at(now, now.parish.deeds[d].to.as_deref().unwrap_or_default());
         let deed = &mut now.parish.deeds[d];
         let (killed, place) = (deed.what == What::Killed, deed.place());
+        let gone = killed && there.is_none() && time.since(deed.when) > LATER;
         let sees = deed.is_open() && sights.contains_key(who);
         let kills = deed.what == What::Killed && sees;
         if is_guard(who) && !kills && !Self::reaches(deed, who) {
@@ -487,7 +488,7 @@ impl Law {
         let known = deed.known.get_mut(who)?;
         let ends = !(known.is_sure() || asks) || stays;
         let last = if killed { table() } else { home };
-        if killed && !ends && !sees && there.is_none() && known.there == place.to_array() {
+        if gone && !ends && !sees && known.there == place.to_array() {
             // Nobody lies there any more.
             known.there = home.to_array();
         }

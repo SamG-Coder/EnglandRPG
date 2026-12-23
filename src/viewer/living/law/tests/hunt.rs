@@ -203,6 +203,64 @@ fn he_lies_on_the_ground_and_they_have_him() {
     }
 }
 
+/// With his senses he would be on his feet again after some seconds. One of
+/// them is beside him before that, and holds him down.
+#[test]
+fn he_does_not_get_up_again_with_one_of_them_beside_him() {
+    let mut all = vec![];
+    for hz in [30f32, 60., 144.] {
+        let mut it = stage();
+        kills(&mut it, hz);
+        hears(&mut it, hz, "murder");
+        waits(&mut it, hz, |it| far(it, 1) < 2.);
+        it.bout.duel.fells(0, 1, Did::Felled);
+        all.push(waits(&mut it, hz, |it| it.living.parish.led.is_some()));
+        assert!(it.bout.duel.down() && !it.bout.duel.helpless());
+        ends_at_the_block(&mut it, hz, "John Carter");
+    }
+    assert!(all.iter().all(|t| (2. ..2.2).contains(t)), "{all:?}");
+}
+
+/// Nobody is with him so soon. He gets up, and it goes on as before.
+#[test]
+fn whoever_gets_up_before_they_are_there_has_them_after_him_again() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = stage();
+        kills(&mut it, hz);
+        hears(&mut it, hz, "murder");
+        it.moves(Vec2::new(22., 0.));
+        it.gets_up();
+        it.draw(1. / hz);
+        it.bout.duel.fells(0, 1, Did::Felled);
+        listen(&mut it, hz, 0.5);
+        assert!(it.bout.duel.down() && foes(&it).is_empty());
+        let up = waits(&mut it, hz, |it| !it.bout.duel.down());
+        assert!((2. ..5.).contains(&up) && it.living.parish.led.is_none());
+        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
+        waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
+        assert!(it.press(K::KeyX));
+        hears(&mut it, hz, "hold him");
+        ends_at_the_block(&mut it, hz, "John Carter");
+    }
+}
+
+#[test]
+fn whoever_he_strikes_down_goes_at_him_again_as_soon_as_he_is_up() {
+    for hz in [30f32, 60., 144.] {
+        let mut it = stage();
+        kills(&mut it, hz);
+        hears(&mut it, hz, "murder");
+        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
+        it.bout.duel.fells(1, 0, Did::Felled);
+        listen(&mut it, hz, 1.);
+        assert!(it.bout.duel.lies(1) && !foes(&it).contains(&"nicholas"));
+        let up = waits(&mut it, hz, |it| !it.bout.duel.lies(1));
+        assert!((1. ..5.).contains(&up), "{up}");
+        listen(&mut it, hz, 1.);
+        assert!(foes(&it).contains(&"nicholas"));
+    }
+}
+
 #[test]
 fn nobody_carries_him_home_who_is_hunted() {
     let mut it = stage();

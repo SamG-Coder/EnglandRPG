@@ -204,12 +204,14 @@ fn they_come_for_him_together_and_he_goes_with_them() {
 
 #[test]
 fn whoever_does_not_go_with_them_has_them_against_him() {
-    for (n, hz) in [(0, 30f32), (1, 60.), (2, 144.), (0, 144.)] {
+    for (n, hz) in [(0, 30f32), (1, 60.), (2, 144.), (3, 30.), (3, 144.)] {
         let mut it = is_asked(hz);
         match n {
             0 => assert!(it.press(K::KeyN)),
             1 => it.living.parish.man.drawn = true,
-            _ => strides(&mut it, hz, Vec2::new(-2.6, 0.), 6.),
+            2 => strides(&mut it, hz, Vec2::new(-2.6, 0.), 6.),
+            // The constable goes down from that, and is up again soon.
+            _ => it.bout.duel.fells(3, 0, Did::Struck),
         }
         waits(&mut it, hz, |it| foes(it) == ["alan", "henry-rogerson"]);
         assert!(it.living.parish.is_hunted() && it.living.parish.sought());

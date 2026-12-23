@@ -142,8 +142,9 @@ impl Law {
             return;
         };
         let draws = now.parish.man.drawn && !self.suspects.bare;
+        let strikes = !done(&now.parish.fight.news).is_empty();
         self.suspects.bare &= now.parish.man.drawn;
-        if draws || now.fights() {
+        if draws || strikes || now.fights() {
             self.lines.clear();
             self.speaks = 0.;
             if let Some(line) = words::replies(&asked, &now.parish.deeds[asked.deed], false) {
