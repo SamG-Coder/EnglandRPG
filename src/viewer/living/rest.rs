@@ -281,6 +281,9 @@ impl System for Rest {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        if let Some(bout) = &mut now.bout {
+            bout.duel.lay_aside(self.on);
+        }
         let (Some(seat), Some(walk)) = (self.seat, self.walk.clone()) else {
             return Ok(());
         };

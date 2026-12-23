@@ -751,6 +751,32 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
     }
 }
 
+/// Stones and a pot lie round the real fires. He finds a way to them from
+/// every side.
+#[test]
+fn he_goes_round_the_stones_to_light_it() {
+    for k in 0..8 {
+        let turn = k as f32 * std::f32::consts::FRAC_PI_4;
+        let hearth = 1.42 * Vec2::from_angle(turn);
+        let mut it = Alone::new(0., 60.);
+        let [x, y] = hearth.into();
+        it.floor = (it.floor.clone()).with_solids(&[[x - 0.88, y - 0.46, x + 0.55, y + 0.77]]);
+        it.view = chase::control(it.view.eye, hearth.extend(0.));
+        it.living.systems.torch.hearths = vec![hearth.extend(0.)];
+        it.press(K::KeyL);
+        it.wait(1.5);
+        assert_eq!(it.living.hint(), "X   Light the torch", "from {hearth}");
+        it.press(K::KeyX);
+        let mut seconds = 0.;
+        it.go(&[], 9., |now| {
+            seconds += f32::from(u8::from(!now.his().torch.as_ref().unwrap().lit)) / 60.;
+            assert!(now.floor.clear(now.view.eye.truncate()));
+        });
+        println!("{hearth:.2}: alight after {seconds:.2} seconds");
+        assert!(seconds < 6. && !it.living.keeps_him());
+    }
+}
+
 #[test]
 fn heavy_rain_puts_it_out_and_a_roof_keeps_it_alight() {
     let after = |rate: f32, roof: Walls| {

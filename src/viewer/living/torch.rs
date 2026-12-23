@@ -31,7 +31,7 @@ const CAUGHT: f32 = 0.9;
 const PRESSED: f32 = 0.6;
 /// How near his feet have to be to a hearth and to a torch on the ground to
 /// think of them, in metres.
-const HEARTH: f32 = 1.3;
+const HEARTH: f32 = 1.5;
 const GROUND: f32 = 1.2;
 /// Where he has the fire, or the shaft, when his hand is there: so far to his
 /// left and ahead. The shaft points that far to his left. See aloft.rs.
@@ -40,6 +40,8 @@ const SHAFT: Vec2 = Vec2::new(0.30, 0.36);
 const SLANT: f32 = 0.20;
 /// Other sides from which he does it if there is no room, in radians.
 const ROUND: [f32; 11] = [0., 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3];
+/// He goes round the stones of a hearth over a corner this far from the fire.
+const CORNERS: [f32; 2] = [1.4, 1.8];
 /// He gives up if he has not got there after so many seconds.
 const PATIENCE: f32 = 6.;
 /// From the middle of one to a wall beside it, in metres.
@@ -75,8 +77,10 @@ impl Act {
 #[derive(Clone, Copy, Debug)]
 struct Deed {
     act: Act,
-    /// Where he has to stand for it, and whether he does.
+    /// Where he has to stand for it, a corner before that, and whether he is
+    /// there.
     way: Option<Way>,
+    corner: Option<Vec2>,
     there: bool,
     /// Seconds he has been at it, and seconds that his hand has been where
     /// he needs it.
@@ -89,6 +93,7 @@ impl Deed {
         Self {
             act,
             way,
+            corner: None,
             there: way.is_none(),
             age: 0.,
             held: 0.,
@@ -96,17 +101,27 @@ impl Deed {
     }
 }
 
+/// Nothing is between him and this place.
+fn free(floor: &Footing, eye: Vec3, to: Vec2) -> bool {
+    let end = floor.step(eye, (to - eye.truncate()).extend(0.));
+    end.truncate().distance(to) < 0.01
+}
+
 /// Where he has to stand to have something so far to his left and ahead of
 /// him. He looks this way there if he can, or else about the way he goes.
-fn stand(now: &Now, at: Vec2, [left, ahead]: [f32; 2], best: Option<Vec2>) -> Option<Way> {
-    let from = now.view.eye;
-    let looks = now.view.forward.truncate().normalize_or(Vec2::NEG_Y);
-    let straight = (at - from.truncate()).normalize_or(looks);
+fn stand(
+    floor: &Footing,
+    from: scene::Camera,
+    at: Vec2,
+    [left, ahead]: [f32; 2],
+    best: Option<Vec2>,
+) -> Option<Way> {
+    let looks = from.forward.truncate().normalize_or(Vec2::NEG_Y);
+    let straight = (at - from.eye.truncate()).normalize_or(looks);
     let round = ROUND.map(|turn| Vec2::from_angle(turn).rotate(straight));
     best.into_iter().chain(round).find_map(|front| {
         let to = at - ahead * front - left * front.perp();
-        let end = now.floor.step(from, (to - from.truncate()).extend(0.));
-        (end.truncate().distance(to) < 0.01).then_some(Way {
+        free(floor, from.eye, to).then_some(Way {
             to,
             front: Some(front),
         })
@@ -235,11 +250,35 @@ impl Torch {
 
     /// Where he goes by himself.
     pub fn way(&self) -> Option<Way> {
-        self.deed?.way
+        let deed = self.deed?;
+        let corner = deed.corner.map(|to| Way { to, front: None });
+        corner.or(deed.way)
     }
 
-    fn to_hearth(&self, id: usize, now: &Now) -> Option<Way> {
-        stand(now, self.hearths.get(id)?.truncate(), FIRE.into(), None)
+    /// The way to a hearth, straight or round its stones over one corner.
+    fn to_hearth(&self, id: usize, now: &Now) -> Option<(Way, Option<Vec2>)> {
+        let at = self.hearths.get(id)?.truncate();
+        let way = |from| stand(now.floor, from, at, FIRE.into(), None);
+        if let Some(way) = way(now.view) {
+            return Some((way, None));
+        }
+        let eye = now.view.eye;
+        let corners = CORNERS.into_iter().flat_map(|far| {
+            let turn = std::f32::consts::TAU / 16.;
+            (0..16).map(move |k| at + far * Vec2::from_angle(k as f32 * turn))
+        });
+        let ways = corners.filter_map(|corner| {
+            let there = scene::Camera {
+                eye: corner.extend(eye.z),
+                ..now.view
+            };
+            let clear = free(now.floor, eye, corner);
+            let way = clear.then(|| way(there)).flatten()?;
+            let far = corner.distance(eye.truncate()) + corner.distance(way.to);
+            Some((far, way, corner))
+        });
+        ways.min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, way, corner)| (way, Some(corner)))
     }
 
     /// The way to a torch that lies there, so that its shaft comes into his
@@ -248,7 +287,7 @@ impl Torch {
         let it = self.fallen.iter().find(|it| it.copy == copy)?;
         let [along, at] = [it.rod.at().z_axis, it.rod.at().w_axis].map(|v| v.truncate().truncate());
         let front = Vec2::from_angle(-SLANT).rotate(along).try_normalize();
-        stand(now, at, SHAFT.into(), front)
+        stand(now.floor, now.view, at, SHAFT.into(), front)
     }
 
     /// All the flames that somebody hears who stands there.
@@ -303,7 +342,7 @@ impl Torch {
         });
     }
 
-    /// Whoever keeps watch has a lantern with him. C
+    /// Whoever keeps watch has a lantern with him. R
     fn hand_out(&mut self, parish: &mut Parish, cast: &[String]) {
         for (man, who) in self.men.iter_mut().zip(cast).skip(1) {
             let watches = watches(parish, who);
@@ -328,10 +367,12 @@ impl Torch {
             return;
         };
         deed.age += now.dt;
+        let feet = now.view.eye.truncate();
+        deed.corner = deed.corner.filter(|corner| corner.distance(feet) > 0.05);
         if let Some(Way { to, front }) = deed.way.filter(|_| !deed.there) {
             let ahead = his.facing.map(|q| (q * Vec3::NEG_Y).truncate());
             let turned = front.zip(ahead).is_none_or(|(a, b)| a.dot(b) > 0.995);
-            deed.there = turned && now.view.eye.truncate().distance(to) < 0.01;
+            deed.there = turned && feet.distance(to) < 0.01;
         }
         if deed.there && self.men[0].near(deed.act.hold()) {
             deed.held += now.dt;
@@ -439,14 +480,16 @@ impl System for Torch {
     }
 
     fn take(&mut self, id: usize, now: &mut Now) -> Result<()> {
-        let (act, way) = match id.checked_sub(self.hearths.len()) {
-            None => (Act::Light, self.to_hearth(id, now)),
+        self.deed = match id.checked_sub(self.hearths.len()) {
+            None => (self.to_hearth(id, now)).map(|(way, corner)| Deed {
+                corner,
+                ..Deed::new(Act::Light, Some(way))
+            }),
             Some(copy) => {
                 let copy = copy as u64;
-                (Act::Take(copy), self.to_fallen(copy, now))
+                (self.to_fallen(copy, now)).map(|way| Deed::new(Act::Take(copy), Some(way)))
             }
         };
-        self.deed = way.map(|way| Deed::new(act, Some(way)));
         Ok(())
     }
 
@@ -521,11 +564,11 @@ impl System for Torch {
             };
             let deed = self.deed.filter(|deed| i == 0 && deed.there);
             let act = deed.map(|deed| deed.act.hold());
-            let hips = frame.joint(joint::PELVIS);
+            let waist = frame.joint(joint::WAIST);
             man.go(thing.as_deref(), act, frame, lens, walls, dt);
-            let bent = frame.joint(joint::PELVIS);
-            if let Some(bout) = now.bout.as_mut().filter(|_| i == 0 && bent != hips) {
-                bout.bend(bent.then(hips.undo()));
+            let bent = frame.joint(joint::WAIST);
+            if let Some(bout) = now.bout.as_mut().filter(|_| i == 0 && bent != waist) {
+                bout.bend(bent.then(waist.undo()));
             }
             let Some(thing) = thing else {
                 man.burn(1., rain, dt);

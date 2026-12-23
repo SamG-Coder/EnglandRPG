@@ -421,8 +421,8 @@ impl Moment {
         }
     }
 
-    /// The player's hips have moved by so much, and the sword at his side
-    /// with them.
+    /// The player's waist has moved by so much, and the sword at his side
+    /// with it.
     pub(crate) fn bend(&mut self, by: Rigid) {
         self.swords[0] = by.then(self.swords[0]);
     }
