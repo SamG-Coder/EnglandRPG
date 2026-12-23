@@ -8,5 +8,9 @@
   { "id": "blue-cote", "name": "Blue cote", "sort": "clothes", "slot": "cote", "shown": ["blue-wool-cote"], "lies": "folded-blue", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
   { "id": "russet-cote", "name": "Russet cote", "sort": "clothes", "slot": "cote", "shown": ["russet-wool-cote"], "lies": "folded-russet", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
   { "id": "grey-cote", "name": "Grey cote", "sort": "clothes", "slot": "cote", "shown": ["grey-wool-cote"], "lies": "folded-grey", "price": [144, 192], "kilograms": 1.3, "basis": "E Putnam B 4, a tunic with a hood" },
-  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
+  { "id": "blue-hood", "name": "Blue hood", "sort": "clothes", "slot": "hood", "shown": ["blue-wool-hood"], "lies": "folded-blue", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
+  { "id": "russet-hood", "name": "Russet hood", "sort": "clothes", "slot": "hood", "shown": ["russet-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
+  { "id": "grey-hood", "name": "Grey hood", "sort": "clothes", "slot": "hood", "shown": ["grey-wool-hood"], "lies": "folded-grey", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
+  { "id": "madder-hood", "name": "Red hood", "sort": "clothes", "slot": "hood", "shown": ["madder-wool-hood"], "lies": "folded-russet", "price": [36, 48], "kilograms": 0.45, "basis": "R, a quarter of Putnam B 4, a tunic with a hood" },
+  { "id": "leather-girdle", "name": "Leather girdle", "sort": "clothes", "slot": "girdle", "shown": ["leather-girdle", "iron-buckle", "leather-purse"], "price": [8, 16], "kilograms": 0.25, "basis": "C, no price found" }
 ]
