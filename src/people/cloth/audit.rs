@@ -50,6 +50,7 @@ struct Item {
     vertices: usize,
     triangles: usize,
     fabric: Option<Fabric>,
+    spread: Option<f32>,
     sections: Vec<Section>,
 }
 
@@ -745,6 +746,10 @@ fn cuffs(m: &Mesh, points: &[Vec3], frame: &Frame, stature: f32) -> [f32; 2] {
 
 fn frames(fit: &Fitting) -> Result<Vec<Frame>> {
     let Ok(path) = std::env::var("CLOTH_POSES") else {
+        // He has everything on, so his arms make room for the thickest piece.
+        let own = fit.motion.spread();
+        let wide = fit.items.iter().filter_map(|i| i.spread);
+        fit.motion.make_room(wide.fold(own, f32::max) - own);
         let end = ((fit.motion.end() + 0.6) * 60.) as usize;
         let facing = Quat::from_rotation_z(fit.yaw);
         return Ok((0..end)
