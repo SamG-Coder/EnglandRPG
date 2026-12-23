@@ -51,7 +51,7 @@ const DOORWAY: Vec2 = Vec2::new(-51.3, 123.6);
 const NEAR: Vec2 = Vec2::new(-65., 126.);
 const OUTSIDE: Vec2 = Vec2::new(-74., 118.);
 
-fn day(day: i64, hour: f64) -> Moment {
+pub(super) fn day(day: i64, hour: f64) -> Moment {
     let (year, month) = (1368, 9);
     Moment::at(Date { year, month, day }, hour)
 }
@@ -85,7 +85,7 @@ fn lane(when: Moment, eye: Vec2) -> Stage {
 }
 
 /// The walls of the barn with its five doors open.
-fn manor(when: Moment, eye: Vec2) -> Stage {
+pub(super) fn manor(when: Moment, eye: Vec2) -> Stage {
     const DOORS: [[f32; 3]; 5] = [
         [-51.27, 123.57, 1.5],
         [-52.30, 132.86, 1.5],

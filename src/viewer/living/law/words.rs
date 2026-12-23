@@ -82,7 +82,6 @@ pub(super) fn cries(deed: &Deed, who: &str) -> String {
         What::Struck | What::Wounded if own => "Out, out. Help me.".into(),
         What::Struck => format!("Out, out. He has struck {}.", owner(deed)),
         What::Wounded => format!("Out, out. {} is bleeding.", name_of(deed)),
-        What::Killed => format!("Out, out. He has killed {}.", owner(deed)),
         _ => format!("Out, out. {} has drawn his sword.", will()),
     }
 }
@@ -158,6 +157,8 @@ pub(super) fn asks(asked: &Asked, deed: &Deed, costs: (Sentence, What), kinds: &
         }
         Wants::Sword => "Give me the sword. I keep it until somebody answers for you.".into(),
         Wants::Come => comes(deed, costs),
+        // Those who are after him have their own lines for it.
+        Wants::Yield => "Give yourself up.".into(),
     }
 }
 
@@ -193,6 +194,7 @@ pub(super) fn answers(asked: &Asked, deed: &Deed) -> String {
         ],
         Wants::Sword => ["Give up the sword", "Keep it"].map(String::from),
         Wants::Come => [format!("Go with {}", him(who)), "Refuse".into()],
+        Wants::Yield => return "Give up".into(),
     };
     format!("{yes}       N   {no}")
 }
@@ -216,7 +218,7 @@ pub(super) fn replies(asked: &Asked, deed: &Deed, yes: bool) -> Option<String> {
         }
         (Wants::Come, true) => "This way.".into(),
         (Wants::Come, false) => "Hold him.".into(),
-        (Wants::Word, _) | (_, false) => return None,
+        (Wants::Word | Wants::Yield, _) | (_, false) => return None,
     };
     Some(line)
 }

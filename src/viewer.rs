@@ -1019,11 +1019,15 @@ impl Live {
             if !offer.is_empty() {
                 hint = offer;
             }
-            // At peace his work comes first.
+            // At peace his work comes first. When they call on him to give up he
+            // can do so in a fight as well.
             if let Some(bout) = &self.bout
                 && (hint.is_empty() || bout.duel.on_guard() || bout.duel.down())
             {
-                hint = bout.duel.hint();
+                let own = bout.duel.hint();
+                if !(own.is_empty() && living.is_some_and(living::Living::is_called)) {
+                    hint = own;
+                }
             }
             let duel = self.bout.as_ref().map(|bout| &bout.duel);
             let fallen = duel.is_some_and(|duel| duel.down());

@@ -68,6 +68,8 @@ pub(super) struct Opponent {
     /// Somebody has called him against the player. Bare hands alone are no
     /// reason for him to reach for his sword.
     pub draws: bool,
+    /// The player has killed somebody, and he is after him with others.
+    pub hunts: bool,
     /// Seconds since he last had a reason to be on guard, and for how long he
     /// has seen that he cannot win.
     quiet: f32,
@@ -121,6 +123,7 @@ impl Opponent {
             spares: false,
             waits: false,
             draws: false,
+            hunts: false,
             quiet: 0.,
             despair: 0.,
             wounds: 0,
@@ -165,6 +168,7 @@ impl Opponent {
             skill: self.skill,
             dice: self.dice,
             ready: false,
+            hunts: self.hunts,
             wounds: next.response.wounds,
             met: next.fists.taken,
             parries: next.parries,

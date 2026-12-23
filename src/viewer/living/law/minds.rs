@@ -6,17 +6,18 @@ use super::*;
 use crate::parish::{
     DAY, Errand, GUARDS, HURRY, How, Known, LORD, Post, Sort, Witness, has_to_come,
 };
+use hunt::is_after;
 use std::cmp::Reverse;
 use watch::{HAILS, SILENT};
 
 /// Metres at which somebody stops before the one with whom he talks, and at
 /// which those stand who have an eye on a blade, each one a little farther
 /// than the one before him. C
-const TALKS: f32 = 1.5;
+pub(super) const TALKS: f32 = 1.5;
 pub(super) const STANDS: f32 = 3.2;
 pub(super) const NEXT: f32 = 0.4;
 /// How fast somebody runs to a cry, and goes to ask, in metres in a second. C
-const RUNS: f32 = 3.;
+pub(super) const RUNS: f32 = 3.;
 pub(super) const GOES: f32 = 1.8;
 /// He asks from this near. Whoever is farther away than this has left him.
 const ASKS: f32 = 2.5;
@@ -165,13 +166,14 @@ impl Law {
         let him = now.view.eye.truncate();
         let flame = now.parish.firelight(him);
         // Only those whom he could see himself.
-        let sights: Sights = (now.cast.iter().skip(1))
+        let mut sights: Sights = (now.cast.iter().skip(1))
             .filter(|who| up(now, who))
             .filter_map(|who| {
                 let seen = now.parish.sees(who, now.floor, him, flame)?;
                 Some((who.clone(), seen))
             })
             .collect();
+        hunt::keep(&mut sights, now);
         self.steps(&sights, now);
         for &d in &open {
             self.look(d, &sights, flame, now);
@@ -181,7 +183,10 @@ impl Law {
                 self.talk(d, now);
             }
         }
-        self.greets(&sights, now);
+        let hunted = self.hunts(&sights, now);
+        if !hunted {
+            self.greets(&sights, now);
+        }
         if open.is_empty() {
             // Those who were on their way go back to their day.
             if self.busy {
@@ -190,7 +195,9 @@ impl Law {
             }
             return;
         }
-        self.warn(&open, &sights, now);
+        if !hunted {
+            self.warn(&open, &sights, now);
+        }
         // The gravest first, and of two alike the older one.
         open.sort_by_key(|d| Reverse(now.parish.deeds[*d].what));
         let mut errands = BTreeMap::new();
@@ -200,8 +207,10 @@ impl Law {
             }
         }
         now.parish.errands = errands;
-        self.ask(&open, &sights, now);
-        self.orders(&open, &sights, now);
+        if !hunted {
+            self.ask(&open, &sights, now);
+            self.orders(&open, &sights, now);
+        }
     }
 
     /// Who sees something of it now.
@@ -221,7 +230,7 @@ impl Law {
         }
         let shown = match what {
             What::Roamed | What::Trespassed | What::Drew => deed.over.is_none(),
-            _ => time.since(deed.when) < FRESH,
+            _ => time.since(deed.when) < FRESH || hunt::is_red_handed(deed, now),
         };
         // Only the watch minds where he is, and then it is enough for them that
         // somebody is there.
@@ -303,6 +312,8 @@ impl Law {
                 self.says("blade at the barn", who, now);
                 (self.warned, self.pause) = (1, PAUSE);
             }
+        } else if deed.what == What::Killed {
+            self.cries_murder(d, who, seen.knows, now);
         } else if deed.what.is_loud() {
             // From far away he sees a man with something in his hand.
             if seen.knows && self.cried.insert(d) {
@@ -331,6 +342,10 @@ impl Law {
                 let deed = &now.parish.deeds[d];
                 if let Some(to) = comes.filter(|_| deed.what.is_loud()) {
                     self.say(&who, Some(to), words::over(deed), TALK);
+                }
+            } else if now.parish.deeds[d].what == What::Killed {
+                if let Some(to) = told.iter().find(|to| has_to_come(to)) {
+                    self.names_him(d, &who, to, now);
                 }
             } else if let Some(owner) = owner.as_ref().filter(|owner| told.contains(owner)) {
                 let line = words::tells(&now.parish.deeds[d], owner, now.kinds);
@@ -361,6 +376,7 @@ impl Law {
         };
         let near = (sights.iter())
             .filter(|(who, it)| it.far < WARNS && !close(who, HIM) && up(now, who))
+            .filter(|(who, _)| !is_after(who, now))
             .min_by(|a, b| a.1.far.total_cmp(&b.1.far));
         let quiet = self.lines.is_empty() && self.speaks <= 0. && now.parish.asked.is_none();
         if let Some((who, _)) = near.filter(|_| quiet && self.pause <= 0. && !now.fights())
@@ -390,9 +406,18 @@ impl Law {
             || deeds[..d].iter().any(before)
     }
 
-    /// Who wants what from him because of it.
+    /// Who wants what from him because of it. Nobody asks him for anything who
+    /// knows that he has killed.
     fn claim(&self, d: usize, now: &Now) -> Option<(String, Wants)> {
+        let claim = self.wants(d, now);
+        claim.filter(|(who, _)| !is_after(who, now))
+    }
+
+    fn wants(&self, d: usize, now: &Now) -> Option<(String, Wants)> {
         let deed = &now.parish.deeds[d];
+        if deed.what == What::Killed {
+            return None;
+        }
         if deed.what.is_stay() {
             return Self::minds(d, now);
         }
@@ -427,13 +452,14 @@ impl Law {
     /// Where somebody looks for him: where he last saw him, then at his house.
     /// After that he gives up until he sees him, or tries again some hours
     /// later. Whoever keeps watch does not leave it for that.
-    fn seek(d: usize, who: &str, sights: &Sights, now: &mut Now) -> Option<Vec2> {
+    pub(super) fn seek(d: usize, who: &str, sights: &Sights, now: &mut Now) -> Option<Vec2> {
         let (time, at, home) = (now.parish.now, at(now, who)?, yard()[0]);
         let deed = &mut now.parish.deeds[d];
-        if is_guard(who) && !Self::reaches(deed, who) {
+        let sees = deed.is_open() && sights.contains_key(who);
+        let kills = deed.what == What::Killed && sees;
+        if is_guard(who) && !kills && !Self::reaches(deed, who) {
             return None;
         }
-        let sees = deed.is_open() && sights.contains_key(who);
         let stays = deed.what.is_stay() || is_guard(who);
         let known = deed.known.get_mut(who)?;
         let ends = !known.who || stays;
@@ -460,6 +486,9 @@ impl Law {
     fn errands(&self, d: usize, sights: &Sights, now: &mut Now) -> Vec<(String, Errand)> {
         let deed = now.parish.deeds[d].clone();
         let open = deed.is_open();
+        if deed.what == What::Killed && open {
+            return self.chase(d, sights, now);
+        }
         let constable = Self::serves(now, deed.to.as_deref());
         // Whoever is nearest to somebody goes and tells him.
         let messenger = |to: &str, now: &Now| {
