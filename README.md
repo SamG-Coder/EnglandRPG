@@ -41,7 +41,7 @@ Build the engine and generate the scenes locally. The [first build guide](docs/r
 .\Village.cmd --fullscreen --width 2560 --height 1440 --dlss quality --dlss-model m
 ~~~
 
-At 1440p, DLSS Quality reconstructs a **1707 × 960** render to **2560 × 1440**. The [Graphics page](docs/running.md#graphics) shows both sizes. Run [Village.cmd](Village.cmd) without arguments to use your saved settings, or [Rain.cmd](Rain.cmd) to start in steady rain.
+At 1440p, DLSS Quality reconstructs a **1707 × 960** render to **2560 × 1440**. The [Graphics page](docs/running.md#graphics) shows both sizes. Options on the command line overrule only what they name. Run [Village.cmd](Village.cmd) without arguments to use your saved settings, or [Rain.cmd](Rain.cmd) to start in steady rain.
 
 Click to look around. Use **WASD** to walk, **Shift** to run and **Tab** to release the mouse. Press **Esc** for Options, Viewpoints, Scene controls or Quit. In [Audio](docs/running.md#audio), choose **Test footstep** to hear the surface underfoot.
 
