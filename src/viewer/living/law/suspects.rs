@@ -180,10 +180,12 @@ impl Law {
         if self.suspects.pause > 0. || !quiet || now.fights() {
             return;
         }
-        // Whoever is sure comes with the constable and leaves it to him.
+        // The constable asks him instead, and whoever is sure comes with him and
+        // leaves it to him.
         let comes = |who: &String, d: usize| {
             let sure = now.parish.deeds[d].known[who].is_sure();
-            sure && now.parish.errands.contains_key(who)
+            Self::doubts(d, now).is_some_and(|(by, _)| by == *who)
+                || sure && now.parish.errands.contains_key(who)
         };
         let near = (sights.iter())
             .filter(|(who, it)| it.far < SHUNS && it.knows && !minds::is_guard(who))

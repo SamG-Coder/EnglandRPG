@@ -112,15 +112,16 @@ impl Deed {
     }
 }
 
-/// Minutes that nobody has watched. Whoever passes the dead man finds him, and
-/// in the morning those who look for him do. `stands` is where everybody is
-/// who is up. Some time later they have told the constable, if there is one,
-/// and have woken him for it.
+/// Minutes that nobody has watched. Whoever passes the dead man finds him if
+/// he still lies there, and in the morning those who look for him do. `stands`
+/// is where everybody is who is up. Some time later they have told the
+/// constable, if there is one, and have woken him for it.
 pub(super) fn goes_by(
     deed: &mut Deed,
     now: Moment,
     stands: &[Option<Vec2>],
     constable: Option<&str>,
+    lies: bool,
 ) {
     if deed.what != What::Killed || !deed.is_open() {
         return;
@@ -139,10 +140,12 @@ pub(super) fn goes_by(
     let all = Rounds::all().rounds.iter().zip(stands);
     let up: Vec<(&str, Vec2)> = all
         .filter_map(|(it, at)| Some((it.who.as_str(), (*at)?)))
+        .filter(|(who, _)| !close(who, HIM))
         .collect();
     let place = deed.place();
     let reach = PASSES[usize::from(now.heavens().sun.z < 0.)];
-    let passes = up.iter().find(|(_, at)| at.distance(place) < reach);
+    let passes = up.iter().filter(|_| lies);
+    let passes = passes.clone().find(|(_, at)| at.distance(place) < reach);
     let looks = deed.is_looked_for(now);
     let own = || {
         let dead = deed.to.as_deref().unwrap_or_default();
@@ -160,11 +163,13 @@ pub(super) fn goes_by(
 
 impl Parish {
     /// Which of the killings somebody holds against him, so that he wants
-    /// nothing to do with him. His own household stands by him.
+    /// nothing to do with him. His own household stands by him. Whoever only
+    /// had one reason to think so forgets it after some weeks.
     pub fn blames(&self, who: &str) -> Option<usize> {
         let his = |it: &Deed| {
-            let known = it.known.get(who).is_some_and(Known::blames);
-            known && it.what == What::Killed && it.is_open()
+            let late = it.found.is_some_and(|at| self.now.since(at) > GRUDGE);
+            let thinks = |it: &Known| it.is_sure() || it.blames() && !late;
+            it.what == What::Killed && it.is_open() && it.known.get(who).is_some_and(thinks)
         };
         let all = self.deeds.iter().position(his);
         all.filter(|_| !close(who, HIM))
@@ -289,7 +294,7 @@ impl Parish {
             return;
         };
         let place = self.deeds[d].place();
-        let up = |by: &&String| self.awake(by) && !self.is_dead(by) && *by != HIM;
+        let up = |by: &&String| self.awake(by) && !self.is_dead(by) && !close(by, HIM);
         let far = |by: &String| Vec2::from(self.folk[by].at).distance(place);
         let by = (self.folk.keys().filter(up)).min_by(|a, b| far(a).total_cmp(&far(b)));
         let by = by.cloned().unwrap_or(constable().into());

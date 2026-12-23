@@ -279,7 +279,8 @@ impl Deed {
         if !self.is_news(who, &news) {
             return false;
         }
-        if self.what == What::Killed && !news.is_vague() {
+        // Whoever would not give him away tells nobody.
+        if self.what == What::Killed && !news.is_vague() && !close(who, &self.by) {
             self.found.get_or_insert(news.since);
         }
         if let Some(old) = self.known.get_mut(who) {
@@ -474,6 +475,7 @@ impl Parish {
             .map(|it| dead(&it.who))
             .collect();
         let officer = Some(constable()).filter(|who| !self.is_dead(who));
+        let gone = self.buried.clone();
         let fresh = |it: &&mut Deed| it.is_lost() || it.is_talked_about(end) && !it.what.is_stay();
         let mut told: Vec<&mut Deed> = self.deeds.iter_mut().filter(fresh).collect();
         if told.is_empty() {
@@ -493,7 +495,8 @@ impl Parish {
             };
             let stands: Vec<Option<Vec2>> = (0..all.rounds.len()).map(stand).collect();
             for deed in &mut told {
-                death::goes_by(deed, now, &stands, officer);
+                let lies = deed.to.as_ref().is_some_and(|who| !gone.contains(who));
+                death::goes_by(deed, now, &stands, officer, lies);
                 for (teller, from) in all.rounds.iter().zip(&stands) {
                     let Some((known, from)) = (deed.teller(&teller.who).cloned()).zip(*from) else {
                         continue;

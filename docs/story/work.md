@@ -70,7 +70,7 @@ One-handed swords that survive weigh 0.65 to 1.4 kg (E). Museums seldom say wher
 | In a church | Safe for forty days. The four nearest villages share the watch (E). | He may confess and leave the country, or give himself up. |
 | Somebody is dead | Trial at York. Most who came were acquitted, most who fled were outlawed (E). | Waiting costs him months, running costs him the village. |
 
-The living village does not wait for York. There the constable has him whipped at the pillory for the second theft or the first wound, and beheaded for the next one or for a killing (C). Whoever knows of a killing goes at him at once, and they stop when he gives up or lies on the ground (C). [Punishments](../history/punishments.md) says what is known of that.
+The living village does not wait for York. There the constable has him whipped at the pillory for the second theft or the first wound, and beheaded for the next one or for a killing (C). Whoever knows of a killing goes at him at once, and they stop when he gives up or lies on the ground (C). If nobody saw it they go by what speaks against him ([the rules](../production/systems.md), C). [Punishments](../history/punishments.md) says what is known of that.
 
 Fourpence and food is more than the labour law lets a reaper take. Both sides can be fined (E).
 

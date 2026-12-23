@@ -102,7 +102,9 @@ impl Law {
     pub(super) fn misses(&mut self, d: usize, now: &mut Now) {
         let time = now.parish.now;
         let deed = &now.parish.deeds[d];
-        if deed.missed.is_none() && time.since(deed.when) > ASKED && now.parish.is_missed(d) {
+        let lies = deed.to.as_ref().is_some_and(|who| at(now, who).is_some());
+        let new = lies && deed.missed.is_none() && time.since(deed.when) > ASKED;
+        if new && now.parish.is_missed(d) {
             now.parish.deeds[d].missed = Some(time);
         }
     }

@@ -184,6 +184,8 @@ fn is_asked(hz: f32) -> Stage {
     );
     listen(&mut it, hz, 1.);
     assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
+    // He finds no sleep and cannot wait until it is over.
+    assert!(it.living.parish.is_accused());
     let sure = |who| known(&it, who).is_some_and(|it| it.is_sure() && !it.who);
     assert!(sure("alan") && sure("henry-rogerson"));
     assert!(foes(&it).is_empty() && it.living.parish.sought());
@@ -299,6 +301,35 @@ fn whoever_sees_him_later_calls_the_others() {
     let known = known(&it, "henry-rogerson").unwrap();
     assert!(known.lost.is_none() && Vec2::from(known.there).distance(him) < 0.5);
     waits(&mut it, 30., |it| foes(it).len() == 2);
+}
+
+/// With everybody who lives there: while nobody has found the smith, and when
+/// everybody knows it and suspects him.
+#[test]
+#[ignore = "requires a prepared Village"]
+fn the_whole_village_thinks_of_him() {
+    let cast = ["william", "nicholas", "alan", "henry-rogerson"];
+    let mut it = Stage::whole(&cast, Vec2::new(-10.75, 32.25));
+    it.living.go_on_to(14.);
+    it.draw(1. / 60.);
+    costs(&mut it, "nothing has happened", None);
+    it.living.parish.folk.values_mut().for_each(|it| it.called = None);
+    it.bout.duel.fells(1, 0, Did::Killed);
+    it.draw(1. / 60.);
+    // Nobody finds him for as long as this takes.
+    let deed = &mut it.living.parish.deeds[0];
+    deed.when = deed.when.after(-60.);
+    costs(&mut it, "he lies there", None);
+    let parish = &mut it.living.parish;
+    for who in parish.folk.keys().cloned().collect::<Vec<_>>() {
+        parish.finds_dead(0, &who);
+        parish.minds(0, &who, Reason::With);
+        parish.minds(0, &who, Reason::Drew);
+    }
+    costs(&mut it, "they come for him", None);
+    let known = it.living.parish.deeds[0].known.len();
+    println!("{known} know of it");
+    assert!(known > 80 && it.living.parish.is_accused());
 }
 
 #[test]

@@ -48,6 +48,19 @@ fn nobody_vanishes_in_silence() {
 }
 
 #[test]
+fn his_own_mother_tells_nobody_whom_she_has_found() {
+    let folk = [("margaret", [0., 5.], [0., 1.], "", Some(Act::Work))];
+    let mut it = parish(9., &folk);
+    killed(&mut it, Vec3::ZERO);
+    assert!(it.finds_dead(0, "margaret"));
+    assert!(it.deeds[0].is_lost() && !it.is_accused());
+    it.pass(24. * 3600., true);
+    let found = it.deeds[0].found.expect("nobody else has found him");
+    assert!(found > it.now.after(-24. * 3600.));
+    assert!(it.deeds[0].known.contains_key(constable()));
+}
+
+#[test]
 fn whoever_is_not_seen_any_more_has_been_found() {
     let folk = [
         ("alan", [0., 5.], [0., 1.], "", Some(Act::Work)),
@@ -173,6 +186,13 @@ fn whoever_holds_a_death_against_him_neither_hires_nor_talks_to_him() {
         let line = says(&it, who).unwrap();
         assert!(line.contains("Richard"), "{line}");
     }
+    // After some weeks they have forgotten it, but not if they are sure.
+    let day = it.now;
+    it.now = day.after(29. * DAY);
+    assert_eq!(says(&it, "nicholas"), None);
+    thinks(&mut it, 0, job.who.as_str(), &[Reason::With]);
+    assert!(says(&it, job.who.as_str()).is_some());
+    it.now = day;
     assert_eq!(it.hires(job), Err(Shut::Blamed));
     assert_eq!(it.refuses(smith), Some(crate::parish::Never::Wronged));
     // It is over.
